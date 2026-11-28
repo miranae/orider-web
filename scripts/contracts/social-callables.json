@@ -41,6 +41,7 @@
     {"name": "setNotificationPreferences", "capability": "setNotificationPreferences"},
     {"name": "getWebNotifications", "capability": "getWebNotifications"},
     {"name": "markWebNotificationsRead", "capability": "markWebNotificationsRead"},
+    {"name": "deleteWebNotifications", "capability": "deleteWebNotifications"},
     {"name": "getActivityPublicComment", "capability": "getActivityPublicComment"}
   ]
 }

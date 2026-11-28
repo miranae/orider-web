@@ -89,6 +89,7 @@ test("manifest pins the backend callables required by the released web, includin
     "setNotificationPreferences",
     "getWebNotifications",
     "markWebNotificationsRead",
+    "deleteWebNotifications",
     "getActivityPublicComment",
   ]);
 });
@@ -97,7 +98,7 @@ test("GEN_2 ACTIVE resources with callable auth rejection pass", async () => {
   const results = await verifySocialCallableContract({
     project, region, accessToken, manifest, fetchImpl: successfulFetch(),
   });
-  assert.equal(results.length, 41);
+  assert.equal(results.length, 42);
   assert.ok(results.every(({ state, endpoint }) => state === "ACTIVE" && endpoint === "unauthenticated"));
 });
 
@@ -113,7 +114,7 @@ test("a stale manifest cannot omit the feed dependency", () => {
   assert.throws(() => validateSocialCallableConfig({
     project, region, accessToken,
     manifest: { ...manifest, callables: manifest.callables.slice(0, 8) },
-  }), /exactly 41 entries/);
+  }), /exactly 42 entries/);
   assert.throws(() => validateSocialCallableConfig({
     project, region, accessToken,
     manifest: { ...manifest, callables: manifest.callables.map(entry => entry.name === "getActivityDiscovery"

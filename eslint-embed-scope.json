@@ -161,6 +161,7 @@
   "src/components/mobile/SportFilterTabs.tsx",
   "src/components/mobile/SportPerformanceCard.tsx",
   "src/components/notifications/NotificationCommentTarget.tsx",
+  "src/components/notifications/NotificationInboxStatus.tsx",
   "src/components/profile/ActivitySubscriptionButton.tsx",
   "src/components/redesign/AnchoredDetailsSection.tsx",
   "src/components/redesign/DateField.tsx",

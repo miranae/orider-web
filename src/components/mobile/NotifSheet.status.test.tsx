@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import type { Notification } from "@shared/types";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import NotifSheet from "./NotifSheet";
@@ -9,7 +9,7 @@ const item = { id: "n1", type: "friend_accept", fromUserId: "f1", fromNickname: 
 function sheet(state: { items: Notification[]; loading: boolean; failed?: boolean; hasMore?: boolean }) {
   return renderWithProviders(<NotifSheet open onClose={() => undefined} onMarkAllRead={() => undefined} onNotificationClick={() => undefined}
     notifications={state.items}
-    notificationStatus={<NotificationInboxStatus empty={!state.items.length} loading={state.loading} failed={state.failed ?? false} onRetry={() => undefined} />}
+    notificationStatus={<NotificationInboxStatus empty={!state.items.length} loading={state.loading} failed={state.failed ?? false} hasMore={state.hasMore} onRetry={() => undefined} />}
     notificationFooter={<NotificationInboxMore hasMore={state.hasMore ?? false} loading={state.loading} onMore={() => undefined} />} />);
 }
 
@@ -29,4 +29,27 @@ it("처음 불러오는 중에만 확인 중 문구를, 비어 있으면 알림 
   sheet({ items: [], loading: false });
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
   expect(screen.getByText("알림이 없습니다")).toBeInTheDocument();
+});
+
+it("행마다 알림 삭제 버튼이 있고, 누르면 행 이동 없이 그 알림만 삭제를 요청한다", async () => {
+  const onDelete = vi.fn(); const onClick = vi.fn();
+  renderWithProviders(<NotifSheet open onClose={() => undefined} onMarkAllRead={() => undefined} onNotificationClick={onClick}
+    onNotificationDelete={onDelete} notifications={[item]} />);
+  const button = screen.getByTestId("notification_delete");
+  expect(button).toHaveAccessibleName("알림 삭제");
+  // 모바일 폭에서는 호버 없이도 보인다.
+  expect(button.className).not.toContain("opacity-0");
+  button.click();
+  expect(onDelete).toHaveBeenCalledWith(item);
+  expect(onClick).not.toHaveBeenCalled();
+});
+
+it("삭제 실패 문구는 조회 실패와 따로 보이고, 빈 페이지라도 커서가 남으면 알림 없음 대신 더 보기를 둔다", () => {
+  renderWithProviders(<NotificationInboxStatus empty={false} loading={false} failed={false} deleteFailed onRetry={() => undefined} />);
+  expect(screen.getByRole("alert")).toHaveTextContent("알림을 삭제하지 못했어요. 잠시 후 다시 시도해주세요.");
+  expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
+  cleanup();
+  sheet({ items: [], loading: false, hasMore: true });
+  expect(screen.queryByText("알림이 없습니다")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "이전 알림 더 보기" })).toBeInTheDocument();
 });

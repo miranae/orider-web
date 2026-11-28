@@ -20,6 +20,7 @@ import MobileMenuSearch from "./MobileMenuSearch";
 import "./TopNav.css";
 import { timeAgo } from "../../utils/timeAgo";
 import { ICON_SIZE } from "../../theme/tokens/icon";
+import { NotificationDeleteButton } from "../notifications/NotificationInboxStatus";
 
 const navFocusClass = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--lime)]";
 const navIconButtonClass = `flex items-center justify-center ${navFocusClass}`;
@@ -36,10 +37,11 @@ interface TopNavProps {
   friendRequestCount?: number;
   onMarkAllRead?: () => void;
   onNotificationClick?: (notification: Notification) => void;
+  onNotificationDelete?: (notification: Notification) => void;
   onMobileNotifClick?: () => void;
 }
 
-export default function TopNav({ active, notifications = [], unreadCount = 0, friendRequestCount = 0, onMarkAllRead, onNotificationClick, onMobileNotifClick, notificationStatus, notificationFooter, onNotificationsOpen }: TopNavProps) {
+export default function TopNav({ active, notifications = [], unreadCount = 0, friendRequestCount = 0, onMarkAllRead, onNotificationClick, onNotificationDelete, onMobileNotifClick, notificationStatus, notificationFooter, onNotificationsOpen }: TopNavProps) {
   const { t } = useTranslation('common');
   const { user, profile, signIn, logout } = useAuth();
   const { showToast } = useToast();
@@ -393,8 +395,18 @@ export default function TopNav({ active, notifications = [], unreadCount = 0, fr
                         </div>
                       ) : (
                         notifications.map((n) => (
-                          <button
+                          <div
                             key={n.id}
+                            className="group"
+                            style={{
+                              display: 'flex', alignItems: 'center',
+                              backgroundColor: n.read ? 'transparent' : 'var(--bg-2)',
+                              borderBottom: '1px solid var(--line-soft)',
+                            }}
+                            onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--bg-2)')}
+                            onMouseLeave={e => (e.currentTarget.style.backgroundColor = n.read ? 'transparent' : 'var(--bg-2)')}
+                          >
+                          <button
                             type="button"
                             onClick={() => {
                               onNotificationClick?.(n);
@@ -402,16 +414,13 @@ export default function TopNav({ active, notifications = [], unreadCount = 0, fr
                             }}
                             style={{
                               display: 'flex', alignItems: 'flex-start', gap: "var(--space-2)",
-                              width: '100%',
+                              flex: 1, minWidth: 0,
                               padding: '10px 12px',
-                              backgroundColor: n.read ? 'transparent' : 'var(--bg-2)',
+                              backgroundColor: 'transparent',
                               border: 'none',
-                              borderBottom: '1px solid var(--line-soft)',
                               cursor: onNotificationClick ? 'pointer' : 'default',
                               textAlign: 'left',
                             }}
-                            onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--bg-2)')}
-                            onMouseLeave={e => (e.currentTarget.style.backgroundColor = n.read ? 'transparent' : 'var(--bg-2)')}
                           >
                             {/* 아이콘 */}
                             <div
@@ -436,6 +445,12 @@ export default function TopNav({ active, notifications = [], unreadCount = 0, fr
                               <div style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: 'var(--color-brand-bike)', flexShrink: 0, marginTop: 'var(--space-1)' }} />
                             )}
                           </button>
+                          {onNotificationDelete && (
+                            <div style={{ paddingRight: 'var(--space-2)' }}>
+                              <NotificationDeleteButton revealOnHover onDelete={() => onNotificationDelete(n)} />
+                            </div>
+                          )}
+                          </div>
                         ))
                       )}
                       {notificationFooter}
