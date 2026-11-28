@@ -1,5 +1,6 @@
 import { logClientError } from "../../services/errorLogger";
 import { watchWorldReadiness, type WorldErrorReporter } from "./worldReadiness";
+import { throttleWorldReports } from "./worldReportThrottle";
 
 /** 기본 경로는 호출자가 유지하며, 준비된 월드의 첫 유효 신호 뒤에만 가속 경로를 활성화한다. */
 export function followWorldSignal(
@@ -10,6 +11,7 @@ export function followWorldSignal(
   report: WorldErrorReporter = logClientError,
   expiresAt?: (request: unknown) => number,
 ): () => void {
+  report = throttleWorldReports(report);
   let active = true, ready = false, denied = false, generation = 0, backoff = 500;
   let socket: WebSocket | undefined;
   let accepted = false;
