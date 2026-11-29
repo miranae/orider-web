@@ -703,7 +703,7 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
       {/* 커뮤니티(#1929): 칩 줄이 버튼에 잘리지 않게 글쓰기는 오른쪽 아래 떠 있는 둥근 버튼으로 둔다. */}
       {community && canWrite && (
         <div className="board-write-fab">
-          <Button data-testid="M2-0-2" variant="primary" size="lg" iconOnly aria-label={writeLabel} onClick={openWrite}>
+          <Button data-testid="M2-0-2" variant="primary" size="lg" iconOnly floating aria-label={writeLabel} onClick={openWrite}>
             <Plus size={ICON_SIZE.lg} aria-hidden="true" />
           </Button>
         </div>
