@@ -157,6 +157,31 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     expect(view.queryByRole("img")).not.toBeInTheDocument();
   });
 
+  it("keeps a published wide image when the same revision's preview hash changes", async () => {
+    const oldImage = storageUrl("activity-123.r1.route-v2-05b5fd248435068c.webp");
+    liveMaps.maps[baseProps.activityId] = {
+      activityId: baseProps.activityId, revision: "projection-updated", privacyEnabled: false,
+      contentRevision: 1, contentSelectedRevision: 1,
+      mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: oldImage },
+    };
+    const view = renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} />);
+    expect(await view.findByRole("img")).toHaveAttribute("src", oldImage);
+    expect(thumbnailInvocations()).toHaveLength(0);
+  });
+
+  it.each(["activity-123.r2.route-v2-05b5fd248435068c.webp", "activity-123.r1.route-v2-sq-05b5fd248435068c.webp"])(
+    "does not reuse a published image from another revision or shape: %s", async fileName => {
+      installSuccessfulCoordinator();
+      liveMaps.maps[baseProps.activityId] = {
+        activityId: baseProps.activityId, revision: "projection-updated", privacyEnabled: false,
+        contentRevision: 1, contentSelectedRevision: 1,
+        mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: storageUrl(fileName) },
+      };
+      renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} />);
+      await waitFor(() => expect(thumbnailInvocations()).toHaveLength(2));
+    },
+  );
+
   it("renders old-server live geometry without uploading with a guessed feed revision", async () => {
     installSuccessfulCoordinator();
     liveMaps.maps[baseProps.activityId] = {

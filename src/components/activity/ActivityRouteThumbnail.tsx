@@ -106,6 +106,7 @@ function releaseCaptureSlot(token: symbol) {
 interface ActivityRouteThumbnailProps {
   allowCapture?: boolean;
   captureOnly?: boolean;
+  serverPublishedImage?: boolean;
   activityId: string;
   userId: string;
   polyline: string;
@@ -185,7 +186,7 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
   return <div ref={host} aria-hidden={props.captureOnly ? true : undefined}
     className={props.captureOnly ? "absolute inset-0 pointer-events-none" : undefined}>
     {map && (map.mapPreview.encodedPolyline || map.mapPreview.encodedPolylineParts?.length) ? <CanonicalActivityRouteThumbnail {...props} onScreen={visible}
-      key={map.revision} polyline={map.mapPreview.encodedPolyline ?? ""} encodedPolylineParts={map.mapPreview.encodedPolylineParts} mapImageUrl={map.mapPreview.imageUrl}
+      key={map.revision} serverPublishedImage={map.privacyEnabled === false} polyline={map.mapPreview.encodedPolyline ?? ""} encodedPolylineParts={map.mapPreview.encodedPolylineParts} mapImageUrl={map.mapPreview.imageUrl}
       squareImageUrl={map.mapPreview.squareImageUrl}
       contentRevision={map.contentRevision} contentSelectedRevision={map.contentSelectedRevision}
       allowCapture={!map.mapPreview.encodedPolylineParts && map.privacyEnabled === false && map.contentRevision !== undefined && map.contentSelectedRevision !== undefined} />
@@ -199,6 +200,7 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
 export function CanonicalActivityRouteThumbnail({
   allowCapture = true,
   captureOnly = false,
+  serverPublishedImage = false,
   activityId,
   userId,
   polyline,
@@ -280,6 +282,9 @@ export function CanonicalActivityRouteThumbnail({
     userId,
     canonicalFileName,
     services.firestore.app.options.storageBucket,
+    // 서버가 승인한 같은 리비전의 가로 정본은 미리보기 단순화가 바뀌어도 재사용한다.
+    serverPublishedImage && variant === "wide" && revisionState.kind === "managed"
+      ? `${activityId}.r${revisionState.selectedRevision}` : undefined,
   ) && imageUrl !== failedImageUrl ? imageUrl : null;
   const imageLoaded = !!canonicalImageUrl && loadedImageUrl === canonicalImageUrl;
   const setImageRef = useCallback((image: HTMLImageElement | null) => {
@@ -645,6 +650,7 @@ export function isCanonicalMapThumbnailUrl(
   userId: string,
   canonicalFileName: string,
   storageBucket: string | undefined,
+  publishedRevisionStem?: string,
 ): boolean {
   if (!url || !userId || !canonicalFileName || !storageBucket) return false;
 
@@ -652,7 +658,7 @@ export function isCanonicalMapThumbnailUrl(
     const parsed = new URL(url);
     if (!(
       parsed.protocol === "https:" &&
-      parsed.hostname === "firebasestorage.googleapis.com" &&
+      parsed.hostname === "firebasestorage.googleapis.com" && !parsed.username && !parsed.password &&
       (parsed.port === "" || parsed.port === "443")
     )) return false;
 
@@ -662,7 +668,9 @@ export function isCanonicalMapThumbnailUrl(
     const prefix = `map_thumbnails/${userId}/`;
     if (!objectPath.startsWith(prefix)) return false;
     const fileName = objectPath.slice(prefix.length);
-    return fileName === canonicalFileName || isOwnerReplacementFileName(fileName, canonicalFileName);
+    if (fileName === canonicalFileName || isOwnerReplacementFileName(fileName, canonicalFileName)) return true;
+    if (!publishedRevisionStem || !fileName.startsWith(publishedRevisionStem)) return false;
+    return /^(?:\.g[0-9a-f]{12})?\.route-v2-[0-9a-f]{16}\.webp$/.test(fileName.slice(publishedRevisionStem.length));
   } catch {
     return false;
   }
