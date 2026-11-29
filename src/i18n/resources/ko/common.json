@@ -526,6 +526,8 @@
   "notif.failed": "알림 상태를 확인하지 못했습니다. 다시 시도해 주세요.",
   "notif.retry": "다시 시도",
   "notif.more": "이전 알림 더 보기",
+  "notif.delete": "알림 삭제",
+  "notif.deleteFailed": "알림을 삭제하지 못했어요. 잠시 후 다시 시도해주세요.",
   "notif.unavailable": "삭제되었거나 더 이상 접근할 수 없는 알림입니다.",
   "notif.commentDestination": "알림의 댓글",
   "notif.loginDestination": "알림의 댓글을 확인하려면 로그인해 주세요. 로그인 후 이 위치로 돌아옵니다.",

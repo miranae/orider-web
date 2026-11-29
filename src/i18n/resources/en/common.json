@@ -526,6 +526,8 @@
   "notif.failed": "Could not verify notification status. Please retry.",
   "notif.retry": "Retry",
   "notif.more": "Load older notifications",
+  "notif.delete": "Delete notification",
+  "notif.deleteFailed": "Couldn't delete the notification. Please try again in a moment.",
   "notif.unavailable": "This notification was deleted or is no longer accessible.",
   "notif.commentDestination": "Comment from notification",
   "notif.loginDestination": "Sign in to read this comment. You will return here after signing in.",
