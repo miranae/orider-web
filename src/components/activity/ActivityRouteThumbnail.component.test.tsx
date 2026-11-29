@@ -157,6 +157,26 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     expect(view.queryByRole("img")).not.toBeInTheDocument();
   });
 
+  it("signals the host only once a canonical wide URL is available", async () => {
+    installSuccessfulCoordinator();
+    let complete: (() => void) | undefined;
+    setCallableImplementation("finalizeActivityMapThumbnailUpload", () => new Promise(resolve => {
+      complete = () => resolve({ data: { mapImageUrl: storageUrl(wideFileName) } });
+    }));
+    const onPublished = vi.fn();
+    liveMaps.maps[baseProps.activityId] = {
+      activityId: baseProps.activityId, revision: "embedded-map-1", privacyEnabled: false,
+      contentRevision: 1, contentSelectedRevision: 1,
+      mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
+    };
+    renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} onPublished={onPublished} />,
+      { authenticated: true, user: { uid: baseProps.userId } });
+    await waitFor(() => expect(complete).toBeDefined());
+    expect(onPublished).not.toHaveBeenCalled();
+    await act(async () => complete?.());
+    await waitFor(() => expect(onPublished).toHaveBeenCalledTimes(1));
+  });
+
   it("keeps a published wide image when the same revision's preview hash changes", async () => {
     const oldImage = storageUrl("activity-123.r1.route-v2-05b5fd248435068c.webp");
     liveMaps.maps[baseProps.activityId] = {
