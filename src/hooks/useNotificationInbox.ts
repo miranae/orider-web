@@ -86,8 +86,10 @@ export function useNotificationInbox() {
           // 삭제 대기 행이 최신 조회에서 사라졌으면(접근 철회 등) 실패 복원 대상에서 뺀다.
           const queue = deletion.current;
           if (queue?.client === client) {
-            const seen = new Set(items.map(item => item.id));
-            for (const id of queue.pending) if (!seen.has(id)) queue.removed.delete(id);
+            const latest = new Map(items.map(item => [item.id, item]));
+            for (const id of queue.pending) if (!latest.has(id)) queue.removed.delete(id);
+            // 남아 있으면 실패 복원은 이전 스냅샷이 아니라 최신 행(서버가 가린 unavailable 상태 포함)으로 한다.
+            for (const [id, item] of latest) if (queue.removed.has(id)) queue.removed.set(id, item);
           }
           setState({ client, uid, items: withoutDeleted(client, items), cursor });
         }
@@ -290,6 +292,8 @@ export function useNotificationInbox() {
         // 계정·앱이 바뀐 뒤 늦게 온 이전 세션 응답은 새 알림함(깊이 포함)에 반영하지 않는다.
         if (request !== generation.current || activeClient.current !== client) break;
         pageDepth.current += 1;
+        const queue = deletion.current;
+        if (queue?.client === client) for (const item of page.items) if (queue.removed.has(item.id)) queue.removed.set(item.id, item);
         fresh.push(...page.items);
         cursor = page.nextCursor;
         if (withoutDeleted(client, fresh).length || follow >= NOTIFICATION_EMPTY_PAGE_FOLLOWS) break;
