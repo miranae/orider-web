@@ -179,3 +179,46 @@ it("orders restored rows by createdAt desc then id desc", () => {
   expect(ids(restoreNotifications(items, [row("b2", 200), row("b1", 200), row("z", 50)]))).toEqual(["c", "b2", "b1", "a", "z"]);
   expect(compareNotifications(row("x", 5), row("y", 5))).toBeGreaterThan(0);
 });
+
+it("does not restore a pending row that a newer fetch no longer returns when the delete fails", async () => {
+  const slow = deferred<unknown>();
+  state.remove.mockReturnValueOnce(slow.promise);
+  const { result } = await loaded();
+  act(() => { result.current.remove("n2"); });
+  await waitFor(() => expect(state.remove).toHaveBeenCalledTimes(1));
+  // 접근이 철회되어 서버가 n2 를 조회 결과에서 뺀다.
+  state.list.mockResolvedValue({ items: [row("n3", 300), row("n1", 100)], nextCursor: null });
+  await act(async () => result.current.refresh());
+  expect(ids(result.current.items)).toEqual(["n3", "n1"]);
+  await act(async () => slow.reject(new Error("offline")));
+  expect(ids(result.current.items)).toEqual(["n3", "n1"]);
+  expect(result.current.deleteFailed).toBe(true);
+});
+
+it("still restores a failed row that a newer fetch keeps returning", async () => {
+  const slow = deferred<unknown>();
+  state.remove.mockReturnValueOnce(slow.promise);
+  const { result } = await loaded();
+  act(() => { result.current.remove("n2"); });
+  await waitFor(() => expect(state.remove).toHaveBeenCalledTimes(1));
+  await act(async () => result.current.refresh());
+  expect(ids(result.current.items)).toEqual(["n3", "n1"]);
+  await act(async () => slow.reject(new Error("offline")));
+  expect(ids(result.current.items)).toEqual(["n3", "n2", "n1"]);
+});
+
+it("restores the newer fetched (redacted) row instead of the old snapshot when the delete fails", async () => {
+  const slow = deferred<unknown>();
+  state.remove.mockReturnValueOnce(slow.promise);
+  const { result } = await loaded();
+  act(() => { result.current.remove("n2"); });
+  await waitFor(() => expect(state.remove).toHaveBeenCalledTimes(1));
+  // 접근이 철회되어 서버가 같은 ID 를 가린(unavailable) 알림으로 돌려준다.
+  const redacted = { id: "n2", createdAt: 200, message: "", read: false, unavailable: true } as unknown as Notification;
+  state.list.mockResolvedValue({ items: [row("n3", 300), redacted, row("n1", 100)], nextCursor: null });
+  await act(async () => result.current.refresh());
+  expect(ids(result.current.items)).toEqual(["n3", "n1"]);
+  await act(async () => slow.reject(new Error("offline")));
+  expect(ids(result.current.items)).toEqual(["n3", "n2", "n1"]);
+  expect(result.current.items[1]).toBe(redacted);
+});

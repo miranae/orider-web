@@ -55,6 +55,20 @@ it("uses one injected callable for a profile batch and never falls back on backe
   expect(getDoc).not.toHaveBeenCalled();
 });
 
+it("세션 승인이 App Check 대기 중·요청 중 철회되면 프로필 배치를 요청·반영하지 않는다 (#1944)", async () => {
+  const { setCallableResult, setCallableImplementation, mockCallableInvocations } = await import("../__tests__/mocks/firebase");
+  const database = {} as Firestore;
+  let approved = true;
+  const services = { firestore: database, functions: {}, auth: { currentUser: { uid: "member" } }, isSessionApproved: () => approved, ensureAppCheckReady: vi.fn(async () => { approved = false; }) } as unknown as import("../contexts/FirebaseServicesContext").FirebaseServices;
+  setCallableResult("getPublicUserProfiles", { data: { profiles: [{ id: "a", nickname: "A" }] } });
+  const before = mockCallableInvocations.length;
+  await expect(getPublicUserProfiles(["a"], database, services)).rejects.toThrow("account_changed");
+  expect(mockCallableInvocations.length).toBe(before);
+  approved = true;
+  vi.mocked(services.ensureAppCheckReady).mockImplementation(async () => {});
+  setCallableImplementation("getPublicUserProfiles", () => { approved = false; return { data: { profiles: [{ id: "a", nickname: "A" }] } }; });
+  await expect(getPublicUserProfiles(["a"], database, services)).rejects.toThrow("account_changed");
+});
 
 it("preserves successful legacy roster reads when another profile fails", async () => {
   vi.mocked(getDoc).mockReset()

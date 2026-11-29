@@ -123,11 +123,19 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
   };
   const navigate = useNavigate();
 
-  // Sport filter
+  // 목록·달력도 월 합계와 같은 대표 선택(acceptedPhysicalActivities)을 쓴다.
+  // 대표 확인이 안 된 동안(aggregateUnavailable)은 원본을 숨기지 않는다.
   const filteredActivities = useMemo(() => {
-    if (sportFilter === "all") return activities;
-    return activities.filter(a => getDiscipline(a.type) === sportFilter);
-  }, [activities, sportFilter]);
+    let rows = activities;
+    if (!aggregateUnavailable) {
+      const merged = new Map<string, Activity>();
+      for (const a of activities) merged.set(a.id, a);
+      for (const a of representativeCandidates) merged.set(a.id, a);
+      rows = acceptedPhysicalActivities([...merged.values()], ftp);
+    }
+    if (sportFilter === "all") return rows;
+    return rows.filter(a => getDiscipline(a.type) === sportFilter);
+  }, [activities, representativeCandidates, aggregateUnavailable, ftp, sportFilter]);
 
   // Build calendar grid
   const firstDay = new Date(Date.UTC(year, month, 1));

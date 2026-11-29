@@ -26,7 +26,8 @@ export function activityMapWorldEndpoint(projectId: string | undefined, user: Us
   }
 }
 
-type Listener = (ready: boolean, failed: boolean) => void;
+/** denied: 월드는 붙었지만 이 리스너의 활동을 모두 거부했다 — 이미 받은 지도는 Firestore 로 권한을 다시 확인해야 한다. */
+type Listener = (ready: boolean, failed: boolean, denied?: boolean) => void;
 type Pool = ReturnType<typeof createPool>;
 const pools = new WeakMap<FirebaseServices, Map<User | null, Pool>>();
 
@@ -51,21 +52,30 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   let scopeTimer: ReturnType<typeof setTimeout> | undefined;
   let available = false;
-  // 월드가 권한 확인에서 거부한 활동(g1-web#4249). 이 풀이 사는 동안 월드 구독에서 빼고 Firestore 신호로만 받는다.
+  // 월드가 권한 확인에서 거부한 활동(g1-web#4249). 연결 단위 상태라 다시 붙을 때마다 비우고 서버의 첫 프레임으로 다시 받는다.
+  // 월드는 거부 활동도 구독에 남겨 신호마다 다시 확인하고, 허용되면 allowedActivityIds 로 알린다(g1-web#4262).
+  // 거부된 동안 그 활동은 Firestore 신호로만 받는다.
   const denied = new Set<string>();
-  // 4003(권한 없음)은 같은 범위로 다시 붙어도 거부되므로 범위가 바뀔 때까지 재연결하지 않는다(#1938).
-  let accessDenied = false;
+  // 4003(권한 없음)으로 닫힌 배치의 활동. 같은 범위로 다시 붙어도 거부되므로 범위가 바뀔 때까지 월드 구독에서 빼고,
+  // 나머지 배치는 계속 다시 붙는다(#1938, #1961).
+  const blocked = new Set<string>();
   const report = throttleWorldReports((source, error, context) => logClientError(source, error, context, services, user));
   let unwatch: (() => void) | undefined;
 
-  function notify(ready: boolean, failed: boolean, activityId?: string) {
+  // 월드가 실제로 전달하는 활동이 하나도 없는 리스너(전부 거부·차단)에는 준비 상태를 알리지 않는다(#1961).
+  const covered = (ids: Iterable<string>) => [...ids].some(id => subscribed.includes(id) && !denied.has(id) && !blocked.has(id));
+  function notify(ready: boolean, failed: boolean, activityIds?: string[]) {
     for (const [listener, ids] of listeners) {
-      if (!activityId || ids.has(activityId)) listener(ready, failed);
+      if (!activityIds || activityIds.some(id => ids.has(id))) {
+        if (ready && !covered(ids)) listener(false, failed, true);
+        else listener(ready, failed);
+      }
     }
   }
   function disconnect() {
     generation++;
     connected = false;
+    denied.clear();
     clearTimeout(baselineTimer);
     sockets.forEach(socket => socket.close());
     sockets = [];
@@ -73,11 +83,12 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
   function retry() {
     disconnect();
     notify(false, true);
-    if (available && !accessDenied) reconnectTimer = setTimeout(() => void connect(), backoff);
+    if (available) reconnectTimer = setTimeout(() => void connect(), backoff);
     backoff = Math.min(backoff * 2, 5000);
   }
   async function connect() {
-    if (!available || accessDenied || !subscribed.length || !listeners.size || services.auth.currentUser !== user) return;
+    const worldIds = subscribed.filter(id => !blocked.has(id));
+    if (!available || !worldIds.length || !listeners.size || services.auth.currentUser !== user) return;
     const sequence = ++generation;
     try {
       const token = await user?.getIdToken();
@@ -88,8 +99,6 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
       const request = (activityIds: string[]) => JSON.stringify({ v: 1, type: "activity_map_subscribe", activityIds, token, ...(appCheck ? { appCheck } : {}) });
       const encoder = new TextEncoder();
       const batches: string[][] = [[]];
-      const worldIds = subscribed.filter(id => !denied.has(id));
-      if (!worldIds.length) return;
       for (const id of worldIds) {
         const batch = batches[batches.length - 1]!;
         if (batch.length === 100 || encoder.encode(request([...batch, id])).byteLength > 4096) batches.push([id]);
@@ -114,28 +123,35 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
         };
         socket.onerror = () => lost("transport", new Error("Activity map WebSocket failed"));
         socket.onclose = ({ code }) => {
-          if (generation === sequence && code === 4003) accessDenied = true;
+          if (generation === sequence && code === 4003) batch.forEach(id => blocked.add(id));
           lost("close", new Error(`Activity map WebSocket closed (${code})`));
         };
         socket.onmessage = ({ data }) => {
           if (generation !== sequence || services.auth.currentUser !== user) return;
           try {
-            const frame = JSON.parse(String(data)) as { v?: number; type?: string; activityId?: string; deniedActivityIds?: unknown } | null;
+            const frame = JSON.parse(String(data)) as {
+              v?: number; type?: string; activityId?: string; deniedActivityIds?: unknown; allowedActivityIds?: unknown;
+            } | null;
             if (frame?.v !== 1 || frame.type !== "activity_map_signal" ||
-                (frame.deniedActivityIds !== undefined && !Array.isArray(frame.deniedActivityIds))) {
+                (frame.deniedActivityIds !== undefined && !Array.isArray(frame.deniedActivityIds)) ||
+                (frame.allowedActivityIds !== undefined && !Array.isArray(frame.allowedActivityIds))) {
               lost("protocol", new Error("Invalid activity map signal frame")); return;
             }
             const deniedIds = (frame.deniedActivityIds ?? []) as unknown[];
+            const allowedIds = (frame.allowedActivityIds ?? []) as unknown[];
             if ((frame.activityId !== undefined && !batch.includes(frame.activityId)) ||
-                deniedIds.some(id => typeof id !== "string" || !batch.includes(id))) {
+                [...deniedIds, ...allowedIds].some(id => typeof id !== "string" || !batch.includes(id))) {
               lost("scope", new Error("Unexpected activity map signal scope")); return;
             }
             for (const id of deniedIds as string[]) denied.add(id);
+            for (const id of allowedIds as string[]) denied.delete(id);
             ready.add(socket);
             if (ready.size !== batches.length) return;
             clearTimeout(baselineTimer);
             backoff = 500;
-            const changed = connected ? frame.activityId : undefined;
+            // 붙은 뒤의 프레임은 바뀐 활동(없으면 뷰어 신호라 전체)과 새로 거부·허용된 활동의 리스너에만 알린다.
+            const changed = connected && frame.activityId !== undefined
+              ? [frame.activityId, ...deniedIds as string[], ...allowedIds as string[]] : undefined;
             connected = true;
             notify(true, false, changed);
           } catch (error) { lost("decode", error); }
@@ -155,7 +171,7 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
       const ids = [...new Set([...listeners.values()].flatMap(values => [...values]))].sort();
       if (ids.length === subscribed.length && ids.every((id, index) => id === subscribed[index])) return;
       subscribed = ids;
-      accessDenied = false;
+      blocked.clear();
       clearTimeout(reconnectTimer);
       disconnect();
       notify(false, false);
@@ -174,7 +190,7 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
           notify(false, true);
         }
       }, report);
-      if (connected && ids.every(id => subscribed.includes(id))) listener(true, false);
+      if (connected && ids.every(id => subscribed.includes(id)) && covered(ids)) listener(true, false);
       scheduleScope();
       return () => {
         listeners.delete(listener);

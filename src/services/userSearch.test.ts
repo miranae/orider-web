@@ -28,4 +28,22 @@ describe("사용자 검색 호출 (#1485)", () => {
     });
     await expect(searchUsers("rider", null, services)).rejects.toThrow("account_changed");
   });
+
+  it("App Check 대기 중 세션 승인이 철회되면 요청하지 않는다 (#1944)", async () => {
+    const services = embedded();
+    let approved = true;
+    (services as unknown as { isSessionApproved: () => boolean }).isSessionApproved = () => approved;
+    vi.mocked(services.ensureAppCheckReady).mockImplementation(async () => { approved = false; });
+    const before = mockCallableInvocations.length;
+    await expect(searchUsers("rider", null, services)).rejects.toThrow("account_changed");
+    expect(mockCallableInvocations.length).toBe(before);
+  });
+
+  it("요청 중 세션 승인이 철회되면 응답을 버린다 (#1944)", async () => {
+    const services = embedded();
+    let approved = true;
+    (services as unknown as { isSessionApproved: () => boolean }).isSessionApproved = () => approved;
+    setCallableImplementation("searchUsers", () => { approved = false; return { data: { items: [{ id: "a" }], nextCursor: null } }; });
+    await expect(searchUsers("rider", null, services)).rejects.toThrow("account_changed");
+  });
 });

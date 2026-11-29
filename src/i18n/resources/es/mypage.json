@@ -1,0 +1,22 @@
+{
+  "loginRequired": "Debes iniciar sesión.",
+  "defaultNickname": "Ciclista",
+  "stravaConnected": "Strava conectado",
+  "edit": "Editar",
+  "stats.followers": "Seguidores",
+  "stats.following": "Siguiendo",
+  "stats.activities": "Actividades",
+  "section.training": "Entrenamiento",
+  "section.account": "Cuenta",
+  "menu.fitness.label": "Análisis de forma física",
+  "menu.fitness.sub": "CTL · ATL · TSB · Zonas de potencia",
+  "menu.plan.label": "Plan de entrenamiento",
+  "menu.plan.sub": "Objetivos semanales · Generador de planes",
+  "menu.log.label": "Registro de entrenamiento",
+  "menu.log.sub": "Resumen mensual · Registro de actividades",
+  "menu.yearRecap": "Resumen del año",
+  "menu.settings": "Ajustes",
+  "menu.strava": "Integración con Strava",
+  "menu.manual": "Guía de la app",
+  "menu.logout": "Cerrar sesión"
+}

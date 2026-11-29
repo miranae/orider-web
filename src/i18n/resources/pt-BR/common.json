@@ -1,0 +1,591 @@
+{
+  "surfaceStatus": {
+    "loadingAnalysis": "Carregando análise",
+    "loadingProfile": "Carregando perfil",
+    "loadingScreen": "Carregando tela",
+    "waitingAuthorization": "Aguardando autorização do aplicativo",
+    "creatorViews": "Visualizações do Creator Hub",
+    "share": "Compartilhar"
+  },
+  "button": {
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "confirm": "Confirmar",
+    "delete": "Excluir",
+    "edit": "Editar",
+    "back": "Voltar",
+    "loading": "Carregando…",
+    "retry": "Tentar novamente",
+    "close": "Fechar",
+    "more": "Mais",
+    "nextTabs": "Mais abas",
+    "previousTabs": "Abas anteriores",
+    "less": "Menos",
+    "login": "Entrar",
+    "logout": "Sair",
+    "loginGoogle": "Entrar",
+    "markAllRead": "Marcar tudo como lido"
+  },
+  "error": {
+    "generic": "Algo deu errado.",
+    "network": "Erro de rede.",
+    "permission": "Você não tem permissão.",
+    "notFound": "Não encontrado.",
+    "title": "Algo deu errado",
+    "description": "Tente novamente em instantes.",
+    "boundaryTitle": "Algo deu errado",
+    "unknownError": "Erro desconhecido",
+    "reload": "Recarregar",
+    "reloadAriaLabel": "Recarregar página",
+    "offlineBanner": "Você está offline. Algumas telas tentarão novamente quando a conexão voltar.",
+    "offlineTitle": "Você está offline",
+    "offlineDescription": "As telas que ainda não estão em cache tentarão carregar automaticamente quando você voltar a ficar online.",
+    "waitingOnline": "Aguardando conexão",
+    "appLoadFailed": "Não foi possível carregar o aplicativo",
+    "appLoadFailedReload": "Recarregar"
+  },
+  "label": {
+    "today": "Hoje",
+    "yesterday": "Ontem",
+    "thisWeek": "Esta semana",
+    "thisMonth": "Este mês",
+    "all": "Tudo",
+    "language": "Idioma",
+    "profile": "Perfil",
+    "settings": "Configurações",
+    "rider": "Ciclista",
+    "ride": "Pedal",
+    "notifications": "Notificações",
+    "noNotifications": "Nenhuma notificação",
+    "search": "Buscar",
+    "searchEmpty": "Nenhum resultado para \"{{query}}\"",
+    "loadingHint": "Carregando"
+  },
+  "auth": {
+    "loginRequiredTitle": "É necessário entrar",
+    "loginRequiredDescription": "Entre para usar este recurso.",
+    "loginValue": "Entre para salvar seus pedais",
+    "loginLoading": "Entrando…",
+    "loginFailed": "Não foi possível entrar. Tente novamente."
+  },
+  "notFound": {
+    "description": "A página que você solicitou não existe ou foi movida."
+  },
+  "footer": {
+    "feedback": "Feedback",
+    "terms": "Termos",
+    "privacy": "Privacidade",
+    "community": "Diretrizes da comunidade",
+    "contact": "Contato",
+    "more": "Mais",
+    "collapse": "Recolher",
+    "appManual": "Manual do aplicativo",
+    "webManual": "Manual da web",
+    "aiPolicy": "Política do Treinador IA",
+    "stravaTerms": "Termos do Strava",
+    "calculator": "Calculadora pública",
+    "partnershipInquiry": "Participe",
+    "help": "Ajuda",
+    "policies": "Termos e políticas",
+    "install": "Baixar o app",
+    "navigation": "Informações do site",
+    "email": "E-mail"
+  },
+  "partnership": {
+    "eyebrow": "OUR RIDER. OPEN RIDER.",
+    "title": "Participe do Orider",
+    "intro": "Ajude a construir, conecte-se ou explore como ele pode durar. Escolha a conversa que você gostaria de começar.",
+    "choicesLabel": "Maneiras de se envolver",
+    "back": "Todas as formas de se envolver",
+    "aboutContext": "Criado por um ciclista, moldado pelas pessoas que o usam.",
+    "aboutLink": "Como o Orider começou",
+    "jumpToContact": "Comece uma conversa por e-mail",
+    "contactTitle": "Conte sua história por e-mail",
+    "contactDescription": "Você não precisa de uma proposta formal. Compartilhe o quanto quiser dos itens abaixo.",
+    "emailLabel": "E-mail",
+    "emailHint": "Selecione o endereço para copiá-lo ou use o botão para abrir o seu aplicativo de e-mail.",
+    "supportText": "Tem alguma pergunta sobre o aplicativo ou uma melhoria em mente?",
+    "supportLink": "Dúvidas gerais e feedback",
+    "build": {
+      "title": "Construa com a gente",
+      "summary": "Planejamento de produto, design, entrada na equipe e contribuições de código aberto",
+      "intro": "O Orider é um produto em estágio inicial que nasceu de frustrações em pedais reais. Ajude a moldar uma plataforma que ciclistas e corredores melhoram e usam juntos.",
+      "sections": [
+        {
+          "title": "Planejamento de produto e design são nossas maiores necessidades",
+          "description": "Ajude a decidir o que construir primeiro e a melhorar a jornada, da preparação para uma atividade até a revisão dos registros. Queremos trabalhar com pessoas que desejam transformar feedback real de usuários em um produto melhor."
+        },
+        {
+          "title": "Considere fazer parte da equipe",
+          "description": "Conte qual papel e forma de contribuição você tem em mente. Estamos abertos a conversas sobre cofundação ou entrada na equipe, começando por entender a direção um do outro."
+        },
+        {
+          "title": "Comece pequeno com código aberto",
+          "description": "Explore o código e a documentação no repositório web público, sugira melhorias ou contribua. Algo que você notar ao usar o Orider é um bom ponto de partida."
+        }
+      ],
+      "repository": "Ver o repositório público da web no GitHub",
+      "contactDetails": [
+        "Uma breve apresentação e o papel que interessa a você",
+        "Sua experiência, portfólio ou link do GitHub, se tiver",
+        "Como você gostaria de trabalhar com a gente e as ideias que quer compartilhar"
+      ],
+      "emailAction": "Enviar e-mail sobre entrar na equipe"
+    },
+    "collaborate": {
+      "title": "Parcerias e publicidade",
+      "summary": "Integrações de dispositivos, colaborações de marca, publicidade direta, patrocínios e eventos locais",
+      "intro": "Buscamos conexões que ajudem as pessoas a se manterem ativas. Conte sobre parcerias, publicidade direta ou patrocínios que possam ampliar a experiência do Orider.",
+      "sections": [
+        {
+          "title": "Integrações de dispositivos e serviços",
+          "description": "Proponha formas de conectar sensores, dispositivos esportivos e serviços de treino que as pessoas possam usar juntos."
+        },
+        {
+          "title": "Marcas, publicidade direta e patrocínios",
+          "description": "Conversas sobre campanhas conjuntas, benefícios para usuários, publicidade direta e patrocínio de marcas são bem-vindas. Podemos buscar o formato mais adequado com base na sua proposta."
+        },
+        {
+          "title": "Clubes, eventos e conteúdo",
+          "description": "Compartilhe ideias de pedais e corridas em grupo, provas e desafios, conteúdo de coaching ou projetos criativos conjuntos."
+        },
+        {
+          "title": "Lojas, viagens e projetos locais",
+          "description": "Proponha formas de conectar bicicletarias, manutenção, aluguel de equipamentos, viagens ativas e rotas locais. Ideias além desses exemplos também são bem-vindas."
+        }
+      ],
+      "contactDetails": [
+        "Uma apresentação sua, da sua organização ou marca, e seus contatos",
+        "Sua ideia de parceria, publicidade ou patrocínio",
+        "O público-alvo, o prazo previsto e materiais úteis, se tiver"
+      ],
+      "emailAction": "Enviar ideia de parceria por e-mail"
+    },
+    "investment": {
+      "title": "Contato sobre investimento",
+      "summary": "A direção de uma plataforma esportiva aberta e de um negócio sustentável",
+      "intro": "Queremos construir confiança, não posse. Gostaríamos de conhecer investidores que compartilhem a direção de uma plataforma esportiva aberta e queiram explorar um negócio duradouro para o Orider.",
+      "sections": [
+        {
+          "title": "Comece por onde estamos hoje",
+          "description": "O Orider está em estágio inicial, refinando o produto com uso real. Estamos explorando como um valor duradouro para quem o usa pode sustentar um negócio sustentável."
+        },
+        {
+          "title": "Traga suas perguntas sobre produto e negócio",
+          "description": "Conte o que interessa a você e o que gostaria de entender. Queremos começar uma conversa sobre investimento baseada no produto atual e na nossa visão de negócio."
+        }
+      ],
+      "contactDetails": [
+        "Seu nome ou organização e seus contatos",
+        "A direção de negócio ou a perspectiva de investimento que interessa a você",
+        "Perguntas ou materiais que você gostaria de discutir primeiro"
+      ],
+      "emailAction": "Enviar e-mail sobre investimento"
+    }
+  },
+  "nav": {
+    "planRecords": "Plano / registros",
+    "todayTraining": "Treino de hoje",
+    "analysis": "Análise",
+    "fitness": "Condição",
+    "plan": "Plano",
+    "log": "Diário de treino",
+    "courses": "Rotas",
+    "leaderboard": "Classificação",
+    "events": "Eventos",
+    "social": "Social",
+    "my": "Meu perfil",
+    "home": "Início",
+    "coach": "Treinador",
+    "explore": "Explorar",
+    "community": "Comunidade",
+    "settings": "Configurações",
+    "segments": "Segmentos",
+    "discover": "Desafios",
+    "board": "Comunidade",
+    "creator": "Ferramentas de pedal",
+    "friends": "Amigos",
+    "friendRequests": "{{count}} solicitações de amizade recebidas",
+    "aboutOrider": "Sobre o Orider",
+    "profile": "Perfil",
+    "account": "Conta",
+    "mainNavAria": "Navegação principal",
+    "clubs": "Clubes",
+    "goals": "Metas",
+    "chat": "Chat",
+    "equipment": "Equipamento",
+    "developerDocs": "Documentação para desenvolvedores",
+    "challenges": "Desafios",
+    "records": "Recordes",
+    "people": "Pessoas",
+    "recordsStudio": "Criar com seus pedais",
+    "communityHub": "Comunidade"
+  },
+  "about": {
+    "title": "Registros de pedal que levam à próxima escolha",
+    "subtitle": "O Orider reúne histórico de atividades, descoberta de rotas, grupos e eventos em uma única plataforma de pedal.",
+    "pointsAria": "Sobre o Orider",
+    "points": [
+      "Use seus dados de atividade para entender o ritmo do treino e os sinais de recuperação.",
+      "Encontre o próximo desafio em rotas, segmentos e classificações.",
+      "Conheça ciclistas e compartilhe experiências em grupos, eventos e na comunidade."
+    ]
+  },
+  "search": {
+    "activities": "Atividades",
+    "courses": "Rotas"
+  },
+  "time": {
+    "justNow": "agora mesmo",
+    "minsAgo": "há {{count}} min",
+    "hoursAgo": "há {{count}} h",
+    "daysAgo": "há {{count}} d",
+    "am": "AM",
+    "pm": "PM",
+    "hour": "Hora",
+    "minute": "Min",
+    "yesterday": "Ontem"
+  },
+  "field": {
+    "datePlaceholder": "Selecione a data",
+    "timePlaceholder": "Selecione o horário",
+    "selectDateAria": "Selecione a data",
+    "selectTimeAria": "Selecione o horário",
+    "prevMonth": "Mês anterior",
+    "nextMonth": "Próximo mês",
+    "now": "Agora",
+    "clear": "Limpar",
+    "presetWeek": "+1 semana",
+    "presetMonth": "+1 mês",
+    "preset3Months": "+3 meses",
+    "yearMonth": "{{month}} {{year}}",
+    "dateLabel": "{{weekday}}, {{day}}/{{month}}/{{year}}"
+  },
+  "discipline": {
+    "selectAria": "Selecione a modalidade",
+    "tri": "Multi",
+    "bike": "Ciclismo",
+    "run": "Corrida",
+    "swim": "Natação",
+    "other": "Outros",
+    "comingSoon": "Em breve"
+  },
+  "unit": {
+    "km": "km",
+    "mi": "mi",
+    "m": "m",
+    "ft": "ft",
+    "h": "h",
+    "min": "min",
+    "sec": "s"
+  },
+  "difficulty": {
+    "easy": "Fácil",
+    "mid": "Médio",
+    "hard": "Difícil",
+    "hc": "HC"
+  },
+  "weekday": {
+    "mon": "Seg",
+    "tue": "Ter",
+    "wed": "Qua",
+    "thu": "Qui",
+    "fri": "Sex",
+    "sat": "Sáb",
+    "sun": "Dom"
+  },
+  "topnav": {
+    "searchPlaceholder": "Buscar",
+    "notifications": "Notificações",
+    "activities": "Atividades",
+    "language": "Idioma",
+    "mobileNavigation": "Navegação móvel",
+    "menuSearch": {
+      "label": "Buscar no Orider",
+      "category": "Categoria de busca",
+      "keyword": "Termo de busca",
+      "placeholder": "Buscar",
+      "submit": "Buscar",
+      "activities": "Atividades",
+      "athletes": "Pessoas",
+      "clubs": "Clubes",
+      "courses": "Rotas",
+      "segments": "Segmentos",
+      "posts": "Publicações",
+      "athletesHint": "Encontre pessoas por e-mail, apelido ou código de amigo",
+      "clubsHint": "Busque clubes públicos pelo início do nome. Diferencia maiúsculas de minúsculas.",
+      "filters": "Condições de busca: {{count}}",
+      "clear": "Limpar condições de busca",
+      "scope": "Escopo das atividades",
+      "following": "Seguindo",
+      "date": "Data",
+      "sport": "Esporte",
+      "city": "Cidade do clube público (correspondência exata)",
+      "surface": "Superfície",
+      "difficulty": "Dificuldade",
+      "owner": "Escopo das rotas",
+      "segmentType": "Tipo de segmento",
+      "board": "Comunidade",
+      "tag": "Tag (correspondência exata)",
+      "all": "Tudo",
+      "friends": "Amigos",
+      "self": "Minhas atividades",
+      "7d": "Últimos 7 dias",
+      "30d": "Últimos 30 dias",
+      "90d": "Últimos 90 dias",
+      "year": "Este ano",
+      "bike": "Ciclismo",
+      "run": "Corrida",
+      "swim": "Natação",
+      "tri": "Triatlo",
+      "paved": "Asfalto",
+      "gravel": "Cascalho",
+      "mixed": "Misto",
+      "myCourses": "Minhas rotas",
+      "climb": "Subida",
+      "flat": "Plano",
+      "difficulty1": "Nível 1",
+      "difficulty2": "Nível 2",
+      "difficulty3": "Nível 3",
+      "difficulty4": "Nível 4",
+      "difficulty5": "Nível 5"
+    }
+  },
+  "notif": {
+    "fromUser": "Notificação de {{fromNickname}}"
+  },
+  "sportFilter": {
+    "bike": "🚴 Ciclismo",
+    "run": "🏃 Corrida",
+    "swim": "🏊 Natação"
+  },
+  "social": {
+    "tabFriends": "Amigos",
+    "tabGroups": "Grupos",
+    "searchFriendsPlaceholder": "Buscar amigos",
+    "friendCodeCopied": "Código de amigo copiado",
+    "shareMyCode": "Compartilhar meu código",
+    "addFriends": "Adicionar amigos",
+    "followingCount": "Seguindo {{count}}",
+    "following": "Seguindo",
+    "searchEmpty": "Nenhum resultado encontrado",
+    "noFriends": "Nenhum amigo ainda",
+    "noFriendsDesc": "Use a página Amigos para inserir códigos de amigo e gerenciar solicitações.",
+    "newGroup": "+ Criar novo grupo",
+    "myGroupCount": "Meus grupos ({{count}})",
+    "memberCount": "{{count}} membros",
+    "noGroups": "Você não participa de nenhum grupo"
+  },
+  "sport": {
+    "ride": "Pedal",
+    "mtb": "MTB",
+    "gravel": "Gravel",
+    "ebike": "E-bike",
+    "velolift": "Velolift",
+    "virtualRide": "Pedal virtual",
+    "run": "Corrida",
+    "trailRun": "Trail run",
+    "virtualRun": "Corrida virtual",
+    "walk": "Caminhada",
+    "hike": "Trilha",
+    "swim": "Natação",
+    "workout": "Treino",
+    "weightTraining": "Musculação",
+    "yoga": "Ioga",
+    "tennis": "Tênis",
+    "soccer": "Futebol",
+    "golf": "Golfe",
+    "ski": "Esqui",
+    "snowboard": "Snowboard",
+    "activity": "Atividade",
+    "indoor": "Indoor"
+  },
+  "map": {
+    "placeholder": "Mapa",
+    "noRouteData": "Sem dados de rota",
+    "routeImageAlt": "Mapa da rota da atividade",
+    "routePreviewTitle": "Prévia da rota",
+    "routePreviewDescription": "O mapa não está disponível, por isso apenas a linha da rota é exibida.",
+    "unavailableTitle": "Não foi possível preparar o mapa",
+    "unavailableDescription": "Os dados da rota continuam disponíveis."
+  },
+  "designTheme": {
+    "default": "Padrão",
+    "appParity": "Igual ao app"
+  },
+  "discover": {
+    "title": "Descobrir",
+    "subtitle": "Rotas, segmentos e classificações em um só lugar",
+    "searchPlaceholder": "Buscar rotas e segmentos…",
+    "searching": "Buscando…",
+    "noResults": "Nenhum resultado",
+    "viewAll": "Ver todos",
+    "entrySegmentsDesc": "Explore segmentos próximos no mapa",
+    "entryLeaderboardDesc": "Veja o KOM e os rankings de pedal",
+    "entryCoursesDesc": "Encontre rotas para pedalar",
+    "challenge": {
+      "beatPr": "Bater meu tempo",
+      "strength": "Explore seus pontos fortes",
+      "newPlace": "Novos lugares",
+      "popularCourses": "Rotas populares",
+      "notable": "Segmentos em destaque",
+      "monthlyTitle": "Desafio mensal pessoal",
+      "monthlyHeading": "Desafio de distância de {{month}}",
+      "monthlyDescription": "Use a distância das suas atividades para buscar uma meta de 300, 500 ou 1.000 km.",
+      "monthlyProgressLabel": "Progresso do desafio mensal de distância",
+      "monthlyRemaining": "Faltam {{distance}} km",
+      "monthlyCompleted": "Meta mensal concluída",
+      "joinTier": "Participar de {{tier}} km",
+      "joined": "Participando",
+      "joinSuccess": "Você entrou no desafio de {{tier}} km.",
+      "joinFailed": "Não foi possível salvar sua participação no desafio.",
+      "loading": "Carregando o progresso deste mês…",
+      "predicted": "Estim. {{time}}",
+      "faster": "−{{sec}} s mais rápido"
+    }
+  },
+  "likers": {
+    "more": "+{{count}}",
+    "andOthers": "+{{count}} pessoas",
+    "kudos": {
+      "title": "{{count}} kudos",
+      "aria": "{{count}} kudos: {{names}}"
+    },
+    "like": {
+      "title": "{{count}} curtidas",
+      "aria": "{{count}} curtidas: {{names}}"
+    }
+  },
+  "embeddedStatus": {
+    "hubLoading": "Carregando conteúdo.",
+    "cached": "Exibindo informações salvas anteriormente.",
+    "loading": "Carregando dados de atividades e treino.",
+    "unavailable": "Não foi possível conectar agora. Verifique sua conexão e tente novamente.",
+    "analysisMissing": "Esta atividade não tem dados de análise para mostrar.",
+    "profileNotFound": "Perfil não encontrado.",
+    "signInInApp": "Entre em Configurações › Conta no aplicativo."
+  },
+  "dialog": {
+    "alertTitle": "Aviso",
+    "confirmTitle": "Confirmar",
+    "promptTitle": "Entrada",
+    "ok": "OK"
+  },
+  "nav.create": "+ Criar",
+  "nav.create.course": "Criar rota",
+  "nav.create.segment": "Criar segmento",
+  "nav.create.event": "Criar evento",
+  "nav.create.club": "Criar clube",
+  "nav.create.post": "Escrever publicação",
+  "nav.create.import": "Importar atividade",
+  "nav.create.goal": "Criar meta",
+  "discipline.compact.tri": "Multi",
+  "discipline.compact.bike": "Bike",
+  "discipline.compact.run": "Corrida",
+  "discipline.compact.swim": "Natação",
+  "discipline.compact.soon": "Em breve",
+  "profileSocial": {
+    "followers": "Seguidores",
+    "following": "Seguindo",
+    "empty": "Nenhuma conexão ainda.",
+    "unavailable": "Não foi possível carregar as conexões.",
+    "retry": "Tentar novamente",
+    "more": "Carregar mais",
+    "activities": "Atividades",
+    "latest": "Última atividade",
+    "noActivities": "Nenhuma atividade ainda.",
+    "streak": "Sua sequência",
+    "weeks": "{{count}} semanas",
+    "weeksAtLeast": "Pelo menos {{count}} semanas",
+    "thisWeek": "Esta semana",
+    "unknownDay": "Desconhecido",
+    "activeDay": "Ativo",
+    "restDay": "Sem atividade",
+    "streakWindow": "Últimas 52 semanas · As semanas começam na segunda-feira, no horário da Coreia. Se esta semana estiver vazia, a sequência começa na semana passada.",
+    "futureDay": "Próximo",
+    "limited": "Verificadas até 400 atividades recentes. A continuidade anterior não foi verificada.",
+    "activityUnavailable": "Não foi possível carregar o histórico de atividades."
+  },
+  "activitySubscriptions": {
+    "subscriptions": "Inscrições",
+    "subscribers": "Inscritos",
+    "friends": "Amigos",
+    "subscribe": "Inscrever-se",
+    "unsubscribe": "Cancelar inscrição",
+    "checking": "Verificando",
+    "updating": "Atualizando…",
+    "notDeployed": "Inscrições em breve",
+    "forbidden": "Inscrição indisponível",
+    "unavailable": "Não foi possível verificar o status da inscrição.",
+    "management": "Amigos e relações",
+    "blocked": "Bloqueados",
+    "unblock": "Desbloquear",
+    "blockedDescription": "Apenas pessoas que você bloqueou. Desbloquear não restaura amizades nem inscrições.",
+    "actionFailed": "Não foi possível atualizar. Tente novamente.",
+    "managementNotReady": "Gerenciamento de relações em breve",
+    "signInRequired": "Entre no aplicativo para seguir este ciclista."
+  },
+  "notif.loading": "Verificando notificações…",
+  "notif.failed": "Não foi possível verificar o status das notificações. Tente novamente.",
+  "notif.retry": "Tentar novamente",
+  "notif.more": "Carregar notificações mais antigas",
+  "notif.unavailable": "Esta notificação foi excluída ou não está mais acessível.",
+  "notif.commentDestination": "Comentário da notificação",
+  "notif.loginDestination": "Entre para ler este comentário. Você voltará para cá depois de entrar.",
+  "notif.signIn": "Entrar",
+  "notif.targetUnavailable": "Este comentário foi excluído, oculto ou não está mais acessível.",
+  "coachPages": {
+    "condition": "Condição",
+    "today": "Hoje",
+    "analysis": "Análise",
+    "plan": "Plano",
+    "goals": "Metas"
+  },
+  "challengeGuest": {
+    "loginAction": "Entre para começar um desafio",
+    "title": "Escolha sua meta de distância deste mês",
+    "body": "Acompanhe uma meta mensal de distância e participe de uma liga de distância com seu clube.",
+    "previewTitle": "Exemplos de metas mensais de distância",
+    "example": "Por exemplo: 300, 500 ou 1.000 km em um mês. Entre para usar suas próprias atividades."
+  },
+  "creatorHubCopy": {
+    "consent_to_ai_ride_diary_generation": "Consentimento para gerar o diário de pedal com IA",
+    "external_ai_processor_country": "Processador de IA externo · país",
+    "data_sent": "Dados enviados",
+    "data_excluded": "Dados excluídos",
+    "retention": "Retenção",
+    "location_activity_names_and_raw_heart": "Localização, nomes de atividades e dados brutos de frequência cardíaca/potência não são enviados. Seu diário é privado; revise o destaque separado antes de compartilhá-lo você mesmo.",
+    "ai_processor_privacy_policy": "Política de privacidade do processador de IA",
+    "cancel": "Cancelar",
+    "agree_and_generate": "Concordar e gerar",
+    "connections_and_data_access": "Conexões e acesso aos dados",
+    "more_ways_to_use_your_rides": "Mais formas de usar seus pedais",
+    "guides_for_your_tools": "Guias para suas ferramentas",
+    "result": "Resultado",
+    "setup_and_steps": "Configuração e etapas",
+    "prepare": "Preparar",
+    "steps": "Etapas",
+    "ai_prompt_and_copy": "Prompt de IA e texto",
+    "prompt_for_your_ai_assistant": "Prompt para seu assistente de IA",
+    "data_permissions_and_connections": "Permissões de dados e conexões",
+    "preview_output": "Prévia do resultado",
+    "generation_limits_and_data": "Limites de geração e dados",
+    "could_not_save_the_image_please": "Não foi possível salvar a imagem. Tente novamente.",
+    "private_diary_only_you": "Diário privado · só você",
+    "how_to_connect_your_tools": "Como conectar suas ferramentas",
+    "workflow_and_data_protection": "Fluxo de trabalho e proteção de dados"
+  },
+  "impersonation": {
+    "active": "Sessão delegada — acesso como <account>{{name}}</account> (emitida por {{issuedBy}})",
+    "exit": "Encerrar",
+    "exitFailed": "Não foi possível encerrar a sessão delegada. Você ainda está conectado à conta delegada. Tente novamente."
+  },
+  "community": {
+    "searchPlaceholder": "Buscar ciclistas · posts",
+    "search": "Buscar",
+    "riders": "Ciclistas",
+    "posts": "Posts"
+  },
+  "notif.delete": "Excluir notificação",
+  "notif.deleteFailed": "Não foi possível excluir a notificação. Tente novamente em instantes."
+}
