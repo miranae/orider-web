@@ -587,6 +587,7 @@ function AuthorizedSurface({
                 <AthleteProfileSurface retryKey={retryKey} onReady={hubReady} onError={hubError} />
               ) : surfaceKind === "activity-public" && activityId ? (
                 <PublicActivitySurface embedded activityId={activityId} commentId={embeddedTarget} retryKey={retryKey}
+                  thumbnailOnly={embeddedParams.get("view") === "thumbnail"}
                   onReady={() => bridge.send("surface.ready", { activityId })}
                   onError={(code) => bridge.send("surface.error", { code })} />
               ) : surfaceKind === "activity-analysis" && activityId ? (
