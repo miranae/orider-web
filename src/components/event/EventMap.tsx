@@ -373,7 +373,6 @@ export default function EventMap({
     window.addEventListener(THEME_CHANGE_EVENT_NAME, onTheme);
     return () => window.removeEventListener(THEME_CHANGE_EVENT_NAME, onTheme);
   }, []);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const routeCasingColor = useMemo(() => resolveCssColor("var(--primary-fg)"), [themeTick]);
 
   const handleMarkerClick = useCallback(
