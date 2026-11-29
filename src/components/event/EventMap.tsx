@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getMapboxToken, MAP_STYLE, DEFAULT_VIEW, applyKoreaCyclingStyle } from "../../utils/mapbox";
 import { decodePolyline } from "../../utils/polyline";
-import { resolveCssColor } from "../../utils/cssColor";
+import { resolveMapboxColor } from "../../utils/cssColor";
 import { THEME_CHANGE_EVENT_NAME } from "../../contexts/ThemeContext";
 
 export interface LocationData {
@@ -373,7 +373,7 @@ export default function EventMap({
     window.addEventListener(THEME_CHANGE_EVENT_NAME, onTheme);
     return () => window.removeEventListener(THEME_CHANGE_EVENT_NAME, onTheme);
   }, []);
-  const routeCasingColor = useMemo(() => resolveCssColor("var(--primary-fg)"), [themeTick]);
+  const routeCasingColor = useMemo(() => resolveMapboxColor("var(--primary-fg)"), [themeTick]);
 
   const handleMarkerClick = useCallback(
     (loc: LocationData) => {
