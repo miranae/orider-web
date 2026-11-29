@@ -148,6 +148,19 @@ describe("explore embed", () => {
     expect(embeddedCss).not.toMatch(/(^|[\s,])\.explore-page-title\s*\{/m);
   });
 
+  it("puts the new course button beside the search box only in the narrow explore embed", () => {
+    // 제목·부제가 숨은 앱 탐색에서는 「+ 새 코스」가 혼자 한 줄을 차지했다(#1976) — 검색 줄 버튼은 임베드에서만 보이고 웹은 숨긴다.
+    const embeddedCss = readFileSync(resolve(import.meta.dirname, "../embedded.css"), "utf8");
+    const courseCss = readFileSync(resolve(import.meta.dirname, "../../features/courses/course-review.css"), "utf8");
+    expect(courseCss).toMatch(/\.course-catalog \.course-create-inline \{ display: none; \}/);
+    const narrow = embeddedCss.slice(embeddedCss.indexOf("코스 목록(#1976)"));
+    expect(narrow).toMatch(/@media \(max-width: 36rem\)/);
+    expect(narrow).toMatch(/\.orider-embedded-explore \.course-catalog \.course-create-inline \{ display: inline-flex;/);
+    expect(narrow).toMatch(/\.orider-embedded-explore \.course-create-head \{ display: none; \}/);
+    // 머리 줄은 흐름에서만 뺀다 — display:none 이면 숨긴 제목이 접근성 트리에서 사라진다.
+    expect(narrow).not.toMatch(/\.course-catalog-head[^{]*\{ display: none/);
+  });
+
   it.each(["page=recipes", "hubPage=recipes&section=deploy"])("opens the default courses tab for the removed recipes tab (%s)", async query => {
     renderSurface(<ExploreSurface {...props} />, `/ko/embed/explore?${query}`);
     expect(await screen.findByTestId("page-courses")).toBeInTheDocument();

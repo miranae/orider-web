@@ -16,6 +16,8 @@
 .course-catalog-head > :last-child { flex-shrink: 0; }
 /* 비로그인 CTA 는 문구가 길어 좁은 폭에서 아래 줄로 넘긴다 */
 .course-catalog-head:has(> [data-testid="E1-5-2"]) { flex-wrap: wrap; }
+/* 검색창 옆 「새 코스」는 앱 탐색 임베드(제목이 숨은 좁은 화면)에서만 보인다 — embedded.css(#1976) */
+.course-catalog .course-create-inline { display: none; }
 .course-detail-surface h1,
 .course-create-surface h1,
 .course-edit-surface h1 { font-size: var(--fs-xl); line-height: 1.35; }
