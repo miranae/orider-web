@@ -165,9 +165,10 @@ it("탭과 날짜 상세 상태 변경은 월 대표를 다시 계산하지 않�
 
 
 it("keeps dense month records bounded by page and starts a changed month or sport at page one", () => {
-  const rides = Array.from({ length: 41 }, (_, i) => activity(`dense-${i}`, 2));
+  // 같은 시각·시간이 겹치면 한 주행으로 묶이므로 서로 겹치지 않는 짧은 기록으로 만든다.
+  const rides = Array.from({ length: 41 }, (_, i) => ({ ...activity(`dense-${i}`, 2), startTime: new Date(2026, 8, 2, 9).getTime() + i * 1000, summary: { distance: 20000, ridingTimeMillis: 500, tss: 60 } } as Activity));
   const runs = rides.map((a, i) => ({ ...a, id: `run-${i}`, type: "Run", description: `Run dense-${i}` }));
-  const october = rides.map(a => ({ ...a, id: `oct-${a.id}`, description: `October ${a.id}`, startTime: new Date(2026, 9, 2, 9).getTime() }));
+  const october = rides.map(a => ({ ...a, id: `oct-${a.id}`, description: `October ${a.id}`, startTime: new Date(2026, 9, 2, 9).getTime() + (a.startTime % 100000) }));
   const acts = [...rides, ...runs, ...october];
   const view = render(<MemoryRouter><MobileLogPage activities={acts} year={2026} month={8} onChangeMonth={vi.fn()} /></MemoryRouter>);
   expect(screen.getAllByText(/^(Ride|Run) dense-/)).toHaveLength(20);
@@ -182,4 +183,22 @@ it("keeps dense month records bounded by page and starts a changed month or spor
   fireEvent.click(screen.getByRole("button", { name: "다음 기록" }));
   expect(screen.getAllByText(/^October dense-/)).toHaveLength(1);
   expect(screen.getByRole("button", { name: "다음 기록" })).toBeDisabled();
+});
+
+describe("같은 주행의 O-Rider·Strava 사본 (#1963)", () => {
+  const orider = { ...activity("orider-copy", 3), userId: "u1", source: "orider" } as Activity;
+  const strava = { ...orider, id: "strava-copy", source: "strava", description: "Ride strava-copy" } as Activity;
+
+  it("목록·달력·날짜 상세가 월 합계와 같은 대표 1건만 보여 준다", () => {
+    render(<MemoryRouter><MobileLogPage activities={[orider, strava]} year={2026} month={8} onChangeMonth={vi.fn()} /></MemoryRouter>);
+    expect(screen.getByLabelText("이번 달 운동 요약")).toHaveTextContent("1");
+    expect(screen.getAllByRole("button", { name: /^Ride (orider|strava)-copy/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("tab", { name: "달력" }));
+    expect(screen.getByRole("button", { name: "9월 3일 활동 1건" })).toBeInTheDocument();
+  });
+
+  it("대표 확인 중·실패일 때는 원본을 숨기지 않는다", () => {
+    render(<MemoryRouter><MobileLogPage activities={[orider, strava]} aggregateUnavailable year={2026} month={8} onChangeMonth={vi.fn()} /></MemoryRouter>);
+    expect(screen.getAllByRole("button", { name: /^Ride (orider|strava)-copy/ })).toHaveLength(2);
+  });
 });
