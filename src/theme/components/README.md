@@ -67,6 +67,8 @@ import { Button, Card, Stat, Stack, Chip, Text } from '@/theme';
 
 `touchHeight`는 `sm` 버튼의 모양(글자·안쪽 여백)은 두고 조작 높이만 44px(`--dim-button-height`)로 올립니다. 휴대폰 목록 머리(찾기·만들기)나 목록 행의 주 동작처럼 작게 보여야 하지만 손가락으로 누르는 버튼에 쓰고, 링크는 `buttonClass({ touchHeight: true })`를 씁니다. 페이지 CSS로 `.ds-btn` 높이를 덮어쓰지 않습니다.
 
+`floating`은 `iconOnly` 버튼을 원형으로 만들고 떠 있는 그림자를 줍니다(글쓰기 같은 화면 위 주 동작). 고정 위치(`position: fixed`, 안전 영역 여백)는 감싸는 기능 CSS가 정하고, 모양을 위해 페이지에서 `border-radius`·`box-shadow`를 덮어쓰지 않습니다.
+
 `discord`는 디스코드 로그인용 Blurple 버튼입니다. `leadingIcon={<DiscordLogo />}`와 함께 사용하며, `loading`·`disabled`·포커스는 공통 버튼 상태를 따릅니다.
 
 선택된 지표·축 상태는 `ToggleButton selected`로 표현한다. 연속된 도구 묶음은
