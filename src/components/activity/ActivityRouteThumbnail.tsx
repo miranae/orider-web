@@ -105,6 +105,7 @@ function releaseCaptureSlot(token: symbol) {
 
 interface ActivityRouteThumbnailProps {
   allowCapture?: boolean;
+  captureOnly?: boolean;
   activityId: string;
   userId: string;
   polyline: string;
@@ -181,13 +182,14 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
   const { maps, failed } = usePublicActivityMaps([props.activityId], seen);
   const map = maps[props.activityId];
   const resolvedWithoutRoute = failed || Object.prototype.hasOwnProperty.call(maps, props.activityId);
-  return <div ref={host}>
+  return <div ref={host} aria-hidden={props.captureOnly ? true : undefined}
+    className={props.captureOnly ? "absolute inset-0 pointer-events-none" : undefined}>
     {map && (map.mapPreview.encodedPolyline || map.mapPreview.encodedPolylineParts?.length) ? <CanonicalActivityRouteThumbnail {...props} onScreen={visible}
       key={map.revision} polyline={map.mapPreview.encodedPolyline ?? ""} encodedPolylineParts={map.mapPreview.encodedPolylineParts} mapImageUrl={map.mapPreview.imageUrl}
       squareImageUrl={map.mapPreview.squareImageUrl}
       contentRevision={map.contentRevision} contentSelectedRevision={map.contentSelectedRevision}
       allowCapture={!map.mapPreview.encodedPolylineParts && map.privacyEnabled === false && map.contentRevision !== undefined && map.contentSelectedRevision !== undefined} />
-      : resolvedWithoutRoute ? <Text as="div" variant="bodySmall" tone="secondary" role="status" style={{ padding: "var(--dim-item-gap)" }}>
+      : props.captureOnly ? null : resolvedWithoutRoute ? <Text as="div" variant="bodySmall" tone="secondary" role="status" style={{ padding: "var(--dim-item-gap)" }}>
         {t(failed ? "mapPrivacy.liveFailed" : "mapPrivacy.liveUnavailable")}
       </Text>
       : <div className={props.shape === "square" ? "aspect-square" : "aspect-[var(--feed-thumb-aspect)]"} aria-hidden="true"><MapThumbnailSkeleton /></div>}
@@ -196,6 +198,7 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
 
 export function CanonicalActivityRouteThumbnail({
   allowCapture = true,
+  captureOnly = false,
   activityId,
   userId,
   polyline,
@@ -338,7 +341,7 @@ export function CanonicalActivityRouteThumbnail({
   }, [canonicalImageUrl, needsCapture]);
 
   useEffect(() => {
-    if (!visible || !needsCapture || captured.current) return;
+    if (!(captureOnly ? onScreen : visible) || !needsCapture || captured.current) return;
     const requestedSlot: CaptureSlot = {
       token: Symbol(captureIdentity),
       identity: captureIdentity,
@@ -348,7 +351,7 @@ export function CanonicalActivityRouteThumbnail({
       release();
       setCaptureSlot((current) => current === requestedSlot ? null : current);
     };
-  }, [visible, needsCapture, canonicalFileName, canonicalVersion, captureIdentity]);
+  }, [captureOnly, onScreen, visible, needsCapture, canonicalFileName, canonicalVersion, captureIdentity]);
 
   useEffect(() => {
     if (!captureSlot) return;
@@ -430,6 +433,8 @@ export function CanonicalActivityRouteThumbnail({
       }
     }
   }, [activityId, canonicalFileName, captureIdentity, captureSlot, dimensions, needsCapture, revisionState, variant]);
+
+  if (captureOnly) return captureSlot ? renderCaptureViewport() : null;
 
   const isMobile = layout === "mobile";
   const frameClassName = `block relative group overflow-hidden w-full ${shape === "square" ? "aspect-square" : "aspect-[var(--feed-thumb-aspect)]"}`;

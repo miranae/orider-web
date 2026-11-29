@@ -135,6 +135,28 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     }
   });
 
+  it.each([
+    { existingImage: false, privacyEnabled: false, calls: 2 },
+    { existingImage: true, privacyEnabled: false, calls: 0 },
+    { existingImage: false, privacyEnabled: true, calls: 0 },
+  ])("reuses canonical publication without rendering a second detail map: %j", async ({ existingImage, privacyEnabled, calls }) => {
+    installSuccessfulCoordinator();
+    liveMaps.maps[baseProps.activityId] = {
+      activityId: baseProps.activityId, revision: "detail-1", privacyEnabled,
+      contentRevision: 1, contentSelectedRevision: 1,
+      mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: existingImage ? storageUrl(wideFileName) : null },
+    };
+    const view = renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} captureOnly />,
+      { authenticated: true, user: { uid: baseProps.userId } });
+    if (calls > 0) await waitFor(() => expect(thumbnailInvocations()).toHaveLength(calls));
+    else {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+      expect(thumbnailInvocations()).toHaveLength(0);
+    }
+    expect(view.queryByTestId("route-map")).not.toBeInTheDocument();
+    expect(view.queryByRole("img")).not.toBeInTheDocument();
+  });
+
   it("renders old-server live geometry without uploading with a guessed feed revision", async () => {
     installSuccessfulCoordinator();
     liveMaps.maps[baseProps.activityId] = {

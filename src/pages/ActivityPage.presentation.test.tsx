@@ -49,6 +49,20 @@ beforeEach(() => {
 describe("ActivityPage presentation", () => {
   // 실제 페이지·게시 컨트롤러 통합 렌더의 동시 실행 비용을 main page suite와 맞춘다.
   vi.setConfig({ testTimeout: 15_000 });
+  it("checks the current publication state when an owner opens an activity with an unpublished map", async () => {
+    const activity = createMockActivity({
+      id: mockRoute.activityId, userId: "test-uid",
+      thumbnailTrack: encodePolyline([[37, 127], [37.01, 127.01]]), mapImageUrl: null,
+    });
+    setDocData(`activities/${activity.id}`, activity as unknown as Record<string, unknown>);
+    setCallableResult("getActivityPublicMaps", { data: { items: [{ activityId: activity.id, unavailable: true }] } });
+    renderWithProviders(<ActivityPage />, { authenticated: true });
+    await waitFor(() => expect(mockCallableInvocations).toContainEqual(expect.objectContaining({
+      name: "getActivityPublicMaps", data: { activityIds: [activity.id] },
+    })));
+    expect(screen.getAllByTestId("route-map")).toHaveLength(1);
+  });
+
   it("keeps legacy public Insights links available in unified Analysis without owner-only comparison or publishing", async () => {
     mockRoute.activityId = "public-insights-tab";
     setDocData(`activities/${mockRoute.activityId}`, createMockActivity({ id: mockRoute.activityId, userId: "another-owner" }) as unknown as Record<string, unknown>);
