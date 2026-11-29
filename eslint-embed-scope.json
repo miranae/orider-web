@@ -699,6 +699,8 @@
   "src/i18n/detector.ts",
   "src/i18n/index.ts",
   "src/i18n/legalResources.ts",
+  "src/i18n/manualPath.ts",
+  "src/i18n/standaloneText.ts",
   "src/pages/ActivityPage.tsx",
   "src/pages/AthletePage.tsx",
   "src/pages/BoardPage.tsx",

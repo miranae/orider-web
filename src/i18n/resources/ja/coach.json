@@ -1,0 +1,668 @@
+{
+  "open": "AIコーチに質問する",
+  "close": "AIコーチを閉じる",
+  "title": "O·RIDER Coach",
+  "subtitle": "あなたのトレーニング記録に基づいて回答します。",
+  "independentNote": "新しい質問は新しい会話として保存されます。",
+  "latestActivityReviewLinked": "最新のトレーニングのコーチングモード",
+  "latestActivityReviewClear": "最新のトレーニングのコーチングモードを解除",
+  "context": "{{discipline}}の記録分析",
+  "pmc": {
+    "title": "トレーニング負荷とフォーム",
+    "subtitle": "{{discipline}}の正式データ",
+    "loading": "トレーニング負荷を確認しています…",
+    "unavailable": "現在、トレーニング負荷カードを読み込めません。既存のフィットネス画面は引き続きご利用いただけます。",
+    "accessibleStatus": "データの状態 {{status}}、鮮度 {{freshness}}、出典の品質 {{quality}}",
+    "metrics": {
+      "ctl": "長期的な体力(CTL)",
+      "atl": "短期的な疲労(ATL)",
+      "form": "回復状態(TSB)"
+    },
+    "delta7d": "7日間の変化 {{value}}",
+    "asOf": "{{value}}時点",
+    "sourceQuality": "鮮度 {{freshness}} · 出典 {{quality}}",
+    "questionsLabel": "現在のトレーニング負荷についての質問例",
+    "questions": {
+      "pmc_recent_load_change": "直近7日間でトレーニング負荷はどう変わった?",
+      "pmc_current_form_intensity": "今のフォームを踏まえて、今週の強度はどうすればいい?"
+    },
+    "status": {
+      "ok": "確認済み",
+      "partial": "一部のデータ",
+      "stale": "更新が必要",
+      "missing": "データ不足"
+    },
+    "freshness": {
+      "fresh": "最新",
+      "stale": "古い",
+      "missing": "確認できません"
+    },
+    "quality": {
+      "complete": "完全",
+      "estimated": "一部推定",
+      "incomplete": "不完全",
+      "unavailable": "確認できません"
+    },
+    "interpretation": {
+      "normal_load": "現在の負荷は通常の範囲に分類されました。",
+      "productive_load": "現在の負荷は生産的な負荷の範囲に分類されました。",
+      "high_load": "最近の負荷は高い範囲に分類されました。",
+      "recovery_review": "トレーニング強度を決める前に、回復状態もあわせて確認してください。",
+      "insufficient_history": "判断に必要な記録が十分ではありません。",
+      "incomplete_data": "一部のデータがないため、確定的な解釈は提供しません。",
+      "refresh_required": "データを更新してから、状態を再確認してください。",
+      "data_unavailable": "現在解釈できるデータがありません。"
+    },
+    "safe": {
+      "partial": "一部のデータのみのため、確定的な解釈は提供しません。質問を選択すると、このデータの状態もあわせて伝わります。",
+      "stale": "データが古いため、確定的な解釈と質問の連携は提供しません。",
+      "missing": "必要なデータがないため、確定的な解釈と質問の連携は提供しません。",
+      "ok": ""
+    }
+  },
+  "rider": {
+    "title": "Rider Insight",
+    "subtitle": "O·RIDERのパワー・デュレーションの正式な結果",
+    "loading": "ライダーの特性を確認しています…",
+    "unavailable": "現在Rider Insightを読み込めません。既存のフィットネスのPDC結果は引き続きご利用いただけます。",
+    "accessibleStatus": "ライダー分析の状態 {{status}}、正式なアクティビティ {{count}}件",
+    "resultLabel": "自分のライダータイプ",
+    "confidence": "信頼度 {{value}}%",
+    "ability": "総合的な能力 {{value}}パーセンタイル",
+    "axis": {
+      "endurance": "持続傾向 · 瞬発 − / 持続 +",
+      "weight": "出力傾向 · 絶対パワー − / W/kg +"
+    },
+    "durationTitle": "持続時間別の能力",
+    "duration": {
+      "5s": "5秒",
+      "1m": "1分",
+      "5m": "5分",
+      "20m": "20分"
+    },
+    "strength": "強み",
+    "improve": "伸ばしどころ",
+    "asOf": "{{value}}時点",
+    "sourceNote": "O·RIDERの実測パワーによる正式なPDCを使用し、アクティビティID・日付・記録履歴はAIへのリクエストに含めません。",
+    "questionsLabel": "現在のRider Insightについての質問例",
+    "questions": {
+      "RIDER_TYPE_STRENGTHS": "自分のライダータイプと強み・伸ばしどころを説明して。",
+      "RIDER_DURATION_PRIORITY": "どの持続時間の領域を優先してトレーニングすべき?"
+    },
+    "status": {
+      "ok": "確認済み",
+      "missing": "PDCなし",
+      "missing_weight": "体重が必要",
+      "insufficient_activity": "アクティビティ不足",
+      "low_confidence": "信頼度不足",
+      "unsupported": "未対応"
+    },
+    "safe": {
+      "missing": "分類に必要な実測パワーのPDCがまだありません。ライダータイプは確定しません。",
+      "missing_weight": "W/kgの計算に必要な体重がないため、ライダータイプは確定しません。",
+      "insufficient_activity": "正式なアクティビティは{{count}}件です。5件以上たまるまでライダータイプは確定しません。",
+      "low_confidence": "分類の信頼度が基準に達していないため、ライダータイプと強み・伸ばしどころは確定しません。",
+      "unsupported": "Rider Insightは現在サイクリングのみ対応しています。",
+      "ok": ""
+    }
+  },
+  "signInRequired": "AIコーチがあなたのトレーニング記録を分析するには、ログインが必要です。",
+  "signIn": "ログイン",
+  "loadingStatus": "本日の利用可能回数を確認しています…",
+  "loadError": "AIコーチの状態を読み込めませんでした。しばらくしてから再度開いてください。",
+  "reloadStatus": "状態を再確認",
+  "loadingAnswer": "トレーニング記録を確認して回答を準備しています…",
+  "loadingHonest": "サーバーは完成した回答のみを送信するため、現在の詳細な処理段階は表示しません。",
+  "inputLabel": "自分のトレーニングについての質問",
+  "responseFormat": {
+    "tableCaption": "トレーニング記録の表",
+    "category": "区分",
+    "distributionChartLabel": "トレーニング記録の分布グラフ",
+    "showLess": "閉じる",
+    "blockFallbackTitle": "この結果は表で表示します",
+    "blockFallbackBody": "グラフで表示できる有効な数値が不足しているため、検証済みのデータ表を使用しました。",
+    "fallbackTitle": "デフォルトの形式で表示します",
+    "fallbackBody": "この回答にはグラフで表示できる推移や数値分布のデータがないため、検証済みのデフォルトの形式を使用しました。"
+  },
+  "placeholder": {
+    "bike": "例: 今日のサイクリングの平均パワー、心拍、ケイデンスをまとめて。",
+    "run": "例: 今日のランニングの心拍、ケイデンス、時間と距離をまとめて。",
+    "swim": "例: 今日の水泳の心拍、時間と距離をまとめて。"
+  },
+  "submit": "質問する",
+  "another": "別の質問をする",
+  "readError": {
+    "verification": "ブラウザのセキュリティ確認を完了できませんでした。インターネット接続や、拡張機能が接続をブロックしていないか確認してから、もう一度お試しください。",
+    "verificationWait": "ブラウザのセキュリティ確認が一時的に制限されています。しばらく待ってからもう一度お試しください。",
+    "transport": "サーバーの応答を確認できませんでした。接続状態を確認してから、もう一度お試しください。",
+    "auth": "ログイン状態を確認できませんでした。再度ログインしてからお試しください。",
+    "service": "サーバーがリクエストを処理できませんでした。しばらくしてからもう一度お試しください。",
+    "unknown": "情報を確認できませんでした。しばらくしてからもう一度お試しください。"
+  },
+  "history": {
+    "open": "会話履歴",
+    "eyebrow": "AIコーチ",
+    "entryTitle": "AIコーチに質問しましょう",
+    "entryDescription": "自分のトレーニング記録をもとに、トレーニングの状態と次の計画を一緒に確認します。",
+    "signInTitle": "自分の記録でコーチングを始めましょう",
+    "title": "会話履歴",
+    "description": "質問と回答は、会話またはアカウントを削除するまでアカウントに保存されます。",
+    "signInRequired": "AIコーチの会話履歴を見るにはログインしてください。",
+    "listTitle": "保存された会話",
+    "loading": "会話履歴を読み込んでいます…",
+    "loadFailed": "会話履歴を読み込めませんでした。",
+    "retry": "再試行",
+    "emptyTitle": "まだ保存された会話はありません",
+    "emptyBody": "AIコーチに質問すると、ここに会話が保存されます。",
+    "selectTitle": "確認する会話を選択してください",
+    "selectBody": "選択した会話の質問と回答を確認し、続けて質問できます。",
+    "turnCount": "質問 {{count}}件",
+    "turnNumber": "会話 {{count}}",
+    "you": "自分",
+    "coachName": "O·RIDERコーチ",
+    "loadMore": "会話をもっと見る",
+    "loadEarlierTurns": "以前の会話をもっと見る",
+    "loadingThread": "選択した会話を読み込んでいます…",
+    "threadLoadFailed": "選択した会話を読み込めませんでした。",
+    "back": "会話一覧に戻る",
+    "followUpLabel": "この会話で続けて質問",
+    "followUpPlaceholder": "例: 先週と比べて何が変わった?",
+    "contextNote": "続けて質問する場合、この会話の直近の質問と回答の最大3件(合計最大5 KiB)が外部AI処理に使用される場合があります。",
+    "followUp": "続けて質問",
+    "loadingQuota": "本日の利用可能回数を確認しています…",
+    "quotaLoadFailed": "AIコーチの利用可能回数を確認できませんでした",
+    "retryQuota": "利用回数を再確認",
+    "followUpTerminalSaved": "リクエストの結果が会話履歴に保存されました。回答が完了したかどうかは、表示された結果で確認してください。",
+    "followUpSaved": "回答を保存し、最新の会話を読み込みました。",
+    "submitFailed": "質問を送信できませんでした。入力内容は保持されます。",
+    "sameRequestRetry": "同じリクエストの結果を再確認",
+    "sameRequestRetryNote": "同じリクエストIDと回答形式で結果を再確認します。新たな利用回数はリクエストせず、実際に消費されたかどうかはサーバーの応答でのみ確定します。",
+    "delete": "会話を削除",
+    "deleteNamed": "会話「{{title}}」を削除",
+    "deleteTitle": "この会話を削除しますか?",
+    "deleteConfirm": "「{{title}}」のすべての質問と回答が完全に削除され、復元できません。",
+    "deleteAll": "すべて削除",
+    "deleteAllTitle": "すべてのAIコーチの会話を削除しますか?",
+    "deleteAllConfirm": "保存されたすべての会話と質問・回答が完全に削除され、復元できません。",
+    "readOnlyPrescription": "過去の回答の処方は記録としてのみ表示されます。チェックイン、適用、元に戻す操作は現在のプランで行ってください。"
+  },
+  "serviceUnavailable": {
+    "title": "AIコーチを準備しています",
+    "body": "現在、AIの回答機能が一時停止しています。今回のリクエストで利用回数は消費されていません。しばらくしてから再度ご確認ください。",
+    "close": "閉じて後でもう一度試す"
+  },
+  "suggestions": {
+    "title": "こんな質問をしてみましょう",
+    "labels": {
+      "bike": {
+        "1": "FTP目標のコーチング",
+        "2": "今日のトレーニングのレビュー",
+        "3": "1か月のコンディション"
+      },
+      "run": {
+        "1": "10km目標のコーチング",
+        "2": "今日のトレーニングのレビュー",
+        "3": "1か月のコンディション"
+      },
+      "swim": {
+        "1": "1,500m目標のコーチング",
+        "2": "今日のトレーニングのレビュー",
+        "3": "1か月のコンディション"
+      }
+    },
+    "bike": {
+      "1": "FTP 3.5 W/kgを達成したい。直近1か月のトレーニング記録を確認して、目標までの差とトレーニングの方向性をコーチングして。",
+      "2": "最新のトレーニング記録を確認して、良かった点と改善点をコーチングし、次のトレーニングで何をすべきか提案して。",
+      "3": "直近1か月のトレーニング記録を確認して、体力・疲労・回復の状態を分析して。"
+    },
+    "run": {
+      "1": "10kmを50分で走りたい。直近1か月のランニング記録を確認して、目標までの差とトレーニングの方向性をコーチングして。",
+      "2": "今日のランニング記録を確認して、良かった点と改善点をコーチングし、次のランで何をすべきか提案して。",
+      "3": "直近1か月のランニング記録を確認して、体力・疲労・回復の状態を分析して。"
+    },
+    "swim": {
+      "1": "自由形1,500mを30分で泳ぎたい。直近1か月の水泳記録を確認して、目標までの差とトレーニングの方向性をコーチングして。",
+      "2": "今日の水泳記録を確認して、良かった点と改善点をコーチングし、次の水泳で何をすべきか提案して。",
+      "3": "直近1か月の水泳記録を確認して、体力・疲労・回復の状態を分析して。"
+    }
+  },
+  "discipline": {
+    "bike": "サイクリング",
+    "run": "ランニング",
+    "swim": "水泳"
+  },
+  "period": {
+    "default": "期間はサーバーが質問から判断",
+    "current7d": "直近7日間",
+    "current28d": "直近28日間",
+    "previous28d": "その前の28日間"
+  },
+  "goal": {
+    "included": "目標を含む",
+    "notIncluded": "目標を含まない"
+  },
+  "quota": {
+    "remaining": "本日残り{{count}}回",
+    "exhausted": "本日の利用は終了 · {{resetAt}}以降に再度利用できます",
+    "previousConsumed": "このリクエストですでに本日の利用回数を1回使用しています。"
+  },
+  "retry": {
+    "same": "同じリクエストを再確認",
+    "poll": "結果を再確認",
+    "replay": "保存された結果を再確認",
+    "newTurnTitle": "新しい質問として再試行",
+    "newTurnConfirm": "本日の利用回数をもう1回使って、再度質問しますか?",
+    "newTurnAction": "1回使って再度質問"
+  },
+  "states": {
+    "network": {
+      "title": "回答を確認できませんでした",
+      "body": "同じrequestIdで結果を再確認できます。追加で利用回数が消費されるかどうかはサーバーの応答でのみ判断します。"
+    },
+    "compatibility": {
+      "title": "この回答を安全に表示できません",
+      "body": "アプリとAIコーチの応答仕様が一致しません。新しい質問は自動送信していません。"
+    },
+    "terminal": {
+      "title": "このリクエストは処理できません",
+      "body": "同じリクエストの再試行や新しい質問の自動実行は行っていません。別の質問を入力してください。"
+    },
+    "ok": {
+      "body": ""
+    },
+    "insufficient_data": {
+      "body": "分析に必要なトレーニング記録が十分ではありません。"
+    },
+    "stale": {
+      "body": "一部の最新の計算を待っています。現在の根拠もあわせて確認してください。"
+    },
+    "unsupported": {
+      "body": "現在は最近のトレーニングのサマリーと28日間の比較の質問に対応しています。"
+    },
+    "quota_exceeded": {
+      "body": "本日利用できるAIコーチの質問をすべて使用しました。"
+    },
+    "budget_blocked": {
+      "body": "現在AIによる説明を生成できません。しばらくしてから再度ご確認ください。"
+    },
+    "fallback": {
+      "body": "安全に確認された範囲の案内のみ表示します。"
+    }
+  },
+  "p2Unavailable": {
+    "title": "最新のトレーニングのコーチングをまだ完了できていません",
+    "graph_feature_disabled": "現在このコーチング経路は無効になっています。新しい質問は自動送信していません。",
+    "rollout_ineligible": "現在のアカウントではこのコーチング経路は利用できません。新しい質問は自動送信していません。",
+    "rollout_dependency_unavailable": "準備中のコンポーネントを確認してから、同じリクエストで再確認してください。",
+    "graph_execution_unavailable": "実行結果を確認してから、同じリクエストで再確認してください。別のコーチング経路には自動で切り替えていません。",
+    "latest_activity_missing": "確認できる最近のトレーニング記録がありません。別のコーチング経路には自動で切り替えていません。"
+  },
+  "actions": {
+    "FOLLOW_EXISTING_PLAN": "既存のプランを確認",
+    "REVIEW_RECOVERY_BEFORE_TRAINING": "回復指標を確認",
+    "CHECK_MISSING_DATA": "不足しているデータを確認",
+    "OPEN_PLAN": "トレーニングプランを開く",
+    "NO_ACTIVE_GOAL": "トレーニング目標を設定"
+  },
+  "evidence": {
+    "toggle": "分析の根拠{{count}}件を見る"
+  },
+  "freshness": "データ基準 {{at}}",
+  "latestActivity": "最近のアクティビティ {{at}}",
+  "staleSources": "更新待ちのデータ {{count}}件",
+  "feedback": {
+    "label": "回答の評価",
+    "prompt": "この回答は役に立ちましたか?",
+    "helpful": "役に立った",
+    "notHelpful": "役に立たなかった"
+  },
+  "answer": {
+    "block": {
+      "narrative": "ひとことで結論",
+      "metric_grid": "現在の状態",
+      "comparison_table": "期間の比較",
+      "time_series": "推移",
+      "distribution": "分布",
+      "ranking": "ランキング",
+      "activity_list": "関連するアクティビティ",
+      "goal_progress": "目標の進捗",
+      "plan_adherence": "プランの達成度",
+      "data_gap": "データの確認",
+      "action": "次のステップ"
+    },
+    "template": {
+      "metric_summary": "現在の状態のサマリー",
+      "comparison_summary": "期間比較のサマリー"
+    },
+    "metricLabel": "指標",
+    "metric": {
+      "activity_count": "アクティビティ数",
+      "duration": "アクティビティ時間",
+      "distance": "距離",
+      "tss": "トレーニング負荷(TSS)",
+      "ctl": "長期的な体力(CTL)",
+      "atl": "短期的な疲労(ATL)",
+      "form": "回復状態(TSB)",
+      "average_power": "平均パワー",
+      "heart_rate": "心拍",
+      "cadence": "ケイデンス",
+      "pace": "ペース",
+      "elevation": "標高",
+      "calories": "消費カロリー",
+      "zone_time": "ゾーン時間",
+      "readiness": "回復レディネス",
+      "plan_completion": "プランの完了"
+    },
+    "unit": {
+      "count": "回",
+      "seconds": "秒",
+      "kilometers": "km",
+      "tss": "TSS",
+      "watts": "W",
+      "bpm": "bpm",
+      "rpm": "rpm",
+      "seconds_per_km": "秒/km",
+      "meters": "m",
+      "kcal": "kcal",
+      "percent": "%",
+      "score": "点",
+      "dimensionless": ""
+    },
+    "column": {
+      "current": "現在",
+      "previous": "以前の比較値",
+      "delta": "変化"
+    },
+    "load": {
+      "title": "トレーニング負荷の分析",
+      "comparisonCaption": "現在の状態の比較",
+      "trendTitle": "サーバーの正式な推移",
+      "sequenceLabel": "{{metric}}の推移の値",
+      "showChart": "チャートと表で表示",
+      "hideChart": "チャートと表を閉じる",
+      "chartRegion": "トレーニング負荷のチャートとデータ表",
+      "goalTitle": "CTL目標",
+      "previousCanonical": "7日前の正式な日次確定値",
+      "weeklyTssTitle": "今週のTSS",
+      "weeklyTssBasis": "ユーザーのタイムゾーン基準で月曜日から現在まで",
+      "weeklyTrendCaption": "週ごとの正式なCTL・ATL・Form",
+      "canonicalPeriod": "UTCの正式な期間",
+      "inProgress": "進行中",
+      "driversTitle": "今週の負荷に貢献したアクティビティ",
+      "goalResult": "達成状況",
+      "goalAchieved": "目標達成",
+      "goalNotAchieved": "まだ未達成",
+      "goalAchievedAt": "初めて達成した日",
+      "bandTitle": "Formの基準区分",
+      "bandMeta": "ポリシーカタログ {{catalog}}",
+      "currentBand": "現在の区分 {{band}}",
+      "none": "判定なし",
+      "reasons": "判定根拠コード",
+      "missingSignal": "確認するデータ: {{signal}}",
+      "confidence": {
+        "low": "低い信頼度",
+        "lowBody": "データが十分でないため、強い結論やトレーニングの処方は提示しません。",
+        "medium": "中程度の信頼度の分析",
+        "high": "高い信頼度の分析"
+      },
+      "band": {
+        "recovery_review": {
+          "label": "回復状態の確認を推奨",
+          "explanation": "Formが非常に低く、まず回復状態を確認すべき区分です。"
+        },
+        "high_load": {
+          "label": "高い負荷",
+          "explanation": "Formが低く、最近の負荷が高い区分です。"
+        },
+        "productive_load": {
+          "label": "生産的な負荷",
+          "explanation": "トレーニング負荷が蓄積している区分です。"
+        },
+        "normal": {
+          "label": "通常",
+          "explanation": "ポリシー上、通常のForm区分です。"
+        },
+        "unknown": "不明な区分",
+        "unknownExplanation": "現在のアプリでは対応していないポリシー区分です。"
+      }
+    },
+    "chart": {
+      "visualLabel": "サーバーが提供した時系列の推移チャート",
+      "dataToggle": "元の時系列データを見る",
+      "tableCaption": "推移データの表",
+      "series": "指標",
+      "at": "時点",
+      "value": "値"
+    },
+    "goal": {
+      "current": "現在",
+      "target": "目標",
+      "progress": "進捗率"
+    },
+    "plan": {
+      "planned": "計画",
+      "completed": "完了",
+      "missed": "未実施の計画 {{count}}件",
+      "replacements": "代替アクティビティ {{count}}件"
+    },
+    "gap": {
+      "title": "確認が必要なデータがあります",
+      "body": "不足している項目や、まだ更新中の項目を確認してください。"
+    },
+    "state": {
+      "label": "回答データの状態",
+      "partial": "一部のデータ",
+      "stale": "更新待ち",
+      "omitted": "サーバーで{{count}}件を省略"
+    },
+    "more": "項目をさらに{{count}}件表示",
+    "action": {
+      "OPEN_ACTIVITY": "アクティビティを開く",
+      "REVIEW_DATA_GAPS": "不足しているデータを確認",
+      "VIEW_TRAINING_LOAD": "トレーニング負荷を見る"
+    },
+    "fallback": {
+      "title": "結果の一部のみ表示します",
+      "body": "リクエストは完了しませんでしたが、サーバーが安全と確認した決定的なブロックのみを表示します。"
+    },
+    "unsupportedBlock": {
+      "title": "未対応の結果ブロック",
+      "body": "このブロックの元データは表示していません。ウェブを更新してから再度ご確認ください。"
+    },
+    "prescriptionDisabled": {
+      "title": "処方の結果にはまだ対応していません",
+      "body": "P1ではトレーニングの処方を実行・表示しません。"
+    },
+    "freshness": "データ基準 {{at}}",
+    "timezone": "タイムゾーン {{timezone}}"
+  },
+  "prescription": {
+    "title": "今後7日間の調整案",
+    "validUntil": "{{at}}まで有効",
+    "proposalNotice": "これは提案であり、確認するまでトレーニングプランには保存されません。",
+    "weekTitle": "来週の推奨TSS",
+    "confidenceLabel": "信頼度",
+    "confidence": {
+      "low": "低い",
+      "medium": "普通",
+      "high": "高い"
+    },
+    "dataAsOf": "データの基準日時",
+    "factsId": "Facts ID",
+    "planRevision": "プランのリビジョン",
+    "rulesVersion": "ルールのバージョン",
+    "none": "なし",
+    "duration": "{{minutes}}分",
+    "targetTss": "目標TSS {{value}}",
+    "reassessTitle": "トレーニング前の再評価条件",
+    "maxAge": "{{hours}}時間以内に測定",
+    "evidence": "根拠 {{count}}件",
+    "action": {
+      "rest": "休養",
+      "recovery": "リカバリー",
+      "follow_plan": "既存のプラン",
+      "modified_workout": "調整したトレーニング",
+      "reassess": "再評価"
+    },
+    "workout": {
+      "rest": "休養",
+      "recovery": "リカバリー",
+      "z2": "Z2",
+      "tempo": "テンポ",
+      "sweet_spot": "スイートスポット",
+      "threshold": "閾値",
+      "vo2max": "VO2max",
+      "planned": "計画したトレーニング"
+    },
+    "metric": {
+      "form": "Form",
+      "rhr_delta_pct": "安静時心拍の変化",
+      "hrv_delta_pct": "HRVの変化",
+      "sleep_hours": "睡眠時間",
+      "hours_since_high_intensity": "高強度トレーニングからの経過時間"
+    },
+    "operator": {
+      "gte": "以上",
+      "gt": "超",
+      "lte": "以下",
+      "lt": "未満"
+    },
+    "signal": {
+      "subjective_fatigue": "主観的な疲労",
+      "soreness": "筋肉痛",
+      "pain_or_illness": "痛みまたは病気"
+    },
+    "option": {
+      "subjective_fatigue": {
+        "normal": "普通",
+        "tired": "疲れている"
+      },
+      "soreness": {
+        "none": "なし",
+        "present": "あり"
+      },
+      "pain_or_illness": {
+        "none": "なし",
+        "present": "あり"
+      }
+    },
+    "checkin": {
+      "title": "回復の判断に必要な情報が不足しています",
+      "body": "以下の項目を自分で選択して「確認」を押してください。回答しなかった項目は未確認のまま残り、正常な状態として自動記録されることはありません。",
+      "assumedDefaults": "普段のコンディションを基準に計算しました。",
+      "assuming": "計算中…",
+      "adjust": "今日はいつもと違う",
+      "submit": "確認",
+      "cancel": "入力を取り消す",
+      "loading": "状態確認機能を読み込み中です。",
+      "loadRetry": "機能の状態を再確認",
+      "unavailable": "現在、状態確認機能は利用できません。",
+      "submitting": "確認中…",
+      "networkError": "送信結果を確認できませんでした。同じリクエストで再確認できます。",
+      "retry": "再試行",
+      "reanalyze": "データやプランが変更されたか、確認時間の有効期限が切れました。",
+      "newAnalysis": "新しい分析を開始",
+      "error": "状態を適用できませんでした。しばらくしてから新しい分析を開始してください。",
+      "noCharge": "追加の利用回数なし · AI呼び出し0回"
+    },
+    "insufficient": {
+      "title": "処方に必要なデータが不足しています",
+      "body": "不足しているデータを確認するか、既存のプランをご利用ください。"
+    },
+    "existingPlan": "既存のプランを確認",
+    "safety": {
+      "title": "トレーニングの処方は表示しません",
+      "body": "痛みや病気がある場合はトレーニングを中止し、必要に応じて医療の専門家に相談してください。"
+    }
+  },
+  "progress": {
+    "origin": {
+      "aiCoach": "AI Coachの提案",
+      "separate": "自動の週間調整とは別の提案です。サーバーが現在のプランとの競合を再確認します。"
+    },
+    "review": {
+      "title": "プランの変更を確認",
+      "body": "適用する日付を選んでから、サーバーが作成した変更前・後と根拠を確認してください。",
+      "selectDates": "適用候補の日付",
+      "create": "変更案をプレビュー",
+      "creating": "変更案を確認中…",
+      "before": "変更前",
+      "after": "変更後",
+      "reasons": "変更理由",
+      "refresh": "現在の状態を更新",
+      "noCharge": "閲覧とプレビューは AI呼び出し0回 · 利用回数0 · プラン保存0回"
+    },
+    "confirm": {
+      "review": "適用を確認",
+      "final": "確認してプランに適用",
+      "title": "最終確認",
+      "body": "次のボタンを押したときにのみ、サーバーが現在のリビジョンと同意を再確認してプランを変更します。"
+    },
+    "rollback": {
+      "action": "適用内容を元に戻す"
+    },
+    "states": {
+      "loading": "プラン機能を確認しています。",
+      "unavailable": "プラン機能の状態を確認できません",
+      "proposalDisabled": "現在、変更案の作成はオフになっています。既存のプランはそのまま維持されます。",
+      "confirmDisabled": "現在、適用機能がオフになっているため、プランは変更されません。",
+      "confirmRecoveryUnavailable": "復元された変更案には適用確認の情報がないため、閲覧のみ可能です。",
+      "applied": "プランに1回だけ適用しました",
+      "reverted": "監査記録の変更前の状態に復元しました",
+      "receipt": "監査記録 {{id}}",
+      "stale": "プラン・週間チェックイン・同意が変更されたため、この変更案は適用できません。",
+      "disabled": "現在、この変更機能はオフになっています。",
+      "conflict": "その後のプラン変更と競合するため、安全のため処理しませんでした。",
+      "error": "変更の状態を確認できませんでした。既存のプランは維持されます。",
+      "reanalyze": "新しい分析で再確認",
+      "retryConfirm": "同じ適用リクエストを再確認",
+      "retryRollback": "同じ取り消しリクエストを再確認"
+    },
+    "questions": {
+      "label": "この結果について続けて質問",
+      "priority": "今週のプランで最も重要なトレーニングは何ですか?",
+      "changed": "最近の実施結果によって変わった部分を説明してください。",
+      "linked": "この結果のリクエストに関連付けられた質問"
+    },
+    "reason": {}
+  },
+  "clarification": {
+    "title": "質問をもう少し具体的にしてください",
+    "policy": "この選択は {{quota}} · AI呼び出し{{provider}}回",
+    "policyContinue": "この選択は追加の利用なし · AI呼び出し{{provider}}回",
+    "policyNewTurn": "確認後、新しい質問を1回使用し、質問によってはAIを最大1回呼び出す場合があります",
+    "noCharge": "追加の利用なし",
+    "newTurn": "新しい質問を1回使用",
+    "expired": "選択可能な時間が過ぎました。新しい質問として再確認してください。",
+    "submit": "この条件で続ける",
+    "newTurnConfirm": "選択した条件を新しい質問として送信すると、本日の利用回数を1回使用します。続行しますか?",
+    "prompt": {
+      "time_range": "どの期間を分析しますか?",
+      "discipline": "どの種目を分析しますか?",
+      "generic": "追加の分析条件を選択してください"
+    },
+    "option": {
+      "this_week": "今週",
+      "last_week": "先週",
+      "bike": "サイクリング",
+      "run": "ランニング",
+      "swim": "水泳",
+      "generic": "{{value}}"
+    }
+  },
+  "unsupportedV2": {
+    "title": "現在対応していない質問です",
+    "body": "トレーニング記録のサマリー、期間の比較、推移、アクティビティのランキング、目標やプランの達成度について質問してみてください。",
+    "suggestions": "質問の修正例"
+  },
+  "v2State": {
+    "quota_exceeded": "本日利用できる質問をすべて使用しました。",
+    "budget_blocked": "現在、AI分析の予算制限のため回答を作成できません。",
+    "failed": "回答を完成できませんでした。一部の結果が表示されている場合、それは安全に確認された範囲です。"
+  },
+  "ridePlan": {
+    "questions": {
+      "linked": "このライドプランと同じ入力バージョンに関連付け"
+    }
+  }
+}

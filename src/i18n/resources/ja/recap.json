@@ -1,0 +1,66 @@
+{
+  "title": "年間記録",
+  "subtitle": "{{year}}年の私のアクティビティ",
+  "rider": "ライダー",
+  "loginRequired": "ログインしてください。",
+  "loading": "読み込み中...",
+  "loadError": "年間記録を読み込めませんでした。もう一度お試しください。",
+  "selectYear": "年を選択",
+  "activeDays": "{{count}}日アクティブ",
+  "totalCalories": "{{kcal}} kcal消費",
+  "monthShort": "{{month}}月",
+  "empty": {
+    "title": "{{year}}年のアクティビティはまだありません",
+    "desc": "アクティビティを記録すると、年間記録が埋まっていきます。"
+  },
+  "section": {
+    "totals": "年間合計",
+    "consistency": "90日間の継続性",
+    "byDiscipline": "種目別",
+    "highlights": "ベスト記録",
+    "monthly": "月別推移",
+    "share": "シェア",
+    "runningRecords": "全期間のランニング自己ベストとバッジ",
+    "lifetimeRecords": "全期間の距離記録"
+  },
+  "stat": {
+    "distance": "累計距離",
+    "time": "累計時間",
+    "elevation": "累計獲得標高",
+    "activities": "アクティビティ数"
+  },
+  "unit": {
+    "hour": "時間",
+    "count": "回",
+    "day": "日",
+    "week": "週"
+  },
+  "highlight": {
+    "longestDistance": "最長距離",
+    "longestDuration": "最長時間",
+    "biggestClimb": "最大獲得標高"
+  },
+  "consistency": {
+    "score": "継続性スコア",
+    "activeDays": "活動日数",
+    "activeWeeks": "活動週数",
+    "streak": "最長連続記録",
+    "note": "直近{{window}}日間の集計です。現在の連続活動日数は{{current}}日です。"
+  },
+  "share": {
+    "desc": "1年間の記録をSNSシェア用のカード画像として保存しましょう。",
+    "square": "スクエアカードをシェア",
+    "story": "ストーリーカードを保存"
+  },
+  "shareTitle": "{{year}} 年間まとめ",
+  "shareFooter": "orider.co.kr · Orider",
+  "scope": {
+    "all": "全種目",
+    "bike": "サイクリング",
+    "run": "ランニング・ウォーキング・ハイキング",
+    "swim": "水泳"
+  },
+  "activityCount": "{{count}}回",
+  "activityCount_one": "{{count}}回",
+  "activityCount_other": "{{count}}回"
+}

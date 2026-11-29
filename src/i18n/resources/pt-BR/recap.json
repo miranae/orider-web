@@ -1,0 +1,66 @@
+{
+  "title": "Registros anuais",
+  "subtitle": "Minhas atividades em {{year}}",
+  "rider": "Ciclista",
+  "loginRequired": "Entre para continuar.",
+  "loading": "Carregando...",
+  "loadError": "Não foi possível carregar os registros anuais. Tente novamente.",
+  "selectYear": "Selecionar ano",
+  "activeDays": "{{count}} dias ativos",
+  "totalCalories": "{{kcal}} kcal queimadas",
+  "monthShort": "{{month}}",
+  "empty": {
+    "title": "Nenhuma atividade em {{year}} ainda",
+    "desc": "Registre uma atividade e sua retrospectiva do ano vai ganhar forma."
+  },
+  "section": {
+    "totals": "Totais do ano",
+    "consistency": "Constância em 90 dias",
+    "byDiscipline": "Por esporte",
+    "highlights": "Melhores esforços",
+    "monthly": "Tendência mensal",
+    "share": "Compartilhar",
+    "runningRecords": "Recordes e medalhas de corrida de todo o histórico",
+    "lifetimeRecords": "Recordes de distância de todo o histórico"
+  },
+  "stat": {
+    "distance": "Distância total",
+    "time": "Tempo total",
+    "elevation": "Elevação total",
+    "activities": "Atividades"
+  },
+  "unit": {
+    "hour": "h",
+    "count": "",
+    "day": "d",
+    "week": "sem"
+  },
+  "highlight": {
+    "longestDistance": "Distância mais longa",
+    "longestDuration": "Maior tempo",
+    "biggestClimb": "Maior subida"
+  },
+  "consistency": {
+    "score": "Pontuação de constância",
+    "activeDays": "Dias ativos",
+    "activeWeeks": "Semanas ativas",
+    "streak": "Maior sequência",
+    "note": "Com base nos últimos {{window}} dias. Sua sequência ativa atual é de {{current}} dias."
+  },
+  "share": {
+    "desc": "Salve seu ano como imagem de cartão para as redes sociais.",
+    "square": "Compartilhar cartão quadrado",
+    "story": "Salvar cartão para stories"
+  },
+  "shareTitle": "Retrospectiva {{year}}",
+  "shareFooter": "orider.co.kr · Orider",
+  "scope": {
+    "all": "Todos os esportes",
+    "bike": "Ciclismo",
+    "run": "Corrida, caminhada e trilha",
+    "swim": "Natação"
+  },
+  "activityCount": "{{count}} atividades",
+  "activityCount_one": "{{count}} atividade",
+  "activityCount_other": "{{count}} atividades"
+}

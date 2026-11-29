@@ -1,0 +1,780 @@
+{
+  "header": {
+    "greetingPrefix": "こんにちは、",
+    "greetingSuffix": "さん。",
+    "subtitleSuffix": "走りました。",
+    "runSubtitleSuffix": "のランニング・ウォーキング・ハイキングを記録しました。",
+    "runCountUnit": "回",
+    "subtitleRecent": "直近7日間で",
+    "defaultName": "ライダー",
+    "slogan": "Ride Your Time.",
+    "sloganTagline": "",
+    "anonSubtitle": "散らばったアクティビティ記録を安全に集め、トレーニング負荷・コース・セグメント・AIコーチングに活かしましょう。",
+    "anonCta": "始める",
+    "signingIn": "ログイン中…",
+    "signInFailed": "ログインに失敗しました。もう一度お試しください。"
+  },
+  "kpi": {
+    "weekGroup": "直近7日間のアクティビティ",
+    "runWeekGroup": "直近7日間の自分のランニング・ウォーキング・ハイキング",
+    "trainingGroup": "トレーニング状態",
+    "weekDistance": "移動距離",
+    "activities": "アクティビティ数",
+    "rides": "ライド回数",
+    "runs": "アクティビティ数",
+    "runUnavailable": "ランニング・ウォーキング・ハイキングの統計を確認できません",
+    "movingTime": "アクティビティ時間",
+    "elevation": "獲得標高",
+    "fitness": "フィットネス",
+    "fitnessBuild": "トレーニング量を増やせます",
+    "fitnessMaintain": "維持を推奨",
+    "fitnessRecovery": "回復を優先",
+    "subRecent7d": "直近7日間",
+    "subAtl": "ATL {{value}}",
+    "subInsufficient": "データ不足",
+    "thresholdRunLabel": "閾値ペース",
+    "thresholdRunSub": "ランニングの閾値ペース",
+    "thresholdRunUnit": "/km",
+    "thresholdSwimLabel": "CSS",
+    "thresholdSwimSub": "クリティカルスイムスピード",
+    "thresholdSwimUnit": "/100m",
+    "thresholdBikeLabel": "FTP",
+    "thresholdBikeSub": "機能的作業閾値パワー",
+    "thresholdBikeUnit": "W"
+  },
+  "feed": {
+    "subscriptionsUnavailable": "購読機能を準備しています。別のアクティビティ範囲をご利用ください。",
+    "title": "最近のアクティビティ",
+    "countTooltip": "すべての公開アクティビティ + 自分のアクティビティの合計",
+    "feedScope": "· 全体フィード",
+    "countSuffix": "{{value}}件",
+    "filter": {
+      "label": "公開範囲",
+      "all": "すべて",
+      "friends": "友達",
+      "self": "自分"
+    },
+    "search": {
+      "placeholder": "アクティビティを検索...",
+      "submit": "検索",
+      "reset": "検索をクリア",
+      "clearFilters": "フィルターをクリア",
+      "morePossibleTitle": "さらに検索結果がある可能性があります",
+      "morePossibleDescription": "「もっと見る」を押して残りのアクティビティを確認してください。",
+      "resultsCount": "{{count}}件",
+      "resultsCount_one": "{{count}}件",
+      "resultsCount_other": "{{count}}件",
+      "emptyTitle": "検索結果はありません",
+      "emptyDescription": "別のキーワードや期間を試してみてください。",
+      "resetScopeDates": "範囲・期間をリセット"
+    },
+    "datePreset": {
+      "label": "表示期間",
+      "all": "すべて",
+      "7d": "7日",
+      "30d": "30日",
+      "90d": "90日",
+      "year": "今年"
+    },
+    "loadMore": "もっと見る",
+    "loading": "アクティビティを読み込み中…",
+    "empty": {
+      "title": "まだアクティビティがありません",
+      "description": "Stravaを連携するか、アクティビティをアップロードしてみましょう。",
+      "ctaConnectStrava": "Stravaを連携"
+    },
+    "noMatches": {
+      "title": "条件に一致するアクティビティはありません",
+      "description": "フィルターや期間を変えて再度確認してください。"
+    },
+    "error": {
+      "title": "アクティビティを読み込めませんでした",
+      "description": "接続状態を確認して、もう一度お試しください。アクティビティがないわけではありません。",
+      "retry": "再試行"
+    },
+    "partialError": {
+      "title": "追加のアクティビティを読み込めませんでした",
+      "description": "アクティビティ一覧の一部のみ読み込みました。一覧全体を再読み込みできます。",
+      "retry": "一覧を再読み込み"
+    }
+  },
+  "yearRecap": {
+    "eyebrow": "12月のシーズン",
+    "title": "今年のライドを年間まとめで振り返りましょう",
+    "desc": "距離、時間、標高、90日間の継続性、月別の推移を1枚のシェアカードにまとめます。",
+    "cta": "年間まとめを見る"
+  },
+  "streak": {
+    "allEyebrow": "全種目のトレーニングルーティン",
+    "allTitle": "{{count}}週連続でトレーニング",
+    "allMaintained": "今週{{count}}日トレーニング · ルーティン継続中",
+    "allNeedOne": "今週1日トレーニングすればルーティンが続きます",
+    "eyebrow": "ライドのルーティン",
+    "title": "{{count}}週連続でライド",
+    "maintained": "今週{{count}}回完了 · ルーティン継続中",
+    "needOne": "今週の継続まであと1回 · 週末に1回走れば続きます",
+    "score": "90日間の継続性"
+  },
+  "sidebar": {
+    "runWeekly": {
+      "title": "週間のランニング・ウォーキング・ハイキング記録",
+      "sub": "直近8週間 · 自分の移動距離",
+      "value": "{{count}}回 · {{distance}}"
+    },
+    "runMonth": {
+      "title": "{{monthName}}のランニング・ウォーキング・ハイキング距離",
+      "sub": "記録された自分のアクティビティ",
+      "plan": "ランニングプランを見る"
+    },
+    "weeklyTss": {
+      "title": "週間トレーニング負荷",
+      "sub": "直近12週間",
+      "barTooltip": "{{week}}: {{tss}} TSS",
+      "barTooltipUnknown": "{{week}}: 記録なし",
+      "avgPerWeek": "平均/週",
+      "peakWeek": "最高の週",
+      "trend": "推移",
+      "trendUp": "↑ 上昇",
+      "trendDown": "↓ 下降",
+      "distanceTitle": "週間距離",
+      "partial": "一部の記録",
+      "thisWeek": "今週",
+      "scope": {
+        "allSupported": "全種目",
+        "bike": "サイクリング",
+        "run": "ランニング",
+        "swim": "水泳"
+      },
+      "distanceRow": "移動距離(km)",
+      "loadRow": "トレーニング負荷(TSS)",
+      "summary": "週間の距離とトレーニング負荷のサマリー",
+      "metric": "指標",
+      "summaryHelpTitle": "トレーニングストレススコア(TSS)",
+      "summaryHelp": "トレーニング時間と強度を反映した負荷スコアです。平均は確認できた{{count}}週間に基づきます。≈ 推定値を含む · + 確認できた記録の合計 · — 未確認",
+      "distanceHelpTitle": "距離の集計",
+      "distanceHelp": "平均は直近12週間に基づきます。+は確認できた記録のみの合計、—は未確認です。一部の記録のみ確認できた場合、平均と最高の週は表示しません。"
+    },
+    "monthlyGoal": {
+      "title": "{{month}}月の目標",
+      "subPrefix": "目標 ",
+      "setupTitle": "月間目標を設定",
+      "setupHint": "トレーニングプランを作成すると自動で生成されます",
+      "remainingPrefix": "達成まで ",
+      "remainingSuffix": " · 残り{{days}}日"
+    },
+    "fitness": {
+      "title": "フィットネスのスナップショット",
+      "sub": "CTL基準",
+      "insufficient": "データ不足",
+      "ctl": "体力(CTL)",
+      "atl": "疲労(ATL)",
+      "tsb": "フォーム(TSB)",
+      "ctlHint": "42日間の長期負荷",
+      "atlHint": "7日間の短期疲労",
+      "tsbHint": "コンディションの余裕",
+      "recommend": "推奨",
+      "recoMaintain": "持久力を維持",
+      "recoRecovery": "回復を推奨",
+      "recoModerate": "適度なトレーニング"
+    },
+    "community": {
+      "title": "韓国のサイクリングコミュニティ"
+    },
+    "app": {
+      "manualWebTitle": "ウェブ版ユーザーガイド",
+      "manualWebDesc": "記録の分析 · データの活用 · グループ/イベントの管理",
+      "storeIos": "App Store",
+      "storeAos": "Google Play",
+      "manualIos": "iOSガイド",
+      "manualAos": "Androidガイド"
+    }
+  },
+  "home": {
+    "hero": {
+      "title": "韓国のライダーの記録を安全に",
+      "descLoggedIn": "Stravaを連携すると、ライドの記録を自動でインポートします。",
+      "descAnon": "大切なライドの記録をOriderに保管し、韓国のサイクリングコミュニティに参加しましょう。",
+      "statsActivities": "アクティビティ",
+      "statsSegments": "セグメント",
+      "statsCourses": "コース",
+      "statsKm": "km",
+      "ctaStart": "始める",
+      "ctaStrava": "Stravaを連携"
+    },
+    "feed": {
+      "titleMine": "アクティビティフィード",
+      "titlePublic": "最近の公開アクティビティ",
+      "countSuffix": "{{count}}件",
+      "searchResults": "検索結果{{count}}件",
+      "searchPlaceholder": "アクティビティを検索...(Enter)",
+      "searchSubmit": "検索",
+      "searchClearTitle": "検索をクリア",
+      "searchEmptyMessage": "条件に一致するアクティビティはありません。",
+      "searchReset": "検索をクリア",
+      "loadMoreRemaining": "もっと見る(残り{{remaining}}件)",
+      "loadMore": "もっと見る",
+      "loadingMore": "アクティビティを読み込み中…",
+      "filterAll": "すべて",
+      "filterFriends": "友達",
+      "filterMe": "自分",
+      "filterCaption": "結果内のフィルター",
+      "emptyTitle": "まだアクティビティがありません",
+      "emptyConnectStrava": "Stravaを連携してアクティビティをインポートしましょう →",
+      "emptyPublic": "まだ公開されているアクティビティはありません。"
+    },
+    "datePreset": {
+      "all": "すべて",
+      "7d": "直近7日間",
+      "30d": "直近30日間",
+      "90d": "直近90日間",
+      "year": "今年"
+    },
+    "communities": {
+      "lara": "WE ARE GREATER THAN I",
+      "jachulsa": "自転車通勤コミュニティ",
+      "dossa": "ロードバイクサロン",
+      "clien": "Clien 自転車掲示板",
+      "bikesell": "自転車の中古取引",
+      "thebike": "自転車専門マガジン"
+    },
+    "sidebarMy": {
+      "stravaConnected": "Strava連携済み",
+      "weekSummary": "今週のサマリー",
+      "rides": "ライド",
+      "ridesUnit": "{{count}}回",
+      "distance": "距離",
+      "time": "時間",
+      "elev": "獲得標高",
+      "weeklyDistance": "週間距離(直近12週間)"
+    },
+    "sidebarAnon": {
+      "welcome": "Oriderへようこそ",
+      "welcomeDesc": "ログインしてStravaを連携すると、自分のライド記録を管理できます。",
+      "signInGoogle": "ログイン"
+    }
+  },
+  "mobileFeed": {
+    "inlineFilters": {
+      "scopeAll": "公開: すべて",
+      "scopeFriends": "公開: 友達",
+      "scopeSelf": "公開: 自分",
+      "dateAll": "期間: すべて",
+      "date7d": "期間: 7日",
+      "date30d": "期間: 30日",
+      "date90d": "期間: 90日",
+      "sport": {
+        "all": "種目: すべて",
+        "bike": "種目: サイクリング",
+        "run": "種目: ランニング",
+        "swim": "種目: 水泳"
+      }
+    },
+    "searchLabel": "検索語",
+    "sportLabel": "種目",
+    "scopeSelf": "自分",
+    "date7d": "7日",
+    "date30d": "30日",
+    "date90d": "90日",
+    "searchContext": "検索: {{query}}",
+    "occurred": {
+      "today": "今日 {{time}}",
+      "yesterday": "昨日 {{time}}",
+      "unknown": "アクティビティの時刻不明"
+    },
+    "homeTitle": "ホーム",
+    "feedTitle": "アクティビティフィード",
+    "publicTitle": "公開アクティビティ",
+    "publicDescription": "ライダーのアクティビティを見て回り、ログインして自分の記録も確認しましょう。",
+    "runSummary": {
+      "count": "アクティビティ数",
+      "distance": "移動距離",
+      "time": "アクティビティ時間",
+      "elevation": "獲得標高"
+    },
+    "defaultRider": "ライダー",
+    "defaultActivity": "ライド",
+    "statDistance": "移動距離",
+    "statTime": "移動時間",
+    "statElev": "獲得標高",
+    "statSpeed": "平均速度",
+    "weekSummary": "今週のサマリー",
+    "streakWeeks": "{{count}}週連続",
+    "routineScore": "90日間スコア {{score}}",
+    "filterToggle": "フィルター",
+    "sportFilterLabel": "アクティビティの種目フィルター",
+    "viewAll": "すべて見る",
+    "loading": "読み込み中…",
+    "loadingMore": "読み込み中…",
+    "loadMore": "もっと見る",
+    "emptyTitle": "まだアクティビティがありません",
+    "emptyDesc": "Stravaを連携するか、ライドを記録してみましょう。",
+    "dataWarningBadge": "⚠ データ異常",
+    "dataWarningTooltip": "GPSのノイズや短いアクティビティのため、一部の指標が非現実的な値になっています。",
+    "viewProfile": "マイプロフィールを見る",
+    "statElapsedTime": "経過時間"
+  },
+  "weeklySummary": {
+    "title": "今週のサマリー",
+    "load": "負荷",
+    "activities": "アクティビティ",
+    "activitiesCount": "{{count}}回",
+    "activitiesPrev": "先週 {{count}}回",
+    "time": "時間",
+    "distance": "距離",
+    "vsLastWeek": "先週比 {{delta}}",
+    "newThisWeek": "新規",
+    "viewAll": "すべて見る",
+    "weeklyDistanceKm": "週間距離(km)",
+    "ridesUnit": "回",
+    "durationHourMin": "{{h}}時間{{m}}分",
+    "durationMin": "{{m}}分",
+    "dateMonthDay": "{{month}}月{{day}}日"
+  },
+  "fitnessSummary": {
+    "ctl": "体力(CTL)",
+    "atl": "疲労(ATL)",
+    "tsb": "フォーム(TSB)",
+    "status": "状態",
+    "vsWeekAgo": "7日前比 {{delta}}",
+    "tsbOptimal": "TSB -10〜+5 = 最適",
+    "statusWellRested": "十分な休養",
+    "statusRecovered": "回復済み",
+    "statusOptimal": "最適なフォーム",
+    "statusFatigued": "疲労蓄積",
+    "statusOverreaching": "オーバートレーニングのリスク"
+  },
+  "charts": {
+    "fitness": {
+      "noData": "まだ表示できるデータがありません",
+      "today": "今日",
+      "goalDay": "目標日",
+      "forecast": "予測",
+      "legendFitness": "体力",
+      "legendFatigue": "疲労",
+      "legendForm": "回復状態",
+      "projectionNote": "プランを100%実施した場合",
+      "activityMarkers": "アクティビティマーカー{{count}}件。",
+      "selectedActivityMarker": "選択したアクティビティ: {{label}}。"
+    },
+    "powerCurve": {
+      "noData": "まだパワーデータがありません",
+      "noDataProgression": "パワーデータを含むアクティビティはまだありません",
+      "emptyTitle": "パワーカーブを作成できません",
+      "emptyDescription": "パワーメーターやバーチャルパワーを含むアクティビティがたまると、5秒から60分までの最大平均パワーが表示されます。",
+      "datasetLabel": "最大平均パワー",
+      "peakPower": "最大 {{power}}W(1秒)",
+      "unitSec": "{{n}}秒",
+      "unitMin": "{{n}}分",
+      "unitHour": "{{n}}時間"
+    },
+    "weeklyChart": {
+      "recordsCount": "保存記録 {{count}}件",
+      "tssValue": "TSS {{value}}",
+      "tssUnknown": "TSS未確認",
+      "tssPartial": "算出可能なアクティビティの部分合計 · 未確認 {{count}}件",
+      "tssEstimated": "推定値を含む",
+      "distance": "移動距離(km)",
+      "time": "運動時間(h)",
+      "elevation": "獲得標高(m)",
+      "title": "月別アクティビティ記録"
+    },
+    "dailyLoad": {
+      "datasetLabel": "日別負荷",
+      "tooltipLabel": "負荷 {{value}}"
+    },
+    "zoneDistribution": {
+      "dominant": "主: Z{{zone}} {{name}}({{pct}}%)",
+      "emptyTitle": "ゾーン分布を計算するデータが不足しています",
+      "emptyDescription": "心拍・パワー・ペースのストリームが十分に記録されると、強度別の滞在時間が自動で表示されます。"
+    },
+    "criticalPace": {
+      "half": "ハーフ"
+    },
+    "speedCurve": {
+      "datasetLabel": "最高平均速度",
+      "peakSpeed": "最高 {{speed}}km/h(5秒)"
+    }
+  },
+  "leaderboard": {
+    "colRank": "順位",
+    "colRider": "ライダー",
+    "colTime": "時間",
+    "colSpeed": "平均速度",
+    "colHr": "心拍",
+    "colPower": "パワー",
+    "colDate": "日付"
+  },
+  "mobileFitness": {
+    "title": "フィットネス",
+    "currentStatusTitle": "現在の状態",
+    "decision": {
+      "signedOut": "ログインすると今日のプランを確認できます",
+      "unavailable": "今日のプランを確認できません",
+      "healthStop": "まずトレーニング中止の理由を確認してください",
+      "viewDetails": "今日の判断・実行案を見る",
+      "viewSafetyDetails": "中止理由を詳しく見る"
+    },
+    "analysisNeedsSport": "分析はサイクリング・ランニングを選ぶと表示されます",
+    "tabOverview": "概要",
+    "tabZones": "パワーゾーン",
+    "tabAnalysis": "分析",
+    "thresholdMissingRun": "ランニングの閾値ペースが設定されていません。設定したペースがある場合に表示します。",
+    "thresholdMissingSwim": "水泳のクリティカルスイムスピード(CSS)が設定されていません。設定した速度がある場合に表示します。",
+    "hrZonesMissing": "保存された心拍ゾーン分布はまだありません。確認済みの心拍ゾーンのデータがある場合に表示します。",
+    "tabZonesBike": "パワーゾーン",
+    "tabZonesRun": "ランニング分析",
+    "tabZonesSwim": "水泳",
+    "metricCtl": "CTL(体力)",
+    "metricAtl": "ATL(疲労)",
+    "metricTsb": "TSB(フォーム)",
+    "ftpBasis": "直近90日間のベストパワーに基づく",
+    "zoneDist": "パワーゾーン分布(直近4週間)",
+    "zoneDefTitle": "ゾーンの定義",
+    "kpiCtlLabel": "長期的な体力 CTL",
+    "kpiAtlLabel": "短期的な疲労 ATL",
+    "kpiTsbLabel": "回復状態 TSB",
+    "tsbMeaning": {
+      "fatigueHigher": "疲労が体力を上回っています",
+      "fitnessHigher": "体力が疲労を上回っています",
+      "balanced": "体力と疲労が同程度です",
+      "noData": "まだ計算できる記録がありません"
+    },
+    "vo2maxDesc": "推定値",
+    "vo2maxNoFtp": "FTPと体重が必要",
+    "tsbOverRested": "休みすぎ",
+    "tsbOptimalForm": "最適なフォーム",
+    "tsbTrainingOk": "トレーニング量は適正",
+    "tsbFatigue": "疲労蓄積",
+    "tsbOverload": "過負荷",
+    "pmcTitle": "PMCの推移 · {{n}}日",
+    "pmcSub": "CTL 体力 · ATL 疲労 · TSB フォーム",
+    "pmcByDiscipline": {
+      "tri": {
+        "title": "総合的な体力の推移 · {{n}}日",
+        "sub": "全種目のトレーニング負荷の合計",
+        "ctlLabel": "合計CTL"
+      },
+      "bike": {
+        "title": "サイクリングの体力の推移 · {{n}}日",
+        "sub": "サイクリングのアクティビティ負荷のみで計算",
+        "ctlLabel": "サイクリングCTL"
+      },
+      "run": {
+        "title": "ランニングの体力の推移 · {{n}}日",
+        "sub": "ランニングのアクティビティ負荷のみで計算",
+        "ctlLabel": "ランニングCTL"
+      },
+      "swim": {
+        "title": "水泳の体力の推移 · {{n}}日",
+        "sub": "水泳のアクティビティ負荷のみで計算",
+        "ctlLabel": "水泳CTL"
+      }
+    },
+    "weeklyLoadTitle": "週間負荷 · 直近4週間",
+    "weeklyLoadSub": "今週 {{thisWeek}} · 平均 {{avg}} · 連続休養 {{restDays}}日",
+    "zonePowerTitle": "パワーゾーン分布 · 直近4週間",
+    "zoneHrTitle": "心拍ゾーン分布 · 直近4週間",
+    "zoneSourcePower": "パワーストリームに基づく",
+    "zoneSourceHrBike": "心拍による推定(HR Z1〜Z5 → パワーゾーンに対応、Z6〜Z7は区別不可)ゾーンの完全なデータがあるアクティビティのみ含みます。",
+    "zoneSourceHrRun": "心拍ストリームに基づく。ゾーンの完全なデータがあるアクティビティのみ含みます。",
+    "zoneSourceNone": "ストリームデータなし — ライドの同期後に表示されます",
+    "powerCurveTitle": "パワーカーブ · 直近28日間",
+    "powerCurveSub": "最大 {{maxW}} W · 5秒〜60分",
+    "zoneDefsSectionTitle": "ゾーンの定義",
+    "analysisInsufficient": "分析できるデータがまだ十分ではありません。",
+    "trendTitle": "フィットネスの推移",
+    "trendLoading": "フィットネスの推移を読み込み中…",
+    "trendError": "フィットネスの推移を読み込めませんでした。その他のフィットネス情報は引き続き確認できます。",
+    "derivedLoading": "詳細分析を読み込み中…",
+    "derivedError": "詳細分析を読み込めませんでした。",
+    "pmcNoData": "データ不足 — 最低2日分が必要です",
+    "pmcLabelToday": " · 今日",
+    "pmcLabelForecast": " · 予測",
+    "weeklyTssThisWeek": "今週",
+    "coreStatusTitle": "現在のFTP · サイクリングの能力",
+    "integrated": {
+      "cardAria": "総合的なマルチスポーツのトレーニング状態と直近28日間の負荷フォーカス",
+      "eyebrow": "総合トレーニングサマリー",
+      "title": "総合的なマルチスポーツの状態",
+      "coverageChip": "分類 {{pct}}% · {{confidence}}",
+      "ctlLabel": "CTL · 総合的な体力",
+      "ctlHint": "長期的なトレーニング負荷",
+      "atlLabel": "ATL · 疲労",
+      "atlHint": "短期的なトレーニング負荷",
+      "tsbLabel": "TSB · フォーム",
+      "tsbHint": "体力 − 疲労",
+      "conditionSource": "種目ごとの負荷を合計した総合モデル",
+      "authoritativeSource": "サイクリング・ランニング・水泳を合わせてサーバーで計算したCTL · ATL · TSB",
+      "detailsToggle": "計算方法と解釈の根拠",
+      "contributionTitle": "現在の体力への貢献度",
+      "contributionBasis": "現在の種目別のCTL貢献比率は、これまでに蓄積したトレーニング負荷の構成です。今後従うべきトレーニングの推奨比率ではありません。",
+      "discipline": {
+        "bike": "サイクリング",
+        "run": "ランニング",
+        "swim": "水泳"
+      },
+      "barPart": "{{label}} {{value}}、{{pct}}パーセント",
+      "contributionBarAria": "現在の体力への種目別貢献度: {{values}}",
+      "noContributionData": "種目別の体力貢献データなし",
+      "contributionValue": "CTL {{value}} · {{pct}}%",
+      "contributionAria": "総合的な体力のうち{{sport}}の貢献度 {{pct}}パーセント",
+      "focusTitle": "負荷フォーカス · 直近{{days}}日間",
+      "dominant": "主な負荷 · {{label}}",
+      "noFocusData": "分類された負荷なし",
+      "focusUnavailable": "サーバーの正式データが負荷フォーカスを提供していないため、現在表示できません。",
+      "focusBarAria": "直近{{days}}日間の負荷フォーカス: {{values}}",
+      "focusBasis": "ゾーンのカバー率が50%以上の場合のみ、各アクティビティの負荷をゾーン時間と代表的な相対強度の二乗で1回配分し、満たない負荷は未分類として保持します。",
+      "bucket": {
+        "baseAerobic": "基礎的な有酸素",
+        "highAerobic": "強化有酸素",
+        "highIntensity": "高強度",
+        "unclassified": "未分類"
+      },
+      "focusAria": "{{band}}: 負荷 {{load}}、{{pct}}パーセント",
+      "coverage": "分類のカバー率 {{pct}}% · 信頼度 {{confidence}}",
+      "sources": "パワー負荷 {{power}} · 心拍負荷 {{hr}} · 未分類 {{unclassified}}",
+      "anaerobicBikeDetail": "実測のサイクリングパワーZ6〜Z7は高強度に含まれ、サイクリングの無酸素の詳細な根拠として使用できます。",
+      "hrHighIntensityNote": "心拍Z5は高強度の根拠であり、無酸素の貢献度を証明するものではありません。",
+      "confidence": {
+        "high": "高い",
+        "medium": "普通",
+        "low": "低い",
+        "none": "なし"
+      }
+    },
+    "sport": {
+      "cardAria": "種目別の実測パフォーマンスの根拠",
+      "insufficient": "実測の根拠が不足 · スコア未算出",
+      "noMeasuredEvidence": "測定された区間の根拠なし",
+      "axisScoreAria": "{{metric}}のスコア",
+      "scoreGuide": "直近90日間の個人PDCを100点満点に簡略化した能力スコアです。",
+      "bike": {
+        "title": "サイクリング能力の根拠",
+        "basis": "直近90日間の実測PDCに基づく3つの独立した軸 · アクティビティ{{count}}件 · 個人のパワープロフィールを100点満点で要約",
+        "notGarmin": "Garminとは計算方法が異なります。GarminはEPOC・Training Effectなどの独自指標を使用し、Oriderは公開しているPDCの根拠で個人の能力を説明します。",
+        "manualLink": "PDCと3軸の算出根拠を見る",
+        "strongestAxis": "現在最も際立っている能力は{{axis}}です。",
+        "axis": {
+          "anaerobic": "短時間のパワー能力",
+          "aerobic": "有酸素能力",
+          "endurance": "持続的な持久力"
+        }
+      },
+      "run": {
+        "cardAria": "ランニングの設定と記録の出典",
+        "title": "ランニングの根拠",
+        "basis": "記録タイムは出典を確認するまで表示しません。",
+        "threshold": "設定された閾値ペース",
+        "noQualifiedEvidence": "元データの適格性が確認された距離の記録はありません。",
+        "unverifiedTitle": "距離の記録 {{count}}件 · 確認可能なアクティビティ {{activityCount}}件",
+        "unverifiedBasis": "元のアクティビティで種目と記録を確認してください。",
+        "sourceMissing": "元のアクティビティ情報なし"
+      },
+      "swim": {
+        "title": "水泳の実測の根拠",
+        "basis": "設定されたCSSと直近{{days}}日間の測定された水泳効率のみを表示し、仮の曲線や架空のPRは作成しません。",
+        "distancePerStroke": "1ストロークあたりの距離"
+      }
+    },
+    "abilityScore": {
+      "raw": "能力スコア {{score}}/100",
+      "ariaValue": "能力スコア {{score}}/100、{{stage}}レベル",
+      "guide": "個人のPDC分析結果を5段階にまとめた固定基準のスコアで、ユーザー間の順位やパーセンタイルではありません。",
+      "stage": {
+        "entry": "入門",
+        "foundation": "基礎",
+        "average": "普通",
+        "excellent": "優秀",
+        "top": "最上位"
+      }
+    },
+    "snapshot": {
+      "title": "現在のフィットネスのスナップショット",
+      "subtitle": "数値・評価・算出根拠をあわせて確認しましょう",
+      "ftp": "基準パワー",
+      "ftpStatus": "プロフィールのFTP",
+      "ftpSource": "現在のプロフィールのFTPと体重から計算したW/kg",
+      "ftpWeightMissing": "プロフィールのFTP · 体重がないためW/kgは未算出",
+      "riderType": "サイクリング能力",
+      "riderSource": "直近90日間のPDC · Cogganの男性パワープロフィール基準(v1)、性別・年齢は未反映",
+      "vo2PdcSource": "直近90日間のPDCのCP/5分パワーと体重に基づく推定 · アクティビティ{{count}}件 · 実験室での測定値ではありません",
+      "vo2FormulaSource": "プロフィールのFTPと体重に基づく簡易的な近似 · 実験室での測定値ではありません",
+      "estimateOnly": "推定値 · 実験室での測定値ではありません",
+      "load": "Oriderのトレーニング負荷",
+      "loadSource": "CTL 42日EMA · ATL 7日EMA · TSB=CTL-ATL。Garminの急性負荷とは異なるモデル",
+      "insufficient": "データ不足 · 評価なし",
+      "bandAria": "{{metric}}の位置: {{status}}"
+    },
+    "performance": {
+      "title": "サイクリングパフォーマンス",
+      "ariaLabel": "サイクリングパフォーマンスのサマリー",
+      "canonical": "プロフィールの正式値 · ゾーンとトレーニングに適用",
+      "ftpMissing": "先にプロフィールのFTPを設定してください",
+      "ftpMissingEvidence": "現在適用するプロフィールのFTPがないため、W/kgとFTPの差は計算しません。",
+      "weightMissing": "体重を入力するとW/kgを表示",
+      "riderUnknown": "ライダータイプの根拠が不足",
+      "abilityLabel": "総合的なサイクリング能力",
+      "abilityUnknown": "能力スコアの根拠が不足",
+      "abilityScoreAria": "総合的なサイクリング能力スコア",
+      "estimated": "推定値",
+      "insufficient": "根拠不足",
+      "metrics": {
+        "eftp": "直近の月別eFTP",
+        "cp": "クリティカルパワー CP",
+        "tte": "持続時間 TTE"
+      },
+      "evidenceOpen": "算出根拠を見る",
+      "evidenceClose": "算出根拠を閉じる",
+      "evidence": {
+        "twentyMinute": "直近20分間の最高平均",
+        "latestPeriod": "直近のeFTP算出月",
+        "activityCount": "PDC分析のアクティビティ",
+        "activityCountValue": "{{count}}件",
+        "activeDelta": "現在適用中のFTPに対するeFTP",
+        "riderConfidence": "ライダータイプの信頼度"
+      },
+      "modelEvidence": "eFTPは月別の20分間最高平均パワーの95%、CPとTTEは直近90日間のPDCモデルから計算します。いずれも推定値で、現在適用中のFTPを自動で変更することはありません。"
+    },
+    "zoneSourcePowerHistorical": "アクティビティ当時のFTP基準でZ1〜Z7を合計 · 現在のFTPの境界で再分類はしません。ゾーンの完全なデータがあるアクティビティのみ含みます。",
+    "modelEvidence": "指標ごとのデータの根拠"
+  },
+  "runEmpty": {
+    "title": "最近のランニング記録はありません",
+    "subtitle": "Stravaを連携するかファイルをインポートして、ランニング記録を集めましょう。",
+    "waitingTitle": "最近のランニング記録はありません",
+    "waitingSubtitle": "Stravaのランニングが同期されると、ここに表示されます。ファイルからインポートすることもできます。",
+    "connectCta": "Stravaアカウントを連携",
+    "previewTag": "プレビュー",
+    "sampleSentence": "連携すると、こんな解釈が届きます — 「上りを考慮すると、平地換算で{{gap}}/kmで走ったことになります。」",
+    "samplePace": "ペース",
+    "sampleLoad": "負荷",
+    "manualHint": "ペース・GAP・トレーニング負荷が初めての方は",
+    "manualCta": "わかりやすいガイドを読む",
+    "importCta": "ランニング記録をインポート"
+  },
+  "runRecap": {
+    "eyebrow": "先週のランニング",
+    "headlineFaster": "{{count}}回走って{{km}}km — 平均ペースが前の週より{{sec}}秒速くなりました。",
+    "headlineSlower": "{{count}}回走って{{km}}km走りました。コンディションやコースによってペースは変わります。",
+    "headlinePlain": "{{count}}回走って{{km}}km走りました。",
+    "runs": "ラン回数",
+    "distance": "移動距離",
+    "avgPace": "平均ペース",
+    "unitTimes": "回",
+    "unitSeconds": "秒",
+    "prevWeek": "前の週は{{count}}回 · {{km}}km",
+    "deltaFasterA11y": "{{sec}}秒短縮",
+    "deltaSlowerA11y": "{{sec}}秒遅延"
+  },
+  "firstSync": {
+    "title": "最初のランが届きました!",
+    "body": "ここから記録が解釈に変わります。上りを考慮したペースとトレーニング負荷を確認してみましょう。",
+    "viewCta": "解釈を見る",
+    "later": "後で見る"
+  },
+  "thresholdNudge": {
+    "body": "継続して走っていますね。閾値ペースを設定すると、目標ペースとトレーニング負荷がずっと正確になります。",
+    "cta": "閾値ペースを設定"
+  },
+  "shoeBadge": {
+    "title": "{{name}}の交換時期が近づいています",
+    "detail": "累計{{total}}km · 残りの寿命は約{{remaining}}km"
+  },
+  "canonical": {
+    "pending": "直近7日間のサマリーはまだ確認できません。",
+    "failed": "直近7日間のサマリーを読み込めませんでした。しばらくしてから再度ご確認ください。",
+    "empty": "直近7日間に集計するアクティビティはありません。",
+    "stale": "最後に確定した直近7日間のサマリーを表示しています。",
+    "staleChip": "以前の集計"
+  },
+  "weeklyEvidence": {
+    "loadUnknown": "負荷未算出",
+    "shortTitle": "{{week}} 週間負荷",
+    "noKnownWeeks": "この範囲に負荷を確認できる週がないため、平均・最高値は算出しません。",
+    "untitled": "タイトルのないアクティビティ",
+    "unknown": "未算出",
+    "timeInput": "反映時間 {{minutes}}分 ÷ 60 × 1時間あたりの係数 {{factor}}(計算後に四捨五入)",
+    "averageHelp": "負荷がわかっている{{count}}週の合計{{total}} ÷ {{count}}週を四捨五入して{{value}}と表示します。全{{weeks}}週のうち未算出の週は分母から除外し、部分合計・推定値のある週は含みます。",
+    "peakHelp": "負荷がわかっている{{count}}週のうち、最大の表示合計は{{value}}({{weeks}})です。保存・サーバーの値と推定値が含まれる場合があり、未算出の週は比較から除外します。",
+    "trendHelp": "前の週{{previous}}と今週{{current}}の表示合計を比較します。両方の週に表示値があり、推定・未算出のアクティビティがない場合のみ、増加/減少を判定します。",
+    "scope": {
+      "allSupported": "集計範囲: サイクリング・ランニング・水泳の対応アクティビティすべて",
+      "bike": "サイクリング",
+      "run": "ランニング・ウォーキング・ハイキング",
+      "swim": "水泳"
+    },
+    "input": {
+      "streamTrimpTss": "使用した心拍ストリームの代替値 {{value}}",
+      "relativeEffort": "使用したRelative Effortの代替値 {{value}}"
+    },
+    "totalLabel": "この週の合計負荷",
+    "showDetails": "{{week}}のアクティビティ別TSSを見る",
+    "hideDetails": "アクティビティ別TSSを閉じる",
+    "detailsTitle": "{{week}}のアクティビティ別TSS算出値",
+    "noEvidence": "この週のTSSの算出根拠と入力値を確認できません。",
+    "activityInputs": "アクティビティ別の算出値",
+    "basis": {
+      "power": "パワーベース",
+      "heartRate": "心拍ベース",
+      "time": "時間から推定",
+      "unknown": "算出方法不明",
+      "excluded": "算出対象外"
+    },
+    "tooltipTitle": "{{week}}の週 · {{value}} TSS",
+    "tooltipUnknownTitle": "{{week}}の週 · 負荷未算出",
+    "distance": "距離 {{value}} km",
+    "distanceTitle": "{{week}}の週 · {{value}} km",
+    "distanceFormattedTitle": "{{week}}の週 · {{distance}}{{partial}}",
+    "distanceUnknownTitle": "{{week}}の週 · 距離未確認",
+    "distancePartialTitle": "{{week}}の週 · {{value}}+ km"
+  },
+  "todayStrip": {
+    "goalCountdownTitle": "目標日までの残り日数",
+    "goalCountdownLabel": "目標日の説明",
+    "goalCountdownHelp": "D−Nは目標日までの残り日数、D+Nは経過日数、D-DAYは目標の当日です。プランと同じ韓国時間(KST)のカレンダー日付が基準です。",
+    "weekTitle": "自分の直近7日間 · {{sport}}",
+    "findEvents": "予定を探す →",
+    "goalLink": "目標を見る →",
+    "analysisLink": "分析を見る →",
+    "allSportsRecent7d": "全種目 · 直近7日間",
+    "today": "今日のトレーニング",
+    "choose": "決める →",
+    "loading": "読み込み中…",
+    "noToday": "今日のトレーニングをコーチで決めましょう",
+    "unavailable": "現在読み込めません",
+    "goal": "目標",
+    "createGoal": "目標を作成 →",
+    "monthFlow": "今月の推移",
+    "monthFlowValue": "{{distance}} km · 普段の月間換算の{{percent}}%",
+    "events": "自分の予定",
+    "noEvents": "今後参加する予定はありません",
+    "condition": "コンディション",
+    "conditionLink": "コンディションを見る →",
+    "week": "月間トレーニング日誌",
+    "more": "予定・トレーニングの案内をもっと見る",
+    "support": "アプリのインストール・ヘルプ",
+    "recap": "年間の振り返りを見る →",
+    "firstRecord": "最初のアクティビティを記録 · アプリをインストール",
+    "importHistory": "既存の記録をインポート",
+    "goalCtl": "目標日の予想CTL {{value}}",
+    "monthFlowAllTitle": "今月のアクティビティ · 全種目",
+    "monthFlowAllValue": "{{distance}} km · 普段の月間距離の{{percent}}%"
+  },
+  "homeMetrics": {
+    "distance": "移動距離",
+    "movingTime": "移動時間",
+    "elapsedTime": "経過時間",
+    "avgHeartRate": "平均心拍",
+    "avgPower": "平均パワー",
+    "activityTime": "アクティビティ時間"
+  },
+  "charts.weeklyChart.weekTitle": "週別アクティビティ記録",
+  "charts.weeklyChart.previousWeek": "前の週",
+  "charts.weeklyChart.nextWeek": "次の週",
+  "mobileFitness.periodScope": "分析の表示期間です。今月のアクティビティと直近28日間のカーブは別の基準です。",
+  "mobileFitness.conditionLink": "現在のコンディションを確認",
+  "mobileFitness.performance.missingMetrics": "推定の根拠が不足: {{metrics}}",
+  "mobileFitness.powerChanges": "パワーの変化 · 2つの期間を比較",
+  "mobileFitness.analysisDestination": "パフォーマンス指標・記録の比較は分析で",
+  "mobileFitness.weeklyUnknown": "週ごとの比較に必要な日別負荷の根拠が不足しています。"
+}
