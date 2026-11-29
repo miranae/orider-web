@@ -214,7 +214,8 @@ it.each([false, true])("월 경계 대표 후보를 첫 조회에 확보하고 �
   expectMetric("이동거리", mobile ? "0.0km" : "0.0");
   if (mobile) {
     fireEvent.click(screen.getByRole("tab", {name: "목록"}));
-    expect(screen.getAllByText("월말 원본")).toHaveLength(1);
+    // 대표가 다음 달이면 이번 달 목록에서도 합계처럼 빠진다.
+    expect(screen.queryAllByText("월말 원본")).toHaveLength(0);
   } else {
     expect(screen.getByRole("button", {name: /월말 원본/})).toBeInTheDocument();
   }
@@ -232,7 +233,8 @@ it.each([false, true])("30시간 전 대표가 직전월 preload에 있어도 �
   render(<MemoryRouter><TrainingLogPage /></MemoryRouter>);
   await waitFor(() => expectMetric(mobile ? "활동횟수" : "전체 활동수", "0"));
   expectMetric("이동거리", mobile ? "0.0km" : "0.0");
-  expect(screen.getByRole("button", {name: /긴 주행 조각/})).toBeInTheDocument();
+  if (mobile) expect(screen.queryByRole("button", {name: /긴 주행 조각/})).not.toBeInTheDocument();
+  else expect(screen.getByRole("button", {name: /긴 주행 조각/})).toBeInTheDocument();
 });
 
 it("모바일 대표 조회 실패는 원본을 유지하고 합계만 미확인으로 남긴다", async () => {
