@@ -217,7 +217,9 @@
     "developerDocs": "Desarrollador Docs",
     "challenges": "Retos",
     "records": "Recuerdos",
-    "people": "Ciclistas"
+    "people": "Ciclistas",
+    "recordsStudio": "Crear con tus salidas",
+    "communityHub": "Comunidad"
   },
   "about": {
     "title": "Los registros que conducen a la siguiente elección",
@@ -350,7 +352,9 @@
     }
   },
   "notif": {
-    "fromUser": "Notificación de {{fromNickname}}"
+    "fromUser": "Notificación de {{fromNickname}}",
+    "delete": "Eliminar notificación",
+    "deleteFailed": "No se pudo eliminar la notificación. Inténtalo de nuevo en unos momentos."
   },
   "sportFilter": {
     "bike": "El ciclismo",
@@ -577,5 +581,11 @@
     "active": "Sesión delegada — acceso como <account>{{name}}</account> (emitida por {{issuedBy}})",
     "exit": "Finalizar",
     "exitFailed": "No se ha podido cerrar la sesión delegada. Sigues conectado a la cuenta delegada. Inténtalo de nuevo."
+  },
+  "community": {
+    "searchPlaceholder": "Buscar ciclistas · publicaciones",
+    "search": "Buscar",
+    "riders": "Ciclistas",
+    "posts": "Publicaciones"
   }
 }

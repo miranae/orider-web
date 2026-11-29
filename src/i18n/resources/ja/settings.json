@@ -529,7 +529,9 @@
       "copied": "コピー",
       "docsTitle": "開発者文書",
       "examplesLink": "例 →",
-      "apiDocsLink": "API ドキュメンタリー"
+      "apiDocsLink": "API ドキュメンタリー",
+      "deployLink": "連携ガイド →",
+      "githubLink": "公開リポジトリ（GitHub）"
     }
   },
   "coach": {
@@ -914,7 +916,14 @@
     "legacyImportBlocked": "輸入は、ターゲットバイクの保存された配置が読められなかったため中断されます。",
     "legacyImportNoBikes": "バイクは入れない! まずバイクを作る。",
     "thresholdSource": "トレーナーのカノニック・トレーニング・トレーニング > 条件",
-    "selectDevice": "設定するデバイス"
+    "selectDevice": "設定するデバイス",
+    "ftpRegistrations": "FTP 同期デバイス",
+    "ftpList": "登録デバイスを表示",
+    "ftpRetire": "登録解除",
+    "ftpRetireConfirm": "{{name}} の FTP 同期の登録を解除しますか？このデバイスでアプリを再度開くと、再登録されることがあります。",
+    "ftpLastSeen": "最終接続 {{date}}",
+    "ftpNone": "FTP 同期に登録されたデバイスはありません。",
+    "ftpRequestFailed": "デバイスのリクエストを処理できませんでした。もう一度お試しください。"
   },
   "layout": {
     "cardTitle": "データスクリーンレイアウト",

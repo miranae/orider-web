@@ -89,5 +89,12 @@
   "search.error.unauthenticated": "登入到搜尋。",
   "search.error.invalid": "輸入 1 到 100 個字元。",
   "search.error.rateLimited": "搜尋太多,請再試一遍。",
-  "search.error.failed": "搜尋失敗了,請再試一次。"
+  "search.error.failed": "搜尋失敗了,請再試一次。",
+  "suggestions": {
+    "title": "尋找朋友",
+    "request": "邀請",
+    "sent": "已送出",
+    "coRide": "一起騎 {{count}} 次",
+    "sameClub": "同一車隊"
+  }
 }

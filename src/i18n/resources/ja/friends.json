@@ -89,5 +89,12 @@
   "search.error.unauthenticated": "検索するために登録する",
   "search.error.invalid": "1〜100個の文字を入力します。",
   "search.error.rateLimited": "検索数が多すぎるので、もう一度試してみてください。",
-  "search.error.failed": "検索が失敗しましたので、もう一度試してみてください。"
+  "search.error.failed": "検索が失敗しましたので、もう一度試してみてください。",
+  "suggestions": {
+    "title": "友達を探す",
+    "request": "リクエスト",
+    "sent": "送信済み",
+    "coRide": "一緒に{{count}}回",
+    "sameClub": "同じクラブ"
+  }
 }

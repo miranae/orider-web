@@ -529,7 +529,9 @@
       "copied": "複製",
       "docsTitle": "開發者文件",
       "examplesLink": "例子 →",
-      "apiDocsLink": "API 文件"
+      "apiDocsLink": "API 文件",
+      "deployLink": "串接指南 →",
+      "githubLink": "公開儲存庫（GitHub）"
     }
   },
   "coach": {
@@ -914,7 +916,14 @@
     "legacyImportBlocked": "進口被暫停,因為目標腳踏車的儲存配置無法閱讀。",
     "legacyImportNoBikes": "沒有腳踏車進口,首先要建立一輛腳踏車。",
     "thresholdSource": "管理教練中的頻道限制 > 條件",
-    "selectDevice": "設定的裝置"
+    "selectDevice": "設定的裝置",
+    "ftpRegistrations": "FTP 同步裝置",
+    "ftpList": "查看已註冊裝置",
+    "ftpRetire": "取消註冊",
+    "ftpRetireConfirm": "要取消 {{name}} 的 FTP 同步註冊嗎？在這部裝置上再次開啟 App 時，可能會重新註冊。",
+    "ftpLastSeen": "上次連線 {{date}}",
+    "ftpNone": "沒有已註冊 FTP 同步的裝置。",
+    "ftpRequestFailed": "無法處理裝置請求，請再試一次。"
   },
   "layout": {
     "cardTitle": "資料螢幕配置",

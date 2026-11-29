@@ -89,5 +89,12 @@
   "search.error.unauthenticated": "Inscreva-se para procurar",
   "search.error.invalid": "Entre 1 a 100 caracteres.",
   "search.error.rateLimited": "Muito de pesquisa, por favor, tente novamente em breve.",
-  "search.error.failed": "A busca falhou, por favor tente novamente em breve."
+  "search.error.failed": "A busca falhou, por favor tente novamente em breve.",
+  "suggestions": {
+    "title": "Encontrar amigos",
+    "request": "Solicitar",
+    "sent": "Enviado",
+    "coRide": "Juntos {{count}}×",
+    "sameClub": "Mesmo clube"
+  }
 }

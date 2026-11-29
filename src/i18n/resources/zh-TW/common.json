@@ -217,7 +217,9 @@
     "developerDocs": "開發者DOCS",
     "challenges": "挑戰",
     "records": "記錄",
-    "people": "車友"
+    "people": "車友",
+    "recordsStudio": "用紀錄製作",
+    "communityHub": "社群"
   },
   "about": {
     "title": "騎行記錄導致下一個選擇",
@@ -350,7 +352,9 @@
     }
   },
   "notif": {
-    "fromUser": "通知從 {{fromNickname}}"
+    "fromUser": "通知從 {{fromNickname}}",
+    "delete": "刪除通知",
+    "deleteFailed": "無法刪除通知，請稍後再試。"
   },
   "sportFilter": {
     "bike": "⁇ 腳踏車",
@@ -577,5 +581,11 @@
     "active": "代理工作階段 — 目前以 <account>{{name}}</account> 登入（發行者：{{issuedBy}}）",
     "exit": "結束",
     "exitFailed": "無法結束代理工作階段。你仍以代理帳號登入，請再試一次。"
+  },
+  "community": {
+    "searchPlaceholder": "搜尋車友・貼文",
+    "search": "搜尋",
+    "riders": "車友",
+    "posts": "貼文"
   }
 }

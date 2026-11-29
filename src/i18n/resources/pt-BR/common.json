@@ -217,7 +217,9 @@
     "developerDocs": "Desenvolvimento Docs",
     "challenges": "Desafios",
     "records": "Recorde",
-    "people": "Pessoas"
+    "people": "Pessoas",
+    "recordsStudio": "Criar com seus pedais",
+    "communityHub": "Comunidade"
   },
   "about": {
     "title": "Redação de registros que levam à próxima escolha",
@@ -350,7 +352,9 @@
     }
   },
   "notif": {
-    "fromUser": "Notificação de {{fromNickname}}"
+    "fromUser": "Notificação de {{fromNickname}}",
+    "delete": "Excluir notificação",
+    "deleteFailed": "Não foi possível excluir a notificação. Tente novamente em instantes."
   },
   "sportFilter": {
     "bike": "⁇  Ciclismo",
@@ -577,5 +581,11 @@
     "active": "Sessão delegada — acesso como <account>{{name}}</account> (emitida por {{issuedBy}})",
     "exit": "Encerrar",
     "exitFailed": "Não foi possível encerrar a sessão delegada. Você ainda está conectado à conta delegada. Tente novamente."
+  },
+  "community": {
+    "searchPlaceholder": "Buscar ciclistas · posts",
+    "search": "Buscar",
+    "riders": "Ciclistas",
+    "posts": "Posts"
   }
 }

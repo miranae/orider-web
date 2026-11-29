@@ -89,5 +89,12 @@
   "search.error.unauthenticated": "Inscribe para buscar.",
   "search.error.invalid": "Entre 1 y 100 caracteres.",
   "search.error.rateLimited": "Tanto más, por favor, vuelva a probar.",
-  "search.error.failed": "La búsqueda no ha logrado, por favor, vuelva a probar brevemente."
+  "search.error.failed": "La búsqueda no ha logrado, por favor, vuelva a probar brevemente.",
+  "suggestions": {
+    "title": "Buscar amigos",
+    "request": "Solicitar",
+    "sent": "Enviada",
+    "coRide": "Juntos {{count}}×",
+    "sameClub": "Mismo club"
+  }
 }

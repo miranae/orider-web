@@ -217,7 +217,9 @@
     "developerDocs": "開発者DOCS",
     "challenges": "チャレンジ",
     "records": "レコード",
-    "people": "ライダー"
+    "people": "ライダー",
+    "recordsStudio": "この記録で作る",
+    "communityHub": "コミュニティ"
   },
   "about": {
     "title": "次の選択に導くレコードを走る",
@@ -350,7 +352,9 @@
     }
   },
   "notif": {
-    "fromUser": "からの通知 {{fromNickname}}"
+    "fromUser": "からの通知 {{fromNickname}}",
+    "delete": "通知を削除",
+    "deleteFailed": "通知を削除できませんでした。しばらくしてからもう一度お試しください。"
   },
   "sportFilter": {
     "bike": "サイクリング",
@@ -577,5 +581,11 @@
     "active": "代理セッション — <account>{{name}}</account> としてログイン中（発行者：{{issuedBy}}）",
     "exit": "終了",
     "exitFailed": "代理セッションを終了できませんでした。代理アカウントでログインしたままです。もう一度お試しください。"
+  },
+  "community": {
+    "searchPlaceholder": "ライダー・投稿を検索",
+    "search": "検索",
+    "riders": "ライダー",
+    "posts": "投稿"
   }
 }

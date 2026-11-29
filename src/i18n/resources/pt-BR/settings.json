@@ -529,7 +529,9 @@
       "copied": "Copiado",
       "docsTitle": "Documentos de Desenvolvimento",
       "examplesLink": "Exemplos →",
-      "apiDocsLink": "A API documentação"
+      "apiDocsLink": "A API documentação",
+      "deployLink": "Guia de conexão →",
+      "githubLink": "Repositório público (GitHub)"
     }
   },
   "coach": {
@@ -914,7 +916,14 @@
     "legacyImportBlocked": "A importação é interrompida porque o layout salvo da bicicleta alvo não poderia ser lido.",
     "legacyImportNoBikes": "Não importa bicicleta, crie uma bicicleta primeiro.",
     "thresholdSource": "Manutenção de limites canônicos em Coach > Condição →",
-    "selectDevice": "Dispositivo para configurar"
+    "selectDevice": "Dispositivo para configurar",
+    "ftpRegistrations": "Dispositivos de sincronização de FTP",
+    "ftpList": "Ver dispositivos registrados",
+    "ftpRetire": "Remover registro",
+    "ftpRetireConfirm": "Remover {{name}} da sincronização de FTP? Abrir o aplicativo neste dispositivo pode registrá-lo novamente.",
+    "ftpLastSeen": "Última conexão em {{date}}",
+    "ftpNone": "Nenhum dispositivo registrado para sincronização de FTP.",
+    "ftpRequestFailed": "Não foi possível processar a solicitação do dispositivo. Tente novamente."
   },
   "layout": {
     "cardTitle": "Data Screen Layout",
