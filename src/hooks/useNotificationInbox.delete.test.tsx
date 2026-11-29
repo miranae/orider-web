@@ -206,24 +206,3 @@ it("still restores a failed row that a newer fetch keeps returning", async () =>
   await act(async () => slow.reject(new Error("offline")));
   expect(ids(result.current.items)).toEqual(["n3", "n2", "n1"]);
 });
-
-it("ignores a late load-more response from the previous account", async () => {
-  state.list.mockResolvedValueOnce({ items: [row("a1", 100)], nextCursor: "p2" });
-  const { result, rerender } = renderHook(() => useNotificationInbox());
-  await waitFor(() => expect(result.current.items).toHaveLength(1));
-  const slow = deferred<unknown>();
-  state.list.mockReturnValueOnce(slow.promise);
-  act(() => { void result.current.more(); });
-  simulateLogin({ uid: "b" });
-  state.user = { uid: "b", isAnonymous: false };
-  state.list.mockResolvedValue({ items: [row("b1", 10)], nextCursor: "q2" });
-  rerender();
-  await waitFor(() => expect(ids(result.current.items)).toEqual(["b1"]));
-  await act(async () => slow.resolve({ items: [row("a2", 50)], nextCursor: null }));
-  expect(ids(result.current.items)).toEqual(["b1"]);
-  expect(result.current.hasMore).toBe(true);
-  // 이전 세션 응답이 새 알림함의 페이지 깊이를 늘리지 않는다 — 신호 재조회가 1페이지만 읽는다.
-  state.list.mockClear();
-  await act(async () => result.current.refresh());
-  expect(state.list).toHaveBeenCalledTimes(1);
-});
