@@ -451,7 +451,7 @@ function ServerMeetingDetail({
             </InfoTip>
           </p>
         )}
-        {meeting.status !== "cancelled" && <div className="cp-actions"><Link className={buttonClass({variant: "secondary", size: "sm"})} to={`/club/${data.groupId}/meetings/${data.eventId}/live`}>{text(completed ? "모임 관전·결과" : meeting.courseTrack ? "가상주행 관전" : "가상주행 관전 대기실", completed ? "Spectator & results" : meeting.courseTrack ? "Watch virtual ride" : "Virtual ride spectator lobby")}</Link></div>}
+        {meeting.status !== "cancelled" && <div className="cp-actions"><Link className={buttonClass({variant: "secondary", size: "sm"})} to={`/club/${data.groupId}/meetings/${data.eventId}/live`}>{/* 실내 모임만 가상주행이다. 야외(구분 전 모임 포함)는 그냥 관전이다(#1954). */}{text(completed ? "모임 관전·결과" : meeting.venue !== "indoor" ? "관전" : meeting.courseTrack ? "가상주행 관전" : "가상주행 관전 대기실", completed ? "Spectator & results" : meeting.venue !== "indoor" ? "Watch ride" : meeting.courseTrack ? "Watch virtual ride" : "Virtual ride spectator lobby")}</Link></div>}
         {data.isHost && (
           <nav
             className="cp-hero-tools"

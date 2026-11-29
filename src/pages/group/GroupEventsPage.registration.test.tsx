@@ -89,7 +89,8 @@ describe("club event registration actions", () => {
   });
   it("offers host editing for open races and live meetings only to hosts",async()=>{
     const meeting=(eventId:string,isHost:boolean,rideStatus:ClubMeetingListItem["rideStatus"],cancelled=false)=>({eventId,isHost,rideStatus,meeting:{title:eventId,...kst(86400000),place:"집결지",status:cancelled?"cancelled":"open",capacity:10},participantCount:1,waitingCount:0}) as ClubMeetingListItem;
-    vi.mocked(listClubMeetings).mockResolvedValue({meetings:[meeting("내 모임",true,"OPEN"),meeting("남의 모임",false,"OPEN"),meeting("취소한 내 모임",true,"CANCELLED",true)],nextCursor:null});
+    const indoor=meeting("실내 모임",false,"OPEN");
+    vi.mocked(listClubMeetings).mockResolvedValue({meetings:[meeting("내 모임",true,"OPEN"),meeting("남의 모임",false,"OPEN"),meeting("취소한 내 모임",true,"CANCELLED",true),{...indoor,meeting:{...indoor.meeting,venue:"indoor"}}],nextCursor:null});
     setCollectionDocs("events",[
       {id:"mine",info:{name:"내 대회",groupId:"club",status:"OPEN",creatorId:"test-uid",startTime:Date.now()+3600000}},
       {id:"cohost",info:{name:"공동 주최 대회",groupId:"club",status:"OPEN",creatorId:"owner",hostIds:["test-uid"],startTime:Date.now()+7200000}},
@@ -106,7 +107,10 @@ describe("club event registration actions", () => {
     expect(edit).toHaveAttribute("title","모임 수정");
     expect(edit.textContent).toBe("");
     expect(edit.parentElement?.querySelector("a strong")?.textContent).toBe("내 모임");
-    expect(screen.getAllByRole("link",{name:"가상주행 관전"})[0]).not.toHaveClass("ds-btn--icon-only");
+    expect(screen.getAllByRole("link",{name:"관전"})[0]).not.toHaveClass("ds-btn--icon-only");
+    // 실내 모임만 가상주행 관전, 야외·구분 전 모임은 관전이다(#1954).
+    expect(screen.getAllByRole("link",{name:"관전"})).toHaveLength(2);
+    expect(screen.getAllByRole("link",{name:"가상주행 관전"})).toHaveLength(1);
     // 대회 수정도 대회 제목 오른쪽 연필 아이콘 링크다.
     for(const raceEdit of screen.getAllByRole("link",{name:"이벤트 정보 수정"})){
       expect(raceEdit).toHaveClass("ds-btn--icon-only");

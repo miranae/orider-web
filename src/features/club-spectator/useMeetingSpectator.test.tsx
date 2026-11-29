@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onSnapshot } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { useSpectatorPreferences } from "./preferences";
-import { useMeetingSpectator } from "./useMeetingSpectator";
+import { useMeetingSpectator, WORLD_CONNECT_GRACE_MS } from "./useMeetingSpectator";
 import { spectatorFixture } from "./fixtures";
 const control = vi.hoisted(() => ({request: vi.fn(), signals: [] as {path: string; next: () => void; error: (error: unknown) => void; stop: ReturnType<typeof vi.fn>}[], services: {auth: {currentUser: {uid: "member"} as {uid: string} | null}, functions: {}, firestore: {}, ensureAppCheckReady: vi.fn(async () => {})}}));
 import type { useWorldEvent, WorldEventFrame } from "../ride-world/useWorldEvent";
@@ -493,4 +493,39 @@ it("월드 프레임이 주행자를 모두 담는 동안 운영 관전 위치 �
   rerender();
   act(() => socket?.[4]?.disconnected(4003));
   expect(result.current.data).toBeNull();
+});
+
+it("위치 출처 상태: 월드 대기 중 연결 중→유예 뒤 연결 실패, 장애 회차는 대체 경로, 프레임이 오면 정상 (#1952)", async () => {
+  world.production = true;
+  // 유예 타이머는 LIVE 응답을 받은 렌더에서 걸리므로 그 전에 가짜 시계로 바꾼다.
+  vi.useFakeTimers({shouldAdvanceTime: true});
+  control.request.mockResolvedValue({data: {...data(), locations: []}});
+  const {result, rerender} = renderHook(() => useMeetingSpectator("club", "meeting", "member"));
+  await waitFor(() => expect(result.current.data?.status).toBe("LIVE"));
+  expect(result.current.locationSource).toBe("connecting");
+  await act(async () => { await vi.advanceTimersByTimeAsync(WORLD_CONNECT_GRACE_MS + 1); });
+  expect(result.current.locationSource).toBe("failed");
+  outage.value = {scope: "member/club/meeting", episode: "ep-1", data: data(), receivedAt: Date.now()};
+  rerender();
+  expect(result.current.locationSource).toBe("outage");
+  outage.value = null;
+  world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : serverFrame(1));
+  rerender();
+  expect(result.current.locationSource).toBe("normal");
+  // 다시 끊기면 유예부터 다시 센다.
+  world.subscribe.mockImplementation(() => null);
+  rerender();
+  expect(result.current.locationSource).toBe("connecting");
+});
+
+it("운영 월드 관전이 꺼져 있거나 주행 중이 아니면 위치 출처 배너 상태는 정상이다 (#1952)", async () => {
+  control.request.mockResolvedValue({data: data()});
+  const {result} = renderHook(() => useMeetingSpectator("club", "meeting", "member"));
+  await waitFor(() => expect(result.current.data).toBeTruthy());
+  expect(result.current.locationSource).toBe("normal");
+  world.production = true;
+  control.request.mockResolvedValue({data: {...data(), status: "OPEN"}});
+  const open = renderHook(() => useMeetingSpectator("club", "meeting", "member"));
+  await waitFor(() => expect(open.result.current.data?.status).toBe("OPEN"));
+  expect(open.result.current.locationSource).toBe("normal");
 });

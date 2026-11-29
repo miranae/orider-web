@@ -69,7 +69,7 @@ export function UnifiedClubEventList({groupId, meetings, events, timeWindow, loa
               <p>{t("events.kind.meeting")} · {statusLabel(row.shown)}</p>
               {meetingEventStatus(item) === "LIVE" && <strong role="status">{i18n.language.startsWith("en") ? "Riding now" : "지금 주행 중"}</strong>}
               {!["CANCELLED", "FINISHED"].includes(row.shown) && <div className="flex flex-wrap" style={{ gap: "var(--space-2)" }}>
-                <Link className={buttonClass({ variant: "secondary", size: "sm" })} to={`/club/${groupId}/meetings/${item.eventId}/live`}>{i18n.language.startsWith("en") ? "Watch virtual ride" : "가상주행 관전"}</Link>
+                <Link className={buttonClass({ variant: "secondary", size: "sm" })} to={`/club/${groupId}/meetings/${item.eventId}/live`}>{/* 실내 모임만 가상주행 관전이다(#1954). */}{item.meeting.venue === "indoor" ? (i18n.language.startsWith("en") ? "Watch virtual ride" : "가상주행 관전") : (i18n.language.startsWith("en") ? "Watch ride" : "관전")}</Link>
               </div>}
               <p>
                 {item.meeting.date} {item.meeting.time} · {item.meeting.place}
