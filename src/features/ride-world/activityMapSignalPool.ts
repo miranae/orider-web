@@ -50,6 +50,8 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   let scopeTimer: ReturnType<typeof setTimeout> | undefined;
   let available = false;
+  // 월드가 권한 확인에서 거부한 활동(g1-web#4249). 이 풀이 사는 동안 월드 구독에서 빼고 Firestore 신호로만 받는다.
+  const denied = new Set<string>();
   let unwatch: (() => void) | undefined;
 
   function notify(ready: boolean, failed: boolean, activityId?: string) {
@@ -82,7 +84,9 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
       const request = (activityIds: string[]) => JSON.stringify({ v: 1, type: "activity_map_subscribe", activityIds, token, ...(appCheck ? { appCheck } : {}) });
       const encoder = new TextEncoder();
       const batches: string[][] = [[]];
-      for (const id of subscribed) {
+      const worldIds = subscribed.filter(id => !denied.has(id));
+      if (!worldIds.length) return;
+      for (const id of worldIds) {
         const batch = batches[batches.length - 1]!;
         if (batch.length === 100 || encoder.encode(request([...batch, id])).byteLength > 4096) batches.push([id]);
         else batch.push(id);
@@ -109,13 +113,17 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
         socket.onmessage = ({ data }) => {
           if (generation !== sequence || services.auth.currentUser !== user) return;
           try {
-            const frame = JSON.parse(String(data)) as { v?: number; type?: string; activityId?: string } | null;
-            if (frame?.v !== 1 || frame.type !== "activity_map_signal") {
+            const frame = JSON.parse(String(data)) as { v?: number; type?: string; activityId?: string; deniedActivityIds?: unknown } | null;
+            if (frame?.v !== 1 || frame.type !== "activity_map_signal" ||
+                (frame.deniedActivityIds !== undefined && !Array.isArray(frame.deniedActivityIds))) {
               lost("protocol", new Error("Invalid activity map signal frame")); return;
             }
-            if (frame.activityId !== undefined && !batch.includes(frame.activityId)) {
+            const deniedIds = (frame.deniedActivityIds ?? []) as unknown[];
+            if ((frame.activityId !== undefined && !batch.includes(frame.activityId)) ||
+                deniedIds.some(id => typeof id !== "string" || !batch.includes(id))) {
               lost("scope", new Error("Unexpected activity map signal scope")); return;
             }
+            for (const id of deniedIds as string[]) denied.add(id);
             ready.add(socket);
             if (ready.size !== batches.length) return;
             clearTimeout(baselineTimer);
