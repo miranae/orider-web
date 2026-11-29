@@ -1,5 +1,6 @@
 import { logClientError } from "../../services/errorLogger";
 import { watchWorldReadiness, type WorldErrorReporter } from "./worldReadiness";
+import { throttleWorldReports } from "./worldReportThrottle";
 
 const STABLE_CONNECTION_MS = 30_000;
 
@@ -12,6 +13,7 @@ export function followWorldSignal(
   report: WorldErrorReporter = logClientError,
   expiresAt?: (request: unknown) => number,
 ): () => void {
+  report = throttleWorldReports(report);
   let active = true, ready = false, denied = false, generation = 0, backoff = 500;
   let socket: WebSocket | undefined;
   let accepted = false;

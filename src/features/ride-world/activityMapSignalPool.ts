@@ -1,6 +1,7 @@
 import type { User } from "firebase/auth";
 import type { FirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { watchWorldReadiness } from "./worldReadiness";
+import { throttleWorldReports } from "./worldReportThrottle";
 import { logClientError } from "../../services/errorLogger";
 import { getRuntimeConfig, isEmulatorRuntime } from "../../services/runtimeConfig";
 
@@ -52,6 +53,9 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
   let available = false;
   // 월드가 권한 확인에서 거부한 활동(g1-web#4249). 이 풀이 사는 동안 월드 구독에서 빼고 Firestore 신호로만 받는다.
   const denied = new Set<string>();
+  // 4003(권한 없음)은 같은 범위로 다시 붙어도 거부되므로 범위가 바뀔 때까지 재연결하지 않는다(#1938).
+  let accessDenied = false;
+  const report = throttleWorldReports((source, error, context) => logClientError(source, error, context, services, user));
   let unwatch: (() => void) | undefined;
 
   function notify(ready: boolean, failed: boolean, activityId?: string) {
@@ -69,11 +73,11 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
   function retry() {
     disconnect();
     notify(false, true);
-    if (available) reconnectTimer = setTimeout(() => void connect(), backoff);
+    if (available && !accessDenied) reconnectTimer = setTimeout(() => void connect(), backoff);
     backoff = Math.min(backoff * 2, 5000);
   }
   async function connect() {
-    if (!available || !subscribed.length || !listeners.size || services.auth.currentUser !== user) return;
+    if (!available || accessDenied || !subscribed.length || !listeners.size || services.auth.currentUser !== user) return;
     const sequence = ++generation;
     try {
       const token = await user?.getIdToken();
@@ -97,7 +101,7 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
       const ready = new Set<WebSocket>();
       const lost = (phase: string, error: unknown) => {
         if (generation !== sequence) return;
-        logClientError("RideWorld.activityMapSignal", error, { phase }, services, user);
+        report("RideWorld.activityMapSignal", error, { phase });
         retry();
       };
       baselineTimer = setTimeout(() => lost("first-frame", new Error("Activity map signal timed out")), 6000);
@@ -109,7 +113,10 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
           catch (error) { lost("subscribe", error); }
         };
         socket.onerror = () => lost("transport", new Error("Activity map WebSocket failed"));
-        socket.onclose = ({ code }) => lost("close", new Error(`Activity map WebSocket closed (${code})`));
+        socket.onclose = ({ code }) => {
+          if (generation === sequence && code === 4003) accessDenied = true;
+          lost("close", new Error(`Activity map WebSocket closed (${code})`));
+        };
         socket.onmessage = ({ data }) => {
           if (generation !== sequence || services.auth.currentUser !== user) return;
           try {
@@ -136,7 +143,7 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
       }
     } catch (error) {
       if (generation === sequence) {
-        logClientError("RideWorld.activityMapSignal", error, { phase: "connect" }, services, user);
+        report("RideWorld.activityMapSignal", error, { phase: "connect" });
         retry();
       }
     }
@@ -148,6 +155,7 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
       const ids = [...new Set([...listeners.values()].flatMap(values => [...values]))].sort();
       if (ids.length === subscribed.length && ids.every((id, index) => id === subscribed[index])) return;
       subscribed = ids;
+      accessDenied = false;
       clearTimeout(reconnectTimer);
       disconnect();
       notify(false, false);
@@ -165,7 +173,7 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
           disconnect();
           notify(false, true);
         }
-      }, (source, error, context) => logClientError(source, error, context, services, user));
+      }, report);
       if (connected && ids.every(id => subscribed.includes(id))) listener(true, false);
       scheduleScope();
       return () => {
