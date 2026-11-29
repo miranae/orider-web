@@ -27,6 +27,26 @@ function walk(node, visit) {
   for (const child of node.childNodes ?? []) walk(child, visit);
 }
 
+// 한국어 조각은 굵은 글씨 바로 뒤에 조사가 붙어 공백이 없거나(「</strong>을 누릅니다」), 공백 뒤에 문장 꼬리가 온다.
+// 띄어쓰는 언어로 바꾸면 그 공백이 그대로 남아 「Activa .」나 「Sign Out</strong>on」처럼 보이므로 이웃 인라인 요소 기준으로 다듬는다.
+const spacedLanguages = new Set(["en", "pt-BR", "es"]);
+// es 는 「<strong>Conectar</strong>lo」처럼 동사에 대명사를 붙여 쓰므로 단어 사이 공백은 넣지 않는다.
+const wordSpacingLanguages = new Set(["en", "pt-BR"]);
+const inlineTags = new Set(["a", "b", "code", "em", "i", "kbd", "mark", "small", "span", "strong"]);
+
+function fixFragmentSpacing(node, lang) {
+  if (!spacedLanguages.has(lang)) return;
+  const siblings = node.parentNode?.childNodes ?? [];
+  const index = siblings.indexOf(node);
+  const isInline = (sibling) => Boolean(sibling && inlineTags.has(sibling.tagName));
+  let value = node.value.replace(/^\s+(?=[.,;:!?)\]])/u, "");
+  if (wordSpacingLanguages.has(lang)) {
+    if (isInline(siblings[index - 1]) && /^[\p{L}\p{N}(]/u.test(value)) value = " " + value;
+    if (isInline(siblings[index + 1]) && /[\p{L}\p{N},;:)]$/u.test(value)) value += " ";
+  }
+  node.value = value;
+}
+
 function mapText(node, translate) {
   if (node.nodeName === "#text") node.value = translate(node.value);
   for (const attr of node.attrs ?? []) {
@@ -76,7 +96,9 @@ if (process.argv.includes("--extract")) {
       const doc = parse(html);
       const text = [];
       walk(doc, (node) => {
+        const translatedText = node.nodeName === "#text" && hasKorean.test(node.value);
         mapText(node, translate);
+        if (translatedText) fixFragmentSpacing(node, lang);
         if (node.nodeName === "#text" && node.value.trim()) text.push(node.value.trim());
         if (node.attrs?.some(({ name, value }) => name === "id" && value === "results")) {
           node.attrs.push({ name: "data-empty-label", value: emptySearchLabel[lang] });

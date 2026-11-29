@@ -1,66 +1,66 @@
 {
-  "title": "Los registros anuales",
-  "subtitle": "Mi {{year}} Actividades",
-  "rider": "Rider",
-  "loginRequired": "Por favor, signo en",
-  "loading": "Carga...",
-  "loadError": "No puede cargar los registros anuales. por favor, intente de nuevo.",
-  "selectYear": "Seleccionan el año",
+  "title": "Registros anuales",
+  "subtitle": "Mis actividades de {{year}}",
+  "rider": "Ciclista",
+  "loginRequired": "Inicia sesión.",
+  "loading": "Cargando...",
+  "loadError": "No se pudieron cargar los registros anuales. Inténtalo de nuevo.",
+  "selectYear": "Seleccionar año",
   "activeDays": "{{count}} días activos",
-  "totalCalories": "{{kcal}} Cálculo quemado",
+  "totalCalories": "{{kcal}} kcal quemadas",
   "monthShort": "{{month}}",
   "empty": {
-    "title": "No hay actividades en {{year}} Aún",
-    "desc": "Recordar una actividad y su año en revisión se llenará."
+    "title": "Aún no hay actividades en {{year}}",
+    "desc": "Registra una actividad y se irá completando tu resumen del año."
   },
   "section": {
     "totals": "Total anual",
-    "consistency": "90 días de consistencia",
-    "byDiscipline": "por el deporte",
+    "consistency": "Constancia de 90 días",
+    "byDiscipline": "Por deporte",
     "highlights": "Mejores esfuerzos",
     "monthly": "Tendencia mensual",
     "share": "Compartir",
-    "runningRecords": "Vida de los registros y los marcadores",
-    "lifetimeRecords": "Recuerdos de distancia de vida"
+    "runningRecords": "Récords y medallas de carrera de siempre",
+    "lifetimeRecords": "Récords de distancia de siempre"
   },
   "stat": {
     "distance": "Distancia total",
-    "time": "tiempo total",
-    "elevation": "Total de ascensión",
+    "time": "Tiempo total",
+    "elevation": "Desnivel total",
     "activities": "Actividades"
   },
   "unit": {
     "hour": "h",
     "count": "",
-    "day": "D",
-    "week": "en"
+    "day": "d",
+    "week": "sem"
   },
   "highlight": {
     "longestDistance": "La distancia más larga",
     "longestDuration": "El tiempo más largo",
-    "biggestClimb": "El más grande ascensor"
+    "biggestClimb": "Mayor ascenso"
   },
   "consistency": {
-    "score": "Punto de Consistencia",
-    "activeDays": "días activos",
+    "score": "Puntuación de constancia",
+    "activeDays": "Días activos",
     "activeWeeks": "Semanas activas",
-    "streak": "El más largo",
-    "note": "Basado en el último {{window}} su actual estreno activo es {{current}} días de ."
+    "streak": "Racha más larga",
+    "note": "Basado en los últimos {{window}} días. Tu racha activa actual es de {{current}} días."
   },
   "share": {
-    "desc": "Salva tu año como una imagen de tarjeta para las redes sociales.",
-    "square": "Compartir tarjetas cuadradas",
-    "story": "Salva tarjeta de historia"
+    "desc": "Guarda tu año como imagen de tarjeta para redes sociales.",
+    "square": "Compartir tarjeta cuadrada",
+    "story": "Guardar tarjeta de historia"
   },
-  "shareTitle": "{{year}} Año en revisión",
-  "shareFooter": "El C.C.R Orider",
+  "shareTitle": "Resumen del año {{year}}",
+  "shareFooter": "orider.co.kr · Orider",
   "scope": {
     "all": "Todos los deportes",
     "bike": "Ciclismo",
-    "run": "Correr, caminar y caminar",
-    "swim": "La natación"
+    "run": "Correr, caminar y senderismo",
+    "swim": "Natación"
   },
-  "activityCount": "{{count}} Actividades",
-  "activityCount_one": "{{count}} Actividad",
-  "activityCount_other": "{{count}} Actividades"
+  "activityCount": "{{count}} actividades",
+  "activityCount_one": "{{count}} actividad",
+  "activityCount_other": "{{count}} actividades"
 }

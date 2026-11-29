@@ -2,456 +2,456 @@
   "openLabel": "Sobre {{term}}",
   "terms": {
     "di2": {
-      "label": "2 - Transmissão eletrônica",
-      "description": "Sistema de mudança eletrônica da Shimano. equipamento conectado compatível pode fornecer informações de mudança."
+      "label": "Câmbio eletrônico Di2",
+      "description": "Sistema de câmbio eletrônico da Shimano. Equipamentos conectados compatíveis podem fornecer informações de troca de marcha."
     },
     "axs": {
       "label": "Conectividade de componentes AXS",
-      "description": "O sistema da SRAM que conecta componentes e software de bicicletas eletrônicas. esta tela lista equipamentos de mudança conectados."
+      "description": "Sistema da SRAM que conecta componentes eletrônicos da bicicleta e software. Esta tela lista os equipamentos de câmbio conectados."
     },
     "virtualPower": {
-      "label": "Poder Virtual",
-      "description": "A produção estimada baseia-se na velocidade de movimento, gradiente, peso e resistência. pode diferir da potência medida diretamente por um mediador de potência."
+      "label": "Potência virtual",
+      "description": "Potência estimada com base na velocidade de deslocamento, inclinação, peso e configurações de resistência. Pode diferir da potência medida diretamente por um medidor de potência."
     },
     "timeFormat": {
       "label": "Horas e minutos",
-      "description": "Horas (HH) e minutos (MM) separados por uma coluna. horários usam o formato de 24 horas; duradas estimadas são horas e minutos em curso."
+      "description": "Horas (HH) e minutos (MM) separados por dois-pontos. Horários usam o formato de 24 horas; durações estimadas indicam horas e minutos decorridos."
     },
     "liveTracking": {
-      "label": "rastreamento ao vivo",
-      "description": "Mostra as localizações e o progresso dos participantes enquanto atualizam durante o evento."
+      "label": "Rastreamento ao vivo",
+      "description": "Mostra a localização e o progresso dos participantes, atualizados durante o evento."
     },
     "lsd": {
-      "label": "Longas distâncias lentas",
-      "description": "LSD significa longas distâncias lentas: treinamento de resistência prolongado em uma intensidade fácil, conversativa."
+      "label": "Longa distância lenta (LSD)",
+      "description": "LSD significa long slow distance (longa distância lenta): treino de resistência prolongado em intensidade leve, em que dá para conversar. Descreve uma abordagem de treino, não uma distância ou ritmo fixos."
     },
     "ftp": {
-      "label": "Potência de limite funcional",
-      "description": "Uma estimativa de energia sustentável por cerca de uma hora, usada para escalar a intensidade e a carga de treinamento de energia."
+      "label": "Potência de limiar funcional",
+      "description": "Estimativa da potência sustentável por cerca de uma hora, usada para dimensionar a intensidade e a carga do treino com potência."
     },
     "ctl": {
-      "label": "Carga de treinamento crônico",
-      "description": "Uma estimativa da sua carga de treino durante cerca de seis semanas, com mais peso dado às sessões recentes."
+      "label": "Carga de treino crônica",
+      "description": "Estimativa da sua carga de treino ao longo de cerca de seis semanas, com mais peso para as sessões recentes. Não mede diretamente o condicionamento."
     },
     "atl": {
-      "label": "A carga de treinamento aguda",
-      "description": "Uma estimativa da sua carga de treinamento durante aproximadamente a semana passada, com mais peso dado às sessões recentes."
+      "label": "Carga de treino aguda",
+      "description": "Estimativa da sua carga de treino na última semana, aproximadamente, com mais peso para as sessões recentes. Reflete as demandas recentes do treino."
     },
     "tsb": {
-      "label": "Treino de equilíbrio de estresse",
-      "description": "CTL minus ATL: um referência para o equilíbrio de carga de treinamento de longo prazo e recente, não uma avaliação definitiva da disponibilidade."
+      "label": "Balanço de estresse de treino",
+      "description": "CTL menos ATL: uma referência para o equilíbrio entre a carga de treino de longo prazo e a recente, não uma avaliação definitiva da sua prontidão."
     },
     "tss": {
-      "label": "Treinamento de stress",
-      "description": "Uma estimativa de carga de treinamento combina duração e intensidade relativa. FTP correspondente a cerca de 100 pontos para base de energia TSS."
+      "label": "Pontuação de estresse de treino",
+      "description": "Estimativa de carga de treino que combina duração e intensidade relativa. Uma hora no FTP corresponde a aproximadamente 100 pontos no TSS baseado em potência."
     },
     "np": {
-      "label": "Poder normalizado",
-      "description": "Uma metrica de potência que conta com variações na produção. sessões com igual potência média podem ter valores NP diferentes."
+      "label": "Potência normalizada",
+      "description": "Métrica de potência que leva em conta as variações de esforço. Sessões com a mesma potência média podem ter valores de NP diferentes."
     },
     "if": {
-      "label": "Fator de Intensidade",
-      "description": "Para exercícios baseados em energia, potência normalizada dividida por FTPUm valor de 1.0 corresponde ao valor configurado FTP."
+      "label": "Fator de intensidade",
+      "description": "Em treinos com potência, é a potência normalizada dividida pelo FTP. Um valor de 1,0 corresponde ao FTP configurado."
     },
     "vi": {
-      "label": "Índice de Variabilidade",
-      "description": "Potência normalizada dividida por potência média. valores mais próximos de 1 indicam mais ainda a produção de potência."
+      "label": "Índice de variabilidade",
+      "description": "Potência normalizada dividida pela potência média. Valores mais próximos de 1 indicam potência mais constante."
     },
     "ef": {
-      "label": "Factor de eficiência",
-      "description": "Força normalizada ou velocidade graduada normalizada dividida por ritmo cardíaco médio."
+      "label": "Fator de eficiência",
+      "description": "Potência normalizada ou velocidade normalizada pela inclinação dividida pela frequência cardíaca média. Compare sessões em condições semelhantes."
     },
     "cp": {
-      "label": "Poder crítico",
-      "description": "Um parâmetro estimado de melhores esforços de energia em diferentes duradas. FTP Mas não é a mesma medida."
+      "label": "Potência crítica",
+      "description": "Parâmetro estimado a partir dos melhores esforços de potência em diferentes durações. Está relacionado ao FTP, mas não é a mesma medida."
     },
     "wprime": {
-      "label": "Capacidade de trabalho acima do poder crítico",
-      "description": "Uma estimativa de modelo de energia disponível para esforços acima da força crítica, geralmente expressa em joules (J)."
+      "label": "Capacidade de trabalho acima da potência crítica",
+      "description": "Estimativa de modelo da energia disponível para esforços acima da potência crítica, geralmente expressa em joules (J)."
     },
     "rtss": {
-      "label": "Resultados de treinamento de estresse",
-      "description": "Uma estimativa da carga de corrida com base na duração e intensidade relativamente ao ritmo de limite."
+      "label": "Pontuação de estresse de treino de corrida",
+      "description": "Estimativa de carga de corrida com base na duração e na intensidade em relação ao ritmo de limiar."
     },
     "hrtss": {
-      "label": "Ponto de Estresse de Treino de Rato Cardiaco",
-      "description": "Uma estimativa de carga de treino usando a intensidade e a duração do ritmo cardíaco, afetada pela resposta do ritmo cardíaco e os limites configurados."
+      "label": "Pontuação de estresse de treino por frequência cardíaca",
+      "description": "Estimativa de carga de treino que usa a intensidade da frequência cardíaca e a duração; é afetada pela resposta cardíaca e pelos limiares configurados."
     },
     "trimp": {
-      "label": "Treinamento Impulso",
-      "description": "Um treino-carga métrica que combina a duração do exercício com intensidade cardíaca relativa."
+      "label": "Impulso de treino",
+      "description": "Métrica de carga de treino que combina a duração do exercício com a intensidade relativa da frequência cardíaca."
     },
     "gap": {
-      "label": "Tempo ajustado",
-      "description": "Um ritmo equivalente estimado em terreno plano após a contabilidade de gradientes de defesa e de baixa."
+      "label": "Ritmo ajustado à inclinação",
+      "description": "Ritmo equivalente estimado em terreno plano, considerando as subidas e descidas."
     },
     "css": {
-      "label": "Velocidade crítica da natação",
-      "description": "Uma referência de velocidade de natação sustentável estimada a partir de distâncias temporárias, usada para definir paces de treinamento."
+      "label": "Velocidade crítica de natação",
+      "description": "Referência de velocidade de natação sustentável, estimada a partir de distâncias cronometradas e usada para definir ritmos de treino."
     },
     "vo2max": {
-      "label": "O óxido máximo",
-      "description": "A taxa máxima de uso de oxigênio durante o exercício intenso. valores de aplicação podem ser estimados dependendo do método de medição."
+      "label": "Consumo máximo de oxigênio",
+      "description": "Taxa máxima de uso de oxigênio durante exercício intenso. Os valores no app podem ser estimativas, dependendo do método de medição."
     },
     "hrv": {
-      "label": "Variabilidade da taxa cardíaca",
-      "description": "Variabilidade em tempo entre batimentos cardíacos consecutivos, interpretados contra as baselinas pessoais e as condições de medição."
+      "label": "Variabilidade da frequência cardíaca",
+      "description": "Variação do intervalo entre batimentos cardíacos consecutivos, interpretada em relação à sua referência pessoal e às condições de medição."
     },
     "rpe": {
-      "label": "Avaliação do exercício percebido",
-      "description": "Uma avaliação auto-reportada de quão duro o exercício se sente. o alcance numérico depende da escala utilizada."
+      "label": "Percepção subjetiva de esforço",
+      "description": "Avaliação feita por você de quão difícil o exercício parece. A faixa numérica depende da escala usada."
     },
     "met": {
-      "label": "Metabolismo equivalente",
-      "description": "Uma unidade de intensidade de atividade relativa a uma taxa metabólica de descanso padrão. um MET representa a referência de descanso."
+      "label": "Equivalente metabólico",
+      "description": "Unidade de intensidade de atividade em relação a uma taxa metabólica de repouso padrão. Um MET representa essa referência de repouso."
     },
     "fatmax": {
       "label": "Intensidade máxima de oxidação de gordura",
-      "description": "A intensidade do exercício em que a taxa de oxidação de gordura é mais alta. varia de pessoa e condições de teste."
+      "description": "Intensidade de exercício em que a taxa de oxidação de gordura é mais alta. Varia de pessoa para pessoa e conforme as condições do teste."
     },
     "zones": {
-      "label": "Zonas de Treinamento",
-      "description": "Bandas de intensidade baseadas em força, ritmo cardíaco ou referências de ritmo.Limitades dependem do sistema esportivo e da zona."
+      "label": "Zonas de treino",
+      "description": "Faixas de intensidade baseadas em referências de potência, frequência cardíaca ou ritmo. Os limites dependem do esporte e do sistema de zonas."
     },
     "cadence": {
       "label": "Cadência",
-      "description": "Avaliação de Padrões por Minuto (rpmem ciclismo, ou passos por minuto (spm) em corrida."
+      "description": "Rotações do pedal por minuto (rpm) no ciclismo ou passos por minuto (spm) na corrida."
     },
     "thresholdPace": {
-      "label": "Limite de ritmo",
-      "description": "Um ritmo estimado sustentável por cerca de uma hora, usado para escalar a intensidade de corrida e a carga de treinamento."
+      "label": "Ritmo de limiar",
+      "description": "Ritmo estimado sustentável por cerca de uma hora, usado para dimensionar a intensidade da corrida e a carga de treino."
     },
     "pace": {
       "label": "Ritmo",
-      "description": "Quando expressado como minutos por quilômetro, valores mais baixos significam movimento mais rápido."
+      "description": "Tempo necessário para percorrer uma distância. Em minutos por quilômetro, valores menores significam deslocamento mais rápido."
     },
     "interval": {
-      "label": "Treinamento Interval",
-      "description": "Treinamento que alternam esforços mais difíceis repetidos com períodos de recuperação."
+      "label": "Treino intervalado",
+      "description": "Treino que alterna esforços mais intensos repetidos com períodos de recuperação."
     },
     "taper": {
-      "label": "TAPER",
-      "description": "Uma redução planejada no volume de treinamento antes de um evento alvo para reduzir a fadiga acumulada."
+      "label": "Polimento (taper)",
+      "description": "Redução planejada do volume de treino antes de um evento-alvo para diminuir a fadiga acumulada."
     },
     "lactateThreshold": {
-      "label": "Lactato limite",
-      "description": "Uma linha de intensidade associada a mudanças na acumulação de lactato sanguíneo. sua definição depende do método de teste."
+      "label": "Limiar de lactato",
+      "description": "Limite de intensidade associado a mudanças no acúmulo de lactato no sangue. A definição depende do método de teste."
     },
     "decoupling": {
-      "label": "Aeronáutica decapulação",
-      "description": "A mudança na relação entre a força ou velocidade e a taxa cardíaca em um treino. calor, hidratação e terreno podem afetá-lo."
+      "label": "Desacoplamento aeróbico",
+      "description": "Mudança na relação entre potência ou velocidade e frequência cardíaca ao longo de um treino. Calor, hidratação e terreno podem influenciar."
     },
     "pdc": {
-      "label": "Curva de duração de potência",
-      "description": "Uma curva que mostra a melhor potência média registrada por uma variedade de duradas de esforço."
+      "label": "Curva potência-duração",
+      "description": "Curva que mostra a melhor potência média registrada para uma série de durações de esforço."
     },
     "pmc": {
-      "label": "Gestão de desempenho gráfico",
-      "description": "Um gráfico que mostra carga crônica (CTL), carga aguda (ATL) e equilíbrio de estresse de treino (TSB) ao longo do tempo."
+      "label": "Gráfico de gestão de desempenho",
+      "description": "Gráfico que mostra a carga crônica (CTL), a carga aguda (ATL) e o balanço de estresse de treino (TSB) ao longo do tempo."
     },
     "pr": {
-      "label": "Melhor / Melhor / Melhor / Melhor / Melhor",
-      "description": "Seu melhor resultado registrado para uma distância, segmento ou duração de esforço."
+      "label": "Recorde pessoal / melhor marca",
+      "description": "Seu melhor resultado registrado em uma distância, segmento ou duração de esforço. Os resultados dependem do escopo da comparação."
     },
     "kom": {
       "label": "Rei da montanha",
-      "description": "Um título para o tempo mais rápido na categoria masculina em um segmento de liderança."
+      "description": "Título do tempo mais rápido na categoria masculina no ranking de um segmento."
     },
     "qom": {
-      "label": "A Rainha da Montanha",
-      "description": "Um título para o tempo mais rápido na categoria feminina em um segmento de liderança."
+      "label": "Rainha da montanha",
+      "description": "Título do tempo mais rápido na categoria feminina no ranking de um segmento."
     },
     "gpx": {
       "label": "Formato de troca GPS",
-      "description": "Um formato de arquivo usado para trocar informações GPS como rotas, posições e timestamps."
+      "description": "Formato de arquivo usado para trocar dados de GPS, como rotas, posições e registros de horário."
     },
     "fit": {
       "label": "Transferência de dados flexível e interoperável",
-      "description": "Um formato de arquivo para dados de atividade e sensor. campos disponíveis variam por dispositivo de gravação."
+      "description": "Formato de arquivo para dados de atividades e sensores. Os campos disponíveis variam conforme o dispositivo de gravação."
     },
     "tcx": {
-      "label": "Centro de Formação XML",
-      "description": "Um formato de arquivo baseado em XML para trocar detalhes de treinamento, como rotas, intervalos e ritmo cardíaco."
+      "label": "Training Center XML",
+      "description": "Formato de arquivo baseado em XML para trocar dados de treino, como rotas, voltas e frequência cardíaca."
     },
     "csv": {
-      "label": "Valores separados comma",
-      "description": "Um formato de texto para linhas de tabelas e colunas que podem ser abertas no software de folha de folha."
+      "label": "Valores separados por vírgula",
+      "description": "Formato de texto para linhas e colunas de tabela que pode ser aberto em programas de planilha."
     },
     "ant": {
-      "label": "ANT+ Comunicação sem fio",
-      "description": "Um protocolo sem fio usado por sensores desportivos como monitores de ritmo cardíaco e mediadores de energia."
+      "label": "Comunicação sem fio ANT+",
+      "description": "Protocolo sem fio usado por sensores esportivos, como monitores cardíacos e medidores de potência."
     },
     "ble": {
-      "label": "Bluetooth baixa energia",
-      "description": "A tecnologia de comunicação Bluetooth é projetada para a troca de dados de baixa potência entre sensores e dispositivos."
+      "label": "Bluetooth Low Energy",
+      "description": "Tecnologia de comunicação Bluetooth projetada para troca de dados com baixo consumo entre sensores e dispositivos."
     },
     "gps": {
       "label": "Sistema de posicionamento global",
-      "description": "Um sistema de posicionamento baseado em satélite. condições de recepção podem afetar a precisão de rota e distância."
+      "description": "Sistema de posicionamento por satélite. As condições de recepção podem afetar a precisão da rota e da distância."
     },
     "bpm": {
-      "label": "Batidas por minuto",
-      "description": "Uma unidade de ritmo cardíaco que indica o número de batimentos cardíacos em um minuto."
+      "label": "Batimentos por minuto",
+      "description": "Unidade de frequência cardíaca que indica o número de batimentos em um minuto."
     },
     "rpm": {
-      "label": "Revolução por minuto",
-      "description": "O número de revoluções em um minuto, usado para ciclismo pedal cadência."
+      "label": "Rotações por minuto",
+      "description": "Número de rotações em um minuto, usado para a cadência de pedalada no ciclismo."
     },
     "spm": {
       "label": "Passos por minuto",
-      "description": "O número total de passos tomados em um minuto durante a corrida."
+      "description": "Número total de passos dados em um minuto durante a corrida."
     },
     "watts": {
-      "label": "O Watts",
-      "description": "Uma unidade de energia: um watt é um joule de energia transferida por segundo."
+      "label": "Watts",
+      "description": "Unidade de potência: um watt equivale a um joule de energia transferido por segundo."
     },
     "wkg": {
-      "label": "Ratio de Potência para Peso",
-      "description": "A potência é dividida por massa corporal, expressada em wattes por quilo."
+      "label": "Relação potência/peso",
+      "description": "Potência dividida pela massa corporal, expressa em watts por quilograma."
     },
     "lthr": {
-      "label": "Limite de ritmo cardíaco",
-      "description": "Uma referência estimada de ritmo cardíaco perto do limiar de lactato, usada para definir zonas de treinamento de ritmo cardíaco."
+      "label": "Frequência cardíaca no limiar de lactato",
+      "description": "Referência estimada de frequência cardíaca próxima ao limiar de lactato, usada para definir as zonas de frequência cardíaca."
     },
     "runningPower": {
-      "label": "Correr poder",
-      "description": "Uma estimativa da produção de corrida em watt (W), derivada por um dispositivo ou serviço de entradas como movimento de corrida, velocidade, velocidade e massa corporal. entradas e métodos variam por dispositivo e serviço. Compare mudanças de esforço usando o mesmo dispositivo em condições semelhantes em vez de comparar diretamente com a força de ciclismo ou FTP."
+      "label": "Potência de corrida",
+      "description": "Estimativa da potência de corrida em watts (W), calculada por um dispositivo ou serviço a partir de dados como movimento da corrida, velocidade, inclinação e massa corporal. Os dados e métodos variam conforme o dispositivo e o serviço. Compare mudanças de esforço usando o mesmo dispositivo em condições semelhantes, em vez de comparar diretamente com a potência no ciclismo ou o FTP."
     },
     "power": {
       "label": "Potência",
-      "description": "Em ciclismo, é normalmente medido por um metrô de energia e expressa em wattes."
+      "description": "Trabalho realizado por unidade de tempo. No ciclismo, costuma ser medida por um medidor de potência e expressa em watts."
     },
     "elevationGain": {
-      "label": "Aumento ganho",
-      "description": "A soma da elevação de manutenção muda durante uma atividade, em vez da diferença entre as elevações de início e de final."
+      "label": "Ganho de elevação",
+      "description": "Soma das subidas de elevação durante uma atividade, e não a diferença entre a altitude de início e de chegada."
     },
     "segment": {
       "label": "Segmento",
-      "description": "Uma seção definida de uma rota usada para comparar os tempos ou performances registados."
+      "description": "Trecho definido de uma rota, usado para comparar tempos ou desempenhos registrados."
     },
     "granfondo": {
-      "label": "Grande fundo",
-      "description": "Um evento de ciclismo de longa distância de participação em massa. distâncias e regras de eventos variam."
+      "label": "Gran fondo",
+      "description": "Evento de ciclismo de longa distância com participação em massa. As distâncias e as regras variam conforme o evento."
     },
     "longRide": {
-      "label": "Longe viagem",
-      "description": "Uma viagem de longa duração, com o objetivo de desenvolver a resistência. a duração apropriada depende do fundo de treinamento do cavaleiro."
+      "label": "Pedal longo",
+      "description": "Pedal de longa duração voltado ao desenvolvimento da resistência. A duração adequada depende do histórico de treino do ciclista."
     },
     "sweetSpot": {
-      "label": "Sório local",
-      "description": "Uma intensidade de treinamento sustentada um pouco abaixo do limite. as faixas exatas dependem do sistema de zona usado."
+      "label": "Sweet spot",
+      "description": "Intensidade de treino sustentada um pouco abaixo do limiar. As faixas exatas dependem do sistema de zonas usado."
     },
     "tempo": {
       "label": "Tempo",
-      "description": "Trabalho sustentável acima da intensidade de resistência fácil e abaixo do limite. rangos variam por sistema esportivo e zona."
+      "description": "Esforço sustentado acima da intensidade leve de resistência e abaixo do limiar. As faixas variam conforme o esporte e o sistema de zonas."
     },
     "endurance": {
-      "label": "resistência",
-      "description": "Como um rótulo de treino, geralmente se refere a exercícios de baixa intensidade sustentados."
+      "label": "Resistência",
+      "description": "Capacidade de sustentar o exercício ao longo do tempo. Como rótulo de treino, geralmente se refere a exercício sustentado de intensidade baixa a moderada."
     },
     "aerobic": {
-      "label": "Metabolismo Aeróbico",
-      "description": "A produção de energia usando oxigênio, contribuindo através de uma variedade de intensidades de exercício."
+      "label": "Metabolismo aeróbico",
+      "description": "Produção de energia com uso de oxigênio, presente em uma ampla faixa de intensidades de exercício."
     },
     "anaerobic": {
-      "label": "Metabolismo Anaeróbico",
-      "description": "Produção rápida de energia que não requer diretamente oxigênio, contribuindo mais durante esforços curtos e intensos."
+      "label": "Metabolismo anaeróbico",
+      "description": "Produção rápida de energia que não depende diretamente de oxigênio e contribui mais em esforços curtos e intensos."
     },
     "hrDrift": {
-      "label": "Drift de ritmo cardíaco",
-      "description": "Um aumento da frequência cardíaca ao longo do tempo, apesar de uma força ou velocidade semelhante, afetado por fatores como calor e hidratação."
+      "label": "Deriva da frequência cardíaca",
+      "description": "Aumento da frequência cardíaca ao longo do tempo, mesmo com potência ou velocidade semelhantes, influenciado por fatores como calor e hidratação."
     },
     "xpower": {
-      "label": "Poder exponencialmente pesado",
-      "description": "Uma metrica de energia que pesa mudanças na produção para estimar a intensidade do exercício."
+      "label": "Potência com ponderação exponencial",
+      "description": "Métrica de potência que pondera as variações de esforço para estimar a intensidade do exercício. O cálculo é diferente do NP."
     },
     "rer": {
-      "label": "Ratio de troca respiratório",
-      "description": "A produção de dióxido de carbono dividida pela absorção de oxigênio, utilizada em testes de gases respiratórios para examinar o metabolismo energético."
+      "label": "Quociente respiratório",
+      "description": "Produção de dióxido de carbono dividida pelo consumo de oxigênio, usada em testes de gases respiratórios para analisar o metabolismo energético."
     },
     "kj": {
-      "label": "Kilojoul",
-      "description": "Uma unidade de trabalho ou energia equivale a 1.000 joules, muitas vezes usados para trabalho mecânico durante o exercício."
+      "label": "Quilojoules",
+      "description": "Unidade de trabalho ou energia igual a 1.000 joules, muito usada para o trabalho mecânico durante o exercício."
     },
     "sprint": {
-      "label": "Espirito",
-      "description": "Um esforço curto realizado em uma força ou velocidade muito alta."
+      "label": "Sprint",
+      "description": "Esforço curto realizado com potência ou velocidade muito altas."
     },
     "recoveryRide": {
-      "label": "Recuperação de viagem",
-      "description": "Uma viagem de baixa intensidade entre sessões mais difíceis. não substitui o descanso necessário."
+      "label": "Pedal regenerativo",
+      "description": "Pedal de baixa intensidade entre sessões mais fortes. Não substitui o descanso necessário."
     },
     "z1": {
       "label": "Zona 1",
-      "description": "Recuperação em um modelo de energia de sete zonas comumente usado. os limites exatos e significados dependem do esporte e do sistema de energia, ritmo cardíaco ou zona de ritmo."
+      "description": "Recuperação, em um modelo de potência de sete zonas bastante usado. Os limites e significados exatos dependem do esporte e do sistema de zonas de potência, frequência cardíaca ou ritmo."
     },
     "z2": {
       "label": "Zona 2",
-      "description": "Resistência em um modelo de energia de sete zonas comumente usado. os limites exatos e significados dependem do esporte e do sistema de energia, ritmo cardíaco ou zona de ritmo."
+      "description": "Resistência, em um modelo de potência de sete zonas bastante usado. Os limites e significados exatos dependem do esporte e do sistema de zonas de potência, frequência cardíaca ou ritmo."
     },
     "z3": {
       "label": "Zona 3",
-      "description": "Tempo em um modelo de energia de sete zonas comumente usado. os limites exatos e significados dependem do esporte e do sistema de energia, ritmo cardíaco ou zona de ritmo."
+      "description": "Tempo, em um modelo de potência de sete zonas bastante usado. Os limites e significados exatos dependem do esporte e do sistema de zonas de potência, frequência cardíaca ou ritmo."
     },
     "z4": {
       "label": "Zona 4",
-      "description": "Os limites e significados exatos dependem do esporte e do sistema de energia, da taxa de coração ou da zona de ritmo."
+      "description": "Limiar, em um modelo de potência de sete zonas bastante usado. Os limites e significados exatos dependem do esporte e do sistema de zonas de potência, frequência cardíaca ou ritmo."
     },
     "z5": {
       "label": "Zona 5",
-      "description": "Aeronábica alta em um modelo de energia de sete zonas comumente usado. os limites exatos e significados dependem do esporte e do sistema de energia, ritmo cardíaco ou zona de ritmo."
+      "description": "Aeróbico alto, em um modelo de potência de sete zonas bastante usado. Os limites e significados exatos dependem do esporte e do sistema de zonas de potência, frequência cardíaca ou ritmo."
     },
     "z6": {
       "label": "Zona 6",
-      "description": "Anaeróbico em um modelo de energia de sete zonas comumente usado. os limites exatos e significados dependem do esporte e do sistema de energia, ritmo cardíaco ou zona de ritmo."
+      "description": "Anaeróbico, em um modelo de potência de sete zonas bastante usado. Os limites e significados exatos dependem do esporte e do sistema de zonas de potência, frequência cardíaca ou ritmo."
     },
     "z7": {
       "label": "Zona 7",
-      "description": "Neuromuscular / máxima em um modelo de energia de sete zonas comumente usado. os limites exatos e significados dependem do esporte e do sistema de energia, ritmo cardíaco ou zona de ritmo."
+      "description": "Neuromuscular / máximo, em um modelo de potência de sete zonas bastante usado. Os limites e significados exatos dependem do esporte e do sistema de zonas de potência, frequência cardíaca ou ritmo."
     },
     "trainingLoad": {
-      "label": "Treinamento de carga",
-      "description": "Uma medida da demanda de uma atividade baseada em sua duração e intensidade. valores dependem dos dados disponíveis de força, ritmo cardíaco ou tempo e do método de cálculo."
+      "label": "Carga de treino",
+      "description": "Medida da exigência de uma atividade com base na duração e na intensidade. Os valores dependem dos dados disponíveis de potência, frequência cardíaca ou tempo e do método de cálculo. Confira a base de cálculo exibida junto ao valor."
     },
     "countdown": {
-      "label": "Días até a data do alvo",
-      "description": "O número após D indica dias que permanecem até a data do alvo.D-dia marca a data do alvo."
+      "label": "Dias até a data-alvo",
+      "description": "O número após o D indica os dias restantes até a data-alvo. O Dia D é a própria data-alvo."
     },
     "eftp": {
-      "label": "Estimado FTP",
-      "description": "FTP estimado de registros de atividade e um modelo de potência. pode diferir de seu configurado ou testado FTP."
+      "label": "FTP estimado",
+      "description": "FTP estimado a partir dos registros de atividades e de um modelo de potência. Pode ser diferente do FTP configurado ou testado."
     },
     "tte": {
-      "label": "Tempo para exaustão",
-      "description": "Uma estimativa de quanto tempo a potência de nível-limite pode ser mantida. duração atual depende das condições e da disponibilidade."
+      "label": "Tempo até a exaustão",
+      "description": "Estimativa de por quanto tempo é possível sustentar a potência no nível do limiar. A duração real depende das condições e da prontidão."
     },
     "vam": {
-      "label": "Aumento Vertical",
-      "description": "A elevação obtida em uma subida expressa em metros por hora (m/h). gradiente e terreno afetam o valor."
+      "label": "Velocidade de subida vertical",
+      "description": "Elevação ganha em uma subida, expressa em metros por hora (m/h). A inclinação e o terreno influenciam o valor."
     },
     "swolf": {
-      "label": "Piscina eficiência pontuação",
-      "description": "O tempo em segundos e o acidente vascular cerebral contam para uma longitude de natação. Compare registros com a mesma distância, tipo de acidente vascular cerebral e dispositivo."
+      "label": "Pontuação de eficiência na natação",
+      "description": "Tempo em segundos mais o número de braçadas em um comprimento de piscina. Compare registros com a mesma distância, estilo e dispositivo."
     },
     "dps": {
-      "label": "Distância por acidente",
-      "description": "A distância de natação divida por conta de acidentes de estresse. dispositivos podem contar acidentes de estresse de forma diferente."
+      "label": "Distância por braçada",
+      "description": "Distância nadada dividida pelo número de braçadas. Os dispositivos podem contar as braçadas de formas diferentes."
     },
     "cda": {
-      "label": "Área de tração aerodinâmica",
-      "description": "Coeficiente de tração multiplicado por área frontal (m2), usado para estimar a resistência aerodinâmica da posição e equipamento."
+      "label": "Área de arrasto aerodinâmico",
+      "description": "Coeficiente de arrasto multiplicado pela área frontal (m²), usado para estimar a resistência aerodinâmica conforme a posição e o equipamento."
     },
     "crr": {
-      "label": "Coeficiente de resistência de rolamento",
-      "description": "Um coeficiente que descreve a resistência como uma rodada de pneus. varia com pneus, pressão e superfície da estrada."
+      "label": "Coeficiente de resistência ao rolamento",
+      "description": "Coeficiente que descreve a resistência enquanto o pneu rola. Varia conforme o pneu, a pressão e o piso."
     },
     "wprimeBal": {
-      "label": "Capacidade de W-prime",
-      "description": "A capacidade restante de W-prime calculada por um modelo de energia. não mede diretamente os estoques de energia ou a exaustão."
+      "label": "Capacidade W' restante",
+      "description": "Capacidade W' restante calculada por um modelo de potência. Não mede diretamente as reservas de energia nem a exaustão."
     },
     "ema": {
-      "label": "Exponencialmente pesado médio movimentado",
-      "description": "Um cálculo que dá mais peso aos recentes registros para resumir uma tendência. seu tempo constante determina a resposta."
+      "label": "Média móvel exponencial",
+      "description": "Cálculo que dá mais peso aos registros recentes para resumir uma tendência. A constante de tempo determina a rapidez de resposta."
     },
     "btss": {
-      "label": "Ciclo de treinamento de estresse",
-      "description": "Um punho de carga de treinamento para a duração e intensidade relativa da ciclismo. Verifique se as entradas são medidas ou estimadas."
+      "label": "Pontuação de estresse de treino de ciclismo",
+      "description": "Pontuação de carga de treino com base na duração e na intensidade relativa do pedal. Verifique se os dados são medidos ou estimados."
     },
     "stss": {
-      "label": "Piscina treinamento de estresse",
-      "description": "Uma pontuação de carga de treinamento baseada na duração e intensidade da natação em relação à velocidade crítica da natação."
+      "label": "Pontuação de estresse de treino de natação",
+      "description": "Pontuação de carga de treino com base na duração e na intensidade da natação em relação à velocidade crítica de natação."
     },
     "epoc": {
       "label": "Consumo excessivo de oxigênio após o exercício",
-      "description": "O oxigênio consumido acima dos níveis de descanso após o exercício. valores relatados por dispositivo podem ser estimativas de modelo."
+      "description": "Oxigênio consumido acima dos níveis de repouso após o exercício. Valores informados por dispositivos podem ser estimativas de modelo."
     },
     "hr": {
       "label": "Frequência cardíaca",
-      "description": "O calor, o sono e o estresse podem afetar o corpo, bem como a intensidade do exercício."
+      "description": "Batimentos cardíacos por minuto. Calor, sono e estresse podem influenciá-la, além da intensidade do exercício."
     },
     "zip": {
-      "label": "Arquivos Comprimidos",
-      "description": "Um formato de arquivo que combina arquivos e pode reduzir o seu tamanho."
+      "label": "Arquivo compactado",
+      "description": "Formato de arquivo que agrupa vários arquivos e pode reduzir o tamanho deles."
     },
     "json": {
       "label": "Formato de dados estruturado",
-      "description": "Um formato de texto que representa dados como chaves e valores, usado para trocar dados e armazenar configurações."
+      "description": "Formato de texto que representa dados como chaves e valores, usado para trocar dados e armazenar configurações."
     },
     "utc": {
       "label": "Tempo Universal Coordenado",
-      "description": "A hora padrão da Coreia está nove horas à frente."
+      "description": "Referência de horário global compartilhada. O horário padrão da Coreia está nove horas à frente."
     },
     "kst": {
-      "label": "Horário de Corea Standard",
-      "description": "O tempo padrão usado na Coreia, nove horas antes da UTC."
+      "label": "Horário padrão da Coreia",
+      "description": "Horário padrão usado na Coreia, nove horas à frente do UTC."
     },
     "ai": {
-      "label": "Inteligência Artificial",
-      "description": "Tecnologia que produz análise ou texto a partir de dados.O conteúdo gerado pode conter erros."
+      "label": "Inteligência artificial",
+      "description": "Tecnologia que gera análises ou textos a partir de dados. O conteúdo gerado pode conter erros."
     },
     "api": {
-      "label": "Interface de Programação de Aplicações",
-      "description": "Uma maneira definida para os programas trocar dados ou usar as características uns dos outros."
+      "label": "Interface de programação de aplicações",
+      "description": "Forma definida para programas trocarem dados ou usarem os recursos uns dos outros."
     },
     "bmi": {
       "label": "Índice de massa corporal",
-      "description": "Peso em quilogramas dividido por altura em metros quadrados. não determina a composição individual do corpo ou saúde."
+      "description": "Peso em quilogramas dividido pelo quadrado da altura em metros. Não determina a composição corporal nem a saúde de cada pessoa."
     },
     "sos": {
       "label": "Solicitação de assistência de emergência",
-      "description": "Uma função para alertar o evento organizador para uma emergência. verifique as informações na tela sobre o que é enviado."
+      "description": "Recurso para alertar a organização do evento sobre uma emergência. Confira na tela as informações sobre o que é enviado."
     },
     "dnf": {
       "label": "Não terminou",
-      "description": "Um status de participante para alguém que iniciou, mas não atingiu os critérios de conclusão do evento."
+      "description": "Status do participante que largou, mas não cumpriu os critérios de conclusão do evento."
     },
     "dns": {
       "label": "Não começou",
-      "description": "Um status de participante para alguém que se registou, mas não começou."
+      "description": "Status do participante que se inscreveu, mas não largou."
     },
     "checkpoint": {
-      "label": "Checkpoint de",
-      "description": "Um ponto em um curso de eventos onde o passagem ou o tempo é registrado."
+      "label": "Ponto de controle",
+      "description": "Ponto no percurso do evento onde a passagem ou o tempo são registrados."
     },
     "sag": {
-      "label": "Veículo de apoio de eventos",
-      "description": "Um veículo que suporta participantes com problemas mecânicos ou retirada. verifique a cobertura de apoio declarada do evento."
+      "label": "Carro de apoio do evento",
+      "description": "Veículo que dá suporte a participantes com problemas mecânicos ou que desistem. Confira a cobertura de apoio informada pelo evento."
     },
     "tt": {
-      "label": "Tempo de julgamento",
-      "description": "Um formato de corrida em que os cavaleiros competem por tempo elapsado por um indivíduo ao longo de uma corrida."
+      "label": "Contrarrelógio",
+      "description": "Formato de prova em que os ciclistas competem pelo tempo individual decorrido em um percurso."
     },
     "powerMeter": {
-      "label": "Metrô de Potência",
-      "description": "Um sensor que mede a potência produzida durante o pedal, diferente da potência estimada pela velocidade ou outras entradas."
+      "label": "Medidor de potência",
+      "description": "Sensor que mede a potência gerada ao pedalar, diferente da potência estimada pela velocidade ou por outros dados."
     },
     "brick": {
-      "label": "Brick Treinamento",
+      "label": "Treino brick",
       "description": "Um treino que combina esportes em sequência, como ciclismo seguido de corrida."
     },
     "sighting": {
-      "label": "Visto",
-      "description": "Levantar a cabeça durante a natação em águas abertas para verificar uma marca ou direção."
+      "label": "Orientação (sighting)",
+      "description": "Levantar a cabeça durante a natação em águas abertas para conferir um ponto de referência ou a direção."
     },
     "openWater": {
-      "label": "Água aberta para nadar",
-      "description": "nadar em corpos naturais de água, como mares, lagos ou rios, em vez de uma piscina."
+      "label": "Natação em águas abertas",
+      "description": "Nadar em ambientes naturais, como mar, lagos ou rios, em vez de piscina."
     },
     "buildUp": {
-      "label": "Intensidade Progressiva",
-      "description": "Um método de treino que gradualmente aumenta a velocidade ou a intensidade."
+      "label": "Intensidade progressiva",
+      "description": "Forma de treino que aumenta gradualmente a velocidade ou a intensidade."
     },
     "peak": {
-      "label": "Pico ou fase de treinamento",
-      "description": "Em registros, o valor mais alto observado; em um plano de treinamento, a fase final de preparação para um evento alvo."
+      "label": "Pico ou fase de treino",
+      "description": "Nos registros, o maior valor observado; em um plano de treino, a fase final de preparação para um evento-alvo."
     },
     "grade": {
-      "label": "Gradiante",
-      "description": "A elevação muda como percentagem da distância horizontal. positivo significa defesa e negativo significa deslizamento."
+      "label": "Inclinação",
+      "description": "Variação de elevação como porcentagem da distância horizontal. Positivo significa subida; negativo, descida."
     },
     "leaderboard": {
-      "label": "Leaderboard",
-      "description": "Uma lista de participantes ou atividades classificadas usando os mesmos critérios."
+      "label": "Ranking",
+      "description": "Lista de participantes ou atividades classificados pelos mesmos critérios informados."
     }
   }
 }

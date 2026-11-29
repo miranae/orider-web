@@ -1,684 +1,684 @@
 {
   "terms": {
-    "title": "Orider Termos de serviço",
+    "title": "Termos de Serviço da Orider",
     "lastUpdated": "Última atualização: 18 de fevereiro de 2026",
-    "stravaTermsLink": "Strava Migração adicional",
+    "stravaTermsLink": "Adendo de Migração do Strava",
     "sections": [
       {
-        "title": "Artigo 1o (Provavelmente)",
+        "title": "Artigo 1 (Finalidade)",
         "paragraphs": [
-          "Estes Termos regem o uso do serviço de rastreamento de viagens e plataforma social (incluindo o site e aplicações móveis) fornecido por Orider (a) Definição dos direitos, obrigações e responsabilidades entre a Companhia e o Usuário, bem como outras questões necessárias."
+          "Estes Termos regem o uso do serviço de registro de pedais e plataforma social (incluindo o site e os aplicativos móveis) oferecido pela Orider (\"Empresa\") e definem os direitos, as obrigações e as responsabilidades entre a Empresa e os Usuários, além de outras questões necessárias."
         ]
       },
       {
-        "title": "Artigo 2o (Definções)",
+        "title": "Artigo 2 (Definições)",
         "list": [
-          "\"Serviço\" significa todos os serviços prestados pela Companhia através do site (orider.app) e aplicações móveis (Android, iOS), incluindo gestão de registros de viagem, análise de dados, segmentos e painéis de liderança, recursos sociais e integrações de serviços externos.",
-          "\"Usuário\" significa um membro ou não membro que acessa e usa o Serviço de acordo com estes Termos.",
-          "\"Membro\" significa uma pessoa que assinou através de uma conta do Google ou de um método semelhante e assinou um acordo de serviço com a Companhia.",
-          "\"Content\" significa toda a informação carregada ou publicada pelos Usuários, incluindo registros de viagem, fotos, comentários, descrições e informações de perfil.",
-          "“Serviço Externo” significa um serviço de terceiros, como Strava que a empresa integra com."
+          "\"Serviço\" significa todos os serviços prestados pela Empresa por meio do site (orider.app) e dos aplicativos móveis (Android, iOS), incluindo gestão de registros de pedal, análise de dados, segmentos e rankings, recursos sociais e integrações com serviços externos.",
+          "\"Usuário\" significa o membro ou não membro que acessa e utiliza o Serviço de acordo com estes Termos.",
+          "\"Membro\" significa a pessoa que entrou por meio de uma conta Google ou método semelhante e celebrou um contrato de serviço com a Empresa.",
+          "\"Conteúdo\" significa todas as informações enviadas ou publicadas pelos Usuários, incluindo registros de pedal, fotos, comentários, descrições e informações de perfil.",
+          "\"Serviço Externo\" significa um serviço de terceiros, como o Strava, com o qual a Empresa se integra."
         ]
       },
       {
-        "title": "Artigo 3o (Formar um contrato de serviço)",
+        "title": "Artigo 3 (Celebração do Contrato de Serviço)",
         "list": [
-          "Um contrato de serviço é formado quando o Usuário concorda com estes Termos e conclui o processo de assinatura.",
-          "A Companhia pode restringir o registro ou terminar o acordo após o fato nos seguintes casos: (1) se a informação de outra pessoa for mal usada, (2) se o Usuário tiver menos de 14 anos de idade (incluindo sem consentimento do guardião legal), (3) se o Usuário viole as leis ou estes Termos.",
-          "Os membros não podem transferir, emprestar ou compartilhar sua conta com outros."
+          "O contrato de serviço é celebrado quando o Usuário concorda com estes Termos e conclui o processo de login.",
+          "A Empresa poderá restringir o cadastro ou rescindir posteriormente o contrato nos seguintes casos: (1) uso indevido de informações de outra pessoa; (2) Usuário com menos de 14 anos (inclusive sem o consentimento do responsável legal); (3) violação da lei ou destes Termos pelo Usuário.",
+          "Os Membros não podem transferir, emprestar ou compartilhar sua conta com terceiros."
         ]
       },
       {
-        "title": "Artigo 4o (Gestão de Conta)",
+        "title": "Artigo 4 (Gestão da Conta)",
         "list": [
-          "Os membros são responsáveis pela gestão das suas informações de conta.",
-          "Os Membros devem notificar imediatamente a Companhia se o uso não autorizado da sua conta for suspeito.",
-          "A Companhia não é responsável por danos causados pela própria culpa do Membro."
+          "Os Membros são responsáveis por gerenciar as informações da própria conta.",
+          "Os Membros devem notificar a Empresa imediatamente caso suspeitem de uso não autorizado de sua conta.",
+          "A Empresa não se responsabiliza por danos causados por culpa do próprio Membro."
         ]
       },
       {
-        "title": "Artigo 5o (Provisionamento e Modificação do Serviço)",
+        "title": "Artigo 5 (Prestação e Alteração do Serviço)",
         "paragraphs": [
-          "A empresa presta os seguintes serviços:"
+          "A Empresa presta os seguintes serviços:"
         ],
         "list": [
-          "Ride Record armazenamento e análise",
-          "Strava Migração de dados e sincronização",
-          "Segmentos e Liderboards",
-          "Características sociais como amigos, comentários e kudos",
-          "Registro de viagem em tempo real (ruta GPS, velocidade, elevação)",
-          "Integração de sensores BLE (tempo cardíaco, cadência, potência, gering, radar)",
-          "Conduções de grupo e compartilhamento de localização em tempo real"
+          "Armazenamento e análise de registros de pedal",
+          "Migração e sincronização de dados do Strava",
+          "Segmentos e rankings",
+          "Recursos sociais, como amigos, comentários e kudos",
+          "Gravação de pedais em tempo real (rota GPS, velocidade, elevação)",
+          "Integração com sensores BLE (frequência cardíaca, cadência, potência, marchas, radar)",
+          "Pedais em grupo e compartilhamento de localização em tempo real"
         ],
         "list2": [
-          "O Serviço está atualmente em uma fase inicial (Beta) e algumas funcionalidades podem mudar ou ser descontinuadas.",
-          "A Companhia poderá modificar todo ou parte do Serviço por razões operacionais ou técnicas; alterações significativas serão anunciadas com antecedência.",
-          "O Serviço é atualmente fornecido gratuitamente, mas recursos pagos podem ser introduzidos no futuro com aviso prévio."
+          "O Serviço está atualmente em fase inicial (Beta), e alguns recursos podem ser alterados ou descontinuados.",
+          "A Empresa poderá alterar o Serviço, total ou parcialmente, por razões operacionais ou técnicas; alterações significativas serão anunciadas com antecedência.",
+          "O Serviço é atualmente oferecido gratuitamente, mas recursos pagos poderão ser introduzidos no futuro, mediante aviso prévio."
         ]
       },
       {
-        "title": "Artigo 6o (Integração de Serviços Externos e Dados)",
+        "title": "Artigo 6 (Integração com Serviços Externos e Dados)",
         "list": [
-          "O Serviço pode integrar com serviços externos, como o Strava API com o consentimento explícito do Usuário.",
-          "Algumas funcionalidades podem ser limitadas devido a alterações nas políticas de serviço externas, limitações de API ou lacunas.",
-          "A Companhia não garante a precisão, completa ou timidez dos dados obtidos a partir de serviços externos.",
-          "Os usuários podem desligar serviços externos a qualquer momento, no qual os tokens de autenticação são desligados.",
-          "A remoção de dados do Serviço não afeta os dados dos serviços externos."
+          "O Serviço poderá se integrar a serviços externos, como a API do Strava, com o consentimento explícito do Usuário.",
+          "Alguns recursos podem ser limitados devido a mudanças nas políticas de serviços externos, limites de API ou interrupções.",
+          "A Empresa não garante a exatidão, a integridade ou a atualidade dos dados obtidos de serviços externos.",
+          "Os Usuários podem desconectar serviços externos a qualquer momento; nesse caso, os tokens de autenticação são descartados.",
+          "A exclusão de dados do Serviço não afeta os dados nos serviços externos."
         ],
-        "stravaLinkSentencePrefix": "Detalhes de Strava A integração segue o ",
+        "stravaLinkSentencePrefix": "Os detalhes da integração com o Strava seguem o ",
         "stravaLinkSentenceSuffix": "."
       },
       {
-        "title": "Artigo 7o (Proteção da Privacidade)",
+        "title": "Artigo 7 (Proteção da Privacidade)",
         "list": [
-          "A Companhia processará e protege as informações pessoais dos Usuários de acordo com as leis aplicáveis.",
-          "As categorias coletadas, os fins e os períodos de retenção são regulados pela Política de Privacidade separada.",
-          "Os usuários podem exportar ou solicitar a eliminação dos seus dados através das configurações."
+          "A Empresa trata e protege as informações pessoais dos Usuários de acordo com a legislação aplicável.",
+          "As categorias coletadas, as finalidades e os prazos de retenção são regidos pela Política de Privacidade, em documento separado.",
+          "Os Usuários podem exportar seus dados ou solicitar a exclusão deles nas Configurações."
         ]
       },
       {
-        "title": "Artigo 8o (Obligações do Usuário e atividades proibidas)",
+        "title": "Artigo 8 (Obrigações do Usuário e Atividades Proibidas)",
         "paragraphs": [
-          "Os usuários não devem se envolver em nenhuma das seguintes atividades:"
+          "Os Usuários não devem praticar nenhuma das seguintes condutas:"
         ],
         "list": [
-          "Acto que viola as leis ou estes Termos",
-          "Violação dos direitos dos outros (direitos de autor, direitos de retrato, dados pessoais, etc.)",
-          "Publicar conteúdo que defama, insulte ou cause ódio ou desconforto",
-          "Coleta de massa (escraping) usando ferramentas automatizadas, gerando tráfego anormal",
-          "Engenharia Reversa, Abaixar o acesso, compartilhar credenciais ou interferir com a operação do Serviço",
-          "Induir violações de políticas de serviços externos"
+          "Atos que violem a lei ou estes Termos",
+          "Violação de direitos de terceiros (direitos autorais, direito de imagem, dados pessoais etc.)",
+          "Publicação de conteúdo difamatório, ofensivo ou que gere ódio ou desconforto",
+          "Coleta em massa (scraping) com ferramentas automatizadas e geração de tráfego anormal",
+          "Engenharia reversa, burla de controles de acesso, compartilhamento de credenciais ou interferência na operação do Serviço",
+          "Incentivo à violação das políticas de serviços externos"
         ]
       },
       {
-        "title": "Artigo 9o (Restruturação e cessação do uso)",
+        "title": "Artigo 9 (Restrição e Encerramento do Uso)",
         "list": [
-          "A Companhia pode emitir avisos, suspensão temporária ou suspensão permanente se um Usuário violar estes Termos.",
-          "Para violações graves, o uso pode ser restrito sem aviso prévio.",
-          "Os Membros podem solicitar a retirada a qualquer momento; ao retirar, os dados pessoais são processados de acordo com as leis aplicáveis e a Política de Privacidade.",
-          "Os membros podem recorrer a medidas de restrição à Companhia."
+          "A Empresa poderá aplicar advertências, suspensão temporária ou suspensão permanente caso o Usuário viole estes Termos.",
+          "Em caso de violações graves, o uso poderá ser restringido sem aviso prévio.",
+          "Os Membros podem solicitar o cancelamento da conta a qualquer momento; após o cancelamento, os dados pessoais são tratados de acordo com a legislação aplicável e a Política de Privacidade.",
+          "Os Membros podem contestar as medidas de restrição junto à Empresa."
         ]
       },
       {
-        "title": "Artigo 10 (Dereitos de Conteúdo e Responsabilidade)",
+        "title": "Artigo 10 (Direitos e Responsabilidade sobre o Conteúdo)",
         "list": [
-          "Os usuários devem possuir ou ter direitos legais sobre o conteúdo que carregam.",
-          "Os usuários concedem à Companhia uma licença não exclusiva, livre de direitos de autor, em todo o mundo, na medida necessária para fornecer, exibir, armazenar e transmitir o Serviço.",
-          "A Companhia pode tomar medidas temporárias (blindagem, supressão, etc.) sobre conteúdo suspeito de infração.",
-          "Os usuários são responsáveis por quaisquer disputas decorrentes do seu conteúdo."
+          "Os Usuários devem ser titulares ou ter direitos legítimos sobre o conteúdo que enviam.",
+          "Os Usuários concedem à Empresa uma licença não exclusiva, gratuita e mundial, na medida necessária para prestar, exibir, armazenar e transmitir o Serviço.",
+          "A Empresa poderá adotar medidas temporárias (ocultação, exclusão etc.) em relação a conteúdos suspeitos de violação.",
+          "Os Usuários são responsáveis por quaisquer disputas decorrentes de seu conteúdo."
         ]
       },
       {
         "title": "Artigo 11 (Interrupção do Serviço)",
         "list": [
-          "A Companhia pode interromper temporariamente todo ou parte do Serviço devido a manutenção do sistema, falhas ou força maior.",
-          "Notificações serão postadas antecipadamente quando possível, ou depois do fato quando inevitável."
+          "A Empresa poderá interromper temporariamente o Serviço, total ou parcialmente, devido a manutenção do sistema, falhas ou força maior.",
+          "Os avisos serão publicados com antecedência sempre que possível ou, quando inevitável, posteriormente."
         ]
       },
       {
         "title": "Artigo 12 (Limitação da Responsabilidade)",
         "list": [
-          "A Companhia limita a sua responsabilidade pelo serviço gratuito na medida permitida pela lei.",
-          "A Companhia não é responsável por danos causados por interrupções de serviço externos ou alterações de políticas.",
-          "A Companhia não é responsável por danos indiretos, especiais ou consequentes.",
-          "No entanto, os danos causados pela mal-entendida ou negligência grave da Companhia são regidos pelas leis aplicáveis."
+          "A Empresa limita sua responsabilidade pelo Serviço gratuito na medida permitida pela lei.",
+          "A Empresa não se responsabiliza por danos causados por interrupções ou mudanças de política de serviços externos.",
+          "A Empresa não se responsabiliza por danos indiretos, especiais ou consequenciais.",
+          "No entanto, danos causados por dolo ou culpa grave da Empresa são regidos pela legislação aplicável."
         ]
       },
       {
         "title": "Artigo 13 (Alterações aos Termos)",
         "list": [
-          "A Companhia pode alterar estes Termos dentro do âmbito permitido pela lei.",
-          "As alterações serão anunciadas através da tela do Serviço ou por e-mail.",
-          "Os usuários que não concordam com as alterações podem retirar."
+          "A Empresa poderá alterar estes Termos dentro dos limites permitidos pela lei.",
+          "As alterações serão anunciadas na tela do Serviço ou por e-mail.",
+          "Os Usuários que não concordarem com as alterações poderão cancelar a conta."
         ]
       },
       {
-        "title": "Artigo 14 (Resolução de litígios e lei de governação)",
+        "title": "Artigo 14 (Resolução de Disputas e Lei Aplicável)",
         "list": [
-          "Os litígios relacionados com o Serviço serão resolvidos por consulta mútua.",
-          "Se a consulta falhar, as leis da República da Coreia governam e o tribunal com jurisdição sobre a sede da Companhia terá jurisdição."
+          "As disputas relacionadas ao Serviço serão resolvidas por meio de negociação mútua.",
+          "Não havendo acordo, aplicam-se as leis da República da Coreia, e o foro competente será o tribunal com jurisdição sobre a sede da Empresa."
         ]
       },
       {
-        "title": "Artigo 15 (Contact)",
+        "title": "Artigo 15 (Contato)",
         "paragraphs": [
-          "Inquéritos sobre o Serviço podem ser feitos através do seguinte:"
+          "Dúvidas sobre o Serviço podem ser enviadas pelos seguintes canais:"
         ],
         "list": [
-          "e-mail do seu orider.app@gmail.com",
-          "Feedback ou email em serviço"
+          "E-mail: orider.app@gmail.com",
+          "Feedback no Serviço ou e-mail"
         ]
       }
     ]
   },
   "stravaTerms": {
-    "pageTitle": "Strava Migração de dados e integração",
-    "pageSubtitle": "Este aditivo faz parte do Orider Termos de serviço.",
+    "pageTitle": "Adendo de Migração e Integração de Dados do Strava",
+    "pageSubtitle": "Este Adendo faz parte dos Termos de Serviço da Orider.",
     "article1": {
-      "title": "Artigo 1o (Provavelmente)",
-      "body": "Este Acesso regula os direitos e responsabilidades relacionados com a função que permite que os Usuários importem Strava Dados em Orider."
+      "title": "Artigo 1 (Finalidade)",
+      "body": "Este Adendo rege os direitos e as responsabilidades relacionados ao recurso que permite aos Usuários importar dados do Strava para a Orider."
     },
     "article2": {
-      "title": "Artigo 2o (Método de Integração)",
-      "item1": "A integração é realizada através da autenticação OAuth.",
-      "item2": "Os usuários concedem permissões de acesso aos dados através do consentimento explícito."
+      "title": "Artigo 2 (Método de Integração)",
+      "item1": "A integração é feita por meio de autenticação OAuth.",
+      "item2": "Os Usuários concedem permissões de acesso aos dados mediante consentimento explícito."
     },
     "article3": {
-      "title": "Artigo 3o (Data Scope)",
+      "title": "Artigo 3 (Escopo dos Dados)",
       "intro": "Os seguintes dados podem ser importados:",
-      "item1": "Receita de registros",
-      "item2": "Distância, velocidade, altura e tempo",
-      "item3": "Segmento de registros",
-      "item4": "Descrição de atividades",
-      "footer": "O âmbito de dados importáveis é sujeito a Strava A política de fogo."
+      "item1": "Registros de pedal",
+      "item2": "Distância, velocidade, elevação e tempo",
+      "item3": "Registros de segmentos",
+      "item4": "Descrições das atividades",
+      "footer": "O escopo dos dados importáveis está sujeito às políticas da API do Strava."
     },
     "article4": {
-      "title": "Artigo 4o (Limitação da Responsabilidade)",
-      "item1": "Alguns dados podem estar faltando devido ao Strava Limitações de API ou alterações de políticas.",
-      "item2": "Os atrasos na sincronização de dados podem ocorrer sob a limitação de taxa de API.",
-      "item3": "A empresa não garante a precisão do Strava dados ."
+      "title": "Artigo 4 (Limitação de Responsabilidade)",
+      "item1": "Alguns dados podem ficar faltando devido a limitações da API do Strava ou mudanças de política.",
+      "item2": "Podem ocorrer atrasos na sincronização de dados devido aos limites de requisições da API.",
+      "item3": "A Empresa não garante a exatidão dos dados do Strava."
     },
     "article5": {
-      "title": "Artigo 5o (Disconnecção)",
-      "item1": "Os usuários podem desligar a integração a qualquer momento.",
-      "item2": "Após a desconectar, os tokens de autenticação são descartados.",
-      "item3": "Os dados já importados serão mantidos no Serviço a menos que o Usuário solicite a eliminação."
+      "title": "Artigo 5 (Desconexão)",
+      "item1": "Os Usuários podem desconectar a integração a qualquer momento.",
+      "item2": "Após a desconexão, os tokens de autenticação são descartados.",
+      "item3": "Os dados já importados serão mantidos no Serviço, a menos que o Usuário solicite a exclusão."
     },
     "article6": {
-      "title": "Artigo 6o (Relação com Strava)",
-      "body": "Orider não está afiliado com ou com um parceiro oficial de Stravae Strava Não é o operador deste serviço."
+      "title": "Artigo 6 (Relação com o Strava)",
+      "body": "A Orider não é afiliada nem parceira oficial do Strava, e o Strava não é o operador deste Serviço."
     }
   },
   "guidelines": {
     "eyebrow": "Normas para uma comunidade mais segura",
-    "pageTitle": "Orider Guia comunitária",
-    "intro": "Orider É uma plataforma para uma cultura de condução saudável.Todos os usuários devem cumprir os seguintes padrões.",
+    "pageTitle": "Diretrizes da Comunidade Orider",
+    "intro": "A Orider é uma plataforma para uma cultura saudável de pedal. Todos os Usuários devem cumprir as seguintes regras.",
     "highlights": [
-      "Compartilhe registros de viagem e opiniões com base em factos.",
+      "Compartilhe registros de pedal e opiniões com base em fatos.",
       "Não publique a localização, os dados de contato, o rosto ou outras informações pessoais de outra pessoa sem permissão.",
-      "A manipulação de registros, a manipulação de classificação e o discurso de ódio danificam a confiança da comunidade."
+      "Manipulação de registros, manipulação de rankings e discurso de ódio prejudicam a confiança da comunidade."
     ],
     "actions": {
-      "home": "Vai para Orider Casa",
+      "home": "Ir para o início da Orider",
       "board": "Voltar para a comunidade",
-      "write": "Escreva um post",
-      "feedback": "Contacto ou relatório"
+      "write": "Escrever um post",
+      "feedback": "Contato ou denúncia"
     },
     "next": {
-      "title": "Depois de revisar o guia",
-      "body": "Volte para casa para verificar suas viagens, ou juntar-se à comunidade para compartilhar experiências de viagens. Use contato ou relatório quando você ver um post problemático ou ter feedback."
+      "title": "Depois de ler as diretrizes",
+      "body": "Volte ao início para conferir seus pedais ou participe da comunidade para compartilhar experiências. Use contato ou denúncia quando encontrar um post problemático ou tiver algum feedback."
     },
     "sections": [
       {
-        "title": "1 - Respeto e consideração",
+        "title": "1. Respeito e consideração",
         "items": [
-          "Não defame, insulte, mude, ameaça, ou use discursos de ódio para com os outros.",
-          "Não discrimine ou exclui pessoas com base na raça, sexo, idade, região, deficiência, condição física, capacidade ou nível de equipamento.",
-          "Não se diverte com a habilidade de conduzir ou registros. dê conselhos específicos e respeitantes quando é bem-vindo.",
-          "Priorize a segurança e a consideração em viagens de grupo, eventos, posts e comentários."
+          "Não difame, insulte, ridicularize, ameace nem use discurso de ódio contra outras pessoas.",
+          "Não discrimine nem exclua pessoas por raça, gênero, idade, região, deficiência, condição física, habilidade ou nível de equipamento.",
+          "Não zombe da habilidade ou dos registros de ninguém. Dê conselhos específicos e respeitosos quando forem bem-vindos.",
+          "Priorize a segurança e a consideração em pedais em grupo, eventos, posts e comentários."
         ]
       },
       {
-        "title": "Ride Records e Localização Privacidade",
-        "intro": "Porque Orider gerenciam as rotas de movimento e os dados de atividade, a privacidade da localização é mais importante do que em uma comunidade geral.",
+        "title": "2. Registros de pedal e privacidade de localização",
+        "intro": "Como a Orider lida com rotas de deslocamento e dados de atividades, a privacidade de localização importa mais do que em uma comunidade comum.",
         "items": [
-          "Não divulga a casa, o local de trabalho, o ponto de partida frequente, a localização ao vivo ou os detalhes de contato de outra pessoa sem permissão.",
-          "Ao compartilhar uma rota de viagem de grupo, esconda o início e o fim exatos de pontos ou lugares que possam identificar um participante.",
-          "Não compartilhe dados sensíveis como ritmo cardíaco, potência, fadiga, lesões ou estado de saúde sem o consentimento do cavaleiro.",
-          "Antes de publicar capturas de tela, verifique e esconda nomes, perfis, coordenadas de mapas, ligas de convite, chaves API e outros identificadores."
+          "Não divulgue sem permissão a casa, o local de trabalho, o ponto de partida frequente, a localização em tempo real ou os contatos de outra pessoa.",
+          "Ao compartilhar a rota de um pedal em grupo, oculte os pontos exatos de largada e chegada ou locais que possam identificar um participante.",
+          "Não compartilhe dados sensíveis, como frequência cardíaca, potência, fadiga, lesões ou estado de saúde, sem o consentimento do ciclista.",
+          "Antes de publicar capturas de tela, verifique e oculte nomes, perfis, coordenadas de mapa, links de convite, chaves de API e outros identificadores."
         ]
       },
       {
-        "title": "Conteúdo seguro e cultura de cavalo",
+        "title": "3. Conteúdo seguro e cultura de pedal",
         "items": [
-          "Não postar conteúdo violento, obsceno ou ilegal.",
-          "Não glorificar ou incentivar condução perigosa, violações da lei do tráfego, perseguição, ameaça condução, ou assédio.",
+          "Não publique conteúdo violento, obsceno ou ilegal.",
+          "Não glorifique nem incentive pedal perigoso, infrações de trânsito, perseguições, condução ameaçadora ou assédio.",
           "Ao discutir acidentes, lesões ou situações de resgate, proteja a privacidade e a dignidade das pessoas envolvidas.",
-          "Formação de quadros ou comentários de saúde como experiência pessoal, não como diagnóstico médico."
+          "Apresente comentários sobre treino ou saúde como experiência pessoal, não como diagnóstico médico."
         ]
       },
       {
-        "title": "Fotos, vídeos, direitos de retrato e direitos de autor",
+        "title": "4. Fotos, vídeos, direito de imagem e direitos autorais",
         "items": [
-          "Não postar ou redistribuir fotos, vídeos, registros de viagem, arquivos de curso ou escrever sem permissão de outra pessoa.",
-          "Antes de postar fotos de viagem de grupo, certifique-se de que as pessoas mostradas estão confortáveis com a partilha pública.",
-          "A promoção comercial, o coaching pago, a promoção de eventos e o conteúdo externo copiado devem fazer a fonte e o permissão claros.",
-          "Imagens ou registros em disputa podem ser escondidos ou removidos enquanto são revisados."
+          "Não publique nem redistribua sem permissão fotos, vídeos, registros de pedal, arquivos de rota ou textos de outra pessoa.",
+          "Antes de publicar fotos de pedais em grupo, confirme se as pessoas que aparecem concordam com o compartilhamento público.",
+          "Divulgação comercial, coaching pago, divulgação de eventos e conteúdo externo copiado devem deixar clara a fonte e a autorização.",
+          "Imagens ou registros em disputa podem ser ocultados ou removidos durante a análise."
         ]
       },
       {
-        "title": "Fidelidade e Record Trust",
+        "title": "5. Rankings justos e confiança nos registros",
         "items": [
-          "Não manipule dados GPS, falsifique registros, carregue atividades assistidas pelo veículo ou envie dados anormais.",
-          "Não use automatização, múltiplas contas ou atividades falsas para manipular classificações ou marcadores.",
-          "Se você encontrar erros de sensor ou gravação, corrigir-os onde possível ou evitar usá-los em concorrência pública.",
-          "Repetidos registros suspeitos podem ser escondidos, excluídos das tabelas de liderança, ou levar a restrições de conta."
+          "Não manipule dados de GPS, não falsifique registros, não envie atividades feitas com ajuda de veículos nem dados anormais.",
+          "Não use automação, várias contas ou atividades falsas para manipular rankings ou medalhas.",
+          "Se encontrar erros de sensor ou de gravação, corrija-os quando possível ou evite usá-los em competições públicas.",
+          "Registros suspeitos repetidos podem ser ocultados, excluídos dos rankings ou levar a restrições na conta."
         ]
       },
       {
-        "title": "Grupos, Eventos e Amigos",
+        "title": "6. Grupos, eventos e amigos",
         "items": [
-          "Operar grupos e eventos de uma forma que respeite a segurança, o tempo e a privacidade dos participantes.",
-          "Não convidem as pessoas repetidamente para grupos indesejados, eventos, mensagens ou pedidos de amigos.",
-          "Para eventos que incluem reuniões offline, descreva claramente a dificuldade, a distância, o tempo esperado, o equipamento e os riscos onde possível.",
-          "Não use os privilégios do organizador ou moderador para excluir ou molestar os usuários de forma injusta."
+          "Administre grupos e eventos respeitando a segurança, o tempo e a privacidade dos participantes.",
+          "Não envie repetidamente convites indesejados para grupos, eventos, mensagens ou pedidos de amizade.",
+          "Em eventos com encontros presenciais, descreva claramente, sempre que possível, a dificuldade, a distância, o tempo previsto, o equipamento e os riscos.",
+          "Não use privilégios de organizador ou moderador para excluir ou assediar usuários de forma injusta."
         ]
       },
       {
-        "title": "Criador, receitas e cartões de compartilhamento",
-        "intro": "O conteúdo construído com o Creator Hub ou a API de Dados Pessoais deve ser especialmente claro sobre a exposição de dados.",
+        "title": "7. Creator, receitas e cards de compartilhamento",
+        "intro": "Conteúdos criados com o Creator Hub ou a API de Dados Pessoais devem ser especialmente claros sobre a exposição de dados.",
         "items": [
-          "Recetas, automatizações e cartões de compartilhamento devem explicar claramente os espinhos necessários e quais dados são feitos visíveis.",
-          "Não postar chaves API, tokens auth, URLs webhook, e-mails pessoais ou dados de atividade privada em posts ou comentários.",
-          "Prefira valores agregados e resumos seguros em cartões de ações. Esconde rotas precisas, localizações de início e metricas sensíveis por padrão.",
-          "Recetas que capturam ou enviam dados de outra pessoa sem permissão não são permitidas."
+          "Receitas, automações e cards de compartilhamento devem explicar claramente os escopos necessários e quais dados ficam visíveis.",
+          "Não publique chaves de API, tokens de autenticação, URLs de webhook, e-mails pessoais ou dados brutos de atividades privadas em posts ou comentários.",
+          "Prefira valores agregados e resumos seguros nos cards de compartilhamento. Por padrão, oculte rotas precisas, locais de largada e métricas sensíveis.",
+          "Não são permitidas receitas que obtenham ou enviem dados de outra pessoa sem permissão."
         ]
       },
       {
-        "title": "8.Relatórios, revisões e apelos",
+        "title": "8. Denúncias, análise e recursos",
         "items": [
-          "Use contato ou relatório para exposição à privacidade, assédio, manipulação de registros, conteúdo ilegal ou ameaças à segurança.",
-          "Ao relatar, inclua o post relevante, comentário, registro, usuário e situação, na medida do possível.",
-          "Orider Pode esconder temporariamente o conteúdo ou solicitar mais informações ao revisar um relatório.",
-          "Se você acredita que uma ação de execução foi incorrecta, você pode apelar através do canal de contato."
+          "Use contato ou denúncia em casos de exposição de privacidade, assédio, manipulação de registros, conteúdo ilegal ou ameaças à segurança.",
+          "Ao denunciar, informe da forma mais específica possível o post, comentário, registro, usuário e situação envolvidos.",
+          "A Orider pode ocultar temporariamente o conteúdo ou solicitar mais informações durante a análise de uma denúncia.",
+          "Se você acredita que uma medida aplicada foi incorreta, pode recorrer pelo canal de contato."
         ]
       },
       {
-        "title": "9 - Política de Execução",
-        "intro": "Dependendo da gravidade, repetição e potencial dano, as violações podem resultar em:",
+        "title": "9. Política de aplicação",
+        "intro": "Conforme a gravidade, a reincidência e o dano potencial, as violações podem resultar em:",
         "items": [
-          "Guia ou aviso",
-          "Conteúdo escondido ou removido",
-          "Exclusão de Leaderboard ou invalidação de registro",
-          "Suspensão temporária ou restrição de função",
+          "Orientação ou advertência",
+          "Ocultação ou remoção do conteúdo",
+          "Exclusão dos rankings ou invalidação do registro",
+          "Suspensão temporária ou restrição de recursos",
           "Suspensão permanente por violações graves ou repetidas"
         ],
-        "footer": "As violações graves que ameaçam a segurança ou expõem informações pessoais podem ser imediatamente restringidas sem aviso prévio."
+        "footer": "Violações graves que ameacem a segurança ou exponham informações privadas podem ser restringidas imediatamente, sem aviso prévio."
       }
     ],
     "section1": {
-      "title": "1 - Respeto e consideração",
-      "item1": "Não há defamação, insultos ou discursos de ódio para com os outros",
-      "item2": "Não há discriminação com base na raça, sexo, região, condição física, etc."
+      "title": "1. Respeito e consideração",
+      "item1": "Proibidos difamação, insultos ou discurso de ódio contra outras pessoas",
+      "item2": "Proibida discriminação por raça, gênero, região, condição física etc."
     },
     "section2": {
-      "title": "2 – Conteúdo seguro",
-      "item1": "Não publicar conteúdo violento ou obsceno",
-      "item2": "Não divulgação não autorizada de informações pessoais de outros",
-      "item3": "Não publicar registros falsos ou dados manipulados"
+      "title": "2. Conteúdo seguro",
+      "item1": "Proibida a publicação de conteúdo violento ou obsceno",
+      "item2": "Proibida a divulgação não autorizada de informações pessoais de terceiros",
+      "item3": "Proibida a publicação de registros falsos ou dados manipulados"
     },
     "section3": {
-      "title": "Direitos de autor e retratos",
-      "item1": "Não publicar fotos, vídeos ou registros não autorizados de outros",
-      "item2": "Não reprodução não autorizada para fins comerciais"
+      "title": "3. Direitos autorais e direito de imagem",
+      "item1": "Proibida a publicação não autorizada de fotos, vídeos ou registros de terceiros",
+      "item2": "Proibida a reprodução não autorizada para fins comerciais"
     },
     "section4": {
-      "title": "4 – Faixa de liderança",
-      "item1": "Não manipulação GPS, falsificação de registros ou carregamento de dados anormais",
-      "item2": "Não manipula classificação usando ferramentas automatizadas"
+      "title": "4. Rankings justos",
+      "item1": "Proibidos manipulação de GPS, falsificação de registros ou envio de dados anormais",
+      "item2": "Proibida a manipulação de rankings com ferramentas automatizadas"
     },
     "section5": {
-      "title": "5 - Política de Execução",
+      "title": "5. Política de aplicação",
       "intro": "As violações podem resultar nas seguintes ações:",
-      "item1": "Removação de conteúdo",
+      "item1": "Remoção do conteúdo",
       "item2": "Suspensão temporária",
-      "item3": "Suspensão Permanente",
+      "item3": "Suspensão permanente",
       "footer": "As contas podem ser suspensas imediatamente por violações graves."
     }
   },
   "privacy": {
-    "title": "Orider Política de Privacidade",
+    "title": "Política de Privacidade da Orider",
     "lastUpdated": "Última atualização: 18 de outubro de 2026",
-    "intro": "Orider (a) A Companhia cumpre com a Lei de Proteção de Informações Pessoais e outras leis aplicáveis e estabelece e divulga esta Política de Privacidade, conforme segue, para proteger as informações pessoais dos Usuários.",
-    "stravaPrivacyLink": "Strava Política de Privacidade",
+    "intro": "A Orider (\"Empresa\") cumpre a Lei de Proteção de Informações Pessoais e demais leis aplicáveis e estabelece e divulga esta Política de Privacidade, conforme a seguir, para proteger as informações pessoais dos Usuários.",
+    "stravaPrivacyLink": "Política de Privacidade do Strava",
     "sections": [
       {
-        "title": "Artigo 1o (Informação pessoal recolhida)",
+        "title": "Artigo 1 (Informações Pessoais Coletadas)",
         "paragraphs": [
-          "A empresa coleta as seguintes informações pessoais:"
+          "A Empresa coleta as seguintes informações pessoais:"
         ],
         "groups": [
           {
-            "heading": "1 – Inscrever e assinar",
+            "heading": "1. Cadastro e login",
             "list": [
               "Informações da conta do Google: nome, endereço de e-mail, imagem de perfil",
-              "Google Identificador Único",
-              "Quando a Naver ou a Kakao é selecionada: o ID de usuário específico do fornecedor, apelido e imagem de perfil, se consentimento e fornecimento",
-              "Manutenção e revogação da conexão Naver/Kakao: OAuth acesso/refresh tokens e expiração informação (só servidor)",
-              "Quando Strava Inscreva-se selecionado: ID de atleta e nome/imagem de perfil público"
+              "Identificador exclusivo do Google",
+              "Ao escolher o login com Naver ou Kakao: o ID de usuário do respectivo provedor e, se houver consentimento e fornecimento, o apelido e a imagem de perfil",
+              "Manutenção e revogação da conexão com Naver/Kakao: tokens de acesso/atualização OAuth e informações de expiração (somente no servidor)",
+              "Ao escolher o login com Strava: ID de atleta e nome/imagem do perfil público"
             ]
           },
           {
-            "heading": "2. Strava integração",
+            "heading": "2. Integração com o Strava",
             "list": [
-              "Strava ID único",
-              "Registros de condução (distância, velocidade, elevação, rota, tempo de atividade, etc.)",
-              "Descrições de atividades, registros de segmento e outros dados que o Usuário publicou em Strava",
-              "OAuth acesso e refrescar tokens e expira informação para a conexão"
+              "ID exclusivo do Strava",
+              "Registros de pedal (distância, velocidade, elevação, rota, tempo de atividade etc.)",
+              "Descrições de atividades, registros de segmentos e outros dados que o Usuário tornou públicos no Strava",
+              "Tokens de acesso e atualização OAuth e informações de expiração da conexão"
             ]
           },
           {
-            "heading": "3. automaticamente recolhido durante o uso",
+            "heading": "3. Coletados automaticamente durante o uso",
             "list": [
               "Logs de acesso, endereço IP",
-              "Informação de dispositivo (tipo de dispositivo, versão do sistema operacional)",
+              "Informações do dispositivo (tipo de dispositivo, versão do sistema operacional)",
               "Cookies (web) e armazenamento local (app)",
-              "Informação de localização (GPS): rotas de viagem e de corrida, compartilhamento de localização em tempo real",
-              "Dados de sensor BLE: ritmo cardíaco, cadência, potência, estado de gerência, radar",
-              "Dados de uso do SDK: visualização de tela, interações de aplicativos, sessões e desempenho, relatórios de acidentes e diagnósticos de erros",
-              "Identificadores de aplicativos e instalações, identificadores de usuário associados à conta assinada e tokens de notificação",
-              "Localização aproximada, como país ou cidade, derivada de endereços IP. O Google Analytics usa endereços IP para localização derivada, mas não registra ou armazenará os endereços IP."
+              "Informações de localização (GPS): rotas de pedal e corrida, compartilhamento de localização em tempo real",
+              "Dados de sensores BLE: frequência cardíaca, cadência, potência, status das marchas, radar",
+              "Dados de uso de SDKs: visualizações de tela, interações no app, sessões e desempenho, relatórios de falhas e diagnósticos de erros",
+              "Identificadores do app e da instalação, identificadores de usuário associados à conta conectada e tokens de notificação push",
+              "Localização aproximada, como país ou cidade, obtida a partir de endereços IP. O Google Analytics usa endereços IP para obter a localização, mas não registra nem armazena os próprios endereços IP."
             ]
           },
           {
-            "heading": "4.A coleção adicional em aplicativos móveis",
+            "heading": "4. Coleta adicional nos aplicativos móveis",
             "list": [
-              "Identificadores de dispositivos (modelo de dispositivo, versão do sistema operacional, versão da aplicação)",
-              "Informação do dispositivo Bluetooth (nome de sensor conectado, ID do dispositivo)",
-              "Localização de fundo (durante a gravação de viagem, com consentimento do usuário)",
-              "Quando usar a aplicação de relógios Wear OS: dados de treino medidos pela relógios durante o exercício, incluindo a frequência cardíaca, localização GPS, distância, velocidade, cadência e altitude"
+              "Identificadores do dispositivo (modelo do dispositivo, versão do sistema operacional, versão do app)",
+              "Informações de dispositivos Bluetooth (nome do sensor conectado, ID do dispositivo)",
+              "Localização em segundo plano (durante a gravação do pedal, com consentimento do Usuário)",
+              "Ao usar o app para relógio Wear OS: dados de treino medidos pelo relógio durante o exercício, incluindo frequência cardíaca, localização GPS, distância, velocidade, cadência e altitude"
             ]
           }
         ]
       },
       {
-        "title": "Artigo 2o (Próximas de recolha e utilização)",
+        "title": "Artigo 2 (Finalidades da Coleta e do Uso)",
         "paragraphs": [
-          "A Empresa processará informações pessoais para os seguintes fins:"
+          "A Empresa trata as informações pessoais para as seguintes finalidades:"
         ],
         "list": [
-          "Identificação de Membros e Gestão de Contas",
-          "Armazenamento e análise de registros de condução e execução",
-          "Providando Strava Características da integração",
-          "Liderança de operações e características sociais",
-          "Coletar dados de viagem em tempo real e sensor",
-          "Acompanhar localização em tempo real durante viagens de grupo",
-          "Integrar o sensor BLE e gerenciar dispositivos",
+          "Identificação de Membros e gestão de contas",
+          "Armazenamento e análise de registros de pedal e corrida",
+          "Oferta de recursos de integração com o Strava",
+          "Operação de rankings e recursos sociais",
+          "Coleta de dados de pedal e de sensores em tempo real",
+          "Compartilhamento de localização em tempo real durante pedais em grupo",
+          "Integração com sensores BLE e gestão de dispositivos",
           "Melhoria do serviço e análise de erros",
-          "Compliance com as leis e resposta a litígios"
+          "Cumprimento da legislação e atendimento a disputas"
         ]
       },
       {
-        "title": "Artigo 3o (Periodo de retenção e uso)",
+        "title": "Artigo 3 (Período de Retenção e Uso)",
         "list": [
-          "As solicitações de remoção de contas são processadas por um trabalho de servidor em etapas, com passos fracassados retidos.",
-          "No entanto, os dados podem ser mantidos por um período determinado, se exigido pela legislação aplicável.",
-          "Solicitar a eliminação da sua conta e dados de serviço ativos na página de eliminação da conta. verificação de arquivo-prima requer pelo menos 24 horas. Essa página descreve o processamento e retenção de logs de erros, cópias de recuperação, backups existentes e status técnico mínimo. A eliminação da conta ativa não confirma a eliminação de cada provedor ou cópia de backup."
+          "As solicitações de exclusão de conta são processadas em etapas por uma tarefa no servidor, e as etapas que falham são repetidas.",
+          "No entanto, os dados poderão ser retidos por determinado período quando exigido pela legislação aplicável.",
+          "Solicite a exclusão da sua conta e dos dados ativos do serviço na página de exclusão de conta. A verificação do arquivo bruto exige pelo menos 24 horas. Essa página descreve o tratamento separado pelos provedores e a retenção de logs de erro, cópias de recuperação, backups existentes e um status técnico mínimo. A conclusão da exclusão da conta ativa não confirma o apagamento de todas as cópias em provedores ou backups."
         ]
       },
       {
-        "title": "Artigo 4o (proposta a terceiros)",
+        "title": "Artigo 4 (Fornecimento a Terceiros)",
         "paragraphs": [
-          "O Serviço processará dados com os fornecedores externos descritos nesta Política. O-Rider diferem do processamento independentemente determinado por um fornecedor externo para seus próprios fins. Ver a seção Mapbox abaixo para informações enviadas com pedidos de mapa e seu alcance de processamento."
+          "O Serviço trata dados com os provedores externos descritos nesta Política. O tratamento realizado em nome da Orider é diferente do tratamento determinado de forma independente por um provedor externo para finalidades próprias. Consulte a seção Mapbox abaixo para saber quais informações são enviadas nas solicitações de mapa e o escopo do tratamento."
         ],
         "list": [
-          "Quando o usuário tiver consentimento prévio",
-          "Quando exigido pela lei"
+          "Quando o Usuário tiver consentido previamente",
+          "Quando exigido por lei"
         ],
-        "footer": "Strava integração usa a sua escolha e autorização OAuth. recursos que você solicita, como uploades de treino, transmitem os dados de treino relevantes para Strava sob suas políticas separadas."
+        "footer": "A integração com o Strava depende da sua escolha e da autorização OAuth. Recursos que você solicita, como o envio de treinos, transmitem os dados de treino correspondentes ao Strava, sujeitos às políticas próprias dele."
       },
       {
-        "title": "Artigo 4-2 (Tratamento de Dados para Strava integração)",
+        "title": "Artigo 4-2 (Tratamento de Dados na Integração com o Strava)",
         "paragraphs": [
-          "Quando um usuário integra uma Strava Contas, os dados são processados da seguinte forma:",
-          "Strava Inscreva-se solicita o acesso ao perfil público apenas para ler (leia). Inscreva-se não importa atividades ou começa a sincronizar. Uma conexão de atividade existente não permite automaticamente Strava Inscreva-se; inscreva-se na sua conta existente primeiro e adicione explicitamente Strava Sincronização de atividade e sincramento de login compartilham o mesmo Strava autorização de aplicativo, para que a sincronização de atividade possa exigir reautorização após alterações de permissão."
+          "Quando um Usuário integra uma conta do Strava, os dados são tratados da seguinte forma:",
+          "O login com Strava solicita apenas acesso de leitura ao perfil público (read). Entrar não importa atividades nem inicia a sincronização. Uma conexão de atividades existente não ativa automaticamente o login com Strava; entre primeiro na sua conta existente e adicione o login com Strava de forma explícita. O login e a sincronização de atividades compartilham a mesma autorização do app no Strava, portanto a sincronização pode exigir nova autorização após mudanças de permissão."
         ],
         "groups": [
           {
-            "heading": "1 - Dados coletados",
+            "heading": "1. Dados coletados",
             "list": [
-              "Strava Informações de perfil (nome, imagem de perfil)",
-              "Resumo da atividade de condução (distância, velocidade, ritmo cardíaco, potência, cadência, elevação)",
-              "Dados de rota GPS (lat/lng, perfil de altitude)",
-              "Registro e realizações de segmento (PR, KOM)",
-              "Fotos de atividade (se selecionada pelo usuário)"
+              "Informações do perfil do Strava (nome, imagem de perfil)",
+              "Resumo das atividades de pedal (distância, velocidade, frequência cardíaca, potência, cadência, elevação)",
+              "Dados de rota GPS (lat/lng, perfil de elevação)",
+              "Registros e conquistas em segmentos (PR, KOM)",
+              "Fotos das atividades (se selecionadas pelo Usuário)"
             ]
           },
           {
-            "heading": "2 - Objetivos de uso",
+            "heading": "2. Finalidades de uso",
             "list": [
-              "Gestão e análise unificada dos registros de viagem do usuário",
-              "Características de visualização, como perfis de elevada e gráficos de desempenho",
-              "Segmentos de liderança e comparação de registros pessoais",
-              "Identificação de conta, login e gestão de conexão explícita quando você escolher Strava assinado"
+              "Gestão e análise unificadas dos registros de pedal do Usuário",
+              "Recursos de visualização, como perfis de elevação e gráficos de desempenho",
+              "Rankings de segmentos e comparação de recordes pessoais",
+              "Identificação da conta, login e gestão explícita da conexão quando você escolhe o login com Strava"
             ]
           },
           {
-            "heading": "Dados de acesso (Oauth scope)",
+            "heading": "3. Escopo de acesso aos dados (escopos OAuth)",
             "list": [
-              "Leia - Leia informações de perfil público",
-              "atividade:read_all — Leia todos os dados de atividade",
-              "atividade:Escrever — Carregar atividades de aplicativos móveis e publicar resumos de partilha de atividades da web"
+              "read — Ler informações do perfil público",
+              "activity:read_all — Ler todos os dados de atividades",
+              "activity:write — Enviar atividades pelos aplicativos móveis e publicar resumos de compartilhamento de atividades pela web"
             ]
           },
           {
-            "heading": "Retirada do consentimento e supressão de dados",
+            "heading": "4. Revogação do consentimento e exclusão de dados",
             "list": [
-              "Os usuários podem desligar Strava A integração em qualquer momento da página de configurações.",
-              "Strava Os tokens de autenticação são descartados imediatamente após a desconexão.",
-              "Os usuários podem solicitar a eliminação de todos os dados de atividade importados de Strava da página de configurações.",
-              "Strava A limpeza de dados é separada de O-Rider Para excluir sua conta, exercícios e fotos, use a página de excluição da conta e verifique o status de conclusão confirmado pelo servidor.",
-              "Revogando o mesmo Strava A autorização da aplicação afeta tanto a sineração de entrada e a sineração de atividade. Assegure-se que outro método de entrada está disponível antes de desligar; a remoção do último método de entrada é bloqueada."
+              "Os Usuários podem desconectar a integração com o Strava a qualquer momento na página Configurações.",
+              "Os tokens de autenticação do Strava são descartados imediatamente após a desconexão.",
+              "Os Usuários podem solicitar, na página Configurações, a exclusão de todos os dados de atividades importados do Strava.",
+              "A limpeza dos dados do Strava é separada da exclusão da conta Orider. Para excluir sua conta, treinos e fotos, use a página de exclusão de conta e confira o status de conclusão confirmado pelo servidor.",
+              "Revogar a autorização do app no Strava afeta tanto o login quanto a sincronização de atividades. Antes de desconectar, garanta que outro método de login esteja disponível; a remoção do último método de login é bloqueada."
             ]
           },
           {
-            "heading": "5 – Segurança de Crédito",
+            "heading": "5. Segurança das credenciais",
             "list": [
-              "Strava Os tokens da OAuth são processados no servidor para funções de integração.A aplicação da conta autenticada também pode baixar, armazená-los e sincronizá-los no dispositivo.Os tokens são credenciais e não são divulgados a outros usuários.",
-              "A troca de tokens é mantida através de comunicação criptografada por HTTPS."
+              "Os tokens OAuth do Strava são processados no servidor para os recursos de integração. O app da conta autenticada também pode baixá-los, armazená-los e sincronizá-los no dispositivo. Os tokens são credenciais e não ficam públicos para outros usuários.",
+              "A troca de tokens é feita por comunicação criptografada via HTTPS."
             ]
           }
         ],
-        "stravaLinkHeading": "6. Strava Política de Privacidade",
-        "stravaLinkSentencePrefix": "Processamento de dados em Strava A plataforma segue o ",
-        "stravaLinkSentenceSuffix": "Se esta política e a Strava O conflito político, o Strava A política prevalece."
+        "stravaLinkHeading": "6. Política de Privacidade do Strava",
+        "stravaLinkSentencePrefix": "O tratamento de dados na plataforma Strava segue a ",
+        "stravaLinkSentenceSuffix": ". Em caso de conflito entre esta Política e a política do Strava, prevalecerá a política do Strava."
       },
       {
         "title": "Artigo 4-3 (Integração da Plataforma de Saúde e Dados de Saúde)",
         "paragraphs": [
-          "Quando você conecta uma plataforma de saúde de dispositivo como Apple Health (HealthKit), Health Connect (Android) ou Samsung Health no aplicativo móvel, processamos os dados da seguinte forma.",
-          "Os dados de saúde são informações sensíveis nos termos do artigo 23 da Lei de Proteção de Informações Pessoais, por isso obtenhamos consentimento separado, diferente do consentimento geral de privacidade, antes da recolha."
+          "Quando você conecta uma plataforma de saúde do dispositivo, como Apple Saúde (HealthKit), Health Connect (Android) ou Samsung Health, no aplicativo móvel, tratamos os dados da seguinte forma.",
+          "Dados de saúde são informações sensíveis nos termos do Artigo 23 da Lei de Proteção de Informações Pessoais; por isso, obtemos um consentimento separado, distinto do consentimento geral de privacidade, antes da coleta. Recursos essenciais, como a gravação de pedais, continuam totalmente disponíveis se você recusar."
         ],
         "groups": [
           {
-            "heading": "Dados coletados (somente itens que você concorda com)",
+            "heading": "1. Dados coletados (somente os itens que você consentir)",
             "list": [
-              "Registro de exercícios - tipo de atividade, início e hora de término, distância, calorias, amostras de ritmo cardíaco e estatísticas registradas durante o exercício",
-              "Rutas de treino – localização GPS registrada durante o treino (latitude, longitude, altitude, timestamp, precisão)",
-              "Dados de recuperação (com consentimento adicional) - variação da taxa de coração (HRV), ritmo cardíaco descansado, duração do sono"
+              "Registros de treino — tipo de atividade, horário de início e término, distância, calorias, amostras e estatísticas de frequência cardíaca registradas durante o treino",
+              "Rotas de treino — localizações GPS registradas durante o treino (latitude, longitude, altitude, registro de horário, precisão)",
+              "Dados de recuperação (com consentimento adicional) — variabilidade da frequência cardíaca (HRV), frequência cardíaca de repouso, duração do sono"
             ]
           },
           {
-            "heading": "2 - finalidade de uso",
+            "heading": "2. Finalidade de uso",
             "list": [
-              "Criar e analisar atividades de serviço, como mapas de rotas e esforços de segmento, a partir de exercícios gravados no seu relógio ou dispositivo",
-              "Recuperação (revidência) análise e orientação intensidade de treinamento",
-              "Se você ativar, gravações de rodas completadas em O-Rider para Apple Health como exercícios (distância, calorias, ritmo cardíaco)"
+              "Criar e analisar atividades no serviço, como mapas de rota e esforços em segmentos, a partir de treinos gravados no seu relógio ou dispositivo",
+              "Análise de recuperação (prontidão) e orientação sobre a intensidade do treino",
+              "Se você ativar, registro no Apple Saúde, como treinos, dos pedais concluídos na Orider (distância, calorias, frequência cardíaca)"
             ]
           },
           {
-            "heading": "3 – Retenção e eliminação",
+            "heading": "3. Retenção e exclusão",
             "list": [
-              "As atividades importadas são mantidas até que você as apague individualmente ou apague sua conta.",
-              "A eliminação de uma atividade também elimina dados derivados dela."
+              "As atividades importadas são mantidas até que você as exclua individualmente ou exclua sua conta.",
+              "Excluir uma atividade também exclui os dados derivados dela."
             ]
           },
           {
-            "heading": "4 – Retirada do consentimento",
+            "heading": "4. Revogação do consentimento",
             "list": [
-              "Você pode desligar a qualquer momento na aplicação em Settings > Health Sync; a coleta se detém imediatamente.",
-              "O acesso à plataforma de saúde também pode ser revogado por item em cada configuração da plataforma (iOS Settings > Health, Android Health Connect, o aplicativo Samsung Health)."
+              "Você pode desconectar a qualquer momento no app, em Configurações > Sincronização de saúde; a coleta é interrompida imediatamente.",
+              "O acesso à plataforma de saúde também pode ser revogado item por item nas configurações de cada plataforma (Ajustes do iOS > Saúde, Health Connect no Android, app Samsung Health)."
             ]
           },
           {
-            "heading": "5 - Princípios de Processamento",
+            "heading": "5. Princípios de tratamento",
             "list": [
-              "Os dados de saúde são usados para funções de serviço e não para publicidade.As integrações e processamento solicitadas pelo usuário pelos prestadores de serviços descritos no artigo 5 podem aplicar-se.",
-              "Os dados em trânsito e em repouso são protegidos por controles de acesso e HTTPS."
+              "Os dados de saúde são usados para recursos do serviço, e não para publicidade. Podem se aplicar integrações solicitadas pelo Usuário e o tratamento pelos prestadores de serviço descritos no Artigo 5.",
+              "Os dados em trânsito e armazenados são protegidos por HTTPS e controles de acesso."
             ]
           }
         ]
       },
       {
-        "title": "Artigo 4-4 (Naver/Kakao login e conexões de conta)",
+        "title": "Artigo 4-4 (Login com Naver/Kakao e Conexões de Conta)",
         "paragraphs": [
-          "Quando você escolher Naver ou Kakao login, usamos o ID de usuário específico do provedor para criar uma conta ou permitir que você explicitamente ligue-a à sua conta assinada existente."
+          "Quando você escolhe o login com Naver ou Kakao, usamos o ID de usuário do respectivo provedor para criar uma conta ou permitir que você o conecte de forma explícita à sua conta existente. E-mails iguais não mesclam contas automaticamente. Não exigimos uma senha separada para o serviço."
         ],
         "groups": [
           {
-            "heading": "1 - Objetivos e informações de perfil opcionais",
+            "heading": "1. Finalidades e informações de perfil opcionais",
             "list": [
-              "Identificadores de usuário específicos do fornecedor suportam a inscrição, identificação da conta e gestão de conexão.",
-              "Se consentimento e fornecido, os nomes de nickname e imagens de perfil são usados no seu perfil de serviço. Você pode se inscrever sem eles e editar seu perfil em Settings > Account."
+              "Os IDs de usuário de cada provedor são usados para login, identificação da conta e gestão de conexões.",
+              "Se houver consentimento e fornecimento, o apelido e a imagem de perfil são usados no seu perfil do serviço. Você pode entrar sem eles e editar seu perfil em Configurações > Conta."
             ]
           },
           {
-            "heading": "2 – Retenção e desconectamento de credenciais",
+            "heading": "2. Retenção de credenciais e desconexão",
             "list": [
-              "OAuth acesso/refresh tokens e expirando informações são mantidos em acesso-limitado servidor-só armazenamento para manter e revogar conexões do provedor.",
-              "Solicitar desconectamento em Configurações > Conta > Conectos de login. O mapeamento de conexão e credenciais são removidos após o revogado do provedor suceder. Revogada falha não é mostrada como completa e pode ser retirada.",
-              "A última conexão de login restante não pode ser removida.Conecte primeiro outro método de login ou solicite a eliminação da conta.",
-              "Desligar um provedor de inscrição não remove seu O-Rider Contas. você pode renomear seu apelido e mudar ou remover sua imagem de perfil em configurações. para remover a conta completa e perfil, solicitar a remoção da conta."
+              "Os tokens de acesso/atualização OAuth e as informações de expiração ficam em um armazenamento exclusivo do servidor, com acesso restrito, para manter e revogar as conexões com os provedores. Eles não são enviados ao navegador.",
+              "Solicite a desconexão em Configurações > Conta > Conexões de login. O vínculo da conexão e as credenciais são removidos depois que a revogação no provedor é concluída. Uma revogação que falhar não aparece como concluída e pode ser tentada novamente.",
+              "A última conexão de login restante não pode ser removida. Conecte outro método de login primeiro ou solicite a exclusão da conta.",
+              "Desconectar um provedor de login não exclui sua conta Orider. Você pode mudar seu apelido e alterar ou remover sua imagem de perfil nas configurações. Para excluir a conta e o perfil por completo, solicite a exclusão da conta."
             ]
           },
           {
-            "heading": "3 – Deletão de Conta",
+            "heading": "3. Exclusão da conta",
             "list": [
-              "Solicitar a supressão completa da conta na página de supressão da conta. O servidor processará a supressão, incluindo a revogação do provedor Naver/Kakao, em sequência e retira falhas. Verifique o status de processamento e conclusão nessa página."
+              "Solicite a exclusão completa da conta na página de exclusão de conta. O servidor processa a exclusão em sequência, incluindo a revogação nos provedores Naver/Kakao, e repete as etapas que falharem. Confira nessa página o status do processamento e da conclusão."
             ]
           }
         ]
       },
       {
-        "title": "Artigo 5o (Furnizores externos e Processamento)",
+        "title": "Artigo 5 (Provedores Externos e Tratamento)",
         "paragraphs": [
-          "Usamos os serviços da Google LLC, incluindo Firebase e Google Cloud, para autenticação, armazenamento de dados, operações e notificações do servidor e Google Analytics e Firebase Crashlytics para uso, erros e análise de desempenho.",
-          "Os dados do cliente do Firebase são processados em nosso nome nos termos de processamento aplicáveis. o Google Analytics tem termos separados, e os dados de serviço do Google Processos para suas próprias operações e segurança podem seguir políticas separadas. nem todos os processamentos do Google têm o mesmo papel de provedor."
+          "Usamos serviços da Google LLC, incluindo Firebase e Google Cloud, para autenticação, armazenamento de dados, operação de servidores e notificações, e o Google Analytics e o Firebase Crashlytics para análise de uso, erros e desempenho. As informações abaixo são transmitidas ao Google e tratadas por ele.",
+          "Os dados de cliente do Firebase são tratados em nosso nome, conforme os termos de tratamento aplicáveis. O Google Analytics tem termos próprios, e os dados de serviço que o Google trata para suas próprias operações e segurança podem seguir políticas separadas. Nem todo tratamento pelo Google tem o mesmo papel de provedor."
         ],
         "groups": [
           {
-            "heading": "1.Autenção, armazenamento e operações de serviço",
+            "heading": "1. Autenticação, armazenamento e operação do serviço",
             "list": [
-              "Firebase Autenticação: identificadores de conta, e-mail e perfil, informação de autenticação e conexão — login, gestão de conta e prevenção de abuso",
-              "Cloud Firestore, Base de Dados em Tempo Real, Cloud Storage, Funções em nuvem e Hosting: dados de serviço que você armazenar ou transmitir, incluindo conta, treinamento, rota, dados de sensor e foto, e informações de solicitação – sincronização, armazenamento, recursos de análise e operações web/server",
-              "Firebase Cloud Messaging and App Check: IDs de aplicativo/instalação, tokens de notificação e informações de autenticação de aplicativo/dispositivo – notificação de entrega e proteção de acesso"
+              "Firebase Authentication: identificadores de conta, e-mail e perfil, informações de autenticação e conexão — login, gestão de conta e prevenção de abusos",
+              "Cloud Firestore, Realtime Database, Cloud Storage, Cloud Functions e Hosting: dados de serviço que você armazena ou transmite, incluindo dados de conta, treinos, rotas, sensores e fotos, além de informações das requisições — sincronização, armazenamento, recursos de análise e operação web/servidor",
+              "Firebase Cloud Messaging e App Check: identificadores do app/instalação, tokens de notificação e informações de atestação do app/dispositivo — envio de notificações e proteção de acesso"
             ]
           },
           {
-            "heading": "2 – Análise de uso e confiabilidade",
+            "heading": "2. Análise de uso e confiabilidade",
             "list": [
-              "Google Analytics: visualizações de tela, interações, sessões, aplicativos/outil/instalação e identificadores associados à conta, e localização aproximada derivada de IP – análise de uso e melhoria de recursos",
-              "Firebase Crashlytics: registros de acidentes/erros, informações de aplicativos/dispositivos e identificadores de instalação – resolução de problemas e confiabilidade. SDKs podem automaticamente recolher e transmitir algumas informações enquanto o aplicativo é usado."
+              "Google Analytics: visualizações de tela, interações, sessões, identificadores do app/dispositivo/instalação e associados à conta, e localização aproximada obtida pelo IP — análise de uso e melhoria de recursos",
+              "Firebase Crashlytics: registros de falhas/erros, informações do app/dispositivo e identificadores de instalação — solução de problemas e confiabilidade. Os SDKs podem coletar e transmitir algumas informações automaticamente enquanto o app é usado."
             ]
           }
         ],
         "policyLinks": [
           {
-            "label": "Processamento e retenção de dados de base de fogo",
+            "label": "Tratamento e retenção de dados no Firebase",
             "url": "https://firebase.google.com/support/privacy"
           },
           {
-            "label": "Google Analytics Coleta de Dados",
-            "url": "https://support.google.com/analytics/answer/11593727?hl=en"
+            "label": "Coleta de dados do Google Analytics",
+            "url": "https://support.google.com/analytics/answer/11593727?hl=pt-BR"
           },
           {
             "label": "Política de Privacidade do Google",
-            "url": "https://policies.google.com/privacy?hl=en"
+            "url": "https://policies.google.com/privacy?hl=pt-BR"
           }
         ]
       },
       {
-        "title": "Artigo 6o (Dereitos do Usuário e Como os exercitar)",
+        "title": "Artigo 6 (Direitos do Usuário e Como Exercê-los)",
         "paragraphs": [
-          "Os usuários podem exercer os seguintes direitos a qualquer momento:"
+          "Os Usuários podem exercer os seguintes direitos a qualquer momento:"
         ],
         "list": [
-          "Solicitar a visualização de informações pessoais",
+          "Solicitar acesso às informações pessoais",
           "Solicitar a correção das informações pessoais",
-          "Solicitação de supressão de informações pessoais",
-          "Pedido de download de dados (ZIP)"
+          "Solicitar a exclusão das informações pessoais",
+          "Solicitar o download dos dados (ZIP)"
         ],
-        "footer": "Os direitos podem ser exercidos por e-mail e a Companhia agirá sem demora."
+        "footer": "Os direitos podem ser exercidos por e-mail, e a Empresa tomará as providências sem demora."
       },
       {
-        "title": "Artigo 7 (Cookies e Tecnologias semelhantes)",
+        "title": "Artigo 7 (Cookies e Tecnologias Semelhantes)",
         "paragraphs": [
-          "O Serviço usa cookies e armazenamento de dispositivos para manter login e preferências. configurações do navegador podem restringir armazenamento, o que pode afetar algumas características. bloquear armazenamento do navegador sozinho não impede análise de aplicativos SDK ou coleta de diagnósticos. Contacte o agente de privacidade listado nesta Política com solicitações sobre processamento de dados ou coleta."
+          "O Serviço usa cookies e o armazenamento do dispositivo para manter o login e as preferências. As configurações do navegador podem restringir esse armazenamento, o que pode afetar alguns recursos. Bloquear apenas o armazenamento do navegador não interrompe a coleta de análises ou diagnósticos pelos SDKs do app. Envie solicitações sobre o tratamento ou a coleta de dados ao encarregado de privacidade indicado nesta Política."
         ]
       },
       {
-        "title": "Artigo 8o (Metras de Segurança)",
+        "title": "Artigo 8 (Medidas de Segurança)",
         "paragraphs": [
-          "A empresa aplica as seguintes medidas de proteção:"
+          "A Empresa adota as seguintes medidas de proteção:"
         ],
         "list": [
-          "Atualização baseada em OAuth",
-          "HTTPS em comunicação criptografada",
-          "Minimizar as permissões de acesso",
-          "Gestão de logs de acesso interno"
+          "Autenticação baseada em OAuth",
+          "Comunicação criptografada via HTTPS",
+          "Minimização das permissões de acesso",
+          "Gestão de logs de acesso internos"
         ]
       },
       {
-        "title": "Artigo 9o (Proteção da Informação Infantil)",
+        "title": "Artigo 9 (Proteção das Informações de Crianças)",
         "paragraphs": [
-          "As crianças com menos de 14 anos não podem se inscrever sem o consentimento de um tutor legal."
+          "Crianças com menos de 14 anos não podem se cadastrar sem o consentimento de um responsável legal."
         ]
       },
       {
-        "title": "Artigo 10 (Ofessor de Privacidade)",
+        "title": "Artigo 10 (Encarregado de Privacidade)",
         "list": [
-          "e-mail do seu orider.app@gmail.com"
+          "E-mail: orider.app@gmail.com"
         ]
       },
       {
-        "title": "Artigo 11 (Alterações à Política)",
+        "title": "Artigo 11 (Alterações da Política)",
         "paragraphs": [
           "Esta Política pode ser revisada devido a alterações nas leis ou no Serviço, e as alterações serão anunciadas."
         ]
       }
     ],
     "mapbox": {
-      "title": "Processamento de dados por Mapbox Map Services",
-      "body": "Para mostrar mapas, O-Rider pedidos de mapas de tapetes e estilos de Mapbox através de HTTPS. Essas solicitações podem transmitir sua endereço IP, dispositivo e aplicativo pedidos informações, e a área de mapa solicitado. Quando o mapa segue sua localização atual, áreas de tapetes podem revelar a vizinhança da sua localização real. Pessoar em outro lugar pode solicitar uma área diferente da sua localização atual. Mapbox normalmente mantém endereços IP por 30 dias para prestar serviços, faturar clientes e manter a segurança, com a retenção mais longa possível para investigações. Mapbox independentemente determina algum processamento para seus próprios fins, que segue sua própria política de privacidade.",
+      "title": "Tratamento de dados pelos serviços de mapa da Mapbox",
+      "body": "Para exibir mapas, a Orider solicita blocos (tiles) e estilos de mapa à Mapbox via HTTPS. Essas solicitações podem transmitir seu endereço IP, informações do dispositivo e da requisição do app e a área do mapa solicitada. Quando o mapa acompanha sua localização atual, as áreas dos blocos podem revelar as redondezas da sua localização real. Ao mover o mapa para outro lugar, pode ser solicitada uma área diferente da sua localização atual. A Mapbox normalmente retém endereços IP por 30 dias para prestar os serviços, cobrar clientes e manter a segurança, podendo retê-los por mais tempo em investigações. A Mapbox determina de forma independente parte do tratamento para finalidades próprias, que segue a política de privacidade dela.",
       "link": "Ver Política de Privacidade do Mapbox"
     }
   },
   "accountDeletion": {
-    "title": "Remova o seu O-Rider Conta e dados",
-    "intro": "Solicitar a eliminação do seu O-Rider conta aqui sem reinstalar o aplicativo. isto se aplica à mesma conta usada no aplicativo de telefone e no relógio Wear OS.",
-    "scopeTitle": "O que a deletão cobre",
-    "scope": "Esta solicitação permanente remove seu ativo O-Rider login conta, perfil, treinamentos e rotas GPS, dados de ritmo cardíaco e sensor, fotos, análise e história de coaching, tokens de conexão e dados de serviço ligados. provedor-mãe de dados e cópias de backup siga as informações de retenção e remoção separadas abaixo. registros de exportação você precisa primeiro.",
-    "retention": "O servidor processará a eliminação em etapas e retira passos fracassados. O acesso ao serviço pode ser restrito durante o processamento. Verificação de arquivos residuos requer pelo menos 24 horas e pode levar mais tempo com retras. O status técnico mínimo (identificador de conta, fase de processamento e timestamps) é mantido para verificações de conclusão, recuperação e prevenção de reaparição de dados. Uma receita de solicitação é armazenada nesta sessão do navegador para que o progresso permanece disponível após os fins de inscrição.",
-    "thirdParty": "Os dados já enviados para serviços como Strava deve ser excluído separadamente sob suas políticas. O-Rider Não excluir sua conta nesses serviços.",
-    "steps": "1 – Inscreva-se no O-Rider conta que você deseja excluir. 2. leia o alcance e digite DELETE. 3. selecione o botão de solicitação de excluir. se for necessário o recém-inscrição, confira a sua identidade e envia novamente.",
-    "requestTitle": "Solicitar a eliminação da conta",
-    "checking": "Verificação do status de deletão...",
-    "signInHelp": "Se você estiver registrado com o Google, Naver ou Kakao, assine-se da mesma forma que você se registou.Para problemas de login da Apple, contas de hóspedes ou login, solicite a eliminação por e-mail usando o contato acima.Não crie ou ligue uma conta diferente do Google.Se a login estiver bloqueada no navegador de aplicativo, abra este endereço no Chrome ou Safari.",
-    "signIn": "Assinale em",
-    "account": "Contas para remover: {{account}}",
-    "confirm": "Tipo DEFINÇÃO para solicitar a eliminação permanente.",
-    "submit": "Solicitar a conta permanente e a eliminação de dados",
-    "statusFailed": "O status de Deletion não pode ser verificado. Complete não foi confirmado. Verifique o status novamente.",
-    "retryStatus": "Verifique o status novamente",
-    "requestFailed": "A solicitação de remoção não pode ser confirmada. não foi marcada completa. verificar o status antes de enviar novamente.",
-    "reauthRequired": "Um recém-envio é necessário para verificar sua identidade. Verifique novamente, e selecione o botão de solicitação de remoção.",
-    "reauthenticate": "Verificar a identidade novamente",
-    "signInFailed": "A verificação de login ou identidade não foi concluída. permita popups do navegador e tente novamente com a conta correta.",
-    "completionNote": "Uma solicitação recebida, de saída ou página fechada não significa que a limpeza da conta ativa é completa. Complete requer confirmação do servidor de limpeza de primeira parte; o processamento do provedor e a retenção de backup permanecem separados.",
+    "title": "Excluir sua conta e seus dados da Orider",
+    "intro": "Solicite aqui a exclusão da sua conta Orider sem precisar reinstalar o app. Isso vale para a mesma conta usada no app do celular e no relógio Wear OS.",
+    "scopeTitle": "O que a exclusão abrange",
+    "scope": "Esta solicitação permanente remove sua conta de login ativa na Orider, perfil, treinos e rotas GPS, dados de frequência cardíaca e sensores, fotos, histórico de análises e coaching, tokens de conexão e dados de serviços vinculados. Os dados mantidos por provedores e as cópias de backup seguem as informações separadas de retenção e exclusão abaixo. Exporte antes os registros de que precisar.",
+    "retention": "O servidor processa a exclusão em etapas e repete as que falharem. O acesso ao serviço pode ficar restrito durante o processamento. A verificação residual do arquivo bruto exige pelo menos 24 horas e pode demorar mais com novas tentativas. Um status técnico mínimo (identificador da conta, fase do processamento e registros de horário) é mantido para verificar a conclusão, permitir a recuperação e evitar que os dados reapareçam. Um comprovante da solicitação fica salvo nesta sessão do navegador para que o andamento continue disponível após o fim do login.",
+    "thirdParty": "Dados já enviados a serviços como o Strava devem ser excluídos separadamente, conforme as políticas desses serviços. Excluir a Orider não exclui sua conta nesses serviços.",
+    "steps": "1. Entre na conta Orider que você quer excluir. 2. Leia o escopo e digite DELETE. 3. Selecione o botão de solicitação de exclusão. Se for exigido um login recente, confirme sua identidade e envie novamente.",
+    "requestTitle": "Solicitar exclusão da conta",
+    "checking": "Verificando o status da exclusão…",
+    "signInHelp": "Se você se cadastrou com Google, Naver ou Kakao, entre da mesma forma. Para login com Apple, contas de convidado ou problemas de login, solicite a exclusão por e-mail pelo contato acima. Não crie nem vincule outra conta Google. Se o login estiver bloqueado no navegador do app, abra este endereço no Chrome ou no Safari.",
+    "signIn": "Entrar",
+    "account": "Conta a excluir: {{account}}",
+    "confirm": "Digite DELETE para solicitar a exclusão permanente.",
+    "submit": "Solicitar exclusão permanente da conta e dos dados",
+    "statusFailed": "Não foi possível verificar o status da exclusão. A conclusão não foi confirmada. Verifique o status novamente.",
+    "retryStatus": "Verificar status novamente",
+    "requestFailed": "Não foi possível confirmar a solicitação de exclusão. Ela não foi marcada como concluída. Verifique o status antes de enviar novamente.",
+    "reauthRequired": "É necessário um login recente para confirmar sua identidade. Confirme novamente e selecione o botão de solicitação de exclusão.",
+    "reauthenticate": "Confirmar identidade novamente",
+    "signInFailed": "O login ou a confirmação de identidade não foi concluído. Permita pop-ups no navegador e tente novamente com a conta correta.",
+    "completionNote": "Um comprovante de solicitação, a saída da conta ou o fechamento da página não significam que a limpeza da conta ativa foi concluída. A conclusão exige a confirmação do servidor sobre a limpeza dos dados próprios; o tratamento pelos provedores e a retenção de backups são tratados separadamente.",
     "state": {
-      "pending": "Solicitação de remoção recebida.A remoção ainda não está completa.",
-      "processing": "Sua conta e dados estão sendo excluídos. você pode verificar o progresso nesta página.",
-      "retrying": "Alguns passos de remoção não terminaram. o servidor está retraindo; a remoção não está completa.",
-      "manual_required": "A eliminação da conta precisa de assistência do operador e não é completa. retrases automáticas foram interrompidas. contacte a equipe de privacidade no e-mail acima. não envie senhas ou tokens de autenticação.",
-      "complete": "Limpar seu ativo O-Rider Os dados da conta e do serviço de primeira parte são completos. o processamento do fornecedor e a retenção de log e backup descrita acima permanecem separados."
+      "pending": "Solicitação de exclusão recebida. A exclusão ainda não foi concluída.",
+      "processing": "Sua conta e seus dados estão sendo excluídos. Você pode acompanhar o andamento nesta página.",
+      "retrying": "Algumas etapas da exclusão não terminaram. O servidor está tentando novamente; a exclusão não foi concluída.",
+      "manual_required": "A exclusão da conta precisa de ajuda da equipe e não foi concluída. As novas tentativas automáticas foram interrompidas. Entre em contato com a equipe de privacidade pelo e-mail acima. Não envie senhas nem tokens de autenticação.",
+      "complete": "A limpeza da sua conta ativa na Orider e dos dados próprios do serviço foi concluída. O tratamento pelos provedores e a retenção de logs e backups descritos acima seguem separadamente."
     },
     "privacyLink": "Ver Política de Privacidade",
-    "support": "Apple login, conta de convidado ou incapacidade de se inscrever: e-mail o contato de privacidade para solicitar a eliminação da conta. Incluir o método original de login e email da conta, se disponível. Não envie senhas ou tokens de autenticação. Verificação de identidade é necessária, incluindo para contas de convidado; o contato explicará as etapas necessárias.",
-    "sessionUnavailable": "O armazenamento do navegador não está disponível, então o progresso só pode ser verificado enquanto esta tabela permanece aberta. o servidor continua a processar a sua solicitação. se o status não estiver disponível após o recarregamento ou fechamento da tabela, entre em contato com o e-mail acima.",
-    "providerRetention": "O processamento do Google Analytics continua depois que o Google aceita uma solicitação de remoção. Firebase Crashlytics mantém registros de acidentes e identificadores relacionados por 90 dias antes de iniciar a remoção dos sistemas de backup e de modo ao vivo; isso não significa que cada cópia tenha ido no dia 90.",
-    "backupRetention": "Recuperação cópias de objetos excluídos do armazenamento primário são mantidos por 7 dias. Algumas cópias de backup de atividade existentes atualmente não têm expiração automática e requerem limpeza e verificação separadas. Completeção de supressão de conta ativa não significa que cada cópia de backup foi fisicamente excluída.",
-    "providerPolicy": "Política de retenção e eliminação do provedor de Firebase",
-    "providerProcessing": "O Google Analytics aceitou a solicitação de remoção. o processamento do lado do fornecedor continua; a remoção física não foi confirmada.",
-    "ownerLoginRequired": "Esta sessão de login não pode solicitar a eliminação da conta. Verifique com a conta original em vez de uma sessão delegada, de assinatura ou de hóspede. Para uma conta Google existente, verifica novamente e envia. Para as contas Apple ou de hóspede, use o e-mail acima para organizar a verificação de identidade."
+    "support": "Login com Apple, conta de convidado ou não consegue entrar: envie um e-mail ao contato de privacidade para solicitar a exclusão da conta. Informe o método de login original e o e-mail da conta, se houver. Não envie senhas nem tokens de autenticação. A confirmação de identidade é obrigatória, inclusive para contas de convidado; o contato explicará as etapas necessárias.",
+    "sessionUnavailable": "O armazenamento do navegador não está disponível, então o andamento só pode ser verificado enquanto esta aba estiver aberta. O servidor continua processando sua solicitação. Se o status não estiver disponível depois de recarregar ou fechar a aba, entre em contato pelo e-mail acima.",
+    "providerRetention": "O tratamento pelo Google Analytics continua depois que o Google aceita uma solicitação de exclusão. O Firebase Crashlytics retém registros de falhas e identificadores relacionados por 90 dias antes de iniciar a remoção dos sistemas ativos e de backup; isso não significa que todas as cópias desaparecem no 90º dia. As cópias do Firebase Authentication retidas pelo provedor seguem uma política separada. Os logs de erros operacionais e de segurança têm política de expiração de 30 dias.",
+    "backupRetention": "As cópias de recuperação de objetos excluídos do armazenamento principal são mantidas por 7 dias. Alguns backups de atividades existentes atualmente não têm expiração automática e exigem limpeza e verificação separadas. A conclusão da exclusão da conta ativa não significa que todas as cópias de backup foram apagadas fisicamente. Entre em contato com o encarregado de privacidade acima sobre a exclusão das cópias retidas.",
+    "providerPolicy": "Política de retenção e exclusão do provedor Firebase",
+    "providerProcessing": "O Google Analytics aceitou a solicitação de exclusão. O tratamento pelo provedor continua; o apagamento físico não foi confirmado.",
+    "ownerLoginRequired": "Esta sessão de login não pode solicitar a exclusão da conta. Confirme com a conta original, e não com uma sessão delegada, vinculada ao relógio ou de convidado. Para uma conta Google existente, confirme novamente e envie. Para contas Apple ou de convidado, use o e-mail acima para combinar a confirmação de identidade."
   }
 }
