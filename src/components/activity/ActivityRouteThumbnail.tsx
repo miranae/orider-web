@@ -106,6 +106,7 @@ function releaseCaptureSlot(token: symbol) {
 interface ActivityRouteThumbnailProps {
   allowCapture?: boolean;
   captureOnly?: boolean;
+  onPublished?: () => void;
   serverPublishedImage?: boolean;
   activityId: string;
   userId: string;
@@ -201,6 +202,7 @@ export function CanonicalActivityRouteThumbnail({
   allowCapture = true,
   captureOnly = false,
   serverPublishedImage = false,
+  onPublished,
   activityId,
   userId,
   polyline,
@@ -287,6 +289,9 @@ export function CanonicalActivityRouteThumbnail({
       ? `${activityId}.r${revisionState.selectedRevision}` : undefined,
   ) && imageUrl !== failedImageUrl ? imageUrl : null;
   const imageLoaded = !!canonicalImageUrl && loadedImageUrl === canonicalImageUrl;
+  useEffect(() => {
+    if (canonicalImageUrl) onPublished?.();
+  }, [canonicalImageUrl, onPublished]);
   const setImageRef = useCallback((image: HTMLImageElement | null) => {
     imageRef.current = image;
     // 캐시 이미지는 ref가 연결되기 전에 로딩이 끝날 수 있다.

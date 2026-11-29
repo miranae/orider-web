@@ -6,12 +6,15 @@ import type { PublicActivitySessionOptions } from "../../hooks/usePublicActivity
 /** Embedded and web links share the existing activity detail presentation. */
 export default function PublicActivitySurface(props: PublicActivitySessionOptions & { thumbnailOnly?: boolean }) {
   if (props.thumbnailOnly) {
-    return <ActivityPublicAccess {...props}>{({ model }) => {
+    return <ActivityPublicAccess {...props} onReady={ignoreDetailReady}>{({ model }) => {
       const activity = model.activity;
       if (!activity?.thumbnailTrack) return null;
       return <ActivityRouteThumbnail activityId={activity.id} userId={activity.userId}
-        polyline={activity.thumbnailTrack} visibility={activity.visibility} layout="mobile" mobileFullBleed={false} />;
+        polyline={activity.thumbnailTrack} visibility={activity.visibility} layout="mobile" mobileFullBleed={false}
+        onPublished={props.onReady} />;
     }}</ActivityPublicAccess>;
   }
   return <ActivityPage publicAccess={props} />;
 }
+
+function ignoreDetailReady() {}
