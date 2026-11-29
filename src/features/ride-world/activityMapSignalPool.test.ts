@@ -23,7 +23,7 @@ it("운영 설정을 물려받은 스테이지는 운영 월드 활동 지도 �
   }
 });
 
-it("거부된 활동이 섞여도 나머지 활동의 월드 신호를 유지하고, 다시 붙을 때 거부 활동은 빼고 구독한다(g1-web#4249)", async () => {
+it("거부된 활동만 보는 리스너에는 준비를 알리지 않고, 허용되면 알리며, 다시 붙을 때 거부 활동도 다시 확인받는다(g1-web#4249·#4262, #1961)", async () => {
   vi.useFakeTimers();
   const sockets: FakeSocket[] = [];
   class FakeSocket {
@@ -48,16 +48,32 @@ it("거부된 활동이 섞여도 나머지 활동의 월드 신호를 유지하
     expect(sockets[0]!.sent[0]!.activityIds).toEqual(["a1", "a2"]);
     sockets[0]!.onmessage?.(frame({ deniedActivityIds: ["a2"] }));
     expect(mixed).toHaveBeenLastCalledWith(true, false);
+    expect(deniedOnly).toHaveBeenLastCalledWith(false, false);
+    // 나중에 구독한 거부 전용 리스너에도 준비를 알리지 않는다.
+    const lateDenied = vi.fn();
+    const stopLate = subscribeActivityMapSignals(services, user, "ws://world.test/activity-map-signals", ["a2"], lateDenied);
+    expect(lateDenied).not.toHaveBeenCalled();
     mixed.mockClear(); deniedOnly.mockClear();
     sockets[0]!.onmessage?.(frame({ activityId: "a1" }));
     expect(mixed).toHaveBeenCalledWith(true, false);
     expect(deniedOnly).not.toHaveBeenCalled();
-    // 일시 끊김 뒤 다시 붙을 때는 거부된 활동을 빼고 구독한다.
+    // 월드가 다시 허용하면 그 활동의 리스너에 준비와 변경을 알린다.
+    sockets[0]!.onmessage?.(frame({ activityId: "a2", allowedActivityIds: ["a2"] }));
+    expect(deniedOnly).toHaveBeenLastCalledWith(true, false);
+    expect(lateDenied).toHaveBeenLastCalledWith(true, false);
+    // 다시 거부되면 준비 해제로 알린다.
+    sockets[0]!.onmessage?.(frame({ activityId: "a2", deniedActivityIds: ["a2"] }));
+    expect(deniedOnly).toHaveBeenLastCalledWith(false, false);
+    // 일시 끊김 뒤 다시 붙을 때는 거부된 활동도 다시 구독해 월드가 권한을 다시 확인하게 한다.
     sockets[0]!.onclose?.({ code: 1013 });
     await vi.advanceTimersByTimeAsync(1_000);
     expect(sockets).toHaveLength(2);
     sockets[1]!.onopen?.();
-    expect(sockets[1]!.sent[0]!.activityIds).toEqual(["a1"]);
+    expect(sockets[1]!.sent[0]!.activityIds).toEqual(["a1", "a2"]);
+    deniedOnly.mockClear();
+    sockets[1]!.onmessage?.(frame({}));
+    expect(deniedOnly).toHaveBeenLastCalledWith(true, false);
+    stopLate();
     stopMixed(); stopDenied();
   } finally {
     vi.unstubAllGlobals();
@@ -118,7 +134,7 @@ it("4003 으로 닫히면 같은 범위로 재연결하지 않고 한 번만 보
   vi.useRealTimers();
 });
 
-it("거부 목록을 받은 뒤에도 4003 으로 닫히면 재연결하지 않고, 범위가 바뀌면 거부 활동을 뺀 채 다시 붙는다(#1938 + g1-web#4249)", async () => {
+it("거부 목록을 받은 뒤에도 4003 으로 닫히면 재연결하지 않고, 범위가 바뀌면 전체 범위로 다시 붙는다(#1938 + g1-web#4249)", async () => {
   vi.useFakeTimers();
   const sockets: FakeSocket[] = [];
   class FakeSocket {
@@ -141,14 +157,58 @@ it("거부 목록을 받은 뒤에도 4003 으로 닫히면 재연결하지 않�
     sockets[0]!.onclose?.({ code: 4003 });
     await vi.advanceTimersByTimeAsync(60_000);
     expect(sockets).toHaveLength(1);
-    // 범위가 바뀌면 4003 정지가 풀리고, 거부된 b2 는 월드 구독에서 빠진다.
+    // 범위가 바뀌면 4003 정지가 풀리고, 거부됐던 b2 도 월드가 다시 확인하도록 구독한다.
     const stopSecond = subscribeActivityMapSignals(services, user, "ws://world.test/activity-map-signals", ["b3"], vi.fn());
     await vi.advanceTimersByTimeAsync(1_000);
     expect(sockets.length).toBeGreaterThan(1);
     const last = sockets[sockets.length - 1]!;
     last.onopen?.();
-    expect(last.sent[0]!.activityIds).toEqual(["b1", "b3"]);
+    expect(last.sent[0]!.activityIds).toEqual(["b1", "b2", "b3"]);
     stopFirst(); stopSecond();
+  } finally {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});
+
+it("여러 배치 중 한 배치만 4003 으로 닫히면 그 배치만 빼고 나머지는 다시 붙는다(#1961)", async () => {
+  vi.useFakeTimers();
+  const sockets: FakeSocket[] = [];
+  class FakeSocket {
+    onopen?: () => void; onclose?: (event: { code: number }) => void; onerror?: () => void;
+    onmessage?: (event: { data: string }) => void;
+    sent: { activityIds: string[] }[] = [];
+    constructor() { sockets.push(this); }
+    send(data: string) { this.sent.push(JSON.parse(data)); }
+    close() {}
+  }
+  vi.stubGlobal("WebSocket", FakeSocket);
+  try {
+    const user = { uid: "member4", isAnonymous: false, getIdToken: async () => "token" } as unknown as User;
+    const services = { auth: { currentUser: user }, getAppCheckToken: async () => "app-check" } as unknown as FirebaseServices;
+    const ids = Array.from({ length: 150 }, (_, index) => `c${String(index).padStart(3, "0")}`);
+    const all = vi.fn(), tail = vi.fn();
+    const stopAll = subscribeActivityMapSignals(services, user, "ws://world.test/activity-map-signals", ids, all);
+    const stopTail = subscribeActivityMapSignals(services, user, "ws://world.test/activity-map-signals", ids.slice(0, 10), tail);
+    await vi.advanceTimersByTimeAsync(30);
+    expect(sockets).toHaveLength(2);
+    sockets.forEach(socket => socket.onopen?.());
+    const [first, second] = sockets.map(socket => socket.sent[0]!.activityIds);
+    sockets[0]!.onclose?.({ code: 4003 });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(sockets).toHaveLength(3);
+    sockets[2]!.onopen?.();
+    expect(sockets[2]!.sent[0]!.activityIds).toEqual(second);
+    sockets[2]!.onmessage?.({ data: JSON.stringify({ v: 1, type: "activity_map_signal" }) });
+    expect(all).toHaveBeenLastCalledWith(true, false);
+    // 차단된 배치의 활동만 보는 리스너에는 준비를 알리지 않는다.
+    expect(first).toContain("c000");
+    expect(tail).toHaveBeenLastCalledWith(false, false);
+    // 남은 배치도 4003 이면 더 이상 다시 붙지 않는다.
+    sockets[2]!.onclose?.({ code: 4003 });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sockets).toHaveLength(3);
+    stopAll(); stopTail();
   } finally {
     vi.unstubAllGlobals();
     vi.useRealTimers();
