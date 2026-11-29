@@ -1,0 +1,22 @@
+{
+  "loginRequired": "ログインが必要です。",
+  "defaultNickname": "ライダー",
+  "stravaConnected": "Strava連携済み",
+  "edit": "編集",
+  "stats.followers": "フォロワー",
+  "stats.following": "フォロー中",
+  "stats.activities": "アクティビティ",
+  "section.training": "トレーニング",
+  "section.account": "アカウント",
+  "menu.fitness.label": "フィットネス分析",
+  "menu.fitness.sub": "CTL · ATL · TSB · パワーゾーン",
+  "menu.plan.label": "トレーニングプラン",
+  "menu.plan.sub": "週間目標 · プラン作成",
+  "menu.log.label": "トレーニングログ",
+  "menu.log.sub": "月別サマリー · アクティビティ記録",
+  "menu.yearRecap": "年間まとめ",
+  "menu.settings": "設定",
+  "menu.strava": "Strava連携",
+  "menu.manual": "アプリガイド",
+  "menu.logout": "ログアウト"
+}

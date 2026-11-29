@@ -57,7 +57,7 @@ const ELEVATION_FILTER_MAX_M = 3000;
 export default function CoursesPage({ embedded = false }: { embedded?: boolean } = {}) {
   const mapboxToken = getMapboxToken();
   const { t } = useTranslation("course");
-  const { user } = useAuth();
+  const { user, signIn } = useAuth();
   const { firestore, auth, getAppCheckToken } = useFirebaseServices();
   const navigate = useNavigate();
   const location = useLocation();
@@ -285,13 +285,13 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
             </p>
           </div>
           {user ? (
-            <span data-testid="E1-5"><Link data-testid="E1-5-1" to="/course/create" className={`${buttonClass({ variant: 'primary', className: 'whitespace-nowrap' })}`}>
+            <span data-testid="E1-5" className="course-create-head"><Link data-testid="E1-5-1" to="/course/create" className={`${buttonClass({ variant: 'primary', className: 'whitespace-nowrap' })}`}>
               {t("button.create")}
             </Link></span>
           ) : (
-            <Link data-testid="E1-5-2" to="/tools/virtual-power" className={`${buttonClass({ variant: 'secondary', className: 'whitespace-nowrap' })}`}>
-              {t("guest.compareCta")}
-            </Link>
+            <Button data-testid="E1-5-2" variant="secondary" className="whitespace-nowrap" onClick={() => { void signIn(); }}>
+              {t("guest.signInCta")}
+            </Button>
           )}
         </div>
 
@@ -323,6 +323,12 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
 
             />
           </div>
+          {/* 앱 탐색 임베드는 제목·부제가 숨어 「새 코스」가 혼자 한 줄을 차지했다 — 그때만 검색창 같은 줄에 둔다(#1976) */}
+          {user && (
+            <Link data-testid="E1-5-3" to="/course/create" className={buttonClass({ variant: "primary", className: "course-create-inline whitespace-nowrap" })}>
+              {t("button.create")}
+            </Link>
+          )}
           <div className="course-catalog-actions flex" style={{ gap: "var(--space-2)" }}>
             {/* 정렬·범위는 HIG 필터 칩(G2) — 동작 버튼(새 코스·지도 보기)과 모양을 구분한다 */}
             {user && <Chip data-testid="E1-3-7" selectable selected={mineOnly} className="whitespace-nowrap" onClick={() => { const next = new URLSearchParams(searchParams); if (mineOnly) next.delete("mine"); else next.set("mine", "1"); setSearchParams(next); }}>{t("myCourses")}</Chip>}

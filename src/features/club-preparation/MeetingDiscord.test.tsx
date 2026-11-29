@@ -1,3 +1,5 @@
+import { createInstance } from "i18next";
+import { I18nextProvider } from "react-i18next";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +9,7 @@ import { resetRuntimeConfigForTests } from "../../services/runtimeConfig";
 import type { useWorldEvent } from "../ride-world/useWorldEvent";
 const api = vi.hoisted(() => ({signals:[] as (()=>void)[],getClubMeetingDiscord:vi.fn(),openClubMeetingDiscord:vi.fn(),closeClubMeetingDiscord:vi.fn()}));
 const transport = vi.hoisted(() => ({ paths: [] as string[], subscribe: vi.fn<typeof useWorldEvent>() }));
-vi.mock("../ride-world/useWorldEvent",()=>({useWorldEvent:transport.subscribe}));
+vi.mock("../ride-world/useWorldEvent",async original=>({...await original<typeof import("../ride-world/useWorldEvent")>(),useWorldEvent:transport.subscribe}));
 vi.mock("./useClubMeetingsApi",()=>({useClubMeetingsApi:()=>api}));
 vi.mock("../../services/errorLogger",()=>({logClientError:vi.fn()}));
 vi.mock("../../components/LocalizedLink",()=>({LocalizedLink:({to,children,...props}:any)=><a href={to} {...props}>{children}</a>}));
@@ -20,6 +22,21 @@ const show=(extra={})=>render(<MemoryRouter><MeetingDiscord eventId="meeting" gr
 beforeEach(()=>{vi.resetAllMocks();transport.paths=[];api.signals=[];api.getClubMeetingDiscord.mockResolvedValue(view());api.openClubMeetingDiscord.mockResolvedValue(ready);api.closeClubMeetingDiscord.mockResolvedValue(view({state:"closed"}));});
 afterEach(()=>{vi.unstubAllEnvs();resetRuntimeConfigForTests();});
 describe("meeting public Discord voice",()=>{
+ it.each(["ko", "en", "ja", "zh-TW", "pt-BR", "es"])("renders the voice-room controls in %s", async (locale) => {
+  const loaders = import.meta.glob("../../i18n/resources/*/clubMeeting.json", { import: "default" });
+  const load = loaders[`../../i18n/resources/${locale}/clubMeeting.json`];
+  if (!load) throw new Error("Missing club meeting resource");
+  const resources = await load() as { discordRoom: Record<string, string> };
+  const i18n = createInstance();
+  await i18n.init({ lng: locale, ns: ["clubMeeting"], resources: { [locale]: { clubMeeting: resources } } });
+
+  render(
+   <I18nextProvider i18n={i18n}>
+    <MemoryRouter><MeetingDiscord eventId="meeting" groupId="club" uid="host" en={false} /></MemoryRouter>
+   </I18nextProvider>,
+  );
+  expect(await screen.findByRole("button", { name: resources.discordRoom.open_voice_room })).toBeInTheDocument();
+ });
  it("keeps public-room guidance available on demand without replacing close confirmation",async()=>{
   api.getClubMeetingDiscord.mockResolvedValue(ready);show();
   const close=await screen.findByRole("button",{name:"음성 채널 닫기"});
@@ -98,6 +115,17 @@ describe("meeting public Discord voice",()=>{
   act(()=>signal()?.disconnected?.(4003));
   expect(screen.queryByRole("link",{name:"디스코드에서 함께하기"})).toBeNull();
   expect(screen.getByRole("alert")).toBeInTheDocument();
+ });
+ it("subscribes to production World Discord signals and keeps the signal document listener (g1-web#4214)",async()=>{
+  resetRuntimeConfigForTests({firebaseProjectId:"miranae-orider-g1",worldEventViewsEnabled:true,worldAccountSignalsEnabled:true});
+  show();
+  await screen.findByRole("button",{name:"음성 채널 열기"});
+  expect(transport.subscribe.mock.lastCall?.[0]).toBe("meeting");
+  expect(transport.subscribe.mock.lastCall?.[7]).toBe(true);
+  api.getClubMeetingDiscord.mockResolvedValue(ready);
+  await act(async()=>transport.subscribe.mock.lastCall?.[4]?.changed("1"));
+  await screen.findByRole("link",{name:"디스코드에서 함께하기"});
+  expect(transport.paths.filter(path=>path.endsWith("discord_signals/latest"))).toHaveLength(1);
  });
  it("discards an old account's response after the scope changes",async()=>{
   let release!:(value:MeetingDiscordView)=>void;api.getClubMeetingDiscord.mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));

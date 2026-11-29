@@ -47,7 +47,7 @@ export function userSearchErrorKind(error: unknown): UserSearchErrorKind {
   return "failed";
 }
 
-type SearchServices = Pick<FirebaseServices, "auth" | "functions" | "ensureAppCheckReady">;
+type SearchServices = Pick<FirebaseServices, "auth" | "functions" | "ensureAppCheckReady"> & Partial<Pick<FirebaseServices, "isSessionApproved">>;
 
 /**
  * 화면의 `useFirebaseServices()` 를 받아 호출한다 — 임베드(앱 탐색 탭)는 기본 Firebase 를 초기화하지
@@ -56,11 +56,16 @@ type SearchServices = Pick<FirebaseServices, "auth" | "functions" | "ensureAppCh
 export async function searchUsers(query: string, cursor: string | null, services: SearchServices): Promise<SearchUsersResult> {
   try {
     const viewer = services.auth.currentUser;
+    // 임베드에서는 호스트가 세션 승인을 철회할 수 있다 — 승인이 내려간 WebView 는 이전 계정으로 요청하지 않는다.
+    const assertCurrent = () => {
+      if (services.auth.currentUser !== viewer || services.isSessionApproved?.(viewer) === false) throw new Error("account_changed");
+    };
+    assertCurrent();
     await services.ensureAppCheckReady();
-    if (services.auth.currentUser !== viewer) throw new Error("account_changed");
+    assertCurrent();
     const call = httpsCallable<{ query: string; cursor: string | null }, Partial<SearchUsersResult> | null>(services.functions, "searchUsers");
     const { data } = await call({ query, cursor });
-    if (services.auth.currentUser !== viewer) throw new Error("account_changed");
+    assertCurrent();
     return {
       items: Array.isArray(data?.items) ? data.items : [],
       nextCursor: typeof data?.nextCursor === "string" && data.nextCursor ? data.nextCursor : null,

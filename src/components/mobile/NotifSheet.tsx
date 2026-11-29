@@ -5,6 +5,7 @@ import type { Notification } from "@shared/types";
 import { timeAgo } from "../../utils/timeAgo";
 import { useBodyScrollLock } from "../../hooks/useBodyScrollLock";
 import { ICON_SIZE } from "../../theme/tokens/icon";
+import { NotificationDeleteButton } from "../notifications/NotificationInboxStatus";
 
 interface NotifSheetProps {
   open: boolean;
@@ -14,9 +15,10 @@ interface NotifSheetProps {
   notificationFooter?: ReactNode;
   onMarkAllRead: () => void;
   onNotificationClick: (notification: Notification) => void;
+  onNotificationDelete?: (notification: Notification) => void;
 }
 
-export default function NotifSheet({ open, onClose, notifications, onMarkAllRead, onNotificationClick, notificationStatus, notificationFooter }: NotifSheetProps) {
+export default function NotifSheet({ open, onClose, notifications, onMarkAllRead, onNotificationClick, onNotificationDelete, notificationStatus, notificationFooter }: NotifSheetProps) {
   const { t } = useTranslation("common");
   useBodyScrollLock(open);
 
@@ -64,8 +66,15 @@ export default function NotifSheet({ open, onClose, notifications, onMarkAllRead
           </div>
         )}
         {notifications.map((n) => (
-          <button
+          <div
             key={n.id}
+            className="flex items-center"
+            style={{
+              borderBottom: "1px solid var(--line-soft)",
+              background: n.read ? "transparent" : "color-mix(in oklch, var(--lime) 4%, var(--bg-0))",
+            }}
+          >
+          <button
             type="button"
             className="flex items-start gap-2.5"
             onClick={() => {
@@ -73,11 +82,11 @@ export default function NotifSheet({ open, onClose, notifications, onMarkAllRead
               onClose();
             }}
             style={{
-              width: "100%",
+              flex: 1,
+              minWidth: 0,
               padding: "13px 16px",
               border: "none",
-              borderBottom: "1px solid var(--line-soft)",
-              background: n.read ? "transparent" : "color-mix(in oklch, var(--lime) 4%, var(--bg-0))",
+              background: "transparent",
               cursor: "pointer",
               textAlign: "left",
             }}
@@ -97,6 +106,13 @@ export default function NotifSheet({ open, onClose, notifications, onMarkAllRead
               </div>
             </div>
           </button>
+          {/* 모바일 폭에서는 삭제 버튼을 항상 보인다(호버 없음). */}
+          {onNotificationDelete && (
+            <div style={{ paddingRight: "var(--space-2)" }}>
+              <NotificationDeleteButton onDelete={() => onNotificationDelete(n)} />
+            </div>
+          )}
+          </div>
         ))}
         {notificationFooter}
       </div>

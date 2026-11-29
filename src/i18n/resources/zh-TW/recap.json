@@ -1,0 +1,66 @@
+{
+  "title": "年度紀錄",
+  "subtitle": "我的 {{year}} 年活動",
+  "rider": "騎士",
+  "loginRequired": "請登入。",
+  "loading": "載入中…",
+  "loadError": "無法載入年度紀錄，請再試一次。",
+  "selectYear": "選擇年份",
+  "activeDays": "活動 {{count}} 天",
+  "totalCalories": "消耗 {{kcal}} kcal",
+  "monthShort": "{{month}}月",
+  "empty": {
+    "title": "{{year}} 年還沒有活動",
+    "desc": "記錄活動後，年度紀錄就會逐漸填滿。"
+  },
+  "section": {
+    "totals": "全年總計",
+    "consistency": "90 天持續度",
+    "byDiscipline": "依運動項目",
+    "highlights": "最佳成績",
+    "monthly": "每月趨勢",
+    "share": "分享",
+    "runningRecords": "歷來跑步個人紀錄與徽章",
+    "lifetimeRecords": "歷來距離紀錄"
+  },
+  "stat": {
+    "distance": "累計距離",
+    "time": "累計運動時間",
+    "elevation": "總爬升",
+    "activities": "活動總數"
+  },
+  "unit": {
+    "hour": "小時",
+    "count": "次",
+    "day": "天",
+    "week": "週"
+  },
+  "highlight": {
+    "longestDistance": "最長距離",
+    "longestDuration": "最長時間",
+    "biggestClimb": "最大爬升"
+  },
+  "consistency": {
+    "score": "持續度分數",
+    "activeDays": "活動天數",
+    "activeWeeks": "活動週數",
+    "streak": "最長連續",
+    "note": "以最近 {{window}} 天為準。目前已連續活動 {{current}} 天。"
+  },
+  "share": {
+    "desc": "將這一年的紀錄存成社群分享用的卡片。",
+    "square": "分享方形卡片",
+    "story": "儲存限時動態卡片"
+  },
+  "shareTitle": "{{year}} 年度回顧",
+  "shareFooter": "orider.co.kr · Orider",
+  "scope": {
+    "all": "所有運動",
+    "bike": "自行車",
+    "run": "跑步・步行・健行",
+    "swim": "游泳"
+  },
+  "activityCount": "{{count}} 次活動",
+  "activityCount_one": "{{count}} 次活動",
+  "activityCount_other": "{{count}} 次活動"
+}
