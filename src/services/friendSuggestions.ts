@@ -52,21 +52,25 @@ const connected = new WeakSet<object>();
  * 화면은 빈 목록이면 추천 줄을 숨긴다.
  */
 export async function listFriendSuggestions(
-  services: Pick<FirebaseServices, "auth" | "functions" | "ensureAppCheckReady">,
+  services: Pick<FirebaseServices, "auth" | "functions" | "ensureAppCheckReady">
+    & Partial<Pick<FirebaseServices, "isSessionApproved">>,
   limit = 10,
 ): Promise<FriendSuggestion[]> {
   const viewer = services.auth.currentUser;
   if (!viewer || viewer.isAnonymous) return [];
+  // 임베드에서는 호스트가 세션 승인을 철회할 수 있다 — 승인이 내려간 WebView 는 이전 계정으로 요청하지 않는다.
+  const isCurrent = () => services.auth.currentUser === viewer && services.isSessionApproved?.(viewer) !== false;
+  if (!isCurrent()) return [];
   try {
     await services.ensureAppCheckReady();
-    if (services.auth.currentUser !== viewer) return [];
+    if (!isCurrent()) return [];
     const functions = isFunctionsGatewayRuntime(getRuntimeConfig()) ? services.functions : getFunctions(services.functions.app, "asia-northeast3");
     if (isEmulatorRuntime() && !connected.has(functions)) {
       connectFunctionsEmulator(functions, "localhost", Number(import.meta.env.VITE_FUNCTIONS_EMULATOR_PORT || 5001));
       connected.add(functions);
     }
     const { data } = await httpsCallable<{ limit: number }, unknown>(functions, "listFriendSuggestions", { timeout: 10000 })({ limit });
-    if (services.auth.currentUser !== viewer) return [];
+    if (!isCurrent()) return [];
     return parseFriendSuggestions(data);
   } catch (error) {
     const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code?: unknown }).code ?? "") : "";
