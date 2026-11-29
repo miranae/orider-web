@@ -60,6 +60,20 @@ describe("listFriendSuggestions", () => {
     expect(call).toHaveBeenCalledWith({ limit: 8 });
   });
 
+  it("does not call the server when the embedded session is rejected while waiting for App Check", async () => {
+    let approved = true;
+    const svc = { ...services(), isSessionApproved: () => approved };
+    svc.ensureAppCheckReady = vi.fn(async () => { approved = false; });
+    expect(await listFriendSuggestions(svc)).toEqual([]);
+    expect(callable).not.toHaveBeenCalled();
+  });
+
+  it("drops the response when the session is rejected during the request", async () => {
+    let approved = true;
+    callable.mockReturnValue(vi.fn(async () => { approved = false; return { data: { items: [item()] } }; }) as never);
+    expect(await listFriendSuggestions({ ...services(), isSessionApproved: () => approved })).toEqual([]);
+  });
+
   it.each(["functions/not-found", "functions/internal", "functions/permission-denied"])("treats %s as an empty list", async code => {
     callable.mockReturnValue(vi.fn(async () => { throw Object.assign(new Error(code), { code }); }) as never);
     expect(await listFriendSuggestions(services())).toEqual([]);

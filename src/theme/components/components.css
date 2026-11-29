@@ -115,6 +115,8 @@
 @keyframes ds-spin { to { transform: rotate(360deg); } }
 /* 작은 버튼의 모양은 두고 조작 높이만 44 — 휴대폰 목록 머리·행의 주 동작(touchHeight). */
 .ds-btn--touch-height { min-height: var(--dim-button-height); }
+/* 원형으로 떠 있는 버튼 — 모양·그림자만 소유, 위치(fixed 등)는 기능 CSS(floating). */
+.ds-btn.ds-btn--floating { border-radius: 50%; box-shadow: var(--shadow-lg); }
 /* 단독 진행 표시(Spinner) — 버튼 스피너와 같은 모양, 색은 currentColor */
 .ds-spinner {
   display: inline-block; flex-shrink: 0;

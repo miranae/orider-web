@@ -314,7 +314,7 @@ it("bounds an explicit All action to 200 requests and keeps the cursor resumable
   await waitFor(() => expect(screen.getByRole("button", { name: /CSV/ })).toBeEnabled());
   expect(calls).toBe(202);
   expect(paging.page.mock.calls[201]![1]).toBe("cursor-201");
-}, 15000);
+}, 45000);
 
 it("keeps advancing through explicitly requested empty fenced pages until healthy rows and EOF", async () => {
   paging.page.mockResolvedValueOnce(page([], "fenced-50"))

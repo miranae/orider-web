@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getMapboxToken, MAP_STYLE, DEFAULT_VIEW, applyKoreaCyclingStyle } from "../../utils/mapbox";
 import { decodePolyline } from "../../utils/polyline";
+import { resolveMapboxColor } from "../../utils/cssColor";
 
 export interface LocationData {
   rideKind?: "outdoor" | "virtual";
@@ -364,6 +365,16 @@ export default function EventMap({
     [coursePolylines, courseLatlngs]
   );
   const hasCourse = coursePolylines.length > 0 || courseLatlngs.length > 0;
+  // Mapbox paint 는 CSS 변수를 해석하지 못하므로 계산된 색으로 넘기고, 테마 전환 때 다시 계산한다.
+  const [themeTick, setThemeTick] = useState(0);
+  useEffect(() => {
+    const onTheme = () => setThemeTick((n) => n + 1);
+    // 라이트/다크(data-theme)와 테마 팔레트 전환(루트 style 변수) 모두 루트 속성 변경으로 드러난다.
+    const observer = new MutationObserver(onTheme);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style", "class"] });
+    return () => observer.disconnect();
+  }, []);
+  const routeCasingColor = useMemo(() => resolveMapboxColor("var(--primary-fg)"), [themeTick]);
 
   const handleMarkerClick = useCallback(
     (loc: LocationData) => {
@@ -416,7 +427,7 @@ export default function EventMap({
             id="event-course-route-casing"
             type="line"
             paint={{
-              "line-color": "var(--primary-fg)",
+              "line-color": routeCasingColor,
               "line-width": 7,
               "line-opacity": 0.85,
             }}
