@@ -78,10 +78,12 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true) {
     const worldEndpoint = activityMapWorldEndpoint(services.firestore?.app?.options?.projectId, sdkUser);
     // 월드 신호가 붙어도 Firestore 신호는 계속 듣는다(g1-web#4214). Redis 전용 쓰기에서도 발행 실패 시 서버가 문서에 대신 쓴다.
     const stopWorld = worldEndpoint
-      ? subscribeActivityMapSignals(services, sdkUser, worldEndpoint, ids, (ready, failed) => {
+      ? subscribeActivityMapSignals(services, sdkUser, worldEndpoint, ids, (ready, failed, denied) => {
           // 처음 붙을 때는 Firestore 로 받은 지도를 유지한 채 다시 조회한다. 붙은 뒤의 변경·끊김은 지도를 비우고 다시 조회한다
           // (끊긴 동안은 계속 듣는 Firestore 신호가 이어 받는다).
-          const wasActive = worldActive;
+          // 월드가 이 활동들을 모두 거부하면(접근 철회 등) 한 번도 활성화된 적이 없어도 Firestore 로 받은 지도를 비우고
+          // 다시 조회해 권한을 확인한다 — Redis 정상 경로에서는 Firestore 신호가 오지 않을 수 있다(#1961).
+          const wasActive = worldActive || Boolean(denied);
           if (wasActive) {
             signalEpoch++;
             clearTimeout(retryTimer);

@@ -48,7 +48,8 @@ it("거부된 활동만 보는 리스너에는 준비를 알리지 않고, 허�
     expect(sockets[0]!.sent[0]!.activityIds).toEqual(["a1", "a2"]);
     sockets[0]!.onmessage?.(frame({ deniedActivityIds: ["a2"] }));
     expect(mixed).toHaveBeenLastCalledWith(true, false);
-    expect(deniedOnly).toHaveBeenLastCalledWith(false, false);
+    // 거부 전용 리스너는 준비 대신 거부를 받아 이미 받은 지도의 권한을 다시 확인한다(#1961).
+    expect(deniedOnly).toHaveBeenLastCalledWith(false, false, true);
     // 나중에 구독한 거부 전용 리스너에도 준비를 알리지 않는다.
     const lateDenied = vi.fn();
     const stopLate = subscribeActivityMapSignals(services, user, "ws://world.test/activity-map-signals", ["a2"], lateDenied);
@@ -63,7 +64,7 @@ it("거부된 활동만 보는 리스너에는 준비를 알리지 않고, 허�
     expect(lateDenied).toHaveBeenLastCalledWith(true, false);
     // 다시 거부되면 준비 해제로 알린다.
     sockets[0]!.onmessage?.(frame({ activityId: "a2", deniedActivityIds: ["a2"] }));
-    expect(deniedOnly).toHaveBeenLastCalledWith(false, false);
+    expect(deniedOnly).toHaveBeenLastCalledWith(false, false, true);
     // 일시 끊김 뒤 다시 붙을 때는 거부된 활동도 다시 구독해 월드가 권한을 다시 확인하게 한다.
     sockets[0]!.onclose?.({ code: 1013 });
     await vi.advanceTimersByTimeAsync(1_000);
@@ -203,7 +204,7 @@ it("여러 배치 중 한 배치만 4003 으로 닫히면 그 배치만 빼고 �
     expect(all).toHaveBeenLastCalledWith(true, false);
     // 차단된 배치의 활동만 보는 리스너에는 준비를 알리지 않는다.
     expect(first).toContain("c000");
-    expect(tail).toHaveBeenLastCalledWith(false, false);
+    expect(tail).toHaveBeenLastCalledWith(false, false, true);
     // 남은 배치도 4003 이면 더 이상 다시 붙지 않는다.
     sockets[2]!.onclose?.({ code: 4003 });
     await vi.advanceTimersByTimeAsync(60_000);

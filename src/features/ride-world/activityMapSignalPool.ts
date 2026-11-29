@@ -26,7 +26,8 @@ export function activityMapWorldEndpoint(projectId: string | undefined, user: Us
   }
 }
 
-type Listener = (ready: boolean, failed: boolean) => void;
+/** denied: 월드는 붙었지만 이 리스너의 활동을 모두 거부했다 — 이미 받은 지도는 Firestore 로 권한을 다시 확인해야 한다. */
+type Listener = (ready: boolean, failed: boolean, denied?: boolean) => void;
 type Pool = ReturnType<typeof createPool>;
 const pools = new WeakMap<FirebaseServices, Map<User | null, Pool>>();
 
@@ -65,7 +66,10 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
   const covered = (ids: Iterable<string>) => [...ids].some(id => subscribed.includes(id) && !denied.has(id) && !blocked.has(id));
   function notify(ready: boolean, failed: boolean, activityIds?: string[]) {
     for (const [listener, ids] of listeners) {
-      if (!activityIds || activityIds.some(id => ids.has(id))) listener(ready && covered(ids), failed);
+      if (!activityIds || activityIds.some(id => ids.has(id))) {
+        if (ready && !covered(ids)) listener(false, failed, true);
+        else listener(ready, failed);
+      }
     }
   }
   function disconnect() {
