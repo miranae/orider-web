@@ -1,0 +1,780 @@
+{
+  "header": {
+    "greetingPrefix": "Hola, ",
+    "greetingSuffix": ".",
+    "subtitleSuffix": " en los últimos 7 días.",
+    "runSubtitleSuffix": " de carrera, caminata y senderismo en los últimos 7 días.",
+    "runCountUnit": " actividades",
+    "subtitleRecent": "Registraste ",
+    "defaultName": "Ciclista",
+    "slogan": "Ride Your Time.",
+    "sloganTagline": "",
+    "anonSubtitle": "Reúne de forma segura tus registros de actividad dispersos y conviértelos en carga de entrenamiento, rutas, segmentos y entrenamiento con IA.",
+    "anonCta": "Empezar",
+    "signingIn": "Iniciando sesión…",
+    "signInFailed": "No se pudo iniciar sesión. Inténtalo de nuevo."
+  },
+  "kpi": {
+    "weekGroup": "Últimos 7 días",
+    "runWeekGroup": "Mis carreras, caminatas y rutas de senderismo · últimos 7 días",
+    "trainingGroup": "Estado de entrenamiento",
+    "weekDistance": "Distancia recorrida",
+    "activities": "Número de actividades",
+    "rides": "Número de salidas",
+    "runs": "Número de actividades",
+    "runUnavailable": "Las estadísticas de carrera, caminata y senderismo no están disponibles",
+    "movingTime": "Tiempo de actividad",
+    "elevation": "Desnivel positivo",
+    "fitness": "Forma física",
+    "fitnessBuild": "Listo para aumentar el entrenamiento",
+    "fitnessMaintain": "Mantener",
+    "fitnessRecovery": "Recupera primero",
+    "subRecent7d": "Últimos 7 días",
+    "subAtl": "ATL {{value}}",
+    "subInsufficient": "Datos insuficientes",
+    "thresholdRunLabel": "Ritmo umbral",
+    "thresholdRunSub": "Ritmo umbral de carrera",
+    "thresholdRunUnit": "/km",
+    "thresholdSwimLabel": "CSS",
+    "thresholdSwimSub": "Velocidad de natación crítica",
+    "thresholdSwimUnit": "/100m",
+    "thresholdBikeLabel": "FTP",
+    "thresholdBikeSub": "Potencia umbral funcional",
+    "thresholdBikeUnit": "W"
+  },
+  "feed": {
+    "subscriptionsUnavailable": "Las suscripciones se están preparando. Por ahora, usa otro ámbito de actividades.",
+    "title": "Actividades recientes",
+    "countTooltip": "Todas las actividades públicas + tus propias actividades",
+    "feedScope": "· Feed completo",
+    "countSuffix": "{{value}}",
+    "filter": {
+      "label": "Visibilidad",
+      "all": "Todos",
+      "friends": "Amigos",
+      "self": "Mías"
+    },
+    "search": {
+      "placeholder": "Buscar actividades...",
+      "submit": "Buscar",
+      "reset": "Borrar búsqueda",
+      "clearFilters": "Borrar filtros",
+      "morePossibleTitle": "Puede haber más resultados",
+      "morePossibleDescription": "Carga más actividades para seguir buscando.",
+      "resultsCount": "{{count}} resultados",
+      "resultsCount_one": "{{count}} resultado",
+      "resultsCount_other": "{{count}} resultados",
+      "emptyTitle": "No se han encontrado resultados",
+      "emptyDescription": "Prueba con otra palabra clave u otro rango de fechas.",
+      "resetScopeDates": "Restablecer ámbito y fechas"
+    },
+    "datePreset": {
+      "label": "Rango de fechas",
+      "all": "Todos",
+      "7d": "7 d",
+      "30d": "30 d",
+      "90d": "90 d",
+      "year": "Año"
+    },
+    "loadMore": "Cargar más",
+    "loading": "Cargando actividades…",
+    "empty": {
+      "title": "Aún no hay actividades",
+      "description": "Conecta Strava o sube una actividad para empezar.",
+      "ctaConnectStrava": "Conectar Strava"
+    },
+    "noMatches": {
+      "title": "No hay actividades que coincidan",
+      "description": "Prueba con otro filtro u otro rango de fechas."
+    },
+    "error": {
+      "title": "No se pudieron cargar las actividades",
+      "description": "Revisa tu conexión e inténtalo de nuevo. Esto no significa que no haya actividades.",
+      "retry": "Reintentar"
+    },
+    "partialError": {
+      "title": "No se pudieron cargar más actividades",
+      "description": "Solo se cargó parte de la lista de actividades. Vuelve a cargar la lista completa para intentarlo de nuevo.",
+      "retry": "Recargar lista"
+    }
+  },
+  "yearRecap": {
+    "eyebrow": "Temporada de diciembre",
+    "title": "Repasa tu año sobre la bici",
+    "desc": "Resume distancia, tiempo, desnivel, constancia de 90 días y tendencias mensuales en una tarjeta para compartir.",
+    "cta": "Ver resumen"
+  },
+  "streak": {
+    "allEyebrow": "Rutina de actividad en todos los deportes",
+    "allTitle": "Racha de {{count}} semanas con actividad",
+    "allMaintained": "{{count}} día(s) con actividad esta semana · racha mantenida",
+    "allNeedOne": "Falta 1 día activo esta semana · una actividad el fin de semana la mantiene",
+    "eyebrow": "Rutina de salidas",
+    "title": "Racha de {{count}} semanas",
+    "maintained": "{{count}} salida(s) esta semana · racha mantenida",
+    "needOne": "Falta 1 salida esta semana · una salida el fin de semana la mantiene",
+    "score": "Constancia de 90 días"
+  },
+  "sidebar": {
+    "runWeekly": {
+      "title": "Carreras, caminatas y senderismo semanales",
+      "sub": "Últimas 8 semanas · mi distancia recorrida",
+      "value": "{{count}} actividades · {{distance}}"
+    },
+    "runMonth": {
+      "title": "Distancia de {{monthName}}",
+      "sub": "Mis carreras, caminatas y rutas de senderismo",
+      "plan": "Ver plan de carrera"
+    },
+    "weeklyTss": {
+      "title": "Carga de entrenamiento semanal",
+      "sub": "Últimas 12 semanas",
+      "barTooltip": "{{week}}: {{tss}} TSS",
+      "barTooltipUnknown": "{{week}}: sin datos",
+      "avgPerWeek": "Media / semana",
+      "peakWeek": "Semana pico",
+      "trend": "Tendencia",
+      "trendUp": "↑ Subiendo",
+      "trendDown": "↓ Bajando",
+      "distanceTitle": "Distancia semanal",
+      "partial": "Registros parciales",
+      "thisWeek": "Esta semana",
+      "scope": {
+        "allSupported": "Todos los deportes",
+        "bike": "Ciclismo",
+        "run": "Carrera",
+        "swim": "Natación"
+      },
+      "distanceRow": "Distancia recorrida (km)",
+      "loadRow": "Carga (TSS)",
+      "summary": "Resumen de distancia y carga de entrenamiento semanales",
+      "metric": "Métrica",
+      "summaryHelpTitle": "Training Stress Score (TSS)",
+      "summaryHelp": "Puntuación de carga de entrenamiento que combina duración e intensidad. Media: {{count}} semanas conocidas. ≈ incluye estimaciones · + subtotal de registros conocidos · — desconocido",
+      "distanceHelpTitle": "Resumen de distancia",
+      "distanceHelp": "La media cubre las últimas 12 semanas. + es un subtotal de registros conocidos; — es desconocido. La media y el pico se ocultan cuando los registros están incompletos."
+    },
+    "monthlyGoal": {
+      "title": "Objetivo de {{month}}",
+      "subPrefix": "Objetivo ",
+      "setupTitle": "Definir objetivo mensual",
+      "setupHint": "Se genera automáticamente al crear un plan de entrenamiento",
+      "remainingPrefix": "",
+      "remainingSuffix": " por recorrer · quedan {{days}} días"
+    },
+    "fitness": {
+      "title": "Resumen de forma física",
+      "sub": "Basado en CTL",
+      "insufficient": "Datos insuficientes",
+      "ctl": "Forma física (CTL)",
+      "atl": "Fatiga (ATL)",
+      "tsb": "Estado de forma (TSB)",
+      "ctlHint": "Carga de 42 días",
+      "atlHint": "Fatiga de 7 días",
+      "tsbHint": "estado de forma",
+      "recommend": "Recomendación",
+      "recoMaintain": "Mantener la resistencia",
+      "recoRecovery": "Se recomienda recuperar",
+      "recoModerate": "Entrenamiento moderado"
+    },
+    "community": {
+      "title": "Comunidad ciclista coreana"
+    },
+    "app": {
+      "manualWebTitle": "Guía de usuario web",
+      "manualWebDesc": "Análisis · Datos · Grupos y eventos",
+      "storeIos": "App Store",
+      "storeAos": "Google Play",
+      "manualIos": "Guía de iOS",
+      "manualAos": "Guía Android"
+    }
+  },
+  "home": {
+    "hero": {
+      "title": "Mantén a salvo los registros de los ciclistas coreanos",
+      "descLoggedIn": "Conecta Strava para importar tus salidas automáticamente.",
+      "descAnon": "Guarda tus salidas en Orider y únete a la comunidad ciclista coreana.",
+      "statsActivities": "actividades",
+      "statsSegments": "segmentos",
+      "statsCourses": "rutas",
+      "statsKm": "km",
+      "ctaStart": "Empezar",
+      "ctaStrava": "Conectar Strava"
+    },
+    "feed": {
+      "titleMine": "Feed de actividades",
+      "titlePublic": "Actividades públicas recientes",
+      "countSuffix": "{{count}}",
+      "searchResults": "{{count}} resultados",
+      "searchPlaceholder": "Buscar actividades... (Enter)",
+      "searchSubmit": "Buscar",
+      "searchClearTitle": "Borrar búsqueda",
+      "searchEmptyMessage": "No hay actividades que coincidan.",
+      "searchReset": "Borrar búsqueda",
+      "loadMoreRemaining": "Cargar más (quedan {{remaining}})",
+      "loadMore": "Cargar más",
+      "loadingMore": "Cargando más actividades…",
+      "filterAll": "Todos",
+      "filterFriends": "Amigos",
+      "filterMe": "Mías",
+      "filterCaption": "Filtrar resultados",
+      "emptyTitle": "Aún no hay actividades",
+      "emptyConnectStrava": "Conecta Strava para importar actividades →",
+      "emptyPublic": "Aún no hay actividades públicas."
+    },
+    "datePreset": {
+      "all": "Todos",
+      "7d": "Últimos 7 días",
+      "30d": "Últimos 30 días",
+      "90d": "Últimos 90 días",
+      "year": "Este año"
+    },
+    "communities": {
+      "lara": "WE ARE GREATER THAN I",
+      "jachulsa": "Comunidad de ciclistas urbanos",
+      "dossa": "Salón de bicis de carretera",
+      "clien": "Foro de ciclismo de Clien",
+      "bikesell": "Mercado de bicicletas",
+      "thebike": "Revista de ciclismo"
+    },
+    "sidebarMy": {
+      "stravaConnected": "Strava conectado",
+      "weekSummary": "Esta semana",
+      "rides": "Salidas",
+      "ridesUnit": "{{count}}",
+      "distance": "Distancia",
+      "time": "Tiempo",
+      "elev": "Desnivel",
+      "weeklyDistance": "Distancia semanal (últimas 12 semanas)"
+    },
+    "sidebarAnon": {
+      "welcome": "Bienvenido a Orider",
+      "welcomeDesc": "Inicia sesión y conecta Strava para gestionar tus salidas.",
+      "signInGoogle": "Iniciar sesión"
+    }
+  },
+  "mobileFeed": {
+    "inlineFilters": {
+      "scopeAll": "Público: Todo",
+      "scopeFriends": "Público: Amigos",
+      "scopeSelf": "Público: Yo",
+      "dateAll": "Periodo: Todo",
+      "date7d": "Periodo: 7 d",
+      "date30d": "Periodo: 30 d",
+      "date90d": "Periodo: 90 d",
+      "sport": {
+        "all": "Deporte: Todos",
+        "bike": "Deporte: Ciclismo",
+        "run": "Deporte: Carrera",
+        "swim": "Deporte: Natación"
+      }
+    },
+    "searchLabel": "Buscar",
+    "sportLabel": "Deporte",
+    "scopeSelf": "Yo",
+    "date7d": "7 d",
+    "date30d": "30 d",
+    "date90d": "90 d",
+    "searchContext": "Búsqueda: {{query}}",
+    "occurred": {
+      "today": "Hoy a las {{time}}",
+      "yesterday": "Ayer a las {{time}}",
+      "unknown": "Hora de la actividad no disponible"
+    },
+    "homeTitle": "Inicio",
+    "feedTitle": "Feed de actividades",
+    "publicTitle": "Actividades públicas",
+    "publicDescription": "Explora las actividades de otros ciclistas. Inicia sesión para ver también tus propios registros.",
+    "runSummary": {
+      "count": "Número de actividades",
+      "distance": "Distancia recorrida",
+      "time": "Tiempo de actividad",
+      "elevation": "Desnivel positivo"
+    },
+    "defaultRider": "Ciclista",
+    "defaultActivity": "Salida",
+    "statDistance": "Distancia recorrida",
+    "statTime": "Tiempo en movimiento",
+    "statElev": "Desnivel",
+    "statSpeed": "Velocidad media",
+    "weekSummary": "Esta semana",
+    "streakWeeks": "Racha de {{count}} semanas",
+    "routineScore": "Puntuación de 90 días: {{score}}",
+    "filterToggle": "Filtros",
+    "sportFilterLabel": "Filtro de deporte de actividades",
+    "viewAll": "Ver todos",
+    "loading": "Cargando…",
+    "loadingMore": "Cargando…",
+    "loadMore": "Cargar más",
+    "emptyTitle": "Aún no hay actividades",
+    "emptyDesc": "Conecta Strava o registra una salida para empezar.",
+    "dataWarningBadge": "⚠ Datos anómalos",
+    "dataWarningTooltip": "Algunas métricas pueden ser poco realistas por ruido del GPS o por una actividad muy corta.",
+    "viewProfile": "Ver mi perfil",
+    "statElapsedTime": "Tiempo transcurrido"
+  },
+  "weeklySummary": {
+    "title": "Esta semana",
+    "load": "Carga",
+    "activities": "Actividades",
+    "activitiesCount": "{{count}}",
+    "activitiesPrev": "Semana pasada: {{count}}",
+    "time": "Tiempo",
+    "distance": "Distancia",
+    "vsLastWeek": "vs. semana pasada {{delta}}",
+    "newThisWeek": "Nueva",
+    "viewAll": "Ver todos",
+    "weeklyDistanceKm": "Distancia semanal (km)",
+    "ridesUnit": "",
+    "durationHourMin": "{{h}} h {{m}} min",
+    "durationMin": "{{m}} min",
+    "dateMonthDay": "{{day}}/{{month}}"
+  },
+  "fitnessSummary": {
+    "ctl": "Forma física (CTL)",
+    "atl": "Fatiga (ATL)",
+    "tsb": "Estado de forma (TSB)",
+    "status": "Estado",
+    "vsWeekAgo": "vs. hace 7 días {{delta}}",
+    "tsbOptimal": "TSB -10~+5 = óptimo",
+    "statusWellRested": "Muy descansado",
+    "statusRecovered": "Recuperado",
+    "statusOptimal": "Forma óptima",
+    "statusFatigued": "Fatiga acumulada",
+    "statusOverreaching": "Riesgo de sobrecarga"
+  },
+  "charts": {
+    "fitness": {
+      "noData": "Aún no hay datos para mostrar",
+      "today": "Hoy",
+      "goalDay": "Día del objetivo",
+      "forecast": "Previsión",
+      "legendFitness": "Forma física",
+      "legendFatigue": "Fatiga",
+      "legendForm": "Recuperación",
+      "projectionNote": "si se sigue el plan al 100 %",
+      "activityMarkers": "{{count}} marcadores de actividad.",
+      "selectedActivityMarker": "Actividad seleccionada: {{label}}."
+    },
+    "powerCurve": {
+      "noData": "Aún no hay datos de potencia",
+      "noDataProgression": "Aún no hay actividades con datos de potencia",
+      "emptyTitle": "La curva de potencia aún no está lista",
+      "emptyDescription": "Cuando las actividades incluyan datos de potenciómetro o de potencia virtual, aquí aparecerá la potencia media máxima de 5 segundos a 60 minutos.",
+      "datasetLabel": "Potencia media máxima",
+      "peakPower": "Pico {{power}}W (1 s)",
+      "unitSec": "{{n}} s",
+      "unitMin": "{{n}} min",
+      "unitHour": "{{n}} h"
+    },
+    "weeklyChart": {
+      "recordsCount": "Registros guardados: {{count}}",
+      "tssValue": "TSS {{value}}",
+      "tssUnknown": "TSS desconocido",
+      "tssPartial": "Suma parcial de las cargas disponibles · {{count}} actividades desconocidas",
+      "tssEstimated": "Incluye estimaciones",
+      "distance": "Distancia (km)",
+      "time": "Tiempo (h)",
+      "elevation": "Desnivel (m)",
+      "title": "Actividad mensual"
+    },
+    "dailyLoad": {
+      "datasetLabel": "Carga diaria",
+      "tooltipLabel": "Carga {{value}}"
+    },
+    "zoneDistribution": {
+      "dominant": "Principal: Z{{zone}} {{name}} ({{pct}} %)",
+      "emptyTitle": "No hay suficientes datos para la distribución por zonas",
+      "emptyDescription": "Cuando se registren datos de frecuencia cardiaca, potencia o ritmo durante buena parte de la actividad, aquí aparecerá el tiempo en cada zona de intensidad."
+    },
+    "criticalPace": {
+      "half": "Media"
+    },
+    "speedCurve": {
+      "datasetLabel": "Mejor velocidad media",
+      "peakSpeed": "Pico {{speed}}km/h (5 s)"
+    }
+  },
+  "leaderboard": {
+    "colRank": "Pos.",
+    "colRider": "Ciclista",
+    "colTime": "Tiempo",
+    "colSpeed": "Velocidad",
+    "colHr": "FC",
+    "colPower": "Potencia",
+    "colDate": "Fecha"
+  },
+  "mobileFitness": {
+    "title": "Forma física",
+    "currentStatusTitle": "Estado actual",
+    "decision": {
+      "signedOut": "Inicia sesión para ver el plan de hoy",
+      "unavailable": "El plan de hoy no está disponible",
+      "healthStop": "Revisa primero el motivo para dejar de entrenar",
+      "viewDetails": "Ver la decisión y la acción de hoy",
+      "viewSafetyDetails": "Revisar el motivo de la pausa"
+    },
+    "analysisNeedsSport": "Elige ciclismo o carrera para ver el análisis",
+    "tabOverview": "Resumen",
+    "tabZones": "Zonas de potencia",
+    "tabAnalysis": "Análisis",
+    "thresholdMissingRun": "Tu ritmo umbral de carrera no está configurado. Aparecerá cuando lo configures.",
+    "thresholdMissingSwim": "Tu velocidad crítica de nado (CSS) no está configurada. Aparecerá cuando la configures.",
+    "hrZonesMissing": "Aún no hay distribución de zonas de frecuencia cardiaca guardada. Aparecerá cuando haya datos de zonas medidos.",
+    "tabZonesBike": "Zonas de potencia",
+    "tabZonesRun": "Análisis de carrera",
+    "tabZonesSwim": "Natación",
+    "metricCtl": "CTL (forma física)",
+    "metricAtl": "ATL (fatiga)",
+    "metricTsb": "TSB (estado de forma)",
+    "ftpBasis": "Basado en la mejor potencia de 90 días",
+    "zoneDist": "Distribución por zonas de potencia (últimas 4 semanas)",
+    "zoneDefTitle": "Definiciones de zonas",
+    "kpiCtlLabel": "Carga a largo plazo CTL",
+    "kpiAtlLabel": "Carga a corto plazo ATL",
+    "kpiTsbLabel": "Balance de carga TSB",
+    "tsbMeaning": {
+      "fatigueHigher": "La fatiga supera a la forma física",
+      "fitnessHigher": "La forma física supera a la fatiga",
+      "balanced": "La forma física y la fatiga están equilibradas",
+      "noData": "Aún no hay suficientes datos"
+    },
+    "vo2maxDesc": "Estimado",
+    "vo2maxNoFtp": "Se necesitan FTP y peso",
+    "tsbOverRested": "Demasiado descansado",
+    "tsbOptimalForm": "Forma óptima",
+    "tsbTrainingOk": "Carga de entrenamiento adecuada",
+    "tsbFatigue": "Fatiga acumulándose",
+    "tsbOverload": "Sobrecarga",
+    "pmcTitle": "Tendencia PMC · {{n}} días",
+    "pmcSub": "CTL forma física · ATL fatiga · TSB estado de forma",
+    "pmcByDiscipline": {
+      "tri": {
+        "title": "Tendencia de forma física combinada · {{n}} días",
+        "sub": "Carga de entrenamiento combinada de todos los deportes",
+        "ctlLabel": "CTL total"
+      },
+      "bike": {
+        "title": "Tendencia de forma en ciclismo · {{n}} días",
+        "sub": "Calculado solo con la carga de las actividades de ciclismo",
+        "ctlLabel": "CTL de ciclismo"
+      },
+      "run": {
+        "title": "Tendencia de forma en carrera · {{n}} días",
+        "sub": "Calculado solo con la carga de las actividades de carrera",
+        "ctlLabel": "CTL de carrera"
+      },
+      "swim": {
+        "title": "Tendencia de forma en natación · {{n}} días",
+        "sub": "Calculado solo con la carga de las actividades de natación",
+        "ctlLabel": "CTL de natación"
+      }
+    },
+    "weeklyLoadTitle": "Carga semanal · últimas 4 semanas",
+    "weeklyLoadSub": "Esta semana {{thisWeek}} · media {{avg}} · {{restDays}} días de descanso",
+    "zonePowerTitle": "Distribución por zonas de potencia · últimas 4 semanas",
+    "zoneHrTitle": "Distribución por zonas de FC · últimas 4 semanas",
+    "zoneSourcePower": "Basado en el flujo de potencia",
+    "zoneSourceHrBike": "Estimación por FC (Z1–Z5 de FC asignadas a zonas de potencia; Z6–Z7 no se pueden separar). Solo incluye actividades con datos de zonas completos.",
+    "zoneSourceHrRun": "Basado en el flujo de FC. Solo incluye actividades con datos de zonas completos.",
+    "zoneSourceNone": "Sin datos de flujo: se completará al sincronizar una salida",
+    "powerCurveTitle": "Curva de potencia · últimos 28 días",
+    "powerCurveSub": "Pico {{maxW}} W · 5 s–60 min",
+    "zoneDefsSectionTitle": "Definiciones de zonas",
+    "analysisInsufficient": "Aún no hay suficientes datos para analizar.",
+    "trendTitle": "Tendencia de forma física",
+    "trendLoading": "Cargando tu tendencia de forma física…",
+    "trendError": "No se pudo cargar tu tendencia de forma física. El resto de la información sigue disponible.",
+    "derivedLoading": "Cargando análisis detallado…",
+    "derivedError": "No se pudo cargar el análisis detallado.",
+    "pmcNoData": "No hay suficientes datos: se necesitan al menos 2 días",
+    "pmcLabelToday": " · Hoy",
+    "pmcLabelForecast": " · Previsión",
+    "weeklyTssThisWeek": "Esta semana",
+    "coreStatusTitle": "FTP activo · nivel en ciclismo",
+    "integrated": {
+      "cardAria": "Estado de entrenamiento multideporte combinado y enfoque de carga de 28 días",
+      "eyebrow": "Resumen de entrenamiento combinado",
+      "title": "Estado multideporte combinado",
+      "coverageChip": "{{pct}} % clasificado · {{confidence}}",
+      "ctlLabel": "CTL · forma física combinada",
+      "ctlHint": "Carga de entrenamiento a largo plazo",
+      "atlLabel": "ATL · fatiga",
+      "atlHint": "Carga de entrenamiento a corto plazo",
+      "tsbLabel": "TSB · estado de forma",
+      "tsbHint": "Forma física menos fatiga",
+      "conditionSource": "Modelo combinado que agrega las cargas de cada disciplina",
+      "authoritativeSource": "CTL · ATL · TSB combinados calculados por el servidor para ciclismo, carrera y natación",
+      "detailsToggle": "Notas de cálculo e interpretación",
+      "contributionTitle": "Aporte actual a la forma física",
+      "contributionBasis": "Los aportes actuales al CTL describen la carga de entrenamiento acumulada por deporte. No son proporciones recomendadas para el entrenamiento futuro.",
+      "discipline": {
+        "bike": "Ciclismo",
+        "run": "Carrera",
+        "swim": "Natación"
+      },
+      "barPart": "{{label}} {{value}}, {{pct}} por ciento",
+      "contributionBarAria": "Aporte actual a la forma física por deporte: {{values}}",
+      "noContributionData": "No hay datos de aporte a la forma física por deporte",
+      "contributionValue": "CTL {{value}} · {{pct}} %",
+      "contributionAria": "{{sport}} aporta el {{pct}} por ciento de la forma física combinada",
+      "focusTitle": "Enfoque de carga · últimos {{days}} días",
+      "dominant": "Carga principal · {{label}}",
+      "noFocusData": "Sin carga clasificada",
+      "focusUnavailable": "El enfoque de carga no está disponible porque los datos canónicos del servidor no lo incluyen.",
+      "focusBarAria": "Enfoque de carga de los últimos {{days}} días: {{values}}",
+      "focusBasis": "Con al menos un 50 % de cobertura de zonas, la carga de cada actividad se asigna una vez según el tiempo en zona ponderado por el cuadrado de la intensidad representativa; si no, queda sin clasificar.",
+      "bucket": {
+        "baseAerobic": "Base aeróbica",
+        "highAerobic": "Aeróbico alto",
+        "highIntensity": "Alta intensidad",
+        "unclassified": "Sin clasificar"
+      },
+      "focusAria": "{{band}}: carga {{load}}, {{pct}} por ciento",
+      "coverage": "Cobertura clasificada {{pct}} % · confianza {{confidence}}",
+      "sources": "Carga por potencia {{power}} · carga por FC {{hr}} · sin clasificar {{unclassified}}",
+      "anaerobicBikeDetail": "La potencia de ciclismo medida en Z6–Z7 se incluye como alta intensidad y puede respaldar el detalle anaeróbico en ciclismo.",
+      "hrHighIntensityNote": "La Z5 de FC indica alta intensidad, no prueba un aporte anaeróbico.",
+      "confidence": {
+        "high": "alta",
+        "medium": "media",
+        "low": "baja",
+        "none": "sin"
+      }
+    },
+    "sport": {
+      "cardAria": "Datos de rendimiento medidos por deporte",
+      "insufficient": "No hay suficientes datos medidos · sin puntuación",
+      "noMeasuredEvidence": "No hay datos de duración medidos",
+      "axisScoreAria": "Puntuación de {{metric}}",
+      "scoreGuide": "Una puntuación de nivel sobre 100 simplificada a partir de tu PDC personal de los últimos 90 días.",
+      "bike": {
+        "title": "Datos de nivel en ciclismo",
+        "basis": "Tres ejes independientes del PDC medido de los últimos 90 días · {{count}} actividades · perfil de potencia personal resumido en una escala de 100 puntos",
+        "notGarmin": "El cálculo es distinto del de Garmin. Garmin usa métricas propias como EPOC y Training Effect; Orider explica tu nivel personal con datos de PDC publicados.",
+        "manualLink": "Cómo se calculan el PDC y los tres ejes",
+        "strongestAxis": "Tu punto más fuerte actual es {{axis}}.",
+        "axis": {
+          "anaerobic": "Potencia en esfuerzos cortos",
+          "aerobic": "Capacidad aeróbica",
+          "endurance": "Resistencia sostenida"
+        }
+      },
+      "run": {
+        "cardAria": "Ajustes de carrera y origen de los registros",
+        "title": "Datos de carrera",
+        "basis": "Los tiempos de los récords permanecen ocultos hasta que se verifique su origen.",
+        "threshold": "Ritmo umbral configurado",
+        "noQualifiedEvidence": "No hay récords de distancia con origen verificado.",
+        "unverifiedTitle": "Récords de distancia: {{count}} · Actividades identificables: {{activityCount}}",
+        "unverifiedBasis": "Revisa el deporte y los récords en las actividades de origen.",
+        "sourceMissing": "Actividad de origen no disponible"
+      },
+      "swim": {
+        "title": "Datos de natación",
+        "basis": "Solo CSS configurada y eficiencia de nado medida de los últimos {{days}} días; sin curvas simuladas ni PR inventados.",
+        "distancePerStroke": "Distancia por brazada"
+      }
+    },
+    "abilityScore": {
+      "raw": "Puntuación de nivel {{score}}/100",
+      "ariaValue": "Puntuación de nivel {{score}}/100, nivel {{stage}}",
+      "guide": "Una puntuación fija de cinco niveles que resume tu análisis personal de PDC; no es una clasificación ni un percentil entre usuarios.",
+      "stage": {
+        "entry": "Inicial",
+        "foundation": "Base",
+        "average": "Media",
+        "excellent": "Excelente",
+        "top": "Top"
+      }
+    },
+    "snapshot": {
+      "title": "Resumen actual de forma física",
+      "subtitle": "Lee cada valor junto con su evaluación y su base",
+      "ftp": "Potencia de referencia",
+      "ftpStatus": "FTP del perfil",
+      "ftpSource": "W/kg calculado a partir del FTP y el peso actuales del perfil",
+      "ftpWeightMissing": "FTP del perfil · W/kg no disponible sin el peso corporal",
+      "riderType": "Nivel en ciclismo",
+      "riderSource": "PDC de los últimos 90 días · perfil de potencia masculino de Coggan (v1); no se ajusta por sexo ni edad",
+      "vo2PdcSource": "Estimado a partir de la potencia de CP/5 minutos y el peso del PDC de los últimos 90 días · {{count}} actividades · no es una medición de laboratorio",
+      "vo2FormulaSource": "Estimación sencilla a partir del FTP y el peso del perfil · no es una medición de laboratorio",
+      "estimateOnly": "Estimación · no es una medición de laboratorio",
+      "load": "Carga de entrenamiento de Orider",
+      "loadSource": "CTL EMA de 42 días · ATL EMA de 7 días · TSB=CTL-ATL. No es la carga aguda de Garmin",
+      "insufficient": "No hay suficientes datos · sin evaluar",
+      "bandAria": "Posición de {{metric}}: {{status}}"
+    },
+    "performance": {
+      "title": "Rendimiento en ciclismo",
+      "ariaLabel": "Resumen de rendimiento en ciclismo",
+      "canonical": "Fuente de referencia del perfil · se aplica a zonas y entrenamiento",
+      "ftpMissing": "Configura primero el FTP del perfil",
+      "ftpMissingEvidence": "No hay un FTP activo en el perfil, así que no se calculan los W/kg ni la diferencia de FTP.",
+      "weightMissing": "Añade tu peso para ver los W/kg",
+      "riderUnknown": "No hay suficientes datos para el tipo de ciclista",
+      "abilityLabel": "Nivel general en ciclismo",
+      "abilityUnknown": "No hay suficientes datos para la puntuación de nivel",
+      "abilityScoreAria": "Puntuación de nivel general en ciclismo",
+      "estimated": "Estimación",
+      "insufficient": "No hay suficientes datos",
+      "metrics": {
+        "eftp": "eFTP mensual más reciente",
+        "cp": "Potencia crítica CP",
+        "tte": "Duración TTE"
+      },
+      "evidenceOpen": "Ver la base del cálculo",
+      "evidenceClose": "Cerrar la base del cálculo",
+      "evidence": {
+        "twentyMinute": "Mejor media reciente de 20 minutos",
+        "latestPeriod": "Periodo del eFTP más reciente",
+        "activityCount": "Actividades en el análisis de PDC",
+        "activityCountValue": "{{count}} actividades",
+        "activeDelta": "eFTP vs. FTP activo",
+        "riderConfidence": "Confianza del tipo de ciclista"
+      },
+      "modelEvidence": "El eFTP usa el 95 % de la mejor potencia media de 20 minutos del mes; CP y TTE salen del modelo de PDC de los últimos 90 días. Todos son estimaciones y nunca cambian el FTP activo automáticamente."
+    },
+    "zoneSourcePowerHistorical": "Z1–Z7 combinadas con el FTP de cada actividad · no se reclasifican con el FTP actual. Solo incluye actividades con datos de zonas completos.",
+    "modelEvidence": "Datos detrás de las métricas"
+  },
+  "runEmpty": {
+    "title": "No hay registros de carrera recientes",
+    "subtitle": "Conecta Strava o importa un archivo para reunir tus registros de carrera.",
+    "waitingTitle": "No hay registros de carrera recientes",
+    "waitingSubtitle": "Tus carreras de Strava aparecerán aquí cuando se sincronicen. También puedes importar un archivo.",
+    "connectCta": "Conectar Strava",
+    "previewTag": "Vista previa",
+    "sampleSentence": "Cuando te conectes verás lecturas como esta: «Teniendo en cuenta las subidas, en llano habrías corrido a {{gap}} por km».",
+    "samplePace": "Ritmo",
+    "sampleLoad": "Carga",
+    "manualHint": "¿Nuevo en ritmo, GAP y carga de entrenamiento?",
+    "manualCta": "Lee la guía en lenguaje sencillo",
+    "importCta": "Importar registros de carrera"
+  },
+  "runRecap": {
+    "eyebrow": "Tus carreras de la semana pasada",
+    "headlineFaster": "{{count}} carreras, {{km}} km: tu ritmo medio bajó {{sec}} segundos respecto a la semana anterior.",
+    "headlineSlower": "{{count}} carreras, {{km}} km. El ritmo varía con el terreno y con cómo te sentías.",
+    "headlinePlain": "{{count}} carreras, {{km}} km.",
+    "runs": "Número de carreras",
+    "distance": "Distancia recorrida",
+    "avgPace": "Ritmo medio",
+    "unitTimes": "",
+    "unitSeconds": "s",
+    "prevWeek": "Semana anterior: {{count}} carreras · {{km}} km",
+    "deltaFasterA11y": "{{sec}} segundos más rápido",
+    "deltaSlowerA11y": "{{sec}} segundos más lento"
+  },
+  "firstSync": {
+    "title": "Ya llegó tu primera carrera",
+    "body": "A partir de aquí tus registros se convierten en lecturas. Echa un vistazo a tu ritmo ajustado por pendiente y a tu carga de entrenamiento.",
+    "viewCta": "Ver la lectura",
+    "later": "Más tarde"
+  },
+  "thresholdNudge": {
+    "body": "Estás corriendo con regularidad. Definir un ritmo umbral afina mucho tus ritmos objetivo y tu carga de entrenamiento.",
+    "cta": "Definir ritmo umbral"
+  },
+  "shoeBadge": {
+    "title": "{{name}} está cerca del final de su vida útil",
+    "detail": "{{total}} km registrados · quedan unos {{remaining}} km"
+  },
+  "canonical": {
+    "pending": "El último resumen de siete días aún no está disponible.",
+    "failed": "No se pudo cargar el resumen de siete días. Inténtalo de nuevo en breve.",
+    "empty": "No hay actividades que resumir en los últimos siete días.",
+    "stale": "Mostrando el último resumen de siete días confirmado.",
+    "staleChip": "Resumen anterior"
+  },
+  "weeklyEvidence": {
+    "loadUnknown": "Carga no calculada",
+    "shortTitle": "Carga semanal de {{week}}",
+    "noKnownWeeks": "Ninguna semana de este rango tiene una carga conocida, así que no se calcula la media ni el pico.",
+    "untitled": "Actividad sin título",
+    "unknown": "No calculado",
+    "timeInput": "Duración reflejada {{minutes}} min ÷ 60 × factor horario {{factor}} (redondeado después del cálculo)",
+    "averageHelp": "El total de carga conocida {{total}} de {{count}} semanas se divide entre {{count}} y se redondea a {{value}}. Las semanas desconocidas se excluyen del denominador de {{weeks}} semanas; las semanas con totales parciales o estimados sí se incluyen.",
+    "peakHelp": "El mayor total mostrado entre {{count}} semanas conocidas es {{value}} ({{weeks}}). Puede incluir cargas guardadas/del servidor y estimadas; las semanas desconocidas se excluyen.",
+    "trendHelp": "Compara la semana anterior {{previous}} con la semana actual {{current}}. Solo se indica una tendencia cuando ambos totales están disponibles y no contienen estimaciones ni actividades desconocidas.",
+    "scope": {
+      "allSupported": "Ámbito: todas las actividades compatibles de ciclismo, carrera y natación",
+      "bike": "Ciclismo",
+      "run": "Carrera, caminata y senderismo",
+      "swim": "Natación"
+    },
+    "input": {
+      "streamTrimpTss": "Dato sustituto del flujo de frecuencia cardiaca {{value}}",
+      "relativeEffort": "Dato sustituto de Relative Effort {{value}}"
+    },
+    "totalLabel": "Carga semanal total",
+    "showDetails": "Ver el TSS de las actividades de {{week}}",
+    "hideDetails": "Ocultar el TSS de las actividades",
+    "detailsTitle": "Cálculos de TSS de las actividades de {{week}}",
+    "noEvidence": "La base de cálculo y los datos del TSS no están disponibles para esta semana.",
+    "activityInputs": "Valores de cálculo de la actividad",
+    "basis": {
+      "power": "Basado en potencia",
+      "heartRate": "Basado en frecuencia cardiaca",
+      "time": "Estimación por tiempo",
+      "unknown": "Método de cálculo desconocido",
+      "excluded": "Excluida"
+    },
+    "tooltipTitle": "Semana de {{week}} · {{value}} TSS",
+    "tooltipUnknownTitle": "Semana de {{week}} · Carga no calculada",
+    "distance": "Distancia {{value}} km",
+    "distanceTitle": "Semana de {{week}} · {{value}} km",
+    "distanceFormattedTitle": "Semana de {{week}} · {{distance}}{{partial}}",
+    "distanceUnknownTitle": "Semana de {{week}} · Distancia no disponible",
+    "distancePartialTitle": "Semana {{week}} · {{value}}+ km"
+  },
+  "todayStrip": {
+    "goalCountdownTitle": "Días hasta tu objetivo",
+    "goalCountdownLabel": "Explicación de la fecha del objetivo",
+    "goalCountdownHelp": "D−N cuenta los días hasta el objetivo, D+N los días desde él y D-DAY es el día del objetivo. Usa fechas del calendario KST, igual que el plan.",
+    "weekTitle": "Mis últimos 7 días · {{sport}}",
+    "findEvents": "Buscar eventos →",
+    "goalLink": "Ver objetivo →",
+    "analysisLink": "Ver análisis →",
+    "allSportsRecent7d": "Todos los deportes · últimos 7 días",
+    "today": "Entrenamiento de hoy",
+    "choose": "Decidir →",
+    "loading": "Cargando…",
+    "noToday": "Elige el entrenamiento de hoy en Entrenador",
+    "unavailable": "No disponible por ahora",
+    "goal": "Objetivo",
+    "createGoal": "Crear un objetivo →",
+    "monthFlow": "Progreso de este mes",
+    "monthFlowValue": "{{distance}} km · {{percent}} % de tu referencia mensual habitual",
+    "events": "Mi agenda",
+    "noEvents": "No hay eventos inscritos próximos",
+    "condition": "Condición",
+    "conditionLink": "Ver condición →",
+    "week": "Registro de actividad mensual",
+    "more": "Más agenda e información de entrenamiento",
+    "support": "Apps y ayuda",
+    "recap": "Ver resumen anual →",
+    "firstRecord": "Registra tu primera actividad · Descarga la app",
+    "importHistory": "Importar actividades existentes",
+    "goalCtl": "CTL previsto para el día del objetivo: {{value}}",
+    "monthFlowAllTitle": "Este mes · Todos los deportes",
+    "monthFlowAllValue": "{{distance}} km · {{percent}} % de la distancia mensual habitual"
+  },
+  "homeMetrics": {
+    "distance": "Distancia recorrida",
+    "movingTime": "Tiempo en movimiento",
+    "elapsedTime": "Tiempo transcurrido",
+    "avgHeartRate": "Frecuencia cardiaca media",
+    "avgPower": "Potencia media",
+    "activityTime": "Tiempo de actividad"
+  },
+  "charts.weeklyChart.weekTitle": "Actividad semanal",
+  "charts.weeklyChart.previousWeek": "Semana anterior",
+  "charts.weeklyChart.nextWeek": "Semana siguiente",
+  "mobileFitness.periodScope": "Periodo de análisis. La actividad de este mes y la curva de los últimos 28 días usan periodos distintos.",
+  "mobileFitness.conditionLink": "Ver condición actual",
+  "mobileFitness.performance.missingMetrics": "No hay suficientes datos para estimar: {{metrics}}",
+  "mobileFitness.powerChanges": "Cambios de potencia · comparar dos periodos",
+  "mobileFitness.analysisDestination": "Comparaciones de rendimiento y récords en Análisis",
+  "mobileFitness.weeklyUnknown": "La comparación semanal necesita más datos de carga diaria."
+}

@@ -1,5 +1,8 @@
 import { logClientError } from "../../services/errorLogger";
 import { watchWorldReadiness, type WorldErrorReporter } from "./worldReadiness";
+import { throttleWorldReports } from "./worldReportThrottle";
+
+const STABLE_CONNECTION_MS = 30_000;
 
 /** 기본 경로는 호출자가 유지하며, 준비된 월드의 첫 유효 신호 뒤에만 가속 경로를 활성화한다. */
 export function followWorldSignal(
@@ -10,9 +13,11 @@ export function followWorldSignal(
   report: WorldErrorReporter = logClientError,
   expiresAt?: (request: unknown) => number,
 ): () => void {
+  report = throttleWorldReports(report);
   let active = true, ready = false, denied = false, generation = 0, backoff = 500;
   let socket: WebSocket | undefined;
   let accepted = false;
+  let acceptedAt = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let initial: ReturnType<typeof setTimeout> | undefined;
   let renewal: ReturnType<typeof setTimeout> | undefined;
@@ -27,6 +32,8 @@ export function followWorldSignal(
     close();
     denied = code === 4003 || code === 4004;
     if (accepted || denied) disconnected(code);
+    // 첫 신호 뒤 바로 닫히는 일이 되풀이되면 간격을 계속 늘린다. 한동안 유지된 연결만 간격을 되돌린다(g1-web#4248).
+    if (accepted && Date.now() - acceptedAt >= STABLE_CONNECTION_MS) backoff = 500;
     accepted = false;
     if (active && ready && !denied) {
       timer = setTimeout(() => void open(), backoff);
@@ -74,8 +81,8 @@ export function followWorldSignal(
             return;
           }
           clearTimeout(initial);
+          if (!accepted) acceptedAt = Date.now();
           accepted = true;
-          backoff = 500;
         } catch (error) {
           failed("decode", error);
         }

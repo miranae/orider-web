@@ -116,7 +116,7 @@ export default function ActivityEditPage() {
 
   const VISIBILITY_OPTIONS: { v: Visibility; label: string; description: string }[] = [
     { v: "everyone", label: t("edit.visEveryone"), description: t("edit.visEveryoneDesc") },
-    { v: "friends", label: t("edit.visFollowers"), description: t("edit.visFollowersDesc") },
+    { v: "friends", label: t("edit.visFriends"), description: t("edit.visFriendsDesc") },
     { v: "private", label: t("edit.visPrivate"), description: t("edit.visPrivateDesc") },
   ];
 

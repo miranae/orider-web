@@ -38,6 +38,9 @@ vi.mock("react-router-dom", async (importOriginal) => {
   };
 });
 
+// 이 파일은 페이지 전체를 반복 렌더하는 테스트가 많아 게이트 부하에서 기본 5초 테스트 제한을 간헐적으로 넘긴다(#1948).
+// 단독 실행은 케이스당 1초 미만이라 제한만 넉넉히 둔다. 비동기 대기(findBy·waitFor)는 setup 의 5초 그대로.
+vi.setConfig({ testTimeout: 30_000 });
 const withCoverage = (value: unknown) => ({ pendingCount: 0, coverageComplete: true, retryCursor: null, ...(value as object) });
 const setCallableResult = (name: string, response: { data: unknown }) => setResult(name, { data: name === "getAthleteProfilePreview" ? withCoverage(response.data) : response.data });
 const setCallableImplementation = (name: string, fn: (request: unknown) => unknown) => setImplementation(name, async request => {
@@ -590,7 +593,7 @@ it("keeps owner sport filters on loaded pages with explicit More even when an ol
   renderWithProviders(<AthletePage />, { authenticated: true, user: { uid: "athlete-1" }, route: "/ko/athlete/me/activities" });
   fireEvent.click(within(await screen.findByLabelText("종목 선택")).getByText("러닝"));
   expect(screen.queryByRole("link", { name: "Older loaded-page run" })).not.toBeInTheDocument();
-  fireEvent.click(await screen.findByRole("button", { name: "더 보기", exact: true }, { timeout: 1000 }));
+  fireEvent.click(await screen.findByRole("button", { name: "더 보기", exact: true }));
   await screen.findByRole("link", { name: "Older loaded-page run" });
 });
 it("offers an honest retry after a failed initial owner feed page without re-reading media", async () => {
@@ -611,7 +614,7 @@ it("does not reload loaded pages, friends or segments when numeric profile revis
   setCollectionDocs("activities", Array.from({ length: 24 }, (_, i) => createMockActivity({ deletedAt: null, id: `stable-${i}`, userId: "athlete-1", startTime: Date.UTC(2020, 0, i + 1), endTime: Date.UTC(2020, 0, i + 1, 1), description: `Stable ride ${i}`, keywords: ["stable"] })));
   renderWithProviders(<AthletePage />, { authenticated: true, user: { uid: "athlete-1" }, route: "/ko/athlete/me/activities" });
   await screen.findByLabelText("연도");
-  fireEvent.click(await screen.findByRole("button", { name: "더 보기", exact: true }, { timeout: 1000 }));
+  fireEvent.click(await screen.findByRole("button", { name: "더 보기", exact: true }));
   await waitFor(() => expect(screen.getAllByTestId("H1-2-1")).toHaveLength(24));
   const scopedCalls = () => mockCallableInvocations.filter(call => ["ensureAthleteProfile", "getAthleteProfilePreview", "getPublicSegmentMetadata"].includes(call.name)).map(call => JSON.stringify(call));
   const reads = vi.mocked(getDocs).mock.calls.length, functions = scopedCalls();
@@ -744,14 +747,14 @@ it("ignores an old segment continuation when the embedded app is replaced for th
     return { data: { items: [{ id: `s-${calls}`, name: calls === 1 ? "Initial segment" : "Current app segment", distance: 1000 }], cursor: calls === 1 ? "next" : null, hasMore: calls === 1 } };
   });
   const view = renderWithProviders(<FirebaseServicesProvider services={first}><AthletePage /></FirebaseServicesProvider>);
-  fireEvent.click(await screen.findByRole("tab", { name: "만든 구간", exact: true }, { timeout: 1000 }));
-  await screen.findAllByText(/Initial segment/, {}, { timeout: 1000 });
+  fireEvent.click(await screen.findByRole("tab", { name: "만든 구간", exact: true }));
+  await screen.findAllByText(/Initial segment/, {});
   fireEvent.click(screen.getByRole("button", { name: /더 보기|더보기/ }));
-  await waitFor(() => expect(calls).toBe(2), { timeout: 1000 });
+  await waitFor(() => expect(calls).toBe(2));
   view.rerender(<FirebaseServicesProvider services={next}><AthletePage /></FirebaseServicesProvider>);
-  await waitFor(() => expect(calls).toBeGreaterThanOrEqual(3), { timeout: 1000 });
+  await waitFor(() => expect(calls).toBeGreaterThanOrEqual(3));
   fireEvent.click(screen.getByRole("tab", { name: "만든 구간", exact: true }));
-  expect((await screen.findAllByText(/Current app segment/, {}, { timeout: 1000 })).length).toBeGreaterThan(0);
+  expect((await screen.findAllByText(/Current app segment/, {})).length).toBeGreaterThan(0);
   await act(async () => resolveOld({ data: { items: [{ id: "late", name: "Old app late segment", distance: 1000 }], cursor: null, hasMore: false } }));
   expect(screen.queryAllByText(/Old app late segment/)).toHaveLength(0);
 });
@@ -865,9 +868,9 @@ it("does not use whole-history count as the remaining authorized list count", as
   }));
   vi.mocked(loadActivityDiscovery).mockImplementation(async () => ({ expiresAt: Date.now() + 600000, items: visible.slice(0, 20), nextCursor: "next", exhausted: false }));
   renderWithProviders(<AthletePage />);
-  await screen.findByText("100회", {}, { timeout: 1000 });
+  await screen.findByText("100회", {});
   expect(screen.queryByText("더 보기 (80개 남음)")).not.toBeInTheDocument();
-  expect(await screen.findByRole("button", { name: "더 보기", exact: true }, { timeout: 1000 })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "더 보기", exact: true })).toBeInTheDocument();
 });
 
 it("renders an authorized public summary even if the separate public identity is missing", async () => {

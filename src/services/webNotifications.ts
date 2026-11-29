@@ -32,6 +32,8 @@ export function createWebNotificationClient(services: FirebaseServices) {
         : item) };
     },
     markRead: (ids: string[]) => call<{ ids: string[] }>("markWebNotificationsRead", { ids }),
+    // 알림함에서만 숨긴다(서버 soft delete, 멱등). 호출당 1~20개.
+    delete: (ids: string[]) => call<{ ids: string[] }>("deleteWebNotifications", { ids }),
     comment: (activityId: string, commentId: string) => call<{ comment: ActivityFeedComment | null }>("getActivityPublicComment", { activityId, commentId }),
   };
 }

@@ -1,4 +1,12 @@
 {
+  "surfaceStatus": {
+    "loadingAnalysis": "분석 불러오는 중",
+    "loadingProfile": "프로필 불러오는 중",
+    "loadingScreen": "화면 불러오는 중",
+    "waitingAuthorization": "앱 인증 대기 중",
+    "creatorViews": "크리에이터 허브 보기",
+    "share": "공유"
+  },
   "button": {
     "save": "저장",
     "cancel": "취소",
@@ -195,7 +203,7 @@
     "segments": "세그먼트",
     "discover": "챌린지",
     "board": "게시판",
-    "creator": "기록 활용",
+    "recordsStudio": "이 기록으로 만들기",
     "friends": "친구",
     "friendRequests": "받은 친구 요청 {{count}}건",
     "aboutOrider": "오라이더 소개",
@@ -209,7 +217,8 @@
     "developerDocs": "개발자 문서",
     "challenges": "챌린지",
     "records": "기록",
-    "people": "사람"
+    "people": "사람",
+    "communityHub": "커뮤니티"
   },
   "about": {
     "title": "라이더의 기록이 다음 선택으로 이어지도록",
@@ -220,6 +229,12 @@
       "코스, 세그먼트, 리더보드로 다음 도전을 찾습니다.",
       "그룹, 이벤트, 게시판에서 함께 달릴 사람과 정보를 만납니다."
     ]
+  },
+  "community": {
+    "searchPlaceholder": "라이더 · 글 검색",
+    "search": "검색",
+    "riders": "라이더",
+    "posts": "글"
   },
   "search": {
     "activities": "활동",
@@ -452,7 +467,8 @@
     "loading": "기록과 훈련 데이터를 불러오고 있어요.",
     "unavailable": "잠시 연결할 수 없어요. 연결 상태를 확인한 후 다시 시도해 주세요.",
     "analysisMissing": "이 활동에는 보여 줄 분석 데이터가 없어요.",
-    "profileNotFound": "프로필을 찾을 수 없어요."
+    "profileNotFound": "프로필을 찾을 수 없어요.",
+    "signInInApp": "앱의 설정 › 계정에서 로그인해 주세요."
   },
   "dialog": {
     "alertTitle": "알림",
@@ -518,6 +534,8 @@
   "notif.failed": "알림 상태를 확인하지 못했습니다. 다시 시도해 주세요.",
   "notif.retry": "다시 시도",
   "notif.more": "이전 알림 더 보기",
+  "notif.delete": "알림 삭제",
+  "notif.deleteFailed": "알림을 삭제하지 못했어요. 잠시 후 다시 시도해주세요.",
   "notif.unavailable": "삭제되었거나 더 이상 접근할 수 없는 알림입니다.",
   "notif.commentDestination": "알림의 댓글",
   "notif.loginDestination": "알림의 댓글을 확인하려면 로그인해 주세요. 로그인 후 이 위치로 돌아옵니다.",
@@ -536,5 +554,37 @@
     "body": "운동 기록으로 월간 목표를 확인하고 클럽 회원들과 함께 거리 리그에 참여할 수 있어요.",
     "previewTitle": "월간 거리 목표 예시",
     "example": "예: 한 달 300km · 500km · 1,000km 도전. 로그인 후 내 기록으로 시작하세요."
+  },
+  "creatorHubCopy": {
+    "consent_to_ai_ride_diary_generation": "AI 라이딩 일기 생성 동의",
+    "external_ai_processor_country": "외부 AI 처리자 · 처리 국가",
+    "data_sent": "전송하는 데이터",
+    "data_excluded": "전송하지 않는 데이터",
+    "retention": "보관 안내",
+    "location_activity_names_and_raw_heart": "위치·활동명·원시 심박/파워는 보내지 않습니다. 원문은 나만 보는 초안이며 외부 공유는 별도 하이라이트를 확인한 뒤 직접 진행합니다.",
+    "ai_processor_privacy_policy": "AI 처리자 개인정보 정책",
+    "cancel": "취소",
+    "agree_and_generate": "동의하고 생성",
+    "connections_and_data_access": "연결 방식과 데이터 권한",
+    "more_ways_to_use_your_rides": "다른 활용 방법",
+    "guides_for_your_tools": "목적에 맞는 연결 가이드",
+    "result": "결과",
+    "setup_and_steps": "준비와 따라하기",
+    "prepare": "준비",
+    "steps": "따라하기",
+    "ai_prompt_and_copy": "AI 작업 지시와 복사",
+    "prompt_for_your_ai_assistant": "AI에게 전달할 작업 지시",
+    "data_permissions_and_connections": "데이터 권한과 연결 방식",
+    "preview_output": "결과 미리보기",
+    "generation_limits_and_data": "생성 횟수와 데이터 안내",
+    "could_not_save_the_image_please": "이미지를 저장하지 못했습니다. 다시 시도해 주세요.",
+    "private_diary_only_you": "비공개 일기 · 나만 보기",
+    "how_to_connect_your_tools": "내 도구에 연결하는 방법",
+    "workflow_and_data_protection": "활용 흐름과 데이터 보호 원칙"
+  },
+  "impersonation": {
+    "active": "위임 세션 — <account>{{name}}</account> 으로 로그인 중 (발급: {{issuedBy}})",
+    "exit": "종료",
+    "exitFailed": "위임 세션 종료에 실패했습니다. 아직 위임 계정으로 로그인된 상태이니 다시 시도해 주세요."
   }
 }

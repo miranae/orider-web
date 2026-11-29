@@ -5,7 +5,7 @@ import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { LocalizedLink as Link } from "../LocalizedLink";
-import { Bell, Settings, LogIn, LogOut, User, Users, Bike, Activity, Trophy, Menu, X } from "lucide-react";
+import { Bell, Settings, LogIn, LogOut, User, Users, Bike, Activity, Trophy, Menu, X, Sparkles } from "lucide-react";
 import iconSvg from "../../assets/icon.svg";
 import { useAuth } from "../../contexts/AuthContext";
 import { useProfileAvatarLoadError, useProfileAvatarDisplayUrl } from "../../hooks/useProfileAvatarDisplayUrl";
@@ -20,6 +20,7 @@ import MobileMenuSearch from "./MobileMenuSearch";
 import "./TopNav.css";
 import { timeAgo } from "../../utils/timeAgo";
 import { ICON_SIZE } from "../../theme/tokens/icon";
+import { NotificationDeleteButton } from "../notifications/NotificationInboxStatus";
 
 const navFocusClass = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--lime)]";
 const navIconButtonClass = `flex items-center justify-center ${navFocusClass}`;
@@ -36,10 +37,11 @@ interface TopNavProps {
   friendRequestCount?: number;
   onMarkAllRead?: () => void;
   onNotificationClick?: (notification: Notification) => void;
+  onNotificationDelete?: (notification: Notification) => void;
   onMobileNotifClick?: () => void;
 }
 
-export default function TopNav({ active, notifications = [], unreadCount = 0, friendRequestCount = 0, onMarkAllRead, onNotificationClick, onMobileNotifClick, notificationStatus, notificationFooter, onNotificationsOpen }: TopNavProps) {
+export default function TopNav({ active, notifications = [], unreadCount = 0, friendRequestCount = 0, onMarkAllRead, onNotificationClick, onNotificationDelete, onMobileNotifClick, notificationStatus, notificationFooter, onNotificationsOpen }: TopNavProps) {
   const { t } = useTranslation('common');
   const { user, profile, signIn, logout } = useAuth();
   const { showToast } = useToast();
@@ -53,6 +55,8 @@ export default function TopNav({ active, notifications = [], unreadCount = 0, fr
     { to: "/athlete/me", labelKey: "nav.my", icon: User },
     { to: "/athlete/me/activities", labelKey: "nav.log", icon: Activity },
     { to: "/athlete/me/records", labelKey: "nav.records", icon: Trophy },
+    // 이 기록으로 만들기(AI 일기·리포트·자랑 카드) — 탐색에서 내 기록 쪽으로 옮겼다(#3956).
+    { to: "/records/studio", labelKey: "nav.recordsStudio", icon: Sparkles },
     { to: "/athlete/me/friends", labelKey: "nav.friends", icon: Users },
     { to: "/athlete/me/gear", labelKey: "nav.equipment", icon: Bike },
     { to: "/settings/account", labelKey: "nav.settings", icon: Settings },
@@ -391,8 +395,18 @@ export default function TopNav({ active, notifications = [], unreadCount = 0, fr
                         </div>
                       ) : (
                         notifications.map((n) => (
-                          <button
+                          <div
                             key={n.id}
+                            className="group"
+                            style={{
+                              display: 'flex', alignItems: 'center',
+                              backgroundColor: n.read ? 'transparent' : 'var(--bg-2)',
+                              borderBottom: '1px solid var(--line-soft)',
+                            }}
+                            onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--bg-2)')}
+                            onMouseLeave={e => (e.currentTarget.style.backgroundColor = n.read ? 'transparent' : 'var(--bg-2)')}
+                          >
+                          <button
                             type="button"
                             onClick={() => {
                               onNotificationClick?.(n);
@@ -400,16 +414,13 @@ export default function TopNav({ active, notifications = [], unreadCount = 0, fr
                             }}
                             style={{
                               display: 'flex', alignItems: 'flex-start', gap: "var(--space-2)",
-                              width: '100%',
+                              flex: 1, minWidth: 0,
                               padding: '10px 12px',
-                              backgroundColor: n.read ? 'transparent' : 'var(--bg-2)',
+                              backgroundColor: 'transparent',
                               border: 'none',
-                              borderBottom: '1px solid var(--line-soft)',
                               cursor: onNotificationClick ? 'pointer' : 'default',
                               textAlign: 'left',
                             }}
-                            onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--bg-2)')}
-                            onMouseLeave={e => (e.currentTarget.style.backgroundColor = n.read ? 'transparent' : 'var(--bg-2)')}
                           >
                             {/* 아이콘 */}
                             <div
@@ -434,6 +445,12 @@ export default function TopNav({ active, notifications = [], unreadCount = 0, fr
                               <div style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: 'var(--color-brand-bike)', flexShrink: 0, marginTop: 'var(--space-1)' }} />
                             )}
                           </button>
+                          {onNotificationDelete && (
+                            <div style={{ paddingRight: 'var(--space-2)' }}>
+                              <NotificationDeleteButton revealOnHover onDelete={() => onNotificationDelete(n)} />
+                            </div>
+                          )}
+                          </div>
                         ))
                       )}
                       {notificationFooter}
@@ -594,7 +611,7 @@ export default function TopNav({ active, notifications = [], unreadCount = 0, fr
             {/* 법적 링크 (모바일 — 데스크톱 푸터 대체. 약관/개인정보 접근성 보장) */}
             <div className="mobile-navigation-legal">
               <Link to="/about" onClick={closeMobileMenuForNavigation} style={{ fontSize: "var(--fs-xs)", color: 'var(--ink-3)', textDecoration: 'none' }}>{t('nav.aboutOrider')}</Link>
-              <Link to="/explore/recipes" onClick={closeMobileMenuForNavigation} style={{ fontSize: "var(--fs-xs)", color: 'var(--ink-3)', textDecoration: 'none' }}>{t('nav.developerDocs')}</Link>
+              <Link to="/settings/developer/deploy" onClick={closeMobileMenuForNavigation} style={{ fontSize: "var(--fs-xs)", color: 'var(--ink-3)', textDecoration: 'none' }}>{t('nav.developerDocs')}</Link>
               <Link to="/terms" onClick={closeMobileMenuForNavigation} style={{ fontSize: "var(--fs-xs)", color: 'var(--ink-3)', textDecoration: 'none' }}>{t('footer.terms')}</Link>
               <Link to="/privacy" onClick={closeMobileMenuForNavigation} style={{ fontSize: "var(--fs-xs)", color: 'var(--ink-3)', textDecoration: 'none' }}>{t('footer.privacy')}</Link>
               <Link to="/policies/community" onClick={closeMobileMenuForNavigation} style={{ fontSize: "var(--fs-xs)", color: 'var(--ink-3)', textDecoration: 'none' }}>{t('footer.community')}</Link>

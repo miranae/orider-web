@@ -1,0 +1,102 @@
+{
+  "sheet": {
+    "definitionLabel": "這是什麼",
+    "interpLabel": "本次跑步",
+    "interpLabelGeneric": "你的數據",
+    "learnMore": "了解更多",
+    "close": "關閉",
+    "openHint": "顯示指標說明"
+  },
+  "pace": {
+    "title": "配速",
+    "definition": "跑完一公里所需的時間。數值越低代表越快。",
+    "interp": {
+      "faster": "你的配速比前四週平均快 {{diffSec}} 秒。",
+      "slower": "你的配速比前四週平均慢 {{diffSec}} 秒；地形和當天狀態都會有影響。",
+      "steady": "你的配速與前四週平均相近。"
+    },
+    "comparison": {
+      "run": "路跑",
+      "trailrun": "越野跑",
+      "virtualrun": "虛擬跑步",
+      "basis": "比較基準：前四週內 {{count}} 筆有效的{{type}}活動，依距離加權。",
+      "insufficient": "至少需要三筆有效活動才能比較。",
+      "incomplete": "受查詢上限影響，無法檢查完整期間，因此省略配速比較。",
+      "observed": "在已檢查的前四週範圍內，找到 {{count}} 筆有效的{{type}}活動。"
+    }
+  },
+  "gap": {
+    "title": "GAP（坡度調整配速）",
+    "definition": "將你的配速換算成在平地上的配速，呈現丘陵路線背後的真實努力程度。",
+    "interp": {
+      "uphill": "GAP 比你的實際平均配速每公里快 {{diffSec}} 秒。",
+      "downhill": "GAP 比你的實際平均配速每公里慢 {{diffSec}} 秒。",
+      "flat": "坡度調整前後，你的平均配速相近。"
+    },
+    "summary": {
+      "uphill": "你的坡度調整平均配速為 {{gapPace}}。",
+      "downhill": "你的坡度調整平均配速為 {{gapPace}}。",
+      "flat": "坡度調整前後，你的平均配速相近。"
+    }
+  },
+  "cadence": {
+    "title": "步頻",
+    "definition": "每分鐘的總步數（spm）。步頻會隨速度、地形和跑步風格而變化。",
+    "interp": {
+      "low": "{{cadence}} spm 低於 {{target}} spm 的建議值。試著縮短步幅，讓雙腳交替得快一點。",
+      "optimal": "{{cadence}} spm 落在建議範圍內。",
+      "high": "{{cadence}} spm 偏快——在間歇或下坡路段屬於正常。"
+    }
+  },
+  "rtss": {
+    "title": "訓練負荷（rTSS）",
+    "definition": "這次跑步對身體造成的負擔。跑得越久、越用力，數值就越高。",
+    "interp": {
+      "hard": "負荷 {{rtss}}，強度 {{if}}——高於你的閾值配速。明天請輕鬆跑，或休息一天。",
+      "moderate": "負荷 {{rtss}}，強度 {{if}}——中等強度。通常休息一天就足以恢復。",
+      "easy": "負荷 {{rtss}}，強度 {{if}}——輕鬆跑。這種強度有助於恢復。"
+    }
+  },
+  "thresholdPace": {
+    "title": "閾值配速",
+    "definition": "你大約能維持一小時的最快配速。從訓練區間到訓練負荷，全都以此為基準計算。",
+    "interp": {
+      "set": "你的目標配速和訓練負荷是根據你設定的閾值配速計算的。",
+      "unset": "你尚未設定。設定後，目標配速和訓練負荷都會更準確。"
+    }
+  },
+  "ctl": {
+    "title": "體能（CTL）",
+    "definition": "過去六週你所累積的平均訓練量。上升緩慢，下降也緩慢。",
+    "interp": {
+      "rising": "體能 {{ctl}}，每週上升 {{ramp}}。",
+      "falling": "體能 {{ctl}}，每週下降 {{ramp}}——你的訓練量減少了。",
+      "plain": "你目前的體能為 {{ctl}}。"
+    }
+  },
+  "atl": {
+    "title": "疲勞（ATL）",
+    "definition": "最近一週左右的訓練量。上升快，消退也快。",
+    "interp": {
+      "high": "疲勞 {{atl}} 高於體能 {{ctl}}——你最近訓練排得很密集。",
+      "balanced": "疲勞 {{atl}} 與體能 {{ctl}} 維持良好平衡。",
+      "low": "疲勞 {{atl}} 低於體能 {{ctl}}——你休息得很充足。",
+      "plain": "你目前的疲勞為 {{atl}}。"
+    }
+  },
+  "tsb": {
+    "title": "狀態（TSB）",
+    "definition": "體能減去疲勞。負值代表訓練正在累積；正值代表你已經恢復。",
+    "interp": {
+      "overload": "TSB {{tsb}}——疲勞已大量累積。請在這週安排一天休息。",
+      "needsRecovery": "TSB {{tsb}}——身上累積了不少負荷。安排一天輕鬆訓練會很有幫助。",
+      "productive": "TSB {{tsb}}——你的身體正順利吸收訓練。",
+      "fresh": "TSB {{tsb}}——你已充分恢復，適合安排較高強度的訓練。",
+      "overRecovered": "TSB {{tsb}}——你已休息一段時間，是時候重新開始累積訓練了。"
+    }
+  },
+  "criticalPace": {
+    "title": "臨界配速曲線",
+    "definition": "把你在各時長能維持的最快配速連成一條線。短時間的配速較快，長時間的則較慢。"
+  }
+}

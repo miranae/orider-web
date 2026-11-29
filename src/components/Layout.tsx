@@ -162,8 +162,12 @@ export default function Layout() {
     if (target) navigate(target);
     if (!notification.read) void inbox.markRead([notification.id]);
   };
+  const handleNotificationDelete = (notification: Notification) => {
+    if (!user || user.isAnonymous || auth.currentUser?.uid !== user.uid) return;
+    inbox.remove(notification.id);
+  };
   const notificationStatus = <NotificationInboxStatus empty={!notifications.length} loading={inbox.loading} failed={inbox.failed}
-    onRetry={() => void inbox.refresh()} />;
+    hasMore={inbox.hasMore} deleteFailed={inbox.deleteFailed} onRetry={() => void inbox.refresh()} />;
   const notificationFooter = <NotificationInboxMore hasMore={inbox.hasMore} loading={inbox.loading} onMore={() => void inbox.more()} />;
 
   return (
@@ -177,6 +181,7 @@ export default function Layout() {
         friendRequestCount={friendRequestCount}
         onMarkAllRead={handleMarkAllRead}
         onNotificationClick={(notification) => { void handleNotificationClick(notification); }}
+        onNotificationDelete={handleNotificationDelete}
         onMobileNotifClick={() => { if (!notifOpen) void inbox.refresh(); setNotifOpen(!notifOpen); }}
         onNotificationsOpen={() => void inbox.refresh()}
       />
@@ -230,6 +235,7 @@ export default function Layout() {
             notificationFooter={notificationFooter}
             onMarkAllRead={handleMarkAllRead}
             onNotificationClick={(notification) => { void handleNotificationClick(notification); }}
+            onNotificationDelete={handleNotificationDelete}
           />
         </Suspense>
       )}

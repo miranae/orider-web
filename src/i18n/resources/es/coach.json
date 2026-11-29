@@ -1,0 +1,668 @@
+{
+  "open": "Preguntar al Entrenador IA",
+  "close": "Cerrar Entrenador IA",
+  "title": "Entrenador O·RIDER",
+  "subtitle": "Respuestas basadas en tus registros de entrenamiento.",
+  "independentNote": "Una pregunta nueva se guarda como una conversación nueva.",
+  "latestActivityReviewLinked": "Modo de análisis del último entrenamiento",
+  "latestActivityReviewClear": "Salir del modo de análisis del último entrenamiento",
+  "context": "Análisis de registros de {{discipline}}",
+  "pmc": {
+    "title": "Carga de entrenamiento y forma",
+    "subtitle": "Datos canónicos de {{discipline}}",
+    "loading": "Comprobando la carga de entrenamiento…",
+    "unavailable": "La tarjeta de carga de entrenamiento no está disponible ahora. Tu vista de Forma física sigue disponible.",
+    "accessibleStatus": "Estado de los datos {{status}}, actualidad {{freshness}}, calidad de la fuente {{quality}}",
+    "metrics": {
+      "ctl": "Forma a largo plazo (CTL)",
+      "atl": "Fatiga a corto plazo (ATL)",
+      "form": "Balance de recuperación (TSB)"
+    },
+    "delta7d": "Cambio en 7 días {{value}}",
+    "asOf": "A fecha de {{value}}",
+    "sourceQuality": "Actualidad {{freshness}} · fuente {{quality}}",
+    "questionsLabel": "Preguntas de ejemplo sobre tu carga de entrenamiento actual",
+    "questions": {
+      "pmc_recent_load_change": "¿Cómo ha cambiado mi carga de entrenamiento en los últimos 7 días?",
+      "pmc_current_form_intensity": "¿Cómo debería ajustar la intensidad de esta semana según mi forma actual?"
+    },
+    "status": {
+      "ok": "Verificado",
+      "partial": "Datos parciales",
+      "stale": "Hay que actualizar",
+      "missing": "Faltan datos"
+    },
+    "freshness": {
+      "fresh": "Actual",
+      "stale": "Desactualizado",
+      "missing": "No disponible"
+    },
+    "quality": {
+      "complete": "Completo",
+      "estimated": "Parcialmente estimado",
+      "incomplete": "Incompleto",
+      "unavailable": "No disponible"
+    },
+    "interpretation": {
+      "normal_load": "Tu carga actual está en el rango normal.",
+      "productive_load": "Tu carga actual está en el rango de carga productiva.",
+      "high_load": "Tu carga reciente está en el rango de carga alta.",
+      "recovery_review": "Revisa tu estado de recuperación antes de elegir la intensidad del entrenamiento.",
+      "insufficient_history": "No hay suficiente historial para sacar una conclusión.",
+      "incomplete_data": "Faltan algunos datos, así que no se muestra una interpretación definitiva.",
+      "refresh_required": "Actualiza los datos antes de volver a revisar este estado.",
+      "data_unavailable": "Ahora mismo no hay datos disponibles para interpretar."
+    },
+    "safe": {
+      "partial": "Solo hay datos parciales, así que no se muestra una interpretación definitiva. La pregunta seleccionada incluye este estado de los datos.",
+      "stale": "Estos datos están desactualizados, así que la interpretación definitiva y las preguntas vinculadas están desactivadas.",
+      "missing": "Faltan datos necesarios, así que la interpretación definitiva y las preguntas vinculadas están desactivadas.",
+      "ok": ""
+    }
+  },
+  "rider": {
+    "title": "Rider Insight",
+    "subtitle": "Resultado canónico de potencia-duración de O·RIDER",
+    "loading": "Comprobando tus características como ciclista…",
+    "unavailable": "Rider Insight no está disponible ahora. Tu resultado de PDC en Forma física sigue disponible.",
+    "accessibleStatus": "Estado del análisis del ciclista {{status}}, {{count}} actividades canónicas",
+    "resultLabel": "Tu tipo de ciclista",
+    "confidence": "{{value}}% de confianza",
+    "ability": "Nivel general · percentil {{value}}",
+    "axis": {
+      "endurance": "Tendencia por duración · explosivo − / sostenido +",
+      "weight": "Tendencia de producción · potencia absoluta − / W/kg +"
+    },
+    "durationTitle": "Nivel por duración",
+    "duration": {
+      "5s": "5 s",
+      "1m": "1 min",
+      "5m": "5 min",
+      "20m": "20 min"
+    },
+    "strength": "Punto fuerte",
+    "improve": "A mejorar",
+    "asOf": "A fecha de {{value}}",
+    "sourceNote": "Usa el PDC canónico de potencia medida de O·RIDER. Los ID de actividad, las fechas y el historial no se envían con las solicitudes a la IA.",
+    "questionsLabel": "Preguntas de ejemplo sobre tu Rider Insight actual",
+    "questions": {
+      "RIDER_TYPE_STRENGTHS": "Explica mi tipo de ciclista, mis puntos fuertes y lo que debo mejorar.",
+      "RIDER_DURATION_PRIORITY": "¿Qué rango de duración debería entrenar primero?"
+    },
+    "status": {
+      "ok": "Verificado",
+      "missing": "Sin PDC",
+      "missing_weight": "Falta el peso",
+      "insufficient_activity": "No hay suficientes actividades",
+      "low_confidence": "Confianza baja",
+      "unsupported": "No compatible"
+    },
+    "safe": {
+      "missing": "Aún no hay PDC de potencia medida que clasificar. No se determina ningún tipo de ciclista.",
+      "missing_weight": "Se necesita el peso para calcular W/kg, así que no se determina ningún tipo de ciclista.",
+      "insufficient_activity": "Hay {{count}} actividades canónicas. No se determina ningún tipo de ciclista hasta que haya al menos cinco.",
+      "low_confidence": "La confianza de la clasificación está por debajo del umbral, así que no se determina tipo de ciclista, punto fuerte ni aspecto a mejorar.",
+      "unsupported": "Rider Insight solo está disponible para ciclismo por ahora.",
+      "ok": ""
+    }
+  },
+  "signInRequired": "Inicia sesión para que el Entrenador IA pueda analizar tus registros de entrenamiento.",
+  "signIn": "Iniciar sesión",
+  "loadingStatus": "Comprobando los usos disponibles hoy…",
+  "loadError": "No se pudo cargar el estado del Entrenador IA. Vuelve a abrirlo en breve.",
+  "reloadStatus": "Volver a comprobar el estado",
+  "loadingAnswer": "Revisando tus registros de entrenamiento y preparando una respuesta…",
+  "loadingHonest": "El servidor solo devuelve la respuesta completa, así que no se muestran las etapas de procesamiento.",
+  "inputLabel": "Pregunta sobre mi entrenamiento",
+  "responseFormat": {
+    "tableCaption": "Tabla de registros de entrenamiento",
+    "category": "Categoría",
+    "distributionChartLabel": "Gráfico de distribución de registros de entrenamiento",
+    "showLess": "Mostrar menos",
+    "blockFallbackTitle": "Este resultado se muestra como tabla",
+    "blockFallbackBody": "No hay suficientes valores numéricos válidos para un gráfico, así que se usa la tabla de datos verificados.",
+    "fallbackTitle": "Se muestra en el formato predeterminado",
+    "fallbackBody": "Esta respuesta no contiene tendencias ni distribuciones numéricas que se puedan graficar, así que se usa el formato predeterminado verificado."
+  },
+  "placeholder": {
+    "bike": "Por ejemplo: resume la potencia media, la frecuencia cardiaca y la cadencia de mi salida en bici de hoy.",
+    "run": "Por ejemplo: resume la frecuencia cardiaca, la cadencia, la duración y la distancia de mi carrera de hoy.",
+    "swim": "Por ejemplo: resume la frecuencia cardiaca, la duración y la distancia de mi sesión de natación de hoy."
+  },
+  "submit": "Preguntar",
+  "another": "Hacer otra pregunta",
+  "readError": {
+    "verification": "No se pudo completar la verificación de seguridad del navegador. Revisa tu conexión o si alguna extensión del navegador bloquea las solicitudes e inténtalo de nuevo.",
+    "verificationWait": "La verificación de seguridad del navegador está limitada temporalmente. Espera un momento antes de volver a intentarlo.",
+    "transport": "No se pudo verificar la respuesta del servidor. Revisa tu conexión e inténtalo de nuevo.",
+    "auth": "No se pudo verificar tu sesión. Vuelve a iniciar sesión e inténtalo de nuevo.",
+    "service": "El servidor no pudo procesar la solicitud. Inténtalo de nuevo en breve.",
+    "unknown": "No se pudo verificar la información. Inténtalo de nuevo en breve."
+  },
+  "history": {
+    "open": "Historial de conversaciones",
+    "eyebrow": "Entrenador IA",
+    "entryTitle": "Preguntar al Entrenador IA",
+    "entryDescription": "Revisa tu estado de entrenamiento y los próximos pasos a partir de tu historial de actividades.",
+    "signInTitle": "Empieza a entrenar con tus datos de actividad",
+    "title": "Historial de conversaciones",
+    "description": "Las preguntas y respuestas se guardan en tu cuenta hasta que elimines la conversación o tu cuenta.",
+    "signInRequired": "Inicia sesión para ver tu historial de conversaciones con el Entrenador IA.",
+    "listTitle": "Conversaciones guardadas",
+    "loading": "Cargando el historial de conversaciones…",
+    "loadFailed": "No se pudo cargar el historial de conversaciones.",
+    "retry": "Reintentar",
+    "emptyTitle": "Aún no hay conversaciones guardadas",
+    "emptyBody": "Pregunta al Entrenador IA y la conversación se guardará aquí.",
+    "selectTitle": "Selecciona una conversación",
+    "selectBody": "Revisa sus preguntas y respuestas y continúa desde ese contexto.",
+    "turnCount": "{{count}} preguntas",
+    "turnNumber": "Turno {{count}}",
+    "you": "Tú",
+    "coachName": "Entrenador O·RIDER",
+    "loadMore": "Cargar más conversaciones",
+    "loadEarlierTurns": "Cargar mensajes anteriores",
+    "loadingThread": "Cargando la conversación seleccionada…",
+    "threadLoadFailed": "No se pudo cargar la conversación seleccionada.",
+    "back": "Volver a la lista de conversaciones",
+    "followUpLabel": "Continuar esta conversación",
+    "followUpPlaceholder": "Por ejemplo: ¿qué ha cambiado respecto a la semana pasada?",
+    "contextNote": "En un seguimiento, hasta 3 preguntas y respuestas recientes de esta conversación (hasta 5 KiB en total) pueden usarse para el procesamiento por una IA externa.",
+    "followUp": "Preguntar más",
+    "loadingQuota": "Comprobando los usos disponibles hoy…",
+    "quotaLoadFailed": "No se pudo comprobar la disponibilidad del Entrenador IA",
+    "retryQuota": "Volver a comprobar la disponibilidad",
+    "followUpTerminalSaved": "El resultado de la solicitud se guardó en esta conversación. Revisa el resultado para ver si se completó.",
+    "followUpSaved": "Se guardó la respuesta y se cargó la conversación más reciente.",
+    "submitFailed": "No se pudo enviar la pregunta. Tu borrador se conserva.",
+    "sameRequestRetry": "Volver a comprobar la misma solicitud",
+    "sameRequestRetryNote": "Comprueba el resultado con el mismo ID de solicitud y formato de respuesta. No solicita un uso nuevo; el uso real solo lo confirma la respuesta del servidor.",
+    "delete": "Eliminar conversación",
+    "deleteNamed": "Eliminar la conversación {{title}}",
+    "deleteTitle": "¿Eliminar esta conversación?",
+    "deleteConfirm": "Todas las preguntas y respuestas de «{{title}}» se eliminarán de forma permanente y no se podrán recuperar.",
+    "deleteAll": "Eliminar todo",
+    "deleteAllTitle": "¿Eliminar todas las conversaciones con el Entrenador IA?",
+    "deleteAllConfirm": "Todas las conversaciones, preguntas y respuestas guardadas se eliminarán de forma permanente y no se podrán recuperar.",
+    "readOnlyPrescription": "Una prescripción del historial es de solo lectura. Regístrala, aplícala o reviértela desde el plan actual."
+  },
+  "serviceUnavailable": {
+    "title": "Estamos preparando el Entrenador IA",
+    "body": "Las respuestas de la IA no están disponibles temporalmente. Esta solicitud no consumió ninguna de tus preguntas de hoy. Inténtalo de nuevo más tarde.",
+    "close": "Cerrar e intentarlo más tarde"
+  },
+  "suggestions": {
+    "title": "Prueba a preguntar",
+    "labels": {
+      "bike": {
+        "1": "Objetivo de FTP",
+        "2": "Revisión del entrenamiento de hoy",
+        "3": "Preparación del mes"
+      },
+      "run": {
+        "1": "Objetivo de 10K",
+        "2": "Revisión del entrenamiento de hoy",
+        "3": "Preparación mensual"
+      },
+      "swim": {
+        "1": "Objetivo de 1500 m",
+        "2": "Revisión del entrenamiento de hoy",
+        "3": "Preparación mensual"
+      }
+    },
+    "bike": {
+      "1": "Quiero llegar a un FTP de 3,5 W/kg. Revisa mi entrenamiento del último mes, evalúa la distancia que me separa del objetivo y oriéntame sobre cómo debo entrenar.",
+      "2": "Revisa mi entrenamiento de hoy, dime qué salió bien y qué puedo mejorar, y sugiéreme qué hacer en el próximo entrenamiento.",
+      "3": "Revisa mi entrenamiento del último mes y analiza mi forma, mi fatiga y mi recuperación."
+    },
+    "run": {
+      "1": "Quiero correr 10K en 50 minutos. Revisa mis carreras del último mes, evalúa la distancia que me separa del objetivo y oriéntame sobre cómo debo entrenar.",
+      "2": "Revisa mi carrera de hoy, dime qué salió bien y qué puedo mejorar, y sugiéreme qué hacer en la próxima carrera.",
+      "3": "Revisa mis carreras del último mes y analiza mi forma, mi fatiga y mi recuperación."
+    },
+    "swim": {
+      "1": "Quiero nadar 1500 m libres en 30 minutos. Revisa mis sesiones de natación del último mes, evalúa la distancia que me separa del objetivo y oriéntame sobre cómo debo entrenar.",
+      "2": "Revisa mi sesión de natación de hoy, dime qué salió bien y qué puedo mejorar, y sugiéreme qué hacer en la próxima sesión.",
+      "3": "Revisa mis sesiones de natación del último mes y analiza mi forma, mi fatiga y mi recuperación."
+    }
+  },
+  "discipline": {
+    "bike": "Ciclismo",
+    "run": "Carrera",
+    "swim": "Natación"
+  },
+  "period": {
+    "default": "Periodo deducido de la pregunta",
+    "current7d": "Últimos 7 días",
+    "current28d": "Últimos 28 días",
+    "previous28d": "28 días anteriores"
+  },
+  "goal": {
+    "included": "Objetivo incluido",
+    "notIncluded": "Objetivo no incluido"
+  },
+  "quota": {
+    "remaining": "Te quedan {{count}} usos hoy",
+    "exhausted": "Has agotado los usos de hoy · Disponible de nuevo después de {{resetAt}}",
+    "previousConsumed": "Esta solicitud ya consumió uno de los usos de hoy."
+  },
+  "retry": {
+    "same": "Volver a comprobar la misma solicitud",
+    "poll": "Comprobar el resultado",
+    "replay": "Volver a comprobar el resultado guardado",
+    "newTurnTitle": "Probar como pregunta nueva",
+    "newTurnConfirm": "¿Usar otro de los usos de hoy para preguntar de nuevo?",
+    "newTurnAction": "Usar uno y preguntar de nuevo"
+  },
+  "states": {
+    "network": {
+      "title": "No se pudo confirmar la respuesta",
+      "body": "Puedes comprobar el resultado con el mismo requestId. Solo la respuesta del servidor determina si hay uso adicional."
+    },
+    "compatibility": {
+      "title": "Esta respuesta no se puede mostrar de forma segura",
+      "body": "Los contratos de respuesta de la app y del Entrenador IA no coinciden. No se envió automáticamente ninguna pregunta nueva."
+    },
+    "terminal": {
+      "title": "Esta solicitud no se puede procesar",
+      "body": "No se reintentó la misma solicitud ni se envió automáticamente ninguna pregunta nueva. Escribe otra pregunta."
+    },
+    "ok": {
+      "body": ""
+    },
+    "insufficient_data": {
+      "body": "No hay suficientes registros de entrenamiento para este análisis."
+    },
+    "stale": {
+      "body": "Algunos cálculos recientes están pendientes. Revisa también los datos actuales."
+    },
+    "unsupported": {
+      "body": "Por ahora se admiten resúmenes recientes y preguntas de comparación de 28 días."
+    },
+    "quota_exceeded": {
+      "body": "Has usado todas las preguntas al Entrenador IA disponibles hoy."
+    },
+    "budget_blocked": {
+      "body": "No se puede generar una explicación de la IA en este momento. Vuelve a comprobarlo más tarde."
+    },
+    "fallback": {
+      "body": "Solo se muestran indicaciones dentro del alcance verificado como seguro."
+    }
+  },
+  "p2Unavailable": {
+    "title": "Aún no se pudo completar el análisis del último entrenamiento",
+    "graph_feature_disabled": "Esta vía de análisis está desactivada por ahora. No se envió automáticamente ninguna pregunta nueva.",
+    "rollout_ineligible": "Esta vía de análisis no está disponible para esta cuenta. No se envió automáticamente ninguna pregunta nueva.",
+    "rollout_dependency_unavailable": "Vuelve a comprobar la misma solicitud cuando el componente necesario esté listo.",
+    "graph_execution_unavailable": "Vuelve a comprobar la misma solicitud para ver el resultado. La solicitud no se cambió automáticamente a otra vía de análisis.",
+    "latest_activity_missing": "No hay ningún entrenamiento reciente que revisar. La solicitud no se cambió automáticamente a otra vía de análisis."
+  },
+  "actions": {
+    "FOLLOW_EXISTING_PLAN": "Ver plan actual",
+    "REVIEW_RECOVERY_BEFORE_TRAINING": "Revisar métricas de recuperación",
+    "CHECK_MISSING_DATA": "Revisar datos que faltan",
+    "OPEN_PLAN": "Abrir plan de entrenamiento",
+    "NO_ACTIVE_GOAL": "Definir un objetivo de entrenamiento"
+  },
+  "evidence": {
+    "toggle": "Ver {{count}} elementos de respaldo"
+  },
+  "freshness": "Datos a fecha de {{at}}",
+  "latestActivity": "Última actividad: {{at}}",
+  "staleSources": "{{count}} fuentes de datos pendientes de actualizar",
+  "feedback": {
+    "label": "Valora esta respuesta",
+    "prompt": "¿Te resultó útil esta respuesta?",
+    "helpful": "Útil",
+    "notHelpful": "No útil"
+  },
+  "answer": {
+    "block": {
+      "narrative": "Conclusión",
+      "metric_grid": "Estado actual",
+      "comparison_table": "Comparación de periodos",
+      "time_series": "Tendencia",
+      "distribution": "Distribución",
+      "ranking": "Clasificación",
+      "activity_list": "Actividades relacionadas",
+      "goal_progress": "Progreso del objetivo",
+      "plan_adherence": "Cumplimiento del plan",
+      "data_gap": "Comprobación de datos",
+      "action": "Siguiente paso"
+    },
+    "template": {
+      "metric_summary": "Resumen del estado actual",
+      "comparison_summary": "Resumen de la comparación de periodos"
+    },
+    "metricLabel": "Métrica",
+    "metric": {
+      "activity_count": "Número de actividades",
+      "duration": "Duración de la actividad",
+      "distance": "Distancia recorrida",
+      "tss": "Carga de entrenamiento (TSS)",
+      "ctl": "Forma a largo plazo (CTL)",
+      "atl": "Fatiga a corto plazo (ATL)",
+      "form": "Balance de recuperación (TSB)",
+      "average_power": "Potencia media",
+      "heart_rate": "Frecuencia cardiaca",
+      "cadence": "Cadencia",
+      "pace": "Ritmo",
+      "elevation": "Elevación",
+      "calories": "Calorías",
+      "zone_time": "Tiempo en zona",
+      "readiness": "Preparación",
+      "plan_completion": "Cumplimiento del plan"
+    },
+    "unit": {
+      "count": "",
+      "seconds": "s",
+      "kilometers": "km",
+      "tss": "TSS",
+      "watts": "W",
+      "bpm": "bpm",
+      "rpm": "rpm",
+      "seconds_per_km": "s/km",
+      "meters": "m",
+      "kcal": "kcal",
+      "percent": "%",
+      "score": "puntos",
+      "dimensionless": ""
+    },
+    "column": {
+      "current": "Actual",
+      "previous": "Periodo anterior comparable",
+      "delta": "Cambio"
+    },
+    "load": {
+      "title": "Análisis de la carga de entrenamiento",
+      "comparisonCaption": "Comparación de la carga actual",
+      "trendTitle": "Tendencia canónica del servidor",
+      "sequenceLabel": "Valores de tendencia de {{metric}}",
+      "showChart": "Ver gráfico y tabla",
+      "hideChart": "Ocultar gráfico y tabla",
+      "chartRegion": "Gráficos y tablas de datos de carga de entrenamiento",
+      "goalTitle": "Objetivo de CTL",
+      "previousCanonical": "Cierre diario canónico de hace 7 días",
+      "weeklyTssTitle": "TSS de esta semana",
+      "weeklyTssBasis": "Del lunes hasta ahora en tu zona horaria",
+      "weeklyTrendCaption": "CTL, ATL y forma canónicos semanales",
+      "canonicalPeriod": "Periodo canónico UTC",
+      "inProgress": "En curso",
+      "driversTitle": "Actividades que más carga aportaron esta semana",
+      "goalResult": "Resultado del objetivo",
+      "goalAchieved": "Objetivo alcanzado",
+      "goalNotAchieved": "Aún no alcanzado",
+      "goalAchievedAt": "Alcanzado por primera vez",
+      "bandTitle": "Bandas de forma de la política",
+      "bandMeta": "Catálogo de políticas {{catalog}}",
+      "currentBand": "Banda actual: {{band}}",
+      "none": "Sin clasificación",
+      "reasons": "Códigos de motivo de la decisión",
+      "missingSignal": "Datos a revisar: {{signal}}",
+      "confidence": {
+        "low": "Confianza baja",
+        "lowBody": "Los datos son insuficientes, así que no se ofrece una conclusión firme ni una prescripción de entrenamiento.",
+        "medium": "Análisis de confianza media",
+        "high": "Análisis de confianza alta"
+      },
+      "band": {
+        "recovery_review": {
+          "label": "Revisar recuperación",
+          "explanation": "La forma es muy baja; revisa primero tu estado de recuperación."
+        },
+        "high_load": {
+          "label": "Carga alta",
+          "explanation": "La forma indica una carga de entrenamiento reciente alta."
+        },
+        "productive_load": {
+          "label": "Carga productiva",
+          "explanation": "La carga de entrenamiento se está acumulando en este rango."
+        },
+        "normal": {
+          "label": "Normal",
+          "explanation": "Este es el rango de forma normal según la política."
+        },
+        "unknown": "Banda desconocida",
+        "unknownExplanation": "Esta versión de la app no admite esta banda de la política."
+      }
+    },
+    "chart": {
+      "visualLabel": "Gráfico de tendencia a partir de la serie proporcionada por el servidor",
+      "dataToggle": "Ver datos de la serie temporal sin procesar",
+      "tableCaption": "Tabla de datos de tendencia",
+      "series": "Métrica",
+      "at": "Momento",
+      "value": "Valor"
+    },
+    "goal": {
+      "current": "Actual",
+      "target": "Objetivo",
+      "progress": "Progreso"
+    },
+    "plan": {
+      "planned": "Planificado",
+      "completed": "Completado",
+      "missed": "{{count}} elementos del plan sin hacer",
+      "replacements": "{{count}} actividades de sustitución"
+    },
+    "gap": {
+      "title": "Algunos datos necesitan atención",
+      "body": "Revisa los elementos que faltan o que aún se están actualizando."
+    },
+    "state": {
+      "label": "Estado de los datos de la respuesta",
+      "partial": "Datos parciales",
+      "stale": "Pendiente de actualizar",
+      "omitted": "{{count}} omitidos por el servidor"
+    },
+    "more": "Mostrar {{count}} elementos más",
+    "action": {
+      "OPEN_ACTIVITY": "Abrir actividad",
+      "REVIEW_DATA_GAPS": "Revisar datos que faltan",
+      "VIEW_TRAINING_LOAD": "Ver carga de entrenamiento"
+    },
+    "fallback": {
+      "title": "Solo se muestra parte del resultado",
+      "body": "La solicitud no se completó, así que solo se muestran los bloques deterministas aprobados por el servidor."
+    },
+    "unsupportedBlock": {
+      "title": "Bloque de resultado no compatible",
+      "body": "No se mostró el contenido sin procesar del bloque. Actualiza la app web e inténtalo de nuevo."
+    },
+    "prescriptionDisabled": {
+      "title": "Las prescripciones aún no son compatibles",
+      "body": "P1 no ejecuta ni muestra las prescripciones de entrenamiento."
+    },
+    "freshness": "Datos a fecha de {{at}}",
+    "timezone": "Zona horaria {{timezone}}"
+  },
+  "prescription": {
+    "title": "Ajuste para los próximos 7 días",
+    "validUntil": "Válido hasta {{at}}",
+    "proposalNotice": "Esto es una propuesta y no se guarda en tu plan de entrenamiento hasta que la confirmes.",
+    "weekTitle": "TSS recomendado para la próxima semana",
+    "confidenceLabel": "Confianza",
+    "confidence": {
+      "low": "Baja",
+      "medium": "Media",
+      "high": "Alta"
+    },
+    "dataAsOf": "Datos a fecha de",
+    "factsId": "ID de datos",
+    "planRevision": "Revisión del plan",
+    "rulesVersion": "Versión de las reglas",
+    "none": "Ninguno",
+    "duration": "{{minutes}} min",
+    "targetTss": "TSS objetivo {{value}}",
+    "reassessTitle": "Reevaluar antes de entrenar",
+    "maxAge": "medido en las últimas {{hours}} horas",
+    "evidence": "{{count}} elementos de respaldo",
+    "action": {
+      "rest": "Descanso",
+      "recovery": "Recuperación",
+      "follow_plan": "Seguir el plan",
+      "modified_workout": "Entrenamiento modificado",
+      "reassess": "Reevaluar"
+    },
+    "workout": {
+      "rest": "Descanso",
+      "recovery": "Recuperación",
+      "z2": "Z2",
+      "tempo": "Tempo",
+      "sweet_spot": "Sweet spot",
+      "threshold": "Umbral",
+      "vo2max": "VO2max",
+      "planned": "Entrenamiento planificado"
+    },
+    "metric": {
+      "form": "Forma",
+      "rhr_delta_pct": "Cambio de FC en reposo",
+      "hrv_delta_pct": "Cambio de HRV",
+      "sleep_hours": "Horas de sueño",
+      "hours_since_high_intensity": "Horas desde la última alta intensidad"
+    },
+    "operator": {
+      "gte": "al menos",
+      "gt": "más de",
+      "lte": "como máximo",
+      "lt": "menos de"
+    },
+    "signal": {
+      "subjective_fatigue": "Fatiga",
+      "soreness": "Dolor muscular",
+      "pain_or_illness": "Dolor o enfermedad"
+    },
+    "option": {
+      "subjective_fatigue": {
+        "normal": "Normal",
+        "tired": "Cansado"
+      },
+      "soreness": {
+        "none": "No",
+        "present": "Sí"
+      },
+      "pain_or_illness": {
+        "none": "No",
+        "present": "Sí"
+      }
+    },
+    "checkin": {
+      "title": "Se necesita más información para evaluar la recuperación",
+      "body": "Elige cada respuesta y luego confirma. Las preguntas sin responder quedan como desconocidas y nunca se registran automáticamente como normales.",
+      "assumedDefaults": "Calculado con tu estado habitual.",
+      "assuming": "Calculando…",
+      "adjust": "Hoy es diferente",
+      "submit": "Confirmar",
+      "cancel": "Borrar respuestas",
+      "loading": "Cargando la disponibilidad del registro de estado…",
+      "loadRetry": "Reintentar la comprobación de disponibilidad",
+      "unavailable": "El registro de estado no está disponible por ahora.",
+      "submitting": "Comprobando…",
+      "networkError": "No se pudo confirmar el resultado del envío. Puedes reintentar la misma solicitud.",
+      "retry": "Reintentar",
+      "reanalyze": "Los datos o el plan cambiaron, o el plazo del registro de estado caducó.",
+      "newAnalysis": "Iniciar un análisis nuevo",
+      "error": "No se pudo aplicar el registro de estado. Inicia un análisis nuevo en breve.",
+      "noCharge": "Sin uso adicional · 0 llamadas a la IA"
+    },
+    "insufficient": {
+      "title": "Se necesitan más datos para una prescripción",
+      "body": "Revisa los datos que faltan o continúa con tu plan actual."
+    },
+    "existingPlan": "Ver plan actual",
+    "safety": {
+      "title": "No se muestra ninguna prescripción de entrenamiento",
+      "body": "Deja de entrenar si tienes dolor o estás enfermo y busca ayuda médica si es necesario."
+    }
+  },
+  "progress": {
+    "origin": {
+      "aiCoach": "Propuesta del Entrenador IA",
+      "separate": "Esta propuesta es distinta de los ajustes semanales automáticos. El servidor vuelve a comprobar si hay conflictos con el plan actual."
+    },
+    "review": {
+      "title": "Revisar cambios del plan",
+      "body": "Elige fechas y luego revisa el antes, el después, los motivos y los datos calculados por el servidor.",
+      "selectDates": "Fechas candidatas",
+      "create": "Vista previa de los cambios",
+      "creating": "Comprobando cambios…",
+      "before": "Antes",
+      "after": "Después",
+      "reasons": "Motivos",
+      "refresh": "Actualizar estado actual",
+      "noCharge": "Lectura y vista previa: 0 llamadas a la IA · 0 cuota · 0 escrituras en el plan"
+    },
+    "confirm": {
+      "review": "Revisar la acción de aplicar",
+      "final": "Confirmar y aplicar al plan",
+      "title": "Confirmación final",
+      "body": "Solo al pulsar el siguiente botón se pide al servidor que vuelva a comprobar el consentimiento y las revisiones y cambie el plan."
+    },
+    "rollback": {
+      "action": "Revertir los cambios aplicados"
+    },
+    "states": {
+      "loading": "Comprobando las capacidades del plan.",
+      "unavailable": "El estado de las capacidades del plan no está disponible",
+      "proposalDisabled": "La creación de propuestas está desactivada por ahora. Tu plan actual no cambia.",
+      "confirmDisabled": "Aplicar está desactivado por ahora, así que tu plan no cambiará.",
+      "confirmRecoveryUnavailable": "La propuesta recuperada no tiene credencial de confirmación y es de solo lectura.",
+      "applied": "Aplicado al plan exactamente una vez",
+      "reverted": "Se restauró el estado anterior auditado",
+      "receipt": "Registro de auditoría {{id}}",
+      "stale": "El plan, el registro semanal o el consentimiento cambiaron, así que esta propuesta no se puede aplicar.",
+      "disabled": "Esta capacidad de cambio está desactivada por ahora.",
+      "conflict": "Un cambio posterior del plan entra en conflicto con esta acción, así que no se cambió nada.",
+      "error": "No se pudo verificar el estado del cambio. Tu plan actual no cambia.",
+      "reanalyze": "Volver a comprobar con un análisis nuevo",
+      "retryConfirm": "Reintentar la misma solicitud de aplicar",
+      "retryRollback": "Reintentar la misma solicitud de reversión"
+    },
+    "questions": {
+      "label": "Pregunta sobre este resultado",
+      "priority": "¿Cuál es el entrenamiento más importante en el plan de esta semana?",
+      "changed": "Explica qué cambió por mis resultados de cumplimiento recientes.",
+      "linked": "Pregunta vinculada a esta solicitud de resultado"
+    },
+    "reason": {}
+  },
+  "clarification": {
+    "title": "Haz la pregunta un poco más concreta",
+    "policy": "Esta opción: {{quota}} · {{provider}} llamadas a la IA",
+    "policyContinue": "Sin turno adicional · {{provider}} llamadas a la IA",
+    "policyNewTurn": "Tras confirmar, esto usa una pregunta nueva y puede hacer hasta una llamada a la IA",
+    "noCharge": "sin uso adicional",
+    "newTurn": "una pregunta nueva",
+    "expired": "La selección caducó. Vuelve a consultarlo como pregunta nueva.",
+    "submit": "Continuar con esta opción",
+    "newTurnConfirm": "Enviar esta opción como pregunta nueva consume uno de los turnos de hoy. ¿Continuar?",
+    "prompt": {
+      "time_range": "¿Qué periodo se debe analizar?",
+      "discipline": "¿Qué disciplina se debe analizar?",
+      "generic": "Elige una condición de análisis adicional"
+    },
+    "option": {
+      "this_week": "Esta semana",
+      "last_week": "La semana pasada",
+      "bike": "Ciclismo",
+      "run": "Carrera",
+      "swim": "Natación",
+      "generic": "{{value}}"
+    }
+  },
+  "unsupportedV2": {
+    "title": "Esta pregunta aún no es compatible",
+    "body": "Prueba a preguntar sobre resúmenes, comparaciones, tendencias, clasificaciones de actividades, objetivos o cumplimiento del plan.",
+    "suggestions": "Formas de reformular tu pregunta"
+  },
+  "v2State": {
+    "quota_exceeded": "Has usado todas las preguntas disponibles hoy.",
+    "budget_blocked": "No se puede generar una respuesta por el límite de presupuesto actual de la IA.",
+    "failed": "No se pudo completar la respuesta. Cualquier resultado parcial mostrado se limita al alcance verificado como seguro."
+  },
+  "ridePlan": {
+    "questions": {
+      "linked": "Vinculada a esta revisión exacta de los datos del Ride Plan"
+    }
+  }
+}

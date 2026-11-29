@@ -60,14 +60,19 @@ export async function getPublicUserProfiles(userIds: readonly string[], database
   const ids = [...new Set(userIds)];
   if (services && services.firestore === database && (batchUnavailableUntil.get(services.functions) ?? 0) <= Date.now() && ids.length) {
     const viewer = services.auth.currentUser;
+    // 임베드에서는 호스트가 세션 승인을 철회할 수 있다 — 승인이 내려간 WebView 는 이전 계정으로 요청하지 않는다.
+    const assertCurrent = () => {
+      if (services.auth.currentUser !== viewer || services.isSessionApproved?.(viewer) === false) throw new Error("account_changed");
+    };
+    assertCurrent();
     await services.ensureAppCheckReady();
-    if (services.auth.currentUser !== viewer) throw new Error("account_changed");
+    assertCurrent();
     try {
       const profiles = new Map<string, PublicUserProfile>();
       for (let offset = 0; offset < ids.length; offset += 50) {
         const chunk = ids.slice(offset, offset + 50);
         const response = (await httpsCallable<{ ids: string[] }, { profiles: Array<DocumentData & { id: string }> }>(services.functions, "getPublicUserProfiles")({ ids: chunk })).data;
-        if (services.auth.currentUser !== viewer) throw new Error("account_changed");
+        assertCurrent();
         if (!Array.isArray(response.profiles)) throw new Error("Invalid public profile batch response");
         for (const profile of response.profiles) if (chunk.includes(profile.id)) profiles.set(profile.id, toPublicUserProfile(profile.id, profile));
       }
