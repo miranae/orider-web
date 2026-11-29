@@ -247,6 +247,64 @@ it("uses an owned Redis signal and keeps pagination on a reconnect with the same
   }
 });
 
+it("does not let a late load-more response of the previous account deepen the new inbox on handoff", async () => {
+  const { onSnapshot } = await import("firebase/firestore");
+  const originalSnapshot = vi.mocked(onSnapshot).getMockImplementation();
+  const listeners: Array<(snap: unknown) => void> = [];
+  vi.mocked(onSnapshot).mockImplementation(((_ref: unknown, ...args: unknown[]) => {
+    listeners.push(args.find(arg => typeof arg === "function") as (snap: unknown) => void);
+    return () => {};
+  }) as unknown as typeof onSnapshot);
+  const sockets: FakeSocket[] = [];
+  class FakeSocket extends EventTarget {
+    static CLOSING = 2;
+    readyState = 1;
+    send = vi.fn();
+    close = vi.fn();
+    constructor(public url: string) { super(); sockets.push(this); }
+    deliver(revision: string) {
+      this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ v: 1, type: "notification_signal", revision }) }));
+    }
+  }
+  vi.stubGlobal("WebSocket", FakeSocket);
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
+  vi.stubEnv("VITE_ORIDER_LOCAL_WORLD", "1");
+  vi.stubEnv("VITE_ORIDER_LOCAL_NOTIFICATION_REDIS", "1");
+  resetRuntimeConfigForTests({ useEmulators: true, firebaseProjectId: "demo-orider-lab" });
+  Object.assign(state.user, { getIdToken: async () => "local-test-token" });
+  try {
+    state.list.mockResolvedValue({ items: [{ id: "a1" }], nextCursor: "p2" });
+    const signal = (revision: number) => ({ metadata: { fromCache: false }, exists: () => true, data: () => ({ revision }) });
+    const { result, rerender, unmount } = renderHook(() => useNotificationInbox());
+    await act(async () => {});
+    await act(async () => listeners[listeners.length - 1]?.(signal(1)));
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+    let resolve!: (value: unknown) => void;
+    state.list.mockReturnValueOnce(new Promise(r => { resolve = r; }));
+    act(() => { void result.current.more(); });
+    state.user = { uid: "b", isAnonymous: false, getIdToken: async () => "local-test-token" } as typeof state.user;
+    state.list.mockImplementation(async (cursor?: string) => cursor === "p2"
+      ? { items: [{ id: "b2" }], nextCursor: null }
+      : { items: [{ id: "b1" }], nextCursor: "p2" });
+    rerender();
+    await act(async () => {});
+    await act(async () => listeners[listeners.length - 1]?.(signal(1)));
+    await waitFor(() => expect(result.current.items.map(item => item.id)).toEqual(["b1"]));
+    await act(async () => resolve({ items: [{ id: "a2" }], nextCursor: null }));
+    expect(result.current.items.map(item => item.id)).toEqual(["b1"]);
+    // 월드 신호로 인계(preservePages)될 때 읽는 깊이는 새 알림함 기준 1페이지여야 한다.
+    const socket = sockets[sockets.length - 1];
+    act(() => { socket?.dispatchEvent(new Event("open")); });
+    const before = state.list.mock.calls.length;
+    await act(async () => socket?.deliver("1790000000:012345678"));
+    expect(state.list).toHaveBeenCalledTimes(before + 1);
+    unmount();
+  } finally {
+    vi.mocked(onSnapshot).mockImplementation(originalSnapshot!);
+    vi.unstubAllGlobals(); vi.unstubAllEnvs(); resetRuntimeConfigForTests();
+  }
+});
+
 it.each(["timer", "suspended tab", "server expiration before browser clock"])("authenticates a hosted subscription and restores Firestore on token renewal (%s)", async renewal => {
   const { onSnapshot } = await import("firebase/firestore");
   const { getAppCheckToken } = await import("../services/firebase");

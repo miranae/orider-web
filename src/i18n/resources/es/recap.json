@@ -1,0 +1,66 @@
+{
+  "title": "Registros anuales",
+  "subtitle": "Mis actividades de {{year}}",
+  "rider": "Ciclista",
+  "loginRequired": "Inicia sesión.",
+  "loading": "Cargando...",
+  "loadError": "No se pudieron cargar los registros anuales. Inténtalo de nuevo.",
+  "selectYear": "Seleccionar año",
+  "activeDays": "{{count}} días activos",
+  "totalCalories": "{{kcal}} kcal quemadas",
+  "monthShort": "{{month}}",
+  "empty": {
+    "title": "Aún no hay actividades en {{year}}",
+    "desc": "Registra una actividad y se irá completando tu resumen del año."
+  },
+  "section": {
+    "totals": "Total anual",
+    "consistency": "Constancia de 90 días",
+    "byDiscipline": "Por deporte",
+    "highlights": "Mejores esfuerzos",
+    "monthly": "Tendencia mensual",
+    "share": "Compartir",
+    "runningRecords": "Récords y medallas de carrera de siempre",
+    "lifetimeRecords": "Récords de distancia de siempre"
+  },
+  "stat": {
+    "distance": "Distancia total",
+    "time": "Tiempo total",
+    "elevation": "Desnivel total",
+    "activities": "Actividades"
+  },
+  "unit": {
+    "hour": "h",
+    "count": "",
+    "day": "d",
+    "week": "sem"
+  },
+  "highlight": {
+    "longestDistance": "La distancia más larga",
+    "longestDuration": "El tiempo más largo",
+    "biggestClimb": "Mayor ascenso"
+  },
+  "consistency": {
+    "score": "Puntuación de constancia",
+    "activeDays": "Días activos",
+    "activeWeeks": "Semanas activas",
+    "streak": "Racha más larga",
+    "note": "Basado en los últimos {{window}} días. Tu racha activa actual es de {{current}} días."
+  },
+  "share": {
+    "desc": "Guarda tu año como imagen de tarjeta para redes sociales.",
+    "square": "Compartir tarjeta cuadrada",
+    "story": "Guardar tarjeta de historia"
+  },
+  "shareTitle": "Resumen del año {{year}}",
+  "shareFooter": "orider.co.kr · Orider",
+  "scope": {
+    "all": "Todos los deportes",
+    "bike": "Ciclismo",
+    "run": "Correr, caminar y senderismo",
+    "swim": "Natación"
+  },
+  "activityCount": "{{count}} actividades",
+  "activityCount_one": "{{count}} actividad",
+  "activityCount_other": "{{count}} actividades"
+}

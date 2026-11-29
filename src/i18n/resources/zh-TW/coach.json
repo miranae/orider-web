@@ -1,0 +1,668 @@
+{
+  "open": "詢問 AI 教練",
+  "close": "關閉 AI 教練",
+  "title": "O·RIDER 教練",
+  "subtitle": "依據您的運動紀錄回答。",
+  "independentNote": "新問題會儲存為新的對話。",
+  "latestActivityReviewLinked": "最近一次運動教練模式",
+  "latestActivityReviewClear": "結束最近一次運動教練模式",
+  "context": "{{discipline}}紀錄分析",
+  "pmc": {
+    "title": "訓練負荷與狀態",
+    "subtitle": "{{discipline}}正式資料",
+    "loading": "正在確認訓練負荷…",
+    "unavailable": "目前無法載入訓練負荷卡片，您仍可使用原有的體能畫面。",
+    "accessibleStatus": "資料狀態 {{status}}，新鮮度 {{freshness}}，來源品質 {{quality}}",
+    "metrics": {
+      "ctl": "長期體能（CTL）",
+      "atl": "短期疲勞（ATL）",
+      "form": "恢復狀態（TSB）"
+    },
+    "delta7d": "7 天變化 {{value}}",
+    "asOf": "截至 {{value}}",
+    "sourceQuality": "新鮮度 {{freshness}} · 來源 {{quality}}",
+    "questionsLabel": "關於目前訓練負荷的範例問題",
+    "questions": {
+      "pmc_recent_load_change": "最近 7 天我的訓練負荷有什麼變化？",
+      "pmc_current_form_intensity": "依目前的狀態，這週的強度該怎麼安排？"
+    },
+    "status": {
+      "ok": "已確認",
+      "partial": "部分資料",
+      "stale": "需要更新",
+      "missing": "資料不足"
+    },
+    "freshness": {
+      "fresh": "最新",
+      "stale": "過舊",
+      "missing": "無法確認"
+    },
+    "quality": {
+      "complete": "完整",
+      "estimated": "部分推估",
+      "incomplete": "不完整",
+      "unavailable": "無法確認"
+    },
+    "interpretation": {
+      "normal_load": "目前的負荷屬於一般範圍。",
+      "productive_load": "目前的負荷屬於有效訓練範圍。",
+      "high_load": "最近的負荷屬於偏高範圍。",
+      "recovery_review": "決定運動強度前，請一併檢查恢復狀態。",
+      "insufficient_history": "判斷所需的紀錄不足。",
+      "incomplete_data": "部分資料缺漏，因此不提供確定的解讀。",
+      "refresh_required": "請在資料更新後再次確認狀態。",
+      "data_unavailable": "目前沒有可解讀的資料。"
+    },
+    "safe": {
+      "partial": "僅有部分資料，因此不提供確定的解讀。選擇問題時，此資料狀態也會一併傳送。",
+      "stale": "資料已過舊，因此不提供確定的解讀與問題連結。",
+      "missing": "缺少必要資料，因此不提供確定的解讀與問題連結。",
+      "ok": ""
+    }
+  },
+  "rider": {
+    "title": "Rider Insight",
+    "subtitle": "O·RIDER 功率-時長正式結果",
+    "loading": "正在確認您的騎士特性…",
+    "unavailable": "目前無法載入 Rider Insight，您仍可使用原有的體能 PDC 結果。",
+    "accessibleStatus": "騎士分析狀態 {{status}}，正式活動 {{count}} 筆",
+    "resultLabel": "我的騎士類型",
+    "confidence": "可信度 {{value}}%",
+    "ability": "綜合能力 第 {{value}} 百分位",
+    "axis": {
+      "endurance": "持續傾向 · 爆發 − / 持續 +",
+      "weight": "輸出傾向 · 絕對功率 − / W/kg +"
+    },
+    "durationTitle": "各時長能力",
+    "duration": {
+      "5s": "5 秒",
+      "1m": "1 分鐘",
+      "5m": "5 分鐘",
+      "20m": "20 分鐘"
+    },
+    "strength": "強項",
+    "improve": "待加強",
+    "asOf": "截至 {{value}}",
+    "sourceNote": "使用 O·RIDER 實測功率 PDC 正式資料，活動 ID、日期與紀錄歷程不會傳送給 AI。",
+    "questionsLabel": "關於目前 Rider Insight 的範例問題",
+    "questions": {
+      "RIDER_TYPE_STRENGTHS": "請說明我的騎士類型、強項與待加強之處。",
+      "RIDER_DURATION_PRIORITY": "我應該優先訓練哪個時長區間？"
+    },
+    "status": {
+      "ok": "已確認",
+      "missing": "沒有 PDC",
+      "missing_weight": "需要體重",
+      "insufficient_activity": "活動不足",
+      "low_confidence": "可信度不足",
+      "unsupported": "不支援"
+    },
+    "safe": {
+      "missing": "目前還沒有分類所需的實測功率 PDC，因此不判定騎士類型。",
+      "missing_weight": "缺少計算 W/kg 所需的體重，因此不判定騎士類型。",
+      "insufficient_activity": "正式活動目前有 {{count}} 筆。累積達 5 筆以上前，不判定騎士類型。",
+      "low_confidence": "分類可信度未達標準，因此不判定騎士類型、強項與待加強之處。",
+      "unsupported": "Rider Insight 目前僅支援自行車。",
+      "ok": ""
+    }
+  },
+  "signInRequired": "AI 教練需要您登入才能分析您的運動紀錄。",
+  "signIn": "登入",
+  "loadingStatus": "正在確認今日可使用次數…",
+  "loadError": "無法載入 AI 教練狀態，請稍後再開啟。",
+  "reloadStatus": "重新確認狀態",
+  "loadingAnswer": "正在確認您的運動紀錄並準備回答…",
+  "loadingHonest": "伺服器只會傳送完成的回答，因此不顯示目前的詳細處理階段。",
+  "inputLabel": "關於我的運動的問題",
+  "responseFormat": {
+    "tableCaption": "運動紀錄表",
+    "category": "分類",
+    "distributionChartLabel": "運動紀錄分布圖",
+    "showLess": "收合",
+    "blockFallbackTitle": "此結果以表格顯示",
+    "blockFallbackBody": "可用於圖表的有效數值不足，因此改用已驗證的資料表。",
+    "fallbackTitle": "以預設格式顯示",
+    "fallbackBody": "此回答沒有可用圖表呈現的趨勢或數值分布資料，因此使用已驗證的預設格式。"
+  },
+  "placeholder": {
+    "bike": "例如：幫我整理今天騎車的平均功率、心率和踏頻。",
+    "run": "例如：幫我整理今天跑步的心率、步頻、時間和距離。",
+    "swim": "例如：幫我整理今天游泳的心率、時間和距離。"
+  },
+  "submit": "提問",
+  "another": "提出其他問題",
+  "readError": {
+    "verification": "無法完成瀏覽器安全驗證。請確認網路連線，或是否有擴充功能封鎖了連線，然後再試一次。",
+    "verificationWait": "瀏覽器安全驗證暫時受到限制，請稍候再試。",
+    "transport": "無法確認伺服器回應，請檢查連線狀態後再試一次。",
+    "auth": "無法確認登入狀態，請重新登入後再試一次。",
+    "service": "伺服器無法處理此請求，請稍後再試。",
+    "unknown": "無法確認資訊，請稍後再試。"
+  },
+  "history": {
+    "open": "對話紀錄",
+    "eyebrow": "AI 教練",
+    "entryTitle": "詢問 AI 教練",
+    "entryDescription": "依據您的運動紀錄，一起檢視訓練狀態與下一步計畫。",
+    "signInTitle": "用您的紀錄開始接受指導",
+    "title": "對話紀錄",
+    "description": "問題與回答會儲存在您的帳號中，直到您刪除對話或帳號為止。",
+    "signInRequired": "請登入以查看 AI 教練的對話紀錄。",
+    "listTitle": "已儲存的對話",
+    "loading": "正在載入對話紀錄…",
+    "loadFailed": "無法載入對話紀錄。",
+    "retry": "再試一次",
+    "emptyTitle": "目前還沒有已儲存的對話",
+    "emptyBody": "向 AI 教練提問後，對話會儲存在這裡。",
+    "selectTitle": "請選擇要查看的對話",
+    "selectBody": "您可以查看所選對話的問題與回答，並接著提問。",
+    "turnCount": "{{count}} 個問題",
+    "turnNumber": "對話 {{count}}",
+    "you": "我",
+    "coachName": "O·RIDER 教練",
+    "loadMore": "載入更多對話",
+    "loadEarlierTurns": "載入較早的對話",
+    "loadingThread": "正在載入所選對話…",
+    "threadLoadFailed": "無法載入所選對話。",
+    "back": "返回對話清單",
+    "followUpLabel": "在此對話中接著提問",
+    "followUpPlaceholder": "例如：和上週相比有什麼不同？",
+    "contextNote": "接著提問時，此對話最近最多 3 組問題與回答（合計最多 5 KiB）可能會用於外部 AI 處理。",
+    "followUp": "接著提問",
+    "loadingQuota": "正在確認今日可使用次數…",
+    "quotaLoadFailed": "無法確認 AI 教練可使用次數",
+    "retryQuota": "重新確認使用次數",
+    "followUpTerminalSaved": "請求結果已儲存至對話紀錄。請查看顯示的結果以確認回答是否完成。",
+    "followUpSaved": "已儲存回答並載入最新對話。",
+    "submitFailed": "無法送出問題，已保留您輸入的內容。",
+    "sameRequestRetry": "重新確認相同請求的結果",
+    "sameRequestRetryNote": "以相同的請求 ID 與回答格式重新確認結果。不會要求新的使用次數，實際是否扣除僅以伺服器回應為準。",
+    "delete": "刪除對話",
+    "deleteNamed": "刪除「{{title}}」對話",
+    "deleteTitle": "要刪除此對話嗎？",
+    "deleteConfirm": "「{{title}}」中的所有問題與回答將被永久刪除，且無法復原。",
+    "deleteAll": "全部刪除",
+    "deleteAllTitle": "要刪除所有 AI 教練對話嗎？",
+    "deleteAllConfirm": "所有已儲存的對話與問答將被永久刪除，且無法復原。",
+    "readOnlyPrescription": "過去回答中的處方僅供紀錄檢視。報到、套用與復原請在目前的計畫中進行。"
+  },
+  "serviceUnavailable": {
+    "title": "AI 教練準備中",
+    "body": "AI 回答功能目前暫停中，此次請求未扣除使用次數。請稍後再確認。",
+    "close": "關閉，稍後再試"
+  },
+  "suggestions": {
+    "title": "試著這樣問",
+    "labels": {
+      "bike": {
+        "1": "FTP 目標指導",
+        "2": "今日運動回顧",
+        "3": "一個月身體狀態"
+      },
+      "run": {
+        "1": "10km 目標指導",
+        "2": "今日運動回顧",
+        "3": "一個月身體狀態"
+      },
+      "swim": {
+        "1": "1,500m 目標指導",
+        "2": "今日運動回顧",
+        "3": "一個月身體狀態"
+      }
+    },
+    "bike": {
+      "1": "我想達到 FTP 3.5 W/kg。請查看我最近一個月的運動紀錄，分析與目標的差距，並指導我訓練方向。",
+      "2": "請查看我最近一次的運動紀錄，指導我做得好的地方與需要加強的地方，並建議下次運動該做什麼。",
+      "3": "請查看我最近一個月的運動紀錄，分析我的體能、疲勞與恢復狀態。"
+    },
+    "run": {
+      "1": "我想在 50 分鐘內跑完 10km。請查看我最近一個月的跑步紀錄，分析與目標的差距，並指導我訓練方向。",
+      "2": "請查看我今天的跑步紀錄，指導我做得好的地方與需要加強的地方，並建議下次跑步該做什麼。",
+      "3": "請查看我最近一個月的跑步紀錄，分析我的體能、疲勞與恢復狀態。"
+    },
+    "swim": {
+      "1": "我想在 30 分鐘內游完 1,500m 自由式。請查看我最近一個月的游泳紀錄，分析與目標的差距，並指導我訓練方向。",
+      "2": "請查看我今天的游泳紀錄，指導我做得好的地方與需要加強的地方，並建議下次游泳該做什麼。",
+      "3": "請查看我最近一個月的游泳紀錄，分析我的體能、疲勞與恢復狀態。"
+    }
+  },
+  "discipline": {
+    "bike": "自行車",
+    "run": "跑步",
+    "swim": "游泳"
+  },
+  "period": {
+    "default": "由伺服器從問題判斷期間",
+    "current7d": "最近 7 天",
+    "current28d": "最近 28 天",
+    "previous28d": "前 28 天"
+  },
+  "goal": {
+    "included": "包含目標",
+    "notIncluded": "不含目標"
+  },
+  "quota": {
+    "remaining": "今日剩餘 {{count}} 次",
+    "exhausted": "今日次數已用完 · {{resetAt}} 後可再次使用",
+    "previousConsumed": "此請求已使用今日 1 次使用次數。"
+  },
+  "retry": {
+    "same": "重新確認相同請求",
+    "poll": "重新確認結果",
+    "replay": "重新確認已儲存的結果",
+    "newTurnTitle": "以新問題重試",
+    "newTurnConfirm": "要再使用今日 1 次次數重新提問嗎？",
+    "newTurnAction": "使用 1 次並重新提問"
+  },
+  "states": {
+    "network": {
+      "title": "無法確認回答",
+      "body": "可以用相同的 requestId 重新確認結果。是否額外扣除次數僅以伺服器回應為準。"
+    },
+    "compatibility": {
+      "title": "無法安全地顯示此回答",
+      "body": "App 與 AI 教練的回應格式不相符，未自動提交新問題。"
+    },
+    "terminal": {
+      "title": "無法處理此請求",
+      "body": "未自動重試相同請求，也未自動提交新問題。請改問其他問題。"
+    },
+    "ok": {
+      "body": ""
+    },
+    "insufficient_data": {
+      "body": "分析所需的運動紀錄不足。"
+    },
+    "stale": {
+      "body": "部分最新計算仍在等待中，請一併查看目前的依據。"
+    },
+    "unsupported": {
+      "body": "目前支援最近運動摘要與 28 天比較的問題。"
+    },
+    "quota_exceeded": {
+      "body": "今日可使用的 AI 教練提問次數已全部用完。"
+    },
+    "budget_blocked": {
+      "body": "目前無法產生 AI 說明，請稍後再確認。"
+    },
+    "fallback": {
+      "body": "僅顯示已安全確認範圍內的指引。"
+    }
+  },
+  "p2Unavailable": {
+    "title": "尚未完成最近一次運動的指導",
+    "graph_feature_disabled": "此指導流程目前已停用，未自動提交新問題。",
+    "rollout_ineligible": "您的帳號目前尚未開放此指導流程，未自動提交新問題。",
+    "rollout_dependency_unavailable": "請在所需元件準備就緒後，以相同請求重新確認。",
+    "graph_execution_unavailable": "請以相同請求重新確認執行結果。未自動切換至其他指導流程。",
+    "latest_activity_missing": "沒有可查看的最近運動紀錄。未自動切換至其他指導流程。"
+  },
+  "actions": {
+    "FOLLOW_EXISTING_PLAN": "查看現有計畫",
+    "REVIEW_RECOVERY_BEFORE_TRAINING": "查看恢復指標",
+    "CHECK_MISSING_DATA": "查看缺漏資料",
+    "OPEN_PLAN": "開啟訓練計畫",
+    "NO_ACTIVE_GOAL": "設定訓練目標"
+  },
+  "evidence": {
+    "toggle": "查看 {{count}} 項分析依據"
+  },
+  "freshness": "資料截至 {{at}}",
+  "latestActivity": "最近活動 {{at}}",
+  "staleSources": "{{count}} 項資料等待更新",
+  "feedback": {
+    "label": "評價此回答",
+    "prompt": "這個回答有幫助嗎？",
+    "helpful": "有幫助",
+    "notHelpful": "沒有幫助"
+  },
+  "answer": {
+    "block": {
+      "narrative": "一句話結論",
+      "metric_grid": "目前狀態",
+      "comparison_table": "期間比較",
+      "time_series": "趨勢",
+      "distribution": "分布",
+      "ranking": "排名",
+      "activity_list": "相關活動",
+      "goal_progress": "目標進度",
+      "plan_adherence": "計畫執行率",
+      "data_gap": "資料確認",
+      "action": "下一步"
+    },
+    "template": {
+      "metric_summary": "目前狀態摘要",
+      "comparison_summary": "期間比較摘要"
+    },
+    "metricLabel": "指標",
+    "metric": {
+      "activity_count": "活動次數",
+      "duration": "活動時間",
+      "distance": "移動距離",
+      "tss": "訓練負荷（TSS）",
+      "ctl": "長期體能（CTL）",
+      "atl": "短期疲勞（ATL）",
+      "form": "恢復狀態（TSB）",
+      "average_power": "平均功率",
+      "heart_rate": "心率",
+      "cadence": "踏頻",
+      "pace": "配速",
+      "elevation": "爬升",
+      "calories": "消耗熱量",
+      "zone_time": "區間時間",
+      "readiness": "恢復準備度",
+      "plan_completion": "計畫完成度"
+    },
+    "unit": {
+      "count": "",
+      "seconds": "秒",
+      "kilometers": "km",
+      "tss": "TSS",
+      "watts": "W",
+      "bpm": "bpm",
+      "rpm": "rpm",
+      "seconds_per_km": "秒/km",
+      "meters": "m",
+      "kcal": "kcal",
+      "percent": "%",
+      "score": "分",
+      "dimensionless": ""
+    },
+    "column": {
+      "current": "目前",
+      "previous": "先前比較值",
+      "delta": "變化"
+    },
+    "load": {
+      "title": "訓練負荷分析",
+      "comparisonCaption": "目前負荷比較",
+      "trendTitle": "伺服器正式趨勢",
+      "sequenceLabel": "{{metric}}趨勢值",
+      "showChart": "以圖表與表格查看",
+      "hideChart": "收合圖表與表格",
+      "chartRegion": "訓練負荷圖表與資料表",
+      "goalTitle": "CTL 目標",
+      "previousCanonical": "7 天前的正式每日結算",
+      "weeklyTssTitle": "本週的 TSS",
+      "weeklyTssBasis": "依您的時區，從週一到目前為止",
+      "weeklyTrendCaption": "每週正式 CTL、ATL 與 Form",
+      "canonicalPeriod": "UTC 正式期間",
+      "inProgress": "進行中",
+      "driversTitle": "本週負荷貢獻最高的活動",
+      "goalResult": "是否達成",
+      "goalAchieved": "已達成目標",
+      "goalNotAchieved": "尚未達成",
+      "goalAchievedAt": "首次達成日",
+      "bandTitle": "Form 標準區間",
+      "bandMeta": "政策目錄 {{catalog}}",
+      "currentBand": "目前區間 {{band}}",
+      "none": "無判定",
+      "reasons": "判定依據代碼",
+      "missingSignal": "需確認的資料：{{signal}}",
+      "confidence": {
+        "low": "低可信度",
+        "lowBody": "資料不足，因此不提供明確結論或訓練處方。",
+        "medium": "中等可信度分析",
+        "high": "高可信度分析"
+      },
+      "band": {
+        "recovery_review": {
+          "label": "建議檢查恢復狀態",
+          "explanation": "Form 非常低，應先確認恢復狀態。"
+        },
+        "high_load": {
+          "label": "高負荷",
+          "explanation": "Form 偏低，近期負荷較高。"
+        },
+        "productive_load": {
+          "label": "有效負荷",
+          "explanation": "訓練負荷正在累積的區間。"
+        },
+        "normal": {
+          "label": "一般",
+          "explanation": "依政策屬於一般 Form 區間。"
+        },
+        "unknown": "未知區間",
+        "unknownExplanation": "目前 App 版本不支援此政策區間。"
+      }
+    },
+    "chart": {
+      "visualLabel": "依伺服器提供的時間序列繪製的趨勢圖",
+      "dataToggle": "查看原始時間序列資料",
+      "tableCaption": "趨勢資料表",
+      "series": "指標",
+      "at": "時間點",
+      "value": "數值"
+    },
+    "goal": {
+      "current": "目前",
+      "target": "目標",
+      "progress": "進度"
+    },
+    "plan": {
+      "planned": "計畫",
+      "completed": "已完成",
+      "missed": "錯過 {{count}} 項計畫",
+      "replacements": "替代活動 {{count}} 項"
+    },
+    "gap": {
+      "title": "有需要確認的資料",
+      "body": "請確認缺漏或仍在更新中的項目。"
+    },
+    "state": {
+      "label": "回答資料狀態",
+      "partial": "部分資料",
+      "stale": "等待更新",
+      "omitted": "伺服器省略了 {{count}} 項"
+    },
+    "more": "再顯示 {{count}} 項",
+    "action": {
+      "OPEN_ACTIVITY": "開啟活動",
+      "REVIEW_DATA_GAPS": "查看缺漏資料",
+      "VIEW_TRAINING_LOAD": "查看訓練負荷"
+    },
+    "fallback": {
+      "title": "僅顯示部分結果",
+      "body": "請求未完成，因此僅顯示伺服器確認安全的確定性區塊。"
+    },
+    "unsupportedBlock": {
+      "title": "不支援的結果區塊",
+      "body": "未顯示此區塊的原始資料。請更新網頁版後再確認。"
+    },
+    "prescriptionDisabled": {
+      "title": "目前尚不支援處方結果",
+      "body": "P1 不會執行或顯示訓練處方。"
+    },
+    "freshness": "資料截至 {{at}}",
+    "timezone": "時區 {{timezone}}"
+  },
+  "prescription": {
+    "title": "未來 7 天調整方案",
+    "validUntil": "有效期限至 {{at}}",
+    "proposalNotice": "此內容僅為建議，在您確認前不會儲存至訓練計畫。",
+    "weekTitle": "下週建議 TSS",
+    "confidenceLabel": "可信度",
+    "confidence": {
+      "low": "低",
+      "medium": "中",
+      "high": "高"
+    },
+    "dataAsOf": "資料基準時間",
+    "factsId": "事實 ID",
+    "planRevision": "計畫修訂版本",
+    "rulesVersion": "規則版本",
+    "none": "無",
+    "duration": "{{minutes}} 分鐘",
+    "targetTss": "目標 TSS {{value}}",
+    "reassessTitle": "運動前重新評估條件",
+    "maxAge": "{{hours}} 小時內測量",
+    "evidence": "依據 {{count}} 項",
+    "action": {
+      "rest": "休息",
+      "recovery": "恢復運動",
+      "follow_plan": "依原計畫",
+      "modified_workout": "調整後課表",
+      "reassess": "重新評估"
+    },
+    "workout": {
+      "rest": "休息",
+      "recovery": "恢復",
+      "z2": "Z2",
+      "tempo": "節奏",
+      "sweet_spot": "甜蜜點",
+      "threshold": "閾值",
+      "vo2max": "VO2max",
+      "planned": "計畫課表"
+    },
+    "metric": {
+      "form": "Form",
+      "rhr_delta_pct": "靜止心率變化",
+      "hrv_delta_pct": "HRV 變化",
+      "sleep_hours": "睡眠時間",
+      "hours_since_high_intensity": "距高強度運動經過時間"
+    },
+    "operator": {
+      "gte": "以上",
+      "gt": "超過",
+      "lte": "以下",
+      "lt": "未滿"
+    },
+    "signal": {
+      "subjective_fatigue": "主觀疲勞",
+      "soreness": "肌肉痠痛",
+      "pain_or_illness": "痛苦或疾病"
+    },
+    "option": {
+      "subjective_fatigue": {
+        "normal": "普通",
+        "tired": "疲累"
+      },
+      "soreness": {
+        "none": "無",
+        "present": "有"
+      },
+      "pain_or_illness": {
+        "none": "無",
+        "present": "有"
+      }
+    },
+    "checkin": {
+      "title": "判斷恢復狀態所需的資訊不足",
+      "body": "請自行選擇下列項目並按下確認。未回答的項目會保留為未確認，不會自動記錄為正常狀態。",
+      "assumedDefaults": "已依平常的身體狀況計算。",
+      "assuming": "計算中…",
+      "adjust": "今天狀況不同",
+      "submit": "確認",
+      "cancel": "取消輸入",
+      "loading": "正在載入狀態確認功能。",
+      "loadRetry": "重新確認功能狀態",
+      "unavailable": "目前無法使用狀態確認功能。",
+      "submitting": "確認中…",
+      "networkError": "無法確認傳送結果，可以用相同請求重新確認。",
+      "retry": "再試一次",
+      "reanalyze": "資料或計畫已變更，或確認時間已過期。",
+      "newAnalysis": "開始新的分析",
+      "error": "無法套用狀態，請稍後開始新的分析。",
+      "noCharge": "不額外扣除次數 · AI 呼叫 0 次"
+    },
+    "insufficient": {
+      "title": "處方所需的資料不足",
+      "body": "請確認缺漏的資料，或沿用現有計畫。"
+    },
+    "existingPlan": "查看現有計畫",
+    "safety": {
+      "title": "不顯示運動處方",
+      "body": "若有疼痛或身體不適，請停止運動，必要時請尋求醫療專業人員協助。"
+    }
+  },
+  "progress": {
+    "origin": {
+      "aiCoach": "AI 教練建議",
+      "separate": "此建議與自動每週調整不同。伺服器會重新確認是否與目前計畫衝突。"
+    },
+    "review": {
+      "title": "檢視計畫變更",
+      "body": "選擇要套用的日期後，請查看伺服器產生的變更前後內容與依據。",
+      "selectDates": "可套用的候選日期",
+      "create": "預覽變更方案",
+      "creating": "正在確認變更方案…",
+      "before": "變更前",
+      "after": "變更後",
+      "reasons": "變更原因",
+      "refresh": "重新整理目前狀態",
+      "noCharge": "查詢與預覽：AI 呼叫 0 次 · 使用次數 0 · 計畫儲存 0 次"
+    },
+    "confirm": {
+      "review": "檢視套用內容",
+      "final": "確認並套用至計畫",
+      "title": "最終確認",
+      "body": "只有在按下一個按鈕時，伺服器才會重新確認目前修訂版本與同意狀態，並變更計畫。"
+    },
+    "rollback": {
+      "action": "復原已套用的內容"
+    },
+    "states": {
+      "loading": "正在確認計畫功能。",
+      "unavailable": "無法確認計畫功能狀態",
+      "proposalDisabled": "目前已關閉變更方案產生功能，現有計畫維持不變。",
+      "confirmDisabled": "目前已關閉套用功能，計畫不會變更。",
+      "confirmRecoveryUnavailable": "復原的變更方案缺少套用確認資訊，僅能查看。",
+      "applied": "已套用至計畫（僅一次）",
+      "reverted": "已依稽核紀錄復原至變更前狀態",
+      "receipt": "稽核紀錄 {{id}}",
+      "stale": "計畫、每週報到或同意狀態已變更，無法套用此變更方案。",
+      "disabled": "此變更功能目前已關閉。",
+      "conflict": "與之後的計畫變更衝突，為安全起見未進行任何處理。",
+      "error": "無法確認變更狀態，現有計畫維持不變。",
+      "reanalyze": "以新的分析重新確認",
+      "retryConfirm": "重新確認相同的套用請求",
+      "retryRollback": "重新確認相同的復原請求"
+    },
+    "questions": {
+      "label": "針對此結果接著提問",
+      "priority": "本週計畫中最重要的課表是哪一個？",
+      "changed": "請說明因為最近的完成結果而改變的部分。",
+      "linked": "與此結果請求連結的問題"
+    },
+    "reason": {}
+  },
+  "clarification": {
+    "title": "請將問題說得更具體一些",
+    "policy": "此選擇：{{quota}} · AI 呼叫 {{provider}} 次",
+    "policyContinue": "此選擇不額外扣除次數 · AI 呼叫 {{provider}} 次",
+    "policyNewTurn": "確認後將使用 1 次新問題次數，並可能依問題呼叫 AI 最多 1 次",
+    "noCharge": "不額外扣除次數",
+    "newTurn": "使用 1 次新問題",
+    "expired": "已超過可選擇的時間，請以新問題重新確認。",
+    "submit": "以此條件繼續",
+    "newTurnConfirm": "將所選條件以新問題提交，會使用今日 1 次使用次數。要繼續嗎？",
+    "prompt": {
+      "time_range": "要分析哪個期間？",
+      "discipline": "要分析哪個項目？",
+      "generic": "請選擇額外的分析條件"
+    },
+    "option": {
+      "this_week": "本週",
+      "last_week": "上週",
+      "bike": "自行車",
+      "run": "跑步",
+      "swim": "游泳",
+      "generic": "{{value}}"
+    }
+  },
+  "unsupportedV2": {
+    "title": "目前不支援此問題",
+    "body": "可以試著詢問運動紀錄的摘要、期間比較、趨勢、活動排名，或目標與計畫執行情況。",
+    "suggestions": "問題修改範例"
+  },
+  "v2State": {
+    "quota_exceeded": "今日可使用的提問次數已全部用完。",
+    "budget_blocked": "目前受 AI 分析預算限制，無法產生回答。",
+    "failed": "無法完成回答。若有顯示部分結果，該結果僅限於已安全確認的範圍。"
+  },
+  "ridePlan": {
+    "questions": {
+      "linked": "已連結至此 Ride Plan 的同一輸入版本"
+    }
+  }
+}

@@ -109,6 +109,31 @@ it("shares one connection across visible cards and refreshes only the changed ac
     expect(second.result.current.maps.b).toBeDefined();
   } finally { first.unmount(); second.unmount(); }
 });
+it("clears a Firestore-loaded map and rechecks access when the first World frame denies the activity (#1961)", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
+  vi.stubEnv("VITE_ORIDER_LOCAL_WORLD", "1");
+  vi.stubEnv("VITE_ORIDER_LOCAL_ACTIVITY_MAP_REDIS", "1");
+  m.services.firestore.app.options.projectId = "demo-orider-lab";
+  m.services.auth.currentUser = { uid: "owner", getIdToken: async () => "emulator-token" };
+  const socket = { send: vi.fn(), close: vi.fn(), onopen: vi.fn(), onmessage: (_: { data: string }) => {}, onclose: vi.fn() };
+  const open = vi.fn();
+  vi.stubGlobal("WebSocket", class { constructor() { open(); return socket; } });
+  const view = renderHook(() => usePublicActivityMaps(["a"]));
+  try {
+    await waitFor(() => expect(open).toHaveBeenCalledOnce());
+    // 월드가 붙기 전에 Firestore 기준값으로 지도를 받는다.
+    signal("a", 1); viewerSignal(1);
+    await waitFor(() => expect(view.result.current.maps.a).toEqual(map));
+    // 그 사이 접근이 철회되어 월드 첫 프레임이 이 활동을 거부한다(Firestore 신호는 오지 않음).
+    m.load.mockResolvedValue(null);
+    m.load.mockClear();
+    act(() => socket.onopen());
+    act(() => socket.onmessage({ data: JSON.stringify({ v: 1, type: "activity_map_signal", deniedActivityIds: ["a"] }) }));
+    expect(view.result.current.maps.a).toBeUndefined();
+    await waitFor(() => expect(view.result.current.maps).toEqual({ a: null }));
+    expect(m.load).toHaveBeenCalledWith(m.services, "a");
+  } finally { view.unmount(); }
+});
 it("loads once every signal has a baseline and never polls", async () => {
   vi.useFakeTimers();
   const view = renderHook(() => usePublicActivityMaps(["a", "b"]));

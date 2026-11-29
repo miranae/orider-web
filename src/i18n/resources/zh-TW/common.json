@@ -1,0 +1,591 @@
+{
+  "surfaceStatus": {
+    "loadingAnalysis": "正在載入分析",
+    "loadingProfile": "正在載入個人資料",
+    "loadingScreen": "正在載入畫面",
+    "waitingAuthorization": "正在等待應用程式授權",
+    "creatorViews": "創作者中心瀏覽數",
+    "share": "分享"
+  },
+  "button": {
+    "save": "儲存",
+    "cancel": "取消",
+    "confirm": "確認",
+    "delete": "刪除",
+    "edit": "編輯",
+    "back": "返回",
+    "loading": "載入中…",
+    "retry": "再試一次",
+    "close": "關閉",
+    "more": "更多",
+    "nextTabs": "更多分頁",
+    "previousTabs": "上一組分頁",
+    "less": "收合",
+    "login": "登入",
+    "logout": "登出",
+    "loginGoogle": "登入",
+    "markAllRead": "全部標為已讀"
+  },
+  "error": {
+    "generic": "發生錯誤。",
+    "network": "網路錯誤。",
+    "permission": "您沒有權限。",
+    "notFound": "找不到。",
+    "title": "發生問題",
+    "description": "請稍後再試一次。",
+    "boundaryTitle": "發生問題",
+    "unknownError": "未知錯誤",
+    "reload": "重新載入",
+    "reloadAriaLabel": "重新載入頁面",
+    "offlineBanner": "您目前離線。連線恢復後，部分畫面會自動重試。",
+    "offlineTitle": "網路連線已中斷",
+    "offlineDescription": "尚未快取的畫面會在恢復連線後自動重試。",
+    "waitingOnline": "等待連線恢復",
+    "appLoadFailed": "無法載入 App",
+    "appLoadFailedReload": "重新載入"
+  },
+  "label": {
+    "today": "今天",
+    "yesterday": "昨天",
+    "thisWeek": "本週",
+    "thisMonth": "本月",
+    "all": "全部",
+    "language": "語言",
+    "profile": "個人檔案",
+    "settings": "設定",
+    "rider": "騎士",
+    "ride": "騎乘",
+    "notifications": "通知",
+    "noNotifications": "沒有通知",
+    "search": "搜尋",
+    "searchEmpty": "找不到「{{query}}」的搜尋結果",
+    "loadingHint": "載入中"
+  },
+  "auth": {
+    "loginRequiredTitle": "需要登入",
+    "loginRequiredDescription": "登入後即可使用此功能。",
+    "loginValue": "登入以儲存騎乘紀錄",
+    "loginLoading": "登入中…",
+    "loginFailed": "登入失敗，請再試一次。"
+  },
+  "notFound": {
+    "description": "您要找的頁面不存在或已移動。"
+  },
+  "footer": {
+    "feedback": "意見回饋",
+    "terms": "使用條款",
+    "privacy": "隱私權政策",
+    "community": "社群守則",
+    "contact": "聯絡",
+    "more": "更多",
+    "collapse": "收合",
+    "appManual": "App 使用說明",
+    "webManual": "網頁版使用說明",
+    "aiPolicy": "AI 教練政策",
+    "stravaTerms": "Strava 特別條款",
+    "calculator": "公開計算機",
+    "partnershipInquiry": "參與合作",
+    "help": "說明",
+    "policies": "條款與政策",
+    "install": "下載 App",
+    "navigation": "網站資訊",
+    "email": "電子郵件"
+  },
+  "partnership": {
+    "eyebrow": "OUR RIDER. OPEN RIDER.",
+    "title": "與 Orider 一起合作",
+    "intro": "一起打造、彼此連結，並找到長久走下去的路。請從您想聊的主題開始。",
+    "choicesLabel": "參與方式",
+    "back": "查看所有參與方式",
+    "aboutContext": "由騎士親手打造，由使用者一起改變的平台。",
+    "aboutLink": "Orider 的起源故事",
+    "jumpToContact": "寄電子郵件與我們聊聊",
+    "contactTitle": "透過電子郵件告訴我們您的想法",
+    "contactDescription": "不需要正式的提案。以下內容請依您方便的程度分享即可。",
+    "emailLabel": "電子郵件",
+    "emailHint": "選取地址即可複製，或按下按鈕開啟電子郵件 App。",
+    "supportText": "對 App 有疑問或改善建議嗎？",
+    "supportLink": "一般問題與意見回饋",
+    "build": {
+      "title": "一起打造",
+      "summary": "從產品企劃、設計，到加入團隊與開源貢獻",
+      "intro": "Orider 是從實際騎乘時遇到的不便出發的早期產品。我們正在尋找夥伴，一起把它打造成騎士與跑者共同改進、共同使用的平台。",
+      "sections": [
+        {
+          "title": "目前最需要產品企劃與設計",
+          "description": "我們想一起思考該先做什麼，以及如何改善從準備運動到回顧紀錄的流程與畫面。如果您有興趣把真實使用者的回饋融入產品，歡迎與我們聊聊。"
+        },
+        {
+          "title": "也歡迎以團隊成員身分加入",
+          "description": "請告訴我們您感興趣的角色與參與方式。我們也樂意與考慮共同創業或加入團隊的人，先彼此了解方向，再透過對話找出合作方式。"
+        },
+        {
+          "title": "從開源小小開始也很好",
+          "description": "您可以在公開的網頁儲存庫中瀏覽程式碼與文件，並分享改善建議或貢獻。使用 Orider 時發現的不便或想法，都是很好的起點。"
+        }
+      ],
+      "repository": "在 GitHub 查看公開的網頁儲存庫",
+      "contactDetails": [
+        "簡短的自我介紹與感興趣的角色",
+        "經歷、作品集或 GitHub 連結（如有）",
+        "希望的合作方式與想分享的想法"
+      ],
+      "emailAction": "寄信表達加入意願"
+    },
+    "collaborate": {
+      "title": "合作與廣告",
+      "summary": "裝置整合、品牌合作、直接廣告與贊助、活動與在地合作",
+      "intro": "我們正在尋找能幫助運動者的連結。歡迎提出能一起擴展 Orider 體驗的合作、直接廣告或贊助提案。",
+      "sections": [
+        {
+          "title": "裝置與服務整合",
+          "description": "歡迎提出感測器、運動裝置、訓練服務等可以一起使用的整合方案。"
+        },
+        {
+          "title": "品牌合作、直接廣告與贊助",
+          "description": "我們樂意洽談聯合活動、使用者優惠、品牌直接廣告與贊助。具體合作方式將依您的提案一起討論。"
+        },
+        {
+          "title": "俱樂部、活動與內容",
+          "description": "歡迎提出騎乘與跑步聚會、比賽與挑戰、教練內容或共同製作的提案。"
+        },
+        {
+          "title": "車店、旅遊與在地專案",
+          "description": "歡迎提出串連車店、維修與裝備租借、運動旅遊與在地路線等實地體驗的合作。這裡沒列出的點子也很歡迎。"
+        }
+      ],
+      "contactDetails": [
+        "您本人、團體或品牌的介紹與聯絡方式",
+        "想提出的合作、廣告或贊助內容",
+        "目標對象、預計時程與參考資料（如有）"
+      ],
+      "emailAction": "寄信提出合作構想"
+    },
+    "investment": {
+      "title": "投資洽詢",
+      "summary": "關於開放運動平台的方向與永續經營的對話",
+      "intro": "比起擴大持有，我們更想累積信任。希望與認同開放運動平台方向、願意一起探討 Orider 長久經營之道的投資人對話。",
+      "sections": [
+        {
+          "title": "從我們目前的階段談起",
+          "description": "Orider 正處於早期階段，透過實際使用持續改進產品。我們正在思考使用者需要的價值與永續經營之間的交集。"
+        },
+        {
+          "title": "歡迎提出產品與經營相關問題",
+          "description": "請告訴我們您感興趣的方向與想了解的內容。我們希望以目前的產品與經營想法為基礎，開啟投資的對話。"
+        }
+      ],
+      "contactDetails": [
+        "您的姓名或所屬單位與聯絡方式",
+        "感興趣的經營方向或投資評估觀點",
+        "想先討論的問題或需要的資料"
+      ],
+      "emailAction": "寄信洽詢投資"
+    }
+  },
+  "nav": {
+    "planRecords": "計畫／紀錄",
+    "todayTraining": "今日訓練",
+    "analysis": "分析",
+    "fitness": "身體狀態",
+    "plan": "計畫",
+    "log": "訓練日誌",
+    "courses": "路線",
+    "leaderboard": "排行榜",
+    "events": "活動",
+    "social": "社交",
+    "my": "我的個人資料",
+    "home": "首頁",
+    "coach": "教練",
+    "explore": "探索",
+    "community": "討論區",
+    "settings": "設定",
+    "segments": "路段",
+    "discover": "挑戰",
+    "board": "討論區",
+    "creator": "創作者中心",
+    "friends": "好友",
+    "friendRequests": "收到 {{count}} 則好友邀請",
+    "aboutOrider": "關於 Orider",
+    "profile": "個人檔案",
+    "account": "帳號",
+    "mainNavAria": "主選單",
+    "clubs": "俱樂部",
+    "goals": "目標",
+    "chat": "聊天",
+    "equipment": "裝備",
+    "developerDocs": "開發者文件",
+    "challenges": "挑戰",
+    "records": "紀錄",
+    "people": "使用者",
+    "recordsStudio": "用紀錄製作",
+    "communityHub": "社群"
+  },
+  "about": {
+    "title": "讓騎乘紀錄引導你的下一個選擇",
+    "subtitle": "Orider 是將活動紀錄、路線探索、群組與活動串連在一起的騎乘平台。",
+    "pointsAria": "關於 Orider",
+    "points": [
+      "從運動資料掌握訓練趨勢與恢復訊號。",
+      "透過路線、路段與排行榜找到下一個挑戰。",
+      "在群組、活動與討論區認識一起騎的夥伴並交流資訊。"
+    ]
+  },
+  "search": {
+    "activities": "活動",
+    "courses": "路線"
+  },
+  "time": {
+    "justNow": "剛剛",
+    "minsAgo": "{{count}} 分鐘前",
+    "hoursAgo": "{{count}} 小時前",
+    "daysAgo": "{{count}} 天前",
+    "am": "上午",
+    "pm": "下午",
+    "hour": "時",
+    "minute": "分",
+    "yesterday": "昨天"
+  },
+  "field": {
+    "datePlaceholder": "選擇日期",
+    "timePlaceholder": "選擇時間",
+    "selectDateAria": "選擇日期",
+    "selectTimeAria": "選擇時間",
+    "prevMonth": "上個月",
+    "nextMonth": "下個月",
+    "now": "現在",
+    "clear": "清除",
+    "presetWeek": "+1 週",
+    "presetMonth": "+1 個月",
+    "preset3Months": "+3 個月",
+    "yearMonth": "{{year}}年{{month}}月",
+    "dateLabel": "{{year}}年{{month}}月{{day}}日（{{weekday}}）"
+  },
+  "discipline": {
+    "selectAria": "選擇運動項目",
+    "tri": "綜合",
+    "bike": "自行車",
+    "run": "跑步",
+    "swim": "游泳",
+    "other": "其他",
+    "comingSoon": "即將推出"
+  },
+  "unit": {
+    "km": "km",
+    "mi": "mi",
+    "m": "m",
+    "ft": "ft",
+    "h": "小時",
+    "min": "分",
+    "sec": "秒"
+  },
+  "difficulty": {
+    "easy": "簡單",
+    "mid": "中等",
+    "hard": "困難",
+    "hc": "HC"
+  },
+  "weekday": {
+    "mon": "一",
+    "tue": "二",
+    "wed": "三",
+    "thu": "四",
+    "fri": "五",
+    "sat": "六",
+    "sun": "日"
+  },
+  "topnav": {
+    "searchPlaceholder": "搜尋",
+    "notifications": "通知",
+    "activities": "活動",
+    "language": "語言",
+    "mobileNavigation": "行動版選單",
+    "menuSearch": {
+      "label": "搜尋所有功能",
+      "category": "搜尋類別",
+      "keyword": "搜尋關鍵字",
+      "placeholder": "搜尋",
+      "submit": "搜尋",
+      "activities": "活動",
+      "athletes": "使用者",
+      "clubs": "俱樂部",
+      "courses": "路線",
+      "segments": "路段",
+      "posts": "貼文",
+      "athletesHint": "可用電子郵件、暱稱或好友代碼搜尋",
+      "clubsHint": "依公開俱樂部名稱的開頭搜尋，英文區分大小寫。",
+      "filters": "搜尋條件：{{count}} 個",
+      "clear": "清除搜尋條件",
+      "scope": "活動範圍",
+      "following": "已訂閱",
+      "date": "期間",
+      "sport": "運動項目",
+      "city": "公開俱樂部城市（完全符合）",
+      "surface": "路面",
+      "difficulty": "難度",
+      "owner": "路線範圍",
+      "segmentType": "路段類型",
+      "board": "討論區",
+      "tag": "標籤（完全符合）",
+      "all": "全部",
+      "friends": "好友",
+      "self": "我的活動",
+      "7d": "最近 7 天",
+      "30d": "最近 30 天",
+      "90d": "最近 90 天",
+      "year": "今年",
+      "bike": "自行車",
+      "run": "跑步",
+      "swim": "游泳",
+      "tri": "三鐵",
+      "paved": "柏油路",
+      "gravel": "碎石路",
+      "mixed": "混合",
+      "myCourses": "我的路線",
+      "climb": "爬坡",
+      "flat": "平路",
+      "difficulty1": "第 1 級",
+      "difficulty2": "第 2 級",
+      "difficulty3": "第 3 級",
+      "difficulty4": "第 4 級",
+      "difficulty5": "第 5 級"
+    }
+  },
+  "notif": {
+    "fromUser": "來自 {{fromNickname}} 的通知"
+  },
+  "sportFilter": {
+    "bike": "🚴 自行車",
+    "run": "🏃 跑步",
+    "swim": "🏊 游泳"
+  },
+  "social": {
+    "tabFriends": "好友",
+    "tabGroups": "群組",
+    "searchFriendsPlaceholder": "搜尋好友",
+    "friendCodeCopied": "已複製好友代碼",
+    "shareMyCode": "分享我的代碼",
+    "addFriends": "新增好友",
+    "followingCount": "追蹤中 {{count}} 人",
+    "following": "追蹤中",
+    "searchEmpty": "找不到搜尋結果",
+    "noFriends": "還沒有好友",
+    "noFriendsDesc": "可在好友頁面輸入好友代碼及管理好友邀請。",
+    "newGroup": "+ 建立新群組",
+    "myGroupCount": "我的群組（{{count}}）",
+    "memberCount": "{{count}} 位成員",
+    "noGroups": "尚未加入任何群組"
+  },
+  "sport": {
+    "ride": "騎乘",
+    "mtb": "MTB",
+    "gravel": "礫石車",
+    "ebike": "電動自行車",
+    "velolift": "Velolift",
+    "virtualRide": "虛擬騎乘",
+    "run": "跑步",
+    "trailRun": "越野跑",
+    "virtualRun": "虛擬跑步",
+    "walk": "健走",
+    "hike": "健行",
+    "swim": "游泳",
+    "workout": "運動",
+    "weightTraining": "重量訓練",
+    "yoga": "瑜伽",
+    "tennis": "網球",
+    "soccer": "足球",
+    "golf": "高爾夫",
+    "ski": "滑雪",
+    "snowboard": "雪板",
+    "activity": "活動",
+    "indoor": "室內"
+  },
+  "map": {
+    "placeholder": "地圖",
+    "noRouteData": "沒有路線資料",
+    "routeImageAlt": "活動路線圖",
+    "routePreviewTitle": "路線預覽",
+    "routePreviewDescription": "無法使用地圖，僅顯示路線軌跡。",
+    "unavailableTitle": "無法準備地圖",
+    "unavailableDescription": "仍可查看路線資料。"
+  },
+  "designTheme": {
+    "default": "預設",
+    "appParity": "與 App 一致"
+  },
+  "discover": {
+    "title": "挑戰",
+    "subtitle": "路線、路段與排行榜一次看",
+    "searchPlaceholder": "搜尋路線與路段…",
+    "searching": "搜尋中…",
+    "noResults": "找不到結果",
+    "viewAll": "查看全部",
+    "entrySegmentsDesc": "在地圖上瀏覽附近路段",
+    "entryLeaderboardDesc": "查看 KOM 與騎乘排名",
+    "entryCoursesDesc": "尋找騎乘路線",
+    "challenge": {
+      "beatPr": "挑戰自己的紀錄",
+      "strength": "發揮你的強項",
+      "newPlace": "新地點",
+      "popularCourses": "熱門路線",
+      "notable": "焦點路段",
+      "monthlyTitle": "個人每月挑戰",
+      "monthlyHeading": "{{month}} 距離挑戰",
+      "monthlyDescription": "用你的活動距離挑戰 300、500 或 1,000km 目標。",
+      "monthlyProgressLabel": "本月距離挑戰進度",
+      "monthlyRemaining": "還剩 {{distance}}km",
+      "monthlyCompleted": "已達成本月目標",
+      "joinTier": "參加 {{tier}}km",
+      "joined": "已參加",
+      "joinSuccess": "已參加 {{tier}}km 挑戰。",
+      "joinFailed": "無法儲存挑戰參加狀態。",
+      "loading": "正在載入本月進度…",
+      "predicted": "預估 {{time}}",
+      "faster": "快 {{sec}} 秒"
+    }
+  },
+  "likers": {
+    "more": "+{{count}}",
+    "andOthers": "等 {{count}} 人",
+    "kudos": {
+      "title": "{{count}} 個讚",
+      "aria": "{{count}} 個讚：{{names}}"
+    },
+    "like": {
+      "title": "{{count}} 個讚",
+      "aria": "{{count}} 個讚：{{names}}"
+    }
+  },
+  "embeddedStatus": {
+    "hubLoading": "正在載入內容。",
+    "cached": "正在顯示先前儲存的資訊。",
+    "loading": "正在載入活動與訓練資料。",
+    "unavailable": "暫時無法連線，請檢查網路連線後再試一次。",
+    "analysisMissing": "此活動沒有可顯示的分析資料。",
+    "profileNotFound": "找不到個人檔案。",
+    "signInInApp": "請在 App 的「設定 › 帳號」中登入。"
+  },
+  "dialog": {
+    "alertTitle": "通知",
+    "confirmTitle": "確認",
+    "promptTitle": "輸入",
+    "ok": "確定"
+  },
+  "nav.create": "+ 建立",
+  "nav.create.course": "建立路線",
+  "nav.create.segment": "建立路段",
+  "nav.create.event": "建立活動",
+  "nav.create.club": "建立俱樂部",
+  "nav.create.post": "撰寫貼文",
+  "nav.create.import": "匯入活動",
+  "nav.create.goal": "建立目標",
+  "discipline.compact.tri": "綜合",
+  "discipline.compact.bike": "自行車",
+  "discipline.compact.run": "跑步",
+  "discipline.compact.swim": "游泳",
+  "discipline.compact.soon": "即將推出",
+  "profileSocial": {
+    "followers": "粉絲",
+    "following": "追蹤中",
+    "empty": "還沒有任何關係連結。",
+    "unavailable": "無法載入關係清單。",
+    "retry": "再試一次",
+    "more": "載入更多",
+    "activities": "活動",
+    "latest": "最新活動",
+    "noActivities": "目前還沒有活動。",
+    "streak": "我的連續運動",
+    "weeks": "{{count}} 週",
+    "weeksAtLeast": "至少 {{count}} 週",
+    "thisWeek": "本週",
+    "unknownDay": "無法確認",
+    "activeDay": "有活動",
+    "restDay": "沒有活動",
+    "streakWindow": "最近 52 週・以韓國時間週一為準。本週尚無活動時，從上週開始計算。",
+    "futureDay": "預定",
+    "limited": "已檢查最近 400 筆活動，更早的紀錄未確認是否連續。",
+    "activityUnavailable": "無法載入活動紀錄。"
+  },
+  "activitySubscriptions": {
+    "subscriptions": "訂閱中",
+    "subscribers": "訂閱者",
+    "friends": "好友",
+    "subscribe": "訂閱",
+    "unsubscribe": "取消訂閱",
+    "checking": "確認中",
+    "updating": "處理中…",
+    "notDeployed": "訂閱功能即將推出",
+    "forbidden": "無法訂閱",
+    "unavailable": "無法檢查訂閱狀態。",
+    "management": "好友與關係管理",
+    "blocked": "已封鎖",
+    "unblock": "解除封鎖",
+    "blockedDescription": "僅顯示您封鎖的使用者。解除封鎖後，好友或訂閱關係不會自動恢復。",
+    "actionFailed": "無法變更，請再試一次。",
+    "managementNotReady": "關係管理功能即將推出",
+    "signInRequired": "請在 App 中登入以追蹤這位騎士。"
+  },
+  "notif.loading": "正在確認通知…",
+  "notif.failed": "無法確認通知狀態，請再試一次。",
+  "notif.retry": "重試",
+  "notif.more": "查看更早的通知",
+  "notif.unavailable": "此通知已刪除或無法再存取。",
+  "notif.commentDestination": "通知中的留言",
+  "notif.loginDestination": "請登入以查看此留言，登入後會回到這裡。",
+  "notif.signIn": "登入",
+  "notif.targetUnavailable": "此留言已被刪除、隱藏，或存取權限已變更，因此無法查看。",
+  "coachPages": {
+    "condition": "身體狀態",
+    "today": "今天",
+    "analysis": "分析",
+    "plan": "計畫",
+    "goals": "目標"
+  },
+  "challengeGuest": {
+    "loginAction": "登入並開始挑戰",
+    "title": "這個月，挑戰屬於你的距離目標",
+    "body": "用運動紀錄追蹤每月目標，還能和俱樂部成員一起參加距離聯賽。",
+    "previewTitle": "每月距離目標範例",
+    "example": "例如：一個月挑戰 300km、500km 或 1,000km。登入後即可用自己的紀錄開始。"
+  },
+  "creatorHubCopy": {
+    "consent_to_ai_ride_diary_generation": "同意產生 AI 騎乘日記",
+    "external_ai_processor_country": "外部 AI 處理者・處理國家",
+    "data_sent": "傳送的資料",
+    "data_excluded": "不傳送的資料",
+    "retention": "保存說明",
+    "location_activity_names_and_raw_heart": "不會傳送位置、活動名稱及原始心率／功率資料。日記原文是只有你看得到的草稿，若要對外分享，請先確認另外產生的精華內容後再自行分享。",
+    "ai_processor_privacy_policy": "AI 處理者隱私權政策",
+    "cancel": "取消",
+    "agree_and_generate": "同意並產生",
+    "connections_and_data_access": "連結方式與資料權限",
+    "more_ways_to_use_your_rides": "更多騎乘紀錄的運用方式",
+    "guides_for_your_tools": "依用途選擇的連結指南",
+    "result": "結果",
+    "setup_and_steps": "準備與操作步驟",
+    "prepare": "準備",
+    "steps": "操作步驟",
+    "ai_prompt_and_copy": "AI 指令與複製",
+    "prompt_for_your_ai_assistant": "要交給 AI 助理的指令",
+    "data_permissions_and_connections": "資料權限與連結方式",
+    "preview_output": "預覽結果",
+    "generation_limits_and_data": "產生次數與資料說明",
+    "could_not_save_the_image_please": "無法儲存圖片，請再試一次。",
+    "private_diary_only_you": "私人日記・僅自己可見",
+    "how_to_connect_your_tools": "如何連結你的工具",
+    "workflow_and_data_protection": "使用流程與資料保護原則"
+  },
+  "impersonation": {
+    "active": "代理工作階段 — 目前以 <account>{{name}}</account> 登入（核發者：{{issuedBy}}）",
+    "exit": "結束",
+    "exitFailed": "無法結束代理工作階段。您仍以代理帳號登入中，請再試一次。"
+  },
+  "community": {
+    "searchPlaceholder": "搜尋車友・貼文",
+    "search": "搜尋",
+    "riders": "車友",
+    "posts": "貼文"
+  },
+  "notif.delete": "刪除通知",
+  "notif.deleteFailed": "無法刪除通知，請稍後再試。"
+}

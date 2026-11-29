@@ -1,0 +1,102 @@
+{
+  "sheet": {
+    "definitionLabel": "O que isso significa",
+    "interpLabel": "Nesta corrida",
+    "interpLabelGeneric": "Seus números",
+    "learnMore": "Saiba mais",
+    "close": "Fechar",
+    "openHint": "Mostrar explicação da métrica"
+  },
+  "pace": {
+    "title": "Ritmo",
+    "definition": "Quanto tempo você leva para percorrer um quilômetro. Quanto menor, mais rápido.",
+    "interp": {
+      "faster": "Seu ritmo está {{diffSec}} segundos mais rápido que sua média das quatro semanas anteriores.",
+      "slower": "Seu ritmo está {{diffSec}} segundos mais lento que sua média das quatro semanas anteriores; o terreno e como você se sentia influenciam.",
+      "steady": "Seu ritmo está parecido com sua média das quatro semanas anteriores."
+    },
+    "comparison": {
+      "run": "corrida de rua",
+      "trailrun": "trail run",
+      "virtualrun": "corrida virtual",
+      "basis": "Base de comparação: {{count}} atividades válidas de {{type}} nas quatro semanas anteriores, ponderadas pela distância.",
+      "insufficient": "São necessárias pelo menos três atividades válidas para uma comparação.",
+      "incomplete": "O limite de consulta impede a verificação da janela completa, portanto a comparação de ritmo é omitida.",
+      "observed": "Foram encontradas {{count}} atividades válidas de {{type}} no trecho verificado das quatro semanas anteriores."
+    }
+  },
+  "gap": {
+    "title": "GAP (ritmo ajustado à inclinação)",
+    "definition": "Seu ritmo convertido para o que seria em terreno plano. Mostra o esforço real de uma corrida com subidas.",
+    "interp": {
+      "uphill": "O GAP está {{diffSec}} segundos por km mais rápido que seu ritmo médio real.",
+      "downhill": "O GAP está {{diffSec}} segundos por km mais lento que seu ritmo médio real.",
+      "flat": "Seu ritmo médio fica parecido antes e depois do ajuste pela inclinação."
+    },
+    "summary": {
+      "uphill": "Seu ritmo médio ajustado à inclinação é {{gapPace}}.",
+      "downhill": "Seu ritmo médio ajustado à inclinação é {{gapPace}}.",
+      "flat": "Seu ritmo médio fica parecido antes e depois do ajuste pela inclinação."
+    }
+  },
+  "cadence": {
+    "title": "Cadência",
+    "definition": "Total de passos por minuto (spm). A cadência varia com a velocidade, o terreno e o estilo de corrida.",
+    "interp": {
+      "low": "Com {{cadence}} spm, você está abaixo da referência de {{target}} spm. Tente encurtar a passada e girar as pernas um pouco mais rápido.",
+      "optimal": "Com {{cadence}} spm, você está dentro da faixa recomendada.",
+      "high": "{{cadence}} spm é uma cadência alta — normal em tiros ou trechos de descida."
+    }
+  },
+  "rtss": {
+    "title": "Carga de treino (rTSS)",
+    "definition": "Quanto esta corrida exigiu do seu corpo. Corridas mais longas e esforços mais intensos aumentam o valor.",
+    "interp": {
+      "hard": "Carga {{rtss}} com intensidade {{if}} — acima do seu ritmo de limiar. Faça um dia leve amanhã ou descanse.",
+      "moderate": "Carga {{rtss}} com intensidade {{if}} — um esforço moderado. Normalmente um dia basta para se recuperar.",
+      "easy": "Carga {{rtss}} com intensidade {{if}} — uma corrida leve. É o tipo de esforço que ajuda na recuperação."
+    }
+  },
+  "thresholdPace": {
+    "title": "Ritmo de limiar",
+    "definition": "O ritmo mais rápido que você conseguiria manter por cerca de uma hora. Suas zonas de treino e sua carga são calculadas a partir dele.",
+    "interp": {
+      "set": "Seus ritmos-alvo e sua carga de treino são calculados a partir do ritmo de limiar que você definiu.",
+      "unset": "Você ainda não definiu um. Adicioná-lo deixa seus ritmos-alvo e sua carga de treino mais precisos."
+    }
+  },
+  "ctl": {
+    "title": "Condicionamento (CTL)",
+    "definition": "A média do treino que você absorveu nas últimas seis semanas. Sobe devagar e cai devagar.",
+    "interp": {
+      "rising": "Condicionamento {{ctl}}, subindo {{ramp}} por semana.",
+      "falling": "Condicionamento {{ctl}}, caindo {{ramp}} por semana — seu volume de treino diminuiu.",
+      "plain": "Seu condicionamento está em {{ctl}}."
+    }
+  },
+  "atl": {
+    "title": "Fadiga (ATL)",
+    "definition": "O treino que você fez mais ou menos na última semana. Sobe rápido e cai rápido.",
+    "interp": {
+      "high": "A fadiga {{atl}} está acima do condicionamento {{ctl}} — você vem acumulando sessões.",
+      "balanced": "A fadiga {{atl}} e o condicionamento {{ctl}} estão bem equilibrados.",
+      "low": "A fadiga {{atl}} está abaixo do condicionamento {{ctl}} — você está descansando bem.",
+      "plain": "Sua fadiga está em {{atl}}."
+    }
+  },
+  "tsb": {
+    "title": "Forma (TSB)",
+    "definition": "Condicionamento menos fadiga. Negativo significa que o treino está se acumulando; positivo significa que você se recuperou.",
+    "interp": {
+      "overload": "TSB {{tsb}} — a fadiga se acumulou. Inclua um dia de descanso na semana.",
+      "needsRecovery": "TSB {{tsb}} — há bastante carga acumulada. Um dia leve faria bem.",
+      "productive": "TSB {{tsb}} — seu corpo está absorvendo bem o treino.",
+      "fresh": "TSB {{tsb}} — você está bem recuperado. Uma sessão mais forte cairia bem.",
+      "overRecovered": "TSB {{tsb}} — você descansou por um tempo. Hora de voltar a construir."
+    }
+  },
+  "criticalPace": {
+    "title": "Curva de ritmo crítico",
+    "definition": "O ritmo mais rápido que você consegue sustentar em cada duração, desenhado como uma linha. Esforços curtos ficam rápidos; os longos, mais lentos."
+  }
+}
