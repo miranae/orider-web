@@ -1,7 +1,6 @@
-import { act, render } from "@testing-library/react";
+import { render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import EventMap from "./EventMap";
-import { THEME_CHANGE_EVENT_NAME } from "../../contexts/ThemeContext";
 
 const paints: Array<Record<string, unknown>> = [];
 
@@ -72,12 +71,11 @@ describe("EventMap mapbox paint 색", () => {
     for (const paint of paints.filter((p) => p["line-color"])) expect(String(paint["line-color"])).toMatch(/^(rgba?|hsla?|#)/);
   });
 
-  it("테마 전환 뒤 계산된 색으로 갱신한다", () => {
+  it("테마 전환 뒤 계산된 색으로 갱신한다", async () => {
     document.documentElement.style.setProperty("--primary-fg", "oklch(0.18 0.03 192)");
     renderMap();
     paints.length = 0;
     document.documentElement.style.setProperty("--primary-fg", "oklch(0.99 0.005 90)");
-    act(() => { window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT_NAME, { detail: { resolved: "dark" } })); });
-    expect(paints.some((p) => p["line-color"] === "rgba(252, 252, 250, 1.000)")).toBe(true);
+    await waitFor(() => expect(paints.some((p) => p["line-color"] === "rgba(252, 252, 250, 1.000)")).toBe(true));
   });
 });

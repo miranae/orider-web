@@ -7,7 +7,6 @@ import { useTranslation } from "react-i18next";
 import { getMapboxToken, MAP_STYLE, DEFAULT_VIEW, applyKoreaCyclingStyle } from "../../utils/mapbox";
 import { decodePolyline } from "../../utils/polyline";
 import { resolveMapboxColor } from "../../utils/cssColor";
-import { THEME_CHANGE_EVENT_NAME } from "../../contexts/ThemeContext";
 
 export interface LocationData {
   rideKind?: "outdoor" | "virtual";
@@ -370,8 +369,10 @@ export default function EventMap({
   const [themeTick, setThemeTick] = useState(0);
   useEffect(() => {
     const onTheme = () => setThemeTick((n) => n + 1);
-    window.addEventListener(THEME_CHANGE_EVENT_NAME, onTheme);
-    return () => window.removeEventListener(THEME_CHANGE_EVENT_NAME, onTheme);
+    // 라이트/다크(data-theme)와 테마 팔레트 전환(루트 style 변수) 모두 루트 속성 변경으로 드러난다.
+    const observer = new MutationObserver(onTheme);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style", "class"] });
+    return () => observer.disconnect();
   }, []);
   const routeCasingColor = useMemo(() => resolveMapboxColor("var(--primary-fg)"), [themeTick]);
 
