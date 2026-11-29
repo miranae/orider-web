@@ -97,13 +97,6 @@ it("센서를 받지 못하는 비참가 관람자에게는 빈 파워 칸 대�
   expect(screen.queryByText(/파워는 주행 참가자만/)).not.toBeInTheDocument();
 });
 
-it("위치 비공개 주행자는 위치 대기·수신 지연 대신 '위치 비공개'로 보인다 (#1953)", () => {
-  const fixture = spectatorFixture(100000);
-  const hidden = {...fixture, participants: [{uid: "rider-three", displayName: "여울", status: "RIDING", locationHidden: true as const}]};
-  renderWithProviders(<MeetingSpectatorView snapshot={hidden} now={100000} receivedAt={100000} en={false} />);
-  expect(screen.getByText("위치 비공개")).toBeInTheDocument();
-  expect(screen.queryByText(/위치 대기|수신 지연/)).not.toBeInTheDocument();
-});
 
 it("빈 상태 문구를 명단 0명·출발 전·주행 중으로 나눈다 (#1954)", () => {
   const fixture = spectatorFixture(100000);

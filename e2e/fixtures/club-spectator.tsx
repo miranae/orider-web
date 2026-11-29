@@ -21,9 +21,8 @@ await i18next.init({lng: language, resources: {[language]: namespaces}, interpol
 const now = Date.now();
 const snapshot = spectatorFixture(now);
 if (params.get("state") === "finished") { snapshot.status = "FINISHED"; snapshot.course = null; snapshot.locations = []; }
-// 위치 출처 배너(#1952)·위치 비공개(#1953) 화면 확인용 합성 상태.
+// 위치 출처 배너(#1952) 화면 확인용 합성 상태.
 const source = (["connecting", "failed", "outage"] as const).find(value => value === params.get("source")) ?? "normal";
-if (params.get("hidden") === "1") snapshot.participants = snapshot.participants!.map(p => p.uid === "rider-two" ? {...p, locationHidden: true as const} : p);
 function Journey() {
   const [clock, setClock] = useState(now);
   useEffect(() => { const timer = setInterval(() => setClock(Date.now()), 1000); return () => clearInterval(timer); }, []);

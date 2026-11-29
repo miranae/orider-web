@@ -29,8 +29,7 @@ export interface MeetingSpectatorSnapshot {
   status: "OPEN" | "LIVE" | "FINISHED" | "CANCELLED";
   serverNowMs: number;
   selectedUid: string | null;
-  /** locationHidden: 공개 범위 때문에 이 관람자에게 그 주행자 위치를 보내지 않음(g1-web#4268). 구 서버는 보내지 않는다. */
-  participants?: {uid: string; displayName: string; status: string; locationHidden?: true}[];
+  participants?: {uid: string; displayName: string; status: string}[];
   course: SpectatorCourse | null;
   locations: SpectatorRider[];
 }
