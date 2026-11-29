@@ -83,6 +83,12 @@ export function useNotificationInbox() {
         }
         if (currentRequest()) {
           pageDepth.current = loaded;
+          // 삭제 대기 행이 최신 조회에서 사라졌으면(접근 철회 등) 실패 복원 대상에서 뺀다.
+          const queue = deletion.current;
+          if (queue?.client === client) {
+            const seen = new Set(items.map(item => item.id));
+            for (const id of queue.pending) if (!seen.has(id)) queue.removed.delete(id);
+          }
           setState({ client, uid, items: withoutDeleted(client, items), cursor });
         }
       } catch (error) {
@@ -281,6 +287,8 @@ export function useNotificationInbox() {
       // 숨긴 행만 있는 빈 페이지면 최대 3번 더 이어 읽는다. 그래도 비면 커서를 남겨 다시 더 보기를 띄운다.
       for (let follow = 0; cursor && request === generation.current; follow++) {
         const page: { items: Notification[]; nextCursor: string | null } = await client.list(cursor);
+        // 계정·앱이 바뀐 뒤 늦게 온 이전 세션 응답은 새 알림함(깊이 포함)에 반영하지 않는다.
+        if (request !== generation.current || activeClient.current !== client) break;
         pageDepth.current += 1;
         fresh.push(...page.items);
         cursor = page.nextCursor;
