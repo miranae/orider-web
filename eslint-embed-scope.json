@@ -536,6 +536,7 @@
   "src/features/ride-world/followWorldSignal.ts",
   "src/features/ride-world/useWorldEvent.ts",
   "src/features/ride-world/worldReadiness.ts",
+  "src/features/ride-world/worldReportThrottle.ts",
   "src/features/segmentCreation/climbPromotion.ts",
   "src/features/segments/SegmentClimbCategory.tsx",
   "src/features/segments/SegmentDistanceTimeGapPanel.tsx",
