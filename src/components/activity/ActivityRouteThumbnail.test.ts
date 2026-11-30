@@ -201,6 +201,14 @@ describe("canonical activity map thumbnails", () => {
     expect(operation).toHaveBeenNthCalledWith(2, true);
   });
 
+  it("does not retry once the capture surface is gone", async () => {
+    const error = { code: "functions/unavailable" };
+    const operation = vi.fn().mockRejectedValue(error);
+
+    await expect(invokeMapThumbnailCoordinatorWithRetry(operation, () => false)).rejects.toBe(error);
+    expect(operation).toHaveBeenCalledOnce();
+  });
+
   it("stops after the bounded transient retry", async () => {
     const error = { code: "functions/internal" };
     const operation = vi.fn().mockRejectedValue(error);
