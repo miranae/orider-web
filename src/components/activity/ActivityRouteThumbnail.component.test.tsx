@@ -183,6 +183,28 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
   });
 
+  it("records a visible live map while background capture is still pending", async () => {
+    resetRuntimeConfigForTests({ activityThumbnailSampleRate: 1 });
+    thumbnailAnalytics.track.mockClear();
+    routeMapControl.liveCanvas = true;
+    routeMapControl.delayNextCapture = true;
+    const props = { ...baseProps, activityId: "live-first-activity" };
+    liveMaps.maps[props.activityId] = {
+      activityId: props.activityId, revision: "live-first", privacyEnabled: false,
+      contentRevision: 1, contentSelectedRevision: 1,
+      mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
+    };
+    try {
+      renderWithProviders(<PublicActivityRouteThumbnail {...props} />, { authenticated: true, user: { uid: props.userId } });
+      await waitFor(() => expect(thumbnailAnalytics.track).toHaveBeenCalledExactlyOnceWith("activity_map_thumbnail", expect.objectContaining({
+        outcome: "live", reason: "missing_image", liveMapMs: expect.any(Number),
+      })));
+      expect(thumbnailInvocations()).toHaveLength(0);
+    } finally {
+      resetRuntimeConfigForTests();
+    }
+  });
+
   it.each([
     { name: "server has no route", privacy: false },
     { name: "map privacy is enabled", privacy: true },

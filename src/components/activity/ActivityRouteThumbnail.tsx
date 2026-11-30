@@ -401,24 +401,28 @@ export function CanonicalActivityRouteThumbnail({
     if (!telemetry) return;
     const result = captureResult.current?.identity === captureIdentity ? captureResult.current : null;
     const imageTimedOut = !!canonicalImageUrl && timedOutImageUrl === canonicalImageUrl;
+    const storedUrlFailed = !!failedImageUrl && failedImageUrl === storedImageUrl;
     if (canonicalImageUrl && (imageLoaded || captureOnly)) {
       telemetry.end("imageMs");
       const outcome = result?.outcome === "captured" ? "captured" : "stored";
-      telemetry.finish(outcome, failedImageUrl ? "stored_url_failed" : outcome === "stored" ? "stored_image"
-        : storedImageUrl ? "key_mismatch" : "missing_image", !!failedImageUrl);
+      telemetry.finish(outcome, storedUrlFailed ? "stored_url_failed" : outcome === "stored" ? "stored_image"
+        : storedImageUrl ? "key_mismatch" : "missing_image", storedUrlFailed);
       return;
     }
     if (imageTimedOut) telemetry.end("imageMs");
-    if ((!imageTimedOut && canonicalImageUrl) || !settled) return;
+    if (!imageTimedOut && canonicalImageUrl) return;
     const liveOutcome = snapshotUrl ? "live" : liveResult?.key === keyIdentity ? liveResult.outcome : null;
-    if (!captureOnly && !liveOutcome) return;
-    const reason = result?.reason ?? (imageTimedOut ? "image_timeout" : failedImageUrl ? "stored_url_failed"
+    // Visible map rendering and hidden capture are concurrent. Capture completion
+    // controls the host callback, while analytics records the first visible result.
+    if (captureOnly ? !settled : !onScreen || !liveOutcome) return;
+    const reason = result?.reason ?? (imageTimedOut ? "image_timeout" : storedUrlFailed ? "stored_url_failed"
+      : failedImageUrl ? "captured_url_failed"
       : encodedPolylineParts ? "segment_parts" : protectedRoute ? "privacy" : !allowCapture ? "capture_not_allowed"
         : webpCaptureSupported === false ? "webp_unsupported" : storedImageUrl ? "key_mismatch"
           : liveOutcome === "fallback" ? "map_unavailable" : "missing_image");
-    telemetry.finish(liveOutcome ?? "fallback", reason, !!failedImageUrl);
+    telemetry.finish(liveOutcome ?? "fallback", reason, storedUrlFailed);
   }, [telemetry, captureIdentity, canonicalImageUrl, imageLoaded, captureOnly, failedImageUrl, timedOutImageUrl,
-    settled, snapshotUrl, liveResult, keyIdentity, encodedPolylineParts, protectedRoute, allowCapture, storedImageUrl, captureEndedIdentity]);
+    settled, onScreen, snapshotUrl, liveResult, keyIdentity, encodedPolylineParts, protectedRoute, allowCapture, storedImageUrl, captureEndedIdentity]);
   useEffect(() => {
     if (settled) onSettled?.();
   }, [settled, onSettled]);
