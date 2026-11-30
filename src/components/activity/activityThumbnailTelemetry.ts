@@ -1,4 +1,5 @@
 import type { FirebaseApp } from "firebase/app";
+import { track, trackEmbedded } from "../../services/analytics";
 import { getRuntimeConfig } from "../../services/runtimeConfig";
 
 type Stage = "previewMs" | "keyMs" | "imageMs" | "mapMs" | "liveMapMs" | "captureMs" | "encodeMs" | "uploadMs";
@@ -49,10 +50,11 @@ export function createActivityThumbnailTelemetry(
         page_location: globalThis.location.origin, page_referrer: globalThis.location.origin, page_title: "ORider",
       };
       globalThis.setTimeout(() => {
-        void import("../../services/analytics").then(({ track, trackEmbedded }) => {
-          if (embeddedApp) return trackEmbedded(embeddedApp, EVENT, params);
+        if (embeddedApp) {
+          void trackEmbedded(embeddedApp, EVENT, params).catch(() => {});
+        } else {
           track(EVENT, params);
-        }).catch(() => {});
+        }
       }, 0);
     },
   };
