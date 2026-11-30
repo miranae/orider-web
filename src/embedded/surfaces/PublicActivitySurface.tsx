@@ -10,6 +10,8 @@ export default function PublicActivitySurface(props: PublicActivitySessionOption
   const settledOnce = useRef(false);
   const onReady = useRef(props.onReady);
   useEffect(() => { onReady.current = props.onReady; });
+  // 앱이 다시 시도(retryKey 변경)하면 새 완료 신호를 보낼 수 있게 한다.
+  useEffect(() => { settledOnce.current = false; }, [props.retryKey]);
   const settle = useCallback(() => {
     if (settledOnce.current) return;
     settledOnce.current = true;

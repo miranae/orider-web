@@ -390,10 +390,10 @@ export function CanonicalActivityRouteThumbnail({
       releaseCaptureSlot(captureSlot.token);
       setCaptureSlot((current) => current === captureSlot ? null : current);
       setCaptureEndedIdentity(captureSlot.identity);
-      logClientError("ActivityRouteThumbnail.captureMap", new Error("map-thumbnail/map-load-timeout"), { activityId, phase: "capture" });
+      logClientError("ActivityRouteThumbnail.captureMap", new Error("map-thumbnail/map-load-timeout"), { activityId, phase: "capture" }, services);
     }, MAP_THUMBNAIL_CAPTURE_TIMEOUT_MS);
     return () => globalThis.clearTimeout(timeoutId);
-  }, [activityId, captureSlot]);
+  }, [activityId, captureSlot, services]);
 
   const handleMapLoad = useCallback(async () => {
     const ownedSlot = captureSlot;
@@ -425,7 +425,9 @@ export function CanonicalActivityRouteThumbnail({
       const expectedHeadRevision = revisionState.kind === "managed"
         ? revisionState.headRevision
         : undefined;
-      const stillCurrent = () => mounted.current && activeCanonicalKey.current === captureIdentity;
+      // 앱이 임베드 세션을 거절하면 SDK 로그인이 남아 있어도 더 보내지 않는다.
+      const stillCurrent = () => mounted.current && activeCanonicalKey.current === captureIdentity
+        && services.isSessionApproved?.(services.auth.currentUser) !== false;
       const prepared = await prepareActivityMapThumbnailUpload(
         services,
         activityId,
@@ -458,7 +460,7 @@ export function CanonicalActivityRouteThumbnail({
       setImageUrl(finalized.mapImageUrl);
     } catch (err) {
       if (shouldReportMapCaptureError(err)) {
-        logClientError("ActivityRouteThumbnail.captureMap", err, { activityId, phase });
+        logClientError("ActivityRouteThumbnail.captureMap", err, { activityId, phase }, services);
       }
     } finally {
       releaseCaptureSlot(ownedSlot.token);
@@ -467,7 +469,7 @@ export function CanonicalActivityRouteThumbnail({
         setCaptureEndedIdentity(captureIdentity);
       }
     }
-  }, [activityId, canonicalFileName, captureIdentity, captureSlot, dimensions, needsCapture, revisionState, variant]);
+  }, [activityId, canonicalFileName, captureIdentity, captureSlot, dimensions, needsCapture, revisionState, services, variant]);
 
   if (captureOnly) return captureSlot ? renderCaptureViewport() : null;
 
@@ -878,7 +880,7 @@ async function invokeMapThumbnailCoordinator<TInput, TOutput>(
     async (forceRefresh) => {
       // enforceAppCheck callable과 auth 직후 캡처가 경쟁하지 않도록 token 준비를 직접 보장한다.
       await services.ensureAppCheckReady(forceRefresh);
-      if (forceRefresh && canContinue && !canContinue()) throw new Error("map-thumbnail/stale-retry");
+      if (canContinue && !canContinue()) throw new Error("map-thumbnail/stale-retry");
       const callable = httpsCallable<TInput, TOutput>(services.functions, name);
       return (await callable(payload)).data;
     },
