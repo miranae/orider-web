@@ -14,6 +14,7 @@ import ActivityDetailLoading from "../features/activity/detail/ActivityDetailLoa
 import { useAuthorizedActivityComments } from "../features/activity/detail/useAuthorizedActivityComments";
 import { ActivityPublicAccess, type ActivityPublicAccessState } from "../features/activity/detail/ActivityPublicAccess";
 import type { PublicActivitySessionOptions } from "../hooks/usePublicActivitySession";
+import ActivityRouteThumbnail from "../components/activity/ActivityRouteThumbnail";
 import { createActivityMapPrivacyClient } from "../services/activityMapPrivacy";
 import { ActivityMapPrivacyPanel, ActivityMapPrivacyTrigger, useActivityMapPrivacy } from "../components/activity/ActivityMapPrivacyControl";
 import { loadActivityDiscovery } from "../services/activityDiscovery";
@@ -1401,7 +1402,9 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
       {activeTab === "analysis" && sport === "ride" && <div className="activity-analysis-exploration-toggle"><Button variant="outline" aria-expanded={analysisExploreOpen} aria-controls="activity-analysis-exploration" onClick={() => setAnalysisExploreOpen(value => !value)}>{t("analysisReading.exploration")}<ChevronDown size={ICON_SIZE.md} aria-hidden="true" /></Button><Text as="p" variant="caption" tone="tertiary">{t("analysisReading.explorationHint")}</Text></div>}
       <div id="activity-analysis-exploration" hidden={activeTab === "analysis" && sport === "ride" && !analysisExploreOpen} className="activity-detail-hero" data-analysis={activeTab === "analysis"} data-testid="activity-detail-hero">
       {/* ── 지도 또는 인도어 배너 / 수영 풀 시각화 ── */}
-      <div id="activity-route-map" className="activity-detail-map" data-testid="D1-1" ref={runLocationAnchor} tabIndex={hasTrack ? -1 : undefined} role={hasTrack ? "region" : undefined} aria-label={hasTrack ? t("segments.mapRegion") : undefined}>
+      <div id="activity-route-map" className="activity-detail-map relative" data-testid="D1-1" ref={runLocationAnchor} tabIndex={hasTrack ? -1 : undefined} role={hasTrack ? "region" : undefined} aria-label={hasTrack ? t("segments.mapRegion") : undefined}>
+      {activeTab === "overview" && activity.thumbnailTrack && !activity.mapImageUrl && (publicAccess || isActivityOwner) && (
+        <ActivityRouteThumbnail captureOnly activityId={activity.id} userId={activity.userId} polyline={activity.thumbnailTrack} visibility={activity.visibility} />)}
       {selectedMapSegment && <div className="activity-detail-segment-map-selection">
         <p role="status">{t("segments.selectedOnMap", { name: selectedMapSegment.name })}</p>
         <Button variant="outline" size="sm" onClick={returnToSegment}>{t("segments.returnToSegment")}</Button>
@@ -1488,8 +1491,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
           </div>
         </Card>
       )}
-
-
       </div>}
 
         {!mobileReading || activeTab !== "overview" ? summarySection : null}
@@ -1664,8 +1665,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
       {sport === "swim" && <SwimRightCards summary={displayedSummary} streams={streams} />}
       </div>
       )}
-
-
 
       {(sport === "run" || !!analysisTabProps
         || overview.enabled && (isActivityOwner || overview.response?.status === "available")
