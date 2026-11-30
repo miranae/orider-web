@@ -106,7 +106,8 @@ function releaseCaptureSlot(token: symbol) {
 interface ActivityRouteThumbnailProps {
   allowCapture?: boolean;
   captureOnly?: boolean;
-  onPublished?: () => void;
+  /** 정본 URL을 확보했거나 이번 화면에서 더 만들 수 없다고 판단되면 호출된다(앱 임베드 완료 신호). */
+  onSettled?: () => void;
   serverPublishedImage?: boolean;
   activityId: string;
   userId: string;
@@ -184,9 +185,14 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
   const { maps, failed } = usePublicActivityMaps([props.activityId], seen);
   const map = maps[props.activityId];
   const resolvedWithoutRoute = failed || Object.prototype.hasOwnProperty.call(maps, props.activityId);
+  const hasRoute = !!(map && (map.mapPreview.encodedPolyline || map.mapPreview.encodedPolylineParts?.length));
+  const { onSettled } = props;
+  useEffect(() => {
+    if (resolvedWithoutRoute && !hasRoute) onSettled?.();
+  }, [resolvedWithoutRoute, hasRoute, onSettled]);
   return <div ref={host} aria-hidden={props.captureOnly ? true : undefined}
     className={props.captureOnly ? "absolute inset-0 pointer-events-none" : undefined}>
-    {map && (map.mapPreview.encodedPolyline || map.mapPreview.encodedPolylineParts?.length) ? <CanonicalActivityRouteThumbnail {...props} onScreen={visible}
+    {map && hasRoute ? <CanonicalActivityRouteThumbnail {...props} onScreen={visible}
       key={map.revision} serverPublishedImage={map.privacyEnabled === false} polyline={map.mapPreview.encodedPolyline ?? ""} encodedPolylineParts={map.mapPreview.encodedPolylineParts} mapImageUrl={map.mapPreview.imageUrl}
       squareImageUrl={map.mapPreview.squareImageUrl}
       contentRevision={map.contentRevision} contentSelectedRevision={map.contentSelectedRevision}
@@ -202,7 +208,7 @@ export function CanonicalActivityRouteThumbnail({
   allowCapture = true,
   captureOnly = false,
   serverPublishedImage = false,
-  onPublished,
+  onSettled,
   activityId,
   userId,
   polyline,
@@ -236,6 +242,7 @@ export function CanonicalActivityRouteThumbnail({
   const [imageUrl, setImageUrl] = useState<string | null>(storedImageUrl ?? null);
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   const [captureSlot, setCaptureSlot] = useState<CaptureSlot | null>(null);
+  const [captureEndedIdentity, setCaptureEndedIdentity] = useState<string | null>(null);
   const [derivedKey, setDerivedKey] = useState<CanonicalMapThumbnailKey | null>(null);
   const [resolvedKeyIdentity, setResolvedKeyIdentity] = useState<string | null>(null);
   const captured = useRef(false);
@@ -289,9 +296,6 @@ export function CanonicalActivityRouteThumbnail({
       ? `${activityId}.r${revisionState.selectedRevision}` : undefined,
   ) && imageUrl !== failedImageUrl ? imageUrl : null;
   const imageLoaded = !!canonicalImageUrl && loadedImageUrl === canonicalImageUrl;
-  useEffect(() => {
-    if (canonicalImageUrl) onPublished?.();
-  }, [canonicalImageUrl, onPublished]);
   const setImageRef = useCallback((image: HTMLImageElement | null) => {
     imageRef.current = image;
     // 캐시 이미지는 ref가 연결되기 전에 로딩이 끝날 수 있다.
@@ -333,6 +337,13 @@ export function CanonicalActivityRouteThumbnail({
   // 실제 접근 권한은 prepare/finalize callable이 최신 서버 상태로 최종 강제한다.
   const mayCapture = revisionState.kind !== "invalid" && (visibility === "everyone" || !!user);
   const needsCapture = !encodedPolylineParts && allowCapture && mayCapture && webpCaptureSupported !== false && !!canonicalKey && !canonicalImageUrl;
+  // 정본이 있거나, 키 계산이 끝났는데 캡처 대상이 아니거나, 이번 캡처 시도가 정본 없이 끝나면 완료로 본다.
+  const settled = !!canonicalImageUrl
+    || (resolvedKeyIdentity === keyIdentity && !needsCapture)
+    || (needsCapture && captureEndedIdentity === captureIdentity && !captureSlot);
+  useEffect(() => {
+    if (settled) onSettled?.();
+  }, [settled, onSettled]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -370,6 +381,7 @@ export function CanonicalActivityRouteThumbnail({
       captured.current = true;
       releaseCaptureSlot(captureSlot.token);
       setCaptureSlot((current) => current === captureSlot ? null : current);
+      setCaptureEndedIdentity(captureSlot.identity);
     }, MAP_THUMBNAIL_CAPTURE_TIMEOUT_MS);
     return () => globalThis.clearTimeout(timeoutId);
   }, [captureSlot]);
@@ -440,6 +452,7 @@ export function CanonicalActivityRouteThumbnail({
       releaseCaptureSlot(ownedSlot.token);
       if (mounted.current) {
         setCaptureSlot((current) => current === ownedSlot ? null : current);
+        setCaptureEndedIdentity(captureIdentity);
       }
     }
   }, [activityId, canonicalFileName, captureIdentity, captureSlot, dimensions, needsCapture, revisionState, variant]);

@@ -163,18 +163,50 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     setCallableImplementation("finalizeActivityMapThumbnailUpload", () => new Promise(resolve => {
       complete = () => resolve({ data: { mapImageUrl: storageUrl(wideFileName) } });
     }));
-    const onPublished = vi.fn();
+    const onSettled = vi.fn();
     liveMaps.maps[baseProps.activityId] = {
       activityId: baseProps.activityId, revision: "embedded-map-1", privacyEnabled: false,
       contentRevision: 1, contentSelectedRevision: 1,
       mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
     };
-    renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} onPublished={onPublished} />,
+    renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} onSettled={onSettled} />,
       { authenticated: true, user: { uid: baseProps.userId } });
     await waitFor(() => expect(complete).toBeDefined());
-    expect(onPublished).not.toHaveBeenCalled();
+    expect(onSettled).not.toHaveBeenCalled();
     await act(async () => complete?.());
-    await waitFor(() => expect(onPublished).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([
+    { name: "server has no route", privacy: false },
+    { name: "map privacy is enabled", privacy: true },
+  ])("settles the host without publishing when $name", async ({ privacy }) => {
+    installSuccessfulCoordinator();
+    liveMaps.maps[baseProps.activityId] = privacy ? {
+      activityId: baseProps.activityId, revision: "private-1", privacyEnabled: true,
+      contentRevision: 1, contentSelectedRevision: 1,
+      mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
+    } : null;
+    const onSettled = vi.fn();
+    renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} onSettled={onSettled} />,
+      { authenticated: true, user: { uid: baseProps.userId } });
+    await waitFor(() => expect(onSettled).toHaveBeenCalled());
+    expect(thumbnailInvocations()).toHaveLength(0);
+  });
+
+  it("settles the host when the capture attempt ends without a canonical image", async () => {
+    installSuccessfulCoordinator();
+    setCallableImplementation("finalizeActivityMapThumbnailUpload", () => Promise.reject(new Error("finalize failed")));
+    liveMaps.maps[baseProps.activityId] = {
+      activityId: baseProps.activityId, revision: "embedded-map-2", privacyEnabled: false,
+      contentRevision: 1, contentSelectedRevision: 1,
+      mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
+    };
+    const onSettled = vi.fn();
+    renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} onSettled={onSettled} />,
+      { authenticated: true, user: { uid: baseProps.userId } });
+    await waitFor(() => expect(thumbnailInvocations()).toHaveLength(2));
+    await waitFor(() => expect(onSettled).toHaveBeenCalled());
   });
 
   it("keeps a published wide image when the same revision's preview hash changes", async () => {
