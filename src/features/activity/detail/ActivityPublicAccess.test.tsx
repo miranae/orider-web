@@ -165,10 +165,12 @@ it("keeps an identical revalidation response from re-rendering the detail", asyn
 });
 
 it("passes bounded disconnected detail geometry separately and drops it during ACL revalidation", async () => {
+ const visibilityRegistration = vi.spyOn(document, "addEventListener");
  const parts: [number,number][][] = [[[37,127],[37.01,127.01]],[[38,128],[38.01,128.01]]];
  state.load.mockResolvedValue({ ...detail, mapPreview: { encodedPolyline:null, encodedPolylineParts:parts.map(encodePolyline), imageUrl:"https://example.test/stale-joined" } });
  render(<MemoryRouter><ActivityPublicAccess {...options}>{({model,routeParts}) => <output data-testid="segmented-model">{JSON.stringify({parts:routeParts,track:model.activity?.thumbnailTrack,image:model.activity?.mapImageUrl})}</output>}</ActivityPublicAccess></MemoryRouter>);
  await waitFor(() => expect(screen.getByTestId("segmented-model")).toHaveTextContent(JSON.stringify({parts,track:"",image:null})));
+ await waitFor(() => expect(visibilityRegistration).toHaveBeenCalledWith("visibilitychange", expect.any(Function)));
  state.load.mockReturnValue(new Promise(() => {}));
  act(() => document.dispatchEvent(new Event("visibilitychange")));
  expect(screen.getByTestId("segmented-model")).toHaveTextContent('{"track":"","image":null}');
