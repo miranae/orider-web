@@ -187,9 +187,11 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
   const resolvedWithoutRoute = failed || Object.prototype.hasOwnProperty.call(maps, props.activityId);
   const hasRoute = !!(map && (map.mapPreview.encodedPolyline || map.mapPreview.encodedPolylineParts?.length));
   const { onSettled } = props;
+  // 조회 실패는 잠시 뒤 다시 시도하므로 완료로 보지 않는다. 서버가 경로 없음을 확정했을 때만 알린다.
+  const settledWithoutRoute = Object.prototype.hasOwnProperty.call(maps, props.activityId) && !hasRoute;
   useEffect(() => {
-    if (resolvedWithoutRoute && !hasRoute) onSettled?.();
-  }, [resolvedWithoutRoute, hasRoute, onSettled]);
+    if (settledWithoutRoute) onSettled?.();
+  }, [settledWithoutRoute, onSettled]);
   return <div ref={host} aria-hidden={props.captureOnly ? true : undefined}
     className={props.captureOnly ? "absolute inset-0 pointer-events-none" : undefined}>
     {map && hasRoute ? <CanonicalActivityRouteThumbnail {...props} onScreen={visible}

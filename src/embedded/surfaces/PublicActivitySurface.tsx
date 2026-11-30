@@ -7,9 +7,10 @@ import type { PublicActivitySessionOptions } from "../../hooks/usePublicActivity
 /** Embedded and web links share the existing activity detail presentation. */
 export default function PublicActivitySurface(props: PublicActivitySessionOptions & { thumbnailOnly?: boolean }) {
   if (props.thumbnailOnly) {
-    return <ActivityPublicAccess {...props} onReady={ignoreDetailReady}>{({ model }) => {
+    return <ActivityPublicAccess {...props} onReady={ignoreDetailReady}>{({ model, session }) => {
       const activity = model.activity;
-      if (!activity?.thumbnailTrack) return <SettleImmediately onSettled={props.onReady} />;
+      // 지도 재확인 중(mapFresh=false)에는 경로가 비어 보이므로 완료로 보지 않는다.
+      if (!activity?.thumbnailTrack) return session.mapFresh ? <SettleImmediately onSettled={props.onReady} /> : null;
       return <ActivityRouteThumbnail activityId={activity.id} userId={activity.userId}
         polyline={activity.thumbnailTrack} visibility={activity.visibility} layout="mobile" mobileFullBleed={false}
         onSettled={props.onReady} />;
