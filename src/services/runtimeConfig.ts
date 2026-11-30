@@ -47,6 +47,8 @@ export interface RuntimeConfig {
   worldSpectatorSignalsEnabled?: boolean;
   /** 공개 활동 지도의 운영 월드 `/activity-map-signals` 구독(g1-web#4214). 기본 꺼짐 — 월드 WORLD_HOSTED_ACTIVITY_MAP_SIGNALS=1 뒤에 켠다. */
   worldActivityMapSignalsEnabled?: boolean;
+  /** Fraction of displayed activity map thumbnails that emit timing analytics (0–1). */
+  activityThumbnailSampleRate?: number;
   coachRidePlanTokenEnabled?: boolean;
   coachRidePlanSnapshotEnabled?: boolean;
   coachRidePlanAiEnabled?: boolean;

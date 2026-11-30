@@ -15,6 +15,7 @@ export default defineConfig(({ mode }) => {
   // 로컬 검토는 공개 목록 한 파일만 같은 출처에서 읽는다. 인증·쿠키는 전달하지 않는다.
   const segmentOverview = new URL(`${segmentBase.replace(/\/+$/, "")}/overview.json`);
   return {
+    define: { "import.meta.env.VITE_ORIDER_WEB_BUILD": JSON.stringify(process.env.RELEASE_SHA || process.env.GITHUB_SHA || "") },
     cacheDir: process.env.ORIDER_VITE_CACHE_DIR || "node_modules/.vite",
     server: {
       proxy: {
