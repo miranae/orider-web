@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import ActivityRouteThumbnail from "../../components/activity/ActivityRouteThumbnail";
 import { ActivityPublicAccess } from "../../features/activity/detail/ActivityPublicAccess";
 import ActivityPage from "../../pages/ActivityPage";
@@ -6,14 +6,23 @@ import type { PublicActivitySessionOptions } from "../../hooks/usePublicActivity
 
 /** Embedded and web links share the existing activity detail presentation. */
 export default function PublicActivitySurface(props: PublicActivitySessionOptions & { thumbnailOnly?: boolean }) {
+  // 테마 변경 등으로 onReady 가 새로 만들어져도 앱에는 완료를 한 번만 보낸다.
+  const settledOnce = useRef(false);
+  const onReady = useRef(props.onReady);
+  useEffect(() => { onReady.current = props.onReady; });
+  const settle = useCallback(() => {
+    if (settledOnce.current) return;
+    settledOnce.current = true;
+    onReady.current();
+  }, []);
   if (props.thumbnailOnly) {
     return <ActivityPublicAccess {...props} onReady={ignoreDetailReady}>{({ model, session }) => {
       const activity = model.activity;
       // 지도 재확인 중(mapFresh=false)에는 경로가 비어 보이므로 완료로 보지 않는다.
-      if (!activity?.thumbnailTrack) return session.mapFresh ? <SettleImmediately onSettled={props.onReady} /> : null;
+      if (!activity?.thumbnailTrack) return session.mapFresh ? <SettleImmediately onSettled={settle} /> : null;
       return <ActivityRouteThumbnail activityId={activity.id} userId={activity.userId}
         polyline={activity.thumbnailTrack} visibility={activity.visibility} layout="mobile" mobileFullBleed={false}
-        onSettled={props.onReady} />;
+        onSettled={settle} />;
     }}</ActivityPublicAccess>;
   }
   return <ActivityPage publicAccess={props} />;

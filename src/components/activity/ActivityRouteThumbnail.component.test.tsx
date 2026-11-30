@@ -194,6 +194,23 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     expect(thumbnailInvocations()).toHaveLength(0);
   });
 
+  it("settles the host after the public map lookup keeps failing", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      liveMaps.failed = true;
+      const onSettled = vi.fn();
+      renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} onSettled={onSettled} />,
+        { authenticated: true, user: { uid: baseProps.userId } });
+      await act(async () => { vi.advanceTimersByTime(5_000); });
+      expect(onSettled).not.toHaveBeenCalled();
+      await act(async () => { vi.advanceTimersByTime(8_000); });
+      expect(onSettled).toHaveBeenCalledTimes(1);
+    } finally {
+      liveMaps.failed = false;
+      vi.useRealTimers();
+    }
+  });
+
   it("settles the host when the capture attempt ends without a canonical image", async () => {
     installSuccessfulCoordinator();
     setCallableImplementation("finalizeActivityMapThumbnailUpload", () => Promise.reject(new Error("finalize failed")));

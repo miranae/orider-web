@@ -53,6 +53,8 @@ export const MAP_THUMBNAIL_DIMENSIONS: Record<MapThumbnailVariant, MapThumbnailD
 };
 const MAP_THUMBNAIL_MAX_BYTES = 1024 * 1024;
 const MAP_THUMBNAIL_CAPTURE_TIMEOUT_MS = 20_000;
+/** 공개 지도 조회는 5초 뒤 다시 시도한다. 두 번 넘게 실패가 이어지면 썸네일을 포기한다. */
+const MAP_LOOKUP_FAILURE_SETTLE_MS = 12_000;
 const MAP_THUMBNAIL_IMAGE_WAIT_MS = 8_000;
 const MAP_THUMBNAIL_PROCESS_TIMEOUT_MS = 30_000;
 const MAP_THUMBNAIL_WEBP_QUALITIES = [0.85, 0.78, 0.7, 0.62, 0.52, 0.4, 0.28, 0.16];
@@ -190,8 +192,12 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
   // 조회 실패는 잠시 뒤 다시 시도하므로 완료로 보지 않는다. 서버가 경로 없음을 확정했을 때만 알린다.
   const settledWithoutRoute = Object.prototype.hasOwnProperty.call(maps, props.activityId) && !hasRoute;
   useEffect(() => {
-    if (settledWithoutRoute) onSettled?.();
-  }, [settledWithoutRoute, onSettled]);
+    if (settledWithoutRoute) { onSettled?.(); return; }
+    if (!failed || hasRoute || !onSettled) return;
+    // 실패가 재시도 뒤에도 이어지면 앱이 다음 카드로 넘어가도록 완료를 알린다.
+    const timeoutId = globalThis.setTimeout(onSettled, MAP_LOOKUP_FAILURE_SETTLE_MS);
+    return () => globalThis.clearTimeout(timeoutId);
+  }, [settledWithoutRoute, failed, hasRoute, onSettled]);
   return <div ref={host} aria-hidden={props.captureOnly ? true : undefined}
     className={props.captureOnly ? "absolute inset-0 pointer-events-none" : undefined}>
     {map && hasRoute ? <CanonicalActivityRouteThumbnail {...props} onScreen={visible}
@@ -384,9 +390,10 @@ export function CanonicalActivityRouteThumbnail({
       releaseCaptureSlot(captureSlot.token);
       setCaptureSlot((current) => current === captureSlot ? null : current);
       setCaptureEndedIdentity(captureSlot.identity);
+      logClientError("ActivityRouteThumbnail.captureMap", new Error("map-thumbnail/map-load-timeout"), { activityId, phase: "capture" });
     }, MAP_THUMBNAIL_CAPTURE_TIMEOUT_MS);
     return () => globalThis.clearTimeout(timeoutId);
-  }, [captureSlot]);
+  }, [activityId, captureSlot]);
 
   const handleMapLoad = useCallback(async () => {
     const ownedSlot = captureSlot;
@@ -418,12 +425,14 @@ export function CanonicalActivityRouteThumbnail({
       const expectedHeadRevision = revisionState.kind === "managed"
         ? revisionState.headRevision
         : undefined;
+      const stillCurrent = () => mounted.current && activeCanonicalKey.current === captureIdentity;
       const prepared = await prepareActivityMapThumbnailUpload(
         services,
         activityId,
         canonicalFileName,
         expectedHeadRevision,
         variant,
+        stillCurrent,
       );
       if (prepared.expectedFileName !== canonicalFileName) {
         throw new Error("map-thumbnail/stale-prepare");
@@ -442,6 +451,7 @@ export function CanonicalActivityRouteThumbnail({
         imageBase64,
         expectedHeadRevision,
         variant,
+        stillCurrent,
       );
       if (activeCanonicalKey.current !== captureIdentity) return;
       if (!mounted.current) return;
@@ -804,6 +814,7 @@ async function prepareActivityMapThumbnailUpload(
   expectedFileName: string,
   expectedHeadRevision?: number,
   variant: MapThumbnailVariant = "wide",
+  canContinue?: () => boolean,
 ): Promise<{ expectedFileName: string; expectedHeadRevision?: number }> {
   return invokeMapThumbnailCoordinator<
     { activityId: string; expectedFileName: string; expectedHeadRevision?: number; variant?: "square" },
@@ -814,7 +825,7 @@ async function prepareActivityMapThumbnailUpload(
     ...(expectedHeadRevision != null ? { expectedHeadRevision } : {}),
     // wide 요청은 이전과 같은 payload 를 유지한다(variant 생략 = wide).
     ...(variant === "square" ? { variant } : {}),
-  });
+  }, canContinue);
 }
 
 async function finalizeActivityMapThumbnailUpload(
@@ -824,6 +835,7 @@ async function finalizeActivityMapThumbnailUpload(
   imageBase64: string,
   expectedHeadRevision?: number,
   variant: MapThumbnailVariant = "wide",
+  canContinue?: () => boolean,
 ): Promise<{ mapImageUrl: string }> {
   const data = await invokeMapThumbnailCoordinator<
     { activityId: string; expectedFileName: string; imageBase64: string; expectedHeadRevision?: number; variant?: "square" },
@@ -834,7 +846,7 @@ async function finalizeActivityMapThumbnailUpload(
     imageBase64,
     ...(expectedHeadRevision != null ? { expectedHeadRevision } : {}),
     ...(variant === "square" ? { variant } : {}),
-  });
+  }, canContinue);
   if (!data.mapImageUrl) throw new Error("map-thumbnail/finalize-missing-url");
   return data;
 }
@@ -860,19 +872,23 @@ async function invokeMapThumbnailCoordinator<TInput, TOutput>(
   services: CallableServices,
   name: "prepareActivityMapThumbnailUpload" | "finalizeActivityMapThumbnailUpload",
   payload: TInput,
+  canContinue?: () => boolean,
 ): Promise<TOutput> {
   return invokeMapThumbnailCoordinatorWithRetry(
     async (forceRefresh) => {
       // enforceAppCheck callable과 auth 직후 캡처가 경쟁하지 않도록 token 준비를 직접 보장한다.
       await services.ensureAppCheckReady(forceRefresh);
+      if (forceRefresh && canContinue && !canContinue()) throw new Error("map-thumbnail/stale-retry");
       const callable = httpsCallable<TInput, TOutput>(services.functions, name);
       return (await callable(payload)).data;
     },
+    canContinue,
   );
 }
 
 export async function invokeMapThumbnailCoordinatorWithRetry<T>(
   operation: (forceAppCheckRefresh: boolean) => Promise<T>,
+  canContinue: () => boolean = () => true,
 ): Promise<T> {
   let lastError: unknown;
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -880,7 +896,8 @@ export async function invokeMapThumbnailCoordinatorWithRetry<T>(
       return await operation(attempt === 1);
     } catch (error) {
       lastError = error;
-      if (attempt > 0 || !isMapThumbnailCoordinatorRetryable(error)) break;
+      // 화면이 내려갔거나(임베드 세션 거절 포함) 캡처 대상이 바뀌면 다시 시도하지 않는다.
+      if (attempt > 0 || !isMapThumbnailCoordinatorRetryable(error) || !canContinue()) break;
     }
   }
   throw lastError;
