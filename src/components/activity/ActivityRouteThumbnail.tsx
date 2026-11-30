@@ -11,6 +11,7 @@ type CallableServices = Pick<FirebaseServices, "functions" | "ensureAppCheckRead
 import { logClientError } from "../../services/errorLogger";
 import { lazyWithRetry as lazy } from "../../utils/lazyWithRetry";
 import { LocalizedLink as Link } from "../LocalizedLink";
+import { createActivityThumbnailTelemetry, type ActivityThumbnailTelemetry, type ThumbnailReason } from "./activityThumbnailTelemetry";
 
 const RouteMap = lazy(() => import("../RouteMap"));
 
@@ -170,19 +171,30 @@ function storeRouteSnapshot(owner: string, activityId: string, key: string, url:
  */
 export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProps) {
   const { t } = useTranslation("activity");
+  const services = useFirebaseServices();
+  const embedded = services.scope === "embedded";
+  const telemetry = useMemo(() => createActivityThumbnailTelemetry(
+    props.shape ?? "wide",
+    props.captureOnly ? "detail_capture" : embedded ? "embed" : props.layout === "mobile" ? "mobile_feed" : "card",
+    embedded ? services.firestore.app : undefined,
+  ), [embedded, props.activityId, props.captureOnly, props.layout, props.shape, services]);
   const host = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const [seen, setSeen] = useState(false);
   useEffect(() => {
     if (!host.current) return;
-    if (typeof IntersectionObserver === "undefined") { setVisible(true); setSeen(true); return; }
+    const markSeen = () => {
+      if (telemetry.start()) telemetry.begin("previewMs");
+      setSeen(true);
+    };
+    if (typeof IntersectionObserver === "undefined") { setVisible(true); markSeen(); return; }
     const observer = new IntersectionObserver(([entry]) => {
       const intersecting = !!entry?.isIntersecting;
       setVisible(intersecting);
-      if (intersecting) setSeen(true);
+      if (intersecting) markSeen();
     }, { rootMargin: "0px" });
     observer.observe(host.current); return () => observer.disconnect();
-  }, []);
+  }, [telemetry]);
   // 한 번 화면에 들어온 카드는 피드에 있는 동안 데이터·신호 구독을 유지한다. 다시 들어올 때 재조회하지 않는다.
   const { maps, failed } = usePublicActivityMaps([props.activityId], seen);
   const map = maps[props.activityId];
@@ -192,6 +204,18 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
   // 조회 실패는 잠시 뒤 다시 시도하므로 완료로 보지 않는다. 서버가 경로 없음을 확정했을 때만 알린다.
   const settledWithoutRoute = Object.prototype.hasOwnProperty.call(maps, props.activityId) && !hasRoute;
   useEffect(() => {
+    if (map || settledWithoutRoute) telemetry.end("previewMs");
+    if (settledWithoutRoute) {
+      telemetry.finish("fallback", map?.privacyEnabled ? "privacy" : "no_route");
+    } else if (failed && !hasRoute) {
+      const timeout = globalThis.setTimeout(() => {
+        telemetry.end("previewMs");
+        telemetry.finish("fallback", "preview_failed");
+      }, MAP_LOOKUP_FAILURE_SETTLE_MS);
+      return () => globalThis.clearTimeout(timeout);
+    }
+  }, [map, settledWithoutRoute, failed, hasRoute, telemetry]);
+  useEffect(() => {
     if (settledWithoutRoute) { onSettled?.(); return; }
     if (!failed || hasRoute || !onSettled) return;
     // 실패가 재시도 뒤에도 이어지면 앱이 다음 카드로 넘어가도록 완료를 알린다.
@@ -200,7 +224,7 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
   }, [settledWithoutRoute, failed, hasRoute, onSettled]);
   return <div ref={host} aria-hidden={props.captureOnly ? true : undefined}
     className={props.captureOnly ? "absolute inset-0 pointer-events-none" : undefined}>
-    {map && hasRoute ? <CanonicalActivityRouteThumbnail {...props} onScreen={visible}
+    {map && hasRoute ? <CanonicalActivityRouteThumbnail {...props} onScreen={visible} telemetry={telemetry} protectedRoute={map.privacyEnabled === true}
       key={map.revision} serverPublishedImage={map.privacyEnabled === false} polyline={map.mapPreview.encodedPolyline ?? ""} encodedPolylineParts={map.mapPreview.encodedPolylineParts} mapImageUrl={map.mapPreview.imageUrl}
       squareImageUrl={map.mapPreview.squareImageUrl}
       contentRevision={map.contentRevision} contentSelectedRevision={map.contentSelectedRevision}
@@ -231,7 +255,9 @@ export function CanonicalActivityRouteThumbnail({
   mobileFullBleed = true,
   shape = "wide",
   onScreen = true,
-}: ActivityRouteThumbnailProps) {
+  telemetry,
+  protectedRoute = false,
+}: ActivityRouteThumbnailProps & { telemetry?: ActivityThumbnailTelemetry; protectedRoute?: boolean }) {
   const { t } = useTranslation("activity");
   const { user } = useAuth();
   // 임베드는 별도 Firebase app 을 쓴다 — 싱글턴 대신 주입된 서비스(#847).
@@ -251,6 +277,7 @@ export function CanonicalActivityRouteThumbnail({
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   const [captureSlot, setCaptureSlot] = useState<CaptureSlot | null>(null);
   const [captureEndedIdentity, setCaptureEndedIdentity] = useState<string | null>(null);
+  const captureResult = useRef<{ identity: string; outcome: "captured" | "failed"; reason?: ThumbnailReason } | null>(null);
   const [derivedKey, setDerivedKey] = useState<CanonicalMapThumbnailKey | null>(null);
   const [resolvedKeyIdentity, setResolvedKeyIdentity] = useState<string | null>(null);
   const captured = useRef(false);
@@ -267,9 +294,14 @@ export function CanonicalActivityRouteThumbnail({
   const keyIdentity = `${activityId}:${encodedPolylineParts ? JSON.stringify(encodedPolylineParts) : polyline}:${revisionIdentity}`;
   const snapshotOwner = user?.uid ?? "anonymous";
   const liveHost = useRef<HTMLDivElement>(null);
+  const [liveResult, setLiveResult] = useState<{ key: string; outcome: "live" | "fallback" } | null>(null);
   const [snapshotUrl, setSnapshotUrl] = useState<string | null>(() => readRouteSnapshot(snapshotOwner, keyIdentity));
   useEffect(() => { setSnapshotUrl(readRouteSnapshot(snapshotOwner, keyIdentity)); }, [snapshotOwner, keyIdentity]);
   const handleLiveMapLoad = useCallback(() => {
+    if (telemetry?.active()) {
+      telemetry.end("liveMapMs");
+      setLiveResult({ key: keyIdentity, outcome: "live" });
+    }
     const canvas = liveHost.current?.querySelector("canvas");
     if (!canvas) return;
     try {
@@ -283,7 +315,17 @@ export function CanonicalActivityRouteThumbnail({
     } catch (error) {
       logClientError("ActivityRouteThumbnail.routeSnapshot", error, { activityId });
     }
-  }, [activityId, keyIdentity, snapshotOwner]);
+  }, [activityId, keyIdentity, snapshotOwner, telemetry]);
+  const handleLiveFallback = useCallback(() => {
+    if (telemetry?.active()) {
+      telemetry.end("liveMapMs");
+      setLiveResult({ key: keyIdentity, outcome: "fallback" });
+    }
+  }, [keyIdentity, telemetry]);
+  const setLiveHost = useCallback((host: HTMLDivElement | null) => {
+    liveHost.current = host;
+    if (host) telemetry?.begin("liveMapMs");
+  }, [telemetry]);
   const canonicalKey = derivedKey?.activityId === activityId
     && derivedKey.sourcePolyline === polyline
     && derivedKey.revisionIdentity === revisionIdentity
@@ -307,8 +349,11 @@ export function CanonicalActivityRouteThumbnail({
   const setImageRef = useCallback((image: HTMLImageElement | null) => {
     imageRef.current = image;
     // 캐시 이미지는 ref가 연결되기 전에 로딩이 끝날 수 있다.
-    if (image) setLoadedImageUrl(image.complete && image.naturalWidth > 0 ? canonicalImageUrl : null);
-  }, [canonicalImageUrl]);
+    if (image) {
+      telemetry?.begin("imageMs");
+      setLoadedImageUrl(image.complete && image.naturalWidth > 0 ? canonicalImageUrl : null);
+    }
+  }, [canonicalImageUrl, telemetry]);
 
   useEffect(() => {
     if (!visible || !canonicalImageUrl || imageLoaded || timedOutImageUrl === canonicalImageUrl) return;
@@ -320,19 +365,22 @@ export function CanonicalActivityRouteThumbnail({
   useEffect(() => {
     let cancelled = false;
     setDerivedKey(null);
+    telemetry?.begin("keyMs");
     void deriveCanonicalMapThumbnailKey(activityId, polyline, revisionState, variant).then((key) => {
       if (!cancelled) {
+        telemetry?.end("keyMs");
         setDerivedKey(key);
         setResolvedKeyIdentity(keyIdentity);
       }
     }).catch((error) => {
       if (!cancelled) {
+        telemetry?.end("keyMs");
         setResolvedKeyIdentity(keyIdentity);
         logClientError("ActivityRouteThumbnail.deriveKey", error, { activityId });
       }
     });
     return () => { cancelled = true; };
-  }, [activityId, polyline, revisionIdentity, revisionState, keyIdentity, variant]);
+  }, [activityId, polyline, revisionIdentity, revisionState, keyIdentity, variant, telemetry]);
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
@@ -349,6 +397,32 @@ export function CanonicalActivityRouteThumbnail({
   const settled = !!canonicalImageUrl
     || (resolvedKeyIdentity === keyIdentity && !needsCapture)
     || (needsCapture && captureEndedIdentity === captureIdentity && !captureSlot);
+  useEffect(() => {
+    if (!telemetry) return;
+    const result = captureResult.current?.identity === captureIdentity ? captureResult.current : null;
+    const imageTimedOut = !!canonicalImageUrl && timedOutImageUrl === canonicalImageUrl;
+    const storedUrlFailed = !!failedImageUrl && failedImageUrl === storedImageUrl;
+    if (canonicalImageUrl && (imageLoaded || captureOnly)) {
+      telemetry.end("imageMs");
+      const outcome = result?.outcome === "captured" ? "captured" : "stored";
+      telemetry.finish(outcome, storedUrlFailed ? "stored_url_failed" : outcome === "stored" ? "stored_image"
+        : storedImageUrl ? "key_mismatch" : "missing_image", storedUrlFailed);
+      return;
+    }
+    if (imageTimedOut) telemetry.end("imageMs");
+    if (!imageTimedOut && canonicalImageUrl) return;
+    const liveOutcome = snapshotUrl ? "live" : liveResult?.key === keyIdentity ? liveResult.outcome : null;
+    // Visible map rendering and hidden capture are concurrent. Capture completion
+    // controls the host callback, while analytics records the first visible result.
+    if (captureOnly ? !settled : !onScreen || !liveOutcome) return;
+    const reason = result?.reason ?? (imageTimedOut ? "image_timeout" : storedUrlFailed ? "stored_url_failed"
+      : failedImageUrl ? "captured_url_failed"
+      : encodedPolylineParts ? "segment_parts" : protectedRoute ? "privacy" : !allowCapture ? "capture_not_allowed"
+        : webpCaptureSupported === false ? "webp_unsupported" : storedImageUrl ? "key_mismatch"
+          : liveOutcome === "fallback" ? "map_unavailable" : "missing_image");
+    telemetry.finish(liveOutcome ?? "fallback", reason, storedUrlFailed);
+  }, [telemetry, captureIdentity, canonicalImageUrl, imageLoaded, captureOnly, failedImageUrl, timedOutImageUrl,
+    settled, onScreen, snapshotUrl, liveResult, keyIdentity, encodedPolylineParts, protectedRoute, allowCapture, storedImageUrl, captureEndedIdentity]);
   useEffect(() => {
     if (settled) onSettled?.();
   }, [settled, onSettled]);
@@ -375,30 +449,37 @@ export function CanonicalActivityRouteThumbnail({
       token: Symbol(captureIdentity),
       identity: captureIdentity,
     };
-    const release = requestCaptureSlot(requestedSlot.token, () => setCaptureSlot(requestedSlot));
+    const release = requestCaptureSlot(requestedSlot.token, () => {
+      telemetry?.begin("mapMs");
+      setCaptureSlot(requestedSlot);
+    });
     return () => {
       release();
       setCaptureSlot((current) => current === requestedSlot ? null : current);
     };
-  }, [captureOnly, onScreen, visible, needsCapture, canonicalFileName, canonicalVersion, captureIdentity]);
+  }, [captureOnly, onScreen, visible, needsCapture, canonicalFileName, canonicalVersion, captureIdentity, telemetry]);
 
   useEffect(() => {
     if (!captureSlot) return;
     const timeoutId = globalThis.setTimeout(() => {
       if (captured.current) return;
       captured.current = true;
+      telemetry?.end("mapMs");
+      captureResult.current = { identity: captureSlot.identity, outcome: "failed", reason: "capture_timeout" };
       releaseCaptureSlot(captureSlot.token);
       setCaptureSlot((current) => current === captureSlot ? null : current);
       setCaptureEndedIdentity(captureSlot.identity);
       logClientError("ActivityRouteThumbnail.captureMap", new Error("map-thumbnail/map-load-timeout"), { activityId, phase: "capture" }, services);
     }, MAP_THUMBNAIL_CAPTURE_TIMEOUT_MS);
     return () => globalThis.clearTimeout(timeoutId);
-  }, [activityId, captureSlot, services]);
+  }, [activityId, captureSlot, services, telemetry]);
 
   const handleMapLoad = useCallback(async () => {
     const ownedSlot = captureSlot;
     if (captured.current || !needsCapture || ownedSlot?.identity !== captureIdentity) return;
     captured.current = true;
+    telemetry?.end("mapMs");
+    telemetry?.begin("captureMs");
 
     const mapCanvas = captureRef.current?.querySelector("canvas");
 
@@ -406,6 +487,7 @@ export function CanonicalActivityRouteThumbnail({
     try {
       if (!mapCanvas) throw new Error("map-thumbnail/canvas-not-found");
       const snapshot = copyCanonicalMapThumbnailCanvas(mapCanvas, dimensions);
+      telemetry?.end("captureMs");
 
       // WebGL 픽셀 복사가 끝나는 즉시 다음 카드가 캡처할 수 있게 슬롯을 넘긴다.
       releaseCaptureSlot(ownedSlot.token);
@@ -414,14 +496,17 @@ export function CanonicalActivityRouteThumbnail({
       }
 
       phase = "encode";
+      telemetry?.begin("encodeMs");
       const blob = await withTimeout(
         createCanonicalMapThumbnailBlob(snapshot),
         MAP_THUMBNAIL_PROCESS_TIMEOUT_MS,
         "map-thumbnail/encode-timeout",
       );
       const imageBase64 = await blobToBase64(blob);
+      telemetry?.end("encodeMs");
 
       phase = "prepare";
+      telemetry?.begin("uploadMs");
       const expectedHeadRevision = revisionState.kind === "managed"
         ? revisionState.headRevision
         : undefined;
@@ -457,19 +542,27 @@ export function CanonicalActivityRouteThumbnail({
       );
       if (activeCanonicalKey.current !== captureIdentity) return;
       if (!mounted.current) return;
+      captureResult.current = { identity: captureIdentity, outcome: "captured" };
       setImageUrl(finalized.mapImageUrl);
     } catch (err) {
+      const message = err instanceof Error ? err.message : "";
+      const reason = message.includes("webp-unsupported") ? "webp_unsupported" : message.endsWith("-timeout") ? "capture_timeout"
+        : (phase === "prepare" || phase === "finalize") && !shouldReportMapCaptureError(err) ? "upload_rejected" : "capture_failed";
+      captureResult.current = { identity: captureIdentity, outcome: "failed", reason };
       if (shouldReportMapCaptureError(err)) {
         logClientError("ActivityRouteThumbnail.captureMap", err, { activityId, phase }, services);
       }
     } finally {
+      telemetry?.end("captureMs");
+      telemetry?.end("encodeMs");
+      telemetry?.end("uploadMs");
       releaseCaptureSlot(ownedSlot.token);
       if (mounted.current) {
         setCaptureSlot((current) => current === ownedSlot ? null : current);
         setCaptureEndedIdentity(captureIdentity);
       }
     }
-  }, [activityId, canonicalFileName, captureIdentity, captureSlot, dimensions, needsCapture, revisionState, services, variant]);
+  }, [activityId, canonicalFileName, captureIdentity, captureSlot, dimensions, needsCapture, revisionState, services, variant, telemetry]);
 
   if (captureOnly) return captureSlot ? renderCaptureViewport() : null;
 
@@ -485,7 +578,7 @@ export function CanonicalActivityRouteThumbnail({
   const liveRoute = snapshotUrl ? (
     <img src={snapshotUrl} alt={isMobile ? "" : t("card.routeMapAlt")} className="w-full h-full object-cover" />
   ) : visible && onScreen && resolvedKeyIdentity === keyIdentity ? (
-    <div ref={liveHost} className="w-full h-full">
+    <div ref={setLiveHost} className="w-full h-full">
       <Suspense fallback={placeholder}>
         <RouteMap
           key={`${canonicalFileName}:${canonicalVersion}:live`}
@@ -497,6 +590,7 @@ export function CanonicalActivityRouteThumbnail({
           rounded={false}
           preserveDrawingBuffer
           onLoad={handleLiveMapLoad}
+          onFallback={telemetry ? handleLiveFallback : undefined}
           loadingPlaceholder={placeholder}
           fallbackImageUrl={encodedPolylineParts || mapImageUrl === failedImageUrl ? null : mapImageUrl}
         />
@@ -519,6 +613,7 @@ export function CanonicalActivityRouteThumbnail({
           }}
           onError={(event) => {
             if (event.currentTarget !== imageRef.current) return;
+            telemetry?.end("imageMs");
             setLoadedImageUrl(null);
             setFailedImageUrl(canonicalImageUrl);
           }}
@@ -819,11 +914,12 @@ async function prepareActivityMapThumbnailUpload(
   canContinue?: () => boolean,
 ): Promise<{ expectedFileName: string; expectedHeadRevision?: number }> {
   return invokeMapThumbnailCoordinator<
-    { activityId: string; expectedFileName: string; expectedHeadRevision?: number; variant?: "square" },
+    { activityId: string; expectedFileName: string; expectedHeadRevision?: number; variant?: "square"; clientBuild?: string },
     { expectedFileName: string; expectedHeadRevision?: number }
   >(services, "prepareActivityMapThumbnailUpload", {
     activityId,
     expectedFileName,
+    ...(import.meta.env.VITE_ORIDER_WEB_BUILD ? { clientBuild: import.meta.env.VITE_ORIDER_WEB_BUILD } : {}),
     ...(expectedHeadRevision != null ? { expectedHeadRevision } : {}),
     // wide 요청은 이전과 같은 payload 를 유지한다(variant 생략 = wide).
     ...(variant === "square" ? { variant } : {}),

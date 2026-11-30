@@ -81,6 +81,12 @@ export async function prepareBundledStage({ workspace = process.cwd(), directory
   const courseSignals = process.env.VITE_WORLD_COURSE_SIGNALS_ENABLED;
   if (courseSignals === "true" || courseSignals === "false") source.worldCourseSignalsEnabled = courseSignals === "true";
   else if (courseSignals) throw new Error("invalid VITE_WORLD_COURSE_SIGNALS_ENABLED");
+  const thumbnailSampleRate = process.env.VITE_ACTIVITY_THUMBNAIL_SAMPLE_RATE?.trim();
+  if (thumbnailSampleRate) {
+    const rate = Number(thumbnailSampleRate);
+    if (!Number.isFinite(rate) || rate < 0 || rate > 1) throw new Error("invalid VITE_ACTIVITY_THUMBNAIL_SAMPLE_RATE");
+    source.activityThumbnailSampleRate = rate;
+  }
   const runtime = bundledFunctionsConfig(source, "development");
   const topologyHash = await readBackendIdentity(runtime, backendSourceSha, undefined, fetcher);
   const hosting = bundledHostingConfig(json(resolve(workspace, "firebase.json")), "development");
