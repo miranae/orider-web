@@ -62,6 +62,13 @@ function readBoolEnv(name) {
   return value === "true";
 }
 
+const thumbnailSampleRate = readEnv("VITE_ACTIVITY_THUMBNAIL_SAMPLE_RATE");
+const activityThumbnailSampleRate = thumbnailSampleRate === undefined ? undefined : Number(thumbnailSampleRate);
+if (activityThumbnailSampleRate !== undefined
+  && (!Number.isFinite(activityThumbnailSampleRate) || activityThumbnailSampleRate < 0 || activityThumbnailSampleRate > 1)) {
+  throw new Error("invalid VITE_ACTIVITY_THUMBNAIL_SAMPLE_RATE");
+}
+
 const config = {
   // 공개 API는 명시한 주소만 사용한다. 원본 Firestore나 운영 주소로 암묵 폴백하지 않는다.
   publicClubApiUrl: publicClubEndpoint(readEnv("VITE_PUBLIC_CLUB_API_URL")),
@@ -99,6 +106,7 @@ const config = {
   operatorWorldSnapshotsEnabled: readBoolEnv("VITE_OPERATOR_WORLD_SNAPSHOTS_ENABLED") ?? false,
   worldSpectatorSignalsEnabled: readBoolEnv("VITE_WORLD_SPECTATOR_SIGNALS_ENABLED") ?? false,
   worldActivityMapSignalsEnabled: readBoolEnv("VITE_WORLD_ACTIVITY_MAP_SIGNALS_ENABLED") ?? false,
+  activityThumbnailSampleRate,
   coachRidePlanTokenEnabled: readBoolEnv("VITE_COACH_RIDE_PLAN_TOKEN_ENABLED") ?? false,
   coachRidePlanSnapshotEnabled: readBoolEnv("VITE_COACH_RIDE_PLAN_SNAPSHOT_ENABLED") ?? false,
   coachRidePlanAiEnabled: readBoolEnv("VITE_COACH_RIDE_PLAN_AI_ENABLED") ?? false,

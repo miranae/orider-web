@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
+  readonly VITE_ORIDER_WEB_BUILD?: string;
   /** DEV loopback only: bounded read-only feed content adapter. */
   readonly VITE_ACTIVITY_FEED_CONTENT_PREVIEW_URL?: string;
   readonly VITE_FIREBASE_API_KEY: string;

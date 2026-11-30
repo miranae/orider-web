@@ -15,11 +15,14 @@
  */
 import {
   getAnalytics,
+  initializeAnalytics,
+  isSupported,
   logEvent as fbLogEvent,
   setUserId as fbSetUserId,
   setUserProperties as fbSetUserProperties,
   type Analytics,
 } from "firebase/analytics";
+import type { FirebaseApp } from "firebase/app";
 import { getFirebaseApp } from "./firebase";
 import { isEmulatorRuntime } from "./runtimeConfig";
 
@@ -63,6 +66,20 @@ export function track(eventName: string, params?: Record<string, unknown>): void
   } else if (!isEmulatorRuntime()) {
     pendingEvents.push({ name: eventName, params });
   }
+}
+
+/** Named WebView apps have no default analytics instance and should not send an automatic page view. */
+const embeddedAnalytics = new WeakMap<FirebaseApp, Promise<Analytics | null>>();
+export async function trackEmbedded(app: FirebaseApp, eventName: string, params: Record<string, unknown>): Promise<void> {
+  if (isEmulatorRuntime()) return;
+  let instance = embeddedAnalytics.get(app);
+  if (!instance) {
+    instance = isSupported().then(supported => supported
+      ? initializeAnalytics(app, { config: { send_page_view: false } }) : null).catch(() => null);
+    embeddedAnalytics.set(app, instance);
+  }
+  const target = await instance;
+  if (target) fbLogEvent(target, eventName, params);
 }
 
 export function setAnalyticsUserId(uid: string | null): void {

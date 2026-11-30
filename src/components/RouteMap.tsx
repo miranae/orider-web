@@ -54,6 +54,7 @@ interface RouteMapProps {
   rangeUsesRawSamples?: boolean;
   flyToPosition?: [number, number] | null;
   onLoad?: () => void;
+  onFallback?: () => void;
   /** 피드에서 배경 타일이 준비되기 전 보여줄 플레이스홀더 */
   loadingPlaceholder?: ReactNode;
   preserveDrawingBuffer?: boolean;
@@ -456,6 +457,7 @@ export default function RouteMap({
   rangeUsesRawSamples = false,
   flyToPosition,
   onLoad,
+  onFallback,
   loadingPlaceholder,
   preserveDrawingBuffer,
   pixelRatio,
@@ -648,6 +650,9 @@ export default function RouteMap({
     && !(Array.isArray(routeParts) && endpoints.length > 0) && fallbackImageUrl && mapOpenedFor.current !== mapScope && !hasLocatedAttachment);
   const mapboxToken = getMapboxToken();
   const mapDisplayable = hasRouteBounds && Boolean(mapboxToken) && webglSupported;
+  useEffect(() => {
+    if (!mapDisplayable || mapFailed) onFallback?.();
+  }, [mapDisplayable, mapFailed, onFallback]);
   const mapGeneration = mapInstance.current.generation;
   const readiness = useMemo(() => ({ polyline, latlng, routeParts, locationCommand, mapGeneration, mapDisplayable }),
     [polyline, latlng, routeParts, locationCommand, mapGeneration, mapDisplayable]);

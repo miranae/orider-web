@@ -7,6 +7,12 @@ import {
 } from "../../__tests__/mocks/firebase";
 import PublicActivityRouteThumbnail, { CanonicalActivityRouteThumbnail as ActivityRouteThumbnail } from "./ActivityRouteThumbnail";
 import type { PublicActivityMap } from "../../services/publicActivityMaps";
+import { resetRuntimeConfigForTests } from "../../services/runtimeConfig";
+
+const thumbnailAnalytics = vi.hoisted(() => ({ track: vi.fn() }));
+vi.mock("../../services/analytics", async importOriginal => ({
+  ...(await importOriginal<typeof import("../../services/analytics")>()), track: thumbnailAnalytics.track,
+}));
 
 const liveMaps = vi.hoisted(() => ({ maps: {} as Record<string, PublicActivityMap | null>, failed: false }));
 vi.mock("../../hooks/usePublicActivityMaps", () => ({ usePublicActivityMaps: () => liveMaps }));
@@ -177,6 +183,28 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
   });
 
+  it("records a visible live map while background capture is still pending", async () => {
+    resetRuntimeConfigForTests({ activityThumbnailSampleRate: 1 });
+    thumbnailAnalytics.track.mockClear();
+    routeMapControl.liveCanvas = true;
+    routeMapControl.delayNextCapture = true;
+    const props = { ...baseProps, activityId: "live-first-activity" };
+    liveMaps.maps[props.activityId] = {
+      activityId: props.activityId, revision: "live-first", privacyEnabled: false,
+      contentRevision: 1, contentSelectedRevision: 1,
+      mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
+    };
+    try {
+      renderWithProviders(<PublicActivityRouteThumbnail {...props} />, { authenticated: true, user: { uid: props.userId } });
+      await waitFor(() => expect(thumbnailAnalytics.track).toHaveBeenCalledExactlyOnceWith("activity_map_thumbnail", expect.objectContaining({
+        outcome: "live", reason: "missing_image", liveMapMs: expect.any(Number),
+      })));
+      expect(thumbnailInvocations()).toHaveLength(0);
+    } finally {
+      resetRuntimeConfigForTests();
+    }
+  });
+
   it.each([
     { name: "server has no route", privacy: false },
     { name: "map privacy is enabled", privacy: true },
@@ -280,6 +308,8 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
   });
 
   it("shows a stored square canonical image from the public map without a live map or capture", async () => {
+    resetRuntimeConfigForTests({ activityThumbnailSampleRate: 1 });
+    thumbnailAnalytics.track.mockClear();
     installSuccessfulCoordinator();
     const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
     const width = vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(1200);
@@ -297,7 +327,11 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
       expect(queryByTestId("route-map")).not.toBeInTheDocument();
       expect(queryByTestId("capture-map")).not.toBeInTheDocument();
       expect(thumbnailInvocations()).toEqual([]);
+      await waitFor(() => expect(thumbnailAnalytics.track).toHaveBeenCalledWith("activity_map_thumbnail", expect.objectContaining({
+        outcome: "stored", reason: "stored_image", previewMs: expect.any(Number), imageMs: expect.any(Number),
+      })));
     } finally {
+      resetRuntimeConfigForTests();
       complete.mockRestore();
       width.mockRestore();
     }
