@@ -1404,9 +1404,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
       {/* ── 지도 또는 인도어 배너 / 수영 풀 시각화 ── */}
       <div id="activity-route-map" className="activity-detail-map relative" data-testid="D1-1" ref={runLocationAnchor} tabIndex={hasTrack ? -1 : undefined} role={hasTrack ? "region" : undefined} aria-label={hasTrack ? t("segments.mapRegion") : undefined}>
       {activeTab === "overview" && activity.thumbnailTrack && !activity.mapImageUrl && (publicAccess || isActivityOwner) && (
-        <ActivityRouteThumbnail captureOnly activityId={activity.id} userId={activity.userId}
-          polyline={activity.thumbnailTrack} visibility={activity.visibility} />
-      )}
+        <ActivityRouteThumbnail captureOnly activityId={activity.id} userId={activity.userId} polyline={activity.thumbnailTrack} visibility={activity.visibility} />)}
       {selectedMapSegment && <div className="activity-detail-segment-map-selection">
         <p role="status">{t("segments.selectedOnMap", { name: selectedMapSegment.name })}</p>
         <Button variant="outline" size="sm" onClick={returnToSegment}>{t("segments.returnToSegment")}</Button>
@@ -1493,8 +1491,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
           </div>
         </Card>
       )}
-
-
       </div>}
 
         {!mobileReading || activeTab !== "overview" ? summarySection : null}
@@ -1669,8 +1665,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
       {sport === "swim" && <SwimRightCards summary={displayedSummary} streams={streams} />}
       </div>
       )}
-
-
 
       {(sport === "run" || !!analysisTabProps
         || overview.enabled && (isActivityOwner || overview.response?.status === "available")
