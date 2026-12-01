@@ -93,6 +93,11 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, opt
         observe(signal.key, typeof seq === "number" ? seq : 0, typeof changedAt?.toMillis === "function" ? changedAt.toMillis() : undefined);
       }, error => {
         logClientError("usePublicActivityMaps.signal", error, { signal: signal.path[0], activityId: signal.activityId }, services, sdkUser);
+        if (onInvalidated) {
+          invalidate();
+          if (seen.size === signals.length) refresh();
+          else baselineChanged = true;
+        }
         if (!seen.has(signal.key)) observe(signal.key, -1);
       }));
       unsubscribeSource = () => unsubscribes.forEach(unsubscribe => unsubscribe());

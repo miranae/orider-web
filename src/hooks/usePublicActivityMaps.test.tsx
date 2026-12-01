@@ -45,6 +45,16 @@ it("checks once when first seeing change signals newer than the feed request", a
   expect(m.load).toHaveBeenCalledTimes(1);
 });
 
+it("revalidates once when permission changes prevent watching a stored preview's signals", async () => {
+  const onInvalidated = vi.fn();
+  m.load.mockResolvedValue(null);
+  const view = renderHook(() => usePublicActivityMaps(["a"], true, { deferInitialLoad: true, onInvalidated }));
+  act(() => m.listeners[0].error(new Error("permission-denied")));
+  await waitFor(() => expect(view.result.current.maps.a).toBeNull());
+  expect(onInvalidated).toHaveBeenCalledTimes(1);
+  expect(m.load).toHaveBeenCalledTimes(1);
+});
+
 it("drops an in-flight map after a Redis revocation and clears any displayed map when the socket fails", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
   vi.stubEnv("VITE_ORIDER_LOCAL_WORLD", "1");
