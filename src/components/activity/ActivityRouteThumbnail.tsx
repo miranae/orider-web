@@ -1,6 +1,8 @@
 import { decodeTrack } from "../../utils/polyline";
 import { Text } from "../../theme/components";
 import { usePublicActivityMaps } from "../../hooks/usePublicActivityMaps";
+import type { Map as MapboxMap } from "mapbox-gl";
+import { captureThumbnailProjection } from "../../utils/mapThumbnailProjection";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { httpsCallable } from "firebase/functions";
@@ -474,7 +476,7 @@ export function CanonicalActivityRouteThumbnail({
     return () => globalThis.clearTimeout(timeoutId);
   }, [activityId, captureSlot, services, telemetry]);
 
-  const handleMapLoad = useCallback(async () => {
+  const handleMapLoad = useCallback(async (map?: MapboxMap) => {
     const ownedSlot = captureSlot;
     if (captured.current || !needsCapture || ownedSlot?.identity !== captureIdentity) return;
     captured.current = true;
@@ -487,6 +489,8 @@ export function CanonicalActivityRouteThumbnail({
     try {
       if (!mapCanvas) throw new Error("map-thumbnail/canvas-not-found");
       const snapshot = copyCanonicalMapThumbnailCanvas(mapCanvas, dimensions);
+      const mapProjection = map && variant === "wide" ? captureThumbnailProjection(map, mapCanvas,
+        getCanonicalMapThumbnailCrop(mapCanvas.width, mapCanvas.height, dimensions)) : undefined;
       telemetry?.end("captureMs");
 
       // WebGL 픽셀 복사가 끝나는 즉시 다음 카드가 캡처할 수 있게 슬롯을 넘긴다.
@@ -539,6 +543,7 @@ export function CanonicalActivityRouteThumbnail({
         expectedHeadRevision,
         variant,
         stillCurrent,
+        mapProjection,
       );
       if (activeCanonicalKey.current !== captureIdentity) return;
       if (!mounted.current) return;
@@ -690,6 +695,7 @@ export function CanonicalActivityRouteThumbnail({
             interactive={false}
             rounded={false}
             preserveDrawingBuffer
+            captureMercator={variant === "wide"}
             pixelRatio={MAP_THUMBNAIL_PIXEL_RATIO}
             onLoad={handleMapLoad}
           />
@@ -934,14 +940,16 @@ async function finalizeActivityMapThumbnailUpload(
   expectedHeadRevision?: number,
   variant: MapThumbnailVariant = "wide",
   canContinue?: () => boolean,
+  mapProjection?: string,
 ): Promise<{ mapImageUrl: string }> {
   const data = await invokeMapThumbnailCoordinator<
-    { activityId: string; expectedFileName: string; imageBase64: string; expectedHeadRevision?: number; variant?: "square" },
+    { activityId: string; expectedFileName: string; imageBase64: string; mapProjection?: string; expectedHeadRevision?: number; variant?: "square" },
     { mapImageUrl: string }
   >(services, "finalizeActivityMapThumbnailUpload", {
     activityId,
     expectedFileName,
     imageBase64,
+    ...(mapProjection ? { mapProjection } : {}),
     ...(expectedHeadRevision != null ? { expectedHeadRevision } : {}),
     ...(variant === "square" ? { variant } : {}),
   }, canContinue);

@@ -14,7 +14,6 @@ import ActivityDetailLoading from "../features/activity/detail/ActivityDetailLoa
 import { useAuthorizedActivityComments } from "../features/activity/detail/useAuthorizedActivityComments";
 import { ActivityPublicAccess, type ActivityPublicAccessState } from "../features/activity/detail/ActivityPublicAccess";
 import type { PublicActivitySessionOptions } from "../hooks/usePublicActivitySession";
-import ActivityRouteThumbnail from "../components/activity/ActivityRouteThumbnail";
 import { createActivityMapPrivacyClient } from "../services/activityMapPrivacy";
 import { ActivityMapPrivacyPanel, ActivityMapPrivacyTrigger, useActivityMapPrivacy } from "../components/activity/ActivityMapPrivacyControl";
 import { loadActivityDiscovery } from "../services/activityDiscovery";
@@ -117,7 +116,6 @@ import { useActivityAnalysisModel } from "../hooks/useActivityAnalysisModel";
 import { ActivityFtpDecisionCard } from "../features/activity/detail/ActivityFtpDecisionCard";
 import { fitnessDateKeyFor } from "@shared/training/dateKey";
 import { ICON_SIZE } from "../theme/tokens/icon";
-
 /** 숨김 목록이 없을 때 매 렌더 같은 배열을 쓰도록 둔다(임시 값 비교가 참조로 흔들리지 않게). */
 const NO_HIDDEN_PROVIDER_IDS: string[] = [];
 export default function ActivityPage({ publicAccess, initialOwnerActivity, initialOwnerActivityVerifiedAt, detailMeasurement, detailRetry }: { publicAccess?: PublicActivitySessionOptions; initialOwnerActivity?: PublicActivityDetail["activity"]; initialOwnerActivityVerifiedAt?: number; detailMeasurement?: (outcome: JourneyOutcome) => void; detailRetry?: () => void } = {}) {
@@ -319,6 +317,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
       .some(peak => peak.durationSec === peakSelection.peak?.durationSec && peak.startOffsetSec === peakSelection.peak?.startOffsetSec && peak.avgPowerW === peakSelection.peak?.avgPowerW)
     ? peakSelection.peak : null;
   const runLocationAnchor = useRef<HTMLDivElement>(null);
+  const [mapOpenRequest, setMapOpenRequest] = useState<{ scope: string; request: number } | null>(null);
   const analysisRangeAnchor = useRef<HTMLDivElement>(null);
   const segmentMapScope = `${activityId}:${user?.uid}`;
   const selectedMapSegment = segmentMapSelection?.scope === segmentMapScope ? segmentMapSelection.effort : null;
@@ -349,13 +348,15 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     segmentMapTrigger.current?.scrollIntoView?.({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
   }, []);
   const viewMapLocation = useCallback(() => {
+    setMapOpenRequest(previous => ({ scope: moderationScope, request: (previous?.request ?? 0) + 1 }));
     setActiveTab("overview");
     runLocationAnchor.current?.scrollIntoView?.({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
-  }, [setActiveTab]);
+  }, [setActiveTab, moderationScope]);
   const viewRunSplitLocation = useCallback(() => {
+    setMapOpenRequest(previous => ({ scope: moderationScope, request: (previous?.request ?? 0) + 1 }));
     setActiveTab("analysis");
     runLocationAnchor.current?.scrollIntoView?.({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
-  }, [setActiveTab]);
+  }, [setActiveTab, moderationScope]);
   useEffect(() => {
     // 분석 데이터는 useActivityAnalysisModel 이 초기화한다. 페이지 전용 소셜 상태는
     // route id 변경 즉시 별도로 비워 이전 활동 정보가 잠시 노출되지 않게 한다.
@@ -371,7 +372,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     if (!user || !activity) return;
     trackActivationStep(user.uid, "first_activity_open", { activity_id: activity.id });
   }, [user?.uid, activity?.id]);
-
   // Fetch co-riders: activities with the same groupRideId
   useEffect(() => {
     if (!activity?.groupRideId) {
@@ -1402,17 +1402,16 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
       {activeTab === "analysis" && sport === "ride" && <div className="activity-analysis-exploration-toggle"><Button variant="outline" aria-expanded={analysisExploreOpen} aria-controls="activity-analysis-exploration" onClick={() => setAnalysisExploreOpen(value => !value)}>{t("analysisReading.exploration")}<ChevronDown size={ICON_SIZE.md} aria-hidden="true" /></Button><Text as="p" variant="caption" tone="tertiary">{t("analysisReading.explorationHint")}</Text></div>}
       <div id="activity-analysis-exploration" hidden={activeTab === "analysis" && sport === "ride" && !analysisExploreOpen} className="activity-detail-hero" data-analysis={activeTab === "analysis"} data-testid="activity-detail-hero">
       <div id="activity-route-map" className="activity-detail-map relative" data-testid="D1-1" ref={runLocationAnchor} tabIndex={hasTrack ? -1 : undefined} role={hasTrack ? "region" : undefined} aria-label={hasTrack ? t("segments.mapRegion") : undefined}>
-      {activeTab === "overview" && activity.thumbnailTrack && !activity.mapImageUrl && (publicAccess || isActivityOwner) && (
-        <ActivityRouteThumbnail captureOnly activityId={activity.id} userId={activity.userId} polyline={activity.thumbnailTrack} visibility={activity.visibility} />)}
       {selectedMapSegment && <div className="activity-detail-segment-map-selection">
         <p role="status">{t("segments.selectedOnMap", { name: selectedMapSegment.name })}</p>
         {segmentMapSelection?.requestId !== undefined && <Button variant="outline" size="sm" onClick={returnToSegment}>{t("segments.returnToSegment")}</Button>}
       </div>}
-      {(activeTab !== "analysis" || sport !== "ride" || analysisExploreOpen || explorationMounted) && <ActivityMediaPanel
+      {(activeTab !== "analysis" || sport !== "ride" || analysisExploreOpen || explorationMounted) && <ActivityMediaPanel key={moderationScope}
         allowOwnerPreview={!publicAccess}
         publicRouteParts={publicAccess?.routeParts}
         activity={activity}
         streams={streams}
+        loadingStreams={loadingStreams}
         sport={sport}
         hasTrack={hasTrack}
         routeLookup={activeTab === "overview" && !hasTrack && !streams && !selectedAnalysis && !streamsSignInRequired && sport !== "swim" && !isIndoorActivity(activity)
@@ -1426,6 +1425,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         photos={mapPhotos}
         uploadedPhotos={uploadedPhotos}
         medalLayer={medalLayer}
+        openMapRequest={mapOpenRequest?.scope === moderationScope ? mapOpenRequest.request : undefined}
         requestMedalStreams={activeTab === "overview" && isActivityOwner && hasTrack && !selectedAnalysis && (activity.segmentEffortCount ?? 0) > 0
           && !(streams || loadingStreams || streamsError || streamsSignInRequired) ? requestStreams : undefined}
         flyToPosition={flyToPosition}

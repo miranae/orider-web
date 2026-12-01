@@ -1,3 +1,5 @@
+import type { Map as MapboxMap } from "mapbox-gl";
+import { captureThumbnailProjection } from "../../utils/mapThumbnailProjection";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { httpsCallable } from "firebase/functions";
@@ -13,6 +15,7 @@ import {
   MAP_THUMBNAIL_VIEWPORT_WIDTH,
   blobToBase64,
   copyCanonicalMapThumbnailCanvas,
+  getCanonicalMapThumbnailCrop,
   createCanonicalMapThumbnailBlob,
   invokeMapThumbnailCoordinatorWithRetry,
   resolveActivityMapThumbnailRevision,
@@ -57,7 +60,7 @@ export default function ActivityMapThumbnailReplaceControl({ activityId, polylin
     return () => globalThis.clearTimeout(timer);
   }, [capturing, fail]);
 
-  const handleMapLoad = useCallback(async () => {
+  const handleMapLoad = useCallback(async (map?: MapboxMap) => {
     if (handled.current) return;
     handled.current = true;
     let phase = "capture";
@@ -65,10 +68,11 @@ export default function ActivityMapThumbnailReplaceControl({ activityId, polylin
       const canvas = captureRef.current?.querySelector("canvas");
       if (!canvas) throw new Error("map-thumbnail/canvas-not-found");
       const snapshot = copyCanonicalMapThumbnailCanvas(canvas);
+      const mapProjection = map ? captureThumbnailProjection(map, canvas, getCanonicalMapThumbnailCrop(canvas.width, canvas.height)) : undefined;
       phase = "encode";
       const imageBase64 = await blobToBase64(await createCanonicalMapThumbnailBlob(snapshot));
       phase = "replace";
-      const payload = { activityId, imageBase64, ...(revision.kind === "managed" ? { expectedHeadRevision: revision.headRevision } : {}) };
+      const payload = { activityId, imageBase64, ...(mapProjection ? { mapProjection } : {}), ...(revision.kind === "managed" ? { expectedHeadRevision: revision.headRevision } : {}) };
       const data = await invokeMapThumbnailCoordinatorWithRetry(async forceRefresh => {
         await ensureAppCheckReady(forceRefresh);
         return (await httpsCallable<typeof payload, { mapImageUrl: string }>(functions, "replaceActivityMapThumbnail")(payload)).data;
@@ -102,7 +106,7 @@ export default function ActivityMapThumbnailReplaceControl({ activityId, polylin
     }}>
       <Suspense fallback={null}>
         <RouteMap polyline={polyline} height="w-full h-full" fitPadding={16} interactive={false} rounded={false}
-          preserveDrawingBuffer pixelRatio={MAP_THUMBNAIL_PIXEL_RATIO} onLoad={() => void handleMapLoad()} />
+          preserveDrawingBuffer captureMercator pixelRatio={MAP_THUMBNAIL_PIXEL_RATIO} onLoad={handleMapLoad} />
       </Suspense>
     </div>}
   </Stack>;

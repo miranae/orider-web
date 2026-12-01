@@ -249,7 +249,7 @@ import {
   페이지 CSS로 `.ds-toggle-controls--axis`·`.ds-toggle-button`을 덮어쓰지 않는다.
 - `ToolbarButton`·`ToggleButton`·`MapControlButton`은 `className`, `style`, `variant`, `size`, `dense`를
   외부 API에서 제외한다. 레이아웃이 필요한 경우 부모 wrapper를 사용한다.
-- `MapResizeControls`는 좌상단·우하단의 같은 `//` 액션을 제공한다. 지도 영역 높이와 카메라 상태는
+- `MapResizeControls`는 좌상단·우하단의 같은 `//` 액션을 제공한다. `openFromPreview`는 접힌 미리보기 전체를 지도 열기 버튼의 터치 영역으로 사용한다. 지도 영역 높이와 카메라 상태는
   포함하지 않는다. `MapControlButton`은 `aria-label` 필수이며 기본 title도 그 이름을 쓴다.
   `MapNavigation`은 기본 우상단 세로 배치이며 `orientation="horizontal"`도 지원한다.
 - `MapMedalButton`은 경로 위 성과의 표식과 선택 상태를 표시한다. 위치와 선택 동작은 호출자가 전달한다.
