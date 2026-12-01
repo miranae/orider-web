@@ -48,13 +48,16 @@ describe("찍은 시각으로 사진 자리 찾기", () => {
 describe("EXIF 촬영 시각", () => {
   it("사진의 시간대를 먼저 쓰고 없으면 기기 시간대를 쓴다", () => {
     const expected = Date.UTC(2026, 10, 28, 10, 30, 0);
-    expect(exifTakenAtMs("2026:11:28 19:30:00", "+09:00", 0)).toBe(expected);
-    expect(exifTakenAtMs("2026:11:28 19:30:00", null, 540)).toBe(expected);
-    expect(exifTakenAtMs("2026:11:28 05:30:00", "-05:00", 540)).toBe(expected);
+    expect(exifTakenAtMs("2026:11:28 19:30:00", "+09:00")).toBe(expected);
+    expect(exifTakenAtMs("2026:11:28 05:30:00", "-05:00")).toBe(expected);
+  });
+  it("명시 시간대가 없으면 촬영 날짜의 로컬 시각을 적용한다", () => {
+    expect(exifTakenAtMs("2026:07:15 12:00:00", null)).toBe(new Date(2026, 6, 15, 12).getTime());
+    expect(exifTakenAtMs("2026:12:15 12:00:00", null)).toBe(new Date(2026, 11, 15, 12).getTime());
   });
   it("형식이 다른 값은 버린다", () => {
-    expect(exifTakenAtMs(null, null, 540)).toBeNull();
-    expect(exifTakenAtMs("2026-11-28 19:30:00", null, 540)).toBeNull();
-    expect(exifTakenAtMs("2026:13:28 19:30:00", null, 540)).toBeNull();
+    expect(exifTakenAtMs(null, null)).toBeNull();
+    expect(exifTakenAtMs("2026-11-28 19:30:00", null)).toBeNull();
+    expect(exifTakenAtMs("2026:13:28 19:30:00", null)).toBeNull();
   });
 });

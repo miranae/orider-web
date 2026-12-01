@@ -56,17 +56,18 @@ export function locatePhotoByTime(takenAtMs: number | null | undefined, track: P
 
 /**
  * EXIF 촬영 시각(`yyyy:MM:dd HH:mm:ss`)을 epoch ms 로. 사진에 시간대(`+09:00` 꼴)가 적혀 있으면 그것을,
- * 없으면 기기 시간대(`deviceOffsetMinutes` — UTC 보다 앞서면 양수)를 쓴다. 형식이 다르면 null.
+ * 없으면 촬영 날짜의 기기 시간대를 쓴다. 형식이 다르면 null.
  */
-export function exifTakenAtMs(dateTimeOriginal: string | null | undefined, offsetTime: string | null | undefined, deviceOffsetMinutes: number): number | null {
+export function exifTakenAtMs(dateTimeOriginal: string | null | undefined, offsetTime: string | null | undefined): number | null {
   const match = /^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/.exec(dateTimeOriginal?.trim() ?? "");
   if (!match) return null;
   const [year, month, day, hour, minute, second] = match.slice(1).map(Number) as [number, number, number, number, number, number];
   if (year < 1970 || month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 60) return null;
   const offset = /^([+-])(\d{2}):(\d{2})$/.exec(offsetTime?.trim() ?? "");
-  const offsetMinutes = offset && Number(offset[2]) <= 14 && Number(offset[3]) <= 59
-    ? (Number(offset[2]) * 60 + Number(offset[3])) * (offset[1] === "-" ? -1 : 1)
-    : deviceOffsetMinutes;
+  if (!offset || Number(offset[2]) > 14 || Number(offset[3]) > 59) {
+    return new Date(year, month - 1, day, hour, minute, second).getTime();
+  }
+  const offsetMinutes = (Number(offset[2]) * 60 + Number(offset[3])) * (offset[1] === "-" ? -1 : 1);
   return Date.UTC(year, month - 1, day, hour, minute, second) - offsetMinutes * 60_000;
 }
 
@@ -83,7 +84,7 @@ export async function resolveUploadPhotoLocation(
   const taken = await extractTakenAtTextFromFile(file);
   if (!taken) return null;
   return locatePhotoByTime(
-    exifTakenAtMs(taken.dateTimeOriginal, taken.offsetTime, -new Date().getTimezoneOffset()),
+    exifTakenAtMs(taken.dateTimeOriginal, taken.offsetTime),
     photoTrackFromStreams(normalizeEpochMilliseconds(activityStartTime), streams?.time, streams?.latlng),
   );
 }
