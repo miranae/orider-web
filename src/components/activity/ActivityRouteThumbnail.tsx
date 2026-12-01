@@ -356,13 +356,17 @@ export function CanonicalActivityRouteThumbnail({
   activeLiveScope.current = liveScope;
   const [liveResult, setLiveResult] = useState<{ key: string; outcome: "live" | "fallback" } | null>(null);
   const [snapshotUrl, setSnapshotUrl] = useState<string | null>(() => readRouteSnapshot(snapshotOwner, keyIdentity));
+  const [loadedSnapshotUrl, setLoadedSnapshotUrl] = useState<string | null>(null);
   useEffect(() => { setSnapshotUrl(readRouteSnapshot(snapshotOwner, keyIdentity)); }, [snapshotOwner, keyIdentity]);
   const handleLiveMapLoad = useCallback(async (map?: MapboxMap) => {
     if (telemetry?.active()) telemetry.end("liveMapMs");
     setLiveResult({ key: keyIdentity, outcome: "live" });
     const host = liveHost.current;
     const canvas = host?.querySelector("canvas");
-    if (!canvas) return;
+    if (!canvas) {
+      if (encodedPolylineParts) setLiveResult({ key: keyIdentity, outcome: "fallback" });
+      return;
+    }
     const viewer = services.auth.currentUser;
     const stillCurrent = () => mounted.current && activeLiveScope.current === liveScope
       && liveHost.current === host && services.auth.currentUser === viewer && services.isSessionApproved?.(viewer) !== false;
@@ -386,14 +390,21 @@ export function CanonicalActivityRouteThumbnail({
         }
       }
       output.toBlob(blob => {
-        if (!blob || !stillCurrent()) return;
+        if (!stillCurrent()) return;
+        if (!blob) {
+          setLiveResult({ key: keyIdentity, outcome: "fallback" });
+          return;
+        }
         const url = URL.createObjectURL(blob);
         storeRouteSnapshot(snapshotOwner, activityId, keyIdentity, url);
         // 스냅샷으로 바꿔 Mapbox 지도(WebGL)를 바로 내린다.
         setSnapshotUrl(url);
       }, "image/webp", 0.85);
     } catch (error) {
-      if (stillCurrent()) logClientError("ActivityRouteThumbnail.routeSnapshot", error, { activityId }, services, viewer, "", stillCurrent);
+      if (stillCurrent()) {
+        setLiveResult({ key: keyIdentity, outcome: "fallback" });
+        logClientError("ActivityRouteThumbnail.routeSnapshot", error, { activityId }, services, viewer, "", stillCurrent);
+      }
     }
   }, [activityId, encodedPolylineParts, keyIdentity, liveScope, polyline, protectedRoute, routeParts, segmentEffortCount, services, snapshotOwner, telemetry]);
   const handleLiveFallback = useCallback(() => {
@@ -473,7 +484,9 @@ export function CanonicalActivityRouteThumbnail({
   const mayCapture = revisionState.kind !== "invalid" && (visibility === "everyone" || !!user);
   const needsCapture = !encodedPolylineParts && allowCapture && mayCapture && webpCaptureSupported !== false && !!canonicalKey && !canonicalImageUrl;
   // 정본이 있거나, 키 계산이 끝났는데 캡처 대상이 아니거나, 이번 캡처 시도가 정본 없이 끝나면 완료로 본다.
-  const segmentedPreviewReady = !encodedPolylineParts || captureOnly || !!snapshotUrl || liveResult?.key === keyIdentity;
+  const segmentedPreviewReady = !encodedPolylineParts || captureOnly
+    || (!!snapshotUrl && loadedSnapshotUrl === snapshotUrl)
+    || (liveResult?.key === keyIdentity && liveResult.outcome === "fallback");
   const settled = !!canonicalImageUrl
     || (resolvedKeyIdentity === keyIdentity && !needsCapture && segmentedPreviewReady)
     || (needsCapture && captureEndedIdentity === captureIdentity && !captureSlot);
@@ -675,7 +688,8 @@ export function CanonicalActivityRouteThumbnail({
   let content;
   const placeholder = <MapThumbnailSkeleton />;
   const liveRoute = snapshotUrl ? (
-    <img src={snapshotUrl} alt={isMobile ? "" : t("card.routeMapAlt")} className="w-full h-full object-cover" />
+    <img key={snapshotUrl} src={snapshotUrl} alt={isMobile ? "" : t("card.routeMapAlt")} className="w-full h-full object-cover"
+      onLoad={() => setLoadedSnapshotUrl(snapshotUrl)} onError={handleLiveFallback} />
   ) : visible && onScreen && resolvedKeyIdentity === keyIdentity ? (
     <div ref={setLiveHost} className="w-full h-full">
       <Suspense fallback={placeholder}>

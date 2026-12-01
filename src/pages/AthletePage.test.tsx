@@ -471,12 +471,14 @@ it("keeps healthy photos independent of pending numeric totals and a failed high
   await screen.findAllByAltText("Photo 1");
   expect(screen.queryByText("5회")).not.toBeInTheDocument();
   expect(photos).toBe(1); expect(highlights).toBe(1);
-  fireEvent.click(screen.getByRole("button", { name: "사진 활동 6개 더 검사" }));
+  expect(screen.queryByRole("button", { name: /더 보기|검사/ })).not.toBeInTheDocument();
+  // 실패한 하이라이트 칸에 "다시 시도" 버튼을 두지 않는다.
+  expect(within(screen.getByRole("alert")).queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("tab", { name: "활동 사진", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "사진 더 보기" }));
   await screen.findAllByAltText("Photo 2");
   expect(screen.getAllByAltText("Photo 1").length).toBeGreaterThan(0);
   expect(photos).toBe(2); expect(highlights).toBe(1);
-  // 실패한 하이라이트 칸에 "다시 시도" 버튼을 두지 않는다.
-  expect(within(screen.getByRole("alert")).queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
 });
 it("inspects sparse dated media and explicitly includes undated raw records without mixing cursors", async () => {
   setCallableImplementation("getAthleteProfilePreview", (request) => {
@@ -486,7 +488,10 @@ it("inspects sparse dated media and explicitly includes undated raw records with
     return { data: { items: input.cursor ? [{ id: "p", activityId: "undated:한글.2", url: "https://images.test/undated.jpg", caption: "Undated photo" }] : [], scope: "all", complete: !!input.cursor, nextCursor: input.cursor ? null : { epoch: "profile-epoch", order: "all", startTime: null, id: "legacy:한글.1" } } };
   });
   renderWithProviders(<AthletePage />, { authenticated: true, user: { uid: "athlete-1" } });
-  await screen.findByRole("button", { name: "사진 활동 6개 더 검사" });
+  await waitFor(() => expect(mockCallableInvocations.filter(call => call.name === "getAthleteProfilePreview")).toHaveLength(2));
+  expect(screen.queryByRole("button", { name: /사진.*(더 보기|검사)/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("tab", { name: "활동 사진", exact: true }));
+  await screen.findByRole("button", { name: "사진 더 보기" });
   expect(mockCallableInvocations.filter(call => call.name === "getAthleteProfilePreview")).toHaveLength(2);
   // 전체 원본 검사 버튼은 프로필에 두지 않는다.
   expect(screen.queryByRole("button", { name: "전체 원본에서 사진 검사" })).not.toBeInTheDocument();
@@ -653,7 +658,10 @@ it("mounts only six buffered native photos initially and reveals cached items be
   const mounted = () => view.container.querySelectorAll(".athlete-photo-strip [data-photo-state]").length;
   await waitFor(() => expect(mounted()).toBe(6));
   expect(photoRequests).toBe(1);
-  fireEvent.click(screen.getByRole("button", { name: "사진 6개 더 보기" }));
+  expect(screen.queryByRole("button", { name: "사진 더 보기" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("tab", { name: "활동 사진", exact: true }));
+  await waitFor(() => expect(mounted()).toBe(6));
+  fireEvent.click(screen.getByRole("button", { name: "사진 더 보기" }));
   await waitFor(() => expect(mounted()).toBe(12));
   fireEvent.click(screen.getByRole("button", { name: "누적 기록 계속 확인" }));
   await waitFor(() => expect(mockCallableInvocations.filter(call => call.name === "ensureAthleteProfile")).toHaveLength(2));
@@ -663,25 +671,24 @@ it("mounts only six buffered native photos initially and reveals cached items be
   expect(mounted()).toBe(12); expect(photoRequests).toBe(1);
   for (const count of [18, 24, 30]) {
     if (count === 30) act(() => {
-      const more = screen.getByRole("button", { name: "사진 6개 더 보기" });
+      const more = screen.getByRole("button", { name: "사진 더 보기" });
       fireEvent.click(more); fireEvent.click(more); fireEvent.click(more);
     });
-    else fireEvent.click(screen.getByRole("button", { name: "사진 6개 더 보기" }));
+    else fireEvent.click(screen.getByRole("button", { name: "사진 더 보기" }));
     await waitFor(() => expect(mounted()).toBe(count));
     expect(photoRequests).toBe(1);
   }
-  fireEvent.click(screen.getByRole("button", { name: "사진 활동 6개 더 검사" }));
+  fireEvent.click(screen.getByRole("button", { name: "사진 더 보기" }));
   await waitFor(() => expect(mounted()).toBe(36));
   expect(photoRequests).toBe(2);
   for (const count of [42, 48, 54, 60]) {
-    fireEvent.click(screen.getByRole("button", { name: "사진 6개 더 보기" }));
+    fireEvent.click(screen.getByRole("button", { name: "사진 더 보기" }));
     await waitFor(() => expect(mounted()).toBe(count));
     expect(photoRequests).toBe(2);
   }
-  expect(screen.queryByRole("button", { name: "사진 6개 더 보기" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "사진 활동 6개 더 검사" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "사진 더 보기" })).not.toBeInTheDocument();
 });
-it("shows twelve of thirty-six cached highlights and keeps all of them reachable after raw EOF without another RPC", async () => {
+it("shows four of thirty-six cached highlights in overview and twelve in the achievements tab, keeping all of them reachable after raw EOF without another RPC", async () => {
   let highlightRequests = 0;
   setCallableImplementation("getAthleteProfilePreview", request => {
     const kind = (request as { kind: string }).kind;
@@ -689,14 +696,17 @@ it("shows twelve of thirty-six cached highlights and keeps all of them reachable
     return { data: { items: kind === "highlights" ? Array.from({ length: 36 }, (_, index) => ({ activityId: `ride-${Math.floor(index / 3)}`, segmentId: `segment-${index}`, segmentName: `Buffered highlight ${index}`, type: "PR", time: "1:00" })) : [], scope: "recent", complete: true, nextCursor: null } };
   });
   renderWithProviders(<AthletePage />, { authenticated: true, user: { uid: "athlete-1" } });
+  await waitFor(() => expect(screen.getAllByRole("link", { name: /Buffered highlight/ })).toHaveLength(4));
+  expect(screen.queryByRole("button", { name: "주요 성과 더 보기" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("tab", { name: "주요 성과", exact: true }));
   await waitFor(() => expect(screen.getAllByRole("link", { name: /Buffered highlight/ })).toHaveLength(12));
   for (const count of [24, 36]) {
-    fireEvent.click(screen.getByRole("button", { name: "하이라이트 12개 더 보기" }));
+    fireEvent.click(screen.getByRole("button", { name: "주요 성과 더 보기" }));
     expect(screen.getAllByRole("link", { name: /Buffered highlight/ })).toHaveLength(count);
     expect(highlightRequests).toBe(1);
   }
   expect(screen.getByRole("link", { name: /Buffered highlight 35/ })).toBeVisible();
-  expect(screen.queryByRole("button", { name: "하이라이트 12개 더 보기" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "주요 성과 더 보기" })).not.toBeInTheDocument();
 });
 
 

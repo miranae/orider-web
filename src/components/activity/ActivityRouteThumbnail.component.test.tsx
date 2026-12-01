@@ -56,24 +56,13 @@ vi.mock("../RouteMap", async () => {
           canvas.width = parseFloat(viewport.style.width) * pixelRatio;
           canvas.height = parseFloat(viewport.style.height) * pixelRatio;
         }
-        if (!preserveDrawingBuffer) {
-          routeMapControl.liveMounts += 1;
-          if (routeMapControl.liveFallback) onFallback?.();
-          else if (routeMapControl.liveCanvas) onLoad?.();
-          return;
-        }
-        if (routeMapControl.delayNextCapture) {
-          routeMapControl.delayNextCapture = false;
-          routeMapControl.delayedOnLoad = onLoad ?? null;
-          return;
-        }
-        if (canvas && pixelRatio) {
+        if (canvas && routeMapControl.projectionForCapture) {
           Object.defineProperties(canvas, {
-            clientWidth: { value: canvas.width / pixelRatio, configurable: true },
-            clientHeight: { value: canvas.height / pixelRatio, configurable: true },
+            clientWidth: { value: canvas.width / (pixelRatio ?? 1), configurable: true },
+            clientHeight: { value: canvas.height / (pixelRatio ?? 1), configurable: true },
           });
         }
-        onLoad?.(routeMapControl.projectionForCapture ? {
+        const map = routeMapControl.projectionForCapture ? {
           getProjection: () => ({ name: "mercator" }),
           getPitch: () => 0,
           getBearing: () => 0,
@@ -81,11 +70,23 @@ vi.mock("../RouteMap", async () => {
             lng: 126.97 + x * 0.00002,
             lat: 37.57 - y * 0.00002,
           }),
-        } as unknown as MapboxMap : undefined);
+        } as unknown as MapboxMap : undefined;
+        if (!preserveDrawingBuffer) {
+          routeMapControl.liveMounts += 1;
+          if (routeMapControl.liveFallback) onFallback?.();
+          else if (routeMapControl.liveCanvas) onLoad?.(map);
+          return;
+        }
+        if (routeMapControl.delayNextCapture) {
+          routeMapControl.delayNextCapture = false;
+          routeMapControl.delayedOnLoad = onLoad ?? null;
+          return;
+        }
+        onLoad?.(map);
       }, [onFallback, onLoad, pixelRatio, preserveDrawingBuffer]);
       return preserveDrawingBuffer
         ? <canvas ref={canvasRef} data-testid="capture-map" />
-        : <div data-testid="route-map">{routeMapControl.liveCanvas && <canvas data-testid="live-canvas" />}</div>;
+        : <div data-testid="route-map">{routeMapControl.liveCanvas && <canvas ref={canvasRef} data-testid="live-canvas" />}</div>;
     },
   };
 });
@@ -145,6 +146,42 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
       allowCapture={false} onSettled={onSettled} />, { authenticated: true, user: { uid: baseProps.userId } });
     await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
     expect(thumbnailInvocations()).toHaveLength(0);
+  });
+
+  it("waits for the decorated split preview to load before notifying the host", async () => {
+    routeMapControl.liveCanvas = true;
+    routeMapControl.projectionForCapture = true;
+    const activityId = "segmented-medal-readiness";
+    const onSettled = vi.fn();
+    let finishMedalRead: () => void = () => { throw new Error("medal read did not start"); };
+    const request = vi.fn(() => new Promise(resolve => {
+      finishMedalRead = () => resolve({ data: { activityId, state: "available", mapMedals: [] } });
+    }));
+    setCallableImplementation("getActivityPublicStreams", request);
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      drawImage: vi.fn(),
+    } as unknown as CanvasRenderingContext2D);
+    const objectUrl = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:segmented-medal-readiness");
+    const toBlob = vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(callback => {
+      callback(new Blob(["preview"], { type: "image/webp" }));
+    });
+    const part = encodePolyline([[37.5665, 126.978], [37.567, 126.979]]);
+    try {
+      const view = renderWithProviders(<ActivityRouteThumbnail {...baseProps} activityId={activityId} polyline=""
+        encodedPolylineParts={[part]} segmentEffortCount={1} allowCapture={false} onSettled={onSettled} />,
+        { authenticated: true, user: { uid: baseProps.userId } });
+      await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+      expect(onSettled).not.toHaveBeenCalled();
+      await act(async () => finishMedalRead());
+      const image = await view.findByRole("img");
+      expect(onSettled).not.toHaveBeenCalled();
+      fireEvent.load(image);
+      await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+    } finally {
+      canvas.mockRestore();
+      objectUrl.mockRestore();
+      toBlob.mockRestore();
+    }
   });
 
   it("renders transferred track pieces independently and never publishes a joined canonical image", async () => {
