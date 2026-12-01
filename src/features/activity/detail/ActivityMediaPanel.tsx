@@ -2,7 +2,7 @@ import { activityIndependentRoute } from "./activityIndependentRoute";
 import { importedObservations } from "./importedActivityObservations";
 import NativeOwnerRoutePreview from "./NativeOwnerRoutePreview";
 import { observedRouteAvailable } from "../../../services/activityRouteEvidence";
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { TFunction } from "i18next";
 import type { Activity, ActivityStreams } from "@shared/types";
 import RouteMap from "../../../components/RouteMap";
@@ -11,6 +11,7 @@ import { Button, Card, MapResizeControls, Stack, Text } from "../../../theme/com
 import { formatDuration, type SegmentEffortData, type SportCategory } from "./activityDetailUtils";
 import type { UploadedPhoto } from "./activityDisplay";
 import { isIndoorActivity } from "../../../utils/indoorActivity";
+import { isRoutePosition } from "../../../utils/routeGeometry";
 
 type StreamPhoto = {
   id: string | number;
@@ -38,6 +39,8 @@ type ActivityMediaPanelProps = {
   uploadedPhotos: UploadedPhoto[];
   /** 구간 성과 메달. 공개 경로처럼 원본 표본 번호를 쓸 수 없는 지도에는 그리지 않는다. */
   medalLayer?: SegmentMedalLayer;
+  requestMedalStreams?: () => void;
+  openMapRequest?: number;
   flyToPosition: [number, number] | null;
   t: TFunction<"activity">;
   /** 주인 전용 버튼. 지도가 있으면 왼쪽 아래 모서리("overlay"), 지도가 없으면 안내 아래("inline")에 둔다. */
@@ -62,6 +65,8 @@ export function ActivityMediaPanel({
   photos,
   uploadedPhotos,
   medalLayer,
+  requestMedalStreams,
+  openMapRequest = 0,
   flyToPosition,
   t,
   mapOverlay,
@@ -69,18 +74,50 @@ export function ActivityMediaPanel({
 }: ActivityMediaPanelProps) {
   const [mapExpanded, setMapExpanded] = useState(false);
   const mapId = useId();
+  const mapFrame = useRef<HTMLDivElement>(null);
+  const handledOpen = useRef(0);
+  const requestedMedalStreams = useRef<typeof requestMedalStreams>(undefined);
   const independentRoute = !streams?.latlng?.length ? activityIndependentRoute(streams) : null;
+  const mapRange = publicRouteParts || independentRoute ? undefined : selectedSegmentRange;
+  const mapPosition = independentRoute || mapRange ? undefined : flyToPosition;
+  const { startIndex, endIndex, requestId } = mapRange ?? {};
+  useEffect(() => {
+    const explicitOpen = openMapRequest > 0 && handledOpen.current !== openMapRequest;
+    handledOpen.current = openMapRequest;
+    if (explicitOpen || isRoutePosition(mapPosition) || (startIndex !== undefined && endIndex !== undefined)) setMapExpanded(true);
+  }, [mapPosition, startIndex, endIndex, requestId, openMapRequest]);
+  useEffect(() => {
+    const frame = mapFrame.current;
+    if (!requestMedalStreams || requestedMedalStreams.current === requestMedalStreams) return;
+    const load = () => {
+      requestedMedalStreams.current = requestMedalStreams;
+      requestMedalStreams();
+    };
+    if (mapExpanded) { load(); return; }
+    if (!frame || typeof IntersectionObserver === "undefined") return;
+    let active = true;
+    const observer = new IntersectionObserver(entries => {
+      if (!active || !entries.some(entry => entry.isIntersecting)) return;
+      active = false;
+      observer.disconnect();
+      load();
+    });
+    observer.observe(frame);
+    return () => { active = false; observer.disconnect(); };
+  }, [hasTrack, mapExpanded, requestMedalStreams]);
 
   if (hasTrack || publicRouteParts?.length || activity.mapImageUrl) {
     return (
       <div className="activity-detail-route-frame" data-map-expanded={mapExpanded}>
-        <div id={mapId} className="activity-detail-resizable-map">
+        <div id={mapId} ref={mapFrame} className="activity-detail-resizable-map">
           <RouteMap
             routeParts={publicRouteParts}
             polyline={publicRouteParts ? undefined : activity.thumbnailTrack}
             latlng={streams?.latlng?.length ? streams.latlng : independentRoute ?? undefined}
             height="activity-detail-route-map"
             interactive
+            previewOnly={!mapExpanded}
+            previewWhileLoading
             showRouteEndpoints
             routeLineWidth={3}
             navigationLabels={{ zoomIn: t("page.mapView.zoomIn"), zoomOut: t("page.mapView.zoomOut"), fitRoute: t("page.mapView.fitRoute") }}
@@ -100,14 +137,17 @@ export function ActivityMediaPanel({
             medals={publicRouteParts || independentRoute ? undefined : medalLayer?.medals}
             selectedMedalId={medalLayer?.selectedMedalId}
             onMedalSelect={medalLayer?.onMedalSelect}
-            flyToRange={publicRouteParts || independentRoute ? undefined : selectedSegmentRange}
+            flyToRange={mapRange}
             rangeUsesRawSamples
-            flyToPosition={independentRoute || selectedSegmentRange ? undefined : flyToPosition}
+            flyToPosition={mapPosition}
             fallbackImageUrl={publicRouteParts ? null : activity.mapImageUrl}
           />
-          <MapResizeControls expanded={mapExpanded} controlsId={mapId}
+          <MapResizeControls expanded={mapExpanded} openFromPreview controlsId={mapId}
             expandLabel={t("page.mapView.expand")} collapseLabel={t("page.mapView.collapse")}
-            onToggle={() => setMapExpanded(expanded => !expanded)} />
+            onToggle={() => {
+              if (!mapExpanded && !hasTrack && routeLookup?.state !== "loading") routeLookup?.onLoad();
+              setMapExpanded(expanded => !expanded);
+            }} />
           {mapOverlay?.("overlay")}
         </div>
         {mapPanel}
