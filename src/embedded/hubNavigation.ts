@@ -197,7 +197,8 @@ export function embeddedSegmentDetailDestination(currentPath: string, destinatio
  * null — `navigation.openNative` 로 앱에 넘긴다(다른 선수는 앱이 새 프로필로 연다).
  */
 export function embeddedAthleteProfileDestination(currentPath: string, destination: string): string | null {
-  const current = /^\/(ko|en)\/embed\/athlete\/([^/]+)\/?$/.exec(currentPath);
+  // 내 기록 화면(`.../records`, #2041)에서 같은 선수 프로필로 가는 링크도 임베드 안에서 연다.
+  const current = /^\/(ko|en)\/embed\/athlete\/([^/]+)(?:\/records)?\/?$/.exec(currentPath);
   if (!current) return null;
   const target = new URL(destination, "https://embedded.invalid");
   if (target.origin !== "https://embedded.invalid") return null;

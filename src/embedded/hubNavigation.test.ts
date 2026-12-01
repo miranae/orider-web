@@ -226,6 +226,9 @@ describe("선수 프로필 임베드 이동", () => {
       .toBe("/ko/embed/athlete/rider-1/records?sport=ride#top");
     expect(embeddedAthleteRecordsDestination("/en/embed/athlete/rider-1/", "/athlete/me/records/")).toBe("/en/embed/athlete/rider-1/records");
     expect(embeddedInternalDestination("/ko/embed/athlete/rider-1/records", "/ko/athlete/me")).toBe("/ko/embed/athlete/rider-1");
+    // 기록 화면에서 자기 uid 프로필 링크도 임베드 안 프로필로.
+    expect(embeddedAthleteProfileDestination("/ko/embed/athlete/rider-1/records", "/ko/athlete/rider-1")).toBe("/ko/embed/athlete/rider-1");
+    expect(embeddedAthleteProfileDestination("/ko/embed/athlete/rider-1/records", "/ko/athlete/rider-2")).toBeNull();
   });
   it("기록 밖 내 화면·프로필의 개요·잘못된 경로는 앱으로 넘긴다", () => {
     for (const path of ["/ko/athlete/me/activities", "/ko/athlete/me/friends", "/ko/athlete/me/gear", "https://other.invalid/athlete/me/records"]) {

@@ -112,11 +112,7 @@ vi.mock("../pages/AthletePage", () => ({
 
 // 내 프로필 「기록」(#2041) — 웹 기록 화면만 가볍게 바꾼다.
 vi.mock("../pages/YearRecapPage", () => ({
-  default: () => (
-    <div data-testid="year-recap-page">
-      <a href="/ko/athlete/me">profile overview</a>
-    </div>
-  ),
+  default: () => <div data-testid="year-recap-page" />,
 }));
 
 import EmbeddedBootstrapRoot, { type EmbeddedSurfaceKind } from "./EmbeddedBootstrapRoot";
@@ -502,13 +498,36 @@ describe("app tab hub embeds", () => {
     expect(screen.getByTestId("embedded-athlete-profile")).toBeInTheDocument();
     expect(bridge.sent.some(item => item.type === "navigation.openNative" || item.type === "navigation.openExternal")).toBe(false);
 
-    fireEvent.click(screen.getByRole("link", { name: "profile overview" }));
+    // 앱에는 WebView 뒤로 가기가 없다 — 기록 위 프로필 탭 줄의 「개요」로 임베드 안에서 돌아간다.
+    expect(screen.getByRole("link", { name: "연간 기록" })).toHaveAttribute("aria-current", "page");
+    fireEvent.click(screen.getByRole("link", { name: "프로필" }));
     expect(await screen.findByTestId("athlete-page")).toBeInTheDocument();
+    expect(screen.queryByTestId("year-recap-page")).toBeNull();
     expect(bridge.sent.some(item => item.type === "navigation.openNative")).toBe(false);
 
     // 운동일지·친구·장비는 종전대로 앱 화면으로 넘긴다.
     fireEvent.click(screen.getByRole("link", { name: "friends tab" }));
     expect(bridge.sent).toContainEqual({ type: "navigation.openNative", payload: { path: "/ko/athlete/me/friends" }, requestId: undefined });
+  });
+
+  it("does not show records before the host hands over auth or to a signed-out viewer", async () => {
+    mocks.state.currentUser = null;
+    simulateLogout();
+    const bridge = createFakeBridge();
+    render(
+      <MemoryRouter initialEntries={["/ko/embed/athlete/owner-1/records"]}>
+        <Routes>
+          <Route path="/:lang/embed/athlete/:userId/*" element={<EmbeddedBootstrapRoot bridgeFactory={() => bridge} surfaceKind="athlete-profile" />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(bridge.sent.some(item => item.type === "bootstrap.ready")).toBe(true));
+    expect(screen.queryByTestId("year-recap-page")).toBeNull();
+    await authorize(bridge, { contractVersion: 1 });
+    act(() => bridge.emit(message("host.sessionAccepted", accepted)));
+    const page = await screen.findByTestId("athlete-page");
+    expect(page.getAttribute("data-me")).toBe("");
+    expect(screen.queryByTestId("year-recap-page")).toBeNull();
   });
 
   it("does not show records on another rider's profile embed", async () => {

@@ -2,6 +2,7 @@ import { lazy } from "react";
 import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../contexts/AuthContext";
+import { RouteTabNav } from "../../components/TabNav";
 import { isEmbeddableAthleteId } from "../hubNavigation";
 import EmbeddedSurfaceState from "./EmbeddedSurfaceState";
 import HubSurfaceFrame, { type HubSurfaceProps } from "./HubSurfaceFrame";
@@ -33,9 +34,21 @@ function AthleteProfileIndex() {
 function AthleteRecordsPage() {
   const { lang, userId } = useParams();
   const { user } = useAuth();
+  const { t } = useTranslation("athlete");
   const own = isEmbeddableAthleteId(userId) && !!user && !user.isAnonymous && user.uid === userId;
   if (!own) return <Navigate replace to={`/${lang ?? "ko"}/embed/athlete/${encodeURIComponent(userId ?? "")}`} />;
-  return <YearRecapPage />;
+  return <>
+    {/* 앱에는 WebView 뒤로 가기가 없어 프로필로 돌아갈 길을 화면에 둔다 — 내 프로필과 같은 탭 줄(「기록」 활성).
+        개요·기록은 이 임베드 안에서, 운동일지·친구·장비는 종전처럼 앱 화면으로 연다(hubNavigation). */}
+    <div data-testid="P0-3"><RouteTabNav tabs={[
+      { to: "/athlete/me", label: t("self.overview"), end: true },
+      ...(["activities", "records", "friends", "gear"] as const).map(target => ({
+        to: `/athlete/me/${target}`, label: t(`self.${target}`), specId: "P0-3-1",
+        ...(target === "records" ? { activePaths: [`/embed/athlete/${userId}/records`] } : {}),
+      })),
+    ]} /></div>
+    <YearRecapPage />
+  </>;
 }
 
 /**
