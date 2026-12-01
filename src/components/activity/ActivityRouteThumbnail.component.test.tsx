@@ -192,8 +192,11 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
       drawImage: vi.fn(), beginPath: vi.fn(), arc: vi.fn(), fill: vi.fn(), stroke: vi.fn(), fillText,
     } as unknown as CanvasRenderingContext2D);
     setCallableImplementation("getActivityPublicStreams", () => ({ data: {
-      activityId: baseProps.activityId, state: "available", mapMedals: [{ id: "effort", position: [0, 0.36], kind: "pr", rank: 2 }],
+      activityId: baseProps.activityId, state: "available", mapMedals: [{ id: "effort", segmentId: "published-segment", kind: "pr", rank: 2 }],
     } }));
+    setCallableImplementation("getPublicSegmentMetadata", () => ({ data: { items: [
+      { id: "published-segment", status: "active", startLatlng: [0, 0.36] },
+    ] } }));
     try {
       renderWithProviders(<ActivityRouteThumbnail {...baseProps} contentRevision={1} contentSelectedRevision={1} captureOnly segmentEffortCount={3} />,
         { authenticated: true, user: { uid: baseProps.userId } });
@@ -202,6 +205,7 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
       expect(fillText.mock.calls[0]?.[1]).toBeCloseTo(1280);
       expect(fillText.mock.calls[0]?.[2]).toBeCloseTo(457);
       expect(mockCallableInvocations).toEqual(expect.arrayContaining([
+        expect.objectContaining({ name: "getPublicSegmentMetadata", data: { ids: ["published-segment"], publicOnly: true } }),
         expect.objectContaining({ name: "finalizeActivityMapThumbnailUpload", data: expect.objectContaining({ mapProjection: "0.491,0.49,0.02,0.02;medals" }) }),
       ]));
     } finally {

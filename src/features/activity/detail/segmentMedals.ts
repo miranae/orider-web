@@ -3,11 +3,12 @@ import { isRoutePosition, type RoutePosition } from "../../../utils/routeGeometr
 /** 지도에 메달로 올리는 성과 — 개인 기록 1~3위와 KOM 1~10위(구간 목록의 배지와 같은 기준). */
 export type SegmentMedalKind = "pr" | "kom";
 export type SegmentMapPlacement = { id: string; position: RoutePosition; kind: SegmentMedalKind; rank: number };
+export type SegmentMapReference = Omit<SegmentMapPlacement, "position"> & { segmentId: string };
 
-export function readSegmentMapPlacements(value: unknown): SegmentMapPlacement[] {
+export function readSegmentMapReferences(value: unknown): SegmentMapReference[] {
   if (!Array.isArray(value)) return [];
-  return value.slice(0, 200).filter((item): item is SegmentMapPlacement =>
-    !!item && typeof item.id === "string" && isRoutePosition(item.position) && (item.position[0] !== 0 || item.position[1] !== 0)
+  return value.slice(0, 200).filter((item): item is SegmentMapReference =>
+    !!item && typeof item.id === "string" && typeof item.segmentId === "string" && /^[A-Za-z0-9_-]{1,200}$/u.test(item.segmentId)
     && (item.kind === "pr" || item.kind === "kom")
     && Number.isInteger(item.rank) && item.rank >= 1 && item.rank <= (item.kind === "kom" ? 10 : 3));
 }
@@ -25,6 +26,7 @@ export interface SegmentMedalEffort {
   endIndex: number;
   prRank: number | null;
   komRank: number | null;
+  segment?: { id?: number | string };
 }
 
 export interface SegmentMedal<Effort extends SegmentMedalEffort = SegmentMedalEffort> {
@@ -41,6 +43,21 @@ const medalOf = (effort: SegmentMedalEffort): { kind: SegmentMedalKind; rank: nu
   if (effort.prRank != null && effort.prRank >= 1 && effort.prRank <= 3) return { kind: "pr", rank: effort.prRank };
   return null;
 };
+
+export function segmentMapReferences(efforts: readonly SegmentMedalEffort[]): SegmentMapReference[] {
+  const ranked = efforts.flatMap(effort => {
+    const medal = medalOf(effort);
+    const providerId = String(effort.segment?.id ?? "");
+    const segmentId = /^\d+$/u.test(providerId) ? `strava_${providerId}` : providerId;
+    return medal && /^[A-Za-z0-9_-]{1,200}$/u.test(segmentId) ? [{...medal, id: String(effort.id), segmentId, effort}] : [];
+  }).sort((a, b) => a.rank - b.rank || b.effort.distance - a.effort.distance || a.effort.startIndex - b.effort.startIndex || a.id.localeCompare(b.id));
+  const seen = new Set<string>();
+  return ranked.flatMap(({ id, segmentId, kind, rank }) => {
+    if (seen.has(id)) return [];
+    seen.add(id);
+    return [{ id, segmentId, kind, rank }];
+  }).slice(0, 200);
+}
 
 /**
  * 구간 결과에서 지도에 올릴 메달을 만든다. 순위가 높은 것 → 거리가 긴 것 순으로 정렬해 돌려준다

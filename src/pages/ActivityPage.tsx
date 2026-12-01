@@ -845,7 +845,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     segmentMapTrigger.current = null;
     setHoveredSegment(null);
     setSegmentMapSelection(previous => previous?.scope === segmentMapScope && previous.effort.id === effort.id ? null : { scope: segmentMapScope, effort });
-  }, formatTime, (streams as Record<string, unknown> | null)?.segmentMapMedals);
+  }, formatTime, !!publicAccess);
   const author = useActivityAuthor(publicAccess ? { userId: "", nickname: activity?.nickname, profileImage: activity?.profileImage } : activity ?? { userId: "" });
   const sourceRevision = activity ? activityFeedSourceRevision(activity) : null;
   // 숨기기·다시 보이기 뒤 새로 읽은 문서의 피드 본문이 있으면 그것을 쓴다(복원한 사진이 옛 본문에는 없다).

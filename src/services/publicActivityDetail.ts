@@ -6,7 +6,8 @@ import { connectFunctionsEmulator, getFunctions, httpsCallable } from "firebase/
 import type { ActivityFeedComment, ActivityFeedContent } from "@shared/types/activity-feed-content";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { isFunctionsGatewayRuntime, getRuntimeConfig, isEmulatorRuntime } from "./runtimeConfig";
-import { readSegmentMapPlacements } from "../features/activity/detail/segmentMedals";
+import { readSegmentMapReferences } from "../features/activity/detail/segmentMedals";
+import { loadSegmentMapPlacements } from "../features/activity/detail/segmentMapPlacements";
 
 /** Activity ACL-authorized detail; never fall back to direct private document reads. */
 export interface PublicActivityDetail {
@@ -94,7 +95,7 @@ export function createPublicActivityClient(services: FirebaseServices, options: 
       const result = await call<{ activityId: string; state: string; mapMedals?: unknown }>("getActivityPublicStreams", { activityId, mapMedalsOnly: true });
       if (result.activityId !== activityId || !["available", "unavailable"].includes(result.state)
         || !Array.isArray(result.mapMedals)) throw new Error("map-thumbnail/medals-unavailable");
-      return readSegmentMapPlacements(result.mapMedals);
+      return loadSegmentMapPlacements(readSegmentMapReferences(result.mapMedals), services);
     },
     setNativeMemo: (activityId: string, memo: string, expectedMemoRevision: string) => call<{ status: "updated" | "unchanged"; memoRevision: string }>("setActivityNativeMemo", { activityId, memo, expectedMemoRevision }),
     photos: (activityId: string) => call<{ photos: NonNullable<PublicActivityDetail["content"]["photos"]>; truncated: boolean }>("getActivityPublicPhotos", { activityId }),
