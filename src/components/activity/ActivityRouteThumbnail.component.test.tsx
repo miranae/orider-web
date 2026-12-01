@@ -22,6 +22,7 @@ const routeMapControl = vi.hoisted(() => ({
   delayNextCapture: false,
   delayedOnLoad: null as (() => void) | null,
   liveCanvas: false,
+  liveFallback: false,
   projectionForCapture: false,
   liveMounts: 0,
   parts: undefined as [number, number][][] | undefined,
@@ -32,10 +33,12 @@ vi.mock("../RouteMap", async () => {
   return {
     default: function RouteMapMock({
       onLoad,
+      onFallback,
       pixelRatio,
       routeParts,
     }: {
       onLoad?: (map?: MapboxMap) => void;
+      onFallback?: () => void;
       pixelRatio?: number;
       routeParts?: [number, number][][];
     }) {
@@ -52,7 +55,8 @@ vi.mock("../RouteMap", async () => {
         }
         if (!preserveDrawingBuffer) {
           routeMapControl.liveMounts += 1;
-          if (routeMapControl.liveCanvas) onLoad?.();
+          if (routeMapControl.liveFallback) onFallback?.();
+          else if (routeMapControl.liveCanvas) onLoad?.();
           return;
         }
         if (routeMapControl.delayNextCapture) {
@@ -75,7 +79,7 @@ vi.mock("../RouteMap", async () => {
             lat: 37.57 - y * 0.00002,
           }),
         } as unknown as MapboxMap : undefined);
-      }, [onLoad, pixelRatio, preserveDrawingBuffer]);
+      }, [onFallback, onLoad, pixelRatio, preserveDrawingBuffer]);
       return preserveDrawingBuffer
         ? <canvas ref={canvasRef} data-testid="capture-map" />
         : <div data-testid="route-map">{routeMapControl.liveCanvas && <canvas data-testid="live-canvas" />}</div>;
@@ -124,9 +128,20 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     routeMapControl.delayNextCapture = false;
     routeMapControl.delayedOnLoad = null;
     routeMapControl.liveCanvas = false;
+    routeMapControl.liveFallback = false;
     routeMapControl.projectionForCapture = false;
     routeMapControl.liveMounts = 0;
     routeMapControl.parts = undefined;
+  });
+
+  it("settles a segmented preview when the live map falls back without telemetry", async () => {
+    routeMapControl.liveFallback = true;
+    const onSettled = vi.fn();
+    const part = encodePolyline([[37.56, 126.97], [37.57, 126.98]]);
+    renderWithProviders(<ActivityRouteThumbnail {...baseProps} polyline="" encodedPolylineParts={[part]}
+      allowCapture={false} onSettled={onSettled} />, { authenticated: true, user: { uid: baseProps.userId } });
+    await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+    expect(thumbnailInvocations()).toHaveLength(0);
   });
 
   it("renders transferred track pieces independently and never publishes a joined canonical image", async () => {
