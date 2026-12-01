@@ -18,6 +18,7 @@ This file lists product decisions that a single PR can silently break. The merge
 - 서버는 비소유자 상세·스트림·피드·탐색·개요·분석 이력 응답을 활동 접근 권한으로만 거릅니다. 접근이 허용된 뷰어(공개 활동이면 비로그인 포함)에게는 분석 전체를 반환합니다. 소유자 본인 응답과 저장된 분석 원본·이력은 유지합니다. GPS 원좌표와 개인정보 처리 지도 경로선의 기존 경계는 유지합니다.
 - 웹·iOS·Android는 같은 규칙을 따릅니다. 남은 항목별 공개 설정 화면은 제거 대상입니다.
 - 폐지한 `hideHr`·`hidePower` 필드는 다시 읽거나 쓰지 않습니다.
+- **웹 홈 피드의 지도 미리보기**는 현재 뷰어의 피드 조회 시점에 서버가 승인한 응답을 같은 로그인 세션에서 사용합니다(2026-12-02 사용자 결정). 해당 피드가 갱신될 때 다음 미리보기를 반영하며, 갱신 전까지 이전 응답이 보일 수 있습니다. 카드별 지도 조회와 신호 구독은 서버 피드가 미리보기로 확인하지 않은 데이터의 기존 검증 경로에 사용합니다. 원본 GPS와 홈 피드 이외 화면의 접근 규칙을 유지합니다. 썸네일 생성 및 공개 설정 변경 시 게시 동기화는 후속 작업입니다.
 
 *Visibility selects the audience, and anyone allowed to see an activity also sees its full analysis, including personal thresholds and every value derived from them — FTP-relative values, weight-derived values (W/kg, `contextSnapshot.weightKg`), zone boundaries, pedaling, peak efforts, W' and load (policy change 2026-11-23, extended 2026-11-24); there are no per-field public-data settings and clients do not re-filter analysis fields by ownership. Owner-only actions, the owner's share-card privacy choices, owner responses, saved originals and GPS/route privacy boundaries remain intact.*
 
@@ -74,6 +75,8 @@ AI 분석 등 저장된 분석 결과는 데이터나 분석기 판이 바뀌어
 
 ### P11. 변경은 신호로 알리고, 값은 기존 조회로 다시 받는다
 다른 화면·사용자의 변경은 신호(시퀀스 번호 등)로 알리고, 값은 기존 조회로 다시 읽습니다. 모든 경우를 이벤트 내용으로 덮어쓰거나 주기적 폴링으로 대신하지 않습니다.
+
+**웹 홈 피드 지도 미리보기:** P1의 범위에서는 피드 응답 갱신 시점에 새 값을 반영합니다. *Web home-feed map previews use the server-authorized feed snapshot for the same viewer session and update with the feed. Other map surfaces follow their existing verification paths.*
 
 **예외 — Redis 실시간 경로:** Redis와 이를 쓰는 월드 서버(WebSocket·SSE) 경로에서는 신호와 데이터를 구분하지 않습니다. 이 경로로 받은 변경 값(위치·프레임·상태·알림 내용 등)은 다시 조회하지 않고 바로 반영해도 됩니다. 서버는 구독자마다 권한을 확인한 값만 보내고, 순번이 건너뛰거나 다시 연결하면 최신 snapshot으로 맞춥니다. 이 경로가 실패하면 기존 Firestore·API 경로로 자동 복귀합니다(짧은 순단 허용). 주기적 폴링 금지는 이 경로에도 그대로 적용합니다.
 
