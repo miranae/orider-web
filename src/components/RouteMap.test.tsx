@@ -100,8 +100,10 @@ describe("RouteMap", () => {
     const fitBounds = vi.fn();
     mapProps.api = { fitBounds, resize: vi.fn(), zoomIn: vi.fn(), zoomOut: vi.fn(), getContainer: () => document.createElement("div") };
     const onFallback = vi.fn();
-    const view = renderWithProviders(<RouteMap {...props} previewOnly previewWhileLoading onFallback={onFallback} />);
+    const onPreviewReady = vi.fn();
+    const view = renderWithProviders(<RouteMap {...props} previewOnly previewWhileLoading onFallback={onFallback} onPreviewReady={onPreviewReady} />);
     expect(screen.getByRole("img", { name: "Saved route" })).toBeVisible();
+    expect(onPreviewReady).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId("mock-map")).not.toBeInTheDocument();
     expect(onFallback).not.toHaveBeenCalled();
     view.rerender(<RouteMap {...props} previewWhileLoading onFallback={onFallback} />);
