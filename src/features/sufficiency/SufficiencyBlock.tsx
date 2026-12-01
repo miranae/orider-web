@@ -134,6 +134,12 @@ export function SufficiencyCard({ set, block, testId, compact = false, hideTimin
   </Container>;
 }
 
+/** 부하 이력이 품질 요건(추정·혼합 부하) 때문에 제한됐는가 — 칩을 「일부 추정」으로 쓰는 유일한 경우(#2031). */
+export function isLoadQualityLimited(block: SufficiencyBlock): boolean {
+  return block.featureId === "load_history"
+    && block.requirements.some(row => row.requirementId === "load_quality" && row.satisfaction !== "met");
+}
+
 /**
  * 값 옆 한 줄 — 낮은 근거로 열린 기능(가정값 포함). 칩과 행동을 함께 둔다.
  * 열림·잠김 등 다른 상태에서는 아무것도 그리지 않는다(카드가 그 자리를 맡는다).
@@ -148,7 +154,7 @@ export function SufficiencyInline({ set, block, testId }: { set: SufficiencySet;
   const assumed = block.source.assumedInputs.length > 0;
   const assumedResolve = webResolve && assumed && block.source.assumedInputs.every(input => input === "weightKg") ? { to: bodyInfoHref() } : undefined;
   const showRequirements = state === "low_evidence";
-  const quality = showRequirements && block.featureId === "load_history" && block.requirements.some(row => row.requirementId === "load_quality" && row.satisfaction !== "met");
+  const quality = showRequirements && isLoadQualityLimited(block);
   const missingExplanation = showRequirements && block.remainingRequirementCount > block.requirements.filter(row => row.satisfaction !== "met").length;
   // 부하 품질이면 채운 요건과 품질 요건 자체는 빼고, 아직 못 채운 다른 요건(예: 기록 기간)만 남긴다(#2031).
   const requirementRows = quality
