@@ -12,7 +12,7 @@ const EMPTY = { maps: {} as Record<string, PublicActivityMap | null>, failed: fa
  * - activity_map_signals/{activityId}: 활동 공개 상태 변경
  * - activity_map_viewer_signals/{uid}: 로그인한 뷰어의 접근 관계(차단·구독·친구) 변경. 익명 요청은 관계와 무관하다.
  * 신호 구독이 모두 기준값을 받은 뒤 첫 조회를 해서, 그 사이의 변경을 놓치지 않는다.
- * enabled 동안 데이터와 구독을 유지한다. 화면 밖이어도 신호가 최신을 보장하므로 비울 필요가 없다.
+ * enabled 동안 데이터와 구독을 유지하고 화면을 떠나면 대기 중인 조회를 취소한다.
  */
 export function usePublicActivityMaps(activityIds: string[], enabled = true) {
   const { user } = useAuth(), services = useFirebaseServices();
@@ -24,6 +24,7 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true) {
   useEffect(() => {
     if (!enabled || !key) { generation.current++; setState(null); return; }
     let stopped = false;
+    const lifetime = new AbortController();
     // 계정·대상이 바뀐 결과만 즉시 비운다. 같은 대상의 재조회는 응답이 올 때까지 기존 지도를 유지한다.
     setState(previous => previous?.context === context ? previous : null);
     const ids = key.split("|");
@@ -35,15 +36,15 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true) {
       clearTimeout(retryTimer); loading = true; again = false;
       const request = ++generation.current;
       const activeSignal = signalEpoch;
-      void Promise.all(ids.map(async id => [id, await loadPublicActivityMap(services, id)] as const)).then(entries => {
+      void Promise.all(ids.map(async id => [id, await loadPublicActivityMap(services, id, lifetime.signal)] as const)).then(entries => {
         if (stopped || request !== generation.current || signalEpoch !== activeSignal || services.auth.currentUser !== sdkUser) return;
         failures = 0;
         const maps = Object.fromEntries(entries);
         // revision 은 공개 범위·지도·콘텐츠 버전 해시라 같으면 표시할 내용도 같다. 같은 객체를 유지해 썸네일을 다시 그리지 않는다.
         setState(previous => previous?.context === context && !previous.failed && sameMapRevisions(previous.maps, maps) ? previous : { context, maps, failed: false });
       }).catch(error => {
-        logClientError("usePublicActivityMaps.load", error, { activityIds: key }, services, sdkUser);
         if (stopped || request !== generation.current || signalEpoch !== activeSignal) return;
+        logClientError("usePublicActivityMaps.load", error, { activityIds: key }, services, sdkUser);
         setState({ context, maps: {}, failed: true });
         // 일시 실패는 신호가 다시 오지 않으면 복구되지 않으므로 몇 번만 늦춰 다시 시도한다.
         if (failures < RETRY_DELAYS_MS.length) retryTimer = setTimeout(refresh, RETRY_DELAYS_MS[failures++]);
@@ -95,7 +96,7 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true) {
         })
       : undefined;
     return () => {
-      stopped = true; generation.current++; clearTimeout(retryTimer);
+      stopped = true; lifetime.abort(); generation.current++; clearTimeout(retryTimer);
       stopWorld?.(); unsubscribeSource?.();
     };
   }, [context, key, enabled, services, sdkUser]);

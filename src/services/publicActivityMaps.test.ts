@@ -91,3 +91,63 @@ it("does not permit segmented geometry to bypass a protected map or coexist with
   await expect(loadPublicActivityMap(services(), "a")).rejects.toThrow("invalid_public_maps");
  }
 });
+
+it("bounds dispatches to ten batches per ten seconds and skips abandoned queued cards", async () => {
+ vi.useFakeTimers();
+ try {
+   const s = services(), controller = new AbortController();
+   const first = Promise.all(Array.from({ length: 200 }, (_, i) => loadPublicActivityMap(s, String(i))));
+   const abandoned = expect(loadPublicActivityMap(s, "abandoned", controller.signal)).rejects.toThrow("cancelled");
+   const active = loadPublicActivityMap(s, "active");
+   await vi.advanceTimersByTimeAsync(16); await first;
+   expect(m.call).toHaveBeenCalledTimes(10);
+   controller.abort();
+   await vi.advanceTimersByTimeAsync(9999);
+   expect(m.call).toHaveBeenCalledTimes(10);
+   await vi.advanceTimersByTimeAsync(1);
+   await abandoned; await active;
+   expect(m.call.mock.lastCall?.[0].activityIds).toEqual(["active"]);
+ } finally { vi.useRealTimers(); }
+});
+
+it("shares a backend cooldown across new batches and keeps a queued map with another live reader", async () => {
+ vi.useFakeTimers();
+ try {
+   const s = services(), controller = new AbortController();
+   m.call.mockRejectedValueOnce(Object.assign(Error("limited"), { code: "functions/resource-exhausted", details: { retryAfterSeconds: 8 } }));
+   const first = expect(loadPublicActivityMap(s, "first")).rejects.toThrow("limited");
+   await vi.advanceTimersByTimeAsync(16); await first;
+   const abandoned = loadPublicActivityMap(s, "shared", controller.signal);
+   const active = loadPublicActivityMap(s, "shared");
+   controller.abort();
+   await vi.advanceTimersByTimeAsync(7999);
+   expect(m.call).toHaveBeenCalledTimes(1);
+   await vi.advanceTimersByTimeAsync(1);
+   await Promise.all([abandoned, active]); expect(m.call).toHaveBeenCalledTimes(2);
+ } finally { vi.useRealTimers(); }
+});
+
+it("checks permissions again when the last reader leaves and a new reader arrives during a delayed response", async () => {
+ vi.useFakeTimers();
+ try {
+   const s = services(), firstView = new AbortController();
+   let finish!: () => void;
+   m.call.mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve({ data: { items: [row("a")] } }); }));
+   let finishFresh!: () => void;
+   m.call.mockImplementationOnce(() => new Promise(resolve => {
+     finishFresh = () => resolve({ data: { items: [{ activityId: "a", unavailable: true }] } });
+   }));
+   const oldRequest = loadPublicActivityMap(s, "a", firstView.signal);
+   const cancelled = expect(oldRequest).rejects.toThrow("cancelled");
+   await vi.advanceTimersByTimeAsync(16);
+   expect(m.call).toHaveBeenCalledTimes(1);
+   firstView.abort(); await cancelled;
+   const freshRequest = loadPublicActivityMap(s, "a", new AbortController().signal);
+   expect(freshRequest).not.toBe(oldRequest);
+   finish(); await vi.advanceTimersByTimeAsync(0);
+   expect(loadPublicActivityMap(s, "a")).toBe(freshRequest);
+   finishFresh();
+   await expect(freshRequest).resolves.toBeNull();
+   expect(m.call).toHaveBeenCalledTimes(2);
+ } finally { vi.useRealTimers(); }
+});
