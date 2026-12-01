@@ -26,7 +26,7 @@ function isThresholdBasis(value: unknown): boolean {
   });
 }
 export type { ActivityDiscoveryRequest } from '@shared/activity-discovery';
-export type FeedMapPreviewApproval = { uid: string | null; signedInAt?: string; requestedAt?: number };
+export type FeedMapPreviewApproval = { uid: string | null; signedInAt?: string };
 export type DiscoveryActivity = Activity & { discoveryFacts: ActivityDiscoveryItem['activity']['effectiveFacts']; activityRevision: string; feedMapPreviewApproval?: FeedMapPreviewApproval };
 const finite = (value: unknown): number | null => typeof value==='number'&&Number.isFinite(value)&&value>=0?value:null;
 /**
@@ -87,7 +87,6 @@ async function readActivityDiscovery(services:FirebaseServices,request:ActivityD
  const app=services.auth.app;
  const signedInAt=viewer?.metadata?.lastSignInTime;
  const embedded=services.scope==='embedded';
- const requestedAt=Date.now();
  const assertCurrent=()=>{
   assertActive();
   const approval=services.isSessionApproved?.(viewer);
@@ -101,7 +100,7 @@ async function readActivityDiscovery(services:FirebaseServices,request:ActivityD
   : await fetchSdkDiscovery(services,request);
  assertCurrent();
  try {
-  return validateDiscoveryPage(data,request,{ uid:viewer?.uid??null, signedInAt, requestedAt });
+  return validateDiscoveryPage(data,request,{ uid:viewer?.uid??null, signedInAt });
  } catch (error) {
   if (embedded) reportApprovedActivityReadFailure(services,viewer,'getActivityDiscovery','contract');
   throw error;

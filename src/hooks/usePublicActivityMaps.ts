@@ -14,18 +14,12 @@ const EMPTY = { maps: {} as Record<string, PublicActivityMap | null>, failed: fa
  * 신호 구독이 모두 기준값을 받은 뒤 첫 조회를 해서, 그 사이의 변경을 놓치지 않는다.
  * enabled 동안 데이터와 구독을 유지하고 화면을 떠나면 대기 중인 조회를 취소한다.
  */
-export function usePublicActivityMaps(activityIds: string[], enabled = true, options?: {
-  deferInitialLoad?: boolean;
-  previewRequestedAt?: number;
-  onInvalidated?: () => void;
-}) {
-  const { deferInitialLoad = false, previewRequestedAt, onInvalidated } = options ?? {};
+export function usePublicActivityMaps(activityIds: string[], enabled = true) {
   const { user } = useAuth(), services = useFirebaseServices();
   const sdkUser = services.auth.currentUser;
   const key = [...new Set(activityIds)].sort().join("|");
   const context = useMemo(() => ({ user, sdkUser, services, key }), [user, sdkUser, services, key]);
   const generation = useRef(0);
-  const latestSignals = useRef<{ context: typeof context; versions: Map<string, number>; needsVerification: boolean } | null>(null);
   const [state, setState] = useState<{ context: typeof context; maps: Record<string, PublicActivityMap | null>; failed: boolean } | null>(null);
   useEffect(() => {
     if (!enabled || !key) { generation.current++; setState(null); return; }
@@ -34,10 +28,6 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, opt
     // 계정·대상이 바뀐 결과만 즉시 비운다. 같은 대상의 재조회는 응답이 올 때까지 기존 지도를 유지한다.
     setState(previous => previous?.context === context ? previous : null);
     const ids = key.split("|");
-    if (latestSignals.current?.context !== context) {
-      latestSignals.current = { context, versions: new Map(), needsVerification: false };
-    }
-    const history = latestSignals.current;
     // 조회 중에 신호가 오면 서비스가 진행 중인 같은 요청을 돌려주므로, 끝난 뒤 한 번 더 조회한다.
     let loading = false, again = false, failures = 0, retryTimer: ReturnType<typeof setTimeout> | undefined;
     let signalEpoch = 0;
@@ -49,7 +39,6 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, opt
       void Promise.all(ids.map(async id => [id, await loadPublicActivityMap(services, id, lifetime.signal)] as const)).then(entries => {
         if (stopped || request !== generation.current || signalEpoch !== activeSignal || services.auth.currentUser !== sdkUser) return;
         failures = 0;
-        history.needsVerification = false;
         const maps = Object.fromEntries(entries);
         // revision 은 공개 범위·지도·콘텐츠 버전 해시라 같으면 표시할 내용도 같다. 같은 객체를 유지해 썸네일을 다시 그리지 않는다.
         setState(previous => previous?.context === context && !previous.failed && sameMapRevisions(previous.maps, maps) ? previous : { context, maps, failed: false });
@@ -65,39 +54,22 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, opt
     const viewerUid = sdkUser && !sdkUser.isAnonymous ? sdkUser.uid : null;
     if (viewerUid) signals.push({ key: "viewer", path: ["activity_map_viewer_signals", viewerUid] });
     const seen = new Map<string, number>();
-    const invalidate = () => {
-      signalEpoch++;
-      history.needsVerification = true;
-      if (onInvalidated) {
-        setState({ context, maps: {}, failed: false });
-        onInvalidated();
-      }
-    };
-    const observe = (signalKey: string, seq: number, changedAt?: number) => {
+    const observe = (signalKey: string, seq: number) => {
       const baselineReady = seen.size === signals.length;
-      const previous = seen.get(signalKey) ?? (deferInitialLoad ? history.versions.get(signalKey) : undefined);
-      const changed = previous !== undefined ? previous !== seq
-        : previewRequestedAt !== undefined && changedAt !== undefined && changedAt > previewRequestedAt;
+      const changed = seen.has(signalKey) && seen.get(signalKey) !== seq;
       seen.set(signalKey, seq);
-      history.versions.set(signalKey, seq);
-      if (changed) invalidate();
-      if ((baselineReady && changed) || (!baselineReady && seen.size === signals.length && (!deferInitialLoad || history.needsVerification))) refresh();
+      if (changed) signalEpoch++;
+      if (changed || (!baselineReady && seen.size === signals.length)) refresh();
     };
     let unsubscribeSource: (() => void) | undefined;
     const startSource = () => {
       if (unsubscribeSource) return;
       seen.clear();
       const unsubscribes = signals.map(signal => onSnapshot(doc(services.firestore, ...signal.path), snapshot => {
-        const data = snapshot.data();
-        const seq = data?.seq;
-        const changedAt = data?.changedAt;
-        observe(signal.key, typeof seq === "number" ? seq : 0, typeof changedAt?.toMillis === "function" ? changedAt.toMillis() : undefined);
+        const seq = snapshot.data()?.seq;
+        observe(signal.key, typeof seq === "number" ? seq : 0);
       }, error => {
         logClientError("usePublicActivityMaps.signal", error, { signal: signal.path[0], activityId: signal.activityId }, services, sdkUser);
-        if (onInvalidated) {
-          invalidate();
-          if (seen.size === signals.length) refresh();
-        }
         if (!seen.has(signal.key)) observe(signal.key, -1);
       }));
       unsubscribeSource = () => unsubscribes.forEach(unsubscribe => unsubscribe());
@@ -114,20 +86,20 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, opt
           // 다시 조회해 권한을 확인한다 — Redis 정상 경로에서는 Firestore 신호가 오지 않을 수 있다(#1961).
           const wasActive = worldActive || Boolean(denied);
           if (wasActive) {
-            invalidate();
+            signalEpoch++;
             clearTimeout(retryTimer);
             again = false;
             setState({ context, maps: {}, failed });
           }
           worldActive = ready;
-          if (wasActive || (ready && !deferInitialLoad)) refresh();
+          if (wasActive || ready) refresh();
         })
       : undefined;
     return () => {
       stopped = true; lifetime.abort(); generation.current++; clearTimeout(retryTimer);
       stopWorld?.(); unsubscribeSource?.();
     };
-  }, [context, key, enabled, services, sdkUser, deferInitialLoad, previewRequestedAt, onInvalidated]);
+  }, [context, key, enabled, services, sdkUser]);
   return enabled && state?.context === context ? state : EMPTY;
 }
 
