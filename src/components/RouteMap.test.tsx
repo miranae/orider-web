@@ -20,6 +20,9 @@ const mapProps = vi.hoisted(() => ({
     dragPan?: boolean;
     scrollZoom?: boolean;
     onIdle?: () => void;
+    onMoveStart?: (event: { originalEvent?: Event }) => void;
+    onMoveEnd?: (event: { viewState: { longitude: number; latitude: number; zoom: number; bearing: number; pitch: number } }) => void;
+    initialViewState?: object;
     onError?: (event?: {error?:unknown}) => void;
     onLoad?: (event: { target: Record<string, unknown> }) => void;
   },
@@ -45,6 +48,9 @@ vi.mock("react-map-gl/mapbox", () => ({
     scrollZoom,
     onLoad,
     onIdle,
+    onMoveStart,
+    onMoveEnd,
+    initialViewState,
   }: {
     children: ReactNode;
     onError?: (event?: {error?:unknown}) => void;
@@ -52,9 +58,12 @@ vi.mock("react-map-gl/mapbox", () => ({
     dragPan?: boolean;
     scrollZoom?: boolean;
     onIdle?: () => void;
+    onMoveStart?: NonNullable<typeof mapProps.latest>["onMoveStart"];
+    onMoveEnd?: NonNullable<typeof mapProps.latest>["onMoveEnd"];
+    initialViewState?: object;
     onLoad?: (event: { target: Record<string, unknown> }) => void;
   }) => {
-    mapProps.latest = { cooperativeGestures, dragPan, scrollZoom, onLoad, onIdle, onError };
+    mapProps.latest = { cooperativeGestures, dragPan, scrollZoom, onLoad, onIdle, onError, onMoveStart, onMoveEnd, initialViewState };
     return (
       <div data-testid="mock-map" onClick={event => { if (event.target === event.currentTarget) onError?.(); }}>
         {children}
@@ -88,6 +97,8 @@ describe("RouteMap", () => {
 
   it("shows a saved preview before mounting the map and keeps it while tiles load", () => {
     const props = { latlng: [[37, 127], [37.01, 127.02]] as [number, number][], fallbackImageUrl: "https://example.test/map.webp", fallbackImageAlt: "Saved route" };
+    const fitBounds = vi.fn();
+    mapProps.api = { fitBounds, resize: vi.fn(), zoomIn: vi.fn(), zoomOut: vi.fn(), getContainer: () => document.createElement("div") };
     const onFallback = vi.fn();
     const view = renderWithProviders(<RouteMap {...props} previewOnly previewWhileLoading onFallback={onFallback} />);
     expect(screen.getByRole("img", { name: "Saved route" })).toBeVisible();
@@ -96,11 +107,26 @@ describe("RouteMap", () => {
     view.rerender(<RouteMap {...props} previewWhileLoading onFallback={onFallback} />);
     expect(screen.getByTestId("mock-map")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Saved route" })).toBeVisible();
+    expect(view.container.querySelector("[data-map-thumbnail-loading]")).toHaveClass("pointer-events-none");
     act(() => mapProps.latest?.onIdle?.());
     expect(screen.queryByRole("img", { name: "Saved route" })).not.toBeInTheDocument();
-    view.rerender(<RouteMap {...props} previewOnly previewWhileLoading onFallback={onFallback} />);
+    const openedMap = screen.getByTestId("mock-map");
+    const refinedRoute: [number, number][] = [[37, 127], [37.02, 127.04]];
+    view.rerender(<RouteMap {...props} latlng={refinedRoute} previewWhileLoading onFallback={onFallback} />);
+    expect(fitBounds.mock.lastCall?.[0]).toEqual([[127, 37], [127.04, 37.02]]);
+    fitBounds.mockClear();
+    const viewState = { longitude: 127.01, latitude: 37.01, zoom: 14, bearing: 0, pitch: 0 };
+    act(() => mapProps.latest?.onMoveStart?.({ originalEvent: new Event("pointerdown") }));
+    act(() => mapProps.latest?.onMoveEnd?.({ viewState }));
+    view.rerender(<RouteMap {...props} previewWhileLoading onFallback={onFallback} />);
+    expect(screen.getByTestId("mock-map")).toBe(openedMap);
+    expect(fitBounds).not.toHaveBeenCalled();
+    expect(screen.queryByRole("img", { name: "Saved route" })).not.toBeInTheDocument();
+    view.rerender(<RouteMap {...props} latlng={refinedRoute} previewOnly previewWhileLoading onFallback={onFallback} />);
     expect(screen.queryByTestId("mock-map")).not.toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Saved route" })).toBeVisible();
+    view.rerender(<RouteMap {...props} latlng={refinedRoute} previewWhileLoading onFallback={onFallback} />);
+    expect(mapProps.latest?.initialViewState).toEqual(viewState);
   });
 
   it("projects preview medals onto the static route without mounting Mapbox", () => {
@@ -115,6 +141,10 @@ describe("RouteMap", () => {
     view.rerender(<RouteMap {...props} previewOnly medals={medals} />);
     expect(Array.from(view.container.querySelectorAll("[data-route-preview-medal]"), node => node.getAttribute("data-route-preview-medal"))).toEqual(["gold", "far"]);
     expect(screen.queryByTestId("mock-map")).not.toBeInTheDocument();
+    view.rerender(<RouteMap {...props} previewWhileLoading medals={medals} />);
+    act(() => mapProps.latest?.onError?.());
+    expect(screen.queryByTestId("mock-map")).not.toBeInTheDocument();
+    expect(view.container.querySelectorAll("[data-route-preview-medal]")).toHaveLength(2);
   });
 
   it("keeps the saved image and projects a medal in the image's calibrated frame", () => {

@@ -25,7 +25,6 @@ type ActivityMediaPanelProps = {
   allowOwnerPreview?: boolean;
   publicRouteParts?: [number, number][][];
   streams: ActivityStreams | null;
-  loadingStreams?: boolean;
   sport: SportCategory;
   hasTrack: boolean;
   routeLookup?: { state: "idle" | "loading" | "error"; onLoad: () => void };
@@ -55,7 +54,6 @@ export function ActivityMediaPanel({
   allowOwnerPreview = true,
   publicRouteParts,
   streams,
-  loadingStreams = false,
   sport,
   hasTrack,
   routeLookup,
@@ -108,8 +106,6 @@ export function ActivityMediaPanel({
     return () => { active = false; observer.disconnect(); };
   }, [hasTrack, mapExpanded, requestMedalStreams]);
 
-  // Start the interactive map with the resolved route so its camera is only initialized once.
-  const previewOnly = !mapExpanded || (!streams && (loadingStreams || requestMedalStreams !== undefined));
   if (hasTrack || publicRouteParts?.length || activity.mapImageUrl) {
     return (
       <div className="activity-detail-route-frame" data-map-expanded={mapExpanded}>
@@ -120,7 +116,7 @@ export function ActivityMediaPanel({
             latlng={streams?.latlng?.length ? streams.latlng : independentRoute ?? undefined}
             height="activity-detail-route-map"
             interactive
-            previewOnly={previewOnly}
+            previewOnly={!mapExpanded}
             previewWhileLoading
             showRouteEndpoints
             routeLineWidth={3}

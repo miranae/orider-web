@@ -302,7 +302,10 @@ export function RouteMapFallback({
     if (!pixel) return [];
     const [x, y] = pixel;
     const height = frame ? MAP_THUMBNAIL_PREVIEW_HEIGHT : 160;
-    return x >= 10 && x <= 310 && y >= 10 && y <= height - 10 ? [{ medal: { ...medal, x, y }, x, y }] : [];
+    if (x < 0 || x > 320 || y < 0 || y > height) return [];
+    const markerX = Math.max(10, Math.min(x, 310));
+    const markerY = Math.max(10, Math.min(y, height - 10));
+    return [{ medal: { ...medal, x: markerX, y: markerY }, x: markerX, y: markerY }];
   }) ?? [], 20);
   const medalGlyphs = placedMedals.map(medal => <g key={medal.id} data-route-preview-medal={medal.id} data-tone={medal.tone}
     className="ds-map-medal-preview" transform={`translate(${medal.x} ${medal.y})`}>
@@ -316,7 +319,7 @@ export function RouteMapFallback({
           key={currentScope.generation}
           src={imageUrl}
           alt={imageAlt}
-          className={`h-full w-full ${intentionalPreview ? "object-contain" : "object-cover"}`}
+          className={`h-full w-full ${intentionalPreview || frame ? "object-contain" : "object-cover"}`}
           loading="lazy"
           onError={() => {
             const isCurrent = () => mounted.current && scope.current === currentScope && services.auth?.currentUser === viewer
@@ -393,8 +396,8 @@ function RouteNavigation({ labels, bounds, padding, onFit }: {
   }, [map]);
   const motion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 250;
   return <MapNavigation aria-label={labels.fitRoute}>
-    <MapControlButton iconOnly aria-label={labels.zoomIn} title={labels.zoomIn} onClick={() => map?.zoomIn({ duration: motion() })}><Plus size={ICON_SIZE.md} aria-hidden="true" /></MapControlButton>
-    <MapControlButton iconOnly aria-label={labels.zoomOut} title={labels.zoomOut} onClick={() => map?.zoomOut({ duration: motion() })}><Minus size={ICON_SIZE.md} aria-hidden="true" /></MapControlButton>
+    <MapControlButton iconOnly aria-label={labels.zoomIn} title={labels.zoomIn} onClick={event => map?.zoomIn({ duration: motion() }, { originalEvent: event.nativeEvent })}><Plus size={ICON_SIZE.md} aria-hidden="true" /></MapControlButton>
+    <MapControlButton iconOnly aria-label={labels.zoomOut} title={labels.zoomOut} onClick={event => map?.zoomOut({ duration: motion() }, { originalEvent: event.nativeEvent })}><Minus size={ICON_SIZE.md} aria-hidden="true" /></MapControlButton>
     <MapControlButton iconOnly aria-label={labels.fitRoute} title={labels.fitRoute} onClick={() => {
       if (!map) return;
       map.fitBounds(bounds, routeFitOptions(bounds, padding, motion()));
@@ -403,7 +406,7 @@ function RouteNavigation({ labels, bounds, padding, onFit }: {
   </MapNavigation>;
 }
 
-function RouteCameraControls({ bounds, navigationBounds, autoFitKey, disabled, padding, labels, onFit }: {
+function RouteCameraControls({ bounds, navigationBounds, autoFitKey, disabled, padding, labels, onFit, autoFit }: {
   bounds: LngLatBoundsLike;
   navigationBounds: LngLatBoundsLike;
   autoFitKey: string;
@@ -411,16 +414,17 @@ function RouteCameraControls({ bounds, navigationBounds, autoFitKey, disabled, p
   padding: number;
   labels: RouteMapProps["navigationLabels"];
   onFit: () => void;
+  autoFit: boolean;
 }) {
   const { current: map } = useMap();
   const fittedKey = useRef<string | null>(null);
   useEffect(() => {
-    if (disabled) { fittedKey.current = null; return; }
+    if (!autoFit || disabled) { fittedKey.current = null; return; }
     if (fittedKey.current !== autoFitKey && map) {
       map.fitBounds(bounds, routeFitOptions(bounds, padding, 0));
       fittedKey.current = autoFitKey;
     }
-  }, [map, bounds, autoFitKey, disabled, padding]);
+  }, [map, bounds, autoFitKey, disabled, padding, autoFit]);
   return labels ? <RouteNavigation labels={labels} bounds={navigationBounds} padding={padding} onFit={() => {
     fittedKey.current = autoFitKey;
     onFit();
@@ -663,11 +667,18 @@ export default function RouteMap({
   const bounds = cameraIntent.current.full && recordedBounds ? recordedBounds : routeBounds ?? standaloneBounds ?? pointBounds;
   const fullRouteBounds = recordedBounds ?? bounds;
   const routeBoundsKey = recordedBounds?.flat().join(",") ?? "";
+  const lastDetailView = useRef<{ longitude: number; latitude: number; zoom: number; bearing: number; pitch: number } | null>(null);
+  const detailCameraExplored = useRef(false);
   const mapInstance = useRef({ routeBoundsKey, firebaseServices, mapViewer, mapSignedInAt, mapTokenVersion, generation: 0 });
   const previousMap = mapInstance.current;
-  if (previousMap.routeBoundsKey !== routeBoundsKey || previousMap.firebaseServices !== firebaseServices
-    || previousMap.mapViewer !== mapViewer || previousMap.mapSignedInAt !== mapSignedInAt
-    || previousMap.mapTokenVersion !== mapTokenVersion) {
+  const mapViewerChanged = previousMap.firebaseServices !== firebaseServices || previousMap.mapViewer !== mapViewer
+    || previousMap.mapSignedInAt !== mapSignedInAt || previousMap.mapTokenVersion !== mapTokenVersion;
+  if (mapViewerChanged) {
+    lastDetailView.current = null;
+    detailCameraExplored.current = false;
+  }
+  // An open detail map can refine its route in place while the user explores it.
+  if (mapViewerChanged || (!previewWhileLoading && previousMap.routeBoundsKey !== routeBoundsKey)) {
     mapInstance.current = { routeBoundsKey, firebaseServices, mapViewer, mapSignedInAt, mapTokenVersion, generation: previousMap.generation + 1 };
   }
   const highlightGeoJSON = useMemo(() => {
@@ -731,8 +742,11 @@ export default function RouteMap({
     if (!previewOnly && (!mapDisplayable || mapFailed)) onFallback?.();
   }, [mapDisplayable, mapFailed, onFallback, previewOnly]);
   const mapGeneration = mapInstance.current.generation;
-  const readiness = useMemo(() => ({ polyline, latlng, routeParts, locationCommand, mapGeneration, mapDisplayable }),
-    [polyline, latlng, routeParts, locationCommand, mapGeneration, mapDisplayable]);
+  const placeholderPolyline = previewWhileLoading ? undefined : polyline;
+  const placeholderLatlng = previewWhileLoading ? undefined : latlng;
+  const placeholderParts = previewWhileLoading ? undefined : routeParts;
+  const readiness = useMemo(() => ({ placeholderPolyline, placeholderLatlng, placeholderParts, locationCommand, mapGeneration, mapDisplayable }),
+    [placeholderPolyline, placeholderLatlng, placeholderParts, locationCommand, mapGeneration, mapDisplayable]);
   const readinessRef = useRef(readiness);
   readinessRef.current = readiness;
   const mapReady = readyFor === readiness;
@@ -772,13 +786,15 @@ export default function RouteMap({
     && previewRange ? sourcePositions[previewRange.startIndex] : null;
   const pointAlreadyInPreview = !streamFallback && previewRange?.startIndex === flyToRange?.startIndex && previewRange?.endIndex === flyToRange?.endIndex;
   const fallbackPhoto = cameraIntent.current.full || cameraIntent.current.rangeAfterPhoto ? null : flyToPosition;
-  const fallbackSelectedPosition = [fallbackPhoto, pointAlreadyInPreview ? null : selectedPoint, selectedMeasuredPoint, drawable ? null : markerPosition].find(isRoutePosition);
+  const fallbackSelectedPosition = [fallbackPhoto, pointAlreadyInPreview ? null : selectedPoint, selectedMeasuredPoint,
+    previewWhileLoading || !drawable ? markerPosition : null].find(isRoutePosition);
   if (!hasRouteBounds || !bounds) {
     if (fallbackImageUrl) {
       return <RouteMapFallback positions={routePositions} highlightRange={streamFallback ? undefined : highlightRange ?? flyToRange ?? undefined} selectedPosition={fallbackSelectedPosition} pointsOnly={!drawable} imageUrl={fallbackImageUrl}
         imageAlt={fallbackImageAlt ?? t("map.routeImageAlt")}
         height={fallbackHeight ?? height} rounded={rounded}
-        title={t("map.unavailableTitle")} description={t("map.unavailableDescription")} intentionalPreview={previewOnly || previewWhileLoading} />;
+        title={t("map.unavailableTitle")} description={t("map.unavailableDescription")} intentionalPreview={previewOnly || previewWhileLoading}
+        previewMedals={previewWhileLoading ? medals : undefined} />;
     }
     return (
       <div className={`${height} ${rounded ? "rounded-[var(--r-lg)]" : ""} flex items-center justify-center text-[length:var(--fs-sm)]`} style={{ background: "var(--bg-1)", color: "var(--ink-3)" }}>
@@ -800,7 +816,7 @@ export default function RouteMap({
       title={t("map.unavailableTitle")}
       description={t("map.unavailableDescription")}
       intentionalPreview={intentionalPreview}
-      previewMedals={intentionalPreview ? medals : undefined}
+      previewMedals={intentionalPreview || previewWhileLoading ? medals : undefined}
     />
   );
 
@@ -811,14 +827,22 @@ export default function RouteMap({
 
   return (
     <div className={`${containerClass} relative`}>
-      {placeholder && !mapReady && <div data-map-thumbnail-loading className={`absolute inset-0 ${loadingPlaceholder ? "z-10" : "z-[1]"}`}>{placeholder}</div>}
+      {placeholder && !mapReady && <div data-map-thumbnail-loading className={`absolute inset-0 ${loadingPlaceholder ? "z-10" : "pointer-events-none z-[1]"}`}>{placeholder}</div>}
       <ErrorBoundary key={mapInstance.current.generation} fallback={() => renderFallback()} onError={error => handleMapError({ error })}>
         <Map
           mapboxAccessToken={mapboxToken}
           mapStyle={MAP_STYLE}
           projection={captureMercator ? "mercator" : undefined}
           preserveDrawingBuffer={preserveDrawingBuffer}
-          initialViewState={{ bounds, fitBoundsOptions: routeFitOptions(bounds, fitPadding) }}
+          initialViewState={lastDetailView.current ?? { bounds, fitBoundsOptions: routeFitOptions(bounds, fitPadding) }}
+          onMoveStart={previewWhileLoading ? event => {
+            if ("originalEvent" in event && event.originalEvent && mapInstance.current.generation === mapGeneration) {
+              detailCameraExplored.current = true;
+            }
+          } : undefined}
+          onMoveEnd={previewWhileLoading ? ({ viewState }) => {
+            if (mapInstance.current.generation === mapGeneration) lastDetailView.current = viewState;
+          } : undefined}
           onLoad={(e) => {
             applyKoreaCyclingStyle(e.target);
             if (pixelRatio) resizeMapAtPixelRatio(e.target, pixelRatio);
@@ -1052,7 +1076,8 @@ export default function RouteMap({
 
         <RouteCameraControls labels={navigationLabels} bounds={bounds} navigationBounds={fullRouteBounds ?? bounds}
           autoFitKey={JSON.stringify(recordedBounds ?? bounds)} disabled={(isRoutePosition(flyToPosition) || (!drawable && isRoutePosition(selectedPoint))) && !cameraIntent.current.full}
-          padding={fitPadding} onFit={() => { cameraIntent.current.full = true; }} />
+          padding={fitPadding} autoFit={!previewWhileLoading || !detailCameraExplored.current}
+          onFit={() => { cameraIntent.current.full = true; detailCameraExplored.current = false; }} />
         <FlyToSegmentRange rangesFollowDisplayedRoute={!streamFallback} positions={mapRangeSlots} segmentStarts={segmentStarts} range={flyToRange} fullBounds={fullRouteBounds ?? bounds}
           photoPosition={flyToPosition} fullPadding={fitPadding} fullRouteRequested={cameraIntent.current.full}
           rangeAfterPhoto={cameraIntent.current.rangeAfterPhoto} />
