@@ -25,7 +25,7 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, opt
   const key = [...new Set(activityIds)].sort().join("|");
   const context = useMemo(() => ({ user, sdkUser, services, key }), [user, sdkUser, services, key]);
   const generation = useRef(0);
-  const latestSignals = useRef<{ context: typeof context; versions: Map<string, number> } | null>(null);
+  const latestSignals = useRef<{ context: typeof context; versions: Map<string, number>; needsVerification: boolean } | null>(null);
   const [state, setState] = useState<{ context: typeof context; maps: Record<string, PublicActivityMap | null>; failed: boolean } | null>(null);
   useEffect(() => {
     if (!enabled || !key) { generation.current++; setState(null); return; }
@@ -34,6 +34,10 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, opt
     // 계정·대상이 바뀐 결과만 즉시 비운다. 같은 대상의 재조회는 응답이 올 때까지 기존 지도를 유지한다.
     setState(previous => previous?.context === context ? previous : null);
     const ids = key.split("|");
+    if (latestSignals.current?.context !== context) {
+      latestSignals.current = { context, versions: new Map(), needsVerification: false };
+    }
+    const history = latestSignals.current;
     // 조회 중에 신호가 오면 서비스가 진행 중인 같은 요청을 돌려주므로, 끝난 뒤 한 번 더 조회한다.
     let loading = false, again = false, failures = 0, retryTimer: ReturnType<typeof setTimeout> | undefined;
     let signalEpoch = 0;
@@ -45,6 +49,7 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, opt
       void Promise.all(ids.map(async id => [id, await loadPublicActivityMap(services, id, lifetime.signal)] as const)).then(entries => {
         if (stopped || request !== generation.current || signalEpoch !== activeSignal || services.auth.currentUser !== sdkUser) return;
         failures = 0;
+        history.needsVerification = false;
         const maps = Object.fromEntries(entries);
         // revision 은 공개 범위·지도·콘텐츠 버전 해시라 같으면 표시할 내용도 같다. 같은 객체를 유지해 썸네일을 다시 그리지 않는다.
         setState(previous => previous?.context === context && !previous.failed && sameMapRevisions(previous.maps, maps) ? previous : { context, maps, failed: false });
@@ -60,32 +65,28 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, opt
     const viewerUid = sdkUser && !sdkUser.isAnonymous ? sdkUser.uid : null;
     if (viewerUid) signals.push({ key: "viewer", path: ["activity_map_viewer_signals", viewerUid] });
     const seen = new Map<string, number>();
-    if (latestSignals.current?.context !== context) latestSignals.current = { context, versions: new Map() };
-    const history = latestSignals.current.versions;
     const invalidate = () => {
       signalEpoch++;
+      history.needsVerification = true;
       if (onInvalidated) {
         setState({ context, maps: {}, failed: false });
         onInvalidated();
       }
     };
-    let baselineChanged = false;
     const observe = (signalKey: string, seq: number, changedAt?: number) => {
       const baselineReady = seen.size === signals.length;
-      const previous = seen.get(signalKey) ?? (deferInitialLoad ? history.get(signalKey) : undefined);
+      const previous = seen.get(signalKey) ?? (deferInitialLoad ? history.versions.get(signalKey) : undefined);
       const changed = previous !== undefined ? previous !== seq
         : previewRequestedAt !== undefined && changedAt !== undefined && changedAt > previewRequestedAt;
       seen.set(signalKey, seq);
-      history.set(signalKey, seq);
+      history.versions.set(signalKey, seq);
       if (changed) invalidate();
-      if (!baselineReady && changed) baselineChanged = true;
-      if ((baselineReady && changed) || (!baselineReady && seen.size === signals.length && (!deferInitialLoad || baselineChanged))) refresh();
+      if ((baselineReady && changed) || (!baselineReady && seen.size === signals.length && (!deferInitialLoad || history.needsVerification))) refresh();
     };
     let unsubscribeSource: (() => void) | undefined;
     const startSource = () => {
       if (unsubscribeSource) return;
       seen.clear();
-      baselineChanged = false;
       const unsubscribes = signals.map(signal => onSnapshot(doc(services.firestore, ...signal.path), snapshot => {
         const data = snapshot.data();
         const seq = data?.seq;
@@ -96,7 +97,6 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, opt
         if (onInvalidated) {
           invalidate();
           if (seen.size === signals.length) refresh();
-          else baselineChanged = true;
         }
         if (!seen.has(signal.key)) observe(signal.key, -1);
       }));

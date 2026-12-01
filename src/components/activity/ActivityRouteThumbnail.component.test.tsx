@@ -961,6 +961,25 @@ describe("ActivityRouteThumbnail feed preview without a live lookup", () => {
     expect(view.container.querySelector("img")).not.toBeInTheDocument();
   });
 
+  it("keeps the latest protected route from replacing itself with the old feed image when scrolling", async () => {
+    const url = storageUrl(wideFileName);
+    const props = { ...feedProps, mapImageUrl: url };
+    const view = renderWithProviders(<PublicActivityRouteThumbnail {...props} />, { authenticated: false });
+    await waitFor(() => expect(view.container.querySelector(`img[src="${url}"]`)).toBeInTheDocument());
+    liveMaps.maps[props.activityId] = {
+      ...liveMap(props.activityId),
+      privacyEnabled: true,
+      mapPreview: { encodedPolyline: "37.5667,126.9784;37.5668,126.9786", imageUrl: null },
+    };
+    view.rerender(<PublicActivityRouteThumbnail {...props} />);
+    await waitFor(() => expect(view.getByTestId("route-map")).toBeInTheDocument());
+    expect(view.container.querySelector(`img[src="${url}"]`)).not.toBeInTheDocument();
+    liveMaps.maps = {};
+    view.rerender(<PublicActivityRouteThumbnail {...props} />);
+    expect(view.getByTestId("route-map")).toBeInTheDocument();
+    expect(view.container.querySelector(`img[src="${url}"]`)).not.toBeInTheDocument();
+  });
+
   it("remembers a definitive denial when the visible subscription drops its result", async () => {
     liveMaps.maps[feedProps.activityId] = null;
     const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} />, { authenticated: false });

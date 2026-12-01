@@ -1,6 +1,7 @@
 import { decodeTrack } from "../../utils/polyline";
 import { Text } from "../../theme/components";
 import { usePublicActivityMaps } from "../../hooks/usePublicActivityMaps";
+import type { PublicActivityMap } from "../../services/publicActivityMaps";
 import type { FeedMapPreviewApproval } from "../../services/activityDiscovery";
 import type { Map as MapboxMap } from "mapbox-gl";
 import { captureThumbnailProjection } from "../../utils/mapThumbnailProjection";
@@ -216,9 +217,9 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
   const feedPreviewAllowed = approval?.uid === (viewer?.uid ?? null) && approval.signedInAt === signedInAt
     && services.isSessionApproved?.(viewer) !== false && !props.mapPrivacyEnabled && !props.captureOnly;
   const mapScope = useMemo(() => ({ activityId: props.activityId, services, viewer, signedInAt, approval }), [props.activityId, services, viewer, signedInAt, approval]);
-  const [rejection, setRejection] = useState<{ scope: typeof mapScope; denied: boolean } | null>(null);
-  const invalidateFeedPreview = useCallback(() => setRejection(current => current?.scope === mapScope && current.denied
-    ? current : { scope: mapScope, denied: false }), [mapScope]);
+  const [verification, setVerification] = useState<{ scope: typeof mapScope; map?: PublicActivityMap | null } | null>(null);
+  const invalidateFeedPreview = useCallback(() => setVerification(current => current?.scope === mapScope && current.map === null
+    ? current : { scope: mapScope }), [mapScope]);
   const feedImageUrl = props.encodedPolylineParts ? null : (props.shape === "square" ? props.squareImageUrl : props.mapImageUrl) ?? null;
   const [unusableFeedImage, setUnusableFeedImage] = useState<string | null>(null);
   // 저장 이미지가 있으면 캡처할 것도 확인할 것도 없어 공개 지도를 조회하지 않는다. 쓸 수 없으면(로드 실패·정본 아님) 조회로 돌아간다.
@@ -234,15 +235,17 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
     previewRequestedAt: feedPreviewAllowed ? approval.requestedAt : undefined,
     onInvalidated: feedPreviewAllowed ? invalidateFeedPreview : undefined,
   });
-  const map = maps[props.activityId];
+  const latestMap = maps[props.activityId];
   const mapResolved = Object.prototype.hasOwnProperty.call(maps, props.activityId);
+  const verified = verification?.scope === mapScope ? verification : null;
+  const map = mapResolved ? latestMap : verified?.map;
   const hasRoute = !!(map && (map.mapPreview.encodedPolyline || map.mapPreview.encodedPolylineParts?.length));
-  const feedPreviewBlocked = rejection?.scope === mapScope;
-  const feedPreviewDenied = feedPreviewBlocked && rejection.denied;
+  const feedPreviewBlocked = verified !== null;
+  const feedPreviewDenied = verified?.map === null;
   const resolvedWithoutRoute = failed || mapResolved || feedPreviewDenied;
   useEffect(() => {
-    if (feedPreviewAllowed && mapResolved) setRejection(hasRoute ? null : { scope: mapScope, denied: true });
-  }, [feedPreviewAllowed, hasRoute, mapResolved, mapScope]);
+    if (feedPreviewAllowed && mapResolved) setVerification({ scope: mapScope, map: hasRoute ? latestMap : null });
+  }, [feedPreviewAllowed, hasRoute, latestMap, mapResolved, mapScope]);
   const { onSettled } = props;
   // 조회 실패는 잠시 뒤 다시 시도하므로 완료로 보지 않는다. 서버가 경로 없음을 확정했을 때만 알린다.
   const settledWithoutRoute = !hasRoute && (mapResolved || feedPreviewDenied);

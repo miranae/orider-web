@@ -35,6 +35,24 @@ it("skips the initial lookup for a stored preview and revalidates a signal misse
   expect(m.load).toHaveBeenCalledTimes(1);
 });
 
+it("resumes a cancelled verification for the same changed signal after leaving the viewport", async () => {
+  m.load.mockImplementationOnce(() => new Promise(() => {})).mockResolvedValue(map);
+  const view = renderHook(({ enabled }) => usePublicActivityMaps(["a"], enabled, { deferInitialLoad: true }),
+    { initialProps: { enabled: true } });
+  signal("a", 1);
+  signal("a", 2);
+  expect(m.load).toHaveBeenCalledTimes(1);
+  view.rerender({ enabled: false });
+  view.rerender({ enabled: true });
+  signal("a", 2);
+  await waitFor(() => expect(view.result.current.maps.a).toEqual(map));
+  expect(m.load).toHaveBeenCalledTimes(2);
+  view.rerender({ enabled: false });
+  view.rerender({ enabled: true });
+  signal("a", 2);
+  expect(m.load).toHaveBeenCalledTimes(2);
+});
+
 it("checks once when first seeing change signals newer than the feed request", async () => {
   m.services.auth.currentUser = { uid: "owner", isAnonymous: false };
   const view = renderHook(() => usePublicActivityMaps(["a"], true, { deferInitialLoad: true, previewRequestedAt: 1_000 }));
