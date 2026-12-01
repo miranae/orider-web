@@ -1411,7 +1411,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         publicRouteParts={publicAccess?.routeParts}
         activity={activity}
         streams={streams}
-        loadingStreams={loadingStreams}
         sport={sport}
         hasTrack={hasTrack}
         routeLookup={activeTab === "overview" && !hasTrack && !streams && !selectedAnalysis && !streamsSignInRequired && sport !== "swim" && !isIndoorActivity(activity)

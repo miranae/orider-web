@@ -92,7 +92,7 @@ describe("ActivityMediaPanel no-map state", () => {
     expect(screen.getByRole("button", { name: "Check route" })).toBeVisible();
   });
 
-  it("waits for the requested medal route before opening the interactive map", async () => {
+  it("opens the map without waiting for the requested medal route", async () => {
     const requestMedalStreams = vi.fn();
     const activity = createMockActivity();
     const props = { activity, sport: "ride" as const, hasTrack: true, summary: activity.summary,
@@ -101,9 +101,9 @@ describe("ActivityMediaPanel no-map state", () => {
     const view = render(<ActivityMediaPanel {...props} streams={null} requestMedalStreams={requestMedalStreams} />);
     await userEvent.click(screen.getAllByRole("button", { name: "Expand map" })[1]!);
     expect(requestMedalStreams).toHaveBeenCalledOnce();
-    expect(mapProps.mock.lastCall?.[0].previewOnly).toBe(true);
-    view.rerender(<ActivityMediaPanel {...props} streams={null} loadingStreams />);
-    expect(mapProps.mock.lastCall?.[0].previewOnly).toBe(true);
+    expect(mapProps.mock.lastCall?.[0].previewOnly).toBe(false);
+    view.rerender(<ActivityMediaPanel {...props} streams={null} />);
+    expect(mapProps.mock.lastCall?.[0].previewOnly).toBe(false);
     const streams = { latlng: [[37, 127], [37.1, 127.1]] } as ActivityStreams;
     view.rerender(<ActivityMediaPanel {...props} streams={streams} />);
     expect(mapProps.mock.lastCall?.[0]).toMatchObject({ previewOnly: false, latlng: streams.latlng });
