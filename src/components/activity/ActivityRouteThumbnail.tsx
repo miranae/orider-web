@@ -680,6 +680,7 @@ export function CanonicalActivityRouteThumbnail({
           captureMercator={(protectedRoute || !!encodedPolylineParts) && (segmentEffortCount ?? 0) > 0}
           onLoad={handleLiveMapLoad}
           onFallback={handleLiveFallback}
+          onPreviewReady={feedPreviewOnly ? handleLiveFallback : undefined}
           loadingPlaceholder={placeholder}
           previewOnly={feedPreviewOnly}
           fallbackImageUrl={feedPreviewOnly || encodedPolylineParts || mapImageUrl === failedImageUrl ? null : mapImageUrl}

@@ -36,12 +36,14 @@ vi.mock("../RouteMap", async () => {
     default: function RouteMapMock({
       onLoad,
       onFallback,
+      onPreviewReady,
       pixelRatio,
       previewOnly,
       routeParts,
     }: {
       onLoad?: (map?: MapboxMap) => void;
       onFallback?: () => void;
+      onPreviewReady?: () => void;
       pixelRatio?: number;
       previewOnly?: boolean;
       routeParts?: [number, number][][];
@@ -75,8 +77,9 @@ vi.mock("../RouteMap", async () => {
         } as unknown as MapboxMap : undefined;
         if (!preserveDrawingBuffer) {
           routeMapControl.liveMounts += 1;
-          if (routeMapControl.liveFallback) onFallback?.();
-          else if (routeMapControl.liveCanvas && !previewOnly) onLoad?.(map);
+          if (previewOnly) onPreviewReady?.();
+          else if (routeMapControl.liveFallback) onFallback?.();
+          else if (routeMapControl.liveCanvas) onLoad?.(map);
           return;
         }
         if (routeMapControl.delayNextCapture) {
@@ -85,7 +88,7 @@ vi.mock("../RouteMap", async () => {
           return;
         }
         onLoad?.(map);
-      }, [onFallback, onLoad, pixelRatio, preserveDrawingBuffer, previewOnly]);
+      }, [onFallback, onLoad, onPreviewReady, pixelRatio, preserveDrawingBuffer, previewOnly]);
       return preserveDrawingBuffer
         ? <canvas ref={canvasRef} data-testid="capture-map" />
         : <div data-testid="route-map">{routeMapControl.liveCanvas && <canvas ref={canvasRef} data-testid="live-canvas" />}</div>;
@@ -862,7 +865,9 @@ describe("ActivityRouteThumbnail server-approved home feed preview", () => {
     expect(liveEnabled()).toBe(false);
   });
 
-  it("renders the approved route as a static preview when a stored image fails", async () => {
+  it("records a static preview when a stored image fails without making a live lookup", async () => {
+    resetRuntimeConfigForTests({ activityThumbnailSampleRate: 1 });
+    thumbnailAnalytics.track.mockClear();
     const url = storageUrl(wideFileName);
     const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} mapImageUrl={url} />, { authenticated: false });
     const image = await waitFor(() => {
@@ -876,6 +881,9 @@ describe("ActivityRouteThumbnail server-approved home feed preview", () => {
     expect(view.container.querySelector(`img[src="${url}"]`)).not.toBeInTheDocument();
     expect(liveEnabled()).toBe(false);
     expect(thumbnailInvocations()).toEqual([]);
+    await waitFor(() => expect(thumbnailAnalytics.track).toHaveBeenCalledWith("activity_map_thumbnail", expect.objectContaining({
+      outcome: "fallback", reason: "stored_url_failed", storedUrlFailed: 1,
+    })));
   });
 
   it("uses the static route without starting Mapbox or a new lookup when no stored thumbnail was supplied", async () => {
