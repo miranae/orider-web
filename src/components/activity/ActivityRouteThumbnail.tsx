@@ -633,7 +633,7 @@ export function CanonicalActivityRouteThumbnail({
           preserveDrawingBuffer
           captureMercator={(protectedRoute || !!encodedPolylineParts) && (segmentEffortCount ?? 0) > 0}
           onLoad={handleLiveMapLoad}
-          onFallback={telemetry ? handleLiveFallback : undefined}
+          onFallback={handleLiveFallback}
           loadingPlaceholder={placeholder}
           fallbackImageUrl={encodedPolylineParts || mapImageUrl === failedImageUrl ? null : mapImageUrl}
         />
