@@ -490,6 +490,7 @@ export default function ActivityCard({
           contentRevision={activity.contentRevision}
           contentSelectedRevision={activity.contentSelectedRevision}
           priority={priority}
+          mapPrivacyEnabled={Object.prototype.hasOwnProperty.call(activity, "activityMapPrivacyV1")}
         />
       )}
 

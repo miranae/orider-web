@@ -137,6 +137,11 @@ interface ActivityRouteThumbnailProps {
   shape?: "wide" | "square";
   /** false 면 화면 밖이다. 데이터는 유지하고 Mapbox 지도만 내린다(WebGL 컨텍스트 반환). */
   onScreen?: boolean;
+  /**
+   * 지도 시작·끝 숨김 설정(`activityMapPrivacyV1`)이 있는 활동이면 true. 받은 미리보기(이미지·경로)를
+   * 먼저 그리지 않고 실시간 공개 지도 확인만 거친다. 모르면 생략한다(false).
+   */
+  mapPrivacyEnabled?: boolean;
 }
 
 const ROUTE_SNAPSHOT_LIMIT = 50;
@@ -200,8 +205,20 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
     }, { rootMargin: "0px" });
     observer.observe(host.current); return () => observer.disconnect();
   }, [telemetry]);
+  // 피드가 이 뷰어 기준으로 이미 확인해 보낸 미리보기. 표시 모양에 맞는 저장 이미지만 본다(정본 컴포넌트와 같은 규칙).
+  // 시작·끝 숨김 활동과 상세 캡처는 받은 값을 먼저 그리지 않고 지금처럼 실시간 공개 지도만 쓴다.
+  const feedPreviewAllowed = !props.mapPrivacyEnabled && !props.captureOnly;
+  const feedImageUrl = props.encodedPolylineParts ? null : (props.shape === "square" ? props.squareImageUrl : props.mapImageUrl) ?? null;
+  const [unusableFeedImage, setUnusableFeedImage] = useState<string | null>(null);
+  // 저장 이미지가 있으면 캡처할 것도 확인할 것도 없어 공개 지도를 조회하지 않는다. 쓸 수 없으면(로드 실패·정본 아님) 조회로 돌아간다.
+  const feedImageDirect = feedPreviewAllowed && !!feedImageUrl && unusableFeedImage !== feedImageUrl;
+  const showFeedPreview = feedPreviewAllowed && (feedImageDirect || !!(props.polyline || props.encodedPolylineParts?.length));
+  const markFeedImageUnusable = useCallback(() => setUnusableFeedImage(feedImageUrl), [feedImageUrl]);
+  useEffect(() => {
+    if (feedImageDirect && visible) telemetry.end("previewMs");
+  }, [feedImageDirect, visible, telemetry]);
   // 화면을 벗어난 카드가 신호를 받을 때마다 공개 지도를 다시 조회하지 않도록 구독을 해제한다.
-  const { maps, failed } = usePublicActivityMaps([props.activityId], visible);
+  const { maps, failed } = usePublicActivityMaps([props.activityId], visible && !feedImageDirect);
   const map = maps[props.activityId];
   const resolvedWithoutRoute = failed || Object.prototype.hasOwnProperty.call(maps, props.activityId);
   const hasRoute = !!(map && (map.mapPreview.encodedPolyline || map.mapPreview.encodedPolylineParts?.length));
@@ -234,7 +251,14 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
       squareImageUrl={map.mapPreview.squareImageUrl}
       contentRevision={map.contentRevision} contentSelectedRevision={map.contentSelectedRevision}
       allowCapture={!map.mapPreview.encodedPolylineParts && map.privacyEnabled === false && map.contentRevision !== undefined && map.contentSelectedRevision !== undefined} />
-      : props.captureOnly ? null : resolvedWithoutRoute ? <Text as="div" variant="bodySmall" tone="secondary" role="status" style={{ padding: "var(--dim-item-gap)" }}>
+      : props.captureOnly ? null
+      // 서버가 '볼 수 없음/경로 없음'을 확정했으면 받은 미리보기보다 그 답이 앞선다.
+      : !settledWithoutRoute && showFeedPreview ? <CanonicalActivityRouteThumbnail {...props} key="feed" onScreen={visible}
+        // 받은 미리보기는 표시만 한다: 캡처·발행 권한은 실시간 확인 결과에서만 나온다.
+        allowCapture={false} serverPublishedImage={false} protectedRoute={false} onStoredImageUnusable={markFeedImageUnusable}
+        // 조회 없이 이미지를 보일 때만 완료·계측을 맡는다. 경로 미리보기는 실시간 결과(또는 실패 지연)가 맡는다.
+        telemetry={feedImageDirect ? telemetry : undefined} onSettled={feedImageDirect ? onSettled : undefined} />
+      : resolvedWithoutRoute ? <Text as="div" variant="bodySmall" tone="secondary" role="status" style={{ padding: "var(--dim-item-gap)" }}>
         {t(failed ? "mapPrivacy.liveFailed" : "mapPrivacy.liveUnavailable")}
       </Text>
       : <div className={props.shape === "square" ? "aspect-square" : "aspect-[var(--feed-thumb-aspect)]"} aria-hidden="true"><MapThumbnailSkeleton /></div>}
@@ -263,7 +287,13 @@ export function CanonicalActivityRouteThumbnail({
   onScreen = true,
   telemetry,
   protectedRoute = false,
-}: ActivityRouteThumbnailProps & { telemetry?: ActivityThumbnailTelemetry; protectedRoute?: boolean }) {
+  onStoredImageUnusable,
+}: ActivityRouteThumbnailProps & {
+  telemetry?: ActivityThumbnailTelemetry;
+  protectedRoute?: boolean;
+  /** 받은 미리보기 표시 전용: 받은 저장 이미지를 정본으로 쓸 수 없으면(로드 실패·이름 불일치) 호출된다. */
+  onStoredImageUnusable?: () => void;
+}) {
   const { t } = useTranslation("activity");
   const { user } = useAuth();
   // 임베드는 별도 Firebase app 을 쓴다 — 싱글턴 대신 주입된 서비스(#847).
@@ -451,9 +481,16 @@ export function CanonicalActivityRouteThumbnail({
     telemetry.finish(liveOutcome ?? "fallback", reason, storedUrlFailed);
   }, [telemetry, captureIdentity, canonicalImageUrl, imageLoaded, captureOnly, failedImageUrl, timedOutImageUrl,
     settled, onScreen, snapshotUrl, liveResult, keyIdentity, encodedPolylineParts, protectedRoute, allowCapture, storedImageUrl, captureEndedIdentity]);
+  // 키 계산이 끝났는데 받은 이미지가 정본으로 표시되지 않으면 쓸 수 없는 것이다(로드 실패는 failedImageUrl 로 같은 결과).
+  const storedImageUnusable = !!onStoredImageUnusable && !!storedImageUrl && imageUrl === storedImageUrl
+    && resolvedKeyIdentity === keyIdentity && !canonicalImageUrl;
   useEffect(() => {
-    if (settled) onSettled?.();
-  }, [settled, onSettled]);
+    if (storedImageUnusable) onStoredImageUnusable?.();
+  }, [storedImageUnusable, onStoredImageUnusable]);
+  useEffect(() => {
+    // 받은 이미지를 쓸 수 없으면 호스트가 실시간 확인으로 넘어가므로 아직 완료가 아니다.
+    if (settled && !storedImageUnusable) onSettled?.();
+  }, [settled, storedImageUnusable, onSettled]);
 
   useEffect(() => {
     const el = containerRef.current;
