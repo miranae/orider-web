@@ -18,6 +18,7 @@ export interface ActivityDiscoveryActivity {
   discipline: 'bike' | 'run' | 'swim' | null; source: 'orider' | 'strava' | 'file' | 'unknown';
   startTime: number; endTime: number; createdAt: number; description: string; visibility: string;
   photoCount: number; kudosCount: number; commentCount: number; externalId: null;
+  segmentEffortCount?: number;
   summary: Record<string, number>; summarySource: 'recorded';
   effectiveFacts: { source: 'activity_metrics'; status: string; inputRevision: string | null; computedAt: number | null;
     coverage: string | null;

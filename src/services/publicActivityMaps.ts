@@ -16,28 +16,66 @@ export function decodePublicMapPolylineParts(value: unknown): [number, number][]
   return points;
 }
 type Pending = { resolve: (value: PublicActivityMap | null) => void; reject: (reason: unknown) => void };
-type Session = { viewer: FirebaseServices["auth"]["currentUser"]; requests: Map<string, Promise<PublicActivityMap | null>>; queue: Map<string, Pending[]>; scheduled: boolean };
+type QueuedMap = Pending & { consumers: Set<AbortSignal | undefined>; lifetime: AbortController };
+const BURST_REQUESTS = 10;
+const BURST_WINDOW_MS = 10_000;
+type Session = { viewer: FirebaseServices["auth"]["currentUser"]; requests: Map<string, { promise: Promise<PublicActivityMap | null>; pending: QueuedMap }>; queue: Map<string, QueuedMap>; starts: number[]; retryAt: number; scheduled: boolean };
 const sessions = new WeakMap<object, Session>(), connected = new WeakSet<object>();
 /** In-flight only; no payload cache survives a completed request or identity change. */
-export function loadPublicActivityMap(services: FirebaseServices, activityId: string): Promise<PublicActivityMap | null> {
+export function loadPublicActivityMap(services: FirebaseServices, activityId: string, signal?: AbortSignal): Promise<PublicActivityMap | null> {
   const viewer = services.auth.currentUser; let session = sessions.get(services);
-  if (!session || session.viewer !== viewer) { session = { viewer, requests: new Map(), queue: new Map(), scheduled: false }; sessions.set(services, session); }
+  if (!session || session.viewer !== viewer) { session = { viewer, requests: new Map(), queue: new Map(), starts: [], retryAt: 0, scheduled: false }; sessions.set(services, session); }
   const scope = session;
   if (!activityId || activityId.includes("/")) return Promise.reject(Error("invalid_activity"));
-  const existing = scope.requests.get(activityId); if (existing) return existing;
-  const promise = new Promise<PublicActivityMap | null>((resolve, reject) => { scope.queue.set(activityId, [{ resolve, reject }]); });
-  scope.requests.set(activityId, promise);
+  if (signal?.aborted) return Promise.reject(Error("map_request_cancelled"));
+  const existing = scope.requests.get(activityId);
+  const addConsumer = (pending: QueuedMap) => {
+    if (pending.consumers.has(signal)) return;
+    pending.consumers.add(signal);
+    signal?.addEventListener("abort", () => {
+      pending.consumers.delete(signal);
+      if (pending.consumers.size === 0 && scope.requests.get(activityId)?.pending === pending) {
+        scope.queue.delete(activityId);
+        scope.requests.delete(activityId);
+        pending.lifetime.abort();
+        pending.reject(Error("map_request_cancelled"));
+      }
+    }, { once: true, signal: pending.lifetime.signal });
+  };
+  if (existing) { addConsumer(existing.pending); return existing.promise; }
+  let pending!: QueuedMap;
+  const promise = new Promise<PublicActivityMap | null>((resolve, reject) => {
+    pending = { resolve, reject, consumers: new Set(), lifetime: new AbortController() };
+  });
+  scope.requests.set(activityId, { pending, promise });
+  scope.queue.set(activityId, pending);
+  addConsumer(pending);
   if (!scope.scheduled) { scope.scheduled = true; setTimeout(() => { void drain(); }, 16); }
   async function drain() {
     while (scope.queue.size > 0) {
-      const batch = [...scope.queue.entries()].slice(0, 20), ids = batch.map(([id]) => id);
-      ids.forEach(id => scope.queue.delete(id));
+      const now = Date.now();
+      scope.starts = scope.starts.filter(start => now - start < BURST_WINDOW_MS);
+      const nextStart = Math.max(scope.retryAt, scope.starts.length >= BURST_REQUESTS ? scope.starts[0]! + BURST_WINDOW_MS : 0);
+      if (nextStart > now) {
+        await new Promise(resolve => setTimeout(resolve, nextStart - now));
+        continue;
+      }
+      const batch: [string, QueuedMap][] = [];
+      for (const [id, pending] of scope.queue) {
+        scope.queue.delete(id);
+        batch.push([id, pending]);
+        if (batch.length === 20) break;
+      }
+      let ids: string[] = [];
       try {
         const { data } = await withActivityMapDeadline(async assertLive => {
         const current = () => { assertLive(); if (services.auth.currentUser !== viewer) throw Error("account_changed"); };
         current(); await services.ensureAppCheckReady(); current();
+        ids = batch.filter(([, pending]) => pending.consumers.size > 0).map(([id]) => id);
+        if (!ids.length) return { data: { items: [] } };
         const functions = isFunctionsGatewayRuntime(getRuntimeConfig()) ? services.functions : getFunctions(services.functions.app, "asia-northeast3");
         if (isEmulatorRuntime() && !connected.has(functions)) { connectFunctionsEmulator(functions, "localhost", Number(import.meta.env.VITE_FUNCTIONS_EMULATOR_PORT || 5001)); connected.add(functions); }
+        scope.starts.push(Date.now());
         const result = await httpsCallable<object, { items: (PublicActivityMap | { activityId: string; unavailable: true })[] }>(functions, "getActivityPublicMaps", { timeout: 10000 })({ activityIds: ids }); current();
         return result;
         });
@@ -71,12 +109,26 @@ export function loadPublicActivityMap(services: FirebaseServices, activityId: st
               || (head as number) < 0 || (selected as number) < 0 || (selected as number) > (head as number))) throw Error("invalid_public_maps");
           }
         }
-        for (const [id, waiters] of batch) {
+        for (const [id, pending] of batch) {
+          if (!pending.consumers.size) continue;
           const item = data.items.find(item => item.activityId === id)!;
-          waiters.forEach(waiter => waiter.resolve("unavailable" in item ? null : item));
+          pending.resolve("unavailable" in item ? null : item);
         }
-      } catch (error) { batch.forEach(([, waiters]) => waiters.forEach(waiter => waiter.reject(error))); }
-      finally { batch.forEach(([id]) => scope.requests.delete(id)); }
+      } catch (error) {
+        const failure = error as { code?: string; details?: { retryAfterSeconds?: unknown } } | null;
+        if (failure?.code === "functions/resource-exhausted") {
+          const seconds = failure.details?.retryAfterSeconds;
+          const delay = typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : BURST_WINDOW_MS;
+          scope.retryAt = Date.now() + Math.min(delay, 3_600_000);
+        }
+        batch.forEach(([, pending]) => pending.reject(error));
+      }
+      finally {
+        for (const [id, pending] of batch) {
+          pending.lifetime.abort();
+          if (scope.requests.get(id)?.pending === pending) scope.requests.delete(id);
+        }
+      }
     }
     scope.scheduled = false;
   }

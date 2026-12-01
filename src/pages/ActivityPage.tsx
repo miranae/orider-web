@@ -845,7 +845,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     segmentMapTrigger.current = null;
     setHoveredSegment(null);
     setSegmentMapSelection(previous => previous?.scope === segmentMapScope && previous.effort.id === effort.id ? null : { scope: segmentMapScope, effort });
-  }, formatTime);
+  }, formatTime, !!publicAccess);
   const author = useActivityAuthor(publicAccess ? { userId: "", nickname: activity?.nickname, profileImage: activity?.profileImage } : activity ?? { userId: "" });
   const sourceRevision = activity ? activityFeedSourceRevision(activity) : null;
   // 숨기기·다시 보이기 뒤 새로 읽은 문서의 피드 본문이 있으면 그것을 쓴다(복원한 사진이 옛 본문에는 없다).
@@ -1425,13 +1425,13 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         uploadedPhotos={uploadedPhotos}
         medalLayer={medalLayer}
         openMapRequest={mapOpenRequest?.scope === moderationScope ? mapOpenRequest.request : undefined}
-        requestMedalStreams={activeTab === "overview" && isActivityOwner && hasTrack && !selectedAnalysis && (activity.segmentEffortCount ?? 0) > 0
+        requestMedalStreams={activeTab === "overview" && (isActivityOwner || publicAccess) && hasTrack && !selectedAnalysis && (activity.segmentEffortCount ?? 0) > 0
           && !(streams || loadingStreams || streamsError || streamsSignInRequired) ? requestStreams : undefined}
         flyToPosition={flyToPosition}
         t={t}
         mapOverlay={isActivityOwner && activeTab === "overview" ? placement => <ActivityMapPrivacyTrigger control={mapPrivacy} className={placement === "overlay" ? "ds-map-resize ds-map-resize--bottom-left" : undefined} /> : undefined}
         mapPanel={isActivityOwner && activeTab === "overview" ? <ActivityMapPrivacyPanel control={mapPrivacy}
-          thumbnail={activity.thumbnailTrack ? { polyline: activity.thumbnailTrack, contentRevision: activity.contentRevision, contentSelectedRevision: activity.contentSelectedRevision } : undefined} /> : undefined}
+          thumbnail={activity.thumbnailTrack ? { polyline: activity.thumbnailTrack, segmentEffortCount: activity.segmentEffortCount, contentRevision: activity.contentRevision, contentSelectedRevision: activity.contentSelectedRevision } : undefined} /> : undefined}
       />}
       </div>
 

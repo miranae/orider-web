@@ -325,6 +325,8 @@ for (const width of [320,393,768,1440]) test(`load focus ${width}px never reflow
  expect(await last.boundingBox()).toEqual(before.last);
  await button.click(); await page.getByRole("button",{name:"닫기",exact:true}).click();
  await expect(page.getByRole("tooltip")).toHaveCount(0);
- await expect(page.getByTestId("load-quality")).toContainText("추정 또는 혼합 부하 포함");
- await expect(page.getByTestId("load-quality")).toContainText("부하가 잡힌 날 300일");
+ // 부하 품질은 「일부 추정」 칩과 확인 버튼만 — 규칙 설명·채운 요건은 두지 않는다(#2031).
+ await expect(page.getByTestId("load-quality")).toContainText("일부 추정");
+ await expect(page.getByTestId("load-quality")).not.toContainText("부하가 잡힌 날 300일");
+ await expect(page.getByTestId("load-quality-review")).toBeVisible();
 });

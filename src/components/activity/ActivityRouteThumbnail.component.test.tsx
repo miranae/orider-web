@@ -8,6 +8,7 @@ import {
 import PublicActivityRouteThumbnail, { CanonicalActivityRouteThumbnail as ActivityRouteThumbnail } from "./ActivityRouteThumbnail";
 import type { PublicActivityMap } from "../../services/publicActivityMaps";
 import { resetRuntimeConfigForTests } from "../../services/runtimeConfig";
+import type { Map as MapboxMap } from "mapbox-gl";
 
 const thumbnailAnalytics = vi.hoisted(() => ({ track: vi.fn() }));
 vi.mock("../../services/analytics", async importOriginal => ({
@@ -15,12 +16,15 @@ vi.mock("../../services/analytics", async importOriginal => ({
 }));
 
 const liveMaps = vi.hoisted(() => ({ maps: {} as Record<string, PublicActivityMap | null>, failed: false }));
-vi.mock("../../hooks/usePublicActivityMaps", () => ({ usePublicActivityMaps: () => liveMaps }));
+const mapSubscription = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/usePublicActivityMaps", () => ({ usePublicActivityMaps: (ids: string[], enabled: boolean) => { mapSubscription(ids, enabled); return liveMaps; } }));
 
 const routeMapControl = vi.hoisted(() => ({
   delayNextCapture: false,
   delayedOnLoad: null as (() => void) | null,
   liveCanvas: false,
+  liveFallback: false,
+  projectionForCapture: false,
   liveMounts: 0,
   parts: undefined as [number, number][][] | undefined,
 }));
@@ -30,10 +34,12 @@ vi.mock("../RouteMap", async () => {
   return {
     default: function RouteMapMock({
       onLoad,
+      onFallback,
       pixelRatio,
       routeParts,
     }: {
-      onLoad?: () => void;
+      onLoad?: (map?: MapboxMap) => void;
+      onFallback?: () => void;
       pixelRatio?: number;
       routeParts?: [number, number][][];
     }) {
@@ -48,9 +54,25 @@ vi.mock("../RouteMap", async () => {
           canvas.width = parseFloat(viewport.style.width) * pixelRatio;
           canvas.height = parseFloat(viewport.style.height) * pixelRatio;
         }
+        if (canvas && routeMapControl.projectionForCapture) {
+          Object.defineProperties(canvas, {
+            clientWidth: { value: canvas.width / (pixelRatio ?? 1), configurable: true },
+            clientHeight: { value: canvas.height / (pixelRatio ?? 1), configurable: true },
+          });
+        }
+        const map = routeMapControl.projectionForCapture ? {
+          getProjection: () => ({ name: "mercator" }),
+          getPitch: () => 0,
+          getBearing: () => 0,
+          unproject: ([x, y]: [number, number]) => ({
+            lng: 126.97 + x * 0.00002,
+            lat: 37.57 - y * 0.00002,
+          }),
+        } as unknown as MapboxMap : undefined;
         if (!preserveDrawingBuffer) {
           routeMapControl.liveMounts += 1;
-          if (routeMapControl.liveCanvas) onLoad?.();
+          if (routeMapControl.liveFallback) onFallback?.();
+          else if (routeMapControl.liveCanvas) onLoad?.(map);
           return;
         }
         if (routeMapControl.delayNextCapture) {
@@ -58,11 +80,11 @@ vi.mock("../RouteMap", async () => {
           routeMapControl.delayedOnLoad = onLoad ?? null;
           return;
         }
-        onLoad?.();
-      }, [onLoad, preserveDrawingBuffer]);
+        onLoad?.(map);
+      }, [onFallback, onLoad, pixelRatio, preserveDrawingBuffer]);
       return preserveDrawingBuffer
         ? <canvas ref={canvasRef} data-testid="capture-map" />
-        : <div data-testid="route-map">{routeMapControl.liveCanvas && <canvas data-testid="live-canvas" />}</div>;
+        : <div data-testid="route-map">{routeMapControl.liveCanvas && <canvas ref={canvasRef} data-testid="live-canvas" />}</div>;
     },
   };
 });
@@ -108,8 +130,56 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     routeMapControl.delayNextCapture = false;
     routeMapControl.delayedOnLoad = null;
     routeMapControl.liveCanvas = false;
+    routeMapControl.liveFallback = false;
+    routeMapControl.projectionForCapture = false;
     routeMapControl.liveMounts = 0;
     routeMapControl.parts = undefined;
+  });
+
+  it("settles a segmented preview when the live map falls back without telemetry", async () => {
+    routeMapControl.liveFallback = true;
+    const onSettled = vi.fn();
+    const part = encodePolyline([[37.56, 126.97], [37.57, 126.98]]);
+    renderWithProviders(<ActivityRouteThumbnail {...baseProps} polyline="" encodedPolylineParts={[part]}
+      allowCapture={false} onSettled={onSettled} />, { authenticated: true, user: { uid: baseProps.userId } });
+    await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+    expect(thumbnailInvocations()).toHaveLength(0);
+  });
+
+  it("waits for the decorated split preview to load before notifying the host", async () => {
+    routeMapControl.liveCanvas = true;
+    routeMapControl.projectionForCapture = true;
+    const activityId = "segmented-medal-readiness";
+    const onSettled = vi.fn();
+    let finishMedalRead: () => void = () => { throw new Error("medal read did not start"); };
+    const request = vi.fn(() => new Promise(resolve => {
+      finishMedalRead = () => resolve({ data: { activityId, state: "available", mapMedals: [] } });
+    }));
+    setCallableImplementation("getActivityPublicStreams", request);
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      drawImage: vi.fn(),
+    } as unknown as CanvasRenderingContext2D);
+    const objectUrl = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:segmented-medal-readiness");
+    const toBlob = vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(callback => {
+      callback(new Blob(["preview"], { type: "image/webp" }));
+    });
+    const part = encodePolyline([[37.5665, 126.978], [37.567, 126.979]]);
+    try {
+      const view = renderWithProviders(<ActivityRouteThumbnail {...baseProps} activityId={activityId} polyline=""
+        encodedPolylineParts={[part]} segmentEffortCount={1} allowCapture={false} onSettled={onSettled} />,
+        { authenticated: true, user: { uid: baseProps.userId } });
+      await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+      expect(onSettled).not.toHaveBeenCalled();
+      await act(async () => finishMedalRead());
+      const image = await view.findByRole("img");
+      expect(onSettled).not.toHaveBeenCalled();
+      fireEvent.load(image);
+      await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+    } finally {
+      canvas.mockRestore();
+      objectUrl.mockRestore();
+      toBlob.mockRestore();
+    }
   });
 
   it("renders transferred track pieces independently and never publishes a joined canonical image", async () => {
@@ -181,6 +251,47 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     expect(onSettled).not.toHaveBeenCalled();
     await act(async () => complete?.());
     await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+  });
+
+  it("draws the authorized medal into the image before publishing the canonical thumbnail", async () => {
+    routeMapControl.projectionForCapture = true;
+    installSuccessfulCoordinator();
+    const fillText = vi.fn();
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      drawImage: vi.fn(), beginPath: vi.fn(), arc: vi.fn(), fill: vi.fn(), stroke: vi.fn(), fillText,
+    } as unknown as CanvasRenderingContext2D);
+    setCallableImplementation("getActivityPublicStreams", () => ({ data: {
+      activityId: baseProps.activityId, state: "available", mapMedals: [{ id: "effort", segmentId: "published-segment", kind: "pr", rank: 2 }],
+    } }));
+    setCallableImplementation("getPublicSegmentMetadata", () => ({ data: { items: [
+      { id: "published-segment", status: "active", startLatlng: [37.56675, 126.9785] },
+    ] } }));
+    try {
+      renderWithProviders(<ActivityRouteThumbnail {...baseProps} contentRevision={1} contentSelectedRevision={1} captureOnly segmentEffortCount={3} />,
+        { authenticated: true, user: { uid: baseProps.userId } });
+      await waitFor(() => expect(thumbnailInvocations()).toHaveLength(2));
+      expect(fillText.mock.calls[0]?.[0]).toBe("2");
+      expect(fillText.mock.calls[0]?.[1]).toBeGreaterThan(0);
+      expect(fillText.mock.calls[0]?.[2]).toBeGreaterThan(0);
+      expect(mockCallableInvocations).toEqual(expect.arrayContaining([
+        expect.objectContaining({ name: "getPublicSegmentMetadata", data: { ids: ["published-segment"], publicOnly: true } }),
+        expect.objectContaining({ name: "finalizeActivityMapThumbnailUpload", data: expect.objectContaining({ mapProjection: expect.stringMatching(/;medals$/) }) }),
+      ]));
+    } finally {
+      canvas.mockRestore();
+    }
+  });
+
+  it("does not publish a thumbnail when segment medals cannot be loaded", async () => {
+    routeMapControl.projectionForCapture = true;
+    installSuccessfulCoordinator();
+    setCallableImplementation("getActivityPublicStreams", () => { throw new Error("temporary stream failure"); });
+    const onSettled = vi.fn();
+    renderWithProviders(<ActivityRouteThumbnail {...baseProps} contentRevision={1} contentSelectedRevision={1}
+      captureOnly segmentEffortCount={1} onSettled={onSettled} />, { authenticated: true, user: { uid: baseProps.userId } });
+    await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+    expect(mockCallableInvocations.some(({ name }) => name === "getActivityPublicStreams")).toBe(true);
+    expect(thumbnailInvocations()).toHaveLength(0);
   });
 
   it("records a visible live map while background capture is still pending", async () => {
@@ -670,6 +781,23 @@ describe("ActivityRouteThumbnail session route snapshot", () => {
     const changed = renderWithProviders(<ActivityRouteThumbnail {...props} polyline="37.5,126.9;37.6,127.0" />);
     await waitFor(() => expect(routeMapControl.liveMounts).toBe(2));
     changed.unmount();
+  });
+
+  it("releases the public map subscription when a previously visible card leaves the viewport", () => {
+    let observeVisibility!: (entries: { isIntersecting: boolean }[]) => void;
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(callback: typeof observeVisibility) { observeVisibility = callback; }
+      observe() {}
+      disconnect() {}
+    });
+    try {
+      renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} />);
+      expect(mapSubscription).toHaveBeenLastCalledWith([baseProps.activityId], false);
+      act(() => observeVisibility([{ isIntersecting: true }]));
+      expect(mapSubscription).toHaveBeenLastCalledWith([baseProps.activityId], true);
+      act(() => observeVisibility([{ isIntersecting: false }]));
+      expect(mapSubscription).toHaveBeenLastCalledWith([baseProps.activityId], false);
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it("keeps the Mapbox map unmounted while the card is off screen", async () => {

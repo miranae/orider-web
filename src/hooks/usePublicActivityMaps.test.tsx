@@ -105,7 +105,7 @@ it("shares one connection across visible cards and refreshes only the changed ac
     m.load.mockClear();
     act(() => socket.onmessage(frame("a")));
     await waitFor(() => expect(m.load).toHaveBeenCalledTimes(1));
-    expect(m.load).toHaveBeenCalledWith(m.services, "a");
+    expect(m.load).toHaveBeenCalledWith(m.services, "a", expect.any(AbortSignal));
     expect(second.result.current.maps.b).toBeDefined();
   } finally { first.unmount(); second.unmount(); }
 });
@@ -131,7 +131,7 @@ it("clears a Firestore-loaded map and rechecks access when the first World frame
     act(() => socket.onmessage({ data: JSON.stringify({ v: 1, type: "activity_map_signal", deniedActivityIds: ["a"] }) }));
     expect(view.result.current.maps.a).toBeUndefined();
     await waitFor(() => expect(view.result.current.maps).toEqual({ a: null }));
-    expect(m.load).toHaveBeenCalledWith(m.services, "a");
+    expect(m.load).toHaveBeenCalledWith(m.services, "a", expect.any(AbortSignal));
   } finally { view.unmount(); }
 });
 it("loads once every signal has a baseline and never polls", async () => {

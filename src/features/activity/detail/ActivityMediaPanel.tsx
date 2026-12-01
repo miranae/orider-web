@@ -7,11 +7,12 @@ import type { TFunction } from "i18next";
 import type { Activity, ActivityStreams } from "@shared/types";
 import RouteMap from "../../../components/RouteMap";
 import type { SegmentMedalLayer } from "./useSegmentMapMedals";
+import { pinMedalsToDisplayedRoute } from "./segmentMapPlacements";
 import { Button, Card, MapResizeControls, Stack, Text } from "../../../theme/components";
 import { formatDuration, type SegmentEffortData, type SportCategory } from "./activityDetailUtils";
 import type { UploadedPhoto } from "./activityDisplay";
 import { isIndoorActivity } from "../../../utils/indoorActivity";
-import { isRoutePosition } from "../../../utils/routeGeometry";
+import { isRoutePosition, routeTrackSlots } from "../../../utils/routeGeometry";
 
 type StreamPhoto = {
   id: string | number;
@@ -37,7 +38,7 @@ type ActivityMediaPanelProps = {
   selectedSegmentRange?: { startIndex: number; endIndex: number; requestId?: number } | null;
   photos: StreamPhoto[];
   uploadedPhotos: UploadedPhoto[];
-  /** 구간 성과 메달. 공개 경로처럼 원본 표본 번호를 쓸 수 없는 지도에는 그리지 않는다. */
+  /** 구간 성과 메달. 방문자에게는 현재 표시되는 경로 위의 위치만 그린다. */
   medalLayer?: SegmentMedalLayer;
   requestMedalStreams?: () => void;
   openMapRequest?: number;
@@ -107,6 +108,10 @@ export function ActivityMediaPanel({
   }, [hasTrack, mapExpanded, requestMedalStreams]);
 
   if (hasTrack || publicRouteParts?.length || activity.mapImageUrl) {
+    const medals = medalLayer?.medals;
+    const displayedMedals = !allowOwnerPreview && medals?.length
+      ? pinMedalsToDisplayedRoute(medals, publicRouteParts ?? [routeTrackSlots(activity.thumbnailTrack)])
+      : medals;
     return (
       <div className="activity-detail-route-frame" data-map-expanded={mapExpanded}>
         <div id={mapId} ref={mapFrame} className="activity-detail-resizable-map">
@@ -134,7 +139,7 @@ export function ActivityMediaPanel({
                 .filter((p) => p.location)
                 .map((p) => ({ id: `upload-${p.id}`, url: p.url, nativePhoto: p.nativePhoto, location: p.location!, caption: null as string | null })),
             ]}
-            medals={publicRouteParts || independentRoute ? undefined : medalLayer?.medals}
+            medals={displayedMedals}
             selectedMedalId={medalLayer?.selectedMedalId}
             onMedalSelect={medalLayer?.onMedalSelect}
             flyToRange={mapRange}

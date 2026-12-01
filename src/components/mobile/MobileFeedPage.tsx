@@ -116,7 +116,7 @@ export function MobileRouteThumbnail({ activity, priority = false, content }: { 
   const squareMap = hasMap && (photos.length === 1 || photos.length === 4);
   if (!hasMap && photoCount === 0) return null;
   const map = hasMap && <div className="mobile-feed-map">
-    <ActivityRouteThumbnail activityId={activity.id} userId={activity.userId} polyline={activity.thumbnailTrack}
+    <ActivityRouteThumbnail activityId={activity.id} segmentEffortCount={activity.segmentEffortCount} userId={activity.userId} polyline={activity.thumbnailTrack}
       mapImageUrl={activity.mapImageUrl} visibility={activity.visibility} contentRevision={activity.contentRevision}
       contentSelectedRevision={activity.contentSelectedRevision} priority={priority} layout="mobile" mobileFullBleed={false}
       shape={squareMap ? "square" : "wide"} />

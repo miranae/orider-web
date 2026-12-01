@@ -332,7 +332,7 @@ export function RouteMapFallback({
             }, services, viewer, isCurrent() ? "" : "superseded", isCurrent);
           }}
         />
-        {frame && placedMedals.length > 0 && <svg viewBox={`0 0 ${MAP_THUMBNAIL_PREVIEW_WIDTH} ${MAP_THUMBNAIL_PREVIEW_HEIGHT}`}
+        {frame && !frame.medalsBaked && placedMedals.length > 0 && <svg viewBox={`0 0 ${MAP_THUMBNAIL_PREVIEW_WIDTH} ${MAP_THUMBNAIL_PREVIEW_HEIGHT}`}
           className="absolute inset-0 h-full w-full" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
           {medalGlyphs}
         </svg>}
