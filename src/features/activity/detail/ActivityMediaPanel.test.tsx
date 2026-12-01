@@ -109,6 +109,17 @@ describe("ActivityMediaPanel no-map state", () => {
     expect(mapProps.mock.lastCall?.[0]).toMatchObject({ previewOnly: false, latlng: streams.latlng });
   });
 
+  it("opens the map for an explicit location action without opening it for ordinary chart highlights", () => {
+    const activity = createMockActivity();
+    const props = { activity, streams: null, sport: "ride" as const, hasTrack: true, summary: activity.summary,
+      markerPosition: null, hoveredSegment: null, photos: [], uploadedPhotos: [], flyToPosition: null,
+      selectedRunRange: { startIndex: 1, endIndex: 3 }, t: i18n.getFixedT("en", "activity") as TFunction<"activity"> };
+    const view = render(<ActivityMediaPanel {...props} />);
+    expect(mapProps.mock.lastCall?.[0].previewOnly).toBe(true);
+    view.rerender(<ActivityMediaPanel {...props} openMapRequest={1} />);
+    expect(mapProps.mock.lastCall?.[0].previewOnly).toBe(false);
+  });
+
   it("looks up route coordinates when opening an image-only preview", async () => {
     const onLoad = vi.fn();
     const activity = createMockActivity({ thumbnailTrack: "", mapImageUrl: "https://example.test/route.webp" });

@@ -103,6 +103,34 @@ describe("RouteMap", () => {
     expect(screen.getByRole("img", { name: "Saved route" })).toBeVisible();
   });
 
+  it("projects preview medals onto the static route without mounting Mapbox", () => {
+    const props = { latlng: [[37, 127], [37.01, 127.02]] as [number, number][], fallbackImageUrl: "https://example.test/map.webp", fallbackImageAlt: "Saved route" };
+    const medals = [
+      { id: "gold", position: props.latlng[0]!, label: "First effort", mark: "1", tone: "gold" as const },
+      { id: "overlap", position: props.latlng[0]!, label: "Overlapping effort", mark: "2", tone: "silver" as const },
+      { id: "far", position: props.latlng[1]!, label: "Separate effort", mark: "K", tone: "kom" as const },
+    ];
+    const view = renderWithProviders(<RouteMap {...props} previewOnly />);
+    expect(screen.getByRole("img", { name: "Saved route" })).toBeVisible();
+    view.rerender(<RouteMap {...props} previewOnly medals={medals} />);
+    expect(Array.from(view.container.querySelectorAll("[data-route-preview-medal]"), node => node.getAttribute("data-route-preview-medal"))).toEqual(["gold", "far"]);
+    expect(screen.queryByTestId("mock-map")).not.toBeInTheDocument();
+  });
+
+  it("keeps the saved image and projects a medal in the image's calibrated frame", () => {
+    const image = "https://example.test/map.webp#orider-map-v1=0.49,0.49,0.02,0.02";
+    const latlng: [number, number][] = [[0, -1], [0, 1]];
+    const { container } = renderWithProviders(<RouteMap latlng={latlng} fallbackImageUrl={image} fallbackImageAlt="Saved route" previewOnly
+      medals={[{ id: "center", position: [0, 0], label: "Center effort", mark: "1", tone: "gold" }]} />);
+    expect(screen.getByRole("img", { name: "Saved route" })).toHaveClass("object-contain");
+    const marker = container.querySelector('[data-route-preview-medal="center"]');
+    const [x, y] = marker?.getAttribute("transform")?.slice(10, -1).split(" ").map(Number) ?? [];
+    expect(x).toBeCloseTo(160);
+    expect(y).toBeCloseTo(57.125);
+    expect(marker?.closest("svg")).toHaveAttribute("preserveAspectRatio", "xMidYMid meet");
+    expect(screen.queryByTestId("mock-map")).not.toBeInTheDocument();
+  });
+
   it("draws a local preview after a saved image fails without mounting the map", () => {
     const latlng: [number, number][] = [[37, 127], [37.01, 127.02]];
     const { container } = renderWithProviders(<RouteMap latlng={latlng} previewOnly fallbackImageUrl="https://example.test/map.webp" fallbackImageAlt="Saved route" />);

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 import type AnalysisTab from "../components/AnalysisTab";
@@ -139,15 +139,38 @@ describe("ActivityPage server summary presentation", () => {
     expect(screen.getByRole("tab", { name: "개요" })).toHaveAttribute("aria-selected", "true");
   });
 
-  it.each([true, false])("loads overview medal streams after opening the map only for the owner (%s)", isOwner => {
+  it.each([true, false])("loads overview medal streams on first map visibility only for the owner (%s)", isOwner => {
     mocks.model!.activity!.thumbnailTrack = "preview-route";
     mocks.model!.activity!.segmentEffortCount = 418;
     mocks.model!.isActivityOwner = isOwner;
     mocks.model!.activity!.userId = isOwner ? "test-uid" : "another-rider";
-    renderWithProviders(<ActivityPage />, { authenticated: true });
-    expect(mocks.requestStreams).not.toHaveBeenCalled();
-    fireEvent.click(screen.getAllByRole("button", { name: "지도 크게 보기" })[0]!);
-    expect(mocks.requestStreams).toHaveBeenCalledTimes(isOwner ? 1 : 0);
+    let reportVisibility: ((isIntersecting: boolean) => void) | undefined;
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(private callback: IntersectionObserverCallback) {}
+      observe(target: Element) {
+        if (target.matches(".activity-detail-resizable-map")) {
+          reportVisibility = isIntersecting => this.callback([{ target, isIntersecting } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+        }
+      }
+      disconnect() {}
+      unobserve() {}
+    });
+    try {
+      renderWithProviders(<ActivityPage />, { authenticated: true });
+      expect(mocks.requestStreams).not.toHaveBeenCalled();
+      if (isOwner) {
+        expect(reportVisibility).toBeDefined();
+        act(() => reportVisibility?.(false));
+        expect(mocks.requestStreams).not.toHaveBeenCalled();
+        act(() => reportVisibility?.(true));
+        act(() => reportVisibility?.(true));
+        expect(mocks.requestStreams).toHaveBeenCalledOnce();
+      } else {
+        expect(reportVisibility).toBeUndefined();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("renders analysis with no downloaded streams or stream projection", () => {

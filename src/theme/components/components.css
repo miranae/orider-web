@@ -764,10 +764,13 @@ select.ds-select--filter[aria-invalid="true"] { border-color: var(--color-error)
 .ds-map-control-button svg { width: var(--space-5); height: var(--space-5); flex-shrink: 0; }
 .ds-map-control-button.ds-btn--icon-only svg { width: var(--space-5); height: var(--space-5); }
 .ds-map-medal { display: grid; place-items: center; width: var(--dim-button-height); height: var(--dim-button-height); padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
-.ds-map-medal > span { display: grid; place-items: center; width: var(--space-6); height: var(--space-6); border-radius: 50%; background: var(--lime); color: var(--bg-0); box-shadow: 0 0 0 1px rgb(255 255 255 / 85%); opacity: .8; font-size: var(--fs-xs); font-weight: 700; }
-.ds-map-medal[data-tone="gold"] > span { background: #facc15; color: #713f12; }
-.ds-map-medal[data-tone="silver"] > span { background: #cbd5e1; color: #0f172a; }
-.ds-map-medal[data-tone="bronze"] > span { background: var(--amber); }
+.ds-map-medal, .ds-map-medal-preview { --medal-background: var(--lime); --medal-foreground: var(--bg-0); }
+.ds-map-medal > span { display: grid; place-items: center; width: var(--space-6); height: var(--space-6); border-radius: 50%; background: var(--medal-background); color: var(--medal-foreground); box-shadow: 0 0 0 1px rgb(255 255 255 / 85%); opacity: .8; font-size: var(--fs-xs); font-weight: 700; }
+.ds-map-medal[data-tone="gold"], .ds-map-medal-preview[data-tone="gold"] { --medal-background: #facc15; --medal-foreground: #713f12; }
+.ds-map-medal[data-tone="silver"], .ds-map-medal-preview[data-tone="silver"] { --medal-background: #cbd5e1; --medal-foreground: #0f172a; }
+.ds-map-medal[data-tone="bronze"], .ds-map-medal-preview[data-tone="bronze"] { --medal-background: var(--amber); }
+.ds-map-medal-preview circle { fill: var(--medal-background); stroke: white; opacity: .9; }
+.ds-map-medal-preview text { fill: var(--medal-foreground); font-size: var(--fs-xs); font-weight: 700; }
 .ds-map-medal:hover > span, .ds-map-medal[aria-pressed="true"] > span { opacity: 1; }
 .ds-map-medal:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .ds-map-medal:active > span { transform: scale(.92); }

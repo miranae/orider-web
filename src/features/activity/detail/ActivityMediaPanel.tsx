@@ -2,7 +2,7 @@ import { activityIndependentRoute } from "./activityIndependentRoute";
 import { importedObservations } from "./importedActivityObservations";
 import NativeOwnerRoutePreview from "./NativeOwnerRoutePreview";
 import { observedRouteAvailable } from "../../../services/activityRouteEvidence";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { TFunction } from "i18next";
 import type { Activity, ActivityStreams } from "@shared/types";
 import RouteMap from "../../../components/RouteMap";
@@ -41,6 +41,7 @@ type ActivityMediaPanelProps = {
   /** 구간 성과 메달. 공개 경로처럼 원본 표본 번호를 쓸 수 없는 지도에는 그리지 않는다. */
   medalLayer?: SegmentMedalLayer;
   requestMedalStreams?: () => void;
+  openMapRequest?: number;
   flyToPosition: [number, number] | null;
   t: TFunction<"activity">;
   /** 주인 전용 버튼. 지도가 있으면 왼쪽 아래 모서리("overlay"), 지도가 없으면 안내 아래("inline")에 둔다. */
@@ -67,6 +68,7 @@ export function ActivityMediaPanel({
   uploadedPhotos,
   medalLayer,
   requestMedalStreams,
+  openMapRequest = 0,
   flyToPosition,
   t,
   mapOverlay,
@@ -74,23 +76,44 @@ export function ActivityMediaPanel({
 }: ActivityMediaPanelProps) {
   const [mapExpanded, setMapExpanded] = useState(false);
   const mapId = useId();
+  const mapFrame = useRef<HTMLDivElement>(null);
+  const handledOpen = useRef(0);
+  const requestedMedalStreams = useRef<typeof requestMedalStreams>(undefined);
   const independentRoute = !streams?.latlng?.length ? activityIndependentRoute(streams) : null;
   const mapRange = publicRouteParts || independentRoute ? undefined : selectedSegmentRange;
   const mapPosition = independentRoute || mapRange ? undefined : flyToPosition;
   const { startIndex, endIndex, requestId } = mapRange ?? {};
   useEffect(() => {
-    if (isRoutePosition(mapPosition) || (startIndex !== undefined && endIndex !== undefined)) setMapExpanded(true);
-  }, [mapPosition, startIndex, endIndex, requestId]);
+    const explicitOpen = openMapRequest > 0 && handledOpen.current !== openMapRequest;
+    handledOpen.current = openMapRequest;
+    if (explicitOpen || isRoutePosition(mapPosition) || (startIndex !== undefined && endIndex !== undefined)) setMapExpanded(true);
+  }, [mapPosition, startIndex, endIndex, requestId, openMapRequest]);
   useEffect(() => {
-    if (mapExpanded) requestMedalStreams?.();
-  }, [mapExpanded, requestMedalStreams]);
+    const frame = mapFrame.current;
+    if (!requestMedalStreams || requestedMedalStreams.current === requestMedalStreams) return;
+    const load = () => {
+      requestedMedalStreams.current = requestMedalStreams;
+      requestMedalStreams();
+    };
+    if (mapExpanded) { load(); return; }
+    if (!frame || typeof IntersectionObserver === "undefined") return;
+    let active = true;
+    const observer = new IntersectionObserver(entries => {
+      if (!active || !entries.some(entry => entry.isIntersecting)) return;
+      active = false;
+      observer.disconnect();
+      load();
+    });
+    observer.observe(frame);
+    return () => { active = false; observer.disconnect(); };
+  }, [hasTrack, mapExpanded, requestMedalStreams]);
 
   // Start the interactive map with the resolved route so its camera is only initialized once.
   const previewOnly = !mapExpanded || (!streams && (loadingStreams || requestMedalStreams !== undefined));
   if (hasTrack || publicRouteParts?.length || activity.mapImageUrl) {
     return (
       <div className="activity-detail-route-frame" data-map-expanded={mapExpanded}>
-        <div id={mapId} className="activity-detail-resizable-map">
+        <div id={mapId} ref={mapFrame} className="activity-detail-resizable-map">
           <RouteMap
             routeParts={publicRouteParts}
             polyline={publicRouteParts ? undefined : activity.thumbnailTrack}

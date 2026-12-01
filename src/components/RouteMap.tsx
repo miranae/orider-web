@@ -7,7 +7,8 @@ import { useTranslation } from "react-i18next";
 import Map, { Source, Layer, Marker, Popup, useMap } from "react-map-gl/mapbox";
 import { ImageOff, LocateFixed, Minus, Plus } from "lucide-react";
 import { Button, MapNavigation, MapControlButton, MapMedalButton, MAP_MEDAL_TOUCH_SIZE, type MapMedalTone } from "../theme/components";
-import type { LngLatBoundsLike } from "mapbox-gl";
+import type { LngLatBoundsLike, Map as MapboxMap } from "mapbox-gl";
+import { MAP_THUMBNAIL_PREVIEW_HEIGHT, MAP_THUMBNAIL_PREVIEW_WIDTH, projectThumbnailMarker, thumbnailProjectionFromUrl } from "../utils/mapThumbnailProjection";
 // 컨트롤/팝업 스타일. 메인 entry 가 아닌 RouteMap chunk 와 함께 로드 (홈 진입 시 1.6MB 절약).
 import "mapbox-gl/dist/mapbox-gl.css";
 import { logClientError } from "../services/errorLogger";
@@ -100,7 +101,8 @@ interface RouteMapProps {
   /** Range indices refer to raw samples even while the measured stream is unavailable. */
   rangeUsesRawSamples?: boolean;
   flyToPosition?: [number, number] | null;
-  onLoad?: () => void;
+  onLoad?: (map?: MapboxMap) => void;
+  captureMercator?: boolean;
   onFallback?: () => void;
   /** 피드에서 배경 타일이 준비되기 전 보여줄 플레이스홀더 */
   loadingPlaceholder?: ReactNode;
@@ -232,6 +234,7 @@ export function RouteMapFallback({
   title,
   description,
   intentionalPreview = false,
+  previewMedals,
 }: {
   positions: RouteSlot[];
   segmentStarts?: number[];
@@ -245,6 +248,7 @@ export function RouteMapFallback({
   title: string;
   description: string;
   intentionalPreview?: boolean;
+  previewMedals?: readonly RouteMapMedal[];
 }) {
   const { t } = useTranslation("common");
   const containerClass = `${height} ${rounded ? "rounded-[var(--r-lg)]" : ""} overflow-hidden`;
@@ -270,10 +274,11 @@ export function RouteMapFallback({
       : Array.from({ length: 256 }, (_, index) => valid[Math.round(index * (valid.length - 1) / 255)]!);
     return { valid, preview };
   }, [positions, pointsOnly]);
-  const { path, points, selectionPath, selectionPoints = [] } = useMemo(() => {
+  const { path, points, selectionPath, selectionPoints = [], markerPixels } = useMemo(() => {
     const range = startIndex != null && endIndex != null ? { startIndex, endIndex } : undefined;
     const target = selectedLatitude != null && selectedLongitude != null ? [selectedLatitude, selectedLongitude] as [number, number] : undefined;
-    if (!sample) return buildStaticRouteGeometry(positions, segmentStarts, { pointsOnly, range, selectedPosition: target });
+    const markers = previewMedals?.map(medal => medal.position);
+    if (!sample) return buildStaticRouteGeometry(positions, segmentStarts, { pointsOnly, range, selectedPosition: target, markers });
     const boundaries: number[] = [];
     if (range) {
       const min = Math.min(range.startIndex, range.endIndex), max = Math.max(range.startIndex, range.endIndex);
@@ -287,19 +292,31 @@ export function RouteMapFallback({
     const reverseEnd = range ? [...indices].reverse().findIndex(index => index <= Math.max(range.startIndex, range.endIndex)) : -1;
     const to = reverseEnd >= 0 ? indices.length - 1 - reverseEnd : -1;
     return buildStaticRouteGeometry(indices.map(index => positions[index]!), [], {
-      pointsOnly: true, range: from >= 0 && to >= from ? { startIndex: from, endIndex: to } : undefined, selectedPosition: target,
+      pointsOnly: true, range: from >= 0 && to >= from ? { startIndex: from, endIndex: to } : undefined, selectedPosition: target, markers,
     });
-  }, [positions, segmentStarts, pointsOnly, startIndex, endIndex, selectedLatitude, selectedLongitude, sample]);
+  }, [positions, segmentStarts, pointsOnly, startIndex, endIndex, selectedLatitude, selectedLongitude, sample, previewMedals]);
   const hasSelection = Boolean(selectionPath || selectionPoints.length);
+  const frame = previewMedals?.length && failedImage !== currentScope && !hasSelection ? thumbnailProjectionFromUrl(imageUrl) : null;
+  const placedMedals = visibleSegmentMedals(previewMedals?.flatMap((medal, index) => {
+    const pixel = frame ? projectThumbnailMarker(frame, medal.position) : markerPixels?.[index];
+    if (!pixel) return [];
+    const [x, y] = pixel;
+    const height = frame ? MAP_THUMBNAIL_PREVIEW_HEIGHT : 160;
+    return x >= 10 && x <= 310 && y >= 10 && y <= height - 10 ? [{ medal: { ...medal, x, y }, x, y }] : [];
+  }) ?? [], 20);
+  const medalGlyphs = placedMedals.map(medal => <g key={medal.id} data-route-preview-medal={medal.id} data-tone={medal.tone}
+    className="ds-map-medal-preview" transform={`translate(${medal.x} ${medal.y})`}>
+    <title>{medal.label}</title><circle r="9" /><text textAnchor="middle" dominantBaseline="central">{medal.mark}</text>
+  </g>);
   // An image without recorded coordinates has no projection for a photo pin.
-  if (imageUrl && failedImage !== currentScope && (!hasSelection || (!path && points.length === 0))) {
+  if (imageUrl && failedImage !== currentScope && (frame || placedMedals.length === 0) && (!hasSelection || (!path && points.length === 0))) {
     return (
-      <div className={containerClass} style={{ background: "var(--bg-1)" }}>
+      <div className={`${containerClass} relative`} style={{ background: "var(--bg-1)" }}>
         <img
           key={currentScope.generation}
           src={imageUrl}
           alt={imageAlt}
-          className="h-full w-full object-cover"
+          className={`h-full w-full ${intentionalPreview ? "object-contain" : "object-cover"}`}
           loading="lazy"
           onError={() => {
             const isCurrent = () => mounted.current && scope.current === currentScope && services.auth?.currentUser === viewer
@@ -312,6 +329,10 @@ export function RouteMapFallback({
             }, services, viewer, isCurrent() ? "" : "superseded", isCurrent);
           }}
         />
+        {frame && placedMedals.length > 0 && <svg viewBox={`0 0 ${MAP_THUMBNAIL_PREVIEW_WIDTH} ${MAP_THUMBNAIL_PREVIEW_HEIGHT}`}
+          className="absolute inset-0 h-full w-full" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
+          {medalGlyphs}
+        </svg>}
       </div>
     );
   }
@@ -334,6 +355,7 @@ export function RouteMapFallback({
           {path && <path d={path} fill="none" stroke={hasSelection ? "var(--ink-3)" : "var(--lime)"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
           {selectionPath && <path data-route-static-selection d={selectionPath} fill="none" stroke="var(--lime)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />}
           {selectionPoints.map(([x,y], index) => <circle data-route-static-selection key={index} cx={x} cy={y} r="6" fill="var(--lime)" stroke="var(--ink-0)" strokeWidth="2" />)}
+          {!frame && medalGlyphs}
         </svg>
       )}
       {(!intentionalPreview || (!path && points.length === 0)) && <div
@@ -511,6 +533,7 @@ export default function RouteMap({
   rangeUsesRawSamples = false,
   flyToPosition,
   onLoad,
+  captureMercator,
   onFallback,
   loadingPlaceholder,
   preserveDrawingBuffer,
@@ -755,7 +778,7 @@ export default function RouteMap({
       return <RouteMapFallback positions={routePositions} highlightRange={streamFallback ? undefined : highlightRange ?? flyToRange ?? undefined} selectedPosition={fallbackSelectedPosition} pointsOnly={!drawable} imageUrl={fallbackImageUrl}
         imageAlt={fallbackImageAlt ?? t("map.routeImageAlt")}
         height={fallbackHeight ?? height} rounded={rounded}
-        title={t("map.unavailableTitle")} description={t("map.unavailableDescription")} />;
+        title={t("map.unavailableTitle")} description={t("map.unavailableDescription")} intentionalPreview={previewOnly || previewWhileLoading} />;
     }
     return (
       <div className={`${height} ${rounded ? "rounded-[var(--r-lg)]" : ""} flex items-center justify-center text-[length:var(--fs-sm)]`} style={{ background: "var(--bg-1)", color: "var(--ink-3)" }}>
@@ -777,6 +800,7 @@ export default function RouteMap({
       title={t("map.unavailableTitle")}
       description={t("map.unavailableDescription")}
       intentionalPreview={intentionalPreview}
+      previewMedals={intentionalPreview ? medals : undefined}
     />
   );
 
@@ -792,12 +816,13 @@ export default function RouteMap({
         <Map
           mapboxAccessToken={mapboxToken}
           mapStyle={MAP_STYLE}
+          projection={captureMercator ? "mercator" : undefined}
           preserveDrawingBuffer={preserveDrawingBuffer}
           initialViewState={{ bounds, fitBoundsOptions: routeFitOptions(bounds, fitPadding) }}
           onLoad={(e) => {
             applyKoreaCyclingStyle(e.target);
             if (pixelRatio) resizeMapAtPixelRatio(e.target, pixelRatio);
-            if (onLoad) { e.target.once("idle", onLoad); }
+            if (onLoad) { e.target.once("idle", () => onLoad(e.target)); }
           }}
           onIdle={loadingPlaceholder || previewWhileLoading ? () => { if (readinessRef.current === readiness) setReadyFor(readiness); } : undefined}
           onError={handleMapError}
