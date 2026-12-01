@@ -102,7 +102,8 @@ import { useRunActivityDetail, RunActivityIntro } from "../features/activity/det
 import { ActivityMediaPanel } from "../features/activity/detail/ActivityMediaPanel";
 import { ActivityProcessingState, DeletedActivityState, ActivityAnalysisSignInCard, StreamUnavailableCard } from "../features/activity/detail/ActivityDetailStates";
 import { buildChartOverlays, buildSampledData, buildSummaryStats, getChartHighlightRange, getSegmentEfforts, getStreamPhotos, selectChartOverlay } from "../features/activity/detail/activityDetailDerived";
-import { extractGpsFromFile } from "../features/activity/detail/photoGps";
+import { normalizePhotoLocation, resolveUploadPhotoLocation } from "../features/activity/detail/photoPlacement";
+import { useSegmentMapMedals } from "../features/activity/detail/useSegmentMapMedals";
 import { resizeImageToWebp } from "../features/activity/detail/imageResize";
 import { useActivityUnitFormatters, useFormatFullDate, useTimeAgo, type UploadedPhoto } from "../features/activity/detail/activityDisplay";
 import { RideActivityRouteButton } from "../features/activity/detail/RideActivityRouteButton";
@@ -606,7 +607,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
       orderBy("createdAt", "asc"),
     );
     const unsubscribe = onSnapshot(photosRef, (snap) => {
-      if (active) setUploadedPhotoState({ identity, photos: snap.docs.map((d) => ({ ...d.data(), id: d.id, url: "", nativePhoto: { activityId, photoId: d.id } } as UploadedPhoto)) });
+      if (active) setUploadedPhotoState({ identity, photos: snap.docs.map((d) => ({ ...d.data(), id: d.id, url: "", nativePhoto: { activityId, photoId: d.id }, location: normalizePhotoLocation(d.data().location) } as UploadedPhoto)) });
     }, (err) => {
       if (!active) return;
       setUploadedPhotoState(null);
@@ -644,15 +645,13 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     }
     setPhotoUploading(true);
     try {
-      // Extract GPS from EXIF before canvas destroys it
-      const location = await extractGpsFromFile(file);
       const blob = await resizeImageToWebp(file);
       if (blob.size > 5 * 1024 * 1024) {
         showToast(t("page.photoToast.tooLarge"));
         return;
       }
       const photoId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-      await uploadNativeActivityPhoto(photoServices, { activityId, photoId }, blob, location);
+      await uploadNativeActivityPhoto(photoServices, { activityId, photoId }, blob, await resolveUploadPhotoLocation(file, activity.startTime, streams));
       showToast(t("page.photoToast.uploaded"));
     } catch {
       showToast(t("page.photoToast.uploadFailed"));
@@ -846,6 +845,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     [hoveredSegment, streams, runSplitLocation, peakLocation, rangeSelection.selection, rangeSelection.chartRange],
   );
   const photos = useMemo(() => getStreamPhotos(streams), [streams]);
+  const medalLayer = useSegmentMapMedals(!hasPublicRouteParts, segmentEfforts, streams?.latlng, hoveredSegment, setHoveredSegment, formatTime);
   const author = useActivityAuthor(publicAccess ? { userId: "", nickname: activity?.nickname, profileImage: activity?.profileImage } : activity ?? { userId: "" });
   const sourceRevision = activity ? activityFeedSourceRevision(activity) : null;
   // 숨기기·다시 보이기 뒤 새로 읽은 문서의 피드 본문이 있으면 그것을 쓴다(복원한 사진이 옛 본문에는 없다).
@@ -1426,6 +1426,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         selectedRunRange={activeTab === "analysis" && visualRange ? visualRouteRange ?? undefined : rangeSelection.selection ? rangeSelection.routeRange : runSplitLocation?.routeRange ?? peakLocation?.routeRange}
         photos={mapPhotos}
         uploadedPhotos={uploadedPhotos}
+        medalLayer={medalLayer}
         flyToPosition={flyToPosition}
         t={t}
         mapOverlay={isActivityOwner && activeTab === "overview" ? placement => <ActivityMapPrivacyTrigger control={mapPrivacy} className={placement === "overlay" ? "ds-map-resize ds-map-resize--bottom-left" : undefined} /> : undefined}

@@ -18,6 +18,7 @@ import { getMapboxToken, MAP_STYLE, applyKoreaCyclingStyle } from "../utils/mapb
 import { RECORDED_TRACK_COLOR } from "../theme/mapColors";
 import { isRoutePosition, hasRouteLine, drawableRouteSlots, routeTrackSlots, routeSlots, routeGeometry, routeGeometryBounds, projectRouteSlots, routeBounds as getBounds, shortestLongitudeDelta, type RouteSlot } from "../utils/routeGeometry";
 import { ICON_SIZE } from "../theme/tokens/icon";
+import { visibleSegmentMedals } from "../features/activity/detail/segmentMedals";
 
 export interface PhotoMarker {
   id: string;
@@ -25,6 +26,53 @@ export interface PhotoMarker {
   nativePhoto?: NativePhotoReference;
   location: [number, number];
   caption?: string | null;
+}
+
+/** 구간 성과 메달 — 경로 위 구간이 시작하는 지점에 놓는다. 순위가 높은 것이 앞에 오게 정렬해 넘긴다(겹치면 앞의 것이 남는다). */
+export interface RouteMapMedal {
+  id: string;
+  position: [number, number];
+  /** 메달 안의 짧은 글자(1·2·3·K). */
+  mark: string;
+  tone: "gold" | "silver" | "bronze" | "kom";
+  /** 스크린리더·툴팁용 설명(구간 이름 · 기록 · 순위). */
+  label: string;
+}
+
+const MEDAL_DIAMETER = 24;
+const MEDAL_TONE: Record<RouteMapMedal["tone"], string> = {
+  gold: "bg-yellow-400 text-yellow-900",
+  silver: "bg-slate-300 text-slate-900",
+  bronze: "bg-[var(--amber)] text-[var(--bg-0)]",
+  kom: "bg-[var(--lime)] text-[var(--bg-0)]",
+};
+
+/**
+ * 메달은 지도가 비쳐 보이게 반투명으로 그리고 이름표는 두지 않는다(글자가 겹쳐 경로를 가린다).
+ * 화면에서 서로 겹치는 메달은 순위가 높은 것만 남기고, 지도를 움직이거나 키우면 다시 고른다.
+ */
+function RouteMapMedals({ medals, selectedId, onSelect }: { medals: RouteMapMedal[]; selectedId?: string | null; onSelect?: (id: string) => void }) {
+  const { current: map } = useMap();
+  const [visibleIds, setVisibleIds] = useState<ReadonlySet<string> | null>(null);
+  useEffect(() => {
+    if (!map) return;
+    const select = () => setVisibleIds(new Set(visibleSegmentMedals(medals.map(medal => {
+      const point = map.project([medal.position[1], medal.position[0]]);
+      return { medal, x: point.x, y: point.y };
+    }), MEDAL_DIAMETER).map(medal => medal.id)));
+    select();
+    map.on("moveend", select);
+    return () => { map.off("moveend", select); };
+  }, [map, medals]);
+  return <>{medals.filter(medal => visibleIds?.has(medal.id) || medal.id === selectedId).map(medal => (
+    <Marker key={medal.id} longitude={medal.position[1]} latitude={medal.position[0]} anchor="center"
+      onClick={(event: { originalEvent: MouseEvent }) => { event.originalEvent.stopPropagation(); onSelect?.(medal.id); }}>
+      <button type="button" data-route-medal={medal.id} aria-label={medal.label} title={medal.label} aria-pressed={medal.id === selectedId}
+        className={`flex h-6 w-6 items-center justify-center rounded-full text-[length:var(--fs-xs)] font-bold ring-1 ring-white/85 ${medal.id === selectedId ? "opacity-100" : "opacity-80"} ${MEDAL_TONE[medal.tone]}`}>
+        {medal.mark}
+      </button>
+    </Marker>
+  ))}</>;
 }
 
 export interface WaypointMarker {
@@ -45,6 +93,10 @@ interface RouteMapProps {
   rounded?: boolean;
   markerPosition?: [number, number] | null;
   photos?: PhotoMarker[];
+  /** 구간 성과 메달(활동 상세). */
+  medals?: RouteMapMedal[];
+  selectedMedalId?: string | null;
+  onMedalSelect?: (id: string) => void;
   waypoints?: WaypointMarker[];
   highlightRange?: { startIndex: number; endIndex: number };
   onHighlightRangeChange?: (startIndex: number, endIndex: number) => void;
@@ -450,6 +502,9 @@ export default function RouteMap({
   rounded = true,
   markerPosition: rawMarkerPosition,
   photos,
+  medals,
+  selectedMedalId,
+  onMedalSelect,
   waypoints,
   highlightRange: rawHighlightRange,
   onHighlightRangeChange: rawOnHighlightRangeChange,
@@ -820,6 +875,8 @@ export default function RouteMap({
           </Source>
         )}
 
+        {/* 구간 성과 메달 — 사진 표식보다 아래에 둔다(사진이 위). */}
+        {medals && medals.length > 0 && <RouteMapMedals medals={medals} selectedId={selectedMedalId} onSelect={onMedalSelect} />}
         {/* Photo markers */}
         {photos?.filter(photo => isRoutePosition(photo.location)).map((photo) => (
           <Marker

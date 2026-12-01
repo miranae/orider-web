@@ -6,6 +6,7 @@ import { useId, useState, type ReactNode } from "react";
 import type { TFunction } from "i18next";
 import type { Activity, ActivityStreams } from "@shared/types";
 import RouteMap from "../../../components/RouteMap";
+import type { SegmentMedalLayer } from "./useSegmentMapMedals";
 import { Button, Card, MapResizeControls, Stack, Text } from "../../../theme/components";
 import { formatDuration, type SegmentEffortData, type SportCategory } from "./activityDetailUtils";
 import type { UploadedPhoto } from "./activityDisplay";
@@ -35,6 +36,8 @@ type ActivityMediaPanelProps = {
   selectedSegmentRange?: { startIndex: number; endIndex: number; requestId?: number } | null;
   photos: StreamPhoto[];
   uploadedPhotos: UploadedPhoto[];
+  /** 구간 성과 메달. 공개 경로처럼 원본 표본 번호를 쓸 수 없는 지도에는 그리지 않는다. */
+  medalLayer?: SegmentMedalLayer;
   flyToPosition: [number, number] | null;
   t: TFunction<"activity">;
   /** 주인 전용 버튼. 지도가 있으면 왼쪽 아래 모서리("overlay"), 지도가 없으면 안내 아래("inline")에 둔다. */
@@ -58,6 +61,7 @@ export function ActivityMediaPanel({
   selectedSegmentRange,
   photos,
   uploadedPhotos,
+  medalLayer,
   flyToPosition,
   t,
   mapOverlay,
@@ -93,6 +97,9 @@ export function ActivityMediaPanel({
                 .filter((p) => p.location)
                 .map((p) => ({ id: `upload-${p.id}`, url: p.url, nativePhoto: p.nativePhoto, location: p.location!, caption: null as string | null })),
             ]}
+            medals={publicRouteParts || independentRoute ? undefined : medalLayer?.medals}
+            selectedMedalId={medalLayer?.selectedMedalId}
+            onMedalSelect={medalLayer?.onMedalSelect}
             flyToRange={publicRouteParts || independentRoute ? undefined : selectedSegmentRange}
             rangeUsesRawSamples
             flyToPosition={independentRoute || selectedSegmentRange ? undefined : flyToPosition}
