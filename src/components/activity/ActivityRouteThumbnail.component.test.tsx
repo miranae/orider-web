@@ -17,7 +17,9 @@ vi.mock("../../services/analytics", async importOriginal => ({
 
 const liveMaps = vi.hoisted(() => ({ maps: {} as Record<string, PublicActivityMap | null>, failed: false }));
 const mapSubscription = vi.hoisted(() => vi.fn());
-vi.mock("../../hooks/usePublicActivityMaps", () => ({ usePublicActivityMaps: (ids: string[], enabled: boolean) => { mapSubscription(ids, enabled); return liveMaps; } }));
+vi.mock("../../hooks/usePublicActivityMaps", () => ({ usePublicActivityMaps: (ids: string[], enabled: boolean, options?: { deferInitialLoad?: boolean }) => {
+  mapSubscription(ids, enabled, options); return liveMaps;
+} }));
 
 const routeMapControl = vi.hoisted(() => ({
   delayNextCapture: false,
@@ -755,11 +757,11 @@ describe("ActivityRouteThumbnail session route snapshot", () => {
     });
     try {
       renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} />);
-      expect(mapSubscription).toHaveBeenLastCalledWith([baseProps.activityId], false);
+      expect(mapSubscription).toHaveBeenLastCalledWith([baseProps.activityId], false, expect.anything());
       act(() => observeVisibility([{ isIntersecting: true }]));
-      expect(mapSubscription).toHaveBeenLastCalledWith([baseProps.activityId], true);
+      expect(mapSubscription).toHaveBeenLastCalledWith([baseProps.activityId], true, expect.anything());
       act(() => observeVisibility([{ isIntersecting: false }]));
-      expect(mapSubscription).toHaveBeenLastCalledWith([baseProps.activityId], false);
+      expect(mapSubscription).toHaveBeenLastCalledWith([baseProps.activityId], false, expect.anything());
     } finally { vi.unstubAllGlobals(); }
   });
 
@@ -777,8 +779,9 @@ describe("ActivityRouteThumbnail session route snapshot", () => {
 describe("ActivityRouteThumbnail feed preview without a live lookup", () => {
   const LIVE_FAILED = /확인하지 못했습니다|could not be verified/;
   const LIVE_UNAVAILABLE = /확인된 공개 경로가 없습니다|No currently verified public route/;
-  const feedProps = { ...baseProps, contentRevision: 3, contentSelectedRevision: 1 };
-  const liveEnabled = () => mapSubscription.mock.calls.some(([, enabled]) => enabled === true);
+  const feedProps = { ...baseProps, contentRevision: 3, contentSelectedRevision: 1, feedPreviewApproval: { uid: null } };
+  const signedInFeedProps = { ...feedProps, feedPreviewApproval: { uid: "viewer-789" } };
+  const liveEnabled = () => mapSubscription.mock.calls.some(([, enabled, options]) => enabled === true && !options?.deferInitialLoad);
   const liveMap = (activityId: string, imageUrl: string | null = null): PublicActivityMap => ({
     activityId, revision: `live-${activityId}`, privacyEnabled: false, contentRevision: 3, contentSelectedRevision: 1,
     mapPreview: { encodedPolyline: baseProps.polyline, imageUrl },
@@ -794,13 +797,13 @@ describe("ActivityRouteThumbnail feed preview without a live lookup", () => {
   });
   afterEach(() => { resetRuntimeConfigForTests(); vi.restoreAllMocks(); });
 
-  it("shows the stored wide image from feed data without subscribing to the public map", async () => {
+  it("shows the stored wide image from feed data without an initial public map lookup", async () => {
     resetRuntimeConfigForTests({ activityThumbnailSampleRate: 1 });
     vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
     vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(2560);
     installSuccessfulCoordinator();
     const onSettled = vi.fn();
-    const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} mapImageUrl={storageUrl(wideFileName)} onSettled={onSettled} />,
+    const view = renderWithProviders(<PublicActivityRouteThumbnail {...signedInFeedProps} mapImageUrl={storageUrl(wideFileName)} onSettled={onSettled} />,
       { authenticated: true, user: { uid: "viewer-789" } });
     await waitFor(() => expect(view.container.querySelector(`img[src="${storageUrl(wideFileName)}"]`)).toHaveStyle({ opacity: "1" }));
     await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
@@ -831,7 +834,7 @@ describe("ActivityRouteThumbnail feed preview without a live lookup", () => {
   it("falls back to the live lookup when the feed image fails to load", async () => {
     installSuccessfulCoordinator();
     const onSettled = vi.fn();
-    const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} mapImageUrl={storageUrl(wideFileName)} onSettled={onSettled} />,
+    const view = renderWithProviders(<PublicActivityRouteThumbnail {...signedInFeedProps} mapImageUrl={storageUrl(wideFileName)} onSettled={onSettled} />,
       { authenticated: true, user: { uid: "viewer-789" } });
     const image = await waitFor(() => {
       const element = view.container.querySelector<HTMLImageElement>(`img[src="${storageUrl(wideFileName)}"]`);
@@ -871,7 +874,7 @@ describe("ActivityRouteThumbnail feed preview without a live lookup", () => {
     vi.spyOn(URL, "createObjectURL").mockImplementation(() => `blob:feed-${++n}`);
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
     installSuccessfulCoordinator();
-    const props = { ...feedProps, activityId: "feed-preview-handover" };
+    const props = { ...signedInFeedProps, activityId: "feed-preview-handover" };
     const onSettled = vi.fn();
     const view = renderWithProviders(<PublicActivityRouteThumbnail {...props} onSettled={onSettled} />,
       { authenticated: true, user: { uid: "viewer-789" } });
@@ -898,7 +901,7 @@ describe("ActivityRouteThumbnail feed preview without a live lookup", () => {
     try {
       liveMaps.failed = true;
       const onSettled = vi.fn();
-      const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} onSettled={onSettled} />,
+      const view = renderWithProviders(<PublicActivityRouteThumbnail {...signedInFeedProps} onSettled={onSettled} />,
         { authenticated: true, user: { uid: "viewer-789" } });
       await waitFor(() => expect(view.getByTestId("route-map")).toBeInTheDocument());
       expect(view.queryByRole("status")).not.toBeInTheDocument();
@@ -919,6 +922,24 @@ describe("ActivityRouteThumbnail feed preview without a live lookup", () => {
     expect(await view.findByRole("status")).toHaveTextContent(LIVE_UNAVAILABLE);
     expect(view.queryByTestId("route-map")).not.toBeInTheDocument();
     expect(view.container.querySelector("img")).not.toBeInTheDocument();
+  });
+
+  it("remembers a definitive denial when the visible subscription drops its result", async () => {
+    liveMaps.maps[feedProps.activityId] = null;
+    const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} />, { authenticated: false });
+    expect(await view.findByRole("status")).toHaveTextContent(LIVE_UNAVAILABLE);
+    liveMaps.maps = {};
+    view.rerender(<PublicActivityRouteThumbnail {...feedProps} />);
+    expect(view.getByRole("status")).toHaveTextContent(LIVE_UNAVAILABLE);
+    expect(view.queryByTestId("route-map")).not.toBeInTheDocument();
+  });
+
+  it("does not show a cached feed preview authorized for another viewer", async () => {
+    const view = renderWithProviders(<PublicActivityRouteThumbnail {...signedInFeedProps} mapImageUrl={storageUrl(wideFileName)} />,
+      { authenticated: true, user: { uid: "different-viewer" } });
+    await waitFor(() => expect(liveEnabled()).toBe(true));
+    expect(view.container.querySelector("img")).not.toBeInTheDocument();
+    expect(view.queryByTestId("route-map")).not.toBeInTheDocument();
   });
 
   it("keeps the verified-only path for hidden-endpoint activities", async () => {

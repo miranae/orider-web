@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { usePublicActivityMaps } from "./usePublicActivityMaps";
 import { resetRuntimeConfigForTests } from "../services/runtimeConfig";
-type Listener = { path: string; next: (snapshot: { data: () => { seq?: number } | undefined }) => void; error: (error: Error) => void; unsubscribe: ReturnType<typeof vi.fn> };
+type Listener = { path: string; next: (snapshot: { data: () => { seq?: number; changedAt?: { toMillis: () => number } } | undefined }) => void; error: (error: Error) => void; unsubscribe: ReturnType<typeof vi.fn> };
 const m = vi.hoisted(() => ({ user: { uid: "owner" } as { uid: string; isAnonymous?: boolean }, services: { auth: { currentUser: {} as unknown }, firestore: { app: { options: { projectId: "fixture" } } } }, load: vi.fn(), listeners: [] as Listener[] }));
 vi.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ user: m.user }) }));
 vi.mock("../contexts/FirebaseServicesContext", () => ({ useFirebaseServices: () => m.services }));
@@ -19,6 +19,31 @@ const signal = (id: string, seq?: number) => signalAt(`activity_map_signals/${id
 const viewerSignal = (seq?: number) => signalAt("activity_map_viewer_signals/owner", seq);
 beforeEach(() => { vi.clearAllMocks(); m.listeners = []; m.user = { uid: "owner", isAnonymous: true }; m.services.auth.currentUser = m.user; m.load.mockResolvedValue(map); });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); m.services.firestore.app.options.projectId = "fixture"; });
+
+it("skips the initial lookup for a stored preview and revalidates a signal missed offscreen", async () => {
+  const onInvalidated = vi.fn();
+  const view = renderHook(({ enabled }) => usePublicActivityMaps(["a"], enabled, {
+    deferInitialLoad: true, onInvalidated,
+  }), { initialProps: { enabled: true } });
+  signal("a", 1);
+  expect(m.load).not.toHaveBeenCalled();
+  view.rerender({ enabled: false });
+  view.rerender({ enabled: true });
+  signal("a", 2);
+  await waitFor(() => expect(view.result.current.maps.a).toEqual(map));
+  expect(onInvalidated).toHaveBeenCalledTimes(1);
+  expect(m.load).toHaveBeenCalledTimes(1);
+});
+
+it("checks once when first seeing change signals newer than the feed request", async () => {
+  m.services.auth.currentUser = { uid: "owner", isAnonymous: false };
+  const view = renderHook(() => usePublicActivityMaps(["a"], true, { deferInitialLoad: true, previewRequestedAt: 1_000 }));
+  act(() => {
+    for (const listener of m.listeners) listener.next({ data: () => ({ seq: 1, changedAt: { toMillis: () => 1_001 } }) });
+  });
+  await waitFor(() => expect(view.result.current.maps.a).toEqual(map));
+  expect(m.load).toHaveBeenCalledTimes(1);
+});
 
 it("drops an in-flight map after a Redis revocation and clears any displayed map when the socket fails", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));

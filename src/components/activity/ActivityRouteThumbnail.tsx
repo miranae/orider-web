@@ -1,6 +1,7 @@
 import { decodeTrack } from "../../utils/polyline";
 import { Text } from "../../theme/components";
 import { usePublicActivityMaps } from "../../hooks/usePublicActivityMaps";
+import type { FeedMapPreviewApproval } from "../../services/activityDiscovery";
 import type { Map as MapboxMap } from "mapbox-gl";
 import { captureThumbnailProjection } from "../../utils/mapThumbnailProjection";
 import { drawMapThumbnailMedals } from "../../utils/mapThumbnailMedals";
@@ -139,9 +140,11 @@ interface ActivityRouteThumbnailProps {
   onScreen?: boolean;
   /**
    * 지도 시작·끝 숨김 설정(`activityMapPrivacyV1`)이 있는 활동이면 true. 받은 미리보기(이미지·경로)를
-   * 먼저 그리지 않고 실시간 공개 지도 확인만 거친다. 모르면 생략한다(false).
+   * 먼저 그리지 않고 실시간 공개 지도 확인만 거친다.
    */
   mapPrivacyEnabled?: boolean;
+  /** The home feed's authorized discovery response supplied this preview. */
+  feedPreviewApproval?: FeedMapPreviewApproval;
 }
 
 const ROUTE_SNAPSHOT_LIMIT = 50;
@@ -207,7 +210,15 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
   }, [telemetry]);
   // 피드가 이 뷰어 기준으로 이미 확인해 보낸 미리보기. 표시 모양에 맞는 저장 이미지만 본다(정본 컴포넌트와 같은 규칙).
   // 시작·끝 숨김 활동과 상세 캡처는 받은 값을 먼저 그리지 않고 지금처럼 실시간 공개 지도만 쓴다.
-  const feedPreviewAllowed = !props.mapPrivacyEnabled && !props.captureOnly;
+  const viewer = services.auth.currentUser;
+  const signedInAt = viewer?.metadata?.lastSignInTime;
+  const approval = props.feedPreviewApproval;
+  const feedPreviewAllowed = approval?.uid === (viewer?.uid ?? null) && approval.signedInAt === signedInAt
+    && services.isSessionApproved?.(viewer) !== false && !props.mapPrivacyEnabled && !props.captureOnly;
+  const mapScope = useMemo(() => ({ activityId: props.activityId, services, viewer, signedInAt, approval }), [props.activityId, services, viewer, signedInAt, approval]);
+  const [rejection, setRejection] = useState<{ scope: typeof mapScope; denied: boolean } | null>(null);
+  const invalidateFeedPreview = useCallback(() => setRejection(current => current?.scope === mapScope && current.denied
+    ? current : { scope: mapScope, denied: false }), [mapScope]);
   const feedImageUrl = props.encodedPolylineParts ? null : (props.shape === "square" ? props.squareImageUrl : props.mapImageUrl) ?? null;
   const [unusableFeedImage, setUnusableFeedImage] = useState<string | null>(null);
   // 저장 이미지가 있으면 캡처할 것도 확인할 것도 없어 공개 지도를 조회하지 않는다. 쓸 수 없으면(로드 실패·정본 아님) 조회로 돌아간다.
@@ -218,13 +229,23 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
     if (feedImageDirect && visible) telemetry.end("previewMs");
   }, [feedImageDirect, visible, telemetry]);
   // 화면을 벗어난 카드가 신호를 받을 때마다 공개 지도를 다시 조회하지 않도록 구독을 해제한다.
-  const { maps, failed } = usePublicActivityMaps([props.activityId], visible && !feedImageDirect);
+  const { maps, failed } = usePublicActivityMaps([props.activityId], visible, {
+    deferInitialLoad: feedImageDirect,
+    previewRequestedAt: feedPreviewAllowed ? approval.requestedAt : undefined,
+    onInvalidated: feedPreviewAllowed ? invalidateFeedPreview : undefined,
+  });
   const map = maps[props.activityId];
-  const resolvedWithoutRoute = failed || Object.prototype.hasOwnProperty.call(maps, props.activityId);
+  const mapResolved = Object.prototype.hasOwnProperty.call(maps, props.activityId);
   const hasRoute = !!(map && (map.mapPreview.encodedPolyline || map.mapPreview.encodedPolylineParts?.length));
+  const feedPreviewBlocked = rejection?.scope === mapScope;
+  const feedPreviewDenied = feedPreviewBlocked && rejection.denied;
+  const resolvedWithoutRoute = failed || mapResolved || feedPreviewDenied;
+  useEffect(() => {
+    if (feedPreviewAllowed && mapResolved) setRejection(hasRoute ? null : { scope: mapScope, denied: true });
+  }, [feedPreviewAllowed, hasRoute, mapResolved, mapScope]);
   const { onSettled } = props;
   // 조회 실패는 잠시 뒤 다시 시도하므로 완료로 보지 않는다. 서버가 경로 없음을 확정했을 때만 알린다.
-  const settledWithoutRoute = Object.prototype.hasOwnProperty.call(maps, props.activityId) && !hasRoute;
+  const settledWithoutRoute = !hasRoute && (mapResolved || feedPreviewDenied);
   useEffect(() => {
     if (map || settledWithoutRoute) telemetry.end("previewMs");
     if (settledWithoutRoute) {
@@ -253,7 +274,7 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
       allowCapture={!map.mapPreview.encodedPolylineParts && map.privacyEnabled === false && map.contentRevision !== undefined && map.contentSelectedRevision !== undefined} />
       : props.captureOnly ? null
       // 서버가 '볼 수 없음/경로 없음'을 확정했으면 받은 미리보기보다 그 답이 앞선다.
-      : !settledWithoutRoute && showFeedPreview ? <CanonicalActivityRouteThumbnail {...props} key="feed" onScreen={visible}
+      : !settledWithoutRoute && !feedPreviewBlocked && showFeedPreview ? <CanonicalActivityRouteThumbnail {...props} key="feed" onScreen={visible}
         // 받은 미리보기는 표시만 한다: 캡처·발행 권한은 실시간 확인 결과에서만 나온다.
         allowCapture={false} serverPublishedImage={false} protectedRoute={false} onStoredImageUnusable={markFeedImageUnusable}
         // 조회 없이 이미지를 보일 때만 완료·계측을 맡는다. 경로 미리보기는 실시간 결과(또는 실패 지연)가 맡는다.
@@ -401,6 +422,7 @@ export function CanonicalActivityRouteThumbnail({
     // 서버가 승인한 같은 리비전의 가로 정본은 미리보기 단순화가 바뀌어도 재사용한다.
     serverPublishedImage && variant === "wide" && revisionState.kind === "managed"
       ? `${activityId}.r${revisionState.selectedRevision}` : undefined,
+    onStoredImageUnusable && revisionState.kind === "legacy" ? { activityId, variant } : undefined,
   ) && imageUrl !== failedImageUrl ? imageUrl : null;
   const imageLoaded = !!canonicalImageUrl && loadedImageUrl === canonicalImageUrl;
   const setImageRef = useCallback((image: HTMLImageElement | null) => {
@@ -483,7 +505,7 @@ export function CanonicalActivityRouteThumbnail({
     settled, onScreen, snapshotUrl, liveResult, keyIdentity, encodedPolylineParts, protectedRoute, allowCapture, storedImageUrl, captureEndedIdentity]);
   // 키 계산이 끝났는데 받은 이미지가 정본으로 표시되지 않으면 쓸 수 없는 것이다(로드 실패는 failedImageUrl 로 같은 결과).
   const storedImageUnusable = !!onStoredImageUnusable && !!storedImageUrl && imageUrl === storedImageUrl
-    && resolvedKeyIdentity === keyIdentity && !canonicalImageUrl;
+    && resolvedKeyIdentity === keyIdentity && (!canonicalImageUrl || timedOutImageUrl === storedImageUrl);
   useEffect(() => {
     if (storedImageUnusable) onStoredImageUnusable?.();
   }, [storedImageUnusable, onStoredImageUnusable]);
@@ -670,7 +692,7 @@ export function CanonicalActivityRouteThumbnail({
           onLoad={handleLiveMapLoad}
           onFallback={handleLiveFallback}
           loadingPlaceholder={placeholder}
-          fallbackImageUrl={encodedPolylineParts || mapImageUrl === failedImageUrl ? null : mapImageUrl}
+          fallbackImageUrl={onStoredImageUnusable || encodedPolylineParts || mapImageUrl === failedImageUrl ? null : mapImageUrl}
         />
       </Suspense>
     </div>
@@ -857,6 +879,7 @@ export function isCanonicalMapThumbnailUrl(
   canonicalFileName: string,
   storageBucket: string | undefined,
   publishedRevisionStem?: string,
+  approvedFeedPreview?: { activityId: string; variant: MapThumbnailVariant },
 ): boolean {
   if (!url || !userId || !canonicalFileName || !storageBucket) return false;
 
@@ -875,6 +898,13 @@ export function isCanonicalMapThumbnailUrl(
     if (!objectPath.startsWith(prefix)) return false;
     const fileName = objectPath.slice(prefix.length);
     if (fileName === canonicalFileName || isOwnerReplacementFileName(fileName, canonicalFileName)) return true;
+    const feedPrefix = approvedFeedPreview && `${approvedFeedPreview.activityId}.r`;
+    if (feedPrefix && fileName.startsWith(feedPrefix)) {
+      const suffix = fileName.slice(feedPrefix.length);
+      return approvedFeedPreview.variant === "square"
+        ? /^[0-9]+(?:\.g[0-9a-f]{12})?\.route-v2-sq-[0-9a-f]{16}\.webp$/.test(suffix)
+        : /^[0-9]+(?:\.g[0-9a-f]{12})?\.route-v2-[0-9a-f]{16}\.webp$/.test(suffix);
+    }
     if (!publishedRevisionStem || !fileName.startsWith(publishedRevisionStem)) return false;
     return /^(?:\.g[0-9a-f]{12})?\.route-v2-[0-9a-f]{16}\.webp$/.test(fileName.slice(publishedRevisionStem.length));
   } catch {

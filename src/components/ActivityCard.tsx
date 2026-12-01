@@ -1,3 +1,4 @@
+import type { DiscoveryActivity } from "../services/activityDiscovery";
 import { stravaRecordOf } from "@shared/analysis/stravaRecord";
 import { withActivityPresentation } from "@shared/analysis/activityPresentation";
 import { Crown, Medal } from "lucide-react";
@@ -491,6 +492,7 @@ export default function ActivityCard({
           contentSelectedRevision={activity.contentSelectedRevision}
           priority={priority}
           mapPrivacyEnabled={Object.prototype.hasOwnProperty.call(activity, "activityMapPrivacyV1")}
+          feedPreviewApproval={(activity as DiscoveryActivity).feedMapPreviewApproval}
         />
       )}
 
