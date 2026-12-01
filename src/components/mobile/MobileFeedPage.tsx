@@ -1,3 +1,4 @@
+import type { DiscoveryActivity } from "../../services/activityDiscovery";
 import { useJourneyReadiness } from "../../hooks/useJourneyReadiness";
 import { useLocation } from "react-router-dom";
 import { feedSessionKey, readFeedDepth, saveFeedDepth } from "../../services/feedNavigationDepth";
@@ -119,7 +120,8 @@ export function MobileRouteThumbnail({ activity, priority = false, content }: { 
     <ActivityRouteThumbnail activityId={activity.id} segmentEffortCount={activity.segmentEffortCount} userId={activity.userId} polyline={activity.thumbnailTrack}
       mapImageUrl={activity.mapImageUrl} visibility={activity.visibility} contentRevision={activity.contentRevision}
       contentSelectedRevision={activity.contentSelectedRevision} priority={priority} layout="mobile" mobileFullBleed={false}
-      shape={squareMap ? "square" : "wide"} />
+      shape={squareMap ? "square" : "wide"} mapPrivacyEnabled={Object.prototype.hasOwnProperty.call(activity, "activityMapPrivacyV1")}
+      feedPreviewApproval={(activity as DiscoveryActivity).feedMapPreviewApproval} />
   </div>;
   const photoTiles = photos.map((photo, index) => photo.kind === "video" && photo.videoUrl
     ? <ActivityFeedVideo key={photo.id} media={photo} expanded={expandedVideoId === photo.id} expandedOutlet={expandedOutlet} onExpansionChange={setExpandedVideoId} remainingCount={index === photos.length - 1 ? photoCount - photos.length : 0} />

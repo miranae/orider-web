@@ -24,6 +24,7 @@ const routeMapControl = vi.hoisted(() => ({
   delayedOnLoad: null as (() => void) | null,
   liveCanvas: false,
   liveFallback: false,
+  previewOnly: false,
   projectionForCapture: false,
   liveMounts: 0,
   parts: undefined as [number, number][][] | undefined,
@@ -35,15 +36,20 @@ vi.mock("../RouteMap", async () => {
     default: function RouteMapMock({
       onLoad,
       onFallback,
+      onPreviewReady,
       pixelRatio,
+      previewOnly,
       routeParts,
     }: {
       onLoad?: (map?: MapboxMap) => void;
       onFallback?: () => void;
+      onPreviewReady?: () => void;
       pixelRatio?: number;
+      previewOnly?: boolean;
       routeParts?: [number, number][][];
     }) {
       routeMapControl.parts = routeParts;
+      routeMapControl.previewOnly = previewOnly === true;
       // 업로드 캡처 뷰포트만 pixelRatio 를 고정한다. 실시간 지도는 세션 스냅샷용으로만 onLoad 를 받는다.
       const preserveDrawingBuffer = pixelRatio != null;
       const canvasRef = React.useRef<HTMLCanvasElement>(null);
@@ -71,7 +77,8 @@ vi.mock("../RouteMap", async () => {
         } as unknown as MapboxMap : undefined;
         if (!preserveDrawingBuffer) {
           routeMapControl.liveMounts += 1;
-          if (routeMapControl.liveFallback) onFallback?.();
+          if (previewOnly) onPreviewReady?.();
+          else if (routeMapControl.liveFallback) onFallback?.();
           else if (routeMapControl.liveCanvas) onLoad?.(map);
           return;
         }
@@ -81,7 +88,7 @@ vi.mock("../RouteMap", async () => {
           return;
         }
         onLoad?.(map);
-      }, [onFallback, onLoad, pixelRatio, preserveDrawingBuffer]);
+      }, [onFallback, onLoad, onPreviewReady, pixelRatio, preserveDrawingBuffer, previewOnly]);
       return preserveDrawingBuffer
         ? <canvas ref={canvasRef} data-testid="capture-map" />
         : <div data-testid="route-map">{routeMapControl.liveCanvas && <canvas ref={canvasRef} data-testid="live-canvas" />}</div>;
@@ -808,5 +815,103 @@ describe("ActivityRouteThumbnail session route snapshot", () => {
     expect(view.queryByTestId("route-map")).not.toBeInTheDocument();
     view.rerender(<ActivityRouteThumbnail {...props} onScreen />);
     await waitFor(() => expect(view.queryByTestId("route-map")).toBeInTheDocument());
+  });
+});
+
+describe("ActivityRouteThumbnail server-approved home feed preview", () => {
+  const feedProps = { ...baseProps, contentRevision: 3, contentSelectedRevision: 1, feedPreviewApproval: { uid: null } };
+  const signedInFeedProps = { ...feedProps, feedPreviewApproval: { uid: "viewer-789" } };
+  const liveEnabled = () => mapSubscription.mock.calls.some(([, enabled]) => enabled === true);
+
+  beforeEach(() => {
+    liveMaps.maps = {};
+    liveMaps.failed = false;
+    mapSubscription.mockClear();
+    routeMapControl.liveCanvas = false;
+    routeMapControl.liveFallback = false;
+    routeMapControl.previewOnly = false;
+  });
+  afterEach(() => { resetRuntimeConfigForTests(); vi.restoreAllMocks(); });
+
+  it("uses a stored thumbnail approved for the current viewer with no map lookup or capture", async () => {
+    vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+    vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(2560);
+    const url = storageUrl(wideFileName);
+    const onSettled = vi.fn();
+    const view = renderWithProviders(<PublicActivityRouteThumbnail {...signedInFeedProps} mapImageUrl={url} onSettled={onSettled} />,
+      { authenticated: true, user: { uid: "viewer-789" } });
+    await waitFor(() => expect(view.container.querySelector(`img[src="${url}"]`)).toHaveStyle({ opacity: "1" }));
+    await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+    expect(liveEnabled()).toBe(false);
+    expect(view.queryByTestId("route-map")).not.toBeInTheDocument();
+    expect(thumbnailInvocations()).toEqual([]);
+  });
+
+  it("can use a server-supplied versioned thumbnail when the feed does not include the revision fields", async () => {
+    const url = storageUrl(wideFileName);
+    const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} contentRevision={undefined}
+      contentSelectedRevision={undefined} mapImageUrl={url} />, { authenticated: false });
+    await waitFor(() => expect(view.container.querySelector(`img[src="${url}"]`)).toBeInTheDocument());
+    expect(liveEnabled()).toBe(false);
+  });
+
+  it("uses the matching square thumbnail if supplied", async () => {
+    const wide = storageUrl(wideFileName);
+    const square = storageUrl(squareFileName);
+    const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} layout="mobile" shape="square"
+      mapImageUrl={wide} squareImageUrl={square} />, { authenticated: false });
+    await waitFor(() => expect(view.container.querySelector(`img[src="${square}"]`)).toBeInTheDocument());
+    expect(view.container.querySelector(`img[src="${wide}"]`)).not.toBeInTheDocument();
+    expect(liveEnabled()).toBe(false);
+  });
+
+  it("records a static preview when a stored image fails without making a live lookup", async () => {
+    resetRuntimeConfigForTests({ activityThumbnailSampleRate: 1 });
+    thumbnailAnalytics.track.mockClear();
+    const url = storageUrl(wideFileName);
+    const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} mapImageUrl={url} />, { authenticated: false });
+    const image = await waitFor(() => {
+      const result = view.container.querySelector(`img[src="${url}"]`);
+      expect(result).toBeInTheDocument();
+      return result!;
+    });
+    fireEvent.error(image);
+    await waitFor(() => expect(view.getByTestId("route-map")).toBeInTheDocument());
+    expect(routeMapControl.previewOnly).toBe(true);
+    expect(view.container.querySelector(`img[src="${url}"]`)).not.toBeInTheDocument();
+    expect(liveEnabled()).toBe(false);
+    expect(thumbnailInvocations()).toEqual([]);
+    await waitFor(() => expect(thumbnailAnalytics.track).toHaveBeenCalledWith("activity_map_thumbnail", expect.objectContaining({
+      outcome: "fallback", reason: "stored_url_failed", storedUrlFailed: 1,
+    })));
+  });
+
+  it("uses the static route without starting Mapbox or a new lookup when no stored thumbnail was supplied", async () => {
+    const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} />, { authenticated: false });
+    await waitFor(() => expect(view.getByTestId("route-map")).toBeInTheDocument());
+    expect(routeMapControl.previewOnly).toBe(true);
+    expect(liveEnabled()).toBe(false);
+    expect(thumbnailInvocations()).toEqual([]);
+  });
+
+  it("requires live approval if the current viewer differs from the feed audience", async () => {
+    const url = storageUrl(wideFileName);
+    const view = renderWithProviders(<PublicActivityRouteThumbnail {...signedInFeedProps} mapImageUrl={url} />,
+      { authenticated: true, user: { uid: "different-viewer" } });
+    await waitFor(() => expect(liveEnabled()).toBe(true));
+    expect(view.container.querySelector("img")).not.toBeInTheDocument();
+    expect(view.queryByTestId("route-map")).not.toBeInTheDocument();
+  });
+
+  it("uses live verification for data without a home-feed approval or a known protected route", async () => {
+    const url = storageUrl(wideFileName);
+    const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} mapPrivacyEnabled mapImageUrl={url} />, { authenticated: false });
+    await waitFor(() => expect(liveEnabled()).toBe(true));
+    expect(view.container.querySelector("img")).not.toBeInTheDocument();
+    expect(view.queryByTestId("route-map")).not.toBeInTheDocument();
+    liveMaps.maps[feedProps.activityId] = null;
+    view.rerender(<PublicActivityRouteThumbnail {...feedProps} feedPreviewApproval={undefined} mapImageUrl={url} />);
+    expect(await view.findByRole("status")).toHaveTextContent(/확인된 공개 경로가 없습니다|No currently verified public route/);
+    expect(view.container.querySelector("img")).not.toBeInTheDocument();
   });
 });

@@ -104,6 +104,7 @@ interface RouteMapProps {
   onLoad?: (map?: MapboxMap) => void;
   captureMercator?: boolean;
   onFallback?: () => void;
+  onPreviewReady?: () => void;
   /** 피드에서 배경 타일이 준비되기 전 보여줄 플레이스홀더 */
   loadingPlaceholder?: ReactNode;
   preserveDrawingBuffer?: boolean;
@@ -539,6 +540,7 @@ export default function RouteMap({
   onLoad,
   captureMercator,
   onFallback,
+  onPreviewReady,
   loadingPlaceholder,
   preserveDrawingBuffer,
   pixelRatio,
@@ -741,6 +743,9 @@ export default function RouteMap({
   useEffect(() => {
     if (!previewOnly && (!mapDisplayable || mapFailed)) onFallback?.();
   }, [mapDisplayable, mapFailed, onFallback, previewOnly]);
+  useEffect(() => {
+    if (previewOnly) onPreviewReady?.();
+  }, [onPreviewReady, previewOnly]);
   const mapGeneration = mapInstance.current.generation;
   const placeholderPolyline = previewWhileLoading ? undefined : polyline;
   const placeholderLatlng = previewWhileLoading ? undefined : latlng;

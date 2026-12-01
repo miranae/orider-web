@@ -1186,7 +1186,8 @@ it.each(["functions/permission-denied", "functions/failed-precondition"])("disca
 });
 
 it("releases an old continuation's busy state when the injected app changes", async () => {
-  const services = () => ({ auth: { currentUser: null }, firestore: {}, functions: {}, ensureAppCheckReady: async () => {}, getAppCheckToken: async () => null }) as unknown as FirebaseServices;
+  // 카드가 피드 지도 미리보기를 그리므로 정본 이미지 확인에 쓰는 app 설정 자리를 둔다.
+  const services = () => ({ auth: { currentUser: null }, firestore: { app: { options: {} } }, functions: {}, ensureAppCheckReady: async () => {}, getAppCheckToken: async () => null }) as unknown as FirebaseServices;
   const first = services(), next = services();
   setDocData("users_public/athlete-1", { nickname: "Public rider", profilePublic: true });
   const original = vi.mocked(loadActivityDiscovery).getMockImplementation()!;

@@ -26,7 +26,8 @@ function isThresholdBasis(value: unknown): boolean {
   });
 }
 export type { ActivityDiscoveryRequest } from '@shared/activity-discovery';
-export type DiscoveryActivity = Activity & { discoveryFacts: ActivityDiscoveryItem['activity']['effectiveFacts']; activityRevision: string };
+export type FeedMapPreviewApproval = { uid: string | null; signedInAt?: string };
+export type DiscoveryActivity = Activity & { discoveryFacts: ActivityDiscoveryItem['activity']['effectiveFacts']; activityRevision: string; feedMapPreviewApproval?: FeedMapPreviewApproval };
 const finite = (value: unknown): number | null => typeof value==='number'&&Number.isFinite(value)&&value>=0?value:null;
 /**
  * 서버가 보낸 활동 단위 값만 그린다 — 원본 ID·스트림은 재구성하지 않는다.
@@ -99,18 +100,23 @@ async function readActivityDiscovery(services:FirebaseServices,request:ActivityD
   : await fetchSdkDiscovery(services,request);
  assertCurrent();
  try {
-  return validateDiscoveryPage(data,request);
+  return validateDiscoveryPage(data,request,{ uid:viewer?.uid??null, signedInAt });
  } catch (error) {
   if (embedded) reportApprovedActivityReadFailure(services,viewer,'getActivityDiscovery','contract');
   throw error;
  }
 }
 
-function validateDiscoveryPage(data: ActivityDiscoveryResponse, request: ActivityDiscoveryRequest): DiscoveryPage {
+function validateDiscoveryPage(data: ActivityDiscoveryResponse, request: ActivityDiscoveryRequest, approval: FeedMapPreviewApproval): DiscoveryPage {
  if(!data||!Array.isArray(data.items)||data.items.length>Math.min(request.limit??20,20)||!Number.isFinite(data.expiresAt)||data.expiresAt<=Date.now()||data.totalCount!==null||data.consistency!=='current_authorized_seek_pages'||!Number.isInteger(data.scannedCount)||data.scannedCount<0||data.scannedCount>50||typeof data.exhausted!=='boolean'||data.exhausted!==(data.nextCursor===null)||data.nextCursor!==null&&(typeof data.nextCursor!=='string'||!data.nextCursor.startsWith('ad1.'))||data.order!==(request.order??'startTime_desc')||data.includesUndated!==(data.order==='id_asc'&&request.fromInclusive===undefined&&request.toExclusive===undefined))throw Error('invalid_activity_discovery');
  const ids=new Set<string>();
  for(const item of data.items){const a=item?.activity;if(request.anchorActivityId&&item.anchorBoundCoRider!==true)throw Error('invalid_activity_discovery');if(item.viewerHasKudos!==undefined&&typeof item.viewerHasKudos!=='boolean')throw Error('invalid_activity_discovery');if(!a||typeof a.id!=='string'||!a.id||ids.has(a.id)||typeof a.userId!=='string'||!a.userId||a.externalId!==null||!a.effectiveFacts||!isThresholdBasis(a.effectiveFacts.thresholdBasis)||!item.mapPreview||!item.content||!['ready','pending'].includes(item.content.status)||typeof item.presentationRevision!=='string'||!/^[a-f0-9]{64}$/.test(item.presentationRevision))throw Error('invalid_activity_discovery');if(item.generatedSummary&&(!/^[a-f0-9]{64}$/.test(item.generatedSummary.inputDigest)||!/^[a-z0-9][a-z0-9._-]{0,99}$/i.test(item.generatedSummary.formatterVersion)||!['ko','en'].every(lang=>{const text=item.generatedSummary!.text?.[lang as 'ko'|'en'];return typeof text==='string'&&text.trim().length>0&&text.length<=3500;})))throw Error('invalid_activity_discovery');ids.add(a.id);}
- return {...data,items:data.items.map(mapDiscoveryActivity)};
+ const feed = request.scope === 'all' || request.scope === 'following';
+ return {...data,items:data.items.map(item=>{
+  const activity=mapDiscoveryActivity(item);
+  if(feed)activity.feedMapPreviewApproval=approval;
+  return activity;
+ })};
 }
 
 async function fetchSdkDiscovery(services: FirebaseServices, request: ActivityDiscoveryRequest): Promise<ActivityDiscoveryResponse> {

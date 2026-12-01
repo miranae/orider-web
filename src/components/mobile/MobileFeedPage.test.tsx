@@ -671,6 +671,8 @@ describe("MobileFeedPage", () => {
     );
 
     await waitFor(() => expect(loadPublicActivityMap).toHaveBeenCalled());
+    // 조회 중에는 피드가 보낸 경로를 그릴 수 있다. 서버가 '볼 수 없음'을 확정하면 그 경로를 내린다.
+    expect(await screen.findByText("현재 확인된 공개 경로가 없습니다.")).toBeInTheDocument();
     expect(screen.queryByTestId("route-map")).not.toBeInTheDocument();
   });
 
@@ -908,6 +910,8 @@ it("does not reuse a cached card map when current map access is unavailable", as
   const activity = createMockActivity({ mapImageUrl: "https://example.test/stale-map.webp" });
   const view = renderWithProviders(<CompactActivityCard activity={activity} />);
   await waitFor(() => expect(loadPublicActivityMap).toHaveBeenCalled());
+  // 정본이 아닌 이미지는 조회 없이 쓰지 않는다. 서버가 '볼 수 없음'을 확정하면 받은 경로·이미지를 모두 내린다.
+  expect(await screen.findByText("현재 확인된 공개 경로가 없습니다.")).toBeInTheDocument();
   expect(screen.queryByTestId("route-map")).not.toBeInTheDocument();
   expect(view.container.querySelector('img[src="https://example.test/stale-map.webp"]')).not.toBeInTheDocument();
 });
