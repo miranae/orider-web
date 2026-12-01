@@ -4,7 +4,7 @@ const FRAGMENT = "#orider-map-v1=";
 export const MAP_THUMBNAIL_PREVIEW_WIDTH = 320;
 export const MAP_THUMBNAIL_PREVIEW_HEIGHT = 914 / 8;
 
-type Frame = { west: number; north: number; width: number; height: number };
+type Frame = { west: number; north: number; width: number; height: number; medalsBaked?: boolean };
 type CaptureMap = {
   getProjection: () => { name: string };
   getPitch: () => number;
@@ -23,8 +23,11 @@ function decodeFrame(value: string): Frame | null {
 
 export function thumbnailProjectionFromUrl(url: string | null | undefined): Frame | null {
   const hash = url?.indexOf("#") ?? -1;
-  return hash >= 0 && url?.slice(hash).startsWith(FRAGMENT)
-    ? decodeFrame(url.slice(hash + FRAGMENT.length)) : null;
+  if (hash < 0 || !url?.slice(hash).startsWith(FRAGMENT)) return null;
+  const value = url.slice(hash + FRAGMENT.length);
+  if (!value.endsWith(";medals")) return decodeFrame(value);
+  const frame = decodeFrame(value.slice(0, -7));
+  return frame ? { ...frame, medalsBaked: true } : null;
 }
 
 function worldY(latitude: number): number {

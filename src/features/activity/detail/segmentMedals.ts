@@ -2,6 +2,19 @@ import { isRoutePosition, type RoutePosition } from "../../../utils/routeGeometr
 
 /** 지도에 메달로 올리는 성과 — 개인 기록 1~3위와 KOM 1~10위(구간 목록의 배지와 같은 기준). */
 export type SegmentMedalKind = "pr" | "kom";
+export type SegmentMapPlacement = { id: string; position: RoutePosition; kind: SegmentMedalKind; rank: number };
+
+export function readSegmentMapPlacements(value: unknown): SegmentMapPlacement[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 200).filter((item): item is SegmentMapPlacement =>
+    !!item && typeof item.id === "string" && isRoutePosition(item.position) && (item.position[0] !== 0 || item.position[1] !== 0)
+    && (item.kind === "pr" || item.kind === "kom")
+    && Number.isInteger(item.rank) && item.rank >= 1 && item.rank <= (item.kind === "kom" ? 10 : 3));
+}
+
+export function segmentMedalTone({ kind, rank }: Pick<SegmentMapPlacement, "kind" | "rank">) {
+  return kind === "kom" ? "kom" : rank === 1 ? "gold" : rank === 2 ? "silver" : "bronze";
+}
 
 export interface SegmentMedalEffort {
   id: string | number;

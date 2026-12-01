@@ -482,6 +482,7 @@ export default function ActivityCard({
       {showMap && activity.thumbnailTrack && (
         <ActivityRouteThumbnail
           activityId={activity.id}
+          segmentEffortCount={activity.segmentEffortCount}
           userId={activity.userId}
           polyline={activity.thumbnailTrack}
           mapImageUrl={activity.mapImageUrl}

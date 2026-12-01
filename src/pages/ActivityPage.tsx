@@ -845,7 +845,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     segmentMapTrigger.current = null;
     setHoveredSegment(null);
     setSegmentMapSelection(previous => previous?.scope === segmentMapScope && previous.effort.id === effort.id ? null : { scope: segmentMapScope, effort });
-  }, formatTime);
+  }, formatTime, (streams as Record<string, unknown> | null)?.segmentMapMedals);
   const author = useActivityAuthor(publicAccess ? { userId: "", nickname: activity?.nickname, profileImage: activity?.profileImage } : activity ?? { userId: "" });
   const sourceRevision = activity ? activityFeedSourceRevision(activity) : null;
   // 숨기기·다시 보이기 뒤 새로 읽은 문서의 피드 본문이 있으면 그것을 쓴다(복원한 사진이 옛 본문에는 없다).
@@ -1425,7 +1425,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         uploadedPhotos={uploadedPhotos}
         medalLayer={medalLayer}
         openMapRequest={mapOpenRequest?.scope === moderationScope ? mapOpenRequest.request : undefined}
-        requestMedalStreams={activeTab === "overview" && isActivityOwner && hasTrack && !selectedAnalysis && (activity.segmentEffortCount ?? 0) > 0
+        requestMedalStreams={activeTab === "overview" && hasTrack && !selectedAnalysis && (activity.segmentEffortCount ?? 0) > 0
           && !(streams || loadingStreams || streamsError || streamsSignInRequired) ? requestStreams : undefined}
         flyToPosition={flyToPosition}
         t={t}

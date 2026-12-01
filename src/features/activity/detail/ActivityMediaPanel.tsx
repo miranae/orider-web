@@ -134,7 +134,7 @@ export function ActivityMediaPanel({
                 .filter((p) => p.location)
                 .map((p) => ({ id: `upload-${p.id}`, url: p.url, nativePhoto: p.nativePhoto, location: p.location!, caption: null as string | null })),
             ]}
-            medals={publicRouteParts || independentRoute ? undefined : medalLayer?.medals}
+            medals={medalLayer?.medals}
             selectedMedalId={medalLayer?.selectedMedalId}
             onMedalSelect={medalLayer?.onMedalSelect}
             flyToRange={mapRange}

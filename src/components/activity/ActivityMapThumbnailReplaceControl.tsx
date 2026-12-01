@@ -1,5 +1,7 @@
 import type { Map as MapboxMap } from "mapbox-gl";
 import { captureThumbnailProjection } from "../../utils/mapThumbnailProjection";
+import { drawMapThumbnailMedals } from "../../utils/mapThumbnailMedals";
+import { createPublicActivityClient } from "../../services/publicActivityDetail";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { httpsCallable } from "firebase/functions";
@@ -37,7 +39,8 @@ interface Props {
  */
 export default function ActivityMapThumbnailReplaceControl({ activityId, polyline, contentRevision, contentSelectedRevision }: Props) {
   const { t } = useTranslation("activity");
-  const { ensureAppCheckReady, functions } = useFirebaseServices();
+  const services = useFirebaseServices();
+  const { ensureAppCheckReady, functions } = services;
   const [capturing, setCapturing] = useState(false);
   const [result, setResult] = useState<{ kind: "done"; mapImageUrl: string } | { kind: "failed" } | null>(null);
   const captureRef = useRef<HTMLDivElement>(null);
@@ -68,7 +71,11 @@ export default function ActivityMapThumbnailReplaceControl({ activityId, polylin
       const canvas = captureRef.current?.querySelector("canvas");
       if (!canvas) throw new Error("map-thumbnail/canvas-not-found");
       const snapshot = copyCanonicalMapThumbnailCanvas(canvas);
-      const mapProjection = map ? captureThumbnailProjection(map, canvas, getCanonicalMapThumbnailCrop(canvas.width, canvas.height)) : undefined;
+      let mapProjection = map ? captureThumbnailProjection(map, canvas, getCanonicalMapThumbnailCrop(canvas.width, canvas.height)) : undefined;
+      if (mapProjection) {
+        const medals = await createPublicActivityClient(services).mapMedals(activityId);
+        if (drawMapThumbnailMedals(snapshot, mapProjection, medals)) mapProjection += ";medals";
+      }
       phase = "encode";
       const imageBase64 = await blobToBase64(await createCanonicalMapThumbnailBlob(snapshot));
       phase = "replace";
@@ -83,7 +90,7 @@ export default function ActivityMapThumbnailReplaceControl({ activityId, polylin
     } catch (error) {
       fail(error, phase);
     }
-  }, [activityId, ensureAppCheckReady, fail, functions, revision]);
+  }, [activityId, ensureAppCheckReady, fail, functions, revision, services]);
 
   function start() {
     handled.current = false;

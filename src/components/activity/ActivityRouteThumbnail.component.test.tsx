@@ -8,6 +8,7 @@ import {
 import PublicActivityRouteThumbnail, { CanonicalActivityRouteThumbnail as ActivityRouteThumbnail } from "./ActivityRouteThumbnail";
 import type { PublicActivityMap } from "../../services/publicActivityMaps";
 import { resetRuntimeConfigForTests } from "../../services/runtimeConfig";
+import * as mapProjection from "../../utils/mapThumbnailProjection";
 
 const thumbnailAnalytics = vi.hoisted(() => ({ track: vi.fn() }));
 vi.mock("../../services/analytics", async importOriginal => ({
@@ -181,6 +182,32 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     expect(onSettled).not.toHaveBeenCalled();
     await act(async () => complete?.());
     await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+  });
+
+  it("draws the authorized medal into the image before publishing the canonical thumbnail", async () => {
+    installSuccessfulCoordinator();
+    const projection = vi.spyOn(mapProjection, "captureThumbnailProjection").mockReturnValue("0.491,0.49,0.02,0.02");
+    const fillText = vi.fn();
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      drawImage: vi.fn(), beginPath: vi.fn(), arc: vi.fn(), fill: vi.fn(), stroke: vi.fn(), fillText,
+    } as unknown as CanvasRenderingContext2D);
+    setCallableImplementation("getActivityPublicStreams", () => ({ data: {
+      activityId: baseProps.activityId, state: "available", mapMedals: [{ id: "effort", position: [0, 0.36], kind: "pr", rank: 2 }],
+    } }));
+    try {
+      renderWithProviders(<ActivityRouteThumbnail {...baseProps} contentRevision={1} contentSelectedRevision={1} captureOnly segmentEffortCount={3} />,
+        { authenticated: true, user: { uid: baseProps.userId } });
+      await waitFor(() => expect(thumbnailInvocations()).toHaveLength(2));
+      expect(fillText.mock.calls[0]?.[0]).toBe("2");
+      expect(fillText.mock.calls[0]?.[1]).toBeCloseTo(1280);
+      expect(fillText.mock.calls[0]?.[2]).toBeCloseTo(457);
+      expect(mockCallableInvocations).toEqual(expect.arrayContaining([
+        expect.objectContaining({ name: "finalizeActivityMapThumbnailUpload", data: expect.objectContaining({ mapProjection: "0.491,0.49,0.02,0.02;medals" }) }),
+      ]));
+    } finally {
+      projection.mockRestore();
+      canvas.mockRestore();
+    }
   });
 
   it("records a visible live map while background capture is still pending", async () => {
