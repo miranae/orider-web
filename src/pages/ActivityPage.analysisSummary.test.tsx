@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 import type AnalysisTab from "../components/AnalysisTab";
@@ -36,7 +36,7 @@ beforeEach(() => {
   mocks.analysisProps.mockClear();
   mocks.lapProps.mockClear();
   mocks.requestStreams.mockClear();
-  const activity = createMockActivity({ id: "summary-only", userId: "test-uid", source: "orider" });
+  const activity = createMockActivity({ id: "summary-only", userId: "test-uid", source: "orider", segmentEffortCount: 0 });
   mocks.model = {
     activity, setActivity: vi.fn(), loadingActivity: false, activityLoadError: null,
     activityProcessing: false, retryActivity: vi.fn(), streams: null, effectiveStreams: null,
@@ -137,6 +137,40 @@ describe("ActivityPage server summary presentation", () => {
     fireEvent.click(screen.getByRole("button", { name: "경로 확인" }));
     expect(mocks.requestStreams).toHaveBeenCalledOnce();
     expect(screen.getByRole("tab", { name: "개요" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it.each([true, false])("loads overview medal streams on first map visibility only for the owner (%s)", isOwner => {
+    mocks.model!.activity!.thumbnailTrack = "preview-route";
+    mocks.model!.activity!.segmentEffortCount = 418;
+    mocks.model!.isActivityOwner = isOwner;
+    mocks.model!.activity!.userId = isOwner ? "test-uid" : "another-rider";
+    let reportVisibility: ((isIntersecting: boolean) => void) | undefined;
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(private callback: IntersectionObserverCallback) {}
+      observe(target: Element) {
+        if (target.matches(".activity-detail-resizable-map")) {
+          reportVisibility = isIntersecting => this.callback([{ target, isIntersecting } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+        }
+      }
+      disconnect() {}
+      unobserve() {}
+    });
+    try {
+      renderWithProviders(<ActivityPage />, { authenticated: true });
+      expect(mocks.requestStreams).not.toHaveBeenCalled();
+      if (isOwner) {
+        expect(reportVisibility).toBeDefined();
+        act(() => reportVisibility?.(false));
+        expect(mocks.requestStreams).not.toHaveBeenCalled();
+        act(() => reportVisibility?.(true));
+        act(() => reportVisibility?.(true));
+        expect(mocks.requestStreams).toHaveBeenCalledOnce();
+      } else {
+        expect(reportVisibility).toBeUndefined();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("renders analysis with no downloaded streams or stream projection", () => {

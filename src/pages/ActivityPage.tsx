@@ -1401,7 +1401,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
       {activeTab === "analysis" && sport === "ride" && overview.enabled && !overview.loading && overview.response?.status === "available" && <ActivityAnalysisSummary presentation={overview.response.presentation} />}
       {activeTab === "analysis" && sport === "ride" && <div className="activity-analysis-exploration-toggle"><Button variant="outline" aria-expanded={analysisExploreOpen} aria-controls="activity-analysis-exploration" onClick={() => setAnalysisExploreOpen(value => !value)}>{t("analysisReading.exploration")}<ChevronDown size={ICON_SIZE.md} aria-hidden="true" /></Button><Text as="p" variant="caption" tone="tertiary">{t("analysisReading.explorationHint")}</Text></div>}
       <div id="activity-analysis-exploration" hidden={activeTab === "analysis" && sport === "ride" && !analysisExploreOpen} className="activity-detail-hero" data-analysis={activeTab === "analysis"} data-testid="activity-detail-hero">
-      {/* ── 지도 또는 인도어 배너 / 수영 풀 시각화 ── */}
       <div id="activity-route-map" className="activity-detail-map relative" data-testid="D1-1" ref={runLocationAnchor} tabIndex={hasTrack ? -1 : undefined} role={hasTrack ? "region" : undefined} aria-label={hasTrack ? t("segments.mapRegion") : undefined}>
       {activeTab === "overview" && activity.thumbnailTrack && !activity.mapImageUrl && (publicAccess || isActivityOwner) && (
         <ActivityRouteThumbnail captureOnly activityId={activity.id} userId={activity.userId} polyline={activity.thumbnailTrack} visibility={activity.visibility} />)}
@@ -1427,6 +1426,8 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         photos={mapPhotos}
         uploadedPhotos={uploadedPhotos}
         medalLayer={medalLayer}
+        requestMedalStreams={activeTab === "overview" && isActivityOwner && hasTrack && !selectedAnalysis && (activity.segmentEffortCount ?? 0) > 0
+          && !(streams || loadingStreams || streamsError || streamsSignInRequired) ? requestStreams : undefined}
         flyToPosition={flyToPosition}
         t={t}
         mapOverlay={isActivityOwner && activeTab === "overview" ? placement => <ActivityMapPrivacyTrigger control={mapPrivacy} className={placement === "overlay" ? "ds-map-resize ds-map-resize--bottom-left" : undefined} /> : undefined}
@@ -1436,7 +1437,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
       </div>
 
       {activeTab === "analysis" && <div className="activity-detail-chart-workspace" aria-label={t("detail.chartsTitle")}>
-      {/* 상세 스트림은 분석 탭 진입 시 자동으로 불러온다. */}
       {streamsSignInRequired && !streams && <ActivityAnalysisSignInCard onSignIn={() => { void signIn(); }} />}
       {streams && !streamsSignInRequired && !streamsError && !loadingStreams && !showStreamSpinner && (!showElevation || elevData.length === 0) && (
         <Card><Text as="p" variant="bodyMedium" tone="secondary">{t("page.chartsUnavailable")}</Text></Card>

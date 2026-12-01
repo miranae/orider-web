@@ -2,7 +2,7 @@ import { activityIndependentRoute } from "./activityIndependentRoute";
 import { importedObservations } from "./importedActivityObservations";
 import NativeOwnerRoutePreview from "./NativeOwnerRoutePreview";
 import { observedRouteAvailable } from "../../../services/activityRouteEvidence";
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { TFunction } from "i18next";
 import type { Activity, ActivityStreams } from "@shared/types";
 import RouteMap from "../../../components/RouteMap";
@@ -38,6 +38,7 @@ type ActivityMediaPanelProps = {
   uploadedPhotos: UploadedPhoto[];
   /** 구간 성과 메달. 공개 경로처럼 원본 표본 번호를 쓸 수 없는 지도에는 그리지 않는다. */
   medalLayer?: SegmentMedalLayer;
+  requestMedalStreams?: () => void;
   flyToPosition: [number, number] | null;
   t: TFunction<"activity">;
   /** 주인 전용 버튼. 지도가 있으면 왼쪽 아래 모서리("overlay"), 지도가 없으면 안내 아래("inline")에 둔다. */
@@ -62,6 +63,7 @@ export function ActivityMediaPanel({
   photos,
   uploadedPhotos,
   medalLayer,
+  requestMedalStreams,
   flyToPosition,
   t,
   mapOverlay,
@@ -69,12 +71,26 @@ export function ActivityMediaPanel({
 }: ActivityMediaPanelProps) {
   const [mapExpanded, setMapExpanded] = useState(false);
   const mapId = useId();
+  const mapFrame = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const frame = mapFrame.current;
+    if (!frame || !requestMedalStreams || typeof IntersectionObserver === "undefined") return;
+    let active = true;
+    const observer = new IntersectionObserver(entries => {
+      if (!active || !entries.some(entry => entry.isIntersecting)) return;
+      active = false;
+      observer.disconnect();
+      requestMedalStreams();
+    });
+    observer.observe(frame);
+    return () => { active = false; observer.disconnect(); };
+  }, [hasTrack, requestMedalStreams]);
   const independentRoute = !streams?.latlng?.length ? activityIndependentRoute(streams) : null;
 
   if (hasTrack || publicRouteParts?.length || activity.mapImageUrl) {
     return (
       <div className="activity-detail-route-frame" data-map-expanded={mapExpanded}>
-        <div id={mapId} className="activity-detail-resizable-map">
+        <div id={mapId} ref={mapFrame} className="activity-detail-resizable-map">
           <RouteMap
             routeParts={publicRouteParts}
             polyline={publicRouteParts ? undefined : activity.thumbnailTrack}
