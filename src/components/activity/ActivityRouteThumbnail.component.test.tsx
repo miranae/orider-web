@@ -15,7 +15,8 @@ vi.mock("../../services/analytics", async importOriginal => ({
 }));
 
 const liveMaps = vi.hoisted(() => ({ maps: {} as Record<string, PublicActivityMap | null>, failed: false }));
-vi.mock("../../hooks/usePublicActivityMaps", () => ({ usePublicActivityMaps: () => liveMaps }));
+const mapSubscription = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/usePublicActivityMaps", () => ({ usePublicActivityMaps: (ids: string[], enabled: boolean) => { mapSubscription(ids, enabled); return liveMaps; } }));
 
 const routeMapControl = vi.hoisted(() => ({
   delayNextCapture: false,
@@ -670,6 +671,23 @@ describe("ActivityRouteThumbnail session route snapshot", () => {
     const changed = renderWithProviders(<ActivityRouteThumbnail {...props} polyline="37.5,126.9;37.6,127.0" />);
     await waitFor(() => expect(routeMapControl.liveMounts).toBe(2));
     changed.unmount();
+  });
+
+  it("releases the public map subscription when a previously visible card leaves the viewport", () => {
+    let observeVisibility!: (entries: { isIntersecting: boolean }[]) => void;
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(callback: typeof observeVisibility) { observeVisibility = callback; }
+      observe() {}
+      disconnect() {}
+    });
+    try {
+      renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} />);
+      expect(mapSubscription).toHaveBeenLastCalledWith([baseProps.activityId], false);
+      act(() => observeVisibility([{ isIntersecting: true }]));
+      expect(mapSubscription).toHaveBeenLastCalledWith([baseProps.activityId], true);
+      act(() => observeVisibility([{ isIntersecting: false }]));
+      expect(mapSubscription).toHaveBeenLastCalledWith([baseProps.activityId], false);
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it("keeps the Mapbox map unmounted while the card is off screen", async () => {

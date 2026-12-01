@@ -180,12 +180,10 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
   ), [embedded, props.activityId, props.captureOnly, props.layout, props.shape, services]);
   const host = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
-  const [seen, setSeen] = useState(false);
   useEffect(() => {
     if (!host.current) return;
     const markSeen = () => {
       if (telemetry.start()) telemetry.begin("previewMs");
-      setSeen(true);
     };
     if (typeof IntersectionObserver === "undefined") { setVisible(true); markSeen(); return; }
     const observer = new IntersectionObserver(([entry]) => {
@@ -195,8 +193,8 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
     }, { rootMargin: "0px" });
     observer.observe(host.current); return () => observer.disconnect();
   }, [telemetry]);
-  // 한 번 화면에 들어온 카드는 피드에 있는 동안 데이터·신호 구독을 유지한다. 다시 들어올 때 재조회하지 않는다.
-  const { maps, failed } = usePublicActivityMaps([props.activityId], seen);
+  // 화면을 벗어난 카드가 신호를 받을 때마다 공개 지도를 다시 조회하지 않도록 구독을 해제한다.
+  const { maps, failed } = usePublicActivityMaps([props.activityId], visible);
   const map = maps[props.activityId];
   const resolvedWithoutRoute = failed || Object.prototype.hasOwnProperty.call(maps, props.activityId);
   const hasRoute = !!(map && (map.mapPreview.encodedPolyline || map.mapPreview.encodedPolylineParts?.length));
