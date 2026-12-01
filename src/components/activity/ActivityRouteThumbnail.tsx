@@ -309,10 +309,8 @@ export function CanonicalActivityRouteThumbnail({
   const [snapshotUrl, setSnapshotUrl] = useState<string | null>(() => readRouteSnapshot(snapshotOwner, keyIdentity));
   useEffect(() => { setSnapshotUrl(readRouteSnapshot(snapshotOwner, keyIdentity)); }, [snapshotOwner, keyIdentity]);
   const handleLiveMapLoad = useCallback(async (map?: MapboxMap) => {
-    if (telemetry?.active()) {
-      telemetry.end("liveMapMs");
-      setLiveResult({ key: keyIdentity, outcome: "live" });
-    }
+    if (telemetry?.active()) telemetry.end("liveMapMs");
+    setLiveResult({ key: keyIdentity, outcome: "live" });
     const host = liveHost.current;
     const canvas = host?.querySelector("canvas");
     if (!canvas) return;
@@ -350,10 +348,8 @@ export function CanonicalActivityRouteThumbnail({
     }
   }, [activityId, encodedPolylineParts, keyIdentity, liveScope, polyline, protectedRoute, routeParts, segmentEffortCount, services, snapshotOwner, telemetry]);
   const handleLiveFallback = useCallback(() => {
-    if (telemetry?.active()) {
-      telemetry.end("liveMapMs");
-      setLiveResult({ key: keyIdentity, outcome: "fallback" });
-    }
+    if (telemetry?.active()) telemetry.end("liveMapMs");
+    setLiveResult({ key: keyIdentity, outcome: "fallback" });
   }, [keyIdentity, telemetry]);
   const setLiveHost = useCallback((host: HTMLDivElement | null) => {
     liveHost.current = host;
@@ -427,8 +423,9 @@ export function CanonicalActivityRouteThumbnail({
   const mayCapture = revisionState.kind !== "invalid" && (visibility === "everyone" || !!user);
   const needsCapture = !encodedPolylineParts && allowCapture && mayCapture && webpCaptureSupported !== false && !!canonicalKey && !canonicalImageUrl;
   // 정본이 있거나, 키 계산이 끝났는데 캡처 대상이 아니거나, 이번 캡처 시도가 정본 없이 끝나면 완료로 본다.
+  const segmentedPreviewReady = !encodedPolylineParts || captureOnly || !!snapshotUrl || liveResult?.key === keyIdentity;
   const settled = !!canonicalImageUrl
-    || (resolvedKeyIdentity === keyIdentity && !needsCapture)
+    || (resolvedKeyIdentity === keyIdentity && !needsCapture && segmentedPreviewReady)
     || (needsCapture && captureEndedIdentity === captureIdentity && !captureSlot);
   useEffect(() => {
     if (!telemetry) return;
@@ -589,14 +586,14 @@ export function CanonicalActivityRouteThumbnail({
       captureResult.current = { identity: captureIdentity, outcome: "captured" };
       setImageUrl(finalized.mapImageUrl);
     } catch (err) {
-      if (!stillCurrent()) return;
       const message = err instanceof Error ? err.message : "";
+      if (message !== "account_changed" && shouldReportMapCaptureError(err)) {
+        logClientError("ActivityRouteThumbnail.captureMap", err, { activityId, phase }, services, viewer, "", stillCurrent);
+      }
+      if (!stillCurrent()) return;
       const reason = message.includes("webp-unsupported") ? "webp_unsupported" : message.endsWith("-timeout") ? "capture_timeout"
         : (phase === "prepare" || phase === "finalize") && !shouldReportMapCaptureError(err) ? "upload_rejected" : "capture_failed";
       captureResult.current = { identity: captureIdentity, outcome: "failed", reason };
-      if (shouldReportMapCaptureError(err)) {
-        logClientError("ActivityRouteThumbnail.captureMap", err, { activityId, phase }, services, viewer, "", stillCurrent);
-      }
     } finally {
       telemetry?.end("captureMs");
       telemetry?.end("encodeMs");

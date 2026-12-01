@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import ActivityRouteThumbnail from "../../components/activity/ActivityRouteThumbnail";
+import ActivityRouteThumbnail, { CanonicalActivityRouteThumbnail } from "../../components/activity/ActivityRouteThumbnail";
 import { ActivityPublicAccess } from "../../features/activity/detail/ActivityPublicAccess";
 import ActivityPage from "../../pages/ActivityPage";
 import type { PublicActivitySessionOptions } from "../../hooks/usePublicActivitySession";
@@ -22,6 +22,13 @@ export default function PublicActivitySurface(props: PublicActivitySessionOption
       const activity = model.activity;
       // 지도 재확인 중(mapFresh=false)에는 경로가 비어 보이므로 완료로 보지 않는다.
       if (!activity || (!activity.thumbnailTrack && !routeParts?.length)) return session.mapFresh ? <SettleImmediately onSettled={settle} /> : null;
+      const encodedParts = session.verifiedMap?.value?.encodedPolylineParts;
+      if (routeParts?.length && encodedParts?.length) {
+        return <CanonicalActivityRouteThumbnail key={model.accessRevision} activityId={activity.id}
+          segmentEffortCount={activity.segmentEffortCount} userId={activity.userId} polyline=""
+          encodedPolylineParts={encodedParts} visibility={activity.visibility} layout="mobile" mobileFullBleed={false}
+          allowCapture={false} onSettled={settle} />;
+      }
       return <ActivityRouteThumbnail activityId={activity.id} segmentEffortCount={activity.segmentEffortCount} userId={activity.userId}
         polyline={activity.thumbnailTrack} visibility={activity.visibility} layout="mobile" mobileFullBleed={false}
         onSettled={settle} />;

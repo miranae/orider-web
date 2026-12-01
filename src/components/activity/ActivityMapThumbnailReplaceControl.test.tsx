@@ -45,6 +45,7 @@ it("captures a new image on the owner's screen and replaces the thumbnail in one
   fireEvent.click(screen.getByRole("button", { name: "지도 썸네일 다시 만들기" }));
   await waitFor(() => expect(replaces()).toHaveLength(before + 1));
   expect(replaces().at(-1)?.data).toEqual({ activityId: "a", imageBase64: "AAAA", mapProjection: "0.49,0.49,0.02,0.02", expectedHeadRevision: 3 });
+  expect(mockCallableInvocations.some(({ name }) => name === "getActivityPublicStreams")).toBe(false);
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("새 썸네일로 바꿨습니다"));
   expect(screen.getByRole("img", { name: "새로 만든 지도 썸네일" })).toHaveAttribute("src", "https://example.test/new.webp");
   expect(screen.queryByTestId("map-thumbnail-replace-capture")).not.toBeInTheDocument();

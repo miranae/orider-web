@@ -1431,7 +1431,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         t={t}
         mapOverlay={isActivityOwner && activeTab === "overview" ? placement => <ActivityMapPrivacyTrigger control={mapPrivacy} className={placement === "overlay" ? "ds-map-resize ds-map-resize--bottom-left" : undefined} /> : undefined}
         mapPanel={isActivityOwner && activeTab === "overview" ? <ActivityMapPrivacyPanel control={mapPrivacy}
-          thumbnail={activity.thumbnailTrack ? { polyline: activity.thumbnailTrack, contentRevision: activity.contentRevision, contentSelectedRevision: activity.contentSelectedRevision } : undefined} /> : undefined}
+          thumbnail={activity.thumbnailTrack ? { polyline: activity.thumbnailTrack, segmentEffortCount: activity.segmentEffortCount, contentRevision: activity.contentRevision, contentSelectedRevision: activity.contentSelectedRevision } : undefined} /> : undefined}
       />}
       </div>
 
