@@ -43,11 +43,11 @@ describe("ActivityMediaPanel no-map state", () => {
       markerPosition:null, hoveredSegment:null, selectedSegmentRange:null, photos:[], uploadedPhotos:[],
       flyToPosition:photoPosition, t:i18n.getFixedT("en","activity") as TFunction<"activity"> };
     const view = render(<ActivityMediaPanel {...props} selectedRunRange={{startIndex:1,endIndex:3}} />);
-    expect(mapProps.mock.lastCall?.[0]).toMatchObject({highlightRange:{startIndex:1,endIndex:3},flyToRange:null,flyToPosition:photoPosition});
+    expect(mapProps.mock.lastCall?.[0]).toMatchObject({highlightRange:{startIndex:1,endIndex:3},flyToRange:null,flyToPosition:photoPosition,previewOnly:false});
     view.rerender(<ActivityMediaPanel {...props} selectedRunRange={{startIndex:1,endIndex:3}} />);
     expect(mapProps.mock.lastCall?.[0]).toMatchObject({highlightRange:{startIndex:1,endIndex:3},flyToRange:null,flyToPosition:photoPosition});
     view.rerender(<ActivityMediaPanel {...props} selectedSegmentRange={{startIndex:1,endIndex:3,requestId:2}} />);
-    expect(mapProps.mock.lastCall?.[0]).toMatchObject({flyToRange:{startIndex:1,endIndex:3,requestId:2},flyToPosition:undefined});
+    expect(mapProps.mock.lastCall?.[0]).toMatchObject({flyToRange:{startIndex:1,endIndex:3,requestId:2},flyToPosition:undefined,previewOnly:false});
   });
 
   it("keeps an unrequested route distinct from missing GPS, retries explicitly, and displays independent geometry", async () => {
@@ -92,16 +92,58 @@ describe("ActivityMediaPanel no-map state", () => {
     expect(screen.getByRole("button", { name: "Check route" })).toBeVisible();
   });
 
+  it("waits for the requested medal route before opening the interactive map", async () => {
+    const requestMedalStreams = vi.fn();
+    const activity = createMockActivity();
+    const props = { activity, sport: "ride" as const, hasTrack: true, summary: activity.summary,
+      markerPosition: null, hoveredSegment: null, photos: [], uploadedPhotos: [], flyToPosition: null,
+      t: i18n.getFixedT("en", "activity") as TFunction<"activity"> };
+    const view = render(<ActivityMediaPanel {...props} streams={null} requestMedalStreams={requestMedalStreams} />);
+    await userEvent.click(screen.getAllByRole("button", { name: "Expand map" })[1]!);
+    expect(requestMedalStreams).toHaveBeenCalledOnce();
+    expect(mapProps.mock.lastCall?.[0].previewOnly).toBe(true);
+    view.rerender(<ActivityMediaPanel {...props} streams={null} loadingStreams />);
+    expect(mapProps.mock.lastCall?.[0].previewOnly).toBe(true);
+    const streams = { latlng: [[37, 127], [37.1, 127.1]] } as ActivityStreams;
+    view.rerender(<ActivityMediaPanel {...props} streams={streams} />);
+    expect(mapProps.mock.lastCall?.[0]).toMatchObject({ previewOnly: false, latlng: streams.latlng });
+  });
+
+  it("opens the map for an explicit location action without opening it for ordinary chart highlights", () => {
+    const activity = createMockActivity();
+    const props = { activity, streams: null, sport: "ride" as const, hasTrack: true, summary: activity.summary,
+      markerPosition: null, hoveredSegment: null, photos: [], uploadedPhotos: [], flyToPosition: null,
+      selectedRunRange: { startIndex: 1, endIndex: 3 }, t: i18n.getFixedT("en", "activity") as TFunction<"activity"> };
+    const view = render(<ActivityMediaPanel {...props} />);
+    expect(mapProps.mock.lastCall?.[0].previewOnly).toBe(true);
+    view.rerender(<ActivityMediaPanel {...props} openMapRequest={1} />);
+    expect(mapProps.mock.lastCall?.[0].previewOnly).toBe(false);
+  });
+
+  it("looks up route coordinates when opening an image-only preview", async () => {
+    const onLoad = vi.fn();
+    const activity = createMockActivity({ thumbnailTrack: "", mapImageUrl: "https://example.test/route.webp" });
+    const props = { activity, streams: null, sport: "ride" as const, hasTrack: false, summary: activity.summary,
+      markerPosition: null, hoveredSegment: null, photos: [], uploadedPhotos: [], flyToPosition: null,
+      t: i18n.getFixedT("en", "activity") as TFunction<"activity"> };
+    render(<ActivityMediaPanel {...props} routeLookup={{ state: "idle", onLoad }} />);
+    expect(onLoad).not.toHaveBeenCalled();
+    expect(mapProps.mock.lastCall?.[0]).toMatchObject({ fallbackImageUrl: activity.mapImageUrl, previewOnly: true });
+    await userEvent.click(screen.getAllByRole("button", { name: "Expand map" })[1]!);
+    expect(onLoad).toHaveBeenCalledOnce();
+    expect(mapProps.mock.lastCall?.[0].previewOnly).toBe(false);
+  });
+
   it.each(["ko", "en"] as const)("toggles map size in %s without remounting or dropping location props", async lng => {
     const user = userEvent.setup();
     const activity = createMockActivity();
-    const selected = { startIndex: 1, endIndex: 2 };
     const marker: [number, number] = [37, 127];
     const labels = lng === "ko" ? ["지도 크게 보기", "지도 기본 크기로 보기"] : ["Expand map", "Restore default map size"];
     render(<ActivityMediaPanel activity={activity} streams={null} sport="ride" hasTrack summary={activity.summary}
-      markerPosition={marker} hoveredSegment={null} selectedSegmentRange={selected} photos={[]} uploadedPhotos={[]}
-      flyToPosition={marker} t={i18n.getFixedT(lng, "activity") as TFunction<"activity">} />);
+      markerPosition={marker} hoveredSegment={null} photos={[]} uploadedPhotos={[]}
+      flyToPosition={null} t={i18n.getFixedT(lng, "activity") as TFunction<"activity">} />);
     const map = screen.getByTestId("route-map");
+    expect(mapProps.mock.lastCall?.[0].previewOnly).toBe(true);
     const buttons = screen.getAllByRole("button", { name: labels[0] });
     expect(buttons).toHaveLength(2);
     expect(buttons[0]).toHaveClass("ds-map-resize--top-left");
@@ -120,7 +162,7 @@ describe("ActivityMediaPanel no-map state", () => {
     });
     expect(buttons[0]).toHaveFocus();
     expect(screen.getByTestId("route-map")).toBe(map);
-    expect(mapProps.mock.lastCall?.[0]).toMatchObject({ markerPosition: marker, flyToRange: selected, showRouteEndpoints: true, routeLineWidth: 3 });
+    expect(mapProps.mock.lastCall?.[0]).toMatchObject({ markerPosition: marker, flyToPosition: null, previewOnly: false, showRouteEndpoints: true, routeLineWidth: 3 });
     buttons[1]!.focus();
     await user.keyboard("[Space]");
     expect(buttons[1]).toHaveFocus();
@@ -129,6 +171,7 @@ describe("ActivityMediaPanel no-map state", () => {
       expect(button).toHaveAccessibleName(labels[0]);
     });
     expect(screen.getByTestId("route-map")).toBe(map);
+    expect(mapProps.mock.lastCall?.[0].previewOnly).toBe(true);
   });
 
   it("draws independent native geometry without binding sensor indices or hover positions", () => {

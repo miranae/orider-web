@@ -2,7 +2,7 @@ import { unwrapLongitudeNear, isRoutePosition, routeSlots, drawableRouteSlots, p
 
 type Pixel = [number, number];
 type Range = { startIndex: number; endIndex: number };
-type StaticGeometry = { path: string | null; points: Pixel[]; selectionPath?: string | null; selectionPoints?: Pixel[] };
+type StaticGeometry = { path: string | null; points: Pixel[]; selectionPath?: string | null; selectionPoints?: Pixel[]; markerPixels?: Array<Pixel | null> };
 
 function trace(pixels: (Pixel | null)[], starts: Set<number>): string | null {
   let move = true;
@@ -17,7 +17,7 @@ function trace(pixels: (Pixel | null)[], starts: Set<number>): string | null {
 
 /** 지도와 같은 투영 및 단일 배율로 대체 경로와 선택 구간의 실제 비율을 유지한다. */
 export function buildStaticRouteGeometry(positions: readonly RouteSlot[], segmentStarts: readonly number[] = [],
-  { pointsOnly = false, range, selectedPosition }: { pointsOnly?: boolean; range?: Range; selectedPosition?: [number,number] } = {}): StaticGeometry {
+  { pointsOnly = false, range, selectedPosition, markers }: { pointsOnly?: boolean; range?: Range; selectedPosition?: [number,number]; markers?: readonly RouteSlot[] } = {}): StaticGeometry {
   const normalized = routeSlots(positions);
   const lines = pointsOnly ? [] : drawableRouteSlots(normalized, segmentStarts);
   const hasLine = lines.some(isRoutePosition);
@@ -84,6 +84,11 @@ export function buildStaticRouteGeometry(positions: readonly RouteSlot[], segmen
   const pixels = projected.map(toPixel);
   const geometry: StaticGeometry = hasLine ? { path: trace(pixels.map((point, index) => lines[index] ? point : null), starts), points: [] }
     : { path: null, points: pixels.filter((point): point is Pixel => point !== null) };
+  if (markers?.length) {
+    const centerLongitude = (minX + maxX) * 90 / Math.PI;
+    geometry.markerPixels = markers.map(marker => isRoutePosition(marker)
+      ? toPixel(project([marker[0], unwrapLongitudeNear(marker[1], centerLongitude)])) : null);
+  }
   if (range && Number.isInteger(range.startIndex) && Number.isInteger(range.endIndex)) {
     const lo = Math.max(0, Math.min(range.startIndex, range.endIndex));
     const hi = Math.min(pixels.length - 1, Math.max(range.startIndex, range.endIndex));
