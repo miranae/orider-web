@@ -271,7 +271,7 @@ describe("ActivityPage", () => {
     setDocData("activity_streams/test-activity", { userId: "test-uid", json: JSON.stringify({
       userId: "test-uid", time: [0, 1, 2, 3, 4], distance: [0, 10, 20, 30, 40],
       latlng: [[37, 127], [37.001, 127], [37.002, 127], [37.003, 127], [37.004, 127]],
-      segment_efforts: [effort],
+      segment_efforts: [effort, { ...effort, id: "other-effort", name: "다른 오르막", startIndex: 2, endIndex: 4, prRank: 2 }],
     }) });
     const { container } = renderWithProviders(<><nav aria-label="Global navigation" style={{ position: "sticky", top: 0 }} /><ActivityPage /></>, { authenticated: true });
     vi.spyOn(screen.getByRole("navigation", { name: "Global navigation" }), "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 320, 52));
@@ -293,6 +293,12 @@ describe("ActivityPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "구간으로 돌아가기" }));
     expect(action).toHaveFocus();
     expect(screen.getAllByRole("link", { name: /합성 언덕/ }).every(link => link.getAttribute("href")?.includes("currentEffortId=native-effort"))).toBe(true);
+    act(() => routeMapProps.mock.lastCall?.[0].onMedalSelect("medal-other-effort"));
+    expect(routeMapProps.mock.lastCall?.[0]).toMatchObject({ selectedMedalId: "medal-other-effort", highlightRange: { startIndex: 2, endIndex: 4 } });
+    expect(routeMapProps.mock.lastCall?.[0].flyToRange).toBeNull();
+    expect(screen.queryByRole("button", { name: "구간으로 돌아가기" })).not.toBeInTheDocument();
+    act(() => routeMapProps.mock.lastCall?.[0].onMedalSelect("medal-other-effort"));
+    expect(routeMapProps.mock.lastCall?.[0].highlightRange).toBeUndefined();
     fireEvent.click(screen.getByRole("tab", { name: "분석" }));
     expect(screen.queryByRole("button", { name: "구간으로 돌아가기" })).not.toBeInTheDocument();
     expect(routeMapProps.mock.lastCall?.[0].highlightRange).toBeUndefined();

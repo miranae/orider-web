@@ -6,7 +6,7 @@ import {
   Button, IconButton, ControlToolbar, ToolbarButton, DropdownSelect, MediaViewer, Checkbox, Card, Section, Disclosure, Select, Field, Input, DataTable, ComboChart, Text, ToggleControls, ToggleButton,
   Stat, Chip, Spinner, Toast, ChartRangeControls, type ChartRangeMode, SegmentTimeline, ReferenceGauge, BeforeAfterPlot,
   type DataTableColumn,
-  MapResizeControls, MapNavigation, MapControlButton, ChartLegend, ChartValue, ChartTooltip,
+  MapResizeControls, MapNavigation, MapControlButton, MapMedalButton, ChartLegend, ChartValue, ChartTooltip,
   ComparisonChart, CHART_PRESENTATION, DEFAULT_THEME,
 } from '../theme';
 import { panChartRange } from '../theme/charts/chartViewport';
@@ -115,6 +115,7 @@ function ControlsCatalog() {
   const [comboEmpty, setComboEmpty] = useState(false);
   const [message, setMessage] = useState('버튼을 누르면 여기에 결과를 표시합니다.');
   const [expanded, setExpanded] = useState(false);
+  const [medalPressed, setMedalPressed] = useState(false);
   const [camera, setCamera] = useState(1);
   const [axis, setAxis] = useState<'distance' | 'time'>('distance');
   const [metrics, setMetrics] = useState<FixtureMetric[]>(['hr', 'power', 'speed']);
@@ -417,6 +418,9 @@ function ControlsCatalog() {
                 })}
               </g>
             </svg>
+            <div style={{ position: "absolute", top: "45%", left: "30%" }}>
+              <MapMedalButton label="예시 구간 · 1:18 · PR" mark="1" tone="gold" pressed={medalPressed} onClick={() => setMedalPressed(value => !value)} />
+            </div>
             <div className="catalog-map-caption">예시 경로 · {viewport ? '차트에서 보는 구간 강조' : '전체 경로'}</div>
             <MapResizeControls expanded={expanded} controlsId="catalog-map-surface" expandLabel="지도 영역 확대" collapseLabel="지도 영역 축소" onToggle={() => setExpanded(!expanded)} />
             <MapNavigation aria-label="예시 지도 카메라"><MapControlButton iconOnly aria-label="지도 배율 확대" disabled={camera >= 2.5} onClick={() => setCamera(Math.min(2.5, camera + 0.5))}><Plus /></MapControlButton><MapControlButton iconOnly aria-label="지도 배율 축소" disabled={camera <= 1} onClick={() => setCamera(Math.max(1, camera - 0.5))}><Minus /></MapControlButton><MapControlButton iconOnly aria-label="경로 전체 보기" disabled={camera === 1} onClick={() => setCamera(1)}><Crosshair /></MapControlButton></MapNavigation>

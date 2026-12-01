@@ -1226,3 +1226,53 @@ it("passes native references to marker and popup, then drops a removed selected 
  view.rerender(<RouteMap latlng={[[37,127],[37.01,127.01]]} photos={[]} />);
  expect(screen.queryByTestId("map-popup")).toBeNull(); expect(screen.queryByRole("img",{name:"Native marker"})).toBeNull();
 });
+
+describe("RouteMap 구간 성과 메달", () => {
+  const medals = [
+    { id: "medal-a", position: [37, 127] as [number, number], mark: "1", tone: "gold" as const, label: "오르막 A · 1:00 · PR" },
+    { id: "medal-b", position: [37.0001, 127.0001] as [number, number], mark: "2", tone: "silver" as const, label: "오르막 B · 2:00 · 2nd" },
+    { id: "medal-c", position: [37.5, 127.5] as [number, number], mark: "K", tone: "kom" as const, label: "오르막 C · 3:00 · KOM #1" },
+  ];
+  const mapApi = (scale: number) => {
+    const handlers: Record<string, () => void> = {};
+    return {
+      handlers, fitBounds: vi.fn(), flyTo: vi.fn(), resize: vi.fn(), zoomIn: vi.fn(), zoomOut: vi.fn(), getContainer: () => document.createElement("div"),
+      project: vi.fn(([longitude, latitude]: [number, number]) => ({ x: (longitude - 127) * scale.valueOf(), y: (latitude - 37) * scale.valueOf() })),
+      on: vi.fn((name: string, handler: () => void) => { handlers[name] = handler; }), off: vi.fn(),
+    };
+  };
+
+  it("겹치는 메달은 순위가 높은 것만 그리고 이름표 글자는 두지 않는다", () => {
+    mapProps.api = mapApi(1000);
+    renderWithProviders(<RouteMap latlng={[[37, 127], [37.5, 127.5]]} medals={medals} />);
+    const drawn = Array.from(document.querySelectorAll("[data-route-medal]"));
+    expect(drawn.map(node => node.getAttribute("data-route-medal"))).toEqual(["medal-a", "medal-c"]);
+    expect(drawn.map(node => node.textContent)).toEqual(["1", "K"]);
+    expect(screen.getByRole("button", { name: "오르막 A · 1:00 · PR" })).toBeInTheDocument();
+  });
+
+  it("지도를 키우면 겹치지 않게 된 메달을 다시 고른다", () => {
+    const api = mapApi(1000);
+    mapProps.api = api;
+    renderWithProviders(<RouteMap latlng={[[37, 127], [37.5, 127.5]]} medals={medals} />);
+    expect(document.querySelectorAll("[data-route-medal]")).toHaveLength(2);
+    api.project.mockImplementation(([longitude, latitude]: [number, number]) => ({ x: (longitude - 127) * 1_000_000, y: (latitude - 37) * 1_000_000 }));
+    act(() => api.handlers.moveend?.());
+    expect(document.querySelectorAll("[data-route-medal]")).toHaveLength(3);
+  });
+
+  it("메달을 누르면 그 메달을 알리고, 고른 메달은 겹쳐도 그린다", () => {
+    mapProps.api = mapApi(1000);
+    const onMedalSelect = vi.fn();
+    renderWithProviders(<RouteMap latlng={[[37, 127], [37.5, 127.5]]} medals={medals} selectedMedalId="medal-b" onMedalSelect={onMedalSelect} />);
+    expect(document.querySelector('[data-route-medal="medal-b"]')).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(document.querySelector('[data-route-medal="medal-c"]')!);
+    expect(onMedalSelect).toHaveBeenCalledWith("medal-c");
+  });
+
+  it("메달이 없으면 아무것도 그리지 않는다", () => {
+    mapProps.api = mapApi(1000);
+    renderWithProviders(<RouteMap latlng={[[37, 127], [37.5, 127.5]]} medals={[]} />);
+    expect(document.querySelector("[data-route-medal]")).toBeNull();
+  });
+});
