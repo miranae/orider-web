@@ -66,6 +66,8 @@ export default function ActivityMapThumbnailReplaceControl({ activityId, polylin
   const handleMapLoad = useCallback(async (map?: MapboxMap) => {
     if (handled.current) return;
     handled.current = true;
+    const viewer = services.auth.currentUser;
+    const stillCurrent = () => services.auth.currentUser === viewer && services.isSessionApproved?.(viewer) !== false;
     let phase = "capture";
     try {
       const canvas = captureRef.current?.querySelector("canvas");
@@ -73,15 +75,20 @@ export default function ActivityMapThumbnailReplaceControl({ activityId, polylin
       const snapshot = copyCanonicalMapThumbnailCanvas(canvas);
       let mapProjection = map ? captureThumbnailProjection(map, canvas, getCanonicalMapThumbnailCrop(canvas.width, canvas.height)) : undefined;
       if (mapProjection) {
-        const medals = await createPublicActivityClient(services).mapMedals(activityId);
+        const medals = await createPublicActivityClient(services).mapMedals(activityId).catch(error => {
+          if (stillCurrent()) logClientError("ActivityMapThumbnailReplaceControl.medals", error, { activityId }, services);
+          return [];
+        });
         if (drawMapThumbnailMedals(snapshot, mapProjection, medals)) mapProjection += ";medals";
       }
+      if (!stillCurrent()) throw new Error("account_changed");
       phase = "encode";
       const imageBase64 = await blobToBase64(await createCanonicalMapThumbnailBlob(snapshot));
       phase = "replace";
       const payload = { activityId, imageBase64, ...(mapProjection ? { mapProjection } : {}), ...(revision.kind === "managed" ? { expectedHeadRevision: revision.headRevision } : {}) };
       const data = await invokeMapThumbnailCoordinatorWithRetry(async forceRefresh => {
         await ensureAppCheckReady(forceRefresh);
+        if (!stillCurrent()) throw new Error("account_changed");
         return (await httpsCallable<typeof payload, { mapImageUrl: string }>(functions, "replaceActivityMapThumbnail")(payload)).data;
       });
       if (!data?.mapImageUrl) throw new Error("map-thumbnail/replace-missing-url");

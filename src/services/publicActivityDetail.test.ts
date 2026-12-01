@@ -101,6 +101,19 @@ it("does not dispatch streams after same-UID SDK session replacement during AppC
   expect(mocks.call).not.toHaveBeenCalled();
 });
 
+it("does not request preview medals after the host withdraws approval during App Check", async () => {
+  const source = services("viewer");
+  let approved = true;
+  source.isSessionApproved = () => approved;
+  let ready!: () => void;
+  mocks.ready.mockReturnValue(new Promise<void>(resolve => { ready = resolve; }));
+  const read = createPublicActivityClient(source).mapMedals("a");
+  approved = false;
+  ready();
+  await expect(read).rejects.toThrow("account_changed");
+  expect(mocks.call).not.toHaveBeenCalled();
+});
+
 it("bounds fallback AppCheck waiting and prevents late callable dispatch", async () => {
  vi.useFakeTimers(); let ready!: () => void; mocks.ready.mockReturnValue(new Promise<void>(resolve => { ready = resolve; }));
  try {

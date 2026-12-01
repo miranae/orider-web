@@ -436,16 +436,24 @@ it("shows authorized medal points on disconnected public geometry without origin
     viewerHasKudos: false, mapPreview: {encodedPolyline: null, encodedPolylineParts: parts.map(encodePolyline), imageUrl: null},
     content: {status: "ready", activityId: activity.id, comments: [], photos: [], memo: null}};
   setCallableResult("getActivityPublicDetail", {data: detail});
-  setCallableResult("getPublicSegmentMetadata", {data: {items: [{id: "split-segment", status: "active", startLatlng: [37,127]}]}});
+  setCallableResult("getPublicSegmentMetadata", {data: {items: [
+    {id: "split-segment", status: "active", startLatlng: [37,127]},
+    {id: "hidden-segment", status: "active", startLatlng: [37.5,127.5]},
+  ]}});
   setCallableResult("getActivityPublicStreams", {data: {activityId: activity.id, state: "available", streamInputRevision: "a".repeat(64), sourceLayer: "api_streams",
     streams: {time: [0,1,2,3], distance: [0,10,20,30],
       segment_efforts: [{id: "split-effort", name: "분리 원본 구간", elapsedTime: 2, movingTime: 2, distance: 20, startIndex: 0, endIndex: 2,
         averageWatts: null, averageHeartrate: null, maxHeartrate: null, averageCadence: null, prRank: 2, komRank: null, achievements: [],
-        segment: {id: "split-segment", name: "분리 원본 구간", distance: 20, averageGrade: 1, maximumGrade: 2, elevationHigh: 2, elevationLow: 1, climbCategory: 0, starred: false}}]}}});
+        segment: {id: "split-segment", name: "분리 원본 구간", distance: 20, averageGrade: 1, maximumGrade: 2, elevationHigh: 2, elevationLow: 1, climbCategory: 0, starred: false}},
+      {id: "hidden-effort", name: "표시 경로 밖의 구간", elapsedTime: 3, distance: 10, startIndex: 1, endIndex: 2,
+        averageWatts: null, averageHeartrate: null, maxHeartrate: null, averageCadence: null, movingTime: 3,
+        prRank: 1, komRank: null, achievements: [], segment: {id: "hidden-segment", name: "표시 경로 밖의 구간", distance: 10,
+          averageGrade: 1, maximumGrade: 2, elevationHigh: 2, elevationLow: 1, climbCategory: 0, starred: false}}]}}});
   renderWithProviders(<ActivityPage publicAccess={{activityId: activity.id, retryKey: 0, initialDetail: detail as never, onReady: () => {}, onError: () => {}}} />,
     {authenticated: true, route: `/ko/activity/${activity.id}?tab=segments`});
   expect((await screen.findAllByText("분리 원본 구간")).length).toBeGreaterThan(0);
   expect(screen.queryByRole("button", {name: "분리 원본 구간 지도에서 보기"})).not.toBeInTheDocument();
   expect(routeMapProps.mock.calls.some(([props]) => JSON.stringify(props.routeParts) === JSON.stringify(parts))).toBe(true);
   await waitFor(() => expect(routeMapProps.mock.calls.some(([props]) => props.medals?.some(medal => medal.id === "medal-split-effort" && medal.mark === "2"))).toBe(true));
+  expect(routeMapProps.mock.lastCall?.[0].medals?.map(medal => medal.id)).toEqual(["medal-split-effort"]);
 });

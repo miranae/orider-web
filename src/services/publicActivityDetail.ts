@@ -40,7 +40,7 @@ export function createPublicActivityClient(services: FirebaseServices, options: 
   const owner = services.auth.currentUser;
   const uid = owner?.uid ?? null;
   const assertAccount = () => {
-    if (services.auth.currentUser !== owner) throw new Error("account_changed");
+    if (services.auth.currentUser !== owner || services.isSessionApproved?.(owner) === false) throw new Error("account_changed");
   };
   async function call<T>(name: string, payload: object): Promise<T> {
     let expired = false;

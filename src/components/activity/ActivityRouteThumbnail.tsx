@@ -5,6 +5,8 @@ import type { Map as MapboxMap } from "mapbox-gl";
 import { captureThumbnailProjection } from "../../utils/mapThumbnailProjection";
 import { drawMapThumbnailMedals } from "../../utils/mapThumbnailMedals";
 import { createPublicActivityClient } from "../../services/publicActivityDetail";
+import { pinMedalsToDisplayedRoute } from "../../features/activity/detail/segmentMapPlacements";
+import { routeTrackSlots } from "../../utils/routeGeometry";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { httpsCallable } from "firebase/functions";
@@ -311,20 +313,30 @@ export function CanonicalActivityRouteThumbnail({
     const host = liveHost.current;
     const canvas = host?.querySelector("canvas");
     if (!canvas) return;
+    const viewer = services.auth.currentUser;
+    const stillCurrent = () => mounted.current && liveHost.current === host && services.auth.currentUser === viewer
+      && services.isSessionApproved?.(viewer) !== false;
     try {
       let output = canvas;
       // Segmented and protected previews are local snapshots without a stored image.
       if ((protectedRoute || encodedPolylineParts) && (segmentEffortCount ?? 0) > 0 && map) {
-        const projection = captureThumbnailProjection(map, canvas, getCanonicalMapThumbnailCrop(canvas.width, canvas.height, dimensions));
+        const { width, height } = canvas;
+        const projection = captureThumbnailProjection(map, canvas, { sourceX: 0, sourceY: 0, sourceWidth: width, sourceHeight: height });
         if (projection) {
-          output = copyCanonicalMapThumbnailCanvas(canvas, dimensions);
-          const medals = await createPublicActivityClient(services).mapMedals(activityId).catch(() => []);
-          if (!mounted.current || liveHost.current !== host) return;
-          drawMapThumbnailMedals(output, projection, medals);
+          output = document.createElement("canvas");
+          output.width = width;
+          output.height = height;
+          output.getContext("2d")?.drawImage(canvas, 0, 0);
+          const medals = await createPublicActivityClient(services).mapMedals(activityId).catch(error => {
+            if (stillCurrent()) logClientError("ActivityRouteThumbnail.medals", error, { activityId }, services);
+            return [];
+          });
+          if (!stillCurrent()) return;
+          drawMapThumbnailMedals(output, projection, pinMedalsToDisplayedRoute(medals, routeParts ?? [routeTrackSlots(polyline)]));
         }
       }
       output.toBlob(blob => {
-        if (!blob || !mounted.current || liveHost.current !== host) return;
+        if (!blob || !stillCurrent()) return;
         const url = URL.createObjectURL(blob);
         storeRouteSnapshot(snapshotOwner, activityId, keyIdentity, url);
         // 스냅샷으로 바꿔 Mapbox 지도(WebGL)를 바로 내린다.
@@ -333,7 +345,7 @@ export function CanonicalActivityRouteThumbnail({
     } catch (error) {
       logClientError("ActivityRouteThumbnail.routeSnapshot", error, { activityId });
     }
-  }, [activityId, dimensions, encodedPolylineParts, keyIdentity, protectedRoute, segmentEffortCount, services, snapshotOwner, telemetry]);
+  }, [activityId, encodedPolylineParts, keyIdentity, polyline, protectedRoute, routeParts, segmentEffortCount, services, snapshotOwner, telemetry]);
   const handleLiveFallback = useCallback(() => {
     if (telemetry?.active()) {
       telemetry.end("liveMapMs");
@@ -515,12 +527,16 @@ export function CanonicalActivityRouteThumbnail({
         setCaptureSlot((current) => current === ownedSlot ? null : current);
       }
 
-      const stillCurrent = () => mounted.current && activeCanonicalKey.current === captureIdentity
-        && services.isSessionApproved?.(services.auth.currentUser) !== false;
+      const viewer = services.auth.currentUser;
+      const stillCurrent = () => mounted.current && activeCanonicalKey.current === captureIdentity && services.auth.currentUser === viewer
+        && services.isSessionApproved?.(viewer) !== false;
       if (!stillCurrent()) return;
       let mapProjection = variant === "wide" ? projection : undefined;
       if (projection && (segmentEffortCount ?? 0) > 0) {
-        const medals = await createPublicActivityClient(services).mapMedals(activityId);
+        const medals = await createPublicActivityClient(services).mapMedals(activityId).catch(error => {
+          if (stillCurrent() && shouldReportMapCaptureError(error)) logClientError("ActivityRouteThumbnail.medals", error, { activityId }, services);
+          return [];
+        });
         if (!stillCurrent()) return;
         if (drawMapThumbnailMedals(snapshot, projection, medals) && mapProjection) mapProjection += ";medals";
       }
