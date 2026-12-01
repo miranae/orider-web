@@ -61,7 +61,7 @@ export { DropdownSelect, type DropdownSelectProps, type DropdownSelectOption } f
 
 export { ControlToolbar, ToolbarGroup, ToolbarButton, type ControlToolbarProps, type ToolbarGroupProps, type ToolbarButtonProps } from './ControlToolbar';
 export { ToggleControls, ToggleButton, ToggleNote, type ToggleControlsProps, type ToggleButtonProps } from './ToggleControls';
-export { MapResizeControls, MapNavigation, MapControlButton, type MapResizeControlsProps, type MapNavigationProps, type MapControlButtonProps } from './MapControls';
+export { MapResizeControls, MapNavigation, MapControlButton, MapMedalButton, MAP_MEDAL_TOUCH_SIZE, type MapMedalTone, type MapResizeControlsProps, type MapNavigationProps, type MapControlButtonProps } from './MapControls';
 export { ChartLane, ChartPlot, ChartRangeCaption, ChartValue, CHART_PRESENTATION, CHART_PRESENTATION_DENSITY, type ChartLaneProps, type ChartPlotProps, type ChartValueProps } from './Chart';
 
 export { ComparisonChart, type ComparisonChartProps, type ComparisonChartLane, type ComparisonChartSeries, type ComparisonChartLabels } from './ComparisonChart';

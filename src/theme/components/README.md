@@ -252,6 +252,7 @@ import {
 - `MapResizeControls`는 좌상단·우하단의 같은 `//` 액션을 제공한다. 지도 영역 높이와 카메라 상태는
   포함하지 않는다. `MapControlButton`은 `aria-label` 필수이며 기본 title도 그 이름을 쓴다.
   `MapNavigation`은 기본 우상단 세로 배치이며 `orientation="horizontal"`도 지원한다.
+- `MapMedalButton`은 경로 위 성과의 표식과 선택 상태를 표시한다. 위치와 선택 동작은 호출자가 전달한다.
 - `ChartHeader size="compact"`는 시스템 글꼴의 subtitle 위계, `ChartLegend marker="dot"`는 기록별 색 점 범례다.
   기본 헤더와 선 범례의 기존 호출은 바뀌지 않는다.
 - `ChartLane subdued`는 배경 레인의 낮은 위계, `ChartPlot tone="background"`는 72px 높이다.
