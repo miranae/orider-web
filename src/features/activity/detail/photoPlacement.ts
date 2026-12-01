@@ -1,5 +1,5 @@
 import { isRoutePosition, type RoutePosition } from "../../../utils/routeGeometry";
-import { normalizeEpochMilliseconds } from "../../../utils/timestampUnit";
+import { detectTimestampUnit, normalizeEpochMilliseconds } from "../../../utils/timestampUnit";
 import { extractGpsFromFile, extractTakenAtTextFromFile } from "./photoGps";
 
 /** 주행 시작 전·종료 후 이 시간까지는 주행 중 사진으로 본다(앱 shared `ActivityPhotoPlacement` 와 같은 값). */
@@ -21,15 +21,18 @@ export function normalizePhotoLocation(raw: unknown): RoutePosition | null {
 
 export interface PhotoTrackPoint { timeMs: number; position: RoutePosition }
 
-/** 기록 스트림(시작 시각 + 경과 초 + 좌표)을 사진 자리 계산용 경로로 만든다. 좌표가 빈 표본은 건너뛴다. */
+/** 기록 스트림(상대 초 또는 절대시각과 좌표)을 사진 자리 계산용 경로로 만든다. 좌표가 빈 표본은 건너뛴다. */
 export function photoTrackFromStreams(activityStartMs: number | undefined, time: unknown, latlng: unknown): PhotoTrackPoint[] {
-  if (!Number.isFinite(activityStartMs) || !Array.isArray(time) || !Array.isArray(latlng)) return [];
+  if (!Array.isArray(time) || !Array.isArray(latlng)) return [];
   const track: PhotoTrackPoint[] = [];
   for (let index = 0; index < Math.min(time.length, latlng.length); index += 1) {
-    const seconds = time[index], position = latlng[index];
-    if (typeof seconds !== "number" || !Number.isFinite(seconds) || !isRoutePosition(position)) continue;
+    const sampleTime = time[index], position = latlng[index];
+    if (typeof sampleTime !== "number" || !Number.isFinite(sampleTime) || sampleTime < 0 || !isRoutePosition(position)) continue;
     if (position[0] === 0 && position[1] === 0) continue;
-    track.push({ timeMs: activityStartMs! + seconds * 1000, position: [position[0], position[1]] });
+    const timeMs = detectTimestampUnit(sampleTime) === "relative_sec"
+      ? (activityStartMs ?? NaN) + sampleTime * 1000 : normalizeEpochMilliseconds(sampleTime);
+    if (typeof timeMs !== "number" || !Number.isFinite(timeMs)) continue;
+    track.push({ timeMs, position: [position[0], position[1]] });
   }
   return track;
 }

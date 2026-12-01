@@ -23,6 +23,11 @@ describe("찍은 시각으로 사진 자리 찾기", () => {
     expect(locatePhotoByTime(start + 70_000, track)).toEqual([37.51, 127.01]);
     expect(locatePhotoByTime(start + 400_000, track)).toEqual([37.52, 127.02]);
   });
+  it.each([1, 1000])("절대시각 단위 %i로 기록된 위치를 보존한다", (divisor) => {
+    const absoluteTrack = photoTrackFromStreams(start, [(start + 30_000) / divisor, (start + 90_000) / divisor], [[37.5, 127], [37.51, 127.01]]);
+    expect(absoluteTrack.map(point => point.timeMs)).toEqual([start + 30_000, start + 90_000]);
+    expect(locatePhotoByTime(start + 80_000, absoluteTrack)).toEqual([37.51, 127.01]);
+  });
   it("주행 시간대 밖에서 찍은 사진은 자리를 만들지 않는다", () => {
     expect(locatePhotoByTime(start - 121_000, track)).toBeNull();
     expect(locatePhotoByTime(start + 600_000 + 121_000, track)).toBeNull();

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useMemo } from "react";
 import type { RouteMapMedal } from "../../../components/RouteMap";
 import { segmentMedalMark, segmentMedalRankText, segmentMedals, type SegmentMedalEffort } from "./segmentMedals";
 
@@ -15,7 +15,7 @@ export interface SegmentMedalLayer {
  */
 export function useSegmentMapMedals<Effort extends SegmentMedalEffort>(
   enabled: boolean, efforts: readonly Effort[], latlng: unknown,
-  highlighted: Effort | null, setHighlighted: Dispatch<SetStateAction<Effort | null>>, formatTime: (seconds: number) => string,
+  highlighted: Effort | null, onSelect: (effort: Effort) => void, formatTime: (seconds: number) => string,
 ): SegmentMedalLayer {
   const selected = useMemo(() => enabled ? segmentMedals(efforts, latlng) : [], [enabled, efforts, latlng]);
   const medals = useMemo<RouteMapMedal[]>(() => selected.map(medal => ({
@@ -26,7 +26,7 @@ export function useSegmentMapMedals<Effort extends SegmentMedalEffort>(
   })), [selected, formatTime]);
   const onMedalSelect = useCallback((id: string) => {
     const effort = selected.find(medal => medal.id === id)?.effort;
-    if (effort) setHighlighted(previous => previous?.id === effort.id ? null : effort);
-  }, [selected, setHighlighted]);
+    if (effort) onSelect(effort);
+  }, [selected, onSelect]);
   return { medals, selectedMedalId: highlighted ? `medal-${highlighted.id}` : null, onMedalSelect };
 }

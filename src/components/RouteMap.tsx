@@ -6,7 +6,7 @@ import { useMemo, useEffect, useRef, useCallback, useState, useId } from "react"
 import { useTranslation } from "react-i18next";
 import Map, { Source, Layer, Marker, Popup, useMap } from "react-map-gl/mapbox";
 import { ImageOff, LocateFixed, Minus, Plus } from "lucide-react";
-import { Button, MapNavigation, MapControlButton } from "../theme/components";
+import { Button, MapNavigation, MapControlButton, MapMedalButton, MAP_MEDAL_TOUCH_SIZE, type MapMedalTone } from "../theme/components";
 import type { LngLatBoundsLike } from "mapbox-gl";
 // 컨트롤/팝업 스타일. 메인 entry 가 아닌 RouteMap chunk 와 함께 로드 (홈 진입 시 1.6MB 절약).
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -34,18 +34,10 @@ export interface RouteMapMedal {
   position: [number, number];
   /** 메달 안의 짧은 글자(1·2·3·K). */
   mark: string;
-  tone: "gold" | "silver" | "bronze" | "kom";
+  tone: MapMedalTone;
   /** 스크린리더·툴팁용 설명(구간 이름 · 기록 · 순위). */
   label: string;
 }
-
-const MEDAL_DIAMETER = 24;
-const MEDAL_TONE: Record<RouteMapMedal["tone"], string> = {
-  gold: "bg-yellow-400 text-yellow-900",
-  silver: "bg-slate-300 text-slate-900",
-  bronze: "bg-[var(--amber)] text-[var(--bg-0)]",
-  kom: "bg-[var(--lime)] text-[var(--bg-0)]",
-};
 
 /**
  * 메달은 지도가 비쳐 보이게 반투명으로 그리고 이름표는 두지 않는다(글자가 겹쳐 경로를 가린다).
@@ -56,21 +48,21 @@ function RouteMapMedals({ medals, selectedId, onSelect }: { medals: RouteMapMeda
   const [visibleIds, setVisibleIds] = useState<ReadonlySet<string> | null>(null);
   useEffect(() => {
     if (!map) return;
-    const select = () => setVisibleIds(new Set(visibleSegmentMedals(medals.map(medal => {
+    const selected = medals.find(medal => medal.id === selectedId);
+    const ordered = selected ? [selected, ...medals.filter(medal => medal !== selected)] : medals;
+    const select = () => setVisibleIds(new Set(visibleSegmentMedals(ordered.map(medal => {
       const point = map.project([medal.position[1], medal.position[0]]);
       return { medal, x: point.x, y: point.y };
-    }), MEDAL_DIAMETER).map(medal => medal.id)));
+    }), MAP_MEDAL_TOUCH_SIZE).map(medal => medal.id)));
     select();
     map.on("moveend", select);
-    return () => { map.off("moveend", select); };
-  }, [map, medals]);
-  return <>{medals.filter(medal => visibleIds?.has(medal.id) || medal.id === selectedId).map(medal => (
-    <Marker key={medal.id} longitude={medal.position[1]} latitude={medal.position[0]} anchor="center"
-      onClick={(event: { originalEvent: MouseEvent }) => { event.originalEvent.stopPropagation(); onSelect?.(medal.id); }}>
-      <button type="button" data-route-medal={medal.id} aria-label={medal.label} title={medal.label} aria-pressed={medal.id === selectedId}
-        className={`flex h-6 w-6 items-center justify-center rounded-full text-[length:var(--fs-xs)] font-bold ring-1 ring-white/85 ${medal.id === selectedId ? "opacity-100" : "opacity-80"} ${MEDAL_TONE[medal.tone]}`}>
-        {medal.mark}
-      </button>
+    map.on("resize", select);
+    return () => { map.off("moveend", select); map.off("resize", select); };
+  }, [map, medals, selectedId]);
+  return <>{medals.filter(medal => visibleIds?.has(medal.id)).map(medal => (
+    <Marker key={medal.id} longitude={medal.position[1]} latitude={medal.position[0]} anchor="center">
+      <MapMedalButton data-route-medal={medal.id} label={medal.label} pressed={medal.id === selectedId}
+        mark={medal.mark} tone={medal.tone} onClick={event => { event.stopPropagation(); onSelect?.(medal.id); }} />
     </Marker>
   ))}</>;
 }

@@ -1,4 +1,4 @@
-import { forwardRef, type HTMLAttributes } from 'react';
+import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes } from 'react';
 import { Button, type ButtonProps } from './Button';
 import { cn } from './cn';
 
@@ -28,3 +28,18 @@ export interface MapControlButtonProps extends Omit<ButtonProps, 'variant' | 'si
 export const MapControlButton = forwardRef<HTMLButtonElement, MapControlButtonProps>(function MapControlButton({ title, ...props }, ref) {
   return <Button ref={ref} variant="secondary" size="sm" dense title={title ?? props['aria-label']} className="ds-map-control-button" {...props} />;
 });
+
+export type MapMedalTone = 'gold' | 'silver' | 'bronze' | 'kom';
+export const MAP_MEDAL_TOUCH_SIZE = 44;
+interface MapMedalButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label' | 'aria-pressed' | 'children' | 'className' | 'style'> {
+  label: string;
+  pressed: boolean;
+  mark: string;
+  tone: MapMedalTone;
+}
+
+export function MapMedalButton({ label, pressed, mark, tone, ...props }: MapMedalButtonProps) {
+  return <button {...props} type="button" className="ds-map-medal" data-tone={tone} aria-label={label} title={label} aria-pressed={pressed}>
+    <span aria-hidden="true">{mark}</span>
+  </button>;
+}
