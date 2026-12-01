@@ -302,6 +302,9 @@ export function CanonicalActivityRouteThumbnail({
   const keyIdentity = `${activityId}:${encodedPolylineParts ? JSON.stringify(encodedPolylineParts) : polyline}:${revisionIdentity}`;
   const snapshotOwner = user?.uid ?? "anonymous";
   const liveHost = useRef<HTMLDivElement>(null);
+  const liveScope = useMemo(() => ({ keyIdentity, services }), [keyIdentity, services]);
+  const activeLiveScope = useRef(liveScope);
+  activeLiveScope.current = liveScope;
   const [liveResult, setLiveResult] = useState<{ key: string; outcome: "live" | "fallback" } | null>(null);
   const [snapshotUrl, setSnapshotUrl] = useState<string | null>(() => readRouteSnapshot(snapshotOwner, keyIdentity));
   useEffect(() => { setSnapshotUrl(readRouteSnapshot(snapshotOwner, keyIdentity)); }, [snapshotOwner, keyIdentity]);
@@ -314,8 +317,8 @@ export function CanonicalActivityRouteThumbnail({
     const canvas = host?.querySelector("canvas");
     if (!canvas) return;
     const viewer = services.auth.currentUser;
-    const stillCurrent = () => mounted.current && liveHost.current === host && services.auth.currentUser === viewer
-      && services.isSessionApproved?.(viewer) !== false;
+    const stillCurrent = () => mounted.current && activeLiveScope.current === liveScope
+      && liveHost.current === host && services.auth.currentUser === viewer && services.isSessionApproved?.(viewer) !== false;
     try {
       let output = canvas;
       // Segmented and protected previews are local snapshots without a stored image.
@@ -328,7 +331,7 @@ export function CanonicalActivityRouteThumbnail({
           output.height = height;
           output.getContext("2d")?.drawImage(canvas, 0, 0);
           const medals = await createPublicActivityClient(services).mapMedals(activityId).catch(error => {
-            if (stillCurrent()) logClientError("ActivityRouteThumbnail.medals", error, { activityId }, services);
+            if (stillCurrent()) logClientError("ActivityRouteThumbnail.medals", error, { activityId }, services, viewer, "", stillCurrent);
             return [];
           });
           if (!stillCurrent()) return;
@@ -343,9 +346,9 @@ export function CanonicalActivityRouteThumbnail({
         setSnapshotUrl(url);
       }, "image/webp", 0.85);
     } catch (error) {
-      logClientError("ActivityRouteThumbnail.routeSnapshot", error, { activityId });
+      if (stillCurrent()) logClientError("ActivityRouteThumbnail.routeSnapshot", error, { activityId }, services, viewer, "", stillCurrent);
     }
-  }, [activityId, encodedPolylineParts, keyIdentity, polyline, protectedRoute, routeParts, segmentEffortCount, services, snapshotOwner, telemetry]);
+  }, [activityId, encodedPolylineParts, keyIdentity, liveScope, polyline, protectedRoute, routeParts, segmentEffortCount, services, snapshotOwner, telemetry]);
   const handleLiveFallback = useCallback(() => {
     if (telemetry?.active()) {
       telemetry.end("liveMapMs");
@@ -513,6 +516,9 @@ export function CanonicalActivityRouteThumbnail({
 
     const mapCanvas = captureRef.current?.querySelector("canvas");
 
+    const viewer = services.auth.currentUser;
+    const stillCurrent = () => mounted.current && activeCanonicalKey.current === captureIdentity
+      && activeLiveScope.current === liveScope && services.auth.currentUser === viewer && services.isSessionApproved?.(viewer) !== false;
     let phase: MapThumbnailPhase = "capture";
     try {
       if (!mapCanvas) throw new Error("map-thumbnail/canvas-not-found");
@@ -527,18 +533,14 @@ export function CanonicalActivityRouteThumbnail({
         setCaptureSlot((current) => current === ownedSlot ? null : current);
       }
 
-      const viewer = services.auth.currentUser;
-      const stillCurrent = () => mounted.current && activeCanonicalKey.current === captureIdentity && services.auth.currentUser === viewer
-        && services.isSessionApproved?.(viewer) !== false;
       if (!stillCurrent()) return;
       let mapProjection = variant === "wide" ? projection : undefined;
-      if (projection && (segmentEffortCount ?? 0) > 0) {
-        const medals = await createPublicActivityClient(services).mapMedals(activityId).catch(error => {
-          if (stillCurrent() && shouldReportMapCaptureError(error)) logClientError("ActivityRouteThumbnail.medals", error, { activityId }, services);
-          return [];
-        });
+      if ((segmentEffortCount ?? 0) > 0) {
+        if (!projection) throw new Error("map-thumbnail/medal-projection-missing");
+        const medals = await createPublicActivityClient(services).mapMedals(activityId);
         if (!stillCurrent()) return;
-        if (drawMapThumbnailMedals(snapshot, projection, medals) && mapProjection) mapProjection += ";medals";
+        const placed = pinMedalsToDisplayedRoute(medals, [routeTrackSlots(polyline)]);
+        if (drawMapThumbnailMedals(snapshot, projection, placed) && mapProjection) mapProjection += ";medals";
       }
       phase = "encode";
       telemetry?.begin("encodeMs");
@@ -571,8 +573,7 @@ export function CanonicalActivityRouteThumbnail({
         throw new Error("map-thumbnail/stale-prepare");
       }
 
-      if (activeCanonicalKey.current !== captureIdentity) return;
-      if (!mounted.current) return;
+      if (!stillCurrent()) return;
       phase = "finalize";
       const finalized = await finalizeActivityMapThumbnailUpload(
         services,
@@ -584,17 +585,17 @@ export function CanonicalActivityRouteThumbnail({
         stillCurrent,
         mapProjection,
       );
-      if (activeCanonicalKey.current !== captureIdentity) return;
-      if (!mounted.current) return;
+      if (!stillCurrent()) return;
       captureResult.current = { identity: captureIdentity, outcome: "captured" };
       setImageUrl(finalized.mapImageUrl);
     } catch (err) {
+      if (!stillCurrent()) return;
       const message = err instanceof Error ? err.message : "";
       const reason = message.includes("webp-unsupported") ? "webp_unsupported" : message.endsWith("-timeout") ? "capture_timeout"
         : (phase === "prepare" || phase === "finalize") && !shouldReportMapCaptureError(err) ? "upload_rejected" : "capture_failed";
       captureResult.current = { identity: captureIdentity, outcome: "failed", reason };
       if (shouldReportMapCaptureError(err)) {
-        logClientError("ActivityRouteThumbnail.captureMap", err, { activityId, phase }, services);
+        logClientError("ActivityRouteThumbnail.captureMap", err, { activityId, phase }, services, viewer, "", stillCurrent);
       }
     } finally {
       telemetry?.end("captureMs");
@@ -606,7 +607,7 @@ export function CanonicalActivityRouteThumbnail({
         setCaptureEndedIdentity(captureIdentity);
       }
     }
-  }, [activityId, canonicalFileName, captureIdentity, captureSlot, dimensions, needsCapture, revisionState, segmentEffortCount, services, variant, telemetry]);
+  }, [activityId, canonicalFileName, captureIdentity, captureSlot, dimensions, liveScope, needsCapture, polyline, revisionState, segmentEffortCount, services, variant, telemetry]);
 
   if (captureOnly) return captureSlot ? renderCaptureViewport() : null;
 

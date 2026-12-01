@@ -105,7 +105,7 @@ export function createPublicActivityClient(services: FirebaseServices, options: 
       const result = await call<{ activityId: string; state: string; mapMedals?: unknown }>("getActivityPublicStreams", { activityId, mapMedalsOnly: true });
       if (result.activityId !== activityId || !["available", "unavailable"].includes(result.state)
         || !Array.isArray(result.mapMedals)) throw new Error("map-thumbnail/medals-unavailable");
-      return loadSegmentMapPlacements(readSegmentMapReferences(result.mapMedals), services);
+      return loadSegmentMapPlacements(readSegmentMapReferences(result.mapMedals), services, assertAccount);
     },
     setNativeMemo: (activityId: string, memo: string, expectedMemoRevision: string) => call<{ status: "updated" | "unchanged"; memoRevision: string }>("setActivityNativeMemo", { activityId, memo, expectedMemoRevision }),
     photos: (activityId: string) => call<{ photos: NonNullable<PublicActivityDetail["content"]["photos"]>; truncated: boolean }>("getActivityPublicPhotos", { activityId }),

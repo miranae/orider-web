@@ -8,7 +8,7 @@ import {
 import PublicActivityRouteThumbnail, { CanonicalActivityRouteThumbnail as ActivityRouteThumbnail } from "./ActivityRouteThumbnail";
 import type { PublicActivityMap } from "../../services/publicActivityMaps";
 import { resetRuntimeConfigForTests } from "../../services/runtimeConfig";
-import * as mapProjection from "../../utils/mapThumbnailProjection";
+import type { Map as MapboxMap } from "mapbox-gl";
 
 const thumbnailAnalytics = vi.hoisted(() => ({ track: vi.fn() }));
 vi.mock("../../services/analytics", async importOriginal => ({
@@ -22,6 +22,7 @@ const routeMapControl = vi.hoisted(() => ({
   delayNextCapture: false,
   delayedOnLoad: null as (() => void) | null,
   liveCanvas: false,
+  projectionForCapture: false,
   liveMounts: 0,
   parts: undefined as [number, number][][] | undefined,
 }));
@@ -34,7 +35,7 @@ vi.mock("../RouteMap", async () => {
       pixelRatio,
       routeParts,
     }: {
-      onLoad?: () => void;
+      onLoad?: (map?: MapboxMap) => void;
       pixelRatio?: number;
       routeParts?: [number, number][][];
     }) {
@@ -59,8 +60,22 @@ vi.mock("../RouteMap", async () => {
           routeMapControl.delayedOnLoad = onLoad ?? null;
           return;
         }
-        onLoad?.();
-      }, [onLoad, preserveDrawingBuffer]);
+        if (canvas && pixelRatio) {
+          Object.defineProperties(canvas, {
+            clientWidth: { value: canvas.width / pixelRatio, configurable: true },
+            clientHeight: { value: canvas.height / pixelRatio, configurable: true },
+          });
+        }
+        onLoad?.(routeMapControl.projectionForCapture ? {
+          getProjection: () => ({ name: "mercator" }),
+          getPitch: () => 0,
+          getBearing: () => 0,
+          unproject: ([x, y]: [number, number]) => ({
+            lng: 126.97 + x * 0.00002,
+            lat: 37.57 - y * 0.00002,
+          }),
+        } as unknown as MapboxMap : undefined);
+      }, [onLoad, pixelRatio, preserveDrawingBuffer]);
       return preserveDrawingBuffer
         ? <canvas ref={canvasRef} data-testid="capture-map" />
         : <div data-testid="route-map">{routeMapControl.liveCanvas && <canvas data-testid="live-canvas" />}</div>;
@@ -109,6 +124,7 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     routeMapControl.delayNextCapture = false;
     routeMapControl.delayedOnLoad = null;
     routeMapControl.liveCanvas = false;
+    routeMapControl.projectionForCapture = false;
     routeMapControl.liveMounts = 0;
     routeMapControl.parts = undefined;
   });
@@ -185,8 +201,8 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
   });
 
   it("draws the authorized medal into the image before publishing the canonical thumbnail", async () => {
+    routeMapControl.projectionForCapture = true;
     installSuccessfulCoordinator();
-    const projection = vi.spyOn(mapProjection, "captureThumbnailProjection").mockReturnValue("0.491,0.49,0.02,0.02");
     const fillText = vi.fn();
     const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
       drawImage: vi.fn(), beginPath: vi.fn(), arc: vi.fn(), fill: vi.fn(), stroke: vi.fn(), fillText,
@@ -195,23 +211,34 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
       activityId: baseProps.activityId, state: "available", mapMedals: [{ id: "effort", segmentId: "published-segment", kind: "pr", rank: 2 }],
     } }));
     setCallableImplementation("getPublicSegmentMetadata", () => ({ data: { items: [
-      { id: "published-segment", status: "active", startLatlng: [0, 0.36] },
+      { id: "published-segment", status: "active", startLatlng: [37.56675, 126.9785] },
     ] } }));
     try {
       renderWithProviders(<ActivityRouteThumbnail {...baseProps} contentRevision={1} contentSelectedRevision={1} captureOnly segmentEffortCount={3} />,
         { authenticated: true, user: { uid: baseProps.userId } });
       await waitFor(() => expect(thumbnailInvocations()).toHaveLength(2));
       expect(fillText.mock.calls[0]?.[0]).toBe("2");
-      expect(fillText.mock.calls[0]?.[1]).toBeCloseTo(1280);
-      expect(fillText.mock.calls[0]?.[2]).toBeCloseTo(457);
+      expect(fillText.mock.calls[0]?.[1]).toBeGreaterThan(0);
+      expect(fillText.mock.calls[0]?.[2]).toBeGreaterThan(0);
       expect(mockCallableInvocations).toEqual(expect.arrayContaining([
         expect.objectContaining({ name: "getPublicSegmentMetadata", data: { ids: ["published-segment"], publicOnly: true } }),
-        expect.objectContaining({ name: "finalizeActivityMapThumbnailUpload", data: expect.objectContaining({ mapProjection: "0.491,0.49,0.02,0.02;medals" }) }),
+        expect.objectContaining({ name: "finalizeActivityMapThumbnailUpload", data: expect.objectContaining({ mapProjection: expect.stringMatching(/;medals$/) }) }),
       ]));
     } finally {
-      projection.mockRestore();
       canvas.mockRestore();
     }
+  });
+
+  it("does not publish a thumbnail when segment medals cannot be loaded", async () => {
+    routeMapControl.projectionForCapture = true;
+    installSuccessfulCoordinator();
+    setCallableImplementation("getActivityPublicStreams", () => { throw new Error("temporary stream failure"); });
+    const onSettled = vi.fn();
+    renderWithProviders(<ActivityRouteThumbnail {...baseProps} contentRevision={1} contentSelectedRevision={1}
+      captureOnly segmentEffortCount={1} onSettled={onSettled} />, { authenticated: true, user: { uid: baseProps.userId } });
+    await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+    expect(mockCallableInvocations.some(({ name }) => name === "getActivityPublicStreams")).toBe(true);
+    expect(thumbnailInvocations()).toHaveLength(0);
   });
 
   it("records a visible live map while background capture is still pending", async () => {

@@ -3,10 +3,13 @@ import { loadSegmentMetadataPage } from "../../../services/segmentMetadata";
 import { isRoutePosition, unwrapLongitudeNear, type RoutePosition, type RouteSlot } from "../../../utils/routeGeometry";
 import type { SegmentMapPlacement, SegmentMapReference } from "./segmentMedals";
 
-export async function loadSegmentMapPlacements(references: readonly SegmentMapReference[], services: FirebaseServices): Promise<SegmentMapPlacement[]> {
+export async function loadSegmentMapPlacements(references: readonly SegmentMapReference[], services: FirebaseServices, assertAccount?: () => void): Promise<SegmentMapPlacement[]> {
   const ids = [...new Set(references.map(reference => reference.segmentId))];
-  const pages = await Promise.all(Array.from({ length: Math.ceil(ids.length / 20) }, (_, page) =>
-    loadSegmentMetadataPage({ ids: ids.slice(page * 20, (page + 1) * 20), publicOnly: true }, services)));
+  const pages = await Promise.all(Array.from({ length: Math.ceil(ids.length / 20) }, (_, page) => {
+    assertAccount?.();
+    return loadSegmentMetadataPage({ ids: ids.slice(page * 20, (page + 1) * 20), publicOnly: true }, services);
+  }));
+  assertAccount?.();
   // Use only published landmarks, including when the preview is created by a segment owner.
   const catalog = new Map(pages.flatMap(page => page.items).flatMap(row => {
     if (!["active", "approved"].includes(String(row.status)) || !isRoutePosition(row.startLatlng)) return [];

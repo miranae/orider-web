@@ -1,6 +1,8 @@
 import type { Map as MapboxMap } from "mapbox-gl";
 import { captureThumbnailProjection } from "../../utils/mapThumbnailProjection";
 import { drawMapThumbnailMedals } from "../../utils/mapThumbnailMedals";
+import { routeTrackSlots } from "../../utils/routeGeometry";
+import { pinMedalsToDisplayedRoute } from "../../features/activity/detail/segmentMapPlacements";
 import { createPublicActivityClient } from "../../services/publicActivityDetail";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -74,14 +76,12 @@ export default function ActivityMapThumbnailReplaceControl({ activityId, polylin
       if (!canvas) throw new Error("map-thumbnail/canvas-not-found");
       const snapshot = copyCanonicalMapThumbnailCanvas(canvas);
       let mapProjection = map ? captureThumbnailProjection(map, canvas, getCanonicalMapThumbnailCrop(canvas.width, canvas.height)) : undefined;
-      if (mapProjection) {
-        const medals = await createPublicActivityClient(services).mapMedals(activityId).catch(error => {
-          if (stillCurrent()) logClientError("ActivityMapThumbnailReplaceControl.medals", error, { activityId }, services);
-          return [];
-        });
-        if (drawMapThumbnailMedals(snapshot, mapProjection, medals)) mapProjection += ";medals";
-      }
+      if (!mapProjection) throw new Error("map-thumbnail/medal-projection-missing");
+      const medals = await createPublicActivityClient(services).mapMedals(activityId);
       if (!stillCurrent()) throw new Error("account_changed");
+      if (drawMapThumbnailMedals(snapshot, mapProjection, pinMedalsToDisplayedRoute(medals, [routeTrackSlots(polyline)]))) {
+        mapProjection += ";medals";
+      }
       phase = "encode";
       const imageBase64 = await blobToBase64(await createCanonicalMapThumbnailBlob(snapshot));
       phase = "replace";
@@ -91,13 +91,14 @@ export default function ActivityMapThumbnailReplaceControl({ activityId, polylin
         if (!stillCurrent()) throw new Error("account_changed");
         return (await httpsCallable<typeof payload, { mapImageUrl: string }>(functions, "replaceActivityMapThumbnail")(payload)).data;
       });
+      if (!stillCurrent()) throw new Error("account_changed");
       if (!data?.mapImageUrl) throw new Error("map-thumbnail/replace-missing-url");
       setResult({ kind: "done", mapImageUrl: data.mapImageUrl });
       setCapturing(false);
     } catch (error) {
       fail(error, phase);
     }
-  }, [activityId, ensureAppCheckReady, fail, functions, revision, services]);
+  }, [activityId, ensureAppCheckReady, fail, functions, polyline, revision, services]);
 
   function start() {
     handled.current = false;

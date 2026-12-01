@@ -24,12 +24,12 @@ export function useSegmentMapMedals<Effort extends SegmentMedalEffort>(
   const services = useFirebaseServices();
   const viewer = services.auth.currentUser;
   const references = useMemo(() => publicActivity ? segmentMapReferences(efforts) : [], [publicActivity, efforts]);
-  const [published, setPublished] = useState<{ references: typeof references; placements: SegmentMapPlacement[]; viewer: typeof viewer }>();
+  const [published, setPublished] = useState<{ references: typeof references; placements: SegmentMapPlacement[]; services: typeof services; viewer: typeof viewer }>();
   useEffect(() => {
     if (!references.length) return;
     let active = true;
     void loadSegmentMapPlacements(references, services).then(placements => {
-      if (active && viewer === services.auth.currentUser) setPublished({ references, placements, viewer });
+      if (active && viewer === services.auth.currentUser) setPublished({ references, placements, services, viewer });
     }).catch(error => {
       if (active && viewer === services.auth.currentUser) logClientError("ActivityPage.segmentMap", error, undefined, services);
     });
@@ -37,13 +37,13 @@ export function useSegmentMapMedals<Effort extends SegmentMedalEffort>(
   }, [references, services, viewer]);
   const selected = useMemo(() => {
     if (!publicActivity) return enabled ? segmentMedals(efforts, latlng) : [];
-    if (published?.references !== references || published.viewer !== viewer) return [];
+    if (published?.references !== references || published.services !== services || published.viewer !== viewer) return [];
     const effortsById = new Map(efforts.map(effort => [String(effort.id), effort]));
     return published.placements.flatMap(placement => {
       const effort = effortsById.get(placement.id);
       return effort ? [{ ...placement, id: `medal-${placement.id}`, effort }] : [];
     });
-  }, [enabled, efforts, latlng, publicActivity, published, references, viewer]);
+  }, [enabled, efforts, latlng, publicActivity, published, references, services, viewer]);
   const medals = useMemo<RouteMapMedal[]>(() => selected.map(medal => ({
     id: medal.id, position: medal.position, mark: segmentMedalMark(medal),
     tone: segmentMedalTone(medal),

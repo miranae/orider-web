@@ -18,10 +18,10 @@ export default function PublicActivitySurface(props: PublicActivitySessionOption
     onReady.current();
   }, []);
   if (props.thumbnailOnly) {
-    return <ActivityPublicAccess {...props} onReady={ignoreDetailReady}>{({ model, session }) => {
+    return <ActivityPublicAccess {...props} onReady={ignoreDetailReady}>{({ model, routeParts, session }) => {
       const activity = model.activity;
       // 지도 재확인 중(mapFresh=false)에는 경로가 비어 보이므로 완료로 보지 않는다.
-      if (!activity?.thumbnailTrack) return session.mapFresh ? <SettleImmediately onSettled={settle} /> : null;
+      if (!activity || (!activity.thumbnailTrack && !routeParts?.length)) return session.mapFresh ? <SettleImmediately onSettled={settle} /> : null;
       return <ActivityRouteThumbnail activityId={activity.id} segmentEffortCount={activity.segmentEffortCount} userId={activity.userId}
         polyline={activity.thumbnailTrack} visibility={activity.visibility} layout="mobile" mobileFullBleed={false}
         onSettled={settle} />;
