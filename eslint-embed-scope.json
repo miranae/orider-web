@@ -352,6 +352,7 @@
   "src/features/activity/detail/runNextTraining.ts",
   "src/features/activity/detail/runSplitComparison.ts",
   "src/features/activity/detail/runningPaceCurve.ts",
+  "src/features/activity/detail/segmentMapPlacements.ts",
   "src/features/activity/detail/segmentMedals.ts",
   "src/features/activity/detail/sensorChannelContract.ts",
   "src/features/activity/detail/similarRouteHistory.ts",
