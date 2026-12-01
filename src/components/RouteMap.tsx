@@ -6,7 +6,7 @@ import { useMemo, useEffect, useRef, useCallback, useState, useId } from "react"
 import { useTranslation } from "react-i18next";
 import Map, { Source, Layer, Marker, Popup, useMap } from "react-map-gl/mapbox";
 import { ImageOff, LocateFixed, Minus, Plus } from "lucide-react";
-import { Button, MapNavigation, MapControlButton } from "../theme/components";
+import { Button, MapNavigation, MapControlButton, MapMedalButton, MAP_MEDAL_TOUCH_SIZE, type MapMedalTone } from "../theme/components";
 import type { LngLatBoundsLike } from "mapbox-gl";
 // 컨트롤/팝업 스타일. 메인 entry 가 아닌 RouteMap chunk 와 함께 로드 (홈 진입 시 1.6MB 절약).
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -18,6 +18,7 @@ import { getMapboxToken, MAP_STYLE, applyKoreaCyclingStyle } from "../utils/mapb
 import { RECORDED_TRACK_COLOR } from "../theme/mapColors";
 import { isRoutePosition, hasRouteLine, drawableRouteSlots, routeTrackSlots, routeSlots, routeGeometry, routeGeometryBounds, projectRouteSlots, routeBounds as getBounds, shortestLongitudeDelta, type RouteSlot } from "../utils/routeGeometry";
 import { ICON_SIZE } from "../theme/tokens/icon";
+import { visibleSegmentMedals } from "../features/activity/detail/segmentMedals";
 
 export interface PhotoMarker {
   id: string;
@@ -25,6 +26,45 @@ export interface PhotoMarker {
   nativePhoto?: NativePhotoReference;
   location: [number, number];
   caption?: string | null;
+}
+
+/** 구간 성과 메달 — 경로 위 구간이 시작하는 지점에 놓는다. 순위가 높은 것이 앞에 오게 정렬해 넘긴다(겹치면 앞의 것이 남는다). */
+export interface RouteMapMedal {
+  id: string;
+  position: [number, number];
+  /** 메달 안의 짧은 글자(1·2·3·K). */
+  mark: string;
+  tone: MapMedalTone;
+  /** 스크린리더·툴팁용 설명(구간 이름 · 기록 · 순위). */
+  label: string;
+}
+
+/**
+ * 메달은 지도가 비쳐 보이게 반투명으로 그리고 이름표는 두지 않는다(글자가 겹쳐 경로를 가린다).
+ * 화면에서 서로 겹치는 메달은 순위가 높은 것만 남기고, 지도를 움직이거나 키우면 다시 고른다.
+ */
+function RouteMapMedals({ medals, selectedId, onSelect }: { medals: RouteMapMedal[]; selectedId?: string | null; onSelect?: (id: string) => void }) {
+  const { current: map } = useMap();
+  const [visibleIds, setVisibleIds] = useState<ReadonlySet<string> | null>(null);
+  useEffect(() => {
+    if (!map) return;
+    const selected = medals.find(medal => medal.id === selectedId);
+    const ordered = selected ? [selected, ...medals.filter(medal => medal !== selected)] : medals;
+    const select = () => setVisibleIds(new Set(visibleSegmentMedals(ordered.map(medal => {
+      const point = map.project([medal.position[1], medal.position[0]]);
+      return { medal, x: point.x, y: point.y };
+    }), MAP_MEDAL_TOUCH_SIZE).map(medal => medal.id)));
+    select();
+    map.on("moveend", select);
+    map.on("resize", select);
+    return () => { map.off("moveend", select); map.off("resize", select); };
+  }, [map, medals, selectedId]);
+  return <>{medals.filter(medal => visibleIds?.has(medal.id)).map(medal => (
+    <Marker key={medal.id} longitude={medal.position[1]} latitude={medal.position[0]} anchor="center">
+      <MapMedalButton data-route-medal={medal.id} label={medal.label} pressed={medal.id === selectedId}
+        mark={medal.mark} tone={medal.tone} onClick={event => { event.stopPropagation(); onSelect?.(medal.id); }} />
+    </Marker>
+  ))}</>;
 }
 
 export interface WaypointMarker {
@@ -45,6 +85,10 @@ interface RouteMapProps {
   rounded?: boolean;
   markerPosition?: [number, number] | null;
   photos?: PhotoMarker[];
+  /** 구간 성과 메달(활동 상세). */
+  medals?: RouteMapMedal[];
+  selectedMedalId?: string | null;
+  onMedalSelect?: (id: string) => void;
   waypoints?: WaypointMarker[];
   highlightRange?: { startIndex: number; endIndex: number };
   onHighlightRangeChange?: (startIndex: number, endIndex: number) => void;
@@ -450,6 +494,9 @@ export default function RouteMap({
   rounded = true,
   markerPosition: rawMarkerPosition,
   photos,
+  medals,
+  selectedMedalId,
+  onMedalSelect,
   waypoints,
   highlightRange: rawHighlightRange,
   onHighlightRangeChange: rawOnHighlightRangeChange,
@@ -820,6 +867,8 @@ export default function RouteMap({
           </Source>
         )}
 
+        {/* 구간 성과 메달 — 사진 표식보다 아래에 둔다(사진이 위). */}
+        {medals && medals.length > 0 && <RouteMapMedals medals={medals} selectedId={selectedMedalId} onSelect={onMedalSelect} />}
         {/* Photo markers */}
         {photos?.filter(photo => isRoutePosition(photo.location)).map((photo) => (
           <Marker

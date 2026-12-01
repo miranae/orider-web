@@ -102,7 +102,8 @@ import { useRunActivityDetail, RunActivityIntro } from "../features/activity/det
 import { ActivityMediaPanel } from "../features/activity/detail/ActivityMediaPanel";
 import { ActivityProcessingState, DeletedActivityState, ActivityAnalysisSignInCard, StreamUnavailableCard } from "../features/activity/detail/ActivityDetailStates";
 import { buildChartOverlays, buildSampledData, buildSummaryStats, getChartHighlightRange, getSegmentEfforts, getStreamPhotos, selectChartOverlay } from "../features/activity/detail/activityDetailDerived";
-import { extractGpsFromFile } from "../features/activity/detail/photoGps";
+import { normalizePhotoLocation, resolveUploadPhotoLocation } from "../features/activity/detail/photoPlacement";
+import { useSegmentMapMedals } from "../features/activity/detail/useSegmentMapMedals";
 import { resizeImageToWebp } from "../features/activity/detail/imageResize";
 import { useActivityUnitFormatters, useFormatFullDate, useTimeAgo, type UploadedPhoto } from "../features/activity/detail/activityDisplay";
 import { RideActivityRouteButton } from "../features/activity/detail/RideActivityRouteButton";
@@ -119,7 +120,6 @@ import { ICON_SIZE } from "../theme/tokens/icon";
 
 /** 숨김 목록이 없을 때 매 렌더 같은 배열을 쓰도록 둔다(임시 값 비교가 참조로 흔들리지 않게). */
 const NO_HIDDEN_PROVIDER_IDS: string[] = [];
-
 export default function ActivityPage({ publicAccess, initialOwnerActivity, initialOwnerActivityVerifiedAt, detailMeasurement, detailRetry }: { publicAccess?: PublicActivitySessionOptions; initialOwnerActivity?: PublicActivityDetail["activity"]; initialOwnerActivityVerifiedAt?: number; detailMeasurement?: (outcome: JourneyOutcome) => void; detailRetry?: () => void } = {}) {
   return publicAccess ? <ActivityPublicAccess {...publicAccess}>{access => <ActivityPageContent publicAccess={access} detailMeasurement={access.session.detailMeasurement} />}</ActivityPublicAccess> : <ActivityPageContent initialOwnerActivity={initialOwnerActivity} initialOwnerActivityVerifiedAt={initialOwnerActivityVerifiedAt} detailMeasurement={detailMeasurement} detailRetry={detailRetry} />;
 }
@@ -159,7 +159,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   const [editingText, setEditingText] = useState("");
   const [showAllResults, setShowAllResults] = useState(false);
   const [hoveredSegment, setHoveredSegment] = useState<SegmentEffortData | null>(null);
-  const [segmentMapSelection, setSegmentMapSelection] = useState<{ scope: string; effort: SegmentEffortData; requestId: number } | null>(null);
+  const [segmentMapSelection, setSegmentMapSelection] = useState<{ scope: string; effort: SegmentEffortData; requestId?: number } | null>(null);
   const segmentMapTrigger = useRef<HTMLButtonElement | null>(null);
   const [showAllSegments, setShowAllSegments] = useState(false);
   const [activeOverlays, setActiveOverlays] = useState<Set<string> | null>(null);
@@ -321,7 +321,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   const runLocationAnchor = useRef<HTMLDivElement>(null);
   const analysisRangeAnchor = useRef<HTMLDivElement>(null);
   const segmentMapScope = `${activityId}:${user?.uid}`;
-  const selectedMapSegment = activeTab === "segments" && segmentMapSelection?.scope === segmentMapScope ? segmentMapSelection.effort : null;
+  const selectedMapSegment = segmentMapSelection?.scope === segmentMapScope ? segmentMapSelection.effort : null;
   useEffect(() => {
     setHoveredSegment(null);
     setSegmentMapSelection(null);
@@ -356,7 +356,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     setActiveTab("analysis");
     runLocationAnchor.current?.scrollIntoView?.({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
   }, [setActiveTab]);
-
   useEffect(() => {
     // 분석 데이터는 useActivityAnalysisModel 이 초기화한다. 페이지 전용 소셜 상태는
     // route id 변경 즉시 별도로 비워 이전 활동 정보가 잠시 노출되지 않게 한다.
@@ -366,7 +365,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     setLiked(false);
     setCoRiders([]);
   }, [activityId]);
-
   // 첫 활동 상세 진입 마일스톤 — 로그인 사용자가 activity 로드 완료 후 1회.
   // deps 를 primitive identity 로 좁혀 setActivity 가 같은 doc 으로 재할당되어도 useEffect 가 안 돎.
   useEffect(() => {
@@ -606,7 +604,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
       orderBy("createdAt", "asc"),
     );
     const unsubscribe = onSnapshot(photosRef, (snap) => {
-      if (active) setUploadedPhotoState({ identity, photos: snap.docs.map((d) => ({ ...d.data(), id: d.id, url: "", nativePhoto: { activityId, photoId: d.id } } as UploadedPhoto)) });
+      if (active) setUploadedPhotoState({ identity, photos: snap.docs.map((d) => ({ ...d.data(), id: d.id, url: "", nativePhoto: { activityId, photoId: d.id }, location: normalizePhotoLocation(d.data().location) } as UploadedPhoto)) });
     }, (err) => {
       if (!active) return;
       setUploadedPhotoState(null);
@@ -628,7 +626,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     setActivity({ ...activity, description: trimmed });
     await updateDoc(doc(firestore, "activities", activityId), { description: trimmed });
   };
-
   // Upload activity photo
   const MAX_PHOTOS = 10;
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -644,15 +641,13 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     }
     setPhotoUploading(true);
     try {
-      // Extract GPS from EXIF before canvas destroys it
-      const location = await extractGpsFromFile(file);
       const blob = await resizeImageToWebp(file);
       if (blob.size > 5 * 1024 * 1024) {
         showToast(t("page.photoToast.tooLarge"));
         return;
       }
       const photoId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-      await uploadNativeActivityPhoto(photoServices, { activityId, photoId }, blob, location);
+      await uploadNativeActivityPhoto(photoServices, { activityId, photoId }, blob, await resolveUploadPhotoLocation(file, activity.startTime, streams));
       showToast(t("page.photoToast.uploaded"));
     } catch {
       showToast(t("page.photoToast.uploadFailed"));
@@ -661,7 +656,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
       if (photoInputRef.current) photoInputRef.current.value = "";
     }
   };
-
   // Soft-delete uploaded photo (Storage file retained)
   const handleDeletePhoto = async (photo: UploadedPhoto) => {
     if (!activityId) return;
@@ -840,12 +834,18 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
       && effort.startIndex >= 0 && effort.endIndex > effort.startIndex && effort.endIndex < points.length
       && points.slice(effort.startIndex, effort.endIndex + 1).every(point => point?.length === 2 && point.every(Number.isFinite) && Math.abs(point[0]) <= 90 && Math.abs(point[1]) <= 180);
   };
+  const highlightedSegment = selectedMapSegment ?? hoveredSegment;
   const chartHighlightRange = useMemo(
     () => rangeSelection.selection ? rangeSelection.chartRange
-      : getChartHighlightRange(hoveredSegment, streams) ?? runSplitLocation?.chartRange ?? peakLocation?.chartRange,
-    [hoveredSegment, streams, runSplitLocation, peakLocation, rangeSelection.selection, rangeSelection.chartRange],
+      : getChartHighlightRange(highlightedSegment, streams) ?? runSplitLocation?.chartRange ?? peakLocation?.chartRange,
+    [highlightedSegment, streams, runSplitLocation, peakLocation, rangeSelection.selection, rangeSelection.chartRange],
   );
   const photos = useMemo(() => getStreamPhotos(streams), [streams]);
+  const medalLayer = useSegmentMapMedals(!hasPublicRouteParts, segmentEfforts, streams?.latlng, selectedMapSegment, effort => {
+    segmentMapTrigger.current = null;
+    setHoveredSegment(null);
+    setSegmentMapSelection(previous => previous?.scope === segmentMapScope && previous.effort.id === effort.id ? null : { scope: segmentMapScope, effort });
+  }, formatTime);
   const author = useActivityAuthor(publicAccess ? { userId: "", nickname: activity?.nickname, profileImage: activity?.profileImage } : activity ?? { userId: "" });
   const sourceRevision = activity ? activityFeedSourceRevision(activity) : null;
   // 숨기기·다시 보이기 뒤 새로 읽은 문서의 피드 본문이 있으면 그것을 쓴다(복원한 사진이 옛 본문에는 없다).
@@ -1407,7 +1407,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         <ActivityRouteThumbnail captureOnly activityId={activity.id} userId={activity.userId} polyline={activity.thumbnailTrack} visibility={activity.visibility} />)}
       {selectedMapSegment && <div className="activity-detail-segment-map-selection">
         <p role="status">{t("segments.selectedOnMap", { name: selectedMapSegment.name })}</p>
-        <Button variant="outline" size="sm" onClick={returnToSegment}>{t("segments.returnToSegment")}</Button>
+        {segmentMapSelection?.requestId !== undefined && <Button variant="outline" size="sm" onClick={returnToSegment}>{t("segments.returnToSegment")}</Button>}
       </div>}
       {(activeTab !== "analysis" || sport !== "ride" || analysisExploreOpen || explorationMounted) && <ActivityMediaPanel
         allowOwnerPreview={!publicAccess}
@@ -1421,11 +1421,12 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
             onLoad: () => { if (streamsError) void retryStreams(); else requestStreams(); } } : undefined}
         summary={s}
         markerPosition={markerPosition}
-        hoveredSegment={activeTab === "analysis" && visualRange ? null : selectedMapSegment ?? hoveredSegment}
-        selectedSegmentRange={selectedMapSegment && segmentMapSelection ? { ...selectedMapSegment, requestId: segmentMapSelection.requestId } : null}
+        hoveredSegment={activeTab === "analysis" && visualRange ? null : highlightedSegment}
+        selectedSegmentRange={selectedMapSegment && segmentMapSelection?.requestId !== undefined ? { ...selectedMapSegment, requestId: segmentMapSelection.requestId } : null}
         selectedRunRange={activeTab === "analysis" && visualRange ? visualRouteRange ?? undefined : rangeSelection.selection ? rangeSelection.routeRange : runSplitLocation?.routeRange ?? peakLocation?.routeRange}
         photos={mapPhotos}
         uploadedPhotos={uploadedPhotos}
+        medalLayer={medalLayer}
         flyToPosition={flyToPosition}
         t={t}
         mapOverlay={isActivityOwner && activeTab === "overview" ? placement => <ActivityMapPrivacyTrigger control={mapPrivacy} className={placement === "overlay" ? "ds-map-resize ds-map-resize--bottom-left" : undefined} /> : undefined}
