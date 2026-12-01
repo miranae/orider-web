@@ -1425,7 +1425,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         uploadedPhotos={uploadedPhotos}
         medalLayer={medalLayer}
         openMapRequest={mapOpenRequest?.scope === moderationScope ? mapOpenRequest.request : undefined}
-        requestMedalStreams={activeTab === "overview" && hasTrack && !selectedAnalysis && (activity.segmentEffortCount ?? 0) > 0
+        requestMedalStreams={activeTab === "overview" && (isActivityOwner || publicAccess) && hasTrack && !selectedAnalysis && (activity.segmentEffortCount ?? 0) > 0
           && !(streams || loadingStreams || streamsError || streamsSignInRequired) ? requestStreams : undefined}
         flyToPosition={flyToPosition}
         t={t}
