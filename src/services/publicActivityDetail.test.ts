@@ -114,6 +114,26 @@ it("does not request preview medals after the host withdraws approval during App
   expect(mocks.call).not.toHaveBeenCalled();
 });
 
+it("does not send an embedded medal request after host rejection while resolving the SDK token", async () => {
+  const source = services("viewer");
+  let approved = true;
+  let receiveToken!: (value: string) => void;
+  source.scope = "embedded";
+  source.isSessionApproved = () => approved;
+  source.getAppCheckToken = async () => "app-check";
+  Object.assign(source.auth.currentUser!, { getIdToken: () => new Promise<string>(resolve => { receiveToken = resolve; }) });
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  try {
+    const read = createPublicActivityClient(source).mapMedals("a");
+    approved = false;
+    receiveToken("existing-token");
+    await expect(read).rejects.toThrow("account_changed");
+    expect(fetch).not.toHaveBeenCalled();
+    expect(mocks.call).not.toHaveBeenCalled();
+  } finally { vi.unstubAllGlobals(); }
+});
+
 it("bounds fallback AppCheck waiting and prevents late callable dispatch", async () => {
  vi.useFakeTimers(); let ready!: () => void; mocks.ready.mockReturnValue(new Promise<void>(resolve => { ready = resolve; }));
  try {

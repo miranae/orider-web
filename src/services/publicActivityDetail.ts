@@ -8,6 +8,7 @@ import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { isFunctionsGatewayRuntime, getRuntimeConfig, isEmulatorRuntime } from "./runtimeConfig";
 import { readSegmentMapReferences } from "../features/activity/detail/segmentMedals";
 import { loadSegmentMapPlacements } from "../features/activity/detail/segmentMapPlacements";
+import { callApprovedActivityRead } from "../embedded/callApprovedActivityRead";
 
 /** Activity ACL-authorized detail; never fall back to direct private document reads. */
 export interface PublicActivityDetail {
@@ -43,6 +44,7 @@ export function createPublicActivityClient(services: FirebaseServices, options: 
     if (services.auth.currentUser !== owner || services.isSessionApproved?.(owner) === false) throw new Error("account_changed");
   };
   async function call<T>(name: string, payload: object): Promise<T> {
+    const controller = new AbortController();
     let expired = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let onAbort: (() => void) | undefined;
@@ -50,6 +52,14 @@ export function createPublicActivityClient(services: FirebaseServices, options: 
     if (options.signal?.aborted) throw new Error("activity_request_aborted");
     assertAccount();
     if (!["getActivityPublicDetail", "getActivityPublicComments", "getActivityPublicPhotos", "getActivityPublicStreams"].includes(name) && (!uid || services.auth.currentUser?.isAnonymous)) throw new Error("sign_in_required");
+    if (name === "getActivityPublicStreams" && services.scope === "embedded") {
+      const result = await callApprovedActivityRead<T>(services, owner, name, "asia-northeast3", payload, () => {
+        controller.signal.throwIfAborted();
+        assertAccount();
+      }, controller.signal);
+      assertAccount();
+      return result;
+    }
     await services.ensureAppCheckReady();
     if (expired) throw new Error("activity_request_timeout");
     assertAccount();
@@ -64,8 +74,8 @@ export function createPublicActivityClient(services: FirebaseServices, options: 
     if (expired) throw new Error("activity_request_timeout");
     return result.data;
     };
-    try { return await Promise.race([execute(), new Promise<never>((_, reject) => { timer = setTimeout(() => { expired = true; reject(new Error("activity_request_timeout")); }, timeoutMs);
-      onAbort = () => { expired = true; reject(new Error("activity_request_aborted")); };
+    try { return await Promise.race([execute(), new Promise<never>((_, reject) => { timer = setTimeout(() => { expired = true; reject(new Error("activity_request_timeout")); controller.abort(new DOMException("activity_request_timeout", "TimeoutError")); }, timeoutMs);
+      onAbort = () => { expired = true; reject(new Error("activity_request_aborted")); controller.abort(); };
       options.signal?.addEventListener("abort", onAbort, { once: true });
       if (options.signal?.aborted) onAbort();
     })]); }
