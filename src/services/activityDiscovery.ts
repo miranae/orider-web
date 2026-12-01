@@ -47,7 +47,7 @@ export function mapDiscoveryActivity(item: ActivityDiscoveryItem): DiscoveryActi
  const activity:DiscoveryActivity={id:a.id,userId:a.userId,nickname:a.nickname,profileImage:a.profileImage,type:a.type,createdAt:a.createdAt,startTime:a.startTime,endTime:a.endTime,
   description:a.description,visibility:a.visibility as Activity['visibility'],source:a.source==='orider'||a.source==='strava'?a.source:undefined,summary,
   thumbnailTrack:item.mapPreview.encodedPolyline??'',mapImageUrl:item.mapPreview.imageUrl,groupId:null,groupRideId:null,gpxPath:null,deletedAt:null,
-  viewerHasKudos:item.viewerHasKudos,segmentEffortCount:0,photoCount:a.photoCount,kudosCount:a.kudosCount,commentCount:a.commentCount,activityRevision:item.presentationRevision,discoveryFacts:a.effectiveFacts};
+  viewerHasKudos:item.viewerHasKudos,segmentEffortCount:finite(a.segmentEffortCount)??0,photoCount:a.photoCount,kudosCount:a.kudosCount,commentCount:a.commentCount,activityRevision:item.presentationRevision,discoveryFacts:a.effectiveFacts};
  if(item.content.status==='ready')activity.feedContentV1={version:1,sourceRevision:activityFeedSourceRevision(activity),revision:item.presentationRevision,
   memo:item.content.memo,memoTruncated:item.content.memoTruncated,photos:item.content.photos,totalPhotoCount:item.content.totalPhotoCount,totalPhotoCountExact:item.content.totalPhotoCountExact};
  return item.generatedSummary ? {...activity, defaultSummaryV1: {version:1,state:"ready",sourceRevision:activityFeedSourceRevision(activity),formatterVersion:item.generatedSummary.formatterVersion,inputDigest:item.generatedSummary.inputDigest,text:item.generatedSummary.text}} : activity;

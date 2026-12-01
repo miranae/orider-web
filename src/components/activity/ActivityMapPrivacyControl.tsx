@@ -9,7 +9,7 @@ import { ICON_SIZE } from "../../theme/tokens/icon";
 import RouteMap from "../RouteMap";
 import ActivityMapThumbnailReplaceControl from "./ActivityMapThumbnailReplaceControl";
 
-type Thumbnail = { polyline: string; contentRevision?: unknown; contentSelectedRevision?: unknown };
+type Thumbnail = { polyline: string; segmentEffortCount?: number; contentRevision?: unknown; contentSelectedRevision?: unknown };
 
 /**
  * 공개 지도 보호 설정 상태. 여는 버튼(지도 왼쪽 아래 연필)과 설정 패널(지도 아래)이 화면의 다른 자리에 있어

@@ -161,6 +161,14 @@ describe("RouteMap", () => {
     expect(screen.queryByTestId("mock-map")).not.toBeInTheDocument();
   });
 
+  it("keeps the saved preview without adding a second copy of baked medals", () => {
+    const { container } = renderWithProviders(<RouteMap latlng={[[0, -1], [0, 1]]} previewOnly
+      fallbackImageUrl="https://example.test/map.webp#orider-map-v1=0.49,0.49,0.02,0.02;medals" fallbackImageAlt="Saved route"
+      medals={[{ id: "center", position: [0, 0], label: "Center effort", mark: "1", tone: "gold" }]} />);
+    expect(screen.getByRole("img", { name: "Saved route" })).toBeVisible();
+    expect(container.querySelector("[data-route-preview-medal]")).not.toBeInTheDocument();
+  });
+
   it("draws a local preview after a saved image fails without mounting the map", () => {
     const latlng: [number, number][] = [[37, 127], [37.01, 127.02]];
     const { container } = renderWithProviders(<RouteMap latlng={latlng} previewOnly fallbackImageUrl="https://example.test/map.webp" fallbackImageAlt="Saved route" />);

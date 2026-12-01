@@ -1,5 +1,9 @@
 import type { Map as MapboxMap } from "mapbox-gl";
 import { captureThumbnailProjection } from "../../utils/mapThumbnailProjection";
+import { drawMapThumbnailMedals } from "../../utils/mapThumbnailMedals";
+import { routeTrackSlots } from "../../utils/routeGeometry";
+import { pinMedalsToDisplayedRoute } from "../../features/activity/detail/segmentMapPlacements";
+import { createPublicActivityClient } from "../../services/publicActivityDetail";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { httpsCallable } from "firebase/functions";
@@ -27,6 +31,7 @@ const CAPTURE_TIMEOUT_MS = 20_000;
 interface Props {
   activityId: string;
   polyline: string;
+  segmentEffortCount?: number;
   contentRevision?: unknown;
   contentSelectedRevision?: unknown;
 }
@@ -35,9 +40,10 @@ interface Props {
  * 주인 전용: 지도 썸네일 다시 만들기. 주인 브라우저가 피드 썸네일과 같은 규격으로 새로 캡처하고,
  * 서버가 한 번에 정본을 새 이미지로 바꾼다. 썸네일이 비는 순간이 없다.
  */
-export default function ActivityMapThumbnailReplaceControl({ activityId, polyline, contentRevision, contentSelectedRevision }: Props) {
+export default function ActivityMapThumbnailReplaceControl({ activityId, polyline, segmentEffortCount, contentRevision, contentSelectedRevision }: Props) {
   const { t } = useTranslation("activity");
-  const { ensureAppCheckReady, functions } = useFirebaseServices();
+  const services = useFirebaseServices();
+  const { ensureAppCheckReady, functions } = services;
   const [capturing, setCapturing] = useState(false);
   const [result, setResult] = useState<{ kind: "done"; mapImageUrl: string } | { kind: "failed" } | null>(null);
   const captureRef = useRef<HTMLDivElement>(null);
@@ -45,10 +51,10 @@ export default function ActivityMapThumbnailReplaceControl({ activityId, polylin
   const revision = resolveActivityMapThumbnailRevision(contentRevision, contentSelectedRevision);
 
   const fail = useCallback((error: unknown, phase: string) => {
-    logClientError("ActivityMapThumbnailReplaceControl.replace", error, { activityId, phase });
+    logClientError("ActivityMapThumbnailReplaceControl.replace", error, { activityId, phase }, services);
     setResult({ kind: "failed" });
     setCapturing(false);
-  }, [activityId]);
+  }, [activityId, services]);
 
   useEffect(() => {
     if (!capturing) return;
@@ -63,27 +69,39 @@ export default function ActivityMapThumbnailReplaceControl({ activityId, polylin
   const handleMapLoad = useCallback(async (map?: MapboxMap) => {
     if (handled.current) return;
     handled.current = true;
+    const viewer = services.auth.currentUser;
+    const stillCurrent = () => services.auth.currentUser === viewer && services.isSessionApproved?.(viewer) !== false;
     let phase = "capture";
     try {
       const canvas = captureRef.current?.querySelector("canvas");
       if (!canvas) throw new Error("map-thumbnail/canvas-not-found");
       const snapshot = copyCanonicalMapThumbnailCanvas(canvas);
-      const mapProjection = map ? captureThumbnailProjection(map, canvas, getCanonicalMapThumbnailCrop(canvas.width, canvas.height)) : undefined;
+      let mapProjection = map ? captureThumbnailProjection(map, canvas, getCanonicalMapThumbnailCrop(canvas.width, canvas.height)) : undefined;
+      if ((segmentEffortCount ?? 0) > 0) {
+        if (!mapProjection) throw new Error("map-thumbnail/medal-projection-missing");
+        const medals = await createPublicActivityClient(services).mapMedals(activityId);
+        if (!stillCurrent()) throw new Error("account_changed");
+        if (drawMapThumbnailMedals(snapshot, mapProjection, pinMedalsToDisplayedRoute(medals, [routeTrackSlots(polyline)]))) {
+          mapProjection += ";medals";
+        }
+      }
       phase = "encode";
       const imageBase64 = await blobToBase64(await createCanonicalMapThumbnailBlob(snapshot));
       phase = "replace";
       const payload = { activityId, imageBase64, ...(mapProjection ? { mapProjection } : {}), ...(revision.kind === "managed" ? { expectedHeadRevision: revision.headRevision } : {}) };
       const data = await invokeMapThumbnailCoordinatorWithRetry(async forceRefresh => {
         await ensureAppCheckReady(forceRefresh);
+        if (!stillCurrent()) throw new Error("account_changed");
         return (await httpsCallable<typeof payload, { mapImageUrl: string }>(functions, "replaceActivityMapThumbnail")(payload)).data;
       });
+      if (!stillCurrent()) throw new Error("account_changed");
       if (!data?.mapImageUrl) throw new Error("map-thumbnail/replace-missing-url");
       setResult({ kind: "done", mapImageUrl: data.mapImageUrl });
       setCapturing(false);
     } catch (error) {
       fail(error, phase);
     }
-  }, [activityId, ensureAppCheckReady, fail, functions, revision]);
+  }, [activityId, ensureAppCheckReady, fail, functions, polyline, revision, segmentEffortCount, services]);
 
   function start() {
     handled.current = false;
