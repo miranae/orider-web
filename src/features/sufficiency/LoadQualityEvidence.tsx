@@ -19,7 +19,7 @@ export default function LoadQualityEvidence({ set, block, points, testId }: {
   return <div className="load-quality-evidence">
     <Text as="h3" variant="subtitle">{t("sufficiency.loadQuality.title")}</Text>
     <Text as="p" variant="bodySmall" role="status">{t("sufficiency.loadQuality.refresh", { status: t(sourceKey) })}</Text>
-    {["low_evidence", "processing", "delayed"].includes(state) && <Disclosure title={t("sufficiency.loadQuality.details")} description={state === "low_evidence" ? <Chip variant="warning">{t("sufficiency.chip.lowEvidence")}</Chip> : t(`sufficiency.state.${state}`)}>
+    {["low_evidence", "processing", "delayed"].includes(state) && <Disclosure title={t("sufficiency.loadQuality.details")} description={state === "low_evidence" ? <Chip variant="warning">{t("sufficiency.chip.partlyEstimated")}</Chip> : t(`sufficiency.state.${state}`)}>
       <SufficiencyInline set={set} block={block} testId={testId} />
     </Disclosure>}
   </div>;

@@ -150,22 +150,24 @@ export function SufficiencyInline({ set, block, testId }: { set: SufficiencySet;
   const showRequirements = state === "low_evidence";
   const quality = showRequirements && block.featureId === "load_history" && block.requirements.some(row => row.requirementId === "load_quality" && row.satisfaction !== "met");
   const missingExplanation = showRequirements && block.remainingRequirementCount > block.requirements.filter(row => row.satisfaction !== "met").length;
+  // 부하 품질이면 채운 요건과 품질 요건 자체는 빼고, 아직 못 채운 다른 요건(예: 기록 기간)만 남긴다(#2031).
+  const requirementRows = quality
+    ? block.requirements.filter(row => row.satisfaction !== "met" && row.requirementId !== "load_quality")
+    : block.requirements;
   return <div data-testid={testId} className="flex flex-wrap items-center gap-2 mt-1">
     {(state === "delayed" || state === "processing") && <Text as="span" variant="caption">{t(`sufficiency.state.${state}`)}</Text>}
-    {block.featureId === "load_history" && <Text as="p" variant="caption" tone="secondary">{t("sufficiency.loadQuality.asOf", { date: new Date(set.asOf).toLocaleString(i18n.resolvedLanguage ?? i18n.language, { timeZoneName: "short" }) })}</Text>}
+    {block.featureId === "load_history" && <Text as="p" variant="caption" tone="secondary">{t("sufficiency.loadQuality.asOf", { date: new Date(set.asOf).toLocaleDateString(i18n.resolvedLanguage ?? i18n.language) })}</Text>}
     {/* 가정값(체중 기본값) 칩·문구를 누르면 체중 칸으로 간다. */}
-    {(assumed || state === "low_evidence") && <Chip variant="warning"><Resolvable resolve={assumedResolve}>{t(assumed ? "sufficiency.chip.assumed" : "sufficiency.chip.lowEvidence")}</Resolvable></Chip>}
+    {/* 부하 품질(추정·혼합 부하 포함)은 「일부 추정」 — 데이터가 나쁘다는 판정이 아니라 상태다(#2031). */}
+    {(assumed || state === "low_evidence") && <Chip variant="warning"><Resolvable resolve={assumedResolve}>{t(assumed ? "sufficiency.chip.assumed" : quality ? "sufficiency.chip.partlyEstimated" : "sufficiency.chip.lowEvidence")}</Resolvable></Chip>}
     {assumed && <Text as="span" variant="caption" tone="tertiary"><Resolvable resolve={assumedResolve}>
       {block.source.assumedInputs.map(input => t(`sufficiency.assumedInput.${input}`)).join(", ")}
     </Resolvable></Text>}
     {showRequirements && !quality && block.remainingRequirementCount > 0 && <Text data-testid={`${testId}-remaining`} as="span" variant="caption" tone="tertiary">{t(quality ? "sufficiency.evidenceRemaining" : "sufficiency.remaining", { n: block.remainingRequirementCount })}</Text>}
-    {showRequirements && <div className="sufficiency-inline-requirements" data-testid={`${testId}-requirement`}>
-      {quality && <>
-        <Text as="p" variant="bodySmall" tone="secondary">{t("sufficiency.loadQuality.basis")}</Text>
-        <Text as="p" variant="bodySmall" tone="secondary">{t("sufficiency.loadQuality.criterion")}</Text>
-        <Text as="p" variant="caption" tone="tertiary">{t("sufficiency.loadQuality.scope")}</Text>
-      </>}
-      <ul>{block.requirements.map(row => <RequirementLine key={row.requirementId} row={row} />)}</ul>
+    {/* 부하 품질은 서버 평가 규칙 설명 3문단 없이 기준 날짜와 「기록별 부하 확인」만 둔다(#2031) —
+        사용자가 할 일이 없는 내부 규칙 설명이었다. */}
+    {showRequirements && requirementRows.length + (missingExplanation ? 1 : 0) > 0 && <div className="sufficiency-inline-requirements" data-testid={`${testId}-requirement`}>
+      <ul>{requirementRows.map(row => <RequirementLine key={row.requirementId} row={row} />)}</ul>
       {missingExplanation && <Text as="p" variant="bodySmall" tone="secondary">{t("sufficiency.requirementUnavailable")}</Text>}
     </div>}
     {quality && <LocalizedLink data-testid={`${testId}-review`} to={`/athlete/me/activities?sport=${block.discipline}`} className={buttonClass({ variant: "ghost", size: "sm" })}>{t("sufficiency.loadQuality.review")} →</LocalizedLink>}

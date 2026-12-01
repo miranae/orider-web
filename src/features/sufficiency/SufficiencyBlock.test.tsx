@@ -199,9 +199,12 @@ describe("load quality evidence without activity-count claims", () => {
   it("names the quality requirement alongside a long established history, without asking for one more ride or hardware", () => {
     const block=load();
     renderUi(<SufficiencyInline set={sufficiencySet([block])} block={block} testId="quality" />);
-    expect(screen.getByTestId("quality")).toHaveTextContent("부하가 잡힌 날 300일");
-    expect(screen.getByTestId("quality")).toHaveTextContent("추정 또는 혼합 부하 포함");
-    expect(screen.getByTestId("quality")).toHaveTextContent("수치로 정한 완료 기준이 제공되지 않아요");
+    // 부하 품질은 「일부 추정」 칩·기준 날짜·확인 버튼만 — 규칙 설명과 채운 요건은 두지 않는다(#2031).
+    expect(screen.getByTestId("quality")).toHaveTextContent("일부 추정");
+    expect(screen.getByTestId("quality")).not.toHaveTextContent("낮은 근거");
+    expect(screen.getByTestId("quality")).not.toHaveTextContent("부하가 잡힌 날 300일");
+    expect(screen.getByTestId("quality")).not.toHaveTextContent("수치로 정한 완료 기준");
+    expect(screen.queryByTestId("quality-requirement")).not.toBeInTheDocument();
     expect(screen.getByTestId("quality")).not.toHaveTextContent("파워미터 연결");
     expect(screen.getByTestId("quality")).not.toHaveTextContent("남은 요건 1개");
     expect(screen.getByTestId("quality-review")).toHaveAttribute("href","/ko/athlete/me/activities?sport=bike");
@@ -211,11 +214,12 @@ describe("load quality evidence without activity-count claims", () => {
     const block=load(); block.remainingRequirementCount=2;
     block.requirements[1]={...block.requirements[1]!,satisfaction:"not_met",current:{value:10,unit:"day"}};
     renderUi(<SufficiencyInline set={sufficiencySet([block])} block={block} testId="mixed" />);
+    // 아직 못 채운 다른 요건(기록 기간)은 할 일이라 남긴다.
     expect(screen.getByTestId("mixed")).toHaveTextContent("첫 기록 10일째");
-    expect(screen.getByTestId("mixed")).toHaveTextContent("추정 또는 혼합 부하 포함");
+    expect(screen.getByTestId("mixed")).not.toHaveTextContent("추정 또는 혼합 부하 포함");
     expect(screen.queryByTestId("mixed-remaining")).not.toBeInTheDocument();
-    expect(screen.getByTestId("mixed")).toHaveTextContent("품질 평가 기준 시점");
-    expect(screen.getByTestId("mixed")).toHaveTextContent("시작·끝과 원인 날짜가 제공되지 않습니다");
+    expect(screen.getByTestId("mixed")).toHaveTextContent("기준");
+    expect(screen.getByTestId("mixed")).not.toHaveTextContent("원인 날짜가 제공되지 않습니다");
   });
   it.each(["processing","delayed"] as const)("does not present stale or unfinished quality as a current actionable requirement: %s", state => {
     const block=load({state,nextAction:null});
