@@ -86,6 +86,31 @@ describe("RouteMap", () => {
     mapProps.markers.length = 0;
   });
 
+  it("shows a saved preview before mounting the map and keeps it while tiles load", () => {
+    const props = { latlng: [[37, 127], [37.01, 127.02]] as [number, number][], fallbackImageUrl: "https://example.test/map.webp", fallbackImageAlt: "Saved route" };
+    const onFallback = vi.fn();
+    const view = renderWithProviders(<RouteMap {...props} previewOnly previewWhileLoading onFallback={onFallback} />);
+    expect(screen.getByRole("img", { name: "Saved route" })).toBeVisible();
+    expect(screen.queryByTestId("mock-map")).not.toBeInTheDocument();
+    expect(onFallback).not.toHaveBeenCalled();
+    view.rerender(<RouteMap {...props} previewWhileLoading onFallback={onFallback} />);
+    expect(screen.getByTestId("mock-map")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Saved route" })).toBeVisible();
+    act(() => mapProps.latest?.onIdle?.());
+    expect(screen.queryByRole("img", { name: "Saved route" })).not.toBeInTheDocument();
+    view.rerender(<RouteMap {...props} previewOnly previewWhileLoading onFallback={onFallback} />);
+    expect(screen.queryByTestId("mock-map")).not.toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Saved route" })).toBeVisible();
+  });
+
+  it("draws a local preview after a saved image fails without mounting the map", () => {
+    const latlng: [number, number][] = [[37, 127], [37.01, 127.02]];
+    const { container } = renderWithProviders(<RouteMap latlng={latlng} previewOnly fallbackImageUrl="https://example.test/map.webp" fallbackImageAlt="Saved route" />);
+    fireEvent.error(screen.getByRole("img", { name: "Saved route" }));
+    expect(container.querySelector('svg path[d^="M"]')).toBeInTheDocument();
+    expect(screen.queryByTestId("mock-map")).not.toBeInTheDocument();
+  });
+
   it("renders sparse stream coordinates without joining gaps or shifting selection indices", () => {
     const latlng = [[37, 127], [37.01, 127], null, [38, 128], [38.01, 128]] as unknown as [number, number][];
     renderWithProviders(<RouteMap latlng={latlng} highlightRange={{ startIndex: 3, endIndex: 4 }} />);

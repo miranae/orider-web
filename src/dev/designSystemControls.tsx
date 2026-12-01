@@ -418,11 +418,11 @@ function ControlsCatalog() {
                 })}
               </g>
             </svg>
-            <div style={{ position: "absolute", top: "45%", left: "30%" }}>
+            <div style={{ position: "absolute", top: "45%", left: "30%", zIndex: 1 }}>
               <MapMedalButton label="예시 구간 · 1:18 · PR" mark="1" tone="gold" pressed={medalPressed} onClick={() => setMedalPressed(value => !value)} />
             </div>
             <div className="catalog-map-caption">예시 경로 · {viewport ? '차트에서 보는 구간 강조' : '전체 경로'}</div>
-            <MapResizeControls expanded={expanded} controlsId="catalog-map-surface" expandLabel="지도 영역 확대" collapseLabel="지도 영역 축소" onToggle={() => setExpanded(!expanded)} />
+            <MapResizeControls expanded={expanded} openFromPreview controlsId="catalog-map-surface" expandLabel="지도 영역 확대" collapseLabel="지도 영역 축소" onToggle={() => setExpanded(!expanded)} />
             <MapNavigation aria-label="예시 지도 카메라"><MapControlButton iconOnly aria-label="지도 배율 확대" disabled={camera >= 2.5} onClick={() => setCamera(Math.min(2.5, camera + 0.5))}><Plus /></MapControlButton><MapControlButton iconOnly aria-label="지도 배율 축소" disabled={camera <= 1} onClick={() => setCamera(Math.max(1, camera - 0.5))}><Minus /></MapControlButton><MapControlButton iconOnly aria-label="경로 전체 보기" disabled={camera === 1} onClick={() => setCamera(1)}><Crosshair /></MapControlButton></MapNavigation>
           </div>
           <ChartLegend items={FIXTURE_RECORDS.map((record, index) => ({ label: record.label, color: recordColors[index]!, seriesId: record.id, dasharray: index === 1 ? "5 3" : undefined }))} />

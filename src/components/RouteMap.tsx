@@ -82,6 +82,9 @@ interface RouteMapProps {
   routeParts?: [number, number][][];
   height?: string;
   interactive?: boolean;
+  /** Render a saved image or local route without creating a Mapbox map. */
+  previewOnly?: boolean;
+  previewWhileLoading?: boolean;
   rounded?: boolean;
   markerPosition?: [number, number] | null;
   photos?: PhotoMarker[];
@@ -228,6 +231,7 @@ export function RouteMapFallback({
   rounded,
   title,
   description,
+  intentionalPreview = false,
 }: {
   positions: RouteSlot[];
   segmentStarts?: number[];
@@ -240,6 +244,7 @@ export function RouteMapFallback({
   rounded: boolean;
   title: string;
   description: string;
+  intentionalPreview?: boolean;
 }) {
   const { t } = useTranslation("common");
   const containerClass = `${height} ${rounded ? "rounded-[var(--r-lg)]" : ""} overflow-hidden`;
@@ -314,8 +319,8 @@ export function RouteMapFallback({
   return (
     <div
       className={`${containerClass} relative`}
-      role="status"
-      aria-live="polite"
+      role={intentionalPreview ? undefined : "status"}
+      aria-live={intentionalPreview ? undefined : "polite"}
       style={{
         background: "linear-gradient(135deg, var(--bg-1), var(--bg-2))",
         color: "var(--ink-2)",
@@ -331,7 +336,7 @@ export function RouteMapFallback({
           {selectionPoints.map(([x,y], index) => <circle data-route-static-selection key={index} cx={x} cy={y} r="6" fill="var(--lime)" stroke="var(--ink-0)" strokeWidth="2" />)}
         </svg>
       )}
-      <div
+      {(!intentionalPreview || (!path && points.length === 0)) && <div
         data-route-fallback-badge
         className="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-[var(--r-sm)] px-2 py-1"
         style={{ background: "color-mix(in srgb, var(--bg-0) 88%, transparent)", border: "1px solid var(--line-soft)", boxShadow: "var(--shadow-sm)" }}
@@ -339,7 +344,7 @@ export function RouteMapFallback({
         <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: "var(--amber)" }} aria-hidden="true" />
         <span className="truncate text-[length:var(--fs-xs)] font-medium" style={{ color: "var(--ink-1)" }}>{path ? t("map.routePreviewTitle") : title}</span>
         <span className="sr-only">{path ? t("map.routePreviewDescription") : description}</span>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -491,6 +496,8 @@ export default function RouteMap({
   routeParts,
   height = "h-48",
   interactive = false,
+  previewOnly = false,
+  previewWhileLoading = false,
   rounded = true,
   markerPosition: rawMarkerPosition,
   photos,
@@ -524,7 +531,7 @@ export default function RouteMap({
   const selectedPhoto = photos?.find(photo => photo.id === selectedPhotoId);
   const [mapFailed, setMapFailed] = useState(false);
   const [readyFor, setReadyFor] = useState<object | null>(null);
-  const [webglSupported] = useState(() => supportsWebGL());
+  const webglSupported = useMemo(() => !previewOnly && supportsWebGL(), [previewOnly]);
   const mapViewer = firebaseServices.auth?.currentUser;
   const mapSignedInAt = mapViewer?.metadata?.lastSignInTime;
   const tokenVersion = useRef(0);
@@ -695,11 +702,11 @@ export default function RouteMap({
   if (activePoints.length > 0) mapOpenedFor.current = mapScope;
   const hasRouteBounds = Boolean(bounds) && !(!drawable && standalonePositions.length !== 1
     && !(Array.isArray(routeParts) && endpoints.length > 0) && fallbackImageUrl && mapOpenedFor.current !== mapScope && !hasLocatedAttachment);
-  const mapboxToken = getMapboxToken();
+  const mapboxToken = previewOnly ? null : getMapboxToken();
   const mapDisplayable = hasRouteBounds && Boolean(mapboxToken) && webglSupported;
   useEffect(() => {
-    if (!mapDisplayable || mapFailed) onFallback?.();
-  }, [mapDisplayable, mapFailed, onFallback]);
+    if (!previewOnly && (!mapDisplayable || mapFailed)) onFallback?.();
+  }, [mapDisplayable, mapFailed, onFallback, previewOnly]);
   const mapGeneration = mapInstance.current.generation;
   const readiness = useMemo(() => ({ polyline, latlng, routeParts, locationCommand, mapGeneration, mapDisplayable }),
     [polyline, latlng, routeParts, locationCommand, mapGeneration, mapDisplayable]);
@@ -758,7 +765,7 @@ export default function RouteMap({
   }
 
   const containerClass = `${height} ${rounded ? "rounded-[var(--r-lg)]" : ""} overflow-hidden`;
-  const fallback = (
+  const renderFallback = (intentionalPreview = false) => (
     <RouteMapFallback
       positions={routePositions} highlightRange={streamFallback ? undefined : highlightRange ?? flyToRange ?? undefined} selectedPosition={fallbackSelectedPosition}
       pointsOnly={!drawable}
@@ -769,17 +776,19 @@ export default function RouteMap({
       rounded={rounded}
       title={t("map.unavailableTitle")}
       description={t("map.unavailableDescription")}
+      intentionalPreview={intentionalPreview}
     />
   );
 
   if (!mapboxToken || mapFailed || !webglSupported) {
-    return fallback;
+    return renderFallback(previewOnly);
   }
+  const placeholder = loadingPlaceholder ?? (previewWhileLoading && !mapReady ? renderFallback(true) : null);
 
   return (
     <div className={`${containerClass} relative`}>
-      {loadingPlaceholder && !mapReady && <div data-map-thumbnail-loading className="absolute inset-0 z-10">{loadingPlaceholder}</div>}
-      <ErrorBoundary key={mapInstance.current.generation} fallback={() => fallback} onError={error => handleMapError({ error })}>
+      {placeholder && !mapReady && <div data-map-thumbnail-loading className={`absolute inset-0 ${loadingPlaceholder ? "z-10" : "z-[1]"}`}>{placeholder}</div>}
+      <ErrorBoundary key={mapInstance.current.generation} fallback={() => renderFallback()} onError={error => handleMapError({ error })}>
         <Map
           mapboxAccessToken={mapboxToken}
           mapStyle={MAP_STYLE}
@@ -790,7 +799,7 @@ export default function RouteMap({
             if (pixelRatio) resizeMapAtPixelRatio(e.target, pixelRatio);
             if (onLoad) { e.target.once("idle", onLoad); }
           }}
-          onIdle={loadingPlaceholder ? () => { if (readinessRef.current === readiness) setReadyFor(readiness); } : undefined}
+          onIdle={loadingPlaceholder || previewWhileLoading ? () => { if (readinessRef.current === readiness) setReadyFor(readiness); } : undefined}
           onError={handleMapError}
           interactive={interactive}
           cooperativeGestures={interactive}
