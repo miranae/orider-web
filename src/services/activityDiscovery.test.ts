@@ -25,6 +25,12 @@ it('maps viewer-visible HR, power, cadence, calories and load when the server se
  expect(mapDiscoveryActivity(recorded).summary).toMatchObject({averageHeartRate:140,averagePower:190,calories:400,tss:55,normalizedPower:null});
 });
 it('uses recorded public facts only when canonical metrics are absent',()=>{const v=item();v.activity.effectiveFacts.metrics=null;expect(mapDiscoveryActivity(v).summary.distance).toBe(99999);});
+it('retains both server-provided map shapes for the feed', () => {
+ const v = item();
+ v.mapPreview = { imageUrl: 'https://example.com/wide.webp', squareImageUrl: 'https://example.com/square.webp', encodedPolyline: null };
+ expect(mapDiscoveryActivity(v)).toMatchObject({ mapImageUrl: v.mapPreview.imageUrl, squareMapImageUrl: v.mapPreview.squareImageUrl });
+ expect(mapDiscoveryActivity(item()).squareMapImageUrl).toBeNull();
+});
 it('preserves the effort count for feed thumbnail generation',()=>{const v=item();v.activity.segmentEffortCount=87;expect(mapDiscoveryActivity(v).segmentEffortCount).toBe(87);});
 it('calls the real named transport and permits empty pages with continuation',async()=>{const p=page();p.items=[];p.nextCursor='ad1.signed' as never;p.exhausted=false;p.scannedCount=50;mocks.call.mockResolvedValue({data:p});const result=await loadActivityDiscovery(services,{scope:'groupRide',rideId:'ride',limit:20});expect(result.items).toEqual([]);expect(result.nextCursor).toBe('ad1.signed');expect(mocks.call).toHaveBeenCalledWith({scope:'groupRide',rideId:'ride',limit:20});});
 it('discards a late response when the SDK session changes even to the same uid',async()=>{mocks.call.mockImplementation(async()=>{(services.auth as {currentUser:unknown}).currentUser={...viewer};return{data:page()};});await expect(loadActivityDiscovery(services,{scope:'all'})).rejects.toThrow('account_changed');});

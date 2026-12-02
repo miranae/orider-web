@@ -698,6 +698,35 @@ describe("MobileFeedPage", () => {
     await waitFor(() => expect(screen.getAllByTestId("route-map")).toHaveLength(2));
   });
 
+  it.each([1, 4])("loads the approved square map with %i photos without a public map lookup", async (count) => {
+    vi.mocked(loadPublicActivityMap).mockClear();
+    const activity = createMockActivity({ id: "square-feed-map", userId: "another-rider", photoCount: count });
+    const wideFileName = await getCanonicalMapThumbnailFileName(activity.id, activity.thumbnailTrack!);
+    const squareFileName = wideFileName.replace(".route-v2-", ".route-v2-sq-");
+    const imageUrl = (fileName: string) => {
+      const objectPath = encodeURIComponent(`map_thumbnails/${activity.userId}/${fileName}`);
+      return `https://firebasestorage.googleapis.com/v0/b/test/o/${objectPath}?alt=media`;
+    };
+    const wide = imageUrl(wideFileName);
+    const square = imageUrl(squareFileName);
+    const approvedActivity = {
+      ...activity,
+      mapImageUrl: wide,
+      squareMapImageUrl: square,
+      feedMapPreviewApproval: { uid: "test-uid", signedInAt: undefined },
+    };
+    const content = {
+      version: 1 as const, sourceRevision: activityFeedSourceRevision(activity), revision: "square",
+      memo: null, memoTruncated: false, totalPhotoCount: count,
+      photos: Array.from({ length: count }, (_, id) => ({ id: String(id), url: `https://example.com/${id}.jpg`, caption: null })),
+    };
+    const { container } = renderWithProviders(<MobileRouteThumbnail activity={approvedActivity} content={content} />, { authenticated: true });
+
+    await waitFor(() => expect(container.querySelector(`img[src="${square}"]`)).toBeInTheDocument());
+    expect(container.querySelector(`img[src="${wide}"]`)).not.toBeInTheDocument();
+    expect(loadPublicActivityMap).not.toHaveBeenCalled();
+  });
+
   it("keeps the current canonical Firebase thumbnail on mobile", async () => {
     const activity = createMockActivity({ id: "current-thumbnail" });
     const fileName = await getCanonicalMapThumbnailFileName(activity.id, activity.thumbnailTrack!);
