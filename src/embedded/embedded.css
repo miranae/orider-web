@@ -41,8 +41,14 @@
 .site-shell--padded > .orider-embedded-surface { padding-inline: 0; padding-top: var(--space-2); }
 /* 컨디션·오늘·분석의 읽기 영역이 웹 모바일 위 여백(--space-1)을 또 더해 계획·목표보다 4px 내려가 있었다. */
 .site-shell--padded > .orider-embedded-surface .fitness-reading { padding-top: 0 !important; }
-/* 내 프로필 임베드의 「기록」(#2041) — 허브 표면이 이미 좌우 여백(--space-4)을 주니 기록 화면은 더하지 않아 프로필과 같은 폭으로 둔다. */
-.orider-embedded-hub .recap-page { padding-inline: 0; padding-top: 0; }
+/* 내 프로필 임베드의 「기록」(#2041)·「장비」(#2066) — 허브 표면이 이미 좌우 여백(--space-4)을 주니 이 화면들은 더하지 않아 프로필과 같은 폭으로 둔다. */
+.orider-embedded-hub :is(.recap-page, .gear-page) { padding-inline: 0; padding-top: 0; }
+/* 내 프로필 탭 줄(#2066) — 390px 폰에서 다섯 탭이 5px 넘쳐 활성 「장비」를 보이려고 줄이 밀리고 「프로필」이 ‹ 옆에 붙었다.
+   탭 좌우 여백을 8px 로 줄여 흔한 폰 폭에서는 스크롤 없이 다 들어가게 한다(더 좁으면 종전처럼 활성 탭으로 스크롤). */
+.orider-embedded-hub [data-testid="P0-3"] .route-tab-nav__scroller > a { padding-inline: var(--space-2); }
+/* 기록·장비 위 탭 줄과 제목 사이 — 프로필 화면의 탭 줄 → 「최근 활동」 간격(12px)과 같게. */
+.orider-embedded-hub .embedded-own-tabs { margin-bottom: var(--space-3); }
+
 
 .orider-embedded-surface--plan .embedded-plan-presentation {
   padding-inline: var(--space-4);

@@ -4,7 +4,7 @@ import {
   embeddedCourseDetailDestination,
   embeddedSegmentDetailDestination,
   embeddedAthleteProfileDestination,
-  embeddedAthleteRecordsDestination,
+  embeddedAthleteOwnPageDestination,
   embeddedRecordsStudioDestination,
   recordsStudioEmbedActivityId,
   recordsStudioEmbedSection,
@@ -221,24 +221,38 @@ describe("선수 프로필 임베드 이동", () => {
     expect(embeddedAthleteProfileDestination("/ko/embed/athlete/rider-1", "https://other.invalid/athlete/rider-1")).toBeNull();
     expect(embeddedAthleteProfileDestination("/ko/embed/segments/seg-1", "/ko/athlete/rider-1")).toBeNull();
   });
-  it("내 프로필의 「기록」은 같은 임베드 안 기록 화면으로 열고 개요로 되돌린다", () => {
+  it("내 프로필의 「기록」·「장비」는 같은 임베드 안 하위 화면으로 연다", () => {
     expect(embeddedInternalDestination("/ko/embed/athlete/rider-1", "/ko/athlete/me/records?sport=ride#top"))
       .toBe("/ko/embed/athlete/rider-1/records?sport=ride#top");
-    expect(embeddedAthleteRecordsDestination("/en/embed/athlete/rider-1/", "/athlete/me/records/")).toBe("/en/embed/athlete/rider-1/records");
-    expect(embeddedInternalDestination("/ko/embed/athlete/rider-1/records", "/ko/athlete/me")).toBe("/ko/embed/athlete/rider-1");
-    // 기록 화면에서 자기 uid 프로필 링크도 임베드 안 프로필로.
-    expect(embeddedAthleteProfileDestination("/ko/embed/athlete/rider-1/records", "/ko/athlete/rider-1")).toBe("/ko/embed/athlete/rider-1");
-    expect(embeddedAthleteProfileDestination("/ko/embed/athlete/rider-1/records", "/ko/athlete/rider-2")).toBeNull();
-  });
-  it("기록 밖 내 화면·프로필의 개요·잘못된 경로는 앱으로 넘긴다", () => {
-    for (const path of ["/ko/athlete/me/activities", "/ko/athlete/me/friends", "/ko/athlete/me/gear", "https://other.invalid/athlete/me/records"]) {
-      expect(embeddedInternalDestination("/ko/embed/athlete/rider-1", path)).toBeNull();
-      expect(embeddedInternalDestination("/ko/embed/athlete/rider-1/records", path)).toBeNull();
+    expect(embeddedAthleteOwnPageDestination("/en/embed/athlete/rider-1/", "/athlete/me/records/")).toBe("/en/embed/athlete/rider-1/records");
+    expect(embeddedInternalDestination("/ko/embed/athlete/rider-1", "/ko/athlete/me/gear")).toBe("/ko/embed/athlete/rider-1/gear");
+    expect(embeddedAthleteOwnPageDestination("/en/embed/athlete/rider-1/", "/athlete/me/gear/#shoes")).toBe("/en/embed/athlete/rider-1/gear#shoes");
+    // 하위 화면끼리도 임베드 안에서 오간다.
+    expect(embeddedInternalDestination("/ko/embed/athlete/rider-1/records", "/ko/athlete/me/gear")).toBe("/ko/embed/athlete/rider-1/gear");
+    expect(embeddedInternalDestination("/ko/embed/athlete/rider-1/gear", "/ko/athlete/me/records")).toBe("/ko/embed/athlete/rider-1/records");
+    // 하위 화면에서 자기 uid 프로필 링크도 임베드 안 프로필로.
+    for (const sub of ["records", "gear"]) {
+      expect(embeddedAthleteProfileDestination(`/ko/embed/athlete/rider-1/${sub}`, "/ko/athlete/rider-1")).toBe("/ko/embed/athlete/rider-1");
+      expect(embeddedAthleteProfileDestination(`/ko/embed/athlete/rider-1/${sub}`, "/ko/athlete/rider-2")).toBeNull();
     }
-    // 프로필 화면의 개요 링크는 종전 그대로(앱으로 넘김).
-    expect(embeddedAthleteRecordsDestination("/ko/embed/athlete/rider-1", "/ko/athlete/me")).toBeNull();
-    expect(embeddedAthleteRecordsDestination("/ko/embed/athlete/me", "/ko/athlete/me/records")).toBeNull();
-    expect(embeddedAthleteRecordsDestination("/ko/embed/clubs", "/ko/athlete/me/records")).toBeNull();
+  });
+  it("「프로필」 탭은 프로필·기록·장비 어디서 눌러도 같은 임베드 프로필에 머문다", () => {
+    // 종전에는 프로필 화면에서 openNative(/ko/athlete/me) 로 넘겨 앱이 웹을 바깥 브라우저로 열었다(#2066).
+    for (const current of ["/ko/embed/athlete/rider-1", "/ko/embed/athlete/rider-1/", "/ko/embed/athlete/rider-1/records", "/ko/embed/athlete/rider-1/gear"]) {
+      expect(embeddedInternalDestination(current, "/ko/athlete/me")).toBe("/ko/embed/athlete/rider-1");
+      expect(embeddedInternalDestination(current, "/athlete/me/?tab=overview")).toBe("/ko/embed/athlete/rider-1?tab=overview");
+    }
+  });
+  it("운동일지·친구·잘못된 경로는 앱으로 넘긴다", () => {
+    for (const path of ["/ko/athlete/me/activities", "/ko/athlete/me/friends", "/ko/athlete/me/settings", "https://other.invalid/athlete/me/records", "https://other.invalid/athlete/me"]) {
+      for (const current of ["/ko/embed/athlete/rider-1", "/ko/embed/athlete/rider-1/records", "/ko/embed/athlete/rider-1/gear"]) {
+        expect(embeddedInternalDestination(current, path)).toBeNull();
+      }
+    }
+    expect(embeddedAthleteOwnPageDestination("/ko/embed/athlete/me", "/ko/athlete/me/records")).toBeNull();
+    expect(embeddedAthleteOwnPageDestination("/ko/embed/athlete/me", "/ko/athlete/me")).toBeNull();
+    expect(embeddedAthleteOwnPageDestination("/ko/embed/clubs", "/ko/athlete/me/gear")).toBeNull();
+    expect(embeddedAthleteOwnPageDestination("/ko/embed/athlete/rider-1/friends", "/ko/athlete/me")).toBeNull();
   });
   it("예약 이름과 잘못된 ID 는 프로필 임베드로 열지 않는다", () => {
     expect(isEmbeddableAthleteId("rider-1")).toBe(true);

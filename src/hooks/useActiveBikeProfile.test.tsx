@@ -2,6 +2,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useActiveBikeProfile } from "./useActiveBikeProfile";
+import { FirebaseServicesProvider, type FirebaseServices } from "../contexts/FirebaseServicesContext";
+import type { ReactNode } from "react";
 import type { BikeProfile } from "../types/bikeProfile";
 
 type Subscription = { next: (snapshot: unknown) => void };
@@ -61,6 +63,10 @@ function profile(id: string, updatedAt = 0): BikeProfile {
  * 예전에는 웹에서 자전거를 고르면 계정 문서의 `activeProfileId` 를 덮어썼다. 그건 **기기 로컬**
  * 값이라, 웹에서 구경만 해도 사용자의 라이딩 기기가 다음 주행에 쓸 자전거가 바뀌었다.
  */
+// 주입된 서비스 — 삭제 callable 이 이 인스턴스(임베드는 임베드 전용 앱)를 받아야 한다(#2066).
+const injected = { scope: "embedded", auth: {}, firestore: {}, functions: { instance: "injected" } } as unknown as FirebaseServices;
+const withInjected = ({ children }: { children: ReactNode }) => <FirebaseServicesProvider services={injected}>{children}</FirebaseServicesProvider>;
+
 describe("useActiveBikeProfile", () => {
   beforeEach(() => {
     mocks.subscriptions.length = 0;
@@ -118,14 +124,15 @@ describe("useActiveBikeProfile", () => {
    * 근거로 프로필을 되살린다.
    */
   it("삭제는 tombstone callable 을 부른다", async () => {
-    const { result } = renderHook(() => useActiveBikeProfile("uid-a"));
+    const { result } = renderHook(() => useActiveBikeProfile("uid-a"), { wrapper: withInjected });
 
     await act(async () => {
       await result.current.deleteProfile("gravel");
     });
 
     expect(mocks.deleteCallable).toHaveBeenCalledTimes(1);
-    expect(mocks.deleteCallable.mock.calls[0]![0]).toBe("gravel");
+    expect(mocks.deleteCallable.mock.calls[0]![0]).toBe(injected);
+    expect(mocks.deleteCallable.mock.calls[0]![1]).toBe("gravel");
   });
 
   /** 삭제가 실패하면 활성도 옮기지 않는다 — 지워지지도 않은 자전거를 두고 상태만 흔들린다. */

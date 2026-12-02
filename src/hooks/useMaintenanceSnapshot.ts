@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { canonicalDisplayFor, type CanonicalDisplay } from "@shared/types/canonicalDisplay";
 import { useCanonicalSurfaceEnabled } from "./useCanonicalRollout";
+import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { fetchMaintenanceSnapshot, type MaintenanceEnvelope } from "../services/maintenanceSnapshotReader";
 
 export interface MaintenanceSnapshotState {
@@ -27,6 +28,8 @@ export function useMaintenanceSnapshot(
   const enabled = useCanonicalSurfaceEnabled("maintenance");
   // 다시 읽기 세대 — 바뀌면 다시 읽는다. 앞선 읽기의 늦은 응답은 active 로 버린다(실패 기록은 reader 가 남긴다).
   const [attempt, setAttempt] = useState(0);
+  // 주입된 서비스(임베드는 임베드 전용 Firebase 앱)로 읽는다(#2066).
+  const services = useFirebaseServices();
 
   useEffect(() => {
     if (!uid || !bikeProfileId || !enabled) {
@@ -35,11 +38,11 @@ export function useMaintenanceSnapshot(
     }
     setSnapshot(null);
     let active = true;
-    void fetchMaintenanceSnapshot(uid, bikeProfileId).then((next) => {
+    void fetchMaintenanceSnapshot(services, uid, bikeProfileId).then((next) => {
       if (active) setSnapshot({ uid, bikeProfileId, envelope: next });
     });
     return () => { active = false; };
-  }, [uid, bikeProfileId, enabled, attempt]);
+  }, [services, uid, bikeProfileId, enabled, attempt]);
 
   // Hide the previous owner/profile synchronously, before the new effect runs.
   const envelope = enabled && uid && bikeProfileId && snapshot?.uid === uid && snapshot.bikeProfileId === bikeProfileId ? snapshot.envelope : null;

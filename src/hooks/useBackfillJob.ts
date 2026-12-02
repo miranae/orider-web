@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
-import { firestore } from "../services/firebase";
+import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 
 export interface BackfillJob {
   status: "queued" | "running" | "done" | "failed";
@@ -16,6 +16,8 @@ export interface BackfillJob {
 }
 
 export function useBackfillJob(uid: string | null) {
+  // 주입된 서비스(임베드는 임베드 전용 Firebase 앱)로 구독한다(#2066).
+  const { firestore } = useFirebaseServices();
   const [job, setJob] = useState<BackfillJob | null>(null);
   useEffect(() => {
     if (!uid) {
@@ -33,6 +35,6 @@ export function useBackfillJob(uid: string | null) {
       },
     );
     return () => unsub();
-  }, [uid]);
+  }, [uid, firestore]);
   return job;
 }
