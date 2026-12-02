@@ -131,6 +131,43 @@ it("본인 프로필은 다시 보일 때 더보기까지 읽은 만큼을 자�
   expect(refresh?.some(c => c.type === "startAfter")).toBe(false);
 });
 
+it("본인 프로필 재읽기가 먼저 끝나고 옛 커서의 더보기가 나중에 끝나도 중복·누락 없이 붙인다(#2067)", async () => {
+  setCollectionDocs("activities", Array.from({ length: 25 }, (_, index) => ownRide(index)));
+  const view = renderWithProviders(retained(true), { authenticated: true, user: { uid: "athlete-1" } });
+  expect(await screen.findByRole("link", { name: "Own ride 19" })).toBeInTheDocument();
+  // 다시 보일 때의 재읽기(첫 위치부터)와 더보기(startAfter)를 붙잡아 끝나는 순서를 정한다.
+  const fake = vi.mocked(getDocs).getMockImplementation()!;
+  const held: { more: boolean; release: () => void }[] = [];
+  vi.mocked(getDocs).mockImplementation(((q: { _collectionPath?: string; constraints?: { type: string; args: unknown[] }[] }) => {
+    const constraints = q.constraints ?? [];
+    // 목록 읽기(limit 있음, 기간 조건 없음)만 붙잡는다 — 차트 등 다른 읽기는 그대로 보낸다.
+    const listRead = q._collectionPath === "activities" && constraints.some(c => c.type === "limit" && c.args[0] === 20)
+      && constraints.some(c => c.type === "orderBy" && c.args[0] === "startTime" && c.args[1] === "desc")
+      && !constraints.some(c => c.type === "where" && c.args[1] !== "==");
+    if (!listRead) return fake(q as never);
+    const more = constraints.some(c => c.type === "startAfter");
+    return new Promise((resolve, reject) => { held.push({ more, release: () => { fake(q as never).then(resolve, reject); } }); });
+  }) as never);
+  view.rerender(retained(false));
+  // 숨긴 동안 앞쪽 활동 하나를 지웠다 — 재읽기 20건에 옛 21번째(Own ride 20)가 들어온다.
+  setCollectionDocs("activities", Array.from({ length: 25 }, (_, index) => ownRide(index, index === 3 ? { deletedAt: Date.now() } : {})));
+  view.rerender(retained(true));
+  fireEvent.click(screen.getByRole("button", { name: "더 보기", exact: true }));
+  await waitFor(() => expect(held.map(entry => entry.more).sort()).toEqual([false, true]));
+  await act(async () => { held.find(entry => !entry.more)!.release(); });
+  await waitFor(() => expect(screen.queryByRole("link", { name: "Own ride 3" })).not.toBeInTheDocument());
+  await act(async () => { held.find(entry => entry.more)!.release(); });
+  await act(async () => { await Promise.resolve(); });
+  expect(screen.getAllByRole("link", { name: "Own ride 20" })).toHaveLength(1);
+  // 진행 표시가 남지 않고 새 커서로 이어 읽는다.
+  vi.mocked(getDocs).mockImplementation(fake);
+  fireEvent.click(await screen.findByRole("button", { name: "더 보기", exact: true }));
+  expect(await screen.findByRole("link", { name: "Own ride 24" })).toBeInTheDocument();
+  for (let index = 0; index < 25; index++) {
+    expect(screen.queryAllByRole("link", { name: `Own ride ${index}` })).toHaveLength(index === 3 ? 0 : 1);
+  }
+});
+
 it("본인 프로필 차트는 다시 보일 때 「불러오는 중」으로 줄지 않는다(#2067)", async () => {
   setCollectionDocs("activities", [ownRide(0), ownRide(1)]);
   const view = renderWithProviders(retained(true), { authenticated: true, user: { uid: "athlete-1" } });

@@ -565,6 +565,10 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
         where("userId", "==", userId), where("deletedAt", "==", null), orderBy("startTime", "desc"), limit(count)))
         .then((snap) => {
           if (!fresh()) return;
+          // 바꾼 목록 뒤에 옛 커서로 읽던 더보기가 붙지 않게 진행 중인 더보기를 무효화한다 —
+          // 더보기의 finally 는 세대가 달라 건너뛰므로 진행 표시도 여기서 내린다.
+          activityGeneration.current++;
+          setLoadingMore(false);
           ownActivityDocsRead.current = snap.docs.length;
           setDisplayActivities(docsToActivities(snap.docs));
           setLastActivityDoc(snap.docs[snap.docs.length - 1] ?? null);
@@ -573,7 +577,8 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
         })
         // 조용한 재읽기 실패는 보이던 목록을 그대로 둔다 — 다음 표시나 재시도 때 다시 읽는다.
         .catch((err) => { if (fresh()) logClientError("AthletePage.refreshActivities", err, { userId, isOwnProfile }, services, readIdentity.viewer); });
-      return () => { refreshCancelled = true; if (activityGeneration.current === generation) activityGeneration.current++; };
+      // 재읽기가 세대를 올렸을 수 있어 정리 때는 무조건 올린다 — 그 뒤 시작한 더보기도 숨김과 함께 무효가 된다.
+      return () => { refreshCancelled = true; activityGeneration.current++; };
     }
     loadedActivityInputs.current = null;
     let cancelled = false;
@@ -781,7 +786,8 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
       const q = query(collection(services.firestore, "activities"), ...constraints);
       const snap = await getDocs(q);
       if (!current()) return;
-      setDisplayActivities((prev) => [...prev, ...docsToActivities(snap.docs)]);
+      // 공개 경로와 같이 id 로 중복을 거른다 — 조용한 재읽기와 겹쳐도 같은 활동이 두 번 붙지 않는다(#2067).
+      setDisplayActivities((prev) => [...prev, ...docsToActivities(snap.docs).filter(item => !prev.some(old => old.id === item.id))]);
       ownActivityDocsRead.current += snap.docs.length;
       ownActivityAppends.current++;
       setLastActivityDoc(snap.docs[snap.docs.length - 1] ?? null);
