@@ -30,7 +30,7 @@ Use a short-lived topic branch and open a Pull Request. External contributors sh
 Branch naming and PR gates are documented in [docs/BRANCHING.md](docs/BRANCHING-en.md). Required checks are:
 
 - `PR metadata`
-- `DCO`
+- `DCO` (recommended, does not block merging)
 - `CI / check`
 
 Use Conventional Commit-style PR titles such as `fix: handle mobile tab overflow` or `docs: simplify README`.
@@ -77,7 +77,7 @@ Do not include access tokens, real user IDs, emails, precise private routes, pro
 
 ## DCO and License
 
-Sign commits with:
+Signing commits is recommended. The `DCO` check still runs, but it is not a required check: a failed or missing run does not block merging. Sign with:
 
 ```bash
 git commit -s

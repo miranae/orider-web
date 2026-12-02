@@ -50,7 +50,7 @@ git rebase origin/dev
 주요 gate:
 
 - PR 제목/본문 metadata
-- DCO sign-off
+- DCO sign-off (권장, 머지를 막지 않음)
 - lint/quality/test/build
 - 문서 변경 시 링크와 언어 쌍 확인
 - 사용자-facing 변경 시 screenshot 또는 테스트
