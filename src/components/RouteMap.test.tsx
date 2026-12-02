@@ -132,21 +132,35 @@ describe("RouteMap", () => {
   });
 
   it("projects preview medals onto the static route without mounting Mapbox", () => {
-    const props = { latlng: [[37, 127], [37.01, 127.02]] as [number, number][], fallbackImageUrl: "https://example.test/map.webp", fallbackImageAlt: "Saved route" };
+    const props = { latlng: [[37, 127], [37.01, 127.02]] as [number, number][] };
     const medals = [
       { id: "gold", position: props.latlng[0]!, label: "First effort", mark: "1", tone: "gold" as const },
       { id: "overlap", position: props.latlng[0]!, label: "Overlapping effort", mark: "2", tone: "silver" as const },
       { id: "far", position: props.latlng[1]!, label: "Separate effort", mark: "K", tone: "kom" as const },
     ];
-    const view = renderWithProviders(<RouteMap {...props} previewOnly />);
-    expect(screen.getByRole("img", { name: "Saved route" })).toBeVisible();
-    view.rerender(<RouteMap {...props} previewOnly medals={medals} />);
+    const view = renderWithProviders(<RouteMap {...props} previewOnly medals={medals} />);
     expect(Array.from(view.container.querySelectorAll("[data-route-preview-medal]"), node => node.getAttribute("data-route-preview-medal"))).toEqual(["gold", "far"]);
     expect(screen.queryByTestId("mock-map")).not.toBeInTheDocument();
     view.rerender(<RouteMap {...props} previewWhileLoading medals={medals} />);
     act(() => mapProps.latest?.onError?.());
     expect(screen.queryByTestId("mock-map")).not.toBeInTheDocument();
     expect(view.container.querySelectorAll("[data-route-preview-medal]")).toHaveLength(2);
+  });
+
+  it("keeps the legacy map image when medals arrive and draws them on the route if the image fails", () => {
+    const props = { latlng: [[37, 127], [37.01, 127.02]] as [number, number][], fallbackImageUrl: "https://example.test/map.webp", fallbackImageAlt: "Saved route" };
+    const medals = [{ id: "gold", position: props.latlng[0]!, label: "First effort", mark: "1", tone: "gold" as const }];
+    const view = renderWithProviders(<RouteMap {...props} previewOnly />);
+    const image = screen.getByRole("img", { name: "Saved route" });
+
+    view.rerender(<RouteMap {...props} previewOnly medals={medals} />);
+    expect(screen.getByRole("img", { name: "Saved route" })).toBe(image);
+    expect(view.container.querySelector("[data-route-preview-medal]")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("mock-map")).not.toBeInTheDocument();
+
+    fireEvent.error(image);
+    expect(view.container.querySelector('svg path[d^="M"]')).toBeInTheDocument();
+    expect(view.container.querySelector('[data-route-preview-medal="gold"]')).toBeInTheDocument();
   });
 
   it("keeps the saved image and projects a medal in the image's calibrated frame", () => {
