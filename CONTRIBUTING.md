@@ -32,7 +32,7 @@ npm run dev
 브랜치 이름과 PR gate는 [docs/BRANCHING.md](docs/BRANCHING.md)에 정리되어 있습니다. 주요 체크는 다음입니다.
 
 - `PR metadata`
-- `DCO`
+- `DCO` (권장, 머지를 막지 않음)
 - `CI / check`
 
 PR 제목은 Conventional Commit 스타일을 사용합니다. 예: `fix: handle mobile tab overflow`, `docs: simplify README`.
@@ -79,7 +79,7 @@ access token, 실제 user ID, 이메일, 정확한 비공개 경로, 운영 expo
 
 ## DCO와 라이선스
 
-커밋에는 sign-off를 붙입니다.
+커밋에는 sign-off를 붙이기를 권장합니다. `DCO` 검사는 계속 실행되지만 필수 검사는 아니어서, 실패하거나 실행되지 않아도 머지를 막지 않습니다.
 
 ```bash
 git commit -s
@@ -97,7 +97,7 @@ I, Author <author@example.com>, hereby add my Signed-off-by to this commit: FULL
 Signed-off-by: Author <author@example.com>
 ```
 
-필수 DCO 검사는 유지됩니다. 로컬 검증: `node scripts/check-dco.mjs origin/main HEAD`.
+DCO 검사는 권장 검사로 계속 실행됩니다. 로컬 검증: `node scripts/check-dco.mjs origin/main HEAD`.
 
 ## 보안
 

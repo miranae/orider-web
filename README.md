@@ -74,7 +74,7 @@ public/           정적 자산, 매뉴얼, locale payload
 - 차트 가독성, 지도 fallback, 테스트 보강
 - 문서, 스크린샷, 설정 안내
 
-PR 전에는 변경 범위에 맞게 `npm run lint:budget`, `npm run quality:budget`, `npm test`, `npm run build`, `npm run e2e` 중 필요한 확인을 실행하세요. 모든 커밋은 DCO를 위해 `git commit -s`로 서명합니다.
+PR 전에는 변경 범위에 맞게 `npm run lint:budget`, `npm run quality:budget`, `npm test`, `npm run build`, `npm run e2e` 중 필요한 확인을 실행하세요. 커밋은 DCO를 위해 `git commit -s`로 서명하기를 권장합니다.
 
 ## 브랜치와 PR 흐름
 
@@ -97,7 +97,7 @@ maintainer/topic ───┘
 
 세부 규칙과 예시는 [Branching Model](docs/BRANCHING.md)에 있습니다.
 
-필수 PR 게이트는 `PR metadata`, `DCO`, `CI / check`입니다. 포크 PR에서도 시크릿 없이 실행되며, 문서만 바꾼 PR은 무거운 npm 단계를 건너뛰되 성공 상태를 남깁니다.
+필수 PR 게이트는 `PR metadata`, `CI / check`입니다. `DCO`는 계속 실행되지만 머지를 막지 않는 권장 검사입니다. 포크 PR에서도 시크릿 없이 실행되며, 문서만 바꾼 PR은 무거운 npm 단계를 건너뛰되 성공 상태를 남깁니다.
 
 ## 개인 데이터와 API
 

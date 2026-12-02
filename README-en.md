@@ -74,7 +74,7 @@ Good first contribution areas:
 - Chart readability, map fallbacks, test coverage
 - Documentation, screenshots, setup notes
 
-Before a PR, run the checks that match your change: `npm run lint:budget`, `npm run quality:budget`, `npm test`, `npm run build`, and `npm run e2e`. Sign commits with `git commit -s` for DCO compliance.
+Before a PR, run the checks that match your change: `npm run lint:budget`, `npm run quality:budget`, `npm test`, `npm run build`, and `npm run e2e`. Signing commits with `git commit -s` for DCO is recommended.
 
 ## Branch and PR Flow
 
@@ -97,7 +97,7 @@ maintainer/topic ───┘
 
 Detailed rules and examples live in [Branching Model](docs/BRANCHING-en.md).
 
-Required PR gates are `PR metadata`, `DCO`, and `CI / check`. They run without secrets for fork PRs, and docs-only PRs skip heavy npm work while still reporting success.
+Required PR gates are `PR metadata` and `CI / check`. `DCO` still runs as a recommended check that does not block merging. They run without secrets for fork PRs, and docs-only PRs skip heavy npm work while still reporting success.
 
 ## Personal Data and API
 

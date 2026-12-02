@@ -22,7 +22,7 @@
 ## Contributor Checklist
 
 - [ ] I used a focused topic branch, not `main`.
-- [ ] Commits are signed off for DCO (`git commit -s` / `Signed-off-by:`).
+- [ ] Commits are signed off for DCO (`git commit -s` / `Signed-off-by:`) — recommended, not required.
 - [ ] No secrets, credentials, `.env`, production exports, or private user data are included.
 - [ ] Docs or translations are updated where needed.
 - [ ] I ran the checks that match this change, or explained why they are not needed:

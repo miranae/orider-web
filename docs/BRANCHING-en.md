@@ -44,7 +44,7 @@ Good branch names describe the user or maintenance goal, not the implementation 
 1. Sync with `main`.
 2. Create a topic branch, for example `docs/readme-structure`.
 3. Keep the PR focused and explain the review route, locale, viewport, or data state when relevant.
-4. Sign commits with `git commit -s` for DCO.
+4. Signing commits with `git commit -s` for DCO is recommended.
 5. Run the smallest relevant checks before requesting review.
 6. Let CI and review finish before merge.
 
@@ -55,7 +55,7 @@ Public PRs are expected to pass these required checks:
 | Check | What it enforces | Notes |
 |---|---|---|
 | `PR metadata` | Conventional Commit-style title, maintainer branch prefix, no committed env/secret/build-output files | Fork branch names are not rejected. |
-| `DCO` | Every commit has a `Signed-off-by:` line | Use `git commit -s`. |
+| `DCO` | Every commit has a `Signed-off-by:` line | Recommended, does not block merging. Use `git commit -s`. |
 | `CI / check` | `lint:budget`, `quality:budget`, Vitest, and production build with placeholder public config | Docs-only PRs skip npm work but still report success. |
 
 These gates are intentionally fork-safe: they do not use repository secrets, deploy, or run privileged `pull_request_target` code.
