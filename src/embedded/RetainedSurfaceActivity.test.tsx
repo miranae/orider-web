@@ -186,3 +186,87 @@ it("기다리는 시간이 지나면 문서가 커져도 위치를 옮기지 않
   observer.resize();
   expect(scrollTo).not.toHaveBeenCalled();
 });
+
+for (const [name, fire] of [
+  ["wheel", () => fireEvent.wheel(window)],
+  ["keydown", () => fireEvent.keyDown(window, { key: "ArrowDown" })],
+  ["pointerdown", () => fireEvent.pointerDown(window)],
+] as const) {
+  it(`복원을 기다리는 중 ${name} 입력이 오면 더 맞추지 않는다`, () => {
+    const observer = installResizeObserver();
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const view = render(<RetainedSurfaceActivity foreground><span>content</span></RetainedSurfaceActivity>);
+    setScrollY(2000);
+    view.rerender(<RetainedSurfaceActivity foreground={false}><span>content</span></RetainedSurfaceActivity>);
+    setScrollY(0);
+    view.rerender(<RetainedSurfaceActivity foreground><span>content</span></RetainedSurfaceActivity>);
+    setScrollY(548);
+    fire();
+    expect(observer.observing()).toBe(false);
+    scrollTo.mockClear();
+    observer.resize();
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+}
+
+it("복원을 기다리는 중 언마운트하면 관찰·타이머·입력 감시를 모두 정리한다", () => {
+  vi.useFakeTimers();
+  const observer = installResizeObserver();
+  const removed = vi.spyOn(window, "removeEventListener");
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const view = render(<RetainedSurfaceActivity foreground><span>content</span></RetainedSurfaceActivity>);
+  setScrollY(2000);
+  view.rerender(<RetainedSurfaceActivity foreground={false}><span>content</span></RetainedSurfaceActivity>);
+  setScrollY(0);
+  view.rerender(<RetainedSurfaceActivity foreground><span>content</span></RetainedSurfaceActivity>);
+  expect(observer.observing()).toBe(true);
+  expect(vi.getTimerCount()).toBeGreaterThan(0);
+  view.unmount();
+  expect(observer.observing()).toBe(false);
+  expect(vi.getTimerCount()).toBe(0);
+  for (const type of ["touchstart", "wheel", "keydown", "pointerdown"]) {
+    expect(removed.mock.calls.some(([name]) => name === type)).toBe(true);
+  }
+});
+
+it("복원을 기다리는 중 보이는 채로 화면이 바뀌면 이전 화면의 목표를 놓고 새 화면 위치를 기록한다", () => {
+  const observer = installResizeObserver();
+  const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const surface = (foreground: boolean, key: string) =>
+    <RetainedSurfaceActivity foreground={foreground} scrollKey={key}><span>content</span></RetainedSurfaceActivity>;
+  const view = render(surface(true, "fitness:condition:bike"));
+  setScrollY(2000);
+  view.rerender(surface(false, "fitness:condition:bike"));
+  setScrollY(0);
+  view.rerender(surface(true, "fitness:condition:bike"));
+  view.rerender(surface(true, "fitness:plan:bike"));
+  expect(observer.observing()).toBe(false);
+  scrollTo.mockClear();
+  observer.resize();
+  expect(scrollTo).not.toHaveBeenCalled();
+  // 새 화면의 스크롤은 곧바로 기록된다.
+  setScrollY(300);
+  view.rerender(surface(false, "fitness:plan:bike"));
+  setScrollY(0);
+  view.rerender(surface(true, "fitness:plan:bike"));
+  expect(scrollTo).toHaveBeenLastCalledWith(0, 300);
+});
+
+it("보이는 채로 화면이 바뀌면 종전처럼 바로 옮길 뿐 문서 크기 변화를 붙잡지 않는다", () => {
+  const observer = installResizeObserver();
+  const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const surface = (key: string) =>
+    <RetainedSurfaceActivity foreground contentVisible scrollKey={key}><span>content</span></RetainedSurfaceActivity>;
+  const view = render(surface("fitness:condition:bike"));
+  setScrollY(900);
+  view.rerender(surface("fitness:condition:tri"));
+  setScrollY(100);
+  view.rerender(surface("fitness:condition:bike"));
+  expect(scrollTo).toHaveBeenLastCalledWith(0, 900);
+  expect(observer.observing()).toBe(false);
+  // 딥링크가 scrollIntoView 로 옮긴 위치는 기록되고 되돌려지지 않는다.
+  setScrollY(1500);
+  scrollTo.mockClear();
+  observer.resize();
+  expect(scrollTo).not.toHaveBeenCalled();
+});

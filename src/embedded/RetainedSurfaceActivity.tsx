@@ -35,8 +35,8 @@ const USER_SCROLL_INTENT_EVENTS = ["touchstart", "wheel", "keydown", "pointerdow
  * 보이는 채로 key 가 바뀌면(종목·하위 페이지 전환) 그 화면에서 마지막으로 보던 위치로 옮기고,
  * 처음 보는 화면이면 위치를 건드리지 않는다.
  *
- * 다시 보이면 숨김 동안 정리된 효과가 재실행돼 표면이 목록을 비우고 다시 읽는 일이 흔하다(선수 프로필 등).
- * 그동안 문서가 짧아져 위치가 문서 끝(= 맨 아래)으로 잘리므로, 복원을 기다리는 동안([SCROLL_RESTORE_WINDOW_MS])
+ * 숨겼다 다시 보이면 숨김 동안 정리된 효과가 재실행돼 표면이 목록을 비우고 다시 읽는 일이 흔하다(선수 프로필 등).
+ * 그동안 문서가 짧아져 위치가 문서 끝(= 맨 아래)으로 잘리므로, 숨김→표시일 때만 복원을 기다리는 동안([SCROLL_RESTORE_WINDOW_MS])
  * 문서 크기가 바뀔 때마다 목표 위치로 다시 맞춘다. 사용자가 화면을 만지면 즉시 멈추고,
  * 기다리는 동안 생긴 잘린 위치는 기록하지 않는다(#2067).
  */
@@ -63,6 +63,15 @@ export function useDocumentScrollRetention(visible: boolean, key = "") {
     if (!visible || (wasVisible && sameKey) || y === undefined) return;
     // 다시 보일 때 맨 위였던 화면은 그대로 둔다. 보이는 채로 화면이 바뀌면 맨 위였던 위치도 되돌린다.
     if (!wasVisible && y <= 0) return;
+    if (wasVisible) {
+      // 보이는 채로 화면만 바뀌면(코치 종목·하위 페이지, 딥링크의 scrollIntoView) 종전처럼 바로 옮기고
+      // 한 프레임 뒤 한 번만 더 맞춘다 — 화면이 스스로 정한 위치를 몇 초씩 붙잡지 않는다.
+      window.scrollTo(0, y);
+      const frame = window.requestAnimationFrame(() => {
+        if (visibleRef.current && keyRef.current === key && window.scrollY !== y) window.scrollTo(0, y);
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
     const target = { key, y };
     pendingRef.current = target;
     const align = () => {
