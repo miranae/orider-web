@@ -10,6 +10,7 @@ freshness checks still apply. No provider failure is converted into an automatic
 리뷰어 순서와 Claude 모델은 환경 변수로 바꿀 수 있습니다. `MERGE_PR_REVIEWER=claude`면
 **Claude → Codex → 자체 리뷰** 순서가 되고, 비우거나 `auto`·`codex`면 위 기본 순서입니다.
 `MERGE_PR_CLAUDE_MODEL=<모델>`은 Claude 리뷰어에 `--model`로 전달되며 비우면 CLI 기본 모델입니다.
+모델 이름 형식이 아니면 Claude를 쓸 수 없는 것으로 보고 다음 리뷰어로 넘어갑니다.
 두 변수 모두 앱·서버 저장소의 `merge-pr.sh`와 같은 이름입니다. 대체 규칙과 `BLOCK`의 종결성은 그대로입니다.
 
 코드 리뷰는 **BLOCKER만 차단**합니다. 발견한 MAJOR는 권고 사항으로 남기며

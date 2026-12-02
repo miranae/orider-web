@@ -138,7 +138,8 @@ export async function reviewWithFallback({ binding, diff, input, evidenceDir, se
   } catch (error) { if (error instanceof IsolationError) throw error; /* 첫 실행 또는 불완전한 기록은 재검토 */ }
   if (previous?.state === "BLOCK" && sameBinding(previous.binding, binding)) return previous;
   const resume = selfReviewFile && previous?.state === "needs-self-review" && sameBinding(previous.binding, binding)
-    && previous.attempts?.length === 2 && previous.attempts.every((attempt, index) => attempt.state === "unavailable" && attempt.provider === providers[index]?.name);
+    && previous.attempts?.length === 2 && previous.attempts.every(attempt => attempt.state === "unavailable")
+    && ["claude", "codex"].every((name, index) => previous.attempts.map(attempt => attempt.provider).sort()[index] === name);
   // Keep exact inputs for successful and blocked reviews too; names bind concurrent scopes to their own evidence.
   writeEvidence(join(evidenceDir, `input-${binding.inputSha256}.txt`), input);
   writeEvidence(join(evidenceDir, `diff-${binding.diffSha256}.patch`), diff);
@@ -245,17 +246,21 @@ export function claudeJsonSchema(text) {
 }
 
 /** 리뷰어 순서. MERGE_PR_REVIEWER=claude 면 Claude 를 먼저 쓰고 Codex 를 대체로 둔다. 비우거나 auto·codex 면 종전 순서다. */
-export function reviewerOrder(value = process.env.MERGE_PR_REVIEWER) {
+export function reviewerOrder(env = process.env) {
+  const value = env.MERGE_PR_REVIEWER;
   if (!value || value === "auto" || value === "codex") return ["codex", "claude"];
   if (value === "claude") return ["claude", "codex"];
   throw new IsolationError(`MERGE_PR_REVIEWER 는 auto|codex|claude 중 하나여야 합니다: ${value}`);
 }
 
-/** Claude 리뷰어 모델 인자. 리뷰는 환경을 비우고 실행하므로 환경 변수가 아니라 인자로 넘긴다. 비우면 CLI 기본 모델이다. */
-export function claudeModelArgs(value = process.env.MERGE_PR_CLAUDE_MODEL) {
+/**
+ * Claude 리뷰어 모델 인자. 리뷰는 환경을 비우고 실행하므로 환경 변수가 아니라 인자로 넘긴다. 비우면 CLI 기본 모델이다.
+ * 모델 이름이 아니면 null — 설정 오류는 격리 실패가 아니므로 Claude 를 쓸 수 없는 것으로 보고 다음 리뷰어로 넘어간다.
+ */
+export function claudeModelArgs(env = process.env) {
+  const value = env.MERGE_PR_CLAUDE_MODEL;
   if (!value) return [];
-  if (!/^[A-Za-z0-9._:-]+$/.test(value)) throw new IsolationError(`MERGE_PR_CLAUDE_MODEL 형식이 잘못됐습니다: ${value}`);
-  return ["--model", value];
+  return /^[A-Za-z0-9._:-]+$/.test(value) ? ["--model", value] : null;
 }
 
 export async function providerReview(name, request) {
@@ -276,12 +281,14 @@ export async function providerReview(name, request) {
     for (const feature of ["shell_tool", "unified_exec", "code_mode_host", "multi_agent", "browser_use", "in_app_browser", "computer_use", "image_generation", "apps", "plugins", "skill_search", "skill_mcp_dependency_install", "auth_elicitation", "goals"]) args.push("--disable", feature);
     args.push("-c", 'shell_environment_policy.inherit="none"', "-c", `model_reasoning_effort="${request.effort}"`, "--output-schema", request.schema, "-o", output, "-");
   } else {
+    const modelArgs = claudeModelArgs();
+    if (!modelArgs) return { code: null, reason: "invalid_model", stdout: "" };
     const credential = claudeCredential();
     if (!credential) return { code: null, reason: "auth_unavailable", stdout: "" };
     Object.assign(env, credential, { CLAUDE_CONFIG_DIR: home, CLAUDE_CODE_TMPDIR: join(home, "tmp"), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" });
     writeFileSync(authFile, "{}", { mode: 0o600 });
     args = ["--print", "--restricted", "--tools", "", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--setting-sources", "", "--settings", '{"disableAllHooks":true,"enableAllProjectMcpServers":false}', "--disable-slash-commands", "--no-session-persistence", "--output-format", "json", "--json-schema", claudeJsonSchema(readFileSync(request.schema, "utf8"))];
-    args.push(...claudeModelArgs());
+    args.push(...modelArgs);
   }
   probeIsolation(request, bin, authFile, output, env, cwd);
   const rawTimeout = Number(process.env[`${name.toUpperCase()}_REVIEW_TIMEOUT_SEC`] ?? 900);
