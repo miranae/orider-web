@@ -36,7 +36,7 @@ export interface ActivityDiscoveryItem {
   content: { status: 'ready'; memo: string | null; memoTruncated: boolean;
     photos: Array<{id:string;url:string;caption:string|null;nativePhoto?:{activityId:string;photoId:string};kind?:'video';videoUrl?:string;durationSeconds?:number}>;
     totalPhotoCount:number;totalPhotoCountExact:boolean } | {status:'pending'};
-  mapPreview: {imageUrl:string|null;encodedPolyline:string|null};
+  mapPreview: {imageUrl:string|null;squareImageUrl?:string|null;encodedPolyline:string|null};
 }
 export interface ActivityDiscoveryResponse {
   items: ActivityDiscoveryItem[]; nextCursor: string | null; exhausted: boolean; scannedCount: number;
