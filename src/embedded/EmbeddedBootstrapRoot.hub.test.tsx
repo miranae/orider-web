@@ -106,6 +106,8 @@ vi.mock("../pages/AthletePage", () => ({
       <a href="/ko/activity/act-1">activity</a>
       <a href="/ko/athlete/me/records">records tab</a>
       <a href="/ko/athlete/me/friends">friends tab</a>
+      <a href="/ko/athlete/me/gear">gear tab</a>
+      <a href="/ko/athlete/me">profile tab</a>
     </div>
   ),
 }));
@@ -113,6 +115,10 @@ vi.mock("../pages/AthletePage", () => ({
 // 내 프로필 「기록」(#2041) — 웹 기록 화면만 가볍게 바꾼다.
 vi.mock("../pages/YearRecapPage", () => ({
   default: () => <div data-testid="year-recap-page" />,
+}));
+// 내 프로필 「장비」(#2066) — 장비 패널만 가볍게 바꾼다.
+vi.mock("../components/settings/PaneEquipment", () => ({
+  PaneEquipment: () => <div data-testid="pane-equipment" />,
 }));
 
 import EmbeddedBootstrapRoot, { type EmbeddedSurfaceKind } from "./EmbeddedBootstrapRoot";
@@ -505,9 +511,41 @@ describe("app tab hub embeds", () => {
     expect(screen.queryByTestId("year-recap-page")).toBeNull();
     expect(bridge.sent.some(item => item.type === "navigation.openNative")).toBe(false);
 
-    // 운동일지·친구·장비는 종전대로 앱 화면으로 넘긴다.
+    // 운동일지·친구는 종전대로 앱 화면으로 넘긴다.
     fireEvent.click(screen.getByRole("link", { name: "friends tab" }));
     expect(bridge.sent).toContainEqual({ type: "navigation.openNative", payload: { path: "/ko/athlete/me/friends" }, requestId: undefined });
+  });
+
+  it("opens my gear tab inside the profile embed and keeps the profile tab in place (#2066)", async () => {
+    const bridge = createFakeBridge();
+    render(
+      <MemoryRouter initialEntries={["/ko/embed/athlete/owner-1"]}>
+        <Routes>
+          <Route path="/:lang/embed/athlete/:userId/*" element={<EmbeddedBootstrapRoot bridgeFactory={() => bridge} surfaceKind="athlete-profile" />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await authorize(bridge, { expectedUid: "owner-1", contractVersion: 1 });
+    act(() => bridge.emit(message("host.sessionAccepted", accepted)));
+    expect((await screen.findByTestId("athlete-page")).getAttribute("data-me")).toBe("owner-1");
+
+    // 프로필 화면에서 「프로필」 탭을 눌러도 앱으로 넘기지 않는다 — 종전에는 앱이 웹을 바깥 브라우저로 열었다.
+    fireEvent.click(screen.getByRole("link", { name: "profile tab" }));
+    expect(screen.getByTestId("athlete-page")).toBeInTheDocument();
+    expect(bridge.sent.some(item => item.type === "navigation.openNative" || item.type === "navigation.openExternal")).toBe(false);
+
+    fireEvent.click(screen.getByRole("link", { name: "gear tab" }));
+    expect(await screen.findByTestId("pane-equipment")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "장비" })).toHaveAttribute("aria-current", "page");
+    // 장비 ↔ 연간 기록도 임베드 안에서 오간다.
+    fireEvent.click(screen.getByRole("link", { name: "연간 기록" }));
+    expect(await screen.findByTestId("year-recap-page")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "장비" }));
+    expect(await screen.findByTestId("pane-equipment")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "프로필" }));
+    expect(await screen.findByTestId("athlete-page")).toBeInTheDocument();
+    expect(screen.queryByTestId("pane-equipment")).toBeNull();
+    expect(bridge.sent.some(item => item.type === "navigation.openNative" || item.type === "navigation.openExternal")).toBe(false);
   });
 
   it("does not show records before the host hands over auth or to a signed-out viewer", async () => {
