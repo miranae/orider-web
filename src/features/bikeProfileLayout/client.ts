@@ -150,6 +150,11 @@ export function browserSaveDeps(services: FirebaseServices, overrides: Partial<S
  */
 const inFlightDrains = new Map<string, Promise<SaveLayoutResult[]>>();
 
+/**
+ * [deps] 는 필수다 — 기본값(`browserSaveDeps()`)이 일반 웹 Firebase 싱글턴을 집어 임베드에서 쓰면 안 되기
+ * 때문이다(#2066). 호출부는 `browserSaveDeps(useFirebaseServices())` 처럼 주입 서비스로 만든 deps 를 넘긴다.
+ * 현재 운영 호출부는 없고 테스트만 부른다.
+ */
 export function drainLayoutOutbox(
   ownerKey: string,
   deps: SaveLayoutDeps,
