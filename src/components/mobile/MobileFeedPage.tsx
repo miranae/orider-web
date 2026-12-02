@@ -110,6 +110,7 @@ export function MobileRouteThumbnail({ activity, priority = false, content }: { 
   const { t } = useTranslation("activity");
   const [expandedOutlet, setExpandedOutlet] = useState<HTMLDivElement | null>(null);
   const [expandedVideoId, setExpandedVideoId] = useState<string | null>(null);
+  const { feedMapPreviewApproval, squareMapImageUrl } = activity as DiscoveryActivity;
   // 분리 원본은 상세에서만 조회한다. 배치 목록에 안전한 선이 없으면 지도 조회를 추가하지 않는다.
   const hasMap = !!activity.thumbnailTrack;
   const photos = (content?.photos ?? []).slice(0, hasMap ? 5 : 4);
@@ -118,10 +119,10 @@ export function MobileRouteThumbnail({ activity, priority = false, content }: { 
   if (!hasMap && photoCount === 0) return null;
   const map = hasMap && <div className="mobile-feed-map">
     <ActivityRouteThumbnail activityId={activity.id} segmentEffortCount={activity.segmentEffortCount} userId={activity.userId} polyline={activity.thumbnailTrack}
-      mapImageUrl={activity.mapImageUrl} visibility={activity.visibility} contentRevision={activity.contentRevision}
+      mapImageUrl={activity.mapImageUrl} squareImageUrl={squareMapImageUrl} visibility={activity.visibility} contentRevision={activity.contentRevision}
       contentSelectedRevision={activity.contentSelectedRevision} priority={priority} layout="mobile" mobileFullBleed={false}
       shape={squareMap ? "square" : "wide"} mapPrivacyEnabled={Object.prototype.hasOwnProperty.call(activity, "activityMapPrivacyV1")}
-      feedPreviewApproval={(activity as DiscoveryActivity).feedMapPreviewApproval} />
+      feedPreviewApproval={feedMapPreviewApproval} />
   </div>;
   const photoTiles = photos.map((photo, index) => photo.kind === "video" && photo.videoUrl
     ? <ActivityFeedVideo key={photo.id} media={photo} expanded={expandedVideoId === photo.id} expandedOutlet={expandedOutlet} onExpansionChange={setExpandedVideoId} remainingCount={index === photos.length - 1 ? photoCount - photos.length : 0} />
