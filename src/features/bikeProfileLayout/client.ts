@@ -1,6 +1,5 @@
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable, type Functions } from "firebase/functions";
 
-import { functions } from "../../services/firebase";
 import { debugLog, logClientError } from "../../services/errorLogger";
 import {
   commitHeadAndIntent,
@@ -25,8 +24,10 @@ import {
  *
  * 레이아웃 변경의 **유일한 경로**다 — Firestore direct write 는 규칙에서 막혀 있다.
  * 서버가 revision CAS·tombstone·mutation 영수증을 한 트랜잭션에서 검사한다.
+ * functions 는 호출부가 주입한 인스턴스다 — 임베드는 임베드 전용 Firebase 앱으로 부른다(#2066).
  */
 export async function callSaveBikeProfileLayout(
+  functions: Functions,
   request: SaveLayoutCallableRequest,
 ): Promise<SaveLayoutCallableResponse> {
   const fn = httpsCallable<SaveLayoutCallableRequest, SaveLayoutCallableResponse>(
@@ -38,7 +39,7 @@ export async function callSaveBikeProfileLayout(
 }
 
 /** 프로필 + 형제 레이아웃 tombstone. hard delete 는 orphan 레이아웃을 남기므로 쓰지 않는다(§9.2). */
-export async function callDeleteBikeProfileAndLayout(profileId: string, mutationId: string): Promise<void> {
+export async function callDeleteBikeProfileAndLayout(functions: Functions, profileId: string, mutationId: string): Promise<void> {
   const fn = httpsCallable<{ profileId: string; mutationId: string }, { status: string }>(
     functions,
     "deleteBikeProfileAndLayout",
@@ -115,10 +116,10 @@ export function withOwnerLock<T>(ownerKey: string, operation: () => Promise<T>):
   );
 }
 
-export function browserSaveDeps(overrides: Partial<SaveLayoutDeps> = {}): SaveLayoutDeps {
+export function browserSaveDeps(functions: Functions, overrides: Partial<SaveLayoutDeps> = {}): SaveLayoutDeps {
   return {
     store: indexedDbLayoutStore,
-    callSaveLayout: callSaveBikeProfileLayout,
+    callSaveLayout: request => callSaveBikeProfileLayout(functions, request),
     newMutationId: () => crypto.randomUUID(),
     nowMs: () => Date.now(),
     withOwnerLock,
@@ -149,7 +150,7 @@ const inFlightDrains = new Map<string, Promise<SaveLayoutResult[]>>();
 
 export function drainLayoutOutbox(
   ownerKey: string,
-  deps: SaveLayoutDeps = browserSaveDeps(),
+  deps: SaveLayoutDeps,
 ): Promise<SaveLayoutResult[]> {
   const running = inFlightDrains.get(ownerKey);
   if (running) return running;

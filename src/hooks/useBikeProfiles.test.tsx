@@ -68,7 +68,7 @@ describe("자전거 프로필 삭제 스냅샷", () => {
     expect(result.current.active?.id).toBe("gravel");
 
     await act(async () => { await result.current.deleteProfile("gravel"); });
-    expect(mocks.deleteCallable).toHaveBeenCalledWith("gravel", expect.any(String));
+    expect(mocks.deleteCallable).toHaveBeenCalledWith(expect.anything(), "gravel", expect.any(String));
     emitProfiles([profileDoc("road"), profileDoc("gravel", { deletedAt: 1234 })]);
 
     expect(result.current.profiles.map((p) => p.id)).toEqual(["road"]);

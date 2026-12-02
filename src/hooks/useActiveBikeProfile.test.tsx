@@ -125,7 +125,7 @@ describe("useActiveBikeProfile", () => {
     });
 
     expect(mocks.deleteCallable).toHaveBeenCalledTimes(1);
-    expect(mocks.deleteCallable.mock.calls[0]![0]).toBe("gravel");
+    expect(mocks.deleteCallable.mock.calls[0]![1]).toBe("gravel");
   });
 
   /** 삭제가 실패하면 활성도 옮기지 않는다 — 지워지지도 않은 자전거를 두고 상태만 흔들린다. */

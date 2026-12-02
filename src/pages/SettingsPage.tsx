@@ -95,7 +95,7 @@ export default function SettingsPage({ tab }: { tab?: SectionId }) {
     );
   }
 
-  if (section === "gear") return <main className="space-y-4"><Text as="h1" variant="pageTitle">{t("nav.equipmentLabel")}</Text><SettingsPanes section={section} discipline={discipline} /></main>;
+  if (section === "gear") return <main className="gear-page space-y-4"><Text as="h1" variant="pageTitle">{t("nav.equipmentLabel")}</Text><SettingsPanes section={section} discipline={discipline} /></main>;
 
   return (
     <div className="settings-layout">

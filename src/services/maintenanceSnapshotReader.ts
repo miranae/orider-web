@@ -14,13 +14,12 @@
  *
  * 이 함수는 던지지 않는다. 실패는 봉투 상태로 내려간다.
  */
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, type Firestore } from "firebase/firestore";
 
 import {
   CANONICAL_SCHEMA_VERSION, CANONICAL_STATUSES,
   type CanonicalEnvelope, type CanonicalStatus,
 } from "@shared/types/canonical";
-import { firestore } from "./firebase";
 import { debugLog, logClientError } from "./errorLogger";
 import { knownEnumValue } from "./trainingDecisionCanonicalContract";
 
@@ -90,7 +89,9 @@ function parseComponents(value: unknown): ComponentStatus[] {
   return parsed;
 }
 
+/** firestore 는 호출부가 주입한 인스턴스다 — 임베드는 임베드 전용 Firebase 앱으로 읽는다(#2066). */
 export async function fetchMaintenanceSnapshot(
+  firestore: Firestore,
   uid: string,
   bikeProfileId: string,
 ): Promise<MaintenanceEnvelope> {

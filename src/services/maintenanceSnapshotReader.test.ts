@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
+import type { Firestore } from "firebase/firestore";
 import { fetchMaintenanceSnapshot } from "./maintenanceSnapshotReader";
+
+const db = {} as Firestore;
 
 const getDoc = vi.hoisted(() => vi.fn());
 vi.mock("firebase/firestore", () => ({ doc: vi.fn(() => ({})), getDoc }));
@@ -38,7 +41,7 @@ describe("fetchMaintenanceSnapshot", () => {
     getDoc.mockReset();
     getDoc.mockResolvedValue(snapshot({ ...doc1, algorithmVersion: "maintenance@2",
       inputRevision: "sha256-xor-v2:abc|records=1|base=120.0" }));
-    const envelope = await fetchMaintenanceSnapshot("u1", "b1");
+    const envelope = await fetchMaintenanceSnapshot(db, "u1", "b1");
     expect(envelope.algorithmVersion).toBe("maintenance@2");
     expect(envelope.data?.odometerKm).toBe(doc1.data.odometerKm);
     expect(envelope.data?.components).toEqual(doc1.data.components);
@@ -46,7 +49,7 @@ describe("fetchMaintenanceSnapshot", () => {
   it("읽기 실패는 failed 봉투다 — 던지지 않는다", async () => {
     getDoc.mockReset();
     getDoc.mockImplementation(() => { throw new Error("permission-denied"); });
-    const envelope = await fetchMaintenanceSnapshot("u1", "b1");
+    const envelope = await fetchMaintenanceSnapshot(db, "u1", "b1");
     expect(envelope.status).toBe("failed");
     expect(envelope.data).toBeNull();
   });
@@ -54,7 +57,7 @@ describe("fetchMaintenanceSnapshot", () => {
   it("canonical 문서를 봉투로 옮긴다", async () => {
     getDoc.mockReset();
     getDoc.mockResolvedValue(snapshot(doc1));
-    const envelope = await fetchMaintenanceSnapshot("u1", "b1");
+    const envelope = await fetchMaintenanceSnapshot(db, "u1", "b1");
     expect(envelope.status).toBe("canonical");
     expect(envelope.data?.odometerKm).toBe(3_120.4);
     expect(envelope.data?.dueCount).toBe(1);
@@ -65,7 +68,7 @@ describe("fetchMaintenanceSnapshot", () => {
   it("stale 도 값을 그대로 준다", async () => {
     getDoc.mockReset();
     getDoc.mockResolvedValue(snapshot({ ...doc1, status: "stale" }));
-    const envelope = await fetchMaintenanceSnapshot("u1", "b1");
+    const envelope = await fetchMaintenanceSnapshot(db, "u1", "b1");
     expect(envelope.status).toBe("stale");
     expect(envelope.data?.odometerKm).toBe(3_120.4);
   });
@@ -73,7 +76,7 @@ describe("fetchMaintenanceSnapshot", () => {
   it("누적 거리가 없으면 0 km 로 채우지 않는다", async () => {
     getDoc.mockReset();
     getDoc.mockResolvedValue(snapshot({ ...doc1, status: "processing", data: null }));
-    const envelope = await fetchMaintenanceSnapshot("u1", "b1");
+    const envelope = await fetchMaintenanceSnapshot(db, "u1", "b1");
     expect(envelope.status).toBe("processing");
     expect(envelope.data).toBeNull();
   });
@@ -81,7 +84,7 @@ describe("fetchMaintenanceSnapshot", () => {
   it("문서가 없으면 unavailable", async () => {
     getDoc.mockReset();
     getDoc.mockResolvedValue(snapshot(null));
-    expect((await fetchMaintenanceSnapshot("u1", "b1")).status).toBe("unavailable");
+    expect((await fetchMaintenanceSnapshot(db, "u1", "b1")).status).toBe("unavailable");
   });
 
   it("모르는 부품은 버린다", async () => {
@@ -91,7 +94,7 @@ describe("fetchMaintenanceSnapshot", () => {
       data: { ...doc1.data, components: [...doc1.data.components,
         { component: "DERAILLEUR", distanceSinceServiceKm: 10, remainingKm: 10, progress: 0.5, due: false }] },
     }));
-    const envelope = await fetchMaintenanceSnapshot("u1", "b1");
+    const envelope = await fetchMaintenanceSnapshot(db, "u1", "b1");
     expect(envelope.data?.components).toHaveLength(2);
   });
 
