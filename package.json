@@ -17,7 +17,6 @@
     "e2e:debug": "JAVA_HOME=/opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home PATH=$JAVA_HOME/bin:$PATH firebase emulators:exec --project orider-g1 --only auth,firestore 'npx playwright test --debug'",
     "e2e:headed": "JAVA_HOME=/opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home PATH=$JAVA_HOME/bin:$PATH firebase emulators:exec --project orider-g1 --only auth,firestore 'npx playwright test --headed'",
     "e2e:ui": "JAVA_HOME=/opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home PATH=$JAVA_HOME/bin:$PATH firebase emulators:exec --project orider-g1 --only auth,firestore 'npx playwright test --ui'",
-    "e2e:retained-scroll": "playwright test -c e2e/retained-surface-scroll/playwright.config.ts",
     "gen:design-tokens": "node scripts/gen-design-tokens.mjs",
     "gen:manual": "node scripts/gen-manual.mjs && node scripts/localize-manuals.mjs",
     "lint": "eslint src",
