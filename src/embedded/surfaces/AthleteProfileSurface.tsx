@@ -2,11 +2,13 @@ import { lazy } from "react";
 import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../contexts/AuthContext";
+import { RouteTabNav } from "../../components/TabNav";
 import { isEmbeddableAthleteId } from "../hubNavigation";
 import EmbeddedSurfaceState from "./EmbeddedSurfaceState";
 import HubSurfaceFrame, { type HubSurfaceProps } from "./HubSurfaceFrame";
 
 const AthletePage = lazy(() => import("../../pages/AthletePage"));
+const YearRecapPage = lazy(() => import("../../pages/YearRecapPage"));
 
 /** 모르는 하위 경로는 프로필 첫 화면으로 돌린다. 언어·선수는 바깥 라우트 값이다. */
 function AthleteProfileRedirect() {
@@ -26,6 +28,30 @@ function AthleteProfileIndex() {
 }
 
 /**
+ * 내 프로필 「기록」(웹 `/athlete/me/records`). 앱에 대응 화면이 없어 같은 임베드 안에서 그린다(#2041).
+ * 소유자(로그인 uid == 경로 uid)만 연다 — 남의 프로필이면 프로필 첫 화면으로 돌린다.
+ */
+function AthleteRecordsPage() {
+  const { lang, userId } = useParams();
+  const { user } = useAuth();
+  const { t } = useTranslation("athlete");
+  const own = isEmbeddableAthleteId(userId) && !!user && !user.isAnonymous && user.uid === userId;
+  if (!own) return <Navigate replace to={`/${lang ?? "ko"}/embed/athlete/${encodeURIComponent(userId ?? "")}`} />;
+  return <>
+    {/* 앱에는 WebView 뒤로 가기가 없어 프로필로 돌아갈 길을 화면에 둔다 — 내 프로필과 같은 탭 줄(「기록」 활성).
+        개요·기록은 이 임베드 안에서, 운동일지·친구·장비는 종전처럼 앱 화면으로 연다(hubNavigation). */}
+    <div data-testid="P0-3"><RouteTabNav tabs={[
+      { to: "/athlete/me", label: t("self.overview"), end: true },
+      ...(["activities", "records", "friends", "gear"] as const).map(target => ({
+        to: `/athlete/me/${target}`, label: t(`self.${target}`), specId: "P0-3-1",
+        ...(target === "records" ? { activePaths: [`/embed/athlete/${userId}/records`] } : {}),
+      })),
+    ]} /></div>
+    <YearRecapPage />
+  </>;
+}
+
+/**
  * 앱 선수 프로필: 웹 선수 프로필(`/athlete/:userId`)을 그대로 그린다 — 친구 요청·구독 버튼 포함.
  * 프로필 밖 링크(활동·다른 선수·클럽 등)는 `navigation.openNative` 로 앱에 넘긴다(hubNavigation).
  * 뒤로가기·닫기는 앱 화면이 맡는다.
@@ -36,6 +62,7 @@ export default function AthleteProfileSurface(props: HubSurfaceProps) {
     <HubSurfaceFrame {...props} title={t("nav.profile")} testId="embedded-athlete-profile">
       <Routes>
         <Route index element={<AthleteProfileIndex />} />
+        <Route path="records" element={<AthleteRecordsPage />} />
         <Route path="*" element={<AthleteProfileRedirect />} />
       </Routes>
     </HubSurfaceFrame>

@@ -19,7 +19,7 @@ afterEach(() => { window.matchMedia = originalMatchMedia; });
 const accountLinks = [
   ["내 프로필", "/ko/athlete/me"],
   ["운동일지", "/ko/athlete/me/activities"],
-  ["기록", "/ko/athlete/me/records"],
+  ["연간 기록", "/ko/athlete/me/records"],
   ["이 기록으로 만들기", "/ko/records/studio"],
   ["친구", "/ko/athlete/me/friends"],
   ["장비", "/ko/athlete/me/gear"],
