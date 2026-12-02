@@ -528,19 +528,59 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
       .map((d) => ({ id: d.id, ...d.data() }) as Activity)
       .filter((a) => a.summary != null);
 
+  // 마지막으로 끝까지 읽은 활동 목록의 입력. 앱 임베드는 화면이 숨었다 다시 보일 때(<Activity>) 같은 입력으로
+  // 효과를 재실행한다 — 그때 목록(더보기로 붙인 페이지 포함)을 비우고 다시 읽으면 문서가 줄어 스크롤이
+  // 맨 아래로 잘리고, 더보기 페이지는 돌아오지 않는다. 입력이 그대로면 보이던 목록을 둔 채 다시 읽는다(#2067).
+  const loadedActivityInputs = useRef<readonly unknown[] | null>(null);
+  // 본인 목록으로 지금까지 읽은 문서 수(더보기 포함)와 더보기 횟수. 조용한 재읽기가 같은 범위를 읽고,
+  // 그 사이 더보기가 붙었으면 재읽기 결과를 버린다.
+  const ownActivityDocsRead = useRef(0);
+  const ownActivityAppends = useRef(0);
 
   useEffect(() => {
+    const inputs = [userId, isOwnProfile, profileReadReady, activityAccessAllowed, activityAccessCurrent, activityRowsRevision, activityAttempt] as const;
     const generation = ++activityGeneration.current;
     setLoadingMore(false);
     if (!userId) return;
     if (!profileReadReady) return;
     if (!activityAccessAllowed) {
+      loadedActivityInputs.current = null;
       setActivitiesLoading(false);
       setDisplayActivities([]);
       setLastActivityDoc(null);
       setHasMoreActivities(false);
       return;
     }
+    const loaded = loadedActivityInputs.current;
+    if (loaded && loaded.length === inputs.length && loaded.every((value, index) => Object.is(value, inputs[index]))) {
+      // 공개 프로필은 공개·관계 리비전 감시가 다시 붙으며 바뀐 점을 알려 주고, 그러면 입력이 달라져 처음부터 읽는다.
+      // 본인 프로필은 그 감시가 없다 — 숨긴 동안 앱에서 지우거나 고친 활동이 남지 않게 보이던 목록을 둔 채
+      // 읽은 만큼을 조용히 다시 읽어 바꾼다(EmbeddedBootstrapRoot 의 계획 표면 조용한 새로 고침과 같은 방식).
+      if (!isOwnProfile) return () => { if (activityGeneration.current === generation) activityGeneration.current++; };
+      let refreshCancelled = false;
+      const appends = ownActivityAppends.current;
+      const count = Math.max(ACTIVITIES_PAGE_SIZE, ownActivityDocsRead.current);
+      const fresh = () => !refreshCancelled && activityAccessCurrent() && ownActivityAppends.current === appends;
+      void getDocs(query(collection(services.firestore, "activities"),
+        where("userId", "==", userId), where("deletedAt", "==", null), orderBy("startTime", "desc"), limit(count)))
+        .then((snap) => {
+          if (!fresh()) return;
+          // 바꾼 목록 뒤에 옛 커서로 읽던 더보기가 붙지 않게 진행 중인 더보기를 무효화한다 —
+          // 더보기의 finally 는 세대가 달라 건너뛰므로 진행 표시도 여기서 내린다.
+          activityGeneration.current++;
+          setLoadingMore(false);
+          ownActivityDocsRead.current = snap.docs.length;
+          setDisplayActivities(docsToActivities(snap.docs));
+          setLastActivityDoc(snap.docs[snap.docs.length - 1] ?? null);
+          setHasMoreActivities(snap.docs.length === count);
+          setActivityReadError(false);
+        })
+        // 조용한 재읽기 실패는 보이던 목록을 그대로 둔다 — 다음 표시나 재시도 때 다시 읽는다.
+        .catch((err) => { if (fresh()) logClientError("AthletePage.refreshActivities", err, { userId, isOwnProfile }, services, readIdentity.viewer); });
+      // 재읽기가 세대를 올렸을 수 있어 정리 때는 무조건 올린다 — 그 뒤 시작한 더보기도 숨김과 함께 무효가 된다.
+      return () => { refreshCancelled = true; activityGeneration.current++; };
+    }
+    loadedActivityInputs.current = null;
     let cancelled = false;
 
     const current = () => !cancelled && activityAccessCurrent();
@@ -560,6 +600,7 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
           const page = await loadActivityDiscovery(services, { scope: "athlete", targetUid: userId, limit: ACTIVITIES_PAGE_SIZE });
           if (!current()) return;
           setDisplayActivities(page.items); setPublicActivityCursor(page.nextCursor); setHasMoreActivities(!page.exhausted);
+          loadedActivityInputs.current = inputs;
           return;
         }
         const constraints = [
@@ -580,6 +621,8 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
         setDisplayActivities(docsToActivities(snap.docs));
         setLastActivityDoc(snap.docs[snap.docs.length - 1] ?? null);
         setHasMoreActivities(snap.docs.length === ACTIVITIES_PAGE_SIZE);
+        ownActivityDocsRead.current = snap.docs.length;
+        loadedActivityInputs.current = inputs;
       } catch (err) {
         if (!(err instanceof Error && err.message === "account_changed"))
           logClientError("AthletePage.loadActivities", err, { userId, isOwnProfile }, services, readIdentity.viewer);
@@ -596,11 +639,21 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
   }, [userId, isOwnProfile, profileReadReady, activityAccessAllowed, activityAccessCurrent, activityRowsRevision, activityAttempt]);
 
   // 본인 차트는 선택한 연도와 최근 28일의 검증된 범위만 읽는다.
+  // 앱 임베드가 숨겼다 다시 보여 같은 입력으로 재실행되면 차트를 비우지 않고 조용히 다시 읽어 바꾼다 —
+  // 비우면 「불러오는 중」 한 줄로 줄어 문서가 짧아지고 스크롤이 잘린다(#2067).
+  const loadedChartInputs = useRef<readonly unknown[] | null>(null);
   useEffect(() => {
+    // 연도 읽기 세션은 숨길 때 무효가 돼(정리 효과) 다시 보이면 새로 만들어진다 — 같은 화면인지는 세션을 빼고 본다.
+    const inputs = [userId, isOwnProfile, chartAttempt, chartYear, readIdentity] as const;
+    const loaded = loadedChartInputs.current;
+    const quiet = !!loaded && loaded.every((value, index) => Object.is(value, inputs[index])) && isOwnProfile && !!userId && activityAccessAllowed;
     let cancelled = false;
-    setChartActivities([]);
-    setChartError(false);
-    setChartLoading(true);
+    if (!quiet) {
+      loadedChartInputs.current = null;
+      setChartActivities([]);
+      setChartError(false);
+      setChartLoading(true);
+    }
     if (!isOwnProfile || !userId) return;
     if (!activityAccessAllowed) {
       setChartLoading(false);
@@ -611,13 +664,15 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
         if (cancelled || !items) return;
         setChartActivities(items);
         setChartScope({ identity: readIdentity, year: chartYear });
+        loadedChartInputs.current = inputs;
       })
       .catch((err) => {
         if (cancelled) return;
         logClientError("AthletePage.loadChartActivities", err, { userId, isOwnProfile });
-        setChartError(true);
+        // 조용한 재읽기 실패는 보이던 차트를 그대로 둔다.
+        if (!quiet) setChartError(true);
       })
-      .finally(() => { if (!cancelled) setChartLoading(false); });
+      .finally(() => { if (!cancelled && !quiet) setChartLoading(false); });
     return () => { cancelled = true; };
   }, [userId, isOwnProfile, chartAttempt, chartYear, chartSession, readIdentity]);
 
@@ -731,7 +786,10 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
       const q = query(collection(services.firestore, "activities"), ...constraints);
       const snap = await getDocs(q);
       if (!current()) return;
-      setDisplayActivities((prev) => [...prev, ...docsToActivities(snap.docs)]);
+      // 공개 경로와 같이 id 로 중복을 거른다 — 조용한 재읽기와 겹쳐도 같은 활동이 두 번 붙지 않는다(#2067).
+      setDisplayActivities((prev) => [...prev, ...docsToActivities(snap.docs).filter(item => !prev.some(old => old.id === item.id))]);
+      ownActivityDocsRead.current += snap.docs.length;
+      ownActivityAppends.current++;
       setLastActivityDoc(snap.docs[snap.docs.length - 1] ?? null);
       setHasMoreActivities(snap.docs.length === ACTIVITIES_PAGE_SIZE);
     } catch (err) {
@@ -739,7 +797,8 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
         logClientError("AthletePage.loadMoreActivities", err, { userId, isOwnProfile }, services, identity.viewer);
       if (current()) {
         setActivityReadError(true);
-        if (!isOwnProfile) { setDisplayActivities([]); setPublicActivityCursor(null); setHasMoreActivities(false); }
+        // 공개 목록은 실패하면 비운다 — 다시 보일 때 빈 목록을 그대로 두지 않고 처음부터 읽게 한다(#2067).
+        if (!isOwnProfile) { setDisplayActivities([]); setPublicActivityCursor(null); setHasMoreActivities(false); loadedActivityInputs.current = null; }
       }
     } finally {
       if (current()) setLoadingMore(false);

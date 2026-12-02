@@ -9,6 +9,7 @@ import { auth } from "../services/firebase";
 import * as activityAcceptance from "../utils/estimateTSS";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import AthletePage from "./AthletePage";
+import { RetainedSurfaceActivity } from "../embedded/RetainedSurfaceActivity";
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
 import { loadActivityDiscovery } from "../services/activityDiscovery";
 import { clearDocData, setDocData, setCollectionDocs, mockCollectionData, simulateLogin, setCallableResult as setResult, setCallableImplementation as setImplementation, mockCallableInvocations } from "../__tests__/mocks/firebase";
@@ -73,6 +74,180 @@ it("keeps the next public activity page available after an empty first page", as
     fireEvent.click(await screen.findByRole("button", { name: "더 보기", exact: true }));
     expect(await screen.findByRole("link", { name: "Visible on the next page" })).toBeInTheDocument();
   } finally { vi.mocked(loadActivityDiscovery).mockImplementation(original); }
+});
+
+it("앱 임베드에서 숨겼다 다시 보여도 더보기까지 읽은 활동 목록을 비우지 않는다(#2067)", async () => {
+  setDocData("users_public/athlete-1", { ...createMockProfile(), nickname: "Public profile", profilePublic: true });
+  setCollectionDocs("activities", Array.from({ length: 25 }, (_, index) => ({ id: `kept-${index}`, ...createMockActivity({ deletedAt: null,
+    id: `kept-${index}`, userId: "athlete-1", description: `Kept ride ${index}`, startTime: Date.UTC(2026, 8, 1) - index * 86_400_000, endTime: Date.UTC(2026, 8, 1, 1) - index * 86_400_000,
+  }) })));
+  const firstPageReads = () => vi.mocked(loadActivityDiscovery).mock.calls.filter(([, request]) => request.scope === "athlete" && !request.cursor && request.fromInclusive === undefined && request.order === undefined).length;
+  const surface = (foreground: boolean) => retained(foreground);
+  const view = renderWithProviders(surface(true));
+  fireEvent.click(await screen.findByRole("button", { name: "더 보기", exact: true }));
+  expect(await screen.findByRole("link", { name: "Kept ride 24" })).toBeInTheDocument();
+  const reads = firstPageReads();
+  view.rerender(surface(false));
+  view.rerender(surface(true));
+  // 다시 보인 즉시 같은 목록이 남아 있고(자리표시로 줄지 않음), 첫 페이지를 다시 읽지 않는다.
+  expect(screen.getByRole("link", { name: "Kept ride 24" })).toBeInTheDocument();
+  await act(async () => { await Promise.resolve(); });
+  expect(screen.getByRole("link", { name: "Kept ride 24" })).toBeInTheDocument();
+  expect(firstPageReads()).toBe(reads);
+});
+
+const retained = (foreground: boolean, ui = <AthletePage />) => <RetainedSurfaceActivity foreground={foreground}>{ui}</RetainedSurfaceActivity>;
+const ownRide = (index: number, patch: Record<string, unknown> = {}) => ({ id: `own-${index}`, ...createMockActivity({ deletedAt: null,
+  id: `own-${index}`, userId: "athlete-1", description: `Own ride ${index}`, startTime: Date.UTC(2026, 8, 20) - index * 86_400_000, endTime: Date.UTC(2026, 8, 20, 1) - index * 86_400_000, ...patch,
+}) });
+
+it("본인 프로필은 숨긴 동안 앱에서 지우거나 고친 활동을 다시 보일 때 목록을 비우지 않고 반영한다(#2067)", async () => {
+  setCollectionDocs("activities", [ownRide(0), ownRide(1), ownRide(2)]);
+  const view = renderWithProviders(retained(true), { authenticated: true, user: { uid: "athlete-1" } });
+  expect(await screen.findByRole("link", { name: "Own ride 2" })).toBeInTheDocument();
+  view.rerender(retained(false));
+  // 앱의 운동일지에서 하나를 지우고 하나를 고쳤다.
+  setCollectionDocs("activities", [ownRide(0, { description: "Own ride 0 edited" }), ownRide(1), ownRide(2, { deletedAt: Date.now() })]);
+  view.rerender(retained(true));
+  await waitFor(() => expect(screen.queryByRole("link", { name: "Own ride 2" })).not.toBeInTheDocument());
+  expect(screen.getByRole("link", { name: "Own ride 0 edited" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Own ride 1" })).toBeInTheDocument();
+});
+
+it("본인 프로필은 다시 보일 때 더보기까지 읽은 만큼을 자리표시 없이 다시 읽는다(#2067)", async () => {
+  setCollectionDocs("activities", Array.from({ length: 25 }, (_, index) => ownRide(index)));
+  const view = renderWithProviders(retained(true), { authenticated: true, user: { uid: "athlete-1" } });
+  fireEvent.click(await screen.findByRole("button", { name: "더 보기", exact: true }));
+  expect(await screen.findByRole("link", { name: "Own ride 24" })).toBeInTheDocument();
+  const reads = activityQueries.requests.length;
+  view.rerender(retained(false));
+  setCollectionDocs("activities", Array.from({ length: 25 }, (_, index) => ownRide(index, index === 24 ? { description: "Own ride 24 edited" } : {})));
+  view.rerender(retained(true));
+  // 다시 읽는 동안에도 보이던 목록이 그대로다.
+  expect(screen.getByRole("link", { name: "Own ride 24" })).toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: "Own ride 24 edited" })).toBeInTheDocument();
+  const refresh = activityQueries.requests.slice(reads).find(constraints => constraints.some(c => c.type === "where" && c.args[0] === "userId"));
+  expect(refresh?.find(c => c.type === "limit")?.args[0]).toBe(25);
+  expect(refresh?.some(c => c.type === "startAfter")).toBe(false);
+});
+
+it("본인 프로필 재읽기가 먼저 끝나고 옛 커서의 더보기가 나중에 끝나도 중복·누락 없이 붙인다(#2067)", async () => {
+  setCollectionDocs("activities", Array.from({ length: 25 }, (_, index) => ownRide(index)));
+  const view = renderWithProviders(retained(true), { authenticated: true, user: { uid: "athlete-1" } });
+  expect(await screen.findByRole("link", { name: "Own ride 19" })).toBeInTheDocument();
+  // 다시 보일 때의 재읽기(첫 위치부터)와 더보기(startAfter)를 붙잡아 끝나는 순서를 정한다.
+  const fake = vi.mocked(getDocs).getMockImplementation()!;
+  const held: { more: boolean; release: () => void }[] = [];
+  vi.mocked(getDocs).mockImplementation(((q: { _collectionPath?: string; constraints?: { type: string; args: unknown[] }[] }) => {
+    const constraints = q.constraints ?? [];
+    // 목록 읽기(limit 있음, 기간 조건 없음)만 붙잡는다 — 차트 등 다른 읽기는 그대로 보낸다.
+    const listRead = q._collectionPath === "activities" && constraints.some(c => c.type === "limit" && c.args[0] === 20)
+      && constraints.some(c => c.type === "orderBy" && c.args[0] === "startTime" && c.args[1] === "desc")
+      && !constraints.some(c => c.type === "where" && c.args[1] !== "==");
+    if (!listRead) return fake(q as never);
+    const more = constraints.some(c => c.type === "startAfter");
+    return new Promise((resolve, reject) => { held.push({ more, release: () => { fake(q as never).then(resolve, reject); } }); });
+  }) as never);
+  view.rerender(retained(false));
+  // 숨긴 동안 앞쪽 활동 하나를 지웠다 — 재읽기 20건에 옛 21번째(Own ride 20)가 들어온다.
+  setCollectionDocs("activities", Array.from({ length: 25 }, (_, index) => ownRide(index, index === 3 ? { deletedAt: Date.now() } : {})));
+  view.rerender(retained(true));
+  fireEvent.click(screen.getByRole("button", { name: "더 보기", exact: true }));
+  await waitFor(() => expect(held.map(entry => entry.more).sort()).toEqual([false, true]));
+  await act(async () => { held.find(entry => !entry.more)!.release(); });
+  await waitFor(() => expect(screen.queryByRole("link", { name: "Own ride 3" })).not.toBeInTheDocument());
+  await act(async () => { held.find(entry => entry.more)!.release(); });
+  await act(async () => { await Promise.resolve(); });
+  expect(screen.getAllByRole("link", { name: "Own ride 20" })).toHaveLength(1);
+  // 진행 표시가 남지 않고 새 커서로 이어 읽는다.
+  vi.mocked(getDocs).mockImplementation(fake);
+  fireEvent.click(await screen.findByRole("button", { name: "더 보기", exact: true }));
+  expect(await screen.findByRole("link", { name: "Own ride 24" })).toBeInTheDocument();
+  for (let index = 0; index < 25; index++) {
+    expect(screen.queryAllByRole("link", { name: `Own ride ${index}` })).toHaveLength(index === 3 ? 0 : 1);
+  }
+});
+
+it("본인 프로필 차트는 다시 보일 때 「불러오는 중」으로 줄지 않는다(#2067)", async () => {
+  setCollectionDocs("activities", [ownRide(0), ownRide(1)]);
+  const view = renderWithProviders(retained(true), { authenticated: true, user: { uid: "athlete-1" } });
+  await screen.findByRole("link", { name: "Own ride 1" });
+  const chartLoading = () => screen.queryAllByRole("status").filter(element => element.textContent === "전체 월간 활동을 불러오는 중…");
+  await waitFor(() => expect(chartLoading()).toHaveLength(0));
+  view.rerender(retained(false));
+  view.rerender(retained(true));
+  expect(chartLoading()).toHaveLength(0);
+  await act(async () => { await Promise.resolve(); });
+  expect(chartLoading()).toHaveLength(0);
+});
+
+it("공개 프로필은 숨긴 동안 관계 리비전이 바뀌면 다시 보일 때 처음부터 다시 읽는다(#2067)", async () => {
+  setDocData("users_public/athlete-1", { ...createMockProfile(), nickname: "Public profile", profilePublic: true });
+  setCollectionDocs("activities", [{ id: "pub-0", ...createMockActivity({ deletedAt: null, id: "pub-0", userId: "athlete-1", description: "Public ride 0" }) }]);
+  const ui = <AthletePage />;
+  const view = renderWithProviders(retained(true, ui), { authenticated: true, user: { uid: "viewer" }, profile: { activitySocialAccessRevision: "before" } });
+  expect(await screen.findByRole("link", { name: "Public ride 0" })).toBeInTheDocument();
+  const firstPageReads = () => vi.mocked(loadActivityDiscovery).mock.calls.filter(([, request]) => request.scope === "athlete" && !request.cursor && request.fromInclusive === undefined && request.order === undefined).length;
+  const reads = firstPageReads();
+  view.rerender(retained(false, ui));
+  setDocData("users/viewer", { ...createMockProfile(), activitySocialAccessRevision: "after" });
+  setCollectionDocs("activities", [{ id: "pub-1", ...createMockActivity({ deletedAt: null, id: "pub-1", userId: "athlete-1", description: "Public ride 1" }) }]);
+  view.rerender(retained(true, ui));
+  expect(await screen.findByRole("link", { name: "Public ride 1" })).toBeInTheDocument();
+  expect(firstPageReads()).toBeGreaterThan(reads);
+});
+
+it("공개 프로필 첫 쪽이 실패했으면 다시 보일 때 다시 읽고, 재시도도 그대로 동작한다(#2067)", async () => {
+  setDocData("users_public/athlete-1", { ...createMockProfile(), nickname: "Public profile", profilePublic: true });
+  setCollectionDocs("activities", [{ id: "pub-0", ...createMockActivity({ deletedAt: null, id: "pub-0", userId: "athlete-1", description: "Public ride 0" }) }]);
+  const isFirstPage = (request: Parameters<typeof loadActivityDiscovery>[1]) => request.scope === "athlete" && !request.cursor && request.fromInclusive === undefined && request.order === undefined;
+  const firstPageReads = () => vi.mocked(loadActivityDiscovery).mock.calls.filter(([, request]) => isFirstPage(request)).length;
+  // 처음 읽기와 다시 보인 뒤 읽기가 모두 실패한다.
+  let failures = 2;
+  vi.mocked(loadActivityDiscovery).mockImplementation(async (services, request) => {
+    if (isFirstPage(request) && failures > 0) { failures--; throw new Error("offline"); }
+    return defaultDiscovery(services, request);
+  });
+  const view = renderWithProviders(retained(true));
+  expect(await screen.findByText(/활동 목록을 불러오지 못했습니다/)).toBeInTheDocument();
+  const reads = firstPageReads();
+  view.rerender(retained(false));
+  view.rerender(retained(true));
+  await waitFor(() => expect(firstPageReads()).toBe(reads + 1));
+  expect(await screen.findByText(/활동 목록을 불러오지 못했습니다/)).toBeInTheDocument();
+  fireEvent.click(screen.getByText(/활동 목록을 불러오지 못했습니다/));
+  expect(await screen.findByRole("link", { name: "Public ride 0" })).toBeInTheDocument();
+});
+
+it("공개 프로필 더보기가 실패해 목록이 비었으면 다시 보일 때 처음부터 다시 읽는다(#2067)", async () => {
+  setDocData("users_public/athlete-1", { ...createMockProfile(), nickname: "Public profile", profilePublic: true });
+  setCollectionDocs("activities", Array.from({ length: 25 }, (_, index) => ({ id: `pub-${index}`, ...createMockActivity({ deletedAt: null,
+    id: `pub-${index}`, userId: "athlete-1", description: `Public ride ${index}`, startTime: Date.UTC(2026, 8, 20) - index * 86_400_000, endTime: Date.UTC(2026, 8, 20, 1) - index * 86_400_000 }) })));
+  const view = renderWithProviders(retained(true));
+  await screen.findByRole("link", { name: "Public ride 0" });
+  const original = vi.mocked(loadActivityDiscovery).getMockImplementation()!;
+  vi.mocked(loadActivityDiscovery).mockImplementation(async (services, request) => {
+    if (request.cursor) throw new Error("offline");
+    return original(services, request);
+  });
+  fireEvent.click(screen.getByRole("button", { name: "더 보기", exact: true }));
+  await waitFor(() => expect(screen.queryByRole("link", { name: "Public ride 0" })).not.toBeInTheDocument());
+  view.rerender(retained(false));
+  view.rerender(retained(true));
+  expect(await screen.findByRole("link", { name: "Public ride 0" })).toBeInTheDocument();
+});
+
+it("숨긴 동안 다른 계정으로 바뀌면 다시 보일 때 그 계정의 목록을 처음부터 읽는다(#2067)", async () => {
+  setDocData("users_public/owner-B", { ...createMockProfile(), nickname: "Owner B" });
+  setDocData("users/owner-B", { ...createMockProfile(), nickname: "Owner B" });
+  setCollectionDocs("activities", [ownRide(0), { id: "b-0", ...createMockActivity({ deletedAt: null, id: "b-0", userId: "owner-B", description: "Owner B ride" }) }]);
+  const view = renderWithProviders(retained(true), { authenticated: true, user: { uid: "athlete-1" } });
+  expect(await screen.findByRole("link", { name: "Own ride 0" })).toBeInTheDocument();
+  view.rerender(retained(false));
+  await act(async () => { simulateLogin({ uid: "owner-B" }); view.rerender(retained(false, <AthletePage meUserId="owner-B" />)); });
+  view.rerender(retained(true, <AthletePage meUserId="owner-B" />));
+  expect(await screen.findByRole("link", { name: "Owner B ride" })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Own ride 0" })).not.toBeInTheDocument();
 });
 
 it("keeps a fractional kilometer in the public lifetime distance", async () => {
