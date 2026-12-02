@@ -240,7 +240,7 @@ export default function YearRecapPage() {
           </details>
 
           {/* 월별 추이 */}
-          <Card title={t("section.monthly")}>
+          <Card data-testid="P2.monthly" title={t("section.monthly")}>
             <MonthlyBars recap={recap} t={t} />
           </Card>
 
@@ -331,7 +331,7 @@ function MonthlyBars({
 }) {
   const maxDist = Math.max(1, ...recap.monthly.map((m) => m.distanceMeters));
   return (
-    <div className="flex items-end justify-between" style={{ gap: "var(--space-1)", height: 120 }}>
+    <div className="flex items-stretch justify-between" style={{ gap: "min(var(--space-1), 0.75%)", height: 120 }}>
       {recap.monthly.map((m) => {
         const ratio = m.distanceMeters / maxDist;
         const heightPct = m.distanceMeters > 0 ? Math.max(4, ratio * 100) : 2;
@@ -348,7 +348,7 @@ function MonthlyBars({
                 }}
               />
             </div>
-            <span style={{ fontSize: "var(--fs-xs)", color: "var(--ink-3)" }}>{t("recap:monthShort", { month: m.month + 1 })}</span>
+            <span className="whitespace-nowrap" style={{ fontSize: "var(--fs-xs)", color: "var(--ink-3)" }}>{t("recap:monthShort", { month: m.month + 1 })}</span>
           </div>
         );
       })}
