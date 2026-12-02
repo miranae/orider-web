@@ -1,9 +1,9 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { RetainedSurfaceActivity } from "./RetainedSurfaceActivity";
+import { RetainedSurfaceActivity, SCROLL_RESTORE_WINDOW_MS } from "./RetainedSurfaceActivity";
 
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it("숨기면 구독과 폴링을 정지하고 다시 표시해도 편집 상태를 유지한다", async () => {
   vi.useFakeTimers();
@@ -114,4 +114,75 @@ it("보이는 채로 맨 위에서 보던 종목으로 돌아가면 맨 위로 �
   setScrollY(500);
   view.rerender(surface("fitness:analysis:tri"));
   expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+});
+
+// 다시 보인 뒤 표면이 목록을 비우고 다시 읽으면(선수 프로필) 문서가 줄었다 늦게 커진다(#2067).
+function installResizeObserver() {
+  const callbacks = new Set<() => void>();
+  class FakeResizeObserver {
+    constructor(private readonly callback: () => void) {}
+    observe() { callbacks.add(this.callback); }
+    unobserve() {}
+    disconnect() { callbacks.delete(this.callback); }
+  }
+  vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+  return { resize: () => act(() => { for (const callback of [...callbacks]) callback(); }), observing: () => callbacks.size > 0 };
+}
+
+it("다시 보인 뒤 문서가 늦게 커지면 커질 때마다 보던 위치로 다시 맞춘다", () => {
+  const observer = installResizeObserver();
+  const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const view = render(<RetainedSurfaceActivity foreground><span>content</span></RetainedSurfaceActivity>);
+  setScrollY(2000);
+  view.rerender(<RetainedSurfaceActivity foreground={false}><span>content</span></RetainedSurfaceActivity>);
+  setScrollY(0);
+  view.rerender(<RetainedSurfaceActivity foreground><span>content</span></RetainedSurfaceActivity>);
+  expect(scrollTo).toHaveBeenLastCalledWith(0, 2000);
+  // 목록을 비우고 다시 읽는 동안 문서 끝(548)으로 잘린다 — 이 위치는 기록하지 않는다.
+  setScrollY(548);
+  scrollTo.mockClear();
+  observer.resize();
+  expect(scrollTo).toHaveBeenCalledWith(0, 2000);
+  // 한 번 더 숨겼다 보여도 잘린 위치가 아니라 원래 위치로 되돌린다.
+  view.rerender(<RetainedSurfaceActivity foreground={false}><span>content</span></RetainedSurfaceActivity>);
+  expect(observer.observing()).toBe(false);
+  setScrollY(0);
+  view.rerender(<RetainedSurfaceActivity foreground><span>content</span></RetainedSurfaceActivity>);
+  expect(scrollTo).toHaveBeenLastCalledWith(0, 2000);
+});
+
+it("복원을 기다리는 중 사용자가 화면을 만지면 더 맞추지 않고 이후 스크롤을 기록한다", () => {
+  const observer = installResizeObserver();
+  const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const view = render(<RetainedSurfaceActivity foreground><span>content</span></RetainedSurfaceActivity>);
+  setScrollY(2000);
+  view.rerender(<RetainedSurfaceActivity foreground={false}><span>content</span></RetainedSurfaceActivity>);
+  setScrollY(0);
+  view.rerender(<RetainedSurfaceActivity foreground><span>content</span></RetainedSurfaceActivity>);
+  setScrollY(548);
+  fireEvent.touchStart(window);
+  scrollTo.mockClear();
+  observer.resize();
+  expect(scrollTo).not.toHaveBeenCalled();
+  setScrollY(120);
+  view.rerender(<RetainedSurfaceActivity foreground={false}><span>content</span></RetainedSurfaceActivity>);
+  setScrollY(0);
+  view.rerender(<RetainedSurfaceActivity foreground><span>content</span></RetainedSurfaceActivity>);
+  expect(scrollTo).toHaveBeenLastCalledWith(0, 120);
+});
+
+it("기다리는 시간이 지나면 문서가 커져도 위치를 옮기지 않는다", () => {
+  vi.useFakeTimers();
+  const observer = installResizeObserver();
+  const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const view = render(<RetainedSurfaceActivity foreground><span>content</span></RetainedSurfaceActivity>);
+  setScrollY(2000);
+  view.rerender(<RetainedSurfaceActivity foreground={false}><span>content</span></RetainedSurfaceActivity>);
+  setScrollY(0);
+  view.rerender(<RetainedSurfaceActivity foreground><span>content</span></RetainedSurfaceActivity>);
+  setScrollY(548);
+  act(() => { vi.advanceTimersByTime(SCROLL_RESTORE_WINDOW_MS); });
+  scrollTo.mockClear();
+  observer.resize();
+  expect(scrollTo).not.toHaveBeenCalled();
 });

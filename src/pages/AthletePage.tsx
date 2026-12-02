@@ -528,19 +528,30 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
       .map((d) => ({ id: d.id, ...d.data() }) as Activity)
       .filter((a) => a.summary != null);
 
+  // 마지막으로 끝까지 읽은 활동 목록의 입력. 앱 임베드는 화면이 숨었다 다시 보일 때(<Activity>) 같은 입력으로
+  // 효과를 재실행한다 — 그때 목록(더보기로 붙인 페이지 포함)을 비우고 다시 읽으면 문서가 줄어 스크롤이
+  // 맨 아래로 잘리고, 더보기 페이지는 돌아오지 않는다. 입력이 그대로면 읽은 목록을 유지한다(#2067).
+  const loadedActivityInputs = useRef<readonly unknown[] | null>(null);
 
   useEffect(() => {
+    const inputs = [userId, isOwnProfile, profileReadReady, activityAccessAllowed, activityAccessCurrent, activityRowsRevision, activityAttempt] as const;
     const generation = ++activityGeneration.current;
     setLoadingMore(false);
     if (!userId) return;
     if (!profileReadReady) return;
     if (!activityAccessAllowed) {
+      loadedActivityInputs.current = null;
       setActivitiesLoading(false);
       setDisplayActivities([]);
       setLastActivityDoc(null);
       setHasMoreActivities(false);
       return;
     }
+    const loaded = loadedActivityInputs.current;
+    if (loaded && loaded.length === inputs.length && loaded.every((value, index) => Object.is(value, inputs[index]))) {
+      return () => { if (activityGeneration.current === generation) activityGeneration.current++; };
+    }
+    loadedActivityInputs.current = null;
     let cancelled = false;
 
     const current = () => !cancelled && activityAccessCurrent();
@@ -560,6 +571,7 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
           const page = await loadActivityDiscovery(services, { scope: "athlete", targetUid: userId, limit: ACTIVITIES_PAGE_SIZE });
           if (!current()) return;
           setDisplayActivities(page.items); setPublicActivityCursor(page.nextCursor); setHasMoreActivities(!page.exhausted);
+          loadedActivityInputs.current = inputs;
           return;
         }
         const constraints = [
@@ -580,6 +592,7 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
         setDisplayActivities(docsToActivities(snap.docs));
         setLastActivityDoc(snap.docs[snap.docs.length - 1] ?? null);
         setHasMoreActivities(snap.docs.length === ACTIVITIES_PAGE_SIZE);
+        loadedActivityInputs.current = inputs;
       } catch (err) {
         if (!(err instanceof Error && err.message === "account_changed"))
           logClientError("AthletePage.loadActivities", err, { userId, isOwnProfile }, services, readIdentity.viewer);
