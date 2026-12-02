@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, symlink
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { IsolationError, reviewProviderBatches, claudeJsonSchema, parseReview, reviewBinding, reviewWithFallback, runChild, validateSelfReview } from "./merge-review.mjs";
+import { IsolationError, reviewProviderBatches, claudeJsonSchema, claudeModelArgs, reviewerOrder, parseReview, reviewBinding, reviewWithFallback, runChild, validateSelfReview } from "./merge-review.mjs";
 
 function fixture(t) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "merge-review-")));
@@ -222,4 +222,33 @@ test("successful review retains the exact versioned input for later audits", asy
   const actual = await reviewWithFallback({ ...f, providers: [{ name: "codex", run: async () => result("PASS") }] });
   assert.equal(actual.state, "PASS");
   assert.equal(readFileSync(join(f.evidenceDir, `input-${f.binding.inputSha256}.txt`), "utf8"), f.input);
+});
+
+test("MERGE_PR_REVIEWER picks the first reviewer, keeps the other as fallback, and rejects unknown values", () => {
+  for (const value of [undefined, "", "auto", "codex"]) assert.deepEqual(reviewerOrder(value), ["codex", "claude"]);
+  assert.deepEqual(reviewerOrder("claude"), ["claude", "codex"]);
+  assert.throws(() => reviewerOrder("gemini"), IsolationError);
+});
+
+test("MERGE_PR_CLAUDE_MODEL becomes a --model argument and rejects values that are not a model name", () => {
+  assert.deepEqual(claudeModelArgs(undefined), []);
+  assert.deepEqual(claudeModelArgs(""), []);
+  assert.deepEqual(claudeModelArgs("claude-fable-5-2"), ["--model", "claude-fable-5-2"]);
+  for (const value of ["--tools x", "a b", "$(id)", "모델"]) assert.throws(() => claudeModelArgs(value), IsolationError);
+});
+
+test("Claude-first order: Claude PASS ends review without calling Codex, and self review resumes in that order", async t => {
+  const first = fixture(t); let codexCalls = 0;
+  const passed = await reviewWithFallback({ ...first, providers: [
+    { name: "claude", run: async () => ({ code: 0, stdout: JSON.stringify({ structured_output: { verdict: "PASS", findings: "결함 없음" } }) }) },
+    { name: "codex", run: async () => { codexCalls++; return result("PASS"); } }] });
+  assert.equal(passed.provider, "claude"); assert.equal(passed.state, "PASS"); assert.equal(codexCalls, 0);
+
+  const f = fixture(t); let calls = 0;
+  const providers = ["claude", "codex"].map(name => ({ name, run: async () => { calls++; return unavailable(); } }));
+  const pending = await reviewWithFallback({ ...f, providers });
+  assert.equal(pending.state, "needs-self-review"); assert.equal(calls, 2);
+  writeFileSync(pending.template, JSON.stringify(report(f.binding)));
+  const actual = await reviewWithFallback({ ...f, providers, selfReviewFile: pending.template });
+  assert.equal(actual.provider, "self"); assert.equal(actual.state, "PASS"); assert.equal(calls, 2);
 });

@@ -138,7 +138,7 @@ export async function reviewWithFallback({ binding, diff, input, evidenceDir, se
   } catch (error) { if (error instanceof IsolationError) throw error; /* 첫 실행 또는 불완전한 기록은 재검토 */ }
   if (previous?.state === "BLOCK" && sameBinding(previous.binding, binding)) return previous;
   const resume = selfReviewFile && previous?.state === "needs-self-review" && sameBinding(previous.binding, binding)
-    && previous.attempts?.length === 2 && previous.attempts.every((attempt, index) => attempt.state === "unavailable" && attempt.provider === ["codex", "claude"][index]);
+    && previous.attempts?.length === 2 && previous.attempts.every((attempt, index) => attempt.state === "unavailable" && attempt.provider === providers[index]?.name);
   // Keep exact inputs for successful and blocked reviews too; names bind concurrent scopes to their own evidence.
   writeEvidence(join(evidenceDir, `input-${binding.inputSha256}.txt`), input);
   writeEvidence(join(evidenceDir, `diff-${binding.diffSha256}.patch`), diff);
@@ -244,6 +244,20 @@ export function claudeJsonSchema(text) {
   return JSON.stringify(schema);
 }
 
+/** 리뷰어 순서. MERGE_PR_REVIEWER=claude 면 Claude 를 먼저 쓰고 Codex 를 대체로 둔다. 비우거나 auto·codex 면 종전 순서다. */
+export function reviewerOrder(value = process.env.MERGE_PR_REVIEWER) {
+  if (!value || value === "auto" || value === "codex") return ["codex", "claude"];
+  if (value === "claude") return ["claude", "codex"];
+  throw new IsolationError(`MERGE_PR_REVIEWER 는 auto|codex|claude 중 하나여야 합니다: ${value}`);
+}
+
+/** Claude 리뷰어 모델 인자. 리뷰는 환경을 비우고 실행하므로 환경 변수가 아니라 인자로 넘긴다. 비우면 CLI 기본 모델이다. */
+export function claudeModelArgs(value = process.env.MERGE_PR_CLAUDE_MODEL) {
+  if (!value) return [];
+  if (!/^[A-Za-z0-9._:-]+$/.test(value)) throw new IsolationError(`MERGE_PR_CLAUDE_MODEL 형식이 잘못됐습니다: ${value}`);
+  return ["--model", value];
+}
+
 export async function providerReview(name, request) {
   if (!executable("/usr/bin/sandbox-exec")) return { code: null, reason: "sandbox_unavailable", stdout: "" };
   const bin = findNative(name);
@@ -267,6 +281,7 @@ export async function providerReview(name, request) {
     Object.assign(env, credential, { CLAUDE_CONFIG_DIR: home, CLAUDE_CODE_TMPDIR: join(home, "tmp"), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" });
     writeFileSync(authFile, "{}", { mode: 0o600 });
     args = ["--print", "--restricted", "--tools", "", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--setting-sources", "", "--settings", '{"disableAllHooks":true,"enableAllProjectMcpServers":false}', "--disable-slash-commands", "--no-session-persistence", "--output-format", "json", "--json-schema", claudeJsonSchema(readFileSync(request.schema, "utf8"))];
+    args.push(...claudeModelArgs());
   }
   probeIsolation(request, bin, authFile, output, env, cwd);
   const rawTimeout = Number(process.env[`${name.toUpperCase()}_REVIEW_TIMEOUT_SEC`] ?? 900);
@@ -287,7 +302,7 @@ async function main() {
   }
   const result = await reviewWithFallback({ binding: reviewBinding(request, diff, input), diff, input,
     evidenceDir: request.evidenceDir, selfReviewFile: request.selfReviewFile,
-    providers: ["codex", "claude"].map(name => ({ name, run: () => inputs.length === 1 ? providerReview(name, request) : reviewProviderBatches(inputs, name, (inputText, index) => providerReview(name, { ...request, inputText, runtime: join(request.runtime, `batch-${index + 1}`) })) })) });
+    providers: reviewerOrder().map(name => ({ name, run: () => inputs.length === 1 ? providerReview(name, request) : reviewProviderBatches(inputs, name, (inputText, index) => providerReview(name, { ...request, inputText, runtime: join(request.runtime, `batch-${index + 1}`) })) })) });
   writeJson(request.output, result);
   if (result.state === "needs-self-review") {
     console.log(`Codex·Claude 리뷰 실행 불가 — 자체 리뷰 필요: ${result.template}\n동일 입력: ${join(request.evidenceDir, "input.txt")}\n검토 후 --self-review-file <JSON> 으로 재실행하세요.`);
