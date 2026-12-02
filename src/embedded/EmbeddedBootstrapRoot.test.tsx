@@ -120,12 +120,12 @@ vi.mock("../services/appHandoff", () => ({
 }));
 
 vi.mock("./surfaces/ActivityAnalysisSurface", () => ({
-  default: function MockActivityAnalysisSurface({ onReady }: { onReady: () => void }) {
+  default: function MockActivityAnalysisSurface({ onReady, onFirstContent }: { onReady: () => void; onFirstContent?: (ms: number) => void }) {
     const services = useFirebaseServices();
     mocks.surfaceHookMounts();
     mocks.surfaceServices(services);
     mocks.surfaceReadyCallbacks.activityAnalysis = onReady;
-    return <div data-testid="analysis-surface" />;
+    return <div data-testid="analysis-surface"><button onClick={() => onFirstContent?.(123)}>first analysis content</button></div>;
   },
 }));
 
@@ -645,6 +645,16 @@ describe("EmbeddedBootstrapRoot session gate", () => {
       payload: { activityId: "activity-1" },
       requestId: undefined,
     });
+  });
+
+  it("correlates analysis first content with the accepted native trace", async () => {
+    const bridge = createFakeBridge(); renderBootstrap(bridge);
+    await act(async () => { bridge.emit(hostMessage("host.authorize", { expectedUid: "owner-1", contractVersion: 1 })); });
+    act(() => bridge.emit(hostMessage("host.sessionAccepted", acceptedPayload(), "analysis-trace")));
+    fireEvent.click(await screen.findByText("first analysis content"));
+    expect(bridge.sent).toContainEqual({ type: "telemetry.event", requestId: "analysis-trace", payload: {
+      name: "embedded_surface_loading", surface: "activity_analysis", milestone: "first_content", loadState: "cold", elapsedMs: 123,
+    } });
   });
 
   it("rejects retained selection before sessionAccepted and on Activity Analysis", async () => {

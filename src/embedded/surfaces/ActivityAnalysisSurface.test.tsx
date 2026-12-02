@@ -1,11 +1,14 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActivityAnalysisModel } from "../../hooks/useActivityAnalysisModel";
 import ActivityAnalysisSurface from "./ActivityAnalysisSurface";
 
 const state = vi.hoisted(() => ({ model: {} as ActivityAnalysisModel }));
 vi.mock("../../hooks/useActivityAnalysisModel", () => ({ useActivityAnalysisModel: () => state.model }));
-vi.mock("../../components/AnalysisTab", () => ({ default: () => <div>stream analysis</div> }));
+vi.mock("../../components/AnalysisTab", () => ({ default: (props: { testPower?: boolean }) => <div>stream analysis{props.testPower && <section data-testid="K22-2" data-analysis-section="power">power</section>}<section data-testid="K22-3" data-analysis-section="zones">zones</section></div> }));
+vi.mock("../../features/activity/detail/ActivityPersonalBenchmark", () => ({ ActivityPersonalBenchmark: () => null }));
+vi.mock("../../features/activity/detail/ActivityDetailedCharts", () => ({ default: () => null }));
+vi.mock("../../features/activity/detail/ActivityPeakEffortInspector", () => ({ default: () => null, visiblePeakEfforts: () => [] }));
 afterEach(cleanup);
 beforeEach(() => {
   state.model = {
@@ -16,7 +19,7 @@ beforeEach(() => {
 });
 
 describe("embedded activity independent overview readiness", () => {
-  it("waits for overview then signals ready, not a terminal stream error, without streams", () => {
+  it("signals shell before overview and keeps stream errors separate", () => {
     const onError = vi.fn(); const onReady = vi.fn();
     const { rerender } = render(<ActivityAnalysisSurface activityId="a" retryKey={0} onError={onError} onReady={onReady} />);
     expect(onError).not.toHaveBeenCalled();
@@ -39,9 +42,9 @@ describe("embedded activity independent overview readiness", () => {
     state.model = savedModel;
     rerender(<ActivityAnalysisSurface activityId="a" retryKey={0} onReady={onReady} onError={onError} />);
     expect(screen.getByText("saved evidence")).toBeInTheDocument();
-    expect(onReady).toHaveBeenCalledTimes(2);
+    expect(onReady).toHaveBeenCalledTimes(3);
     rerender(<ActivityAnalysisSurface activityId="a" retryKey={0} onReady={onReady} onError={onError} />);
-    expect(onReady).toHaveBeenCalledTimes(2);
+    expect(onReady).toHaveBeenCalledTimes(3);
     expect(savedModel.retryActivity).not.toHaveBeenCalled();
     expect(savedModel.retryStreams).not.toHaveBeenCalled();
     expect(savedModel.overview.retry).not.toHaveBeenCalled();
@@ -55,7 +58,7 @@ describe("embedded activity independent overview readiness", () => {
     expect(onError).toHaveBeenCalledTimes(2);
     rerender(<ActivityAnalysisSurface activityId="b" retryKey={0} onReady={onReady} onError={onError} />);
     expect(onError).toHaveBeenCalledTimes(2);
-    expect(onReady).not.toHaveBeenCalled();
+    expect(onReady).toHaveBeenCalledTimes(2);
   });
   it("retries canonical overview together with streams after host retry", () => {
     const { rerender } = render(<ActivityAnalysisSurface activityId="a" retryKey={0} onError={vi.fn()} onReady={vi.fn()} />);
@@ -102,5 +105,89 @@ describe("embedded activity analysis missing vs connection failure", () => {
     render(<ActivityAnalysisSurface activityId="a" retryKey={0} onError={vi.fn()} onReady={vi.fn()} />);
     expect(screen.getByRole("alert")).toHaveTextContent("보여 줄 분석 데이터가 없어요");
     expect(screen.queryByRole("button", { name: /분석 데이터가 없어요/ })).not.toBeInTheDocument();
+  });
+});
+
+
+describe("analysis section and first content contract", () => {
+  it("waits for real data, scrolls once, and does not resend first content on rerender", async () => {
+    const scroll = vi.fn(); HTMLElement.prototype.scrollIntoView = scroll;
+    state.model = { ...state.model, isActivityOwner: true, sport: "ride", streamsError: null,
+      serverMetrics: { status: "loading", metrics: null } } as unknown as ActivityAnalysisModel;
+    const onFirstContent = vi.fn(), onReady = vi.fn();
+    const props = { activityId: "a", retryKey: 0, section: "power", onReady, onFirstContent, onError: vi.fn() };
+    const { rerender } = render(<ActivityAnalysisSurface {...props} />);
+    expect(onReady).toHaveBeenCalledTimes(1);
+    expect(onFirstContent).not.toHaveBeenCalled();
+    state.model = { ...state.model, serverMetrics: { status: "ready", metrics: { version: 999 } },
+      analysisTabProps: { testPower: true }, overview: { ...state.model.overview, loading: false } } as unknown as ActivityAnalysisModel;
+    rerender(<ActivityAnalysisSurface {...props} />);
+    await waitFor(() => expect(onFirstContent).toHaveBeenCalledTimes(1));
+    expect(scroll).toHaveBeenCalledTimes(1);
+    rerender(<ActivityAnalysisSurface {...props} />);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(onFirstContent).toHaveBeenCalledTimes(1);
+  });
+  it("keeps user scroll position when analysis arrives later", async () => {
+    const scroll = vi.fn(); HTMLElement.prototype.scrollIntoView = scroll;
+    state.model = { ...state.model, isActivityOwner: true, sport: "ride", streamsError: null,
+      serverMetrics: { status: "loading", metrics: null } } as unknown as ActivityAnalysisModel;
+    const onFirstContent = vi.fn();
+    const props = { activityId: "a", retryKey: 0, section: "zones", onReady: vi.fn(), onFirstContent, onError: vi.fn() };
+    const { rerender } = render(<ActivityAnalysisSurface {...props} />);
+    fireEvent.wheel(screen.getByRole("main"));
+    state.model = { ...state.model, serverMetrics: { status: "ready", metrics: { version: 999 } },
+      analysisTabProps: {}, overview: { ...state.model.overview, loading: false } } as unknown as ActivityAnalysisModel;
+    rerender(<ActivityAnalysisSurface {...props} />);
+    await waitFor(() => expect(onFirstContent).toHaveBeenCalledTimes(1));
+    expect(scroll).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("analysis navigation fallbacks and content timeout", () => {
+  it.each(["unknown", "power", null])("keeps overview for absent or unsupported section %s", async section => {
+    const scroll = vi.fn(); HTMLElement.prototype.scrollIntoView = scroll;
+    state.model = { ...state.model, isActivityOwner: true, sport: "ride", streamsError: null,
+      analysisTabProps: {}, serverMetrics: { status: "ready", metrics: { version: 999 } } } as unknown as ActivityAnalysisModel;
+    const first = vi.fn();
+    render(<ActivityAnalysisSurface activityId="a" retryKey={0} section={section} onReady={vi.fn()} onError={vi.fn()} onFirstContent={first} />);
+    await waitFor(() => expect(first).toHaveBeenCalledTimes(1));
+    expect(scroll).not.toHaveBeenCalled();
+  });
+  it("keeps a settled historical no-data explanation instead of timing it out", async () => {
+    vi.useFakeTimers();
+    try {
+      state.model = { ...state.model, isActivityOwner: true, sport: "ride", streamsError: null,
+        overview: { ...state.model.overview, loading: false, response: { status: "unavailable" }, error: false },
+        serverMetrics: { status: "missing", metrics: null } } as unknown as ActivityAnalysisModel;
+      const onError = vi.fn();
+      render(<ActivityAnalysisSurface activityId="a" retryKey={0} onReady={vi.fn()} onError={onError} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
+      expect(onError).not.toHaveBeenCalled();
+      expect(screen.getByRole("alert")).toHaveTextContent("이 활동에는 보여 줄 분석 데이터가 없어요.");
+    } finally { vi.useRealTimers(); }
+  });
+  it("bounds first data at ten seconds and recovers only after explicit retry", async () => {
+    vi.useFakeTimers();
+    try {
+      state.model = { ...state.model, isActivityOwner: true, sport: "ride", streamsError: null,
+        serverMetrics: { status: "loading", metrics: null } } as unknown as ActivityAnalysisModel;
+      const onError = vi.fn(), first = vi.fn();
+      const props = { activityId: "a", retryKey: 0, onReady: vi.fn(), onError, onFirstContent: first };
+      const view = render(<ActivityAnalysisSurface {...props} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_001); });
+      expect(onError).toHaveBeenCalledExactlyOnceWith("streams_load_failed");
+      expect(first).not.toHaveBeenCalled();
+      state.model = { ...state.model, serverMetrics: { status: "ready", metrics: { version: 999 } },
+        analysisTabProps: {} } as unknown as ActivityAnalysisModel;
+      view.rerender(<ActivityAnalysisSurface {...props} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(first).not.toHaveBeenCalled();
+      view.rerender(<ActivityAnalysisSurface {...props} retryKey={1} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+      expect(first).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
   });
 });

@@ -111,6 +111,7 @@ type HostTheme = {
 };
 
 interface AcceptedSession {
+  requestId?: string;
   theme: HostTheme;
   locale: "ko" | "en";
   safeInsets: { top: number; bottom: number };
@@ -594,6 +595,11 @@ function AuthorizedSurface({
                 <ActivityAnalysisSurface
                   activityId={activityId}
                   retryKey={retryKey}
+                  section={embeddedParams.get("section")}
+                  onFirstContent={(elapsedMs) => bridge.send("telemetry.event", {
+                    name: "embedded_surface_loading", surface: "activity_analysis", milestone: "first_content",
+                    loadState: "cold", elapsedMs: Math.min(120_000, Math.max(0, elapsedMs)),
+                  }, session.requestId)}
                   onReady={() => bridge.send("surface.ready", { activityId })}
                   onError={(code) => bridge.send("surface.error", { code })}
                 />
@@ -929,6 +935,7 @@ export default function EmbeddedBootstrapRoot({
           safeSend("surface.error", { code: "invalid_host_payload" }, message.requestId);
           return;
         }
+        accepted.requestId = message.requestId;
         if (guestAuthorized.current && currentUid === null) {
           if (rootRef.current) applyHostContract(rootRef.current, accepted, liveDarkRef.current);
           acceptedUid.current = null;

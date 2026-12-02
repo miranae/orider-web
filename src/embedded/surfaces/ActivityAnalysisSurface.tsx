@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useEffect, useRef, useState, useMemo, useCallback } from "react";
+import { ActivityPublicAccess } from "../../features/activity/detail/ActivityPublicAccess";
+import type { PublicActivityModelInput } from "../../hooks/useActivityAnalysisModel";
 
 import { ActivityGrowthPanel } from "../../features/activity/detail/ActivityGrowthPanel";
 import { buildSampledData } from "../../features/activity/detail/activityDetailDerived";
@@ -18,30 +20,65 @@ import { ActivityReanalysisControl } from "../../features/activity/detail/Activi
 import AiRideAnalysisCard from "../../components/activity/AiRideAnalysisCard";
 import { useSavedActivityAnalysisSelection } from "../../hooks/useSavedActivityAnalysisSelection";
 import { useActivityAnalysisModel } from "../../hooks/useActivityAnalysisModel";
+import { Button, Stack } from "../../theme";
 import { Resolvable } from "../../components/redesign/states/Resolvable";
 
 export interface ActivityAnalysisSurfaceProps {
   activityId: string;
   retryKey: number;
   onReady: () => void;
+  section?: string | null;
+  onFirstContent?: (elapsedMs: number) => void;
   onError: (code: "activity_load_failed" | "activity_not_found" | "streams_load_failed") => void;
 }
 
 type SurfaceErrorCode = Parameters<ActivityAnalysisSurfaceProps["onError"]>[0];
 
-export default function ActivityAnalysisSurface({
-  activityId,
-  retryKey,
-  onReady,
-  onError,
-}: ActivityAnalysisSurfaceProps) {
+function revealSection(target: Element | null | undefined) {
+  if (!target) return;
+  if (target instanceof HTMLDetailsElement) target.open = true;
+  const disclosure = target.querySelector("details");
+  if (disclosure) disclosure.open = true;
+  for (let parent = target.parentElement; parent; parent = parent.parentElement) {
+    if (parent instanceof HTMLDetailsElement) parent.open = true;
+  }
+  target.scrollIntoView({ block: "start" });
+}
+
+/** 표면을 긴급히 닫을 때는 이 함수 한 곳에서 surface.error를 보내고 내용을 반환하지 않는다.
+ * 새 원격 플래그나 계산 요청 없이 웹 핫픽스로 내리고, 정상 구현을 복원하면 host.retry로 다시 열린다. */
+export default function ActivityAnalysisSurface(props: ActivityAnalysisSurfaceProps) {
+  const { user } = useAuth();
+  return <ActivityAnalysisEntry key={`${user?.uid ?? "guest"}:${props.activityId}`} {...props} />;
+}
+
+function ignoreAccessReady() {}
+function ActivityAnalysisEntry(props: ActivityAnalysisSurfaceProps) {
+  const [publicMode, setPublicMode] = useState(false);
+  const requirePublic = useCallback(() => setPublicMode(true), []);
+  if (publicMode) return <ActivityPublicAccess embedded activityId={props.activityId} retryKey={props.retryKey}
+    onReady={ignoreAccessReady} onError={props.onError}>
+    {({ model }) => <ActivityAnalysisContent {...props} publicInput={model} />}
+  </ActivityPublicAccess>;
+  return <ActivityAnalysisContent {...props} onPublicAccessRequired={requirePublic} />;
+}
+
+function ActivityAnalysisContent({
+  activityId, retryKey, onReady, onError, section, onFirstContent, publicInput, onPublicAccessRequired,
+}: ActivityAnalysisSurfaceProps & { publicInput?: PublicActivityModelInput; onPublicAccessRequired?: () => void }) {
   const [peakSelection, setPeakSelection] = useState<{ activityId: string; peak: RidePeakEffort | null }>({ activityId, peak: null });
   const { selected: savedAnalysis, select: selectSavedAnalysis } = useSavedActivityAnalysisSelection(activityId);
-  const model = useActivityAnalysisModel(activityId, undefined, savedAnalysis);
+  const model = useActivityAnalysisModel(activityId, publicInput, savedAnalysis, { ownerProbeOnly: true });
   const showingSaved = !!savedAnalysis;
+  const requiresPublic = !publicInput && !model.loadingActivity && !model.activityProcessing
+    && (!model.activityLoadError && (!model.activity || model.isActivityOwner === false)
+      || typeof model.activityLoadError === "object" && model.activityLoadError !== null
+      && "code" in model.activityLoadError && model.activityLoadError.code === "permission-denied");
+  useEffect(() => { if (requiresPublic) onPublicAccessRequired?.(); }, [requiresPublic, onPublicAccessRequired]);
   const hasStoredAnalysis = !!model.serverMetrics?.metrics && !!model.analysisTabProps;
   const { user } = useAuth();
   const { t: tCommon } = useTranslation("common");
+  const { t } = useTranslation("activity");
   const formatFullDate = useFormatFullDate();
   useEffect(() => { setPeakSelection({ activityId, peak: null }); }, [activityId, user?.uid, model.isActivityOwner, model.serverMetrics?.metrics?.computedAt, model.activePowerOverride]);
   const selectedPeak = !showingSaved && peakSelection.activityId === activityId
@@ -75,6 +112,7 @@ export default function ActivityAnalysisSurface({
   }, [model.activity, model.overview.retry, model.retryActivity, model.retryStreams, retryKey]);
 
   useEffect(() => {
+    if (requiresPublic) return;
     let code: SurfaceErrorCode;
     if (model.activityLoadError) code = "activity_load_failed";
     else if (!model.loadingActivity && !model.activity && !model.activityProcessing) code = "activity_not_found";
@@ -87,6 +125,7 @@ export default function ActivityAnalysisSurface({
     errorKey.current = key;
     onError(code);
   }, [
+    requiresPublic,
     activityId,
     model.activity,
     model.activityLoadError,
@@ -103,17 +142,16 @@ export default function ActivityAnalysisSurface({
 
   useEffect(() => {
     if (
-      readyKey.current === retryKey
+      requiresPublic || readyKey.current === retryKey
       || model.loadingActivity
       || model.activityLoadError || !model.activity || model.activity.id !== activityId
       || model.activityProcessing
-      || (!hasStoredAnalysis && (model.loadingStreams || model.showStreamSpinner || !model.analysisTabProps)
-        && model.overview.response?.status !== "available")
+
     ) return;
     readyKey.current = retryKey;
     onReady();
   }, [
-    activityId, model.activity, model.activityLoadError,
+    requiresPublic, activityId, model.activity, model.activityLoadError,
     model.activityProcessing,
     hasStoredAnalysis,
     model.analysisTabProps,
@@ -125,6 +163,80 @@ export default function ActivityAnalysisSurface({
     retryKey,
   ]);
 
+  const errorCallback = useRef(onError); errorCallback.current = onError;
+  const [timeoutAttempt, setTimeoutAttempt] = useState<string | null>(null);
+  const attemptKey = `${activityId}:${retryKey}`;
+  const contentTimedOut = timeoutAttempt === attemptKey;
+  const content = useRef<HTMLElement>(null);
+  const attempt = useRef({ activityId, retryKey, startedAt: performance.now(), first: false, scrolled: false, touched: false });
+  if (attempt.current.activityId !== activityId || attempt.current.retryKey !== retryKey) {
+    attempt.current = { activityId, retryKey, startedAt: performance.now(), first: false, scrolled: false, touched: false };
+  }
+  const hasContent = !requiresPublic && !!model.activity && model.activity.id === activityId && !model.loadingActivity
+    && !model.activityProcessing && (hasStoredAnalysis || !!model.streams || model.overview.response?.status === "available");
+  const awaitingContent = model.loadingActivity || model.activityProcessing || model.loadingStreams
+    || model.showStreamSpinner || model.overview.loading || model.serverMetrics?.status === "loading";
+  useEffect(() => {
+    if (requiresPublic || hasContent || contentTimedOut || !awaitingContent) return;
+    const timer = window.setTimeout(() => {
+      if (errorKey.current?.startsWith(`${retryKey}:`)) return;
+      errorKey.current = `${retryKey}:content_timeout`;
+      setTimeoutAttempt(attemptKey);
+      errorCallback.current("streams_load_failed");
+    }, 10_000);
+    return () => window.clearTimeout(timer);
+  }, [activityId, retryKey, attemptKey, requiresPublic, hasContent, contentTimedOut, awaitingContent]);
+  useEffect(() => {
+    const root = window;
+    const current = attempt.current;
+    const touch = () => { current.touched = true; };
+    root.addEventListener("touchstart", touch, { passive: true });
+    root.addEventListener("wheel", touch, { passive: true });
+    root.addEventListener("pointerdown", touch, { passive: true });
+    root.addEventListener("keydown", touch);
+    return () => {
+      root.removeEventListener("touchstart", touch); root.removeEventListener("wheel", touch);
+      root.removeEventListener("pointerdown", touch); root.removeEventListener("keydown", touch);
+    };
+  }, [activityId, retryKey, requiresPublic, model.loadingActivity, model.activityProcessing]);
+  const scrollToSection = useCallback(() => {
+    const current = attempt.current;
+    if (!current.first || contentTimedOut || current.scrolled || current.touched || (section !== "power" && section !== "zones")) return;
+    const target = content.current?.querySelector(`[data-analysis-section="${section}"]`);
+    if (target && (target.childElementCount > 0 || target.textContent?.trim())) {
+      current.scrolled = true; revealSection(target);
+    }
+  }, [contentTimedOut, section]);
+  useEffect(() => {
+    if (!hasContent || contentTimedOut) return;
+    const current = attempt.current;
+    const frame = requestAnimationFrame(() => {
+      if (attempt.current !== current) return;
+      if (!current.first) { current.first = true; onFirstContent?.(Math.round(performance.now() - current.startedAt)); }
+      scrollToSection();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activityId, retryKey, hasContent, contentTimedOut, scrollToSection, onFirstContent, model.analysisTabProps, model.serverMetrics]);
+
+  const [navigation, setNavigation] = useState<string[]>([]);
+  useEffect(() => {
+    const root = content.current;
+    if (!root) return;
+    const refresh = () => {
+      const ids = ["K22-2", "K22-3", "K22-4", "K22-5"].filter(id => {
+        const target = root.querySelector(`[data-testid="${id}"]`);
+        return target && (target.childElementCount > 0 || target.textContent?.trim());
+      });
+      setNavigation(previous => previous.join() === ids.join() ? previous : ids);
+      scrollToSection();
+    };
+    refresh();
+    const observer = new MutationObserver(refresh);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [activityId, retryKey, requiresPublic, model.loadingActivity, model.activityProcessing, contentTimedOut, scrollToSection]);
+
+  if (requiresPublic || contentTimedOut) return null;
   if (model.loadingActivity || model.activityProcessing) {
     return (
       <div className="orider-embedded-status" role="status" aria-label={tCommon("surfaceStatus.loadingAnalysis")}>
@@ -136,7 +248,14 @@ export default function ActivityAnalysisSurface({
   if (model.activityLoadError || !model.activity) return null;
 
   return (
-    <main className="orider-embedded-surface" data-testid="embedded-activity-analysis">
+    <main ref={content} className="orider-embedded-surface" data-testid="embedded-activity-analysis">
+      {navigation.length > 0 && <nav data-testid="K22-1"><Stack direction="row" wrap gap="var(--space-2)">
+        {navigation.map((id) => <Button key={id} size="sm" variant="ghost" data-testid={`K22-1-${["K22-2", "K22-3", "K22-4", "K22-5"].indexOf(id) + 1}`}
+          onClick={() => revealSection(content.current?.querySelector(`[data-testid="${id}"]`))}>
+          {t(id === "K22-2" ? model.sport === "run" ? "runEfforts.curveTitle" : "analysis.section.powerCurve"
+            : id === "K22-3" ? "analysis.section.zones" : id === "K22-4" ? "analysis.section.lapAnalysis" : model.sport === "run" ? "ai.headerRun" : "ai.header")}
+        </Button>)}
+      </Stack></nav>}
       {!model.isActivityOwner && model.activity && (
         <header className="orider-embedded-author" data-testid="embedded-activity-author">
           <Avatar name={model.activity.nickname} imageUrl={model.activity.profileImage} size="md" />
@@ -150,7 +269,8 @@ export default function ActivityAnalysisSurface({
       {model.activity?.id === activityId && <ActivityReanalysisControl canReanalyze={model.isActivityOwner} onAccessRevoked={model.retryActivity} activityId={activityId} selectedRevision={savedAnalysis?.revisionId} onSelect={selectSavedAnalysis} />}
       {!showingSaved && <ActivityOverviewEvidence isOwner={model.isActivityOwner} overview={model.overview} preview={model.activePowerOverride != null} />}
       {!showingSaved && model.activity?.summary && <ActivityGrowthPanel activity={model.activity}
-        metrics={model.serverMetrics?.metrics ?? null} isOwner={model.isActivityOwner} />}
+        metrics={model.serverMetrics?.metrics ?? null} isOwner={model.isActivityOwner}
+        onComparisonReady={() => performance.mark("activity_analysis_growth_ready")} />}
       {!showingSaved && <ActivityPersonalBenchmark activityId={activityId} ownerUid={model.isActivityOwner ? user?.uid : null}
         sport={model.sport === "ride" ? "bike" : model.sport}
         metrics={model.activePowerOverride || model.analysisTabProps?.suppressServerPowerMetrics ? null : model.serverMetrics?.metrics ?? null} />}
@@ -164,7 +284,7 @@ export default function ActivityAnalysisSurface({
           if (peak && !model.streams && !model.loadingStreams) model.requestStreams();
         }} />
       {!showingSaved && (model.sport === "run" || model.sport === "ride") && <ActivityDetailedCharts key={activityId} model={model} highlightedPeak={selectedPeak} onClearHighlightedPeak={() => setPeakSelection({ activityId, peak: null })} />}
-      {model.analysisTabProps && (model.sport === "run" || hasStoredAnalysis || (!model.loadingStreams && !model.showStreamSpinner)) ? <AnalysisTab {...model.analysisTabProps} />
+      {model.analysisTabProps && (model.sport === "run" || hasStoredAnalysis || (!model.loadingStreams && !model.showStreamSpinner)) ? <AnalysisTab {...model.analysisTabProps} embeddedSections />
         : model.loadingStreams || model.showStreamSpinner ? <div className="orider-embedded-status" role="status">{tCommon("surfaceStatus.loadingAnalysis")}</div>
           : model.overview.loading ? <div className="orider-embedded-status" role="status">{tCommon("embeddedStatus.loading")}</div>
             : model.overview.response?.status === "available" ? null
@@ -178,9 +298,9 @@ export default function ActivityAnalysisSurface({
                   }
                 } } : undefined}>{tCommon(model.overview.error ? "embeddedStatus.unavailable" : "embeddedStatus.analysisMissing")}</Resolvable>
               </div>}
-      {model.activity?.id === activityId && (model.sport === "ride" || model.sport === "run") && <AiRideAnalysisCard
+      {model.activity?.id === activityId && (model.sport === "ride" || model.sport === "run") && <div data-testid="K22-5"><AiRideAnalysisCard
         activityId={activityId} enabled sport={model.sport} isActivityOwner={model.isActivityOwner}
-        summaryPreview={model.activity?.aiSummaryPreview} summaryPreviewEn={model.activity?.aiSummaryPreview_en} />}
+        summaryPreview={model.activity?.aiSummaryPreview} summaryPreviewEn={model.activity?.aiSummaryPreview_en} /></div>}
 
     </main>
   );
