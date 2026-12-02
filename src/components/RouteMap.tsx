@@ -312,8 +312,8 @@ export function RouteMapFallback({
     className="ds-map-medal-preview" transform={`translate(${medal.x} ${medal.y})`}>
     <title>{medal.label}</title><circle r="9" /><text textAnchor="middle" dominantBaseline="central">{medal.mark}</text>
   </g>);
-  // An image without recorded coordinates has no projection for a photo pin.
-  if (imageUrl && failedImage !== currentScope && (frame || placedMedals.length === 0) && (!hasSelection || (!path && points.length === 0))) {
+  // Keep legacy images visible. Only a calibrated frame can place medals on the image.
+  if (imageUrl && failedImage !== currentScope && (!hasSelection || (!path && points.length === 0))) {
     return (
       <div className={`${containerClass} relative`} style={{ background: "var(--bg-1)" }}>
         <img
