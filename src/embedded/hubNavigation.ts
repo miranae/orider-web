@@ -197,7 +197,8 @@ export function embeddedSegmentDetailDestination(currentPath: string, destinatio
  * null — `navigation.openNative` 로 앱에 넘긴다(다른 선수는 앱이 새 프로필로 연다).
  */
 export function embeddedAthleteProfileDestination(currentPath: string, destination: string): string | null {
-  const current = /^\/(ko|en)\/embed\/athlete\/([^/]+)\/?$/.exec(currentPath);
+  // 내 기록 화면(`.../records`, #2041)에서 같은 선수 프로필로 가는 링크도 임베드 안에서 연다.
+  const current = /^\/(ko|en)\/embed\/athlete\/([^/]+)(?:\/records)?\/?$/.exec(currentPath);
   if (!current) return null;
   const target = new URL(destination, "https://embedded.invalid");
   if (target.origin !== "https://embedded.invalid") return null;
@@ -205,6 +206,24 @@ export function embeddedAthleteProfileDestination(currentPath: string, destinati
   const athlete = /^\/(?:athlete|embed\/athlete)\/([^/]+)\/?$/.exec(path);
   if (!athlete || athlete[1] !== current[2]) return null;
   return `/${current[1]}/embed/athlete/${current[2]}${target.search}${target.hash}`;
+}
+
+/**
+ * 내 프로필 임베드(`/{lang}/embed/athlete/{uid}`)의 「기록」 탭(`/athlete/me/records`)은 앱에 대응 화면이 없어
+ * 같은 임베드의 `/{lang}/embed/athlete/{uid}/records` 로 연다. 기록 화면에서 프로필 개요(`/athlete/me`)로
+ * 가는 링크는 같은 임베드의 프로필로 되돌린다. `/athlete/me/...` 링크는 내 프로필에만 그려지고, 기록 라우트도
+ * 소유자가 아니면 프로필로 돌리므로 남의 프로필에서는 이전과 같다. 운동일지·친구·장비는 null — 앱 화면으로 넘긴다.
+ */
+export function embeddedAthleteRecordsDestination(currentPath: string, destination: string): string | null {
+  const current = /^\/(ko|en)\/embed\/athlete\/([^/]+)(\/records)?\/?$/.exec(currentPath);
+  if (!current || !isEmbeddableAthleteId(current[2])) return null;
+  const target = new URL(destination, "https://embedded.invalid");
+  if (target.origin !== "https://embedded.invalid") return null;
+  const path = target.pathname.replace(/^\/(ko|en)(?=\/)/, "");
+  const profilePath = `/${current[1]}/embed/athlete/${current[2]}`;
+  if (/^\/athlete\/me\/records\/?$/.test(path)) return `${profilePath}/records${target.search}${target.hash}`;
+  if (current[3] && /^\/athlete\/me\/?$/.test(path)) return `${profilePath}${target.search}${target.hash}`;
+  return null;
 }
 
 /** 같은 이벤트의 상세·등록·결과·관리 화면은 앱을 벗어나지 않는다. */
@@ -234,6 +253,7 @@ export function embeddedInternalDestination(currentPath: string, destination: st
     ?? embeddedCourseDetailDestination(currentPath, destination)
     ?? embeddedSegmentDetailDestination(currentPath, destination)
     ?? embeddedAthleteProfileDestination(currentPath, destination)
+    ?? embeddedAthleteRecordsDestination(currentPath, destination)
     ?? embeddedEventDetailDestination(currentPath, destination);
 }
 

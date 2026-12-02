@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useLifetimeRecapActivities } from "./useLifetimeRecapActivities";
 import { readLifetimeActivities } from "./yearActivitiesRead";
 import { createMockActivity } from "../__tests__/fixtures/mockData";
-vi.mock("./yearActivitiesRead", () => ({ readLifetimeActivities: vi.fn() }));
+import { FirebaseServicesProvider, type FirebaseServices } from "../contexts/FirebaseServicesContext";
+import type { ReactNode } from "react";
+vi.mock("./yearActivitiesRead", async original => ({ ...(await original<typeof import("./yearActivitiesRead")>()), readLifetimeActivities: vi.fn() }));
 vi.mock("../services/errorLogger", () => ({ logClientError: vi.fn() }));
 beforeEach(() => { vi.mocked(readLifetimeActivities).mockReset().mockResolvedValue([createMockActivity({ id: "lifetime" })]); });
 
@@ -52,5 +54,15 @@ describe("explicit lifetime view", () => {
     await waitFor(() => expect(h.result.current.status).toBe("complete"));
     await act(async () => resolve([createMockActivity({ id: "stale" })]));
     expect(h.result.current.activities[0]?.id).toBe("lifetime");
+  });
+
+  it("reads with the injected Firebase services, not the ordinary web singleton (embed #2041)", async () => {
+    const services = { auth: { currentUser: { uid: "owner" } }, firestore: { instance: "embedded-only" } } as unknown as FirebaseServices;
+    const wrapper = ({ children }: { children: ReactNode }) => <FirebaseServicesProvider services={services}>{children}</FirebaseServicesProvider>;
+    const h = renderHook(() => useLifetimeRecapActivities("owner"), { wrapper });
+    act(() => h.result.current.load());
+    await waitFor(() => expect(h.result.current.status).toBe("complete"));
+    expect(readLifetimeActivities).toHaveBeenCalledWith("owner", expect.any(Function), expect.anything(),
+      expect.objectContaining({ uid: "owner", auth: services.auth, firestore: services.firestore }));
   });
 });

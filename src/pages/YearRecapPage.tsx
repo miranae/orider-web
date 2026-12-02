@@ -124,7 +124,7 @@ export default function YearRecapPage() {
   const isEmpty = !loading && recap.totalCount === 0;
 
   return (
-    <div data-testid="P2-4-1" className="max-w-2xl mx-auto pb-20" style={{ padding: "var(--space-5) var(--space-4)" }}>
+    <div data-testid="P2-4-1" className="recap-page">
       {/* 헤더 + 연도 선택 */}
       <div data-testid="P2-0" className="recap-header">
         <div>
