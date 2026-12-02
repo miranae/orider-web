@@ -5,6 +5,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { RouteTabNav } from "../../components/TabNav";
 import LoadingSkeleton from "../../components/redesign/states/LoadingSkeleton";
 import { Text } from "../../theme/components";
+import "../../components/settings/gear-page.css";
 import { isEmbeddableAthleteId } from "../hubNavigation";
 import EmbeddedSurfaceState from "./EmbeddedSurfaceState";
 import HubSurfaceFrame, { type HubSurfaceProps } from "./HubSurfaceFrame";
@@ -46,7 +47,7 @@ function OwnProfileSubpageFrame({ active, children }: { active: OwnProfileSubpag
   return <>
     {/* 앱에는 WebView 뒤로 가기가 없어 프로필로 돌아갈 길을 화면에 둔다 — 내 프로필과 같은 탭 줄(현재 화면 활성).
         프로필·기록·장비는 이 임베드 안에서, 운동일지·친구는 앱 화면으로 연다(hubNavigation). */}
-    <div data-testid="P0-3"><RouteTabNav tabs={[
+    <div data-testid="P0-3" className="embedded-own-tabs"><RouteTabNav tabs={[
       { to: "/athlete/me", label: t("self.overview"), end: true },
       ...(["activities", "records", "friends", "gear"] as const).map(target => ({
         to: `/athlete/me/${target}`, label: t(`self.${target}`), specId: "P0-3-1",

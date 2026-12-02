@@ -52,7 +52,8 @@ export function useBikeProfileLayout(
   profileId: string | null,
   fallbackPages: LayoutConfig[],
 ): BikeProfileLayoutState {
-  const { firestore, functions } = useFirebaseServices();
+  const services = useFirebaseServices();
+  const { firestore } = services;
   const ownerKey = uid ? `uid:${uid}` : null;
   /**
    * 상태는 **어느 자전거의 것인지와 함께** 들고 다닌다 (#1950 리뷰 BLOCKER).
@@ -167,10 +168,10 @@ export function useBikeProfileLayout(
       const base = record ?? defaultCanonicalLayout(profileId, pages);
       return saveBikeProfileLayout(
         { ownerKey, profileId, layout: toCanonical(pages, base), expectedRevision: revision },
-        browserSaveDeps(functions),
+        browserSaveDeps(services),
       );
     },
-    [functions, ownerKey, profileId, record, revision, state.profileId, state.loading],
+    [services, ownerKey, profileId, record, revision, state.profileId, state.loading],
   );
 
   return {

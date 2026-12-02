@@ -1,11 +1,13 @@
 import { collection, doc } from "firebase/firestore";
+import { httpsCallable } from "firebase/functions";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { auth, firestore, functions, initFirebase } from "../services/firebase";
-import { setCollectionDocs, setDocData, simulateLogin, simulateLogout } from "../__tests__/mocks/firebase";
+import { mockCallableInvocations, setCallableResult, setCollectionDocs, setDocData, simulateLogin, simulateLogout } from "../__tests__/mocks/firebase";
 import { createMockProfile } from "../__tests__/fixtures/mockData";
 import type { EmbeddedBridge, HostBridgeEnvelope } from "./bridge";
 import EmbeddedBootstrapRoot from "./EmbeddedBootstrapRoot";
+import { embeddedInternalDestination } from "./hubNavigation";
 
 const isolated = vi.hoisted(() => ({
   auth: { currentUser: { uid: "owner-1", isAnonymous: false } as { uid: string; isAnonymous: boolean } | null, authStateReady: vi.fn().mockResolvedValue(undefined) },
@@ -50,7 +52,8 @@ beforeEach(() => {
 it("renders the real gear page inside my profile embed with only the isolated Firebase app", async () => {
   simulateLogin({ uid: "owner-1" });
   setDocData("users/owner-1", { ...createMockProfile(), nickname: "owner" });
-  setCollectionDocs("users/owner-1/bikeProfiles", [{ id: "road", name: "로드", updatedAt: 100 }]);
+  setCollectionDocs("users/owner-1/bikeProfiles", [{ id: "road", name: "로드", updatedAt: 200 }, { id: "gravel", name: "그래블", updatedAt: 100 }]);
+  setCallableResult("deleteBikeProfileAndLayout", { status: "tombstoned" });
   const { send, emit } = mount("/ko/embed/athlete/owner-1/gear");
   const collectionCalls = vi.mocked(collection).mock.calls.length;
   const docCalls = vi.mocked(doc).mock.calls.length;
@@ -80,16 +83,43 @@ it("renders the real gear page inside my profile embed with only the isolated Fi
   expect(screen.getByTestId("embedded-athlete-profile")).toBeInTheDocument();
   expect(send.mock.calls.some(([type]) => type === "surface.error")).toBe(false);
 
-  // 앱에는 WebView 뒤로 가기가 없다 — 실제 탭 줄(「장비」 활성)로 임베드 안에서 오가고, 운동일지만 앱 화면으로 넘긴다.
+  // 이 화면에서 임베드를 벗어나는 링크는 운동일지·친구뿐이다 — 웹 기기 설정(「기기」)은 앱에서 바깥 브라우저로 열리므로 숨긴다.
+  const leaving = [...screen.getByTestId("embedded-athlete-profile").querySelectorAll("a[href]")]
+    .map(anchor => new URL((anchor as HTMLAnchorElement).href).pathname)
+    .filter(path => embeddedInternalDestination("/ko/embed/athlete/owner-1/gear", path) === null);
+  expect([...new Set(leaving)].sort()).toEqual(["/ko/athlete/me/activities", "/ko/athlete/me/friends"]);
+  expect(screen.queryByTestId("P4-0")).toBeNull();
+  expect(screen.queryByRole("link", { name: "기기" })).toBeNull();
+
+  // 쓰기도 임베드 인스턴스로 간다 — 자전거 삭제 callable 은 임베드 전용 Functions 로 부른다.
+  const deleteButtons = within(card).getAllByRole("button", { name: "삭제" });
+  expect(deleteButtons).toHaveLength(2);
+  fireEvent.click(deleteButtons[1]!);
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "확인" }));
+  await waitFor(() => expect(mockCallableInvocations).toContainEqual({ name: "deleteBikeProfileAndLayout", data: expect.objectContaining({ profileId: "gravel" }) }));
+  expect(vi.mocked(httpsCallable)).toHaveBeenCalledWith(isolated.functions, "deleteBikeProfileAndLayout");
+  expect(vi.mocked(httpsCallable).mock.calls.every(([instance]) => instance === isolated.functions)).toBe(true);
+
+  // 앱에는 WebView 뒤로 가기가 없다 — 실제 탭 줄(「장비」 활성)로 임베드 안에서 오가고, 운동일지·친구만 앱 화면으로 넘긴다.
   expect(screen.getByRole("link", { name: "장비" })).toHaveAttribute("aria-current", "page");
+  fireEvent.click(screen.getByRole("link", { name: "연간 기록" }));
+  expect(await screen.findByTestId("P2-4-1", {}, { timeout: 5000 })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "연간 기록" })).toHaveAttribute("aria-current", "page");
+  expect(screen.queryByTestId("P4-1")).toBeNull();
+  fireEvent.click(screen.getByRole("link", { name: "장비" }));
+  expect(await screen.findByTestId("P4-1", {}, { timeout: 5000 })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "장비" })).toHaveAttribute("aria-current", "page");
+  expect(send.mock.calls.some(([type]) => type === "navigation.openNative" || type === "navigation.openExternal")).toBe(false);
   fireEvent.click(screen.getByRole("link", { name: "운동일지" }));
   expect(send).toHaveBeenCalledWith("navigation.openNative", { path: "/ko/athlete/me/activities" }, undefined);
+  fireEvent.click(screen.getByRole("link", { name: "친구" }));
+  expect(send).toHaveBeenCalledWith("navigation.openNative", { path: "/ko/athlete/me/friends" }, undefined);
   fireEvent.click(screen.getByRole("link", { name: "프로필" }));
   expect((await screen.findByTestId("athlete-page")).getAttribute("data-me")).toBe("owner-1");
   expect(screen.queryByTestId("P4-1")).toBeNull();
-  expect(send.mock.calls.filter(([type]) => type === "navigation.openNative")).toHaveLength(1);
+  expect(send.mock.calls.filter(([type]) => type === "navigation.openNative")).toHaveLength(2);
   expect(send.mock.calls.some(([type]) => type === "navigation.openExternal")).toBe(false);
-}, 15000);
+}, 30000);
 
 it("does not render gear for a signed-out viewer", async () => {
   simulateLogout();

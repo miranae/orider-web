@@ -14,7 +14,9 @@
  *
  * 이 함수는 던지지 않는다. 실패는 봉투 상태로 내려간다.
  */
-import { doc, getDoc, type Firestore } from "firebase/firestore";
+import { doc, getDoc } from "firebase/firestore";
+
+import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 
 import {
   CANONICAL_SCHEMA_VERSION, CANONICAL_STATUSES,
@@ -89,9 +91,9 @@ function parseComponents(value: unknown): ComponentStatus[] {
   return parsed;
 }
 
-/** firestore 는 호출부가 주입한 인스턴스다 — 임베드는 임베드 전용 Firebase 앱으로 읽는다(#2066). */
+/** services 는 호출부가 주입한 인스턴스다 — 임베드는 임베드 전용 Firebase 앱으로 읽고 오류도 그 앱으로 기록한다(#2066). */
 export async function fetchMaintenanceSnapshot(
-  firestore: Firestore,
+  services: FirebaseServices,
   uid: string,
   bikeProfileId: string,
 ): Promise<MaintenanceEnvelope> {
@@ -99,11 +101,11 @@ export async function fetchMaintenanceSnapshot(
   let raw: Record<string, unknown> | null;
   try {
     const snap = await getDoc(
-      doc(firestore, "users", uid, "bikeProfiles", bikeProfileId, "maintenance", "snapshot"),
+      doc(services.firestore, "users", uid, "bikeProfiles", bikeProfileId, "maintenance", "snapshot"),
     );
     raw = snap.exists() ? (snap.data() as Record<string, unknown>) : null;
   } catch (error) {
-    logClientError("fetchMaintenanceSnapshot", error, { bikeProfileId });
+    logClientError("fetchMaintenanceSnapshot", error, { bikeProfileId }, services);
     return emptyEnvelope("failed", "read_failed");
   }
   if (!raw) return emptyEnvelope("unavailable");

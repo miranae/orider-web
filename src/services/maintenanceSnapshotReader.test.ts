@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { Firestore } from "firebase/firestore";
+import { doc } from "firebase/firestore";
+import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
+import { logClientError } from "./errorLogger";
 import { fetchMaintenanceSnapshot } from "./maintenanceSnapshotReader";
 
-const db = {} as Firestore;
+// 주입된 서비스(임베드는 임베드 전용 Firebase 앱) — 읽기와 오류 기록이 모두 이것을 쓴다(#2066).
+const db = { firestore: { instance: "injected" } } as unknown as FirebaseServices;
 
 const getDoc = vi.hoisted(() => vi.fn());
 vi.mock("firebase/firestore", () => ({ doc: vi.fn(() => ({})), getDoc }));
@@ -45,6 +48,7 @@ describe("fetchMaintenanceSnapshot", () => {
     expect(envelope.algorithmVersion).toBe("maintenance@2");
     expect(envelope.data?.odometerKm).toBe(doc1.data.odometerKm);
     expect(envelope.data?.components).toEqual(doc1.data.components);
+    expect(doc).toHaveBeenLastCalledWith(db.firestore, "users", "u1", "bikeProfiles", "b1", "maintenance", "snapshot");
   });
   it("읽기 실패는 failed 봉투다 — 던지지 않는다", async () => {
     getDoc.mockReset();
@@ -52,6 +56,7 @@ describe("fetchMaintenanceSnapshot", () => {
     const envelope = await fetchMaintenanceSnapshot(db, "u1", "b1");
     expect(envelope.status).toBe("failed");
     expect(envelope.data).toBeNull();
+    expect(logClientError).toHaveBeenLastCalledWith("fetchMaintenanceSnapshot", expect.any(Error), { bikeProfileId: "b1" }, db);
   });
 
   it("canonical 문서를 봉투로 옮긴다", async () => {
@@ -100,8 +105,8 @@ describe("fetchMaintenanceSnapshot", () => {
 
   it("uid 나 자전거 id 가 없으면 읽지 않는다", async () => {
     getDoc.mockReset();
-    expect((await fetchMaintenanceSnapshot("", "b1")).status).toBe("unavailable");
-    expect((await fetchMaintenanceSnapshot("u1", "")).status).toBe("unavailable");
+    expect((await fetchMaintenanceSnapshot(db, "", "b1")).status).toBe("unavailable");
+    expect((await fetchMaintenanceSnapshot(db, "u1", "")).status).toBe("unavailable");
     expect(getDoc).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,7 @@
 import { httpsCallable, type Functions } from "firebase/functions";
 
+import type { FirebaseServices } from "../../contexts/FirebaseServicesContext";
+
 import { debugLog, logClientError } from "../../services/errorLogger";
 import {
   commitHeadAndIntent,
@@ -24,7 +26,7 @@ import {
  *
  * 레이아웃 변경의 **유일한 경로**다 — Firestore direct write 는 규칙에서 막혀 있다.
  * 서버가 revision CAS·tombstone·mutation 영수증을 한 트랜잭션에서 검사한다.
- * functions 는 호출부가 주입한 인스턴스다 — 임베드는 임베드 전용 Firebase 앱으로 부른다(#2066).
+ * functions·services 는 호출부가 주입한 인스턴스다 — 임베드는 임베드 전용 Firebase 앱으로 부르고 오류도 그 앱으로 기록한다(#2066).
  */
 export async function callSaveBikeProfileLayout(
   functions: Functions,
@@ -39,9 +41,9 @@ export async function callSaveBikeProfileLayout(
 }
 
 /** 프로필 + 형제 레이아웃 tombstone. hard delete 는 orphan 레이아웃을 남기므로 쓰지 않는다(§9.2). */
-export async function callDeleteBikeProfileAndLayout(functions: Functions, profileId: string, mutationId: string): Promise<void> {
+export async function callDeleteBikeProfileAndLayout(services: FirebaseServices, profileId: string, mutationId: string): Promise<void> {
   const fn = httpsCallable<{ profileId: string; mutationId: string }, { status: string }>(
-    functions,
+    services.functions,
     "deleteBikeProfileAndLayout",
   );
   try {
@@ -57,7 +59,7 @@ export async function callDeleteBikeProfileAndLayout(functions: Functions, profi
       stage: "callDeleteBikeProfileAndLayout",
       profileId,
       mutationId,
-    });
+    }, services);
     throw cause;
   }
 }
@@ -116,10 +118,10 @@ export function withOwnerLock<T>(ownerKey: string, operation: () => Promise<T>):
   );
 }
 
-export function browserSaveDeps(functions: Functions, overrides: Partial<SaveLayoutDeps> = {}): SaveLayoutDeps {
+export function browserSaveDeps(services: FirebaseServices, overrides: Partial<SaveLayoutDeps> = {}): SaveLayoutDeps {
   return {
     store: indexedDbLayoutStore,
-    callSaveLayout: request => callSaveBikeProfileLayout(functions, request),
+    callSaveLayout: request => callSaveBikeProfileLayout(services.functions, request),
     newMutationId: () => crypto.randomUUID(),
     nowMs: () => Date.now(),
     withOwnerLock,
@@ -127,7 +129,7 @@ export function browserSaveDeps(functions: Functions, overrides: Partial<SaveLay
     // 심각도는 **호출부가 명시한 level** 로 가른다 — 메시지 문자열로 추측하면 `무결성 오류`·
     // `불일치` 같은 실제 오류가 조용히 debug 채널로 샌다.
     log: (level, message, detail) => {
-      if (level === "error") logClientError("bikeProfileLayout", message, detail);
+      if (level === "error") logClientError("bikeProfileLayout", message, detail, services);
       else debugLog("bikeProfileLayout", { message, ...detail });
     },
     ...overrides,
