@@ -36,7 +36,8 @@ function ImportActivitySession({ open, onClose, user, services }: ImportActivity
   const finish = () => { const target = completion?.activityId ? `/activity/${completion.activityId}` : "/athlete/me/activities"; setCompletion(null); reset(); onClose(); navigate(target); };
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
-  const [visibility, setVisibility] = useState<"everyone" | "friends" | "followers" | "private">("everyone");
+  const defaultVisibility = services.scope === "embedded" ? "private" : "everyone";
+  const [visibility, setVisibility] = useState<"everyone" | "friends" | "followers" | "private">(defaultVisibility);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const lifecycle = useRef({ active: true, request: null as AbortController | null });
@@ -45,7 +46,8 @@ function ImportActivitySession({ open, onClose, user, services }: ImportActivity
   const auth = services.auth;
   const app = auth.app;
   const current = () => lifecycle.current.active && services.auth === auth && auth.app === app
-    && user !== null && !user.isAnonymous && auth.currentUser === user;
+    && user !== null && !user.isAnonymous && auth.currentUser === user
+    && (services.scope !== "embedded" || services.isSessionApproved?.(user) === true);
   useEffect(() => {
     const scope = lifecycle.current;
     scope.active = true;
@@ -148,7 +150,7 @@ function ImportActivitySession({ open, onClose, user, services }: ImportActivity
   function reset() {
     setFile(null);
     setName("");
-    setVisibility("everyone");
+    setVisibility(defaultVisibility);
   }
 
   const handleClose = () => {
