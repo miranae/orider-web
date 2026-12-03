@@ -95,7 +95,7 @@ it("uses the existing unblock callable and never restores a subscription", async
   expect(httpsCallable).not.toHaveBeenCalledWith(expect.anything(), "setActivitySubscription");
 });
 
-it("does not send an unblock when the host revokes approval during App Check", async () => {
+it.each(["summary", "unsubscribe", "unblock"])("does not send %s when the host revokes approval during App Check", async operation => {
   let ready!: () => void;
   const viewer = { uid: "owner", isAnonymous: false };
   const isSessionApproved = vi.fn(() => true);
@@ -109,7 +109,10 @@ it("does not send an unblock when the host revokes approval during App Check", a
   const invoke = vi.fn(async () => ({ data: { targetUid: "target", blocked: false } }));
   vi.mocked(httpsCallable).mockReturnValue(invoke as never);
 
-  const rejection = expect(unblockActivitySubscriptionTarget("owner", "target", services)).rejects.toThrow("owner-required");
+  const request = operation === "summary" ? getActivitySubscriptionSummary("owner", "target", services)
+    : operation === "unsubscribe" ? setActivitySubscription("owner", "target", false, services)
+      : unblockActivitySubscriptionTarget("owner", "target", services);
+  const rejection = expect(request).rejects.toThrow("owner-required");
   isSessionApproved.mockReturnValue(false);
   ready();
 
