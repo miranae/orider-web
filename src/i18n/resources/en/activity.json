@@ -778,8 +778,7 @@
     "management": {
       "visibilityHint": "Changes apply immediately.",
       "title": "Manage activity",
-      "edit": "Edit activity details",
-      "visibility": "Visibility"
+      "edit": "Edit activity details"
     },
     "summarySensorSignInDesc": "These values are saved in the activity record.",
     "analysisSignInTitle": "Sign in to view detailed analysis",
@@ -805,14 +804,6 @@
       "normalizedPower": "Normalized Power",
       "vo2max": "Current est. VO₂max",
       "routeHidden": "The route is hidden to protect this activity's visibility."
-    },
-    "visibilityToast": "Visibility updated.",
-    "visibilityFailed": "Could not update visibility. Restored the previous setting.",
-    "visibility": {
-      "everyone": "Public",
-      "friends": "Friends",
-      "followers": "Followers",
-      "private": "Private"
     },
     "indoorRun": "Indoor run",
     "indoorRide": "Indoor ride",
@@ -1443,10 +1434,6 @@
     "fileFormatNote": "FIT · GPX · TCX up to 10 MB / ZIP up to 100 MB",
     "nameSection": "Activity name",
     "namePlaceholder": "Uploaded activity",
-    "visibilitySection": "Visibility",
-    "visibilityEveryone": "Everyone",
-    "visibilityFriends": "Friends",
-    "visibilityPrivate": "Private",
     "submit": "Upload",
     "submitBatch": "Uploading files…",
     "submitSingle": "Uploading file…",
@@ -1466,8 +1453,7 @@
     "viewCoach": "View in Coach →",
     "close": "Close",
     "removeFile": "Remove selected file",
-    "chooseFile": "Choose file",
-    "visibilityFollowers": "Followers"
+    "chooseFile": "Choose file"
   },
   "edit": {
     "eyebrow": "Edit Activity",
@@ -1498,14 +1484,6 @@
     "timePlaceholder": "Start time",
     "sectionWorkoutType": "Workout type",
     "workoutTypeAria": "Workout type",
-    "sectionVisibility": "Visibility",
-    "visibilityAria": "Visibility",
-    "visEveryone": "Public",
-    "visEveryoneDesc": "Visible to everyone",
-    "visFriends": "Friends only",
-    "visFriendsDesc": "Visible to your friends",
-    "visPrivate": "Private",
-    "visPrivateDesc": "Only you can see this",
     "sectionDetails": "Details",
     "isRaceLabel": "Race / competition",
     "rpeLabel": "Perceived exertion (RPE 1–10)",

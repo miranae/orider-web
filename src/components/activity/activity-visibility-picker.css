@@ -1,0 +1,41 @@
+.activity-visibility-picker {
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.activity-visibility-picker legend {
+  padding: 0;
+  margin-block-end: var(--space-2);
+}
+
+.activity-visibility-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--dim-button-height);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+
+.activity-visibility-option:has(:checked) {
+  border-color: var(--lime);
+}
+
+.activity-visibility-option:has(:disabled) {
+  cursor: default;
+}
+
+.activity-visibility-option__copy {
+  display: grid;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.activity-visibility-option input {
+  accent-color: var(--lime);
+}

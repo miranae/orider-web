@@ -1,4 +1,29 @@
 {
+  "activityVisibility": {
+    "options": {
+      "everyone": {
+        "name": "Everyone",
+        "description": "Anyone can see it"
+      },
+      "followers": {
+        "name": "Followers only",
+        "description": "People who follow you can see it"
+      },
+      "friends": {
+        "name": "Friends only",
+        "description": "Only your friends can see it"
+      },
+      "private": {
+        "name": "Private",
+        "description": "Only you can see it"
+      }
+    },
+    "unknown": "Unknown",
+    "title": "Visibility",
+    "applied": "Visibility: {{name}}",
+    "restored": "Couldn't change it. Restored the previous setting",
+    "defaultValue": "Default for new activities: {{name}}"
+  },
   "surfaceStatus": {
     "loadingAnalysis": "Loading analysis",
     "loadingProfile": "Loading profile",
