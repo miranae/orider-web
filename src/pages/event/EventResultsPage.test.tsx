@@ -262,7 +262,7 @@ it("keeps the private host path paged by document ID with four profile gets in f
   expect(startAfter).toHaveBeenCalledWith("u049");
   expect(getPublicUserProfile).toHaveBeenCalledTimes(50);
   expect(paging.page).not.toHaveBeenCalled();
-});
+}, 15_000); // 50행 렌더링 + 더 불러오기: 전체 Vitest 가 리뷰와 병렬로 돌 때 기본 5초를 넘긴 적이 있다(FE-2111 통합 게이트 5,140ms).
 it("pauses explicit All at a page boundary and resumes the committed cursor", async () => {
   let resolve!: (value: ReturnType<typeof page>) => void;
   paging.page.mockResolvedValueOnce(page([participant("a")], "one"))
