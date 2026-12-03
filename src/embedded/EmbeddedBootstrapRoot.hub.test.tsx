@@ -106,6 +106,16 @@ vi.mock("../pages/SegmentPage", () => ({
   ),
 }));
 
+vi.mock("../pages/event/EventDetailPage", () => ({
+  default: function EventDetailFixture() {
+    useEmbeddedContent("event_fixture", { loading: false });
+    return <a href="/ko/event/event-1/register">register</a>;
+  },
+}));
+vi.mock("../pages/event/EventRegisterPage", () => ({
+  default: () => <form aria-label="event registration"><input aria-label="registration name" /></form>,
+}));
+
 // 선수 프로필도 실제 AthleteProfileSurface 를 쓰고 웹 선수 프로필 화면만 가볍게 바꾼다.
 // 내 프로필이면 실제 AthletePage 처럼 탭 줄(ownTabs.nav)과 프로필이 아닌 탭의 내용(ownTabs.content)을 그린다(#2076).
 vi.mock("../pages/AthletePage", () => ({
@@ -321,6 +331,46 @@ describe("app tab hub embeds", () => {
       ]);
       expect(bridge.sent.some(item => item.type === "surface.ready")).toBe(false);
       expect(screen.getByRole("button", { name: /다시 시도/ })).toBeVisible();
+    });
+
+    it("keeps event registration visible on retained re-entry and refresh", async () => {
+      const bridge = createFakeBridge();
+      render(
+        <MemoryRouter initialEntries={["/ko/embed/event/event-1"]}>
+          <Routes><Route path="/:lang/embed/event/:eventId/*"
+            element={<EmbeddedBootstrapRoot bridgeFactory={() => bridge} surfaceKind="event-detail" />} /></Routes>
+        </MemoryRouter>,
+      );
+      await authorize(bridge, { expectedUid: "owner-1", contractVersion: 1 });
+      act(() => bridge.emit(message("host.sessionAccepted", accepted, "event-entry")));
+      const registrationLink = await screen.findByRole("link", { name: "register" });
+      await waitFor(() => expect(bridge.sent.some(item => item.type === "telemetry.event")).toBe(true));
+      fireEvent.click(registrationLink);
+      expect(await screen.findByRole("form", { name: "event registration" })).toBeVisible();
+      vi.useFakeTimers();
+      act(() => bridge.emit(message("host.lifecycle", { state: "background" })));
+      act(() => bridge.emit(message("host.lifecycle", { state: "foreground" })));
+      await act(async () => { await vi.advanceTimersByTimeAsync(EMBEDDED_CONTENT_DEADLINE_MS); });
+      act(() => bridge.emit(message("host.retry", {}, "register-refresh")));
+      await act(async () => { await vi.advanceTimersByTimeAsync(EMBEDDED_CONTENT_DEADLINE_MS); });
+      expect(screen.getByRole("form", { name: "event registration" })).toBeVisible();
+      expect(bridge.sent.filter(item => item.type === "surface.error")).toHaveLength(0);
+    });
+
+    it("retries a failed guest data-session preparation with the same authorized session", async () => {
+      mocks.state.currentUser = null;
+      simulateLogout();
+      const bridge = createFakeBridge();
+      renderHub(bridge, "clubs");
+      await authorize(bridge, { contractVersion: 1 });
+      mocks.isolate.mockRejectedValueOnce(new Error("data session unavailable"));
+      act(() => bridge.emit(message("host.sessionAccepted", accepted, "guest-entry")));
+      const retry = await screen.findByRole("button", { name: /다시 시도/ });
+      expect(bridge.sent).toContainEqual(expect.objectContaining({
+        type: "surface.error", requestId: "guest-entry", payload: { code: "surface_load_failed" },
+      }));
+      fireEvent.click(retry);
+      expect(await screen.findByTestId("clubs-surface")).toBeVisible();
     });
 
     it("reports a denied data read after the Explore shell is ready", async () => {

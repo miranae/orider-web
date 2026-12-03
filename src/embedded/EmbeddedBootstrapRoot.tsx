@@ -472,11 +472,13 @@ function AuthorizedSurface({
         setProfileLoading(false);
       },
       (error) => {
+        const reason = surfaceFailureReason(error);
         finishProfileRead();
+        surfaceLoading.log("data_error", "profile", reason);
         setProfile(null);
         setProfileLoading(false);
         if (surfaceKind === "clubs" || surfaceKind === "explore") return;
-        if (surfaceLoading.enabled) surfaceLoading.error("profile_load_failed", surfaceFailureReason(error));
+        if (surfaceLoading.enabled) surfaceLoading.error("profile_load_failed", reason);
         else bridge.send(
           "surface.error",
           { code: "profile_load_failed" },
@@ -794,11 +796,17 @@ export default function EmbeddedBootstrapRoot({
   const [surfaceFailure, setSurfaceFailure] = useState<SurfaceFailureReason | null>(null);
   const [surfaceRecoveryKey, setSurfaceRecoveryKey] = useState(0);
   const surfaceCrashed = useRef(false);
-  // Detail subpages such as registration or club settings keep their existing readiness contract.
-  const [trackPrimaryContent] = useState(() => !subpage || surfaceKind === "club-detail" && ["news", "events"].includes(subpage));
-  const surfaceLoading = useMemo(() => createSurfaceLoading(surfaceKind, safeSend, setSurfaceFailure, trackPrimaryContent),
-    [safeSend, surfaceKind, trackPrimaryContent]);
+  const retryAcceptance = useRef<(() => void) | null>(null);
+  const surfaceLoading = useMemo(() => createSurfaceLoading(surfaceKind, safeSend, setSurfaceFailure),
+    [safeSend, surfaceKind]);
+  // Registration and other subpages share the webview but have their own loading UI.
+  const trackPrimaryContent = !subpage || surfaceKind === "club-detail" && ["news", "events"].includes(subpage);
+  useLayoutEffect(() => surfaceLoading.trackContent(trackPrimaryContent), [surfaceLoading, trackPrimaryContent]);
   const retryStandaloneSurface = useCallback((requestId?: string) => {
+    if (retryAcceptance.current) {
+      retryAcceptance.current();
+      return;
+    }
     surfaceLoading.start(requestId);
     if (surfaceCrashed.current) {
       surfaceCrashed.current = false;
@@ -923,6 +931,7 @@ export default function EmbeddedBootstrapRoot({
           safeSend("surface.error", { code: "invalid_host_payload" }, message.requestId);
           return;
         }
+        retryAcceptance.current = null;
         const attempt = authorizationAttempt.current + 1;
         authorizationAttempt.current = attempt;
         authorizedUid.current = null;
@@ -962,6 +971,7 @@ export default function EmbeddedBootstrapRoot({
       }
 
       if (message.type === "host.sessionAccepted") {
+        retryAcceptance.current = null;
         const accepted = parseAcceptedSession(message.payload);
         const currentUid = controlServices.auth.currentUser?.uid ?? null;
         if (!accepted) {
@@ -986,8 +996,10 @@ export default function EmbeddedBootstrapRoot({
             logClientError("embedded.accountIsolation.accept", err, { phase: "guest", waited: true, uid: null });
             if (authorizationAttempt.current !== attempt) return;
             sessionAccepted.current = false;
-            if (surfaceLoading.enabled) surfaceLoading.error("surface_load_failed", surfaceFailureReason(err));
-            else safeSend("surface.error", { code: "surface_load_failed" }, message.requestId);
+            if (surfaceLoading.enabled) {
+              retryAcceptance.current = () => handleMessage(message);
+              surfaceLoading.error("surface_load_failed", surfaceFailureReason(err), message.requestId);
+            } else safeSend("surface.error", { code: "surface_load_failed" }, message.requestId);
           });
           return;
         }
@@ -1074,8 +1086,10 @@ export default function EmbeddedBootstrapRoot({
           sessionAccepted.current = false;
           acceptedUid.current = null;
           surfaceLoadingFlow.current = null;
-          if (surfaceLoading.enabled) surfaceLoading.error("surface_load_failed", surfaceFailureReason(err));
-          else safeSend("surface.error", { code: "surface_load_failed" }, message.requestId);
+          if (surfaceLoading.enabled) {
+            retryAcceptance.current = () => handleMessage(message);
+            surfaceLoading.error("surface_load_failed", surfaceFailureReason(err), message.requestId);
+          } else safeSend("surface.error", { code: "surface_load_failed" }, message.requestId);
         });
         return;
       }
@@ -1162,6 +1176,7 @@ export default function EmbeddedBootstrapRoot({
       }
 
       if (message.type === "host.sessionRejected") {
+        retryAcceptance.current = null;
         surfaceLoading.stop();
         setSurfaceFailure(null);
         clearTrainingSurfaceCache();
@@ -1221,6 +1236,7 @@ export default function EmbeddedBootstrapRoot({
         if (mounted) mountedTrainingSurface.current = { ...mounted, lastReady: null, refreshedAt: Date.now() };
         retryStandaloneSurface(message.requestId);
       } else if (message.type === "host.logout") {
+        retryAcceptance.current = null;
         surfaceLoading.stop();
         setSurfaceFailure(null);
         clearTrainingSurfaceCache();
@@ -1255,6 +1271,7 @@ export default function EmbeddedBootstrapRoot({
         activeSelectionRequestId.current = undefined;
         setSession(null);
         setAccountReleaseRequest((request) => request + 1);
+        retryAcceptance.current = null;
         surfaceLoading.stop();
         setSurfaceFailure(null);
         safeSend("surface.error", { code: "auth_uid_changed" }, requestId);
@@ -1273,6 +1290,7 @@ export default function EmbeddedBootstrapRoot({
       activeSelectionRequestId.current = undefined;
       setSession(null);
       setAccountReleaseRequest((request) => request + 1);
+      retryAcceptance.current = null;
       surfaceLoading.stop();
       setSurfaceFailure(null);
       safeSend("surface.error", { code: "auth_uid_changed" }, requestId);

@@ -156,7 +156,7 @@ export default function GroupsPage() {
   const { byGroup: nextEventLabels, eventByGroup: nextEvents, incompleteGroups = new Set<string>() } = useGroupNextEvents(myGroupIdList, undefined, false, uid);
   // 휴대폰에서 클럽이 있으면 모임 먼저: 다가오는 모임 → 내 클럽(행) → 초대 코드·가입 신청 행 → (찾기를 누르면) 클럽 찾기.
   const compactList = mobile && Boolean(user) && myGroups.length > 0;
-  const hasClubContent = myGroups.length > 0 || !publicLoading && !publicGroupsError
+  const hasClubContent = myGroups.length > 0 || !publicLoading && !publicGroupsError && !myClubsUnknown
     || Boolean(user) && !myLoading && !myGroupsError && !myGroupsIncomplete;
   const embedded = useEmbeddedContent("clubs", {
     loading: !hasClubContent && (publicLoading || Boolean(user) && myLoading),

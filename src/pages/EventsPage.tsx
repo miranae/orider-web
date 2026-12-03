@@ -513,7 +513,7 @@ export default function EventsPage() {
     </>
   );
 
-  useEmbeddedContent("events", { loading, error: pageError });
+  useEmbeddedContent("events", { loading, error: pageError, inlineRefreshError: true });
   if (loading) {
     return (
       <div className="py-4">

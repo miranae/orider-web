@@ -142,7 +142,7 @@ describe("FU.17 activity analysis signals", () => {
       </SurfaceLoadingContext.Provider>);
       expect(send.mock.calls).toEqual([["surface.error", {
         code: code ? "activity_load_failed" : "activity_not_found", reason,
-      }]]);
+      }, undefined]]);
       flow.stop();
     },
   );

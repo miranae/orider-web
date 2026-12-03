@@ -32,28 +32,31 @@ let nextEntry = 0;
 
 export function createSurfaceLoading(kind: string, send: Send, showFailure: (reason: SurfaceFailureReason | null) => void, trackContent = true) {
   const surface = measuredSurfaces[kind];
-  let flow: { id: number; requestId: string; started: number; ready: boolean; content: boolean; failed: boolean; retained: boolean } | null = null;
+  let flow: {
+    id: number; requestId: string; started: number; ready: boolean;
+    content: boolean; initialContent: boolean; failed: boolean; retained: boolean;
+  } | null = null;
   let visible = true;
   let timer: number | undefined;
   let frame: number | undefined;
   let deadlineExpired = false;
-  const log = (phase: string, source?: string) => {
+  const log = (phase: string, source?: string, reason?: SurfaceFailureReason) => {
     if (!flow) return;
     debugLog("embedded_surface_loading", {
       surface, kind, entry: flow.id, entryType: flow.retained ? "retained" : "new",
-      phase, source, atMs: Date.now(),
+      phase, source, reason, atMs: Date.now(),
     });
   };
   const cancelWork = () => {
     window.clearTimeout(timer);
     window.cancelAnimationFrame(frame ?? 0);
   };
-  const error = (code: string, reason: SurfaceFailureReason) => {
+  const error = (code: string, reason: SurfaceFailureReason, requestId?: string) => {
     if (!flow || flow.failed) return;
     flow.failed = true;
     cancelWork();
-    log("surface.error");
-    send("surface.error", { code, ...(reason === "unknown" ? {} : { reason }) });
+    log("surface.error", undefined, reason);
+    send("surface.error", { code, ...(reason === "unknown" ? {} : { reason }) }, requestId);
     showFailure(reason);
   };
   const arm = () => {
@@ -73,6 +76,7 @@ export function createSurfaceLoading(kind: string, send: Send, showFailure: (rea
     frame = window.requestAnimationFrame(() => {
       if (!flow || !visible || flow.content) return;
       flow.content = true;
+      flow.initialContent = true;
       flow.failed = false;
       deadlineExpired = false;
       if (flow.ready) window.clearTimeout(timer);
@@ -86,12 +90,21 @@ export function createSurfaceLoading(kind: string, send: Send, showFailure: (rea
   };
   return {
     enabled: surface !== undefined,
+    trackContent(next: boolean) {
+      if (trackContent === next) return;
+      trackContent = next;
+      cancelWork();
+      if (flow && next) flow.started = performance.now();
+      arm();
+    },
+    hasInitialContent: () => flow?.initialContent === true,
+    keepInlineError: () => window.clearTimeout(timer),
     start(requestId?: string) {
       if (!surface) return;
       cancelWork();
       const id = ++nextEntry;
       deadlineExpired = false;
-      flow = { id, requestId: requestId || `web-surface-${id}`, started: performance.now(), ready: false, content: false, failed: false, retained: false };
+      flow = { id, requestId: requestId || `web-surface-${id}`, started: performance.now(), ready: false, content: false, initialContent: false, failed: false, retained: false };
       showFailure(null);
       log("entry");
       arm();
@@ -143,9 +156,10 @@ export function useEmbeddedContent(source: string, status: {
   code?: string;
   attempt?: number;
   cached?: boolean;
+  inlineRefreshError?: boolean;
 }) {
   const flow = useContext(SurfaceLoadingContext);
-  const { loading, error, reason, code = "surface_load_failed", attempt, cached = false } = status;
+  const { loading, error, reason, code = "surface_load_failed", attempt, cached = false, inlineRefreshError = false } = status;
   const phase = useRef<"idle" | "loading" | "complete">("idle");
   const lastAttempt = useRef(attempt);
   useEffect(() => {
@@ -163,9 +177,11 @@ export function useEmbeddedContent(source: string, status: {
     }
     if (phase.current !== "complete") flow.log("data_complete", source);
     phase.current = "complete";
-    if (error || reason) flow.error(code, reason ?? surfaceFailureReason(error));
-    else flow.firstContent(cached);
-  }, [flow, source, loading, error, reason, code, attempt, cached]);
+    if (error || reason) {
+      if (inlineRefreshError && flow.hasInitialContent()) flow.keepInlineError();
+      else flow.error(code, reason ?? surfaceFailureReason(error));
+    } else flow.firstContent(cached);
+  }, [flow, source, loading, error, reason, code, attempt, cached, inlineRefreshError]);
   return flow !== null;
 }
 
