@@ -31,9 +31,19 @@ This file lists product decisions that a single PR can silently break. The merge
 
 *For #1725, existing-account bulk backfill, initialization and ledger repair are explicitly excluded by the user. Missing/unready canonical aggregates may return pending/failed without numbers; this readiness state is not an audience-based privacy restriction. Public reads must not start initialization.*
 
-### P2. 기본값: 프로필 공개, 활동 나만 보기
+### P2. 기본값: 프로필 공개, 활동 나만 보기, 월드 위치 공개
 프로필은 설정하지 않았으면 공개입니다. 활동은 기본 「나만 보기」입니다. 기본값을 바꾸는 변경(초기값, 미설정 해석, 폴백)은 원칙 변경입니다.
-*Profiles default to public; activities default to private ("only me").*
+
+**월드 위치는 기본 공개입니다(2026-11-29 사용자 결정).** 오라이더 월드는 실외(오프라인) 주행과 실내(온라인·가상 코스) 주행을 한 화면에서 서로 확인하는 곳입니다. 주행 중인 라이더의 실시간 위치는 기본적으로 모두에게 보입니다 — 세계 지도, 모임·이벤트 관전, 실내 동료 화면 모두입니다.
+
+- 위치 공개 범위(`users/{uid}.locationVisibility`)가 없으면 공개(`everyone`)로 해석합니다. 서버(월드·Functions·rules)·iOS·Android·웹이 같은 기본값을 씁니다. 주행 중 위치 공유 켜짐도 기본값입니다.
+- 노출을 줄이는 것은 **솔로 주행**에서 본인이 고른 범위뿐입니다. 「비공개」(`private`)는 고립된 솔로 주행을 위한 선택으로, 솔로 주행 위치를 누구에게도 보내지 않습니다. 「친구 공개」(`friends`)는 솔로 주행 위치를 친구에게만 보냅니다.
+- **비공개는 솔로 주행에서만 가능합니다.** 모임·이벤트(그룹 주행)에 참가해 주행하는 동안에는 공개 범위 설정과 관계없이 세계 지도를 포함해 모두에게 보입니다.
+- 운영자(모임·이벤트 주최자·호스트·관리자) 화면은 안전 관리를 위해 항상 참가자 전원의 위치를 봅니다.
+- 차단 관계, 팀 범위, 모임·이벤트 자격, 계정 삭제 같은 기존 권한 경계는 그대로 지킵니다.
+- 미설정을 비공개로 해석하거나, 노출을 줄이는 새 기본값·폴백·게이트를 추가하는 변경은 원칙 위반입니다.
+
+*Profiles default to public; activities default to private ("only me"). Live world location defaults to public: O-Rider World shows outdoor and indoor (virtual) rides together, so a moving rider is visible to everyone — world map, meeting/event spectating and indoor peers. A missing `locationVisibility` means `everyone` on every surface (server, iOS, Android, web), and location sharing during a ride is on by default. Only the rider's own choice narrows exposure, and only for solo rides: `private` (isolated solo riding) is sent to no one and `friends` to friends only. Privacy is solo-only: while riding in a meeting or event (group ride) the rider is visible to everyone, including the world map, regardless of the setting. Operators always see all participants for safety. Blocks, team scope, meeting/event eligibility and account deletion still apply. Treating "unset" as private, or adding defaults, fallbacks or gates that reduce exposure, violates this invariant.*
 
 ### P3. 권한은 서버와 Firestore rules 가 강제한다
 웹 화면은 보안 경계가 아닙니다. 버튼을 숨기거나 화면에서 거르는 것으로 권한을 대신하지 않습니다. 권한이 필요한 동작은 서버(callable·rules)가 막아야 하고, 화면 처리는 표시만 맞춥니다.

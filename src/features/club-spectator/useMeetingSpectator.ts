@@ -11,6 +11,10 @@ import type { MeetingSpectatorSnapshot } from "./types";
 
 /** 월드 프레임이 이 시간 동안 새로 오지 않으면 연결·준비 상태와 무관하게 위치 변경 신호·콜러블로 따라잡는다. */
 export const WORLD_FRAME_STALL_MS = 5000;
+/** 주행 중 모임에서 월드 프레임 없이 이 시간이 지나면 "연결 중"을 "연결 실패"로 바꿔 보인다(첫 프레임 3초 + 재연결 1·2초 백오프 여유). */
+export const WORLD_CONNECT_GRACE_MS = 10000;
+/** 관람 위치 출처 상태(#1952). 정상이면 화면 배너를 숨긴다. */
+export type SpectatorLocationSource = "connecting" | "failed" | "outage" | "normal";
 
 interface State { scope: string; data: MeetingSpectatorSnapshot | null; receivedAt: number; loading: boolean; error: unknown }
 /** 값은 회원 전용 API로 재검증하고 Firestore는 변경 신호로만 구독한다. */
@@ -222,7 +226,18 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
       refreshSelection.current();
     }
   }, [selectedUid]);
+  // 위치 출처 상태: 운영 월드 관전이 켜진 주행 중 모임만 판정한다. 월드 프레임이 있으면 정상, 서버가 장애 회차를 확정했으면
+  // 대체 경로, 프레임이 아직 없으면 유예 시간 동안 연결 중·그 뒤로 연결 실패다. 프레임이 돌아오면 바로 정상으로 돌아간다.
+  const awaitingWorld = worldViews && activeState.data?.status === "LIVE" && world === null;
+  const [connectTimedOut, setConnectTimedOut] = useState(false);
+  useEffect(() => {
+    setConnectTimedOut(false);
+    if (!awaitingWorld) return;
+    const timer = setTimeout(() => setConnectTimedOut(true), WORLD_CONNECT_GRACE_MS);
+    return () => clearTimeout(timer);
+  }, [awaitingWorld, scope]);
+  const locationSource: SpectatorLocationSource = !awaitingWorld ? "normal" : outage ? "outage" : connectTimedOut ? "failed" : "connecting";
   const shown = outage && activeState.data ? {...activeState, receivedAt: outage.receivedAt,
     data: {...activeState.data, serverNowMs: outage.data.serverNowMs, locations: outage.data.locations}} : activeState;
-  return { ...shown, reload: () => setRetry(v => v + 1) };
+  return { ...shown, locationSource, reload: () => setRetry(v => v + 1) };
 }

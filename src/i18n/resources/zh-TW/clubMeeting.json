@@ -354,7 +354,17 @@
     "riding_together": "一起騎乘中",
     "waiting_to_start": "等待出發",
     "club_meeting_spectator": "觀看俱樂部聚會",
-    "rider_positions_on_map": "騎乘中的車友位置"
+    "rider_positions_on_map": "騎乘中的車友位置",
+    "connecting_positions": "正在連線位置 · 即將顯示參加者位置。",
+    "position_connection_failed": "位置連線失敗 · 重新連線期間位置可能缺漏或延遲。",
+    "positions_via_fallback": "正透過備援路徑接收位置 · 位置可能延遲數秒。",
+    "rider_positions_after_start": "出發後會顯示參加者位置。",
+    "waiting_for_riding_positions": "正在等待騎乘中參加者的位置。",
+    "no_attendees_yet": "目前還沒有出席名單。",
+    "no_course_before_start": "這是沒有固定路線的聚會。出發後會在地圖上顯示位置，您可以先選擇好友。",
+    "no_course_live": "這是沒有固定路線的聚會。收到參加者位置後會顯示在地圖上。",
+    "power_riding_participants_only": "只有騎乘中的參加者可以看到功率。",
+    "rank": "第 {{rank}} 名"
   },
   "hostPreparationChecklistCopy": {
     "notice_follow_up_text_to_copy": "供複製的公告未讀名單",
@@ -603,6 +613,7 @@
     "sign_in_to_use_club_meetings": "請登入以使用俱樂部聚會。",
     "spectator_results": "聚會觀看與結果",
     "spectator_watch": "觀看虛擬騎乘",
+    "spectator_outdoor": "觀看",
     "spectator_lobby": "虛擬騎乘觀看大廳",
     "verified": "結果已確認",
     "did_not_finish": "中途結束",

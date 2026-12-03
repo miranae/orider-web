@@ -354,7 +354,17 @@
     "riding_together": "함께 달리는 중",
     "waiting_to_start": "출발 대기",
     "club_meeting_spectator": "클럽 모임 관전",
-    "rider_positions_on_map": "함께 달리는 위치"
+    "rider_positions_on_map": "함께 달리는 위치",
+    "connecting_positions": "위치 연결 중 · 참가자 위치를 곧 표시해요.",
+    "position_connection_failed": "위치 연결 실패 · 다시 연결하는 동안 위치가 비거나 늦을 수 있어요.",
+    "positions_via_fallback": "대체 경로로 위치를 받고 있어요 · 위치가 몇 초씩 늦을 수 있어요.",
+    "rider_positions_after_start": "출발하면 참가자 위치를 보여 드려요.",
+    "waiting_for_riding_positions": "주행 중인 참가자의 위치를 기다리고 있어요.",
+    "no_attendees_yet": "아직 참석 명단이 없어요.",
+    "no_course_before_start": "정해진 코스가 없는 모임이에요. 출발하면 위치를 지도에 보여 드려요. 친구를 미리 선택할 수 있어요.",
+    "no_course_live": "정해진 코스가 없는 모임이에요. 참가자 위치가 들어오면 지도에 보여 드려요.",
+    "power_riding_participants_only": "파워는 주행 참가자만 볼 수 있어요.",
+    "rank": "{{rank}}위"
   },
   "hostPreparationChecklistCopy": {
     "notice_follow_up_text_to_copy": "복사용 공지 미확인 명단",
@@ -604,6 +614,7 @@
     "spectator_results": "모임 관전·결과",
     "spectator_watch": "가상주행 관전",
     "spectator_lobby": "가상주행 관전 대기실",
+    "spectator_outdoor": "관전",
     "verified": "결과 확인 완료",
     "did_not_finish": "중도 종료",
     "rider_result_pending": "기록 확인 대기"

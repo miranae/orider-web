@@ -354,7 +354,17 @@
     "riding_together": "Pedalando juntos",
     "waiting_to_start": "Aguardando para começar",
     "club_meeting_spectator": "Espectador do encontro do clube",
-    "rider_positions_on_map": "Posição dos ciclistas no mapa"
+    "rider_positions_on_map": "Posição dos ciclistas no mapa",
+    "connecting_positions": "Conectando às posições · As posições dos ciclistas aparecerão em breve.",
+    "position_connection_failed": "Falha na conexão das posições · As posições podem faltar ou atrasar durante a reconexão.",
+    "positions_via_fallback": "Posições por rota alternativa · Podem atrasar alguns segundos.",
+    "rider_positions_after_start": "As posições dos ciclistas aparecem quando o pedal começar.",
+    "waiting_for_riding_positions": "Aguardando as posições dos participantes pedalando.",
+    "no_attendees_yet": "Ainda não há lista de presença.",
+    "no_course_before_start": "Este encontro não tem rota definida. As posições aparecem no mapa quando o pedal começar. Você já pode selecionar um amigo.",
+    "no_course_live": "Este encontro não tem rota definida. As posições aparecem no mapa conforme chegam.",
+    "power_riding_participants_only": "A potência fica visível apenas para participantes pedalando.",
+    "rank": "#{{rank}}"
   },
   "hostPreparationChecklistCopy": {
     "notice_follow_up_text_to_copy": "Texto de acompanhamento dos avisos para copiar",
@@ -603,6 +613,7 @@
     "sign_in_to_use_club_meetings": "Entre para usar os encontros do clube.",
     "spectator_results": "Espectador e resultados",
     "spectator_watch": "Assistir ao pedal virtual",
+    "spectator_outdoor": "Assistir ao pedal",
     "spectator_lobby": "Sala de espectadores do pedal virtual",
     "verified": "Verificado",
     "did_not_finish": "DNF",

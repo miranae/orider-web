@@ -354,7 +354,17 @@
     "riding_together": "一緒に走行中",
     "waiting_to_start": "出発待ち",
     "club_meeting_spectator": "クラブミーティングの観戦",
-    "rider_positions_on_map": "走行中のライダーの位置"
+    "rider_positions_on_map": "走行中のライダーの位置",
+    "connecting_positions": "位置情報に接続中 · まもなく参加者の位置を表示します。",
+    "position_connection_failed": "位置情報の接続に失敗 · 再接続中は位置が表示されないか遅れることがあります。",
+    "positions_via_fallback": "代替経路で位置を受信しています · 位置が数秒遅れることがあります。",
+    "rider_positions_after_start": "出発すると参加者の位置を表示します。",
+    "waiting_for_riding_positions": "走行中の参加者の位置を待っています。",
+    "no_attendees_yet": "まだ出席者がいません。",
+    "no_course_before_start": "決まったコースのないミーティングです。出発すると位置を地図に表示します。先に友達を選択しておけます。",
+    "no_course_live": "決まったコースのないミーティングです。参加者の位置が届くと地図に表示します。",
+    "power_riding_participants_only": "パワーは走行中の参加者のみ表示されます。",
+    "rank": "{{rank}}位"
   },
   "hostPreparationChecklistCopy": {
     "notice_follow_up_text_to_copy": "コピー用のお知らせ未確認者リスト",
@@ -603,6 +613,7 @@
     "sign_in_to_use_club_meetings": "ログインしてクラブミーティングをご利用ください。",
     "spectator_results": "ミーティングの観戦・結果",
     "spectator_watch": "バーチャル走行を観戦",
+    "spectator_outdoor": "観戦",
     "spectator_lobby": "バーチャル走行の観戦待合室",
     "verified": "結果確認済み",
     "did_not_finish": "途中終了",

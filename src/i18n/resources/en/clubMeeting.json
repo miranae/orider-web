@@ -354,7 +354,17 @@
     "riding_together": "Riding together",
     "waiting_to_start": "Waiting to start",
     "club_meeting_spectator": "Club meeting spectator",
-    "rider_positions_on_map": "Rider positions on map"
+    "rider_positions_on_map": "Rider positions on map",
+    "connecting_positions": "Connecting to positions · Rider positions will appear shortly.",
+    "position_connection_failed": "Position connection failed · Positions may be missing or late while reconnecting.",
+    "positions_via_fallback": "Positions via fallback route · They may lag by a few seconds.",
+    "rider_positions_after_start": "Rider positions appear once the ride starts.",
+    "waiting_for_riding_positions": "Waiting for riding participants' positions.",
+    "no_attendees_yet": "No attendees yet.",
+    "no_course_before_start": "This meeting has no set course. Positions appear on the map once the ride starts. You can select a friend now.",
+    "no_course_live": "This meeting has no set course. Positions appear on the map as they arrive.",
+    "power_riding_participants_only": "Power is visible to riding participants only.",
+    "rank": "#{{rank}}"
   },
   "hostPreparationChecklistCopy": {
     "notice_follow_up_text_to_copy": "Notice follow-up text to copy",
@@ -603,6 +613,7 @@
     "sign_in_to_use_club_meetings": "Sign in to use club meetings.",
     "spectator_results": "Spectator & results",
     "spectator_watch": "Watch virtual ride",
+    "spectator_outdoor": "Watch ride",
     "spectator_lobby": "Virtual ride spectator lobby",
     "verified": "Verified",
     "did_not_finish": "DNF",
