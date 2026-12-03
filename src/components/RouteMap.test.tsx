@@ -1346,7 +1346,7 @@ describe("RouteMap 구간 성과 메달", () => {
   const mapApi = (scale: number) => {
     const handlers: Record<string, () => void> = {};
     return {
-      handlers, fitBounds: vi.fn(), flyTo: vi.fn(), resize: vi.fn(), zoomIn: vi.fn(), zoomOut: vi.fn(), getContainer: () => document.createElement("div"),
+      handlers, fitBounds: vi.fn(), flyTo: vi.fn(), jumpTo: vi.fn(), resize: vi.fn(), zoomIn: vi.fn(), zoomOut: vi.fn(), getContainer: () => document.createElement("div"),
       project: vi.fn(([longitude, latitude]: [number, number]) => ({ x: (longitude - 127) * scale.valueOf(), y: (latitude - 37) * scale.valueOf() })),
       on: vi.fn((name: string, handler: () => void) => { handlers[name] = handler; }), off: vi.fn(),
     };
@@ -1362,7 +1362,8 @@ describe("RouteMap 구간 성과 메달", () => {
   });
 
   it("renders a live activity detail preview with the route, endpoints, photo and medal before expanding", () => {
-    mapProps.api = mapApi(1000);
+    const mapControls = mapApi(1000);
+    mapProps.api = mapControls;
     mapProps.sources.length = 0;
     const activity = createMockActivity({
       thumbnailTrack: "_p~iF~ps|U_ulLnnqC_mqNvxq`@",
@@ -1401,11 +1402,28 @@ describe("RouteMap 구간 성과 메달", () => {
     expect(map.closest("[inert]")).toBeNull();
     expect(mapProps.latest?.dragPan).toBe(true);
 
+    const exploredView = { longitude: -100, latitude: 45, zoom: 12, bearing: 0, pitch: 0 };
+    act(() => mapProps.latest?.onMoveStart?.({ originalEvent: new Event("pointerdown") }));
+    act(() => mapProps.latest?.onMoveEnd?.({ viewState: exploredView }));
+    mapControls.fitBounds.mockClear();
+
     fireEvent.click(resize);
     expect(resize).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByTestId("mock-map")).toBe(map);
     expect(map.closest("[inert]")).toBeInTheDocument();
     expect(mapProps.latest?.dragPan).toBe(false);
+    expect(mapControls.fitBounds.mock.lastCall?.[0]).toEqual([[-126.453, 38.5], [-120.2, 43.252]]);
+
+    fireEvent.click(resize);
+    expect(mapControls.jumpTo).toHaveBeenCalledWith({ center: [-100, 45], zoom: 12, bearing: 0, pitch: 0 });
+
+    fireEvent.click(resize);
+    act(() => mapProps.latest?.onError?.());
+    expect(screen.queryByTestId("mock-map")).not.toBeInTheDocument();
+    expect(container.querySelector("svg path[d^='M']")).toBeInTheDocument();
+    fireEvent.click(resize);
+    expect(screen.getByTestId("mock-map")).toBeInTheDocument();
+    expect(mapProps.latest?.dragPan).toBe(true);
   });
 
   it("지도를 키우면 겹치지 않게 된 메달을 다시 고른다", () => {

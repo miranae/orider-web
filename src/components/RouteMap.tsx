@@ -411,7 +411,9 @@ function RouteNavigation({ labels, bounds, padding, onFit, readOnly }: {
   </MapNavigation>;
 }
 
-function RouteCameraControls({ bounds, navigationBounds, autoFitKey, disabled, padding, labels, onFit, autoFit, readOnly }: {
+type RouteViewState = { longitude: number; latitude: number; zoom: number; bearing: number; pitch: number };
+
+function RouteCameraControls({ bounds, navigationBounds, autoFitKey, disabled, padding, labels, onFit, autoFit, readOnly, expandedView }: {
   bounds: LngLatBoundsLike;
   navigationBounds: LngLatBoundsLike;
   autoFitKey: string;
@@ -421,16 +423,29 @@ function RouteCameraControls({ bounds, navigationBounds, autoFitKey, disabled, p
   onFit: () => void;
   autoFit: boolean;
   readOnly: boolean;
+  expandedView: RouteViewState | null;
 }) {
   const { current: map } = useMap();
   const fittedKey = useRef<string | null>(null);
+  const previousReadOnly = useRef(readOnly);
   useEffect(() => {
+    if (map && previousReadOnly.current !== readOnly) {
+      previousReadOnly.current = readOnly;
+      fittedKey.current = null;
+      map.resize();
+      if (!readOnly && expandedView) {
+        const { longitude, latitude, zoom, bearing, pitch } = expandedView;
+        map.jumpTo({ center: [longitude, latitude], zoom, bearing, pitch });
+        fittedKey.current = autoFitKey;
+        return;
+      }
+    }
     if (!autoFit || disabled) { fittedKey.current = null; return; }
     if (fittedKey.current !== autoFitKey && map) {
       map.fitBounds(bounds, routeFitOptions(bounds, padding, 0));
       fittedKey.current = autoFitKey;
     }
-  }, [map, bounds, autoFitKey, disabled, padding, autoFit]);
+  }, [map, bounds, autoFitKey, disabled, padding, autoFit, readOnly, expandedView]);
   return labels ? <RouteNavigation labels={labels} bounds={navigationBounds} padding={padding} readOnly={readOnly} onFit={() => {
     fittedKey.current = autoFitKey;
     onFit();
@@ -675,7 +690,7 @@ export default function RouteMap({
   const bounds = cameraIntent.current.full && recordedBounds ? recordedBounds : routeBounds ?? standaloneBounds ?? pointBounds;
   const fullRouteBounds = recordedBounds ?? bounds;
   const routeBoundsKey = recordedBounds?.flat().join(",") ?? "";
-  const lastDetailView = useRef<{ longitude: number; latitude: number; zoom: number; bearing: number; pitch: number } | null>(null);
+  const lastDetailView = useRef<RouteViewState | null>(null);
   const detailCameraExplored = useRef(false);
   const mapInstance = useRef({ routeBoundsKey, firebaseServices, mapViewer, mapSignedInAt, mapTokenVersion, generation: 0 });
   const previousMap = mapInstance.current;
@@ -770,7 +785,7 @@ export default function RouteMap({
   }
   const mapId = useId();
   const mapDiagnosticScope = `${mapId}:${contextGeneration.current}`;
-  useEffect(() => { setMapFailed(false); }, [mapContext]);
+  useEffect(() => { setMapFailed(false); }, [mapContext, readOnly]);
   const mounted = useMapMounted();
   const handleMapError = useCallback((event: { error?: unknown } = {}) => {
     const sameMap = () => mounted.current && mapContextRef.current === mapContext;
@@ -789,7 +804,10 @@ export default function RouteMap({
         pointCount: pointPositions.length, hasSavedImage: Boolean(fallbackImageUrl), hasRouteLine: drawable,
       }, firebaseServices, mapScope.mapViewer, mapDiagnosticScope, isCurrent);
     }
-    if (isCurrent()) setMapFailed(true);
+    if (isCurrent()) {
+      setReadyFor(null);
+      setMapFailed(true);
+    }
   }, [sourcePositions.length, pointPositions.length, fallbackImageUrl, drawable, firebaseServices, mapScope, mapContext, mapDiagnosticScope, mounted]);
 
   const previewRange = highlightRange ?? flyToRange;
@@ -845,14 +863,14 @@ export default function RouteMap({
           mapStyle={MAP_STYLE}
           projection={captureMercator ? "mercator" : undefined}
           preserveDrawingBuffer={preserveDrawingBuffer}
-          initialViewState={lastDetailView.current ?? { bounds, fitBoundsOptions: routeFitOptions(bounds, fitPadding) }}
+          initialViewState={(readOnly ? null : lastDetailView.current) ?? { bounds, fitBoundsOptions: routeFitOptions(bounds, fitPadding) }}
           onMoveStart={previewWhileLoading ? event => {
             if ("originalEvent" in event && event.originalEvent && mapInstance.current.generation === mapGeneration) {
               detailCameraExplored.current = true;
             }
           } : undefined}
           onMoveEnd={previewWhileLoading ? ({ viewState }) => {
-            if (mapInstance.current.generation === mapGeneration) lastDetailView.current = viewState;
+            if (!readOnly && mapInstance.current.generation === mapGeneration) lastDetailView.current = viewState;
           } : undefined}
           onLoad={(e) => {
             applyKoreaCyclingStyle(e.target);
@@ -1085,9 +1103,10 @@ export default function RouteMap({
           </Source>
         )}
 
-        <RouteCameraControls labels={navigationLabels} bounds={bounds} navigationBounds={fullRouteBounds ?? bounds}
-          autoFitKey={JSON.stringify(recordedBounds ?? bounds)} disabled={(isRoutePosition(flyToPosition) || (!drawable && isRoutePosition(selectedPoint))) && !cameraIntent.current.full}
-          padding={fitPadding} autoFit={!previewWhileLoading || !detailCameraExplored.current} readOnly={readOnly}
+        <RouteCameraControls labels={navigationLabels} bounds={readOnly ? fullRouteBounds ?? bounds : bounds} navigationBounds={fullRouteBounds ?? bounds}
+          autoFitKey={JSON.stringify(recordedBounds ?? bounds)} disabled={!readOnly && (isRoutePosition(flyToPosition) || (!drawable && isRoutePosition(selectedPoint))) && !cameraIntent.current.full}
+          padding={fitPadding} autoFit={readOnly || !previewWhileLoading || !detailCameraExplored.current} readOnly={readOnly}
+          expandedView={lastDetailView.current}
           onFit={() => { cameraIntent.current.full = true; detailCameraExplored.current = false; }} />
         <FlyToSegmentRange rangesFollowDisplayedRoute={!streamFallback} positions={mapRangeSlots} segmentStarts={segmentStarts} range={flyToRange} fullBounds={fullRouteBounds ?? bounds}
           photoPosition={flyToPosition} fullPadding={fitPadding} fullRouteRequested={cameraIntent.current.full}
