@@ -65,3 +65,44 @@ describe("course list empty message", () => {
     expect(screen.getByRole("link", { name: "등록된 코스가 없습니다." })).toHaveAttribute("href", "/ko/course/create");
   });
 });
+
+describe("course list selection panel visibility on narrow screens", () => {
+  function renderList(selected: boolean, mapUnavailable = false) {
+    return (
+      <CourseList courses={[course]} allCourseCount={1} selectedCourse={selected ? course : null}
+        selectedId={selected ? course.id : null} hoveredId={null} searchQuery="" cardRefs={{ current: new Map() }} mapUnavailable={mapUnavailable}
+        onHoverCourse={vi.fn()} onSelectCourse={vi.fn()} onOpenCourse={vi.fn()} />
+    );
+  }
+  function stubViewport(wide: boolean) {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: wide, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+    return scrollIntoView;
+  }
+
+  it("scrolls the selected panel into view when a card is newly selected on a narrow screen", () => {
+    const scrollIntoView = stubViewport(false);
+    const { rerender } = renderWithProviders(renderList(false));
+    fireEvent.click(screen.getByRole("button", { name: course.name }));
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    rerender(renderList(true));
+    expect(scrollIntoView).toHaveBeenCalledOnce();
+  });
+
+  it("does not scroll when the selection comes from elsewhere (map) or on the side-by-side desktop layout", () => {
+    const narrow = stubViewport(false);
+    const mapSelect = renderWithProviders(renderList(false));
+    mapSelect.rerender(renderList(true));
+    expect(narrow).not.toHaveBeenCalled();
+    mapSelect.unmount();
+
+    const wide = stubViewport(true);
+    const { rerender } = renderWithProviders(renderList(false));
+    fireEvent.click(screen.getByRole("button", { name: course.name }));
+    rerender(renderList(true));
+    expect(wide).not.toHaveBeenCalled();
+  });
+});
