@@ -80,3 +80,43 @@ it("preserves successful legacy roster reads when another profile fails", async 
   expect(result.has("failed")).toBe(false);
   expect(onReadError).toHaveBeenCalledWith("failed", expect.any(Error));
 });
+
+it.each(["functions/not-found", "functions/unimplemented"])("skips Firestore when the batch fails with %s after approval is revoked", async code => {
+  const { setCallableImplementation } = await import("../__tests__/mocks/firebase");
+  const database = {} as Firestore;
+  let approved = true;
+  const services = { firestore: database, functions: {}, auth: { currentUser: { uid: "member" } }, isSessionApproved: () => approved, ensureAppCheckReady: vi.fn() } as unknown as import("../contexts/FirebaseServicesContext").FirebaseServices;
+  vi.mocked(getDoc).mockClear();
+  setCallableImplementation("getPublicUserProfiles", () => {
+    approved = false;
+    throw Object.assign(new Error("batch missing"), { code });
+  });
+
+  await expect(getPublicUserProfiles(["a"], database, services)).rejects.toThrow("account_changed");
+  expect(getDoc).not.toHaveBeenCalled();
+});
+
+it("checks approval before using the cached Firestore fallback and after its reads", async () => {
+  const { setCallableImplementation, mockCallableInvocations } = await import("../__tests__/mocks/firebase");
+  const database = {} as Firestore;
+  let approved = true;
+  const services = { firestore: database, functions: {}, auth: { currentUser: { uid: "member" } }, isSessionApproved: () => approved, ensureAppCheckReady: vi.fn() } as unknown as import("../contexts/FirebaseServicesContext").FirebaseServices;
+  const profile = { exists: () => true, id: "a", data: () => ({ nickname: "A" }) } as Awaited<ReturnType<typeof getDoc>>;
+  setCallableImplementation("getPublicUserProfiles", () => {
+    throw Object.assign(new Error("batch missing"), { code: "functions/not-found" });
+  });
+  vi.mocked(getDoc).mockReset().mockResolvedValueOnce(profile);
+  expect((await getPublicUserProfiles(["a"], database, services)).get("a")?.nickname).toBe("A");
+
+  const batchCalls = mockCallableInvocations.length;
+  vi.mocked(getDoc).mockClear();
+  approved = false;
+  await expect(getPublicUserProfiles(["a"], database, services)).rejects.toThrow("account_changed");
+  expect(getDoc).not.toHaveBeenCalled();
+
+  approved = true;
+  vi.mocked(getDoc).mockImplementationOnce(async () => { approved = false; return profile; });
+  await expect(getPublicUserProfiles(["a"], database, services)).rejects.toThrow("account_changed");
+  expect(getDoc).toHaveBeenCalledTimes(1);
+  expect(mockCallableInvocations).toHaveLength(batchCalls);
+});

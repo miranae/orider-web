@@ -42,6 +42,19 @@ it("blocks dispatch after named AppCheck waits across same UID SDK replacement",
   release(); await expect(promise).rejects.toMatchObject({ code: "auth/session-changed" });
   expect(f.invoke).not.toHaveBeenCalled();
 });
+it("uses a new host approval for narrative history even when the SDK user is unchanged", async () => {
+  const services = named();
+  let approved = true;
+  const first = { ...services, isSessionApproved: () => approved };
+  f.invoke.mockResolvedValue({ data: { items: [], selected: null, nextCursor: null } });
+  await loadActivityNarrativeHistory("ride", "ko", undefined, undefined, first);
+  approved = false;
+  await expect(loadActivityNarrativeHistory("ride", "ko", undefined, undefined, first)).rejects.toMatchObject({ code: "auth/session-changed" });
+
+  const next = { ...services, isSessionApproved: () => true };
+  await loadActivityNarrativeHistory("ride", "ko", undefined, undefined, next);
+  expect(f.invoke).toHaveBeenCalledTimes(2);
+});
 it("rejects a late named response and only invokes generation when explicitly requested", async () => {
   const s = named();
   f.invoke.mockImplementationOnce(async () => { s.auth.currentUser = { ...s.auth.currentUser! }; return { data: { summary: "old session" } }; });

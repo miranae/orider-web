@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { httpsCallable } from "firebase/functions";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +7,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuth } from "../contexts/AuthContext";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { setDocData, simulateLogin, simulateLogout, simulateTokenChange } from "../__tests__/mocks/firebase";
+import { resolveMyGroupSummaries } from "../services/groupSummaries";
 import type { EmbeddedBridge, HostBridgeEnvelope, WebMessageType } from "./bridge";
+import { ensureEmbeddedAppCheckReady } from "./embeddedFirebase";
 
 const mocks = vi.hoisted(() => {
   const state = { currentUser: { uid: "owner-1" } as { uid: string; isAnonymous?: boolean } | null };
@@ -288,6 +291,29 @@ describe("app tab hub embeds", () => {
     expect(newServices).not.toBe(oldServices);
     expect(newServices.isSessionApproved(null)).toBe(true);
     expect(oldServices.isSessionApproved(null)).toBe(false);
+  });
+
+  it("does not request club summaries when approval is revoked during App Check preparation", async () => {
+    const bridge = createFakeBridge();
+    renderHub(bridge, "clubs");
+    await authorize(bridge, { expectedUid: "owner-1", contractVersion: 1 });
+    act(() => bridge.emit(message("host.sessionAccepted", accepted)));
+    await screen.findByTestId("clubs-surface");
+    const services = mocks.captureClubServices.mock.lastCall?.[0];
+    const viewer = services.auth.currentUser;
+
+    let finishAppCheck!: () => void;
+    const appCheck = new Promise<void>(resolve => { finishAppCheck = resolve; });
+    vi.mocked(ensureEmbeddedAppCheckReady).mockReturnValueOnce(appCheck);
+    vi.mocked(httpsCallable).mockClear();
+    const request = resolveMyGroupSummaries(services, ["club-1"]);
+    const rejected = expect(request).rejects.toThrow("account_changed");
+
+    act(() => bridge.emit(message("host.sessionRejected", { reason: "expired" })));
+    expect(services.auth.currentUser).toBe(viewer);
+    finishAppCheck();
+    await rejected;
+    expect(httpsCallable).not.toHaveBeenCalledWith(services.functions, "resolveMyGroupSummaries");
   });
 
   it.each(["about", "community-guidelines"] as const)("%s 안내는 로그인 인계 없이 열 수 있다", async kind => {
