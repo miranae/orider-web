@@ -168,7 +168,8 @@ export function logClientError(
     let backupStatus: number | undefined;
     let dispatched = false;
     try {
-      if (services?.isSessionApproved || config.useEmulators !== true) {
+      // 토큰 읽기를 주입하지 않은 services 는 SDK callable 로 보낸다.
+      if (services?.isSessionApproved || (config.useEmulators !== true && (!services || services.getAppCheckToken))) {
         // SDK callable은 전송 직전에 토큰을 다시 읽고 실패하면 헤더를 생략한다. 확인한 토큰을 그대로 전송한다.
         const endpoint = approvedCallableEndpoint(config, endpointScope, config.firebaseFunctionsRegion || "us-central1", "logClientError");
         if (!endpoint) throw new Error("embedded-error-backup-endpoint-unavailable");
