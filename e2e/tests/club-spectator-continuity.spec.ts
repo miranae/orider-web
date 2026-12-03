@@ -3,8 +3,9 @@ test('find a friend once, return, and switch cameras without losing them', async
   await page.route('https://api.mapbox.com/styles/**', route => route.fulfill({json: {version: 8, sources: {}, layers: [{id: 'background', type: 'background', paint: {'background-color': '#e6f0ea'}}]}}));
   await page.goto('/e2e/fixtures/club-spectator.html');
   const friend = page.getByRole('button', {name: '나래', exact: true});
-  await friend.click();
   await page.getByRole('button', {name: '나래 팔로우', exact: true}).click();
+  await expect(friend).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.mapboxgl-popup')).toContainText('나래');
   await page.getByRole('button', {name: /팔로우만 보기/}).click();
   await page.getByRole('textbox').fill('나래');
   await page.reload();

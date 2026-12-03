@@ -58,6 +58,22 @@ it("출발 전에 고른 친구의 위치가 들어오면 재선택 없이 지�
   expect(screen.getByRole("button", {name: "나래", exact: true})).toHaveAttribute("aria-pressed", "true");
 });
 
+it("목록의 팔로우는 친구를 지도에서 바로 선택하고 위치가 없으면 기다림을 알린다", () => {
+  const fixture = spectatorFixture(100000);
+  const view = renderWithProviders(<MeetingSpectatorView snapshot={fixture} now={100000} receivedAt={100000} en={false} />);
+  fireEvent.click(screen.getByRole("button", {name: "나래 팔로우"}));
+  expect(screen.getByRole("button", {name: "나래 팔로우"})).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", {name: "지도 선택 rider-two"})).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", {name: "새벽 팔로우"}));
+  expect(screen.getByRole("status")).toHaveTextContent("선택한 참가자의 위치를 기다리고 있어요.");
+
+  const latest = {...fixture, locations: [...fixture.locations, {...fixture.locations[0], uid: "rider-four", displayName: "새벽"}]};
+  view.rerender(<MeetingSpectatorView snapshot={latest} now={100000} receivedAt={100000} en={false} />);
+  expect(screen.getByRole("button", {name: "지도 선택 rider-four"})).toBeInTheDocument();
+  expect(screen.queryByText("선택한 참가자의 위치를 기다리고 있어요.")).not.toBeInTheDocument();
+});
+
 it("지도 오류를 주입된 서비스 객체와 함께 logClientError로 기록한다", async () => {
   const { logClientError } = await import("../../services/errorLogger");
   renderWithProviders(<MeetingSpectatorView snapshot={spectatorFixture(100000)} now={100000} receivedAt={100000} en={false} />);

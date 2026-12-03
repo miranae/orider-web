@@ -53,6 +53,7 @@ const LANE_STYLE: Record<WaypointLane, { color: string; emoji: string }> = {
 
 interface EventMapProps {
   followSelected?: boolean;
+  selectedFocusRequest?: number;
   /** Closing a popup keeps the watched rider and camera selected. */
   preserveSelectionOnPopupClose?: boolean;
   locations: LocationData[];
@@ -138,8 +139,10 @@ function FlyToSelected({
   locations,
   selectedUid,
   followSelected,
+  selectedFocusRequest,
 }: {
   followSelected: boolean;
+  selectedFocusRequest: number;
   locations: LocationData[];
   selectedUid: string | null;
 }) {
@@ -150,13 +153,13 @@ function FlyToSelected({
     if (!selectedUid) { previousTarget.current = null; return; }
     if (!map) return;
     const loc = locations.find((l) => l.uid === selectedUid);
-    const target = loc ? (followSelected ? `${selectedUid}/${loc.lat}/${loc.lng}` : selectedUid) : null;
+    const target = loc ? (followSelected ? `${selectedUid}/${loc.lat}/${loc.lng}/${selectedFocusRequest}` : selectedUid) : null;
     if (target === previousTarget.current) return;
     if (loc) {
       map.flyTo({ center: [loc.lng, loc.lat], zoom: 14, duration: 800 });
     }
     previousTarget.current = target;
-  }, [map, selectedUid, locations, followSelected]);
+  }, [map, selectedUid, locations, followSelected, selectedFocusRequest]);
 
   return null;
 }
@@ -273,6 +276,7 @@ export default function EventMap({
   waypoints = [],
   fitToCourse = true,
   followSelected = false,
+  selectedFocusRequest = 0,
   preserveSelectionOnPopupClose = false,
   onWorldViewport,
   pendingFinish = false,
@@ -594,7 +598,7 @@ export default function EventMap({
         </Popup>
       )}
 
-      <FlyToSelected locations={locations} selectedUid={selectedUid} followSelected={followSelected} />
+      <FlyToSelected locations={locations} selectedUid={selectedUid} followSelected={followSelected} selectedFocusRequest={selectedFocusRequest} />
     </Map>
   );
 }

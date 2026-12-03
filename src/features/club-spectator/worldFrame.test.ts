@@ -22,7 +22,7 @@ describe("월드 관전 프레임 반영", () => {
   });
   it("오래된 표본·명단 밖 계정·다른 이벤트·미래 시각은 무시한다", () => {
     const base = spectatorFixture(now);
-    expect(applyWorldFrame(base, frame([{uid: "rider-one", capturedAt: now - 5000}, {uid: "stranger"}, {uid: "rider-two", capturedAt: now + 5000}]), now)).toBe(base);
+    expect(applyWorldFrame(base, frame([{uid: "rider-one", capturedAt: now - 5000}, {uid: "stranger"}, {uid: "rider-two", capturedAt: now + 5000}]))).toBe(base);
     expect(applyWorldFrame(base, {...frame([{uid: "rider-one"}]), eventId: "other"}, now)).toBe(base);
   });
   it("명단에 있고 위치가 없던 참가자를 추가하며 정지·수신 지연 상태를 옮긴다", () => {
@@ -79,25 +79,25 @@ describe("월드 서버 진행·격차 (g1-web#4005)", () => {
   });
   it("커버는 명단의 주행 참가자가 1명 이상이고 이벤트 ID가 일치하면 성립한다", () => {
     const base = spectatorFixture(now);
-    expect(worldFrameCoversRiders(base, frame([{uid: "rider-one"}]), now)).toBe(true);
+    expect(worldFrameCoversRiders(base, frame([{uid: "rider-one"}]))).toBe(true);
     // 주행 중 참가자 마커가 프레임에 1개 이상 있어야 커버로 판정한다(마커 없으면 콜러블로 따라잡는다).
-    expect(worldFrameCoversRiders(base, frame([], 0), now)).toBe(false);
-    expect(worldFrameCoversRiders(base, frame([], 9), now)).toBe(false);
+    expect(worldFrameCoversRiders(base, frame([], 0))).toBe(false);
+    expect(worldFrameCoversRiders(base, frame([], 9))).toBe(false);
     // 마커 신선도·서버 진행 필드 유무는 커버 판정에 영향 없다.
-    expect(worldFrameCoversRiders(base, frame([{uid: "rider-two", capturedAt: now - 10000}]), now)).toBe(true);
-    expect(worldFrameCoversRiders(base, frame([{uid: "rider-two"}]), now)).toBe(true);
+    expect(worldFrameCoversRiders(base, frame([{uid: "rider-two", capturedAt: now - 10000}]))).toBe(true);
+    expect(worldFrameCoversRiders(base, frame([{uid: "rider-two"}]))).toBe(true);
     // 주행이 아닌 참가자(rider-four: REGISTERED)는 기여하지도 막지도 않는다.
     const finished = {...base, participants: base.participants!.map(p => p.uid === "rider-three" ? {...p, status: "FINISHED"} : p)};
-    expect(worldFrameCoversRiders(finished, frame([{uid: "rider-one"}]), now)).toBe(true);
+    expect(worldFrameCoversRiders(finished, frame([{uid: "rider-one"}]))).toBe(true);
     // 주행 0명·명단 없음·스냅숏 없음은 미커버.
     const nobody = {...base, participants: base.participants!.map(p => ({...p, status: "FINISHED"}))};
-    expect(worldFrameCoversRiders(nobody, frame([{uid: "rider-one"}]), now)).toBe(false);
-    expect(worldFrameCoversRiders({...base, participants: undefined}, frame([{uid: "rider-one"}]), now)).toBe(false);
-    expect(worldFrameCoversRiders(null, frame([{uid: "rider-one"}]), now)).toBe(false);
+    expect(worldFrameCoversRiders(nobody, frame([{uid: "rider-one"}]))).toBe(false);
+    expect(worldFrameCoversRiders({...base, participants: undefined}, frame([{uid: "rider-one"}]))).toBe(false);
+    expect(worldFrameCoversRiders(null, frame([{uid: "rider-one"}]))).toBe(false);
     // 이벤트 ID가 다르면 미커버.
-    expect(worldFrameCoversRiders(base, {...frame([{uid: "rider-one"}]), eventId: "other"}, now)).toBe(false);
+    expect(worldFrameCoversRiders(base, {...frame([{uid: "rider-one"}]), eventId: "other"})).toBe(false);
     // 코스 없는 야외 모임도 주행자 마커가 있으면 커버한다(#4215).
-    expect(worldFrameCoversRiders({...base, course: null, locations: []}, frame([{uid: "rider-one"}]), now)).toBe(true);
+    expect(worldFrameCoversRiders({...base, course: null, locations: []}, frame([{uid: "rider-one"}]))).toBe(true);
   });
   it("코스 없는 야외 모임은 위치를 표시하고 진행·격차는 비워 둔다 (#4215)", () => {
     const base = {...spectatorFixture(now), course: null, locations: []};
@@ -107,16 +107,10 @@ describe("월드 서버 진행·격차 (g1-web#4005)", () => {
       progressM: null, gapToLeaderM: null, status: "RIDING"})]);
     expect(liveRiders(next, now).map(r => r.uid)).toEqual(["rider-one"]);
   });
-  it("선택 대상이 있으면 선택 기준이 확인된 현재 선택 프레임일 때만 커버한다", () => {
+  it("구독이 다른 참가자를 선택 중이어도 위치는 커버한다", () => {
     const base = {...spectatorFixture(now), selectedUid: "rider-one"};
-    expect(worldFrameCoversRiders(base, {...frame([{uid: "rider-one"}]), track: "rider-one"}, now, "rider-one")).toBe(true);
-    expect(worldFrameCoversRiders(base, {...frame([{uid: "rider-one"}]), track: null, trackUnknown: true}, now, "rider-one")).toBe(false);
-    expect(worldFrameCoversRiders(base, {...frame([{uid: "rider-one"}]), track: "rider-two"}, now, "rider-one")).toBe(false);
-    expect(worldFrameCoversRiders(base, frame([{uid: "rider-one"}]), now, "rider-one")).toBe(false);
-    // 화면 데이터가 아직 이전 선택이면(콜러블 대기) 미커버.
-    expect(worldFrameCoversRiders(base, {...frame([{uid: "rider-one"}]), track: "rider-two"}, now, "rider-two")).toBe(false);
-    // 선택이 없으면 선택 기준을 요구하지 않는다.
-    expect(worldFrameCoversRiders(spectatorFixture(now), {...frame([{uid: "rider-one"}]), track: null, trackUnknown: true}, now, null)).toBe(true);
+    expect(worldFrameCoversRiders(base, {...frame([{uid: "rider-one"}]), track: null, trackUnknown: true})).toBe(true);
+    expect(worldFrameCoversRiders(base, {...frame([{uid: "rider-one"}]), track: "rider-two"})).toBe(true);
   });
   it("월드로 전환하면 콜러블 진행·격차를 지우고 월드 값만 채운다", () => {
     const base = spectatorFixture(now);
