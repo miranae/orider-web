@@ -1,3 +1,4 @@
+import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import CoachDetailSection from "../../features/fitness/components/CoachDetailSection";
 import PlanRecordEvidence, { type PlanRecordEntry } from "../../features/training/plan/PlanRecordEvidence";
 import { isSportUiEnabled } from "../../config/sportFeatures";
@@ -79,13 +80,15 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
   const DAY_NAMES = (t("mobileLog.dayNames", { returnObjects: true }) as string[]) ?? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const [importParams, setImportParams] = useSearchParams();
   const location = useLocation();
+  const embedded = useEmbeddedMode();
+  const embeddedCoach = embedded && /\/embed\/(fitness|plan)\/?$/.test(location.pathname);
   const searchId = useId();
   // 기본은 목록(최근 활동). 달력은 view=calendar 로 연다. 옛 view=activities 링크도 목록이다.
   const tab = importParams.get("view") === "calendar" ? "month" : "activity";
   const setTab = (nextTab: "month" | "activity") => {
     const next = new URLSearchParams(importParams);
     if (nextTab === "month") next.set("view", "calendar"); else next.delete("view");
-    setImportParams(next, { preventScrollReset: true });
+    setImportParams(next, { replace: embedded || undefined, preventScrollReset: true });
   };
   const [importOpen, setImportOpen] = useState(importParams.get("import") === "1");
   useEffect(() => { if (importParams.get("import") === "1") setImportOpen(true); }, [importParams]);
@@ -111,7 +114,7 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
     const next = new URLSearchParams(importParams);
     next.set(day ? "dayPage" : listPageParam, String(page));
     if (!day) next.set("pageMonth", monthScope);
-    setImportParams(next, { replace: day, state: location.state, preventScrollReset: true });
+    setImportParams(next, { replace: day || embedded, state: location.state, preventScrollReset: true });
   };
   const requestedDay = importParams.get("day");
   const requestedDayTime = requestedDay ? Date.parse(`${requestedDay}T00:00:00Z`) : NaN;
@@ -302,8 +305,12 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
                   <button key={i} type="button" data-testid={hasPlan && dayActs.length === 0 ? "P1-2-2" : "P1-2-1"} className="mobile-log__calendar-day" disabled={dayActs.length === 0 && !hasPlan}
                     aria-label={dayActs.length > 0 ? t("mobileLog.dayActivitiesTitle", { month: date.getUTCMonth() + 1, day: date.getUTCDate(), count: dayActs.length }) : undefined}
                     onClick={() => {
-                      if (hasPlan && !plansByDate[key]?.length) navigate(`/coach/plan?sport=${plannedSports[key] ?? "bike"}&date=${key}`);
-                      else if (hasPlan || dayActs.length > 1) openDay(key);
+                      const planCount = plansByDate[key]?.length ?? 0;
+                      if (hasPlan && (planCount === 0 || (embeddedCoach && dayActs.length === 0 && planCount === 1))) {
+                        const plan = `/coach/plan?sport=${plannedSports[key] ?? "bike"}&date=${key}`;
+                        if (embeddedCoach) navigate(plan, { state: { embeddedCoachBack: "records", embeddedRecordsSearch: location.search } });
+                        else navigate(plan);
+                      } else if (hasPlan || dayActs.length > 1) openDay(key);
                       else if (dayActs.length === 1) navigate(`/activity/${dayActs[0]!.id}`);
                     }}
                     style={{

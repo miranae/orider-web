@@ -16,7 +16,7 @@ function selectionMessage(
 }
 
 describe("parseSurfaceSelectionMessage", () => {
-  it.each(["fitness", "plan", null] as const)("accepts strict surface selection %s", (surface) => {
+  it.each(["fitness", "plan", "clubs", "explore", null] as const)("accepts strict surface selection %s", (surface) => {
     expect(parseSurfaceSelectionMessage(selectionMessage({ surface }, "selection-1"))).toEqual({
       surface,
       requestId: "selection-1",

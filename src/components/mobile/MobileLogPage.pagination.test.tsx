@@ -1,14 +1,15 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Route, Routes, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { describe, it, expect, vi } from "vitest";
 import type { Activity } from "@shared/types";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
+import { EmbeddedNavigationContext } from "../../embedded/EmbeddedNavigationContext";
 import MobileLogPage from "./MobileLogPage";
 vi.mock("./ImportActivityModal", () => ({ default: () => null }));
 // 1000건 렌더 + 페이지 이동이라 단독 1초 안팎이지만, 머지 게이트가 수천 개 테스트와 같이 돌 때 기본 5초를 넘긴다.
 vi.setConfig({ testTimeout: 60_000 });
 const records = (count: number): Activity[] => Array.from({ length: count }, (_, i) => ({ id: `record-${i}`, type: "Ride", description: `Ride record-${i}`, startTime: Date.parse("2026-09-03T09:00:00+09:00") + i * 1000, summary: { distance: 10000, ridingTimeMillis: 500 } }) as Activity);
-function Probe() { const loc = useLocation(); const nav = useNavigate(); return <><output data-testid="url">{loc.pathname}{loc.search}</output><button onClick={() => nav(-1)}>Browser Back</button><button onClick={() => nav(1)}>Browser Forward</button></>; }
+function Probe() { const loc = useLocation(); const nav = useNavigate(); const action = useNavigationType(); return <><output data-testid="history-action">{action}</output><output data-testid="url">{loc.pathname}{loc.search}</output><button onClick={() => nav(-1)}>Browser Back</button><button onClick={() => nav(1)}>Browser Forward</button></>; }
 function App({ activities, loading = false, onChangeMonth = vi.fn() }: { activities: Activity[]; loading?: boolean; onChangeMonth?: (delta: number) => void }) { return <><Probe /><Routes><Route path="/ko/athlete/me/activities" element={<MobileLogPage activities={activities} loading={loading} year={2026} month={8} onChangeMonth={onChangeMonth} />} /><Route path="/ko/activity/:id" element={<h1>Activity details</h1>} /></Routes></>; }
 const base = "/ko/athlete/me/activities?sport=bike&date=2026-09-03&view=activities";
 const rows = () => screen.queryAllByRole("button", { name: /Ride record-/ });
@@ -116,15 +117,21 @@ it("does not apply another month's page index to the selected month", () => {
 });
 
  it("keeps the embedded records route across list paging, search and sport changes", () => {
-   renderWithProviders(<><Probe /><MobileLogPage activities={records(41)} loading={false} year={2026} month={8} onChangeMonth={vi.fn()} /></>, { route: "/ko/embed/fitness?page=records&sport=bike&view=activities" });
+   renderWithProviders(<EmbeddedNavigationContext.Provider value={() => {}}><Probe /><MobileLogPage activities={records(41)} loading={false} year={2026} month={8} onChangeMonth={vi.fn()} /></EmbeddedNavigationContext.Provider>, { route: "/ko/embed/fitness?page=records&sport=bike&view=activities" });
    fireEvent.click(screen.getByRole("button", { name: "다음 기록" }));
    expect(screen.getByTestId("url")).toHaveTextContent("page=records");
    expect(screen.getByTestId("url")).toHaveTextContent("recordPage=2");
+   expect(screen.getByTestId("history-action")).toHaveTextContent("REPLACE");
    expect(screen.getByRole("navigation", { name: "활동 기록 페이지" })).toHaveTextContent("21–40");
    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "record-40" } });
    expect(rows()).toHaveLength(1);
    expect(screen.getByTestId("url")).toHaveTextContent("page=records");
    expect(screen.getByTestId("url")).not.toHaveTextContent("recordPage");
+   expect(screen.getByTestId("history-action")).toHaveTextContent("REPLACE");
    fireEvent.click(screen.getByRole("button", { name: "전체" }));
    expect(screen.getByTestId("url")).toHaveTextContent("page=records");
+   expect(screen.getByTestId("history-action")).toHaveTextContent("REPLACE");
+   fireEvent.click(screen.getByRole("tab", { name: "달력" }));
+   expect(screen.getByTestId("url")).toHaveTextContent("view=calendar");
+   expect(screen.getByTestId("history-action")).toHaveTextContent("REPLACE");
  });

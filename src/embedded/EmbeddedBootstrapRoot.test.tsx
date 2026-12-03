@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { useEffect } from "react";
-import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
+import { BrowserRouter, MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { simulateTokenChange } from "../__tests__/mocks/firebase";
 import i18n from "../i18n";
@@ -142,7 +142,10 @@ vi.mock("./surfaces/FitnessSurface", () => {
         mocks.surfaceLifecycle("fitness", "mount");
         return () => mocks.surfaceLifecycle("fitness", "unmount");
       }, []);
-      return <div data-testid="fitness-surface" data-active={String(active)} />;
+      return <div data-testid="fitness-surface" data-active={String(active)}>
+        <a href="#condition-load">Condition load shortcut</a>
+        <section id="condition-load" data-testid="condition-load" />
+      </div>;
     },
   };
 });
@@ -168,6 +171,7 @@ vi.mock("./surfaces/PlanSurface", () => {
   };
 });
 
+import { startEmbeddedNavigationHistory } from "./navigationDepth";
 import EmbeddedBootstrapRoot, { type EmbeddedSurfaceKind } from "./EmbeddedBootstrapRoot";
 
 interface FakeBridge extends EmbeddedBridge {
@@ -449,6 +453,8 @@ describe("EmbeddedBootstrapRoot session gate", () => {
         contractVersion: 1,
         capabilities: [
           "host.surfaceSelected",
+          "hub-surface-selection-v1",
+          "embedded-nav-depth-v1",
           "surface-selection-request-id-v1",
           "run-start-scheduled-v1",
           "host.courseRide.v1",
@@ -518,6 +524,92 @@ describe("EmbeddedBootstrapRoot session gate", () => {
     expect(mocks.consumeHandoff).toHaveBeenCalledTimes(handoffs);
   });
 
+  it("waits for condition readiness after retapping from a previously ready plan", async () => {
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const bridge = createFakeBridge();
+    renderBootstrap(bridge, "/ko/embed/fitness", "fitness");
+    await act(async () => bridge.emit(hostMessage("host.authorize", { expectedUid: "owner-1", contractVersion: 1 })));
+    act(() => bridge.emit(hostMessage("host.sessionAccepted", acceptedPayload())));
+    await screen.findByTestId("fitness-surface");
+    act(() => bridge.emit(hostMessage("host.surfaceSelected", { surface: "fitness" }, "opened")));
+    fireEvent.click(screen.getByRole("tab", { name: /계획\/기록|Plan \/ records/ }));
+    await screen.findByTestId("plan-surface");
+    act(() => mocks.surfaceReadyCallbacks.plan?.("fresh", true));
+    act(() => bridge.emit(hostMessage("host.surfaceSelected", { surface: "fitness" }, "retap")));
+    await screen.findByTestId("fitness-surface");
+    expect(bridge.sent.some(item => item.type === "surface.ready" && item.requestId === "retap")).toBe(false);
+    act(() => mocks.surfaceReadyCallbacks.fitness?.("fresh", true));
+    expect(bridge.sent.some(item => item.type === "surface.ready" && item.requestId === "retap")).toBe(true);
+  });
+
+  it("TC-1-11 / TC-1-27: coach replaces three tabs and reports push, back and new-document depth", async () => {
+    const path = "/ko/embed/fitness";
+    window.history.replaceState({ idx: 8 }, "", `${path}?page=condition&decisionId=linked`);
+    startEmbeddedNavigationHistory(window.history);
+    const bridge = createFakeBridge();
+    const depths = () => bridge.sent.filter(item => item.type === "navigation.depth").map(item => item.payload);
+    function Detail() {
+      const navigate = useNavigate();
+      return <button onClick={() => navigate("?page=analysis&detail=decision")}>Open detail</button>;
+    }
+    const tree = (currentBridge: FakeBridge) => <BrowserRouter><Detail /><Routes>
+      <Route path={path} element={<EmbeddedBootstrapRoot bridgeFactory={() => currentBridge} surfaceKind="fitness" />} />
+    </Routes></BrowserRouter>;
+    const accept = async (currentBridge: FakeBridge) => {
+      await act(async () => currentBridge.emit(hostMessage("host.authorize", { expectedUid: "owner-1", contractVersion: 1 })));
+      act(() => currentBridge.emit(hostMessage("host.sessionAccepted", acceptedPayload())));
+    };
+
+    const view = render(tree(bridge));
+    expect(depths()).toEqual([]);
+    await accept(bridge);
+    act(() => bridge.emit(hostMessage("host.surfaceSelected", { surface: "fitness" }, "initial-selection")));
+    expect(window.location.search).toBe("?page=condition&decisionId=linked");
+    expect(depths()).toEqual([{ depth: 0 }]);
+    const initialLength = window.history.length;
+    const scroll = vi.fn();
+    const load = await screen.findByTestId("condition-load");
+    Object.defineProperty(load, "scrollIntoView", { value: scroll });
+    fireEvent.click(screen.getByRole("link", { name: "Condition load shortcut" }));
+    expect(scroll).toHaveBeenCalledOnce();
+    expect(window.history.length).toBe(initialLength);
+    expect(window.history.state.idx).toBe(0);
+    expect(window.location.hash).toBe("#condition-load");
+    for (const name of [/계획\/기록|Plan \/ records/, /목표|Goals/, /분석|Analysis/]) {
+      fireEvent.click(await screen.findByRole("tab", { name }));
+      expect(window.history.length).toBe(initialLength);
+      expect(window.history.state.idx).toBe(0);
+    }
+    expect(depths()).toEqual(Array.from({ length: 5 }, () => ({ depth: 0 })));
+    fireEvent.click(screen.getByText("Open detail"));
+    expect(depths().at(-1)).toEqual({ depth: 1 });
+    expect(window.history.length).toBe(initialLength + 1);
+    act(() => window.history.back());
+    await waitFor(() => expect(depths().at(-1)).toEqual({ depth: 0 }));
+    expect(window.location.search).toBe("?page=analysis");
+    act(() => window.history.forward());
+    await waitFor(() => expect(depths().at(-1)).toEqual({ depth: 1 }));
+    const scrollTop = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    act(() => bridge.emit(hostMessage("host.surfaceSelected", { surface: "fitness" }, "retap-from-detail")));
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(window.history.state.idx).toBe(0);
+    expect(scrollTop).toHaveBeenLastCalledWith(0, 0);
+    expect(depths().at(-1)).toEqual({ depth: 0 });
+    fireEvent.click(screen.getByText("Open detail"));
+    expect(depths().at(-1)).toEqual({ depth: 1 });
+
+    view.unmount();
+    startEmbeddedNavigationHistory(window.history);
+    const freshBridge = createFakeBridge();
+    const fresh = render(tree(freshBridge));
+    await accept(freshBridge);
+    expect(freshBridge.sent.filter(item => item.type === "navigation.depth")).toEqual([
+      { type: "navigation.depth", payload: { depth: 0 }, requestId: undefined },
+    ]);
+    fresh.unmount();
+    window.history.replaceState(null, "", "/");
+  });
+
   it("코치 하위 페이지·종목별 스크롤 위치를 따로 기억해 탭을 떠났다 돌아오면 보던 화면의 위치로 되돌린다", async () => {
     const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     const scrollY = (y: number) => {
@@ -542,6 +634,10 @@ describe("EmbeddedBootstrapRoot session gate", () => {
     // 컨디션으로 돌아가면 컨디션(통합)에서 보던 위치로 옮긴다.
     fireEvent.click(screen.getByRole("tab", { name: /^(컨디션|Condition|coachPages.condition)$/ }));
     await waitFor(() => expect(scrollTo).toHaveBeenLastCalledWith(0, 700));
+    fireEvent.click(screen.getByRole("tab", { name: /^(분석|Analysis|coachPages.analysis)$/ }));
+    act(() => bridge.emit(hostMessage("host.surfaceSelected", { surface: "fitness" }, "same-tab")));
+    expect(screen.getByRole("tab", { name: /^(컨디션|Condition|coachPages.condition)$/ })).toHaveAttribute("aria-selected", "true");
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
   });
 
   it.each([

@@ -53,7 +53,7 @@ export default function ExploreSurface(props: HubSurfaceProps) {
     }
   }, [params, setParams, legacy, requested, rawHubPage]);
   const select = (page: EmbeddedExplorePage) => {
-    setParams(new URLSearchParams({ hubPage: page }));
+    setParams(new URLSearchParams({ hubPage: page }), { replace: true });
   };
   return (
     <HubSurfaceFrame {...props} title={t("nav.explore")} testId="embedded-explore" className="orider-embedded-explore"

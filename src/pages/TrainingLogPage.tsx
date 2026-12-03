@@ -1,3 +1,4 @@
+import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
 import PlanPeriodReturn from "../features/training/plan/PlanPeriodReturn";
 import { LocalizedLink } from "../components/LocalizedLink";
 import { presentPlanRecord } from "../features/training/plan/planRecordPresentation";
@@ -133,12 +134,13 @@ type PlanGhost = PlanRecordEntry;
 export function LogDayCell({ activities, plans, isToday, isCurrentMonth, dayNum, dateKey, todayKey, ftp }: LogDayCellProps) {
   const navigate = useNavigate();
   const { t } = useTranslation("training");
+  const embedded = useEmbeddedMode();
   const [calendarParams, setCalendarParams] = useSearchParams();
   const expanded = calendarParams.get("calendarDay") === dateKey;
   const setDayPage = (page: number) => {
     const next = new URLSearchParams(calendarParams);
     next.set("calendarDay", dateKey); next.set("calendarPage", String(page));
-    setCalendarParams(next, { preventScrollReset: true });
+    setCalendarParams(next, { replace: embedded || undefined, preventScrollReset: true });
   };
   const toggleExpanded = () => {
     const next = new URLSearchParams(calendarParams);
@@ -409,6 +411,7 @@ export default function TrainingLogPage({ recordsOnly = false }: { recordsOnly?:
   const { t: tCommon } = useTranslation("common");
   const { user, profile } = useAuth();
   const ftp = profile?.ftp ?? undefined;
+  const embedded = useEmbeddedMode();
   const [importParams, setImportParams] = useSearchParams();
   const requestedSport = importParams.get("sport");
   const today = planCalendarDate(Date.now());
@@ -642,7 +645,7 @@ export default function TrainingLogPage({ recordsOnly = false }: { recordsOnly?:
     next.delete("detail");
     next.set("date", dateToKey(new Date(Date.UTC(year, month, day))));
     setSelectedMonth({ year, month });
-    setImportParams(next);
+    setImportParams(next, embedded ? { replace: true } : undefined);
   };
   const shiftMonth = (delta: number) => {
     const next = new Date(Date.UTC(selectedMonth.year, selectedMonth.month + delta, 1));

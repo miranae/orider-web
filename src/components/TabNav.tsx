@@ -95,11 +95,12 @@ interface RouteTab {
 
 interface RouteTabNavProps {
   revealActive?: boolean;
+  replace?: boolean;
   tabs: RouteTab[];
   state?: NavLinkProps["state"];
 }
 
-export function RouteTabNav({ tabs, state, revealActive = true }: RouteTabNavProps) {
+export function RouteTabNav({ tabs, state, revealActive = true, replace }: RouteTabNavProps) {
   const { lang } = useParams();
   const { pathname, search } = useLocation();
   const embeddedPage = embeddedCoachPage(new URLSearchParams(search).get("page")) ?? (pathname.endsWith("/plan") ? "plan" : "condition");
@@ -178,13 +179,13 @@ export function RouteTabNav({ tabs, state, revealActive = true }: RouteTabNavPro
         const style = (active: boolean) => active ? { borderColor: "var(--lime)", color: "var(--lime)" } : { color: "var(--ink-2)" };
         if (embeddedTo) {
           const active = new URL(embeddedTo, "https://embedded.invalid").searchParams.get("page") === embeddedPage;
-          return <Link key={tab.to} data-testid={tab.specId} to={embeddedTo} state={state} aria-current={active ? "page" : undefined} className={className(active)} style={style(active)}>{tab.label}</Link>;
+          return <Link key={tab.to} data-testid={tab.specId} to={embeddedTo} replace state={state} aria-current={active ? "page" : undefined} className={className(active)} style={style(active)}>{tab.label}</Link>;
         }
         // NavLink는 자체 목적지 일치 여부로 aria-current를 결정하므로 별칭은 실제 Link로 표현한다.
         return aliasActive ? (
-          <Link key={tab.to} data-testid={tab.specId} to={localizeTo(tab.to, lang)} state={state} aria-current="page" className={className(true)} style={style(true)}>{tab.label}</Link>
+          <Link key={tab.to} data-testid={tab.specId} to={localizeTo(tab.to, lang)} replace={replace} state={state} aria-current="page" className={className(true)} style={style(true)}>{tab.label}</Link>
         ) : (
-          <NavLink key={tab.to} data-testid={tab.specId} to={localizeTo(tab.to, lang)} end={tab.end} state={state} className={({ isActive }) => className(isActive)} style={({ isActive }) => style(isActive)}>{tab.label}</NavLink>
+          <NavLink key={tab.to} data-testid={tab.specId} to={localizeTo(tab.to, lang)} end={tab.end} replace={replace} state={state} className={({ isActive }) => className(isActive)} style={({ isActive }) => style(isActive)}>{tab.label}</NavLink>
         );
       })}
       </div>
