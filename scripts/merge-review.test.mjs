@@ -47,6 +47,23 @@ test("Codex unavailable uses Claude structured output; Claude nonzero BLOCK is t
   }
 });
 
+test("switching reviewers logs the failed provider, reason and failed batches; success logs nothing", async t => {
+  const f = fixture(t), logs = [];
+  const log = message => logs.push(message);
+  const actual = await reviewWithFallback({ ...f, log, providers: [
+    { name: "claude", run: async () => ({ code: 1, reason: "batch_unavailable", stdout: "", batches: [{ index: 1, state: "PASS" }, { index: 2, state: "unavailable", reason: "timeout" }, { index: 3, state: "skipped", reason: "earlier_block" }] }) },
+    { name: "codex", run: async () => result("PASS") },
+  ] });
+  assert.equal(actual.provider, "codex");
+  assert.deepEqual(logs, ["리뷰어 전환: claude → codex (claude 실패(batch_unavailable) — 배치 2/3 timeout, 3/3 skipped)"]);
+  const quiet = fixture(t), none = [];
+  await reviewWithFallback({ ...quiet, log: message => none.push(message), providers: [{ name: "claude", run: async () => result("PASS") }] });
+  assert.deepEqual(none, []);
+  const both = fixture(t), all = [];
+  await reviewWithFallback({ ...both, log: message => all.push(message), providers: ["claude", "codex"].map(name => ({ name, run: async () => unavailable() })) });
+  assert.deepEqual(all, ["리뷰어 전환: claude → codex (claude 실패(auth_unavailable))", "리뷰어 모두 실패: 마지막 codex 실패(auth_unavailable)"]);
+});
+
 test("a concurrent late PASS cannot overwrite an earlier same-input BLOCK", async t => {
   const f = fixture(t);
   let release;
