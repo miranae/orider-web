@@ -83,6 +83,8 @@ interface RouteMapProps {
   routeParts?: [number, number][][];
   height?: string;
   interactive?: boolean;
+  /** Display the live map without exposing its gestures, markers or controls to input. */
+  readOnly?: boolean;
   /** Render a saved image or local route without creating a Mapbox map. */
   previewOnly?: boolean;
   previewWhileLoading?: boolean;
@@ -381,11 +383,12 @@ function routeFitOptions(bounds: LngLatBoundsLike, padding: number, duration?: n
   return { padding, ...(duration == null ? {} : { duration }), ...(isPoint ? { maxZoom: 15 } : {}) };
 }
 
-function RouteNavigation({ labels, bounds, padding, onFit }: {
+function RouteNavigation({ labels, bounds, padding, onFit, readOnly }: {
   labels: NonNullable<RouteMapProps["navigationLabels"]>;
   bounds: LngLatBoundsLike;
   padding: number;
   onFit: () => void;
+  readOnly: boolean;
 }) {
   const { current: map } = useMap();
   useEffect(() => {
@@ -395,6 +398,7 @@ function RouteNavigation({ labels, bounds, padding, onFit }: {
     observer.observe(map.getContainer());
     return () => observer.disconnect();
   }, [map]);
+  if (readOnly) return null;
   const motion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 250;
   return <MapNavigation aria-label={labels.fitRoute}>
     <MapControlButton iconOnly aria-label={labels.zoomIn} title={labels.zoomIn} onClick={event => map?.zoomIn({ duration: motion() }, { originalEvent: event.nativeEvent })}><Plus size={ICON_SIZE.md} aria-hidden="true" /></MapControlButton>
@@ -407,7 +411,7 @@ function RouteNavigation({ labels, bounds, padding, onFit }: {
   </MapNavigation>;
 }
 
-function RouteCameraControls({ bounds, navigationBounds, autoFitKey, disabled, padding, labels, onFit, autoFit }: {
+function RouteCameraControls({ bounds, navigationBounds, autoFitKey, disabled, padding, labels, onFit, autoFit, readOnly }: {
   bounds: LngLatBoundsLike;
   navigationBounds: LngLatBoundsLike;
   autoFitKey: string;
@@ -416,6 +420,7 @@ function RouteCameraControls({ bounds, navigationBounds, autoFitKey, disabled, p
   labels: RouteMapProps["navigationLabels"];
   onFit: () => void;
   autoFit: boolean;
+  readOnly: boolean;
 }) {
   const { current: map } = useMap();
   const fittedKey = useRef<string | null>(null);
@@ -426,7 +431,7 @@ function RouteCameraControls({ bounds, navigationBounds, autoFitKey, disabled, p
       fittedKey.current = autoFitKey;
     }
   }, [map, bounds, autoFitKey, disabled, padding, autoFit]);
-  return labels ? <RouteNavigation labels={labels} bounds={navigationBounds} padding={padding} onFit={() => {
+  return labels ? <RouteNavigation labels={labels} bounds={navigationBounds} padding={padding} readOnly={readOnly} onFit={() => {
     fittedKey.current = autoFitKey;
     onFit();
   }} /> : null;
@@ -523,6 +528,7 @@ export default function RouteMap({
   routeParts,
   height = "h-48",
   interactive = false,
+  readOnly = false,
   previewOnly = false,
   previewWhileLoading = false,
   rounded = true,
@@ -826,14 +832,14 @@ export default function RouteMap({
   );
 
   if (!mapboxToken || mapFailed || !webglSupported) {
-    return renderFallback(previewOnly);
+    return renderFallback(previewOnly || readOnly);
   }
   const placeholder = loadingPlaceholder ?? (previewWhileLoading && !mapReady ? renderFallback(true) : null);
 
   return (
-    <div className={`${containerClass} relative`}>
+    <div className={`${containerClass} relative`} inert={readOnly}>
       {placeholder && !mapReady && <div data-map-thumbnail-loading className={`absolute inset-0 ${loadingPlaceholder ? "z-10" : "pointer-events-none z-[1]"}`}>{placeholder}</div>}
-      <ErrorBoundary key={mapInstance.current.generation} fallback={() => renderFallback()} onError={error => handleMapError({ error })}>
+      <ErrorBoundary key={mapInstance.current.generation} fallback={() => renderFallback(readOnly)} onError={error => handleMapError({ error })}>
         <Map
           mapboxAccessToken={mapboxToken}
           mapStyle={MAP_STYLE}
@@ -857,11 +863,11 @@ export default function RouteMap({
           onError={handleMapError}
           interactive={interactive}
           cooperativeGestures={interactive}
-          scrollZoom={interactive}
-          dragPan={interactive}
+          scrollZoom={interactive && !readOnly}
+          dragPan={interactive && !readOnly}
           dragRotate={false}
-          doubleClickZoom={interactive}
-          touchZoomRotate={interactive}
+          doubleClickZoom={interactive && !readOnly}
+          touchZoomRotate={interactive && !readOnly}
           attributionControl={false}
           style={{ width: "100%", height: "100%" }}
         >
@@ -989,7 +995,7 @@ export default function RouteMap({
           </Marker>
         ))}
 
-        {selectedPhoto && isRoutePosition(selectedPhoto.location) && (
+        {!readOnly && selectedPhoto && isRoutePosition(selectedPhoto.location) && (
           <Popup
             longitude={selectedPhoto.location[1]}
             latitude={selectedPhoto.location[0]}
@@ -1081,7 +1087,7 @@ export default function RouteMap({
 
         <RouteCameraControls labels={navigationLabels} bounds={bounds} navigationBounds={fullRouteBounds ?? bounds}
           autoFitKey={JSON.stringify(recordedBounds ?? bounds)} disabled={(isRoutePosition(flyToPosition) || (!drawable && isRoutePosition(selectedPoint))) && !cameraIntent.current.full}
-          padding={fitPadding} autoFit={!previewWhileLoading || !detailCameraExplored.current}
+          padding={fitPadding} autoFit={!previewWhileLoading || !detailCameraExplored.current} readOnly={readOnly}
           onFit={() => { cameraIntent.current.full = true; detailCameraExplored.current = false; }} />
         <FlyToSegmentRange rangesFollowDisplayedRoute={!streamFallback} positions={mapRangeSlots} segmentStarts={segmentStarts} range={flyToRange} fullBounds={fullRouteBounds ?? bounds}
           photoPosition={flyToPosition} fullPadding={fitPadding} fullRouteRequested={cameraIntent.current.full}

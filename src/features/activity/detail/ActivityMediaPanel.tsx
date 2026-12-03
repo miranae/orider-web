@@ -121,7 +121,7 @@ export function ActivityMediaPanel({
             latlng={streams?.latlng?.length ? streams.latlng : independentRoute ?? undefined}
             height="activity-detail-route-map"
             interactive
-            previewOnly={!mapExpanded}
+            readOnly={!mapExpanded}
             previewWhileLoading
             showRouteEndpoints
             routeLineWidth={3}
