@@ -4,14 +4,14 @@ import { httpsCallable } from "firebase/functions";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { auth, firestore, functions, initFirebase } from "../services/firebase";
-import { mockCallableInvocations, setCallableResult, setCollectionDocs, setDocData, simulateLogin, simulateLogout } from "../__tests__/mocks/firebase";
+import { setCollectionDocs, setDocData, simulateLogin, simulateLogout } from "../__tests__/mocks/firebase";
 import { createMockProfile } from "../__tests__/fixtures/mockData";
 import type { EmbeddedBridge, HostBridgeEnvelope } from "./bridge";
 import EmbeddedBootstrapRoot from "./EmbeddedBootstrapRoot";
 import { embeddedInternalDestination } from "./hubNavigation";
 
 const isolated = vi.hoisted(() => ({
-  auth: { currentUser: { uid: "owner-1", isAnonymous: false } as { uid: string; isAnonymous: boolean } | null, authStateReady: vi.fn().mockResolvedValue(undefined) },
+  auth: { currentUser: null as { uid: string; isAnonymous: boolean; getIdToken?: () => Promise<string> } | null, authStateReady: vi.fn().mockResolvedValue(undefined) },
   firestore: { instance: "embedded-only" }, functions: { app: { name: "embedded-only", options: { projectId: "embedded-project" } } },
   ordinaryInit: vi.fn(),
 }));
@@ -52,14 +52,16 @@ function mount(path: string) {
 const session = { theme: { mode: "light" }, locale: "ko", safeInsets: { top: 0, bottom: 0 } };
 
 beforeEach(() => {
-  isolated.auth.currentUser = { uid: "owner-1", isAnonymous: false };
+  isolated.auth.currentUser = { uid: "owner-1", isAnonymous: false, getIdToken: async () => "approved-test-user" };
 });
+afterEach(() => vi.unstubAllGlobals());
 
-it("renders the real gear page inside my profile embed with only the isolated Firebase app", async () => {
+it.each(["approved", "revoked"])("uses the isolated Firebase app and dispatches gear deletion only while %s", async approval => {
   simulateLogin({ uid: "owner-1" });
   setDocData("users/owner-1", { ...createMockProfile(), nickname: "owner" });
   setCollectionDocs("users/owner-1/bikeProfiles", [{ id: "road", name: "로드", updatedAt: 200 }, { id: "gravel", name: "그래블", updatedAt: 100 }]);
-  setCallableResult("deleteBikeProfileAndLayout", { status: "tombstoned" });
+  const fetchMock = vi.fn(async (_url: string, _request: RequestInit) => Response.json({ result: { status: "tombstoned" } }));
+  vi.stubGlobal("fetch", fetchMock);
   const { send, emit } = mount("/ko/embed/athlete/owner-1/gear");
   const collectionCalls = vi.mocked(collection).mock.calls.length;
   const docCalls = vi.mocked(doc).mock.calls.length;
@@ -100,10 +102,26 @@ it("renders the real gear page inside my profile embed with only the isolated Fi
   // 쓰기도 임베드 인스턴스로 간다 — 자전거 삭제 callable 은 임베드 전용 Functions 로 부른다.
   const deleteButtons = within(card).getAllByRole("button", { name: "삭제" });
   expect(deleteButtons).toHaveLength(2);
+  let finishToken: ((token: string) => void) | undefined;
+  if (approval === "revoked") {
+    isolated.auth.currentUser!.getIdToken = () => new Promise(resolve => { finishToken = resolve; });
+  }
   fireEvent.click(deleteButtons[1]!);
   fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "확인" }));
-  await waitFor(() => expect(mockCallableInvocations).toContainEqual({ name: "deleteBikeProfileAndLayout", data: expect.objectContaining({ profileId: "gravel" }) }));
-  expect(vi.mocked(httpsCallable)).toHaveBeenCalledWith(isolated.functions, "deleteBikeProfileAndLayout");
+  const deleteRequests = () => fetchMock.mock.calls.filter(([url]) => url.endsWith("/deleteBikeProfileAndLayout"));
+  if (approval === "revoked") {
+    await waitFor(() => expect(finishToken).toBeDefined());
+    await emit("host.sessionRejected", { reason: "expired" });
+    await act(async () => finishToken!("old-test-user"));
+    expect(deleteRequests()).toHaveLength(0);
+    return;
+  }
+  await waitFor(() => expect(deleteRequests()).toHaveLength(1));
+  const [url, request] = deleteRequests()[0]!;
+  expect(url).toContain("embedded-project");
+  expect(request.headers).toEqual(expect.objectContaining({ Authorization: "Bearer approved-test-user", "X-Firebase-AppCheck": "embedded-token" }));
+  expect(JSON.parse(String(request.body))).toEqual({ data: expect.objectContaining({ profileId: "gravel" }) });
+  expect(vi.mocked(httpsCallable)).not.toHaveBeenCalledWith(expect.anything(), "deleteBikeProfileAndLayout");
   expect(vi.mocked(httpsCallable).mock.calls.every(([instance]) => instance === isolated.functions)).toBe(true);
 
   // 앱에는 WebView 뒤로 가기가 없다 — 실제 탭 줄(「장비」 활성)로 임베드 안에서 오간다. 운동일지·친구도 제자리 탭이다(#2076).
