@@ -10,6 +10,7 @@ import EmbeddedBootstrapRoot from "./EmbeddedBootstrapRoot";
 import { readFileSync } from "node:fs";
 import { ThemeProvider } from "../contexts/ThemeContext";
 import { OriderThemeProvider } from "../theme";
+import { track, trackEmbedded } from "../services/analytics";
 
 const isolated = vi.hoisted(() => ({
   auth: { currentUser: { uid: "owner-1", isAnonymous: false } as { uid: string; isAnonymous: boolean } | null, authStateReady: vi.fn().mockResolvedValue(undefined) },
@@ -30,6 +31,10 @@ vi.mock("./embeddedFirebase", () => ({
 }));
 vi.mock("../services/appHandoff", () => ({ consumeAppHandoffCode: vi.fn().mockResolvedValue(undefined) }));
 // 구독자·구독 보기는 구독 기능이 켜진 배포에서만 열린다 — 이 테스트에서는 켠다.
+// 친구 쓰기 분석이 임베드 전용 analytics 로 가는지 본다(일반 웹 큐에 쌓이지 않음).
+vi.mock("../services/analytics", async importOriginal => ({
+  ...await importOriginal<object>(), track: vi.fn(), trackEmbedded: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("../config/activitySubscriptions", () => ({ ACTIVITY_SUBSCRIPTIONS_ENABLED: true, activitySubscriptionsBackendReady: () => true }));
 
 /** 지금 주소(탭·쿼리)를 화면에 남겨 탭 전환이 임베드 URL 에 남는지 본다. */
@@ -201,6 +206,72 @@ it("opens the friends tab with the subscriber view from the URL", async () => {
   expect(tab("친구")).toHaveAttribute("aria-current", "page");
   expect(leftEmbed(send)).toEqual([]);
 }, 30000);
+
+it("writes from the friends tab go through the injected Firebase app and embedded analytics", async () => {
+  setCallableResult("addFriendByCode", { data: { success: true, friendId: "new-friend", friendNickname: "새 친구" } });
+  const { send } = await signIn("/ko/embed/athlete/owner-1/friends");
+  const page = await screen.findByTestId("P3-0", {}, { timeout: 8000 });
+  // 탭 줄이 이미 「친구」라 큰 제목은 숨긴다.
+  expect(within(page).queryByRole("heading", { level: 1 })).toBeNull();
+  const calls = vi.mocked(httpsCallable).mock.calls.length;
+  fireEvent.change(within(page).getByTestId("P3-3-1"), { target: { value: "ORD1234" } });
+  fireEvent.click(within(page).getByRole("button", { name: "추가" }));
+  await waitFor(() => expect(mockCallableInvocations).toContainEqual({ name: "addFriendByCode", data: { friendCode: "ORD1234" } }));
+  const factories = vi.mocked(httpsCallable).mock.calls.slice(calls).filter(([, name]) => name === "addFriendByCode");
+  expect(factories).toHaveLength(1);
+  expect(factories[0]![0]).toBe(isolated.functions);
+  await waitFor(() => expect(trackEmbedded).toHaveBeenCalledWith(isolated.functions.app, "friend_add_by_code", expect.objectContaining({ via: "manual" })));
+  // 분석 이벤트에 내 uid 가 든 경로를 남기지 않는다.
+  expect(JSON.stringify(vi.mocked(trackEmbedded).mock.calls)).not.toContain("owner-1");
+  expect(vi.mocked(track).mock.calls.some(([name]) => String(name).startsWith("friend_"))).toBe(false);
+  expect(auth).toBeUndefined(); expect(firestore).toBeUndefined(); expect(functions).toBeUndefined();
+  expect(leftEmbed(send)).toEqual([]);
+}, 30000);
+
+it("lets only the tab row move the document on a tab switch, even after the 운동일지 sport query changed", async () => {
+  // 문서 스크롤을 흉내 낸다 — 탭 줄 위 표식의 아래 끝(탭 줄 제자리)은 문서 300px.
+  const STICK_AT = 300;
+  let y = 0;
+  const scrollTo = vi.fn((_x: number, next: number) => { y = Math.max(0, next); });
+  vi.spyOn(window, "scrollY", "get").mockImplementation(() => y);
+  vi.spyOn(window, "scrollTo").mockImplementation(scrollTo as unknown as typeof window.scrollTo);
+  const rect = HTMLElement.prototype.getBoundingClientRect;
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    if (!this.classList.contains("athlete-own-tabs__marker")) return rect.call(this);
+    return { top: STICK_AT - 12 - y, bottom: STICK_AT - y, left: 0, right: 0, width: 0, height: 12, x: 0, y: STICK_AT - 12 - y, toJSON: () => ({}) } as DOMRect;
+  });
+  const scrollWindow = (next: number) => act(() => { y = next; window.dispatchEvent(new Event("scroll")); });
+  const frame = () => act(() => new Promise(resolve => requestAnimationFrame(() => resolve(undefined))));
+  try {
+    await signIn("/ko/embed/athlete/owner-1");
+    await screen.findByTestId("P0-0", {}, { timeout: 8000 });
+    // 프로필을 머리 아래까지 내려 읽다가 운동일지로.
+    scrollWindow(1500);
+    fireEvent.click(tab("운동일지"));
+    await screen.findByTestId("P1-H", {}, { timeout: 8000 });
+    await frame();
+    expect(y).toBe(STICK_AT);
+    // 운동일지에서 종목(?sport)을 바꾸고 아래로 읽는다.
+    fireEvent.click(within(screen.getByTestId("P1-H")).getByRole("button", { name: /사이클/ }));
+    await waitFor(() => expect(location()).toContain("sport=bike"));
+    await frame();
+    scrollWindow(900);
+    // 다른 탭으로 — 종목 쿼리는 운동일지 것이라 남지 않고, 최종 위치는 탭 줄 제자리다(표면 스크롤 보존이 덮어쓰지 않는다).
+    fireEvent.click(tab("연간 기록"));
+    await waitFor(() => expect(location()).toBe("/ko/embed/athlete/owner-1/records"));
+    await frame(); await frame();
+    expect(y).toBe(STICK_AT);
+    expect(scrollTo).not.toHaveBeenCalledWith(0, 1500);
+    // 붙은 채 「프로필」로 돌아오면 프로필에서 보던 위치로 돌아간다.
+    scrollWindow(700);
+    fireEvent.click(tab("프로필"));
+    await waitFor(() => expect(location()).toBe("/ko/embed/athlete/owner-1"));
+    await frame();
+    expect(y).toBe(1500);
+  } finally {
+    vi.restoreAllMocks();
+  }
+}, 60000);
 
 it("keeps the tab row sticky at the top of the app viewport", () => {
   const embeddedCss = readFileSync("src/embedded/embedded.css", "utf8");

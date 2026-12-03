@@ -48,7 +48,7 @@ function OwnProfileTabContent({ tab }: { tab: Exclude<OwnProfileTab, "profile"> 
     // 탭 줄이 이미 「운동일지」다 — 제목과 코치 「계획 · 기록」 하위 탭 없이 활동 기록만 보인다.
     case "activities": return <TrainingLogPage recordsOnly />;
     case "records": return <YearRecapPage />;
-    case "friends": return <FriendsPage />;
+    case "friends": return <FriendsPage hideTitle />;
     case "gear": return <OwnGearPage />;
   }
 }

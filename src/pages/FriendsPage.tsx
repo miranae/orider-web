@@ -21,7 +21,8 @@ import { sanitizeInternalReturnPath } from "../utils/internalReturnPath";
 import { ICON_SIZE } from "../theme/tokens/icon";
 import { Resolvable } from "../components/redesign/states/Resolvable";
 
-export default function FriendsPage() {
+/** hideTitle: 앱 임베드 내 프로필 「친구」 탭(#2076) — 탭 줄이 이미 「친구」라 큰 제목을 숨긴다. 일반 웹은 주지 않는다. */
+export default function FriendsPage({ hideTitle = false }: { hideTitle?: boolean } = {}) {
   const { user } = useAuth();
   const { t } = useTranslation("friends");
   const { t: commonT } = useTranslation("common");
@@ -130,8 +131,8 @@ export default function FriendsPage() {
 
   return (
     <div data-testid="P3-0" className="max-w-2xl mx-auto space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-[length:var(--fs-3xl)] font-bold text-[var(--ink-0)]">{t("title")}</h1>
+      <div className={`flex items-center gap-3 ${hideTitle ? "justify-end" : "justify-between"}`}>
+        {!hideTitle && <h1 className="text-[length:var(--fs-3xl)] font-bold text-[var(--ink-0)]">{t("title")}</h1>}
         {view === "friends" && <div className="flex gap-2">
           <Link data-testid="P3-0-3" to="/explore/athletes" className={buttonClass({ variant: "secondary", size: "md" })}>{t("findPeople")}</Link>
           <a data-testid="P3-0-2" href="#friend-invite" className={buttonClass({ variant: "secondary", size: "md" })}>{t("inviteButton")}</a>

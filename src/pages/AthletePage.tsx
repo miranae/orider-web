@@ -960,7 +960,7 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
     if (!await dialog.confirm(t("friends:cancelConfirm"))) return;
     setFriendLoading(true);
     try {
-      await cancelFriendRequest(currentUser.uid, userId, services.firestore);
+      await cancelFriendRequest(currentUser.uid, userId, services.firestore, services);
       setFriendStatus("none");
     } catch (err) {
       logClientError("AthletePage.handleCancelRequest", err, { targetUserId: userId }, services);
