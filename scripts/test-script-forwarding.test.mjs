@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const merge = readFileSync(new URL('./merge-pr.sh', import.meta.url), 'utf8');
@@ -70,6 +71,7 @@ BASE=dev
 log() { :; }
 die() { exit 31; }
 run_step() { shift 2; "$@"; }
+run_gate_vitest() { local script="$1"; shift; npm run "$script" -- "$@"; }
 ${featureGate}` : 'set -euo pipefail\nnpm test';
     const result = spawnSync('bash', ['-c', body], {
       cwd: dir, encoding: 'utf8', timeout: 60_000,
@@ -120,4 +122,61 @@ test('ESLint failure stops feature merge before Vitest, contracts or typecheck',
   const result = runGate({ feature: true, fail: 'eslint' });
   assert.notEqual(result.status, 0);
   assert.deepEqual(result.events.map(event => event.name), ['node', 'eslint']);
+});
+
+function runRetryFixture(extraTest = '', alwaysTimeout = false) {
+  const dir = mkdtempSync(join(tmpdir(), 'orider-test-gate-vitest-'));
+  try {
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ private: true, scripts: { 'test:vitest': pkg.scripts['test:vitest'] } }));
+    symlinkSync(fileURLToPath(new URL('../node_modules', import.meta.url)), join(dir, 'node_modules'), 'dir');
+    const evidence = join(dir, 'retry.md');
+    writeFileSync(evidence, '');
+    writeFileSync(join(dir, 'slow.test.mjs'), `
+import { test } from 'vitest';
+test('identifies the slow check', async () => {
+  if (${alwaysTimeout} || process.env.ORIDER_GATE_VITEST_RETRY !== '1') {
+    await new Promise(resolve => setTimeout(resolve, 200));
+  }
+}, 35);
+`);
+    writeFileSync(join(dir, 'other.test.mjs'), `
+import { expect, test, afterAll } from 'vitest';
+test('other file only runs once', () => expect(process.env.ORIDER_GATE_VITEST_RETRY).toBe('0'));
+${extraTest}
+`);
+    const result = spawnSync(process.execPath, [fileURLToPath(new URL('./gate-vitest.mjs', import.meta.url)), evidence, 'test:vitest'], {
+      cwd: dir, encoding: 'utf8', timeout: 30_000,
+    });
+    assert.equal(result.error, undefined, String(result.error));
+    return { ...result, evidence: readFileSync(evidence, 'utf8') };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('only the file with a timeout is rerun and its test timings are recorded', () => {
+  const result = runRetryFixture();
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  for (const output of [result.stdout, result.evidence]) {
+    assert.match(output, /slow\.test\.mjs.*identifies the slow check.*초기 \d+ ms, 재실행 \d+ ms/u);
+  }
+});
+
+test('assertion and suite failures each prevent a timeout retry', () => {
+  for (const extra of [
+    "test('broken assertion', () => expect(1).toBe(2));",
+    "afterAll(() => { throw new Error('broken suite teardown'); });",
+    "test('unhandled error', async () => { Promise.reject(new Error('unhandled')); await new Promise(resolve => setTimeout(resolve, 20)); });",
+  ]) {
+    const result = runRetryFixture(extra);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.equal(result.evidence, '');
+  }
+});
+
+test('a second timeout fails the gate after one retry', () => {
+  const result = runRetryFixture('', true);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.equal(result.evidence.match(/Vitest timeout retry \[/gu)?.length, 1);
+  assert.match(result.evidence, /Vitest timeout retry 결과: 실패/u);
 });
