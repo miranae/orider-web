@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import "./i18n";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
+import { startEmbeddedNavigationHistory } from "./embedded/navigationDepth";
 import { auth, ensureAppCheckReady, initFirebase } from "./services/firebase";
 import { consumeAppHandoffCode, stashHandoffCode } from "./services/appHandoff";
 import { applyImpersonationTokenFromUrl, stashImpersonationToken } from "./services/impersonation";
@@ -116,6 +117,7 @@ if (typeof window !== "undefined") {
 }
 
 function mountApp(embedded: boolean) {
+  if (embedded) startEmbeddedNavigationHistory(window.history);
   const routedApp = <BrowserRouter><AppRoot /></BrowserRouter>;
   createRoot(document.getElementById("root")!).render(
     embedded ? routedApp : <StrictMode>{routedApp}</StrictMode>,

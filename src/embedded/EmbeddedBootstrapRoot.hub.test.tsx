@@ -3,6 +3,7 @@ import { httpsCallable } from "firebase/functions";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Link, useLocation, useNavigationType } from "react-router-dom";
 
 import { useAuth } from "../contexts/AuthContext";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
@@ -43,13 +44,17 @@ function hubSurfaceMock(testId: string) {
   return {
     default: function HubFixture({ onReady }: { onReady: () => void }) {
       const services = useFirebaseServices();
+      const { search, state } = useLocation();
+      const action = useNavigationType();
       const { user, signIn } = useAuth();
       if (testId === "clubs-surface") mocks.captureClubServices(services);
-      return <div data-testid={testId} data-viewer={user?.uid ?? "guest"}>
+      return <div data-testid={testId} data-embedded-scroll-container data-viewer={user?.uid ?? "guest"}>
         <button type="button" onClick={() => void signIn()}>sign in</button>
         <button type="button" onClick={onReady}>ready</button>
         <a href="/ko/club/club-1">club detail</a>
         <a href="/ko/explore/events?type=race">events tab</a>
+        <Link to="/ko/explore/events?type=ride" replace state={{ marker: "keep" }}>events router link</Link>
+        <output data-testid="hub-history">{action} {search} {state?.marker}</output>
         <a href="https://example.com/rules">external</a>
         <a href="/web-manual/ja/ch06-advanced.html#s6-3">localized manual</a>
       </div>;
@@ -172,6 +177,27 @@ async function authorize(bridge: FakeBridge, payload: unknown) {
 }
 
 describe("app tab hub embeds", () => {
+  it.each(["clubs", "explore"] as const)("keeps the %s URL and scrolls to the top on its own selection", async (surfaceKind) => {
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const bridge = createFakeBridge();
+    function Probe() {
+      const { search } = useLocation();
+      return <output data-testid="selection-url">{search}</output>;
+    }
+    render(<MemoryRouter initialEntries={[`/ko/embed/${surfaceKind}?hubPage=events`]}>
+      <Probe /><EmbeddedBootstrapRoot bridgeFactory={() => bridge} surfaceKind={surfaceKind} />
+    </MemoryRouter>);
+    await authorize(bridge, { expectedUid: "owner-1", contractVersion: 1 });
+    act(() => bridge.emit(message("host.sessionAccepted", accepted)));
+    const panel = await screen.findByTestId(`${surfaceKind}-surface`);
+    panel.scrollTop = 120;
+    act(() => bridge.emit(message("host.surfaceSelected", { surface: surfaceKind })));
+    expect(scroll).toHaveBeenLastCalledWith(0, 0);
+    expect(panel.scrollTop).toBe(0);
+    expect(screen.getByTestId("selection-url")).toHaveTextContent("?hubPage=events");
+    scroll.mockRestore();
+  });
+
   beforeEach(() => {
     mocks.state.currentUser = { uid: "owner-1" };
     setDocData("users/owner-1", { nickname: "owner" });
@@ -698,6 +724,9 @@ describe("app tab hub embeds", () => {
     const before = bridge.sent.length;
     fireEvent.click(screen.getByRole("link", { name: "events tab" }));
     expect(bridge.sent.slice(before).some(item => item.type === "navigation.openNative")).toBe(false);
+
+    fireEvent.click(screen.getByRole("link", { name: "events router link" }));
+    expect(screen.getByTestId("hub-history")).toHaveTextContent(/REPLACE .*type=ride.*hubPage=events keep/);
 
     fireEvent.click(screen.getByRole("link", { name: "external" }));
     expect(bridge.sent).toContainEqual({ type: "navigation.openExternal", payload: { url: "https://example.com/rules" }, requestId: undefined });

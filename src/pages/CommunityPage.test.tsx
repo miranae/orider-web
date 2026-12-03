@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigationType, useSearchParams } from "react-router-dom";
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
+import { EmbeddedNavigationContext } from "../embedded/EmbeddedNavigationContext";
 import CommunityPage from "./CommunityPage";
 import { searchUsers } from "../services/userSearch";
 import { listFriendSuggestions, type FriendSuggestion } from "../services/friendSuggestions";
@@ -121,4 +122,17 @@ it.each([
   expect(screen.getByTestId("location").textContent).toBe(expected);
   expect(screen.getByTestId("board")).toHaveAttribute("data-query", "kim");
   expect(screen.getByTestId("board")).toHaveAttribute("data-view", "");
+});
+
+it("TC-1-28: the embedded search back row clears the query without another entry", async () => {
+  function HistoryAction() { return <output data-testid="action">{useNavigationType()}</output>; }
+  renderWithProviders(<EmbeddedNavigationContext.Provider value={() => {}}>
+    <CommunityPage /><Location /><HistoryAction />
+  </EmbeddedNavigationContext.Provider>, { route: "/ko/embed/explore?hubPage=community&type=inquiry", authenticated: true });
+  await userEvent.type(screen.getByRole("searchbox"), "kim{Enter}");
+  expect(screen.getByTestId("action")).toHaveTextContent("REPLACE");
+  await userEvent.click(screen.getByTestId("K30-3-3"));
+  expect(screen.queryByTestId("K30-3-3")).not.toBeInTheDocument();
+  expect(screen.getByTestId("location")).toHaveTextContent(/^\?hubPage=community&type=inquiry$/);
+  expect(screen.getByTestId("action")).toHaveTextContent("REPLACE");
 });

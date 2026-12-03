@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation, useSearchParams, useNavigate } from "react-router-dom";
+import { BrowserRouter, MemoryRouter, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,7 +10,7 @@ function listPage(name: string) {
     default: function MockListPage({ section }: { section?: string | null }) {
       const [params, setParams] = useSearchParams();
       return <div data-testid={`page-${name}`} data-query={params.toString()} data-section={section ?? ""}>
-        <button type="button" onClick={() => setParams(current => { const next = new URLSearchParams(current); next.set("page", "2"); return next; })}>next page</button>
+        <button type="button" onClick={() => setParams(current => { const next = new URLSearchParams(current); next.set("page", "2"); return next; }, { replace: true })}>next page</button>
       </div>;
     },
   };
@@ -48,8 +48,7 @@ import RecordsStudioSurface from "./RecordsStudioSurface";
 
 function Location() {
   const location = useLocation();
-  const navigate = useNavigate();
-  return <><output data-testid="location">{`${location.pathname}${location.search}`}</output><button onClick={() => navigate(-1)}>history back</button></>;
+  return <output data-testid="location">{`${location.pathname}${location.search}`}</output>;
 }
 
 function renderSurface(element: React.ReactNode, path: string, hostNavigate = vi.fn()) {
@@ -112,13 +111,28 @@ describe("explore embed", () => {
     expect(screen.getByTestId("page-community")).toHaveAttribute("data-query", normalized);
   });
 
-  it("fresh mount and Back restore community pagination independently of the hub tab", async () => {
-    renderSurface(<ExploreSurface {...props} />, "/ko/embed/explore?hubPage=community&page=2");
-    expect(await screen.findByTestId("page-community")).toHaveAttribute("data-query", "hubPage=community&page=2");
-    fireEvent.click(screen.getByRole("tab", { name: "챌린지" }));
-    expect(await screen.findByTestId("page-challenges")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "history back" }));
-    expect(await screen.findByTestId("page-community")).toHaveAttribute("data-query", "hubPage=community&page=2");
+  it("TC-1-11: reload reads community pagination and browser back skips three lateral tab switches", async () => {
+    window.history.replaceState({ idx: 0 }, "", "/ko/embed/clubs");
+    window.history.pushState({ idx: 1 }, "", "/ko/embed/explore?hubPage=community&page=2");
+    const initialLength = window.history.length;
+    const view = render(<BrowserRouter><Routes>
+      <Route path="/ko/embed/explore" element={<ExploreSurface {...props} />} />
+      <Route path="/ko/embed/clubs" element={<h1>Club list</h1>} />
+    </Routes></BrowserRouter>);
+    try {
+      expect(await screen.findByTestId("page-community")).toHaveAttribute("data-query", "hubPage=community&page=2");
+      for (const name of ["코스", "세그먼트", "이벤트"]) {
+        await act(async () => fireEvent.click(screen.getByRole("tab", { name })));
+        expect(screen.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
+        expect(window.history.length).toBe(initialLength);
+        expect(window.history.state.idx).toBe(1);
+      }
+      window.history.back();
+      expect(await screen.findByRole("heading", { name: "Club list" })).toBeInTheDocument();
+    } finally {
+      view.unmount();
+      window.history.replaceState(null, "", "/");
+    }
   });
 
   it("scrolls only the tab row so a later selected tab stays visible", async () => {

@@ -1,3 +1,5 @@
+import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
+import { EmbeddedBackButton } from "../embedded/EmbeddedBackButton";
 import "../features/people/CommunityPeople.css";
 import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -21,6 +23,7 @@ export default function CommunityPage() {
   const { user } = useAuth();
   const { t } = useTranslation("common");
   const actions = useFriendRequestActions();
+  const embedded = useEmbeddedMode();
   const [params, setParams] = useSearchParams();
   const query = (params.get("q") ?? "").trim();
   const [draft, setDraft] = useState(query);
@@ -29,10 +32,7 @@ export default function CommunityPage() {
 
   useEffect(() => { setDraft(query); }, [query]);
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const next = draft.trim();
-    if (next && next === query) { setSearchKey(key => key + 1); return; }
+  const changeQuery = (next: string) => {
     setParams(previous => {
       const updated = new URLSearchParams(previous);
       if (next) updated.set("q", next); else updated.delete("q");
@@ -42,10 +42,17 @@ export default function CommunityPage() {
       // 게시판 페이지 번호는 검색어가 바뀌면 처음부터
       updated.delete("page");
       return updated;
-    });
+    }, embedded ? { replace: true } : undefined);
+  };
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const next = draft.trim();
+    if (next && next === query) { setSearchKey(key => key + 1); return; }
+    changeQuery(next);
   };
 
   return <div data-testid="community-page" className="community-page">
+    {embedded && query && <EmbeddedBackButton onClick={() => changeQuery("")} />}
     <form role="search" aria-label={t("community.searchPlaceholder")} className="community-search" onSubmit={onSubmit}>
       <Input data-testid="community-search-input" type="search" enterKeyHint="search" value={draft}
         aria-label={t("community.searchPlaceholder")} placeholder={t("community.searchPlaceholder")}
