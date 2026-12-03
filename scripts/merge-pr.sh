@@ -212,7 +212,9 @@ prepare_codex_review_workspace() {
   REVIEW_SCHEMA="$REVIEW_INPUT_DIR/output.schema.json"
   REVIEW_CONTEXT="$REVIEW_INPUT_DIR/context.txt"
   resolve_review_range
-  git diff --binary --no-ext-diff "$REVIEW_FROM_REV...$HEAD_OID" >"$REVIEW_DIFF" \
+  # 바이너리(증빙 스크린샷 등)는 "Binary files ... differ" 한 줄로만 남긴다. base85 본문은 리뷰어가 읽을 수 없고
+  # 입력 상한을 잠식해 의존성 문맥 배치를 불가능하게 만든다(#2115: 이미지 20개 ≈470KB).
+  git diff --no-ext-diff "$REVIEW_FROM_REV...$HEAD_OID" >"$REVIEW_DIFF" \
     || { cleanup_review_workspace; die "PR head diff 생성 실패"; }
   # Codex 입력 상한을 넘기면 리뷰가 아예 실행되지 않는다 — 불투명한 -32602 대신 여기서 끊는다.
   local diff_bytes
