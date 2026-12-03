@@ -75,6 +75,7 @@ export { SegmentTimeline, ReferenceGauge, BeforeAfterPlot, type TimelineSegment,
 export { SeriesLabel, type SeriesLabelProps } from './Chart';
 
 export { Checkbox, type CheckboxProps } from './Checkbox';
+export { RadioGroup, type RadioGroupProps, type RadioOption } from './RadioGroup';
 
 export { ChartRangeControls, type ChartRangeControlsProps, type ChartRangeControlsLabels, type ChartRangeMode } from './ChartRangeControls';
 export { MediaViewer, type MediaViewerProps } from './MediaViewer';

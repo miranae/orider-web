@@ -179,7 +179,7 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, a
   const activity = withActivityPresentation(rawActivity);
   const { t, i18n } = useTranslation("dashboard");
   const { t: tCommon } = useTranslation("common");
-  const visibilityDescription = activityVisibilityKeys(activity.visibility).description;
+  const visibilityLabel = tCommon(activityVisibilityKeys(activity.visibility).name);
   const services = useFirebaseServices();
   const { user } = useAuth();
   const cardRef = useRef<HTMLElement>(null);
@@ -289,7 +289,7 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, a
       <Link
         to={`/activity/${activity.id}`}
         aria-label={activity.description || t("mobileFeed.defaultActivity")}
-        title={visibilityDescription ? tCommon(visibilityDescription) : undefined}
+        title={visibilityLabel}
         className="absolute inset-0 rounded-[var(--r-md)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--lime)]"
         style={{ zIndex: 1 }}
       />

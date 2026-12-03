@@ -4,6 +4,6 @@ import { activityVisibilityKeys } from "../../utils/activityVisibility";
 
 export default function ActivityVisibilityBadge({ value }: { value: unknown }) {
   const { t } = useTranslation("common");
-  const { name, description } = activityVisibilityKeys(value);
-  return <Chip title={description ? t(description) : undefined}>{t(name)}</Chip>;
+  const label = t(activityVisibilityKeys(value).name);
+  return <Chip title={label}>{label}</Chip>;
 }
