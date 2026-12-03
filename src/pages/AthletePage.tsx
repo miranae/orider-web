@@ -9,7 +9,7 @@ import { loadActivityDiscovery } from "../services/activityDiscovery";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { loadSegmentMetadataPage } from "../services/segmentMetadata";
 import { acceptedStatsActivities, acceptedTrainingActivities } from "../utils/estimateTSS";
-import { useState, useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useLocalizedNavigate } from "../hooks/useLocalizedNavigate";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
@@ -537,14 +537,18 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
       .map((d) => ({ id: d.id, ...d.data() }) as Activity)
       .filter((a) => a.summary != null);
 
-  // 마지막으로 끝까지 읽은 활동 목록의 입력. 앱 임베드는 화면이 숨었다 다시 보일 때(<Activity>) 같은 입력으로
-  // 효과를 재실행한다 — 그때 목록(더보기로 붙인 페이지 포함)을 비우고 다시 읽으면 문서가 줄어 스크롤이
-  // 맨 아래로 잘리고, 더보기 페이지는 돌아오지 않는다. 입력이 그대로면 보이던 목록을 둔 채 다시 읽는다(#2067).
+  // 마지막으로 끝까지 읽은 본인 활동 목록의 입력. 화면 복귀 시 본인 목록은 스크롤을 위해 보존한다(#2067).
+  // 공개 목록은 화면을 떠난 사이 권한이 바뀔 수 있어 복귀 시 서버에서 첫 페이지를 다시 읽는다.
   const loadedActivityInputs = useRef<readonly unknown[] | null>(null);
   // 본인 목록으로 지금까지 읽은 문서 수(더보기 포함)와 더보기 횟수. 조용한 재읽기가 같은 범위를 읽고,
   // 그 사이 더보기가 붙었으면 재읽기 결과를 버린다.
   const ownActivityDocsRead = useRef(0);
   const ownActivityAppends = useRef(0);
+
+  // 화면 복귀 시 서버 확인 전의 공개 카드가 한 프레임이라도 다시 표시되지 않게 한다.
+  useLayoutEffect(() => {
+    if (!isOwnProfile) setDisplayActivities(previous => previous.length ? [] : previous);
+  }, [isOwnProfile]);
 
   useEffect(() => {
     const inputs = [userId, isOwnProfile, profileReadReady, activityAccessAllowed, activityAccessCurrent, activityRowsRevision, activityAttempt] as const;
@@ -561,11 +565,8 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
       return;
     }
     const loaded = loadedActivityInputs.current;
-    if (loaded && loaded.length === inputs.length && loaded.every((value, index) => Object.is(value, inputs[index]))) {
-      // 공개 프로필은 공개·관계 리비전 감시가 다시 붙으며 바뀐 점을 알려 주고, 그러면 입력이 달라져 처음부터 읽는다.
-      // 본인 프로필은 그 감시가 없다 — 숨긴 동안 앱에서 지우거나 고친 활동이 남지 않게 보이던 목록을 둔 채
-      // 읽은 만큼을 조용히 다시 읽어 바꾼다(EmbeddedBootstrapRoot 의 계획 표면 조용한 새로 고침과 같은 방식).
-      if (!isOwnProfile) return () => { if (activityGeneration.current === generation) activityGeneration.current++; };
+    if (isOwnProfile && loaded && loaded.every((value, index) => Object.is(value, inputs[index]))) {
+      // 숨긴 동안 앱에서 지우거나 고친 활동이 남지 않게 보이던 목록을 둔 채 읽은 만큼을 다시 읽는다.
       let refreshCancelled = false;
       const appends = ownActivityAppends.current;
       const count = Math.max(ACTIVITIES_PAGE_SIZE, ownActivityDocsRead.current);
@@ -609,7 +610,6 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
           const page = await loadActivityDiscovery(services, { scope: "athlete", targetUid: userId, limit: ACTIVITIES_PAGE_SIZE });
           if (!current()) return;
           setDisplayActivities(page.items); setPublicActivityCursor(page.nextCursor); setHasMoreActivities(!page.exhausted);
-          loadedActivityInputs.current = inputs;
           return;
         }
         const constraints = [
@@ -806,8 +806,7 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
         logClientError("AthletePage.loadMoreActivities", err, { userId, isOwnProfile }, services, identity.viewer);
       if (current()) {
         setActivityReadError(true);
-        // 공개 목록은 실패하면 비운다 — 다시 보일 때 빈 목록을 그대로 두지 않고 처음부터 읽게 한다(#2067).
-        if (!isOwnProfile) { setDisplayActivities([]); setPublicActivityCursor(null); setHasMoreActivities(false); loadedActivityInputs.current = null; }
+        if (!isOwnProfile) { setDisplayActivities([]); setPublicActivityCursor(null); setHasMoreActivities(false); }
       }
     } finally {
       if (current()) setLoadingMore(false);
