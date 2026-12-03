@@ -75,6 +75,10 @@ import { Button, Card, Stat, Stack, Chip, Text } from '@/theme';
 `ControlToolbar` 안의 `ToolbarButton`을 사용한다. 선택 상태나 툴바 모양을 만들기 위해
 페이지에서 `Button`의 색·테두리·크기를 덮어쓰지 않는다.
 
+## 설명이 있는 단일 선택
+
+`RadioGroup`은 제목이 있는 native radio 그룹입니다. 각 옵션의 이름과 설명을 연결하고 전체 행을 누를 수 있게 하며, 좁은 화면에서는 설명을 줄바꿈합니다. 방향키와 Home·End로 이동할 수 있습니다. 화면은 선택지, 현재 값, 선택 후 동작을 넘기고 읽기 전용 현재 값이나 도움말은 `intro`에 표시합니다. 카탈로그의 선택 컨트롤에서 실제 선택 동작을 확인할 수 있습니다.
+
 ## Link 등 비-button 요소 (router 호환)
 
 `<button>` 가 아닌 요소에 버튼 스타일을 입혀야 할 때 (React Router `<Link>` 등):
