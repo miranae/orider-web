@@ -740,10 +740,21 @@ export default function EmbeddedBootstrapRoot({
   const hostDiagnosticServices = useMemo(() => ({ ...controlServices, isSessionApproved }), [controlServices, isSessionApproved]);
   const approvalAttempt = authorizationAttempt.current;
   const services = useMemo<FirebaseServices>(
-    () => ({
-      ...controlServices, firestore, scope: "embedded",
-      isSessionApproved: viewer => authorizationAttempt.current === approvalAttempt && isSessionApproved(viewer),
-    }),
+    () => {
+      const isSurfaceSessionApproved: NonNullable<FirebaseServices["isSessionApproved"]> =
+        viewer => authorizationAttempt.current === approvalAttempt && isSessionApproved(viewer);
+      return {
+        ...controlServices, firestore, scope: "embedded",
+        isSessionApproved: isSurfaceSessionApproved,
+        // 공유 웹 서비스가 App Check를 기다리는 동안에도 호스트는 표면 승인을 철회할 수 있다.
+        ensureAppCheckReady: async forceRefresh => {
+          const viewer = controlServices.auth.currentUser;
+          if (!isSurfaceSessionApproved(viewer)) throw new Error("account_changed");
+          await controlServices.ensureAppCheckReady(forceRefresh);
+          if (!isSurfaceSessionApproved(viewer)) throw new Error("account_changed");
+        },
+      };
+    },
     [controlServices, firestore, isSessionApproved, approvalAttempt],
   );
   // 로그아웃·계정 변경 뒤 이전 계정 데이터를 버리는 요청. 표면이 언마운트된(리스너가 닫힌)
