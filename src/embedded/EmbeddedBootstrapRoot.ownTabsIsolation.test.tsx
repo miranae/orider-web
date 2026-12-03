@@ -152,6 +152,7 @@ it("opens the tab in-profile links point to, keeping their query", async () => {
   expect(await screen.findByTestId("P1-H", {}, { timeout: 8000 })).toBeInTheDocument();
   expect(location()).toBe("/ko/embed/athlete/owner-1/activities");
   expect(tab("운동일지")).toHaveAttribute("aria-current", "page");
+  expectRecordsOnlyLog();
 
   // 활동이 없을 때의 「아직 활동 내역이 없어요」(`?import=1`) → 운동일지 탭에서 가져오기 창이 열린다.
   fireEvent.click(tab("프로필"));
@@ -161,15 +162,28 @@ it("opens the tab in-profile links point to, keeping their query", async () => {
   fireEvent.click(empty);
   // 운동일지가 `import=1` 을 읽어 활동 업로드 창을 연다.
   expect(await screen.findByTestId("P1-3", {}, { timeout: 8000 })).toHaveAttribute("role", "dialog");
+  expectRecordsOnlyLog();
   expect(location()).toMatch(/^\/ko\/embed\/athlete\/owner-1\/activities(?:\?|$)/);
   expect(tab("운동일지")).toHaveAttribute("aria-current", "page");
   expect(leftEmbed(send)).toEqual([]);
 }, 60000);
 
+/** 운동일지 탭은 제목 「기록」과 코치 「계획 · 기록」 하위 탭 없이 활동 기록만 보인다 — 「계획」(앱 계획 화면)으로 가는 길이 없다. */
+function expectRecordsOnlyLog() {
+  const panel = screen.getByTestId("P0-3-panel");
+  expect(within(panel).queryByRole("heading", { level: 1 })).toBeNull();
+  expect(within(panel).queryByRole("link", { name: /^계획/ })).toBeNull();
+  expect(within(panel).queryByRole("tab", { name: /^계획/ })).toBeNull();
+  expect(within(panel).queryByText(/활성 계획/)).toBeNull();
+  // 종목 필터는 남는다.
+  expect(within(screen.getByTestId("P1-H")).getByText("전체")).toBeInTheDocument();
+}
+
 it("restores the tab and its query from the embed URL on reload", async () => {
   const { send } = await signIn("/ko/embed/athlete/owner-1/activities?sport=bike&date=2026-11-02&day=2026-11-02&detail=record-day");
   expect(await screen.findByTestId("P1-H", {}, { timeout: 8000 })).toBeInTheDocument();
   expect(tab("운동일지")).toHaveAttribute("aria-current", "page");
+  expectRecordsOnlyLog();
   // 기록일 상세(`detail=record-day`)를 운동일지가 그대로 읽는다.
   expect((await screen.findAllByText(/2026-11-02/, {}, { timeout: 8000 })).length).toBeGreaterThan(0);
   expect(location()).toContain("detail=record-day");

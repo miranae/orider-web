@@ -45,7 +45,8 @@ function AthleteProfileEntry() {
 /** 내 프로필 탭 내용 — 웹 `/athlete/me/{tab}` 과 같은 화면을 그린다. 쿼리(`?import=1`·`?view=` 등)는 각 화면이 읽는다. */
 function OwnProfileTabContent({ tab }: { tab: Exclude<OwnProfileTab, "profile"> }) {
   switch (tab) {
-    case "activities": return <TrainingLogPage />;
+    // 탭 줄이 이미 「운동일지」다 — 제목과 코치 「계획 · 기록」 하위 탭 없이 활동 기록만 보인다.
+    case "activities": return <TrainingLogPage recordsOnly />;
     case "records": return <YearRecapPage />;
     case "friends": return <FriendsPage />;
     case "gear": return <OwnGearPage />;
