@@ -709,6 +709,9 @@ export default function EmbeddedBootstrapRoot({
   const [planBackgroundRefreshKey, setPlanBackgroundRefreshKey] = useState(0);
   const reuseAckGeneration = useRef(-1);
   const [scrollReset, setScrollReset] = useState(0);
+  const resetListScroll = useCallback(() => {
+    rootRef.current?.querySelectorAll<HTMLElement>("[data-embedded-scroll-container]").forEach(list => { list.scrollTop = 0; });
+  }, []);
   // 메시지 처리 직후(커밋 전)에 도착한 표면 콜백도 최신 선택에 응답하도록 동기 사본을 둔다.
   const latestSelection = useRef(surfaceSelection);
   const commitSurfaceSelection = useCallback((next: SurfaceSelectionState) => {
@@ -722,6 +725,7 @@ export default function EmbeddedBootstrapRoot({
   const sessionAccepted = useRef(false);
   const selectionGeneration = useRef(0);
   const hasHostTrainingSelection = useRef(false);
+  const coachReset = useRef<{ search: string; finish: () => void } | null>(null);
   const activeSelectionRequestId = useRef<string | undefined>(undefined);
   const authorizationAttempt = useRef(0);
   useLayoutEffect(() => () => {
@@ -855,20 +859,43 @@ export default function EmbeddedBootstrapRoot({
   }, [safeSend]);
 
   const navigate = useNavigate();
-  const resetCoachPage = useEffectEvent((surface: TrainingSurfaceKind) => {
+  const resetCoachPage = useEffectEvent((surface: TrainingSurfaceKind, applySelection: (refresh?: boolean) => void) => {
     const current = new URLSearchParams(location.search);
     const next = new URLSearchParams();
     const sport = current.get("sport");
     if (sport) next.set("sport", sport);
-    if (surface === "plan") next.set("page", "condition");
-    navigate({ search: next.toString(), hash: "" }, { replace: true });
+    const search = sport ? `?${next}` : "";
+    const page = embeddedCoachPage(current.get("page"));
+    const depth = embeddedNavigationDepth(window.history);
+    const refresh = depth > 0 || (page !== null && page !== (surface === "fitness" ? "condition" : "plan"));
+    const finish = () => {
+      applySelection(refresh);
+      setScrollReset(key => key + 1);
+    };
+
+    if (depth === 0 && location.search === search && !location.hash && !location.state) {
+      finish();
+      return;
+    }
+    coachReset.current = { search, finish };
+    if (depth > 0) navigate(-depth);
+    else navigate({ search, hash: "" }, { replace: true });
   });
   const sendNavigationDepth = useCallback(() => {
     safeSend("navigation.depth", { depth: embeddedNavigationDepth(window.history) });
   }, [safeSend]);
   useLayoutEffect(() => {
-    if (sessionAccepted.current) sendNavigationDepth();
-  }, [location, sendNavigationDepth]);
+    if (!sessionAccepted.current) return;
+    sendNavigationDepth();
+    const reset = coachReset.current;
+    if (!reset || embeddedNavigationDepth(window.history) !== 0) return;
+    if (location.search !== reset.search || location.hash || location.state) {
+      navigate({ search: reset.search, hash: "" }, { replace: true });
+      return;
+    }
+    coachReset.current = null;
+    reset.finish();
+  }, [location, navigate, sendNavigationDepth]);
 
   const handleNavigation = useCallback((event: MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented) return;
@@ -891,6 +918,16 @@ export default function EmbeddedBootstrapRoot({
         // Router links get their own click first, retaining replace and state. Plain anchors use the fallback.
         if (event.eventPhase === Event.CAPTURING_PHASE) return;
         event.preventDefault();
+        const fragment = anchor.getAttribute("href");
+        if (destination.pathname === location.pathname && fragment?.startsWith("#")) {
+          // A document shortcut scrolls in place and keeps the current router entry and state.
+          navigate(path, { replace: true, state: location.state });
+          let targetId = fragment.slice(1);
+          try { targetId = decodeURIComponent(targetId); } catch { /* Use the literal id when not URL-encoded. */ }
+          if (targetId) document.getElementById(targetId)?.scrollIntoView?.();
+          else window.scrollTo(0, 0);
+          return;
+        }
         navigate(internal ?? path, { replace: !!internal && /\/embed\/(clubs|explore)\/?$/.test(location.pathname) });
         return;
       }
@@ -902,7 +939,7 @@ export default function EmbeddedBootstrapRoot({
         safeSend("navigation.openExternal", { url: destination.toString() });
       }
     }
-  }, [safeSend, navigate, location.pathname, location.search]);
+  }, [safeSend, navigate, location.pathname, location.search, location.state]);
 
   useEffect(() => {
     const handleMessage = (message: HostBridgeEnvelope) => {
@@ -991,6 +1028,7 @@ export default function EmbeddedBootstrapRoot({
         sessionAccepted.current = true;
         sendNavigationDepth();
         hasHostTrainingSelection.current = false;
+        coachReset.current = null;
         const generation = selectionGeneration.current + 1;
         selectionGeneration.current = generation;
         activeSelectionRequestId.current = undefined;
@@ -1089,72 +1127,76 @@ export default function EmbeddedBootstrapRoot({
           setScrollReset(key => key + 1);
           return;
         }
-        // In retained coach WebViews the host repeats its initial selection after accepting the session.
-        if (hasHostTrainingSelection.current && selection.surface !== null && selection.surface === latestSelection.current.surface) {
-          resetCoachPage(selection.surface);
-          setScrollReset(key => key + 1);
-        }
+        const { surface } = selection;
+        // The initial selection confirms the just-opened route, including any deep link.
+        const reselected = hasHostTrainingSelection.current && surface !== null
+          && surface === latestSelection.current.surface;
         hasHostTrainingSelection.current = true;
-        const generation = selectionGeneration.current + 1;
-        selectionGeneration.current = generation;
-        activeSelectionRequestId.current = selection.requestId;
-        // 같은 표면의 재선택·비활성(null)은 마운트를 유지한다. 다른 표면, 오류 상태,
-        // 너무 오래 숨겨 둔 표면만 새로 마운트한다(재시도는 retryKey 가 따로 다시 연다).
-        const now = Date.now();
-        const previous = mountedTrainingSurface.current;
-        const retained = previous
-          && previous.lastReady?.status !== "error"
-          ? previous
-          : null;
-        let next: MountedTrainingSurface | null;
-        if (selection.surface === null) {
-          next = retained ? { ...retained, hiddenAt: retained.hiddenAt ?? now } : null;
-        } else if (retained?.surface === selection.surface) {
-          next = { ...retained, hiddenAt: null };
-          // 숨겼다 다시 보인 계획 표면은 일회성 조회라 숨긴 동안의 변경을 놓친다 — 재마운트 없이 조용히 다시 읽는다.
-          if (
-            retained.surface === "plan"
-            && retained.hiddenAt !== null
-            && retained.lastReady !== null
-            && now - retained.refreshedAt >= PLAN_BACKGROUND_REFRESH_MIN_INTERVAL_MS
-          ) {
-            next.refreshedAt = now;
-            setPlanBackgroundRefreshKey((key) => key + 1);
+        coachReset.current = null;
+        const applySelection = (refresh = false) => {
+          const generation = selectionGeneration.current + 1;
+          selectionGeneration.current = generation;
+          activeSelectionRequestId.current = selection.requestId;
+          // 같은 콘텐츠로 돌아오면 마운트를 유지한다. 재선택으로 다른 콘텐츠를 열거나
+          // 로드 오류가 났을 때는 이전 준비 상태를 새 요청에 보내지 않는다.
+          const now = Date.now();
+          const previous = mountedTrainingSurface.current;
+          const retained = !refresh && previous
+            && previous.lastReady?.status !== "error"
+            ? previous
+            : null;
+          let next: MountedTrainingSurface | null;
+          if (surface === null) {
+            next = retained ? { ...retained, hiddenAt: retained.hiddenAt ?? now } : null;
+          } else if (retained?.surface === surface) {
+            next = { ...retained, hiddenAt: null };
+            // 숨겼다 다시 보인 계획 표면은 일회성 조회라 숨긴 동안의 변경을 놓친다 — 재마운트 없이 조용히 다시 읽는다.
+            if (
+              retained.surface === "plan"
+              && retained.hiddenAt !== null
+              && retained.lastReady !== null
+              && now - retained.refreshedAt >= PLAN_BACKGROUND_REFRESH_MIN_INTERVAL_MS
+            ) {
+              next.refreshedAt = now;
+              setPlanBackgroundRefreshKey((key) => key + 1);
+            }
+          } else {
+            next = {
+              surface: surface,
+              mountKey: generation,
+              lastReady: null,
+              hiddenAt: null,
+              refreshedAt: now,
+            };
           }
-        } else {
-          next = {
-            surface: selection.surface,
-            mountKey: generation,
-            lastReady: null,
-            hiddenAt: null,
-            refreshedAt: now,
-          };
-        }
-        mountedTrainingSurface.current = next;
-        // 이미 준비를 알린 표면을 다시 보여 주면 표면이 다시 알리지 않으므로 대신 응답한다.
-        const reuseReady = selection.surface !== null
-          && retained !== null
-          && next?.mountKey === retained.mountKey
-          && retained.lastReady !== null;
-        surfaceLoadingFlow.current = selection.surface && selection.requestId
-          ? {
+          mountedTrainingSurface.current = next;
+          // 이미 준비를 알린 표면을 다시 보여 주면 표면이 다시 알리지 않으므로 대신 응답한다.
+          const reuseReady = surface !== null
+            && retained !== null
+            && next?.mountKey === retained.mountKey
+            && retained.lastReady !== null;
+          surfaceLoadingFlow.current = surface && selection.requestId
+            ? {
+              generation,
+              requestId: selection.requestId,
+              startedAt: performance.now(),
+              surface: surface,
+              cacheHit: false,
+              cachedContentReported: false,
+              reused: reuseReady,
+            }
+            : null;
+          commitSurfaceSelection({
             generation,
+            surface: surface,
             requestId: selection.requestId,
-            startedAt: performance.now(),
-            surface: selection.surface,
-            cacheHit: false,
-            cachedContentReported: false,
-            reused: reuseReady,
-          }
-          : null;
-        commitSurfaceSelection({
-          generation,
-          surface: selection.surface,
-          requestId: selection.requestId,
-          mounted: next?.surface ?? null,
-          mountKey: next?.mountKey ?? generation,
-          reuseReady,
-        });
+            mounted: next?.surface ?? null,
+            mountKey: next?.mountKey ?? generation,
+            reuseReady,
+          });
+        };
+        if (reselected && surface) resetCoachPage(surface, applySelection);
+        else applySelection();
         return;
       }
 
@@ -1371,7 +1413,7 @@ export default function EmbeddedBootstrapRoot({
       {session && approvedSession && (!isActivitySurfaceKind(surfaceKind) || activityId) ? (
         <RetainedSurfaceActivity foreground={hostForeground}
           contentVisible={isStandaloneSurfaceKind(surfaceKind) || selectedTrainingSurface !== null}
-          scrollKey={surfaceScrollKey} scrollReset={scrollReset}>
+          scrollKey={surfaceScrollKey} scrollReset={scrollReset} onScrollReset={resetListScroll}>
         <EmbeddedLinkRouter>
         <AuthorizedSurface
           key={sdkViewer?.uid ?? "signed-out"}

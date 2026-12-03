@@ -7,11 +7,12 @@ import { Activity, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
  * 문서 높이가 0 이 되며 스크롤이 맨 위로 잘린다 — 숨기기 직전 위치를 기억했다가 다시 보일 때 되돌린다.
  * [scrollKey] 는 같은 문서 안의 서로 다른 화면(표면·코치 하위 페이지·종목)을 구분해 위치를 따로 기억한다.
  */
-export function RetainedSurfaceActivity({ foreground, contentVisible = true, scrollKey = "", scrollReset = 0, children }: {
+export function RetainedSurfaceActivity({ foreground, contentVisible = true, scrollKey = "", scrollReset = 0, onScrollReset, children }: {
   foreground: boolean;
   contentVisible?: boolean;
   scrollKey?: string;
   scrollReset?: number;
+  onScrollReset?: () => void;
   children: ReactNode;
 }) {
   const [documentVisible, setDocumentVisible] = useState(() => document.visibilityState !== "hidden");
@@ -21,7 +22,7 @@ export function RetainedSurfaceActivity({ foreground, contentVisible = true, scr
     return () => document.removeEventListener("visibilitychange", refresh);
   }, []);
   const active = foreground && documentVisible;
-  useDocumentScrollRetention(active && contentVisible, scrollKey, scrollReset);
+  useDocumentScrollRetention(active && contentVisible, scrollKey, scrollReset, onScrollReset);
   return <Activity mode={active ? "visible" : "hidden"}>{children}</Activity>;
 }
 
@@ -41,7 +42,7 @@ const USER_SCROLL_INTENT_EVENTS = ["touchstart", "wheel", "keydown", "pointerdow
  * 문서 크기가 바뀔 때마다 목표 위치로 다시 맞춘다. 사용자가 화면을 만지면 즉시 멈추고,
  * 기다리는 동안 생긴 잘린 위치는 기록하지 않는다(#2067).
  */
-export function useDocumentScrollRetention(visible: boolean, key = "", reset = 0) {
+export function useDocumentScrollRetention(visible: boolean, key = "", reset = 0, onReset?: () => void) {
   const lastReset = useRef(reset);
   const saved = useRef(new Map<string, number>());
   const visibleRef = useRef(visible);
@@ -65,6 +66,7 @@ export function useDocumentScrollRetention(visible: boolean, key = "", reset = 0
       lastReset.current = reset;
       saved.current.set(key, 0);
       window.scrollTo(0, 0);
+      onReset?.();
       return;
     }
     const y = saved.current.get(key);
@@ -104,5 +106,5 @@ export function useDocumentScrollRetention(visible: boolean, key = "", reset = 0
     const timer = window.setTimeout(finish, SCROLL_RESTORE_WINDOW_MS);
     for (const type of USER_SCROLL_INTENT_EVENTS) window.addEventListener(type, finish, { capture: true, passive: true });
     return stop;
-  }, [visible, key, reset]);
+  }, [visible, key, reset, onReset]);
 }

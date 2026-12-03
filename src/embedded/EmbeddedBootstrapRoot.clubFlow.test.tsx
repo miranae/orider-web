@@ -1,6 +1,6 @@
 import { collection, doc } from "firebase/firestore";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useNavigationType } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useNavigationType } from "react-router-dom";
 import { httpsCallable } from "firebase/functions";
 import { auth, firestore, functions, initFirebase } from "../services/firebase";
 import { setDocData, setCallableImplementation, simulateLogin } from "../__tests__/mocks/firebase";
@@ -28,7 +28,7 @@ vi.mock("../services/appHandoff", () => ({ consumeAppHandoffCode: vi.fn().mockRe
 
 
 // 앱 전체를 띄우는 통합 테스트라 단독으로도 3초 안팎 걸린다 — 게이트처럼 부하가 높을 때 기본 5초에 걸리지 않게 여유를 준다.
-it("opens meetings, the real creation form, replaces the meetings back link and news tab without replacing the embedded session", async () => {
+it("opens the real meeting form, pops back to its parent, and replaces the news tab without reopening the session", async () => {
   simulateLogin({ uid: "owner-1" });
   isolated.auth.currentUser = { uid: "owner-1" };
   setDocData("groups/club-lara", { name: "One coherent club", creatorId: "another-host", memberCount: 3, description: "Club introduction", sports: ["bike"], visibility: "public" });
@@ -45,9 +45,10 @@ it("opens meetings, the real creation form, replaces the meetings back link and 
     for (const listener of listeners) listener({ version: 1, type, payload });
   });
   function HistoryAction() { return <output data-testid="history-action">{useNavigationType()}</output>; }
-  const view = render(<MemoryRouter initialEntries={["/ko/embed/clubs/club-lara"]}><HistoryAction /><Routes>
+  window.history.replaceState({ idx: 0 }, "", "/ko/embed/clubs/club-lara");
+  const view = render(<BrowserRouter><HistoryAction /><Routes>
     <Route path="/:lang/embed/clubs/:groupId/*" element={<EmbeddedBootstrapRoot bridgeFactory={factory} surfaceKind="club-detail" />} />
-  </Routes></MemoryRouter>);
+  </Routes></BrowserRouter>);
   await waitFor(() => expect(send.mock.calls.some(([type]) => type === "bootstrap.ready")).toBe(true));
   await emit("host.authorize", { expectedUid: "owner-1", contractVersion: 1 });
   await waitFor(() => expect(send).toHaveBeenCalledWith("auth.state", { uid: "owner-1" }, undefined));
@@ -65,7 +66,8 @@ it("opens meetings, the real creation form, replaces the meetings back link and 
   expect(document.documentElement.dataset.theme).toBe("dark");
   fireEvent.click(screen.getByRole("link", { name: "← 모임 목록" }));
   await screen.findByRole("link", { name: "모임 만들기" });
-  expect(screen.getByTestId("history-action")).toHaveTextContent("REPLACE");
+  expect(screen.getByTestId("history-action")).toHaveTextContent("POP");
+  expect(window.history.state.idx).toBe(0);
   fireEvent.click(screen.getByRole("link", { name: "소식", exact: true }));
   await screen.findByText("Club introduction");
   expect(screen.getByRole("link", { name: "소식", exact: true })).toHaveAttribute("aria-current", "page");
@@ -81,5 +83,6 @@ it("opens meetings, the real creation form, replaces the meetings back link and 
   expect(auth).toBeUndefined(); expect(firestore).toBeUndefined(); expect(functions).toBeUndefined();
   expect(initFirebase).not.toHaveBeenCalled();
   view.unmount();
+  window.history.replaceState(null, "", "/");
   expect(dispose).toHaveBeenCalledTimes(1);
 }, 15000);

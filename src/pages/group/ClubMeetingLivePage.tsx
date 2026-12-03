@@ -1,4 +1,4 @@
-import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
+import { useEmbeddedBackTo, useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import MeetingDiscord from "../../features/club-preparation/MeetingDiscord";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -13,6 +13,7 @@ import MeetingSpectatorView from "../../features/club-spectator/MeetingSpectator
 
 export default function ClubMeetingLivePage() {
   const embedded = useEmbeddedMode();
+  const backTo = useEmbeddedBackTo();
   const {groupId, meetingId} = useParams();
   const {user, loading, signIn} = useAuth();
   const {i18n} = useTranslation();
@@ -25,8 +26,10 @@ export default function ClubMeetingLivePage() {
   const errorCode = live.error && typeof live.error === "object" && "code" in live.error ? String(live.error.code).replace(/^(functions|firestore)\//, "") : "";
   if (loading) return <LoadingSkeleton kind="list" count={3} />;
   if (!user) return <EmptyState title={en ? "Sign in to watch this club meeting." : "로그인하고 클럽 모임을 관전하세요."} actions={[{label: en ? "Sign in" : "로그인", onClick: () => void signIn()}]} />;
+  const meetingPath = `/club/${groupId}/meetings/${meetingId}`;
   return <main className="site-shell club-live-page">
-    <Link to={`/club/${groupId}/meetings/${meetingId}`} replace={embedded || undefined}>← {en ? "Meeting" : "모임 상세"}</Link>
+    <Link to={meetingPath} replace={embedded || undefined}
+      onClick={event => { if (backTo(meetingPath)) event.preventDefault(); }}>← {en ? "Meeting" : "모임 상세"}</Link>
     {live.loading && <LoadingSkeleton kind="list" count={3} />}
     {live.error != null && !live.data && (errorCode === "permission-denied"
       ? <ErrorState title={en ? "Only club members can watch this meeting." : "클럽 회원만 볼 수 있어요."}

@@ -28,3 +28,7 @@ export function useHostWebBack(surface: "clubs" | "courses") {
   const capabilities = useEmbeddedHostCapabilities();
   return pathname.includes(`/embed/${surface}/`) && capabilities.includes(HOST_WEB_BACK_CAPABILITY);
 }
+
+/** Try returning to the preceding entry before a named back control uses its route fallback. */
+export const EmbeddedPreviousPathContext = createContext<(to: string) => boolean>(() => false);
+export const useEmbeddedBackTo = () => useContext(EmbeddedPreviousPathContext);

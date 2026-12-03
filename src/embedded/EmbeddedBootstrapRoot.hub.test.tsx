@@ -44,7 +44,7 @@ function hubSurfaceMock(testId: string) {
       const action = useNavigationType();
       const { user, signIn } = useAuth();
       if (testId === "clubs-surface") mocks.captureClubServices(services);
-      return <div data-testid={testId} data-viewer={user?.uid ?? "guest"}>
+      return <div data-testid={testId} data-embedded-scroll-container data-viewer={user?.uid ?? "guest"}>
         <button type="button" onClick={() => void signIn()}>sign in</button>
         <button type="button" onClick={onReady}>ready</button>
         <a href="/ko/club/club-1">club detail</a>
@@ -185,9 +185,11 @@ describe("app tab hub embeds", () => {
     </MemoryRouter>);
     await authorize(bridge, { expectedUid: "owner-1", contractVersion: 1 });
     act(() => bridge.emit(message("host.sessionAccepted", accepted)));
-    await screen.findByTestId(`${surfaceKind}-surface`);
+    const panel = await screen.findByTestId(`${surfaceKind}-surface`);
+    panel.scrollTop = 120;
     act(() => bridge.emit(message("host.surfaceSelected", { surface: surfaceKind })));
     expect(scroll).toHaveBeenLastCalledWith(0, 0);
+    expect(panel.scrollTop).toBe(0);
     expect(screen.getByTestId("selection-url")).toHaveTextContent("?hubPage=events");
     scroll.mockRestore();
   });

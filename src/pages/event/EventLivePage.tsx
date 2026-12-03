@@ -1,4 +1,4 @@
-import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
+import { useEmbeddedBackTo, useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import { isLocalWorldEventEnabled, useWorldEvent, type WorldViewport } from "../../features/ride-world/useWorldEvent";
 import "../EventControls.css";
 import GlossaryProvider from "../../components/common/GlossaryProvider";
@@ -316,6 +316,7 @@ export default function EventLivePage() {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const embedded = useEmbeddedMode();
+  const backTo = useEmbeddedBackTo();
   const [searchParams] = useSearchParams();
   const highlightBib = searchParams.get("bib") ? Number(searchParams.get("bib")) : null;
 
@@ -778,6 +779,7 @@ export default function EventLivePage() {
         <Link
           to={`/event/${eventId}`}
           replace={embedded || undefined}
+          onClick={event => { if (backTo(`/event/${eventId}`)) event.preventDefault(); }}
           style={{
             color: "var(--ink-3)",
             fontSize: "var(--ft-body-size)",

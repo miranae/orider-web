@@ -1,11 +1,23 @@
-import { useContext, useMemo, type ReactNode } from "react";
-import { UNSAFE_NavigationContext, createPath, useLocation } from "react-router-dom";
+import { useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { UNSAFE_NavigationContext, createPath, useLocation, useNavigate } from "react-router-dom";
+import { EmbeddedPreviousPathContext } from "./EmbeddedNavigationContext";
+import { embeddedNavigationDepth } from "./navigationDepth";
 import { embeddedInternalDestination } from "./hubNavigation";
 
 /** Map internal Link targets at the router boundary so Link owns replace, state and click handling. */
 export function EmbeddedLinkRouter({ children }: { children: ReactNode }) {
   const context = useContext(UNSAFE_NavigationContext);
-  const { pathname, search } = useLocation();
+  const { pathname, search, key } = useLocation();
+  const visited = useRef(new Map<number, string>());
+  const navigate = useNavigate();
+  const depth = embeddedNavigationDepth(window.history);
+  useLayoutEffect(() => { visited.current.set(depth, pathname); }, [depth, key, pathname]);
+  const backTo = (to: string) => {
+    const destination = embeddedInternalDestination(pathname, to, search);
+    if (depth === 0 || !destination || visited.current.get(depth - 1) !== destination.split(/[?#]/)[0]) return false;
+    navigate(-1);
+    return true;
+  };
   const value = useMemo(() => {
     const { navigator } = context;
     const map = (to: Parameters<typeof navigator.push>[0]) => {
@@ -21,5 +33,7 @@ export function EmbeddedLinkRouter({ children }: { children: ReactNode }) {
       },
     };
   }, [context, pathname, search]);
-  return <UNSAFE_NavigationContext.Provider value={value}>{children}</UNSAFE_NavigationContext.Provider>;
+  return <UNSAFE_NavigationContext.Provider value={value}>
+    <EmbeddedPreviousPathContext.Provider value={backTo}>{children}</EmbeddedPreviousPathContext.Provider>
+  </UNSAFE_NavigationContext.Provider>;
 }

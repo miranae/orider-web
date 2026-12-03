@@ -142,7 +142,10 @@ vi.mock("./surfaces/FitnessSurface", () => {
         mocks.surfaceLifecycle("fitness", "mount");
         return () => mocks.surfaceLifecycle("fitness", "unmount");
       }, []);
-      return <div data-testid="fitness-surface" data-active={String(active)} />;
+      return <div data-testid="fitness-surface" data-active={String(active)}>
+        <a href="#condition-load">Condition load shortcut</a>
+        <section id="condition-load" data-testid="condition-load" />
+      </div>;
     },
   };
 });
@@ -521,6 +524,24 @@ describe("EmbeddedBootstrapRoot session gate", () => {
     expect(mocks.consumeHandoff).toHaveBeenCalledTimes(handoffs);
   });
 
+  it("waits for condition readiness after retapping from a previously ready plan", async () => {
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const bridge = createFakeBridge();
+    renderBootstrap(bridge, "/ko/embed/fitness", "fitness");
+    await act(async () => bridge.emit(hostMessage("host.authorize", { expectedUid: "owner-1", contractVersion: 1 })));
+    act(() => bridge.emit(hostMessage("host.sessionAccepted", acceptedPayload())));
+    await screen.findByTestId("fitness-surface");
+    act(() => bridge.emit(hostMessage("host.surfaceSelected", { surface: "fitness" }, "opened")));
+    fireEvent.click(screen.getByRole("tab", { name: /계획\/기록|Plan \/ records/ }));
+    await screen.findByTestId("plan-surface");
+    act(() => mocks.surfaceReadyCallbacks.plan?.("fresh", true));
+    act(() => bridge.emit(hostMessage("host.surfaceSelected", { surface: "fitness" }, "retap")));
+    await screen.findByTestId("fitness-surface");
+    expect(bridge.sent.some(item => item.type === "surface.ready" && item.requestId === "retap")).toBe(false);
+    act(() => mocks.surfaceReadyCallbacks.fitness?.("fresh", true));
+    expect(bridge.sent.some(item => item.type === "surface.ready" && item.requestId === "retap")).toBe(true);
+  });
+
   it("TC-1-11 / TC-1-27: coach replaces three tabs and reports push, back and new-document depth", async () => {
     const path = "/ko/embed/fitness";
     window.history.replaceState({ idx: 8 }, "", `${path}?page=condition&decisionId=linked`);
@@ -546,12 +567,20 @@ describe("EmbeddedBootstrapRoot session gate", () => {
     expect(window.location.search).toBe("?page=condition&decisionId=linked");
     expect(depths()).toEqual([{ depth: 0 }]);
     const initialLength = window.history.length;
+    const scroll = vi.fn();
+    const load = await screen.findByTestId("condition-load");
+    Object.defineProperty(load, "scrollIntoView", { value: scroll });
+    fireEvent.click(screen.getByRole("link", { name: "Condition load shortcut" }));
+    expect(scroll).toHaveBeenCalledOnce();
+    expect(window.history.length).toBe(initialLength);
+    expect(window.history.state.idx).toBe(0);
+    expect(window.location.hash).toBe("#condition-load");
     for (const name of [/계획\/기록|Plan \/ records/, /목표|Goals/, /분석|Analysis/]) {
       fireEvent.click(await screen.findByRole("tab", { name }));
       expect(window.history.length).toBe(initialLength);
       expect(window.history.state.idx).toBe(0);
     }
-    expect(depths()).toEqual(Array.from({ length: 4 }, () => ({ depth: 0 })));
+    expect(depths()).toEqual(Array.from({ length: 5 }, () => ({ depth: 0 })));
     fireEvent.click(screen.getByText("Open detail"));
     expect(depths().at(-1)).toEqual({ depth: 1 });
     expect(window.history.length).toBe(initialLength + 1);
@@ -560,6 +589,14 @@ describe("EmbeddedBootstrapRoot session gate", () => {
     expect(window.location.search).toBe("?page=analysis");
     act(() => window.history.forward());
     await waitFor(() => expect(depths().at(-1)).toEqual({ depth: 1 }));
+    const scrollTop = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    act(() => bridge.emit(hostMessage("host.surfaceSelected", { surface: "fitness" }, "retap-from-detail")));
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(window.history.state.idx).toBe(0);
+    expect(scrollTop).toHaveBeenLastCalledWith(0, 0);
+    expect(depths().at(-1)).toEqual({ depth: 0 });
+    fireEvent.click(screen.getByText("Open detail"));
+    expect(depths().at(-1)).toEqual({ depth: 1 });
 
     view.unmount();
     startEmbeddedNavigationHistory(window.history);

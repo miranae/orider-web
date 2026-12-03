@@ -305,9 +305,10 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
                   <button key={i} type="button" data-testid={hasPlan && dayActs.length === 0 ? "P1-2-2" : "P1-2-1"} className="mobile-log__calendar-day" disabled={dayActs.length === 0 && !hasPlan}
                     aria-label={dayActs.length > 0 ? t("mobileLog.dayActivitiesTitle", { month: date.getUTCMonth() + 1, day: date.getUTCDate(), count: dayActs.length }) : undefined}
                     onClick={() => {
-                      if (hasPlan && (!plansByDate[key]?.length || (embeddedCoach && dayActs.length === 0))) {
+                      const planCount = plansByDate[key]?.length ?? 0;
+                      if (hasPlan && (planCount === 0 || (embeddedCoach && dayActs.length === 0 && planCount === 1))) {
                         const plan = `/coach/plan?sport=${plannedSports[key] ?? "bike"}&date=${key}`;
-                        if (embeddedCoach) navigate(plan, { state: { embeddedCoachBack: "records" } });
+                        if (embeddedCoach) navigate(plan, { state: { embeddedCoachBack: "records", embeddedRecordsSearch: location.search } });
                         else navigate(plan);
                       } else if (hasPlan || dayActs.length > 1) openDay(key);
                       else if (dayActs.length === 1) navigate(`/activity/${dayActs[0]!.id}`);

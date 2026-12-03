@@ -1,4 +1,4 @@
-import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
+import { useEmbeddedBackTo, useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import { isProductionWorldEventEnabled, useWorldEvent, type WorldViewport } from "../../features/ride-world/useWorldEvent";
 import "../EventControls.css";
 import GlossaryProvider from "../../components/common/GlossaryProvider";
@@ -269,6 +269,7 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
   const embedded = useEmbeddedMode();
+  const backTo = useEmbeddedBackTo();
   const { user, loading: authLoading, signIn } = useAuth();
   const dialog = useDialog();
 
@@ -793,7 +794,10 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
       >
         <Button
           type="button"
-          onClick={() => navigate(`/event/${eventId}`, embedded ? { replace: true } : undefined)}
+          onClick={() => {
+            const to = `/event/${eventId}`;
+            if (!backTo(to)) navigate(to, embedded ? { replace: true } : undefined);
+          }}
           style={{
             background: "none",
             border: "none",

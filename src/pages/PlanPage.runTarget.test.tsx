@@ -149,6 +149,7 @@ it("TC-1-11 and TC-1-28: planned-only date pushes a detail with back, while week
       <output data-testid="entry">{action} {search}</output>
       {page === "records"
         ? <MobileLogPage activities={[]} plannedDates={["2026-10-01"]} plannedSports={{ "2026-10-01": "run" }}
+            plansByDate={{ "2026-10-01": [{ discipline: "run", workout: "easyRun", plannedTSS: 25, plannedDurationMin: 30 }] }}
             year={2026} month={9} onChangeMonth={vi.fn()} />
         : <PlanPage />}
     </EmbeddedNavigationContext.Provider>;

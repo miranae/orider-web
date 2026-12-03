@@ -246,7 +246,7 @@ export function PlanView({ model, run30, startMode = WEB_START_MODE }: {
   const headerLoadComparison = isMobile ? null : loadComparison;
   const goalLink = <>{fromRecords && <EmbeddedBackButton onClick={() => {
     if (embeddedNavigationDepth(window.history) > 0) navigate(-1);
-    else navigate(`/athlete/me/activities?view=calendar&sport=${discipline}${targetDate ? `&date=${encodeURIComponent(targetDate)}` : ""}`, { replace: true });
+    else navigate(`/athlete/me/activities${location.state.embeddedRecordsSearch ?? "?view=calendar"}`, { replace: true });
   }} />}<PlanComparisonReturn /><header data-testid="K4-0" className="site-shell coach-page-header"><Text data-testid="K4-0-1" as="h1" variant="pageTitle">{isMobile ? t("planRecords.planShort") : t("mobile.weeklyPlan")}</Text><div data-testid="K4-0-2"><DisciplineTabs value={discipline} disabledKeys={["swim"]} /></div></header>{discipline === "run" && headerLoadComparison}<PlanRecordNavigation date={recordDate} compact={isMobile} />{discipline !== "run" && headerLoadComparison}{model.goalMatchesDiscipline && weeks.length > 0 && (mobileWeekOffset !== 0 || targetDate) && <Button size="sm" variant="ghost" onClick={() => {
     setMobileWeekOffset(0);
     const next = new URLSearchParams(searchParams);
