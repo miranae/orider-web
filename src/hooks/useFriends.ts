@@ -6,6 +6,7 @@ import {
 import { httpsCallable } from "firebase/functions";
 import type { Firestore } from "firebase/firestore";
 import { useFirebaseServices, type FirebaseServices } from "../contexts/FirebaseServicesContext";
+import { callApprovedEmbeddedMutation } from "../embedded/callApprovedActivityRead";
 import { useAuth } from "../contexts/AuthContext";
 import { track, trackEmbedded } from "../services/analytics";
 import { logClientError } from "../services/errorLogger";
@@ -28,6 +29,16 @@ function trackFriendEvent(services: FirebaseServices, eventName: string, params?
   if (services.scope !== "embedded") { track(eventName, params); return; }
   const origin = globalThis.location.origin;
   void trackEmbedded(services.functions.app, eventName, { ...params, page_location: origin, page_referrer: origin, page_title: "ORider" }).catch(() => {});
+}
+
+async function callFriendMutation<T>(
+  services: FirebaseServices,
+  user: FirebaseServices["auth"]["currentUser"],
+  route: "addFriendByCode" | "acceptFriendRequest" | "removeFriend",
+  data: Record<string, string>,
+): Promise<T> {
+  if (services.scope === "embedded") return callApprovedEmbeddedMutation<T>(services, user, route, data);
+  return (await httpsCallable<typeof data, T>(services.functions, route)(data)).data;
 }
 
 export interface FriendRequester {
@@ -184,15 +195,14 @@ export function useFriends() {
     if (!user || actionLoading) return null;
     setActionLoading(true);
     try {
-      const fn = httpsCallable<{ friendCode: string }, { success?: boolean; alreadyFriends?: boolean; friendId: string; friendNickname?: string }>(
-        functions, "addFriendByCode",
+      const result = await callFriendMutation<{ success?: boolean; alreadyFriends?: boolean; friendId: string; friendNickname?: string }>(
+        services, user, "addFriendByCode", { friendCode: code },
       );
-      const result = await fn({ friendCode: code });
       trackFriendEvent(services, "friend_add_by_code", {
         via,
-        already_friends: result.data.alreadyFriends ? "true" : "false",
+        already_friends: result.alreadyFriends ? "true" : "false",
       });
-      return result.data;
+      return result;
     } finally {
       setActionLoading(false);
     }
@@ -202,8 +212,7 @@ export function useFriends() {
     if (!user || pendingAcceptsRef.current.has(requesterId)) return;
     pendingAcceptsRef.current.add(requesterId);
     try {
-      const fn = httpsCallable(functions, "acceptFriendRequest");
-      await fn({ requesterId });
+      await callFriendMutation(services, user, "acceptFriendRequest", { requesterId });
       trackFriendEvent(services, "friend_request_accept");
     } finally {
       pendingAcceptsRef.current.delete(requesterId);
@@ -218,11 +227,7 @@ export function useFriends() {
 
   const removeFriend = useCallback(async (friendId: string) => {
     if (!user) return;
-    const fn = httpsCallable<{ friendId: string }, { success?: boolean; friendId?: string }>(
-      functions,
-      "removeFriend",
-    );
-    await fn({ friendId });
+    await callFriendMutation(services, user, "removeFriend", { friendId });
     trackFriendEvent(services, "friend_remove");
   }, [user, firestore, functions, services]);
 

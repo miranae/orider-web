@@ -13,7 +13,7 @@ import { OriderThemeProvider } from "../theme";
 import { track, trackEmbedded } from "../services/analytics";
 
 const isolated = vi.hoisted(() => ({
-  auth: { currentUser: { uid: "owner-1", isAnonymous: false } as { uid: string; isAnonymous: boolean } | null, authStateReady: vi.fn().mockResolvedValue(undefined) },
+  auth: { currentUser: null as { uid: string; isAnonymous: boolean; getIdToken?: () => Promise<string> } | null, authStateReady: vi.fn().mockResolvedValue(undefined) },
   firestore: { instance: "embedded-only" }, functions: { app: { name: "embedded-only", options: { projectId: "embedded-project" } } },
   ordinaryInit: vi.fn(),
 }));
@@ -73,7 +73,7 @@ async function signIn(path: string) {
 }
 
 beforeEach(() => {
-  isolated.auth.currentUser = { uid: "owner-1", isAnonymous: false };
+  isolated.auth.currentUser = { uid: "owner-1", isAnonymous: false, getIdToken: async () => "approved-test-user" };
   simulateLogin({ uid: "owner-1" });
   setDocData("users/owner-1", { ...createMockProfile(), nickname: "owner" });
   setDocData("users_public/owner-1", { ...createMockProfile(), id: "owner-1", nickname: "owner" });
@@ -83,6 +83,7 @@ beforeEach(() => {
   setCallableResult("getPublicSegmentMetadata", { data: { items: [], cursor: null, hasMore: false } });
   setCollectionDocs("users/owner-1/bikeProfiles", [{ id: "road", name: "로드", updatedAt: 200 }]);
 });
+afterEach(() => vi.unstubAllGlobals());
 
 it("switches my profile tabs in place under the header with only the isolated Firebase app", async () => {
   const docCalls = vi.mocked(doc).mock.calls.length, collectionCalls = vi.mocked(collection).mock.calls.length;
@@ -207,19 +208,34 @@ it("opens the friends tab with the subscriber view from the URL", async () => {
   expect(leftEmbed(send)).toEqual([]);
 }, 30000);
 
-it("writes from the friends tab go through the injected Firebase app and embedded analytics", async () => {
-  setCallableResult("addFriendByCode", { data: { success: true, friendId: "new-friend", friendNickname: "새 친구" } });
-  const { send } = await signIn("/ko/embed/athlete/owner-1/friends");
+it.each(["approved", "revoked"])("only submits a friend addition and tracks it while %s", async approval => {
+  vi.mocked(trackEmbedded).mockClear();
+  const fetchMock = vi.fn(async (_url: string, _request: RequestInit) => Response.json({ result: { success: true, friendId: "new-friend", friendNickname: "새 친구" } }));
+  vi.stubGlobal("fetch", fetchMock);
+  const { send, emit } = await signIn("/ko/embed/athlete/owner-1/friends");
   const page = await screen.findByTestId("P3-0", {}, { timeout: 8000 });
   // 탭 줄이 이미 「친구」라 큰 제목은 숨긴다.
   expect(within(page).queryByRole("heading", { level: 1 })).toBeNull();
-  const calls = vi.mocked(httpsCallable).mock.calls.length;
+  let finishToken: ((token: string) => void) | undefined;
+  if (approval === "revoked") {
+    isolated.auth.currentUser!.getIdToken = () => new Promise(resolve => { finishToken = resolve; });
+  }
   fireEvent.change(within(page).getByTestId("P3-3-1"), { target: { value: "ORD1234" } });
   fireEvent.click(within(page).getByRole("button", { name: "추가" }));
-  await waitFor(() => expect(mockCallableInvocations).toContainEqual({ name: "addFriendByCode", data: { friendCode: "ORD1234" } }));
-  const factories = vi.mocked(httpsCallable).mock.calls.slice(calls).filter(([, name]) => name === "addFriendByCode");
-  expect(factories).toHaveLength(1);
-  expect(factories[0]![0]).toBe(isolated.functions);
+  const additions = () => fetchMock.mock.calls.filter(([url]) => url.endsWith("/addFriendByCode"));
+  if (approval === "revoked") {
+    await waitFor(() => expect(finishToken).toBeDefined());
+    await emit("host.sessionRejected", { reason: "expired" });
+    await act(async () => finishToken!("old-test-user"));
+    expect(additions()).toHaveLength(0);
+    expect(trackEmbedded).not.toHaveBeenCalled();
+    return;
+  }
+  await waitFor(() => expect(additions()).toHaveLength(1));
+  const [url, request] = additions()[0]!;
+  expect(url).toContain("embedded-project");
+  expect(request.headers).toEqual(expect.objectContaining({ Authorization: "Bearer approved-test-user", "X-Firebase-AppCheck": "embedded-token" }));
+  expect(JSON.parse(String(request.body))).toEqual({ data: { friendCode: "ORD1234" } });
   await waitFor(() => expect(trackEmbedded).toHaveBeenCalledWith(isolated.functions.app, "friend_add_by_code", expect.objectContaining({ via: "manual" })));
   // 분석 이벤트에 내 uid 가 든 경로를 남기지 않는다.
   expect(JSON.stringify(vi.mocked(trackEmbedded).mock.calls)).not.toContain("owner-1");
