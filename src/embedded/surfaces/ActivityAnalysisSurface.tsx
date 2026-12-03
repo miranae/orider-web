@@ -18,6 +18,7 @@ import { ActivityReanalysisControl } from "../../features/activity/detail/Activi
 import AiRideAnalysisCard from "../../components/activity/AiRideAnalysisCard";
 import { useSavedActivityAnalysisSelection } from "../../hooks/useSavedActivityAnalysisSelection";
 import { useActivityAnalysisModel } from "../../hooks/useActivityAnalysisModel";
+import { useEmbeddedContent } from "../surfaceLoading";
 import { Resolvable } from "../../components/redesign/states/Resolvable";
 
 export interface ActivityAnalysisSurfaceProps {
@@ -74,7 +75,24 @@ export default function ActivityAnalysisSurface({
     }
   }, [model.activity, model.overview.retry, model.retryActivity, model.retryStreams, retryKey]);
 
+  const activitySettled = !model.loadingActivity && !model.activityProcessing;
+  const analysisSettled = !model.loadingStreams && !model.showStreamSpinner && !model.overview.loading
+    && model.serverMetrics?.status !== "loading";
+  const showingAnalysis = hasStoredAnalysis || model.overview.response?.status === "available"
+    || Boolean(model.analysisTabProps && (model.sport === "run" || !model.loadingStreams && !model.showStreamSpinner));
+  const missingActivity = activitySettled && !model.activity && !model.activityLoadError;
+  const streamsFailed = !showingAnalysis && analysisSettled && (model.streamsError || model.overview.error);
+  const embedded = useEmbeddedContent("activity_analysis", {
+    attempt: retryKey,
+    loading: !activitySettled || Boolean(model.activity && model.activity.id !== activityId)
+      || Boolean(model.activity && !showingAnalysis && !analysisSettled),
+    error: model.activityLoadError || (streamsFailed ? model.overview.failure ?? model.streamsError ?? model.overview.error : null),
+    reason: missingActivity ? "not_found" : undefined,
+    code: model.activityLoadError ? "activity_load_failed" : missingActivity ? "activity_not_found" : "streams_load_failed",
+  });
+
   useEffect(() => {
+    if (embedded) return;
     let code: SurfaceErrorCode;
     if (model.activityLoadError) code = "activity_load_failed";
     else if (!model.loadingActivity && !model.activity && !model.activityProcessing) code = "activity_not_found";
@@ -88,6 +106,7 @@ export default function ActivityAnalysisSurface({
     onError(code);
   }, [
     activityId,
+    embedded,
     model.activity,
     model.activityLoadError,
     hasStoredAnalysis,
@@ -108,12 +127,13 @@ export default function ActivityAnalysisSurface({
       || model.activityLoadError || !model.activity || model.activity.id !== activityId
       || model.activityProcessing
       || (!hasStoredAnalysis && (model.loadingStreams || model.showStreamSpinner || !model.analysisTabProps)
-        && model.overview.response?.status !== "available")
+        && model.overview.response?.status !== "available"
+        && !(embedded && analysisSettled && !streamsFailed))
     ) return;
     readyKey.current = retryKey;
     onReady();
   }, [
-    activityId, model.activity, model.activityLoadError,
+    activityId, analysisSettled, embedded, streamsFailed, model.activity, model.activityLoadError,
     model.activityProcessing,
     hasStoredAnalysis,
     model.analysisTabProps,

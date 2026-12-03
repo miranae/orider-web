@@ -481,6 +481,22 @@
       "aria": "{{count}} 個讚：{{names}}"
     }
   },
+  "embeddedFailure": {
+    "network": "請檢查網路連線",
+    "timeout": "回應時間過長，請再試一次",
+    "denied": "你沒有權限查看此內容",
+    "not_found": "找不到此內容，可能已遭刪除",
+    "title": "無法載入{{surface}}畫面",
+    "surface": {
+      "clubs": "俱樂部",
+      "explore": "探索",
+      "club-detail": "俱樂部",
+      "course-detail": "路線",
+      "segment-detail": "路段",
+      "event-detail": "活動",
+      "activity-analysis": "分析"
+    }
+  },
   "embeddedStatus": {
     "hubLoading": "正在載入內容。",
     "cached": "正在顯示先前儲存的資訊。",

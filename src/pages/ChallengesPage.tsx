@@ -1,4 +1,5 @@
 import "./ExploreReview.css";
+import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../contexts/AuthContext";
 import { useMyGroups } from "../hooks/useGroup";
@@ -12,6 +13,7 @@ export default function ChallengesPage() {
   const { t } = useTranslation("common");
   const { user } = useAuth();
   const { groups, loading, error, retry } = useMyGroups(user?.uid);
+  useEmbeddedContent("challenges", { loading: Boolean(user) && loading, error });
   return <div className="explore-challenges-surface space-y-4">
     <Text data-testid="E4-0" as="h1" variant="pageTitle" className="explore-page-title">{t("nav.challenges")}</Text>
     {!user ? <div data-testid="E4-1-3" className="space-y-4">

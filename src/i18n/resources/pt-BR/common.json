@@ -481,6 +481,22 @@
       "aria": "{{count}} curtidas: {{names}}"
     }
   },
+  "embeddedFailure": {
+    "network": "Verifique sua conexão com a internet",
+    "timeout": "A resposta está demorando. Tente novamente",
+    "denied": "Você não tem permissão para ver este conteúdo",
+    "not_found": "Não encontrado. Pode ter sido excluído",
+    "title": "Não foi possível carregar {{surface}}",
+    "surface": {
+      "clubs": "Clubes",
+      "explore": "Explorar",
+      "club-detail": "Clube",
+      "course-detail": "Percurso",
+      "segment-detail": "Segmento",
+      "event-detail": "Evento",
+      "activity-analysis": "Análise"
+    }
+  },
   "embeddedStatus": {
     "hubLoading": "Carregando conteúdo.",
     "cached": "Exibindo informações salvas anteriormente.",

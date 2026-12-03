@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { SurfaceLoadingContext } from "../../embedded/surfaceLoading";
 import { onAuthStateChanged } from "firebase/auth";
 import { useSignInResolve } from "../../hooks/useSignInResolve";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -17,6 +19,7 @@ const date = (value: number) => new Date(value + 9 * 3600000).toISOString().slic
 const REVALIDATE_AFTER_MS = 5 * 60_000;
 export default function SegmentLeaderboard({ segmentId }: { segmentId: string }) {
   const { t } = useTranslation("segment");
+  const embedded = useContext(SurfaceLoadingContext) !== null;
   const { user } = useAuth();
   const signInResolve = useSignInResolve();
   const services = useFirebaseServices();
@@ -98,7 +101,8 @@ export default function SegmentLeaderboard({ segmentId }: { segmentId: string })
     </Stack></fieldset>
     {!user || user.isAnonymous ? <Text role="status"><Resolvable resolve={signInResolve}>{t("empty.loginRequired")}</Resolvable></Text> : <Button disabled={!valid || view?.loading} loading={view?.loading} onClick={() => void load()}>{t("nativeBoard.load")}</Button>}
     {view?.error && <Text role="alert">{t("nativeBoard.error")}</Text>}
-    {view?.result && <>
+    {view?.result && (embedded && view.result.entries.length === 0 && !view.result.nextCursor && !view.result.limitReached
+      ? <Text role="status">{t("empty.noEffortsYet")}</Text> : <>
       <Text role="status">{t("nativeBoard.coverage", { count: view.result.entries.length })}{view.result.scopeMemberCount !== null && <> · {t("nativeBoard.members", { count: view.result.scopeMemberCount })}</>}</Text>
       {view.result.entries.map(e => <Stack key={e.id} gap="var(--space-1)">
         <LocalizedLink to={`/activity/${e.activityId}`}>{e.nickname || t("nativeBoard.rider")} · {formatElapsedMillis(e.elapsedTime)}</LocalizedLink>
@@ -107,6 +111,6 @@ export default function SegmentLeaderboard({ segmentId }: { segmentId: string })
       </Stack>)}
       {view.result.nextCursor && <Button size="sm" variant="outline" onClick={() => void load(view.result!.nextCursor!)}>{t("nativeBoard.next")}</Button>}
       {!view.result.nextCursor && <Text>{t(view.result.limitReached ? "nativeBoard.limit" : "nativeBoard.end")}</Text>}
-    </>}
+    </>)}
   </Stack></Card>;
 }

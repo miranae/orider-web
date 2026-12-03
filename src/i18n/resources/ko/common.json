@@ -486,6 +486,22 @@
       "aria": "좋아요 {{count}}명: {{names}}"
     }
   },
+  "embeddedFailure": {
+    "network": "인터넷 연결을 확인해 주세요",
+    "timeout": "응답이 늦어요. 다시 시도해 주세요",
+    "denied": "볼 수 있는 권한이 없어요",
+    "not_found": "찾을 수 없어요. 삭제됐을 수 있어요",
+    "title": "{{surface}} 화면을 불러오지 못했어요",
+    "surface": {
+      "clubs": "클럽",
+      "explore": "탐색",
+      "club-detail": "클럽",
+      "course-detail": "코스",
+      "segment-detail": "세그먼트",
+      "event-detail": "이벤트",
+      "activity-analysis": "분석"
+    }
+  },
   "embeddedStatus": {
     "hubLoading": "내용을 불러오고 있어요.",
     "cached": "저장된 이전 정보를 표시하고 있습니다.",

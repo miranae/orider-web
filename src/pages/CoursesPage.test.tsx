@@ -216,6 +216,15 @@ describe("CoursesPage mobile layout", () => {
     expect(denied.closest("button")).toBeNull();
   });
 
+  it("requests location again from the embedded permission prompt", async () => {
+    const getCurrentPosition = vi.fn((_ok: unknown, fail: (err: { code: number }) => void) => fail({ code: 1 }));
+    Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition } });
+    renderWithProviders(<CoursesPage embedded />, { route: "/ko/embed/explore?hubPage=courses" });
+    fireEvent.click(screen.getAllByText("20km")[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: "위치 권한이 필요합니다" }));
+    expect(getCurrentPosition).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps the map hidden by default and shows it from the mobile toggle", async () => {
     renderWithProviders(<CoursesPage />, { route: "/explore/courses" });
 

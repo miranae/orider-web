@@ -1,4 +1,5 @@
 import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
+import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { SEARCH_PAGE_SIZE, usePagedSearch } from "../hooks/usePagedSearch";
 import "../features/courses/course-review.css";
@@ -176,8 +177,9 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
       (pos) => { setMyLoc({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setRadiusKm(km); setLocating(false); },
       (err) => {
         logClientError("CoursesPage.geolocation", err, {});
-        setLocationError(t("error.locationFailed"));
-        setLocationRetryKm(err.code === 1 /* PERMISSION_DENIED */ ? null : km);
+        const permissionDenied = err.code === 1 /* PERMISSION_DENIED */;
+        setLocationError(embedded && permissionDenied ? t("error.locationPermissionRequired") : t("error.locationFailed"));
+        setLocationRetryKm(permissionDenied && !embedded ? null : km);
         setLocating(false);
       },
       { timeout: 8000, maximumAge: 300000 },
@@ -273,6 +275,7 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
   const activeLoadError = searchQuery ? serverSearchError : loadError;
   const activeLoading = searchQuery ? serverSearchLoading : loading;
 
+  useEmbeddedContent("courses", { loading: !hasRendered || activeLoading, error: activeLoadError });
   if (!hasRendered) return null;
 
   return (

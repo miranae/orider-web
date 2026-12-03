@@ -75,6 +75,7 @@
   "filter.tri": "Multiesporte",
   "filter.roles": "Todas as funções",
   "filter.byParticipants": "Participantes",
+  "embeddedEmpty.noClubs": "Você ainda não participa de nenhum clube",
   "empty.noGroups": "Você ainda não participa de nenhum clube — Encontre clubes",
   "empty.noPublicGroups": "Nenhum clube público encontrado",
   "empty.noRides": "Nenhum pedal do clube",

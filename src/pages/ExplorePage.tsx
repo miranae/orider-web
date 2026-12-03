@@ -1,3 +1,4 @@
+import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import { SEARCH_PAGE_SIZE } from "../constants/pagination";
 import InfoTip from "../components/InfoTip";
 import { segmentMetric } from "../features/segments/segmentMetric";
@@ -367,6 +368,7 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
 
   const [allSegments, setAllSegments] = useState<SegmentData[]>(moduleCache.segments);
   const [loading, setLoading] = useState(!moduleCache.overview);
+  const [cachedOverview] = useState(() => moduleCache.overview !== null);
   const [overviewError, setOverviewError] = useState<unknown>(null);
   const [overviewReloadKey, setOverviewReloadKey] = useState(0);
   const [category, setCategory] = useState<Category>("all");
@@ -697,8 +699,8 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
     setTooltipInfo(null);
   }, []);
 
+  useEmbeddedContent("segments", { loading: !hasRendered || loading, error: overviewError, cached: cachedOverview });
   if (!hasRendered) return null;
-
   if (!loading && overviewError) {
     return (
       <div className="flex flex-col -mb-6 lg:h-[calc(100dvh-56px)]">

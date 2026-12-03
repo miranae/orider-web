@@ -75,6 +75,7 @@
   "filter.tri": "통합",
   "filter.roles": "모든 역할",
   "filter.byParticipants": "참가자",
+  "embeddedEmpty.noClubs": "가입한 클럽이 없어요",
   "empty.noGroups": "아직 가입한 클럽이 없어요 — 클럽 찾기",
   "empty.noPublicGroups": "공개 클럽이 없습니다",
   "empty.noRides": "클럽 라이드가 없습니다",
