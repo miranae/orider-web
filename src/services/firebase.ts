@@ -140,10 +140,10 @@ export function getFirebaseApp(): FirebaseApp | undefined {
  * 먼저 실행되면 피드 이미지 discovery 가 밀린다. Callable Functions 는 호출 전에
  * 이 promise 를 await 해서 enforceAppCheck 보안 경로를 유지한다.
  */
-function ensureAppCheckReadyUnchecked(forceRefresh = false): Promise<void> {
+function ensureAppCheckReadyUnchecked(forceRefresh = false, requireToken = false): Promise<void> {
   // Only the existing authenticated QA identities skip the client readiness gate.
   // The server independently verifies Auth UID and all resource permissions.
-  if (isApprovedQaAppCheckUser(_auth?.currentUser, app?.options.projectId)) return Promise.resolve();
+  if (!requireToken && isApprovedQaAppCheckUser(_auth?.currentUser, app?.options.projectId)) return Promise.resolve();
   if (isEmulatorRuntime()) return Promise.resolve();
   if (forceRefresh && appCheckRefreshPromise) return appCheckRefreshPromise;
   if (!forceRefresh && appCheckPromise) return appCheckPromise;
@@ -204,6 +204,8 @@ export function ensureAppCheckReady(forceRefresh = false): Promise<void> {
 export async function getAppCheckToken(forceRefresh = false): Promise<string | null> {
   if (isEmulatorRuntime()) return null;
   await ensureAppCheckReady(forceRefresh);
+  // QA의 일부 callable은 Auth만으로 허용되지만, 토큰을 명시적으로 요구하는 소비자는 실제 제공자를 초기화한다.
+  if (!appCheck) await ensureAppCheckReadyUnchecked(forceRefresh, true);
   if (!appCheck) throw new Error("app-check/not-initialized");
   const tokenResult = await withAppCheckTimeout(getToken(appCheck, forceRefresh));
   if (!tokenResult.token) throw new Error("app-check/empty-token");
