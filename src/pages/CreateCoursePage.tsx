@@ -21,6 +21,7 @@ import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
 import RouteBuilderMap from "../components/course/RouteBuilderMap";
 import { MAX_BUILDER_WAYPOINTS, tryAddWaypoint, undoWaypoint, type Waypoint } from "../features/courseBuilder/routeBuilder";
 import {
+  COURSE_BUILDER_ENABLED,
   CourseRoutingError,
   requestCourseRoute,
   routeHasElevation,
@@ -146,7 +147,7 @@ export default function CreateCoursePage() {
     ? "section"
     : modeParam === "gpx"
       ? "gpx"
-      : modeParam === "builder"
+      : modeParam === "builder" && COURSE_BUILDER_ENABLED
         ? "builder"
         : activityId
           ? "activity"
@@ -675,9 +676,11 @@ export default function CreateCoursePage() {
         >
           {t("creation.gpxMode")}
         </button>
-        <button onClick={() => setMode("builder")} className={buttonClass({ variant: mode === "builder" ? "primary" : "secondary", className: "flex-1" })} aria-pressed={mode === "builder"}>
-          {t("builder.mode")}
-        </button>
+        {COURSE_BUILDER_ENABLED && (
+          <button onClick={() => setMode("builder")} className={buttonClass({ variant: mode === "builder" ? "primary" : "secondary", className: "flex-1" })} aria-pressed={mode === "builder"}>
+            {t("builder.mode")}
+          </button>
+        )}
       </div>
 
       {/* ── Activity / Section Mode ── */}

@@ -1,5 +1,7 @@
 import { httpsCallable, type Functions } from "firebase/functions";
 
+// Enable both builder entry points when routeCourse is ready in production (#1986).
+export const COURSE_BUILDER_ENABLED = false;
 export const COURSE_ROUTING_CALLABLE = "routeCourse";
 
 export type CourseRoutingProfile = "road" | "gravel" | "mtb" | "city";
