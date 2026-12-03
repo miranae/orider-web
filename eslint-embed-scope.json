@@ -264,6 +264,7 @@
   "src/embedded/surfaces/FitnessSurface.tsx",
   "src/embedded/surfaces/HubSurfaceFrame.tsx",
   "src/embedded/surfaces/MenuPageSurface.tsx",
+  "src/embedded/surfaces/OwnProfileTabRow.tsx",
   "src/embedded/surfaces/PlanSurface.tsx",
   "src/embedded/surfaces/PublicActivityBrowser.tsx",
   "src/embedded/surfaces/PublicActivitySafety.tsx",

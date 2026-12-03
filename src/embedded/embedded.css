@@ -61,6 +61,8 @@
   padding-top: var(--space-3);
   min-height: calc(100dvh - var(--orider-host-safe-top, 0px));
 }
+/* 붙은 탭 줄이 앵커·scrollIntoView 대상(친구 초대, 운동일지 기록일 상세)을 가리지 않게 탭 줄 높이만큼 띄운다. */
+.orider-embedded-hub .athlete-own-tab-panel :is([id], section) { scroll-margin-top: calc(var(--orider-host-safe-top, 0px) + var(--space-8) + var(--space-4)); }
 
 
 .orider-embedded-surface--plan .embedded-plan-presentation {

@@ -37,7 +37,8 @@ function AthleteProfileEntry() {
   return <AthletePage meUserId={userId} ownTabs={{
     active: tab,
     nav: <OwnProfileTabRow userId={userId} active={tab} />,
-    content: tab === "profile" ? null : <Suspense fallback={<LoadingSkeleton kind="card" />}><OwnProfileTabContent tab={tab} /></Suspense>,
+    // 탭마다 경계를 새로 만든다 — 같은 경계면 전환(transition) 중 이전 탭이 청크 도착까지 그대로 남는다.
+    content: tab === "profile" ? null : <Suspense key={tab} fallback={<LoadingSkeleton kind="card" />}><OwnProfileTabContent tab={tab} /></Suspense>,
   }} />;
 }
 

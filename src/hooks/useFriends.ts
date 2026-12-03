@@ -54,7 +54,9 @@ function toMillis(value: unknown): number {
 
 export function useFriends() {
   const { user, profile } = useAuth();
-  const { firestore, functions } = useFirebaseServices();
+  // 앱 임베드(내 프로필 「친구」 탭, #2076)에서도 오류 기록이 주입된 서비스로 가게 한다.
+  const services = useFirebaseServices();
+  const { firestore, functions } = services;
   const [friends, setFriends] = useState<FriendRelation[]>([]);
   const [sentRequests, setSentRequests] = useState<{ targetId: string; nickname: string; profileImage: string | null; createdAt: number }[]>([]);
   const [readError, setReadError] = useState<unknown>(null);
@@ -93,7 +95,7 @@ export function useFriends() {
         );
         setLoading(false);
       },
-      (error) => { setReadError(error); setLoading(false); logClientError("useFriends.friends", error, { readAttempt }); },
+      (error) => { setReadError(error); setLoading(false); logClientError("useFriends.friends", error, { readAttempt }, services); },
     );
   }, [user, firestore, functions, readAttempt]);
 
@@ -118,7 +120,7 @@ export function useFriends() {
           }),
         );
       },
-      (error) => { setReadError(error); logClientError("useFriends.requests", error, { readAttempt }); },
+      (error) => { setReadError(error); logClientError("useFriends.requests", error, { readAttempt }, services); },
     );
   }, [user, firestore, functions, readAttempt]);
 
@@ -130,7 +132,7 @@ export function useFriends() {
         const data = doc.data();
         return { targetId: doc.id, nickname: data.targetNickname ?? "", profileImage: data.targetPhotoURL ?? null, createdAt: toMillis(data.createdAt) };
       }));
-    }, error => { setSentRequests([]); setReadError(error); logClientError("useFriends.sentRequests", error); });
+    }, error => { setSentRequests([]); setReadError(error); logClientError("useFriends.sentRequests", error, {}, services); });
   }, [user?.uid, firestore, functions, readAttempt]);
 
   const cancelRequest = useCallback(async (targetId: string) => {
@@ -152,7 +154,7 @@ export function useFriends() {
         setFriendCodeState({ uid, code: null });
       }
     }).catch((error) => {
-      logClientError("useFriends.friendCode", error, { uid });
+      logClientError("useFriends.friendCode", error, { uid }, services);
       if (!cancelled) setFriendCodeState({ uid, code: null });
     })
       .finally(() => { if (!cancelled) setFriendCodeLoadingUid((current) => current === uid ? null : current); });
