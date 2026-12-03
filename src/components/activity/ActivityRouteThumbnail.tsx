@@ -219,7 +219,23 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
   const feedImageUrl = props.encodedPolylineParts ? null
     : (props.shape === "square" ? props.squareImageUrl : props.mapImageUrl) ?? null;
   const hasFeedPreview = !!(feedImageUrl || props.polyline || props.encodedPolylineParts?.length);
-  const feedWithoutRoute = feedPreviewAllowed && !hasFeedPreview;
+  // 저장 이미지가 없는 단일 경로는 화면에 들어올 때 현재 접근 권한을 확인한다. 응답 전에는 받은 경로를 그리고,
+  // 접근 거절·경로 없음·보호/분리 경로로 바뀌면 화면을 떠났다 돌아와도 예전 경로를 다시 그리지 않는다.
+  const verifyFeedRoute = feedPreviewAllowed && !feedImageUrl && !props.encodedPolylineParts && !!props.polyline;
+  const { maps: feedMaps } = usePublicActivityMaps([props.activityId], visible && verifyFeedRoute);
+  const feedMapResolved = visible && verifyFeedRoute && Object.prototype.hasOwnProperty.call(feedMaps, props.activityId);
+  const feedMap = feedMapResolved ? feedMaps[props.activityId] : undefined;
+  const feedScope = useMemo(() => ({ approval, viewer, signedInAt, services, activityId: props.activityId }),
+    [approval, viewer, signedInAt, services, props.activityId]);
+  const [supersededFeedScope, setSupersededFeedScope] = useState<typeof feedScope | null>(null);
+  useEffect(() => {
+    if (!feedMapResolved) return;
+    const routeChanged = !feedMap?.mapPreview.encodedPolyline || feedMap.privacyEnabled === true
+      || !!feedMap.mapPreview.encodedPolylineParts;
+    setSupersededFeedScope(routeChanged ? feedScope : null);
+  }, [feedMapResolved, feedMap, feedScope]);
+  const feedRouteSuperseded = verifyFeedRoute && supersededFeedScope === feedScope;
+  const feedWithoutRoute = feedPreviewAllowed && (!hasFeedPreview || feedRouteSuperseded);
   const { onSettled } = props;
   useEffect(() => {
     if ((feedPreviewAllowed && visible) || feedWithoutRoute) telemetry.end("previewMs");
@@ -234,7 +250,7 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
   return <div ref={host} aria-hidden={props.captureOnly ? true : undefined}
     className={props.captureOnly ? "absolute inset-0 pointer-events-none" : undefined}>
     {feedPreviewAllowed
-      ? hasFeedPreview
+      ? !feedWithoutRoute
         ? <CanonicalActivityRouteThumbnail {...props} onScreen={visible}
           allowCapture={captureFeedThumbnail} feedApproved telemetry={telemetry} />
         : <MapUnavailableNotice />

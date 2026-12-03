@@ -908,7 +908,7 @@ describe("ActivityRouteThumbnail server-approved home feed preview", () => {
       const props = { ...signedInFeedProps, shape, mapImageUrl };
       const view = renderWithProviders(<PublicActivityRouteThumbnail {...props} />,
         { authenticated: true, user: { uid: "viewer-789" } });
-      expect(mapSubscription).not.toHaveBeenCalled();
+      expect(liveEnabled()).toBe(false);
       expect(view.queryByTestId("route-map")).not.toBeInTheDocument();
       expect(thumbnailInvocations()).toEqual([]);
 
@@ -916,7 +916,8 @@ describe("ActivityRouteThumbnail server-approved home feed preview", () => {
       const liveRoute = await view.findByTestId("route-map");
       expect(liveRoute).toHaveAttribute("data-polyline", props.polyline);
       expect(routeMapControl.previewOnly).toBe(false);
-      expect(mapSubscription).not.toHaveBeenCalled();
+      // 응답 전에도 받은 경로를 그리되, 현재 접근 권한 확인은 시작한다.
+      expect(liveEnabled()).toBe(true);
 
       await waitFor(() => expect(thumbnailInvocations().map(({ name, data }) => [name, data])).toEqual([
         ["prepareActivityMapThumbnailUpload", expect.objectContaining({ expectedFileName: fileName, expectedHeadRevision: 3 })],
@@ -950,8 +951,38 @@ describe("ActivityRouteThumbnail server-approved home feed preview", () => {
     const route = await view.findByTestId("route-map");
     expect(route).toHaveAttribute("data-polyline", feedProps.polyline);
     expect(routeMapControl.previewOnly).toBe(false);
-    expect(mapSubscription).not.toHaveBeenCalled();
     expect(thumbnailInvocations()).toEqual([]);
+  });
+
+  it("hides a feed route without a stored image once the current lookup denies it, even after leaving the viewport", async () => {
+    let observeCard: (entries: { isIntersecting: boolean }[]) => void = () => {};
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(private callback: typeof observeCard, private options?: IntersectionObserverInit) {}
+      observe() {
+        if (this.options?.rootMargin === "0px") observeCard = this.callback;
+        else this.callback([{ isIntersecting: true }]);
+      }
+      disconnect() {}
+    });
+    try {
+      const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} />, { authenticated: false });
+      act(() => observeCard([{ isIntersecting: true }]));
+      expect(await view.findByTestId("route-map")).toHaveAttribute("data-polyline", feedProps.polyline);
+      expect(liveEnabled()).toBe(true);
+
+      liveMaps.maps = { [feedProps.activityId]: null };
+      act(() => observeCard([{ isIntersecting: false }]));
+      act(() => observeCard([{ isIntersecting: true }]));
+      expect(await view.findByRole("status")).toBeInTheDocument();
+      expect(view.queryByTestId("route-map")).not.toBeInTheDocument();
+
+      liveMaps.maps = {};
+      act(() => observeCard([{ isIntersecting: false }]));
+      expect(view.queryByTestId("route-map")).not.toBeInTheDocument();
+      expect(view.getByRole("status")).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("keeps split feed previews static without lookup or capture", async () => {

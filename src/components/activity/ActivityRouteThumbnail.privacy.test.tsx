@@ -1,6 +1,6 @@
-import { act, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { onSnapshot } from "firebase/firestore";
-import { mockCallableInvocations, setCallableImplementation, setCallableResult, simulateLogin } from "../../__tests__/mocks/firebase";
+import { mockCallableInvocations, setCallableImplementation, setCallableResult } from "../../__tests__/mocks/firebase";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import ActivityRouteThumbnail from "./ActivityRouteThumbnail";
 
@@ -56,31 +56,25 @@ it.each([
   expect(container.querySelector("[data-map-thumbnail-skeleton]")).toBeInTheDocument();
 });
 
-it("mounts the visible approved feed map without a callable or signal subscription", async () => {
+it("removes an approved feed route without a stored image when the current public map lookup denies access", async () => {
   const activity = {
     ...privatePreview,
     polyline: "37.5665,126.9780;37.5670,126.9790",
     mapImageUrl: null,
     feedPreviewApproval: { uid: "viewer" },
   };
+  setCallableResult("getActivityPublicMaps", { data: { items: [{ activityId: "a", unavailable: true }] } });
   renderWithProviders(
     <ActivityRouteThumbnail {...activity} />,
     { authenticated: true, user: { uid: "viewer" } },
   );
-  expect(await screen.findByTestId("tile-map")).toHaveTextContent(activity.polyline);
   const publicMapCalls = () => mockCallableInvocations.filter(({ name }) => name === "getActivityPublicMaps");
   const signalPaths = () => vi.mocked(onSnapshot).mock.calls.flatMap(([ref]) =>
     "path" in ref && typeof ref.path === "string" && ref.path.startsWith("activity_map_") ? [ref.path] : [],
   );
-  expect(signalPaths()).toEqual([]);
-  expect(subscribeWorld).not.toHaveBeenCalled();
-  expect(publicMapCalls()).toEqual([]);
-
-  setCallableResult("getActivityPublicMaps", { data: { items: [{ activityId: "a", unavailable: true }] } });
-  act(() => simulateLogin({ uid: "new-viewer" }));
   expect(await screen.findByRole("status")).toBeInTheDocument();
   expect(screen.queryByTestId("tile-map")).not.toBeInTheDocument();
-  expect(signalPaths()).toEqual(["activity_map_signals/a", "activity_map_viewer_signals/new-viewer"]);
+  expect(signalPaths()).toEqual(["activity_map_signals/a", "activity_map_viewer_signals/viewer"]);
   expect(subscribeWorld).toHaveBeenCalledOnce();
   expect(publicMapCalls()).toHaveLength(1);
 });
