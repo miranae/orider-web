@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useAuth } from "../contexts/AuthContext";
@@ -98,19 +99,26 @@ vi.mock("../pages/SegmentPage", () => ({
 }));
 
 // 선수 프로필도 실제 AthleteProfileSurface 를 쓰고 웹 선수 프로필 화면만 가볍게 바꾼다.
+// 내 프로필이면 실제 AthletePage 처럼 탭 줄(ownTabs.nav)과 프로필이 아닌 탭의 내용(ownTabs.content)을 그린다(#2076).
 vi.mock("../pages/AthletePage", () => ({
-  default: ({ meUserId }: { meUserId?: string }) => (
-    <div data-testid="athlete-page" data-me={meUserId ?? ""}>
-      <a href="/ko/athlete/rider-1?tab=activities">activities tab</a>
-      <a href="/ko/athlete/rider-2">other rider</a>
-      <a href="/ko/activity/act-1">activity</a>
-      <a href="/ko/athlete/me/records">records tab</a>
-      <a href="/ko/athlete/me/friends">friends tab</a>
-      <a href="/ko/athlete/me/gear">gear tab</a>
-      <a href="/ko/athlete/me">profile tab</a>
+  default: ({ meUserId, ownTabs }: { meUserId?: string; ownTabs?: { active: string; nav: ReactNode; content: ReactNode } }) => (
+    <div data-testid="athlete-page" data-me={meUserId ?? ""} data-tab={ownTabs?.active ?? ""}>
+      {ownTabs?.nav}
+      {ownTabs && ownTabs.active !== "profile" ? ownTabs.content : <>
+        <a href="/ko/athlete/rider-1?tab=activities">activities tab</a>
+        <a href="/ko/athlete/rider-2">other rider</a>
+        <a href="/ko/activity/act-1">activity</a>
+        <a href="/ko/athlete/me/records">records tab</a>
+        <a href="/ko/athlete/me/friends">friends tab</a>
+        <a href="/ko/athlete/me/gear">gear tab</a>
+        <a href="/ko/athlete/me">profile tab</a>
+      </>}
     </div>
   ),
 }));
+// 내 프로필 「운동일지」·「친구」(#2076) — 웹 화면만 가볍게 바꾼다.
+vi.mock("../pages/TrainingLogPage", () => ({ default: () => <div data-testid="training-log-page" /> }));
+vi.mock("../pages/FriendsPage", () => ({ default: () => <div data-testid="friends-page" /> }));
 
 // 내 프로필 「기록」(#2041) — 웹 기록 화면만 가볍게 바꾼다.
 vi.mock("../pages/YearRecapPage", () => ({
@@ -511,9 +519,14 @@ describe("app tab hub embeds", () => {
     expect(screen.queryByTestId("year-recap-page")).toBeNull();
     expect(bridge.sent.some(item => item.type === "navigation.openNative")).toBe(false);
 
-    // 운동일지·친구는 종전대로 앱 화면으로 넘긴다.
+    // 운동일지·친구도 앱 화면으로 넘기지 않고 같은 임베드 안 탭으로 연다(#2076).
     fireEvent.click(screen.getByRole("link", { name: "friends tab" }));
-    expect(bridge.sent).toContainEqual({ type: "navigation.openNative", payload: { path: "/ko/athlete/me/friends" }, requestId: undefined });
+    expect(await screen.findByTestId("friends-page")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "친구" })).toHaveAttribute("aria-current", "page");
+    fireEvent.click(screen.getByRole("link", { name: "운동일지" }));
+    expect(await screen.findByTestId("training-log-page")).toBeInTheDocument();
+    expect(screen.queryByTestId("friends-page")).toBeNull();
+    expect(bridge.sent.some(item => item.type === "navigation.openNative" || item.type === "navigation.openExternal")).toBe(false);
   });
 
   it("opens my gear tab inside the profile embed and keeps the profile tab in place (#2066)", async () => {

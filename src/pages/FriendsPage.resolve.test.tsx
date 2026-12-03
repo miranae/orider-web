@@ -19,7 +19,7 @@ describe("친구 화면 경고 문구를 누르면 해결로", () => {
     renderWithProviders(<FriendsPage />, { authenticated: true });
     const failure = await screen.findByRole("button", { name: "친구 정보를 읽지 못했어요. 다시 시도해주세요." });
     expect(screen.queryByRole("button", { name: "다시 시도" })).toBeNull();
-    expect(logged).toHaveBeenCalledWith("useFriends.friends", expect.any(Error), expect.anything());
+    expect(logged).toHaveBeenCalledWith("useFriends.friends", expect.any(Error), expect.anything(), expect.objectContaining({ firestore: expect.anything() }));
     fireEvent.click(failure);
     await waitFor(() => expect(screen.queryByTestId("P3.error")).toBeNull());
     expect(friendReads).toBe(2);

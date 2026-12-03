@@ -1268,7 +1268,12 @@ export default function EmbeddedBootstrapRoot({
     : surfaceSelection.surface;
   // 코치는 표면(피트니스·계획) 안에서 하위 페이지(?page)와 종목(?sport, 통합 포함)을 바꾼다 — 화면마다 스크롤을 따로 기억한다.
   const scrollParams = new URLSearchParams(location.search);
-  const surfaceScrollKey = `${surfaceSelection.mountKey}:${scrollParams.get("page") ?? ""}:${scrollParams.get("sport") ?? ""}`;
+  // 선수 프로필은 한 문서 안에서 탭(하위 경로)과 운동일지 종목(?sport)이 바뀐다. 탭 전환 스크롤은 탭 줄(OwnProfileTabRow)이
+  // 맡으므로 여기서는 표면 하나로만 기억한다 — 키가 바뀌어 이전 위치로 옮기면 탭 줄이 맞춘 위치를 덮어쓴다(#2076).
+  // 숨김 → 표시 복원(#2067)은 같은 키로 그대로 동작한다.
+  const surfaceScrollKey = surfaceKind === "athlete-profile"
+    ? `${surfaceSelection.mountKey}`
+    : `${surfaceSelection.mountKey}:${scrollParams.get("page") ?? ""}:${scrollParams.get("sport") ?? ""}`;
   const trainingShellReady = useCallback(() => {
     if (!selectedTrainingSurface) return;
     handleTrainingShellReady(selectedTrainingSurface, surfaceSelection.generation);

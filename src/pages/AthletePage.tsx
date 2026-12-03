@@ -132,8 +132,14 @@ function AthleteIdentityChips({
   );
 }
 
+/**
+ * 앱 임베드 내 프로필의 제자리 탭(#2076). [nav] 는 프로필 머리 바로 아래에 붙는 탭 줄,
+ * [content] 는 「프로필」이 아닌 탭의 내용이다 — 그동안 프로필 내용은 상태를 둔 채 숨긴다.
+ */
+export interface AthleteOwnProfileTabs { active: string; nav: ReactNode; content: ReactNode }
+
 /** meUserId: /athlete/me 라우트가 로그인 uid 로 해석해 넘긴다. 없으면 :userId 파라미터. */
-export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
+export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { meUserId?: string; ownTabs?: AthleteOwnProfileTabs } = {}) {
   const services = useFirebaseServices();
   const { userId: paramUserId } = useParams<{ userId: string }>();
   const requestedUserId = meUserId ?? paramUserId;
@@ -167,6 +173,9 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
   const { t, i18n } = useTranslation("athlete");
   const [searchParams] = useSearchParams();
   const isOwnProfile = currentUser?.uid === userId && services.auth.currentUser?.uid === userId;
+  // 제자리 탭은 내 프로필에서만 — 소유자가 아니면 탭 줄·탭 내용을 그리지 않는다.
+  const ownTabs = isOwnProfile ? requestedOwnTabs : undefined;
+  const ownTabActive = ownTabs ? ownTabs.active : "profile";
   const { groups: ownGroups, loading: groupsLoading, error: groupsError, retry: retryGroups } = useMyGroups(isOwnProfile ? userId : undefined);
 
   const { data: firestoreProfile, loading: profileLoading } = useDocument<PublicUserProfile>("users_public", userId);
@@ -418,7 +427,7 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
       setMediaPending(value => ({ ...value, [kind]: snapshots.reduce((sum, entry) => sum + entry.page.pendingCount, 0) }));
       setLoadedMediaScope(scope);
     } catch (error) {
-      if (current()) { logClientError("AthletePage.preview", error, { kind }); setMediaErrors(value => ({ ...value, [kind]: true })); }
+      if (current()) { logClientError("AthletePage.preview", error, { kind }, services); setMediaErrors(value => ({ ...value, [kind]: true })); }
     } finally {
       scope.busy.delete(kind);
       if (current()) setMediaLoading(value => ({ ...value, [kind]: false }));
@@ -467,7 +476,7 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
       if (segmentScope.current !== scope) return;
       setMySegments(previous => [...previous, ...page.items.map(data => ({ id: data.id, name: String(data.name ?? ""), distance: Number(data.distance ?? 0), status: String(data.status ?? "active"), createdAt: Number(data.createdAt ?? 0) }))]);
       setSegmentCursor(page.cursor); setSegmentsMore(page.hasMore);
-    } catch (error) { logClientError("AthletePage.moreSegments", error); }
+    } catch (error) { logClientError("AthletePage.moreSegments", error, {}, services); }
     finally { if (segmentScope.current === scope) setSegmentsBusy(false); }
   };
 
@@ -668,7 +677,7 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
       })
       .catch((err) => {
         if (cancelled) return;
-        logClientError("AthletePage.loadChartActivities", err, { userId, isOwnProfile });
+        logClientError("AthletePage.loadChartActivities", err, { userId, isOwnProfile }, services);
         // 조용한 재읽기 실패는 보이던 차트를 그대로 둔다.
         if (!quiet) setChartError(true);
       })
@@ -826,7 +835,7 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
       if (!active) return;
       setSegmentCursor(page.cursor); setSegmentsMore(page.hasMore);
       setMySegments(page.items.map(data => ({ id: data.id, name: String(data.name ?? ""), distance: Number(data.distance ?? 0), status: String(data.status ?? "active"), createdAt: Number(data.createdAt ?? 0) })));
-    }).catch((err) => logClientError("AthletePage.bg", err, {}));
+    }).catch((err) => logClientError("AthletePage.bg", err, {}, services));
     return () => { active = false; };
   }, [userId, profileReadReady, activityAccessAllowed, readIdentity, services]);
 
@@ -924,7 +933,7 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
           };
         }));
       })
-      .catch((err) => logClientError("AthletePage.bg", err, {}));
+      .catch((err) => logClientError("AthletePage.bg", err, {}, services));
   }, [userId, isOwnProfile, readIdentity]);
 
   const handleSendFriendRequest = async (): Promise<boolean> => {
@@ -939,7 +948,7 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
       setFriendStatus("request_sent");
       return true;
     } catch (err) {
-      logClientError("AthletePage.handleSendFriendRequest", err, { targetUserId: userId });
+      logClientError("AthletePage.handleSendFriendRequest", err, { targetUserId: userId }, services);
       return false;
     } finally {
       setFriendLoading(false);
@@ -951,10 +960,10 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
     if (!await dialog.confirm(t("friends:cancelConfirm"))) return;
     setFriendLoading(true);
     try {
-      await cancelFriendRequest(currentUser.uid, userId, services.firestore);
+      await cancelFriendRequest(currentUser.uid, userId, services.firestore, services);
       setFriendStatus("none");
     } catch (err) {
-      logClientError("AthletePage.handleCancelRequest", err, { targetUserId: userId });
+      logClientError("AthletePage.handleCancelRequest", err, { targetUserId: userId }, services);
     } finally {
       setFriendLoading(false);
     }
@@ -969,7 +978,7 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
       setFriendStatus("friends");
       setFriendCount((c) => c + 1);
     } catch (err) {
-      logClientError("AthletePage.handleAcceptRequest", err, { requesterId: userId });
+      logClientError("AthletePage.handleAcceptRequest", err, { requesterId: userId }, services);
     } finally {
       setFriendLoading(false);
     }
@@ -991,7 +1000,7 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
       setFriendCount((c) => Math.max(0, c - 1));
       setFriends((prev) => prev.filter((f) => f.userId !== removeId));
     } catch (err) {
-      logClientError("AthletePage.handleRemoveFriend", err, { targetUserId: removeId });
+      logClientError("AthletePage.handleRemoveFriend", err, { targetUserId: removeId }, services);
     } finally {
       setFriendLoading(false);
     }
@@ -1142,6 +1151,8 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
     const isStrava = (a as Activity & { source?: string }).source === "strava";
     return filterType === "strava" ? isStrava : !isStrava;
   });
+
+  const recentSummary = <AthleteRecentSummary activities={acceptedChartActivities} loading={chartLoading} error={chartError} onRetry={retryChart} />;
 
   const totalsSection = (
       <section aria-label={t("stats.title")}>
@@ -1305,9 +1316,14 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
         )}
       </section>
 
-      {isOwnProfile && !chartLimited && <AthleteRecentSummary activities={acceptedChartActivities} loading={chartLoading} error={chartError} onRetry={retryChart} />}
+      {isOwnProfile && !ownTabs && !chartLimited && recentSummary}
 
       </div>
+      {ownTabs?.nav}
+      {/* 제자리 탭(#2076): 「프로필」이 아니면 프로필 내용을 상태째 숨기고 그 자리에 탭 내용을 그린다. */}
+      {ownTabs && ownTabActive !== "profile" && <div className="athlete-own-tab-panel" data-testid="P0-3-panel" data-tab={ownTabActive}>{ownTabs.content}</div>}
+      <div className={ownTabs ? "athlete-own-tab-panel" : undefined} hidden={ownTabActive !== "profile"}>
+      {ownTabs && !chartLimited && recentSummary}
       <div className="athlete-profile-layout">
       <aside className="athlete-profile-sidebar">
       {totalsSection}
@@ -1423,7 +1439,7 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
           <div className="athlete-section-heading"><SportFilterTabs value={sport} onChange={setSport} /></div>
           {!isOwnProfile ? <AthletePublicPeriodExplorer key={userId} targetUid={userId!} accessRevision={accessRevision} /> : chartLoading ? <p role="status">{t("monthly.loading")}</p> : chartError ? <div role="alert"><p><Resolvable resolve={chartLimited ? undefined : { onClick: retryChart }}>{t(chartLimited ? "publicDiscoveryLimit" : "monthly.error")}</Resolvable></p></div> : <AthleteActivityChart selectedYear={chartYear} availableYears={athleteProfileYears(chartSession, chartYear)} onYearChange={setChartYear} loadActivities={sport === "all" ? acceptedLoadActivities : acceptedLoadActivities.filter(activity => getDiscipline(activity.type) === sport)} activities={sport === "all" ? acceptedChartActivities : acceptedChartActivities.filter(activity => getDiscipline(activity.type) === sport)} selected={selectedPeriod} onSelect={setSelectedPeriod} />}
 
-      {isOwnProfile && <div data-testid="P0-3"><RouteTabNav revealActive tabs={[
+      {isOwnProfile && !ownTabs && <div data-testid="P0-3"><RouteTabNav revealActive tabs={[
         { to: "/athlete/me", label: t("self.overview"), end: true },
         ...(["activities", "records", "friends", "gear"] as const).map((target) => ({to: `/athlete/me/${target}`, label: t(`self.${target}`), specId: "P0-3-1"})),
       ]} /></div>}
@@ -1542,6 +1558,7 @@ export default function AthletePage({ meUserId }: { meUserId?: string } = {}) {
           {hasLocalFilter && (!isOwnProfile || selectedPeriod) && filteredActivities.length > periodLimit && <Button size="sm" variant="ghost" onClick={() => setPeriodLimit(count => count + 20)}>{t("activities.loadMore")}</Button>}
           </>}
         </div>
+      </div>
       </div>
     </div>
   );

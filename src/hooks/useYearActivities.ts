@@ -41,7 +41,7 @@ export function useYearActivities(uid: string | null | undefined, selectedYear?:
       if (cancelled) return;
       cancelled = true;
       setCalendar({ session, uid, years: [], loading: false, error: true });
-      logClientError("useYearActivities.calendar", err, { uid });
+      logClientError("useYearActivities.calendar", err, { uid }, services);
     };
     const timer = globalThis.setTimeout(() => fail(new Error("year-calendar-read-timeout")), 12_000);
     void readRecapYears(uid, () => cancelled, session).then((loaded) => {
@@ -60,7 +60,7 @@ export function useYearActivities(uid: string | null | undefined, selectedYear?:
       if (cancelled) return;
       cancelled = true;
       setState({ session, uid, year, activities: [], loading: false, error: true });
-      logClientError("useYearActivities.load", err, { uid, year });
+      logClientError("useYearActivities.load", err, { uid, year }, services);
     };
     const timer = globalThis.setTimeout(() => fail(new Error("year-activities-read-timeout")), 12_000);
     void readYearActivities(uid, year, () => cancelled, undefined, session).then((activities) => {

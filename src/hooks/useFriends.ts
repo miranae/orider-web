@@ -5,16 +5,29 @@ import {
 } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import type { Firestore } from "firebase/firestore";
-import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
+import { useFirebaseServices, type FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { useAuth } from "../contexts/AuthContext";
-import { track } from "../services/analytics";
+import { track, trackEmbedded } from "../services/analytics";
 import { logClientError } from "../services/errorLogger";
 import type { FriendRelation, FriendRequest } from "@shared/types";
 
-/** `firestore` 는 호출부의 useFirebaseServices() 인스턴스 — 임베드는 별도 Firebase app 이다(#847). */
-export async function cancelFriendRequest(uid: string, targetId: string, firestore: Firestore): Promise<void> {
+/**
+ * `firestore` 는 호출부의 useFirebaseServices() 인스턴스 — 임베드는 별도 Firebase app 이다(#847).
+ * [services] 를 주면 실패 기록도 그 인스턴스로 보낸다(앱 임베드에는 일반 웹 싱글턴이 없다, #2076).
+ */
+export async function cancelFriendRequest(uid: string, targetId: string, firestore: Firestore, services?: FirebaseServices): Promise<void> {
   try { await deleteDoc(doc(firestore, "friend_requests", targetId, "items", uid)); }
-  catch (error) { logClientError("useFriends.cancelRequest", error, { targetId }); throw error; }
+  catch (error) { logClientError("useFriends.cancelRequest", error, { targetId }, services); throw error; }
+}
+
+/**
+ * 친구 쓰기 분석 이벤트. 앱 임베드에서는 일반 웹 analytics 가 초기화되지 않아 `track()` 이 보내지 않는 큐에만 쌓인다 —
+ * 임베드 전용 앱의 analytics(`trackEmbedded`)로 보낸다. 경로(내 uid 포함)는 남기지 않는다(#2076).
+ */
+function trackFriendEvent(services: FirebaseServices, eventName: string, params?: Record<string, unknown>): void {
+  if (services.scope !== "embedded") { track(eventName, params); return; }
+  const origin = globalThis.location.origin;
+  void trackEmbedded(services.functions.app, eventName, { ...params, page_location: origin, page_referrer: origin, page_title: "ORider" }).catch(() => {});
 }
 
 export interface FriendRequester {
@@ -54,7 +67,9 @@ function toMillis(value: unknown): number {
 
 export function useFriends() {
   const { user, profile } = useAuth();
-  const { firestore, functions } = useFirebaseServices();
+  // 앱 임베드(내 프로필 「친구」 탭, #2076)에서도 오류 기록이 주입된 서비스로 가게 한다.
+  const services = useFirebaseServices();
+  const { firestore, functions } = services;
   const [friends, setFriends] = useState<FriendRelation[]>([]);
   const [sentRequests, setSentRequests] = useState<{ targetId: string; nickname: string; profileImage: string | null; createdAt: number }[]>([]);
   const [readError, setReadError] = useState<unknown>(null);
@@ -93,7 +108,7 @@ export function useFriends() {
         );
         setLoading(false);
       },
-      (error) => { setReadError(error); setLoading(false); logClientError("useFriends.friends", error, { readAttempt }); },
+      (error) => { setReadError(error); setLoading(false); logClientError("useFriends.friends", error, { readAttempt }, services); },
     );
   }, [user, firestore, functions, readAttempt]);
 
@@ -118,7 +133,7 @@ export function useFriends() {
           }),
         );
       },
-      (error) => { setReadError(error); logClientError("useFriends.requests", error, { readAttempt }); },
+      (error) => { setReadError(error); logClientError("useFriends.requests", error, { readAttempt }, services); },
     );
   }, [user, firestore, functions, readAttempt]);
 
@@ -130,13 +145,13 @@ export function useFriends() {
         const data = doc.data();
         return { targetId: doc.id, nickname: data.targetNickname ?? "", profileImage: data.targetPhotoURL ?? null, createdAt: toMillis(data.createdAt) };
       }));
-    }, error => { setSentRequests([]); setReadError(error); logClientError("useFriends.sentRequests", error); });
+    }, error => { setSentRequests([]); setReadError(error); logClientError("useFriends.sentRequests", error, {}, services); });
   }, [user?.uid, firestore, functions, readAttempt]);
 
   const cancelRequest = useCallback(async (targetId: string) => {
     if (!user) return;
-    await cancelFriendRequest(user.uid, targetId, firestore);
-  }, [user?.uid, firestore, functions]);
+    await cancelFriendRequest(user.uid, targetId, firestore, services);
+  }, [user?.uid, firestore, functions, services]);
 
   // Fetch friend code from Firestore
   useEffect(() => {
@@ -152,7 +167,7 @@ export function useFriends() {
         setFriendCodeState({ uid, code: null });
       }
     }).catch((error) => {
-      logClientError("useFriends.friendCode", error, { uid });
+      logClientError("useFriends.friendCode", error, { uid }, services);
       if (!cancelled) setFriendCodeState({ uid, code: null });
     })
       .finally(() => { if (!cancelled) setFriendCodeLoadingUid((current) => current === uid ? null : current); });
@@ -173,7 +188,7 @@ export function useFriends() {
         functions, "addFriendByCode",
       );
       const result = await fn({ friendCode: code });
-      track("friend_add_by_code", {
+      trackFriendEvent(services, "friend_add_by_code", {
         via,
         already_friends: result.data.alreadyFriends ? "true" : "false",
       });
@@ -181,7 +196,7 @@ export function useFriends() {
     } finally {
       setActionLoading(false);
     }
-  }, [user, actionLoading, firestore, functions]);
+  }, [user, actionLoading, firestore, functions, services]);
 
   const acceptRequest = useCallback(async (requesterId: string) => {
     if (!user || pendingAcceptsRef.current.has(requesterId)) return;
@@ -189,17 +204,17 @@ export function useFriends() {
     try {
       const fn = httpsCallable(functions, "acceptFriendRequest");
       await fn({ requesterId });
-      track("friend_request_accept");
+      trackFriendEvent(services, "friend_request_accept");
     } finally {
       pendingAcceptsRef.current.delete(requesterId);
     }
-  }, [user, firestore, functions]);
+  }, [user, firestore, functions, services]);
 
   const declineRequest = useCallback(async (requesterId: string) => {
     if (!user) return;
     await deleteDoc(doc(firestore, "friend_requests", user.uid, "items", requesterId));
-    track("friend_request_decline");
-  }, [user, firestore, functions]);
+    trackFriendEvent(services, "friend_request_decline");
+  }, [user, firestore, functions, services]);
 
   const removeFriend = useCallback(async (friendId: string) => {
     if (!user) return;
@@ -208,8 +223,8 @@ export function useFriends() {
       "removeFriend",
     );
     await fn({ friendId });
-    track("friend_remove");
-  }, [user, firestore, functions]);
+    trackFriendEvent(services, "friend_remove");
+  }, [user, firestore, functions, services]);
 
   const sendRequest = useCallback(async (targetUserId: string) => {
     if (!user || actionLoading) return;
@@ -220,11 +235,11 @@ export function useFriends() {
         nickname: profile?.nickname || user.displayName || "",
         profileImage: resolveProfilePhotoUrl(profile?.photoURL, user.photoURL),
       }, targetUserId, firestore);
-      track("friend_request_send");
+      trackFriendEvent(services, "friend_request_send");
     } finally {
       setActionLoading(false);
     }
-  }, [user, profile, actionLoading, firestore, functions]);
+  }, [user, profile, actionLoading, firestore, functions, services]);
 
   const retryRead = useCallback(() => setReadAttempt(value => value + 1), []);
 
