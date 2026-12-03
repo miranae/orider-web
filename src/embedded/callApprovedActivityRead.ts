@@ -1,7 +1,7 @@
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { logClientError } from "../services/errorLogger";
 import { getRuntimeConfig } from "../services/runtimeConfig";
-import { approvedCallableEndpoint, postApprovedCallable, type GearMutationRoute } from "./approvedCallableGateway";
+import { approvedCallableEndpoint, postApprovedCallable, type EmbeddedMutationRoute } from "./approvedCallableGateway";
 
 const httpErrorCodes: Partial<Record<number, string>> = {
   400: "invalid-argument", 401: "unauthenticated", 403: "permission-denied", 404: "not-found",
@@ -36,10 +36,10 @@ export function callApprovedActivityRead<T>(
     (phase, status) => reportApprovedActivityReadFailure(services, viewer, route, phase, status));
 }
 
-export async function callApprovedGearMutation<T>(
+export async function callApprovedEmbeddedMutation<T>(
   services: FirebaseServices,
   viewer: FirebaseServices["auth"]["currentUser"],
-  route: GearMutationRoute,
+  route: EmbeddedMutationRoute,
   data: unknown,
 ): Promise<T> {
   const assertCurrent = () => {
@@ -49,7 +49,7 @@ export async function callApprovedGearMutation<T>(
   };
   const response = await callApprovedActivity<T>(services, viewer, route, "asia-northeast3", data, assertCurrent,
     AbortSignal.timeout(15_000), (phase, status) => {
-      logClientError("embedded.gearMutation", new Error(`embedded-callable-${phase}-failed`), { route, phase, status }, services, viewer);
+      logClientError("embedded.mutation", new Error(`embedded-callable-${phase}-failed`), { route, phase, status }, services, viewer);
     });
   assertCurrent();
   return response;
@@ -58,7 +58,7 @@ export async function callApprovedGearMutation<T>(
 async function callApprovedActivity<T>(
   services: FirebaseServices,
   viewer: FirebaseServices["auth"]["currentUser"],
-  route: ReadRoute | GearMutationRoute,
+  route: ReadRoute | EmbeddedMutationRoute,
   region: string,
   data: unknown,
   assertCurrent: () => void,
