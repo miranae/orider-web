@@ -1,7 +1,8 @@
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { isFunctionsGatewayRuntime, type RuntimeConfig } from "../services/runtimeConfig";
 
-type ApprovedRoute = "getActivityDiscovery" | "getPublicAthleteTotals" | "getActivityPhotoData" | "getActivityPublicStreams" | "getPublicSegmentMetadata" | "logClientError";
+export type GearMutationRoute = "deleteBikeProfileAndLayout" | "saveBikeProfileLayout" | "backfillVirtualPower";
+type ApprovedRoute = "getActivityDiscovery" | "getPublicAthleteTotals" | "getActivityPhotoData" | "getActivityPublicStreams" | "getPublicSegmentMetadata" | "logClientError" | GearMutationRoute;
 
 export function approvedCallableEndpoint(
   config: RuntimeConfig, functions: FirebaseServices["functions"], region: string, route: ApprovedRoute,

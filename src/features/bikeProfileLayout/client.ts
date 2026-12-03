@@ -1,6 +1,7 @@
 import { httpsCallable, type Functions } from "firebase/functions";
 
 import type { FirebaseServices } from "../../contexts/FirebaseServicesContext";
+import { callApprovedGearMutation } from "../../embedded/callApprovedActivityRead";
 
 import { debugLog, logClientError } from "../../services/errorLogger";
 import {
@@ -42,12 +43,11 @@ export async function callSaveBikeProfileLayout(
 
 /** 프로필 + 형제 레이아웃 tombstone. hard delete 는 orphan 레이아웃을 남기므로 쓰지 않는다(§9.2). */
 export async function callDeleteBikeProfileAndLayout(services: FirebaseServices, profileId: string, mutationId: string): Promise<void> {
-  const fn = httpsCallable<{ profileId: string; mutationId: string }, { status: string }>(
-    services.functions,
-    "deleteBikeProfileAndLayout",
-  );
+  const request = { profileId, mutationId };
   try {
-    const { data } = await fn({ profileId, mutationId });
+    const data = services.scope === "embedded"
+      ? await callApprovedGearMutation<{ status: string }>(services, services.auth.currentUser, "deleteBikeProfileAndLayout", request)
+      : (await httpsCallable<typeof request, { status: string }>(services.functions, "deleteBikeProfileAndLayout")(request)).data;
     // 서버는 kill switch 같은 비성공 상태를 **데이터로** 돌려준다. resolve 됐다고 성공으로 보면
     // 지워지지 않은 프로필을 UI 가 삭제됐다고 판단한다.
     if (data?.status !== "tombstoned") {
@@ -119,9 +119,12 @@ export function withOwnerLock<T>(ownerKey: string, operation: () => Promise<T>):
 }
 
 export function browserSaveDeps(services: FirebaseServices, overrides: Partial<SaveLayoutDeps> = {}): SaveLayoutDeps {
+  const embeddedViewer = services.scope === "embedded" ? services.auth.currentUser : null;
   return {
     store: indexedDbLayoutStore,
-    callSaveLayout: request => callSaveBikeProfileLayout(services.functions, request),
+    callSaveLayout: request => services.scope === "embedded"
+      ? callApprovedGearMutation<SaveLayoutCallableResponse>(services, embeddedViewer, "saveBikeProfileLayout", request)
+      : callSaveBikeProfileLayout(services.functions, request),
     newMutationId: () => crypto.randomUUID(),
     nowMs: () => Date.now(),
     withOwnerLock,
