@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { Bike as BikeIcon, Check, Pencil, Star, Trash2, X } from "lucide-react";
 
 import { useAuth } from "../../contexts/AuthContext";
+import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { useToast } from "../../contexts/ToastContext";
 import { useDialog } from "../../contexts/DialogContext";
 import { useActiveBikeProfile } from "../../hooks/useActiveBikeProfile";
@@ -170,6 +171,8 @@ function ProfileCard({
   const { t, i18n } = useTranslation("settings");
   const { showToast } = useToast();
   const dialog = useDialog();
+  // 앱 임베드에는 웹 기기 설정이 없다 — 앱이 자체 센서·기기 설정을 가진다(#2066).
+  const inApp = useFirebaseServices().scope === "embedded";
   const [editing, setEditing] = useState(false);
   const [nameInput, setNameInput] = useState(profile.name);
   const [wheelInput, setWheelInput] = useState(String(profile.wheelCircumferenceMm));
@@ -371,7 +374,7 @@ function ProfileCard({
             >
               {t("equipment.bikeDataPages")}
             </Button>}
-            {!deviceControls && <LocalizedLink className="inline-flex items-center" to={`/settings/device?profileId=${encodeURIComponent(profile.id)}`}><Text variant="label">{t("nav.deviceLabel")}</Text></LocalizedLink>}
+            {!deviceControls && !inApp && <LocalizedLink className="inline-flex items-center" to={`/settings/device?profileId=${encodeURIComponent(profile.id)}`}><Text variant="label">{t("nav.deviceLabel")}</Text></LocalizedLink>}
             {!deviceControls && <Button variant="ghost"
               onClick={() => {
                 setEditing(true);
@@ -475,6 +478,8 @@ export function PaneEquipment({ part = "gear" }: { part?: "gear" | "device" }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const uid = user?.uid ?? null;
   const signInResolve = useSignInResolve();
+  // 앱 임베드에서는 웹 기기 설정 링크를 숨긴다 — 앱으로 넘기면 바깥 브라우저로 열린다(#2066).
+  const inApp = useFirebaseServices().scope === "embedded";
   const {
     active,
     profiles,
@@ -608,7 +613,7 @@ export function PaneEquipment({ part = "gear" }: { part?: "gear" | "device" }) {
 
   return (
     <>
-      {part === "gear" && <div data-testid="P4-0"><LocalizedLink data-testid="P4-0-1" className="inline-flex items-center" to="/settings/device"><Text variant="label">{t("nav.deviceLabel")} →</Text></LocalizedLink></div>}
+      {part === "gear" && !inApp && <div data-testid="P4-0"><LocalizedLink data-testid="P4-0-1" className="inline-flex items-center" to="/settings/device"><Text variant="label">{t("nav.deviceLabel")} →</Text></LocalizedLink></div>}
       <SettingsCard
         data-testid={part === "gear" ? "P4-1" : "S6-3-0"}
         title={t("equipment.bikeProfile")}

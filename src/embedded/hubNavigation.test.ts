@@ -4,6 +4,8 @@ import {
   embeddedCourseDetailDestination,
   embeddedSegmentDetailDestination,
   embeddedAthleteProfileDestination,
+  embeddedAthleteOwnPageDestination,
+  ownProfileTabForSubpath,
   embeddedRecordsStudioDestination,
   recordsStudioEmbedActivityId,
   recordsStudioEmbedSection,
@@ -219,6 +221,61 @@ describe("선수 프로필 임베드 이동", () => {
     expect(embeddedAthleteProfileDestination("/ko/embed/athlete/rider-1", "/ko/activity/act-1")).toBeNull();
     expect(embeddedAthleteProfileDestination("/ko/embed/athlete/rider-1", "https://other.invalid/athlete/rider-1")).toBeNull();
     expect(embeddedAthleteProfileDestination("/ko/embed/segments/seg-1", "/ko/athlete/rider-1")).toBeNull();
+  });
+  it("내 프로필 탭(운동일지·연간 기록·친구·장비)은 같은 임베드 안 탭으로 연다 — 쿼리·해시 유지", () => {
+    expect(embeddedInternalDestination("/ko/embed/athlete/rider-1", "/ko/athlete/me/records?sport=ride#top"))
+      .toBe("/ko/embed/athlete/rider-1/records?sport=ride#top");
+    expect(embeddedAthleteOwnPageDestination("/en/embed/athlete/rider-1/", "/athlete/me/records/")).toBe("/en/embed/athlete/rider-1/records");
+    expect(embeddedInternalDestination("/ko/embed/athlete/rider-1", "/ko/athlete/me/gear")).toBe("/ko/embed/athlete/rider-1/gear");
+    expect(embeddedAthleteOwnPageDestination("/en/embed/athlete/rider-1/", "/athlete/me/gear/#shoes")).toBe("/en/embed/athlete/rider-1/gear#shoes");
+    // 운동일지·친구도 앱 화면으로 넘기지 않고 탭으로 연다(#2076). 탭 내용이 같은 뜻으로 읽게 쿼리를 그대로 둔다.
+    expect(embeddedInternalDestination("/ko/embed/athlete/rider-1", "/ko/athlete/me/activities")).toBe("/ko/embed/athlete/rider-1/activities");
+    expect(embeddedInternalDestination("/ko/embed/athlete/rider-1", "/ko/athlete/me/activities?import=1")).toBe("/ko/embed/athlete/rider-1/activities?import=1");
+    expect(embeddedInternalDestination("/ko/embed/athlete/rider-1/gear", "/athlete/me/activities?sport=bike&date=2026-11-02&day=2026-11-02&detail=record-day"))
+      .toBe("/ko/embed/athlete/rider-1/activities?sport=bike&date=2026-11-02&day=2026-11-02&detail=record-day");
+    expect(embeddedInternalDestination("/ko/embed/athlete/rider-1", "/ko/athlete/me/friends?view=subscribers")).toBe("/ko/embed/athlete/rider-1/friends?view=subscribers");
+    // 탭끼리도 임베드 안에서 오간다.
+    for (const from of ["", "/activities", "/records", "/friends", "/gear"]) {
+      for (const to of ["activities", "records", "friends", "gear"]) {
+        expect(embeddedInternalDestination(`/ko/embed/athlete/rider-1${from}`, `/ko/athlete/me/${to}`)).toBe(`/ko/embed/athlete/rider-1/${to}`);
+        // 탭 줄이 직접 쓰는 같은 선수의 임베드 경로도 그대로 둔다.
+        expect(embeddedInternalDestination(`/ko/embed/athlete/rider-1${from}`, `/ko/embed/athlete/rider-1/${to}`)).toBe(`/ko/embed/athlete/rider-1/${to}`);
+      }
+      expect(embeddedInternalDestination(`/ko/embed/athlete/rider-1${from}`, "/ko/embed/athlete/rider-1")).toBe("/ko/embed/athlete/rider-1");
+    }
+    // 탭에서 자기 uid 프로필 링크도 임베드 안 프로필로.
+    for (const sub of ["activities", "records", "friends", "gear"]) {
+      expect(embeddedAthleteProfileDestination(`/ko/embed/athlete/rider-1/${sub}`, "/ko/athlete/rider-1")).toBe("/ko/embed/athlete/rider-1");
+      expect(embeddedAthleteProfileDestination(`/ko/embed/athlete/rider-1/${sub}`, "/ko/athlete/rider-2")).toBeNull();
+    }
+  });
+  it("「프로필」 탭은 어느 탭에서 눌러도 같은 임베드 프로필에 머문다", () => {
+    // 종전에는 프로필 화면에서 openNative(/ko/athlete/me) 로 넘겨 앱이 웹을 바깥 브라우저로 열었다(#2066).
+    for (const current of ["/ko/embed/athlete/rider-1", "/ko/embed/athlete/rider-1/", "/ko/embed/athlete/rider-1/activities", "/ko/embed/athlete/rider-1/records", "/ko/embed/athlete/rider-1/friends", "/ko/embed/athlete/rider-1/gear"]) {
+      expect(embeddedInternalDestination(current, "/ko/athlete/me")).toBe("/ko/embed/athlete/rider-1");
+      expect(embeddedInternalDestination(current, "/athlete/me/?tab=overview")).toBe("/ko/embed/athlete/rider-1?tab=overview");
+    }
+  });
+  it("다른 선수의 임베드 탭 경로·모르는 하위 경로·다른 origin 은 앱으로 넘긴다", () => {
+    for (const path of ["/ko/athlete/me/settings", "/ko/athlete/me/activities/extra", "/ko/embed/athlete/rider-2/gear", "/ko/embed/athlete/rider-1/settings",
+      "https://other.invalid/athlete/me/records", "https://other.invalid/athlete/me"]) {
+      for (const current of ["/ko/embed/athlete/rider-1", "/ko/embed/athlete/rider-1/records", "/ko/embed/athlete/rider-1/gear", "/ko/embed/athlete/rider-1/activities"]) {
+        expect(embeddedInternalDestination(current, path)).toBeNull();
+      }
+    }
+    expect(embeddedAthleteOwnPageDestination("/ko/embed/athlete/me", "/ko/athlete/me/records")).toBeNull();
+    expect(embeddedAthleteOwnPageDestination("/ko/embed/athlete/me", "/ko/athlete/me")).toBeNull();
+    expect(embeddedAthleteOwnPageDestination("/ko/embed/clubs", "/ko/athlete/me/gear")).toBeNull();
+    expect(embeddedAthleteOwnPageDestination("/ko/embed/athlete/rider-1/settings", "/ko/athlete/me")).toBeNull();
+  });
+  it("임베드 하위 경로를 내 프로필 탭으로 읽는다", () => {
+    expect(ownProfileTabForSubpath(undefined)).toBe("profile");
+    expect(ownProfileTabForSubpath("")).toBe("profile");
+    expect(ownProfileTabForSubpath("/")).toBe("profile");
+    expect(ownProfileTabForSubpath("activities")).toBe("activities");
+    expect(ownProfileTabForSubpath("friends/")).toBe("friends");
+    expect(ownProfileTabForSubpath("settings")).toBeNull();
+    expect(ownProfileTabForSubpath("gear/extra")).toBeNull();
   });
   it("예약 이름과 잘못된 ID 는 프로필 임베드로 열지 않는다", () => {
     expect(isEmbeddableAthleteId("rider-1")).toBe(true);

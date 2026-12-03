@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Activity } from "@shared/types";
-import { readLifetimeActivities } from "./yearActivitiesRead";
+import { createYearReadSession, readLifetimeActivities, YEAR_READ_BUDGET } from "./yearActivitiesRead";
+import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { logClientError } from "../services/errorLogger";
 
 /** 수동 누적 보기 전용. 연도·종목과 무관하며 계정이 바뀌면 완료 캐시도 폐기한다. */
 export function useLifetimeRecapActivities(uid: string | null | undefined) {
+  // 주입된 서비스(임베드는 임베드 전용 Firebase 앱)로 읽는다(#2041).
+  const services = useFirebaseServices();
   const session = useRef({ uid, generation: 0 });
   if (session.current.uid !== uid) session.current = { uid, generation: session.current.generation + 1 };
   const [state, setState] = useState<{ session: typeof session.current; status: "idle" | "loading" | "complete" | "error"; activities: Activity[] }>({ session: session.current, status: "idle", activities: [] });
@@ -23,17 +26,17 @@ export function useLifetimeRecapActivities(uid: string | null | undefined) {
       expired = true;
       active.current = null;
       setState({ session: request, status: "error", activities: [] });
-      logClientError("useLifetimeRecapActivities.load", err, { uid: request.uid });
+      logClientError("useLifetimeRecapActivities.load", err, { uid: request.uid }, services);
     };
     const timer = globalThis.setTimeout(() => fail(new Error("lifetime-read-timeout")), 12_000);
     timerRef.current = timer;
-    void readLifetimeActivities(request.uid, cancelled).then((activities) => {
+    void readLifetimeActivities(request.uid, cancelled, YEAR_READ_BUDGET, createYearReadSession(request.uid, services)).then((activities) => {
       if (!cancelled()) {
         active.current = null;
         setState({ session: request, status: "complete", activities });
       }
     }, fail).finally(() => globalThis.clearTimeout(timer));
-  }, [state]);
+  }, [state, services]);
   useEffect(() => () => {
     session.current = { ...session.current, generation: session.current.generation + 1 };
     globalThis.clearTimeout(timerRef.current);

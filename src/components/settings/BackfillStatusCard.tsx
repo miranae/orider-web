@@ -4,7 +4,8 @@ import { useDialog } from "../../contexts/DialogContext";
 import { useToast } from "../../contexts/ToastContext";
 import { httpsCallable } from "firebase/functions";
 import { useTranslation } from "react-i18next";
-import { functions } from "../../services/firebase";
+import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
+import { callApprovedEmbeddedMutation } from "../../embedded/callApprovedActivityRead";
 import { useBackfillJob } from "../../hooks/useBackfillJob";
 import { Button, Card, Text } from "../../theme/components";
 
@@ -15,18 +16,21 @@ interface Props {
 export function BackfillStatusCard({ uid }: Props) {
   const { t } = useTranslation("settings");
   const job = useBackfillJob(uid);
+  // 주입된 서비스(임베드는 임베드 전용 Firebase 앱)로 부른다(#2066).
+  const services = useFirebaseServices();
   const dialog = useDialog();
   const { showToast } = useToast();
   const [requesting, setRequesting] = useState(false);
 
   async function run(mode: "new" | "recalc-all") {
     if (!uid || requesting || running) return;
+    const embeddedViewer = services.scope === "embedded" ? services.auth.currentUser : null;
     setRequesting(true);
     try {
       const confirmed = await dialog.confirm(t(mode === "new" ? "equipment.backfillConfirmNew" : "equipment.backfillConfirmAll"));
       if (!confirmed) return;
-      const call = httpsCallable(functions, "backfillVirtualPower");
-      await call({ mode });
+      if (services.scope === "embedded") await callApprovedEmbeddedMutation(services, embeddedViewer, "backfillVirtualPower", { mode });
+      else await httpsCallable(services.functions, "backfillVirtualPower")({ mode });
     } catch {
       showToast(t("equipment.backfillRequestFailed"));
     } finally {

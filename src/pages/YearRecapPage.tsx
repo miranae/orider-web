@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import { saveAs } from "file-saver";
 import { Download, Share2, Mountain, Clock, Route } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
+import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { useYearActivities } from "../hooks/useYearActivities";
 import { useLifetimeRecapActivities } from "../hooks/useLifetimeRecapActivities";
 import LifetimeMilestonesGrid from "../components/fitness/LifetimeMilestonesGrid";
@@ -52,6 +53,7 @@ function int(v: number): string {
 
 export default function YearRecapPage() {
   const { user, profile } = useAuth();
+  const services = useFirebaseServices();
   const { t } = useTranslation("recap");
   const [params, setParams] = useSearchParams();
   const queryYear = Number(params.get("year"));
@@ -92,13 +94,15 @@ export default function YearRecapPage() {
   });
 
   const handleShare = async (ratio: RecapShareRatio) => {
-    if (shareBusy) return;
+    const canExport = () => services.scope !== "embedded"
+      || (services.auth.currentUser === user && services.isSessionApproved?.(user) === true);
+    if (shareBusy || !canExport()) return;
     lastRatio.current = ratio;
     setShareBusy(true);
     try {
       const canvas = drawRecapShareCard(recap, buildShareLabels(), ratio);
       const blob = await canvasToPngBlob(canvas);
-      if (!blob) return;
+      if (!blob || !canExport()) return;
       const fileName = `orider-recap-${year}-${ratio}.png`;
 
       // Web Share API (파일 공유 지원 시) — 모바일 SNS 직접 공유
@@ -115,7 +119,7 @@ export default function YearRecapPage() {
     } catch (err) {
       // 사용자가 공유 시트를 닫으면 AbortError — 정상 동작이라 무시.
       if (err instanceof DOMException && err.name === "AbortError") return;
-      logClientError("YearRecapPage.share", err, { year, ratio: lastRatio.current });
+      logClientError("YearRecapPage.share", err, { year, ratio: lastRatio.current }, services);
     } finally {
       setShareBusy(false);
     }
@@ -124,7 +128,7 @@ export default function YearRecapPage() {
   const isEmpty = !loading && recap.totalCount === 0;
 
   return (
-    <div data-testid="P2-4-1" className="max-w-2xl mx-auto pb-20" style={{ padding: "var(--space-5) var(--space-4)" }}>
+    <div data-testid="P2-4-1" className="recap-page">
       {/* 헤더 + 연도 선택 */}
       <div data-testid="P2-0" className="recap-header">
         <div>

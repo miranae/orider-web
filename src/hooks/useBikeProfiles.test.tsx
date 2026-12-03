@@ -2,6 +2,8 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useActiveBikeProfile } from "./useActiveBikeProfile";
+import { FirebaseServicesProvider, type FirebaseServices } from "../contexts/FirebaseServicesContext";
+import type { ReactNode } from "react";
 
 type Subscription = { path: string; next: (snapshot: unknown) => void };
 
@@ -29,6 +31,10 @@ vi.mock("../services/errorLogger", () => ({ logClientError: vi.fn() }));
 vi.mock("../features/bikeProfileLayout/client", () => ({
   callDeleteBikeProfileAndLayout: (...args: unknown[]) => mocks.deleteCallable(...args),
 }));
+
+// 주입된 서비스 — 삭제 callable 이 이 인스턴스(임베드는 임베드 전용 앱)를 받아야 한다(#2066).
+const injected = { scope: "embedded", auth: {}, firestore: {}, functions: { instance: "injected" } } as unknown as FirebaseServices;
+const withInjected = ({ children }: { children: ReactNode }) => <FirebaseServicesProvider services={injected}>{children}</FirebaseServicesProvider>;
 
 function profileDoc(id: string, extra: Record<string, unknown> = {}) {
   return { id, data: () => ({ name: id, updatedAt: 100, ...extra }) };
@@ -62,13 +68,13 @@ describe("자전거 프로필 삭제 스냅샷", () => {
   });
 
   it("선택한 자전거 삭제 후 문서가 남아도 목록에서 제거하고 남은 자전거로 이동한다", async () => {
-    const { result } = renderHook(() => useActiveBikeProfile("uid-a"));
+    const { result } = renderHook(() => useActiveBikeProfile("uid-a"), { wrapper: withInjected });
     emitProfiles([profileDoc("road"), profileDoc("gravel")]);
     act(() => result.current.setActive("gravel"));
     expect(result.current.active?.id).toBe("gravel");
 
     await act(async () => { await result.current.deleteProfile("gravel"); });
-    expect(mocks.deleteCallable).toHaveBeenCalledWith("gravel", expect.any(String));
+    expect(mocks.deleteCallable).toHaveBeenCalledWith(injected, "gravel", expect.any(String));
     emitProfiles([profileDoc("road"), profileDoc("gravel", { deletedAt: 1234 })]);
 
     expect(result.current.profiles.map((p) => p.id)).toEqual(["road"]);

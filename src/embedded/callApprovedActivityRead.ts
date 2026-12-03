@@ -1,7 +1,7 @@
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { logClientError } from "../services/errorLogger";
 import { getRuntimeConfig } from "../services/runtimeConfig";
-import { approvedCallableEndpoint, postApprovedCallable } from "./approvedCallableGateway";
+import { approvedCallableEndpoint, postApprovedCallable, type EmbeddedMutationRoute } from "./approvedCallableGateway";
 
 const httpErrorCodes: Partial<Record<number, string>> = {
   400: "invalid-argument", 401: "unauthenticated", 403: "permission-denied", 404: "not-found",
@@ -23,7 +23,7 @@ export function reportApprovedActivityReadFailure(
     { route, phase, status }, services, viewer, `${route}:${phase}:${status ?? ""}`);
 }
 
-export async function callApprovedActivityRead<T>(
+export function callApprovedActivityRead<T>(
   services: FirebaseServices,
   viewer: FirebaseServices["auth"]["currentUser"],
   route: ReadRoute,
@@ -32,7 +32,39 @@ export async function callApprovedActivityRead<T>(
   assertCurrent: () => void,
   signal: AbortSignal,
 ): Promise<T> {
-  const report = (phase: ReadPhase, status?: number) => reportApprovedActivityReadFailure(services, viewer, route, phase, status);
+  return callApprovedActivity<T>(services, viewer, route, region, data, assertCurrent, signal,
+    (phase, status) => reportApprovedActivityReadFailure(services, viewer, route, phase, status));
+}
+
+export async function callApprovedEmbeddedMutation<T>(
+  services: FirebaseServices,
+  viewer: FirebaseServices["auth"]["currentUser"],
+  route: EmbeddedMutationRoute,
+  data: unknown,
+): Promise<T> {
+  const assertCurrent = () => {
+    if (!viewer || viewer.isAnonymous || services.auth.currentUser !== viewer || services.isSessionApproved?.(viewer) !== true) {
+      throw new Error("account_changed");
+    }
+  };
+  const response = await callApprovedActivity<T>(services, viewer, route, "asia-northeast3", data, assertCurrent,
+    AbortSignal.timeout(15_000), (phase, status) => {
+      logClientError("embedded.mutation", new Error(`embedded-callable-${phase}-failed`), { route, phase, status }, services, viewer);
+    });
+  assertCurrent();
+  return response;
+}
+
+async function callApprovedActivity<T>(
+  services: FirebaseServices,
+  viewer: FirebaseServices["auth"]["currentUser"],
+  route: ReadRoute | EmbeddedMutationRoute,
+  region: string,
+  data: unknown,
+  assertCurrent: () => void,
+  signal: AbortSignal,
+  report: (phase: ReadPhase, status?: number) => void,
+): Promise<T> {
   const reportTimeout = () => {
     if (signal.reason instanceof DOMException && signal.reason.name === "TimeoutError") report("timeout");
   };

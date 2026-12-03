@@ -200,20 +200,20 @@ describe("relationship management inside friends", () => {
     expect(await screen.findByRole("link", { name: "구독 대상" })).toHaveAttribute("href", "/ko/athlete/target");
     await userEvent.click(screen.getByRole("button", { name: "더 보기" }));
     expect(await screen.findByText("다음 대상")).toBeInTheDocument();
-    expect(readOwnSubscriptionPage).toHaveBeenLastCalledWith("test-uid", "subscriptions", "target");
+    expect(readOwnSubscriptionPage).toHaveBeenLastCalledWith("test-uid", "subscriptions", "target", { services: expect.objectContaining({ firestore: expect.anything() }) });
     await userEvent.click(screen.getAllByRole("button", { name: "구독 취소" })[0]!);
     await waitFor(() => expect(screen.queryByText("구독 대상")).not.toBeInTheDocument());
-    expect(setActivitySubscription).toHaveBeenCalledWith("test-uid", "target", false);
+    expect(setActivitySubscription).toHaveBeenCalledWith("test-uid", "target", false, expect.objectContaining({ firestore: expect.anything() }));
   });
   it("lists only outbound blocks and unblocks without restoring subscriptions", async () => {
     subscriptionFlags.enabled = true;
     vi.mocked(readOwnBlockedPage).mockResolvedValue({ items: [{ userId: "target", nickname: "차단 대상", profileImage: null }], cursor: "target", hasMore: false });
     renderWithProviders(<FriendsPage />, { authenticated: true, route: "/ko/athlete/me/friends?view=blocked" });
     await screen.findByText("차단 대상");
-    expect(readOwnBlockedPage).toHaveBeenCalledWith("test-uid", null);
+    expect(readOwnBlockedPage).toHaveBeenCalledWith("test-uid", null, expect.objectContaining({ firestore: expect.anything() }));
     await userEvent.click(screen.getByRole("button", { name: "차단 해제" }));
     await waitFor(() => expect(screen.queryByText("차단 대상")).not.toBeInTheDocument());
-    expect(unblockActivitySubscriptionTarget).toHaveBeenCalledWith("test-uid", "target");
+    expect(unblockActivitySubscriptionTarget).toHaveBeenCalledWith("test-uid", "target", expect.objectContaining({ firestore: expect.anything() }));
     expect(setActivitySubscription).not.toHaveBeenCalled();
   });
   it("shows availability rather than an empty successful list for an undeployed backend", async () => {

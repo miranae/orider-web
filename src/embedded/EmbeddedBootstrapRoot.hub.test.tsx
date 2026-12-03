@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useAuth } from "../contexts/AuthContext";
@@ -98,14 +99,34 @@ vi.mock("../pages/SegmentPage", () => ({
 }));
 
 // 선수 프로필도 실제 AthleteProfileSurface 를 쓰고 웹 선수 프로필 화면만 가볍게 바꾼다.
+// 내 프로필이면 실제 AthletePage 처럼 탭 줄(ownTabs.nav)과 프로필이 아닌 탭의 내용(ownTabs.content)을 그린다(#2076).
 vi.mock("../pages/AthletePage", () => ({
-  default: ({ meUserId }: { meUserId?: string }) => (
-    <div data-testid="athlete-page" data-me={meUserId ?? ""}>
-      <a href="/ko/athlete/rider-1?tab=activities">activities tab</a>
-      <a href="/ko/athlete/rider-2">other rider</a>
-      <a href="/ko/activity/act-1">activity</a>
+  default: ({ meUserId, ownTabs }: { meUserId?: string; ownTabs?: { active: string; nav: ReactNode; content: ReactNode } }) => (
+    <div data-testid="athlete-page" data-me={meUserId ?? ""} data-tab={ownTabs?.active ?? ""}>
+      {ownTabs?.nav}
+      {ownTabs && ownTabs.active !== "profile" ? ownTabs.content : <>
+        <a href="/ko/athlete/rider-1?tab=activities">activities tab</a>
+        <a href="/ko/athlete/rider-2">other rider</a>
+        <a href="/ko/activity/act-1">activity</a>
+        <a href="/ko/athlete/me/records">records tab</a>
+        <a href="/ko/athlete/me/friends">friends tab</a>
+        <a href="/ko/athlete/me/gear">gear tab</a>
+        <a href="/ko/athlete/me">profile tab</a>
+      </>}
     </div>
   ),
+}));
+// 내 프로필 「운동일지」·「친구」(#2076) — 웹 화면만 가볍게 바꾼다.
+vi.mock("../pages/TrainingLogPage", () => ({ default: () => <div data-testid="training-log-page" /> }));
+vi.mock("../pages/FriendsPage", () => ({ default: () => <div data-testid="friends-page" /> }));
+
+// 내 프로필 「기록」(#2041) — 웹 기록 화면만 가볍게 바꾼다.
+vi.mock("../pages/YearRecapPage", () => ({
+  default: () => <div data-testid="year-recap-page" />,
+}));
+// 내 프로필 「장비」(#2066) — 장비 패널만 가볍게 바꾼다.
+vi.mock("../components/settings/PaneEquipment", () => ({
+  PaneEquipment: () => <div data-testid="pane-equipment" />,
 }));
 
 import EmbeddedBootstrapRoot, { type EmbeddedSurfaceKind } from "./EmbeddedBootstrapRoot";
@@ -470,6 +491,110 @@ describe("app tab hub embeds", () => {
     expect(bridge.sent).toContainEqual({ type: "navigation.openNative", payload: { path: "/ko/athlete/rider-2" }, requestId: undefined });
     fireEvent.click(screen.getByRole("link", { name: "activity" }));
     expect(bridge.sent).toContainEqual({ type: "navigation.openNative", payload: { path: "/ko/activity/act-1" }, requestId: undefined });
+  });
+
+  it("opens my records tab inside the profile embed and returns to the profile", async () => {
+    const bridge = createFakeBridge();
+    render(
+      <MemoryRouter initialEntries={["/ko/embed/athlete/owner-1"]}>
+        <Routes>
+          <Route path="/:lang/embed/athlete/:userId/*" element={<EmbeddedBootstrapRoot bridgeFactory={() => bridge} surfaceKind="athlete-profile" />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await authorize(bridge, { expectedUid: "owner-1", contractVersion: 1 });
+    act(() => bridge.emit(message("host.sessionAccepted", accepted)));
+    const page = await screen.findByTestId("athlete-page");
+    expect(page.getAttribute("data-me")).toBe("owner-1");
+
+    fireEvent.click(screen.getByRole("link", { name: "records tab" }));
+    expect(await screen.findByTestId("year-recap-page")).toBeInTheDocument();
+    expect(screen.getByTestId("embedded-athlete-profile")).toBeInTheDocument();
+    expect(bridge.sent.some(item => item.type === "navigation.openNative" || item.type === "navigation.openExternal")).toBe(false);
+
+    // 앱에는 WebView 뒤로 가기가 없다 — 기록 위 프로필 탭 줄의 「개요」로 임베드 안에서 돌아간다.
+    expect(screen.getByRole("link", { name: "연간 기록" })).toHaveAttribute("aria-current", "page");
+    fireEvent.click(screen.getByRole("link", { name: "프로필" }));
+    expect(await screen.findByTestId("athlete-page")).toBeInTheDocument();
+    expect(screen.queryByTestId("year-recap-page")).toBeNull();
+    expect(bridge.sent.some(item => item.type === "navigation.openNative")).toBe(false);
+
+    // 운동일지·친구도 앱 화면으로 넘기지 않고 같은 임베드 안 탭으로 연다(#2076).
+    fireEvent.click(screen.getByRole("link", { name: "friends tab" }));
+    expect(await screen.findByTestId("friends-page")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "친구" })).toHaveAttribute("aria-current", "page");
+    fireEvent.click(screen.getByRole("link", { name: "운동일지" }));
+    expect(await screen.findByTestId("training-log-page")).toBeInTheDocument();
+    expect(screen.queryByTestId("friends-page")).toBeNull();
+    expect(bridge.sent.some(item => item.type === "navigation.openNative" || item.type === "navigation.openExternal")).toBe(false);
+  });
+
+  it("opens my gear tab inside the profile embed and keeps the profile tab in place (#2066)", async () => {
+    const bridge = createFakeBridge();
+    render(
+      <MemoryRouter initialEntries={["/ko/embed/athlete/owner-1"]}>
+        <Routes>
+          <Route path="/:lang/embed/athlete/:userId/*" element={<EmbeddedBootstrapRoot bridgeFactory={() => bridge} surfaceKind="athlete-profile" />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await authorize(bridge, { expectedUid: "owner-1", contractVersion: 1 });
+    act(() => bridge.emit(message("host.sessionAccepted", accepted)));
+    expect((await screen.findByTestId("athlete-page")).getAttribute("data-me")).toBe("owner-1");
+
+    // 프로필 화면에서 「프로필」 탭을 눌러도 앱으로 넘기지 않는다 — 종전에는 앱이 웹을 바깥 브라우저로 열었다.
+    fireEvent.click(screen.getByRole("link", { name: "profile tab" }));
+    expect(screen.getByTestId("athlete-page")).toBeInTheDocument();
+    expect(bridge.sent.some(item => item.type === "navigation.openNative" || item.type === "navigation.openExternal")).toBe(false);
+
+    fireEvent.click(screen.getByRole("link", { name: "gear tab" }));
+    expect(await screen.findByTestId("pane-equipment")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "장비" })).toHaveAttribute("aria-current", "page");
+    // 장비 ↔ 연간 기록도 임베드 안에서 오간다.
+    fireEvent.click(screen.getByRole("link", { name: "연간 기록" }));
+    expect(await screen.findByTestId("year-recap-page")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "장비" }));
+    expect(await screen.findByTestId("pane-equipment")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "프로필" }));
+    expect(await screen.findByTestId("athlete-page")).toBeInTheDocument();
+    expect(screen.queryByTestId("pane-equipment")).toBeNull();
+    expect(bridge.sent.some(item => item.type === "navigation.openNative" || item.type === "navigation.openExternal")).toBe(false);
+  });
+
+  it("does not show records before the host hands over auth or to a signed-out viewer", async () => {
+    mocks.state.currentUser = null;
+    simulateLogout();
+    const bridge = createFakeBridge();
+    render(
+      <MemoryRouter initialEntries={["/ko/embed/athlete/owner-1/records"]}>
+        <Routes>
+          <Route path="/:lang/embed/athlete/:userId/*" element={<EmbeddedBootstrapRoot bridgeFactory={() => bridge} surfaceKind="athlete-profile" />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(bridge.sent.some(item => item.type === "bootstrap.ready")).toBe(true));
+    expect(screen.queryByTestId("year-recap-page")).toBeNull();
+    await authorize(bridge, { contractVersion: 1 });
+    act(() => bridge.emit(message("host.sessionAccepted", accepted)));
+    const page = await screen.findByTestId("athlete-page");
+    expect(page.getAttribute("data-me")).toBe("");
+    expect(screen.queryByTestId("year-recap-page")).toBeNull();
+  });
+
+  it("does not show records on another rider's profile embed", async () => {
+    const bridge = createFakeBridge();
+    render(
+      <MemoryRouter initialEntries={["/ko/embed/athlete/rider-1/records"]}>
+        <Routes>
+          <Route path="/:lang/embed/athlete/:userId/*" element={<EmbeddedBootstrapRoot bridgeFactory={() => bridge} surfaceKind="athlete-profile" />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await authorize(bridge, { expectedUid: "owner-1", contractVersion: 1 });
+    act(() => bridge.emit(message("host.sessionAccepted", accepted)));
+    const page = await screen.findByTestId("athlete-page");
+    expect(page.getAttribute("data-me")).toBe("");
+    expect(screen.queryByTestId("year-recap-page")).toBeNull();
   });
 
   it("does not open the reserved me path as an athlete profile", async () => {

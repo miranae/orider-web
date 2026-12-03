@@ -1,15 +1,18 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { logClientError } from "../services/errorLogger";
 import type { Activity } from "@shared/types";
-import { auth } from "../services/firebase";
+import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { createYearReadSession, readRecapYears, readYearActivities } from "./yearActivitiesRead";
 
 /** 연도 목록은 계정별 point query 두 번, 활동은 선택한 로컬 연도만 조회한다. */
+// 주입된 서비스(임베드는 임베드 전용 Firebase 앱)로 읽는다 — 일반 웹 싱글턴은 임베드에서 비어 있다(#2041).
 export function useYearActivities(uid: string | null | undefined, selectedYear?: number) {
-  const sessionRef = useRef(createYearReadSession(uid ?? ""));
-  if (sessionRef.current.uid !== (uid ?? "") || sessionRef.current.owner !== auth.currentUser || !sessionRef.current.valid) {
+  const services = useFirebaseServices();
+  const { auth } = services;
+  const sessionRef = useRef(createYearReadSession(uid ?? "", services));
+  if (sessionRef.current.uid !== (uid ?? "") || sessionRef.current.owner !== auth.currentUser || sessionRef.current.auth !== auth || sessionRef.current.firestore !== services.firestore || !sessionRef.current.valid) {
     sessionRef.current.valid = false;
-    sessionRef.current = createYearReadSession(uid ?? "");
+    sessionRef.current = createYearReadSession(uid ?? "", services);
   }
   const session = sessionRef.current;
   useEffect(() => {
@@ -38,7 +41,7 @@ export function useYearActivities(uid: string | null | undefined, selectedYear?:
       if (cancelled) return;
       cancelled = true;
       setCalendar({ session, uid, years: [], loading: false, error: true });
-      logClientError("useYearActivities.calendar", err, { uid });
+      logClientError("useYearActivities.calendar", err, { uid }, services);
     };
     const timer = globalThis.setTimeout(() => fail(new Error("year-calendar-read-timeout")), 12_000);
     void readRecapYears(uid, () => cancelled, session).then((loaded) => {
@@ -57,7 +60,7 @@ export function useYearActivities(uid: string | null | undefined, selectedYear?:
       if (cancelled) return;
       cancelled = true;
       setState({ session, uid, year, activities: [], loading: false, error: true });
-      logClientError("useYearActivities.load", err, { uid, year });
+      logClientError("useYearActivities.load", err, { uid, year }, services);
     };
     const timer = globalThis.setTimeout(() => fail(new Error("year-activities-read-timeout")), 12_000);
     void readYearActivities(uid, year, () => cancelled, undefined, session).then((activities) => {

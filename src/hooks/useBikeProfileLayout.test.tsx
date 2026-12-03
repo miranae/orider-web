@@ -2,6 +2,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useBikeProfileLayout } from "./useBikeProfileLayout";
+import { FirebaseServicesProvider, type FirebaseServices } from "../contexts/FirebaseServicesContext";
+import type { ReactNode } from "react";
 import { logClientError } from "../services/errorLogger";
 
 type Subscription = { path: string; next: (snap: unknown) => void; error: (e: unknown) => void };
@@ -10,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   subscriptions: [] as Subscription[],
   saveLayout: vi.fn(),
   localHead: null as unknown,
+  browserSaveDeps: vi.fn((..._args: unknown[]) => ({})),
 }));
 
 vi.mock("firebase/firestore", () => ({
@@ -31,10 +34,14 @@ vi.mock("../services/errorLogger", () => ({ logClientError: vi.fn() }));
 vi.mock("../features/bikeProfileLayout/outbox", () => ({
   readHead: vi.fn(async () => mocks.localHead),
 }));
-vi.mock("../features/bikeProfileLayout/client", () => ({ browserSaveDeps: () => ({}) }));
+vi.mock("../features/bikeProfileLayout/client", () => ({ browserSaveDeps: (...args: unknown[]) => mocks.browserSaveDeps(...args) }));
 vi.mock("../features/bikeProfileLayout/saveLayout", () => ({
   saveBikeProfileLayout: (...args: unknown[]) => mocks.saveLayout(...args),
 }));
+
+// 주입된 서비스 — 삭제 callable 이 이 인스턴스(임베드는 임베드 전용 앱)를 받아야 한다(#2066).
+const injected = { scope: "embedded", auth: {}, firestore: {}, functions: { instance: "injected" } } as unknown as FirebaseServices;
+const withInjected = ({ children }: { children: ReactNode }) => <FirebaseServicesProvider services={injected}>{children}</FirebaseServicesProvider>;
 
 const page = { columns: 4, rows: 4, fields: [] };
 
@@ -110,6 +117,14 @@ describe("useBikeProfileLayout 대상 전환", () => {
 
     const input = mocks.saveLayout.mock.calls[0]![0] as { profileId: string; expectedRevision: number };
     expect(input).toMatchObject({ profileId: "gravel", expectedRevision: 2 });
+  });
+
+  it("저장은 주입된 서비스로 보낸다 (#2066)", async () => {
+    const { result } = renderHook(() => useBikeProfileLayout("uid-a", "road", [page]), { wrapper: withInjected });
+    act(() => mocks.subscriptions[0]!.next(remoteSnap("road", 5)));
+    await waitFor(() => expect(result.current.canSave).toBe(true));
+    await result.current.save([page]);
+    expect(mocks.browserSaveDeps).toHaveBeenCalledWith(injected);
   });
 
   /**
