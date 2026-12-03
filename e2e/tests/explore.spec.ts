@@ -41,3 +41,35 @@ test.describe('Explore / Segments', () => {
     await expect(page.getByText('북한산 우이령길', { exact: true })).toHaveCount(0);
   });
 });
+
+test.describe('Explore / touch scroll chaining', () => {
+  test.use({ hasTouch: true });
+
+  for (const { route, listId, pageScrollWidths, panelScrollWidths } of [
+    { route: 'courses', listId: 'course-results', pageScrollWidths: [411], panelScrollWidths: [768, 1100] },
+    { route: 'segments', listId: 'E2-2', pageScrollWidths: [411, 768], panelScrollWidths: [1100] },
+  ]) {
+    test(`${route} lets vertical swipes reach the page only in the flowing layout`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'mobile', 'Requires a mobile Chromium touch context');
+      await page.route('**/segments/tiles/overview.json*', request => request.fulfill({
+        json: { v: 2, ts: 0, count: segments.length, segments },
+      }));
+      await page.route('**/documents:runQuery', request => request.fulfill({ json: [] }));
+      await page.setViewportSize({ width: 411, height: 780 });
+      await page.goto(`/ko/explore/${route}`);
+      const list = page.getByTestId(listId);
+      await expect(list).toBeVisible();
+      expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+
+      for (const width of pageScrollWidths) {
+        await page.setViewportSize({ width, height: 780 });
+        await expect(list).toHaveCSS('overscroll-behavior-y', 'auto');
+      }
+      for (const width of panelScrollWidths) {
+        await page.setViewportSize({ width, height: 780 });
+        await expect(list).toHaveCSS('overflow-y', 'auto');
+        await expect(list).toHaveCSS('overscroll-behavior-y', 'contain');
+      }
+    });
+  }
+});

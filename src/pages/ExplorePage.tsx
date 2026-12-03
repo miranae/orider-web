@@ -914,7 +914,7 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
           </div>
 
           {/* 목록 */}
-          <div data-testid="E2-2" data-embedded-scroll-container={embedded || undefined} className="flex-1 lg:flex-[1] lg:max-w-md overflow-y-auto border-t lg:border-t-0 lg:border-l border-[var(--line-soft)] bg-[var(--bg-0)]">
+          <div data-testid="E2-2" data-embedded-scroll-container={embedded || undefined} className="flex-1 lg:flex-[1] lg:max-w-md overflow-y-auto max-lg:overscroll-y-auto! border-t lg:border-t-0 lg:border-l border-[var(--line-soft)] bg-[var(--bg-0)]">
             {/* 목록이 지도 아래로 쌓이는 lg 미만은 좌우 패딩 없이 페이지 정렬선(이벤트·챌린지와 같은 폭)에 맞춘다.
                 lg 옆 칸은 구분선과만 띄우고 오른쪽 끝은 정렬선에 붙인다. */}
             <div data-testid={listTab === "bounds" ? undefined : "E2-3"} className="py-3 lg:pl-3">
