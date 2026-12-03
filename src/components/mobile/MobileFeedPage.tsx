@@ -110,7 +110,7 @@ export function MobileRouteThumbnail({ activity, priority = false, content }: { 
   const { t } = useTranslation("activity");
   const [expandedOutlet, setExpandedOutlet] = useState<HTMLDivElement | null>(null);
   const [expandedVideoId, setExpandedVideoId] = useState<string | null>(null);
-  const { feedMapPreviewApproval, squareMapImageUrl } = activity as DiscoveryActivity;
+  const { feedMapPreviewApproval, squareMapImageUrl, mapPrivacyEnabled } = activity as DiscoveryActivity;
   // 분리 원본은 상세에서만 조회한다. 배치 목록에 안전한 선이 없으면 지도 조회를 추가하지 않는다.
   const hasMap = !!activity.thumbnailTrack;
   const photos = (content?.photos ?? []).slice(0, hasMap ? 5 : 4);
@@ -121,7 +121,7 @@ export function MobileRouteThumbnail({ activity, priority = false, content }: { 
     <ActivityRouteThumbnail activityId={activity.id} segmentEffortCount={activity.segmentEffortCount} userId={activity.userId} polyline={activity.thumbnailTrack}
       mapImageUrl={activity.mapImageUrl} squareImageUrl={squareMapImageUrl} visibility={activity.visibility} contentRevision={activity.contentRevision}
       contentSelectedRevision={activity.contentSelectedRevision} priority={priority} layout="mobile" mobileFullBleed={false}
-      shape={squareMap ? "square" : "wide"} mapPrivacyEnabled={Object.prototype.hasOwnProperty.call(activity, "activityMapPrivacyV1")}
+      shape={squareMap ? "square" : "wide"} mapPrivacyEnabled={mapPrivacyEnabled === true || Object.prototype.hasOwnProperty.call(activity, "activityMapPrivacyV1")}
       feedPreviewApproval={feedMapPreviewApproval} />
   </div>;
   const photoTiles = photos.map((photo, index) => photo.kind === "video" && photo.videoUrl
