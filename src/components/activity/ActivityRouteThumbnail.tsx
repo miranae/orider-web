@@ -221,13 +221,26 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
   useEffect(() => {
     if (showFeedPreview && visible) telemetry.end("previewMs");
   }, [showFeedPreview, visible, telemetry]);
-  // A server-approved home-feed preview shares the audience and lifetime of its feed snapshot.
-  // Protected and non-feed maps still use the existing visible-card verification.
-  const { maps, failed } = usePublicActivityMaps([props.activityId], visible && !feedPreviewAllowed);
-  const map = feedPreviewAllowed ? undefined : maps[props.activityId];
-  const mapResolved = !feedPreviewAllowed && Object.prototype.hasOwnProperty.call(maps, props.activityId);
+  // 저장 이미지가 없는 단일 경로만, 화면에 들어올 때 현재 접근 권한과 발행용 리비전을 확인한다.
+  const needsFeedImage = feedPreviewAllowed && !feedImageUrl && !props.encodedPolylineParts && !!props.polyline
+    && (props.visibility === "everyone" || !!viewer) && webpCaptureSupported !== false;
+  const verifyMap = visible && (!feedPreviewAllowed || needsFeedImage);
+  const { maps, failed } = usePublicActivityMaps([props.activityId], verifyMap);
+  const map = verifyMap ? maps[props.activityId] : undefined;
+  const mapResolved = verifyMap && Object.prototype.hasOwnProperty.call(maps, props.activityId);
+  const keepStaticFeedPreview = needsFeedImage && map?.privacyEnabled === false && !map.mapPreview.encodedPolylineParts;
   const hasRoute = !!(map && (map.mapPreview.encodedPolyline || map.mapPreview.encodedPolylineParts?.length));
-  const resolvedWithoutRoute = failed || mapResolved || (feedPreviewAllowed && !showFeedPreview);
+  const feedScope = useMemo(() => ({ approval, viewer, signedInAt, services, activityId: props.activityId }),
+    [approval, viewer, signedInAt, services, props.activityId]);
+  const [supersededFeedScope, setSupersededFeedScope] = useState<typeof feedScope | null>(null);
+  useEffect(() => {
+    if (!needsFeedImage || !mapResolved) return;
+    const feedRouteChanged = !hasRoute || map?.privacyEnabled === true || !!map?.mapPreview.encodedPolylineParts;
+    setSupersededFeedScope(feedRouteChanged ? feedScope : null);
+  }, [needsFeedImage, mapResolved, hasRoute, map, feedScope]);
+  // 화면 밖에서 구독을 끊어도, 접근 거절이나 보호·분리된 경로를 받은 뒤 예전 경로를 다시 표시하지 않는다.
+  const feedRouteSuperseded = feedPreviewAllowed && !feedImageUrl && supersededFeedScope === feedScope;
+  const resolvedWithoutRoute = failed || mapResolved || feedRouteSuperseded || (feedPreviewAllowed && !showFeedPreview);
   const { onSettled } = props;
   // 조회 실패는 잠시 뒤 다시 시도하므로 완료로 보지 않는다. 서버가 경로 없음을 확정했을 때만 알린다.
   const settledWithoutRoute = !hasRoute && (mapResolved || (feedPreviewAllowed && !showFeedPreview));
@@ -253,13 +266,15 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
   return <div ref={host} aria-hidden={props.captureOnly ? true : undefined}
     className={props.captureOnly ? "absolute inset-0 pointer-events-none" : undefined}>
     {map && hasRoute ? <CanonicalActivityRouteThumbnail {...props} onScreen={visible} telemetry={telemetry} protectedRoute={map.privacyEnabled === true}
-      key={map.revision} serverPublishedImage={map.privacyEnabled === false} polyline={map.mapPreview.encodedPolyline ?? ""} encodedPolylineParts={map.mapPreview.encodedPolylineParts} mapImageUrl={map.mapPreview.imageUrl}
+      key={keepStaticFeedPreview ? "feed" : map.revision} feedPreviewOnly={keepStaticFeedPreview}
+      serverPublishedImage={map.privacyEnabled === false} polyline={map.mapPreview.encodedPolyline ?? ""}
+      encodedPolylineParts={map.mapPreview.encodedPolylineParts} mapImageUrl={map.mapPreview.imageUrl}
       squareImageUrl={map.mapPreview.squareImageUrl}
       contentRevision={map.contentRevision} contentSelectedRevision={map.contentSelectedRevision}
       allowCapture={!map.mapPreview.encodedPolylineParts && map.privacyEnabled === false && map.contentRevision !== undefined && map.contentSelectedRevision !== undefined} />
       : props.captureOnly ? null
       // 서버가 '볼 수 없음/경로 없음'을 확정했으면 받은 미리보기보다 그 답이 앞선다.
-      : showFeedPreview ? <CanonicalActivityRouteThumbnail {...props} key="feed" onScreen={visible}
+      : showFeedPreview && !mapResolved && !feedRouteSuperseded ? <CanonicalActivityRouteThumbnail {...props} key="feed" onScreen={visible}
         allowCapture={false} serverPublishedImage={false} protectedRoute={false} feedPreviewOnly
         telemetry={telemetry} onSettled={onSettled} />
       : resolvedWithoutRoute ? <Text as="div" variant="bodySmall" tone="secondary" role="status" style={{ padding: "var(--dim-item-gap)" }}>
@@ -662,14 +677,15 @@ export function CanonicalActivityRouteThumbnail({
 
   let content;
   const placeholder = <MapThumbnailSkeleton />;
+  const feedRouteBeforeImage = feedPreviewOnly && !storedImageUrl;
   const liveRoute = snapshotUrl ? (
     <img key={snapshotUrl} src={snapshotUrl} alt={isMobile ? "" : t("card.routeMapAlt")} className="w-full h-full object-cover"
       onLoad={() => setLoadedSnapshotUrl(snapshotUrl)} onError={handleLiveFallback} />
-  ) : visible && onScreen && resolvedKeyIdentity === keyIdentity ? (
+  ) : visible && onScreen && (feedRouteBeforeImage || resolvedKeyIdentity === keyIdentity) ? (
     <div ref={setLiveHost} className="w-full h-full">
       <Suspense fallback={placeholder}>
         <RouteMap
-          key={`${canonicalFileName}:${canonicalVersion}:live`}
+          key={feedRouteBeforeImage ? undefined : `${canonicalFileName}:${canonicalVersion}:live`}
           polyline={polyline}
           routeParts={routeParts}
           height="w-full h-full"
@@ -691,7 +707,9 @@ export function CanonicalActivityRouteThumbnail({
   if (canonicalImageUrl) {
     content = (
       <>
-        {!imageLoaded && <div className="absolute inset-0">{timedOutImageUrl === canonicalImageUrl ? liveRoute : placeholder}</div>}
+        {!imageLoaded && <div key="route-preview" className="absolute inset-0">
+          {feedRouteBeforeImage || timedOutImageUrl === canonicalImageUrl ? liveRoute : placeholder}
+        </div>}
         <img
           key={canonicalImageUrl}
           ref={setImageRef}
@@ -717,7 +735,7 @@ export function CanonicalActivityRouteThumbnail({
   } else {
     content = (
       <>
-        {liveRoute}
+        {feedRouteBeforeImage ? <div key="route-preview" className="absolute inset-0">{liveRoute}</div> : liveRoute}
         {hoverDim}
       </>
     );
