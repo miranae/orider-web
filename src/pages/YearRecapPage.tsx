@@ -94,13 +94,15 @@ export default function YearRecapPage() {
   });
 
   const handleShare = async (ratio: RecapShareRatio) => {
-    if (shareBusy) return;
+    const canExport = () => services.scope !== "embedded"
+      || (services.auth.currentUser === user && services.isSessionApproved?.(user) === true);
+    if (shareBusy || !canExport()) return;
     lastRatio.current = ratio;
     setShareBusy(true);
     try {
       const canvas = drawRecapShareCard(recap, buildShareLabels(), ratio);
       const blob = await canvasToPngBlob(canvas);
-      if (!blob) return;
+      if (!blob || !canExport()) return;
       const fileName = `orider-recap-${year}-${ratio}.png`;
 
       // Web Share API (파일 공유 지원 시) — 모바일 SNS 직접 공유
