@@ -5,7 +5,7 @@ import { useToast } from "../../contexts/ToastContext";
 import { httpsCallable } from "firebase/functions";
 import { useTranslation } from "react-i18next";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
-import { callApprovedGearMutation } from "../../embedded/callApprovedActivityRead";
+import { callApprovedEmbeddedMutation } from "../../embedded/callApprovedActivityRead";
 import { useBackfillJob } from "../../hooks/useBackfillJob";
 import { Button, Card, Text } from "../../theme/components";
 
@@ -29,7 +29,7 @@ export function BackfillStatusCard({ uid }: Props) {
     try {
       const confirmed = await dialog.confirm(t(mode === "new" ? "equipment.backfillConfirmNew" : "equipment.backfillConfirmAll"));
       if (!confirmed) return;
-      if (services.scope === "embedded") await callApprovedGearMutation(services, embeddedViewer, "backfillVirtualPower", { mode });
+      if (services.scope === "embedded") await callApprovedEmbeddedMutation(services, embeddedViewer, "backfillVirtualPower", { mode });
       else await httpsCallable(services.functions, "backfillVirtualPower")({ mode });
     } catch {
       showToast(t("equipment.backfillRequestFailed"));

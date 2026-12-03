@@ -4,6 +4,7 @@ import { httpsCallable } from "firebase/functions";
 // eslint-disable-next-line design-system/no-firebase-singleton-in-embed -- 일반 웹 관계 관리 API 기본값. 임베드에서 쓰는 요약/구독 API는 services 인자를 받는다.
 import { auth, firestore, ensureAppCheckReady } from "./firebase";
 import { getActivitySocialFunctions } from "./activitySocialFunctions";
+import { callApprovedEmbeddedMutation } from "../embedded/callApprovedActivityRead";
 import { getPublicUserProfiles, type PublicUserProfile } from "./publicProfiles";
 import { activitySubscriptionsBackendReady } from "../config/activitySubscriptions";
 
@@ -73,8 +74,8 @@ export async function setActivitySubscription(uid: string, targetUid: string, su
   const currentAuth = services?.auth ?? auth;
   const expectedUser = assertOwner(uid, currentAuth.currentUser, services); assertReady();
   if (!targetUid || targetUid === uid || targetUid.includes("/")) throw new Error("activity-subscriptions-invalid-target");
-  await (services?.ensureAppCheckReady ?? ensureAppCheckReady)(); assertOwner(uid, expectedUser, services);
-  const { data } = await httpsCallable<{ targetUid: string; subscribed: boolean }, { targetUid: string; subscribed: boolean }>(getActivitySocialFunctions(services?.functions), "setActivitySubscription")({ targetUid, subscribed });
+  const request = { targetUid, subscribed };
+  const data = await writeActivityRelationship(services, uid, expectedUser, "setActivitySubscription", request);
   assertOwner(uid, expectedUser, services);
   if (data.targetUid !== targetUid || data.subscribed !== subscribed) throw new Error("activity-subscriptions-invalid-response");
   window.dispatchEvent(new CustomEvent(ACTIVITY_SUBSCRIPTIONS_CHANGED_EVENT, { detail: { uid } }));
@@ -85,10 +86,17 @@ export async function unblockActivitySubscriptionTarget(uid: string, targetUid: 
   const currentAuth = services?.auth ?? auth;
   const expectedUser = assertOwner(uid, currentAuth.currentUser, services);
   assertReady();
-  await (services?.ensureAppCheckReady ?? ensureAppCheckReady)();
-  assertOwner(uid, expectedUser, services);
-  const { data } = await httpsCallable<{ targetUid: string; blocked: boolean }, { targetUid: string; blocked: boolean }>(getActivitySocialFunctions(services?.functions), "setActivitySocialBlock")({ targetUid, blocked: false });
+  const request = { targetUid, blocked: false };
+  const data = await writeActivityRelationship(services, uid, expectedUser, "setActivitySocialBlock", request);
   if (data.targetUid !== targetUid || data.blocked !== false) throw new Error("activity-subscriptions-invalid-response");
   assertOwner(uid, expectedUser, services);
   window.dispatchEvent(new CustomEvent(ACTIVITY_SUBSCRIPTIONS_CHANGED_EVENT, { detail: { uid } }));
+}
+
+async function writeActivityRelationship<T>(services: FirebaseServices | undefined, uid: string, expectedUser: ReturnType<typeof assertOwner>,
+  route: "setActivitySubscription" | "setActivitySocialBlock", request: T): Promise<T> {
+  if (services?.scope === "embedded") return callApprovedEmbeddedMutation<T>(services, expectedUser, route, request);
+  await (services?.ensureAppCheckReady ?? ensureAppCheckReady)();
+  assertOwner(uid, expectedUser, services);
+  return (await httpsCallable<T, T>(getActivitySocialFunctions(services?.functions), route)(request)).data;
 }
