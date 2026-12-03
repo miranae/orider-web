@@ -76,7 +76,7 @@ it("keeps the next public activity page available after an empty first page", as
   } finally { vi.mocked(loadActivityDiscovery).mockImplementation(original); }
 });
 
-it("앱 임베드에서 숨겼다 다시 보여도 더보기까지 읽은 활동 목록을 비우지 않는다(#2067)", async () => {
+it("공개 프로필 복귀 시 재확인에 실패하면 이전 공개 활동을 다시 표시하지 않는다", async () => {
   setDocData("users_public/athlete-1", { ...createMockProfile(), nickname: "Public profile", profilePublic: true });
   setCollectionDocs("activities", Array.from({ length: 25 }, (_, index) => ({ id: `kept-${index}`, ...createMockActivity({ deletedAt: null,
     id: `kept-${index}`, userId: "athlete-1", description: `Kept ride ${index}`, startTime: Date.UTC(2026, 8, 1) - index * 86_400_000, endTime: Date.UTC(2026, 8, 1, 1) - index * 86_400_000,
@@ -88,12 +88,12 @@ it("앱 임베드에서 숨겼다 다시 보여도 더보기까지 읽은 활동
   expect(await screen.findByRole("link", { name: "Kept ride 24" })).toBeInTheDocument();
   const reads = firstPageReads();
   view.rerender(surface(false));
+  vi.mocked(loadActivityDiscovery).mockRejectedValue(new Error("offline"));
   view.rerender(surface(true));
-  // 다시 보인 즉시 같은 목록이 남아 있고(자리표시로 줄지 않음), 첫 페이지를 다시 읽지 않는다.
-  expect(screen.getByRole("link", { name: "Kept ride 24" })).toBeInTheDocument();
-  await act(async () => { await Promise.resolve(); });
-  expect(screen.getByRole("link", { name: "Kept ride 24" })).toBeInTheDocument();
-  expect(firstPageReads()).toBe(reads);
+  expect(screen.queryByRole("link", { name: "Kept ride 24" })).not.toBeInTheDocument();
+  expect(await screen.findByText(/활동 목록을 불러오지 못했습니다/)).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Kept ride 0" })).not.toBeInTheDocument();
+  expect(firstPageReads()).toBe(reads + 1);
 });
 
 const retained = (foreground: boolean, ui = <AthletePage />) => <RetainedSurfaceActivity foreground={foreground}>{ui}</RetainedSurfaceActivity>;
