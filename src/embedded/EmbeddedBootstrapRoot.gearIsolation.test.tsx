@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { collection, doc } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -27,7 +28,12 @@ vi.mock("./embeddedFirebase", () => ({
   isolateEmbeddedAccount: vi.fn().mockResolvedValue(undefined),
 }));
 // 프로필 첫 화면만 가볍게 바꾼다 — 장비 화면(PaneEquipment)과 탭 줄은 실제 구현이다.
-vi.mock("../pages/AthletePage", () => ({ default: ({ meUserId }: { meUserId?: string }) => <div data-testid="athlete-page" data-me={meUserId ?? ""} /> }));
+// 내 프로필이면 실제 AthletePage 처럼 탭 줄(ownTabs.nav)과 프로필이 아닌 탭의 내용(ownTabs.content)을 그린다(#2076).
+vi.mock("../pages/AthletePage", () => ({ default: ({ meUserId, ownTabs }: { meUserId?: string; ownTabs?: { active: string; nav: ReactNode; content: ReactNode } }) => (
+  <div data-testid="athlete-page" data-me={meUserId ?? ""} data-tab={ownTabs?.active ?? ""}>{ownTabs?.nav}{ownTabs?.active !== "profile" && ownTabs?.content}</div>
+) }));
+vi.mock("../pages/TrainingLogPage", () => ({ default: () => <div data-testid="training-log-page" /> }));
+vi.mock("../pages/FriendsPage", () => ({ default: () => <div data-testid="friends-page" /> }));
 vi.mock("../services/appHandoff", () => ({ consumeAppHandoffCode: vi.fn().mockResolvedValue(undefined) }));
 
 function mount(path: string) {
@@ -83,11 +89,11 @@ it("renders the real gear page inside my profile embed with only the isolated Fi
   expect(screen.getByTestId("embedded-athlete-profile")).toBeInTheDocument();
   expect(send.mock.calls.some(([type]) => type === "surface.error")).toBe(false);
 
-  // 이 화면에서 임베드를 벗어나는 링크는 운동일지·친구뿐이다 — 웹 기기 설정(「기기」)은 앱에서 바깥 브라우저로 열리므로 숨긴다.
+  // 이 화면에는 임베드를 벗어나는 링크가 없다 — 탭 줄은 모두 제자리 탭이고(#2076), 웹 기기 설정(「기기」)은 앱에서 바깥 브라우저로 열리므로 숨긴다.
   const leaving = [...screen.getByTestId("embedded-athlete-profile").querySelectorAll("a[href]")]
     .map(anchor => new URL((anchor as HTMLAnchorElement).href).pathname)
     .filter(path => embeddedInternalDestination("/ko/embed/athlete/owner-1/gear", path) === null);
-  expect([...new Set(leaving)].sort()).toEqual(["/ko/athlete/me/activities", "/ko/athlete/me/friends"]);
+  expect([...new Set(leaving)]).toEqual([]);
   expect(screen.queryByTestId("P4-0")).toBeNull();
   expect(screen.queryByRole("link", { name: "기기" })).toBeNull();
 
@@ -100,7 +106,7 @@ it("renders the real gear page inside my profile embed with only the isolated Fi
   expect(vi.mocked(httpsCallable)).toHaveBeenCalledWith(isolated.functions, "deleteBikeProfileAndLayout");
   expect(vi.mocked(httpsCallable).mock.calls.every(([instance]) => instance === isolated.functions)).toBe(true);
 
-  // 앱에는 WebView 뒤로 가기가 없다 — 실제 탭 줄(「장비」 활성)로 임베드 안에서 오가고, 운동일지·친구만 앱 화면으로 넘긴다.
+  // 앱에는 WebView 뒤로 가기가 없다 — 실제 탭 줄(「장비」 활성)로 임베드 안에서 오간다. 운동일지·친구도 제자리 탭이다(#2076).
   expect(screen.getByRole("link", { name: "장비" })).toHaveAttribute("aria-current", "page");
   fireEvent.click(screen.getByRole("link", { name: "연간 기록" }));
   expect(await screen.findByTestId("P2-4-1", {}, { timeout: 5000 })).toBeInTheDocument();
@@ -109,16 +115,15 @@ it("renders the real gear page inside my profile embed with only the isolated Fi
   fireEvent.click(screen.getByRole("link", { name: "장비" }));
   expect(await screen.findByTestId("P4-1", {}, { timeout: 5000 })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "장비" })).toHaveAttribute("aria-current", "page");
-  expect(send.mock.calls.some(([type]) => type === "navigation.openNative" || type === "navigation.openExternal")).toBe(false);
   fireEvent.click(screen.getByRole("link", { name: "운동일지" }));
-  expect(send).toHaveBeenCalledWith("navigation.openNative", { path: "/ko/athlete/me/activities" }, undefined);
+  expect(await screen.findByTestId("training-log-page")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("link", { name: "친구" }));
-  expect(send).toHaveBeenCalledWith("navigation.openNative", { path: "/ko/athlete/me/friends" }, undefined);
+  expect(await screen.findByTestId("friends-page")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("link", { name: "프로필" }));
   expect((await screen.findByTestId("athlete-page")).getAttribute("data-me")).toBe("owner-1");
+  await waitFor(() => expect(screen.getByTestId("athlete-page").getAttribute("data-tab")).toBe("profile"));
   expect(screen.queryByTestId("P4-1")).toBeNull();
-  expect(send.mock.calls.filter(([type]) => type === "navigation.openNative")).toHaveLength(2);
-  expect(send.mock.calls.some(([type]) => type === "navigation.openExternal")).toBe(false);
+  expect(send.mock.calls.some(([type]) => type === "navigation.openNative" || type === "navigation.openExternal")).toBe(false);
 }, 30000);
 
 it("does not render gear for a signed-out viewer", async () => {

@@ -192,3 +192,18 @@ describe("useFriends", () => {
     );
   });
 });
+
+describe("cancelFriendRequest 실패 기록 (#2076)", () => {
+  it("삭제가 실패하면 주입된 서비스로 오류를 기록하고 실패를 그대로 던진다", async () => {
+    const errorLogger = await import("../services/errorLogger");
+    const { cancelFriendRequest } = await import("./useFriends");
+    const logged = vi.spyOn(errorLogger, "logClientError").mockImplementation(() => {});
+    const failure = new Error("permission-denied");
+    mockDeleteDoc.mockRejectedValueOnce(failure);
+    const firestore = { instance: "embedded-only" } as never;
+    const services = { scope: "embedded", firestore, functions: {}, auth: {} } as never;
+    await expect(cancelFriendRequest("uid-1", "target-1", firestore, services)).rejects.toBe(failure);
+    expect(logged).toHaveBeenCalledWith("useFriends.cancelRequest", failure, { targetId: "target-1" }, services);
+    logged.mockRestore();
+  });
+});

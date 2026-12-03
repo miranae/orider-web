@@ -63,6 +63,18 @@ describe("운동 기록의 부분 요약", () => {
     expect(screen.getByRole("link", { name: "계획" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "기록" })).toBeInTheDocument();
   });
+  it("앱 내 프로필 「운동일지」 탭(recordsOnly)은 제목·계획 하위 탭·계획 안내 없이 기록만 보이고 계획을 읽지 않는다 (#2076)", async () => {
+    state.mobile = true;
+    const overlay = vi.spyOn(planOverlay, "usePlanRecordOverlay");
+    render(<MemoryRouter initialEntries={["/?sport=run"]}><TrainingLogPage recordsOnly /></MemoryRouter>);
+    expect(await screen.findByRole("tab", { name: "목록" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+    expect(screen.queryByRole("link", { name: "계획" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "기록" })).toBeNull();
+    expect(screen.queryByText(/활성 계획/)).toBeNull();
+    expect(within(screen.getByTestId("P1-H")).getByRole("button", { name: /러닝/ })).toHaveAttribute("aria-pressed", "true");
+    expect(overlay.mock.calls.every(([uid]) => uid === undefined)).toBe(true);
+  });
   it("desktop calendar honors sport queries and subsequent navigation", async () => {
     const docs = [
       { id: "bike", data: () => ({ userId: "rider", startTime, type: "Ride", summary: { distance: 20000, tss: 30 } }) },

@@ -26,7 +26,7 @@ export function useLifetimeRecapActivities(uid: string | null | undefined) {
       expired = true;
       active.current = null;
       setState({ session: request, status: "error", activities: [] });
-      logClientError("useLifetimeRecapActivities.load", err, { uid: request.uid });
+      logClientError("useLifetimeRecapActivities.load", err, { uid: request.uid }, services);
     };
     const timer = globalThis.setTimeout(() => fail(new Error("lifetime-read-timeout")), 12_000);
     timerRef.current = timer;

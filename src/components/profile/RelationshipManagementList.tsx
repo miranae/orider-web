@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { readOwnSubscriptionPage, readOwnBlockedPage, setActivitySubscription, unblockActivitySubscriptionTarget,
   isSubscriptionsNotDeployed, type ActivitySubscriptionRelation, type SubscriptionKind } from "../../services/activitySubscriptions";
 import { logClientError } from "../../services/errorLogger";
+import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { LocalizedLink as Link } from "../LocalizedLink";
 import Avatar from "../Avatar";
 import { Button, Card, Stack, Text } from "../../theme/components";
@@ -11,6 +12,8 @@ import { Resolvable } from "../redesign/states/Resolvable";
 export type RelationshipView = SubscriptionKind | "blocked";
 export default function RelationshipManagementList({ uid, view }: { uid: string; view: RelationshipView }) {
   const { t } = useTranslation("common");
+  // 앱 임베드(내 프로필 「친구」 탭, #2076)에서는 일반 웹 싱글턴이 없다 — 주입된 서비스로 읽고 쓴다.
+  const services = useFirebaseServices();
   const [page, setPage] = useState<{ items: ActivitySubscriptionRelation[]; cursor: string | null; hasMore: boolean }>({ items: [], cursor: null, hasMore: false });
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -23,25 +26,25 @@ export default function RelationshipManagementList({ uid, view }: { uid: string;
   useEffect(() => {
     let active = true;
     setLoading(true); setFailure(null);
-    const request = view === "blocked" ? readOwnBlockedPage(uid, cursor) : readOwnSubscriptionPage(uid, view, cursor);
+    const request = view === "blocked" ? readOwnBlockedPage(uid, cursor, services) : readOwnSubscriptionPage(uid, view, cursor, { services });
     void request.then(next => {
       if (active) setPage(previous => ({ ...next, items: cursor ? [...previous.items, ...next.items] : next.items }));
     }).catch(error => {
       if (!active) return;
-      if (!isSubscriptionsNotDeployed(error)) logClientError("friends.relationshipList", error, {});
+      if (!isSubscriptionsNotDeployed(error)) logClientError("friends.relationshipList", error, {}, services);
       setFailure(isSubscriptionsNotDeployed(error) ? "notDeployed" : "unavailable");
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [uid, view, cursor, attempt]);
+  }, [uid, view, cursor, attempt, services]);
   const remove = async (targetUid: string) => {
     if (pending.has(targetUid)) return;
     setPending(previous => new Set(previous).add(targetUid)); setActionFailed(false);
     try {
-      if (view === "blocked") await unblockActivitySubscriptionTarget(uid, targetUid);
-      else await setActivitySubscription(uid, targetUid, false);
+      if (view === "blocked") await unblockActivitySubscriptionTarget(uid, targetUid, services);
+      else await setActivitySubscription(uid, targetUid, false, services);
       if (mounted.current) setPage(previous => ({ ...previous, items: previous.items.filter(item => item.userId !== targetUid) }));
     } catch (error) {
-      if (mounted.current) { logClientError("friends.relationshipChange", error, {}); setActionFailed(true); }
+      if (mounted.current) { logClientError("friends.relationshipChange", error, {}, services); setActionFailed(true); }
     } finally {
       if (mounted.current) setPending(previous => { const next = new Set(previous); next.delete(targetUid); return next; });
     }

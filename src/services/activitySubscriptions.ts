@@ -77,11 +77,12 @@ export async function setActivitySubscription(uid: string, targetUid: string, su
   return data;
 }
 
-export async function unblockActivitySubscriptionTarget(uid: string, targetUid: string): Promise<void> {
-  const expectedUser = assertOwner(uid); assertReady();
-  await ensureAppCheckReady(); assertOwner(uid, expectedUser);
-  const { data } = await httpsCallable<{ targetUid: string; blocked: boolean }, { targetUid: string; blocked: boolean }>(getActivitySocialFunctions(), "setActivitySocialBlock")({ targetUid, blocked: false });
+export async function unblockActivitySubscriptionTarget(uid: string, targetUid: string, services?: FirebaseServices): Promise<void> {
+  const currentAuth = services?.auth ?? auth;
+  const expectedUser = assertOwner(uid, currentAuth.currentUser, currentAuth); assertReady();
+  await (services?.ensureAppCheckReady ?? ensureAppCheckReady)(); assertOwner(uid, expectedUser, currentAuth);
+  const { data } = await httpsCallable<{ targetUid: string; blocked: boolean }, { targetUid: string; blocked: boolean }>(getActivitySocialFunctions(services?.functions), "setActivitySocialBlock")({ targetUid, blocked: false });
   if (data.targetUid !== targetUid || data.blocked !== false) throw new Error("activity-subscriptions-invalid-response");
-  assertOwner(uid, expectedUser);
+  assertOwner(uid, expectedUser, currentAuth);
   window.dispatchEvent(new CustomEvent(ACTIVITY_SUBSCRIPTIONS_CHANGED_EVENT, { detail: { uid } }));
 }
