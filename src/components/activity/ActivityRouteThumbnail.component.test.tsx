@@ -17,7 +17,12 @@ vi.mock("../../services/analytics", async importOriginal => ({
 
 const liveMaps = vi.hoisted(() => ({ maps: {} as Record<string, PublicActivityMap | null>, failed: false }));
 const mapSubscription = vi.hoisted(() => vi.fn());
-vi.mock("../../hooks/usePublicActivityMaps", () => ({ usePublicActivityMaps: (ids: string[], enabled: boolean) => { mapSubscription(ids, enabled); return liveMaps; } }));
+vi.mock("../../hooks/usePublicActivityMaps", () => ({
+  usePublicActivityMaps: (ids: string[], enabled: boolean, feedSnapshot?: unknown) => {
+    mapSubscription(ids, enabled, feedSnapshot);
+    return liveMaps;
+  },
+}));
 
 const routeMapControl = vi.hoisted(() => ({
   delayNextCapture: false,
@@ -799,11 +804,11 @@ describe("ActivityRouteThumbnail session route snapshot", () => {
     });
     try {
       renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} />);
-      expect(mapSubscription).toHaveBeenLastCalledWith([baseProps.activityId], false);
+      expect(mapSubscription).toHaveBeenLastCalledWith([baseProps.activityId], false, undefined);
       act(() => observeVisibility([{ isIntersecting: true }]));
-      expect(mapSubscription).toHaveBeenLastCalledWith([baseProps.activityId], true);
+      expect(mapSubscription).toHaveBeenLastCalledWith([baseProps.activityId], true, undefined);
       act(() => observeVisibility([{ isIntersecting: false }]));
-      expect(mapSubscription).toHaveBeenLastCalledWith([baseProps.activityId], false);
+      expect(mapSubscription).toHaveBeenLastCalledWith([baseProps.activityId], false, undefined);
     } finally { vi.unstubAllGlobals(); }
   });
 
@@ -913,6 +918,7 @@ describe("ActivityRouteThumbnail server-approved home feed preview", () => {
       const staticRoute = await view.findByTestId("route-map");
       expect(routeMapControl.previewOnly).toBe(true);
       expect(liveEnabled()).toBe(true);
+      expect(mapSubscription).toHaveBeenLastCalledWith([props.activityId], true, props.feedPreviewApproval);
       expect(thumbnailInvocations()).toEqual([]);
 
       liveMaps.maps[feedProps.activityId] = {

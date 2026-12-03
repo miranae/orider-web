@@ -225,7 +225,7 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
   const needsFeedImage = feedPreviewAllowed && !feedImageUrl && !props.encodedPolylineParts && !!props.polyline
     && (props.visibility === "everyone" || !!viewer) && webpCaptureSupported !== false;
   const verifyMap = visible && (!feedPreviewAllowed || needsFeedImage);
-  const { maps, failed } = usePublicActivityMaps([props.activityId], verifyMap);
+  const { maps, failed } = usePublicActivityMaps([props.activityId], verifyMap, needsFeedImage ? approval : undefined);
   const map = verifyMap ? maps[props.activityId] : undefined;
   const mapResolved = verifyMap && Object.prototype.hasOwnProperty.call(maps, props.activityId);
   const keepStaticFeedPreview = needsFeedImage && map?.privacyEnabled === false && !map.mapPreview.encodedPolylineParts;

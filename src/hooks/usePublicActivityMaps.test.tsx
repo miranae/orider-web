@@ -17,7 +17,7 @@ const map = { activityId: "a", revision: "r1", mapPreview: { encodedPolyline: "s
 const signalAt = (path: string, seq?: number) => act(() => { m.listeners.filter(l => l.path === path && !l.unsubscribe.mock.calls.length).forEach(l => l.next({ data: () => seq === undefined ? undefined : { seq } })); });
 const signal = (id: string, seq?: number) => signalAt(`activity_map_signals/${id}`, seq);
 const viewerSignal = (seq?: number) => signalAt("activity_map_viewer_signals/owner", seq);
-beforeEach(() => { vi.clearAllMocks(); m.listeners = []; m.user = { uid: "owner", isAnonymous: true }; m.services.auth.currentUser = m.user; m.load.mockResolvedValue(map); });
+beforeEach(() => { vi.clearAllMocks(); m.listeners = []; m.user = { uid: "owner", isAnonymous: true }; m.services.auth.currentUser = m.user; m.load.mockReset().mockResolvedValue(map); });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); m.services.firestore.app.options.projectId = "fixture"; });
 
 it("drops an in-flight map after a Redis revocation and clears any displayed map when the socket fails", async () => {
@@ -145,6 +145,44 @@ it("loads once every signal has a baseline and never polls", async () => {
     expect(m.load).toHaveBeenCalledTimes(2);
   } finally { view.unmount(); vi.useRealTimers(); }
 });
+
+it("loads a visible feed snapshot without a Firestore or World signal baseline", async () => {
+  resetRuntimeConfigForTests({ firebaseProjectId: "miranae-orider-g1", worldActivityMapSignalsEnabled: true });
+  m.services.firestore.app.options.projectId = "miranae-orider-g1";
+  m.user = { uid: "owner", isAnonymous: false };
+  m.services.auth.currentUser = m.user;
+  const connectWorld = vi.fn();
+  vi.stubGlobal("WebSocket", class { constructor() { connectWorld(); } });
+  const snapshot = { uid: "owner" };
+  const view = renderHook(({ enabled }) => usePublicActivityMaps(["a"], enabled, snapshot), { initialProps: { enabled: false } });
+  try {
+    expect(m.load).not.toHaveBeenCalled();
+    view.rerender({ enabled: true });
+    await waitFor(() => expect(view.result.current.maps.a).toEqual(map));
+    expect(m.load).toHaveBeenCalledOnce();
+    expect(m.listeners).toEqual([]);
+    expect(connectWorld).not.toHaveBeenCalled();
+  } finally { view.unmount(); resetRuntimeConfigForTests(); }
+});
+
+it.each(["offscreen", "account", "feed refresh"] as const)("drops the pending feed map after %s", async reason => {
+  let resolveOld!: (value: unknown) => void;
+  m.load.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; })).mockImplementationOnce(() => new Promise(() => {}));
+  const snapshot = { uid: "owner" };
+  const view = renderHook(({ enabled, approval }) => usePublicActivityMaps(["a"], enabled, approval),
+    { initialProps: { enabled: true, approval: snapshot } });
+  expect(m.load).toHaveBeenCalledOnce();
+  const signal = m.load.mock.calls[0][2] as AbortSignal;
+  if (reason === "account") {
+    m.user = { ...m.user };
+    m.services.auth.currentUser = m.user;
+  }
+  view.rerender({ enabled: reason !== "offscreen", approval: reason === "feed refresh" ? { ...snapshot } : snapshot });
+  expect(signal.aborted).toBe(true);
+  await act(async () => resolveOld(map));
+  expect(view.result.current.maps).toEqual({});
+});
+
 it("reloads only when the public-state signal changes and keeps the same object for an unchanged revision", async () => {
   const { result } = renderHook(() => usePublicActivityMaps(["a"]));
   signal("a", 1); await waitFor(() => expect(result.current.maps.a).toEqual(map));
@@ -217,12 +255,13 @@ it("retries a failed load a few times without a new signal", async () => {
     await act(async () => { vi.advanceTimersByTime(10 * 60_000); }); expect(m.load).toHaveBeenCalledTimes(2);
   } finally { view.unmount(); vi.useRealTimers(); }
 });
-it("stops retrying after the bounded attempts", async () => {
+it.each([undefined, { uid: "owner" }])("stops retrying after the bounded attempts with feed snapshot %s", async snapshot => {
   vi.useFakeTimers();
   m.load.mockRejectedValue(Error("down"));
-  const view = renderHook(() => usePublicActivityMaps(["a"]));
+  const view = renderHook(() => usePublicActivityMaps(["a"], true, snapshot));
   try {
-    signal("a", 1); await act(async () => {});
+    if (!snapshot) signal("a", 1);
+    await act(async () => {});
     for (const ms of [5_000, 20_000, 60_000, 10 * 60_000]) { await act(async () => { vi.advanceTimersByTime(ms); }); await act(async () => {}); }
     expect(m.load).toHaveBeenCalledTimes(4);
   } finally { view.unmount(); vi.useRealTimers(); }

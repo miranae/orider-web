@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { useAuth } from "../contexts/AuthContext";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
+import type { FeedMapPreviewApproval } from "../services/activityDiscovery";
 import { loadPublicActivityMap, type PublicActivityMap } from "../services/publicActivityMaps";
 import { logClientError } from "../services/errorLogger";
 import { activityMapWorldEndpoint, subscribeActivityMapSignals } from "../features/ride-world/activityMapSignalPool";
@@ -13,12 +14,13 @@ const EMPTY = { maps: {} as Record<string, PublicActivityMap | null>, failed: fa
  * - activity_map_viewer_signals/{uid}: 로그인한 뷰어의 접근 관계(차단·구독·친구) 변경. 익명 요청은 관계와 무관하다.
  * 신호 구독이 모두 기준값을 받은 뒤 첫 조회를 해서, 그 사이의 변경을 놓치지 않는다.
  * enabled 동안 데이터와 구독을 유지하고 화면을 떠나면 대기 중인 조회를 취소한다.
+ * 홈 피드의 누락 썸네일은 승인받은 피드 응답 범위에서 현재 접근과 리비전만 바로 확인한다.
  */
-export function usePublicActivityMaps(activityIds: string[], enabled = true) {
+export function usePublicActivityMaps(activityIds: string[], enabled = true, feedSnapshot?: FeedMapPreviewApproval) {
   const { user } = useAuth(), services = useFirebaseServices();
   const sdkUser = services.auth.currentUser;
   const key = [...new Set(activityIds)].sort().join("|");
-  const context = useMemo(() => ({ user, sdkUser, services, key }), [user, sdkUser, services, key]);
+  const context = useMemo(() => ({ user, sdkUser, services, key, feedSnapshot }), [user, sdkUser, services, key, feedSnapshot]);
   const generation = useRef(0);
   const [state, setState] = useState<{ context: typeof context; maps: Record<string, PublicActivityMap | null>; failed: boolean } | null>(null);
   useEffect(() => {
@@ -32,6 +34,7 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true) {
     let loading = false, again = false, failures = 0, retryTimer: ReturnType<typeof setTimeout> | undefined;
     let signalEpoch = 0;
     const refresh = () => {
+      if (stopped || services.auth.currentUser !== sdkUser) return;
       if (loading) { again = true; return; }
       clearTimeout(retryTimer); loading = true; again = false;
       const request = ++generation.current;
@@ -43,13 +46,20 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true) {
         // revision 은 공개 범위·지도·콘텐츠 버전 해시라 같으면 표시할 내용도 같다. 같은 객체를 유지해 썸네일을 다시 그리지 않는다.
         setState(previous => previous?.context === context && !previous.failed && sameMapRevisions(previous.maps, maps) ? previous : { context, maps, failed: false });
       }).catch(error => {
-        if (stopped || request !== generation.current || signalEpoch !== activeSignal) return;
+        if (stopped || request !== generation.current || signalEpoch !== activeSignal || services.auth.currentUser !== sdkUser) return;
         logClientError("usePublicActivityMaps.load", error, { activityIds: key }, services, sdkUser);
         setState({ context, maps: {}, failed: true });
         // 일시 실패는 신호가 다시 오지 않으면 복구되지 않으므로 몇 번만 늦춰 다시 시도한다.
         if (failures < RETRY_DELAYS_MS.length) retryTimer = setTimeout(refresh, RETRY_DELAYS_MS[failures++]);
       }).finally(() => { if (request !== generation.current) return; loading = false; if (again && !stopped) refresh(); });
     };
+    const stop = () => {
+      stopped = true; lifetime.abort(); generation.current++; clearTimeout(retryTimer);
+    };
+    if (feedSnapshot) {
+      refresh();
+      return stop;
+    }
     const signals: { key: string; path: readonly [string, string]; activityId?: string }[] = ids.map(id => ({ key: `activity:${id}`, path: ["activity_map_signals", id], activityId: id }));
     const viewerUid = sdkUser && !sdkUser.isAnonymous ? sdkUser.uid : null;
     if (viewerUid) signals.push({ key: "viewer", path: ["activity_map_viewer_signals", viewerUid] });
@@ -96,10 +106,10 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true) {
         })
       : undefined;
     return () => {
-      stopped = true; lifetime.abort(); generation.current++; clearTimeout(retryTimer);
+      stop();
       stopWorld?.(); unsubscribeSource?.();
     };
-  }, [context, key, enabled, services, sdkUser]);
+  }, [context, key, enabled, services, sdkUser, feedSnapshot]);
   return enabled && state?.context === context ? state : EMPTY;
 }
 
