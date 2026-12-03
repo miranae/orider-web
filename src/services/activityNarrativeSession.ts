@@ -11,19 +11,21 @@ function identity(value: object | null | undefined): number {
   return id;
 }
 
-export type ActivityNarrativeServices = Pick<FirebaseServices, "auth" | "functions" | "ensureAppCheckReady" | "getAppCheckToken">;
+export type ActivityNarrativeServices = Pick<FirebaseServices, "auth" | "functions" | "ensureAppCheckReady" | "getAppCheckToken" | "isSessionApproved">;
 const sessions = new WeakMap<object, { key: string; services: ActivityNarrativeServices; isCurrent: () => boolean; assertCurrent: () => void }>();
 
 /** Memory-only identity: named Firebase apps and replacement SDK users never share owner evidence. */
 export function captureActivityNarrativeSession(injected?: ActivityNarrativeServices) {
-  const services = injected ?? { auth, functions, ensureAppCheckReady, getAppCheckToken };
+  const services: ActivityNarrativeServices = injected ?? { auth, functions, ensureAppCheckReady, getAppCheckToken };
   const currentAuth = services.auth, user = currentAuth?.currentUser, app = currentAuth?.app, currentFunctions = services.functions;
   const scope = currentAuth ?? services;
+  const approval = services.isSessionApproved;
   const latest = sessions.get(scope);
-  if (latest?.isCurrent() && latest.services.functions === currentFunctions) return latest;
-  const key = [identity(currentAuth), identity(app), identity(user), identity(currentFunctions)].join(":");
+  if (latest?.isCurrent() && latest.services.functions === currentFunctions && latest.services.isSessionApproved === approval) return latest;
+  const key = [identity(currentAuth), identity(app), identity(user), identity(currentFunctions), identity(approval)].join(":");
   const isCurrent = () => services.auth === currentAuth && currentAuth?.app === app && currentAuth?.currentUser === user
     && services.functions === currentFunctions && (!injected || currentFunctions?.app === app)
+    && approval?.(user ?? null) !== false
     && (injected !== undefined || auth === currentAuth && functions === currentFunctions);
   const assertCurrent = () => {
     if (!isCurrent()) throw Object.assign(new Error("Authentication session changed."), { code: "auth/session-changed" });
