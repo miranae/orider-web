@@ -1,3 +1,4 @@
+import { useEmbeddedLoadFailure } from "../../embedded/surfaceLoading";
 import PublicClubPreview from "../../components/group/PublicClubPreview";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -14,6 +15,7 @@ export default function ClubHomePage() {
   const { t } = useTranslation("group");
   const memberUid = user && !user.isAnonymous ? user.uid : undefined;
   const { role, loading, error, retry } = useGroupMemberRole(groupId, memberUid);
+  useEmbeddedLoadFailure(error);
   if (authLoading || memberUid && loading) return <LoadingSkeleton kind="list" count={3} />;
   if (memberUid && error) return <ErrorState title={t("error.loadFailed")} onRetry={retry} />;
   if (!memberUid) return <PublicClubPreview groupId={groupId} />;

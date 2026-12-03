@@ -1,3 +1,4 @@
+import { useEmbeddedContent } from "../../embedded/surfaceLoading";
 import { useClubMeetingsApi } from "../../features/club-preparation/useClubMeetingsApi";
 import { getVisibleEventPage } from "../../services/eventDiscovery";
 import { clubEventQuery, clubEventWindow, compareClubEvents } from "../../features/group/clubEventWindow";
@@ -173,6 +174,13 @@ export default function GroupDashboardPage() {
     return () => { cancelled = true; };
   }, [groupId, t, user?.uid, accessKey, upcomingAttempt, getClubMeetingSnapshot, auth, functions, ensureAppCheckReady, mobile]);
 
+  useEmbeddedContent("club_detail", {
+    // Guests delegate the primary read to PublicClubPreview.
+    loading: authLoading || !user || groupLoading || roleLoading,
+    error: roleError || groupError,
+    reason: roleError || groupError ? undefined : !group ? "not_found"
+      : !currentMemberRole && group.visibility !== "public" ? "denied" : undefined,
+  });
   if (!user && !authLoading) return <PublicClubPreview groupId={groupId} />;
 
   // 「비공개 클럽입니다」를 누르면 클럽 찾기의 초대 코드 입력칸으로 데려간다.

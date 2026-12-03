@@ -105,6 +105,7 @@
   "empty.noSegments": "No segments yet. Copy activities to auto-create segments.",
   "empty.noSegmentsInArea": "No segments in this area. Try moving the map.",
   "empty.noRecords": "No records yet",
+  "empty.noEffortsYet": "No efforts yet",
   "empty.noMyRecord": "No record yet",
   "empty.loginRequired": "Sign in to view your records",
   "empty.noActivity": "Select an activity to create a segment.",

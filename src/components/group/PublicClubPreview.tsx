@@ -1,3 +1,4 @@
+import { useEmbeddedContent } from "../../embedded/surfaceLoading";
 import { logClientError } from "../../services/errorLogger";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,7 +14,7 @@ export default function PublicClubPreview({ groupId }: { groupId: string | undef
   const [club, setClub] = useState<PublicClub | null>(null);
   const [schedule, setSchedule] = useState<ClubCafeSchedule | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   // 지금 보여 주는 소개가 어느 클럽 것인지. 같은 클럽의 포커스 재확인 동안에는 화면을 비우지 않는다
   // (포커스마다 소개가 사라졌다 다시 나타나 깜빡였다). 철회·실패가 확인되면 그때 지운다.
@@ -23,20 +24,21 @@ export default function PublicClubPreview({ groupId }: { groupId: string | undef
     let active = true;
     const revalidating = !!groupId && shownGroup.current === groupId;
     if (!revalidating) { shownGroup.current = null; setClub(null); setSchedule(null); setLoading(true); }
-    setError(false);
+    setError(null);
     if (!groupId) { setLoading(false); return; }
     void getPublicClubPage(groupId, controller.signal).then(value => { if (active) { shownGroup.current = groupId; setClub(value.club); setSchedule(value.schedule); } }).catch(reason => {
       if (!active) return;
       shownGroup.current = null; setClub(null); setSchedule(null);
       if (!(reason instanceof PublicClubUnavailable)) {
         logClientError("PublicClubPreview.load", reason, { groupId });
-        setError(true);
+        setError(reason);
       }
     }).finally(() => { if (active) setLoading(false); });
     const refresh = () => { if (document.visibilityState !== "hidden") setAttempt(value => value + 1); };
     window.addEventListener("focus", refresh); window.addEventListener("pageshow", refresh);
     return () => { active = false; controller.abort(); window.removeEventListener("focus", refresh); window.removeEventListener("pageshow", refresh); };
   }, [groupId, attempt]);
+  useEmbeddedContent("public_club", { loading, error, reason: !club && !error ? "not_found" : undefined });
   return <div className="club-surface space-y-4" data-testid="public-club-preview">
     <Link to="/clubs">{t("empty.goToList")}</Link>
     {loading ? <LoadingSkeleton kind="list" count={2} /> : error ? <ErrorState title={t("error.publicLoadFailed")} onRetry={() => setAttempt(value => value + 1)} /> : !club ? <EmptyState title={t("empty.publicUnavailable")} /> : <Card padding="card">

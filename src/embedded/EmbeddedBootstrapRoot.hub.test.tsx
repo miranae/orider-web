@@ -1,7 +1,10 @@
+import { onSnapshot } from "firebase/firestore";
+import { useState } from "react";
+import { useEmbeddedContent, EMBEDDED_CONTENT_DEADLINE_MS } from "./surfaceLoading";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useAuth } from "../contexts/AuthContext";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
@@ -42,9 +45,14 @@ function hubSurfaceMock(testId: string) {
       const services = useFirebaseServices();
       const { user, signIn } = useAuth();
       if (testId === "clubs-surface") mocks.captureClubServices(services);
+      const [status, setStatus] = useState<{ loading: boolean; error?: Error }>(() => ({ loading: true }));
+      useEmbeddedContent("hub_fixture", status);
       return <div data-testid={testId} data-viewer={user?.uid ?? "guest"}>
         <button type="button" onClick={() => void signIn()}>sign in</button>
         <button type="button" onClick={onReady}>ready</button>
+        <button type="button" onClick={() => setStatus({ loading: false })}>finish request</button>
+        <button type="button" onClick={() => setStatus({ loading: false, error: Object.assign(new Error(), { code: "permission-denied" }) })}>deny request</button>
+        {!status.loading && !status.error && <p>empty result</p>}
         <a href="/ko/club/club-1">club detail</a>
         <a href="/ko/explore/events?type=race">events tab</a>
         <a href="https://example.com/rules">external</a>
@@ -236,6 +244,98 @@ describe("app tab hub embeds", () => {
     act(() => bridge.emit(message("host.sessionAccepted", accepted)));
     fireEvent.click(await screen.findByRole("button", { name: "ready" }));
     expect(bridge.sent).toContainEqual({ type: "surface.ready", payload: { surface: kind }, requestId: undefined });
+  });
+
+  describe("FU.17 surface loading signals", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it.each([["clubs", "club"], ["explore", "explore"]] as const)(
+      "opens %s while the signed-in profile read stalls, then reports empty content and retained visibility",
+      async (kind, surface) => {
+        vi.mocked(onSnapshot).mockImplementationOnce(() => () => {});
+        const bridge = createFakeBridge();
+        renderHub(bridge, kind);
+        await authorize(bridge, { expectedUid: "owner-1", contractVersion: 1 });
+        act(() => bridge.emit(message("host.sessionAccepted", accepted, "initial-entry")));
+        const ready = await screen.findByRole("button", { name: "ready" });
+        fireEvent.click(ready);
+        fireEvent.click(ready);
+        const firstContent = () => bridge.sent.filter(item => item.type === "telemetry.event");
+        expect(firstContent()).toHaveLength(0);
+        expect(bridge.sent.filter(item => item.type === "surface.ready")).toHaveLength(1);
+
+        fireEvent.click(screen.getByRole("button", { name: "finish request" }));
+        expect(screen.getByText("empty result")).toBeVisible();
+        await waitFor(() => expect(firstContent()).toHaveLength(1));
+        expect(firstContent()[0].requestId).toBe("initial-entry");
+        expect(firstContent()[0].payload).toMatchObject({ surface, milestone: "first_content", loadState: "cold" });
+
+        act(() => bridge.emit(message("host.lifecycle", { state: "background" })));
+        act(() => bridge.emit(message("host.lifecycle", { state: "foreground" }, "retained-entry")));
+        await waitFor(() => expect(firstContent()).toHaveLength(2));
+        expect(firstContent()[1].requestId).toBe("retained-entry");
+        expect(firstContent()[1].payload).toMatchObject({ surface, milestone: "first_content", loadState: "warm" });
+        expect(bridge.sent.filter(item => item.type === "surface.ready")).toHaveLength(1);
+      },
+    );
+
+    it("reports a stalled content read before the host's 10 seconds and gives retry its own signals", async () => {
+      const bridge = createFakeBridge();
+      renderHub(bridge, "clubs");
+      await authorize(bridge, { expectedUid: "owner-1", contractVersion: 1 });
+      vi.useFakeTimers();
+      await act(async () => bridge.emit(message("host.sessionAccepted", accepted, "initial-entry")));
+      // The pending result is real test data from the mounted hub, regardless of chunk timing.
+      await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+      fireEvent.click(screen.getByRole("button", { name: "ready" }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(EMBEDDED_CONTENT_DEADLINE_MS - 501); });
+      expect(bridge.sent.filter(item => item.type === "surface.error")).toHaveLength(0);
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      expect(bridge.sent.filter(item => item.type === "surface.error")).toEqual([
+        expect.objectContaining({ payload: { code: "surface_load_failed", reason: "timeout" } }),
+      ]);
+      fireEvent.click(screen.getByRole("button", { name: /다시 시도/ }));
+      fireEvent.click(screen.getByRole("button", { name: "ready" }));
+      fireEvent.click(screen.getByRole("button", { name: "finish request" }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(32); });
+      expect(bridge.sent.filter(item => item.type === "surface.ready")).toHaveLength(2);
+      expect(bridge.sent.filter(item => item.type === "telemetry.event")).toHaveLength(1);
+    });
+
+    it("reports network failure before the shell if an offline authorization never resolves its data session", async () => {
+      mocks.state.currentUser = null;
+      simulateLogout();
+      vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+      const bridge = createFakeBridge();
+      renderHub(bridge, "clubs");
+      await authorize(bridge, { contractVersion: 1 });
+      mocks.isolate.mockImplementationOnce(() => new Promise(() => {}));
+      vi.useFakeTimers();
+      await act(async () => bridge.emit(message("host.sessionAccepted", accepted, "offline-entry")));
+      await act(async () => { await vi.advanceTimersByTimeAsync(EMBEDDED_CONTENT_DEADLINE_MS); });
+      expect(bridge.sent.filter(item => item.type === "surface.error")).toEqual([
+        expect.objectContaining({ payload: { code: "surface_load_failed", reason: "network" } }),
+      ]);
+      expect(bridge.sent.some(item => item.type === "surface.ready")).toBe(false);
+      expect(screen.getByRole("button", { name: /다시 시도/ })).toBeVisible();
+    });
+
+    it("reports a denied data read after the Explore shell is ready", async () => {
+      const bridge = createFakeBridge();
+      renderHub(bridge, "explore");
+      await authorize(bridge, { expectedUid: "owner-1", contractVersion: 1 });
+      act(() => bridge.emit(message("host.sessionAccepted", accepted, "initial-entry")));
+      fireEvent.click(await screen.findByRole("button", { name: "ready" }));
+      fireEvent.click(screen.getByRole("button", { name: "deny request" }));
+      expect(bridge.sent).toContainEqual(expect.objectContaining({
+        type: "surface.error", payload: { code: "surface_load_failed", reason: "denied" },
+      }));
+      expect(screen.getByRole("alert")).toBeVisible();
+      expect(bridge.sent.some(item => item.type === "telemetry.event")).toBe(false);
+    });
   });
 
   // 이 기록으로 만들기도 비로그인이면 웹과 같이 데모 데이터로 보인다(#3956).

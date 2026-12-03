@@ -159,6 +159,7 @@
   "error.noGps": "此相片沒有位置資訊，請選擇含有 GPS 資料的相片。",
   "error.fileTooLarge": "檔案大小超過 5MB",
   "error.uploadFailed": "上傳失敗",
+  "error.locationPermissionRequired": "需要位置權限",
   "error.locationFailed": "無法取得目前位置，請檢查瀏覽器的位置權限。",
   "error.photoUploadSuccess": "相片已上傳，審核後將會顯示。",
   "error.nameLength": "名稱須為 2～50 個字元",

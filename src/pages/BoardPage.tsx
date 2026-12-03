@@ -1,3 +1,4 @@
+import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import React, { useState, useEffect, useRef } from 'react';
 import { useSignInResolve } from "../hooks/useSignInResolve";
 import { useLocation, useSearchParams } from "react-router-dom";
@@ -149,6 +150,7 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
   const listPosts = (isMyInquiryView ? myInquiryPosts : posts).filter(post => !blockedIds.has(post.userId));
   const listLoading = blocksLoading || (isMyInquiryView ? myInquiryLoading : loading);
   const listError = blocksError || (isMyInquiryView ? myInquiryError : error);
+  useEmbeddedContent("community", { loading: listLoading, error: listError });
   const listTotal = isMyInquiryView ? myInquiryPosts.length : total;
 
   const goToPage = (p: number) => {
