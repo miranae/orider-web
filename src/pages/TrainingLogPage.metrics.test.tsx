@@ -1,8 +1,9 @@
 import { useLayoutEffect } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, useNavigate, useLocation } from "react-router-dom";
+import { MemoryRouter, useNavigate, useLocation, useNavigationType } from "react-router-dom";
 import { getDocs, onSnapshot, where } from "firebase/firestore";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EmbeddedNavigationContext } from "../embedded/EmbeddedNavigationContext";
 import TrainingLogPage, {LogDayCell} from "./TrainingLogPage";
 import * as planOverlay from "../features/training/plan/usePlanRecordOverlay";
 import type {Activity} from "@shared/types";
@@ -330,7 +331,8 @@ it("does not normalize an impossible day deep link into another calendar month",
 function HistoryProbe() {
   const navigate = useNavigate();
   const location = useLocation();
-  return <><output data-testid="record-url">{location.pathname}{location.search}</output><button onClick={() => navigate(-1)}>History back</button><button onClick={() => navigate(1)}>History forward</button></>;
+  const action = useNavigationType();
+  return <><output data-testid="record-history-action">{action}</output><output data-testid="record-url">{location.pathname}{location.search}</output><button onClick={() => navigate(-1)}>History back</button><button onClick={() => navigate(1)}>History forward</button></>;
 }
 it.each([false, true])("preserves a selected day through month navigation, history and reload mobile=%s", async mobile => {
   state.mobile = mobile;
@@ -465,4 +467,15 @@ describe("경고 문구를 누르면 해결 화면으로", () => {
     const partial = await screen.findAllByRole("link", { name: /부하 미확인 \d+건/ });
     partial.forEach(link => expect(link).toHaveAttribute("href", expect.stringContaining("/settings/training?sport=bike&focus=ftp")));
   });
+});
+
+it("TC-1-11: changing the records month replaces the embedded calendar entry", async () => {
+  state.mobile = true;
+  vi.mocked(getDocs).mockReset().mockResolvedValue({ docs: [], empty: true } as never);
+  render(<MemoryRouter initialEntries={["/ko/embed/fitness?page=records&sport=run&view=calendar&date=2026-09-17"]}>
+    <EmbeddedNavigationContext.Provider value={() => {}}><HistoryProbe /><TrainingLogPage /></EmbeddedNavigationContext.Provider>
+  </MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: /이전 달/ }));
+  expect(screen.getByTestId("record-url")).toHaveTextContent("date=2026-08-01");
+  expect(screen.getByTestId("record-history-action")).toHaveTextContent("REPLACE");
 });

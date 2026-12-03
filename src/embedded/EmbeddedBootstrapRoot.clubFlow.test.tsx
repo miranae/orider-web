@@ -1,6 +1,6 @@
 import { collection, doc } from "firebase/firestore";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useNavigationType } from "react-router-dom";
 import { httpsCallable } from "firebase/functions";
 import { auth, firestore, functions, initFirebase } from "../services/firebase";
 import { setDocData, setCallableImplementation, simulateLogin } from "../__tests__/mocks/firebase";
@@ -28,7 +28,7 @@ vi.mock("../services/appHandoff", () => ({ consumeAppHandoffCode: vi.fn().mockRe
 
 
 // 앱 전체를 띄우는 통합 테스트라 단독으로도 3초 안팎 걸린다 — 게이트처럼 부하가 높을 때 기본 5초에 걸리지 않게 여유를 준다.
-it("opens meetings, the real creation form, news and back without replacing the embedded session", async () => {
+it("opens meetings, the real creation form, replaces the meetings back link and news tab without replacing the embedded session", async () => {
   simulateLogin({ uid: "owner-1" });
   isolated.auth.currentUser = { uid: "owner-1" };
   setDocData("groups/club-lara", { name: "One coherent club", creatorId: "another-host", memberCount: 3, description: "Club introduction", sports: ["bike"], visibility: "public" });
@@ -44,8 +44,8 @@ it("opens meetings, the real creation form, news and back without replacing the 
   const emit = (type: HostBridgeEnvelope["type"], payload: unknown) => act(async () => {
     for (const listener of listeners) listener({ version: 1, type, payload });
   });
-  function Back() { const navigate = useNavigate(); return <button onClick={() => navigate(-1)}>Browser back</button>; }
-  const view = render(<MemoryRouter initialEntries={["/ko/embed/clubs/club-lara"]}><Back /><Routes>
+  function HistoryAction() { return <output data-testid="history-action">{useNavigationType()}</output>; }
+  const view = render(<MemoryRouter initialEntries={["/ko/embed/clubs/club-lara"]}><HistoryAction /><Routes>
     <Route path="/:lang/embed/clubs/:groupId/*" element={<EmbeddedBootstrapRoot bridgeFactory={factory} surfaceKind="club-detail" />} />
   </Routes></MemoryRouter>);
   await waitFor(() => expect(send.mock.calls.some(([type]) => type === "bootstrap.ready")).toBe(true));
@@ -58,17 +58,18 @@ it("opens meetings, the real creation form, news and back without replacing the 
   expect(screen.getByRole("link", { name: "모임", exact: true })).toHaveAttribute("aria-current", "page");
   fireEvent.click(create);
   await screen.findByRole("heading", { name: "모임 준비하기" });
+  expect(screen.getByTestId("history-action")).toHaveTextContent("PUSH");
   expect(screen.queryByRole("link", { name: "모임 만들기" })).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "← 모임 목록" })).toHaveAttribute("href", "/ko/embed/clubs/club-lara");
   await emit("host.themeChanged", { mode: "dark" });
   expect(document.documentElement.dataset.theme).toBe("dark");
-  fireEvent.click(screen.getByRole("button", { name: "닫기", exact: true }));
+  fireEvent.click(screen.getByRole("link", { name: "← 모임 목록" }));
   await screen.findByRole("link", { name: "모임 만들기" });
+  expect(screen.getByTestId("history-action")).toHaveTextContent("REPLACE");
   fireEvent.click(screen.getByRole("link", { name: "소식", exact: true }));
   await screen.findByText("Club introduction");
   expect(screen.getByRole("link", { name: "소식", exact: true })).toHaveAttribute("aria-current", "page");
-  fireEvent.click(screen.getByRole("button", { name: "Browser back" }));
-  await screen.findByRole("link", { name: "모임 만들기" });
+  expect(screen.getByTestId("history-action")).toHaveTextContent("REPLACE");
   expect(dispose).not.toHaveBeenCalled();
   expect(factory).toHaveBeenCalledTimes(1);
   expect(isolated.auth.currentUser?.uid).toBe("owner-1");

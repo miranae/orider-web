@@ -1,3 +1,6 @@
+import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
+import { EmbeddedBackButton } from "../embedded/EmbeddedBackButton";
+import { embeddedNavigationDepth } from "../embedded/navigationDepth";
 import { isSportUiEnabled } from "../config/sportFeatures";
 import PlanComparisonReturn from "../features/training/plan/PlanComparisonReturn";
 import PlanRecordNavigation, { isPlanRecordTabState } from "../features/training/plan/PlanRecordNavigation";
@@ -71,6 +74,8 @@ export function PlanView({ model, run30, startMode = WEB_START_MODE }: {
   const isMobile = useMobile();
   const [searchParams] = useSearchParams();
   const location = useLocation();
+  const embedded = useEmbeddedMode();
+  const fromRecords = embedded && location.state?.embeddedCoachBack === "records";
   const requestedSport = searchParams.get("sport");
   const planSport = requestedSport === "run" || requestedSport === "swim" && isSportUiEnabled(requestedSport) ? requestedSport : "bike";
   useEffect(() => {
@@ -183,7 +188,7 @@ export function PlanView({ model, run30, startMode = WEB_START_MODE }: {
         const next = new URLSearchParams(searchParams);
         ["weekId", "dayIndex", "detail"].forEach(key => next.delete(key));
         next.set("date", planDayKey(day.date));
-        navigate(`${location.pathname}?${next}${location.hash}`, { state: location.state });
+        navigate(`${location.pathname}?${next}${location.hash}`, { replace: embedded || undefined, state: location.state });
       }}
       onEditWorkout={serverManagedPlan ? undefined : (day, weekId, dayIndex) => {
         if (!goal) return;
@@ -195,7 +200,7 @@ export function PlanView({ model, run30, startMode = WEB_START_MODE }: {
       }}
       onIcsExport={exportPlanIcs}
       onReroll={serverManagedPlan ? undefined : rerollPlan}
-      onGoalReset={serverManagedPlan ? undefined : () => navigate(`/coach/goals?sport=${discipline}&new=1&returnTo=${encodeURIComponent(`/coach/plan?sport=${discipline}`)}`)}
+      onGoalReset={serverManagedPlan ? undefined : () => navigate(`/coach/goals?sport=${discipline}&new=1&returnTo=${encodeURIComponent(`/coach/plan?sport=${discipline}`)}`, embedded ? { state: { embeddedCoachBack: "plan" } } : undefined)}
       onAbandon={abandonGoal}
       renderMobile={(props) => (
         <MobilePlanPage key={selectionOwner}
@@ -239,7 +244,10 @@ export function PlanView({ model, run30, startMode = WEB_START_MODE }: {
   const loadComparison = loadComparisonPanel && <div className="site-shell">{loadComparisonPanel}</div>;
   // 휴대폰은 제목 "계획" + 종목 탭, 짧은 하위 탭(계획 | 기록) 뒤에 바로 계획을 둔다. 계획 대비 기록은 이번 주 아래에 접어 둔다.
   const headerLoadComparison = isMobile ? null : loadComparison;
-  const goalLink = <><PlanComparisonReturn /><header data-testid="K4-0" className="site-shell coach-page-header"><Text data-testid="K4-0-1" as="h1" variant="pageTitle">{isMobile ? t("planRecords.planShort") : t("mobile.weeklyPlan")}</Text><div data-testid="K4-0-2"><DisciplineTabs value={discipline} disabledKeys={["swim"]} /></div></header>{discipline === "run" && headerLoadComparison}<PlanRecordNavigation date={recordDate} compact={isMobile} />{discipline !== "run" && headerLoadComparison}{model.goalMatchesDiscipline && weeks.length > 0 && (mobileWeekOffset !== 0 || targetDate) && <Button size="sm" variant="ghost" onClick={() => {
+  const goalLink = <>{fromRecords && <EmbeddedBackButton onClick={() => {
+    if (embeddedNavigationDepth(window.history) > 0) navigate(-1);
+    else navigate(`/athlete/me/activities?view=calendar&sport=${discipline}${targetDate ? `&date=${encodeURIComponent(targetDate)}` : ""}`, { replace: true });
+  }} />}<PlanComparisonReturn /><header data-testid="K4-0" className="site-shell coach-page-header"><Text data-testid="K4-0-1" as="h1" variant="pageTitle">{isMobile ? t("planRecords.planShort") : t("mobile.weeklyPlan")}</Text><div data-testid="K4-0-2"><DisciplineTabs value={discipline} disabledKeys={["swim"]} /></div></header>{discipline === "run" && headerLoadComparison}<PlanRecordNavigation date={recordDate} compact={isMobile} />{discipline !== "run" && headerLoadComparison}{model.goalMatchesDiscipline && weeks.length > 0 && (mobileWeekOffset !== 0 || targetDate) && <Button size="sm" variant="ghost" onClick={() => {
     setMobileWeekOffset(0);
     const next = new URLSearchParams(searchParams);
     ["date", "weekId", "dayIndex", "detail"].forEach(key => next.delete(key));

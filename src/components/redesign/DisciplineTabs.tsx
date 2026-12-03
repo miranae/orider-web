@@ -1,8 +1,9 @@
+import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import { isSportUiEnabled } from "../../config/sportFeatures";
 import "./DisciplineTabs.css";
 import { ToggleControls, ToggleButton } from "../../theme/components";
 import { useEffect, useMemo, useRef, type KeyboardEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { getDisciplineLabelKey } from "../../utils/disciplineFilter";
 import { track } from "../../services/analytics";
@@ -24,6 +25,8 @@ interface DisciplineTabsProps {
  * - `includeTri`: true 시 "통합" 탭을 첫 번째로 추가
  */
 export default function DisciplineTabs({ value, onChange, includeTri, disabledKeys = [] }: DisciplineTabsProps) {
+  const embedded = useEmbeddedMode();
+  const { state } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { t } = useTranslation("common");
 
@@ -67,7 +70,7 @@ export default function DisciplineTabs({ value, onChange, includeTri, disabledKe
           next.set("sport", key);
         }
         return next;
-      });
+      }, embedded ? { replace: true, state } : undefined);
     }
   };
 

@@ -1,8 +1,9 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { createContext, useContext, useEffect, useRef } from "react";
 
 export const EmbeddedNavigationContext = createContext<((destination: string) => void) | null>(null);
 export const useEmbeddedNavigation = () => useContext(EmbeddedNavigationContext);
+export const useEmbeddedMode = () => useEmbeddedNavigation() !== null;
 
 /** Shared redirects outside the coach area belong to the native host in an app session. */
 export function EmbeddedOrRouterRedirect({ to }: { to: string }) {
@@ -19,3 +20,11 @@ export function EmbeddedOrRouterRedirect({ to }: { to: string }) {
 /** 앱 임베드에서 호스트가 `host.sessionAccepted.capabilities` 로 알린 기능. 임베드 밖·구버전 호스트는 빈 배열. */
 export const EmbeddedHostCapabilitiesContext = createContext<readonly string[]>([]);
 export const useEmbeddedHostCapabilities = () => useContext(EmbeddedHostCapabilitiesContext);
+
+export const HOST_WEB_BACK_CAPABILITY = "host.webBack.v1";
+
+export function useHostWebBack(surface: "clubs" | "courses") {
+  const { pathname } = useLocation();
+  const capabilities = useEmbeddedHostCapabilities();
+  return pathname.includes(`/embed/${surface}/`) && capabilities.includes(HOST_WEB_BACK_CAPABILITY);
+}

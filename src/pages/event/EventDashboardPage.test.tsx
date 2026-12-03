@@ -18,12 +18,13 @@ const listeners = vi.hoisted(() => ({
   holdWorld: false,
   worldSubscribe: null as null | { receive: (value: unknown) => void; options: { reconnecting?: (retrying: boolean) => void } },
 }));
+const navigate = vi.hoisted(() => vi.fn());
 const translate = vi.hoisted(() => (key: string) => key);
 const firebaseAuth = vi.hoisted(() => ({ currentUser: { uid: "host-1" } as { uid: string } | null }));
 
 vi.mock("react-router-dom", async importOriginal => ({ ...await importOriginal<typeof import("react-router-dom")>(), useParams: () => ({ eventId: "event-1" }) }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: translate }) }));
-vi.mock("../../hooks/useLocalizedNavigate", () => ({ useLocalizedNavigate: () => vi.fn(), useLocalizedPath: (path: string) => `/ko${path}` }));
+vi.mock("../../hooks/useLocalizedNavigate", () => ({ useLocalizedNavigate: () => navigate, useLocalizedPath: (path: string) => `/ko${path}` }));
 vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => ({ user: firebaseAuth.currentUser, loading: false }) }));
 vi.mock("../../contexts/DialogContext", () => ({ useDialog: () => ({ confirm: vi.fn(), alert: vi.fn() }) }));
 vi.mock("../../services/firebase", () => ({ auth: firebaseAuth, firestore: {}, functions: {}, getAppCheckToken: vi.fn(), ensureAppCheckReady: vi.fn() }));
@@ -83,10 +84,12 @@ vi.mock("../../components/event/ParticipantTable", () => ({ default: ({ location
 vi.mock("./privateSnapshotPages", () => ({ loadPrivateSnapshotWithRetry: () => new Promise(resolve => { listeners.pageResolve = resolve; }) }));
 
 import { MemoryRouter } from "react-router-dom";
+import { EmbeddedNavigationContext } from "../../embedded/EmbeddedNavigationContext";
 import EventDashboardPage from "./EventDashboardPage";
 
 describe("EventDashboardPage read failures", () => {
   beforeEach(() => {
+    navigate.mockClear();
     listeners.failEvent = false; listeners.status = "LIVE";
     listeners.creatorId = "host-1"; listeners.role = "LEADER"; listeners.privateSubscriptions = 0;
     listeners.deferredPage = false;
@@ -99,6 +102,12 @@ describe("EventDashboardPage read failures", () => {
     listeners.holdWorld = false; listeners.worldSubscribe = null;
     firebaseAuth.currentUser = { uid: "host-1" };
     listeners.operatorWorld = false; listeners.webgl = true; listeners.mapboxToken = "pk.test"; listeners.markerMapThrows = false; listeners.onFatalMapError = null;
+  });
+
+  it("TC-1-11: the event dashboard back button requests replacement in an embed", async () => {
+    render(<EmbeddedNavigationContext.Provider value={() => {}}><EventDashboardPage /></EmbeddedNavigationContext.Provider>);
+    fireEvent.click(await screen.findByRole("button", { name: "← title" }));
+    expect(navigate).toHaveBeenCalledWith("/event/event-1", { replace: true });
   });
 
   it.each(["FINISHED", "CANCELLED"])("does not subscribe to live locations for a confirmed %s event", async status => {
