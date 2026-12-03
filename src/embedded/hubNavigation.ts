@@ -192,13 +192,30 @@ export function embeddedSegmentDetailDestination(currentPath: string, destinatio
 }
 
 /**
+ * 내 프로필 임베드의 제자리 탭(#2076). 프로필 머리 아래 탭 줄이 아래 내용만 바꾼다 — 「프로필」은 하위 경로 없음.
+ * 웹 `/athlete/me/{tab}` 과 같은 이름이다.
+ */
+export const OWN_PROFILE_TABS = ["activities", "records", "friends", "gear"] as const;
+export type OwnProfileTab = "profile" | typeof OWN_PROFILE_TABS[number];
+
+/** 임베드 하위 경로(`activities` 등, 앞뒤 `/` 무시) → 탭. 빈 경로는 「프로필」, 모르는 경로는 null. */
+export function ownProfileTabForSubpath(subpath: string | undefined): OwnProfileTab | null {
+  const value = (subpath ?? "").replace(/^\/+|\/+$/g, "");
+  if (value === "") return "profile";
+  return OWN_PROFILE_TABS.find(tab => tab === value) ?? null;
+}
+
+/** 선수 프로필 임베드 경로(탭 하위 경로 포함). [1] 언어, [2] 선수 ID. */
+const OWN_PROFILE_EMBED_PATH = /^\/(ko|en)\/embed\/athlete\/([^/]+)(?:\/(?:activities|records|friends|gear))?\/?$/;
+
+/**
  * 선수 프로필 임베드(`/{lang}/embed/athlete/{userId}`) 안에서 **같은 선수** 프로필(`/athlete/{id}`, 쿼리·해시
  * 포함)로 가는 링크는 임베드 안에 둔다. 다른 선수·하위 경로(`/athlete/{id}/...`)·프로필 밖 경로·다른 origin 은
  * null — `navigation.openNative` 로 앱에 넘긴다(다른 선수는 앱이 새 프로필로 연다).
  */
 export function embeddedAthleteProfileDestination(currentPath: string, destination: string): string | null {
-  // 내 기록·장비 화면(`.../records`·`.../gear`, #2041·#2066)에서 같은 선수 프로필로 가는 링크도 임베드 안에서 연다.
-  const current = /^\/(ko|en)\/embed\/athlete\/([^/]+)(?:\/(?:records|gear))?\/?$/.exec(currentPath);
+  // 내 프로필 탭(운동일지·연간 기록·친구·장비, #2041·#2066·#2076)에서 같은 선수 프로필로 가는 링크도 임베드 안에서 연다.
+  const current = OWN_PROFILE_EMBED_PATH.exec(currentPath);
   if (!current) return null;
   const target = new URL(destination, "https://embedded.invalid");
   if (target.origin !== "https://embedded.invalid") return null;
@@ -209,20 +226,25 @@ export function embeddedAthleteProfileDestination(currentPath: string, destinati
 }
 
 /**
- * 내 프로필 임베드(`/{lang}/embed/athlete/{uid}`)의 웹 전용 하위 탭 — 「연간 기록」(`/athlete/me/records`, #2041)·
- * 「장비」(`/athlete/me/gear`, #2066) — 은 앱에 대응 화면이 없어 같은 임베드의 `/{lang}/embed/athlete/{uid}/{records|gear}`
- * 로 연다. 「프로필」 탭(`/athlete/me`)은 프로필·기록·장비 어디서 눌러도 같은 임베드의 프로필에 머문다 — 앱으로 넘기면
- * 앱이 웹을 바깥 브라우저로 연다. `/athlete/me/...` 링크는 내 프로필에만 그려지고, 하위 라우트도 소유자가 아니면
- * 프로필로 돌리므로 남의 프로필에서는 이전과 같다. 운동일지·친구는 null — 앱 화면으로 넘긴다.
+ * 내 프로필 임베드(`/{lang}/embed/athlete/{uid}`)의 탭 — 「운동일지」(`/athlete/me/activities`)·「연간 기록」(`/athlete/me/records`)·
+ * 「친구」(`/athlete/me/friends`)·「장비」(`/athlete/me/gear`) — 은 같은 임베드의 `/{lang}/embed/athlete/{uid}/{tab}` 으로 열어
+ * 프로필 머리·탭 줄은 둔 채 아래 내용만 바꾼다(#2041·#2066·#2076). 쿼리(`?import=1`·`?date=…&day=…&detail=record-day`·
+ * `?view=subscribers`)와 해시는 그대로 넘겨 탭 내용이 같은 뜻으로 읽는다. 「프로필」 탭(`/athlete/me`)은 어느 탭에서 눌러도
+ * 같은 임베드 프로필에 머문다. 탭 줄이 직접 쓰는 같은 선수의 임베드 경로(`/embed/athlete/{uid}/{tab}`)도 그대로 둔다.
+ * `/athlete/me/...` 링크는 내 프로필에만 그려지고, 탭 라우트도 소유자가 아니면 프로필로 돌리므로 남의 프로필에서는 이전과 같다.
  */
 export function embeddedAthleteOwnPageDestination(currentPath: string, destination: string): string | null {
-  const current = /^\/(ko|en)\/embed\/athlete\/([^/]+)(?:\/(?:records|gear))?\/?$/.exec(currentPath);
+  const current = OWN_PROFILE_EMBED_PATH.exec(currentPath);
   if (!current || !isEmbeddableAthleteId(current[2])) return null;
   const target = new URL(destination, "https://embedded.invalid");
   if (target.origin !== "https://embedded.invalid") return null;
   const path = target.pathname.replace(/^\/(ko|en)(?=\/)/, "");
   const profilePath = `/${current[1]}/embed/athlete/${current[2]}`;
-  const own = /^\/athlete\/me(?:\/(records|gear))?\/?$/.exec(path);
+  const own = /^\/athlete\/me(?:\/(activities|records|friends|gear))?\/?$/.exec(path)
+    ?? (() => {
+      const embedded = /^\/embed\/athlete\/([^/]+)\/(activities|records|friends|gear)\/?$/.exec(path);
+      return embedded && embedded[1] === current[2] ? [embedded[0], embedded[2]] : null;
+    })();
   if (!own) return null;
   return `${profilePath}${own[1] ? `/${own[1]}` : ""}${target.search}${target.hash}`;
 }

@@ -394,7 +394,8 @@ function MiniBarChart({ values, labels, unit = "" }: MiniBarChartProps) {
 // ── Main Page ─────────────────────────────────────────────────────────
 
 export default function TrainingLogPage() {
-  const { firestore } = useFirebaseServices();
+  const services = useFirebaseServices();
+  const { firestore } = services;
   const { state: comparisonState, pathname } = useLocation();
   const { t, i18n } = useTranslation("training");
   const { t: tCommon } = useTranslation("common");
@@ -464,10 +465,10 @@ export default function TrainingLogPage() {
         if (!current()) return;
         scope.requested.delete(key); // 실패 시 재시도 허용
         setMonthCache(prev => prev.scope === scope && current() ? { ...prev, loaded: new Set(prev.loaded).add(key), failed: new Set(prev.failed).add(key) } : prev);
-        logClientError("TrainingLogPage.loadActivities", err, { key });
+        logClientError("TrainingLogPage.loadActivities", err, { key }, services);
       }
     },
-    [user, firestore],
+    [user, firestore, services],
   );
 
   // 선택 월 변경 시 해당 월 + 직전 월(이전 탐색·모바일 최근 탭 대비) 로드
