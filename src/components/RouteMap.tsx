@@ -1106,12 +1106,12 @@ export default function RouteMap({
         <RouteCameraControls labels={navigationLabels} bounds={readOnly ? fullRouteBounds ?? bounds : bounds} navigationBounds={fullRouteBounds ?? bounds}
           autoFitKey={JSON.stringify(recordedBounds ?? bounds)} disabled={!readOnly && (isRoutePosition(flyToPosition) || (!drawable && isRoutePosition(selectedPoint))) && !cameraIntent.current.full}
           padding={fitPadding} autoFit={readOnly || !previewWhileLoading || !detailCameraExplored.current} readOnly={readOnly}
-          expandedView={lastDetailView.current}
+          expandedView={detailCameraExplored.current ? lastDetailView.current : null}
           onFit={() => { cameraIntent.current.full = true; detailCameraExplored.current = false; }} />
-        <FlyToSegmentRange rangesFollowDisplayedRoute={!streamFallback} positions={mapRangeSlots} segmentStarts={segmentStarts} range={flyToRange} fullBounds={fullRouteBounds ?? bounds}
+        {!readOnly && <FlyToSegmentRange rangesFollowDisplayedRoute={!streamFallback} positions={mapRangeSlots} segmentStarts={segmentStarts} range={flyToRange} fullBounds={fullRouteBounds ?? bounds}
           photoPosition={flyToPosition} fullPadding={fitPadding} fullRouteRequested={cameraIntent.current.full}
-          rangeAfterPhoto={cameraIntent.current.rangeAfterPhoto} />
-        {flyToPosition !== undefined && (
+          rangeAfterPhoto={cameraIntent.current.rangeAfterPhoto} />}
+        {!readOnly && flyToPosition !== undefined && (
           <FlyToPositionControl position={flyToPosition} fullBounds={fullRouteBounds ?? bounds} fullPadding={fitPadding} rangeActive={Boolean(flyToRange)}
             suppressed={cameraIntent.current.full || cameraIntent.current.rangeAfterPhoto} />
         )}

@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { cloneElement, type ReactNode } from "react";
 import i18n from "i18next";
 import RouteMap, { RouteMapFallback } from "./RouteMap";
 import { ActivityMediaPanel } from "../features/activity/detail/ActivityMediaPanel";
@@ -1370,11 +1370,12 @@ describe("RouteMap 구간 성과 메달", () => {
       mapImageUrl: undefined,
     });
     const medal = { ...medals[0]!, position: [38.5, -120.2] as [number, number] };
-    const { container } = renderWithProviders(<ActivityMediaPanel activity={activity} streams={null}
+    const panel = <ActivityMediaPanel activity={activity} streams={null}
       sport="ride" hasTrack summary={activity.summary} markerPosition={null} hoveredSegment={null}
       photos={[{ id: "photo", url: "https://example.test/photo.webp", caption: "Ride photo", location: [40.7, -120.95] }]}
       uploadedPhotos={[]} medalLayer={{ medals: [medal], selectedMedalId: null, onMedalSelect: vi.fn() }}
-      flyToPosition={null} t={i18n.getFixedT("ko", "activity")} />);
+      flyToPosition={null} t={i18n.getFixedT("ko", "activity")} />;
+    const { container, rerender } = renderWithProviders(panel);
 
     const map = screen.getByTestId("mock-map");
     expect(container.querySelector("[data-map-thumbnail-loading]")).toBeInTheDocument();
@@ -1418,12 +1419,37 @@ describe("RouteMap 구간 성과 메달", () => {
     expect(mapControls.jumpTo).toHaveBeenCalledWith({ center: [-100, 45], zoom: 12, bearing: 0, pitch: 0 });
 
     fireEvent.click(resize);
+    rerender(cloneElement(panel, { flyToPosition: [40.7, -120.95] }));
+    expect(resize).toHaveAttribute("aria-expanded", "true");
+    expect(mapControls.flyTo).toHaveBeenCalledWith(expect.objectContaining({ center: [-120.95, 40.7] }));
+    expect(mapControls.flyTo.mock.invocationCallOrder[0]).toBeGreaterThan(mapControls.jumpTo.mock.invocationCallOrder.at(-1)!);
+
+    fireEvent.click(resize);
+    mapControls.flyTo.mockClear();
     act(() => mapProps.latest?.onError?.());
     expect(screen.queryByTestId("mock-map")).not.toBeInTheDocument();
     expect(container.querySelector("svg path[d^='M']")).toBeInTheDocument();
+    expect(mapControls.flyTo).not.toHaveBeenCalled();
     fireEvent.click(resize);
     expect(screen.getByTestId("mock-map")).toBeInTheDocument();
     expect(mapProps.latest?.dragPan).toBe(true);
+  });
+
+  it("fits a refined detail route on expansion when the rider has not explored the map", () => {
+    const mapControls = mapApi(1000);
+    mapProps.api = mapControls;
+    const initialRoute: [number, number][] = [[37, 127], [37.01, 127.02]];
+    const refinedRoute: [number, number][] = [[37, 127], [37.1, 127.2]];
+    const view = renderWithProviders(<RouteMap latlng={initialRoute} interactive previewWhileLoading />);
+    act(() => mapProps.latest?.onMoveEnd?.({ viewState: { longitude: 127.01, latitude: 37.005, zoom: 14, bearing: 0, pitch: 0 } }));
+
+    view.rerender(<RouteMap latlng={initialRoute} interactive previewWhileLoading readOnly />);
+    view.rerender(<RouteMap latlng={refinedRoute} interactive previewWhileLoading readOnly />);
+    mapControls.fitBounds.mockClear();
+    view.rerender(<RouteMap latlng={refinedRoute} interactive previewWhileLoading />);
+
+    expect(mapControls.fitBounds.mock.lastCall?.[0]).toEqual([[127, 37], [127.2, 37.1]]);
+    expect(mapControls.jumpTo).not.toHaveBeenCalled();
   });
 
   it("지도를 키우면 겹치지 않게 된 메달을 다시 고른다", () => {
