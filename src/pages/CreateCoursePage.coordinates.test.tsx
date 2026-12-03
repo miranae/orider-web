@@ -1,12 +1,40 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
 import CreateCoursePage from "./CreateCoursePage";
+
+const routing = vi.hoisted(() => ({ builderEnabled: false }));
+vi.mock("../services/courseRouting", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../services/courseRouting")>(),
+  get COURSE_BUILDER_ENABLED() { return routing.builderEnabled; },
+}));
 vi.mock("../components/course/RouteBuilderMap", () => ({ default: () => <div>Builder map</div> }));
 vi.mock("../components/RouteMap", () => ({ default: () => null }));
 vi.mock("../components/ElevationChart", () => ({ default: () => null }));
+
+beforeEach(() => { routing.builderEnabled = false; });
+
+it.each(["", "?mode=builder"])("shows GPX without builder entry or errors at /course/create%s while routing is disabled", async (query) => {
+  renderWithProviders(<CreateCoursePage />, { authenticated: true, route: `/ko/course/create${query}` });
+  expect(await screen.findByRole("button", { name: "GPX 업로드", pressed: true })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "지도에서 만들기" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Builder map")).not.toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("opens the map builder from its button when routing is enabled", async () => {
+  routing.builderEnabled = true;
+  renderWithProviders(<CreateCoursePage />, { authenticated: true, route: "/ko/course/create" });
+  const builder = await screen.findByRole("button", { name: "지도에서 만들기", pressed: false });
+  fireEvent.click(builder);
+  expect(builder).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByText("Builder map")).toBeVisible();
+});
+
 it("keeps coordinate names and valid ranges visible before values are entered", async () => {
+  routing.builderEnabled = true;
   renderWithProviders(<CreateCoursePage />, { authenticated: true, route: "/ko/course/create?mode=builder" });
   const latitude = await screen.findByLabelText("위도");
+  expect(screen.getByRole("button", { name: "지도에서 만들기", pressed: true })).toBeVisible();
   const longitude = screen.getByLabelText("경도");
   expect(latitude).toHaveValue("");
   expect(latitude).toHaveAttribute("placeholder", "37.5665");
