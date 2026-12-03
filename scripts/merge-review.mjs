@@ -128,7 +128,14 @@ export function validateSelfReview(value, binding) {
 }
 
 /** 유효한 BLOCK은 exit code와 무관하게 최종 판정이며 다음 제공자로 넘어가지 않는다. */
-export async function reviewWithFallback({ binding, diff, input, evidenceDir, selfReviewFile, providers }) {
+/** 리뷰어가 실패해 다음 리뷰어로 넘어가거나 모두 실패하면 그 사유를 남긴다(배치별 실패 포함). */
+export function describeUnavailable(attempt) {
+  const failed = (attempt.batches ?? []).filter(batch => batch.state !== "PASS");
+  const detail = failed.length ? ` — 배치 ${failed.map(batch => `${batch.index}/${attempt.batches.length} ${batch.state === "skipped" ? "skipped" : batch.reason ?? batch.state}`).join(", ")}` : "";
+  return `${attempt.provider} 실패(${attempt.reason})${detail}`;
+}
+
+export async function reviewWithFallback({ binding, diff, input, evidenceDir, selfReviewFile, providers, log = message => console.error(message) }) {
   ensureEvidenceDir(evidenceDir);
   const reportPath = join(evidenceDir, "report.json");
   let previous;
@@ -156,7 +163,10 @@ export async function reviewWithFallback({ binding, diff, input, evidenceDir, se
       const report = { binding, state: review.verdict, provider: provider.name, attempts, ...review };
       return saveReport(reportPath, report);
     }
-    attempts.push({ provider: provider.name, state: "unavailable", reason: result.code === 0 ? "invalid_response" : result.reason ?? "execution_failure", ...(result.batches ? { batches: result.batches } : {}) });
+    const attempt = { provider: provider.name, state: "unavailable", reason: result.code === 0 ? "invalid_response" : result.reason ?? "execution_failure", ...(result.batches ? { batches: result.batches } : {}) };
+    attempts.push(attempt);
+    const next = providers[providers.indexOf(provider) + 1];
+    log(next ? `리뷰어 전환: ${provider.name} → ${next.name} (${describeUnavailable(attempt)})` : `리뷰어 모두 실패: 마지막 ${describeUnavailable(attempt)}`);
   }
   // 실패 증거와 정확한 입력을 보존한다. 자체 리뷰를 자동 PASS로 만들지 않는다.
   const pending = { binding, state: "needs-self-review", attempts };
