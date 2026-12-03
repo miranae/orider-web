@@ -545,7 +545,7 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
             />
           )}
 
-          <div className={mapUnavailable ? "flex-1 overflow-y-auto" : "flex-1 lg:flex-[1] lg:max-w-md overflow-y-auto"} style={{ borderTop: "1px solid var(--line-soft)", background: "var(--bg-0)" }}>
+          <div data-testid="course-results" className={`course-catalog-list flex-1 overflow-y-auto${mapUnavailable ? "" : " lg:flex-[1] lg:max-w-md"}`} style={{ borderTop: "1px solid var(--line-soft)", background: "var(--bg-0)" }}>
             {searchQuery ? <CourseSegmentSearch query={searchQuery} /> : !mineOnly && <details className="course-popular p-3"><summary>{t("recommendations")}</summary><ChallengeFeed part="courses" /></details>}
             <CourseList
               courses={listCourses}
