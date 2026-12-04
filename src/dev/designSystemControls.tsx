@@ -3,12 +3,13 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'r
 import { createRoot } from 'react-dom/client';
 import { ArrowDown, ArrowUp, ArrowUpRight, Check, Crosshair, Minus, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import {
-  Button, IconButton, ControlToolbar, ToolbarButton, DropdownSelect, MediaViewer, Checkbox, Card, Section, Disclosure, Select, Field, Input, DataTable, ComboChart, Text, ToggleControls, ToggleButton,
+  Button, IconButton, ControlToolbar, ToolbarButton, DropdownSelect, MediaViewer, Checkbox, RadioGroup, Card, Section, Disclosure, Select, Field, Input, DataTable, ComboChart, Text, ToggleControls, ToggleButton,
   Stat, Chip, Spinner, Toast, ChartRangeControls, type ChartRangeMode, SegmentTimeline, ReferenceGauge, BeforeAfterPlot,
   type DataTableColumn,
   MapResizeControls, MapNavigation, MapControlButton, MapMedalButton, ChartLegend, ChartValue, ChartTooltip,
   ComparisonChart, CHART_PRESENTATION, DEFAULT_THEME,
 } from '../theme';
+import commonKo from '../i18n/resources/ko/common.json';
 import { panChartRange } from '../theme/charts/chartViewport';
 import CoachPlanPreview from './CoachPlanPreview';
 import CoachConditionPreview from './CoachConditionPreview';
@@ -93,6 +94,15 @@ function ConfirmDialogPreview() {
     <Button variant="secondary" onClick={async () => setResult((await dialog.confirm('프로필 사진을 삭제할까요?', { ...labels, plain: true, destructive: true, confirmLabel: '삭제' })) ? '삭제함' : '취소함')}>plain 확인</Button>
     <p className="catalog-local-status" role="status">{result}</p>
   </div>;
+}
+
+function RadioGroupPreview() {
+  const [selected, setSelected] = useState<'everyone' | 'private'>('everyone');
+  const copy = commonKo.activityVisibility;
+  const options = (['everyone', 'private'] as const).map(value => ({
+    value, label: copy.options[value].name, description: copy.options[value].description,
+  }));
+  return <RadioGroup legend={copy.title} options={options} value={selected} onChange={setSelected} />;
 }
 
 function ControlsCatalog() {
@@ -312,6 +322,10 @@ function ControlsCatalog() {
           </div>
           <div className="catalog-example-row"><div className="catalog-example-note"><Text as="h3" variant="subtitle">기록 표시 체크박스</Text><Text as="p" variant="bodySmall">native checkbox와 44px 클릭 영역입니다. Space 키로도 선택을 바꿀 수 있습니다.</Text><code>Checkbox</code></div>
             <div><Checkbox aria-label="예시 기록 표시" checked={recordChecked} onChange={event => setRecordChecked(event.target.checked)} /><Text as="span" variant="bodySmall">예시 기록 · {recordChecked ? '표시' : '숨김'}</Text></div>
+          </div>
+          <div className="catalog-example-row">
+            <div className="catalog-example-note"><Text as="h3" variant="subtitle">설명이 있는 단일 선택</Text><code>RadioGroup</code></div>
+            <RadioGroupPreview />
           </div>
         </section>
 
