@@ -99,9 +99,26 @@ run_step() {
   rc=0
   "$@" >"$logf" 2>&1 || rc=$?
   grep -E "$pat" "$logf" | tail -40 || true
+  if [[ "$1" == "run_gate_vitest" ]]; then
+    grep '^Vitest timeout retry ' "$logf" || true
+  fi
   [[ "$rc" -eq 0 ]] || { echo "  로그: $logf"; die "$desc 실패 — 머지 중단"; }
   rm -f "$logf"
   GATE_STEPS+=("$desc")
+}
+
+run_gate_vitest() {
+  local report rc=0
+  report="$(mktemp -t orider-vitest-retry)" || return 1
+  node scripts/gate-vitest.mjs "$report" "$@" || rc=$?
+  if [[ -s "$report" ]]; then
+    gh pr comment "$PR_NUM" --body-file "$report" >/dev/null || {
+      echo "Vitest 시간 초과 재시도 PR 댓글 실패 (기록: $report)" >&2
+      return 1
+    }
+  fi
+  rm -f "$report"
+  return "$rc"
 }
 # 머지 직전 PR 댓글(게이트 결과 기록)에 쓸 통과 단계와 생략·예외.
 GATE_STEPS=()
@@ -487,15 +504,15 @@ if [[ "$GATE_TIER" == "feature" ]]; then
 
   run_step "ESLint budget" "error|warning|problem" npm run lint:budget
 
-  run_step "embedded Firebase isolation" "Test Files|Tests |FAIL|passed|failed" npm run test:embed-isolation
+  run_step "embedded Firebase isolation" "Test Files|Tests |FAIL|passed|failed" run_gate_vitest test:embed-isolation
 
   log "Feature→dev 경량 게이트: 변경 영향 Vitest"
   if [[ -n "${TEST_FILES[0]:-}" ]]; then
     run_step "targeted Vitest" "Test Files|Tests |FAIL|passed|failed|No test files" \
-      npm run test:vitest -- "${TEST_FILES[@]}"
+      run_gate_vitest test:vitest "${TEST_FILES[@]}"
   else
     run_step "targeted Vitest" "Test Files|Tests |FAIL|passed|failed|No test files" \
-      npm run test:vitest -- --changed "origin/$BASE" --passWithNoTests
+      run_gate_vitest test:vitest --changed "origin/$BASE" --passWithNoTests
   fi
 
   log "Feature→dev 경량 게이트: 스크립트·배포 계약 검증"
@@ -521,7 +538,8 @@ else
     run_step "quality:budget" "error|warning|budget|PASS|FAIL" npm run quality:budget
 
     log "Full 게이트: 전체 Unit tests"
-    run_step "npm test" "Test Files|Tests |FAIL|passed|failed" npm test
+    run_step "full Vitest" "Test Files|Tests |FAIL|passed|failed" run_gate_vitest test:vitest
+    run_step "test:contracts" "tests |pass |fail |PASS|FAIL|canonical-contract" npm run test:contracts
 
     if [[ "$DO_BUILD" == 1 ]]; then
       log "Full 게이트: Build"
