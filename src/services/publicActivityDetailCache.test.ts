@@ -111,6 +111,10 @@ it("drops an approved detail without fetching again when Firestore denies its si
   const stop = subscribePublicActivityDetailChanges(services, "ride", changed);
   signals.snapshot.mock.calls[0]![3]({ code: "permission-denied" });
   expect(changed).toHaveBeenCalledOnce();
+  const lateSubscriber = vi.fn();
+  const stopLate = subscribePublicActivityDetailChanges(services, "ride", lateSubscriber);
+  expect(lateSubscriber).toHaveBeenCalledOnce();
+  stopLate();
   await expect(readPublicActivityDetail(services, "ride", load)).rejects.toMatchObject({
     code: "functions/permission-denied",
   });
