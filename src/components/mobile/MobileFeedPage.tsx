@@ -123,7 +123,8 @@ export function MobileRouteThumbnail({ activity, priority = false, content }: { 
     <ActivityRouteThumbnail activityId={activity.id} segmentEffortCount={activity.segmentEffortCount} userId={activity.userId} polyline={activity.thumbnailTrack}
       mapImageUrl={activity.mapImageUrl} squareImageUrl={squareMapImageUrl} visibility={activity.visibility} contentRevision={activity.contentRevision}
       contentSelectedRevision={activity.contentSelectedRevision} priority={priority} layout="mobile" mobileFullBleed={false}
-      shape={squareMap ? "square" : "wide"} mapPrivacyEnabled={mapPrivacyEnabled === true || Object.prototype.hasOwnProperty.call(activity, "activityMapPrivacyV1")}
+      shape={squareMap ? "square" : "wide"} publishBothShapes
+      mapPrivacyEnabled={mapPrivacyEnabled === true || Object.prototype.hasOwnProperty.call(activity, "activityMapPrivacyV1")}
       feedPreviewApproval={feedMapPreviewApproval} />
   </div>;
   const photoTiles = photos.map((photo, index) => photo.kind === "video" && photo.videoUrl
