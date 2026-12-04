@@ -1,6 +1,7 @@
 import { doc, onSnapshot } from "firebase/firestore";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { activityMapWorldEndpoint, subscribeActivityMapSignals } from "../features/ride-world/activityMapSignalPool";
+import { revokeCachedNativeActivityPhoto } from "./nativeActivityPhotoCache";
 import type { PublicActivityDetail } from "./publicActivityDetail";
 
 export const PUBLIC_ACCESS_VERIFIED_TTL_MS = 5 * 60_000;
@@ -85,6 +86,7 @@ export function forgetPublicActivityDetail(services: FirebaseServices, id: strin
   invalidate(entry, false);
   if (revoked) {
     entry.revokedAt = entry.version;
+    revokeCachedNativeActivityPhoto(services, id);
     for (const listener of entry.listeners) listener("revoked");
   }
 }
