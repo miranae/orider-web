@@ -20,7 +20,7 @@ const viewerSignal = (seq?: number) => signalAt("activity_map_viewer_signals/own
 beforeEach(() => { vi.clearAllMocks(); m.listeners = []; m.user = { uid: "owner", isAnonymous: true }; m.services.auth.currentUser = m.user; m.load.mockResolvedValue(map); });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); m.services.firestore.app.options.projectId = "fixture"; });
 
-it("drops an in-flight map after a Redis revocation and clears any displayed map when the socket fails", async () => {
+it("drops an invalidated in-flight map and keeps a valid map through transport failure", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
   vi.stubEnv("VITE_ORIDER_LOCAL_WORLD", "1");
   vi.stubEnv("VITE_ORIDER_LOCAL_ACTIVITY_MAP_REDIS", "1");
@@ -47,8 +47,10 @@ it("drops an in-flight map after a Redis revocation and clears any displayed map
   m.load.mockResolvedValue(map);
   act(() => socket.onmessage(frame));
   await waitFor(() => expect(view.result.current.maps.a).toEqual(map));
-  act(() => socket.onclose(new CloseEvent('close', { code: 1013 })));
-  expect(view.result.current).toMatchObject({ maps: {}, failed: true });
+  const reads = m.load.mock.calls.length;
+  act(() => socket.onclose(new CloseEvent("close", { code: 1013 })));
+  expect(view.result.current).toMatchObject({ maps: { a: map }, failed: false });
+  expect(m.load).toHaveBeenCalledTimes(reads);
   expect(m.listeners.filter(listener => !listener.unsubscribe.mock.calls.length)).toHaveLength(2);
   view.unmount();
 });

@@ -74,7 +74,7 @@ it("does not accept a handed-off receipt after known access revocation", async (
   expect(load).toHaveBeenCalledTimes(2);
 });
 
-it("distinguishes World baselines, updates, and reconnection after transport loss", async () => {
+it("reuses the approved detail across connection loss until a change signal arrives", async () => {
   const load = vi.fn().mockResolvedValue(detail);
   const original = await readPublicActivityDetail(services, "ride", load);
   const changed = vi.fn();
@@ -87,11 +87,14 @@ it("distinguishes World baselines, updates, and reconnection after transport los
   expect(await readPublicActivityDetail(services, "ride", load)).toBe(original);
 
   signal(false, true);
+  expect(await readPublicActivityDetail(services, "ride", load)).toBe(original);
   signal(true, false);
+  expect(changed).not.toHaveBeenCalled();
+  expect(await readPublicActivityDetail(services, "ride", load)).toBe(original);
+  expect(load).toHaveBeenCalledOnce();
+  signal(true, false, undefined, true);
   expect(changed).toHaveBeenCalledTimes(1);
   expect(await readPublicActivityDetail(services, "ride", load)).not.toBe(original);
-  signal(true, false, undefined, true);
-  expect(changed).toHaveBeenCalledTimes(2);
   stop();
 });
 

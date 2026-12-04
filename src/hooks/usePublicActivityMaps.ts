@@ -15,8 +15,10 @@ const EMPTY = { maps: {} as Record<string, PublicActivityMap | null>, failed: fa
  * 신호 구독이 모두 기준값을 받은 뒤 첫 조회를 해서, 그 사이의 변경을 놓치지 않는다.
  * enabled 동안 데이터와 구독을 유지하고 비활성화되면 대기 중인 조회를 취소한다.
  */
-export function usePublicActivityMaps(activityIds: string[], enabled = true) {
+export function usePublicActivityMaps(activityIds: string[], enabled = true, holdDuringRefresh = true) {
   const { user } = useAuth(), services = useFirebaseServices();
+  // 화면 밖에서 유지한 지도는 변경 신호를 받는 즉시 비워, 재조회 응답 전에 다시 보이지 않게 한다.
+  const hold = useRef(holdDuringRefresh); hold.current = holdDuringRefresh;
   const sdkUser = services.auth.currentUser;
   const signedInAt = sdkUser?.metadata?.lastSignInTime;
   const active = enabled && services.isSessionApproved?.(sdkUser) !== false;
@@ -61,7 +63,7 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true) {
     if (viewerUid) signals.push({ key: "viewer", path: ["activity_map_viewer_signals", viewerUid] });
     const seen = new Map<string, number>();
     const worldEndpoint = activityMapWorldEndpoint(services.firestore?.app?.options?.projectId, sdkUser);
-    let worldActive = false, initialReadStarted = false;
+    let worldActive = false, worldDenied = false, initialReadStarted = false;
     let baselineTimer: ReturnType<typeof setTimeout> | undefined;
     const refreshNow = () => {
       clearTimeout(baselineTimer);
@@ -69,7 +71,8 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true) {
       refresh();
     };
     const refreshFromBaseline = () => {
-      if (initialReadStarted || !worldEndpoint || (worldActive && seen.size === signals.length)) refreshNow();
+      if (initialReadStarted) return;
+      if (!worldEndpoint || (worldActive && seen.size === signals.length)) refreshNow();
       // Close baselines share one initial read. A slow source keeps the existing progress and recheck behavior.
       else baselineTimer ??= setTimeout(refreshNow, WORLD_BASELINE_WAIT_MS);
     };
@@ -77,7 +80,11 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true) {
       const baselineReady = seen.size === signals.length;
       const changed = seen.has(signalKey) && seen.get(signalKey) !== seq;
       seen.set(signalKey, seq);
-      if (changed) { signalEpoch++; refreshNow(); }
+      if (changed) {
+        signalEpoch++;
+        if (!hold.current) setState(previous => previous?.context === context ? { context, maps: {}, failed: false } : previous);
+        refreshNow();
+      }
       else if (!baselineReady && seen.size === signals.length) refreshFromBaseline();
     };
     let unsubscribeSource: (() => void) | undefined;
@@ -96,21 +103,17 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true) {
     startSource();
     // 월드 신호가 붙어도 Firestore 신호는 계속 듣는다(g1-web#4214). Redis 전용 쓰기에서도 발행 실패 시 서버가 문서에 대신 쓴다.
     const stopWorld = worldEndpoint
-      ? subscribeActivityMapSignals(services, sdkUser, worldEndpoint, ids, (ready, failed, denied) => {
-          // 첫 연결은 Firestore 기준값과 함께 조회한다. 붙은 뒤의 변경·끊김은 지도를 비우고 다시 조회한다
-          // (끊긴 동안은 계속 듣는 Firestore 신호가 이어 받는다).
-          // 월드가 이 활동들을 모두 거부하면(접근 철회 등) 한 번도 활성화된 적이 없어도 Firestore 로 받은 지도를 비우고
-          // 다시 조회해 권한을 확인한다 — Redis 정상 경로에서는 Firestore 신호가 오지 않을 수 있다(#1961).
-          const wasActive = worldActive || Boolean(denied);
-          if (wasActive) {
+      ? subscribeActivityMapSignals(services, sdkUser, worldEndpoint, ids, (ready, _failed, denied, changed) => {
+          const accessChanged = (Boolean(denied) && !worldDenied) || (ready && worldDenied);
+          worldActive = ready;
+          if (denied || ready) worldDenied = Boolean(denied);
+          if (accessChanged || changed) {
             signalEpoch++;
             clearTimeout(retryTimer);
             again = false;
-            setState({ context, maps: {}, failed });
-          }
-          worldActive = ready;
-          if (wasActive) refreshNow();
-          else if (ready) refreshFromBaseline();
+            setState({ context, maps: {}, failed: false });
+            refreshNow();
+          } else if (ready) refreshFromBaseline();
         })
       : undefined;
     return () => {

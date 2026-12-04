@@ -36,7 +36,6 @@ type Entry = {
   watching: boolean;
   firestoreBaselinesNeeded: number;
   worldReady: boolean;
-  worldGap: boolean;
   baselineWaiters: Set<() => void>;
 };
 type Scope = {
@@ -54,7 +53,7 @@ const isFresh = ({ verifiedAt }: PublicActivityReceipt) => {
   const age = Date.now() - verifiedAt;
   return age >= 0 && age < PUBLIC_ACCESS_VERIFIED_TTL_MS;
 };
-const signalsReady = (entry: Entry) => entry.watching && !entry.firestoreBaselinesNeeded && entry.worldReady && !entry.worldGap;
+const signalsReady = (entry: Entry) => entry.watching && !entry.firestoreBaselinesNeeded && entry.worldReady;
 function releaseBaselineWaiters(entry: Entry) {
   for (const done of entry.baselineWaiters) done();
 }
@@ -130,9 +129,8 @@ function watchSignals(scope: Scope, id: string, entry: Entry) {
   };
   const stopActivity = watch("activity_map_signals", id);
   const stopViewer = viewer && !viewer.isAnonymous ? watch("activity_map_viewer_signals", viewer.uid) : undefined;
-  let receivedBaseline = false;
   let previouslyDenied = false;
-  const stopWorld = endpoint ? subscribeActivityMapSignals(services, viewer, endpoint, [id], (ready, failed, denied, changed) => {
+  const stopWorld = endpoint ? subscribeActivityMapSignals(services, viewer, endpoint, [id], (ready, _failed, denied, changed) => {
     if (!isCurrent(scope)) return;
     entry.worldReady = ready;
     if (denied) {
@@ -140,18 +138,9 @@ function watchSignals(scope: Scope, id: string, entry: Entry) {
       previouslyDenied = true;
       releaseBaselineWaiters(entry);
     } else if (ready) {
-      // World has no revision in the baseline. After transport loss we must
-      // reauthorize once; a new baseline from a planned pool change is quiet.
-      if (entry.worldGap || previouslyDenied || changed) invalidate(entry);
-      entry.worldGap = false;
+      if (previouslyDenied || changed) invalidate(entry);
       previouslyDenied = false;
-      receivedBaseline = true;
       if (signalsReady(entry)) releaseBaselineWaiters(entry);
-    } else if (receivedBaseline && failed) {
-      entry.worldGap = true;
-      entry.receipt = undefined;
-      entry.subreads = undefined;
-      entry.commentPages = undefined;
     }
   }) : undefined;
   const changed = (event: Event) => {
@@ -191,7 +180,7 @@ function getEntry(services: FirebaseServices, id: string, contextUid: string | n
   const existing = scope.entries.get(id);
   const entry: Entry = existing ?? {
     version: 0, listeners: new Set(), watching: true, reusableReceipt: false,
-    firestoreBaselinesNeeded: 0, worldReady: false, worldGap: false, baselineWaiters: new Set(),
+    firestoreBaselinesNeeded: 0, worldReady: false, baselineWaiters: new Set(),
   };
   scope.entries.delete(id);
   scope.entries.set(id, entry);
@@ -234,7 +223,7 @@ function owningEntry(services: FirebaseServices, receipt: PublicActivityReceipt)
   if (!owner || owner.scope.services !== services || !isCurrent(owner.scope)) return null;
   const { entry, version } = owner;
   return entry.version === version && owner.scope.entries.get(receipt.detail.activity.id) === entry
-    && (entry.receipt === receipt || (!entry.receipt && !entry.worldGap)) ? entry : null;
+    && (entry.receipt === receipt || !entry.receipt) ? entry : null;
 }
 
 export function isPublicActivityReceiptCurrent(services: FirebaseServices, receipt: PublicActivityReceipt) {
@@ -362,7 +351,7 @@ export async function readPublicActivityDetail(
   const { scope, entry } = getEntry(services, id, contextUid);
   if (options.force) invalidate(entry, false);
   else if (entry.receipt && isFresh(entry.receipt)
-    && (entry.receipt === options.handoff || (entry.reusableReceipt && signalsReady(entry)))) return entry.receipt;
+    && (entry.receipt === options.handoff || (entry.reusableReceipt && entry.watching))) return entry.receipt;
   if (entry.pending?.version === entry.version) return entry.pending.promise;
   if (!options.force && options.seed && entry.version === 0 && isFresh(options.seed)) {
     remember(scope, id, entry, options.seed, false);
