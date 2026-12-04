@@ -4,7 +4,7 @@ import { getRuntimeConfig } from "../../services/runtimeConfig";
 
 type Stage = "previewMs" | "keyMs" | "imageMs" | "mapMs" | "liveMapMs" | "captureMs" | "encodeMs" | "uploadMs";
 type Outcome = "stored" | "captured" | "live" | "fallback";
-export type ThumbnailReason = "no_route" | "privacy" | "segment_parts" | "stored_url_failed" | "captured_url_failed"
+export type ThumbnailReason = "no_route" | "segment_parts" | "stored_url_failed" | "captured_url_failed"
   | "key_mismatch" | "upload_rejected" | "webp_unsupported" | "capture_timeout" | "image_timeout"
   | "preview_failed" | "missing_image" | "map_unavailable" | "capture_failed" | "stored_image" | "capture_not_allowed";
 type Surface = "card" | "mobile_feed" | "embed" | "detail_capture";

@@ -193,7 +193,7 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
 
   it("renders transferred track pieces independently and never publishes a joined canonical image", async () => {
     const parts: [number, number][][] = [[[37,127],[37.01,127.01]], [[38,128],[38.01,128.01]]];
-    liveMaps.maps[baseProps.activityId] = { activityId: baseProps.activityId, revision: "gap-1", privacyEnabled: false,
+    liveMaps.maps[baseProps.activityId] = { activityId: baseProps.activityId, revision: "gap-1",
       contentRevision: 2, contentSelectedRevision: 2,
       mapPreview: { encodedPolyline: null, encodedPolylineParts: parts.map(encodePolyline), imageUrl: null } };
     const view = renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} />,
@@ -207,7 +207,7 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
   it.each([{}, { contentRevision: 1, contentSelectedRevision: 1 }])("publishes with the live route head instead of missing/stale card revisions: %j", async cardRevisions => {
     installSuccessfulCoordinator();
     liveMaps.maps[baseProps.activityId] = {
-      activityId: baseProps.activityId, revision: "live-5-2", privacyEnabled: false,
+      activityId: baseProps.activityId, revision: "live-5-2",
       contentRevision: 5, contentSelectedRevision: 2,
       mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
     };
@@ -221,13 +221,12 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
   });
 
   it.each([
-    { existingImage: false, privacyEnabled: false, calls: 2 },
-    { existingImage: true, privacyEnabled: false, calls: 0 },
-    { existingImage: false, privacyEnabled: true, calls: 0 },
-  ])("reuses canonical publication without rendering a second detail map: %j", async ({ existingImage, privacyEnabled, calls }) => {
+    { existingImage: false, calls: 2 },
+    { existingImage: true, calls: 0 },
+  ])("reuses canonical publication without rendering a second detail map: %j", async ({ existingImage, calls }) => {
     installSuccessfulCoordinator();
     liveMaps.maps[baseProps.activityId] = {
-      activityId: baseProps.activityId, revision: "detail-1", privacyEnabled,
+      activityId: baseProps.activityId, revision: "detail-1",
       contentRevision: 1, contentSelectedRevision: 1,
       mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: existingImage ? storageUrl(wideFileName) : null },
     };
@@ -250,7 +249,7 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     }));
     const onSettled = vi.fn();
     liveMaps.maps[baseProps.activityId] = {
-      activityId: baseProps.activityId, revision: "embedded-map-1", privacyEnabled: false,
+      activityId: baseProps.activityId, revision: "embedded-map-1",
       contentRevision: 1, contentSelectedRevision: 1,
       mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
     };
@@ -310,7 +309,7 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     routeMapControl.delayNextCapture = true;
     const props = { ...baseProps, activityId: "live-first-activity" };
     liveMaps.maps[props.activityId] = {
-      activityId: props.activityId, revision: "live-first", privacyEnabled: false,
+      activityId: props.activityId, revision: "live-first",
       contentRevision: 1, contentSelectedRevision: 1,
       mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
     };
@@ -325,16 +324,9 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     }
   });
 
-  it.each([
-    { name: "server has no route", privacy: false },
-    { name: "map privacy is enabled", privacy: true },
-  ])("settles the host without publishing when $name", async ({ privacy }) => {
+  it("settles the host without publishing when the server has no route", async () => {
     installSuccessfulCoordinator();
-    liveMaps.maps[baseProps.activityId] = privacy ? {
-      activityId: baseProps.activityId, revision: "private-1", privacyEnabled: true,
-      contentRevision: 1, contentSelectedRevision: 1,
-      mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
-    } : null;
+    liveMaps.maps[baseProps.activityId] = null;
     const onSettled = vi.fn();
     renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} onSettled={onSettled} />,
       { authenticated: true, user: { uid: baseProps.userId } });
@@ -363,7 +355,7 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     installSuccessfulCoordinator();
     setCallableImplementation("finalizeActivityMapThumbnailUpload", () => Promise.reject(new Error("finalize failed")));
     liveMaps.maps[baseProps.activityId] = {
-      activityId: baseProps.activityId, revision: "embedded-map-2", privacyEnabled: false,
+      activityId: baseProps.activityId, revision: "embedded-map-2",
       contentRevision: 1, contentSelectedRevision: 1,
       mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
     };
@@ -377,7 +369,7 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
   it("keeps a published wide image when the same revision's preview hash changes", async () => {
     const oldImage = storageUrl("activity-123.r1.route-v2-05b5fd248435068c.webp");
     liveMaps.maps[baseProps.activityId] = {
-      activityId: baseProps.activityId, revision: "projection-updated", privacyEnabled: false,
+      activityId: baseProps.activityId, revision: "projection-updated",
       contentRevision: 1, contentSelectedRevision: 1,
       mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: oldImage },
     };
@@ -390,7 +382,7 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     "does not reuse a published image from another revision or shape: %s", async fileName => {
       installSuccessfulCoordinator();
       liveMaps.maps[baseProps.activityId] = {
-        activityId: baseProps.activityId, revision: "projection-updated", privacyEnabled: false,
+        activityId: baseProps.activityId, revision: "projection-updated",
         contentRevision: 1, contentSelectedRevision: 1,
         mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: storageUrl(fileName) },
       };
@@ -402,7 +394,7 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
   it("renders old-server live geometry without uploading with a guessed feed revision", async () => {
     installSuccessfulCoordinator();
     liveMaps.maps[baseProps.activityId] = {
-      activityId: baseProps.activityId, revision: "old-server", privacyEnabled: false,
+      activityId: baseProps.activityId, revision: "old-server",
       mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
     };
     const { queryByTestId } = renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} contentRevision={5} contentSelectedRevision={2} />,
@@ -434,7 +426,7 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
     const width = vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(1200);
     liveMaps.maps[baseProps.activityId] = {
-      activityId: baseProps.activityId, revision: "live-3-1", privacyEnabled: false,
+      activityId: baseProps.activityId, revision: "live-3-1",
       contentRevision: 3, contentSelectedRevision: 1,
       mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null, squareImageUrl: storageUrl(squareFileName) },
     };
@@ -973,9 +965,9 @@ describe("ActivityRouteThumbnail server-approved home feed preview", () => {
     expect(view.queryByTestId("route-map")).not.toBeInTheDocument();
   });
 
-  it("uses live verification for data without a home-feed approval or a known protected route", async () => {
+  it("requires live verification without home-feed approval", async () => {
     const url = storageUrl(wideFileName);
-    const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} mapPrivacyEnabled mapImageUrl={url} />, { authenticated: false });
+    const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} feedPreviewApproval={undefined} mapImageUrl={url} />, { authenticated: false });
     await waitFor(() => expect(liveEnabled()).toBe(true));
     expect(view.container.querySelector("img")).not.toBeInTheDocument();
     expect(view.queryByTestId("route-map")).not.toBeInTheDocument();
