@@ -32,11 +32,13 @@ This file lists product decisions that a single PR can silently break. The merge
 
 *For #1725, existing-account bulk backfill, initialization and ledger repair are explicitly excluded by the user. Missing/unready canonical aggregates may return pending/failed without numbers; this readiness state is not an audience-based privacy restriction. Public reads must not start initialization.*
 
-### P1a. 같은 뷰어 세션에서는 서버가 승인한 활동 응답을 재사용한다
+### P1a. 같은 뷰어의 서버 승인 응답을 유효 기간 안에 재사용한다
 
-웹에서 같은 뷰어 세션과 같은 대상·조건의 유효한 콘텐츠 응답은 다시 검증하지 않습니다. 화면 복귀, 스크롤, 확대, 탭 포커스, 변경 신호 연결의 재접속은 새 콘텐츠 조회를 시작하는 이유가 아닙니다. 권한 철회는 다음 뷰어 세션이나 기존 응답을 더 이상 사용할 수 없어 새 조회가 필요한 연결의 최초 서버 권한 확인부터 적용되어도 충분합니다. 현재 연결에서 실제 권한 거부 신호를 받은 데이터는 숨깁니다. 기존 유효 기간은 연장하지 않습니다.
+웹에서 최초 서버 조회가 승인한 활동 공개 범위는 활동 전체에 적용됩니다. 같은 Firebase UID가 같은 활동과 조회 조건에서 받은 유효한 응답은 로그인 시각이나 SDK 사용자 객체가 재로그인으로 바뀌어도 재사용할 수 있습니다. 화면 복귀, 스크롤, 확대, 탭 포커스와 변경 신호 재연결은 새 조회를 시작하는 이유가 아닙니다. 응답 유효 기간은 연장하지 않습니다.
 
-*Reuse an authorized activity response within its original lifetime for the same viewer session and query. Navigation, scrolling, tab focus, and reconnecting the change-signal stream do not trigger a new authorization or data fetch. Revocation may take effect on the next viewer session or on the first server read when a new connection cannot reuse an authorized response. An explicit access-denied signal still removes the affected data.*
+다른 UID·활동·조회 조건에는 기존 승인을 적용하지 않습니다. 다음 실제 서버 조회에서 새로운 공개 범위를 적용하고, 서버의 명시적인 활동 접근 거부를 받으면 현재 뷰어에게 해당 활동 데이터를 표시하지 않습니다. 자료 종류나 화면마다 별도 공개 범위 또는 재확인 조건을 두지 않습니다.
+
+*Reuse a server-authorized activity response for the same Firebase UID, activity, and query within its original lifetime, including after reauthentication changes the login timestamp or SDK user object. Navigation, scrolling, tab focus, and reconnecting the change-signal stream do not trigger a repeat read. Apply updated access on the next actual server read, and remove activity data on explicit denial. Activity visibility is a single decision for the entire activity.*
 
 ### P2. 기본값: 프로필 공개, 활동 나만 보기, 월드 위치 공개
 프로필은 설정하지 않았으면 공개입니다. 활동은 기본 「나만 보기」입니다. 기본값을 바꾸는 변경(초기값, 미설정 해석, 폴백)은 원칙 변경입니다.
