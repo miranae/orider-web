@@ -71,12 +71,13 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
     let explicitlyDenied = false;
     for (const id of ids) {
       const batch = Array.from(batches).find(item => item.ids.includes(id));
+      const denied = batch?.update.deniedIds?.has(id);
+      if (denied) explicitlyDenied = true;
       if (!batch?.update.ready && !batch?.update.blockedAll) {
         pending = true;
         continue;
       }
-      if (batch.update.deniedIds?.has(id)) explicitlyDenied = true;
-      else if (!batch.update.blockedAll) covered++;
+      if (!denied && !batch.update.blockedAll) covered++;
     }
     if (pending) return explicitlyDenied ? "pending-denial" : "pending";
     return covered === ids.size ? "allowed" : covered > 0 ? "partial" : "denied";
@@ -254,7 +255,12 @@ function createBatch(
             for (const id of deniedIds as string[]) denied.add(id);
             for (const id of allowedIds as string[]) denied.delete(id);
             ready.add(socket);
-            if (ready.size !== batches.length) return;
+            if (ready.size !== batches.length) {
+              if (deniedIds.length) {
+                notify({ ready: false, failed: false, deniedIds: new Set(denied), changedIds: deniedIds as string[] });
+              }
+              return;
+            }
             clearTimeout(baselineTimer);
             backoff = 500;
             // 붙은 뒤의 프레임은 바뀐 활동(없으면 뷰어 신호라 전체)과 새로 거부·허용된 활동의 리스너에만 알린다.
