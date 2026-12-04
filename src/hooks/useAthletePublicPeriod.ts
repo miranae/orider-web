@@ -17,19 +17,18 @@ const empty = (): Result => ({ items: [], pageStartById: new Map(), cursor: null
 /** One explicit page per action. No public activity payload or cursor is persisted. */
 export function useAthletePublicPeriod(targetUid: string, from: string, to: string, enabled = true, global = false, accessRevision?: object | null, reuseAuthorized = true) {
   const services = useFirebaseServices(), auth = services.auth, sdkUser = auth.currentUser, app = auth.app;
-  const signedInAt = sdkUser?.metadata?.lastSignInTime;
   const deniedActivities = useDeniedPublicActivities(services);
   const { user: hostUser } = useAuth();
   const approvedViewer = services.scope === "embedded" ? hostUser : undefined;
   const scope = `${targetUid}|${from}|${to}|${enabled}|${global}`, generation = useRef(0), busy = useRef(false);
   const cacheKey = JSON.stringify([targetUid, "period", scope, accessRevision]);
-  const identity = useRef({ scope, services, sdkUser, signedInAt, app, accessRevision });
+  const identity = useRef({ scope, services, sdkUser, app, accessRevision });
   const session = useRef<Result>(empty()), controller = useRef<AbortController | null>(null);
   const previousRead = useRef<Result | null>(null);
   const [state, setState] = useState<{ generation: number; result: Result }>();
   const [visible, setVisible] = useState(() => document.visibilityState !== "hidden");
-  if (identity.current.scope !== scope || identity.current.services !== services || identity.current.sdkUser !== sdkUser || identity.current.signedInAt !== signedInAt || identity.current.app !== app || identity.current.accessRevision !== accessRevision) {
-    controller.current?.abort(); previousRead.current = null; identity.current = { scope, services, sdkUser, signedInAt, app, accessRevision }; generation.current++; busy.current = false; session.current = empty();
+  if (identity.current.scope !== scope || identity.current.services !== services || identity.current.sdkUser !== sdkUser || identity.current.app !== app || identity.current.accessRevision !== accessRevision) {
+    controller.current?.abort(); previousRead.current = null; identity.current = { scope, services, sdkUser, app, accessRevision }; generation.current++; busy.current = false; session.current = empty();
   }
   const clear = useCallback(() => {
     controller.current?.abort(); controller.current = null; previousRead.current = null; generation.current++; busy.current = false; session.current = empty();
@@ -43,7 +42,6 @@ export function useAthletePublicPeriod(targetUid: string, from: string, to: stri
   const read = useCallback(async (fresh = false) => {
     if (!enabled || (!fresh && busy.current) || document.visibilityState === "hidden") return;
     const user = auth.currentUser;
-    const requestSignedInAt = user?.metadata?.lastSignInTime;
     if (approvedViewer !== undefined && (user !== approvedViewer || user?.isAnonymous)) return;
     const bounds = publicPeriodBounds(from, to);
     if (!global && !bounds) return;
@@ -53,7 +51,7 @@ export function useAthletePublicPeriod(targetUid: string, from: string, to: stri
       invalidate(); return;
     }
     const seq = generation.current;
-    const current = () => seq === generation.current && identity.current.services === services && auth.currentUser === user && user?.metadata?.lastSignInTime === requestSignedInAt && auth.app === app && identity.current.accessRevision === accessRevision;
+    const current = () => seq === generation.current && identity.current.services === services && auth.currentUser === user && auth.app === app && identity.current.accessRevision === accessRevision;
     if (previous.cursor && Date.now() >= previous.expiresAt) {
       session.current = { ...empty(), status: "restart" }; setState({ generation: seq, result: session.current }); return;
     }
@@ -92,10 +90,9 @@ export function useAthletePublicPeriod(targetUid: string, from: string, to: stri
   }, [services, auth, app, scope, targetUid, from, to, enabled, global, cacheKey, clear, invalidate, approvedViewer, accessRevision, reuseAuthorized]);
   useEffect(() => {
     let currentUser = auth.currentUser;
-    let currentSignedInAt = currentUser?.metadata?.lastSignInTime;
     const unsubscribe = onAuthStateChanged(auth, user => {
-      if (currentUser === user && currentSignedInAt === user?.metadata?.lastSignInTime) return;
-      currentUser = user; currentSignedInAt = user?.metadata?.lastSignInTime; clear(); void read();
+      if (currentUser === user) return;
+      currentUser = user; clear(); void read();
     });
     const focus = () => {
       if (document.visibilityState === "hidden" || busy.current) return;
@@ -121,7 +118,7 @@ export function useAthletePublicPeriod(targetUid: string, from: string, to: stri
       if (previousRead.current) session.current = previousRead.current;
       controller.current?.abort(); controller.current = null; previousRead.current = null; generation.current++; busy.current = false;
     };
-  }, [read, clear, invalidate, auth, sdkUser, signedInAt, enabled, reuseAuthorized, services, cacheKey]);
+  }, [read, clear, invalidate, auth, sdkUser, enabled, reuseAuthorized, services, cacheKey]);
   useEffect(() => {
     if (!state?.result.authorizedUntil) return;
     // 승인 창이 끝나도 보이는 목록은 지우지 않는다(띄워 두면 30초 뒤 목록이 사라졌다).

@@ -10,24 +10,22 @@ const PREVIEW_REUSE_MS = 5 * 60_000;
 export function useLinkedPublicActivity(activityId?: string) {
   const services = useFirebaseServices();
   const viewer = services.auth.currentUser;
-  const signedInAt = viewer?.metadata?.lastSignInTime;
   const [visible, setVisible] = useState(document.visibilityState !== 'hidden');
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<{id:string;services:typeof services;viewer:typeof viewer;signedInAt:typeof signedInAt;data:PublicActivityDetail;expired?:boolean}|null>(null);
+  const [state, setState] = useState<{id:string;services:typeof services;viewer:typeof viewer;data:PublicActivityDetail;expired?:boolean}|null>(null);
   useEffect(() => {
-    const currentViewer = () => services.auth.currentUser === viewer && viewer?.metadata?.lastSignInTime === signedInAt;
     let generation = 0;
     let alive = true;
     let needsRead = true;
     let verifiedAt: number | null = null;
     const load = () => {
-      if (!needsRead || !activityId || document.visibilityState === 'hidden' || !currentViewer()) return;
+      if (!needsRead || !activityId || document.visibilityState === 'hidden' || services.auth.currentUser !== viewer) return;
       needsRead = false;
       const request = ++generation;
       void createPublicActivityClient(services).load(activityId).then(data => {
-        if (alive && request === generation && currentViewer() && data.activity.id === activityId && data.content.activityId === activityId) {
+        if (alive && request === generation && services.auth.currentUser === viewer && data.activity.id === activityId && data.content.activityId === activityId) {
           verifiedAt = Date.now();
-          setState({id:activityId,services,viewer,signedInAt,data});
+          setState({id:activityId,services,viewer,data});
         }
       }).catch(() => { if (alive && request === generation) setState(null); });
     };
@@ -64,7 +62,7 @@ export function useLinkedPublicActivity(activityId?: string) {
       load();
     };
     const unsubscribe = onAuthStateChanged(services.auth, () => {
-      if (!currentViewer()) { ++generation; setState(null); setAttempt(value => value + 1); }
+      if (services.auth.currentUser !== viewer) { ++generation; setState(null); }
     });
     document.addEventListener('visibilitychange', visibility);
     if (!subscribed) {
@@ -78,8 +76,8 @@ export function useLinkedPublicActivity(activityId?: string) {
       window.removeEventListener('orider:activity-content-changed', changed);
       window.removeEventListener('orider:activity-safety-changed', changed);
     };
-  }, [activityId, services, viewer, signedInAt, attempt]);
-  const current = visible && state && state.id === activityId && state.services === services && state.viewer === viewer && state.signedInAt === signedInAt ? state : null;
+  }, [activityId, services, viewer, attempt]);
+  const current = visible && state && state.id === activityId && state.services === services && state.viewer === viewer ? state : null;
   return {
     detail: current && !current.expired ? current.data : null,
     expired: current?.expired === true,
