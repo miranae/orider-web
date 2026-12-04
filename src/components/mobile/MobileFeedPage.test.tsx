@@ -14,6 +14,7 @@ import { loadActivityDiscovery } from "../../services/activityDiscovery";
 import type { User } from "firebase/auth";
 import { AuthContextProvider } from "../../contexts/AuthContext";
 import { activityFeedSourceRevision } from "../../services/activityFeedContent";
+import * as activityFeedContent from "../../services/activityFeedContent";
 import { signInCancelledError } from "../../utils/signInCancelled";
 
 vi.mock("../../services/analytics", () => ({ track: vi.fn() }));
@@ -116,6 +117,36 @@ describe("MobileFeedPage", () => {
     expect(screen.queryByText("검색: 설레임")).not.toBeInTheDocument();
     await act(async () => { externalSearch.reset(); });
     expect(screen.queryByText("설레임 검색 결과")).not.toBeInTheDocument();
+  });
+
+  it("keeps already-read Home card comments through two searches and returns", async () => {
+    const read = vi.spyOn(activityFeedContent, "loadActivityFeedComments").mockResolvedValue([]);
+    const activities = [createMockActivity({ id: "match", description: "설레임 라이딩", commentCount: 2 }),
+      createMockActivity({ id: "base", description: "기본 피드 카드", commentCount: 1 })];
+    const viewer = { uid: "viewer", isAnonymous: false } as User;
+    setCollectionDocs("activities", []);
+    function Feed() {
+      externalSearch = useActivitySearch(new Set());
+      return <MobileFeedPage activities={activities} activitySearch={externalSearch} loading={false} hasMore={false}
+        loadingMore={false} onLoadMore={vi.fn()} feedScope="all" />;
+    }
+    try {
+      renderWithProviders(<AuthContextProvider value={{ user: viewer, profile: null, loading: false, profileLoading: false, signIn: vi.fn(), logout: vi.fn() }}>
+        <Feed />
+      </AuthContextProvider>);
+      const matching = screen.getByText("설레임 라이딩").closest("article");
+      const base = screen.getByText("기본 피드 카드").closest("article");
+      for (let cycle = 0; cycle < 2; cycle++) {
+        await searchFromMenu("설레임");
+        await waitFor(() => expect(matching).toBeVisible());
+        expect(base).not.toBeVisible();
+        expect(base).not.toHaveAttribute("data-scroll-anchor");
+        await act(async () => { externalSearch.reset(); });
+        expect(base).toBeVisible();
+        expect(screen.getByText("설레임 라이딩").closest("article")).toBe(matching);
+      }
+      expect(read.mock.calls.map(([, , activityId]) => activityId)).toEqual(["match", "base"]);
+    } finally { read.mockRestore(); }
   });
 
   it("shows the activity occurrence timestamp and its persisted device without a relative-age label", () => {
@@ -241,7 +272,7 @@ describe("MobileFeedPage", () => {
     await searchFromMenu("설레임");
 
     expect(await screen.findByText("설레임 첫 라이딩")).toBeInTheDocument();
-    expect(searchWhere).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({keyword:"설레임",scope:"all"}));
+    expect(searchWhere.mock.calls.map(([, request]) => request)).toContainEqual(expect.objectContaining({ keyword: "설레임", scope: "all" }));
     await act(async () => { externalSearch.reset(); });
     expect(screen.queryByText("설레임 첫 라이딩")).not.toBeInTheDocument();
   });
@@ -380,7 +411,7 @@ describe("MobileFeedPage", () => {
     await user.click(screen.getByRole("button", { name: "더 보기" }));
 
     expect(await screen.findByText("설레임 나중 러닝")).toBeInTheDocument();
-    expect(loadActivityDiscovery).toHaveBeenLastCalledWith(expect.anything(),expect.objectContaining({cursor:"20"}));
+    expect(vi.mocked(loadActivityDiscovery).mock.lastCall?.[1]).toEqual(expect.objectContaining({ cursor: "20" }));
   });
 
 

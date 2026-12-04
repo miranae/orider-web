@@ -27,19 +27,19 @@ export function activityMapWorldEndpoint(projectId: string | undefined, user: Us
 }
 
 /** denied: 월드는 붙었지만 이 리스너의 활동을 모두 거부했다 — 이미 받은 지도는 Firestore 로 권한을 다시 확인해야 한다. */
-type Listener = (ready: boolean, failed: boolean, denied?: boolean, changed?: boolean) => void;
+type Listener = (ready: boolean, failed: boolean, denied?: boolean, changed?: boolean, fullyAllowed?: boolean) => void;
 type Pool = ReturnType<typeof createPool>;
 const pools = new WeakMap<FirebaseServices, Map<User | null, Pool>>();
 
 export function subscribeActivityMapSignals(
-  services: FirebaseServices, user: User | null, endpoint: string, ids: string[], listener: Listener,
+  services: FirebaseServices, user: User | null, endpoint: string, ids: string[], listener: Listener, reportFullCoverage = false,
 ): () => void {
   if (!ids.length) return () => {};
   const accounts = pools.get(services) ?? new Map<User | null, Pool>();
   pools.set(services, accounts);
   const pool = accounts.get(user) ?? createPool(services, user, endpoint, () => accounts.delete(user));
   accounts.set(user, pool);
-  return pool.subscribe(ids, listener);
+  return pool.subscribe(ids, listener, reportFullCoverage);
 }
 
 type BatchUpdate = {
@@ -54,7 +54,7 @@ type BatchUpdate = {
 const MAX_BATCH_GROUPS = 12;
 
 function createPool(services: FirebaseServices, user: User | null, endpoint: string, onEmpty: () => void) {
-  const listeners = new Map<Listener, Set<string>>();
+  const listeners = new Map<Listener, { ids: Set<string>; reportFullCoverage: boolean }>();
   const batches = new Set<{
     ids: string[];
     connection: ReturnType<typeof createBatch>;
@@ -66,31 +66,34 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
   let unwatch: (() => void) | undefined;
 
   function admission(ids: Set<string>) {
-    let covered = false;
+    let covered = 0;
     for (const id of ids) {
       const batch = Array.from(batches).find(item => item.ids.includes(id));
       if (!batch?.update.ready && !batch?.update.blockedAll) return "pending";
-      if (!batch.update.blockedAll && !batch.update.deniedIds?.has(id)) covered = true;
+      if (!batch.update.blockedAll && !batch.update.deniedIds?.has(id)) covered++;
     }
-    return covered ? "allowed" : "denied";
+    return covered === ids.size ? "allowed" : covered > 0 ? "partial" : "denied";
+  }
+
+  function notifyAdmission(listener: Listener, ids: Set<string>, reportFullCoverage: boolean, changed?: boolean) {
+    const access = admission(ids);
+    if (access === "pending") return;
+    const admitted = access !== "denied";
+    if (reportFullCoverage) listener(admitted, false, admitted ? undefined : true, changed, access === "allowed");
+    else if (changed) listener(admitted, false, admitted ? undefined : true, true);
+    else if (admitted) listener(true, false);
+    else listener(false, false, true);
   }
 
   function publish(source: string[], update: BatchUpdate) {
     const affected = update.changedIds ?? source;
-    for (const [listener, ids] of listeners) {
+    for (const [listener, { ids, reportFullCoverage }] of listeners) {
       if (!affected.some(id => ids.has(id))) continue;
       if (update.failed) {
         listener(false, true);
         continue;
       }
-      const access = admission(ids);
-      if (access === "allowed") {
-        if (update.changed) listener(true, false, undefined, true);
-        else listener(true, false);
-      } else if (access === "denied") {
-        if (update.changed) listener(false, false, true, true);
-        else listener(false, false, true);
-      }
+      notifyAdmission(listener, ids, reportFullCoverage, update.changed);
     }
   }
 
@@ -98,7 +101,7 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
     if (scopeTimer !== undefined) return;
     scopeTimer = setTimeout(() => {
       scopeTimer = undefined;
-      const desired = new Set([...listeners.values()].flatMap(ids => [...ids]));
+      const desired = new Set([...listeners.values()].flatMap(({ ids }) => [...ids]));
       for (const batch of batches) {
         if (batch.ids.some(id => desired.has(id))) continue;
         batch.connection.stop();
@@ -131,16 +134,14 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
   }
 
   return {
-    subscribe(ids: string[], listener: Listener) {
+    subscribe(ids: string[], listener: Listener, reportFullCoverage: boolean) {
       const targets = new Set(ids);
-      listeners.set(listener, targets);
+      listeners.set(listener, { ids: targets, reportFullCoverage });
       unwatch ??= watchWorldReadiness(endpoint, ready => {
         available = ready;
         for (const batch of batches) batch.connection.setAvailable(ready);
       }, report);
-      const access = admission(targets);
-      if (access === "allowed") listener(true, false);
-      else if (access === "denied") listener(false, false, true);
+      notifyAdmission(listener, targets, reportFullCoverage);
       scheduleScope();
       return () => {
         listeners.delete(listener);

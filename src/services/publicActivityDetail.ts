@@ -71,7 +71,9 @@ export function createPublicActivityClient(services: FirebaseServices, options: 
     }
     const result = await httpsCallable<object, T>(functions, name, { timeout: timeoutMs })(payload);
     assertAccount();
-    if (["editActivityComment", "deleteActivityComment", "setActivityCommentHidden"].includes(name) && "activityId" in payload && typeof payload.activityId === "string") announceActivityContentChange(payload.activityId);
+    if (["editActivityComment", "deleteActivityComment", "setActivityCommentHidden"].includes(name) && "activityId" in payload && typeof payload.activityId === "string") {
+      announceActivityContentChange(payload.activityId, name === "setActivityCommentHidden" ? undefined : { commentsOnly: true });
+    }
     if (expired) throw new Error("activity_request_timeout");
     return result.data;
     };

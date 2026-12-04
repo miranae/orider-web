@@ -61,6 +61,7 @@ interface MobileFeedPageProps {
   loadingMore: boolean;
   onLoadMore: () => void;
   activitySearch?: ReturnType<typeof useActivitySearch>;
+  feedNavigationKey?: string;
   showYearRecapBanner?: boolean;
   currentUserId?: string | null;
   friendIds?: string[];
@@ -173,8 +174,8 @@ function ActivityMemo({ memo, memoTruncated = false, activityId, generated = fal
 }
 
 /** 시안과 일치하는 컴팩트 모바일 활동 카드 */
-export function CompactActivityCard({ activity: rawActivity, priority = false, authorNickname }: {
-  activity: Activity; priority?: boolean; authorNickname?: string | null;
+export function CompactActivityCard({ activity: rawActivity, priority = false, hidden = false, authorNickname }: {
+  activity: Activity; priority?: boolean; hidden?: boolean; authorNickname?: string | null;
 }) {
   const activity = withActivityPresentation(rawActivity);
   const { t, i18n } = useTranslation("dashboard");
@@ -285,7 +286,7 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, a
   });
 
   return (
-    <article ref={cardRef} data-scroll-anchor={activity.id} data-testid="H1-2-1" className="mobile-feed-card">
+    <article ref={cardRef} hidden={hidden} data-scroll-anchor={hidden ? undefined : activity.id} data-testid="H1-2-1" className="mobile-feed-card">
       <Link
         to={`/activity/${activity.id}`}
         aria-label={activity.description || t("mobileFeed.defaultActivity")}
@@ -394,6 +395,7 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, a
 export default function MobileFeedPage({
   activities, loading, error = false, unavailableMessage, onRetry, hasMore, loadingMore, onLoadMore, showYearRecapBanner = false, currentUserId = null, friendIds = [], subscriptionIds = [],
   activitySearch,
+  feedNavigationKey,
   feedScope,
   sportFilter: controlledSportFilter,
   datePreset: controlledDatePreset,
@@ -407,10 +409,18 @@ export default function MobileFeedPage({
   const sportFilter = controlledSportFilter ?? "all";
   const datePreset = controlledDatePreset ?? "all";
   const location = useLocation();
-  const renderKey = `${feedSessionKey(user)}:render:${location.key}:${location.search}:${activitySearch?.searchedKeyword ?? ""}:${sportFilter}:${datePreset}:${feedScope}`;
-  const [renderLimit, setRenderLimit] = useState(() => readFeedDepth(renderKey, MOBILE_FEED_RENDER_INITIAL));
-  useEffect(() => { setRenderLimit(readFeedDepth(renderKey, MOBILE_FEED_RENDER_INITIAL)); }, [renderKey]);
-  const extendRenderLimit = () => setRenderLimit(value => { const next = value + MOBILE_FEED_RENDER_STEP; saveFeedDepth(renderKey, next); return next; });
+  const routeKey = `${location.key}:${location.search}`;
+  const depthScope = `${feedSessionKey(user)}:render`;
+  const filterScope = `${sportFilter}:${datePreset}:${feedScope}`;
+  const baseRenderKey = `${depthScope}:${feedNavigationKey ?? routeKey}::${filterScope}`;
+  const renderKey = searchActive ? `${depthScope}:${routeKey}:${activitySearch!.searchedKeyword}:${filterScope}` : baseRenderKey;
+  const [depth, setDepth] = useState<{ key: string; limit: number }>();
+  const renderLimit = depth?.key === renderKey ? depth.limit : readFeedDepth(renderKey, MOBILE_FEED_RENDER_INITIAL);
+  const extendRenderLimit = () => {
+    const limit = renderLimit + MOBILE_FEED_RENDER_STEP;
+    saveFeedDepth(renderKey, limit);
+    setDepth({ key: renderKey, limit });
+  };
   const subscriptionIdSet = useMemo(() => new Set(subscriptionIds), [subscriptionIds]);
   const friendIdSet = useMemo(() => new Set(friendIds), [friendIds]);
   const signedIn = !!user && !user.isAnonymous;
@@ -426,27 +436,39 @@ export default function MobileFeedPage({
     }
     return [...merged.values()].sort(compareActivityFeedOrder);
   })() : activities;
-  const visibleActivities = sourceActivities.filter((a) => !isTrivialActivity(a));
-  const filteredBySport = sportFilter === "all" ? visibleActivities : visibleActivities.filter(a => getDiscipline(a.type) === sportFilter);
-  const filteredByScope = filteredBySport.filter((a) => {
-    if (effectiveFeedScope === "following") return a.userId === currentUserId || subscriptionIdSet.has(a.userId);
-    if (effectiveFeedScope === "friends") return a.userId === currentUserId || friendIdSet.has(a.userId);
-    if (effectiveFeedScope === "self") return currentUserId != null && a.userId === currentUserId;
-    return true;
-  });
   const cutoff = datePreset === "all"
     ? 0
     : datePreset === "year"
       ? seoulYearStartMs(Date.now())
       : Date.now() - (datePreset === "7d" ? 7 : datePreset === "30d" ? 30 : 90) * 86400000;
-  const filteredByDate = cutoff > 0 ? filteredByScope.filter((a) => a.startTime >= cutoff) : filteredByScope;
+  const matchesFeed = (activity: Activity) => {
+    if (isTrivialActivity(activity) || sportFilter !== "all" && getDiscipline(activity.type) !== sportFilter || cutoff > 0 && !(activity.startTime >= cutoff)) return false;
+    if (effectiveFeedScope === "following") return activity.userId === currentUserId || subscriptionIdSet.has(activity.userId);
+    if (effectiveFeedScope === "friends") return activity.userId === currentUserId || friendIdSet.has(activity.userId);
+    if (effectiveFeedScope === "self") return currentUserId != null && activity.userId === currentUserId;
+    return true;
+  };
   // 종목·기간은 서버가 쿼리로 거른다. 위 판정은 이전 서버로 내려간 경우의 안전망이라 결과가 같다.
   // 빈 결과의 문구: 이미 받은 활동이 걸러졌거나, 필터 없이 활동이 있거나 있는지 모르면 "조건에 맞는 활동 없음".
   const feedFiltersActive = sportFilter !== "all" || datePreset !== "all";
   const showNoMatches = activities.length > 0 || feedFiltersActive && hasUnfilteredActivity !== false;
-  const filteredActivities = filteredByDate;
+  const filteredActivities = sourceActivities.filter(matchesFeed);
   const moreCandidates = !searchActive && effectiveFeedScope === "following" && hasMore;
   const renderedActivities = filteredActivities.slice(0, renderLimit);
+  const cardsLoading = searchActive ? activitySearch!.loading : loading;
+  const visibleCards = cardsLoading ? [] : renderedActivities;
+  const retainedBase = useRef<{ key: string; ids: Set<string> } | null>(null);
+  useEffect(() => {
+    if (!searchActive) retainedBase.current = { key: baseRenderKey, ids: new Set(visibleCards.map(activity => activity.id)) };
+  }, [baseRenderKey, searchActive, visibleCards]);
+  const visibleIds = new Set(visibleCards.map(activity => activity.id));
+  // Keep previously mounted base cards on the same keyed list while searching.
+  // A card that also matches the search keeps its comment and photo state.
+  const retained = searchActive && retainedBase.current?.key === baseRenderKey ? retainedBase.current.ids : null;
+  const hiddenBase = retained ? activities.filter(activity => retained.has(activity.id) && !visibleIds.has(activity.id) && matchesFeed(activity)) : [];
+  const cards = [...visibleCards, ...hiddenBase].map((activity, index) => <CompactActivityCard key={`activity:${activity.id}`} activity={activity}
+    hidden={index >= visibleCards.length} priority={index < Math.min(2, visibleCards.length)} />);
+  const firstCardCount = visibleCards.length ? 1 : 0;
   const retryMeasurement = useJourneyReadiness("feed_first_content", "web_home_feed", "feed_initial", true,
     renderKey, user, authLoading || (searchActive ? activitySearch!.loading : loading) ? null
       : (searchActive ? activitySearch!.error : error) ? "error" : filteredActivities.length ? "success" : "empty");
@@ -517,9 +539,7 @@ export default function MobileFeedPage({
         </div>
       )}
       <div>
-        {!(searchActive ? activitySearch!.loading : loading) && renderedActivities[0] && <CompactActivityCard key={renderedActivities[0].id} activity={renderedActivities[0]} priority />}
-        <div hidden={searchActive ? activitySearch!.loading : loading}>{supportingCards}</div>
-        {!(searchActive ? activitySearch!.loading : loading) && renderedActivities.slice(1).map((activity, index) => <CompactActivityCard key={activity.id} activity={activity} priority={index < 1} />)}
+        {[...cards.slice(0, firstCardCount), <div key="supporting" hidden={cardsLoading}>{supportingCards}</div>, ...cards.slice(firstCardCount)]}
       </div>
 
       {!(searchActive ? activitySearch!.loading || activitySearch!.error : loading || error) && (hasHiddenLocalItems || (searchActive ? activitySearch!.hasMoreServerResults : hasMore)) && (

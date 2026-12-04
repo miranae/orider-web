@@ -69,7 +69,7 @@ it("does not publish hide success after the account changes during submission", 
 it("invalidates comment metadata for the activity without sharing comment identity", async () => {
   const handler = vi.fn(); window.addEventListener("orider:activity-content-changed", handler);
   await createPublicActivityClient(services("viewer")).deleteComment("a", "private-comment-id");
-  expect(handler).toHaveBeenCalledOnce(); expect(handler.mock.calls[0][0].detail).toEqual({ activityId: "a", membershipMayChange: false });
+  expect(handler).toHaveBeenCalledOnce(); expect(handler.mock.calls[0][0].detail).toEqual({ activityId: "a", membershipMayChange: false, commentsOnly: true });
   window.removeEventListener("orider:activity-content-changed", handler);
 });
 

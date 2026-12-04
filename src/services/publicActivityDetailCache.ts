@@ -2,11 +2,14 @@ import { doc, onSnapshot } from "firebase/firestore";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { activityMapWorldEndpoint, subscribeActivityMapSignals } from "../features/ride-world/activityMapSignalPool";
 import type { ActivityStreams } from "@shared/types";
-import type { PublicActivityDetail } from "./publicActivityDetail";
+import type { ActivityOverviewResponse } from "@shared/types/activity-overview";
+import type { PublicActivityDetail, PublicCommentsPage } from "./publicActivityDetail";
 
 export const PUBLIC_ACCESS_VERIFIED_TTL_MS = 5 * 60_000;
 const MAX_CACHED_DETAILS = 8;
 const MAX_CACHED_STREAMS = 2;
+const MAX_CACHED_COMMENT_PAGES = 8;
+const COMMENT_PAGE_TTL_MS = 30_000;
 const SIGNAL_BASELINE_WAIT_MS = 250;
 
 type Viewer = FirebaseServices["auth"]["currentUser"];
@@ -14,13 +17,17 @@ export type PublicActivityReceipt = { detail: PublicActivityDetail; verifiedAt: 
 type DetailSubreads = {
   streams: ActivityStreams;
   photos: { photos: NonNullable<PublicActivityDetail["content"]["photos"]>; truncated: boolean };
+  "overview:ko": ActivityOverviewResponse;
+  "overview:en": ActivityOverviewResponse;
 };
 type Subread<T> = { pending: Promise<T> } | { result: T };
+type CommentPage = { pending: Promise<PublicCommentsPage> } | { result: PublicCommentsPage; loadedAt: number };
 type Entry = {
   version: number;
   revokedAt?: number;
   receipt?: PublicActivityReceipt;
   subreads?: Map<keyof DetailSubreads, Subread<DetailSubreads[keyof DetailSubreads]>>;
+  commentPages?: Map<string | null, CommentPage>;
   reusableReceipt: boolean;
   pending?: { version: number; promise: Promise<PublicActivityReceipt> };
   listeners: Set<() => void>;
@@ -87,6 +94,7 @@ function invalidate(entry: Entry, notify = true) {
   entry.version++;
   entry.receipt = undefined;
   entry.subreads = undefined;
+  entry.commentPages = undefined;
   if (notify) for (const listener of entry.listeners) listener();
 }
 export function forgetPublicActivityDetail(services: FirebaseServices, id: string, revoked = false) {
@@ -143,13 +151,20 @@ function watchSignals(scope: Scope, id: string, entry: Entry) {
       entry.worldGap = true;
       entry.receipt = undefined;
       entry.subreads = undefined;
+      entry.commentPages = undefined;
     }
   }) : undefined;
   const changed = (event: Event) => {
     if (!isCurrent(scope)) return;
-    const detail = (event as CustomEvent<{ activityId?: string; uid?: string | null }>).detail;
-    if (detail?.uid && detail.uid !== viewer?.uid) return;
-    if (!detail?.activityId || detail.activityId === id) invalidate(entry);
+    const detail = (event as CustomEvent<{ activityId?: string; uid?: string | null; commentsOnly?: boolean }>).detail;
+    if ((detail?.uid && detail.uid !== viewer?.uid) || (detail?.activityId && detail.activityId !== id)) return;
+    if (event.type === "orider:activity-content-changed" && detail?.activityId === id && detail.commentsOnly === true) {
+      // A confirmed edit/delete changes the thread and preview, but its activity ACL is still valid.
+      entry.commentPages = undefined;
+      entry.reusableReceipt = false;
+      return;
+    }
+    invalidate(entry);
   };
   window.addEventListener("orider:activity-content-changed", changed);
   window.addEventListener("orider:activity-safety-changed", changed);
@@ -198,12 +213,14 @@ export function subscribePublicActivityDetailChanges(services: FirebaseServices,
 function remember(scope: Scope, id: string, entry: Entry, receipt: PublicActivityReceipt, reusable: boolean) {
   entry.receipt = receipt;
   entry.subreads = undefined;
+  entry.commentPages = undefined;
   receiptOwners.set(receipt, { scope, entry, version: entry.version });
   entry.reusableReceipt = reusable;
   clearTimeout(entry.timeout);
   entry.timeout = setTimeout(() => {
     entry.receipt = undefined;
     entry.subreads = undefined;
+    entry.commentPages = undefined;
     if (!entry.listeners.size && !entry.pending) remove(scope, id, entry);
   }, Math.max(0, receipt.verifiedAt + PUBLIC_ACCESS_VERIFIED_TTL_MS - Date.now()));
 }
@@ -218,6 +235,74 @@ function owningEntry(services: FirebaseServices, receipt: PublicActivityReceipt)
   const { entry, version } = owner;
   return entry.version === version && owner.scope.entries.get(receipt.detail.activity.id) === entry
     && (entry.receipt === receipt || (!entry.receipt && !entry.worldGap)) ? entry : null;
+}
+
+export function isPublicActivityReceiptCurrent(services: FirebaseServices, receipt: PublicActivityReceipt) {
+  return owningEntry(services, receipt) !== null;
+}
+
+function isFreshCommentPage(page: CommentPage): page is Extract<CommentPage, { result: PublicCommentsPage }> {
+  if (!("result" in page)) return false;
+  const age = Date.now() - page.loadedAt;
+  return age >= 0 && age < COMMENT_PAGE_TTL_MS;
+}
+
+export function getCachedPublicActivityComments(services: FirebaseServices, receipt: PublicActivityReceipt | null | undefined) {
+  if (!receipt || !isFresh(receipt)) return undefined;
+  const pages = owningEntry(services, receipt)?.commentPages;
+  const comments = new Map<string, PublicCommentsPage["comments"][number]>();
+  let nextCursor: string | null = null;
+  let count = 0;
+  while (pages && count < MAX_CACHED_COMMENT_PAGES) {
+    const page = pages.get(nextCursor);
+    if (!page || !isFreshCommentPage(page)) break;
+    for (const comment of page.result.comments) comments.set(comment.id, comment);
+    count++;
+    nextCursor = page.result.nextCursor;
+    if (nextCursor === null) break;
+  }
+  return count ? { comments: [...comments.values()], nextCursor } : undefined;
+}
+
+export function clearPublicActivityCommentPages(services: FirebaseServices, receipt: PublicActivityReceipt | null | undefined, staleCursor = false) {
+  const entry = receipt && owningEntry(services, receipt);
+  if (!entry) return;
+  const first = entry.commentPages?.get(null);
+  // Another reader may already have started rebuilding the same stale chain.
+  if (!staleCursor || (first && "result" in first)) entry.commentPages = undefined;
+}
+
+export async function readPublicActivityCommentPage(
+  services: FirebaseServices, receipt: PublicActivityReceipt | null | undefined, cursor: string | null,
+  load: () => Promise<PublicCommentsPage>, reusable = true,
+): Promise<PublicCommentsPage> {
+  if (!receipt) return load();
+  const entry = owningEntry(services, receipt);
+  if (!entry) throw new PublicActivitySubreadSuperseded();
+  const pages = reusable && isFresh(receipt) ? (entry.commentPages ??= new Map()) : undefined;
+  const cached = pages?.get(cursor);
+  if (cached && "pending" in cached) return cached.pending;
+  if (cached && isFreshCommentPage(cached)) return cached.result;
+  if (cached) pages?.delete(cursor);
+  // Preserve the first consecutive pages if the reader has opened a long thread.
+  const store = !!pages && pages.size < MAX_CACHED_COMMENT_PAGES;
+  const verify = () => {
+    if (owningEntry(services, receipt) !== entry || (pages && entry.commentPages !== pages && isFresh(receipt))) {
+      throw new PublicActivitySubreadSuperseded();
+    }
+  };
+  const pending = load().then(result => {
+    verify();
+    if (store && isFresh(receipt)) pages?.set(cursor, { result, loadedAt: Date.now() });
+    return result;
+  }).catch(error => {
+    const current = pages?.get(cursor);
+    if (current && "pending" in current && current.pending === pending) pages?.delete(cursor);
+    verify();
+    throw error;
+  });
+  if (store) pages?.set(cursor, { pending });
+  return pending;
 }
 
 export function getCachedPublicActivitySubread<K extends keyof DetailSubreads>(
