@@ -28,6 +28,7 @@
     "confirmDelete": "Confirm deletion",
     "accessDenied": "This activity is unavailable. It may have been deleted or its visibility or access may have changed.",
     "route": "Ride route",
+    "accessCheckNeeded": "Check access again to view this activity.",
     "mapLoading": "Loading route.",
     "routePreview": "Public route preview. Raw GPS streams are not displayed.",
     "photoPreview": "Showing a preview of photos.",

@@ -22,6 +22,7 @@ export function useAthletePublicPeriod(targetUid: string, from: string, to: stri
   const identity = useRef({ scope, services, sdkUser, app, accessRevision });
   const session = useRef<Result>(empty()), controller = useRef<AbortController | null>(null);
   const [state, setState] = useState<{ generation: number; result: Result }>();
+  const [visible, setVisible] = useState(() => document.visibilityState !== "hidden");
   if (identity.current.scope !== scope || identity.current.services !== services || identity.current.sdkUser !== sdkUser || identity.current.app !== app || identity.current.accessRevision !== accessRevision) {
     controller.current?.abort(); identity.current = { scope, services, sdkUser, app, accessRevision }; generation.current++; busy.current = false; session.current = empty();
   }
@@ -29,6 +30,10 @@ export function useAthletePublicPeriod(targetUid: string, from: string, to: stri
     controller.current?.abort(); controller.current = null; generation.current++; busy.current = false; session.current = empty();
     setState({ generation: generation.current, result: session.current });
   }, []);
+  const invalidate = useCallback(() => {
+    clear(); session.current = { ...empty(), status: "stale" };
+    setState({ generation: generation.current, result: session.current });
+  }, [clear]);
   const read = useCallback(async (fresh = false) => {
     if (!enabled || (!fresh && busy.current) || document.visibilityState === "hidden") return;
     const user = auth.currentUser;
@@ -38,7 +43,7 @@ export function useAthletePublicPeriod(targetUid: string, from: string, to: stri
     if (fresh) clear();
     const previous = session.current;
     if (previous.authorizedUntil && Date.now() >= previous.authorizedUntil) {
-      clear(); session.current = { ...empty(), status: "stale" }; setState({ generation: generation.current, result: session.current }); return;
+      invalidate(); return;
     }
     const seq = generation.current;
     const current = () => seq === generation.current && identity.current.services === services && auth.currentUser === user && auth.app === app && identity.current.accessRevision === accessRevision;
@@ -74,7 +79,7 @@ export function useAthletePublicPeriod(targetUid: string, from: string, to: stri
       clearTimeout(deadline);
       if (current()) { busy.current = false; setState({ generation: seq, result: session.current }); }
     }
-  }, [services, auth, app, scope, targetUid, from, to, enabled, global, clear, approvedViewer, accessRevision]);
+  }, [services, auth, app, scope, targetUid, from, to, enabled, global, clear, invalidate, approvedViewer, accessRevision]);
   useEffect(() => {
     clear(); void read();
     let currentUser = auth.currentUser;
@@ -82,23 +87,28 @@ export function useAthletePublicPeriod(targetUid: string, from: string, to: stri
       if (currentUser === user) return;
       currentUser = user; clear(); void read();
     });
-    const visibility = () => { clear(); if (document.visibilityState !== "hidden") void read(); };
-    const focus = () => { if (!busy.current && document.visibilityState !== "hidden") void read(true); };
+    const focus = () => {
+      if (document.visibilityState === "hidden" || busy.current) return;
+      const result = session.current;
+      if (result.authorizedUntil && Date.now() >= result.authorizedUntil) invalidate();
+      else if (!result.authorizedUntil && result.status === "loading") void read();
+    };
+    const visibility = () => {
+      const foreground = document.visibilityState !== "hidden";
+      setVisible(foreground);
+      if (foreground) focus();
+    };
     document.addEventListener("visibilitychange", visibility); window.addEventListener("focus", focus);
     return () => { unsubscribe(); document.removeEventListener("visibilitychange", visibility); window.removeEventListener("focus", focus); clear(); };
-  }, [read, clear, auth, sdkUser]);
+  }, [read, clear, invalidate, auth, sdkUser]);
   useEffect(() => {
     if (!state?.result.authorizedUntil) return;
-    const invalidate = () => {
-      clear(); session.current = { ...empty(), status: "stale" };
-      setState({ generation: generation.current, result: session.current });
-    };
     // 승인 창이 끝나도 보이는 목록은 지우지 않는다(띄워 두면 30초 뒤 목록이 사라졌다).
-    // 이어 받기 중인 요청만 무효화하고, 다음 조작(더 보기·탭 복귀)에서 read() 가 처음부터 다시 받는다.
+    // 이어 받기 중인 요청은 무효화하고, 다음 사용자 조작에서 새 승인을 받도록 한다.
     const expire = () => { if (busy.current) invalidate(); };
     const timer = window.setTimeout(expire, Math.max(0, state.result.authorizedUntil - Date.now()));
     window.addEventListener("orider:activity-content-changed", invalidate);
     return () => { window.clearTimeout(timer); window.removeEventListener("orider:activity-content-changed", invalidate); };
-  }, [state, clear]);
-  return { ...(state?.generation === generation.current ? state.result : empty()), generation: generation.current, valid: global || !!publicPeriodBounds(from, to), more: () => read(), refresh: () => read(true) };
+  }, [state, invalidate]);
+  return { ...(visible && state?.generation === generation.current ? state.result : empty()), generation: generation.current, valid: global || !!publicPeriodBounds(from, to), more: () => read(), refresh: () => read(true) };
 }

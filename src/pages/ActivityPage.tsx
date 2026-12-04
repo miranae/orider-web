@@ -21,6 +21,7 @@ import { loadActivityDiscovery } from "../services/activityDiscovery";
 import RouteInventoryReturn from "../features/activity/detail/RouteInventoryReturn";
 import { announceActivityContentChange } from "../services/activityContentChanged";
 import { uploadNativeActivityPhoto } from "../services/nativeActivityPhoto";
+import { expireCachedNativeActivityPhotos, revokeCachedNativeActivityPhoto } from "../services/nativeActivityPhotoCache";
 import { hiddenProviderPhotoIds, stravaOverviewPhotoTotal, withoutHiddenProviderPhotos, withoutHiddenStreamPhotos } from "../features/activity/detail/providerPhotoVisibility";
 import { useProviderPhotoHiding } from "../features/activity/detail/useProviderPhotoHiding";
 import { NativeActivityMemoEditorView, useNativeMemoEditor } from "../components/activity/NativeActivityMemoEditor";
@@ -566,6 +567,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     if (!(await dialog.confirm(t("page.deleteConfirm"), { destructive: true }))) return;
     const deletedAt = Date.now();
     await updateDoc(doc(firestore, "activities", activityId), { deletedAt });
+    revokeCachedNativeActivityPhoto(photoServices, activityId);
     announceActivityContentChange(activityId);
     setActivity({ ...activity, deletedAt } as Activity);
     showToast(t("page.deleteToast"), "info");
@@ -574,6 +576,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   const handleRestoreActivity = async () => {
     if (!activityId || !user || !isActivityOwner) return;
     await updateDoc(doc(firestore, "activities", activityId), { deletedAt: null });
+    expireCachedNativeActivityPhotos(photoServices, activityId);
     announceActivityContentChange(activityId);
     setActivity({ ...activity, deletedAt: null } as Activity);
     showToast(t("page.restoreToast"));
@@ -584,6 +587,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     setActivity({ ...activity, visibility });
     try {
       await updateDoc(doc(firestore, "activities", activity.id), { visibility });
+      expireCachedNativeActivityPhotos(photoServices, activity.id);
       announceActivityContentChange(activity.id);
       showToast(tCommon("activityVisibility.applied", { name: tCommon(activityVisibilityKeys(visibility).name) }));
     } catch (err) {
@@ -660,6 +664,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     if (!activityId) return;
     if (!(await dialog.confirm(t("page.photoToast.deleteConfirm"), { destructive: true }))) return;
     await updateDoc(doc(firestore, "activity_photos", activityId, "photos", photo.id), { deletedAt: Date.now() });
+    revokeCachedNativeActivityPhoto(photoServices, activityId, photo.id);
     showToast(t("page.photoToast.deleted"));
   };
   // Strava 사진 숨기기·다시 보이기(주인). Strava 원본은 건드리지 않는다.

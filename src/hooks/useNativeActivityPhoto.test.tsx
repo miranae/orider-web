@@ -2,6 +2,7 @@ import { logClientError } from "../services/errorLogger";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PHOTO_REVALIDATE_AFTER_MS, useNativeActivityPhoto } from "./useNativeActivityPhoto";
+import { revokeCachedNativeActivityPhoto } from "../services/nativeActivityPhotoCache";
 const mocks = vi.hoisted(() => ({ uid: "owner", services: { auth: { currentUser: { uid: "owner" } } }, load: vi.fn(), authorize: vi.fn(), create: vi.fn(), revoke: vi.fn() }));
 vi.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ user: { uid: mocks.uid } }) }));
 vi.mock("../contexts/FirebaseServicesContext", () => ({ useFirebaseServices: () => mocks.services }));
@@ -16,37 +17,77 @@ beforeEach(() => {
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-it("defers offscreen requests and revokes its bytes on unmount", async () => {
-  const r = renderHook(enabled => useNativeActivityPhoto(photo, enabled), { initialProps: false });
+it("defers the first read and shares the settled photo with viewport re-entry and a modal", async () => {
+  const tile = renderHook(enabled => useNativeActivityPhoto(photo, enabled), { initialProps: false });
   expect(mocks.load).not.toHaveBeenCalled();
-  r.rerender(true); await waitFor(() => expect(r.result.current.url).toBe("blob:local-1"));
-  r.unmount(); expect(mocks.revoke).toHaveBeenCalledWith("blob:local-1");
+  tile.rerender(true);
+  await waitFor(() => expect(tile.result.current.url).toBe("blob:local-1"));
+  tile.rerender(false);
+  expect(tile.result.current.url).toBe("blob:local-1");
+  tile.rerender(true);
+  const modal = renderHook(() => useNativeActivityPhoto(photo));
+  expect(modal.result.current.url).toBe("blob:local-1");
+  modal.unmount();
+  tile.unmount();
+  const revisit = renderHook(() => useNativeActivityPhoto(photo));
+  expect(revisit.result.current.url).toBe("blob:local-1");
+  expect(mocks.load).toHaveBeenCalledTimes(1);
+  expect(mocks.authorize).not.toHaveBeenCalled();
+  expect(mocks.revoke).not.toHaveBeenCalled();
 });
-it.each(["account", "services", "photo"])("ignores stale bytes through %s A-B-A changes", async field => {
-  let old!: (blob: Blob) => void;
-  mocks.load.mockReturnValueOnce(new Promise<Blob>(resolve => { old = resolve; }));
-  const initialServices = mocks.services;
-  const r = renderHook(value => useNativeActivityPhoto(value), { initialProps: photo });
-  if (field === "account") mocks.uid = "other";
+
+it("discards a response from an earlier account even after switching back", async () => {
+  let previous!: (blob: Blob) => void;
+  mocks.load.mockReturnValueOnce(new Promise<Blob>(resolve => { previous = resolve; }));
+  const view = renderHook(() => useNativeActivityPhoto(photo));
+  mocks.uid = "other";
+  view.rerender();
+  mocks.uid = "owner";
+  view.rerender();
+  await waitFor(() => expect(view.result.current.url).toBe("blob:local-1"));
+  await act(async () => previous(new Blob(["old"])));
+  expect(view.result.current.url).toBe("blob:local-1");
+  expect(mocks.create).toHaveBeenCalledTimes(1);
+});
+
+it.each(["services", "photo"])("does not display a response from another %s scope", async field => {
+  let previous!: (blob: Blob) => void;
+  mocks.load.mockReturnValueOnce(new Promise<Blob>(resolve => { previous = resolve; }));
+  const view = renderHook(value => useNativeActivityPhoto(value), { initialProps: photo });
   if (field === "services") mocks.services = { auth: { currentUser: { uid: mocks.uid } } };
-  r.rerender(field === "photo" ? { ...photo, photoId: "other" } : photo);
-  mocks.uid = "owner"; mocks.services = initialServices; r.rerender(photo);
-  await waitFor(() => expect(r.result.current.url).not.toBeNull());
-  const url = r.result.current.url;
-  await act(async () => old(new Blob(["old"])));
-  expect(r.result.current.url).toBe(url); expect(mocks.create).toHaveBeenCalledTimes(1);
+  view.rerender(field === "photo" ? { ...photo, photoId: "other" } : photo);
+  await waitFor(() => expect(view.result.current.url).toBe("blob:local-1"));
+  await act(async () => previous(new Blob(["old"])));
+  expect(view.result.current.url).toBe("blob:local-1");
 });
-it("clears bytes when backgrounded and rechecks authorization on return, preserving failures and retry", async () => {
-  const r = renderHook(() => useNativeActivityPhoto(photo));
-  await waitFor(() => expect(r.result.current.url).toBe("blob:local-1"));
-  vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+
+function visibility(state: DocumentVisibilityState) {
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
   act(() => document.dispatchEvent(new Event("visibilitychange")));
-  expect(r.result.current.url).toBeNull(); expect(mocks.revoke).toHaveBeenCalledWith("blob:local-1");
-  mocks.load.mockRejectedValueOnce(new Error("denied"));
-  vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
-  act(() => document.dispatchEvent(new Event("visibilitychange")));
-  await waitFor(() => expect(r.result.current.error).toBeTruthy()); expect(r.result.current.url).toBeNull();
-  act(() => r.result.current.retry()); await waitFor(() => expect(r.result.current.url).toBe("blob:local-2"));
+}
+
+it("masks and restores a recently authorized photo on tab changes without a new request", async () => {
+  const view = renderHook(() => useNativeActivityPhoto(photo));
+  await waitFor(() => expect(view.result.current.url).toBe("blob:local-1"));
+  visibility("hidden");
+  expect(view.result.current.url).toBeNull();
+  visibility("visible");
+  expect(view.result.current.url).toBe("blob:local-1");
+  expect(mocks.load).toHaveBeenCalledTimes(1);
+  expect(mocks.authorize).not.toHaveBeenCalled();
+  expect(mocks.revoke).not.toHaveBeenCalled();
+});
+
+it("drops known revoked access across the tile and modal without loading again", async () => {
+  const tile = renderHook(() => useNativeActivityPhoto(photo));
+  const modal = renderHook(() => useNativeActivityPhoto(photo));
+  await waitFor(() => expect(modal.result.current.url).toBe("blob:local-1"));
+  act(() => revokeCachedNativeActivityPhoto(mocks.services as Parameters<typeof revokeCachedNativeActivityPhoto>[0], photo.activityId));
+  expect(tile.result.current.url).toBeNull();
+  expect(modal.result.current.url).toBeNull();
+  expect(modal.result.current.error).toEqual({ code: "functions/permission-denied" });
+  expect(mocks.revoke).toHaveBeenCalledExactlyOnceWith("blob:local-1");
+  expect(mocks.load).toHaveBeenCalledTimes(1);
 });
 
 it("reports a native photo retry that fails before the image is available", async () => {
@@ -83,20 +124,38 @@ it("does not poll authorization while the photo stays on screen", async () => {
     expect(r.result.current.url).toBe("blob:local-1");
   } finally { vi.useRealTimers(); }
 });
-it.each(["permission-denied", "unavailable", "functions/not-found"])("rechecks only on aged focus and records only real errors: %s", async code => {
+it("requires an explicit retry for expired authorization and renews without fetching the bytes", async () => {
   const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
-  const r = renderHook(() => useNativeActivityPhoto(photo));
-  await waitFor(() => expect(r.result.current.url).toBe("blob:local-1"));
+  const view = renderHook(enabled => useNativeActivityPhoto(photo, enabled), { initialProps: true });
+  await waitFor(() => expect(view.result.current.url).toBe("blob:local-1"));
+  now.mockReturnValue(1_000_000 + PHOTO_REVALIDATE_AFTER_MS);
   await act(async () => { window.dispatchEvent(new Event("focus")); });
   expect(mocks.authorize).not.toHaveBeenCalled();
-  now.mockReturnValue(1_000_000 + PHOTO_REVALIDATE_AFTER_MS);
-  const error = Object.assign(new Error("private"), { code });
-  mocks.authorize.mockRejectedValueOnce(error);
-  await act(async () => { window.dispatchEvent(new Event("focus")); });
+
+  visibility("hidden");
+  visibility("visible");
+  view.rerender(false);
+  view.rerender(true);
+  expect(view.result.current.url).toBeNull();
+  expect(mocks.authorize).not.toHaveBeenCalled();
+  act(() => view.result.current.retry());
+  await waitFor(() => expect(view.result.current.url).toBe("blob:local-1"));
   expect(mocks.authorize).toHaveBeenCalledTimes(1);
-  await waitFor(() => expect(r.result.current.url).toBeNull());
-  expect(mocks.revoke).toHaveBeenCalledWith("blob:local-1");
   expect(mocks.load).toHaveBeenCalledTimes(1);
-  if (code === "functions/not-found") expect(logClientError).not.toHaveBeenCalled();
-  else expect(logClientError).toHaveBeenCalledExactlyOnceWith("useNativeActivityPhoto.revalidate", error, photo, mocks.services);
+  expect(mocks.revoke).not.toHaveBeenCalled();
+});
+
+it("discards expired bytes if the explicit access-only check denies permission", async () => {
+  const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+  const view = renderHook(() => useNativeActivityPhoto(photo));
+  await waitFor(() => expect(view.result.current.url).toBe("blob:local-1"));
+  now.mockReturnValue(1_000_000 + PHOTO_REVALIDATE_AFTER_MS);
+  visibility("hidden");
+  visibility("visible");
+  mocks.authorize.mockRejectedValueOnce({ code: "functions/permission-denied" });
+  act(() => view.result.current.retry());
+  await waitFor(() => expect(view.result.current.error).toEqual({ code: "functions/permission-denied" }));
+  expect(view.result.current.url).toBeNull();
+  expect(mocks.revoke).toHaveBeenCalledExactlyOnceWith("blob:local-1");
+  expect(mocks.load).toHaveBeenCalledTimes(1);
 });

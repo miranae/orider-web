@@ -10,6 +10,7 @@ import { logClientError } from "../services/errorLogger";
 import { useAuth } from "../contexts/AuthContext";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { createPublicActivityClient, isPublicActivityAccessError, type PublicActivityDetail } from "../services/publicActivityDetail";
+import { revokeCachedNativeActivityPhoto } from "../services/nativeActivityPhotoCache";
 import EmbeddedSurfaceState from "../embedded/surfaces/EmbeddedSurfaceState";
 import ActivityDetailLoading from "../features/activity/detail/ActivityDetailLoading";
 
@@ -47,7 +48,9 @@ function PublicActivityDetailRoute() {
         // During a separate backend rollout, preserve existing owner analysis only after
         // a server-filtered ownership read. Never fetch an unfiltered activity as fallback.
         const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
-        if (uid && !user?.isAnonymous && !isPublicActivityAccessError(error) && code !== "functions/unauthenticated") {
+        const accessDenied = isPublicActivityAccessError(error);
+        if (active && (accessDenied || code === "functions/unauthenticated")) revokeCachedNativeActivityPhoto(services, activityId);
+        if (uid && !user?.isAnonymous && !accessDenied && code !== "functions/unauthenticated") {
           try {
             const owned = await getDocs(query(collection(services.firestore, "activities"),
               where(documentId(), "==", activityId), where("userId", "==", uid), limit(1)));

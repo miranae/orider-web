@@ -101,7 +101,8 @@ function GroupRideContent() {
   const [streamRetry, setStreamRetry] = useState(0);
   const [hiddenRiders, setHiddenRiders] = useState<{ context: typeof loadedActivityContext; ids: Set<string> } | null>(null);
   const visibleRiders = useMemo(() => new Set(loadedActivities.filter(activity => hiddenRiders?.context !== loadedActivityContext || !hiddenRiders.ids.has(activity.id)).map(activity => activity.id)), [loadedActivities, loadedActivityContext, hiddenRiders]);
-const { maps: currentPublicMaps } = usePublicActivityMaps(activities.filter(activity => activity.userId !== user?.uid && visibleRiders.has(activity.id)).map(activity => activity.id));
+  // A display toggle leaves the loaded riders and their live permissions unchanged.
+  const { maps: currentPublicMaps } = usePublicActivityMaps(activities.filter(activity => activity.userId !== user?.uid).map(activity => activity.id));
   const [chartAxis, setChartAxis] = useState<"distance" | "time">("distance");
   const [selectedViewport, setSelectedViewport] = useState<{ axis: "distance" | "time"; start: number; end: number } | null>(null);
   const [fullViewport, setFullViewport] = useState<{ axis: "distance" | "time"; start: number; end: number } | null>(null);

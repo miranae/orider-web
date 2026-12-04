@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useNativeActivityPhoto } from "../../hooks/useNativeActivityPhoto";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { type NativePhotoReference } from "../../services/nativeActivityPhoto";
+import { isNativeActivityPhotoAuthorizationExpired } from "../../services/nativeActivityPhotoCache";
 import { logClientError } from "../../services/errorLogger";
 import { Button, Text } from "../../theme/components";
 
@@ -14,7 +15,7 @@ export function NativeActivityPhotoImage({ nativePhoto, onAccessRevoked, retryab
   const viewer = services.auth?.currentUser;
   const anchor = useRef<HTMLSpanElement>(null);
   const [nearby, setNearby] = useState(typeof IntersectionObserver === "undefined");
-  const { url, error, retry } = useNativeActivityPhoto(nativePhoto, nearby);
+  const { url, error, retry, rejectImage } = useNativeActivityPhoto(nativePhoto, nearby);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const decodeFailed = url !== null && failedUrl === url;
   useEffect(() => {
@@ -30,9 +31,10 @@ export function NativeActivityPhotoImage({ nativePhoto, onAccessRevoked, retryab
   return <span ref={anchor} data-photo-state={error || decodeFailed ? "error" : url ? "ready" : "pending"} style={{ display: "block", width: "100%", height: "100%", minHeight: "var(--space-8)" }}>
     {url && !decodeFailed ? <img {...props} src={url} onError={event => {
       setFailedUrl(url);
+      rejectImage(url);
       logClientError("NativeActivityPhotoImage.decode", new Error("activity-photo-image-decode-failed"), {}, services, viewer);
       props.onError?.(event);
     }} /> : error || decodeFailed ? <Text as="span" variant="caption" role="status">{t("publicDetail.photosFailed")}</Text> : <span role="status" aria-label={t("page.photoPreview")} />}
-      {(error != null || decodeFailed) && retryable && <Button size="sm" variant="outline" onClick={() => { setFailedUrl(null); retry(); }}>{t("page.retry")}</Button>}
+      {(error != null || decodeFailed) && (retryable || isNativeActivityPhotoAuthorizationExpired(error)) && <Button size="sm" variant="outline" onClick={() => { setFailedUrl(null); retry(); }}>{t("page.retry")}</Button>}
   </span>;
 }

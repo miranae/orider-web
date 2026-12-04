@@ -16,6 +16,7 @@ import { logClientError } from "../../services/errorLogger";
 type Props = React.ComponentProps<typeof PublicActivitySurface> & { commentId?: string | null };
 
 type Destination = { kind: "activity"; id: string } | { kind: "profile"; id: string };
+const PROFILE_ACCESS_MS = 30_000;
 
 /** Public-only navigation within the authorized account; never mounts owner profile tools. */
 export default function PublicActivityBrowser(props: Props) {
@@ -73,41 +74,64 @@ function PublicProfile({ userId, onActivity }: { userId: string; onActivity: (id
   const viewer = services.auth.currentUser;
   const { t } = useTranslation("activity");
   const epoch = useRef(0);
+  const initialNeeded = useRef(true);
+  const pending = useRef(false);
+  const verifiedUntil = useRef(0);
   const [rows, setRows] = useState<DiscoveryActivity[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [stale, setStale] = useState(false);
+  const [foreground, setForeground] = useState(() => !document.hidden);
   const scope = useRef({ services, viewer, userId });
   const valid = scope.current.services === services && scope.current.viewer === viewer && scope.current.userId === userId;
   const load = async (next?: string) => {
+    if (document.hidden || pending.current) return;
+    const requestedAt = Date.now();
     const request = ++epoch.current;
-    setBusy(true); setFailed(false);
+    pending.current = true;
+    setBusy(true); setFailed(false); setStale(false);
     try {
       const page = await loadActivityDiscovery(services, { scope: "athlete", targetUid: userId, limit: 20, ...(next ? { cursor: next } : {}) });
       if (request !== epoch.current || services.auth.currentUser !== viewer || document.hidden) return;
+      initialNeeded.current = false;
+      if (!next) verifiedUntil.current = requestedAt + PROFILE_ACCESS_MS;
       setRows(previous => next ? [...new Map([...previous, ...page.items].map(row => [row.id, row])).values()] : page.items);
       setCursor(page.nextCursor);
     } catch (error) {
       // 늦은 응답이어도 실패 기록은 남기고 화면 반영만 막는다.
       logClientError("PublicActivityBrowser.profile", error, { targetUid: userId }, services);
-      if (request !== epoch.current) return;
+      if (request !== epoch.current || services.auth.currentUser !== viewer || document.hidden) return;
+      initialNeeded.current = false;
+      verifiedUntil.current = 0;
       setRows([]); setCursor(null); setFailed(true);
-    } finally { if (request === epoch.current) setBusy(false); }
+    } finally { if (request === epoch.current) { pending.current = false; setBusy(false); } }
   };
   const loadRef = useRef(load); loadRef.current = load;
   useEffect(() => {
-    scope.current = { services, viewer, userId };
-    setRows([]); setCursor(null);
-    void loadRef.current();
-    const clear = () => { epoch.current++; setRows([]); setCursor(null); };
-    const visibility = () => { clear(); if (!document.hidden) void loadRef.current(); };
+    const clear = () => {
+      epoch.current++; pending.current = false; initialNeeded.current = true; verifiedUntil.current = 0;
+      setRows([]); setCursor(null); setFailed(false); setStale(false);
+    };
+    if (scope.current.services !== services || scope.current.viewer !== viewer || scope.current.userId !== userId) {
+      scope.current = { services, viewer, userId };
+      clear();
+    }
+    const visibility = () => {
+      setForeground(!document.hidden);
+      if (document.hidden || pending.current) return;
+      if (initialNeeded.current) { void loadRef.current(); return; }
+      setBusy(false);
+      if (verifiedUntil.current && Date.now() >= verifiedUntil.current) {
+        setRows([]); setCursor(null); setStale(true);
+      }
+    };
+    visibility();
     const off = onAuthStateChanged(services.auth, () => { if (services.auth.currentUser !== viewer) clear(); });
-    // 주기 재조회 없음: 띄워 두면 30초마다 목록이 비워지고(더 보기·스크롤 초기화) 함수가 호출됐다.
-    // 권한 재확인은 화면 복귀(visibilitychange)·계정 변경 때만 한다.
     document.addEventListener("visibilitychange", visibility);
-    return () => { clear(); off(); document.removeEventListener("visibilitychange", visibility); };
+    return () => { epoch.current++; pending.current = false; off(); document.removeEventListener("visibilitychange", visibility); };
   }, [services, viewer, userId]);
-  const visible = valid ? rows : [];
+  const visible = valid && foreground && !stale ? rows : [];
   const author = visible[0];
   return <Section title={t("embeddedProfile.title")}><Stack gap="var(--dim-section-gap)">
     {author && <><Avatar name={author.nickname?.trim() || t("embeddedProfile.rider")} imageUrl={author.profileImage} /><Text weight={600}>{author.nickname?.trim() || t("embeddedProfile.rider")}</Text></>}
@@ -116,8 +140,9 @@ function PublicProfile({ userId, onActivity }: { userId: string; onActivity: (id
     {busy && <Text role="status">{t("embeddedProfile.loading")}</Text>}
     {/* 실패 문구를 누르면 처음부터 다시 읽는다(읽는 동안 문구가 내려가 거듭 누를 수 없다). */}
     {failed && <Text role="alert"><Resolvable resolve={{ onClick: () => { void loadRef.current(); } }}>{t("embeddedProfile.unavailable")}</Resolvable></Text>}
-    {!busy && !failed && !visible.length && <Text>{t("embeddedProfile.empty")}</Text>}
+    {stale && <Button size="sm" variant="outline" onClick={() => void loadRef.current()}>{t("common:error.reload")}</Button>}
+    {!busy && !failed && !stale && foreground && !visible.length && <Text>{t("embeddedProfile.empty")}</Text>}
     {visible.map(row => <Button key={row.id} variant="secondary" onClick={() => onActivity(row.id)}>{row.description || t("publicDetail.title")}</Button>)}
-    {cursor && <Stack direction="row" wrap><Button size="sm" disabled={busy} onClick={() => void loadRef.current(cursor)}>{t("embeddedProfile.more")}</Button></Stack>}
+    {cursor && foreground && !stale && <Stack direction="row" wrap><Button size="sm" disabled={busy} onClick={() => void loadRef.current(cursor)}>{t("embeddedProfile.more")}</Button></Stack>}
   </Stack></Section>;
 }

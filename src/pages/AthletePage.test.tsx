@@ -1018,7 +1018,7 @@ it.each(["pending", "failed"])("does not replace public %s totals with activity-
   expect(within(totals).getAllByText("—")).toHaveLength(4);
 });
 
-it("re-reads whole totals from a profile change signal and when returning to the tab", async () => {
+it("re-reads whole totals from a profile change signal or explicit refresh without repeating the read on focus", async () => {
   setDocData("users_public/athlete-1", { nickname: "Signal rider", profilePublic: true, athleteTotalsSignal: "one" });
   renderWithProviders(<AthletePage />);
   const totals = await screen.findByRole("region", { name: "활동 누적 기록" });
@@ -1027,7 +1027,12 @@ it("re-reads whole totals from a profile change signal and when returning to the
   act(() => setDocData("users_public/athlete-1", { nickname: "Signal rider", profilePublic: true, athleteTotalsSignal: "two" }));
   await waitFor(() => expect(within(totals).getByText("7회")).toBeInTheDocument());
   setCallableResult("getPublicAthleteTotals", { data: totalsFixture({ count: 9 }) });
+  const calls = mockCallableInvocations.filter(call => call.name === "getPublicAthleteTotals").length;
   fireEvent(window, new Event("focus"));
+  fireEvent(document, new Event("visibilitychange"));
+  expect(mockCallableInvocations.filter(call => call.name === "getPublicAthleteTotals")).toHaveLength(calls);
+  expect(within(totals).getByText("7회")).toBeInTheDocument();
+  fireEvent.click(within(totals).getByRole("button", { name: "누적 기록 다시 불러오기" }));
   await waitFor(() => expect(within(totals).getByText("9회")).toBeInTheDocument());
 });
 it("records a real public request failure after unmount without updating abandoned state", async () => {

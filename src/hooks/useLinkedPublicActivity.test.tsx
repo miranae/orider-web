@@ -9,25 +9,25 @@ beforeEach(()=>{fixture.load.mockReset();fixture.services={auth:{currentUser:{ui
 it('uses public detail and clears on failed reauthorization',async()=>{
  fixture.load.mockResolvedValue(detail('ride'));
  const {result}=renderHook(()=>useLinkedPublicActivity('ride'));
- await waitFor(()=>expect(result.current?.activity.id).toBe('ride'));
+ await waitFor(()=>expect(result.current.detail?.activity.id).toBe('ride'));
  fixture.load.mockRejectedValue({code:'functions/permission-denied'});
  act(()=>window.dispatchEvent(new Event('orider:activity-safety-changed')));
- expect(result.current).toBeNull();
+ expect(result.current.detail).toBeNull();
  await waitFor(()=>expect(fixture.load).toHaveBeenCalledTimes(2));
 });
 it('rejects stale ID response and same uid replacement',async()=>{
  let finish!:(v:unknown)=>void;fixture.load.mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));
  const {result,rerender}=renderHook(({id})=>useLinkedPublicActivity(id),{initialProps:{id:'old'}});
  const old=finish;fixture.load.mockResolvedValue(detail('new'));rerender({id:'new'});
- await waitFor(()=>expect(result.current?.activity.id).toBe('new'));
- await act(async()=>old(detail('old')));expect(result.current?.activity.id).toBe('new');
- act(()=>{fixture.services.auth.currentUser={uid:'a'};fixture.changed();});expect(result.current).toBeNull();
+ await waitFor(()=>expect(result.current.detail?.activity.id).toBe('new'));
+ await act(async()=>old(detail('old')));expect(result.current.detail?.activity.id).toBe('new');
+ act(()=>{fixture.services.auth.currentUser={uid:'a'};fixture.changed();});expect(result.current.detail).toBeNull();
 });
 it('removes prior project data and rejects mismatched DTO IDs',async()=>{
  fixture.load.mockResolvedValue(detail('ride'));const {result,rerender}=renderHook(()=>useLinkedPublicActivity('ride'));
- await waitFor(()=>expect(result.current).not.toBeNull());
+ await waitFor(()=>expect(result.current.detail).not.toBeNull());
  fixture.services={auth:{currentUser:{uid:'a'}}};fixture.load.mockResolvedValue(detail('foreign'));rerender();
- expect(result.current).toBeNull();await act(async()=>{});expect(result.current).toBeNull();
+ expect(result.current.detail).toBeNull();await act(async()=>{});expect(result.current.detail).toBeNull();
 });
 it('does not poll the linked activity while the post stays open',async()=>{
  fixture.load.mockResolvedValue(detail('ride'));
@@ -35,9 +35,42 @@ it('does not poll the linked activity while the post stays open',async()=>{
  try{
   const {result}=renderHook(()=>useLinkedPublicActivity('ride'));
   await act(async()=>{await Promise.resolve();});
-  expect(result.current?.activity.id).toBe('ride');
+  expect(result.current.detail?.activity.id).toBe('ride');
   await act(async()=>{await vi.advanceTimersByTimeAsync(10*60_000);});
   expect(fixture.load).toHaveBeenCalledTimes(1);
-  expect(result.current?.activity.id).toBe('ride');
+  expect(result.current.detail?.activity.id).toBe('ride');
  }finally{vi.useRealTimers();}
+});
+it('reuses the same authorized preview on tab return and ignores unrelated changes', async () => {
+ fixture.load.mockResolvedValue(detail('ride'));
+ const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+ try {
+  const { result } = renderHook(() => useLinkedPublicActivity('ride'));
+  await waitFor(() => expect(result.current.detail?.activity.id).toBe('ride'));
+  visibility.mockReturnValue('hidden');
+  act(() => document.dispatchEvent(new Event('visibilitychange')));
+  expect(result.current.detail).toBeNull();
+  visibility.mockReturnValue('visible');
+  act(() => document.dispatchEvent(new Event('visibilitychange')));
+  act(() => window.dispatchEvent(new CustomEvent('orider:activity-content-changed', { detail: { activityId: 'different' } })));
+  expect(result.current.detail?.activity.id).toBe('ride');
+  expect(fixture.load).toHaveBeenCalledTimes(1);
+ } finally { visibility.mockRestore(); }
+});
+
+it('masks an expired post preview on tab return until the reader retries', async () => {
+ fixture.load.mockResolvedValue(detail('ride'));
+ const clock = vi.spyOn(Date, 'now').mockReturnValue(100_000);
+ try {
+  const { result } = renderHook(() => useLinkedPublicActivity('ride'));
+  await waitFor(() => expect(result.current.detail?.activity.id).toBe('ride'));
+  clock.mockReturnValue(100_000 + 5 * 60_000 + 1);
+  act(() => document.dispatchEvent(new Event('visibilitychange')));
+  expect(result.current.detail).toBeNull();
+  expect(result.current.expired).toBe(true);
+  expect(fixture.load).toHaveBeenCalledTimes(1);
+  act(() => result.current.retry());
+  await waitFor(() => expect(result.current.detail?.activity.id).toBe('ride'));
+  expect(fixture.load).toHaveBeenCalledTimes(2);
+ } finally { clock.mockRestore(); }
 });

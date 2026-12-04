@@ -248,10 +248,15 @@ function MapUnavailableNotice({ failed = false }: { failed?: boolean }) {
 }
 
 function VerifiedActivityRouteThumbnail(props: ActivityRouteThumbnailProps & { onScreen: boolean; telemetry: ActivityThumbnailTelemetry }) {
-  const { onScreen, telemetry } = props;
-  const { maps, failed } = usePublicActivityMaps([props.activityId], onScreen);
-  const map = onScreen ? maps[props.activityId] : undefined;
-  const mapResolved = onScreen && Object.prototype.hasOwnProperty.call(maps, props.activityId);
+  const { activityId, onScreen, telemetry } = props;
+  const [seenActivityId, setSeenActivityId] = useState<string | null>(null);
+  useEffect(() => {
+    if (onScreen) setSeenActivityId(activityId);
+  }, [activityId, onScreen]);
+  // Keep verification and its revocation signals for the mounted card. Mapbox still follows the viewport.
+  const { maps, failed } = usePublicActivityMaps([activityId], onScreen || seenActivityId === activityId);
+  const map = maps[activityId];
+  const mapResolved = Object.prototype.hasOwnProperty.call(maps, activityId);
   const hasRoute = !!(map && (map.mapPreview.encodedPolyline || map.mapPreview.encodedPolylineParts?.length
     || (props.shape === "square" ? map.mapPreview.squareImageUrl : map.mapPreview.imageUrl)));
   const { onSettled } = props;

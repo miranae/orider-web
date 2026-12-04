@@ -363,12 +363,6 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
       });
     return () => { receipt.active = false; clearTimeout(expiry); };
   }, [userId, isOwnProfile, readIdentity, publicTotalsScope, totalsAttempt, currentSignals, publicTotalsAuthorized, networkOnline]);
-  useEffect(() => {
-    if (isOwnProfile || !userId) return;
-    const refresh = () => { if (document.visibilityState !== "hidden") setTotalsAttempt(value => value + 1); };
-    window.addEventListener("focus", refresh); document.addEventListener("visibilitychange", refresh);
-    return () => { window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
-  }, [isOwnProfile, userId, readIdentity]);
   const retryPublicTotals = () => {
     setTotalsAttempt(value => value + 1);
     if (currentSignals?.public?.error || currentSignals?.viewer?.error) setSignalAttempt(value => value + 1);
@@ -1282,7 +1276,7 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
         </div>
         {!isMe && currentUser && (
           <div data-testid="P0-0-4" className="athlete-friend-actions">
-            <ActivitySubscriptionButton targetUid={userId} services={services} size="sm" />
+            <ActivitySubscriptionButton targetUid={userId} services={services} size="sm" accessRevision={activityRowsRevision} />
             {relationshipError && <Button size="sm" onClick={() => setRelationshipAttempt(value => value + 1)}>{t("friend.relationshipFailed")}</Button>}
             {!relationshipLoading && !relationshipError && friendStatus === "none" && canSendFriendRequest && (
               <Button size="sm"
