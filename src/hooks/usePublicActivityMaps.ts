@@ -4,6 +4,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { loadPublicActivityMap, type PublicActivityMap } from "../services/publicActivityMaps";
 import { isPermissionDeniedError } from "../utils/firebaseErrors";
+import { revokeCachedNativeActivityPhoto } from "../services/nativeActivityPhotoCache";
 import { logClientError } from "../services/errorLogger";
 import { activityMapWorldEndpoint, subscribeActivityMapSignals } from "../features/ride-world/activityMapSignalPool";
 const RETRY_DELAYS_MS = [5_000, 20_000, 60_000];
@@ -101,7 +102,10 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, hol
         logClientError("usePublicActivityMaps.signal", error, { signal: signal.path[0], activityId: signal.activityId }, services, sdkUser);
         if (isPermissionDeniedError(error)) {
           const denied = signal.activityId ? [signal.activityId] : ids;
-          denied.forEach(id => firestoreDenied.add(id));
+          denied.forEach(id => {
+            firestoreDenied.add(id);
+            revokeCachedNativeActivityPhoto(services, id);
+          });
           setState(previous => ({
             context,
             maps: { ...(previous?.context === context ? previous.maps : {}), ...Object.fromEntries(denied.map(id => [id, null])) },
@@ -124,6 +128,7 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, hol
             clearTimeout(retryTimer);
             again = false;
             if (denied) {
+              ids.forEach(id => revokeCachedNativeActivityPhoto(services, id));
               clearTimeout(baselineTimer);
               setState({ context, maps: Object.fromEntries(ids.map(id => [id, null])), failed: false });
             } else {
