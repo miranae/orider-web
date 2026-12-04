@@ -80,8 +80,9 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
     for (const [listener, ids] of listeners) {
       if (!affected.some(id => ids.has(id))) continue;
       if (update.failed) {
-        if (update.blockedAll && admission(ids) === "denied") listener(false, false, true);
-        else listener(false, true);
+        // A 4003 can reject the token or any one activity in the batch. Only
+        // an activity-level denial frame identifies which cached data to discard.
+        listener(false, true);
         continue;
       }
       const access = admission(ids);
