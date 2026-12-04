@@ -1,11 +1,13 @@
 import { encodePolyline } from "../../../utils/polyline";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("../../../contexts/LocaleContext", () => ({ useLocale: () => ({ units: "metric" }) }));
 import { ActivityPublicAccess } from "./ActivityPublicAccess";
 import type { PublicActivityDetail } from "../../../services/publicActivityDetail";
 import { PUBLIC_ACCESS_VERIFIED_TTL_MS } from "../../../hooks/usePublicActivitySession";
+import { useFirebaseServices } from "../../../contexts/FirebaseServicesContext";
+import { clearPublicActivityDetails } from "../../../services/publicActivityDetailCache";
 const state = vi.hoisted(() => ({ snapshots: vi.fn(), user: { uid: "viewer" } as { uid: string } | null, load: vi.fn(), signIn: vi.fn() }));
 vi.mock("firebase/firestore", async importOriginal => ({
   ...await importOriginal<typeof import("firebase/firestore")>(),
@@ -20,7 +22,16 @@ vi.mock("../../../services/publicActivityDetail", () => ({ createPublicActivityC
 const detail = { activity: { id: "a", userId: "owner", source: "health_connect", groupId: "g", groupRideId: "ride", segmentEffortCount: 4, description: "기존 상세", summary: {}, activityRevision: "r1" }, viewerHasKudos: false, metrics: { schemaVersion: 3, status: "final", metrics: { version: 41, avgPower: 0 } }, content: { activityId: "a", status: "ready", comments: [] } } as unknown as PublicActivityDetail;
 const options = { activityId: "a", retryKey: 0, onReady: () => {}, onError: () => {} };
 function Probe() { return <MemoryRouter><ActivityPublicAccess {...options}>{({model}) => <output>{JSON.stringify({ source: model.activity?.source, group: model.activity?.groupRideId, count: model.activity?.segmentEffortCount, power: model.metrics.metrics?.avgPower })}</output>}</ActivityPublicAccess></MemoryRouter>; }
-beforeEach(() => { state.user = { uid: "viewer" }; state.signIn.mockReset(); state.snapshots.mockReset().mockReturnValue(() => {}); state.load.mockReset().mockResolvedValue(detail); });
+beforeEach(() => {
+  const services = renderHook(useFirebaseServices);
+  clearPublicActivityDetails(services.result.current);
+  services.unmount();
+  state.user = { uid: "viewer" }; state.signIn.mockReset(); state.load.mockReset().mockResolvedValue(detail);
+  state.snapshots.mockReset().mockImplementation((_ref, _options, next) => {
+    next({ data: () => ({ seq: 1 }), metadata: { fromCache: false } });
+    return () => {};
+  });
+});
 it("로그인하지 않은 사람의 접근 거부 문구를 누르면 로그인 창을 연다 — 새 버튼은 없다", async () => {
   state.user = null;
   state.load.mockRejectedValue({ code: "functions/permission-denied" });

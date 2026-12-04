@@ -159,3 +159,22 @@ it("discards expired bytes if the explicit access-only check denies permission",
   expect(mocks.revoke).toHaveBeenCalledExactlyOnceWith("blob:local-1");
   expect(mocks.load).toHaveBeenCalledTimes(1);
 });
+
+it("purges cached bytes on an unauthenticated response and supports explicit recovery", async () => {
+  const cached = renderHook(() => useNativeActivityPhoto(photo));
+  await waitFor(() => expect(cached.result.current.url).toBe("blob:local-1"));
+
+  mocks.load.mockRejectedValueOnce({ code: "functions/unauthenticated" });
+  const next = renderHook(() => useNativeActivityPhoto({ ...photo, photoId: "other" }));
+  await waitFor(() => expect(next.result.current.error).toEqual({ code: "functions/unauthenticated" }));
+  expect(cached.result.current.url).toBeNull();
+  expect(mocks.revoke).toHaveBeenCalledExactlyOnceWith("blob:local-1");
+  expect(mocks.load).toHaveBeenCalledTimes(2);
+
+  visibility("hidden");
+  visibility("visible");
+  expect(mocks.load).toHaveBeenCalledTimes(2);
+  act(() => next.result.current.retry());
+  await waitFor(() => expect(next.result.current.url).toBe("blob:local-2"));
+  expect(mocks.load).toHaveBeenCalledTimes(3);
+});

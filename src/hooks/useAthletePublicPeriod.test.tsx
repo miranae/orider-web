@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { useAthletePublicPeriod, publicPeriodBounds } from "./useAthletePublicPeriod";
+import { resetPublicAthleteReadsForTests } from "../services/publicAthleteReadCache";
 const mocks = vi.hoisted(() => ({ load: vi.fn(), listener: null as null | ((user: unknown) => void), hostUser: null as { uid: string } | null, log: vi.fn(), services: { scope: undefined as "embedded" | undefined, auth: { currentUser: {uid:"viewer"} as { uid: string } | null, app: {} } } }));
 vi.mock("../contexts/FirebaseServicesContext", () => ({ useFirebaseServices: () => mocks.services }));
 vi.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ user: mocks.hostUser }) }));
@@ -7,7 +8,7 @@ vi.mock("../services/errorLogger", () => ({ logClientError: mocks.log }));
 vi.mock("../services/activityDiscovery", () => ({ loadActivityDiscovery: mocks.load }));
 vi.mock("firebase/auth", () => ({ onAuthStateChanged: (_: unknown, listener: (user: unknown) => void) => { mocks.listener = listener; return vi.fn(); } }));
 const page = (ids: string[], cursor: string | null = null) => ({items:ids.map(id=>({id})),nextCursor:cursor,exhausted:cursor===null,expiresAt:Date.now()+600000});
-beforeEach(() => { mocks.load.mockReset(); mocks.log.mockClear(); mocks.hostUser = null; mocks.services.scope = undefined; mocks.services.auth.currentUser = { uid: "viewer" }; Object.defineProperty(document,"visibilityState",{configurable:true,value:"visible"}); });
+beforeEach(() => { resetPublicAthleteReadsForTests(); mocks.load.mockReset(); mocks.log.mockClear(); mocks.hostUser = null; mocks.services.scope = undefined; mocks.services.auth.currentUser = { uid: "viewer" }; Object.defineProperty(document,"visibilityState",{configurable:true,value:"visible"}); });
 it("validates KST dates and a bounded one-year selection", () => {
  expect(publicPeriodBounds("2026-01-01","2026-01-01")).toEqual({start:Date.parse("2025-12-31T15:00Z"),end:Date.parse("2026-01-01T15:00Z")});
  expect(publicPeriodBounds("2026-02-30","2026-03-01")).toBeNull();

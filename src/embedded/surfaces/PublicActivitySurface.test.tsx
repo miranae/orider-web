@@ -2,9 +2,11 @@ import { auth } from "../../services/firebase";
 import { track } from "../../services/analytics";
 import { MemoryRouter } from "react-router-dom";
 import type { ReactElement } from "react";
-import { act, cleanup, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as rtlRender, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePublicActivitySession, type PublicActivitySessionOptions } from "../../hooks/usePublicActivitySession";
+import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
+import { clearPublicActivityDetails } from "../../services/publicActivityDetailCache";
 import PublicActivitySafety from "./PublicActivitySafety";
 // Controller probe: rendering is separately covered by the existing ActivityPage tests.
 function PublicActivitySurface(props: PublicActivitySessionOptions) {
@@ -27,7 +29,10 @@ import type { PublicActivityDetail } from "../../services/publicActivityDetail";
 vi.mock("firebase/firestore", async importOriginal => ({
   ...await importOriginal<typeof import("firebase/firestore")>(),
   doc: (_: unknown, collection: string, id: string) => ({ path: `${collection}/${id}` }),
-  onSnapshot: () => () => {},
+  onSnapshot: (_: unknown, _options: unknown, next: (snapshot: unknown) => void) => {
+    next({ data: () => ({ seq: 1 }), metadata: { fromCache: false } });
+    return () => {};
+  },
 }));
 function changeActivity() {
   fireEvent(window, new CustomEvent("orider:activity-content-changed", { detail: { activityId: "native-ride" } }));
@@ -46,9 +51,26 @@ const fixture = (): PublicActivityDetail => ({
   viewerHasKudos: false, content: { status: "ready", activityId: "native-ride", comments: [], memo: "바람이 좋았어요", photos: [] },
 });
 const props = { activityId: "native-ride", retryKey: 0, onReady: vi.fn(), onError: vi.fn() };
-afterEach(cleanup);
-beforeEach(() => { authState.uid = "viewer"; vi.clearAllMocks(); mocks.load.mockResolvedValue(fixture()); mocks.setKudos.mockResolvedValue({ enabled: true }); mocks.postComment.mockResolvedValue({ commentId: "new" }); });
+function clearTestDetailCache() {
+  const services = renderHook(useFirebaseServices);
+  clearPublicActivityDetails(services.result.current);
+  services.unmount();
+}
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+beforeEach(() => {
+  clearTestDetailCache();
+  authState.uid = "viewer"; vi.clearAllMocks(); mocks.load.mockReset().mockResolvedValue(fixture()); mocks.setKudos.mockReset().mockResolvedValue({ enabled: true }); mocks.postComment.mockReset().mockResolvedValue({ commentId: "new" });
+});
 describe("authorized activity session controller", () => {
+  it("reuses the same result after a detail surface is reopened", async () => {
+    const first = render(<PublicActivitySurface {...props} embedded />);
+    await screen.findByText("한강 라이딩");
+    first.unmount();
+    render(<PublicActivitySurface {...props} embedded />);
+    await screen.findByText("한강 라이딩");
+    expect(mocks.load).toHaveBeenCalledTimes(1);
+  });
+
   it("preserves comment text on failure and reads back after confirmed success", async () => {
     mocks.postComment.mockRejectedValueOnce(new Error("offline"));
     render(<PublicActivitySurface {...props} />);
@@ -278,7 +300,7 @@ it("does not poll a visible detail, and revokes the whole detail when a changed-
   vi.useFakeTimers();
   try {
     // 가짜 시계 아래에서 새로 마운트해 주기 호출이 없는지 본다.
-    cleanup(); mocks.load.mockReset().mockResolvedValueOnce(fixture()).mockRejectedValueOnce({ code: "functions/permission-denied" });
+    cleanup(); clearTestDetailCache(); mocks.load.mockReset().mockResolvedValueOnce(fixture()).mockRejectedValueOnce({ code: "functions/permission-denied" });
     render(<PublicActivitySurface {...props} />);
     await act(async () => { await Promise.resolve(); });
     await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000); });

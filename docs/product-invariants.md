@@ -34,11 +34,11 @@ This file lists product decisions that a single PR can silently break. The merge
 
 ### P1a. 같은 세션에서 이미 승인받은 활동 데이터를 화면 이동만으로 재조회하지 않는다
 
-홈 피드·공개 활동 상세·라이더 프로필에서 같은 뷰어 세션과 같은 대상·조건의 유효한 응답은 재사용합니다. 스크롤, 창 포커스, 탭 복귀, 같은 사진 확대만으로 서버 권한 확인이나 데이터 다운로드를 반복하지 않습니다.
+홈 피드·공개 활동 상세·라이더 프로필·세그먼트 순위에서 같은 뷰어 세션과 같은 대상·조건의 유효한 응답은 재사용합니다. 스크롤, 창 포커스, 탭 복귀, 같은 사진 확대만으로 서버 권한 확인이나 데이터 다운로드를 반복하지 않습니다.
 
 권한은 첫 조회에서 서버가 확인합니다. 계정이나 대상·조건이 바뀌면 이전 응답을 사용하지 않습니다. 공개 범위·콘텐츠 변경 신호, 사용자가 요청한 새로고침·재시도, 이전 요청 실패, 아직 읽지 않은 페이지는 다시 조회할 수 있습니다. 이전 화면에서 보관한 결과를 다시 표시할 때 기존 권한 유효 기간을 지킵니다. 표시 중 공개 범위·콘텐츠 변경 신호를 받으면 기존 응답을 무효화합니다. 활동 사진과 경로의 임시 데이터는 해당 세션 안에서만 보관합니다.
 
-*Reuse a valid authorized activity, photo, map, or athlete response for the same viewer session and query. Scrolling, window focus, tab restoration and opening the same photo do not repeat authorization or transfer. First reads, changes to viewer/query/access/content, explicit refresh, failed reads, and new pages still use the server's authorization. Reusing a hidden or detached result respects its established authorization lifetime. Access/content signals invalidate displayed results.*
+*Reuse a valid authorized activity, photo, map, athlete, or segment ranking response for the same viewer session and query. Scrolling, window focus, tab restoration and opening the same photo do not repeat authorization or transfer. First reads, changes to viewer/query/access/content, explicit refresh, failed reads, and new pages still use the server's authorization. Reusing a hidden or detached result respects its established authorization lifetime. Access/content signals invalidate displayed results.*
 
 ### P2. 기본값: 프로필 공개, 활동 나만 보기, 월드 위치 공개
 프로필은 설정하지 않았으면 공개입니다. 활동은 기본 「나만 보기」입니다. 기본값을 바꾸는 변경(초기값, 미설정 해석, 폴백)은 원칙 변경입니다.

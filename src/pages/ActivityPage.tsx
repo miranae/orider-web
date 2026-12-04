@@ -577,7 +577,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     if (!activityId || !user || !isActivityOwner) return;
     await updateDoc(doc(firestore, "activities", activityId), { deletedAt: null });
     expireCachedNativeActivityPhotos(photoServices, activityId);
-    announceActivityContentChange(activityId);
+    announceActivityContentChange(activityId, { membershipMayChange: true, groupRideId: activity?.groupRideId });
     setActivity({ ...activity, deletedAt: null } as Activity);
     showToast(t("page.restoreToast"));
   };
@@ -588,7 +588,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     try {
       await updateDoc(doc(firestore, "activities", activity.id), { visibility });
       expireCachedNativeActivityPhotos(photoServices, activity.id);
-      announceActivityContentChange(activity.id);
+      announceActivityContentChange(activity.id, { membershipMayChange: true, groupRideId: activity.groupRideId });
       showToast(tCommon("activityVisibility.applied", { name: tCommon(activityVisibilityKeys(visibility).name) }));
     } catch (err) {
       setActivity(current => current?.id === activity.id && current.visibility === visibility ? { ...current, visibility: activity.visibility } : current);

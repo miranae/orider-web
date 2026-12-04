@@ -5,6 +5,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { useTranslation } from "react-i18next";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { loadActivityDiscovery, type DiscoveryActivity } from "../../services/activityDiscovery";
+import { getPublicAthleteRead, PUBLIC_ATHLETE_ACCESS_MS, removePublicAthleteRead, savePublicAthleteRead } from "../../services/publicAthleteReadCache";
 import { ArrowLeft } from "lucide-react";
 import { Button, IconButton, Section, Stack, Text } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
@@ -16,7 +17,6 @@ import { logClientError } from "../../services/errorLogger";
 type Props = React.ComponentProps<typeof PublicActivitySurface> & { commentId?: string | null };
 
 type Destination = { kind: "activity"; id: string } | { kind: "profile"; id: string };
-const PROFILE_ACCESS_MS = 30_000;
 
 /** Public-only navigation within the authorized account; never mounts owner profile tools. */
 export default function PublicActivityBrowser(props: Props) {
@@ -84,6 +84,7 @@ function PublicProfile({ userId, onActivity }: { userId: string; onActivity: (id
   const [stale, setStale] = useState(false);
   const [foreground, setForeground] = useState(() => !document.hidden);
   const scope = useRef({ services, viewer, userId });
+  const cacheKey = JSON.stringify([userId, "embedded-recent"]);
   const valid = scope.current.services === services && scope.current.viewer === viewer && scope.current.userId === userId;
   const load = async (next?: string) => {
     if (document.hidden || pending.current) return;
@@ -95,8 +96,11 @@ function PublicProfile({ userId, onActivity }: { userId: string; onActivity: (id
       const page = await loadActivityDiscovery(services, { scope: "athlete", targetUid: userId, limit: 20, ...(next ? { cursor: next } : {}) });
       if (request !== epoch.current || services.auth.currentUser !== viewer || document.hidden) return;
       initialNeeded.current = false;
-      if (!next) verifiedUntil.current = requestedAt + PROFILE_ACCESS_MS;
-      setRows(previous => next ? [...new Map([...previous, ...page.items].map(row => [row.id, row])).values()] : page.items);
+      if (!next) verifiedUntil.current = requestedAt + PUBLIC_ATHLETE_ACCESS_MS;
+      if (Number.isFinite(page.expiresAt)) verifiedUntil.current = Math.min(verifiedUntil.current, page.expiresAt);
+      const currentRows = next ? [...new Map([...rows, ...page.items].map(row => [row.id, row])).values()] : page.items;
+      savePublicAthleteRead(services, cacheKey, { rows: currentRows, cursor: page.nextCursor }, verifiedUntil.current);
+      setRows(currentRows);
       setCursor(page.nextCursor);
     } catch (error) {
       // 늦은 응답이어도 실패 기록은 남기고 화면 반영만 막는다.
@@ -104,6 +108,7 @@ function PublicProfile({ userId, onActivity }: { userId: string; onActivity: (id
       if (request !== epoch.current || services.auth.currentUser !== viewer || document.hidden) return;
       initialNeeded.current = false;
       verifiedUntil.current = 0;
+      removePublicAthleteRead(services, cacheKey);
       setRows([]); setCursor(null); setFailed(true);
     } finally { if (request === epoch.current) { pending.current = false; setBusy(false); } }
   };
@@ -120,7 +125,13 @@ function PublicProfile({ userId, onActivity }: { userId: string; onActivity: (id
     const visibility = () => {
       setForeground(!document.hidden);
       if (document.hidden || pending.current) return;
-      if (initialNeeded.current) { void loadRef.current(); return; }
+      if (initialNeeded.current) {
+        const retained = getPublicAthleteRead<{ rows: DiscoveryActivity[]; cursor: string | null }>(services, cacheKey);
+        if (!retained) { void loadRef.current(); return; }
+        initialNeeded.current = false;
+        verifiedUntil.current = retained.until;
+        setRows(retained.value.rows); setCursor(retained.value.cursor);
+      }
       setBusy(false);
       if (verifiedUntil.current && Date.now() >= verifiedUntil.current) {
         setRows([]); setCursor(null); setStale(true);
@@ -130,7 +141,7 @@ function PublicProfile({ userId, onActivity }: { userId: string; onActivity: (id
     const off = onAuthStateChanged(services.auth, () => { if (services.auth.currentUser !== viewer) clear(); });
     document.addEventListener("visibilitychange", visibility);
     return () => { epoch.current++; pending.current = false; off(); document.removeEventListener("visibilitychange", visibility); };
-  }, [services, viewer, userId]);
+  }, [services, viewer, userId, cacheKey]);
   const visible = valid && foreground && !stale ? rows : [];
   const author = visible[0];
   return <Section title={t("embeddedProfile.title")}><Stack gap="var(--dim-section-gap)">

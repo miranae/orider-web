@@ -196,6 +196,13 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
         encodedPolylineParts={[part]} segmentEffortCount={1} allowCapture={false} onSettled={onSettled} />,
         { authenticated: true, user: { uid: baseProps.userId } });
       await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+      view.rerender(<ActivityRouteThumbnail {...baseProps} activityId={activityId} polyline=""
+        encodedPolylineParts={[part]} segmentEffortCount={1} allowCapture={false} onScreen={false} onSettled={onSettled} />);
+      expect(view.queryByTestId("route-map")).not.toBeInTheDocument();
+      view.rerender(<ActivityRouteThumbnail {...baseProps} activityId={activityId} polyline=""
+        encodedPolylineParts={[part]} segmentEffortCount={1} allowCapture={false} onScreen onSettled={onSettled} />);
+      await waitFor(() => expect(view.queryByTestId("route-map")).toBeInTheDocument());
+      expect(request).toHaveBeenCalledTimes(1);
       expect(onSettled).not.toHaveBeenCalled();
       await act(async () => finishMedalRead());
       const image = await view.findByRole("img");
@@ -211,6 +218,8 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
 
   it("publishes both verified multipart shapes and waits for both before settling", async () => {
     installSuccessfulCoordinator();
+    const markers = vi.fn(() => Promise.resolve({ data: { activityId: baseProps.activityId, state: "available", mapMedals: [] } }));
+    setCallableImplementation("getActivityPublicStreams", markers);
     const complete = new Map<string, () => void>();
     setCallableImplementation("finalizeActivityMapThumbnailUpload", (data) => new Promise(resolve => {
       const { expectedFileName } = data as { expectedFileName: string };
@@ -225,19 +234,55 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
         activity: { id: baseProps.activityId, userId: baseProps.userId, nickname: "Rider", profileImage: null,
           description: "", type: "Ride", startTime: 1, visibility: "everyone", kudosCount: 0, commentCount: 0,
           summary: {}, effectiveFacts: { status: "ready", metrics: null } },
-        content: { status: "pending", activityId: baseProps.activityId, comments: [] }, viewerHasKudos: false,
+        content: { status: "pending", activityId: baseProps.activityId, comments: [], totalPhotoCount: 1 }, viewerHasKudos: false,
         mapPreview: { encodedPolyline: null, encodedPolylineParts: multipartPolylines, imageUrl: null },
       }} />, { authenticated: true, user: { uid: baseProps.userId } });
     await waitFor(() => expect([...complete.keys()].sort()).toEqual([multipartWideFileName, multipartSquareFileName].sort()));
     expect(routeMapControl.parts).toEqual(multipartPoints);
     expect(view.container.querySelector(`img[src="${storageUrl(wideFileName)}"]`)).not.toBeInTheDocument();
     expect(onSettled).not.toHaveBeenCalled();
+    expect(markers).toHaveBeenCalledExactlyOnceWith({ activityId: baseProps.activityId, mapMedalsOnly: true });
     await act(async () => complete.get(multipartWideFileName)?.());
     expect(onSettled).not.toHaveBeenCalled();
     await act(async () => complete.get(multipartSquareFileName)?.());
     await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
     expect(thumbnailInvocations()).toHaveLength(4);
     for (const { data } of thumbnailInvocations()) expect(data).toMatchObject({ expectedHeadRevision: 2 });
+  });
+
+  it("keeps the already verified embedded thumbnail mounted while a fresh tab is hidden and restored", async () => {
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+    const width = vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(1200);
+    const thumbnailId = "embedded-visibility-map";
+    liveMaps.maps[thumbnailId] = {
+      activityId: thumbnailId, revision: "unchanged",
+      mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
+    };
+    try {
+      const view = renderWithProviders(<PublicActivitySurface activityId={thumbnailId} thumbnailOnly retryKey={0}
+        onReady={vi.fn()} onError={vi.fn()} initialDetail={{
+          activity: { id: thumbnailId, userId: baseProps.userId, nickname: "Rider", profileImage: null,
+            description: "", type: "Ride", startTime: 1, visibility: "everyone", kudosCount: 0, commentCount: 0,
+            summary: {}, effectiveFacts: { status: "ready", metrics: null } },
+          content: { status: "pending", activityId: thumbnailId, comments: [] }, viewerHasKudos: false,
+          mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
+        }} />, { authenticated: true, user: { uid: baseProps.userId } });
+      const selector = "[data-map-thumbnail-frame]";
+      await waitFor(() => expect(view.container.querySelector(selector)).toBeInTheDocument());
+      const thumbnail = view.container.querySelector(selector);
+      visibility.mockReturnValue("hidden");
+      fireEvent(document, new Event("visibilitychange"));
+      expect(view.container.querySelector(selector)).toBe(thumbnail);
+      expect(thumbnail?.closest("[inert]")).not.toBeNull();
+      visibility.mockReturnValue("visible");
+      fireEvent(document, new Event("visibilitychange"));
+      expect(view.container.querySelector(selector)).toBe(thumbnail);
+      expect(thumbnail?.closest("[inert]")).toBeNull();
+      expect(mockCallableInvocations.some(call => call.name === "getActivityPublicDetail")).toBe(false);
+    } finally {
+      visibility.mockRestore(); complete.mockRestore(); width.mockRestore();
+    }
   });
 
   it.each([{}, { contentRevision: 1, contentSelectedRevision: 1 }])("publishes with the live route head instead of missing/stale card revisions: %j", async cardRevisions => {

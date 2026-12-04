@@ -12,7 +12,7 @@ const EMPTY: Snapshot = { url: null, error: null };
 const EXPIRED: Snapshot = { url: null, error: new Error("photo_access_expired") };
 const DENIED: Snapshot = { url: null, error: { code: "functions/permission-denied" } };
 const MISSING: Snapshot = { url: null, error: { code: "functions/not-found" } };
-export const isNativeActivityPhotoAuthorizationExpired = (error: unknown) => error === EXPIRED.error;
+const UNAUTHENTICATED: Snapshot = { url: null, error: { code: "functions/unauthenticated" } };
 type Consumer = { notify: (value: Snapshot) => void; enabled: boolean };
 type PhotoEntry = {
   photo: NativePhotoReference;
@@ -114,7 +114,7 @@ function request(scope: Scope, entry: PhotoEntry, retry = false) {
     else if (entry.snapshot.url !== entry.data.url) publish(entry, { url: entry.data.url, error: null });
     return;
   }
-  if (!retry && (entry.snapshot === DENIED || entry.snapshot === MISSING || entry.snapshot === EXPIRED)) return;
+  if (!retry && (entry.snapshot === DENIED || entry.snapshot === MISSING || entry.snapshot === EXPIRED || entry.snapshot === UNAUTHENTICATED)) return;
   const { photo } = entry;
   const { services, viewer } = scope;
   const generation = ++entry.generation;
@@ -142,7 +142,12 @@ function request(scope: Scope, entry: PhotoEntry, retry = false) {
     if (code === "permission-denied" || code === "functions/permission-denied") {
       revokeCachedNativeActivityPhoto(services, photo.activityId);
     } else if (code === "unauthenticated" || code === "functions/unauthenticated") {
-      clearScope(scope);
+      // No cached bytes survive a rejected session. Keep mounted subscriptions
+      // connected so an explicit retry can authenticate again with the same SDK user.
+      for (const [key, cached] of scope.entries) {
+        discard(cached, UNAUTHENTICATED);
+        if (!cached.consumers.size && !cached.pending) scope.entries.delete(key);
+      }
     } else {
       if (code === "not-found" || code === "functions/not-found") clearData(entry);
       publish(entry, { url: null, error });

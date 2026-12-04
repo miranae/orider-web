@@ -1,5 +1,6 @@
 import FirebaseSessionBoundary from "../../contexts/FirebaseSessionBoundary";
 import { usePublicActivityMaps } from "../../hooks/usePublicActivityMaps";
+import type { PublicActivityMap } from "../../services/publicActivityMaps";
 import { useGroupRideActivities } from "../../hooks/useGroupRideActivities";
 import { X, LocateFixed, RefreshCw } from "lucide-react";
 import { groupRideMapRange } from "./groupRideMapRange";
@@ -53,8 +54,21 @@ export default function GroupRidePage() {
   return <FirebaseSessionBoundary><GroupRideContent /></FirebaseSessionBoundary>;
 }
 
+const EMPTY_PUBLIC_MAPS = new globalThis.Map<string, PublicActivityMap | null>();
+
+function GroupRidePublicMapObserver({ activityId, onMapChange }: {
+  activityId: string; onMapChange: (id: string, map: PublicActivityMap | null | undefined) => void;
+}) {
+  const { maps } = usePublicActivityMaps([activityId]);
+  const map = maps[activityId];
+  useEffect(() => { onMapChange(activityId, map); }, [activityId, map, onMapChange]);
+  useEffect(() => () => onMapChange(activityId, undefined), [activityId, onMapChange]);
+  return null;
+}
+
 function GroupRideContent() {
-  const { auth, ensureAppCheckReady, firestore, functions } = useFirebaseServices();
+  const services = useFirebaseServices();
+  const { auth, ensureAppCheckReady, firestore, functions } = services;
   const mapboxToken = getMapboxToken();
   const [webglSupported] = useState(supportsWebGL);
   const [mapFailed, setMapFailed] = useState(false);
@@ -101,8 +115,21 @@ function GroupRideContent() {
   const [streamRetry, setStreamRetry] = useState(0);
   const [hiddenRiders, setHiddenRiders] = useState<{ context: typeof loadedActivityContext; ids: Set<string> } | null>(null);
   const visibleRiders = useMemo(() => new Set(loadedActivities.filter(activity => hiddenRiders?.context !== loadedActivityContext || !hiddenRiders.ids.has(activity.id)).map(activity => activity.id)), [loadedActivities, loadedActivityContext, hiddenRiders]);
-  // A display toggle leaves the loaded riders and their live permissions unchanged.
-  const { maps: currentPublicMaps } = usePublicActivityMaps(activities.filter(activity => activity.userId !== user?.uid).map(activity => activity.id));
+  const sdkUser = auth.currentUser;
+  const signedInAt = sdkUser?.metadata?.lastSignInTime;
+  const mapScope = useMemo(() => ({ services, rideId, user, sdkUser, signedInAt }), [services, rideId, user, sdkUser, signedInAt]);
+  const [publicMaps, setPublicMaps] = useState<{ scope: typeof mapScope; maps: ReadonlyMap<string, PublicActivityMap | null> }>();
+  const currentPublicMaps = publicMaps?.scope === mapScope && services.isSessionApproved?.(sdkUser) !== false ? publicMaps.maps : EMPTY_PUBLIC_MAPS;
+  const setPublicMap = useCallback((id: string, map: PublicActivityMap | null | undefined) => {
+    setPublicMaps(previous => {
+      const maps = previous?.scope === mapScope ? previous.maps : EMPTY_PUBLIC_MAPS;
+      if (maps.get(id) === map) return previous;
+      const next = new globalThis.Map(maps);
+      if (map === undefined) next.delete(id);
+      else next.set(id, map);
+      return { scope: mapScope, maps: next };
+    });
+  }, [mapScope]);
   const [chartAxis, setChartAxis] = useState<"distance" | "time">("distance");
   const [selectedViewport, setSelectedViewport] = useState<{ axis: "distance" | "time"; start: number; end: number } | null>(null);
   const [fullViewport, setFullViewport] = useState<{ axis: "distance" | "time"; start: number; end: number } | null>(null);
@@ -249,12 +276,13 @@ function GroupRideContent() {
       let positions: [number, number][] = [];
 
       const s = streams[a.id];
+      const preview = currentPublicMaps.get(a.id)?.mapPreview.encodedPolyline;
       if (a.userId === user?.uid && s?.latlng && s.latlng.length > 0) {
         positions = s.latlng;
       } else if (a.userId === user?.uid && a.thumbnailTrack) {
         positions = decodeTrack(a.thumbnailTrack) as [number, number][];
-      } else if (currentPublicMaps[a.id]?.mapPreview.encodedPolyline) {
-        positions = decodeTrack(currentPublicMaps[a.id]!.mapPreview.encodedPolyline!) as [number, number][];
+      } else if (preview) {
+        positions = decodeTrack(preview) as [number, number][];
       }
 
       if (positions.length === 0) return null;
@@ -551,6 +579,8 @@ function GroupRideContent() {
 
   return (
     <div className="club-surface club-ride-detail">
+      {activities.filter(activity => activity.userId !== user?.uid).map(activity =>
+        <GroupRidePublicMapObserver key={activity.id} activityId={activity.id} onMapChange={setPublicMap} />)}
       <Link to={`/club/${groupId}/rides`} className="text-[length:var(--ft-body-medium-size)] mb-4 inline-block" style={{ color: "var(--lime)" }}>{t("ridePage.back")}</Link>
       {group?.name && <p className="club-ride-context">{group.name}</p>}
       {/* 활동 새로 조회는 제목 아래 한 줄 버튼 대신 제목 옆 작은 아이콘으로 둔다. */}
