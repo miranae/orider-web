@@ -50,6 +50,18 @@ describe("useActivityOverview visibility and stale response safety", () => {
     act(() => result.current.retry());
     await waitFor(() => expect(result.current.response?.status).toBe("available"));
   });
+  it("revokes public detail access when an overview read is denied", async () => {
+    const revokeAccess = vi.fn();
+    const receipt = { verifiedAt: 1 } as PublicActivityReceipt;
+    mocks.readSubread.mockRejectedValueOnce(new Error("offline"))
+      .mockRejectedValueOnce({ code: "functions/permission-denied" });
+    const { result } = renderHook(() => useActivityOverview("a", true, "r1", receipt, revokeAccess));
+    await waitFor(() => expect(result.current.error).toBe(true));
+    expect(revokeAccess).not.toHaveBeenCalled();
+    act(() => result.current.retry());
+    await waitFor(() => expect(revokeAccess).toHaveBeenCalledOnce());
+    expect(mocks.readSubread).toHaveBeenCalledTimes(2);
+  });
   it("immediately removes old evidence when privacy or provenance identity changes", async () => {
     const { result, rerender } = renderHook(({ revision }) => useActivityOverview("a", true, revision), { initialProps: { revision: "visible:measured:r1" } });
     await waitFor(() => expect(result.current.response?.status).toBe("available"));

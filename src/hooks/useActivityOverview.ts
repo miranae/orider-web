@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { ActivityOverviewResponse } from "@shared/types/activity-overview";
 import { useAuth } from "../contexts/AuthContext";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
+import { isPublicActivityAccessError } from "../services/publicActivityDetail";
 import { loadActivityOverview } from "../services/activityOverview";
 import { PublicActivitySubreadSuperseded, readPublicActivitySubread, type PublicActivityReceipt } from "../services/publicActivityDetailCache";
 
@@ -16,7 +17,7 @@ import { PublicActivitySubreadSuperseded, readPublicActivitySubread, type Public
  * `ready` 는 **활동 문서가 도착해 이 경로의 활동임이 확인됐는가**다. 도착 전에 물으면 활동이
  * 로드되기 전에 요청이 한 번 나가고, revision 이 채워지면서 한 번 더 나간다.
  */
-export function useActivityOverview(activityId: string | undefined, ready: boolean, revision: string, receipt?: PublicActivityReceipt | null) {
+export function useActivityOverview(activityId: string | undefined, ready: boolean, revision: string, receipt?: PublicActivityReceipt | null, onAccessRevoked?: () => void) {
   const { user } = useAuth();
   const uid = user?.uid ?? null;
   const services = useFirebaseServices();
@@ -47,11 +48,12 @@ export function useActivityOverview(activityId: string | undefined, ready: boole
     void read.then((response) => { if (active) setState({ ...scope, response }); })
       .catch((error) => {
         if (!active || error instanceof PublicActivitySubreadSuperseded) return;
+        if (receipt && isPublicActivityAccessError(error)) onAccessRevoked?.();
         logClientError("useActivityOverview.load", error, { activityId, attempt });
         setState({ ...scope, failure: error });
       });
     return () => { active = false; };
-  }, [key, uid, activityId, lang, inputRevision, services, attempt, viewer, signedInAt, receipt]);
+  }, [key, uid, activityId, lang, inputRevision, services, attempt, viewer, signedInAt, receipt, onAccessRevoked]);
   const current = state?.key === key && state.services === services && state.viewer === viewer
     && state.signedInAt === signedInAt && state.receipt === receipt ? state : null;
   return { enabled: allowed, loading: allowed && !current, response: current?.response ?? null, error: Boolean(current?.failure), failure: current?.failure, retry };

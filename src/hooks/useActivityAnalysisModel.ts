@@ -237,7 +237,7 @@ export function useActivityAnalysisModel(
     activity?.isVirtualPower, activity?.virtualPowerParams, activity?.visibility,
     overviewActivity?.metadataRevision,
     overviewActivity?.updatedAt,
-  ]), publicInput?.accessReceipt);
+  ]), publicInput?.accessReceipt, publicInput?.onAccessRevoked);
   const isStrava = activity?.source === "strava";
   const sport = getSportCategory(activity?.type || (isStrava ? undefined : "Ride"));
   const isRide = sport === "ride";
