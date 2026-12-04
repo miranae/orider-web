@@ -44,7 +44,13 @@ export function useLinkedPublicActivity(activityId?: string) {
     // 다른 기기에서 바뀐 공개 범위·접근 관계는 활동/뷰어 신호로만 알 수 있다. 숨김 중에 와도 미리보기를 비우고 복귀 때 다시 확인한다.
     let stopRemote = () => {};
     if (activityId) {
-      try { stopRemote = subscribePublicActivityDetailChanges(services, activityId, invalidate); } catch { /* 계정 전환 중: 인증 변경 처리가 비운다 */ }
+      try { stopRemote = subscribePublicActivityDetailChanges(services, activityId, change => {
+        if (change !== "revoked") { invalidate(); return; }
+        ++generation;
+        needsRead = false;
+        verifiedAt = null;
+        setState(null);
+      }); } catch { /* 계정 전환 중: 인증 변경 처리가 비운다 */ }
     }
     const visibility = () => {
       const showing = document.visibilityState !== 'hidden';

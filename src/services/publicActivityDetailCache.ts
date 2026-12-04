@@ -15,7 +15,7 @@ type Entry = {
   receipt?: PublicActivityReceipt;
   reusableReceipt: boolean;
   pending?: { version: number; promise: Promise<PublicActivityReceipt> };
-  listeners: Set<() => void>;
+  listeners: Set<(change?: "revoked") => void>;
   stopSignals?: () => void;
   timeout?: ReturnType<typeof setTimeout>;
   watching: boolean;
@@ -81,9 +81,12 @@ function invalidate(entry: Entry, notify = true) {
 }
 export function forgetPublicActivityDetail(services: FirebaseServices, id: string, revoked = false) {
   const entry = scopes.get(services)?.entries.get(id);
-  if (!entry) return;
+  if (!entry || (revoked && entry.revokedAt === entry.version)) return;
   invalidate(entry, false);
-  if (revoked) entry.revokedAt = entry.version;
+  if (revoked) {
+    entry.revokedAt = entry.version;
+    for (const listener of entry.listeners) listener("revoked");
+  }
 }
 
 function watchSignals(scope: Scope, id: string, entry: Entry) {
@@ -114,7 +117,7 @@ function watchSignals(scope: Scope, id: string, entry: Entry) {
     if (denied) {
       if (!entry.worldDenied) {
         entry.worldDenied = true;
-        invalidate(entry);
+        forgetPublicActivityDetail(services, id, true);
       }
       releaseBaselineWaiters(entry);
     } else if (ready) {
@@ -163,7 +166,7 @@ function getEntry(services: FirebaseServices, id: string, contextUid: string | n
   return { scope, entry };
 }
 
-export function subscribePublicActivityDetailChanges(services: FirebaseServices, id: string, listener: () => void, contextUid = services.auth.currentUser?.uid ?? null) {
+export function subscribePublicActivityDetailChanges(services: FirebaseServices, id: string, listener: (change?: "revoked") => void, contextUid = services.auth.currentUser?.uid ?? null) {
   if (services.isSessionApproved?.(services.auth.currentUser) === false) return () => {};
   const { scope, entry } = getEntry(services, id, contextUid);
   entry.listeners.add(listener);
