@@ -80,7 +80,8 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
     for (const [listener, ids] of listeners) {
       if (!affected.some(id => ids.has(id))) continue;
       if (update.failed) {
-        listener(false, true);
+        if (update.blockedAll && admission(ids) === "denied") listener(false, false, true);
+        else listener(false, true);
         continue;
       }
       const access = admission(ids);

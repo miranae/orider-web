@@ -39,7 +39,7 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, hol
     const currentSession = () => services.auth.currentUser === sdkUser
       && sdkUser?.metadata?.lastSignInTime === signedInAt && services.isSessionApproved?.(sdkUser) !== false;
     const refresh = () => {
-      if (stopped || !currentSession()) return;
+      if (stopped || worldDenied || !currentSession()) return;
       if (loading) { again = true; return; }
       clearTimeout(retryTimer); loading = true; again = false;
       const request = ++generation.current;
@@ -111,8 +111,13 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, hol
             signalEpoch++;
             clearTimeout(retryTimer);
             again = false;
-            setState({ context, maps: {}, failed: false });
-            refreshNow();
+            if (denied) {
+              clearTimeout(baselineTimer);
+              setState({ context, maps: Object.fromEntries(ids.map(id => [id, null])), failed: false });
+            } else {
+              setState({ context, maps: {}, failed: false });
+              refreshNow();
+            }
           } else if (ready) refreshFromBaseline();
         })
       : undefined;

@@ -123,7 +123,7 @@ it("shares one connection across visible cards and refreshes only the changed ac
     expect(second.result.current.maps.b).toBeDefined();
   } finally { first.unmount(); second.unmount(); }
 });
-it("clears a Firestore-loaded map and rechecks access when the first World frame denies the activity (#1961)", async () => {
+it("clears a Firestore-loaded map without repeating the map request when the first World frame denies the activity (#1961)", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
   vi.stubEnv("VITE_ORIDER_LOCAL_WORLD", "1");
   vi.stubEnv("VITE_ORIDER_LOCAL_ACTIVITY_MAP_REDIS", "1");
@@ -143,9 +143,8 @@ it("clears a Firestore-loaded map and rechecks access when the first World frame
     m.load.mockClear();
     act(() => socket.onopen());
     act(() => socket.onmessage({ data: JSON.stringify({ v: 1, type: "activity_map_signal", deniedActivityIds: ["a"] }) }));
-    expect(view.result.current.maps.a).toBeUndefined();
     await waitFor(() => expect(view.result.current.maps).toEqual({ a: null }));
-    expect(m.load).toHaveBeenCalledWith(m.services, "a", expect.any(AbortSignal));
+    expect(m.load).not.toHaveBeenCalled();
   } finally { view.unmount(); }
 });
 it("loads once every signal has a baseline and never polls", async () => {

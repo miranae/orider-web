@@ -21,6 +21,7 @@ type Entry = {
   watching: boolean;
   firestoreBaselinesNeeded: number;
   worldReady: boolean;
+  worldDenied: boolean;
   baselineWaiters: Set<() => void>;
 };
 type Scope = {
@@ -107,17 +108,19 @@ function watchSignals(scope: Scope, id: string, entry: Entry) {
   };
   const stopActivity = watch("activity_map_signals", id);
   const stopViewer = viewer && !viewer.isAnonymous ? watch("activity_map_viewer_signals", viewer.uid) : undefined;
-  let previouslyDenied = false;
   const stopWorld = endpoint ? subscribeActivityMapSignals(services, viewer, endpoint, [id], (ready, _failed, denied, changed) => {
     if (!isCurrent(scope)) return;
     entry.worldReady = ready;
     if (denied) {
-      if (!previouslyDenied) invalidate(entry);
-      previouslyDenied = true;
+      if (!entry.worldDenied) {
+        entry.worldDenied = true;
+        invalidate(entry);
+      }
       releaseBaselineWaiters(entry);
     } else if (ready) {
-      if (previouslyDenied || changed) invalidate(entry);
-      previouslyDenied = false;
+      const accessRestored = entry.worldDenied;
+      entry.worldDenied = false;
+      if (accessRestored || changed) invalidate(entry);
       if (signalsReady(entry)) releaseBaselineWaiters(entry);
     }
   }) : undefined;
@@ -152,7 +155,7 @@ function getEntry(services: FirebaseServices, id: string, contextUid: string | n
   const existing = scope.entries.get(id);
   const entry: Entry = existing ?? {
     version: 0, listeners: new Set(), watching: true, reusableReceipt: false,
-    firestoreBaselinesNeeded: 0, worldReady: false, baselineWaiters: new Set(),
+    firestoreBaselinesNeeded: 0, worldReady: false, worldDenied: false, baselineWaiters: new Set(),
   };
   scope.entries.delete(id);
   scope.entries.set(id, entry);
@@ -202,12 +205,12 @@ export async function readPublicActivityDetail(
     try {
       if (!signalsReady(entry) && entry.watching) await waitForBaselines(entry);
       if (!isCurrent(scope)) throw Error("account_changed");
-      if ((entry.revokedAt ?? 0) > version) throw Object.assign(new Error("activity_access_changed"), { code: "functions/permission-denied" });
+      if (entry.worldDenied || (entry.revokedAt ?? 0) > version) throw Object.assign(new Error("activity_access_changed"), { code: "functions/permission-denied" });
       if (entry.version !== version) return readPublicActivityDetail(services, id, load, { contextUid });
       const reusable = signalsReady(entry);
       const detail = await load();
       if (!isCurrent(scope)) throw Error("account_changed");
-      if ((entry.revokedAt ?? 0) > version) throw Object.assign(new Error("activity_access_changed"), { code: "functions/permission-denied" });
+      if (entry.worldDenied || (entry.revokedAt ?? 0) > version) throw Object.assign(new Error("activity_access_changed"), { code: "functions/permission-denied" });
       if (entry.version !== version) return readPublicActivityDetail(services, id, load, { contextUid });
       const receipt = { detail, verifiedAt: Date.now() };
       remember(scope, id, entry, receipt, reusable && signalsReady(entry));

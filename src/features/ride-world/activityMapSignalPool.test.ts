@@ -173,7 +173,7 @@ it("4003 으로 닫히면 같은 범위로 재연결하지 않고 한 번만 보
   sockets[0]!.onclose?.({ code: 4003 });
   await vi.advanceTimersByTimeAsync(60_000);
   expect(sockets).toHaveLength(1);
-  expect(listener).toHaveBeenLastCalledWith(false, true);
+  expect(listener).toHaveBeenLastCalledWith(false, false, true);
   expect(vi.mocked(logClientError)).toHaveBeenCalledTimes(1);
   stop();
   vi.unstubAllGlobals();
