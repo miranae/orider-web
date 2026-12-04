@@ -53,7 +53,8 @@ describe("read-only running plan target route", () => {
     expect(dialog).toHaveTextContent("30분");
     expect(within(dialog).getAllByRole("listitem")).toHaveLength(3);
     expect(screen.queryByTestId("workout-editor")).not.toBeInTheDocument();
-    expect(screen.getByTestId("plan-presentation")).toHaveAttribute("data-week-offset", "1");
+    // 미리보기는 Run30 조회 중 셸에서도 먼저 열리므로, 계획 본문은 조회가 끝난 뒤 나타날 때까지 기다린다.
+    expect(await screen.findByTestId("plan-presentation")).toHaveAttribute("data-week-offset", "1");
     expect(mockCallableInvocations.slice(priorCalls).filter(({ name }) => /reserve|start|complete|reroll|revalidate|refresh/i.test(name))).toEqual([]);
     fireEvent.click(within(dialog).getByRole("button", { name: "닫기" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
