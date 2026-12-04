@@ -122,13 +122,17 @@ it.each(["available", "pending"])("rechecks pending thumbnail medals and handles
         ? [{ id: "effort", segmentId: "segment", kind: "pr", rank: 1 }]
         : [] } })
       .mockResolvedValueOnce({ data: { items: [{ id: "segment", status: "active", startLatlng: [37, 127] }] } });
-    const read = createPublicActivityClient(services("viewer")).mapMedals("a");
+    const read = createPublicActivityClient(services("viewer")).mapMarkers("a");
+    const outcome = state === "available"
+      ? expect(read).resolves.toEqual({
+        medals: [{ id: "effort", kind: "pr", rank: 1, position: [37, 127] }],
+        photoPositions: [],
+      })
+      : expect(read).rejects.toThrow("map-thumbnail/medals-unavailable");
     await vi.advanceTimersByTimeAsync(0);
     expect(mocks.call).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(750);
-    await expect(read).resolves.toEqual(state === "available"
-      ? [{ id: "effort", kind: "pr", rank: 1, position: [37, 127] }]
-      : []);
+    await outcome;
     expect(mocks.call.mock.calls.filter(([input]) => input.mapMedalsOnly)).toHaveLength(2);
   } finally {
     mocks.call.mockReset();

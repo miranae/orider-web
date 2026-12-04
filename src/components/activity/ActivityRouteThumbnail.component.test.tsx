@@ -318,16 +318,30 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     }
   });
 
-  it("does not publish a thumbnail when segment medals cannot be loaded", async () => {
+  it.each([
+    { segmentEffortCount: 1, photoCount: 0, marker: "segment medals" },
+    { segmentEffortCount: 0, photoCount: 1, marker: "photo locations" },
+  ])("does not publish a thumbnail when $marker cannot be loaded", async ({ segmentEffortCount, photoCount }) => {
     routeMapControl.projectionForCapture = true;
     installSuccessfulCoordinator();
     setCallableImplementation("getActivityPublicStreams", () => { throw new Error("temporary stream failure"); });
     const onSettled = vi.fn();
     renderWithProviders(<ActivityRouteThumbnail {...baseProps} contentRevision={1} contentSelectedRevision={1}
-      captureOnly segmentEffortCount={1} onSettled={onSettled} />, { authenticated: true, user: { uid: baseProps.userId } });
+      captureOnly segmentEffortCount={segmentEffortCount} photoCount={photoCount} onSettled={onSettled} />, { authenticated: true, user: { uid: baseProps.userId } });
     await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
     expect(mockCallableInvocations.some(({ name }) => name === "getActivityPublicStreams")).toBe(true);
     expect(thumbnailInvocations()).toHaveLength(0);
+  });
+
+  it("publishes with the legacy marker response when photo coordinates are absent", async () => {
+    routeMapControl.projectionForCapture = true;
+    installSuccessfulCoordinator();
+    const request = vi.fn(() => ({ data: { activityId: baseProps.activityId, state: "available", mapMedals: [] } }));
+    setCallableImplementation("getActivityPublicStreams", request);
+    renderWithProviders(<ActivityRouteThumbnail {...baseProps} contentRevision={1} contentSelectedRevision={1}
+      captureOnly photoCount={1} />, { authenticated: true, user: { uid: baseProps.userId } });
+    await waitFor(() => expect(thumbnailInvocations()).toHaveLength(2));
+    expect(request).toHaveBeenCalledTimes(1);
   });
 
   it("records a visible live map while background capture is still pending", async () => {

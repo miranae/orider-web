@@ -601,21 +601,14 @@ export function CanonicalActivityRouteThumbnail({
 
       if (!stillCurrent()) return;
       let mapProjection = variant === "wide" ? projection : undefined;
-      const hasMedalCandidates = (segmentEffortCount ?? 0) > 0;
-      if (hasMedalCandidates && !projection) throw new Error("map-thumbnail/medal-projection-missing");
-      if (projection && (hasMedalCandidates || (photoCount ?? 0) > 0)) {
-        const markers = await createPublicActivityClient(services).mapMarkers(activityId).catch(error => {
-          if (hasMedalCandidates) throw error;
-          if (stillCurrent()) logClientError("ActivityRouteThumbnail.photos", error, { activityId }, services, viewer, "", stillCurrent);
-          return null;
-        });
+      if ((segmentEffortCount ?? 0) > 0 || (photoCount ?? 0) > 0) {
+        if (!projection) throw new Error("map-thumbnail/marker-projection-missing");
+        const markers = await createPublicActivityClient(services).mapMarkers(activityId);
         if (!stillCurrent()) return;
         // Marker data augments this first image. It never changes the canonical key.
-        if (markers) {
-          drawMapThumbnailPhotos(snapshot, projection, markers.photoPositions);
-          const placed = pinMedalsToDisplayedRoute(markers.medals, [routeTrackSlots(polyline)]);
-          if (drawMapThumbnailMedals(snapshot, projection, placed) && mapProjection) mapProjection += ";medals";
-        }
+        drawMapThumbnailPhotos(snapshot, projection, markers.photoPositions);
+        const placed = pinMedalsToDisplayedRoute(markers.medals, [routeTrackSlots(polyline)]);
+        if (drawMapThumbnailMedals(snapshot, projection, placed) && mapProjection) mapProjection += ";medals";
       }
       phase = "encode";
       telemetry?.begin("encodeMs");

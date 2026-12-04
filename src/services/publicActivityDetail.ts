@@ -82,7 +82,7 @@ export function createPublicActivityClient(services: FirebaseServices, options: 
     })]); }
     finally { clearTimeout(timer); if (onAbort) options.signal?.removeEventListener("abort", onAbort); }
   }
-  async function mapMarkers(activityId: string) {
+  async function loadMapMarkers(activityId: string, retryPending: boolean) {
     const read = async () => {
       const result = await call<{ activityId: string; state: string; mapMedals?: unknown; photoLocations?: unknown }>(
         "getActivityPublicStreams", { activityId, mapMedalsOnly: true },
@@ -92,11 +92,12 @@ export function createPublicActivityClient(services: FirebaseServices, options: 
       return result;
     };
     let result = await read();
-    if (result.state === "pending") {
-      // Give in-flight stream processing one chance to finish before using the available markers.
+    if (retryPending && result.state === "pending") {
+      // Check once more before deferring the first thumbnail until a later view.
       await new Promise(resolve => setTimeout(resolve, 750));
       result = await read();
     }
+    if (result.state === "pending") throw new Error("map-thumbnail/medals-unavailable");
     const photoPositions = Array.isArray(result.photoLocations)
       ? result.photoLocations.map((photo: { location?: unknown } | null) => photo?.location).filter(isRoutePosition)
       : [];
@@ -124,8 +125,8 @@ export function createPublicActivityClient(services: FirebaseServices, options: 
         ...streams, runningBestEffortsFacts: validatedRunEffortFacts(result.runningBestEffortsFacts, result.streamInputRevision) ?? undefined,
       }, result.cadenceUnit) };
     },
-    mapMarkers,
-    mapMedals: async (activityId: string) => (await mapMarkers(activityId)).medals,
+    mapMarkers: (activityId: string) => loadMapMarkers(activityId, true),
+    mapMedals: async (activityId: string) => (await loadMapMarkers(activityId, false)).medals,
     setNativeMemo: (activityId: string, memo: string, expectedMemoRevision: string) => call<{ status: "updated" | "unchanged"; memoRevision: string }>("setActivityNativeMemo", { activityId, memo, expectedMemoRevision }),
     photos: (activityId: string) => call<{ photos: NonNullable<PublicActivityDetail["content"]["photos"]>; truncated: boolean }>("getActivityPublicPhotos", { activityId }),
     comments: (activityId: string, cursor: string | null = null) => call<PublicCommentsPage>("getActivityPublicComments", { activityId, ...(cursor ? { cursor } : {}) }),
