@@ -151,7 +151,7 @@ it("announces an activity content change only after hiding or restoring Strava p
     mocks.call.mockResolvedValue({ data: { hiddenIds: ["p1"] } });
     await expect(setProviderPhotosHidden(services(), "ride", ["p1"], true)).resolves.toEqual(["p1"]);
     expect(changed).toHaveBeenCalledTimes(1);
-    expect((changed.mock.calls[0][0] as CustomEvent).detail).toEqual({ activityId: "ride" });
+    expect((changed.mock.calls[0][0] as CustomEvent).detail).toEqual({ activityId: "ride", membershipMayChange: false });
     mocks.call.mockRejectedValue(new Error("denied"));
     await expect(setProviderPhotosHidden(services(), "ride", ["p1"], false)).rejects.toThrow("denied");
     mocks.call.mockResolvedValue({ data: { hiddenIds: [1] } });
