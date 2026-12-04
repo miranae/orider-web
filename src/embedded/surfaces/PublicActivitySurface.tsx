@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef } from "react";
-import ActivityRouteThumbnail, { CanonicalActivityRouteThumbnail } from "../../components/activity/ActivityRouteThumbnail";
+import ActivityRouteThumbnail, { CanonicalActivityRouteThumbnail, type MapThumbnailVariant } from "../../components/activity/ActivityRouteThumbnail";
 import { ActivityPublicAccess } from "../../features/activity/detail/ActivityPublicAccess";
 import ActivityPage from "../../pages/ActivityPage";
 import type { PublicActivitySessionOptions } from "../../hooks/usePublicActivitySession";
 
 /** Embedded and web links share the existing activity detail presentation. */
-export default function PublicActivitySurface(props: PublicActivitySessionOptions & { thumbnailOnly?: boolean }) {
+export default function PublicActivitySurface(props: PublicActivitySessionOptions & { thumbnailOnly?: boolean; thumbnailShape?: MapThumbnailVariant }) {
   // 테마 변경 등으로 onReady 가 새로 만들어져도 앱에는 완료를 한 번만 보낸다.
   const settledOnce = useRef(false);
   const onReady = useRef(props.onReady);
@@ -27,11 +27,11 @@ export default function PublicActivitySurface(props: PublicActivitySessionOption
         return <CanonicalActivityRouteThumbnail key={model.accessRevision} activityId={activity.id}
           segmentEffortCount={activity.segmentEffortCount} userId={activity.userId} polyline=""
           encodedPolylineParts={encodedParts} visibility={activity.visibility} layout="mobile" mobileFullBleed={false}
-          allowCapture={false} onSettled={settle} />;
+          shape={props.thumbnailShape} allowCapture={false} onSettled={settle} />;
       }
       return <ActivityRouteThumbnail activityId={activity.id} segmentEffortCount={activity.segmentEffortCount} userId={activity.userId}
-        polyline={activity.thumbnailTrack} visibility={activity.visibility} layout="mobile" mobileFullBleed={false}
-        onSettled={settle} />;
+        photoCount={activity.photoCount} polyline={activity.thumbnailTrack} visibility={activity.visibility} layout="mobile" mobileFullBleed={false}
+        shape={props.thumbnailShape} onSettled={settle} />;
     }}</ActivityPublicAccess>;
   }
   return <ActivityPage publicAccess={props} />;

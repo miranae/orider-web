@@ -114,6 +114,28 @@ it("does not request preview medals after the host withdraws approval during App
   expect(mocks.call).not.toHaveBeenCalled();
 });
 
+it.each(["available", "pending"])("rechecks pending thumbnail medals and handles a subsequent %s response", async state => {
+  vi.useFakeTimers();
+  try {
+    mocks.call.mockResolvedValueOnce({ data: { activityId: "a", state: "pending", mapMedals: [] } })
+      .mockResolvedValueOnce({ data: { activityId: "a", state, mapMedals: state === "available"
+        ? [{ id: "effort", segmentId: "segment", kind: "pr", rank: 1 }]
+        : [] } })
+      .mockResolvedValueOnce({ data: { items: [{ id: "segment", status: "active", startLatlng: [37, 127] }] } });
+    const read = createPublicActivityClient(services("viewer")).mapMedals("a");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.call).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(750);
+    await expect(read).resolves.toEqual(state === "available"
+      ? [{ id: "effort", kind: "pr", rank: 1, position: [37, 127] }]
+      : []);
+    expect(mocks.call.mock.calls.filter(([input]) => input.mapMedalsOnly)).toHaveLength(2);
+  } finally {
+    mocks.call.mockReset();
+    vi.useRealTimers();
+  }
+});
+
 it("does not send an embedded medal request after host rejection while resolving the SDK token", async () => {
   const source = services("viewer");
   let approved = true;

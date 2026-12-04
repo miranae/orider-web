@@ -121,6 +121,7 @@ export function MobileRouteThumbnail({ activity, priority = false, content }: { 
   if (!hasMap && photoCount === 0) return null;
   const map = hasMap && <div className="mobile-feed-map">
     <ActivityRouteThumbnail activityId={activity.id} segmentEffortCount={activity.segmentEffortCount} userId={activity.userId} polyline={activity.thumbnailTrack}
+      photoCount={photoCount}
       mapImageUrl={activity.mapImageUrl} squareImageUrl={squareMapImageUrl} visibility={activity.visibility} contentRevision={activity.contentRevision}
       contentSelectedRevision={activity.contentSelectedRevision} priority={priority} layout="mobile" mobileFullBleed={false}
       shape={squareMap ? "square" : "wide"} mapPrivacyEnabled={mapPrivacyEnabled === true || Object.prototype.hasOwnProperty.call(activity, "activityMapPrivacyV1")}

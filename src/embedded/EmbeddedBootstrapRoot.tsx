@@ -614,6 +614,7 @@ function AuthorizedSurface({
               ) : surfaceKind === "activity-public" && activityId ? (
                 <PublicActivitySurface embedded activityId={activityId} commentId={embeddedTarget} retryKey={retryKey}
                   thumbnailOnly={embeddedParams.get("view") === "thumbnail"}
+                  thumbnailShape={embeddedParams.get("shape") === "square" ? "square" : "wide"}
                   onReady={() => bridge.send("surface.ready", { activityId })}
                   onError={(code) => bridge.send("surface.error", { code })} />
               ) : surfaceKind === "activity-analysis" && activityId ? (
