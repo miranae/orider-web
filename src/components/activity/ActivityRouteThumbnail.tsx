@@ -215,8 +215,7 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
   const approval = props.feedPreviewApproval;
   const feedPreviewAllowed = approval?.uid === (viewer?.uid ?? null) && approval.signedInAt === signedInAt
     && services.isSessionApproved?.(viewer) !== false && !props.captureOnly;
-  const feedImageUrl = props.encodedPolylineParts ? null
-    : (props.shape === "square" ? props.squareImageUrl : props.mapImageUrl) ?? null;
+  const feedImageUrl = props.shape === "square" ? props.squareImageUrl : props.mapImageUrl;
   const hasFeedPreview = !!(feedImageUrl || props.polyline || props.encodedPolylineParts?.length);
   const feedWithoutRoute = feedPreviewAllowed && !hasFeedPreview;
   const { onSettled } = props;
@@ -228,8 +227,8 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
     if (feedWithoutRoute) onSettled?.();
   }, [feedWithoutRoute, onSettled]);
 
-  const captureFeedThumbnail = !props.encodedPolylineParts
-    && resolveActivityMapThumbnailRevision(props.contentRevision, props.contentSelectedRevision).kind === "managed";
+  const captureFeedThumbnail = resolveActivityMapThumbnailRevision(props.contentRevision, props.contentSelectedRevision).kind === "managed"
+    || (!!props.encodedPolylineParts?.length && props.contentRevision === null && props.contentSelectedRevision === null);
   return <div ref={host} aria-hidden={props.captureOnly ? true : undefined}
     className={props.captureOnly ? "absolute inset-0 pointer-events-none" : undefined}>
     {feedPreviewAllowed
@@ -253,7 +252,8 @@ function VerifiedActivityRouteThumbnail(props: ActivityRouteThumbnailProps & { o
   const { maps, failed } = usePublicActivityMaps([props.activityId], onScreen);
   const map = onScreen ? maps[props.activityId] : undefined;
   const mapResolved = onScreen && Object.prototype.hasOwnProperty.call(maps, props.activityId);
-  const hasRoute = !!(map && (map.mapPreview.encodedPolyline || map.mapPreview.encodedPolylineParts?.length));
+  const hasRoute = !!(map && (map.mapPreview.encodedPolyline || map.mapPreview.encodedPolylineParts?.length
+    || (props.shape === "square" ? map.mapPreview.squareImageUrl : map.mapPreview.imageUrl)));
   const { onSettled } = props;
   // 조회 실패는 잠시 뒤 다시 시도하므로 완료로 보지 않는다. 서버가 경로 없음을 확정했을 때만 알린다.
   const settledWithoutRoute = !hasRoute && mapResolved;
@@ -282,7 +282,7 @@ function VerifiedActivityRouteThumbnail(props: ActivityRouteThumbnailProps & { o
       encodedPolylineParts={map.mapPreview.encodedPolylineParts} mapImageUrl={map.mapPreview.imageUrl}
       squareImageUrl={map.mapPreview.squareImageUrl}
       contentRevision={map.contentRevision} contentSelectedRevision={map.contentSelectedRevision}
-      allowCapture={!map.mapPreview.encodedPolylineParts && map.contentRevision !== undefined && map.contentSelectedRevision !== undefined} />;
+      allowCapture={map.contentRevision !== undefined && map.contentSelectedRevision !== undefined} />;
   }
   if (props.captureOnly) return null;
   if (failed || mapResolved) return <MapUnavailableNotice failed={failed} />;
@@ -299,8 +299,8 @@ function ActivityRouteThumbnailPublication(props: CanonicalActivityRouteThumbnai
     feedApproved, mapImageUrl, squareImageUrl } = props;
   const primaryImageUrl = shape === "wide" ? mapImageUrl : squareImageUrl;
   const companionImageUrl = shape === "wide" ? squareImageUrl : mapImageUrl;
-  const publishCompanion = publishBothShapes && allowCapture && !encodedPolylineParts && !!polyline
-    && !(feedApproved && companionImageUrl);
+  const publishCompanion = publishBothShapes && allowCapture && !!(polyline || encodedPolylineParts?.length)
+    && !(feedApproved && !encodedPolylineParts && companionImageUrl);
   const [primarySettled, setPrimarySettled] = useState(false);
   const [companionSettled, setCompanionSettled] = useState(false);
   const settlePrimary = useCallback(() => setPrimarySettled(true), []);
@@ -310,7 +310,7 @@ function ActivityRouteThumbnailPublication(props: CanonicalActivityRouteThumbnai
   }, [publishCompanion, primarySettled, companionSettled, onSettled]);
 
   return <>
-    <CanonicalActivityRouteThumbnail {...props} allowCapture={allowCapture && !(feedApproved && primaryImageUrl)}
+    <CanonicalActivityRouteThumbnail {...props} allowCapture={allowCapture && !(feedApproved && !encodedPolylineParts && primaryImageUrl)}
       onSettled={publishCompanion && onSettled ? settlePrimary : onSettled} />
     {publishCompanion && <CanonicalActivityRouteThumbnail {...props} shape={shape === "wide" ? "square" : "wide"}
       captureOnly telemetry={undefined} onSettled={onSettled ? settleCompanion : undefined} />}
@@ -352,7 +352,7 @@ export function CanonicalActivityRouteThumbnail({
   const variant: MapThumbnailVariant = shape === "square" ? "square" : "wide";
   const dimensions = MAP_THUMBNAIL_DIMENSIONS[variant];
   // 표시 모양에 맞는 정본만 받는다. square 에 wide 이미지를, wide 에 square 이미지를 쓰지 않는다.
-  const storedImageUrl = encodedPolylineParts ? null : variant === "square" ? squareImageUrl : mapImageUrl;
+  const storedImageUrl = variant === "square" ? squareImageUrl : mapImageUrl;
   const routeParts = useMemo(() => encodedPolylineParts?.map(part => decodeTrack(part, 200)), [encodedPolylineParts]);
   const [loadedImageUrl, setLoadedImageUrl] = useState<string | null>(null);
   const [timedOutImageUrl, setTimedOutImageUrl] = useState<string | null>(null);
@@ -374,7 +374,11 @@ export function CanonicalActivityRouteThumbnail({
     ? `managed:${revisionState.headRevision}:${revisionState.selectedRevision}`
     : revisionState.kind;
 
-  const keyIdentity = `${activityId}:${encodedPolylineParts ? JSON.stringify(encodedPolylineParts) : polyline}:${revisionIdentity}`;
+  const routeSource = encodedPolylineParts?.length
+    ? `parts\0${JSON.stringify(encodedPolylineParts.map(part => part.trim()))}`
+    : polyline.trim();
+  const multipart = !!encodedPolylineParts?.length;
+  const keyIdentity = `${activityId}:${routeSource}:${revisionIdentity}`;
   const snapshotOwner = user?.uid ?? "anonymous";
   const liveHost = useRef<HTMLDivElement>(null);
   const liveScope = useMemo(() => ({ keyIdentity, services }), [keyIdentity, services]);
@@ -442,7 +446,7 @@ export function CanonicalActivityRouteThumbnail({
     if (host) telemetry?.begin("liveMapMs");
   }, [telemetry]);
   const canonicalKey = derivedKey?.activityId === activityId
-    && derivedKey.sourcePolyline === polyline
+    && derivedKey.routeSource === routeSource
     && derivedKey.revisionIdentity === revisionIdentity
     && derivedKey.variant === variant
     ? derivedKey
@@ -451,15 +455,19 @@ export function CanonicalActivityRouteThumbnail({
   const canonicalVersion = canonicalKey?.sourceHash ?? "";
   const captureIdentity = `${canonicalFileName}:${canonicalVersion}:${revisionIdentity}`;
   activeCanonicalKey.current = captureIdentity;
-  const canonicalImageUrl = !encodedPolylineParts && canonicalKey && isCanonicalMapThumbnailUrl(
+  const publishedMultipart = !routeSource && (serverPublishedImage || feedApproved) && revisionState.kind !== "invalid"
+    ? { activityId, selectedRevision: revisionState.kind === "managed" ? revisionState.selectedRevision : undefined, variant }
+    : undefined;
+  const canonicalImageUrl = isCanonicalMapThumbnailUrl(
     imageUrl,
     userId,
     canonicalFileName,
     services.firestore.app.options.storageBucket,
     // 서버가 승인한 같은 리비전의 가로 정본은 미리보기 단순화가 바뀌어도 재사용한다.
-    serverPublishedImage && variant === "wide" && revisionState.kind === "managed"
+    !multipart && serverPublishedImage && variant === "wide" && revisionState.kind === "managed"
       ? `${activityId}.r${revisionState.selectedRevision}` : undefined,
-    feedApproved && revisionState.kind === "legacy" ? { activityId, variant } : undefined,
+    !multipart && feedApproved && revisionState.kind === "legacy" ? { activityId, variant } : undefined,
+    publishedMultipart,
   ) && imageUrl !== failedImageUrl ? imageUrl : null;
   const imageLoaded = !!canonicalImageUrl && loadedImageUrl === canonicalImageUrl;
   const setImageRef = useCallback((image: HTMLImageElement | null) => {
@@ -482,7 +490,7 @@ export function CanonicalActivityRouteThumbnail({
     let cancelled = false;
     setDerivedKey(null);
     telemetry?.begin("keyMs");
-    void deriveCanonicalMapThumbnailKey(activityId, polyline, revisionState, variant).then((key) => {
+    void deriveCanonicalMapThumbnailKey(activityId, routeSource, multipart, revisionState, variant).then((key) => {
       if (!cancelled) {
         telemetry?.end("keyMs");
         setDerivedKey(key);
@@ -496,7 +504,7 @@ export function CanonicalActivityRouteThumbnail({
       }
     });
     return () => { cancelled = true; };
-  }, [activityId, polyline, revisionIdentity, revisionState, keyIdentity, variant, telemetry]);
+  }, [activityId, routeSource, multipart, revisionState, keyIdentity, variant, telemetry]);
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
@@ -508,7 +516,7 @@ export function CanonicalActivityRouteThumbnail({
   // 활동을 볼 수 있는 누구나 첫 썸네일을 발행한다(잘못된 이미지는 주인이 지운다).
   // 실제 접근 권한은 prepare/finalize callable이 최신 서버 상태로 최종 강제한다.
   const mayCapture = revisionState.kind !== "invalid" && (visibility === "everyone" || !!user);
-  const needsCapture = !encodedPolylineParts && allowCapture && mayCapture && webpCaptureSupported !== false && !!canonicalKey && !canonicalImageUrl;
+  const needsCapture = allowCapture && mayCapture && webpCaptureSupported !== false && !!canonicalKey && !canonicalImageUrl;
   // 정본이 있거나, 키 계산이 끝났는데 캡처 대상이 아니거나, 이번 캡처 시도가 정본 없이 끝나면 완료로 본다.
   const segmentedPreviewReady = !encodedPolylineParts || captureOnly
     || (!!snapshotUrl && loadedSnapshotUrl === snapshotUrl)
@@ -536,12 +544,12 @@ export function CanonicalActivityRouteThumbnail({
     if (captureOnly ? !settled : !onScreen || !liveOutcome) return;
     const reason = result?.reason ?? (imageTimedOut ? "image_timeout" : storedUrlFailed ? "stored_url_failed"
       : failedImageUrl ? "captured_url_failed"
-      : encodedPolylineParts ? "segment_parts" : !allowCapture ? "capture_not_allowed"
+      : !allowCapture ? "capture_not_allowed"
         : webpCaptureSupported === false ? "webp_unsupported" : storedImageUrl ? "key_mismatch"
           : liveOutcome === "fallback" ? "map_unavailable" : "missing_image");
     telemetry.finish(liveOutcome ?? "fallback", reason, storedUrlFailed);
   }, [telemetry, captureIdentity, canonicalImageUrl, imageLoaded, captureOnly, failedImageUrl, timedOutImageUrl,
-    settled, onScreen, snapshotUrl, liveResult, keyIdentity, encodedPolylineParts, allowCapture, storedImageUrl, captureEndedIdentity]);
+    settled, onScreen, snapshotUrl, liveResult, keyIdentity, allowCapture, storedImageUrl, captureEndedIdentity]);
   useEffect(() => {
     if (settled) onSettled?.();
   }, [settled, onSettled]);
@@ -628,7 +636,7 @@ export function CanonicalActivityRouteThumbnail({
         if (markers.photoPositions.length || markers.medals.length) {
           if (!projection) throw new Error("map-thumbnail/marker-projection-missing");
           drawMapThumbnailPhotos(snapshot, projection, markers.photoPositions);
-          const placed = pinMedalsToDisplayedRoute(markers.medals, [routeTrackSlots(polyline)]);
+          const placed = pinMedalsToDisplayedRoute(markers.medals, routeParts ?? [routeTrackSlots(polyline)]);
           if (drawMapThumbnailMedals(snapshot, projection, placed) && mapProjection) mapProjection += ";medals";
         }
       }
@@ -697,7 +705,7 @@ export function CanonicalActivityRouteThumbnail({
         setCaptureEndedIdentity(captureIdentity);
       }
     }
-  }, [activityId, canonicalFileName, captureIdentity, captureSlot, dimensions, liveScope, needsCapture, photoCount, polyline, revisionState, segmentEffortCount, services, variant, telemetry]);
+  }, [activityId, canonicalFileName, captureIdentity, captureSlot, dimensions, liveScope, needsCapture, photoCount, polyline, routeParts, revisionState, segmentEffortCount, services, variant, telemetry]);
 
   if (captureOnly) return captureSlot ? renderCaptureViewport() : null;
 
@@ -712,7 +720,7 @@ export function CanonicalActivityRouteThumbnail({
   const placeholder = <MapThumbnailSkeleton />;
   const feedRouteBeforeImage = feedApproved && !storedImageUrl;
   const feedPreviewOnly = feedApproved && (!!storedImageUrl || !!encodedPolylineParts);
-  const liveRoute = snapshotUrl ? (
+  const liveRoute = !routeSource ? <MapUnavailableNotice /> : snapshotUrl ? (
     <img key={snapshotUrl} src={snapshotUrl} alt={isMobile ? "" : t("card.routeMapAlt")} className="w-full h-full object-cover"
       onLoad={() => setLoadedSnapshotUrl(snapshotUrl)} onError={handleLiveFallback} />
   ) : visible && onScreen && (feedRouteBeforeImage || resolvedKeyIdentity === keyIdentity) ? (
@@ -734,7 +742,7 @@ export function CanonicalActivityRouteThumbnail({
           onPreviewReady={feedPreviewOnly ? handleLiveFallback : undefined}
           loadingPlaceholder={placeholder}
           previewOnly={feedPreviewOnly}
-          fallbackImageUrl={feedApproved || encodedPolylineParts || mapImageUrl === failedImageUrl ? null : mapImageUrl}
+          fallbackImageUrl={feedApproved || multipart || mapImageUrl === failedImageUrl ? null : mapImageUrl}
         />
       </Suspense>
     </div>
@@ -847,7 +855,7 @@ export function CanonicalActivityRouteThumbnail({
 
 interface CanonicalMapThumbnailKey {
   activityId: string;
-  sourcePolyline: string;
+  routeSource: string;
   sourceHash: string;
   fileName: string;
   revisionIdentity: string;
@@ -881,7 +889,11 @@ export function resolveActivityMapThumbnailRevision(
 }
 
 export async function getPolylineHash(polyline: string): Promise<string> {
-  const source = `${MAP_THUMBNAIL_RENDER_VERSION}\0${polyline.trim()}`;
+  return hashMapThumbnailSource(polyline.trim());
+}
+
+async function hashMapThumbnailSource(routeSource: string): Promise<string> {
+  const source = `${MAP_THUMBNAIL_RENDER_VERSION}\0${routeSource}`;
   const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(source));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -898,21 +910,22 @@ export async function getCanonicalMapThumbnailFileName(
 
 async function deriveCanonicalMapThumbnailKey(
   activityId: string,
-  sourcePolyline: string,
+  routeSource: string,
+  multipart: boolean,
   revision: ActivityMapThumbnailRevision,
   variant: MapThumbnailVariant,
 ): Promise<CanonicalMapThumbnailKey | null> {
-  if (revision.kind === "invalid") return null;
-  const sourceHash = await getPolylineHash(sourcePolyline);
+  if (revision.kind === "invalid" || !routeSource) return null;
+  const sourceHash = await hashMapThumbnailSource(routeSource);
   const revisionIdentity = revision.kind === "managed"
     ? `managed:${revision.headRevision}:${revision.selectedRevision}`
     : revision.kind;
   const revisionSuffix = revision.kind === "managed" ? `.r${revision.selectedRevision}` : "";
   return {
     activityId,
-    sourcePolyline,
+    routeSource,
     sourceHash,
-    fileName: `${activityId}${revisionSuffix}.${MAP_THUMBNAIL_DIMENSIONS[variant].fileInfix}${sourceHash.slice(0, 16)}.webp`,
+    fileName: `${activityId}${revisionSuffix}.${MAP_THUMBNAIL_DIMENSIONS[variant].fileInfix}${multipart ? "parts-" : ""}${sourceHash.slice(0, 16)}.webp`,
     revisionIdentity,
     variant,
   };
@@ -925,8 +938,9 @@ export function isCanonicalMapThumbnailUrl(
   storageBucket: string | undefined,
   publishedRevisionStem?: string,
   approvedFeedPreview?: { activityId: string; variant: MapThumbnailVariant },
+  publishedMultipart?: { activityId: string; selectedRevision?: number; variant: MapThumbnailVariant },
 ): boolean {
-  if (!url || !userId || !canonicalFileName || !storageBucket) return false;
+  if (!url || !userId || (!canonicalFileName && !publishedMultipart) || !storageBucket) return false;
 
   try {
     const parsed = new URL(url);
@@ -943,6 +957,14 @@ export function isCanonicalMapThumbnailUrl(
     if (!objectPath.startsWith(prefix)) return false;
     const fileName = objectPath.slice(prefix.length);
     if (fileName === canonicalFileName || isOwnerReplacementFileName(fileName, canonicalFileName)) return true;
+    if (publishedMultipart) {
+      const { activityId, selectedRevision, variant } = publishedMultipart;
+      const stem = selectedRevision == null ? activityId : `${activityId}.r${selectedRevision}`;
+      const suffix = fileName.slice(stem.length);
+      return fileName.startsWith(stem) && (variant === "square"
+        ? /^(?:\.g[0-9a-f]{12})?\.route-v2-sq-parts-[0-9a-f]{16}\.webp$/.test(suffix)
+        : /^(?:\.g[0-9a-f]{12})?\.route-v2-parts-[0-9a-f]{16}\.webp$/.test(suffix));
+    }
     const feedPrefix = approvedFeedPreview && `${approvedFeedPreview.activityId}.r`;
     if (feedPrefix && fileName.startsWith(feedPrefix)) {
       const suffix = fileName.slice(feedPrefix.length);

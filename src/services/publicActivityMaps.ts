@@ -15,6 +15,14 @@ export function decodePublicMapPolylineParts(value: unknown): [number, number][]
     points.reduce((sum, part) => sum + part.length, 0) > 200) return null;
   return points;
 }
+function multipartImageUrl(value: unknown, marker: "parts" | "sq-parts"): string | null {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    const suffix = new RegExp(`\\.route-v2-${marker}-[0-9a-f]{16}\\.webp$`);
+    return url.hostname === "firebasestorage.googleapis.com" && suffix.test(url.pathname) ? value : null;
+  } catch { return null; }
+}
 type Pending = { resolve: (value: PublicActivityMap | null) => void; reject: (reason: unknown) => void };
 type QueuedMap = Pending & { consumers: Set<AbortSignal | undefined>; lifetime: AbortController };
 const BURST_REQUESTS = 10;
@@ -89,8 +97,10 @@ export function loadPublicActivityMap(services: FirebaseServices, activityId: st
           if (!("unavailable" in item) && item.mapPreview.encodedPolylineParts !== undefined) {
             const parts = item.mapPreview.encodedPolylineParts;
             if (item.mapPreview.encodedPolyline !== null || !decodePublicMapPolylineParts(parts)) throw Error("invalid_public_maps");
-            // 분리된 경로에 예전 연결 선이 그려진 정적 이미지를 섞지 않는다.
-            item.mapPreview = { ...item.mapPreview, imageUrl: null, squareImageUrl: null };
+            // 조각 모양의 정본만 전달한다. 렌더러가 소유자, 버킷, 리비전과 경로 해시를 확인한다.
+            item.mapPreview = { ...item.mapPreview,
+              imageUrl: multipartImageUrl(item.mapPreview.imageUrl, "parts"),
+              squareImageUrl: multipartImageUrl(item.mapPreview.squareImageUrl, "sq-parts") };
           }
           // 정사각 정본(squareImageUrl)은 부가 필드다. 구버전 서버엔 없고, 형식이 이상하면 이 값만 버린다 —
           // 부가 필드 하나 때문에 같은 배치의 기존 지도까지 실패시키지 않는다(카드는 실시간 지도로 대체된다).

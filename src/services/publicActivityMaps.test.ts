@@ -80,6 +80,13 @@ it("accepts bounded disconnected geometry and discards a stale joined image", as
  const result = await loadPublicActivityMap(services(), "a");
  expect(result?.mapPreview).toEqual({ encodedPolyline: null, encodedPolylineParts: parts, imageUrl: null, squareImageUrl: null });
 });
+it("retains a published multipart variant while geometry is still needed for its companion", async () => {
+ const encodedPolylineParts = [encodePolyline([[37, 127], [37.01, 127.01]])];
+ const imageUrl = "https://firebasestorage.googleapis.com/v0/b/test/o/map_thumbnails%2Fowner%2Fa.r1.route-v2-parts-0123456789abcdef.webp";
+ const item = { ...row("a"), mapPreview: { encodedPolyline: null, encodedPolylineParts, imageUrl, squareImageUrl: null } };
+ m.call.mockResolvedValueOnce({ data: { items: [item] } });
+ await expect(loadPublicActivityMap(services(), "a")).resolves.toEqual(item);
+});
 it.each([[], ["_"], Array(101).fill("????"), [encodePolyline(Array.from({length:201}, (_, i) => [37+i/10000, 127] as [number,number]))]].map(parts => ({ parts })))("rejects malformed or unbounded disconnected geometry", async ({ parts: encodedPolylineParts }) => {
  m.call.mockResolvedValueOnce({ data: { items: [{ ...row("a"), mapPreview: { encodedPolyline: null, imageUrl: null, encodedPolylineParts } }] } });
  await expect(loadPublicActivityMap(services(), "a")).rejects.toThrow("invalid_public_maps");
