@@ -147,6 +147,15 @@ it("clears a Firestore-loaded map without repeating the map request when the fir
     expect(m.load).not.toHaveBeenCalled();
   } finally { view.unmount(); }
 });
+it("drops the cached map on Firestore denial without fetching it again", async () => {
+  const view = renderHook(() => usePublicActivityMaps(["a"]));
+  signal("a", 1);
+  await waitFor(() => expect(view.result.current.maps.a).toEqual(map));
+  act(() => m.listeners[0]!.error(Object.assign(new Error("denied"), { code: "permission-denied" })));
+  expect(view.result.current.maps.a).toBeNull();
+  expect(m.load).toHaveBeenCalledOnce();
+});
+
 it("loads once every signal has a baseline and never polls", async () => {
   vi.useFakeTimers();
   const view = renderHook(() => usePublicActivityMaps(["a", "b"]));
