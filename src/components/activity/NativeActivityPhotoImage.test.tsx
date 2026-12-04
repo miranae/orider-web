@@ -9,8 +9,10 @@ vi.mock("../../services/nativeActivityPhoto", () => ({
 }));
 vi.mock("../../services/errorLogger", () => ({ logClientError: vi.fn() }));
 
-const photo = { activityId: "ride", photoId: "photo" };
+let photoSequence = 0;
+let photo: { activityId: string; photoId: string };
 beforeEach(() => {
+  photo = { activityId: "ride", photoId: `photo-${++photoSequence}` };
   mock.load.mockReset().mockResolvedValue(new Blob(["image"]));
   mock.authorize.mockReset().mockResolvedValue(undefined);
   mock.create.mockReset().mockImplementation(() => `blob:photo-${mock.create.mock.calls.length}`);
@@ -59,18 +61,20 @@ function mockViewport() {
   };
 }
 
-it("clears offscreen bytes when the caller uses the default photo behavior", async () => {
+it("reuses a downloaded photo when it re-enters the viewport", async () => {
   const intersect = mockViewport();
   render(<NativeActivityPhotoImage nativePhoto={photo} alt="Ride photo" />);
   expect(mock.load).not.toHaveBeenCalled();
   intersect(true);
-  await screen.findByRole("img");
+  const image = await screen.findByRole("img");
   intersect(false);
-  expect(screen.queryByRole("img")).not.toBeInTheDocument();
-  expect(mock.revoke).toHaveBeenCalledWith("blob:photo-1");
+  intersect(true);
+  expect(screen.getByRole("img")).toBe(image);
+  expect(mock.load).toHaveBeenCalledTimes(1);
+  expect(mock.authorize).not.toHaveBeenCalled();
 });
 
-it("keeps the feed photo through viewport re-entry and releases it on unmount", async () => {
+it("reuses the same feed photo through viewport re-entry and remount", async () => {
   const intersect = mockViewport();
   const view = render(<NativeActivityPhotoImage nativePhoto={photo} alt="Ride photo" retainOnScroll />);
   expect(mock.load).not.toHaveBeenCalled();
@@ -87,10 +91,13 @@ it("keeps the feed photo through viewport re-entry and releases it on unmount", 
   expect(mock.revoke).not.toHaveBeenCalled();
 
   view.unmount();
-  expect(mock.revoke).toHaveBeenCalledExactlyOnceWith("blob:photo-1");
+  render(<NativeActivityPhotoImage nativePhoto={photo} alt="Ride photo" retainOnScroll />);
+  expect(await screen.findByRole("img")).toHaveAttribute("src", "blob:photo-1");
+  expect(mock.load).toHaveBeenCalledTimes(1);
+  expect(mock.authorize).not.toHaveBeenCalled();
 });
 
-it("defers a previously loaded feed photo after backgrounding until it re-enters the viewport", async () => {
+it("reuses a valid cached feed photo after returning to the tab", async () => {
   const intersect = mockViewport();
   render(<NativeActivityPhotoImage nativePhoto={photo} alt="Ride photo" retainOnScroll />);
   intersect(true);
@@ -102,14 +109,15 @@ it("defers a previously loaded feed photo after backgrounding until it re-enters
   };
   setVisibility("hidden");
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
-  expect(mock.revoke).toHaveBeenCalledExactlyOnceWith("blob:photo-1");
+  expect(mock.revoke).not.toHaveBeenCalled();
 
   setVisibility("visible");
   intersect(false);
   expect(mock.load).toHaveBeenCalledTimes(1);
   intersect(true);
-  expect(await screen.findByRole("img")).toHaveAttribute("src", "blob:photo-2");
-  expect(mock.load).toHaveBeenCalledTimes(2);
+  expect(await screen.findByRole("img")).toHaveAttribute("src", "blob:photo-1");
+  expect(mock.load).toHaveBeenCalledTimes(1);
+  expect(mock.authorize).not.toHaveBeenCalled();
 });
 
 it.each(["download", "decode"])("retries a failed feed photo %s on viewport re-entry", async failure => {
@@ -128,21 +136,21 @@ it.each(["download", "decode"])("retries a failed feed photo %s on viewport re-e
   expect(mock.load).toHaveBeenCalledTimes(2);
 });
 
-it("can reload after a retained feed photo fails the existing focus recheck", async () => {
+it("waits for an explicit retry when a cached photo is no longer valid", async () => {
   const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
   const intersect = mockViewport();
-  render(<NativeActivityPhotoImage nativePhoto={photo} alt="Ride photo" retainOnScroll />);
+  render(<NativeActivityPhotoImage nativePhoto={photo} alt="Ride photo" retainOnScroll retryable />);
   intersect(true);
   fireEvent.load(await screen.findByRole("img"));
 
   now.mockReturnValue(1_000_000 + PHOTO_REVALIDATE_AFTER_MS);
-  mock.authorize.mockRejectedValueOnce(new Error("Photo access check failed"));
   await act(async () => window.dispatchEvent(new Event("focus")));
-  expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  act(() => document.dispatchEvent(new Event("visibilitychange")));
   expect(mock.load).toHaveBeenCalledTimes(1);
+  expect(mock.authorize).not.toHaveBeenCalled();
 
-  intersect(false);
-  intersect(true);
-  expect(await screen.findByRole("img")).toHaveAttribute("src", "blob:photo-2");
-  expect(mock.load).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
+  expect(await screen.findByRole("img")).toHaveAttribute("src", "blob:photo-1");
+  expect(mock.authorize).toHaveBeenCalledTimes(1);
+  expect(mock.load).toHaveBeenCalledTimes(1);
 });

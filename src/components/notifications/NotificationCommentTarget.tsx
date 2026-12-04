@@ -1,5 +1,5 @@
 import { onAuthStateChanged } from "firebase/auth";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { ActivityFeedComment } from "@shared/types/activity-feed-content";
@@ -25,34 +25,40 @@ export function NotificationCommentTarget({ activityId: explicitActivityId, comm
   const [state, setState] = useState<{ client: typeof client; key: string; comment?: ActivityFeedComment | null; failed?: boolean; denied?: boolean } | null>(null);
   const [visible, setVisible] = useState(document.visibilityState === "visible");
   const [attempt, setAttempt] = useState(0); const heading = useRef<HTMLDivElement>(null);
-  // 마지막 성공 조회 시각. 포커스 재확인은 이보다 REVALIDATE_AFTER_MS 지났을 때만 한다.
-  const loadedAt = useRef(0);
+  const readScope = useMemo(() => ({ client, key, attempt }), [client, key, attempt]);
+  const verified = useRef<{ scope: typeof readScope; at: number } | null>(null);
+  const [expired, setExpired] = useState<typeof readScope | null>(null);
+  const refresh = useCallback(() => { verified.current = null; setState(null); setAttempt(value => value + 1); }, []);
   useEffect(() => {
-    if (!validTarget || !activityId || !commentId || !uid || authLoading || !visible) return;
+    if (!validTarget || !activityId || !commentId || !uid || authLoading || !visible || verified.current?.scope === readScope) return;
     let active = true; setState(null);
-    void client.comment(activityId, commentId).then(result => { if (active && services.auth.currentUser === viewer) { loadedAt.current = Date.now(); setState({ client, key, comment: result.comment }); } })
+    void client.comment(activityId, commentId).then(result => { if (active && document.visibilityState === "visible" && services.auth.currentUser === viewer) { verified.current = { scope: readScope, at: Date.now() }; setState({ client, key, comment: result.comment }); } })
       .catch(error => { if (active && services.auth.currentUser === viewer) setState({ client, key, failed: true, denied: ["functions/permission-denied", "functions/not-found"].includes(error?.code) }); });
     return () => { active = false; };
-  }, [activityId, commentId, uid, authLoading, client, key, attempt, visible, validTarget, services, viewer]);
+  }, [activityId, commentId, uid, authLoading, client, key, readScope, visible, validTarget, services, viewer]);
   useEffect(() => onAuthStateChanged(services.auth, () => {
     if (services.auth.currentUser !== viewer) { setState(null); setSessionEpoch(value => value + 1); }
   }), [services, viewer]);
   useEffect(() => {
     if (commentId === null) return;
-    const refresh = () => { if (document.visibilityState === "visible") { setState(null); setAttempt(value => value + 1); } };
-    // 주기 재조회 없음(띄워 두면 30초마다 댓글이 지워졌다 다시 그려지고 함수가 호출됐다).
-    // 창 포커스는 마지막 조회가 오래됐을 때만, 탭 복귀·안전/내용 변경은 즉시 다시 확인한다.
-    const focus = () => { if (Date.now() - loadedAt.current >= REVALIDATE_AFTER_MS) refresh(); };
-    const visibility = () => { setState(null); setVisible(document.visibilityState === "visible"); if (document.visibilityState === "visible") refresh(); };
+    const focus = () => {
+      const previous = verified.current;
+      if (document.visibilityState === "visible" && previous?.scope === readScope && Date.now() - previous.at >= REVALIDATE_AFTER_MS) setExpired(readScope);
+    };
+    const visibility = () => {
+      setVisible(document.visibilityState === "visible");
+      focus();
+    };
     const changed = (event: Event) => {
       const detail = (event as CustomEvent<{ activityId?: string }>).detail;
       if (!detail?.activityId || detail.activityId === activityId) refresh();
     };
+    visibility();
     window.addEventListener("focus", focus); document.addEventListener("visibilitychange", visibility);
     window.addEventListener("orider:activity-safety-changed", changed); window.addEventListener("orider:activity-content-changed", changed);
     return () => { window.removeEventListener("focus", focus); document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("orider:activity-safety-changed", changed); window.removeEventListener("orider:activity-content-changed", changed); };
-  }, [activityId, commentId]);
+  }, [activityId, commentId, readScope, refresh]);
   const current = state?.key === key && state.client === client ? state : null;
   const focusedTarget = useRef<string | null>(null);
   useEffect(() => { focusedTarget.current = null; }, [key]);
@@ -65,6 +71,7 @@ export function NotificationCommentTarget({ activityId: explicitActivityId, comm
   if (commentId === null || !visible) return null;
   return <div ref={heading} tabIndex={-1}><Section title={t("notif.commentDestination")}><Stack gap="var(--space-3)">
     {!validTarget ? <Text role="status">{t("notif.targetUnavailable")}</Text> : !uid && !authLoading ? <><Text>{t("notif.loginDestination")}</Text>{!embedded && <Button onClick={() => void signIn()}>{t("notif.signIn")}</Button>}</>
+      : expired === readScope ? <Button size="sm" variant="outline" onClick={refresh}>{t("error.reload")}</Button>
       : !current ? <Text role="status">{t("notif.loading")}</Text>
       : current.failed && !current.denied ? <><Text role="alert">{t("notif.failed")}</Text><Stack direction="row" wrap><Button size="sm" onClick={() => setAttempt(value => value + 1)}>{t("notif.retry")}</Button></Stack></>
       : current.comment ? <><Text weight={600}>{current.comment.nickname}</Text><Text as="p">{current.comment.text}</Text></>

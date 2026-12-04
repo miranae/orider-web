@@ -44,6 +44,14 @@ it('projects validated multipart geometry into the approved feed preview', async
  mocks.call.mockResolvedValueOnce({ data });
  await expect(loadActivityDiscovery(services, { scope: 'all' })).rejects.toThrow('invalid_activity_discovery');
 });
+it.each(['all', 'following', 'friends', 'self'] as const)('reuses the current-session approved map in the %s home feed', async scope => {
+ const { items } = await loadActivityDiscovery(services, { scope });
+ expect(items[0]?.feedMapPreviewApproval).toEqual({ uid: viewer.uid, signedInAt: undefined });
+});
+it('leaves group ride cards on the live map verification path', async () => {
+ const { items } = await loadActivityDiscovery(services, { scope: 'groupRide', rideId: 'ride' });
+ expect(items[0]?.feedMapPreviewApproval).toBeUndefined();
+});
 it('preserves optional map revisions from discovery', async () => {
  const v = page();
  Object.assign(v.items[0]!, { contentRevision: 3, contentSelectedRevision: 0 });

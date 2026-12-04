@@ -248,10 +248,15 @@ function MapUnavailableNotice({ failed = false }: { failed?: boolean }) {
 }
 
 function VerifiedActivityRouteThumbnail(props: ActivityRouteThumbnailProps & { onScreen: boolean; telemetry: ActivityThumbnailTelemetry }) {
-  const { onScreen, telemetry } = props;
-  const { maps, failed } = usePublicActivityMaps([props.activityId], onScreen);
-  const map = onScreen ? maps[props.activityId] : undefined;
-  const mapResolved = onScreen && Object.prototype.hasOwnProperty.call(maps, props.activityId);
+  const { activityId, onScreen, telemetry } = props;
+  const [seenActivityId, setSeenActivityId] = useState<string | null>(null);
+  useEffect(() => {
+    if (onScreen) setSeenActivityId(activityId);
+  }, [activityId, onScreen]);
+  // Keep verification and its revocation signals for the mounted card. Mapbox still follows the viewport.
+  const { maps, failed } = usePublicActivityMaps([activityId], onScreen || seenActivityId === activityId, onScreen);
+  const map = maps[activityId];
+  const mapResolved = Object.prototype.hasOwnProperty.call(maps, activityId);
   const hasRoute = !!(map && (map.mapPreview.encodedPolyline || map.mapPreview.encodedPolylineParts?.length
     || (props.shape === "square" ? map.mapPreview.squareImageUrl : map.mapPreview.imageUrl)));
   const { onSettled } = props;
@@ -292,11 +297,26 @@ function VerifiedActivityRouteThumbnail(props: ActivityRouteThumbnailProps & { o
 type CanonicalActivityRouteThumbnailProps = ActivityRouteThumbnailProps & {
   telemetry?: ActivityThumbnailTelemetry;
   feedApproved?: boolean;
+  readCaptureMarkers?: () => ReturnType<ReturnType<typeof createPublicActivityClient>["mapMarkers"]>;
 };
+
+function shareSuccessfulPreviewRead<T>(read: () => Promise<T>) {
+  let result: Promise<T> | undefined;
+  return () => result ??= read().catch(error => { result = undefined; throw error; });
+}
 
 function ActivityRouteThumbnailPublication(props: CanonicalActivityRouteThumbnailProps) {
   const { shape = "wide", onSettled, publishBothShapes, allowCapture, encodedPolylineParts, polyline,
-    feedApproved, mapImageUrl, squareImageUrl } = props;
+    feedApproved, mapImageUrl, squareImageUrl, activityId, contentRevision, contentSelectedRevision,
+    photoCount, segmentEffortCount } = props;
+  const services = useFirebaseServices();
+  const viewer = services.auth.currentUser;
+  const signedInAt = viewer?.metadata?.lastSignInTime;
+  const route = encodedPolylineParts?.join("\0") ?? polyline;
+  const readCaptureMarkers = useMemo(
+    () => shareSuccessfulPreviewRead(() => createPublicActivityClient(services).mapMarkers(activityId)),
+    [services, viewer, signedInAt, activityId, contentRevision, contentSelectedRevision, route, photoCount, segmentEffortCount],
+  );
   const primaryImageUrl = shape === "wide" ? mapImageUrl : squareImageUrl;
   const companionImageUrl = shape === "wide" ? squareImageUrl : mapImageUrl;
   const publishCompanion = publishBothShapes && allowCapture && !!(polyline || encodedPolylineParts?.length)
@@ -310,10 +330,11 @@ function ActivityRouteThumbnailPublication(props: CanonicalActivityRouteThumbnai
   }, [publishCompanion, primarySettled, companionSettled, onSettled]);
 
   return <>
-    <CanonicalActivityRouteThumbnail {...props} allowCapture={allowCapture && !(feedApproved && !encodedPolylineParts && primaryImageUrl)}
+    <CanonicalActivityRouteThumbnail {...props} readCaptureMarkers={readCaptureMarkers}
+      allowCapture={allowCapture && !(feedApproved && !encodedPolylineParts && primaryImageUrl)}
       onSettled={publishCompanion && onSettled ? settlePrimary : onSettled} />
     {publishCompanion && <CanonicalActivityRouteThumbnail {...props} shape={shape === "wide" ? "square" : "wide"}
-      captureOnly telemetry={undefined} onSettled={onSettled ? settleCompanion : undefined} />}
+      readCaptureMarkers={readCaptureMarkers} captureOnly telemetry={undefined} onSettled={onSettled ? settleCompanion : undefined} />}
   </>;
 }
 
@@ -340,6 +361,7 @@ export function CanonicalActivityRouteThumbnail({
   onScreen = true,
   telemetry,
   feedApproved = false,
+  readCaptureMarkers,
 }: CanonicalActivityRouteThumbnailProps) {
   const { t } = useTranslation("activity");
   const { user } = useAuth();
@@ -379,6 +401,12 @@ export function CanonicalActivityRouteThumbnail({
     : polyline.trim();
   const multipart = !!encodedPolylineParts?.length;
   const keyIdentity = `${activityId}:${routeSource}:${revisionIdentity}`;
+  const currentViewer = services.auth.currentUser;
+  const signedInAt = currentViewer?.metadata?.lastSignInTime;
+  const readPreviewMedals = useMemo(
+    () => shareSuccessfulPreviewRead(() => createPublicActivityClient(services).mapMedals(activityId)),
+    [services, currentViewer, signedInAt, activityId, keyIdentity, segmentEffortCount],
+  );
   const snapshotOwner = user?.uid ?? "anonymous";
   const liveHost = useRef<HTMLDivElement>(null);
   const liveScope = useMemo(() => ({ keyIdentity, services }), [keyIdentity, services]);
@@ -411,7 +439,7 @@ export function CanonicalActivityRouteThumbnail({
           output.width = width;
           output.height = height;
           output.getContext("2d")?.drawImage(canvas, 0, 0);
-          const medals = await createPublicActivityClient(services).mapMedals(activityId).catch(error => {
+          const medals = await readPreviewMedals().catch(error => {
             if (stillCurrent()) logClientError("ActivityRouteThumbnail.medals", error, { activityId }, services, viewer, "", stillCurrent);
             return [];
           });
@@ -436,7 +464,7 @@ export function CanonicalActivityRouteThumbnail({
         logClientError("ActivityRouteThumbnail.routeSnapshot", error, { activityId }, services, viewer, "", stillCurrent);
       }
     }
-  }, [activityId, encodedPolylineParts, keyIdentity, liveScope, polyline, routeParts, segmentEffortCount, services, snapshotOwner, telemetry]);
+  }, [activityId, encodedPolylineParts, keyIdentity, liveScope, polyline, readPreviewMedals, routeParts, segmentEffortCount, services, snapshotOwner, telemetry]);
   const handleLiveFallback = useCallback(() => {
     if (telemetry?.active()) telemetry.end("liveMapMs");
     setLiveResult({ key: keyIdentity, outcome: "fallback" });
@@ -634,7 +662,7 @@ export function CanonicalActivityRouteThumbnail({
       if (!stillCurrent()) return;
       let mapProjection = variant === "wide" ? projection : undefined;
       if ((segmentEffortCount ?? 0) > 0 || (photoCount ?? 0) > 0) {
-        const markers = await createPublicActivityClient(services).mapMarkers(activityId);
+        const markers = await (readCaptureMarkers ? readCaptureMarkers() : createPublicActivityClient(services).mapMarkers(activityId));
         if (!stillCurrent()) return;
         // Marker data augments this first image. It never changes the canonical key.
         if (markers.photoPositions.length || markers.medals.length) {
@@ -709,7 +737,7 @@ export function CanonicalActivityRouteThumbnail({
         setCaptureEndedIdentity(captureIdentity);
       }
     }
-  }, [activityId, canonicalFileName, captureIdentity, captureSlot, dimensions, liveScope, needsCapture, photoCount, polyline, routeParts, revisionState, segmentEffortCount, services, variant, telemetry]);
+  }, [activityId, canonicalFileName, captureIdentity, captureSlot, dimensions, liveScope, needsCapture, photoCount, polyline, readCaptureMarkers, routeParts, revisionState, segmentEffortCount, services, variant, telemetry]);
 
   if (captureOnly) return captureSlot ? renderCaptureViewport() : null;
 

@@ -28,65 +28,67 @@ export default function SegmentLeaderboard({ segmentId }: { segmentId: string })
   const [clubId, setClubId] = useState("");
   const [from, setFrom] = useState(() => date(Date.now() - 30 * 86400000));
   const [to, setTo] = useState(() => date(Date.now()));
-  const [state, setState] = useState<{ token: object; key: string; result: SegmentLeaderboardResponse | null; loading: boolean; error: boolean } | null>(null);
+  const [state, setState] = useState<{ token: object; key: string; result: SegmentLeaderboardResponse | null; verifiedAt?: number; loading: boolean; error: boolean } | null>(null);
   const key = JSON.stringify([segmentId, user?.uid, scope, clubId, from, to]);
   const sdk = services.auth.currentUser;
-  const epoch = useMemo(() => ({}), [key, services, user, sdk, services.auth, services.auth.app, services.functions, services.functions.app]);
+  const signedInAt = sdk?.metadata?.lastSignInTime;
+  const sessionApproved = services.isSessionApproved?.(sdk) !== false;
+  const epoch = useMemo(() => ({}), [key, services, user, sdk, signedInAt, sessionApproved, services.auth, services.auth.app, services.functions, services.functions.app]);
   const current = useRef(epoch); current.current = epoch;
   const request = useRef<{ token: object; controller: AbortController } | null>(null);
-  const selection = useRef<{ epoch: object; cursor?: string } | null>(null);
-  const pending = useRef(false);
-  const lastFocus = useRef(0);
-  // 마지막 성공 조회 시각. 창 포커스 재확인은 이보다 REVALIDATE_AFTER_MS 지났을 때만 한다.
-  const loadedAt = useRef(0);
-  const reload = useRef<() => void>(() => {});
-  const view = state?.key === key && state.token === epoch && visible() ? state : null;
+  const [foreground, setForeground] = useState(visible);
+  const view = state?.key === key && state.token === epoch && foreground && sessionApproved ? state : null;
   const fromMs = Date.parse(`${from}T00:00:00+09:00`);
   const toMs = Date.parse(`${to}T23:59:59.999+09:00`);
   const valid = Number.isFinite(fromMs) && Number.isFinite(toMs) && fromMs <= toMs && to <= date(Date.now()) && (scope !== "club" || !!clubId);
   useEffect(() => {
-    current.current = epoch; selection.current = null; pending.current = false; lastFocus.current = 0; setState(null);
-    const clear = () => {
-      current.current = {}; selection.current = null; pending.current = false;
-      request.current?.controller.abort(); setState(null);
+    const abort = () => {
+      const active = request.current;
+      if (active?.token !== epoch) return;
+      request.current = null;
+      active.controller.abort();
+      setState(previous => previous?.token === epoch && previous.loading ? null : previous);
     };
-    const unsubscribe = onAuthStateChanged(services.auth, () => { if (services.auth.currentUser !== sdk) clear(); });
-    return () => { unsubscribe(); clear(); };
-  }, [epoch, services, sdk]);
+    const invalidateSession = () => {
+      if (services.auth.currentUser === sdk && sdk?.metadata?.lastSignInTime === signedInAt && services.isSessionApproved?.(sdk) !== false) return;
+      current.current = {};
+      abort();
+      setState(previous => previous?.token === epoch ? null : previous);
+    };
+    const visibility = () => {
+      const showing = visible();
+      setForeground(showing);
+      if (!showing) { abort(); return; }
+      // A previously selected page can be reused within this authorization lifetime.
+      // After expiry, the existing refresh button explicitly asks the server again.
+      setState(previous => {
+        if (previous?.token !== epoch || previous.verifiedAt === undefined) return previous;
+        const age = Date.now() - previous.verifiedAt;
+        return age < 0 || age >= REVALIDATE_AFTER_MS ? null : previous;
+      });
+    };
+    const unsubscribe = onAuthStateChanged(services.auth, invalidateSession);
+    visibility();
+    document.addEventListener("visibilitychange", visibility);
+    return () => { unsubscribe(); document.removeEventListener("visibilitychange", visibility); abort(); };
+  }, [epoch, services, sdk, signedInAt]);
+
   async function load(cursor?: string) {
-    if (!user || user.isAnonymous || !sdk || sdk.uid !== user.uid || services.auth.currentUser !== sdk || !valid || request.current || !visible()) return;
+    if (!user || user.isAnonymous || !sdk || sdk.uid !== user.uid || services.auth.currentUser !== sdk || !sessionApproved || !valid || request.current || !visible()) return;
     const token = epoch, controller = new AbortController(), attempt = { token, controller };
-    request.current = attempt; selection.current = { epoch, cursor }; pending.current = false;
+    request.current = attempt;
     setState({ token, key, result: null, loading: true, error: false });
-    const fresh = () => current.current === token && services.auth.currentUser === sdk && !controller.signal.aborted && visible();
+    const fresh = () => current.current === token && services.auth.currentUser === sdk
+      && sdk.metadata?.lastSignInTime === signedInAt && services.isSessionApproved?.(sdk) !== false && !controller.signal.aborted && visible();
     try {
       const result = await loadSegmentLeaderboard(services, user.uid, { segmentId, fromMs, toMs, scope, ...(scope === "club" ? { clubId } : {}), ...(cursor ? { cursor } : {}) }, controller.signal);
-      if (fresh()) { loadedAt.current = Date.now(); setState({ token, key, result, loading: false, error: false }); }
-    } catch { if (fresh()) { selection.current = null; setState({ token, key, result: null, loading: false, error: true }); } }
-    finally {
+      if (fresh()) setState({ token, key, result, verifiedAt: Date.now(), loading: false, error: false });
+    } catch {
+      if (fresh()) setState({ token, key, result: null, loading: false, error: true });
+    } finally {
       if (request.current === attempt) request.current = null;
-      if (pending.current && current.current === token && visible()) { pending.current = false; reload.current(); }
     }
   }
-  reload.current = () => {
-    const active = selection.current;
-    if (!active || active.epoch !== epoch || !visible()) return;
-    setState(null);
-    if (request.current) { pending.current = true; return; }
-    void load(active.cursor);
-  };
-  useEffect(() => {
-    // 주기 재조회 없음(띄워 두면 30초마다 순위가 지워졌다 다시 그려지고 함수가 호출됐다).
-    // 탭 복귀는 즉시, 창 포커스는 마지막 조회가 오래됐을 때만 다시 확인한다.
-    const recheck = () => { const now = Date.now(); if (now - lastFocus.current < 500 || request.current && !request.current.controller.signal.aborted) return; lastFocus.current = now; reload.current(); };
-    const focus = () => { if (Date.now() - loadedAt.current >= REVALIDATE_AFTER_MS) recheck(); };
-    const visibility = () => {
-      if (!visible()) { lastFocus.current = 0; setState(null); request.current?.controller.abort(); }
-      else recheck();
-    };
-    window.addEventListener("focus", focus); document.addEventListener("visibilitychange", visibility);
-    return () => { window.removeEventListener("focus", focus); document.removeEventListener("visibilitychange", visibility); };
-  }, [epoch]);
   return <Card><Stack gap="var(--space-3)">
     <Text as="h2" variant="title">{t("nativeBoard.title")}</Text>
     <Text as="p">{t("nativeBoard.intro")}</Text>
