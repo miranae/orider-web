@@ -1002,6 +1002,7 @@
   "src/utils/lifetimeMilestones.ts",
   "src/utils/localeDate.ts",
   "src/utils/mapThumbnailMedals.ts",
+  "src/utils/mapThumbnailPhotos.ts",
   "src/utils/mapThumbnailProjection.ts",
   "src/utils/mapbox.ts",
   "src/utils/metricInterpretation.ts",

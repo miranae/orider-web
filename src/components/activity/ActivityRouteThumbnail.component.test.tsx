@@ -29,6 +29,7 @@ const routeMapControl = vi.hoisted(() => ({
   liveFallback: false,
   previewOnly: false,
   projectionForCapture: false,
+  captureEndpoints: false,
   liveMounts: 0,
   parts: undefined as [number, number][][] | undefined,
 }));
@@ -44,6 +45,7 @@ vi.mock("../RouteMap", async () => {
       polyline,
       previewOnly,
       routeParts,
+      showRouteEndpoints,
     }: {
       onLoad?: (map?: MapboxMap) => void;
       onFallback?: () => void;
@@ -52,6 +54,7 @@ vi.mock("../RouteMap", async () => {
       polyline: string;
       previewOnly?: boolean;
       routeParts?: [number, number][][];
+      showRouteEndpoints?: boolean;
     }) {
       routeMapControl.parts = routeParts;
       routeMapControl.previewOnly = previewOnly === true;
@@ -92,8 +95,9 @@ vi.mock("../RouteMap", async () => {
           routeMapControl.delayedOnLoad = onLoad ?? null;
           return;
         }
+        routeMapControl.captureEndpoints = showRouteEndpoints === true;
         onLoad?.(map);
-      }, [onFallback, onLoad, onPreviewReady, pixelRatio, preserveDrawingBuffer, previewOnly]);
+      }, [onFallback, onLoad, onPreviewReady, pixelRatio, preserveDrawingBuffer, previewOnly, showRouteEndpoints]);
       return preserveDrawingBuffer
         ? <canvas ref={canvasRef} data-testid="capture-map" />
         : <div data-testid="route-map" data-polyline={polyline}>{routeMapControl.liveCanvas && <canvas ref={canvasRef} data-testid="live-canvas" />}</div>;
@@ -144,6 +148,7 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     routeMapControl.liveCanvas = false;
     routeMapControl.liveFallback = false;
     routeMapControl.projectionForCapture = false;
+    routeMapControl.captureEndpoints = false;
     routeMapControl.liveMounts = 0;
     routeMapControl.parts = undefined;
   });
@@ -267,45 +272,80 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
   });
 
-  it("draws the authorized medal into the image before publishing the canonical thumbnail", async () => {
+  it.each(["wide", "square"] as const)("publishes a %s image with the authorized markers after the medal read completes", async shape => {
     routeMapControl.projectionForCapture = true;
     installSuccessfulCoordinator();
     const fillText = vi.fn();
+    const fillRect = vi.fn();
     const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
-      drawImage: vi.fn(), beginPath: vi.fn(), arc: vi.fn(), fill: vi.fn(), stroke: vi.fn(), fillText,
+      drawImage: vi.fn(), beginPath: vi.fn(), arc: vi.fn(), fill: vi.fn(), stroke: vi.fn(), fillText, fillRect,
     } as unknown as CanvasRenderingContext2D);
-    setCallableImplementation("getActivityPublicStreams", () => ({ data: {
+    const response = { data: {
       activityId: baseProps.activityId, state: "available", mapMedals: [{ id: "effort", segmentId: "published-segment", kind: "pr", rank: 2 }],
-    } }));
+      photoLocations: [
+        { id: "photo", location: [37.568, 126.9805] },
+        { id: "outside-frame", location: [42, 130] },
+        { id: "invalid", location: [91, 126.98] },
+      ],
+    } };
+    let finishMedalRead!: (value: typeof response) => void;
+    const request = vi.fn(() => new Promise<typeof response>(resolve => { finishMedalRead = resolve; }));
+    setCallableImplementation("getActivityPublicStreams", request);
     setCallableImplementation("getPublicSegmentMetadata", () => ({ data: { items: [
       { id: "published-segment", status: "active", startLatlng: [37.56675, 126.9785] },
     ] } }));
+    liveMaps.maps[baseProps.activityId] = {
+      activityId: baseProps.activityId, revision: "markers", privacyEnabled: false,
+      contentRevision: 1, contentSelectedRevision: 1,
+      mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
+    };
     try {
-      renderWithProviders(<ActivityRouteThumbnail {...baseProps} contentRevision={1} contentSelectedRevision={1} captureOnly segmentEffortCount={3} />,
+      renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} shape={shape} captureOnly
+        segmentEffortCount={shape === "wide" ? 3 : undefined} photoCount={2} />,
         { authenticated: true, user: { uid: baseProps.userId } });
+      await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+      expect(routeMapControl.captureEndpoints).toBe(true);
+      expect(thumbnailInvocations()).toHaveLength(0);
+      finishMedalRead(response);
       await waitFor(() => expect(thumbnailInvocations()).toHaveLength(2));
+      expect(fillRect).toHaveBeenCalledTimes(2); // one in-frame camera glyph
       expect(fillText.mock.calls[0]?.[0]).toBe("2");
       expect(fillText.mock.calls[0]?.[1]).toBeGreaterThan(0);
       expect(fillText.mock.calls[0]?.[2]).toBeGreaterThan(0);
       expect(mockCallableInvocations).toEqual(expect.arrayContaining([
         expect.objectContaining({ name: "getPublicSegmentMetadata", data: { ids: ["published-segment"], publicOnly: true } }),
-        expect.objectContaining({ name: "finalizeActivityMapThumbnailUpload", data: expect.objectContaining({ mapProjection: expect.stringMatching(/;medals$/) }) }),
+        expect.objectContaining({ name: "finalizeActivityMapThumbnailUpload", data: expect.objectContaining(shape === "wide"
+          ? { expectedFileName: wideFileName, mapProjection: expect.stringMatching(/;medals$/) }
+          : { expectedFileName: squareFileName, variant: "square" }) }),
       ]));
     } finally {
       canvas.mockRestore();
     }
   });
 
-  it("does not publish a thumbnail when segment medals cannot be loaded", async () => {
+  it.each([
+    { segmentEffortCount: 1, photoCount: 0, marker: "segment medals" },
+    { segmentEffortCount: 0, photoCount: 1, marker: "photo locations" },
+  ])("does not publish a thumbnail when $marker cannot be loaded", async ({ segmentEffortCount, photoCount }) => {
     routeMapControl.projectionForCapture = true;
     installSuccessfulCoordinator();
     setCallableImplementation("getActivityPublicStreams", () => { throw new Error("temporary stream failure"); });
     const onSettled = vi.fn();
     renderWithProviders(<ActivityRouteThumbnail {...baseProps} contentRevision={1} contentSelectedRevision={1}
-      captureOnly segmentEffortCount={1} onSettled={onSettled} />, { authenticated: true, user: { uid: baseProps.userId } });
+      captureOnly segmentEffortCount={segmentEffortCount} photoCount={photoCount} onSettled={onSettled} />, { authenticated: true, user: { uid: baseProps.userId } });
     await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
     expect(mockCallableInvocations.some(({ name }) => name === "getActivityPublicStreams")).toBe(true);
     expect(thumbnailInvocations()).toHaveLength(0);
+  });
+
+  it("publishes with the legacy marker response when photo coordinates are absent", async () => {
+    installSuccessfulCoordinator();
+    const request = vi.fn(() => ({ data: { activityId: baseProps.activityId, state: "available", mapMedals: [] } }));
+    setCallableImplementation("getActivityPublicStreams", request);
+    renderWithProviders(<ActivityRouteThumbnail {...baseProps} contentRevision={1} contentSelectedRevision={1}
+      captureOnly photoCount={1} />, { authenticated: true, user: { uid: baseProps.userId } });
+    await waitFor(() => expect(thumbnailInvocations()).toHaveLength(2));
+    expect(request).toHaveBeenCalledTimes(1);
   });
 
   it("records a visible live map while background capture is still pending", async () => {
@@ -839,6 +879,9 @@ describe("ActivityRouteThumbnail server-approved home feed preview", () => {
     { photos: 0, stored: wideFileName, missing: [squareFileName] },
   ])("publishes the missing canonical shapes on mobile with $photos photos and stored image $stored", async ({ photos, stored, missing }) => {
     installSuccessfulCoordinator();
+    setCallableImplementation("getActivityPublicStreams", () => ({ data: {
+      activityId: baseProps.activityId, state: "available", mapMedals: [],
+    } }));
     const selectedImage = photos ? squareFileName : wideFileName;
     const activity = {
       ...createMockActivity({

@@ -489,6 +489,7 @@ export default function ActivityCard({
           segmentEffortCount={activity.segmentEffortCount}
           userId={activity.userId}
           polyline={activity.thumbnailTrack}
+          photoCount={Math.max(activity.photoCount ?? 0, activity.feedContentV1?.totalPhotoCount ?? 0)}
           mapImageUrl={activity.mapImageUrl}
           squareImageUrl={squareMapImageUrl}
           visibility={activity.visibility}

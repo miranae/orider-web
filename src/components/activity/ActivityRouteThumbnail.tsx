@@ -5,6 +5,7 @@ import type { FeedMapPreviewApproval } from "../../services/activityDiscovery";
 import type { Map as MapboxMap } from "mapbox-gl";
 import { captureThumbnailProjection } from "../../utils/mapThumbnailProjection";
 import { drawMapThumbnailMedals } from "../../utils/mapThumbnailMedals";
+import { drawMapThumbnailPhotos } from "../../utils/mapThumbnailPhotos";
 import { createPublicActivityClient } from "../../services/publicActivityDetail";
 import { pinMedalsToDisplayedRoute } from "../../features/activity/detail/segmentMapPlacements";
 import { routeTrackSlots } from "../../utils/routeGeometry";
@@ -121,6 +122,7 @@ interface ActivityRouteThumbnailProps {
   serverPublishedImage?: boolean;
   activityId: string;
   segmentEffortCount?: number;
+  photoCount?: number;
   userId: string;
   polyline: string;
   encodedPolylineParts?: string[];
@@ -322,6 +324,7 @@ export function CanonicalActivityRouteThumbnail({
   onSettled,
   activityId,
   segmentEffortCount,
+  photoCount,
   userId,
   polyline,
   encodedPolylineParts,
@@ -618,12 +621,16 @@ export function CanonicalActivityRouteThumbnail({
 
       if (!stillCurrent()) return;
       let mapProjection = variant === "wide" ? projection : undefined;
-      if ((segmentEffortCount ?? 0) > 0) {
-        if (!projection) throw new Error("map-thumbnail/medal-projection-missing");
-        const medals = await createPublicActivityClient(services).mapMedals(activityId);
+      if ((segmentEffortCount ?? 0) > 0 || (photoCount ?? 0) > 0) {
+        const markers = await createPublicActivityClient(services).mapMarkers(activityId);
         if (!stillCurrent()) return;
-        const placed = pinMedalsToDisplayedRoute(medals, [routeTrackSlots(polyline)]);
-        if (drawMapThumbnailMedals(snapshot, projection, placed) && mapProjection) mapProjection += ";medals";
+        // Marker data augments this first image. It never changes the canonical key.
+        if (markers.photoPositions.length || markers.medals.length) {
+          if (!projection) throw new Error("map-thumbnail/marker-projection-missing");
+          drawMapThumbnailPhotos(snapshot, projection, markers.photoPositions);
+          const placed = pinMedalsToDisplayedRoute(markers.medals, [routeTrackSlots(polyline)]);
+          if (drawMapThumbnailMedals(snapshot, projection, placed) && mapProjection) mapProjection += ";medals";
+        }
       }
       phase = "encode";
       telemetry?.begin("encodeMs");
@@ -690,7 +697,7 @@ export function CanonicalActivityRouteThumbnail({
         setCaptureEndedIdentity(captureIdentity);
       }
     }
-  }, [activityId, canonicalFileName, captureIdentity, captureSlot, dimensions, liveScope, needsCapture, polyline, revisionState, segmentEffortCount, services, variant, telemetry]);
+  }, [activityId, canonicalFileName, captureIdentity, captureSlot, dimensions, liveScope, needsCapture, photoCount, polyline, revisionState, segmentEffortCount, services, variant, telemetry]);
 
   if (captureOnly) return captureSlot ? renderCaptureViewport() : null;
 
@@ -719,6 +726,7 @@ export function CanonicalActivityRouteThumbnail({
           fitPadding={16}
           interactive={false}
           rounded={false}
+          showRouteEndpoints
           preserveDrawingBuffer
           captureMercator={!!encodedPolylineParts && (segmentEffortCount ?? 0) > 0}
           onLoad={handleLiveMapLoad}
@@ -825,6 +833,7 @@ export function CanonicalActivityRouteThumbnail({
             fitPadding={16}
             interactive={false}
             rounded={false}
+            showRouteEndpoints
             preserveDrawingBuffer
             captureMercator
             pixelRatio={MAP_THUMBNAIL_PIXEL_RATIO}
