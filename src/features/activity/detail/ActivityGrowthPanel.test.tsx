@@ -568,3 +568,11 @@ it("passes only applied bike period bounds to the independent manual power histo
   expect(mocks.powerHistory).toHaveBeenLastCalledWith(expect.objectContaining({ ownerUid: "owner", periods: expect.any(Array) }));
   const periods = mocks.powerHistory.mock.lastCall?.[0].periods; expect(periods).toHaveLength(2);
 });
+
+it("reports comparison readiness only after its deferred candidates render", () => {
+  const ready = vi.fn();
+  render(<ActivityGrowthPanel activity={activity} metrics={null} isOwner onComparisonReady={ready} />);
+  expect(ready).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "지난 활동과 비교" }));
+  expect(ready).toHaveBeenCalledTimes(1);
+});

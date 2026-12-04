@@ -10,6 +10,11 @@ vi.mock("../../hooks/useActivityAnalysisModel", () => ({ useActivityAnalysisMode
   analysisTabProps: { activityId: "a1", isOwner: state.isOwner },
   retryActivity: vi.fn(), retryStreams: vi.fn(),
 }) }));
+// 비소유자 활동은 공개 접근 경로(ActivityPublicAccess)를 거친다 — 공개 세션이 허가된 모델을 넘긴 상태를 재현한다.
+vi.mock("../../features/activity/detail/ActivityPublicAccess", () => ({
+  ActivityPublicAccess: ({ children }: { children: (value: unknown) => unknown }) =>
+    children({ model: { activity: { id: "a1" }, metrics: { status: "ready", metrics: null } } }),
+}));
 vi.mock("../../features/activity/detail/ActivityOverviewEvidence", () => ({ default: () => <div /> }));
 vi.mock("../../components/AnalysisTab", () => ({ default: () => <div data-testid="analysis" /> }));
 

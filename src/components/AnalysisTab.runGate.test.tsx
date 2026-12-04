@@ -519,3 +519,13 @@ it("keeps a stale saved running curve and record in the real analysis panel", ()
  expect(within(panel).getByText("20:00")).toBeVisible();
  expect(within(panel).queryByRole("button")).not.toBeInTheDocument();
 });
+
+it("embedded canonical running keeps pace zones and split anchors on the real early return", () => {
+  state.metrics = gpsOnlyRunMetrics();
+  state.metrics = { ...state.metrics, metrics: { ...state.metrics.metrics!, avgHr: 145, hrZoneSec: [60, 120, 80, 0, 0], maxHr: 180 } };
+  render(<AnalysisTab activityId="run-anchor" sport="run" embeddedSections isOwner
+    streams={{ time: [], distance: [] } as unknown as ActivityStreams} />);
+  expect(screen.getByTestId("K22-2")).toContainElement(screen.getByTestId("run-efforts"));
+  expect(screen.getByTestId("K22-3")).toHaveAttribute("data-analysis-section", "zones");
+  expect(screen.getByTestId("K22-4")).toBeInTheDocument();
+});

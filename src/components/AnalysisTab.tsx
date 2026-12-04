@@ -166,6 +166,7 @@ interface AnalysisTabProps {
   serverMetrics?: UseActivityMetricsState;
   integratedPresentation?: ActivityOverviewPresentation;
   renderSections?: (sections: ActivityAnalysisSections) => ReactNode;
+  embeddedSections?: boolean;
   overviewRecovery?: ActivityOverviewPresentation["recovery"] | null;
   /** 현재 센서 provenance가 서버 계산 입력과 달라진 채널만 서버 파생 지표를 숨긴다. */
   suppressServerPowerMetrics?: boolean;
@@ -331,7 +332,7 @@ function WPrimeBalChart({ series, wPrimeMaxJ, idxMin }: { series: number[]; wPri
 }
 
 export default function AnalysisTab({
-  activityId, isOwner = false, serverMetrics: suppliedServerMetrics, integratedPresentation, renderSections, overviewRecovery = null, startTime, streams, analysisSummary, summary, sport, isVirtualPower, virtualPowerParams,
+  activityId, isOwner = false, serverMetrics: suppliedServerMetrics, integratedPresentation, renderSections, embeddedSections = false, overviewRecovery = null, startTime, streams, analysisSummary, summary, sport, isVirtualPower, virtualPowerParams,
   onSelectLap, canSelectLap, onSelectRunEffort, onSelectRunSplit, onViewRunSplitLocation, canViewRunSplitLocation,
   streamsSignInRequired = false, showStreamSignInPrompt = true, onSignIn,
   suppressServerPowerMetrics = false, suppressServerHeartRateMetrics = false, suppressServerCadenceMetrics = false,
@@ -532,7 +533,7 @@ export default function AnalysisTab({
       );
 
   if (sport === "run" && sm) {
-    return <div className="activity-analysis-content space-y-6"><ServerMetricsBanner state={visibleServerMetrics} suppressPowerMetrics suppressHeartRateMetrics showStatusWithoutMetrics /><RunAnalysisPanel effortFacts={streams.runningBestEffortsFacts} onSelectEffort={onSelectRunEffort} effortsReady={visibleServerMetrics.status === "ready"} previousAnalysis={visibleServerMetrics.status === "stale"} metrics={sm as ActivityMetricsDoc} summary={summary} suppressCadence={suppressServerCadenceMetrics} onSelectSplit={onSelectRunSplit} onViewSplitLocation={onViewRunSplitLocation} canViewSplitLocation={canViewRunSplitLocation} />{laps && laps.length > 0 && <AnalysisLapTable laps={laps} ftp={ftp} sport={sport} onSelectLap={onSelectLap} canSelectLap={canSelectLap} />}</div>;
+    return <div className="activity-analysis-content space-y-6"><ServerMetricsBanner state={visibleServerMetrics} suppressPowerMetrics suppressHeartRateMetrics showStatusWithoutMetrics /><RunAnalysisPanel embeddedSections={embeddedSections} effortFacts={streams.runningBestEffortsFacts} onSelectEffort={onSelectRunEffort} effortsReady={visibleServerMetrics.status === "ready"} previousAnalysis={visibleServerMetrics.status === "stale"} metrics={sm as ActivityMetricsDoc} summary={summary} suppressCadence={suppressServerCadenceMetrics} onSelectSplit={onSelectRunSplit} onViewSplitLocation={onViewRunSplitLocation} canViewSplitLocation={canViewRunSplitLocation} />{laps && laps.length > 0 && <AnalysisLapTable laps={laps} ftp={ftp} sport={sport} onSelectLap={onSelectLap} canSelectLap={canSelectLap} />}</div>;
   }
 
   const integratedPower = integratedPresentation?.session.discipline === "bike" && !suppressServerPowerMetrics ? integratedPresentation : undefined;
@@ -1144,7 +1145,12 @@ export default function AnalysisTab({
     context: { seilerZones, criticalBands, ftp, weightKg, caloriesKcal: caloriesKcal ?? null, substrate: sm?.substrate, zoneKj: sm?.zoneKj, workKj, maxHr, hrZones, powerZones, powerCurve },
   };
   if (renderSections) return renderSections(sections);
-  return <div className="activity-analysis-content space-y-6">{Object.entries(sections).filter(([key]) => key !== "context").map(([key, value]) => <Fragment key={key}>{value as ReactNode}</Fragment>)}</div>;
+  return <div className="activity-analysis-content space-y-6">{Object.entries(sections).filter(([key]) => key !== "context").map(([key, value]) => {
+    const id = key === "powerCurve" && sport !== "run" || key === "speedCurve" && sport === "run" ? "K22-2"
+      : key === "zones" ? "K22-3" : key === "runSplits" && sport === "run" || key === "laps" && sport !== "run" ? "K22-4" : null;
+    return embeddedSections && value && (id || key === "powerCurve") ? <section key={key} data-testid={id ?? undefined} data-analysis-section={key === "powerCurve" ? "power" : key === "zones" ? "zones" : undefined}>{value as ReactNode}</section>
+      : <Fragment key={key}>{value as ReactNode}</Fragment>;
+  })}</div>;
 }
 
 export function AnalysisLapTable({ laps, ftp, sport = "ride", onSelectLap, canSelectLap }: { onSelectLap?: (lap: ActivityAnalysisSummary["laps"][number]) => void; canSelectLap?: (lap: ActivityAnalysisSummary["laps"][number]) => boolean; laps: ActivityAnalysisSummary["laps"]; ftp: number | null; sport?: "ride" | "run" | "swim" | "other" }) {

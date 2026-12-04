@@ -120,12 +120,12 @@ vi.mock("../services/appHandoff", () => ({
 }));
 
 vi.mock("./surfaces/ActivityAnalysisSurface", () => ({
-  default: function MockActivityAnalysisSurface({ onReady }: { onReady: () => void }) {
+  default: function MockActivityAnalysisSurface({ onReady, onFirstContent }: { onReady: () => void; onFirstContent?: (ms: number) => void }) {
     const services = useFirebaseServices();
     mocks.surfaceHookMounts();
     mocks.surfaceServices(services);
     mocks.surfaceReadyCallbacks.activityAnalysis = onReady;
-    return <div data-testid="analysis-surface" />;
+    return <div data-testid="analysis-surface"><button onClick={() => onFirstContent?.(123)}>first analysis content</button></div>;
   },
 }));
 
