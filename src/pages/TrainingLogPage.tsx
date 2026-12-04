@@ -1,3 +1,4 @@
+import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
 import PlanPeriodReturn from "../features/training/plan/PlanPeriodReturn";
 import { LocalizedLink } from "../components/LocalizedLink";
 import { presentPlanRecord } from "../features/training/plan/planRecordPresentation";
@@ -133,12 +134,13 @@ type PlanGhost = PlanRecordEntry;
 export function LogDayCell({ activities, plans, isToday, isCurrentMonth, dayNum, dateKey, todayKey, ftp }: LogDayCellProps) {
   const navigate = useNavigate();
   const { t } = useTranslation("training");
+  const embedded = useEmbeddedMode();
   const [calendarParams, setCalendarParams] = useSearchParams();
   const expanded = calendarParams.get("calendarDay") === dateKey;
   const setDayPage = (page: number) => {
     const next = new URLSearchParams(calendarParams);
     next.set("calendarDay", dateKey); next.set("calendarPage", String(page));
-    setCalendarParams(next, { preventScrollReset: true });
+    setCalendarParams(next, { replace: embedded || undefined, preventScrollReset: true });
   };
   const toggleExpanded = () => {
     const next = new URLSearchParams(calendarParams);
@@ -393,13 +395,23 @@ function MiniBarChart({ values, labels, unit = "" }: MiniBarChartProps) {
 
 // ── Main Page ─────────────────────────────────────────────────────────
 
-export default function TrainingLogPage() {
-  const { firestore } = useFirebaseServices();
+/** 기록만 보일 때의 빈 계획(렌더마다 새 Map 을 만들지 않게). */
+const NO_PLANS: ReturnType<typeof usePlanRecordOverlay>["plans"] = new Map();
+
+/**
+ * recordsOnly: 앱 임베드 내 프로필의 「운동일지」 탭(#2076). 탭 줄이 이미 「운동일지」라 페이지 제목을 숨기고,
+ * 코치 「계획 · 기록」 하위 탭·계획 안내·계획 겹쳐 보기를 빼 활동 기록만 보인다 — 「계획」(앱 계획 화면)으로 가는 길을 두지 않는다.
+ * 종목 필터·월 요약·목록/달력·가져오기·검색·기록일 상세(`detail=record-day`)는 그대로다. 일반 웹은 이 값을 주지 않는다.
+ */
+export default function TrainingLogPage({ recordsOnly = false }: { recordsOnly?: boolean } = {}) {
+  const services = useFirebaseServices();
+  const { firestore } = services;
   const { state: comparisonState, pathname } = useLocation();
   const { t, i18n } = useTranslation("training");
   const { t: tCommon } = useTranslation("common");
   const { user, profile } = useAuth();
   const ftp = profile?.ftp ?? undefined;
+  const embedded = useEmbeddedMode();
   const [importParams, setImportParams] = useSearchParams();
   const requestedSport = importParams.get("sport");
   const today = planCalendarDate(Date.now());
@@ -464,10 +476,10 @@ export default function TrainingLogPage() {
         if (!current()) return;
         scope.requested.delete(key); // 실패 시 재시도 허용
         setMonthCache(prev => prev.scope === scope && current() ? { ...prev, loaded: new Set(prev.loaded).add(key), failed: new Set(prev.failed).add(key) } : prev);
-        logClientError("TrainingLogPage.loadActivities", err, { key });
+        logClientError("TrainingLogPage.loadActivities", err, { key }, services);
       }
     },
-    [user, firestore],
+    [user, firestore, services],
   );
 
   // 선택 월 변경 시 해당 월 + 직전 월(이전 탐색·모바일 최근 탭 대비) 로드
@@ -494,7 +506,9 @@ export default function TrainingLogPage() {
     next.set("sport", sportFilter);
     setImportParams(next, { replace: true });
   }, [requestedSport, sportFilter, importParams, setImportParams]);
-  const planOverlay = usePlanRecordOverlay(user?.uid, sportFilter);
+  // 기록만 보일 때는 계획을 읽지 않는다(겹쳐 보기·계획 날짜 링크 없음).
+  const planOverlayRead = usePlanRecordOverlay(recordsOnly ? undefined : user?.uid, sportFilter);
+  const planOverlay = recordsOnly ? { ...planOverlayRead, state: "ready" as const, plans: NO_PLANS } : planOverlayRead;
   // 부하 미확인 문구를 누르면 그 종목의 부하 기준값 칸(FTP·역치 페이스·CSS)으로 간다. 전체 보기면 훈련 설정으로.
   const loadFix = { to: sportFilter === "all" ? "/settings/training" : loadThresholdHref(sportFilter) };
   const planByMonth = planOverlay.plans;
@@ -631,7 +645,7 @@ export default function TrainingLogPage() {
     next.delete("detail");
     next.set("date", dateToKey(new Date(Date.UTC(year, month, day))));
     setSelectedMonth({ year, month });
-    setImportParams(next);
+    setImportParams(next, embedded ? { replace: true } : undefined);
   };
   const shiftMonth = (delta: number) => {
     const next = new Date(Date.UTC(selectedMonth.year, selectedMonth.month + delta, 1));
@@ -669,7 +683,10 @@ export default function TrainingLogPage() {
   const safeFitnessReturn = fitnessReturn?.uid === user?.uid && typeof fitnessReturn?.pathname === "string" && /^\/(?:ko\/|en\/)?coach\/(?:analysis|condition)$/.test(fitnessReturn.pathname) && typeof fitnessReturn.search === "string" && typeof fitnessReturn.hash === "string" ? fitnessReturn : null;
   const fitnessPeriodReturnLink = safeFitnessReturn && <LocalizedLink to={safeFitnessReturn}>{t("fitness:periodLoad.return")}</LocalizedLink>;
   // 계획/기록 세 탭은 같은 머리(제목 + 종목 전환)를 하위 탭 위에 둔다 — 이 탭만 머리가 사라져 탭을 오갈 때 위가 흔들렸다.
-  const planRecordHeader = <>{!(isMobile || isNarrowLayout) && fitnessPeriodReturnLink}<PlanPeriodReturn />
+  const planRecordHeader = recordsOnly
+    // 앱 임베드 내 프로필 「운동일지」 탭 — 제목·계획/기록 하위 탭·계획 안내 없이 종목 필터만.
+    ? <div data-testid="P1-H" className="training-log-records-only-header"><SportFilterTabs value={sportFilter} onChange={setSportFilter} /></div>
+    : <>{!(isMobile || isNarrowLayout) && fitnessPeriodReturnLink}<PlanPeriodReturn />
     <header data-testid="P1-H" className="coach-page-header"><Text as="h1" variant="pageTitle">{isMobile ? t("planRecords.recordsShort") : t("page.logTitle")}</Text><div><SportFilterTabs value={sportFilter} onChange={setSportFilter} /></div></header>
     <PlanRecordNavigation date={recordDate} compact={isMobile} />
     {/* 계획이 있으면 안내 문구 없이 기록을 바로 보인다. 오류·확인 중·계획 없음만 알린다. */}

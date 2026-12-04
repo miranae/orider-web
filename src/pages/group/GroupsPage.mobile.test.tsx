@@ -1,4 +1,5 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { createSurfaceLoading, SurfaceLoadingContext } from "../../embedded/surfaceLoading";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
@@ -49,6 +50,21 @@ describe("GroupsPage phone layout (meetings first)", () => {
       ["run", { id: "e-run", groupId: "run", name: "한강 리커버리", startTime: now + 2 * DAY, meeting: false, registered: 8 }],
       ["ride", { id: "m-ride", groupId: "ride", name: "북악 업힐 정모", startTime: now + DAY, meeting: true, registered: 14 }],
     ]);
+  });
+
+  it("links the empty embedded membership state to public club search", async () => {
+    state.myGroups = [];
+    const send = vi.fn();
+    const flow = createSurfaceLoading("clubs", send, vi.fn());
+    flow.start();
+    renderWithProviders(<SurfaceLoadingContext.Provider value={flow}><GroupsPage /></SurfaceLoadingContext.Provider>,
+      { route: "/ko/embed/clubs", authenticated: true });
+    const empty = screen.getByText(/가입한 클럽이 없어요/);
+    fireEvent.click(within(empty).getByRole("button"));
+    expect(within(screen.getByTestId("C0-2-1")).getAllByRole("searchbox")[0]).toHaveFocus();
+    expect(screen.getByText("공개 클럽")).toBeVisible();
+    await waitFor(() => expect(send).toHaveBeenCalledWith("telemetry.event", expect.objectContaining({ milestone: "first_content" }), expect.any(String)));
+    flow.stop();
   });
 
   it("orders upcoming meetings by date with club name, participants and a join link to the detail", () => {

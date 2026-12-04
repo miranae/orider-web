@@ -1,5 +1,10 @@
+import { ErrorBoundary } from "../components/ErrorBoundary";
+import EmbeddedSurfaceState from "./surfaces/EmbeddedSurfaceState";
+import { createSurfaceLoading, SurfaceLoadingContext, surfaceFailureReason, type SurfaceFailureReason } from "./surfaceLoading";
 import { usesLiveDarkAppearance } from "../theme/appearancePolicy";
 import { HOST_THEME_CHANGE_EVENT } from "../contexts/ThemeContext";
+import { EmbeddedLinkRouter } from "./EmbeddedLinkRouter";
+import { embeddedNavigationDepth, NAVIGATION_DEPTH_CAPABILITY } from "./navigationDepth";
 import { RetainedSurfaceActivity } from "./RetainedSurfaceActivity";
 import { APP_MENU_EMBED_CAPABILITY, isMenuPage, isPublicMenuPage, type EmbeddedMenuPage } from "./menuPages";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -19,6 +24,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -58,6 +64,7 @@ import {
 } from "./embeddedFirebase";
 import {
   parseSurfaceSelectionMessage,
+  HUB_SURFACE_SELECTION_CAPABILITY,
   RETAINED_SURFACE_SELECTION_CAPABILITY,
   SURFACE_SELECTION_REQUEST_ID_CAPABILITY,
   type TrainingSurfaceKind,
@@ -398,6 +405,7 @@ function AuthorizedSurface({
   session,
   surfaceKind,
   trainingSurfaceVisible,
+  surfaceLoading,
 }: {
   activityId?: string;
   approvedUid: string | null;
@@ -417,6 +425,7 @@ function AuthorizedSurface({
   session: AcceptedSession;
   surfaceKind: EmbeddedSurfaceKind;
   trainingSurfaceVisible: boolean;
+  surfaceLoading: ReturnType<typeof createSurfaceLoading>;
 }) {
   const { t } = useTranslation("common");
   const [embeddedParams] = useSearchParams();
@@ -453,23 +462,36 @@ function AuthorizedSurface({
 
   useEffect(() => {
     if (!subscriptionsActive || !user || services.auth.currentUser !== user) return undefined;
+    surfaceLoading.log("data_start", "profile");
+    let waitingForProfile = true;
+    const finishProfileRead = () => {
+      if (!waitingForProfile) return;
+      waitingForProfile = false;
+      surfaceLoading.log("data_complete", "profile");
+    };
     return onSnapshot(
       doc(services.firestore, "users", user.uid),
       (snapshot) => {
+        finishProfileRead();
         setProfile(snapshot.exists() ? snapshot.data() as UserProfile : null);
         setProfileLoading(false);
       },
-      () => {
+      (error) => {
+        const reason = surfaceFailureReason(error);
+        finishProfileRead();
+        surfaceLoading.log("data_error", "profile", reason);
         setProfile(null);
         setProfileLoading(false);
-        bridge.send(
+        if (surfaceKind === "clubs" || surfaceKind === "explore") return;
+        if (surfaceLoading.enabled) surfaceLoading.error("profile_load_failed", reason);
+        else bridge.send(
           "surface.error",
           { code: "profile_load_failed" },
           isStandaloneSurfaceKind(surfaceKind) ? undefined : selectionRequestIdRef.current,
         );
       },
     );
-  }, [bridge, services.auth, services.firestore, subscriptionsActive, surfaceKind, user]);
+  }, [bridge, services.auth, services.firestore, subscriptionsActive, surfaceKind, surfaceLoading, user]);
 
   const logout = useCallback(async () => {
     await signOut(services.auth);
@@ -520,7 +542,7 @@ function AuthorizedSurface({
       window.clearTimeout(timeoutId);
     };
   }, [session.locale]);
-  const surfaceGateLoading = profileLoading || !initialLocaleApplied;
+  const surfaceGateLoading = (profileLoading && surfaceKind !== "clubs" && surfaceKind !== "explore") || !initialLocaleApplied;
 
   useEffect(() => {
     if (!trainingShellVisible) return undefined;
@@ -545,8 +567,12 @@ function AuthorizedSurface({
     // 전송 실패로 화면이 멈추지 않게 삼키되, 호스트 통신 유실은 기록한다(payload 는 남기지 않는다).
     try { bridge.send(type, payload); } catch (err) { logClientError("embedded.hubBridgeSend", err, { type, surface: surfaceKind }); }
   };
-  const hubReady = () => sendSafely("surface.ready", { surface: surfaceKind });
-  const hubError = (code: string) => sendSafely("surface.error", { code });
+  const hubReady = () => surfaceLoading.enabled
+    ? surfaceLoading.ready({ surface: surfaceKind })
+    : sendSafely("surface.ready", { surface: surfaceKind });
+  const hubError = (code: string, error?: unknown) => surfaceLoading.enabled
+    ? surfaceLoading.error(code, surfaceFailureReason(error))
+    : sendSafely("surface.error", { code });
   const navigateWithHost = (destination: string) => {
     const url = new URL(destination, window.location.origin);
     if (url.origin === window.location.origin && !isManualPath(url.pathname)) bridge.send("navigation.openNative", { path: `${url.pathname}${url.search}${url.hash}` });
@@ -589,6 +615,7 @@ function AuthorizedSurface({
               ) : surfaceKind === "activity-public" && activityId ? (
                 <PublicActivitySurface embedded activityId={activityId} commentId={embeddedTarget} retryKey={retryKey}
                   thumbnailOnly={embeddedParams.get("view") === "thumbnail"}
+                  thumbnailShape={embeddedParams.get("shape") === "square" ? "square" : "wide"}
                   onReady={() => bridge.send("surface.ready", { activityId })}
                   onError={(code) => bridge.send("surface.error", { code })} />
               ) : surfaceKind === "activity-analysis" && activityId ? (
@@ -596,12 +623,8 @@ function AuthorizedSurface({
                   activityId={activityId}
                   retryKey={retryKey}
                   section={embeddedParams.get("section")}
-                  onFirstContent={(elapsedMs) => bridge.send("telemetry.event", {
-                    name: "embedded_surface_loading", surface: "activity_analysis", milestone: "first_content",
-                    loadState: "cold", elapsedMs: Math.min(120_000, Math.max(0, elapsedMs)),
-                  }, session.requestId)}
-                  onReady={() => bridge.send("surface.ready", { activityId })}
-                  onError={(code) => bridge.send("surface.error", { code })}
+                  onReady={() => surfaceLoading.ready({ activityId })}
+                  onError={hubError}
                 />
               ) : displayedTrainingSurface === "fitness" ? (
                 <FitnessSurface
@@ -664,7 +687,7 @@ export default function EmbeddedBootstrapRoot({
   surfaceKind = "activity-analysis",
 }: EmbeddedBootstrapRootProps) {
   const { t } = useTranslation("common");
-  const { activityId } = useParams();
+  const { activityId, "*": subpage } = useParams();
   const location = useLocation();
   const liveDark = usesLiveDarkAppearance(location.pathname);
   const liveDarkRef = useRef(liveDark);
@@ -710,6 +733,10 @@ export default function EmbeddedBootstrapRoot({
   // 숨겼다 다시 보인 계획 표면에 백그라운드 갱신을 요청하는 카운터(재마운트 없음).
   const [planBackgroundRefreshKey, setPlanBackgroundRefreshKey] = useState(0);
   const reuseAckGeneration = useRef(-1);
+  const [scrollReset, setScrollReset] = useState(0);
+  const resetListScroll = useCallback(() => {
+    rootRef.current?.querySelectorAll<HTMLElement>("[data-embedded-scroll-container]").forEach(list => { list.scrollTop = 0; });
+  }, []);
   // 메시지 처리 직후(커밋 전)에 도착한 표면 콜백도 최신 선택에 응답하도록 동기 사본을 둔다.
   const latestSelection = useRef(surfaceSelection);
   const commitSurfaceSelection = useCallback((next: SurfaceSelectionState) => {
@@ -722,6 +749,8 @@ export default function EmbeddedBootstrapRoot({
   const acceptedUid = useRef<string | null>(null);
   const sessionAccepted = useRef(false);
   const selectionGeneration = useRef(0);
+  const hasHostTrainingSelection = useRef(false);
+  const coachReset = useRef<{ search: string; finish: () => void } | null>(null);
   const activeSelectionRequestId = useRef<string | undefined>(undefined);
   const authorizationAttempt = useRef(0);
   useLayoutEffect(() => () => {
@@ -746,10 +775,21 @@ export default function EmbeddedBootstrapRoot({
   const hostDiagnosticServices = useMemo(() => ({ ...controlServices, isSessionApproved }), [controlServices, isSessionApproved]);
   const approvalAttempt = authorizationAttempt.current;
   const services = useMemo<FirebaseServices>(
-    () => ({
-      ...controlServices, firestore, scope: "embedded",
-      isSessionApproved: viewer => authorizationAttempt.current === approvalAttempt && isSessionApproved(viewer),
-    }),
+    () => {
+      const isSurfaceSessionApproved: NonNullable<FirebaseServices["isSessionApproved"]> =
+        viewer => authorizationAttempt.current === approvalAttempt && isSessionApproved(viewer);
+      return {
+        ...controlServices, firestore, scope: "embedded",
+        isSessionApproved: isSurfaceSessionApproved,
+        // 공유 웹 서비스가 App Check를 기다리는 동안에도 호스트는 표면 승인을 철회할 수 있다.
+        ensureAppCheckReady: async forceRefresh => {
+          const viewer = controlServices.auth.currentUser;
+          if (!isSurfaceSessionApproved(viewer)) throw new Error("account_changed");
+          await controlServices.ensureAppCheckReady(forceRefresh);
+          if (!isSurfaceSessionApproved(viewer)) throw new Error("account_changed");
+        },
+      };
+    },
     [controlServices, firestore, isSessionApproved, approvalAttempt],
   );
   // 로그아웃·계정 변경 뒤 이전 계정 데이터를 버리는 요청. 표면이 언마운트된(리스너가 닫힌)
@@ -776,6 +816,29 @@ export default function EmbeddedBootstrapRoot({
         hostDiagnosticServices, null, type);
     }
   }, [bridge, hostDiagnosticServices]);
+
+  const [surfaceFailure, setSurfaceFailure] = useState<SurfaceFailureReason | null>(null);
+  const [surfaceRecoveryKey, setSurfaceRecoveryKey] = useState(0);
+  const surfaceCrashed = useRef(false);
+  const retryAcceptance = useRef<(() => void) | null>(null);
+  const surfaceLoading = useMemo(() => createSurfaceLoading(surfaceKind, safeSend, setSurfaceFailure),
+    [safeSend, surfaceKind]);
+  // Registration and other subpages share the webview but have their own loading UI.
+  const trackPrimaryContent = !subpage || surfaceKind === "club-detail" && ["news", "events"].includes(subpage);
+  useLayoutEffect(() => surfaceLoading.trackContent(trackPrimaryContent), [surfaceLoading, trackPrimaryContent]);
+  const retryStandaloneSurface = useCallback((requestId?: string) => {
+    if (retryAcceptance.current) {
+      retryAcceptance.current();
+      return;
+    }
+    surfaceLoading.start(requestId);
+    if (surfaceCrashed.current) {
+      surfaceCrashed.current = false;
+      setSurfaceRecoveryKey(key => key + 1);
+    }
+    setRetryKey(key => key + 1);
+  }, [surfaceLoading]);
+  useEffect(() => surfaceLoading.stop, [surfaceLoading]);
 
   const handleTrainingShellReady = useCallback((
     surface: TrainingSurfaceKind,
@@ -855,7 +918,46 @@ export default function EmbeddedBootstrapRoot({
   }, [safeSend]);
 
   const navigate = useNavigate();
+  const resetCoachPage = useEffectEvent((surface: TrainingSurfaceKind, applySelection: (refresh?: boolean) => void) => {
+    const current = new URLSearchParams(location.search);
+    const next = new URLSearchParams();
+    const sport = current.get("sport");
+    if (sport) next.set("sport", sport);
+    const search = sport ? `?${next}` : "";
+    const page = embeddedCoachPage(current.get("page"));
+    const depth = embeddedNavigationDepth(window.history);
+    const refresh = depth > 0 || (page !== null && page !== (surface === "fitness" ? "condition" : "plan"));
+    const finish = () => {
+      applySelection(refresh);
+      setScrollReset(key => key + 1);
+    };
+
+    if (depth === 0 && location.search === search && !location.hash && !location.state) {
+      finish();
+      return;
+    }
+    coachReset.current = { search, finish };
+    if (depth > 0) navigate(-depth);
+    else navigate({ search, hash: "" }, { replace: true });
+  });
+  const sendNavigationDepth = useCallback(() => {
+    safeSend("navigation.depth", { depth: embeddedNavigationDepth(window.history) });
+  }, [safeSend]);
+  useLayoutEffect(() => {
+    if (!sessionAccepted.current) return;
+    sendNavigationDepth();
+    const reset = coachReset.current;
+    if (!reset || embeddedNavigationDepth(window.history) !== 0) return;
+    if (location.search !== reset.search || location.hash || location.state) {
+      navigate({ search: reset.search, hash: "" }, { replace: true });
+      return;
+    }
+    coachReset.current = null;
+    reset.finish();
+  }, [location, navigate, sendNavigationDepth]);
+
   const handleNavigation = useCallback((event: MouseEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented) return;
     const target = event.target;
     if (!(target instanceof Element)) return;
     if (target.closest("[data-embedded-public-browser]")) return;
@@ -868,21 +970,35 @@ export default function EmbeddedBootstrapRoot({
       event.preventDefault();
       return;
     }
-    if (destination.origin === window.location.origin && destination.pathname === location.pathname) return;
-    event.preventDefault();
     if (destination.origin === window.location.origin && !isManualPath(destination.pathname)) {
-      const internal = embeddedInternalDestination(location.pathname, `${destination.pathname}${destination.search}${destination.hash}`, location.search);
+      const path = `${destination.pathname}${destination.search}${destination.hash}`;
+      const internal = embeddedInternalDestination(location.pathname, path, location.search);
       if (internal || destination.pathname === location.pathname) {
-        navigate(internal ?? `${destination.pathname}${destination.search}${destination.hash}`);
+        // Router links get their own click first, retaining replace and state. Plain anchors use the fallback.
+        if (event.eventPhase === Event.CAPTURING_PHASE) return;
+        event.preventDefault();
+        const fragment = anchor.getAttribute("href");
+        if (destination.pathname === location.pathname && fragment?.startsWith("#")) {
+          // A document shortcut scrolls in place and keeps the current router entry and state.
+          navigate(path, { replace: true, state: location.state });
+          let targetId = fragment.slice(1);
+          try { targetId = decodeURIComponent(targetId); } catch { /* Use the literal id when not URL-encoded. */ }
+          if (targetId) document.getElementById(targetId)?.scrollIntoView?.();
+          else window.scrollTo(0, 0);
+          return;
+        }
+        navigate(internal ?? path, { replace: !!internal && /\/embed\/(clubs|explore)\/?$/.test(location.pathname) });
         return;
       }
-      safeSend("navigation.openNative", {
-        path: `${destination.pathname}${destination.search}${destination.hash}`,
-      });
-    } else if (destination.protocol === "https:" || destination.protocol === "http:") {
-      safeSend("navigation.openExternal", { url: destination.toString() });
+      event.preventDefault();
+      safeSend("navigation.openNative", { path });
+    } else {
+      event.preventDefault();
+      if (destination.protocol === "https:" || destination.protocol === "http:") {
+        safeSend("navigation.openExternal", { url: destination.toString() });
+      }
     }
-  }, [safeSend, navigate, location.pathname, location.search]);
+  }, [safeSend, navigate, location.pathname, location.search, location.state]);
 
   useEffect(() => {
     const handleMessage = (message: HostBridgeEnvelope) => {
@@ -892,6 +1008,7 @@ export default function EmbeddedBootstrapRoot({
           safeSend("surface.error", { code: "invalid_host_payload" }, message.requestId);
           return;
         }
+        retryAcceptance.current = null;
         const attempt = authorizationAttempt.current + 1;
         authorizationAttempt.current = attempt;
         authorizedUid.current = null;
@@ -902,6 +1019,8 @@ export default function EmbeddedBootstrapRoot({
         surfaceLoadingFlow.current = null;
         activeSelectionRequestId.current = undefined;
         setSession(null);
+        surfaceLoading.stop();
+        setSurfaceFailure(null);
         void consumeAppHandoffCode({
           auth: controlServices.auth,
           functions: controlServices.functions,
@@ -929,6 +1048,7 @@ export default function EmbeddedBootstrapRoot({
       }
 
       if (message.type === "host.sessionAccepted") {
+        retryAcceptance.current = null;
         const accepted = parseAcceptedSession(message.payload);
         const currentUid = controlServices.auth.currentUser?.uid ?? null;
         if (!accepted) {
@@ -940,6 +1060,8 @@ export default function EmbeddedBootstrapRoot({
           if (rootRef.current) applyHostContract(rootRef.current, accepted, liveDarkRef.current);
           acceptedUid.current = null;
           sessionAccepted.current = true;
+          surfaceLoading.start(message.requestId);
+          sendNavigationDepth();
           selectionGeneration.current += 1;
           activeSelectionRequestId.current = undefined;
           surfaceLoadingFlow.current = null;
@@ -953,7 +1075,10 @@ export default function EmbeddedBootstrapRoot({
             logClientError("embedded.accountIsolation.accept", err, { phase: "guest", waited: true, uid: null });
             if (authorizationAttempt.current !== attempt) return;
             sessionAccepted.current = false;
-            safeSend("surface.error", { code: "surface_load_failed" }, message.requestId);
+            if (surfaceLoading.enabled) {
+              retryAcceptance.current = () => handleMessage(message);
+              surfaceLoading.error("surface_load_failed", surfaceFailureReason(err), message.requestId);
+            } else safeSend("surface.error", { code: "surface_load_failed" }, message.requestId);
           });
           return;
         }
@@ -969,6 +1094,10 @@ export default function EmbeddedBootstrapRoot({
         if (rootRef.current) applyHostContract(rootRef.current, accepted, liveDarkRef.current);
         acceptedUid.current = currentUid;
         sessionAccepted.current = true;
+        surfaceLoading.start(message.requestId);
+        sendNavigationDepth();
+        hasHostTrainingSelection.current = false;
+        coachReset.current = null;
         const generation = selectionGeneration.current + 1;
         selectionGeneration.current = generation;
         activeSelectionRequestId.current = undefined;
@@ -1039,7 +1168,10 @@ export default function EmbeddedBootstrapRoot({
           sessionAccepted.current = false;
           acceptedUid.current = null;
           surfaceLoadingFlow.current = null;
-          safeSend("surface.error", { code: "surface_load_failed" }, message.requestId);
+          if (surfaceLoading.enabled) {
+            retryAcceptance.current = () => handleMessage(message);
+            surfaceLoading.error("surface_load_failed", surfaceFailureReason(err), message.requestId);
+          } else safeSend("surface.error", { code: "surface_load_failed" }, message.requestId);
         });
         return;
       }
@@ -1051,10 +1183,11 @@ export default function EmbeddedBootstrapRoot({
           return;
         }
         if (
-          isStandaloneSurfaceKind(surfaceKind)
-          || !sessionAccepted.current
-          || !acceptedUid.current
-          || controlServices.auth.currentUser?.uid !== acceptedUid.current
+          !sessionAccepted.current
+          || (controlServices.auth.currentUser?.uid ?? null) !== acceptedUid.current
+          || (isStandaloneSurfaceKind(surfaceKind)
+            ? (surfaceKind !== "clubs" && surfaceKind !== "explore") || selection.surface !== surfaceKind
+            : !acceptedUid.current || selection.surface === "clubs" || selection.surface === "explore")
         ) {
           if (acceptedUid.current && controlServices.auth.currentUser?.uid !== acceptedUid.current) {
             clearTrainingSurfaceCache();
@@ -1062,70 +1195,87 @@ export default function EmbeddedBootstrapRoot({
           safeSend("surface.error", { code: "invalid_host_state" }, message.requestId);
           return;
         }
-        const generation = selectionGeneration.current + 1;
-        selectionGeneration.current = generation;
-        activeSelectionRequestId.current = selection.requestId;
-        // 같은 표면의 재선택·비활성(null)은 마운트를 유지한다. 다른 표면, 오류 상태,
-        // 너무 오래 숨겨 둔 표면만 새로 마운트한다(재시도는 retryKey 가 따로 다시 연다).
-        const now = Date.now();
-        const previous = mountedTrainingSurface.current;
-        const retained = previous
-          && previous.lastReady?.status !== "error"
-          ? previous
-          : null;
-        let next: MountedTrainingSurface | null;
-        if (selection.surface === null) {
-          next = retained ? { ...retained, hiddenAt: retained.hiddenAt ?? now } : null;
-        } else if (retained?.surface === selection.surface) {
-          next = { ...retained, hiddenAt: null };
-          // 숨겼다 다시 보인 계획 표면은 일회성 조회라 숨긴 동안의 변경을 놓친다 — 재마운트 없이 조용히 다시 읽는다.
-          if (
-            retained.surface === "plan"
-            && retained.hiddenAt !== null
-            && retained.lastReady !== null
-            && now - retained.refreshedAt >= PLAN_BACKGROUND_REFRESH_MIN_INTERVAL_MS
-          ) {
-            next.refreshedAt = now;
-            setPlanBackgroundRefreshKey((key) => key + 1);
-          }
-        } else {
-          next = {
-            surface: selection.surface,
-            mountKey: generation,
-            lastReady: null,
-            hiddenAt: null,
-            refreshedAt: now,
-          };
+        if (selection.surface === "clubs" || selection.surface === "explore") {
+          setScrollReset(key => key + 1);
+          return;
         }
-        mountedTrainingSurface.current = next;
-        // 이미 준비를 알린 표면을 다시 보여 주면 표면이 다시 알리지 않으므로 대신 응답한다.
-        const reuseReady = selection.surface !== null
-          && retained !== null
-          && next?.mountKey === retained.mountKey
-          && retained.lastReady !== null;
-        surfaceLoadingFlow.current = selection.surface && selection.requestId
-          ? {
-            generation,
-            requestId: selection.requestId,
-            startedAt: performance.now(),
-            surface: selection.surface,
-            cacheHit: false,
-            cachedContentReported: false,
-            reused: reuseReady,
+        const { surface } = selection;
+        // The initial selection confirms the just-opened route, including any deep link.
+        const reselected = hasHostTrainingSelection.current && surface !== null
+          && surface === latestSelection.current.surface;
+        hasHostTrainingSelection.current = true;
+        coachReset.current = null;
+        const applySelection = (refresh = false) => {
+          const generation = selectionGeneration.current + 1;
+          selectionGeneration.current = generation;
+          activeSelectionRequestId.current = selection.requestId;
+          // 같은 콘텐츠로 돌아오면 마운트를 유지한다. 재선택으로 다른 콘텐츠를 열거나
+          // 로드 오류가 났을 때는 이전 준비 상태를 새 요청에 보내지 않는다.
+          const now = Date.now();
+          const previous = mountedTrainingSurface.current;
+          const retained = !refresh && previous
+            && previous.lastReady?.status !== "error"
+            ? previous
+            : null;
+          let next: MountedTrainingSurface | null;
+          if (surface === null) {
+            next = retained ? { ...retained, hiddenAt: retained.hiddenAt ?? now } : null;
+          } else if (retained?.surface === surface) {
+            next = { ...retained, hiddenAt: null };
+            // 숨겼다 다시 보인 계획 표면은 일회성 조회라 숨긴 동안의 변경을 놓친다 — 재마운트 없이 조용히 다시 읽는다.
+            if (
+              retained.surface === "plan"
+              && retained.hiddenAt !== null
+              && retained.lastReady !== null
+              && now - retained.refreshedAt >= PLAN_BACKGROUND_REFRESH_MIN_INTERVAL_MS
+            ) {
+              next.refreshedAt = now;
+              setPlanBackgroundRefreshKey((key) => key + 1);
+            }
+          } else {
+            next = {
+              surface: surface,
+              mountKey: generation,
+              lastReady: null,
+              hiddenAt: null,
+              refreshedAt: now,
+            };
           }
-          : null;
-        commitSurfaceSelection({
-          generation,
-          surface: selection.surface,
-          requestId: selection.requestId,
-          mounted: next?.surface ?? null,
-          mountKey: next?.mountKey ?? generation,
-          reuseReady,
-        });
+          mountedTrainingSurface.current = next;
+          // 이미 준비를 알린 표면을 다시 보여 주면 표면이 다시 알리지 않으므로 대신 응답한다.
+          const reuseReady = surface !== null
+            && retained !== null
+            && next?.mountKey === retained.mountKey
+            && retained.lastReady !== null;
+          surfaceLoadingFlow.current = surface && selection.requestId
+            ? {
+              generation,
+              requestId: selection.requestId,
+              startedAt: performance.now(),
+              surface: surface,
+              cacheHit: false,
+              cachedContentReported: false,
+              reused: reuseReady,
+            }
+            : null;
+          commitSurfaceSelection({
+            generation,
+            surface: surface,
+            requestId: selection.requestId,
+            mounted: next?.surface ?? null,
+            mountKey: next?.mountKey ?? generation,
+            reuseReady,
+          });
+        };
+        if (reselected && surface) resetCoachPage(surface, applySelection);
+        else applySelection();
         return;
       }
 
       if (message.type === "host.sessionRejected") {
+        retryAcceptance.current = null;
+        surfaceLoading.stop();
+        setSurfaceFailure(null);
         clearTrainingSurfaceCache();
         if (!isRecord(message.payload) || !hasOnlyKeys(message.payload, ["reason"])) {
           safeSend("surface.error", { code: "invalid_host_payload" }, message.requestId);
@@ -1166,7 +1316,9 @@ export default function EmbeddedBootstrapRoot({
         if (!isLifecyclePayload(message.payload)) {
           safeSend("surface.error", { code: "invalid_host_payload" }, message.requestId);
         } else {
-          setHostForeground((message.payload as { state: string }).state === "foreground");
+          const foreground = (message.payload as { state: string }).state === "foreground";
+          setHostForeground(foreground);
+          surfaceLoading.visibility(foreground && document.visibilityState !== "hidden", message.requestId);
         }
         return;
       }
@@ -1179,8 +1331,11 @@ export default function EmbeddedBootstrapRoot({
         // 재시도는 표면을 새로 마운트하므로 이전 인스턴스의 준비 상태를 재사용하지 않는다.
         const mounted = mountedTrainingSurface.current;
         if (mounted) mountedTrainingSurface.current = { ...mounted, lastReady: null, refreshedAt: Date.now() };
-        setRetryKey((key) => key + 1);
+        retryStandaloneSurface(message.requestId);
       } else if (message.type === "host.logout") {
+        retryAcceptance.current = null;
+        surfaceLoading.stop();
+        setSurfaceFailure(null);
         clearTrainingSurfaceCache();
         authorizationAttempt.current += 1;
         authorizedUid.current = null;
@@ -1213,6 +1368,9 @@ export default function EmbeddedBootstrapRoot({
         activeSelectionRequestId.current = undefined;
         setSession(null);
         setAccountReleaseRequest((request) => request + 1);
+        retryAcceptance.current = null;
+        surfaceLoading.stop();
+        setSurfaceFailure(null);
         safeSend("surface.error", { code: "auth_uid_changed" }, requestId);
         return;
       }
@@ -1229,6 +1387,9 @@ export default function EmbeddedBootstrapRoot({
       activeSelectionRequestId.current = undefined;
       setSession(null);
       setAccountReleaseRequest((request) => request + 1);
+      retryAcceptance.current = null;
+      surfaceLoading.stop();
+      setSurfaceFailure(null);
       safeSend("surface.error", { code: "auth_uid_changed" }, requestId);
     });
     let bootstrapDisposed = false;
@@ -1238,6 +1399,8 @@ export default function EmbeddedBootstrapRoot({
         contractVersion: CONTRACT_VERSION,
         capabilities: [
           RETAINED_SURFACE_SELECTION_CAPABILITY,
+          HUB_SURFACE_SELECTION_CAPABILITY,
+          NAVIGATION_DEPTH_CAPABILITY,
           SURFACE_SELECTION_REQUEST_ID_CAPABILITY,
           RUN_START_SCHEDULED_CAPABILITY,
           COURSE_RIDE_CAPABILITY,
@@ -1268,14 +1431,19 @@ export default function EmbeddedBootstrapRoot({
       runStartChannel.dispose();
       bridge.dispose();
     };
-  }, [bridge, commitSurfaceSelection, controlServices, hostDiagnosticServices, initialTrainingSurface, runStartChannel, safeSend, surfaceKind]);
+  }, [bridge, commitSurfaceSelection, controlServices, hostDiagnosticServices, initialTrainingSurface, retryStandaloneSurface, runStartChannel, safeSend, sendNavigationDepth, surfaceKind, surfaceLoading]);
 
   const selectedTrainingSurface = isStandaloneSurfaceKind(surfaceKind)
     ? null
     : surfaceSelection.surface;
   // 코치는 표면(피트니스·계획) 안에서 하위 페이지(?page)와 종목(?sport, 통합 포함)을 바꾼다 — 화면마다 스크롤을 따로 기억한다.
   const scrollParams = new URLSearchParams(location.search);
-  const surfaceScrollKey = `${surfaceSelection.mountKey}:${scrollParams.get("page") ?? ""}:${scrollParams.get("sport") ?? ""}`;
+  // 선수 프로필은 한 문서 안에서 탭(하위 경로)과 운동일지 종목(?sport)이 바뀐다. 탭 전환 스크롤은 탭 줄(OwnProfileTabRow)이
+  // 맡으므로 여기서는 표면 하나로만 기억한다 — 키가 바뀌어 이전 위치로 옮기면 탭 줄이 맞춘 위치를 덮어쓴다(#2076).
+  // 숨김 → 표시 복원(#2067)은 같은 키로 그대로 동작한다.
+  const surfaceScrollKey = surfaceKind === "athlete-profile"
+    ? `${surfaceSelection.mountKey}`
+    : `${surfaceSelection.mountKey}:${scrollParams.get("hubPage") ?? scrollParams.get("page") ?? ""}:${scrollParams.get("sport") ?? ""}`;
   const trainingShellReady = useCallback(() => {
     if (!selectedTrainingSurface) return;
     handleTrainingShellReady(selectedTrainingSurface, surfaceSelection.generation);
@@ -1320,41 +1488,64 @@ export default function EmbeddedBootstrapRoot({
   const approvedSession = sessionAccepted.current && sdkViewer?.isAnonymous !== true
     && (sdkViewer?.uid ?? null) === acceptedUid.current;
 
+  const authorizedSurface = session && (
+    <EmbeddedLinkRouter>
+    <AuthorizedSurface
+      key={sdkViewer?.uid ?? "signed-out"}
+      surfaceLoading={surfaceLoading}
+      activityId={activityId}
+      approvedUid={acceptedUid.current}
+      bridge={bridge}
+      mountedTrainingSurface={isStandaloneSurfaceKind(surfaceKind) ? null : surfaceSelection.mounted}
+      onTrainingShellReady={trainingShellReady}
+      onTrainingSurfaceReady={trainingSurfaceReady}
+      planBackgroundRefreshKey={planBackgroundRefreshKey}
+      retryKey={retryKey}
+      runStartChannel={runStartChannel}
+      surfaceMountKey={surfaceSelection.mountKey}
+      selectionRequestId={surfaceSelection.requestId}
+      services={services}
+      session={session}
+      surfaceKind={surfaceKind}
+      trainingSurfaceVisible={selectedTrainingSurface !== null}
+    />
+    </EmbeddedLinkRouter>
+  );
   return (
     <div
       ref={rootRef}
       className="orider-embedded-root"
       data-testid="embedded-bootstrap-root"
       onClickCapture={handleNavigation}
+      onClick={handleNavigation}
     >
       {session && approvedSession && (!isActivitySurfaceKind(surfaceKind) || activityId) ? (
         <RetainedSurfaceActivity foreground={hostForeground}
+          onVisibilityChange={surfaceLoading.enabled ? surfaceLoading.visibility : undefined}
           contentVisible={isStandaloneSurfaceKind(surfaceKind) || selectedTrainingSurface !== null}
-          scrollKey={surfaceScrollKey}>
-        <AuthorizedSurface
-          key={sdkViewer?.uid ?? "signed-out"}
-          activityId={activityId}
-          approvedUid={acceptedUid.current}
-          bridge={bridge}
-          mountedTrainingSurface={isStandaloneSurfaceKind(surfaceKind) ? null : surfaceSelection.mounted}
-          onTrainingShellReady={trainingShellReady}
-          onTrainingSurfaceReady={trainingSurfaceReady}
-          planBackgroundRefreshKey={planBackgroundRefreshKey}
-          retryKey={retryKey}
-          runStartChannel={runStartChannel}
-          surfaceMountKey={surfaceSelection.mountKey}
-          selectionRequestId={surfaceSelection.requestId}
-          services={services}
-          session={session}
-          surfaceKind={surfaceKind}
-          trainingSurfaceVisible={selectedTrainingSurface !== null}
-        />
+          scrollKey={surfaceScrollKey} scrollReset={scrollReset} onScrollReset={resetListScroll}>
+          {surfaceLoading.enabled ? (
+            <SurfaceLoadingContext.Provider value={surfaceLoading}>
+              <ErrorBoundary key={surfaceRecoveryKey} fallback={() => null}
+                onError={error => {
+                  surfaceCrashed.current = true;
+                  surfaceLoading.error("surface_load_failed", surfaceFailureReason(error));
+                }}>
+                <div style={{ display: surfaceFailure ? "none" : "contents" }}>{authorizedSurface}</div>
+              </ErrorBoundary>
+            </SurfaceLoadingContext.Provider>
+          ) : authorizedSurface}
         </RetainedSurfaceActivity>
-      ) : (
+      ) : !surfaceFailure && (
         <div className="orider-embedded-status" role="status" aria-label={t("surfaceStatus.waitingAuthorization")}>
           <div className="orider-embedded-status__pulse" />
         </div>
       )}
+      {surfaceFailure && <EmbeddedSurfaceState
+        title={t("embeddedFailure.title", { surface: t(`embeddedFailure.surface.${surfaceKind}`) })}
+        message={t(surfaceFailure === "unknown" ? "embeddedStatus.unavailable" : `embeddedFailure.${surfaceFailure}`)}
+        onRetry={() => retryStandaloneSurface()}
+      />}
     </div>
   );
 }

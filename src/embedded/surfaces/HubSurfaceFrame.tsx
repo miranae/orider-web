@@ -2,12 +2,13 @@ import { Suspense, useEffect, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { logClientError } from "../../services/errorLogger";
+import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import EmbeddedSurfaceState from "./EmbeddedSurfaceState";
 
 export interface HubSurfaceProps {
   retryKey: number;
   onReady: () => void;
-  onError: (code: string) => void;
+  onError: (code: string, error?: unknown) => void;
 }
 
 /** 페이지 청크가 내려와 실제 내용이 처음 마운트되면 한 번만 준비를 알린다. */
@@ -35,14 +36,16 @@ export default function HubSurfaceFrame({ title, testId, className, header, retr
   children: ReactNode;
 }) {
   const { t } = useTranslation("common");
+  // 표면 렌더 실패 기록도 임베드 전용 서비스로 보낸다(일반 웹 싱글턴 없음).
+  const services = useFirebaseServices();
   return (
     <main className={`orider-embedded-surface orider-embedded-hub${className ? ` ${className}` : ""}`} data-testid={testId}>
       {header}
       <ErrorBoundary
         key={retryKey}
         onError={(error) => {
-          logClientError("embedded.hubSurface", error, { surface: testId });
-          onError("surface_load_failed");
+          logClientError("embedded.hubSurface", error, { surface: testId }, services);
+          onError("surface_load_failed", error);
         }}
         fallback={({ reset }) => <EmbeddedSurfaceState title={title} message={t("embeddedStatus.unavailable")} onRetry={reset} />}
       >

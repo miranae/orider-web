@@ -1,35 +1,53 @@
 import i18n from "i18next";
 import enRecap from "../i18n/resources/en/recap.json";
 import enCommon from "../i18n/resources/en/common.json";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { FirebaseServicesProvider, type FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockActivity, createMockSummary } from "../__tests__/fixtures/mockData";
-const mocks = vi.hoisted(() => ({ activities: [] as import("@shared/types").Activity[], error: false, retry: vi.fn(), lifetimeRead: vi.fn(async () => [] as import("@shared/types").Activity[]), draw: vi.fn((_recap: unknown, _labels: unknown, _ratio: unknown) => ({})), save: vi.fn() }));
+const mocks = vi.hoisted(() => ({ user: { uid: "owner" }, activities: [] as import("@shared/types").Activity[], error: false, retry: vi.fn(), lifetimeRead: vi.fn(async () => [] as import("@shared/types").Activity[]), draw: vi.fn((_recap: unknown, _labels: unknown, _ratio: unknown) => ({})), encode: vi.fn<() => Promise<Blob>>(), save: vi.fn() }));
 vi.mock("../hooks/yearActivitiesRead", () => ({ readLifetimeActivities: mocks.lifetimeRead, createYearReadSession: (uid: string) => ({ uid }), YEAR_READ_BUDGET: {} }));
-vi.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ user: { uid: "owner" }, profile: { nickname: "Owner" } }) }));
+vi.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ user: mocks.user, profile: { nickname: "Owner" } }) }));
 vi.mock("../hooks/useYearActivities", () => ({ useYearActivities: (_uid: string, selectedYear?: number) => ({ year: selectedYear ?? 2025, years: [2025, 2024], activities: mocks.activities, loading: false, error: mocks.error, retry: mocks.retry }) }));
 vi.mock("../hooks/useRunRecords", () => ({ useRunRecords: () => ({ run: undefined }) }));
 vi.mock("../hooks/useMilestones", () => ({ useMilestones: () => ({ achieved: new Map(), loading: false, markCelebrated: vi.fn() }) }));
 vi.mock("../components/fitness/LifetimeMilestonesGrid", () => ({ default: ({scopeLabel}: {scopeLabel: string}) => <p data-testid="lifetime-scope">{scopeLabel}</p> }));
-vi.mock("../components/recap/recapShareCanvas", () => ({ drawRecapShareCard: mocks.draw, canvasToPngBlob: () => Promise.resolve(new Blob(["image"], { type: "image/png" })) }));
+vi.mock("../components/recap/recapShareCanvas", () => ({ drawRecapShareCard: mocks.draw, canvasToPngBlob: mocks.encode }));
 vi.mock("file-saver", () => ({ saveAs: mocks.save }));
 import YearRecapPage from "./YearRecapPage";
-function show(query = "") {
+function show(query = "", services?: FirebaseServices) {
   mocks.draw.mockClear();
   mocks.activities = [
     createMockActivity({ type: "Ride", startTime: Date.UTC(2025, 1, 1), summary: createMockSummary({ distance: 10000 }) }),
     createMockActivity({ type: "Run", startTime: Date.UTC(2025, 1, 2), summary: createMockSummary({ distance: 5000 }) }),
     createMockActivity({ type: "Swim", startTime: Date.UTC(2025, 1, 3), summary: createMockSummary({ distance: 1000 }) }),
   ];
-  return render(<MemoryRouter initialEntries={[`/ko/athlete/me/records?year=2025${query}`]}><YearRecapPage /></MemoryRouter>);
+  return render(<MemoryRouter initialEntries={[`/ko/athlete/me/records?year=2025${query}`]}>{services
+    ? <FirebaseServicesProvider services={services}><YearRecapPage /></FirebaseServicesProvider>
+    : <YearRecapPage />}</MemoryRouter>);
 }
 async function sharedRecap() {
   fireEvent.click(within(screen.getByTestId("P2-4-2")).getByRole("button", { name: /정사각/ }));
   await waitFor(() => expect(mocks.draw).toHaveBeenCalled());
   return mocks.draw.mock.calls[0]![0] as unknown as { totalDistanceMeters: number; totalCount: number; breakdown: Array<{ discipline: string }> };
 }
-beforeEach(() => { mocks.error = false; mocks.retry.mockClear(); mocks.lifetimeRead.mockReset().mockResolvedValue([]); });
+beforeEach(() => {
+  mocks.error = false; mocks.retry.mockClear(); mocks.lifetimeRead.mockReset().mockResolvedValue([]);
+  mocks.encode.mockReset().mockResolvedValue(new Blob(["image"], { type: "image/png" }));
+  mocks.save.mockClear();
+});
+
+it("does not export the recap when the app revokes approval during encoding", async () => {
+  let approved = true;
+  let finishEncoding!: (blob: Blob) => void;
+  mocks.encode.mockImplementationOnce(() => new Promise(resolve => { finishEncoding = resolve; }));
+  show("", { scope: "embedded", auth: { currentUser: mocks.user }, isSessionApproved: () => approved } as unknown as FirebaseServices);
+  await sharedRecap();
+  approved = false;
+  await act(async () => finishEncoding(new Blob(["private recap"], { type: "image/png" })));
+  expect(mocks.save).not.toHaveBeenCalled();
+});
 
 describe("annual recap sport scope", () => {
   it.each(["", "&sport=tri"])("includes running and swimming in default/all totals and sharing %s", async query => {

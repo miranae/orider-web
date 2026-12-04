@@ -159,6 +159,7 @@
   "error.noGps": "位置情報のない写真です。GPS情報を含む写真を選択してください。",
   "error.fileTooLarge": "ファイルサイズが5MBを超えています",
   "error.uploadFailed": "アップロードに失敗しました",
+  "error.locationPermissionRequired": "位置情報の許可が必要です",
   "error.locationFailed": "現在地を取得できませんでした。ブラウザの位置情報の権限をご確認ください。",
   "error.photoUploadSuccess": "写真をアップロードしました。確認後に表示されます。",
   "error.nameLength": "名前は2〜50文字で入力してください",

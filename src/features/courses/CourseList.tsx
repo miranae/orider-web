@@ -1,7 +1,7 @@
 import "./course-review.css";
 import { Heart } from "lucide-react";
 import InfoTip from "../../components/InfoTip";
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Card, Chip, Text, buttonClass } from "../../theme/components";
 import type { CourseData } from "./courseSnapshot";
@@ -168,6 +168,22 @@ export function CourseList({
   onOpenCourse,
 }: CourseListProps) {
   const { t } = useTranslation("course");
+  const panelRef = useRef<HTMLDivElement>(null);
+  const scrollToPanelRef = useRef(false);
+
+  // 좁은 화면(단일 열)에서는 패널이 목록 맨 위에 있어, 아래쪽 카드를 눌러도 화면에 변화가 없어 보인다.
+  // 카드를 눌러 새로 선택했을 때만 패널로 스크롤한다(선택 해제·지도 선택은 제외). 데스크톱 2열 배치는 그대로 둔다.
+  const handleCardSelect = (courseId: string) => {
+    scrollToPanelRef.current = selectedId !== courseId;
+    onSelectCourse(courseId);
+  };
+  useEffect(() => {
+    if (!scrollToPanelRef.current || !selectedCourse) return;
+    scrollToPanelRef.current = false;
+    const sideBySide = !mapUnavailable && typeof window.matchMedia === "function" && window.matchMedia("(min-width: 1024px)").matches;
+    if (sideBySide) return;
+    panelRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  }, [selectedCourse, mapUnavailable]);
 
   return (
     <div style={{ padding: "var(--space-3)" }}>
@@ -184,7 +200,9 @@ export function CourseList({
       )}
 
       {selectedCourse && (
-        <SelectedCoursePanel course={selectedCourse} onOpenCourse={onOpenCourse} />
+        <div ref={panelRef}>
+          <SelectedCoursePanel course={selectedCourse} onOpenCourse={onOpenCourse} />
+        </div>
       )}
 
       <Text as="div" variant="eyebrow" style={{ marginBottom: "var(--space-2)" }}>
@@ -221,7 +239,7 @@ export function CourseList({
                 }}
                 onMouseEnter={() => onHoverCourse(course.id)}
                 onMouseLeave={() => onHoverCourse(null)}
-                onClick={() => onSelectCourse(course.id)}
+                onClick={() => handleCardSelect(course.id)}
                 onDoubleClick={() => onOpenCourse(course.id)}
                 className="course-list-card cursor-pointer rounded-[var(--r-md)] transition-colors"
                 style={{
@@ -232,7 +250,7 @@ export function CourseList({
                 }}
               >
                 <div style={COURSE_LIST_INLINE_STYLE}>
-                  <Text as="h3" variant="title" className="flex-1" tone="primary" style={{ margin: 0 }}><button type="button" className={buttonClass({ variant: "ghost", className: "course-list-title-button" })} aria-pressed={selectedId === course.id} onClick={event => { event.stopPropagation(); onSelectCourse(course.id); }}>{course.name}</button></Text>
+                  <Text as="h3" variant="title" className="flex-1" tone="primary" style={{ margin: 0 }}><button type="button" className={buttonClass({ variant: "ghost", className: "course-list-title-button" })} aria-pressed={selectedId === course.id} onClick={event => { event.stopPropagation(); handleCardSelect(course.id); }}>{course.name}</button></Text>
                   {course.curated && <OfficialCourseChip />}
                   {course.surface && (
                     <span className="font-medium" style={{ ...COURSE_LIST_BADGE_STYLE, ...surfaceChipStyle(course.surface) }}>

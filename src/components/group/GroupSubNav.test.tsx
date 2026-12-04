@@ -1,7 +1,8 @@
-import { screen } from "@testing-library/react";
-import { Route, Routes } from "react-router-dom";
+import { fireEvent, screen } from "@testing-library/react";
+import { Route, Routes, useNavigate } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
+import { EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "../../embedded/EmbeddedNavigationContext";
 import GroupSubNav from "./GroupSubNav";
 import type { Group } from "@shared/types";
 
@@ -66,4 +67,39 @@ describe("GroupSubNav", () => {
     expect(screen.queryByRole("link", { name: "모임 만들기" })).not.toBeInTheDocument();
   });
 
+});
+
+it.each([
+  { prefix: "/ko", route: "club", embedded: false, result: "소식" },
+  { prefix: "/ko/embed", route: "clubs", embedded: true, result: "클럽 목록 화면" },
+])("TC-1-11 / TC-1-15: two club tabs keep browser back semantics in $route", ({ prefix, route, embedded, result }) => {
+  const path = `${prefix}/${route}/group-1`;
+  function Flow() {
+    const navigate = useNavigate();
+    const nav = <GroupSubNav group={group} isCreator={false} />;
+    return <>
+      <button onClick={() => navigate(path)}>Open club</button>
+      <button onClick={() => navigate(-1)}>Browser back</button>
+      <Routes>
+        <Route path="/ko/clubs" element={<h1>클럽 목록 화면</h1>} />
+        <Route path={`${prefix}/${route}/:groupId/*`} element={embedded ? <EmbeddedNavigationContext.Provider value={() => {}}>{nav}</EmbeddedNavigationContext.Provider> : nav} />
+      </Routes>
+    </>;
+  }
+  renderWithProviders(<Flow />, { route: "/ko/clubs" });
+  fireEvent.click(screen.getByText("Open club"));
+  fireEvent.click(screen.getByRole("link", { name: "소식", exact: true }));
+  fireEvent.click(screen.getByRole("link", { name: "멤버", exact: true }));
+  fireEvent.click(screen.getByText("Browser back"));
+  if (embedded) expect(screen.getByRole("heading", { name: result })).toBeInTheDocument();
+  else expect(screen.getByRole("link", { name: result, exact: true })).toHaveAttribute("aria-current", "page");
+});
+
+it.each([[[]], [["host.webBack.v2"]], [["host.webBack.v1"]]])("negotiates the club list row with capabilities %j", (capabilities) => {
+  renderWithProviders(<EmbeddedHostCapabilitiesContext.Provider value={capabilities}>
+    <Routes><Route path="/:lang/embed/clubs/:groupId" element={<GroupSubNav group={group} isCreator={false} />} /></Routes>
+  </EmbeddedHostCapabilitiesContext.Provider>, { route: "/ko/embed/clubs/group-1" });
+  const back = screen.queryByRole("link", { name: "← 클럽 목록" });
+  if (capabilities.includes("host.webBack.v1")) expect(back).not.toBeInTheDocument();
+  else expect(back).toHaveAttribute("href", "/ko/clubs");
 });

@@ -1,3 +1,4 @@
+import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import FirebaseSessionBoundary from "../contexts/FirebaseSessionBoundary";
 import { loadSegmentMetadata } from "../services/segmentMetadata";
 import { useDefaultSport } from "../hooks/useDefaultSport";
@@ -13,7 +14,7 @@ import TabNav from "../components/TabNav";
 const LabPage = lazy(() => import("./LabPage"));
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
-import { useEmbeddedHostCapabilities, useEmbeddedNavigation } from "../embedded/EmbeddedNavigationContext";
+import { useEmbeddedHostCapabilities, useEmbeddedNavigation, useHostWebBack } from "../embedded/EmbeddedNavigationContext";
 import { COURSE_RIDE_CAPABILITY, courseImportPath, courseRidePath } from "../embedded/courseRideBridge";
 import {
   getIdTokenResult,
@@ -944,9 +945,15 @@ function CoursePageContent() {
     if (detailTab === "edit" && canEdit && course && !editing) { setEditing(true); setEditName(course.name); setEditDesc(course.description || ""); }
   }, [detailTab, canEdit, course, editing]);
 
+  const hostBack = useHostWebBack("courses");
   const courseUnavailable = !course || course.deletedAt || (course.hidden === true && !isAdmin);
 
-  if (courseLoading || (course?.hidden === true && adminClaimsLoading)) {
+  const waitingForCourse = courseLoading || (course?.hidden === true && adminClaimsLoading);
+  useEmbeddedContent("course_detail", {
+    loading: waitingForCourse, error: courseError,
+    reason: courseError ? undefined : !course || course.deletedAt ? "not_found" : courseUnavailable ? "denied" : undefined,
+  });
+  if (waitingForCourse) {
     return (
       <div className="site-shell" style={{ ...COURSE_PAGE_STACK_STYLE, gap: "var(--space-4)", paddingBlock: "var(--space-4)" }}>
         <LoadingSkeleton kind="chart" />
@@ -964,7 +971,7 @@ function CoursePageContent() {
           icon={<MapPinned size={ICON_SIZE.lg} />}
           title={t("error.notFound")}
           description={course?.deletedAt || course?.hidden ? t("error.deleted") : undefined}
-          actions={[{ label: t("button.courseList"), variant: "primary", href: "/explore/courses" }]}
+          actions={hostBack ? undefined : [{ label: t("button.courseList"), variant: "primary", href: "/explore/courses" }]}
         />
       </div>
     );
@@ -1537,7 +1544,7 @@ function CoursePageContent() {
         onSignIn={() => { void signIn(); }} />}
 
       {/* Back */}
-      <div className="flex items-center">
+      {!hostBack && <div className="flex items-center">
         <Link
           to="/explore/courses"
           className="text-[length:var(--fs-sm)] transition-colors hover:underline"
@@ -1545,7 +1552,7 @@ function CoursePageContent() {
         >
           &larr; {t("button.courseList")}
         </Link>
-      </div>
+      </div>}
     </div></GlossaryProvider>
   );
 }

@@ -21,10 +21,12 @@ await i18next.init({lng: language, resources: {[language]: namespaces}, interpol
 const now = Date.now();
 const snapshot = spectatorFixture(now);
 if (params.get("state") === "finished") { snapshot.status = "FINISHED"; snapshot.course = null; snapshot.locations = []; }
+// 위치 출처 배너(#1952) 화면 확인용 합성 상태.
+const source = (["connecting", "failed", "outage"] as const).find(value => value === params.get("source")) ?? "normal";
 function Journey() {
   const [clock, setClock] = useState(now);
   useEffect(() => { const timer = setInterval(() => setClock(Date.now()), 1000); return () => clearInterval(timer); }, []);
   const preferences = useSpectatorPreferences("synthetic-viewer", snapshot.groupId, snapshot.eventId);
-  return <MeetingSpectatorView snapshot={snapshot} now={clock} receivedAt={now} en={en} preferences={preferences.value} onPreferencesChange={preferences.update} />;
+  return <MeetingSpectatorView snapshot={snapshot} now={clock} receivedAt={now} locationSource={source} en={en} preferences={preferences.value} onPreferencesChange={preferences.update} />;
 }
 createRoot(document.getElementById("root")!).render(<I18nextProvider i18n={i18next}><BrowserRouter><ThemeProvider><OriderThemeProvider><main className="site-shell club-live-page"><Journey /></main></OriderThemeProvider></ThemeProvider></BrowserRouter></I18nextProvider>);

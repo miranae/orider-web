@@ -778,8 +778,7 @@
     "management": {
       "visibilityHint": "선택하면 바로 적용됩니다.",
       "title": "활동 관리",
-      "edit": "활동 정보 편집",
-      "visibility": "공개 범위"
+      "edit": "활동 정보 편집"
     },
     "summarySensorSignInDesc": "기록에 저장된 주요 수치입니다.",
     "analysisSignInTitle": "로그인하고 상세 분석을 확인하세요",
@@ -805,14 +804,6 @@
       "normalizedPower": "정규화 파워 NP",
       "vo2max": "현재 추정 VO₂max",
       "routeHidden": "공개 범위를 보호하기 위해 경로를 숨깁니다."
-    },
-    "visibilityToast": "공개 범위를 변경했습니다.",
-    "visibilityFailed": "공개 범위를 변경하지 못했습니다. 이전 상태로 되돌렸습니다.",
-    "visibility": {
-      "everyone": "전체 공개",
-      "friends": "친구",
-      "followers": "팔로워",
-      "private": "비공개"
     },
     "indoorRun": "실내 러닝",
     "indoorRide": "실내 라이딩",
@@ -1443,10 +1434,6 @@
     "fileFormatNote": "FIT · GPX · TCX 최대 10 MB / ZIP 최대 100 MB",
     "nameSection": "활동 이름",
     "namePlaceholder": "업로드된 활동",
-    "visibilitySection": "공개 범위",
-    "visibilityEveryone": "전체",
-    "visibilityFriends": "친구",
-    "visibilityPrivate": "비공개",
     "submit": "업로드",
     "submitBatch": "여러 파일 업로드 중…",
     "submitSingle": "파일 업로드 중…",
@@ -1466,8 +1453,7 @@
     "viewCoach": "코치에서 보기 →",
     "close": "닫기",
     "removeFile": "선택 파일 지우기",
-    "chooseFile": "파일 선택",
-    "visibilityFollowers": "팔로워"
+    "chooseFile": "파일 선택"
   },
   "edit": {
     "eyebrow": "활동 수정",
@@ -1498,14 +1484,6 @@
     "timePlaceholder": "시작 시각",
     "sectionWorkoutType": "운동 유형",
     "workoutTypeAria": "운동 유형",
-    "sectionVisibility": "공개 설정",
-    "visibilityAria": "공개 범위",
-    "visEveryone": "전체 공개",
-    "visEveryoneDesc": "모든 사용자가 볼 수 있음",
-    "visFriends": "친구만",
-    "visFriendsDesc": "친구에게만 공개",
-    "visPrivate": "비공개",
-    "visPrivateDesc": "나만 볼 수 있음",
     "sectionDetails": "세부",
     "isRaceLabel": "대회·레이스 활동",
     "rpeLabel": "체감 강도 (RPE 1–10)",
@@ -2955,32 +2933,9 @@
     "done": "새 썸네일로 바꿨습니다.",
     "failed": "다시 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요."
   },
-  "mapPrivacy": {
-    "title": "공개 지도 보호 설정",
-    "current": "현재 설정: 시작 반경 {{startMeters}}m · 종료 반경 {{endMeters}}m",
-    "explanation": "시작·종료 지점을 중심으로 0~5,000m 반경을 가립니다. 다시 지나는 구간도 숨기며, 공개 지도에는 가장 긴 안전 구간만 표시합니다. 내 원본 분석은 유지됩니다.",
-    "start": "시작 지점 보호 반경 (m)",
-    "end": "종료 지점 보호 반경 (m)",
-    "unsaved": "저장 전 미리보기 — 아직 공개 지도에 적용되지 않았습니다.",
-    "published": "현재 공개 범위에 적용된 지도",
-    "no_gps": "경로 GPS가 없어 안전 구간을 계산하지 못했습니다. 보호 반경을 저장하면 공개 지도 전체를 숨깁니다.",
-    "hidden": "보호 반경 밖에 표시할 구간이 없어 공개 지도를 숨깁니다.",
-    "changed_source": "원본 경로가 변경되어 공개 지도를 숨겼습니다. 다시 미리보고 저장해주세요.",
-    "preview": "변경 미리보기",
-    "save": "이 설정 저장",
-    "limit": "이미 저장·공유한 이미지는 회수되지 않으며, 사진에는 위치가 드러날 수 있습니다.",
-    "failed": "설정을 확인하지 못했습니다. 다시 불러와주세요.",
-    "conflict": "다른 곳에서 설정이나 원본이 바뀌었습니다. 최신 상태를 다시 불러와주세요.",
-    "saved": "공개 지도 보호 설정을 저장했습니다.",
-    "visibility": {
-      "everyone": "전체 공개 활동에 표시되는 지도",
-      "friends": "친구에게 공개되는 지도",
-      "followers": "나를 팔로우하는 사람에게 공개되는 지도",
-      "private": "비공개 활동 — 다른 사람에게 표시되지 않습니다."
-    },
+  "mapPreview": {
     "liveFailed": "현재 공개 지도를 확인하지 못했습니다. 다시 화면으로 돌아오면 재시도합니다.",
-    "liveUnavailable": "현재 확인된 공개 경로가 없습니다.",
-    "revocationPending": "이전 지도 이미지의 접근 차단을 완료하지 못했습니다. 공개 지도는 숨겨져 있습니다. 다시 미리보고 저장해주세요."
+    "liveUnavailable": "현재 확인된 공개 경로가 없습니다."
   },
   "embeddedProfile": {
     "back": "돌아가기",

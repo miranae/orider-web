@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { evaluateChecks, validateMergeState } from './merge-check-policy.mjs';
+import { evaluateChecks, runGate, validateMergeState } from './merge-check-policy.mjs';
 
 const head = 'a'.repeat(40);
 const repository = 'miranae/orider-web';
@@ -10,6 +10,8 @@ const check = { name: 'Analyze (actions)', head_sha: head, status: 'queued', con
 const run = { id: 20, head_sha: head, check_suite_id: 10, name: 'PR #1237', path: 'dynamic/github-code-scanning/codeql' };
 const base = { head, repository, workflows: { 20: run }, statuses: [] };
 const evaluate = (checks, extra = {}) => evaluateChecks({ ...base, checks, ...extra });
+const failedDco = { ...check, name: 'DCO', status: 'completed', conclusion: 'failure' };
+const dcoRun = { ...run, name: 'DCO', path: '.github/workflows/dco.yml' };
 
 test('queued or failed genuine dynamic CodeQL does not block', () => {
   for (const item of [check, { ...check, status: 'completed', conclusion: 'failure' }]) {
@@ -19,6 +21,30 @@ test('queued or failed genuine dynamic CodeQL does not block', () => {
 test('dedicated security app CodeQL and conventional CodeQL workflow are recognized', () => {
   assert.equal(evaluate([{ ...check, name: 'CodeQL', app: { id: 57789, slug: 'github-advanced-security' } }]).state, 'pass');
   assert.equal(evaluate([check], { workflows: { 20: { ...run, name: 'CodeQL', path: '.github/workflows/codeql.yml' } } }).ignored.length, 1);
+});
+test('failed or queued genuine DCO explains UNSTABLE without waiting', async () => {
+  for (const item of [failedDco, { ...failedDco, status: 'queued', conclusion: null }]) {
+    assert.deepEqual(evaluate([item], { workflows: { 20: dcoRun } }),
+      { state: 'pass', reasons: [], ignored: ['DCO'] });
+    const query = (...args) => {
+      if (args[0] === 'repo') return { nameWithOwner: repository };
+      if (args[0] === 'pr') return { headRefOid: head, state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', mergeStateStatus: 'UNSTABLE' };
+      const endpoint = args.at(-1);
+      if (endpoint.includes('/check-runs?')) return [{ check_runs: [item] }];
+      if (endpoint.includes('/statuses?')) return [[]];
+      if (endpoint.endsWith('/runs/20')) return dcoRun;
+      throw new Error(`Unexpected API ${args}`);
+    };
+    await runGate('2090', head, true, { query, pause: async () => assert.fail('DCO must not wait') });
+  }
+});
+test('a failed DCO-named check requires matching GitHub Actions workflow metadata', () => {
+  for (const patch of [{ path: '.github/workflows/build.yml' }, { head_sha: 'b'.repeat(40) }, { check_suite_id: 11 }]) {
+    assert.equal(evaluate([failedDco], { workflows: { 20: { ...dcoRun, ...patch } } }).state, 'blocked');
+  }
+  assert.equal(evaluate([{ ...failedDco, app: { id: 42, slug: 'github-actions' } }],
+    { workflows: { 20: dcoRun } }).state, 'blocked');
+  assert.equal(evaluate([failedDco], { statuses: [{ context: 'DCO', state: 'failure' }], workflows: { 20: dcoRun } }).state, 'blocked');
 });
 test('ordinary failure, cancellation and unknown states still block', () => {
   for (const conclusion of ['failure', 'cancelled', 'timed_out', 'action_required', null, 'unknown']) {
@@ -66,7 +92,6 @@ test('merge fences retain exact head, open/non-draft and conflict/protection sta
 });
 
 test('CLI gate reads every page, rejects no-wait pending and waits ordinary checks when requested', async () => {
-  const { runGate } = await import('./merge-check-policy.mjs');
   const calls = [];
   let tick = 0;
   const query = (...args) => {
@@ -79,7 +104,7 @@ test('CLI gate reads every page, rejects no-wait pending and waits ordinary chec
     if (endpoint.endsWith('/runs/20')) return run;
     throw new Error(`Unexpected API ${args}`);
   };
-  await assert.rejects(runGate('1237', head, false, { query }), /CodeQL 이외/);
+  await assert.rejects(runGate('1237', head, false, { query }), /GitHub 검사 미통과/);
   await runGate('1237', head, true, { query, pause: async ms => { assert.equal(ms, 10000); tick++; } });
   assert.equal(tick, 1);
   for (const call of calls.filter(args => args.at(-1).includes('/check-runs?') || args.at(-1).includes('/statuses?'))) {
@@ -90,7 +115,6 @@ test('CLI gate reads every page, rejects no-wait pending and waits ordinary chec
 });
 
 test('CLI rejects PR head drift even when only CodeQL checks exist', async () => {
-  const { runGate } = await import('./merge-check-policy.mjs');
   const query = (...args) => {
     if (args[0] === 'repo') return { nameWithOwner: repository };
     if (args[0] === 'pr') return { headRefOid: 'b'.repeat(40), state: 'OPEN', isDraft: false };

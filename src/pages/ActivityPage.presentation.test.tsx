@@ -49,7 +49,7 @@ beforeEach(() => {
 describe("ActivityPage presentation", () => {
   // 실제 페이지·게시 컨트롤러 통합 렌더의 동시 실행 비용을 main page suite와 맞춘다.
   vi.setConfig({ testTimeout: 15_000 });
-  it("uses a local preview for an unpublished map without requesting background capture", async () => {
+  it("opens an unpublished map without requesting background capture", async () => {
     const activity = createMockActivity({
       id: mockRoute.activityId, userId: "test-uid",
       thumbnailTrack: encodePolyline([[37, 127], [37.01, 127.01]]), mapImageUrl: null, segmentEffortCount: 0,
@@ -57,11 +57,24 @@ describe("ActivityPage presentation", () => {
     setDocData(`activities/${activity.id}`, activity as unknown as Record<string, unknown>);
     renderWithProviders(<ActivityPage />, { authenticated: true });
     expect(await screen.findAllByTestId("route-map")).toHaveLength(1);
-    expect(routeMapProps.mock.lastCall?.[0].previewOnly).toBe(true);
+    expect(routeMapProps.mock.lastCall?.[0].readOnly).toBe(true);
     expect(mockCallableInvocations.map(call => call.name)).not.toContain("getActivityPublicMaps");
     fireEvent.click(screen.getAllByRole("button", { name: "지도 크게 보기" })[0]!);
-    expect(routeMapProps.mock.lastCall?.[0].previewOnly).toBe(false);
+    expect(routeMapProps.mock.lastCall?.[0].readOnly).toBe(false);
     expect(mockCallableInvocations.map(call => call.name)).not.toContain("getActivityPublicMaps");
+  });
+
+  it("offers thumbnail replacement on the owner's route without the retired map settings", async () => {
+    const activity = createMockActivity({
+      id: mockRoute.activityId, userId: "test-uid",
+      thumbnailTrack: encodePolyline([[37, 127], [37.01, 127.01]]), mapImageUrl: "https://example.test/thumbnail.webp",
+    });
+    setDocData(`activities/${activity.id}`, { ...activity, activityMapPrivacyV1: { startMeters: 500, endMeters: 500 } });
+    renderWithProviders(<ActivityPage />, { authenticated: true });
+
+    expect(await screen.findByRole("button", { name: "지도 썸네일 다시 만들기" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "공개 지도 보호 설정" })).not.toBeInTheDocument();
+    expect(routeMapProps.mock.lastCall?.[0].polyline).toBe(activity.thumbnailTrack);
   });
 
   it("keeps legacy public Insights links available in unified Analysis without owner-only comparison or publishing", async () => {

@@ -95,6 +95,50 @@ it("uses the existing unblock callable and never restores a subscription", async
   expect(httpsCallable).not.toHaveBeenCalledWith(expect.anything(), "setActivitySubscription");
 });
 
+it("does not request a relationship summary when the host revokes approval during App Check", async () => {
+  let ready!: () => void;
+  const viewer = { uid: "owner", isAnonymous: false };
+  const isSessionApproved = vi.fn(() => true);
+  const services = {
+    scope: "embedded",
+    auth: { currentUser: viewer },
+    functions: { app: {} },
+    ensureAppCheckReady: () => new Promise<void>(resolve => { ready = resolve; }),
+    isSessionApproved,
+  } as unknown as FirebaseServices;
+  const invoke = vi.fn(async () => ({ data: { targetUid: "target", blocked: false } }));
+  vi.mocked(httpsCallable).mockReturnValue(invoke as never);
+
+  const rejection = expect(getActivitySubscriptionSummary("owner", "target", services)).rejects.toThrow("owner-required");
+  isSessionApproved.mockReturnValue(false);
+  ready();
+
+  await rejection;
+  expect(invoke).not.toHaveBeenCalled();
+});
+
+it.each(["unsubscribe", "unblock"])("does not send %s when the host revokes approval during token preparation", async operation => {
+  let finishToken: ((token: string) => void) | undefined;
+  const viewer = { uid: "owner", isAnonymous: false, getIdToken: () => new Promise<string>(resolve => { finishToken = resolve; }) };
+  const isSessionApproved = vi.fn(() => true);
+  const services = { scope: "embedded", auth: { currentUser: viewer }, isSessionApproved,
+    functions: { app: { options: { projectId: "test-project" } } }, ensureAppCheckReady: async () => {},
+    getAppCheckToken: async () => "test-app-check" } as unknown as FirebaseServices;
+  const fetchMock = vi.fn();
+  vi.stubGlobal("fetch", fetchMock);
+  try {
+    const request = operation === "unsubscribe" ? setActivitySubscription("owner", "target", false, services)
+      : unblockActivitySubscriptionTarget("owner", "target", services);
+    const rejected = expect(request).rejects.toThrow("account_changed");
+    await vi.waitFor(() => expect(finishToken).toBeDefined());
+    isSessionApproved.mockReturnValue(false);
+    finishToken!("old-test-user");
+    await rejected;
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(httpsCallable).not.toHaveBeenCalled();
+  } finally { vi.unstubAllGlobals(); }
+});
+
 it.each(["summary", "subscribe", "unblock"])("does not dispatch %s after SDK identity changes during readiness", async operation => {
   let ready!: () => void;
   vi.mocked(ensureAppCheckReady).mockImplementationOnce(() => new Promise(resolve => { ready = resolve; }));

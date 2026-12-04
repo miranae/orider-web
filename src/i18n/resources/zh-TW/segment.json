@@ -105,6 +105,7 @@
   "empty.noSegments": "目前沒有路段。複製活動後會自動新增路段。",
   "empty.noSegmentsInArea": "此區域沒有路段，請試著移動地圖。",
   "empty.noRecords": "目前還沒有紀錄",
+  "empty.noEffortsYet": "尚無紀錄",
   "empty.noMyRecord": "尚無紀錄",
   "empty.loginRequired": "登入即可查看您的紀錄",
   "empty.noActivity": "選擇活動後即可建立路段。",

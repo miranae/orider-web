@@ -1,3 +1,4 @@
+import { expectVisibilityChoices, setVisibilityTestLocale } from "../__tests__/fixtures/activityVisibilityCopy";
 import { getDoc } from "firebase/firestore";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -60,7 +61,7 @@ describe("SettingsPage", () => {
       expect(screen.queryByText("XYZ789")).not.toBeInTheDocument();
       await act(async () => { releaseProfileRead(); });
       await screen.findByText("XYZ789");
-      for (const label of ["설정", "프로필", "계정 관리", "공개 범위", "모두에게 공개", "비공개", "XYZ789"]) {
+      for (const label of ["설정", "프로필", "계정 관리", "공개 범위", "전체 공개", "비공개", "XYZ789"]) {
         expect(screen.getByText(label)).toBeInTheDocument();
       }
       expect(screen.getByRole("link", { name: "데이터 관리" })).toHaveAttribute("href", "/ko/settings/data");
@@ -68,6 +69,19 @@ describe("SettingsPage", () => {
     } finally {
       releaseProfileRead();
       vi.mocked(getDoc).mockImplementation(originalGetDoc);
+    }
+  });
+
+  it.each(["ko", "en"] as const)("shows the saved default and the ordered default choices in %s", async locale => {
+    await setVisibilityTestLocale(locale);
+    try {
+      renderWithProviders(<SettingsPage tab="account" />, {
+        authenticated: true, profile: { defaultVisibility: "followers" }, route: `/${locale}/settings/account`,
+      });
+      const name = locale === "ko" ? "새 활동 기본값: 팔로워만" : "Default for new activities: Followers only";
+      expectVisibilityChoices(await screen.findByRole("group", { name }), locale, false);
+    } finally {
+      await setVisibilityTestLocale("ko");
     }
   });
 

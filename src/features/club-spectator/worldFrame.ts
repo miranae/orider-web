@@ -90,24 +90,10 @@ export function enterWorldMode(snapshot: MeetingSpectatorSnapshot): MeetingSpect
   return changed ? {...snapshot, locations} : snapshot;
 }
 
-/**
- * 월드 프레임이 이 화면의 출처가 될 수 있는지 확인한다.
- * - 명단의 주행(RIDING) 참가자가 1명 이상이고 이벤트 ID가 일치한다.
- * - 선택 대상이 있으면 프레임의 선택 기준이 확인되어(trackUnknown 아님) 현재 선택과 같아야 한다.
- *   화면 데이터의 선택도 현재 선택이어야 한다.
- * 프레임 신선도(5초)는 호출부의 정지 판정이 확인한다.
- * 마커가 없거나 서버 진행 필드가 없는 주행자는 미커버로 보지 않는다(진행·격차가 없는 상태로 표시).
- * 코스 없는 야외 모임도 같은 기준으로 커버한다(#4215).
- */
-export function worldFrameCoversRiders(snapshot: MeetingSpectatorSnapshot | null, frame: WorldEventFrame | null, _now: number,
-  selectedUid: string | null = snapshot?.selectedUid ?? null): boolean {
+/** 선택 기준은 상대 격차에만 적용한다. 위치는 같은 모임의 주행자 마커가 있으면 사용할 수 있다. */
+export function worldFrameCoversRiders(snapshot: MeetingSpectatorSnapshot | null, frame: WorldEventFrame | null): boolean {
   if (!snapshot || !frame || frame.eventId !== snapshot.eventId) return false;
-  if (selectedUid !== snapshot.selectedUid) return false;
-  if (selectedUid !== null && (frame.trackUnknown || frame.track !== selectedUid)) return false;
   const riding = ridingUids(snapshot);
-  if (riding.size === 0) return false;
-  // 프레임 마커에 주행 중 참가자가 1명 이상 있어야 커버로 판정한다.
-  // 마커가 없는 프레임은 위치 신호를 계속 열어 콜러블로 따라잡는다.
   return frame.markers.some(m => m.uid != null && riding.has(m.uid));
 }
 
@@ -130,6 +116,7 @@ export function retainWorldPositions(previous: MeetingSpectatorSnapshot | null, 
     return {...r, lat: prior.lat, lng: prior.lng, sampledAtMs: prior.sampledAtMs, speedMps: prior.speedMps,
       powerWatts: prior.powerWatts, powerExpiresAtMs: prior.powerExpiresAtMs, status: prior.status,
       progressM: prior.progressM, gapToLeaderM: prior.gapToLeaderM, leaderGapExpiresAtMs: prior.leaderGapExpiresAtMs,
-      gapToSelectedM: prior.gapToSelectedM, selectedGapExpiresAtMs: prior.selectedGapExpiresAtMs};
+      gapToSelectedM: previous.selectedUid === next.selectedUid ? prior.gapToSelectedM : null,
+      selectedGapExpiresAtMs: previous.selectedUid === next.selectedUid ? prior.selectedGapExpiresAtMs : null};
   })};
 }

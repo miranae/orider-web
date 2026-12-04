@@ -6,7 +6,8 @@ import { useBikeProfiles } from "./useBikeProfiles";
 import type { BikeProfile } from "../types/bikeProfile";
 
 export function useActiveBikeProfile(uid: string | null) {
-  const { firestore } = useFirebaseServices();
+  const services = useFirebaseServices();
+  const { firestore } = services;
   const {
     profiles,
     loading: profilesLoading,
@@ -116,7 +117,7 @@ export function useActiveBikeProfile(uid: string | null) {
   async function deleteProfile(id: string) {
     if (!uid) throw new Error("로그인 필요");
     // mutationId 는 재전송이 두 번 삭제하지 않게 하는 멱등 키다.
-    await callDeleteBikeProfileAndLayout(id, crypto.randomUUID());
+    await callDeleteBikeProfileAndLayout(services, id, crypto.randomUUID());
     if (id !== active?.id) return;
     const nextActive = profiles
       .filter((p) => p.id !== id)

@@ -1,3 +1,4 @@
+import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import { capDecimals } from "../utils/numberDisplay";
 import SegmentLocalLegend from "../features/segments/SegmentLocalLegend";
 import SegmentLeaderboard from "../features/segments/SegmentLeaderboard";
@@ -411,6 +412,10 @@ function SegmentDetailContent() {
 
   const myBestEffort = currentHistorySeed?.rows.reduce<EffortData | null>((best, row) => !best || row.elapsedTime < best.elapsedTime ? row : best, null) ?? null;
 
+  const embedded = useEmbeddedContent("segment_detail", {
+    loading: segLoading, error: segment ? null : segError,
+    reason: !segment && !segError ? "not_found" : undefined,
+  });
   if (segLoading) {
     return (
       <div className="site-shell" style={SEGMENT_PAGE_STACK_STYLE}>
@@ -645,7 +650,7 @@ function SegmentDetailContent() {
       {/* KOM + My Best */}
       <div className="grid grid-cols-1 sm:grid-cols-2" style={{ gap: "var(--space-4)" }}>
         {/* My Best */}
-        {detailTab === "mine" && <Card data-testid="D3-3">
+        {detailTab === "mine" && (!embedded || currentHistorySeed && !currentHistorySeed.error) && <Card data-testid="D3-3">
           <Text as="div" variant="eyebrow" style={{ marginBottom: "var(--space-2)" }}>{t("myRecord")}</Text>
           {myBestEffort ? (
             <div>
@@ -662,7 +667,7 @@ function SegmentDetailContent() {
               </div>
             </div>
           ) : user ? (
-            <div className="text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-3)" }}>{t("empty.noMyRecord")}</div>
+            <div className="text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-3)" }}>{t(embedded ? "empty.noEffortsYet" : "empty.noMyRecord")}</div>
           ) : (
             <div className="text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-3)" }}>{t("empty.loginRequired")}</div>
           )}

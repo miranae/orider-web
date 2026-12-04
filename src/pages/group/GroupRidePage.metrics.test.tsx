@@ -19,7 +19,7 @@ vi.mock("../../services/personalDataApi", () => ({ getActivityStreams: streamsAp
 vi.mock("../../services/publicActivityMaps", () => ({ loadPublicActivityMap: vi.fn(async (_services: unknown, id: string) => {
   const a = (mockCollectionData.get("activities") ?? []).find(item => item.id === id);
   const encodedPolyline = a?.thumbnailTrack ?? (["first", "second"].includes(id) ? "37,127;38,128" : null);
-  return { activityId: id, revision: "safe-fixture", privacyEnabled: true, mapPreview: { encodedPolyline, imageUrl: null } };
+  return { activityId: id, revision: "safe-fixture", mapPreview: { encodedPolyline, imageUrl: null } };
 }) }));
 vi.mock("../../services/publicProfiles", () => ({ getPublicUserProfiles: publicProfiles }));
 beforeEach(() => {

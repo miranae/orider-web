@@ -1,4 +1,29 @@
 {
+  "activityVisibility": {
+    "options": {
+      "everyone": {
+        "name": "Everyone",
+        "description": "Anyone can see it"
+      },
+      "followers": {
+        "name": "Followers only",
+        "description": "People who follow you can see it"
+      },
+      "friends": {
+        "name": "Friends only",
+        "description": "Only your friends can see it"
+      },
+      "private": {
+        "name": "Private",
+        "description": "Only you can see it"
+      }
+    },
+    "unknown": "Unknown",
+    "title": "Visibility",
+    "applied": "Visibility: {{name}}",
+    "restored": "Couldn't change it. Restored the previous setting",
+    "defaultValue": "Default for new activities: {{name}}"
+  },
   "surfaceStatus": {
     "loadingAnalysis": "Loading analysis",
     "loadingProfile": "Loading profile",
@@ -459,6 +484,22 @@
     "like": {
       "title": "{{count}} likes",
       "aria": "{{count}} likes: {{names}}"
+    }
+  },
+  "embeddedFailure": {
+    "network": "Check your internet connection",
+    "timeout": "This is taking too long. Try again",
+    "denied": "You don't have access to this",
+    "not_found": "Not found. It may have been deleted",
+    "title": "Couldn't load {{surface}}",
+    "surface": {
+      "clubs": "Clubs",
+      "explore": "Explore",
+      "club-detail": "Club",
+      "course-detail": "Course",
+      "segment-detail": "Segment",
+      "event-detail": "Event",
+      "activity-analysis": "Analysis"
     }
   },
   "embeddedStatus": {

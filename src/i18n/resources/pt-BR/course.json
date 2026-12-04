@@ -159,6 +159,7 @@
   "error.noGps": "A foto não tem informações de localização. Selecione uma foto com dados de GPS.",
   "error.fileTooLarge": "O arquivo excede 5MB",
   "error.uploadFailed": "Falha no envio",
+  "error.locationPermissionRequired": "Permissão de localização necessária",
   "error.locationFailed": "Não foi possível obter sua localização atual. Verifique a permissão de localização do navegador.",
   "error.photoUploadSuccess": "Foto enviada. Ela aparecerá após a revisão.",
   "error.nameLength": "O nome deve ter de 2 a 50 caracteres",

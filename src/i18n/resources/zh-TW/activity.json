@@ -778,8 +778,7 @@
     "management": {
       "visibilityHint": "選擇後立即套用。",
       "title": "管理活動",
-      "edit": "編輯活動資訊",
-      "visibility": "公開範圍"
+      "edit": "編輯活動資訊"
     },
     "summarySensorSignInDesc": "這些數值已儲存在活動紀錄中。",
     "analysisSignInTitle": "登入後即可查看詳細分析",
@@ -805,14 +804,6 @@
       "normalizedPower": "標準化功率 NP",
       "vo2max": "目前推估 VO₂max",
       "routeHidden": "為保護此活動的公開範圍，已隱藏路線。"
-    },
-    "visibilityToast": "已變更公開範圍。",
-    "visibilityFailed": "無法變更公開範圍，已還原先前的設定。",
-    "visibility": {
-      "everyone": "所有人",
-      "friends": "好友",
-      "followers": "追蹤者",
-      "private": "不公開"
     },
     "indoorRun": "室內跑步",
     "indoorRide": "室內騎乘",
@@ -1443,10 +1434,6 @@
     "fileFormatNote": "FIT · GPX · TCX 最大 10 MB／ZIP 最大 100 MB",
     "nameSection": "活動名稱",
     "namePlaceholder": "已上傳的活動",
-    "visibilitySection": "公開範圍",
-    "visibilityEveryone": "所有人",
-    "visibilityFriends": "好友",
-    "visibilityPrivate": "不公開",
     "submit": "上傳",
     "submitBatch": "正在上傳多個檔案…",
     "submitSingle": "正在上傳檔案…",
@@ -1466,8 +1453,7 @@
     "viewCoach": "在教練中查看 →",
     "close": "關閉",
     "removeFile": "移除所選檔案",
-    "chooseFile": "選擇檔案",
-    "visibilityFollowers": "追蹤者"
+    "chooseFile": "選擇檔案"
   },
   "edit": {
     "eyebrow": "編輯活動",
@@ -1498,14 +1484,6 @@
     "timePlaceholder": "開始時間",
     "sectionWorkoutType": "運動類型",
     "workoutTypeAria": "運動類型",
-    "sectionVisibility": "公開設定",
-    "visibilityAria": "公開範圍",
-    "visEveryone": "所有人",
-    "visEveryoneDesc": "所有使用者都能看到",
-    "visFriends": "僅限好友",
-    "visFriendsDesc": "你的好友可以看到",
-    "visPrivate": "不公開",
-    "visPrivateDesc": "只有你能看到",
     "sectionDetails": "詳細資訊",
     "isRaceLabel": "比賽／競賽",
     "rpeLabel": "自覺費力程度（RPE 1–10）",
@@ -2955,32 +2933,9 @@
     "done": "已替換為新的縮圖。",
     "failed": "無法重新建立，請稍後再試。"
   },
-  "mapPrivacy": {
-    "title": "公開地圖隱私設定",
-    "current": "已儲存的設定：起點半徑 {{startMeters}}m · 終點半徑 {{endMeters}}m",
-    "explanation": "隱藏起點與終點周圍 0–5,000m 半徑的範圍（包括重複經過的情況）。公開地圖僅顯示最長的安全區段。你的原始分析不受影響。",
-    "start": "起點保護半徑（m）",
-    "end": "終點保護半徑（m）",
-    "unsaved": "未儲存的預覽——尚未套用至公開地圖。",
-    "published": "目前公開範圍下的地圖",
-    "no_gps": "無法取得路線 GPS，因此無法計算安全區段。儲存保護半徑將隱藏整個公開地圖。",
-    "hidden": "保護範圍外沒有剩餘區段，公開地圖已隱藏。",
-    "changed_source": "原始路線已變更。在你重新預覽並儲存之前，公開地圖將保持隱藏。",
-    "preview": "預覽變更",
-    "save": "儲存此設定",
-    "limit": "先前已下載或分享的圖片無法收回。照片可能會透露位置。",
-    "failed": "無法確認設定。請重新載入後再試一次。",
-    "conflict": "設定或路線已在其他地方變更。請重新載入最新狀態。",
-    "saved": "已儲存公開地圖隱私設定。",
-    "visibility": {
-      "everyone": "此公開活動上顯示的地圖",
-      "friends": "與好友分享的地圖",
-      "followers": "追蹤你的人可以看到的地圖",
-      "private": "不公開的活動——不會向其他人顯示。"
-    },
+  "mapPreview": {
     "liveFailed": "無法確認目前的公開地圖。請返回此畫面重試。",
-    "liveUnavailable": "目前沒有已確認的公開路線。",
-    "revocationPending": "先前地圖圖片的存取移除尚未完成，公開地圖已隱藏。請重新預覽並儲存。"
+    "liveUnavailable": "目前沒有已確認的公開路線。"
   },
   "embeddedProfile": {
     "back": "返回",

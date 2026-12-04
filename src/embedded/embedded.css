@@ -41,8 +41,31 @@
 .site-shell--padded > .orider-embedded-surface { padding-inline: 0; padding-top: var(--space-2); }
 /* 컨디션·오늘·분석의 읽기 영역이 웹 모바일 위 여백(--space-1)을 또 더해 계획·목표보다 4px 내려가 있었다. */
 .site-shell--padded > .orider-embedded-surface .fitness-reading { padding-top: 0 !important; }
-/* 내 프로필 임베드의 「기록」(#2041) — 허브 표면이 이미 좌우 여백(--space-4)을 주니 기록 화면은 더하지 않아 프로필과 같은 폭으로 둔다. */
-.orider-embedded-hub .recap-page { padding-inline: 0; padding-top: 0; }
+/* 내 프로필 임베드의 「연간 기록」(#2041)·「장비」(#2066)·「운동일지」(#2076) — 허브 표면이 이미 좌우 여백(--space-4)을 주니 이 화면들은 더하지 않아 프로필과 같은 폭으로 둔다. */
+.orider-embedded-hub :is(.recap-page, .gear-page, .training-log-page) { padding-inline: 0; padding-top: 0; }
+/* 내 프로필 탭 줄(#2066) — 390px 폰에서 다섯 탭이 5px 넘쳐 활성 「장비」를 보이려고 줄이 밀리고 「프로필」이 ‹ 옆에 붙었다.
+   탭 좌우 여백을 8px 로 줄여 흔한 폰 폭에서는 스크롤 없이 다 들어가게 한다(더 좁으면 종전처럼 활성 탭으로 스크롤). */
+.orider-embedded-hub [data-testid="P0-3"] .route-tab-nav__scroller > a { padding-inline: var(--space-2); }
+/* 내 프로필 제자리 탭 줄(#2076) — 프로필 머리 바로 아래에 두고, 스크롤하면 앱 상단(안전 영역) 아래에 붙는다.
+   붙은 동안 아래 내용이 비치지 않게 표면 바탕색을 깐다. */
+.orider-embedded-hub .athlete-own-tabs {
+  position: sticky;
+  top: var(--orider-host-safe-top, 0px);
+  z-index: 10;
+  background: var(--orider-host-bg, var(--bg-0));
+}
+/* 머리와 탭 줄 사이 12px — 탭 줄의 margin 대신 표식 높이로 둔다(탭 전환 때 표식 아래 끝 = 탭 줄 제자리 위쪽). */
+.orider-embedded-hub .athlete-own-tabs__marker { height: var(--space-3); }
+/* 탭 내용은 탭 줄 아래 12px 부터. 내용이 짧아도 탭 줄을 맨 위에 붙일 수 있게 화면 높이만큼은 둔다. */
+.orider-embedded-hub .athlete-own-tab-panel {
+  padding-top: var(--space-3);
+  min-height: calc(100dvh - var(--orider-host-safe-top, 0px));
+}
+/* 내 프로필 「운동일지」 탭의 종목 필터 — 제목·계획 하위 탭이 빠진 자리에서 아래 월 요약과 띄운다. */
+.orider-embedded-hub .training-log-records-only-header { margin-bottom: var(--space-3); }
+/* 붙은 탭 줄이 앵커·scrollIntoView 대상(친구 초대, 운동일지 기록일 상세)을 가리지 않게 탭 줄 높이만큼 띄운다. */
+.orider-embedded-hub .athlete-own-tab-panel :is([id], section) { scroll-margin-top: calc(var(--orider-host-safe-top, 0px) + var(--space-8) + var(--space-4)); }
+
 
 .orider-embedded-surface--plan .embedded-plan-presentation {
   padding-inline: var(--space-4);

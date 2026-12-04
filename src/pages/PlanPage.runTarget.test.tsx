@@ -1,15 +1,18 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import PlanPage from "./PlanPage";
+import { EmbeddedNavigationContext } from "../embedded/EmbeddedNavigationContext";
+import MobileLogPage from "../components/mobile/MobileLogPage";
+import GoalHub from "./GoalHub";
 import TrainingLogPage from "./TrainingLogPage";
-import { Routes, Route, useLocation, useNavigate } from "react-router-dom";
+import { Routes, Route, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
 import { mockCallableInvocations } from "../__tests__/mocks/firebase";
 const model = vi.hoisted(() => ({ value: {} as Record<string, unknown>, mobile: false, sport: vi.fn() }));
 vi.mock("../hooks/usePlanModel", () => ({ usePlanModel: (sport: string) => { model.sport(sport); return model.value; } }));
 vi.mock("../hooks/useMobile", () => ({ useMobile: () => model.mobile }));
 vi.mock("../contexts/DialogContext", () => ({ useDialog: () => ({ confirm: vi.fn() }) }));
-vi.mock("../features/training/plan/PlanPresentation", () => ({ default: ({ mobileWeekOffset, onMobileWeekOffsetChange, onEditWorkout }: { mobileWeekOffset: number; onMobileWeekOffsetChange: (offset: number) => void; onEditWorkout: (day: unknown, week: string, index: number) => void }) => <div data-testid="plan-presentation" data-week-offset={mobileWeekOffset}><button onClick={() => onEditWorkout({date: Date.parse("2026-10-02T00:00:00+09:00"), workout: "z2"}, "week-next", 0)}>Review next workout</button><button onClick={() => onMobileWeekOffsetChange(mobileWeekOffset - 1)}>Previous plan week</button><button onClick={() => onMobileWeekOffsetChange(mobileWeekOffset + 1)}>Next plan week</button></div> }));
+vi.mock("../features/training/plan/PlanPresentation", () => ({ default: ({ mobileWeekOffset, onMobileWeekOffsetChange, onEditWorkout, onGoalReset }: { onGoalReset: () => void; mobileWeekOffset: number; onMobileWeekOffsetChange: (offset: number) => void; onEditWorkout: (day: unknown, week: string, index: number) => void }) => <div data-testid="plan-presentation" data-week-offset={mobileWeekOffset}><button onClick={() => onEditWorkout({date: Date.parse("2026-10-02T00:00:00+09:00"), workout: "z2"}, "week-next", 0)}>Review next workout</button><button onClick={onGoalReset}>Reset goal</button><button onClick={() => onMobileWeekOffsetChange(mobileWeekOffset - 1)}>Previous plan week</button><button onClick={() => onMobileWeekOffsetChange(mobileWeekOffset + 1)}>Next plan week</button></div> }));
 vi.mock("../features/trainingDecision/TodayTrainingDecisionCard", () => ({ default: () => null }));
 vi.mock("../components/training/WorkoutEditModal", () => ({ default: ({ onClose }: { onClose: () => void }) => <div data-testid="workout-editor"><button onClick={onClose}>Close review</button></div> }));
 const date = Date.parse("2026-10-01T00:00:00+09:00");
@@ -53,7 +56,8 @@ describe("read-only running plan target route", () => {
     expect(dialog).toHaveTextContent("30분");
     expect(within(dialog).getAllByRole("listitem")).toHaveLength(3);
     expect(screen.queryByTestId("workout-editor")).not.toBeInTheDocument();
-    expect(screen.getByTestId("plan-presentation")).toHaveAttribute("data-week-offset", "1");
+    // 미리보기는 Run30 조회 중 셸에서도 먼저 열리므로, 계획 본문은 조회가 끝난 뒤 나타날 때까지 기다린다.
+    expect(await screen.findByTestId("plan-presentation")).toHaveAttribute("data-week-offset", "1");
     expect(mockCallableInvocations.slice(priorCalls).filter(({ name }) => /reserve|start|complete|reroll|revalidate|refresh/i.test(name))).toEqual([]);
     fireEvent.click(within(dialog).getByRole("button", { name: "닫기" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -134,4 +138,48 @@ it.each(["close", "back"])("restores the original date, range and detail after n
   fireEvent.click(screen.getByText(action === "close" ? "Close review" : "Browser back"));
   await waitFor(() => expect(screen.queryByTestId("workout-editor")).not.toBeInTheDocument());
   expect(screen.getByTestId("context")).toHaveTextContent(search);
+});
+
+it("TC-1-11 and TC-1-28: planned-only date pushes a detail with back, while week and plan/record tabs replace", async () => {
+  setup(); model.mobile = true;
+  function Coach() {
+    const { search } = useLocation();
+    const action = useNavigationType();
+    const page = new URLSearchParams(search).get("page");
+    return <EmbeddedNavigationContext.Provider value={() => {}}>
+      <output data-testid="entry">{action} {search}</output>
+      {page === "records"
+        ? <MobileLogPage activities={[]} plannedDates={["2026-10-01"]} plannedSports={{ "2026-10-01": "run" }}
+            plansByDate={{ "2026-10-01": [{ discipline: "run", workout: "easyRun", plannedTSS: 25, plannedDurationMin: 30 }] }}
+            year={2026} month={9} onChangeMonth={vi.fn()} />
+        : <PlanPage />}
+    </EmbeddedNavigationContext.Provider>;
+  }
+  renderWithProviders(<Coach />, { authenticated: true, route: "/ko/embed/fitness?page=records&view=calendar&sport=run" });
+  fireEvent.click(screen.getByTestId("P1-2-2"));
+  expect(await screen.findByTestId("K30-3-3")).toBeVisible();
+  expect(screen.getByTestId("entry")).toHaveTextContent(/PUSH .*date=2026-10-01/);
+  fireEvent.click(screen.getByText("Previous plan week"));
+  expect(screen.getByTestId("entry")).toHaveTextContent(/REPLACE .*date=2026-09-30/);
+  fireEvent.click(screen.getByTestId("K30-3-3"));
+  expect(screen.getByTestId("entry")).toHaveTextContent(/REPLACE .*view=calendar/);
+  expect(screen.queryByTestId("K30-3-3")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByTestId("P1-2-2"));
+  fireEvent.click(await screen.findByRole("link", { name: "기록" }));
+  expect(screen.getByTestId("entry")).toHaveTextContent(/REPLACE .*page=records/);
+});
+
+it("TC-1-28: resetting a goal from the embedded plan opens one back row and returns to the plan", async () => {
+  setup(); model.mobile = true;
+  function Coach() {
+    const { search } = useLocation();
+    return <EmbeddedNavigationContext.Provider value={() => {}}>
+      {new URLSearchParams(search).get("page") === "goals" ? <GoalHub wizard={null} /> : <PlanPage />}
+    </EmbeddedNavigationContext.Provider>;
+  }
+  renderWithProviders(<Coach />, { authenticated: true, route: "/ko/embed/fitness?page=plan&sport=run" });
+  fireEvent.click(await screen.findByText("Reset goal"));
+  fireEvent.click(await screen.findByTestId("K30-3-3"));
+  expect(await screen.findByTestId("plan-presentation")).toBeInTheDocument();
+  expect(screen.queryByTestId("K30-3-3")).not.toBeInTheDocument();
 });

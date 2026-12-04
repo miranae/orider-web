@@ -11,6 +11,7 @@ import { useMobile } from "../hooks/useMobile";
 import { useLocalizedNavigate } from "../hooks/useLocalizedNavigate";
 import MobileSettingsPage from "../components/mobile/MobileSettingsPage";
 import "../components/settings/settings.css";
+import "../components/settings/gear-page.css";
 
 const PaneThresholds = lazy(() => import("../components/settings/PaneThresholds").then(module => ({ default: module.PaneThresholds })));
 const PaneAccount = lazy(() => import("../components/settings/PaneAccount").then(module => ({ default: module.PaneAccount })));
@@ -95,7 +96,7 @@ export default function SettingsPage({ tab }: { tab?: SectionId }) {
     );
   }
 
-  if (section === "gear") return <main className="space-y-4"><Text as="h1" variant="pageTitle">{t("nav.equipmentLabel")}</Text><SettingsPanes section={section} discipline={discipline} /></main>;
+  if (section === "gear") return <main className="gear-page space-y-4"><Text as="h1" variant="pageTitle">{t("nav.equipmentLabel")}</Text><SettingsPanes section={section} discipline={discipline} /></main>;
 
   return (
     <div className="settings-layout">

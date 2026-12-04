@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { collection } from "firebase/firestore";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -25,7 +26,12 @@ vi.mock("./embeddedFirebase", () => ({
   isolateEmbeddedAccount: vi.fn().mockResolvedValue(undefined),
 }));
 // 프로필 첫 화면만 가볍게 바꾼다 — 기록 화면(YearRecapPage)과 탭 줄은 실제 구현이다.
-vi.mock("../pages/AthletePage", () => ({ default: ({ meUserId }: { meUserId?: string }) => <div data-testid="athlete-page" data-me={meUserId ?? ""} /> }));
+// 내 프로필이면 실제 AthletePage 처럼 탭 줄(ownTabs.nav)과 프로필이 아닌 탭의 내용(ownTabs.content)을 그린다(#2076).
+vi.mock("../pages/AthletePage", () => ({ default: ({ meUserId, ownTabs }: { meUserId?: string; ownTabs?: { active: string; nav: ReactNode; content: ReactNode } }) => (
+  <div data-testid="athlete-page" data-me={meUserId ?? ""} data-tab={ownTabs?.active ?? ""}>{ownTabs?.nav}{ownTabs?.active !== "profile" && ownTabs?.content}</div>
+) }));
+vi.mock("../pages/TrainingLogPage", () => ({ default: () => <div data-testid="training-log-page" /> }));
+vi.mock("../pages/FriendsPage", () => ({ default: () => <div data-testid="friends-page" /> }));
 vi.mock("../services/appHandoff", () => ({ consumeAppHandoffCode: vi.fn().mockResolvedValue(undefined) }));
 
 it("renders the real year recap inside my profile embed with only the isolated Firebase app", async () => {
@@ -56,12 +62,14 @@ it("renders the real year recap inside my profile embed with only the isolated F
   expect(screen.getByTestId("embedded-athlete-profile")).toBeInTheDocument();
   expect(send.mock.calls.some(([type]) => type === "surface.error")).toBe(false);
 
-  // 앱에는 WebView 뒤로 가기가 없다 — 실제 탭 줄의 「프로필」로 임베드 안에서 돌아가고, 운동일지는 앱 화면으로 넘긴다.
+  // 실제 탭 줄로 임베드 안에서 오간다 — 운동일지도 앱 화면으로 넘기지 않고 제자리 탭으로 연다(#2076).
   expect(screen.getByRole("link", { name: "연간 기록" })).toHaveAttribute("aria-current", "page");
   fireEvent.click(screen.getByRole("link", { name: "운동일지" }));
-  expect(send).toHaveBeenCalledWith("navigation.openNative", { path: "/ko/athlete/me/activities" }, undefined);
+  expect(await screen.findByTestId("training-log-page")).toBeInTheDocument();
+  expect(screen.queryByTestId("P2-4-1")).toBeNull();
   fireEvent.click(screen.getByRole("link", { name: "프로필" }));
   expect((await screen.findByTestId("athlete-page")).getAttribute("data-me")).toBe("owner-1");
+  await waitFor(() => expect(screen.getByTestId("athlete-page").getAttribute("data-tab")).toBe("profile"));
   expect(screen.queryByTestId("P2-4-1")).toBeNull();
-  expect(send.mock.calls.filter(([type]) => type === "navigation.openNative")).toHaveLength(1);
+  expect(send.mock.calls.some(([type]) => type === "navigation.openNative" || type === "navigation.openExternal")).toBe(false);
 }, 15000);

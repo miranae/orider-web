@@ -1,3 +1,5 @@
+import ActivityVisibilityBadge from "../activity/ActivityVisibilityBadge";
+import { activityVisibilityKeys } from "../../utils/activityVisibility";
 import type { DiscoveryActivity } from "../../services/activityDiscovery";
 import { useJourneyReadiness } from "../../hooks/useJourneyReadiness";
 import { useLocation } from "react-router-dom";
@@ -110,18 +112,18 @@ export function MobileRouteThumbnail({ activity, priority = false, content }: { 
   const { t } = useTranslation("activity");
   const [expandedOutlet, setExpandedOutlet] = useState<HTMLDivElement | null>(null);
   const [expandedVideoId, setExpandedVideoId] = useState<string | null>(null);
-  const { feedMapPreviewApproval, squareMapImageUrl } = activity as DiscoveryActivity;
-  // 분리 원본은 상세에서만 조회한다. 배치 목록에 안전한 선이 없으면 지도 조회를 추가하지 않는다.
-  const hasMap = !!activity.thumbnailTrack;
+  const { feedMapPreviewApproval, squareMapImageUrl, encodedPolylineParts } = activity as DiscoveryActivity;
+  const hasMap = !!(activity.thumbnailTrack || encodedPolylineParts?.length || activity.mapImageUrl || squareMapImageUrl);
   const photos = (content?.photos ?? []).slice(0, hasMap ? 5 : 4);
   const photoCount = Math.max(photos.length, content?.totalPhotoCount ?? activity.photoCount);
   const squareMap = hasMap && (photos.length === 1 || photos.length === 4);
   if (!hasMap && photoCount === 0) return null;
   const map = hasMap && <div className="mobile-feed-map">
-    <ActivityRouteThumbnail activityId={activity.id} segmentEffortCount={activity.segmentEffortCount} userId={activity.userId} polyline={activity.thumbnailTrack}
+    <ActivityRouteThumbnail activityId={activity.id} segmentEffortCount={activity.segmentEffortCount} userId={activity.userId} polyline={activity.thumbnailTrack} encodedPolylineParts={encodedPolylineParts}
+      photoCount={photoCount}
       mapImageUrl={activity.mapImageUrl} squareImageUrl={squareMapImageUrl} visibility={activity.visibility} contentRevision={activity.contentRevision}
       contentSelectedRevision={activity.contentSelectedRevision} priority={priority} layout="mobile" mobileFullBleed={false}
-      shape={squareMap ? "square" : "wide"} mapPrivacyEnabled={Object.prototype.hasOwnProperty.call(activity, "activityMapPrivacyV1")}
+      shape={squareMap ? "square" : "wide"} publishBothShapes
       feedPreviewApproval={feedMapPreviewApproval} />
   </div>;
   const photoTiles = photos.map((photo, index) => photo.kind === "video" && photo.videoUrl
@@ -176,6 +178,8 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, a
 }) {
   const activity = withActivityPresentation(rawActivity);
   const { t, i18n } = useTranslation("dashboard");
+  const { t: tCommon } = useTranslation("common");
+  const visibilityLabel = tCommon(activityVisibilityKeys(activity.visibility).name);
   const services = useFirebaseServices();
   const { user } = useAuth();
   const cardRef = useRef<HTMLElement>(null);
@@ -285,6 +289,7 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, a
       <Link
         to={`/activity/${activity.id}`}
         aria-label={activity.description || t("mobileFeed.defaultActivity")}
+        title={visibilityLabel}
         className="absolute inset-0 rounded-[var(--r-md)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--lime)]"
         style={{ zIndex: 1 }}
       />
@@ -293,7 +298,12 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, a
         <span className="mobile-feed-card-avatar"><Avatar userId={activity.userId} name={nickname} imageUrl={activity.profileImage} size={40} className="mobile-feed-author-avatar" /></span>
         <div className="mobile-feed-card-identity">
           <Text as="div" variant="bodySmall" size="md" weight={600} tone="primary" className="mobile-feed-author-name">{nickname}</Text>
-          <Text as="div" variant="caption" size="sm" tone="tertiary" className="mobile-feed-activity-metadata"><time dateTime={timestamp?.iso}>{occurredAt}</time>{device && <span>{`·\u00a0${device}`}</span>}{region && <span>{`·\u00a0${region}`}</span>}</Text>
+          <Text as="div" variant="caption" size="sm" tone="tertiary" className="mobile-feed-activity-metadata">
+            <time dateTime={timestamp?.iso}>{occurredAt}</time>
+            {device && <span>{`·\u00a0${device}`}</span>}
+            {region && <span>{`·\u00a0${region}`}</span>}
+            <ActivityVisibilityBadge value={activity.visibility} />
+          </Text>
         </div>
         <span className="mobile-feed-card-sport" role="img" aria-label={activitySportLabel}>
           {activitySport ? <HomeActivitySportIcon sport={activitySport} size={ICON_SIZE.lg} /> : getDisciplineIcon(null)}

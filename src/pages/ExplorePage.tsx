@@ -1,3 +1,4 @@
+import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import { SEARCH_PAGE_SIZE } from "../constants/pagination";
 import InfoTip from "../components/InfoTip";
 import { segmentMetric } from "../features/segments/segmentMetric";
@@ -367,6 +368,7 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
 
   const [allSegments, setAllSegments] = useState<SegmentData[]>(moduleCache.segments);
   const [loading, setLoading] = useState(!moduleCache.overview);
+  const [cachedOverview] = useState(() => moduleCache.overview !== null);
   const [overviewError, setOverviewError] = useState<unknown>(null);
   const [overviewReloadKey, setOverviewReloadKey] = useState(0);
   const [category, setCategory] = useState<Category>("all");
@@ -697,8 +699,8 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
     setTooltipInfo(null);
   }, []);
 
+  useEmbeddedContent("segments", { loading: !hasRendered || loading, error: overviewError, cached: cachedOverview });
   if (!hasRendered) return null;
-
   if (!loading && overviewError) {
     return (
       <div className="flex flex-col -mb-6 lg:h-[calc(100dvh-56px)]">
@@ -912,7 +914,7 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
           </div>
 
           {/* 목록 */}
-          <div data-testid="E2-2" className="flex-1 lg:flex-[1] lg:max-w-md overflow-y-auto border-t lg:border-t-0 lg:border-l border-[var(--line-soft)] bg-[var(--bg-0)]">
+          <div data-testid="E2-2" data-embedded-scroll-container={embedded || undefined} className="flex-1 lg:flex-[1] lg:max-w-md overflow-y-auto max-lg:overscroll-y-auto! border-t lg:border-t-0 lg:border-l border-[var(--line-soft)] bg-[var(--bg-0)]">
             {/* 목록이 지도 아래로 쌓이는 lg 미만은 좌우 패딩 없이 페이지 정렬선(이벤트·챌린지와 같은 폭)에 맞춘다.
                 lg 옆 칸은 구분선과만 띄우고 오른쪽 끝은 정렬선에 붙인다. */}
             <div data-testid={listTab === "bounds" ? undefined : "E2-3"} className="py-3 lg:pl-3">

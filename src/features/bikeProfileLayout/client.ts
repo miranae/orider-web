@@ -1,6 +1,8 @@
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable, type Functions } from "firebase/functions";
 
-import { functions } from "../../services/firebase";
+import type { FirebaseServices } from "../../contexts/FirebaseServicesContext";
+import { callApprovedEmbeddedMutation } from "../../embedded/callApprovedActivityRead";
+
 import { debugLog, logClientError } from "../../services/errorLogger";
 import {
   commitHeadAndIntent,
@@ -25,8 +27,10 @@ import {
  *
  * 레이아웃 변경의 **유일한 경로**다 — Firestore direct write 는 규칙에서 막혀 있다.
  * 서버가 revision CAS·tombstone·mutation 영수증을 한 트랜잭션에서 검사한다.
+ * functions·services 는 호출부가 주입한 인스턴스다 — 임베드는 임베드 전용 Firebase 앱으로 부르고 오류도 그 앱으로 기록한다(#2066).
  */
 export async function callSaveBikeProfileLayout(
+  functions: Functions,
   request: SaveLayoutCallableRequest,
 ): Promise<SaveLayoutCallableResponse> {
   const fn = httpsCallable<SaveLayoutCallableRequest, SaveLayoutCallableResponse>(
@@ -38,13 +42,12 @@ export async function callSaveBikeProfileLayout(
 }
 
 /** 프로필 + 형제 레이아웃 tombstone. hard delete 는 orphan 레이아웃을 남기므로 쓰지 않는다(§9.2). */
-export async function callDeleteBikeProfileAndLayout(profileId: string, mutationId: string): Promise<void> {
-  const fn = httpsCallable<{ profileId: string; mutationId: string }, { status: string }>(
-    functions,
-    "deleteBikeProfileAndLayout",
-  );
+export async function callDeleteBikeProfileAndLayout(services: FirebaseServices, profileId: string, mutationId: string): Promise<void> {
+  const request = { profileId, mutationId };
   try {
-    const { data } = await fn({ profileId, mutationId });
+    const data = services.scope === "embedded"
+      ? await callApprovedEmbeddedMutation<{ status: string }>(services, services.auth.currentUser, "deleteBikeProfileAndLayout", request)
+      : (await httpsCallable<typeof request, { status: string }>(services.functions, "deleteBikeProfileAndLayout")(request)).data;
     // 서버는 kill switch 같은 비성공 상태를 **데이터로** 돌려준다. resolve 됐다고 성공으로 보면
     // 지워지지 않은 프로필을 UI 가 삭제됐다고 판단한다.
     if (data?.status !== "tombstoned") {
@@ -56,7 +59,7 @@ export async function callDeleteBikeProfileAndLayout(profileId: string, mutation
       stage: "callDeleteBikeProfileAndLayout",
       profileId,
       mutationId,
-    });
+    }, services);
     throw cause;
   }
 }
@@ -115,10 +118,13 @@ export function withOwnerLock<T>(ownerKey: string, operation: () => Promise<T>):
   );
 }
 
-export function browserSaveDeps(overrides: Partial<SaveLayoutDeps> = {}): SaveLayoutDeps {
+export function browserSaveDeps(services: FirebaseServices, overrides: Partial<SaveLayoutDeps> = {}): SaveLayoutDeps {
+  const embeddedViewer = services.scope === "embedded" ? services.auth.currentUser : null;
   return {
     store: indexedDbLayoutStore,
-    callSaveLayout: callSaveBikeProfileLayout,
+    callSaveLayout: request => services.scope === "embedded"
+      ? callApprovedEmbeddedMutation<SaveLayoutCallableResponse>(services, embeddedViewer, "saveBikeProfileLayout", request)
+      : callSaveBikeProfileLayout(services.functions, request),
     newMutationId: () => crypto.randomUUID(),
     nowMs: () => Date.now(),
     withOwnerLock,
@@ -126,7 +132,7 @@ export function browserSaveDeps(overrides: Partial<SaveLayoutDeps> = {}): SaveLa
     // 심각도는 **호출부가 명시한 level** 로 가른다 — 메시지 문자열로 추측하면 `무결성 오류`·
     // `불일치` 같은 실제 오류가 조용히 debug 채널로 샌다.
     log: (level, message, detail) => {
-      if (level === "error") logClientError("bikeProfileLayout", message, detail);
+      if (level === "error") logClientError("bikeProfileLayout", message, detail, services);
       else debugLog("bikeProfileLayout", { message, ...detail });
     },
     ...overrides,
@@ -147,9 +153,14 @@ export function browserSaveDeps(overrides: Partial<SaveLayoutDeps> = {}): SaveLa
  */
 const inFlightDrains = new Map<string, Promise<SaveLayoutResult[]>>();
 
+/**
+ * [deps] 는 필수다 — 기본값(`browserSaveDeps()`)이 일반 웹 Firebase 싱글턴을 집어 임베드에서 쓰면 안 되기
+ * 때문이다(#2066). 호출부는 `browserSaveDeps(useFirebaseServices())` 처럼 주입 서비스로 만든 deps 를 넘긴다.
+ * 현재 운영 호출부는 없고 테스트만 부른다.
+ */
 export function drainLayoutOutbox(
   ownerKey: string,
-  deps: SaveLayoutDeps = browserSaveDeps(),
+  deps: SaveLayoutDeps,
 ): Promise<SaveLayoutResult[]> {
   const running = inFlightDrains.get(ownerKey);
   if (running) return running;

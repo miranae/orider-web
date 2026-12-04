@@ -75,6 +75,7 @@
   "filter.tri": "多項運動",
   "filter.roles": "所有角色",
   "filter.byParticipants": "參加者",
+  "embeddedEmpty.noClubs": "尚未加入任何俱樂部",
   "empty.noGroups": "您還沒有加入任何俱樂部 — 尋找俱樂部",
   "empty.noPublicGroups": "沒有公開俱樂部",
   "empty.noRides": "沒有俱樂部騎乘",

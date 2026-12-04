@@ -219,7 +219,7 @@ it("keeps the app's activity even beyond the 12 most recent rides", async () => 
   // 맨 위 행의 경로 포스터가 눌린 것 — 기본 선택(가장 최근 활동)이 아니라 넘겨받은 활동이다.
   await waitFor(() => expect(screen.getAllByRole("button", { name: /경로 포스터 선택/ })
     .map(button => button.getAttribute("aria-pressed"))).toEqual(["true", ...Array(12).fill("false")]));
-  expect(screen.queryByTestId("ride-story-preferred-unavailable")).not.toBeInTheDocument();
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
 });
 
 it("says so instead of silently choosing another ride when the app's activity is not eligible", async () => {
@@ -229,13 +229,25 @@ it("says so instead of silently choosing another ride when the app's activity is
     { id: "ride", userId: "test-uid", name: "최근 라이딩", type: "Ride", startTime: now - 2 * 86_400_000, summary: { distance: 20000 } },
   ]);
   renderWithProviders(<RideStoryPhotoPicker open userId="test-uid" preferredActivityId="run" onClose={vi.fn()} onSent={vi.fn()} onFailed={vi.fn()} onPreview={vi.fn()} />, { authenticated: true });
-  expect(await screen.findByTestId("ride-story-preferred-unavailable")).toHaveTextContent("이 기록은 포스터로 만들 수 없습니다");
+  expect(await screen.findByRole("status")).toBeInTheDocument();
   expect(screen.getByText("최근 라이딩")).toBeInTheDocument();
   expect(screen.getAllByRole("button", { name: /경로 포스터 선택/ })
     .filter(button => button.getAttribute("aria-pressed") === "true")).toHaveLength(0);
   expect(screen.getByRole("button", { name: "미리보기" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: /경로 포스터 선택/ }));
   expect(screen.getByRole("button", { name: "미리보기" })).toBeEnabled();
+});
+
+it("announces that the passed activity is unavailable even when there are no rides to choose", async () => {
+  setCollectionDocs("activities", [{ id: "old-ride", userId: "test-uid", type: "Ride", startTime: Date.now() - 91 * 86_400_000 }]);
+  renderWithProviders(
+    <RideStoryPhotoPicker open userId="test-uid" preferredActivityId="old-ride" onClose={vi.fn()} onSent={vi.fn()} onFailed={vi.fn()} onPreview={vi.fn()} />,
+    { authenticated: true },
+  );
+
+  expect(await screen.findByRole("status")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "최근 90일 안에 포스터로 만들 자전거 활동이 없습니다." })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "미리보기" })).toBeDisabled();
 });
 
 it("shows an honest empty state when no server-eligible cycling activity exists", async () => {

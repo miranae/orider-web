@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { EmbeddedNavigationContext } from '../embedded/EmbeddedNavigationContext';
 import BoardPage from './BoardPage';
 
 const board = vi.hoisted(() => ({ list: vi.fn(), refresh: vi.fn(), goToPage: vi.fn(), mobile: false }));
@@ -146,4 +147,34 @@ describe('app explore community list (#1929)', () => {
     expect(screen.getByRole('button', { name: '문의/신고' })).toHaveAttribute('aria-pressed', 'true');
     expect(board.list).toHaveBeenLastCalledWith('inquiry', 20, undefined, 'bike', [], 1, false);
   });
+});
+
+it('TC-1-11: board chip, tag, mine, search and page each replace the embedded entry', () => {
+  function HistoryAction() {
+    return <output data-testid="history-action">{useNavigationType()}</output>;
+  }
+  render(<MemoryRouter initialEntries={['/ko/embed/explore?hubPage=community']}>
+    <EmbeddedNavigationContext.Provider value={() => {}}>
+      <HistoryAction /><Surface />
+    </EmbeddedNavigationContext.Provider>
+  </MemoryRouter>);
+  const changes = [
+    () => fireEvent.click(screen.getByRole('button', { name: '이맘쯤 우리는' })),
+    () => {
+      fireEvent.click(screen.getByRole('button', { name: '태그 제외 (2)' }));
+      fireEvent.click(screen.getByRole('button', { name: 'AI 태그 제외' }));
+    },
+    () => {
+      fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'gravel' } });
+      fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Enter' });
+    },
+    () => fireEvent.click(screen.getByRole('button', { name: '다음 페이지' })),
+    () => fireEvent.click(screen.getByRole('button', { name: '내 글' })),
+  ];
+  for (const change of changes) {
+    const previous = screen.getByTestId('url').textContent;
+    change();
+    expect(screen.getByTestId('url').textContent).not.toBe(previous);
+    expect(screen.getByTestId('history-action')).toHaveTextContent('REPLACE');
+  }
 });

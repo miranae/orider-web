@@ -1,4 +1,29 @@
 {
+  "activityVisibility": {
+    "options": {
+      "everyone": {
+        "name": "全員に公開",
+        "description": "誰でも閲覧できます"
+      },
+      "followers": {
+        "name": "フォロワーのみ",
+        "description": "あなたをフォローしている人が閲覧できます"
+      },
+      "friends": {
+        "name": "友達のみ",
+        "description": "相互に承認した友達だけが閲覧できます"
+      },
+      "private": {
+        "name": "非公開",
+        "description": "自分だけが閲覧できます"
+      }
+    },
+    "unknown": "不明",
+    "title": "公開範囲",
+    "applied": "公開範囲：{{name}}",
+    "restored": "変更できませんでした。以前の設定に戻しました",
+    "defaultValue": "新しいアクティビティの既定値：{{name}}"
+  },
   "surfaceStatus": {
     "loadingAnalysis": "分析を読み込み中",
     "loadingProfile": "プロフィールを読み込み中",
@@ -454,6 +479,22 @@
     "like": {
       "title": "いいね {{count}}人",
       "aria": "いいね {{count}}人: {{names}}"
+    }
+  },
+  "embeddedFailure": {
+    "network": "インターネット接続を確認してください",
+    "timeout": "応答に時間がかかっています。もう一度お試しください",
+    "denied": "この画面を表示する権限がありません",
+    "not_found": "見つかりません。削除された可能性があります",
+    "title": "{{surface}}画面を読み込めませんでした",
+    "surface": {
+      "clubs": "クラブ",
+      "explore": "探索",
+      "club-detail": "クラブ",
+      "course-detail": "コース",
+      "segment-detail": "セグメント",
+      "event-detail": "イベント",
+      "activity-analysis": "分析"
     }
   },
   "embeddedStatus": {

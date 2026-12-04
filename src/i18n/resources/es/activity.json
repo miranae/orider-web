@@ -778,8 +778,7 @@
     "management": {
       "visibilityHint": "Los cambios se aplican de inmediato.",
       "title": "Gestionar actividad",
-      "edit": "Editar detalles de la actividad",
-      "visibility": "Visibilidad"
+      "edit": "Editar detalles de la actividad"
     },
     "summarySensorSignInDesc": "Estos valores están guardados en el registro de la actividad.",
     "analysisSignInTitle": "Inicia sesión para ver el análisis detallado",
@@ -805,14 +804,6 @@
       "normalizedPower": "Potencia normalizada",
       "vo2max": "VO₂max estimado actual",
       "routeHidden": "La ruta está oculta para proteger la visibilidad de esta actividad."
-    },
-    "visibilityToast": "Visibilidad actualizada.",
-    "visibilityFailed": "No se pudo actualizar la visibilidad. Se restauró la configuración anterior.",
-    "visibility": {
-      "everyone": "Pública",
-      "friends": "Amigos",
-      "followers": "Seguidores",
-      "private": "Privada"
     },
     "indoorRun": "Carrera en interior",
     "indoorRide": "Salida en interior",
@@ -1443,10 +1434,6 @@
     "fileFormatNote": "FIT · GPX · TCX hasta 10 MB / ZIP hasta 100 MB",
     "nameSection": "Nombre de la actividad",
     "namePlaceholder": "Actividad subida",
-    "visibilitySection": "Visibilidad",
-    "visibilityEveryone": "Todos",
-    "visibilityFriends": "Amigos",
-    "visibilityPrivate": "Privada",
     "submit": "Subir",
     "submitBatch": "Subiendo archivos…",
     "submitSingle": "Subiendo archivo…",
@@ -1466,8 +1453,7 @@
     "viewCoach": "Ver en Coach →",
     "close": "Cerrar",
     "removeFile": "Quitar archivo seleccionado",
-    "chooseFile": "Elegir archivo",
-    "visibilityFollowers": "Seguidores"
+    "chooseFile": "Elegir archivo"
   },
   "edit": {
     "eyebrow": "Editar actividad",
@@ -1498,14 +1484,6 @@
     "timePlaceholder": "Hora de inicio",
     "sectionWorkoutType": "Tipo de sesión",
     "workoutTypeAria": "Tipo de sesión",
-    "sectionVisibility": "Visibilidad",
-    "visibilityAria": "Visibilidad",
-    "visEveryone": "Pública",
-    "visEveryoneDesc": "Visible para todos",
-    "visFriends": "Solo amigos",
-    "visFriendsDesc": "Visible para tus amigos",
-    "visPrivate": "Privada",
-    "visPrivateDesc": "Solo tú puedes verla",
     "sectionDetails": "Detalles",
     "isRaceLabel": "Carrera / competición",
     "rpeLabel": "Esfuerzo percibido (RPE 1–10)",
@@ -2955,32 +2933,9 @@
     "done": "Se reemplazó por la nueva miniatura.",
     "failed": "No se pudo volver a generar. Inténtalo de nuevo en un momento."
   },
-  "mapPrivacy": {
-    "title": "Privacidad del mapa público",
-    "current": "Ajustes guardados: radio de inicio {{startMeters}}m · radio de llegada {{endMeters}}m",
-    "explanation": "Oculta un radio de 0–5.000m alrededor del inicio y la llegada, incluso si vuelves a pasar por ahí. Los mapas públicos solo muestran el tramo seguro más largo. Tu análisis original no cambia.",
-    "start": "Radio de protección del inicio (m)",
-    "end": "Radio de protección de la llegada (m)",
-    "unsaved": "Vista previa sin guardar: aún no se aplica al mapa público.",
-    "published": "Mapa con el ajuste de visibilidad actual",
-    "no_gps": "No hay GPS de la ruta, así que no se puede calcular un tramo seguro. Al guardar un radio de protección se oculta todo el mapa público.",
-    "hidden": "No queda ningún tramo fuera de las zonas protegidas. El mapa público está oculto.",
-    "changed_source": "La ruta original cambió. El mapa público estará oculto hasta que vuelvas a previsualizar y guardar.",
-    "preview": "Previsualizar cambios",
-    "save": "Guardar estos ajustes",
-    "limit": "Las imágenes ya descargadas o compartidas no se pueden retirar. Las fotos pueden revelar ubicaciones.",
-    "failed": "No se pudieron verificar los ajustes. Vuelve a cargar e inténtalo de nuevo.",
-    "conflict": "Los ajustes o la ruta cambiaron en otro lugar. Vuelve a cargar el estado más reciente.",
-    "saved": "Se guardaron los ajustes de privacidad del mapa público.",
-    "visibility": {
-      "everyone": "Mapa que se muestra en esta actividad pública",
-      "friends": "Mapa compartido con amigos",
-      "followers": "Mapa visible para las personas que te siguen",
-      "private": "Actividad privada: no se muestra a otras personas."
-    },
+  "mapPreview": {
     "liveFailed": "No se pudo verificar el mapa público actual. Vuelve a esta vista para reintentarlo.",
-    "liveUnavailable": "No hay ninguna ruta pública verificada actualmente.",
-    "revocationPending": "No se completó la retirada del acceso a la imagen del mapa anterior. El mapa público está oculto. Vuelve a previsualizar y guardar."
+    "liveUnavailable": "No hay ninguna ruta pública verificada actualmente."
   },
   "embeddedProfile": {
     "back": "Atrás",

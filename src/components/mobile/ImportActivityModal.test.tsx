@@ -1,3 +1,4 @@
+import { expectVisibilityChoices, setVisibilityTestLocale } from "../../__tests__/fixtures/activityVisibilityCopy";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { RetainedHubPages } from "../RetainedHubPages";
@@ -60,6 +61,16 @@ it("portals upload above its caller, traps focus, and closes safely with Escape"
   expect(close).toHaveBeenCalledOnce();
 });
 
+it.each(["ko", "en"] as const)("shows the four ordered upload choices in %s", async locale => {
+  await setVisibilityTestLocale(locale);
+  try {
+    render(<MemoryRouter><ImportActivityModal open onClose={vi.fn()} /></MemoryRouter>);
+    expectVisibilityChoices(screen.getByRole("dialog"), locale, true);
+  } finally {
+    await setVisibilityTestLocale("ko");
+  }
+});
+
 it("submits the chosen file and privacy through the unchanged endpoint, then presents a focused completion", async () => {
   const close = vi.fn();
   let resolveFetch!: (response: Response) => void;
@@ -68,7 +79,7 @@ it("submits the chosen file and privacy through the unchanged endpoint, then pre
   render(<MemoryRouter><ImportActivityModal open onClose={close} /></MemoryRouter>);
   const file = new File(["mock-fit"], "run.fit", {type: "application/octet-stream"});
   fireEvent.change(screen.getByTestId("P1-3-1"), {target: {files: [file]}});
-  fireEvent.click(screen.getByRole("button", {name: "비공개"}));
+  fireEvent.click(screen.getByRole("radio", {name: "비공개"}));
   fireEvent.click(screen.getByRole("button", {name: "업로드"}));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
   const [endpoint, request] = fetchMock.mock.calls[0]!;
@@ -114,6 +125,19 @@ it.each([["run.fit", "activity"], ["activities.zip", "batch"]])("uploads %s to t
   await waitFor(() => expect(screen.getByRole("dialog")).toHaveAccessibleName("처리 완료"));
 });
 
+it.each(["ride.fit", "rides.zip"])("imports %s privately by default in the app", async filename => {
+  Object.assign(mocks.services, { scope: "embedded", isSessionApproved: () => true });
+  const fetchMock = vi.fn(async (_input: string, _request: RequestInit) => ({
+    ok: true, json: async () => ({ data: { activityId: "result", created: 1 } }),
+  }));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<MemoryRouter><ImportActivityModal open onClose={vi.fn()} /></MemoryRouter>);
+  fireEvent.change(screen.getByTestId("P1-3-1"), { target: { files: [new File(["synthetic"], filename)] } });
+  fireEvent.click(screen.getByRole("button", { name: "업로드" }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+  expect((fetchMock.mock.calls[0]![1].body as FormData).get("visibility")).toBe("private");
+});
+
 
 it("locks only while open and restores the previous body styles and scroll position on close", () => {
   const previousPosition = document.body.style.position;
@@ -142,14 +166,17 @@ function selectFileAndUpload() {
   fireEvent.click(screen.getByRole("button", { name: "업로드" }));
 }
 
-it.each(["different-user", "same-user-new-session", "app", "close"])("prevents dispatch after token wait when %s changes", async change => {
+it.each(["different-user", "same-user-new-session", "app", "close", "host-approval"])("prevents dispatch after token wait when %s changes", async change => {
   let resolveToken!: (token: string) => void;
+  let approved = true;
+  if (change === "host-approval") Object.assign(mocks.services, { scope: "embedded", isSessionApproved: () => approved });
   mocks.token.mockImplementation(() => new Promise<string>(resolve => { resolveToken = resolve; }));
   const fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock);
   const close = vi.fn();
   const view = render(<MemoryRouter><ImportActivityModal open onClose={close} /></MemoryRouter>);
   selectFileAndUpload();
   if (change === "close") view.rerender(<MemoryRouter><ImportActivityModal open={false} onClose={close} /></MemoryRouter>);
+  else if (change === "host-approval") approved = false;
   else if (change === "app") {
     mocks.services = { auth: { currentUser: mocks.user, app: { name: "replacement" } } };
     view.rerender(<MemoryRouter><ImportActivityModal open onClose={close} /></MemoryRouter>);

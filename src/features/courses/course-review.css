@@ -71,6 +71,8 @@
 .course-prepare-embedded .course-simulation-grid > .ds-field > .ds-field__label { display: flex; align-items: center; min-height: var(--space-7); }
 @media (max-width: 36rem) {
   .course-catalog { height: auto !important; min-height: calc(100dvh - 3.5rem); }
+  /* The catalog grows with its cards here, so vertical swipes must reach the outer scroller. */
+  .course-catalog .course-catalog-list { overscroll-behavior-y: auto; }
   .course-catalog-filters { padding: var(--space-2); }
   .course-catalog-filters > div { flex-basis: 100%; padding-inline-end: 0; }
   .course-catalog-filters label { flex: 1 1 100%; }

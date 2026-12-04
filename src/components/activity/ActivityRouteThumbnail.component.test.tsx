@@ -9,6 +9,10 @@ import PublicActivityRouteThumbnail, { CanonicalActivityRouteThumbnail as Activi
 import type { PublicActivityMap } from "../../services/publicActivityMaps";
 import { resetRuntimeConfigForTests } from "../../services/runtimeConfig";
 import type { Map as MapboxMap } from "mapbox-gl";
+import PublicActivitySurface from "../../embedded/surfaces/PublicActivitySurface";
+import { MobileRouteThumbnail } from "../mobile/MobileFeedPage";
+import { createMockActivity } from "../../__tests__/fixtures/mockData";
+import { activityFeedSourceRevision } from "../../services/activityFeedContent";
 
 const thumbnailAnalytics = vi.hoisted(() => ({ track: vi.fn() }));
 vi.mock("../../services/analytics", async importOriginal => ({
@@ -26,6 +30,7 @@ const routeMapControl = vi.hoisted(() => ({
   liveFallback: false,
   previewOnly: false,
   projectionForCapture: false,
+  captureEndpoints: false,
   liveMounts: 0,
   parts: undefined as [number, number][][] | undefined,
 }));
@@ -38,15 +43,19 @@ vi.mock("../RouteMap", async () => {
       onFallback,
       onPreviewReady,
       pixelRatio,
+      polyline,
       previewOnly,
       routeParts,
+      showRouteEndpoints,
     }: {
       onLoad?: (map?: MapboxMap) => void;
       onFallback?: () => void;
       onPreviewReady?: () => void;
       pixelRatio?: number;
+      polyline: string;
       previewOnly?: boolean;
       routeParts?: [number, number][][];
+      showRouteEndpoints?: boolean;
     }) {
       routeMapControl.parts = routeParts;
       routeMapControl.previewOnly = previewOnly === true;
@@ -87,11 +96,12 @@ vi.mock("../RouteMap", async () => {
           routeMapControl.delayedOnLoad = onLoad ?? null;
           return;
         }
+        routeMapControl.captureEndpoints = showRouteEndpoints === true;
         onLoad?.(map);
-      }, [onFallback, onLoad, onPreviewReady, pixelRatio, preserveDrawingBuffer, previewOnly]);
+      }, [onFallback, onLoad, onPreviewReady, pixelRatio, preserveDrawingBuffer, previewOnly, showRouteEndpoints]);
       return preserveDrawingBuffer
         ? <canvas ref={canvasRef} data-testid="capture-map" />
-        : <div data-testid="route-map">{routeMapControl.liveCanvas && <canvas ref={canvasRef} data-testid="live-canvas" />}</div>;
+        : <div data-testid="route-map" data-polyline={polyline}>{routeMapControl.liveCanvas && <canvas ref={canvasRef} data-testid="live-canvas" />}</div>;
     },
   };
 });
@@ -105,6 +115,10 @@ const baseProps = {
 };
 
 const wideFileName = "activity-123.r1.route-v2-fcfef7dfc9b21144.webp";
+const multipartWideFileName = "activity-123.r1.route-v2-parts-8703faa00f33efc2.webp";
+const multipartSquareFileName = "activity-123.r1.route-v2-sq-parts-8703faa00f33efc2.webp";
+const multipartPoints: [number, number][][] = [[[37, 127], [37.01, 127.01]], [[38, 128], [38.01, 128.01]]];
+const multipartPolylines = multipartPoints.map(encodePolyline);
 const squareFileName = "activity-123.r1.route-v2-sq-fcfef7dfc9b21144.webp";
 function storageUrl(fileName: string) {
   return `https://firebasestorage.googleapis.com/v0/b/test/o/${encodeURIComponent(`map_thumbnails/${baseProps.userId}/${fileName}`)}?alt=media`;
@@ -139,6 +153,7 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     routeMapControl.liveCanvas = false;
     routeMapControl.liveFallback = false;
     routeMapControl.projectionForCapture = false;
+    routeMapControl.captureEndpoints = false;
     routeMapControl.liveMounts = 0;
     routeMapControl.parts = undefined;
   });
@@ -189,23 +204,41 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     }
   });
 
-  it("renders transferred track pieces independently and never publishes a joined canonical image", async () => {
-    const parts: [number, number][][] = [[[37,127],[37.01,127.01]], [[38,128],[38.01,128.01]]];
-    liveMaps.maps[baseProps.activityId] = { activityId: baseProps.activityId, revision: "gap-1", privacyEnabled: false,
-      contentRevision: 2, contentSelectedRevision: 2,
-      mapPreview: { encodedPolyline: null, encodedPolylineParts: parts.map(encodePolyline), imageUrl: null } };
-    const view = renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} />,
-      {authenticated:true, user:{uid:baseProps.userId}});
-    await waitFor(() => expect(view.getByTestId("route-map")).toBeInTheDocument());
-    expect(routeMapControl.parts).toEqual(parts);
-    expect(thumbnailInvocations()).toHaveLength(0);
-    expect(view.queryByTestId("capture-map")).not.toBeInTheDocument();
+  it("publishes both verified multipart shapes and waits for both before settling", async () => {
+    installSuccessfulCoordinator();
+    const complete = new Map<string, () => void>();
+    setCallableImplementation("finalizeActivityMapThumbnailUpload", (data) => new Promise(resolve => {
+      const { expectedFileName } = data as { expectedFileName: string };
+      complete.set(expectedFileName, () => resolve({ data: { mapImageUrl: storageUrl(expectedFileName) } }));
+    }));
+    const onSettled = vi.fn();
+    liveMaps.maps[baseProps.activityId] = { activityId: baseProps.activityId, revision: "gap-1",
+      contentRevision: 2, contentSelectedRevision: 1,
+      mapPreview: { encodedPolyline: null, encodedPolylineParts: multipartPolylines, imageUrl: storageUrl(wideFileName) } };
+    const view = renderWithProviders(<PublicActivitySurface activityId={baseProps.activityId} thumbnailOnly retryKey={0}
+      onReady={onSettled} onError={vi.fn()} initialDetail={{
+        activity: { id: baseProps.activityId, userId: baseProps.userId, nickname: "Rider", profileImage: null,
+          description: "", type: "Ride", startTime: 1, visibility: "everyone", kudosCount: 0, commentCount: 0,
+          summary: {}, effectiveFacts: { status: "ready", metrics: null } },
+        content: { status: "pending", activityId: baseProps.activityId, comments: [] }, viewerHasKudos: false,
+        mapPreview: { encodedPolyline: null, encodedPolylineParts: multipartPolylines, imageUrl: null },
+      }} />, { authenticated: true, user: { uid: baseProps.userId } });
+    await waitFor(() => expect([...complete.keys()].sort()).toEqual([multipartWideFileName, multipartSquareFileName].sort()));
+    expect(routeMapControl.parts).toEqual(multipartPoints);
+    expect(view.container.querySelector(`img[src="${storageUrl(wideFileName)}"]`)).not.toBeInTheDocument();
+    expect(onSettled).not.toHaveBeenCalled();
+    await act(async () => complete.get(multipartWideFileName)?.());
+    expect(onSettled).not.toHaveBeenCalled();
+    await act(async () => complete.get(multipartSquareFileName)?.());
+    await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+    expect(thumbnailInvocations()).toHaveLength(4);
+    for (const { data } of thumbnailInvocations()) expect(data).toMatchObject({ expectedHeadRevision: 2 });
   });
 
   it.each([{}, { contentRevision: 1, contentSelectedRevision: 1 }])("publishes with the live route head instead of missing/stale card revisions: %j", async cardRevisions => {
     installSuccessfulCoordinator();
     liveMaps.maps[baseProps.activityId] = {
-      activityId: baseProps.activityId, revision: "live-5-2", privacyEnabled: false,
+      activityId: baseProps.activityId, revision: "live-5-2",
       contentRevision: 5, contentSelectedRevision: 2,
       mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
     };
@@ -219,13 +252,12 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
   });
 
   it.each([
-    { existingImage: false, privacyEnabled: false, calls: 2 },
-    { existingImage: true, privacyEnabled: false, calls: 0 },
-    { existingImage: false, privacyEnabled: true, calls: 0 },
-  ])("reuses canonical publication without rendering a second detail map: %j", async ({ existingImage, privacyEnabled, calls }) => {
+    { existingImage: false, calls: 2 },
+    { existingImage: true, calls: 0 },
+  ])("reuses canonical publication without rendering a second detail map: %j", async ({ existingImage, calls }) => {
     installSuccessfulCoordinator();
     liveMaps.maps[baseProps.activityId] = {
-      activityId: baseProps.activityId, revision: "detail-1", privacyEnabled,
+      activityId: baseProps.activityId, revision: "detail-1",
       contentRevision: 1, contentSelectedRevision: 1,
       mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: existingImage ? storageUrl(wideFileName) : null },
     };
@@ -240,65 +272,103 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     expect(view.queryByRole("img")).not.toBeInTheDocument();
   });
 
-  it("signals the host only once a canonical wide URL is available", async () => {
+  it("signals the host only after both thumbnail publications settle", async () => {
     installSuccessfulCoordinator();
-    let complete: (() => void) | undefined;
-    setCallableImplementation("finalizeActivityMapThumbnailUpload", () => new Promise(resolve => {
-      complete = () => resolve({ data: { mapImageUrl: storageUrl(wideFileName) } });
+    const complete = new Map<string, () => void>();
+    setCallableImplementation("finalizeActivityMapThumbnailUpload", (data) => new Promise(resolve => {
+      const { expectedFileName } = data as { expectedFileName: string };
+      complete.set(expectedFileName, () => resolve({ data: { mapImageUrl: storageUrl(expectedFileName) } }));
     }));
     const onSettled = vi.fn();
     liveMaps.maps[baseProps.activityId] = {
-      activityId: baseProps.activityId, revision: "embedded-map-1", privacyEnabled: false,
+      activityId: baseProps.activityId, revision: "embedded-map-1",
       contentRevision: 1, contentSelectedRevision: 1,
       mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
     };
-    renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} onSettled={onSettled} />,
+    renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} publishBothShapes onSettled={onSettled} />,
       { authenticated: true, user: { uid: baseProps.userId } });
-    await waitFor(() => expect(complete).toBeDefined());
+    await waitFor(() => expect([...complete.keys()].sort()).toEqual([squareFileName, wideFileName].sort()));
     expect(onSettled).not.toHaveBeenCalled();
-    await act(async () => complete?.());
+    await act(async () => complete.get(wideFileName)?.());
+    expect(onSettled).not.toHaveBeenCalled();
+    await act(async () => complete.get(squareFileName)?.());
     await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
   });
 
-  it("draws the authorized medal into the image before publishing the canonical thumbnail", async () => {
+  it.each(["wide", "square"] as const)("publishes a %s image with the authorized markers after the medal read completes", async shape => {
     routeMapControl.projectionForCapture = true;
     installSuccessfulCoordinator();
     const fillText = vi.fn();
+    const fillRect = vi.fn();
     const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
-      drawImage: vi.fn(), beginPath: vi.fn(), arc: vi.fn(), fill: vi.fn(), stroke: vi.fn(), fillText,
+      drawImage: vi.fn(), beginPath: vi.fn(), arc: vi.fn(), fill: vi.fn(), stroke: vi.fn(), fillText, fillRect,
     } as unknown as CanvasRenderingContext2D);
-    setCallableImplementation("getActivityPublicStreams", () => ({ data: {
+    const response = { data: {
       activityId: baseProps.activityId, state: "available", mapMedals: [{ id: "effort", segmentId: "published-segment", kind: "pr", rank: 2 }],
-    } }));
+      photoLocations: [
+        { id: "photo", location: [37.568, 126.9805] },
+        { id: "outside-frame", location: [42, 130] },
+        { id: "invalid", location: [91, 126.98] },
+      ],
+    } };
+    let finishMedalRead!: (value: typeof response) => void;
+    const request = vi.fn(() => new Promise<typeof response>(resolve => { finishMedalRead = resolve; }));
+    setCallableImplementation("getActivityPublicStreams", request);
     setCallableImplementation("getPublicSegmentMetadata", () => ({ data: { items: [
       { id: "published-segment", status: "active", startLatlng: [37.56675, 126.9785] },
     ] } }));
+    liveMaps.maps[baseProps.activityId] = {
+      activityId: baseProps.activityId, revision: "markers", privacyEnabled: false,
+      contentRevision: 1, contentSelectedRevision: 1,
+      mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
+    };
     try {
-      renderWithProviders(<ActivityRouteThumbnail {...baseProps} contentRevision={1} contentSelectedRevision={1} captureOnly segmentEffortCount={3} />,
+      renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} shape={shape} captureOnly
+        segmentEffortCount={shape === "wide" ? 3 : undefined} photoCount={2} />,
         { authenticated: true, user: { uid: baseProps.userId } });
+      await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+      expect(routeMapControl.captureEndpoints).toBe(true);
+      expect(thumbnailInvocations()).toHaveLength(0);
+      finishMedalRead(response);
       await waitFor(() => expect(thumbnailInvocations()).toHaveLength(2));
+      expect(fillRect).toHaveBeenCalledTimes(2); // one in-frame camera glyph
       expect(fillText.mock.calls[0]?.[0]).toBe("2");
       expect(fillText.mock.calls[0]?.[1]).toBeGreaterThan(0);
       expect(fillText.mock.calls[0]?.[2]).toBeGreaterThan(0);
       expect(mockCallableInvocations).toEqual(expect.arrayContaining([
         expect.objectContaining({ name: "getPublicSegmentMetadata", data: { ids: ["published-segment"], publicOnly: true } }),
-        expect.objectContaining({ name: "finalizeActivityMapThumbnailUpload", data: expect.objectContaining({ mapProjection: expect.stringMatching(/;medals$/) }) }),
+        expect.objectContaining({ name: "finalizeActivityMapThumbnailUpload", data: expect.objectContaining(shape === "wide"
+          ? { expectedFileName: wideFileName, mapProjection: expect.stringMatching(/;medals$/) }
+          : { expectedFileName: squareFileName, variant: "square" }) }),
       ]));
     } finally {
       canvas.mockRestore();
     }
   });
 
-  it("does not publish a thumbnail when segment medals cannot be loaded", async () => {
+  it.each([
+    { segmentEffortCount: 1, photoCount: 0, marker: "segment medals" },
+    { segmentEffortCount: 0, photoCount: 1, marker: "photo locations" },
+  ])("does not publish a thumbnail when $marker cannot be loaded", async ({ segmentEffortCount, photoCount }) => {
     routeMapControl.projectionForCapture = true;
     installSuccessfulCoordinator();
     setCallableImplementation("getActivityPublicStreams", () => { throw new Error("temporary stream failure"); });
     const onSettled = vi.fn();
     renderWithProviders(<ActivityRouteThumbnail {...baseProps} contentRevision={1} contentSelectedRevision={1}
-      captureOnly segmentEffortCount={1} onSettled={onSettled} />, { authenticated: true, user: { uid: baseProps.userId } });
+      captureOnly segmentEffortCount={segmentEffortCount} photoCount={photoCount} onSettled={onSettled} />, { authenticated: true, user: { uid: baseProps.userId } });
     await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
     expect(mockCallableInvocations.some(({ name }) => name === "getActivityPublicStreams")).toBe(true);
     expect(thumbnailInvocations()).toHaveLength(0);
+  });
+
+  it("publishes with the legacy marker response when photo coordinates are absent", async () => {
+    installSuccessfulCoordinator();
+    const request = vi.fn(() => ({ data: { activityId: baseProps.activityId, state: "available", mapMedals: [] } }));
+    setCallableImplementation("getActivityPublicStreams", request);
+    renderWithProviders(<ActivityRouteThumbnail {...baseProps} contentRevision={1} contentSelectedRevision={1}
+      captureOnly photoCount={1} />, { authenticated: true, user: { uid: baseProps.userId } });
+    await waitFor(() => expect(thumbnailInvocations()).toHaveLength(2));
+    expect(request).toHaveBeenCalledTimes(1);
   });
 
   it("records a visible live map while background capture is still pending", async () => {
@@ -308,7 +378,7 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     routeMapControl.delayNextCapture = true;
     const props = { ...baseProps, activityId: "live-first-activity" };
     liveMaps.maps[props.activityId] = {
-      activityId: props.activityId, revision: "live-first", privacyEnabled: false,
+      activityId: props.activityId, revision: "live-first",
       contentRevision: 1, contentSelectedRevision: 1,
       mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
     };
@@ -323,16 +393,9 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     }
   });
 
-  it.each([
-    { name: "server has no route", privacy: false },
-    { name: "map privacy is enabled", privacy: true },
-  ])("settles the host without publishing when $name", async ({ privacy }) => {
+  it("settles the host without publishing when the server has no route", async () => {
     installSuccessfulCoordinator();
-    liveMaps.maps[baseProps.activityId] = privacy ? {
-      activityId: baseProps.activityId, revision: "private-1", privacyEnabled: true,
-      contentRevision: 1, contentSelectedRevision: 1,
-      mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
-    } : null;
+    liveMaps.maps[baseProps.activityId] = null;
     const onSettled = vi.fn();
     renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} onSettled={onSettled} />,
       { authenticated: true, user: { uid: baseProps.userId } });
@@ -361,7 +424,7 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     installSuccessfulCoordinator();
     setCallableImplementation("finalizeActivityMapThumbnailUpload", () => Promise.reject(new Error("finalize failed")));
     liveMaps.maps[baseProps.activityId] = {
-      activityId: baseProps.activityId, revision: "embedded-map-2", privacyEnabled: false,
+      activityId: baseProps.activityId, revision: "embedded-map-2",
       contentRevision: 1, contentSelectedRevision: 1,
       mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
     };
@@ -375,7 +438,7 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
   it("keeps a published wide image when the same revision's preview hash changes", async () => {
     const oldImage = storageUrl("activity-123.r1.route-v2-05b5fd248435068c.webp");
     liveMaps.maps[baseProps.activityId] = {
-      activityId: baseProps.activityId, revision: "projection-updated", privacyEnabled: false,
+      activityId: baseProps.activityId, revision: "projection-updated",
       contentRevision: 1, contentSelectedRevision: 1,
       mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: oldImage },
     };
@@ -388,7 +451,7 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     "does not reuse a published image from another revision or shape: %s", async fileName => {
       installSuccessfulCoordinator();
       liveMaps.maps[baseProps.activityId] = {
-        activityId: baseProps.activityId, revision: "projection-updated", privacyEnabled: false,
+        activityId: baseProps.activityId, revision: "projection-updated",
         contentRevision: 1, contentSelectedRevision: 1,
         mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: storageUrl(fileName) },
       };
@@ -400,7 +463,7 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
   it("renders old-server live geometry without uploading with a guessed feed revision", async () => {
     installSuccessfulCoordinator();
     liveMaps.maps[baseProps.activityId] = {
-      activityId: baseProps.activityId, revision: "old-server", privacyEnabled: false,
+      activityId: baseProps.activityId, revision: "old-server",
       mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
     };
     const { queryByTestId } = renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} contentRevision={5} contentSelectedRevision={2} />,
@@ -432,7 +495,7 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
     const width = vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(1200);
     liveMaps.maps[baseProps.activityId] = {
-      activityId: baseProps.activityId, revision: "live-3-1", privacyEnabled: false,
+      activityId: baseProps.activityId, revision: "live-3-1",
       contentRevision: 3, contentSelectedRevision: 1,
       mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null, squareImageUrl: storageUrl(squareFileName) },
     };
@@ -833,6 +896,50 @@ describe("ActivityRouteThumbnail server-approved home feed preview", () => {
   });
   afterEach(() => { resetRuntimeConfigForTests(); vi.restoreAllMocks(); });
 
+  it.each([
+    { photos: 1, stored: null, missing: [squareFileName, wideFileName] },
+    { photos: 1, stored: squareFileName, missing: [wideFileName] },
+    { photos: 0, stored: wideFileName, missing: [squareFileName] },
+  ])("publishes the missing canonical shapes on mobile with $photos photos and stored image $stored", async ({ photos, stored, missing }) => {
+    installSuccessfulCoordinator();
+    setCallableImplementation("getActivityPublicStreams", () => ({ data: {
+      activityId: baseProps.activityId, state: "available", mapMedals: [],
+    } }));
+    const selectedImage = photos ? squareFileName : wideFileName;
+    const activity = {
+      ...createMockActivity({
+        id: baseProps.activityId, userId: baseProps.userId, thumbnailTrack: baseProps.polyline,
+        visibility: "everyone", contentRevision: 3, contentSelectedRevision: 1, segmentEffortCount: 0,
+        mapImageUrl: stored === wideFileName ? storageUrl(wideFileName) : null,
+      }),
+      squareMapImageUrl: stored === squareFileName ? storageUrl(squareFileName) : null,
+      feedMapPreviewApproval: { uid: "viewer-789" },
+    };
+    const content = {
+      version: 1 as const, sourceRevision: activityFeedSourceRevision(activity), revision: "feed-content",
+      memo: null, memoTruncated: false, totalPhotoCount: photos,
+      photos: photos ? [{ id: "photo", url: "https://example.test/photo.jpg", caption: null }] : [],
+    };
+    setCallableImplementation("finalizeActivityMapThumbnailUpload", (data) => {
+      const { expectedFileName } = data as { expectedFileName: string };
+      return { data: { mapImageUrl: storageUrl(expectedFileName) } };
+    });
+    const view = renderWithProviders(<MobileRouteThumbnail activity={activity} content={content} />,
+      { authenticated: true, user: { uid: "viewer-789" } });
+    for (const name of ["prepareActivityMapThumbnailUpload", "finalizeActivityMapThumbnailUpload"]) {
+      const requests = () => thumbnailInvocations().filter(call => call.name === name).map(call => call.data);
+      await waitFor(() => expect(requests()).toHaveLength(missing.length));
+      expect(requests()).toEqual(expect.arrayContaining(missing.map(expectedFileName => expect.objectContaining({
+        expectedFileName, expectedHeadRevision: 3,
+        ...(expectedFileName === squareFileName ? { variant: "square" } : {}),
+      }))));
+    }
+    await waitFor(() => expect(view.container.querySelector(`img[src="${storageUrl(selectedImage)}"]`)).toBeInTheDocument());
+    const companion = photos ? wideFileName : squareFileName;
+    expect(view.container.querySelector(`img[src="${storageUrl(companion)}"]`)).not.toBeInTheDocument();
+    expect(liveEnabled()).toBe(false);
+  });
+
   it("uses a stored thumbnail approved for the current viewer with no map lookup or capture", async () => {
     vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
     vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(2560);
@@ -886,10 +993,100 @@ describe("ActivityRouteThumbnail server-approved home feed preview", () => {
     })));
   });
 
-  it("uses the static route without starting Mapbox or a new lookup when no stored thumbnail was supplied", async () => {
-    const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} />, { authenticated: false });
-    await waitFor(() => expect(view.getByTestId("route-map")).toBeInTheDocument());
-    expect(routeMapControl.previewOnly).toBe(true);
+  it.each([
+    { shape: "wide" as const, mapImageUrl: null, fileName: wideFileName },
+    { shape: "square" as const, mapImageUrl: storageUrl(wideFileName), fileName: squareFileName },
+  ])("publishes the missing $shape thumbnail on the first visible feed view", async ({ shape, mapImageUrl, fileName }) => {
+    let observeCard: (entries: { isIntersecting: boolean }[]) => void = () => {};
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(private callback: typeof observeCard, private options?: IntersectionObserverInit) {}
+      observe() {
+        if (this.options?.rootMargin === "0px") observeCard = this.callback;
+        else this.callback([{ isIntersecting: true }]);
+      }
+      disconnect() {}
+    });
+    installSuccessfulCoordinator();
+    const url = storageUrl(fileName);
+    setCallableImplementation("finalizeActivityMapThumbnailUpload", () => ({ data: { mapImageUrl: url } }));
+    try {
+      const props = { ...signedInFeedProps, shape, mapImageUrl };
+      const view = renderWithProviders(<PublicActivityRouteThumbnail {...props} />,
+        { authenticated: true, user: { uid: "viewer-789" } });
+      expect(mapSubscription).not.toHaveBeenCalled();
+      expect(view.queryByTestId("route-map")).not.toBeInTheDocument();
+      expect(thumbnailInvocations()).toEqual([]);
+
+      act(() => observeCard([{ isIntersecting: true }]));
+      const liveRoute = await view.findByTestId("route-map");
+      expect(liveRoute).toHaveAttribute("data-polyline", props.polyline);
+      expect(routeMapControl.previewOnly).toBe(false);
+      expect(mapSubscription).not.toHaveBeenCalled();
+
+      await waitFor(() => expect(thumbnailInvocations().map(({ name, data }) => [name, data])).toEqual([
+        ["prepareActivityMapThumbnailUpload", expect.objectContaining({ expectedFileName: fileName, expectedHeadRevision: 3 })],
+        ["finalizeActivityMapThumbnailUpload", expect.objectContaining({ expectedFileName: fileName, expectedHeadRevision: 3 })],
+      ]));
+      const image = await waitFor(() => {
+        const result = view.container.querySelector(`img[src="${url}"]`);
+        expect(result).toBeInTheDocument();
+        return result!;
+      });
+      expect(view.getByTestId("route-map")).toBe(liveRoute);
+      fireEvent.load(image);
+      await waitFor(() => expect(image).toHaveStyle({ opacity: "1" }));
+      expect(view.queryByTestId("route-map")).not.toBeInTheDocument();
+
+      act(() => observeCard([{ isIntersecting: false }]));
+      act(() => observeCard([{ isIntersecting: true }]));
+      await waitFor(() => expect(view.container.querySelector(`img[src="${url}"]`)).toBeInTheDocument());
+      expect(thumbnailInvocations()).toHaveLength(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    { contentRevision: undefined, contentSelectedRevision: undefined },
+    { contentRevision: 1, contentSelectedRevision: 2 },
+  ])("renders the feed route on map tiles without publishing when the revisions are missing or invalid (%j)", async (revisions) => {
+    const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} {...revisions} />,
+      { authenticated: false });
+    const route = await view.findByTestId("route-map");
+    expect(route).toHaveAttribute("data-polyline", feedProps.polyline);
+    expect(routeMapControl.previewOnly).toBe(false);
+    expect(mapSubscription).not.toHaveBeenCalled();
+    expect(thumbnailInvocations()).toEqual([]);
+  });
+
+  it("publishes only the missing multipart shape from the mobile feed", async () => {
+    installSuccessfulCoordinator();
+    const activity = {
+      ...createMockActivity({ id: baseProps.activityId, userId: baseProps.userId, thumbnailTrack: "",
+        visibility: "everyone", contentRevision: 3, contentSelectedRevision: 1,
+        segmentEffortCount: 0, photoCount: 0, mapImageUrl: storageUrl(multipartWideFileName) }),
+      encodedPolylineParts: multipartPolylines,
+      feedMapPreviewApproval: { uid: null },
+    };
+    const view = renderWithProviders(<MobileRouteThumbnail activity={activity} content={null} />, { authenticated: false });
+    await waitFor(() => expect(thumbnailInvocations()).toHaveLength(2));
+    for (const { data } of thumbnailInvocations()) expect(data).toMatchObject({
+      expectedFileName: multipartSquareFileName, expectedHeadRevision: 3, variant: "square",
+    });
+    expect(routeMapControl.parts).toEqual(multipartPoints);
+    expect(view.container.querySelector(`img[src="${storageUrl(multipartWideFileName)}"]`)).toBeInTheDocument();
+    expect(liveEnabled()).toBe(false);
+  });
+
+  it.each([
+    { contentRevision: 3, contentSelectedRevision: 1 },
+    { contentRevision: undefined, contentSelectedRevision: undefined },
+  ])("reuses the stored multipart variant after the server omits geometry (%j)", async revisions => {
+    const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} {...revisions} polyline=""
+      mapImageUrl={storageUrl(multipartWideFileName)} squareImageUrl={storageUrl(multipartSquareFileName)}
+      shape="square" publishBothShapes />, { authenticated: false });
+    await waitFor(() => expect(view.container.querySelector(`img[src="${storageUrl(multipartSquareFileName)}"]`)).toBeInTheDocument());
+    expect(view.queryByTestId("route-map")).not.toBeInTheDocument();
     expect(liveEnabled()).toBe(false);
     expect(thumbnailInvocations()).toEqual([]);
   });
@@ -903,9 +1100,9 @@ describe("ActivityRouteThumbnail server-approved home feed preview", () => {
     expect(view.queryByTestId("route-map")).not.toBeInTheDocument();
   });
 
-  it("uses live verification for data without a home-feed approval or a known protected route", async () => {
+  it("requires live verification without home-feed approval", async () => {
     const url = storageUrl(wideFileName);
-    const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} mapPrivacyEnabled mapImageUrl={url} />, { authenticated: false });
+    const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} feedPreviewApproval={undefined} mapImageUrl={url} />, { authenticated: false });
     await waitFor(() => expect(liveEnabled()).toBe(true));
     expect(view.container.querySelector("img")).not.toBeInTheDocument();
     expect(view.queryByTestId("route-map")).not.toBeInTheDocument();

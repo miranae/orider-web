@@ -1,3 +1,5 @@
+import { activityVisibilityKeys, isActivityVisibility } from "../utils/activityVisibility";
+import ActivityVisibilityBadge from "../components/activity/ActivityVisibilityBadge";
 import { capDecimals } from "../utils/numberDisplay";
 import { resolveProfilePhotoUrl } from "@shared/profileAvatar";
 import { useActivityPhotoLocation } from "../hooks/useActivityPhotoLocation";
@@ -9,13 +11,12 @@ import { ActivityReanalysisControl } from "../features/activity/detail/ActivityR
 import type { JourneyOutcome } from "../services/journeyMeasurement";
 import { useJourneyReadiness, ownerAnalysisOutcome } from "../hooks/useJourneyReadiness";
 import { activityIndependentRoute } from "../features/activity/detail/activityIndependentRoute";
-import { isPublicActivityAccessError, type PublicActivityDetail } from "../services/publicActivityDetail";
+import { createPublicActivityClient, isPublicActivityAccessError, type PublicActivityDetail } from "../services/publicActivityDetail";
 import ActivityDetailLoading from "../features/activity/detail/ActivityDetailLoading";
 import { useAuthorizedActivityComments } from "../features/activity/detail/useAuthorizedActivityComments";
 import { ActivityPublicAccess, type ActivityPublicAccessState } from "../features/activity/detail/ActivityPublicAccess";
 import type { PublicActivitySessionOptions } from "../hooks/usePublicActivitySession";
-import { createActivityMapPrivacyClient } from "../services/activityMapPrivacy";
-import { ActivityMapPrivacyPanel, ActivityMapPrivacyTrigger, useActivityMapPrivacy } from "../components/activity/ActivityMapPrivacyControl";
+import ActivityMapThumbnailReplaceControl from "../components/activity/ActivityMapThumbnailReplaceControl";
 import { loadActivityDiscovery } from "../services/activityDiscovery";
 import RouteInventoryReturn from "../features/activity/detail/RouteInventoryReturn";
 import { announceActivityContentChange } from "../services/activityContentChanged";
@@ -579,21 +580,19 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   };
 
   const handleVisibilityChange = async (visibility: Visibility) => {
-    if (!activity || !user || !isActivityOwner || activity.visibility === visibility) return;
-    const previous = activity.visibility;
+    if (!activity || !user || !isActivityOwner || !isActivityVisibility(visibility) || activity.visibility === visibility) return;
     setActivity({ ...activity, visibility });
     try {
       await updateDoc(doc(firestore, "activities", activity.id), { visibility });
       announceActivityContentChange(activity.id);
-      showToast(t("page.visibilityToast"));
+      showToast(tCommon("activityVisibility.applied", { name: tCommon(activityVisibilityKeys(visibility).name) }));
     } catch (err) {
-      setActivity({ ...activity, visibility: previous });
-      showToast(t("page.visibilityFailed"), "error");
+      setActivity(current => current?.id === activity.id && current.visibility === visibility ? { ...current, visibility: activity.visibility } : current);
+      showToast(tCommon("activityVisibility.restored"), "error");
       logClientError("ActivityPage.visibility", err, { activityId: activity.id, visibility });
     }
   };
 
-  // Load uploaded photos from activity_photos/{activityId} (exclude soft-deleted)
   useEffect(() => {
     if (!activityId || publicAccess) return;
     let active = true;
@@ -870,7 +869,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   // 편집 상태는 페이지에 둔다: ActivityOverviewSocial 은 sourceRevision 으로 다시 마운트되므로 그 안에 두면 초안이 사라진다.
   const memoEditor = useNativeMemoEditor({ activityId: activity?.id ?? activityId ?? "", currentMemo: shownMemo, currentMemoAuthored: !shownMemoGenerated,
     onSaved: memo => { if (activity) setNativeMemoOverride({ activityId: activity.id, memo }); } });
-  const mapPrivacy = useActivityMapPrivacy(activity?.id ?? activityId ?? ""); // 연필(지도 왼쪽 아래)·패널(지도 아래)이 함께 쓰는 상태
 
   const hasStreams = sampledData.length > 0;
   const runDetail = useRunActivityDetail(activity, profile, serverMetrics.metrics, publicAccess ? null : user?.uid, activityId, user?.isAnonymous === true);
@@ -1233,6 +1231,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
                   <span style={{ color: 'var(--ink-3)' }}>· {tCommon("sport.indoor")}</span>
                 )}
               </span>
+              <ActivityVisibilityBadge value={activity.visibility} />
               {hasAnalysisRoute && (
                 <span className="text-[length:var(--fs-xs)] px-1.5 py-0.5 rounded-[var(--r-sm)] font-medium" style={{ background: 'color-mix(in srgb, var(--lime) 15%, transparent)', color: 'var(--lime)' }}>GPS</span>
               )}
@@ -1312,16 +1311,11 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
               resolvePublicMap={async () => {
                 const viewer = user;
                 if (photoServices.auth.currentUser !== viewer) throw new Error("account_changed");
-                if (publicAccess) {
-                  const fresh = await publicAccess.session.client.load(activity.id);
-                  const map = fresh.activity.visibility === "everyone" ? fresh.mapPreview : null;
-                  return { encodedPolyline: map?.encodedPolylineParts ? null : map?.encodedPolyline ?? null, imageUrl: map?.encodedPolylineParts ? null : map?.imageUrl ?? null, revision: JSON.stringify([fresh.activity.activityRevision, map]) };
-                }
-                const detail = await createActivityMapPrivacyClient(photoServices).load(activity.id);
-                if (photoServices.auth.currentUser !== viewer) throw new Error("account_changed");
-                const map = detail.visibility === "everyone" ? detail.mapPreview : null;
-                return { encodedPolyline: map && "encodedPolylineParts" in map ? null : map?.encodedPolyline ?? null, imageUrl: map && "encodedPolylineParts" in map ? null : map?.imageUrl ?? null,
-                  revision: JSON.stringify([detail.activityId, detail.revision, detail.visibility, map]) };
+                const client = publicAccess?.session.client ?? createPublicActivityClient(photoServices);
+                const fresh = await client.load(activity.id);
+                const map = fresh.activity.visibility === "everyone" ? fresh.mapPreview : null;
+                return { encodedPolyline: map?.encodedPolyline ?? null, imageUrl: map?.imageUrl ?? null,
+                  revision: JSON.stringify([fresh.activity.activityRevision, fresh.activity.visibility, map]) };
               }}
               onFeedback={showToast}
             />
@@ -1429,10 +1423,11 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
           && !(streams || loadingStreams || streamsError || streamsSignInRequired) ? requestStreams : undefined}
         flyToPosition={flyToPosition}
         t={t}
-        mapOverlay={isActivityOwner && activeTab === "overview" ? placement => <ActivityMapPrivacyTrigger control={mapPrivacy} className={placement === "overlay" ? "ds-map-resize ds-map-resize--bottom-left" : undefined} /> : undefined}
-        mapPanel={isActivityOwner && activeTab === "overview" ? <ActivityMapPrivacyPanel control={mapPrivacy}
-          thumbnail={activity.thumbnailTrack ? { polyline: activity.thumbnailTrack, segmentEffortCount: activity.segmentEffortCount, contentRevision: activity.contentRevision, contentSelectedRevision: activity.contentSelectedRevision } : undefined} /> : undefined}
       />}
+      {isActivityOwner && activeTab === "overview" && activity.thumbnailTrack && activity.mapImageUrl && <Card>
+        <ActivityMapThumbnailReplaceControl key={moderationScope} activityId={activity.id} polyline={activity.thumbnailTrack}
+          segmentEffortCount={activity.segmentEffortCount} contentRevision={activity.contentRevision} contentSelectedRevision={activity.contentSelectedRevision} />
+      </Card>}
       </div>
 
       {activeTab === "analysis" && <div className="activity-detail-chart-workspace" aria-label={t("detail.chartsTitle")}>

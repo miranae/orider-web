@@ -1,4 +1,29 @@
 {
+  "activityVisibility": {
+    "options": {
+      "everyone": {
+        "name": "公開給所有人",
+        "description": "任何人都可以查看"
+      },
+      "followers": {
+        "name": "僅限追蹤者",
+        "description": "追蹤你的人可以查看"
+      },
+      "friends": {
+        "name": "僅限好友",
+        "description": "只有互為好友的人可以查看"
+      },
+      "private": {
+        "name": "不公開",
+        "description": "只有你可以查看"
+      }
+    },
+    "unknown": "未知",
+    "title": "公開範圍",
+    "applied": "公開範圍：{{name}}",
+    "restored": "無法變更，已還原先前的設定",
+    "defaultValue": "新活動的預設值：{{name}}"
+  },
   "surfaceStatus": {
     "loadingAnalysis": "正在載入分析",
     "loadingProfile": "正在載入個人資料",
@@ -454,6 +479,22 @@
     "like": {
       "title": "{{count}} 個讚",
       "aria": "{{count}} 個讚：{{names}}"
+    }
+  },
+  "embeddedFailure": {
+    "network": "請檢查網路連線",
+    "timeout": "回應時間過長，請再試一次",
+    "denied": "你沒有權限查看此內容",
+    "not_found": "找不到此內容，可能已遭刪除",
+    "title": "無法載入{{surface}}畫面",
+    "surface": {
+      "clubs": "俱樂部",
+      "explore": "探索",
+      "club-detail": "俱樂部",
+      "course-detail": "路線",
+      "segment-detail": "路段",
+      "event-detail": "活動",
+      "activity-analysis": "分析"
     }
   },
   "embeddedStatus": {

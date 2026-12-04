@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, symlink
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { IsolationError, reviewProviderBatches, claudeJsonSchema, parseReview, reviewBinding, reviewWithFallback, runChild, validateSelfReview } from "./merge-review.mjs";
+import { IsolationError, reviewProviderBatches, claudeJsonSchema, claudeModelArgs, reviewerOrder, parseReview, reviewBinding, reviewWithFallback, runChild, validateSelfReview } from "./merge-review.mjs";
 
 function fixture(t) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "merge-review-")));
@@ -45,6 +45,23 @@ test("Codex unavailable uses Claude structured output; Claude nonzero BLOCK is t
     ] });
     assert.equal(actual.provider, "claude"); assert.equal(actual.state, verdict);
   }
+});
+
+test("switching reviewers logs the failed provider, reason and failed batches; success logs nothing", async t => {
+  const f = fixture(t), logs = [];
+  const log = message => logs.push(message);
+  const actual = await reviewWithFallback({ ...f, log, providers: [
+    { name: "claude", run: async () => ({ code: 1, reason: "batch_unavailable", stdout: "", batches: [{ index: 1, state: "PASS" }, { index: 2, state: "unavailable", reason: "timeout" }, { index: 3, state: "skipped", reason: "earlier_block" }] }) },
+    { name: "codex", run: async () => result("PASS") },
+  ] });
+  assert.equal(actual.provider, "codex");
+  assert.deepEqual(logs, ["리뷰어 전환: claude → codex (claude 실패(batch_unavailable) — 배치 2/3 timeout, 3/3 skipped)"]);
+  const quiet = fixture(t), none = [];
+  await reviewWithFallback({ ...quiet, log: message => none.push(message), providers: [{ name: "claude", run: async () => result("PASS") }] });
+  assert.deepEqual(none, []);
+  const both = fixture(t), all = [];
+  await reviewWithFallback({ ...both, log: message => all.push(message), providers: ["claude", "codex"].map(name => ({ name, run: async () => unavailable() })) });
+  assert.deepEqual(all, ["리뷰어 전환: claude → codex (claude 실패(auth_unavailable))", "리뷰어 모두 실패: 마지막 codex 실패(auth_unavailable)"]);
 });
 
 test("a concurrent late PASS cannot overwrite an earlier same-input BLOCK", async t => {
@@ -222,4 +239,33 @@ test("successful review retains the exact versioned input for later audits", asy
   const actual = await reviewWithFallback({ ...f, providers: [{ name: "codex", run: async () => result("PASS") }] });
   assert.equal(actual.state, "PASS");
   assert.equal(readFileSync(join(f.evidenceDir, `input-${f.binding.inputSha256}.txt`), "utf8"), f.input);
+});
+
+test("MERGE_PR_REVIEWER picks the first reviewer, keeps the other as fallback, and rejects unknown values", () => {
+  for (const env of [{}, { MERGE_PR_REVIEWER: "" }, { MERGE_PR_REVIEWER: "auto" }, { MERGE_PR_REVIEWER: "codex" }]) assert.deepEqual(reviewerOrder(env), ["codex", "claude"]);
+  assert.deepEqual(reviewerOrder({ MERGE_PR_REVIEWER: "claude" }), ["claude", "codex"]);
+  assert.throws(() => reviewerOrder({ MERGE_PR_REVIEWER: "gemini" }), IsolationError);
+});
+
+test("MERGE_PR_CLAUDE_MODEL becomes a --model argument; a value that is not a model name makes Claude unavailable", () => {
+  assert.deepEqual(claudeModelArgs({}), []);
+  assert.deepEqual(claudeModelArgs({ MERGE_PR_CLAUDE_MODEL: "" }), []);
+  assert.deepEqual(claudeModelArgs({ MERGE_PR_CLAUDE_MODEL: "claude-fable-5-2" }), ["--model", "claude-fable-5-2"]);
+  for (const value of ["--tools x", "a b", "$(id)", "모델"]) assert.equal(claudeModelArgs({ MERGE_PR_CLAUDE_MODEL: value }), null);
+});
+
+test("Claude-first order: Claude PASS ends review without calling Codex, and self review resumes even if the order changes", async t => {
+  const first = fixture(t); let codexCalls = 0;
+  const passed = await reviewWithFallback({ ...first, providers: [
+    { name: "claude", run: async () => ({ code: 0, stdout: JSON.stringify({ structured_output: { verdict: "PASS", findings: "결함 없음" } }) }) },
+    { name: "codex", run: async () => { codexCalls++; return result("PASS"); } }] });
+  assert.equal(passed.provider, "claude"); assert.equal(passed.state, "PASS"); assert.equal(codexCalls, 0);
+
+  const f = fixture(t); let calls = 0;
+  const ordered = names => names.map(name => ({ name, run: async () => { calls++; return unavailable(); } }));
+  const pending = await reviewWithFallback({ ...f, providers: ordered(["claude", "codex"]) });
+  assert.equal(pending.state, "needs-self-review"); assert.equal(calls, 2);
+  writeFileSync(pending.template, JSON.stringify(report(f.binding)));
+  const actual = await reviewWithFallback({ ...f, providers: ordered(["codex", "claude"]), selfReviewFile: pending.template });
+  assert.equal(actual.provider, "self"); assert.equal(actual.state, "PASS"); assert.equal(calls, 2);
 });

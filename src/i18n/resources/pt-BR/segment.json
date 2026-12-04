@@ -105,6 +105,7 @@
   "empty.noSegments": "Nenhum segmento ainda. Copie atividades para criar segmentos automaticamente.",
   "empty.noSegmentsInArea": "Nenhum segmento nesta área. Tente mover o mapa.",
   "empty.noRecords": "Nenhum registro ainda",
+  "empty.noEffortsYet": "Ainda não há esforços",
   "empty.noMyRecord": "Nenhum registro ainda",
   "empty.loginRequired": "Entre para ver seus registros",
   "empty.noActivity": "Selecione uma atividade para criar um segmento.",

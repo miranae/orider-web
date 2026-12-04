@@ -433,7 +433,7 @@ describe("PaneAccount nickname save", () => {
   it("does not read existing activity counts on mount or when changing defaults", async () => {
     render(<MemoryRouter><PaneAccount /></MemoryRouter>);
     expect(mocks.callable).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: /privacy.visOptEveryone/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "activityVisibility.options.everyone.name" }));
     await waitFor(() => expect(mocks.callable).toHaveBeenCalledWith("updateDefaultVisibility", { visibility: "everyone" }));
     expect(mocks.callable).not.toHaveBeenCalledWith("applyVisibilityToExistingActivities", expect.anything());
   });
@@ -442,16 +442,16 @@ describe("PaneAccount nickname save", () => {
     render(<MemoryRouter><PaneAccount /></MemoryRouter>);
     fireEvent.click(screen.getByTestId("S1-2-1b"));
     await waitFor(() => expect(mocks.showToast).toHaveBeenCalledWith("privacy.existingFailed"));
-    expect(screen.getByRole("button", { name: /privacy.visOptEveryone/ })).not.toBeDisabled();
+    expect(screen.getByRole("radio", { name: "activityVisibility.options.everyone.name" })).not.toBeDisabled();
   });
   it("changes only new-activity defaults and never calls bulk execution", async () => {
     render(<MemoryRouter><PaneAccount /></MemoryRouter>);
-    const everyone = screen.getByRole("button", { name: /privacy.visOptEveryone/ });
+    const everyone = screen.getByRole("radio", { name: "activityVisibility.options.everyone.name" });
     await waitFor(() => expect(everyone).not.toBeDisabled());
     fireEvent.click(everyone);
     await waitFor(() => expect(mocks.callable).toHaveBeenCalledWith("updateDefaultVisibility", { visibility: "everyone" }));
     expect(mocks.callable).not.toHaveBeenCalledWith("applyVisibilityToExistingActivities", { visibility: "everyone" });
-    expect(mocks.showToast).toHaveBeenCalledWith("privacy.visibilityChanged");
+    expect(mocks.showToast).toHaveBeenCalledWith("activityVisibility.applied");
   });
   it("refreshes the count and requires confirmation before a separate existing-activity write", async () => {
     render(<MemoryRouter><PaneAccount /></MemoryRouter>);
@@ -474,10 +474,10 @@ describe("PaneAccount nickname save", () => {
   it("rejects an unsupported default-scope response and locks further default changes", async () => {
     mocks.callable.mockImplementation(async name => ({ data: name === "applyVisibilityToExistingActivities" ? { count: 2 } : { updated: 2 } }));
     render(<MemoryRouter><PaneAccount /></MemoryRouter>);
-    const everyone = screen.getByRole("button", { name: /privacy.visOptEveryone/ });
+    const everyone = screen.getByRole("radio", { name: "activityVisibility.options.everyone.name" });
     await waitFor(() => expect(everyone).not.toBeDisabled()); fireEvent.click(everyone);
     await waitFor(() => expect(mocks.showToast).toHaveBeenCalledWith("privacy.changeFailed"));
-    expect(everyone).toBeDisabled(); expect(mocks.showToast).not.toHaveBeenCalledWith("privacy.visibilityChanged");
+    expect(everyone).toBeDisabled(); expect(mocks.showToast).not.toHaveBeenCalledWith("activityVisibility.applied");
   });
 
   it("사진 변경은 아바타 모서리 배지 하나, 삭제는 아바타를 가리지 않게 옆에 두고, 코드 복사는 친구 코드 옆 아이콘이며 따로 떨어진 버튼 줄은 없다", async () => {

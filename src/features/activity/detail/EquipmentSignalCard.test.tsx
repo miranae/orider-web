@@ -301,7 +301,8 @@ describe("EquipmentSignalCard named SDK lifecycle", () => {
   });
 
   it("contains synchronous subscription errors and logs with the named SDK", async () => {
-    const services = named("owner");
+    // 토큰 읽기가 없는 services 는 SDK callable 로 백업한다. 직접 전송 경로는 errorLogger.test 가 검증한다.
+    const services = { ...named("owner"), getAppCheckToken: undefined } as unknown as FirebaseServices;
     vi.mocked(onSnapshot).mockImplementationOnce(() => { throw new Error("unavailable"); });
     render(<><p>Stored analysis remains</p>{tree(services)}</>);
     expect(screen.getByText("Stored analysis remains")).toBeInTheDocument();

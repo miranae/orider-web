@@ -778,8 +778,7 @@
     "management": {
       "visibilityHint": "変更はすぐに反映されます。",
       "title": "アクティビティを管理",
-      "edit": "アクティビティの詳細を編集",
-      "visibility": "公開範囲"
+      "edit": "アクティビティの詳細を編集"
     },
     "summarySensorSignInDesc": "これらの値はアクティビティ記録に保存されています。",
     "analysisSignInTitle": "詳細な分析を見るにはログインしてください",
@@ -805,14 +804,6 @@
       "normalizedPower": "ノーマライズドパワー",
       "vo2max": "現在の推定VO₂max",
       "routeHidden": "このアクティビティの公開範囲を守るため、ルートは非表示になっています。"
-    },
-    "visibilityToast": "公開範囲を更新しました。",
-    "visibilityFailed": "公開範囲を更新できませんでした。以前の設定に戻しました。",
-    "visibility": {
-      "everyone": "公開",
-      "friends": "フレンド",
-      "followers": "フォロワー",
-      "private": "非公開"
     },
     "indoorRun": "室内ラン",
     "indoorRide": "室内ライド",
@@ -1443,10 +1434,6 @@
     "fileFormatNote": "FIT · GPX · TCX 最大10 MB / ZIP 最大100 MB",
     "nameSection": "アクティビティ名",
     "namePlaceholder": "アップロードしたアクティビティ",
-    "visibilitySection": "公開範囲",
-    "visibilityEveryone": "全員",
-    "visibilityFriends": "フレンド",
-    "visibilityPrivate": "非公開",
     "submit": "アップロード",
     "submitBatch": "ファイルをアップロードしています…",
     "submitSingle": "ファイルをアップロードしています…",
@@ -1466,8 +1453,7 @@
     "viewCoach": "コーチで見る →",
     "close": "閉じる",
     "removeFile": "選択したファイルを削除",
-    "chooseFile": "ファイルを選択",
-    "visibilityFollowers": "フォロワー"
+    "chooseFile": "ファイルを選択"
   },
   "edit": {
     "eyebrow": "アクティビティを編集",
@@ -1498,14 +1484,6 @@
     "timePlaceholder": "開始時刻",
     "sectionWorkoutType": "ワークアウトの種類",
     "workoutTypeAria": "ワークアウトの種類",
-    "sectionVisibility": "公開範囲",
-    "visibilityAria": "公開範囲",
-    "visEveryone": "公開",
-    "visEveryoneDesc": "全員に表示されます",
-    "visFriends": "友達のみ",
-    "visFriendsDesc": "友達に表示されます",
-    "visPrivate": "非公開",
-    "visPrivateDesc": "自分だけが見られます",
     "sectionDetails": "詳細",
     "isRaceLabel": "レース・大会",
     "rpeLabel": "主観的運動強度（RPE 1〜10）",
@@ -2955,32 +2933,9 @@
     "done": "新しいサムネイルに置き換えました。",
     "failed": "作成し直せませんでした。しばらくしてからもう一度お試しください。"
   },
-  "mapPrivacy": {
-    "title": "公開地図のプライバシー",
-    "current": "保存された設定：開始地点の半径 {{startMeters}}m · 終了地点の半径 {{endMeters}}m",
-    "explanation": "開始地点と終了地点の周囲0〜5,000mを非表示にします（再訪問した場合も含む）。公開地図には最も長い安全な区間のみが表示されます。元の分析はそのまま保持されます。",
-    "start": "開始地点の保護半径（m）",
-    "end": "終了地点の保護半径（m）",
-    "unsaved": "未保存のプレビュー — まだ公開地図には反映されていません。",
-    "published": "現在の公開範囲設定での地図",
-    "no_gps": "ルートのGPSがないため、安全な区間を計算できません。保護半径を保存すると、公開地図全体が非表示になります。",
-    "hidden": "保護エリアの外に残る区間がありません。公開地図は非表示です。",
-    "changed_source": "元のルートが変更されました。もう一度プレビューして保存するまで、公開地図は非表示になります。",
-    "preview": "変更をプレビュー",
-    "save": "この設定を保存",
-    "limit": "すでにダウンロード・共有された画像は取り消せません。写真から場所がわかる場合があります。",
-    "failed": "設定を確認できませんでした。再読み込みしてもう一度お試しください。",
-    "conflict": "設定またはルートが別の場所で変更されました。最新の状態を再読み込みしてください。",
-    "saved": "公開地図のプライバシー設定を保存しました。",
-    "visibility": {
-      "everyone": "この公開アクティビティに表示される地図",
-      "friends": "フレンドに共有される地図",
-      "followers": "フォロワーに表示される地図",
-      "private": "非公開アクティビティ — ほかの人には表示されません。"
-    },
+  "mapPreview": {
     "liveFailed": "現在の公開地図を確認できませんでした。この画面に戻ると再試行します。",
-    "liveUnavailable": "現在確認済みの公開ルートはありません。",
-    "revocationPending": "以前の地図画像へのアクセス削除が完了していません。公開地図は非表示です。もう一度プレビューして保存してください。"
+    "liveUnavailable": "現在確認済みの公開ルートはありません。"
   },
   "embeddedProfile": {
     "back": "戻る",

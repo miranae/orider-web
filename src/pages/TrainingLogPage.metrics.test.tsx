@@ -1,8 +1,9 @@
 import { useLayoutEffect } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, useNavigate, useLocation } from "react-router-dom";
+import { MemoryRouter, useNavigate, useLocation, useNavigationType } from "react-router-dom";
 import { getDocs, onSnapshot, where } from "firebase/firestore";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EmbeddedNavigationContext } from "../embedded/EmbeddedNavigationContext";
 import TrainingLogPage, {LogDayCell} from "./TrainingLogPage";
 import * as planOverlay from "../features/training/plan/usePlanRecordOverlay";
 import type {Activity} from "@shared/types";
@@ -62,6 +63,18 @@ describe("운동 기록의 부분 요약", () => {
     expect(within(screen.getByTestId("P1-H")).getByRole("heading", { level: 1 })).toHaveTextContent("기록");
     expect(screen.getByRole("link", { name: "계획" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "기록" })).toBeInTheDocument();
+  });
+  it("앱 내 프로필 「운동일지」 탭(recordsOnly)은 제목·계획 하위 탭·계획 안내 없이 기록만 보이고 계획을 읽지 않는다 (#2076)", async () => {
+    state.mobile = true;
+    const overlay = vi.spyOn(planOverlay, "usePlanRecordOverlay");
+    render(<MemoryRouter initialEntries={["/?sport=run"]}><TrainingLogPage recordsOnly /></MemoryRouter>);
+    expect(await screen.findByRole("tab", { name: "목록" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+    expect(screen.queryByRole("link", { name: "계획" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "기록" })).toBeNull();
+    expect(screen.queryByText(/활성 계획/)).toBeNull();
+    expect(within(screen.getByTestId("P1-H")).getByRole("button", { name: /러닝/ })).toHaveAttribute("aria-pressed", "true");
+    expect(overlay.mock.calls.every(([uid]) => uid === undefined)).toBe(true);
   });
   it("desktop calendar honors sport queries and subsequent navigation", async () => {
     const docs = [
@@ -318,7 +331,8 @@ it("does not normalize an impossible day deep link into another calendar month",
 function HistoryProbe() {
   const navigate = useNavigate();
   const location = useLocation();
-  return <><output data-testid="record-url">{location.pathname}{location.search}</output><button onClick={() => navigate(-1)}>History back</button><button onClick={() => navigate(1)}>History forward</button></>;
+  const action = useNavigationType();
+  return <><output data-testid="record-history-action">{action}</output><output data-testid="record-url">{location.pathname}{location.search}</output><button onClick={() => navigate(-1)}>History back</button><button onClick={() => navigate(1)}>History forward</button></>;
 }
 it.each([false, true])("preserves a selected day through month navigation, history and reload mobile=%s", async mobile => {
   state.mobile = mobile;
@@ -453,4 +467,15 @@ describe("경고 문구를 누르면 해결 화면으로", () => {
     const partial = await screen.findAllByRole("link", { name: /부하 미확인 \d+건/ });
     partial.forEach(link => expect(link).toHaveAttribute("href", expect.stringContaining("/settings/training?sport=bike&focus=ftp")));
   });
+});
+
+it("TC-1-11: changing the records month replaces the embedded calendar entry", async () => {
+  state.mobile = true;
+  vi.mocked(getDocs).mockReset().mockResolvedValue({ docs: [], empty: true } as never);
+  render(<MemoryRouter initialEntries={["/ko/embed/fitness?page=records&sport=run&view=calendar&date=2026-09-17"]}>
+    <EmbeddedNavigationContext.Provider value={() => {}}><HistoryProbe /><TrainingLogPage /></EmbeddedNavigationContext.Provider>
+  </MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: /이전 달/ }));
+  expect(screen.getByTestId("record-url")).toHaveTextContent("date=2026-08-01");
+  expect(screen.getByTestId("record-history-action")).toHaveTextContent("REPLACE");
 });

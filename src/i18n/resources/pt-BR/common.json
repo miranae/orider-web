@@ -1,4 +1,29 @@
 {
+  "activityVisibility": {
+    "options": {
+      "everyone": {
+        "name": "Público",
+        "description": "Qualquer pessoa pode ver"
+      },
+      "followers": {
+        "name": "Somente seguidores",
+        "description": "Quem segue você pode ver"
+      },
+      "friends": {
+        "name": "Somente amigos",
+        "description": "Apenas seus amigos podem ver"
+      },
+      "private": {
+        "name": "Privado",
+        "description": "Só você pode ver"
+      }
+    },
+    "unknown": "Desconhecido",
+    "title": "Visibilidade",
+    "applied": "Visibilidade: {{name}}",
+    "restored": "Não foi possível alterar. A configuração anterior foi restaurada",
+    "defaultValue": "Padrão para novas atividades: {{name}}"
+  },
   "surfaceStatus": {
     "loadingAnalysis": "Carregando análise",
     "loadingProfile": "Carregando perfil",
@@ -454,6 +479,22 @@
     "like": {
       "title": "{{count}} curtidas",
       "aria": "{{count}} curtidas: {{names}}"
+    }
+  },
+  "embeddedFailure": {
+    "network": "Verifique sua conexão com a internet",
+    "timeout": "A resposta está demorando. Tente novamente",
+    "denied": "Você não tem permissão para ver este conteúdo",
+    "not_found": "Não encontrado. Pode ter sido excluído",
+    "title": "Não foi possível carregar {{surface}}",
+    "surface": {
+      "clubs": "Clubes",
+      "explore": "Explorar",
+      "club-detail": "Clube",
+      "course-detail": "Percurso",
+      "segment-detail": "Segmento",
+      "event-detail": "Evento",
+      "activity-analysis": "Análise"
     }
   },
   "embeddedStatus": {

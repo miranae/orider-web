@@ -19,7 +19,7 @@ import { signInCancelledError } from "../../utils/signInCancelled";
 vi.mock("../../services/analytics", () => ({ track: vi.fn() }));
 vi.mock("../../services/publicActivityMaps", () => ({ loadPublicActivityMap: vi.fn() }));
 beforeEach(() => {
-  vi.mocked(loadPublicActivityMap).mockImplementation(async (_services, activityId) => ({ activityId, revision: "current", privacyEnabled: false,
+  vi.mocked(loadPublicActivityMap).mockImplementation(async (_services, activityId) => ({ activityId, revision: "current",
     contentRevision: null, contentSelectedRevision: null,
     mapPreview: { encodedPolyline: createMockActivity().thumbnailTrack!, imageUrl: "https://storage.googleapis.com/legacy/map.webp" } }));
 });
@@ -727,14 +727,15 @@ describe("MobileFeedPage", () => {
     expect(loadPublicActivityMap).not.toHaveBeenCalled();
   });
 
-  it("keeps the current canonical Firebase thumbnail on mobile", async () => {
+  it("uses the current canonical Firebase thumbnail on mobile when both shapes already exist", async () => {
     const activity = createMockActivity({ id: "current-thumbnail" });
     const fileName = await getCanonicalMapThumbnailFileName(activity.id, activity.thumbnailTrack!);
     const objectPath = encodeURIComponent(`map_thumbnails/${activity.userId}/${fileName}`);
     const mapImageUrl = `https://firebasestorage.googleapis.com/v0/b/test/o/${objectPath}?alt=media`;
+    const squareImageUrl = mapImageUrl.replace(".route-v2-", ".route-v2-sq-");
     expect(isCanonicalMapThumbnailUrl(mapImageUrl, activity.userId, fileName, "test")).toBe(true);
     activity.mapImageUrl = mapImageUrl;
-    vi.mocked(loadPublicActivityMap).mockResolvedValue({ activityId: activity.id, revision: "current", privacyEnabled: false, contentRevision: null, contentSelectedRevision: null, mapPreview: { encodedPolyline: activity.thumbnailTrack!, imageUrl: mapImageUrl } });
+    vi.mocked(loadPublicActivityMap).mockResolvedValue({ activityId: activity.id, revision: "current", contentRevision: null, contentSelectedRevision: null, mapPreview: { encodedPolyline: activity.thumbnailTrack!, imageUrl: mapImageUrl, squareImageUrl } });
 
     const { container } = renderWithProviders(
       <MobileFeedPage

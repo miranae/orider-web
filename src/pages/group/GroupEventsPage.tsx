@@ -1,3 +1,4 @@
+import { useEmbeddedContent } from "../../embedded/surfaceLoading";
 import FirebaseSessionBoundary from "../../contexts/FirebaseSessionBoundary";
 import { useLocalizedPath } from "../../hooks/useLocalizedNavigate";
 import { useClubMeetingsApi } from "../../features/club-preparation/useClubMeetingsApi";
@@ -211,6 +212,11 @@ function GroupEventsContent() {
     }
   };
   const visibleMeetings = loadedMeetingScope === meetingScope ? meetings : [];
+  useEmbeddedContent("club_events", {
+    loading: roleLoading || groupLoading,
+    error: roleError || groupError,
+    reason: !group && !groupError && !roleError ? "not_found" : undefined,
+  });
   if (groupLoading || roleLoading)
     return <LoadingSkeleton kind="list" count={3} />;
   if (groupError || roleError)

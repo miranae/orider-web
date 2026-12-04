@@ -1,3 +1,4 @@
+import { SurfaceLoadingContext, createSurfaceLoading } from "../surfaceLoading";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActivityAnalysisModel } from "../../hooks/useActivityAnalysisModel";
@@ -190,4 +191,47 @@ describe("analysis navigation fallbacks and content timeout", () => {
       expect(first).toHaveBeenCalledTimes(1);
     } finally { vi.useRealTimers(); }
   });
+});
+
+describe("FU.17 activity analysis signals", () => {
+  it("reports first analysis content once when the overview is painted", async () => {
+    const send = vi.fn();
+    const flow = createSurfaceLoading("activity-analysis", send, vi.fn());
+    flow.start();
+    const surface = () => <SurfaceLoadingContext.Provider value={flow}>
+      <ActivityAnalysisSurface activityId="a" retryKey={0}
+        onReady={() => flow.ready({ activityId: "a" })} onError={vi.fn()} />
+    </SurfaceLoadingContext.Provider>;
+    const view = render(surface());
+    expect(send).not.toHaveBeenCalledWith("telemetry.event", expect.anything(), expect.anything());
+    state.model.overview = { ...state.model.overview, loading: false, response: {
+      status: "available", activityId: "a", version: "activity-overview-v1", inputDigest: "d",
+      presentation: { coachSentence: "saved evidence", session: { discipline: "swim" } },
+    } };
+    view.rerender(surface());
+    expect(screen.getByText("saved evidence")).toBeVisible();
+    await waitFor(() => expect(send).toHaveBeenCalledWith("telemetry.event", expect.objectContaining({
+      milestone: "first_content", surface: "activity_analysis",
+    }), expect.any(String)));
+    expect(send.mock.calls.map(([type]) => type)).toEqual(["surface.ready", "telemetry.event"]);
+    flow.stop();
+  });
+
+  // permission-denied 와 활동 없음은 공개 접근(ActivityPublicAccess)으로 넘어가므로 여기서 오류로 보고하지 않는다.
+  it.each([["unavailable", "network"]])(
+    "reports %s as %s without a first-content signal", (code, reason) => {
+      const send = vi.fn();
+      const flow = createSurfaceLoading("activity-analysis", send, vi.fn());
+      flow.start();
+      state.model.activity = null;
+      state.model.activityLoadError = code ? Object.assign(new Error(), { code }) : null;
+      render(<SurfaceLoadingContext.Provider value={flow}>
+        <ActivityAnalysisSurface activityId="a" retryKey={0} onReady={vi.fn()} onError={vi.fn()} />
+      </SurfaceLoadingContext.Provider>);
+      expect(send.mock.calls).toEqual([["surface.error", {
+        code: "activity_load_failed", reason,
+      }, undefined]]);
+      flow.stop();
+    },
+  );
 });

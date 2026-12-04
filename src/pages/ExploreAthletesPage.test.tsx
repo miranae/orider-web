@@ -82,13 +82,13 @@ it("runs the URL query on load and derives each row's friend action", async () =
   expect(screen.getByRole("link", { name: "rider-f" })).toHaveAttribute("href", "/ko/athlete/f");
 });
 
-it("sends a request to a private profile optimistically and shows the badge instead of details", async () => {
+it("allows a friend request from an exact code match without displaying the private profile's code", async () => {
   search.mockResolvedValue({ items: [person("p", { matchedBy: "friendCode" })], nextCursor: null });
   renderPage("/ko/explore/athletes?q=CODEp", { authenticated: true, profile: { nickname: "나", photoURL: "https://example.com/me.png" } });
   await screen.findByRole("link", { name: "rider-p" });
   const item = row("rider-p");
   expect(within(item).getByTestId("E5-2-6")).toHaveTextContent("비공개 프로필");
-  expect(within(item).getByText("CODEp")).toBeInTheDocument();
+  expect(within(item).queryByText("CODEp")).not.toBeInTheDocument();
   expect(within(item).queryByTestId("E5-2-9")).not.toBeInTheDocument();
   await userEvent.click(within(item).getByRole("button", { name: "rider-p님에게 친구 요청" }));
   await waitFor(() => expect(send).toHaveBeenCalledWith(expect.objectContaining({ uid: "test-uid" }), "p", expect.anything()));
@@ -96,12 +96,12 @@ it("sends a request to a private profile optimistically and shows the badge inst
   expect(await screen.findByText("rider-p님에게 친구 요청을 보냈어요")).toBeInTheDocument();
 });
 
-it("hides a private profile's friend code unless the search matched that code (#1891)", async () => {
+it("displays friend codes for public profiles only in nickname results", async () => {
   search.mockResolvedValue({ items: [person("n"), person("q", { profilePublic: true })], nextCursor: null });
   renderPage("/ko/explore/athletes?q=rider", { authenticated: true, profile: { nickname: "나", photoURL: null } });
   await screen.findByRole("link", { name: "rider-n" });
-  expect(within(row("rider-n")).queryByTestId("E5-2-5")).not.toBeInTheDocument();
-  expect(within(row("rider-q")).getByTestId("E5-2-5")).toHaveTextContent("CODEq");
+  expect(within(row("rider-n")).queryByText("CODEn")).not.toBeInTheDocument();
+  expect(within(row("rider-q")).getByText("CODEq")).toBeInTheDocument();
 });
 
 it("lets later subscription changes override an optimistic state (cancel, then the other side requests)", async () => {

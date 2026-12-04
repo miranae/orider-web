@@ -1,3 +1,5 @@
+import type { Visibility } from "@shared/types";
+import ActivityVisibilityPicker from "../activity/ActivityVisibilityPicker";
 import { TrainingDialogPortal } from "../training/TrainingDialogPortal";
 import type { ReactNode } from "react";
 import { useRetainedTrainingDialog } from "../training/useRetainedTrainingDialog";
@@ -36,7 +38,8 @@ function ImportActivitySession({ open, onClose, user, services }: ImportActivity
   const finish = () => { const target = completion?.activityId ? `/activity/${completion.activityId}` : "/athlete/me/activities"; setCompletion(null); reset(); onClose(); navigate(target); };
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
-  const [visibility, setVisibility] = useState<"everyone" | "friends" | "followers" | "private">("everyone");
+  const defaultVisibility = services.scope === "embedded" ? "private" : "everyone";
+  const [visibility, setVisibility] = useState<Visibility>(defaultVisibility);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const lifecycle = useRef({ active: true, request: null as AbortController | null });
@@ -45,7 +48,8 @@ function ImportActivitySession({ open, onClose, user, services }: ImportActivity
   const auth = services.auth;
   const app = auth.app;
   const current = () => lifecycle.current.active && services.auth === auth && auth.app === app
-    && user !== null && !user.isAnonymous && auth.currentUser === user;
+    && user !== null && !user.isAnonymous && auth.currentUser === user
+    && (services.scope !== "embedded" || services.isSessionApproved?.(user) === true);
   useEffect(() => {
     const scope = lifecycle.current;
     scope.active = true;
@@ -148,7 +152,7 @@ function ImportActivitySession({ open, onClose, user, services }: ImportActivity
   function reset() {
     setFile(null);
     setName("");
-    setVisibility("everyone");
+    setVisibility(defaultVisibility);
   }
 
   const handleClose = () => {
@@ -218,12 +222,7 @@ function ImportActivitySession({ open, onClose, user, services }: ImportActivity
           )}
 
           <div style={{ marginBottom: 'var(--space-6)' }}>
-            <Text as="div" variant="eyebrow" style={{ marginBottom: 'var(--space-2)' }}>{t("import.visibilitySection")}</Text>
-            <div className="flex gap-2">
-              {([["everyone", t("import.visibilityEveryone")], ["friends", t("import.visibilityFriends")], ["followers", t("import.visibilityFollowers")], ["private", t("import.visibilityPrivate")]] as const).map(([v, label]) => (
-                <Button key={v} variant={visibility === v ? "secondary" : "outline"} aria-pressed={visibility === v} disabled={uploading} onClick={() => setVisibility(v)} className="flex-1">{label}</Button>
-              ))}
-            </div>
+            <ActivityVisibilityPicker value={visibility} includeFollowers onChange={setVisibility} disabled={uploading} />
           </div>
 
           <Button variant="primary" block onClick={handleSubmit} disabled={!file || !isValidExt || !user} loading={uploading}>{uploading ? (isZip ? t("import.submitBatch") : t("import.submitSingle")) : t("import.submit")}</Button>
