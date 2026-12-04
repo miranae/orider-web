@@ -33,6 +33,9 @@ export interface ActivityDiscoveryItem {
   anchorBoundCoRider?: true;
   generatedSummary?: {text:{ko:string;en:string};formatterVersion:string;inputDigest:string};
   activity: ActivityDiscoveryActivity;
+  contentRevision?: number | null;
+  contentSelectedRevision?: number | null;
+  mapPrivacyEnabled?: boolean;
   content: { status: 'ready'; memo: string | null; memoTruncated: boolean;
     photos: Array<{id:string;url:string;caption:string|null;nativePhoto?:{activityId:string;photoId:string};kind?:'video';videoUrl?:string;durationSeconds?:number}>;
     totalPhotoCount:number;totalPhotoCountExact:boolean } | {status:'pending'};

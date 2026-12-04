@@ -18,7 +18,7 @@ This file lists product decisions that a single PR can silently break. The merge
 - 서버는 비소유자 상세·스트림·피드·탐색·개요·분석 이력 응답을 활동 접근 권한으로만 거릅니다. 접근이 허용된 뷰어(공개 활동이면 비로그인 포함)에게는 분석 전체를 반환합니다. 소유자 본인 응답과 저장된 분석 원본·이력은 유지합니다. GPS 원좌표와 개인정보 처리 지도 경로선의 기존 경계는 유지합니다.
 - 웹·iOS·Android는 같은 규칙을 따릅니다. 남은 항목별 공개 설정 화면은 제거 대상입니다.
 - 폐지한 `hideHr`·`hidePower` 필드는 다시 읽거나 쓰지 않습니다.
-- **웹 홈 피드의 지도 미리보기**는 현재 뷰어의 피드 조회 시점에 서버가 승인한 응답을 같은 로그인 세션에서 사용합니다(2026-12-02 사용자 결정). 해당 피드가 갱신될 때 다음 미리보기를 반영하며, 갱신 전까지 이전 응답이 보일 수 있습니다. 저장된 썸네일은 별도 지도 조회 없이 표시합니다. 썸네일이 없는 단일 경로 카드는 화면에 들어올 때 기존 지도 검증 경로로 최신 접근 권한과 리비전을 확인한 후, 지도 보호 대상이 아니면 기존 썸네일 발행 경로로 생성합니다. 원본 GPS와 홈 피드 이외 화면의 접근 규칙을 유지합니다. 공개 설정 변경 시 게시 동기화는 후속 작업입니다.
+- **웹 홈 피드의 지도 미리보기**는 현재 뷰어의 피드 조회 시점에 서버가 승인한 응답을 같은 로그인 세션에서 사용합니다(2026-12-02 사용자 결정). **피드에 보이는 활동이면 지도도 볼 수 있으므로**, 피드 카드는 지도를 그리기 위해 접근 권한을 다시 확인하지 않습니다(2026-12-04 사용자 결정, miranae/orider-web#2106). 저장된 썸네일이 있으면 그대로, 없으면 피드가 준 경로를 지도 타일 위에 그리고, 피드가 준 리비전이 있으면 기존 썸네일 발행 경로로 생성합니다. 피드가 갱신될 때 다음 값을 반영하며, 갱신 전까지 이전 응답(공개 범위 변경 전 경로 포함)이 보일 수 있습니다 — 이는 허용된 지연입니다. 시작·끝 숨김이 켜진 활동, 피드 승인과 현재 세션이 다른 카드, 홈 피드 이외 화면은 기존 지도 검증 경로를 유지합니다. 원본 GPS 경계는 유지합니다.
 
 *Visibility selects the audience, and anyone allowed to see an activity also sees its full analysis, including personal thresholds and every value derived from them — FTP-relative values, weight-derived values (W/kg, `contextSnapshot.weightKg`), zone boundaries, pedaling, peak efforts, W' and load (policy change 2026-11-23, extended 2026-11-24); there are no per-field public-data settings and clients do not re-filter analysis fields by ownership. Owner-only actions, the owner's share-card privacy choices, owner responses, saved originals and GPS/route privacy boundaries remain intact.*
 
@@ -31,9 +31,19 @@ This file lists product decisions that a single PR can silently break. The merge
 
 *For #1725, existing-account bulk backfill, initialization and ledger repair are explicitly excluded by the user. Missing/unready canonical aggregates may return pending/failed without numbers; this readiness state is not an audience-based privacy restriction. Public reads must not start initialization.*
 
-### P2. 기본값: 프로필 공개, 활동 나만 보기
+### P2. 기본값: 프로필 공개, 활동 나만 보기, 월드 위치 공개
 프로필은 설정하지 않았으면 공개입니다. 활동은 기본 「나만 보기」입니다. 기본값을 바꾸는 변경(초기값, 미설정 해석, 폴백)은 원칙 변경입니다.
-*Profiles default to public; activities default to private ("only me").*
+
+**월드 위치는 기본 공개입니다(2026-11-29 사용자 결정).** 오라이더 월드는 실외(오프라인) 주행과 실내(온라인·가상 코스) 주행을 한 화면에서 서로 확인하는 곳입니다. 주행 중인 라이더의 실시간 위치는 기본적으로 모두에게 보입니다 — 세계 지도, 모임·이벤트 관전, 실내 동료 화면 모두입니다.
+
+- 위치 공개 범위(`users/{uid}.locationVisibility`)가 없으면 공개(`everyone`)로 해석합니다. 서버(월드·Functions·rules)·iOS·Android·웹이 같은 기본값을 씁니다. 주행 중 위치 공유 켜짐도 기본값입니다.
+- 노출을 줄이는 것은 **솔로 주행**에서 본인이 고른 범위뿐입니다. 「비공개」(`private`)는 고립된 솔로 주행을 위한 선택으로, 솔로 주행 위치를 누구에게도 보내지 않습니다. 「친구 공개」(`friends`)는 솔로 주행 위치를 친구에게만 보냅니다.
+- **비공개는 솔로 주행에서만 가능합니다.** 모임·이벤트(그룹 주행)에 참가해 주행하는 동안에는 공개 범위 설정과 관계없이 세계 지도를 포함해 모두에게 보입니다.
+- 운영자(모임·이벤트 주최자·호스트·관리자) 화면은 안전 관리를 위해 항상 참가자 전원의 위치를 봅니다.
+- 차단 관계, 팀 범위, 모임·이벤트 자격, 계정 삭제 같은 기존 권한 경계는 그대로 지킵니다.
+- 미설정을 비공개로 해석하거나, 노출을 줄이는 새 기본값·폴백·게이트를 추가하는 변경은 원칙 위반입니다.
+
+*Profiles default to public; activities default to private ("only me"). Live world location defaults to public: O-Rider World shows outdoor and indoor (virtual) rides together, so a moving rider is visible to everyone — world map, meeting/event spectating and indoor peers. A missing `locationVisibility` means `everyone` on every surface (server, iOS, Android, web), and location sharing during a ride is on by default. Only the rider's own choice narrows exposure, and only for solo rides: `private` (isolated solo riding) is sent to no one and `friends` to friends only. Privacy is solo-only: while riding in a meeting or event (group ride) the rider is visible to everyone, including the world map, regardless of the setting. Operators always see all participants for safety. Blocks, team scope, meeting/event eligibility and account deletion still apply. Treating "unset" as private, or adding defaults, fallbacks or gates that reduce exposure, violates this invariant.*
 
 ### P3. 권한은 서버와 Firestore rules 가 강제한다
 웹 화면은 보안 경계가 아닙니다. 버튼을 숨기거나 화면에서 거르는 것으로 권한을 대신하지 않습니다. 권한이 필요한 동작은 서버(callable·rules)가 막아야 하고, 화면 처리는 표시만 맞춥니다.
@@ -76,7 +86,7 @@ AI 분석 등 저장된 분석 결과는 데이터나 분석기 판이 바뀌어
 ### P11. 변경은 신호로 알리고, 값은 기존 조회로 다시 받는다
 다른 화면·사용자의 변경은 신호(시퀀스 번호 등)로 알리고, 값은 기존 조회로 다시 읽습니다. 모든 경우를 이벤트 내용으로 덮어쓰거나 주기적 폴링으로 대신하지 않습니다.
 
-**웹 홈 피드 지도 미리보기:** P1의 범위에서는 피드 응답 갱신 시점에 새 값을 반영합니다. 첫 조회에서 썸네일 생성이 완료되면 해당 카드에도 표시합니다. *Web home-feed map previews use the server-authorized feed snapshot for the same viewer session and update with the feed. An eligible card without a saved thumbnail verifies current access and revisions when it becomes visible and displays the newly published thumbnail. Other map surfaces follow their existing verification paths.*
+**웹 홈 피드 지도 미리보기:** P1의 범위에서는 피드 응답 갱신 시점에 새 값을 반영합니다. 피드 카드는 화면에 들어올 때 지도 신호를 구독하거나 접근 권한을 다시 조회하지 않습니다(2026-12-04). *Web home-feed map previews use the server-authorized feed snapshot for the same viewer session and update with the feed; a card shown in the feed may show its map without re-verifying access (2026-12-04). Cards for start/end-protected activities, mismatched sessions and other map surfaces follow their existing verification paths.*
 
 **예외 — Redis 실시간 경로:** Redis와 이를 쓰는 월드 서버(WebSocket·SSE) 경로에서는 신호와 데이터를 구분하지 않습니다. 이 경로로 받은 변경 값(위치·프레임·상태·알림 내용 등)은 다시 조회하지 않고 바로 반영해도 됩니다. 서버는 구독자마다 권한을 확인한 값만 보내고, 순번이 건너뛰거나 다시 연결하면 최신 snapshot으로 맞춥니다. 이 경로가 실패하면 기존 Firestore·API 경로로 자동 복귀합니다(짧은 순단 허용). 주기적 폴링 금지는 이 경로에도 그대로 적용합니다.
 

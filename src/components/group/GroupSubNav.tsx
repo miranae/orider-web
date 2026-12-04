@@ -1,3 +1,4 @@
+import { useEmbeddedMode, useHostWebBack } from "../../embedded/EmbeddedNavigationContext";
 import { embeddedInternalDestination } from "../../embedded/hubNavigation";
 import "../../pages/group/ClubSurface.css";
 import { MoreHorizontal, Share2 } from "lucide-react";
@@ -31,6 +32,8 @@ export default function GroupSubNav({ group, isCreator, compact = false }: Group
   const sharedSearch = sharedParams.size ? `?${sharedParams.toString()}` : "";
   const base = `/club/${groupId}`;
   const mobile = useMobile();
+  const embedded = useEmbeddedMode();
+  const hostBack = useHostWebBack("clubs");
   const cycling = (group.sports ?? [group.discipline ?? "bike"]).includes("bike");
   const share = async () => { try { await navigator.clipboard.writeText(`${window.location.origin}/${lang ?? "ko"}${base}`); showToast(t("invite.copied")); } catch (error) { logClientError("GroupSubNav.share", error, { groupId }); showToast(t("dashboard.posts.actionFailed"), "error"); } };
 
@@ -45,13 +48,13 @@ export default function GroupSubNav({ group, isCreator, compact = false }: Group
     ];
     return (
       <div data-testid="C1-0" className="club-surface club-subnav mb-4">
-        <nav
+        {!hostBack && <nav
           aria-label={t("subNav.contextLabel")}
           className="flex flex-wrap items-center mb-3 text-[length:var(--ft-body-size)]"
           style={{ gap: "var(--space-3)", color: "var(--ink-3)" }}
         >
           <Link to="/clubs" style={{ color: "var(--ink-2)" }}>{t("subNav.groupList")}</Link>
-        </nav>
+        </nav>}
         <div className="club-subnav-header">
           <div>
             <Text as="h1" variant="pageTitle" data-testid="C1-0-1">{group.name}</Text>
@@ -68,7 +71,7 @@ export default function GroupSubNav({ group, isCreator, compact = false }: Group
             { id: "C1-0-4", label: t("button.share"), onSelect: () => { void share(); } },
           ]} />
         </div>
-        <RouteTabNav tabs={mobileTabs.map(tab => ({ ...tab, specId: "C1-0-2", to: destination(`${tab.to}${sharedSearch}`), activePaths: tab.activePaths?.map(destination) }))} />
+        <RouteTabNav replace={embedded || undefined} tabs={mobileTabs.map(tab => ({ ...tab, specId: "C1-0-2", to: destination(`${tab.to}${sharedSearch}`), activePaths: tab.activePaths?.map(destination) }))} />
       </div>
     );
   }
@@ -84,13 +87,13 @@ export default function GroupSubNav({ group, isCreator, compact = false }: Group
 
   return (
     <div data-testid="C1-0" className="club-surface club-subnav mb-4">
-      <nav
+      {!hostBack && <nav
         aria-label={t("subNav.contextLabel")}
         className="flex flex-wrap items-center mb-3 text-[length:var(--ft-body-size)]"
         style={{ gap: "var(--space-3)", color: "var(--ink-3)" }}
       >
         <Link to="/clubs" style={{ color: "var(--ink-2)" }}>{t("subNav.groupList")}</Link>
-      </nav>
+      </nav>}
       <div className="club-subnav-header">
         <div>
           <Text as="h1" variant="pageTitle" data-testid="C1-0-1">{group.name}</Text>
@@ -105,7 +108,7 @@ export default function GroupSubNav({ group, isCreator, compact = false }: Group
       <IconButton variant="secondary" data-testid="C1-0-4" aria-label={t("button.share")} title={t("button.share")} icon={<Share2 size={ICON_SIZE.md} />}
         onClick={share} />
       </div>
-      <RouteTabNav tabs={tabs.map(tab => ({ ...tab, specId: "C1-0-2", to: destination(`${tab.to}${sharedSearch}`), activePaths: tab.activePaths?.map(destination) }))} />
+      <RouteTabNav replace={embedded || undefined} tabs={tabs.map(tab => ({ ...tab, specId: "C1-0-2", to: destination(`${tab.to}${sharedSearch}`), activePaths: tab.activePaths?.map(destination) }))} />
 
     </div>
   );
@@ -116,6 +119,7 @@ type ClubMenuItem = { id: string; label: string } & ({ to: string; onSelect?: ne
 /** 클럽 상세 머리글 ⋯ — 멤버·운영·공유처럼 드물게 쓰는 이동을 모은다. 닫히면 자리를 차지하지 않는다. */
 function ClubHeaderMenu({ label, items }: { label: string; items: ClubMenuItem[] }) {
   const [open, setOpen] = useState(false);
+  const embedded = useEmbeddedMode();
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -131,7 +135,7 @@ function ClubHeaderMenu({ label, items }: { label: string; items: ClubMenuItem[]
         aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((value) => !value)} style={{ minWidth: 44, minHeight: 44 }} />
       <div id={panelId} className="club-subnav-menu__panel" hidden={!open}>
         {items.map((item) => item.to !== undefined
-          ? <Link key={item.id} data-testid={item.id} to={item.to} className="club-subnav-menu__item" onClick={() => setOpen(false)}>{item.label}</Link>
+          ? <Link key={item.id} data-testid={item.id} to={item.to} replace={embedded || undefined} className="club-subnav-menu__item" onClick={() => setOpen(false)}>{item.label}</Link>
           : <button key={item.id} type="button" data-testid={item.id} className="club-subnav-menu__item" onClick={() => { setOpen(false); item.onSelect(); }}>{item.label}</button>)}
       </div>
     </div>

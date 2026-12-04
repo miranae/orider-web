@@ -1,3 +1,4 @@
+import { surfaceFailureReason, useEmbeddedContent } from "../../embedded/surfaceLoading";
 import { appCheckFailureRecovery } from "../../services/appCheckFailureRecovery";
 import NextEventContinuation from "../../components/group/NextEventContinuation";
 import { isSportUiEnabled } from "../../config/sportFeatures";
@@ -23,7 +24,7 @@ import ClubLoginGate from "../../components/group/ClubLoginGate";
 import GroupCard from "../../components/group/GroupCard";
 import CreateGroupModal from "../../components/group/CreateGroupModal";
 import { LocalizedLink as Link } from "../../components/LocalizedLink";
-import { EmptyState, ErrorState, LoadingSkeleton } from "../../components/redesign";
+import { EmptyState, ErrorState, LoadingSkeleton, Resolvable } from "../../components/redesign";
 import { Button, Card, Chip, Text, DropdownSelect, Input } from "../../theme/components";
 import {
   isPendingGroupJoinResult,
@@ -155,6 +156,12 @@ export default function GroupsPage() {
   const { byGroup: nextEventLabels, eventByGroup: nextEvents, incompleteGroups = new Set<string>() } = useGroupNextEvents(myGroupIdList, undefined, false, uid);
   // 휴대폰에서 클럽이 있으면 모임 먼저: 다가오는 모임 → 내 클럽(행) → 초대 코드·가입 신청 행 → (찾기를 누르면) 클럽 찾기.
   const compactList = mobile && Boolean(user) && myGroups.length > 0;
+  const hasClubContent = myGroups.length > 0 || !publicLoading && !publicGroupsError && !myClubsUnknown
+    || Boolean(user) && !myLoading && !myGroupsError && !myGroupsIncomplete;
+  const embedded = useEmbeddedContent("clubs", {
+    loading: !hasClubContent && (publicLoading || Boolean(user) && myLoading),
+    error: hasClubContent ? null : publicGroupsError || myGroupsError,
+  });
 
   // 클럽이 1개 이하면 종목 선택·검색을 숨기므로 필터도 적용하지 않는다 (K4). 휴대폰 목록은 5개부터 보인다.
   const showMyFilters = compactList ? myGroups.length >= 5 : myGroups.length > 1;
@@ -263,6 +270,10 @@ export default function GroupsPage() {
     }
   };
 
+  const readFailureTitle = (failure: unknown) => {
+    const reason = embedded ? surfaceFailureReason(failure) : "unknown";
+    return reason === "unknown" ? t("error.loadFailed") : t(`common:embeddedFailure.${reason}`);
+  };
   const myClubSection = <section data-testid="C0-1" className="club-my-section">
       {myGroups.length > 0 && <>
         <Text as="h2" variant="title">{t(compactList ? "list.myClubs" : "myGroups")}</Text>
@@ -272,10 +283,10 @@ export default function GroupsPage() {
         </div>}
       </>}
 
-      {Boolean(myGroupsError) && myGroups.length > 0 && <div><ErrorState title={t("error.loadFailed")} onRetry={retryMyGroups} compact /></div>}
+      {Boolean(myGroupsError) && myGroups.length > 0 && <div><ErrorState title={readFailureTitle(myGroupsError)} onRetry={retryMyGroups} compact /></div>}
       {Boolean(myGroupsError) && myGroups.length === 0 ? (
         <div>
-          <ErrorState title={t("error.loadFailed")} onRetry={retryMyGroups} compact />
+          <ErrorState title={readFailureTitle(myGroupsError)} onRetry={retryMyGroups} compact />
         </div>
       ) : myLoading && myGroups.length === 0 ? (
         // 다시 읽는 동안에도 이미 아는 클럽(방금 가입한 클럽 포함)은 계속 보인다 — 자리표시는 처음 읽을 때만(#1558).
@@ -334,7 +345,7 @@ export default function GroupsPage() {
 
   const findSection = <>
       <Text as="h2" variant="title" data-testid="C0-2" id="club-find" className="mb-4">{t("find.section")}</Text>
-      {user && !myLoading && !myGroupsError && myGroups.length === 0 && <Text as="p" variant="body" tone="secondary" data-testid="C0.noClub" className="mb-4">{t("list.noGroupsDesc")}</Text>}
+      {!embedded && user && !myLoading && !myGroupsError && myGroups.length === 0 && <Text as="p" variant="body" tone="secondary" data-testid="C0.noClub" className="mb-4">{t("list.noGroupsDesc")}</Text>}
       {!user && <Text as="p" tone="secondary" className="mb-4">{t("public.directoryHint")}</Text>}
       {/* 검색 + 종목 필터 */}
       <div data-testid="C0-2-1" className="flex items-center flex-wrap mb-4" style={{ gap: 'var(--space-2)' }}>
@@ -379,9 +390,9 @@ export default function GroupsPage() {
 
 
       {myClubsPartial && filteredPublicGroups.length > 0 && <Text as="p" variant="bodySmall" tone="secondary" role="status" data-testid="C0-2-5" className="mb-4">{t("list.membershipUnconfirmed")}</Text>}
-      {Boolean(publicGroupsError) && filteredPublicGroups.length > 0 && <div className="mb-4"><ErrorState title={t("error.loadFailed")} onRetry={retryPublicGroups} compact /></div>}
+      {Boolean(publicGroupsError) && filteredPublicGroups.length > 0 && <div className="mb-4"><ErrorState title={readFailureTitle(publicGroupsError)} onRetry={retryPublicGroups} compact /></div>}
       {Boolean(publicGroupsError) && filteredPublicGroups.length === 0 ? (
-        <ErrorState title={t("error.loadFailed")} onRetry={retryPublicGroups} compact />
+        <ErrorState title={readFailureTitle(publicGroupsError)} onRetry={retryPublicGroups} compact />
       ) : publicLoading || myClubsUnknown ? (
         // 내 클럽을 아직 한 번도 읽지 못했으면 클럽 찾기를 보이지 않는다 — 가입한 클럽이 '가입 신청'과 함께 섞여 보였다(#1558).
         <LoadingSkeleton kind="list" count={3} />
@@ -464,6 +475,8 @@ export default function GroupsPage() {
       {header}
       {user && (myGroups.length > 0 || myLoading || Boolean(myGroupsError)) && myClubSection}
 
+      {embedded && user && !myLoading && !myGroupsError && !myGroupsIncomplete && myGroups.length === 0 &&
+        <Text as="p" tone="secondary">{t("embeddedEmpty.noClubs")} · <Resolvable resolve={{ onClick: openFind }}>{t("list.findClubs")}</Resolvable></Text>}
       {findSection}
 
       {!user && <ClubLoginGate />}

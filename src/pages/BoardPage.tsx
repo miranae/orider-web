@@ -1,3 +1,5 @@
+import { useEmbeddedContent } from "../embedded/surfaceLoading";
+import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
 import React, { useState, useEffect, useRef } from 'react';
 import { useSignInResolve } from "../hooks/useSignInResolve";
 import { useLocation, useSearchParams } from "react-router-dom";
@@ -84,6 +86,7 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
   const { t, i18n } = useTranslation("board");
   const navigate = useNavigate();
   const location = useLocation();
+  const embedded = useEmbeddedMode();
   const [searchParams, setSearchParams] = useSearchParams();
   const boardType = searchParams.get('type');
   const selectedBoard: BoardType | 'all' = boardType === 'inquiry' || boardType === 'devlog' || boardType === 'archive' ? boardType : 'all';
@@ -99,7 +102,7 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
     Object.entries(updates).forEach(([key, value]) => { if (value) params.set(key, value); else params.delete(key); });
     if (excluded) { params.delete('exclude'); excluded.forEach(tag => params.append('exclude', tag)); }
     sessionStorage.removeItem('board-scroll');
-    setSearchParams(params);
+    setSearchParams(params, embedded ? { replace: true } : undefined);
   };
   const setActiveTag = (value: string | undefined | ((previous: string | undefined) => string | undefined)) => {
     updateFilters({ tag: typeof value === 'function' ? value(activeTag) : value });
@@ -149,13 +152,14 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
   const listPosts = (isMyInquiryView ? myInquiryPosts : posts).filter(post => !blockedIds.has(post.userId));
   const listLoading = blocksLoading || (isMyInquiryView ? myInquiryLoading : loading);
   const listError = blocksError || (isMyInquiryView ? myInquiryError : error);
+  useEmbeddedContent("community", { loading: listLoading, error: listError });
   const listTotal = isMyInquiryView ? myInquiryPosts.length : total;
 
   const goToPage = (p: number) => {
     rawGoToPage(p);
     const params = new URLSearchParams(searchParams);
     if (p > 1) params.set('page', String(p)); else params.delete('page');
-    setSearchParams(params);
+    setSearchParams(params, embedded ? { replace: true } : undefined);
   };
   const setInquiryView = (view: 'all' | 'my') => updateFilters({ type: 'inquiry', view: view === 'my' ? 'my' : undefined, q: undefined, tag: undefined });
   const dismissSubmitConfirmation = () => {

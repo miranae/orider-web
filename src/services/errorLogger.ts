@@ -5,7 +5,7 @@ import { approvedCallableEndpoint, postApprovedCallable } from "../embedded/appr
 import { WEB_MESSAGE_TYPES } from "../embedded/bridge";
 import { httpsCallable, type HttpsCallable } from "firebase/functions";
 // eslint-disable-next-line design-system/no-firebase-singleton-in-embed -- 일반 웹 오류 로깅 기본값. 임베드 데이터 요청 오류는 services를 주입할 수 있다.
-import { ensureAppCheckReady, functions } from "./firebase";
+import { auth, ensureAppCheckReady, functions, getAppCheckToken } from "./firebase";
 
 /**
  * callable 은 호출 시점에 lazy 생성한다. 모듈 로드 시점에 만들면 main.tsx 의
@@ -45,6 +45,26 @@ type ErrorTimes = Map<string, number>;
 const recentClientErrors: ErrorTimes = new Map();
 let scopedClientErrors = new WeakMap<object, { guest: ErrorTimes; users: WeakMap<object, ErrorTimes> }>();
 
+// 서버의 clientErrorHourly 한도와 맞춰 원인이 다른 오류가 동시에 몰려도 백업 요청을 제한한다.
+const BACKUP_MINUTE_MS = 60_000;
+type BackupBudget = { signedInAt: string; attempts: number[]; retryAt: number };
+let backupScopes = new WeakMap<object, WeakMap<object, BackupBudget>>();
+function reserveBackup(endpoint: object, viewer: object, signedInAt: string) {
+  let viewers = backupScopes.get(endpoint);
+  if (!viewers) { viewers = new WeakMap(); backupScopes.set(endpoint, viewers); }
+  let budget = viewers.get(viewer);
+  if (!budget || budget.signedInAt !== signedInAt) {
+    budget = { signedInAt, attempts: [], retryAt: 0 };
+    viewers.set(viewer, budget);
+  }
+  const now = Date.now();
+  budget.attempts = budget.attempts.filter(at => now - at < 60 * BACKUP_MINUTE_MS);
+  if (now < budget.retryAt || budget.attempts.length >= 20 ||
+      budget.attempts.filter(at => now - at < BACKUP_MINUTE_MS).length >= 5) return null;
+  budget.attempts.push(now);
+  return { budget, startedAt: now };
+}
+
 function recentErrorsFor(services: object | undefined, user: object | null | undefined): ErrorTimes {
   if (!services) return recentClientErrors;
   let scope = scopedClientErrors.get(services);
@@ -80,6 +100,7 @@ function shouldSuppressClientError(times: ErrorTimes, source: string, message: s
 /** 테스트 간 모듈 전역 중복 방지 상태를 격리한다. */
 export function __resetClientErrorDedupeForTests(): void {
   recentClientErrors.clear();
+  backupScopes = new WeakMap();
   scopedClientErrors = new WeakMap();
 }
 
@@ -112,12 +133,12 @@ export function logClientError(
   const diagnosticError = anonymousMessage === undefined ? error : new Error(anonymousMessage);
   const diagnosticContext = anonymousDiagnostic ? anonymousEmbeddedContext(source, context) : context;
   const message = diagnosticError instanceof Error ? diagnosticError.message : String(diagnosticError);
-  const user = anonymousDiagnostic ? null : requestViewer === undefined ? services?.auth?.currentUser : requestViewer;
+  const sessionAuth = services ? services.auth : auth;
+  const user = anonymousDiagnostic ? null : requestViewer === undefined ? sessionAuth?.currentUser : requestViewer;
   const signedInAt = user?.metadata?.lastSignInTime ?? "";
-  const requestIsCurrent = () => anonymousDiagnostic || ((!services || (
-    services.auth?.currentUser === user && (user?.metadata?.lastSignInTime ?? "") === signedInAt
-    && services.isSessionApproved?.(user ?? null) !== false
-  )) && isRequestCurrent?.() !== false);
+  const requestIsCurrent = () => anonymousDiagnostic || (sessionAuth?.currentUser === user
+    && (user?.metadata?.lastSignInTime ?? "") === signedInAt
+    && services?.isSessionApproved?.(user ?? null) !== false && isRequestCurrent?.() !== false);
   const requestState = requestIsCurrent() ? "current" : "expired";
   const sourceId = typeof context?.sourceId === "string" ? context.sourceId : "";
   if (shouldSuppressClientError(recentErrorsFor(services, user), source, message, `${signedInAt}:${requestState}:${dedupeScope}:${sourceId}`)) return;
@@ -137,17 +158,24 @@ export function logClientError(
   if (services ? !services.auth || !services.functions : !functions) return;
   // Report late failures to Sentry, but never send them through a different account's callable.
   if (!requestIsCurrent()) return;
+  const endpointScope = services?.functions ?? functions;
+  const reservation = reserveBackup(endpointScope, user ?? endpointScope, signedInAt);
+  if (!reservation) return;
+  const { budget, startedAt } = reservation;
   const payload = { source, message, stack, context: diagnosticContext };
   void (async () => {
     let backupPhase: "endpoint" | "app-check" | "id-token" | "transport" | "http" | "body" | "timeout" = "endpoint";
     let backupStatus: number | undefined;
+    let dispatched = false;
     try {
-      if (services?.isSessionApproved) {
-        // The SDK callable resolves live Auth. Use only the approved viewer's captured credentials.
-        const endpoint = approvedCallableEndpoint(config, services.functions, config.firebaseFunctionsRegion || "us-central1", "logClientError");
+      // 토큰 읽기를 주입하지 않은 services 는 SDK callable 로 보낸다.
+      if (services?.isSessionApproved || (config.useEmulators !== true && (!services || services.getAppCheckToken))) {
+        // SDK callable은 전송 직전에 토큰을 다시 읽고 실패하면 헤더를 생략한다. 확인한 토큰을 그대로 전송한다.
+        const endpoint = approvedCallableEndpoint(config, endpointScope, config.firebaseFunctionsRegion || "us-central1", "logClientError");
         if (!endpoint) throw new Error("embedded-error-backup-endpoint-unavailable");
         backupPhase = "app-check";
-        const appCheck = await services.getAppCheckToken?.();
+        const readToken = services ? services.getAppCheckToken : getAppCheckToken;
+        const appCheck = await readToken?.();
         if (!requestIsCurrent()) return;
         if (!appCheck && config.useEmulators !== true) throw new Error("embedded-error-backup-app-check-unavailable");
         backupPhase = "id-token";
@@ -161,6 +189,7 @@ export function logClientError(
         }, ERROR_BACKUP_TIMEOUT_MS);
         try {
           backupPhase = "transport";
+          dispatched = true;
           const response = await postApprovedCallable(endpoint, payload, appCheck ?? null, authToken, controller.signal);
           backupStatus = response.status;
           if (!response.ok) {
@@ -175,17 +204,31 @@ export function logClientError(
         }
         return;
       }
+      backupPhase = "app-check";
       await (services?.ensureAppCheckReady ?? ensureAppCheckReady)();
       if (!requestIsCurrent()) return;
       const fn = services ? httpsCallable(services.functions, "logClientError") : getLogClientErrorFn();
       if (!fn) return; // initFirebase 전 — 서버 로깅 skip (Sentry 큐로 충분)
+      backupPhase = "transport";
+      dispatched = true;
       await fn(payload);
-    } catch {
+    } catch (error) {
+      const code = (error as { code?: string } | null)?.code;
+      if (backupPhase === "app-check" || backupPhase === "id-token" || backupStatus === 401 || backupStatus === 403 ||
+          code === "functions/unauthenticated" || code === "functions/permission-denied") {
+        budget.retryAt = Date.now() + BACKUP_MINUTE_MS;
+      }
       const backupFailure = services?.isSessionApproved ? { source, phase: backupPhase, status: backupStatus } : undefined;
       if (backupFailure) {
         captureError(new Error("embedded-error-backup-failed"), { tags: { source: "errorLogger.embeddedBackup" }, extra: backupFailure });
       }
       console.warn("[errorLogger] 서버 에러 로깅 실패:", backupFailure ?? message);
+    } finally {
+      // 토큰 실패나 세션 변경으로 전송하지 않은 예약은 서버 호출 한도에서 제외한다.
+      if (!dispatched) {
+        const index = budget.attempts.indexOf(startedAt);
+        if (index >= 0) budget.attempts.splice(index, 1);
+      }
     }
   })();
 }

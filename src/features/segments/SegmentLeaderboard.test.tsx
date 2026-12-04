@@ -1,3 +1,4 @@
+import { createSurfaceLoading, SurfaceLoadingContext } from "../../embedded/surfaceLoading";
 import { fireEvent, screen, waitFor, act } from "@testing-library/react";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import { simulateLogin } from "../../__tests__/mocks/firebase";
@@ -42,6 +43,17 @@ it("offers continuation even when a scanned page has no eligible rider", async (
   renderWithProviders(<SegmentLeaderboard segmentId="s" />, { authenticated: true });
   fireEvent.click(screen.getByRole("button", { name: "처음부터 조회·새로고침" }));
   expect(await screen.findByRole("button", { name: "다음 빠른 기록 확인" })).toBeEnabled();
+});
+
+it("announces a completed empty embedded result without a resolution control", async () => {
+  mocks.load.mockResolvedValue({ ...response("", null), entries: [] });
+  const flow = createSurfaceLoading("segment-detail", vi.fn(), vi.fn());
+  renderWithProviders(<SurfaceLoadingContext.Provider value={flow}><SegmentLeaderboard segmentId="s" /></SurfaceLoadingContext.Provider>,
+    { authenticated: true });
+  fireEvent.click(screen.getByRole("button", { name: "처음부터 조회·새로고침" }));
+  const state = await screen.findByRole("status");
+  expect(state).toHaveTextContent("아직 기록이 없어요");
+  expect(state.querySelector("a, button")).toBeNull();
 });
 
 it("keeps detailed criteria collapsed and gives anonymous riders a readable label", async () => {

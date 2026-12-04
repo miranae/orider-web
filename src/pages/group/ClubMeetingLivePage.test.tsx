@@ -1,0 +1,37 @@
+import { fireEvent, screen } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+import { Route, Routes, useNavigationType } from "react-router-dom";
+import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
+import { EmbeddedNavigationContext } from "../../embedded/EmbeddedNavigationContext";
+import ClubMeetingLivePage from "./ClubMeetingLivePage";
+const live = vi.hoisted(() => ({value: {data: null, loading: false, error: null as unknown, receivedAt: 0, locationSource: "normal", reload: () => {}}}));
+vi.mock("../../contexts/AuthContext", () => ({useAuth: () => ({user: {uid: "viewer"}, loading: false, signIn: vi.fn()}), AuthProvider: ({children}: {children: React.ReactNode}) => children}));
+vi.mock("../../features/club-spectator/useMeetingSpectator", () => ({useMeetingSpectator: () => live.value}));
+vi.mock("../../features/club-spectator/preferences", () => ({useSpectatorPreferences: () => ({value: {selectedUid: null}, update: vi.fn()})}));
+vi.mock("../../features/club-preparation/MeetingDiscord", () => ({default: () => null}));
+const show = () => renderWithProviders(<Routes><Route path="/club/:groupId/meetings/:meetingId/live" element={<ClubMeetingLivePage />} /></Routes>, {route: "/club/club-1/meetings/m-1/live"});
+beforeEach(() => { live.value = {...live.value, data: null, error: null}; });
+
+it("권한 없음은 회원 전용 안내로, 일시 오류는 다시 시도 안내로 나눈다 (#1955)", () => {
+  live.value = {...live.value, error: Object.assign(new Error("denied"), {code: "functions/permission-denied"})};
+  const view = show();
+  expect(screen.getByText("클럽 회원만 볼 수 있어요.")).toBeInTheDocument();
+  expect(screen.queryByText(/잠시 후 다시 시도/)).not.toBeInTheDocument();
+  view.unmount();
+  live.value = {...live.value, error: Object.assign(new Error("offline"), {code: "functions/unavailable"})};
+  show();
+  expect(screen.getByText(/잠시 후 다시 시도해주세요/)).toBeInTheDocument();
+  expect(screen.queryByText("클럽 회원만 볼 수 있어요.")).not.toBeInTheDocument();
+});
+
+it("TC-1-11: returning from the embedded live meeting replaces the live entry", () => {
+  function Meeting() { return <output data-testid="meeting-history">{useNavigationType()}</output>; }
+  renderWithProviders(<EmbeddedNavigationContext.Provider value={() => {}}>
+    <Routes>
+      <Route path="/:lang/embed/clubs/:groupId/meetings/:meetingId/live" element={<ClubMeetingLivePage />} />
+      <Route path="/:lang/embed/clubs/:groupId/meetings/:meetingId" element={<Meeting />} />
+    </Routes>
+  </EmbeddedNavigationContext.Provider>, { route: "/ko/embed/clubs/club-1/meetings/m-1/live" });
+  fireEvent.click(screen.getByRole("link", { name: "← 모임 상세" }));
+  expect(screen.getByTestId("meeting-history")).toHaveTextContent("REPLACE");
+});

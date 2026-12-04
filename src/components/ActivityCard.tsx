@@ -1,3 +1,4 @@
+import ActivityVisibilityBadge from "./activity/ActivityVisibilityBadge";
 import type { DiscoveryActivity } from "../services/activityDiscovery";
 import { stravaRecordOf } from "@shared/analysis/stravaRecord";
 import { withActivityPresentation } from "@shared/analysis/activityPresentation";
@@ -236,6 +237,7 @@ export default function ActivityCard({
   homeLabels = false,
 }: ActivityCardProps) {
   const activity = withActivityPresentation(rawActivity);
+  const { feedMapPreviewApproval, mapPrivacyEnabled } = activity as DiscoveryActivity;
   const { t } = useTranslation("activity");
   const { t: tCommon } = useTranslation("common");
   const timeAgo = useTimeAgo();
@@ -376,6 +378,7 @@ export default function ActivityCard({
                 )}
               </div>
             )}
+            <ActivityVisibilityBadge value={activity.visibility} />
             <IdentityDataChips pdc={identityPdc} />
             <GearMaintenanceChip gear={activity.gear} />
           </div>
@@ -491,8 +494,8 @@ export default function ActivityCard({
           contentRevision={activity.contentRevision}
           contentSelectedRevision={activity.contentSelectedRevision}
           priority={priority}
-          mapPrivacyEnabled={Object.prototype.hasOwnProperty.call(activity, "activityMapPrivacyV1")}
-          feedPreviewApproval={(activity as DiscoveryActivity).feedMapPreviewApproval}
+          mapPrivacyEnabled={mapPrivacyEnabled === true || Object.prototype.hasOwnProperty.call(activity, "activityMapPrivacyV1")}
+          feedPreviewApproval={feedMapPreviewApproval}
         />
       )}
 

@@ -1,21 +1,31 @@
-// CodeQL은 계속 스캔하지만 로컬 머지 게이트의 필수 검사는 아니다.
+// CodeQL과 DCO는 계속 실행하되 로컬 머지 게이트를 차단하지 않는다.
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 const passing = new Set(['success', 'neutral', 'skipped']);
 const pending = new Set(['queued', 'in_progress', 'waiting', 'pending', 'requested']);
 
-export function isCodeQL(check, workflows, head, repository) {
-  if (check.head_sha !== head) return false;
+function actionsRunId(check, repository) {
+  if (check.app?.id !== 15368 || check.app?.slug !== 'github-actions') return null;
+  const url = check.details_url?.match(/^https:\/\/github\.com\/([^/]+\/[^/]+)\/actions\/runs\/(\d+)(?:\/job\/\d+)?$/);
+  return url?.[1] === repository ? url[2] : null;
+}
+
+function authenticatedRun(check, workflows, head, repository) {
+  const id = actionsRunId(check, repository);
+  const run = id && workflows[id];
+  const suiteId = check.check_suite?.id;
+  if (check.head_sha !== head || !run?.path || run.id !== Number(id)
+    || run.head_sha !== head || !suiteId || run.check_suite_id !== suiteId) return null;
+  return run;
+}
+
+function isNonBlockingCheck(check, workflows, head, repository) {
   if (check.name === 'CodeQL' && check.app?.id === 57789 && check.app?.slug === 'github-advanced-security') return true;
-  if (check.app?.id !== 15368 || check.app?.slug !== 'github-actions') return false;
-  const escaped = repository.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = check.details_url?.match(new RegExp(`^https://github\\.com/${escaped}/actions/runs/(\\d+)(?:/job/\\d+)?$`));
-  const run = match && workflows[match[1]];
-  return Boolean(run && run.id === Number(match[1]) && run.head_sha === head &&
-    run.check_suite_id === check.check_suite?.id &&
-    (run.path === 'dynamic/github-code-scanning/codeql' ||
-      (run.name === 'CodeQL' && /^\.github\/workflows\/codeql\.ya?ml$/.test(run.path))));
+  const run = authenticatedRun(check, workflows, head, repository);
+  return Boolean(run && (run.path === 'dynamic/github-code-scanning/codeql'
+    || (run.name === 'CodeQL' && /^\.github\/workflows\/codeql\.ya?ml$/.test(run.path))
+    || (check.name === 'DCO' && run.name === 'DCO' && run.path === '.github/workflows/dco.yml')));
 }
 
 // GitHub's filter=latest is scoped to a check suite. Edited PR events create
@@ -24,12 +34,8 @@ function latestWorkflowChecks(checks, workflows, head, repository) {
   const selected = new Map();
   const ungrouped = [];
   for (const check of checks) {
-    const url = check.details_url?.match(/^https:\/\/github\.com\/([^/]+\/[^/]+)\/actions\/runs\/(\d+)(?:\/job\/\d+)?$/);
-    const run = url && workflows[url[2]];
-    if (check.head_sha !== head || check.app?.id !== 15368 || check.app?.slug !== 'github-actions'
-      || !url || url[1] !== repository || !run || run.id !== Number(url[2])
-      || run.head_sha !== head || run.check_suite_id !== check.check_suite?.id
-      || !run.path || !check.name) {
+    const run = authenticatedRun(check, workflows, head, repository);
+    if (!run || !check.name) {
       ungrouped.push(check);
       continue;
     }
@@ -49,7 +55,7 @@ export function evaluateChecks({ checks, statuses, workflows, head, repository }
   for (const check of latestWorkflowChecks(checks, workflows, head, repository)) {
     if (check.head_sha !== head || !check.name || !check.app?.id || !check.app?.slug) {
       failures.push('검사 head 또는 app 메타데이터 불명');
-    } else if (isCodeQL(check, workflows, head, repository)) {
+    } else if (isNonBlockingCheck(check, workflows, head, repository)) {
       ignored.push(check.name);
     } else if (check.status === 'completed' && passing.has(check.conclusion)) {
       // 일반 검사는 성공·중립·명시적 생략만 허용한다.
@@ -77,7 +83,7 @@ export function validateMergeState(meta, head, ignoredCount = 0) {
   if (meta.state !== 'OPEN' || meta.isDraft !== false) return 'PR이 OPEN·ready 상태가 아님';
   if (meta.mergeable !== 'MERGEABLE') return `mergeable=${meta.mergeable ?? 'unknown'}`;
   if (!['CLEAN', 'UNSTABLE'].includes(meta.mergeStateStatus)) return `mergeStateStatus=${meta.mergeStateStatus ?? 'unknown'}`;
-  if (meta.mergeStateStatus === 'UNSTABLE' && ignoredCount === 0) return 'CodeQL로 설명되지 않는 UNSTABLE';
+  if (meta.mergeStateStatus === 'UNSTABLE' && ignoredCount === 0) return '비차단 검사(CodeQL·DCO)로 설명되지 않는 UNSTABLE';
   return null;
 }
 
@@ -92,16 +98,15 @@ export async function runGate(pr, head, wait, { query = gh, pause = ms => new Pr
     const statuses = query('api', '--paginate', '--slurp', `repos/${repository}/commits/${head}/statuses?per_page=100`).flat();
     const workflows = {};
     for (const check of checks) {
-      if (check.app?.id !== 15368 || check.app?.slug !== 'github-actions') continue;
-      const url = check.details_url?.match(/^https:\/\/github\.com\/([^/]+\/[^/]+)\/actions\/runs\/(\d+)(?:\/job\/\d+)?$/);
-      if (!url || url[1] !== repository || workflows[url[2]]) continue;
-      workflows[url[2]] = query('api', `repos/${repository}/actions/runs/${url[2]}`);
+      const id = actionsRunId(check, repository);
+      if (!id || workflows[id]) continue;
+      workflows[id] = query('api', `repos/${repository}/actions/runs/${id}`);
     }
     const result = evaluateChecks({ checks, statuses, workflows, head, repository });
     const meta = query('pr', 'view', pr, '--json', 'state,isDraft,headRefOid,mergeable,mergeStateStatus');
     if (meta.headRefOid !== head || meta.state !== 'OPEN' || meta.isDraft !== false) throw new Error('PR 상태 또는 검증한 head 변경');
-    console.log(`GitHub 검사: ${result.state}; CodeQL 비차단 ${result.ignored.length}개${result.reasons.length ? `; ${result.reasons.join(', ')}` : ''}`);
-    if (result.state === 'blocked' || (result.state === 'pending' && !wait)) throw new Error('CodeQL 이외 GitHub 검사 미통과');
+    console.log(`GitHub 검사: ${result.state}; 비차단 검사(CodeQL·DCO) ${result.ignored.length}개${result.reasons.length ? `; ${result.reasons.join(', ')}` : ''}`);
+    if (result.state === 'blocked' || (result.state === 'pending' && !wait)) throw new Error('비차단 검사(CodeQL·DCO)를 제외한 GitHub 검사 미통과');
     if (result.state === 'pending') {
       await pause(10000);
       continue;

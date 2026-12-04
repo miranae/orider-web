@@ -778,8 +778,7 @@
     "management": {
       "visibilityHint": "変更はすぐに反映されます。",
       "title": "アクティビティを管理",
-      "edit": "アクティビティの詳細を編集",
-      "visibility": "公開範囲"
+      "edit": "アクティビティの詳細を編集"
     },
     "summarySensorSignInDesc": "これらの値はアクティビティ記録に保存されています。",
     "analysisSignInTitle": "詳細な分析を見るにはログインしてください",
@@ -805,14 +804,6 @@
       "normalizedPower": "ノーマライズドパワー",
       "vo2max": "現在の推定VO₂max",
       "routeHidden": "このアクティビティの公開範囲を守るため、ルートは非表示になっています。"
-    },
-    "visibilityToast": "公開範囲を更新しました。",
-    "visibilityFailed": "公開範囲を更新できませんでした。以前の設定に戻しました。",
-    "visibility": {
-      "everyone": "公開",
-      "friends": "フレンド",
-      "followers": "フォロワー",
-      "private": "非公開"
     },
     "indoorRun": "室内ラン",
     "indoorRide": "室内ライド",
@@ -1443,10 +1434,6 @@
     "fileFormatNote": "FIT · GPX · TCX 最大10 MB / ZIP 最大100 MB",
     "nameSection": "アクティビティ名",
     "namePlaceholder": "アップロードしたアクティビティ",
-    "visibilitySection": "公開範囲",
-    "visibilityEveryone": "全員",
-    "visibilityFriends": "フレンド",
-    "visibilityPrivate": "非公開",
     "submit": "アップロード",
     "submitBatch": "ファイルをアップロードしています…",
     "submitSingle": "ファイルをアップロードしています…",
@@ -1466,8 +1453,7 @@
     "viewCoach": "コーチで見る →",
     "close": "閉じる",
     "removeFile": "選択したファイルを削除",
-    "chooseFile": "ファイルを選択",
-    "visibilityFollowers": "フォロワー"
+    "chooseFile": "ファイルを選択"
   },
   "edit": {
     "eyebrow": "アクティビティを編集",
@@ -1498,14 +1484,6 @@
     "timePlaceholder": "開始時刻",
     "sectionWorkoutType": "ワークアウトの種類",
     "workoutTypeAria": "ワークアウトの種類",
-    "sectionVisibility": "公開範囲",
-    "visibilityAria": "公開範囲",
-    "visEveryone": "公開",
-    "visEveryoneDesc": "全員に表示されます",
-    "visFriends": "友達のみ",
-    "visFriendsDesc": "友達に表示されます",
-    "visPrivate": "非公開",
-    "visPrivateDesc": "自分だけが見られます",
     "sectionDetails": "詳細",
     "isRaceLabel": "レース・大会",
     "rpeLabel": "主観的運動強度（RPE 1〜10）",

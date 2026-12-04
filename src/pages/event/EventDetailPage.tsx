@@ -1,3 +1,4 @@
+import { useEmbeddedContent } from "../../embedded/surfaceLoading";
 import { lazyWithRetry as lazy } from "../../utils/lazyWithRetry";
 import { publicEventUrl } from "../../features/event/share/publicEventUrl";
 import NextEventContinuation from "../../components/group/NextEventContinuation";
@@ -113,7 +114,7 @@ export default function EventDetailPage() {
   ) as Record<WpLane, { label: string; color: string; icon: string }>;
   const [event, setEvent] = useState<EventDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [isParticipant, setIsParticipant] = useState<boolean | null>(null);
   // 「참가 등록 상태를 아직 확인하지 못했습니다」는 읽기에 실패했을 때만 누를 수 있고, 누르면 다시 읽는다.
@@ -319,7 +320,7 @@ export default function EventDetailPage() {
     if (!eventId) return;
     let cancelled = false;
     setLoading(true);
-    setLoadError(false);
+    setLoadError(null);
     setEvent(null);
     setIsHost(false);
     setParticipantCount(null);
@@ -381,7 +382,7 @@ export default function EventDetailPage() {
         }
       } catch (err) {
         if (cancelled) return;
-        setLoadError(true);
+        setLoadError(err);
         logClientError("EventDetailPage.loadEvent", err, { eventId });
       } finally {
         if (!cancelled) setLoading(false);
@@ -609,6 +610,7 @@ export default function EventDetailPage() {
     });
   };
 
+  useEmbeddedContent("event_detail", { loading, error: loadError, reason: !event && !loadError ? "not_found" : undefined });
   if (loading) {
     return (
       <div className="py-8">

@@ -5,10 +5,14 @@ import { captureError } from "./sentry";
 import * as sentry from "./sentry";
 import { mockCallableInvocations } from "../__tests__/mocks/firebase";
 import { __resetClientErrorDedupeForTests, logClientError } from "./errorLogger";
-import { ensureAppCheckReady } from "./firebase";
+import { ensureAppCheckReady, getAppCheckToken } from "./firebase";
 
 // Global cache setup already imports the logger, so spy on its existing binding.
 vi.spyOn(sentry, "captureError").mockImplementation(() => undefined);
+
+// 기존 SDK 전송 검증은 로컬 에뮬레이터 경로를 사용한다. 운영 HTTP 전송은 별도로 검증한다.
+beforeEach(() => vi.spyOn(runtimeConfig, "getRuntimeConfig").mockReturnValue({ useEmulators: true }));
+afterEach(() => { if (vi.isMockFunction(runtimeConfig.getRuntimeConfig)) runtimeConfig.getRuntimeConfig.mockRestore(); });
 
 describe("logClientError", () => {
   beforeEach(() => {
@@ -37,12 +41,89 @@ describe("logClientError", () => {
     } finally { runtime.mockRestore(); }
   });
 
+  it("keeps diagnostics while App Check is missing and resumes backups after recovery", async () => {
+    vi.useFakeTimers();
+    const runtime = vi.spyOn(runtimeConfig, "getRuntimeConfig").mockReturnValue({ appEnvironment: "production", useEmulators: false });
+    const post = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ result: { success: true } }));
+    const services = { functions: { app: { options: { projectId: "production-project" } } }, auth: { currentUser: null },
+      getAppCheckToken, ensureAppCheckReady } as unknown as FirebaseServices;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.mocked(getAppCheckToken).mockResolvedValueOnce(null);
+    try {
+      logClientError("token.missing", Error("missing"), {}, services);
+      await vi.advanceTimersByTimeAsync(0);
+      logClientError("another.source", Error("same session"), {}, services);
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(post).not.toHaveBeenCalled();
+      expect(captureError).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      logClientError("token.recovered", Error("recovered"), {}, services);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(post).toHaveBeenCalledOnce();
+      expect(post.mock.calls[0]?.[1]?.headers).toEqual({ "Content-Type": "application/json", "X-Firebase-AppCheck": "test-app-check-token" });
+    } finally { post.mockRestore(); runtime.mockRestore(); warn.mockRestore(); vi.useRealTimers(); }
+  });
+
+  it("backs off a rejected production POST for the affected viewer and uses the new viewer's credentials", async () => {
+    vi.useFakeTimers();
+    const config = vi.spyOn(runtimeConfig, "getRuntimeConfig").mockReturnValue({ appEnvironment: "production", firebaseFunctionsRegion: "asia-northeast3" });
+    const post = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockImplementation(async () => Response.json({ result: { success: true } }));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const a = { uid: "a", getIdToken: async () => "auth-a" }, b = { uid: "b", getIdToken: async () => "auth-b" };
+    const service = { auth: { currentUser: a }, functions: { app: { options: { projectId: "production-project" } } },
+      getAppCheckToken: async () => "verified-app-check" };
+    const log = (source: string) => logClientError(source, Error(source), {}, service as unknown as FirebaseServices);
+    try {
+      log("first");
+      await vi.advanceTimersByTimeAsync(0);
+      log("other-source");
+      service.auth.currentUser = b; log("new-viewer");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(post).toHaveBeenCalledTimes(2);
+      expect(post.mock.calls[0]?.[1]?.headers).toMatchObject({ "X-Firebase-AppCheck": "verified-app-check", Authorization: "Bearer auth-a" });
+      expect(post.mock.calls[1]?.[1]?.headers).toMatchObject({ "X-Firebase-AppCheck": "verified-app-check", Authorization: "Bearer auth-b" });
+      await vi.advanceTimersByTimeAsync(60_000);
+      service.auth.currentUser = a; log("recovered");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(post).toHaveBeenCalledTimes(3);
+    } finally { config.mockRestore(); warn.mockRestore(); post.mockRestore(); vi.useRealTimers(); }
+  });
+
+  it("does not spend the hourly POST allowance on failed token acquisition", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(runtimeConfig, "getRuntimeConfig").mockReturnValue({ appEnvironment: "production" });
+    const post = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ result: { success: true } }));
+    const readToken = vi.fn().mockResolvedValue(null);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const service = { functions: { app: { options: { projectId: "test-project" } } }, auth: { currentUser: null }, getAppCheckToken: readToken } as unknown as FirebaseServices;
+    try {
+      for (let attempt = 0; attempt < 20; attempt++) {
+        logClientError("missing", Error(String(attempt)), {}, service);
+        await vi.advanceTimersByTimeAsync(60_000);
+      }
+      expect(readToken).toHaveBeenCalledTimes(20);
+      expect(post).not.toHaveBeenCalled();
+      readToken.mockResolvedValue("recovered");
+      logClientError("valid", Error("recovered"), {}, service);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(post).toHaveBeenCalledOnce();
+    } finally { warn.mockRestore(); post.mockRestore(); vi.useRealTimers(); }
+  });
+
+  it("limits simultaneous distinct backups to the server budget while preserving Sentry reports", async () => {
+    for (let i = 0; i < 50; i++) logClientError("burst", Error(String(i)));
+    await vi.waitFor(() => expect(mockCallableInvocations.filter(call => call.name === "logClientError")).toHaveLength(5));
+    expect(captureError).toHaveBeenCalledTimes(50);
+  });
+
   it("keeps a new sign-in's first error when Firebase reuses the same User object", async () => {
     let finishOldAppCheck!: () => void;
     const user = { uid: "owner", metadata: { lastSignInTime: "old" } };
     const appCheck = vi.fn().mockResolvedValue(undefined)
       .mockReturnValueOnce(new Promise<void>(resolve => { finishOldAppCheck = resolve; }));
-    const services = { auth: { currentUser: user }, functions: {}, ensureAppCheckReady: appCheck } as unknown as FirebaseServices;
+    const services = { auth: { currentUser: user }, functions: {}, getAppCheckToken: vi.fn().mockResolvedValue("test-token"), ensureAppCheckReady: appCheck } as unknown as FirebaseServices;
     const error = new Error("map image failed");
     logClientError("map.image.signed-in", error, {}, services);
     user.metadata.lastSignInTime = "new";
@@ -112,7 +193,7 @@ describe("logClientError", () => {
 
 it("uses injected logging transport and drops a stale SDK user after AppCheck", async () => {
   let ready!: () => void;
-  const services = { auth: { currentUser: { uid: "owner" } }, functions: { app: { name: "named" } },
+  const services = { auth: { currentUser: { uid: "owner" } }, functions: { app: { name: "named" } }, getAppCheckToken: vi.fn().mockResolvedValue("test-token"),
     ensureAppCheckReady: vi.fn(() => new Promise<void>(resolve => { ready = resolve; })) } as unknown as FirebaseServices;
   logClientError("named.pending", new Error("pending"), {}, services);
   services.auth.currentUser = { ...services.auth.currentUser! };

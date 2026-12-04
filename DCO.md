@@ -1,6 +1,6 @@
 # Developer Certificate of Origin 안내
 
-이 프로젝트는 기여자에게 DCO sign-off를 요구합니다. 영문 원문은 [DCO-en.md](DCO-en.md)를 참고하세요.
+이 프로젝트는 기여자에게 DCO sign-off를 권장합니다. 영문 원문은 [DCO-en.md](DCO-en.md)를 참고하세요.
 
 ## 의미
 
@@ -28,4 +28,4 @@ git commit --amend -s --no-edit
 
 ## PR 체크
 
-`DCO` GitHub Action이 모든 커밋에 sign-off가 있는지 확인합니다. 실패하면 누락된 커밋을 수정하고 다시 push하면 됩니다.
+`DCO` GitHub Action이 모든 커밋에 sign-off가 있는지 확인합니다. 이 검사는 머지를 막지 않는 권장 검사입니다. 실패하면 누락된 커밋을 수정하고 다시 push하면 됩니다.

@@ -31,6 +31,17 @@ it('retains both server-provided map shapes for the feed', () => {
  expect(mapDiscoveryActivity(v)).toMatchObject({ mapImageUrl: v.mapPreview.imageUrl, squareMapImageUrl: v.mapPreview.squareImageUrl });
  expect(mapDiscoveryActivity(item()).squareMapImageUrl).toBeNull();
 });
+it('preserves optional map revision and privacy fields from discovery', async () => {
+ const v = page();
+ Object.assign(v.items[0]!, { contentRevision: 3, contentSelectedRevision: 0, mapPrivacyEnabled: true });
+ mocks.call.mockResolvedValueOnce({ data: v });
+ const result = await loadActivityDiscovery(services, { scope: 'all' });
+ expect(result.items[0]).toMatchObject({ contentRevision: 3, contentSelectedRevision: 0, mapPrivacyEnabled: true });
+ const legacy = mapDiscoveryActivity(item());
+ expect(legacy.contentRevision).toBeUndefined();
+ expect(legacy.contentSelectedRevision).toBeUndefined();
+ expect(legacy.mapPrivacyEnabled).toBeUndefined();
+});
 it('preserves the effort count for feed thumbnail generation',()=>{const v=item();v.activity.segmentEffortCount=87;expect(mapDiscoveryActivity(v).segmentEffortCount).toBe(87);});
 it('calls the real named transport and permits empty pages with continuation',async()=>{const p=page();p.items=[];p.nextCursor='ad1.signed' as never;p.exhausted=false;p.scannedCount=50;mocks.call.mockResolvedValue({data:p});const result=await loadActivityDiscovery(services,{scope:'groupRide',rideId:'ride',limit:20});expect(result.items).toEqual([]);expect(result.nextCursor).toBe('ad1.signed');expect(mocks.call).toHaveBeenCalledWith({scope:'groupRide',rideId:'ride',limit:20});});
 it('discards a late response when the SDK session changes even to the same uid',async()=>{mocks.call.mockImplementation(async()=>{(services.auth as {currentUser:unknown}).currentUser={...viewer};return{data:page()};});await expect(loadActivityDiscovery(services,{scope:'all'})).rejects.toThrow('account_changed');});

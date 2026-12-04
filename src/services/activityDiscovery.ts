@@ -27,7 +27,7 @@ function isThresholdBasis(value: unknown): boolean {
 }
 export type { ActivityDiscoveryRequest } from '@shared/activity-discovery';
 export type FeedMapPreviewApproval = { uid: string | null; signedInAt?: string };
-export type DiscoveryActivity = Activity & { discoveryFacts: ActivityDiscoveryItem['activity']['effectiveFacts']; activityRevision: string; feedMapPreviewApproval?: FeedMapPreviewApproval; squareMapImageUrl?: string | null };
+export type DiscoveryActivity = Activity & { discoveryFacts: ActivityDiscoveryItem['activity']['effectiveFacts']; activityRevision: string; feedMapPreviewApproval?: FeedMapPreviewApproval; squareMapImageUrl?: string | null; mapPrivacyEnabled?: boolean };
 const finite = (value: unknown): number | null => typeof value==='number'&&Number.isFinite(value)&&value>=0?value:null;
 /**
  * 서버가 보낸 활동 단위 값만 그린다 — 원본 ID·스트림은 재구성하지 않는다.
@@ -49,6 +49,9 @@ export function mapDiscoveryActivity(item: ActivityDiscoveryItem): DiscoveryActi
   description:a.description,visibility:a.visibility as Activity['visibility'],source:a.source==='orider'||a.source==='strava'?a.source:undefined,summary,
   thumbnailTrack:item.mapPreview.encodedPolyline??'',mapImageUrl:item.mapPreview.imageUrl,squareMapImageUrl:item.mapPreview.squareImageUrl??null,groupId:null,groupRideId:null,gpxPath:null,deletedAt:null,
   viewerHasKudos:item.viewerHasKudos,segmentEffortCount:finite(a.segmentEffortCount)??0,photoCount:a.photoCount,kudosCount:a.kudosCount,commentCount:a.commentCount,activityRevision:item.presentationRevision,discoveryFacts:a.effectiveFacts};
+ if(item.contentRevision!==undefined)activity.contentRevision=item.contentRevision;
+ if(item.contentSelectedRevision!==undefined)activity.contentSelectedRevision=item.contentSelectedRevision;
+ if(typeof item.mapPrivacyEnabled==='boolean')activity.mapPrivacyEnabled=item.mapPrivacyEnabled;
  if(item.content.status==='ready')activity.feedContentV1={version:1,sourceRevision:activityFeedSourceRevision(activity),revision:item.presentationRevision,
   memo:item.content.memo,memoTruncated:item.content.memoTruncated,photos:item.content.photos,totalPhotoCount:item.content.totalPhotoCount,totalPhotoCountExact:item.content.totalPhotoCountExact};
  return item.generatedSummary ? {...activity, defaultSummaryV1: {version:1,state:"ready",sourceRevision:activityFeedSourceRevision(activity),formatterVersion:item.generatedSummary.formatterVersion,inputDigest:item.generatedSummary.inputDigest,text:item.generatedSummary.text}} : activity;

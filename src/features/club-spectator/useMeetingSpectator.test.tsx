@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onSnapshot } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { useSpectatorPreferences } from "./preferences";
-import { useMeetingSpectator } from "./useMeetingSpectator";
+import { useMeetingSpectator, WORLD_CONNECT_GRACE_MS } from "./useMeetingSpectator";
 import { spectatorFixture } from "./fixtures";
 const control = vi.hoisted(() => ({request: vi.fn(), signals: [] as {path: string; next: () => void; error: (error: unknown) => void; stop: ReturnType<typeof vi.fn>}[], services: {auth: {currentUser: {uid: "member"} as {uid: string} | null}, functions: {}, firestore: {}, ensureAppCheckReady: vi.fn(async () => {})}}));
 import type { useWorldEvent, WorldEventFrame } from "../ride-world/useWorldEvent";
@@ -389,7 +389,7 @@ it("월드가 끊긴 폴백 중에는 콜러블이 준 새 격차를 위치 표�
   expect(result.current.data?.locations.find(r => r.uid === "rider-two")).toMatchObject({gapToLeaderM: 20, progressM: 2580});
 });
 
-it("선택 대상이 있으면 선택 기준이 확인된 현재 선택 프레임일 때만 위치 신호를 쉬고 선택 격차를 반영한다", async () => {
+it("선택 기준 확인 중에도 위치를 반영하고 확인된 프레임의 선택 격차만 표시한다", async () => {
   world.production = true;
   control.request.mockImplementation(async ({selectedUid}: {selectedUid: string | null}) => ({data: {...data(), selectedUid}}));
   const {result, rerender} = renderHook(({selectedUid}) => useMeetingSpectator("club", "meeting", "member", selectedUid), {initialProps: {selectedUid: "rider-one" as string | null}});
@@ -398,18 +398,35 @@ it("선택 대상이 있으면 선택 기준이 확인된 현재 선택 프레�
   let frame: WorldEventFrame = {...withSelected(serverFrame(1)), track: null, trackUnknown: true};
   world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : frame);
   rerender({selectedUid: "rider-one"});
-  // 기준을 모르는 프레임: 월드를 적용하지 않으므로 콜러블 진행·격차 유지, 위치 신호 유지.
-  expect(openLocationSignals()).toHaveLength(1);
-  expect(result.current.data?.locations.find(r => r.uid === "rider-two")).toMatchObject({progressM: 2280, gapToSelectedM: null});
-  // 다른 선택 기준 프레임도 커버하지 않는다.
+  expect(openLocationSignals()).toHaveLength(0);
+  expect(result.current.data?.locations.find(r => r.uid === "rider-two")).toMatchObject({lng: 126.98, progressM: 2500, gapToSelectedM: null});
+  // 선택 기준이 달라도 위치는 유지한다.
   frame = {...withSelected(serverFrame(2)), track: "rider-three"};
   rerender({selectedUid: "rider-one"});
-  expect(openLocationSignals()).toHaveLength(1);
-  // 현재 선택 기준이 확인되면 커버로 바뀌며 같은 표본의 월드 진행·격차로 즉시 덮는다.
+  expect(openLocationSignals()).toHaveLength(0);
+  // 현재 선택 기준이 확인되면 같은 표본의 선택 격차를 반영한다.
   frame = {...withSelected(serverFrame(3, frame.markers[0]!.capturedAt)), track: "rider-one"};
   rerender({selectedUid: "rider-one"});
   expect(openLocationSignals()).toHaveLength(0);
   expect(result.current.data?.locations.find(r => r.uid === "rider-two")).toMatchObject({progressM: 2500, gapToLeaderM: 100, gapToSelectedM: 100});
+});
+
+it("팔로우 변경 응답에 위치가 없어도 새 프레임 없이 지도 좌표를 유지한다", async () => {
+  world.production = true;
+  control.request.mockImplementation(async ({selectedUid}: {selectedUid: string | null}) => ({
+    data: {...data(), selectedUid, locations: []},
+  }));
+  const {result, rerender} = renderHook(({selectedUid}) => useMeetingSpectator("club", "meeting", "member", selectedUid),
+    {initialProps: {selectedUid: null as string | null}});
+  await waitFor(() => expect(result.current.data?.eventId).toBe("meeting"));
+  const frame = {...serverFrame(1), trackUnknown: true};
+  world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : frame);
+
+  rerender({selectedUid: "rider-two"});
+
+  await waitFor(() => expect(result.current.data?.selectedUid).toBe("rider-two"));
+  expect(result.current.data?.locations.find(row => row.uid === "rider-two")).toMatchObject({lng: 126.98, gapToSelectedM: null});
+  expect(openLocationSignals()).toHaveLength(0);
 });
 
 it("부분 프레임도 주행자가 있으면 커버로 판정하여 위치 신호를 쉬고 진행·격차를 반영한다", async () => {
@@ -493,4 +510,39 @@ it("월드 프레임이 주행자를 모두 담는 동안 운영 관전 위치 �
   rerender();
   act(() => socket?.[4]?.disconnected(4003));
   expect(result.current.data).toBeNull();
+});
+
+it("위치 출처 상태: 월드 대기 중 연결 중→유예 뒤 연결 실패, 장애 회차는 대체 경로, 프레임이 오면 정상 (#1952)", async () => {
+  world.production = true;
+  // 유예 타이머는 LIVE 응답을 받은 렌더에서 걸리므로 그 전에 가짜 시계로 바꾼다.
+  vi.useFakeTimers({shouldAdvanceTime: true});
+  control.request.mockResolvedValue({data: {...data(), locations: []}});
+  const {result, rerender} = renderHook(() => useMeetingSpectator("club", "meeting", "member"));
+  await waitFor(() => expect(result.current.data?.status).toBe("LIVE"));
+  expect(result.current.locationSource).toBe("connecting");
+  await act(async () => { await vi.advanceTimersByTimeAsync(WORLD_CONNECT_GRACE_MS + 1); });
+  expect(result.current.locationSource).toBe("failed");
+  outage.value = {scope: "member/club/meeting", episode: "ep-1", data: data(), receivedAt: Date.now()};
+  rerender();
+  expect(result.current.locationSource).toBe("outage");
+  outage.value = null;
+  world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : serverFrame(1));
+  rerender();
+  expect(result.current.locationSource).toBe("normal");
+  // 다시 끊기면 유예부터 다시 센다.
+  world.subscribe.mockImplementation(() => null);
+  rerender();
+  expect(result.current.locationSource).toBe("connecting");
+});
+
+it("운영 월드 관전이 꺼져 있거나 주행 중이 아니면 위치 출처 배너 상태는 정상이다 (#1952)", async () => {
+  control.request.mockResolvedValue({data: data()});
+  const {result} = renderHook(() => useMeetingSpectator("club", "meeting", "member"));
+  await waitFor(() => expect(result.current.data).toBeTruthy());
+  expect(result.current.locationSource).toBe("normal");
+  world.production = true;
+  control.request.mockResolvedValue({data: {...data(), status: "OPEN"}});
+  const open = renderHook(() => useMeetingSpectator("club", "meeting", "member"));
+  await waitFor(() => expect(open.result.current.data?.status).toBe("OPEN"));
+  expect(open.result.current.locationSource).toBe("normal");
 });

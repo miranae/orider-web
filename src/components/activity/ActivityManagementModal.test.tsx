@@ -1,3 +1,4 @@
+import { expectVisibilityChoices, setVisibilityTestLocale } from "../../__tests__/fixtures/activityVisibilityCopy";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
@@ -17,10 +18,20 @@ describe("activity management dialog", () => {
     expect(screen.queryByText("세그먼트 만들기")).not.toBeInTheDocument();
   });
 
+  it.each(["ko", "en"] as const)("shows the four ordered names and descriptions in %s", async locale => {
+    await setVisibilityTestLocale(locale);
+    try {
+      renderWithProviders(<ActivityManagementModal {...input()} />, { route: `/${locale}/activity/ride` });
+      expectVisibilityChoices(screen.getByRole("dialog"), locale, true);
+    } finally {
+      await setVisibilityTestLocale("ko");
+    }
+  });
+
   it("saves followers without changing it to mutual friends", async () => {
     const props = input();
     renderWithProviders(<ActivityManagementModal {...props} />);
-    fireEvent.click(screen.getByRole("radio", { name: "팔로워" }));
+    fireEvent.click(screen.getByRole("radio", { name: "팔로워만" }));
     await waitFor(() => expect(props.onVisibilityChange).toHaveBeenCalledWith("followers"));
   });
 

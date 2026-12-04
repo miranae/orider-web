@@ -1,3 +1,4 @@
+import { useEmbeddedBackTo, useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import MeetingInviteShare from "../../features/club-preparation/MeetingInviteShare";
 import MeetingDiscord from "../../features/club-preparation/MeetingDiscord";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -54,6 +55,8 @@ export default function ClubMeetingPage({
   const en = i18n.language.startsWith("en");
   const { t: clubText } = useTranslation("clubMeeting");
   const navigate = useLocalizedNavigate();
+  const embedded = useEmbeddedMode();
+  const backTo = useEmbeddedBackTo();
   const {
     role,
     loading: roleLoading,
@@ -154,7 +157,8 @@ export default function ClubMeetingPage({
         compact={mode !== "detail"}
       />
       <div className="cp-product-header">
-        <Link to={`/club/${group.id}`}>
+        <Link to={`/club/${group.id}`} replace={embedded || undefined}
+          onClick={event => { if (backTo(`/club/${group.id}`)) event.preventDefault(); }}>
           ← {clubText("clubMeetingPageCopy.meetings")}
         </Link>
         {mode === "detail" && (
@@ -215,7 +219,10 @@ export default function ClubMeetingPage({
           focusCoursePreparation={
             mode === "edit" && search.get("focus") === "course"
           }
-          onClose={() => navigate(`/club/${group.id}`)}
+          onClose={() => {
+            const to = `/club/${group.id}`;
+            if (!backTo(to)) navigate(to, embedded ? { replace: true } : undefined);
+          }}
           onSave={async (meeting, baseRevision) => {
             try {
               if (mode === "edit" && data) {
@@ -436,7 +443,7 @@ function ServerMeetingDetail({
             </InfoTip>
           </p>
         )}
-        {meeting.status !== "cancelled" && <div className="cp-actions"><Link className={buttonClass({variant: "secondary", size: "sm"})} to={`/club/${data.groupId}/meetings/${data.eventId}/live`}>{clubText(completed ? "clubMeetingPageCopy.spectator_results" : meeting.courseTrack ? "clubMeetingPageCopy.spectator_watch" : "clubMeetingPageCopy.spectator_lobby")}</Link></div>}
+        {meeting.status !== "cancelled" && <div className="cp-actions"><Link className={buttonClass({variant: "secondary", size: "sm"})} to={`/club/${data.groupId}/meetings/${data.eventId}/live`}>{/* 실내 모임만 가상주행이다. 야외(구분 전 모임 포함)는 그냥 관전이다(#1954). */}{clubText(completed ? "clubMeetingPageCopy.spectator_results" : meeting.venue !== "indoor" ? "clubMeetingPageCopy.spectator_outdoor" : meeting.courseTrack ? "clubMeetingPageCopy.spectator_watch" : "clubMeetingPageCopy.spectator_lobby")}</Link></div>}
         {data.isHost && (
           <nav
             className="cp-hero-tools"

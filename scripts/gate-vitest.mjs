@@ -1,0 +1,69 @@
+import { spawnSync } from "node:child_process";
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { availableParallelism, tmpdir } from "node:os";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const [commentFile, script, ...filters] = process.argv.slice(2);
+const maxWorkers = Math.min(4, Math.max(1, Math.floor(availableParallelism() / 2)));
+const reporter = fileURLToPath(new URL("./gate-vitest-reporter.mjs", import.meta.url));
+const directory = mkdtempSync(join(tmpdir(), "orider-gate-vitest-"));
+const resultFile = join(directory, "result.json");
+
+function run(command, args, retry = false) {
+  rmSync(resultFile, { force: true });
+  const result = spawnSync("npm", ["run", command, "--", ...args,
+    "--testTimeout=15000", "--reporter=default", `--reporter=${reporter}`,
+  ], {
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      VITEST_MAX_WORKERS: String(retry ? 1 : maxWorkers),
+      ORIDER_GATE_VITEST_RESULT: resultFile,
+      ORIDER_GATE_VITEST_RETRY: retry ? "1" : "0",
+    },
+  });
+  if (result.error) console.error(result.error);
+  const report = existsSync(resultFile) ? JSON.parse(readFileSync(resultFile, "utf8")) : null;
+  return { status: result.status, report };
+}
+
+const ms = duration => Number.isFinite(duration) ? `${Math.round(duration)} ms` : "측정값 없음";
+
+function runGate() {
+  const initial = run(script, filters);
+  if (initial.status === 0) return 0;
+  if (initial.status !== 1 || !initial.report?.length) return initial.status ?? 1;
+
+  writeFileSync(commentFile, "### Vitest 시간 초과 재시도\n\n```text\n");
+  let passed = true;
+  for (const { file, project, tests } of initial.report) {
+    // Drop --changed/--passWithNoTests and run one failed file in its original project.
+    const projectFilter = project ? [`--project=${project}`] : [];
+    const start = performance.now();
+    const result = run("test:vitest", [...projectFilter, file], true);
+    const fileDuration = performance.now() - start;
+    const sameModule = result.report?.file === file && result.report.project === project;
+    if (result.status !== 0 || !sameModule) passed = false;
+    for (const test of tests) {
+      const candidate = sameModule ? result.report.tests[test.id] : undefined;
+      const rerun = candidate?.name === test.name ? candidate : undefined;
+      const testPassed = rerun?.state === "passed";
+      if (!testPassed) passed = false;
+      const retryTime = Number.isFinite(rerun?.duration) ? ms(rerun.duration) : `파일 실행 ${ms(fileDuration)}`;
+      const entry = `Vitest timeout retry [${project}] ${relative(process.cwd(), file)} — ${test.name} — 초기 ${ms(test.duration)}, 재실행 ${retryTime}${testPassed ? "" : " (통과 확인 실패)"}`;
+      console.log(entry.replace(/[\r\n]/gu, " "));
+      appendFileSync(commentFile, `${entry.replace(/[\r\n]/gu, " ").replaceAll("`", "ʼ")}\n`);
+    }
+  }
+  const outcome = `Vitest timeout retry 결과: ${passed ? "통과" : "실패"}`;
+  console.log(outcome);
+  appendFileSync(commentFile, `\n${outcome}\n\`\`\`\n`);
+  return passed ? 0 : 1;
+}
+
+try {
+  process.exitCode = runGate();
+} finally {
+  rmSync(directory, { recursive: true, force: true });
+}

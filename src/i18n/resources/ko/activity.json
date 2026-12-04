@@ -778,8 +778,7 @@
     "management": {
       "visibilityHint": "선택하면 바로 적용됩니다.",
       "title": "활동 관리",
-      "edit": "활동 정보 편집",
-      "visibility": "공개 범위"
+      "edit": "활동 정보 편집"
     },
     "summarySensorSignInDesc": "기록에 저장된 주요 수치입니다.",
     "analysisSignInTitle": "로그인하고 상세 분석을 확인하세요",
@@ -805,14 +804,6 @@
       "normalizedPower": "정규화 파워 NP",
       "vo2max": "현재 추정 VO₂max",
       "routeHidden": "공개 범위를 보호하기 위해 경로를 숨깁니다."
-    },
-    "visibilityToast": "공개 범위를 변경했습니다.",
-    "visibilityFailed": "공개 범위를 변경하지 못했습니다. 이전 상태로 되돌렸습니다.",
-    "visibility": {
-      "everyone": "전체 공개",
-      "friends": "친구",
-      "followers": "팔로워",
-      "private": "비공개"
     },
     "indoorRun": "실내 러닝",
     "indoorRide": "실내 라이딩",
@@ -1443,10 +1434,6 @@
     "fileFormatNote": "FIT · GPX · TCX 최대 10 MB / ZIP 최대 100 MB",
     "nameSection": "활동 이름",
     "namePlaceholder": "업로드된 활동",
-    "visibilitySection": "공개 범위",
-    "visibilityEveryone": "전체",
-    "visibilityFriends": "친구",
-    "visibilityPrivate": "비공개",
     "submit": "업로드",
     "submitBatch": "여러 파일 업로드 중…",
     "submitSingle": "파일 업로드 중…",
@@ -1466,8 +1453,7 @@
     "viewCoach": "코치에서 보기 →",
     "close": "닫기",
     "removeFile": "선택 파일 지우기",
-    "chooseFile": "파일 선택",
-    "visibilityFollowers": "팔로워"
+    "chooseFile": "파일 선택"
   },
   "edit": {
     "eyebrow": "활동 수정",
@@ -1498,14 +1484,6 @@
     "timePlaceholder": "시작 시각",
     "sectionWorkoutType": "운동 유형",
     "workoutTypeAria": "운동 유형",
-    "sectionVisibility": "공개 설정",
-    "visibilityAria": "공개 범위",
-    "visEveryone": "전체 공개",
-    "visEveryoneDesc": "모든 사용자가 볼 수 있음",
-    "visFriends": "친구만",
-    "visFriendsDesc": "친구에게만 공개",
-    "visPrivate": "비공개",
-    "visPrivateDesc": "나만 볼 수 있음",
     "sectionDetails": "세부",
     "isRaceLabel": "대회·레이스 활동",
     "rpeLabel": "체감 강도 (RPE 1–10)",

@@ -58,13 +58,14 @@ export async function getPublicUserProfile(userId: string, database = firestore)
 const batchUnavailableUntil = new WeakMap<object, number>();
 export async function getPublicUserProfiles(userIds: readonly string[], database = firestore, services?: FirebaseServices, options: { onReadError?: (userId: string, error: unknown) => void } = {}): Promise<Map<string, PublicUserProfile>> {
   const ids = [...new Set(userIds)];
-  if (services && services.firestore === database && (batchUnavailableUntil.get(services.functions) ?? 0) <= Date.now() && ids.length) {
-    const viewer = services.auth.currentUser;
-    // 임베드에서는 호스트가 세션 승인을 철회할 수 있다 — 승인이 내려간 WebView 는 이전 계정으로 요청하지 않는다.
-    const assertCurrent = () => {
-      if (services.auth.currentUser !== viewer || services.isSessionApproved?.(viewer) === false) throw new Error("account_changed");
-    };
-    assertCurrent();
+  if (!ids.length) return new Map();
+  const viewer = services?.auth.currentUser;
+  // callable과 Firestore 폴백 모두 요청을 시작한 표면의 승인을 사용한다.
+  const assertCurrent = () => {
+    if (services && (services.auth.currentUser !== viewer || services.isSessionApproved?.(viewer ?? null) === false)) throw new Error("account_changed");
+  };
+  assertCurrent();
+  if (services && services.firestore === database && (batchUnavailableUntil.get(services.functions) ?? 0) <= Date.now()) {
     await services.ensureAppCheckReady();
     assertCurrent();
     try {
@@ -78,14 +79,17 @@ export async function getPublicUserProfiles(userIds: readonly string[], database
       }
       return profiles;
     } catch (error) {
+      assertCurrent();
       logClientError("getPublicUserProfiles.batch", error, { count: ids.length }, services);
       if (!["functions/not-found", "functions/unimplemented"].includes((error as { code?: string })?.code ?? "")) throw error;
       batchUnavailableUntil.set(services.functions, Date.now() + 60_000);
     }
   }
+  assertCurrent();
   const pairs = await Promise.allSettled(
-    Array.from(new Set(userIds)).map(async (userId) => [userId, await getPublicUserProfile(userId, database)] as const),
+    ids.map(async (userId) => [userId, await getPublicUserProfile(userId, database)] as const),
   );
+  assertCurrent();
   return new Map(pairs.flatMap((result, index) => {
     if (result.status === "fulfilled") {
       const [userId, profile] = result.value;

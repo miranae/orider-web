@@ -316,6 +316,21 @@ describe("REST App Check account fence", () => {
     expect(getAppCheckToken).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("does not fetch fitness data after host approval is revoked during token retrieval", async () => {
+    const auth = { currentUser: { uid: "owner", getIdToken: vi.fn(async () => "owner-id") } };
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    let approved = true;
+    const envelope = await fetchCanonicalFitnessSummary("owner", {
+      auth: auth as never,
+      isSessionApproved: () => approved,
+      ensureAppCheckReady: vi.fn(async () => undefined),
+      getAppCheckToken: vi.fn(async () => { approved = false; return "embedded-app-check"; }),
+    });
+    expect(envelope.error?.code).toBe("auth_changed");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });
 
 

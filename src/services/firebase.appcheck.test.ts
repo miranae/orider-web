@@ -260,6 +260,20 @@ describe("ensureAppCheckReady", () => {
     expect(mocks.initializeAppCheck).not.toHaveBeenCalled();
   });
 
+  it("obtains an explicit token for a QA session after an attestation failure", async () => {
+    mocks.runtimeConfig.firebaseProjectId = "miranae-orider-g1";
+    mocks.auth.currentUser = { uid: "qa_beta_m4_20261024_a", isAnonymous: false };
+    mocks.getToken.mockRejectedValueOnce(new Error("provider unavailable"))
+      .mockResolvedValue({ token: "verified-app-token" });
+    const firebase = await loadFirebase();
+
+    await firebase.ensureAppCheckReady();
+    expect(mocks.initializeAppCheck).not.toHaveBeenCalled();
+    await expect(firebase.getAppCheckToken()).rejects.toThrow("provider unavailable");
+    await expect(firebase.getAppCheckToken()).resolves.toBe("verified-app-token");
+    expect(mocks.initializeAppCheck).toHaveBeenCalledOnce();
+  });
+
   it("requires App Check again immediately after switching away from QA", async () => {
     mocks.runtimeConfig.firebaseProjectId = "miranae-orider-g1";
     mocks.auth.currentUser = { uid: "qa_beta_m4_20261024_a", isAnonymous: false };
