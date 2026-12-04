@@ -2,6 +2,7 @@ import { doc, onSnapshot } from "firebase/firestore";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { activityMapWorldEndpoint, subscribeActivityMapSignals } from "../features/ride-world/activityMapSignalPool";
 import { isPermissionDeniedError } from "../utils/firebaseErrors";
+import { revokeCachedNativeActivityPhoto } from "./nativeActivityPhotoCache";
 import type { PublicActivityDetail } from "./publicActivityDetail";
 
 export const PUBLIC_ACCESS_VERIFIED_TTL_MS = 5 * 60_000;
@@ -107,6 +108,7 @@ function watchSignals(scope: Scope, id: string, entry: Entry) {
       entry.watching = false;
       if (isPermissionDeniedError(error) && !entry.firestoreDenied) {
         entry.firestoreDenied = true;
+        revokeCachedNativeActivityPhoto(services, id);
         invalidate(entry);
       }
       releaseBaselineWaiters(entry);
@@ -120,6 +122,7 @@ function watchSignals(scope: Scope, id: string, entry: Entry) {
     if (denied) {
       if (!entry.worldDenied) {
         entry.worldDenied = true;
+        revokeCachedNativeActivityPhoto(services, id);
         invalidate(entry);
       }
       releaseBaselineWaiters(entry);
