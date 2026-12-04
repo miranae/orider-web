@@ -2,6 +2,8 @@
 
 이 문서는 Orider Web에서 변경을 어디에 두어야 하는지 설명합니다. 영문 문서는 [CONTRIBUTOR_ARCHITECTURE-en.md](CONTRIBUTOR_ARCHITECTURE-en.md)를 참고하세요.
 
+관련 판정은 [관리자 웹과 공개 웹 중복 통합 사전 판정](architecture/admin-web-dedup-triage.md)을 참고하세요.
+
 ## 기본 구조
 
 | 위치 | 역할 |
