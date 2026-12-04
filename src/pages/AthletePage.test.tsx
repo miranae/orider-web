@@ -925,6 +925,25 @@ it("uses the injected app for the athlete's initial and continued segment pages"
   expect(mockCallableInvocations.filter(call => call.name === "getPublicSegmentMetadata").at(-1)?.data).toMatchObject({ cursor: "segment-next" });
 });
 
+it("reuses a public profile's creator metadata on reopen and reads again after its access signal changes", async () => {
+  const services = { auth: { currentUser: null }, firestore: {}, functions: {},
+    ensureAppCheckReady: vi.fn().mockResolvedValue(undefined), getAppCheckToken: vi.fn().mockResolvedValue(null) } as unknown as FirebaseServices;
+  const profile = { nickname: "Segment creator", profilePublic: true, athleteTotalsSignal: "before" };
+  setDocData("users_public/athlete-1", profile);
+  let calls = 0;
+  setCallableImplementation("getPublicSegmentMetadata", () => ({ data: { items: [{ id: "segment", name: `Creator segment ${++calls}` }], cursor: null, hasMore: false } }));
+  const view = () => renderWithProviders(<FirebaseServicesProvider services={services}><AthletePage /></FirebaseServicesProvider>);
+  const first = view();
+  await screen.findByRole("link", { name: /Creator segment 1/ });
+  first.unmount();
+  view();
+  await screen.findByRole("link", { name: /Creator segment 1/ });
+  expect(calls).toBe(1);
+  act(() => setDocData("users_public/athlete-1", { ...profile, athleteTotalsSignal: "after" }));
+  await screen.findByRole("link", { name: /Creator segment 2/ });
+  expect(calls).toBe(2);
+});
+
 it("ignores an old segment continuation when the embedded app is replaced for the same athlete", async () => {
   const services = () => ({ auth: { currentUser: null }, firestore: {}, functions: {}, ensureAppCheckReady: vi.fn().mockResolvedValue(undefined), getAppCheckToken: vi.fn().mockResolvedValue(null) }) as unknown as FirebaseServices;
   const first = services(), next = services();

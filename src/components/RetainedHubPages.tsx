@@ -62,7 +62,8 @@ export function RetainedHubPages({ path, hub, owner, children }: {
     // 탭으로 같은 화면에 돌아온 이동은 새 방문이 아니다 — 새 location(key)을 주면 피드처럼 location.key 로
     // 다시 그리는 화면이 데이터를 다시 불러오는 것처럼 보인다. 보던 location 을 그대로 준다.
     const previous = pages.current.get(current)?.location;
-    const revisit = previous && isHubReturnState(location.state) && previous.pathname === location.pathname
+    const revisit = previous && isHubReturnState(location.state)
+      && previous.pathname.replace(/\/$/, "") === location.pathname.replace(/\/$/, "")
       && previous.search === location.search && previous.hash === location.hash;
     // 최근에 본 화면을 맨 뒤로 옮겨 가장 오래 안 본 화면부터 버린다.
     pages.current.delete(current);

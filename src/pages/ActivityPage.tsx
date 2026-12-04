@@ -11,10 +11,11 @@ import { ActivityReanalysisControl } from "../features/activity/detail/ActivityR
 import type { JourneyOutcome } from "../services/journeyMeasurement";
 import { useJourneyReadiness, ownerAnalysisOutcome } from "../hooks/useJourneyReadiness";
 import { activityIndependentRoute } from "../features/activity/detail/activityIndependentRoute";
-import { createPublicActivityClient, isPublicActivityAccessError, type PublicActivityDetail } from "../services/publicActivityDetail";
+import { createPublicActivityClient, type PublicActivityDetail } from "../services/publicActivityDetail";
 import ActivityDetailLoading from "../features/activity/detail/ActivityDetailLoading";
 import { useAuthorizedActivityComments } from "../features/activity/detail/useAuthorizedActivityComments";
 import { ActivityPublicAccess, type ActivityPublicAccessState } from "../features/activity/detail/ActivityPublicAccess";
+import { usePublicActivityPhotoInventory } from "../features/activity/detail/usePublicActivityPhotoInventory";
 import type { PublicActivitySessionOptions } from "../hooks/usePublicActivitySession";
 import ActivityMapThumbnailReplaceControl from "../components/activity/ActivityMapThumbnailReplaceControl";
 import { loadActivityDiscovery } from "../services/activityDiscovery";
@@ -216,23 +217,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   // Photo upload/delete
   const photoServices = useFirebaseServices();
   const uploadedPhotoIdentity = `${activityId ?? ""}:${user?.uid ?? "guest"}`;
-  const [publicPhotosBusy, setPublicPhotosBusy] = useState(false);
-  const [publicPhotosError, setPublicPhotosError] = useState<string | null>(null);
-  const publicPhotoGeneration = useRef(0);
-  useEffect(() => () => { publicPhotoGeneration.current++; }, [publicAccess?.session.client, activityId]);
-  const loadPublicPhotos = async () => {
-    if (!publicAccess || !activityId || publicPhotosBusy) return;
-    const generation = publicPhotoGeneration.current;
-    setPublicPhotosBusy(true); setPublicPhotosError(null);
-    try {
-      const page = await publicAccess.session.client.photos(activityId);
-      if (generation !== publicPhotoGeneration.current) return;
-      publicAccess.session.setDetail(current => current ? { ...current, content: { ...current.content, photos: page.photos }, uploadedPhotosTruncated: page.truncated } : current);
-    } catch (error) {
-      if (generation !== publicPhotoGeneration.current) return;
-      if (isPublicActivityAccessError(error)) publicAccess.session.revokeAccess(); else setPublicPhotosError(t("publicDetail.photosFailed"));
-    } finally { if (generation === publicPhotoGeneration.current) setPublicPhotosBusy(false); }
-  };
+  const publicPhotoInventory = usePublicActivityPhotoInventory(publicAccess);
   const [uploadedPhotoState, setUploadedPhotoState] = useState<{ identity: string; photos: UploadedPhoto[] } | null>(null);
   const uploadedPhotos = uploadedPhotoState?.identity === uploadedPhotoIdentity ? uploadedPhotoState.photos : [];
   const [photoUploading, setPhotoUploading] = useState(false);
@@ -568,7 +553,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     const deletedAt = Date.now();
     await updateDoc(doc(firestore, "activities", activityId), { deletedAt });
     revokeCachedNativeActivityPhoto(photoServices, activityId);
-    announceActivityContentChange(activityId);
+    announceActivityContentChange(activityId, { membershipMayChange: true, groupRideId: activity?.groupRideId });
     setActivity({ ...activity, deletedAt } as Activity);
     showToast(t("page.deleteToast"), "info");
   };
@@ -1181,7 +1166,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   // 지도 마커·팝업도 숨긴 Strava 사진을 빼고 그린다.
   const mapPhotos = withoutHiddenStreamPhotos(photos, hiddenProviderIds);
   const overviewPhotoCandidates: OverviewPhoto[] = [
-    ...(isActivityOwner && activity.source === "orider" && uploadedPhotoState?.identity === uploadedPhotoIdentity ? [] : withoutHiddenProviderPhotos(activityOverviewMedia(photos, publishedContent?.photos), hiddenProviderIds)),
+    ...(isActivityOwner && activity.source === "orider" && uploadedPhotoState?.identity === uploadedPhotoIdentity ? [] : withoutHiddenProviderPhotos(activityOverviewMedia(photos, publicPhotoInventory.photos ?? publishedContent?.photos), hiddenProviderIds)),
     ...uploadedPhotos.map(photo => ({ ...photo, id: `upload-${photo.id}`, uploadId: photo.id, ownerId: photo.userId })),
   ];
   // Owner uploads carry deletion/location controls; prefer them over the same published preview.
@@ -1379,8 +1364,8 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         onRestoreProviderPhotos={isActivityOwner && hiddenProviderIds.length ? () => { void providerPhotos.change(hiddenProviderIds.slice(0, 50), false); } : undefined}
         companions={visibleCoRiders} achievements={overviewAchievements}
  coverPhotoId={activity.source === "orider" ? coverPhotoId : null} canChooseCover={activity.source === "orider"} owner={isActivityOwner} viewerId={user?.uid} uploading={photoUploading} canUpload={uploadedPhotos.length < MAX_PHOTOS}
-        loadingPhotos={publicAccess ? publicPhotosBusy : loadingStreams || showStreamSpinner} photoError={publicAccess ? publicPhotosError : (activity.photoCount ?? 0) > overviewPhotos.length ? streamsError : null} canLoadPhotos={!streamsSignInRequired}
-        onSignIn={() => { void signIn(); }} onLoadPhotos={() => { if (publicAccess) { void loadPublicPhotos(); return; } if (streamsError) void retryStreams(); else requestStreams(); }} onUpload={() => photoInputRef.current?.click()}
+        loadingPhotos={publicAccess ? publicPhotoInventory.busy : loadingStreams || showStreamSpinner} photoError={publicAccess ? publicPhotoInventory.failed ? t("publicDetail.photosFailed") : null : (activity.photoCount ?? 0) > overviewPhotos.length ? streamsError : null} canLoadPhotos={publicAccess ? publicPhotoInventory.canLoad : !streamsSignInRequired}
+        onSignIn={streamsSignInRequired ? () => { void signIn(); } : undefined} onLoadPhotos={() => { if (publicAccess) { void publicPhotoInventory.load(); return; } if (streamsError) void retryStreams(); else requestStreams(); }} onUpload={() => photoInputRef.current?.click()}
         onDelete={id => { const photo = uploadedPhotos.find(item => item.id === id); if (photo) void handleDeletePhoto(photo); }}
         onLocate={location => { locatePhoto(location); document.getElementById("activity-route-map")?.scrollIntoView({ behavior: "smooth" }); }}
         onShowResults={() => setActiveTab("segments")} />}

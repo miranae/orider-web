@@ -1,18 +1,26 @@
 import { doc, onSnapshot } from "firebase/firestore";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { activityMapWorldEndpoint, subscribeActivityMapSignals } from "../features/ride-world/activityMapSignalPool";
+import type { ActivityStreams } from "@shared/types";
 import type { PublicActivityDetail } from "./publicActivityDetail";
 
 export const PUBLIC_ACCESS_VERIFIED_TTL_MS = 5 * 60_000;
 const MAX_CACHED_DETAILS = 8;
+const MAX_CACHED_STREAMS = 2;
 const SIGNAL_BASELINE_WAIT_MS = 250;
 
 type Viewer = FirebaseServices["auth"]["currentUser"];
 export type PublicActivityReceipt = { detail: PublicActivityDetail; verifiedAt: number };
+type DetailSubreads = {
+  streams: ActivityStreams;
+  photos: { photos: NonNullable<PublicActivityDetail["content"]["photos"]>; truncated: boolean };
+};
+type Subread<T> = { pending: Promise<T> } | { result: T };
 type Entry = {
   version: number;
   revokedAt?: number;
   receipt?: PublicActivityReceipt;
+  subreads?: Map<keyof DetailSubreads, Subread<DetailSubreads[keyof DetailSubreads]>>;
   reusableReceipt: boolean;
   pending?: { version: number; promise: Promise<PublicActivityReceipt> };
   listeners: Set<() => void>;
@@ -34,6 +42,7 @@ type Scope = {
 };
 
 const scopes = new WeakMap<FirebaseServices, Scope>();
+const receiptOwners = new WeakMap<PublicActivityReceipt, { scope: Scope; entry: Entry; version: number }>();
 const isFresh = ({ verifiedAt }: PublicActivityReceipt) => {
   const age = Date.now() - verifiedAt;
   return age >= 0 && age < PUBLIC_ACCESS_VERIFIED_TTL_MS;
@@ -77,6 +86,7 @@ function trim(scope: Scope) {
 function invalidate(entry: Entry, notify = true) {
   entry.version++;
   entry.receipt = undefined;
+  entry.subreads = undefined;
   if (notify) for (const listener of entry.listeners) listener();
 }
 export function forgetPublicActivityDetail(services: FirebaseServices, id: string, revoked = false) {
@@ -84,6 +94,10 @@ export function forgetPublicActivityDetail(services: FirebaseServices, id: strin
   if (!entry) return;
   invalidate(entry, false);
   if (revoked) entry.revokedAt = entry.version;
+}
+export function discardPublicActivityRevisit(services: FirebaseServices, id: string) {
+  const entry = scopes.get(services)?.entries.get(id);
+  if (entry) entry.reusableReceipt = false;
 }
 
 function watchSignals(scope: Scope, id: string, entry: Entry) {
@@ -128,6 +142,7 @@ function watchSignals(scope: Scope, id: string, entry: Entry) {
     } else if (receivedBaseline && failed) {
       entry.worldGap = true;
       entry.receipt = undefined;
+      entry.subreads = undefined;
     }
   }) : undefined;
   const changed = (event: Event) => {
@@ -182,12 +197,75 @@ export function subscribePublicActivityDetailChanges(services: FirebaseServices,
 
 function remember(scope: Scope, id: string, entry: Entry, receipt: PublicActivityReceipt, reusable: boolean) {
   entry.receipt = receipt;
+  entry.subreads = undefined;
+  receiptOwners.set(receipt, { scope, entry, version: entry.version });
   entry.reusableReceipt = reusable;
   clearTimeout(entry.timeout);
   entry.timeout = setTimeout(() => {
     entry.receipt = undefined;
+    entry.subreads = undefined;
     if (!entry.listeners.size && !entry.pending) remove(scope, id, entry);
   }, Math.max(0, receipt.verifiedAt + PUBLIC_ACCESS_VERIFIED_TTL_MS - Date.now()));
+}
+
+export class PublicActivitySubreadSuperseded extends Error {
+  constructor() { super("public_activity_subread_superseded"); }
+}
+
+function owningEntry(services: FirebaseServices, receipt: PublicActivityReceipt) {
+  const owner = receiptOwners.get(receipt);
+  if (!owner || owner.scope.services !== services || !isCurrent(owner.scope)) return null;
+  const { entry, version } = owner;
+  return entry.version === version && owner.scope.entries.get(receipt.detail.activity.id) === entry
+    && (entry.receipt === receipt || (!entry.receipt && !entry.worldGap)) ? entry : null;
+}
+
+export function getCachedPublicActivitySubread<K extends keyof DetailSubreads>(
+  services: FirebaseServices, receipt: PublicActivityReceipt | undefined, key: K,
+): DetailSubreads[K] | undefined {
+  if (!receipt || !isFresh(receipt)) return undefined;
+  const cached = owningEntry(services, receipt)?.subreads?.get(key) as Subread<DetailSubreads[K]> | undefined;
+  return cached && "result" in cached ? cached.result : undefined;
+}
+
+/** Cache only a successful subread of the exact server-approved detail. Export is a separate read. */
+export async function readPublicActivitySubread<K extends keyof DetailSubreads>(
+  services: FirebaseServices, receipt: PublicActivityReceipt | undefined, key: K,
+  load: () => Promise<DetailSubreads[K]>, force = false,
+): Promise<DetailSubreads[K]> {
+  if (!receipt) return load();
+  const entry = owningEntry(services, receipt);
+  if (!entry) throw new PublicActivitySubreadSuperseded();
+  const reusable = isFresh(receipt);
+  const subreads = reusable ? (entry.subreads ??= new Map()) : undefined;
+  const cached = subreads?.get(key) as Subread<DetailSubreads[K]> | undefined;
+  if (cached && "pending" in cached) return cached.pending;
+  if (!force && cached && "result" in cached) return cached.result;
+  const verify = () => {
+    if (owningEntry(services, receipt) !== entry) throw new PublicActivitySubreadSuperseded();
+  };
+  const pending = load().then(result => {
+    verify();
+    if (subreads && subreads === entry.subreads && isFresh(receipt)) {
+      subreads.set(key, { result });
+      // Stream files are much larger than detail or photo-list metadata.
+      if (key === "streams") {
+        const siblings = [...(receiptOwners.get(receipt)?.scope.entries.values() ?? [])].filter(other => {
+          const stream = other.subreads?.get("streams");
+          return other !== entry && !!stream && "result" in stream;
+        });
+        for (const older of siblings.slice(0, Math.max(0, siblings.length - MAX_CACHED_STREAMS + 1))) older.subreads?.delete("streams");
+      }
+    }
+    return result;
+  }).catch(error => {
+    const current = subreads?.get(key);
+    if (current && "pending" in current && current.pending === pending) subreads?.delete(key);
+    verify();
+    throw error;
+  });
+  subreads?.set(key, { pending });
+  return pending;
 }
 
 /** Use the last server-verified receipt without extending its lifetime on a revisit. */

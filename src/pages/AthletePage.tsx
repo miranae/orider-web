@@ -482,15 +482,17 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
   const [segmentCursor, setSegmentCursor] = useState<string | null>(null);
   const [segmentsMore, setSegmentsMore] = useState(false);
   const [segmentsBusy, setSegmentsBusy] = useState(false);
-  const segmentScope = useRef(readIdentity);
-  segmentScope.current = readIdentity;
+  const segmentIdentity = useMemo(() => ({ readIdentity, activityRowsRevision }), [readIdentity, activityRowsRevision]);
+  const segmentScope = useRef(segmentIdentity);
+  segmentScope.current = segmentIdentity;
   const loadMoreSegments = async () => {
-    if (!userId || !segmentCursor || segmentsBusy) return;
-    const scope = readIdentity;
+    if (!userId || !segmentCursor || segmentsBusy || !profileReadReady || !activityAccessAllowed) return;
+    const scope = segmentIdentity;
     setSegmentsBusy(true);
     try {
-      const page = await loadSegmentMetadataPage({ mode: "creator", creatorUid: userId, cursor: segmentCursor }, services);
-      if (segmentScope.current !== scope) return;
+      const page = await loadSegmentMetadataPage({ mode: "creator", creatorUid: userId, cursor: segmentCursor }, services,
+        !isOwnProfile && trustedSignals ? { revision: activityRowsRevision } : undefined);
+      if (segmentScope.current !== scope || !activityAccessCurrent()) return;
       setMySegments(previous => [...previous, ...page.items.map(data => ({ id: data.id, name: String(data.name ?? ""), distance: Number(data.distance ?? 0), status: String(data.status ?? "active"), createdAt: Number(data.createdAt ?? 0) }))]);
       setSegmentCursor(page.cursor); setSegmentsMore(page.hasMore);
     } catch (error) { logClientError("AthletePage.moreSegments", error, {}, services); }
@@ -864,13 +866,14 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
     }
     let active = true;
     setMySegments([]); setSegmentsMore(false); setSegmentCursor(null); setSegmentsBusy(false);
-    loadSegmentMetadataPage({ mode: "creator", creatorUid: userId }, services).then((page) => {
-      if (!active) return;
+    loadSegmentMetadataPage({ mode: "creator", creatorUid: userId }, services,
+      !isOwnProfile && trustedSignals ? { revision: activityRowsRevision } : undefined).then((page) => {
+      if (!active || !activityAccessCurrent()) return;
       setSegmentCursor(page.cursor); setSegmentsMore(page.hasMore);
       setMySegments(page.items.map(data => ({ id: data.id, name: String(data.name ?? ""), distance: Number(data.distance ?? 0), status: String(data.status ?? "active"), createdAt: Number(data.createdAt ?? 0) })));
     }).catch((err) => logClientError("AthletePage.bg", err, {}, services));
     return () => { active = false; };
-  }, [userId, profileReadReady, activityAccessAllowed, readIdentity, services]);
+  }, [userId, profileReadReady, activityAccessAllowed, readIdentity, services, activityAccessCurrent, activityRowsRevision, isOwnProfile, trustedSignals]);
 
   // Check friend relationship
   useEffect(() => {
