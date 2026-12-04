@@ -2933,32 +2933,9 @@
     "done": "Replaced with the new thumbnail.",
     "failed": "Couldn't recreate it. Please try again shortly."
   },
-  "mapPrivacy": {
-    "title": "Public map privacy",
-    "current": "Saved settings: start radius {{startMeters}}m · finish radius {{endMeters}}m",
-    "explanation": "Hide a 0–5,000m radius around the start and finish, including return visits. Public maps show only the longest safe section. Your original analysis stays intact.",
-    "start": "Start protection radius (m)",
-    "end": "Finish protection radius (m)",
-    "unsaved": "Unsaved preview — not applied to the public map yet.",
-    "published": "Map under the current visibility setting",
-    "no_gps": "Route GPS is unavailable, so a safe section cannot be calculated. Saving a protection radius hides the entire public map.",
-    "hidden": "No section remains outside the protection areas. The public map is hidden.",
-    "changed_source": "The original route changed. The public map is hidden until you preview and save again.",
-    "preview": "Preview changes",
-    "save": "Save these settings",
-    "limit": "Previously downloaded or shared images cannot be recalled. Photos may reveal locations.",
-    "failed": "Could not verify the settings. Reload and try again.",
-    "conflict": "The settings or route changed elsewhere. Reload the latest state.",
-    "saved": "Public map privacy settings saved.",
-    "visibility": {
-      "everyone": "Map shown on this public activity",
-      "friends": "Map shared with friends",
-      "followers": "Map visible to people who follow you",
-      "private": "Private activity — not shown to other people."
-    },
+  "mapPreview": {
     "liveFailed": "The current public map could not be verified. Return to this view to retry.",
-    "liveUnavailable": "No currently verified public route.",
-    "revocationPending": "Access removal for the previous map image is incomplete. The public map is hidden. Preview and save again."
+    "liveUnavailable": "No currently verified public route."
   },
   "embeddedProfile": {
     "back": "Back",

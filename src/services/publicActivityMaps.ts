@@ -3,7 +3,7 @@ import { withActivityMapDeadline } from "./activityMapDeadline";
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from "firebase/functions";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { isFunctionsGatewayRuntime, getRuntimeConfig, isEmulatorRuntime } from "./runtimeConfig";
-export interface PublicActivityMap { activityId: string; revision: string; mapPreview: { encodedPolyline: string | null; encodedPolylineParts?: string[]; imageUrl: string | null; squareImageUrl?: string | null }; privacyEnabled?: boolean; contentRevision?: number | null; contentSelectedRevision?: number | null }
+export interface PublicActivityMap { activityId: string; revision: string; mapPreview: { encodedPolyline: string | null; encodedPolylineParts?: string[]; imageUrl: string | null; squareImageUrl?: string | null }; contentRevision?: number | null; contentSelectedRevision?: number | null }
 /** 분리된 공개 지도는 총 200점 이하의 정규 인코딩만 소비한다. */
 export function decodePublicMapPolylineParts(value: unknown): [number, number][][] | null {
   if (!Array.isArray(value) || value.length < 1 || value.length > 100 || value.some(part =>
@@ -81,14 +81,14 @@ export function loadPublicActivityMap(services: FirebaseServices, activityId: st
         });
         if (!data || !Array.isArray(data.items) || data.items.length !== ids.length || new Set(data.items.map(item => item.activityId)).size !== ids.length || data.items.some(item => !ids.includes(item.activityId))) throw Error("invalid_public_maps");
         for (const item of data.items) {
-          if (!("unavailable" in item) && (typeof item.revision !== "string" || !item.revision || typeof item.privacyEnabled !== "boolean" || !item.mapPreview || ![item.mapPreview.encodedPolyline, item.mapPreview.imageUrl].every(value => value === null || typeof value === "string"))) throw Error("invalid_public_maps");
+          if (!("unavailable" in item) && (typeof item.revision !== "string" || !item.revision || !item.mapPreview || ![item.mapPreview.encodedPolyline, item.mapPreview.imageUrl].every(value => value === null || typeof value === "string"))) throw Error("invalid_public_maps");
           if (!("unavailable" in item) && item.mapPreview.imageUrl) {
             const url = new URL(item.mapPreview.imageUrl);
             if (url.protocol !== "https:" || url.username || url.password) throw Error("invalid_public_maps");
           }
           if (!("unavailable" in item) && item.mapPreview.encodedPolylineParts !== undefined) {
             const parts = item.mapPreview.encodedPolylineParts;
-            if (item.privacyEnabled !== false || item.mapPreview.encodedPolyline !== null || !decodePublicMapPolylineParts(parts)) throw Error("invalid_public_maps");
+            if (item.mapPreview.encodedPolyline !== null || !decodePublicMapPolylineParts(parts)) throw Error("invalid_public_maps");
             // 분리된 경로에 예전 연결 선이 그려진 정적 이미지를 섞지 않는다.
             item.mapPreview = { ...item.mapPreview, imageUrl: null, squareImageUrl: null };
           }
@@ -112,7 +112,13 @@ export function loadPublicActivityMap(services: FirebaseServices, activityId: st
         for (const [id, pending] of batch) {
           if (!pending.consumers.size) continue;
           const item = data.items.find(item => item.activityId === id)!;
-          pending.resolve("unavailable" in item ? null : item);
+          pending.resolve("unavailable" in item ? null : {
+            activityId: item.activityId,
+            revision: item.revision,
+            mapPreview: item.mapPreview,
+            contentRevision: item.contentRevision,
+            contentSelectedRevision: item.contentSelectedRevision,
+          });
         }
       } catch (error) {
         const failure = error as { code?: string; details?: { retryAfterSeconds?: unknown } } | null;

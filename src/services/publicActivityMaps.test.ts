@@ -4,7 +4,7 @@ import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 const m = vi.hoisted(() => ({ call: vi.fn(), ready: vi.fn(), fn: {} }));
 vi.mock("firebase/functions", () => ({ getFunctions: () => m.fn, connectFunctionsEmulator: vi.fn(), httpsCallable: () => m.call }));
 vi.mock("./runtimeConfig", async (importOriginal) => ({ ...await importOriginal<typeof import("./runtimeConfig")>(), getRuntimeConfig: () => ({ appEnvironment: "production" }), isEmulatorRuntime: () => false }));
-const row = (activityId: string) => ({ activityId, revision: "r1", privacyEnabled: true, mapPreview: { encodedPolyline: null, imageUrl: null } });
+const row = (activityId: string) => ({ activityId, revision: "r1", mapPreview: { encodedPolyline: null, imageUrl: null } });
 const services = () => ({ auth: { currentUser: { uid: "a" } }, functions: { app: {} }, ensureAppCheckReady: m.ready } as unknown as FirebaseServices);
 beforeEach(() => { vi.clearAllMocks(); m.ready.mockResolvedValue(undefined); m.call.mockImplementation(async ({ activityIds }) => ({ data: { items: activityIds.map(row) } })); });
 it("coalesces duplicate concurrent maps and caps each batch at twenty without caching payloads", async () => {
@@ -64,7 +64,7 @@ it("times out hung App Check, prevents late dispatch, and lets a later retry suc
  } finally { vi.useRealTimers(); }
 });
 it("passes a stored square map image through and drops only a malformed square value", async () => {
- const item = { ...row("a"), privacyEnabled: false, mapPreview: { encodedPolyline: null, imageUrl: null, squareImageUrl: "https://firebasestorage.googleapis.com/v0/b/test/o/sq.webp" } };
+ const item = { ...row("a"), mapPreview: { encodedPolyline: null, imageUrl: null, squareImageUrl: "https://firebasestorage.googleapis.com/v0/b/test/o/sq.webp" } };
  m.call.mockResolvedValueOnce({ data: { items: [item] } });
  await expect(loadPublicActivityMap(services(), "a")).resolves.toEqual(item);
  for (const squareImageUrl of ["http://example.test/sq.webp", 7, "not a url"]) {
@@ -75,21 +75,26 @@ it("passes a stored square map image through and drops only a malformed square v
 
 it("accepts bounded disconnected geometry and discards a stale joined image", async () => {
  const parts = [encodePolyline([[37, 127], [37.01, 127.01]]), encodePolyline([[38, 128], [38.01, 128.01]])];
- const item = { ...row("a"), privacyEnabled: false, mapPreview: { encodedPolyline: null, encodedPolylineParts: parts, imageUrl: "https://example.test/old.webp" } };
+ const item = { ...row("a"), mapPreview: { encodedPolyline: null, encodedPolylineParts: parts, imageUrl: "https://example.test/old.webp" } };
  m.call.mockResolvedValueOnce({ data: { items: [item] } });
  const result = await loadPublicActivityMap(services(), "a");
  expect(result?.mapPreview).toEqual({ encodedPolyline: null, encodedPolylineParts: parts, imageUrl: null, squareImageUrl: null });
 });
 it.each([[], ["_"], Array(101).fill("????"), [encodePolyline(Array.from({length:201}, (_, i) => [37+i/10000, 127] as [number,number]))]].map(parts => ({ parts })))("rejects malformed or unbounded disconnected geometry", async ({ parts: encodedPolylineParts }) => {
- m.call.mockResolvedValueOnce({ data: { items: [{ ...row("a"), privacyEnabled: false, mapPreview: { encodedPolyline: null, imageUrl: null, encodedPolylineParts } }] } });
+ m.call.mockResolvedValueOnce({ data: { items: [{ ...row("a"), mapPreview: { encodedPolyline: null, imageUrl: null, encodedPolylineParts } }] } });
  await expect(loadPublicActivityMap(services(), "a")).rejects.toThrow("invalid_public_maps");
 });
-it("does not permit segmented geometry to bypass a protected map or coexist with a joined route", async () => {
+it("rejects responses with both joined and disconnected geometry", async () => {
  const parts = [encodePolyline([[37,127],[37.01,127.01]])];
- for (const patch of [{privacyEnabled:true, encodedPolyline:null}, {privacyEnabled:false, encodedPolyline:parts[0]}]) {
-  m.call.mockResolvedValueOnce({ data: { items: [{ ...row("a"), privacyEnabled: patch.privacyEnabled, mapPreview: { encodedPolyline: patch.encodedPolyline, imageUrl:null, encodedPolylineParts:parts } }] } });
-  await expect(loadPublicActivityMap(services(), "a")).rejects.toThrow("invalid_public_maps");
- }
+ m.call.mockResolvedValueOnce({ data: { items: [{ ...row("a"), mapPreview: { encodedPolyline: parts[0], imageUrl: null, encodedPolylineParts: parts } }] } });
+ await expect(loadPublicActivityMap(services(), "a")).rejects.toThrow("invalid_public_maps");
+});
+
+it("uses the entire authorized route even if the server still sends the retired flag", async () => {
+ const encodedPolyline = encodePolyline([[37, 127], [37.01, 127.01], [37.02, 127.02]]);
+ const item = { ...row("a"), mapPreview: { encodedPolyline, imageUrl: null } };
+ m.call.mockResolvedValueOnce({ data: { items: [{ ...item, privacyEnabled: true }] } });
+ await expect(loadPublicActivityMap(services(), "a")).resolves.toEqual(item);
 });
 
 it("bounds dispatches to ten batches per ten seconds and skips abandoned queued cards", async () => {

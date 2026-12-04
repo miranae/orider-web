@@ -237,7 +237,7 @@ export default function ActivityCard({
   homeLabels = false,
 }: ActivityCardProps) {
   const activity = withActivityPresentation(rawActivity);
-  const { feedMapPreviewApproval, mapPrivacyEnabled, squareMapImageUrl } = activity as DiscoveryActivity;
+  const { feedMapPreviewApproval, squareMapImageUrl } = activity as DiscoveryActivity;
   const { t } = useTranslation("activity");
   const { t: tCommon } = useTranslation("common");
   const timeAgo = useTimeAgo();
@@ -496,7 +496,6 @@ export default function ActivityCard({
           contentSelectedRevision={activity.contentSelectedRevision}
           priority={priority}
           publishBothShapes
-          mapPrivacyEnabled={mapPrivacyEnabled === true || Object.prototype.hasOwnProperty.call(activity, "activityMapPrivacyV1")}
           feedPreviewApproval={feedMapPreviewApproval}
         />
       )}

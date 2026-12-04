@@ -24,7 +24,7 @@ if (lstatSync(directory, { throwIfNoEntry: false })) throw new Error("output dir
 const transportPaths = [
   "src/services/runtimeConfig.ts", "src/services/firebase.ts", "src/embedded/embeddedFirebase.ts",
   "src/services/activityDiscovery.ts", "src/services/friendInvitePreview.ts", "src/services/nativeActivityPhoto.ts",
-  "src/services/accountDeletion.ts", "src/services/activityMapPrivacy.ts", "src/services/activitySocialFunctions.ts",
+  "src/services/accountDeletion.ts", "src/services/activitySocialFunctions.ts",
   "src/services/publicActivityMaps.ts", "src/services/webNotifications.ts", "src/services/publicActivityDetail.ts",
   "src/features/group/groupCalendar.ts", "src/features/board/useBoardBlocks.ts", "src/services/analysisCapability.ts",
   "src/services/personalDataApi.ts", "src/services/canonicalApi.ts", "src/pages/PostDetailPage.tsx",

@@ -64,6 +64,19 @@ describe("ActivityPage presentation", () => {
     expect(mockCallableInvocations.map(call => call.name)).not.toContain("getActivityPublicMaps");
   });
 
+  it("offers thumbnail replacement on the owner's route without the retired map settings", async () => {
+    const activity = createMockActivity({
+      id: mockRoute.activityId, userId: "test-uid",
+      thumbnailTrack: encodePolyline([[37, 127], [37.01, 127.01]]), mapImageUrl: "https://example.test/thumbnail.webp",
+    });
+    setDocData(`activities/${activity.id}`, { ...activity, activityMapPrivacyV1: { startMeters: 500, endMeters: 500 } });
+    renderWithProviders(<ActivityPage />, { authenticated: true });
+
+    expect(await screen.findByRole("button", { name: "지도 썸네일 다시 만들기" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "공개 지도 보호 설정" })).not.toBeInTheDocument();
+    expect(routeMapProps.mock.lastCall?.[0].polyline).toBe(activity.thumbnailTrack);
+  });
+
   it("keeps legacy public Insights links available in unified Analysis without owner-only comparison or publishing", async () => {
     mockRoute.activityId = "public-insights-tab";
     setDocData(`activities/${mockRoute.activityId}`, createMockActivity({ id: mockRoute.activityId, userId: "another-owner" }) as unknown as Record<string, unknown>);

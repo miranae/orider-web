@@ -15,11 +15,12 @@ vi.mock("../services/publicActivityMaps", () => ({ loadPublicActivityMap: vi.fn(
 // 실제 지도 SDK 대신 표시 지도와 숨겨진 캡처 지도를 구분한다.
 vi.mock("./RouteMap", () => ({
   // 업로드 캡처 뷰포트만 pixelRatio 를 고정한다(실시간 지도도 세션 스냅샷용 preserveDrawingBuffer 를 쓴다).
-  default: ({ interactive, fallbackImageUrl, pixelRatio }: { interactive?: boolean; fallbackImageUrl?: string | null; pixelRatio?: number }) => (
+  default: ({ interactive, fallbackImageUrl, pixelRatio, polyline }: { interactive?: boolean; fallbackImageUrl?: string | null; pixelRatio?: number; polyline?: string }) => (
     <div
       data-testid={pixelRatio != null ? "capture-map" : "route-map"}
       data-interactive={String(interactive)}
       data-fallback-image-url={fallbackImageUrl ?? ""}
+      data-polyline={polyline}
     >
       Map
     </div>
@@ -232,7 +233,7 @@ describe("ActivityCard", () => {
     const activity = createMockActivity({
       mapImageUrl: "https://storage.googleapis.com/legacy/map.webp",
     });
-    vi.mocked(loadPublicActivityMap).mockResolvedValue({ activityId: activity.id, revision: "current", privacyEnabled: false, mapPreview: { encodedPolyline: activity.thumbnailTrack!, imageUrl: activity.mapImageUrl! } });
+    vi.mocked(loadPublicActivityMap).mockResolvedValue({ activityId: activity.id, revision: "current", mapPreview: { encodedPolyline: activity.thumbnailTrack!, imageUrl: activity.mapImageUrl! } });
     renderWithProviders(<ActivityCard activity={activity} />);
 
     await waitFor(() => {
@@ -306,5 +307,18 @@ it("keeps the list map hidden when the server intentionally supplies no safe thu
   vi.mocked(loadPublicActivityMap).mockClear();
   renderWithProviders(<ActivityCard activity={createMockActivity({id: "split-list-without-preview", thumbnailTrack: "", mapImageUrl: null})} />);
   expect(screen.queryByTestId("route-map")).not.toBeInTheDocument();
+  expect(loadPublicActivityMap).not.toHaveBeenCalled();
+});
+
+it("shows the approved feed route even when the stored activity has an old protection setting", async () => {
+  vi.mocked(loadPublicActivityMap).mockClear();
+  const activity = {
+    ...createMockActivity({ thumbnailTrack: "37.56,126.97;37.57,126.98;37.58,126.99", mapImageUrl: null }),
+    feedMapPreviewApproval: { uid: "viewer" },
+    activityMapPrivacyV1: { startMeters: 500, endMeters: 500 },
+  };
+  renderWithProviders(<ActivityCard activity={activity} />, { authenticated: true, user: { uid: "viewer" } });
+
+  expect(await screen.findByTestId("route-map")).toHaveAttribute("data-polyline", activity.thumbnailTrack);
   expect(loadPublicActivityMap).not.toHaveBeenCalled();
 });

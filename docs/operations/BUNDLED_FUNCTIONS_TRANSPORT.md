@@ -60,7 +60,7 @@ The canonical development deployment selects reviewed main source for production
 Production opt-in also requires the independently reviewed repository pins
 `ORIDER_BUNDLED_BACKEND_SOURCE_SHA` (40 hex) and `ORIDER_BUNDLED_TOPOLOGY_HASH`
 (64 hex). The first health response must match both; later readbacks stay pinned.
-The bundled predeploy checks all 41 canonical social callables on the selected
+The bundled predeploy checks all 38 canonical social callables on the selected
 gateway for HTTP401/UNAUTHENTICATED, then checks backend identity again.
 Development source must be an ancestor of reviewed `origin/main` or `origin/dev`
 before any selected source script, install or cloud authentication runs.

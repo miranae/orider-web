@@ -140,11 +140,6 @@ interface ActivityRouteThumbnailProps {
   publishBothShapes?: boolean;
   /** false 면 화면 밖이다. 데이터는 유지하고 Mapbox 지도만 내린다(WebGL 컨텍스트 반환). */
   onScreen?: boolean;
-  /**
-   * 지도 시작·끝 숨김 설정(`activityMapPrivacyV1`)이 있는 활동이면 true. 받은 미리보기(이미지·경로)를
-   * 먼저 그리지 않고 실시간 공개 지도 확인만 거친다.
-   */
-  mapPrivacyEnabled?: boolean;
   /** The home feed's authorized discovery response supplied this preview. */
   feedPreviewApproval?: FeedMapPreviewApproval;
 }
@@ -212,12 +207,12 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
     observer.observe(host.current); return () => observer.disconnect();
   }, [telemetry]);
   // 피드가 이 뷰어 기준으로 이미 확인해 보낸 미리보기. 표시 모양에 맞는 저장 이미지만 본다(정본 컴포넌트와 같은 규칙).
-  // 시작·끝 숨김 활동과 상세 캡처는 받은 값을 먼저 그리지 않고 지금처럼 실시간 공개 지도만 쓴다.
+  // 상세 캡처는 실시간 공개 지도만 쓴다.
   const viewer = services.auth.currentUser;
   const signedInAt = viewer?.metadata?.lastSignInTime;
   const approval = props.feedPreviewApproval;
   const feedPreviewAllowed = approval?.uid === (viewer?.uid ?? null) && approval.signedInAt === signedInAt
-    && services.isSessionApproved?.(viewer) !== false && !props.mapPrivacyEnabled && !props.captureOnly;
+    && services.isSessionApproved?.(viewer) !== false && !props.captureOnly;
   const feedImageUrl = props.encodedPolylineParts ? null
     : (props.shape === "square" ? props.squareImageUrl : props.mapImageUrl) ?? null;
   const hasFeedPreview = !!(feedImageUrl || props.polyline || props.encodedPolylineParts?.length);
@@ -247,7 +242,7 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
 function MapUnavailableNotice({ failed = false }: { failed?: boolean }) {
   const { t } = useTranslation("activity");
   return <Text as="div" variant="bodySmall" tone="secondary" role="status" style={{ padding: "var(--dim-item-gap)" }}>
-    {t(failed ? "mapPrivacy.liveFailed" : "mapPrivacy.liveUnavailable")}
+    {t(failed ? "mapPreview.liveFailed" : "mapPreview.liveUnavailable")}
   </Text>;
 }
 
@@ -263,7 +258,7 @@ function VerifiedActivityRouteThumbnail(props: ActivityRouteThumbnailProps & { o
   useEffect(() => {
     if (map || settledWithoutRoute) telemetry.end("previewMs");
     if (settledWithoutRoute) {
-      telemetry.finish("fallback", map?.privacyEnabled ? "privacy" : "no_route");
+      telemetry.finish("fallback", "no_route");
     } else if (failed && !hasRoute) {
       const timeout = globalThis.setTimeout(() => {
         telemetry.end("previewMs");
@@ -280,12 +275,12 @@ function VerifiedActivityRouteThumbnail(props: ActivityRouteThumbnailProps & { o
     return () => globalThis.clearTimeout(timeoutId);
   }, [settledWithoutRoute, failed, hasRoute, onSettled]);
   if (map && hasRoute) {
-    return <ActivityRouteThumbnailPublication {...props} key={map.revision} protectedRoute={map.privacyEnabled === true}
-      serverPublishedImage={map.privacyEnabled === false} polyline={map.mapPreview.encodedPolyline ?? ""}
+    return <ActivityRouteThumbnailPublication {...props} key={map.revision}
+      serverPublishedImage polyline={map.mapPreview.encodedPolyline ?? ""}
       encodedPolylineParts={map.mapPreview.encodedPolylineParts} mapImageUrl={map.mapPreview.imageUrl}
       squareImageUrl={map.mapPreview.squareImageUrl}
       contentRevision={map.contentRevision} contentSelectedRevision={map.contentSelectedRevision}
-      allowCapture={!map.mapPreview.encodedPolylineParts && map.privacyEnabled === false && map.contentRevision !== undefined && map.contentSelectedRevision !== undefined} />;
+      allowCapture={!map.mapPreview.encodedPolylineParts && map.contentRevision !== undefined && map.contentSelectedRevision !== undefined} />;
   }
   if (props.captureOnly) return null;
   if (failed || mapResolved) return <MapUnavailableNotice failed={failed} />;
@@ -294,16 +289,15 @@ function VerifiedActivityRouteThumbnail(props: ActivityRouteThumbnailProps & { o
 
 type CanonicalActivityRouteThumbnailProps = ActivityRouteThumbnailProps & {
   telemetry?: ActivityThumbnailTelemetry;
-  protectedRoute?: boolean;
   feedApproved?: boolean;
 };
 
 function ActivityRouteThumbnailPublication(props: CanonicalActivityRouteThumbnailProps) {
-  const { shape = "wide", onSettled, publishBothShapes, allowCapture, protectedRoute, encodedPolylineParts, polyline,
+  const { shape = "wide", onSettled, publishBothShapes, allowCapture, encodedPolylineParts, polyline,
     feedApproved, mapImageUrl, squareImageUrl } = props;
   const primaryImageUrl = shape === "wide" ? mapImageUrl : squareImageUrl;
   const companionImageUrl = shape === "wide" ? squareImageUrl : mapImageUrl;
-  const publishCompanion = publishBothShapes && allowCapture && !protectedRoute && !encodedPolylineParts && !!polyline
+  const publishCompanion = publishBothShapes && allowCapture && !encodedPolylineParts && !!polyline
     && !(feedApproved && companionImageUrl);
   const [primarySettled, setPrimarySettled] = useState(false);
   const [companionSettled, setCompanionSettled] = useState(false);
@@ -342,7 +336,6 @@ export function CanonicalActivityRouteThumbnail({
   shape = "wide",
   onScreen = true,
   telemetry,
-  protectedRoute = false,
   feedApproved = false,
 }: CanonicalActivityRouteThumbnailProps) {
   const { t } = useTranslation("activity");
@@ -402,8 +395,8 @@ export function CanonicalActivityRouteThumbnail({
       && liveHost.current === host && services.auth.currentUser === viewer && services.isSessionApproved?.(viewer) !== false;
     try {
       let output = canvas;
-      // Segmented and protected previews are local snapshots without a stored image.
-      if ((protectedRoute || encodedPolylineParts) && (segmentEffortCount ?? 0) > 0 && map) {
+      // Disconnected previews are local snapshots without a stored image.
+      if (encodedPolylineParts && (segmentEffortCount ?? 0) > 0 && map) {
         const { width, height } = canvas;
         const projection = captureThumbnailProjection(map, canvas, { sourceX: 0, sourceY: 0, sourceWidth: width, sourceHeight: height });
         if (projection) {
@@ -436,7 +429,7 @@ export function CanonicalActivityRouteThumbnail({
         logClientError("ActivityRouteThumbnail.routeSnapshot", error, { activityId }, services, viewer, "", stillCurrent);
       }
     }
-  }, [activityId, encodedPolylineParts, keyIdentity, liveScope, polyline, protectedRoute, routeParts, segmentEffortCount, services, snapshotOwner, telemetry]);
+  }, [activityId, encodedPolylineParts, keyIdentity, liveScope, polyline, routeParts, segmentEffortCount, services, snapshotOwner, telemetry]);
   const handleLiveFallback = useCallback(() => {
     if (telemetry?.active()) telemetry.end("liveMapMs");
     setLiveResult({ key: keyIdentity, outcome: "fallback" });
@@ -540,12 +533,12 @@ export function CanonicalActivityRouteThumbnail({
     if (captureOnly ? !settled : !onScreen || !liveOutcome) return;
     const reason = result?.reason ?? (imageTimedOut ? "image_timeout" : storedUrlFailed ? "stored_url_failed"
       : failedImageUrl ? "captured_url_failed"
-      : encodedPolylineParts ? "segment_parts" : protectedRoute ? "privacy" : !allowCapture ? "capture_not_allowed"
+      : encodedPolylineParts ? "segment_parts" : !allowCapture ? "capture_not_allowed"
         : webpCaptureSupported === false ? "webp_unsupported" : storedImageUrl ? "key_mismatch"
           : liveOutcome === "fallback" ? "map_unavailable" : "missing_image");
     telemetry.finish(liveOutcome ?? "fallback", reason, storedUrlFailed);
   }, [telemetry, captureIdentity, canonicalImageUrl, imageLoaded, captureOnly, failedImageUrl, timedOutImageUrl,
-    settled, onScreen, snapshotUrl, liveResult, keyIdentity, encodedPolylineParts, protectedRoute, allowCapture, storedImageUrl, captureEndedIdentity]);
+    settled, onScreen, snapshotUrl, liveResult, keyIdentity, encodedPolylineParts, allowCapture, storedImageUrl, captureEndedIdentity]);
   useEffect(() => {
     if (settled) onSettled?.();
   }, [settled, onSettled]);
@@ -727,7 +720,7 @@ export function CanonicalActivityRouteThumbnail({
           interactive={false}
           rounded={false}
           preserveDrawingBuffer
-          captureMercator={(protectedRoute || !!encodedPolylineParts) && (segmentEffortCount ?? 0) > 0}
+          captureMercator={!!encodedPolylineParts && (segmentEffortCount ?? 0) > 0}
           onLoad={handleLiveMapLoad}
           onFallback={handleLiveFallback}
           onPreviewReady={feedPreviewOnly ? handleLiveFallback : undefined}

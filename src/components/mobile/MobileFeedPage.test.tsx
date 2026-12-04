@@ -19,7 +19,7 @@ import { signInCancelledError } from "../../utils/signInCancelled";
 vi.mock("../../services/analytics", () => ({ track: vi.fn() }));
 vi.mock("../../services/publicActivityMaps", () => ({ loadPublicActivityMap: vi.fn() }));
 beforeEach(() => {
-  vi.mocked(loadPublicActivityMap).mockImplementation(async (_services, activityId) => ({ activityId, revision: "current", privacyEnabled: false,
+  vi.mocked(loadPublicActivityMap).mockImplementation(async (_services, activityId) => ({ activityId, revision: "current",
     contentRevision: null, contentSelectedRevision: null,
     mapPreview: { encodedPolyline: createMockActivity().thumbnailTrack!, imageUrl: "https://storage.googleapis.com/legacy/map.webp" } }));
 });
@@ -735,7 +735,7 @@ describe("MobileFeedPage", () => {
     const squareImageUrl = mapImageUrl.replace(".route-v2-", ".route-v2-sq-");
     expect(isCanonicalMapThumbnailUrl(mapImageUrl, activity.userId, fileName, "test")).toBe(true);
     activity.mapImageUrl = mapImageUrl;
-    vi.mocked(loadPublicActivityMap).mockResolvedValue({ activityId: activity.id, revision: "current", privacyEnabled: false, contentRevision: null, contentSelectedRevision: null, mapPreview: { encodedPolyline: activity.thumbnailTrack!, imageUrl: mapImageUrl, squareImageUrl } });
+    vi.mocked(loadPublicActivityMap).mockResolvedValue({ activityId: activity.id, revision: "current", contentRevision: null, contentSelectedRevision: null, mapPreview: { encodedPolyline: activity.thumbnailTrack!, imageUrl: mapImageUrl, squareImageUrl } });
 
     const { container } = renderWithProviders(
       <MobileFeedPage
