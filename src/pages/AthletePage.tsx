@@ -1182,6 +1182,7 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
   const hasLocalFilter = !!selectedPeriod || sport !== "all" || filterType !== "all";
   const publicFiltersApplied = !isOwnProfile && !isSearchActive && (sport !== "all" || filterType !== "all");
   const filteredActivities = baseActivities.filter((a) => {
+    if (deniedActivities.has(a.id)) return false;
     // 측정 오류로 보이는 trivial 활동(거리<100m 또는 시간<60s) 항상 숨김.
     if (isTrivialActivity(a)) return false;
     if (selectedPeriod && (a.startTime < selectedPeriod.start || a.startTime >= selectedPeriod.end)) return false;

@@ -3,6 +3,8 @@ import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { activityMapWorldEndpoint, subscribeActivityMapSignals } from "../features/ride-world/activityMapSignalPool";
 import { discardPublicAthleteActivity } from "./publicAthleteReadCache";
 import { revokeCachedNativeActivityPhoto } from "./nativeActivityPhotoCache";
+import { isPermissionDeniedError } from "../utils/firebaseErrors";
+import { logClientError } from "./errorLogger";
 import type { PublicActivityDetail } from "./publicActivityDetail";
 
 export const PUBLIC_ACCESS_VERIFIED_TTL_MS = 5 * 60_000;
@@ -107,8 +109,10 @@ function watchSignals(scope: Scope, id: string, entry: Entry) {
       if (previous !== undefined && revision !== previous) invalidate(entry);
       previous = revision;
       if (signalsReady(entry)) releaseBaselineWaiters(entry);
-    }, () => {
+    }, error => {
       if (!isCurrent(scope)) return;
+      if (error) logClientError("publicActivityDetailCache.signal", error, { collection, activityId: id }, services);
+      if (isPermissionDeniedError(error)) forgetPublicActivityDetail(services, id, true);
       entry.watching = false;
       releaseBaselineWaiters(entry);
     });
