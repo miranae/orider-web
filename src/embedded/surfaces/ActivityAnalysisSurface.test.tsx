@@ -169,7 +169,7 @@ describe("analysis navigation fallbacks and content timeout", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("이 활동에는 보여 줄 분석 데이터가 없어요.");
     } finally { vi.useRealTimers(); }
   });
-  it("bounds first data at ten seconds and recovers only after explicit retry", async () => {
+  it("waits thirty seconds for first data and recovers when late data arrives", async () => {
     vi.useFakeTimers();
     try {
       state.model = { ...state.model, isActivityOwner: true, sport: "ride", streamsError: null,
@@ -177,17 +177,16 @@ describe("analysis navigation fallbacks and content timeout", () => {
       const onError = vi.fn(), first = vi.fn();
       const props = { activityId: "a", retryKey: 0, onReady: vi.fn(), onError, onFirstContent: first };
       const view = render(<ActivityAnalysisSurface {...props} />);
-      await act(async () => { await vi.advanceTimersByTimeAsync(10_001); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(29_999); });
+      expect(onError).not.toHaveBeenCalled();
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
       expect(onError).toHaveBeenCalledExactlyOnceWith("streams_load_failed");
       expect(first).not.toHaveBeenCalled();
       state.model = { ...state.model, serverMetrics: { status: "ready", metrics: { version: 999 } },
         analysisTabProps: {} } as unknown as ActivityAnalysisModel;
       view.rerender(<ActivityAnalysisSurface {...props} />);
-      await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
-      expect(onError).toHaveBeenCalledTimes(1);
-      expect(first).not.toHaveBeenCalled();
-      view.rerender(<ActivityAnalysisSurface {...props} retryKey={1} />);
       await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+      expect(onError).toHaveBeenCalledTimes(1);
       expect(first).toHaveBeenCalledTimes(1);
     } finally { vi.useRealTimers(); }
   });

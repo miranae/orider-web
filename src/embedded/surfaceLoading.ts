@@ -4,6 +4,7 @@ import { isPermissionDeniedError } from "../utils/firebaseErrors";
 import type { EmbeddedBridge } from "./bridge";
 
 export const EMBEDDED_CONTENT_DEADLINE_MS = 9_000;
+export const ACTIVITY_ANALYSIS_CONTENT_DEADLINE_MS = 30_000;
 
 const measuredSurfaces: Readonly<Record<string, string>> = {
   clubs: "club",
@@ -32,6 +33,9 @@ let nextEntry = 0;
 
 export function createSurfaceLoading(kind: string, send: Send, showFailure: (reason: SurfaceFailureReason | null) => void, trackContent = true) {
   const surface = measuredSurfaces[kind];
+  const contentDeadlineMs = kind === "activity-analysis"
+    ? ACTIVITY_ANALYSIS_CONTENT_DEADLINE_MS
+    : EMBEDDED_CONTENT_DEADLINE_MS;
   let flow: {
     id: number; requestId: string; started: number; ready: boolean;
     content: boolean; initialContent: boolean; failed: boolean; retained: boolean;
@@ -66,7 +70,7 @@ export function createSurfaceLoading(kind: string, send: Send, showFailure: (rea
       deadlineExpired = true;
       const reason = navigator.onLine === false ? "network" : "timeout";
       error("surface_load_failed", reason);
-    }, Math.max(0, EMBEDDED_CONTENT_DEADLINE_MS - (performance.now() - flow.started)));
+    }, Math.max(0, contentDeadlineMs - (performance.now() - flow.started)));
   };
   const firstContent = (cached: boolean) => {
     if (!trackContent || !flow || !visible || flow.content) return;

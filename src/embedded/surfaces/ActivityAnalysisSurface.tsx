@@ -21,7 +21,7 @@ import AiRideAnalysisCard from "../../components/activity/AiRideAnalysisCard";
 import { useSavedActivityAnalysisSelection } from "../../hooks/useSavedActivityAnalysisSelection";
 import { useActivityAnalysisModel } from "../../hooks/useActivityAnalysisModel";
 import { Button, Stack } from "../../theme";
-import { useEmbeddedContent } from "../surfaceLoading";
+import { ACTIVITY_ANALYSIS_CONTENT_DEADLINE_MS, useEmbeddedContent } from "../surfaceLoading";
 import { Resolvable } from "../../components/redesign/states/Resolvable";
 
 export interface ActivityAnalysisSurfaceProps {
@@ -203,7 +203,7 @@ function ActivityAnalysisContent({
       errorKey.current = `${retryKey}:content_timeout`;
       setTimeoutAttempt(attemptKey);
       errorCallback.current("streams_load_failed");
-    }, 10_000);
+    }, ACTIVITY_ANALYSIS_CONTENT_DEADLINE_MS);
     return () => window.clearTimeout(timer);
   }, [activityId, retryKey, attemptKey, requiresPublic, hasContent, contentTimedOut, awaitingContent]);
   useEffect(() => {
