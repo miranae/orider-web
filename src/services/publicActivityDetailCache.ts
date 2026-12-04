@@ -89,7 +89,6 @@ export function forgetPublicActivityDetail(services: FirebaseServices, id: strin
     entry.revokedAt = entry.version;
     revokeCachedNativeActivityPhoto(services, id);
     discardPublicAthleteActivity(services, id);
-    window.dispatchEvent(new CustomEvent("orider:activity-access-revoked", { detail: { services, activityId: id } }));
     for (const listener of entry.listeners) listener("revoked");
   }
 }

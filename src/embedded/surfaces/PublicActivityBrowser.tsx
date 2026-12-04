@@ -5,7 +5,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { useTranslation } from "react-i18next";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { loadActivityDiscovery, type DiscoveryActivity } from "../../services/activityDiscovery";
-import { getPublicAthleteRead, PUBLIC_ATHLETE_ACCESS_MS, removePublicAthleteRead, savePublicAthleteRead } from "../../services/publicAthleteReadCache";
+import { getPublicAthleteRead, PUBLIC_ATHLETE_ACCESS_MS, removePublicAthleteRead, savePublicAthleteRead, useDeniedPublicActivities } from "../../services/publicAthleteReadCache";
 import { ArrowLeft } from "lucide-react";
 import { Button, IconButton, Section, Stack, Text } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
@@ -71,6 +71,7 @@ export default function PublicActivityBrowser(props: Props) {
 
 function PublicProfile({ userId, onActivity }: { userId: string; onActivity: (id: string) => void }) {
   const services = useFirebaseServices();
+  const deniedActivities = useDeniedPublicActivities(services);
   const viewer = services.auth.currentUser;
   const signedInAt = viewer?.metadata?.lastSignInTime;
   const isCurrentViewer = () => services.auth.currentUser === viewer
@@ -151,28 +152,18 @@ function PublicProfile({ userId, onActivity }: { userId: string; onActivity: (id
       clear();
       visibility();
     };
-    const revoked = (event: Event) => {
-      const target = (event as CustomEvent<{ services: typeof services; activityId: string }>).detail;
-      if (target?.services !== services || !rowsRef.current.some(row => row.id === target.activityId)) return;
-      epoch.current++;
-      pending.current = false;
-      setBusy(false);
-      setRows(current => current.filter(row => row.id !== target.activityId));
-    };
     visibility();
     const off = onAuthStateChanged(services.auth, () => { if (!isCurrentViewer()) clear(); });
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("orider:activity-content-changed", changed);
     window.addEventListener("orider:activity-safety-changed", changed);
-    window.addEventListener("orider:activity-access-revoked", revoked);
     return () => {
       epoch.current++; pending.current = false; off(); document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("orider:activity-content-changed", changed);
       window.removeEventListener("orider:activity-safety-changed", changed);
-      window.removeEventListener("orider:activity-access-revoked", revoked);
     };
   }, [services, viewer, signedInAt, userId, cacheKey]);
-  const visible = valid && foreground && !stale ? rows : [];
+  const visible = valid && foreground && !stale ? rows.filter(row => !deniedActivities.has(row.id)) : [];
   const author = visible[0];
   return <Section title={t("embeddedProfile.title")}><Stack gap="var(--dim-section-gap)">
     {author && <><Avatar name={author.nickname?.trim() || t("embeddedProfile.rider")} imageUrl={author.profileImage} /><Text weight={600}>{author.nickname?.trim() || t("embeddedProfile.rider")}</Text></>}

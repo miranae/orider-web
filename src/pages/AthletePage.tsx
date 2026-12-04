@@ -6,7 +6,7 @@ import type { AthletePhoto } from "../components/athlete/AthletePhotoGallery";
 import { useAthletePublicPeriod } from "../hooks/useAthletePublicPeriod";
 import AthletePublicPeriodExplorer from "../components/athlete/AthletePublicPeriodExplorer";
 import { loadActivityDiscovery } from "../services/activityDiscovery";
-import { getPublicAthleteRead, invalidatePublicAthleteProfile, PUBLIC_ATHLETE_ACCESS_MS, removePublicAthleteRead, savePublicAthleteRead } from "../services/publicAthleteReadCache";
+import { getPublicAthleteRead, invalidatePublicAthleteProfile, PUBLIC_ATHLETE_ACCESS_MS, removePublicAthleteRead, savePublicAthleteRead, useDeniedPublicActivities } from "../services/publicAthleteReadCache";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { loadSegmentMetadataPage } from "../services/segmentMetadata";
 import { acceptedStatsActivities, acceptedTrainingActivities } from "../utils/estimateTSS";
@@ -142,6 +142,7 @@ export interface AthleteOwnProfileTabs { active: string; nav: ReactNode; content
 /** meUserId: /athlete/me 라우트가 로그인 uid 로 해석해 넘긴다. 없으면 :userId 파라미터. */
 export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { meUserId?: string; ownTabs?: AthleteOwnProfileTabs } = {}) {
   const services = useFirebaseServices();
+  const deniedActivities = useDeniedPublicActivities(services);
   const { userId: paramUserId } = useParams<{ userId: string }>();
   const requestedUserId = meUserId ?? paramUserId;
   const userId = requestedUserId && requestedUserId.length <= 512 && !requestedUserId.includes("/") && requestedUserId !== "." && requestedUserId !== ".." ? requestedUserId : undefined;
@@ -1058,7 +1059,7 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
   const canViewProfile = isOwnProfile || profileForPage?.profilePublic !== false || friendStatus === "friends";
   const canViewFriends = isOwnProfile;
   const canSendFriendRequest = profileForPage?.friendRequestsAllowed !== false;
-  const activities = (activityResultRevision === activityRowsRevision ? displayActivities : []).map((a) =>
+  const activities = (activityResultRevision === activityRowsRevision ? displayActivities : []).filter(activity => !deniedActivities.has(activity.id)).map((a) =>
     !a.profileImage && photoURL ? { ...a, profileImage: photoURL } : a,
   );
   const isMe = isOwnProfile;
