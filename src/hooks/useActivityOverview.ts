@@ -24,7 +24,7 @@ export function useActivityOverview(activityId: string | undefined, ready: boole
   const allowed = !!activityId && ready;
   const key = allowed ? JSON.stringify([uid, activityId, lang, revision]) : null;
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<{ key: string; services: typeof services; response?: ActivityOverviewResponse; error?: boolean } | null>(null);
+  const [state, setState] = useState<{ key: string; services: typeof services; response?: ActivityOverviewResponse; failure?: unknown } | null>(null);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   useEffect(() => {
     if (!key || !activityId) return;
@@ -34,10 +34,10 @@ export function useActivityOverview(activityId: string | undefined, ready: boole
       .then((response) => { if (active) setState({ key, services, response }); })
       .catch((error) => {
         logClientError("useActivityOverview.load", error, { activityId, attempt });
-        if (active) setState({ key, services, error: true });
+        if (active) setState({ key, services, failure: error });
       });
     return () => { active = false; };
   }, [key, uid, activityId, lang, revision, services, attempt]);
   const current = state?.key === key && state?.services === services ? state : null;
-  return { enabled: allowed, loading: allowed && !current, response: current?.response ?? null, error: current?.error === true, retry };
+  return { enabled: allowed, loading: allowed && !current, response: current?.response ?? null, error: Boolean(current?.failure), failure: current?.failure, retry };
 }

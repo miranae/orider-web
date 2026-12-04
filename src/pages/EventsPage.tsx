@@ -1,3 +1,4 @@
+import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import { lazyWithRetry as lazy } from "../utils/lazyWithRetry";
 import "./EventControls.css";
 import { Bell, CalendarDays, ChevronDown, Eye, Mountain, Users } from "lucide-react";
@@ -253,7 +254,7 @@ export default function EventsPage() {
   const viewer = services.auth.currentUser;
   const [pageCursor, setPageCursor] = useState<string>();
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [pageError, setPageError] = useState(false);
+  const [pageError, setPageError] = useState<unknown>(null);
   const [pageAttempt, setPageAttempt] = useState(0);
   const pageScope = useMemo(() => ({ services, viewer, pageCursor, pageAttempt }), [services, viewer, pageCursor, pageAttempt]);
   const pageScopeRef = useRef(pageScope);
@@ -283,7 +284,7 @@ export default function EventsPage() {
     setParticipation(null);
     setCoursePolylines({});
     setCourseThumbs({});
-    setPageError(false);
+    setPageError(null);
     setNextCursor(null);
     (async () => {
       try {
@@ -393,7 +394,7 @@ export default function EventsPage() {
 
       } catch (err) {
         logClientError("EventsPage.loadEvents", err, {}, services, viewer, "", current);
-        if (current()) setPageError(true);
+        if (current()) setPageError(err);
       } finally {
         if (current()) setResolvedPageScope(pageScope);
       }
@@ -512,6 +513,7 @@ export default function EventsPage() {
     </>
   );
 
+  useEmbeddedContent("events", { loading, error: pageError, inlineRefreshError: true });
   if (loading) {
     return (
       <div className="py-4">

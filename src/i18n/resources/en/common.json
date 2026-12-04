@@ -486,6 +486,22 @@
       "aria": "{{count}} likes: {{names}}"
     }
   },
+  "embeddedFailure": {
+    "network": "Check your internet connection",
+    "timeout": "This is taking too long. Try again",
+    "denied": "You don't have access to this",
+    "not_found": "Not found. It may have been deleted",
+    "title": "Couldn't load {{surface}}",
+    "surface": {
+      "clubs": "Clubs",
+      "explore": "Explore",
+      "club-detail": "Club",
+      "course-detail": "Course",
+      "segment-detail": "Segment",
+      "event-detail": "Event",
+      "activity-analysis": "Analysis"
+    }
+  },
   "embeddedStatus": {
     "hubLoading": "Loading content.",
     "cached": "Showing previously saved information.",

@@ -1,3 +1,4 @@
+import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import FirebaseSessionBoundary from "../contexts/FirebaseSessionBoundary";
 import { loadSegmentMetadata } from "../services/segmentMetadata";
 import { useDefaultSport } from "../hooks/useDefaultSport";
@@ -947,7 +948,12 @@ function CoursePageContent() {
   const hostBack = useHostWebBack("courses");
   const courseUnavailable = !course || course.deletedAt || (course.hidden === true && !isAdmin);
 
-  if (courseLoading || (course?.hidden === true && adminClaimsLoading)) {
+  const waitingForCourse = courseLoading || (course?.hidden === true && adminClaimsLoading);
+  useEmbeddedContent("course_detail", {
+    loading: waitingForCourse, error: courseError,
+    reason: courseError ? undefined : !course || course.deletedAt ? "not_found" : courseUnavailable ? "denied" : undefined,
+  });
+  if (waitingForCourse) {
     return (
       <div className="site-shell" style={{ ...COURSE_PAGE_STACK_STYLE, gap: "var(--space-4)", paddingBlock: "var(--space-4)" }}>
         <LoadingSkeleton kind="chart" />

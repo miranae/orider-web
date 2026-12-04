@@ -7,12 +7,13 @@ import { Activity, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
  * 문서 높이가 0 이 되며 스크롤이 맨 위로 잘린다 — 숨기기 직전 위치를 기억했다가 다시 보일 때 되돌린다.
  * [scrollKey] 는 같은 문서 안의 서로 다른 화면(표면·코치 하위 페이지·종목)을 구분해 위치를 따로 기억한다.
  */
-export function RetainedSurfaceActivity({ foreground, contentVisible = true, scrollKey = "", scrollReset = 0, onScrollReset, children }: {
+export function RetainedSurfaceActivity({ foreground, contentVisible = true, scrollKey = "", scrollReset = 0, onScrollReset, onVisibilityChange, children }: {
   foreground: boolean;
   contentVisible?: boolean;
   scrollKey?: string;
   scrollReset?: number;
   onScrollReset?: () => void;
+  onVisibilityChange?: (visible: boolean) => void;
   children: ReactNode;
 }) {
   const [documentVisible, setDocumentVisible] = useState(() => document.visibilityState !== "hidden");
@@ -22,6 +23,7 @@ export function RetainedSurfaceActivity({ foreground, contentVisible = true, scr
     return () => document.removeEventListener("visibilitychange", refresh);
   }, []);
   const active = foreground && documentVisible;
+  useLayoutEffect(() => onVisibilityChange?.(active && contentVisible), [active, contentVisible, onVisibilityChange]);
   useDocumentScrollRetention(active && contentVisible, scrollKey, scrollReset, onScrollReset);
   return <Activity mode={active ? "visible" : "hidden"}>{children}</Activity>;
 }

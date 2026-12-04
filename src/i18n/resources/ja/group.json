@@ -75,6 +75,7 @@
   "filter.tri": "総合",
   "filter.roles": "すべての役割",
   "filter.byParticipants": "参加者数",
+  "embeddedEmpty.noClubs": "参加しているクラブはまだありません",
   "empty.noGroups": "まだ参加しているクラブはありません — クラブを探す",
   "empty.noPublicGroups": "公開クラブはありません",
   "empty.noRides": "クラブライドはありません",

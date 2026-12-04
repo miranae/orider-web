@@ -75,6 +75,7 @@
   "filter.tri": "Multisport",
   "filter.roles": "All Roles",
   "filter.byParticipants": "Participants",
+  "embeddedEmpty.noClubs": "No clubs yet",
   "empty.noGroups": "You haven’t joined any clubs yet — Find clubs",
   "empty.noPublicGroups": "No public clubs found",
   "empty.noRides": "No club rides",

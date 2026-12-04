@@ -481,6 +481,22 @@
       "aria": "いいね {{count}}人: {{names}}"
     }
   },
+  "embeddedFailure": {
+    "network": "インターネット接続を確認してください",
+    "timeout": "応答に時間がかかっています。もう一度お試しください",
+    "denied": "この画面を表示する権限がありません",
+    "not_found": "見つかりません。削除された可能性があります",
+    "title": "{{surface}}画面を読み込めませんでした",
+    "surface": {
+      "clubs": "クラブ",
+      "explore": "探索",
+      "club-detail": "クラブ",
+      "course-detail": "コース",
+      "segment-detail": "セグメント",
+      "event-detail": "イベント",
+      "activity-analysis": "分析"
+    }
+  },
   "embeddedStatus": {
     "hubLoading": "コンテンツを読み込んでいます。",
     "cached": "保存済みの以前の情報を表示しています。",

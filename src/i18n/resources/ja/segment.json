@@ -105,6 +105,7 @@
   "empty.noSegments": "まだセグメントがありません。アクティビティをコピーするとセグメントが自動で追加されます。",
   "empty.noSegmentsInArea": "このエリアにセグメントはありません。地図を移動してみてください。",
   "empty.noRecords": "まだ記録がありません",
+  "empty.noEffortsYet": "まだ記録がありません",
   "empty.noMyRecord": "まだ記録なし",
   "empty.loginRequired": "ログインすると自分の記録を確認できます",
   "empty.noActivity": "アクティビティを選択するとセグメントを作成できます。",
