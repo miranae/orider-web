@@ -15,8 +15,10 @@ const EMPTY = { maps: {} as Record<string, PublicActivityMap | null>, failed: fa
  * 신호 구독이 모두 기준값을 받은 뒤 첫 조회를 해서, 그 사이의 변경을 놓치지 않는다.
  * enabled 동안 데이터와 구독을 유지하고 비활성화되면 대기 중인 조회를 취소한다.
  */
-export function usePublicActivityMaps(activityIds: string[], enabled = true) {
+export function usePublicActivityMaps(activityIds: string[], enabled = true, holdDuringRefresh = true) {
   const { user } = useAuth(), services = useFirebaseServices();
+  // 화면 밖에서 유지한 지도는 변경 신호를 받는 즉시 비워, 재조회 응답 전에 다시 보이지 않게 한다.
+  const hold = useRef(holdDuringRefresh); hold.current = holdDuringRefresh;
   const sdkUser = services.auth.currentUser;
   const signedInAt = sdkUser?.metadata?.lastSignInTime;
   const active = enabled && services.isSessionApproved?.(sdkUser) !== false;
@@ -77,7 +79,11 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true) {
       const baselineReady = seen.size === signals.length;
       const changed = seen.has(signalKey) && seen.get(signalKey) !== seq;
       seen.set(signalKey, seq);
-      if (changed) { signalEpoch++; refreshNow(); }
+      if (changed) {
+        signalEpoch++;
+        if (!hold.current) setState(previous => previous?.context === context ? { context, maps: {}, failed: false } : previous);
+        refreshNow();
+      }
       else if (!baselineReady && seen.size === signals.length) refreshFromBaseline();
     };
     let unsubscribeSource: (() => void) | undefined;

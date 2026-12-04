@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { ActivityFeedComment } from "@shared/types/activity-feed-content";
 import { useAuth } from "../../contexts/AuthContext";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
+import { subscribePublicActivityDetailChanges } from "../../services/publicActivityDetailCache";
 import { createWebNotificationClient } from "../../services/webNotifications";
 import { Button, Section, Stack, Text } from "../../theme/components";
 
@@ -36,6 +37,11 @@ export function NotificationCommentTarget({ activityId: explicitActivityId, comm
       .catch(error => { if (active && services.auth.currentUser === viewer) setState({ client, key, failed: true, denied: ["functions/permission-denied", "functions/not-found"].includes(error?.code) }); });
     return () => { active = false; };
   }, [activityId, commentId, uid, authLoading, client, key, readScope, visible, validTarget, services, viewer]);
+  // 다른 기기에서 바뀐 활동 공개 범위·접근 관계는 활동/뷰어 신호로만 알 수 있다. 숨김 중에 와도 본문을 비우고 복귀 때 다시 확인한다.
+  useEffect(() => {
+    if (!validTarget || !activityId || !uid) return;
+    try { return subscribePublicActivityDetailChanges(services, activityId, refresh); } catch { /* 계정 전환 중: 인증 변경 처리가 비운다 */ }
+  }, [validTarget, activityId, uid, services, viewer, refresh]);
   useEffect(() => onAuthStateChanged(services.auth, () => {
     if (services.auth.currentUser !== viewer) { setState(null); setSessionEpoch(value => value + 1); }
   }), [services, viewer]);

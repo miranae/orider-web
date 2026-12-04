@@ -254,7 +254,7 @@ function VerifiedActivityRouteThumbnail(props: ActivityRouteThumbnailProps & { o
     if (onScreen) setSeenActivityId(activityId);
   }, [activityId, onScreen]);
   // Keep verification and its revocation signals for the mounted card. Mapbox still follows the viewport.
-  const { maps, failed } = usePublicActivityMaps([activityId], onScreen || seenActivityId === activityId);
+  const { maps, failed } = usePublicActivityMaps([activityId], onScreen || seenActivityId === activityId, onScreen);
   const map = maps[activityId];
   const mapResolved = Object.prototype.hasOwnProperty.call(maps, activityId);
   const hasRoute = !!(map && (map.mapPreview.encodedPolyline || map.mapPreview.encodedPolylineParts?.length
