@@ -161,10 +161,7 @@ export function usePublicActivitySession({ activityId, retryKey, embedded = fals
       setMapCheckNeeded(!refreshing && !canReuse);
       setMapFresh(!refreshing && canReuse);
     };
-    const stop = subscribePublicActivityDetailChanges(services, activityId, change => {
-      if (change === "revoked") revokeAccess();
-      else invalidate();
-    }, contextUid);
+    const stop = subscribePublicActivityDetailChanges(services, activityId, invalidate, contextUid);
     document.addEventListener("visibilitychange", visibility);
     return () => {
       alive = false; sequence++;

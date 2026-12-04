@@ -1,10 +1,6 @@
 import { doc, onSnapshot } from "firebase/firestore";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { activityMapWorldEndpoint, subscribeActivityMapSignals } from "../features/ride-world/activityMapSignalPool";
-import { discardPublicAthleteActivity } from "./publicAthleteReadCache";
-import { revokeCachedNativeActivityPhoto } from "./nativeActivityPhotoCache";
-import { isPermissionDeniedError } from "../utils/firebaseErrors";
-import { logClientError } from "./errorLogger";
 import type { PublicActivityDetail } from "./publicActivityDetail";
 
 export const PUBLIC_ACCESS_VERIFIED_TTL_MS = 5 * 60_000;
@@ -19,7 +15,7 @@ type Entry = {
   receipt?: PublicActivityReceipt;
   reusableReceipt: boolean;
   pending?: { version: number; promise: Promise<PublicActivityReceipt> };
-  listeners: Set<(change?: "revoked") => void>;
+  listeners: Set<() => void>;
   stopSignals?: () => void;
   timeout?: ReturnType<typeof setTimeout>;
   watching: boolean;
@@ -85,14 +81,9 @@ function invalidate(entry: Entry, notify = true) {
 }
 export function forgetPublicActivityDetail(services: FirebaseServices, id: string, revoked = false) {
   const entry = scopes.get(services)?.entries.get(id);
-  if (!entry || (revoked && entry.revokedAt === entry.version)) return;
+  if (!entry) return;
   invalidate(entry, false);
-  if (revoked) {
-    entry.revokedAt = entry.version;
-    revokeCachedNativeActivityPhoto(services, id);
-    discardPublicAthleteActivity(services, id);
-    for (const listener of entry.listeners) listener("revoked");
-  }
+  if (revoked) entry.revokedAt = entry.version;
 }
 
 function watchSignals(scope: Scope, id: string, entry: Entry) {
@@ -109,10 +100,8 @@ function watchSignals(scope: Scope, id: string, entry: Entry) {
       if (previous !== undefined && revision !== previous) invalidate(entry);
       previous = revision;
       if (signalsReady(entry)) releaseBaselineWaiters(entry);
-    }, error => {
+    }, () => {
       if (!isCurrent(scope)) return;
-      if (error) logClientError("publicActivityDetailCache.signal", error, { collection, activityId: id }, services);
-      if (isPermissionDeniedError(error)) forgetPublicActivityDetail(services, id, true);
       entry.watching = false;
       releaseBaselineWaiters(entry);
     });
@@ -125,7 +114,7 @@ function watchSignals(scope: Scope, id: string, entry: Entry) {
     if (denied) {
       if (!entry.worldDenied) {
         entry.worldDenied = true;
-        forgetPublicActivityDetail(services, id, true);
+        invalidate(entry);
       }
       releaseBaselineWaiters(entry);
     } else if (ready) {
@@ -174,11 +163,10 @@ function getEntry(services: FirebaseServices, id: string, contextUid: string | n
   return { scope, entry };
 }
 
-export function subscribePublicActivityDetailChanges(services: FirebaseServices, id: string, listener: (change?: "revoked") => void, contextUid = services.auth.currentUser?.uid ?? null) {
+export function subscribePublicActivityDetailChanges(services: FirebaseServices, id: string, listener: () => void, contextUid = services.auth.currentUser?.uid ?? null) {
   if (services.isSessionApproved?.(services.auth.currentUser) === false) return () => {};
   const { scope, entry } = getEntry(services, id, contextUid);
   entry.listeners.add(listener);
-  if (entry.worldDenied || entry.revokedAt === entry.version) listener("revoked");
   return () => {
     entry.listeners.delete(listener);
     if (!entry.listeners.size && !entry.pending && (!entry.receipt || !isFresh(entry.receipt))) remove(scope, id, entry);
@@ -224,10 +212,6 @@ export async function readPublicActivityDetail(
       if (!isCurrent(scope)) throw Error("account_changed");
       if ((!options.force && entry.worldDenied) || (entry.revokedAt ?? 0) > version) throw Object.assign(new Error("activity_access_changed"), { code: "functions/permission-denied" });
       if (entry.version !== version) return readPublicActivityDetail(services, id, load, { contextUid });
-      if (options.force) {
-        entry.worldDenied = false;
-        entry.revokedAt = undefined;
-      }
       const receipt = { detail, verifiedAt: Date.now() };
       remember(scope, id, entry, receipt, reusable && signalsReady(entry));
       return receipt;

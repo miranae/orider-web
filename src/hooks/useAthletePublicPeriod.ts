@@ -5,7 +5,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { loadActivityDiscovery } from "../services/activityDiscovery";
 import { logClientError } from "../services/errorLogger";
-import { getPublicAthleteRead, PUBLIC_ATHLETE_ACCESS_MS, removePublicAthleteRead, savePublicAthleteRead, useDeniedPublicActivities } from "../services/publicAthleteReadCache";
+import { getPublicAthleteRead, PUBLIC_ATHLETE_ACCESS_MS, removePublicAthleteRead, savePublicAthleteRead } from "../services/publicAthleteReadCache";
 
 export function publicPeriodBounds(from: string, to: string) {
   const start = Date.parse(`${from}T00:00:00+09:00`), last = Date.parse(`${to}T00:00:00+09:00`);
@@ -17,7 +17,6 @@ const empty = (): Result => ({ items: [], pageStartById: new Map(), cursor: null
 /** One explicit page per action. No public activity payload or cursor is persisted. */
 export function useAthletePublicPeriod(targetUid: string, from: string, to: string, enabled = true, global = false, accessRevision?: object | null, reuseAuthorized = true) {
   const services = useFirebaseServices(), auth = services.auth, sdkUser = auth.currentUser, app = auth.app;
-  const deniedActivities = useDeniedPublicActivities(services);
   const { user: hostUser } = useAuth();
   const approvedViewer = services.scope === "embedded" ? hostUser : undefined;
   const scope = `${targetUid}|${from}|${to}|${enabled}|${global}`, generation = useRef(0), busy = useRef(false);
@@ -128,6 +127,5 @@ export function useAthletePublicPeriod(targetUid: string, from: string, to: stri
     window.addEventListener("orider:activity-content-changed", invalidate);
     return () => { window.clearTimeout(timer); window.removeEventListener("orider:activity-content-changed", invalidate); };
   }, [state, invalidate]);
-  const result = visible && state?.generation === generation.current ? state.result : empty();
-  return { ...result, items: deniedActivities.size ? result.items.filter(item => !deniedActivities.has(item.id)) : result.items, generation: generation.current, valid: global || !!publicPeriodBounds(from, to), more: () => read(), refresh: () => read(true) };
+  return { ...(visible && state?.generation === generation.current ? state.result : empty()), generation: generation.current, valid: global || !!publicPeriodBounds(from, to), more: () => read(), refresh: () => read(true) };
 }

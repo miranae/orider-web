@@ -1,4 +1,3 @@
-import { useSyncExternalStore } from "react";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 
 export const PUBLIC_ATHLETE_ACCESS_MS = 30_000;
@@ -47,44 +46,6 @@ export function savePublicAthleteRead<T>(services: FirebaseServices, key: string
 
 export function removePublicAthleteRead(services: FirebaseServices, key: string) {
   entriesFor(services)?.delete(key);
-}
-
-const emptyDeniedActivities: ReadonlySet<string> = new Set();
-const deniedActivities = new WeakMap<FirebaseServices, { actor: Actor; signedInAt?: string; ids: ReadonlySet<string> }>();
-const accessEvent = "orider:activity-access-revoked";
-
-function readDeniedActivities(services: FirebaseServices): ReadonlySet<string> {
-  const denied = deniedActivities.get(services);
-  const actor = services.auth.currentUser;
-  return denied && denied.actor === actor && denied.signedInAt === actor?.metadata?.lastSignInTime
-    ? denied.ids : emptyDeniedActivities;
-}
-
-function subscribeToActivityDenials(listener: () => void) {
-  window.addEventListener(accessEvent, listener);
-  return () => window.removeEventListener(accessEvent, listener);
-}
-
-export function useDeniedPublicActivities(services: FirebaseServices) {
-  return useSyncExternalStore(subscribeToActivityDenials, () => readDeniedActivities(services), () => emptyDeniedActivities);
-}
-
-export function discardPublicAthleteActivity(services: FirebaseServices, activityId: string) {
-  const actor = services.auth.currentUser;
-  const denied = readDeniedActivities(services);
-  if (!denied.has(activityId)) {
-    deniedActivities.set(services, { actor, signedInAt: actor?.metadata?.lastSignInTime, ids: new Set([...denied, activityId]) });
-  }
-  const entries = caches.get(services)?.entries;
-  if (entries) for (const [key, read] of entries) {
-    const value = read.value as { rows?: { id: string }[]; items?: { id: string }[] } | null;
-    if (Array.isArray(value?.rows) && value.rows.some(row => row.id === activityId)) {
-      entries.set(key, { ...read, value: { ...value, rows: value.rows.filter(row => row.id !== activityId) } });
-    } else if (Array.isArray(value?.items) && value.items.some(item => item.id === activityId)) {
-      entries.set(key, { ...read, value: { ...value, items: value.items.filter(item => item.id !== activityId) } });
-    }
-  }
-  window.dispatchEvent(new Event(accessEvent));
 }
 
 export function invalidatePublicAthleteProfile(services: FirebaseServices, athleteId: string) {
