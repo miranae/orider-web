@@ -158,6 +158,7 @@ it("starts one revalidation for a changed remote revision and no read for the in
   expect(state.load).toHaveBeenCalledTimes(1);
   signal(2);
   signal(2);
+  await waitFor(() => expect(state.load).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(screen.getByText(/health_connect/)).toBeVisible());
   expect(state.load).toHaveBeenCalledTimes(2);
 });
