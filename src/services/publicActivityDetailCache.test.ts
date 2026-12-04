@@ -104,6 +104,20 @@ it("reuses the approved detail across connection loss until a change signal arri
   stop();
 });
 
+it("drops an approved detail without fetching again when Firestore denies its signal", async () => {
+  const load = vi.fn().mockResolvedValue(detail);
+  await readPublicActivityDetail(services, "ride", load);
+  const changed = vi.fn();
+  const stop = subscribePublicActivityDetailChanges(services, "ride", changed);
+  signals.snapshot.mock.calls[0]![3]({ code: "permission-denied" });
+  expect(changed).toHaveBeenCalledOnce();
+  await expect(readPublicActivityDetail(services, "ride", load)).rejects.toMatchObject({
+    code: "functions/permission-denied",
+  });
+  expect(load).toHaveBeenCalledOnce();
+  stop();
+});
+
 it("invalidates only for a trusted changed Firestore revision while the detail is detached", async () => {
   const load = vi.fn().mockResolvedValue(detail);
   const original = await readPublicActivityDetail(services, "ride", load);
