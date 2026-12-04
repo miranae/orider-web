@@ -89,6 +89,8 @@ it("opens the real athlete surface and paginates with only the isolated Firebase
   await emit("host.authorize", { contractVersion: 1 });
   await waitFor(() => expect(send).toHaveBeenCalledWith("auth.state", { uid: null }, undefined));
   await emit("host.sessionAccepted", { theme: { mode: "light" }, locale: "ko", safeInsets: { top: 0, bottom: 0 } });
+  // Wait for the real lazy page before polling for its rendered data.
+  await act(async () => { await vi.dynamicImportSettled(); });
   await screen.findByRole("heading", { name: "Isolated rider" });
   await screen.findByText("42회");
   const totalValues = [...screen.getByTestId("P0-1").querySelectorAll("strong")].map(value => value.textContent?.trim());
