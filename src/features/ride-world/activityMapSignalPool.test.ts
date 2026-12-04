@@ -39,15 +39,17 @@ it("거부된 활동만 보는 리스너에는 준비를 알리지 않고, 허�
   try {
     const user = { uid: "member", isAnonymous: false, getIdToken: async () => "token" } as unknown as User;
     const services = { auth: { currentUser: user }, getAppCheckToken: async () => "app-check" } as unknown as FirebaseServices;
-    const mixed = vi.fn(), deniedOnly = vi.fn();
+    const mixed = vi.fn(), deniedOnly = vi.fn(), coverage = vi.fn();
     const stopMixed = subscribeActivityMapSignals(services, user, "ws://world.test/activity-map-signals", ["a1", "a2"], mixed);
     const stopDenied = subscribeActivityMapSignals(services, user, "ws://world.test/activity-map-signals", ["a2"], deniedOnly);
+    const stopCoverage = subscribeActivityMapSignals(services, user, "ws://world.test/activity-map-signals", ["a1", "a2"], coverage, true);
     await vi.advanceTimersByTimeAsync(30);
     expect(sockets).toHaveLength(1);
     sockets[0]!.onopen?.();
     expect(sockets[0]!.sent[0]!.activityIds).toEqual(["a1", "a2"]);
     sockets[0]!.onmessage?.(frame({ deniedActivityIds: ["a2"] }));
     expect(mixed).toHaveBeenLastCalledWith(true, false);
+    expect(coverage).toHaveBeenLastCalledWith(true, false, undefined, false, false);
     // 거부 전용 리스너는 준비 대신 거부를 받아 이미 받은 지도의 권한을 다시 확인한다(#1961).
     expect(deniedOnly).toHaveBeenLastCalledWith(false, false, true);
     // 이미 거부가 확인된 활동을 나중에 구독하면 즉시 거부만 알린다.
@@ -62,6 +64,7 @@ it("거부된 활동만 보는 리스너에는 준비를 알리지 않고, 허�
     sockets[0]!.onmessage?.(frame({ activityId: "a2", allowedActivityIds: ["a2"] }));
     expect(deniedOnly).toHaveBeenLastCalledWith(true, false, undefined, true);
     expect(lateDenied).toHaveBeenLastCalledWith(true, false, undefined, true);
+    expect(coverage).toHaveBeenLastCalledWith(true, false, undefined, true, true);
     // 다시 거부되면 준비 해제로 알린다.
     sockets[0]!.onmessage?.(frame({ activityId: "a2", deniedActivityIds: ["a2"] }));
     expect(deniedOnly).toHaveBeenLastCalledWith(false, false, true, true);
@@ -75,7 +78,7 @@ it("거부된 활동만 보는 리스너에는 준비를 알리지 않고, 허�
     sockets[1]!.onmessage?.(frame({}));
     expect(deniedOnly).toHaveBeenLastCalledWith(true, false);
     stopLate();
-    stopMixed(); stopDenied();
+    stopMixed(); stopDenied(); stopCoverage();
   } finally {
     vi.unstubAllGlobals();
     vi.useRealTimers();

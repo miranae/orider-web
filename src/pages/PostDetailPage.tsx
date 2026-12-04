@@ -63,7 +63,7 @@ const PostDetailPage: React.FC = () => {
   const { report, submitting: reportSubmitting } = useReportBoardContent();
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const { data: post, loading: postLoading, error: postError, retry: retryPost } = useDocument<BoardPost>('board_posts', postId);
-  const { detail: linkedActivity, expired: linkedActivityExpired, retry: reloadLinkedActivity } = useLinkedPublicActivity(post?.activityId || undefined);
+  const { detail: linkedActivity, expired: linkedActivityExpired, retry: reloadLinkedActivity } = useLinkedPublicActivity(post?.activityId || undefined, user?.uid ?? null);
   const { data: comments, loading: commentsLoading, error: commentsError, retry: retryComments } = useCollection<BoardComment>(
     `board_posts/${postId}/comments`,
     [where('deletedAt', '==', null), orderBy('createdAt', 'asc')]

@@ -66,10 +66,10 @@ it("does not publish hide success after the account changes during submission", 
   await expect(createPublicActivityClient(source).hideActivity("a")).rejects.toThrow("account_changed");
   expect(listener).not.toHaveBeenCalled(); window.removeEventListener("orider:activity-safety-changed", listener);
 });
-it("invalidates exact comment destinations after successful mutations using only activity identity", async () => {
+it("invalidates comment metadata for the activity without sharing comment identity", async () => {
   const handler = vi.fn(); window.addEventListener("orider:activity-content-changed", handler);
   await createPublicActivityClient(services("viewer")).deleteComment("a", "private-comment-id");
-  expect(handler).toHaveBeenCalledOnce(); expect(handler.mock.calls[0][0].detail).toEqual({ activityId: "a", membershipMayChange: false });
+  expect(handler).toHaveBeenCalledOnce(); expect(handler.mock.calls[0][0].detail).toEqual({ activityId: "a", membershipMayChange: false, commentsOnly: true });
   window.removeEventListener("orider:activity-content-changed", handler);
 });
 
@@ -138,6 +138,34 @@ it.each(["available", "pending"])("rechecks pending thumbnail medals and handles
     mocks.call.mockReset();
     vi.useRealTimers();
   }
+});
+
+it("shares the authorized marker response and segment placement between preview and publication", async () => {
+  mocks.call.mockResolvedValueOnce({ data: { activityId: "a", state: "available", mapMedals: [
+    { id: "effort", segmentId: "segment", kind: "pr", rank: 1 },
+  ] } }).mockResolvedValueOnce({ data: { items: [{ id: "segment", status: "active", startLatlng: [37, 127] }] } });
+  const read = createPublicActivityClient(services("viewer")).createMapMarkerRead("a");
+  const [medals, markers] = await Promise.all([read.mapMedals(), read.mapMarkers()]);
+  expect(medals).toEqual([{ id: "effort", kind: "pr", rank: 1, position: [37, 127] }]);
+  expect(markers).toEqual({ medals, photoPositions: [] });
+  expect(mocks.call).toHaveBeenCalledTimes(2); // one authorized marker read and one segment placement batch
+});
+
+it("returns pending preview promptly and lets only publication do the bounded retry", async () => {
+  vi.useFakeTimers();
+  try {
+    mocks.call.mockResolvedValueOnce({ data: { activityId: "a", state: "pending", mapMedals: [] } })
+      .mockResolvedValueOnce({ data: { activityId: "a", state: "available", mapMedals: [] } });
+    const read = createPublicActivityClient(services("viewer")).createMapMarkerRead("a");
+    const preview = expect(read.mapMedals()).rejects.toThrow("map-thumbnail/medals-unavailable");
+    const publication = read.mapMarkers();
+    await vi.advanceTimersByTimeAsync(0);
+    await preview;
+    expect(mocks.call).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(750);
+    await expect(publication).resolves.toEqual({ medals: [], photoPositions: [] });
+    expect(mocks.call).toHaveBeenCalledTimes(2);
+  } finally { vi.useRealTimers(); }
 });
 
 it("does not send an embedded medal request after host rejection while resolving the SDK token", async () => {

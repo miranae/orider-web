@@ -82,6 +82,7 @@ export interface PublicActivityModelInput {
   activity: Activity | null;
   metrics: ReturnType<typeof useActivityMetrics>;
   accessRevision?: string;
+  accessReceipt?: import("../services/publicActivityDetailCache").PublicActivityReceipt | null;
   onAccessRevoked?: () => void;
 }
 
@@ -209,6 +210,7 @@ export function useActivityAnalysisModel(
     activity,
     publicAccess: publicMode,
     accessRevision: publicInput?.accessRevision,
+    accessReceipt: publicInput?.accessReceipt,
     onAccessRevoked: publicInput?.onAccessRevoked,
     userId: user?.uid,
     getStreams,
@@ -235,7 +237,7 @@ export function useActivityAnalysisModel(
     activity?.isVirtualPower, activity?.virtualPowerParams, activity?.visibility,
     overviewActivity?.metadataRevision,
     overviewActivity?.updatedAt,
-  ]));
+  ]), publicInput?.accessReceipt, publicInput?.onAccessRevoked);
   const isStrava = activity?.source === "strava";
   const sport = getSportCategory(activity?.type || (isStrava ? undefined : "Ride"));
   const isRide = sport === "ride";

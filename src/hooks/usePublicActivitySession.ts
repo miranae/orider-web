@@ -4,7 +4,7 @@ import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { createPublicActivityClient, isPublicActivityAccessError, type PublicActivityDetail } from "../services/publicActivityDetail";
 import { startJourneyMeasurement, type JourneyOutcome } from "../services/journeyMeasurement";
 import { revokeCachedNativeActivityPhoto } from "../services/nativeActivityPhotoCache";
-import { forgetPublicActivityDetail, PUBLIC_ACCESS_VERIFIED_TTL_MS, readPublicActivityDetail, subscribePublicActivityDetailChanges, type PublicActivityReceipt } from "../services/publicActivityDetailCache";
+import { discardPublicActivityRevisit, forgetPublicActivityDetail, PUBLIC_ACCESS_VERIFIED_TTL_MS, readPublicActivityDetail, subscribePublicActivityDetailChanges, type PublicActivityReceipt } from "../services/publicActivityDetailCache";
 export interface PublicActivitySessionOptions {
  activityId: string; retryKey: number; embedded?: boolean; initialDetail?: PublicActivityDetail; initialDetailVerifiedAt?: number;
  initialDetailReceipt?: PublicActivityReceipt;
@@ -30,6 +30,8 @@ export function usePublicActivitySession({ activityId, retryKey, embedded = fals
   const signedInAt = viewer?.metadata?.lastSignInTime;
   const client = useMemo(() => createPublicActivityClient(services), [services, user?.uid, viewer, signedInAt]);
   const session = useMemo(() => ({ client, activityId, services, viewer, signedInAt }), [client, activityId, services, viewer, signedInAt]);
+  const [accepted, setAccepted] = useState<{ session: typeof session; receipt: PublicActivityReceipt } | null>(null);
+  const receipt = accepted?.session === session ? accepted.receipt : null;
   const [storedDetail, setStoredDetail] = useState<{ session: typeof session; value: PublicActivityDetail | null } | null>(null);
   const detail = storedDetail?.session === session ? storedDetail.value : null;
   const setDetail = useCallback((value: PublicActivityDetail | null | ((current: PublicActivityDetail | null) => PublicActivityDetail | null)) => {
@@ -63,6 +65,7 @@ export function usePublicActivitySession({ activityId, retryKey, embedded = fals
   const revokeAccess = useCallback(() => {
     socialMeasurement.current?.("access_denied");
     forgetPublicActivityDetail(services, activityId, true);
+    setAccepted(null);
     revokeCachedNativeActivityPhoto(services, activityId);
     generation.current += 1; inFlight.current = false; commentRequest.current = null; acceptedSession.current = null;
     setDetail(null); setFailed(true); setAccessDenied(true); setText(""); setBusy(false);
@@ -73,17 +76,19 @@ export function usePublicActivitySession({ activityId, retryKey, embedded = fals
     const request = ++generation.current;
     const finish = (attempt === 0 ? routeMeasurement : undefined) ?? startJourneyMeasurement("activity_detail_ready", embedded ? "embedded_public_activity" : "web_public_activity", "detail");
     detailMeasurement.current = finish;
-    setMapFresh(false); setMapCheckNeeded(false); setDetail(null); setLoading(true); setFailed(false); setAccessDenied(false); setPosted(false); setMutationError(false); setBusy(false); inFlight.current = false;
+    setMapFresh(false); setMapCheckNeeded(false); setAccepted(null); setDetail(null); setLoading(true); setFailed(false); setAccessDenied(false); setPosted(false); setMutationError(false); setBusy(false); inFlight.current = false;
     if (requestSession.current !== session) { commentRequest.current = null; acceptedSession.current = null; }
     requestSession.current = session;
     const force = previousRetry.current.attempt !== attempt || previousRetry.current.retryKey !== retryKey;
     previousRetry.current = { attempt, retryKey };
     const seed = !routeMeasurement && initialDetail?.activity.id === activityId
       ? { detail: initialDetail, verifiedAt: initialDetailVerifiedAt ?? Date.now() } : undefined;
-    void readPublicActivityDetail(services, activityId, () => client.load(activityId), { force, seed, handoff: initialDetailReceipt, contextUid }).then(({ detail: data, verifiedAt: checkedAt }) => {
+    void readPublicActivityDetail(services, activityId, () => client.load(activityId), { force, seed, handoff: initialDetailReceipt, contextUid }).then(receipt => {
       if (generation.current !== request) return;
+      const { detail: data, verifiedAt: checkedAt } = receipt;
       settledGeneration.current = request;
       acceptedSession.current = session; verifiedAt.current = checkedAt;
+      setAccepted({ session, receipt });
       setDetail(data); setVerifiedMap({ client, activityId, value: data.mapPreview }); setMapFresh(document.visibilityState !== "hidden"); setLoading(false); callbacks.current.onReady();
     }).catch(error => {
       if (generation.current !== request) return;
@@ -111,10 +116,12 @@ export function usePublicActivitySession({ activityId, retryKey, embedded = fals
       const request = ++sequence, ownerGeneration = generation.current;
       let timeout: ReturnType<typeof setTimeout> | undefined;
       try {
-        const { detail: fresh, verifiedAt: checkedAt } = await Promise.race([readPublicActivityDetail(services, activityId, () => client.load(activityId), { contextUid }), new Promise<never>((_, reject) => {
+        const receipt = await Promise.race([readPublicActivityDetail(services, activityId, () => client.load(activityId), { contextUid }), new Promise<never>((_, reject) => {
           timeout = setTimeout(() => reject(new Error("public_map_refresh_timeout")), 10_000);
         })]);
         if (!alive || request !== sequence || ownerGeneration !== generation.current || invalidated) return;
+        const { detail: fresh, verifiedAt: checkedAt } = receipt;
+        setAccepted({ session, receipt });
         // 내용이 같으면 기존 객체를 유지해 분석 화면 전체가 다시 그려지지 않게 한다.
         setDetail(current => {
           if (!current) return current;
@@ -143,6 +150,7 @@ export function usePublicActivitySession({ activityId, retryKey, embedded = fals
     };
     const invalidate = () => {
       invalidated = true;
+      setAccepted(null);
       setMapCheckNeeded(false);
       verifiedAt.current = null;
       setMapFresh(false);
@@ -195,7 +203,7 @@ export function usePublicActivitySession({ activityId, retryKey, embedded = fals
         confirmed = { ...detail, activity: { ...detail.activity, commentCount: previousCount + 1 } };
       }
       setDetail(confirmed);
-      forgetPublicActivityDetail(services, activityId);
+      discardPublicActivityRevisit(services, activityId);
       // Aggregate triggers can lag the confirmed write. Preserve only the unchanged
       // pre-write count while retrying; changed server counts remain authoritative.
       try {
@@ -230,11 +238,12 @@ export function usePublicActivitySession({ activityId, retryKey, embedded = fals
 
   const remove = (action: "hide" | "block") => {
     forgetPublicActivityDetail(services, activityId, true);
+    setAccepted(null);
     revokeCachedNativeActivityPhoto(services, activityId);
     generation.current += 1; inFlight.current = false; commentRequest.current = null;
     socialMeasurement.current?.("cancelled"); setDetail(null); setText(""); setBusy(false); setRemoved({ scope: safetyScope, action });
   };
-  return { user, client, detail, setDetail, loading, failed, accessDenied, removed, safetyScope, mapFresh, mapCheckNeeded, verifiedMap,
+  return { user, client, detail, receipt, setDetail, loading, failed, accessDenied, removed, safetyScope, mapFresh, mapCheckNeeded, verifiedMap,
     text, setText, busy, mutationError, posted, mutate, revokeAccess, remove, detailMeasurement: detailMeasurement.current ?? undefined, retry: () => {
       // A route-owned retry unmounts this controller. Keep a known session local
       // through transient failures so its draft and uncertain-write ID survive.

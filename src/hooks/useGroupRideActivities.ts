@@ -39,7 +39,8 @@ export function useGroupRideActivities(rideId: string | undefined, user: User | 
       return;
     }
     if (groupRideId && groupRideId !== rideId) return;
-    if (current && membershipMayChange === false && activityId && !current.activities.some(activity => activity.id === activityId)) return;
+    // Comment and feed-photo metadata do not change this ride's roster or its stream-derived view.
+    if (membershipMayChange === false) return;
     setRevision(value => value + 1);
   });
   useEffect(() => {

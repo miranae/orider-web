@@ -79,6 +79,6 @@ function PublicActivityDetailRoute() {
   if (activityId && !current?.failed && !current?.receipt) return <ActivityDetailLoading />;
   if (!activityId || !current?.receipt) return <EmbeddedSurfaceState title={t("publicDetail.title")} loading={!!activityId && !current?.failed} message={current?.accessDenied ? t("publicDetail.accessDenied") : undefined} onRetry={() => setAttempt(value => value + 1)} />;
   const { detail, verifiedAt } = current.receipt;
-  if (uid && !user?.isAnonymous && detail.activity.userId === uid) return <Suspense fallback={<ActivityDetailLoading activity={detail.activity} verifiedAt={verifiedAt} />}><OwnerActivityPage key={key} initialOwnerActivity={detail.activity} initialOwnerActivityVerifiedAt={verifiedAt} detailMeasurement={current.finish} detailRetry={() => setAttempt(value => value + 1)} /></Suspense>;
+  if (uid && !user?.isAnonymous && detail.activity.userId === uid) return <Suspense fallback={<ActivityDetailLoading activity={detail.activity} verifiedAt={verifiedAt} />}><OwnerActivityPage key={key} initialOwnerActivity={detail.activity} initialOwnerActivityVerifiedAt={verifiedAt} ownerReceipt={current.receipt} detailMeasurement={current.finish} detailRetry={() => setAttempt(value => value + 1)} /></Suspense>;
   return <Suspense fallback={<ActivityDetailLoading />}><OwnerActivityPage key={key} publicAccess={{ activityId, retryKey: 0, initialDetailReceipt: current.receipt, detailMeasurement: current.finish, onDetailRetry: () => setAttempt(value => value + 1), onReady: ignore, onError: ignore }} /></Suspense>;
 }
