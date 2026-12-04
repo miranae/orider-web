@@ -32,6 +32,12 @@ This file lists product decisions that a single PR can silently break. The merge
 
 *For #1725, existing-account bulk backfill, initialization and ledger repair are explicitly excluded by the user. Missing/unready canonical aggregates may return pending/failed without numbers; this readiness state is not an audience-based privacy restriction. Public reads must not start initialization.*
 
+### P1a. 같은 뷰어 세션에서는 서버가 승인한 활동 응답을 재사용한다
+
+웹에서 같은 뷰어 세션과 같은 대상·조건의 유효한 콘텐츠 응답은 다시 검증하지 않습니다. 화면 복귀, 스크롤, 확대, 탭 포커스, 변경 신호 연결의 재접속은 새 콘텐츠 조회를 시작하는 이유가 아닙니다. 권한 철회는 다음 뷰어 세션이나 기존 응답을 더 이상 사용할 수 없어 새 조회가 필요한 연결의 최초 서버 권한 확인부터 적용되어도 충분합니다. 현재 연결에서 실제 권한 거부 신호를 받은 데이터는 숨깁니다. 기존 유효 기간은 연장하지 않습니다.
+
+*Reuse an authorized activity response within its original lifetime for the same viewer session and query. Navigation, scrolling, tab focus, and reconnecting the change-signal stream do not trigger a new authorization or data fetch. Revocation may take effect on the next viewer session or on the first server read when a new connection cannot reuse an authorized response. An explicit access-denied signal still removes the affected data.*
+
 ### P2. 기본값: 프로필 공개, 활동 나만 보기, 월드 위치 공개
 프로필은 설정하지 않았으면 공개입니다. 활동은 기본 「나만 보기」입니다. 기본값을 바꾸는 변경(초기값, 미설정 해석, 폴백)은 원칙 변경입니다.
 
@@ -91,6 +97,11 @@ AI 분석 등 저장된 분석 결과는 데이터나 분석기 판이 바뀌어
 *Activity map thumbnails are rendered once, by the web renderer, at the first client that uses them (apps use a hidden web view); they show map + route + markers (start/end, segment medals, photo locations). No server pre-rendering and no static map image APIs.*
 
 ### P11. 변경은 신호로 알리고, 값은 기존 조회로 다시 받는다
+
+**웹의 승인된 활동 데이터 예외(P1a):** 변경 신호용 연결이 끊기거나 다시 붙는 것만으로 유효한 콘텐츠를 다시 조회하지 않습니다. 실제 변경 신호와 권한 거부는 반영하고, 이후 새 조회에서는 서버 권한을 적용합니다. 이 예외는 이미 받은 활동 데이터에 적용합니다.
+
+*For already-authorized web activity data, a signal-stream disconnect or reconnect alone does not trigger a repeat read. Apply actual change and access-denied signals and enforce server authorization on new reads.*
+
 다른 화면·사용자의 변경은 신호(시퀀스 번호 등)로 알리고, 값은 기존 조회로 다시 읽습니다. 모든 경우를 이벤트 내용으로 덮어쓰거나 주기적 폴링으로 대신하지 않습니다.
 
 **웹 홈 피드 지도 미리보기:** P1의 범위에서는 피드 응답 갱신 시점에 새 값을 반영합니다. 피드 카드는 화면에 들어올 때 지도 신호를 구독하거나 접근 권한을 다시 조회하지 않습니다(2026-12-04). *Web home-feed map previews use the server-authorized feed snapshot for the same viewer session and update with the feed; a card shown in the feed may show its map without re-verifying access (2026-12-04). Cards for start/end-protected activities, mismatched sessions and other map surfaces follow their existing verification paths.*
