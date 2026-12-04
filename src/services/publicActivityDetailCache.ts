@@ -170,6 +170,7 @@ export function subscribePublicActivityDetailChanges(services: FirebaseServices,
   if (services.isSessionApproved?.(services.auth.currentUser) === false) return () => {};
   const { scope, entry } = getEntry(services, id, contextUid);
   entry.listeners.add(listener);
+  if (entry.worldDenied || entry.revokedAt === entry.version) listener("revoked");
   return () => {
     entry.listeners.delete(listener);
     if (!entry.listeners.size && !entry.pending && (!entry.receipt || !isFresh(entry.receipt))) remove(scope, id, entry);
@@ -215,6 +216,10 @@ export async function readPublicActivityDetail(
       if (!isCurrent(scope)) throw Error("account_changed");
       if ((!options.force && entry.worldDenied) || (entry.revokedAt ?? 0) > version) throw Object.assign(new Error("activity_access_changed"), { code: "functions/permission-denied" });
       if (entry.version !== version) return readPublicActivityDetail(services, id, load, { contextUid });
+      if (options.force) {
+        entry.worldDenied = false;
+        entry.revokedAt = undefined;
+      }
       const receipt = { detail, verifiedAt: Date.now() };
       remember(scope, id, entry, receipt, reusable && signalsReady(entry));
       return receipt;
