@@ -1,6 +1,7 @@
 import { doc, onSnapshot } from "firebase/firestore";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { activityMapWorldEndpoint, subscribeActivityMapSignals } from "../features/ride-world/activityMapSignalPool";
+import { discardPublicAthleteActivity } from "./publicAthleteReadCache";
 import { revokeCachedNativeActivityPhoto } from "./nativeActivityPhotoCache";
 import type { PublicActivityDetail } from "./publicActivityDetail";
 
@@ -87,6 +88,8 @@ export function forgetPublicActivityDetail(services: FirebaseServices, id: strin
   if (revoked) {
     entry.revokedAt = entry.version;
     revokeCachedNativeActivityPhoto(services, id);
+    discardPublicAthleteActivity(services, id);
+    window.dispatchEvent(new CustomEvent("orider:activity-access-revoked", { detail: { services, activityId: id } }));
     for (const listener of entry.listeners) listener("revoked");
   }
 }

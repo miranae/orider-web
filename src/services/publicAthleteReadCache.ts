@@ -48,6 +48,16 @@ export function removePublicAthleteRead(services: FirebaseServices, key: string)
   entriesFor(services)?.delete(key);
 }
 
+export function discardPublicAthleteActivity(services: FirebaseServices, activityId: string) {
+  const entries = caches.get(services)?.entries;
+  if (!entries) return;
+  for (const [key, read] of entries) {
+    const value = read.value as { rows?: { id: string }[] } | null;
+    if (!Array.isArray(value?.rows) || !value.rows.some(row => row.id === activityId)) continue;
+    entries.set(key, { ...read, value: { ...value, rows: value.rows.filter(row => row.id !== activityId) } });
+  }
+}
+
 export function invalidatePublicAthleteProfile(services: FirebaseServices, athleteId: string) {
   const entries = caches.get(services)?.entries;
   if (!entries) return;
