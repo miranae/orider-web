@@ -4,7 +4,7 @@ import { callApprovedActivityRead, reportApprovedActivityReadFailure } from "../
 import { isFunctionsGatewayRuntime, getRuntimeConfig, isEmulatorRuntime } from "./runtimeConfig";
 import { announceActivityContentChange } from "./activityContentChanged";
 import { createPublicActivityClient, type PublicActivityDetail } from "./publicActivityDetail";
-import { readPublicActivityDetail, type PublicActivityReceipt } from "./publicActivityDetailCache";
+import type { PublicActivityReceipt } from "./publicActivityDetailCache";
 
 export interface NativePhotoReference { activityId: string; photoId: string }
 const id = /^[A-Za-z0-9_-]{1,160}$/;
@@ -138,6 +138,7 @@ export async function loadNativeActivityCover(
     if (detail.activity?.id !== activityId || detail.activity.userId !== viewer.uid) throw new Error("activity_owner_changed");
     return coverResult({ photoId: detail.nativeCoverPhotoId, coverRevision: detail.nativeCoverRevision });
   };
+  const { readPublicActivityDetail } = await import("./publicActivityDetailCache");
   const authorized = await readPublicActivityDetail(services, activityId, async () => {
     const detail = await createPublicActivityClient(services).load(activityId);
     coverFrom(detail);

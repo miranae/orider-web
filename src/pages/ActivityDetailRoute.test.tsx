@@ -3,6 +3,8 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../contexts/LocaleContext", () => ({ useLocale: () => ({ units: "metric" }) }));
 import { track } from "../services/analytics";
+import { clearPublicActivityDetails } from "../services/publicActivityDetailCache";
+import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 vi.mock("../services/analytics", () => ({ track: vi.fn() }));
 import ActivityDetailRoute from "./ActivityDetailRoute";
 const mocks = vi.hoisted(() => ({ load: vi.fn(), getDocs: vi.fn(), uid: "viewer", enabled: true, auth: { currentUser: { uid: "viewer" } }, owner: vi.fn(), ownerProps: vi.fn() }));
@@ -21,7 +23,7 @@ vi.mock("./ActivityPage", () => ({ default: (props: { initialOwnerActivity?: unk
 } }));
 function route() { return <MemoryRouter initialEntries={["/activity/native"]}><Routes><Route path="/activity/:activityId" element={<ActivityDetailRoute />} /></Routes></MemoryRouter>; }
 afterEach(cleanup);
-beforeEach(() => { vi.clearAllMocks(); mocks.enabled = true; mocks.uid = "viewer"; mocks.auth.currentUser = { uid: "viewer" }; mocks.getDocs.mockResolvedValue({ docs: [] }); });
+beforeEach(() => { clearPublicActivityDetails(services as unknown as FirebaseServices); vi.clearAllMocks(); mocks.load.mockReset(); mocks.enabled = true; mocks.uid = "viewer"; mocks.auth.currentUser = { uid: "viewer" }; mocks.getDocs.mockResolvedValue({ docs: [] }); });
 describe("activity route public/owner boundary", () => {
   it("preserves the full existing activity page and avoids the new API while rollout is off", async () => {
     mocks.enabled = false;
@@ -105,10 +107,10 @@ it("records denied first requests and creates a new attempt on retry", async () 
  await screen.findByText("public detail"); fireEvent.click(screen.getByText("body painted"));
  expect(track).toHaveBeenCalledTimes(2);
 });
-it("cancels the old exact SDK session and never counts its late response", async () => {
+it("cancels a different viewer’s old request and never counts its late response", async () => {
  let resolve!: (value: unknown) => void;
  mocks.load.mockReturnValueOnce(new Promise(r => { resolve = r; })).mockReturnValueOnce(new Promise(() => {}));
- const view=render(route()); mocks.auth.currentUser={uid:"viewer"}; view.rerender(route());
+ const view=render(route()); mocks.auth.currentUser={uid:"different-viewer"}; view.rerender(route());
  await act(async () => resolve({activity:{id:"native",userId:"owner"}}));
  expect(screen.queryByText("public detail")).not.toBeInTheDocument();
  expect(track).toHaveBeenCalledTimes(1);
