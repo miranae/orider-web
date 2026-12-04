@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { useFirebaseServices } from '../contexts/FirebaseServicesContext';
 import { createPublicActivityClient, type PublicActivityDetail } from '../services/publicActivityDetail';
+import { forgetPublicActivityDetail } from '../services/publicActivityDetailCache';
+import { revokeCachedNativeActivityPhoto } from '../services/nativeActivityPhotoCache';
+import { isPermissionDeniedError } from '../utils/firebaseErrors';
 
 const PREVIEW_REUSE_MS = 5 * 60_000;
 
@@ -26,7 +29,14 @@ export function useLinkedPublicActivity(activityId?: string) {
           verifiedAt = Date.now();
           setState({id:activityId,services,viewer,data});
         }
-      }).catch(() => { if (alive && request === generation) setState(null); });
+      }).catch(error => {
+        if (!alive || request !== generation || services.auth.currentUser !== viewer) return;
+        if (isPermissionDeniedError(error)) {
+          forgetPublicActivityDetail(services, activityId, true);
+          revokeCachedNativeActivityPhoto(services, activityId);
+        }
+        setState(null);
+      });
     };
     const changed = (event: Event) => {
       const target = (event as CustomEvent<{ activityId?: string }>).detail?.activityId;
