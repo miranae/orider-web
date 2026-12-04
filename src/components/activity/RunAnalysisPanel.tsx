@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { RunningBestEffortsFacts } from "@shared/types/running-best-efforts-facts";
 import type { ActivityMetricsDoc } from "../../hooks/useActivityMetrics";
@@ -26,7 +27,8 @@ function RunMetric({ label, value, description, unit, explain }: { label: string
 }
 
 /** 서버의 러닝 지표만 표시한다. 사이클 FTP 기반 수치는 러닝 파워에 적용하지 않는다. */
-export default function RunAnalysisPanel({ metrics, summary, suppressCadence = false, onSelectSplit, onViewSplitLocation, canViewSplitLocation = false, effortsReady = false, previousAnalysis = false, effortFacts, onSelectEffort }: {
+export default function RunAnalysisPanel({ metrics, summary, suppressCadence = false, onSelectSplit, onViewSplitLocation, canViewSplitLocation = false, effortsReady = false, previousAnalysis = false, effortFacts, onSelectEffort, embeddedSections = false }: {
+  embeddedSections?: boolean;
   metrics: ActivityMetricsDoc;
   effortsReady?: boolean;
   previousAnalysis?: boolean;
@@ -48,6 +50,7 @@ export default function RunAnalysisPanel({ metrics, summary, suppressCadence = f
   const cadence = (value: number | null | undefined) => value != null && Number.isFinite(value) && value > 0
     ? number(runningCadenceSpm(value, cadenceUnit) ?? value, cadenceUnit === "spm" || cadenceUnit === "strides_per_minute" ? "spm" : t("analysis.run.cadenceUnit")) : "—";
   const cadenceLabel = t(cadenceUnit === "spm" || cadenceUnit === "strides_per_minute" ? "stat.cadence" : "analysis.run.recordedCadence");
+  const section = (id: string, child: ReactNode) => embeddedSections ? <section data-testid={id}>{child}</section> : child;
   const zones = hrZoneDistribution(metrics);
   const splitTimerMismatch = metrics.runMetrics?.splitTimeStatus === "native_timer_mismatch";
   const splits = splitTimerMismatch ? [] : metrics.splits ?? [];
@@ -69,10 +72,10 @@ export default function RunAnalysisPanel({ metrics, summary, suppressCadence = f
         <div className="space-y-2">{recap.slice(1).map((line, index) => line.metric ? <MetricExplainerTrigger key={index} metric={line.metric} context={context} sport="run"><Text as="p" variant="bodySmall" tone="secondary">{line.text}</Text></MetricExplainerTrigger> : <Text as="p" key={index} variant="bodySmall" tone="secondary">{line.text}</Text>)}</div>
       </details>}
     </Card>}
-    <RunSplitProfile splits={splits} splitTimeStatus={metrics.runMetrics?.splitTimeStatus} distanceKm={distanceKm} suppressCadence={suppressCadence} cadenceLabel={cadenceLabel} formatCadence={cadence} onSelectSplit={onSelectSplit} onViewSplitLocation={onViewSplitLocation} canViewSplitLocation={canViewSplitLocation} />
+    {section("K22-4", <RunSplitProfile splits={splits} splitTimeStatus={metrics.runMetrics?.splitTimeStatus} distanceKm={distanceKm} suppressCadence={suppressCadence} cadenceLabel={cadenceLabel} formatCadence={cadence} onSelectSplit={onSelectSplit} onViewSplitLocation={onViewSplitLocation} canViewSplitLocation={canViewSplitLocation} />)}
     {metrics.runMetrics?.paceZoneAnalysis && <Card padding="compact"><RunningPaceZonesPanel analysis={metrics.runMetrics.paceZoneAnalysis} /></Card>}
-    <RunEffortsPanel metrics={metrics} ready={effortsReady} previousAnalysis={previousAnalysis} facts={effortFacts} onSelectEffort={onSelectEffort} />
-    {(metrics.avgHr != null || metrics.maxHr != null) && <div>
+    {section("K22-2", <RunEffortsPanel metrics={metrics} ready={effortsReady} previousAnalysis={previousAnalysis} facts={effortFacts} onSelectEffort={onSelectEffort} />)}
+    {(metrics.avgHr != null || metrics.maxHr != null || zones != null) && <div>
       <h3 className="text-[length:var(--fs-sm)] font-semibold mb-3">{t("analysis.section.hr")}</h3>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <RunMetric label={t("analysis.metric.avgHr")} value={metrics.avgHr != null ? Math.round(metrics.avgHr).toString() : "—"} unit="bpm" />
@@ -85,7 +88,7 @@ export default function RunAnalysisPanel({ metrics, summary, suppressCadence = f
           {metrics.decoupling?.basis === "speed_hr" && metrics.decoupling.decouplingPct != null && <RunMetric label={t("analysis.run.paceHrDecoupling")} value={`${metrics.decoupling.decouplingPct.toFixed(1)}%`} description={t("analysis.run.paceHrDecouplingDesc")} />}
         </div>
         <Text as="p" variant="caption" tone="tertiary" style={{ marginTop: "var(--space-2)" }}>{t("analysis.run.hrComparisonLimits")}</Text>
-        {zones && <div style={{ marginTop: "var(--space-3)" }}><ZoneDistributionChart zones={zones} title={t("analysis.zones.hr")} /></div>}
+        {zones && <div data-testid={embeddedSections ? "K22-3" : undefined} data-analysis-section={embeddedSections ? "zones" : undefined} style={{ marginTop: "var(--space-3)" }}><ZoneDistributionChart zones={zones} title={t("analysis.zones.hr")} /></div>}
       </details>
     </div>}
     <details className="rounded-[var(--r-lg)] border border-[var(--line-soft)] p-3" data-testid="run-detail-disclosure">

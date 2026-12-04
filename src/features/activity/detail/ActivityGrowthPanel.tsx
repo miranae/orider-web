@@ -9,7 +9,7 @@ import CyclingDistanceHistoryPanel from "./CyclingDistanceHistoryPanel";
 import ObservedRouteHistoryPanel from "./ObservedRouteHistoryPanel";
 import ActivityBikeDistanceEvidencePanel from "./ActivityBikeDistanceEvidencePanel";
 import ActivityRunDistanceEvidencePanel from "./ActivityRunDistanceEvidencePanel";
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useState, useEffect, useRef } from "react";
 import { ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Activity } from "@shared/types";
@@ -39,7 +39,7 @@ import { formatElapsedBoundary } from "./activityRangeSelection";
 import { similarRouteCandidates } from "./routeSimilarity";
 import { ActivityComparisonVisuals } from "./ActivityComparisonVisuals";
 
-export interface ActivityGrowthPanelProps { activity: Activity; metrics: MetricsLike | null; currentMetricsStatus?: UseActivityMetricsState["status"]; isOwner: boolean; embedded?: boolean; comparisonOnly?: boolean }
+export interface ActivityGrowthPanelProps { activity: Activity; metrics: MetricsLike | null; currentMetricsStatus?: UseActivityMetricsState["status"]; isOwner: boolean; embedded?: boolean; comparisonOnly?: boolean; onComparisonReady?: () => void }
 function number(value: number | null, digits = 1): string {
   if (value == null) return "—";
   const displayed = value.toFixed(digits);
@@ -61,7 +61,7 @@ function comparisonDuration(value: number | null, delta = false): string {
   const display = Number.isFinite(rounded * 1e6) ? formatElapsedBoundary(rounded) : `${rounded} s`;
   return `${delta && rounded > 0 ? value < 0 ? "-" : "+" : ""}${display}`;
 }
-function Comparison({ activity, metrics, currentMetricsStatus, comparisonOnly }: Omit<ActivityGrowthPanelProps, "isOwner">) {
+function Comparison({ activity, metrics, currentMetricsStatus, comparisonOnly, onComparisonReady }: Omit<ActivityGrowthPanelProps, "isOwner">) {
   const { t, i18n } = useTranslation("activity");
   const routesAvailable = !comparisonOnly || observedRouteAvailable();
   const { user } = useAuth();
@@ -77,6 +77,13 @@ function Comparison({ activity, metrics, currentMetricsStatus, comparisonOnly }:
   const choices = routeOnly ? routes.candidates : candidates;
   const selected = candidates.find((candidate) => candidate.id === selectedId);
   const baseline = useActivityMetrics(selected?.id ?? null);
+  const readiness = useRef<string | null>(null);
+  useEffect(() => {
+    const key = `${activity.id}:${selected?.id ?? "candidates"}`;
+    if (history.loading || history.error || selected && baseline.status === "loading" || readiness.current === key) return;
+    readiness.current = key;
+    onComparisonReady?.();
+  }, [activity.id, selected, history.loading, history.error, baseline.status, onComparisonReady]);
   const running = getDiscipline(activity.type) === "run";
   const convert = (value: number | null, key: string) => value == null ? null : value * (key === "distanceKm" || (key === "avgSpeedKph" && !running) ? distanceFactor : key === "elevationGainM" ? elevationFactor : key === "avgSpeedKph" && running ? 1 / distanceFactor : 1);
   const format = (raw: number | null, key: string) => { const value = convert(raw, key); return key === "movingTimeSec" ? comparisonDuration(value) : key === "avgSpeedKph" && running ? pace(value)
@@ -302,7 +309,7 @@ function GrowthSections(props: ActivityGrowthPanelProps) {
     {["run", "bike"].includes(getDiscipline(props.activity.type) ?? "") && <ActivityRouteIndexHistoryPanel activity={props.activity} observedMetricsIdentity={JSON.stringify([props.currentMetricsStatus, props.metrics?.computedAt, props.metrics?.version, props.metrics?.inputPending, props.metrics?.inputCoverage, props.metrics?.sourceLayer])} />}
     <section className="activity-growth-section">
       <Text as="h3" variant="subtitle"><Button variant="ghost" size="sm" className="activity-growth-disclosure" trailingIcon={<ChevronDown />} aria-expanded={comparisonOpen} aria-controls={`${sectionId}-comparison`} onClick={() => { setComparisonLoaded(true); setComparisonOpen((open) => !open); }}>{t("growth.compare")}</Button></Text>
-      <div id={`${sectionId}-comparison`} hidden={!comparisonOpen} className="pt-4">{comparisonLoaded && <Comparison activity={props.activity} metrics={props.metrics} currentMetricsStatus={props.currentMetricsStatus} />}</div>
+      <div id={`${sectionId}-comparison`} hidden={!comparisonOpen} className="pt-4">{comparisonLoaded && <Comparison activity={props.activity} metrics={props.metrics} currentMetricsStatus={props.currentMetricsStatus} onComparisonReady={props.onComparisonReady} />}</div>
     </section>
     <section className="activity-growth-section">
       <Text as="h3" variant="subtitle"><Button variant="ghost" size="sm" className="activity-growth-disclosure" trailingIcon={<ChevronDown />} aria-expanded={statisticsOpen} aria-controls={`${sectionId}-statistics`} onClick={() => { setStatisticsLoaded(true); setStatisticsOpen((open) => !open); }}>{t("growth.statistics")}</Button></Text>

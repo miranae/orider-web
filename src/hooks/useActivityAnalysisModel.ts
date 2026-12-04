@@ -89,6 +89,7 @@ export function useActivityAnalysisModel(
   activityId: string | undefined,
   publicInput?: PublicActivityModelInput,
   savedAnalysis?: import("../services/activityReanalysis").SavedActivityAnalysis,
+  options?: { ownerProbeOnly?: boolean },
 ): ActivityAnalysisModel {
   const firebaseServices = useFirebaseServices();
   const { firestore } = firebaseServices;
@@ -185,7 +186,7 @@ export function useActivityAnalysisModel(
     && activity.id === activityId
     && !!user
     && activity.userId === user.uid;
-  const ownedMetrics = useActivityMetrics(!publicMode && activity?.id === activityId ? activityId ?? null : null, isActivityOwner);
+  const ownedMetrics = useActivityMetrics(!publicMode && (!options?.ownerProbeOnly || isActivityOwner) && activity?.id === activityId ? activityId ?? null : null, isActivityOwner);
   const canReadSavedAnalysis = !!activity && activity.id === activityId;
   const serverMetrics = savedAnalysis && canReadSavedAnalysis ? { status: "stale" as const, metrics: savedAnalysis.metrics } : publicMode ? publicInput.metrics : ownedMetrics;
   const showingSavedAnalysis = !!savedAnalysis && canReadSavedAnalysis;
@@ -212,7 +213,7 @@ export function useActivityAnalysisModel(
     userId: user?.uid,
     getStreams,
     t,
-    enabled: !showingSavedAnalysis && !!activity && ((!isActivityOwner && !publicMode) || (
+    enabled: !showingSavedAnalysis && !!activity && (!options?.ownerProbeOnly || isActivityOwner || publicMode) && ((!isActivityOwner && !publicMode) || (
       serverMetrics.status !== "loading" && serverMetrics.status !== "disabled"
       && serverMetrics.metrics?.inputPending !== true
       && serverMetrics.metrics?.inputCoverage !== "pending"

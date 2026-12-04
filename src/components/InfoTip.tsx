@@ -79,7 +79,12 @@ export default function InfoTip({ content, title, label, termId, children, class
       window.removeEventListener("hashchange", navigation);
     };
   }, [id]);
+  // 범위가 실제로 바뀔 때만 닫는다. 마운트 때도 닫으면 이 effect 가 늦게 실행될 때
+  // 그 사이 사용자가 연 설명을 곧바로 닫아 버린다.
+  const openedScope = useRef(scopeKey);
   useEffect(() => {
+    if (openedScope.current === scopeKey) return;
+    openedScope.current = scopeKey;
     setOpen(false);
   }, [scopeKey]);
 
