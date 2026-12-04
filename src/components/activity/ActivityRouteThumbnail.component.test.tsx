@@ -1078,8 +1078,11 @@ describe("ActivityRouteThumbnail server-approved home feed preview", () => {
     expect(liveEnabled()).toBe(false);
   });
 
-  it("reuses the selected stored multipart variant after the server omits geometry", async () => {
-    const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} polyline=""
+  it.each([
+    { contentRevision: 3, contentSelectedRevision: 1 },
+    { contentRevision: undefined, contentSelectedRevision: undefined },
+  ])("reuses the stored multipart variant after the server omits geometry (%j)", async revisions => {
+    const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} {...revisions} polyline=""
       mapImageUrl={storageUrl(multipartWideFileName)} squareImageUrl={storageUrl(multipartSquareFileName)}
       shape="square" publishBothShapes />, { authenticated: false });
     await waitFor(() => expect(view.container.querySelector(`img[src="${storageUrl(multipartSquareFileName)}"]`)).toBeInTheDocument());

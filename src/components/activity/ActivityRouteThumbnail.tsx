@@ -456,7 +456,11 @@ export function CanonicalActivityRouteThumbnail({
   const captureIdentity = `${canonicalFileName}:${canonicalVersion}:${revisionIdentity}`;
   activeCanonicalKey.current = captureIdentity;
   const publishedMultipart = !routeSource && (serverPublishedImage || feedApproved) && revisionState.kind !== "invalid"
-    ? { activityId, selectedRevision: revisionState.kind === "managed" ? revisionState.selectedRevision : undefined, variant }
+    ? {
+      activityId, variant,
+      selectedRevision: revisionState.kind === "managed" ? revisionState.selectedRevision : undefined,
+      allowVersioned: feedApproved && contentRevision === undefined && contentSelectedRevision === undefined,
+    }
     : undefined;
   const canonicalImageUrl = isCanonicalMapThumbnailUrl(
     imageUrl,
@@ -938,7 +942,7 @@ export function isCanonicalMapThumbnailUrl(
   storageBucket: string | undefined,
   publishedRevisionStem?: string,
   approvedFeedPreview?: { activityId: string; variant: MapThumbnailVariant },
-  publishedMultipart?: { activityId: string; selectedRevision?: number; variant: MapThumbnailVariant },
+  publishedMultipart?: { activityId: string; selectedRevision?: number; variant: MapThumbnailVariant; allowVersioned?: boolean },
 ): boolean {
   if (!url || !userId || (!canonicalFileName && !publishedMultipart) || !storageBucket) return false;
 
@@ -958,12 +962,13 @@ export function isCanonicalMapThumbnailUrl(
     const fileName = objectPath.slice(prefix.length);
     if (fileName === canonicalFileName || isOwnerReplacementFileName(fileName, canonicalFileName)) return true;
     if (publishedMultipart) {
-      const { activityId, selectedRevision, variant } = publishedMultipart;
+      const { activityId, selectedRevision, variant, allowVersioned } = publishedMultipart;
       const stem = selectedRevision == null ? activityId : `${activityId}.r${selectedRevision}`;
+      if (!fileName.startsWith(stem)) return false;
       const suffix = fileName.slice(stem.length);
-      return fileName.startsWith(stem) && (variant === "square"
-        ? /^(?:\.g[0-9a-f]{12})?\.route-v2-sq-parts-[0-9a-f]{16}\.webp$/.test(suffix)
-        : /^(?:\.g[0-9a-f]{12})?\.route-v2-parts-[0-9a-f]{16}\.webp$/.test(suffix));
+      const variantMarker = variant === "square" ? "sq-" : "";
+      const revision = allowVersioned ? "(?:\\.r[0-9]+)?" : "";
+      return new RegExp(`^${revision}(?:\\.g[0-9a-f]{12})?\\.route-v2-${variantMarker}parts-[0-9a-f]{16}\\.webp$`).test(suffix);
     }
     const feedPrefix = approvedFeedPreview && `${approvedFeedPreview.activityId}.r`;
     if (feedPrefix && fileName.startsWith(feedPrefix)) {
