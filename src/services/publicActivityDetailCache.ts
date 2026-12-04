@@ -205,12 +205,12 @@ export async function readPublicActivityDetail(
     try {
       if (!signalsReady(entry) && entry.watching) await waitForBaselines(entry);
       if (!isCurrent(scope)) throw Error("account_changed");
-      if (entry.worldDenied || (entry.revokedAt ?? 0) > version) throw Object.assign(new Error("activity_access_changed"), { code: "functions/permission-denied" });
+      if ((!options.force && entry.worldDenied) || (entry.revokedAt ?? 0) > version) throw Object.assign(new Error("activity_access_changed"), { code: "functions/permission-denied" });
       if (entry.version !== version) return readPublicActivityDetail(services, id, load, { contextUid });
       const reusable = signalsReady(entry);
       const detail = await load();
       if (!isCurrent(scope)) throw Error("account_changed");
-      if (entry.worldDenied || (entry.revokedAt ?? 0) > version) throw Object.assign(new Error("activity_access_changed"), { code: "functions/permission-denied" });
+      if ((!options.force && entry.worldDenied) || (entry.revokedAt ?? 0) > version) throw Object.assign(new Error("activity_access_changed"), { code: "functions/permission-denied" });
       if (entry.version !== version) return readPublicActivityDetail(services, id, load, { contextUid });
       const receipt = { detail, verifiedAt: Date.now() };
       remember(scope, id, entry, receipt, reusable && signalsReady(entry));

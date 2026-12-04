@@ -96,6 +96,8 @@ it("reuses the approved detail across connection loss until a change signal arri
   expect(changed).toHaveBeenCalledTimes(1);
   await expect(readPublicActivityDetail(services, "ride", load)).rejects.toMatchObject({ code: "functions/permission-denied" });
   expect(load).toHaveBeenCalledOnce();
+  await expect(readPublicActivityDetail(services, "ride", load, { force: true })).resolves.toMatchObject({ detail });
+  expect(load).toHaveBeenCalledTimes(2);
   signal(true, false, undefined, true);
   expect(changed).toHaveBeenCalledTimes(2);
   expect(await readPublicActivityDetail(services, "ride", load)).not.toBe(original);

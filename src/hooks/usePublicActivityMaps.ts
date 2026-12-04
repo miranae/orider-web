@@ -81,6 +81,7 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, hol
       const changed = seen.has(signalKey) && seen.get(signalKey) !== seq;
       seen.set(signalKey, seq);
       if (changed) {
+        worldDenied = false;
         signalEpoch++;
         if (!hold.current) setState(previous => previous?.context === context ? { context, maps: {}, failed: false } : previous);
         refreshNow();

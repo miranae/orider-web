@@ -106,7 +106,7 @@ function PublicProfile({ userId, onActivity }: { userId: string; onActivity: (id
     } catch (error) {
       // 늦은 응답이어도 실패 기록은 남기고 화면 반영만 막는다.
       logClientError("PublicActivityBrowser.profile", error, { targetUid: userId }, services);
-      if (request !== epoch.current || services.auth.currentUser !== viewer || document.hidden) return;
+      if (request !== epoch.current || services.auth.currentUser !== viewer) return;
       initialNeeded.current = false;
       verifiedUntil.current = 0;
       removePublicAthleteRead(services, cacheKey);
