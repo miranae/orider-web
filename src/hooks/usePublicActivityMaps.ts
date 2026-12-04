@@ -3,6 +3,8 @@ import { doc, onSnapshot } from "firebase/firestore";
 import { useAuth } from "../contexts/AuthContext";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { loadPublicActivityMap, type PublicActivityMap } from "../services/publicActivityMaps";
+import { isPermissionDeniedError } from "../utils/firebaseErrors";
+import { revokeCachedNativeActivityPhoto } from "../services/nativeActivityPhotoCache";
 import { logClientError } from "../services/errorLogger";
 import { activityMapWorldEndpoint, subscribeActivityMapSignals } from "../features/ride-world/activityMapSignalPool";
 const RETRY_DELAYS_MS = [5_000, 20_000, 60_000];
@@ -33,21 +35,22 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, hol
     // 계정·대상이 바뀐 결과만 즉시 비운다. 같은 대상의 재조회는 응답이 올 때까지 기존 지도를 유지한다.
     setState(previous => previous?.context === context ? previous : null);
     const ids = key.split("|");
+    const firestoreDenied = new Set<string>();
     // 조회 중에 신호가 오면 서비스가 진행 중인 같은 요청을 돌려주므로, 끝난 뒤 한 번 더 조회한다.
     let loading = false, again = false, failures = 0, retryTimer: ReturnType<typeof setTimeout> | undefined;
     let signalEpoch = 0;
     const currentSession = () => services.auth.currentUser === sdkUser
       && sdkUser?.metadata?.lastSignInTime === signedInAt && services.isSessionApproved?.(sdkUser) !== false;
     const refresh = () => {
-      if (stopped || !currentSession()) return;
+      if (stopped || worldDenied || !currentSession()) return;
       if (loading) { again = true; return; }
       clearTimeout(retryTimer); loading = true; again = false;
       const request = ++generation.current;
       const activeSignal = signalEpoch;
-      void Promise.all(ids.map(async id => [id, await loadPublicActivityMap(services, id, lifetime.signal)] as const)).then(entries => {
+      void Promise.all(ids.map(async id => [id, firestoreDenied.has(id) ? null : await loadPublicActivityMap(services, id, lifetime.signal)] as const)).then(entries => {
         if (stopped || request !== generation.current || signalEpoch !== activeSignal || !currentSession()) return;
         failures = 0;
-        const maps = Object.fromEntries(entries);
+        const maps = Object.fromEntries(entries.map(([id, map]) => [id, firestoreDenied.has(id) ? null : map]));
         // revision 은 공개 범위·지도·콘텐츠 버전 해시라 같으면 표시할 내용도 같다. 같은 객체를 유지해 썸네일을 다시 그리지 않는다.
         setState(previous => previous?.context === context && !previous.failed && sameMapRevisions(previous.maps, maps) ? previous : { context, maps, failed: false });
       }).catch(error => {
@@ -81,6 +84,7 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, hol
       const changed = seen.has(signalKey) && seen.get(signalKey) !== seq;
       seen.set(signalKey, seq);
       if (changed) {
+        worldDenied = false;
         signalEpoch++;
         if (!hold.current) setState(previous => previous?.context === context ? { context, maps: {}, failed: false } : previous);
         refreshNow();
@@ -96,6 +100,18 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, hol
         observe(signal.key, typeof seq === "number" ? seq : 0);
       }, error => {
         logClientError("usePublicActivityMaps.signal", error, { signal: signal.path[0], activityId: signal.activityId }, services, sdkUser);
+        if (isPermissionDeniedError(error)) {
+          const denied = signal.activityId ? [signal.activityId] : ids;
+          denied.forEach(id => {
+            firestoreDenied.add(id);
+            revokeCachedNativeActivityPhoto(services, id);
+          });
+          setState(previous => ({
+            context,
+            maps: { ...(previous?.context === context ? previous.maps : {}), ...Object.fromEntries(denied.map(id => [id, null])) },
+            failed: false,
+          }));
+        }
         if (!seen.has(signal.key)) observe(signal.key, -1);
       }));
       unsubscribeSource = () => unsubscribes.forEach(unsubscribe => unsubscribe());
@@ -111,8 +127,14 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, hol
             signalEpoch++;
             clearTimeout(retryTimer);
             again = false;
-            setState({ context, maps: {}, failed: false });
-            refreshNow();
+            if (denied) {
+              ids.forEach(id => revokeCachedNativeActivityPhoto(services, id));
+              clearTimeout(baselineTimer);
+              setState({ context, maps: Object.fromEntries(ids.map(id => [id, null])), failed: false });
+            } else {
+              setState({ context, maps: {}, failed: false });
+              refreshNow();
+            }
           } else if (ready) refreshFromBaseline();
         })
       : undefined;

@@ -90,6 +90,8 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
     for (const [listener, { ids, reportFullCoverage }] of listeners) {
       if (!affected.some(id => ids.has(id))) continue;
       if (update.failed) {
+        // A 4003 can reject the token or any one activity in the batch. Only
+        // an activity-level denial frame identifies which cached data to discard.
         listener(false, true);
         continue;
       }

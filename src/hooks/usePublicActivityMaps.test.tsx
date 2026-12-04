@@ -123,7 +123,7 @@ it("shares one connection across visible cards and refreshes only the changed ac
     expect(second.result.current.maps.b).toBeDefined();
   } finally { first.unmount(); second.unmount(); }
 });
-it("clears a Firestore-loaded map and rechecks access when the first World frame denies the activity (#1961)", async () => {
+it("clears a Firestore-loaded map without repeating the map request when the first World frame denies the activity (#1961)", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
   vi.stubEnv("VITE_ORIDER_LOCAL_WORLD", "1");
   vi.stubEnv("VITE_ORIDER_LOCAL_ACTIVITY_MAP_REDIS", "1");
@@ -143,11 +143,19 @@ it("clears a Firestore-loaded map and rechecks access when the first World frame
     m.load.mockClear();
     act(() => socket.onopen());
     act(() => socket.onmessage({ data: JSON.stringify({ v: 1, type: "activity_map_signal", deniedActivityIds: ["a"] }) }));
-    expect(view.result.current.maps.a).toBeUndefined();
     await waitFor(() => expect(view.result.current.maps).toEqual({ a: null }));
-    expect(m.load).toHaveBeenCalledWith(m.services, "a", expect.any(AbortSignal));
+    expect(m.load).not.toHaveBeenCalled();
   } finally { view.unmount(); }
 });
+it("drops the cached map on Firestore denial without fetching it again", async () => {
+  const view = renderHook(() => usePublicActivityMaps(["a"]));
+  signal("a", 1);
+  await waitFor(() => expect(view.result.current.maps.a).toEqual(map));
+  act(() => m.listeners[0]!.error(Object.assign(new Error("denied"), { code: "permission-denied" })));
+  expect(view.result.current.maps.a).toBeNull();
+  expect(m.load).toHaveBeenCalledOnce();
+});
+
 it("loads once every signal has a baseline and never polls", async () => {
   vi.useFakeTimers();
   const view = renderHook(() => usePublicActivityMaps(["a", "b"]));

@@ -13,12 +13,12 @@ export function useLinkedPublicActivity(activityId?: string, contextUid?: string
   const services = useFirebaseServices();
   const viewer = services.auth.currentUser;
   const uid = contextUid === undefined ? viewer?.uid ?? null : contextUid;
-  const signedInAt = viewer?.metadata?.lastSignInTime;
+  const viewerUid = viewer?.uid ?? null;
   const [visible, setVisible] = useState(document.visibilityState !== "hidden");
   const [attempt, setAttempt] = useState(0);
   const attempted = useRef(attempt);
   const [state, setState] = useState<{
-    id: string; services: typeof services; viewer: typeof viewer; uid: string | null; signedInAt: string | undefined;
+    id: string; services: typeof services; viewerUid: string | null; uid: string | null;
     receipt: PublicActivityReceipt; expired?: boolean;
   } | null>(null);
 
@@ -28,8 +28,8 @@ export function useLinkedPublicActivity(activityId?: string, contextUid?: string
     let alive = true;
     let needsRead = true;
     let receipt: PublicActivityReceipt | null = null;
-    const current = () => alive && services.auth.currentUser === viewer
-      && viewer?.metadata?.lastSignInTime === signedInAt && services.isSessionApproved?.(viewer) !== false;
+    const current = () => alive && (services.auth.currentUser?.uid ?? null) === viewerUid
+      && services.isSessionApproved?.(services.auth.currentUser) !== false;
     const load = () => {
       if (!needsRead || document.visibilityState === "hidden" || !current()) return;
       needsRead = false;
@@ -44,7 +44,7 @@ export function useLinkedPublicActivity(activityId?: string, contextUid?: string
       }, { force, contextUid: uid }).then(data => {
         if (!current() || request !== generation) return;
         receipt = data;
-        setState({ id: activityId, services, viewer, uid, signedInAt, receipt: data });
+        setState({ id: activityId, services, viewerUid, uid, receipt: data });
       }).catch(error => {
         if (!current() || request !== generation) return;
         if (isPublicActivityAccessError(error) || error?.code === "functions/unauthenticated") {
@@ -90,10 +90,10 @@ export function useLinkedPublicActivity(activityId?: string, contextUid?: string
       stopAuth();
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [activityId, services, viewer, uid, signedInAt, attempt]);
+  }, [activityId, services, viewerUid, uid, attempt]);
 
-  const matching = visible && state && state.id === activityId && state.services === services && state.viewer === viewer
-    && state.uid === uid && state.signedInAt === signedInAt && services.isSessionApproved?.(viewer) !== false ? state : null;
+  const matching = visible && state && state.id === activityId && state.services === services && state.viewerUid === viewerUid
+    && state.uid === uid && services.isSessionApproved?.(viewer) !== false ? state : null;
   return {
     detail: matching && !matching.expired ? matching.receipt.detail : null,
     expired: matching?.expired === true,

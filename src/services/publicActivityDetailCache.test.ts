@@ -92,9 +92,33 @@ it("reuses the approved detail across connection loss until a change signal arri
   expect(changed).not.toHaveBeenCalled();
   expect(await readPublicActivityDetail(services, "ride", load)).toBe(original);
   expect(load).toHaveBeenCalledOnce();
-  signal(true, false, undefined, true);
+  signal(false, false, true);
   expect(changed).toHaveBeenCalledTimes(1);
+  await expect(readPublicActivityDetail(services, "ride", load)).rejects.toMatchObject({ code: "functions/permission-denied" });
+  expect(load).toHaveBeenCalledOnce();
+  await expect(readPublicActivityDetail(services, "ride", load, { force: true })).resolves.toMatchObject({ detail });
+  expect(load).toHaveBeenCalledTimes(2);
+  signal(true, false, undefined, true);
+  expect(changed).toHaveBeenCalledTimes(2);
   expect(await readPublicActivityDetail(services, "ride", load)).not.toBe(original);
+  stop();
+});
+
+it("drops an approved detail without fetching again when Firestore denies its signal", async () => {
+  const load = vi.fn().mockResolvedValue(detail);
+  await readPublicActivityDetail(services, "ride", load);
+  const changed = vi.fn();
+  const stop = subscribePublicActivityDetailChanges(services, "ride", changed);
+  signals.snapshot.mock.calls[0]![3]({ code: "permission-denied" });
+  expect(changed).toHaveBeenCalledOnce();
+  const lateSubscriber = vi.fn();
+  const stopLate = subscribePublicActivityDetailChanges(services, "ride", lateSubscriber);
+  expect(lateSubscriber).toHaveBeenCalledOnce();
+  stopLate();
+  await expect(readPublicActivityDetail(services, "ride", load)).rejects.toMatchObject({
+    code: "functions/permission-denied",
+  });
+  expect(load).toHaveBeenCalledOnce();
   stop();
 });
 
@@ -111,12 +135,14 @@ it("invalidates only for a trusted changed Firestore revision while the detail i
   expect(load).toHaveBeenCalledTimes(2);
 });
 
-it("makes explicit retry and a same-user sign-in fetch a new authorization", async () => {
+it("reuses authorized details for the same UID and fetches anew for a different UID", async () => {
   const load = vi.fn().mockResolvedValue(detail);
   const original = await readPublicActivityDetail(services, "ride", load);
   const retried = await readPublicActivityDetail(services, "ride", load, { force: true });
   expect(retried).not.toBe(original);
   services.auth.currentUser!.metadata.lastSignInTime = "new sign-in";
+  expect(await readPublicActivityDetail(services, "ride", load)).toBe(retried);
+  services.auth.currentUser = { ...services.auth.currentUser!, uid: "another-viewer" };
   expect(await readPublicActivityDetail(services, "ride", load)).not.toBe(retried);
   expect(load).toHaveBeenCalledTimes(3);
 });

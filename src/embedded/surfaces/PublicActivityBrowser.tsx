@@ -78,7 +78,6 @@ function PublicProfile({ userId, onActivity }: { userId: string; onActivity: (id
   const pending = useRef(false);
   const verifiedUntil = useRef(0);
   const [rows, setRows] = useState<DiscoveryActivity[]>([]);
-  const rowsRef = useRef(rows); rowsRef.current = rows;
   const [cursor, setCursor] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -106,7 +105,7 @@ function PublicProfile({ userId, onActivity }: { userId: string; onActivity: (id
     } catch (error) {
       // 늦은 응답이어도 실패 기록은 남기고 화면 반영만 막는다.
       logClientError("PublicActivityBrowser.profile", error, { targetUid: userId }, services);
-      if (request !== epoch.current || services.auth.currentUser !== viewer || document.hidden) return;
+      if (request !== epoch.current || services.auth.currentUser !== viewer) return;
       initialNeeded.current = false;
       verifiedUntil.current = 0;
       removePublicAthleteRead(services, cacheKey);
@@ -139,23 +138,11 @@ function PublicProfile({ userId, onActivity }: { userId: string; onActivity: (id
         setBusy(false); setRows([]); setCursor(null); setStale(true);
       } else if (!pending.current) setBusy(false);
     };
-    // 공용 캐시를 무효화하는 활동 변경 이벤트는 이 화면이 보관한 행도 무효화하고 서버에서 다시 확인한다.
-    const changed = (event: Event) => {
-      const target = (event as CustomEvent<{ activityId?: string }>).detail?.activityId;
-      if (target && !rowsRef.current.some(row => row.id === target)) return;
-      removePublicAthleteRead(services, cacheKey);
-      clear();
-      visibility();
-    };
     visibility();
     const off = onAuthStateChanged(services.auth, () => { if (services.auth.currentUser !== viewer) clear(); });
     document.addEventListener("visibilitychange", visibility);
-    window.addEventListener("orider:activity-content-changed", changed);
-    window.addEventListener("orider:activity-safety-changed", changed);
     return () => {
       epoch.current++; pending.current = false; off(); document.removeEventListener("visibilitychange", visibility);
-      window.removeEventListener("orider:activity-content-changed", changed);
-      window.removeEventListener("orider:activity-safety-changed", changed);
     };
   }, [services, viewer, userId, cacheKey]);
   const visible = valid && foreground && !stale ? rows : [];

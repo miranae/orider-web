@@ -26,13 +26,14 @@ it('uses public detail and clears on failed reauthorization',async()=>{
  expect(result.current.detail).toBeNull();
  await waitFor(()=>expect(fixture.load).toHaveBeenCalledTimes(2));
 });
-it('rejects stale ID response and same uid replacement',async()=>{
+it('rejects stale ID responses and reuses data only for the same UID',async()=>{
  let finish!:(v:unknown)=>void;fixture.load.mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));
  const {result,rerender}=renderHook(({id})=>useLinkedPublicActivity(id),{initialProps:{id:'old'}});
  const old=finish;fixture.load.mockResolvedValue(detail('new'));rerender({id:'new'});
  await waitFor(()=>expect(result.current.detail?.activity.id).toBe('new'));
  await act(async()=>old(detail('old')));expect(result.current.detail?.activity.id).toBe('new');
- act(()=>{fixture.services.auth.currentUser={uid:'a'};fixture.changed();});expect(result.current.detail).toBeNull();
+ act(()=>{fixture.services.auth.currentUser={uid:'a'};fixture.changed();});expect(result.current.detail?.activity.id).toBe('new');
+ act(()=>{fixture.services.auth.currentUser={uid:'b'};fixture.changed();});expect(result.current.detail).toBeNull();
 });
 it('removes prior project data and rejects mismatched DTO IDs',async()=>{
  fixture.load.mockResolvedValue(detail('ride'));const {result,rerender}=renderHook(()=>useLinkedPublicActivity('ride'));
