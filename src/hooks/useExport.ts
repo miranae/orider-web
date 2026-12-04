@@ -14,6 +14,7 @@ import { firestore, functions } from "../services/firebase";
 import { debugLog, logClientError } from "../services/errorLogger";
 import { getActivityStreams } from "../services/personalDataApi";
 import { useAuth } from "../contexts/AuthContext";
+import { fitRecordCount, generateFit } from "../utils/exportFit";
 import { makeRelSecAt } from "../utils/streamTime";
 import type { Activity, ActivityStreams, Comment, Kudos, FollowRelation } from "@shared/types";
 
@@ -225,7 +226,7 @@ export function useExport() {
 
       setProgress({ phase: "activities", current: activities.length, total: activities.length, label: t("export.phaseActivitiesLoaded", { count: activities.length }) });
 
-      // ── Phase 2: Load GPS streams (10 at a time) ──────────────
+      // ── Phase 2: Load activity streams (10 at a time) ──────────────
       const streamMap = new Map<string, ParsedStream>();
       const total = activities.length;
 
@@ -424,7 +425,6 @@ export function useExport() {
       const now = new Date();
       const dateStr = now.toISOString().slice(0, 10).replace(/-/g, "");
 
-      // metadata.json
       // profile.json
       zip.file("profile.json", JSON.stringify({
         userId: uid,
@@ -441,6 +441,8 @@ export function useExport() {
       const actFolder = zip.folder("activities")!;
 
       let trackCount = 0;
+      let fitCount = 0;
+      let missingStreamExportCount = 0;
       for (const a of activities) {
         const folderName = activityFolderName(a);
         const folder = actFolder.folder(folderName)!;
@@ -450,13 +452,23 @@ export function useExport() {
 
         // track.gpx
         const stream = streamMap.get(a.id);
-        if (stream?.latlng && stream.latlng.length > 0) {
-          const gpx = generateGpx(a, stream);
-          if (gpx) {
-            folder.file("track.gpx", gpx);
-            trackCount++;
+        const gpx = stream ? generateGpx(a, stream) : "";
+        if (gpx) {
+          folder.file("track.gpx", gpx);
+          trackCount++;
+        }
+
+        let hasFit = false;
+        if (stream && fitRecordCount(stream) > 0) {
+          try {
+            folder.file("activity.fit", generateFit(a, stream));
+            fitCount++;
+            hasFit = true;
+          } catch (err) {
+            logClientError("useExport.generateFit", err, { activityId: a.id });
           }
         }
+        if (!gpx && !hasFit) missingStreamExportCount++;
 
         // comments.json
         const comments = commentsMap.get(a.id);
@@ -496,6 +508,8 @@ export function useExport() {
         streamCount: streamMap.size,
         trackCount,
         missingTrackCount,
+        fitCount,
+        missingStreamExportCount,
         photoCount: photoDataMap.size,
       }, null, 2));
       if (missingTrackCount > 0) {
@@ -530,8 +544,8 @@ export function useExport() {
         phase: "zip",
         current: 1,
         total: 1,
-        label: missingTrackCount > 0
-          ? t("export.phaseZipDoneMissingTracks", { sizeMB, count: missingTrackCount })
+        label: missingStreamExportCount > 0
+          ? t("export.phaseZipDoneMissingStreams", { sizeMB, count: missingStreamExportCount })
           : t("export.phaseZipDone", { sizeMB }),
       });
     } catch (e) {

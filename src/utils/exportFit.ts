@@ -3,6 +3,16 @@ import { cadenceWriter } from "./exportCadence";
 import { exportSportOf } from "./exportSport";
 import { makeRelSecAt } from "./streamTime";
 
+export function fitRecordCount(streams: ActivityStreams): number {
+  return streams.time?.length || streams.latlng?.length || Math.max(
+    streams.altitude?.length ?? 0,
+    streams.heartrate?.length ?? 0,
+    streams.cadence?.length ?? 0,
+    streams.watts?.length ?? 0,
+    streams.velocity_smooth?.length ?? 0,
+  );
+}
+
 /** FIT 파일 바이너리 생성 */
 export function generateFit(activity: Activity, streams: ActivityStreams): Uint8Array {
   const sport = exportSportOf(activity);
@@ -11,7 +21,7 @@ export function generateFit(activity: Activity, streams: ActivityStreams): Uint8
   const startDate = new Date(activity.startTime);
   const garminEpoch = new Date("1989-12-31T00:00:00Z").getTime();
   const startTimestamp = Math.floor((startDate.getTime() - garminEpoch) / 1000);
-  const len = streams.time?.length || streams.latlng?.length || 0;
+  const len = fitRecordCount(streams);
   const durationMs = activity.summary.ridingTimeMillis || 0;
   const distanceM = activity.summary.distance || 0;
   // streams.time 단위 정규화(상대 초) — 절대 epoch 입력 시 startTimestamp + t 가 uint32 를

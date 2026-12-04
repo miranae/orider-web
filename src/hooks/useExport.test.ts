@@ -63,8 +63,8 @@ describe("filterExportableActivities", () => {
   });
 });
 
-describe("useExport tracks", () => {
-  it("includes a GPX for a native GCS stream", async () => {
+describe("useExport activity files", () => {
+  it("includes GPX and FIT for a native GCS stream with GPS", async () => {
     setCollectionDocs("activities", [activity("native")]);
     setDocData("activity_streams/native", { storage: "gcs" });
     vi.mocked(getActivityStreams).mockResolvedValue({ userId: "test-uid", latlng: [[37.5, 127.0]], time: [0] });
@@ -72,8 +72,40 @@ describe("useExport tracks", () => {
     const { zip, progress } = await runExport();
     expect(getActivityStreams).toHaveBeenCalledWith("native");
     expect(await zip.file("activities/2023-11-14_native/track.gpx")?.async("string")).toContain("<trkpt");
-    expect(JSON.parse(await zip.file("metadata.json")!.async("string"))).toMatchObject({ trackCount: 1, missingTrackCount: 0 });
-    expect(progress?.label).not.toContain("트랙 없이");
+    expect(zip.file("activities/2023-11-14_native/activity.fit")).not.toBeNull();
+    expect(JSON.parse(await zip.file("metadata.json")!.async("string"))).toMatchObject({
+      trackCount: 1, missingTrackCount: 0, fitCount: 1, missingStreamExportCount: 0,
+    });
+    expect(progress?.label).not.toContain("GPX");
+  });
+
+  it("preserves indoor sensor records without GPS or a time array", async () => {
+    setCollectionDocs("activities", [{ ...activity("indoor"), type: "VirtualRide" }]);
+    setDocData("activity_streams/indoor", { userId: "test-uid", heartrate: [142], cadence: [91], watts: [280] });
+
+    const { zip, progress } = await runExport();
+    const folder = "activities/2023-11-14_indoor";
+    expect(zip.file(`${folder}/track.gpx`)).toBeNull();
+    const fit = await zip.file(`${folder}/activity.fit`)!.async("uint8array");
+    expect(new TextDecoder().decode(fit.subarray(8, 12))).toBe(".FIT");
+    // The FIT file ID definition and message precede the first record definition.
+    const recordDefinition = fit[0]! + (6 + 5 * 3) + (1 + 1 + 2 + 2 + 4 + 4);
+    const fieldCount = fit[recordDefinition + 5]!;
+    const record = recordDefinition + 6 + fieldCount * 3;
+    const values = new Map<number, number>();
+    let offset = record + 1;
+    const bytes = new DataView(fit.buffer, fit.byteOffset, fit.byteLength);
+    for (let field = 0; field < fieldCount; field++) {
+      const [number, size] = fit.subarray(recordDefinition + 6 + field * 3, recordDefinition + 8 + field * 3);
+      if (size === 1) values.set(number!, bytes.getUint8(offset));
+      if (size === 2) values.set(number!, bytes.getUint16(offset, true));
+      offset += size!;
+    }
+    expect(values).toEqual(new Map([[3, 142], [4, 91], [7, 280]]));
+    expect(JSON.parse(await zip.file("metadata.json")!.async("string"))).toMatchObject({
+      trackCount: 0, missingTrackCount: 1, fitCount: 1, missingStreamExportCount: 0,
+    });
+    expect(progress?.label).not.toContain("GPX");
   });
 
   it("continues to load Strava GCS streams through the callable", async () => {
@@ -95,7 +127,7 @@ describe("useExport tracks", () => {
     expect(zip.file("activities/2023-11-14_inline/track.gpx")).not.toBeNull();
   });
 
-  it("keeps the ZIP and reports activities without tracks when GCS loading fails", async () => {
+  it("keeps the ZIP and reports activities without either file when GCS loading fails", async () => {
     setCollectionDocs("activities", [activity("native")]);
     setDocData("activity_streams/native", { storage: "gcs" });
     vi.mocked(getActivityStreams).mockRejectedValue(new Error("Stream unavailable"));
@@ -104,17 +136,22 @@ describe("useExport tracks", () => {
     expect(zip.file("activities/2023-11-14_native/activity.json")).not.toBeNull();
     expect(zip.file("activities/2023-11-14_native/track.gpx")).toBeNull();
     expect(JSON.parse(await zip.file("metadata.json")!.async("string"))).toMatchObject({ trackCount: 0, missingTrackCount: 1 });
-    expect(progress?.label).toContain("활동 1개는 트랙 없이 내보냈습니다");
+    expect(progress?.label).toContain("활동 1개는 GPX와 FIT 파일 없이");
     expect(logClientError).toHaveBeenCalledWith("useExport.loadGcsStream", expect.any(Error), { activityId: "native" });
     expect(debugLog).toHaveBeenCalledWith("useExport.missingTracks", { activityCount: 1, missingTrackCount: 1 });
   });
 
-  it("counts a missing stream document as a trackless activity", async () => {
-    setCollectionDocs("activities", [activity("no-stream")]);
+  it("counts missing and empty stream documents without producing FIT files", async () => {
+    setCollectionDocs("activities", [activity("no-stream"), activity("empty-stream")]);
+    setDocData("activity_streams/empty-stream", { userId: "test-uid", time: [], watts: [] });
 
     const { zip, progress } = await runExport();
     expect(zip.file("activities/2023-11-14_no-stream/activity.json")).not.toBeNull();
-    expect(JSON.parse(await zip.file("metadata.json")!.async("string"))).toMatchObject({ missingTrackCount: 1 });
-    expect(progress?.label).toContain("활동 1개는 트랙 없이 내보냈습니다");
+    expect(zip.file("activities/2023-11-14_no-stream/activity.fit")).toBeNull();
+    expect(zip.file("activities/2023-11-14_empty-stream/activity.fit")).toBeNull();
+    expect(JSON.parse(await zip.file("metadata.json")!.async("string"))).toMatchObject({
+      missingTrackCount: 2, fitCount: 0, missingStreamExportCount: 2,
+    });
+    expect(progress?.label).toContain("활동 2개는 GPX와 FIT 파일 없이");
   });
 });
