@@ -25,12 +25,12 @@ assert_contains scripts/merge-pr.sh 'node scripts/merge-check-policy.mjs' \
   'all PR merges must retain exact-head GitHub check validation'
 assert_contains scripts/merge-pr.sh 'BASE.*== "dev".*HEADREF.*!= "dev"' \
   'feature gate must be selected only for topic PRs targeting dev'
-assert_contains scripts/merge-pr.sh 'npm run test:vitest -- --changed "origin/\$BASE" --passWithNoTests' \
+assert_contains scripts/merge-pr.sh 'run_gate_vitest test:vitest --changed "origin/\$BASE" --passWithNoTests' \
   'feature gate must run changed-file Vitest with no-test allowance'
 assert_contains scripts/merge-pr.sh 'npx tsc -b --pretty false' \
   'feature gate must run TypeScript typecheck'
 feature_gate="$(sed -n '/if \[\[ "\$GATE_TIER" == "feature" \]\]; then/,/^else$/p' scripts/merge-pr.sh)"
-for forbidden in 'npm run lint:budget' 'npm run quality:budget' 'run_step "npm test"' 'npm run build'; do
+for forbidden in 'npm run lint:budget' 'npm run quality:budget' 'run_step "full Vitest"' 'npm run build'; do
   grep -Fq "$forbidden" <<<"$feature_gate" \
     && fail "feature gate must not execute full-gate command: $forbidden"
 done

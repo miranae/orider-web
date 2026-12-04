@@ -1,4 +1,29 @@
 {
+  "activityVisibility": {
+    "options": {
+      "everyone": {
+        "name": "전체 공개",
+        "description": "누구나 볼 수 있습니다"
+      },
+      "followers": {
+        "name": "팔로워만",
+        "description": "나를 팔로우하는 사람이 볼 수 있습니다"
+      },
+      "friends": {
+        "name": "친구만",
+        "description": "서로 친구인 사람만 볼 수 있습니다"
+      },
+      "private": {
+        "name": "비공개",
+        "description": "나만 볼 수 있습니다"
+      }
+    },
+    "unknown": "알 수 없음",
+    "title": "공개 범위",
+    "applied": "공개 범위: {{name}}",
+    "restored": "바꾸지 못했어요. 이전 값으로 되돌렸어요",
+    "defaultValue": "새 활동 기본값: {{name}}"
+  },
   "surfaceStatus": {
     "loadingAnalysis": "분석 불러오는 중",
     "loadingProfile": "프로필 불러오는 중",

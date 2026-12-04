@@ -19,5 +19,6 @@
 
 @media (max-width: 36rem) {
   .course-create-surface .course-create-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; }
+  .course-create-modes > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .course-create-surface .course-create-modes > .ds-btn { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 }

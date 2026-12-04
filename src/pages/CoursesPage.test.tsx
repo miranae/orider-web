@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
 import type { CourseData } from "../features/courses/courseSnapshot";
@@ -255,4 +255,16 @@ describe("CoursesPage mobile layout", () => {
 
     expect(screen.getByTestId("courses-map")).toBeInTheDocument();
   });
+});
+
+it("TC-1-11: the embedded my courses chip replaces the current list entry", () => {
+  function Probe() {
+    const { search } = useLocation();
+    return <output data-testid="entry">{useNavigationType()} {search}</output>;
+  }
+  renderWithProviders(<><Probe /><CoursesPage embedded /></>, { authenticated: true, route: "/ko/embed/explore?hubPage=courses" });
+  fireEvent.click(screen.getByTestId("E1-3-7"));
+  expect(screen.getByTestId("entry")).toHaveTextContent(/REPLACE .*mine=1/);
+  fireEvent.click(screen.getByTestId("E1-3-7"));
+  expect(screen.getByTestId("entry")).toHaveTextContent("REPLACE ?hubPage=courses");
 });

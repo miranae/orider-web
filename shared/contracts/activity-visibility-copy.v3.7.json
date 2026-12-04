@@ -1,0 +1,52 @@
+{
+  "ko": {
+    "options": {
+      "everyone": {
+        "name": "전체 공개",
+        "description": "누구나 볼 수 있습니다"
+      },
+      "followers": {
+        "name": "팔로워만",
+        "description": "나를 팔로우하는 사람이 볼 수 있습니다"
+      },
+      "friends": {
+        "name": "친구만",
+        "description": "서로 친구인 사람만 볼 수 있습니다"
+      },
+      "private": {
+        "name": "비공개",
+        "description": "나만 볼 수 있습니다"
+      }
+    },
+    "unknown": "알 수 없음",
+    "title": "공개 범위",
+    "applied": "공개 범위: {{name}}",
+    "restored": "바꾸지 못했어요. 이전 값으로 되돌렸어요",
+    "defaultValue": "새 활동 기본값: {{name}}"
+  },
+  "en": {
+    "options": {
+      "everyone": {
+        "name": "Everyone",
+        "description": "Anyone can see it"
+      },
+      "followers": {
+        "name": "Followers only",
+        "description": "People who follow you can see it"
+      },
+      "friends": {
+        "name": "Friends only",
+        "description": "Only your friends can see it"
+      },
+      "private": {
+        "name": "Private",
+        "description": "Only you can see it"
+      }
+    },
+    "unknown": "Unknown",
+    "title": "Visibility",
+    "applied": "Visibility: {{name}}",
+    "restored": "Couldn't change it. Restored the previous setting",
+    "defaultValue": "Default for new activities: {{name}}"
+  }
+}

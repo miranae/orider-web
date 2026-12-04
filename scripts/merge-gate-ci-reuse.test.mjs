@@ -19,8 +19,8 @@ test("feature gate forwards changed flags only to Vitest while the full test cha
     "check:canonical-contract", "test:test-script-forwarding", "test:merge-check-policy", "test:merge-review", "test:merge-gate-report", "check:product-invariants", "test:product-invariants", "test:linear-backport", "test:production-monitor", "test:review-context", "test:eslint-embedded-firebase", "test:bundled-stage", "test:bundled-production", "test:bundled-promotion"].map(name => `npm run ${name}`).join(" && "));
   const targeted = [...script.matchAll(/run_step "targeted Vitest"[^\n]*\\\n\s*([^\n]+)/gu)].map(match => match[1]).find(command => command.includes("--changed"));
   assert.ok(targeted, "the feature gate must have a targeted test command");
-  assert.match(targeted, /^npm run test:vitest -- --changed "origin\/\$BASE" --passWithNoTests$/u);
-  assert.match(script, /run_step "npm test"[^\n]* npm test\n/u, "the full gate must retain npm test");
+  assert.match(targeted, /^run_gate_vitest test:vitest --changed "origin\/\$BASE" --passWithNoTests$/u);
+  assert.match(script, /run_step "full Vitest"[^\n]* run_gate_vitest test:vitest\n\s*run_step "test:contracts"[^\n]* npm run test:contracts\n/u);
   const dir = mkdtempSync(join(tmpdir(), "merge-gate-vitest-"));
   try {
     const bin = join(dir, "node_modules", ".bin");
@@ -29,7 +29,7 @@ test("feature gate forwards changed flags only to Vitest while the full test cha
     const vitest = join(bin, "vitest");
     writeFileSync(vitest, `#!/usr/bin/env node\nconsole.log('FORWARDED=' + JSON.stringify({ args: process.argv.slice(2), nodeOptions: process.env.NODE_OPTIONS }));\n`);
     chmodSync(vitest, 0o755);
-    const output = execFileSync("bash", ["-c", `set -e\nBASE=dev\nrun_step() { shift 2; "$@"; }\nrun_step "targeted Vitest" "output" ${targeted}`], { cwd: dir, encoding: "utf8" });
+    const output = execFileSync("bash", ["-c", `set -e\nBASE=dev\nrun_step() { shift 2; "$@"; }\nrun_gate_vitest() { local script="$1"; shift; npm run "$script" -- "$@"; }\nrun_step "targeted Vitest" "output" ${targeted}`], { cwd: dir, encoding: "utf8" });
     const forwarded = JSON.parse(output.match(/^FORWARDED=(.+)$/mu)?.[1] ?? "null");
     assert.deepEqual(forwarded, { args: ["run", "--changed", "origin/dev", "--passWithNoTests"], nodeOptions: "--no-experimental-webstorage" });
   } finally {
@@ -185,14 +185,13 @@ test("wrapper는 정확한 PR head의 범위를 검증하며 기본/full 게이�
   assert.match(mergeScript, /--head "\$HEAD_OID" --tier "\$GATE_TIER"/);
   assert.match(mergeScript, /test_scope=\$TEST_SCOPE_EVIDENCE/);
   assert.match(mergeScript, /node scripts\/review-policy\.mjs "\$REVIEW_SCOPE" "\$\{TEST_SCOPE_EVIDENCE/);
-  assert.match(mergeScript, /"npm test".*npm test/u);
   execFileSync("bash", ["-n", "scripts/merge-pr.sh"]);
 });
 
 test("명시적 파일은 Vitest에 전달하고 기존 changed 및 계약 게이트도 유지한다", () => {
   const feature = mergeScript.slice(mergeScript.indexOf('if [[ "$GATE_TIER" == "feature" ]]; then\n  [[ -d node_modules ]]'));
-  assert.match(feature, /npm run test:vitest -- "\$\{TEST_FILES\[@\]\}"/);
-  assert.match(feature, /npm run test:vitest -- --changed "origin\/\$BASE" --passWithNoTests/);
+  assert.match(feature, /run_gate_vitest test:vitest "\$\{TEST_FILES\[@\]\}"/);
+  assert.match(feature, /run_gate_vitest test:vitest --changed "origin\/\$BASE" --passWithNoTests/);
   assert.match(feature, /npm run test:contracts/);
   assert.ok(feature.indexOf('"${TEST_FILES[@]}"') < feature.indexOf('--passWithNoTests'));
 });

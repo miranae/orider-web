@@ -83,6 +83,8 @@ interface RouteMapProps {
   routeParts?: [number, number][][];
   height?: string;
   interactive?: boolean;
+  /** Display the live map without exposing its gestures, markers or controls to input. */
+  readOnly?: boolean;
   /** Render a saved image or local route without creating a Mapbox map. */
   previewOnly?: boolean;
   previewWhileLoading?: boolean;
@@ -381,11 +383,12 @@ function routeFitOptions(bounds: LngLatBoundsLike, padding: number, duration?: n
   return { padding, ...(duration == null ? {} : { duration }), ...(isPoint ? { maxZoom: 15 } : {}) };
 }
 
-function RouteNavigation({ labels, bounds, padding, onFit }: {
+function RouteNavigation({ labels, bounds, padding, onFit, readOnly }: {
   labels: NonNullable<RouteMapProps["navigationLabels"]>;
   bounds: LngLatBoundsLike;
   padding: number;
   onFit: () => void;
+  readOnly: boolean;
 }) {
   const { current: map } = useMap();
   useEffect(() => {
@@ -395,6 +398,7 @@ function RouteNavigation({ labels, bounds, padding, onFit }: {
     observer.observe(map.getContainer());
     return () => observer.disconnect();
   }, [map]);
+  if (readOnly) return null;
   const motion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 250;
   return <MapNavigation aria-label={labels.fitRoute}>
     <MapControlButton iconOnly aria-label={labels.zoomIn} title={labels.zoomIn} onClick={event => map?.zoomIn({ duration: motion() }, { originalEvent: event.nativeEvent })}><Plus size={ICON_SIZE.md} aria-hidden="true" /></MapControlButton>
@@ -407,7 +411,9 @@ function RouteNavigation({ labels, bounds, padding, onFit }: {
   </MapNavigation>;
 }
 
-function RouteCameraControls({ bounds, navigationBounds, autoFitKey, disabled, padding, labels, onFit, autoFit }: {
+type RouteViewState = { longitude: number; latitude: number; zoom: number; bearing: number; pitch: number };
+
+function RouteCameraControls({ bounds, navigationBounds, autoFitKey, disabled, padding, labels, onFit, autoFit, readOnly, expandedView }: {
   bounds: LngLatBoundsLike;
   navigationBounds: LngLatBoundsLike;
   autoFitKey: string;
@@ -416,17 +422,31 @@ function RouteCameraControls({ bounds, navigationBounds, autoFitKey, disabled, p
   labels: RouteMapProps["navigationLabels"];
   onFit: () => void;
   autoFit: boolean;
+  readOnly: boolean;
+  expandedView: RouteViewState | null;
 }) {
   const { current: map } = useMap();
   const fittedKey = useRef<string | null>(null);
+  const previousReadOnly = useRef(readOnly);
   useEffect(() => {
+    if (map && previousReadOnly.current !== readOnly) {
+      previousReadOnly.current = readOnly;
+      fittedKey.current = null;
+      map.resize();
+      if (!readOnly && expandedView) {
+        const { longitude, latitude, zoom, bearing, pitch } = expandedView;
+        map.jumpTo({ center: [longitude, latitude], zoom, bearing, pitch });
+        fittedKey.current = autoFitKey;
+        return;
+      }
+    }
     if (!autoFit || disabled) { fittedKey.current = null; return; }
     if (fittedKey.current !== autoFitKey && map) {
       map.fitBounds(bounds, routeFitOptions(bounds, padding, 0));
       fittedKey.current = autoFitKey;
     }
-  }, [map, bounds, autoFitKey, disabled, padding, autoFit]);
-  return labels ? <RouteNavigation labels={labels} bounds={navigationBounds} padding={padding} onFit={() => {
+  }, [map, bounds, autoFitKey, disabled, padding, autoFit, readOnly, expandedView]);
+  return labels ? <RouteNavigation labels={labels} bounds={navigationBounds} padding={padding} readOnly={readOnly} onFit={() => {
     fittedKey.current = autoFitKey;
     onFit();
   }} /> : null;
@@ -523,6 +543,7 @@ export default function RouteMap({
   routeParts,
   height = "h-48",
   interactive = false,
+  readOnly = false,
   previewOnly = false,
   previewWhileLoading = false,
   rounded = true,
@@ -669,7 +690,7 @@ export default function RouteMap({
   const bounds = cameraIntent.current.full && recordedBounds ? recordedBounds : routeBounds ?? standaloneBounds ?? pointBounds;
   const fullRouteBounds = recordedBounds ?? bounds;
   const routeBoundsKey = recordedBounds?.flat().join(",") ?? "";
-  const lastDetailView = useRef<{ longitude: number; latitude: number; zoom: number; bearing: number; pitch: number } | null>(null);
+  const lastDetailView = useRef<RouteViewState | null>(null);
   const detailCameraExplored = useRef(false);
   const mapInstance = useRef({ routeBoundsKey, firebaseServices, mapViewer, mapSignedInAt, mapTokenVersion, generation: 0 });
   const previousMap = mapInstance.current;
@@ -764,7 +785,7 @@ export default function RouteMap({
   }
   const mapId = useId();
   const mapDiagnosticScope = `${mapId}:${contextGeneration.current}`;
-  useEffect(() => { setMapFailed(false); }, [mapContext]);
+  useEffect(() => { setMapFailed(false); }, [mapContext, readOnly]);
   const mounted = useMapMounted();
   const handleMapError = useCallback((event: { error?: unknown } = {}) => {
     const sameMap = () => mounted.current && mapContextRef.current === mapContext;
@@ -783,7 +804,10 @@ export default function RouteMap({
         pointCount: pointPositions.length, hasSavedImage: Boolean(fallbackImageUrl), hasRouteLine: drawable,
       }, firebaseServices, mapScope.mapViewer, mapDiagnosticScope, isCurrent);
     }
-    if (isCurrent()) setMapFailed(true);
+    if (isCurrent()) {
+      setReadyFor(null);
+      setMapFailed(true);
+    }
   }, [sourcePositions.length, pointPositions.length, fallbackImageUrl, drawable, firebaseServices, mapScope, mapContext, mapDiagnosticScope, mounted]);
 
   const previewRange = highlightRange ?? flyToRange;
@@ -826,27 +850,27 @@ export default function RouteMap({
   );
 
   if (!mapboxToken || mapFailed || !webglSupported) {
-    return renderFallback(previewOnly);
+    return renderFallback(previewOnly || readOnly);
   }
   const placeholder = loadingPlaceholder ?? (previewWhileLoading && !mapReady ? renderFallback(true) : null);
 
   return (
-    <div className={`${containerClass} relative`}>
+    <div className={`${containerClass} relative`} inert={readOnly}>
       {placeholder && !mapReady && <div data-map-thumbnail-loading className={`absolute inset-0 ${loadingPlaceholder ? "z-10" : "pointer-events-none z-[1]"}`}>{placeholder}</div>}
-      <ErrorBoundary key={mapInstance.current.generation} fallback={() => renderFallback()} onError={error => handleMapError({ error })}>
+      <ErrorBoundary key={mapInstance.current.generation} fallback={() => renderFallback(readOnly)} onError={error => handleMapError({ error })}>
         <Map
           mapboxAccessToken={mapboxToken}
           mapStyle={MAP_STYLE}
           projection={captureMercator ? "mercator" : undefined}
           preserveDrawingBuffer={preserveDrawingBuffer}
-          initialViewState={lastDetailView.current ?? { bounds, fitBoundsOptions: routeFitOptions(bounds, fitPadding) }}
+          initialViewState={(readOnly ? null : lastDetailView.current) ?? { bounds, fitBoundsOptions: routeFitOptions(bounds, fitPadding) }}
           onMoveStart={previewWhileLoading ? event => {
             if ("originalEvent" in event && event.originalEvent && mapInstance.current.generation === mapGeneration) {
               detailCameraExplored.current = true;
             }
           } : undefined}
           onMoveEnd={previewWhileLoading ? ({ viewState }) => {
-            if (mapInstance.current.generation === mapGeneration) lastDetailView.current = viewState;
+            if (!readOnly && mapInstance.current.generation === mapGeneration) lastDetailView.current = viewState;
           } : undefined}
           onLoad={(e) => {
             applyKoreaCyclingStyle(e.target);
@@ -857,11 +881,11 @@ export default function RouteMap({
           onError={handleMapError}
           interactive={interactive}
           cooperativeGestures={interactive}
-          scrollZoom={interactive}
-          dragPan={interactive}
+          scrollZoom={interactive && !readOnly}
+          dragPan={interactive && !readOnly}
           dragRotate={false}
-          doubleClickZoom={interactive}
-          touchZoomRotate={interactive}
+          doubleClickZoom={interactive && !readOnly}
+          touchZoomRotate={interactive && !readOnly}
           attributionControl={false}
           style={{ width: "100%", height: "100%" }}
         >
@@ -989,7 +1013,7 @@ export default function RouteMap({
           </Marker>
         ))}
 
-        {selectedPhoto && isRoutePosition(selectedPhoto.location) && (
+        {!readOnly && selectedPhoto && isRoutePosition(selectedPhoto.location) && (
           <Popup
             longitude={selectedPhoto.location[1]}
             latitude={selectedPhoto.location[0]}
@@ -1079,14 +1103,15 @@ export default function RouteMap({
           </Source>
         )}
 
-        <RouteCameraControls labels={navigationLabels} bounds={bounds} navigationBounds={fullRouteBounds ?? bounds}
-          autoFitKey={JSON.stringify(recordedBounds ?? bounds)} disabled={(isRoutePosition(flyToPosition) || (!drawable && isRoutePosition(selectedPoint))) && !cameraIntent.current.full}
-          padding={fitPadding} autoFit={!previewWhileLoading || !detailCameraExplored.current}
+        <RouteCameraControls labels={navigationLabels} bounds={readOnly ? fullRouteBounds ?? bounds : bounds} navigationBounds={fullRouteBounds ?? bounds}
+          autoFitKey={JSON.stringify(recordedBounds ?? bounds)} disabled={!readOnly && (isRoutePosition(flyToPosition) || (!drawable && isRoutePosition(selectedPoint))) && !cameraIntent.current.full}
+          padding={fitPadding} autoFit={readOnly || !previewWhileLoading || !detailCameraExplored.current} readOnly={readOnly}
+          expandedView={detailCameraExplored.current ? lastDetailView.current : null}
           onFit={() => { cameraIntent.current.full = true; detailCameraExplored.current = false; }} />
-        <FlyToSegmentRange rangesFollowDisplayedRoute={!streamFallback} positions={mapRangeSlots} segmentStarts={segmentStarts} range={flyToRange} fullBounds={fullRouteBounds ?? bounds}
+        {!readOnly && <FlyToSegmentRange rangesFollowDisplayedRoute={!streamFallback} positions={mapRangeSlots} segmentStarts={segmentStarts} range={flyToRange} fullBounds={fullRouteBounds ?? bounds}
           photoPosition={flyToPosition} fullPadding={fitPadding} fullRouteRequested={cameraIntent.current.full}
-          rangeAfterPhoto={cameraIntent.current.rangeAfterPhoto} />
-        {flyToPosition !== undefined && (
+          rangeAfterPhoto={cameraIntent.current.rangeAfterPhoto} />}
+        {!readOnly && flyToPosition !== undefined && (
           <FlyToPositionControl position={flyToPosition} fullBounds={fullRouteBounds ?? bounds} fullPadding={fitPadding} rangeActive={Boolean(flyToRange)}
             suppressed={cameraIntent.current.full || cameraIntent.current.rangeAfterPhoto} />
         )}

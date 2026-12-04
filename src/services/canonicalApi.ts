@@ -16,6 +16,7 @@
  * 뒤 켜는 것이 순서다 — 먼저 켜면 없는 API 를 부른다.
  */
 import type { Auth } from "firebase/auth";
+import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 
 // eslint-disable-next-line design-system/no-firebase-singleton-in-embed -- 일반 웹 live singleton getter 기본값. 임베드 canonical hooks는 services를 주입한다.
 import { auth, ensureAppCheckReady, getAppCheckToken } from "./firebase";
@@ -77,7 +78,7 @@ function failedEnvelope<T>(code: string, message: string): CanonicalEnvelope<T> 
   };
 }
 
-export interface CanonicalApiFirebaseServices {
+export interface CanonicalApiFirebaseServices extends Pick<FirebaseServices, "isSessionApproved"> {
   auth: Auth;
   ensureAppCheckReady: (forceRefresh?: boolean) => Promise<void>;
   getAppCheckToken: (forceRefresh?: boolean) => Promise<string | null>;
@@ -96,10 +97,11 @@ async function fetchCanonical<T>(
 ): Promise<CanonicalEnvelope<T>> {
   const requestUser = services.auth.currentUser;
   const requestUid = requestUser?.uid;
-  if (expectedUid !== undefined && requestUser?.uid !== expectedUid) {
-    return failedEnvelope<T>("auth_changed", "로그인 계정이 변경되었습니다");
-  }
+  const isCurrent = () => services.auth.currentUser?.uid === requestUid && services.isSessionApproved?.(requestUser) !== false;
+  const authChanged = () => failedEnvelope<T>("auth_changed", "로그인 계정이 변경되었습니다");
+  if (!isCurrent() || (expectedUid !== undefined && requestUid !== expectedUid)) return authChanged();
   const token = await requestUser?.getIdToken().catch(() => null);
+  if (!isCurrent()) return authChanged();
   if (!token) {
     // 미로그인은 실패가 아니라 "줄 값이 없다" 다 — 재시도해도 달라지지 않는다.
     return {
@@ -116,14 +118,14 @@ async function fetchCanonical<T>(
     // 임베드에서는 별도 Firebase app/App Check 인스턴스를 쓴다. 해당 provider 의 준비 함수를
     // 거쳐야 뒤이은 인증 API 호출이 전역 앱과 섞이지 않는다.
     await services.ensureAppCheckReady();
+    if (!isCurrent()) return authChanged();
     appCheckToken = protectedStageApi ? await services.getAppCheckToken() : null;
     if (protectedStageApi && !appCheckToken) throw new Error("app-check/empty-token");
   } catch {
+    if (!isCurrent()) return authChanged();
     return failedEnvelope<T>("app_check_failed", "요청 보안 확인에 실패했습니다");
   }
-  if (services.auth.currentUser?.uid !== requestUid) {
-    return failedEnvelope<T>("auth_changed", "로그인 계정이 변경되었습니다");
-  }
+  if (!isCurrent()) return authChanged();
   let response: Response;
   try {
     response = await fetch(`${apiBase}/api/v1${path}`, {
@@ -134,17 +136,13 @@ async function fetchCanonical<T>(
   }
   // 토큰을 받은 계정과 응답을 소비하는 계정이 같아야 한다. A 요청이 진행 중일 때 B로
   // 전환되면 A의 payload를 hook state에 한 번이라도 넣지 않는다.
-  if (services.auth.currentUser?.uid !== requestUid) {
-    return failedEnvelope<T>("auth_changed", "로그인 계정이 변경되었습니다");
-  }
+  if (!isCurrent()) return authChanged();
   if (!response.ok) {
     return failedEnvelope<T>(`http_${response.status}`, `서버 응답 ${response.status}`);
   }
   try {
     const envelope = (await response.json()) as CanonicalEnvelope<T>;
-    if (services.auth.currentUser?.uid !== requestUid) {
-      return failedEnvelope<T>("auth_changed", "로그인 계정이 변경되었습니다");
-    }
+    if (!isCurrent()) return authChanged();
     return envelope;
   } catch {
     return failedEnvelope<T>("parse_failed", "서버 응답을 읽을 수 없습니다");

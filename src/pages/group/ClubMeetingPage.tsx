@@ -1,3 +1,4 @@
+import { useEmbeddedBackTo, useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import MeetingInviteShare from "../../features/club-preparation/MeetingInviteShare";
 import MeetingDiscord from "../../features/club-preparation/MeetingDiscord";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -54,6 +55,8 @@ export default function ClubMeetingPage({
   const en = i18n.language.startsWith("en");
   const { t: clubText } = useTranslation("clubMeeting");
   const navigate = useLocalizedNavigate();
+  const embedded = useEmbeddedMode();
+  const backTo = useEmbeddedBackTo();
   const {
     role,
     loading: roleLoading,
@@ -154,7 +157,8 @@ export default function ClubMeetingPage({
         compact={mode !== "detail"}
       />
       <div className="cp-product-header">
-        <Link to={`/club/${group.id}`}>
+        <Link to={`/club/${group.id}`} replace={embedded || undefined}
+          onClick={event => { if (backTo(`/club/${group.id}`)) event.preventDefault(); }}>
           ← {clubText("clubMeetingPageCopy.meetings")}
         </Link>
         {mode === "detail" && (
@@ -215,7 +219,10 @@ export default function ClubMeetingPage({
           focusCoursePreparation={
             mode === "edit" && search.get("focus") === "course"
           }
-          onClose={() => navigate(`/club/${group.id}`)}
+          onClose={() => {
+            const to = `/club/${group.id}`;
+            if (!backTo(to)) navigate(to, embedded ? { replace: true } : undefined);
+          }}
           onSave={async (meeting, baseRevision) => {
             try {
               if (mode === "edit" && data) {

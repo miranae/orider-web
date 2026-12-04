@@ -22,6 +22,7 @@ export const WEB_MESSAGE_TYPES = [
   "surface.error",
   "navigation.openExternal",
   "navigation.openNative",
+  "navigation.depth",
   "telemetry.event",
   // run-start-scheduled-v1 협상 후에만 보낸다. payload: { scheduledSessionId }, requestId 필수.
   "run.startScheduled",

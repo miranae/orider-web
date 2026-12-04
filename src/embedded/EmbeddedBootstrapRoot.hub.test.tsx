@@ -2,14 +2,18 @@ import { onSnapshot } from "firebase/firestore";
 import { useState } from "react";
 import { useEmbeddedContent, EMBEDDED_CONTENT_DEADLINE_MS } from "./surfaceLoading";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { httpsCallable } from "firebase/functions";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Link, useLocation, useNavigationType } from "react-router-dom";
 
 import { useAuth } from "../contexts/AuthContext";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { setDocData, simulateLogin, simulateLogout, simulateTokenChange } from "../__tests__/mocks/firebase";
+import { resolveMyGroupSummaries } from "../services/groupSummaries";
 import type { EmbeddedBridge, HostBridgeEnvelope, WebMessageType } from "./bridge";
+import { ensureEmbeddedAppCheckReady } from "./embeddedFirebase";
 
 const mocks = vi.hoisted(() => {
   const state = { currentUser: { uid: "owner-1" } as { uid: string; isAnonymous?: boolean } | null };
@@ -43,11 +47,13 @@ function hubSurfaceMock(testId: string) {
   return {
     default: function HubFixture({ onReady }: { onReady: () => void }) {
       const services = useFirebaseServices();
+      const { search, state } = useLocation();
+      const action = useNavigationType();
       const { user, signIn } = useAuth();
       if (testId === "clubs-surface") mocks.captureClubServices(services);
       const [status, setStatus] = useState<{ loading: boolean; error?: Error }>(() => ({ loading: true }));
       useEmbeddedContent("hub_fixture", status);
-      return <div data-testid={testId} data-viewer={user?.uid ?? "guest"}>
+      return <div data-testid={testId} data-embedded-scroll-container data-viewer={user?.uid ?? "guest"}>
         <button type="button" onClick={() => void signIn()}>sign in</button>
         <button type="button" onClick={onReady}>ready</button>
         <button type="button" onClick={() => setStatus({ loading: false })}>finish request</button>
@@ -55,6 +61,8 @@ function hubSurfaceMock(testId: string) {
         {!status.loading && !status.error && <p>empty result</p>}
         <a href="/ko/club/club-1">club detail</a>
         <a href="/ko/explore/events?type=race">events tab</a>
+        <Link to="/ko/explore/events?type=ride" replace state={{ marker: "keep" }}>events router link</Link>
+        <output data-testid="hub-history">{action} {search} {state?.marker}</output>
         <a href="https://example.com/rules">external</a>
         <a href="/web-manual/ja/ch06-advanced.html#s6-3">localized manual</a>
       </div>;
@@ -187,6 +195,27 @@ async function authorize(bridge: FakeBridge, payload: unknown) {
 }
 
 describe("app tab hub embeds", () => {
+  it.each(["clubs", "explore"] as const)("keeps the %s URL and scrolls to the top on its own selection", async (surfaceKind) => {
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const bridge = createFakeBridge();
+    function Probe() {
+      const { search } = useLocation();
+      return <output data-testid="selection-url">{search}</output>;
+    }
+    render(<MemoryRouter initialEntries={[`/ko/embed/${surfaceKind}?hubPage=events`]}>
+      <Probe /><EmbeddedBootstrapRoot bridgeFactory={() => bridge} surfaceKind={surfaceKind} />
+    </MemoryRouter>);
+    await authorize(bridge, { expectedUid: "owner-1", contractVersion: 1 });
+    act(() => bridge.emit(message("host.sessionAccepted", accepted)));
+    const panel = await screen.findByTestId(`${surfaceKind}-surface`);
+    panel.scrollTop = 120;
+    act(() => bridge.emit(message("host.surfaceSelected", { surface: surfaceKind })));
+    expect(scroll).toHaveBeenLastCalledWith(0, 0);
+    expect(panel.scrollTop).toBe(0);
+    expect(screen.getByTestId("selection-url")).toHaveTextContent("?hubPage=events");
+    scroll.mockRestore();
+  });
+
   beforeEach(() => {
     mocks.state.currentUser = { uid: "owner-1" };
     setDocData("users/owner-1", { nickname: "owner" });
@@ -438,6 +467,29 @@ describe("app tab hub embeds", () => {
     expect(newServices).not.toBe(oldServices);
     expect(newServices.isSessionApproved(null)).toBe(true);
     expect(oldServices.isSessionApproved(null)).toBe(false);
+  });
+
+  it("does not request club summaries when approval is revoked during App Check preparation", async () => {
+    const bridge = createFakeBridge();
+    renderHub(bridge, "clubs");
+    await authorize(bridge, { expectedUid: "owner-1", contractVersion: 1 });
+    act(() => bridge.emit(message("host.sessionAccepted", accepted)));
+    await screen.findByTestId("clubs-surface");
+    const services = mocks.captureClubServices.mock.lastCall?.[0];
+    const viewer = services.auth.currentUser;
+
+    let finishAppCheck!: () => void;
+    const appCheck = new Promise<void>(resolve => { finishAppCheck = resolve; });
+    vi.mocked(ensureEmbeddedAppCheckReady).mockReturnValueOnce(appCheck);
+    vi.mocked(httpsCallable).mockClear();
+    const request = resolveMyGroupSummaries(services, ["club-1"]);
+    const rejected = expect(request).rejects.toThrow("account_changed");
+
+    act(() => bridge.emit(message("host.sessionRejected", { reason: "expired" })));
+    expect(services.auth.currentUser).toBe(viewer);
+    finishAppCheck();
+    await rejected;
+    expect(httpsCallable).not.toHaveBeenCalledWith(services.functions, "resolveMyGroupSummaries");
   });
 
   it.each(["about", "community-guidelines"] as const)("%s 안내는 로그인 인계 없이 열 수 있다", async kind => {
@@ -822,6 +874,9 @@ describe("app tab hub embeds", () => {
     const before = bridge.sent.length;
     fireEvent.click(screen.getByRole("link", { name: "events tab" }));
     expect(bridge.sent.slice(before).some(item => item.type === "navigation.openNative")).toBe(false);
+
+    fireEvent.click(screen.getByRole("link", { name: "events router link" }));
+    expect(screen.getByTestId("hub-history")).toHaveTextContent(/REPLACE .*type=ride.*hubPage=events keep/);
 
     fireEvent.click(screen.getByRole("link", { name: "external" }));
     expect(bridge.sent).toContainEqual({ type: "navigation.openExternal", payload: { url: "https://example.com/rules" }, requestId: undefined });

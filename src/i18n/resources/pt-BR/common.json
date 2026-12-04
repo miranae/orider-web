@@ -1,4 +1,29 @@
 {
+  "activityVisibility": {
+    "options": {
+      "everyone": {
+        "name": "Público",
+        "description": "Qualquer pessoa pode ver"
+      },
+      "followers": {
+        "name": "Somente seguidores",
+        "description": "Quem segue você pode ver"
+      },
+      "friends": {
+        "name": "Somente amigos",
+        "description": "Apenas seus amigos podem ver"
+      },
+      "private": {
+        "name": "Privado",
+        "description": "Só você pode ver"
+      }
+    },
+    "unknown": "Desconhecido",
+    "title": "Visibilidade",
+    "applied": "Visibilidade: {{name}}",
+    "restored": "Não foi possível alterar. A configuração anterior foi restaurada",
+    "defaultValue": "Padrão para novas atividades: {{name}}"
+  },
   "surfaceStatus": {
     "loadingAnalysis": "Carregando análise",
     "loadingProfile": "Carregando perfil",

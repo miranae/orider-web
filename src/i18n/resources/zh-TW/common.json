@@ -1,4 +1,29 @@
 {
+  "activityVisibility": {
+    "options": {
+      "everyone": {
+        "name": "公開給所有人",
+        "description": "任何人都可以查看"
+      },
+      "followers": {
+        "name": "僅限追蹤者",
+        "description": "追蹤你的人可以查看"
+      },
+      "friends": {
+        "name": "僅限好友",
+        "description": "只有互為好友的人可以查看"
+      },
+      "private": {
+        "name": "不公開",
+        "description": "只有你可以查看"
+      }
+    },
+    "unknown": "未知",
+    "title": "公開範圍",
+    "applied": "公開範圍：{{name}}",
+    "restored": "無法變更，已還原先前的設定",
+    "defaultValue": "新活動的預設值：{{name}}"
+  },
   "surfaceStatus": {
     "loadingAnalysis": "正在載入分析",
     "loadingProfile": "正在載入個人資料",
