@@ -9,6 +9,7 @@ import PublicActivityRouteThumbnail, { CanonicalActivityRouteThumbnail as Activi
 import type { PublicActivityMap } from "../../services/publicActivityMaps";
 import { resetRuntimeConfigForTests } from "../../services/runtimeConfig";
 import type { Map as MapboxMap } from "mapbox-gl";
+import PublicActivitySurface from "../../embedded/surfaces/PublicActivitySurface";
 import { MobileRouteThumbnail } from "../mobile/MobileFeedPage";
 import { createMockActivity } from "../../__tests__/fixtures/mockData";
 import { activityFeedSourceRevision } from "../../services/activityFeedContent";
@@ -114,6 +115,10 @@ const baseProps = {
 };
 
 const wideFileName = "activity-123.r1.route-v2-fcfef7dfc9b21144.webp";
+const multipartWideFileName = "activity-123.r1.route-v2-parts-8703faa00f33efc2.webp";
+const multipartSquareFileName = "activity-123.r1.route-v2-sq-parts-8703faa00f33efc2.webp";
+const multipartPoints: [number, number][][] = [[[37, 127], [37.01, 127.01]], [[38, 128], [38.01, 128.01]]];
+const multipartPolylines = multipartPoints.map(encodePolyline);
 const squareFileName = "activity-123.r1.route-v2-sq-fcfef7dfc9b21144.webp";
 function storageUrl(fileName: string) {
   return `https://firebasestorage.googleapis.com/v0/b/test/o/${encodeURIComponent(`map_thumbnails/${baseProps.userId}/${fileName}`)}?alt=media`;
@@ -199,17 +204,35 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     }
   });
 
-  it("renders transferred track pieces independently and never publishes a joined canonical image", async () => {
-    const parts: [number, number][][] = [[[37,127],[37.01,127.01]], [[38,128],[38.01,128.01]]];
+  it("publishes both verified multipart shapes and waits for both before settling", async () => {
+    installSuccessfulCoordinator();
+    const complete = new Map<string, () => void>();
+    setCallableImplementation("finalizeActivityMapThumbnailUpload", (data) => new Promise(resolve => {
+      const { expectedFileName } = data as { expectedFileName: string };
+      complete.set(expectedFileName, () => resolve({ data: { mapImageUrl: storageUrl(expectedFileName) } }));
+    }));
+    const onSettled = vi.fn();
     liveMaps.maps[baseProps.activityId] = { activityId: baseProps.activityId, revision: "gap-1",
-      contentRevision: 2, contentSelectedRevision: 2,
-      mapPreview: { encodedPolyline: null, encodedPolylineParts: parts.map(encodePolyline), imageUrl: null } };
-    const view = renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} />,
-      {authenticated:true, user:{uid:baseProps.userId}});
-    await waitFor(() => expect(view.getByTestId("route-map")).toBeInTheDocument());
-    expect(routeMapControl.parts).toEqual(parts);
-    expect(thumbnailInvocations()).toHaveLength(0);
-    expect(view.queryByTestId("capture-map")).not.toBeInTheDocument();
+      contentRevision: 2, contentSelectedRevision: 1,
+      mapPreview: { encodedPolyline: null, encodedPolylineParts: multipartPolylines, imageUrl: storageUrl(wideFileName) } };
+    const view = renderWithProviders(<PublicActivitySurface activityId={baseProps.activityId} thumbnailOnly retryKey={0}
+      onReady={onSettled} onError={vi.fn()} initialDetail={{
+        activity: { id: baseProps.activityId, userId: baseProps.userId, nickname: "Rider", profileImage: null,
+          description: "", type: "Ride", startTime: 1, visibility: "everyone", kudosCount: 0, commentCount: 0,
+          summary: {}, effectiveFacts: { status: "ready", metrics: null } },
+        content: { status: "pending", activityId: baseProps.activityId, comments: [] }, viewerHasKudos: false,
+        mapPreview: { encodedPolyline: null, encodedPolylineParts: multipartPolylines, imageUrl: null },
+      }} />, { authenticated: true, user: { uid: baseProps.userId } });
+    await waitFor(() => expect([...complete.keys()].sort()).toEqual([multipartWideFileName, multipartSquareFileName].sort()));
+    expect(routeMapControl.parts).toEqual(multipartPoints);
+    expect(view.container.querySelector(`img[src="${storageUrl(wideFileName)}"]`)).not.toBeInTheDocument();
+    expect(onSettled).not.toHaveBeenCalled();
+    await act(async () => complete.get(multipartWideFileName)?.());
+    expect(onSettled).not.toHaveBeenCalled();
+    await act(async () => complete.get(multipartSquareFileName)?.());
+    await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+    expect(thumbnailInvocations()).toHaveLength(4);
+    for (const { data } of thumbnailInvocations()) expect(data).toMatchObject({ expectedHeadRevision: 2 });
   });
 
   it.each([{}, { contentRevision: 1, contentSelectedRevision: 1 }])("publishes with the live route head instead of missing/stale card revisions: %j", async cardRevisions => {
@@ -1036,12 +1059,34 @@ describe("ActivityRouteThumbnail server-approved home feed preview", () => {
     expect(thumbnailInvocations()).toEqual([]);
   });
 
-  it("keeps split feed previews static without lookup or capture", async () => {
-    const encodedPolylineParts = [encodePolyline([[37.56, 126.97], [37.57, 126.98]])];
-    const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} polyline="" encodedPolylineParts={encodedPolylineParts} />,
-      { authenticated: false });
-    expect(await view.findByTestId("route-map")).toBeInTheDocument();
-    expect(routeMapControl.previewOnly).toBe(true);
+  it("publishes only the missing multipart shape from the mobile feed", async () => {
+    installSuccessfulCoordinator();
+    const activity = {
+      ...createMockActivity({ id: baseProps.activityId, userId: baseProps.userId, thumbnailTrack: "",
+        visibility: "everyone", contentRevision: 3, contentSelectedRevision: 1,
+        segmentEffortCount: 0, photoCount: 0, mapImageUrl: storageUrl(multipartWideFileName) }),
+      encodedPolylineParts: multipartPolylines,
+      feedMapPreviewApproval: { uid: null },
+    };
+    const view = renderWithProviders(<MobileRouteThumbnail activity={activity} content={null} />, { authenticated: false });
+    await waitFor(() => expect(thumbnailInvocations()).toHaveLength(2));
+    for (const { data } of thumbnailInvocations()) expect(data).toMatchObject({
+      expectedFileName: multipartSquareFileName, expectedHeadRevision: 3, variant: "square",
+    });
+    expect(routeMapControl.parts).toEqual(multipartPoints);
+    expect(view.container.querySelector(`img[src="${storageUrl(multipartWideFileName)}"]`)).toBeInTheDocument();
+    expect(liveEnabled()).toBe(false);
+  });
+
+  it.each([
+    { contentRevision: 3, contentSelectedRevision: 1 },
+    { contentRevision: undefined, contentSelectedRevision: undefined },
+  ])("reuses the stored multipart variant after the server omits geometry (%j)", async revisions => {
+    const view = renderWithProviders(<PublicActivityRouteThumbnail {...feedProps} {...revisions} polyline=""
+      mapImageUrl={storageUrl(multipartWideFileName)} squareImageUrl={storageUrl(multipartSquareFileName)}
+      shape="square" publishBothShapes />, { authenticated: false });
+    await waitFor(() => expect(view.container.querySelector(`img[src="${storageUrl(multipartSquareFileName)}"]`)).toBeInTheDocument());
+    expect(view.queryByTestId("route-map")).not.toBeInTheDocument();
     expect(liveEnabled()).toBe(false);
     expect(thumbnailInvocations()).toEqual([]);
   });

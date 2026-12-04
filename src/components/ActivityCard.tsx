@@ -237,7 +237,7 @@ export default function ActivityCard({
   homeLabels = false,
 }: ActivityCardProps) {
   const activity = withActivityPresentation(rawActivity);
-  const { feedMapPreviewApproval, squareMapImageUrl } = activity as DiscoveryActivity;
+  const { feedMapPreviewApproval, squareMapImageUrl, encodedPolylineParts } = activity as DiscoveryActivity;
   const { t } = useTranslation("activity");
   const { t: tCommon } = useTranslation("common");
   const timeAgo = useTimeAgo();
@@ -482,13 +482,12 @@ export default function ActivityCard({
         </div>
       </div>
 
-      {/* 배치 목록은 분리 원본 fallback을 읽지 않는다. 안전한 단일선이 없으면 생략하고 상세에서 분리 지도를 제공한다. */}
-      {showMap && activity.thumbnailTrack && (
+      {showMap && !!(activity.thumbnailTrack || encodedPolylineParts?.length || activity.mapImageUrl || squareMapImageUrl) && (
         <ActivityRouteThumbnail
           activityId={activity.id}
           segmentEffortCount={activity.segmentEffortCount}
           userId={activity.userId}
-          polyline={activity.thumbnailTrack}
+          polyline={activity.thumbnailTrack} encodedPolylineParts={encodedPolylineParts}
           photoCount={Math.max(activity.photoCount ?? 0, activity.feedContentV1?.totalPhotoCount ?? 0)}
           mapImageUrl={activity.mapImageUrl}
           squareImageUrl={squareMapImageUrl}

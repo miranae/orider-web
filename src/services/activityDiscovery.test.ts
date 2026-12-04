@@ -4,6 +4,7 @@ import { BUNDLED_FUNCTIONS_BASES, BUNDLED_AI_BASES, type RuntimeConfig } from '.
 import type {FirebaseServices} from '../contexts/FirebaseServicesContext';
 import {loadActivityDiscovery,mapDiscoveryActivity} from './activityDiscovery';
 import {activityFeedSourceRevision,resolveActivityMemo} from './activityFeedContent';
+import { encodePolyline } from '../utils/polyline';
 import * as errorLogger from './errorLogger';
 const mocks=vi.hoisted(()=>({call:vi.fn(),ready:vi.fn(),getFunctions:vi.fn(()=>({kind:'regional'})),callable:vi.fn(),config:{appEnvironment:'stage'} as RuntimeConfig}));
 vi.mock('firebase/functions',()=>({getFunctions:mocks.getFunctions,httpsCallable:(...args:unknown[])=>{mocks.callable(...args);return mocks.call;},connectFunctionsEmulator:vi.fn()}));
@@ -30,6 +31,18 @@ it('retains both server-provided map shapes for the feed', () => {
  v.mapPreview = { imageUrl: 'https://example.com/wide.webp', squareImageUrl: 'https://example.com/square.webp', encodedPolyline: null };
  expect(mapDiscoveryActivity(v)).toMatchObject({ mapImageUrl: v.mapPreview.imageUrl, squareMapImageUrl: v.mapPreview.squareImageUrl });
  expect(mapDiscoveryActivity(item()).squareMapImageUrl).toBeNull();
+});
+it('projects validated multipart geometry into the approved feed preview', async () => {
+ const data = page();
+ const encodedPolylineParts = [encodePolyline([[37, 127], [37.01, 127.01]]), encodePolyline([[38, 128], [38.01, 128.01]])];
+ data.items[0]!.mapPreview.encodedPolylineParts = encodedPolylineParts;
+ mocks.call.mockResolvedValueOnce({ data });
+ const result = await loadActivityDiscovery(services, { scope: 'all' });
+ expect(result.items[0]).toMatchObject({ thumbnailTrack: '', encodedPolylineParts, feedMapPreviewApproval: { uid: viewer.uid } });
+
+ data.items[0]!.mapPreview.encodedPolyline = encodedPolylineParts[0]!;
+ mocks.call.mockResolvedValueOnce({ data });
+ await expect(loadActivityDiscovery(services, { scope: 'all' })).rejects.toThrow('invalid_activity_discovery');
 });
 it('preserves optional map revisions from discovery', async () => {
  const v = page();

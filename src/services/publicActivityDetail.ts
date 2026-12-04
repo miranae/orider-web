@@ -25,7 +25,7 @@ export interface PublicActivityDetail {
   nativeMemoRevision?: string | null;
   nativeCoverPhotoId?: string | null;
   nativeCoverRevision?: string;
-  mapPreview?: { imageUrl: string | null; encodedPolyline: string | null; encodedPolylineParts?: string[] };
+  mapPreview?: { imageUrl: string | null; squareImageUrl?: string | null; encodedPolyline: string | null; encodedPolylineParts?: string[] };
   uploadedPhotosTruncated?: boolean;
   content: Pick<ActivityFeedContent, "status" | "activityId" | "comments"> & Partial<ActivityFeedContent>;
 }
