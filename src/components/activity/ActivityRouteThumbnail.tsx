@@ -138,6 +138,8 @@ interface ActivityRouteThumbnailProps {
   mobileFullBleed?: boolean;
   /** square 는 wide 와 다른 정사각 정본(`route-v2-sq-`)을 쓰고 발행한다. wide 정본 키는 절대 쓰지 않는다. */
   shape?: "wide" | "square";
+  /** 표시 모양 외의 정본도 같은 공개 경로에서 발행한다. */
+  publishBothShapes?: boolean;
   /** false 면 화면 밖이다. 데이터는 유지하고 Mapbox 지도만 내린다(WebGL 컨텍스트 반환). */
   onScreen?: boolean;
   /**
@@ -231,13 +233,13 @@ export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProp
     if (feedWithoutRoute) onSettled?.();
   }, [feedWithoutRoute, onSettled]);
 
-  const captureFeedThumbnail = !feedImageUrl && !props.encodedPolylineParts
+  const captureFeedThumbnail = !props.encodedPolylineParts
     && resolveActivityMapThumbnailRevision(props.contentRevision, props.contentSelectedRevision).kind === "managed";
   return <div ref={host} aria-hidden={props.captureOnly ? true : undefined}
     className={props.captureOnly ? "absolute inset-0 pointer-events-none" : undefined}>
     {feedPreviewAllowed
       ? hasFeedPreview
-        ? <CanonicalActivityRouteThumbnail {...props} onScreen={visible}
+        ? <ActivityRouteThumbnailPublication {...props} onScreen={visible}
           allowCapture={captureFeedThumbnail} feedApproved telemetry={telemetry} />
         : <MapUnavailableNotice />
       : <VerifiedActivityRouteThumbnail {...props} onScreen={visible} telemetry={telemetry} />}
@@ -280,7 +282,7 @@ function VerifiedActivityRouteThumbnail(props: ActivityRouteThumbnailProps & { o
     return () => globalThis.clearTimeout(timeoutId);
   }, [settledWithoutRoute, failed, hasRoute, onSettled]);
   if (map && hasRoute) {
-    return <CanonicalActivityRouteThumbnail {...props} key={map.revision} protectedRoute={map.privacyEnabled === true}
+    return <ActivityRouteThumbnailPublication {...props} key={map.revision} protectedRoute={map.privacyEnabled === true}
       serverPublishedImage={map.privacyEnabled === false} polyline={map.mapPreview.encodedPolyline ?? ""}
       encodedPolylineParts={map.mapPreview.encodedPolylineParts} mapImageUrl={map.mapPreview.imageUrl}
       squareImageUrl={map.mapPreview.squareImageUrl}
@@ -290,6 +292,35 @@ function VerifiedActivityRouteThumbnail(props: ActivityRouteThumbnailProps & { o
   if (props.captureOnly) return null;
   if (failed || mapResolved) return <MapUnavailableNotice failed={failed} />;
   return <div className={props.shape === "square" ? "aspect-square" : "aspect-[var(--feed-thumb-aspect)]"} aria-hidden="true"><MapThumbnailSkeleton /></div>;
+}
+
+type CanonicalActivityRouteThumbnailProps = ActivityRouteThumbnailProps & {
+  telemetry?: ActivityThumbnailTelemetry;
+  protectedRoute?: boolean;
+  feedApproved?: boolean;
+};
+
+function ActivityRouteThumbnailPublication(props: CanonicalActivityRouteThumbnailProps) {
+  const { shape = "wide", onSettled, publishBothShapes, allowCapture, protectedRoute, encodedPolylineParts, polyline,
+    feedApproved, mapImageUrl, squareImageUrl } = props;
+  const primaryImageUrl = shape === "wide" ? mapImageUrl : squareImageUrl;
+  const companionImageUrl = shape === "wide" ? squareImageUrl : mapImageUrl;
+  const publishCompanion = publishBothShapes && allowCapture && !protectedRoute && !encodedPolylineParts && !!polyline
+    && !(feedApproved && companionImageUrl);
+  const [primarySettled, setPrimarySettled] = useState(false);
+  const [companionSettled, setCompanionSettled] = useState(false);
+  const settlePrimary = useCallback(() => setPrimarySettled(true), []);
+  const settleCompanion = useCallback(() => setCompanionSettled(true), []);
+  useEffect(() => {
+    if (publishCompanion && primarySettled && companionSettled) onSettled?.();
+  }, [publishCompanion, primarySettled, companionSettled, onSettled]);
+
+  return <>
+    <CanonicalActivityRouteThumbnail {...props} allowCapture={allowCapture && !(feedApproved && primaryImageUrl)}
+      onSettled={publishCompanion && onSettled ? settlePrimary : onSettled} />
+    {publishCompanion && <CanonicalActivityRouteThumbnail {...props} shape={shape === "wide" ? "square" : "wide"}
+      captureOnly telemetry={undefined} onSettled={onSettled ? settleCompanion : undefined} />}
+  </>;
 }
 
 export function CanonicalActivityRouteThumbnail({
@@ -316,11 +347,7 @@ export function CanonicalActivityRouteThumbnail({
   telemetry,
   protectedRoute = false,
   feedApproved = false,
-}: ActivityRouteThumbnailProps & {
-  telemetry?: ActivityThumbnailTelemetry;
-  protectedRoute?: boolean;
-  feedApproved?: boolean;
-}) {
+}: CanonicalActivityRouteThumbnailProps) {
   const { t } = useTranslation("activity");
   const { user } = useAuth();
   // 임베드는 별도 Firebase app 을 쓴다 — 싱글턴 대신 주입된 서비스(#847).
@@ -602,13 +629,15 @@ export function CanonicalActivityRouteThumbnail({
       if (!stillCurrent()) return;
       let mapProjection = variant === "wide" ? projection : undefined;
       if ((segmentEffortCount ?? 0) > 0 || (photoCount ?? 0) > 0) {
-        if (!projection) throw new Error("map-thumbnail/marker-projection-missing");
         const markers = await createPublicActivityClient(services).mapMarkers(activityId);
         if (!stillCurrent()) return;
         // Marker data augments this first image. It never changes the canonical key.
-        drawMapThumbnailPhotos(snapshot, projection, markers.photoPositions);
-        const placed = pinMedalsToDisplayedRoute(markers.medals, [routeTrackSlots(polyline)]);
-        if (drawMapThumbnailMedals(snapshot, projection, placed) && mapProjection) mapProjection += ";medals";
+        if (markers.photoPositions.length || markers.medals.length) {
+          if (!projection) throw new Error("map-thumbnail/marker-projection-missing");
+          drawMapThumbnailPhotos(snapshot, projection, markers.photoPositions);
+          const placed = pinMedalsToDisplayedRoute(markers.medals, [routeTrackSlots(polyline)]);
+          if (drawMapThumbnailMedals(snapshot, projection, placed) && mapProjection) mapProjection += ";medals";
+        }
       }
       phase = "encode";
       telemetry?.begin("encodeMs");

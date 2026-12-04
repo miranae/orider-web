@@ -9,6 +9,9 @@ import PublicActivityRouteThumbnail, { CanonicalActivityRouteThumbnail as Activi
 import type { PublicActivityMap } from "../../services/publicActivityMaps";
 import { resetRuntimeConfigForTests } from "../../services/runtimeConfig";
 import type { Map as MapboxMap } from "mapbox-gl";
+import { MobileRouteThumbnail } from "../mobile/MobileFeedPage";
+import { createMockActivity } from "../../__tests__/fixtures/mockData";
+import { activityFeedSourceRevision } from "../../services/activityFeedContent";
 
 const thumbnailAnalytics = vi.hoisted(() => ({ track: vi.fn() }));
 vi.mock("../../services/analytics", async importOriginal => ({
@@ -247,11 +250,12 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     expect(view.queryByRole("img")).not.toBeInTheDocument();
   });
 
-  it("signals the host only once a canonical wide URL is available", async () => {
+  it("signals the host only after both thumbnail publications settle", async () => {
     installSuccessfulCoordinator();
-    let complete: (() => void) | undefined;
-    setCallableImplementation("finalizeActivityMapThumbnailUpload", () => new Promise(resolve => {
-      complete = () => resolve({ data: { mapImageUrl: storageUrl(wideFileName) } });
+    const complete = new Map<string, () => void>();
+    setCallableImplementation("finalizeActivityMapThumbnailUpload", (data) => new Promise(resolve => {
+      const { expectedFileName } = data as { expectedFileName: string };
+      complete.set(expectedFileName, () => resolve({ data: { mapImageUrl: storageUrl(expectedFileName) } }));
     }));
     const onSettled = vi.fn();
     liveMaps.maps[baseProps.activityId] = {
@@ -259,11 +263,13 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
       contentRevision: 1, contentSelectedRevision: 1,
       mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
     };
-    renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} onSettled={onSettled} />,
+    renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} publishBothShapes onSettled={onSettled} />,
       { authenticated: true, user: { uid: baseProps.userId } });
-    await waitFor(() => expect(complete).toBeDefined());
+    await waitFor(() => expect([...complete.keys()].sort()).toEqual([squareFileName, wideFileName].sort()));
     expect(onSettled).not.toHaveBeenCalled();
-    await act(async () => complete?.());
+    await act(async () => complete.get(wideFileName)?.());
+    expect(onSettled).not.toHaveBeenCalled();
+    await act(async () => complete.get(squareFileName)?.());
     await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
   });
 
@@ -334,7 +340,6 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
   });
 
   it("publishes with the legacy marker response when photo coordinates are absent", async () => {
-    routeMapControl.projectionForCapture = true;
     installSuccessfulCoordinator();
     const request = vi.fn(() => ({ data: { activityId: baseProps.activityId, state: "available", mapMedals: [] } }));
     setCallableImplementation("getActivityPublicStreams", request);
@@ -875,6 +880,50 @@ describe("ActivityRouteThumbnail server-approved home feed preview", () => {
     routeMapControl.previewOnly = false;
   });
   afterEach(() => { resetRuntimeConfigForTests(); vi.restoreAllMocks(); });
+
+  it.each([
+    { photos: 1, stored: null, missing: [squareFileName, wideFileName] },
+    { photos: 1, stored: squareFileName, missing: [wideFileName] },
+    { photos: 0, stored: wideFileName, missing: [squareFileName] },
+  ])("publishes the missing canonical shapes on mobile with $photos photos and stored image $stored", async ({ photos, stored, missing }) => {
+    installSuccessfulCoordinator();
+    setCallableImplementation("getActivityPublicStreams", () => ({ data: {
+      activityId: baseProps.activityId, state: "available", mapMedals: [],
+    } }));
+    const selectedImage = photos ? squareFileName : wideFileName;
+    const activity = {
+      ...createMockActivity({
+        id: baseProps.activityId, userId: baseProps.userId, thumbnailTrack: baseProps.polyline,
+        visibility: "everyone", contentRevision: 3, contentSelectedRevision: 1, segmentEffortCount: 0,
+        mapImageUrl: stored === wideFileName ? storageUrl(wideFileName) : null,
+      }),
+      squareMapImageUrl: stored === squareFileName ? storageUrl(squareFileName) : null,
+      feedMapPreviewApproval: { uid: "viewer-789" },
+    };
+    const content = {
+      version: 1 as const, sourceRevision: activityFeedSourceRevision(activity), revision: "feed-content",
+      memo: null, memoTruncated: false, totalPhotoCount: photos,
+      photos: photos ? [{ id: "photo", url: "https://example.test/photo.jpg", caption: null }] : [],
+    };
+    setCallableImplementation("finalizeActivityMapThumbnailUpload", (data) => {
+      const { expectedFileName } = data as { expectedFileName: string };
+      return { data: { mapImageUrl: storageUrl(expectedFileName) } };
+    });
+    const view = renderWithProviders(<MobileRouteThumbnail activity={activity} content={content} />,
+      { authenticated: true, user: { uid: "viewer-789" } });
+    for (const name of ["prepareActivityMapThumbnailUpload", "finalizeActivityMapThumbnailUpload"]) {
+      const requests = () => thumbnailInvocations().filter(call => call.name === name).map(call => call.data);
+      await waitFor(() => expect(requests()).toHaveLength(missing.length));
+      expect(requests()).toEqual(expect.arrayContaining(missing.map(expectedFileName => expect.objectContaining({
+        expectedFileName, expectedHeadRevision: 3,
+        ...(expectedFileName === squareFileName ? { variant: "square" } : {}),
+      }))));
+    }
+    await waitFor(() => expect(view.container.querySelector(`img[src="${storageUrl(selectedImage)}"]`)).toBeInTheDocument());
+    const companion = photos ? wideFileName : squareFileName;
+    expect(view.container.querySelector(`img[src="${storageUrl(companion)}"]`)).not.toBeInTheDocument();
+    expect(liveEnabled()).toBe(false);
+  });
 
   it("uses a stored thumbnail approved for the current viewer with no map lookup or capture", async () => {
     vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);

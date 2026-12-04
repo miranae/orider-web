@@ -31,7 +31,7 @@ export default function PublicActivitySurface(props: PublicActivitySessionOption
       }
       return <ActivityRouteThumbnail activityId={activity.id} segmentEffortCount={activity.segmentEffortCount} userId={activity.userId}
         photoCount={activity.photoCount} polyline={activity.thumbnailTrack} visibility={activity.visibility} layout="mobile" mobileFullBleed={false}
-        shape={props.thumbnailShape} onSettled={settle} />;
+        shape={props.thumbnailShape} publishBothShapes onSettled={settle} />;
     }}</ActivityPublicAccess>;
   }
   return <ActivityPage publicAccess={props} />;
