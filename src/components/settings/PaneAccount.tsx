@@ -1,7 +1,7 @@
 import { NotificationPreferencesCard } from "./NotificationPreferencesCard";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Camera, ChevronRight, Copy, Eye, Globe, Trash2, User } from "lucide-react";
+import { Camera, ChevronRight, Copy, Trash2 } from "lucide-react";
 import { httpsCallable } from "firebase/functions";
 import {
   doc,
@@ -17,6 +17,8 @@ import {
 import { ref, uploadBytes } from "firebase/storage";
 import { updateProfile, type User as AuthUser } from "firebase/auth";
 
+import ActivityVisibilityPicker from "../activity/ActivityVisibilityPicker";
+import { activityVisibilityKeys, isActivityVisibility } from "../../utils/activityVisibility";
 import type { Visibility } from "@shared/types";
 import { profileAvatarPath, profileAvatarUrl, resolveProfilePhotoUrl } from "@shared/profileAvatar";
 import type { ProfileAvatarCrop } from "@shared/profileAvatarCrop";
@@ -40,20 +42,13 @@ import { SocialLinksCard } from "./SocialLinksCard";
 import { Button, IconButton, Textarea, buttonClass } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 
-type VisOpt = { value: Visibility; labelKey: string; icon: typeof User };
-
-const VIS_OPTS: VisOpt[] = [
-  { value: "everyone", labelKey: "privacy.visOptEveryone", icon: Globe },
-  { value: "friends", labelKey: "privacy.visOptFriends", icon: User },
-  { value: "private", labelKey: "privacy.visOptPrivate", icon: Eye },
-];
-
 function withPhotoLock(uid: string, operation: () => Promise<void>) {
   return navigator.locks?.request(`profile-avatar:${uid}`, operation) ?? operation();
 }
 
 export function PaneAccount() {
   const { t } = useTranslation("settings");
+  const { t: tCommon } = useTranslation("common");
   const { user, profile, logout } = useAuth();
   const firebaseServices = useFirebaseServices();
   const navigate = useNavigate();
@@ -312,7 +307,7 @@ export function PaneAccount() {
         setVisibilityAvailability("error");
         throw new Error("Unsupported default visibility response");
       }
-      showToast(t("privacy.visibilityChanged"));
+      showToast(tCommon("activityVisibility.applied", { name: tCommon(activityVisibilityKeys(v).name) }));
     } catch {
       showToast(t("privacy.changeFailed"));
     } finally {
@@ -321,7 +316,7 @@ export function PaneAccount() {
   }
 
   async function handleApplyExistingVisibility() {
-    if (!user || visibilityAvailability !== "ready" || visibilitySaving || bulkVisibilitySaving) return;
+    if (!isActivityVisibility(currentVisibility) || !user || visibilityAvailability !== "ready" || visibilitySaving || bulkVisibilitySaving) return;
     setBulkVisibilitySaving(true);
     try {
       const preview = httpsCallable<{ visibility: Visibility; dryRun: true }, { count: number }>(functions, "applyVisibilityToExistingActivities");
@@ -330,8 +325,7 @@ export function PaneAccount() {
       if (!Number.isSafeInteger(count) || count < 0) throw new Error("Invalid visibility preview");
       setExistingActivityCount(count);
       if (count === 0) { showToast(t("privacy.existingEmpty")); return; }
-      const option = VIS_OPTS.find(option => option.value === currentVisibility)!;
-      if (!await dialog.confirm(t("privacy.existingConfirm", { count, visibility: t(option.labelKey) }), { destructive: true })) return;
+      if (!await dialog.confirm(t("privacy.existingConfirm", { count, visibility: tCommon(activityVisibilityKeys(currentVisibility).name) }), { destructive: true })) return;
       const apply = httpsCallable<{ visibility: Visibility }, { updated: number }>(functions, "applyVisibilityToExistingActivities");
       const applied = await apply({ visibility: currentVisibility });
       if (!Number.isSafeInteger(applied.data.updated) || applied.data.updated < 0) throw new Error("Invalid visibility result");
@@ -456,54 +450,15 @@ export function PaneAccount() {
 
       <ProfileBodyEditor />
 
-      <SettingsCard data-testid="S1-2-1" title={t("pane.account.cardVisibility")} dense>
-        <p style={{ fontSize: "var(--fs-xs)", color: "var(--ink-2)", margin: "0 0 var(--space-3)" }}>{t("privacy.newActivityDefault")}</p>
-        <div
-          className="settings-visibility-options"
-          style={{
-            display: "grid",
-            gap: 'var(--space-2)',
-            marginBottom: 'var(--space-1)',
-          }}
-        >
-          {VIS_OPTS.map((o) => {
-            const Ic = o.icon;
-            const active = currentVisibility === o.value;
-            return (
-              <button
-                type="button"
-                aria-pressed={active}
-                className="ds-tap-target"
-                key={o.value}
-                onClick={() => handleVisibilityChange(o.value)}
-                disabled={visibilitySaving || bulkVisibilitySaving || visibilityAvailability !== "ready"}
-                style={{
-                  padding: "var(--space-2) var(--space-3)",
-                  borderRadius: "var(--r-md)",
-                  background: active
-                    ? "color-mix(in oklch, var(--lime) 8%, var(--bg-1))"
-                    : "var(--bg-1)",
-                  border: `1px solid ${active ? "var(--lime)" : "var(--line-soft)"}`,
-                  cursor: visibilitySaving ? "wait" : "pointer",
-                  textAlign: "left",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "var(--space-1-5)",
-                  color: active ? "var(--ink-0)" : "var(--ink-1)",
-                }}
-              >
-                <Ic size={ICON_SIZE.md} />
-                <div style={{ fontSize: "var(--fs-xs)", fontWeight: 500 }}>{t(o.labelKey)}</div>
-              </button>
-            );
-          })}
-        </div>
+      <SettingsCard data-testid="S1-2-1" title={tCommon("activityVisibility.title")} dense>
+        <ActivityVisibilityPicker value={currentVisibility} showDefault onChange={value => void handleVisibilityChange(value)}
+          disabled={visibilitySaving || bulkVisibilitySaving || visibilityAvailability !== "ready"} />
         {visibilityAvailability !== "ready" && <div role="status">
           {t("privacy.defaultSafetyUnavailable")}
         </div>}
         <InlineRow label={t("privacy.existingTitle")} hint={existingActivityCount === null ? t("privacy.existingCountOnDemand") : t("privacy.existingCount", { count: existingActivityCount })}>
           <Button data-testid="S1-2-1b" variant="secondary" onClick={() => void handleApplyExistingVisibility()}
-            disabled={visibilityAvailability !== "ready" || visibilitySaving || bulkVisibilitySaving}>
+            disabled={!isActivityVisibility(currentVisibility) || visibilityAvailability !== "ready" || visibilitySaving || bulkVisibilitySaving}>
             {t(bulkVisibilitySaving ? "privacy.existingApplying" : "privacy.existingApply")}
           </Button>
         </InlineRow>

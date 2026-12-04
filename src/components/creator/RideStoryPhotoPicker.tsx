@@ -12,7 +12,7 @@ import { matchesDiscipline } from "@shared/sport/discipline";
 import { useToast } from "../../contexts/ToastContext";
 import type { Firestore } from "firebase/firestore";
 import { resizeImageToWebp } from "../../features/activity/detail/imageResize";
-import { Button, Chip } from "../../theme/components";
+import { Button, Chip, Text } from "../../theme/components";
 import Modal from "../Modal";
 import { getSportLabelKey } from "../../utils/sportType";
 import { decodeTrack } from "../../utils/polyline";
@@ -52,7 +52,7 @@ interface RideStoryPhotoPickerProps {
   onSent: () => void;
   onFailed: () => void;
   onPreview?: (selection: RideStorySelection) => void;
-  /** 앱이 특정 활동에서 「이 기록으로 만들기」를 열었을 때 그 활동을 먼저 고른다(목록에 없으면 기존 기본값). */
+  /** 앱에서 넘겨받은 활동을 먼저 고른다. 대상이 아니면 안내하고 선택을 비워 둔다. */
   preferredActivityId?: string | null;
 }
 
@@ -297,12 +297,12 @@ export function RideStoryPhotoPicker({ open, userId, onClose, onSent, onFailed, 
             <PickerMessage>{copy.loading}</PickerMessage>
           ) : error ? (
             <PickerMessage><Resolvable resolve={{ onClick: () => setLoadAttempt(value => value + 1) }}>{error}</Resolvable></PickerMessage>
-          ) : options.length === 0 ? (
-            // 「최근 90일 안에 포스터로 만들 자전거 활동이 없습니다」 → 활동 가져오기 창.
-            <PickerMessage><Resolvable resolve={{ to: "/athlete/me/activities?import=1" }}>{copy.noOptions}</Resolvable></PickerMessage>
           ) : (
             <div className="space-y-4">
-              {preferredMissing && <p data-testid="ride-story-preferred-unavailable" className="text-[length:var(--ft-body-size)] leading-5" style={{ color: "var(--ink-3)" }}>{copy.preferredUnavailable}</p>}
+              {preferredMissing && <Text as="p" variant="bodySmall" tone="tertiary" role="status">{copy.preferredUnavailable}</Text>}
+              {options.length === 0 && (
+                <PickerMessage><Resolvable resolve={{ to: "/athlete/me/activities?import=1" }}>{copy.noOptions}</Resolvable></PickerMessage>
+              )}
               {options.map((activity) => (
                 <RideStoryActivityRow
                   key={activity.id}

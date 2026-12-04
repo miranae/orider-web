@@ -778,8 +778,7 @@
     "management": {
       "visibilityHint": "As alterações são aplicadas imediatamente.",
       "title": "Gerenciar atividade",
-      "edit": "Editar detalhes da atividade",
-      "visibility": "Visibilidade"
+      "edit": "Editar detalhes da atividade"
     },
     "summarySensorSignInDesc": "Estes valores estão salvos no registro da atividade.",
     "analysisSignInTitle": "Entre para ver a análise detalhada",
@@ -805,14 +804,6 @@
       "normalizedPower": "Potência normalizada",
       "vo2max": "VO₂max estimado atual",
       "routeHidden": "A rota está oculta para respeitar a visibilidade desta atividade."
-    },
-    "visibilityToast": "Visibilidade atualizada.",
-    "visibilityFailed": "Não foi possível atualizar a visibilidade. A configuração anterior foi restaurada.",
-    "visibility": {
-      "everyone": "Público",
-      "friends": "Amigos",
-      "followers": "Seguidores",
-      "private": "Privado"
     },
     "indoorRun": "Corrida indoor",
     "indoorRide": "Pedal indoor",
@@ -1443,10 +1434,6 @@
     "fileFormatNote": "FIT · GPX · TCX até 10 MB / ZIP até 100 MB",
     "nameSection": "Nome da atividade",
     "namePlaceholder": "Atividade enviada",
-    "visibilitySection": "Visibilidade",
-    "visibilityEveryone": "Todos",
-    "visibilityFriends": "Amigos",
-    "visibilityPrivate": "Privado",
     "submit": "Enviar",
     "submitBatch": "Enviando arquivos…",
     "submitSingle": "Enviando arquivo…",
@@ -1466,8 +1453,7 @@
     "viewCoach": "Ver no Coach →",
     "close": "Fechar",
     "removeFile": "Remover arquivo selecionado",
-    "chooseFile": "Escolher arquivo",
-    "visibilityFollowers": "Seguidores"
+    "chooseFile": "Escolher arquivo"
   },
   "edit": {
     "eyebrow": "Editar atividade",
@@ -1498,14 +1484,6 @@
     "timePlaceholder": "Horário de início",
     "sectionWorkoutType": "Tipo de treino",
     "workoutTypeAria": "Tipo de treino",
-    "sectionVisibility": "Visibilidade",
-    "visibilityAria": "Visibilidade",
-    "visEveryone": "Público",
-    "visEveryoneDesc": "Visível para todos",
-    "visFriends": "Somente amigos",
-    "visFriendsDesc": "Visível para seus amigos",
-    "visPrivate": "Privado",
-    "visPrivateDesc": "Só você pode ver",
     "sectionDetails": "Detalhes",
     "isRaceLabel": "Prova / competição",
     "rpeLabel": "Esforço percebido (RPE 1–10)",

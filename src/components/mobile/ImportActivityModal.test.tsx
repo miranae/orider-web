@@ -1,3 +1,4 @@
+import { expectVisibilityChoices, setVisibilityTestLocale } from "../../__tests__/fixtures/activityVisibilityCopy";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { RetainedHubPages } from "../RetainedHubPages";
@@ -60,6 +61,16 @@ it("portals upload above its caller, traps focus, and closes safely with Escape"
   expect(close).toHaveBeenCalledOnce();
 });
 
+it.each(["ko", "en"] as const)("shows the four ordered upload choices in %s", async locale => {
+  await setVisibilityTestLocale(locale);
+  try {
+    render(<MemoryRouter><ImportActivityModal open onClose={vi.fn()} /></MemoryRouter>);
+    expectVisibilityChoices(screen.getByRole("dialog"), locale, true);
+  } finally {
+    await setVisibilityTestLocale("ko");
+  }
+});
+
 it("submits the chosen file and privacy through the unchanged endpoint, then presents a focused completion", async () => {
   const close = vi.fn();
   let resolveFetch!: (response: Response) => void;
@@ -68,7 +79,7 @@ it("submits the chosen file and privacy through the unchanged endpoint, then pre
   render(<MemoryRouter><ImportActivityModal open onClose={close} /></MemoryRouter>);
   const file = new File(["mock-fit"], "run.fit", {type: "application/octet-stream"});
   fireEvent.change(screen.getByTestId("P1-3-1"), {target: {files: [file]}});
-  fireEvent.click(screen.getByRole("button", {name: "비공개"}));
+  fireEvent.click(screen.getByRole("radio", {name: "비공개"}));
   fireEvent.click(screen.getByRole("button", {name: "업로드"}));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
   const [endpoint, request] = fetchMock.mock.calls[0]!;

@@ -335,6 +335,7 @@
     "rider_positions": "参加者の状況",
     "the_course_is_being_prepared_you": "ミーティングのコースを準備しています。先に友達を選択しておけます。",
     "waiting_for_your_selected_friend_s": "選択した友達の参加情報を待っています。",
+    "waiting_for_selected_position": "選択した参加者の位置情報を待っています。",
     "find_a_friend_in_the_list": "名簿から友達を探して選択すると、その位置を追いかけます。",
     "follow_friend_on_map": "友達を追いかける",
     "choose_a_friend_to_watch": "一緒に見る友達を選択してください",

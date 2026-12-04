@@ -1,3 +1,4 @@
+import { expectVisibilityChoices, setVisibilityTestLocale } from "../../__tests__/fixtures/activityVisibilityCopy";
 import i18n from "i18next";
 import enActivity from "../../i18n/resources/en/activity.json";
 import enGlossary from "../../i18n/resources/en/termGlossary.json";
@@ -17,10 +18,10 @@ vi.mock("react-router-dom", async importOriginal => ({
 }));
 
 const originalGear = { name: "Road bike", type: "bike", totalDistanceKm: 1234, maxDistanceKm: 5000, provider: { id: "provider-gear" } };
-function show(gear: unknown, locale = "ko", services?: FirebaseServices) {
+function show(gear: unknown, locale = "ko", services?: FirebaseServices, visibility: unknown = "everyone") {
   setDocData("activities/edit-gear", {
     userId: "test-uid", type: "Ride", name: "Morning Ride", description: "Morning Ride",
-    visibility: "everyone", startTime: Date.UTC(2026, 9, 11, 0), gear, gearId: "canonical-provider-id",
+    visibility, startTime: Date.UTC(2026, 9, 11, 0), gear, gearId: "canonical-provider-id",
   });
   return renderWithProviders(services ? <FirebaseServicesProvider services={services}><ActivityEditPage /></FirebaseServicesProvider> : <ActivityEditPage />, { authenticated: true, route: `/${locale}/activity/edit-gear/edit` });
 }
@@ -110,10 +111,10 @@ describe("activity equipment editing", () => {
     expect(workouts[1]).toHaveFocus();
     expect(workouts[1]).toHaveAttribute("aria-checked", "true");
     expect(workouts[0]).toHaveAttribute("tabindex", "-1");
-    const visibility = within(screen.getByRole("radiogroup", { name: "공개 범위" })).getAllByRole("radio");
+    const visibility = within(screen.getByRole("group", { name: "공개 범위" })).getAllByRole("radio");
     fireEvent.keyDown(visibility[0]!, { key: "End" });
     expect(visibility[2]).toHaveFocus();
-    expect(visibility[2]).toHaveAttribute("aria-checked", "true");
+    expect(visibility[2]).toBeChecked();
     const date = screen.getByRole("button", { name: "날짜" });
     expect(date.querySelector("svg")).not.toBeNull();
     fireEvent.click(date);
@@ -134,5 +135,43 @@ describe("activity equipment editing", () => {
     else expect(update).not.toHaveProperty("gear");
     expect(update).not.toHaveProperty("gear.name");
     expect(update).not.toHaveProperty("gearId");
+  });
+});
+
+
+describe("activity visibility editing", () => {
+  it.each(["ko", "en"] as const)("uses the three choices and a read-only follower value in the embedded form in %s", async locale => {
+    await setVisibilityTestLocale(locale);
+    try {
+      const services = {
+        scope: "embedded", auth: { app: { name: "editor" }, currentUser: { uid: "test-uid" } },
+        firestore: {}, functions: {}, ensureAppCheckReady: vi.fn(),
+      } as unknown as FirebaseServices;
+      const view = show(originalGear, locale, services, "followers");
+      const group = await screen.findByRole("group", { name: locale === "ko" ? "공개 범위" : "Visibility" });
+      expectVisibilityChoices(group, locale, false);
+      expect(within(group).getByText(locale === "ko" ? "팔로워만" : "Followers only")).toBeVisible();
+      expect(within(group).queryByRole("radio", { checked: true })).toBeNull();
+      view.unmount();
+      expect(mockUpdateDoc).not.toHaveBeenCalled();
+    } finally {
+      await setVisibilityTestLocale("ko");
+    }
+  });
+
+  it.each([["followers", "팔로워만"], ["only_me", "알 수 없음"]])("preserves %s when saving changes to other fields", async (value, name) => {
+    show(originalGear, "ko", undefined, value);
+    const group = await screen.findByRole("group", { name: "공개 범위" });
+    expect(within(group).getByText(name)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "변경사항 저장" }));
+    await waitFor(() => expect(mockUpdateDoc).toHaveBeenCalledOnce());
+    expect(mockUpdateDoc.mock.calls[0][1]).not.toHaveProperty("visibility");
+  });
+
+  it("saves an explicit selection from an unknown stored value", async () => {
+    show(originalGear, "ko", undefined, "only_me");
+    fireEvent.click(await screen.findByRole("radio", { name: "친구만" }));
+    fireEvent.click(screen.getByRole("button", { name: "변경사항 저장" }));
+    await waitFor(() => expect(mockUpdateDoc).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ visibility: "friends" })));
   });
 });

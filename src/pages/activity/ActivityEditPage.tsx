@@ -14,7 +14,8 @@ import { useDialog } from "../../contexts/DialogContext";
 import { DateField, TimeField, EmptyState, ErrorState, LoadingSkeleton, PageHeader, PermissionGate } from "../../components/redesign";
 import { getSportLabelKey } from "../../utils/sportType";
 import { Button, Card, Input, Textarea, Text } from "../../theme/components";
-import { normalizeActivityVisibility } from "../../utils/activityVisibility";
+import ActivityVisibilityPicker from "../../components/activity/ActivityVisibilityPicker";
+import { isActivityVisibility } from "../../utils/activityVisibility";
 import { CalendarDays, Clock3, Trash2 } from "lucide-react";
 import "./activity-edit-page.css";
 import type { Visibility } from "@shared/types";
@@ -25,7 +26,7 @@ type WorkoutType = "endurance" | "tempo" | "interval" | "recovery" | "race" | "c
 interface ActivityEditData {
   name: string;
   description: string;
-  visibility: Visibility;
+  visibility: Visibility | null;
   userId: string;
   type: string;
   startTime: number;
@@ -96,7 +97,7 @@ export default function ActivityEditPage() {
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [visibility, setVisibility] = useState<Visibility>("everyone");
+  const [visibility, setVisibility] = useState<Visibility | null>(null);
   const [gear, setGear] = useState("");
   const [perceivedExertion, setPerceivedExertion] = useState<number | null>(null);
   const [isRace, setIsRace] = useState(false);
@@ -112,12 +113,6 @@ export default function ActivityEditPage() {
     { v: "recovery", label: t("edit.workoutType.recovery") },
     { v: "race", label: t("edit.workoutType.race") },
     { v: "commute", label: t("edit.workoutType.commute") },
-  ];
-
-  const VISIBILITY_OPTIONS: { v: Visibility; label: string; description: string }[] = [
-    { v: "everyone", label: t("edit.visEveryone"), description: t("edit.visEveryoneDesc") },
-    { v: "friends", label: t("edit.visFriends"), description: t("edit.visFriendsDesc") },
-    { v: "private", label: t("edit.visPrivate"), description: t("edit.visPrivateDesc") },
   ];
 
   function gearLabelFor(type: string): string {
@@ -151,7 +146,7 @@ export default function ActivityEditPage() {
       const parsed: ActivityEditData = {
         name: d.name ?? d.description ?? "",
         description: d.description ?? "",
-        visibility: normalizeActivityVisibility(d.visibility),
+        visibility: isActivityVisibility(d.visibility) ? d.visibility : null,
         userId: d.userId ?? "",
         type: d.type ?? "Ride",
         startTime: typeof d.startTime === "number" ? d.startTime : d.startTime?.toMillis?.() ?? 0,
@@ -208,7 +203,7 @@ export default function ActivityEditPage() {
       await updateDoc(doc(firestore, "activities", activityId), {
         name: name.trim(),
         description: description.trim(),
-        visibility,
+        ...(visibility !== null && visibility !== data.visibility ? { visibility } : {}),
         ...gearUpdate,
         perceivedExertion: perceivedExertion,
         isRace,
@@ -384,34 +379,7 @@ export default function ActivityEditPage() {
 
       {/* 공개 설정 */}
       <Card padding="none" style={{ padding: 'var(--space-5)', marginBottom: 'var(--space-4)' }}>
-        <h2 className="text-[length:var(--fs-sm)] font-semibold mb-3" style={{ color: "var(--ink-1)" }}>{t("edit.sectionVisibility")}</h2>
-        <div role="radiogroup" onKeyDown={handleRadioKey} aria-label={t("edit.visibilityAria")} className="flex flex-col" style={{ gap: 'var(--space-2)' }}>
-          {VISIBILITY_OPTIONS.map((o) => {
-            const active = visibility === o.v;
-            return (
-              <button
-                key={o.v}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                tabIndex={active ? 0 : -1}
-                onClick={() => setVisibility(o.v)}
-                className="text-left"
-                style={{
-                  padding: 'var(--space-3)',
-                  border: "1px solid",
-                  borderColor: active ? "var(--lime)" : "var(--line-soft)",
-                  background: active ? "color-mix(in oklch, var(--lime) 8%, var(--bg-2))" : "var(--bg-2)",
-                  borderRadius: "var(--r-md)",
-                  cursor: "pointer",
-                }}
-              >
-                <div className="font-semibold text-[length:var(--fs-sm)]" style={{ color: "var(--ink-0)" }}>{o.label}</div>
-                <div className="text-[length:var(--fs-xs)] mt-1" style={{ color: "var(--ink-3)" }}>{o.description}</div>
-              </button>
-            );
-          })}
-        </div>
+        <ActivityVisibilityPicker value={visibility} onChange={setVisibility} disabled={saving} />
       </Card>
 
       {/* 세부 */}

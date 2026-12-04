@@ -1934,22 +1934,26 @@ describe("ActivityPage", () => {
     expect(screen.getByRole("button", { name: "다시 시도" })).toBeInTheDocument();
   });
 
-  it("rolls back visibility when the update fails", async () => {
-    const activity = createMockActivity({
-      id: "test-activity",
-      userId: "test-uid",
-      visibility: "everyone",
-    });
+  it("applies visibility with one selection and restores the previous value on write failure", async () => {
+    const activity = createMockActivity({ id: "test-activity", userId: "test-uid", visibility: "everyone" });
     setDocData("activities/test-activity", activity as unknown as Record<string, unknown>);
-    mockUpdateDoc.mockRejectedValueOnce(new Error("permission denied"));
-
+    let rejectWrite!: (error: Error) => void;
+    mockUpdateDoc.mockImplementationOnce(() => new Promise<void>((_resolve, reject) => { rejectWrite = reject; }));
     renderWithProviders(<ActivityPage />, { authenticated: true });
 
     fireEvent.click(await screen.findByRole("button", { name: "활동 관리" }));
-    fireEvent.click(screen.getByRole("radio", { name: "친구" }));
+    const followers = screen.getByRole("radio", { name: "팔로워만" });
+    fireEvent.click(followers);
+    expect(followers).toBeChecked();
+    expect(mockUpdateDoc).toHaveBeenLastCalledWith(expect.anything(), { visibility: "followers" });
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("공개 범위를 변경하지 못했습니다");
+    await act(async () => rejectWrite(new Error("permission denied")));
+    expect(await screen.findByRole("alert")).toHaveTextContent("바꾸지 못했어요. 이전 값으로 되돌렸어요");
     expect(screen.getByRole("radio", { name: "전체 공개" })).toBeChecked();
+
+    fireEvent.click(followers);
+    expect(await screen.findByText("공개 범위: 팔로워만")).toBeVisible();
+    expect(followers).toBeChecked();
   });
 
   it("shows 404 message when activity not found", async () => {

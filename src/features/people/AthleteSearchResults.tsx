@@ -142,8 +142,7 @@ export function AthleteSearchResults({ query, searchKey = 0, actions, via }: {
     ] as [string, string, number | undefined][]).filter((stat): stat is [string, string, number] => stat[2] !== undefined) : [];
     return <>
       <span className="explore-people-meta">
-        {/* 비공개 프로필의 친구 코드는 친구 코드로 찾은 경우(검색한 사람이 이미 아는 값)에만 보인다(#1891). */}
-        {item.friendCode && (item.profilePublic || item.matchedBy === "friendCode") &&
+        {item.profilePublic && item.friendCode &&
           <span data-testid="E5-2-5" className="explore-people-code">{item.friendCode}</span>}
         {meta.length > 0 && <span data-testid="E5-2-8">{meta.join(" · ")}</span>}
       </span>

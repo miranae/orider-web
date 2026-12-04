@@ -1,3 +1,4 @@
+import ActivityVisibilityBadge from "./activity/ActivityVisibilityBadge";
 import type { DiscoveryActivity } from "../services/activityDiscovery";
 import { stravaRecordOf } from "@shared/analysis/stravaRecord";
 import { withActivityPresentation } from "@shared/analysis/activityPresentation";
@@ -376,6 +377,7 @@ export default function ActivityCard({
                 )}
               </div>
             )}
+            <ActivityVisibilityBadge value={activity.visibility} />
             <IdentityDataChips pdc={identityPdc} />
             <GearMaintenanceChip gear={activity.gear} />
           </div>

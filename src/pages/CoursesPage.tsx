@@ -1,3 +1,4 @@
+import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { SEARCH_PAGE_SIZE, usePagedSearch } from "../hooks/usePagedSearch";
 import "../features/courses/course-review.css";
@@ -61,6 +62,7 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
   const { firestore, auth, getAppCheckToken } = useFirebaseServices();
   const navigate = useNavigate();
   const location = useLocation();
+  const embeddedMode = useEmbeddedMode();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryParam = searchParams.get("q")?.trim() ?? "";
   const surfaceParam = searchParams.get("surface") ?? "";
@@ -331,7 +333,7 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
           )}
           <div className="course-catalog-actions flex" style={{ gap: "var(--space-2)" }}>
             {/* 정렬·범위는 HIG 필터 칩(G2) — 동작 버튼(새 코스·지도 보기)과 모양을 구분한다 */}
-            {user && <Chip data-testid="E1-3-7" selectable selected={mineOnly} className="whitespace-nowrap" onClick={() => { const next = new URLSearchParams(searchParams); if (mineOnly) next.delete("mine"); else next.set("mine", "1"); setSearchParams(next); }}>{t("myCourses")}</Chip>}
+            {user && <Chip data-testid="E1-3-7" selectable selected={mineOnly} className="whitespace-nowrap" onClick={() => { const next = new URLSearchParams(searchParams); if (mineOnly) next.delete("mine"); else next.set("mine", "1"); setSearchParams(next, embeddedMode || embedded ? { replace: true } : undefined); }}>{t("myCourses")}</Chip>}
 
             {([
               { id: "latest" as SortMode, label: t("sort.latest") },
@@ -545,7 +547,7 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
             />
           )}
 
-          <div data-testid="course-results" className={`course-catalog-list flex-1 overflow-y-auto${mapUnavailable ? "" : " lg:flex-[1] lg:max-w-md"}`} style={{ borderTop: "1px solid var(--line-soft)", background: "var(--bg-0)" }}>
+          <div data-testid="course-results" data-embedded-scroll-container={embedded || undefined} className={`course-catalog-list flex-1 overflow-y-auto${mapUnavailable ? "" : " lg:flex-[1] lg:max-w-md"}`} style={{ borderTop: "1px solid var(--line-soft)", background: "var(--bg-0)" }}>
             {searchQuery ? <CourseSegmentSearch query={searchQuery} /> : !mineOnly && <details className="course-popular p-3"><summary>{t("recommendations")}</summary><ChallengeFeed part="courses" /></details>}
             <CourseList
               courses={listCourses}

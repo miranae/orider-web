@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import EventMap, { type LocationData } from "../../components/event/EventMap";
 import { LocalizedLink as Link } from "../../components/LocalizedLink";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
@@ -24,13 +24,22 @@ export default function MeetingSpectatorView({snapshot, now, receivedAt, en, pre
   const {search, followed, followingOnly, selectedUid: selected} = prefs;
   const setSelected = (uid: string | null) => update({selectedUid: uid, mapMode: "rider"});
   const [mapRevision, setMapRevision] = useState(0);
+  const [followRequest, setFollowRequest] = useState(0);
+  const liveStage = useRef<HTMLDivElement>(null);
+  const followOnMap = (uid: string, patch: Partial<SpectatorPreferences> = {}) => {
+    update({...patch, selectedUid: uid, mapMode: "rider"});
+    setFollowRequest(value => value + 1);
+    liveStage.current?.scrollIntoView?.({block: "nearest"});
+  };
   const riders = liveRiders(snapshot, now);
   const reference = riders.find(r => r.uid === selected);
   const people = spectatorPeople(snapshot, now);
   const selectedPerson = people.find(p => p.uid === selected);
   const visible = people.filter(r => (!followingOnly || followed.includes(r.uid)) && `${r.displayName} ${r.uid}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   const courseLatlngs = useMemo(() => snapshot.course ? [snapshot.course.points.map(p => [p.lat, p.lon] as [number, number])] : [], [snapshot.course]);
-  const locations: LocationData[] = riders.filter(r => visible.some(p => p.uid === r.uid)).map(r => ({uid: r.uid, lat: r.lat, lng: r.lng, displayName: r.displayName,
+  const mapTarget = prefs.mapMode === "rider" && reference && !staleRider(reference, now) &&
+    (reference.status === "RIDING" || reference.status === "STOPPED") ? reference.uid : null;
+  const locations: LocationData[] = riders.filter(r => r.uid === mapTarget || visible.some(p => p.uid === r.uid)).map(r => ({uid: r.uid, lat: r.lat, lng: r.lng, displayName: r.displayName,
     speedAvailable: r.speedMps !== null, distanceAvailable: r.progressM !== null,
     speed: r.speedMps === null ? 0 : r.speedMps * 3.6, distance: r.progressM ?? 0, status: r.status,
     bib: null, category: null, rank: null, overallRank: null, lastCp: null, geohash: null}));
@@ -62,17 +71,18 @@ export default function MeetingSpectatorView({snapshot, now, receivedAt, en, pre
     {snapshot.status === "CANCELLED" ? <Card><h2>{clubText("meetingSpectatorViewCopy.this_meeting_was_cancelled")}</h2><Link to={`/club/${snapshot.groupId}/meetings/${snapshot.eventId}`}>{clubText("meetingSpectatorViewCopy.view_meeting_details")}</Link></Card> : finished ? <Card><h2>{clubText("meetingSpectatorViewCopy.this_meeting_has_ended")}</h2><p>{clubText("meetingSpectatorViewCopy.record_uploads_and_results_may_take")}</p>
       <Link to={`/club/${snapshot.groupId}/meetings/${snapshot.eventId}#meeting-results`}>{clubText("meetingSpectatorViewCopy.view_meeting_results")}</Link>{" · "}<Link to={`/club/${snapshot.groupId}/rides`}>{clubText("meetingSpectatorViewCopy.group_ride_recordings")}</Link></Card> : <div className="club-live-workspace">
       {/* 코스 없는 야외 모임도 위치가 오면 지도를 보여 준다(#4215). */}
-      <div className="club-live-stage">{(snapshot.course || riders.length > 0) && <Card><div className="club-live-heading">{snapshot.course ? <div><div className="club-live-title-action"><h2>{snapshot.course.name}</h2>
+      <div className="club-live-stage" ref={liveStage}>{(snapshot.course || riders.length > 0) && <Card><div className="club-live-heading">{snapshot.course ? <div><div className="club-live-title-action"><h2>{snapshot.course.name}</h2>
           {/* 코스 전체 보기는 글자 버튼 대신 코스 이름 옆 작은 맞춤 아이콘으로 둔다(코스맵의 전체 경로 보기와 같은 모양). */}
           <IconButton size="sm" variant="ghost" aria-label={clubText("meetingSpectatorViewCopy.show_entire_course")} title={clubText("meetingSpectatorViewCopy.show_entire_course")} icon={<LocateFixed size={ICON_SIZE.sm} />} onClick={() => { update({mapMode: "course"}); setMapRevision(v => v + 1); }} /></div>
           <p>{(snapshot.course.distanceM / 1000).toFixed(1)} km</p></div> : <h2>{clubText("meetingSpectatorViewCopy.rider_positions_on_map")}</h2>}</div>
-        <div className="club-live-map"><EventMap key={`${snapshot.course?.courseId ?? "free-ride"}/${mapRevision}`} locations={locations} selectedUid={prefs.mapMode === "rider" && reference && !staleRider(reference, now) ? selected : null} onSelectParticipant={uid => { if (uid) setSelected(uid); }} courseLatlngs={courseLatlngs} preserveSelectionOnPopupClose followSelected onLogError={(source, error, context) => logClientError(source, error, context, services, user)} /></div>
+        <div className="club-live-map"><EventMap key={`${snapshot.course?.courseId ?? "free-ride"}/${mapRevision}`} locations={locations} selectedUid={mapTarget} selectedFocusRequest={followRequest} onSelectParticipant={uid => { if (uid) setSelected(uid); }} courseLatlngs={courseLatlngs} preserveSelectionOnPopupClose followSelected onLogError={(source, error, context) => logClientError(source, error, context, services, user)} /></div>
       </Card>}
       <Card aria-label={clubText("meetingSpectatorViewCopy.selected_rider")}>
         <div className="club-live-heading"><h2>{selectedPerson?.displayName ?? clubText("meetingSpectatorViewCopy.choose_a_friend_to_watch")}</h2>
-        {selectedPerson && <Button size="sm" variant="secondary" onClick={() => update({mapMode: "rider"})} aria-pressed={prefs.mapMode === "rider"}>{clubText("meetingSpectatorViewCopy.follow_friend_on_map")}</Button>}</div>
+        {selectedPerson && <Button size="sm" variant="secondary" onClick={() => followOnMap(selectedPerson.uid)} aria-pressed={prefs.mapMode === "rider"}>{clubText("meetingSpectatorViewCopy.follow_friend_on_map")}</Button>}</div>
         <p>{selectedPerson ? spectatorStatus(selectedPerson.state, en) : clubText("meetingSpectatorViewCopy.find_a_friend_in_the_list")}</p>
         {reference && <p>{reference.speedMps === null ? "—" : `${(reference.speedMps * 3.6).toFixed(1)} km/h`} · {showPower(reference.powerWatts) && <>{reference.powerWatts === null ? "—" : `${reference.powerWatts} W`} · </>}{clubText("meetingSpectatorViewCopy.gap_to_front")} {gap(reference.gapToLeaderM)}</p>}
+        {selectedPerson && prefs.mapMode === "rider" && !mapTarget && <p role="status">{clubText("meetingSpectatorViewCopy.waiting_for_selected_position")}</p>}
         {selected && !selectedPerson && <p role="status">{clubText("meetingSpectatorViewCopy.waiting_for_your_selected_friend_s")}</p>}
         {!snapshot.course && riders.length === 0 && <p>{snapshot.status === "OPEN"
           ? clubText("meetingSpectatorViewCopy.no_course_before_start")
@@ -84,7 +94,13 @@ export default function MeetingSpectatorView({snapshot, now, receivedAt, en, pre
           {!sensorsVisible && <> {clubText("meetingSpectatorViewCopy.power_riding_participants_only")}</>}</p>
         {visible.length === 0 && <p role="status">{people.length ? clubText("meetingSpectatorViewCopy.no_riders_match_your_filters") : emptyRiders}</p>}
         <ul className="club-live-riders">{visible.map(r => <li key={r.uid} className={selected === r.uid ? "club-live-selected" : undefined}>
-          <div className="club-live-heading"><span className="club-live-title-action">{r.rank !== null && <strong>{clubText("meetingSpectatorViewCopy.rank", {rank: r.rank})}</strong>}<Button size="sm" variant="secondary" aria-pressed={selected === r.uid} onClick={() => setSelected(r.uid)}>{r.displayName}</Button></span><span>{spectatorStatus(r.state, en)}</span><Button size="sm" variant="secondary" aria-label={`${r.displayName} ${clubText("meetingSpectatorViewCopy.follow_2")}`} aria-pressed={followed.includes(r.uid)} onClick={() => update({followed: followed.includes(r.uid) ? followed.filter(id => id !== r.uid) : [...followed, r.uid]})}>{followed.includes(r.uid) ? clubText("meetingSpectatorViewCopy.following") : clubText("meetingSpectatorViewCopy.follow")}</Button></div>
+          <div className="club-live-heading"><span className="club-live-title-action">{r.rank !== null && <strong>{clubText("meetingSpectatorViewCopy.rank", {rank: r.rank})}</strong>}<Button size="sm" variant="secondary" aria-pressed={selected === r.uid} onClick={() => setSelected(r.uid)}>{r.displayName}</Button></span><span>{spectatorStatus(r.state, en)}</span><Button size="sm" variant="secondary" aria-label={`${r.displayName} ${clubText("meetingSpectatorViewCopy.follow_2")}`} aria-pressed={followed.includes(r.uid)} onClick={() => {
+            if (!followed.includes(r.uid)) {
+              followOnMap(r.uid, {followed: [...followed, r.uid]});
+            } else {
+              update({followed: followed.filter(id => id !== r.uid), ...(selected === r.uid ? {mapMode: "course"} : {})});
+            }
+          }}>{followed.includes(r.uid) ? clubText("meetingSpectatorViewCopy.following") : clubText("meetingSpectatorViewCopy.follow")}</Button></div>
           {r.rider && <><dl className="club-live-metrics">
             <div><dt>{clubText("meetingSpectatorViewCopy.course_position")}</dt><dd>{r.rider.progressM === null ? "—" : `${(r.rider.progressM / 1000).toFixed(2)} km`}</dd></div>
             <div><dt>{clubText("meetingSpectatorViewCopy.gap_to_front")}</dt><dd>{gap(r.rider.gapToLeaderM)}</dd></div>

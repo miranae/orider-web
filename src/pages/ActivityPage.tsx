@@ -1,3 +1,5 @@
+import { activityVisibilityKeys, isActivityVisibility } from "../utils/activityVisibility";
+import ActivityVisibilityBadge from "../components/activity/ActivityVisibilityBadge";
 import { capDecimals } from "../utils/numberDisplay";
 import { resolveProfilePhotoUrl } from "@shared/profileAvatar";
 import { useActivityPhotoLocation } from "../hooks/useActivityPhotoLocation";
@@ -579,21 +581,19 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   };
 
   const handleVisibilityChange = async (visibility: Visibility) => {
-    if (!activity || !user || !isActivityOwner || activity.visibility === visibility) return;
-    const previous = activity.visibility;
+    if (!activity || !user || !isActivityOwner || !isActivityVisibility(visibility) || activity.visibility === visibility) return;
     setActivity({ ...activity, visibility });
     try {
       await updateDoc(doc(firestore, "activities", activity.id), { visibility });
       announceActivityContentChange(activity.id);
-      showToast(t("page.visibilityToast"));
+      showToast(tCommon("activityVisibility.applied", { name: tCommon(activityVisibilityKeys(visibility).name) }));
     } catch (err) {
-      setActivity({ ...activity, visibility: previous });
-      showToast(t("page.visibilityFailed"), "error");
+      setActivity(current => current?.id === activity.id && current.visibility === visibility ? { ...current, visibility: activity.visibility } : current);
+      showToast(tCommon("activityVisibility.restored"), "error");
       logClientError("ActivityPage.visibility", err, { activityId: activity.id, visibility });
     }
   };
 
-  // Load uploaded photos from activity_photos/{activityId} (exclude soft-deleted)
   useEffect(() => {
     if (!activityId || publicAccess) return;
     let active = true;
@@ -1233,6 +1233,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
                   <span style={{ color: 'var(--ink-3)' }}>· {tCommon("sport.indoor")}</span>
                 )}
               </span>
+              <ActivityVisibilityBadge value={activity.visibility} />
               {hasAnalysisRoute && (
                 <span className="text-[length:var(--fs-xs)] px-1.5 py-0.5 rounded-[var(--r-sm)] font-medium" style={{ background: 'color-mix(in srgb, var(--lime) 15%, transparent)', color: 'var(--lime)' }}>GPS</span>
               )}

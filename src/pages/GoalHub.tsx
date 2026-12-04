@@ -1,3 +1,6 @@
+import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
+import { EmbeddedBackButton } from "../embedded/EmbeddedBackButton";
+import { embeddedNavigationDepth } from "../embedded/navigationDepth";
 import PlanGoalLoadSummary from "../features/training/plan/PlanGoalLoadSummary";
 import { goalLoadScope } from "../features/training/plan/planScope";
 import { usePlanLoadComparison } from "../features/training/plan/usePlanLoadComparison";
@@ -12,7 +15,7 @@ import { GoalSourceNotice } from "../components/training/GoalInputNotice";
 import type { FitnessProjection } from "@shared/types/goal";
 import { notifyPlanGoalChanged } from "../embedded/planGoalChanges";
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { usePlanModel } from "../hooks/usePlanModel";
@@ -33,6 +36,10 @@ import { MobileGoalActions, MobileGoalCard, MobileGoalTypeRows } from "./GoalHub
 export default function GoalHub({ wizard }: { wizard: React.ReactNode }) {
   const { t, i18n } = useTranslation("training");
   const [params] = useSearchParams();
+  const { state } = useLocation();
+  const embedded = useEmbeddedMode();
+  const planReset = embedded && params.get("new") === "1" && (state?.embeddedCoachBack === "plan"
+    || params.get("returnTo")?.startsWith("/coach/plan?"));
   const model = usePlanModel(isSportUiEnabled(params.get("sport") ?? "bike") ? params.get("sport") : "bike");
   const { user, discipline } = model;
   // 이 종목 목표가 없으면 다른 종목의 진행 중 목표를 호환용으로 받아 온다(readPreferredActiveGoal).
@@ -91,6 +98,10 @@ export default function GoalHub({ wizard }: { wizard: React.ReactNode }) {
   const choose = (kind: "event" | "climb") => { if (goalReady) setChoice({ sport: discipline, kind }); };
   const selected = choice?.sport === discipline ? choice.kind : null;
   return <div className="site-shell">
+    {planReset && <EmbeddedBackButton onClick={() => {
+      if (state?.embeddedCoachBack === "plan" && embeddedNavigationDepth(window.history) > 0) navigate(-1);
+      else navigate(`/coach/plan?sport=${discipline}`, { replace: true });
+    }} />}
     <header className="coach-page-header" data-testid="K3-0"><Text as="h1" variant="pageTitle" data-testid="K3-0-1">{t("goalHub.title")}</Text><div data-testid="K3-0-2"><DisciplineTabs value={discipline} disabledKeys={["swim"]} /></div></header>
     {!user || user.isAnonymous ? <Card data-testid="K3-2-5"><Text>{t("goals.loginRequiredDescription")}</Text><CoachSignInButton /></Card> : <>
       {/* 캐시로 목표 카드를 먼저 그렸으면 위에 로딩 줄을 끼워 카드를 밀었다 당기지 않는다(진입 때 화면이 깜박였다). */}
