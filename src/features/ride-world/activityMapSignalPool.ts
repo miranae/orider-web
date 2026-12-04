@@ -67,26 +67,17 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
 
   function admission(ids: Set<string>) {
     let covered = 0;
-    let pending = false;
-    let explicitlyDenied = false;
     for (const id of ids) {
       const batch = Array.from(batches).find(item => item.ids.includes(id));
-      const denied = batch?.update.deniedIds?.has(id);
-      if (denied) explicitlyDenied = true;
-      if (!batch?.update.ready && !batch?.update.blockedAll) {
-        pending = true;
-        continue;
-      }
-      if (!denied && !batch.update.blockedAll) covered++;
+      if (!batch?.update.ready && !batch?.update.blockedAll) return "pending";
+      if (!batch.update.blockedAll && !batch.update.deniedIds?.has(id)) covered++;
     }
-    if (pending) return explicitlyDenied ? "pending-denial" : "pending";
     return covered === ids.size ? "allowed" : covered > 0 ? "partial" : "denied";
   }
 
   function notifyAdmission(listener: Listener, ids: Set<string>, reportFullCoverage: boolean, changed?: boolean) {
     const access = admission(ids);
-    if (access === "pending-denial" && reportFullCoverage) listener(false, false, true, changed, false);
-    if (access === "pending" || access === "pending-denial") return;
+    if (access === "pending") return;
     const admitted = access !== "denied";
     if (reportFullCoverage) listener(admitted, false, admitted ? undefined : true, changed, access === "allowed");
     else if (changed) listener(admitted, false, admitted ? undefined : true, true);
@@ -255,12 +246,7 @@ function createBatch(
             for (const id of deniedIds as string[]) denied.add(id);
             for (const id of allowedIds as string[]) denied.delete(id);
             ready.add(socket);
-            if (ready.size !== batches.length) {
-              if (deniedIds.length) {
-                notify({ ready: false, failed: false, deniedIds: new Set(denied), changedIds: deniedIds as string[] });
-              }
-              return;
-            }
+            if (ready.size !== batches.length) return;
             clearTimeout(baselineTimer);
             backoff = 500;
             // 붙은 뒤의 프레임은 바뀐 활동(없으면 뷰어 신호라 전체)과 새로 거부·허용된 활동의 리스너에만 알린다.
