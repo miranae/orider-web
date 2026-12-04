@@ -21,7 +21,8 @@ export function NotificationCommentTarget({ activityId: explicitActivityId, comm
   const { t } = useTranslation("common"); const uid = user && !user.isAnonymous ? user.uid : null;
   const [sessionEpoch, setSessionEpoch] = useState(0);
   const viewer = services.auth.currentUser;
-  const client = useMemo(() => createWebNotificationClient(services), [services, user, viewer, sessionEpoch]);
+  const signedInAt = viewer?.metadata?.lastSignInTime;
+  const client = useMemo(() => createWebNotificationClient(services), [services, user, viewer, signedInAt, sessionEpoch]);
   const key = JSON.stringify([activityId, commentId, uid]);
   const [state, setState] = useState<{ client: typeof client; key: string; comment?: ActivityFeedComment | null; failed?: boolean; denied?: boolean } | null>(null);
   const [visible, setVisible] = useState(document.visibilityState === "visible");
@@ -34,10 +35,10 @@ export function NotificationCommentTarget({ activityId: explicitActivityId, comm
   useEffect(() => {
     if (!validTarget || !activityId || !commentId || !uid || authLoading || !visible || (verified.current?.scope === readScope || deniedScope.current === readScope)) return;
     let active = true; setState(null);
-    void client.comment(activityId, commentId).then(result => { if (active && deniedScope.current !== readScope && document.visibilityState === "visible" && services.auth.currentUser === viewer) { verified.current = { scope: readScope, at: Date.now() }; setState({ client, key, comment: result.comment }); } })
-      .catch(error => { if (active && deniedScope.current !== readScope && services.auth.currentUser === viewer) setState({ client, key, failed: true, denied: ["functions/permission-denied", "functions/not-found"].includes(error?.code) }); });
+    void client.comment(activityId, commentId).then(result => { if (active && deniedScope.current !== readScope && document.visibilityState === "visible" && services.auth.currentUser === viewer && viewer?.metadata?.lastSignInTime === signedInAt) { verified.current = { scope: readScope, at: Date.now() }; setState({ client, key, comment: result.comment }); } })
+      .catch(error => { if (active && deniedScope.current !== readScope && services.auth.currentUser === viewer && viewer?.metadata?.lastSignInTime === signedInAt) setState({ client, key, failed: true, denied: ["functions/permission-denied", "functions/not-found"].includes(error?.code) }); });
     return () => { active = false; };
-  }, [activityId, commentId, uid, authLoading, client, key, readScope, visible, validTarget, services, viewer]);
+  }, [activityId, commentId, uid, authLoading, client, key, readScope, visible, validTarget, services, viewer, signedInAt]);
   // 다른 기기에서 바뀐 활동 공개 범위·접근 관계는 활동/뷰어 신호로만 알 수 있다. 숨김 중에 와도 본문을 비우고 복귀 때 다시 확인한다.
   useEffect(() => {
     if (!validTarget || !activityId || !uid) return;
@@ -49,8 +50,8 @@ export function NotificationCommentTarget({ activityId: explicitActivityId, comm
     }); } catch { /* 계정 전환 중: 인증 변경 처리가 비운다 */ }
   }, [validTarget, activityId, uid, services, viewer, refresh, readScope, client, key]);
   useEffect(() => onAuthStateChanged(services.auth, () => {
-    if (services.auth.currentUser !== viewer) { setState(null); setSessionEpoch(value => value + 1); }
-  }), [services, viewer]);
+    if (services.auth.currentUser !== viewer || viewer?.metadata?.lastSignInTime !== signedInAt) { setState(null); setSessionEpoch(value => value + 1); }
+  }), [services, viewer, signedInAt]);
   useEffect(() => {
     if (commentId === null) return;
     const focus = () => {
