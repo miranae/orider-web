@@ -4,7 +4,7 @@ import { mkdtempSync, existsSync, mkdirSync, writeFileSync, readFileSync, rmSync
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
-import { verifyBundledHosting } from "./verify-bundled-hosting.mjs";
+import { verifyBundledHosting, verifyPublishedBundledHosting } from "./verify-bundled-hosting.mjs";
 import { stageHtmlEntry } from "./lib/stage-artifact-manifest.mjs";
 import { snapshotStageHosting, rollbackStageHosting, verifyStagePublishPointer, assertSerializedStageHostingWrites } from "./bundled-stage-hosting-release.mjs";
 import { checkBundledStageBackend, prepareBundledStage, sealBundledStage, verifyBundledStage } from "./prepare-bundled-stage.mjs";
@@ -437,6 +437,26 @@ test("published entry requires matching JavaScript bytes and live REST/webhook a
       return fetcher(url, options);
     };
     assert.equal((await verifyBundledHosting({ ...production, fetcher: readProduction })).verified, true);
+    let elapsed = 0;
+    const staleShell = () => new Response('<script type="module" src="/assets/index-previous.js"></script>',
+      { headers: { "Content-Type": "text/html" } });
+    const pause = async ms => { elapsed += ms; };
+    assert.equal((await verifyPublishedBundledHosting({ ...production,
+      fetcher: (url, options) => url.endsWith("/ko/course/nonexistent") && elapsed < 30000
+        ? staleShell() : readProduction(url, options),
+    }, pause)).verified, true);
+    assert.ok(elapsed >= 30000);
+
+    elapsed = 0;
+    await assert.rejects(verifyPublishedBundledHosting({ ...production,
+      fetcher: (url, options) => url.endsWith("/ko/course/nonexistent") ? staleShell() : readProduction(url, options),
+    }, pause), /entry differs at https:\/\/orider\.co\.kr\/ko\/course\/nonexistent/u);
+    assert.equal(elapsed, 35000);
+
+    elapsed = 0;
+    await assert.rejects(verifyPublishedBundledHosting({ ...production, fetcher: staleShell }, pause),
+      /entry differs at https:\/\/orider\.co\.kr\/$/u);
+    assert.equal(elapsed, 10000);
     await assert.rejects(verifyBundledHosting({ ...production,
       fetcher: (url, options) => url.endsWith("/runtime-config.json") ? new Response("{}") : readProduction(url, options),
     }), /runtime differs at https:\/\/orider\.co\.kr\/runtime-config\.json/u);

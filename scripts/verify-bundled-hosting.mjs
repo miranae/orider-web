@@ -6,6 +6,12 @@ import { fileURLToPath } from "node:url";
 import { assertStageEntryArtifact, stageHtmlEntry } from "./lib/stage-artifact-manifest.mjs";
 import { verifyBundledHttpAliases } from "./lib/bundled-callable-probe.mjs";
 const ORIGINS = { development: "https://orider-dev.web.app", production: "https://orider.co.kr" };
+const PRERENDER_PATH = "/ko/course/nonexistent";
+const RETRY_INTERVAL_MS = 5000;
+// seoPrerender caches the Hosting shell for 30 seconds. Probe again after expiry.
+const PRERENDER_RETRY_WINDOW_MS = 35000;
+class PrerenderEntryMismatch extends Error {}
+
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 async function readPublishedText(url, fetcher, { contentType } = {}) {
   let response;
@@ -22,10 +28,13 @@ export async function verifyBundledHosting({ environment, directory = "dist", fe
   if (!Object.hasOwn(ORIGINS, environment)) throw new Error("approved Hosting environment required");
   const base = ORIGINS[environment], entry = assertStageEntryArtifact(directory, base), expected = readFileSync(resolve(directory, entry));
   if (environment === "production") {
-    for (const path of ["/", "/ko/course/nonexistent"]) {
+    for (const path of ["/", PRERENDER_PATH]) {
       const liveHtml = `${base}${path}`;
       const markup = await readPublishedText(liveHtml, fetcher, { contentType: "text/html" });
-      if (stageHtmlEntry(markup, liveHtml, base) !== entry) throw new Error(`bundled Hosting entry differs at ${liveHtml}`);
+      if (stageHtmlEntry(markup, liveHtml, base) !== entry) {
+        const Mismatch = path === PRERENDER_PATH ? PrerenderEntryMismatch : Error;
+        throw new Mismatch(`bundled Hosting entry differs at ${liveHtml}`);
+      }
     }
     const runtimeUrl = `${base}/runtime-config.json`;
     if (await readPublishedText(runtimeUrl, fetcher) !== readFileSync(resolve(directory, "runtime-config.json"), "utf8"))
@@ -46,9 +55,12 @@ export async function verifyPublishedBundledHosting(options, pause = ms => new P
   for (let attempt = 1; ; attempt++) {
     try { return await verifyBundledHosting(options); }
     catch (error) {
-      if (options.environment !== "production" || attempt >= 3) throw error;
+      const maxAttempts = error instanceof PrerenderEntryMismatch
+        ? 1 + PRERENDER_RETRY_WINDOW_MS / RETRY_INTERVAL_MS
+        : 3;
+      if (options.environment !== "production" || attempt >= maxAttempts) throw error;
       console.warn(`Production Hosting verification attempt ${attempt}: ${error.message}`);
-      await pause(5000);
+      await pause(RETRY_INTERVAL_MS);
     }
   }
 }
