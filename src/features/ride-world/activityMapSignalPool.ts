@@ -67,17 +67,25 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
 
   function admission(ids: Set<string>) {
     let covered = 0;
+    let pending = false;
+    let explicitlyDenied = false;
     for (const id of ids) {
       const batch = Array.from(batches).find(item => item.ids.includes(id));
-      if (!batch?.update.ready && !batch?.update.blockedAll) return "pending";
-      if (!batch.update.blockedAll && !batch.update.deniedIds?.has(id)) covered++;
+      if (!batch?.update.ready && !batch?.update.blockedAll) {
+        pending = true;
+        continue;
+      }
+      if (batch.update.deniedIds?.has(id)) explicitlyDenied = true;
+      else if (!batch.update.blockedAll) covered++;
     }
+    if (pending) return explicitlyDenied ? "pending-denial" : "pending";
     return covered === ids.size ? "allowed" : covered > 0 ? "partial" : "denied";
   }
 
   function notifyAdmission(listener: Listener, ids: Set<string>, reportFullCoverage: boolean, changed?: boolean) {
     const access = admission(ids);
-    if (access === "pending") return;
+    if (access === "pending-denial" && reportFullCoverage) listener(false, false, true, changed, false);
+    if (access === "pending" || access === "pending-denial") return;
     const admitted = access !== "denied";
     if (reportFullCoverage) listener(admitted, false, admitted ? undefined : true, changed, access === "allowed");
     else if (changed) listener(admitted, false, admitted ? undefined : true, true);

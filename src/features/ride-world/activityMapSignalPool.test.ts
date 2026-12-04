@@ -85,6 +85,35 @@ it("거부된 활동만 보는 리스너에는 준비를 알리지 않고, 허�
   }
 });
 
+it("reports an explicit peer denial while the anchor batch is still pending", async () => {
+  vi.useFakeTimers();
+  const sockets: FakeSocket[] = [];
+  class FakeSocket {
+    onmessage?: (event: { data: string }) => void;
+    constructor() { sockets.push(this); }
+    close() {}
+  }
+  vi.stubGlobal("WebSocket", FakeSocket);
+  try {
+    const services = { auth: { currentUser: null } } as unknown as FirebaseServices;
+    const endpoint = "ws://world.test/activity-map-signals";
+    const stopAnchor = subscribeActivityMapSignals(services, null, endpoint, ["anchor"], vi.fn());
+    await vi.advanceTimersByTimeAsync(30);
+    const coverage = vi.fn();
+    const stopCoverage = subscribeActivityMapSignals(services, null, endpoint, ["anchor", "peer"], coverage, true);
+    await vi.advanceTimersByTimeAsync(30);
+    expect(sockets).toHaveLength(2);
+    expect(coverage).not.toHaveBeenCalled();
+    sockets[1]!.onmessage?.({ data: JSON.stringify({ v: 1, type: "activity_map_signal", deniedActivityIds: ["peer"] }) });
+    expect(coverage).toHaveBeenCalledExactlyOnceWith(false, false, true, false, false);
+    stopCoverage();
+    stopAnchor();
+  } finally {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});
+
 it("거부 목록에 구독하지 않은 활동이 있으면 범위 오류로 다시 붙는다(g1-web#4249)", async () => {
   vi.useFakeTimers();
   const sockets: FakeSocket[] = [];
