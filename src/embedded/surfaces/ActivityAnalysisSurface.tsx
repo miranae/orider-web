@@ -184,7 +184,6 @@ function ActivityAnalysisContent({
   const errorCallback = useRef(onError); errorCallback.current = onError;
   const [timeoutAttempt, setTimeoutAttempt] = useState<string | null>(null);
   const attemptKey = `${activityId}:${retryKey}`;
-  const contentTimedOut = timeoutAttempt === attemptKey;
   const content = useRef<HTMLElement>(null);
   const attempt = useRef({ activityId, retryKey, startedAt: performance.now(), first: false, scrolled: false, touched: false });
   if (attempt.current.activityId !== activityId || attempt.current.retryKey !== retryKey) {
@@ -194,6 +193,9 @@ function ActivityAnalysisContent({
     && !model.activityProcessing && (hasStoredAnalysis || !!model.streams || model.overview.response?.status === "available");
   const awaitingContent = model.loadingActivity || model.activityProcessing || model.loadingStreams
     || model.showStreamSpinner || model.overview.loading || model.serverMetrics?.status === "loading";
+  // 늦은 응답이 도착하면(공통 로더가 오류·재시도를 지운다) 타임아웃을 풀어 내용이나 화면 내 재시도를 다시 보여 준다.
+  if (timeoutAttempt !== null && timeoutAttempt === attemptKey && (hasContent || !awaitingContent)) setTimeoutAttempt(null);
+  const contentTimedOut = timeoutAttempt === attemptKey && !hasContent && awaitingContent;
   useEffect(() => {
     if (requiresPublic || hasContent || contentTimedOut || !awaitingContent) return;
     const timer = window.setTimeout(() => {
