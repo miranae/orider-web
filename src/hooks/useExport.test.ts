@@ -51,6 +51,35 @@ async function runExport() {
   return { zip, progress: result.current.progress };
 }
 
+function readFitRecords(fit: Uint8Array) {
+  expect(new TextDecoder().decode(fit.subarray(8, 12))).toBe(".FIT");
+  const bytes = new DataView(fit.buffer, fit.byteOffset, fit.byteLength);
+  // Skip the initial file ID definition and data using their field sizes.
+  const fileIdStart = fit[0]!;
+  const fileIdFields = fit[fileIdStart + 5]!;
+  let recordDefinition = fileIdStart + 6 + fileIdFields * 3 + 1;
+  for (let field = 0; field < fileIdFields; field++) recordDefinition += fit[fileIdStart + 7 + field * 3]!;
+  expect(bytes.getUint16(recordDefinition + 3, true)).toBe(20);
+  const fieldCount = fit[recordDefinition + 5]!;
+  let offset = recordDefinition + 6 + fieldCount * 3;
+  const records: Map<number, number>[] = [];
+  // The next definition ends the sequence of uncompressed local record messages.
+  while (fit[offset++] === 0) {
+    const values = new Map<number, number>();
+    for (let field = 0; field < fieldCount; field++) {
+      const definition = recordDefinition + 6 + field * 3;
+      const number = fit[definition]!;
+      const size = fit[definition + 1]!;
+      if (size === 1) values.set(number, bytes.getUint8(offset));
+      if (size === 2) values.set(number, bytes.getUint16(offset, true));
+      if (size === 4) values.set(number, bytes.getUint32(offset, true));
+      offset += size;
+    }
+    records.push(values);
+  }
+  return records;
+}
+
 describe("filterExportableActivities", () => {
   it("drops partial activity docs without summary so one bad record cannot fail the export", () => {
     const activities = [
@@ -87,25 +116,39 @@ describe("useExport activity files", () => {
     const folder = "activities/2023-11-14_indoor";
     expect(zip.file(`${folder}/track.gpx`)).toBeNull();
     const fit = await zip.file(`${folder}/activity.fit`)!.async("uint8array");
-    expect(new TextDecoder().decode(fit.subarray(8, 12))).toBe(".FIT");
-    // The FIT file ID definition and message precede the first record definition.
-    const recordDefinition = fit[0]! + (6 + 5 * 3) + (1 + 1 + 2 + 2 + 4 + 4);
-    const fieldCount = fit[recordDefinition + 5]!;
-    const record = recordDefinition + 6 + fieldCount * 3;
-    const values = new Map<number, number>();
-    let offset = record + 1;
-    const bytes = new DataView(fit.buffer, fit.byteOffset, fit.byteLength);
-    for (let field = 0; field < fieldCount; field++) {
-      const [number, size] = fit.subarray(recordDefinition + 6 + field * 3, recordDefinition + 8 + field * 3);
-      if (size === 1) values.set(number!, bytes.getUint8(offset));
-      if (size === 2) values.set(number!, bytes.getUint16(offset, true));
-      offset += size!;
-    }
-    expect(values).toEqual(new Map([[3, 142], [4, 91], [7, 280]]));
+    const [record] = readFitRecords(fit);
+    expect([record?.get(3), record?.get(4), record?.get(7)]).toEqual([142, 91, 280]);
     expect(JSON.parse(await zip.file("metadata.json")!.async("string"))).toMatchObject({
       trackCount: 0, missingTrackCount: 1, fitCount: 1, missingStreamExportCount: 0,
     });
     expect(progress?.label).not.toContain("GPX");
+  });
+
+  it("exports native V1 measurements on their own clock and retains independently timed cadence", async () => {
+    const start = activity("mixed").startTime;
+    const sensorStreamsV1 = {
+      version: 1, timeUnit: "relative_seconds", resolutionSeconds: 1, timeOriginEpochMs: start + 1000,
+      time: [0, 1], heartrate: [null, 145], watts: [0, 275],
+    };
+    setCollectionDocs("activities", [activity("sensor-only"), activity("mixed")]);
+    setDocData("activity_streams/sensor-only", { userId: "test-uid", sensorStreamsV1 });
+    setDocData("activity_streams/mixed", {
+      userId: "test-uid", time: [start + 1000, start + 3000], cadence: [91, 93], sensorStreamsV1,
+    });
+
+    const { zip } = await runExport();
+    const startTimestamp = (start - Date.UTC(1989, 11, 31)) / 1000;
+    const sensorOnly = await zip.file("activities/2023-11-14_sensor-only/activity.fit")!.async("uint8array");
+    expect(readFitRecords(sensorOnly).map(record => [record.get(253), record.get(3), record.get(7)])).toEqual([
+      [startTimestamp + 1, 0xFF, 0],
+      [startTimestamp + 2, 145, 275],
+    ]);
+    const mixed = await zip.file("activities/2023-11-14_mixed/activity.fit")!.async("uint8array");
+    expect(readFitRecords(mixed).map(record => [record.get(253), record.get(3), record.get(4), record.get(7)])).toEqual([
+      [startTimestamp + 1, 0xFF, 91, 0],
+      [startTimestamp + 2, 145, 0xFF, 275],
+      [startTimestamp + 3, 0xFF, 93, 0xFFFF],
+    ]);
   });
 
   it("continues to load Strava GCS streams through the callable", async () => {

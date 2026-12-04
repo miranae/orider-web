@@ -14,7 +14,7 @@ import { firestore, functions } from "../services/firebase";
 import { debugLog, logClientError } from "../services/errorLogger";
 import { getActivityStreams } from "../services/personalDataApi";
 import { useAuth } from "../contexts/AuthContext";
-import { fitRecordCount, generateFit } from "../utils/exportFit";
+import { generateStreamFit } from "../utils/exportFit";
 import { makeRelSecAt } from "../utils/streamTime";
 import type { Activity, ActivityStreams, Comment, Kudos, FollowRelation } from "@shared/types";
 
@@ -459,11 +459,14 @@ export function useExport() {
         }
 
         let hasFit = false;
-        if (stream && fitRecordCount(stream) > 0) {
+        if (stream) {
           try {
-            folder.file("activity.fit", generateFit(a, stream));
-            fitCount++;
-            hasFit = true;
+            const fit = generateStreamFit(a, stream);
+            if (fit) {
+              folder.file("activity.fit", fit);
+              fitCount++;
+              hasFit = true;
+            }
           } catch (err) {
             logClientError("useExport.generateFit", err, { activityId: a.id });
           }
