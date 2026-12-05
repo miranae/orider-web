@@ -42,6 +42,21 @@ describe("주간 훈련 부하 근거", () => {
     expect(evidence.rows[7]?.input).toBeUndefined();
   });
 
+  it.each([
+    { loadSource: "trimp", basis: "heartRate", power: 0, heartRate: 40 },
+    { loadSource: "tss", basis: "power", power: 40, heartRate: 0 },
+  ])("서버 확정 $loadSource 부하를 활동 근거와 소계에 반영한다", ({ loadSource, basis, power, heartRate }) => {
+    const ride = activity("1", { ridingTimeMillis: 3600000, distance: 25000 }, {
+      source: "strava",
+      serverDerivedLoad: { schemaVersion: 1, userId: "u", inputBinding: "bound", streamTss: 40, loadSource },
+    });
+    const evidence = buildWeeklyLoadEvidence([ride], options);
+    expect(evidence).toMatchObject({ total: 40, storedTotal: 40, estimatedTotal: 0, estimated: false,
+      basisTotals: { power, heartRate, time: 0, unknown: 0 } });
+    expect(evidence.rows).toMatchObject([{ basis, source: "server", value: 40 }]);
+    expect(evidence.rows[0]?.input).toBeUndefined();
+  });
+
   it("반올림으로 0이 된 심박 추정과 저장값을 명시적 0으로 오분류하지 않는다", () => {
     const rows = [activity("1", { streamTrimpTss: 0.4 }), activity("2", { relativeEffort: 0.4 }),
       activity("3", { tss: 0.4 }), activity("4", { tss: 0, ridingTimeMillis: 0 })];
