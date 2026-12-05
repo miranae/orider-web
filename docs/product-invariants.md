@@ -10,17 +10,18 @@ This file lists product decisions that a single PR can silently break. The merge
 
 ## 개인정보·권한 (Privacy & authority)
 
-### P1. 활동 공개 범위가 분석 공개 범위도 정한다 **[검사]**
-활동을 볼 수 있는 사람은 `visibility`로 정하며, 활동을 볼 수 있는 사람에게는 그 활동의 분석 전체를 함께 공개합니다 — 심박·파워·훈련 지표(TSS·IF)·케이던스·칼로리와 분석에 쓰인 개인 기준값(FTP·최대 심박 설정·LTHR), 이를 포함한 생성 문장·저장 분석 이력까지입니다. 항목별 공개 데이터 설정은 두지 않습니다 — 정책 수정으로 활동 공개 범위를 분석까지 확대했습니다(2026-11-23 사용자 결정, miranae/orider-web#1821·miranae/orider-g1-web#3967. 이전 결정 2026-11-13 miranae/orider-g1-app#3348 을 대체).
+### P1. 활동 공개 범위가 활동 세부내용 전체의 공개 범위를 정한다 **[검사]**
+활동을 볼 수 있는 사람은 `visibility`로 정하며, 공개 범위상 접근이 허용된 클라이언트에게는 그 활동의 세부내용 전체를 공개합니다 — 경로·위치·지도·시작·끝 지점, 사진·메모, 그리고 분석 전체(심박·파워·훈련 지표(TSS·IF)·케이던스·칼로리와 분석에 쓰인 개인 기준값(FTP·최대 심박 설정·LTHR), 이를 포함한 생성 문장·저장 분석 이력)까지입니다. 항목별로 세분화한 공개 설정은 두지 않습니다(2026-12-04 사용자 확정 — 2026-11-23 분석 확대 결정(miranae/orider-g1-web#3967·miranae/orider-web#1821)을 활동 세부내용 전체로 넓힘. 그 이전 결정 2026-11-13 miranae/orider-g1-app#3348 을 대체).
 
 - 「분석 전체」에는 개인 기준값(FTP·최대 심박 설정·LTHR·역치 페이스)과 그것으로 계산한 값이 모두 포함됩니다 — FTP 대비 값(IF·존·파워 커브의 FTP 비율), 체중으로 나눈 값(W/kg, `contextSnapshot.weightKg`), 존 경계, 페달링·최고 노력·W'·부하까지입니다(2026-11-24 사용자 결정). 클라이언트는 받은 분석 필드를 소유자 여부로 다시 거르지 않습니다. 소유자 전용 동작(수정·공개 범위·사진·내보내기·삭제·업로드·재분석·FTP 결정·AI 분석 생성 등), 소유자가 자기 공유 이미지에 고르는 공유 카드 개인정보 선택, 센서 품질 억제는 그대로 둡니다.
-- 분석이나 기준값을 숨기고 싶은 사용자는 활동 공개 범위를 좁힙니다(비공개·친구 공개).
-- 서버는 비소유자 상세·스트림·피드·탐색·개요·분석 이력 응답을 활동 접근 권한으로만 거릅니다. 접근이 허용된 뷰어(공개 활동이면 비로그인 포함)에게는 분석 전체를 반환합니다. 소유자 본인 응답과 저장된 분석 원본·이력은 유지합니다. GPS 원좌표와 개인정보 처리 지도 경로선의 기존 경계는 유지합니다.
+- 세부내용 일부(경로·위치·분석·기준값 등)를 숨기고 싶은 사용자는 활동 공개 범위를 좁힙니다(비공개·친구 공개).
+- 지도 보호(`activityMapPrivacyV1`, 시작·끝 근처 경로 숨김)와 주소 보호도 항목별 설정이므로 폐지합니다(2026-12-04 사용자 결정). 새 코드에서 읽거나 쓰지 않으며, 남은 화면·필드·처리는 제거 대상입니다.
+- 서버는 비소유자 상세·스트림·피드·탐색·개요·분석 이력 응답을 활동 접근 권한으로만 거릅니다. 접근이 허용된 뷰어(공개 활동이면 비로그인 포함)에게는 분석 전체를 반환합니다. 소유자 본인 응답과 저장된 분석 원본·이력은 유지합니다. 경로·위치도 접근이 허용된 뷰어에게는 숨김 처리 없이 반환합니다.
 - 웹·iOS·Android는 같은 규칙을 따릅니다. 남은 항목별 공개 설정 화면은 제거 대상입니다.
 - 폐지한 `hideHr`·`hidePower` 필드는 다시 읽거나 쓰지 않습니다.
-- **웹 홈 피드의 지도 미리보기**는 현재 뷰어의 피드 조회 시점에 서버가 승인한 응답을 같은 로그인 세션에서 사용합니다(2026-12-02 사용자 결정). **피드에 보이는 활동이면 지도도 볼 수 있으므로**, 피드 카드는 지도를 그리기 위해 접근 권한을 다시 확인하지 않습니다(2026-12-04 사용자 결정, miranae/orider-web#2106). 저장된 썸네일이 있으면 그대로, 없으면 피드가 준 경로를 지도 타일 위에 그리고, 피드가 준 리비전이 있으면 기존 썸네일 발행 경로로 생성합니다. 피드가 갱신될 때 다음 값을 반영하며, 갱신 전까지 이전 응답(공개 범위 변경 전 경로 포함)이 보일 수 있습니다 — 이는 허용된 지연입니다. 시작·끝 숨김이 켜진 활동, 피드 승인과 현재 세션이 다른 카드, 홈 피드 이외 화면은 기존 지도 검증 경로를 유지합니다. 원본 GPS 경계는 유지합니다.
+- **웹 홈 피드의 지도 미리보기**는 현재 뷰어의 피드 조회 시점에 서버가 승인한 응답을 같은 로그인 세션에서 사용합니다(2026-12-02 사용자 결정). **피드에 보이는 활동이면 지도도 볼 수 있으므로**, 피드 카드는 지도를 그리기 위해 접근 권한을 다시 확인하지 않습니다(2026-12-04 사용자 결정, miranae/orider-web#2106). 저장된 썸네일이 있으면 그대로, 없으면 피드가 준 경로를 지도 타일 위에 그리고, 피드가 준 리비전이 있으면 기존 썸네일 발행 경로로 생성합니다. 피드가 갱신될 때 다음 값을 반영하며, 갱신 전까지 이전 응답(공개 범위 변경 전 경로 포함)이 보일 수 있습니다 — 이는 허용된 지연입니다. 피드 승인과 현재 세션이 다른 카드, 홈 피드 이외 화면은 기존 지도 검증 경로를 유지합니다. 원본 GPS 경계는 유지합니다.
 
-*Visibility selects the audience, and anyone allowed to see an activity also sees its full analysis, including personal thresholds and every value derived from them — FTP-relative values, weight-derived values (W/kg, `contextSnapshot.weightKg`), zone boundaries, pedaling, peak efforts, W' and load (policy change 2026-11-23, extended 2026-11-24); there are no per-field public-data settings and clients do not re-filter analysis fields by ownership. Owner-only actions, the owner's share-card privacy choices, owner responses, saved originals and GPS/route privacy boundaries remain intact.*
+*Visibility selects the audience, and anyone allowed to see an activity also sees its full analysis, including personal thresholds and every value derived from them — FTP-relative values, weight-derived values (W/kg, `contextSnapshot.weightKg`), zone boundaries, pedaling, peak efforts, W' and load (policy change 2026-11-23, extended 2026-11-24); there are no per-field public-data settings and clients do not re-filter analysis fields by ownership. Owner-only actions, the owner's share-card privacy choices, owner responses and saved originals remain intact. Since 2026-12-04 the same rule covers every activity detail — route, location, map, photos, notes — and map privacy (start/end hiding) is removed; narrow the visibility to hide anything.*
 
 전체 누적 요약은 별도 공개 계약입니다(2026-11-18 사용자 확정, miranae/orider-web#1725). 비로그인·타인·친구·본인에게 비공개 활동까지 포함한 전체 활동 수·누적 거리·누적 운동시간·누적 상승고도를 동일하게 제공합니다. 이 네 항목과 준비 상태·버전·항목별 결측 정보만 공개하며, 활동이 한 건뿐인 경우에도 같은 정책을 적용합니다. 활동 목록·개별 상세·시간·위치·경로·사진·메모·민감 지표의 기존 권한은 유지합니다. 계정 삭제·차단 제한을 우회하지 않습니다. 상세 공개 범위를 누적 요약의 집계 조건으로 사용하거나 활동 공개 설정을 바꾸도록 요구하지 않습니다.
 
@@ -79,9 +80,15 @@ AI 분석 등 저장된 분석 결과는 데이터나 분석기 판이 바뀌어
 
 ## 구조 (Architecture)
 
-### P10. 활동 지도 썸네일은 브라우저가 캡처한다 **[검사]**
-활동 지도 썸네일은 브라우저가 지도를 그려 캡처하고 서버가 정본으로 저장합니다. 지도 이미지 API(Static API)로 썸네일을 만드는 방식은 2026-05 폐기했고 다시 도입하지 않습니다. 정본 교체(다시 만들기)는 활동 주인만 합니다.
-*Activity map thumbnails are captured in the browser; static map image APIs are not used.*
+### P10. 활동 지도 썸네일은 처음 쓰는 한 곳에서 웹 렌더러로 한 번 만든다 **[검사]**
+활동 지도 썸네일은 그 활동의 썸네일을 처음 쓰게 되는 클라이언트 한 곳에서 한 번 만들고, 서버가 정본으로 저장합니다. 이후 모든 클라이언트(웹·iOS·Android)는 그 정본을 씁니다(2026-12-04 사용자 확정).
+
+- 렌더러는 웹 하나입니다. 웹은 직접, 앱(iOS·Android)은 숨긴 웹뷰로 웹 썸네일 화면을 열어 만듭니다. 앱 네이티브 지도(MapKit 등)로 만든 이미지는 정본으로 올리지 않습니다.
+- 썸네일에는 지도 + 경로 + 마커(시작·끝 지점, 구간 메달, 사진 위치)를 넣습니다.
+- 서버가 미리 렌더하지 않습니다(헤드리스 브라우저 포함). 지도 이미지 API(Static API)로 만드는 방식은 2026-05 폐기했고 다시 도입하지 않습니다.
+- 정본 교체(다시 만들기)는 활동 주인만 합니다.
+
+*Activity map thumbnails are rendered once, by the web renderer, at the first client that uses them (apps use a hidden web view); they show map + route + markers (start/end, segment medals, photo locations). No server pre-rendering and no static map image APIs.*
 
 ### P11. 변경은 신호로 알리고, 값은 기존 조회로 다시 받는다
 다른 화면·사용자의 변경은 신호(시퀀스 번호 등)로 알리고, 값은 기존 조회로 다시 읽습니다. 모든 경우를 이벤트 내용으로 덮어쓰거나 주기적 폴링으로 대신하지 않습니다.

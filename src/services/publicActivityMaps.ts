@@ -3,7 +3,7 @@ import { withActivityMapDeadline } from "./activityMapDeadline";
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from "firebase/functions";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { isFunctionsGatewayRuntime, getRuntimeConfig, isEmulatorRuntime } from "./runtimeConfig";
-export interface PublicActivityMap { activityId: string; revision: string; mapPreview: { encodedPolyline: string | null; encodedPolylineParts?: string[]; imageUrl: string | null; squareImageUrl?: string | null }; privacyEnabled?: boolean; contentRevision?: number | null; contentSelectedRevision?: number | null }
+export interface PublicActivityMap { activityId: string; revision: string; mapPreview: { encodedPolyline: string | null; encodedPolylineParts?: string[]; imageUrl: string | null; squareImageUrl?: string | null }; contentRevision?: number | null; contentSelectedRevision?: number | null }
 /** 분리된 공개 지도는 총 200점 이하의 정규 인코딩만 소비한다. */
 export function decodePublicMapPolylineParts(value: unknown): [number, number][][] | null {
   if (!Array.isArray(value) || value.length < 1 || value.length > 100 || value.some(part =>
@@ -14,6 +14,14 @@ export function decodePublicMapPolylineParts(value: unknown): [number, number][]
     !Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lon) || Math.abs(lon) > 180) || encodePolyline(part) !== parts[index]) ||
     points.reduce((sum, part) => sum + part.length, 0) > 200) return null;
   return points;
+}
+function multipartImageUrl(value: unknown, marker: "parts" | "sq-parts"): string | null {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    const suffix = new RegExp(`\\.route-v2-${marker}-[0-9a-f]{16}\\.webp$`);
+    return url.hostname === "firebasestorage.googleapis.com" && suffix.test(url.pathname) ? value : null;
+  } catch { return null; }
 }
 type Pending = { resolve: (value: PublicActivityMap | null) => void; reject: (reason: unknown) => void };
 type QueuedMap = Pending & { consumers: Set<AbortSignal | undefined>; lifetime: AbortController };
@@ -81,16 +89,18 @@ export function loadPublicActivityMap(services: FirebaseServices, activityId: st
         });
         if (!data || !Array.isArray(data.items) || data.items.length !== ids.length || new Set(data.items.map(item => item.activityId)).size !== ids.length || data.items.some(item => !ids.includes(item.activityId))) throw Error("invalid_public_maps");
         for (const item of data.items) {
-          if (!("unavailable" in item) && (typeof item.revision !== "string" || !item.revision || typeof item.privacyEnabled !== "boolean" || !item.mapPreview || ![item.mapPreview.encodedPolyline, item.mapPreview.imageUrl].every(value => value === null || typeof value === "string"))) throw Error("invalid_public_maps");
+          if (!("unavailable" in item) && (typeof item.revision !== "string" || !item.revision || !item.mapPreview || ![item.mapPreview.encodedPolyline, item.mapPreview.imageUrl].every(value => value === null || typeof value === "string"))) throw Error("invalid_public_maps");
           if (!("unavailable" in item) && item.mapPreview.imageUrl) {
             const url = new URL(item.mapPreview.imageUrl);
             if (url.protocol !== "https:" || url.username || url.password) throw Error("invalid_public_maps");
           }
           if (!("unavailable" in item) && item.mapPreview.encodedPolylineParts !== undefined) {
             const parts = item.mapPreview.encodedPolylineParts;
-            if (item.privacyEnabled !== false || item.mapPreview.encodedPolyline !== null || !decodePublicMapPolylineParts(parts)) throw Error("invalid_public_maps");
-            // 분리된 경로에 예전 연결 선이 그려진 정적 이미지를 섞지 않는다.
-            item.mapPreview = { ...item.mapPreview, imageUrl: null, squareImageUrl: null };
+            if (item.mapPreview.encodedPolyline !== null || !decodePublicMapPolylineParts(parts)) throw Error("invalid_public_maps");
+            // 조각 모양의 정본만 전달한다. 렌더러가 소유자, 버킷, 리비전과 경로 해시를 확인한다.
+            item.mapPreview = { ...item.mapPreview,
+              imageUrl: multipartImageUrl(item.mapPreview.imageUrl, "parts"),
+              squareImageUrl: multipartImageUrl(item.mapPreview.squareImageUrl, "sq-parts") };
           }
           // 정사각 정본(squareImageUrl)은 부가 필드다. 구버전 서버엔 없고, 형식이 이상하면 이 값만 버린다 —
           // 부가 필드 하나 때문에 같은 배치의 기존 지도까지 실패시키지 않는다(카드는 실시간 지도로 대체된다).
@@ -112,7 +122,13 @@ export function loadPublicActivityMap(services: FirebaseServices, activityId: st
         for (const [id, pending] of batch) {
           if (!pending.consumers.size) continue;
           const item = data.items.find(item => item.activityId === id)!;
-          pending.resolve("unavailable" in item ? null : item);
+          pending.resolve("unavailable" in item ? null : {
+            activityId: item.activityId,
+            revision: item.revision,
+            mapPreview: item.mapPreview,
+            contentRevision: item.contentRevision,
+            contentSelectedRevision: item.contentSelectedRevision,
+          });
         }
       } catch (error) {
         const failure = error as { code?: string; details?: { retryAfterSeconds?: unknown } } | null;

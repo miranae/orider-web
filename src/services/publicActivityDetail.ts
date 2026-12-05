@@ -9,6 +9,7 @@ import { isFunctionsGatewayRuntime, getRuntimeConfig, isEmulatorRuntime } from "
 import { readSegmentMapReferences } from "../features/activity/detail/segmentMedals";
 import { loadSegmentMapPlacements } from "../features/activity/detail/segmentMapPlacements";
 import { callApprovedActivityRead } from "../embedded/callApprovedActivityRead";
+import { isRoutePosition } from "../utils/routeGeometry";
 
 /** Activity ACL-authorized detail; never fall back to direct private document reads. */
 export interface PublicActivityDetail {
@@ -24,7 +25,7 @@ export interface PublicActivityDetail {
   nativeMemoRevision?: string | null;
   nativeCoverPhotoId?: string | null;
   nativeCoverRevision?: string;
-  mapPreview?: { imageUrl: string | null; encodedPolyline: string | null; encodedPolylineParts?: string[] };
+  mapPreview?: { imageUrl: string | null; squareImageUrl?: string | null; encodedPolyline: string | null; encodedPolylineParts?: string[] };
   uploadedPhotosTruncated?: boolean;
   content: Pick<ActivityFeedContent, "status" | "activityId" | "comments"> & Partial<ActivityFeedContent>;
 }
@@ -81,6 +82,29 @@ export function createPublicActivityClient(services: FirebaseServices, options: 
     })]); }
     finally { clearTimeout(timer); if (onAbort) options.signal?.removeEventListener("abort", onAbort); }
   }
+  async function loadMapMarkers(activityId: string, retryPending: boolean) {
+    const read = async () => {
+      const result = await call<{ activityId: string; state: string; mapMedals?: unknown; photoLocations?: unknown }>(
+        "getActivityPublicStreams", { activityId, mapMedalsOnly: true },
+      );
+      if (result.activityId !== activityId || !["available", "unavailable", "pending"].includes(result.state)
+        || !Array.isArray(result.mapMedals)) throw new Error("map-thumbnail/medals-unavailable");
+      return result;
+    };
+    let result = await read();
+    if (retryPending && result.state === "pending") {
+      // Check once more before deferring the first thumbnail until a later view.
+      await new Promise(resolve => setTimeout(resolve, 750));
+      result = await read();
+    }
+    if (result.state === "pending") throw new Error("map-thumbnail/medals-unavailable");
+    const photoPositions = Array.isArray(result.photoLocations)
+      ? result.photoLocations.map((photo: { location?: unknown } | null) => photo?.location).filter(isRoutePosition)
+      : [];
+    const medals = await loadSegmentMapPlacements(readSegmentMapReferences(result.mapMedals), services, assertAccount);
+    return { medals, photoPositions };
+  }
+
   return {
     async load(activityId: string) {
       const data = await call<PublicActivityDetail>("getActivityPublicDetail", { activityId });
@@ -101,12 +125,8 @@ export function createPublicActivityClient(services: FirebaseServices, options: 
         ...streams, runningBestEffortsFacts: validatedRunEffortFacts(result.runningBestEffortsFacts, result.streamInputRevision) ?? undefined,
       }, result.cadenceUnit) };
     },
-    async mapMedals(activityId: string) {
-      const result = await call<{ activityId: string; state: string; mapMedals?: unknown }>("getActivityPublicStreams", { activityId, mapMedalsOnly: true });
-      if (result.activityId !== activityId || !["available", "unavailable"].includes(result.state)
-        || !Array.isArray(result.mapMedals)) throw new Error("map-thumbnail/medals-unavailable");
-      return loadSegmentMapPlacements(readSegmentMapReferences(result.mapMedals), services, assertAccount);
-    },
+    mapMarkers: (activityId: string) => loadMapMarkers(activityId, true),
+    mapMedals: async (activityId: string) => (await loadMapMarkers(activityId, false)).medals,
     setNativeMemo: (activityId: string, memo: string, expectedMemoRevision: string) => call<{ status: "updated" | "unchanged"; memoRevision: string }>("setActivityNativeMemo", { activityId, memo, expectedMemoRevision }),
     photos: (activityId: string) => call<{ photos: NonNullable<PublicActivityDetail["content"]["photos"]>; truncated: boolean }>("getActivityPublicPhotos", { activityId }),
     comments: (activityId: string, cursor: string | null = null) => call<PublicCommentsPage>("getActivityPublicComments", { activityId, ...(cursor ? { cursor } : {}) }),

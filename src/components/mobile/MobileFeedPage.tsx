@@ -112,24 +112,24 @@ export function MobileRouteThumbnail({ activity, priority = false, content }: { 
   const { t } = useTranslation("activity");
   const [expandedOutlet, setExpandedOutlet] = useState<HTMLDivElement | null>(null);
   const [expandedVideoId, setExpandedVideoId] = useState<string | null>(null);
-  const { feedMapPreviewApproval, squareMapImageUrl, mapPrivacyEnabled } = activity as DiscoveryActivity;
-  // 분리 원본은 상세에서만 조회한다. 배치 목록에 안전한 선이 없으면 지도 조회를 추가하지 않는다.
-  const hasMap = !!activity.thumbnailTrack;
+  const { feedMapPreviewApproval, squareMapImageUrl, encodedPolylineParts } = activity as DiscoveryActivity;
+  const hasMap = !!(activity.thumbnailTrack || encodedPolylineParts?.length || activity.mapImageUrl || squareMapImageUrl);
   const photos = (content?.photos ?? []).slice(0, hasMap ? 5 : 4);
   const photoCount = Math.max(photos.length, content?.totalPhotoCount ?? activity.photoCount);
   const squareMap = hasMap && (photos.length === 1 || photos.length === 4);
   if (!hasMap && photoCount === 0) return null;
   const map = hasMap && <div className="mobile-feed-map">
-    <ActivityRouteThumbnail activityId={activity.id} segmentEffortCount={activity.segmentEffortCount} userId={activity.userId} polyline={activity.thumbnailTrack}
+    <ActivityRouteThumbnail activityId={activity.id} segmentEffortCount={activity.segmentEffortCount} userId={activity.userId} polyline={activity.thumbnailTrack} encodedPolylineParts={encodedPolylineParts}
+      photoCount={photoCount}
       mapImageUrl={activity.mapImageUrl} squareImageUrl={squareMapImageUrl} visibility={activity.visibility} contentRevision={activity.contentRevision}
       contentSelectedRevision={activity.contentSelectedRevision} priority={priority} layout="mobile" mobileFullBleed={false}
-      shape={squareMap ? "square" : "wide"} mapPrivacyEnabled={mapPrivacyEnabled === true || Object.prototype.hasOwnProperty.call(activity, "activityMapPrivacyV1")}
+      shape={squareMap ? "square" : "wide"} publishBothShapes
       feedPreviewApproval={feedMapPreviewApproval} />
   </div>;
   const photoTiles = photos.map((photo, index) => photo.kind === "video" && photo.videoUrl
     ? <ActivityFeedVideo key={photo.id} media={photo} expanded={expandedVideoId === photo.id} expandedOutlet={expandedOutlet} onExpansionChange={setExpandedVideoId} remainingCount={index === photos.length - 1 ? photoCount - photos.length : 0} />
     : <Link key={photo.id} to={`/activity/${activity.id}?tab=overview`} className="mobile-feed-photo" aria-label={content?.totalPhotoCountExact === false ? t("publicDetail.openPhotoPreview", { index: index + 1 }) : t("card.openPhoto", { index: index + 1, count: photoCount })}>
-    {photo.nativePhoto ? <NativeActivityPhotoImage nativePhoto={photo.nativePhoto} alt={photo.caption ?? ""} loading="lazy" /> : <img src={photo.url} alt={photo.caption ?? ""} loading="lazy" />}
+    {photo.nativePhoto ? <NativeActivityPhotoImage nativePhoto={photo.nativePhoto} alt={photo.caption ?? ""} loading="lazy" retainOnScroll /> : <img src={photo.url} alt={photo.caption ?? ""} loading="lazy" />}
     {index === photos.length - 1 && photoCount > photos.length && <span className="mobile-feed-photo-remaining">{content?.totalPhotoCountExact === false ? t("publicDetail.morePhotos") : `+${photoCount - photos.length}`}</span>}
   </Link>);
   return <div className={`mobile-feed-route${!hasMap ? " mobile-feed-route--photos-only" : ""}`}>
