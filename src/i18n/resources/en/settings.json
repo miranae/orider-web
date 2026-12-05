@@ -138,7 +138,7 @@
     "saving": "Saving…",
     "saved": "Personal info saved",
     "saveFailed": "Save failed",
-    "weightRange": "Weight must be between 20 and 300 kg",
+    "weightRange": "Weight must be between {{min}} and {{max}} kg",
     "heightRange": "Height must be between 100 and 250 cm",
     "phoneRequired": "Both name and phone are required to use an emergency contact"
   },

@@ -54,7 +54,7 @@ describe("cycling calorie profile inputs", () => {
     fireEvent.change(gender, { target: { value: "female" } });
     fireEvent.change(screen.getByLabelText("training.fieldWeight"), { target: { value: "68" } });
     fireEvent.click(screen.getByRole("button", { name: "training.btnSave" }));
-    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("training.saved"));
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("personal.saved"));
     expect(mocks.metricCommand).toHaveBeenLastCalledWith({
       mutationId: expect.any(String), patch: { weightKg: 68, birthYear: utcYear - 120, gender: "female" },
       expectedRevisions: { weightKg: null, birthYear: null, gender: null },
@@ -306,6 +306,23 @@ describe("compact body reference beside FTP settings", () => {
 });
 
 
+it.each([["24", "25"], ["251", "250"]])("rejects %s kg and saves at the %s kg boundary", async (invalid, boundary) => {
+  render(<ProfileBodyEditor />);
+  const weight = screen.getByRole("textbox", { name: "training.fieldWeight" });
+  const save = screen.getByRole("button", { name: "training.btnSave" });
+  await waitFor(() => expect(save).toBeEnabled());
+  fireEvent.change(weight, { target: { value: invalid } });
+  fireEvent.click(save);
+  expect(mocks.toast).toHaveBeenCalledWith("personal.weightRange");
+  expect(mocks.metricCommand).not.toHaveBeenCalled();
+
+  fireEvent.change(weight, { target: { value: boundary } });
+  fireEvent.click(save);
+  await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("personal.saved"));
+  expect(mocks.metricCommand).toHaveBeenCalledOnce();
+  expect(mocks.metricCommand).toHaveBeenCalledWith(expect.objectContaining({ patch: { weightKg: Number(boundary) } }));
+});
+
 it("profile body editing saves only body fields and preserves revision after partial height failure", async () => {
   mocks.getDoc.mockResolvedValue({ data: () => ({ weightKg: 68, heightCm: 172, weightRevision: "r0" }) });
   render(<ProfileBodyEditor />);
@@ -318,7 +335,7 @@ it("profile body editing saves only body fields and preserves revision after par
   expect(mocks.metricCommand).toHaveBeenCalledWith({ mutationId: expect.any(String), patch: { weightKg: 69 }, expectedRevisions: { weightKg: "r0" } });
   expect(mocks.persist).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "training.btnSave" }));
-  await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("training.saved"));
+  await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("personal.saved"));
   expect(mocks.metricCommand).toHaveBeenCalledTimes(1);
   expect(mocks.updateDoc).toHaveBeenLastCalledWith("users/u1", { heightCm: 173 });
 });
@@ -373,7 +390,7 @@ it("reports a device sync partial failure after body profile commit", async () =
   await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("training.syncPartialFail", "error", { resolve: { to: "/settings/device" } }));
   expect(mocks.metricCommand).toHaveBeenCalledTimes(1);
   expect(mocks.syncDevices).toHaveBeenCalledWith("u1", { weightKg: 72 });
-  expect(mocks.toast).not.toHaveBeenCalledWith("training.saved");
+  expect(mocks.toast).not.toHaveBeenCalledWith("personal.saved");
 });
 
 it("declining multi-bike weight sync preserves bikes after profile and device updates", async () => {
@@ -383,7 +400,7 @@ it("declining multi-bike weight sync preserves bikes after profile and device up
   await waitFor(() => expect(screen.getByLabelText("training.fieldWeight")).toHaveValue("70"));
   fireEvent.change(screen.getByLabelText("training.fieldWeight"), { target: { value: "72" } });
   fireEvent.click(screen.getByRole("button", { name: "training.btnSave" }));
-  await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("training.saved"));
+  await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("personal.saved"));
   expect(mocks.confirm).toHaveBeenCalledWith("training.syncBikeConfirm");
   expect(mocks.syncDevices).toHaveBeenCalledWith("u1", { weightKg: 72 });
   expect(mocks.syncBikes).not.toHaveBeenCalled();

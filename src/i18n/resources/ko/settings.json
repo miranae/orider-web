@@ -138,7 +138,7 @@
     "saving": "저장 중...",
     "saved": "신체 정보가 저장되었습니다",
     "saveFailed": "저장 실패",
-    "weightRange": "몸무게는 20~300kg 범위여야 합니다",
+    "weightRange": "몸무게는 {{min}}~{{max}}kg 범위여야 합니다",
     "heightRange": "키는 100~250cm 범위여야 합니다",
     "phoneRequired": "비상연락처를 사용하려면 이름과 전화번호가 모두 필요합니다"
   },

@@ -130,7 +130,7 @@
     "saving": "保存中…",
     "saved": "身体情報を保存しました",
     "saveFailed": "保存に失敗しました",
-    "weightRange": "体重は20〜300kgの範囲で入力してください",
+    "weightRange": "体重は{{min}}〜{{max}}kgの範囲で入力してください",
     "heightRange": "身長は100〜250cmの範囲で入力してください",
     "phoneRequired": "緊急連絡先を使用するには、名前と電話番号の両方が必要です"
   },
