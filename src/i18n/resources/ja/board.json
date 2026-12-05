@@ -85,6 +85,7 @@
   "label.noResultsArchive": "この時期の思い出はまだありません",
   "label.firstAuthor": "最初の投稿者になりましょう。",
   "label.selectionReason": "選択理由",
+  "label.reloadLinkedActivity": "連携されたアクティビティのアクセス権限を再確認",
   "label.linkedActivity": "連携されたライドアクティビティ",
   "label.commentReaction": "コメントのリアクション",
   "label.source": "出典:",

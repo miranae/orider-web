@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import test from 'node:test';
@@ -44,26 +44,31 @@ function runGate({ feature = false, fail = '' } = {}) {
   try {
     const bin = join(dir, 'node_modules', '.bin');
     mkdirSync(bin, { recursive: true });
-    const eventsFile = join(dir, 'events.jsonl');
+    const eventsFile = join(dir, 'events');
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ ...pkg, private: true }));
-    const stub = `#!${process.execPath}
-const fs = require('node:fs');
-const { spawnSync } = require('node:child_process');
-const name = require('node:path').basename(process.argv[1]);
-const args = process.argv.slice(2);
-// npm itself still runs normally; only the leaf tools are recorded/stubbed.
-if (name === 'node' && !args.includes('--test') && !args.some(arg => arg === 'scripts/check-canonical-contract.mjs' || arg === 'scripts/check-product-invariants.mjs' || arg === 'scripts/embed-reachable-files.mjs')) {
-  const result = spawnSync(process.execPath, args, { stdio: 'inherit', env: process.env });
-  process.exit(result.status ?? 1);
-}
-fs.appendFileSync(process.env.EVENTS_FILE, JSON.stringify({ name, args, nodeOptions: process.env.NODE_OPTIONS ?? '' }) + '\\n');
-const step = name === 'node' ? args.at(-1) : name;
-process.exit(process.env.FAIL_STEP === step ? 23 : 0);
+    // Keep real npm invocation and record stubbed leaf calls without a Node startup for each call.
+    const stub = `#!/bin/sh
+name=\${0##*/}
+step=$name
+if [ "$name" = node ]; then
+  record=false
+  for arg do
+    step=$arg
+    case "$arg" in
+      --test|scripts/check-canonical-contract.mjs|scripts/check-product-invariants.mjs|scripts/embed-reachable-files.mjs) record=true ;;
+    esac
+  done
+  if [ "$record" = false ]; then
+    exec "$ORIDER_TEST_REAL_NODE" "$@"
+  fi
+fi
+printf '%s\\0' "$name" "\${NODE_OPTIONS-}" "$#" "$@" >> "$EVENTS_FILE"
+if [ "$FAIL_STEP" = "$step" ]; then
+  exit 23
+fi
 `;
     for (const name of ['node', 'vitest', 'npx', 'eslint']) {
-      const path = join(bin, name);
-      writeFileSync(path, stub);
-      chmodSync(path, 0o755);
+      writeFileSync(join(bin, name), stub, { mode: 0o755 });
     }
     const body = feature ? `set -euo pipefail
 GATE_TIER=feature
@@ -75,10 +80,17 @@ run_gate_vitest() { local script="$1"; shift; npm run "$script" -- "$@"; }
 ${featureGate}` : 'set -euo pipefail\nnpm test';
     const result = spawnSync('bash', ['-c', body], {
       cwd: dir, encoding: 'utf8', timeout: 60_000,
-      env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, EVENTS_FILE: eventsFile, FAIL_STEP: fail },
+      env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, EVENTS_FILE: eventsFile, FAIL_STEP: fail, ORIDER_TEST_REAL_NODE: process.execPath },
     });
     assert.equal(result.error, undefined, String(result.error));
-    const events = readFileSync(eventsFile, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+    const fields = readFileSync(eventsFile, 'utf8').split('\0');
+    const events = [];
+    for (let index = 0; index < fields.length - 1;) {
+      const [name, nodeOptions, argumentCount] = fields.slice(index, index + 3);
+      const start = index + 3;
+      index = start + Number(argumentCount);
+      events.push({ name, nodeOptions, args: fields.slice(start, index) });
+    }
     return { ...result, events };
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
