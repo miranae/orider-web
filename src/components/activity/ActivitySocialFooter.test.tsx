@@ -3,7 +3,7 @@ import type { Activity } from "@shared/types";
 import { FirebaseError } from "firebase/app";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import { FirebaseServicesProvider, type FirebaseServices } from "../../contexts/FirebaseServicesContext";
-import { auth, ensureAppCheckReady, firestore, functions } from "../../services/firebase";
+import { ensureAppCheckReady, firestore, functions } from "../../services/firebase";
 import ActivitySocialFooter from "./ActivitySocialFooter";
 
 const mocks = vi.hoisted(() => ({
@@ -49,18 +49,25 @@ const activity = {
 
 describe("ActivitySocialFooter callable mutations", () => {
   beforeEach(() => { vi.clearAllMocks(); mocks.signedIn = true; });
+  afterEach(() => vi.unstubAllGlobals());
 
   it.each(["web", "embedded"] as const)("submits kudos and comments with the %s Firebase services", async (scope) => {
     mocks.setKudos.mockResolvedValueOnce({ data: { enabled: true } });
     mocks.postComment.mockResolvedValueOnce({ data: { commentId: "c2" } });
-    const embeddedServices: FirebaseServices = {
+    const viewer = { isAnonymous: false, getIdToken: vi.fn().mockResolvedValue("viewer-token") };
+    const embeddedServices = {
       scope: "embedded",
-      auth,
+      isSessionApproved: (user: unknown) => user === viewer,
+      auth: { currentUser: viewer },
       firestore,
-      functions: { app: { name: "embedded" } } as FirebaseServices["functions"],
+      functions: { app: { options: { projectId: "demo" } } },
       ensureAppCheckReady: vi.fn().mockResolvedValue(undefined),
-      getAppCheckToken: vi.fn(),
-    };
+      getAppCheckToken: vi.fn().mockResolvedValue("app-check"),
+    } as unknown as FirebaseServices;
+    const fetch = vi.fn(async (url: string) => new Response(JSON.stringify({
+      result: url.endsWith("/setActivityKudos") ? { enabled: true } : { commentId: "c2" },
+    }), { status: 200 }));
+    if (scope === "embedded") vi.stubGlobal("fetch", fetch);
     const footer = <ActivitySocialFooter activity={activity} />;
     renderWithProviders(scope === "embedded"
       ? <FirebaseServicesProvider services={embeddedServices}>{footer}</FirebaseServicesProvider>
@@ -79,15 +86,22 @@ describe("ActivitySocialFooter callable mutations", () => {
     await waitFor(() => expect(screen.queryByRole("textbox")).not.toBeInTheDocument());
     expect(comment).toHaveTextContent("2");
 
-    const target = scope === "embedded" ? embeddedServices.functions : functions;
+    if (scope === "embedded") {
+      // 임베드는 SDK callable 이 아니라 승인 게이트웨이(fetch 직전 호스트 승인 재확인)로 보낸다.
+      expect(mocks.httpsCallable).not.toHaveBeenCalled();
+      expect(fetch.mock.calls.map(([url, init]) => [url.split("/").pop(), JSON.parse((init as RequestInit).body as string)])).toEqual([
+        ["setActivityKudos", { data: { activityId: "a1", enabled: true } }],
+        ["postActivityComment", { data: { activityId: "a1", text: "hello", parentId: null } }],
+      ]);
+      return;
+    }
     expect(mocks.httpsCallable.mock.calls).toEqual([
-      [target, "setActivityKudos"],
-      [target, "postActivityComment"],
+      [functions, "setActivityKudos"],
+      [functions, "postActivityComment"],
     ]);
     expect(mocks.setKudos).toHaveBeenCalledWith({ activityId: "a1", enabled: true });
     expect(mocks.postComment).toHaveBeenCalledWith({ activityId: "a1", text: "hello", parentId: null });
-    expect(ensureAppCheckReady).toHaveBeenCalledTimes(scope === "web" ? 2 : 0);
-    expect(embeddedServices.ensureAppCheckReady).toHaveBeenCalledTimes(scope === "embedded" ? 2 : 0);
+    expect(ensureAppCheckReady).toHaveBeenCalledTimes(2);
   });
 
   it("로그인 만료 알림 문구를 누르면 로그인 창을 연다 — 고칠 수 없는 실패 알림은 글자 그대로", async () => {
