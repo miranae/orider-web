@@ -57,6 +57,22 @@ describe('calculateFitness', () => {
     expect(seeded[seeded.length - 1]!.ctl).toBeGreaterThan(cold[cold.length - 1]!.ctl)
   })
 
+  it('서로 다른 CTL·ATL 시드를 각 시계열과 TSB에 반영한다', () => {
+    const series = calculateFitness(constLoad(30, 60), { seedCtl: 50, seedAtl: 40, round: false })
+    expect(series[0]!.ctl).toBeCloseTo(50.23809523809524, 10)
+    expect(series[0]!.atl).toBeCloseTo(42.85714285714286, 10)
+    expect(series[0]!.tsb).toBeCloseTo(7.38095238095238, 10)
+    expect(series[29]!.ctl).toBeCloseTo(55.14670165168812, 10)
+    expect(series[29]!.atl).toBeCloseTo(59.80383283905429, 10)
+    expect(series[29]!.tsb).toBeCloseTo(-4.6571311873661685, 10)
+  })
+
+  it('커스텀 CTL·ATL 시정수를 적용한다', () => {
+    const series = calculateFitness(constLoad(80, 70), { ctlDays: 30, atlDays: 5 })
+    expect(series[0]).toMatchObject({ ctl: 2.3, atl: 14, tsb: -11.7 })
+    expect(series[79]).toMatchObject({ ctl: 65.4, atl: 70, tsb: -4.6 })
+  })
+
   it('seed 와 동등성: [워밍업+표시] 한 번에 계산 == 워밍업 CTL 로 표시구간 시드', () => {
     const warmup = constLoad(200, 90)
     const display = constLoad(60, 90).map((d, i) => ({ date: `2026-09-${String((i % 28) + 1).padStart(2, '0')}`, totalLoad: d.totalLoad }))
@@ -89,6 +105,10 @@ describe('calculateCurrentCtl', () => {
     const load = constLoad(120, 70)
     const series = calculateFitness(load, { round: false })
     expect(calculateCurrentCtl(load)).toBeCloseTo(series[series.length - 1]!.ctl, 9)
+  })
+
+  it('기존 CTL 시드에서 부하를 누적한 원시값을 반환한다', () => {
+    expect(calculateCurrentCtl(constLoad(120, 70), { seedCtl: 30 })).toBeCloseTo(67.78074120362925, 10)
   })
 })
 
