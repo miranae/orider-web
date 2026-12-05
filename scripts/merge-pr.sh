@@ -178,6 +178,15 @@ resolve_review_range() {
   REVIEW_RANGE_LABEL="delta(${candidate:0:8}..${HEAD_OID:0:8}, ${origin_label})"
 }
 
+# 리뷰 입력 diff. 이미지·글꼴 같은 바이너리는 내용 없이 "Binary files … differ" 한 줄로만 남긴다
+# (리뷰어는 사진을 볼 필요가 없다). --binary 로 넣었을 때 사진 몇 장(base85)만으로 입력 상한을 넘겨
+# 리뷰가 실행조차 안 됐다(orider-web#2165, 1.88MB > 900KB, 2026-12-06). --no-textconv 는
+# 저장소 textconv 설정이 바이너리를 텍스트로 풀어 넣지 못하게 막는다.
+write_review_diff() {
+  local range="$1" out="$2"
+  git diff --no-ext-diff --no-textconv "$range" >"$out"
+}
+
 prepare_codex_review_workspace() {
   REVIEW_PARENT="$(mktemp -d -t orider-codex-review-parent)" || die "Codex 리뷰 임시 디렉터리 생성 실패"
   REVIEW_PARENT="$(realpath "$REVIEW_PARENT")"
@@ -212,7 +221,7 @@ prepare_codex_review_workspace() {
   REVIEW_SCHEMA="$REVIEW_INPUT_DIR/output.schema.json"
   REVIEW_CONTEXT="$REVIEW_INPUT_DIR/context.txt"
   resolve_review_range
-  git diff --binary --no-ext-diff "$REVIEW_FROM_REV...$HEAD_OID" >"$REVIEW_DIFF" \
+  write_review_diff "$REVIEW_FROM_REV...$HEAD_OID" "$REVIEW_DIFF" \
     || { cleanup_review_workspace; die "PR head diff 생성 실패"; }
   # Codex 입력 상한을 넘기면 리뷰가 아예 실행되지 않는다 — 불투명한 -32602 대신 여기서 끊는다.
   local diff_bytes
