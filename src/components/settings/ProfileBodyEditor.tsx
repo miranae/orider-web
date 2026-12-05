@@ -20,6 +20,7 @@ import { Resolvable } from "../redesign/states/Resolvable";
 import { formatBodyValue, parseBodyValue, type BodyUnit } from "./bodyMeasurements";
 
 type BodyMetricsPatch = Partial<{ weightKg: number | null; birthYear: number | null; gender: ProfileGender | null }>;
+const WEIGHT_RANGE_KG = { min: 25, max: 250 };
 
 export function ProfileBodyEditor() {
   const { t } = useTranslation("settings");
@@ -77,8 +78,9 @@ export function ProfileBodyEditor() {
     const genderChanged = gender !== baseline.current.metrics.gender;
     const heightChanged = height !== baseline.current.height;
     if (!weightChanged && !birthYearChanged && !genderChanged && !heightChanged) return;
-    if (weightChanged && weight !== "" && (!Number.isFinite(Number(weight)) || Number(weight) < 25 || Number(weight) > 250)) {
-      showToast(t("personal.weightRange")); return;
+    const weightKg = Number(weight);
+    if (weightChanged && weight !== "" && (!Number.isFinite(weightKg) || weightKg < WEIGHT_RANGE_KG.min || weightKg > WEIGHT_RANGE_KG.max)) {
+      showToast(t("personal.weightRange", WEIGHT_RANGE_KG)); return;
     }
     if (heightChanged && height !== "" && (!Number.isFinite(Number(height)) || Number(height) < 100 || Number(height) > 250)) {
       showToast(t("personal.heightRange")); return;
@@ -90,7 +92,7 @@ export function ProfileBodyEditor() {
       return;
     }
     const patch: BodyMetricsPatch = {};
-    if (weightChanged) patch.weightKg = weight === "" ? null : Number(weight);
+    if (weightChanged) patch.weightKg = weight === "" ? null : weightKg;
     if (birthYearChanged) patch.birthYear = birthYear === "" ? null : Number(birthYear);
     if (genderChanged) patch.gender = isProfileGender(gender) ? gender : null;
     const changedFields = Object.keys(patch) as (keyof BodyMetricsPatch)[];
@@ -113,11 +115,11 @@ export function ProfileBodyEditor() {
         setConfirmed(true);
         if (weight !== "") {
           try {
-            const result = await syncRiderMetricsToDevices(user.uid, { weightKg: Number(weight) });
+            const result = await syncRiderMetricsToDevices(user.uid, { weightKg });
             if (result.failures.length) errors.push(t("training.syncDeviceFail", { count: result.failures.length, names: result.failures.map(f => f.deviceName || f.deviceId).join(", ") }));
           } catch (e) { errors.push(String(e)); }
           if (profiles.length && (profiles.length === 1 || await dialog.confirm(t("training.syncBikeConfirm", { count: profiles.length })))) {
-            try { await syncRiderWeightToBikeProfiles(user.uid, Number(weight)); }
+            try { await syncRiderWeightToBikeProfiles(user.uid, weightKg); }
             catch (e) { errors.push(t("training.syncBikeError", { message: String(e) })); }
           }
         }
@@ -128,7 +130,7 @@ export function ProfileBodyEditor() {
       }
       // 동기화 일부 실패는 알림 문구를 누르면 기기 설정 화면(기기·자전거 프로필)으로 간다.
       if (errors.length) showToast(t("training.syncPartialFail", { errors: errors.join(" / ") }), "error", { resolve: { to: "/settings/device" } });
-      else showToast(t("training.saved"));
+      else showToast(t("personal.saved"));
     } catch (e) {
       if (typeof e === "object" && e !== null && "code" in e && e.code === "functions/aborted") {
         showToast(t("profile.bodyInfoConflict"), "error");
