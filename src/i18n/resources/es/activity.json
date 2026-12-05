@@ -28,6 +28,7 @@
     "confirmDelete": "Confirmar eliminación",
     "accessDenied": "Esta actividad no está disponible. Es posible que se haya eliminado o que haya cambiado su visibilidad o acceso.",
     "route": "Ruta de la salida",
+    "accessCheckNeeded": "Vuelve a comprobar el permiso de acceso para ver esta actividad.",
     "mapLoading": "Cargando ruta.",
     "routePreview": "Vista previa pública de la ruta. No se muestran los datos GPS originales.",
     "photoPreview": "Mostrando una vista previa de las fotos.",
