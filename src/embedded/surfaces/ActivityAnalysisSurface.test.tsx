@@ -1,11 +1,16 @@
 import { SurfaceLoadingContext, createSurfaceLoading } from "../surfaceLoading";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActivityAnalysisModel } from "../../hooks/useActivityAnalysisModel";
+import { MemoryRouter } from "react-router-dom";
+import activityCopy from "../../i18n/resources/ko/activity.json";
 import ActivityAnalysisSurface from "./ActivityAnalysisSurface";
 
-const state = vi.hoisted(() => ({ model: {} as ActivityAnalysisModel }));
+const state = vi.hoisted(() => ({ model: {} as ActivityAnalysisModel, growthHistory: vi.fn() }));
 vi.mock("../../hooks/useActivityAnalysisModel", () => ({ useActivityAnalysisModel: () => state.model }));
+vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => ({ user: { uid: "owner" } }) }));
+vi.mock("../../contexts/LocaleContext", () => ({ useLocale: () => ({ locale: "ko", units: "metric" }) }));
+vi.mock("../../hooks/useActivityGrowthHistory", () => ({ useActivityGrowthHistory: state.growthHistory }));
 vi.mock("../../components/AnalysisTab", () => ({ default: (props: { testPower?: boolean }) => <div>stream analysis{props.testPower && <section data-testid="K22-2" data-analysis-section="power">power</section>}<section data-testid="K22-3" data-analysis-section="zones">zones</section></div> }));
 vi.mock("../../features/activity/detail/ActivityPersonalBenchmark", () => ({ ActivityPersonalBenchmark: () => null }));
 vi.mock("../../features/activity/detail/ActivityDetailedCharts", () => ({ default: () => null }));
@@ -193,6 +198,39 @@ describe("analysis navigation fallbacks and content timeout", () => {
 });
 
 describe("FU.17 activity analysis signals", () => {
+  it("reports first analysis content while the open growth comparison is still loading", async () => {
+    state.growthHistory.mockReturnValue({ activities: [], loading: true });
+    state.model = {
+      ...state.model,
+      activity: { id: "a", userId: "owner", type: "Swim", summary: {} },
+      isActivityOwner: true,
+      streamsError: null,
+    } as ActivityAnalysisModel;
+    const send = vi.fn();
+    const flow = createSurfaceLoading("activity-analysis", send, vi.fn());
+    flow.start();
+    const surface = () => <MemoryRouter><SurfaceLoadingContext.Provider value={flow}>
+      <ActivityAnalysisSurface activityId="a" retryKey={0}
+        onReady={() => flow.ready({ activityId: "a" })} onError={vi.fn()} />
+    </SurfaceLoadingContext.Provider></MemoryRouter>;
+    try {
+      const { rerender } = render(surface());
+      expect(state.growthHistory).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "지난 활동과 비교" }));
+      expect(state.growthHistory).toHaveBeenCalledWith("comparison", 0);
+
+      state.model = { ...state.model, analysisTabProps: { testPower: true } } as unknown as ActivityAnalysisModel;
+      rerender(surface());
+      expect(screen.getByText("stream analysis")).toBeVisible();
+      expect(within(screen.getByRole("region", { name: activityCopy.growth.title })).getByRole("status")).toBeVisible();
+      await waitFor(() => expect(send).toHaveBeenCalledWith("telemetry.event", expect.objectContaining({
+        milestone: "first_content", surface: "activity_analysis",
+      }), expect.any(String)));
+    } finally {
+      flow.stop();
+    }
+  });
+
   it("reports first analysis content once when the overview is painted", async () => {
     const send = vi.fn();
     const flow = createSurfaceLoading("activity-analysis", send, vi.fn());
