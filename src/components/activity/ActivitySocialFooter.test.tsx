@@ -48,7 +48,14 @@ const activity = {
 } as unknown as Activity;
 
 describe("ActivitySocialFooter callable mutations", () => {
-  beforeEach(() => { vi.clearAllMocks(); mocks.signedIn = true; });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // clearAllMocks 는 mock*Once 대기열을 비우지 않는다. 임베드 경우는 SDK callable 대신 fetch 로 보내
+    // 쌓아 둔 응답이 소비되지 않고 다음 테스트로 넘어가므로, callable 응답 대기열을 테스트마다 비운다.
+    mocks.setKudos.mockReset();
+    mocks.postComment.mockReset();
+    mocks.signedIn = true;
+  });
   afterEach(() => vi.unstubAllGlobals());
 
   it.each(["web", "embedded"] as const)("submits kudos and comments with the %s Firebase services", async (scope) => {
