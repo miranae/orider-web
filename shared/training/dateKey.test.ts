@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   addFitnessDateKeyDays,
+  fitnessDateKey,
+  fitnessDateKeyEarliestMs,
   fitnessDateKeyFor,
   fitnessDateKeyTimezoneAt,
+  fitnessLocalDateKey,
   fitnessTodayKey,
   normalizeFitnessDateKeyBasis,
   UTC_FITNESS_DATE_KEY_BASIS,
@@ -91,5 +94,77 @@ describe("validFitnessLoadSnapshotProof dateKeyBasis", () => {
   it("KST basis — coverageEndDate 는 KST(asOf)", () => {
     expect(validFitnessLoadSnapshotProof(proof(asOf, "2026-10-18", KST_BASIS))).toBe(true);
     expect(validFitnessLoadSnapshotProof(proof(asOf, "2026-10-17", KST_BASIS))).toBe(false);
+  });
+});
+
+describe("fitnessDateKey (#539 클라/서버 단일 규약)", () => {
+  it("UTC YYYY-MM-DD — 서버 정본 utcKey 와 동일", () => {
+    const ms = Date.UTC(2026, 5, 21, 5, 30); // 2026-06-21 05:30 UTC
+    expect(fitnessDateKey(ms)).toBe("2026-06-21");
+    // 서버 정본 규약(new Date(ms).toISOString().slice(0,10)) 과 글자 단위 일치
+    expect(fitnessDateKey(ms)).toBe(new Date(ms).toISOString().slice(0, 10));
+  });
+
+  it("UTC 자정 직전/직후 경계", () => {
+    expect(fitnessDateKey(Date.UTC(2026, 5, 21, 23, 59))).toBe("2026-06-21");
+    expect(fitnessDateKey(Date.UTC(2026, 5, 22, 0, 0))).toBe("2026-06-22");
+  });
+
+  it("KST 이른 아침(=전날 UTC)도 정본과 동일하게 전날 버킷", () => {
+    // 2026-06-21 06:00 KST = 2026-06-20 21:00 UTC → UTC 규약상 06-20
+    const kstEarlyMorning = Date.UTC(2026, 5, 20, 21, 0);
+    expect(fitnessDateKey(kstEarlyMorning)).toBe("2026-06-20");
+  });
+});
+
+describe("dateKeyBasis — 사용자 시간대 날짜키 구간 (#3252)", () => {
+  // 2026-10-18 15:00Z = 2026-10-19 00:00 KST 에 KST 구간 시작
+  const cut = Date.UTC(2026, 9, 18, 15, 0);
+  const basis = { segments: [{ fromMs: null, tz: "UTC" }, { fromMs: cut, tz: "Asia/Seoul" }] };
+
+  it("필드 없음·형식 깨짐은 UTC 로 본다", () => {
+    const ms = Date.UTC(2026, 9, 18, 20, 0);
+    expect(fitnessDateKeyFor(ms, undefined)).toBe("2026-10-18");
+    expect(normalizeFitnessDateKeyBasis(undefined)).toEqual(UTC_FITNESS_DATE_KEY_BASIS);
+    for (const broken of [{}, { segments: [] }, { segments: [{ fromMs: null, tz: "Not/AZone" }] },
+      { segments: [{ fromMs: null, tz: "UTC" }, { fromMs: null, tz: "Asia/Seoul" }] },
+      { segments: [{ fromMs: null, tz: "UTC" }, { fromMs: 5, tz: "Asia/Seoul" }, { fromMs: 5, tz: "UTC" }] }]) {
+      expect(normalizeFitnessDateKeyBasis(broken)).toEqual(UTC_FITNESS_DATE_KEY_BASIS);
+    }
+  });
+
+  it("첫 구간 fromMs 가 숫자여도 그보다 이른 순간은 첫 구간 시간대로 본다(웹 규칙과 같다)", () => {
+    const pruned = { segments: [{ fromMs: cut, tz: "Asia/Seoul" }] };
+    expect(normalizeFitnessDateKeyBasis(pruned)).toEqual({ segments: [{ fromMs: null, tz: "Asia/Seoul" }] });
+    expect(fitnessDateKeyFor(cut - 3_600_000, pruned)).toBe("2026-10-18"); // 14:00Z = KST 23:00
+  });
+
+  it("전환 직전(UTC 14:59)은 UTC 키, 직후(15:00)는 KST 키 — 15시간짜리 하루 뒤 날짜가 이어진다", () => {
+    expect(fitnessDateKeyFor(cut - 60_000, basis)).toBe("2026-10-18");
+    expect(fitnessDateKeyFor(cut, basis)).toBe("2026-10-19");
+    expect(fitnessDateKeyFor(Date.UTC(2026, 9, 18, 0, 0), basis)).toBe("2026-10-18");
+    // 전환 뒤 KST 01:00 의 오늘 키는 KST 날짜
+    expect(fitnessTodayKey(Date.UTC(2026, 9, 19, 16, 0), basis)).toBe("2026-10-20");
+  });
+
+  it("DST — America/New_York 의 23·25시간 날", () => {
+    const ny = { segments: [{ fromMs: null, tz: "America/New_York" }] };
+    // 2026-03-08 02:00 EST → 03:00 EDT. 그날 00:00 EST = 05:00Z, 다음날 00:00 EDT = 04:00Z(+1일)
+    expect(fitnessDateKeyFor(Date.UTC(2026, 2, 8, 4, 59), ny)).toBe("2026-03-07");
+    expect(fitnessDateKeyFor(Date.UTC(2026, 2, 8, 5, 0), ny)).toBe("2026-03-08");
+    expect(fitnessDateKeyFor(Date.UTC(2026, 2, 9, 3, 59), ny)).toBe("2026-03-08");
+    expect(fitnessDateKeyFor(Date.UTC(2026, 2, 9, 4, 0), ny)).toBe("2026-03-09");
+    // 2026-11-01 02:00 EDT → 01:00 EST. 그날 00:00 EDT = 04:00Z, 다음날 00:00 EST = 05:00Z(+1일)
+    expect(fitnessDateKeyFor(Date.UTC(2026, 10, 2, 4, 59), ny)).toBe("2026-11-01");
+    expect(fitnessDateKeyFor(Date.UTC(2026, 10, 2, 5, 0), ny)).toBe("2026-11-02");
+  });
+
+  it("달력 산술과 조회 하한", () => {
+    expect(addFitnessDateKeyDays("2026-03-01", -1)).toBe("2026-02-28");
+    expect(addFitnessDateKeyDays("2026-12-31", 1)).toBe("2027-01-01");
+    // 어떤 시간대(UTC+14 까지)의 현지 날짜도 이 하한보다 일찍 시작하지 않는다
+    const lower = fitnessDateKeyEarliestMs("2026-10-18");
+    expect(fitnessLocalDateKey(lower, "Pacific/Kiritimati")).toBe("2026-10-18");
+    expect(fitnessLocalDateKey(lower - 1, "Pacific/Kiritimati")).toBe("2026-10-17");
   });
 });
