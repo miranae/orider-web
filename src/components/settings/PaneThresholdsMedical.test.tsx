@@ -41,6 +41,87 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe("cycling calorie profile inputs", () => {
+  const utcYear = new Date().getUTCFullYear();
+
+  it("saves alongside weight, reloads the saved values, and clears only the calorie fields", async () => {
+    const first = render(<ProfileBodyEditor />);
+    const year = screen.getByRole("textbox", { name: "profile.birthYear" });
+    const gender = screen.getByRole("combobox", { name: "profile.gender" });
+    await waitFor(() => expect(year).toBeEnabled());
+    expect(year).toHaveAccessibleDescription("profile.calorieDefaults");
+    fireEvent.change(year, { target: { value: String(utcYear - 120) } });
+    fireEvent.change(gender, { target: { value: "female" } });
+    fireEvent.change(screen.getByLabelText("training.fieldWeight"), { target: { value: "68" } });
+    fireEvent.click(screen.getByRole("button", { name: "training.btnSave" }));
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("training.saved"));
+    expect(mocks.metricCommand).toHaveBeenLastCalledWith({
+      mutationId: expect.any(String), patch: { weightKg: 68, birthYear: utcYear - 120, gender: "female" },
+      expectedRevisions: { weightKg: null, birthYear: null, gender: null },
+    });
+    expect(mocks.syncDevices).toHaveBeenCalledWith("u1", { weightKg: 68 });
+
+    first.unmount();
+    mocks.getDoc.mockResolvedValue({ data: () => ({
+      weightKg: 68, weightRevision: "confirmed-r1",
+      birthYear: utcYear - 120, birthYearRevision: "confirmed-r1",
+      gender: "female", genderRevision: "confirmed-r1",
+    }) });
+    render(<ProfileBodyEditor />);
+    const loadedYear = screen.getByRole("textbox", { name: "profile.birthYear" });
+    const loadedGender = screen.getByRole("combobox", { name: "profile.gender" });
+    await waitFor(() => expect(loadedYear).toHaveValue(String(utcYear - 120)));
+    expect(loadedGender).toHaveValue("female");
+    expect(loadedYear).not.toHaveAccessibleDescription();
+    fireEvent.change(loadedYear, { target: { value: "" } });
+    fireEvent.change(loadedGender, { target: { value: "" } });
+    expect(loadedGender).toHaveAccessibleDescription("profile.calorieDefaults");
+    fireEvent.click(screen.getByRole("button", { name: "training.btnSave" }));
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledTimes(2));
+    expect(mocks.metricCommand).toHaveBeenLastCalledWith({
+      mutationId: expect.any(String), patch: { birthYear: null, gender: null },
+      expectedRevisions: { birthYear: "confirmed-r1", gender: "confirmed-r1" },
+    });
+    expect(mocks.syncDevices).toHaveBeenCalledTimes(1);
+    expect(mocks.updateDoc).not.toHaveBeenCalled();
+  });
+
+  it("rejects years outside the UTC range and non-integer input before saving", async () => {
+    render(<ProfileBodyEditor />);
+    const year = screen.getByRole("textbox", { name: "profile.birthYear" });
+    const save = screen.getByRole("button", { name: "training.btnSave" });
+    await waitFor(() => expect(save).toBeEnabled());
+    for (const [index, invalidYear] of [utcYear + 1, utcYear, utcYear - 121, utcYear - 20.5].entries()) {
+      fireEvent.change(year, { target: { value: String(invalidYear) } });
+      fireEvent.click(save);
+      expect(mocks.toast).toHaveBeenCalledTimes(index + 1);
+      expect(year).toBeInvalid();
+    }
+    expect(mocks.metricCommand).not.toHaveBeenCalled();
+  });
+
+  it("keeps weight and demographics unsynced when their revision check fails", async () => {
+    mocks.getDoc.mockResolvedValue({ data: () => ({
+      weightKg: 68, weightRevision: "weight-r1", gender: "male", genderRevision: "gender-r2",
+    }) });
+    mocks.metricCommand.mockRejectedValueOnce({ code: "functions/aborted" });
+    render(<ProfileBodyEditor />);
+    const gender = screen.getByRole("combobox", { name: "profile.gender" });
+    await waitFor(() => expect(gender).toHaveValue("male"));
+    fireEvent.change(gender, { target: { value: "female" } });
+    fireEvent.change(screen.getByLabelText("training.fieldWeight"), { target: { value: "69" } });
+    fireEvent.click(screen.getByRole("button", { name: "training.btnSave" }));
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("profile.bodyInfoConflict", "error"));
+    expect(mocks.metricCommand).toHaveBeenCalledWith({
+      mutationId: expect.any(String), patch: { weightKg: 69, gender: "female" },
+      expectedRevisions: { weightKg: "weight-r1", gender: "gender-r2" },
+    });
+    expect(gender).toHaveValue("female");
+    expect(mocks.syncDevices).not.toHaveBeenCalled();
+    expect(mocks.updateDoc).not.toHaveBeenCalled();
+  });
+});
+
 describe("separate threshold and private medical writes", () => {
   it("LTHR-only save leaves FTP/device/medical untouched and ignores invalid emergency data", async () => {
     render(<PaneThresholds />);
