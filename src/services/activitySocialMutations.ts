@@ -1,7 +1,8 @@
 import { announceActivityContentChange } from "./activityContentChanged";
 import { FirebaseError } from "firebase/app";
 import { httpsCallable } from "firebase/functions";
-// eslint-disable-next-line design-system/no-firebase-singleton-in-embed -- 일반 웹 convenience client 기본값. 임베드 소비자는 createActivitySocialMutationClient(invoke)로 별도 주입해야 한다.
+import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
+// eslint-disable-next-line design-system/no-firebase-singleton-in-embed -- 일반 웹 상세 화면에서 쓰는 기본 클라이언트.
 import { ensureAppCheckReady, functions } from "./firebase";
 
 export type ActivitySocialErrorKind =
@@ -34,18 +35,24 @@ export function classifyActivitySocialError(error: unknown): ActivitySocialError
 
 type CallableName = "setActivityKudos" | "postActivityComment" | "editActivityComment" | "deleteActivityComment" | "reportActivitySocialContent" | "setActivityCommentHidden";
 type Invoke = <TInput, TOutput>(name: CallableName, payload: TInput) => Promise<TOutput>;
+type CallableServices = Pick<FirebaseServices, "functions" | "ensureAppCheckReady">;
 
-const invokeCallable: Invoke = async <TInput, TOutput>(name: CallableName, payload: TInput): Promise<TOutput> => {
+async function invokeCallable<TInput, TOutput>(services: CallableServices, name: CallableName, payload: TInput): Promise<TOutput> {
   try {
-    await ensureAppCheckReady();
-    const callable = httpsCallable<TInput, TOutput>(functions, name);
+    await services.ensureAppCheckReady();
+    const callable = httpsCallable<TInput, TOutput>(services.functions, name);
     return (await callable(payload)).data;
   } catch (error) {
     throw new ActivitySocialMutationError(classifyActivitySocialError(error), error);
   }
+}
+
+const webServices: CallableServices = {
+  ensureAppCheckReady,
+  get functions() { return functions; },
 };
 
-export function createActivitySocialMutationClient(invoke: Invoke = invokeCallable) {
+export function createActivitySocialMutationClient(invoke: Invoke = (name, payload) => invokeCallable(webServices, name, payload)) {
   return {
     setKudos: (activityId: string, enabled: boolean) =>
       invoke<{ activityId: string; enabled: boolean }, { enabled: boolean }>("setActivityKudos", { activityId, enabled }),
@@ -70,6 +77,10 @@ export function createActivitySocialMutationClient(invoke: Invoke = invokeCallab
         "deleteActivityComment", { activityId, commentId },
       ).then(result => { announceActivityContentChange(activityId); return result; }),
   };
+}
+
+export function createActivitySocialMutationClientForServices(services: CallableServices) {
+  return createActivitySocialMutationClient((name, payload) => invokeCallable(services, name, payload));
 }
 
 export const activitySocialMutations = createActivitySocialMutationClient();
