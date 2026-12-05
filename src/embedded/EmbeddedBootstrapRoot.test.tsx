@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => {
     planRunStarter: undefined as unknown,
     planBackgroundRefreshKeys: [] as unknown[],
     logClientError: vi.fn(),
+    analysisClosed: false,
     surfaceReadyCallbacks: {
       activityAnalysis: null as (() => void) | null,
       fitness: null as ((status?: "cached" | "fresh" | "error", contentComplete?: boolean) => void) | null,
@@ -120,11 +121,16 @@ vi.mock("../services/appHandoff", () => ({
 }));
 
 vi.mock("./surfaces/ActivityAnalysisSurface", () => ({
-  default: function MockActivityAnalysisSurface({ onReady, onFirstContent }: { onReady: () => void; onFirstContent?: (ms: number) => void }) {
+  default: function MockActivityAnalysisSurface({ onReady, onFirstContent, onError, retryKey }: import("./surfaces/ActivityAnalysisSurface").ActivityAnalysisSurfaceProps) {
     const services = useFirebaseServices();
+    const closed = mocks.analysisClosed;
+    useEffect(() => {
+      if (closed) onError("streams_load_failed");
+    }, [closed, onError, retryKey]);
     mocks.surfaceHookMounts();
     mocks.surfaceServices(services);
     mocks.surfaceReadyCallbacks.activityAnalysis = onReady;
+    if (closed) return null;
     return <div data-testid="analysis-surface"><button onClick={() => onFirstContent?.(123)}>first analysis content</button></div>;
   },
 }));
@@ -254,6 +260,7 @@ describe("EmbeddedBootstrapRoot session gate", () => {
     mocks.surfaceServices.mockClear();
     mocks.fitnessSurfaceMounts.mockClear();
     mocks.planSurfaceMounts.mockClear();
+    mocks.analysisClosed = false;
     mocks.surfaceLifecycle.mockClear();
     mocks.surfaceReadyCallbacks.activityAnalysis = null;
     mocks.surfaceReadyCallbacks.fitness = null;
@@ -504,6 +511,27 @@ describe("EmbeddedBootstrapRoot session gate", () => {
       requestId: undefined,
     });
     expect(bridge.sent.some((message) => message.type === "telemetry.event")).toBe(false);
+  });
+
+  it("reports a closed analysis to the host and accepts retry after reopening", async () => {
+    mocks.analysisClosed = true;
+    const bridge = createFakeBridge();
+    renderBootstrap(bridge);
+    await act(async () => bridge.emit(hostMessage("host.authorize", { expectedUid: "owner-1", contractVersion: 1 })));
+    act(() => bridge.emit(hostMessage("host.sessionAccepted", acceptedPayload())));
+
+    await waitFor(() => expect(bridge.sent.filter(message => message.type === "surface.error")).toEqual([
+      { type: "surface.error", payload: { code: "streams_load_failed" }, requestId: undefined },
+    ]));
+    expect(screen.queryByTestId("analysis-surface")).not.toBeInTheDocument();
+
+    mocks.analysisClosed = false;
+    act(() => bridge.emit(hostMessage("host.retry", {}, "retry-analysis")));
+    expect(await screen.findByTestId("analysis-surface")).toBeVisible();
+    act(() => mocks.surfaceReadyCallbacks.activityAnalysis?.());
+    expect(bridge.sent).toContainEqual({
+      type: "surface.ready", payload: { activityId: "activity-1" }, requestId: undefined,
+    });
   });
 
   it("keeps coach navigation within the accepted session and follows the native tab on reselection", async () => {

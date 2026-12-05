@@ -139,8 +139,9 @@ test("evidence symlinks cannot overwrite external files or redirect the evidence
 });
 
 test("timeout kills the provider process group and its child", async () => {
-  const source = `const {spawn}=require('node:child_process'); const child=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'}); console.log(child.pid);setInterval(()=>{},1000)`;
-  const actual = await runChild(process.execPath, ["-e", source], { timeoutMs: 200 });
+  // Report the child PID before the deadline without waiting for a Node startup.
+  const source = 'sleep 60 & printf "%s\\n" "$!"; wait';
+  const actual = await runChild("/bin/sh", ["-c", source], { timeoutMs: 200 });
   assert.equal(actual.reason, "timeout"); assert.notEqual(actual.code, 0);
   const pid = Number(actual.stdout.trim()); assert.ok(pid > 0);
   // 종료된 자식도 OS가 회수할 때까지 잠시 zombie 상태로 보일 수 있다.
