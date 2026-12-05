@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import { simulateLogin } from "../../__tests__/mocks/firebase";
+import { rememberHubLocation, resetHubLocationsForTest } from "../../services/hubReturn";
 import TopNav from "./TopNav";
 import MobileTabBar from "../mobile/MobileTabBar";
 
@@ -27,6 +28,15 @@ const accountLinks = [
 ];
 
 describe("menu IA v2", () => {
+  it.each(["/ko/activity/ride-a", "/ko/athlete/rider"])("returns from %s to the remembered home feed", route => {
+    resetHubLocationsForTest();
+    rememberHubLocation(null, "/", "?sport=run");
+    try {
+      renderWithProviders(<TopNav active="home" />, { route });
+      expect(screen.getByRole("link", { name: "홈" })).toHaveAttribute("href", "/ko/?sport=run");
+      expect(screen.getByRole("link", { name: /Orider/ })).toHaveAttribute("href", "/ko/?sport=run");
+    } finally { resetHubLocationsForTest(); }
+  });
   it("shares the five ordered destinations across desktop and mobile", () => {
     const { container } = renderWithProviders(<><TopNav active="club" /><MobileTabBar active="club" /></>);
     const expected = ["홈", "코치", "클럽", "탐색", "게시판"];

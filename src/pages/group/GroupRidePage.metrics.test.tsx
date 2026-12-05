@@ -9,6 +9,7 @@ import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import { auth, firestore, functions, ensureAppCheckReady, getAppCheckToken } from "../../services/firebase";
 import { FirebaseServicesProvider } from "../../contexts/FirebaseServicesContext";
 import { getDoc } from "firebase/firestore";
+import { loadActivityDiscovery } from "../../services/activityDiscovery";
 import GroupRidePage from "./GroupRidePage";
 import { useTheme } from "../../contexts/ThemeContext";
 import { FUNCTIONAL_COLORS } from "../../theme/generated";
@@ -19,12 +20,19 @@ vi.mock("../../services/personalDataApi", () => ({ getActivityStreams: streamsAp
 vi.mock("../../services/publicActivityMaps", () => ({ loadPublicActivityMap: vi.fn(async (_services: unknown, id: string) => {
   const a = (mockCollectionData.get("activities") ?? []).find(item => item.id === id);
   const encodedPolyline = a?.thumbnailTrack ?? (["first", "second"].includes(id) ? "37,127;38,128" : null);
-  return { activityId: id, revision: "safe-fixture", privacyEnabled: true, mapPreview: { encodedPolyline, imageUrl: null } };
+  return { activityId: id, revision: "safe-fixture", mapPreview: { encodedPolyline, imageUrl: null } };
 }) }));
 vi.mock("../../services/publicProfiles", () => ({ getPublicUserProfiles: publicProfiles }));
+const apiStreamFixtures = new Map<string, unknown>();
+function setRideStream(id: string, data: Record<string, unknown>) {
+  setDocData(`activity_streams/${id}`, data);
+  apiStreamFixtures.set(id, data);
+}
+
 beforeEach(() => {
   publicProfiles.mockReset().mockResolvedValue(new Map());
-  streamsApi.mockReset();
+  apiStreamFixtures.clear();
+  streamsApi.mockReset().mockImplementation(async (_auth, id: string) => apiStreamFixtures.get(id));
   vi.mocked(ensureAppCheckReady).mockReset().mockResolvedValue(undefined);
 });
 vi.mock("../../hooks/useGroup", () => ({ useGroup: () => ({ group: { toggles: { ridePhotos: false } } }) }));
@@ -98,6 +106,40 @@ describe("club ride metric presentation", () => {
     expect(await screen.findByRole("button", { name: "참가자 1 숨기기" })).toBeInTheDocument();
     expect(within(screen.getByTestId("ride-chart-inspection")).getByText("참가자 1")).toBeInTheDocument();
   });
+  it("shares pending streams across pagination and loads only newly missing names", async () => {
+    const first = { ...activity("first-foreign", null, null), nickname: "", source: "orider" };
+    const second = { ...activity("next-foreign", null, null), nickname: "", source: "orider" };
+    const page = (items: typeof first[], nextCursor: string | null) => ({
+      items, nextCursor, scannedCount: items.length, exhausted: nextCursor === null, totalCount: null,
+    }) as Awaited<ReturnType<typeof loadActivityDiscovery>>;
+    const discovery = vi.mocked(loadActivityDiscovery);
+    discovery.mockClear();
+    let resolveFirst!: (value: object) => void;
+    streamsApi.mockImplementation((_auth, id: string) => id === first.id
+      ? new Promise(resolve => { resolveFirst = resolve; })
+      : Promise.resolve({ distance: [0, 1000], altitude: [40, 50] }));
+    publicProfiles.mockImplementation(async (ids: string[]) => new Map(ids.map(id => [id, { nickname: `Rider ${id}` }])));
+    await discovery.withImplementation(async (_services, request) => request.cursor ? page([second], null) : page([first], "ad1.fixture"), async () => {
+      renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>,
+        { route: "/ko/club/club/rides/ride", authenticated: true });
+      await screen.findByRole("button", { name: "Rider first-foreign 숨기기" });
+      expect(streamsApi).toHaveBeenCalledExactlyOnceWith(auth, first.id, { functions, ensureAppCheckReady });
+      const initialPageReads = discovery.mock.calls.length;
+      fireEvent.click(screen.getByRole("button", { name: "활동 더 불러오기" }));
+      await screen.findByRole("button", { name: "Rider next-foreign 숨기기" });
+      expect(streamsApi.mock.calls.map(([, id]) => id)).toEqual([first.id, second.id]);
+      expect(publicProfiles.mock.calls.map(([ids]) => ids)).toEqual([[first.userId], [second.userId]]);
+      expect(vi.mocked(getDoc).mock.calls.some(([ref]) => ref.path === `activity_streams/${first.id}`)).toBe(false);
+      act(() => window.dispatchEvent(new CustomEvent("orider:activity-content-changed", {
+        detail: { activityId: first.id, membershipMayChange: false },
+      })));
+      expect(loadActivityDiscovery).toHaveBeenCalledTimes(initialPageReads + 1);
+      expect(streamsApi).toHaveBeenCalledTimes(2);
+      await act(async () => { resolveFirst({ distance: [0, 1000], altitude: [10, 20] }); });
+      expect(screen.queryByText(i18n.t("group:rides.streamLoading"))).not.toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+  });
   it("does not dispatch a pending Strava stream after leaving its route", async () => {
     setCollectionDocs("activities", [{ ...activity("stream", null, null), source: "strava", stravaActivityId: "stream" }]);
     let resolveReady!: () => void;
@@ -126,8 +168,8 @@ describe("club ride metric presentation", () => {
   });
   it("does not use another rider's GPS index when the elevation base has no GPS", async () => {
     setCollectionDocs("activities", ["base", "gps"].map(id => ({ ...activity(id, null, null), source: "orider" })));
-    setDocData("activity_streams/base", { distance: [0, 1000], altitude: [10, 20] });
-    setDocData("activity_streams/gps", { distance: [0, 500, 2000], altitude: [30, 40, 50], latlng: [[37, 127], [37.1, 127.1], [37.2, 127.2]] });
+    setRideStream("base", { distance: [0, 1000], altitude: [10, 20] });
+    setRideStream("gps", { distance: [0, 500, 2000], altitude: [30, 40, 50], latlng: [[37, 127], [37.1, 127.1], [37.2, 127.2]] });
     elevation.mockClear();
     renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });
     await waitFor(() => expect(elevation.mock.lastCall?.[0].overlays?.filter((overlay: { yAxisID: string }) => overlay.yAxisID === "yElev").length).toBe(1));
@@ -136,7 +178,7 @@ describe("club ride metric presentation", () => {
   });
   it("omits another rider's sensor channel when that stream has no distance axis", async () => {
     setCollectionDocs("activities", ["base", "sensor"].map(id => ({ ...activity(id, null, null), source: "orider" })));
-    setDocData("activity_streams/base", { distance: [0, 1000], altitude: [10, 20] });
+    setRideStream("base", { distance: [0, 1000], altitude: [10, 20] });
     setDocData("activity_streams/sensor", { watts: [100, 200], altitude: [10, 20] });
     renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });
     await screen.findByTestId("C2R-2");
@@ -163,8 +205,8 @@ describe("club ride metric presentation", () => {
   });
   it("passes each rider's own elevation distances without truncating different sample counts", async () => {
     setCollectionDocs("activities", ["first", "second"].map(id => ({ ...activity(id, null, null), source: "orider", userId: id === "valid" || id === "first" ? "test-uid" : id })));
-    setDocData("activity_streams/first", { distance: [0, 1000], altitude: [10, 20] });
-    setDocData("activity_streams/second", { distance: [0, 500, 2000], altitude: [30, 40, 50] });
+    setRideStream("first", { distance: [0, 1000], altitude: [10, 20] });
+    setRideStream("second", { distance: [0, 500, 2000], altitude: [30, 40, 50] });
     elevation.mockClear();
     renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });
     await waitFor(() => expect(elevation.mock.calls.map(call => call[0]).some(props =>
@@ -208,9 +250,9 @@ describe("club ride metric presentation", () => {
 
   it("skips empty or invalid elevation records when choosing the chart and map reference", async () => {
     setCollectionDocs("activities", ["empty", "invalid", "valid"].map(id => ({ ...activity(id, null, null), source: "orider", userId: id === "valid" || id === "first" ? "test-uid" : id })));
-    setDocData("activity_streams/empty", { distance: [0, 1000], altitude: [] });
-    setDocData("activity_streams/invalid", { distance: [0, 1000], altitude: [NaN, Infinity] });
-    setDocData("activity_streams/valid", { distance: [0, 1000], altitude: [0, 20], latlng: [[37, 127], [38, 128]] });
+    setRideStream("empty", { distance: [0, 1000], altitude: [] });
+    setRideStream("invalid", { distance: [0, 1000], altitude: [NaN, Infinity] });
+    setRideStream("valid", { distance: [0, 1000], altitude: [0, 20], latlng: [[37, 127], [38, 128]] });
     elevation.mockClear();
     renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });
     await waitFor(() => expect(elevation.mock.lastCall?.[0].baseLabel).toBe("valid 고도"));
@@ -221,7 +263,7 @@ describe("club ride metric presentation", () => {
   });
   it("omits incomplete elevation pairs without synthesizing zero and retains original GPS indices", async () => {
     setCollectionDocs("activities", [{ ...activity("sparse", null, null), source: "orider", userId: "test-uid" }]);
-    setDocData("activity_streams/sparse", { distance: [0, NaN, 1000, 2000, Infinity, 3000], altitude: [0, 99, 20], latlng: [[37, 127], [37.1, 127.1], [38, 128], [39, 129]] });
+    setRideStream("sparse", { distance: [0, NaN, 1000, 2000, Infinity, 3000], altitude: [0, 99, 20], latlng: [[37, 127], [37.1, 127.1], [38, 128], [39, 129]] });
     elevation.mockClear();
     renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });
     await waitFor(() => expect(elevation.mock.lastCall?.[0].data).toEqual([{ distance: 0, elevation: 0 }, { distance: 1000, elevation: 20 }]));
@@ -232,7 +274,7 @@ describe("club ride metric presentation", () => {
   });
   it("keeps summaries and shows the missing-elevation state when no finite pair exists", async () => {
     setCollectionDocs("activities", [{ ...activity("empty", null, null), source: "orider" }]);
-    setDocData("activity_streams/empty", { distance: [0, 1000], altitude: [] });
+    setRideStream("empty", { distance: [0, 1000], altitude: [] });
     renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });
     await screen.findByTestId("ride-chart-inspection");
     await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
@@ -279,7 +321,7 @@ describe("club ride metric presentation", () => {
   it.each(["gcs", "denied", "strava"])("uses the embedded session for %s API streams", async branch => {
     const embeddedAuth = { ...auth, currentUser: { ...getCurrentUser(), uid: "embedded-fixture" } };
     const services = { auth: embeddedAuth, firestore, functions, ensureAppCheckReady, getAppCheckToken };
-    setCollectionDocs("activities", [{ ...activity("embedded", null, null), source: branch === "strava" ? "strava" : "orider" }]);
+    setCollectionDocs("activities", [{ ...activity("embedded", null, null), source: branch === "strava" ? "strava" : "orider", userId: embeddedAuth.currentUser.uid }]);
     setDocData("activity_streams/embedded", { storage: "gcs", gcsPath: "fixture/streams.json" });
     if (branch === "denied") vi.mocked(getDoc).mockRejectedValueOnce(Object.assign(new Error("fixture denied"), { code: "permission-denied" }));
     streamsApi.mockResolvedValue({ distance: [0, 1000], altitude: [0, 20] });
@@ -303,7 +345,7 @@ describe("club ride metric presentation", () => {
   });
   it.each(["raw", "json"])("preserves legacy %s stream documents without calling the GCS API", async format => {
     const stream = { distance: [0, 1000], altitude: [0, 20] };
-    setCollectionDocs("activities", [{ ...activity("legacy", null, null), source: "orider" }]);
+    setCollectionDocs("activities", [{ ...activity("legacy", null, null), source: "orider", userId: "test-uid" }]);
     setDocData("activity_streams/legacy", format === "json" ? { json: JSON.stringify(stream) } : stream);
     elevation.mockClear();
     renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });
@@ -311,7 +353,7 @@ describe("club ride metric presentation", () => {
     expect(streamsApi).not.toHaveBeenCalled();
   });
   it.each(["missing", "unsupported"])("surfaces %s stream documents as failures rather than normal empty data", async shape => {
-    setCollectionDocs("activities", [{ ...activity("broken", null, null), source: "orider" }]);
+    setCollectionDocs("activities", [{ ...activity("broken", null, null), source: "orider", userId: "test-uid" }]);
     if (shape === "unsupported") setDocData("activity_streams/broken", { storage: "unsupported" });
     renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });
     await screen.findByRole("alert");
@@ -345,7 +387,7 @@ describe("club ride metric presentation", () => {
 
   it("shows the missing-route explanation when all recorded GPS points are invalid", async () => {
     setCollectionDocs("activities", [{ ...activity("invalid-gps", null, null), source: "orider" }]);
-    setDocData("activity_streams/invalid-gps", { distance: [0, 100], altitude: [10, 20], latlng: [[0, 0], [NaN, 127]] });
+    setRideStream("invalid-gps", { distance: [0, 100], altitude: [10, 20], latlng: [[0, 0], [NaN, 127]] });
     renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });
     expect(await screen.findByText(i18n.t("group:ridePage.noRoute"))).toBeInTheDocument();
     expect(screen.queryByTestId("C2R-1")).not.toBeInTheDocument();
@@ -361,10 +403,11 @@ it("updates map, elevation, sensor series and table colors together on theme cha
   }
   elevation.mockClear();
   setCollectionDocs("activities", ["first", "second"].map(id => ({ ...activity(id, null, null), source: "orider", userId: id === "valid" || id === "first" ? "test-uid" : id })));
-  for (const id of ["first", "second"]) setDocData(`activity_streams/${id}`, { distance: [0, 1000], altitude: [10, 20], watts: [0, 200], latlng: [[37, 127], [38, 128]] });
+  for (const id of ["first", "second"]) setRideStream(`${id}`, { distance: [0, 1000], altitude: [10, 20], watts: [0, 200], latlng: [[37, 127], [38, 128]] });
   renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<><ThemeSwitch /><GroupRidePage /></>} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });
   fireEvent.click(screen.getByRole("button", { name: "Light fixture" }));
   await screen.findByTestId("C2R-2");
+  await screen.findByTestId("layer-route-main-second");
   const points = elevation.mock.lastCall?.[0].data;
   const checkColors = (mode: "light" | "dark") => {
     const colors = getComparisonSeriesColors(mode);
@@ -410,7 +453,7 @@ it("updates map, elevation, sensor series and table colors together on theme cha
 
 it("keeps hidden records selectable in the table and caps only the visible legend, not chart series", async () => {
   setCollectionDocs("activities", Array.from({ length: 6 }, (_, index) => ({ ...activity(`Record ${index + 1}`, null, null), source: "orider" })));
-  for (let index = 1; index <= 6; index++) setDocData(`activity_streams/Record ${index}`, { distance: [0, 1000], altitude: [10, 20], watts: [0, 200], latlng: [[37, 127], [38, 128]] });
+  for (let index = 1; index <= 6; index++) setRideStream(`Record ${index}`, { distance: [0, 1000], altitude: [10, 20], watts: [0, 200], latlng: [[37, 127], [38, 128]] });
   renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });
   await screen.findByTestId("C2R-2");
   await waitFor(() => expect(elevation.mock.lastCall?.[0].overlays.filter((overlay: { yAxisID: string }) => overlay.yAxisID === "yPower")).toHaveLength(6));

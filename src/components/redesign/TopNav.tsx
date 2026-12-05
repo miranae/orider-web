@@ -14,7 +14,8 @@ import { useToast } from "../../contexts/ToastContext";
 import { LanguageToggle } from "../i18n/LanguageToggle";
 import type { Notification } from "@shared/types";
 import { Button } from "../../theme/components";
-import { PRIMARY_HUBS, type HubKey } from "../../config/navHubs";
+import { isDetailRoute, PRIMARY_HUBS, type HubKey } from "../../config/navHubs";
+import { stripLangPrefix } from "../../i18n/detector";
 import { HUB_RETURN_STATE, hubReturnTarget } from "../../services/hubReturn";
 import MobileMenuSearch from "./MobileMenuSearch";
 import "./TopNav.css";
@@ -46,6 +47,7 @@ export default function TopNav({ active, notifications = [], unreadCount = 0, fr
   const { user, profile, signIn, logout } = useAuth();
   const { showToast } = useToast();
   const location = useLocation();
+  const fromDetail = isDetailRoute(stripLangPrefix(location.pathname));
   const NAV_ITEMS = useMemo(
     () => PRIMARY_HUBS.map(({ key, labelKey, to }) => ({ key, label: t(labelKey), to })),
     [t]
@@ -236,7 +238,8 @@ export default function TopNav({ active, notifications = [], unreadCount = 0, fr
       >
         {/* 로고 */}
         <Link
-          to="/"
+          to={fromDetail ? hubReturnTarget("home", "/") : "/"}
+          state={fromDetail || active !== "home" ? HUB_RETURN_STATE : undefined}
           className={`flex items-center gap-2 rounded-[var(--r-sm)] ds-tap-target ${navFocusClass}`}
           style={{ textDecoration: 'none', flexShrink: 0 }}
         >
@@ -257,11 +260,12 @@ export default function TopNav({ active, notifications = [], unreadCount = 0, fr
         <div className="hidden lg:flex items-center" style={{ gap: 'var(--space-1)', flex: 1 }}>
           {NAV_ITEMS.map(({ key, label, to }) => {
             const isActive = active === key;
+            const returning = !isActive || fromDetail;
             return (
               <Link
                 key={key}
-                to={isActive ? to : hubReturnTarget(key, to)}
-                state={isActive ? undefined : HUB_RETURN_STATE}
+                to={returning ? hubReturnTarget(key, to) : to}
+                state={returning ? HUB_RETURN_STATE : undefined}
                 aria-current={isActive ? 'page' : undefined}
                 className={navFocusClass}
                 style={{

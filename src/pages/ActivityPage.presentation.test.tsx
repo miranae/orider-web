@@ -64,6 +64,19 @@ describe("ActivityPage presentation", () => {
     expect(mockCallableInvocations.map(call => call.name)).not.toContain("getActivityPublicMaps");
   });
 
+  it("offers thumbnail replacement on the owner's route without the retired map settings", async () => {
+    const activity = createMockActivity({
+      id: mockRoute.activityId, userId: "test-uid",
+      thumbnailTrack: encodePolyline([[37, 127], [37.01, 127.01]]), mapImageUrl: "https://example.test/thumbnail.webp",
+    });
+    setDocData(`activities/${activity.id}`, { ...activity, activityMapPrivacyV1: { startMeters: 500, endMeters: 500 } });
+    renderWithProviders(<ActivityPage />, { authenticated: true });
+
+    expect(await screen.findByRole("button", { name: "지도 썸네일 다시 만들기" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "공개 지도 보호 설정" })).not.toBeInTheDocument();
+    expect(routeMapProps.mock.lastCall?.[0].polyline).toBe(activity.thumbnailTrack);
+  });
+
   it("keeps legacy public Insights links available in unified Analysis without owner-only comparison or publishing", async () => {
     mockRoute.activityId = "public-insights-tab";
     setDocData(`activities/${mockRoute.activityId}`, createMockActivity({ id: mockRoute.activityId, userId: "another-owner" }) as unknown as Record<string, unknown>);
@@ -427,6 +440,26 @@ it("renders ACL-authorized visitors through the existing detail tabs and full se
   expect(await screen.findByText("활동 단위 분석 유지")).toBeInTheDocument();
   expect(mockCallableInvocations.some(call => call.name === "getActivityPublicStreams")).toBe(true);
   expect(screen.queryByRole("heading", { name: "요약 공유" })).not.toBeInTheDocument();
+});
+
+it("does not request the same bounded public photo inventory after opening it", async () => {
+  const activity = createMockActivity({ id: "public-photos-bounded", userId: "other-owner", source: "orider", photoCount: 25 });
+  const photos = Array.from({ length: 20 }, (_, index) => ({ id: `photo-${index}`, url: `https://images.example/${index}.jpg`, caption: null }));
+  const detail = { activity, viewerHasKudos: false, mapPreview: { imageUrl: null, encodedPolyline: null }, uploadedPhotosTruncated: true,
+    content: { activityId: activity.id, status: "ready", memo: null, comments: [], photos: photos.slice(0, 5), totalPhotoCount: 25 } };
+  setCallableResult("getActivityPublicPhotos", { data: { photos, truncated: true } });
+  renderWithProviders(<ActivityPage publicAccess={{ activityId: activity.id, retryKey: 0, initialDetail: detail as never, onReady: () => {}, onError: () => {} }} />,
+    { authenticated: true, route: `/ko/activity/${activity.id}` });
+  const loads = () => mockCallableInvocations.filter(call => call.name === "getActivityPublicPhotos");
+  fireEvent.click(await screen.findByRole("button", { name: "사진 더 불러오기" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "사진 더 불러오기" })).not.toBeInTheDocument());
+  expect(loads()).toHaveLength(1);
+
+  fireEvent.click(screen.getByRole("button", { name: "사진 1 / 25 보기" }));
+  fireEvent.click(await screen.findByRole("button", { name: "사진 닫기" }));
+  fireEvent.click(screen.getByRole("button", { name: "사진 2 / 25 보기" }));
+  await screen.findByRole("button", { name: "사진 닫기" });
+  expect(loads()).toHaveLength(1);
 });
 
 it("shows authorized medal points on disconnected public geometry without original-index map actions", async () => {

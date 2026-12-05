@@ -4,6 +4,10 @@
 
 Orider Web is a React 19, Vite, and TypeScript frontend. Application code lives in `src/`: pages in `src/pages/`, UI in `src/components/`, hooks in `src/hooks/`, services in `src/services/`, utilities in `src/utils/`, i18n resources in `src/i18n/resources/`, and design tokens in `src/theme/`. Pure shared modules are under `shared/`. Static assets, generated manuals, and public files live in `public/`; source manual content is in `manual-src/`. Unit tests are colocated as `*.test.ts` or `*.test.tsx`. Playwright E2E tests live in `e2e/tests/`.
 
+## Decision Records
+
+Policy and design decisions live in `docs/adr/` (one file per decision, named `YYYY-MM-DD-<slug>.md`). Check the `accepted` records before making a policy or design call; when a decision changes, add a new record in the same PR and mark the old one `superseded by`. Rules and the cross-repository list: `docs/adr/README.md`.
+
 ## Build, Test, and Development Commands
 
 - `npm ci`: install locked dependencies.

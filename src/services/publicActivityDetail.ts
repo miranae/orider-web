@@ -9,6 +9,7 @@ import { isFunctionsGatewayRuntime, getRuntimeConfig, isEmulatorRuntime } from "
 import { readSegmentMapReferences } from "../features/activity/detail/segmentMedals";
 import { loadSegmentMapPlacements } from "../features/activity/detail/segmentMapPlacements";
 import { callApprovedActivityRead } from "../embedded/callApprovedActivityRead";
+import { isRoutePosition } from "../utils/routeGeometry";
 
 /** Activity ACL-authorized detail; never fall back to direct private document reads. */
 export interface PublicActivityDetail {
@@ -24,7 +25,7 @@ export interface PublicActivityDetail {
   nativeMemoRevision?: string | null;
   nativeCoverPhotoId?: string | null;
   nativeCoverRevision?: string;
-  mapPreview?: { imageUrl: string | null; encodedPolyline: string | null; encodedPolylineParts?: string[] };
+  mapPreview?: { imageUrl: string | null; squareImageUrl?: string | null; encodedPolyline: string | null; encodedPolylineParts?: string[] };
   uploadedPhotosTruncated?: boolean;
   content: Pick<ActivityFeedContent, "status" | "activityId" | "comments"> & Partial<ActivityFeedContent>;
 }
@@ -70,7 +71,9 @@ export function createPublicActivityClient(services: FirebaseServices, options: 
     }
     const result = await httpsCallable<object, T>(functions, name, { timeout: timeoutMs })(payload);
     assertAccount();
-    if (["editActivityComment", "deleteActivityComment", "setActivityCommentHidden"].includes(name) && "activityId" in payload && typeof payload.activityId === "string") announceActivityContentChange(payload.activityId);
+    if (["editActivityComment", "deleteActivityComment", "setActivityCommentHidden"].includes(name) && "activityId" in payload && typeof payload.activityId === "string") {
+      announceActivityContentChange(payload.activityId, name === "setActivityCommentHidden" ? undefined : { commentsOnly: true });
+    }
     if (expired) throw new Error("activity_request_timeout");
     return result.data;
     };
@@ -81,6 +84,70 @@ export function createPublicActivityClient(services: FirebaseServices, options: 
     })]); }
     finally { clearTimeout(timer); if (onAbort) options.signal?.removeEventListener("abort", onAbort); }
   }
+  function createMapMarkerRead(activityId: string) {
+    const signedInAt = owner?.metadata?.lastSignInTime;
+    const assertMarkerAccount = () => {
+      assertAccount();
+      if (owner?.metadata?.lastSignInTime !== signedInAt) throw new Error("account_changed");
+    };
+    const read = async () => {
+      const result = await call<{ activityId: string; state: string; mapMedals?: unknown; photoLocations?: unknown }>(
+        "getActivityPublicStreams", { activityId, mapMedalsOnly: true },
+      );
+      if (result.activityId !== activityId || !["available", "unavailable", "pending"].includes(result.state)
+        || !Array.isArray(result.mapMedals)) throw new Error("map-thumbnail/medals-unavailable");
+      return result;
+    };
+    type Raw = Awaited<ReturnType<typeof read>>;
+    let response: Promise<Raw> | undefined;
+    const readOnce = () => {
+      assertMarkerAccount();
+      return response ??= read().catch(error => { response = undefined; throw error; });
+    };
+    const project = async (result: Raw) => {
+      assertMarkerAccount();
+      if (result.state === "pending") throw new Error("map-thumbnail/medals-unavailable");
+      const photoPositions = Array.isArray(result.photoLocations)
+        ? result.photoLocations.map((photo: { location?: unknown } | null) => photo?.location).filter(isRoutePosition)
+        : [];
+      const medals = await loadSegmentMapPlacements(readSegmentMapReferences(result.mapMedals), services, assertMarkerAccount);
+      return { medals, photoPositions };
+    };
+    let projected: { source: Raw; task: ReturnType<typeof project> } | undefined;
+    const projectOnce = (result: Raw) => {
+      assertMarkerAccount();
+      if (!projected || projected.source !== result) {
+        const task = project(result).catch(error => { if (projected?.task === task) projected = undefined; throw error; });
+        projected = { source: result, task };
+      }
+      return projected.task;
+    };
+    let publication: ReturnType<typeof project> | undefined;
+    let previewWasPending = false;
+    return {
+      async mapMedals() {
+        // A new live preview may try again after a pending result. Do not compete with publication's retry.
+        if (previewWasPending && !publication) { response = undefined; previewWasPending = false; }
+        const result = await readOnce();
+        previewWasPending = result.state === "pending";
+        return (await projectOnce(result)).medals;
+      },
+      async mapMarkers() {
+        assertMarkerAccount();
+        return publication ??= (async () => {
+          let result = await readOnce();
+          if (result.state === "pending") {
+            // Publication waits once for pending markers while the live preview can fall back immediately.
+            await new Promise(resolve => setTimeout(resolve, 750));
+            response = undefined;
+            result = await readOnce();
+          }
+          return projectOnce(result);
+        })().catch(error => { publication = undefined; throw error; });
+      },
+    };
+  }
+
   return {
     async load(activityId: string) {
       const data = await call<PublicActivityDetail>("getActivityPublicDetail", { activityId });
@@ -101,12 +168,9 @@ export function createPublicActivityClient(services: FirebaseServices, options: 
         ...streams, runningBestEffortsFacts: validatedRunEffortFacts(result.runningBestEffortsFacts, result.streamInputRevision) ?? undefined,
       }, result.cadenceUnit) };
     },
-    async mapMedals(activityId: string) {
-      const result = await call<{ activityId: string; state: string; mapMedals?: unknown }>("getActivityPublicStreams", { activityId, mapMedalsOnly: true });
-      if (result.activityId !== activityId || !["available", "unavailable"].includes(result.state)
-        || !Array.isArray(result.mapMedals)) throw new Error("map-thumbnail/medals-unavailable");
-      return loadSegmentMapPlacements(readSegmentMapReferences(result.mapMedals), services, assertAccount);
-    },
+    createMapMarkerRead,
+    mapMarkers: (activityId: string) => createMapMarkerRead(activityId).mapMarkers(),
+    mapMedals: (activityId: string) => createMapMarkerRead(activityId).mapMedals(),
     setNativeMemo: (activityId: string, memo: string, expectedMemoRevision: string) => call<{ status: "updated" | "unchanged"; memoRevision: string }>("setActivityNativeMemo", { activityId, memo, expectedMemoRevision }),
     photos: (activityId: string) => call<{ photos: NonNullable<PublicActivityDetail["content"]["photos"]>; truncated: boolean }>("getActivityPublicPhotos", { activityId }),
     comments: (activityId: string, cursor: string | null = null) => call<PublicCommentsPage>("getActivityPublicComments", { activityId, ...(cursor ? { cursor } : {}) }),

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { User } from "firebase/auth";
 import type { Activity } from "@shared/types";
 import { useFirebaseServices, type FirebaseServices } from "../contexts/FirebaseServicesContext";
@@ -8,7 +8,10 @@ import { logClientError } from "../services/errorLogger";
 const MAX_PAGES = 10;
 const EMPTY: Activity[] = [];
 type Context = { services: FirebaseServices; rideId: string; user: User | null; revision: number };
-type PageState = { context: Context; activities: Activity[]; cursor: string | null; pages: number };
+type PageState = {
+  context: Context; activities: Activity[]; cursor: string | null; pages: number;
+  hiddenIds?: ReadonlySet<string>; blockedAuthors?: ReadonlySet<string>;
+};
 /** Bounded public observations; raw activity documents never enter the group view. */
 export function useGroupRideActivities(rideId: string | undefined, user: User | null) {
   const services = useFirebaseServices();
@@ -19,8 +22,29 @@ export function useGroupRideActivities(rideId: string | undefined, user: User | 
   const active = useRef<Context | null>(null);
   const pending = useRef(false);
   const current = state && state.context.rideId === rideId && state.context.services === services && state.context.user === user && state.context.revision === revision ? state : null;
+  const onActivityChanged = useEffectEvent((event: Event) => {
+    const { uid, activityId, targetUid, hidden, blocked, membershipMayChange, groupRideId } = (event as CustomEvent<{
+      uid?: string; activityId?: string; targetUid?: string; hidden?: boolean; blocked?: boolean;
+      membershipMayChange?: boolean; groupRideId?: string | null;
+    }>).detail ?? {};
+    if (uid && uid !== user?.uid) return;
+    if (current && event.type === "orider:activity-safety-changed" && ((hidden && activityId) || (blocked && targetUid))) {
+      setState(previous => {
+        if (previous?.context !== current.context) return previous;
+        const hiddenIds = hidden && activityId ? new Set([...(previous.hiddenIds ?? []), activityId]) : previous.hiddenIds;
+        const blockedAuthors = blocked && targetUid ? new Set([...(previous.blockedAuthors ?? []), targetUid]) : previous.blockedAuthors;
+        const activities = previous.activities.filter(activity => !hiddenIds?.has(activity.id) && !blockedAuthors?.has(activity.userId));
+        return { ...previous, activities, hiddenIds, blockedAuthors };
+      });
+      return;
+    }
+    if (groupRideId && groupRideId !== rideId) return;
+    // Comment and feed-photo metadata do not change this ride's roster or its stream-derived view.
+    if (membershipMayChange === false) return;
+    setRevision(value => value + 1);
+  });
   useEffect(() => {
-    const refresh = () => setRevision(value => value + 1);
+    const refresh = (event: Event) => onActivityChanged(event);
     window.addEventListener("orider:activity-content-changed", refresh);
     window.addEventListener("orider:activity-safety-changed", refresh);
     return () => {
@@ -50,9 +74,14 @@ export function useGroupRideActivities(rideId: string | undefined, user: User | 
     try {
       const page = await loadActivityDiscovery(services, { scope: "groupRide", rideId: context.rideId, limit: 20, cursor: current.cursor });
       if (active.current !== context) return;
-      const items = new Map(current.activities.map(activity => [activity.id, activity]));
-      page.items.forEach(activity => items.set(activity.id, activity));
-      setState({ context, activities: [...items.values()], cursor: page.nextCursor, pages: current.pages + 1 });
+      setState(previous => {
+        if (previous?.context !== context) return previous;
+        const items = new Map(previous.activities.map(activity => [activity.id, activity]));
+        page.items.forEach(activity => {
+          if (!previous.hiddenIds?.has(activity.id) && !previous.blockedAuthors?.has(activity.userId)) items.set(activity.id, activity);
+        });
+        return { ...previous, activities: [...items.values()], cursor: page.nextCursor, pages: previous.pages + 1 };
+      });
     } catch (err) {
       if (active.current !== context) return;
       logClientError("useGroupRideActivities.loadMore", err);

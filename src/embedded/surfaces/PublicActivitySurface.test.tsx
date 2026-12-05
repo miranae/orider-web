@@ -2,9 +2,11 @@ import { auth } from "../../services/firebase";
 import { track } from "../../services/analytics";
 import { MemoryRouter } from "react-router-dom";
 import type { ReactElement } from "react";
-import { act, cleanup, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as rtlRender, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePublicActivitySession, type PublicActivitySessionOptions } from "../../hooks/usePublicActivitySession";
+import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
+import { clearPublicActivityDetails } from "../../services/publicActivityDetailCache";
 import PublicActivitySafety from "./PublicActivitySafety";
 // Controller probe: rendering is separately covered by the existing ActivityPage tests.
 function PublicActivitySurface(props: PublicActivitySessionOptions) {
@@ -24,6 +26,17 @@ function PublicActivitySurface(props: PublicActivitySessionOptions) {
 }
 import type { PublicActivityDetail } from "../../services/publicActivityDetail";
 
+vi.mock("firebase/firestore", async importOriginal => ({
+  ...await importOriginal<typeof import("firebase/firestore")>(),
+  doc: (_: unknown, collection: string, id: string) => ({ path: `${collection}/${id}` }),
+  onSnapshot: (_: unknown, _options: unknown, next: (snapshot: unknown) => void) => {
+    next({ data: () => ({ seq: 1 }), metadata: { fromCache: false } });
+    return () => {};
+  },
+}));
+function changeActivity() {
+  fireEvent(window, new CustomEvent("orider:activity-content-changed", { detail: { activityId: "native-ride" } }));
+}
 vi.mock("../../services/analytics", () => ({ track: vi.fn() }));
 const render = (element: ReactElement) => rtlRender(element, { wrapper: MemoryRouter });
 const authState = vi.hoisted(() => ({ uid: "viewer" }));
@@ -38,9 +51,26 @@ const fixture = (): PublicActivityDetail => ({
   viewerHasKudos: false, content: { status: "ready", activityId: "native-ride", comments: [], memo: "바람이 좋았어요", photos: [] },
 });
 const props = { activityId: "native-ride", retryKey: 0, onReady: vi.fn(), onError: vi.fn() };
-afterEach(cleanup);
-beforeEach(() => { authState.uid = "viewer"; vi.clearAllMocks(); mocks.load.mockResolvedValue(fixture()); mocks.setKudos.mockResolvedValue({ enabled: true }); mocks.postComment.mockResolvedValue({ commentId: "new" }); });
+function clearTestDetailCache() {
+  const services = renderHook(useFirebaseServices);
+  clearPublicActivityDetails(services.result.current);
+  services.unmount();
+}
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+beforeEach(() => {
+  clearTestDetailCache();
+  authState.uid = "viewer"; vi.clearAllMocks(); mocks.load.mockReset().mockResolvedValue(fixture()); mocks.setKudos.mockReset().mockResolvedValue({ enabled: true }); mocks.postComment.mockReset().mockResolvedValue({ commentId: "new" });
+});
 describe("authorized activity session controller", () => {
+  it("reuses the same result after a detail surface is reopened", async () => {
+    const first = render(<PublicActivitySurface {...props} embedded />);
+    await screen.findByText("한강 라이딩");
+    first.unmount();
+    render(<PublicActivitySurface {...props} embedded />);
+    await screen.findByText("한강 라이딩");
+    expect(mocks.load).toHaveBeenCalledTimes(1);
+  });
+
   it("preserves comment text on failure and reads back after confirmed success", async () => {
     mocks.postComment.mockRejectedValueOnce(new Error("offline"));
     render(<PublicActivitySurface {...props} />);
@@ -66,7 +96,7 @@ describe("authorized activity session controller", () => {
     await screen.findByRole("alert");
     const requestId = mocks.postComment.mock.calls[0][2];
     mocks.load.mockRejectedValueOnce(new Error("offline")).mockRejectedValueOnce(new Error("still offline"));
-    fireEvent(window, new Event("focus"));
+    changeActivity();
     fireEvent.click(await screen.findByRole("button", { name: "연결 다시 확인" }));
     fireEvent.click(await screen.findByRole("button", { name: "다시 시도" }));
     await screen.findByText("한강 라이딩");
@@ -105,7 +135,7 @@ describe("authorized activity session controller", () => {
     await screen.findByText("한강 라이딩");
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "폐기할 초안" } });
     mocks.load.mockRejectedValueOnce({ code });
-    fireEvent(window, new Event("focus"));
+    changeActivity();
     fireEvent.click(await screen.findByRole("button", { name: "다시 시도" }));
     await screen.findByRole("textbox");
     expect(screen.getByRole("textbox")).toHaveValue("");
@@ -249,34 +279,34 @@ it("does not expose report/hide/block controls for the activity owner", async ()
   expect(screen.queryByRole("button", { name: "작성자 차단" })).not.toBeInTheDocument();
 });
 
-it("removes old geometry after a failed focus check and keeps it hidden until a successful read", async () => {
+it("removes old geometry after a failed invalidation check and keeps it hidden until a successful read", async () => {
   const data = fixture(); data.mapPreview = { imageUrl: "https://maps.example.test/old", encodedPolyline: null };
   mocks.load.mockResolvedValueOnce(data).mockRejectedValueOnce(new Error("offline"));
   render(<PublicActivitySurface {...props} />);
   await screen.findByRole("img", { name: "라이딩 경로" });
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "보존 초안" } });
-  fireEvent.focus(window);
+  changeActivity();
   await waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(2));
   expect(screen.queryByRole("img", { name: "라이딩 경로" })).not.toBeInTheDocument();
   expect(screen.getByRole("textbox")).toHaveValue("보존 초안");
   mocks.load.mockResolvedValueOnce({ ...data, mapPreview: { imageUrl: null, encodedPolyline: null } });
-  fireEvent.focus(window);
+  changeActivity();
   await waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(3));
   expect(screen.queryByRole("img", { name: "라이딩 경로" })).not.toBeInTheDocument();
 });
-it("does not poll a visible detail, and revokes the whole detail when a return check is denied", async () => {
+it("does not poll a visible detail, and revokes the whole detail when a changed-activity check is denied", async () => {
   render(<PublicActivitySurface {...props} />);
   await screen.findByText("한강 라이딩");
   vi.useFakeTimers();
   try {
     // 가짜 시계 아래에서 새로 마운트해 주기 호출이 없는지 본다.
-    cleanup(); mocks.load.mockReset().mockResolvedValueOnce(fixture()).mockRejectedValueOnce({ code: "functions/permission-denied" });
+    cleanup(); clearTestDetailCache(); mocks.load.mockReset().mockResolvedValueOnce(fixture()).mockRejectedValueOnce({ code: "functions/permission-denied" });
     render(<PublicActivitySurface {...props} />);
     await act(async () => { await Promise.resolve(); });
     await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000); });
     expect(mocks.load).toHaveBeenCalledTimes(1);
     expect(screen.getByText("한강 라이딩")).toBeInTheDocument();
-    await act(async () => { fireEvent(document, new Event("visibilitychange")); await Promise.resolve(); });
+    await act(async () => { changeActivity(); await Promise.resolve(); });
     expect(mocks.load).toHaveBeenCalledTimes(2);
     expect(screen.queryByText("한강 라이딩")).not.toBeInTheDocument();
   } finally { vi.useRealTimers(); }
@@ -287,7 +317,7 @@ it("hides geometry while backgrounded and ignores a late response from before ba
   mocks.load.mockResolvedValueOnce(data).mockReturnValueOnce(new Promise(r => { resolve = r; }));
   render(<PublicActivitySurface {...props} />);
   await screen.findByRole("img", { name: "라이딩 경로" });
-  fireEvent.focus(window);
+  changeActivity();
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
   fireEvent(document, new Event("visibilitychange"));
   await act(async () => resolve(data));
@@ -302,7 +332,7 @@ it("does not restore revoked geometry from a late social aggregate response", as
   render(<PublicActivitySurface {...props} />);
   await screen.findByRole("img", { name: "라이딩 경로" });
   fireEvent.click(screen.getByRole("button", { name: /좋아요/ }));
-  fireEvent.focus(window);
+  changeActivity();
   await waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(2));
   await act(async () => resolve({ enabled: true }));
   await waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(3));

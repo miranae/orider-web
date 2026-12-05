@@ -34,24 +34,20 @@ beforeEach(() => {
   subscribeWorld.mockClear();
 });
 
-it("never renders cached raw geometry or image of a hidden-endpoint activity while public map is unverified", () => {
-  const { container } = render(<ActivityRouteThumbnail {...privatePreview} mapPrivacyEnabled />);
+it("never renders cached raw geometry or image outside an approved feed while public map is unverified", () => {
+  const { container } = render(<ActivityRouteThumbnail {...privatePreview} />);
   expectNoPrivatePreview(container);
   expect(container.querySelector("[data-map-thumbnail-skeleton]")).toBeInTheDocument();
 });
 
-it.each([
-  { failed: false, mapPrivacyEnabled: false },
-  { failed: false, mapPrivacyEnabled: true },
-  { failed: true, mapPrivacyEnabled: true },
-])("resolved unavailable/failed=$failed (hidden endpoints=$mapPrivacyEnabled) becomes an accessible notice without cached geometry", async ({ failed, mapPrivacyEnabled }) => {
+it.each([false, true])("an unavailable map or lookup failure ($0) shows a notice without cached geometry", async failed => {
   if (failed) setCallableImplementation("getActivityPublicMaps", () => { throw Error("offline"); });
   else setCallableResult("getActivityPublicMaps", { data: { items: [{ activityId: "a", unavailable: true }] } });
-  const { container, rerender } = render(<ActivityRouteThumbnail {...privatePreview} mapPrivacyEnabled={mapPrivacyEnabled} />);
+  const { container, rerender } = render(<ActivityRouteThumbnail {...privatePreview} />);
   expect(await screen.findByRole("status")).toBeInTheDocument();
   expectNoPrivatePreview(container);
 
-  rerender(<ActivityRouteThumbnail {...privatePreview} activityId="next" mapPrivacyEnabled />);
+  rerender(<ActivityRouteThumbnail {...privatePreview} activityId="next" />);
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
   expect(container.querySelector("[data-map-thumbnail-skeleton]")).toBeInTheDocument();
 });

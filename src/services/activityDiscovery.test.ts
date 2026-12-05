@@ -4,6 +4,7 @@ import { BUNDLED_FUNCTIONS_BASES, BUNDLED_AI_BASES, type RuntimeConfig } from '.
 import type {FirebaseServices} from '../contexts/FirebaseServicesContext';
 import {loadActivityDiscovery,mapDiscoveryActivity} from './activityDiscovery';
 import {activityFeedSourceRevision,resolveActivityMemo} from './activityFeedContent';
+import { encodePolyline } from '../utils/polyline';
 import * as errorLogger from './errorLogger';
 const mocks=vi.hoisted(()=>({call:vi.fn(),ready:vi.fn(),getFunctions:vi.fn(()=>({kind:'regional'})),callable:vi.fn(),config:{appEnvironment:'stage'} as RuntimeConfig}));
 vi.mock('firebase/functions',()=>({getFunctions:mocks.getFunctions,httpsCallable:(...args:unknown[])=>{mocks.callable(...args);return mocks.call;},connectFunctionsEmulator:vi.fn()}));
@@ -31,16 +32,35 @@ it('retains both server-provided map shapes for the feed', () => {
  expect(mapDiscoveryActivity(v)).toMatchObject({ mapImageUrl: v.mapPreview.imageUrl, squareMapImageUrl: v.mapPreview.squareImageUrl });
  expect(mapDiscoveryActivity(item()).squareMapImageUrl).toBeNull();
 });
-it('preserves optional map revision and privacy fields from discovery', async () => {
+it('projects validated multipart geometry into the approved feed preview', async () => {
+ const data = page();
+ const encodedPolylineParts = [encodePolyline([[37, 127], [37.01, 127.01]]), encodePolyline([[38, 128], [38.01, 128.01]])];
+ data.items[0]!.mapPreview.encodedPolylineParts = encodedPolylineParts;
+ mocks.call.mockResolvedValueOnce({ data });
+ const result = await loadActivityDiscovery(services, { scope: 'all' });
+ expect(result.items[0]).toMatchObject({ thumbnailTrack: '', encodedPolylineParts, feedMapPreviewApproval: { uid: viewer.uid } });
+
+ data.items[0]!.mapPreview.encodedPolyline = encodedPolylineParts[0]!;
+ mocks.call.mockResolvedValueOnce({ data });
+ await expect(loadActivityDiscovery(services, { scope: 'all' })).rejects.toThrow('invalid_activity_discovery');
+});
+it.each(['all', 'following', 'friends', 'self'] as const)('reuses the current-session approved map in the %s home feed', async scope => {
+ const { items } = await loadActivityDiscovery(services, { scope });
+ expect(items[0]?.feedMapPreviewApproval).toEqual({ uid: viewer.uid, signedInAt: undefined });
+});
+it('leaves group ride cards on the live map verification path', async () => {
+ const { items } = await loadActivityDiscovery(services, { scope: 'groupRide', rideId: 'ride' });
+ expect(items[0]?.feedMapPreviewApproval).toBeUndefined();
+});
+it('preserves optional map revisions from discovery', async () => {
  const v = page();
- Object.assign(v.items[0]!, { contentRevision: 3, contentSelectedRevision: 0, mapPrivacyEnabled: true });
+ Object.assign(v.items[0]!, { contentRevision: 3, contentSelectedRevision: 0 });
  mocks.call.mockResolvedValueOnce({ data: v });
  const result = await loadActivityDiscovery(services, { scope: 'all' });
- expect(result.items[0]).toMatchObject({ contentRevision: 3, contentSelectedRevision: 0, mapPrivacyEnabled: true });
+ expect(result.items[0]).toMatchObject({ contentRevision: 3, contentSelectedRevision: 0 });
  const legacy = mapDiscoveryActivity(item());
  expect(legacy.contentRevision).toBeUndefined();
  expect(legacy.contentSelectedRevision).toBeUndefined();
- expect(legacy.mapPrivacyEnabled).toBeUndefined();
 });
 it('preserves the effort count for feed thumbnail generation',()=>{const v=item();v.activity.segmentEffortCount=87;expect(mapDiscoveryActivity(v).segmentEffortCount).toBe(87);});
 it('calls the real named transport and permits empty pages with continuation',async()=>{const p=page();p.items=[];p.nextCursor='ad1.signed' as never;p.exhausted=false;p.scannedCount=50;mocks.call.mockResolvedValue({data:p});const result=await loadActivityDiscovery(services,{scope:'groupRide',rideId:'ride',limit:20});expect(result.items).toEqual([]);expect(result.nextCursor).toBe('ad1.signed');expect(mocks.call).toHaveBeenCalledWith({scope:'groupRide',rideId:'ride',limit:20});});

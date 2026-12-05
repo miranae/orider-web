@@ -4,9 +4,12 @@ import { Route, Routes } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import i18n from "i18next";
 import enGroup from "../../i18n/resources/en/group.json";
-import { setCollectionDocs, setDocData, mockCallableInvocations } from "../../__tests__/mocks/firebase";
+import { setCollectionDocs, mockCallableInvocations } from "../../__tests__/mocks/firebase";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import GroupRidePage from "./GroupRidePage";
+
+const authorizedStreams = new Map<string, unknown>();
+vi.mock("../../services/personalDataApi", () => ({ getActivityStreamsWithAuth: async (_auth: unknown, id: string) => authorizedStreams.get(id) }));
 
 const { elevation } = vi.hoisted(() => ({ elevation: vi.fn() }));
 vi.mock("../../hooks/useGroup", () => ({ useGroup: () => ({ group: { toggles: { ridePhotos: false } } }) }));
@@ -18,14 +21,15 @@ vi.mock("react-map-gl/mapbox", () => ({ default: () => null, Source: () => null,
 
 beforeEach(async () => {
   elevation.mockClear();
+  authorizedStreams.clear();
   i18n.addResourceBundle("en", "group", enGroup, true, true);
   await i18n.changeLanguage("ko");
   setCollectionDocs("activities", [
     { id: "base", userId: "base", nickname: "Base rider", type: "Ride", source: "orider", startTime: 1792105200000, summary: { distance: 2000, ridingTimeMillis: 3600000, averageSpeed: 10, averagePower: null, averageHeartRate: null, averageCadence: null } },
     { id: "runner", userId: "runner", nickname: "Runner", type: "Run", source: "orider", startTime: 1792105200000, summary: { distance: 1500, ridingTimeMillis: 3600000, averageSpeed: 10, averagePower: null, averageHeartRate: null, averageCadence: null } },
   ]);
-  setDocData("activity_streams/base", { distance: [0, 1000, 2000], altitude: [10, 20, 30], watts: [100, 200, 300], velocity_smooth: [1, 2, 3] });
-  setDocData("activity_streams/runner", { distance: [0, 400, 1500], altitude: [40, 50, 60], watts: [220, 250, 280] });
+  authorizedStreams.set("base", { distance: [0, 1000, 2000], altitude: [10, 20, 30], watts: [100, 200, 300], velocity_smooth: [1, 2, 3] });
+  authorizedStreams.set("runner", { distance: [0, 400, 1500], altitude: [40, 50, 60], watts: [220, 250, 280] });
 });
 
 function enableOverlay(name: string) {
@@ -65,7 +69,7 @@ it("shows distance-aligned recorded values per rider with selected sensors and n
 });
 
 it("does not attribute a later rider's plotted power to the base rider", async () => {
-  setDocData("activity_streams/base", { distance: [0, 1000, 2000], altitude: [10, 20, 30] });
+  authorizedStreams.set("base", { distance: [0, 1000, 2000], altitude: [10, 20, 30] });
   await open();
   enableOverlay("출력");
   act(() => elevation.mock.lastCall?.[0].onHoverIndex(1));
@@ -167,8 +171,8 @@ it("plots every selected record's sensors against its own distance with shared m
 
 it("aligns different recorded clocks rather than distances and displays each nearest sample time", async () => {
   const epoch = 1792105200000;
-  setDocData("activity_streams/base", { distance: [0, 1000, 2000], altitude: [10, 20, 30], time: [epoch, epoch + 60000, epoch + 120000], watts: [100, 200, 300] });
-  setDocData("activity_streams/runner", { distance: [0, 400, 1500], altitude: [40, 50, 60], time: [epoch / 1000 + 30, epoch / 1000 + 90, epoch / 1000 + 150], watts: [220, 250, 280] });
+  authorizedStreams.set("base", { distance: [0, 1000, 2000], altitude: [10, 20, 30], time: [epoch, epoch + 60000, epoch + 120000], watts: [100, 200, 300] });
+  authorizedStreams.set("runner", { distance: [0, 400, 1500], altitude: [40, 50, 60], time: [epoch / 1000 + 30, epoch / 1000 + 90, epoch / 1000 + 150], watts: [220, 250, 280] });
   await open();
   enableOverlay("출력");
   fireEvent.click(screen.getByRole("button", { name: "시간 (실제 시각)" }));
@@ -203,8 +207,8 @@ it("keeps the latest sample visible outside the plot until explicitly closed and
 
 it("keeps comparison rows mounted through invalid hover, explicit clear and axis changes", async () => {
   const epoch = 1792105200000;
-  setDocData("activity_streams/base", { distance: [0, 1000, 2000], altitude: [10, 20, 30], time: [epoch, epoch + 1000, epoch + 2000] });
-  setDocData("activity_streams/runner", { distance: [0, 1000, 3000], altitude: [40, 50, 60], time: [epoch, epoch + 1000, epoch + 2000] });
+  authorizedStreams.set("base", { distance: [0, 1000, 2000], altitude: [10, 20, 30], time: [epoch, epoch + 1000, epoch + 2000] });
+  authorizedStreams.set("runner", { distance: [0, 1000, 3000], altitude: [40, 50, 60], time: [epoch, epoch + 1000, epoch + 2000] });
   await open();
   const panel = screen.getByTestId("ride-chart-inspection");
   expect(panel).toHaveTextContent(i18n.t("group:ridePage.chart.selectSample"));
@@ -222,7 +226,7 @@ it("keeps comparison rows mounted through invalid hover, explicit clear and axis
 });
 
 it("inspects the full pointer coordinate beyond the base record without clamping other records", async () => {
-  setDocData("activity_streams/runner", { distance: [0, 1000, 3000], altitude: [40, 50, 60] });
+  authorizedStreams.set("runner", { distance: [0, 1000, 3000], altitude: [40, 50, 60] });
   await open();
   act(() => elevation.mock.lastCall?.[0].onHoverCoordinate(2.5));
   const panel = screen.getByTestId("ride-chart-inspection");
@@ -234,7 +238,7 @@ it("inspects the full pointer coordinate beyond the base record without clamping
 it("shows verified time-only sensors without invented GPS or altitude and preserves power/speed zero", async () => {
   const epoch = 1792105200000;
   setCollectionDocs("activities", [{ id: "sensor", userId: "sensor", nickname: "Sensor rider", source: "orider", type: "Ride", startTime: epoch, summary: { distance: 1000, ridingTimeMillis: 2000, averageSpeed: 10 } }]);
-  setDocData("activity_streams/sensor", { time: [epoch, epoch + 1000, epoch + 2000], heartrate: [0, 140, 150], watts: [0, 200, 250], velocity_smooth: [0, null, 2] });
+  authorizedStreams.set("sensor", { time: [epoch, epoch + 1000, epoch + 2000], heartrate: [0, 140, 150], watts: [0, 200, 250], velocity_smooth: [0, null, 2] });
   renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });
   await screen.findByTestId("ride-chart-inspection");
   await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
@@ -254,7 +258,7 @@ it("shows verified time-only sensors without invented GPS or altitude and preser
 it.each(["ko", "en"])("shows instantaneous values above observed averages in one persistent table in %s", async lang => {
   await i18n.changeLanguage(lang);
   const epoch = 1792105200000;
-  setDocData("activity_streams/base", { distance: [0, 1000, 2000], altitude: [10, 20, 30], time: [epoch, epoch + 1000, epoch + 2000], watts: [0, 100, 200], heartrate: [0, 120, 140], velocity_smooth: [0, 2, 4] });
+  authorizedStreams.set("base", { distance: [0, 1000, 2000], altitude: [10, 20, 30], time: [epoch, epoch + 1000, epoch + 2000], watts: [0, 100, 200], heartrate: [0, 120, 140], velocity_smooth: [0, 2, 4] });
   await open(lang);
   fireEvent.click(screen.getByRole("button", { name: i18n.t("group:ridePage.chart.timeMode") }));
   const panel = screen.getByTestId("ride-chart-inspection");
@@ -282,7 +286,7 @@ it.each(["ko", "en"])("shows instantaneous values above observed averages in one
 it("keeps exact range and formatted coverage accessible without adding visible coverage rows", async () => {
   const epoch = 1792105200000;
   const length = 3601;
-  setDocData("activity_streams/base", { time: Array.from({ length }, (_, index) => epoch + index * 1000), distance: Array.from({ length }, (_, index) => index * 10), altitude: Array(length).fill(20), watts: Array(length).fill(100), heartrate: Array(length).fill(140), velocity_smooth: Array(length).fill(3) });
+  authorizedStreams.set("base", { time: Array.from({ length }, (_, index) => epoch + index * 1000), distance: Array.from({ length }, (_, index) => index * 10), altitude: Array(length).fill(20), watts: Array(length).fill(100), heartrate: Array(length).fill(140), velocity_smooth: Array(length).fill(3) });
   await open();
   fireEvent.click(screen.getByRole("button", { name: "시간 (실제 시각)" }));
   act(() => elevation.mock.lastCall?.[0].onViewportChange([0, 3532 / 60], [0, 60]));

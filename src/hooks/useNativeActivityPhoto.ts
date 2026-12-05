@@ -1,68 +1,50 @@
-import { logClientError } from "../services/errorLogger";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { useAuth } from "../contexts/AuthContext";
-import { authorizeNativeActivityPhoto, loadNativeActivityPhoto, type NativePhotoReference } from "../services/nativeActivityPhoto";
+import type { NativePhotoReference } from "../services/nativeActivityPhoto";
+import { getFreshNativeActivityPhoto, subscribeNativeActivityPhoto } from "../services/nativeActivityPhotoCache";
 
-export const PHOTO_REVALIDATE_AFTER_MS = 5 * 60_000;
+export { PHOTO_REVALIDATE_AFTER_MS } from "../services/nativeActivityPhotoCache";
 
-/** No persistent cache or bearer URLs. Clear image bytes on account change, unmount and backgrounding. */
 export function useNativeActivityPhoto(photo: NativePhotoReference | undefined, enabled = true) {
   const services = useFirebaseServices();
   const { user } = useAuth();
+  const uid = user?.uid ?? null;
+  const viewer = services.auth?.currentUser;
+  const signedInAt = viewer?.metadata?.lastSignInTime;
   const activityId = photo?.activityId;
   const photoId = photo?.photoId;
-  const key = JSON.stringify([user?.uid ?? null, activityId, photoId]);
-  const [attempt, setAttempt] = useState(0);
+  const scope = useMemo(() => ({ services, uid, viewer, signedInAt, activityId, photoId }), [services, uid, viewer, signedInAt, activityId, photoId]);
   const [visible, setVisible] = useState(document.visibilityState !== "hidden");
-  const [result, setResult] = useState<{ key: string; services: typeof services; url: string | null; error: unknown } | null>(null);
+  const [result, setResult] = useState<{ scope: typeof scope; url: string | null; error: unknown } | null>(null);
+  const subscription = useRef<ReturnType<typeof subscribeNativeActivityPhoto>>(null);
+
   useEffect(() => {
-    const change = () => setVisible(document.visibilityState !== "hidden");
-    document.addEventListener("visibilitychange", change);
-    return () => document.removeEventListener("visibilitychange", change);
+    if (!activityId || !photoId) return;
+    const current = subscribeNativeActivityPhoto(services, uid, { activityId, photoId }, snapshot => setResult({ ...snapshot, scope }));
+    subscription.current = current;
+    return () => {
+      current?.close();
+      subscription.current = null;
+    };
+  }, [scope, services, uid, activityId, photoId]);
+  useEffect(() => { subscription.current?.setEnabled(enabled); }, [scope, enabled]);
+  useEffect(() => {
+    const onVisibility = () => {
+      const nowVisible = document.visibilityState !== "hidden";
+      if (nowVisible) subscription.current?.onVisible();
+      setVisible(nowVisible);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
-  useEffect(() => {
-    if (!enabled || !visible || !activityId || !photoId) return;
-    let active = true;
-    const viewer = services.auth?.currentUser;
-    const signedInAt = viewer?.metadata?.lastSignInTime;
-    const current = () => active && services.auth?.currentUser === viewer && viewer?.metadata?.lastSignInTime === signedInAt
-      && services.isSessionApproved?.(viewer ?? null) !== false;
-    let url: string | null = null;
-    // 주기 재확인 없음: 보이는 사진마다 30초마다 getActivityPhotoData 를 불러, 사진이 많은 화면을
-    // 띄워 두면 호출이 끝없이 쌓였다. 탭을 숨기면 바이트를 지우고 돌아올 때 다시 받으며(위 visible),
-    // 창 포커스는 마지막 확인 뒤 PHOTO_REVALIDATE_AFTER_MS 가 지났을 때만 권한을 다시 확인한다.
-    let verifiedAt = 0, checking = false;
-    const revoke = (error: unknown) => {
-      if (!active) return;
-      const code = (error as { code?: string } | null)?.code;
-      if (code !== "not-found" && code !== "functions/not-found") logClientError("useNativeActivityPhoto.revalidate", error, { activityId, photoId }, services);
-      if (url) URL.revokeObjectURL(url);
-      url = null;
-      setResult({ key, services, url: null, error });
-    };
-    const focus = () => {
-      if (!url || checking || Date.now() - verifiedAt < PHOTO_REVALIDATE_AFTER_MS) return;
-      checking = true;
-      void authorizeNativeActivityPhoto(services, { activityId, photoId })
-        .then(() => { verifiedAt = Date.now(); }, revoke)
-        .finally(() => { checking = false; });
-    };
-    setResult(null);
-    void loadNativeActivityPhoto(services, { activityId, photoId }).then(blob => {
-      if (!current()) return;
-      url = URL.createObjectURL(blob);
-      verifiedAt = Date.now();
-      setResult({ key, services, url, error: null });
-    }).catch(error => {
-      if (!(error instanceof Error && error.message === "account_changed")) {
-        logClientError("useNativeActivityPhoto.load", error, { activityId, photoId }, services, viewer, current() ? "" : "superseded", current);
-      }
-      if (current()) setResult({ key, services, url: null, error });
-    });
-    window.addEventListener("focus", focus);
-    return () => { active = false; window.removeEventListener("focus", focus); if (url) URL.revokeObjectURL(url); };
-  }, [key, services, activityId, photoId, attempt, enabled, visible]);
-  const current = enabled && visible && result?.key === key && result.services === services ? result : null;
-  return { url: current?.url ?? null, error: current?.error ?? null, retry: () => setAttempt(value => value + 1) };
+  const current = visible && services.isSessionApproved?.(viewer ?? null) !== false
+    ? result?.scope === scope ? result : photo ? getFreshNativeActivityPhoto(services, uid, photo) : null
+    : null;
+  return {
+    url: current?.url ?? null,
+    error: current?.error ?? null,
+    retry: () => subscription.current?.retry(),
+    rejectImage: (url: string) => subscription.current?.rejectImage(url),
+  };
 }

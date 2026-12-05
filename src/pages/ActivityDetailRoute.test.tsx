@@ -3,6 +3,8 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../contexts/LocaleContext", () => ({ useLocale: () => ({ units: "metric" }) }));
 import { track } from "../services/analytics";
+import { clearPublicActivityDetails } from "../services/publicActivityDetailCache";
+import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 vi.mock("../services/analytics", () => ({ track: vi.fn() }));
 import ActivityDetailRoute from "./ActivityDetailRoute";
 const mocks = vi.hoisted(() => ({ load: vi.fn(), getDocs: vi.fn(), uid: "viewer", enabled: true, auth: { currentUser: { uid: "viewer" } }, owner: vi.fn(), ownerProps: vi.fn() }));
@@ -11,14 +13,17 @@ vi.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ user: mocks.auth.c
 vi.mock("../contexts/FirebaseServicesContext", () => ({ useFirebaseServices: () => services }));
 const services = { auth: mocks.auth, firestore: {} };
 vi.mock("../services/publicActivityDetail", () => ({ isPublicActivityAccessError: (error: { code?: string }) => ["functions/permission-denied", "functions/not-found", "functions/failed-precondition"].includes(error.code ?? ""), createPublicActivityClient: () => ({ load: mocks.load }) }));
-vi.mock("firebase/firestore", () => ({ collection: vi.fn(), documentId: () => "__name__", getDocs: mocks.getDocs, query: vi.fn(), where: vi.fn(), limit: vi.fn() }));
+vi.mock("firebase/firestore", () => ({ collection: vi.fn(), doc: vi.fn(), onSnapshot: (_: unknown, _options: unknown, next: (snapshot: unknown) => void) => {
+  next({ data: () => ({ seq: 1 }), metadata: { fromCache: false } });
+  return () => {};
+}, documentId: () => "__name__", getDocs: mocks.getDocs, query: vi.fn(), where: vi.fn(), limit: vi.fn() }));
 vi.mock("./ActivityPage", () => ({ default: (props: { initialOwnerActivity?: unknown; detailMeasurement?: (outcome: string) => void; publicAccess?: { detailMeasurement?: (outcome: string) => void } }) => {
   if (props.publicAccess) return <div>public detail<button onClick={() => props.publicAccess?.detailMeasurement?.("success")}>body painted</button></div>;
   mocks.owner(); mocks.ownerProps(props); return <div>owner analysis</div>;
 } }));
 function route() { return <MemoryRouter initialEntries={["/activity/native"]}><Routes><Route path="/activity/:activityId" element={<ActivityDetailRoute />} /></Routes></MemoryRouter>; }
 afterEach(cleanup);
-beforeEach(() => { vi.clearAllMocks(); mocks.enabled = true; mocks.uid = "viewer"; mocks.auth.currentUser.uid = "viewer"; mocks.getDocs.mockResolvedValue({ docs: [] }); });
+beforeEach(() => { clearPublicActivityDetails(services as unknown as FirebaseServices); vi.clearAllMocks(); mocks.load.mockReset(); mocks.enabled = true; mocks.uid = "viewer"; mocks.auth.currentUser = { uid: "viewer" }; mocks.getDocs.mockResolvedValue({ docs: [] }); });
 describe("activity route public/owner boundary", () => {
   it("preserves the full existing activity page and avoids the new API while rollout is off", async () => {
     mocks.enabled = false;
@@ -102,10 +107,10 @@ it("records denied first requests and creates a new attempt on retry", async () 
  await screen.findByText("public detail"); fireEvent.click(screen.getByText("body painted"));
  expect(track).toHaveBeenCalledTimes(2);
 });
-it("cancels the old exact SDK session and never counts its late response", async () => {
+it("cancels a different viewer’s old request and never counts its late response", async () => {
  let resolve!: (value: unknown) => void;
  mocks.load.mockReturnValueOnce(new Promise(r => { resolve = r; })).mockReturnValueOnce(new Promise(() => {}));
- const view=render(route()); mocks.auth.currentUser={uid:"viewer"}; view.rerender(route());
+ const view=render(route()); mocks.auth.currentUser={uid:"different-viewer"}; view.rerender(route());
  await act(async () => resolve({activity:{id:"native",userId:"owner"}}));
  expect(screen.queryByText("public detail")).not.toBeInTheDocument();
  expect(track).toHaveBeenCalledTimes(1);
@@ -128,4 +133,26 @@ it("hands the authorized owner projection to a display-only bootstrap", async ()
  await screen.findByText("owner analysis");
  expect(mocks.ownerProps).toHaveBeenCalledWith(expect.objectContaining({ initialOwnerActivity: activity }));
  expect(mocks.load).toHaveBeenCalledTimes(1);
+});
+
+it("reuses a fresh authorization when the same detail is reopened", async () => {
+  mocks.load.mockResolvedValue({ activity: { id: "native", userId: "owner" } });
+  const first = render(route());
+  await screen.findByText("public detail");
+  first.unmount();
+  render(route());
+  await screen.findByText("public detail");
+  expect(mocks.load).toHaveBeenCalledTimes(1);
+});
+
+it("requires authorization again after an activity changed while the detail was closed", async () => {
+  mocks.load.mockResolvedValue({ activity: { id: "native", userId: "owner" } });
+  const first = render(route());
+  await screen.findByText("public detail");
+  first.unmount();
+  fireEvent(window, new CustomEvent("orider:activity-content-changed", { detail: { activityId: "native" } }));
+  mocks.load.mockRejectedValue({ code: "functions/permission-denied" });
+  render(route());
+  await screen.findByRole("alert");
+  expect(mocks.load).toHaveBeenCalledTimes(2);
 });

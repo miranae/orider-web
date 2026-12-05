@@ -5,6 +5,7 @@ import type { FirebaseServices } from '../contexts/FirebaseServicesContext';
 import { callApprovedActivityRead, reportApprovedActivityReadFailure } from '../embedded/callApprovedActivityRead';
 import { isFunctionsGatewayRuntime, getRuntimeConfig, isEmulatorRuntime } from './runtimeConfig';
 import { activityFeedSourceRevision } from './activityFeedContent';
+import { decodePublicMapPolylineParts } from "./publicActivityMaps";
 import { logClientError } from './errorLogger';
 /**
  * 공개 활동의 기준값은 서버가 활동 공개 범위 정책(P1)에 따라 내보낸다. null 또는 숫자 값 객체만 받는다.
@@ -27,7 +28,7 @@ function isThresholdBasis(value: unknown): boolean {
 }
 export type { ActivityDiscoveryRequest } from '@shared/activity-discovery';
 export type FeedMapPreviewApproval = { uid: string | null; signedInAt?: string };
-export type DiscoveryActivity = Activity & { discoveryFacts: ActivityDiscoveryItem['activity']['effectiveFacts']; activityRevision: string; feedMapPreviewApproval?: FeedMapPreviewApproval; squareMapImageUrl?: string | null; mapPrivacyEnabled?: boolean };
+export type DiscoveryActivity = Activity & { discoveryFacts: ActivityDiscoveryItem['activity']['effectiveFacts']; activityRevision: string; feedMapPreviewApproval?: FeedMapPreviewApproval; squareMapImageUrl?: string | null; encodedPolylineParts?: string[] };
 const finite = (value: unknown): number | null => typeof value==='number'&&Number.isFinite(value)&&value>=0?value:null;
 /**
  * 서버가 보낸 활동 단위 값만 그린다 — 원본 ID·스트림은 재구성하지 않는다.
@@ -49,9 +50,12 @@ export function mapDiscoveryActivity(item: ActivityDiscoveryItem): DiscoveryActi
   description:a.description,visibility:a.visibility as Activity['visibility'],source:a.source==='orider'||a.source==='strava'?a.source:undefined,summary,
   thumbnailTrack:item.mapPreview.encodedPolyline??'',mapImageUrl:item.mapPreview.imageUrl,squareMapImageUrl:item.mapPreview.squareImageUrl??null,groupId:null,groupRideId:null,gpxPath:null,deletedAt:null,
   viewerHasKudos:item.viewerHasKudos,segmentEffortCount:finite(a.segmentEffortCount)??0,photoCount:a.photoCount,kudosCount:a.kudosCount,commentCount:a.commentCount,activityRevision:item.presentationRevision,discoveryFacts:a.effectiveFacts};
+ if (item.mapPreview.encodedPolylineParts !== undefined) {
+  if (item.mapPreview.encodedPolyline !== null || !decodePublicMapPolylineParts(item.mapPreview.encodedPolylineParts)) throw Error('invalid_activity_discovery');
+  activity.encodedPolylineParts = item.mapPreview.encodedPolylineParts;
+ }
  if(item.contentRevision!==undefined)activity.contentRevision=item.contentRevision;
  if(item.contentSelectedRevision!==undefined)activity.contentSelectedRevision=item.contentSelectedRevision;
- if(typeof item.mapPrivacyEnabled==='boolean')activity.mapPrivacyEnabled=item.mapPrivacyEnabled;
  if(item.content.status==='ready')activity.feedContentV1={version:1,sourceRevision:activityFeedSourceRevision(activity),revision:item.presentationRevision,
   memo:item.content.memo,memoTruncated:item.content.memoTruncated,photos:item.content.photos,totalPhotoCount:item.content.totalPhotoCount,totalPhotoCountExact:item.content.totalPhotoCountExact};
  return item.generatedSummary ? {...activity, defaultSummaryV1: {version:1,state:"ready",sourceRevision:activityFeedSourceRevision(activity),formatterVersion:item.generatedSummary.formatterVersion,inputDigest:item.generatedSummary.inputDigest,text:item.generatedSummary.text}} : activity;
@@ -114,7 +118,7 @@ function validateDiscoveryPage(data: ActivityDiscoveryResponse, request: Activit
  if(!data||!Array.isArray(data.items)||data.items.length>Math.min(request.limit??20,20)||!Number.isFinite(data.expiresAt)||data.expiresAt<=Date.now()||data.totalCount!==null||data.consistency!=='current_authorized_seek_pages'||!Number.isInteger(data.scannedCount)||data.scannedCount<0||data.scannedCount>50||typeof data.exhausted!=='boolean'||data.exhausted!==(data.nextCursor===null)||data.nextCursor!==null&&(typeof data.nextCursor!=='string'||!data.nextCursor.startsWith('ad1.'))||data.order!==(request.order??'startTime_desc')||data.includesUndated!==(data.order==='id_asc'&&request.fromInclusive===undefined&&request.toExclusive===undefined))throw Error('invalid_activity_discovery');
  const ids=new Set<string>();
  for(const item of data.items){const a=item?.activity;if(request.anchorActivityId&&item.anchorBoundCoRider!==true)throw Error('invalid_activity_discovery');if(item.viewerHasKudos!==undefined&&typeof item.viewerHasKudos!=='boolean')throw Error('invalid_activity_discovery');if(!a||typeof a.id!=='string'||!a.id||ids.has(a.id)||typeof a.userId!=='string'||!a.userId||a.externalId!==null||!a.effectiveFacts||!isThresholdBasis(a.effectiveFacts.thresholdBasis)||!item.mapPreview||!item.content||!['ready','pending'].includes(item.content.status)||typeof item.presentationRevision!=='string'||!/^[a-f0-9]{64}$/.test(item.presentationRevision))throw Error('invalid_activity_discovery');if(item.generatedSummary&&(!/^[a-f0-9]{64}$/.test(item.generatedSummary.inputDigest)||!/^[a-z0-9][a-z0-9._-]{0,99}$/i.test(item.generatedSummary.formatterVersion)||!['ko','en'].every(lang=>{const text=item.generatedSummary!.text?.[lang as 'ko'|'en'];return typeof text==='string'&&text.trim().length>0&&text.length<=3500;})))throw Error('invalid_activity_discovery');ids.add(a.id);}
- const feed = request.scope === 'all' || request.scope === 'following';
+ const feed = request.scope === 'all' || request.scope === 'following' || request.scope === 'friends' || request.scope === 'self';
  return {...data,items:data.items.map(item=>{
   const activity=mapDiscoveryActivity(item);
   if(feed)activity.feedMapPreviewApproval=approval;

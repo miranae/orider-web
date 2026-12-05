@@ -8,6 +8,8 @@ vi.mock("../../hooks/useActivityAnalysisModel",()=>({useActivityAnalysisModel:()
   analysisTabProps:{activityId:"public",isOwner:false},
   retryActivity:vi.fn(),retryStreams:vi.fn(),
 })}));
+// 비소유자 활동은 공개 접근 경로(ActivityPublicAccess)를 거친다 — 공개 세션이 허가된 모델을 넘긴 상태를 재현한다.
+vi.mock("../../features/activity/detail/ActivityPublicAccess",()=>({ActivityPublicAccess:(p:{children:(value:unknown)=>unknown})=>p.children({model:{activity:{id:"public"},metrics:{status:"ready",metrics:null}}})}));
 vi.mock("../../features/activity/detail/ActivityOverviewEvidence",()=>({default:(value:unknown)=>{props.evidence(value);return <div data-testid="evidence"/>;}}));
 vi.mock("../../components/AnalysisTab",()=>({default:(value:unknown)=>{props.analysis(value);return <div data-testid="analysis"/>;}}));
 it("public embed forwards viewer ownership",()=>{

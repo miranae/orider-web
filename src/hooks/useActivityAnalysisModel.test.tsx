@@ -330,6 +330,16 @@ describe("useActivityAnalysisModel", () => {
     if (status === "pending") expect(streamReads()).toHaveLength(0);
   });
 
+  it("owner probe never subscribes to visitor metrics or requests streams before public access", async () => {
+    const activity = makeActivity("orider_probe", "another-owner");
+    seedActivity(activity);
+    const { result } = renderHook(() => useActivityAnalysisModel(activity.id, undefined, undefined, { ownerProbeOnly: true }));
+    await waitFor(() => expect(result.current.activity?.id).toBe(activity.id));
+    expect(result.current.isActivityOwner).toBe(false);
+    expect(vi.mocked(onSnapshot).mock.calls.some(([ref]) => String((ref as { path?: string }).path).includes("activity_metrics"))).toBe(false);
+    expect(streamReads()).toHaveLength(0);
+  });
+
   it("uses corrected nulls with no server sensor candidates", async () => {
     const activity = makeActivity("orider_no_sensor_summary");
     seedActivity(activity);

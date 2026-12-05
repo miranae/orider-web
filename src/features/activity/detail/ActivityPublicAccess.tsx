@@ -60,7 +60,7 @@ function ActivityPublicAccessSession({ children, ...options }: PublicActivitySes
  // 접근 거부는 로그인하지 않은 사람에게만 해결 경로(로그인)가 있다 — 팔로워 공개 활동 등. 로그인한 사람에겐 글자 그대로.
  const signInResolve = useSignInResolve();
  const accessDeniedResolve = session.accessDenied && (!session.user || session.user.isAnonymous) ? signInResolve : undefined;
- const { detail, mapFresh, verifiedMap, client } = session;
+ const { detail, mapFresh, verifiedMap, client, receipt } = session;
  const routeParts = useMemo(() => {
    const map = mapFresh && verifiedMap?.client === client ? verifiedMap.value : null;
    return map?.encodedPolylineParts === undefined ? undefined : decodePublicMapPolylineParts(map.encodedPolylineParts) ?? undefined;
@@ -75,10 +75,10 @@ function ActivityPublicAccessSession({ children, ...options }: PublicActivitySes
    } as unknown as Activity;
    if (detail.content.status === "ready") activity.feedContentV1 = { version: 1, sourceRevision: activityFeedSourceRevision(activity), revision: a.activityRevision ?? "current-access",
      memo: detail.content.memo ?? null, memoTruncated: detail.content.memoTruncated === true, photos: detail.content.photos ?? [], totalPhotoCount: activity.photoCount ?? 0, totalPhotoCountExact: detail.content.totalPhotoCountExact };
-   return { activity: withActivityPresentation(activity), metrics: metricsState(detail.metrics), accessRevision: JSON.stringify([a.id, a.activityRevision, detail.metrics?.revisionId, detail.metrics?.etag]), onAccessRevoked: session.revokeAccess };
- }, [detail, mapFresh, verifiedMap, client]);
+   return { activity: withActivityPresentation(activity), metrics: metricsState(detail.metrics), accessRevision: JSON.stringify([a.id, a.activityRevision, detail.metrics?.revisionId, detail.metrics?.etag]), accessReceipt: receipt, onAccessRevoked: session.revokeAccess };
+ }, [detail, mapFresh, verifiedMap, client, receipt, session.revokeAccess]);
  if (session.removed?.scope === session.safetyScope) return <div className="site-shell"><Text role="status" tabIndex={-1} ref={node => node?.focus()}>{t(`publicSafety.${session.removed.action}Done`)}</Text><LocalizedLink to="/">{t("publicSafety.home")}</LocalizedLink></div>;
  if (session.loading) return <ActivityDetailLoading />;
  if (session.failed || !detail) return <EmbeddedSurfaceState title={t("publicDetail.title")} message={session.accessDenied ? t("publicDetail.accessDenied") : undefined} resolve={accessDeniedResolve} onRetry={session.retry} />;
- return <RevalidationBoundary fresh={session.mapFresh} fallback={<EmbeddedSurfaceState title={t("publicDetail.title")} message={t("publicDetail.mapLoading")} onRetry={session.retry} />}>{children({ session, model, routeParts })}{session.user && !session.user.isAnonymous && session.user.uid !== detail.activity.userId && <section className="site-shell" aria-label={t("publicSafety.actions")}><PublicActivitySafety activityId={detail.activity.id} authorId={detail.activity.userId} client={session.client} onRemoved={session.remove} onAccessRevoked={session.revokeAccess} /></section>}</RevalidationBoundary>;
+ return <RevalidationBoundary fresh={session.mapFresh} fallback={<EmbeddedSurfaceState title={t("publicDetail.title")} message={t(session.mapCheckNeeded ? "publicDetail.accessCheckNeeded" : "publicDetail.mapLoading")} onRetry={session.retry} />}>{children({ session, model, routeParts })}{session.user && !session.user.isAnonymous && session.user.uid !== detail.activity.userId && <section className="site-shell" aria-label={t("publicSafety.actions")}><PublicActivitySafety activityId={detail.activity.id} authorId={detail.activity.userId} client={session.client} onRemoved={session.remove} onAccessRevoked={session.revokeAccess} /></section>}</RevalidationBoundary>;
 }

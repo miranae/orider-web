@@ -11,17 +11,19 @@ import { ActivityReanalysisControl } from "../features/activity/detail/ActivityR
 import type { JourneyOutcome } from "../services/journeyMeasurement";
 import { useJourneyReadiness, ownerAnalysisOutcome } from "../hooks/useJourneyReadiness";
 import { activityIndependentRoute } from "../features/activity/detail/activityIndependentRoute";
-import { isPublicActivityAccessError, type PublicActivityDetail } from "../services/publicActivityDetail";
+import { createPublicActivityClient, type PublicActivityDetail } from "../services/publicActivityDetail";
+import type { PublicActivityReceipt } from "../services/publicActivityDetailCache";
 import ActivityDetailLoading from "../features/activity/detail/ActivityDetailLoading";
 import { useAuthorizedActivityComments } from "../features/activity/detail/useAuthorizedActivityComments";
 import { ActivityPublicAccess, type ActivityPublicAccessState } from "../features/activity/detail/ActivityPublicAccess";
+import { usePublicActivityPhotoInventory } from "../features/activity/detail/usePublicActivityPhotoInventory";
 import type { PublicActivitySessionOptions } from "../hooks/usePublicActivitySession";
-import { createActivityMapPrivacyClient } from "../services/activityMapPrivacy";
-import { ActivityMapPrivacyPanel, ActivityMapPrivacyTrigger, useActivityMapPrivacy } from "../components/activity/ActivityMapPrivacyControl";
-import { loadActivityDiscovery } from "../services/activityDiscovery";
+import ActivityMapThumbnailReplaceControl from "../components/activity/ActivityMapThumbnailReplaceControl";
+import { useCoRiderActivities } from "../hooks/useCoRiderActivities";
 import RouteInventoryReturn from "../features/activity/detail/RouteInventoryReturn";
 import { announceActivityContentChange } from "../services/activityContentChanged";
 import { uploadNativeActivityPhoto } from "../services/nativeActivityPhoto";
+import { expireCachedNativeActivityPhotos, revokeCachedNativeActivityPhoto } from "../services/nativeActivityPhotoCache";
 import { hiddenProviderPhotoIds, stravaOverviewPhotoTotal, withoutHiddenProviderPhotos, withoutHiddenStreamPhotos } from "../features/activity/detail/providerPhotoVisibility";
 import { useProviderPhotoHiding } from "../features/activity/detail/useProviderPhotoHiding";
 import { NativeActivityMemoEditorView, useNativeMemoEditor } from "../components/activity/NativeActivityMemoEditor";
@@ -108,7 +110,6 @@ import { useSegmentMapMedals } from "../features/activity/detail/useSegmentMapMe
 import { resizeImageToWebp } from "../features/activity/detail/imageResize";
 import { useActivityUnitFormatters, useFormatFullDate, useTimeAgo, type UploadedPhoto } from "../features/activity/detail/activityDisplay";
 import { RideActivityRouteButton } from "../features/activity/detail/RideActivityRouteButton";
-import { selectActualCoRiders } from "../utils/coRiders";
 import { isPermissionDeniedError } from "../utils/firebaseErrors";
 import { ActivityShareButton } from "../features/activity/share/ActivityShareButton";
 import type { ActivityShareMetric } from "../features/activity/share/activityShareCard";
@@ -120,10 +121,10 @@ import { fitnessDateKeyFor } from "@shared/training/dateKey";
 import { ICON_SIZE } from "../theme/tokens/icon";
 /** 숨김 목록이 없을 때 매 렌더 같은 배열을 쓰도록 둔다(임시 값 비교가 참조로 흔들리지 않게). */
 const NO_HIDDEN_PROVIDER_IDS: string[] = [];
-export default function ActivityPage({ publicAccess, initialOwnerActivity, initialOwnerActivityVerifiedAt, detailMeasurement, detailRetry }: { publicAccess?: PublicActivitySessionOptions; initialOwnerActivity?: PublicActivityDetail["activity"]; initialOwnerActivityVerifiedAt?: number; detailMeasurement?: (outcome: JourneyOutcome) => void; detailRetry?: () => void } = {}) {
-  return publicAccess ? <ActivityPublicAccess {...publicAccess}>{access => <ActivityPageContent publicAccess={access} detailMeasurement={access.session.detailMeasurement} />}</ActivityPublicAccess> : <ActivityPageContent initialOwnerActivity={initialOwnerActivity} initialOwnerActivityVerifiedAt={initialOwnerActivityVerifiedAt} detailMeasurement={detailMeasurement} detailRetry={detailRetry} />;
+export default function ActivityPage({ publicAccess, initialOwnerActivity, initialOwnerActivityVerifiedAt, ownerReceipt, detailMeasurement, detailRetry }: { publicAccess?: PublicActivitySessionOptions; initialOwnerActivity?: PublicActivityDetail["activity"]; initialOwnerActivityVerifiedAt?: number; ownerReceipt?: PublicActivityReceipt; detailMeasurement?: (outcome: JourneyOutcome) => void; detailRetry?: () => void } = {}) {
+  return publicAccess ? <ActivityPublicAccess {...publicAccess}>{access => <ActivityPageContent publicAccess={access} detailMeasurement={access.session.detailMeasurement} />}</ActivityPublicAccess> : <ActivityPageContent initialOwnerActivity={initialOwnerActivity} initialOwnerActivityVerifiedAt={initialOwnerActivityVerifiedAt} ownerReceipt={ownerReceipt} detailMeasurement={detailMeasurement} detailRetry={detailRetry} />;
 }
-function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerActivityVerifiedAt, detailMeasurement, detailRetry }: { publicAccess?: ActivityPublicAccessState; initialOwnerActivity?: PublicActivityDetail["activity"]; initialOwnerActivityVerifiedAt?: number; detailMeasurement?: (outcome: JourneyOutcome) => void; detailRetry?: () => void }) {
+function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerActivityVerifiedAt, ownerReceipt, detailMeasurement, detailRetry }: { publicAccess?: ActivityPublicAccessState; initialOwnerActivity?: PublicActivityDetail["activity"]; initialOwnerActivityVerifiedAt?: number; ownerReceipt?: PublicActivityReceipt; detailMeasurement?: (outcome: JourneyOutcome) => void; detailRetry?: () => void }) {
   const { firestore } = useFirebaseServices();
   const { t, i18n } = useTranslation("activity");
   const { t: tCommon } = useTranslation("common");
@@ -142,8 +143,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   const [explorationMounted, setExplorationMounted] = useState(false);
   const [analysisExploreOpen, setAnalysisExploreOpen] = useState(false);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
-  const [coRiders, setCoRiders] = useState<Activity[]>([]);
-  const [coRiderIdentity, setCoRiderIdentity] = useState("");
   const [liked, setLiked] = useState(false);
   const [kudosList, setKudosList] = useState<{ userId: string; nickname: string; profileImage?: string | null }[]>([]);
   const [kudosLoaded, setKudosLoaded] = useState(false);
@@ -200,8 +199,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     revertVirtualPowerPreview,
     activePowerOverride,
   } = analysisModel;
-  const currentCoRiderIdentity = `${activityId ?? ""}:${user?.uid ?? "guest"}:${activity?.groupRideId ?? ""}`;
-  const visibleCoRiders = coRiderIdentity === currentCoRiderIdentity ? coRiders : [];
+  const visibleCoRiders = useCoRiderActivities(activity, isActivityOwner);
   const stravaSummaryLang = i18n.language?.startsWith("en") ? "en" : "ko";
   const shareDiscipline = getDiscipline(activity?.type);
   // 미지 종목(요가·근력 등)은 종목별 피트니스 시계열이 없다 — uid 를 주지 않아 조회를
@@ -216,23 +214,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   // Photo upload/delete
   const photoServices = useFirebaseServices();
   const uploadedPhotoIdentity = `${activityId ?? ""}:${user?.uid ?? "guest"}`;
-  const [publicPhotosBusy, setPublicPhotosBusy] = useState(false);
-  const [publicPhotosError, setPublicPhotosError] = useState<string | null>(null);
-  const publicPhotoGeneration = useRef(0);
-  useEffect(() => () => { publicPhotoGeneration.current++; }, [publicAccess?.session.client, activityId]);
-  const loadPublicPhotos = async () => {
-    if (!publicAccess || !activityId || publicPhotosBusy) return;
-    const generation = publicPhotoGeneration.current;
-    setPublicPhotosBusy(true); setPublicPhotosError(null);
-    try {
-      const page = await publicAccess.session.client.photos(activityId);
-      if (generation !== publicPhotoGeneration.current) return;
-      publicAccess.session.setDetail(current => current ? { ...current, content: { ...current.content, photos: page.photos }, uploadedPhotosTruncated: page.truncated } : current);
-    } catch (error) {
-      if (generation !== publicPhotoGeneration.current) return;
-      if (isPublicActivityAccessError(error)) publicAccess.session.revokeAccess(); else setPublicPhotosError(t("publicDetail.photosFailed"));
-    } finally { if (generation === publicPhotoGeneration.current) setPublicPhotosBusy(false); }
-  };
+  const publicPhotoInventory = usePublicActivityPhotoInventory(publicAccess);
   const [uploadedPhotoState, setUploadedPhotoState] = useState<{ identity: string; photos: UploadedPhoto[] } | null>(null);
   const uploadedPhotos = uploadedPhotoState?.identity === uploadedPhotoIdentity ? uploadedPhotoState.photos : [];
   const [photoUploading, setPhotoUploading] = useState(false);
@@ -366,7 +348,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     setKudosLoaded(false);
     setKudosTouched(false);
     setLiked(false);
-    setCoRiders([]);
   }, [activityId]);
   // 첫 활동 상세 진입 마일스톤 — 로그인 사용자가 activity 로드 완료 후 1회.
   // deps 를 primitive identity 로 좁혀 setActivity 가 같은 doc 으로 재할당되어도 useEffect 가 안 돎.
@@ -374,30 +355,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     if (!user || !activity) return;
     trackActivationStep(user.uid, "first_activity_open", { activity_id: activity.id });
   }, [user?.uid, activity?.id]);
-  // Fetch co-riders: activities with the same groupRideId
-  useEffect(() => {
-    if (!activity?.groupRideId) {
-      setCoRiders([]);
-      return;
-    }
-
-    let cancelled = false;
-    const identity = currentCoRiderIdentity;
-    loadActivityDiscovery(photoServices, { scope: "groupRide", rideId: activity.groupRideId, anchorActivityId: activity.id, limit: 20 }).then(page => {
-      if (!cancelled) {
-        setCoRiders(selectActualCoRiders(activity, page.items, { serverVerifiedAnchorId: activity.id }));
-        setCoRiderIdentity(identity);
-      }
-    }).catch((err) => {
-      if (cancelled) return;
-      if (isPermissionDeniedError(err)) {
-        setCoRiders([]);
-        return;
-      }
-      logClientError("ActivityPage.bg", err, {});
-    });
-    return () => { cancelled = true; };
-  }, [activity?.groupRideId, activity?.id, currentCoRiderIdentity, photoServices, user]);
 
   // Real-time kudos subscription
   useEffect(() => {
@@ -567,7 +524,8 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     if (!(await dialog.confirm(t("page.deleteConfirm"), { destructive: true }))) return;
     const deletedAt = Date.now();
     await updateDoc(doc(firestore, "activities", activityId), { deletedAt });
-    announceActivityContentChange(activityId);
+    revokeCachedNativeActivityPhoto(photoServices, activityId);
+    announceActivityContentChange(activityId, { membershipMayChange: true, groupRideId: activity?.groupRideId });
     setActivity({ ...activity, deletedAt } as Activity);
     showToast(t("page.deleteToast"), "info");
   };
@@ -575,7 +533,8 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   const handleRestoreActivity = async () => {
     if (!activityId || !user || !isActivityOwner) return;
     await updateDoc(doc(firestore, "activities", activityId), { deletedAt: null });
-    announceActivityContentChange(activityId);
+    expireCachedNativeActivityPhotos(photoServices, activityId);
+    announceActivityContentChange(activityId, { membershipMayChange: true, groupRideId: activity?.groupRideId });
     setActivity({ ...activity, deletedAt: null } as Activity);
     showToast(t("page.restoreToast"));
   };
@@ -585,7 +544,8 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     setActivity({ ...activity, visibility });
     try {
       await updateDoc(doc(firestore, "activities", activity.id), { visibility });
-      announceActivityContentChange(activity.id);
+      expireCachedNativeActivityPhotos(photoServices, activity.id);
+      announceActivityContentChange(activity.id, { membershipMayChange: true, groupRideId: activity.groupRideId });
       showToast(tCommon("activityVisibility.applied", { name: tCommon(activityVisibilityKeys(visibility).name) }));
     } catch (err) {
       setActivity(current => current?.id === activity.id && current.visibility === visibility ? { ...current, visibility: activity.visibility } : current);
@@ -661,6 +621,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     if (!activityId) return;
     if (!(await dialog.confirm(t("page.photoToast.deleteConfirm"), { destructive: true }))) return;
     await updateDoc(doc(firestore, "activity_photos", activityId, "photos", photo.id), { deletedAt: Date.now() });
+    revokeCachedNativeActivityPhoto(photoServices, activityId, photo.id);
     showToast(t("page.photoToast.deleted"));
   };
   // Strava 사진 숨기기·다시 보이기(주인). Strava 원본은 건드리지 않는다.
@@ -870,7 +831,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   // 편집 상태는 페이지에 둔다: ActivityOverviewSocial 은 sourceRevision 으로 다시 마운트되므로 그 안에 두면 초안이 사라진다.
   const memoEditor = useNativeMemoEditor({ activityId: activity?.id ?? activityId ?? "", currentMemo: shownMemo, currentMemoAuthored: !shownMemoGenerated,
     onSaved: memo => { if (activity) setNativeMemoOverride({ activityId: activity.id, memo }); } });
-  const mapPrivacy = useActivityMapPrivacy(activity?.id ?? activityId ?? ""); // 연필(지도 왼쪽 아래)·패널(지도 아래)이 함께 쓰는 상태
 
   const hasStreams = sampledData.length > 0;
   const runDetail = useRunActivityDetail(activity, profile, serverMetrics.metrics, publicAccess ? null : user?.uid, activityId, user?.isAnonymous === true);
@@ -1178,7 +1138,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   // 지도 마커·팝업도 숨긴 Strava 사진을 빼고 그린다.
   const mapPhotos = withoutHiddenStreamPhotos(photos, hiddenProviderIds);
   const overviewPhotoCandidates: OverviewPhoto[] = [
-    ...(isActivityOwner && activity.source === "orider" && uploadedPhotoState?.identity === uploadedPhotoIdentity ? [] : withoutHiddenProviderPhotos(activityOverviewMedia(photos, publishedContent?.photos), hiddenProviderIds)),
+    ...(isActivityOwner && activity.source === "orider" && uploadedPhotoState?.identity === uploadedPhotoIdentity ? [] : withoutHiddenProviderPhotos(activityOverviewMedia(photos, publicPhotoInventory.photos ?? publishedContent?.photos), hiddenProviderIds)),
     ...uploadedPhotos.map(photo => ({ ...photo, id: `upload-${photo.id}`, uploadId: photo.id, ownerId: photo.userId })),
   ];
   // Owner uploads carry deletion/location controls; prefer them over the same published preview.
@@ -1313,16 +1273,11 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
               resolvePublicMap={async () => {
                 const viewer = user;
                 if (photoServices.auth.currentUser !== viewer) throw new Error("account_changed");
-                if (publicAccess) {
-                  const fresh = await publicAccess.session.client.load(activity.id);
-                  const map = fresh.activity.visibility === "everyone" ? fresh.mapPreview : null;
-                  return { encodedPolyline: map?.encodedPolylineParts ? null : map?.encodedPolyline ?? null, imageUrl: map?.encodedPolylineParts ? null : map?.imageUrl ?? null, revision: JSON.stringify([fresh.activity.activityRevision, map]) };
-                }
-                const detail = await createActivityMapPrivacyClient(photoServices).load(activity.id);
-                if (photoServices.auth.currentUser !== viewer) throw new Error("account_changed");
-                const map = detail.visibility === "everyone" ? detail.mapPreview : null;
-                return { encodedPolyline: map && "encodedPolylineParts" in map ? null : map?.encodedPolyline ?? null, imageUrl: map && "encodedPolylineParts" in map ? null : map?.imageUrl ?? null,
-                  revision: JSON.stringify([detail.activityId, detail.revision, detail.visibility, map]) };
+                const client = publicAccess?.session.client ?? createPublicActivityClient(photoServices);
+                const fresh = await client.load(activity.id);
+                const map = fresh.activity.visibility === "everyone" ? fresh.mapPreview : null;
+                return { encodedPolyline: map?.encodedPolyline ?? null, imageUrl: map?.imageUrl ?? null,
+                  revision: JSON.stringify([fresh.activity.activityRevision, fresh.activity.visibility, map]) };
               }}
               onFeedback={showToast}
             />
@@ -1380,9 +1335,9 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         hiddenProviderCount={isActivityOwner ? hiddenProviderIds.length : 0} providerPhotoBusy={providerPhotos.busy}
         onRestoreProviderPhotos={isActivityOwner && hiddenProviderIds.length ? () => { void providerPhotos.change(hiddenProviderIds.slice(0, 50), false); } : undefined}
         companions={visibleCoRiders} achievements={overviewAchievements}
- coverPhotoId={activity.source === "orider" ? coverPhotoId : null} canChooseCover={activity.source === "orider"} owner={isActivityOwner} viewerId={user?.uid} uploading={photoUploading} canUpload={uploadedPhotos.length < MAX_PHOTOS}
-        loadingPhotos={publicAccess ? publicPhotosBusy : loadingStreams || showStreamSpinner} photoError={publicAccess ? publicPhotosError : (activity.photoCount ?? 0) > overviewPhotos.length ? streamsError : null} canLoadPhotos={!streamsSignInRequired}
-        onSignIn={() => { void signIn(); }} onLoadPhotos={() => { if (publicAccess) { void loadPublicPhotos(); return; } if (streamsError) void retryStreams(); else requestStreams(); }} onUpload={() => photoInputRef.current?.click()}
+        coverPhotoId={activity.source === "orider" ? coverPhotoId : null} coverReceipt={ownerReceipt} canChooseCover={activity.source === "orider"} owner={isActivityOwner} viewerId={user?.uid} uploading={photoUploading} canUpload={uploadedPhotos.length < MAX_PHOTOS}
+        loadingPhotos={publicAccess ? publicPhotoInventory.busy : loadingStreams || showStreamSpinner} photoError={publicAccess ? publicPhotoInventory.failed ? t("publicDetail.photosFailed") : null : (activity.photoCount ?? 0) > overviewPhotos.length ? streamsError : null} canLoadPhotos={publicAccess ? publicPhotoInventory.canLoad : !streamsSignInRequired}
+        onSignIn={streamsSignInRequired ? () => { void signIn(); } : undefined} onLoadPhotos={() => { if (publicAccess) { void publicPhotoInventory.load(); return; } if (streamsError) void retryStreams(); else requestStreams(); }} onUpload={() => photoInputRef.current?.click()}
         onDelete={id => { const photo = uploadedPhotos.find(item => item.id === id); if (photo) void handleDeletePhoto(photo); }}
         onLocate={location => { locatePhoto(location); document.getElementById("activity-route-map")?.scrollIntoView({ behavior: "smooth" }); }}
         onShowResults={() => setActiveTab("segments")} />}
@@ -1430,10 +1385,11 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
           && !(streams || loadingStreams || streamsError || streamsSignInRequired) ? requestStreams : undefined}
         flyToPosition={flyToPosition}
         t={t}
-        mapOverlay={isActivityOwner && activeTab === "overview" ? placement => <ActivityMapPrivacyTrigger control={mapPrivacy} className={placement === "overlay" ? "ds-map-resize ds-map-resize--bottom-left" : undefined} /> : undefined}
-        mapPanel={isActivityOwner && activeTab === "overview" ? <ActivityMapPrivacyPanel control={mapPrivacy}
-          thumbnail={activity.thumbnailTrack ? { polyline: activity.thumbnailTrack, segmentEffortCount: activity.segmentEffortCount, contentRevision: activity.contentRevision, contentSelectedRevision: activity.contentSelectedRevision } : undefined} /> : undefined}
       />}
+      {isActivityOwner && activeTab === "overview" && activity.thumbnailTrack && activity.mapImageUrl && <Card>
+        <ActivityMapThumbnailReplaceControl key={moderationScope} activityId={activity.id} polyline={activity.thumbnailTrack}
+          segmentEffortCount={activity.segmentEffortCount} contentRevision={activity.contentRevision} contentSelectedRevision={activity.contentSelectedRevision} />
+      </Card>}
       </div>
 
       {activeTab === "analysis" && <div className="activity-detail-chart-workspace" aria-label={t("detail.chartsTitle")}>
