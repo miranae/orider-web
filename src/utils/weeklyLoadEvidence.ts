@@ -74,13 +74,15 @@ export function buildWeeklyLoadEvidence(activities: readonly Activity[], options
   const rows: WeeklyLoadEvidenceRow[] = accepted.flatMap(activity => {
     const discipline = disciplineOfType(activity.type);
     if (!discipline) return [];
-    const selected = acceptedActivityLoad(activity as unknown as Record<string, unknown>, discipline);
+    const loadRecord = activity as unknown as Record<string, unknown>;
+    const selected = acceptedActivityLoad(loadRecord, discipline);
     const summary = activity.summary as (Activity["summary"] & { movingTimeMillis?: number }) | null | undefined;
     const explicitZero = (activity as Activity & { tss?: unknown }).tss === 0 || summary?.tss === 0;
     const knownZero = selected.known && selected.value === 0 && selected.source === "time" && explicitZero;
-    // backend analysis/activity-derived-load.ts는 실측 NP가 양수이며 가상 파워가 아닌 경우에만
-    // serverDerivedLoad.streamTss를 게시한다. 원래 NP·FTP 등 계산 수치는 이 문서에 게시되지 않는다.
+    const serverLoad = loadRecord.serverDerivedLoad as { loadSource?: unknown } | null | undefined;
+    // 서버 확정 심박 부하도 streamTss에 저장된다. loadSource가 없는 기존 확정값은 파워로 표시한다.
     const basis: WeeklyLoadBasis = selected.source === "excluded" ? "excluded"
+      : selected.source === "server" && serverLoad?.loadSource === "trimp" ? "heartRate"
       : selected.source === "server" || selected.source === "power_estimate" ? "power"
       : selected.source === "trimp" ? "heartRate"
       : selected.source === "time" && !knownZero ? "time" : "unknown";
