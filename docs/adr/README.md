@@ -66,4 +66,4 @@
 | 2026-12-04 | [지도 썸네일은 처음 쓰는 한 곳에서 웹 렌더러로 한 번 만든다](2026-12-04-map-thumbnail-first-client-web-renderer.md) | accepted |
 | 2026-12-04 | [피드 카드 지도는 권한을 다시 확인하지 않는다](2026-12-04-feed-map-no-recheck.md) | accepted |
 
-다른 저장소: 서버 [`docs/adr/`](https://github.com/miranae/orider-g1-web/tree/dev/docs/adr) — 공개 범위([2026-12-04-activity-detail-full-visibility](https://github.com/miranae/orider-g1-web/blob/dev/docs/adr/2026-12-04-activity-detail-full-visibility.md)), 실내 동료 지표, 월드 정책. 앱 [`docs/adr/`](https://github.com/miranae/orider-g1-app/tree/dev/docs/adr).
+다른 저장소: 서버 [`docs/adr/`](https://github.com/miranae/orider-g1-web/tree/dev/docs/adr) — 공개 범위([2026-12-04-activity-detail-full-visibility](https://github.com/miranae/orider-g1-web/blob/dev/docs/adr/2026-12-04-activity-detail-full-visibility.md)), 실내 동료 지표, 월드 정책. 앱 [`docs/adr/`](https://github.com/miranae/orider-g1-app/tree/dev/docs/adr) — 머지는 봇([2026-12-03-merge-via-bot](https://github.com/miranae/orider-g1-app/blob/dev/docs/adr/2026-12-03-merge-via-bot.md), 웹에도 적용).
