@@ -48,9 +48,31 @@
     "note": "Com base nos últimos {{window}} dias. Sua sequência ativa atual é de {{current}} dias."
   },
   "share": {
-    "desc": "Salve seu ano como imagem de cartão para as redes sociais.",
-    "square": "Compartilhar cartão quadrado",
-    "story": "Salvar cartão para stories"
+    "desc": "Transforme seu ano em um card para redes sociais, veja a prévia e compartilhe ou salve.",
+    "open": "Criar card para compartilhar",
+    "dialogTitle": "Card para compartilhar",
+    "previewAlt": "Prévia do card {{title}}",
+    "rendering": "Desenhando o card",
+    "backgroundFallback": "Não foi possível carregar a foto de fundo; usamos um fundo liso.",
+    "ratio": "Formato",
+    "ratioSquare": "Quadrado 1:1",
+    "ratioStory": "Story 9:16",
+    "background": "Fundo",
+    "backgroundOption": "Foto {{index}}",
+    "myPhoto": "Minha foto",
+    "pickPhoto": "Minha foto",
+    "photoPrivacy": "Sua foto é desenhada só neste dispositivo e nunca é enviada.",
+    "shareAction": "Compartilhar",
+    "saveAction": "Salvar imagem",
+    "longestStreak90d": "Maior sequência (últimos 90 dias)",
+    "error": {
+      "render": "Não foi possível criar o card. Tente novamente.",
+      "share": "Não foi possível compartilhar. Salve a imagem e publique você mesmo.",
+      "save": "Não foi possível salvar a imagem. Tente novamente.",
+      "photoType": "Só é possível escolher imagens.",
+      "photoSize": "A foto é grande demais. Escolha uma com menos de 30 MB.",
+      "photoOpen": "Não foi possível abrir esta foto. Escolha um JPG ou PNG."
+    }
   },
   "shareTitle": "Retrospectiva {{year}}",
   "shareFooter": "orider.co.kr · Orider",

@@ -48,9 +48,31 @@
     "note": "Basado en los últimos {{window}} días. Tu racha activa actual es de {{current}} días."
   },
   "share": {
-    "desc": "Guarda tu año como imagen de tarjeta para redes sociales.",
-    "square": "Compartir tarjeta cuadrada",
-    "story": "Guardar tarjeta de historia"
+    "desc": "Convierte tu año en una tarjeta para redes sociales, revísala y compártela o guárdala.",
+    "open": "Crear tarjeta para compartir",
+    "dialogTitle": "Tarjeta para compartir",
+    "previewAlt": "Vista previa de la tarjeta {{title}}",
+    "rendering": "Dibujando la tarjeta",
+    "backgroundFallback": "No se pudo cargar la foto de fondo; se usó un fondo liso.",
+    "ratio": "Formato",
+    "ratioSquare": "Cuadrado 1:1",
+    "ratioStory": "Historia 9:16",
+    "background": "Fondo",
+    "backgroundOption": "Foto {{index}}",
+    "myPhoto": "Mi foto",
+    "pickPhoto": "Mi foto",
+    "photoPrivacy": "Tu foto solo se dibuja en este dispositivo y nunca se sube.",
+    "shareAction": "Compartir",
+    "saveAction": "Guardar imagen",
+    "longestStreak90d": "Racha más larga (últimos 90 días)",
+    "error": {
+      "render": "No se pudo crear la tarjeta. Inténtalo de nuevo.",
+      "share": "No se pudo compartir. Guarda la imagen y publícala tú.",
+      "save": "No se pudo guardar la imagen. Inténtalo de nuevo.",
+      "photoType": "Solo se pueden elegir imágenes.",
+      "photoSize": "La foto es demasiado grande. Elige una de menos de 30 MB.",
+      "photoOpen": "No se pudo abrir esta foto. Elige un JPG o PNG."
+    }
   },
   "shareTitle": "Resumen del año {{year}}",
   "shareFooter": "orider.co.kr · Orider",
