@@ -30,7 +30,8 @@ it("honors an explicit shared viewport instead of fitting all global segments",a
 });
 
 it("explains the existing private-grid totals with a bounded recorded-period basis",async()=>{
- renderWithProviders(<ExplorePage/>,{route:"/explore/segments",authenticated:true});
+ // Start at the map's serialized URL so its initial replace cannot dismiss the open help.
+ renderWithProviders(<ExplorePage/>,{route:"/explore/segments?z=7.0&sport=bike",authenticated:true});
  fireEvent.click(await screen.findByTestId("E2-1-3"));
  const tiles = screen.getByRole("button",{name:"방문 타일 383개"});
  fireEvent.click(tiles);
