@@ -60,7 +60,7 @@
     "background": "背景",
     "backgroundOption": "照片 {{index}}",
     "myPhoto": "我的照片",
-    "pickPhoto": "我的照片",
+    "pickPhoto": "選擇照片",
     "photoPrivacy": "選擇的照片只會在此裝置上繪製，不會上傳。",
     "shareAction": "分享",
     "saveAction": "儲存圖片",

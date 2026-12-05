@@ -60,7 +60,7 @@
     "background": "배경",
     "backgroundOption": "기본 사진 {{index}}",
     "myPhoto": "내 사진",
-    "pickPhoto": "내 사진",
+    "pickPhoto": "사진 고르기",
     "photoPrivacy": "고른 사진은 이 기기에서만 카드에 그리며 서버로 올리지 않아요.",
     "shareAction": "공유하기",
     "saveAction": "이미지 저장",

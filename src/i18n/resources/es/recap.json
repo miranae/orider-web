@@ -60,7 +60,7 @@
     "background": "Fondo",
     "backgroundOption": "Foto {{index}}",
     "myPhoto": "Mi foto",
-    "pickPhoto": "Mi foto",
+    "pickPhoto": "Elegir foto",
     "photoPrivacy": "Tu foto solo se dibuja en este dispositivo y nunca se sube.",
     "shareAction": "Compartir",
     "saveAction": "Guardar imagen",

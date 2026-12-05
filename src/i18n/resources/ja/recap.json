@@ -60,7 +60,7 @@
     "background": "背景",
     "backgroundOption": "写真 {{index}}",
     "myPhoto": "自分の写真",
-    "pickPhoto": "自分の写真",
+    "pickPhoto": "写真を選ぶ",
     "photoPrivacy": "選んだ写真はこの端末でのみ描画され、アップロードされません。",
     "shareAction": "共有",
     "saveAction": "画像を保存",

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { saveAs } from "file-saver";
-import { Download, ImagePlus, Share2 } from "lucide-react";
+import { Download, Image as ImageIcon, ImagePlus, Share2 } from "lucide-react";
 import Modal from "../Modal";
-import { Alert, Button, Spinner, Text, ToggleButton, ToggleControls } from "../../theme/components";
+import { Alert, Button, ImageChoiceGrid, Spinner, Text, ToggleButton, ToggleControls } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import { debugLog, logClientError } from "../../services/errorLogger";
 import type { FirebaseServices } from "../../contexts/FirebaseServicesContext";
@@ -51,7 +51,8 @@ export default function RecapShareDialog({ open, onClose, recap, labels, year, c
   const { t } = useTranslation("recap");
   const [ratio, setRatio] = useState<RecapShareRatio>("square");
   const [backgroundId, setBackgroundId] = useState<string>(DEFAULT_RECAP_BACKGROUND.id);
-  const [uploadUrl, setUploadUrl] = useState<string | null>(null);
+  // 기기 사진은 URL 을 만들지 않고 비트맵으로만 들고 있는다 — 사용자 파일이 img src 로 흐르지 않게.
+  const [uploadBitmap, setUploadBitmap] = useState<ImageBitmap | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [rendering, setRendering] = useState(false);
   const [backgroundMissing, setBackgroundMissing] = useState(false);
@@ -63,8 +64,8 @@ export default function RecapShareDialog({ open, onClose, recap, labels, year, c
   const fileInput = useRef<HTMLInputElement>(null);
   const previewUrlRef = useRef<string | null>(null);
 
-  const backgroundSrc = backgroundId === UPLOAD_ID
-    ? uploadUrl
+  const presetSrc = backgroundId === UPLOAD_ID
+    ? null
     : (RECAP_BACKGROUNDS.find((b) => b.id === backgroundId) ?? DEFAULT_RECAP_BACKGROUND).src;
   const fileName = `orider-recap-${year}-${ratio}.png`;
 
@@ -76,7 +77,7 @@ export default function RecapShareDialog({ open, onClose, recap, labels, year, c
     void (async () => {
       try {
         const [background] = await Promise.all([
-          backgroundSrc ? loadRecapBackground(backgroundSrc) : Promise.resolve(null),
+          presetSrc ? loadRecapBackground(presetSrc) : Promise.resolve(uploadBitmap),
           loadRecapShareFonts(Object.values(labels).filter((v): v is string => typeof v === "string").join("") + "0123456789,.kmO-Rider…"),
         ]);
         if (mine !== generation.current) return;
@@ -90,7 +91,7 @@ export default function RecapShareDialog({ open, onClose, recap, labels, year, c
           return;
         }
         replacePreview({ blob, url: URL.createObjectURL(blob), ratio });
-        setBackgroundMissing(Boolean(backgroundSrc) && !background);
+        setBackgroundMissing(Boolean(presetSrc) && !background);
         const nav = navigator as Navigator & { canShare?: (data: { files: File[] }) => boolean };
         setCanShareFiles(typeof navigator.share === "function" && nav.canShare?.({ files: [new File([blob], "recap.png", { type: "image/png" })] }) === true);
         debugLog("recapShare.rendered", { ratio, background: backgroundId, backgroundLoaded: Boolean(background), bytes: blob.size });
@@ -104,14 +105,14 @@ export default function RecapShareDialog({ open, onClose, recap, labels, year, c
       }
     })();
     // canExport·services 는 호출 시점 값만 쓰면 되므로 다시 그리는 조건에서 뺀다.
-  }, [open, ratio, backgroundSrc, recap, labels]);
+  }, [open, ratio, presetSrc, uploadBitmap, recap, labels]);
 
   // 닫거나 떠날 때 blob URL 정리
   useEffect(() => () => {
     generation.current++;
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
   }, []);
-  useEffect(() => () => { if (uploadUrl) URL.revokeObjectURL(uploadUrl); }, [uploadUrl]);
+  useEffect(() => () => uploadBitmap?.close(), [uploadBitmap]);
 
   function replacePreview(next: Preview | null) {
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
@@ -125,16 +126,20 @@ export default function RecapShareDialog({ open, onClose, recap, labels, year, c
     if (!file) return;
     if (!file.type.startsWith("image/")) { setError("photoType"); return; }
     if (file.size > MAX_LOCAL_PHOTO_BYTES) { setError("photoSize"); return; }
-    const url = URL.createObjectURL(file);
     // 브라우저가 못 여는 형식(예: 일부 HEIC)은 고르기 전에 걸러 이전 배경을 유지한다.
-    if (!(await loadRecapBackground(url))) {
-      URL.revokeObjectURL(url);
+    let bitmap: ImageBitmap;
+    try {
+      if (typeof createImageBitmap !== "function") throw new Error("createImageBitmap unavailable");
+      bitmap = await createImageBitmap(file);
+    } catch (err) {
       setError("photoOpen");
+      debugLog("recapShare.photoOpenFailed", { type: file.type, bytes: file.size, reason: String(err) });
       return;
     }
     setError(null);
-    setUploadUrl(url);
+    setUploadBitmap(bitmap);
     setBackgroundId(UPLOAD_ID);
+    debugLog("recapShare.photoPicked", { type: file.type, bytes: file.size, width: bitmap.width, height: bitmap.height });
   };
 
   const share = async () => {
@@ -193,25 +198,19 @@ export default function RecapShareDialog({ open, onClose, recap, labels, year, c
 
         <div data-testid="P2-4-3-3">
           <Text as="p" variant="label" tone="secondary">{t("share.background")}</Text>
-          <div className="recap-share-backgrounds" role="group" aria-label={t("share.background")}>
-            {RECAP_BACKGROUNDS.map((b, i) => (
-              <button key={b.id} type="button" className="recap-share-bg" aria-pressed={backgroundId === b.id} disabled={busy}
-                aria-label={t("share.backgroundOption", { index: i + 1 })} onClick={() => { setError(null); setBackgroundId(b.id); }}>
-                <img src={b.thumb} alt="" loading="lazy" />
-              </button>
-            ))}
-            {uploadUrl && (
-              <button type="button" className="recap-share-bg" aria-pressed={backgroundId === UPLOAD_ID} disabled={busy}
-                aria-label={t("share.myPhoto")} onClick={() => setBackgroundId(UPLOAD_ID)}>
-                <img src={uploadUrl} alt="" />
-              </button>
-            )}
-            <button type="button" className="recap-share-bg recap-share-bg--add" disabled={busy} onClick={() => fileInput.current?.click()}>
-              <ImagePlus size={ICON_SIZE.md} aria-hidden="true" />
-              <span>{t("share.pickPhoto")}</span>
-            </button>
-            <input ref={fileInput} type="file" accept="image/*" hidden onChange={(e) => { void onPickPhoto(e); }} data-testid="P2-4-3-3-file" />
-          </div>
+          <ImageChoiceGrid
+            className="recap-share-backgrounds"
+            label={t("share.background")}
+            value={backgroundId}
+            disabled={busy}
+            onChange={(id) => { setError(null); setBackgroundId(id); }}
+            choices={[
+              ...RECAP_BACKGROUNDS.map((b, i) => ({ id: b.id, src: b.thumb, label: t("share.backgroundOption", { index: i + 1 }) })),
+              ...(uploadBitmap ? [{ id: UPLOAD_ID, label: t("share.myPhoto"), icon: <ImageIcon size={ICON_SIZE.md} aria-hidden="true" /> }] : []),
+            ]}
+            addAction={{ label: t("share.pickPhoto"), icon: <ImagePlus size={ICON_SIZE.md} aria-hidden="true" />, onClick: () => fileInput.current?.click() }}
+          />
+          <input ref={fileInput} type="file" accept="image/*" hidden onChange={(e) => { void onPickPhoto(e); }} data-testid="P2-4-3-3-file" />
           <Text tone="tertiary" variant="bodySmall">{t("share.photoPrivacy")}</Text>
         </div>
 

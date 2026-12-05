@@ -124,6 +124,21 @@ describe("recap share preview (#2161)", () => {
     }
   });
 
+  it("draws a device photo from a bitmap without turning the file into an image URL", async () => {
+    const bitmap = { width: 4000, height: 3000, close: vi.fn() };
+    vi.stubGlobal("createImageBitmap", vi.fn(async () => bitmap));
+    try {
+      show();
+      await sharedRecap();
+      fireEvent.change(screen.getByTestId("P2-4-3-3-file"), { target: { files: [new File(["jpg"], "ride.jpg", { type: "image/jpeg" })] } });
+      expect(await screen.findByRole("button", { name: "내 사진", pressed: true })).toBeInTheDocument();
+      await waitFor(() => expect((mocks.draw.mock.calls.at(-1) as unknown as unknown[])[3]).toBe(bitmap));
+      expect(URL.createObjectURL).not.toHaveBeenCalledWith(expect.any(File));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("rejects a non-image file from the device without changing the background", async () => {
     show();
     await sharedRecap();

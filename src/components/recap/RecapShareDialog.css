@@ -5,11 +5,5 @@
 .recap-share-preview--story { aspect-ratio: 9 / 16; max-width: calc(50dvh * 9 / 16); }
 .recap-share-preview > img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .recap-share-preview__busy { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-1); background: color-mix(in oklch, var(--bg-1) 55%, transparent); }
-.recap-share-backgrounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr)); gap: var(--space-2); margin-block: var(--space-2); }
-.recap-share-bg { aspect-ratio: 3 / 2; min-height: var(--dim-button-height); padding: 0; border: 2px solid transparent; border-radius: var(--r-sm); overflow: hidden; background: var(--bg-2); cursor: pointer; }
-.recap-share-bg > img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.recap-share-bg[aria-pressed="true"] { border-color: var(--accent); }
-.recap-share-bg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.recap-share-bg:disabled { cursor: default; opacity: 0.6; }
-.recap-share-bg--add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-0-5); border: 1px dashed var(--line); color: var(--ink-2); font-size: var(--fs-xs); }
+.recap-share-backgrounds { margin-block: var(--space-2); }
 .recap-share-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }

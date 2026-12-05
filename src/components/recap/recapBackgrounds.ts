@@ -6,7 +6,7 @@
  */
 export interface RecapBackground {
   id: string;
-  /** 카드 배경 (세로 1920px) */
+  /** 카드 배경 (세로 960px — 카드는 위쪽 1080×880 까지만 그린다) */
   src: string;
   /** 고르기 목록용 썸네일 */
   thumb: string;

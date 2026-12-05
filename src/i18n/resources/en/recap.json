@@ -60,7 +60,7 @@
     "background": "Background",
     "backgroundOption": "Photo {{index}}",
     "myPhoto": "My photo",
-    "pickPhoto": "My photo",
+    "pickPhoto": "Choose photo",
     "photoPrivacy": "Your photo is only drawn on this device and never uploaded.",
     "shareAction": "Share",
     "saveAction": "Save image",
