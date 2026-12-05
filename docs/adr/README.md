@@ -45,7 +45,7 @@
 왜 정해야 했나.
 
 ## 결정
-무엇을 하기로 했나. 지켜야 할 규칙은 목록으로.
+무엇을 하기로 했나 한두 문장. 지켜야 할 규칙은 `docs/product-invariants.md` 에 쓰고 여기서는 링크한다.
 
 ## 기각한 대안
 - <대안> — <한 줄 이유>
@@ -56,8 +56,9 @@
 
 ## 다른 문서와의 관계
 
-- `docs/product-invariants.md` 는 오래 지키는 원칙이다. 원칙을 바꾸는 결정이면 ADR 에서 해당 원칙을 링크한다.
-- 앱의 `docs/architecture/review-accepted-decisions.md` 같은 리뷰어에게 주입하는 "수용된 결정"은 해당 ADR 을 링크한다. 내용의 원본은 ADR 이다.
+- 규칙(지금 지키는 것)은 `docs/product-invariants.md` 에만 쓴다.
+- 이유·이력(왜·언제·무엇을 대체했나)은 ADR 에만 쓴다. ADR 은 규칙 문장을 되풀이하지 않고 원칙 문서의 해당 항목을 링크한다.
+- 머지 게이트(`scripts/merge-pr.sh`)의 AI 리뷰어는 base 판의 원칙 문서와 base 판의 `accepted` ADR 을 읽는다. PR 이 고친 ADR 은 그 PR 의 리뷰에 쓰이지 않는다.
 
 ## 목록 (웹 저장소)
 
