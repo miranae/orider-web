@@ -2,22 +2,79 @@ import type { Activity, ActivityStreams } from "@shared/types";
 import { cadenceWriter } from "./exportCadence";
 import { exportSportOf } from "./exportSport";
 import { makeRelSecAt } from "./streamTime";
+import { normalizeEpochMilliseconds } from "./timestampUnit";
+
+function legacyRecordCount(streams: ActivityStreams): number {
+  return streams.time?.length || streams.latlng?.length || Math.max(
+    streams.altitude?.length ?? 0,
+    streams.heartrate?.length ?? 0,
+    streams.cadence?.length ?? 0,
+    streams.watts?.length ?? 0,
+    streams.velocity_smooth?.length ?? 0,
+  );
+}
+
+function fitSensorValue(value: number | null | undefined, invalid: number): number | undefined {
+  return value != null && Number.isFinite(value) && value >= 0 && Math.round(value) < invalid
+    ? Math.round(value)
+    : undefined;
+}
+
+function fitSensorSamples(activity: Activity, streams: ActivityStreams) {
+  const samples = new Map<number, { heartrate?: number; watts?: number }>();
+  const sensors = streams.sensorStreamsV1;
+  if (sensors?.version !== 1 || sensors.timeUnit !== "relative_seconds" || sensors.resolutionSeconds !== 1
+    || !Number.isSafeInteger(sensors.timeOriginEpochMs) || sensors.timeOriginEpochMs <= 0
+    || !Array.isArray(sensors.time)) return samples;
+
+  const originOffset = (sensors.timeOriginEpochMs - activity.startTime) / 1000;
+  sensors.time.forEach((second, index) => {
+    if (!Number.isSafeInteger(second) || second < 0) return;
+    const heartrate = fitSensorValue(sensors.heartrate?.[index], 0xFF);
+    const watts = fitSensorValue(sensors.watts?.[index], 0xFFFF);
+    if (heartrate != null || watts != null) samples.set(Math.round(originOffset + second), { heartrate, watts });
+  });
+  return samples;
+}
+
+export function generateStreamFit(activity: Activity, streams: ActivityStreams): Uint8Array | undefined {
+  const sensors = fitSensorSamples(activity, streams);
+  if (legacyRecordCount(streams) || sensors.size) return writeFit(activity, streams, sensors);
+}
 
 /** FIT 파일 바이너리 생성 */
 export function generateFit(activity: Activity, streams: ActivityStreams): Uint8Array {
+  return writeFit(activity, streams, fitSensorSamples(activity, streams));
+}
+
+function writeFit(activity: Activity, streams: ActivityStreams, sensors: ReturnType<typeof fitSensorSamples>): Uint8Array {
   const sport = exportSportOf(activity);
   const cadence = cadenceWriter(activity, streams, sport);
   const buf = new FitWriter();
   const startDate = new Date(activity.startTime);
   const garminEpoch = new Date("1989-12-31T00:00:00Z").getTime();
   const startTimestamp = Math.floor((startDate.getTime() - garminEpoch) / 1000);
-  const len = streams.time?.length || streams.latlng?.length || 0;
+  const len = legacyRecordCount(streams);
   const durationMs = activity.summary.ridingTimeMillis || 0;
   const distanceM = activity.summary.distance || 0;
   // streams.time 단위 정규화(상대 초) — 절대 epoch 입력 시 startTimestamp + t 가 uint32 를
   // 넘겨 FIT 타임스탬프가 손상되던 버그 방지(TCX/GPX 와 동일 수정).
   const relSecAt = makeRelSecAt(streams.time);
-  const endRel = relSecAt(len - 1);
+  // With an independent sensor clock, align absolute legacy timestamps to the
+  // activity start as well. Keep the existing clock for legacy-only FIT files.
+  const firstLegacyEpoch = sensors.size ? normalizeEpochMilliseconds(streams.time?.find(value => value != null)) : undefined;
+  const legacyOffsetSec = firstLegacyEpoch == null ? 0 : (firstLegacyEpoch - activity.startTime) / 1000;
+  const legacySecondAt = (index: number) => Math.round(legacyOffsetSec + (relSecAt(index) ?? index));
+  const records: { index?: number; second: number }[] = [];
+  if (sensors.size) {
+    for (let index = 0; index < len; index++) records.push({ index, second: legacySecondAt(index) });
+    const legacySeconds = new Set(records.map(record => record.second));
+    for (const second of sensors.keys()) {
+      if (!legacySeconds.has(second)) records.push({ index: undefined, second });
+    }
+    records.sort((left, right) => left.second - right.second);
+  }
+  const endRel = sensors.size ? records[records.length - 1]?.second : relSecAt(len - 1);
   const endTimestamp = startTimestamp + Math.round(endRel ?? Math.floor(durationMs / 1000));
 
   // File ID 메시지 (mesg 0)
@@ -39,9 +96,10 @@ export function generateFit(activity: Activity, streams: ActivityStreams): Uint8
   // Record 메시지 (mesg 20) — 각 트랙포인트
   const hasLatLng = !!streams.latlng?.length;
   const hasAlt = !!streams.altitude?.length;
-  const hasHr = !!streams.heartrate?.length;
+  const sensorValues = [...sensors.values()];
+  const hasHr = !!streams.heartrate?.length || sensorValues.some(sample => sample.heartrate != null);
   const hasCad = cadence.available;
-  const hasPower = !!streams.watts?.length;
+  const hasPower = !!streams.watts?.length || sensorValues.some(sample => sample.watts != null);
   const hasSpeed = !!streams.velocity_smooth?.length;
 
   const recordFields: [number, number, number][] = [
@@ -60,13 +118,16 @@ export function generateFit(activity: Activity, streams: ActivityStreams): Uint8
 
   buf.writeDefinition(0, 20, recordFields);
 
-  for (let i = 0; i < len; i++) {
+  const recordCount = sensors.size ? records.length : len;
+  for (let recordIndex = 0; recordIndex < recordCount; recordIndex++) {
+    const index = sensors.size ? records[recordIndex]!.index : recordIndex;
+    const second = sensors.size ? records[recordIndex]!.second : legacySecondAt(recordIndex);
     const recBytes: number[] = [];
-    const relSec = relSecAt(i) ?? i; // null(샘플 누락) → 인덱스를 초로 근사
-    recBytes.push(...uint32LE(startTimestamp + Math.round(relSec)));
+    const sensor = sensors.get(second);
+    recBytes.push(...uint32LE(startTimestamp + second));
 
     if (hasLatLng) {
-      const ll = streams.latlng![i];
+      const ll = index == null ? undefined : streams.latlng![index];
       if (ll) {
         recBytes.push(...sint32LE(degreesToSemicircles(ll[0])));
         recBytes.push(...sint32LE(degreesToSemicircles(ll[1])));
@@ -76,17 +137,19 @@ export function generateFit(activity: Activity, streams: ActivityStreams): Uint8
       }
     }
     if (hasAlt) {
-      const alt = streams.altitude![i];
+      const alt = index == null ? undefined : streams.altitude![index];
       const encoded = alt == null ? 0xFFFF : Math.round((alt + 500) * 5);
       recBytes.push(...uint16LE(encoded));
     }
-    if (hasHr) recBytes.push(streams.heartrate![i] ?? 0xFF);
-    const cycles = hasCad ? cadence.cyclesAt(i) : undefined;
+    const legacyHeartRate = index == null ? undefined : streams.heartrate?.[index];
+    const legacyPower = index == null ? undefined : streams.watts?.[index];
+    if (hasHr) recBytes.push(sensor?.heartrate ?? legacyHeartRate ?? 0xFF);
+    const cycles = hasCad && index != null ? cadence.cyclesAt(index) : undefined;
     if (hasCad) recBytes.push(cycles == null ? 0xFF : Math.floor(cycles));
-    if (hasPower) recBytes.push(...uint16LE(streams.watts![i] ?? 0xFFFF));
+    if (hasPower) recBytes.push(...uint16LE(sensor?.watts ?? legacyPower ?? 0xFFFF));
     if (hasSpeed) {
-      const speedMs = streams.velocity_smooth![i] ?? 0;
-      recBytes.push(...uint16LE(Math.round(speedMs * 1000)));
+      const speedMs = index == null ? undefined : streams.velocity_smooth![index] ?? 0;
+      recBytes.push(...uint16LE(speedMs == null ? 0xFFFF : Math.round(speedMs * 1000)));
     }
 
     if (hasCad && sport.footCadence) {
