@@ -5,11 +5,12 @@ import { ArrowDown, ArrowUp, ArrowUpRight, Check, Crosshair, ImagePlus, Minus, P
 import { ICON_SIZE } from '../theme/tokens/icon';
 import {
   Button, IconButton, ControlToolbar, ToolbarButton, DropdownSelect, MediaViewer, Checkbox, RadioGroup, Card, Section, Disclosure, Select, Field, Input, DataTable, ComboChart, Text, ToggleControls, ToggleButton,
-  Stat, Chip, Spinner, Toast, ImageChoiceGrid, ChartRangeControls, type ChartRangeMode, SegmentTimeline, ReferenceGauge, BeforeAfterPlot,
+  Stat, Chip, Spinner, Toast, ChartRangeControls, type ChartRangeMode, SegmentTimeline, ReferenceGauge, BeforeAfterPlot,
   type DataTableColumn,
   MapResizeControls, MapNavigation, MapControlButton, MapMedalButton, ChartLegend, ChartValue, ChartTooltip,
   ComparisonChart, CHART_PRESENTATION, DEFAULT_THEME,
 } from '../theme';
+import { ImageChoiceGrid } from '../theme/components/ImageChoiceGrid';
 import commonKo from '../i18n/resources/ko/common.json';
 import { panChartRange } from '../theme/charts/chartViewport';
 import CoachPlanPreview from './CoachPlanPreview';
