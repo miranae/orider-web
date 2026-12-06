@@ -30,8 +30,9 @@
 
 .desktop-dashboard { --feed-memo-lines: 4; max-width: calc(var(--space-8) * 26); margin: 0 auto; }
 .desktop-dashboard-tabs { display: flex; align-items: center; min-width: 0; }
-/* 토글 컴포넌트의 기본 위아래 여백(16px씩)을 걷어 낸다 — 페이지 머리 한 줄은 아래 카드와 간격 하나만 둔다. */
-.desktop-dashboard-tabs .discipline-tabs { margin-block: 0; }
+/* 오른쪽 칸 너비로 펴고 종목 버튼을 같은 너비로 나눈다(많아지면 가로 스크롤). 토글 기본 위아래 여백은 걷는다. */
+.desktop-dashboard-tabs > * { flex: 1 1 auto; min-width: 0; }
+.desktop-dashboard-tabs .discipline-tabs { display: grid; width: 100%; margin-block: 0; }
 .desktop-dashboard-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.067fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
 .desktop-dashboard-left, .desktop-dashboard-right { display: grid; gap: var(--space-4); min-width: 0; }
 .desktop-dashboard-feed { min-width: 0; }
