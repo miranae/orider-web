@@ -161,3 +161,6 @@
 .desktop-dashboard-summary dd { min-width: 0; margin: 0; text-align: right; }
 .desktop-dashboard-summary dd > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
 .desktop-dashboard-journey { display: grid; gap: var(--space-4); min-width: 0; }
+
+/* 연말결산 배너 — 한국어는 어절 단위로 끊고 두 줄 길이를 맞춘다("확인하세/요" 한 글자 넘김 방지). */
+.desktop-dashboard-year-recap a { word-break: keep-all; text-wrap: balance; }

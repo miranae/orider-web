@@ -609,7 +609,7 @@ function DashboardContent() {
           {weekChip && <Chip>{weekChip}</Chip>}
         </Card>}
         {runningJourney}
-        {showYearRecapBanner && <Card><Link to="/athlete/me/records">{t("yearRecap.title")}</Link></Card>}
+        {showYearRecapBanner && <Card className="desktop-dashboard-year-recap"><Link to="/athlete/me/records">{t("yearRecap.title")}</Link></Card>}
       </aside>
       <section className="desktop-dashboard-feed" aria-label={t("feed.title")}>
         {myClub}
