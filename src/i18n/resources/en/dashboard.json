@@ -170,6 +170,7 @@
       "distanceRow": "Distance traveled (km)",
       "loadRow": "Load (TSS)",
       "summary": "Weekly distance and training load summary",
+      "summaryToggle": "Weekly averages and peaks",
       "metric": "Metric",
       "summaryHelpTitle": "Training Stress Score (TSS)",
       "summaryHelp": "A training load score combining duration and intensity. Average: {{count}} known weeks. ≈ includes estimates · + subtotal of known records · — unknown",

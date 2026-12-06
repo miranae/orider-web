@@ -170,6 +170,7 @@
       "distanceRow": "이동거리 (km)",
       "loadRow": "훈련 부하 (TSS)",
       "summary": "주간 거리와 훈련 부하 요약",
+      "summaryToggle": "주간 평균·최고 기록",
       "metric": "지표",
       "summaryHelpTitle": "훈련 부하 점수 (TSS)",
       "summaryHelp": "운동 시간과 강도를 반영한 부하 점수입니다. 평균은 확인된 {{count}}주 기준입니다. ≈ 추정값 포함 · + 확인한 기록의 합계 · — 미확인",

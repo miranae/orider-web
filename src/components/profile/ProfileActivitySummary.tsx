@@ -32,7 +32,7 @@ export default function ProfileActivitySummary({ uid }: { uid: string }) {
     </div>
     <div className="profile-streak">
       <Text as="h3" variant="bodySmall" tone="secondary" className="profile-streak-heading">
-        <InfoTip title={t("profileSocial.streak")} label={t("profileSocial.streak")} content={t("profileSocial.streakWindow")}>{t("profileSocial.streak")}</InfoTip>
+        <InfoTip title={t("profileSocial.streak")} label={t("profileSocial.streak")} content={t("profileSocial.streakWindow")} tone="inherit">{t("profileSocial.streak")}</InfoTip>
       </Text>
       <Text as="strong" variant="num">{!current ? "…" : summary?.weeksCount != null
         ? t(summary.atLeast ? "profileSocial.weeksAtLeast" : "profileSocial.weeks", { count: summary.weeksCount }) : "—"}</Text>

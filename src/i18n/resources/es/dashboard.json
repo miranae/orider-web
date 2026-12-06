@@ -170,6 +170,7 @@
       "distanceRow": "Distancia recorrida (km)",
       "loadRow": "Carga (TSS)",
       "summary": "Resumen de distancia y carga de entrenamiento semanales",
+      "summaryToggle": "Promedios y máximos semanales",
       "metric": "Métrica",
       "summaryHelpTitle": "Training Stress Score (TSS)",
       "summaryHelp": "Puntuación de carga de entrenamiento que combina duración e intensidad. Media: {{count}} semanas conocidas. ≈ incluye estimaciones · + subtotal de registros conocidos · — desconocido",

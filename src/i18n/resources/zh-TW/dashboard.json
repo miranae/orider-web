@@ -170,6 +170,7 @@
       "distanceRow": "移動距離（km）",
       "loadRow": "訓練負荷（TSS）",
       "summary": "每週距離與訓練負荷摘要",
+      "summaryToggle": "每週平均與最高紀錄",
       "metric": "指標",
       "summaryHelpTitle": "訓練壓力分數（TSS）",
       "summaryHelp": "綜合運動時間與強度的負荷分數。平均值以已確認的 {{count}} 週為準。≈ 含估計值・+ 已確認紀錄的小計・— 未確認",

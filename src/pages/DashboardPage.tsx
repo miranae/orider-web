@@ -55,7 +55,8 @@ import { ACTIVITY_SUBSCRIPTIONS_ENABLED } from "../config/activitySubscriptions"
 import { useActivitySubscriptions } from "../hooks/useActivitySubscriptions";
 import { useMobile } from "../hooks/useMobile";
 import { isSportUiEnabled } from "../config/sportFeatures";
-import { Card, Chip, Text, buttonClass } from "../theme/components";
+import { Card, Chip, Disclosure, Text, buttonClass } from "../theme/components";
+import { useStickySidebar } from "../hooks/useStickySidebar";
 import type { Activity } from "@shared/types";
 import "./DashboardPage.css";
 import { ICON_SIZE } from "../theme/tokens/icon";
@@ -193,12 +194,15 @@ function secToMmss(s: number): string {
 // ── 컴포넌트 ──
 
 export default function DashboardPage() {
-  return <GlossaryProvider><DashboardContent /></GlossaryProvider>;
+  // 홈의 용어 설명은 주변 글자색 + 점선 밑줄로 — 청록은 링크에만 쓴다.
+  return <GlossaryProvider triggerTone="inherit"><DashboardContent /></GlossaryProvider>;
 }
 
 function DashboardContent() {
   const { t, i18n } = useTranslation("dashboard");
   const { user, profile, loading: authLoading, signIn } = useAuth();
+  const leftRailRef = useStickySidebar<HTMLElement>();
+  const rightRailRef = useStickySidebar<HTMLElement>();
   const { showToast } = useToast();
   const [signInPending, setSignInPending] = useState(false);
   const handleGuestSignIn = async () => {
@@ -519,12 +523,14 @@ function DashboardContent() {
                   distanceFormatter={distance => formatDistance(distance * 1000, units)}
                   weeks={weeks.map(week => ({ ...week, tss: null, tssUnknownCount: week.tssUnknownCount ?? 0 }))}
                   tooltipFor={() => ""} />
+                <Disclosure className="desktop-dashboard-summary-toggle" title={<Text variant="caption" tone="secondary">{t("sidebar.weeklyTss.summaryToggle")}</Text>}>
                 <dl className="desktop-dashboard-summary">
                   {["avgPerWeek", "peakWeek", "thisWeek"].map((key, index) => <div key={key}>
                     <Text as="dt" variant="caption">{t(`sidebar.weeklyTss.${key}`)}</Text>
                     <Text as="dd" variant="dataSmall" mono>{summary[index] === null ? "—" : `${formatDistance(summary[index]! * 1000, units)}${partial ? "+" : ""}`}</Text>
                   </div>)}
                 </dl>
+                </Disclosure>
               </Card>;
             })()}
             {/* 주간 이동거리 차트 — TSS는 보조 점수 */}
@@ -549,6 +555,7 @@ function DashboardContent() {
                     weeks={weeklyStats.map((w) => ({ week: w.week, tss: distanceReady || runStats.coverage === "partial" && (w.tss ?? 0) > 0 ? w.tss ?? null : null, tssEstimated: w.tssEstimated, tssUnknownCount: (w.tssUnknownCount ?? 0) + (runStats.coverage === "partial" ? 1 : 0), loadEvidence: w.loadEvidence, distance: w.distance }))}
                     tooltipFor={(w) => `${w.week}: ${formatTrainingLoad(w, t)}`}
                   />
+                  <Disclosure className="desktop-dashboard-summary-toggle" title={<Text variant="caption" tone="secondary">{t("sidebar.weeklyTss.summaryToggle")}</Text>}>
                   <dl className="desktop-dashboard-summary" aria-label={t("sidebar.weeklyTss.summary")}>
                     {["avgPerWeek", "peakWeek", "thisWeek"].map((key, index) => {
                       const distance = [avgDistance, peakDistance, currentDistance][index];
@@ -556,12 +563,13 @@ function DashboardContent() {
                       return <div key={key}>
                         <Text as="dt" variant="caption">{t(`sidebar.weeklyTss.${key}`)}</Text>
                         <dd>
-                          <div><Text variant="caption" tone="tertiary"><InfoTip title={t("sidebar.weeklyTss.distanceHelpTitle")} content={t("sidebar.weeklyTss.distanceHelp")} label={t("sidebar.weeklyTss.distanceRow")} termId="weekly-distance-summary">{t("sidebar.weeklyTss.distanceRow")}</InfoTip></Text><Text variant="dataSmall" mono>{distance ?? "—"}</Text></div>
-                          <div><Text variant="caption" tone="tertiary"><InfoTip title={t("sidebar.weeklyTss.summaryHelpTitle")} content={t("sidebar.weeklyTss.summaryHelp", { count: knownTssWeeks.length })} label={t("sidebar.weeklyTss.loadRow")} termId="weekly-load-summary">{t("sidebar.weeklyTss.loadRow")}</InfoTip></Text><Text variant="bodySmall" mono tone="tertiary">{load}</Text></div>
+                          <div><Text variant="caption" tone="tertiary"><InfoTip title={t("sidebar.weeklyTss.distanceHelpTitle")} content={t("sidebar.weeklyTss.distanceHelp")} label={t("sidebar.weeklyTss.distanceRow")} termId="weekly-distance-summary" tone="inherit">{t("sidebar.weeklyTss.distanceRow")}</InfoTip></Text><Text variant="dataSmall" mono>{distance ?? "—"}</Text></div>
+                          <div><Text variant="caption" tone="tertiary"><InfoTip title={t("sidebar.weeklyTss.summaryHelpTitle")} content={t("sidebar.weeklyTss.summaryHelp", { count: knownTssWeeks.length })} label={t("sidebar.weeklyTss.loadRow")} termId="weekly-load-summary" tone="inherit">{t("sidebar.weeklyTss.loadRow")}</InfoTip></Text><Text variant="bodySmall" mono tone="tertiary">{load}</Text></div>
                         </dd>
                       </div>;
                     })}
                   </dl>
+                  </Disclosure>
                 </Card>
               );
             })()}
@@ -606,13 +614,14 @@ function DashboardContent() {
   if (isMobile) return <>{myClub}{activityFeed}</>;
 
   return <div className="desktop-dashboard">
-    <div className="desktop-dashboard-layout">
-      <aside className="desktop-dashboard-left" aria-label={t("header.defaultName")}>
+    {/* 종목 토글은 피드·양옆 칸을 함께 바꾸므로 세 칸 위, 페이지 머리에 둔다. */}
     <div className="desktop-dashboard-tabs" data-testid="H-0"><div data-testid="H-0-1"><DisciplineTabs value={discipline} disabledKeys={isSportUiEnabled("swim") ? ["swim"] : []} onChange={next => setSearchParams(previous => {
       const params = new URLSearchParams(previous);
       params.set("sport", next === "tri" ? "all" : next);
       return params;
     })} /></div></div>
+    <div className="desktop-dashboard-layout">
+      <aside ref={leftRailRef} className="desktop-dashboard-left" aria-label={t("header.defaultName")}>
         <Card className="desktop-dashboard-identity">
           {user && !user.isAnonymous ? <>
             <Link to="/athlete/me" className="desktop-dashboard-profile"><Avatar name={userName} imageUrl={resolveProfilePhotoUrl(profile?.photoURL, user.photoURL)} size="xl" /><Text as="h2" variant="subtitle" weight={600}>{userName}</Text></Link>
@@ -632,13 +641,12 @@ function DashboardContent() {
           {weekChip && <Chip>{weekChip}</Chip>}
         </Card>}
         {runningJourney}
-        {showYearRecapBanner && <Card className="desktop-dashboard-year-recap"><Link to="/athlete/me/records">{t("yearRecap.title")}</Link></Card>}
       </aside>
       <section className="desktop-dashboard-feed" aria-label={t("feed.title")}>
         {myClub}
         {activityFeed}
       </section>
-      <aside className="desktop-dashboard-right">
+      <aside ref={rightRailRef} className="desktop-dashboard-right">
         {todayStrip}
         {!isRunTab && <Card padding="card" className="desktop-dashboard-community">
           <Text as="h2" variant="eyebrow">{t("sidebar.community.title")}</Text>

@@ -170,6 +170,7 @@
       "distanceRow": "移動距離(km)",
       "loadRow": "トレーニング負荷(TSS)",
       "summary": "週間の距離とトレーニング負荷のサマリー",
+      "summaryToggle": "週平均・最高記録",
       "metric": "指標",
       "summaryHelpTitle": "トレーニングストレススコア(TSS)",
       "summaryHelp": "トレーニング時間と強度を反映した負荷スコアです。平均は確認できた{{count}}週間に基づきます。≈ 推定値を含む · + 確認できた記録の合計 · — 未確認",
