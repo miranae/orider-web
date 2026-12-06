@@ -80,7 +80,7 @@ export function CommunityLogo({
   name: string;
   badge: string;
   logo: string;
-  logoBg?: "white" | "black";
+  logoBg?: string;
 }) {
   const [failed, setFailed] = useState(false);
   const loggedFailure = useRef(false);
@@ -97,16 +97,29 @@ export function CommunityLogo({
     setFailed(true);
   };
 
-  const logoClassName = [
-    "desktop-dashboard-community-logo",
-    !failed && logoBg && `desktop-dashboard-community-logo--${logoBg}`,
-    !failed && logoBg && "desktop-dashboard-community-logo--framed",
-  ].filter(Boolean).join(" ");
-
   return (
-    <div className={logoClassName} aria-hidden="true">
+    <div
+      className="flex-shrink-0 overflow-hidden"
+      aria-hidden="true"
+      style={{
+        width: 28,
+        height: 28,
+        borderRadius: "var(--r-sm)",
+        background: logoBg || "var(--bg-3)",
+      }}
+    >
       {failed ? (
-        <span className="desktop-dashboard-community-logo-fallback">
+        <span
+          style={{
+            width: "100%",
+            height: "100%",
+            color: "var(--lime)",
+            display: "grid",
+            placeItems: "center",
+            fontSize: "var(--fs-xs)",
+            fontWeight: 700,
+          }}
+        >
           {badge}
         </span>
       ) : (
@@ -114,6 +127,12 @@ export function CommunityLogo({
           src={logo}
           alt=""
           onError={handleError}
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: logoBg ? "contain" : "cover",
+            padding: logoBg ? 2 : 0,
+          }}
         />
       )}
     </div>
@@ -621,15 +640,12 @@ function DashboardContent() {
       </section>
       <aside className="desktop-dashboard-right">
         {todayStrip}
-        {!isRunTab && <Card variant="flat" className="desktop-dashboard-community">
+        {!isRunTab && <Card padding="card" className="desktop-dashboard-community">
           <Text as="h2" variant="eyebrow">{t("sidebar.community.title")}</Text>
-          <div className="desktop-dashboard-community-list">{KOREAN_CYCLING_COMMUNITIES.map(community => {
-            const desc = t(`home.communities.${community.descKey}`);
-            return <a key={community.name} href={community.url} target="_blank" rel="noopener noreferrer" title={`${community.name} — ${desc}`}>
-              <CommunityLogo {...community} />
-              <span><strong>{community.name}</strong><Text as="span" variant="caption" tone="tertiary" className="desktop-dashboard-community-desc">{desc}</Text></span>
-            </a>;
-          })}</div>
+          <div className="desktop-dashboard-community-list">{KOREAN_CYCLING_COMMUNITIES.map(community => <a key={community.name} href={community.url} target="_blank" rel="noopener noreferrer">
+            <CommunityLogo {...community} />
+            <span><strong>{community.name}</strong><Text as="span" variant="caption" tone="tertiary">{t(`home.communities.${community.descKey}`)}</Text></span>
+          </a>)}</div>
         </Card>}
       </aside>
     </div>
