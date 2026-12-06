@@ -407,7 +407,7 @@ export default function CoachHistoryPage() {
           <Button data-testid="K6-1-2" className="coach-history-item__delete" iconOnly dense size="sm" variant="ghost" aria-label={t("history.deleteNamed", { title: item.title })}
             disabled={deleting || (submitting && threadId === item.threadId)} onClick={() => void removeThread(item)}><Trash2 size={ICON_SIZE.md} /></Button>
         </article>)}</div>
-        {cursor && <Button block variant="ghost" loading={loadingMore} data-testid="K6-1-3" onClick={() => void loadMore()}>{t("history.loadMore")}</Button>}
+        {cursor && <Button block size="sm" variant="ghost" className="coach-history-list__more" loading={loadingMore} data-testid="K6-1-3" onClick={() => void loadMore()}>{t("history.loadMore")}</Button>}
       </section>
       <section data-testid="K6-2" className="coach-thread-detail" aria-labelledby="coach-thread-title">
         {!threadId && <Card className="coach-history-selection"><History aria-hidden /><Text as="h2" variant="subtitle">{t("history.selectTitle")}</Text><Text as="p" variant="bodySmall" tone="secondary">{t("history.selectBody")}</Text></Card>}
