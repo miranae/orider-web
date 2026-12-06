@@ -11,6 +11,7 @@ vi.mock("./handoffRedeem", () => ({ redeemHandoffCode: vi.fn() }));
 vi.mock("firebase/auth", () => ({ signInWithCustomToken: vi.fn(), signOut: vi.fn() }));
 
 
+import { clearMeetingInvite, stashMeetingInvite } from "../features/group/meetingInviteEntry";
 import { signInWithCustomToken, signOut } from "firebase/auth";
 import { redeemHandoffCode } from "./handoffRedeem";
 import { debugLog } from "./errorLogger";
@@ -42,6 +43,7 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();
   didHandoffFail(); // 플래그 리셋
+  clearMeetingInvite("club");
   setPageUrl("/");
 });
 
@@ -100,6 +102,21 @@ describe("extractHandoffCode", () => {
 });
 
 describe("stash → consume", () => {
+  it("redeems fragment handoff after compact web invite cleanup preserves it", async () => {
+    setPageUrl(`/ko/m/club/event?invite=ABCD2345&mode=preview#section&handoff=${VALID}`);
+    vi.mocked(redeemHandoffCode).mockResolvedValue("custom-token");
+
+    stashMeetingInvite();
+    expect(window.location.search).toBe("?mode=preview");
+    expect(window.location.hash).toBe(`#section&handoff=${VALID}`);
+
+    stashHandoffCode();
+    await consumeAppHandoffCode();
+    expect(window.location.hash).toBe("#section");
+    expect(redeemHandoffCode).toHaveBeenCalledWith(functions, VALID);
+    expect(signInWithCustomToken).toHaveBeenCalledWith(mockAuth, "custom-token");
+  });
+
   it("stash 는 URL 에서 코드를 동기 제거하고, consume 이 redeem→signIn 한다", async () => {
     setPageUrl(`/ko/board?${HANDOFF_PARAM}=${VALID}`);
     const redeem = vi.fn().mockResolvedValue({ data: { token: "custom-token" } });

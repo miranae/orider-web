@@ -1,11 +1,32 @@
 import { looksLikeLangCode, stripLangPrefix } from "../../i18n/detector";
 
 export const CLUB_LINK_ID = /^[A-Za-z0-9_-]{1,128}$/;
-const INVITE_QUERY_CODE = /^[A-Za-z0-9]{4,12}$/;
-const INVITE_FRAGMENT = "#invite=";
+const INVITE_CODE = /^[A-Za-z0-9]{4,12}$/;
+
+export interface EmbeddedMeetingInvite {
+  pathname: string;
+  code: string;
+  clear: () => void;
+}
 
 type MeetingIdentity = { groupId: string; meetingId: string };
-let stashedInvite: (MeetingIdentity & { code: string; embedded: boolean }) | null = null;
+let stashedInvite: (MeetingIdentity & { code: string }) | null = null;
+
+export function parseMeetingInviteCode(value: unknown): string | null {
+  return typeof value === "string" && INVITE_CODE.test(value) ? value : null;
+}
+
+export function formatMeetingInviteCode(compact: string): string {
+  const code = compact.toUpperCase();
+  // The existing callable expects the issued hyphenated code.
+  return code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code;
+}
+
+export function isEmbeddedMeetingInvitePath(pathname: string): boolean {
+  const [, eventId, groupId, meetingId] = stripLangPrefix(pathname)
+    .match(/^\/embed\/event\/([^/]+)\/meeting\/([^/]+)\/([^/]+)\/?$/) ?? [];
+  return !!groupId && !!meetingId && eventId === meetingId && CLUB_LINK_ID.test(groupId) && CLUB_LINK_ID.test(meetingId);
+}
 
 function inviteEntryPath(pathname: string): string {
   const path = stripLangPrefix(pathname);
@@ -16,71 +37,73 @@ function inviteEntryPath(pathname: string): string {
 }
 
 function entryMeeting(pathname: string): MeetingIdentity | null {
-  const path = inviteEntryPath(pathname);
-  const compact = path.match(/^\/m\/([^/]+)\/([^/]+)\/?$/);
-  const embedded = path.match(/^\/embed\/event\/([^/]+)\/meeting\/([^/]+)\/([^/]+)\/?$/);
-  if (embedded && embedded[1] !== embedded[3]) return null;
-  const groupId = compact?.[1] ?? embedded?.[2];
-  const meetingId = compact?.[2] ?? embedded?.[3];
+  const [, groupId, meetingId] = inviteEntryPath(pathname).match(/^\/m\/([^/]+)\/([^/]+)\/?$/) ?? [];
   if (!groupId || !meetingId || !CLUB_LINK_ID.test(groupId) || !CLUB_LINK_ID.test(meetingId)) return null;
   return { groupId, meetingId };
 }
 
-export function meetingInviteUrlToClean(pathname: string, search: string, hash = ""): boolean {
-  const path = inviteEntryPath(pathname);
-  return (/^\/m\//.test(path) || /^\/embed\/event\/[^/]+\/meeting\//.test(path))
-    && (new URLSearchParams(search).has("invite") || hash.startsWith(INVITE_FRAGMENT));
+function isEmbeddedMeetingEntry(path: string): boolean {
+  return /^\/embed\/event\/[^/]+\/meeting\//.test(path);
 }
 
-/** Remove all credential parameters before routing, Firebase initialization or telemetry. */
+function withoutEmbeddedInviteFragment(path: string, hash: string): string {
+  if (!isEmbeddedMeetingEntry(path) || !hash) return hash;
+  const parts = hash.slice(1).split("&").filter(part => !new URLSearchParams(part).has("invite"));
+  return parts.length ? `#${parts.join("&")}` : "";
+}
+
+export function meetingInviteUrlToClean(pathname: string, search: string, hash = ""): boolean {
+  const path = inviteEntryPath(pathname);
+  return ((path.startsWith("/m/") || isEmbeddedMeetingEntry(path)) && new URLSearchParams(search).has("invite"))
+    || withoutEmbeddedInviteFragment(path, hash) !== hash;
+}
+
+/** Remove invite parameters before routing, Firebase initialization or telemetry. */
 export function stashMeetingInvite(url = new URL(window.location.href)): void {
   if (!meetingInviteUrlToClean(url.pathname, url.search, url.hash)) return;
-  const fragment = url.hash.startsWith(INVITE_FRAGMENT);
-  const code = url.searchParams.get("invite") ?? (fragment ? new URLSearchParams(url.hash.slice(1)).get("invite") : null);
   const meeting = entryMeeting(url.pathname);
-  stashedInvite = meeting && code && INVITE_QUERY_CODE.test(code)
-    ? { ...meeting, code, embedded: inviteEntryPath(url.pathname).startsWith("/embed/") }
-    : null;
+  if (meeting) {
+    const code = parseMeetingInviteCode(url.searchParams.get("invite"));
+    stashedInvite = code ? { ...meeting, code } : null;
+  }
   url.searchParams.delete("invite");
-  if (fragment) url.hash = "";
+  const cleanedHash = withoutEmbeddedInviteFragment(inviteEntryPath(url.pathname), url.hash);
+  if (cleanedHash !== url.hash) url.hash = cleanedHash;
   if (window.location.pathname === url.pathname &&
     meetingInviteUrlToClean(url.pathname, window.location.search, window.location.hash)) {
     window.history.replaceState(window.history.state, "", url);
   }
 }
 
-/** Hand off to a fresh browser context without including the invitation in the HTTP request. */
+/** Reopen the same compact meeting link in a fresh browser context. */
 export function appendMeetingInviteForExternalBrowser(destination: URL): URL {
   const identity = entryMeeting(destination.pathname);
-  if (destination.origin === window.location.origin && inviteEntryPath(destination.pathname).startsWith("/m/") &&
-    identity && stashedInvite && !stashedInvite.embedded &&
+  if (destination.origin === window.location.origin && identity && stashedInvite &&
     identity.groupId === stashedInvite.groupId && identity.meetingId === stashedInvite.meetingId) {
-    destination.hash = `${INVITE_FRAGMENT}${encodeURIComponent(stashedInvite.code)}`;
+    destination.searchParams.set("invite", stashedInvite.code);
   }
   return destination;
 }
 
 export function readMeetingInvite(groupId: string, meetingId: string): string | null {
   if (stashedInvite?.groupId !== groupId || stashedInvite.meetingId !== meetingId) return null;
-  const code = stashedInvite.code.toUpperCase();
-  // The compact URL uses alphanumerics. The existing callable expects the issued hyphenated code.
-  return code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code;
+  return formatMeetingInviteCode(stashedInvite.code);
 }
 
 /** Redirect login replaces this document and would discard the invitation. */
 export function hasWebMeetingInvite(pathname: string): boolean {
-  if (!stashedInvite || stashedInvite.embedded) return false;
+  if (!stashedInvite) return false;
   const { groupId, meetingId } = stashedInvite;
   return stripLangPrefix(pathname).replace(/\/$/, "") === `/club/${groupId}/meetings/${meetingId}`;
 }
 
 export function clearDepartedMeetingInvite(pathname: string): void {
   if (!stashedInvite) return;
-  const { groupId, meetingId, embedded } = stashedInvite;
+  const { groupId, meetingId } = stashedInvite;
   const entry = entryMeeting(pathname);
   if (entry?.groupId === groupId && entry.meetingId === meetingId) return;
   const path = stripLangPrefix(pathname).replace(/\/$/, "");
-  if (!embedded && (path === "/onboarding" || path === `/club/${groupId}/meetings/${meetingId}`)) return;
+  if (path === "/onboarding" || path === `/club/${groupId}/meetings/${meetingId}`) return;
   stashedInvite = null;
 }
 
@@ -92,5 +115,5 @@ export function clearMeetingInvite(groupId: string, meetingId?: string): void {
 
 export function meetingInviteQueryCode(issued: string): string {
   const compact = issued.replace("-", "");
-  return INVITE_QUERY_CODE.test(compact) ? compact : "";
+  return parseMeetingInviteCode(compact) ?? "";
 }
