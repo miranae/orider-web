@@ -28,6 +28,7 @@
     "confirmDelete": "Confirmar exclusão",
     "accessDenied": "Esta atividade não está disponível. Ela pode ter sido excluída ou a visibilidade ou o acesso podem ter mudado.",
     "route": "Rota do pedal",
+    "accessCheckNeeded": "Verifique novamente a permissão de acesso para ver esta atividade.",
     "mapLoading": "Carregando rota.",
     "routePreview": "Prévia pública da rota. Os dados brutos de GPS não são exibidos.",
     "photoPreview": "Exibindo uma prévia das fotos.",

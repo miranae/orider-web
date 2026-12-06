@@ -28,6 +28,7 @@
     "confirmDelete": "確認刪除",
     "accessDenied": "無法查看此活動。活動可能已刪除，或公開範圍、存取權限已變更。",
     "route": "騎乘路線",
+    "accessCheckNeeded": "若要查看這項活動，請重新確認存取權限。",
     "mapLoading": "正在載入路線。",
     "routePreview": "公開路線預覽，不顯示原始 GPS 資料。",
     "photoPreview": "正在顯示照片預覽。",

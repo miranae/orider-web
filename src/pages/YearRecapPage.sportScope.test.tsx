@@ -13,7 +13,9 @@ vi.mock("../hooks/useYearActivities", () => ({ useYearActivities: (_uid: string,
 vi.mock("../hooks/useRunRecords", () => ({ useRunRecords: () => ({ run: undefined }) }));
 vi.mock("../hooks/useMilestones", () => ({ useMilestones: () => ({ achieved: new Map(), loading: false, markCelebrated: vi.fn() }) }));
 vi.mock("../components/fitness/LifetimeMilestonesGrid", () => ({ default: ({scopeLabel}: {scopeLabel: string}) => <p data-testid="lifetime-scope">{scopeLabel}</p> }));
-vi.mock("../components/recap/recapShareCanvas", () => ({ drawRecapShareCard: mocks.draw, canvasToPngBlob: mocks.encode }));
+vi.mock("../components/recap/recapShareCanvas", () => ({ drawRecapShareCard: mocks.draw, canvasToPngBlob: mocks.encode, loadRecapShareFonts: async () => undefined }));
+// 기본 배경은 같은 출처 사진 — jsdom 은 이미지를 디코드하지 못하므로 그림 하나로 대신한다.
+vi.mock("../components/recap/recapBackgrounds", async (importOriginal) => ({ ...(await importOriginal<typeof import("../components/recap/recapBackgrounds")>()), loadRecapBackground: vi.fn(async (src: string) => ({ src, width: 2880, height: 1920 })) }));
 vi.mock("file-saver", () => ({ saveAs: mocks.save }));
 import YearRecapPage from "./YearRecapPage";
 function show(query = "", services?: FirebaseServices) {
@@ -28,11 +30,13 @@ function show(query = "", services?: FirebaseServices) {
     : <YearRecapPage />}</MemoryRouter>);
 }
 async function sharedRecap() {
-  fireEvent.click(within(screen.getByTestId("P2-4-2")).getByRole("button", { name: /정사각/ }));
+  fireEvent.click(within(screen.getByTestId("P2-4-2")).getByRole("button", { name: "공유 카드 만들기" }));
   await waitFor(() => expect(mocks.draw).toHaveBeenCalled());
   return mocks.draw.mock.calls[0]![0] as unknown as { totalDistanceMeters: number; totalCount: number; breakdown: Array<{ discipline: string }> };
 }
 beforeEach(() => {
+  URL.createObjectURL = vi.fn(() => "blob:recap");
+  URL.revokeObjectURL = vi.fn();
   mocks.error = false; mocks.retry.mockClear(); mocks.lifetimeRead.mockReset().mockResolvedValue([]);
   mocks.encode.mockReset().mockResolvedValue(new Blob(["image"], { type: "image/png" }));
   mocks.save.mockClear();
@@ -46,7 +50,103 @@ it("does not export the recap when the app revokes approval during encoding", as
   await sharedRecap();
   approved = false;
   await act(async () => finishEncoding(new Blob(["private recap"], { type: "image/png" })));
+  const save = screen.getByRole("button", { name: "이미지 저장" });
+  expect(save).toBeDisabled();
+  fireEvent.click(save);
   expect(mocks.save).not.toHaveBeenCalled();
+  expect(screen.queryByRole("img", { name: /공유 카드 미리보기/ })).not.toBeInTheDocument();
+});
+
+describe("recap share preview (#2161)", () => {
+  it("previews the card before saving and names the action after what it does", async () => {
+    show("&sport=run");
+    await sharedRecap();
+    expect(await screen.findByRole("img", { name: "2025 연말결산 공유 카드 미리보기" })).toHaveAttribute("src", "blob:recap");
+    const [, labels, ratio, background] = mocks.draw.mock.calls[0] as unknown as [unknown, { sport: string | null; countUnit: string }, string, { src: string }];
+    expect(ratio).toBe("square");
+    expect(labels.sport).toBe("러닝·걷기·하이킹");
+    expect(labels.countUnit).toBe("회");
+    expect(background.src).toBe("/images/recap-backgrounds/countryside-road.webp");
+    expect(mocks.save).not.toHaveBeenCalled();
+    // jsdom 에는 파일 공유가 없다 — 공유 버튼 대신 저장만 보인다.
+    expect(screen.queryByRole("button", { name: "공유하기" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "이미지 저장" }));
+    expect(mocks.save).toHaveBeenCalledWith(expect.any(Blob), "orider-recap-2025-square.png");
+  });
+
+  it("redraws the story ratio with the chosen default background", async () => {
+    show();
+    await sharedRecap();
+    expect((mocks.draw.mock.calls[0] as unknown as [unknown, { sport: string | null }])[1].sport).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "스토리 9:16" }));
+    fireEvent.click(screen.getByRole("button", { name: "기본 사진 3" }));
+    await waitFor(() => {
+      const last = mocks.draw.mock.calls.at(-1) as unknown as [unknown, unknown, string, { src: string }];
+      expect(last[2]).toBe("story");
+      expect(last[3].src).toBe("/images/recap-backgrounds/dusk-climb.webp");
+    });
+    await waitFor(() => expect(screen.getByRole("button", { name: "이미지 저장" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "이미지 저장" }));
+    expect(mocks.save).toHaveBeenCalledWith(expect.any(Blob), "orider-recap-2025-story.png");
+  });
+
+  it("tells the user when sharing fails instead of only logging it", async () => {
+    const share = vi.fn(async () => { throw new Error("share failed"); });
+    Object.assign(navigator, { share, canShare: () => true });
+    try {
+      show();
+      await sharedRecap();
+      const button = await screen.findByRole("button", { name: "공유하기" });
+      await waitFor(() => expect(button).toBeEnabled());
+      fireEvent.click(button);
+      expect(await screen.findByTestId("P2-4-3-5")).toHaveTextContent("공유하지 못했어요");
+      expect(share).toHaveBeenCalledOnce();
+    } finally {
+      Reflect.deleteProperty(navigator, "share");
+      Reflect.deleteProperty(navigator, "canShare");
+    }
+  });
+
+  it("keeps the dialog quiet when the user closes the share sheet", async () => {
+    const share = vi.fn(async () => { throw new DOMException("closed", "AbortError"); });
+    Object.assign(navigator, { share, canShare: () => true });
+    try {
+      show();
+      await sharedRecap();
+      const button = await screen.findByRole("button", { name: "공유하기" });
+      await waitFor(() => expect(button).toBeEnabled());
+      fireEvent.click(button);
+      await waitFor(() => expect(share).toHaveBeenCalledOnce());
+      expect(screen.queryByTestId("P2-4-3-5")).not.toBeInTheDocument();
+    } finally {
+      Reflect.deleteProperty(navigator, "share");
+      Reflect.deleteProperty(navigator, "canShare");
+    }
+  });
+
+  it("draws a device photo from a bitmap without turning the file into an image URL", async () => {
+    const bitmap = { width: 4000, height: 3000, close: vi.fn() };
+    vi.stubGlobal("createImageBitmap", vi.fn(async () => bitmap));
+    try {
+      show();
+      await sharedRecap();
+      fireEvent.change(screen.getByTestId("P2-4-3-3-file"), { target: { files: [new File(["jpg"], "ride.jpg", { type: "image/jpeg" })] } });
+      expect(await screen.findByRole("button", { name: "내 사진", pressed: true })).toBeInTheDocument();
+      await waitFor(() => expect((mocks.draw.mock.calls.at(-1) as unknown as unknown[])[3]).toBe(bitmap));
+      expect(URL.createObjectURL).not.toHaveBeenCalledWith(expect.any(File));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("rejects a non-image file from the device without changing the background", async () => {
+    show();
+    await sharedRecap();
+    const calls = mocks.draw.mock.calls.length;
+    fireEvent.change(screen.getByTestId("P2-4-3-3-file"), { target: { files: [new File(["x"], "notes.txt", { type: "text/plain" })] } });
+    expect(await screen.findByTestId("P2-4-3-5")).toHaveTextContent("사진 파일만 고를 수 있어요.");
+    expect(mocks.draw.mock.calls.length).toBe(calls);
+  });
 });
 
 describe("annual recap sport scope", () => {
