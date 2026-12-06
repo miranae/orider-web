@@ -24,7 +24,7 @@
 .athlete-recent time { display: block; margin-top: var(--space-1); font-size: var(--fs-xs); color: var(--ink-3); }
 .athlete-recent__metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-4); }
 .athlete-recent__metrics dt { font-size: var(--fs-xs); color: var(--ink-2); }
-.athlete-recent__metrics dd { margin: var(--space-1) 0 0; font-size: var(--fs-base); font-weight: 600; }
+.athlete-recent__metrics dd { margin: var(--space-1) 0 0; font-size: var(--fs-md); font-weight: 600; }
 @media (max-width: 40rem) {
   .athlete-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .athlete-identity { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }

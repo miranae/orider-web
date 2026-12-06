@@ -104,7 +104,7 @@ function MetricCard({ hideUnavailable, label, value, unit, description, color = 
     }}>
       <div style={{ display: "flex", alignItems: "center", gap: "var(--space-1-5)", marginBottom: "var(--space-1-5)" }}>
         <span style={{ width: 5, height: 5, borderRadius: "50%", background: accent, flexShrink: 0 }} />
-        <Text variant="bodySmall" weight={600} style={{ fontSize: "var(--fs-xs)", letterSpacing: "normal" }}>
+        <Text variant="label" weight={600} style={{ letterSpacing: "normal" }}>
           {tooltip ? <InfoTip title={termId ? t(`terms.${termId}.label`) : label}
             content={termId ? t(`terms.${termId}.description`) : tooltip}
             label={t("openLabel", { term: label })} termId={termId}>{label}</InfoTip> : label}
@@ -792,7 +792,7 @@ export default function AnalysisTab({
               }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "var(--space-1-5)", marginBottom: "var(--space-1-5)" }}>
                   <span style={{ width: 5, height: 5, borderRadius: "50%", background: b.color, flexShrink: 0 }} />
-                  <Text variant="bodySmall" weight={600} style={{ fontSize: "var(--fs-xs)" }}>
+                  <Text variant="label" weight={600}>
                     {BAND_GLOSSARY_KEY[b.label] ? <MetricTerm termId={BAND_GLOSSARY_KEY[b.label]!} label={b.label} />
                       : b.label === "Threshold" ? <InfoTip title={b.label} content={t("analysis.glossary.threshold")} label={t("termGlossary:openLabel", { term: b.label })}>{b.label}</InfoTip>
                       : b.label}

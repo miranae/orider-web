@@ -61,7 +61,7 @@ export default function ServerMetricsBanner({
   if (state.status === "disabled") {
     return (
       <Card variant="inset" padding="compact" className="mb-4">
-        <Text size="xs" tone="tertiary">{t("serverMetrics.paused")}</Text>
+        <Text variant="label" tone="tertiary">{t("serverMetrics.paused")}</Text>
       </Card>
     );
   }
@@ -69,7 +69,7 @@ export default function ServerMetricsBanner({
   if (state.status === "missing") {
     return (
       <Card variant="inset" padding="compact" className="mb-4">
-        <Text size="xs" tone="tertiary">{t("serverMetrics.missing")}</Text>
+        <Text variant="label" tone="tertiary">{t("serverMetrics.missing")}</Text>
       </Card>
     );
   }
@@ -116,7 +116,7 @@ export default function ServerMetricsBanner({
         {isStale && <Chip variant="warning">{t("serverMetrics.staleChip")}</Chip>}
         {m.inputPending && <Chip variant="warning">{t("serverMetrics.provisionalChip")}</Chip>}
         {m.inputCoverage === "partial_terminal" && <Chip variant="warning">{t("serverMetrics.truncatedInputChip")}</Chip>}
-        <Text size="xs" tone="tertiary">
+        <Text variant="caption" tone="tertiary">
           {new Date(m.computedAt).toLocaleString(i18n?.language ?? "ko-KR", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" })}
         </Text>
       </Stack>
@@ -126,9 +126,9 @@ export default function ServerMetricsBanner({
       <div className="grid grid-cols-2 gap-x-3 gap-y-3 md:flex md:flex-wrap md:gap-4">
         {items.map((it) => (
           <div key={it.label} className="flex flex-col items-start" style={{ minWidth: 80 }}>
-            <Text size="xs" tone="tertiary" as="span">{it.label}</Text>
-            <Text size="md" weight={600} tone={it.tone === "muted" ? "tertiary" : "primary"} as="span">{it.value}</Text>
-            {it.hint && <Text size="xs" tone="tertiary" as="span">{it.hint}</Text>}
+            <Text variant="eyebrow" tone="tertiary" as="span">{it.label}</Text>
+            <Text variant="subtitle" tone={it.tone === "muted" ? "tertiary" : "primary"} as="span">{it.value}</Text>
+            {it.hint && <Text variant="label" tone="tertiary" as="span">{it.hint}</Text>}
           </div>
         ))}
       </div>

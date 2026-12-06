@@ -38,7 +38,7 @@ export default function SocialPage() {
           padding: "0 16px",
         }}
       >
-        <span style={{ fontSize: "var(--fs-base)", fontWeight: 700, color: "var(--ink-0)", letterSpacing: "-0.02em" }}>
+        <span style={{ fontSize: "var(--fs-md)", fontWeight: 700, color: "var(--ink-0)", letterSpacing: "-0.02em" }}>
           {t("nav.social")}
         </span>
       </div>

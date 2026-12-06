@@ -91,7 +91,7 @@
 .settings-content-header p {
   margin: 0;
   color: var(--ink-2);
-  font-size: var(--fs-base, 13px);
+  font-size: var(--fs-sm);
 }
 .settings-main .ds-card { box-shadow: none; }
 

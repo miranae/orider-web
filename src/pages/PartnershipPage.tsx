@@ -41,7 +41,7 @@ export default function PartnershipPage() {
       <header className="max-w-2xl space-y-3">
         <p className="text-[length:var(--fs-xs)] font-semibold text-[var(--ink-3)]">{t("partnership.eyebrow")}</p>
         <h1 className="text-[length:var(--fs-2xl)] font-bold tracking-tight text-[var(--ink-0)]">{t("partnership.title")}</h1>
-        <p className="text-[length:var(--fs-base)] leading-relaxed text-[var(--ink-2)]">{t("partnership.intro")}</p>
+        <p className="text-[length:var(--fs-sm)] leading-relaxed text-[var(--ink-2)]">{t("partnership.intro")}</p>
       </header>
       <nav aria-label={t("partnership.choicesLabel")} className="grid gap-3 md:grid-cols-3">
         {purposes.map(({ key, Icon }) => <Link key={key} to={`/partnership/${key}`} className="min-w-0 rounded-[var(--r-lg)] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]">
@@ -72,7 +72,7 @@ export function PartnershipDetailPage({ purpose }: { purpose: Purpose }) {
       <header className="space-y-3">
         <p className="text-[length:var(--fs-xs)] font-semibold text-[var(--ink-3)]">{t("partnership.eyebrow")}</p>
         <h1 className="text-[length:var(--fs-2xl)] font-bold tracking-tight text-[var(--ink-0)]">{t(`partnership.${purpose}.title`)}</h1>
-        <p className="text-[length:var(--fs-base)] leading-relaxed text-[var(--ink-2)]">{t(`partnership.${purpose}.intro`)}</p>
+        <p className="text-[length:var(--fs-sm)] leading-relaxed text-[var(--ink-2)]">{t(`partnership.${purpose}.intro`)}</p>
         <a href="#partnership-contact" className="inline-flex min-h-[var(--dim-button-height)] items-center text-[length:var(--fs-sm)] font-semibold text-[var(--accent)] underline underline-offset-4">{t("partnership.jumpToContact")}</a>
       </header>
       <div className="space-y-5">

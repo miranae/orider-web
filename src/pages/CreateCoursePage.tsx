@@ -1006,7 +1006,7 @@ export default function CreateCoursePage() {
                 <button
                   onClick={handleSubmit}
                   disabled={(mode === "builder" && !builderRouteHasElevation) || !isFormValid || submitting}
-                  className={buttonClass({ variant: "ghost", className: "w-full py-3 bg-[var(--lime)] text-[var(--bg-0)] text-[length:var(--fs-base)] font-semibold rounded-[var(--r-lg)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed" })}
+                  className={buttonClass({ variant: "ghost", className: "w-full py-3 bg-[var(--lime)] text-[var(--bg-0)] text-[length:var(--fs-md)] font-semibold rounded-[var(--r-lg)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed" })}
                 >
                   {submitting ? (
                     <span className="flex items-center justify-center gap-2">

@@ -1316,7 +1316,7 @@ export default function EventDetailPage() {
                 <Play size={ICON_SIZE.lg} aria-hidden="true" />
               </div>
               <div>
-                <div className="text-[length:var(--fs-base)] font-semibold" style={{ color: "var(--ink-0)", marginBottom: "var(--space-1-5)" }}>
+                <div className="text-[length:var(--fs-md)] font-semibold" style={{ color: "var(--ink-0)", marginBottom: "var(--space-1-5)" }}>
                   {t("confirm.startEvent")}
                 </div>
                 <div className="text-[length:var(--fs-xs)]" style={{ color: "var(--ink-3)", lineHeight: 1.5 }}>

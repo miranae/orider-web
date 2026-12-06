@@ -20,7 +20,6 @@ export {
   Text,
   type TextProps,
   type TextVariant,
-  type TextSize,
   type TextWeight,
   type TextTone,
 } from './Text';

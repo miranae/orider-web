@@ -90,7 +90,7 @@ export default function GroupCard({ group, showJoinButton, showMyRole, onJoin, j
           width: "calc(var(--space-8) + var(--space-2))", height: "calc(var(--space-8) + var(--space-2))", borderRadius: "var(--r-lg)",
           background: "var(--bg-2)",
           display: "grid", placeItems: "center",
-          fontSize: "var(--fs-base)", fontWeight: 800, color: meta.color, letterSpacing: "-0.02em",
+          fontSize: "var(--fs-md)", fontWeight: 800, color: meta.color, letterSpacing: "-0.02em",
           flexShrink: 0, whiteSpace: "nowrap", overflow: "hidden", lineHeight: 1,
         }}
       >

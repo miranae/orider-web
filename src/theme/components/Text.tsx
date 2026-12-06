@@ -5,7 +5,7 @@ import { cn } from './cn';
  * 의미 단위 타이포 프리미티브.
  *
  * `variant` 가 의미(title/subtitle/body/...) 위계를 결정 — 앱 `theme.typography.*` 와 정합.
- * `size` 는 임시 raw 사이즈 변경 (variant 가 맞지 않는 일회성 경우만).
+ * 크기는 variant 로만 정한다 — 단계와 다른 크기를 주면 휴대폰/데스크톱 모드를 따라가지 않는다(theme/README 글자 단계 사용 기준).
  * `as` 로 의미 태그 변경 가능 (기본 span).
  *
  * 사용처에서 `className="text-xs"` 등 Tailwind 사이즈 클래스 직접 쓰지 말 것.
@@ -30,14 +30,11 @@ export type TextVariant =
   | 'num'
   | 'unit';
 
-export type TextSize = 'xs' | 'sm' | 'base' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl';
 export type TextWeight = 400 | 500 | 600 | 700;
 export type TextTone = 'primary' | 'secondary' | 'tertiary' | 'quaternary' | 'disabled' | 'accent' | 'success' | 'warning' | 'danger';
 
 export interface TextProps extends HTMLAttributes<HTMLElement> {
   variant?: TextVariant;
-  /** variant 가 아닌 raw 사이즈 한 단계만 변경. variant + size 동시 사용 가능. */
-  size?: TextSize;
   weight?: TextWeight;
   /** 잉크 토큰 단계. 기본 secondary(--ink-1). */
   tone?: TextTone;
@@ -83,13 +80,12 @@ const TONE_CLASS: Record<TextTone, string> = {
 };
 
 export const Text = forwardRef<HTMLElement, TextProps>(function Text(
-  { variant, size, weight, tone, truncate, mono, as = 'span', className, children, style, ...rest },
+  { variant, weight, tone, truncate, mono, as = 'span', className, children, style, ...rest },
   ref,
 ) {
   const merged = cn(
     'ds-text',
     variant && VARIANT_CLASS[variant],
-    size && `ds-text--size-${size}`,
     tone && TONE_CLASS[tone],
     truncate && 'ds-text--truncate',
     (mono || variant === 'mono') && 'ds-text--mono',
