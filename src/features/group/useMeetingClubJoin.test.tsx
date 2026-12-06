@@ -1,18 +1,14 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { FirebaseServicesProvider, type FirebaseServices } from "../../contexts/FirebaseServicesContext";
-import { clearMeetingInvite, stashMeetingInvite } from "./meetingInviteEntry";
 import { useMeetingClubJoin } from "./useMeetingClubJoin";
 
 afterEach(() => {
-  clearMeetingInvite("club");
-  window.history.replaceState(null, "", "/");
   vi.unstubAllGlobals();
 });
 
 it("checks embedded approval after token acquisition and allows retry after interruption", async () => {
-  window.history.replaceState(null, "", "/ko/embed/event/event/meeting/club/event?invite=ABCD2345");
-  stashMeetingInvite();
+  const clear = vi.fn();
   let approved = true;
   let issueToken!: (token: string) => void;
   const token = new Promise<string>(resolve => { issueToken = resolve; });
@@ -29,17 +25,20 @@ it("checks embedded approval after token acquisition and allows retry after inte
   const wrapper = ({ children }: { children: ReactNode }) => <FirebaseServicesProvider services={services}>{children}</FirebaseServicesProvider>;
   const { result } = renderHook(() => useMeetingClubJoin({
     groupId: "club", meetingId: "event", uid: viewer.uid, canAutoJoin: true, isMember: false, retryRole: vi.fn(),
+    embeddedInvite: { pathname: "/ko/embed/event/event/meeting/club/event", code: "ABCD-2345", clear },
   }), { wrapper });
 
   await waitFor(() => expect(viewer.getIdToken).toHaveBeenCalledOnce());
   approved = false;
   await act(async () => issueToken("test-viewer-token"));
   expect(fetch).not.toHaveBeenCalled();
+  expect(clear).not.toHaveBeenCalled();
   expect(result.current.state).toBe("inviteFailed");
 
   approved = true;
   await act(async () => result.current.retryInvite());
   await waitFor(() => expect(result.current.state).toBe("pending"));
+  expect(clear).toHaveBeenCalledOnce();
   expect(fetch).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/\/joinGroupByCode$/), expect.objectContaining({
     body: JSON.stringify({ data: { inviteCode: "ABCD-2345", expectedGroupId: "club" } }),
   }));
