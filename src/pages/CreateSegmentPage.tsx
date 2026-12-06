@@ -475,7 +475,7 @@ function CreateSegmentContent() {
 
         {!loadingActivityChoices && !activityChoiceError && activityChoices.length === 0 && (
           <Card padding="none" style={{ padding: "var(--space-8)", textAlign: "center" }}>
-            <p className="text-[length:var(--fs-base)] font-semibold" style={{ color: "var(--ink-0)" }}>{t("activityPicker.emptyTitle")}</p>
+            <p className="text-[length:var(--fs-md)] font-semibold" style={{ color: "var(--ink-0)" }}>{t("activityPicker.emptyTitle")}</p>
             <p className="text-[length:var(--ft-body-size)] mt-2" style={{ color: "var(--ink-3)" }}>{t("activityPicker.emptyDescription")}</p>
             <div className="flex flex-wrap justify-center mt-5" style={{ gap: "var(--space-2)" }}>
               <Link to="/athlete/me/activities" className={buttonClass({ variant: "primary", size: "sm" })}>
@@ -771,7 +771,7 @@ function CreateSegmentContent() {
                   <button
                     onClick={handleSubmit}
                     disabled={!isFormValid || submitting}
-                    className={buttonClass({ variant: "ghost", className: "w-full py-3 bg-[var(--lime)] text-[var(--bg-0)] text-[length:var(--fs-base)] font-semibold rounded-[var(--r-lg)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed" })}
+                    className={buttonClass({ variant: "ghost", className: "w-full py-3 bg-[var(--lime)] text-[var(--bg-0)] text-[length:var(--fs-md)] font-semibold rounded-[var(--r-lg)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed" })}
                   >
                     {submitting ? (
                       <span className="flex items-center justify-center gap-2">

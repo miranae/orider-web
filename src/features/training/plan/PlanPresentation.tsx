@@ -257,7 +257,7 @@ export function DayCell({ embedded = false, selected, day, isToday, weekAdjustme
       {(effectiveDur > 0 || effectiveTSS > 0 || !embedded) && (
         <div
           style={{
-            fontSize: "var(--fs-base)",
+            fontSize: "var(--fs-sm)",
             color: 'var(--ink-1)',
             paddingLeft: 6,
             fontFamily: 'var(--font-mono)',
@@ -265,7 +265,7 @@ export function DayCell({ embedded = false, selected, day, isToday, weekAdjustme
             display: 'flex',
             flexWrap: 'wrap',
             columnGap: 'var(--space-1)',
-            minHeight: !embedded ? 'calc(var(--fs-base) * 1.25)' : undefined,
+            minHeight: !embedded ? 'calc(var(--fs-sm) * 1.25)' : undefined,
           }}
         >
           {effectiveDur > 0 && <span style={{ whiteSpace: 'nowrap' }}>{effectiveDur} {t('mobile.minutesUnit')}</span>}

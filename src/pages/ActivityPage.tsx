@@ -1211,15 +1211,15 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
               <input type="text" value={descriptionText} onChange={e => setDescriptionText(e.target.value)}
                 onBlur={handleSaveDescription}
                 onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); handleSaveDescription(); } if (e.key === "Escape") setEditingDescription(false); }}
-                autoFocus className="ds-text ds-text--page-title bg-transparent outline-none w-full" style={{ borderBottom: "2px solid var(--lime)" }} />
+                autoFocus className="ds-text ds-text--title bg-transparent outline-none w-full" style={{ borderBottom: "2px solid var(--lime)" }} />
             ) : isActivityOwner ? (
               <button type="button" className="group block max-w-full text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lime)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-0)]"
                 onClick={() => { setDescriptionText(activity.description || ""); setEditingDescription(true); }} aria-label={t("page.editTitleAria")}>
-                <Text as="h1" variant="pageTitle">{activity.description || tCommon(getSportLabelKey(activity.type))}
+                <Text as="h1" variant="title">{activity.description || tCommon(getSportLabelKey(activity.type))}
                   <svg className="inline-block w-4 h-4 ml-1.5 text-[var(--ink-3)] group-hover:text-[var(--lime)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
                 </Text>
               </button>
-            ) : <Text data-testid="D1-0" as="h1" variant="pageTitle">{activity.description || tCommon(getSportLabelKey(activity.type))}</Text>}
+            ) : <Text data-testid="D1-0" as="h1" variant="title">{activity.description || tCommon(getSportLabelKey(activity.type))}</Text>}
             <div className="flex flex-col items-start gap-2 mt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
               <span className="text-[length:var(--fs-sm)]" style={{ color: 'var(--ink-2)', wordBreak: "keep-all", lineHeight: 1.5 }}>{formatFullDate(activity.startTime)}</span>
             </div>

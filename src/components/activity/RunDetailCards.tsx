@@ -470,7 +470,7 @@ function GearCard({ gear }: { gear?: Activity["gear"] }) {
     <Card padding="none" style={{ padding: "var(--space-4)" }}>
       <Text as="div" variant="label" tone="primary" style={{ marginBottom: 'var(--space-3)' }}>{t("runCards.gearTitle")}</Text>
       <div style={{ display: 'flex', alignItems: 'center', gap: "var(--space-2)" }}>
-        <div className="text-[length:var(--fs-base)]" style={{ width: 28, height: 28, borderRadius: 'var(--r-sm)', background: 'var(--bg-2)', display: 'grid', placeItems: 'center' }}>{icon}</div>
+        <div className="text-[length:var(--fs-md)]" style={{ width: 28, height: 28, borderRadius: 'var(--r-sm)', background: 'var(--bg-2)', display: 'grid', placeItems: 'center' }}>{icon}</div>
         <div style={{ flex: 1 }}>
           <Text as="div" variant="bodySmall" tone="primary" weight={500}>{gear.name}</Text>
           <Text as="div" variant="caption" tone="tertiary" mono>

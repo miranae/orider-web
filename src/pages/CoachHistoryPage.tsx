@@ -402,7 +402,7 @@ export default function CoachHistoryPage() {
             aria-disabled={submitting && threadId === item.threadId ? true : undefined}
             onClick={(event) => { if (submitting && threadId === item.threadId) event.preventDefault(); }}>
             <Text as="strong" variant="body">{item.title}</Text>
-            <span className="coach-history-item__meta"><Chip>{t(`discipline.${item.discipline}`)}</Chip><span><Clock3 size={ICON_SIZE.sm} aria-hidden />{formatDate(item.updatedAt, i18n.language)}</span><span>{t("history.turnCount", { count: item.turnCount })}</span></span>
+            <span className="coach-history-item__meta">{/* 종목 칩은 지금 종목과 다른 대화에만 — 같은 종목이면 매번 반복되며 날짜 줄을 밀어낸다. */}{item.discipline !== coachDiscipline && <Chip>{t(`discipline.${item.discipline}`)}</Chip>}<span><Clock3 size={ICON_SIZE.sm} aria-hidden />{formatDate(item.updatedAt, i18n.language)}</span><span>{t("history.turnCount", { count: item.turnCount })}</span></span>
           </LocalizedLink>
           <Button data-testid="K6-1-2" className="coach-history-item__delete" iconOnly dense size="sm" variant="ghost" aria-label={t("history.deleteNamed", { title: item.title })}
             disabled={deleting || (submitting && threadId === item.threadId)} onClick={() => void removeThread(item)}><Trash2 size={ICON_SIZE.md} /></Button>

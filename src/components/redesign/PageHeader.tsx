@@ -34,7 +34,7 @@ export default function PageHeader({ eyebrow, title, subtitle, right, "data-test
           {title}
         </h1>
         {subtitle && (
-          <div style={{ fontSize: 'var(--fs-base)', color: 'var(--ink-2)' }}>{subtitle}</div>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-2)' }}>{subtitle}</div>
         )}
       </div>
 

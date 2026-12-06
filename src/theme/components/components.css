@@ -663,17 +663,6 @@ select.ds-select--filter[aria-invalid="true"] { border-color: var(--color-error)
 :where(:root[data-type-scale="legacy"]) .ds-text--body        { font-size: 14px; }
 :where(:root[data-type-scale="legacy"]) .ds-text--body-medium { font-size: 14px; }
 
-/* Raw size — 토큰 기반 (테마 교체 시 자동 반영) */
-.ds-text--size-xs   { font-size: var(--fs-xs, 13px); }
-.ds-text--size-sm   { font-size: var(--fs-sm, 15px); }
-.ds-text--size-base { font-size: var(--fs-base, 16px); }
-.ds-text--size-md   { font-size: var(--fs-md, 17px); }
-.ds-text--size-lg   { font-size: var(--fs-lg, 20px); }
-.ds-text--size-xl   { font-size: var(--fs-xl, 22px); }
-.ds-text--size-2xl  { font-size: var(--fs-2xl, 28px); }
-.ds-text--size-3xl  { font-size: var(--fs-3xl, 34px); }
-.ds-text--size-4xl  { font-size: var(--fs-4xl, 40px); }
-.ds-text--size-5xl  { font-size: var(--fs-5xl, 48px); }
 
 /* Tone — 잉크 토큰 단계 */
 .ds-text--tone-0       { color: var(--ink-0); }

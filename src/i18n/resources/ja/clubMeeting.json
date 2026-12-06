@@ -619,5 +619,24 @@
     "verified": "結果確認済み",
     "did_not_finish": "途中終了",
     "rider_result_pending": "記録確認待ち"
+  },
+  "focusedClub": {
+    "club": "クラブ",
+    "meeting": "ミーティングへ",
+    "openApp": "アプリで開く",
+    "openBrowser": "外部ブラウザで開く",
+    "signIn": "ログイン",
+    "fullSite": "Oriderをすべて見る"
+  },
+  "meetingAccess": {
+    "hint": "クラブに参加すると、このミーティングを見られます。",
+    "private": "クラブの運営メンバーから招待リンクを受け取ってください。",
+    "join": "クラブに参加",
+    "requestJoin": "参加をリクエスト",
+    "pending": "参加リクエストを送信しました。承認されたら、このリンクをもう一度開いてください。",
+    "joined": "クラブに参加しました。",
+    "joinedNamed": "{{name}}に参加しました。",
+    "joinFailed": "クラブに参加できませんでした。もう一度お試しください。",
+    "ride": "このミーティングで走る"
   }
 }

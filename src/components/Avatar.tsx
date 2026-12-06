@@ -33,7 +33,7 @@ const SIZES = {
   40: "w-10 h-10 text-[length:var(--fs-sm)]",
   sm: "w-7 h-7 text-[length:var(--fs-xs)]",
   md: "w-9 h-9 text-[length:var(--fs-sm)]",
-  lg: "w-12 h-12 text-[length:var(--fs-base)]",
+  lg: "w-12 h-12 text-[length:var(--fs-md)]",
   xl: "w-20 h-20 text-[length:var(--fs-2xl)]",
 };
 

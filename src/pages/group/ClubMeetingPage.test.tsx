@@ -355,6 +355,21 @@ describe("클럽 모임 마무리와 개인 결과", () => {
   function fixture(isHost: boolean, completed = false) {
     control.data = {eventId:"event",groupId:"club",revision:7,isHost,rideStatus:completed?"FINISHED":"OPEN",meeting:{...newClubMeeting(),id:"event",hostId:isHost?"test-uid":"host",registrations:[registration]},members:[{id:"test-uid",name:"테스트 회원"}],...(completed?{completion:{state:"ready" as const,summary:{totalParticipants:6,finishedCount:5,pendingCount:1,dnfCount:0},own:{status:"FINISHED",verified:true,durationMs:125000}}}:{})};
   }
+  it("scrolls a result deep link to the results card when the meeting renders", async () => {
+    fixture(false, true);
+    const original = HTMLElement.prototype.scrollIntoView;
+    const scrollIntoView = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    try {
+      show("detail", "/ko/club/club/meetings/event#results");
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+      expect(scrollIntoView.mock.instances).toContain(
+        (await screen.findByRole("heading", { name: "모임 결과" })).closest("#results"),
+      );
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original;
+    }
+  });
   it("주최자가 아닌 회원이 수정 화면에 오면 안내 문구를 눌러 모임으로 돌아간다", async () => {
     fixture(false);
     show("edit");

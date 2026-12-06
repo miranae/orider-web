@@ -357,7 +357,7 @@ export default function ActivityCard({
             )}
             <Link
               to={`/activity/${activity.id}`}
-              className="text-[length:var(--fs-base)] font-bold transition-colors hover:opacity-80"
+              className="text-[length:var(--fs-md)] font-bold transition-colors hover:opacity-80"
               style={{ color: 'var(--ink-0)' }}
             >
               {activity.description || tCommon(getSportLabelKey(activity.type))}

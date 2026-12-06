@@ -1,4 +1,5 @@
 import { useEmbeddedContent } from "../../embedded/surfaceLoading";
+import { useMyClubSeen } from "../../hooks/useMyClubHome";
 import { useClubMeetingsApi } from "../../features/club-preparation/useClubMeetingsApi";
 import { getVisibleEventPage } from "../../services/eventDiscovery";
 import { clubEventQuery, clubEventWindow, compareClubEvents } from "../../features/group/clubEventWindow";
@@ -70,6 +71,8 @@ export default function GroupDashboardPage() {
   const { role: currentMemberRole, loading: roleLoading, error: roleError, retry: retryRole } = useGroupMemberRole(groupId, user?.uid);
   const accessKey = `${user?.uid ?? ""}:${currentMemberRole ?? ""}`;
   const { group, loading: groupLoading, error: groupError, inactive: groupInactive } = useGroup(user ? groupId : undefined, accessKey);
+  useMyClubSeen(!authLoading && currentMemberRole && !roleLoading ? user?.uid : undefined,
+    !groupLoading && group?.id === groupId ? groupId : undefined, "posts");
   const { members, loading: membersLoading, error: membersError, retry: retryMembers } = useGroupMembers(user && currentMemberRole && !mobile ? groupId : undefined, 8, accessKey);
 
   const { rides, aggregate, loading: ridesLoading, error: ridesError, retry: retryRides } = useGroupRideStats(user && currentMemberRole ? groupId : undefined, accessKey);

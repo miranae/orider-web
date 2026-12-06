@@ -84,7 +84,15 @@
     "noName": "Sin nombre",
     "editNickname": "Editar apodo",
     "change": "Cambiar",
-    "bioSaveFailed": "No se pudo guardar tu biografía. Inténtalo de nuevo."
+    "bioSaveFailed": "No se pudo guardar tu biografía. Inténtalo de nuevo.",
+    "bodyInfoConflict": "Tus medidas corporales se cambiaron en otro lugar. Recarga la página e introduce tus cambios de nuevo.",
+    "birthYear": "Año de nacimiento",
+    "birthYearRange": "Introduce un año de nacimiento entre {{min}} y {{max}}.",
+    "gender": "Sexo",
+    "genderUnset": "Sin definir",
+    "genderMale": "Hombre",
+    "genderFemale": "Mujer",
+    "calorieDefaults": "Al estimar las calorías de ciclismo a partir de la frecuencia cardíaca, los campos vacíos usan por defecto 30 años de edad y sexo masculino, respectivamente."
   },
   "privacy": {
     "settingChanged": "Ajuste guardado",

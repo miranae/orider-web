@@ -48,6 +48,7 @@ import { canonicalKpiPresentation, canonicalKpiSource, canonicalWeekTotals } fro
 import { useDashboardPreferences } from "../hooks/useDashboardPreferences";
 import { selectStoredDashboardFitness } from "../features/home/storedDashboardFitness";
 import HomeTodayStrip from "../components/dashboard/DeferredHomeTodayStrip";
+import HomeMyClub from "../components/dashboard/HomeMyClub";
 import MobileFeedPage from "../components/mobile/MobileFeedPage";
 import { HomeBrandIntro } from "../components/dashboard/HomeBrandIntro";
 import { ACTIVITY_SUBSCRIPTIONS_ENABLED } from "../config/activitySubscriptions";
@@ -595,7 +596,8 @@ function DashboardContent() {
     datePreset={mobileDatePreset}
     hasUnfilteredActivity={hasUnfilteredActivity}
   />;
-  if (isMobile) return activityFeed;
+  const myClub = user && !user.isAnonymous ? <HomeMyClub key={user.uid} uid={user.uid} /> : null;
+  if (isMobile) return <>{myClub}{activityFeed}</>;
 
   return <div className="desktop-dashboard">
     <div className="desktop-dashboard-layout">
@@ -627,6 +629,7 @@ function DashboardContent() {
         {showYearRecapBanner && <Card><Link to="/athlete/me/records">{t("yearRecap.title")}</Link></Card>}
       </aside>
       <section className="desktop-dashboard-feed" aria-label={t("feed.title")}>
+        {myClub}
         {activityFeed}
       </section>
       <aside className="desktop-dashboard-right">

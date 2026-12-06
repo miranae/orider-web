@@ -619,5 +619,24 @@
     "verified": "Verificado",
     "did_not_finish": "DNF",
     "rider_result_pending": "Resultado pendiente"
+  },
+  "focusedClub": {
+    "club": "Club",
+    "meeting": "Ir a la salida",
+    "openApp": "Abrir en la app",
+    "openBrowser": "Abrir en el navegador externo",
+    "signIn": "Iniciar sesión",
+    "fullSite": "Ver todo Orider"
+  },
+  "meetingAccess": {
+    "hint": "Únete al club para ver esta salida.",
+    "private": "Pide un enlace de invitación a un responsable del club.",
+    "join": "Unirse al club",
+    "requestJoin": "Solicitar unirse",
+    "pending": "Solicitud enviada. Abre este enlace de nuevo cuando la aprueben.",
+    "joined": "Te has unido al club.",
+    "joinedNamed": "Te has unido a {{name}}.",
+    "joinFailed": "No se pudo unir al club. Inténtalo de nuevo.",
+    "ride": "Rodar en esta salida"
   }
 }
