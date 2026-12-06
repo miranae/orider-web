@@ -1,7 +1,9 @@
 import { announceActivityContentChange } from "./activityContentChanged";
 import { FirebaseError } from "firebase/app";
 import { httpsCallable } from "firebase/functions";
-// eslint-disable-next-line design-system/no-firebase-singleton-in-embed -- 일반 웹 convenience client 기본값. 임베드 소비자는 createActivitySocialMutationClient(invoke)로 별도 주입해야 한다.
+import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
+import { callApprovedEmbeddedMutation } from "../embedded/callApprovedActivityRead";
+// eslint-disable-next-line design-system/no-firebase-singleton-in-embed -- 일반 웹 상세 화면에서 쓰는 기본 클라이언트.
 import { ensureAppCheckReady, functions } from "./firebase";
 
 export type ActivitySocialErrorKind =
@@ -21,31 +23,39 @@ export class ActivitySocialMutationError extends Error {
 }
 
 export function classifyActivitySocialError(error: unknown): ActivitySocialErrorKind {
-  if (!(error instanceof FirebaseError)) return "unknown";
+  // 임베드 승인 게이트웨이는 FirebaseError 가 아닌 `code: "functions/..."` Error 를 던진다.
+  const code = error instanceof Error ? (error as { code?: unknown }).code : undefined;
+  if (!(error instanceof Error) || typeof code !== "string") return "unknown";
   const message = error.message.toLowerCase();
-  if (message.includes("app check") || message.includes("appcheck")) return "app_check";
-  if (error.code === "functions/unauthenticated") return "auth";
-  if (error.code === "functions/permission-denied" || error.code === "functions/failed-precondition") return "access";
-  if (error.code === "functions/not-found") return "missing";
-  if (error.code === "functions/resource-exhausted") return "rate_limited";
-  if (error.code === "functions/invalid-argument") return "invalid";
+  if (error instanceof FirebaseError && (message.includes("app check") || message.includes("appcheck"))) return "app_check";
+  if (code === "functions/unauthenticated") return "auth";
+  if (code === "functions/permission-denied" || code === "functions/failed-precondition") return "access";
+  if (code === "functions/not-found") return "missing";
+  if (code === "functions/resource-exhausted") return "rate_limited";
+  if (code === "functions/invalid-argument") return "invalid";
   return "unknown";
 }
 
 type CallableName = "setActivityKudos" | "postActivityComment" | "editActivityComment" | "deleteActivityComment" | "reportActivitySocialContent" | "setActivityCommentHidden";
 type Invoke = <TInput, TOutput>(name: CallableName, payload: TInput) => Promise<TOutput>;
+type CallableServices = Pick<FirebaseServices, "functions" | "ensureAppCheckReady">;
 
-const invokeCallable: Invoke = async <TInput, TOutput>(name: CallableName, payload: TInput): Promise<TOutput> => {
+async function invokeCallable<TInput, TOutput>(services: CallableServices, name: CallableName, payload: TInput): Promise<TOutput> {
   try {
-    await ensureAppCheckReady();
-    const callable = httpsCallable<TInput, TOutput>(functions, name);
+    await services.ensureAppCheckReady();
+    const callable = httpsCallable<TInput, TOutput>(services.functions, name);
     return (await callable(payload)).data;
   } catch (error) {
     throw new ActivitySocialMutationError(classifyActivitySocialError(error), error);
   }
+}
+
+const webServices: CallableServices = {
+  ensureAppCheckReady,
+  get functions() { return functions; },
 };
 
-export function createActivitySocialMutationClient(invoke: Invoke = invokeCallable) {
+export function createActivitySocialMutationClient(invoke: Invoke = (name, payload) => invokeCallable(webServices, name, payload)) {
   return {
     setKudos: (activityId: string, enabled: boolean) =>
       invoke<{ activityId: string; enabled: boolean }, { enabled: boolean }>("setActivityKudos", { activityId, enabled }),
@@ -70,6 +80,21 @@ export function createActivitySocialMutationClient(invoke: Invoke = invokeCallab
         "deleteActivityComment", { activityId, commentId },
       ).then(result => { announceActivityContentChange(activityId); return result; }),
   };
+}
+
+/** 임베드는 SDK callable 대신 승인 게이트웨이로 보낸다: 토큰 대기 뒤 fetch 직전에 호스트 승인·계정을 다시 확인한다. */
+async function invokeEmbeddedCallable<TInput, TOutput>(services: FirebaseServices, name: CallableName, payload: TInput): Promise<TOutput> {
+  try {
+    return await callApprovedEmbeddedMutation<TOutput>(services, services.auth.currentUser, name, payload);
+  } catch (error) {
+    throw new ActivitySocialMutationError(classifyActivitySocialError(error), error);
+  }
+}
+
+export function createActivitySocialMutationClientForServices(services: FirebaseServices) {
+  return createActivitySocialMutationClient((name, payload) => services.scope === "embedded"
+    ? invokeEmbeddedCallable(services, name, payload)
+    : invokeCallable(services, name, payload));
 }
 
 export const activitySocialMutations = createActivitySocialMutationClient();

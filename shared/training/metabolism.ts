@@ -44,6 +44,68 @@ export function cyclingWorkKcal(workKj: number): number {
   return Number.isFinite(workKj) && workKj > 0 ? workKj / GROSS_EFFICIENCY / 4.184 : 0;
 }
 
+export type CaloriesSource = "power" | "heart_rate" | "time" | "distance_weight" | "provider" | "recorded";
+
+export interface ActivityCaloriesInput {
+  discipline: "bike" | "run" | "swim" | "other";
+  /** Raw work integrated on the power sample axis, before rounding the stored workKj. */
+  workKj: number;
+  /**
+   * Effort time in seconds. Use the authoritative moving/timer duration (pauses already
+   * excluded), rounded to seconds and capped at elapsed duration. Fall back to elapsed
+   * duration when that timer is unavailable. Do not subtract inferred pauses here.
+   */
+  effortDurationSec: number;
+  /** Time-weighted average of selected moving HR samples, before display rounding. */
+  averageMovingHrBpm?: number | null;
+  weightKg?: number;
+  ageYears?: number;
+  gender?: "male" | "female";
+  distanceKm?: number;
+  /** Accepted running summary calories with their original provenance. */
+  recordedCalories?: { kcal: number; source: "provider" | "recorded" };
+}
+
+const KCAL_PER_MINUTE = { bike: 8, run: 10, swim: 9, other: 5 };
+
+function keytelKcalPerMinute({ averageMovingHrBpm: hr, weightKg, ageYears, gender }: ActivityCaloriesInput): number {
+  if (hr == null || !Number.isFinite(hr) || hr <= 0
+    || weightKg == null || !Number.isFinite(weightKg) || weightKg <= 0
+    || ageYears == null || !Number.isFinite(ageYears) || ageYears <= 0
+    || (gender !== "male" && gender !== "female")) return 0;
+
+  // Keytel et al. (2005), regression without VO₂max, in kJ/min.
+  const kjPerMinute = gender === "male"
+    ? -55.0969 + 0.6309 * hr + 0.1988 * weightKg + 0.2017 * ageYears
+    : -20.4022 + 0.4472 * hr - 0.1263 * weightKg + 0.074 * ageYears;
+  return kjPerMinute / 4.184;
+}
+
+/** Calculate activity calories, rounding once after selecting and evaluating the source. */
+export function computeActivityCalories(input: ActivityCaloriesInput): {
+  caloriesKcal: number;
+  caloriesSource: CaloriesSource;
+} {
+  const { discipline, workKj, weightKg, distanceKm, recordedCalories } = input;
+  const minutes = Math.max(0, input.effortDurationSec) / 60;
+  const hrRate = discipline === "bike" && workKj <= 0 && minutes > 0 ? keytelKcalPerMinute(input) : 0;
+  let caloriesSource: CaloriesSource = "time";
+  let kcal = minutes * KCAL_PER_MINUTE[discipline];
+  if (discipline === "run" && recordedCalories && Number.isFinite(recordedCalories.kcal) && recordedCalories.kcal > 0) {
+    ({ kcal, source: caloriesSource } = recordedCalories);
+  } else if (discipline !== "run" && workKj > 0) {
+    caloriesSource = "power";
+    kcal = discipline === "bike" ? cyclingWorkKcal(workKj) : workKj * 1.1;
+  } else if (hrRate > 0) {
+    caloriesSource = "heart_rate";
+    kcal = hrRate * minutes;
+  } else if (discipline === "run" && distanceKm != null && distanceKm > 0 && weightKg != null && weightKg > 0) {
+    caloriesSource = "distance_weight";
+    kcal = distanceKm * weightKg * 1.036;
+  }
+  return { caloriesKcal: Math.round(kcal), caloriesSource };
+}
+
 /**
  * 강도(%FTP) → 상대 지방산화율 (0~1, 정점에서 1).
  * 정점 FATMAX_PEAK_PCT_FTP 를 중심으로 한 비대칭 가우시안:

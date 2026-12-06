@@ -130,7 +130,7 @@
     "saving": "Salvando…",
     "saved": "Informações pessoais salvas",
     "saveFailed": "Não foi possível salvar",
-    "weightRange": "O peso deve estar entre 20 e 300 kg",
+    "weightRange": "O peso deve estar entre {{min}} e {{max}} kg",
     "heightRange": "A altura deve estar entre 100 e 250 cm",
     "phoneRequired": "Nome e celular são obrigatórios para usar um contato de emergência"
   },

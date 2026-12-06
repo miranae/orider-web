@@ -1,0 +1,9 @@
+/* 연간 기록 공유 카드 미리보기 (#2161, P2-4-3) */
+.recap-share-dialog { display: flex; flex-direction: column; gap: var(--space-4); }
+.recap-share-preview { position: relative; align-self: center; width: 100%; max-height: 50dvh; border-radius: var(--r-md); overflow: hidden; background: var(--bg-2); }
+.recap-share-preview--square { aspect-ratio: 1 / 1; max-width: 50dvh; }
+.recap-share-preview--story { aspect-ratio: 9 / 16; max-width: calc(50dvh * 9 / 16); }
+.recap-share-preview > img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.recap-share-preview__busy { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-1); background: color-mix(in oklch, var(--bg-1) 55%, transparent); }
+.recap-share-backgrounds { margin-block: var(--space-2); }
+.recap-share-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }

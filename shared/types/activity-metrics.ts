@@ -2,7 +2,8 @@ import type { PowerDurationCurve } from "./power-duration-curve";
 import type { RunningPaceZoneAnalysis } from "./training-analysis-periods";
 import type { RunDistanceKey } from "./personal-records";
 import type { ActivityAnalysisSummary } from "../analysis/activityAnalysisSummary";
-import type { FatMaxProfile, RideSubstrate } from "../training/metabolism";
+import type { CaloriesSource, FatMaxProfile, RideSubstrate } from "../training/metabolism";
+import type { CaloriesInputs } from "../training/activity-calories-profile";
 /**
  * 활동별 영속 분석 메트릭 — `activity_metrics/{activityId}` 컬렉션.
  *
@@ -70,7 +71,9 @@ export interface ActivityMetrics {
   xPower: number | null;
   workKj: number;
   caloriesKcal: number;
-  caloriesSource?: "provider"|"recorded"|"distance_weight"|"power"|"time";
+  caloriesSource?: CaloriesSource;
+  /** Input provenance for Keytel estimates. */
+  caloriesInputs?: CaloriesInputs;
 
   // ── 평균/최대
   avgPower: number | null;

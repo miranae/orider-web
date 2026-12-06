@@ -1,6 +1,9 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { Activity } from "@shared/types";
+import { FirebaseError } from "firebase/app";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
+import { FirebaseServicesProvider, type FirebaseServices } from "../../contexts/FirebaseServicesContext";
+import { ensureAppCheckReady, firestore, functions } from "../../services/firebase";
 import ActivitySocialFooter from "./ActivitySocialFooter";
 
 const mocks = vi.hoisted(() => ({
@@ -9,7 +12,8 @@ const mocks = vi.hoisted(() => ({
   showToast: vi.fn(),
   signIn: vi.fn(),
   signedIn: true,
-  errorKey: "socialErrors.access",
+  httpsCallable: vi.fn((_functions: unknown, name: string) =>
+    name === "setActivityKudos" ? mocks.setKudos : mocks.postComment),
 }));
 
 vi.mock("../../contexts/AuthContext", () => ({
@@ -29,9 +33,9 @@ vi.mock("../../hooks/useLocalizedNavigate", () => ({
   useLocalizedPath: (path: string) => path,
 }));
 vi.mock("./useHydratedSocialProfiles", () => ({ useHydratedSocialProfiles: (value: unknown) => value }));
-vi.mock("../../services/activitySocialMutations", () => ({
-  activitySocialMutations: { setKudos: mocks.setKudos, postComment: mocks.postComment },
-  activitySocialErrorMessageKey: () => mocks.errorKey,
+vi.mock("firebase/functions", async (importOriginal) => ({
+  ...await importOriginal<typeof import("firebase/functions")>(),
+  httpsCallable: mocks.httpsCallable,
 }));
 
 const activity = {
@@ -44,11 +48,71 @@ const activity = {
 } as unknown as Activity;
 
 describe("ActivitySocialFooter callable mutations", () => {
-  beforeEach(() => { vi.clearAllMocks(); mocks.signedIn = true; mocks.errorKey = "socialErrors.access"; });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // clearAllMocks 는 mock*Once 대기열을 비우지 않는다. 임베드 경우는 SDK callable 대신 fetch 로 보내
+    // 쌓아 둔 응답이 소비되지 않고 다음 테스트로 넘어가므로, callable 응답 대기열을 테스트마다 비운다.
+    mocks.setKudos.mockReset();
+    mocks.postComment.mockReset();
+    mocks.signedIn = true;
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each(["web", "embedded"] as const)("submits kudos and comments with the %s Firebase services", async (scope) => {
+    mocks.setKudos.mockResolvedValueOnce({ data: { enabled: true } });
+    mocks.postComment.mockResolvedValueOnce({ data: { commentId: "c2" } });
+    const viewer = { isAnonymous: false, getIdToken: vi.fn().mockResolvedValue("viewer-token") };
+    const embeddedServices = {
+      scope: "embedded",
+      isSessionApproved: (user: unknown) => user === viewer,
+      auth: { currentUser: viewer },
+      firestore,
+      functions: { app: { options: { projectId: "demo" } } },
+      ensureAppCheckReady: vi.fn().mockResolvedValue(undefined),
+      getAppCheckToken: vi.fn().mockResolvedValue("app-check"),
+    } as unknown as FirebaseServices;
+    const fetch = vi.fn(async (url: string) => new Response(JSON.stringify({
+      result: url.endsWith("/setActivityKudos") ? { enabled: true } : { commentId: "c2" },
+    }), { status: 200 }));
+    if (scope === "embedded") vi.stubGlobal("fetch", fetch);
+    const footer = <ActivitySocialFooter activity={activity} />;
+    renderWithProviders(scope === "embedded"
+      ? <FirebaseServicesProvider services={embeddedServices}>{footer}</FirebaseServicesProvider>
+      : footer);
+
+    const kudos = screen.getByRole("button", { name: "좋아요" });
+    fireEvent.click(kudos);
+    await waitFor(() => expect(kudos).toBeEnabled());
+    expect(kudos).toHaveAttribute("aria-pressed", "true");
+    expect(kudos).toHaveTextContent("4");
+
+    const comment = screen.getByRole("button", { name: "댓글" });
+    fireEvent.click(comment);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "hello" } });
+    fireEvent.click(screen.getByRole("button", { name: "등록" }));
+    await waitFor(() => expect(screen.queryByRole("textbox")).not.toBeInTheDocument());
+    expect(comment).toHaveTextContent("2");
+
+    if (scope === "embedded") {
+      // 임베드는 SDK callable 이 아니라 승인 게이트웨이(fetch 직전 호스트 승인 재확인)로 보낸다.
+      expect(mocks.httpsCallable).not.toHaveBeenCalled();
+      expect(fetch.mock.calls.map(([url, init]) => [url.split("/").pop(), JSON.parse((init as RequestInit).body as string)])).toEqual([
+        ["setActivityKudos", { data: { activityId: "a1", enabled: true } }],
+        ["postActivityComment", { data: { activityId: "a1", text: "hello", parentId: null } }],
+      ]);
+      return;
+    }
+    expect(mocks.httpsCallable.mock.calls).toEqual([
+      [functions, "setActivityKudos"],
+      [functions, "postActivityComment"],
+    ]);
+    expect(mocks.setKudos).toHaveBeenCalledWith({ activityId: "a1", enabled: true });
+    expect(mocks.postComment).toHaveBeenCalledWith({ activityId: "a1", text: "hello", parentId: null });
+    expect(ensureAppCheckReady).toHaveBeenCalledTimes(2);
+  });
 
   it("로그인 만료 알림 문구를 누르면 로그인 창을 연다 — 고칠 수 없는 실패 알림은 글자 그대로", async () => {
-    mocks.errorKey = "socialErrors.auth";
-    mocks.setKudos.mockRejectedValueOnce(new Error("expired"));
+    mocks.setKudos.mockRejectedValueOnce(new FirebaseError("functions/unauthenticated", "expired"));
     renderWithProviders(<ActivitySocialFooter activity={activity} />);
     fireEvent.click(screen.getByRole("button", { name: "좋아요" }));
     await waitFor(() => expect(mocks.showToast).toHaveBeenCalledWith("로그인이 만료되었습니다. 다시 로그인해 주세요.", "error", { resolve: expect.any(Object) }));
@@ -56,15 +120,13 @@ describe("ActivitySocialFooter callable mutations", () => {
     options.resolve.onClick();
     expect(mocks.signIn).toHaveBeenCalledTimes(1);
 
-    mocks.errorKey = "socialErrors.access";
-    mocks.setKudos.mockRejectedValueOnce(new Error("blocked"));
+    mocks.setKudos.mockRejectedValueOnce(new FirebaseError("functions/permission-denied", "blocked"));
     fireEvent.click(screen.getByRole("button", { name: "좋아요" }));
     await waitFor(() => expect(mocks.showToast).toHaveBeenLastCalledWith(expect.any(String), "error"));
   });
 
   it("앱 보안 확인 실패 알림 문구는 누르면 새로고침한다", async () => {
-    mocks.errorKey = "socialErrors.app_check";
-    mocks.setKudos.mockRejectedValueOnce(new Error("app check"));
+    mocks.setKudos.mockRejectedValueOnce(new FirebaseError("functions/unauthenticated", "app check"));
     renderWithProviders(<ActivitySocialFooter activity={activity} />);
     fireEvent.click(screen.getByRole("button", { name: "좋아요" }));
     await waitFor(() => expect(mocks.showToast).toHaveBeenCalledWith(expect.stringContaining("새로고침"), "error", { resolve: { onClick: expect.any(Function) } }));
@@ -83,14 +145,14 @@ describe("ActivitySocialFooter callable mutations", () => {
   });
 
   it("refreshes exact viewer membership on return and sends removal instead of another add", async () => {
-    mocks.setKudos.mockResolvedValue({ enabled: false });
+    mocks.setKudos.mockResolvedValue({ data: { enabled: false } });
     const { rerender } = renderWithProviders(<ActivitySocialFooter activity={{ ...activity, kudosCount: 0, viewerHasKudos: false }} presentation="feed" />);
     rerender(<ActivitySocialFooter activity={{ ...activity, kudosCount: 1, viewerHasKudos: true }} presentation="feed" />);
     const button = screen.getByRole("button", { name: "좋아요" });
     expect(button).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(button);
-    expect(mocks.setKudos).toHaveBeenCalledWith("a1", false);
     await waitFor(() => expect(button).toBeEnabled());
+    expect(mocks.setKudos).toHaveBeenCalledWith({ activityId: "a1", enabled: false });
     expect(button).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByText("좋아요 0")).toBeVisible();
   });
@@ -100,6 +162,7 @@ describe("ActivitySocialFooter callable mutations", () => {
     const { rerender } = renderWithProviders(<ActivitySocialFooter activity={{ ...activity, viewerHasKudos: false, recentKudos: [{ userId: "viewer", nickname: "Viewer", profileImage: null }] }} presentation="feed" />);
     expect(screen.getByRole("button", { name: "좋아요" })).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(screen.getByRole("button", { name: "좋아요" }));
+    await waitFor(() => expect(mocks.setKudos).toHaveBeenCalled());
     rerender(<ActivitySocialFooter activity={{ ...activity, id: "next", kudosCount: 7, viewerHasKudos: true }} presentation="feed" />);
     await act(async () => reject(new Error("late")));
     expect(screen.getByText("좋아요 7")).toBeVisible();
@@ -117,7 +180,7 @@ describe("ActivitySocialFooter callable mutations", () => {
     expect(button).toHaveAttribute("aria-pressed", "true");
     await waitFor(() => expect(screen.getByText("좋아요 3")).toBeVisible());
     expect(button).toHaveAttribute("aria-pressed", "false");
-    expect(mocks.setKudos).toHaveBeenCalledWith("a1", true);
+    expect(mocks.setKudos).toHaveBeenCalledWith({ activityId: "a1", enabled: true });
   });
 
   it("rolls back optimistic kudos when the callable rejects", async () => {
@@ -128,7 +191,7 @@ describe("ActivitySocialFooter callable mutations", () => {
     fireEvent.click(button);
     expect(button).toHaveTextContent("4");
     await waitFor(() => expect(button).toHaveTextContent("3"));
-    expect(mocks.setKudos).toHaveBeenCalledWith("a1", true);
+    expect(mocks.setKudos).toHaveBeenCalledWith({ activityId: "a1", enabled: true });
     expect(mocks.showToast).toHaveBeenCalledWith(expect.any(String), "error");
   });
 
@@ -139,7 +202,8 @@ describe("ActivitySocialFooter callable mutations", () => {
     const input = screen.getByPlaceholderText("댓글을 입력하세요");
     fireEvent.change(input, { target: { value: "hello" } });
     fireEvent.click(screen.getByRole("button", { name: "등록" }));
-    await waitFor(() => expect(mocks.postComment).toHaveBeenCalledWith("a1", "hello"));
+    await waitFor(() => expect(mocks.showToast).toHaveBeenCalledWith(expect.any(String), "error"));
+    expect(mocks.postComment).toHaveBeenCalledWith({ activityId: "a1", text: "hello", parentId: null });
     expect(input).toHaveValue("hello");
     expect(screen.getByRole("button", { name: "댓글" })).toHaveTextContent("1");
   });
