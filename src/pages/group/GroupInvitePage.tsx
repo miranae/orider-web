@@ -13,6 +13,7 @@ import { useInPlaceSignIn } from "../../hooks/useInPlaceSignIn";
 import { useToast } from "../../contexts/ToastContext";
 import { useLocalizedNavigate as useNavigate } from "../../hooks/useLocalizedNavigate";
 import { normalizeGroupInviteCode } from "../../features/group/groupInviteLink";
+import { focusClub } from "../../features/group/focusedClub";
 import { isPendingGroupJoinResult, type JoinGroupByCodeResult } from "../../features/group/groupJoinResult";
 
 function InviteSpinner({ label }: { label: string }) {
@@ -67,14 +68,15 @@ export default function GroupInvitePage() {
       .then(() => current() ? httpsCallable<{ inviteCode: string }, JoinGroupByCodeResult>(functions, "joinGroupByCode")({ inviteCode }) : undefined)
       .then((result) => {
         if (!current() || !result) return;
+        const groupId = result.data.groupId;
+        if (!groupId) throw new Error("Missing group id");
+        focusClub(groupId);
         if (isPendingGroupJoinResult(result.data)) {
           finish("success");
           showToast(t("join.pendingToast"));
           navigate("/clubs", { replace: true });
           return;
         }
-        const groupId = result.data.groupId;
-        if (!groupId) throw new Error("Missing group id");
         finish("success");
         showToast(t("inviteLink.joined"));
         navigate(`/club/${groupId}`, { replace: true });

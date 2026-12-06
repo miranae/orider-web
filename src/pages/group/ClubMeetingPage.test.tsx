@@ -1,6 +1,10 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "../../embedded/EmbeddedNavigationContext";
+import { mockCallableInvocations, setCallableImplementation, setCallableResult, simulateLogin } from "../../__tests__/mocks/firebase";
+import { clearMeetingInvite, stashMeetingInvite } from "../../features/group/meetingInviteEntry";
+import { getPublicClub, PublicClubUnavailable } from "../../services/publicClubs";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import ClubMeetingPage from "./ClubMeetingPage";
 import { newClubMeeting } from "../../features/club-preparation/meetingCopy";
@@ -16,6 +20,7 @@ const control = vi.hoisted(() => ({
   role: "member" as string | null,
   data: null as ClubMeetingSnapshot | null,
   reload: vi.fn(),
+  retryRole: vi.fn(),
   loadOlderNotices: vi.fn(),
   form: null as null | {
     initial: ReturnType<typeof newClubMeeting>;
@@ -31,7 +36,12 @@ vi.mock("../../hooks/useGroup", () => ({
     group: { id: "club", name: "Club", creatorId: "owner" },
     loading: false,
   }),
-  useGroupMemberRole: () => ({ role: control.role, loading: false }),
+  useGroupMemberRole: () => ({ role: control.role, loading: false, retry: control.retryRole }),
+  usePendingGroupRequestIds: () => new Set<string>(),
+}));
+vi.mock("../../services/publicClubs", async original => ({
+  ...await original<typeof import("../../services/publicClubs")>(),
+  getPublicClub: vi.fn(),
 }));
 vi.mock("../../features/club-preparation/useClubMeeting", () => ({
   useClubMeeting: () => ({
@@ -80,8 +90,14 @@ const registration = {
   inbound: "기차",
   joinId: "main",
 };
-function show(mode: "new" | "detail" | "edit", route?: string) {
-  renderWithProviders(
+function show(mode: "new" | "detail" | "edit", route?: string, options: {
+  authenticated?: boolean;
+  host?: (path: string) => void;
+  capabilities?: string[];
+} = {}) {
+  return renderWithProviders(
+    <EmbeddedNavigationContext.Provider value={options.host ?? null}>
+    <EmbeddedHostCapabilitiesContext.Provider value={options.capabilities ?? []}>
     <Routes>
       <Route
         path={`/:lang/club/:groupId/meetings/${mode === "new" ? "new" : ":meetingId" + (mode === "edit" ? "/edit" : "")}`}
@@ -91,12 +107,14 @@ function show(mode: "new" | "detail" | "edit", route?: string) {
         path="/:lang/club/:groupId/meetings/created"
         element={<p>생성 완료</p>}
       />
-    </Routes>,
+    </Routes>
+    </EmbeddedHostCapabilitiesContext.Provider>
+    </EmbeddedNavigationContext.Provider>,
     {
       route:
         route ??
         `/ko/club/club/meetings/${mode === "new" ? "new" : "event" + (mode === "edit" ? "/edit" : "")}`,
-      authenticated: true,
+      authenticated: options.authenticated ?? true,
     },
   );
 }
@@ -106,7 +124,83 @@ beforeEach(() => {
   control.data = null;
   control.form = null;
   vi.clearAllMocks();
+  vi.mocked(getPublicClub).mockReset().mockResolvedValue({ id: "club", name: "Public club", description: "", approval: "auto" });
 });
+afterEach(() => {
+  clearMeetingInvite("club");
+  window.history.replaceState(null, "", "/");
+});
+
+describe("meeting link access", () => {
+  function invite() {
+    window.history.replaceState(null, "", "/ko/m/club/event?invite=ABCD2345");
+    stashMeetingInvite();
+  }
+
+  it("keeps a signed-out guest on a club-only preview and joins by code after login", async () => {
+    control.role = null;
+    invite();
+    setCallableResult("joinGroupByCode", { data: { groupId: "club", status: "pending" } });
+    show("detail", undefined, { authenticated: false });
+    expect(await screen.findByRole("button", { name: "로그인하고 클럽 참여하기" })).toBeInTheDocument();
+    expect(screen.getByText("클럽에 가입하면 이 모임을 볼 수 있어요.")).toBeInTheDocument();
+    expect(mockCallableInvocations.filter(call => call.name.startsWith("joinGroup"))).toEqual([]);
+    act(() => simulateLogin({ uid: "test-uid", isAnonymous: false }));
+    expect(await screen.findByText(/가입 요청을 보냈어요/)).toBeInTheDocument();
+    expect(mockCallableInvocations).toContainEqual({
+      name: "joinGroupByCode",
+      data: { inviteCode: "ABCD-2345", expectedGroupId: "club" },
+    });
+  });
+
+  it("falls back to public joining when the invitation has expired", async () => {
+    control.role = null;
+    invite();
+    setCallableImplementation("joinGroupByCode", () => {
+      throw Object.assign(new Error("expired"), { code: "functions/not-found" });
+    });
+    setCallableResult("joinGroupPublic", { data: { success: true, status: "active" } });
+    show("detail");
+    fireEvent.click(await screen.findByRole("button", { name: "클럽 가입" }));
+    expect(await screen.findByText("Club 클럽에 가입했어요.")).toBeInTheDocument();
+    expect(mockCallableInvocations).toContainEqual({ name: "joinGroupPublic", data: { groupId: "club" } });
+    expect(control.retryRole).toHaveBeenCalled();
+  });
+
+  it("asks a non-member of a private club to contact its managers", async () => {
+    control.role = null;
+    vi.mocked(getPublicClub).mockRejectedValue(new PublicClubUnavailable());
+    control.data = { eventId: "event", groupId: "club", revision: 1, isHost: false,
+      meeting: { ...newClubMeeting(), title: "Members-only ride" }, members: [] };
+    show("detail");
+    expect(await screen.findByText("클럽 운영진에게 초대 링크를 받아 주세요.")).toBeInTheDocument();
+    expect(screen.queryByText("Members-only ride")).toBeNull();
+    expect(mockCallableInvocations.filter(call => call.name.startsWith("joinGroup"))).toEqual([]);
+  });
+
+  it.each([
+    ["indoor", "OPEN", "joined", true, true],
+    ["outdoor", "LIVE", "joined", true, true],
+    ["outdoor", "OPEN", "waiting", true, false],
+    ["outdoor", "OPEN", "offered", true, false],
+    ["indoor", "FINISHED", "joined", true, false],
+    ["indoor", "CANCELLED", "joined", true, false],
+    ["outdoor", "OPEN", "joined", false, false],
+  ] as const)("shows ride for venue=%s phase=%s registration=%s capability=%s", async (venue, rideStatus, status, capability, visible) => {
+    const host = vi.fn();
+    control.data = { eventId: "event", groupId: "club", revision: 1, isHost: false, rideStatus,
+      meeting: { ...newClubMeeting(), title: "Weekend ride", venue, registrations: [{ ...registration, status }] }, members: [] };
+    show("detail", undefined, { host, capabilities: capability ? ["host.meetingRide.v1"] : [] });
+    await screen.findByRole("heading", { name: "Weekend ride" });
+    const button = screen.queryByRole("button", { name: "이 모임으로 주행" });
+    expect(!!button).toBe(visible);
+    if (button) {
+      fireEvent.click(button);
+      expect(host).toHaveBeenCalledExactlyOnceWith("/club/club/meetings/event/ride");
+    }
+  });
+});
+
 describe("실제 인증 회원의 클럽 모임 동선", () => {
   it("과거 공지 페이지 요청을 최신 페이지 재조회로 덮지 않는다", async () => {
     control.data = {eventId: "event", groupId: "club", revision: 1, isHost: true,
