@@ -80,7 +80,7 @@ export function CommunityLogo({
   name: string;
   badge: string;
   logo: string;
-  logoBg?: string;
+  logoBg?: "white" | "black";
 }) {
   const [failed, setFailed] = useState(false);
   const loggedFailure = useRef(false);
@@ -97,29 +97,16 @@ export function CommunityLogo({
     setFailed(true);
   };
 
+  const logoClassName = [
+    "desktop-dashboard-community-logo",
+    !failed && logoBg && `desktop-dashboard-community-logo--${logoBg}`,
+    !failed && logoBg && "desktop-dashboard-community-logo--framed",
+  ].filter(Boolean).join(" ");
+
   return (
-    <div
-      className="flex-shrink-0 overflow-hidden"
-      aria-hidden="true"
-      style={{
-        width: 28,
-        height: 28,
-        borderRadius: "var(--r-sm)",
-        background: logoBg || "var(--bg-3)",
-      }}
-    >
+    <div className={logoClassName} aria-hidden="true">
       {failed ? (
-        <span
-          style={{
-            width: "100%",
-            height: "100%",
-            color: "var(--lime)",
-            display: "grid",
-            placeItems: "center",
-            fontSize: "var(--fs-xs)",
-            fontWeight: 700,
-          }}
-        >
+        <span className="desktop-dashboard-community-logo-fallback">
           {badge}
         </span>
       ) : (
@@ -127,12 +114,6 @@ export function CommunityLogo({
           src={logo}
           alt=""
           onError={handleError}
-          style={{
-            width: "100%",
-            height: "100%",
-            objectFit: logoBg ? "contain" : "cover",
-            padding: logoBg ? 2 : 0,
-          }}
         />
       )}
     </div>
@@ -508,7 +489,7 @@ function DashboardContent() {
                 knownDistances.length ? Math.max(...knownDistances) : null,
                 typeof currentDistance === "number" && Number.isFinite(currentDistance) && (ready ? currentDistance >= 0 : partial && currentDistance > 0) ? currentDistance : null,
               ];
-              return <Card padding="none" style={{ padding: "var(--space-4)" }} data-testid="run-weekly-activity">
+              return <Card data-testid="run-weekly-activity">
                 <SectionHeader title={t("sidebar.runWeekly.title")} sub={[t("sidebar.runWeekly.sub"), partial ? t("sidebar.weeklyTss.partial") : null].filter(Boolean).join(" · ")} />
                 {!ready && !partial && <Text as="p" variant="caption">{t("kpi.runUnavailable")}</Text>}
                 <WeeklyTssBars metric="distance" coverage={ready ? "ready" : partial ? "partial" : "unavailable"} showTrainingLoad={false}
@@ -539,7 +520,7 @@ function DashboardContent() {
               const scope = currentWeek?.loadEvidence?.scope;
               const chartSub = [t("sidebar.weeklyTss.sub"), scope ? t(`sidebar.weeklyTss.scope.${scope}`) : null, runStats.coverage === "partial" ? t("sidebar.weeklyTss.partial") : null].filter(Boolean).join(" · ");
               return (
-                <Card padding="none" style={{ padding: "var(--space-4)" }}>
+                <Card>
                   <SectionHeader title={t("sidebar.weeklyTss.distanceTitle")} sub={chartSub} />
                   <WeeklyTssBars metric="distance" coverage={distanceReady ? "ready" : runStats.coverage === "partial" ? "partial" : "unavailable"}
                     weeks={weeklyStats.map((w) => ({ week: w.week, tss: distanceReady || runStats.coverage === "partial" && (w.tss ?? 0) > 0 ? w.tss ?? null : null, tssEstimated: w.tssEstimated, tssUnknownCount: (w.tssUnknownCount ?? 0) + (runStats.coverage === "partial" ? 1 : 0), loadEvidence: w.loadEvidence, distance: w.distance }))}
@@ -562,7 +543,7 @@ function DashboardContent() {
               );
             })()}
 
-            {user && isRunTab && <Card padding="none" style={{ padding: "var(--space-4)" }} data-testid="run-monthly-distance">
+            {user && isRunTab && <Card data-testid="run-monthly-distance">
               <SectionHeader title={t("sidebar.runMonth.title", { month: new Date(Date.now() + 9 * 3600000).getUTCMonth() + 1, monthName: new Date().toLocaleDateString(i18n.language, { month: "long", timeZone: "Asia/Seoul" }) })} sub={t("sidebar.runMonth.sub")} />
               <div className="flex flex-wrap items-center justify-between gap-3">
                 {runStats.coverage !== "ready" ? <Text variant="caption">{t("kpi.runUnavailable")}</Text>
@@ -596,6 +577,8 @@ function DashboardContent() {
     datePreset={mobileDatePreset}
     hasUnfilteredActivity={hasUnfilteredActivity}
   />;
+  // 모바일 홈은 첫 피드 진입 속도와 집중도를 위해 (내 클럽 카드와) 활동 피드만 노출하고,
+  // 컨디션·오늘 훈련·목표·주간 KPI 조회와 UI는 코치 탭으로 분리한다 (R8).
   const myClub = user && !user.isAnonymous ? <HomeMyClub key={user.uid} uid={user.uid} /> : null;
   if (isMobile) return <>{myClub}{activityFeed}</>;
 
@@ -634,12 +617,15 @@ function DashboardContent() {
       </section>
       <aside className="desktop-dashboard-right">
         {todayStrip}
-        {!isRunTab && <Card padding="card" className="desktop-dashboard-community">
+        {!isRunTab && <Card variant="flat" className="desktop-dashboard-community">
           <Text as="h2" variant="eyebrow">{t("sidebar.community.title")}</Text>
-          <div className="desktop-dashboard-community-list">{KOREAN_CYCLING_COMMUNITIES.map(community => <a key={community.name} href={community.url} target="_blank" rel="noopener noreferrer">
-            <CommunityLogo {...community} />
-            <span><strong>{community.name}</strong><Text as="span" variant="caption" tone="tertiary">{t(`home.communities.${community.descKey}`)}</Text></span>
-          </a>)}</div>
+          <div className="desktop-dashboard-community-list">{KOREAN_CYCLING_COMMUNITIES.map(community => {
+            const desc = t(`home.communities.${community.descKey}`);
+            return <a key={community.name} href={community.url} target="_blank" rel="noopener noreferrer" title={`${community.name} — ${desc}`}>
+              <CommunityLogo {...community} />
+              <span><strong>{community.name}</strong><Text as="span" variant="caption" tone="tertiary" className="desktop-dashboard-community-desc">{desc}</Text></span>
+            </a>;
+          })}</div>
         </Card>}
       </aside>
     </div>

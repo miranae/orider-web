@@ -84,24 +84,30 @@ function MobileFeedSkeleton() {
   return (
     <div aria-hidden="true" className="mobile-feed-skeleton">
       {[0, 1, 2].map((idx) => (
-        <div key={idx} style={{ borderBottom: "1px solid var(--line-soft)", padding: "14px 16px" }}>
-          <div className="flex items-center gap-2.5" style={{ marginBottom: "var(--space-3)" }}>
-            <div style={{ width: 34, height: 34, borderRadius: "50%", background: "var(--bg-3)" }} />
-            <div style={{ flex: 1 }}>
-              <div style={{ width: 92, height: 12, borderRadius: "var(--r-sm)", background: "var(--bg-3)", marginBottom: "var(--space-1-5)" }} />
-              <div style={{ width: 54, height: 10, borderRadius: "var(--r-sm)", background: "var(--bg-2)" }} />
+        <div key={idx} className="mobile-feed-skeleton-card">
+          <div className="mobile-feed-card-header">
+            <div className="mobile-feed-skeleton-avatar" />
+            <div className="mobile-feed-skeleton-identity">
+              <div className="mobile-feed-skeleton-line mobile-feed-skeleton-line--author" />
+              <div className="mobile-feed-skeleton-line mobile-feed-skeleton-line--muted mobile-feed-skeleton-line--meta" />
             </div>
-            <div style={{ width: 52, height: 22, borderRadius: "var(--r-sm)", background: "var(--bg-2)" }} />
+            <div className="mobile-feed-skeleton-sport" />
+            <div className="mobile-feed-skeleton-line mobile-feed-skeleton-line--title" />
           </div>
-          <div style={{ width: "68%", height: 16, borderRadius: "var(--r-sm)", background: "var(--bg-3)", marginBottom: "var(--space-3)" }} />
-          <div style={{ aspectRatio: "var(--feed-thumb-aspect)", margin: "0 -16px 12px", background: "var(--bg-2)" }} />
           <div className="mobile-feed-stats">
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i}>
-                <div style={{ width: 36, height: 9, borderRadius: "var(--r-sm)", background: "var(--bg-2)", marginBottom: "var(--space-1-5)" }} />
-                <div style={{ width: 44, height: 14, borderRadius: "var(--r-sm)", background: "var(--bg-3)" }} />
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="mobile-feed-stat">
+                <div className="mobile-feed-skeleton-line mobile-feed-skeleton-line--muted mobile-feed-skeleton-line--stat-label" />
+                <div className="mobile-feed-skeleton-line mobile-feed-skeleton-line--stat-value" />
               </div>
             ))}
+          </div>
+          <div className="mobile-feed-route">
+            <div className="mobile-feed-skeleton-thumb" />
+          </div>
+          <div className="mobile-feed-skeleton-social">
+            <div className="mobile-feed-skeleton-action" />
+            <div className="mobile-feed-skeleton-action" />
           </div>
         </div>
       ))}
@@ -483,7 +489,7 @@ export default function MobileFeedPage({
     <>
       {showYearRecapBanner && (
         <div style={{ padding: "var(--space-3) var(--space-4)", borderBottom: "1px solid var(--line-soft)" }}>
-          <Card padding="none" style={{ padding: "var(--space-4)", borderColor: "var(--lime)" }}>
+          <Card style={{ borderColor: "var(--lime)" }}>
             <Text variant="eyebrow" tone="secondary">{t("yearRecap.eyebrow")}</Text>
             <Text as="h2" variant="subtitle" weight={700} style={{ display: "block", marginTop: "var(--space-1)", color: "var(--ink-0)" }}>{t("yearRecap.title")}</Text>
             <Text variant="bodySmall" tone="tertiary" style={{ display: "block", marginTop: "var(--space-1)", marginBottom: "var(--space-3)" }}><GlossaryText>{t("yearRecap.desc")}</GlossaryText></Text>
@@ -512,7 +518,7 @@ export default function MobileFeedPage({
       )}
 
       {!searchActive && !loading && error && (
-        <div role="alert" style={{ padding: "var(--space-8) var(--space-6)", textAlign: "center" }}>
+        <div role="alert" className="mobile-feed-state">
           <div style={{ fontSize: "var(--fs-sm)", fontWeight: 600, color: "var(--ink-0)", marginBottom: "var(--space-2)" }}>{t(activities.length > 0 ? "feed.partialError.title" : "feed.error.title")}</div>
           <div style={{ fontSize: "var(--fs-sm)", color: "var(--ink-2)", marginBottom: "var(--space-4)" }}>{t(activities.length > 0 ? "feed.partialError.description" : "feed.error.description")}</div>
           {onRetry && <Button variant="primary" size="sm" onClick={() => { retryMeasurement(); onRetry?.(); }}>{t(activities.length > 0 ? "feed.partialError.retry" : "feed.error.retry")}</Button>}
@@ -520,14 +526,14 @@ export default function MobileFeedPage({
       )}
 
       {searchActive && !activitySearch!.loading && activitySearch!.error && (
-        <div role="alert" style={{ padding: "var(--space-8) var(--space-6)", textAlign: "center" }}>
+        <div role="alert" className="mobile-feed-state">
           <div style={{ fontSize: "var(--fs-sm)", marginBottom: "var(--space-4)" }}>{t(filteredActivities.length > 0 ? "feed.partialError.title" : "feed.error.title")}</div>
           <Button variant="primary" size="sm" onClick={() => { retryMeasurement(); activitySearch!.retry(); }}>{t("feed.error.retry")}</Button>
         </div>
       )}
 
       {!(searchActive ? activitySearch!.loading || activitySearch!.error : loading || error) && filteredActivities.length === 0 && (
-        <div style={{ padding: "var(--space-8) var(--space-6)", textAlign: "center" }}>
+        <div className="mobile-feed-state">
           <div aria-hidden="true" style={{ fontSize: "var(--fs-4xl)", marginBottom: 'var(--space-3)' }}>{sportFilter === "all" ? getDisciplineIcon(null) : <SportIcon sport={sportFilter} size={ICON_SIZE.xl} style={{ margin: "0 auto" }} />}</div>
           <div style={{ fontSize: "var(--fs-sm)", fontWeight: 600, color: "var(--ink-0)", marginBottom: 'var(--space-2)' }}>{(searchActive && activitySearch!.hasMoreServerResults || moreCandidates) ? t("feed.search.morePossibleTitle") : searchActive ? t("feed.search.emptyTitle") : showNoMatches ? t("feed.noMatches.title") : t("mobileFeed.emptyTitle")}</div>
           <div style={{ fontSize: "var(--fs-sm)", color: "var(--ink-2)" }}>{(searchActive && activitySearch!.hasMoreServerResults || moreCandidates) ? t("feed.search.morePossibleDescription") : searchActive ? t("feed.search.emptyDescription")

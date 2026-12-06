@@ -510,11 +510,6 @@
     "fingerprint": "384b8f42e8310f03bc14ab7247fac0486b82c850a6f25c5c003f7d80231d3e58"
   },
   {
-    "path": "src/pages/DashboardPage.css",
-    "selector": ".dashboard-home .ds-btn--primary, .dashboard-home .ds-btn--primary:hover:not(:disabled)",
-    "fingerprint": "adf0588c98fb6600613070da1cd2cfb2566b66401c4fb46fe50beb8dbb51a88b"
-  },
-  {
     "path": "src/pages/EventControls.css",
     "selector": ".event-controls-surface .ds-btn__label",
     "fingerprint": "ea859b4feef1a6c7ef852bc8a86c688cc59111e650a81478f4dcd0525e9b5a4a"

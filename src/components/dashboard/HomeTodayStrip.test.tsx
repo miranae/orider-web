@@ -129,7 +129,9 @@ describe("home today strip", () => {
     render(<MemoryRouter><GlossaryProvider><HomeTodayStrip {...props} conditionDiscipline="tri" fitness={{ ctl: 90, atl: 100, tsb: -10 }} /></GlossaryProvider></MemoryRouter>);
     const condition = screen.getByTestId("H2-1-1");
     expect(screen.getByRole("heading", { name: "통합 · 컨디션" })).toBeInTheDocument();
-    expect(condition).toHaveTextContent("CTL 90.0 · ATL 100.0 · TSB -10.0");
+    expect(condition).toHaveTextContent(/CTL\s*90\.0/);
+    expect(condition).toHaveTextContent(/ATL\s*100\.0/);
+    expect(condition).toHaveTextContent(/TSB\s*-10\.0/);
     const path = screen.getByRole("link", { name: "컨디션 보기 →" }).getAttribute("href")!;
     expect(path).toBe("/ko/coach/condition?sport=tri");
     expect(screen.getByRole("link", { name: "정하기 →" })).toHaveAttribute("href", "/ko/coach/plan?sport=bike");
