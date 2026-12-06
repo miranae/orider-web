@@ -58,7 +58,7 @@ export function SignInDialog({ open, onClose, onGoogle }: SignInDialogProps) {
     } catch (err) {
       const code = (err as { code?: string })?.code;
       if (code !== "auth/popup-closed-by-user" && code !== "auth/cancelled-popup-request") {
-        setError(t("signIn.failed"));
+        setError(t(code === "auth/popup-blocked" ? "signIn.popupBlocked" : "signIn.failed"));
       }
     } finally {
       setPending(null);

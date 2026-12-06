@@ -53,6 +53,13 @@ export function readMeetingInvite(groupId: string, meetingId: string): string | 
   return code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code;
 }
 
+/** Redirect login replaces this document and would discard the invitation. */
+export function hasWebMeetingInvite(pathname: string): boolean {
+  if (!stashedInvite || stashedInvite.embedded) return false;
+  const { groupId, meetingId } = stashedInvite;
+  return stripLangPrefix(pathname).replace(/\/$/, "") === `/club/${groupId}/meetings/${meetingId}`;
+}
+
 export function clearDepartedMeetingInvite(pathname: string): void {
   if (!stashedInvite) return;
   const { groupId, meetingId, embedded } = stashedInvite;

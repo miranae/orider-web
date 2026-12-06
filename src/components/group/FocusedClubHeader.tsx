@@ -5,7 +5,8 @@ import { useAuth } from "../../contexts/AuthContext";
 import { clearFocusedClub, meetingAppLink, type FocusedClub } from "../../features/group/focusedClub";
 import { useGroup } from "../../hooks/useGroup";
 import { useInPlaceSignIn } from "../../hooks/useInPlaceSignIn";
-import { getPublicClub } from "../../services/publicClubs";
+import { logClientError } from "../../services/errorLogger";
+import { getPublicClub, PublicClubUnavailable } from "../../services/publicClubs";
 import { Button, Text, buttonClass } from "../../theme/components";
 import { LocalizedLink } from "../LocalizedLink";
 
@@ -29,7 +30,11 @@ export default function FocusedClubHeader({ focus }: { focus: FocusedClub }) {
     const controller = new AbortController();
     void getPublicClub(groupId, controller.signal).then(club => {
       if (!controller.signal.aborted) setPublicName(club.name);
-    }).catch(() => { /* The header has a generic label if the club has no public introduction. */ });
+    }).catch(error => {
+      if (!controller.signal.aborted && !(error instanceof PublicClubUnavailable)) {
+        logClientError("FocusedClubHeader.loadPublicClub", error, { groupId });
+      }
+    });
     return () => controller.abort();
   }, [groupId, uid]);
 

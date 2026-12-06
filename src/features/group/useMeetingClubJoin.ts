@@ -3,6 +3,7 @@ import { httpsCallable } from "firebase/functions";
 import { useTranslation } from "react-i18next";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { useToast } from "../../contexts/ToastContext";
+import { callApprovedEmbeddedMutation } from "../../embedded/callApprovedActivityRead";
 import { logClientError } from "../../services/errorLogger";
 import { clearMeetingInvite, readMeetingInvite } from "./meetingInviteEntry";
 import type { JoinGroupByCodeResult, JoinGroupPublicResult } from "./groupJoinResult";
@@ -38,16 +39,22 @@ export function useMeetingClubJoin({
     if (!current()) return;
     busy.current = true;
     setState("joining");
-    try {
+    const failed = inviteCode ? "inviteFailed" : "publicFailed";
+    const call = async <Result, Request>(route: "joinGroupByCode" | "joinGroupPublic", request: Request) => {
+      if (services.scope === "embedded") return callApprovedEmbeddedMutation<Result>(services, viewer, route, request);
       await services.ensureAppCheckReady();
-      if (!current()) return;
+      if (!current()) throw new Error("account_changed");
+      const { data } = await httpsCallable<Request, Result>(services.functions, route)(request);
+      return data;
+    };
+    try {
       const outcome = inviteCode
-        ? await httpsCallable<{ inviteCode: string; expectedGroupId: string }, JoinGroupByCodeResult>(
-            services.functions, "joinGroupByCode",
-          )({ inviteCode, expectedGroupId: groupId }).then(({ data }) => data.groupId === groupId ? data.status : null)
-        : await httpsCallable<{ groupId: string }, JoinGroupPublicResult>(
-            services.functions, "joinGroupPublic",
-          )({ groupId }).then(({ data }) => data.success ? data.status : null);
+        ? await call<JoinGroupByCodeResult, { inviteCode: string; expectedGroupId: string }>(
+            "joinGroupByCode", { inviteCode, expectedGroupId: groupId },
+          ).then(data => data.groupId === groupId ? data.status : null)
+        : await call<JoinGroupPublicResult, { groupId: string }>(
+            "joinGroupPublic", { groupId },
+          ).then(data => data.success ? data.status : null);
       if (!current()) return;
       if (outcome !== "active" && outcome !== "pending") throw new Error("Invalid meeting club join response");
       clearMeetingInvite(groupId, meetingId);
@@ -65,10 +72,12 @@ export function useMeetingClubJoin({
       } else {
         // Log only the callable error type. The credential and request payload stay in memory.
         logClientError("MeetingClubJoin", new Error(typeof code === "string" ? code : "Club join failed"), { groupId }, services);
-        setState(inviteCode ? "inviteFailed" : "publicFailed");
+        setState(failed);
       }
     } finally {
       busy.current = false;
+      // Suspension or a revoked approval can suppress the result without unmounting the page.
+      if (mounted.current) setState(value => value === "joining" ? failed : value);
     }
   }, [groupId, meetingId, uid, groupName, retryRole, services, showToast, t]);
 
