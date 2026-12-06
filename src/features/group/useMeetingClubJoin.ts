@@ -5,13 +5,13 @@ import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { useToast } from "../../contexts/ToastContext";
 import { callApprovedEmbeddedMutation } from "../../embedded/callApprovedActivityRead";
 import { logClientError } from "../../services/errorLogger";
-import { clearMeetingInvite, readMeetingInvite } from "./meetingInviteEntry";
+import { clearMeetingInvite, readMeetingInvite, type EmbeddedMeetingInvite } from "./meetingInviteEntry";
 import type { JoinGroupByCodeResult, JoinGroupPublicResult } from "./groupJoinResult";
 
 type JoinState = "idle" | "joining" | "pending" | "joined" | "publicFailed" | "inviteFailed" | "inviteUnavailable";
 
 export function useMeetingClubJoin({
-  groupId, meetingId, uid, groupName, canAutoJoin, isMember, retryRole,
+  groupId, meetingId, uid, groupName, canAutoJoin, isMember, retryRole, embeddedInvite,
 }: {
   groupId?: string;
   meetingId?: string;
@@ -20,6 +20,7 @@ export function useMeetingClubJoin({
   canAutoJoin: boolean;
   isMember: boolean;
   retryRole: () => void;
+  embeddedInvite?: EmbeddedMeetingInvite;
 }) {
   const services = useFirebaseServices();
   const { t } = useTranslation("clubMeeting");
@@ -31,6 +32,12 @@ export function useMeetingClubJoin({
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
+
+  const embedded = services.scope === "embedded";
+  const clearInvite = useCallback(() => {
+    if (embedded) embeddedInvite?.clear();
+    else if (groupId && meetingId) clearMeetingInvite(groupId, meetingId);
+  }, [embedded, embeddedInvite, groupId, meetingId]);
 
   const join = useCallback(async (inviteCode?: string) => {
     const viewer = services.auth.currentUser;
@@ -57,7 +64,7 @@ export function useMeetingClubJoin({
           ).then(data => data.success ? data.status : null);
       if (!current()) return;
       if (outcome !== "active" && outcome !== "pending") throw new Error("Invalid meeting club join response");
-      clearMeetingInvite(groupId, meetingId);
+      clearInvite();
       setState(outcome === "pending" ? "pending" : "joined");
       if (outcome === "active") {
         showToast(t(groupName ? "meetingAccess.joinedNamed" : "meetingAccess.joined", { name: groupName }), "success");
@@ -67,7 +74,7 @@ export function useMeetingClubJoin({
       if (!current()) return;
       const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
       if (inviteCode && (code === "functions/not-found" || code === "functions/invalid-argument" || code === "functions/failed-precondition")) {
-        clearMeetingInvite(groupId, meetingId);
+        clearInvite();
         setState("inviteUnavailable");
       } else {
         // Log only the callable error type. The credential and request payload stay in memory.
@@ -79,13 +86,13 @@ export function useMeetingClubJoin({
       // Suspension or a revoked approval can suppress the result without unmounting the page.
       if (mounted.current) setState(value => value === "joining" ? failed : value);
     }
-  }, [groupId, meetingId, uid, groupName, retryRole, services, showToast, t]);
+  }, [clearInvite, groupId, meetingId, uid, groupName, retryRole, services, showToast, t]);
 
-  const code = groupId && meetingId ? readMeetingInvite(groupId, meetingId) : null;
+  const code = embedded ? embeddedInvite?.code : groupId && meetingId ? readMeetingInvite(groupId, meetingId) : null;
   useEffect(() => {
     if (canAutoJoin && state === "idle" && code) void join(code);
-    if (isMember && !busy.current && groupId && meetingId) clearMeetingInvite(groupId, meetingId);
-  }, [canAutoJoin, code, groupId, isMember, join, meetingId, state]);
+    if (isMember && !busy.current) clearInvite();
+  }, [canAutoJoin, clearInvite, code, isMember, join, state]);
 
   return {
     state,

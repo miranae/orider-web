@@ -1,4 +1,5 @@
 import ClubMeetingAccess from "./ClubMeetingAccess";
+import type { EmbeddedMeetingInvite } from "../../features/group/meetingInviteEntry";
 import { useMeetingClubJoin } from "../../features/group/useMeetingClubJoin";
 import { MEETING_RIDE_CAPABILITY, meetingRidePath } from "../../embedded/meetingRideBridge";
 import { useEmbeddedContent } from "../../embedded/surfaceLoading";
@@ -47,17 +48,17 @@ import { useClubMeetingsApi } from "../../features/club-preparation/useClubMeeti
 import "../../features/club-preparation/clubPreparation.css";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 
-export default function ClubMeetingPage({ mode = "detail" }: { mode?: "new" | "detail" | "edit" }) {
+type ClubMeetingPageProps = { mode?: "new" | "detail" | "edit"; embeddedInvite?: EmbeddedMeetingInvite };
+
+export default function ClubMeetingPage({ mode = "detail", embeddedInvite }: ClubMeetingPageProps) {
   const { groupId, meetingId } = useParams();
   const { user } = useAuth();
-  return <ClubMeetingContent key={JSON.stringify([groupId, meetingId, user?.uid, user?.isAnonymous])} mode={mode} />;
+  return <ClubMeetingContent key={JSON.stringify([groupId, meetingId, user?.uid, user?.isAnonymous])} mode={mode} embeddedInvite={embeddedInvite} />;
 }
 
 function ClubMeetingContent({
-  mode = "detail",
-}: {
-  mode?: "new" | "detail" | "edit";
-}) {
+  mode = "detail", embeddedInvite,
+}: ClubMeetingPageProps) {
   const { createClubMeeting, updateClubMeeting } = useClubMeetingsApi();
   const { groupId, meetingId } = useParams();
   const [search] = useSearchParams();
@@ -103,7 +104,7 @@ function ClubMeetingContent({
   const accessError = roleError || (groupError && (role || !privateRead) ? groupError : null);
   const join = useMeetingClubJoin({
     groupId, meetingId: access ? meetingId : undefined, uid, groupName: group?.name, retryRole,
-    isMember: !!role,
+    isMember: !!role, embeddedInvite,
     canAutoJoin: access && !!uid && !authLoading && !roleLoading && !groupLoading && !role && !accessError,
   });
   useEmbeddedContent("club_meeting", {
