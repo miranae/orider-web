@@ -87,9 +87,9 @@ function HomeGoalSummary({ discipline, monthlyKm, monthlyFlowPercent, weeklyAver
     </div>
   </Card>;
 }
-export default function HomeTodayStrip({ discipline, conditionDiscipline = discipline, fitness, conditionSummary, thresholdSummary, weeklyDetails, monthlyKm, monthlyFlowPercent, runningRecap, weeklyAverageKm, mobile, guidance, secondaryDetails }: {
+export default function HomeTodayStrip({ discipline, conditionDiscipline = discipline, fitness, conditionSummary, threshold, thresholdSummary, weeklyDetails, monthlyKm, monthlyFlowPercent, runningRecap, weeklyAverageKm, mobile, guidance, secondaryDetails }: {
   discipline: "bike" | "run" | "swim"; conditionDiscipline?: "bike" | "run" | "swim" | "tri"; fitness: { ctl: number; atl: number; tsb: number } | null;
-  conditionSummary?: ReactNode; thresholdSummary?: ReactNode; weeklyDetails: ReactNode; runningRecap?: ReactNode; monthlyFlowPercent?: number | null; monthlyKm: number; weeklyAverageKm: number; mobile?: boolean; guidance?: ReactNode; secondaryDetails?: ReactNode;
+  conditionSummary?: ReactNode; threshold?: { label: string; value: ReactNode }; thresholdSummary?: ReactNode; weeklyDetails: ReactNode; runningRecap?: ReactNode; monthlyFlowPercent?: number | null; monthlyKm: number; weeklyAverageKm: number; mobile?: boolean; guidance?: ReactNode; secondaryDetails?: ReactNode;
 }) {
   const { user } = useAuth();
   const { t } = useTranslation("dashboard");
@@ -102,7 +102,7 @@ export default function HomeTodayStrip({ discipline, conditionDiscipline = disci
       <div className="home-today-condition-body">
         {conditionSummary}
         {fitness && fitness.ctl > 0 ? (
-          <dl className="home-today-fitness-metrics">
+          <dl className={`home-today-fitness-metrics${threshold ? " home-today-fitness-metrics--with-threshold" : ""}`}>
             <div>
               <dt><Text variant="caption" tone="tertiary"><GlossaryText>CTL</GlossaryText></Text></dt>
               <dd><Text variant="dataSmall" mono weight={600}>{fitness.ctl.toFixed(1)}</Text></dd>
@@ -115,6 +115,10 @@ export default function HomeTodayStrip({ discipline, conditionDiscipline = disci
               <dt><Text variant="caption" tone="tertiary"><GlossaryText>TSB</GlossaryText></Text></dt>
               <dd><Text variant="dataSmall" mono weight={600}>{fitness.tsb.toFixed(1)}</Text></dd>
             </div>
+            {threshold && <div>
+              <dt><Text variant="caption" tone="tertiary"><GlossaryText>{threshold.label}</GlossaryText></Text></dt>
+              <dd><Text variant="dataSmall" mono weight={600}>{threshold.value}</Text></dd>
+            </div>}
           </dl>
         ) : (fitness || !conditionSummary) ? (
           <Text as="p" variant="bodySmall" mono>
@@ -122,7 +126,7 @@ export default function HomeTodayStrip({ discipline, conditionDiscipline = disci
             <Resolvable resolve={{ to: "/settings/connections" }}>{t("sidebar.fitness.insufficient")}</Resolvable>
           </Text>
         ) : null}
-        {!mobile && thresholdSummary}
+        {!mobile && !(threshold && fitness && fitness.ctl > 0) && thresholdSummary}
       </div>
     </Card>
   );

@@ -469,7 +469,11 @@ function DashboardContent() {
   </div> : null;
 
   const todayStrip = !isMobile && user && !user.isAnonymous ? <HomeTodayStrip discipline={discipline === "tri" ? "bike" : discipline} conditionDiscipline={discipline}
-    fitness={showFitnessNumbers ? kpiFitness : null} conditionSummary={conditionSummary} thresholdSummary={<Text as="p" variant="caption" tone="tertiary">{thresholdKpi.value === "—"
+    fitness={showFitnessNumbers ? kpiFitness : null} conditionSummary={conditionSummary}
+    threshold={{ label: thresholdKpi.label, value: thresholdKpi.value === "—"
+      ? <Resolvable resolve={{ to: discipline === "run" ? thresholdSettingsHref("run", FOCUS_TARGETS.thresholdPace) : thresholdSettingsHref("bike", FOCUS_TARGETS.ftp) }}>—</Resolvable>
+      : `${thresholdKpi.value}${thresholdKpi.unit ? ` ${thresholdKpi.unit}` : ""}` }}
+    thresholdSummary={<Text as="p" variant="caption" tone="tertiary">{thresholdKpi.value === "—"
       // 「FTP · —」/「역치 페이스 · —」를 누르면 그 기준값 입력칸으로.
       ? <Resolvable resolve={{ to: discipline === "run" ? thresholdSettingsHref("run", FOCUS_TARGETS.thresholdPace) : thresholdSettingsHref("bike", FOCUS_TARGETS.ftp) }}>{`${thresholdKpi.label} · —`}</Resolvable>
       : <GlossaryText>{`${thresholdKpi.label} · ${thresholdKpi.value}${thresholdKpi.unit ? ` ${thresholdKpi.unit}` : ""}`}</GlossaryText>}</Text>} mobile={isMobile}
