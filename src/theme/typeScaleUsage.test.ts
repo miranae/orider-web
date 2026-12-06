@@ -30,6 +30,24 @@ function walk(dir: string, out: string[] = []): string[] {
 const files = walk(SRC).map((path) => ({ rel: relative(process.cwd(), path), text: readFileSync(path, "utf8") }));
 const lineOf = (text: string, index: number) => text.slice(0, index).split("\n").length;
 
+/** `<Text ...>` 여는 태그를 중괄호 깊이를 세며 찾는다 — 정규식 역추적 없이 `{...}` 안의 `>`·`=>` 를 건너뛴다. */
+function* textTags(text: string): Generator<{ tag: string; index: number }> {
+  for (const start of text.matchAll(/<Text\b/g)) {
+    const from = start.index ?? 0;
+    let depth = 0;
+    for (let i = from + start[0].length; i < text.length; i++) {
+      const c = text[i];
+      if (c === "{") depth++;
+      else if (c === "}") depth = Math.max(0, depth - 1);
+      else if (depth === 0 && c === "<") break;
+      else if (depth === 0 && c === ">" && text[i - 1] !== "=") {
+        yield { tag: text.slice(from, i + 1), index: from };
+        break;
+      }
+    }
+  }
+}
+
 describe("글자 단계 덮어쓰기", () => {
   it("CSS 에서 글자 단계 클래스의 font-size 를 바꾸지 않는다", () => {
     const classPattern = new RegExp(`\\.ds-text--(?:${TEXT_ROLE_CLASSES.join("|")})(?![\\w-])`);
@@ -49,8 +67,8 @@ describe("글자 단계 덮어쓰기", () => {
     const variant = new RegExp(`\\bvariant="(?:${TEXT_ROLE_VARIANTS.join("|")})"`);
     const hits: string[] = [];
     for (const { rel, text } of files.filter((f) => f.rel.endsWith(".tsx"))) {
-      for (const tag of text.matchAll(/<Text\b(?:[^<>]|=>|\{[^{}]*\})*?>/g)) {
-        if (variant.test(tag[0]) && /\bfontSize\s*:/.test(tag[0])) hits.push(`${rel}:${lineOf(text, tag.index ?? 0)}`);
+      for (const { tag, index } of textTags(text)) {
+        if (variant.test(tag) && /\bfontSize\s*:/.test(tag)) hits.push(`${rel}:${lineOf(text, index)}`);
       }
     }
     expect(hits).toEqual([]);
