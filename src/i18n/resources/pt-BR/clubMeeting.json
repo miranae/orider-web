@@ -619,5 +619,24 @@
     "verified": "Verificado",
     "did_not_finish": "DNF",
     "rider_result_pending": "Resultado pendente"
+  },
+  "focusedClub": {
+    "club": "Clube",
+    "meeting": "Ir para o encontro",
+    "openApp": "Abrir no app",
+    "openBrowser": "Abrir no navegador externo",
+    "signIn": "Entrar",
+    "fullSite": "Ver todo o Orider"
+  },
+  "meetingAccess": {
+    "hint": "Entre no clube para ver este encontro.",
+    "private": "Peça um link de convite a um gestor do clube.",
+    "join": "Entrar no clube",
+    "requestJoin": "Pedir para entrar",
+    "pending": "Pedido enviado. Abra este link novamente depois da aprovação.",
+    "joined": "Você entrou no clube.",
+    "joinedNamed": "Você entrou em {{name}}.",
+    "joinFailed": "Não foi possível entrar no clube. Tente novamente.",
+    "ride": "Pedalar com este encontro"
   }
 }
