@@ -473,6 +473,7 @@ describe("EmbeddedBootstrapRoot session gate", () => {
           "records-studio-embed-v1",
           "app-menu-embed-v1",
           "host.signInRequest.v1",
+          "host.shareImage.v1",
           "host.lifecycle",
           "host.themeChanged",
         ],

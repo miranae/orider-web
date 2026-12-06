@@ -1,4 +1,19 @@
 {
+  "crewCard": {
+    "title": "Compartilhar cartão do grupo",
+    "together": "{{count}} ciclistas juntos",
+    "publicBasis": "Mediana de {{count}} pedaladas públicas",
+    "distance": "Distância {{value}} km",
+    "elevation": "Ganho de elevação {{value}} m",
+    "ownNameOnly": "Sua rota e seus dados não aparecem no cartão",
+    "photoPrivacy": "As fotos são usadas no seu dispositivo. Cartões com foto não são enviados ao armazenamento temporário do app.",
+    "removePhoto": "Remover foto",
+    "error": {
+      "render": "Não foi possível criar a prévia do cartão.",
+      "photo": "Escolha uma imagem compatível de até 30 MB.",
+      "share": "Não foi possível compartilhar ou salvar o cartão. Tente novamente."
+    }
+  },
   " (사용 중지)": " (inativo)",
   " 가져온 경로의 수치와 다를 수 있습니다.": " Os valores de rota importados podem diferir.",
   " 기존 세그먼트를 찾아 라이딩의 주요 구간을 소개해보세요.": " Escolha segmentos existentes para apresentar o pedal.",
