@@ -614,12 +614,6 @@ function DashboardContent() {
   if (isMobile) return <>{myClub}{activityFeed}</>;
 
   return <div className="desktop-dashboard">
-    {/* 종목 토글은 피드·양옆 칸을 함께 바꾸므로 세 칸 위, 페이지 머리에 둔다. */}
-    <div className="desktop-dashboard-tabs" data-testid="H-0"><div data-testid="H-0-1"><DisciplineTabs value={discipline} disabledKeys={isSportUiEnabled("swim") ? ["swim"] : []} onChange={next => setSearchParams(previous => {
-      const params = new URLSearchParams(previous);
-      params.set("sport", next === "tri" ? "all" : next);
-      return params;
-    })} /></div></div>
     <div className="desktop-dashboard-layout">
       <aside ref={leftRailRef} className="desktop-dashboard-left" aria-label={t("header.defaultName")}>
         <Card className="desktop-dashboard-identity">
@@ -631,6 +625,12 @@ function DashboardContent() {
             <HomeBrandIntro layout="card" onStart={() => { void handleGuestSignIn(); }} starting={signInPending} />
           </>}
         </Card>
+        {/* 종목 토글 — 프로필 아래, 바꾸는 숫자(최근 7일 활동) 바로 위에 둔다. 피드·오른쪽 칸도 함께 바뀐다. */}
+        <div className="desktop-dashboard-tabs" data-testid="H-0"><div data-testid="H-0-1"><DisciplineTabs value={discipline} disabledKeys={isSportUiEnabled("swim") ? ["swim"] : []} onChange={next => setSearchParams(previous => {
+          const params = new URLSearchParams(previous);
+          params.set("sport", next === "tri" ? "all" : next);
+          return params;
+        })} /></div></div>
         {user && <Card className="desktop-dashboard-week">
           <SectionHeader title={t(canonicalHome.enabled ? "kpi.weekGroup" : isRunTab ? "kpi.runWeekGroup" : "kpi.weekGroup")} />
           <dl className="dashboard-kpi-week">{KPI.map(stat => <div key={stat.label}>
