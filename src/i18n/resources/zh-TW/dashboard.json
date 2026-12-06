@@ -1,4 +1,26 @@
 {
+  "myClub": {
+    "title": "我的俱樂部",
+    "switchClub": "切換俱樂部",
+    "switchFailed": "無法切換俱樂部，請重新選擇。",
+    "today": "今天",
+    "tomorrow": "明天",
+    "live": "進行中",
+    "indoor": "室內",
+    "outdoor": "室外",
+    "registered": "已報名",
+    "notRegistered": "未報名",
+    "noMeetings": "沒有即將舉行的活動",
+    "viewResults": "查看結果",
+    "resultsPending": "結果整理中",
+    "unread": "{{total}} 則新消息",
+    "joinTitle": "使用邀請代碼加入俱樂部",
+    "inviteCode": "邀請代碼",
+    "join": "加入",
+    "browse": "瀏覽俱樂部",
+    "loadFailed": "無法載入俱樂部資訊",
+    "retry": "重試"
+  },
   "header": {
     "greetingPrefix": "您好，",
     "greetingSuffix": "。",

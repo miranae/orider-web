@@ -10,6 +10,7 @@ import { appCheckFailureRecovery } from "../../services/appCheckFailureRecovery"
 import { logClientError } from "../../services/errorLogger";
 import { useAuth } from "../../contexts/AuthContext";
 import { useInPlaceSignIn } from "../../hooks/useInPlaceSignIn";
+import { useInvalidateMyClubHome } from "../../hooks/useMyClubHome";
 import { useToast } from "../../contexts/ToastContext";
 import { useLocalizedNavigate as useNavigate } from "../../hooks/useLocalizedNavigate";
 import { normalizeGroupInviteCode } from "../../features/group/groupInviteLink";
@@ -34,6 +35,7 @@ export default function GroupInvitePage() {
   const { code } = useParams<{ code: string }>();
   const { t } = useTranslation("group");
   const { user, loading: authLoading } = useAuth();
+  const invalidateMyClubHome = useInvalidateMyClubHome();
   const { login, pending: loginPending, failed: loginFailed } = useInPlaceSignIn();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -77,6 +79,7 @@ export default function GroupInvitePage() {
           navigate("/clubs", { replace: true });
           return;
         }
+        void invalidateMyClubHome(sdkUser.uid);
         finish("success");
         showToast(t("inviteLink.joined"));
         navigate(`/club/${groupId}`, { replace: true });
@@ -95,7 +98,7 @@ export default function GroupInvitePage() {
       })
       .finally(() => { if (current()) setProcessing(false); });
     return () => { cancelled = true; finish("cancelled"); };
-  }, [authLoading, inviteCode, navigate, showToast, t, user, isAnonymous, attempt]);
+  }, [authLoading, inviteCode, navigate, showToast, t, user, isAnonymous, attempt, invalidateMyClubHome]);
 
   if (authLoading) {
     return <InviteSpinner label={t("inviteLink.loading")} />;
