@@ -48,9 +48,31 @@
     "note": "Based on the last {{window}} days. Your current active streak is {{current}} days."
   },
   "share": {
-    "desc": "Save your year as a card image for social media.",
-    "square": "Share square card",
-    "story": "Save story card"
+    "desc": "Turn your year into a card for social media, preview it, then share or save it.",
+    "open": "Create share card",
+    "dialogTitle": "Share card",
+    "previewAlt": "{{title}} share card preview",
+    "rendering": "Drawing the card",
+    "backgroundFallback": "Couldn't load the background photo, so a plain background was used.",
+    "ratio": "Size",
+    "ratioSquare": "Square 1:1",
+    "ratioStory": "Story 9:16",
+    "background": "Background",
+    "backgroundOption": "Photo {{index}}",
+    "myPhoto": "My photo",
+    "pickPhoto": "Choose photo",
+    "photoPrivacy": "Your photo is only drawn on this device and never uploaded.",
+    "shareAction": "Share",
+    "saveAction": "Save image",
+    "longestStreak90d": "Longest streak (last 90 days)",
+    "error": {
+      "render": "Couldn't create the card. Please try again.",
+      "share": "Couldn't share. Save the image and post it yourself.",
+      "save": "Couldn't save the image. Please try again.",
+      "photoType": "Only image files can be chosen.",
+      "photoSize": "The photo is too large. Choose one under 30 MB.",
+      "photoOpen": "Couldn't open this photo. Choose a JPG or PNG."
+    }
   },
   "shareTitle": "{{year}} Year in Review",
   "shareFooter": "orider.co.kr · Orider",

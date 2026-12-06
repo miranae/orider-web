@@ -48,9 +48,31 @@
     "note": "以最近 {{window}} 天為準。目前已連續活動 {{current}} 天。"
   },
   "share": {
-    "desc": "將這一年的紀錄存成社群分享用的卡片。",
-    "square": "分享方形卡片",
-    "story": "儲存限時動態卡片"
+    "desc": "把一年的紀錄做成社群分享卡片，預覽後分享或儲存。",
+    "open": "建立分享卡片",
+    "dialogTitle": "分享卡片",
+    "previewAlt": "{{title}} 分享卡片預覽",
+    "rendering": "正在繪製卡片",
+    "backgroundFallback": "無法載入背景照片，已改用純色背景。",
+    "ratio": "尺寸",
+    "ratioSquare": "正方形 1:1",
+    "ratioStory": "限時動態 9:16",
+    "background": "背景",
+    "backgroundOption": "照片 {{index}}",
+    "myPhoto": "我的照片",
+    "pickPhoto": "選擇照片",
+    "photoPrivacy": "選擇的照片只會在此裝置上繪製，不會上傳。",
+    "shareAction": "分享",
+    "saveAction": "儲存圖片",
+    "longestStreak90d": "最長連續（最近 90 天）",
+    "error": {
+      "render": "無法建立卡片，請再試一次。",
+      "share": "無法分享。請儲存圖片後自行上傳。",
+      "save": "無法儲存圖片，請再試一次。",
+      "photoType": "只能選擇圖片檔。",
+      "photoSize": "照片太大，請選擇 30MB 以下的照片。",
+      "photoOpen": "無法開啟此照片，請選擇 JPG 或 PNG。"
+    }
   },
   "shareTitle": "{{year}} 年度回顧",
   "shareFooter": "orider.co.kr · Orider",

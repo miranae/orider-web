@@ -1,10 +1,11 @@
 import { DiscordLogo } from '../components/auth/DiscordLogo';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowDown, ArrowUp, ArrowUpRight, Check, Crosshair, Minus, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, Check, Crosshair, ImagePlus, Minus, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { ICON_SIZE } from '../theme/tokens/icon';
 import {
   Button, IconButton, ControlToolbar, ToolbarButton, DropdownSelect, MediaViewer, Checkbox, RadioGroup, Card, Section, Disclosure, Select, Field, Input, DataTable, ComboChart, Text, ToggleControls, ToggleButton,
-  Stat, Chip, Spinner, Toast, ChartRangeControls, type ChartRangeMode, SegmentTimeline, ReferenceGauge, BeforeAfterPlot,
+  Stat, Chip, Spinner, Toast, ImageChoiceGrid, ChartRangeControls, type ChartRangeMode, SegmentTimeline, ReferenceGauge, BeforeAfterPlot,
   type DataTableColumn,
   MapResizeControls, MapNavigation, MapControlButton, MapMedalButton, ChartLegend, ChartValue, ChartTooltip,
   ComparisonChart, CHART_PRESENTATION, DEFAULT_THEME,
@@ -103,6 +104,12 @@ function RadioGroupPreview() {
     value, label: copy.options[value].name, description: copy.options[value].description,
   }));
   return <RadioGroup legend={copy.title} options={options} value={selected} onChange={setSelected} />;
+}
+
+function ImageChoicePreview() {
+  const [selected, setSelected] = useState('countryside-road');
+  const choices = ['countryside-road', 'alpine-road', 'dusk-climb', 'above-the-clouds'].map((id, index) => ({ id, label: `기본 사진 ${index + 1}`, src: `/images/recap-backgrounds/${id}-thumb.webp` }));
+  return <ImageChoiceGrid label="예시 배경" choices={choices} value={selected} onChange={setSelected} addAction={{ label: '사진 고르기', icon: <ImagePlus size={ICON_SIZE.md} aria-hidden="true" />, onClick: () => undefined }} />;
 }
 
 function ControlsCatalog() {
@@ -326,6 +333,10 @@ function ControlsCatalog() {
           <div className="catalog-example-row">
             <div className="catalog-example-note"><Text as="h3" variant="subtitle">설명이 있는 단일 선택</Text><code>RadioGroup</code></div>
             <RadioGroupPreview />
+          </div>
+          <div className="catalog-example-row">
+            <div className="catalog-example-note"><Text as="h3" variant="subtitle">썸네일 하나 고르기</Text><Text as="p" variant="bodySmall">공유 카드 배경처럼 그림으로 고르는 선택입니다. 선택은 테두리와 aria-pressed 로 알리고, 마지막 칸에 추가 행동을 둘 수 있습니다.</Text><code>ImageChoiceGrid</code></div>
+            <ImageChoicePreview />
           </div>
         </section>
 

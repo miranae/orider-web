@@ -48,9 +48,31 @@
     "note": "최근 {{window}}일 기준입니다. 현재 연속 활동은 {{current}}일입니다."
   },
   "share": {
-    "desc": "한 해 기록을 SNS 공유용 카드로 저장하세요.",
-    "square": "정사각 카드 공유",
-    "story": "스토리 카드 저장"
+    "desc": "한 해 기록을 SNS 공유용 카드로 만들어 미리 보고 공유하거나 저장하세요.",
+    "open": "공유 카드 만들기",
+    "dialogTitle": "공유 카드",
+    "previewAlt": "{{title}} 공유 카드 미리보기",
+    "rendering": "카드를 그리는 중",
+    "backgroundFallback": "배경 사진을 불러오지 못해 단색 배경으로 만들었어요.",
+    "ratio": "비율",
+    "ratioSquare": "정사각 1:1",
+    "ratioStory": "스토리 9:16",
+    "background": "배경",
+    "backgroundOption": "기본 사진 {{index}}",
+    "myPhoto": "내 사진",
+    "pickPhoto": "사진 고르기",
+    "photoPrivacy": "고른 사진은 이 기기에서만 카드에 그리며 서버로 올리지 않아요.",
+    "shareAction": "공유하기",
+    "saveAction": "이미지 저장",
+    "longestStreak90d": "최장 연속 (최근 90일)",
+    "error": {
+      "render": "카드를 만들지 못했어요. 다시 시도해 주세요.",
+      "share": "공유하지 못했어요. 이미지 저장으로 내려받아 직접 올려 주세요.",
+      "save": "이미지를 저장하지 못했어요. 다시 시도해 주세요.",
+      "photoType": "사진 파일만 고를 수 있어요.",
+      "photoSize": "사진이 너무 커요. 30MB 이하 사진을 골라 주세요.",
+      "photoOpen": "이 사진을 열지 못했어요. JPG·PNG 사진을 골라 주세요."
+    }
   },
   "shareTitle": "{{year}} 연말결산",
   "shareFooter": "orider.co.kr · 오라이더",
