@@ -1,5 +1,5 @@
 import { EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "../../embedded/EmbeddedNavigationContext";
-import { mockCallableInvocations, setCallableImplementation, setCallableResult, simulateLogin } from "../../__tests__/mocks/firebase";
+import { mockCallableInvocations, setCallableImplementation, setCallableResult, setDocData, simulateLogin } from "../../__tests__/mocks/firebase";
 import { clearMeetingInvite, stashMeetingInvite } from "../../features/group/meetingInviteEntry";
 import { getPublicClub, PublicClubUnavailable } from "../../services/publicClubs";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
@@ -17,6 +17,7 @@ import {
   type ClubMeetingSnapshot,
 } from "../../services/clubMeetings";
 const control = vi.hoisted(() => ({
+  getRecap: vi.fn(),
   role: "member" as string | null,
   data: null as ClubMeetingSnapshot | null,
   reload: vi.fn(),
@@ -67,8 +68,15 @@ vi.mock("../../features/club-preparation/CoursePreview", () => ({
     props.onPrepareCourse ? <button onClick={props.onPrepareCourse}>주행 경로를 준비해주세요</button> : null,
   CourseSummary: () => null,
 }));
+vi.mock("../../features/club-preparation/share/meetingRecapCard", () => ({
+  drawMeetingRecapCard: vi.fn(async () => document.createElement("canvas")),
+}));
+vi.mock("../../features/activity/share/activityShareCard", () => ({
+  canvasToPng: vi.fn(async () => new Blob(["demo"], { type: "image/png" })),
+}));
 vi.mock("../../components/group/GroupSubNav", () => ({ default: () => null }));
-vi.mock("../../services/clubMeetings", () => { const api = {
+vi.mock("../../services/clubMeetings", async original => { const api = {
+  getClubMeetingRecap: control.getRecap,
   getClubMeetingDiscord: vi.fn(async () => ({available:false})),
   createClubMeeting: vi.fn(async () => ({ eventId: "created" })),
   updateClubMeeting: vi.fn(async () => ({ revision: 4 })),
@@ -78,7 +86,7 @@ vi.mock("../../services/clubMeetings", () => { const api = {
   finishClubMeeting: vi.fn(async () => ({success: true})),
   publishClubMeetingNotice: vi.fn(),
   confirmClubMeetingNotice: vi.fn(),
-}; return { ...api, createClubMeetingsApi: () => api }; });
+}; return { ...await original<typeof import("../../services/clubMeetings")>(), ...api, createClubMeetingsApi: () => api }; });
 const registration = {
   memberId: "test-uid",
   status: "joined" as const,
@@ -124,6 +132,7 @@ beforeEach(() => {
   control.data = null;
   control.form = null;
   vi.clearAllMocks();
+  control.getRecap.mockReset().mockResolvedValue({ state: "processing" });
   vi.mocked(getPublicClub).mockReset().mockResolvedValue({ id: "club", name: "Public club", description: "", approval: "auto" });
 });
 afterEach(() => {
@@ -451,6 +460,33 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(screen.getByText(/내 기록 · 결과 확인 대기/)).toBeInTheDocument();
     expect(screen.queryByText(/결과 확인 완료/)).not.toBeInTheDocument();
   });
+  it.each(["processing", "unavailable"])("hides the crew card while recap is %s", async state => {
+    fixture(false, true);
+    if (state === "unavailable") control.getRecap.mockRejectedValue(new Error("callable unavailable"));
+    show("detail");
+    await waitFor(() => expect(control.getRecap).toHaveBeenCalledWith("event"));
+    expect(screen.queryByRole("button", { name: "크루 카드 공유" })).not.toBeInTheDocument();
+  });
+
+  it("re-reads the recap on opening and links a name-only rider to their own visibility settings", async () => {
+    fixture(false, true);
+    const host = vi.fn();
+    const recap = {
+      state: "ready", resultRevision: 1, club: { name: "Club", logo: null },
+      meeting: { title: "Sunday ride", date: "2026-12-06" }, verifiedCount: 1,
+      publicRiders: [], nameOnlyRiders: [], hiddenCount: 1,
+    };
+    control.getRecap.mockResolvedValueOnce(recap).mockResolvedValueOnce({
+      ...recap, nameOnlyRiders: [{ uid: "test-uid", name: "Demo", avatar: null }], hiddenCount: 0,
+    });
+    setDocData("events/event/participants/test-uid", { verifiedActivityId: "orider_demo" });
+    show("detail", undefined, { host });
+    fireEvent.click(await screen.findByRole("button", { name: "크루 카드 공유" }));
+    fireEvent.click(await screen.findByRole("button", { name: "경로·기록은 카드에 안 나와요" }));
+    expect(control.getRecap).toHaveBeenCalledTimes(2);
+    expect(host).toHaveBeenCalledWith("/ko/activity/orider_demo/edit#activity-visibility");
+  });
+
   it("같은 모임의 친구별 기록 확인 상태를 구분하고 대기 시간을 기록으로 표시하지 않는다", async () => {
     fixture(false, true);
     control.data!.completion!.riders = [

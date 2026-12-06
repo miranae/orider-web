@@ -1,3 +1,4 @@
+import MeetingRecapShare from "../../features/club-preparation/share/MeetingRecapShare";
 import ClubMeetingAccess from "./ClubMeetingAccess";
 import type { EmbeddedMeetingInvite } from "../../features/group/meetingInviteEntry";
 import { useMeetingClubJoin } from "../../features/group/useMeetingClubJoin";
@@ -11,6 +12,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Pencil, RefreshCw, Users } from "lucide-react";
 import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { useRetainedPageVisible } from "../../contexts/RetainedPageContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { useGroup, useGroupMemberRole } from "../../hooks/useGroup";
 import { useLocalizedNavigate } from "../../hooks/useLocalizedNavigate";
@@ -214,6 +216,7 @@ function ClubMeetingContent({
           data={data}
           uid={user.uid}
           en={en}
+          publicClub={group.visibility === "public"}
           inviteManagerUid={canManageGroup(group, uid, role) ? uid : undefined}
           error={snapshot.error}
           reload={snapshot.reload}
@@ -298,6 +301,7 @@ function ServerMeetingDetail({
   onConfirmCourse,
   onPrepareCourse,
   inviteManagerUid,
+  publicClub,
 }: {
   data: ClubMeetingSnapshot;
   uid: string;
@@ -309,6 +313,7 @@ function ServerMeetingDetail({
   onConfirmCourse: () => void;
   onPrepareCourse: () => void;
   inviteManagerUid?: string;
+  publicClub: boolean;
 }) {
   const { setClubMeetingRecruitment, cancelClubMeeting, clubMeetingAttendance, publishClubMeetingNotice, confirmClubMeetingNotice, saveClubMeetingTeams, finishClubMeeting } = useClubMeetingsApi();
   const { t: clubText } = useTranslation("clubMeeting");
@@ -378,6 +383,7 @@ function ServerMeetingDetail({
     .join("");
   const completed = data.rideStatus === "FINISHED";
   const { hash, key: locationKey } = useLocation();
+  const visible = useRetainedPageVisible();
   const resultsRef = useRef<HTMLDivElement>(null);
   const hasResults = completed && Boolean(data.completion);
   useEffect(() => {
@@ -692,6 +698,14 @@ function ServerMeetingDetail({
               {rider.status === "FINISHED" && rider.durationMs != null && <> · {Math.floor(rider.durationMs / 60000)}:{String(Math.floor(rider.durationMs / 1000) % 60).padStart(2, "0")}</>}
             </li>)}
           </ul>}
+          {visible && !busy && (
+            <MeetingRecapShare
+              key={JSON.stringify([locationKey, data.completion.state, data.snapshotSignalVersion])}
+              eventId={data.eventId}
+              uid={uid}
+              publicClubUrl={publicClub ? `${window.location.origin}/${en ? "en" : "ko"}/club/${encodeURIComponent(data.groupId)}` : undefined}
+            />
+          )}
         </Card>
       )}
       {data.isHost && (

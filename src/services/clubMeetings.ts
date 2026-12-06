@@ -1,3 +1,4 @@
+import { doc, getDocFromServer } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 // eslint-disable-next-line design-system/no-firebase-singleton-in-embed -- 일반 웹 convenience exports 기본값. 임베드는 createClubMeetingsApi(services)를 사용한다.
 import { ensureAppCheckReady, functions } from "./firebase";
@@ -33,6 +34,41 @@ export interface ClubMeetingSnapshot {
   meeting: ClubMeeting;
   members: { id: string; name: string }[];
 }
+export interface MeetingRecapRider {
+  uid: string;
+  name: string;
+  avatar: string | null;
+}
+export interface ClubMeetingRecap {
+  state: "ready" | "processing";
+  resultRevision: number;
+  club: { name: string; logo: string | null };
+  meeting: { title: string; date: string };
+  verifiedCount: number;
+  headline?: { distanceMedian: number | null; elevationMedian: number | null; basis: "public"; count: number };
+  publicRiders: (MeetingRecapRider & {
+    activityId: string;
+    distance?: number;
+    elevationGain?: number;
+    movingTimeSec?: number;
+    encodedPolyline: string | null;
+    groupRideId?: string;
+  })[];
+  nameOnlyRiders: MeetingRecapRider[];
+  hiddenCount: number;
+}
+/** The recap omits private activity IDs. Read only the current viewer's participant document. */
+export async function getOwnClubMeetingRecapActivityId(services: FirebaseServices, eventId: string): Promise<string | undefined> {
+  const viewer = services.auth.currentUser;
+  const allowed = () => !!viewer && !viewer.isAnonymous && services.auth.currentUser === viewer
+    && (services.isSessionApproved?.(viewer) ?? true);
+  if (!viewer || !allowed()) return;
+  const own = await getDocFromServer(doc(services.firestore, "events", eventId, "participants", viewer.uid));
+  if (!allowed()) return;
+  const id: unknown = own.data()?.verifiedActivityId;
+  if (typeof id === "string" && /^orider_(?!orider_)[A-Za-z0-9][A-Za-z0-9_-]{0,152}$/.test(id)) return id;
+}
+
 export type ClubMeetingListItem = ClubMeetingSnapshot & {
   participantCount: number;
   waitingCount: number;
@@ -173,6 +209,8 @@ const getClubMeetingSnapshot = (eventId: string, noticeCursor?: string) =>
     eventId,
     ...(noticeCursor ? { noticeCursor } : {}),
   });
+const getClubMeetingRecap = (eventId: string) =>
+  call<{ eventId: string }, ClubMeetingRecap>("getClubMeetingRecap", { eventId });
 const listClubMeetings = (groupId: string, cursor?: string) =>
   call<
     { groupId: string; cursor?: string },
@@ -221,7 +259,7 @@ const finishClubMeeting = (eventId: string, expectedRevision: number) =>
 const getClubMeetingDiscord = (eventId: string) => call<{eventId: string}, MeetingDiscordView>("getClubMeetingDiscord", {eventId});
 const openClubMeetingDiscord = (eventId: string) => call<{eventId: string}, MeetingDiscordView>("openClubMeetingDiscord", {eventId});
 const closeClubMeetingDiscord = (eventId: string) => call<{eventId: string}, MeetingDiscordView>("closeClubMeetingDiscord", {eventId});
-return { getClubMeetingDiscord, openClubMeetingDiscord, closeClubMeetingDiscord, createClubMeeting, updateClubMeeting, getClubMeetingSnapshot, listClubMeetings, setClubMeetingRecruitment, cancelClubMeeting, clubMeetingAttendance, publishClubMeetingNotice, confirmClubMeetingNotice, saveClubMeetingTeams, finishClubMeeting };
+return { getClubMeetingDiscord, openClubMeetingDiscord, closeClubMeetingDiscord, createClubMeeting, updateClubMeeting, getClubMeetingSnapshot, getClubMeetingRecap, listClubMeetings, setClubMeetingRecruitment, cancelClubMeeting, clubMeetingAttendance, publishClubMeetingNotice, confirmClubMeetingNotice, saveClubMeetingTeams, finishClubMeeting };
 }
 
 // Resolve live default bindings when a request starts, after Firebase initialization.

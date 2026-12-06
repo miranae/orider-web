@@ -1,0 +1,46 @@
+import { createContext, useContext } from "react";
+import { deleteObject, ref, uploadBytes, type FirebaseStorage } from "firebase/storage";
+import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
+import { logClientError } from "../services/errorLogger";
+import { firebaseDiagnosticCode } from "../utils/firebaseErrors";
+import type { EmbeddedBridge } from "./bridge";
+
+export const HOST_SHARE_IMAGE_CAPABILITY = "host.shareImage.v1";
+const MAX_SHARE_IMAGE_BYTES = 2 * 1024 * 1024;
+
+type ShareImage = (file: Blob, uid: string, isCurrent: () => boolean) => Promise<void>;
+export const EmbeddedShareImageContext = createContext<ShareImage | null>(null);
+export const useEmbeddedShareImage = () => useContext(EmbeddedShareImageContext);
+
+export function createEmbeddedShareImage(
+  capabilities: readonly string[],
+  services: FirebaseServices,
+  getStorage: () => FirebaseStorage,
+  bridge: Pick<EmbeddedBridge, "send">,
+): ShareImage | null {
+  if (!capabilities.includes(HOST_SHARE_IMAGE_CAPABILITY)) return null;
+  return async (file, uid, isCurrent) => {
+    const viewer = services.auth.currentUser;
+    const allowed = () => isCurrent() && viewer?.uid === uid && !viewer.isAnonymous
+      && services.auth.currentUser === viewer && services.isSessionApproved?.(viewer) === true;
+    if (!allowed()) throw new Error("share-image/session");
+    if (file.type !== "image/png" || file.size >= MAX_SHARE_IMAGE_BYTES) throw new Error("share-image/invalid-file");
+    await services.ensureAppCheckReady();
+    if (!allowed()) throw new Error("share-image/session");
+    const storagePath = `share_cards/${uid}/${crypto.randomUUID()}.png`;
+    const object = ref(getStorage(), storagePath);
+    await uploadBytes(object, file, { contentType: "image/png" });
+    try {
+      if (!allowed()) throw new Error("share-image/session");
+      bridge.send("share.image", { storagePath });
+    } catch (error) {
+      if (services.auth.currentUser === viewer) {
+        await deleteObject(object).catch(reason => {
+          logClientError("embedded.shareImage.cleanup", new Error("Temporary share image cleanup failed"),
+            { code: firebaseDiagnosticCode(reason) }, services, viewer);
+        });
+      }
+      throw error;
+    }
+  };
+}

@@ -11,3 +11,24 @@ describe("event share card", () => {
     expect(fillText).toHaveBeenCalledWith("4:12:09", 64, 445);
   });
 });
+
+it("downloads a PNG when the browser rejects file sharing", async () => {
+  const { shareEventImage } = await import("./eventShareCard");
+  const file = new File(["demo"], "crew.png", { type: "image/png" });
+  const share = vi.fn();
+  const createUrl = vi.fn(() => "blob:demo");
+  const revokeUrl = vi.fn();
+  vi.stubGlobal("navigator", { share, canShare: () => false });
+  vi.stubGlobal("URL", { createObjectURL: createUrl, revokeObjectURL: revokeUrl });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  try {
+    await expect(shareEventImage(file, "Crew")).resolves.toBe("downloaded");
+    expect(share).not.toHaveBeenCalled();
+    expect(createUrl).toHaveBeenCalledWith(file);
+    expect(click.mock.instances[0]?.download).toBe(file.name);
+    expect(revokeUrl).toHaveBeenCalledWith("blob:demo");
+  } finally {
+    click.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});

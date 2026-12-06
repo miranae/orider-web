@@ -65,6 +65,7 @@ import {
   embeddedFirestoreOwnerUid,
   ensureEmbeddedAppCheckReady,
   getEmbeddedAppCheckToken,
+  getEmbeddedStorage,
   getEmbeddedFirestore,
   initEmbeddedFirebase,
   isolateEmbeddedAccount,
@@ -84,6 +85,7 @@ import {
   RUN_START_SCHEDULED_CAPABILITY,
   type RunStartChannel,
 } from "./runStartBridge";
+import { createEmbeddedShareImage, EmbeddedShareImageContext, HOST_SHARE_IMAGE_CAPABILITY } from "./shareImage";
 import { HOST_SIGN_IN_REQUEST_CAPABILITY, requestEmbeddedSignIn } from "./signInRequest";
 import {
   clearTrainingSurfaceCache,
@@ -564,6 +566,11 @@ function AuthorizedSurface({
     return () => window.cancelAnimationFrame(frame);
   }, [onTrainingShellReady, trainingShellVisible]);
 
+  const shareImage = useMemo(
+    () => createEmbeddedShareImage(session.hostCapabilities, services, () => getEmbeddedStorage(), bridge),
+    [session.hostCapabilities, services, bridge],
+  );
+
   if (!approved) return null;
   if (surfaceGateLoading && !trainingSurface) {
     return (
@@ -597,6 +604,7 @@ function AuthorizedSurface({
         <QueryClientProvider client={queryClient}>
           <LocaleProvider userId={null} profile={{ ...profile, locale: session.locale }}>
             <DialogProvider><EmbeddedNavigationContext.Provider value={navigateWithHost}><EmbeddedHostCapabilitiesContext.Provider value={session.hostCapabilities}>
+            <EmbeddedShareImageContext.Provider value={shareImage}>
             {trainingSurface && <EmbeddedCoachNavigation defaultPage={mountedTrainingSurface === "plan" ? "plan" : "condition"} selectionKey={surfaceMountKey} />}
             <Suspense fallback={(
               <div className="orider-embedded-status" role="status" aria-label={t("surfaceStatus.loadingScreen")}>
@@ -657,6 +665,7 @@ function AuthorizedSurface({
                 />
               ) : null}
             </Suspense>
+          </EmbeddedShareImageContext.Provider>
           </EmbeddedHostCapabilitiesContext.Provider></EmbeddedNavigationContext.Provider></DialogProvider>
           </LocaleProvider>
         </QueryClientProvider>
@@ -1449,6 +1458,7 @@ export default function EmbeddedBootstrapRoot({
           RECORDS_STUDIO_EMBED_CAPABILITY,
           APP_MENU_EMBED_CAPABILITY,
           HOST_SIGN_IN_REQUEST_CAPABILITY,
+          HOST_SHARE_IMAGE_CAPABILITY,
           ...(persists ? [EMBEDDED_PERSISTENT_AUTH_CAPABILITY] : []),
           "host.lifecycle",
           "host.themeChanged",
