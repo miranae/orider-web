@@ -8,7 +8,7 @@ import MeetingInviteShare from "../../features/club-preparation/MeetingInviteSha
 import MeetingDiscord from "../../features/club-preparation/MeetingDiscord";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Pencil, RefreshCw, Users } from "lucide-react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../contexts/AuthContext";
 import { useGroup, useGroupMemberRole } from "../../hooks/useGroup";
@@ -376,6 +376,14 @@ function ServerMeetingDetail({
     .slice(0, 180)
     .join("");
   const completed = data.rideStatus === "FINISHED";
+  const { hash, key: locationKey } = useLocation();
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const hasResults = completed && Boolean(data.completion);
+  useEffect(() => {
+    if (hasResults && (hash === "#results" || hash === "#meeting-results")) {
+      resultsRef.current?.scrollIntoView?.({ block: "start" });
+    }
+  }, [hash, hasResults, locationKey]);
   const live = meeting.status !== "cancelled" && !completed;
   const busy = pending || !!error;
   const canRide = !!hostNavigate && hostCapabilities.includes(MEETING_RIDE_CAPABILITY) &&
@@ -655,10 +663,10 @@ function ServerMeetingDetail({
         </div>
       </div>
       {completed && data.completion && (
-        <Card id="meeting-results">
+        <Card id="results" ref={resultsRef}>
           {/* 결과 새로고침은 카드 하단 버튼 대신 제목 옆 아이콘으로 두고, 다시 읽는 동안 스피너를 보여준다. */}
           <div className="cp-heading-with-edit">
-            <h2>{clubText("clubMeetingPageCopy.meeting_results")}</h2>
+            <h2 id="meeting-results">{clubText("clubMeetingPageCopy.meeting_results")}</h2>
             <IconButton
               size="sm"
               variant="ghost"

@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import i18n from "i18next";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { mockCallableInvocations, setCallableResult, simulateLogin } from "../__tests__/mocks/firebase";
 import enDashboard from "../i18n/resources/en/dashboard.json";
 import { MemoryRouter, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -51,13 +53,35 @@ vi.mock("../hooks/useActivities", async importOriginal => {
 });
 
 function show(route = "/ko", controls?: ReactNode) {
-  return render(<MemoryRouter initialEntries={[route]}><ThemeProvider><OriderThemeProvider><LocaleProvider><ToastProvider>{controls}<DashboardPage /></ToastProvider></LocaleProvider></OriderThemeProvider></ThemeProvider></MemoryRouter>);
+  if (state.user) simulateLogin(state.user);
+  setCallableResult("getMyClubHome", { data: {
+    state: "ok", clubs: [{ groupId: "club", name: "Fixture Club" }], selectedGroupId: "club", selection: "first",
+    nextMeeting: null, latestFinished: null, unread: { posts: 0, meetings: 0 },
+  } });
+  const client = new QueryClient();
+  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[route]}><ThemeProvider><OriderThemeProvider><LocaleProvider><ToastProvider>{controls}<DashboardPage /></ToastProvider></LocaleProvider></OriderThemeProvider></ThemeProvider></MemoryRouter></QueryClientProvider>);
 }
 
 beforeEach(async () => { await i18n.changeLanguage("ko"); vi.clearAllMocks(); state.canonicalEnabled = false; state.recapSeason = false; state.mobile = true; state.sportFilter = "run"; state.feedScope = "self"; state.user = { uid: "owner", isAnonymous: false }; state.runs = []; state.available = true; state.weeklyLoad = undefined; state.feedControls = false;
   vi.mocked(loadActivityDiscovery).mockResolvedValue({ items: [], exhausted: true, nextCursor: null } as never);
 });
 afterEach(cleanup);
+
+it.each([true, false])("places the club card above the activities (mobile=%s)", async mobile => {
+  state.mobile = mobile;
+  show();
+  const card = await screen.findByRole("region", { name: "내 클럽" });
+  await within(card).findByRole("heading", { name: "Fixture Club" });
+  const feed = screen.getByTestId("mobile-journey-slot");
+  expect(card.compareDocumentPosition(feed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("leaves the club card and its callable out for anonymous visitors", () => {
+  state.user = { uid: "guest", isAnonymous: true };
+  show();
+  expect(screen.queryByRole("region", { name: "내 클럽" })).toBeNull();
+  expect(mockCallableInvocations.some(call => call.name === "getMyClubHome")).toBe(false);
+});
 
 it("keeps base feed pages and cursor across two search cycles and reads only the current search keyword", async () => {
   function Navigation() {

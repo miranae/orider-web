@@ -1,4 +1,5 @@
 import { render, type RenderOptions } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { ToastProvider } from "../../contexts/ToastContext";
@@ -44,6 +45,7 @@ export function renderWithProviders(
   }
 
   const localeUserId = authenticated ? (user?.uid ?? "test-uid") : null;
+  const queryClient = new QueryClient();
 
   function Wrapper({ children }: { children: React.ReactNode }) {
     return (
@@ -52,7 +54,9 @@ export function renderWithProviders(
           <OriderThemeProvider>
             <AuthProvider>
               <LocaleProvider userId={localeUserId}>
-                <ToastProvider>{children}</ToastProvider>
+                <QueryClientProvider client={queryClient}>
+                  <ToastProvider>{children}</ToastProvider>
+                </QueryClientProvider>
               </LocaleProvider>
             </AuthProvider>
           </OriderThemeProvider>
