@@ -79,7 +79,7 @@
 .activity-detail .activity-stats-primary:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .activity-stats-primary > div { padding: var(--space-3); border-bottom: 0 !important; }
 .activity-stats-primary > div:last-child { border-right: 0 !important; }
-.activity-stats-primary .ds-text--eyebrow { font-size: var(--fs-xs); letter-spacing: normal; }
+.activity-stats-primary .ds-text--eyebrow { letter-spacing: normal; }
 .activity-stats-primary .ds-text--data-large { font-size: var(--fs-xl); }
 .activity-stats-primary .ds-text--unit { font-size: var(--fs-xs); }
 /* "추가 기록 보기" 펼침: 카드 안 최소 44 행, 본문 17, 아래 화살표 20. */
@@ -92,7 +92,7 @@
 .activity-detail-secondary-stats > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: calc(var(--space-1) * -1); }
 .activity-stats-secondary > div { padding: var(--space-3); }
 .activity-stats-secondary .ds-text--data-large { font-size: var(--fs-xl); }
-.activity-stats-secondary .ds-text--eyebrow { font-size: var(--fs-xs); letter-spacing: normal; }
+.activity-stats-secondary .ds-text--eyebrow { letter-spacing: normal; }
 .activity-stats-secondary .ds-text--unit { font-size: var(--fs-xs); }
 .activity-detail-resizable-map { position: relative; height: 16rem; min-height: 12rem; }
 .activity-detail-route-frame[data-map-expanded="true"] .activity-detail-resizable-map { height: max(16rem, min(70dvh, 46rem)); }
@@ -101,7 +101,7 @@
 /* 메뉴(3선)는 오른쪽 위 모서리에 띄워 제목·날짜가 카드 폭을 다 쓰게 한다 — 이름 줄만 메뉴 폭만큼 비운다 */
 .activity-detail-header .activity-detail-header__menu { position: absolute; top: var(--space-2); right: var(--space-2); }
 .activity-detail-header__name-row { padding-inline-end: calc(var(--space-7) + var(--space-3)); }
-.activity-detail-header .ds-text--page-title { font-size: var(--fs-xl); font-weight: 700; letter-spacing: normal; }
+.activity-detail-header .ds-text--title { font-weight: 700; letter-spacing: normal; }
 .activity-detail-summary { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 @media (min-width: 64rem) {
   .activity-detail-header { padding: var(--space-5); }

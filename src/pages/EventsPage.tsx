@@ -558,7 +558,7 @@ export default function EventsPage() {
         <Card padding="none" style={{ padding: "var(--space-5)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-4)", flexWrap: "wrap" }}>
           <div>
             <Text as="div" variant="eyebrow">{t("organizer.eyebrow")}</Text>
-            <div className="text-[length:var(--fs-base)] font-semibold" style={{ color: "var(--ink-0)", marginTop: "var(--space-1)" }}>{t("organizer.title")}</div>
+            <div className="text-[length:var(--fs-md)] font-semibold" style={{ color: "var(--ink-0)", marginTop: "var(--space-1)" }}>{t("organizer.title")}</div>
             <div className="text-[length:var(--fs-xs)]" style={{ color: "var(--ink-3)", marginTop: "var(--space-1)" }}>{t("organizer.description")}</div>
           </div>
           <span data-testid="E3-5"><Link data-testid="E3-5-1" to="/explore/events/organize" className={buttonClass({ variant: "primary", size: "sm" })}>{t("organizer.cta")}</Link></span>

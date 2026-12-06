@@ -32,7 +32,7 @@ export default function FuelSplitBar({ fat, carb, size = "large", footer }: Fuel
   const side = (item: FuelSplitSide, color: string, align: "start" | "end") => <div className={align === "end" ? "text-right" : undefined}>
     <span className={`inline-flex items-center gap-1.5 ${align === "end" ? "flex-row-reverse" : ""}`}>
       <span aria-hidden="true" className="fuel-split-bar__swatch" style={{ background: color }} />
-      {compact ? <Text variant="bodySmall" tone="secondary">{item.label}</Text> : <Text variant="eyebrow" size="xs">{item.label}</Text>}
+      {compact ? <Text variant="bodySmall" tone="secondary">{item.label}</Text> : <Text variant="eyebrow">{item.label}</Text>}
     </span>
     <div className={`flex items-baseline gap-1 leading-none ${align === "end" ? "justify-end" : ""}`}>
       <Text variant={compact ? "dataMedium" : "dataLarge"} style={compact ? undefined : { color }} tone={compact ? "primary" : undefined}>

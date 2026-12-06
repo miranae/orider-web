@@ -430,7 +430,7 @@ export default function WorkoutEditModal({
               color: 'var(--ink-3)',
               cursor: 'pointer',
               padding: 'var(--space-1)',
-              fontSize: "var(--fs-base)",
+              fontSize: "var(--fs-md)",
               lineHeight: 1,
             }}
             aria-label={t('edit.closeAria')}

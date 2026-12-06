@@ -970,7 +970,7 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
                         [t("maxGrade"), segmentMetric(sel.maximumGrade, 1), "%", undefined],
                       ] as [string, string, string, string | undefined][]).map(([k, v, u, title]) => (
                         <div key={k} title={title} style={{ padding: "10px 8px", background: "var(--bg-1)" }}>
-                          <Text as="div" variant="eyebrow" style={{ marginBottom: 'var(--space-1)', fontSize: "var(--ft-body-size)" }}><GlossaryText>{k}</GlossaryText></Text>
+                          <Text as="div" variant="eyebrow" style={{ marginBottom: 'var(--space-1)' }}><GlossaryText>{k}</GlossaryText></Text>
                           <div>
                             <Text variant="dataMedium" style={{ fontSize: "var(--ft-body-size)" }}>{v}</Text>
                             <Text variant="unit">{u}</Text>

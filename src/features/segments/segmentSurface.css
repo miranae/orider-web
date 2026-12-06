@@ -3,7 +3,7 @@
 .segment-surface h1:not(.ds-text--page-title) { font-size: var(--fs-xl); font-weight: var(--ft-title-weight); line-height: 1.35; overflow-wrap: anywhere; }
 .segment-surface h2 { font-size: var(--ft-title-size); font-weight: var(--ft-title-weight); line-height: var(--ft-title-line-height); }
 .segment-surface h3 { font-size: var(--fs-lg); font-weight: 600; }
-.segment-surface .ds-text--eyebrow { font-family: inherit; font-size: var(--ft-body-size); letter-spacing: normal; text-transform: none; }
+.segment-surface .ds-text--eyebrow { font-family: inherit; letter-spacing: normal; text-transform: none; }
 .segment-surface .segment-map-option { min-height: calc(var(--space-2) * 4.5); border: 1px solid var(--line); background: var(--bg-1); color: var(--ink-1); box-shadow: var(--shadow-sm); }
 .segment-surface .segment-map-option[aria-pressed="true"] { background: var(--lime); color: var(--bg-0); border-color: var(--lime); }
 .segment-surface .segment-map-note { background: var(--bg-1); color: var(--ink-1); border: 1px solid var(--line); box-shadow: var(--shadow-sm); }

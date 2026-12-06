@@ -375,7 +375,7 @@ function RideStoryActivityRow({
     <section className="rounded-[var(--r-md)] border p-3" style={{ background: "var(--bg-2)", borderColor: activitySelected ? "var(--lime)" : "var(--line-soft)" }}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="break-words text-[length:var(--fs-base)] font-semibold leading-5" style={{ color: "var(--ink-0)" }}>{activity.name}</h3>
+          <h3 className="break-words text-[length:var(--fs-md)] font-semibold leading-5" style={{ color: "var(--ink-0)" }}>{activity.name}</h3>
           <p className="mt-1 text-[length:var(--ft-body-size)] leading-5" style={{ color: "var(--ink-3)" }}>
             {activity.name !== [activity.date, activity.type].filter(Boolean).join(" · ") && <>{activity.date} · {activity.type}<br /></>}
             <span className="ride-story-metric">{standaloneText(copy.language, "story_photo_distance")} <span>{activity.distanceKm.toFixed(1)} km</span></span>{" · "}

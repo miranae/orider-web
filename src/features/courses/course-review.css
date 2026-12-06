@@ -56,8 +56,6 @@
 .course-list-likes dt { display: flex; align-items: center; gap: var(--space-1); }
 .course-list-likes { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-2); }
 .course-list-likes dd { margin: 0; }
-.course-selected-panel .ds-text--eyebrow { font-size: var(--ft-body-size) !important; }
-.course-detail-surface .course-stat .ds-text--eyebrow { font-size: var(--ft-body-size); }
 .course-prepare-embedded { width: 100%; min-width: 0; }
 .course-prepare-embedded .ds-card { min-width: 0; }
 .course-prepare-embedded .ds-field__hint { font-family: inherit; }

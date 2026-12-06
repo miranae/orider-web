@@ -32,7 +32,7 @@ export default function MyPage() {
       >
         <Avatar userId={user.uid} name={nickname} imageUrl={resolveProfilePhotoUrl(profile?.photoURL, user.photoURL)} size="lg" />
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: "var(--fs-base)", fontWeight: 700, color: "var(--ink-0)", letterSpacing: "-0.02em" }}>
+          <div style={{ fontSize: "var(--fs-md)", fontWeight: 700, color: "var(--ink-0)", letterSpacing: "-0.02em" }}>
             {nickname}
           </div>
           {stravaConnected && (
