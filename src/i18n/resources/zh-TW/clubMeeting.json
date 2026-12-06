@@ -619,5 +619,24 @@
     "verified": "結果已確認",
     "did_not_finish": "中途結束",
     "rider_result_pending": "等待確認紀錄"
+  },
+  "focusedClub": {
+    "club": "車隊",
+    "meeting": "前往聚會",
+    "openApp": "在 App 中開啟",
+    "openBrowser": "在外部瀏覽器開啟",
+    "signIn": "登入",
+    "fullSite": "查看完整 Orider"
+  },
+  "meetingAccess": {
+    "hint": "加入車隊後即可查看這場聚會。",
+    "private": "請向車隊管理員索取邀請連結。",
+    "join": "加入車隊",
+    "requestJoin": "申請加入",
+    "pending": "已送出加入申請。核准後請再次開啟此連結。",
+    "joined": "你已加入車隊。",
+    "joinedNamed": "你已加入 {{name}}。",
+    "joinFailed": "無法加入車隊，請再試一次。",
+    "ride": "以這場聚會騎乘"
   }
 }
