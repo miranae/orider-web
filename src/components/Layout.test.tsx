@@ -1,3 +1,4 @@
+import { clearFocusedClub, focusClub, readFocusedClub } from "../features/group/focusedClub";
 import { useLocation } from "react-router-dom";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -17,6 +18,25 @@ function LocationProbe() { const location = useLocation(); return <output data-t
 vi.mock("../assets/icon.svg", () => ({ default: "/icon.svg" }));
 
 describe("Layout", () => {
+  it("replaces the global navigation for a focused club and exits via the full-site link", async () => {
+    focusClub("public-club", "event");
+    try {
+      renderWithProviders(<><Layout /><LocationProbe /></>, {
+        route: "/ko/club/public-club/meetings/event",
+        authenticated: true,
+      });
+      expect(await screen.findByRole("link", { name: "모임으로" })).toHaveAttribute("href", "/ko/club/public-club/meetings/event");
+      expect(screen.queryByRole("contentinfo")).toBeNull();
+      expect(screen.queryByTestId("X1-1")).toBeNull();
+      await userEvent.click(screen.getByRole("link", { name: "Orider 전체 보기" }));
+      expect(screen.getByTestId("destination")).toHaveTextContent(/^\/ko\/$/);
+      expect(readFocusedClub()).toBeNull();
+      expect(screen.getByRole("contentinfo")).toBeInTheDocument();
+    } finally {
+      clearFocusedClub();
+    }
+  });
+
   it.each([true, false])("only real accounts with incomplete profiles enter onboarding (anonymous=%s)", async (isAnonymous) => {
     renderWithProviders(<><Layout /><LocationProbe /></>, {
       route: "/ko/club/public-club?tab=rides", authenticated: true,

@@ -11,6 +11,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { DialogProvider } from "../contexts/DialogContext";
 import { ToastProvider, useToast } from "../contexts/ToastContext";
 import { EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "./EmbeddedNavigationContext";
+import { MEETING_RIDE_CAPABILITY } from "./meetingRideBridge";
 import { COURSE_RIDE_CAPABILITY } from "./courseRideBridge";
 import { EmbeddedCoachNavigation } from "./EmbeddedCoachNavigation";
 import { embeddedCoachPage } from "./coachNavigation";
@@ -1404,6 +1405,7 @@ export default function EmbeddedBootstrapRoot({
           SURFACE_SELECTION_REQUEST_ID_CAPABILITY,
           RUN_START_SCHEDULED_CAPABILITY,
           COURSE_RIDE_CAPABILITY,
+          MEETING_RIDE_CAPABILITY,
           CLUB_DETAIL_EMBED_CAPABILITY,
           COURSE_DETAIL_EMBED_CAPABILITY,
           SEGMENT_DETAIL_EMBED_CAPABILITY,

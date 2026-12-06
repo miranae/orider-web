@@ -13,6 +13,7 @@ export const services = { auth: { currentUser: user, onIdTokenChanged: () => () 
 export const useAuth = () => ({ user, loading: false, signIn: async () => {} });
 export const useGroup = () => ({ group, loading: false, error: null, retry: () => {} });
 export const useGroupMemberRole = () => ({ role, loading: false, error: null, retry: () => {} });
+export const usePendingGroupRequestIds = () => new Set<string>();
 export const useGroupMembers = () => ({ members: [], loading: false, error: null, retry: () => {} });
 const api = { listClubMeetings: async () => ({ meetings: [], nextCursor: null }), createClubMeeting: async () => ({ eventId: "created" }) };
 export const useClubMeetingsApi = () => api;

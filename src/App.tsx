@@ -1,5 +1,7 @@
+import { clearFocusedClub, isFocusedClubPath, readFocusedClub } from "./features/group/focusedClub";
+import { clearDepartedMeetingInvite, meetingInviteUrlToClean, stashMeetingInvite } from "./features/group/meetingInviteEntry";
 import MeetingInviteRedirect from "./pages/group/MeetingInviteRedirect";
-import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useRef, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -425,7 +427,22 @@ function CoachTodayRedirect() {
 }
 export default function App() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { pathname, search, hash, state } = location;
+  const needsInviteCleanup = meetingInviteUrlToClean(pathname, search);
+  useEffect(() => {
+    if (needsInviteCleanup) {
+      const cleanSearch = stashMeetingInvite(new URL(`${pathname}${search}${hash}`, window.location.origin));
+      void navigate({ pathname, search: cleanSearch ?? "", hash }, { replace: true, state });
+      return;
+    }
+    clearDepartedMeetingInvite(pathname);
+    const focus = readFocusedClub();
+    if (focus && !isFocusedClubPath(pathname, focus)) clearFocusedClub();
+  }, [pathname, search, hash, state, needsInviteCleanup, navigate]);
 
+  // An in-app router navigation can enter these routes without reloading the document.
+  if (needsInviteCleanup) return null;
   if (isEmbeddedRoutePath(location.pathname)) {
     return (
       <Suspense fallback={<LoadingSpinner />}>

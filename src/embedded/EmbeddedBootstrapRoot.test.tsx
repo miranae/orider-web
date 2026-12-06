@@ -465,6 +465,7 @@ describe("EmbeddedBootstrapRoot session gate", () => {
           "surface-selection-request-id-v1",
           "run-start-scheduled-v1",
           "host.courseRide.v1",
+          "host.meetingRide.v1",
           "club-detail-embed-v1",
           "course-detail-embed-v1",
           "segment-detail-embed-v1",

@@ -1,6 +1,7 @@
+import { clearFocusedClub, readFocusedClub } from "../../features/group/focusedClub";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { mockCallableInvocations, mockSignInWithPopup, setCallableResult, setCallableImplementation, simulateLogin } from "../../__tests__/mocks/firebase";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import GroupInvitePage from "./GroupInvitePage";
@@ -17,6 +18,8 @@ function renderInvite(route = "/ko/group/join/abcd1234", authenticated = true, i
     { route, authenticated, user: { isAnonymous } },
   );
 }
+
+afterEach(clearFocusedClub);
 
 describe("GroupInvitePage", () => {
   it.each([true, false])("shows a usable fallback for a blank normalized code (signed in: %s)", async authenticated => {
@@ -35,6 +38,7 @@ describe("GroupInvitePage", () => {
     act(() => simulateLogin({ uid: "real-user", isAnonymous: false }));
     expect(await screen.findByText("group destination")).toBeInTheDocument();
     expect(mockCallableInvocations).toContainEqual({ name: "joinGroupByCode", data: { inviteCode: "ORIGINAL" } });
+    expect(readFocusedClub()).toEqual({ groupId: "group-1", at: expect.any(Number) });
   });
 
   it("keeps a failed invitation and retries the same code only on request", async () => {
