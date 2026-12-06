@@ -49,9 +49,7 @@ it("keeps the streak explanation in the standard information tooltip", async () 
   const trigger = screen.getByRole("button", { name: "나의 연속 운동" });
   expect(trigger).toHaveTextContent("나의 연속 운동");
   expect(trigger.querySelector("svg")).toBeNull();
-  // 제목은 청록(링크색) 대신 주변 글자색 + 점선 밑줄로 — 청록은 누르면 이동하는 링크에만 쓴다.
-  expect(trigger.style.color).toBe("inherit");
-  expect(trigger.style.textDecoration).toContain("dotted");
+  expect(trigger.style.textDecoration).not.toContain("underline");
   await userEvent.hover(trigger);
   trigger.focus();
   expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();

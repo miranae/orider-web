@@ -194,8 +194,7 @@ function secToMmss(s: number): string {
 // ── 컴포넌트 ──
 
 export default function DashboardPage() {
-  // 홈의 용어 설명은 주변 글자색 + 점선 밑줄로 — 청록은 링크에만 쓴다.
-  return <GlossaryProvider triggerTone="inherit"><DashboardContent /></GlossaryProvider>;
+  return <GlossaryProvider><DashboardContent /></GlossaryProvider>;
 }
 
 function DashboardContent() {
@@ -563,8 +562,8 @@ function DashboardContent() {
                       return <div key={key}>
                         <Text as="dt" variant="caption">{t(`sidebar.weeklyTss.${key}`)}</Text>
                         <dd>
-                          <div><Text variant="caption" tone="tertiary"><InfoTip title={t("sidebar.weeklyTss.distanceHelpTitle")} content={t("sidebar.weeklyTss.distanceHelp")} label={t("sidebar.weeklyTss.distanceRow")} termId="weekly-distance-summary" tone="inherit">{t("sidebar.weeklyTss.distanceRow")}</InfoTip></Text><Text variant="dataSmall" mono>{distance ?? "—"}</Text></div>
-                          <div><Text variant="caption" tone="tertiary"><InfoTip title={t("sidebar.weeklyTss.summaryHelpTitle")} content={t("sidebar.weeklyTss.summaryHelp", { count: knownTssWeeks.length })} label={t("sidebar.weeklyTss.loadRow")} termId="weekly-load-summary" tone="inherit">{t("sidebar.weeklyTss.loadRow")}</InfoTip></Text><Text variant="bodySmall" mono tone="tertiary">{load}</Text></div>
+                          <div><Text variant="caption" tone="tertiary"><InfoTip title={t("sidebar.weeklyTss.distanceHelpTitle")} content={t("sidebar.weeklyTss.distanceHelp")} label={t("sidebar.weeklyTss.distanceRow")} termId="weekly-distance-summary">{t("sidebar.weeklyTss.distanceRow")}</InfoTip></Text><Text variant="dataSmall" mono>{distance ?? "—"}</Text></div>
+                          <div><Text variant="caption" tone="tertiary"><InfoTip title={t("sidebar.weeklyTss.summaryHelpTitle")} content={t("sidebar.weeklyTss.summaryHelp", { count: knownTssWeeks.length })} label={t("sidebar.weeklyTss.loadRow")} termId="weekly-load-summary">{t("sidebar.weeklyTss.loadRow")}</InfoTip></Text><Text variant="bodySmall" mono tone="tertiary">{load}</Text></div>
                         </dd>
                       </div>;
                     })}
