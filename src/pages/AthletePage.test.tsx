@@ -12,6 +12,7 @@ import AthletePage from "./AthletePage";
 import { RetainedSurfaceActivity } from "../embedded/RetainedSurfaceActivity";
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
 import { loadActivityDiscovery } from "../services/activityDiscovery";
+import { resetPublicAthleteReadsForTests } from "../services/publicAthleteReadCache";
 import { clearDocData, setDocData, setCollectionDocs, mockCollectionData, simulateLogin, setCallableResult as setResult, setCallableImplementation as setImplementation, mockCallableInvocations } from "../__tests__/mocks/firebase";
 import { createMockProfile, createMockActivity, createMockSummary } from "../__tests__/fixtures/mockData";
 
@@ -52,6 +53,7 @@ const totalsFixture = (patch = {}) => ({ schemaVersion: 1, ownerUid: "athlete-1"
 const defaultDiscovery = vi.mocked(loadActivityDiscovery).getMockImplementation()!;
 let activityQueries: ReturnType<typeof installActivityQueryFake>;
 beforeEach(() => {
+  resetPublicAthleteReadsForTests();
   vi.mocked(loadActivityDiscovery).mockImplementation(defaultDiscovery);
   activityQueries = installActivityQueryFake();
   setCallableResult("getPublicSegmentMetadata", { data: { items: [], cursor: null, hasMore: false } });
@@ -76,7 +78,7 @@ it("keeps the next public activity page available after an empty first page", as
   } finally { vi.mocked(loadActivityDiscovery).mockImplementation(original); }
 });
 
-it("공개 프로필 복귀 시 재확인에 실패하면 이전 공개 활동을 다시 표시하지 않는다", async () => {
+it("공개 프로필의 이전 승인이 만료되고 재확인에 실패하면 이전 활동을 다시 표시하지 않는다", async () => {
   setDocData("users_public/athlete-1", { ...createMockProfile(), nickname: "Public profile", profilePublic: true });
   setCollectionDocs("activities", Array.from({ length: 25 }, (_, index) => ({ id: `kept-${index}`, ...createMockActivity({ deletedAt: null,
     id: `kept-${index}`, userId: "athlete-1", description: `Kept ride ${index}`, startTime: Date.UTC(2026, 8, 1) - index * 86_400_000, endTime: Date.UTC(2026, 8, 1, 1) - index * 86_400_000,
@@ -88,12 +90,15 @@ it("공개 프로필 복귀 시 재확인에 실패하면 이전 공개 활동�
   expect(await screen.findByRole("link", { name: "Kept ride 24" })).toBeInTheDocument();
   const reads = firstPageReads();
   view.rerender(surface(false));
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 31_000);
   vi.mocked(loadActivityDiscovery).mockRejectedValue(new Error("offline"));
-  view.rerender(surface(true));
-  expect(screen.queryByRole("link", { name: "Kept ride 24" })).not.toBeInTheDocument();
-  expect(await screen.findByText(/활동 목록을 불러오지 못했습니다/)).toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: "Kept ride 0" })).not.toBeInTheDocument();
-  expect(firstPageReads()).toBe(reads + 1);
+  try {
+    view.rerender(surface(true));
+    expect(screen.queryByRole("link", { name: "Kept ride 24" })).not.toBeInTheDocument();
+    expect(await screen.findByText(/활동 목록을 불러오지 못했습니다/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Kept ride 0" })).not.toBeInTheDocument();
+    expect(firstPageReads()).toBe(reads + 1);
+  } finally { clock.mockRestore(); }
 });
 
 const retained = (foreground: boolean, ui = <AthletePage />) => <RetainedSurfaceActivity foreground={foreground}>{ui}</RetainedSurfaceActivity>;
@@ -920,6 +925,25 @@ it("uses the injected app for the athlete's initial and continued segment pages"
   expect(mockCallableInvocations.filter(call => call.name === "getPublicSegmentMetadata").at(-1)?.data).toMatchObject({ cursor: "segment-next" });
 });
 
+it("reuses a public profile's creator metadata on reopen and reads again after its access signal changes", async () => {
+  const services = { auth: { currentUser: null }, firestore: {}, functions: {},
+    ensureAppCheckReady: vi.fn().mockResolvedValue(undefined), getAppCheckToken: vi.fn().mockResolvedValue(null) } as unknown as FirebaseServices;
+  const profile = { nickname: "Segment creator", profilePublic: true, athleteTotalsSignal: "before" };
+  setDocData("users_public/athlete-1", profile);
+  let calls = 0;
+  setCallableImplementation("getPublicSegmentMetadata", () => ({ data: { items: [{ id: "segment", name: `Creator segment ${++calls}` }], cursor: null, hasMore: false } }));
+  const view = () => renderWithProviders(<FirebaseServicesProvider services={services}><AthletePage /></FirebaseServicesProvider>);
+  const first = view();
+  await screen.findByRole("link", { name: /Creator segment 1/ });
+  first.unmount();
+  view();
+  await screen.findByRole("link", { name: /Creator segment 1/ });
+  expect(calls).toBe(1);
+  act(() => setDocData("users_public/athlete-1", { ...profile, athleteTotalsSignal: "after" }));
+  await screen.findByRole("link", { name: /Creator segment 2/ });
+  expect(calls).toBe(2);
+});
+
 it("ignores an old segment continuation when the embedded app is replaced for the same athlete", async () => {
   const services = () => ({ auth: { currentUser: null }, firestore: {}, functions: {}, ensureAppCheckReady: vi.fn().mockResolvedValue(undefined), getAppCheckToken: vi.fn().mockResolvedValue(null) }) as unknown as FirebaseServices;
   const first = services(), next = services();
@@ -970,10 +994,14 @@ it("re-sends only the failed media request when its failure text is pressed", as
     if (input.kind === "highlights" && ++highlights === 1) throw new Error("offline");
     return { data: { items: [], scope: "recent", complete: true, nextCursor: null } };
   });
-  renderWithProviders(<AthletePage />, { authenticated: true, user: { uid: "athlete-1" } });
-  fireEvent.click(await screen.findByRole("button", { name: "미디어 기록을 불러오지 못했습니다." }));
-  await waitFor(() => expect(highlights).toBe(2));
-  await waitFor(() => expect(screen.queryByText("미디어 기록을 불러오지 못했습니다.")).not.toBeInTheDocument());
+  await act(async () => {
+    renderWithProviders(<AthletePage />, { authenticated: true, user: { uid: "athlete-1" } });
+  });
+  const section = screen.getByRole("heading", { name: "주요 성과" }).closest("section")!;
+  const retry = within(section).getByRole("button", { name: "미디어 기록을 불러오지 못했습니다." });
+  await act(async () => { fireEvent.click(retry); });
+  expect(highlights).toBe(2);
+  expect(screen.queryByText("미디어 기록을 불러오지 못했습니다.")).not.toBeInTheDocument();
   expect(mockCallableInvocations.filter(call => call.name === "getAthleteProfilePreview" && (call.data as { kind?: string })?.kind === "photos")).toHaveLength(1);
 });
 it("sends the owner's empty activity text to the import window", async () => {
@@ -1018,7 +1046,7 @@ it.each(["pending", "failed"])("does not replace public %s totals with activity-
   expect(within(totals).getAllByText("—")).toHaveLength(4);
 });
 
-it("re-reads whole totals from a profile change signal and when returning to the tab", async () => {
+it("re-reads whole totals from a profile change signal or explicit refresh without repeating the read on focus", async () => {
   setDocData("users_public/athlete-1", { nickname: "Signal rider", profilePublic: true, athleteTotalsSignal: "one" });
   renderWithProviders(<AthletePage />);
   const totals = await screen.findByRole("region", { name: "활동 누적 기록" });
@@ -1027,8 +1055,39 @@ it("re-reads whole totals from a profile change signal and when returning to the
   act(() => setDocData("users_public/athlete-1", { nickname: "Signal rider", profilePublic: true, athleteTotalsSignal: "two" }));
   await waitFor(() => expect(within(totals).getByText("7회")).toBeInTheDocument());
   setCallableResult("getPublicAthleteTotals", { data: totalsFixture({ count: 9 }) });
+  const calls = mockCallableInvocations.filter(call => call.name === "getPublicAthleteTotals").length;
   fireEvent(window, new Event("focus"));
+  fireEvent(document, new Event("visibilitychange"));
+  expect(mockCallableInvocations.filter(call => call.name === "getPublicAthleteTotals")).toHaveLength(calls);
+  expect(within(totals).getByText("7회")).toBeInTheDocument();
+  fireEvent.click(within(totals).getByRole("button", { name: "누적 기록 다시 불러오기" }));
   await waitFor(() => expect(within(totals).getByText("9회")).toBeInTheDocument());
+});
+it.each(["route reopen", "embedded reconnect"] as const)("reuses the authorized profile reads on %s", async method => {
+  vi.mocked(loadActivityDiscovery).mockClear();
+  const profile = { nickname: "Retained rider", profilePublic: true, athleteTotalsSignal: "one" };
+  setDocData("users_public/athlete-1", profile);
+  const discoveryCalls = () => vi.mocked(loadActivityDiscovery).mock.calls.filter(([, request]) => request.targetUid === "athlete-1");
+  const totalsCalls = () => mockCallableInvocations.filter(call => call.name === "getPublicAthleteTotals");
+  const first = renderWithProviders(method === "embedded reconnect" ? retained(true) : <AthletePage />);
+  await screen.findByText("5회");
+  await waitFor(() => expect(discoveryCalls()).toHaveLength(3));
+  expect(totalsCalls()).toHaveLength(1);
+  if (method === "embedded reconnect") {
+    first.rerender(retained(false));
+    first.rerender(retained(true));
+  } else {
+    first.unmount();
+    renderWithProviders(<AthletePage />);
+  }
+  await screen.findByText("5회");
+  expect(discoveryCalls()).toHaveLength(3);
+  expect(totalsCalls()).toHaveLength(1);
+  setCallableResult("getPublicAthleteTotals", { data: totalsFixture({ count: 9 }) });
+  act(() => setDocData("users_public/athlete-1", { ...profile, athleteTotalsSignal: "two" }));
+  await screen.findByText("9회");
+  await waitFor(() => expect(discoveryCalls()).toHaveLength(6));
+  expect(totalsCalls()).toHaveLength(2);
 });
 it("records a real public request failure after unmount without updating abandoned state", async () => {
   const failure = new Error("offline"); let reject!: (error: Error) => void;
@@ -1522,7 +1581,17 @@ it.each([
   } finally { vi.mocked(loadActivityDiscovery).mockImplementation(original); }
 });
 
-it.each(["allowed", "allowed-after-expiry", "denied", "late-transport-error"] as const)("checks buffered photo permissions again before revealing (%s)", async outcome => {
+it("reveals buffered photos without another discovery request while authorization is valid", async () => {
+  await seedBufferedPublicPhotos();
+  const view = renderWithProviders(<AthletePage />);
+  const more = await screen.findByRole("button", { name: "사진 6개 더 보기" });
+  const reads = vi.mocked(loadActivityDiscovery).mock.calls.filter(([, request]) => request.order === "id_asc").length;
+  fireEvent.click(more);
+  expect(view.container.querySelectorAll(".athlete-photo-strip .athlete-photo-trigger")).toHaveLength(8);
+  expect(vi.mocked(loadActivityDiscovery).mock.calls.filter(([, request]) => request.order === "id_asc")).toHaveLength(reads);
+});
+
+it.each(["allowed-after-expiry", "denied", "late-transport-error"] as const)("checks expired buffered photo permissions before revealing (%s)", async outcome => {
   await seedBufferedPublicPhotos();
   const original = vi.mocked(loadActivityDiscovery).getMockImplementation()!;
   let verifyPhotos = false;
@@ -1531,7 +1600,7 @@ it.each(["allowed", "allowed-after-expiry", "denied", "late-transport-error"] as
   const checked = vi.fn();
   const logger = vi.spyOn(errorLogger, "logClientError").mockImplementation(() => undefined);
   const clock = vi.spyOn(Date, "now");
-  const allowed = outcome === "allowed" || outcome === "allowed-after-expiry";
+  const allowed = outcome === "allowed-after-expiry";
   vi.mocked(loadActivityDiscovery).mockImplementation(async (services, request, signal) => {
     if (verifyPhotos && request.order === "id_asc") {
       checked(request);
@@ -1552,10 +1621,7 @@ it.each(["allowed", "allowed-after-expiry", "denied", "late-transport-error"] as
     const view = renderWithProviders(<AthletePage />);
     const photoCount = () => view.container.querySelectorAll(".athlete-photo-strip .athlete-photo-trigger").length;
     await screen.findByRole("button", { name: "사진 6개 더 보기" });
-    if (outcome === "allowed-after-expiry") {
-      clock.mockReturnValue(Date.now() + 31_000);
-      fireEvent.click(screen.getByRole("tab", { name: "활동 사진", exact: true }));
-    }
+    clock.mockReturnValue(Date.now() + 31_000);
     const showBuffered = screen.getByRole("button", { name: "사진 6개 더 보기" });
     verifyPhotos = true;
     fireEvent.click(showBuffered);
@@ -1582,6 +1648,7 @@ it("records every failed source page when the next photo batch spans multiple pa
   const rows = await bufferedPublicPhotoRows([2, 5, 4, 3, 1]);
   const original = vi.mocked(loadActivityDiscovery).getMockImplementation()!;
   const logger = vi.spyOn(errorLogger, "logClientError").mockImplementation(() => undefined);
+  const clock = vi.spyOn(Date, "now");
   let verifyPhotos = false;
   vi.mocked(loadActivityDiscovery).mockImplementation(async (services, request, signal) => {
     if (request.order !== "id_asc") return original(services, request, signal);
@@ -1594,6 +1661,7 @@ it("records every failed source page when the next photo batch spans multiple pa
     const view = renderWithProviders(<AthletePage />);
     fireEvent.click(await screen.findByRole("button", { name: "이전 공개 기록 더 불러오기" }));
     const showBuffered = await screen.findByRole("button", { name: "사진 6개 더 보기" });
+    clock.mockReturnValue(Date.now() + 31_000);
     verifyPhotos = true;
     fireEvent.click(showBuffered);
     await screen.findByText("미디어 기록을 불러오지 못했습니다.");
@@ -1601,7 +1669,7 @@ it("records every failed source page when the next photo batch spans multiple pa
     expect(photoLogs.map(call => call[2])).toEqual([{ pageIndex: 0 }, { pageIndex: 1 }]);
     expect(photoLogs.map(call => call[5])).toEqual(["0", "1"]);
     expect(view.container.querySelectorAll(".athlete-photo-strip .athlete-photo-trigger")).toHaveLength(12);
-  } finally { vi.mocked(loadActivityDiscovery).mockImplementation(original); logger.mockRestore(); }
+  } finally { vi.mocked(loadActivityDiscovery).mockImplementation(original); logger.mockRestore(); clock.mockRestore(); }
 });
 
 it.each(["success", "failure"])("ignores an older public continuation's %s and busy completion after visibility restarts the first page", async outcome => {

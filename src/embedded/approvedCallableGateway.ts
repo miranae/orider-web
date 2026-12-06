@@ -2,7 +2,9 @@ import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { isFunctionsGatewayRuntime, type RuntimeConfig } from "../services/runtimeConfig";
 
 export type EmbeddedMutationRoute = "deleteBikeProfileAndLayout" | "saveBikeProfileLayout" | "backfillVirtualPower"
-  | "addFriendByCode" | "acceptFriendRequest" | "removeFriend" | "setActivitySubscription" | "setActivitySocialBlock";
+  | "addFriendByCode" | "acceptFriendRequest" | "removeFriend" | "setActivitySubscription" | "setActivitySocialBlock"
+  | "joinGroupByCode" | "joinGroupPublic"
+  | "setActivityKudos" | "postActivityComment" | "editActivityComment" | "deleteActivityComment" | "reportActivitySocialContent" | "setActivityCommentHidden";
 type ApprovedRoute = "getActivityDiscovery" | "getPublicAthleteTotals" | "getActivityPhotoData" | "getActivityPublicStreams" | "getPublicSegmentMetadata" | "logClientError" | EmbeddedMutationRoute;
 
 export function approvedCallableEndpoint(

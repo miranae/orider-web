@@ -1,4 +1,5 @@
 import { isPublicActivityAccessError, createPublicActivityClient } from "../../../services/publicActivityDetail";
+import { PublicActivitySubreadSuperseded, readPublicActivitySubread, type PublicActivityReceipt } from "../../../services/publicActivityDetailCache";
 import { activitySensorOrigin } from "./activitySensorOrigin";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
@@ -34,6 +35,7 @@ interface UseActivityStreamsLoaderArgs {
   enabled?: boolean;
   publicAccess?: boolean;
   accessRevision?: unknown;
+  accessReceipt?: PublicActivityReceipt | null;
   onAccessRevoked?: () => void;
 }
 
@@ -109,18 +111,20 @@ export function useActivityStreamsLoader({
   enabled = true,
   publicAccess = false,
   accessRevision,
+  accessReceipt,
   onAccessRevoked,
 }: UseActivityStreamsLoaderArgs) {
   const firebaseServices = useFirebaseServices();
   const { auth, firestore, functions, ensureAppCheckReady } = firebaseServices;
   const sdkUser = auth.currentUser;
+  const signedInAt = sdkUser?.metadata?.lastSignInTime;
   const services = useMemo(() => ({ auth, firestore, functions, ensureAppCheckReady }), [auth, firestore, functions, ensureAppCheckReady]);
   const [streams, setStreams] = useState<ActivityStreams | null>(null);
   const [showStreamSpinner, setShowStreamSpinner] = useState(false);
   const [streamsError, setStreamsError] = useState<string | null>(null);
   const [loadingStreams, setLoadingStreams] = useState(false);
 
-  const scope = useMemo(() => ({ activityId, userId, auth, firestore, sdkUser, publicAccess, accessRevision }), [activityId, userId, auth, firestore, sdkUser, publicAccess, accessRevision]);
+  const scope = useMemo(() => ({ activityId, userId, auth, firestore, sdkUser, signedInAt, publicAccess, accessRevision, accessReceipt }), [activityId, userId, auth, firestore, sdkUser, signedInAt, publicAccess, accessRevision, accessReceipt]);
   const [loadedScope, setLoadedScope] = useState(scope);
   const [requestedScope, setRequestedScope] = useState<typeof scope | null>(null);
   const requestStreams = useCallback(() => { setRequestedScope(scope); }, [scope]);
@@ -130,6 +134,7 @@ export function useActivityStreamsLoader({
     || !!activity?.activityPresentationV1);
   const [retryKey, setRetryKey] = useState(0);
   const retryStreams = useCallback(async () => { setRequestedScope(scope); setRetryKey(key => key + 1); }, [scope]);
+  const completedRetryIntent = useRef(retryKey);
 
   const lastLoad = useRef<unknown[]>([]);
   const retainedStreams = useRef(streams);
@@ -145,16 +150,25 @@ export function useActivityStreamsLoader({
     setStreamsError(null);
     setLoadingStreams(false);
     setShowStreamSpinner(false);
-    if (!shouldLoad || !activity || activity.id !== activityId || streamsSignInRequired) return;
+    if (!shouldLoad || !activity || activity.id !== activityId || streamsSignInRequired || (publicAccess && accessReceipt === null)) return;
+    const force = completedRetryIntent.current !== retryKey;
+    completedRetryIntent.current = retryKey;
 
     if (publicAccess) {
       setLoadingStreams(true);
       const timer = setTimeout(() => { if (active) setShowStreamSpinner(true); }, 500);
-      void createPublicActivityClient(firebaseServices).streams(activityId!).then(result => {
-        if (!active || auth.currentUser !== sdkUser) return;
+      const current = () => active && auth.currentUser === sdkUser && sdkUser?.metadata?.lastSignInTime === signedInAt
+        && firebaseServices.isSessionApproved?.(sdkUser) !== false;
+      void readPublicActivitySubread(firebaseServices, accessReceipt ?? undefined, "streams", async () => {
+        const result = await createPublicActivityClient(firebaseServices).streams(activityId!);
         if (result.activityId !== activityId || result.state !== "available" || !result.streams) throw Error("STREAMS_MISSING");
-        setStreams(result.streams);
-      }).catch(error => { logClientError("ActivityStreams.public", error, { retryKey }); if (active) { if (isPublicActivityAccessError(error)) onAccessRevoked?.(); setStreamsError(t("page.streamsMissing")); } })
+        return result.streams;
+      }, force).then(data => { if (current()) setStreams(data); }).catch(error => {
+        if (error instanceof PublicActivitySubreadSuperseded || !current()) return;
+        logClientError("ActivityStreams.public", error, { retryKey });
+        if (isPublicActivityAccessError(error)) onAccessRevoked?.();
+        setStreamsError(t("page.streamsMissing"));
+      })
         .finally(() => { clearTimeout(timer); if (active) { setLoadingStreams(false); setShowStreamSpinner(false); } });
       return () => { active = false; clearTimeout(timer); };
     }
@@ -218,7 +232,7 @@ export function useActivityStreamsLoader({
       setLoadingStreams(false);
     });
     return () => { active = false; clearTimeout(timer); };
-  }, [publicAccess ? null : activity, activityId, auth, firestore, getStreams, retryKey, scope, services, shouldLoad, streamsSignInRequired, t, userId, publicAccess, firebaseServices, sdkUser]);
+  }, [publicAccess ? null : activity, activityId, auth, firestore, getStreams, retryKey, scope, services, shouldLoad, streamsSignInRequired, t, userId, publicAccess, firebaseServices, sdkUser, signedInAt, accessReceipt]);
 
   return {
     streams: loadedScope === scope ? streams : null,

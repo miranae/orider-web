@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { startEmbeddedNavigationHistory } from "./embedded/navigationDepth";
 import { auth, ensureAppCheckReady, initFirebase } from "./services/firebase";
+import { stashMeetingInvite } from "./features/group/meetingInviteEntry";
 import { consumeAppHandoffCode, stashHandoffCode } from "./services/appHandoff";
 import { applyImpersonationTokenFromUrl, stashImpersonationToken } from "./services/impersonation";
 import { stashStageQaAppCheckGrant } from "./services/stageQaAppCheck";
@@ -28,6 +29,7 @@ import AppRoot from "./AppRoot";
 // track() 의 null-guard 가 흡수.
 // QA grant와 앱→웹 로그인 인계 코드는 모듈 본문 시작에서 URL 로부터 제거해 보관 —
 // 에러 리스너/Sentry/후속 리소스 로드가 코드 포함 URL 을 관측하는 창을 최소화(리뷰 MINOR).
+stashMeetingInvite();
 stashStageQaAppCheckGrant();
 stashHandoffCode();
 // 위임 로그인 토큰(fragment)도 같은 이유로 모듈 본문에서 즉시 제거해 보관한다 —

@@ -33,6 +33,7 @@ import { getRuntimeConfig } from "../services/runtimeConfig";
 import { logClientError } from "../services/errorLogger";
 import type { UserProfile } from "@shared/types";
 import { SignInDialog } from "../components/auth/SignInDialog";
+import { hasWebMeetingInvite } from "../features/group/meetingInviteEntry";
 import { signInCancelledError } from "../utils/signInCancelled";
 
 /**
@@ -187,7 +188,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const result = await signInWithPopup(auth, googleProvider);
       emitAuthEvent(result, "google");
     } catch (err: any) {
-      if (err.code === 'auth/popup-blocked') {
+      if (err.code === 'auth/popup-blocked' && !hasWebMeetingInvite(window.location.pathname)) {
         // redirect 흐름 — result 는 다음 page load 에서 getRedirectResult 가 회수.
         await signInWithRedirect(auth, googleProvider);
       } else {

@@ -131,6 +131,43 @@ it("does not reload the athlete activity list while it stays open", async () => 
   } finally { vi.useRealTimers(); }
 });
 
+it("keeps a recent athlete page on tab return and requires explicit refresh after expiry", async () => {
+  const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  const show = (value: boolean) => {
+    hidden.mockReturnValue(value);
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+  };
+  try {
+    render(<PublicActivityBrowser {...props} />);
+    fireEvent.click(screen.getByRole("link", { name: "author" }));
+    await screen.findByText("Public Rider");
+    show(true);
+    expect(screen.queryByText("Public Rider")).not.toBeInTheDocument();
+    show(false);
+    expect(screen.getByText("Public Rider")).toBeInTheDocument();
+    expect(mocks.load).toHaveBeenCalledTimes(1);
+    show(true);
+    now.mockReturnValue(1_030_000);
+    show(false);
+    expect(screen.queryByText("Public Rider")).not.toBeInTheDocument();
+    expect(mocks.load).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "새로고침" }));
+    await screen.findByText("Public Rider");
+    expect(mocks.load).toHaveBeenCalledTimes(2);
+  } finally { hidden.mockRestore(); now.mockRestore(); }
+});
+
+it("reuses an authorized athlete page when the same embedded surface reconnects", async () => {
+  const view = render(<Activity mode="visible"><PublicActivityBrowser {...props} /></Activity>);
+  fireEvent.click(screen.getByRole("link", { name: "author" }));
+  await screen.findByText("Public Rider");
+  view.rerender(<Activity mode="hidden"><PublicActivityBrowser {...props} /></Activity>);
+  view.rerender(<Activity mode="visible"><PublicActivityBrowser {...props} /></Activity>);
+  expect(screen.getByText("Public Rider")).toBeVisible();
+  expect(mocks.load).toHaveBeenCalledTimes(1);
+});
+
 // 실패 문구 자체를 누르면 다시 읽는다 — 「다시 시도」 버튼을 새로 두지 않는다.
 it("re-reads the embedded profile when its failure text is pressed and logs the failure", async () => {
   const errorLogger = await import("../../services/errorLogger");

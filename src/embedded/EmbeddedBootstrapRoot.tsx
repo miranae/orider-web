@@ -11,6 +11,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { DialogProvider } from "../contexts/DialogContext";
 import { ToastProvider, useToast } from "../contexts/ToastContext";
 import { EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "./EmbeddedNavigationContext";
+import { MEETING_RIDE_CAPABILITY } from "./meetingRideBridge";
 import { COURSE_RIDE_CAPABILITY } from "./courseRideBridge";
 import { EmbeddedCoachNavigation } from "./EmbeddedCoachNavigation";
 import { embeddedCoachPage } from "./coachNavigation";
@@ -118,6 +119,7 @@ type HostTheme = {
 };
 
 interface AcceptedSession {
+  requestId?: string;
   theme: HostTheme;
   locale: "ko" | "en";
   safeInsets: { top: number; bottom: number };
@@ -621,6 +623,7 @@ function AuthorizedSurface({
                 <ActivityAnalysisSurface
                   activityId={activityId}
                   retryKey={retryKey}
+                  section={embeddedParams.get("section")}
                   onReady={() => surfaceLoading.ready({ activityId })}
                   onError={hubError}
                 />
@@ -1053,6 +1056,7 @@ export default function EmbeddedBootstrapRoot({
           safeSend("surface.error", { code: "invalid_host_payload" }, message.requestId);
           return;
         }
+        accepted.requestId = message.requestId;
         if (guestAuthorized.current && currentUid === null) {
           if (rootRef.current) applyHostContract(rootRef.current, accepted, liveDarkRef.current);
           acceptedUid.current = null;
@@ -1401,6 +1405,7 @@ export default function EmbeddedBootstrapRoot({
           SURFACE_SELECTION_REQUEST_ID_CAPABILITY,
           RUN_START_SCHEDULED_CAPABILITY,
           COURSE_RIDE_CAPABILITY,
+          MEETING_RIDE_CAPABILITY,
           CLUB_DETAIL_EMBED_CAPABILITY,
           COURSE_DETAIL_EMBED_CAPABILITY,
           SEGMENT_DETAIL_EMBED_CAPABILITY,

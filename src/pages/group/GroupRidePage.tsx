@@ -1,6 +1,8 @@
 import FirebaseSessionBoundary from "../../contexts/FirebaseSessionBoundary";
 import { usePublicActivityMaps } from "../../hooks/usePublicActivityMaps";
+import type { PublicActivityMap } from "../../services/publicActivityMaps";
 import { useGroupRideActivities } from "../../hooks/useGroupRideActivities";
+import { useGroupRideReadResources } from "./useGroupRideReadResources";
 import { X, LocateFixed, RefreshCw } from "lucide-react";
 import { groupRideMapRange } from "./groupRideMapRange";
 import SportIcon from "../../components/common/SportIcon";
@@ -10,15 +12,7 @@ import { useTranslation } from "react-i18next";
 import { localeTag } from "../../utils/localeDate";
 import { getDiscipline } from "../../utils/disciplineFilter";
 import { LocalizedLink as Link } from "../../components/LocalizedLink";
-import {
-  doc, getDoc,
-} from "firebase/firestore";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
-import { debugLog, logClientError } from "../../services/errorLogger";
-import { getPublicUserProfiles } from "../../services/publicProfiles";
-import { getActivityStreamsWithAuth } from "../../services/personalDataApi";
-import { isPermissionDeniedError } from "../../utils/firebaseErrors";
-import { httpsCallable } from "firebase/functions";
 import { useAuth } from "../../contexts/AuthContext";
 import type { Activity, ActivityStreams } from "@shared/types";
 import { useGroup } from "../../hooks/useGroup";
@@ -53,8 +47,21 @@ export default function GroupRidePage() {
   return <FirebaseSessionBoundary><GroupRideContent /></FirebaseSessionBoundary>;
 }
 
+const EMPTY_PUBLIC_MAPS = new globalThis.Map<string, PublicActivityMap | null>();
+
+function GroupRidePublicMapObserver({ activityId, onMapChange }: {
+  activityId: string; onMapChange: (id: string, map: PublicActivityMap | null | undefined) => void;
+}) {
+  const { maps } = usePublicActivityMaps([activityId]);
+  const map = maps[activityId];
+  useEffect(() => { onMapChange(activityId, map); }, [activityId, map, onMapChange]);
+  useEffect(() => () => onMapChange(activityId, undefined), [activityId, onMapChange]);
+  return null;
+}
+
 function GroupRideContent() {
-  const { auth, ensureAppCheckReady, firestore, functions } = useFirebaseServices();
+  const services = useFirebaseServices();
+  const { auth } = services;
   const mapboxToken = getMapboxToken();
   const [webglSupported] = useState(supportsWebGL);
   const [mapFailed, setMapFailed] = useState(false);
@@ -66,7 +73,7 @@ function GroupRideContent() {
   const darkMapCasing = variant === theme.scheme.dark;
   const riderColors = getComparisonSeriesColors(darkMapCasing ? "dark" : "light");
   const { context: loadedActivityContext, activities: loadedActivities, loading, loadingMore, error: loadError, hasMore, limited, loadMore, refresh } = useGroupRideActivities(rideId, user);
-  const [riderNames, setRiderNames] = useState<globalThis.Map<string, string>>(new globalThis.Map());
+  const { streams, riderNames, pendingStreams, streamErrors, retryStreams } = useGroupRideReadResources(loadedActivities, loadedActivityContext, services);
   const activities = useMemo(() => loadedActivities.map((activity, index) => ({
     ...activity,
     nickname: activity.nickname?.trim() || riderNames.get(activity.userId)?.trim() || t("rides.riderFallback", { number: index + 1 }),
@@ -95,13 +102,23 @@ function GroupRideContent() {
   const mapRef = useRef<MapRef>(null);
   const mapFrameRef = useRef<HTMLDivElement>(null);
   const mapId = useId();
-  const [streams, setStreams] = useState<Record<string, ActivityStreams>>({});
-  const [streamErrors, setStreamErrors] = useState<Set<string>>(new Set());
-  const [pendingStreams, setPendingStreams] = useState<Set<string>>(new Set());
-  const [streamRetry, setStreamRetry] = useState(0);
   const [hiddenRiders, setHiddenRiders] = useState<{ context: typeof loadedActivityContext; ids: Set<string> } | null>(null);
   const visibleRiders = useMemo(() => new Set(loadedActivities.filter(activity => hiddenRiders?.context !== loadedActivityContext || !hiddenRiders.ids.has(activity.id)).map(activity => activity.id)), [loadedActivities, loadedActivityContext, hiddenRiders]);
-const { maps: currentPublicMaps } = usePublicActivityMaps(activities.filter(activity => activity.userId !== user?.uid && visibleRiders.has(activity.id)).map(activity => activity.id));
+  const sdkUser = auth.currentUser;
+  const signedInAt = sdkUser?.metadata?.lastSignInTime;
+  const mapScope = useMemo(() => ({ services, rideId, user, sdkUser, signedInAt }), [services, rideId, user, sdkUser, signedInAt]);
+  const [publicMaps, setPublicMaps] = useState<{ scope: typeof mapScope; maps: ReadonlyMap<string, PublicActivityMap | null> }>();
+  const currentPublicMaps = publicMaps?.scope === mapScope && services.isSessionApproved?.(sdkUser) !== false ? publicMaps.maps : EMPTY_PUBLIC_MAPS;
+  const setPublicMap = useCallback((id: string, map: PublicActivityMap | null | undefined) => {
+    setPublicMaps(previous => {
+      const maps = previous?.scope === mapScope ? previous.maps : EMPTY_PUBLIC_MAPS;
+      if (maps.get(id) === map) return previous;
+      const next = new globalThis.Map(maps);
+      if (map === undefined) next.delete(id);
+      else next.set(id, map);
+      return { scope: mapScope, maps: next };
+    });
+  }, [mapScope]);
   const [chartAxis, setChartAxis] = useState<"distance" | "time">("distance");
   const [selectedViewport, setSelectedViewport] = useState<{ axis: "distance" | "time"; start: number; end: number } | null>(null);
   const [fullViewport, setFullViewport] = useState<{ axis: "distance" | "time"; start: number; end: number } | null>(null);
@@ -116,94 +133,12 @@ const { maps: currentPublicMaps } = usePublicActivityMaps(activities.filter(acti
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [inspectionIndex, setInspectionIndex] = useState<number | null>(null);
   const inspectionChartRef = useRef<HTMLDivElement>(null);
-  const requestedStreams = useRef(new Set<string>());
   const runningPowerOnly = activities.length > 0 && activities.every(activity => getDiscipline(activity.type) === "run");
   const mixedPowerSports = activities.some(activity => getDiscipline(activity.type) === "run") && !runningPowerOnly;
 
   useEffect(() => {
-    requestedStreams.current.clear();
-    setStreams({}); setStreamErrors(new Set()); setPendingStreams(new Set());
     setSelectedViewport(null); setFullViewport(null);
   }, [rideId, user, loadedActivityContext]);
-  // 공개 이름 보강은 요약/스트림 로드와 분리해 프로필 장애가 기록을 가리지 않게 한다.
-  useEffect(() => {
-    let cancelled = false;
-    setRiderNames(new globalThis.Map());
-    const missingIds = [...new Set(loadedActivities.filter(activity => !activity.nickname?.trim()).map(activity => activity.userId))];
-    if (missingIds.length > 0) void getPublicUserProfiles(missingIds, firestore).then(profiles => {
-      if (!cancelled) setRiderNames(new globalThis.Map([...profiles].map(([id, profile]) => [id, profile.nickname])));
-    }).catch(error => {
-      if (!cancelled) logClientError("GroupRidePage.publicProfiles", error, { count: missingIds.length });
-    });
-    return () => { cancelled = true; };
-  }, [loadedActivities]);
-
-  // 스트림은 같은 조회 컨텍스트의 활동만 사용한다. 로그인 전 기록을 새 계정으로 요청하지 않는다.
-  useEffect(() => {
-    let cancelled = false;
-    const requestOwner = auth.currentUser;
-    const started = new Set<string>();
-    const isCurrent = () => !cancelled && auth.currentUser === requestOwner;
-    loadedActivities.forEach(async (a) => {
-      if (requestedStreams.current.has(a.id)) return;
-      requestedStreams.current.add(a.id);
-      started.add(a.id);
-      started.add(a.id);
-      if (a.source !== "orider" && a.source !== "strava") return;
-      setPendingStreams(previous => new Set(previous).add(a.id));
-      try {
-        if (a.source === "strava" && a.stravaActivityId) {
-          await ensureAppCheckReady();
-          if (!isCurrent()) return;
-          const getStreamsFn = httpsCallable(functions, "stravaGetActivityStreams");
-          const result = await getStreamsFn({ stravaActivityId: a.stravaActivityId });
-          if (isCurrent() && result.data) {
-            setStreams((prev) => ({ ...prev, [a.id]: result.data as unknown as ActivityStreams }));
-          }
-        } else if (a.source === "strava") {
-          const viaApi = await getActivityStreamsWithAuth(auth, a.id, { functions, ensureAppCheckReady });
-          if (isCurrent()) setStreams(prev => ({ ...prev, [a.id]: viaApi }));
-        } else if (a.source === "orider") {
-          // Orider 활동은 activity_streams/{activityId}에서 직접 읽는다. 직접 읽기가
-          // 거부되면 활동 공개 범위와 접근 권한을 검증하는 인증 스트림 API로 받는다.
-          let streamSnap;
-          try {
-            streamSnap = await getDoc(doc(firestore, "activity_streams", a.id));
-          } catch (readErr) {
-            if (!isPermissionDeniedError(readErr)) throw readErr;
-            debugLog("groupRide.streams.direct_read_denied_api_fallback", { activityId: a.id, rideId });
-            const viaApi = await getActivityStreamsWithAuth(auth, a.id, { functions, ensureAppCheckReady });
-            if (isCurrent()) setStreams((prev) => ({ ...prev, [a.id]: viaApi }));
-            return;
-          }
-          if (!isCurrent()) return;
-          if (!streamSnap.exists()) throw new Error("STREAMS_MISSING");
-          const data = streamSnap.data();
-          if (data.storage === "gcs" && typeof data.gcsPath === "string") {
-            const viaApi = await getActivityStreamsWithAuth(auth, a.id, { functions, ensureAppCheckReady });
-            if (isCurrent()) setStreams((prev) => ({ ...prev, [a.id]: viaApi }));
-          } else if (typeof data.json === "string") {
-            setStreams((prev) => ({ ...prev, [a.id]: JSON.parse(data.json) as ActivityStreams }));
-          } else if (["latlng", "altitude", "velocity_smooth", "heartrate", "watts", "cadence"].some(key => Array.isArray(data[key]))) {
-            setStreams((prev) => ({ ...prev, [a.id]: data as ActivityStreams }));
-          } else {
-            throw new Error("STREAMS_MISSING");
-          }
-        }
-      } catch (err) {
-        if (isCurrent()) {
-          setStreamErrors(previous => new Set(previous).add(a.id));
-          logClientError("GroupRidePage.loadStream", err, { activityId: a.id, rideId });
-        }
-      } finally {
-        started.delete(a.id);
-        if (isCurrent()) setPendingStreams(previous => {
-          const next = new Set(previous); next.delete(a.id); return next;
-        });
-      }
-    });
-    return () => { cancelled = true; started.forEach(id => requestedStreams.current.delete(id)); };
-  }, [loadedActivities, rideId, streamRetry, user, loadedActivityContext]);
 
   const toggleRider = (activityId: string) => {
     setHiddenRiders(previous => {
@@ -248,12 +183,13 @@ const { maps: currentPublicMaps } = usePublicActivityMaps(activities.filter(acti
       let positions: [number, number][] = [];
 
       const s = streams[a.id];
+      const preview = currentPublicMaps.get(a.id)?.mapPreview.encodedPolyline;
       if (a.userId === user?.uid && s?.latlng && s.latlng.length > 0) {
         positions = s.latlng;
       } else if (a.userId === user?.uid && a.thumbnailTrack) {
         positions = decodeTrack(a.thumbnailTrack) as [number, number][];
-      } else if (currentPublicMaps[a.id]?.mapPreview.encodedPolyline) {
-        positions = decodeTrack(currentPublicMaps[a.id]!.mapPreview.encodedPolyline!) as [number, number][];
+      } else if (preview) {
+        positions = decodeTrack(preview) as [number, number][];
       }
 
       if (positions.length === 0) return null;
@@ -550,6 +486,8 @@ const { maps: currentPublicMaps } = usePublicActivityMaps(activities.filter(acti
 
   return (
     <div className="club-surface club-ride-detail">
+      {activities.filter(activity => activity.userId !== user?.uid).map(activity =>
+        <GroupRidePublicMapObserver key={activity.id} activityId={activity.id} onMapChange={setPublicMap} />)}
       <Link to={`/club/${groupId}/rides`} className="text-[length:var(--ft-body-medium-size)] mb-4 inline-block" style={{ color: "var(--lime)" }}>{t("ridePage.back")}</Link>
       {group?.name && <p className="club-ride-context">{group.name}</p>}
       {/* 활동 새로 조회는 제목 아래 한 줄 버튼 대신 제목 옆 작은 아이콘으로 둔다. */}
@@ -576,11 +514,7 @@ const { maps: currentPublicMaps } = usePublicActivityMaps(activities.filter(acti
       {pendingStreams.size > 0 && <p role="status">{t("rides.streamLoading")}</p>}
       {streamErrors.size > 0 && <Card className="mb-4">
         <p role="alert">{t("rides.streamFailed")}</p>
-        <Button size="sm" variant="secondary" disabled={pendingStreams.size > 0} onClick={() => {
-          streamErrors.forEach(id => requestedStreams.current.delete(id));
-          setStreamErrors(new Set());
-          setStreamRetry(value => value + 1);
-        }}>{t("invite.retry")}</Button>
+        <Button size="sm" variant="secondary" disabled={pendingStreams.size > 0} onClick={retryStreams}>{t("invite.retry")}</Button>
       </Card>}
       <div className="club-ride-content">
           <section className="club-ride-selection" aria-labelledby="ride-selection-heading">

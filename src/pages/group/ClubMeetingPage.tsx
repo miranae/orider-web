@@ -1,4 +1,9 @@
-import { useEmbeddedBackTo, useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
+import ClubMeetingAccess from "./ClubMeetingAccess";
+import { useMeetingClubJoin } from "../../features/group/useMeetingClubJoin";
+import { MEETING_RIDE_CAPABILITY, meetingRidePath } from "../../embedded/meetingRideBridge";
+import { useEmbeddedContent } from "../../embedded/surfaceLoading";
+import { isPermissionDeniedError } from "../../utils/firebaseErrors";
+import { useEmbeddedBackTo, useEmbeddedHostCapabilities, useEmbeddedMode, useEmbeddedNavigation } from "../../embedded/EmbeddedNavigationContext";
 import MeetingInviteShare from "../../features/club-preparation/MeetingInviteShare";
 import MeetingDiscord from "../../features/club-preparation/MeetingDiscord";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -42,7 +47,13 @@ import { useClubMeetingsApi } from "../../features/club-preparation/useClubMeeti
 import "../../features/club-preparation/clubPreparation.css";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 
-export default function ClubMeetingPage({
+export default function ClubMeetingPage({ mode = "detail" }: { mode?: "new" | "detail" | "edit" }) {
+  const { groupId, meetingId } = useParams();
+  const { user } = useAuth();
+  return <ClubMeetingContent key={JSON.stringify([groupId, meetingId, user?.uid, user?.isAnonymous])} mode={mode} />;
+}
+
+function ClubMeetingContent({
   mode = "detail",
 }: {
   mode?: "new" | "detail" | "edit";
@@ -51,6 +62,7 @@ export default function ClubMeetingPage({
   const { groupId, meetingId } = useParams();
   const [search] = useSearchParams();
   const { user, loading: authLoading, signIn } = useAuth();
+  const uid = user && !user.isAnonymous ? user.uid : undefined;
   const { i18n } = useTranslation();
   const en = i18n.language.startsWith("en");
   const { t: clubText } = useTranslation("clubMeeting");
@@ -62,13 +74,13 @@ export default function ClubMeetingPage({
     loading: roleLoading,
     error: roleError,
     retry: retryRole,
-  } = useGroupMemberRole(groupId, user?.uid);
+  } = useGroupMemberRole(groupId, uid);
   const {
     group,
     loading: groupLoading,
     error: groupError,
     retry: retryGroup,
-  } = useGroup(groupId, `${user?.uid ?? ""}:${role ?? ""}`);
+  } = useGroup(uid ? groupId : undefined, `${uid ?? ""}:${role ?? ""}`);
   const sourceId = mode === "new" ? undefined : meetingId;
   const authoringScope = `${user?.uid ?? ""}/${groupId ?? ""}/${mode}/${sourceId ?? ""}`;
   const currentAuthoringScope = useRef(authoringScope);
@@ -83,12 +95,27 @@ export default function ClubMeetingPage({
   const [refreshing, setRefreshing] = useState(false);
   const snapshot = useClubMeeting(
     sourceId,
-    role ? user?.uid : undefined,
+    role ? uid : undefined,
     groupId,
   );
+  const access = mode === "detail" && !!groupId && !!meetingId;
+  const privateRead = isPermissionDeniedError(groupError);
+  const accessError = roleError || (groupError && (role || !privateRead) ? groupError : null);
+  const join = useMeetingClubJoin({
+    groupId, meetingId: access ? meetingId : undefined, uid, groupName: group?.name, retryRole,
+    isMember: !!role,
+    canAutoJoin: access && !!uid && !authLoading && !roleLoading && !groupLoading && !role && !accessError,
+  });
+  useEmbeddedContent("club_meeting", {
+    loading: authLoading || roleLoading || groupLoading || (!!role && !!sourceId && snapshot.loading),
+    error: accessError || (role && sourceId && !snapshot.data ? snapshot.error : null),
+  });
   if (authLoading || roleLoading || groupLoading)
     return <LoadingSkeleton kind="list" count={3} />;
-  if (!user)
+  if (access && (!uid || !role) && !accessError) {
+    return <ClubMeetingAccess groupId={groupId} uid={uid} join={join} />;
+  }
+  if (!user || !uid)
     return (
       <EmptyState
         title={clubText("clubMeetingPageCopy.sign_in_to_use_club_meetings")}
@@ -186,6 +213,7 @@ export default function ClubMeetingPage({
           data={data}
           uid={user.uid}
           en={en}
+          inviteManagerUid={canManageGroup(group, uid, role) ? uid : undefined}
           error={snapshot.error}
           reload={snapshot.reload}
           loadOlderNotices={snapshot.loadOlderNotices}
@@ -268,6 +296,7 @@ function ServerMeetingDetail({
   onEdit,
   onConfirmCourse,
   onPrepareCourse,
+  inviteManagerUid,
 }: {
   data: ClubMeetingSnapshot;
   uid: string;
@@ -278,9 +307,12 @@ function ServerMeetingDetail({
   onEdit: () => void;
   onConfirmCourse: () => void;
   onPrepareCourse: () => void;
+  inviteManagerUid?: string;
 }) {
   const { setClubMeetingRecruitment, cancelClubMeeting, clubMeetingAttendance, publishClubMeetingNotice, confirmClubMeetingNotice, saveClubMeetingTeams, finishClubMeeting } = useClubMeetingsApi();
   const { t: clubText } = useTranslation("clubMeeting");
+  const hostNavigate = useEmbeddedNavigation();
+  const hostCapabilities = useEmbeddedHostCapabilities();
   const meeting = data.meeting;
   const current = meeting.registrations.find((item) => item.memberId === uid);
   const [pending, setPending] = useState(false);
@@ -346,6 +378,8 @@ function ServerMeetingDetail({
   const completed = data.rideStatus === "FINISHED";
   const live = meeting.status !== "cancelled" && !completed;
   const busy = pending || !!error;
+  const canRide = !!hostNavigate && hostCapabilities.includes(MEETING_RIDE_CAPABILITY) &&
+    live && (data.rideStatus === "OPEN" || data.rideStatus === "LIVE") && current?.status === "joined";
   const joined = meeting.registrations.filter(
     (item) => item.status === "joined",
   );
@@ -430,9 +464,13 @@ function ServerMeetingDetail({
             {clubText("clubMeetingPageCopy.attending_waiting", { value1: joined.length, value2: meeting.capacity, value3: waiting.length })}
           </span>
         </div>
-        <MeetingInviteShare key={`${data.groupId}/${data.eventId}`} groupId={data.groupId} eventId={data.eventId} title={meeting.title} date={meeting.date} time={meeting.time} place={meeting.place} en={en} />
+        <MeetingInviteShare key={`${data.groupId}/${data.eventId}`} groupId={data.groupId} eventId={data.eventId} title={meeting.title} date={meeting.date} time={meeting.time} place={meeting.place} en={en} inviteManagerUid={inviteManagerUid} />
         <CourseSummary meeting={meeting} />
-        {live && meeting.venue !== "outdoor" && current?.status === "joined" && (meeting.courseTrack?.points.length ?? 0) >= 2 && (meeting.courseTrack?.segmentStarts?.length ?? 0) <= 1 && (
+        {canRide && <Button variant="primary" disabled={busy}
+          onClick={() => hostNavigate(meetingRidePath(data.groupId, data.eventId))}>
+          {clubText("meetingAccess.ride")}
+        </Button>}
+        {!canRide && live && meeting.venue !== "outdoor" && current?.status === "joined" && (meeting.courseTrack?.points.length ?? 0) >= 2 && (meeting.courseTrack?.segmentStarts?.length ?? 0) <= 1 && (
           <p>
             <InfoTip
               title={clubText("clubMeetingPageCopy.ride_together_indoors")}

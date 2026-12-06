@@ -1,7 +1,7 @@
 /**
  * CTL/ATL/TSB 지수이동평균(EMA) — 정본(single source of truth).
  *
- * 웹(web/src/utils/fitnessMetrics.ts 가 본 모듈을 재노출)과 서버
+ * 웹(orider-web src/utils/fitnessMetrics.ts 가 같은 shared 사본을 재노출)과 서버
  * (functions/src/training/fitness.ts 미러)가 동일 로직을 공유한다. functions 는
  * tsconfig include 제약으로 본 파일을 직접 import 할 수 없어 미러를 두며,
  * functions/src/training/fitness.test.ts 의 parity 테스트가 본 정본을 동적 import 해

@@ -1,6 +1,6 @@
 import type { User } from "firebase/auth";
 import type { FirebaseServices } from "../../contexts/FirebaseServicesContext";
-import { watchWorldReadiness } from "./worldReadiness";
+import { watchWorldReadiness, type WorldErrorReporter } from "./worldReadiness";
 import { throttleWorldReports } from "./worldReportThrottle";
 import { logClientError } from "../../services/errorLogger";
 import { getRuntimeConfig, isEmulatorRuntime } from "../../services/runtimeConfig";
@@ -27,51 +27,151 @@ export function activityMapWorldEndpoint(projectId: string | undefined, user: Us
 }
 
 /** denied: 월드는 붙었지만 이 리스너의 활동을 모두 거부했다 — 이미 받은 지도는 Firestore 로 권한을 다시 확인해야 한다. */
-type Listener = (ready: boolean, failed: boolean, denied?: boolean) => void;
+type Listener = (ready: boolean, failed: boolean, denied?: boolean, changed?: boolean, fullyAllowed?: boolean) => void;
 type Pool = ReturnType<typeof createPool>;
 const pools = new WeakMap<FirebaseServices, Map<User | null, Pool>>();
 
 export function subscribeActivityMapSignals(
-  services: FirebaseServices, user: User | null, endpoint: string, ids: string[], listener: Listener,
+  services: FirebaseServices, user: User | null, endpoint: string, ids: string[], listener: Listener, reportFullCoverage = false,
 ): () => void {
+  if (!ids.length) return () => {};
   const accounts = pools.get(services) ?? new Map<User | null, Pool>();
   pools.set(services, accounts);
   const pool = accounts.get(user) ?? createPool(services, user, endpoint, () => accounts.delete(user));
   accounts.set(user, pool);
-  return pool.subscribe(ids, listener);
+  return pool.subscribe(ids, listener, reportFullCoverage);
 }
 
+type BatchUpdate = {
+  ready: boolean;
+  failed: boolean;
+  blockedAll?: boolean;
+  deniedIds?: Set<string>;
+  changedIds?: string[];
+  changed?: boolean;
+};
+
+const MAX_BATCH_GROUPS = 12;
+
 function createPool(services: FirebaseServices, user: User | null, endpoint: string, onEmpty: () => void) {
-  const listeners = new Map<Listener, Set<string>>();
-  let subscribed: string[] = [];
+  const listeners = new Map<Listener, { ids: Set<string>; reportFullCoverage: boolean }>();
+  const batches = new Set<{
+    ids: string[];
+    connection: ReturnType<typeof createBatch>;
+    update: BatchUpdate;
+  }>();
+  const report = throttleWorldReports((source, error, context) => logClientError(source, error, context, services, user));
+  let available = false;
+  let scopeTimer: ReturnType<typeof setTimeout> | undefined;
+  let unwatch: (() => void) | undefined;
+
+  function admission(ids: Set<string>) {
+    let covered = 0;
+    for (const id of ids) {
+      const batch = Array.from(batches).find(item => item.ids.includes(id));
+      if (!batch?.update.ready && !batch?.update.blockedAll) return "pending";
+      if (!batch.update.blockedAll && !batch.update.deniedIds?.has(id)) covered++;
+    }
+    return covered === ids.size ? "allowed" : covered > 0 ? "partial" : "denied";
+  }
+
+  function notifyAdmission(listener: Listener, ids: Set<string>, reportFullCoverage: boolean, changed?: boolean) {
+    const access = admission(ids);
+    if (access === "pending") return;
+    const admitted = access !== "denied";
+    if (reportFullCoverage) listener(admitted, false, admitted ? undefined : true, changed, access === "allowed");
+    else if (changed) listener(admitted, false, admitted ? undefined : true, true);
+    else if (admitted) listener(true, false);
+    else listener(false, false, true);
+  }
+
+  function publish(source: string[], update: BatchUpdate) {
+    const affected = update.changedIds ?? source;
+    for (const [listener, { ids, reportFullCoverage }] of listeners) {
+      if (!affected.some(id => ids.has(id))) continue;
+      if (update.failed) {
+        // A 4003 can reject the token or any one activity in the batch. Only
+        // an activity-level denial frame identifies which cached data to discard.
+        listener(false, true);
+        continue;
+      }
+      notifyAdmission(listener, ids, reportFullCoverage, update.changed);
+    }
+  }
+
+  function scheduleScope() {
+    if (scopeTimer !== undefined) return;
+    scopeTimer = setTimeout(() => {
+      scopeTimer = undefined;
+      const desired = new Set([...listeners.values()].flatMap(({ ids }) => [...ids]));
+      for (const batch of batches) {
+        if (batch.ids.some(id => desired.has(id))) continue;
+        batch.connection.stop();
+        batches.delete(batch);
+      }
+      const subscribed = new Set([...batches].flatMap(batch => batch.ids));
+      if ([...desired].every(id => subscribed.has(id))) return;
+      // The protocol accepts one immutable subscription per socket. Add a batch for new
+      // IDs without interrupting existing signals, and only compact unusually large pools.
+      const compact = batches.size >= MAX_BATCH_GROUPS;
+      for (const batch of batches) {
+        if (!batch.update.blockedAll && !compact) continue;
+        if (compact && batch.update.ready) publish(batch.ids, { ready: false, failed: true });
+        batch.connection.stop();
+        batches.delete(batch);
+        batch.ids.forEach(id => subscribed.delete(id));
+      }
+      const ids = [...desired].filter(id => !subscribed.has(id)).sort();
+      const batch = {
+        ids,
+        update: { ready: false, failed: false } as BatchUpdate,
+        connection: createBatch(services, user, endpoint, ids, report, update => {
+          batch.update = update;
+          publish(ids, update);
+        }),
+      };
+      batches.add(batch);
+      if (available) batch.connection.setAvailable(true);
+    }, 25);
+  }
+
+  return {
+    subscribe(ids: string[], listener: Listener, reportFullCoverage: boolean) {
+      const targets = new Set(ids);
+      listeners.set(listener, { ids: targets, reportFullCoverage });
+      unwatch ??= watchWorldReadiness(endpoint, ready => {
+        available = ready;
+        for (const batch of batches) batch.connection.setAvailable(ready);
+      }, report);
+      notifyAdmission(listener, targets, reportFullCoverage);
+      scheduleScope();
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size) { scheduleScope(); return; }
+        clearTimeout(scopeTimer);
+        unwatch?.();
+        for (const batch of batches) batch.connection.stop();
+        onEmpty();
+      };
+    },
+  };
+}
+
+function createBatch(
+  services: FirebaseServices, user: User | null, endpoint: string, ids: string[],
+  report: WorldErrorReporter, notify: (update: BatchUpdate) => void,
+) {
   let sockets: WebSocket[] = [];
   let connected = false;
   let generation = 0;
   let backoff = 500;
   let baselineTimer: ReturnType<typeof setTimeout> | undefined;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
-  let scopeTimer: ReturnType<typeof setTimeout> | undefined;
   let available = false;
-  // 월드가 권한 확인에서 거부한 활동(g1-web#4249). 연결 단위 상태라 다시 붙을 때마다 비우고 서버의 첫 프레임으로 다시 받는다.
-  // 월드는 거부 활동도 구독에 남겨 신호마다 다시 확인하고, 허용되면 allowedActivityIds 로 알린다(g1-web#4262).
-  // 거부된 동안 그 활동은 Firestore 신호로만 받는다.
+  // World reports denied IDs on baseline and may later allow them without a reconnect.
   const denied = new Set<string>();
-  // 4003(권한 없음)으로 닫힌 배치의 활동. 같은 범위로 다시 붙어도 거부되므로 범위가 바뀔 때까지 월드 구독에서 빼고,
-  // 나머지 배치는 계속 다시 붙는다(#1938, #1961).
+  // A socket closed with 4003 is retried only when its subscription scope changes.
   const blocked = new Set<string>();
-  const report = throttleWorldReports((source, error, context) => logClientError(source, error, context, services, user));
-  let unwatch: (() => void) | undefined;
-
-  // 월드가 실제로 전달하는 활동이 하나도 없는 리스너(전부 거부·차단)에는 준비 상태를 알리지 않는다(#1961).
-  const covered = (ids: Iterable<string>) => [...ids].some(id => subscribed.includes(id) && !denied.has(id) && !blocked.has(id));
-  function notify(ready: boolean, failed: boolean, activityIds?: string[]) {
-    for (const [listener, ids] of listeners) {
-      if (!activityIds || activityIds.some(id => ids.has(id))) {
-        if (ready && !covered(ids)) listener(false, failed, true);
-        else listener(ready, failed);
-      }
-    }
-  }
   function disconnect() {
     generation++;
     connected = false;
@@ -82,13 +182,13 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
   }
   function retry() {
     disconnect();
-    notify(false, true);
-    if (available) reconnectTimer = setTimeout(() => void connect(), backoff);
+    notify({ ready: false, failed: true, blockedAll: blocked.size === ids.length });
+    if (available && blocked.size < ids.length) reconnectTimer = setTimeout(() => void connect(), backoff);
     backoff = Math.min(backoff * 2, 5000);
   }
   async function connect() {
-    const worldIds = subscribed.filter(id => !blocked.has(id));
-    if (!available || !worldIds.length || !listeners.size || services.auth.currentUser !== user) return;
+    const worldIds = ids.filter(id => !blocked.has(id));
+    if (!available || !worldIds.length || services.auth.currentUser !== user) return;
     const sequence = ++generation;
     try {
       const token = await user?.getIdToken();
@@ -150,10 +250,11 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
             clearTimeout(baselineTimer);
             backoff = 500;
             // 붙은 뒤의 프레임은 바뀐 활동(없으면 뷰어 신호라 전체)과 새로 거부·허용된 활동의 리스너에만 알린다.
-            const changed = connected && frame.activityId !== undefined
+            const changed = connected;
+            const changedIds = changed && frame.activityId !== undefined
               ? [frame.activityId, ...deniedIds as string[], ...allowedIds as string[]] : undefined;
             connected = true;
-            notify(true, false, changed);
+            notify({ ready: true, failed: false, deniedIds: new Set([...denied, ...blocked]), changed, changedIds });
           } catch (error) { lost("decode", error); }
         };
       }
@@ -164,43 +265,20 @@ function createPool(services: FirebaseServices, user: User | null, endpoint: str
       }
     }
   }
-  function scheduleScope() {
-    if (scopeTimer !== undefined) return;
-    scopeTimer = setTimeout(() => {
-      scopeTimer = undefined;
-      const ids = [...new Set([...listeners.values()].flatMap(values => [...values]))].sort();
-      if (ids.length === subscribed.length && ids.every((id, index) => id === subscribed[index])) return;
-      subscribed = ids;
-      blocked.clear();
+  return {
+    setAvailable(ready: boolean) {
+      available = ready;
+      if (ready) void connect();
+      else {
+        clearTimeout(reconnectTimer);
+        disconnect();
+        notify({ ready: false, failed: true, blockedAll: blocked.size === ids.length });
+      }
+    },
+    stop() {
+      available = false;
       clearTimeout(reconnectTimer);
       disconnect();
-      notify(false, false);
-      void connect();
-    }, 25);
-  }
-  return {
-    subscribe(ids: string[], listener: Listener) {
-      listeners.set(listener, new Set(ids));
-      unwatch ??= watchWorldReadiness(endpoint, ready => {
-        available = ready;
-        if (ready) void connect();
-        else {
-          clearTimeout(reconnectTimer);
-          disconnect();
-          notify(false, true);
-        }
-      }, report);
-      if (connected && ids.every(id => subscribed.includes(id)) && covered(ids)) listener(true, false);
-      scheduleScope();
-      return () => {
-        listeners.delete(listener);
-        if (listeners.size) { scheduleScope(); return; }
-        clearTimeout(scopeTimer);
-        clearTimeout(reconnectTimer);
-        unwatch?.();
-        disconnect();
-        onEmpty();
-      };
     },
   };
 }

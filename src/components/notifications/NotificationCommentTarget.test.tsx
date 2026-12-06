@@ -44,14 +44,31 @@ it("clears the displayed comment immediately on safety changes and explains revo
   expect(screen.queryByText("멀리 있는 정확한 댓글")).not.toBeInTheDocument();
   await screen.findByText(/댓글이 삭제·숨김/);
 });
-it("removes comment text while backgrounded and verifies access on return", async () => {
-  render(<NotificationCommentTarget />); await screen.findByText("멀리 있는 정확한 댓글");
+it("hides comment text while backgrounded and reuses a recent check on return", async () => {
+  const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
   const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
-  act(() => document.dispatchEvent(new Event("visibilitychange")));
-  expect(screen.queryByText("멀리 있는 정확한 댓글")).not.toBeInTheDocument();
-  state.comment.mockResolvedValue({ comment: null }); visibility.mockReturnValue("visible");
-  act(() => document.dispatchEvent(new Event("visibilitychange")));
-  await screen.findByText(/댓글이 삭제·숨김/); visibility.mockRestore();
+  const show = (value: DocumentVisibilityState) => {
+    visibility.mockReturnValue(value);
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+  };
+  try {
+    visibility.mockReturnValue("visible");
+    render(<NotificationCommentTarget />); await screen.findByText("멀리 있는 정확한 댓글");
+    show("hidden");
+    expect(screen.queryByText("멀리 있는 정확한 댓글")).not.toBeInTheDocument();
+    show("visible");
+    expect(screen.getByText("멀리 있는 정확한 댓글")).toBeInTheDocument();
+    expect(state.comment).toHaveBeenCalledTimes(1);
+    show("hidden");
+    now.mockReturnValue(1_000_000 + 5 * 60_000);
+    state.comment.mockResolvedValue({ comment: null });
+    show("visible");
+    expect(screen.queryByText("멀리 있는 정확한 댓글")).not.toBeInTheDocument();
+    expect(state.comment).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "새로고침" }));
+    await screen.findByText(/댓글이 삭제·숨김/);
+    expect(state.comment).toHaveBeenCalledTimes(2);
+  } finally { visibility.mockRestore(); now.mockRestore(); }
 });
 
 it("uses explicit embedded activity/comment targets instead of route parameters", async () => {
@@ -76,7 +93,7 @@ it("discards a pending response after exact SDK user replacement", async () => {
   await act(async () => resolve({ comment: { text: "stale target body" } }));
   expect(screen.queryByText("stale target body")).not.toBeInTheDocument();
 });
-it("does not poll the exact comment and re-checks on focus only after the verification ages", async () => {
+it("does not poll the exact comment and requests explicit reload after verification ages", async () => {
   const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
   vi.useFakeTimers({ toFake: ["setInterval", "setTimeout"] });
   try {
@@ -89,6 +106,9 @@ it("does not poll the exact comment and re-checks on focus only after the verifi
     expect(screen.getByText("멀리 있는 정확한 댓글")).toBeInTheDocument();
     now.mockReturnValue(1_000_000 + 5 * 60_000);
     await act(async () => { window.dispatchEvent(new Event("focus")); await vi.advanceTimersByTimeAsync(0); });
+    expect(state.comment).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("멀리 있는 정확한 댓글")).not.toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "새로고침" })); await vi.advanceTimersByTimeAsync(0); });
     expect(state.comment).toHaveBeenCalledTimes(2);
   } finally { vi.useRealTimers(); now.mockRestore(); }
 });

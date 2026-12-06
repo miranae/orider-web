@@ -7,13 +7,20 @@ const f = vi.hoisted(() => {
   const user = { uid: "owner" };
   return { user, services: { auth: { currentUser: user } }, history: vi.fn(), load: vi.fn(), request: vi.fn(),
     saved: { revisionId: "saved", metrics: { avgPower: 111, computedAt: 123, version: 1 } } as unknown as SavedActivityAnalysis,
-    selected: undefined as SavedActivityAnalysis | undefined, failStreams: false, denied: false, owner: true };
+    selected: undefined as SavedActivityAnalysis | undefined, publicInput: undefined as unknown, failStreams: false, denied: false, owner: true };
 });
 vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => ({ user: f.user }) }));
 vi.mock("../../contexts/FirebaseServicesContext", () => ({ useFirebaseServices: () => f.services }));
 vi.mock("../../services/activityReanalysis", () => ({ createActivityReanalysisClient: () => ({ history: f.history, load: f.load, request: f.request }) }));
+vi.mock("../../features/activity/detail/ActivityPublicAccess", async () => {
+  const { useEffect } = await import("react");
+  return { ActivityPublicAccess: (props: { onError: (code: string) => void; children: (value: unknown) => unknown }) => {
+    useEffect(() => { if (f.denied) props.onError("activity_load_failed"); }, [props]);
+    return f.denied ? null : props.children({ model: { activity: { id: "a" }, metrics: { status: "ready", metrics: { avgPower: 222 } } } });
+  } };
+});
 vi.mock("../../hooks/useActivityAnalysisModel", () => ({ useActivityAnalysisModel: (_id: string, _public: unknown, saved?: SavedActivityAnalysis) => {
-  f.selected = saved;
+  f.selected = saved; f.publicInput = _public;
   return { activity: { id: _id }, isActivityOwner: f.owner, sport: "ride", activityLoadError: f.denied ? Error("permission-denied") : null,
     loadingActivity: false, activityProcessing: false, loadingStreams: f.failStreams, streamsError: f.failStreams ? "offline" : null,
     showStreamSpinner: f.failStreams, serverMetrics: { metrics: saved?.metrics ?? { avgPower: 222, version: 999 } },
@@ -94,6 +101,7 @@ it("revisits the activity and reads saved history again without starting a new c
 it("offers shared history selection to an allowed visitor without owner state or generation",async()=>{
  f.owner=false;render(<ActivityAnalysisSurface {...props()}/>);
  expect(screen.getByText("shared AI history a false")).toBeInTheDocument();
+ expect(f.publicInput).toEqual(expect.objectContaining({ metrics: expect.objectContaining({ metrics: { avgPower: 222 } }) }));
  expect(screen.queryByText("reanalysis.check")).not.toBeInTheDocument();
  await selectPrevious();expect(f.selected).toBe(f.saved);
  expect(screen.queryByText("current source chart")).not.toBeInTheDocument();

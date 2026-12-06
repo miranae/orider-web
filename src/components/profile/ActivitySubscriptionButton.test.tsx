@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import { getActivitySubscriptionSummary, setActivitySubscription } from "../../services/activitySubscriptions";
@@ -67,6 +67,30 @@ it("uses injected services and clears a hidden in-flight result until foreground
     expect(await screen.findByRole("button", { name: "구독" })).toBeEnabled();
     expect(getActivitySubscriptionSummary).toHaveBeenLastCalledWith("embedded", "target", services);
   } finally { hidden.mockRestore(); }
+});
+it("reuses a recent summary on tab return and requests explicit reload after expiry", async () => {
+  const services = { auth: { currentUser: { uid: "embedded", isAnonymous: false } } };
+  const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  const show = (value: boolean) => {
+    hidden.mockReturnValue(value);
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+  };
+  try {
+    renderWithProviders(<ActivitySubscriptionButton targetUid="target" services={services as never} />, { authenticated: true });
+    expect(await screen.findByRole("button", { name: "구독" })).toBeEnabled();
+    show(true);
+    show(false);
+    expect(screen.getByRole("button", { name: "구독" })).toBeEnabled();
+    expect(getActivitySubscriptionSummary).toHaveBeenCalledTimes(1);
+    show(true);
+    now.mockReturnValue(1_000_000 + 5 * 60_000);
+    show(false);
+    expect(getActivitySubscriptionSummary).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "새로고침" }));
+    expect(await screen.findByRole("button", { name: "구독" })).toBeEnabled();
+    expect(getActivitySubscriptionSummary).toHaveBeenCalledTimes(2);
+  } finally { hidden.mockRestore(); now.mockRestore(); }
 });
 it.each(["guest", "self"])("does not mutate the injected %s profile", mode => {
   const services = { auth: { currentUser: mode === "guest" ? null : { uid: "target", isAnonymous: false } } };

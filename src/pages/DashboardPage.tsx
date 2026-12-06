@@ -6,7 +6,7 @@ export type { WeeklyTssBar } from "../components/dashboard/WeeklyTrainingLoadBar
 import GlossaryText from "../components/common/GlossaryText";
 import InfoTip from "../components/InfoTip";
 import { GlossaryProvider } from "../components/common/GlossaryProvider";
-import { useState, useRef, useMemo, useEffect } from "react";
+import { useState, useRef, useMemo } from "react";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -217,6 +217,7 @@ function DashboardContent() {
   );
   const [searchParams, setSearchParams] = useSearchParams();
   const feedLocation = useLocation();
+  const queryParam = searchParams.get("q")?.trim() ?? "";
   const scopeParam = searchParams.get("scope");
   const dateParam = searchParams.get("date");
   const mobileDatePreset = dateParam === "all" || dateParam === "7d" || dateParam === "30d" || dateParam === "90d" || dateParam === "year" ? dateParam : dashboardPreferences.datePreset;
@@ -234,9 +235,19 @@ function DashboardContent() {
   const discipline: Discipline = isMobile ? (mobileSportFilter === "all" ? "tri" : mobileSportFilter) : requestedDiscipline ?? "bike";
   // 피드 종목: 모바일은 저장된 필터, 데스크톱은 종목 탭(전체 탭은 필터 없음). 서버 쿼리와 화면 판정이 같은 값을 쓴다.
   const feedSportFilter = isMobile ? mobileSportFilter : discipline === "tri" ? "all" : discipline;
+  const locationKey = `${feedLocation.key}:${feedLocation.search}`;
+  const feedFiltersKey = JSON.stringify([feedScope, feedSportFilter, mobileDatePreset]);
+  const feedVisit = useRef({ locationKey, feedFiltersKey, query: queryParam, key: locationKey });
+  if (feedVisit.current.locationKey !== locationKey || feedVisit.current.feedFiltersKey !== feedFiltersKey) {
+    // 검색을 열고 바꾸거나 닫아도, 기본 피드 조건이 같으면 더 보기 깊이를 유지한다.
+    const searchOnly = feedVisit.current.feedFiltersKey === feedFiltersKey && (feedVisit.current.query !== queryParam || !!queryParam);
+    const key = searchOnly ? feedVisit.current.key : locationKey;
+    feedVisit.current = { locationKey, feedFiltersKey, query: queryParam, key };
+  }
+  const feedNavigationKey = feedVisit.current.key;
   const subscriptions = useActivitySubscriptions(feedScope === "following");
   const { activities, loading: activitiesLoading, loadMore, hasMore, loadingMore, error: activitiesError, retry: retryActivities, hasUnfilteredActivity } = useActivities(feedScope, [...friendIds], {
-    navigationKey: `${feedLocation.key}:${feedLocation.search}`,
+    navigationKey: feedNavigationKey,
     feedFilters: { sport: feedSportFilter, datePreset: mobileDatePreset },
     enabled: feedScope !== "following" || subscriptions.ready,
     subscriptionIds: subscriptions.ids,
@@ -249,22 +260,17 @@ function DashboardContent() {
   // 꺼져 있으면(오늘의 기본값) 아래 KPI 는 useWeeklyStats 의 클라 집계를 그대로 그린다.
   const canonicalHome = useCanonicalHomeSummary(!isMobile);
   const canonicalFitness = useCanonicalFitnessSummary("homeSummary", !isMobile);
-  const searchState = useActivitySearch(friendIds, feedScope === "following" ? subscriptions : undefined, `${feedLocation.key}:${feedLocation.search}`);
+  const searchState = useActivitySearch(friendIds, feedScope === "following" ? subscriptions : undefined, locationKey,
+    { keyword: queryParam, datePreset: mobileDatePreset });
   const activitySearch = { ...searchState,
     loading: searchState.loading || feedScope === "following" && subscriptions.loading,
     error: searchState.error || feedScope === "following" && subscriptions.error,
     retry: feedScope === "following" && subscriptions.error ? subscriptions.retry : searchState.retry,
   };
 
-  const queryParam = searchParams.get("q")?.trim() ?? "";
   const dataReadiness = dashboardDataReadiness(queryParam || (activitySearch.active ? activitySearch.searchedKeyword : null),
     activitySearch, loading, !!feedError, authLoading);
-  usePageDataTiming("dashboard", `${feedLocation.key}:${feedLocation.search}`, dataReadiness.loading, dataReadiness.ready, dataReadiness.failed);
-  const { search: searchActivities, reset: resetActivitySearch } = activitySearch;
-  useEffect(() => {
-    if (queryParam) searchActivities(queryParam, mobileDatePreset);
-    else resetActivitySearch();
-  }, [queryParam, mobileDatePreset, searchActivities, resetActivitySearch]);
+  usePageDataTiming("dashboard", locationKey, dataReadiness.loading, dataReadiness.ready, dataReadiness.failed);
   const selectedDiscipline = isMobile ? mobileSportFilter : discipline;
   const runStats = useWeeklyStats({
     enabled: !isMobile,
@@ -570,6 +576,7 @@ function DashboardContent() {
   const activityFeed = <MobileFeedPage
     anonIntro={isMobile ? <HomeBrandIntro layout="banner" onStart={() => { void handleGuestSignIn(); }} starting={signInPending} /> : undefined}
     activitySearch={activitySearch}
+    feedNavigationKey={feedNavigationKey}
     runningJourney={isMobile ? runningJourney : undefined}
     activities={activities}
     loading={loading}

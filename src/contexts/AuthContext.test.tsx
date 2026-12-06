@@ -2,6 +2,8 @@ import { ensureAppCheckReady } from "../services/firebase";
 import { render, screen, act, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
+import { signInWithRedirect } from "firebase/auth";
+import { clearMeetingInvite, readMeetingInvite, stashMeetingInvite } from "../features/group/meetingInviteEntry";
 import { onSnapshot } from "firebase/firestore";
 import * as runtimeConfig from "../services/runtimeConfig";
 import * as authCallables from "../services/authCallables";
@@ -313,6 +315,26 @@ describe("AuthContext", () => {
     await user.click(screen.getByTestId("A1-1-1"));
     expect(mockSignInWithPopup).toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByTestId("A1-1")).not.toBeInTheDocument());
+  });
+
+  it("keeps the meeting credential in memory when Google pop-ups are blocked", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/ko/m/club/event?invite=ABCD2345");
+    stashMeetingInvite();
+    window.history.replaceState(null, "", "/ko/club/club/meetings/event");
+    mockSignInWithPopup.mockRejectedValueOnce({ code: "auth/popup-blocked" });
+    try {
+      renderAuth();
+      await user.click(screen.getByText("로그인"));
+      await user.click(screen.getByTestId("A1-1-1"));
+      expect(await screen.findByRole("alert")).toHaveTextContent("팝업 차단을 해제");
+      expect(signInWithRedirect).not.toHaveBeenCalled();
+      expect(readMeetingInvite("club", "event")).toBe("ABCD-2345");
+      expect(window.location.search).toBe("");
+    } finally {
+      clearMeetingInvite("club");
+      window.history.replaceState(null, "", "/");
+    }
   });
 
   it("closing the chooser rejects signIn with the cancelled code", async () => {

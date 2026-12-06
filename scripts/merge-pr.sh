@@ -165,6 +165,14 @@ resolve_review_range() {
     candidate="$(git rev-parse --verify "${REVIEW_STATE_REF_PREFIX}${PR_NUM}^{commit}" 2>/dev/null || true)"
     origin_label="이전 PASS"
   fi
+  if [[ "$BASE" == main && ( "$HEADREF" == dev || "$HEADREF" == promote/snapshot-* ) && -z "$REVIEW_SINCE" && "$REVIEW_RANGE_MODE" == delta ]]; then
+    local reviewed_prefix
+    reviewed_prefix="$(node scripts/promotion-review-reuse.mjs plan "origin/$BASE" "$HEAD_OID" "$REVIEW_SCOPE")" || reviewed_prefix=""
+    if [[ -n "$reviewed_prefix" ]]; then
+      candidate="$reviewed_prefix"
+      origin_label="검증된 dev 리뷰"
+    fi
+  fi
   [[ -n "$candidate" ]] || return 0
   if [[ "$candidate" == "$HEAD_OID" ]]; then
     log "[리뷰] 이 head 는 이미 PASS 했습니다(${candidate:0:8}) — 전체 범위로 다시 봅니다."
@@ -176,6 +184,15 @@ resolve_review_range() {
   fi
   REVIEW_FROM_REV="$candidate"
   REVIEW_RANGE_LABEL="delta(${candidate:0:8}..${HEAD_OID:0:8}, ${origin_label})"
+}
+
+# 리뷰 입력 diff. 이미지·글꼴 같은 바이너리는 내용 없이 "Binary files … differ" 한 줄로만 남긴다
+# (리뷰어는 사진을 볼 필요가 없다). --binary 로 넣었을 때 사진 몇 장(base85)만으로 입력 상한을 넘겨
+# 리뷰가 실행조차 안 됐다(orider-web#2165, 1.88MB > 900KB, 2026-12-06). --no-textconv 는
+# 저장소 textconv 설정이 바이너리를 텍스트로 풀어 넣지 못하게 막는다.
+write_review_diff() {
+  local range="$1" out="$2"
+  git diff --no-ext-diff --no-textconv "$range" >"$out"
 }
 
 prepare_codex_review_workspace() {
@@ -212,12 +229,12 @@ prepare_codex_review_workspace() {
   REVIEW_SCHEMA="$REVIEW_INPUT_DIR/output.schema.json"
   REVIEW_CONTEXT="$REVIEW_INPUT_DIR/context.txt"
   resolve_review_range
-  git diff --binary --no-ext-diff "$REVIEW_FROM_REV...$HEAD_OID" >"$REVIEW_DIFF" \
+  write_review_diff "$REVIEW_FROM_REV...$HEAD_OID" "$REVIEW_DIFF" \
     || { cleanup_review_workspace; die "PR head diff 생성 실패"; }
-  # Codex 입력 상한을 넘기면 리뷰가 아예 실행되지 않는다 — 불투명한 -32602 대신 여기서 끊는다.
+  # 기능 PR은 기존 상한을 유지하고 main은 전체 패치를 증거로 보관한 뒤 입력을 분할한다.
   local diff_bytes
   diff_bytes="$(wc -c <"$REVIEW_DIFF" | tr -d ' ')"
-  if [[ "$diff_bytes" -gt "$REVIEW_MAX_DIFF_BYTES" ]]; then
+  if [[ "$diff_bytes" -gt "$REVIEW_MAX_DIFF_BYTES" && "$BASE" != main ]]; then
     cleanup_review_workspace
     die "리뷰 입력이 상한을 넘습니다(${diff_bytes}바이트 > ${REVIEW_MAX_DIFF_BYTES}). 범위=${REVIEW_RANGE_LABEL}. --review-since <ref> 로 좁히거나 PR 을 나누세요."
   fi
@@ -226,7 +243,7 @@ prepare_codex_review_workspace() {
     printf 'review_range=%s\n' "$REVIEW_RANGE_LABEL"
     printf 'review_from=%s\n' "$REVIEW_FROM_REV"
     printf 'head=%s\n' "$HEAD_OID"
-    if [[ "$REVIEW_FROM_REV" != "origin/$BASE" ]]; then
+    if [[ "$REVIEW_FROM_REV" != "origin/$BASE" || "$BASE" == main ]]; then
       printf '%s\n' 'note=이 diff 는 증분이다. 아래는 PR 전체가 건드린 파일 목록(맥락용, 이 diff 에 없는 파일도 있다).'
       printf 'pr_changed_files=%s\n' "$(git diff --name-only "origin/$BASE...$HEAD_OID" | tr '\n' ' ')"
     fi
@@ -236,9 +253,11 @@ prepare_codex_review_workspace() {
   metadata_bytes="$(wc -c <"$REVIEW_METADATA" | tr -d ' ')"
   # Reserve the actual prompt/metadata size plus framing; do not waste a fixed 50 KB or truncate sources.
   context_budget=$((REVIEW_MAX_INPUT_BYTES - diff_bytes - prompt_bytes - metadata_bytes - 1024))
-  node scripts/review-context.mjs --repo "$REPO_ROOT" --head "$HEAD_OID" --from "$REVIEW_FROM_REV" \
-    --max-bytes "$context_budget" --out "$REVIEW_CONTEXT" \
-    || die "관련 의존성 문맥 생성 실패 — 문맥을 생략한 PASS는 허용하지 않습니다."
+  if [[ "$BASE" != main ]]; then
+    node scripts/review-context.mjs --repo "$REPO_ROOT" --head "$HEAD_OID" --from "$REVIEW_FROM_REV" \
+      --max-bytes "$context_budget" --out "$REVIEW_CONTEXT" \
+      || die "관련 의존성 문맥 생성 실패 — 문맥을 생략한 PASS는 허용하지 않습니다."
+  fi
   cat >"$REVIEW_SCHEMA" <<'JSON'
 {"type":"object","properties":{"findings":{"type":"string"},"verdict":{"type":"string","enum":["PASS","BLOCK"]}},"required":["findings","verdict"],"additionalProperties":false}
 JSON
@@ -338,6 +357,7 @@ CHANGED="$(git diff --name-only "origin/$BASE...HEAD" 2>/dev/null || true)"
 # 제품 원칙(문서·기계 검사)을 바꾸는 PR 은 저장소 관리자의 GitHub 승인이 있어야 머지한다.
 # 관리자 본인이 올린 PR 은 스스로 승인할 수 없으므로 예외. 판정은 머지 직전 메타데이터로 다시 한다.
 INVARIANTS_PATH="docs/product-invariants.md"
+ADR_DIR="docs/adr"
 INVARIANTS_PAT='^docs/product-invariants\.md$|^scripts/check-product-invariants(\.test)?\.mjs$'
 INVARIANTS_CHANGED="$(grep -E "$INVARIANTS_PAT" <<<"$CHANGED" || true)"
 PR_AUTHOR_ADMIN=0
@@ -452,6 +472,9 @@ if [[ "$RUN_REVIEW" == 1 && "$review_mode" != "skip" ]]; then
   REVIEW_LOG="$(realpath "$REVIEW_LOG")"
   REVIEW_PROMPT="$(node scripts/review-policy.mjs "$REVIEW_SCOPE" "${TEST_SCOPE_EVIDENCE:-Vitest --changed origin/$BASE (기본)}")" \
     || die "리뷰 정책 생성 실패"
+  if [[ "$BASE" == main ]]; then
+    REVIEW_PROMPT+=$'\n승격 검토에서는 전체 변경 파일 목록을 참고하여 배치 간 호출 계약, 접근 권한 및 배포 순서의 회귀도 확인한다.'
+  fi
 
   # 제품 원칙은 PR 판이 아니라 base 판을 넣는다 — PR 이 원칙을 고쳐 자기 리뷰를 통과시키지 못하게.
   INVARIANTS_DOC="$(git show "origin/$BASE:$INVARIANTS_PATH" 2>/dev/null || true)"
@@ -461,12 +484,28 @@ if [[ "$RUN_REVIEW" == 1 && "$review_mode" != "skip" ]]; then
     warn "origin/$BASE 에 $INVARIANTS_PATH 가 없어 제품 원칙 없이 리뷰합니다."
   fi
 
+  # 결정 기록(ADR)도 base 판의 accepted 만 넣는다 — 후보 diff 가 ADR 을 고쳐 리뷰를 우회하지 못하게.
+  ADR_DOCS=""
+  while IFS= read -r adr_path; do
+    [[ -z "$adr_path" || "$adr_path" == "$ADR_DIR/README.md" ]] && continue
+    adr_body="$(git show "origin/$BASE:$adr_path" 2>/dev/null || true)"
+    grep -qE '^- 상태:[[:space:]]*accepted' <<<"$adr_body" || continue
+    ADR_DOCS+=$'\n\n### '"$adr_path"$'\n'"$adr_body"
+  done < <(git ls-tree --name-only "origin/$BASE" "$ADR_DIR/" 2>/dev/null | grep -E '\.md$' || true)
+  if [[ -n "$ADR_DOCS" ]]; then
+    REVIEW_PROMPT+=$'\n\n결정 기록(ADR, 필독, 신뢰된 base 판):\n아래는 저장소 소유자가 이미 내린 정책·설계 결정이다.\n(1) 결정 자체와 결정이 수용한 위험을 BLOCKER 로 올리지 마라.\n(2) 이 diff 가 결정의 규칙을 어기거나 결정이 지키기로 한 선을 약하게 하면 줄 시작을 BLOCKER 로 하고 ADR 파일 이름과 file:line 을 적어 보고하라. 결정 이전부터 있던 코드는 제외한다.\n(3) 이 diff 가 그 결정을 대체하는 새 ADR 을 추가하고 옛 ADR 의 상태를 superseded by 로 바꿨다면 (2)의 위반으로 보지 말고, 요약에 "결정 변경: <파일>" 을 적어라.\n(4) 여기 없는 새 위험은 평소대로 지적하라.\n\n--- 결정 기록 시작 ---'"$ADR_DOCS"$'\n--- 결정 기록 끝 ---'
+  fi
+
   review_effort="medium"
   if [[ "$review_mode" == "fast" ]]; then
     # 툴링 전용 diff — 모델은 설치된 기본값을 따르고 추론 강도만 낮춘다.
     review_effort="low"
   fi
   prepare_codex_review_workspace
+  if [[ "$BASE" == main ]]; then
+    REVIEW_PROMPT_TEXT="$REVIEW_PROMPT" node scripts/promotion-review-input.mjs "$REVIEW_FROM_REV" "$HEAD_OID" \
+      "$REVIEW_METADATA" "$REVIEW_INPUT" "$REVIEW_MAX_INPUT_BYTES" || die "승격 리뷰 입력 분할 실패"
+  else
   REVIEW_PROMPT_TEXT="$REVIEW_PROMPT" node --input-type=module - "$REVIEW_CONTEXT" "$REVIEW_METADATA" "$REVIEW_DIFF" "$REVIEW_INPUT" "$REVIEW_MAX_INPUT_BYTES" <<'NODE'
 import { readFileSync, writeFileSync } from 'node:fs';
 const [contextPath, metadataPath, diffPath, output, limit] = process.argv.slice(2);
@@ -478,12 +517,13 @@ if (inputs.some(input => Buffer.byteLength(input) > Number(limit))) throw new Er
 writeFileSync(output, inputs.length === 1 ? inputs[0] : JSON.stringify({ reviewBatches: inputs }), { mode: 0o600 });
 console.log(`  dependency_review_batches=${inputs.length}`);
 NODE
+  fi
   chmod 600 "$REVIEW_INPUT"
   assert_trusted_review_input "$REVIEW_DIFF"
   assert_trusted_review_input "$REVIEW_METADATA"
   assert_trusted_review_input "$REVIEW_INPUT"
   assert_trusted_review_input "$REVIEW_SCHEMA"
-  assert_trusted_review_input "$REVIEW_CONTEXT"
+  [[ "$BASE" == main ]] || assert_trusted_review_input "$REVIEW_CONTEXT"
   REVIEW_REQUEST="$REVIEW_INPUT_DIR/request.json"
   REVIEW_EVIDENCE_DIR="$(git rev-parse --path-format=absolute --git-common-dir)/merge-reviews/pr-$PR_NUM/$HEAD_OID"
   node - "$REVIEW_REQUEST" "$PR_NUM" "$HEAD_OID" "$(git rev-parse "origin/$BASE")" "$BASE" \
@@ -590,6 +630,10 @@ if [[ "$REVIEW_STARTED" == 1 ]]; then
   elif [[ "$verdict" == "PASS" ]]; then
     # 자체 리뷰를 독립 리뷰의 증분 시작점으로 사용하지 않는다.
     if [[ "$provider" != "self" ]]; then
+      if [[ "$BASE" == dev ]]; then
+        node scripts/promotion-review-reuse.mjs record "origin/$BASE" "$HEAD_OID" "$REVIEW_SCOPE" "$REVIEW_FROM_REV" "$provider" \
+          || log "[리뷰] 승격 재사용 증거 기록 실패"
+      fi
       git update-ref "${REVIEW_STATE_REF_PREFIX}${PR_NUM}" "$HEAD_OID" 2>/dev/null \
         || log "[리뷰] 델타 시작점 기록 실패 — 다음 실행은 전체 범위로 봅니다."
     fi

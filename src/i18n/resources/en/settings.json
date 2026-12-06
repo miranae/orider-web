@@ -33,6 +33,14 @@
   },
   "profile": {
     "bodyInfo": "Body measurements",
+    "bodyInfoConflict": "Your body measurements changed elsewhere. Reload the page and enter your changes again.",
+    "birthYear": "Birth year",
+    "birthYearRange": "Enter a birth year between {{min}} and {{max}}.",
+    "gender": "Sex",
+    "genderUnset": "Not set",
+    "genderMale": "Male",
+    "genderFemale": "Female",
+    "calorieDefaults": "When estimating cycling calories from heart rate, blank fields default to age 30 and male, respectively.",
     "bodyInfoLoadFailed": "Could not load body measurements.",
     "photo": "Profile photo",
     "photoDesc": "Shown on feed, leaderboards, comments and everywhere your profile appears.",
@@ -130,7 +138,7 @@
     "saving": "Saving…",
     "saved": "Personal info saved",
     "saveFailed": "Save failed",
-    "weightRange": "Weight must be between 20 and 300 kg",
+    "weightRange": "Weight must be between {{min}} and {{max}} kg",
     "heightRange": "Height must be between 100 and 250 cm",
     "phoneRequired": "Both name and phone are required to use an emergency contact"
   },

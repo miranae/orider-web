@@ -1,6 +1,6 @@
 import SignInRequired from "../components/SignInRequired";
 import { isSportUiEnabled } from "../config/sportFeatures";
-import { useMemo, useState, useRef } from "react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import SportIcon from "../components/common/SportIcon";
 import { Activity as ActivityIcon, CalendarDays } from "lucide-react";
@@ -14,8 +14,7 @@ import { ErrorState, Resolvable } from "../components/redesign";
 import { useRunRecords } from "../hooks/useRunRecords";
 import { filterByDiscipline, type Discipline as SportDiscipline } from "../utils/disciplineFilter";
 import { useTranslation } from "react-i18next";
-import { saveAs } from "file-saver";
-import { Download, Share2, Mountain, Clock, Route } from "lucide-react";
+import { Share2, Mountain, Clock, Route } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { useYearActivities } from "../hooks/useYearActivities";
@@ -29,12 +28,8 @@ import {
   getDisciplineColor,
   getDisciplineLabelKey,
 } from "../utils/disciplineFilter";
-import {
-  drawRecapShareCard,
-  canvasToPngBlob,
-  type RecapShareRatio,
-} from "../components/recap/recapShareCanvas";
-import { logClientError } from "../services/errorLogger";
+import type { RecapShareLabels } from "../components/recap/recapShareCanvas";
+import RecapShareDialog from "../components/recap/RecapShareDialog";
 import { Card, Stat, Text, Button, Stack } from "../theme/components";
 import { useMilestones } from "../hooks/useMilestones";
 import { ICON_SIZE } from "../theme/tokens/icon";
@@ -54,7 +49,7 @@ function int(v: number): string {
 export default function YearRecapPage() {
   const { user, profile } = useAuth();
   const services = useFirebaseServices();
-  const { t } = useTranslation("recap");
+  const { t, i18n } = useTranslation("recap");
   const [params, setParams] = useSearchParams();
   const queryYear = Number(params.get("year"));
   const selectedYear = params.has("year") && Number.isInteger(queryYear) && queryYear >= 2000 && queryYear <= new Date().getFullYear() ? queryYear : undefined;
@@ -65,8 +60,7 @@ export default function YearRecapPage() {
   const activities = useMemo(() => discipline === "tri" ? allActivities : filterByDiscipline(allActivities, discipline), [allActivities, discipline]);
   const { run } = useRunRecords(discipline === "run");
   const [dismissedMilestones, setDismissedMilestones] = useState<Set<string>>(new Set());
-  const [shareBusy, setShareBusy] = useState(false);
-  const lastRatio = useRef<RecapShareRatio>("square");
+  const [shareOpen, setShareOpen] = useState(false);
 
   const recap = useMemo(() => computeYearRecap(activities, year), [activities, year]);
   // 마일스톤 달성 판정 주체는 `canonical` 플래그가 가른다 — 서버 누적 원장이 러닝 전용이라
@@ -75,6 +69,24 @@ export default function YearRecapPage() {
   const pendingMilestone = discipline === "run" ? Array.from(milestones.values()).find((milestone) => !milestone.celebrated && !dismissedMilestones.has(milestone.id)) : null;
 
   const nickname = profile?.nickname || user?.displayName || t("rider");
+  const shareLabels = useMemo<RecapShareLabels>(() => ({
+    title: t("shareTitle", { year }),
+    sport: discipline === "tri" ? null : t(`scope.${discipline}`),
+    nickname,
+    distance: t("stat.distance"),
+    time: t("stat.time"),
+    elevation: t("stat.elevation"),
+    activities: t("stat.activities"),
+    hourUnit: t("unit.hour"),
+    countUnit: t("unit.count"),
+    dayUnit: t("unit.day"),
+    longestDistance: t("highlight.longestDistance"),
+    longestDuration: t("highlight.longestDuration"),
+    biggestClimb: t("highlight.biggestClimb"),
+    longestStreak: t("share.longestStreak90d"),
+    footer: t("shareFooter"),
+    locale: i18n.language,
+  }), [t, year, discipline, nickname, i18n.language]);
 
   if (!user) {
     return (
@@ -82,48 +94,9 @@ export default function YearRecapPage() {
     );
   }
 
-  const buildShareLabels = () => ({
-    title: t("shareTitle", { year }),
-    nickname,
-    distance: t("stat.distance"),
-    time: t("stat.time"),
-    elevation: t("stat.elevation"),
-    activities: t("stat.activities"),
-    hourUnit: t("unit.hour"),
-    footer: t("shareFooter"),
-  });
-
-  const handleShare = async (ratio: RecapShareRatio) => {
-    const canExport = () => services.scope !== "embedded"
-      || (services.auth.currentUser === user && services.isSessionApproved?.(user) === true);
-    if (shareBusy || !canExport()) return;
-    lastRatio.current = ratio;
-    setShareBusy(true);
-    try {
-      const canvas = drawRecapShareCard(recap, buildShareLabels(), ratio);
-      const blob = await canvasToPngBlob(canvas);
-      if (!blob || !canExport()) return;
-      const fileName = `orider-recap-${year}-${ratio}.png`;
-
-      // Web Share API (파일 공유 지원 시) — 모바일 SNS 직접 공유
-      const file = new File([blob], fileName, { type: "image/png" });
-      const nav = navigator as Navigator & {
-        canShare?: (data: { files: File[] }) => boolean;
-      };
-      if (nav.canShare?.({ files: [file] }) && navigator.share) {
-        await navigator.share({ files: [file], title: t("shareTitle", { year }) });
-        return;
-      }
-      // 폴백: 다운로드
-      saveAs(blob, fileName);
-    } catch (err) {
-      // 사용자가 공유 시트를 닫으면 AbortError — 정상 동작이라 무시.
-      if (err instanceof DOMException && err.name === "AbortError") return;
-      logClientError("YearRecapPage.share", err, { year, ratio: lastRatio.current }, services);
-    } finally {
-      setShareBusy(false);
-    }
-  };
+  // 앱 임베드에서는 세션 승인이 유지될 때만 카드를 내보낸다.
+  const canExport = () => services.scope !== "embedded"
+    || (services.auth.currentUser === user && services.isSessionApproved?.(user) === true);
 
   const isEmpty = !loading && recap.totalCount === 0;
 
@@ -254,23 +227,13 @@ export default function YearRecapPage() {
               {t("share.desc")}
             </Text>
             <div className="flex" style={{ gap: "var(--space-2)", marginTop: "var(--space-3)", flexWrap: "wrap" }}>
-              <Button
-                variant="primary"
-                leadingIcon={<Share2 size={ICON_SIZE.md} />}
-                loading={shareBusy}
-                onClick={() => handleShare("square")}
-              >
-                {t("share.square")}
-              </Button>
-              <Button
-                variant="secondary"
-                leadingIcon={<Download size={ICON_SIZE.md} />}
-                loading={shareBusy}
-                onClick={() => handleShare("story")}
-              >
-                {t("share.story")}
+              <Button variant="primary" leadingIcon={<Share2 size={ICON_SIZE.md} />} onClick={() => { if (canExport()) setShareOpen(true); }}>
+                {t("share.open")}
               </Button>
             </div>
+            {shareOpen && (
+              <RecapShareDialog open onClose={() => setShareOpen(false)} recap={recap} labels={shareLabels} year={year} canExport={canExport} services={services} />
+            )}
           </Card>
         </Stack>
       )}

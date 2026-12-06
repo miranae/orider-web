@@ -63,7 +63,7 @@ const PostDetailPage: React.FC = () => {
   const { report, submitting: reportSubmitting } = useReportBoardContent();
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const { data: post, loading: postLoading, error: postError, retry: retryPost } = useDocument<BoardPost>('board_posts', postId);
-  const linkedActivity = useLinkedPublicActivity(post?.activityId || undefined);
+  const { detail: linkedActivity, expired: linkedActivityExpired, retry: reloadLinkedActivity } = useLinkedPublicActivity(post?.activityId || undefined, user?.uid ?? null);
   const { data: comments, loading: commentsLoading, error: commentsError, retry: retryComments } = useCollection<BoardComment>(
     `board_posts/${postId}/comments`,
     [where('deletedAt', '==', null), orderBy('createdAt', 'asc')]
@@ -345,6 +345,8 @@ const PostDetailPage: React.FC = () => {
             </Link>
           </div>
         )}
+
+        {linkedActivityExpired && <Button variant="secondary" size="sm" onClick={reloadLinkedActivity}>{t('label.reloadLinkedActivity')}</Button>}
 
         {post.commentReaction && (
           <div className="mb-4 p-4 bg-[var(--aqua)]/10 rounded-[var(--r-lg)]">

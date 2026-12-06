@@ -6,6 +6,7 @@ import type { AthletePhoto } from "../components/athlete/AthletePhotoGallery";
 import { useAthletePublicPeriod } from "../hooks/useAthletePublicPeriod";
 import AthletePublicPeriodExplorer from "../components/athlete/AthletePublicPeriodExplorer";
 import { loadActivityDiscovery } from "../services/activityDiscovery";
+import { getPublicAthleteRead, invalidatePublicAthleteProfile, PUBLIC_ATHLETE_ACCESS_MS, removePublicAthleteRead, savePublicAthleteRead } from "../services/publicAthleteReadCache";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { loadSegmentMetadataPage } from "../services/segmentMetadata";
 import { acceptedStatsActivities, acceptedTrainingActivities } from "../utils/estimateTSS";
@@ -265,6 +266,7 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
   const [signalAttempt, setSignalAttempt] = useState(0);
   const signalGeneration = useRef(0);
   const [totalsSignals, setTotalsSignals] = useState<{ identity: typeof readIdentity; generation: number; public?: TotalsSignal; viewer?: TotalsSignal } | null>(null);
+  const [signalFallback, setSignalFallback] = useState<{ identity: typeof readIdentity; generation: number } | null>(null);
   useEffect(() => {
     if (isOwnProfile || !userId || !publicTotalsAuthorized) return;
     let active = true;
@@ -273,10 +275,13 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
     if (!current()) return;
     const generation = ++signalGeneration.current;
     setTotalsSignals(null);
+    const baselineDeadline = setTimeout(() => { if (current()) setSignalFallback({ identity: readIdentity, generation }); }, 500);
     const watch = (kind: "public" | "viewer", path: string, id: string, field: string) => {
+      let serverBaseline: { revision: string; present: boolean } | undefined;
       const failed = (error: unknown) => {
           logClientError("AthletePage.totalsSignal", error, { kind }, services, readIdentity.viewer, kind, current);
           if (current()) {
+            invalidatePublicAthleteProfile(services, userId);
             setTotalsSignals(previous => ({ ...(previous?.identity === readIdentity && previous.generation === generation ? previous : { identity: readIdentity, generation }), [kind]: { present: false, fromCache: false, error: true, revision: "" } }));
           }
       };
@@ -287,6 +292,9 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
             // An absent counter is version zero: the live document listener observes its first insertion too.
             const revision: unknown = snapshot.data()?.[field];
             const signal = { present: snapshot.exists(), fromCache: snapshot.metadata.fromCache, error: false, revision: typeof revision === "string" ? revision : "0" };
+            if (serverBaseline && (signal.fromCache || signal.revision !== serverBaseline.revision || signal.present !== serverBaseline.present))
+              invalidatePublicAthleteProfile(services, userId);
+            if (!signal.fromCache) serverBaseline = signal;
             if (kind === "viewer") viewerRevisionRef.current.revision = signal.revision;
             if (kind === "public") {
               const presence = publicPresenceRef.current;
@@ -313,15 +321,22 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
     const stopPublic = watch("public", "users_public", userId, "athleteTotalsSignal");
     const viewer = readIdentity.viewer?.uid;
     const stopViewer = viewer && current() ? watch("viewer", "users", viewer, "activitySocialAccessRevision") : undefined;
-    return () => { active = false; if (signalGeneration.current === generation) signalGeneration.current++; stopPublic?.(); stopViewer?.(); };
+    return () => { active = false; clearTimeout(baselineDeadline); if (signalGeneration.current === generation) signalGeneration.current++; stopPublic?.(); stopViewer?.(); };
   }, [isOwnProfile, userId, readIdentity, services, signalAttempt, publicTotalsAuthorized, currentUser?.uid]);
   const currentSignals = totalsSignals?.identity === readIdentity && totalsSignals.generation === signalGeneration.current ? totalsSignals : null;
+  const liveSignals = !!currentSignals?.public && !currentSignals.public.fromCache
+    && (!readIdentity.viewer || (!!currentSignals.viewer && !currentSignals.viewer.fromCache));
+  const signalWaitComplete = liveSignals || (signalFallback?.identity === readIdentity && signalFallback.generation === signalGeneration.current);
+  const trustedSignals = liveSignals && !!currentSignals?.public?.present && !currentSignals.public.error
+    && (!readIdentity.viewer || (!!currentSignals.viewer?.present && !currentSignals.viewer.error));
   const publicAccessRevision = publicPresenceRef.current.revision;
   const publicProfileDeleted = publicPresenceRef.current.state === "deleted";
   const publicProfileDeletions = publicPresenceRef.current.deletions;
   const viewerAccessRevision = currentSignals?.viewer && !currentSignals.viewer.error
     ? currentSignals.viewer.revision : viewerRevisionRef.current.revision;
   const activityRowsRevision = JSON.stringify([publicAccessRevision, publicProfileDeletions, viewerAccessRevision]);
+  const publicTotalsCacheKey = JSON.stringify([userId, "totals", activityRowsRevision]);
+  const publicRecentCacheKey = JSON.stringify([userId, "recent", activityRowsRevision]);
   const activityAccessCurrent = useCallback(() => profileReadIdentity.current === readIdentity
     && services.auth.currentUser === readIdentity.viewer
     && services.isSessionApproved?.(readIdentity.viewer) !== false
@@ -342,15 +357,22 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
     const receipt = { active: true };
     let expiry: ReturnType<typeof setTimeout> | undefined;
     setPublicTotals(null); setPublicTotalsError(false); setPublicTotalsExpired(false);
-    if (isOwnProfile || !userId || !publicTotalsAuthorized || !networkOnline) return;
+    if (isOwnProfile || !userId || !publicTotalsAuthorized || !networkOnline || !signalWaitComplete) return;
     const current = () => receipt.active && publicTotalsScopeRef.current === publicTotalsScope && services.auth.currentUser === readIdentity.viewer
       && services.isSessionApproved?.(readIdentity.viewer) !== false;
+    const retained = trustedSignals && getPublicAthleteRead<{ value: PublicAthleteTotals; readAt: number }>(services, publicTotalsCacheKey);
+    if (retained) {
+      setPublicTotals({ identity: readIdentity, scope: publicTotalsScope, receipt, ...retained.value });
+      return () => { receipt.active = false; };
+    }
     void loadPublicAthleteTotals(services, userId, current)
       .then(value => {
         if (!current()) return;
-        // Values always come from a fresh server-authorized callable, never a cached Firestore snapshot.
+        // Store the server-authorized callable result only for the verified access scope.
         // Like existing public detail reads, authorization is checked at read time (P3).
-        setPublicTotals({ identity: readIdentity, scope: publicTotalsScope, receipt, readAt: Date.now(), value });
+        const readAt = Date.now();
+        setPublicTotals({ identity: readIdentity, scope: publicTotalsScope, receipt, readAt, value });
+        if (trustedSignals) savePublicAthleteRead(services, publicTotalsCacheKey, { value, readAt }, readAt + PUBLIC_ATHLETE_ACCESS_MS);
         // Signal changes discard old results. Missing/failed/cached signals only allow a short, server-authorized snapshot.
         if (currentSignals?.generation !== signalGeneration.current || !currentSignals?.public?.present || currentSignals.public.error || currentSignals.public.fromCache || services.auth.currentUser && !currentSignals.viewer?.present || currentSignals.viewer?.error || currentSignals.viewer?.fromCache) expiry = setTimeout(() => {
           receipt.active = false; setPublicTotals(null); setPublicTotalsExpired(true);
@@ -362,14 +384,9 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
         if (current()) setPublicTotalsError(true);
       });
     return () => { receipt.active = false; clearTimeout(expiry); };
-  }, [userId, isOwnProfile, readIdentity, publicTotalsScope, totalsAttempt, currentSignals, publicTotalsAuthorized, networkOnline]);
-  useEffect(() => {
-    if (isOwnProfile || !userId) return;
-    const refresh = () => { if (document.visibilityState !== "hidden") setTotalsAttempt(value => value + 1); };
-    window.addEventListener("focus", refresh); document.addEventListener("visibilitychange", refresh);
-    return () => { window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
-  }, [isOwnProfile, userId, readIdentity]);
+  }, [userId, isOwnProfile, readIdentity, publicTotalsScope, totalsAttempt, currentSignals, publicTotalsAuthorized, networkOnline, signalWaitComplete, trustedSignals, publicTotalsCacheKey, services]);
   const retryPublicTotals = () => {
+    removePublicAthleteRead(services, publicTotalsCacheKey);
     setTotalsAttempt(value => value + 1);
     if (currentSignals?.public?.error || currentSignals?.viewer?.error) setSignalAttempt(value => value + 1);
   };
@@ -465,15 +482,17 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
   const [segmentCursor, setSegmentCursor] = useState<string | null>(null);
   const [segmentsMore, setSegmentsMore] = useState(false);
   const [segmentsBusy, setSegmentsBusy] = useState(false);
-  const segmentScope = useRef(readIdentity);
-  segmentScope.current = readIdentity;
+  const segmentIdentity = useMemo(() => ({ readIdentity, activityRowsRevision }), [readIdentity, activityRowsRevision]);
+  const segmentScope = useRef(segmentIdentity);
+  segmentScope.current = segmentIdentity;
   const loadMoreSegments = async () => {
-    if (!userId || !segmentCursor || segmentsBusy) return;
-    const scope = readIdentity;
+    if (!userId || !segmentCursor || segmentsBusy || !profileReadReady || !activityAccessAllowed) return;
+    const scope = segmentIdentity;
     setSegmentsBusy(true);
     try {
-      const page = await loadSegmentMetadataPage({ mode: "creator", creatorUid: userId, cursor: segmentCursor }, services);
-      if (segmentScope.current !== scope) return;
+      const page = await loadSegmentMetadataPage({ mode: "creator", creatorUid: userId, cursor: segmentCursor }, services,
+        !isOwnProfile && trustedSignals ? { revision: activityRowsRevision } : undefined);
+      if (segmentScope.current !== scope || !activityAccessCurrent()) return;
       setMySegments(previous => [...previous, ...page.items.map(data => ({ id: data.id, name: String(data.name ?? ""), distance: Number(data.distance ?? 0), status: String(data.status ?? "active"), createdAt: Number(data.createdAt ?? 0) }))]);
       setSegmentCursor(page.cursor); setSegmentsMore(page.hasMore);
     } catch (error) { logClientError("AthletePage.moreSegments", error, {}, services); }
@@ -483,9 +502,9 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
 
   // Friend state: 'none' | 'request_sent' | 'request_received' | 'friends'
   const [friendStatus, setFriendStatus] = useState<"none" | "request_sent" | "request_received" | "friends">("none");
-  const profileReadReady = sessionAuthorized && (isOwnProfile || !profileLoading);
+  const profileReadReady = sessionAuthorized && (isOwnProfile || !profileLoading && signalWaitComplete);
   const activityAccessAllowed = isOwnProfile || (!publicProfileDeleted && (profileForPage?.profilePublic !== false || friendStatus === "friends"));
-  const publicGlobal = useAthletePublicPeriod(userId ?? "", "", "", !!userId && !isOwnProfile && profileReadReady && activityAccessAllowed, true, accessRevision);
+  const publicGlobal = useAthletePublicPeriod(userId ?? "", "", "", !!userId && !isOwnProfile && profileReadReady && activityAccessAllowed, true, accessRevision, trustedSignals);
   const publicPhotoAccess = useMemo(() => ({ readIdentity, accessRevision, generation: publicGlobal.generation }),
     [readIdentity, accessRevision, publicGlobal.generation]);
   const photoRevealScope = useMemo(() => ({ access: publicPhotoAccess, items: publicGlobal.items }), [publicPhotoAccess, publicGlobal.items]);
@@ -538,8 +557,10 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
       .filter((a) => a.summary != null);
 
   // 마지막으로 끝까지 읽은 본인 활동 목록의 입력. 화면 복귀 시 본인 목록은 스크롤을 위해 보존한다(#2067).
-  // 공개 목록은 화면을 떠난 사이 권한이 바뀔 수 있어 복귀 시 서버에서 첫 페이지를 다시 읽는다.
+  // 공개 목록은 같은 서버 접근 신호로 확인한 유효한 결과만 재사용한다.
   const loadedActivityInputs = useRef<readonly unknown[] | null>(null);
+  type PublicRecent = { rows: Activity[]; cursor: string | null; hasMore: boolean };
+  const recentReceipt = useRef<{ key: string; until: number } | null>(null);
   // 본인 목록으로 지금까지 읽은 문서 수(더보기 포함)와 더보기 횟수. 조용한 재읽기가 같은 범위를 읽고,
   // 그 사이 더보기가 붙었으면 재읽기 결과를 버린다.
   const ownActivityDocsRead = useRef(0);
@@ -558,6 +579,7 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
     if (!profileReadReady) return;
     if (!activityAccessAllowed) {
       loadedActivityInputs.current = null;
+      if (!isOwnProfile) removePublicAthleteRead(services, publicRecentCacheKey);
       setActivitiesLoading(false);
       setDisplayActivities([]);
       setLastActivityDoc(null);
@@ -607,8 +629,18 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
 
       try {
         if (!isOwnProfile) {
+          const retained = trustedSignals && getPublicAthleteRead<PublicRecent>(services, publicRecentCacheKey);
+          if (retained) {
+            recentReceipt.current = { key: publicRecentCacheKey, until: retained.until };
+            setDisplayActivities(retained.value.rows); setPublicActivityCursor(retained.value.cursor); setHasMoreActivities(retained.value.hasMore);
+            return;
+          }
+          const requestedAt = Date.now();
           const page = await loadActivityDiscovery(services, { scope: "athlete", targetUid: userId, limit: ACTIVITIES_PAGE_SIZE });
           if (!current()) return;
+          const until = Math.min(requestedAt + PUBLIC_ATHLETE_ACCESS_MS, page.expiresAt);
+          recentReceipt.current = { key: publicRecentCacheKey, until };
+          if (trustedSignals) savePublicAthleteRead(services, publicRecentCacheKey, { rows: page.items, cursor: page.nextCursor, hasMore: !page.exhausted }, until);
           setDisplayActivities(page.items); setPublicActivityCursor(page.nextCursor); setHasMoreActivities(!page.exhausted);
           return;
         }
@@ -645,7 +677,7 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
 
     load();
     return () => { cancelled = true; if (activityGeneration.current === generation) activityGeneration.current++; };
-  }, [userId, isOwnProfile, profileReadReady, activityAccessAllowed, activityAccessCurrent, activityRowsRevision, activityAttempt]);
+  }, [userId, isOwnProfile, profileReadReady, activityAccessAllowed, activityAccessCurrent, activityRowsRevision, activityAttempt, publicRecentCacheKey, services, trustedSignals]);
 
   // 본인 차트는 선택한 연도와 최근 28일의 검증된 범위만 읽는다.
   // 앱 임베드가 숨겼다 다시 보여 같은 입력으로 재실행되면 차트를 비우지 않고 조용히 다시 읽어 바꾼다 —
@@ -781,7 +813,11 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
       if (!isOwnProfile) {
         const page = await loadActivityDiscovery(services, { scope: "athlete", targetUid: userId, limit: 20, ...(publicActivityCursor ? { cursor: publicActivityCursor } : {}) });
         if (!current()) return;
-        setDisplayActivities(previous => [...previous, ...page.items.filter(item => !previous.some(old => old.id === item.id))]);
+        const rows = [...displayActivities, ...page.items.filter(item => !displayActivities.some(old => old.id === item.id))];
+        const receipt = recentReceipt.current;
+        if (trustedSignals && receipt?.key === publicRecentCacheKey)
+          savePublicAthleteRead(services, publicRecentCacheKey, { rows, cursor: page.nextCursor, hasMore: !page.exhausted }, Math.min(receipt.until, page.expiresAt));
+        setDisplayActivities(rows);
         setPublicActivityCursor(page.nextCursor); setHasMoreActivities(!page.exhausted); return;
       }
       const constraints = [
@@ -806,7 +842,7 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
         logClientError("AthletePage.loadMoreActivities", err, { userId, isOwnProfile }, services, identity.viewer);
       if (current()) {
         setActivityReadError(true);
-        if (!isOwnProfile) { setDisplayActivities([]); setPublicActivityCursor(null); setHasMoreActivities(false); }
+        if (!isOwnProfile) { removePublicAthleteRead(services, publicRecentCacheKey); setDisplayActivities([]); setPublicActivityCursor(null); setHasMoreActivities(false); }
       }
     } finally {
       if (current()) setLoadingMore(false);
@@ -817,7 +853,7 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
   // 다시 읽는 동안 두 경로 모두 오류 표시를 먼저 내려 거듭 누를 수 없다.
   const retryActivities = () => {
     if (lastActivityDoc || publicActivityCursor) void handleLoadMoreActivities();
-    else setActivityAttempt(value => value + 1);
+    else { removePublicAthleteRead(services, publicRecentCacheKey); setActivityAttempt(value => value + 1); }
   };
 
   // Fetch my segments
@@ -830,13 +866,14 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
     }
     let active = true;
     setMySegments([]); setSegmentsMore(false); setSegmentCursor(null); setSegmentsBusy(false);
-    loadSegmentMetadataPage({ mode: "creator", creatorUid: userId }, services).then((page) => {
-      if (!active) return;
+    loadSegmentMetadataPage({ mode: "creator", creatorUid: userId }, services,
+      !isOwnProfile && trustedSignals ? { revision: activityRowsRevision } : undefined).then((page) => {
+      if (!active || !activityAccessCurrent()) return;
       setSegmentCursor(page.cursor); setSegmentsMore(page.hasMore);
       setMySegments(page.items.map(data => ({ id: data.id, name: String(data.name ?? ""), distance: Number(data.distance ?? 0), status: String(data.status ?? "active"), createdAt: Number(data.createdAt ?? 0) })));
     }).catch((err) => logClientError("AthletePage.bg", err, {}, services));
     return () => { active = false; };
-  }, [userId, profileReadReady, activityAccessAllowed, readIdentity, services]);
+  }, [userId, profileReadReady, activityAccessAllowed, readIdentity, services, activityAccessCurrent, activityRowsRevision, isOwnProfile, trustedSignals]);
 
   // Check friend relationship
   useEffect(() => {
@@ -1062,8 +1099,13 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
       && publicPresenceRef.current.state !== "deleted" && document.visibilityState !== "hidden";
     if (!userId || !current() || pendingPhotoReveal.current?.scope === photoRevealScope) return;
     const revealFrom = mediaVisible.photos;
+    const authorized = Date.now() < publicGlobal.authorizedUntil && Date.now() < publicGlobal.expiresAt;
+    if (publicPhotosBuffered && authorized) {
+      setMediaVisible(value => ({ ...value, photos: revealFrom + 6 }));
+      return;
+    }
     if (!publicPhotosBuffered) {
-      if (Date.now() < publicGlobal.authorizedUntil) setMediaVisible(value => ({ ...value, photos: revealFrom + 6 }));
+      if (authorized) setMediaVisible(value => ({ ...value, photos: revealFrom + 6 }));
       await publicGlobal.more();
       return;
     }
@@ -1282,7 +1324,7 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
         </div>
         {!isMe && currentUser && (
           <div data-testid="P0-0-4" className="athlete-friend-actions">
-            <ActivitySubscriptionButton targetUid={userId} services={services} size="sm" />
+            <ActivitySubscriptionButton targetUid={userId} services={services} size="sm" accessRevision={activityRowsRevision} />
             {relationshipError && <Button size="sm" onClick={() => setRelationshipAttempt(value => value + 1)}>{t("friend.relationshipFailed")}</Button>}
             {!relationshipLoading && !relationshipError && friendStatus === "none" && canSendFriendRequest && (
               <Button size="sm"
@@ -1436,7 +1478,7 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
           {(profileTab === "overview" || profileTab === "activities") && <>
           {/* 종목 선택은 운동일지·코치와 같은 종목 탭으로 그린다(드롭다운 X). */}
           <div className="athlete-section-heading"><SportFilterTabs value={sport} onChange={setSport} /></div>
-          {!isOwnProfile ? <AthletePublicPeriodExplorer key={userId} targetUid={userId!} accessRevision={accessRevision} /> : chartLoading ? <p role="status">{t("monthly.loading")}</p> : chartError ? <div role="alert"><p><Resolvable resolve={chartLimited ? undefined : { onClick: retryChart }}>{t(chartLimited ? "publicDiscoveryLimit" : "monthly.error")}</Resolvable></p></div> : <AthleteActivityChart selectedYear={chartYear} availableYears={athleteProfileYears(chartSession, chartYear)} onYearChange={setChartYear} loadActivities={sport === "all" ? acceptedLoadActivities : acceptedLoadActivities.filter(activity => getDiscipline(activity.type) === sport)} activities={sport === "all" ? acceptedChartActivities : acceptedChartActivities.filter(activity => getDiscipline(activity.type) === sport)} selected={selectedPeriod} onSelect={setSelectedPeriod} />}
+          {!isOwnProfile ? <AthletePublicPeriodExplorer key={userId} targetUid={userId!} accessRevision={accessRevision} enabled={profileReadReady && activityAccessAllowed} reuseAuthorized={trustedSignals} /> : chartLoading ? <p role="status">{t("monthly.loading")}</p> : chartError ? <div role="alert"><p><Resolvable resolve={chartLimited ? undefined : { onClick: retryChart }}>{t(chartLimited ? "publicDiscoveryLimit" : "monthly.error")}</Resolvable></p></div> : <AthleteActivityChart selectedYear={chartYear} availableYears={athleteProfileYears(chartSession, chartYear)} onYearChange={setChartYear} loadActivities={sport === "all" ? acceptedLoadActivities : acceptedLoadActivities.filter(activity => getDiscipline(activity.type) === sport)} activities={sport === "all" ? acceptedChartActivities : acceptedChartActivities.filter(activity => getDiscipline(activity.type) === sport)} selected={selectedPeriod} onSelect={setSelectedPeriod} />}
 
       {isOwnProfile && !ownTabs && <div data-testid="P0-3"><RouteTabNav revealActive tabs={[
         { to: "/athlete/me", label: t("self.overview"), end: true },
