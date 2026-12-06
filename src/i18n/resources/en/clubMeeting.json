@@ -9,6 +9,7 @@
     "photoPrivacy": "Photos stay on your device. Cards with a photo are kept off the temporary app storage.",
     "removePhoto": "Remove photo",
     "error": {
+      "hostShare": "Couldn’t open the app share sheet. You can try saving the image.",
       "render": "Couldn’t create the card preview.",
       "photo": "Choose a supported image up to 30 MB.",
       "share": "Couldn’t share or save the card. Try again."

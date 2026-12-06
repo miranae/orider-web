@@ -8,6 +8,8 @@ import { useFirebaseServices } from "../../../contexts/FirebaseServicesContext";
 import { useEmbeddedMode } from "../../../embedded/EmbeddedNavigationContext";
 import { useEmbeddedShareImage } from "../../../embedded/shareImage";
 import { useLocalizedNavigate } from "../../../hooks/useLocalizedNavigate";
+import { debugLog, logClientError } from "../../../services/errorLogger";
+import { firebaseDiagnosticCode } from "../../../utils/firebaseErrors";
 import type { ClubMeetingRecap } from "../../../services/clubMeetings";
 import { Alert, Button, Spinner, Stack, Text, ToggleButton, ToggleControls } from "../../../theme/components";
 import { ICON_SIZE } from "../../../theme/tokens/icon";
@@ -46,10 +48,11 @@ export default function MeetingRecapShareDialog({ recap, uid, ownActivityId, pub
   const [ratio, setRatio] = useState<RecapShareRatio>("square");
   const [photo, setPhoto] = useState<ImageBitmap | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [error, setError] = useState<"render" | "photo" | "share" | null>(null);
+  const [error, setError] = useState<"render" | "photo" | "share" | "hostShare" | null>(null);
   const [sharing, setSharing] = useState(false);
   const ownNameOnly = recap.nameOnlyRiders.some(rider => rider.uid === uid);
   const language = i18n.resolvedLanguage ?? i18n.language;
+  const viewer = services.auth.currentUser;
   const labels = useMemo(() => {
     const date = new Date(`${recap.meeting.date}T00:00:00Z`);
     const number = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
@@ -75,22 +78,29 @@ export default function MeetingRecapShareDialog({ recap, uid, ownActivityId, pub
     const { signal } = controller;
     let url: string | undefined;
     void (async () => {
+      let stage: "draw" | "encode" | "preview" = "draw";
       try {
         const canvas = await drawMeetingRecapCard(recap, labels, ratio, photo, signal);
+        stage = "encode";
         const blob = await canvasToPng(canvas, signal);
         if (signal.aborted) return;
         if (!blob) throw new Error("PNG encoding failed");
+        stage = "preview";
         url = URL.createObjectURL(blob);
         setPreview({ url, blob, ratio, photo });
       } catch {
-        if (!signal.aborted) setError("render");
+        if (!signal.aborted) {
+          logClientError("MeetingRecapShareDialog.render", new Error("Crew card preview generation failed"),
+            { stage, ratio, hasPhoto: !!photo }, services, viewer);
+          setError("render");
+        }
       }
     })();
     return () => {
       controller.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [recap, labels, ratio, photo]);
+  }, [recap, labels, ratio, photo, services, viewer]);
 
   async function pickPhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -104,11 +114,13 @@ export default function MeetingRecapShareDialog({ recap, uid, ownActivityId, pub
       setError(null);
       setPhoto(bitmap);
     } catch {
-      if (request === photoRequest.current) setError("photo");
+      if (request === photoRequest.current) {
+        debugLog("MeetingRecapShareDialog.photoDecodeFailed", { bytes: file.size });
+        setError("photo");
+      }
     }
   }
 
-  const viewer = services.auth.currentUser;
   const canExport = () => mounted.current && viewer?.uid === uid && !viewer.isAnonymous
     && services.auth.currentUser === viewer && (services.isSessionApproved?.(viewer) ?? true);
   const currentPreview = preview?.ratio === ratio && preview.photo === photo ? preview : null;
@@ -122,8 +134,13 @@ export default function MeetingRecapShareDialog({ recap, uid, ownActivityId, pub
       if (shareWithHost && !currentPreview.photo) {
         try {
           await shareWithHost(currentPreview.blob, uid, canExport);
-        } catch {
-          if (canExport()) downloadShareCard(currentPreview.blob, fileName);
+        } catch (reason) {
+          logClientError("MeetingRecapShareDialog.hostShare", new Error("App crew card share failed"),
+            { code: firebaseDiagnosticCode(reason), ratio }, services, viewer);
+          if (canExport()) {
+            downloadShareCard(currentPreview.blob, fileName);
+            setError("hostShare");
+          }
         }
       } else {
         const file = new File([currentPreview.blob], fileName, { type: "image/png" });
@@ -133,7 +150,11 @@ export default function MeetingRecapShareDialog({ recap, uid, ownActivityId, pub
         });
       }
     } catch (reason) {
-      if (!isShareCancellation(reason)) setError("share");
+      if (!isShareCancellation(reason)) {
+        logClientError("MeetingRecapShareDialog.share", new Error("Crew card file share failed"),
+          { ratio }, services, viewer);
+        setError("share");
+      }
     } finally {
       setSharing(false);
     }
@@ -143,7 +164,11 @@ export default function MeetingRecapShareDialog({ recap, uid, ownActivityId, pub
     if (!currentPreview || !canExport()) return;
     setError(null);
     try { downloadShareCard(currentPreview.blob, fileName); }
-    catch { setError("share"); }
+    catch {
+      logClientError("MeetingRecapShareDialog.download", new Error("Crew card download failed"),
+        { ratio }, services, viewer);
+      setError("share");
+    }
   }
 
   const rendering = !currentPreview && error !== "render";

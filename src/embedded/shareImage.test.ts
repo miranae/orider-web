@@ -2,10 +2,12 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { Auth } from "firebase/auth";
 import type { FirebaseStorage } from "firebase/storage";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
+import { logClientError } from "../services/errorLogger";
 import { createEmbeddedShareImage, HOST_SHARE_IMAGE_CAPABILITY } from "./shareImage";
 
 const storage = vi.hoisted(() => ({ ref: vi.fn(), uploadBytes: vi.fn(), deleteObject: vi.fn() }));
 vi.mock("firebase/storage", () => storage);
+vi.mock("../services/errorLogger", () => ({ logClientError: vi.fn() }));
 
 function fixture(capabilities = [HOST_SHARE_IMAGE_CAPABILITY]) {
   const viewer = { uid: "rider", isAnonymous: false };
@@ -50,4 +52,15 @@ it("cleans up an uploaded image when host approval is revoked before handoff", a
   await expect(share!(new Blob(["demo"], { type: "image/png" }), "rider", () => true)).rejects.toThrow();
   expect(storage.deleteObject).toHaveBeenCalledWith(storage.uploadBytes.mock.calls[0]?.[0]);
   expect(send).not.toHaveBeenCalled();
+});
+
+it("records a cleanup failure without including the private storage path", async () => {
+  const { share, send } = fixture();
+  send.mockImplementationOnce(() => { throw new Error("Bridge unavailable"); });
+  storage.deleteObject.mockRejectedValueOnce(Object.assign(new Error("share_cards/rider/private.png"), { code: "storage/unauthorized" }));
+  await expect(share!(new Blob(["demo"], { type: "image/png" }), "rider", () => true)).rejects.toThrow("Bridge unavailable");
+  expect(logClientError).toHaveBeenCalledExactlyOnceWith(
+    "embedded.shareImage.cleanup", new Error("Temporary share image cleanup failed"),
+    { code: "storage/unauthorized" }, expect.any(Object), expect.objectContaining({ uid: "rider" }),
+  );
 });

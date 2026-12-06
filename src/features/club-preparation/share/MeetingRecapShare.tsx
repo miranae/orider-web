@@ -4,6 +4,8 @@ import { Share2 } from "lucide-react";
 import { useFirebaseServices } from "../../../contexts/FirebaseServicesContext";
 import { getOwnClubMeetingRecapActivityId, type ClubMeetingRecap } from "../../../services/clubMeetings";
 import { Button } from "../../../theme/components";
+import { logClientError } from "../../../services/errorLogger";
+import { firebaseDiagnosticCode } from "../../../utils/firebaseErrors";
 import { ICON_SIZE } from "../../../theme/tokens/icon";
 import { useClubMeetingsApi } from "../useClubMeetingsApi";
 import MeetingRecapShareDialog from "./MeetingRecapShareDialog";
@@ -24,11 +26,16 @@ export default function MeetingRecapShare({ eventId, uid, publicClubUrl }: Props
 
   useEffect(() => {
     let current = true;
+    const viewer = services.auth.currentUser;
     void getClubMeetingRecap(eventId)
       .then(recap => { if (current) setAvailable(recap.state === "ready"); })
-      .catch(() => { if (current) setAvailable(false); });
+      .catch(reason => {
+        logClientError("MeetingRecapShare.availability", new Error("Crew card availability check failed"),
+          { code: firebaseDiagnosticCode(reason) }, services, viewer);
+        if (current) setAvailable(false);
+      });
     return () => { current = false; };
-  }, [eventId, getClubMeetingRecap]);
+  }, [eventId, getClubMeetingRecap, services]);
 
   async function openPreview() {
     const viewer = services.auth.currentUser;
@@ -42,10 +49,16 @@ export default function MeetingRecapShare({ eventId, uid, publicClubUrl }: Props
       if (!canRead() || recap.state !== "ready") { setAvailable(false); return; }
       let ownActivityId: string | undefined;
       if (recap.nameOnlyRiders.some(rider => rider.uid === uid)) {
-        ownActivityId = await getOwnClubMeetingRecapActivityId(services, eventId).catch(() => undefined);
+        ownActivityId = await getOwnClubMeetingRecapActivityId(services, eventId).catch(reason => {
+          logClientError("MeetingRecapShare.ownActivity", new Error("Own meeting activity lookup failed"),
+            { code: firebaseDiagnosticCode(reason) }, services, viewer);
+          return undefined;
+        });
       }
       if (canRead()) setPreview({ recap, ownActivityId });
-    } catch {
+    } catch (reason) {
+      logClientError("MeetingRecapShare.open", new Error("Crew card recap lookup failed"),
+        { code: firebaseDiagnosticCode(reason) }, services, viewer);
       setAvailable(false);
     } finally {
       setOpening(false);

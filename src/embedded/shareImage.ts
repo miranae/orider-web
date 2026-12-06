@@ -1,6 +1,8 @@
 import { createContext, useContext } from "react";
 import { deleteObject, ref, uploadBytes, type FirebaseStorage } from "firebase/storage";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
+import { logClientError } from "../services/errorLogger";
+import { firebaseDiagnosticCode } from "../utils/firebaseErrors";
 import type { EmbeddedBridge } from "./bridge";
 
 export const HOST_SHARE_IMAGE_CAPABILITY = "host.shareImage.v1";
@@ -32,7 +34,12 @@ export function createEmbeddedShareImage(
       if (!allowed()) throw new Error("share-image/session");
       bridge.send("share.image", { storagePath });
     } catch (error) {
-      if (services.auth.currentUser === viewer) await deleteObject(object).catch(() => {});
+      if (services.auth.currentUser === viewer) {
+        await deleteObject(object).catch(reason => {
+          logClientError("embedded.shareImage.cleanup", new Error("Temporary share image cleanup failed"),
+            { code: firebaseDiagnosticCode(reason) }, services, viewer);
+        });
+      }
       throw error;
     }
   };

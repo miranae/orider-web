@@ -9,6 +9,7 @@
     "photoPrivacy": "Las fotos se usan en tu dispositivo. Las tarjetas con foto no se suben al almacenamiento temporal de la app.",
     "removePhoto": "Quitar foto",
     "error": {
+      "hostShare": "No se pudo abrir el menú de la app. Puedes intentar guardar la imagen.",
       "render": "No se pudo crear la vista previa.",
       "photo": "Elige una imagen compatible de hasta 30 MB.",
       "share": "No se pudo compartir o guardar la tarjeta. Inténtalo de nuevo."
