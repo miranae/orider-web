@@ -150,8 +150,9 @@ describe("event participant privacy boundaries", () => {
     let rejectReady!: (error: Error) => void;
     vi.mocked(ensureAppCheckReady).mockReturnValue(new Promise<void>((resolve, reject) => { ready = resolve; rejectReady = reject; }));
     const view = show(<EventDetailPage />);
-    fireEvent.click(await screen.findByRole("button", { name: eventStrings["detail.button.sendToParticipants"] }));
-    await waitFor(() => expect(ensureAppCheckReady).toHaveBeenCalledOnce());
+    const send = await screen.findByRole("button", { name: eventStrings["detail.button.sendToParticipants"] });
+    await act(async () => { fireEvent.click(send); });
+    expect(ensureAppCheckReady).toHaveBeenCalledOnce();
     expect(dialog.confirm).toHaveBeenCalledWith(
       eventStrings["detail.confirm.sendCourse"].replace("{{name}}", "Sendable course"),
       { title: eventStrings["detail.button.sendToParticipants"], confirmLabel: eventStrings["detail.button.sendToParticipants"] },

@@ -994,10 +994,14 @@ it("re-sends only the failed media request when its failure text is pressed", as
     if (input.kind === "highlights" && ++highlights === 1) throw new Error("offline");
     return { data: { items: [], scope: "recent", complete: true, nextCursor: null } };
   });
-  renderWithProviders(<AthletePage />, { authenticated: true, user: { uid: "athlete-1" } });
-  fireEvent.click(await screen.findByRole("button", { name: "미디어 기록을 불러오지 못했습니다." }));
-  await waitFor(() => expect(highlights).toBe(2));
-  await waitFor(() => expect(screen.queryByText("미디어 기록을 불러오지 못했습니다.")).not.toBeInTheDocument());
+  await act(async () => {
+    renderWithProviders(<AthletePage />, { authenticated: true, user: { uid: "athlete-1" } });
+  });
+  const section = screen.getByRole("heading", { name: "주요 성과" }).closest("section")!;
+  const retry = within(section).getByRole("button", { name: "미디어 기록을 불러오지 못했습니다." });
+  await act(async () => { fireEvent.click(retry); });
+  expect(highlights).toBe(2);
+  expect(screen.queryByText("미디어 기록을 불러오지 못했습니다.")).not.toBeInTheDocument();
   expect(mockCallableInvocations.filter(call => call.name === "getAthleteProfilePreview" && (call.data as { kind?: string })?.kind === "photos")).toHaveLength(1);
 });
 it("sends the owner's empty activity text to the import window", async () => {
