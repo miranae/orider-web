@@ -92,9 +92,13 @@
 }
 
 .coach-history-list > h2 { margin-block: 0 var(--space-3); }
+/* 자동 배치에 맡기면 빈 2행(로딩·오류 자리)으로 올라가 목록 위에 붙는다 — 목록 아래 4행에 고정. */
+.coach-history-list__more { grid-row: 4; margin-block-start: var(--space-2); }
 .coach-history-list__items {
   grid-row: 3;
   display: grid;
+  /* 목록이 칸보다 길면 auto 행이 항목 min-height(72px)로 눌려 제목·날짜 위아래가 잘린다 — 행은 내용 높이 고정, 넘치는 건 스크롤. */
+  grid-auto-rows: max-content;
   align-content: start;
   gap: var(--space-2);
   min-height: 0;
