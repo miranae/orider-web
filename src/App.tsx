@@ -429,11 +429,12 @@ export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
   const { pathname, search, hash, state } = location;
-  const needsInviteCleanup = meetingInviteUrlToClean(pathname, search);
+  const needsInviteCleanup = meetingInviteUrlToClean(pathname, search, hash);
   useEffect(() => {
     if (needsInviteCleanup) {
-      const cleanSearch = stashMeetingInvite(new URL(`${pathname}${search}${hash}`, window.location.origin));
-      void navigate({ pathname, search: cleanSearch ?? "", hash }, { replace: true, state });
+      const cleanUrl = new URL(`${pathname}${search}${hash}`, window.location.origin);
+      stashMeetingInvite(cleanUrl);
+      void navigate({ pathname, search: cleanUrl.search, hash: cleanUrl.hash }, { replace: true, state });
       return;
     }
     clearDepartedMeetingInvite(pathname);

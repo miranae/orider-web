@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import { afterEach, expect, it } from "vitest";
 import { buildOnboardingRedirectTarget } from "../../components/Layout";
 import { clearFocusedClub, readFocusedClub } from "../../features/group/focusedClub";
-import { clearMeetingInvite, readMeetingInvite, stashMeetingInvite } from "../../features/group/meetingInviteEntry";
+import { appendMeetingInviteForExternalBrowser, clearMeetingInvite, readMeetingInvite, stashMeetingInvite } from "../../features/group/meetingInviteEntry";
 import MeetingInviteRedirect from "./MeetingInviteRedirect";
 afterEach(() => {
   clearFocusedClub();
@@ -39,4 +39,23 @@ it("discards an invalid credential while still removing it from the embedded URL
   stashMeetingInvite();
   expect(window.location.search).toBe("");
   expect(readMeetingInvite("club", "event")).toBeNull();
+});
+
+it("hands the meeting credential to a fresh same-origin browser and strips its fragment on arrival", () => {
+  window.history.replaceState(null, "", "/ko/m/club/event?invite=ABCD2345");
+  stashMeetingInvite();
+  const destination = appendMeetingInviteForExternalBrowser(new URL("/ko/m/club/event", window.location.origin));
+  expect(destination.search).toBe("");
+  expect(destination.hash).toBe("#invite=ABCD2345");
+  expect(window.location.hash).toBe("");
+  expect(appendMeetingInviteForExternalBrowser(new URL("/ko/m/club/other", window.location.origin)).hash).toBe("");
+  expect(appendMeetingInviteForExternalBrowser(new URL("https://other.invalid/ko/m/club/event")).hash).toBe("");
+
+  clearMeetingInvite("club");
+  window.history.replaceState(null, "", destination);
+  stashMeetingInvite();
+  expect(window.location.hash).toBe("");
+  expect(window.location.search).toBe("");
+  expect(readMeetingInvite("club", "event")).toBe("ABCD-2345");
+  expect(sessionStorage.getItem("orider:focus-club")).toBeNull();
 });

@@ -2,6 +2,7 @@ import { looksLikeLangCode, stripLangPrefix } from "../../i18n/detector";
 
 export const CLUB_LINK_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const INVITE_QUERY_CODE = /^[A-Za-z0-9]{4,12}$/;
+const INVITE_FRAGMENT = "#invite=";
 
 type MeetingIdentity = { groupId: string; meetingId: string };
 let stashedInvite: (MeetingIdentity & { code: string; embedded: boolean }) | null = null;
@@ -25,25 +26,38 @@ function entryMeeting(pathname: string): MeetingIdentity | null {
   return { groupId, meetingId };
 }
 
-export function meetingInviteUrlToClean(pathname: string, search: string): boolean {
+export function meetingInviteUrlToClean(pathname: string, search: string, hash = ""): boolean {
   const path = inviteEntryPath(pathname);
   return (/^\/m\//.test(path) || /^\/embed\/event\/[^/]+\/meeting\//.test(path))
-    && new URLSearchParams(search).has("invite");
+    && (new URLSearchParams(search).has("invite") || hash.startsWith(INVITE_FRAGMENT));
 }
 
 /** Remove all credential parameters before routing, Firebase initialization or telemetry. */
-export function stashMeetingInvite(url = new URL(window.location.href)): string | null {
-  if (!meetingInviteUrlToClean(url.pathname, url.search)) return null;
-  const code = url.searchParams.get("invite");
+export function stashMeetingInvite(url = new URL(window.location.href)): void {
+  if (!meetingInviteUrlToClean(url.pathname, url.search, url.hash)) return;
+  const fragment = url.hash.startsWith(INVITE_FRAGMENT);
+  const code = url.searchParams.get("invite") ?? (fragment ? new URLSearchParams(url.hash.slice(1)).get("invite") : null);
   const meeting = entryMeeting(url.pathname);
   stashedInvite = meeting && code && INVITE_QUERY_CODE.test(code)
     ? { ...meeting, code, embedded: inviteEntryPath(url.pathname).startsWith("/embed/") }
     : null;
   url.searchParams.delete("invite");
-  if (window.location.pathname === url.pathname && meetingInviteUrlToClean(url.pathname, window.location.search)) {
+  if (fragment) url.hash = "";
+  if (window.location.pathname === url.pathname &&
+    meetingInviteUrlToClean(url.pathname, window.location.search, window.location.hash)) {
     window.history.replaceState(window.history.state, "", url);
   }
-  return url.search;
+}
+
+/** Hand off to a fresh browser context without including the invitation in the HTTP request. */
+export function appendMeetingInviteForExternalBrowser(destination: URL): URL {
+  const identity = entryMeeting(destination.pathname);
+  if (destination.origin === window.location.origin && inviteEntryPath(destination.pathname).startsWith("/m/") &&
+    identity && stashedInvite && !stashedInvite.embedded &&
+    identity.groupId === stashedInvite.groupId && identity.meetingId === stashedInvite.meetingId) {
+    destination.hash = `${INVITE_FRAGMENT}${encodeURIComponent(stashedInvite.code)}`;
+  }
+  return destination;
 }
 
 export function readMeetingInvite(groupId: string, meetingId: string): string | null {

@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../contexts/AuthContext";
 import { clearFocusedClub, meetingAppLink, type FocusedClub } from "../../features/group/focusedClub";
+import { appendMeetingInviteForExternalBrowser } from "../../features/group/meetingInviteEntry";
 import { useGroup } from "../../hooks/useGroup";
 import { useInPlaceSignIn } from "../../hooks/useInPlaceSignIn";
 import { logClientError } from "../../services/errorLogger";
@@ -38,6 +39,11 @@ export default function FocusedClubHeader({ focus }: { focus: FocusedClub }) {
     return () => controller.abort();
   }, [groupId, uid]);
 
+  const openExternalBrowser = () => {
+    const destination = appendMeetingInviteForExternalBrowser(new URL(browserPath, window.location.origin));
+    window.location.assign(`kakaotalk://web/openExternal?url=${encodeURIComponent(destination.href)}`);
+  };
+
   const openApp = () => {
     if (!appLink) return;
     const fallback = appLink.fallback;
@@ -68,10 +74,9 @@ export default function FocusedClubHeader({ focus }: { focus: FocusedClub }) {
           {meetingPath && <LocalizedLink to={meetingPath} className={buttonClass({ variant: "ghost", size: "sm", touchHeight: true })}>{t("focusedClub.meeting")}</LocalizedLink>}
           {appLink && <Button variant="secondary" size="sm" touchHeight onClick={openApp}>{t("focusedClub.openApp")}</Button>}
           {/kakaotalk/i.test(agent) && (
-            <a className={buttonClass({ variant: "secondary", size: "sm", touchHeight: true })}
-              href={`kakaotalk://web/openExternal?url=${encodeURIComponent(new URL(browserPath, window.location.origin).href)}`}>
+            <Button variant="secondary" size="sm" touchHeight onClick={openExternalBrowser}>
               {t("focusedClub.openBrowser")}
-            </a>
+            </Button>
           )}
           {!loading && !uid && <Button variant="secondary" size="sm" touchHeight loading={pending} onClick={() => void login()}>{t("focusedClub.signIn")}</Button>}
           <LocalizedLink to="/" onClick={clearFocusedClub} className={buttonClass({ variant: "ghost", size: "sm", touchHeight: true })}>{t("focusedClub.fullSite")}</LocalizedLink>
