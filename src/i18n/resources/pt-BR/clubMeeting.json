@@ -13,7 +13,11 @@
       "render": "Não foi possível criar a prévia do cartão.",
       "photo": "Escolha uma imagem compatível de até 30 MB.",
       "share": "Não foi possível compartilhar ou salvar o cartão. Tente novamente."
-    }
+    },
+    "together_one": "{{count}} ciclista junto",
+    "together_other": "{{count}} ciclistas juntos",
+    "publicBasis_one": "Mediana de {{count}} pedalada pública",
+    "publicBasis_other": "Mediana de {{count}} pedaladas públicas"
   },
   " (사용 중지)": " (inativo)",
   " 가져온 경로의 수치와 다를 수 있습니다.": " Os valores de rota importados podem diferir.",
