@@ -55,7 +55,7 @@ import { ACTIVITY_SUBSCRIPTIONS_ENABLED } from "../config/activitySubscriptions"
 import { useActivitySubscriptions } from "../hooks/useActivitySubscriptions";
 import { useMobile } from "../hooks/useMobile";
 import { isSportUiEnabled } from "../config/sportFeatures";
-import { Card, Chip, Disclosure, Text, buttonClass } from "../theme/components";
+import { Card, Chip, Disclosure, List, ListRow, Text, buttonClass, listActionClass } from "../theme/components";
 import { useStickySidebar } from "../hooks/useStickySidebar";
 import type { Activity } from "@shared/types";
 import "./DashboardPage.css";
@@ -583,7 +583,11 @@ function DashboardContent() {
               </div>
             </Card>}
 </>}
-    guidance={showYearRecapBanner ? <Link to="/athlete/me/records">{t("todayStrip.recap")}</Link> : !profile?.stravaConnected ? <Link to="/settings/connections">{t("feed.empty.ctaConnectStrava")}</Link> : null}
+    guidance={showYearRecapBanner || !profile?.stravaConnected
+      ? <List><li><Link className={listActionClass()} to={showYearRecapBanner ? "/athlete/me/records" : "/settings/connections"}>
+        <ListRow title={showYearRecapBanner ? t("todayStrip.recap") : t("feed.empty.ctaConnectStrava")} chevron />
+      </Link></li></List>
+      : null}
   /> : null;
 
   const activityFeed = <MobileFeedPage

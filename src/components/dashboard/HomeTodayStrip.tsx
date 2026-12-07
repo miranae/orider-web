@@ -25,11 +25,16 @@ function HomeTodaySummary({ discipline }: { discipline: "bike" | "run" | "swim" 
   const state = useTodayTrainingDecision(user?.uid, discipline);
   if (!getRuntimeConfig().trainingDecisionEnabled) return null;
   const session = state.decision && state.decision.scheduledProjectionValidUntil > Date.now() ? primaryEffectiveSession(state.decision) : null;
+  const planPath = `/coach/plan?sport=${discipline}`;
+  // 정한 운동이 없으면 안내 문구 자체가 「정하기」다 — 머리 링크와 같은 말을 두 번 하지 않는다.
+  const undecided = !state.loading && !state.unavailable && !session;
   return <Card data-testid="H2-2-1" data-home-slot="today" data-surface="home" header={<div className="home-today-header">
     <Text as="h2" variant="subtitle">{t("todayStrip.today")}</Text>
-    <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm", flush: "end" })} to={`/coach/plan?sport=${discipline}`}>{t("todayStrip.choose")}</LocalizedLink>
+    {!undecided && <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm", flush: "end" })} to={planPath}>{t("todayStrip.choose")}</LocalizedLink>}
   </div>}>
-    <Text as="p" variant="bodySmall" tone="secondary"><GlossaryText>{state.loading ? t("todayStrip.loading") : state.unavailable ? t("todayStrip.unavailable") : session ? `${tTraining(`decision.workout.${session.current.workout}`, { defaultValue: session.current.workout })} · ${tTraining("decision.duration", { value: session.current.durationMin })}` : t("todayStrip.noToday")}</GlossaryText></Text>
+    <Text as="p" variant="bodySmall" tone="secondary">{undecided
+      ? <Resolvable resolve={{ to: planPath }}>{t("todayStrip.noToday")}</Resolvable>
+      : <GlossaryText>{state.loading ? t("todayStrip.loading") : state.unavailable ? t("todayStrip.unavailable") : `${tTraining(`decision.workout.${session!.current.workout}`, { defaultValue: session!.current.workout })} · ${tTraining("decision.duration", { value: session!.current.durationMin })}`}</GlossaryText>}</Text>
   </Card>;
 }
 /** 목표가 있을 때만 미래 예측을 읽는다. 현재 CTL 계산의 폴백으로 사용하지 않는다. */
@@ -137,7 +142,7 @@ export default function HomeTodayStrip({ discipline, conditionDiscipline = disci
   const weeklyDetailSlot = weeklyDetails && <div className="home-today-weekly" data-testid="H2-3-2">{weeklyDetails}</div>;
   if (part === "insights") {
     // 긴 기간에서 짧은 기간 순: 연간 회고(안내) → 이번 달 → 주간(최근 12주) → 지난주 러닝 회고. 그 아래 최근 7일 활동은 DashboardPage 가 둔다.
-    const guidanceSlot = guidance && <Card variant="flat" className="home-today-guidance" data-testid="H2-5-1" data-home-slot="guidance">{guidance}</Card>;
+    const guidanceSlot = guidance && <Card padding="compact" data-testid="H2-5-1" data-home-slot="guidance">{guidance}</Card>;
     const insightSlots = <>{guidanceSlot}{goalSlot}{weeklyDetailSlot}{recapSlot}</>;
     return <div className="home-today-strip home-today-strip--insights" data-testid="home-today-insights">{insightSlots}</div>;
   }

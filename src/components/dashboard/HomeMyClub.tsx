@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { Users } from "lucide-react";
 import Avatar from "../Avatar";
+import { ICON_SIZE } from "../../theme/tokens/icon";
 import { LocalizedLink as Link } from "../LocalizedLink";
 import { LoadingSkeleton } from "../redesign";
 import { useLocalizedNavigate } from "../../hooks/useLocalizedNavigate";
@@ -72,7 +74,9 @@ export default function HomeMyClub({ uid }: { uid: string }) {
         <Stack gap="var(--space-2)">
           <div className="home-my-club-header">
             <Link to={base} data-testid="F1-1" className="home-my-club-identity">
-              <Avatar name={club.name} imageUrl={club.avatarUrl ?? undefined} size="md" />
+              {/* 클럽 이미지가 없으면 사람 아바타의 색 글자 대신 차분한 클럽 아이콘 — 카드 안에서 튀지 않게. */}
+              {club.avatarUrl ? <Avatar name={club.name} imageUrl={club.avatarUrl} size="md" />
+                : <span className="home-my-club-mark" aria-hidden="true"><Users size={ICON_SIZE.md} /></span>}
               <div className="home-my-club-heading">
                 <Text as="span" variant="caption" tone="secondary">{t("myClub.title")}</Text>
                 <Text as="h2" variant="subtitle" className="home-my-club-title">{club.name}</Text>

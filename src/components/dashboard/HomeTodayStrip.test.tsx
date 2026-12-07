@@ -3,9 +3,9 @@ import { GlossaryProvider } from "../common/GlossaryProvider";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ user: { uid: "owner", isAnonymous: false } as { uid: string; isAnonymous: boolean } | null, enabled: true, appCheck: null as Promise<void> | null, eventsFailed: false, eventsEmpty: false, goalsFailed: false, decisionFailed: false, callable: vi.fn(), goal: null as null | { id: string; title: string; eventDate: number }, snapshot: vi.fn(), projection: null as null | {goalId: string; goalDay: {ctl: number}} }));
+const mocks = vi.hoisted(() => ({ user: { uid: "owner", isAnonymous: false } as { uid: string; isAnonymous: boolean } | null, enabled: true, appCheck: null as Promise<void> | null, eventsFailed: false, eventsEmpty: false, goalsFailed: false, decisionFailed: false, undecided: false, callable: vi.fn(), goal: null as null | { id: string; title: string; eventDate: number }, snapshot: vi.fn(), projection: null as null | {goalId: string; goalDay: {ctl: number}} }));
 vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => ({ user: mocks.user }) }));
-vi.mock("../../hooks/useTodayTrainingDecision", () => ({ useTodayTrainingDecision: () => ({ loading: false, unavailable: mocks.decisionFailed, decision: mocks.decisionFailed ? null : { scheduledProjectionValidUntil: Date.now() + 60000, representativeSessionId: "session", effectiveSessions: [{ sessionId: "session", current: { workout: "easy", durationMin: 30 } }] } }) }));
+vi.mock("../../hooks/useTodayTrainingDecision", () => ({ useTodayTrainingDecision: () => ({ loading: false, unavailable: mocks.decisionFailed, decision: mocks.decisionFailed || mocks.undecided ? null : { scheduledProjectionValidUntil: Date.now() + 60000, representativeSessionId: "session", effectiveSessions: [{ sessionId: "session", current: { workout: "easy", durationMin: 30 } }] } }) }));
 vi.mock("../../services/runtimeConfig", () => ({ getRuntimeConfig: () => ({ trainingDecisionEnabled: mocks.enabled }) }));
 vi.mock("../../services/firebase", () => ({ firestore: {}, functions: {}, ensureAppCheckReady: () => mocks.appCheck ?? Promise.resolve() }));
 vi.mock("../../services/errorLogger", () => ({ logClientError: vi.fn() }));
@@ -19,7 +19,7 @@ function HomeTodayStrip(stripProps: ComponentProps<typeof HomeTodayStripPart>) {
 }
 const props = { discipline: "bike" as const, fitness: { ctl: 20, atl: 30, tsb: -10 }, weeklyDetails: null, monthlyKm: 100, weeklyAverageKm: 50, guidance: "Guide" };
 describe("home today strip", () => {
-  beforeEach(() => { mocks.user = { uid: "owner", isAnonymous: false }; mocks.enabled = true; mocks.appCheck = null; mocks.eventsFailed = false; mocks.eventsEmpty = false; mocks.goalsFailed = false; mocks.decisionFailed = false; mocks.goal = null; mocks.projection = null; vi.clearAllMocks(); });
+  beforeEach(() => { mocks.user = { uid: "owner", isAnonymous: false }; mocks.enabled = true; mocks.appCheck = null; mocks.eventsFailed = false; mocks.eventsEmpty = false; mocks.goalsFailed = false; mocks.decisionFailed = false; mocks.undecided = false; mocks.goal = null; mocks.projection = null; vi.clearAllMocks(); });
   it("keeps goal recovery scoped to running when the goal snapshot fails", () => {
     mocks.goalsFailed = true;
     render(<MemoryRouter><HomeTodayStrip {...props} discipline="run" /></MemoryRouter>);
@@ -192,4 +192,11 @@ describe("home today strip", () => {
     } finally { now.mockRestore(); }
   });
 
+  it("makes the undecided notice itself the plan link instead of repeating it in the header", () => {
+    mocks.undecided = true;
+    render(<MemoryRouter><HomeTodayStrip {...props} /></MemoryRouter>);
+    const today = screen.getByTestId("H2-2-1");
+    expect(within(today).getAllByRole("link")).toHaveLength(1);
+    expect(within(today).getByRole("link", { name: "오늘 운동을 코치에서 정해보세요" })).toHaveAttribute("href", expect.stringContaining("/coach/plan?sport=bike"));
+  });
 });
