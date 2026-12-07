@@ -6,7 +6,7 @@ export type { WeeklyTssBar } from "../components/dashboard/WeeklyTrainingLoadBar
 import GlossaryText from "../components/common/GlossaryText";
 import InfoTip from "../components/InfoTip";
 import { GlossaryProvider } from "../components/common/GlossaryProvider";
-import { useState, useRef, useMemo } from "react";
+import { useState, useRef, useMemo, type ComponentProps } from "react";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -490,7 +490,7 @@ function DashboardContent() {
 
   </div> : null;
 
-  const todayStrip = !isMobile && user && !user.isAnonymous ? <HomeTodayStrip discipline={discipline === "tri" ? "bike" : discipline} conditionDiscipline={discipline}
+  const todayStrip = (placement: Pick<ComponentProps<typeof HomeTodayStrip>, "part" | "afterToday">) => !isMobile && user && !user.isAnonymous ? <HomeTodayStrip {...placement} discipline={discipline === "tri" ? "bike" : discipline} conditionDiscipline={discipline}
     fitness={showFitnessNumbers ? kpiFitness : null} conditionSummary={conditionSummary}
     threshold={{ label: thresholdKpi.label, value: thresholdKpi.value === "—"
       ? <Resolvable resolve={{ to: discipline === "run" ? thresholdSettingsHref("run", FOCUS_TARGETS.thresholdPace) : thresholdSettingsHref("bike", FOCUS_TARGETS.ftp) }}>—</Resolvable>
@@ -634,9 +634,10 @@ function DashboardContent() {
           {weekChip && <Chip>{weekChip}</Chip>}
         </Card>}
         {runningJourney}
+        {/* 주간 이동거리·이번 달 활동은 왼쪽 칸 아래 — 오른쪽 칸은 오늘 판단(컨디션·오늘 운동·내 클럽)에 집중한다. */}
+        {todayStrip({ part: "insights" })}
       </aside>
       <section className="desktop-dashboard-feed" aria-label={t("feed.title")}>
-        {myClub}
         {activityFeed}
       </section>
       <aside ref={rightRailRef} className="desktop-dashboard-right">
@@ -646,7 +647,7 @@ function DashboardContent() {
           params.set("sport", next === "tri" ? "all" : next);
           return params;
         })} /></div></div>
-        {todayStrip}
+        {todayStrip({ afterToday: myClub })}
         {!isRunTab && <Card padding="card" className="desktop-dashboard-community">
           <Text as="h2" variant="eyebrow">{t("sidebar.community.title")}</Text>
           <div className="desktop-dashboard-community-list">{KOREAN_CYCLING_COMMUNITIES.map(community => <a key={community.name} href={community.url} target="_blank" rel="noopener noreferrer">

@@ -67,13 +67,22 @@ beforeEach(async () => { await i18n.changeLanguage("ko"); vi.clearAllMocks(); st
 });
 afterEach(cleanup);
 
-it.each([true, false])("places the club card above the activities (mobile=%s)", async mobile => {
-  state.mobile = mobile;
+it("places the club card above the activities on mobile", async () => {
+  state.mobile = true;
   show();
   const card = await screen.findByRole("region", { name: "내 클럽" });
   await within(card).findByRole("heading", { name: "Fixture Club" });
   const feed = screen.getByTestId("mobile-journey-slot");
   expect(card.compareDocumentPosition(feed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("places the club card in the desktop right rail, outside the activity feed", async () => {
+  state.mobile = false;
+  const { container } = show();
+  const card = await screen.findByRole("region", { name: "내 클럽" });
+  await within(card).findByRole("heading", { name: "Fixture Club" });
+  expect(container.querySelector(".desktop-dashboard-right")?.contains(card)).toBe(true);
+  expect(container.querySelector(".desktop-dashboard-feed")?.contains(card)).toBe(false);
 });
 
 it("leaves the club card and its callable out for anonymous visitors", () => {

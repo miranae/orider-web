@@ -87,9 +87,11 @@ function HomeGoalSummary({ discipline, monthlyKm, monthlyFlowPercent, weeklyAver
     </div>
   </Card>;
 }
-export default function HomeTodayStrip({ discipline, conditionDiscipline = discipline, fitness, conditionSummary, threshold, thresholdSummary, weeklyDetails, monthlyKm, monthlyFlowPercent, runningRecap, weeklyAverageKm, mobile, guidance, secondaryDetails }: {
+export default function HomeTodayStrip({ discipline, conditionDiscipline = discipline, fitness, conditionSummary, threshold, thresholdSummary, weeklyDetails, monthlyKm, monthlyFlowPercent, runningRecap, weeklyAverageKm, mobile, guidance, secondaryDetails, part = "rail", afterToday }: {
   discipline: "bike" | "run" | "swim"; conditionDiscipline?: "bike" | "run" | "swim" | "tri"; fitness: { ctl: number; atl: number; tsb: number } | null;
   conditionSummary?: ReactNode; threshold?: { label: string; value: ReactNode }; thresholdSummary?: ReactNode; weeklyDetails: ReactNode; runningRecap?: ReactNode; monthlyFlowPercent?: number | null; monthlyKm: number; weeklyAverageKm: number; mobile?: boolean; guidance?: ReactNode; secondaryDetails?: ReactNode;
+  /** rail: 오른쪽 칸(컨디션·오늘 운동·afterToday·일정·안내), insights: 왼쪽 칸 아래(주간 이동거리·이번 달 활동·러닝 회고). */
+  part?: "rail" | "insights"; afterToday?: ReactNode;
 }) {
   const { user } = useAuth();
   const { t } = useTranslation("dashboard");
@@ -133,15 +135,14 @@ export default function HomeTodayStrip({ discipline, conditionDiscipline = disci
   const goalSlot = <HomeGoalSummary discipline={discipline} monthlyFlowPercent={monthlyFlowPercent} monthlyKm={monthlyKm} weeklyAverageKm={weeklyAverageKm} />;
   const recapSlot = runningRecap && <div data-testid="H2-3-4">{runningRecap}</div>;
   const weeklyDetailSlot = weeklyDetails && <div className="home-today-weekly" data-testid="H2-3-2">{weeklyDetails}</div>;
-  const primarySlots = discipline === "run" ? <>
-    {conditionSlot}<HomeTodaySummary discipline={discipline} />{goalSlot}{recapSlot}{weeklyDetailSlot}
-  </> : <>
-    {conditionSlot}<HomeTodaySummary discipline={discipline} />{weeklyDetailSlot}{recapSlot}{goalSlot}
-  </>;
+  if (part === "insights") {
+    const insightSlots = discipline === "run" ? <>{goalSlot}{recapSlot}{weeklyDetailSlot}</> : <>{weeklyDetailSlot}{recapSlot}{goalSlot}</>;
+    return <div className="home-today-strip home-today-strip--insights" data-testid="home-today-insights">{insightSlots}</div>;
+  }
   const secondarySlots = <div className="home-today-secondary">
     {secondaryDetails}
     <HomeUpcomingEvents />
     {guidance && <Card variant="flat" className="home-today-guidance" data-testid="H2-5-1" data-home-slot="guidance">{guidance}</Card>}
   </div>;
-  return <div className="home-today-strip" data-testid="home-today-strip">{primarySlots}{secondarySlots}</div>;
+  return <div className="home-today-strip" data-testid="home-today-strip">{conditionSlot}<HomeTodaySummary discipline={discipline} />{afterToday}{secondarySlots}</div>;
 }
