@@ -1,4 +1,26 @@
 {
+  "myClub": {
+    "title": "My Club",
+    "switchClub": "Switch club",
+    "switchFailed": "Could not switch clubs. Try choosing again.",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "live": "Live",
+    "indoor": "Indoor",
+    "outdoor": "Outdoor",
+    "registered": "Registered",
+    "notRegistered": "Not registered",
+    "noMeetings": "No upcoming meetings",
+    "viewResults": "View results",
+    "resultsPending": "Results pending",
+    "unread": "New updates {{total}}",
+    "joinTitle": "Join a club with an invite code",
+    "inviteCode": "Invite code",
+    "join": "Join",
+    "browse": "Browse clubs",
+    "loadFailed": "Could not load your club",
+    "retry": "Try again"
+  },
   "header": {
     "greetingPrefix": "Hi, ",
     "greetingSuffix": ".",

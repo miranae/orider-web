@@ -298,8 +298,8 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
       <div className="mobile-feed-card-header">
         <span className="mobile-feed-card-avatar"><Avatar userId={activity.userId} name={nickname} imageUrl={activity.profileImage} size={40} className="mobile-feed-author-avatar" /></span>
         <div className="mobile-feed-card-identity">
-          <Text as="div" variant="bodySmall" size="md" weight={600} tone="primary" className="mobile-feed-author-name">{nickname}</Text>
-          <Text as="div" variant="caption" size="sm" tone="tertiary" className="mobile-feed-activity-metadata">
+          <Text as="div" variant="subtitle" tone="primary" className="mobile-feed-author-name">{nickname}</Text>
+          <Text as="div" variant="caption" tone="tertiary" className="mobile-feed-activity-metadata">
             <time dateTime={timestamp?.iso}>{occurredAt}</time>
             {device && <span>{`·\u00a0${device}`}</span>}
             {region && <span>{`·\u00a0${region}`}</span>}
@@ -309,7 +309,7 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
         <span className="mobile-feed-card-sport" role="img" aria-label={activitySportLabel}>
           {activitySport ? <HomeActivitySportIcon sport={activitySport} size={ICON_SIZE.lg} /> : getDisciplineIcon(null)}
         </span>
-        <Text as="h3" variant="title" size="xl" weight={700} tone="primary" className="mobile-feed-activity-title">
+        <Text as="h3" variant="title" weight={700} tone="primary" className="mobile-feed-activity-title">
           {activity.description || t("mobileFeed.defaultActivity")}
         </Text>
         {showDataWarning && (

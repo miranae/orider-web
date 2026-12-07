@@ -1,7 +1,7 @@
 .event-results-surface { --ft-page-title-size: var(--fs-xl); --ft-page-title-line-height: 1.4; }
 .event-results-surface h1 { overflow-wrap: anywhere; }
 .event-results-surface .event-results-card-title { font-size: var(--ft-title-size) !important; font-weight: var(--ft-title-weight); line-height: var(--ft-title-line-height); }
-.event-results-surface .ds-text--eyebrow { font-family: inherit; letter-spacing: normal; font-size: var(--ft-body-size); }
+.event-results-surface .ds-text--eyebrow { font-family: inherit; letter-spacing: normal; }
 .event-results-surface .ds-btn__label { display: inline-flex; align-items: center; gap: var(--space-2); }
 .event-results-surface .ds-chip { display: inline-flex; align-items: center; gap: var(--space-1); }
 .event-results-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }

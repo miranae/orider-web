@@ -1128,7 +1128,7 @@ function CoursePageContent() {
           { k: t("maxGrade"), v: course.maximumGrade.toFixed(1), u: "%", help: t("maxGradeHelp") },
         ].map((cell) => (
           <div key={cell.k} className="course-stat">
-            <Text as="div" variant="body">{cell.help ? <InfoTip title={cell.k} content={cell.help} label={cell.k}>{cell.k}</InfoTip> : cell.k}</Text>
+            <Text as="div" variant="eyebrow">{cell.help ? <InfoTip title={cell.k} content={cell.help} label={cell.k}>{cell.k}</InfoTip> : cell.k}</Text>
             <div><Text variant="dataMedium">{cell.v}</Text><Text variant="unit">{cell.u}</Text></div>
           </div>
         ))}

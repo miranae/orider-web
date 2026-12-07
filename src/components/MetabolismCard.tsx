@@ -103,7 +103,7 @@ export default function MetabolismCard({
         <div style={metricStyle}>
           <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", marginBottom: "var(--space-2)" }}>
             <Dot color="var(--lime)" />
-            <Text variant="bodySmall" weight={600} size="xs"><InfoTip title={term("terms.fatmax.label")} content={term("terms.fatmax.description")}
+            <Text variant="label" weight={600}><InfoTip title={term("terms.fatmax.label")} content={term("terms.fatmax.description")}
               label={term("openLabel", { term: t("metabolism.fatMaxZone") })} termId="fatmax">{t("metabolism.fatMaxZone")}</InfoTip></Text>
           </div>
           <div style={{ display: "flex", alignItems: "baseline", gap: "var(--space-1)", lineHeight: 1 }}>
@@ -119,7 +119,7 @@ export default function MetabolismCard({
           <div style={metricStyle}>
             <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", marginBottom: "var(--space-2)" }}>
               <Dot color="var(--aqua)" />
-              <Text variant="eyebrow" size="xs">{t("metabolism.sustainable")}</Text>
+              <Text variant="eyebrow">{t("metabolism.sustainable")}</Text>
             </div>
             <div style={{ display: "flex", alignItems: "baseline", gap: "var(--space-1)", lineHeight: 1 }}>
               <Text variant="dataLarge" style={{ color: "var(--aqua)" }}>{sustainText}</Text>
@@ -134,7 +134,7 @@ export default function MetabolismCard({
           <div style={metricStyle}>
             <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", marginBottom: "var(--space-2)" }}>
               <Dot color="var(--violet)" />
-              <Text variant="eyebrow" size="xs">{t("metabolism.tssAtFatMax")}</Text>
+              <Text variant="eyebrow">{t("metabolism.tssAtFatMax")}</Text>
             </div>
             <div style={{ display: "flex", alignItems: "baseline", gap: "var(--space-1)", lineHeight: 1 }}>
               <Text variant="dataLarge" style={{ color: "var(--violet)" }}>{fatMax.tssAtFatMax}</Text>

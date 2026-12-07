@@ -821,7 +821,7 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
             >
               {STATUS_LABELS[eventInfo.status] ?? eventInfo.status}
             </Chip>
-            <h1 className="text-[length:var(--fs-base)] font-semibold truncate" style={{ color: "var(--ink-0)", margin: 0, fontSize: "var(--ft-body-size)" }}>
+            <h1 className="text-[length:var(--fs-md)] font-semibold truncate" style={{ color: "var(--ink-0)", margin: 0, fontSize: "var(--ft-body-size)" }}>
               {eventInfo.name}
             </h1>
             {!trackingEnded && <span style={{ fontSize: "var(--ft-body-size)", color: "var(--ink-3)" }}>· {worldReconnecting && `${t("dashboard.worldReconnecting")} · `}{t("dashboard.lastUpdated", { time: timeAgo(snapshot?.timestamp, t) })}</span>}

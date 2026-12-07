@@ -317,7 +317,7 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
     <div className={embedded ? "course-prepare-embedded" : undefined} data-testid={embedded ? "course-prepare-calculator" : undefined} style={{ maxWidth: embedded ? "100%" : 760, margin: "0 auto", padding: embedded ? 0 : "var(--space-4)" }}>
       <Stack gap="var(--space-4)">
         {!embedded && <div>
-          <Text as="h1" variant="title" size="xl">
+          <Text as="h1" variant="title">
             {t("title")}
           </Text>
           <Text as="p" tone="secondary">
@@ -538,7 +538,7 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
                 />
               </div>
             )}
-            {!embedded && <Text as="p" tone="secondary" size="sm" style={{ marginTop: "var(--space-3)" }}>
+            {!embedded && <Text as="p" variant="bodySmall" tone="secondary" style={{ marginTop: "var(--space-3)" }}>
               {t("result.disclaimer")}
             </Text>}
           </Card>

@@ -1,4 +1,26 @@
 {
+  "myClub": {
+    "title": "Mi club",
+    "switchClub": "Cambiar de club",
+    "switchFailed": "No se pudo cambiar de club. Vuelve a elegir uno.",
+    "today": "Hoy",
+    "tomorrow": "Mañana",
+    "live": "En curso",
+    "indoor": "En interior",
+    "outdoor": "Al aire libre",
+    "registered": "Inscripción confirmada",
+    "notRegistered": "Sin inscripción",
+    "noMeetings": "No hay encuentros programados",
+    "viewResults": "Ver resultados",
+    "resultsPending": "Resultados en preparación",
+    "unread": "Novedades {{total}}",
+    "joinTitle": "Únete a un club con un código de invitación",
+    "inviteCode": "Código de invitación",
+    "join": "Unirme",
+    "browse": "Explorar clubes",
+    "loadFailed": "No se pudo cargar tu club",
+    "retry": "Volver a intentar"
+  },
   "header": {
     "greetingPrefix": "Hola, ",
     "greetingSuffix": ".",

@@ -1,4 +1,5 @@
 import { useEmbeddedContent } from "../../embedded/surfaceLoading";
+import { useMyClubSeen } from "../../hooks/useMyClubHome";
 import FirebaseSessionBoundary from "../../contexts/FirebaseSessionBoundary";
 import { useLocalizedPath } from "../../hooks/useLocalizedNavigate";
 import { useClubMeetingsApi } from "../../features/club-preparation/useClubMeetingsApi";
@@ -45,7 +46,7 @@ function GroupEventsContent() {
   const { t, i18n } = useTranslation(["group", "event"]);
   const { groupId } = useParams();
   const clubHomePath = useLocalizedPath(`/club/${groupId ?? ""}`);
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const {
     role,
     loading: roleLoading,
@@ -59,6 +60,8 @@ function GroupEventsContent() {
     error: groupError,
     retry: retryGroup,
   } = useGroup(groupId, accessKey);
+  useMyClubSeen(!authLoading && role && !roleLoading ? user?.uid : undefined,
+    !groupLoading && group?.id === groupId ? groupId : undefined, "meetings");
   const meetingScope = `${user?.uid ?? ""}:${groupId ?? ""}:${role ?? ""}`;
   const currentMeetingScope = useRef(meetingScope);
   currentMeetingScope.current = meetingScope;

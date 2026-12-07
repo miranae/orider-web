@@ -1,4 +1,26 @@
 {
+  "myClub": {
+    "title": "내 클럽",
+    "switchClub": "클럽 바꾸기",
+    "switchFailed": "클럽을 바꾸지 못했습니다. 다시 선택해 주세요.",
+    "today": "오늘",
+    "tomorrow": "내일",
+    "live": "진행 중",
+    "indoor": "실내",
+    "outdoor": "실외",
+    "registered": "신청 완료",
+    "notRegistered": "미신청",
+    "noMeetings": "예정된 모임 없음",
+    "viewResults": "결과 보기",
+    "resultsPending": "결과 정리 중",
+    "unread": "새 소식 {{total}}",
+    "joinTitle": "초대 코드로 클럽 가입",
+    "inviteCode": "초대 코드",
+    "join": "가입",
+    "browse": "클럽 둘러보기",
+    "loadFailed": "클럽 정보를 불러오지 못했습니다",
+    "retry": "다시 시도"
+  },
   "header": {
     "greetingPrefix": "안녕하세요, ",
     "greetingSuffix": "님.",
