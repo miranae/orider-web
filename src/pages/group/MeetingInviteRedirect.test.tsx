@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import { afterEach, expect, it } from "vitest";
 import { buildOnboardingRedirectTarget } from "../../components/Layout";
 import { clearFocusedClub, readFocusedClub } from "../../features/group/focusedClub";
-import { appendMeetingInviteForExternalBrowser, clearMeetingInvite, readMeetingInvite, stashMeetingInvite } from "../../features/group/meetingInviteEntry";
+import { appendMeetingInviteForExternalBrowser, clearDepartedMeetingInvite, clearMeetingInvite, readMeetingInvite, stashMeetingInvite } from "../../features/group/meetingInviteEntry";
 import MeetingInviteRedirect from "./MeetingInviteRedirect";
 afterEach(() => {
   clearFocusedClub();
@@ -32,28 +32,30 @@ it("scrubs the web credential before router, onboarding and analytics observe th
   expect(readMeetingInvite("club", "wrong-event")).toBeNull();
 });
 
-it("ignores embedded URL credentials and preserves the remaining fragment", () => {
+it("keeps embedded URL credentials out of the web invite flow and preserves the remaining fragment", () => {
   window.history.replaceState(null, "", "/ko/embed/event/event/meeting/club/event?invite=ABCD2345#invite=LANG4321&heading&handoff=hand-off");
   stashMeetingInvite();
   expect(window.location.search).toBe("");
   expect(window.location.hash).toBe("#heading&handoff=hand-off");
   expect(readMeetingInvite("club", "event")).toBeNull();
+  clearDepartedMeetingInvite("/");
 });
 
-it("reopens the compact invite link in a fresh same-origin browser and strips its query on arrival", () => {
+it("reopens the compact invite in a fresh same-origin browser without sending its code as a query", () => {
   window.history.replaceState(null, "", "/ko/m/club/event?invite=ABCD2345");
   stashMeetingInvite();
-  const destination = appendMeetingInviteForExternalBrowser(new URL("/ko/m/club/event", window.location.origin));
-  expect(destination.search).toBe("?invite=ABCD2345");
-  expect(destination.hash).toBe("");
+  const destination = appendMeetingInviteForExternalBrowser(new URL("/ko/m/club/event?invite=OLD23456#handoff=hand-off", window.location.origin));
+  expect(destination.search).toBe("");
+  expect(new URLSearchParams(destination.hash.slice(1)).get("invite")).toBe("ABCD2345");
+  expect(new URLSearchParams(destination.hash.slice(1)).get("handoff")).toBe("hand-off");
   expect(window.location.hash).toBe("");
-  expect(appendMeetingInviteForExternalBrowser(new URL("/ko/m/club/other", window.location.origin)).search).toBe("");
-  expect(appendMeetingInviteForExternalBrowser(new URL("https://other.invalid/ko/m/club/event")).search).toBe("");
+  expect(appendMeetingInviteForExternalBrowser(new URL("/ko/m/club/other", window.location.origin)).hash).toBe("");
+  expect(appendMeetingInviteForExternalBrowser(new URL("https://other.invalid/ko/m/club/event")).hash).toBe("");
 
   clearMeetingInvite("club");
   window.history.replaceState(null, "", destination);
   stashMeetingInvite();
-  expect(window.location.hash).toBe("");
+  expect(window.location.hash).toBe("#handoff=hand-off");
   expect(window.location.search).toBe("");
   expect(readMeetingInvite("club", "event")).toBe("ABCD-2345");
   expect(sessionStorage.getItem("orider:focus-club")).toBeNull();
