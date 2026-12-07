@@ -41,6 +41,11 @@
 .ds-btn--discord .ds-btn__icon { font-size: var(--dim-icon-s); }
 .ds-btn--sm { height: var(--space-7); padding: 0 var(--space-3); font-size: var(--ft-body-small-size); gap: var(--space-1); }
 .ds-btn--lg { height: var(--space-8); padding: 0 var(--space-5); font-size: var(--ft-body-large-size); }
+/* flush: 바탕 없는 버튼 글자를 카드 글자선에 맞춤 — 크기별 안쪽 여백만큼 당긴다. */
+.ds-btn--flush-start { margin-inline-start: calc(var(--ds-btn-pad-x, var(--dim-button-padding-horizontal)) * -1); }
+.ds-btn--flush-end { margin-inline-end: calc(var(--ds-btn-pad-x, var(--dim-button-padding-horizontal)) * -1); }
+.ds-btn--sm.ds-btn--flush-start, .ds-btn--sm.ds-btn--flush-end { --ds-btn-pad-x: var(--space-3); }
+.ds-btn--lg.ds-btn--flush-start, .ds-btn--lg.ds-btn--flush-end { --ds-btn-pad-x: var(--space-5); }
 @media (prefers-reduced-motion: reduce) { .ds-btn { transition: none; } .ds-btn:active:not(:disabled) { transform: none; } }
 
 /* 모든 버튼: sm 시각 크기는 유지하되 실제 터치 영역을 최소 44px 로 확장 (#401).

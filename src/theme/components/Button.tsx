@@ -14,6 +14,8 @@ import { cn } from './cn';
  */
 export type ButtonVariant = 'primary' | 'secondary' | 'neutral' | 'ghost' | 'outline' | 'danger' | 'discord';
 export type ButtonSize = 'sm' | 'md' | 'lg';
+/** 바탕 없는 버튼의 글자를 주변 글자선에 맞춘다 — 그 쪽 안쪽 여백만큼 바깥으로 당긴다. */
+export type ButtonFlush = 'start' | 'end';
 
 export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> {
   variant?: ButtonVariant;
@@ -32,6 +34,8 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   touchHeight?: boolean;
   /** 44px 히트 오버레이 옵트아웃 — 버튼이 44px 미만 간격으로 밀집한 툴바/그룹에서 사용 (#401). */
   dense?: boolean;
+  /** 바탕 없는(ghost) 버튼의 글자를 카드 글자선에 맞춤 — 머리 오른쪽 링크는 'end', 본문 왼쪽 링크는 'start'. */
+  flush?: ButtonFlush;
   /** 원형 + 떠 있는 그림자 — 화면 위에 띄우는 주 동작(FAB). 위치는 감싸는 기능 CSS 가 정한다. */
   floating?: boolean;
   leadingIcon?: ReactNode;
@@ -49,8 +53,8 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
  * @example
  * <Link to="/x" className={buttonClass({ variant: 'primary', size: 'sm' })}>이동</Link>
  */
-export function buttonClass(opts: { variant?: ButtonVariant; size?: ButtonSize; iconOnly?: boolean; block?: boolean; wrap?: boolean; align?: 'center' | 'start'; touchHeight?: boolean; floating?: boolean; className?: string } = {}): string {
-  const { variant = 'secondary', size = 'md', iconOnly, block, wrap, align, touchHeight, floating, className } = opts;
+export function buttonClass(opts: { variant?: ButtonVariant; size?: ButtonSize; iconOnly?: boolean; block?: boolean; wrap?: boolean; align?: 'center' | 'start'; touchHeight?: boolean; floating?: boolean; flush?: ButtonFlush; className?: string } = {}): string {
+  const { variant = 'secondary', size = 'md', iconOnly, block, wrap, align, touchHeight, floating, flush, className } = opts;
   return [
     'ds-btn',
     `ds-btn--${variant}`,
@@ -61,6 +65,7 @@ export function buttonClass(opts: { variant?: ButtonVariant; size?: ButtonSize; 
     align === 'start' && 'ds-btn--align-start',
     touchHeight && 'ds-btn--touch-height',
     floating && 'ds-btn--floating',
+    flush && `ds-btn--flush-${flush}`,
     className,
   ].filter(Boolean).join(' ');
 }
@@ -77,6 +82,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     dense,
     touchHeight,
     floating,
+    flush,
     leadingIcon,
     trailingIcon,
     disabled,
@@ -105,6 +111,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         dense && 'ds-btn--dense',
         touchHeight && 'ds-btn--touch-height',
         floating && 'ds-btn--floating',
+        flush && `ds-btn--flush-${flush}`,
         loading && 'ds-btn--loading',
         className,
       )}

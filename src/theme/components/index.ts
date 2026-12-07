@@ -13,7 +13,7 @@
  *   </Stack>
  * </Card>
  */
-export { Button, buttonClass, type ButtonProps, type ButtonVariant, type ButtonSize } from './Button';
+export { Button, buttonClass, type ButtonProps, type ButtonVariant, type ButtonSize, type ButtonFlush } from './Button';
 export { IconButton, type IconButtonProps } from './IconButton';
 export { Card, type CardProps, type CardVariant, type CardPadding } from './Card';
 export {

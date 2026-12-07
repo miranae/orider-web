@@ -27,7 +27,7 @@ function HomeTodaySummary({ discipline }: { discipline: "bike" | "run" | "swim" 
   const session = state.decision && state.decision.scheduledProjectionValidUntil > Date.now() ? primaryEffectiveSession(state.decision) : null;
   return <Card data-testid="H2-2-1" data-home-slot="today" data-surface="home" header={<div className="home-today-header">
     <Text as="h2" variant="subtitle">{t("todayStrip.today")}</Text>
-    <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm" })} to={`/coach/plan?sport=${discipline}`}>{t("todayStrip.choose")}</LocalizedLink>
+    <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm", flush: "end" })} to={`/coach/plan?sport=${discipline}`}>{t("todayStrip.choose")}</LocalizedLink>
   </div>}>
     <Text as="p" variant="bodySmall" tone="secondary"><GlossaryText>{state.loading ? t("todayStrip.loading") : state.unavailable ? t("todayStrip.unavailable") : session ? `${tTraining(`decision.workout.${session.current.workout}`, { defaultValue: session.current.workout })} · ${tTraining("decision.duration", { value: session.current.durationMin })}` : t("todayStrip.noToday")}</GlossaryText></Text>
   </Card>;
@@ -66,7 +66,7 @@ function HomeGoalSummary({ discipline, monthlyKm, monthlyFlowPercent, weeklyAver
   const countdown = goal ? goalCountdown(goal.targetDate ?? goal.eventDate) : "—";
   return <Card data-home-slot="goal" header={<div className="home-today-header">
     <Text as="h2" variant="subtitle">{current && !current.loading && !current.failed && !goal && weeklyAverageKm > 0 ? discipline === "run" ? <>{t("todayStrip.monthFlow")} · {t(getDisciplineLabelKey(discipline))}</> : t("todayStrip.monthFlowAllTitle") : <>{t("todayStrip.goal")} · {t(getDisciplineLabelKey(discipline))}</>}</Text>
-    {(goal || current?.failed) && <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm" })} to={`/coach/goals?sport=${discipline}`}>{t("todayStrip.goalLink")}</LocalizedLink>}
+    {(goal || current?.failed) && <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm", flush: "end" })} to={`/coach/goals?sport=${discipline}`}>{t("todayStrip.goalLink")}</LocalizedLink>}
   </div>}>
     <div data-testid="H2-3-3" className="flex flex-col gap-2">
       {!current || current.loading || current.failed ? <Text as="p" variant="bodySmall" tone="tertiary">{t(current?.failed ? "todayStrip.unavailable" : "todayStrip.loading")}</Text>
@@ -76,11 +76,11 @@ function HomeGoalSummary({ discipline, monthlyKm, monthlyFlowPercent, weeklyAver
             {countdown !== "—" && <Chip><Text variant="caption" mono><InfoTip title={t("todayStrip.goalCountdownTitle")} content={t("todayStrip.goalCountdownHelp")} label={t("todayStrip.goalCountdownLabel")} termId="countdown">{countdown}</InfoTip></Text></Chip>}
             {user && <HomeGoalForecast uid={user.uid} discipline={discipline} goalId={goal.id} />}
           </div>
-        </> : weeklyAverageKm <= 0 ? <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm" })} to={`/coach/goals?sport=${discipline}`}>{t("todayStrip.createGoal")}</LocalizedLink>
+        </> : weeklyAverageKm <= 0 ? <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm", flush: "start" })} to={`/coach/goals?sport=${discipline}`}>{t("todayStrip.createGoal")}</LocalizedLink>
           : <>
             <Text variant="dataSmall" mono><GlossaryText>{t(discipline === "run" ? "todayStrip.monthFlowValue" : "todayStrip.monthFlowAllValue", { distance: Math.round(monthlyKm), percent: monthlyFlowPercent ?? "—" })}</GlossaryText></Text>
             <div className="flex flex-wrap items-center gap-2">
-              <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm" })} to={`/coach/analysis?sport=${discipline === "run" ? "run" : "tri"}`}>{t("todayStrip.analysisLink")}</LocalizedLink>
+              <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm", flush: "start" })} to={`/coach/analysis?sport=${discipline === "run" ? "run" : "tri"}`}>{t("todayStrip.analysisLink")}</LocalizedLink>
               <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm" })} to={`/coach/goals?sport=${discipline}`}>{t("todayStrip.createGoal")}</LocalizedLink>
             </div>
           </>}
@@ -97,7 +97,7 @@ export default function HomeTodayStrip({ discipline, conditionDiscipline = disci
   const conditionSlot = (
     <Card data-testid="H2-1-1" data-home-slot="condition" header={<div className="home-today-header">
       <Text as="h2" variant="subtitle">{t(getDisciplineLabelKey(conditionDiscipline))} · {t("todayStrip.condition")}</Text>
-      <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm" })} to={`/coach/condition?sport=${conditionDiscipline}`}>{t("todayStrip.conditionLink")}</LocalizedLink>
+      <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm", flush: "end" })} to={`/coach/condition?sport=${conditionDiscipline}`}>{t("todayStrip.conditionLink")}</LocalizedLink>
     </div>}>
       <div className="home-today-condition-body">
         {conditionSummary}
