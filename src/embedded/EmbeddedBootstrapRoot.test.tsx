@@ -427,7 +427,6 @@ describe("EmbeddedBootstrapRoot session gate", () => {
     renderBootstrap(bridge, "/ko/embed/event/event/meeting/club/event", "event-detail");
     await act(async () => bridge.emit(hostMessage("host.authorize", { expectedUid: "owner-1", contractVersion: 1 })));
     act(() => bridge.emit(hostMessage("host.sessionAccepted", { ...acceptedPayload(), invite: "ABCD2345" }, "session")));
-
     expect(bridge.sent).toContainEqual({
       type: "surface.error", payload: { code: "invalid_host_payload" }, requestId: "session",
     });

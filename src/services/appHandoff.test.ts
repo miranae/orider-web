@@ -11,7 +11,7 @@ vi.mock("./handoffRedeem", () => ({ redeemHandoffCode: vi.fn() }));
 vi.mock("firebase/auth", () => ({ signInWithCustomToken: vi.fn(), signOut: vi.fn() }));
 
 
-import { clearMeetingInvite, stashMeetingInvite } from "../features/group/meetingInviteEntry";
+import { clearMeetingInvite, readMeetingInvite, stashMeetingInvite } from "../features/group/meetingInviteEntry";
 import { signInWithCustomToken, signOut } from "firebase/auth";
 import { redeemHandoffCode } from "./handoffRedeem";
 import { debugLog } from "./errorLogger";
@@ -102,11 +102,12 @@ describe("extractHandoffCode", () => {
 });
 
 describe("stash → consume", () => {
-  it("redeems fragment handoff after compact web invite cleanup preserves it", async () => {
-    setPageUrl(`/ko/m/club/event?invite=ABCD2345&mode=preview#section&handoff=${VALID}`);
+  it("keeps the compact invite and redeems the login code when both arrive in the fragment", async () => {
+    setPageUrl(`/ko/m/club/event?mode=preview#invite=ABCD2345&section&handoff=${VALID}`);
     vi.mocked(redeemHandoffCode).mockResolvedValue("custom-token");
 
     stashMeetingInvite();
+    expect(readMeetingInvite("club", "event")).toBe("ABCD-2345");
     expect(window.location.search).toBe("?mode=preview");
     expect(window.location.hash).toBe(`#section&handoff=${VALID}`);
 

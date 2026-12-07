@@ -12,9 +12,11 @@ import { DialogProvider } from "../contexts/DialogContext";
 import { ToastProvider, useToast } from "../contexts/ToastContext";
 import { EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "./EmbeddedNavigationContext";
 import {
+  clearEmbeddedUrlInvite,
   formatMeetingInviteCode,
   isEmbeddedMeetingInvitePath,
   parseMeetingInviteCode,
+  readEmbeddedUrlInvite,
   type EmbeddedMeetingInvite,
 } from "../features/group/meetingInviteEntry";
 import { MEETING_RIDE_CAPABILITY } from "./meetingRideBridge";
@@ -1118,22 +1120,27 @@ export default function EmbeddedBootstrapRoot({
           safeSend("surface.error", { code: "auth_uid_mismatch" }, message.requestId);
           return;
         }
-        if (meetingInviteAdvertised && isRecord(message.payload) && "invite" in message.payload) {
-          const code = parseMeetingInviteCode(message.payload.invite);
-          const pathname = readPathname();
-          if (!code) {
-            logClientError("embedded.meetingInvite", new Error("embedded-bridge/invalid-meeting-invite"),
-              undefined, hostDiagnosticServices);
-          } else if (surfaceKind === "event-detail" && isEmbeddedMeetingInvitePath(pathname)) {
-            const invite: EmbeddedMeetingInvite = {
-              pathname,
-              code: formatMeetingInviteCode(code),
-              clear: () => setSession(current => current?.meetingInvite === invite
+        const pathname = readPathname();
+        const hostSupportsMeetingInvite = accepted.hostCapabilities.includes(MEETING_INVITE_CAPABILITY);
+        const payload = message.payload;
+        const hasBridgeInvite = meetingInviteAdvertised && isRecord(payload) && "invite" in payload;
+        if (hostSupportsMeetingInvite) clearEmbeddedUrlInvite(pathname);
+        const code = hasBridgeInvite ? parseMeetingInviteCode(payload.invite) : readEmbeddedUrlInvite(pathname);
+        if (hasBridgeInvite && !code) {
+          logClientError("embedded.meetingInvite", new Error("embedded-bridge/invalid-meeting-invite"),
+            undefined, hostDiagnosticServices);
+        } else if (code && surfaceKind === "event-detail" && isEmbeddedMeetingInvitePath(pathname)) {
+          const invite: EmbeddedMeetingInvite = {
+            pathname,
+            code: formatMeetingInviteCode(code),
+            clear: () => {
+              clearEmbeddedUrlInvite(pathname);
+              setSession(current => current?.meetingInvite === invite
                 ? { ...current, meetingInvite: undefined }
-                : current),
-            };
-            accepted.meetingInvite = invite;
-          }
+                : current);
+            },
+          };
+          accepted.meetingInvite = invite;
         }
         prepareTrainingSurfaceCacheOwner(currentUid);
         if (rootRef.current) applyHostContract(rootRef.current, accepted, liveDarkRef.current);

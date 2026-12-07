@@ -11,6 +11,7 @@ export interface EmbeddedMeetingInvite {
 
 type MeetingIdentity = { groupId: string; meetingId: string };
 let stashedInvite: (MeetingIdentity & { code: string }) | null = null;
+let embeddedUrlInvite: { path: string; code: string } | null = null;
 
 export function parseMeetingInviteCode(value: unknown): string | null {
   return typeof value === "string" && INVITE_CODE.test(value) ? value : null;
@@ -46,28 +47,34 @@ function isEmbeddedMeetingEntry(path: string): boolean {
   return /^\/embed\/event\/[^/]+\/meeting\//.test(path);
 }
 
-function withoutEmbeddedInviteFragment(path: string, hash: string): string {
-  if (!isEmbeddedMeetingEntry(path) || !hash) return hash;
+function withoutInviteFragment(hash: string): string {
+  if (!hash) return hash;
   const parts = hash.slice(1).split("&").filter(part => !new URLSearchParams(part).has("invite"));
   return parts.length ? `#${parts.join("&")}` : "";
 }
 
 export function meetingInviteUrlToClean(pathname: string, search: string, hash = ""): boolean {
   const path = inviteEntryPath(pathname);
-  return ((path.startsWith("/m/") || isEmbeddedMeetingEntry(path)) && new URLSearchParams(search).has("invite"))
-    || withoutEmbeddedInviteFragment(path, hash) !== hash;
+  return (path.startsWith("/m/") || isEmbeddedMeetingEntry(path))
+    && (new URLSearchParams(search).has("invite") || withoutInviteFragment(hash) !== hash);
 }
 
 /** Remove invite parameters before routing, Firebase initialization or telemetry. */
 export function stashMeetingInvite(url = new URL(window.location.href)): void {
   if (!meetingInviteUrlToClean(url.pathname, url.search, url.hash)) return;
+  const path = inviteEntryPath(url.pathname);
+  const queryCode = url.searchParams.get("invite");
   const meeting = entryMeeting(url.pathname);
   if (meeting) {
-    const code = parseMeetingInviteCode(url.searchParams.get("invite"));
+    const code = parseMeetingInviteCode(queryCode ?? new URLSearchParams(url.hash.slice(1)).get("invite"));
     stashedInvite = code ? { ...meeting, code } : null;
   }
+  if (isEmbeddedMeetingInvitePath(path)) {
+    const code = parseMeetingInviteCode(queryCode);
+    embeddedUrlInvite = code ? { path, code } : null;
+  }
   url.searchParams.delete("invite");
-  const cleanedHash = withoutEmbeddedInviteFragment(inviteEntryPath(url.pathname), url.hash);
+  const cleanedHash = withoutInviteFragment(url.hash);
   if (cleanedHash !== url.hash) url.hash = cleanedHash;
   if (window.location.pathname === url.pathname &&
     meetingInviteUrlToClean(url.pathname, window.location.search, window.location.hash)) {
@@ -80,7 +87,9 @@ export function appendMeetingInviteForExternalBrowser(destination: URL): URL {
   const identity = entryMeeting(destination.pathname);
   if (destination.origin === window.location.origin && identity && stashedInvite &&
     identity.groupId === stashedInvite.groupId && identity.meetingId === stashedInvite.meetingId) {
-    destination.searchParams.set("invite", stashedInvite.code);
+    destination.searchParams.delete("invite");
+    const hash = withoutInviteFragment(destination.hash);
+    destination.hash = hash ? `${hash}&invite=${stashedInvite.code}` : `invite=${stashedInvite.code}`;
   }
   return destination;
 }
@@ -88,6 +97,14 @@ export function appendMeetingInviteForExternalBrowser(destination: URL): URL {
 export function readMeetingInvite(groupId: string, meetingId: string): string | null {
   if (stashedInvite?.groupId !== groupId || stashedInvite.meetingId !== meetingId) return null;
   return formatMeetingInviteCode(stashedInvite.code);
+}
+
+export function readEmbeddedUrlInvite(pathname: string): string | null {
+  return embeddedUrlInvite?.path === inviteEntryPath(pathname) ? embeddedUrlInvite.code : null;
+}
+
+export function clearEmbeddedUrlInvite(pathname: string): void {
+  if (embeddedUrlInvite?.path === inviteEntryPath(pathname)) embeddedUrlInvite = null;
 }
 
 /** Redirect login replaces this document and would discard the invitation. */
@@ -98,6 +115,7 @@ export function hasWebMeetingInvite(pathname: string): boolean {
 }
 
 export function clearDepartedMeetingInvite(pathname: string): void {
+  if (embeddedUrlInvite && embeddedUrlInvite.path !== inviteEntryPath(pathname)) embeddedUrlInvite = null;
   if (!stashedInvite) return;
   const { groupId, meetingId } = stashedInvite;
   const entry = entryMeeting(pathname);
