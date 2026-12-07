@@ -121,12 +121,6 @@
       "retry": "Recargar lista"
     }
   },
-  "yearRecap": {
-    "eyebrow": "Temporada de diciembre",
-    "title": "Repasa tu año sobre la bici",
-    "desc": "Resume distancia, tiempo, desnivel, constancia de 90 días y tendencias mensuales en una tarjeta para compartir.",
-    "cta": "Ver resumen"
-  },
   "streak": {
     "allEyebrow": "Rutina de actividad en todos los deportes",
     "allTitle": "Racha de {{count}} semanas con actividad",

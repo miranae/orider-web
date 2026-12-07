@@ -1,11 +1,3 @@
-.home-my-club {
-  margin-block-end: var(--space-4);
-}
-
-.home-my-club-card {
-  min-block-size: calc(var(--dim-button-height) * 4 + var(--space-4) * 3 + var(--space-2) * 4);
-}
-
 .home-my-club-header,
 .home-my-club-identity {
   display: flex;
@@ -51,9 +43,4 @@
   align-items: center;
   gap: var(--space-2);
 }
-
-/* 데스크톱 오른쪽 칸(오늘 운동 아래): 최소 높이는 피드 위에서 활동이 밀려 내려가지 않게 잡아 둔 자리라 여기선 필요 없다.
-   칸 사이 간격은 오른쪽 칸 grid gap 이 맡는다. */
-.desktop-dashboard-right .home-my-club { margin-block-end: 0; }
-.desktop-dashboard-right .home-my-club-card { min-block-size: 0; }
 

@@ -121,12 +121,6 @@
       "retry": "Recarregar lista"
     }
   },
-  "yearRecap": {
-    "eyebrow": "Temporada de dezembro",
-    "title": "Reveja seu ano de pedal",
-    "desc": "Resuma distância, tempo, elevação, constância de 90 dias e tendências mensais em um card para compartilhar.",
-    "cta": "Ver retrospectiva"
-  },
   "streak": {
     "allEyebrow": "Rotina de atividades em todos os esportes",
     "allTitle": "Sequência de {{count}} semanas de atividade",

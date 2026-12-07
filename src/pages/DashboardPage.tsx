@@ -286,7 +286,8 @@ function DashboardContent() {
   // ── 러닝 탭 전용 데이터 (§3.0 / §3.4c / §3.7) ────────────────────────────
   // 8주 창 하나로 리캡(3주)과 러너 레벨(8주)을 함께 커버한다 — 쿼리 1회.
   const isRunTab = discipline === "run";
-  const isRunningJourneyActive = isMobile ? mobileSportFilter === "run" : isRunTab;
+  // 모바일 홈은 피드만이라 러닝 안내를 그리지 않는다 — 러닝 기록·기록표도 데스크톱 러닝 탭에서만 읽는다.
+  const isRunningJourneyActive = !isMobile && isRunTab;
   const showOwnerRunningSummary = isRunningJourneyActive && !!user && !user.isAnonymous && !authLoading;
   const showOwnerRunningJourney = showOwnerRunningSummary;
   const RUN_HISTORY_WEEKS = 8;
@@ -589,7 +590,6 @@ function DashboardContent() {
     anonIntro={isMobile ? <HomeBrandIntro layout="banner" onStart={() => { void handleGuestSignIn(); }} starting={signInPending} /> : undefined}
     activitySearch={activitySearch}
     feedNavigationKey={feedNavigationKey}
-    runningJourney={isMobile ? runningJourney : undefined}
     activities={activities}
     loading={loading}
     error={feedError}
@@ -597,7 +597,6 @@ function DashboardContent() {
     hasMore={hasMore}
     loadingMore={loadingMore}
     onLoadMore={loadMore}
-    showYearRecapBanner={isMobile && showYearRecapBanner}
     currentUserId={user?.uid ?? null}
     friendIds={[...friendIds]}
     subscriptionIds={subscriptions.ids}
@@ -607,10 +606,10 @@ function DashboardContent() {
     datePreset={mobileDatePreset}
     hasUnfilteredActivity={hasUnfilteredActivity}
   />;
-  // 모바일 홈은 첫 피드 진입 속도와 집중도를 위해 (내 클럽 카드와) 활동 피드만 노출하고,
-  // 컨디션·오늘 훈련·목표·주간 KPI 조회와 UI는 코치 탭으로 분리한다 (R8).
+  // 모바일 홈은 활동 피드만 — 내 클럽·연말결산·러닝 프로그램·컨디션·오늘 훈련·목표·주간 KPI 는 데스크톱 양옆 칸과
+  // 클럽·코치 탭에 있다. 첫 화면을 피드로 바로 시작한다 (R8).
+  if (isMobile) return activityFeed;
   const myClub = user && !user.isAnonymous ? <HomeMyClub key={user.uid} uid={user.uid} /> : null;
-  if (isMobile) return <>{myClub}{activityFeed}</>;
 
   return <div className="desktop-dashboard">
     <div className="desktop-dashboard-layout">
