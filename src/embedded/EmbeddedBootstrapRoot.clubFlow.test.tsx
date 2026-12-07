@@ -154,6 +154,28 @@ describe("embedded meeting invitation", () => {
     expect(JSON.stringify([window.history.state, { ...sessionStorage }, send.mock.calls])).not.toMatch(/abcd-?2345|zzzz-?9999/i);
   }, 15000);
 
+  it("does not retry an unconsumed legacy URL invite under a second account after session rejection", async () => {
+    const { fetch, send, emit } = await openMeeting("?invite=ABCD2345");
+    const fetchFixture = fetch.getMockImplementation()!;
+    fetch.mockImplementation((url, init) => String(url).endsWith("/joinGroupByCode")
+      ? Promise.reject(new Error("offline"))
+      : fetchFixture(url, init));
+    await emit("host.sessionAccepted", session);
+    await screen.findByRole("button", { name: "다시 시도" });
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/joinGroupByCode"))).toHaveLength(1);
+
+    await emit("host.sessionRejected", { reason: "native_session_closed" });
+    const uid = "owner-2";
+    isolated.auth.currentUser = { uid, getIdToken: async () => "second-test-id-token" };
+    simulateLogin({ uid });
+    await emit("host.authorize", { expectedUid: uid, contractVersion: 1 });
+    await waitFor(() => expect(send).toHaveBeenCalledWith("auth.state", { uid }, undefined));
+    await emit("host.sessionAccepted", session);
+
+    expect(await screen.findByRole("button", { name: "클럽 가입" })).toBeInTheDocument();
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/joinGroupByCode"))).toHaveLength(1);
+  }, 15000);
+
   it.each([
     ["a legacy host", "", session],
     ["an invalid invite", "", { ...session, invite: "test.invalid-code" }],

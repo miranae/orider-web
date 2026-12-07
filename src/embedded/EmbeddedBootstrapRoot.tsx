@@ -1125,7 +1125,7 @@ export default function EmbeddedBootstrapRoot({
         const payload = message.payload;
         const hasBridgeInvite = meetingInviteAdvertised && isRecord(payload) && "invite" in payload;
         if (hostSupportsMeetingInvite) clearEmbeddedUrlInvite(pathname);
-        const code = hasBridgeInvite ? parseMeetingInviteCode(payload.invite) : readEmbeddedUrlInvite(pathname);
+        const code = hasBridgeInvite ? parseMeetingInviteCode(payload.invite) : readEmbeddedUrlInvite(pathname, currentUid);
         if (hasBridgeInvite && !code) {
           logClientError("embedded.meetingInvite", new Error("embedded-bridge/invalid-meeting-invite"),
             undefined, hostDiagnosticServices);
@@ -1333,6 +1333,7 @@ export default function EmbeddedBootstrapRoot({
           safeSend("surface.error", { code: "invalid_host_payload" }, message.requestId);
           return;
         }
+        clearEmbeddedUrlInvite(readPathname());
         setSession(null);
         setAccountReleaseRequest((request) => request + 1);
         authorizationAttempt.current += 1;
@@ -1385,6 +1386,7 @@ export default function EmbeddedBootstrapRoot({
         if (mounted) mountedTrainingSurface.current = { ...mounted, lastReady: null, refreshedAt: Date.now() };
         retryStandaloneSurface(message.requestId);
       } else if (message.type === "host.logout") {
+        clearEmbeddedUrlInvite(readPathname());
         retryAcceptance.current = null;
         surfaceLoading.stop();
         setSurfaceFailure(null);
@@ -1408,6 +1410,7 @@ export default function EmbeddedBootstrapRoot({
       const onCacheError = (error: unknown) =>
         logClientError("embedded.authChangeCacheReset", error, {}, hostDiagnosticServices);
       const lockedUid = acceptedUid.current;
+      if (lockedUid && user?.uid !== lockedUid) clearEmbeddedUrlInvite(readPathname());
       if (user?.isAnonymous === true) {
         const requestId = activeSelectionRequestId.current;
         clearTrainingSurfaceCache(onCacheError);

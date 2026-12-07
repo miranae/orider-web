@@ -11,7 +11,7 @@ export interface EmbeddedMeetingInvite {
 
 type MeetingIdentity = { groupId: string; meetingId: string };
 let stashedInvite: (MeetingIdentity & { code: string }) | null = null;
-let embeddedUrlInvite: { path: string; code: string } | null = null;
+let embeddedUrlInvite: { path: string; code: string; uid?: string } | null = null;
 
 export function parseMeetingInviteCode(value: unknown): string | null {
   return typeof value === "string" && INVITE_CODE.test(value) ? value : null;
@@ -99,8 +99,14 @@ export function readMeetingInvite(groupId: string, meetingId: string): string | 
   return formatMeetingInviteCode(stashedInvite.code);
 }
 
-export function readEmbeddedUrlInvite(pathname: string): string | null {
-  return embeddedUrlInvite?.path === inviteEntryPath(pathname) ? embeddedUrlInvite.code : null;
+export function readEmbeddedUrlInvite(pathname: string, uid: string): string | null {
+  if (!embeddedUrlInvite || embeddedUrlInvite.path !== inviteEntryPath(pathname)) return null;
+  if (embeddedUrlInvite.uid && embeddedUrlInvite.uid !== uid) {
+    embeddedUrlInvite = null;
+    return null;
+  }
+  embeddedUrlInvite.uid = uid;
+  return embeddedUrlInvite.code;
 }
 
 export function clearEmbeddedUrlInvite(pathname: string): void {
