@@ -81,7 +81,8 @@ it("waits for selection to save, then refreshes the summary from the server", as
   }));
   setCallableImplementation(GET, () => ({ data: { ...summary, selectedGroupId: selected } }));
   show();
-  fireEvent.change(await screen.findByRole("combobox"), { target: { value: "b" } });
+  fireEvent.click(await screen.findByRole("combobox", { name: "클럽 바꾸기" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Night Riders" }));
   await waitFor(() => expect(requests(UPDATE)).toEqual([{ action: "select", groupId: "b" }]));
   expect(requests(GET)).toHaveLength(1);
   expect(screen.getByText("Morning Riders", { selector: "h2" })).toBeVisible();
@@ -169,4 +170,29 @@ it("lets the user retry a transient load error", async () => {
   expect(await screen.findByTestId("F1-3")).toBeVisible();
   expect(screen.queryByTestId("F1-5")).toBeNull();
   expect(requests(GET)).toHaveLength(2);
+});
+
+it("lists live and upcoming meetings in start order and skips past or cancelled ones", async () => {
+  const now = Date.now();
+  const day = (offset: number) => new Date(now + offset * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  const item = (eventId: string, offset: number, extra: Record<string, unknown> = {}) => ({
+    eventId, groupId: "a", revision: 1, isHost: false, members: [], participantCount: 0, waitingCount: 0, rideStatus: "OPEN",
+    meeting: { id: eventId, title: `Meeting ${eventId}`, date: day(offset), time: "07:00", venue: "outdoor", status: "open" }, ...extra,
+  });
+  setCallableImplementation("listClubMeetings", () => ({ data: { nextCursor: null, meetings: [
+    item("m7", 7), item("m3", 3), item("cancelled", 2, { rideStatus: "CANCELLED" }), item("m1", 1), item("live", -1, { rideStatus: "LIVE" }),
+    item("m2", 2), item("m5", 5), item("past", -3, { rideStatus: "FINISHED" }),
+  ] } }));
+  show();
+  const list = await screen.findByRole("list");
+  await waitFor(() => expect([...list.querySelectorAll(".home-my-club-title")].map(title => title.textContent))
+    .toEqual(["live", "m1", "m2", "m3", "m5", "m7"].map(id => `Meeting ${id}`)));
+  expect(requests("listClubMeetings")).toEqual([{ groupId: "a" }]);
+});
+
+it("does not read the meeting list when the summary has no next meeting", async () => {
+  setCallableImplementation(GET, () => ({ data: { ...summary, nextMeeting: null } }));
+  show();
+  await screen.findByText("예정된 모임 없음");
+  expect(requests("listClubMeetings")).toEqual([]);
 });

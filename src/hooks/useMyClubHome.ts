@@ -5,6 +5,8 @@ import { useFirebaseServices, type FirebaseServices } from "../contexts/Firebase
 import { useRetainedPageVisible } from "../contexts/RetainedPageContext";
 import { getMyClubHome, updateMyClubHome, type MyClubSeenScope } from "../services/myClubHome";
 import { logClientError } from "../services/errorLogger";
+import { createClubMeetingsApi, type ClubMeetingListItem } from "../services/clubMeetings";
+import { meetingStartMs } from "../features/club-preparation/meetingSchedule";
 
 const FRESH_MS = 60_000;
 const queryKey = (uid: string) => ["myClubHome", uid] as const;
@@ -99,4 +101,44 @@ export function useMyClubSeen(uid: string | undefined, groupId: string | undefin
         logClientError("myClubHome.seen", error, { scope }, services, viewer);
       });
   }, [client, groupId, scope, services, uid, viewer, visible]);
+}
+
+export type MyClubMeetingRow = { eventId: string; title: string; startTime: number; live: boolean; indoor: boolean };
+
+/** 클럽 모임 목록(서버: 시작 시각 내림차순 최근 20개)에서 진행 중·다가오는 모임만 시작 시각 순으로. */
+export function upcomingClubMeetings(items: ClubMeetingListItem[], now: number): MyClubMeetingRow[] {
+  return items.flatMap(item => {
+    const startTime = meetingStartMs(item.meeting.date, item.meeting.time);
+    const live = item.rideStatus === "LIVE";
+    const closed = item.rideStatus === "FINISHED" || item.rideStatus === "CANCELLED" || item.meeting.status === "cancelled";
+    if (closed || !Number.isFinite(startTime) || (!live && startTime < now)) return [];
+    return [{ eventId: item.eventId, title: item.meeting.title, startTime, live, indoor: item.meeting.venue === "indoor" }];
+  }).sort((a, b) => Number(b.live) - Number(a.live) || a.startTime - b.startTime);
+}
+
+/**
+ * 홈 내 클럽 카드의 모임 목록. 요약이 다음 모임을 알려 준 클럽만 읽는다(groupId=null 이면 호출하지 않음) —
+ * 예정 모임이 없는 클럽까지 홈을 열 때마다 목록을 읽지 않기 위해서다.
+ */
+export function useMyClubUpcomingMeetings(uid: string, groupId: string | null) {
+  const services = useFirebaseServices();
+  const visible = useRetainedPageVisible();
+  const viewer = services.auth.currentUser;
+  const api = useMemo(() => createClubMeetingsApi(services), [services]);
+  return useQuery({
+    queryKey: ["myClubMeetings", uid, groupId] as const,
+    queryFn: async () => {
+      if (viewer?.uid !== uid || !groupId) throw new Error("account_changed");
+      try {
+        return upcomingClubMeetings((await api.listClubMeetings(groupId)).meetings, Date.now());
+      } catch (error) {
+        logClientError("HomeMyClub.meetings", error, { groupId }, services, viewer);
+        throw error;
+      }
+    },
+    enabled: visible && !!groupId && viewer?.uid === uid && !viewer.isAnonymous,
+    staleTime: FRESH_MS,
+    retry: false,
+    refetchOnReconnect: false,
+  });
 }

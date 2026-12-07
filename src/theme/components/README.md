@@ -65,6 +65,8 @@ import { Button, Card, Stat, Stack, Chip, Text } from '@/theme';
 
 `wrap`은 내용 너비를 유지하는 동작 버튼이 좁은 영역에서 여러 줄로 늘어나게 합니다. `sm`·`md`·`lg`의 최소 높이와 공통 터치 영역을 유지하며, `<Button wrap>`과 링크의 `buttonClass({ wrap: true })`에서 함께 사용합니다. 전체 폭이 필요한 목록 항목은 `block`을 사용합니다.
 
+`DropdownSelect iconOnly`는 아래 화살표 아이콘만 보이는 바탕 없는 선택(카드 머리의 보조 선택, 예: 내 클럽의 클럽 바꾸기)입니다. 이름은 `label`이 읽기용 이름으로 맡고, 목록은 트리거 오른쪽 끝에 맞춰 열립니다. 선택 상자 글자를 페이지 CSS로 숨기지 않습니다.
+
 `flush="start" | "end"`는 바탕 없는(`ghost`) 버튼의 글자를 카드 글자선에 맞춥니다. 크기별 안쪽 여백만큼 그 쪽으로 당기므로, 카드 머리 오른쪽 링크(`컨디션 보기 →`)는 `end`, 본문 왼쪽 첫 링크(`분석 보기 →`)는 `start`를 씁니다. 페이지 CSS로 버튼 margin 을 음수로 당기지 않습니다.
 
 `touchHeight`는 `sm` 버튼의 모양(글자·안쪽 여백)은 두고 조작 높이만 44px(`--dim-button-height`)로 올립니다. 휴대폰 목록 머리(찾기·만들기)나 목록 행의 주 동작처럼 작게 보여야 하지만 손가락으로 누르는 버튼에 쓰고, 링크는 `buttonClass({ touchHeight: true })`를 씁니다. 페이지 CSS로 `.ds-btn` 높이를 덮어쓰지 않습니다.
