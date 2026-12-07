@@ -65,7 +65,7 @@ it("renders server-selected club links, live meeting, result status, and capped 
   expect(meeting).toHaveAttribute("href", "/ko/club/a/meetings/live");
   expect(within(meeting).getByText("River ride")).toBeVisible();
   expect(within(meeting).getByText("진행 중")).toBeVisible();
-  expect(within(meeting).getByText("신청 완료")).toBeVisible();
+  expect(meeting).toHaveTextContent("신청 완료");
   expect(screen.getByTestId("F1-4")).toHaveAttribute("href", "/ko/club/a/meetings/finished#results");
   expect(within(screen.getByTestId("F1-4")).getByText("결과 정리 중")).toBeVisible();
   expect(screen.getByTestId("F1-5")).toHaveAttribute("href", "/ko/club/a/news");
@@ -184,8 +184,8 @@ it("lists live and upcoming meetings in start order and skips past or cancelled 
     item("m2", 2), item("m5", 5), item("past", -3, { rideStatus: "FINISHED" }),
   ] } }));
   show();
-  const list = await screen.findByRole("list");
-  await waitFor(() => expect([...list.querySelectorAll(".home-my-club-title")].map(title => title.textContent))
+  const list = await screen.findByRole("list", { name: "다가오는 모임" });
+  await waitFor(() => expect([...list.querySelectorAll(".ds-list-row__title")].map(title => title.textContent))
     .toEqual(["live", "m1", "m2", "m3", "m5", "m7"].map(id => `Meeting ${id}`)));
   expect(requests("listClubMeetings")).toEqual([{ groupId: "a" }]);
 });

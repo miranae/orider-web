@@ -8,7 +8,7 @@ import { useMyClubHome, useMyClubUpcomingMeetings, type MyClubMeetingRow } from 
 import { normalizeGroupInviteCode } from "../../features/group/groupInviteLink";
 import { activityTimestampParts, toLocalDate } from "../../utils/dateUtils";
 import { normalizeStartTime } from "../../utils/event-time";
-import { Alert, Button, Card, Chip, DropdownSelect, Input, Stack, Text, buttonClass } from "../../theme/components";
+import { Alert, Button, Card, Chip, DropdownSelect, Input, List, ListRow, Stack, Text, buttonClass, listActionClass } from "../../theme/components";
 import "./HomeMyClub.css";
 
 export default function HomeMyClub({ uid }: { uid: string }) {
@@ -46,18 +46,21 @@ export default function HomeMyClub({ uid }: { uid: string }) {
   const { nextMeeting, latestFinished, unread } = summary;
   const unreadCount = unread.posts + unread.meetings;
   const locale = i18n.language;
-  const when = (start: number) => {
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  // 날짜 칸(월·일) + 한 줄 정보(오늘·내일·요일 시각 · 실내외 · 신청).
+  const schedule = (start: number) => {
+    if (!(start > 0)) return null;
+    const date = new Date(start);
     const time = activityTimestampParts(start, locale);
-    if (!time) return null;
-    const clock = locale.startsWith("ko")
-      ? new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(start)
-      : time.time;
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const day = time.day === "today" ? t("myClub.today")
+    const day = time?.day === "today" ? t("myClub.today")
       : toLocalDate(start) === toLocalDate(tomorrow.getTime()) ? t("myClub.tomorrow")
-      : time.date;
-    return <time dateTime={time.iso}>{day} {clock}</time>;
+      : new Intl.DateTimeFormat(locale, { weekday: "short" }).format(date);
+    const clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
+    return {
+      date: { month: new Intl.DateTimeFormat(locale, { month: "short" }).format(date), day: String(date.getDate()) },
+      when: <time dateTime={new Date(start).toISOString()}>{day} {clock}</time>,
+    };
   };
   // 목록을 받았으면 진행 중·다가오는 모임 전부(5개 높이까지, 넘치면 카드 안에서 스크롤), 받기 전·실패면 요약의 다음 모임 하나.
   const rows: MyClubMeetingRow[] = upcoming.data?.length ? upcoming.data
@@ -83,25 +86,26 @@ export default function HomeMyClub({ uid }: { uid: string }) {
           </div>
           {selection.isError && <Alert variant="danger" role="alert">{t("myClub.switchFailed")}</Alert>}
           {rows.length ? (
-            <ul className="home-my-club-meetings" data-count={rows.length}>
-              {rows.map((row, index) => <li key={row.eventId}>
-                <Link to={meetingPath(row.eventId)} data-testid={index === 0 ? "F1-3" : undefined} className="home-my-club-row">
-                  <Text as="span" variant="body" weight={600} className="home-my-club-title">{row.title}</Text>
-                  <div className="home-my-club-meta">
-                    {row.live && <Chip variant="success" dot>{t("myClub.live")}</Chip>}
-                    {row.startTime > 0 && <Text variant="caption" tone="secondary">{when(row.startTime)}</Text>}
-                    <Text variant="caption" tone="secondary">{t(row.indoor ? "myClub.indoor" : "myClub.outdoor")}</Text>
-                    {row.eventId === nextMeeting?.eventId && <Text variant="caption" tone="secondary">{t(nextMeeting.registered ? "myClub.registered" : "myClub.notRegistered")}</Text>}
-                  </div>
-                </Link>
-              </li>)}
-            </ul>
+            <List maxVisibleRows={5} aria-label={t("myClub.meetings")}>
+              {rows.map((row, index) => {
+                const when = schedule(row.startTime);
+                const registered = row.eventId === nextMeeting?.eventId ? t(nextMeeting.registered ? "myClub.registered" : "myClub.notRegistered") : null;
+                return <li key={row.eventId}>
+                  <Link to={meetingPath(row.eventId)} data-testid={index === 0 ? "F1-3" : undefined} className={listActionClass()}>
+                    <ListRow date={when?.date} title={row.title} chevron
+                      meta={<>{when?.when}{when && " · "}{t(row.indoor ? "myClub.indoor" : "myClub.outdoor")}{registered && ` · ${registered}`}</>}
+                      trailing={row.live ? <Chip variant="success" dot>{t("myClub.live")}</Chip> : undefined} />
+                  </Link>
+                </li>;
+              })}
+            </List>
           ) : <Text as="p" variant="bodySmall" tone="secondary" data-testid="F1-3" className="home-my-club-row">{t("myClub.noMeetings")}</Text>}
           {latestFinished && (
-            <Link to={`${meetingPath(latestFinished.eventId)}#results`} data-testid="F1-4" className="home-my-club-row home-my-club-result">
-              <Text variant="bodySmall" weight={600} className="home-my-club-title">{latestFinished.title}</Text>
-              <Text variant="caption" tone="secondary">{t(latestFinished.resultReady ? "myClub.viewResults" : "myClub.resultsPending")}</Text>
-            </Link>
+            <List aria-label={t("myClub.viewResults")}>
+              <li><Link to={`${meetingPath(latestFinished.eventId)}#results`} data-testid="F1-4" className={listActionClass()}>
+                <ListRow title={latestFinished.title} meta={t(latestFinished.resultReady ? "myClub.viewResults" : "myClub.resultsPending")} chevron />
+              </Link></li>
+            </List>
           )}
           {unreadCount > 0 && (
             <Link to={`${base}/news`} data-testid="F1-5" className={buttonClass({ variant: "secondary", size: "sm", touchHeight: true, wrap: true })}>

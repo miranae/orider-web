@@ -7,22 +7,17 @@
 }
 
 .home-my-club-header,
-.home-my-club-identity,
-.home-my-club-meta,
-.home-my-club-result {
+.home-my-club-identity {
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-.home-my-club-header,
-.home-my-club-result {
+/* 머리(클럽 이름·바꾸기)와 아래 목록을 한 줄 구분선으로 나눈다. 목록 행 사이 구분선은 List 가 맡는다. */
+.home-my-club-header {
   justify-content: space-between;
-}
-
-.home-my-club-header > select {
-  width: auto;
-  max-inline-size: 52%;
+  padding-block-end: var(--space-2);
+  border-block-end: var(--dim-divider-thickness) solid var(--line-soft);
 }
 
 .home-my-club-identity,
@@ -31,8 +26,7 @@
   min-inline-size: 0;
 }
 
-.home-my-club-identity,
-a.home-my-club-row {
+.home-my-club-identity {
   min-block-size: var(--dim-button-height);
 }
 
@@ -44,21 +38,10 @@ a.home-my-club-row {
 }
 
 .home-my-club-row {
-  display: block;
   padding-block: var(--space-2);
-  border-block-start: var(--dim-divider-thickness) solid var(--line-soft);
 }
 
-.home-my-club-result {
-  display: flex;
-}
-
-.home-my-club-meta {
-  flex-wrap: wrap;
-}
-
-.home-my-club-identity:hover .home-my-club-title,
-a.home-my-club-row:hover .home-my-club-title {
+.home-my-club-identity:hover .home-my-club-title {
   text-decoration: underline;
 }
 
@@ -74,27 +57,3 @@ a.home-my-club-row:hover .home-my-club-title {
 .desktop-dashboard-right .home-my-club { margin-block-end: 0; }
 .desktop-dashboard-right .home-my-club-card { min-block-size: 0; }
 
-/* 모임 목록: 행 높이(제목 한 줄 + 정보 한 줄)를 고정해 5개까지 늘어나고, 더 많으면 카드 안에서 스크롤한다. */
-.home-my-club-meetings {
-  --home-my-club-row-block: calc(
-    var(--ft-body-size) * var(--ft-body-line-height)
-    + var(--ft-caption-size) * var(--ft-caption-line-height)
-    + var(--space-2) * 2 + var(--dim-divider-thickness)
-  );
-  max-block-size: calc(var(--home-my-club-row-block) * 5);
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  list-style: none;
-}
-
-.home-my-club-meetings .home-my-club-row {
-  min-block-size: var(--home-my-club-row-block);
-}
-
-.home-my-club-meetings .home-my-club-meta {
-  flex-wrap: nowrap;
-  overflow: hidden;
-  white-space: nowrap;
-}

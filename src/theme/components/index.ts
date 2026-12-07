@@ -82,3 +82,5 @@ export { MediaViewer, type MediaViewerProps } from './MediaViewer';
 
 export { Disclosure, type DisclosureProps } from "./Disclosure";
 export { DistributionStrip, type DistributionItem } from './DistributionStrip';
+
+export { List, ListRow, listActionClass, type ListProps, type ListRowProps } from './List';

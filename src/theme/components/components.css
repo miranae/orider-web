@@ -1035,3 +1035,38 @@ select.ds-select--filter[aria-invalid="true"] { border-color: var(--color-error)
 .ds-image-choice:disabled { cursor: default; opacity: 0.6; }
 .ds-image-choice--add { border: 1px dashed var(--line); }
 .ds-image-choice__fallback { display: flex; height: 100%; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-0-5); font-size: var(--fs-xs); }
+
+/* List · ListRow — 구분선 세로 목록. 행 높이는 한 줄 제목 + 한 줄 정보로 고정(최소 44px)이라 maxVisibleRows 높이가 행 경계에 맞는다. */
+.ds-list {
+  --ds-list-row-block: calc(max(var(--dim-button-height), var(--ft-body-size) * var(--ft-body-line-height) + var(--ft-caption-size) * var(--ft-caption-line-height)) + var(--space-2) * 2);
+  margin: 0 calc(var(--space-2) * -1);
+  padding: 0;
+  list-style: none;
+}
+.ds-list > li + li::before { content: ""; display: block; block-size: var(--dim-divider-thickness); margin-inline: var(--space-2); background: var(--line-soft); }
+.ds-list--scroll {
+  max-block-size: calc(var(--ds-list-row-block) * var(--ds-list-max-rows) + var(--dim-divider-thickness) * (var(--ds-list-max-rows) - 1));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y proximity;
+  scrollbar-width: none;
+}
+.ds-list--scroll::-webkit-scrollbar { display: none; }
+.ds-list--scroll > li { scroll-snap-align: start; }
+/* 스크롤 막대 대신 더 있는 쪽 가장자리를 흐리게(마스크는 알파만 쓰므로 불투명 색이면 무엇이든 같다). */
+.ds-list--more-below { mask-image: linear-gradient(to bottom, var(--bg-0) calc(100% - var(--space-8)), transparent); }
+.ds-list--more-above { mask-image: linear-gradient(to top, var(--bg-0) calc(100% - var(--space-8)), transparent); }
+.ds-list--more-above.ds-list--more-below { mask-image: linear-gradient(to bottom, transparent, var(--bg-0) var(--space-8), var(--bg-0) calc(100% - var(--space-8)), transparent); }
+.ds-list__action { display: block; border-radius: var(--r-md); color: inherit; text-decoration: none; }
+.ds-list__action:hover { background: var(--bg-2); }
+.ds-list__action:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ds-list-row { display: flex; align-items: center; gap: var(--space-3); box-sizing: border-box; min-block-size: var(--ds-list-row-block); padding: var(--space-2); }
+.ds-list-row__date { flex: none; display: grid; place-content: center; justify-items: center; inline-size: var(--dim-button-height); block-size: var(--dim-button-height); border-radius: var(--r-md); background: var(--bg-2); line-height: 1.15; }
+.ds-list-row__date-month { font-size: var(--ft-caption-size); color: var(--ink-2); }
+.ds-list-row__date-day { font-size: var(--ft-subtitle-size); font-weight: 600; color: var(--ink-0); font-variant-numeric: tabular-nums; }
+.ds-list-row__body { flex: 1; display: grid; min-inline-size: 0; }
+.ds-list-row__title, .ds-list-row__meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-list-row__title { font-size: var(--ft-body-size); line-height: var(--ft-body-line-height); font-weight: 600; color: var(--ink-0); }
+.ds-list-row__meta { font-size: var(--ft-caption-size); line-height: var(--ft-caption-line-height); color: var(--ink-2); }
+.ds-list-row__trailing, .ds-list-row__chevron { flex: none; }
+.ds-list-row__chevron { color: var(--ink-3); }

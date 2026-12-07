@@ -6,7 +6,8 @@ import { useRetainedPageVisible } from "../contexts/RetainedPageContext";
 import { getMyClubHome, updateMyClubHome, type MyClubSeenScope } from "../services/myClubHome";
 import { logClientError } from "../services/errorLogger";
 import { createClubMeetingsApi, type ClubMeetingListItem } from "../services/clubMeetings";
-import { meetingStartMs } from "../features/club-preparation/meetingSchedule";
+import { clubEventWindow, compareClubEvents } from "../features/group/clubEventWindow";
+import { meetingEventStatus, meetingStartMs } from "../features/group/UnifiedClubEventList";
 
 const FRESH_MS = 60_000;
 const queryKey = (uid: string) => ["myClubHome", uid] as const;
@@ -105,15 +106,16 @@ export function useMyClubSeen(uid: string | undefined, groupId: string | undefin
 
 export type MyClubMeetingRow = { eventId: string; title: string; startTime: number; live: boolean; indoor: boolean };
 
-/** 클럽 모임 목록(서버: 시작 시각 내림차순 최근 20개)에서 진행 중·다가오는 모임만 시작 시각 순으로. */
+/**
+ * 클럽 모임 목록(서버: 시작 시각 내림차순 최근 20개)에서 다가오는 모임만 — 구간 판정과 순서(진행 중 먼저·가까운 순)는
+ * 클럽 일정 화면·서버와 같은 `clubEventWindow`·`compareClubEvents` 를 쓴다.
+ */
 export function upcomingClubMeetings(items: ClubMeetingListItem[], now: number): MyClubMeetingRow[] {
-  return items.flatMap(item => {
-    const startTime = meetingStartMs(item.meeting.date, item.meeting.time);
-    const live = item.rideStatus === "LIVE";
-    const closed = item.rideStatus === "FINISHED" || item.rideStatus === "CANCELLED" || item.meeting.status === "cancelled";
-    if (closed || !Number.isFinite(startTime) || (!live && startTime < now)) return [];
-    return [{ eventId: item.eventId, title: item.meeting.title, startTime, live, indoor: item.meeting.venue === "indoor" }];
-  }).sort((a, b) => Number(b.live) - Number(a.live) || a.startTime - b.startTime);
+  return items
+    .map(item => ({ item, id: item.eventId, status: meetingEventStatus(item), at: meetingStartMs(item) }))
+    .filter(row => clubEventWindow(row.status, row.at, now) === "upcoming")
+    .sort((a, b) => compareClubEvents("upcoming", a, b))
+    .map(({ item, status, at }) => ({ eventId: item.eventId, title: item.meeting.title, startTime: at, live: status === "LIVE", indoor: item.meeting.venue === "indoor" }));
 }
 
 /**
