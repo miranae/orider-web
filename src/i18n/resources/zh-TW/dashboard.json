@@ -10,6 +10,7 @@
     "outdoor": "室外",
     "registered": "已報名",
     "notRegistered": "未報名",
+    "meetings": "即將舉行的聚會",
     "noMeetings": "沒有即將舉行的活動",
     "viewResults": "查看結果",
     "resultsPending": "結果整理中",
@@ -120,12 +121,6 @@
       "retry": "重新載入列表"
     }
   },
-  "yearRecap": {
-    "eyebrow": "12 月年度回顧",
-    "title": "用年度回顧看看今年的騎乘",
-    "desc": "將距離、時間、爬升、90 天規律度與每月趨勢整理成一張分享卡片。",
-    "cta": "查看年度回顧"
-  },
   "streak": {
     "allEyebrow": "全運動項目習慣",
     "allTitle": "連續 {{count}} 週運動",
@@ -170,6 +165,7 @@
       "distanceRow": "移動距離（km）",
       "loadRow": "訓練負荷（TSS）",
       "summary": "每週距離與訓練負荷摘要",
+      "summaryToggle": "每週平均與最高紀錄",
       "metric": "指標",
       "summaryHelpTitle": "訓練壓力分數（TSS）",
       "summaryHelp": "綜合運動時間與強度的負荷分數。平均值以已確認的 {{count}} 週為準。≈ 含估計值・+ 已確認紀錄的小計・— 未確認",
@@ -775,7 +771,7 @@
     "week": "每月運動日誌",
     "more": "更多行程與訓練資訊",
     "support": "App 安裝與說明",
-    "recap": "查看年度回顧 →",
+    "recap": "查看年度回顧",
     "firstRecord": "記錄第一次運動・安裝 App",
     "importHistory": "匯入既有紀錄",
     "goalCtl": "目標日預估 CTL {{value}}",

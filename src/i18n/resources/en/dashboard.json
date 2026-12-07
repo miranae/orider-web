@@ -10,6 +10,7 @@
     "outdoor": "Outdoor",
     "registered": "Registered",
     "notRegistered": "Not registered",
+    "meetings": "Upcoming meetings",
     "noMeetings": "No upcoming meetings",
     "viewResults": "View results",
     "resultsPending": "Results pending",
@@ -120,12 +121,6 @@
       "retry": "Reload list"
     }
   },
-  "yearRecap": {
-    "eyebrow": "December season",
-    "title": "Review your riding year",
-    "desc": "Summarize distance, time, elevation, 90-day consistency, and monthly trends into a share card.",
-    "cta": "View recap"
-  },
   "streak": {
     "allEyebrow": "All-sport activity routine",
     "allTitle": "{{count}}-week activity streak",
@@ -170,6 +165,7 @@
       "distanceRow": "Distance traveled (km)",
       "loadRow": "Load (TSS)",
       "summary": "Weekly distance and training load summary",
+      "summaryToggle": "Weekly averages and peaks",
       "metric": "Metric",
       "summaryHelpTitle": "Training Stress Score (TSS)",
       "summaryHelp": "A training load score combining duration and intensity. Average: {{count}} known weeks. ≈ includes estimates · + subtotal of known records · — unknown",
@@ -775,7 +771,7 @@
     "week": "Monthly activity log",
     "more": "More schedule and training info",
     "support": "Apps and help",
-    "recap": "View annual recap →",
+    "recap": "View annual recap",
     "firstRecord": "Record your first activity · Get the app",
     "importHistory": "Import existing activities",
     "goalCtl": "Projected goal-day CTL {{value}}",

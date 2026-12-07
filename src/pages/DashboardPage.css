@@ -28,36 +28,61 @@
   }
 }
 
-/* 홈의 작은 주요 동작도 두 테마에서 충분한 대비를 유지한다. */
-.dashboard-home .ds-btn--primary,
-.dashboard-home .ds-btn--primary:hover:not(:disabled) {
-  background: var(--color-primary-dark);
-  color: var(--primary-fg);
-  border-color: var(--color-primary-dark);
-}
-
-.desktop-dashboard { --feed-memo-lines: 16; max-width: calc(var(--space-8) * 26); margin: 0 auto; }
+.desktop-dashboard { --feed-memo-lines: 4; max-width: calc(var(--space-8) * 26); margin: 0 auto; }
 .desktop-dashboard-tabs { display: flex; align-items: center; min-width: 0; }
+/* 오른쪽 칸 너비로 펴고 종목 버튼을 같은 너비로 나눈다(많아지면 가로 스크롤). 토글 기본 위아래 여백은 걷는다. */
+.desktop-dashboard-tabs > * { flex: 1 1 auto; min-width: 0; }
+.desktop-dashboard-tabs .discipline-tabs { display: grid; width: 100%; margin-block: 0; }
 .desktop-dashboard-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.067fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
 .desktop-dashboard-left, .desktop-dashboard-right { display: grid; gap: var(--space-4); min-width: 0; }
 .desktop-dashboard-feed { min-width: 0; }
+.desktop-dashboard-feed .mobile-feed-card,
+.desktop-dashboard-feed .mobile-feed-skeleton-card {
+  border-bottom: 0;
+  border-radius: var(--r-md);
+  margin-bottom: var(--space-4);
+}
+.desktop-dashboard-feed .mobile-feed-state {
+  border-radius: var(--r-md);
+  background: var(--bg-1);
+}
 .desktop-dashboard-identity { display: grid; justify-items: center; gap: var(--space-3); text-align: center; }
 .desktop-dashboard-profile { display: grid; justify-items: center; gap: var(--space-3); color: var(--ink-0); }
 .desktop-dashboard-profile h2 { overflow-wrap: anywhere; }
-.desktop-dashboard-profile-link { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; min-height: var(--space-8); border-top: 1px solid var(--line-soft); padding-top: var(--space-3); font-size: var(--fs-sm); color: var(--ink-1); text-align: left; }
+.desktop-dashboard-profile-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--space-8);
+  border-top: var(--dim-divider-thickness) solid var(--line-soft);
+  padding: var(--space-2) var(--space-1) 0;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  color: var(--ink-1);
+  text-align: left;
+  transition: color .12s;
+}
+.desktop-dashboard-profile-link:hover { color: var(--ink-0); }
 .desktop-dashboard-profile-link svg { flex-shrink: 0; }
-.desktop-dashboard-week .dashboard-kpi-week { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-2); }
-.desktop-dashboard-week .dashboard-kpi-week > * { min-width: 0; border: 0; }
+.desktop-dashboard-week .dashboard-kpi-week {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+}
+.desktop-dashboard-week .dashboard-kpi-week > * {
+  min-width: 0;
+  border: 0;
+  padding: var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--bg-2);
+}
 .desktop-dashboard-community-list { display: grid; gap: var(--space-3); margin-top: var(--space-4); }
 .desktop-dashboard-community-list a { display: flex; align-items: center; gap: var(--space-3); color: var(--ink-1); min-width: 0; }
 .desktop-dashboard-community-list a > span { display: grid; min-width: 0; gap: var(--space-0-5); }
 .desktop-dashboard-community-list strong { font-size: var(--fs-xs); font-weight: 600; overflow-wrap: anywhere; }
-@media (min-width: 64rem) and (max-width: 79.99rem) {
-  .desktop-dashboard-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr); }
-  .desktop-dashboard-left { grid-column: 1; grid-row: 1; }
-  .desktop-dashboard-feed { grid-column: 2; grid-row: 1 / span 2; }
-  .desktop-dashboard-right { grid-column: 1; grid-row: 2; }
-}
 .desktop-dashboard-week dd { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
 
 /* Side widgets use rows so full labels and values remain readable in narrow columns. */
@@ -68,3 +93,11 @@
 .desktop-dashboard-summary dd { min-width: 0; margin: 0; text-align: right; }
 .desktop-dashboard-summary dd > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
 .desktop-dashboard-journey { display: grid; gap: var(--space-4); min-width: 0; }
+
+/* 양옆 칸은 스크롤을 따라온다. top 은 useStickySidebar 가 칸 높이에 맞춰 계산한다(긴 칸은 음수 → 끝까지 본 뒤 아래에 붙음). */
+.desktop-dashboard-left, .desktop-dashboard-right { position: sticky; top: var(--dashboard-sticky-top, var(--space-6)); }
+
+/* 주간 평균·최고 표는 접어 둔다 — 차트만으로 첫 화면에 핵심 카드가 더 들어온다. */
+.desktop-dashboard-summary-toggle { margin-top: var(--space-3); }
+.desktop-dashboard-summary-toggle .ds-disclosure__summary { min-height: 0; padding-block: var(--space-2); }
+.desktop-dashboard-summary-toggle .desktop-dashboard-summary { margin-top: 0; padding-top: 0; border-top: 0; }

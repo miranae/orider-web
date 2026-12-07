@@ -24,7 +24,9 @@ import { createActivityThumbnailTelemetry, type ActivityThumbnailTelemetry, type
 const RouteMap = lazy(() => import("../RouteMap"));
 
 function MapThumbnailSkeleton() {
-  return <div data-map-thumbnail-skeleton className="w-full h-full animate-pulse bg-[var(--bg-2)]" aria-hidden="true" />;
+  // 자리표시자는 그려지는 지도 위를 덮는다(RouteMap loadingPlaceholder). 바깥은 불투명하게 두고 깜빡임은 안쪽에만 —
+  // 바깥에 animate-pulse(불투명도 1↔0.5)를 걸면 아래 지도가 반쯤 비쳐 흐리게 서서히 나타나 보였다.
+  return <div data-map-thumbnail-skeleton className="w-full h-full bg-[var(--bg-1)]" aria-hidden="true"><div className="w-full h-full animate-pulse bg-[var(--bg-2)]" /></div>;
 }
 
 export const MAP_THUMBNAIL_RENDER_VERSION = "route-v2";

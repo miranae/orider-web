@@ -955,6 +955,7 @@
   "src/theme/components/IconButton.tsx",
   "src/theme/components/ImageChoiceGrid.tsx",
   "src/theme/components/Input.tsx",
+  "src/theme/components/List.tsx",
   "src/theme/components/MapControls.tsx",
   "src/theme/components/MediaViewer.tsx",
   "src/theme/components/Progress.tsx",

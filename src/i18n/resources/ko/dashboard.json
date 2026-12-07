@@ -10,6 +10,7 @@
     "outdoor": "실외",
     "registered": "신청 완료",
     "notRegistered": "미신청",
+    "meetings": "다가오는 모임",
     "noMeetings": "예정된 모임 없음",
     "viewResults": "결과 보기",
     "resultsPending": "결과 정리 중",
@@ -120,12 +121,6 @@
       "retry": "목록 다시 불러오기"
     }
   },
-  "yearRecap": {
-    "eyebrow": "12월 시즌",
-    "title": "올해의 라이딩을 연말결산으로 확인하세요",
-    "desc": "거리, 시간, 고도, 90일 일관성, 월별 흐름을 한 장의 공유 카드로 정리합니다.",
-    "cta": "연말결산 보기"
-  },
   "streak": {
     "allEyebrow": "전체 종목 운동 루틴",
     "allTitle": "{{count}}주 연속 운동",
@@ -170,6 +165,7 @@
       "distanceRow": "이동거리 (km)",
       "loadRow": "훈련 부하 (TSS)",
       "summary": "주간 거리와 훈련 부하 요약",
+      "summaryToggle": "주간 평균·최고 기록",
       "metric": "지표",
       "summaryHelpTitle": "훈련 부하 점수 (TSS)",
       "summaryHelp": "운동 시간과 강도를 반영한 부하 점수입니다. 평균은 확인된 {{count}}주 기준입니다. ≈ 추정값 포함 · + 확인한 기록의 합계 · — 미확인",
@@ -775,7 +771,7 @@
     "week": "월간 운동일지",
     "more": "일정·운동 안내 더 보기",
     "support": "앱 설치·도움말",
-    "recap": "연간 회고 보기 →",
+    "recap": "연간 회고 보기",
     "firstRecord": "첫 운동 기록하기 · 앱 설치",
     "importHistory": "기존 기록 가져오기",
     "goalCtl": "목표일 예상 CTL {{value}}",
