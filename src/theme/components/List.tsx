@@ -6,7 +6,7 @@ import { ICON_SIZE } from '../tokens/icon';
 export interface ListProps extends HTMLAttributes<HTMLUListElement> {
   /**
    * 이 행 수까지 늘어나고, 넘치면 목록 안에서 스크롤한다. 스크롤 막대 대신 더 있는 쪽 가장자리를 흐리게 하고,
-   * 멈출 때 행 경계에 맞춘다. 행 높이는 `ListRow` 한 줄 기준으로 고정이다.
+   * 멈출 때 행 경계에 맞춘다. 이때 행 높이는 제목 한 줄 + 정보 한 줄로 고정된다(스크롤하지 않는 목록은 내용 높이, 최소 44px).
    */
   maxVisibleRows?: number;
 }

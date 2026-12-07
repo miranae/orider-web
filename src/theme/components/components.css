@@ -1060,7 +1060,9 @@ select.ds-select--filter[aria-invalid="true"] { border-color: var(--color-error)
 .ds-list__action { display: block; border-radius: var(--r-md); color: inherit; text-decoration: none; }
 .ds-list__action:hover { background: var(--bg-2); }
 .ds-list__action:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.ds-list-row { display: flex; align-items: center; gap: var(--space-3); box-sizing: border-box; min-block-size: var(--ds-list-row-block); padding: var(--space-2); }
+.ds-list-row { display: flex; align-items: center; gap: var(--space-3); box-sizing: border-box; min-block-size: var(--dim-button-height); padding: var(--space-2); }
+/* 스크롤 목록만 행 높이를 고정해 maxVisibleRows 높이가 행 경계에 맞게 한다. */
+.ds-list--scroll .ds-list-row { min-block-size: var(--ds-list-row-block); }
 .ds-list-row__date { flex: none; display: grid; place-content: center; justify-items: center; inline-size: var(--dim-button-height); block-size: var(--dim-button-height); border-radius: var(--r-md); background: var(--bg-2); line-height: 1.15; }
 .ds-list-row__date-month { font-size: var(--ft-caption-size); color: var(--ink-2); }
 .ds-list-row__date-day { font-size: var(--ft-subtitle-size); font-weight: 600; color: var(--ink-0); font-variant-numeric: tabular-nums; }

@@ -142,7 +142,7 @@ export default function HomeTodayStrip({ discipline, conditionDiscipline = disci
   const weeklyDetailSlot = weeklyDetails && <div className="home-today-weekly" data-testid="H2-3-2">{weeklyDetails}</div>;
   if (part === "insights") {
     // 긴 기간에서 짧은 기간 순: 연간 회고(안내) → 이번 달 → 주간(최근 12주) → 지난주 러닝 회고. 그 아래 최근 7일 활동은 DashboardPage 가 둔다.
-    const guidanceSlot = guidance && <Card padding="compact" data-testid="H2-5-1" data-home-slot="guidance">{guidance}</Card>;
+    const guidanceSlot = guidance && <Card data-testid="H2-5-1" data-home-slot="guidance">{guidance}</Card>;
     const insightSlots = <>{guidanceSlot}{goalSlot}{weeklyDetailSlot}{recapSlot}</>;
     return <div className="home-today-strip home-today-strip--insights" data-testid="home-today-insights">{insightSlots}</div>;
   }
