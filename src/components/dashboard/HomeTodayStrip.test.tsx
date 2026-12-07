@@ -117,7 +117,7 @@ describe("home today strip", () => {
     expect(screen.getByRole("link", { name: "분석 보기 →" })).toHaveAttribute("href", "/ko/coach/analysis?sport=run");
     expect(screen.getByRole("link", { name: "목표 만들기 →" })).toHaveAttribute("href", "/ko/coach/goals?sport=run");
   });
-  it("keeps desktop running condition with supporting detail on the rail and goal before recap and history in insights", () => {
+  it("keeps desktop running condition with supporting detail on the rail and month goal, weekly history and recap in time order in insights", () => {
     mocks.goal = { id: "g", title: "Run goal", eventDate: Date.now() + 86400000 };
     render(<MemoryRouter><HomeTodayStrip {...props} discipline="run" runningRecap={<p>Run recap</p>} weeklyDetails={<p>Run weeks</p>} secondaryDetails={<section data-testid="supporting-detail">Cross-sport load</section>} /></MemoryRouter>);
     const rail = screen.getByTestId("home-today-strip");
@@ -127,7 +127,7 @@ describe("home today strip", () => {
     const goal = within(insights).getByTestId("H2-3-3");
     const recap = within(insights).getByTestId("H2-3-4");
     const history = within(insights).getByTestId("H2-3-2");
-    for (const [before, after] of [[condition, supporting], [goal, recap], [recap, history]]) {
+    for (const [before, after] of [[condition, supporting], [goal, history], [history, recap]]) {
       expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
   });

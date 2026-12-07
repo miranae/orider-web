@@ -90,7 +90,7 @@ function HomeGoalSummary({ discipline, monthlyKm, monthlyFlowPercent, weeklyAver
 export default function HomeTodayStrip({ discipline, conditionDiscipline = discipline, fitness, conditionSummary, threshold, thresholdSummary, weeklyDetails, monthlyKm, monthlyFlowPercent, runningRecap, weeklyAverageKm, mobile, guidance, secondaryDetails, part = "rail", afterToday }: {
   discipline: "bike" | "run" | "swim"; conditionDiscipline?: "bike" | "run" | "swim" | "tri"; fitness: { ctl: number; atl: number; tsb: number } | null;
   conditionSummary?: ReactNode; threshold?: { label: string; value: ReactNode }; thresholdSummary?: ReactNode; weeklyDetails: ReactNode; runningRecap?: ReactNode; monthlyFlowPercent?: number | null; monthlyKm: number; weeklyAverageKm: number; mobile?: boolean; guidance?: ReactNode; secondaryDetails?: ReactNode;
-  /** rail: 오른쪽 칸(컨디션·오늘 운동·afterToday·일정·안내), insights: 왼쪽 칸 아래(주간 이동거리·이번 달 활동·러닝 회고). */
+  /** rail: 오른쪽 칸(컨디션·오늘 운동·afterToday·일정·안내), insights: 왼쪽 칸(이번 달 활동·주간 이동거리·러닝 회고, 최근 7일 활동 위). */
   part?: "rail" | "insights"; afterToday?: ReactNode;
 }) {
   const { user } = useAuth();
@@ -136,7 +136,8 @@ export default function HomeTodayStrip({ discipline, conditionDiscipline = disci
   const recapSlot = runningRecap && <div data-testid="H2-3-4">{runningRecap}</div>;
   const weeklyDetailSlot = weeklyDetails && <div className="home-today-weekly" data-testid="H2-3-2">{weeklyDetails}</div>;
   if (part === "insights") {
-    const insightSlots = discipline === "run" ? <>{goalSlot}{recapSlot}{weeklyDetailSlot}</> : <>{weeklyDetailSlot}{recapSlot}{goalSlot}</>;
+    // 시간 순서: 이번 달 → 주간(최근 12주) → 지난주 러닝 회고. 그 아래 최근 7일 활동은 DashboardPage 가 둔다.
+    const insightSlots = <>{goalSlot}{weeklyDetailSlot}{recapSlot}</>;
     return <div className="home-today-strip home-today-strip--insights" data-testid="home-today-insights">{insightSlots}</div>;
   }
   const secondarySlots = <div className="home-today-secondary">

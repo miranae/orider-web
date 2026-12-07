@@ -624,6 +624,8 @@ function DashboardContent() {
             <HomeBrandIntro layout="card" onStart={() => { void handleGuestSignIn(); }} starting={signInPending} />
           </>}
         </Card>
+        {/* 왼쪽 칸은 긴 기간에서 짧은 기간 순 — 이번 달 → 주간 이동거리 → 최근 7일. 오른쪽 칸은 오늘 판단(컨디션·오늘 운동·내 클럽)에 집중한다. */}
+        {todayStrip({ part: "insights" })}
         {user && <Card className="desktop-dashboard-week">
           <SectionHeader title={t(canonicalHome.enabled ? "kpi.weekGroup" : isRunTab ? "kpi.runWeekGroup" : "kpi.weekGroup")} />
           <dl className="dashboard-kpi-week">{KPI.map(stat => <div key={stat.label}>
@@ -634,8 +636,6 @@ function DashboardContent() {
           {weekChip && <Chip>{weekChip}</Chip>}
         </Card>}
         {runningJourney}
-        {/* 주간 이동거리·이번 달 활동은 왼쪽 칸 아래 — 오른쪽 칸은 오늘 판단(컨디션·오늘 운동·내 클럽)에 집중한다. */}
-        {todayStrip({ part: "insights" })}
       </aside>
       <section className="desktop-dashboard-feed" aria-label={t("feed.title")}>
         {activityFeed}
