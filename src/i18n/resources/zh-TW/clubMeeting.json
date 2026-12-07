@@ -13,7 +13,11 @@
       "render": "無法產生卡片預覽。",
       "photo": "請選擇 30 MB 以下的支援圖片。",
       "share": "無法分享或儲存卡片，請再試一次。"
-    }
+    },
+    "together_one": "{{count}} 位騎友同行",
+    "together_other": "{{count}} 位騎友同行",
+    "publicBasis_one": "{{count}} 筆公開騎乘的中位數",
+    "publicBasis_other": "{{count}} 筆公開騎乘的中位數"
   },
   " (사용 중지)": " （已停用）",
   " 가져온 경로의 수치와 다를 수 있습니다.": " 可能與匯入路線的數值不同。",
