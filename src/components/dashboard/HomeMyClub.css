@@ -1,28 +1,15 @@
-.home-my-club {
-  margin-block-end: var(--space-4);
-}
-
-.home-my-club-card {
-  min-block-size: calc(var(--dim-button-height) * 4 + var(--space-4) * 3 + var(--space-2) * 4);
-}
-
 .home-my-club-header,
-.home-my-club-identity,
-.home-my-club-meta,
-.home-my-club-result {
+.home-my-club-identity {
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-.home-my-club-header,
-.home-my-club-result {
+/* 머리(클럽 이름·바꾸기)와 아래 목록을 한 줄 구분선으로 나눈다. 목록 행 사이 구분선은 List 가 맡는다. */
+.home-my-club-header {
   justify-content: space-between;
-}
-
-.home-my-club-header > select {
-  width: auto;
-  max-inline-size: 52%;
+  padding-block-end: var(--space-2);
+  border-block-end: var(--dim-divider-thickness) solid var(--line-soft);
 }
 
 .home-my-club-identity,
@@ -31,8 +18,7 @@
   min-inline-size: 0;
 }
 
-.home-my-club-identity,
-a.home-my-club-row {
+.home-my-club-identity {
   min-block-size: var(--dim-button-height);
 }
 
@@ -44,21 +30,10 @@ a.home-my-club-row {
 }
 
 .home-my-club-row {
-  display: block;
   padding-block: var(--space-2);
-  border-block-start: var(--dim-divider-thickness) solid var(--line-soft);
 }
 
-.home-my-club-result {
-  display: flex;
-}
-
-.home-my-club-meta {
-  flex-wrap: wrap;
-}
-
-.home-my-club-identity:hover .home-my-club-title,
-a.home-my-club-row:hover .home-my-club-title {
+.home-my-club-identity:hover .home-my-club-title {
   text-decoration: underline;
 }
 
@@ -67,4 +42,16 @@ a.home-my-club-row:hover .home-my-club-title {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2);
+}
+
+
+.home-my-club-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: calc(var(--space-8) - var(--space-3));
+  block-size: calc(var(--space-8) - var(--space-3));
+  border-radius: 50%;
+  background: var(--bg-2);
+  color: var(--ink-2);
 }

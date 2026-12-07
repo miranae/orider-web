@@ -54,9 +54,9 @@ export async function createEventShareImage(input: EventShareCardInput): Promise
   return new File([blob], `orider-${input.kind}.png`, { type: "image/png" });
 }
 
-export async function shareEventImage(file: File, title: string): Promise<"shared" | "downloaded"> {
-  if (navigator.share && navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ files: [file], title });
+export async function shareEventImage(file: File, title: string, options?: { text?: string; downloadOnly?: boolean }): Promise<"shared" | "downloaded"> {
+  if (!options?.downloadOnly && navigator.share && navigator.canShare?.({ files: [file] })) {
+    await navigator.share({ files: [file], title, ...(options?.text ? { text: options.text } : {}) });
     return "shared";
   }
   const url = URL.createObjectURL(file);

@@ -25,9 +25,16 @@ function HomeTodaySummary({ discipline }: { discipline: "bike" | "run" | "swim" 
   const state = useTodayTrainingDecision(user?.uid, discipline);
   if (!getRuntimeConfig().trainingDecisionEnabled) return null;
   const session = state.decision && state.decision.scheduledProjectionValidUntil > Date.now() ? primaryEffectiveSession(state.decision) : null;
-  return <Card data-testid="H2-2-1" data-home-slot="today" data-surface="home" className="flex flex-col gap-3" header={<Text as="h2" variant="subtitle">{t("todayStrip.today")}</Text>}>
-    <Text as="p" variant="bodySmall" tone="secondary"><GlossaryText>{state.loading ? t("todayStrip.loading") : state.unavailable ? t("todayStrip.unavailable") : session ? `${tTraining(`decision.workout.${session.current.workout}`, { defaultValue: session.current.workout })} · ${tTraining("decision.duration", { value: session.current.durationMin })}` : t("todayStrip.noToday")}</GlossaryText></Text>
-    <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm" })} to={`/coach/plan?sport=${discipline}`}>{t("todayStrip.choose")}</LocalizedLink>
+  const planPath = `/coach/plan?sport=${discipline}`;
+  // 정한 운동이 없으면 안내 문구 자체가 「정하기」다 — 머리 링크와 같은 말을 두 번 하지 않는다.
+  const undecided = !state.loading && !state.unavailable && !session;
+  return <Card data-testid="H2-2-1" data-home-slot="today" data-surface="home" header={<div className="home-today-header">
+    <Text as="h2" variant="subtitle">{t("todayStrip.today")}</Text>
+    {!undecided && <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm", flush: "end" })} to={planPath}>{t("todayStrip.choose")}</LocalizedLink>}
+  </div>}>
+    <Text as="p" variant="bodySmall" tone="secondary">{undecided
+      ? <Resolvable resolve={{ to: planPath }}>{t("todayStrip.noToday")}</Resolvable>
+      : <GlossaryText>{state.loading ? t("todayStrip.loading") : state.unavailable ? t("todayStrip.unavailable") : `${tTraining(`decision.workout.${session!.current.workout}`, { defaultValue: session!.current.workout })} · ${tTraining("decision.duration", { value: session!.current.durationMin })}`}</GlossaryText>}</Text>
   </Card>;
 }
 /** 목표가 있을 때만 미래 예측을 읽는다. 현재 CTL 계산의 폴백으로 사용하지 않는다. */
@@ -62,9 +69,9 @@ function HomeGoalSummary({ discipline, monthlyKm, monthlyFlowPercent, weeklyAver
   const current = state?.owner === owner ? state : null;
   const goal = current?.goal;
   const countdown = goal ? goalCountdown(goal.targetDate ?? goal.eventDate) : "—";
-  return <Card padding="card" data-home-slot="goal" header={<div className="home-today-header">
+  return <Card data-home-slot="goal" header={<div className="home-today-header">
     <Text as="h2" variant="subtitle">{current && !current.loading && !current.failed && !goal && weeklyAverageKm > 0 ? discipline === "run" ? <>{t("todayStrip.monthFlow")} · {t(getDisciplineLabelKey(discipline))}</> : t("todayStrip.monthFlowAllTitle") : <>{t("todayStrip.goal")} · {t(getDisciplineLabelKey(discipline))}</>}</Text>
-    {(goal || current?.failed) && <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm" })} to={`/coach/goals?sport=${discipline}`}>{t("todayStrip.goalLink")}</LocalizedLink>}
+    {(goal || current?.failed) && <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm", flush: "end" })} to={`/coach/goals?sport=${discipline}`}>{t("todayStrip.goalLink")}</LocalizedLink>}
   </div>}>
     <div data-testid="H2-3-3" className="flex flex-col gap-2">
       {!current || current.loading || current.failed ? <Text as="p" variant="bodySmall" tone="tertiary">{t(current?.failed ? "todayStrip.unavailable" : "todayStrip.loading")}</Text>
@@ -74,50 +81,74 @@ function HomeGoalSummary({ discipline, monthlyKm, monthlyFlowPercent, weeklyAver
             {countdown !== "—" && <Chip><Text variant="caption" mono><InfoTip title={t("todayStrip.goalCountdownTitle")} content={t("todayStrip.goalCountdownHelp")} label={t("todayStrip.goalCountdownLabel")} termId="countdown">{countdown}</InfoTip></Text></Chip>}
             {user && <HomeGoalForecast uid={user.uid} discipline={discipline} goalId={goal.id} />}
           </div>
-        </> : weeklyAverageKm <= 0 ? <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm" })} to={`/coach/goals?sport=${discipline}`}>{t("todayStrip.createGoal")}</LocalizedLink>
+        </> : weeklyAverageKm <= 0 ? <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm", flush: "start" })} to={`/coach/goals?sport=${discipline}`}>{t("todayStrip.createGoal")}</LocalizedLink>
           : <>
             <Text variant="dataSmall" mono><GlossaryText>{t(discipline === "run" ? "todayStrip.monthFlowValue" : "todayStrip.monthFlowAllValue", { distance: Math.round(monthlyKm), percent: monthlyFlowPercent ?? "—" })}</GlossaryText></Text>
             <div className="flex flex-wrap items-center gap-2">
-              <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm" })} to={`/coach/analysis?sport=${discipline === "run" ? "run" : "tri"}`}>{t("todayStrip.analysisLink")}</LocalizedLink>
+              <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm", flush: "start" })} to={`/coach/analysis?sport=${discipline === "run" ? "run" : "tri"}`}>{t("todayStrip.analysisLink")}</LocalizedLink>
               <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm" })} to={`/coach/goals?sport=${discipline}`}>{t("todayStrip.createGoal")}</LocalizedLink>
             </div>
           </>}
     </div>
   </Card>;
 }
-export default function HomeTodayStrip({ discipline, conditionDiscipline = discipline, fitness, conditionSummary, thresholdSummary, weeklyDetails, monthlyKm, monthlyFlowPercent, runningRecap, weeklyAverageKm, mobile, guidance, secondaryDetails }: {
+export default function HomeTodayStrip({ discipline, conditionDiscipline = discipline, fitness, conditionSummary, threshold, thresholdSummary, weeklyDetails, monthlyKm, monthlyFlowPercent, runningRecap, weeklyAverageKm, mobile, guidance, secondaryDetails, part = "rail", afterToday }: {
   discipline: "bike" | "run" | "swim"; conditionDiscipline?: "bike" | "run" | "swim" | "tri"; fitness: { ctl: number; atl: number; tsb: number } | null;
-  conditionSummary?: ReactNode; thresholdSummary?: ReactNode; weeklyDetails: ReactNode; runningRecap?: ReactNode; monthlyFlowPercent?: number | null; monthlyKm: number; weeklyAverageKm: number; mobile?: boolean; guidance?: ReactNode; secondaryDetails?: ReactNode;
+  conditionSummary?: ReactNode; threshold?: { label: string; value: ReactNode }; thresholdSummary?: ReactNode; weeklyDetails: ReactNode; runningRecap?: ReactNode; monthlyFlowPercent?: number | null; monthlyKm: number; weeklyAverageKm: number; mobile?: boolean; guidance?: ReactNode; secondaryDetails?: ReactNode;
+  /** rail: 오른쪽 칸(컨디션·오늘 운동·afterToday·일정), insights: 왼쪽 칸(연간 회고 등 안내·이번 달 활동·주간 이동거리·러닝 회고, 최근 7일 활동 위). */
+  part?: "rail" | "insights"; afterToday?: ReactNode;
 }) {
   const { user } = useAuth();
   const { t } = useTranslation("dashboard");
   if (!user || user.isAnonymous || mobile) return null;
   const conditionSlot = (
-    <Card data-testid="H2-1-1" data-home-slot="condition" padding="card" header={<div className="home-today-header">
+    <Card data-testid="H2-1-1" data-home-slot="condition" header={<div className="home-today-header">
       <Text as="h2" variant="subtitle">{t(getDisciplineLabelKey(conditionDiscipline))} · {t("todayStrip.condition")}</Text>
-      <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm" })} to={`/coach/condition?sport=${conditionDiscipline}`}>{t("todayStrip.conditionLink")}</LocalizedLink>
+      <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm", flush: "end" })} to={`/coach/condition?sport=${conditionDiscipline}`}>{t("todayStrip.conditionLink")}</LocalizedLink>
     </div>}>
-      <div className="flex flex-col gap-1">
+      <div className="home-today-condition-body">
         {conditionSummary}
-        {(fitness || !conditionSummary) && <Text as="p" variant="bodySmall" mono>{fitness && fitness.ctl > 0 ? <GlossaryText>{`CTL ${fitness.ctl.toFixed(1)} · ATL ${fitness.atl.toFixed(1)} · TSB ${fitness.tsb.toFixed(1)}`}</GlossaryText>
-          // 「데이터 부족」을 누르면 운동 기록을 들여오는 연결 화면으로 간다.
-          : <Resolvable resolve={{ to: "/settings/connections" }}>{t("sidebar.fitness.insufficient")}</Resolvable>}</Text>}
-        {!mobile && thresholdSummary}
+        {fitness && fitness.ctl > 0 ? (
+          <dl className={`home-today-fitness-metrics${threshold ? " home-today-fitness-metrics--with-threshold" : ""}`}>
+            <div>
+              <dt><Text variant="caption" tone="tertiary"><GlossaryText>CTL</GlossaryText></Text></dt>
+              <dd><Text variant="dataSmall" mono weight={600}>{fitness.ctl.toFixed(1)}</Text></dd>
+            </div>
+            <div>
+              <dt><Text variant="caption" tone="tertiary"><GlossaryText>ATL</GlossaryText></Text></dt>
+              <dd><Text variant="dataSmall" mono weight={600}>{fitness.atl.toFixed(1)}</Text></dd>
+            </div>
+            <div>
+              <dt><Text variant="caption" tone="tertiary"><GlossaryText>TSB</GlossaryText></Text></dt>
+              <dd><Text variant="dataSmall" mono weight={600}>{fitness.tsb.toFixed(1)}</Text></dd>
+            </div>
+            {threshold && <div>
+              <dt><Text variant="caption" tone="tertiary"><GlossaryText>{threshold.label}</GlossaryText></Text></dt>
+              <dd><Text variant="dataSmall" mono weight={600}>{threshold.value}</Text></dd>
+            </div>}
+          </dl>
+        ) : (fitness || !conditionSummary) ? (
+          <Text as="p" variant="bodySmall" mono>
+            {/* 「데이터 부족」을 누르면 운동 기록을 들여오는 연결 화면으로 간다. */}
+            <Resolvable resolve={{ to: "/settings/connections" }}>{t("sidebar.fitness.insufficient")}</Resolvable>
+          </Text>
+        ) : null}
+        {!mobile && !(threshold && fitness && fitness.ctl > 0) && thresholdSummary}
       </div>
     </Card>
   );
   const goalSlot = <HomeGoalSummary discipline={discipline} monthlyFlowPercent={monthlyFlowPercent} monthlyKm={monthlyKm} weeklyAverageKm={weeklyAverageKm} />;
   const recapSlot = runningRecap && <div data-testid="H2-3-4">{runningRecap}</div>;
   const weeklyDetailSlot = weeklyDetails && <div className="home-today-weekly" data-testid="H2-3-2">{weeklyDetails}</div>;
-  const primarySlots = discipline === "run" ? <>
-    {conditionSlot}<HomeTodaySummary discipline={discipline} />{goalSlot}{recapSlot}{weeklyDetailSlot}
-  </> : <>
-    {conditionSlot}<HomeTodaySummary discipline={discipline} />{weeklyDetailSlot}{recapSlot}{goalSlot}
-  </>;
-  const secondarySlots = <>
+  if (part === "insights") {
+    // 긴 기간에서 짧은 기간 순: 연간 회고(안내) → 이번 달 → 주간(최근 12주) → 지난주 러닝 회고. 그 아래 최근 7일 활동은 DashboardPage 가 둔다.
+    const guidanceSlot = guidance && <Card data-testid="H2-5-1" data-home-slot="guidance">{guidance}</Card>;
+    const insightSlots = <>{guidanceSlot}{goalSlot}{weeklyDetailSlot}{recapSlot}</>;
+    return <div className="home-today-strip home-today-strip--insights" data-testid="home-today-insights">{insightSlots}</div>;
+  }
+  const secondarySlots = <div className="home-today-secondary">
     {secondaryDetails}
     <HomeUpcomingEvents />
-    {guidance && <Card data-testid="H2-5-1" data-home-slot="guidance">{guidance}</Card>}
-  </>;
-  return <div className="home-today-strip" data-testid="home-today-strip">{primarySlots}{secondarySlots}</div>;
+  </div>;
+  return <div className="home-today-strip" data-testid="home-today-strip">{conditionSlot}<HomeTodaySummary discipline={discipline} />{afterToday}{secondarySlots}</div>;
 }

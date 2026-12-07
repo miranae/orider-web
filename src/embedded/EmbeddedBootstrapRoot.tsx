@@ -11,6 +11,14 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { DialogProvider } from "../contexts/DialogContext";
 import { ToastProvider, useToast } from "../contexts/ToastContext";
 import { EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "./EmbeddedNavigationContext";
+import {
+  clearEmbeddedUrlInvite,
+  formatMeetingInviteCode,
+  isEmbeddedMeetingInvitePath,
+  parseMeetingInviteCode,
+  readEmbeddedUrlInvite,
+  type EmbeddedMeetingInvite,
+} from "../features/group/meetingInviteEntry";
 import { MEETING_RIDE_CAPABILITY } from "./meetingRideBridge";
 import { COURSE_RIDE_CAPABILITY } from "./courseRideBridge";
 import { EmbeddedCoachNavigation } from "./EmbeddedCoachNavigation";
@@ -59,6 +67,7 @@ import {
   embeddedFirestoreOwnerUid,
   ensureEmbeddedAppCheckReady,
   getEmbeddedAppCheckToken,
+  getEmbeddedStorage,
   getEmbeddedFirestore,
   initEmbeddedFirebase,
   isolateEmbeddedAccount,
@@ -78,6 +87,7 @@ import {
   RUN_START_SCHEDULED_CAPABILITY,
   type RunStartChannel,
 } from "./runStartBridge";
+import { createEmbeddedShareImage, EmbeddedShareImageContext, HOST_SHARE_IMAGE_CAPABILITY } from "./shareImage";
 import { HOST_SIGN_IN_REQUEST_CAPABILITY, requestEmbeddedSignIn } from "./signInRequest";
 import {
   clearTrainingSurfaceCache,
@@ -102,6 +112,7 @@ const AthleteProfileSurface = lazy(() => import("./surfaces/AthleteProfileSurfac
 const MenuPageSurface = lazy(() => import("./surfaces/MenuPageSurface"));
 
 const CONTRACT_VERSION = 1 as const;
+const MEETING_INVITE_CAPABILITY = "host.meetingInvite.v1";
 const HEX_COLOR = /^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/;
 const SUPPORTED_LOCALES = new Set(["ko", "en"]);
 const HOST_CAPABILITY = /^[A-Za-z0-9._-]{1,64}$/;
@@ -125,6 +136,7 @@ interface AcceptedSession {
   safeInsets: { top: number; bottom: number };
   /** 호스트가 `host.sessionAccepted.capabilities` 로 알린 기능. 없으면 빈 배열(구버전 호스트). */
   hostCapabilities: string[];
+  meetingInvite?: EmbeddedMeetingInvite;
 }
 
 interface SurfaceLoadingFlow {
@@ -245,8 +257,10 @@ function parseHostTheme(value: unknown): HostTheme | null {
   return { mode: value.mode, colors: value.colors };
 }
 
-function parseAcceptedSession(payload: unknown): AcceptedSession | null {
-  if (!isRecord(payload) || !hasOnlyKeys(payload, ["theme", "locale", "safeInsets", "capabilities"])) return null;
+function parseAcceptedSession(payload: unknown, meetingInviteAdvertised: boolean): AcceptedSession | null {
+  const keys = ["theme", "locale", "safeInsets", "capabilities"];
+  if (meetingInviteAdvertised) keys.push("invite");
+  if (!isRecord(payload) || !hasOnlyKeys(payload, keys)) return null;
   let hostCapabilities: string[] = [];
   if (payload.capabilities !== undefined) {
     if (
@@ -554,6 +568,11 @@ function AuthorizedSurface({
     return () => window.cancelAnimationFrame(frame);
   }, [onTrainingShellReady, trainingShellVisible]);
 
+  const shareImage = useMemo(
+    () => createEmbeddedShareImage(session.hostCapabilities, services, () => getEmbeddedStorage(), bridge),
+    [session.hostCapabilities, services, bridge],
+  );
+
   if (!approved) return null;
   if (surfaceGateLoading && !trainingSurface) {
     return (
@@ -587,6 +606,7 @@ function AuthorizedSurface({
         <QueryClientProvider client={queryClient}>
           <LocaleProvider userId={null} profile={{ ...profile, locale: session.locale }}>
             <DialogProvider><EmbeddedNavigationContext.Provider value={navigateWithHost}><EmbeddedHostCapabilitiesContext.Provider value={session.hostCapabilities}>
+            <EmbeddedShareImageContext.Provider value={shareImage}>
             {trainingSurface && <EmbeddedCoachNavigation defaultPage={mountedTrainingSurface === "plan" ? "plan" : "condition"} selectionKey={surfaceMountKey} />}
             <Suspense fallback={(
               <div className="orider-embedded-status" role="status" aria-label={t("surfaceStatus.loadingScreen")}>
@@ -604,7 +624,7 @@ function AuthorizedSurface({
               ) : surfaceKind === "records-studio" ? (
                 <RecordsStudioSurface retryKey={retryKey} onReady={hubReady} onError={hubError} />
               ) : surfaceKind === "event-detail" ? (
-                <EventDetailSurface retryKey={retryKey} onReady={hubReady} onError={hubError} />
+                <EventDetailSurface retryKey={retryKey} onReady={hubReady} onError={hubError} meetingInvite={session.meetingInvite} />
               ) : surfaceKind === "club-detail" ? (
                 <ClubDetailSurface retryKey={retryKey} onReady={hubReady} onError={hubError} />
               ) : surfaceKind === "course-detail" ? (
@@ -647,6 +667,7 @@ function AuthorizedSurface({
                 />
               ) : null}
             </Suspense>
+          </EmbeddedShareImageContext.Provider>
           </EmbeddedHostCapabilitiesContext.Provider></EmbeddedNavigationContext.Provider></DialogProvider>
           </LocaleProvider>
         </QueryClientProvider>
@@ -699,6 +720,11 @@ export default function EmbeddedBootstrapRoot({
     send: (payload, requestId) => bridge.send("run.startScheduled", payload, requestId),
   }));
   const [session, setSession] = useState<AcceptedSession | null>(null);
+  const readPathname = useEffectEvent(() => location.pathname);
+  const meetingInvite = session?.meetingInvite;
+  useEffect(() => {
+    if (meetingInvite && meetingInvite.pathname !== location.pathname) meetingInvite.clear();
+  }, [location.pathname, meetingInvite]);
   useEffect(() => {
     if (session && rootRef.current) {
       const resolved = applyHostContract(rootRef.current, session, liveDark);
@@ -812,9 +838,11 @@ export default function EmbeddedBootstrapRoot({
   ) => {
     try {
       bridge.send(type, payload, requestId);
+      return true;
     } catch {
       logClientError("embedded.bridgeSend", new Error("embedded-bridge/send-failed"), { type },
         hostDiagnosticServices, null, type);
+      return false;
     }
   }, [bridge, hostDiagnosticServices]);
 
@@ -1002,6 +1030,7 @@ export default function EmbeddedBootstrapRoot({
   }, [safeSend, navigate, location.pathname, location.search, location.state]);
 
   useEffect(() => {
+    let meetingInviteAdvertised = false;
     const handleMessage = (message: HostBridgeEnvelope) => {
       if (message.type === "host.authorize") {
         const authorization = parseAuthorizePayload(message.payload, isHubSurfaceKind(surfaceKind) || isPublicMenuPage(surfaceKind));
@@ -1050,7 +1079,7 @@ export default function EmbeddedBootstrapRoot({
 
       if (message.type === "host.sessionAccepted") {
         retryAcceptance.current = null;
-        const accepted = parseAcceptedSession(message.payload);
+        const accepted = parseAcceptedSession(message.payload, meetingInviteAdvertised);
         const currentUid = controlServices.auth.currentUser?.uid ?? null;
         if (!accepted) {
           safeSend("surface.error", { code: "invalid_host_payload" }, message.requestId);
@@ -1090,6 +1119,28 @@ export default function EmbeddedBootstrapRoot({
           setSession(null);
           safeSend("surface.error", { code: "auth_uid_mismatch" }, message.requestId);
           return;
+        }
+        const pathname = readPathname();
+        const hostSupportsMeetingInvite = accepted.hostCapabilities.includes(MEETING_INVITE_CAPABILITY);
+        const payload = message.payload;
+        const hasBridgeInvite = meetingInviteAdvertised && isRecord(payload) && "invite" in payload;
+        if (hostSupportsMeetingInvite) clearEmbeddedUrlInvite(pathname);
+        const code = hasBridgeInvite ? parseMeetingInviteCode(payload.invite) : readEmbeddedUrlInvite(pathname, currentUid);
+        if (hasBridgeInvite && !code) {
+          logClientError("embedded.meetingInvite", new Error("embedded-bridge/invalid-meeting-invite"),
+            undefined, hostDiagnosticServices);
+        } else if (code && surfaceKind === "event-detail" && isEmbeddedMeetingInvitePath(pathname)) {
+          const invite: EmbeddedMeetingInvite = {
+            pathname,
+            code: formatMeetingInviteCode(code),
+            clear: () => {
+              clearEmbeddedUrlInvite(pathname);
+              setSession(current => current?.meetingInvite === invite
+                ? { ...current, meetingInvite: undefined }
+                : current);
+            },
+          };
+          accepted.meetingInvite = invite;
         }
         prepareTrainingSurfaceCacheOwner(currentUid);
         if (rootRef.current) applyHostContract(rootRef.current, accepted, liveDarkRef.current);
@@ -1282,6 +1333,7 @@ export default function EmbeddedBootstrapRoot({
           safeSend("surface.error", { code: "invalid_host_payload" }, message.requestId);
           return;
         }
+        clearEmbeddedUrlInvite(readPathname());
         setSession(null);
         setAccountReleaseRequest((request) => request + 1);
         authorizationAttempt.current += 1;
@@ -1334,6 +1386,7 @@ export default function EmbeddedBootstrapRoot({
         if (mounted) mountedTrainingSurface.current = { ...mounted, lastReady: null, refreshedAt: Date.now() };
         retryStandaloneSurface(message.requestId);
       } else if (message.type === "host.logout") {
+        clearEmbeddedUrlInvite(readPathname());
         retryAcceptance.current = null;
         surfaceLoading.stop();
         setSurfaceFailure(null);
@@ -1357,6 +1410,7 @@ export default function EmbeddedBootstrapRoot({
       const onCacheError = (error: unknown) =>
         logClientError("embedded.authChangeCacheReset", error, {}, hostDiagnosticServices);
       const lockedUid = acceptedUid.current;
+      if (lockedUid && user?.uid !== lockedUid) clearEmbeddedUrlInvite(readPathname());
       if (user?.isAnonymous === true) {
         const requestId = activeSelectionRequestId.current;
         clearTrainingSurfaceCache(onCacheError);
@@ -1396,7 +1450,7 @@ export default function EmbeddedBootstrapRoot({
     let bootstrapDisposed = false;
     const announceBootstrap = (persists: boolean) => {
       if (bootstrapDisposed) return;
-      safeSend("bootstrap.ready", {
+      meetingInviteAdvertised = safeSend("bootstrap.ready", {
         contractVersion: CONTRACT_VERSION,
         capabilities: [
           RETAINED_SURFACE_SELECTION_CAPABILITY,
@@ -1406,6 +1460,7 @@ export default function EmbeddedBootstrapRoot({
           RUN_START_SCHEDULED_CAPABILITY,
           COURSE_RIDE_CAPABILITY,
           MEETING_RIDE_CAPABILITY,
+          MEETING_INVITE_CAPABILITY,
           CLUB_DETAIL_EMBED_CAPABILITY,
           COURSE_DETAIL_EMBED_CAPABILITY,
           SEGMENT_DETAIL_EMBED_CAPABILITY,
@@ -1413,6 +1468,7 @@ export default function EmbeddedBootstrapRoot({
           RECORDS_STUDIO_EMBED_CAPABILITY,
           APP_MENU_EMBED_CAPABILITY,
           HOST_SIGN_IN_REQUEST_CAPABILITY,
+          HOST_SHARE_IMAGE_CAPABILITY,
           ...(persists ? [EMBEDDED_PERSISTENT_AUTH_CAPABILITY] : []),
           "host.lifecycle",
           "host.themeChanged",

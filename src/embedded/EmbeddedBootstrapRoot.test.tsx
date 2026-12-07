@@ -420,6 +420,20 @@ describe("EmbeddedBootstrapRoot session gate", () => {
     expect(ready.payload.capabilities.includes("embedded-persistent-auth-v1")).toBe(verified);
   });
 
+  it("rejects the invite field before announcing capability support", async () => {
+    let finishPersistence!: (value: boolean) => void;
+    mocks.persistenceReadiness = new Promise(resolve => { finishPersistence = resolve; });
+    const bridge = createFakeBridge();
+    renderBootstrap(bridge, "/ko/embed/event/event/meeting/club/event", "event-detail");
+    await act(async () => bridge.emit(hostMessage("host.authorize", { expectedUid: "owner-1", contractVersion: 1 })));
+    act(() => bridge.emit(hostMessage("host.sessionAccepted", { ...acceptedPayload(), invite: "ABCD2345" }, "session")));
+    expect(bridge.sent).toContainEqual({
+      type: "surface.error", payload: { code: "invalid_host_payload" }, requestId: "session",
+    });
+    expect(bridge.sent.some(message => message.type === "bootstrap.ready")).toBe(false);
+    await act(async () => finishPersistence(false));
+  });
+
   it("화면이 닫힌 뒤 끝난 저장 검사로 늦은 부트스트랩을 보내지 않는다", async () => {
     let resolve!: (value: boolean) => void;
     mocks.persistenceReadiness = new Promise((done) => { resolve = done; });
@@ -466,6 +480,7 @@ describe("EmbeddedBootstrapRoot session gate", () => {
           "run-start-scheduled-v1",
           "host.courseRide.v1",
           "host.meetingRide.v1",
+          "host.meetingInvite.v1",
           "club-detail-embed-v1",
           "course-detail-embed-v1",
           "segment-detail-embed-v1",
@@ -473,6 +488,7 @@ describe("EmbeddedBootstrapRoot session gate", () => {
           "records-studio-embed-v1",
           "app-menu-embed-v1",
           "host.signInRequest.v1",
+          "host.shareImage.v1",
           "host.lifecycle",
           "host.themeChanged",
         ],

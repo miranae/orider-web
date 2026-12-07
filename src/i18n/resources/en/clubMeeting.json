@@ -1,4 +1,24 @@
 {
+  "crewCard": {
+    "title": "Share crew card",
+    "together": "{{count}} riders together",
+    "publicBasis": "Median from {{count}} public rides",
+    "distance": "Distance {{value}} km",
+    "elevation": "Elevation gain {{value}} m",
+    "ownNameOnly": "Your route and stats won’t appear on the card",
+    "photoPrivacy": "Photos stay on your device. Cards with a photo are kept off the temporary app storage.",
+    "removePhoto": "Remove photo",
+    "error": {
+      "hostShare": "Couldn’t open the app share sheet. You can try saving the image.",
+      "render": "Couldn’t create the card preview.",
+      "photo": "Choose a supported image up to 30 MB.",
+      "share": "Couldn’t share or save the card. Try again."
+    },
+    "together_one": "{{count}} rider together",
+    "together_other": "{{count}} riders together",
+    "publicBasis_one": "Median from {{count}} public ride",
+    "publicBasis_other": "Median from {{count}} public rides"
+  },
   "focusedClub": {
     "club": "Club",
     "meeting": "Go to meeting",

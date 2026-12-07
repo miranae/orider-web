@@ -1,4 +1,5 @@
 import { initializeApp, type FirebaseApp } from "firebase/app";
+import { connectStorageEmulator, getStorage, type FirebaseStorage } from "firebase/storage";
 import {
   connectAuthEmulator,
   indexedDBLocalPersistence,
@@ -257,6 +258,17 @@ export function initEmbeddedFirebase(): EmbeddedFirebaseServices {
     firestore: embeddedFirestore,
     functions: embeddedFunctions,
   };
+}
+
+let embeddedStorage: FirebaseStorage | undefined;
+export function getEmbeddedStorage(): FirebaseStorage {
+  if (!embeddedStorage) {
+    embeddedStorage = getStorage(initEmbeddedFirebase().app);
+    if (emulatorRuntime) {
+      connectStorageEmulator(embeddedStorage, "localhost", emulatorPort(import.meta.env.VITE_STORAGE_EMULATOR_PORT, 9199));
+    }
+  }
+  return embeddedStorage;
 }
 
 export function ensureEmbeddedAppCheckReady(forceRefresh = false): Promise<void> {

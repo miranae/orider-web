@@ -182,11 +182,10 @@ describe("MobileFeedPage", () => {
   it("shows public feed controls for an anonymous session rather than owner-only content", async () => {
     const user = userEvent.setup();
     renderWithProviders(<AuthContextProvider value={{ user: { uid: "anonymous", isAnonymous: true } as User, profile: null, loading: false, profileLoading: false, signIn: vi.fn(), logout: vi.fn() }}>
-      <MobileFeedPage activities={[]} loading={false} hasMore={false} loadingMore={false} onLoadMore={vi.fn()} feedScope="self" sportFilter="run" runningJourney={<p>Owner running program</p>} />
+      <MobileFeedPage activities={[]} loading={false} hasMore={false} loadingMore={false} onLoadMore={vi.fn()} feedScope="self" sportFilter="run" />
     </AuthContextProvider>);
     expect(screen.getByRole("heading", { name: "공개 활동" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "로그인" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Owner running program")).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
   it("opens metric help without following the activity overlay or parsing an author's title", async () => {
@@ -854,18 +853,6 @@ it("gives mobile running distance, pace and time primary positions with sensors 
  expect(screen.getByTestId("run-card-primary")).not.toHaveTextContent("264 W");
  expect(screen.getByTestId("run-card-secondary")).toHaveTextContent("264 W");
  expect(screen.getByTestId("run-card-secondary")).toHaveTextContent("150 bpm");
-});
-
-it("keeps personal running guidance available on signed-in feeds while hiding it for guests", () => {
- const props = { activities: [], loading: false, hasMore: false, loadingMore: false, onLoadMore: vi.fn(), feedScope: "all" as const, onFeedScopeChange: vi.fn(), sportFilter: "run" as const, runningJourney: <div>personal-run-program</div> };
- const guest = renderWithProviders(<MobileFeedPage {...props} />);
- expect(screen.queryByText("personal-run-program")).not.toBeInTheDocument();
- guest.unmount();
- const publicFeed = renderWithProviders(<MobileFeedPage {...props} />, { authenticated: true });
- expect(screen.getByTestId("mobile-owner-running-journey")).toHaveTextContent("personal-run-program");
- publicFeed.unmount();
- renderWithProviders(<MobileFeedPage {...props} feedScope="self" />, { authenticated: true });
- expect(screen.getByTestId("mobile-owner-running-journey")).toHaveTextContent("personal-run-program");
 });
 
 it.each([false, true])("distinguishes confirmed elapsed time from an untyped provider duration (%s)", confirmed => {

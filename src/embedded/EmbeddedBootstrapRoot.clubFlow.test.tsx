@@ -4,12 +4,15 @@ import { BrowserRouter, Route, Routes, useNavigationType } from "react-router-do
 import { httpsCallable } from "firebase/functions";
 import { auth, firestore, functions, initFirebase } from "../services/firebase";
 import { setDocData, setCallableImplementation, simulateLogin } from "../__tests__/mocks/firebase";
+import { logClientError } from "../services/errorLogger";
+import { clearDepartedMeetingInvite, stashMeetingInvite } from "../features/group/meetingInviteEntry";
+import { resetRuntimeConfigForTests } from "../services/runtimeConfig";
 import type { EmbeddedBridge, HostBridgeEnvelope } from "./bridge";
 import EmbeddedBootstrapRoot from "./EmbeddedBootstrapRoot";
 
 const isolated = vi.hoisted(() => ({
-  auth: { currentUser: null as { uid: string } | null, authStateReady: vi.fn().mockResolvedValue(undefined) },
-  firestore: { instance: "embedded-only" }, functions: { app: { name: "embedded-only" } },
+  auth: { currentUser: null as { uid: string; getIdToken?: () => Promise<string> } | null, authStateReady: vi.fn().mockResolvedValue(undefined) },
+  firestore: { instance: "embedded-only" }, functions: { app: { name: "embedded-only", options: { projectId: "example-test" } } },
   ordinaryInit: vi.fn(),
 }));
 // Keep shared SDK network fakes, but remove the ordinary app that otherwise hides missing injection.
@@ -23,6 +26,9 @@ vi.mock("./embeddedFirebase", () => ({
   embeddedAccountReady: () => true, embeddedAuthPersistsSession: () => false,
   embeddedFirestoreOwnerUid: () => null, getEmbeddedFirestore: () => isolated.firestore,
   isolateEmbeddedAccount: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("../services/errorLogger", async importOriginal => ({
+  ...await importOriginal<object>(), logClientError: vi.fn(),
 }));
 vi.mock("../services/appHandoff", () => ({ consumeAppHandoffCode: vi.fn().mockResolvedValue(undefined) }));
 
@@ -86,3 +92,106 @@ it("opens the real meeting form, pops back to its parent, and replaces the news 
   window.history.replaceState(null, "", "/");
   expect(dispose).toHaveBeenCalledTimes(1);
 }, 15000);
+
+
+describe("embedded meeting invitation", () => {
+  const meetingPath = "/ko/embed/event/event/meeting/club/event";
+  const session = { theme: { mode: "light" }, locale: "ko", safeInsets: { top: 0, bottom: 0 } };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetRuntimeConfigForTests();
+    clearDepartedMeetingInvite("/");
+    window.history.replaceState(null, "", "/");
+  });
+
+  async function openMeeting(search = "") {
+    resetRuntimeConfigForTests({ publicClubApiUrl: "https://example.test/publicClubs" });
+    simulateLogin({ uid: "owner-1" });
+    isolated.auth.currentUser = { uid: "owner-1", getIdToken: async () => "test-id-token" };
+    setDocData("groups/club", { name: "Invitation club" });
+    const fetch = vi.fn<(url: string | URL, init?: RequestInit) => Promise<Response>>(async url => String(url).endsWith("/joinGroupByCode")
+      ? Response.json({ result: { groupId: "club", status: "pending" } })
+      : Response.json({ club: { id: "club", name: "Invitation club", description: "", approval: "auto" } }));
+    vi.stubGlobal("fetch", fetch);
+    const listeners = new Set<(message: HostBridgeEnvelope) => void>();
+    const send = vi.fn();
+    const bridge: EmbeddedBridge = {
+      send,
+      subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener); },
+      dispose: vi.fn(),
+    };
+    const emit = (type: HostBridgeEnvelope["type"], payload: unknown) => act(async () => {
+      for (const listener of listeners) listener({ version: 1, type, payload });
+    });
+    window.history.replaceState(null, "", meetingPath + search);
+    stashMeetingInvite();
+    render(<BrowserRouter><Routes>
+      <Route path="/:lang/embed/event/:eventId/*" element={<EmbeddedBootstrapRoot bridgeFactory={() => bridge} surfaceKind="event-detail" />} />
+    </Routes></BrowserRouter>);
+    expect(send).toHaveBeenCalledWith("bootstrap.ready", expect.objectContaining({
+      capabilities: expect.arrayContaining(["host.meetingInvite.v1"]),
+    }), undefined);
+    await emit("host.authorize", { expectedUid: "owner-1", contractVersion: 1 });
+    await waitFor(() => expect(send).toHaveBeenCalledWith("auth.state", { uid: "owner-1" }, undefined));
+    return { fetch, send, emit };
+  }
+
+  it.each([
+    ["the bridge code on a capable host", "?invite=ZZZZ9999", { ...session, capabilities: ["host.meetingInvite.v1"], invite: "aBcd2345" }],
+    ["the URL code on a legacy host", "?invite=aBcd2345", session],
+  ])("joins a non-member using %s and displays the approval request", async (_, search, payload) => {
+    const { fetch, send, emit } = await openMeeting(search);
+    await emit("host.sessionAccepted", payload);
+
+    expect(await screen.findByText(/가입 요청을 보냈어요/)).toBeInTheDocument();
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/joinGroupByCode"))).toEqual([
+      [expect.stringMatching(/\/joinGroupByCode$/), expect.objectContaining({
+        body: JSON.stringify({ data: { inviteCode: "ABCD-2345", expectedGroupId: "club" } }),
+      })],
+    ]);
+    expect(window.location.href).toBe(window.location.origin + meetingPath);
+    expect(JSON.stringify([window.history.state, { ...sessionStorage }, send.mock.calls])).not.toMatch(/abcd-?2345|zzzz-?9999/i);
+  }, 15000);
+
+  it("does not retry an unconsumed legacy URL invite under a second account after session rejection", async () => {
+    const { fetch, send, emit } = await openMeeting("?invite=ABCD2345");
+    const fetchFixture = fetch.getMockImplementation()!;
+    fetch.mockImplementation((url, init) => String(url).endsWith("/joinGroupByCode")
+      ? Promise.reject(new Error("offline"))
+      : fetchFixture(url, init));
+    await emit("host.sessionAccepted", session);
+    await screen.findByRole("button", { name: "다시 시도" });
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/joinGroupByCode"))).toHaveLength(1);
+
+    await emit("host.sessionRejected", { reason: "native_session_closed" });
+    const uid = "owner-2";
+    isolated.auth.currentUser = { uid, getIdToken: async () => "second-test-id-token" };
+    simulateLogin({ uid });
+    await emit("host.authorize", { expectedUid: uid, contractVersion: 1 });
+    await waitFor(() => expect(send).toHaveBeenCalledWith("auth.state", { uid }, undefined));
+    await emit("host.sessionAccepted", session);
+
+    expect(await screen.findByRole("button", { name: "클럽 가입" })).toBeInTheDocument();
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/joinGroupByCode"))).toHaveLength(1);
+  }, 15000);
+
+  it.each([
+    ["a legacy host", "", session],
+    ["an invalid invite", "", { ...session, invite: "test.invalid-code" }],
+    ["a capable host with only a URL invite", "?invite=ABCD2345", { ...session, capabilities: ["host.meetingInvite.v1"] }],
+  ])("shows existing access options for %s", async (_, search, payload) => {
+    const { fetch, send, emit } = await openMeeting(search);
+    vi.mocked(logClientError).mockClear();
+    await emit("host.sessionAccepted", payload);
+    expect(await screen.findByRole("button", { name: "클럽 가입" })).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/joinGroupByCode"))).toBe(false);
+    expect(window.location.search).toBe("");
+    expect(JSON.stringify(send.mock.calls)).not.toContain("test.invalid-code");
+    if ("invite" in payload) {
+      expect(logClientError).toHaveBeenCalledWith("embedded.meetingInvite", new Error("embedded-bridge/invalid-meeting-invite"),
+        undefined, expect.any(Object));
+      expect(JSON.stringify(vi.mocked(logClientError).mock.calls)).not.toContain(payload.invite);
+    }
+  }, 15000);
+});

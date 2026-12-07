@@ -10,6 +10,7 @@
     "outdoor": "屋外",
     "registered": "参加登録済み",
     "notRegistered": "未登録",
+    "meetings": "今後の集まり",
     "noMeetings": "予定されているイベントはありません",
     "viewResults": "結果を見る",
     "resultsPending": "結果を集計中",
@@ -120,12 +121,6 @@
       "retry": "一覧を再読み込み"
     }
   },
-  "yearRecap": {
-    "eyebrow": "12月のシーズン",
-    "title": "今年のライドを年間まとめで振り返りましょう",
-    "desc": "距離、時間、標高、90日間の継続性、月別の推移を1枚のシェアカードにまとめます。",
-    "cta": "年間まとめを見る"
-  },
   "streak": {
     "allEyebrow": "全種目のトレーニングルーティン",
     "allTitle": "{{count}}週連続でトレーニング",
@@ -170,6 +165,7 @@
       "distanceRow": "移動距離(km)",
       "loadRow": "トレーニング負荷(TSS)",
       "summary": "週間の距離とトレーニング負荷のサマリー",
+      "summaryToggle": "週平均・最高記録",
       "metric": "指標",
       "summaryHelpTitle": "トレーニングストレススコア(TSS)",
       "summaryHelp": "トレーニング時間と強度を反映した負荷スコアです。平均は確認できた{{count}}週間に基づきます。≈ 推定値を含む · + 確認できた記録の合計 · — 未確認",
@@ -775,7 +771,7 @@
     "week": "月間トレーニング日誌",
     "more": "予定・トレーニングの案内をもっと見る",
     "support": "アプリのインストール・ヘルプ",
-    "recap": "年間の振り返りを見る →",
+    "recap": "年間の振り返りを見る",
     "firstRecord": "最初のアクティビティを記録 · アプリをインストール",
     "importHistory": "既存の記録をインポート",
     "goalCtl": "目標日の予想CTL {{value}}",

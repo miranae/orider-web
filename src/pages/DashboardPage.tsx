@@ -6,7 +6,7 @@ export type { WeeklyTssBar } from "../components/dashboard/WeeklyTrainingLoadBar
 import GlossaryText from "../components/common/GlossaryText";
 import InfoTip from "../components/InfoTip";
 import { GlossaryProvider } from "../components/common/GlossaryProvider";
-import { useState, useRef, useMemo } from "react";
+import { useState, useRef, useMemo, type ComponentProps } from "react";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -55,7 +55,8 @@ import { ACTIVITY_SUBSCRIPTIONS_ENABLED } from "../config/activitySubscriptions"
 import { useActivitySubscriptions } from "../hooks/useActivitySubscriptions";
 import { useMobile } from "../hooks/useMobile";
 import { isSportUiEnabled } from "../config/sportFeatures";
-import { Card, Chip, Text, buttonClass } from "../theme/components";
+import { Card, Chip, Disclosure, List, ListRow, Text, buttonClass, listActionClass } from "../theme/components";
+import { useStickySidebar } from "../hooks/useStickySidebar";
 import type { Activity } from "@shared/types";
 import "./DashboardPage.css";
 import { ICON_SIZE } from "../theme/tokens/icon";
@@ -199,6 +200,8 @@ export default function DashboardPage() {
 function DashboardContent() {
   const { t, i18n } = useTranslation("dashboard");
   const { user, profile, loading: authLoading, signIn } = useAuth();
+  const leftRailRef = useStickySidebar<HTMLElement>();
+  const rightRailRef = useStickySidebar<HTMLElement>();
   const { showToast } = useToast();
   const [signInPending, setSignInPending] = useState(false);
   const handleGuestSignIn = async () => {
@@ -283,7 +286,8 @@ function DashboardContent() {
   // ── 러닝 탭 전용 데이터 (§3.0 / §3.4c / §3.7) ────────────────────────────
   // 8주 창 하나로 리캡(3주)과 러너 레벨(8주)을 함께 커버한다 — 쿼리 1회.
   const isRunTab = discipline === "run";
-  const isRunningJourneyActive = isMobile ? mobileSportFilter === "run" : isRunTab;
+  // 모바일 홈은 피드만이라 러닝 안내를 그리지 않는다 — 러닝 기록·기록표도 데스크톱 러닝 탭에서만 읽는다.
+  const isRunningJourneyActive = !isMobile && isRunTab;
   const showOwnerRunningSummary = isRunningJourneyActive && !!user && !user.isAnonymous && !authLoading;
   const showOwnerRunningJourney = showOwnerRunningSummary;
   const RUN_HISTORY_WEEKS = 8;
@@ -487,8 +491,12 @@ function DashboardContent() {
 
   </div> : null;
 
-  const todayStrip = !isMobile && user && !user.isAnonymous ? <HomeTodayStrip discipline={discipline === "tri" ? "bike" : discipline} conditionDiscipline={discipline}
-    fitness={showFitnessNumbers ? kpiFitness : null} conditionSummary={conditionSummary} thresholdSummary={<Text as="p" variant="caption" tone="tertiary">{thresholdKpi.value === "—"
+  const todayStrip = (placement: Pick<ComponentProps<typeof HomeTodayStrip>, "part" | "afterToday">) => !isMobile && user && !user.isAnonymous ? <HomeTodayStrip {...placement} discipline={discipline === "tri" ? "bike" : discipline} conditionDiscipline={discipline}
+    fitness={showFitnessNumbers ? kpiFitness : null} conditionSummary={conditionSummary}
+    threshold={{ label: thresholdKpi.label, value: thresholdKpi.value === "—"
+      ? <Resolvable resolve={{ to: discipline === "run" ? thresholdSettingsHref("run", FOCUS_TARGETS.thresholdPace) : thresholdSettingsHref("bike", FOCUS_TARGETS.ftp) }}>—</Resolvable>
+      : `${thresholdKpi.value}${thresholdKpi.unit ? ` ${thresholdKpi.unit}` : ""}` }}
+    thresholdSummary={<Text as="p" variant="caption" tone="tertiary">{thresholdKpi.value === "—"
       // 「FTP · —」/「역치 페이스 · —」를 누르면 그 기준값 입력칸으로.
       ? <Resolvable resolve={{ to: discipline === "run" ? thresholdSettingsHref("run", FOCUS_TARGETS.thresholdPace) : thresholdSettingsHref("bike", FOCUS_TARGETS.ftp) }}>{`${thresholdKpi.label} · —`}</Resolvable>
       : <GlossaryText>{`${thresholdKpi.label} · ${thresholdKpi.value}${thresholdKpi.unit ? ` ${thresholdKpi.unit}` : ""}`}</GlossaryText>}</Text>} mobile={isMobile}
@@ -508,19 +516,21 @@ function DashboardContent() {
                 knownDistances.length ? Math.max(...knownDistances) : null,
                 typeof currentDistance === "number" && Number.isFinite(currentDistance) && (ready ? currentDistance >= 0 : partial && currentDistance > 0) ? currentDistance : null,
               ];
-              return <Card padding="none" style={{ padding: "var(--space-4)" }} data-testid="run-weekly-activity">
+              return <Card data-testid="run-weekly-activity">
                 <SectionHeader title={t("sidebar.runWeekly.title")} sub={[t("sidebar.runWeekly.sub"), partial ? t("sidebar.weeklyTss.partial") : null].filter(Boolean).join(" · ")} />
                 {!ready && !partial && <Text as="p" variant="caption">{t("kpi.runUnavailable")}</Text>}
                 <WeeklyTssBars metric="distance" coverage={ready ? "ready" : partial ? "partial" : "unavailable"} showTrainingLoad={false}
                   distanceFormatter={distance => formatDistance(distance * 1000, units)}
                   weeks={weeks.map(week => ({ ...week, tss: null, tssUnknownCount: week.tssUnknownCount ?? 0 }))}
                   tooltipFor={() => ""} />
+                <Disclosure className="desktop-dashboard-summary-toggle" title={<Text variant="caption" tone="secondary">{t("sidebar.weeklyTss.summaryToggle")}</Text>}>
                 <dl className="desktop-dashboard-summary">
                   {["avgPerWeek", "peakWeek", "thisWeek"].map((key, index) => <div key={key}>
                     <Text as="dt" variant="caption">{t(`sidebar.weeklyTss.${key}`)}</Text>
                     <Text as="dd" variant="dataSmall" mono>{summary[index] === null ? "—" : `${formatDistance(summary[index]! * 1000, units)}${partial ? "+" : ""}`}</Text>
                   </div>)}
                 </dl>
+                </Disclosure>
               </Card>;
             })()}
             {/* 주간 이동거리 차트 — TSS는 보조 점수 */}
@@ -539,12 +549,13 @@ function DashboardContent() {
               const scope = currentWeek?.loadEvidence?.scope;
               const chartSub = [t("sidebar.weeklyTss.sub"), scope ? t(`sidebar.weeklyTss.scope.${scope}`) : null, runStats.coverage === "partial" ? t("sidebar.weeklyTss.partial") : null].filter(Boolean).join(" · ");
               return (
-                <Card padding="none" style={{ padding: "var(--space-4)" }}>
+                <Card>
                   <SectionHeader title={t("sidebar.weeklyTss.distanceTitle")} sub={chartSub} />
                   <WeeklyTssBars metric="distance" coverage={distanceReady ? "ready" : runStats.coverage === "partial" ? "partial" : "unavailable"}
                     weeks={weeklyStats.map((w) => ({ week: w.week, tss: distanceReady || runStats.coverage === "partial" && (w.tss ?? 0) > 0 ? w.tss ?? null : null, tssEstimated: w.tssEstimated, tssUnknownCount: (w.tssUnknownCount ?? 0) + (runStats.coverage === "partial" ? 1 : 0), loadEvidence: w.loadEvidence, distance: w.distance }))}
                     tooltipFor={(w) => `${w.week}: ${formatTrainingLoad(w, t)}`}
                   />
+                  <Disclosure className="desktop-dashboard-summary-toggle" title={<Text variant="caption" tone="secondary">{t("sidebar.weeklyTss.summaryToggle")}</Text>}>
                   <dl className="desktop-dashboard-summary" aria-label={t("sidebar.weeklyTss.summary")}>
                     {["avgPerWeek", "peakWeek", "thisWeek"].map((key, index) => {
                       const distance = [avgDistance, peakDistance, currentDistance][index];
@@ -558,11 +569,12 @@ function DashboardContent() {
                       </div>;
                     })}
                   </dl>
+                  </Disclosure>
                 </Card>
               );
             })()}
 
-            {user && isRunTab && <Card padding="none" style={{ padding: "var(--space-4)" }} data-testid="run-monthly-distance">
+            {user && isRunTab && <Card data-testid="run-monthly-distance">
               <SectionHeader title={t("sidebar.runMonth.title", { month: new Date(Date.now() + 9 * 3600000).getUTCMonth() + 1, monthName: new Date().toLocaleDateString(i18n.language, { month: "long", timeZone: "Asia/Seoul" }) })} sub={t("sidebar.runMonth.sub")} />
               <div className="flex flex-wrap items-center justify-between gap-3">
                 {runStats.coverage !== "ready" ? <Text variant="caption">{t("kpi.runUnavailable")}</Text>
@@ -571,14 +583,17 @@ function DashboardContent() {
               </div>
             </Card>}
 </>}
-    guidance={showYearRecapBanner ? <Link to="/athlete/me/records">{t("todayStrip.recap")}</Link> : !profile?.stravaConnected ? <Link to="/settings/connections">{t("feed.empty.ctaConnectStrava")}</Link> : null}
+    guidance={showYearRecapBanner || !profile?.stravaConnected
+      ? <List><li><Link className={listActionClass()} to={showYearRecapBanner ? "/athlete/me/records" : "/settings/connections"}>
+        <ListRow title={showYearRecapBanner ? t("todayStrip.recap") : t("feed.empty.ctaConnectStrava")} chevron />
+      </Link></li></List>
+      : null}
   /> : null;
 
   const activityFeed = <MobileFeedPage
     anonIntro={isMobile ? <HomeBrandIntro layout="banner" onStart={() => { void handleGuestSignIn(); }} starting={signInPending} /> : undefined}
     activitySearch={activitySearch}
     feedNavigationKey={feedNavigationKey}
-    runningJourney={isMobile ? runningJourney : undefined}
     activities={activities}
     loading={loading}
     error={feedError}
@@ -586,7 +601,6 @@ function DashboardContent() {
     hasMore={hasMore}
     loadingMore={loadingMore}
     onLoadMore={loadMore}
-    showYearRecapBanner={isMobile && showYearRecapBanner}
     currentUserId={user?.uid ?? null}
     friendIds={[...friendIds]}
     subscriptionIds={subscriptions.ids}
@@ -596,17 +610,14 @@ function DashboardContent() {
     datePreset={mobileDatePreset}
     hasUnfilteredActivity={hasUnfilteredActivity}
   />;
+  // 모바일 홈은 활동 피드만 — 내 클럽·연말결산·러닝 프로그램·컨디션·오늘 훈련·목표·주간 KPI 는 데스크톱 양옆 칸과
+  // 클럽·코치 탭에 있다. 첫 화면을 피드로 바로 시작한다 (R8).
+  if (isMobile) return activityFeed;
   const myClub = user && !user.isAnonymous ? <HomeMyClub key={user.uid} uid={user.uid} /> : null;
-  if (isMobile) return <>{myClub}{activityFeed}</>;
 
   return <div className="desktop-dashboard">
     <div className="desktop-dashboard-layout">
-      <aside className="desktop-dashboard-left" aria-label={t("header.defaultName")}>
-    <div className="desktop-dashboard-tabs" data-testid="H-0"><div data-testid="H-0-1"><DisciplineTabs value={discipline} disabledKeys={isSportUiEnabled("swim") ? ["swim"] : []} onChange={next => setSearchParams(previous => {
-      const params = new URLSearchParams(previous);
-      params.set("sport", next === "tri" ? "all" : next);
-      return params;
-    })} /></div></div>
+      <aside ref={leftRailRef} className="desktop-dashboard-left" aria-label={t("header.defaultName")}>
         <Card className="desktop-dashboard-identity">
           {user && !user.isAnonymous ? <>
             <Link to="/athlete/me" className="desktop-dashboard-profile"><Avatar name={userName} imageUrl={resolveProfilePhotoUrl(profile?.photoURL, user.photoURL)} size="xl" /><Text as="h2" variant="subtitle" weight={600}>{userName}</Text></Link>
@@ -616,6 +627,8 @@ function DashboardContent() {
             <HomeBrandIntro layout="card" onStart={() => { void handleGuestSignIn(); }} starting={signInPending} />
           </>}
         </Card>
+        {/* 왼쪽 칸은 긴 기간에서 짧은 기간 순 — 이번 달 → 주간 이동거리 → 최근 7일. 오른쪽 칸은 오늘 판단(컨디션·오늘 운동·내 클럽)에 집중한다. */}
+        {todayStrip({ part: "insights" })}
         {user && <Card className="desktop-dashboard-week">
           <SectionHeader title={t(canonicalHome.enabled ? "kpi.weekGroup" : isRunTab ? "kpi.runWeekGroup" : "kpi.weekGroup")} />
           <dl className="dashboard-kpi-week">{KPI.map(stat => <div key={stat.label}>
@@ -626,14 +639,18 @@ function DashboardContent() {
           {weekChip && <Chip>{weekChip}</Chip>}
         </Card>}
         {runningJourney}
-        {showYearRecapBanner && <Card><Link to="/athlete/me/records">{t("yearRecap.title")}</Link></Card>}
       </aside>
       <section className="desktop-dashboard-feed" aria-label={t("feed.title")}>
-        {myClub}
         {activityFeed}
       </section>
-      <aside className="desktop-dashboard-right">
-        {todayStrip}
+      <aside ref={rightRailRef} className="desktop-dashboard-right">
+        {/* 종목 토글 — 오른쪽 칸 맨 위에 칸 너비로. 종목(사이클·러닝·수영·트레킹…)이 늘면 같은 너비로 나뉜다. 피드·양옆 칸이 함께 바뀐다. */}
+        <div className="desktop-dashboard-tabs" data-testid="H-0"><div data-testid="H-0-1"><DisciplineTabs value={discipline} disabledKeys={isSportUiEnabled("swim") ? ["swim"] : []} onChange={next => setSearchParams(previous => {
+          const params = new URLSearchParams(previous);
+          params.set("sport", next === "tri" ? "all" : next);
+          return params;
+        })} /></div></div>
+        {todayStrip({ afterToday: myClub })}
         {!isRunTab && <Card padding="card" className="desktop-dashboard-community">
           <Text as="h2" variant="eyebrow">{t("sidebar.community.title")}</Text>
           <div className="desktop-dashboard-community-list">{KOREAN_CYCLING_COMMUNITIES.map(community => <a key={community.name} href={community.url} target="_blank" rel="noopener noreferrer">

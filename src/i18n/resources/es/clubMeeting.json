@@ -1,4 +1,24 @@
 {
+  "crewCard": {
+    "title": "Compartir tarjeta del grupo",
+    "together": "{{count}} ciclistas juntos",
+    "publicBasis": "Mediana de {{count}} recorridos públicos",
+    "distance": "Distancia {{value}} km",
+    "elevation": "Desnivel positivo {{value}} m",
+    "ownNameOnly": "Tu ruta y tus datos no aparecerán en la tarjeta",
+    "photoPrivacy": "Las fotos se usan en tu dispositivo. Las tarjetas con foto no se suben al almacenamiento temporal de la app.",
+    "removePhoto": "Quitar foto",
+    "error": {
+      "hostShare": "No se pudo abrir el menú de la app. Puedes intentar guardar la imagen.",
+      "render": "No se pudo crear la vista previa.",
+      "photo": "Elige una imagen compatible de hasta 30 MB.",
+      "share": "No se pudo compartir o guardar la tarjeta. Inténtalo de nuevo."
+    },
+    "together_one": "{{count}} ciclista junto",
+    "together_other": "{{count}} ciclistas juntos",
+    "publicBasis_one": "Mediana de {{count}} recorrido público",
+    "publicBasis_other": "Mediana de {{count}} recorridos públicos"
+  },
   " (사용 중지)": " (inactivo)",
   " 가져온 경로의 수치와 다를 수 있습니다.": " Los valores de la ruta importada pueden diferir.",
   " 기존 세그먼트를 찾아 라이딩의 주요 구간을 소개해보세요.": " Elige segmentos existentes para presentar la salida.",

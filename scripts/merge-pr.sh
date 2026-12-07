@@ -17,6 +17,8 @@
 #   --test-file <path>        Repeatable; scoped tests for JSX-child deletion only (feature→dev).
 #   --no-merge                Run gates only.
 #   --no-review               Skip local AI code review.
+#   --accept-review-blockers N[,N...]
+#                             Run review and accept a BLOCK recorded in open issues in this repo.
 #   --self-review-file <path>  Exact-input self review after both CLIs are unavailable.
 #   --blockers-only           Block only BLOCKER findings (default).
 #   --major-and-blocker        Legacy alias for the default review scope.
@@ -27,6 +29,7 @@
 #   --e2e                     Run Playwright E2E.
 #   --no-wait                 Do not wait for GitHub checks.
 #   --keep-worktree           Do not remove the current worktree/branch after merge.
+#   MERGE_PR_EXPECTED_HEAD_SHA=<sha>  Require this exact PR head and disable automatic base updates.
 #
 # 속도 설계 (2026-07-10):
 #   - 변경 분류는 AI 리뷰 강도만 결정한다: 제품 코드=full(medium), 툴링=fast(low), 문서=skip.
@@ -38,6 +41,8 @@ set -euo pipefail
 
 DO_MERGE=1
 RUN_REVIEW=1
+ACCEPT_REVIEW_BLOCKERS=""
+PINNED_HEAD="${MERGE_PR_EXPECTED_HEAD_SHA:-}"
 REVIEW_SCOPE=blockers-only
 REVIEW_RANGE_MODE=delta   # delta(기본)=마지막으로 PASS 한 head 이후만 · full=PR 전체
 SELF_REVIEW_FILE=""
@@ -65,6 +70,10 @@ while [[ $# -gt 0 ]]; do
       TEST_FILES+=("$2"); shift ;;
     --no-merge) DO_MERGE=0 ;;
     --no-review) RUN_REVIEW=0 ;;
+    --accept-review-blockers)
+      [[ "${2:-}" =~ ^[0-9]+(,[0-9]+)*$ ]] \
+        || { echo "--accept-review-blockers: 콤마로 구분한 이슈 번호가 필요합니다." >&2; exit 2; }
+      ACCEPT_REVIEW_BLOCKERS="$2"; shift ;;
     --self-review-file)
       [[ -n "${2:-}" && "${2:-}" != -* ]] || { echo "--self-review-file 경로가 필요합니다." >&2; exit 2; }
       SELF_REVIEW_FILE="$(realpath "$2")"; shift ;;
@@ -134,6 +143,8 @@ assert_local_head_matches_pr() {
   local where="$1" local_head
   local_head="$(git rev-parse HEAD)"
   [[ -n "$HEAD_OID" ]] || die "$where: PR head SHA를 확인하지 못했습니다."
+  [[ -z "$PINNED_HEAD" || "$HEAD_OID" == "$PINNED_HEAD" ]] \
+    || die "$where: PR head(${HEAD_OID:0:12})가 고정한 head(${PINNED_HEAD:0:12})와 다릅니다."
   if [[ "$local_head" != "$HEAD_OID" ]]; then
     die "$where: 로컬 HEAD(${local_head:0:8})와 PR head(${HEAD_OID:0:8})가 다릅니다. git fetch/pull 또는 push 후 재실행하세요."
   fi
@@ -333,11 +344,26 @@ if [[ -n "$(git status --porcelain)" ]]; then
 fi
 assert_local_head_matches_pr "게이트 시작"
 
+BLOCKER_ISSUES=""
+if [[ -n "$ACCEPT_REVIEW_BLOCKERS" ]]; then
+  [[ "$RUN_REVIEW" == 1 ]] || die "--accept-review-blockers는 --no-review와 함께 사용할 수 없습니다."
+  PINNED_HEAD="$HEAD_OID"
+  IFS=, read -r -a issue_numbers <<<"$ACCEPT_REVIEW_BLOCKERS"
+  for issue in "${issue_numbers[@]}"; do
+    issue_state="$(gh issue view "$issue" --json state -q .state)" \
+      || die "--accept-review-blockers: 이슈 #$issue 조회 실패"
+    [[ "$issue_state" == OPEN ]] \
+      || die "--accept-review-blockers: 이슈 #$issue 상태가 OPEN이 아닙니다: $issue_state"
+    BLOCKER_ISSUES="${BLOCKER_ISSUES:+$BLOCKER_ISSUES, }#$issue"
+  done
+fi
+
 # ── BEHIND 자동 갱신 ──────────────────────────────────────────────────────────
 # base 전진으로 BEHIND 면 지금 origin/$BASE 를 머지해 푸시한다 — 로컬 게이트가 갱신된
 # 코드 기준으로 돌고 CI 재실행도 병렬로 진행돼, 게이트 전부 통과 후 BEHIND 로 죽어
 # 수동 갱신+전체 재실행하던 낭비(#227 사례)가 없어진다.
 if [[ "$MERGE_STATE" == "BEHIND" ]]; then
+  [[ -z "${PINNED_HEAD:-}" ]] || die "고정 head가 BEHIND 상태입니다. 브랜치 갱신 후 새 head로 게이트를 실행하세요."
   # A promotion head is a long-lived branch: update it only through a reviewed PR.
   case "$HEADREF" in
     main|dev|promote/snapshot-*) die "보호 통합 브랜치·고정 스냅샷은 자동 push하지 않습니다. 정상 동기화 PR, 새 스냅샷 또는 main 기반 hotfix PR을 사용하세요." ;;
@@ -383,6 +409,10 @@ if [[ -n "$CHANGED" ]]; then
   elif grep -qE "$TOOLING_PAT" <<<"$CHANGED"; then
     review_mode="fast"
   fi
+fi
+
+if [[ -n "$BLOCKER_ISSUES" && "$review_mode" == skip ]]; then
+  review_mode=fast
 fi
 
 # ── 뷰포트 점유 요소 시각 증빙 게이트 ────────────────────────────────────────
@@ -618,13 +648,21 @@ if [[ "$REVIEW_STARTED" == 1 ]]; then
   review_rc=0
   wait "$REVIEW_PID" || review_rc=$?
   REVIEW_STARTED=0
-  cat "$REVIEW_LOG"
+  if [[ "$review_rc" -eq 0 && -n "$BLOCKER_ISSUES" ]]; then
+    # PR 봇이 수락 로그 직전의 지적을 후속 이슈에 추가한다.
+    sed 's/^/  │ /' "$REVIEW_LOG"
+  else
+    cat "$REVIEW_LOG"
+  fi
   cleanup_review_workspace
   [[ "$review_rc" -eq 0 ]] || die "코드 리뷰 실행 또는 격리/자체 리뷰 검증 실패 — 머지 중단"
   verdict="$(json_field "$(cat "$REVIEW_OUT")" state)"
   provider="$(json_field "$(cat "$REVIEW_OUT")" provider)"
   if [[ "$verdict" == "BLOCK" ]]; then
-    die "코드 리뷰 BLOCK — 머지 중단 (provider=$provider, evidence=$REVIEW_EVIDENCE_DIR)"
+    [[ -n "$BLOCKER_ISSUES" ]] \
+      || die "코드 리뷰 BLOCK — 머지 중단 (provider=$provider, evidence=$REVIEW_EVIDENCE_DIR)"
+    warn "리뷰 BLOCK 수용 — 지적은 이슈 $BLOCKER_ISSUES 로 기록됨"
+    GATE_NOTES+=("리뷰 BLOCK 수용 — 이슈 $BLOCKER_ISSUES")
   elif [[ "$verdict" == "needs-self-review" ]]; then
     die "자체 리뷰 대기 — 머지 중단 (evidence=$REVIEW_EVIDENCE_DIR)"
   elif [[ "$verdict" == "PASS" ]]; then
@@ -638,12 +676,12 @@ if [[ "$REVIEW_STARTED" == 1 ]]; then
         || log "[리뷰] 델타 시작점 기록 실패 — 다음 실행은 전체 범위로 봅니다."
     fi
     printf '  \033[1;32m리뷰 PASS (%s)\033[0m\n' "$provider"
-    REVIEW_RESULT_FILE="$(mktemp -t orider-merge-review-result)"
-    cp "$REVIEW_OUT" "$REVIEW_RESULT_FILE"
-    rm -f "$REVIEW_OUT" "$REVIEW_LOG"
   else
     die "코드 리뷰 verdict 누락"
   fi
+  REVIEW_RESULT_FILE="$(mktemp -t orider-merge-review-result)"
+  cp "$REVIEW_OUT" "$REVIEW_RESULT_FILE"
+  rm -f "$REVIEW_OUT" "$REVIEW_LOG"
 else
   [[ "$RUN_REVIEW" == 0 ]] && log "로컬 AI 코드리뷰 생략 (--no-review)" || log "문서 전용 변경 — 로컬 AI 코드리뷰 생략"
 fi

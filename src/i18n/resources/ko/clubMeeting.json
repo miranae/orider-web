@@ -1,4 +1,20 @@
 {
+  "crewCard": {
+    "title": "크루 카드 공유",
+    "together": "{{count}}명 함께",
+    "publicBasis": "공개 회원 {{count}}명 기준 중앙값",
+    "distance": "거리 {{value}} km",
+    "elevation": "상승고도 {{value}} m",
+    "ownNameOnly": "경로·기록은 카드에 안 나와요",
+    "photoPrivacy": "사진은 기기에서만 사용하며, 사진이 들어간 카드는 앱 전달용 저장소에 올리지 않아요.",
+    "removePhoto": "사진 제거",
+    "error": {
+      "hostShare": "앱 공유 창을 열지 못했어요. 이미지 저장을 다시 시도할 수 있어요.",
+      "render": "카드 미리보기를 만들 수 없어요.",
+      "photo": "30MB 이하의 열 수 있는 이미지 파일을 선택해 주세요.",
+      "share": "카드를 공유하거나 저장하지 못했어요. 다시 시도해 주세요."
+    }
+  },
   "focusedClub": {
     "club": "클럽",
     "meeting": "모임으로",

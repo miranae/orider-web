@@ -67,13 +67,21 @@ beforeEach(async () => { await i18n.changeLanguage("ko"); vi.clearAllMocks(); st
 });
 afterEach(cleanup);
 
-it.each([true, false])("places the club card above the activities (mobile=%s)", async mobile => {
-  state.mobile = mobile;
+it("keeps the club card off the mobile home and does not read it there", () => {
+  state.mobile = true;
   show();
+  expect(screen.getByTestId("mobile-journey-slot")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "내 클럽" })).toBeNull();
+  expect(mockCallableInvocations.some(call => call.name === "getMyClubHome")).toBe(false);
+});
+
+it("places the club card in the desktop right rail, outside the activity feed", async () => {
+  state.mobile = false;
+  const { container } = show();
   const card = await screen.findByRole("region", { name: "내 클럽" });
   await within(card).findByRole("heading", { name: "Fixture Club" });
-  const feed = screen.getByTestId("mobile-journey-slot");
-  expect(card.compareDocumentPosition(feed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(container.querySelector(".desktop-dashboard-right")?.contains(card)).toBe(true);
+  expect(container.querySelector(".desktop-dashboard-feed")?.contains(card)).toBe(false);
 });
 
 it("leaves the club card and its callable out for anonymous visitors", () => {
@@ -189,44 +197,26 @@ describe("owner running dashboard journey parity", () => {
     expect(screen.getByTestId("mobile-journey-slot")).toHaveAttribute("data-sport-filter", "all");
     expect(state.update).not.toHaveBeenCalled();
   });
-  it("uses the mobile saved run filter without requiring a URL sport parameter", () => {
+  it("keeps the mobile home to the feed and skips running reads even on the run filter", () => {
+    state.runs = [{} as Activity];
     show();
-    expect(screen.getByTestId("mobile-journey-slot")).toHaveTextContent("run-empty-journey");
-    expect(screen.queryByTestId("H2-3-1")).not.toBeInTheDocument();
-    expect(useRunHistory).toHaveBeenCalledWith(8, true);
-    expect(useUserFitness).toHaveBeenCalledWith(false);
-    expect(useRunRecords).toHaveBeenCalledWith(true);
+    const slot = screen.getByTestId("mobile-journey-slot");
+    expect(slot).toHaveAttribute("data-sport-filter", "run");
+    expect(slot).toBeEmptyDOMElement();
+    expect(screen.queryByTestId("dashboard-running-journey")).not.toBeInTheDocument();
+    expect(useRunHistory).toHaveBeenCalledWith(8, false);
+    expect(useRunRecords).toHaveBeenCalledWith(false);
   });
   it("does not claim a first-run empty state when running history is unavailable", () => {
     state.available = false;
     show();
     expect(screen.queryByText("run-empty-journey")).not.toBeInTheDocument();
   });
-  it("keeps situational running setup notices on mobile while leaving training recap and load to Coach", () => {
-    state.runs = [{} as Activity];
-    show();
-    const slot = screen.getByTestId("mobile-journey-slot");
-    for (const text of ["run-threshold-nudge", "run-shoe-status"]) expect(slot).toHaveTextContent(text);
-    expect(slot).not.toHaveTextContent("run-cross-load");
-    expect(slot).not.toHaveTextContent("run-weekly-recap");
-    expect(screen.getByTestId("dashboard-running-journey")).not.toHaveTextContent("run-cross-load");
-    expect(screen.getAllByText("run-threshold-nudge")).toHaveLength(1);
-    expect(screen.getByTestId("dashboard-running-journey")).toHaveTextContent("run-threshold-nudge");
-    expect(slot).not.toHaveTextContent("run-empty-journey");
-  });
-  it("uses an explicit URL run selection on mobile even when the saved filter is bike", () => {
+  it("uses an explicit URL run selection for the mobile feed filter even when the saved filter is bike", () => {
     state.sportFilter = "bike";
     show("/ko?sport=run");
-    expect(screen.getByTestId("dashboard-running-journey")).toBeInTheDocument();
     expect(screen.getByTestId("mobile-journey-slot")).toHaveAttribute("data-sport-filter", "run");
-    expect(useRunHistory).toHaveBeenCalledWith(8, true);
-  });
-  it.each(["all", "friends"])("keeps situational personal guidance independent of feed scope on the mobile %s feed", scope => {
-    state.feedScope = scope; state.runs = [{} as Activity];
-    show();
-    expect(screen.getByTestId("dashboard-running-journey")).toBeInTheDocument();
-    expect(screen.queryByTestId("H2-3-4")).not.toBeInTheDocument();
-    expect(useRunHistory).toHaveBeenCalledWith(8, true);
+    expect(screen.queryByTestId("dashboard-running-journey")).not.toBeInTheDocument();
   });
   it.each([null, { uid: "guest", isAnonymous: true }])("does not show an owner journey for a guest account", user => {
     state.user = user;

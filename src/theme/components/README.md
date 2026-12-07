@@ -65,6 +65,10 @@ import { Button, Card, Stat, Stack, Chip, Text } from '@/theme';
 
 `wrap`은 내용 너비를 유지하는 동작 버튼이 좁은 영역에서 여러 줄로 늘어나게 합니다. `sm`·`md`·`lg`의 최소 높이와 공통 터치 영역을 유지하며, `<Button wrap>`과 링크의 `buttonClass({ wrap: true })`에서 함께 사용합니다. 전체 폭이 필요한 목록 항목은 `block`을 사용합니다.
 
+`DropdownSelect iconOnly`는 아래 화살표 아이콘만 보이는 바탕 없는 선택(카드 머리의 보조 선택, 예: 내 클럽의 클럽 바꾸기)입니다. 이름은 `label`이 읽기용 이름으로 맡고, 목록은 트리거 오른쪽 끝에 맞춰 열립니다. 선택 상자 글자를 페이지 CSS로 숨기지 않습니다.
+
+`flush="start" | "end"`는 바탕 없는(`ghost`) 버튼의 글자를 카드 글자선에 맞춥니다. 크기별 안쪽 여백만큼 그 쪽으로 당기므로, 카드 머리 오른쪽 링크(`컨디션 보기 →`)는 `end`, 본문 왼쪽 첫 링크(`분석 보기 →`)는 `start`를 씁니다. 페이지 CSS로 버튼 margin 을 음수로 당기지 않습니다.
+
 `touchHeight`는 `sm` 버튼의 모양(글자·안쪽 여백)은 두고 조작 높이만 44px(`--dim-button-height`)로 올립니다. 휴대폰 목록 머리(찾기·만들기)나 목록 행의 주 동작처럼 작게 보여야 하지만 손가락으로 누르는 버튼에 쓰고, 링크는 `buttonClass({ touchHeight: true })`를 씁니다. 페이지 CSS로 `.ds-btn` 높이를 덮어쓰지 않습니다.
 
 `floating`은 `iconOnly` 버튼을 원형으로 만들고 떠 있는 그림자를 줍니다(글쓰기 같은 화면 위 주 동작). 고정 위치(`position: fixed`, 안전 영역 여백)는 감싸는 기능 CSS가 정하고, 모양을 위해 페이지에서 `border-radius`·`box-shadow`를 덮어쓰지 않습니다.
@@ -104,6 +108,10 @@ import { buttonClass } from '@/theme';
 - 에러 토스트는 성공/정보보다 길게 유지되며 닫기 버튼을 제공한다. 사용자가 반드시 읽어야 하는 오류는 토스트만 쓰지 말고 화면 내 `ErrorState`도 함께 둔다.
 - 공용 확인 대화상자(`useDialog().confirm`)는 기본으로 제목·아이콘이 있는 `Alert` 배너 안에 본문을 보인다. 한 문장으로 충분한 확인(예: "프로필 사진을 삭제할까요?")은 `plain: true`로 제목·아이콘·배너 없이 본문과 버튼만 보인다. 본문이 대화상자 이름이 되며, 파괴적 동작은 `destructive`와 동사 `confirmLabel`("삭제")을 함께 넘겨 빨강은 그 버튼에만 둔다.
 - 클릭 가능한 `Card`와 `Chip`은 직접 role/tabIndex를 붙이지 않아도 `onClick` 또는 `selectable` prop으로 키보드 실행이 보강된다.
+
+## 목록 행
+
+`List`·`ListRow`는 카드 안 세로 목록(일정·모임·결과 링크)의 공통 모양입니다. 행은 날짜 칸(`date`) · 한 줄 제목 · 한 줄 정보(`meta`, 시각·장소·상태를 ` · `로 연결) · 상태 칩(`trailing`) · 화살표(`chevron`)로 고정하고, 누를 수 있는 행은 `<li><Link className={listActionClass()}>` 로 감쌉니다. 개수가 늘 수 있는 목록은 `maxVisibleRows`로 그 행 수까지 늘리고 넘치면 목록 안에서 스크롤합니다 — 스크롤 막대는 숨기고 더 있는 쪽 가장자리를 흐리며, 멈출 때 행 경계에 맞춥니다. 목록마다 행 모양·구분선·스크롤 막대를 페이지 CSS로 따로 만들지 않습니다. 카탈로그의 「목록 행」에서 확인할 수 있습니다.
 
 ## 목록 메타
 

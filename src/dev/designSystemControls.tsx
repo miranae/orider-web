@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { ArrowDown, ArrowUp, ArrowUpRight, Check, Crosshair, ImagePlus, Minus, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { ICON_SIZE } from '../theme/tokens/icon';
 import {
-  Button, IconButton, ControlToolbar, ToolbarButton, DropdownSelect, MediaViewer, Checkbox, RadioGroup, Card, Section, Disclosure, Select, Field, Input, DataTable, ComboChart, Text, ToggleControls, ToggleButton,
+  List, ListRow, listActionClass, Button, IconButton, ControlToolbar, ToolbarButton, DropdownSelect, MediaViewer, Checkbox, RadioGroup, Card, Section, Disclosure, Select, Field, Input, DataTable, ComboChart, Text, ToggleControls, ToggleButton,
   Stat, Chip, Spinner, Toast, ImageChoiceGrid, ChartRangeControls, type ChartRangeMode, SegmentTimeline, ReferenceGauge, BeforeAfterPlot,
   type DataTableColumn,
   MapResizeControls, MapNavigation, MapControlButton, MapMedalButton, ChartLegend, ChartValue, ChartTooltip,
@@ -481,6 +481,19 @@ function ControlsCatalog() {
           <MediaViewer open={mediaOpen} item={{ id: `example-${mediaIndex}`, url: '/favicon.svg', alt: 'ORider 예시 아이콘' }} label="예시 미디어" position={`${mediaIndex + 1} / 2`}
             labels={{ previous: '이전 사진', next: '다음 사진', zoomIn: '확대', zoomOut: '축소', close: '닫기' }}
             onClose={() => setMediaOpen(false)} onPrevious={() => setMediaIndex(index => 1 - index)} onNext={() => setMediaIndex(index => 1 - index)} />
+        </section>
+
+        <section id="lists" className="catalog-section">
+          <Text as="h2" variant="title">목록 행</Text>
+          <Text as="p" variant="bodySmall">List·ListRow: 날짜 칸·한 줄 제목·한 줄 정보·화살표. maxVisibleRows 까지 늘고 넘치면 스크롤 막대 대신 가장자리를 흐립니다.</Text>
+          <Card style={{ maxWidth: 320 }}>
+            <List maxVisibleRows={5} aria-label="예시 모임">
+              {[11, 12, 13, 14, 15, 16, 17].map((day, index) => <li key={day}><a className={listActionClass()} href={`#meeting-${day}`}>
+                <ListRow date={{ month: '12월', day: String(day) }} title={`토요 아침 라이딩 ${index + 1}`} meta={`${['목', '금', '토', '일', '월', '화', '수'][index]} 07:00 · 실외`}
+                  trailing={index === 0 ? <Chip variant="success" dot>진행 중</Chip> : undefined} chevron />
+              </a></li>)}
+            </List>
+          </Card>
         </section>
 
         <section id="states" className="catalog-section">

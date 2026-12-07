@@ -1,4 +1,24 @@
 {
+  "crewCard": {
+    "title": "分享騎友卡片",
+    "together": "{{count}} 位騎友同行",
+    "publicBasis": "{{count}} 筆公開騎乘的中位數",
+    "distance": "距離 {{value}} km",
+    "elevation": "爬升 {{value}} m",
+    "ownNameOnly": "你的路線與騎乘紀錄不會顯示在卡片上",
+    "photoPrivacy": "照片僅在裝置上使用。含照片的卡片不會上傳至 App 的暫存空間。",
+    "removePhoto": "移除照片",
+    "error": {
+      "hostShare": "無法開啟 App 的分享選單。你可以嘗試儲存圖片。",
+      "render": "無法產生卡片預覽。",
+      "photo": "請選擇 30 MB 以下的支援圖片。",
+      "share": "無法分享或儲存卡片，請再試一次。"
+    },
+    "together_one": "{{count}} 位騎友同行",
+    "together_other": "{{count}} 位騎友同行",
+    "publicBasis_one": "{{count}} 筆公開騎乘的中位數",
+    "publicBasis_other": "{{count}} 筆公開騎乘的中位數"
+  },
   " (사용 중지)": " （已停用）",
   " 가져온 경로의 수치와 다를 수 있습니다.": " 可能與匯入路線的數值不同。",
   " 기존 세그먼트를 찾아 라이딩의 주요 구간을 소개해보세요.": " 搜尋現有路段，介紹此次騎乘的主要區段。",

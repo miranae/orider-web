@@ -2,7 +2,7 @@ import GlossaryProvider from "../../components/common/GlossaryProvider";
 import { useSignInResolve } from "../../hooks/useSignInResolve";
 import GlossaryText from "../../components/common/GlossaryText";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useLocalizedNavigate as useNavigate } from "../../hooks/useLocalizedNavigate";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
@@ -81,6 +81,8 @@ function combineToTs(dateStr: string, timeStr: string, fallback: number): number
 export default function ActivityEditPage() {
   const { activityId } = useParams<{ activityId: string }>();
   const navigate = useNavigate();
+  const { hash } = useLocation();
+  const visibilitySection = useRef<HTMLDivElement>(null);
   const { t } = useTranslation("activity");
   const { t: tCommon } = useTranslation("common");
   const { user, loading: authLoading } = useAuth();
@@ -92,6 +94,12 @@ export default function ActivityEditPage() {
 
   const [data, setData] = useState<ActivityEditData | null>(null);
   const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    if (!loading && hash === "#activity-visibility") {
+      visibilitySection.current?.focus({ preventScroll: true });
+      visibilitySection.current?.scrollIntoView?.({ block: "center" });
+    }
+  }, [hash, loading]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -378,7 +386,7 @@ export default function ActivityEditPage() {
       </Card>
 
       {/* 공개 설정 */}
-      <Card padding="none" style={{ padding: 'var(--space-5)', marginBottom: 'var(--space-4)' }}>
+      <Card id="activity-visibility" ref={visibilitySection} tabIndex={-1} padding="none" style={{ padding: 'var(--space-5)', marginBottom: 'var(--space-4)' }}>
         <ActivityVisibilityPicker value={visibility} onChange={setVisibility} disabled={saving} />
       </Card>
 

@@ -10,6 +10,7 @@
     "outdoor": "Ao ar livre",
     "registered": "Inscrição confirmada",
     "notRegistered": "Sem inscrição",
+    "meetings": "Próximos encontros",
     "noMeetings": "Nenhum encontro agendado",
     "viewResults": "Ver resultados",
     "resultsPending": "Resultados em processamento",
@@ -120,12 +121,6 @@
       "retry": "Recarregar lista"
     }
   },
-  "yearRecap": {
-    "eyebrow": "Temporada de dezembro",
-    "title": "Reveja seu ano de pedal",
-    "desc": "Resuma distância, tempo, elevação, constância de 90 dias e tendências mensais em um card para compartilhar.",
-    "cta": "Ver retrospectiva"
-  },
   "streak": {
     "allEyebrow": "Rotina de atividades em todos os esportes",
     "allTitle": "Sequência de {{count}} semanas de atividade",
@@ -170,6 +165,7 @@
       "distanceRow": "Distância percorrida (km)",
       "loadRow": "Carga (TSS)",
       "summary": "Resumo semanal de distância e carga de treino",
+      "summaryToggle": "Médias e picos semanais",
       "metric": "Métrica",
       "summaryHelpTitle": "Training Stress Score (TSS)",
       "summaryHelp": "Pontuação de carga de treino que combina duração e intensidade. Média: {{count}} semanas conhecidas. ≈ inclui estimativas · + subtotal dos registros conhecidos · — desconhecido",
@@ -775,7 +771,7 @@
     "week": "Registro de atividades do mês",
     "more": "Mais agenda e informações de treino",
     "support": "Aplicativos e ajuda",
-    "recap": "Ver retrospectiva anual →",
+    "recap": "Ver retrospectiva anual",
     "firstRecord": "Registre sua primeira atividade · Baixe o aplicativo",
     "importHistory": "Importar atividades existentes",
     "goalCtl": "CTL previsto no dia da meta: {{value}}",
