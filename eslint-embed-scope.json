@@ -593,6 +593,8 @@
   "src/features/sufficiency/SufficiencyBlock.tsx",
   "src/features/sufficiency/sufficiencyAnalytics.ts",
   "src/features/training/climbGoal.ts",
+  "src/features/training/log/TrainingLogSearch.tsx",
+  "src/features/training/log/useTrainingLogSearch.ts",
   "src/features/training/plan/MobilePlanContent.tsx",
   "src/features/training/plan/PlanActionsMenu.tsx",
   "src/features/training/plan/PlanComparisonReturn.tsx",

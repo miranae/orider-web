@@ -6,7 +6,7 @@ import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
 import { track, trackEmbedded } from "../services/analytics";
 
 interface SearchResults {
-  category: "activity" | "user" | "club" | "course" | "segment" | "board";
+  category: "activity" | "user" | "club" | "course" | "segment" | "board" | "friend" | "training_log";
   query: string;
   ready: boolean;
   count: number;

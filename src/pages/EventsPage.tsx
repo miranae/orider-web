@@ -1,4 +1,6 @@
 import { useEmbeddedContent } from "../embedded/surfaceLoading";
+import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { lazyWithRetry as lazy } from "../utils/lazyWithRetry";
 import "./EventControls.css";
 import { Bell, CalendarDays, ChevronDown, Eye, Mountain, Users } from "lucide-react";
@@ -32,9 +34,12 @@ const Popup = lazy(() => import("react-map-gl/mapbox").then(module => ({ default
 type EventStatus = "OPEN" | "LIVE" | "FINISHED" | "CANCELLED" | "DRAFT" | "UNKNOWN";
 type DisplayEventStatus = EventStatus | "PAST";
 type EventVisibility = "PUBLIC" | "GROUP" | "PRIVATE" | "UNKNOWN";
-type DatePreset = "ALL" | "WEEKEND" | "MONTH";
+const DATE_PRESETS = ["ALL", "WEEKEND", "MONTH"] as const;
+type DatePreset = typeof DATE_PRESETS[number];
 type EventView = "LIST" | "CALENDAR" | "MAP";
-type EventDifficulty = "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
+const EVENT_DIFFICULTIES = ["BEGINNER", "INTERMEDIATE", "ADVANCED", "EXPERT"] as const;
+type EventDifficulty = typeof EVENT_DIFFICULTIES[number];
+const DEFAULT_FILTERS = { status: "ALL", type: "ALL", region: "ALL", date: "ALL", difficulty: "ALL" };
 
 const PUBLIC_EVENT_STATUSES = ["OPEN", "LIVE", "FINISHED"] as const;
 
@@ -235,6 +240,9 @@ export function matchesDatePreset(startTime: number, preset: DatePreset, now = n
 
 export default function EventsPage() {
   const { t } = useTranslation("event");
+  const embedded = useEmbeddedMode();
+  const { pathname } = useLocation();
+  const [params, setParams] = useSearchParams();
   const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(max-width: 900px)").matches);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 900px)");
@@ -262,14 +270,25 @@ export default function EventsPage() {
   const [resolvedPageScope, setResolvedPageScope] = useState<typeof pageScope | null>(null);
   const loading = resolvedPageScope !== pageScope;
   const [participation, setParticipation] = useState<{ scope: typeof pageScope; key: string; ids: Set<string>; unknown: Set<string> } | null>(null);
-  const [statusFilter, setStatusFilter] = useState<"ALL" | EventStatus>("ALL");
-  const [typeFilter, setTypeFilter] = useState<string>("ALL");
-  const [regionFilter, setRegionFilter] = useState<string>("ALL");
-  const [datePreset, setDatePreset] = useState<DatePreset>("ALL");
+  const statusFilter = STATUS_TAB_KEYS.find(({ k }) => k === params.get("status")?.toUpperCase())?.k ?? "ALL";
+  const typeFilter = TYPE_FILTER_KEYS.find(({ k }) => k === params.get("type")?.toUpperCase())?.k ?? "ALL";
+  const requestedRegion = params.get("region")?.trim() || "ALL";
+  const regionFilter = requestedRegion.toLowerCase();
+  const datePreset = DATE_PRESETS.find(preset => preset === params.get("date")?.toUpperCase()) ?? "ALL";
+  const difficultyFilter = EVENT_DIFFICULTIES.find(difficulty => difficulty === params.get("difficulty")?.toUpperCase()) ?? "ALL";
+  const updateFilters = (changes: Partial<typeof DEFAULT_FILTERS>) => {
+    // 같은 화면의 메뉴 검색은 라우터가 다시 그리기 전에 브라우저 주소에 반영될 수 있다.
+    const current = window.location.pathname === pathname ? new URLSearchParams(window.location.search) : params;
+    const next = new URLSearchParams(current);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === "ALL") next.delete(key);
+      else next.set(key, value);
+    }
+    if (next.toString() !== current.toString()) setParams(next, { replace: embedded, preventScrollReset: true });
+  };
   const [view, setView] = useState<EventView>("LIST");
   const [calendarMonth, setCalendarMonth] = useState(() => new Date());
   const [mapEventId, setMapEventId] = useState<string | null>(null);
-  const [difficultyFilter, setDifficultyFilter] = useState<"ALL" | EventDifficulty>("ALL");
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -312,7 +331,7 @@ export default function EventsPage() {
             round: typeof info.round === "number" ? info.round : undefined,
             viewerCount: typeof d.counters?.viewerCount === "number" ? d.counters.viewerCount : undefined,
             followerCount: typeof d.counters?.followerCount === "number" ? d.counters.followerCount : undefined,
-            difficulty: (["BEGINNER", "INTERMEDIATE", "ADVANCED", "EXPERT"] as const).includes(info.difficulty) ? info.difficulty : undefined,
+            difficulty: EVENT_DIFFICULTIES.includes(info.difficulty) ? info.difficulty : undefined,
             registered: registeredEventCount(d.counters?.totalRegistered),
             maxParticipants: info.settings?.maxParticipants ?? info.maxParticipants,
             distance: typeof info.distance === "number" ? info.distance / 1000 : undefined,
@@ -434,7 +453,7 @@ export default function EventsPage() {
     return events
       .filter((e) => statusFilter === "ALL" || (statusFilter === "FINISHED" ? ["FINISHED", "PAST"].includes(displayEventStatus(e, now)) : displayEventStatus(e, now) === statusFilter))
       .filter((e) => typeFilter === "ALL" || e.type === typeFilter)
-      .filter((e) => regionFilter === "ALL" || e.region?.trim() === regionFilter)
+      .filter((e) => regionFilter === "all" || e.region?.trim().toLowerCase() === regionFilter)
       .filter((e) => matchesDatePreset(e.startTime, datePreset, new Date(now)))
       .filter((e) => difficultyFilter === "ALL" || e.difficulty === difficultyFilter)
       .sort((a, b) => {
@@ -453,6 +472,9 @@ export default function EventsPage() {
       .sort((a, b) => a.localeCompare(b, localeTag())),
     [events],
   );
+  const selectedRegion = regionFilter === "all" ? "ALL"
+    : regions.find(region => region.toLowerCase() === regionFilter) ?? requestedRegion;
+  const regionOptions = regions.includes(selectedRegion) || selectedRegion === "ALL" ? regions : [...regions, selectedRegion];
 
   const { live: liveCount, open: openCount } = useMemo(() => eventAvailability(events, now), [events, now]);
   const signedIn = user != null && !user.isAnonymous;
@@ -465,7 +487,7 @@ export default function EventsPage() {
     ...(signedIn ? [{ lbl: t(isMobile ? "summary.myEventsShort" : "summary.myEvents"), val: myCount, sub: t("summary.thisSeason"), dot: "var(--ink-2)" }] : []),
   ];
   const showSummary = events.length > 0 && (signedIn || liveCount + openCount > 0);
-  const activeAdvancedCount = [typeFilter, regionFilter, datePreset, difficultyFilter].filter((value) => value !== "ALL").length;
+  const activeAdvancedCount = [typeFilter, selectedRegion, datePreset, difficultyFilter].filter((value) => value !== "ALL").length;
   const calendarCells = useMemo(() => buildMonthCells(filtered, calendarMonth), [calendarMonth, filtered]);
   const monthEvents = useMemo(() => calendarCells.filter(cell => cell.inMonth).flatMap(cell => cell.events), [calendarCells]);
   const mapEvents = useMemo(() => filtered.map((event) => {
@@ -496,20 +518,20 @@ export default function EventsPage() {
       <div data-testid="E3-1" className="event-type-filters" role="group" aria-label={t("filter.typeLabel")}>
         {TYPE_FILTERS.map((item) => {
           const active = typeFilter === item.k;
-          return <Chip key={item.k} selectable selected={active} onClick={() => setTypeFilter(item.k)}>
+          return <Chip key={item.k} selectable selected={active} onClick={() => updateFilters({ type: item.k })}>
             {item.icon && <span aria-hidden="true">{item.icon}</span>} {item.label}
           </Chip>;
         })}
       </div>
-      {regions.length > 0 && <div data-testid="E3-1-1"><DropdownSelect label={t("filter.region")} value={regionFilter} onChange={setRegionFilter}
-        options={[{ value: "ALL", label: t("filter.allRegions") }, ...regions.map(region => ({ value: region, label: region }))]} /></div>}
+      {regionOptions.length > 0 && <div data-testid="E3-1-1"><DropdownSelect label={t("filter.region")} value={selectedRegion} onChange={region => updateFilters({ region })}
+        options={[{ value: "ALL", label: t("filter.allRegions") }, ...regionOptions.map(region => ({ value: region, label: region }))]} /></div>}
       <div className="event-date-filters" role="group" aria-label={t("filter.dateLabel")}>
-        {(["ALL", "WEEKEND", "MONTH"] as const).map((preset) => <Chip key={preset} selectable selected={datePreset === preset} onClick={() => setDatePreset(preset)}>
+        {DATE_PRESETS.map((preset) => <Chip key={preset} selectable selected={datePreset === preset} onClick={() => updateFilters({ date: preset })}>
           {t(`filter.date.${preset.toLowerCase()}`)}
         </Chip>)}
       </div>
-      <DropdownSelect label={t("filter.difficulty")} value={difficultyFilter} onChange={value => setDifficultyFilter(value as "ALL" | EventDifficulty)}
-        options={[{ value: "ALL", label: t("filter.allDifficulties") }, ...(["BEGINNER", "INTERMEDIATE", "ADVANCED", "EXPERT"] as const).map(difficulty => ({ value: difficulty, label: t(`difficulty.${difficulty.toLowerCase()}`) }))]} />
+      <DropdownSelect label={t("filter.difficulty")} value={difficultyFilter} onChange={difficulty => updateFilters({ difficulty })}
+        options={[{ value: "ALL", label: t("filter.allDifficulties") }, ...EVENT_DIFFICULTIES.map(difficulty => ({ value: difficulty, label: t(`difficulty.${difficulty.toLowerCase()}`) }))]} />
     </>
   );
 
@@ -612,7 +634,7 @@ export default function EventsPage() {
         {/* 상태 탭 — 코치·탐색 상단 탭과 같은 밑줄 탭(TabNav, 2026-11-04) */}
         <div className="event-status-filters">
           <TabNav aria-label={t("filter.statusLabel")} tabs={STATUS_TABS.map(tab => ({ id: tab.k, label: tab.label }))} activeTab={statusFilter}
-            onChange={id => setStatusFilter(id as "ALL" | EventStatus)} />
+            onChange={status => updateFilters({ status })} />
         </div>
 
         <details className="event-advanced-filters">
@@ -663,7 +685,7 @@ export default function EventsPage() {
           title={t("empty.noMatch")}
           description={t("empty.adjustFilters")}
           actions={[
-            { label: t("button.resetFilters"), variant: "primary" as const, onClick: () => { setStatusFilter("ALL"); setTypeFilter("ALL"); setRegionFilter("ALL"); setDatePreset("ALL"); setDifficultyFilter("ALL"); } },
+            { label: t("button.resetFilters"), variant: "primary" as const, onClick: () => updateFilters(DEFAULT_FILTERS) },
             ...(user ? [{ label: t("button.create"), variant: "secondary" as const, href: "/event/create" }] : []),
           ]}
         />

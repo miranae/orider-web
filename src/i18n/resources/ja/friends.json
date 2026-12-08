@@ -11,6 +11,7 @@
   "tab.requests": "リクエスト({{count}})",
   "tab.requestsAria": "受信した友達リクエスト{{count}}件",
   "tabsLabel": "友達タブ",
+  "searchNickname": "ニックネームで検索",
   "empty.friends": "まだ友達がいません。フレンドコードで追加してみましょう!",
   "empty.requests": "受信した友達リクエストはありません。",
   "remove": "削除",

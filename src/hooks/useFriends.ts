@@ -90,6 +90,8 @@ export function useFriends() {
   const [friendCodeState, setFriendCodeState] = useState<{ uid: string; code: string | null } | null>(null);
   const [friendCodeLoadingUid, setFriendCodeLoadingUid] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [requestsLoading, setRequestsLoading] = useState(true);
+  const [sentRequestsLoading, setSentRequestsLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const pendingAcceptsRef = useRef<Set<string>>(new Set());
 
@@ -127,8 +129,10 @@ export function useFriends() {
   useEffect(() => {
     if (!user) {
       setRequests([]);
+      setRequestsLoading(false);
       return;
     }
+    setRequestsLoading(true);
     return onSnapshot(
       collection(firestore, "friend_requests", user.uid, "items"),
       (snap) => {
@@ -143,20 +147,23 @@ export function useFriends() {
             };
           }),
         );
+        setRequestsLoading(false);
       },
-      (error) => { setReadError(error); logClientError("useFriends.requests", error, { readAttempt }, services); },
+      (error) => { setReadError(error); setRequestsLoading(false); logClientError("useFriends.requests", error, { readAttempt }, services); },
     );
   }, [user, firestore, functions, readAttempt]);
 
   useEffect(() => {
     setSentRequests([]); setReadError(null);
+    setSentRequestsLoading(Boolean(user));
     if (!user) return;
     return onSnapshot(collection(firestore, "users", user.uid, "sent_friend_requests"), snapshot => {
       setSentRequests(snapshot.docs.map(doc => {
         const data = doc.data();
         return { targetId: doc.id, nickname: data.targetNickname ?? "", profileImage: data.targetPhotoURL ?? null, createdAt: toMillis(data.createdAt) };
       }));
-    }, error => { setSentRequests([]); setReadError(error); logClientError("useFriends.sentRequests", error, {}, services); });
+      setSentRequestsLoading(false);
+    }, error => { setSentRequests([]); setReadError(error); setSentRequestsLoading(false); logClientError("useFriends.sentRequests", error, {}, services); });
   }, [user?.uid, firestore, functions, readAttempt]);
 
   const cancelRequest = useCallback(async (targetId: string) => {
@@ -258,6 +265,8 @@ export function useFriends() {
     friendCode,
     friendCodeLoading,
     loading,
+    requestsLoading,
+    sentRequestsLoading,
     actionLoading,
     addByCode,
     acceptRequest,

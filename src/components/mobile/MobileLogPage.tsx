@@ -2,11 +2,11 @@ import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import CoachDetailSection from "../../features/fitness/components/CoachDetailSection";
 import PlanRecordEvidence, { type PlanRecordEntry } from "../../features/training/plan/PlanRecordEvidence";
 import { isSportUiEnabled } from "../../config/sportFeatures";
-import { Button, Input, Text } from "../../theme/components";
+import { Button, Text } from "../../theme/components";
 import SportIcon from "../common/SportIcon";
 import GlossaryText from "../common/GlossaryText";
 import { Activity as ActivityIcon, ChevronLeft, ChevronRight } from "lucide-react";
-import { useState, useMemo, useEffect, useId, type ReactNode } from "react";
+import { useState, useMemo, useEffect, type ReactNode } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useLocalizedNavigate as useNavigate } from "../../hooks/useLocalizedNavigate";
@@ -17,6 +17,8 @@ import { getDiscipline, getDisciplineColor, getDisciplineLabelKey } from "../../
 import { isIndoorActivity } from "../../utils/indoorActivity";
 import { planDayKey, planCalendarDate } from "@shared/training/planDate";
 import { acceptedPhysicalActivities, estimateActivityTss } from "../../utils/estimateTSS";
+import { TrainingLogSearchField, TrainingLogSearchResults } from "../../features/training/log/TrainingLogSearch";
+import { useTrainingLogSearch } from "../../features/training/log/useTrainingLogSearch";
 import "./MobileLogPage.css";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import { Resolvable } from "../redesign/states/Resolvable";
@@ -47,6 +49,7 @@ interface MobileLogPageProps {
   month: number;
   onChangeMonth: (delta: number) => void;
   loading?: boolean;
+  monthError?: ReactNode;
   aggregateUnavailable?: boolean;
 }
 
@@ -75,14 +78,13 @@ function MobileLogSkeleton() {
   );
 }
 
-export default function MobileLogPage({ showSportFilter = true, periodReturnSlot, activities, representativeCandidates = activities, year, month, onChangeMonth, loading = false, aggregateUnavailable = false, ftp, planState = "ready", onRetryPlan, plansByDate = {}, plannedSports = {}, plannedDates = [] }: MobileLogPageProps) {
+export default function MobileLogPage({ showSportFilter = true, periodReturnSlot, activities, representativeCandidates = activities, year, month, onChangeMonth, loading = false, monthError, aggregateUnavailable = false, ftp, planState = "ready", onRetryPlan, plansByDate = {}, plannedSports = {}, plannedDates = [] }: MobileLogPageProps) {
   const { t, i18n } = useTranslation("activity");
   const DAY_NAMES = (t("mobileLog.dayNames", { returnObjects: true }) as string[]) ?? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const [importParams, setImportParams] = useSearchParams();
   const location = useLocation();
   const embedded = useEmbeddedMode();
   const embeddedCoach = embedded && /\/embed\/(fitness|plan)\/?$/.test(location.pathname);
-  const searchId = useId();
   // 기본은 목록(최근 활동). 달력은 view=calendar 로 연다. 옛 view=activities 링크도 목록이다.
   const tab = importParams.get("view") === "calendar" ? "month" : "activity";
   const setTab = (nextTab: "month" | "activity") => {
@@ -103,13 +105,6 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
     setImportParams(next, { replace: true });
   };
   const monthScope = `${year}-${String(month + 1).padStart(2, "0")}`;
-  const searchQuery = importParams.get("q") ?? "";
-  const setSearch = (value: string) => {
-    const next = new URLSearchParams(importParams);
-    if (value) next.set("q", value); else next.delete("q");
-    next.delete(listPageParam); next.delete("pageMonth");
-    setImportParams(next, { replace: true, preventScrollReset: true });
-  };
   const setPage = (page: number, day = false) => {
     const next = new URLSearchParams(importParams);
     next.set(day ? "dayPage" : listPageParam, String(page));
@@ -200,12 +195,11 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
 
   // Activities tab uses the selected month, matching the calendar and summary range.
   const recentActs = [...monthActs].sort((a, b) => b.startTime - a.startTime);
-  const query = searchQuery.trim().toLocaleLowerCase(i18n.language);
-  const matchingActs = query ? recentActs.filter(activity => `${activity.description ?? ""} ${activity.id} ${planDayKey(activity.startTime)}`.toLocaleLowerCase(i18n.language).includes(query)) : recentActs;
+  const search = useTrainingLogSearch(monthActs, sportFilter);
   const requestedPage = importParams.get("pageMonth") === monthScope ? Number(importParams.get(listPageParam)) : 1;
-  const pageCount = Math.max(1, Math.ceil(matchingActs.length / 20));
+  const pageCount = Math.max(1, Math.ceil(recentActs.length / 20));
   const page = Math.min(Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1, pageCount);
-  const visibleRecentActs = matchingActs.slice((page - 1) * 20, page * 20);
+  const visibleRecentActs = recentActs.slice((page - 1) * 20, page * 20);
   const requestedDayPage = Number(importParams.get("dayPage"));
   const dayPages = Math.max(1, Math.ceil(dayDetailActs.length / 20));
   const dayPage = Math.min(Number.isSafeInteger(requestedDayPage) && requestedDayPage > 0 ? requestedDayPage : 1, dayPages);
@@ -247,8 +241,8 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
 
       {/* 이번 달 합계: 횟수 · 거리 · 시간 */}
       <div className="mobile-log__month-head">{monthControls}</div>
-      {loading && <MobileLogSkeleton />}
-      {!loading && (
+      {!search.active && (monthError ?? (loading && <MobileLogSkeleton />))}
+      {!loading && !monthError && (
         <div className="mobile-log__month-glance" aria-label={t("mobileLog.monthAtGlance")}>
           <div className="mobile-log__glance-metric">
             <span>{t("mobileLog.glanceSessions")}</span>
@@ -277,7 +271,10 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
         <button type="button" data-testid="P1-0-2" className="mobile-log__import-link" onClick={() => setImportOpen(true)}>{t("mobileLog.importLink")}</button>
       </div>
 
-      {!loading && tab === "month" && (
+      {(!loading || search.active) && <div className="mobile-log__finder"><TrainingLogSearchField search={search} /></div>}
+      {search.active && <div className="mobile-log__finder"><TrainingLogSearchResults search={search} /></div>}
+
+      {!search.active && !loading && !monthError && tab === "month" && (
         <>
           {/* Calendar */}
           <div style={{ padding: 'var(--space-3) var(--space-4)' }}>
@@ -381,22 +378,21 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
         </>
       )}
 
-      {!loading && tab === "activity" && (
+      {!search.active && !loading && !monthError && tab === "activity" && (
         <>
-          <div className="mobile-log__finder"><Input id={searchId} type="search" value={searchQuery} onChange={event => setSearch(event.target.value)} aria-label={t("mobileLog.searchMonth")} placeholder={t("mobileLog.searchPlaceholder")} /></div>
           <section aria-label={t("mobileLog.tabActivity")}>
             {visibleRecentActs.map(activityRow)}
           </section>
-          {pagination(matchingActs.length, page, pageCount)}
-          {matchingActs.length === 0 && <div className="mobile-log__empty"><Text as="p" variant="bodySmall" role="status">{query ? t("mobileLog.noMatching")
-            // 「아직 활동 기록이 없어요」 → 같은 화면의 활동 가져오기 창.
-            : <Resolvable resolve={{ onClick: () => setImportOpen(true) }}>{t("mobileLog.emptyActivity")}</Resolvable>}</Text>{query && <Button size="sm" variant="ghost" onClick={() => setSearch("")}>{t("mobileLog.clearSearch")}</Button>}</div>}
+          {pagination(recentActs.length, page, pageCount)}
+          {recentActs.length === 0 && <div className="mobile-log__empty"><Text as="p" variant="bodySmall" role="status">
+            <Resolvable resolve={{ onClick: () => setImportOpen(true) }}>{t("mobileLog.emptyActivity")}</Resolvable>
+          </Text></div>}
         </>
       )}
 
       <ImportActivityModal open={importOpen} onClose={closeImport} />
 
-      {selectedDay && <CoachDetailSection id="record-day" requested={importParams.get("detail") == null} title={t("training:planRecords.dayTitle", { date: selectedDay })}>
+      {!search.active && !monthError && selectedDay && <CoachDetailSection id="record-day" requested={importParams.get("detail") == null} title={t("training:planRecords.dayTitle", { date: selectedDay })}>
         {loading ? <Text role="status">{t("common:button.loading")}</Text> : <>
           {planState !== "ready" && <div>
             <Text as="p" variant="bodySmall" role={planState === "error" ? "alert" : "status"}>{t(planState === "error" ? "training:planRecords.error" : "training:planRecords.loading")}</Text>
