@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
@@ -188,6 +189,37 @@ describe("ExplorePage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     await waitFor(() => expect(screen.queryByText("탄천 평지")).not.toBeInTheDocument());
     expect(screen.getByText("남산 업힐")).toBeInTheDocument();
+  });
+
+  it("keeps menu attribution without repeatedly replacing an unchanged segment URL", async () => {
+    track.mockClear();
+    mockOverviewFetch([SEG_CLIMB]);
+    const ExplorePage = await loadExplorePage();
+    const serializedVisits: string[] = [];
+    function RouteControls() {
+      const navigate = useNavigate();
+      const location = useLocation();
+      useEffect(() => {
+        const params = new URLSearchParams(location.search);
+        if (params.has("q") && params.has("z")) serializedVisits.push(location.key);
+      }, [location]);
+      return <button onClick={() => navigate("/explore/segments?q=남산", { state: { menuSearchQuery: "남산" } })}>Search from menu</button>;
+    }
+    renderWithProviders(<><RouteControls /><ExplorePage /></>, { route: "/explore/segments" });
+    await screen.findByText("남산 업힐");
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Search from menu" }));
+      for (let step = 0; step < 4; step++) {
+        await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+      }
+      expect(serializedVisits).toHaveLength(1);
+      expect(track.mock.calls.filter(([name]) => name === "search_results")).toEqual([
+        ["search_results", { category: "segment", source: "menu", count: 1, zero: false, has_more: false, q_len: 2, page_location: location.origin }],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("waits for Korean composition to finish and measures an unchanged term once", async () => {

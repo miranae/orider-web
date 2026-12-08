@@ -376,7 +376,7 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [inputValue, setInputValue] = useState("");
   const { settledQuery, compositionProps } = useQuietSearchInput(inputValue);
-  const navigationState = location.state;
+  const menuSearchQuery = location.state?.menuSearchQuery;
   const trackedSegmentQueries = useRef(new Set<string>());
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -599,19 +599,18 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
   useEffect(() => {
     if (!urlReadyRef.current) return;
     const id = setTimeout(() => {
+      const next = new URLSearchParams(sp);
+      if (searchQuery) next.set("q", searchQuery); else next.delete("q");
+      if (category !== "all") next.set("cat", category); else next.delete("cat");
+      next.set("sport", discipline);
+      if (mapCenter) next.set("c", `${mapCenter.lng.toFixed(4)},${mapCenter.lat.toFixed(4)}`);
+      if (mapZoom) next.set("z", mapZoom.toFixed(1));
+      if (next.toString() === sp.toString()) return;
       serializedFiltersRef.current = JSON.stringify([searchQuery, category, discipline]);
-      setSp(previous => {
-        const next = new URLSearchParams(previous);
-        if (searchQuery) next.set("q", searchQuery); else next.delete("q");
-        if (category !== "all") next.set("cat", category); else next.delete("cat");
-        next.set("sport", discipline);
-        if (mapCenter) next.set("c", `${mapCenter.lng.toFixed(4)},${mapCenter.lat.toFixed(4)}`);
-        if (mapZoom) next.set("z", mapZoom.toFixed(1));
-        return next;
-      }, { replace: true, state: searchQuery === urlQuery ? navigationState : null });
+      setSp(next, { replace: true, state: searchQuery === urlQuery && menuSearchQuery ? { menuSearchQuery } : null });
     }, 400);
     return () => clearTimeout(id);
-  }, [searchQuery, category, discipline, mapCenter, mapZoom, setSp, urlQuery, urlCategory, urlSport, navigationState]);
+  }, [searchQuery, category, discipline, mapCenter, mapZoom, sp, setSp, urlQuery, menuSearchQuery]);
 
   const scrollToCard = useCallback((id: string) => {
     const idx = displaySegments.findIndex((s) => s.id === id);
