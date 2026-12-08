@@ -1,22 +1,22 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, screen } from "@testing-library/react";
+import { StrictMode } from "react";
+import { setCallableImplementation } from "../../__tests__/mocks/firebase";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import CourseSegmentSearch from "./CourseSegmentSearch";
-afterEach(() => { vi.unstubAllGlobals(); });
-describe("CourseSegmentSearch network recovery", () => {
-  it("surfaces a failed network request and retries the existing static endpoint", async () => {
-    const fetch = vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce({
-      ok: true, headers: { get: () => "application/json" },
-      json: async () => ({ segments: [{ id: "segment-1", name: "Seoul climb", distance: 1000, averageGrade: 3 }] }),
+
+describe("CourseSegmentSearch", () => {
+  it("retries a failed search with the same keyword", async () => {
+    const search = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({
+      data: { items: [{ id: "segment-1", name: "Seoul climb", distance: 1000, averageGrade: 3 }], cursor: null, hasMore: false },
     });
-    vi.stubGlobal("fetch", fetch);
-    renderWithProviders(<CourseSegmentSearch query="Seoul" />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("세그먼트를 불러오지 못했어요");
-    expect(screen.queryByText("Seoul climb · 1.0 km · 3.0%")).not.toBeInTheDocument();
+    setCallableImplementation("getPublicSegmentMetadata", search);
+    renderWithProviders(<StrictMode><CourseSegmentSearch query="Seoul climb" /></StrictMode>);
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(search).toHaveBeenCalledExactlyOnceWith({ mode: "search", keyword: "seoul" });
     fireEvent.click(screen.getByRole("button", { name: "다시 불러오기" }));
-    expect(await screen.findByText("Seoul climb · 1.0 km · 3.0%")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
-    expect(fetch).toHaveBeenCalledTimes(2);
-    expect(fetch.mock.calls[1]).toEqual(fetch.mock.calls[0]);
+    expect(await screen.findByRole("link", { name: /Seoul climb/ })).toHaveAttribute("href", "/ko/segment/segment-1");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(search.mock.calls[1]).toEqual(search.mock.calls[0]);
   });
 });

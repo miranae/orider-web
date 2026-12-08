@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
+import { mockCallableInvocations, setCallableImplementation, setCallableResult } from "../__tests__/mocks/firebase";
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
 
 const { track } = vi.hoisted(() => ({ track: vi.fn() }));
@@ -85,11 +86,16 @@ const SEG_FLAT: OverviewSeg = {
   gh: "wye",
 };
 
+const searchRequests = () => mockCallableInvocations
+  .filter(call => call.name === "getPublicSegmentMetadata")
+  .map(call => call.data);
+
 describe("ExplorePage", () => {
   beforeEach(() => {
     // 세그먼트 없음(empty) 기본값. 개별 테스트에서 필요 시 재설정.
     mockOverviewFetch([]);
     logClientError.mockClear();
+    setCallableResult("getPublicSegmentMetadata", { data: { items: [SEG_CLIMB], cursor: null, hasMore: false } });
   });
 
   it.each(["segments", "empty"] as const)("finishes a shared %s overview after auth ownership remounts the retained page", async (result) => {
@@ -236,7 +242,10 @@ describe("ExplorePage", () => {
       fireEvent.change(input, { target: { value: "남산" } });
       await advance(1300);
       expect(track).not.toHaveBeenCalledWith("search_results", expect.anything());
+      fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+      expect(searchRequests()).toHaveLength(0);
       fireEvent.compositionEnd(input);
+      fireEvent.keyDown(input, { key: "Enter" });
       await advance(999);
       expect(track).not.toHaveBeenCalledWith("search_results", expect.anything());
       await advance(1);
@@ -259,7 +268,7 @@ describe("ExplorePage", () => {
     vi.useFakeTimers();
     try {
       fireEvent.change(input, { target: { value: "남" } });
-      await act(async () => { vi.advanceTimersByTime(250); });
+      fireEvent.keyDown(input, { key: "Enter" });
       await act(async () => { vi.advanceTimersByTime(300); });
       fireEvent.change(input, { target: { value: "남산" } });
       await act(async () => { vi.advanceTimersByTime(100); });
@@ -270,6 +279,43 @@ describe("ExplorePage", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("loads only submitted pages and offers the cursor when search filters leave the list empty", async () => {
+    global.fetch = vi.fn().mockRejectedValue(new Error("map tiles unavailable"));
+    let finishNext!: (result: unknown) => void;
+    setCallableImplementation("getPublicSegmentMetadata", (request) => {
+      if ((request as { cursor?: string }).cursor) return new Promise(resolve => { finishNext = resolve; });
+      return { data: { items: [{ ...SEG_FLAT, city: "Seoul" }], cursor: "next", hasMore: true } };
+    });
+    const ExplorePage = await loadExplorePage();
+    renderWithProviders(<ExplorePage />, { route: "/explore/segments" });
+    const input = screen.getByRole("searchbox", { name: "세그먼트 이름 또는 지역" });
+    fireEvent.change(input, { target: { value: "SEOUL, 업힐 광역권 경기도" } });
+    expect(searchRequests()).toEqual([]);
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    const more = await screen.findByRole("button", { name: "더보기" });
+    expect(screen.queryByRole("link", { name: SEG_FLAT.name })).not.toBeInTheDocument();
+    expect(searchRequests()).toEqual([{ mode: "search", keyword: "seoul" }]);
+    fireEvent.click(more);
+    fireEvent.click(more);
+    await waitFor(() => expect(searchRequests()).toEqual([
+      { mode: "search", keyword: "seoul" },
+      { mode: "search", keyword: "seoul", cursor: "next" },
+    ]));
+
+    await act(async () => finishNext({ data: {
+      items: [
+        { ...SEG_CLIMB, city: "Seoul", region: "광역권", state: "경기도" },
+        { ...SEG_CLIMB, id: "other", name: "다른 코스", city: "Seoul", region: "광역권", state: "경기도" },
+      ],
+      cursor: null, hasMore: false,
+    } }));
+    expect(screen.getByRole("link", { name: SEG_CLIMB.name })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "다른 코스" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "더보기" })).not.toBeInTheDocument();
+    expect(searchRequests()).toHaveLength(2);
   });
 
   // ExplorePage는 라우트가 정확히 /explore/segments (또는 /{lang}/explore/segments) 일 때만 렌더한다

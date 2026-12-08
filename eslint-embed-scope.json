@@ -731,6 +731,7 @@
   "src/hooks/useSearchResultsAnalytics.ts",
   "src/hooks/useSegmentDistanceTimeGap.ts",
   "src/hooks/useSegmentMetadata.ts",
+  "src/hooks/useSegmentSearch.ts",
   "src/hooks/useSignInResolve.ts",
   "src/hooks/useStageActivityPowerDuration.ts",
   "src/hooks/useStageCyclingDistanceCoveredRankings.ts",

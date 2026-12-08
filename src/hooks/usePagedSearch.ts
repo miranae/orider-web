@@ -59,7 +59,12 @@ export function usePagedSearch<T extends { id: string }, C>(key: string | null, 
     setFirstPage(null);
     setHasMore(false);
     setLoadingMore(false);
-    if (key !== null) void request(true); else setLoading(false);
+    if (key !== null) {
+      setLoading(true);
+      const version = epoch.current;
+      // StrictMode can discard this setup before any request should be sent.
+      queueMicrotask(() => { if (version === epoch.current) void request(true); });
+    } else setLoading(false);
     return () => { epoch.current += 1; };
   }, [key, retryKey, request]);
 
