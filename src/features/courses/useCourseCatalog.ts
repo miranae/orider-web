@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { logClientError } from "../../services/errorLogger";
-import type { SortMode } from "./courseCatalog";
+import { tokenizeCourseSearch, type SortMode } from "./courseCatalog";
 import {
   replaceCourseSnapshotDocs,
   type CourseData,
@@ -110,27 +110,20 @@ export async function searchVisibleCoursesPage(
   creatorId?: string,
   cursor: CourseListCursor | null = null,
 ): Promise<{ items: CourseData[]; cursor: CourseListCursor | null; hasMore: boolean }> {
-  const text = searchText.trim();
-  if (!text) return { items: [], cursor: null, hasMore: false };
+  const [keyword] = tokenizeCourseSearch(searchText);
+  if (!keyword) return { items: [], cursor: null, hasMore: false };
 
   const pageLimit = Math.min(maxCount, SEARCH_PAGE_SIZE);
   const page = await runCourseListQuery(services, {
-    orderField: "name",
-    direction: "ASCENDING",
+    orderField: "createdAt",
+    direction: "DESCENDING",
     limit: pageLimit,
     creatorId,
-    namePrefix: text,
+    keyword,
     cursor,
   });
 
-  const normalized = text.toLowerCase();
-  const docs = page.docs
-    .filter((item) => isVisibleCourseDocData(item.data))
-    .filter((item) => String(item.data.name ?? "").toLowerCase().includes(normalized));
+  const docs = page.docs.filter((item) => isVisibleCourseDocData(item.data));
 
   return { items: replaceCourseSnapshotDocs(docs, polylineCache, polylineValueCache), cursor: page.cursor, hasMore: page.rawCount === pageLimit };
-}
-
-export async function searchVisibleCoursesByName(...args: Parameters<typeof searchVisibleCoursesPage>): Promise<CourseData[]> {
-  return (await searchVisibleCoursesPage(...args)).items;
 }

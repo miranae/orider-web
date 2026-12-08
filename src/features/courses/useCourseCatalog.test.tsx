@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("../../services/firebase", () => ({ ensureAppCheckReady: vi.fn(), getAppCheckToken: vi.fn(), auth: mocks.auth, functions: {}, storage: {}, firestore: mocks.firestore }));
 vi.mock("../../services/errorLogger", () => ({ logClientError: vi.fn() }));
-import { searchVisibleCoursesByName, searchVisibleCoursesPage, useCourseCatalog } from "./useCourseCatalog";
+import { searchVisibleCoursesPage, useCourseCatalog } from "./useCourseCatalog";
 import type { CourseListServices } from "./courseListRest";
 
 const services = { firestore: mocks.firestore, auth: mocks.auth } as unknown as CourseListServices;
@@ -42,31 +42,31 @@ describe("owner course queries", () => {
     expect(result.current.courses.map((course) => course.id)).toEqual(["visible"]);
   });
 
-  it("search combines the owner constraint with the prefix query", async () => {
-    await searchVisibleCoursesByName(services, "Ride", 80, new Map(), new Map(), "uid-b");
+  it("search combines the owner constraint with only the first normalized word", async () => {
+    await searchVisibleCoursesPage(services, "  #Ride—업힐 ", 80, new Map(), new Map(), "uid-b");
     const query = sentQuery(0);
     expect(query.where.compositeFilter.filters).toEqual([
       { fieldFilter: { field: { fieldPath: "creatorId" }, op: "EQUAL", value: str("uid-b") } },
-      { fieldFilter: { field: { fieldPath: "name" }, op: "GREATER_THAN_OR_EQUAL", value: str("Ride") } },
-      { fieldFilter: { field: { fieldPath: "name" }, op: "LESS_THAN_OR_EQUAL", value: str("Ride") } },
+      { fieldFilter: { field: { fieldPath: "keywords" }, op: "ARRAY_CONTAINS", value: str("ride") } },
     ]);
     expect(query.orderBy).toEqual([
-      { field: { fieldPath: "name" }, direction: "ASCENDING" },
-      { field: { fieldPath: "__name__" }, direction: "ASCENDING" },
+      { field: { fieldPath: "createdAt" }, direction: "DESCENDING" },
+      { field: { fieldPath: "__name__" }, direction: "DESCENDING" },
     ]);
   });
 
   it("caps an oversized search request at 20 and continues after the last raw document", async () => {
-    respond(Array.from({ length: 20 }, (_, index) => restDoc(String(index), { name: str("Ride"), ...(index === 19 ? { hidden: { booleanValue: true } } : {}) })));
+    const createdAt = { integerValue: "100" };
+    respond(Array.from({ length: 20 }, (_, index) => restDoc(String(index), { name: str("Ride"), createdAt, ...(index === 19 ? { hidden: { booleanValue: true } } : {}) })));
     const first = await searchVisibleCoursesPage(services, "Ride", 1000);
     expect(first.items).toHaveLength(19);
     expect(first.hasMore).toBe(true);
-    expect(first.cursor).toEqual({ values: [str("Ride"), { referenceValue: `${PATH}19` }] });
+    expect(first.cursor).toEqual({ values: [createdAt, { referenceValue: `${PATH}19` }] });
     expect(sentQuery(0).limit).toBe(20);
     expect(sentQuery(0).startAt).toBeUndefined();
-    respond([restDoc("last", { name: str("Ride") })]);
+    respond([restDoc("last", { name: str("Ride"), createdAt })]);
     const next = await searchVisibleCoursesPage(services, "Ride", 20, new Map(), new Map(), undefined, first.cursor);
-    expect(sentQuery(1).startAt).toEqual({ values: [str("Ride"), { referenceValue: `${PATH}19` }], before: false });
+    expect(sentQuery(1).startAt).toEqual({ values: [createdAt, { referenceValue: `${PATH}19` }], before: false });
     expect(next.items.map(item => item.id)).toEqual(["last"]);
     expect(next.hasMore).toBe(false);
   });
@@ -101,9 +101,18 @@ describe("owner course queries", () => {
     expect(result.current.courses).toEqual([]);
   });
 
-  it("does not constrain guest/public search to an owner", async () => {
-    await searchVisibleCoursesByName(services, "Ride");
-    const where = sentQuery(0).where.compositeFilter.filters as Array<{ fieldFilter: { field: { fieldPath: string } } }>;
-    expect(where.some((filter) => filter.fieldFilter.field.fieldPath === "creatorId")).toBe(false);
+  it("returns public region hits for either case without a name or owner constraint", async () => {
+    const candidates = [
+      restDoc("regional", { name: str("Summit"), regions: { arrayValue: { values: [str("Namsan")] } } }),
+      restDoc("deleted", { name: str("Namsan"), deletedAt: { integerValue: "1" } }),
+    ];
+    for (const [index, input] of ["namsan", "Namsan"].entries()) {
+      respond(candidates);
+      const result = await searchVisibleCoursesPage(services, input);
+      expect(result.items.map(course => course.id)).toEqual(["regional"]);
+      expect(sentQuery(index).where).toEqual({
+        fieldFilter: { field: { fieldPath: "keywords" }, op: "ARRAY_CONTAINS", value: str("namsan") },
+      });
+    }
   });
 });
