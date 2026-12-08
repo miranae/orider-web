@@ -1,15 +1,21 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
+import { logClientError } from "../services/errorLogger";
 import { stripLangPrefix } from "../i18n/detector";
 import { getInitialUrl } from "../services/initialUrl";
 import { ABOUT_SEEN_KEY, aboutLandingTarget } from "../utils/aboutLandingRedirect";
 
-function readAboutSeen(): boolean {
+/**
+ * Whether a static about page already ran in this tab. When session storage is blocked the answer
+ * is unknown: log it and report true, so a visitor without Referer is never bounced back.
+ */
+export function readAboutSeen(): boolean {
   try {
     return window.sessionStorage.getItem(ABOUT_SEEN_KEY) === "1";
-  } catch {
-    return false;
+  } catch (err) {
+    logClientError("useAboutLandingRedirect.readAboutSeen", err);
+    return true;
   }
 }
 
