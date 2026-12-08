@@ -24,6 +24,8 @@ import { MAP_STYLE, DEFAULT_VIEW } from "../utils/mapbox";
 import { buildMonthCells, firstPolylinePoint } from "../features/event/discovery/eventViews";
 import { ICON_SIZE } from "../theme/tokens/icon";
 import TabNav from "../components/TabNav";
+import { RacePreview, RaceSection, useRaces } from "../features/race/RaceList";
+import "../features/race/RaceList.css";
 
 const MapGL = lazy(() => Promise.all([import("react-map-gl/mapbox"), import("mapbox-gl/dist/mapbox-gl.css")]).then(([module]) => module));
 const Marker = lazy(() => import("react-map-gl/mapbox").then(module => ({ default: module.Marker })));
@@ -35,6 +37,9 @@ type EventVisibility = "PUBLIC" | "GROUP" | "PRIVATE" | "UNKNOWN";
 type DatePreset = "ALL" | "WEEKEND" | "MONTH";
 type EventView = "LIST" | "CALENDAR" | "MAP";
 type EventDifficulty = "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
+/** 이벤트 화면 위쪽 구분(#2203) — 외부 대회는 races 에서 읽어 화면에서만 함께 보인다. */
+export type EventKind = "ALL" | "EVENTS" | "RACES";
+export const EVENT_KINDS: readonly EventKind[] = ["ALL", "EVENTS", "RACES"];
 
 const PUBLIC_EVENT_STATUSES = ["OPEN", "LIVE", "FINISHED"] as const;
 
@@ -271,6 +276,8 @@ export default function EventsPage() {
   const [mapEventId, setMapEventId] = useState<string | null>(null);
   const [difficultyFilter, setDifficultyFilter] = useState<"ALL" | EventDifficulty>("ALL");
   const [now, setNow] = useState(() => Date.now());
+  const [kind, setKind] = useState<EventKind>("ALL");
+  const races = useRaces();
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 15_000);
@@ -514,7 +521,7 @@ export default function EventsPage() {
   );
 
   useEmbeddedContent("events", { loading, error: pageError, inlineRefreshError: true });
-  if (loading) {
+  if (loading && kind !== "RACES") {
     return (
       <div className="py-4">
         <LoadingSkeleton kind="list" count={6} />
@@ -564,6 +571,15 @@ export default function EventsPage() {
           <span data-testid="E3-5"><Link data-testid="E3-5-1" to="/explore/events/organize" className={buttonClass({ variant: "primary", size: "sm" })}>{t("organizer.cta")}</Link></span>
         </Card>
       )}
+
+      <TabNav appearance="segmented" aria-label={t("race.kindLabel")} activeTab={kind}
+        tabs={EVENT_KINDS.map((id) => ({ id, label: t(`race.kind.${id.toLowerCase()}`) }))}
+        onChange={(id) => setKind(id as EventKind)} />
+
+      {kind === "RACES" ? (
+        <RaceSection races={races.races} loading={races.loading} error={races.error} onRetry={races.retry} />
+      ) : <>
+      {kind === "ALL" && <RacePreview races={races.races} onShowAll={() => setKind("RACES")} />}
 
       {/* 요약 strip — 진행중/모집중 (+로그인 시 내 참가) */}
       {showSummary && (
@@ -728,6 +744,7 @@ export default function EventsPage() {
           ))}
         </div>
       )}
+      </>}
 
       <style>{`
         .explore-events-surface [data-testid="E3-4"] .mapboxgl-map { font-family: inherit; }
