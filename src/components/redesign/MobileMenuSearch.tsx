@@ -12,7 +12,7 @@ import { parseDashboardPreferences, readDashboardPreferences, updateDashboardPre
 
 const destinations = {
   activities: "/", athletes: "/explore/athletes", clubs: "/clubs", courses: "/explore/courses",
-  segments: "/explore/segments", posts: "/community/board",
+  segments: "/explore/segments", events: "/explore/events", posts: "/community/board",
 } as const;
 type SearchCategory = keyof typeof destinations;
 
@@ -32,6 +32,7 @@ const defaults: Record<SearchCategory, Record<string, string>> = {
   clubs: { q: "", sport: "ALL", city: "" },
   courses: { q: "", surface: "", difficulty: "", mine: "0" },
   segments: { q: "", sport: "bike", cat: "all" },
+  events: { q: "" },
   posts: { q: "", type: "all", tag: "" },
 };
 type SearchField = { key: string; label: string; options?: [string, string][] };
@@ -53,11 +54,13 @@ const fields: Record<SearchCategory, SearchField[]> = {
     { key: "sport", label: "sport", options: [["bike", "bike"], ["run", "run"]] },
     { key: "cat", label: "segmentType", options: [["all", "all"], ["climb", "climb"], ["flat", "flat"]] },
   ],
+  events: [],
   posts: [{ key: "type", label: "board", options: [["all", "all"], ["inquiry", "inquiry"], ["devlog", "devlog"], ["archive", "archive"]] }, { key: "tag", label: "tag" }],
 };
 function routeCategory(path: string): SearchCategory | null {
   if (/\/explore\/courses$/.test(path)) return "courses";
   if (/\/explore\/segments$/.test(path)) return "segments";
+  if (/\/explore\/events\/?$/.test(path)) return "events";
   if (/\/explore\/athletes$/.test(path)) return "athletes";
   if (/\/clubs$/.test(path)) return "clubs";
   if (/\/community\/board$/.test(path)) return "posts";
@@ -72,7 +75,9 @@ export default function MobileMenuSearch({ onNavigate }: { onNavigate: () => voi
   const navigate = useLocalizedNavigate();
   const location = useLocation();
   const storageKey = `orider.menuSearch.v1.${user?.uid ?? "guest"}`;
-  const [category, setCategory] = useState<SearchCategory>(() => routeCategory(location.pathname) ?? "activities");
+  const currentCategory = /\/embed\/search\/?$/.test(location.pathname) && new URLSearchParams(location.search).get("result") === "events"
+    ? "events" : routeCategory(location.pathname);
+  const [category, setCategory] = useState<SearchCategory>(() => currentCategory ?? "activities");
   const [drafts, setDrafts] = useState<Record<SearchCategory, Record<string, string>>>(() => {
     let restored = defaults;
     let restoredRoute: string | undefined;
@@ -91,7 +96,7 @@ export default function MobileMenuSearch({ onNavigate }: { onNavigate: () => voi
       if (sport && !isSportUiEnabled(sport)) restored[key] = { ...restored[key], sport: key === "activities" ? "all" : "ALL" };
     }
     if (!ACTIVITY_SUBSCRIPTIONS_ENABLED && restored.activities.scope === "following") restored.activities = { ...restored.activities, scope: "all" };
-    const current = routeCategory(location.pathname);
+    const current = currentCategory;
     if (!current || restoredRoute === `${location.pathname}${location.search}`) return restored;
     const params = new URLSearchParams(location.search);
     const initial = { ...defaults[current] };
@@ -147,8 +152,8 @@ export default function MobileMenuSearch({ onNavigate }: { onNavigate: () => voi
       event.preventDefault();
       applyDestination(draft);
     }}>
-      <Select className="mobile-menu-control" aria-label={t("topnav.menuSearch.category")} value={category} onChange={event => setCategory(event.target.value as SearchCategory)}>
-        {(Object.keys(destinations) as SearchCategory[]).map(key => <option key={key} value={key}>{t(`topnav.menuSearch.${key}`)}</option>)}
+      <Select data-testid="X1-5-1" className="mobile-menu-control" aria-label={t("topnav.menuSearch.category")} value={category} onChange={event => setCategory(event.target.value as SearchCategory)}>
+        {(Object.keys(destinations) as SearchCategory[]).map(key => <option key={key} value={key}>{t(key === "events" ? "nav.events" : `topnav.menuSearch.${key}`)}</option>)}
       </Select>
       <Input className="mobile-menu-control" type="search" aria-label={t("topnav.menuSearch.keyword")} placeholder={t("topnav.menuSearch.placeholder")}
         value={query} onChange={event => updateDraft("q", event.target.value)} />
