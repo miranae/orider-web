@@ -1,3 +1,5 @@
+import { ActivityListMemoryContext, useActivityListSession } from "../contexts/ActivityListMemory";
+import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import FocusedClubHeader from "./group/FocusedClubHeader";
 import { isFocusedClubPath, readFocusedClub } from "../features/group/focusedClub";
 import { useNotificationInbox } from "../hooks/useNotificationInbox";
@@ -116,7 +118,8 @@ export default function Layout() {
   const highlightNav = resolveNavHighlight(path, location.state);
   const mainRef = useRef<HTMLElement>(null);
   const outlet = useOutlet();
-  useMainScrollPosition(mainRef, user);
+  const activityListSession = useActivityListSession(useFirebaseServices(), user);
+  useMainScrollPosition(mainRef, activityListSession);
   useFocusTarget();
   useEffect(() => {
     rememberHubLocation(user?.uid ?? null, path, location.search, location.state);
@@ -196,6 +199,7 @@ export default function Layout() {
             짧은 화면에서는 본문이 min-height 로 늘어나 바닥글이 화면 맨 아래에 온다. */}
         <div className="site-main-body">
         <div className="site-main-content">
+        <ActivityListMemoryContext.Provider value={activityListSession}>
         <RetainedHubPages path={path} hub={activeNav} owner={user?.uid ?? null}>
           {path === "/" ? (
             <div className="site-shell md:px-6 md:py-6" data-page-shell="home">
@@ -216,6 +220,7 @@ export default function Layout() {
             </EnteringShell>
           )}
         </RetainedHubPages>
+        </ActivityListMemoryContext.Provider>
         </div>
           {/* Common desktop footer; mobile legal links remain in the utility menu. */}
           {!focused && <footer data-testid={path === "/" ? "H-F" : undefined}
