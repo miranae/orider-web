@@ -3,7 +3,7 @@ import { isLocalWorldEventEnabled, isProductionWorldEventEnabled, isProductionWo
 import { doc, onSnapshot } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
-import { logClientError } from "../../services/errorLogger";
+import { debugLog, logClientError } from "../../services/errorLogger";
 import { retainNewerSamples } from "./presentation";
 import { applyWorldFrame, enterWorldMode, retainWorldPositions, worldFrameCoversRiders } from "./worldFrame";
 import { useMeetingOutage } from "./useMeetingOutage";
@@ -57,6 +57,13 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
     isProductionWorldSignalEnabled("spectator");
   const spectatorSignal = useRef<(code?: number) => void>(() => {});
   const viewer = uid === services.auth.currentUser?.uid ? services.auth.currentUser : null;
+  const liveSignal = useRef<() => void>(() => {});
+  useWorldEvent(activeState.data?.status === "OPEN" ? eventId : undefined, viewer, undefined, undefined, {
+    // The meeting topic carries phase changes. The spectator topic carries location revisions.
+    changed: () => {},
+    disconnected: code => { if (code === 4003) spectatorSignal.current(code); },
+    phaseChanged: phase => { if (phase === "LIVE") liveSignal.current(); },
+  }, undefined, false, true);
   useWorldEvent(spectatorRedis ? eventId : undefined, viewer, undefined, undefined, {
     topic: "spectator",
     // 월드 프레임이 주행자를 모두 담는 동안 위치 신호는 문서 리스너처럼 쉰다(#1931). 커버가 빠질 때·명단이 바뀔 때·권한 끊김은
@@ -72,6 +79,9 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
     let stopLocationSignal: (() => void) | undefined;
     const readySubscriptions = new Set<string>();
     let scheduled: ReturnType<typeof setTimeout> | undefined;
+    let snapshotStatus: MeetingSpectatorSnapshot["status"] | undefined;
+    let liveRefresh = false;
+    let liveReadGeneration: number | undefined;
     const viewer = services.auth.currentUser;
     const current = () => !disposed && services.auth.currentUser === viewer && viewer?.uid === uid;
     const clear = (error: unknown = null, loading = false) => setState({scope, data: null, receivedAt: 0, loading, error});
@@ -83,6 +93,7 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
       const code = error && typeof error === "object" && "code" in error ? String(error.code).replace(/^(functions|firestore)\//, "") : "";
       const temporary = ["unavailable", "deadline-exceeded", "internal", "network-request-failed"].includes(code);
       generation++; queued = false; stop();
+      liveRefresh = false;
       if (temporary) {
         setState(old => old.scope === scope ? {...old, loading: false, error} : {scope, data: null, receivedAt: 0, loading: false, error});
         // Failure-driven, bounded recovery; live updates still come exclusively from change signals.
@@ -96,17 +107,23 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
       if (document.hidden || !current() || blocked) return;
       if (inFlight) { queued = true; return; }
       inFlight = true;
+      const readForLive = liveRefresh;
+      liveRefresh = false;
       lastReadAt = Date.now();
       const ticket = generation;
+      if (readForLive) liveReadGeneration = ticket;
       const requestedUid = selectedRef.current;
       try {
         await services.ensureAppCheckReady();
         if (!current() || ticket !== generation) return;
+        if (readForLive) debugLog("ClubMeetingSpectator.liveRefresh", {eventId, stage: "read-started"});
         const result = await httpsCallable<{eventId: string; selectedUid: string | null}, MeetingSpectatorSnapshot>(services.functions, "getClubMeetingSpectator", {timeout: 15000})({eventId, selectedUid: requestedUid});
         if (!current() || ticket !== generation || document.hidden || blocked) return;
         if (selectedRef.current !== requestedUid) { queued = true; return; }
         const data = result.data;
         if (data.eventId !== eventId || data.groupId !== groupId || data.selectedUid !== requestedUid || !Number.isFinite(data.serverNowMs) || !Array.isArray(data.locations)) throw new Error("invalid_spectator_response");
+        snapshotStatus = data.status;
+        if (readForLive) debugLog("ClubMeetingSpectator.liveRefresh", {eventId, stage: "read-completed", status: data.status});
         if (readySubscriptions.size === (locationSignalOff() ? 3 : 4)) recoveryAttempts = 0;
         // 커버 중에는 주행 참가자의 월드 진행·격차를 남기고, 폴백 중에는 콜러블 값을 쓴다.
         const frame = data.status === "LIVE" && worldFrameCoversRiders(data, coveredWorld.current) ? coveredWorld.current : null;
@@ -124,7 +141,9 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
         if (current() && ticket === generation) fail(error);
       } finally {
         inFlight = false;
-        if (queued && current() && !document.hidden && !blocked) { queued = false; signal(); }
+        liveReadGeneration = undefined;
+        if (liveRefresh) { queued = false; void load(); }
+        else if (queued && current() && !document.hidden && !blocked) { queued = false; signal(); }
       }
     };
     const signal = (sensitive = false) => {
@@ -136,6 +155,16 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
         void load();
       }, Math.max(100, 5000 - (Date.now() - lastReadAt)));
     };
+    const refreshLive = (source: "world" | "firestore") => {
+      if (!current() || document.hidden || blocked || snapshotStatus !== "OPEN" || liveReadGeneration === generation) return;
+      if (!liveRefresh) debugLog("ClubMeetingSpectator.liveRefresh", {eventId, stage: "phase-changed", phase: "LIVE", source});
+      liveRefresh = true;
+      clearTimeout(scheduled);
+      scheduled = undefined;
+      queued = false;
+      if (!inFlight) void load();
+    };
+    liveSignal.current = () => refreshLive("world");
     spectatorSignal.current = code => signal(code === 4003 || code === 4004);
     // 월드 프레임이 보이는 주행자를 모두 담으면 위치 변경 신호 구독을 쉰다. 관전 Redis 신호가 붙어 있어도 신호 문서는
     // 계속 듣는다 — 발행 실패 시 서버가 문서에 대신 쓴다(g1-web#4214). 두 신호가 겹쳐도 5초 창에서 한 번만 읽는다.
@@ -174,7 +203,13 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
         ];
         for (const {path, sensitive} of paths) {
           if (blocked || ticket !== generation) break;
-          const unsubscribe = onSnapshot(doc(services.firestore, path), () => { readySubscriptions.add(path); signal(sensitive); }, fail);
+          const unsubscribe = onSnapshot(doc(services.firestore, path), snapshot => {
+            readySubscriptions.add(path);
+            signal(sensitive);
+            if (path === `events/${eventId}` && snapshot?.data()?.info?.status === "LIVE") {
+              refreshLive("firestore");
+            }
+          }, fail);
           if (blocked || ticket !== generation) unsubscribe(); else stops.push(unsubscribe);
         }
         syncSignal();
@@ -184,12 +219,12 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
     };
     refreshSelection.current = () => { lastReadAt = 0; void load(); };
     void start();
-    const visible = () => { recoveryAttempts = 0; lastReadAt = 0; generation++; queued = false; stop(); clear(null, !document.hidden && !blocked); if (!document.hidden && !blocked) void start(); };
+    const visible = () => { recoveryAttempts = 0; lastReadAt = 0; generation++; queued = false; liveRefresh = false; stop(); clear(null, !document.hidden && !blocked); if (!document.hidden && !blocked) void start(); };
     const focus = () => { if (!document.hidden && !blocked) { recoveryAttempts = 0; if (!stops.length) void start(); else void load(); } };
     document.addEventListener("visibilitychange", visible);
     window.addEventListener("focus", focus);
     window.addEventListener("online", focus);
-    return () => { disposed = true; spectatorSignal.current = () => {}; syncLocationSignal.current = () => {}; stop(); document.removeEventListener("visibilitychange", visible); window.removeEventListener("focus", focus); window.removeEventListener("online", focus); };
+    return () => { disposed = true; liveSignal.current = () => {}; spectatorSignal.current = () => {}; syncLocationSignal.current = () => {}; stop(); document.removeEventListener("visibilitychange", visible); window.removeEventListener("focus", focus); window.removeEventListener("online", focus); };
   }, [services, scope, groupId, eventId, uid, retry, spectatorRedis, viewer]);
   useEffect(() => { syncLocationSignal.current(); if (world && !worldViews) spectatorSignal.current(); }, [world, worldActive, worldViews]);
   const previousCovers = useRef(worldCovers);
@@ -238,9 +273,17 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
   useEffect(() => {
     setConnectTimedOut(false);
     if (!awaitingWorld) return;
-    const timer = setTimeout(() => setConnectTimedOut(true), WORLD_CONNECT_GRACE_MS);
+    const timer = setTimeout(() => {
+      debugLog("ClubMeetingSpectator.worldSubscribe", {eventId, outcome: "timed-out"});
+      setConnectTimedOut(true);
+    }, WORLD_CONNECT_GRACE_MS);
     return () => clearTimeout(timer);
-  }, [awaitingWorld, scope]);
+  }, [awaitingWorld, eventId, scope]);
+  useEffect(() => {
+    if (worldViews && worldActive && activeState.data?.status === "LIVE") {
+      debugLog("ClubMeetingSpectator.worldSubscribe", {eventId, outcome: "first-frame"});
+    }
+  }, [activeState.data?.status, eventId, scope, worldActive, worldViews]);
   const locationSource: SpectatorLocationSource = !awaitingWorld ? "normal" : outage ? "outage" : connectTimedOut ? "failed" : "connecting";
   const shown = outage && activeState.data ? {...activeState, receivedAt: outage.receivedAt,
     data: {...activeState.data, serverNowMs: outage.data.serverNowMs, locations: outage.data.locations}} : activeState;
