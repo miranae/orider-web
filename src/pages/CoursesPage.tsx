@@ -12,6 +12,7 @@ import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNaviga
 import type { LngLatBounds } from "mapbox-gl";
 import { logClientError } from "../services/errorLogger";
 import { useAuth } from "../contexts/AuthContext";
+import { useDefaultSport } from "../hooks/useDefaultSport";
 import { getMapboxToken } from "../utils/mapbox";
 import { isEnterSubmit } from "../utils/isEnterSubmit";
 import { ChevronDown } from "lucide-react";
@@ -21,6 +22,7 @@ import { ICON_SIZE } from "../theme/tokens/icon";
 import { CourseList } from "../features/courses/CourseList";
 import { CoursesMap, isCourseInBounds } from "../features/courses/CoursesMap";
 import { filterAndSortCourses, type SortMode, type SurfaceFilter } from "../features/courses/courseCatalog";
+import { courseFilterScale } from "../features/courses/courseFilterScale";
 import type { CourseData, LatLngTuple } from "../features/courses/courseSnapshot";
 import ChallengeFeed from "../components/discover/ChallengeFeed";
 import CourseSegmentSearch from "../components/discover/CourseSegmentSearch";
@@ -52,14 +54,13 @@ const COURSES_FILTER_GROUP_STYLE: React.CSSProperties = {
   gap: "var(--space-2)",
 };
 
-const DISTANCE_FILTER_MAX_KM = 200;
-const ELEVATION_FILTER_MAX_M = 3000;
-
 /** `embedded`: 앱 탐색 임베드는 웹 경로(/explore/courses)가 아니어도 항상 보이는 화면이다. */
 export default function CoursesPage({ embedded = false }: { embedded?: boolean } = {}) {
   const mapboxToken = getMapboxToken();
   const { t } = useTranslation("course");
   const { user, signIn } = useAuth();
+  // 코스는 종목 공용이다. 보는 사람의 종목(앱 `sport=`, 웹 프로필)에 맞춰 필터 입력 범위만 바꾼다(#2201).
+  const filterScale = courseFilterScale(useDefaultSport());
   const { firestore, auth, getAppCheckToken } = useFirebaseServices();
   const navigate = useNavigate();
   const location = useLocation();
@@ -91,9 +92,18 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
   const [surfaceFilter, setSurfaceFilter] = useState<SurfaceFilter>("");
   const [difficultyFilter, setDifficultyFilter] = useState<number | null>(null);
   const [distanceMinKm, setDistanceMinKm] = useState(0);
-  const [distanceMaxKm, setDistanceMaxKm] = useState(DISTANCE_FILTER_MAX_KM);
+  const [distanceMaxKm, setDistanceMaxKm] = useState(filterScale.distanceMaxKm);
   const [elevationMinM, setElevationMinM] = useState(0);
-  const [elevationMaxM, setElevationMaxM] = useState(ELEVATION_FILTER_MAX_M);
+  const [elevationMaxM, setElevationMaxM] = useState(filterScale.elevationMaxM);
+  // 보는 종목이 바뀌면(앱의 종목 전환, 웹 프로필 로딩 뒤) 다른 범위의 값이 남지 않게 거리·고도를 처음 값으로 되돌린다.
+  const [appliedScaleId, setAppliedScaleId] = useState(filterScale.id);
+  if (appliedScaleId !== filterScale.id) {
+    setAppliedScaleId(filterScale.id);
+    setDistanceMinKm(0);
+    setDistanceMaxKm(filterScale.distanceMaxKm);
+    setElevationMinM(0);
+    setElevationMaxM(filterScale.elevationMaxM);
+  }
   const [regionFilter, setRegionFilter] = useState("");
   // 위치+반경 필터(#495) — 내 주변 코스. geolocation 1회 취득 후 km 반경 클라 필터.
   const [myLoc, setMyLoc] = useState<{ lat: number; lng: number } | null>(null);
@@ -150,14 +160,14 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
       surfaceFilter,
       difficultyFilter,
       distanceMinKm: distanceMinKm > 0 ? distanceMinKm : null,
-      distanceMaxKm: distanceMaxKm < DISTANCE_FILTER_MAX_KM ? distanceMaxKm : null,
+      distanceMaxKm: distanceMaxKm < filterScale.distanceMaxKm ? distanceMaxKm : null,
       elevationMinM: elevationMinM > 0 ? elevationMinM : null,
-      elevationMaxM: elevationMaxM < ELEVATION_FILTER_MAX_M ? elevationMaxM : null,
+      elevationMaxM: elevationMaxM < filterScale.elevationMaxM ? elevationMaxM : null,
       regionFilter,
       myLoc,
       radiusKm,
     });
-  }, [activeCourses, searchQuery, sortMode, surfaceFilter, difficultyFilter, distanceMinKm, distanceMaxKm, elevationMinM, elevationMaxM, regionFilter, myLoc, radiusKm]);
+  }, [activeCourses, searchQuery, sortMode, surfaceFilter, difficultyFilter, distanceMinKm, distanceMaxKm, elevationMinM, elevationMaxM, regionFilter, myLoc, radiusKm, filterScale]);
 
   const regionOptions = useMemo(() => {
     return Array.from(new Set(activeCourses.flatMap((course) => course.regions))).filter(Boolean).sort((a, b) => a.localeCompare(b));
@@ -165,8 +175,8 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
 
   const activeFilterCount = [
     surfaceFilter !== "", difficultyFilter !== null,
-    distanceMinKm > 0 || distanceMaxKm < DISTANCE_FILTER_MAX_KM,
-    elevationMinM > 0 || elevationMaxM < ELEVATION_FILTER_MAX_M,
+    distanceMinKm > 0 || distanceMaxKm < filterScale.distanceMaxKm,
+    elevationMinM > 0 || elevationMaxM < filterScale.elevationMaxM,
     regionFilter !== "", myLoc != null && radiusKm != null,
   ].filter(Boolean).length;
   const requestNearby = (km: number) => {
@@ -190,8 +200,8 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
     const next = new URLSearchParams(searchParams);
     next.delete("surface"); next.delete("difficulty");
     setSearchParams(next, { replace: true });
-    setDistanceMinKm(0); setDistanceMaxKm(DISTANCE_FILTER_MAX_KM);
-    setElevationMinM(0); setElevationMaxM(ELEVATION_FILTER_MAX_M);
+    setDistanceMinKm(0); setDistanceMaxKm(filterScale.distanceMaxKm);
+    setElevationMinM(0); setElevationMaxM(filterScale.elevationMaxM);
     setRegionFilter(""); setRadiusKm(null);
   };
 
@@ -377,13 +387,30 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
           </div>
           <div className="flex shrink-0 items-center" style={COURSES_FILTER_GROUP_STYLE}>
             <span className="text-[length:var(--fs-xs)]" style={{ color: "var(--ink-3)" }}>{t("filter.distance")}</span>
+            {filterScale.distancePresets.length > 0 && (
+              <div role="group" aria-label={t("filter.runDistancePresets")} className="flex items-center" style={COURSES_FILTER_GROUP_STYLE}>
+                {filterScale.distancePresets.map((preset) => {
+                  const active = distanceMinKm === preset.minKm && distanceMaxKm === preset.maxKm;
+                  return (
+                    <Chip key={preset.id} selectable selected={active} className="whitespace-nowrap"
+                      onClick={() => {
+                        setDistanceMinKm(active ? 0 : preset.minKm);
+                        setDistanceMaxKm(active ? filterScale.distanceMaxKm : preset.maxKm);
+                      }}
+                    >
+                      {t(`filter.runDistance.${preset.id}`)}
+                    </Chip>
+                  );
+                })}
+              </div>
+            )}
             <label className="flex items-center" style={{ gap: "var(--space-1)" }}>
               <span className="text-[length:var(--fs-xs)]" style={{ color: "var(--ink-3)" }}>{t("filter.min")}</span>
               <input data-testid="E1-3-2"
                 type="range"
                 min={0}
-                max={DISTANCE_FILTER_MAX_KM}
-                step={5}
+                max={filterScale.distanceMaxKm}
+                step={filterScale.distanceStepKm}
                 value={distanceMinKm}
                 onChange={(e) => setDistanceMinKm(Math.min(Number(e.target.value), distanceMaxKm))}
                 aria-label={t("filter.distanceMin")}
@@ -397,14 +424,14 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
               <input
                 type="range"
                 min={0}
-                max={DISTANCE_FILTER_MAX_KM}
-                step={5}
+                max={filterScale.distanceMaxKm}
+                step={filterScale.distanceStepKm}
                 value={distanceMaxKm}
                 onChange={(e) => setDistanceMaxKm(Math.max(Number(e.target.value), distanceMinKm))}
                 aria-label={t("filter.distanceMax")}
               />
               <span className="text-[length:var(--fs-xs)] tabular-nums" style={{ color: "var(--ink-2)", minWidth: "3.5rem" }}>
-                {distanceMaxKm >= DISTANCE_FILTER_MAX_KM ? t("filter.kmValuePlus", { value: DISTANCE_FILTER_MAX_KM }) : t("filter.kmValue", { value: distanceMaxKm })}
+                {distanceMaxKm >= filterScale.distanceMaxKm ? t("filter.kmValuePlus", { value: filterScale.distanceMaxKm }) : t("filter.kmValue", { value: distanceMaxKm })}
               </span>
             </label>
           </div>
@@ -415,8 +442,8 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
               <input
                 type="range"
                 min={0}
-                max={ELEVATION_FILTER_MAX_M}
-                step={100}
+                max={filterScale.elevationMaxM}
+                step={filterScale.elevationStepM}
                 value={elevationMinM}
                 onChange={(e) => setElevationMinM(Math.min(Number(e.target.value), elevationMaxM))}
                 aria-label={t("filter.elevationMin")}
@@ -430,14 +457,14 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
               <input
                 type="range"
                 min={0}
-                max={ELEVATION_FILTER_MAX_M}
-                step={100}
+                max={filterScale.elevationMaxM}
+                step={filterScale.elevationStepM}
                 value={elevationMaxM}
                 onChange={(e) => setElevationMaxM(Math.max(Number(e.target.value), elevationMinM))}
                 aria-label={t("filter.elevationMax")}
               />
               <span className="text-[length:var(--fs-xs)] tabular-nums" style={{ color: "var(--ink-2)", minWidth: "3.75rem" }}>
-                {elevationMaxM >= ELEVATION_FILTER_MAX_M ? t("filter.mValuePlus", { value: ELEVATION_FILTER_MAX_M }) : t("filter.mValue", { value: elevationMaxM })}
+                {elevationMaxM >= filterScale.elevationMaxM ? t("filter.mValuePlus", { value: filterScale.elevationMaxM }) : t("filter.mValue", { value: elevationMaxM })}
               </span>
             </label>
           </div>
