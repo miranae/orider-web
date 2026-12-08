@@ -3,7 +3,8 @@ import { activityVisibilityKeys } from "../../utils/activityVisibility";
 import type { DiscoveryActivity } from "../../services/activityDiscovery";
 import { useJourneyReadiness } from "../../hooks/useJourneyReadiness";
 import { useLocation } from "react-router-dom";
-import { feedSessionKey, readFeedDepth, saveFeedDepth } from "../../services/feedNavigationDepth";
+import { feedSessionKey } from "../../services/feedSessionKey";
+import { useActivityListMemory } from "../../contexts/ActivityListMemory";
 import { compareActivityFeedOrder } from "../../utils/activityFeedOrder";
 import { NativeActivityPhotoImage } from "../activity/NativeActivityPhotoImage";
 import { seoulYearStartMs } from "../../utils/seoulWeek";
@@ -414,15 +415,16 @@ export default function MobileFeedPage({
   const datePreset = controlledDatePreset ?? "all";
   const location = useLocation();
   const routeKey = `${location.key}:${location.search}`;
-  const depthScope = `${feedSessionKey(user)}:render`;
+  const { memory } = useActivityListMemory();
+  const depthScope = feedSessionKey(memory ?? user);
   const filterScope = `${sportFilter}:${datePreset}:${feedScope}`;
   const baseRenderKey = `${depthScope}:${feedNavigationKey ?? routeKey}::${filterScope}`;
-  const renderKey = searchActive ? `${depthScope}:${routeKey}:${activitySearch!.searchedKeyword}:${filterScope}` : baseRenderKey;
+  const renderKey = searchActive ? JSON.stringify([baseRenderKey, activitySearch!.searchedKeyword]) : baseRenderKey;
   const [depth, setDepth] = useState<{ key: string; limit: number }>();
-  const renderLimit = depth?.key === renderKey ? depth.limit : readFeedDepth(renderKey, MOBILE_FEED_RENDER_INITIAL);
+  const renderLimit = depth?.key === renderKey ? depth.limit : memory?.renderLimit(renderKey) ?? MOBILE_FEED_RENDER_INITIAL;
   const extendRenderLimit = () => {
     const limit = renderLimit + MOBILE_FEED_RENDER_STEP;
-    saveFeedDepth(renderKey, limit);
+    memory?.saveRenderLimit(renderKey, limit);
     setDepth({ key: renderKey, limit });
   };
   const subscriptionIdSet = useMemo(() => new Set(subscriptionIds), [subscriptionIds]);
@@ -457,6 +459,8 @@ export default function MobileFeedPage({
   // 빈 결과의 문구: 이미 받은 활동이 걸러졌거나, 필터 없이 활동이 있거나 있는지 모르면 "조건에 맞는 활동 없음".
   const feedFiltersActive = sportFilter !== "all" || datePreset !== "all";
   const showNoMatches = activities.length > 0 || feedFiltersActive && hasUnfilteredActivity !== false;
+  // 빈 전체 피드에서는 추가 조회 없이 기존 기록을 가져오는 경로도 제공한다.
+  const showImportActions = !showNoMatches || (effectiveFeedScope === "all" && hasUnfilteredActivity === null);
   const filteredActivities = sourceActivities.filter(matchesFeed);
   const firstSearchPage = activitySearch?.firstPage;
   const firstSearchCount = firstSearchPage && searchActive
@@ -528,7 +532,7 @@ export default function MobileFeedPage({
             // 「필터나 기간을 바꿔…」 → 종목·기간을 전체로, 「Strava를 연동하거나…」 → 연결 화면.
             : showNoMatches ? <Resolvable resolve={feedFiltersActive ? { to: feedHref({ sport: "all", date: "all" }) } : undefined}>{t("feed.noMatches.description")}</Resolvable>
             : <Resolvable resolve={signedIn ? { to: "/settings/connections" } : undefined}>{t("mobileFeed.emptyDesc")}</Resolvable>}</div>
-          {signedIn && !searchActive && !hasMore && activities.length === 0 && !showNoMatches && <div className="flex gap-3 mt-3"><a href={ORIDER_PLAY_STORE_URL}>Google Play</a><a href={ORIDER_APP_STORE_URL}>App Store</a><Link to="/athlete/me/activities?import=1">{t("todayStrip.importHistory")}</Link></div>}
+          {signedIn && !searchActive && !hasMore && activities.length === 0 && showImportActions && <div className="flex gap-3 mt-3"><a href={ORIDER_PLAY_STORE_URL}>Google Play</a><a href={ORIDER_APP_STORE_URL}>App Store</a><Link to="/athlete/me/activities?import=1">{t("todayStrip.importHistory")}</Link></div>}
 
         </div>
       )}

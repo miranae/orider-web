@@ -1,3 +1,5 @@
+import { createElement, type ReactNode } from "react";
+import { ActivityListMemoryContext, createActivityListMemory } from "../contexts/ActivityListMemory";
 import {act,renderHook,waitFor} from '@testing-library/react';
 import {beforeEach,expect,it,vi} from 'vitest';
 import {useActivities,useActivitySearch} from './useActivities';
@@ -9,7 +11,7 @@ vi.mock('../services/activityDiscovery',()=>({loadActivityDiscovery:state.read})
 vi.mock('./useActivitySafety',()=>({useActivitySafety:()=>({allows:()=>true,loading:false,error:false,retry:vi.fn()})}));
 vi.mock('../config/activitySubscriptions',()=>({ACTIVITY_SUBSCRIPTIONS_ENABLED:true}));
 const row=(id:string)=>createMockActivity({id,userId:'viewer'});
-const page=(ids:string[]=[],cursor:string|null=null)=>({items:ids.map(row),nextCursor:cursor,exhausted:cursor===null});
+const page=(ids:string[]=[],cursor:string|null=null)=>({items:ids.map(row),nextCursor:cursor,exhausted:cursor===null,expiresAt:Date.now()+600_000});
 beforeEach(()=>{state.user={uid:'viewer',isAnonymous:false};state.read.mockReset().mockResolvedValue(page());});
 it.each(['all','friends','self','following'] as const)('asks the server for %s admission without transmitting client relationship IDs',async scope=>{
  const {result}=renderHook(()=>useActivities(scope,['friend'],{subscriptionIds:['following']}));
@@ -38,10 +40,79 @@ it('retains observations on a temporary continuation failure and permits retry',
  state.read.mockResolvedValueOnce(page(['a'],'ad1.one')).mockResolvedValueOnce(page(['b'],'ad1.two')).mockRejectedValueOnce(Error('offline')).mockResolvedValueOnce(page(['c']));
  const {result}=renderHook(()=>useActivities());await waitFor(()=>expect(result.current.activities).toHaveLength(2));await act(async()=>result.current.loadMore());expect(result.current.activities).toHaveLength(2);await act(async()=>result.current.loadMore());expect(result.current.activities).toHaveLength(3);
 });
-it('replays visited depth through new authorized pages after return',async()=>{
- const ids=Array.from({length:20},(_,i)=>String(i));state.read.mockImplementation(async(_s,req)=>{const offset=req.cursor?Number(req.cursor.split('.').pop()):0;const end=offset+req.limit;return page(ids.slice(offset,end),end<ids.length?'ad1.'+end:null);});
- const first=renderHook(()=>useActivities('all',[],{navigationKey:'restore'}));await waitFor(()=>expect(first.result.current.activities).toHaveLength(10));await act(async()=>first.result.current.loadMore());expect(first.result.current.activities).toHaveLength(20);first.unmount();
- const second=renderHook(()=>useActivities('all',[],{navigationKey:'restore'}));await waitFor(()=>expect(second.result.current.activities).toHaveLength(20));expect(state.read).toHaveBeenCalledTimes(6);
+function withMemory(memory = createActivityListMemory()) {
+  return ({ children }: { children?: ReactNode }) =>
+    createElement(ActivityListMemoryContext.Provider, { value: memory }, children);
+}
+
+it("restores the home list without re-reading and continues with the original period and cursor", async () => {
+  state.read.mockResolvedValueOnce(page(["first"], "ad1.next"))
+    .mockResolvedValueOnce(page(["second"], "ad1.last"))
+    .mockResolvedValueOnce(page(["third"]));
+  const options = { wrapper: withMemory() };
+  const useHomeFeed = () => useActivities("all", [], { navigationKey: "home", feedFilters: { datePreset: "30d" } });
+  const first = renderHook(useHomeFeed, options);
+  await waitFor(() => expect(first.result.current.activities.map(item => item.id)).toEqual(["first"]));
+  expect(state.read).toHaveBeenCalledOnce();
+  expect(state.read.mock.calls[0]![1]).toMatchObject({ limit: 10 });
+  await act(async () => first.result.current.loadMore());
+  first.unmount();
+
+  const second = renderHook(useHomeFeed, options);
+  expect(second.result.current.activities.map(item => item.id)).toEqual(["first", "second"]);
+  expect(state.read).toHaveBeenCalledTimes(2);
+  await act(async () => second.result.current.loadMore());
+  expect(state.read.mock.calls[2]![1]).toMatchObject({
+    cursor: "ad1.last", fromInclusive: state.read.mock.calls[0]![1].fromInclusive,
+  });
+  expect(second.result.current.activities.map(item => item.id)).toEqual(["first", "second", "third"]);
+});
+
+it("starts with one page after the viewer session changes or an approval expires", async () => {
+  const memory = createActivityListMemory();
+  const options = { wrapper: withMemory(memory) };
+  const useHomeFeed = () => useActivities("all", [], { navigationKey: "home" });
+  state.read.mockImplementation(async () => page(["fresh"], "ad1.next"));
+  const initial = renderHook(useHomeFeed, options);
+  await waitFor(() => expect(initial.result.current.loading).toBe(false));
+  initial.unmount();
+
+  const fresh = renderHook(useHomeFeed, { wrapper: withMemory() });
+  await waitFor(() => expect(fresh.result.current.activities.map(item => item.id)).toEqual(["fresh"]));
+  expect(state.read).toHaveBeenCalledTimes(2);
+  fresh.unmount();
+
+  const approvalExpired = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 600_001);
+  try {
+    const revisited = renderHook(useHomeFeed, options);
+    await waitFor(() => expect(revisited.result.current.loading).toBe(false));
+    expect(state.read).toHaveBeenCalledTimes(3);
+  } finally {
+    approvalExpired.mockRestore();
+  }
+});
+
+it("does not probe or continue automatically after an empty home feed page", async () => {
+  state.read.mockResolvedValue(page([], "ad1.next"));
+  const { result } = renderHook(() => useActivities("all", [], { navigationKey: "home", feedFilters: { sport: "bike" } }));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current.hasMore).toBe(true);
+  expect(state.read).toHaveBeenCalledOnce();
+});
+
+it("discards a retained home list after a detail change invalidates it", async () => {
+  state.read.mockResolvedValueOnce(page(["changed", "later"])).mockResolvedValueOnce(page(["later"]));
+  const memory = createActivityListMemory();
+  const options = { wrapper: withMemory(memory) };
+  const useHomeFeed = () => useActivities("all", [], { navigationKey: "home" });
+  const first = renderHook(useHomeFeed, options);
+  await waitFor(() => expect(first.result.current.activities).toHaveLength(2));
+  first.unmount();
+  memory.invalidate("changed");
+  const second = renderHook(useHomeFeed, options);
+  expect(second.result.current.activities).toEqual([]);
+  await waitFor(() => expect(second.result.current.activities.map(item => item.id)).toEqual(["later"]));
+  expect(state.read).toHaveBeenCalledTimes(2);
 });
 it('does not read inactive search, forwards token/date and supports empty next pages',async()=>{
  state.read.mockResolvedValueOnce(page([],'ad1.search')).mockResolvedValueOnce(page(['match']));const {result}=renderHook(()=>useActivitySearch(new Set()));expect(state.read).not.toHaveBeenCalled();
@@ -62,8 +133,32 @@ it('keeps a successful empty feed distinct from a failed initial request and man
 it('settles a hanging initial request after a single bounded timeout retry',async()=>{
  vi.useFakeTimers();try{state.read.mockImplementation(()=>new Promise(()=>{}));const {result,unmount}=renderHook(()=>useActivities());await act(async()=>{await vi.advanceTimersByTimeAsync(25000);});expect(result.current.loading).toBe(false);expect(result.current.error).toBe(true);expect(state.read).toHaveBeenCalledTimes(2);unmount();}finally{vi.useRealTimers();}
 });
-it('restores search depth with fresh pages and no stored payloads',async()=>{
- const ids=Array.from({length:25},(_,i)=>String(i));state.read.mockImplementation(async(_s,req)=>{const offset=req.cursor?20:0;return page(ids.slice(offset,offset+20),offset===0?'ad1.more':null);});const first=renderHook(()=>useActivitySearch(new Set(),undefined,'restore-search'));act(()=>first.result.current.search('ride'));await waitFor(()=>expect(first.result.current.results).toHaveLength(20));act(()=>first.result.current.loadMore());await waitFor(()=>expect(first.result.current.results).toHaveLength(25));first.unmount();const second=renderHook(()=>useActivitySearch(new Set(),undefined,'restore-search'));act(()=>second.result.current.search('ride'));await waitFor(()=>expect(second.result.current.results).toHaveLength(25));expect(state.read).toHaveBeenCalledTimes(4);
+it("restores search results and its original first page without new reads", async () => {
+  const ids = Array.from({ length: 25 }, (_, i) => String(i));
+  state.read.mockResolvedValueOnce(page(ids.slice(0, 20), "ad1.more"))
+    .mockResolvedValueOnce(page(ids.slice(20), "ad1.denied"))
+    .mockRejectedValueOnce({ code: "functions/permission-denied" })
+    .mockResolvedValueOnce(page(["new-first-page"]));
+  const options = { wrapper: withMemory() };
+  const useHomeSearch = () => useActivitySearch(new Set(), undefined, "home", { keyword: "ride", datePreset: "all" });
+  const first = renderHook(useHomeSearch, options);
+  await waitFor(() => expect(first.result.current.results).toHaveLength(20));
+  act(() => first.result.current.loadMore());
+  await waitFor(() => expect(first.result.current.results).toHaveLength(25));
+  first.unmount();
+
+  const second = renderHook(useHomeSearch, options);
+  expect(second.result.current.results.map(item => item.id)).toEqual(ids);
+  expect(second.result.current.firstPage?.results).toHaveLength(20);
+  expect(state.read).toHaveBeenCalledTimes(2);
+  act(() => second.result.current.loadMore());
+  await waitFor(() => expect(second.result.current.error).toBe(true));
+  expect(second.result.current.results).toEqual([]);
+  second.unmount();
+
+  const third = renderHook(useHomeSearch, options);
+  await waitFor(() => expect(third.result.current.results.map(item => item.id)).toEqual(["new-first-page"]));
+  expect(state.read).toHaveBeenCalledTimes(4);
 });
 it('sends sport and period filters to the server query and restarts the feed when they change',async()=>{
  const {result,rerender}=renderHook(({sport})=>useActivities('all',[],{feedFilters:{sport,datePreset:'30d'}}),{initialProps:{sport:'run' as 'run'|'bike'|'all'}});
