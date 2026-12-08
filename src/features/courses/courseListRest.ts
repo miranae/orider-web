@@ -1,6 +1,7 @@
 import { Bytes, GeoPoint, Timestamp, type Firestore } from "firebase/firestore";
 import type { Auth } from "firebase/auth";
 import { logClientError } from "../../services/errorLogger";
+import { COURSE_SEARCH_METADATA_FIELDS } from "./courseCatalog";
 
 /**
  * 코스 목록 전용 경량 조회(#3235).
@@ -19,13 +20,7 @@ export const COURSE_LIST_FIELDS = [
   "distance",
   "elevationGain",
   "climbs",
-  "regions",
-  "tags",
-  "autoTags",
-  "segmentNames",
-  "distanceBand",
-  "elevationBand",
-  "difficultyBand",
+  ...COURSE_SEARCH_METADATA_FIELDS,
   "bikeLaneRatioStatus",
   "likeCount",
   "createdAt",
@@ -111,8 +106,8 @@ export interface CourseListQuery {
   direction: CourseListDirection;
   limit: number;
   creatorId?: string;
-  /** 이름 접두 검색. 있으면 `name >= text && name <= text + `. */
-  namePrefix?: string;
+  /** 서버 generateKeywords 규칙으로 자른 첫 낱말. */
+  keyword?: string;
   cursor?: CourseListCursor | null;
   /** 받을 필드. 없으면 코스 목록 화면 필드(COURSE_LIST_FIELDS). 트랙 원본은 넣지 않는다. */
   fields?: readonly string[];
@@ -133,10 +128,7 @@ export function buildCourseListQueryBody(query: CourseListQuery): { structuredQu
   const filters: RestFilter[] = [];
   if (query.creatorId) filters.push(fieldFilter("creatorId", "EQUAL", { stringValue: query.creatorId }));
   for (const [fieldPath, value] of query.equals ?? []) filters.push(fieldFilter(fieldPath, "EQUAL", value));
-  if (query.namePrefix) {
-    filters.push(fieldFilter("name", "GREATER_THAN_OR_EQUAL", { stringValue: query.namePrefix }));
-    filters.push(fieldFilter("name", "LESS_THAN_OR_EQUAL", { stringValue: `${query.namePrefix}` }));
-  }
+  if (query.keyword) filters.push(fieldFilter("keywords", "ARRAY_CONTAINS", { stringValue: query.keyword }));
   const structuredQuery: Record<string, unknown> = {
     select: { fields: (query.fields ?? COURSE_LIST_FIELDS).map((fieldPath) => ({ fieldPath })) },
     from: [{ collectionId: "courses" }],

@@ -28,25 +28,30 @@ export function distanceKm(lat1: number, lon1: number, lat2: number, lon2: numbe
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+export function tokenizeCourseSearch(text: string): string[] {
+  return text.toLowerCase().split(/[^\p{L}\p{N}]+/gu).filter(Boolean);
+}
+
+export const COURSE_SEARCH_METADATA_FIELDS = [
+  "regions", "tags", "autoTags", "segmentNames", "distanceBand", "elevationBand", "difficultyBand",
+] as const;
+
+export function matchesCourseSearch(course: CourseData, tokens: readonly string[]): boolean {
+  if (tokens.length === 0) return true;
+  const text = [
+    course.name,
+    ...COURSE_SEARCH_METADATA_FIELDS.flatMap((field) => course[field]),
+    ...uniqueCourseTags(course).map(courseTagLabel),
+  ].filter(Boolean).join(" ").toLowerCase();
+  return tokens.every((token) => text.includes(token));
+}
+
 export function filterAndSortCourses(courses: CourseData[], filters: CourseCatalogFilters): CourseData[] {
   let filtered = courses;
-  const queryTokens = filters.searchQuery.toLowerCase().split(/[^\p{L}\p{N}]+/gu).filter(Boolean);
+  const queryTokens = tokenizeCourseSearch(filters.searchQuery);
 
   if (queryTokens.length > 0) {
-    filtered = filtered.filter((course) => {
-      const text = [
-        course.name,
-        ...course.regions,
-        ...course.tags,
-        ...course.autoTags,
-        ...uniqueCourseTags(course).map(courseTagLabel),
-        ...course.segmentNames,
-        course.distanceBand,
-        course.elevationBand,
-        course.difficultyBand,
-      ].filter(Boolean).join(" ").toLowerCase();
-      return queryTokens.every((token) => text.includes(token));
-    });
+    filtered = filtered.filter((course) => matchesCourseSearch(course, queryTokens));
   }
 
   if (filters.surfaceFilter) {
