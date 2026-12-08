@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
 import ExploreAthletesPage from "./ExploreAthletesPage";
+import { track, trackEmbedded } from "../services/analytics";
 import { searchUsers, type SearchUserItem } from "../services/userSearch";
 import { sendFriendRequest } from "../hooks/useFriends";
 import { FirebaseServicesProvider, type FirebaseServices } from "../contexts/FirebaseServicesContext";
@@ -20,6 +21,7 @@ vi.mock("../services/userSearch", async importOriginal => ({ ...await importOrig
 vi.mock("../hooks/useFriends", () => ({ useFriends: () => friendsState, sendFriendRequest: vi.fn() }));
 vi.mock("../contexts/DialogContext", () => ({ useDialog: () => ({ confirm: async () => true, alert: async () => undefined, prompt: async () => null }) }));
 
+vi.mock("../services/analytics", () => ({ track: vi.fn(), trackEmbedded: vi.fn().mockResolvedValue(undefined) }));
 const search = vi.mocked(searchUsers);
 const send = vi.mocked(sendFriendRequest);
 
@@ -34,6 +36,8 @@ const row = (nickname: string) => screen.getByRole("link", { name: nickname }).c
 beforeEach(() => {
   flags.subscriptions = true;
   search.mockReset();
+  vi.mocked(track).mockClear();
+  vi.mocked(trackEmbedded).mockClear();
   send.mockReset().mockResolvedValue(undefined);
   friendsState.friends = []; friendsState.requests = []; friendsState.sentRequests = [];
   friendsState.acceptRequest = vi.fn().mockResolvedValue(undefined);
@@ -198,6 +202,9 @@ it("appends the next page with the server cursor", async () => {
   expect(search).toHaveBeenLastCalledWith("rider", "c1", expect.anything());
   expect(screen.getByRole("link", { name: "rider-a" })).toBeInTheDocument();
   expect(screen.queryByTestId("E5-2-4")).not.toBeInTheDocument();
+  expect(vi.mocked(track).mock.calls.filter(([name]) => name === "search_results")).toEqual([
+    ["search_results", { category: "user", source: "page", count: 1, zero: false, has_more: true, q_len: 5, page_location: location.origin }],
+  ]);
 });
 
 it.each([
@@ -211,6 +218,18 @@ it.each([
   expect(await screen.findByTestId("E5.error")).toHaveTextContent(message);
 });
 
+it("measures a retried first page only after it renders successfully", async () => {
+  search.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ items: [person("a")], nextCursor: null });
+  renderPage("/ko/explore/athletes?q=rider");
+  const error = await screen.findByTestId("E5.error");
+  expect(track).not.toHaveBeenCalledWith("search_results", expect.anything());
+  await userEvent.click(within(error).getByRole("button", { name: "다시 시도" }));
+  expect(await screen.findByRole("link", { name: "rider-a" })).toBeVisible();
+  expect(vi.mocked(track).mock.calls.filter(([name]) => name === "search_results")).toEqual([
+    ["search_results", { category: "user", source: "page", count: 1, zero: false, has_more: false, q_len: 5, page_location: location.origin }],
+  ]);
+});
+
 it("toasts a rate-limit failure while loading more and keeps existing rows", async () => {
   search.mockResolvedValueOnce({ items: [person("a")], nextCursor: "c1" })
     .mockRejectedValueOnce(Object.assign(new Error("limit"), { code: "functions/resource-exhausted" }));
@@ -222,11 +241,16 @@ it("toasts a rate-limit failure while loading more and keeps existing rows", asy
 });
 
 it("searches through the injected embedded Firebase session for every page (#1485)", async () => {
-  const services = { auth: { currentUser: { uid: "embedded" } }, functions: {}, firestore: {}, ensureAppCheckReady: vi.fn() } as unknown as FirebaseServices;
+  const app = { name: "embedded" };
+  const services = { scope: "embedded", auth: { currentUser: { uid: "embedded" } }, functions: { app }, firestore: {}, ensureAppCheckReady: vi.fn() } as unknown as FirebaseServices;
   search.mockResolvedValueOnce({ items: [person("a")], nextCursor: "c1" }).mockResolvedValueOnce({ items: [person("b")], nextCursor: null });
   renderWithProviders(<FirebaseServicesProvider services={services}><ExploreAthletesPage /></FirebaseServicesProvider>, { route: "/ko/explore/athletes?q=rider", authenticated: true });
   await waitFor(() => expect(search).toHaveBeenCalledWith("rider", null, services));
   await userEvent.click(await screen.findByTestId("E5-2-4"));
   expect(await screen.findByRole("link", { name: "rider-b" })).toBeInTheDocument();
   expect(search).toHaveBeenLastCalledWith("rider", "c1", services);
+  expect(trackEmbedded).toHaveBeenCalledExactlyOnceWith(app, "search_results", {
+    category: "user", source: "embed", count: 1, zero: false, has_more: true, q_len: 5, page_location: location.origin,
+  });
+  expect(track).not.toHaveBeenCalledWith("search_results", expect.anything());
 });

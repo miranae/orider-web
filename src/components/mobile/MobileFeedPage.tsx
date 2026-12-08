@@ -35,6 +35,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { isTrivialActivity } from "../../utils/activityFilter";
 import { resolveDuration, resolveAvgSpeedKph, durationLabelBasis } from "../../utils/activityTime";
 import { isImplausibleAvgSpeed, isImplausibleActivity } from "../../utils/activitySanity";
+import { useSearchResultsAnalytics } from "../../hooks/useSearchResultsAnalytics";
 import type { ActivityFeedScope, useActivitySearch } from "../../hooks/useActivities";
 import ActivityRouteThumbnail from "../activity/ActivityRouteThumbnail";
 import type { DashboardDatePreset, DashboardSportFilter } from "../../hooks/useDashboardPreferences";
@@ -429,16 +430,17 @@ export default function MobileFeedPage({
   const signedIn = !!user && !user.isAnonymous;
   const effectiveFeedScope = signedIn ? feedScope : "all";
   // 측정 오류 trivial 활동(거리<100m 또는 시간<60s) 항상 숨김.
-  const sourceActivities = searchActive ? (() => {
-    const keyword = activitySearch!.searchedKeyword.toLowerCase();
-    const merged = new Map(activitySearch!.allResults.map((activity) => [activity.id, activity]));
+  const mergeSearchActivities = (results: Activity[], query: string) => {
+    const keyword = query.toLowerCase();
+    const merged = new Map(results.map((activity) => [activity.id, activity]));
     for (const activity of activities) {
       if (`${activity.description ?? ""} ${activity.nickname ?? ""} ${activity.type ?? ""}`.toLowerCase().includes(keyword)) {
         merged.set(activity.id, activity);
       }
     }
     return [...merged.values()].sort(compareActivityFeedOrder);
-  })() : activities;
+  };
+  const sourceActivities = searchActive ? mergeSearchActivities(activitySearch!.allResults, activitySearch!.searchedKeyword) : activities;
   const cutoff = datePreset === "all"
     ? 0
     : datePreset === "year"
@@ -456,6 +458,15 @@ export default function MobileFeedPage({
   const feedFiltersActive = sportFilter !== "all" || datePreset !== "all";
   const showNoMatches = activities.length > 0 || feedFiltersActive && hasUnfilteredActivity !== false;
   const filteredActivities = sourceActivities.filter(matchesFeed);
+  const firstSearchPage = activitySearch?.firstPage;
+  const firstSearchCount = firstSearchPage && searchActive
+    ? mergeSearchActivities(firstSearchPage.results, activitySearch!.searchedKeyword).filter(matchesFeed).length : 0;
+  useSearchResultsAnalytics({
+    category: "activity", query: activitySearch?.searchedKeyword ?? "",
+    ready: searchActive && Boolean(firstSearchPage) && !authLoading && !activitySearch?.loading && !activitySearch?.error,
+    count: Math.min(firstSearchCount, MOBILE_FEED_RENDER_INITIAL),
+    hasMore: Boolean(firstSearchPage?.hasMore) || firstSearchCount > MOBILE_FEED_RENDER_INITIAL,
+  });
   const moreCandidates = !searchActive && effectiveFeedScope === "following" && hasMore;
   const renderedActivities = filteredActivities.slice(0, renderLimit);
   const cardsLoading = searchActive ? activitySearch!.loading : loading;

@@ -323,6 +323,7 @@ describe("MobileFeedPage", () => {
       const activity = createMockActivity({ id: `ride-${index}`, description: `설레임 활동 ${index}`, startTime: 1_000_000 - index });
       return { id: activity.id, data: () => activity };
     });
+    vi.mocked(track).mockClear();
     const reads = vi.mocked(loadActivityDiscovery).mockClear();
     reads.mockResolvedValueOnce({ items: matches.slice(0, 20).map(d=>d.data()),nextCursor:"20",exhausted:false } as never)
       .mockResolvedValueOnce({ items: matches.slice(20, 40).map(d=>d.data()),nextCursor:"40",exhausted:false } as never);
@@ -344,6 +345,9 @@ describe("MobileFeedPage", () => {
     expect(await screen.findByText("설레임 활동 39")).toBeInTheDocument();
     expect(screen.queryByText("설레임 활동 40")).not.toBeInTheDocument();
     expect(reads).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(track).mock.calls.filter(([name]) => name === "search_results")).toEqual([
+      ["search_results", { category: "activity", source: "page", count: 20, zero: false, has_more: true, q_len: 3, page_location: location.origin }],
+    ]);
   });
   it("keeps a loaded friend's nonpublic matching activity in search results", async () => {
     const user = userEvent.setup();
@@ -387,6 +391,7 @@ describe("MobileFeedPage", () => {
   });
 
   it("loads the next server page when the selected sport hides the first 20 hits", async () => {
+    vi.mocked(track).mockClear();
     const user = userEvent.setup();
     const firstPage = Array.from({ length: 20 }, (_, index) => {
       const activity = createMockActivity({ id: `bike-${index}`, type: "ride", description: `설레임 사이클 ${index}`, startTime: 1_000_000 - index });
@@ -411,6 +416,9 @@ describe("MobileFeedPage", () => {
 
     expect(await screen.findByText("설레임 나중 러닝")).toBeInTheDocument();
     expect(vi.mocked(loadActivityDiscovery).mock.lastCall?.[1]).toEqual(expect.objectContaining({ cursor: "20" }));
+    expect(vi.mocked(track).mock.calls.filter(([name]) => name === "search_results")).toEqual([
+      ["search_results", { category: "activity", source: "page", count: 0, zero: false, has_more: true, q_len: 3, page_location: location.origin }],
+    ]);
   });
 
 

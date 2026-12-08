@@ -1,6 +1,7 @@
+import { useSearchResultsAnalytics } from "../hooks/useSearchResultsAnalytics";
 import { loadSegmentMetadataPage } from "../services/segmentMetadata";
 import { SEARCH_PAGE_SIZE, usePagedSearch } from "../hooks/usePagedSearch";
-import { useMemo, useState, useRef } from "react";
+import { useState, useRef } from "react";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { collection, getDocs, limit, query, where } from "firebase/firestore";
 import { useTranslation } from "react-i18next";
@@ -31,7 +32,13 @@ interface UserPrInfo {
   prRank?: number;
 }
 
-export default function LeaderboardPage({ search = "", discipline = "bike", category = "all" }: { search?: string; discipline?: string; category?: "all" | "climb" | "flat" }) {
+export default function LeaderboardPage({ search = "", discipline = "bike", category = "all", settledQuery, seenQueries }: {
+  search?: string;
+  discipline?: string;
+  category?: "all" | "climb" | "flat";
+  settledQuery?: string;
+  seenQueries?: Set<string>;
+}) {
   // 임베드(앱 탐색 탭)는 별도 Firebase app 을 쓴다 — 싱글턴 대신 주입된 인스턴스(#847).
   const { firestore } = useFirebaseServices();
   const { user } = useAuth();
@@ -70,19 +77,20 @@ export default function LeaderboardPage({ search = "", discipline = "bike", cate
   });
   const { items: segments, loading } = segmentPages;
 
-  const filtered = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return segments.filter((s) => {
-      if (category === "climb" && !s.climbCategory) return false;
-      if (category === "flat" && s.climbCategory) return false;
-      if (disciplineFilter !== "ALL" && s.discipline !== disciplineFilter) return false;
-      if (q) {
-        const text = `${s.name} ${s.region ?? ""}`.toLowerCase();
-        if (!text.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [segments, disciplineFilter, searchQuery, category]);
+  const q = searchQuery.trim().toLowerCase();
+  const matches = (s: SegmentInfo) => {
+    if (category === "climb" && !s.climbCategory) return false;
+    if (category === "flat" && s.climbCategory) return false;
+    if (disciplineFilter !== "ALL" && s.discipline !== disciplineFilter) return false;
+    return !q || `${s.name} ${s.region ?? ""}`.toLowerCase().includes(q);
+  };
+  const filtered = segments.filter(matches);
+  const firstPage = segmentPages.firstPage;
+  useSearchResultsAnalytics({
+    category: "segment", query: searchQuery, live: true, seenQueries,
+    ready: settledQuery === searchQuery && !!firstPage && !loading,
+    count: firstPage?.items.filter(matches).length ?? 0, hasMore: firstPage?.hasMore ?? false,
+  });
 
   return (
     /* 순위 목록은 한 행의 시선 이동 거리를 제한해 기존 정보 밀도를 보존한다. */

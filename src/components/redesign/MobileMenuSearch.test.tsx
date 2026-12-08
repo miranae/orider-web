@@ -14,7 +14,10 @@ import { AuthContextProvider, useAuth } from "../../contexts/AuthContext";
 import { readDashboardPreferences, updateDashboardPreferences, useDashboardPreferences } from "../../hooks/useDashboardPreferences";
 vi.mock("../../hooks/useGlobalSearch", () => ({ useGlobalSearch: () => ({ results: { activities: [], courses: [] } }) }));
 beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
-function Location() { const location = useLocation(); return <output>{location.pathname}{location.search}</output>; }
+function Location() {
+  const location = useLocation();
+  return <output data-menu-query={location.state?.menuSearchQuery ?? undefined}>{location.pathname}{location.search}</output>;
+}
 function MountedHomePreferences() {
   const { user, loading } = useAuth();
   const { preferences } = useDashboardPreferences(user?.uid ?? null, loading);
@@ -37,6 +40,7 @@ it.each([
   await userEvent.click(screen.getByRole("button", { name: "검색하기" }));
   expect(onNavigate).toHaveBeenCalledOnce();
   expect(screen.getByRole("status").textContent).toBe(path);
+  expect(screen.getByRole("status")).toHaveAttribute("data-menu-query", "test");
 });
 
 it.each([
