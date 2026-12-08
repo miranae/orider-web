@@ -671,6 +671,8 @@
   "participantTable.col.speed": "Speed",
   "participantTable.status.lostSignal": "No Signal",
   "filter.region": "Region",
+  "filter.searchPlaceholder": "Event name or region",
+  "button.search": "Search",
   "filter.statusLabel": "Event status",
   "filter.typeLabel": "Event type",
   "filter.dateLabel": "Date range",

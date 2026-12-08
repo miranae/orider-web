@@ -20,7 +20,8 @@ import { ErrorBoundary } from "../components/ErrorBoundary";
 import { decodeTrack, encodePolyline } from "../utils/polyline";
 import { getMapboxToken } from "../utils/mapbox";
 import { getStorage, ref, getDownloadURL } from "firebase/storage";
-import { Button, Card, Chip, DropdownSelect, Text, buttonClass } from "../theme/components";
+import { Button, Card, Chip, DropdownSelect, Input, Text, buttonClass } from "../theme/components";
+import { useSearchResultsAnalytics } from "../hooks/useSearchResultsAnalytics";
 import type { MapRef } from "react-map-gl/mapbox";
 import { MAP_STYLE, DEFAULT_VIEW } from "../utils/mapbox";
 import { buildMonthCells, firstPolylinePoint } from "../features/event/discovery/eventViews";
@@ -66,6 +67,13 @@ interface EventInfo {
   courseId?: string;
   /** info.courseGpx 인라인 GPX에서 파싱한 encoded polyline */
   inlinePolyline?: string;
+}
+
+const EMPTY_EVENTS: EventInfo[] = [];
+
+// S-3 generateKeywords indexes prefixes of lowercase Unicode letter/number tokens.
+function tokenizeEventSearch(text: string) {
+  return text.toLowerCase().split(/[^\p{L}\p{N}]+/gu).filter(Boolean);
 }
 
 const STATUS_TAB_KEYS: Array<{ k: "ALL" | EventStatus; labelKey: string }> = [
@@ -241,8 +249,14 @@ export function matchesDatePreset(startTime: number, preset: DatePreset, now = n
 export default function EventsPage() {
   const { t } = useTranslation("event");
   const embedded = useEmbeddedMode();
-  const { pathname } = useLocation();
+  const { pathname, state: locationState } = useLocation();
   const [params, setParams] = useSearchParams();
+  const query = params.get("q")?.trim() ?? "";
+  const searchWords = useMemo(() => tokenizeEventSearch(query), [query]);
+  const [search, setSearch] = useState({ query, draft: query, cursor: undefined as string | undefined });
+  if (search.query !== query) setSearch({ query, draft: query, cursor: undefined });
+  const pageCursor = search.query === query ? search.cursor : undefined;
+  const setPageCursor = (cursor: string | undefined) => setSearch(current => ({ ...current, cursor }));
   const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(max-width: 900px)").matches);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 900px)");
@@ -256,19 +270,19 @@ export default function EventsPage() {
   // 임베드(앱 탐색 탭)는 별도 Firebase app 을 쓴다 — 싱글턴 대신 주입된 인스턴스(#847).
   const services = useFirebaseServices();
   const { firestore } = services;
-  const [events, setEvents] = useState<EventInfo[]>([]);
+  const [loadedEvents, setEvents] = useState<EventInfo[]>(EMPTY_EVENTS);
   const [coursePolylines, setCoursePolylines] = useState<Record<string, string>>({});
   const [courseThumbs, setCourseThumbs] = useState<Record<string, string>>({});
   const viewer = services.auth.currentUser;
-  const [pageCursor, setPageCursor] = useState<string>();
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [pageError, setPageError] = useState<unknown>(null);
   const [pageAttempt, setPageAttempt] = useState(0);
-  const pageScope = useMemo(() => ({ services, viewer, pageCursor, pageAttempt }), [services, viewer, pageCursor, pageAttempt]);
+  const pageScope = useMemo(() => ({ services, viewer, pageCursor, pageAttempt, query }), [services, viewer, pageCursor, pageAttempt, query]);
   const pageScopeRef = useRef(pageScope);
   pageScopeRef.current = pageScope;
   const [resolvedPageScope, setResolvedPageScope] = useState<typeof pageScope | null>(null);
   const loading = resolvedPageScope !== pageScope;
+  const events = loading ? EMPTY_EVENTS : loadedEvents;
   const [participation, setParticipation] = useState<{ scope: typeof pageScope; key: string; ids: Set<string>; unknown: Set<string> } | null>(null);
   const statusFilter = STATUS_TAB_KEYS.find(({ k }) => k === params.get("status")?.toUpperCase())?.k ?? "ALL";
   const typeFilter = TYPE_FILTER_KEYS.find(({ k }) => k === params.get("type")?.toUpperCase())?.k ?? "ALL";
@@ -276,15 +290,17 @@ export default function EventsPage() {
   const regionFilter = requestedRegion.toLowerCase();
   const datePreset = DATE_PRESETS.find(preset => preset === params.get("date")?.toUpperCase()) ?? "ALL";
   const difficultyFilter = EVENT_DIFFICULTIES.find(difficulty => difficulty === params.get("difficulty")?.toUpperCase()) ?? "ALL";
-  const updateFilters = (changes: Partial<typeof DEFAULT_FILTERS>) => {
+  const updateFilters = (changes: Partial<typeof DEFAULT_FILTERS & { q: string }>) => {
     // 같은 화면의 메뉴 검색은 라우터가 다시 그리기 전에 브라우저 주소에 반영될 수 있다.
     const current = window.location.pathname === pathname ? new URLSearchParams(window.location.search) : params;
     const next = new URLSearchParams(current);
     for (const [key, value] of Object.entries(changes)) {
-      if (value === "ALL") next.delete(key);
+      if (!value || (key !== "q" && value === "ALL")) next.delete(key);
       else next.set(key, value);
     }
-    if (next.toString() !== current.toString()) setParams(next, { replace: embedded, preventScrollReset: true });
+    if (next.toString() !== current.toString()) setParams(next, {
+      replace: embedded, preventScrollReset: true, state: changes.q === undefined ? locationState : null,
+    });
   };
   const [view, setView] = useState<EventView>("LIST");
   const [calendarMonth, setCalendarMonth] = useState(() => new Date());
@@ -299,7 +315,7 @@ export default function EventsPage() {
   useEffect(() => {
     let cancelled = false;
     const current = () => !cancelled && pageScopeRef.current === pageScope && services.auth.currentUser === viewer;
-    setEvents([]);
+    setEvents(EMPTY_EVENTS);
     setParticipation(null);
     setCoursePolylines({});
     setCourseThumbs({});
@@ -307,7 +323,9 @@ export default function EventsPage() {
     setNextCursor(null);
     (async () => {
       try {
-        const snap = await getPublicEvents([...PUBLIC_EVENT_STATUSES], pageCursor, services);
+        const [keyword, ...remainingWords] = searchWords;
+        if (query && !keyword) return;
+        const snap = await getPublicEvents([...PUBLIC_EVENT_STATUSES], pageCursor, services, keyword);
         if (!current()) return;
         setNextCursor(snap.nextCursor);
         const list: EventInfo[] = [];
@@ -316,6 +334,10 @@ export default function EventsPage() {
           const info = d.info || {};
           // 공개 목록 방어선: 서버 쿼리와 같은 조건을 클라이언트에서도 한 번 더 확인한다.
           if (!isPublicEventInfo(info, true)) return;
+          if (remainingWords.length) {
+            const words = tokenizeEventSearch(`${info.name ?? ""} ${info.region ?? ""}`);
+            if (!remainingWords.every(word => words.some(candidate => candidate.startsWith(word)))) return;
+          }
           list.push({
             id: doc.id,
             name: info.name || t("noName"),
@@ -351,11 +373,12 @@ export default function EventsPage() {
         setResolvedPageScope(pageScope);
 
         // courseGpx가 URL인 이벤트 — 비동기 fetch 후 inlinePolyline 채워 setEvents 업데이트
+        const resultIds = new Set(list.map(event => event.id));
         const urlGpxEvents = snap.docs.filter((d) => {
           const info = d.data().info || {};
           const cg: string = typeof info.courseGpx === "string" ? info.courseGpx : "";
           const noCourseIds = !Array.isArray(info.courseIds) || info.courseIds.length === 0;
-          return noCourseIds && cg && /^https?:\/\//i.test(cg.trim());
+          return resultIds.has(d.id) && noCourseIds && cg && /^https?:\/\//i.test(cg.trim());
         });
         if (urlGpxEvents.length > 0) {
           (async () => {
@@ -419,7 +442,7 @@ export default function EventsPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [firestore, services, viewer, pageCursor, pageScope]);
+  }, [firestore, services, viewer, pageCursor, pageScope, query, searchWords]);
 
   const participationKey = JSON.stringify(events.map(event => event.id));
   useEffect(() => {
@@ -466,6 +489,10 @@ export default function EventsPage() {
         return a.startTime - b.startTime;
       });
   }, [datePreset, difficultyFilter, events, now, regionFilter, statusFilter, typeFilter]);
+  useSearchResultsAnalytics({
+    category: "event", query, ready: !loading && !pageError && !pageCursor,
+    count: filtered.length, hasMore: !!nextCursor,
+  });
 
   const regions = useMemo(
     () => Array.from(new Set(events.map((event) => event.region?.trim()).filter((region): region is string => !!region)))
@@ -515,7 +542,7 @@ export default function EventsPage() {
 
   const advancedFilters = (
     <>
-      <div data-testid="E3-1" className="event-type-filters" role="group" aria-label={t("filter.typeLabel")}>
+      <div className="event-type-filters" role="group" aria-label={t("filter.typeLabel")}>
         {TYPE_FILTERS.map((item) => {
           const active = typeFilter === item.k;
           return <Chip key={item.k} selectable selected={active} onClick={() => updateFilters({ type: item.k })}>
@@ -536,14 +563,6 @@ export default function EventsPage() {
   );
 
   useEmbeddedContent("events", { loading, error: pageError, inlineRefreshError: true });
-  if (loading) {
-    return (
-      <div className="py-4">
-        <LoadingSkeleton kind="list" count={6} />
-      </div>
-    );
-  }
-
   return (
     <div className="event-controls-surface explore-events-surface space-y-4" style={{ paddingBottom: 40 }}>
       {isMobile ? (
@@ -630,12 +649,29 @@ export default function EventsPage() {
       )}
 
       {/* 필터 행 */}
-      <div className="event-filter-toolbar">
+      <div data-testid="E3-1" className="event-filter-toolbar">
         {/* 상태 탭 — 코치·탐색 상단 탭과 같은 밑줄 탭(TabNav, 2026-11-04) */}
         <div className="event-status-filters">
           <TabNav aria-label={t("filter.statusLabel")} tabs={STATUS_TABS.map(tab => ({ id: tab.k, label: tab.label }))} activeTab={statusFilter}
             onChange={status => updateFilters({ status })} />
         </div>
+
+        <form data-testid="E3-1-3" role="search" className="event-search" onSubmit={event => {
+          event.preventDefault();
+          const draft = search.draft.trim();
+          setSearch({ query, draft, cursor: undefined });
+          updateFilters({ q: draft });
+        }}>
+          <Input type="search" aria-label={t("filter.searchPlaceholder")} placeholder={t("filter.searchPlaceholder")}
+            value={search.draft} onChange={event => {
+              const draft = event.currentTarget.value;
+              setSearch(current => ({ ...current, draft }));
+            }}
+            onKeyDown={event => {
+              if (event.key === "Enter" && event.nativeEvent.isComposing) event.preventDefault();
+            }} />
+          <Button type="submit" variant="secondary">{t("button.search")}</Button>
+        </form>
 
         <details className="event-advanced-filters">
           <summary>{t("filter.more")}{activeAdvancedCount > 0 && <span className="event-filter-count">{activeAdvancedCount}</span>}<ChevronDown className="event-filter-chevron" size={ICON_SIZE.md} aria-hidden="true" /></summary>
@@ -665,14 +701,21 @@ export default function EventsPage() {
         )}
       </div>
 
-      {(nextCursor || pageCursor) && !pageError && <div>
+      {!loading && (nextCursor || pageCursor) && !pageError && <div>
         <p role="status">{t("discovery.partial")}</p>
         {pageCursor && <Button size="sm" variant="secondary" onClick={() => setPageCursor(undefined)}>{t("discovery.first")}</Button>}
         {nextCursor && <Button size="sm" variant="secondary" onClick={() => setPageCursor(nextCursor)}>{t("message.next")}</Button>}
       </div>}
 
       {/* 리스트 — 2컬럼 그리드 */}
-      {pageError ? <ErrorState title={t("dashboard.errorLoadEvent")} onRetry={() => { setPageCursor(undefined); setPageAttempt(value => value + 1); }} /> : events.length === 0 ? (
+      {loading ? <LoadingSkeleton kind="list" count={6} />
+        : pageError ? <ErrorState title={t("dashboard.errorLoadEvent")} onRetry={() => { setPageCursor(undefined); setPageAttempt(value => value + 1); }} />
+        : query && filtered.length === 0 ? (
+        <div data-testid="E3-2.empty">
+          <EmptyState title={t("empty.noResults")}
+            actions={events.length ? [{ label: t("button.resetFilters"), variant: "primary", onClick: () => updateFilters(DEFAULT_FILTERS) }] : undefined} />
+        </div>
+      ) : events.length === 0 ? (
         <EmptyState
           icon={<CalendarDays size={ICON_SIZE.lg} style={{ marginInline: "auto" }} />}
           title={nextCursor || pageCursor ? t("discovery.emptyPage") : t("empty.noEvents")}
@@ -761,6 +804,7 @@ export default function EventsPage() {
         .event-mobile-heading p { margin: var(--space-1) 0 0; color: var(--ink-2); font-size: var(--fs-xs); }
         .event-mobile-heading a { flex-shrink: 0; }
         .event-filter-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); padding-top: var(--space-1); }
+        .event-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); flex: 1 1 16rem; min-width: 0; }
         .event-card__title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; line-height: 1.35; }
         .event-status-filters { min-width: 0; }
         .event-advanced-filters { position: relative; margin-left: auto; }
@@ -783,6 +827,7 @@ export default function EventsPage() {
           .event-summary > div { padding: var(--space-2) !important; gap: var(--space-1) !important; }
           .event-summary__sub { display: none; }
           .event-filter-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
+          .event-search { grid-column: 1 / -1; grid-row: 2; }
           .event-advanced-filters { margin-left: 0; }
           .event-advanced-filters[open] { grid-column: 1 / -1; }
           .event-advanced-filters__body select { width: 100%; }

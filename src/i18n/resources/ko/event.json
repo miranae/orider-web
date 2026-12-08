@@ -671,6 +671,8 @@
   "participantTable.col.speed": "속도",
   "participantTable.status.lostSignal": "신호X",
   "filter.region": "지역",
+  "filter.searchPlaceholder": "이벤트 이름 또는 지역",
+  "button.search": "검색",
   "filter.statusLabel": "진행 상태",
   "filter.typeLabel": "이벤트 유형",
   "filter.dateLabel": "날짜 범위",
