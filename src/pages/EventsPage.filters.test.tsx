@@ -88,9 +88,10 @@ it("restores URL search and sends only submitted first words while requiring all
   expect(input).toHaveValue("RiDe, SEO mat");
   await screen.findByTestId("E3-2.empty");
   expect(eventRequests()).toEqual([expect.objectContaining({ keyword: "ride", publicOnly: true })]);
-  expect(track).toHaveBeenCalledWith("search_results", {
+  // search_results is sent from a passive effect after the empty state commits, so wait for the call itself.
+  await waitFor(() => expect(track).toHaveBeenCalledWith("search_results", {
     category: "event", source: "page", count: 0, zero: true, has_more: false, q_len: 13, page_location: location.origin,
-  });
+  }));
 
   fireEvent.click(screen.getByText(labels["filter.more"], { exact: false }));
   fireEvent.click(screen.getByRole("combobox", { name: labels["filter.region"] }));
