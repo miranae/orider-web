@@ -27,6 +27,7 @@ import { getFirebaseApp } from "./firebase";
 import { isEmulatorRuntime } from "./runtimeConfig";
 
 let analytics: Analytics | null = null;
+const privateUrlParams = new Set(["q", "code", "state", "token", "access_token", "id_token", "refresh_token", "handoff", "impersonatetoken"]);
 
 function originContext() {
   const origin = window.location.origin;
@@ -37,7 +38,9 @@ function analyticsUrl(value: unknown, fallback: string): string {
   if (typeof value !== "string" || !value) return fallback;
   try {
     const url = new URL(value, window.location.origin);
-    return url.searchParams.has("q") ? url.origin : value;
+    // Analytics can flush after a callback has already removed its credentials from the browser URL.
+    const keys = [...url.searchParams.keys(), ...new URLSearchParams(url.hash.slice(1)).keys()];
+    return keys.some(key => privateUrlParams.has(key.toLowerCase())) ? url.origin : value;
   } catch {
     return fallback;
   }

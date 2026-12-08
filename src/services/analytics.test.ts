@@ -46,6 +46,20 @@ it("sanitizes all queued and immediate events and initializes automatic events w
   });
 });
 
+it("removes callback credentials before the queue can outlive the callback URL", async () => {
+  const origin = location.origin;
+  history.replaceState(null, "", "/ko/strava/callback?%63ode=fixture-code&state=fixture-state");
+  const { track, initAnalytics } = await import("./analytics");
+  track("page_view", { page_path: "/ko/strava/callback" });
+  history.replaceState(null, "", "/ko/settings");
+  track("route_event", { page_referrer: origin + "/ko/connect#access_token=fixture-token" });
+  initAnalytics();
+  expect(vi.mocked(logEvent).mock.calls.map(([, name, params]) => [name, params])).toEqual([
+    ["page_view", { page_path: "/ko/strava/callback", page_location: origin, page_referrer: origin }],
+    ["route_event", { page_location: origin + "/ko/settings", page_referrer: origin }],
+  ]);
+});
+
 it("captures the safe embedded address before asynchronous initialization", async () => {
   history.replaceState(null, "", "/ko/embed/explore?q=private-nickname");
   const { trackEmbedded } = await import("./analytics");
