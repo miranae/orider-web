@@ -11,6 +11,7 @@
   "tab.requests": "요청 ({{count}})",
   "tab.requestsAria": "받은 친구 요청 {{count}}건",
   "tabsLabel": "친구 탭",
+  "searchNickname": "닉네임으로 검색",
   "empty.friends": "아직 친구가 없습니다. 친구코드로 추가해보세요!",
   "empty.requests": "받은 친구 요청이 없습니다.",
   "remove": "삭제",

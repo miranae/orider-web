@@ -11,6 +11,7 @@
   "tab.requests": "Solicitudes ({{count}})",
   "tab.requestsAria": "{{count}} solicitudes de amistad recibidas",
   "tabsLabel": "Pestañas de amigos",
+  "searchNickname": "Buscar por apodo",
   "empty.friends": "Aún no tienes amigos. ¡Añade a alguien con su código de amigo!",
   "empty.requests": "No tienes solicitudes de amistad recibidas.",
   "remove": "Eliminar",
