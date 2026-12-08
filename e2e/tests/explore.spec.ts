@@ -1,7 +1,6 @@
 import { test, expect } from '../fixtures/test-fixtures';
 
-// 현재 탐색은 Firestore 목록이 아닌 배포된 타일 JSON 계약을 사용합니다.
-// 지도/스토리지의 외부 네트워크 없이 실제 목록·검색·필터 UI를 검증합니다.
+// 지도 타일과 공개 메타데이터 검색을 각각 응답해 목록·검색·필터 UI를 검증합니다.
 const segments = [
   { id: 'seg-climb-001', name: '북한산 우이령길', distance: 4200, climbCategory: 3 },
   { id: 'seg-climb-002', name: '남산 순환도로', distance: 3600, climbCategory: 2 },
@@ -13,21 +12,45 @@ test.describe('Explore / Segments', () => {
   test.beforeEach(async ({ page }) => {
     await page.route('**/segments/tiles/overview.json*', route => route.fulfill({ json: { v: 2, ts: Date.now(), count: segments.length, segments } }));
     await page.route('**/segments/tiles/regions/*.json', route => route.fulfill({ json: { v: 2, ts: Date.now(), polylines: {} } }));
+    await page.route('**/getPublicSegmentMetadata', route => {
+      const { mode, keyword } = route.request().postDataJSON().data;
+      expect(mode).toBe('search');
+      return route.fulfill({ json: { result: { items: segments.filter(item => item.name.includes(keyword)), cursor: null, hasMore: false } } });
+    });
   });
 
   test('shows the canonical segment page', async ({ seededPage: page }) => {
     await page.goto('/ko/explore/segments', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('link', { name: '세그먼트', exact: true })).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByRole('textbox', { name: '세그먼트 이름 또는 지역' })).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: '세그먼트 이름 또는 지역' })).toBeVisible();
   });
 
-  test('searches the tile-backed segment list', async ({ seededPage: page }) => {
+  test('continues an empty public search page only after load more', async ({ seededPage: page }) => {
+    const requests: unknown[] = [];
+    await page.route('**/getPublicSegmentMetadata', route => {
+      const { data } = route.request().postDataJSON();
+      requests.push(data);
+      const result = data.cursor
+        ? { items: [segments[0]], cursor: null, hasMore: false }
+        : { items: [], cursor: 'next', hasMore: true };
+      return route.fulfill({ json: { result } });
+    });
     await page.goto('/ko/explore/segments');
-    const input = page.getByRole('textbox', { name: '세그먼트 이름 또는 지역' });
-    await input.fill('북한산');
+    const input = page.getByRole('searchbox', { name: '세그먼트 이름 또는 지역' });
+    const list = page.getByTestId('E2-2');
+    await input.fill('북한산 우이령길');
+    expect(requests).toEqual([]);
     await input.press('Enter');
-    await expect(page.getByText('북한산 우이령길', { exact: true }).first()).toBeVisible();
-    await expect(page.getByText('한강 잠실-여의도', { exact: true })).toHaveCount(0);
+    const more = list.getByRole('button', { name: '더보기', exact: true });
+    await expect(more).toBeVisible();
+    expect(requests).toEqual([{ mode: 'search', keyword: '북한산' }]);
+    await more.click();
+    await expect(list.getByRole('link', { name: '북한산 우이령길', exact: true })).toBeVisible();
+    await expect(list.getByText('한강 잠실-여의도', { exact: true })).toHaveCount(0);
+    expect(requests).toEqual([
+      { mode: 'search', keyword: '북한산' },
+      { mode: 'search', keyword: '북한산', cursor: 'next' },
+    ]);
   });
 
   test('category filtering excludes non-matching segments', async ({ seededPage: page }) => {
@@ -35,7 +58,7 @@ test.describe('Explore / Segments', () => {
     await page.getByRole('button', { name: '평지', exact: true }).click();
     await expect(page.getByRole('button', { name: '평지', exact: true })).toHaveAttribute('aria-pressed', 'true');
     // 검색 모드는 지도 범위와 독립적으로 필터된 전체 목록을 표시합니다.
-    await page.getByRole('textbox', { name: '세그먼트 이름 또는 지역' }).fill('한강');
+    await page.getByRole('searchbox', { name: '세그먼트 이름 또는 지역' }).fill('한강');
     await page.getByRole('button', { name: '세그먼트 검색', exact: true }).click();
     await expect(page.getByText('한강 잠실-여의도', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('북한산 우이령길', { exact: true })).toHaveCount(0);

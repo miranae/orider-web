@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { setCallableImplementation, setCallableResult } from "../__tests__/mocks/firebase";
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
 import { useNavigate } from "react-router-dom";
 import ExplorePage from "./ExplorePage";
@@ -46,6 +47,11 @@ it("explains the existing private-grid totals with a bounded recorded-period bas
 });
 
 it("applies another menu query while the segment page stays mounted",async()=>{
+ const search = vi.fn((request: unknown) => ({ data: {
+   items: (request as { keyword: string }).keyword === "global" ? [{ id: "world", name: "Global climb" }] : [],
+   cursor: null, hasMore: false,
+ } }));
+ setCallableImplementation("getPublicSegmentMetadata", search);
  function ExternalSearch(){const navigate=useNavigate();return <button onClick={()=>navigate("/explore/segments?q=Global")}>External search</button>;}
  renderWithProviders(<><ExternalSearch/><ExplorePage/></>,{route:"/explore/segments?q=missing"});
  await waitFor(()=>expect(screen.getByRole("searchbox",{name:"세그먼트 이름 또는 지역"})).toHaveValue("missing"));
@@ -54,16 +60,18 @@ it("applies another menu query while the segment page stays mounted",async()=>{
  expect(await screen.findByText("Global climb")).toBeInTheDocument();
  await new Promise(resolve=>setTimeout(resolve,500));
  expect(screen.getByRole("searchbox",{name:"세그먼트 이름 또는 지역"})).toHaveValue("Global");
+ expect(search.mock.calls).toEqual([[{ mode: "search", keyword: "missing" }], [{ mode: "search", keyword: "global" }]]);
 });
 
 it("retains a newer search draft when an older query is saved to the URL",async()=>{
+ setCallableResult("getPublicSegmentMetadata", { data: { items: [], cursor: null, hasMore: false } });
  renderWithProviders(<ExplorePage/>,{route:"/explore/segments"});
  await screen.findByText("Global climb");
  vi.useFakeTimers();
  try {
   const input=screen.getByRole("searchbox",{name:"세그먼트 이름 또는 지역"});
   fireEvent.change(input,{target:{value:"G"}});
-  await act(async()=>{await vi.advanceTimersByTimeAsync(250);});
+  fireEvent.keyDown(input,{key:"Enter"});
   await act(async()=>{await vi.advanceTimersByTimeAsync(250);});
   fireEvent.change(input,{target:{value:"Global"}});
   await act(async()=>{await vi.advanceTimersByTimeAsync(150);});
