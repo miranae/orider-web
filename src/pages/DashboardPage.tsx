@@ -242,15 +242,7 @@ function DashboardContent() {
   // 피드 종목: 모바일은 저장된 필터, 데스크톱은 종목 탭(전체 탭은 필터 없음). 서버 쿼리와 화면 판정이 같은 값을 쓴다.
   const feedSportFilter = isMobile ? mobileSportFilter : discipline === "tri" ? "all" : discipline;
   const locationKey = `${feedLocation.key}:${feedLocation.search}`;
-  const feedFiltersKey = JSON.stringify([feedScope, feedSportFilter, mobileDatePreset]);
-  const feedVisit = useRef({ locationKey, feedFiltersKey, query: queryParam, key: locationKey });
-  if (feedVisit.current.locationKey !== locationKey || feedVisit.current.feedFiltersKey !== feedFiltersKey) {
-    // 검색을 열고 바꾸거나 닫아도, 기본 피드 조건이 같으면 더 보기 깊이를 유지한다.
-    const searchOnly = feedVisit.current.feedFiltersKey === feedFiltersKey && (feedVisit.current.query !== queryParam || !!queryParam);
-    const key = searchOnly ? feedVisit.current.key : locationKey;
-    feedVisit.current = { locationKey, feedFiltersKey, query: queryParam, key };
-  }
-  const feedNavigationKey = feedVisit.current.key;
+  const feedNavigationKey = JSON.stringify([feedScope, feedSportFilter, mobileDatePreset]);
   const subscriptions = useActivitySubscriptions(feedScope === "following");
   const { activities, loading: activitiesLoading, loadMore, hasMore, loadingMore, error: activitiesError, retry: retryActivities, hasUnfilteredActivity } = useActivities(feedScope, [...friendIds], {
     navigationKey: feedNavigationKey,
@@ -266,7 +258,7 @@ function DashboardContent() {
   // 꺼져 있으면(오늘의 기본값) 아래 KPI 는 useWeeklyStats 의 클라 집계를 그대로 그린다.
   const canonicalHome = useCanonicalHomeSummary(!isMobile);
   const canonicalFitness = useCanonicalFitnessSummary("homeSummary", !isMobile);
-  const searchState = useActivitySearch(friendIds, feedScope === "following" ? subscriptions : undefined, locationKey,
+  const searchState = useActivitySearch(friendIds, feedScope === "following" ? subscriptions : undefined, "home",
     { keyword: queryParam, datePreset: mobileDatePreset });
   const activitySearch = { ...searchState,
     loading: searchState.loading || feedScope === "following" && subscriptions.loading,
