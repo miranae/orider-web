@@ -12,6 +12,7 @@ export function useFriendListSignal(
   services: FirebaseServices,
   user: User | null,
   onChange: (list: FriendListKind, revision: string | null) => void,
+  refreshInitial = true,
 ) {
   const endpoint = accountWorldEndpoint("friend-list",
     services.firestore.app?.options?.projectId ?? getRuntimeConfig().firebaseProjectId);
@@ -35,7 +36,7 @@ export function useFriendListSignal(
         if (frame.revision !== previous) {
           seen.set(frame.list, frame.revision);
           // A nonempty first revision may include a change made while the initial page was loading.
-          if ((frame.revision !== null || previous !== undefined) && services.isSessionApproved?.(user) !== false) {
+          if ((previous !== undefined || refreshInitial && frame.revision !== null) && services.isSessionApproved?.(user) !== false) {
             onChange(frame.list, frame.revision);
           }
         }
@@ -45,5 +46,5 @@ export function useFriendListSignal(
       (source, error, context) => logClientError(source, error, context, services, user),
       endpoint.startsWith("wss:") ? accountWorldExpiresAt : undefined,
     );
-  }, [endpoint, onChange, services, user]);
+  }, [endpoint, onChange, refreshInitial, services, user]);
 }

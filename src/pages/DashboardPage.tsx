@@ -237,7 +237,7 @@ function DashboardContent() {
   const friendListChanged = useCallback((list: FriendListKind, revision: string | null) => {
     if (uid && list === "friends") setFriendSignal({ uid, revision });
   }, [uid]);
-  useFriendListSignal(services, user, friendListChanged);
+  useFriendListSignal(services, user, friendListChanged, false);
   const requestedFeedScope: ActivityFeedScope = user && !user.isAnonymous ? (scopeParam === "all" || scopeParam === "friends" || scopeParam === "self" || scopeParam === "following" ? scopeParam : dashboardPreferences.feedScope) : "all";
   const feedScope = requestedFeedScope === "following" && !ACTIVITY_SUBSCRIPTIONS_ENABLED ? "all" : requestedFeedScope;
   const sportParam = searchParams.get("sport");

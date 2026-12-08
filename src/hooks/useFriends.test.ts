@@ -12,7 +12,9 @@ import {
 } from "../__tests__/mocks/firebase";
 import { createMockFriend, createMockFriendRequest } from "../__tests__/fixtures/mockData";
 import { MemoryRouter } from "react-router-dom";
-import { AuthProvider } from "../contexts/AuthContext";
+import { useFriendListSignal } from "../features/ride-world/useFriendListSignal";
+import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
+import { AuthProvider, useAuth } from "../contexts/AuthContext";
 import { ToastProvider } from "../contexts/ToastContext";
 import React from "react";
 import { getDoc, getDocsFromServer } from "firebase/firestore";
@@ -112,6 +114,27 @@ describe("useFriends", () => {
       act(() => { receive(frame); receive(frame); });
       await waitFor(() => expect(result.current.sentRequests).toHaveLength(0));
       expect(reads).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ _collectionPath: path }));
+    } finally {
+      resetRuntimeConfigForTests();
+    }
+  });
+
+  it("uses the first home feed signal as a baseline and reports a later revision only", async () => {
+    resetRuntimeConfigForTests({ firebaseProjectId: "miranae-orider-g1", worldAccountSignalsEnabled: true });
+    try {
+      simulateLogin({ uid: "uid-1" });
+      const changed = vi.fn();
+      vi.mocked(followWorldSignal).mockClear();
+      renderHook(() => useFriendListSignal(useFirebaseServices(), useAuth().user, changed, false), { wrapper });
+      await waitFor(() => expect(followWorldSignal).toHaveBeenCalled());
+      const receive = vi.mocked(followWorldSignal).mock.lastCall![2];
+      const initial = { v: 1, type: "friend-list_signal", list: "friends", revision: "1767590000:000000001" };
+      expect(receive(initial)).toBe(true);
+      expect(receive(initial)).toBe(true);
+      expect(changed).not.toHaveBeenCalled();
+      const revision = "1767590000:000000002";
+      expect(receive({ ...initial, revision })).toBe(true);
+      expect(changed).toHaveBeenCalledExactlyOnceWith("friends", revision);
     } finally {
       resetRuntimeConfigForTests();
     }

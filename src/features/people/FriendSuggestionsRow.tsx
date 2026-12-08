@@ -17,6 +17,7 @@ const SUGGESTION_LIMIT = 10;
  */
 export function FriendSuggestionsRow({ actions }: { actions: FriendRequestActions }) {
   const { user } = useAuth();
+  const { readPage } = actions;
   const services = useFirebaseServices();
   const { t } = useTranslation("friends");
   // 받은 목록은 요청한 계정과 함께 둔다 — 계정이 바뀌면 새 응답 전까지 옛 계정 추천을 보이지 않는다.
@@ -26,9 +27,13 @@ export function FriendSuggestionsRow({ actions }: { actions: FriendRequestAction
   useEffect(() => {
     if (!viewerId) return;
     let cancelled = false;
-    void listFriendSuggestions(services, SUGGESTION_LIMIT).then(items => { if (!cancelled) setLoaded({ viewerId, items }); });
+    void listFriendSuggestions(services, SUGGESTION_LIMIT).then(async items => {
+      if (cancelled) return;
+      await readPage(items.map(item => item.uid));
+      if (!cancelled) setLoaded({ viewerId, items });
+    });
     return () => { cancelled = true; };
-  }, [viewerId, services]);
+  }, [viewerId, services, readPage]);
 
   const items = viewerId && loaded?.viewerId === viewerId ? loaded.items : [];
   const visible = items.filter(item => item.uid !== viewerId && actions.friendState(item.uid) !== "friend");
@@ -57,7 +62,7 @@ export function FriendSuggestionsRow({ actions }: { actions: FriendRequestAction
                 onClick={() => void actions.accept({ id: item.uid, nickname: name })}>{t("accept")}</Button>
               : state === "sent"
                 ? <Button size="sm" block variant="secondary" disabled>{t("suggestions.sent")}</Button>
-                : <Button size="sm" block disabled={!!pending} aria-label={t("search.action.requestNamed", { name })}
+                : state === "none" && <Button size="sm" block disabled={!!pending} aria-label={t("search.action.requestNamed", { name })}
                   onClick={() => void actions.send({ id: item.uid, nickname: item.nickname }, { via: "community_suggestion" })}>{t("suggestions.request")}</Button>}
           </Card>
         </li>;
