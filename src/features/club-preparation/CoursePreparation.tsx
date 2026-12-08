@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Chip, Stack } from "../../theme/components";
 import { Field, Input, Textarea } from "../../theme/components/Input";
 import type { CourseCheckpoint, Meeting, MeetingVenue } from "./domain";
+import { tokenizeCourseSearch } from "../courses/courseCatalog";
 import {
   loadCourseCatalogPage,
   loadSavedCourse,
@@ -302,7 +303,7 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePre
       courseCheckpoints: points,
       courseStops: points.map((point) => point.name),
     });
-  // 불러온 목록에 없는 코스도 찾도록 이름 앞부분을 서버에서 찾는다(2026-11-15 제보: 검색 결과 없음).
+  // 불러온 목록에 없는 코스도 서버의 낱말 색인으로 찾는다.
   const searchText = courses === null ? "" : query.trim();
   useEffect(() => {
     if (!searchText) { setSearching(false); return; }
@@ -320,12 +321,11 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePre
     }, 300);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [searchText, firebaseServices]);
-  const localHits =
-    courses?.filter((course) =>
-      `${course.name} ${course.description ?? ""}`
-        .toLocaleLowerCase()
-        .includes(query.trim().toLocaleLowerCase()),
-    ) ?? [];
+  const queryTokens = tokenizeCourseSearch(searchText);
+  const localHits = courses?.filter((course) => {
+    const text = `${course.name} ${course.description ?? ""}`.toLowerCase();
+    return !searchText || (queryTokens.length > 0 && queryTokens.every((token) => text.includes(token)));
+  }) ?? [];
   const hits = [
     ...new Map(
       [...localHits, ...(searchText && searchHits.text === searchText ? searchHits.items : [])].map((course) => [course.id, course]),

@@ -156,6 +156,24 @@ describe("CoursesPage mobile layout", () => {
     expect(searchVisibleCoursesPage).toHaveBeenCalledTimes(1);
   });
 
+  it("shows a region-and-tag match and measures the filtered course results", async () => {
+    vi.mocked(searchVisibleCoursesPage).mockResolvedValueOnce({
+      items: [
+        { ...mockCourses[0]!, tags: ["업힐"] },
+        { ...mockCourses[1]!, regions: ["양평"] },
+      ],
+      cursor: null,
+      hasMore: false,
+    });
+    renderWithProviders(<CoursesPage />, { route: "/explore/courses?q=양평%20업힐" });
+
+    expect(await screen.findByRole("heading", { name: "남한강 자전거길" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "북한강 코스" })).not.toBeInTheDocument();
+    await waitFor(() => expect(vi.mocked(track).mock.calls.filter(([name]) => name === "search_results")).toEqual([
+      ["search_results", { category: "course", source: "page", count: 1, zero: false, has_more: false, q_len: 5, page_location: location.origin }],
+    ]));
+  });
+
   it("applies menu surface and difficulty filters, external updates, reset, and history on the mounted page", async () => {
     function RouteControls() {
       const navigate = useNavigate();
