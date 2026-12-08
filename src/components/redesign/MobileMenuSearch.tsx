@@ -140,7 +140,7 @@ export default function MobileMenuSearch({ onNavigate }: { onNavigate: () => voi
       if (value.trim() && (category === "activities" || value !== defaults[category][key])) params.set(key, value.trim());
     }
     onNavigate();
-    navigate(`${destinations[category]}${params.size ? `?${params}` : ""}`);
+    navigate(`${destinations[category]}${params.size ? `?${params}` : ""}`, { state: { menuSearchQuery: params.get("q") } });
   };
   return <div className="mobile-menu-search">
     <form role="search" aria-label={t("topnav.menuSearch.label")} onSubmit={event => {

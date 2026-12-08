@@ -1,3 +1,4 @@
+import { useQuietSearchInput, useSearchResultsAnalytics } from "../hooks/useSearchResultsAnalytics";
 import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import { SEARCH_PAGE_SIZE } from "../constants/pagination";
 import InfoTip from "../components/InfoTip";
@@ -374,6 +375,9 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
   const [category, setCategory] = useState<Category>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [inputValue, setInputValue] = useState("");
+  const { settledQuery, compositionProps } = useQuietSearchInput(inputValue);
+  const menuSearchQuery = location.state?.menuSearchQuery;
+  const trackedSegmentQueries = useRef(new Set<string>());
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mapBounds, setMapBounds] = useState<LngLatBounds | null>(null);
@@ -595,19 +599,18 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
   useEffect(() => {
     if (!urlReadyRef.current) return;
     const id = setTimeout(() => {
+      const next = new URLSearchParams(sp);
+      if (searchQuery) next.set("q", searchQuery); else next.delete("q");
+      if (category !== "all") next.set("cat", category); else next.delete("cat");
+      next.set("sport", discipline);
+      if (mapCenter) next.set("c", `${mapCenter.lng.toFixed(4)},${mapCenter.lat.toFixed(4)}`);
+      if (mapZoom) next.set("z", mapZoom.toFixed(1));
+      if (next.toString() === sp.toString()) return;
       serializedFiltersRef.current = JSON.stringify([searchQuery, category, discipline]);
-      setSp(previous => {
-        const next = new URLSearchParams(previous);
-        if (searchQuery) next.set("q", searchQuery); else next.delete("q");
-        if (category !== "all") next.set("cat", category); else next.delete("cat");
-        next.set("sport", discipline);
-        if (mapCenter) next.set("c", `${mapCenter.lng.toFixed(4)},${mapCenter.lat.toFixed(4)}`);
-        if (mapZoom) next.set("z", mapZoom.toFixed(1));
-        return next;
-      }, { replace: true });
+      setSp(next, { replace: true, state: searchQuery === urlQuery && menuSearchQuery ? { menuSearchQuery } : null });
     }, 400);
     return () => clearTimeout(id);
-  }, [searchQuery, category, discipline, mapCenter, mapZoom, setSp, urlQuery, urlCategory, urlSport]);
+  }, [searchQuery, category, discipline, mapCenter, mapZoom, sp, setSp, urlQuery, menuSearchQuery]);
 
   const scrollToCard = useCallback((id: string) => {
     const idx = displaySegments.findIndex((s) => s.id === id);
@@ -700,6 +703,12 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
   }, []);
 
   useEmbeddedContent("segments", { loading: !hasRendered || loading, error: overviewError, cached: cachedOverview });
+  useSearchResultsAnalytics({
+    category: "segment", query: searchQuery, live: true, seenQueries: trackedSegmentQueries.current,
+    ready: hasRendered && !loading && !overviewError && listTab !== "challenged" && settledQuery === searchQuery,
+    count: Math.min(listSource.length, LIST_PAGE_SIZE), hasMore: listSource.length > LIST_PAGE_SIZE,
+  });
+
   if (!hasRendered) return null;
   if (!loading && overviewError) {
     return (
@@ -754,6 +763,7 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
               aria-label={t("search.label")}
               placeholder={t("search.placeholder")}
               value={inputValue}
+              {...compositionProps}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={handleKeyDown}
               className="segment-search-input w-full"
@@ -919,7 +929,7 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
                 lg 옆 칸은 구분선과만 띄우고 오른쪽 끝은 정렬선에 붙인다. */}
             <div data-testid={listTab === "bounds" ? undefined : "E2-3"} className="py-3 lg:pl-3">
               <div className="flex flex-wrap gap-2 mb-3">{(["bounds", "notable", "challenged"] as const).map((tab) => <Button key={tab} variant={listTab === tab ? "primary" : "secondary"} size="sm" className={listTab === tab ? "font-bold" : undefined} aria-pressed={listTab === tab} onClick={() => setListTab(tab)}>{t(`explore.listTab.${tab}`)}</Button>)}</div>
-              {listTab === "challenged" ? <LeaderboardPage search={searchQuery} discipline={discipline} category={category} /> : <>
+              {listTab === "challenged" ? <LeaderboardPage search={searchQuery} discipline={discipline} category={category} settledQuery={settledQuery} seenQueries={trackedSegmentQueries.current} /> : <>
               {/* 선택된 세그먼트 상세 패널 */}
               {selectedId && (() => {
                 const sel = allSegments.find((s) => s.id === selectedId);

@@ -1,3 +1,4 @@
+import { useQuietSearchInput, useSearchResultsAnalytics } from "../../hooks/useSearchResultsAnalytics";
 import { surfaceFailureReason, useEmbeddedContent } from "../../embedded/surfaceLoading";
 import { appCheckFailureRecovery } from "../../services/appCheckFailureRecovery";
 import NextEventContinuation from "../../components/group/NextEventContinuation";
@@ -100,9 +101,14 @@ export default function GroupsPage() {
   const cityParam = searchParams.get("city") ?? "";
   const [searchQuery, setSearchQuery] = useState(queryParam);
   const [mySearch, setMySearch] = useState(queryParam);
+  const [mySearchEdited, setMySearchEdited] = useState(false);
+  const publicInput = useQuietSearchInput(searchQuery);
+  const myInput = useQuietSearchInput(mySearch);
+  const trackedClubQueries = useRef(new Set<string>());
   useEffect(() => {
     setSearchQuery(queryParam);
     setMySearch(queryParam);
+    setMySearchEdited(false);
   }, [queryParam]);
   useEffect(() => {
     const sport = isSportUiEnabled(sportParam) && ["bike", "run", "swim", "tri"].includes(sportParam)
@@ -126,13 +132,14 @@ export default function GroupsPage() {
     findSearchRef.current?.focus({ preventScroll: true });
   }, [findNonce]);
   const openFind = () => { setFindOpen(true); setFindNonce((value) => value + 1); };
-  const { groups: signedPublicGroups, loading: signedPublicLoading, error: signedPublicGroupsError, retry: signedRetryPublicGroups, hasMore: signedPublicHasMore, loadingMore: signedPublicLoadingMore, loadMore: signedLoadMorePublicGroups } = usePublicGroups({
+  const { groups: signedPublicGroups, loading: signedPublicLoading, error: signedPublicGroupsError, retry: signedRetryPublicGroups, hasMore: signedPublicHasMore, firstPage: signedPublicFirstPage, loadingMore: signedPublicLoadingMore, loadMore: signedLoadMorePublicGroups } = usePublicGroups({
     enabled: !!user,
     searchText: searchQuery,
     discipline: disciplineFilter,
     city: cityFilter,
   });
   const anonymousDirectory = usePublicClubDirectory({ searchText: searchQuery, discipline: disciplineFilter, city: cityFilter }, !user);
+  const firstPage = user ? signedPublicFirstPage : anonymousDirectory.firstPage;
   const publicGroups = user ? signedPublicGroups : anonymousDirectory.groups;
   const publicLoading = user ? signedPublicLoading : anonymousDirectory.loading;
   const publicGroupsError = user ? signedPublicGroupsError : anonymousDirectory.error;
@@ -182,6 +189,19 @@ export default function GroupsPage() {
     () => user ? publicGroups.filter((group) => !myGroupIds.has(group.id)) : publicGroups,
     [publicGroups, myGroupIds, user]
   );
+
+  useSearchResultsAnalytics({
+    category: "club", query: searchQuery, live: true, seenQueries: trackedClubQueries.current,
+    ready: (!compactList || findOpen) && !!firstPage && !publicLoading && !publicGroupsError && !myClubsUnknown
+      && publicInput.settledQuery === searchQuery.trim(),
+    count: firstPage?.items.filter(group => !myGroupIds.has(group.id)).length ?? 0,
+    hasMore: firstPage?.hasMore ?? false,
+  });
+  useSearchResultsAnalytics({
+    category: "club", query: mySearch, live: true, seenQueries: trackedClubQueries.current, fromPage: true,
+    ready: mySearchEdited && showMyFilters && !myLoading && !myGroupsError && myInput.settledQuery === mySearch.trim(),
+    count: filteredMyGroups.length, hasMore: false,
+  });
 
   const handleJoinByCode = async () => {
     if (!uid || !inviteCode.trim() || joining || joinRetryAt > Date.now()) return;
@@ -279,7 +299,7 @@ export default function GroupsPage() {
         <Text as="h2" variant="title">{t(compactList ? "list.myClubs" : "myGroups")}</Text>
         {showMyFilters && <div data-testid="C0-1-1" className="club-my-filters">
           <label>{t("list.mySportLabel")}<DropdownSelect label={t("list.mySportLabel")} value={myDisciplineFilter} onChange={value => setMyDisciplineFilter(value as typeof myDisciplineFilter)} options={["ALL", "bike", "run", "swim", "tri"].filter(isSportUiEnabled).map(sport => ({ value: sport, label: t(sport === "ALL" ? "filter.all" : `filter.${sport}`) }))} /></label>
-          <label>{t("list.mySearchLabel")}<Input type="search" value={mySearch} onChange={event => setMySearch(event.target.value)} aria-label={t("list.mySearchLabel")} placeholder={t("search.groupName")} className="ds-input" /></label>
+          <label>{t("list.mySearchLabel")}<Input type="search" value={mySearch} {...myInput.compositionProps} onChange={event => { setMySearchEdited(true); setMySearch(event.target.value); }} aria-label={t("list.mySearchLabel")} placeholder={t("search.groupName")} className="ds-input" /></label>
         </div>}
       </>}
 
@@ -353,6 +373,7 @@ export default function GroupsPage() {
           type="search"
           ref={findSearchRef}
           value={searchQuery}
+          {...publicInput.compositionProps}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder={t("search.groupName")}
           aria-label={t("search.groupName")}

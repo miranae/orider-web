@@ -728,6 +728,7 @@
   "src/hooks/useRunRecords.ts",
   "src/hooks/useRunningRaceEstimates.ts",
   "src/hooks/useSavedActivityAnalysisSelection.ts",
+  "src/hooks/useSearchResultsAnalytics.ts",
   "src/hooks/useSegmentDistanceTimeGap.ts",
   "src/hooks/useSegmentMetadata.ts",
   "src/hooks/useSignInResolve.ts",

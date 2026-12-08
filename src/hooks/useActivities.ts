@@ -791,7 +791,7 @@ export function useActivitySearch(friendIds: ReadonlySet<string>, subscriptions?
   const subscriptionIds = useMemo(() => subscriptionIdsKey === null ? undefined : subscriptionIdsKey ? subscriptionIdsKey.split("\u0000") : [], [subscriptionIdsKey]);
   const subscriptionReady = subscriptions?.ready ?? true;
   const searchOwnerKey = JSON.stringify([feedSessionKey(user), feedSessionKey(services), user?.uid ?? "anonymous", subscriptions?.key ?? null, subscriptionIdsKey]);
-  const [searchResultState, setSearchResultState] = useState<(SearchPage & { ownerKey: string; keyword: string; datePreset: DatePreset; dateFrom: number | null }) | null>(null);
+  const [searchResultState, setSearchResultState] = useState<(SearchPage & { ownerKey: string; keyword: string; datePreset: DatePreset; dateFrom: number | null; firstPage: SearchPage }) | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const loadingMoreEpoch = useRef<number | null>(null);
@@ -853,7 +853,7 @@ export function useActivitySearch(friendIds: ReadonlySet<string>, subscriptions?
           accumulated = { ...next, results: [...accumulated.results, ...next.results.filter(item => !accumulated.results.some(previous => previous.id === item.id))] };
         }
         if (!cancelled && searchEpoch.current === requestEpoch) {
-          setSearchResultState({ ownerKey: searchOwnerKey, keyword: keywordToken, datePreset, dateFrom, ...accumulated });
+          setSearchResultState({ ownerKey: searchOwnerKey, keyword: keywordToken, datePreset, dateFrom, ...accumulated, firstPage: page });
           setDisplayCount(Math.max(20, desired));
         }
       })
@@ -877,10 +877,8 @@ export function useActivitySearch(friendIds: ReadonlySet<string>, subscriptions?
   // Client-side owner filter (server can't do friends filter efficiently)
   const currentSearchResultState = active && searchResultState?.ownerKey === searchOwnerKey && searchResultState.keyword === keywordToken && searchResultState.datePreset === datePreset
     ? searchResultState : null;
-  const results = useMemo(() => {
-    if (!active) return [];
-
-    let filtered = currentSearchResultState?.results ?? [];
+  const filterSearchResults = useCallback((items: Activity[]) => {
+    let filtered = items;
 
     if (user && ownerPreset !== "all") {
       if (ownerPreset === "me") {
@@ -891,7 +889,9 @@ export function useActivitySearch(friendIds: ReadonlySet<string>, subscriptions?
     }
 
     return filtered.filter(safety.allows);
-  }, [active, currentSearchResultState, ownerPreset, user, friendIds, safety.allows]);
+  }, [ownerPreset, user, friendIds, safety.allows]);
+  const results = useMemo(() => filterSearchResults(currentSearchResultState?.results ?? []), [currentSearchResultState, filterSearchResults]);
+  const firstPage = currentSearchResultState?.firstPage;
 
   const loadMoreServer = useCallback(() => {
     if (!active || loading || error || !currentSearchResultState?.hasMore || loadingMoreEpoch.current === searchEpoch.current) return;
@@ -945,6 +945,7 @@ export function useActivitySearch(friendIds: ReadonlySet<string>, subscriptions?
     setOwnerPreset,
     results: results.slice(0, displayCount),
     allResults: results,
+    firstPage: firstPage && { results: filterSearchResults(firstPage.results), hasMore: firstPage.hasMore },
     searchedKeyword,
     hasMoreServerResults: !!currentSearchResultState?.hasMore,
     loadingMore,

@@ -6,6 +6,7 @@ import type { CourseData } from "../features/courses/courseSnapshot";
 import CoursesPage from "./CoursesPage";
 import courseKo from "../i18n/resources/ko/course.json";
 import courseEn from "../i18n/resources/en/course.json";
+import { track } from "../services/analytics";
 import { searchVisibleCoursesPage } from "../features/courses/useCourseCatalog";
 
 const { mockLogClientError } = vi.hoisted(() => ({
@@ -108,9 +109,12 @@ describe("CoursesPage guest call to action", () => {
   });
 });
 
+vi.mock("../services/analytics", () => ({ track: vi.fn() }));
+
 describe("CoursesPage mobile layout", () => {
   beforeEach(() => {
     mockLogClientError.mockClear();
+    vi.mocked(track).mockClear();
   });
 
   it("queries the server only after the user submits the course search", async () => {
@@ -129,6 +133,9 @@ describe("CoursesPage mobile layout", () => {
     }
     fireEvent.keyDown(input, { key: "Enter" });
     await waitFor(() => expect(searchVisibleCoursesPage).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(vi.mocked(track).mock.calls.filter(([name]) => name === "search_results")).toEqual([
+      ["search_results", { category: "course", source: "page", count: 0, zero: true, has_more: false, q_len: 3, page_location: location.origin }],
+    ]));
   });
 
   it("returns to the catalog when the active course search is cleared", async () => {
