@@ -41,6 +41,7 @@ export function AthleteSearchResults({ query, searchKey = 0, actions, via }: {
   via: string;
 }) {
   const services = useFirebaseServices();
+  const { readPage } = actions;
   const { t } = useTranslation("friends");
   const { t: commonT, i18n } = useTranslation("common");
   const { units } = useLocale();
@@ -54,12 +55,14 @@ export function AthleteSearchResults({ query, searchKey = 0, actions, via }: {
     try {
       const result = await searchUsers(value, null, services);
       if (request !== epoch.current) return;
+      await readPage(result.items.map(item => item.id));
+      if (request !== epoch.current) return;
       setSearch({ query: value, submission, status: "done", items: result.items, nextCursor: result.nextCursor, error: null, loadingMore: false });
     } catch (error) {
       if (request !== epoch.current) return;
       setSearch({ query: value, submission, status: "error", items: [], nextCursor: null, error: userSearchErrorKind(error), loadingMore: false });
     }
-  }, [services]);
+  }, [services, readPage]);
 
   useEffect(() => {
     if (!query) {
@@ -77,6 +80,8 @@ export function AthleteSearchResults({ query, searchKey = 0, actions, via }: {
     setSearch(previous => previous && { ...previous, loadingMore: true });
     try {
       const result = await searchUsers(current, nextCursor, services);
+      if (request !== epoch.current) return;
+      await readPage(result.items.map(item => item.id));
       if (request !== epoch.current) return;
       setSearch(previous => previous && {
         ...previous,
@@ -117,7 +122,7 @@ export function AthleteSearchResults({ query, searchKey = 0, actions, via }: {
           aria-label={t("search.action.cancelNamed", { name })} onClick={() => void actions.cancel(item)}>{t("cancelRequest")}</Button>
       </span>;
     }
-    if (!item.friendRequestsAllowed) return null;
+    if (state !== "none" || !item.friendRequestsAllowed) return null;
     return <Button data-testid="E5-2-2" size="sm" disabled={!!action} aria-label={t("search.action.requestNamed", { name })}
       onClick={() => void actions.send(item, { via, matched_by: item.matchedBy })}>{t("search.action.request")}</Button>;
   };

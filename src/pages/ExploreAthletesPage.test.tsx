@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
@@ -6,18 +6,20 @@ import ExploreAthletesPage from "./ExploreAthletesPage";
 import { track, trackEmbedded } from "../services/analytics";
 import { searchUsers, type SearchUserItem } from "../services/userSearch";
 import { sendFriendRequest } from "../hooks/useFriends";
+import { where } from "firebase/firestore";
+import { setCollectionDocs } from "../__tests__/mocks/firebase";
+import { FRIEND_LIST_PAGE_SIZE } from "../hooks/useFriendList";
+import { useFriendListSignal } from "../features/ride-world/useFriendListSignal";
 import { FirebaseServicesProvider, type FirebaseServices } from "../contexts/FirebaseServicesContext";
 
 const flags = vi.hoisted(() => ({ subscriptions: true }));
 const friendsState = vi.hoisted(() => ({
-  friends: [] as { userId: string }[],
-  requests: [] as { requesterId: string }[],
-  sentRequests: [] as { targetId: string }[],
   acceptRequest: vi.fn(),
   cancelRequest: vi.fn(),
 }));
 vi.mock("../config/activitySubscriptions", () => ({ get ACTIVITY_SUBSCRIPTIONS_ENABLED() { return flags.subscriptions; } }));
 vi.mock("../services/userSearch", async importOriginal => ({ ...await importOriginal<typeof import("../services/userSearch")>(), searchUsers: vi.fn() }));
+vi.mock("../features/ride-world/useFriendListSignal", () => ({ useFriendListSignal: vi.fn() }));
 vi.mock("../hooks/useFriends", () => ({ useFriends: () => friendsState, sendFriendRequest: vi.fn() }));
 vi.mock("../contexts/DialogContext", () => ({ useDialog: () => ({ confirm: async () => true, alert: async () => undefined, prompt: async () => null }) }));
 
@@ -39,7 +41,7 @@ beforeEach(() => {
   vi.mocked(track).mockClear();
   vi.mocked(trackEmbedded).mockClear();
   send.mockReset().mockResolvedValue(undefined);
-  friendsState.friends = []; friendsState.requests = []; friendsState.sentRequests = [];
+  vi.mocked(useFriendListSignal).mockClear();
   friendsState.acceptRequest = vi.fn().mockResolvedValue(undefined);
   friendsState.cancelRequest = vi.fn().mockResolvedValue(undefined);
 });
@@ -68,14 +70,18 @@ it("stays idle until submit, then searches and syncs the query to the URL", asyn
   expect(await screen.findByTestId("E5.empty")).toHaveTextContent("찾는 사람이 없어요");
 });
 
-it("runs the URL query on load and derives each row's friend action", async () => {
-  friendsState.friends = [{ userId: "f" }];
-  friendsState.sentRequests = [{ targetId: "s" }];
-  friendsState.requests = [{ requesterId: "r" }];
+it("runs the URL query on load and finds existing relationships beyond the management list’s first page", async () => {
+  setCollectionDocs("friends/test-uid/users", [
+    ...Array.from({ length: FRIEND_LIST_PAGE_SIZE }, (_, index) => ({ id: `a-${index}` })),
+    { id: "f" },
+  ]);
+  setCollectionDocs("users/test-uid/sent_friend_requests", [{ id: "s" }]);
+  setCollectionDocs("friend_requests/test-uid/items", [{ id: "r" }]);
   search.mockResolvedValue({ items: [person("f"), person("s"), person("r"), person("n"), person("d", { friendRequestsAllowed: false })], nextCursor: null });
   renderPage("/ko/explore/athletes?q=rider");
   await screen.findByRole("link", { name: "rider-f" });
   expect(search).toHaveBeenCalledWith("rider", null, expect.anything());
+  expect(vi.mocked(where)).toHaveBeenCalledWith("__name__", "in", ["f", "s", "r", "n", "d"]);
   expect(screen.getByTestId("E5-1-1")).toHaveValue("rider");
   expect(within(row("rider-f")).getByRole("button", { name: "친구" })).toBeDisabled();
   expect(within(row("rider-s")).getByText("요청됨")).toBeInTheDocument();
@@ -108,40 +114,40 @@ it("displays friend codes for public profiles only in nickname results", async (
   expect(within(row("rider-q")).getByText("CODEq")).toBeInTheDocument();
 });
 
-it("lets later subscription changes override an optimistic state (cancel, then the other side requests)", async () => {
-  friendsState.sentRequests = [{ targetId: "s" }];
+it("lets later relationship signals override an optimistic state (cancel, then the other side requests)", async () => {
+  setCollectionDocs("users/test-uid/sent_friend_requests", [{ id: "s" }]);
   search.mockResolvedValue({ items: [person("s")], nextCursor: null });
-  const view = renderPage("/ko/explore/athletes?q=rider");
+  renderPage("/ko/explore/athletes?q=rider");
   await screen.findByRole("link", { name: "rider-s" });
   await userEvent.click(within(row("rider-s")).getByRole("button", { name: "rider-s님에게 보낸 친구 요청 취소" }));
   expect(await within(row("rider-s")).findByRole("button", { name: "rider-s님에게 친구 요청" })).toBeInTheDocument();
-  // 구독이 취소를 반영한 뒤 상대가 나에게 요청을 보냄 → 낙관적 "none" 이 아니라 수락이 보여야 한다
-  friendsState.sentRequests = [];
-  friendsState.requests = [{ requesterId: "s" }];
-  view.rerender(<><ExploreAthletesPage /><Location /></>);
+  // 신호가 취소를 반영한 뒤 상대가 나에게 요청을 보냄 → 낙관적 "none" 이 아니라 수락이 보여야 한다
+  setCollectionDocs("users/test-uid/sent_friend_requests", []);
+  setCollectionDocs("friend_requests/test-uid/items", [{ id: "s" }]);
+  act(() => vi.mocked(useFriendListSignal).mock.lastCall![2]("incoming", "1767590000:000000001"));
   expect(await within(row("rider-s")).findByRole("button", { name: "rider-s 친구 요청 수락" })).toBeInTheDocument();
 });
 
-it("does not resurrect an optimistic request after the subscription acknowledges it and the other side declines", async () => {
+it("does not resurrect an optimistic request after a signal acknowledges it and the other side declines", async () => {
   search.mockResolvedValue({ items: [person("d")], nextCursor: null });
-  const view = renderPage("/ko/explore/athletes?q=rider");
+  renderPage("/ko/explore/athletes?q=rider");
   await screen.findByRole("link", { name: "rider-d" });
   await userEvent.click(within(row("rider-d")).getByRole("button", { name: "rider-d님에게 친구 요청" }));
   await waitFor(() => expect(send).toHaveBeenCalled());
-  // 구독이 보낸 요청을 반영
-  friendsState.sentRequests = [{ targetId: "d" }];
-  view.rerender(<><ExploreAthletesPage /><Location /></>);
+  // 신호가 보낸 요청을 반영
+  setCollectionDocs("users/test-uid/sent_friend_requests", [{ id: "d" }]);
+  act(() => vi.mocked(useFriendListSignal).mock.lastCall![2]("sent", "1767590000:000000002"));
   expect(await within(row("rider-d")).findByRole("button", { name: "rider-d님에게 보낸 친구 요청 취소" })).toBeInTheDocument();
-  // 상대가 거절 → 구독이 none 으로 돌아오면 다시 요청할 수 있어야 한다
-  friendsState.sentRequests = [];
-  view.rerender(<><ExploreAthletesPage /><Location /></>);
+  // 상대가 거절 → 신호가 none 으로 돌아오면 다시 요청할 수 있어야 한다
+  setCollectionDocs("users/test-uid/sent_friend_requests", []);
+  act(() => vi.mocked(useFriendListSignal).mock.lastCall![2]("sent", "1767590000:000000003"));
   expect(await within(row("rider-d")).findByRole("button", { name: "rider-d님에게 친구 요청" })).toBeInTheDocument();
 });
 
 it("rolls back the optimistic state and toasts when sending fails; accepts and cancels through the friends hook", async () => {
   send.mockRejectedValueOnce(new Error("permission-denied"));
-  friendsState.requests = [{ requesterId: "r" }];
-  friendsState.sentRequests = [{ targetId: "s" }];
+  setCollectionDocs("friend_requests/test-uid/items", [{ id: "r" }]);
+  setCollectionDocs("users/test-uid/sent_friend_requests", [{ id: "s" }]);
   search.mockResolvedValue({ items: [person("n"), person("r"), person("s")], nextCursor: null });
   renderPage("/ko/explore/athletes?q=rider");
   await screen.findByRole("link", { name: "rider-n" });
@@ -205,6 +211,19 @@ it("appends the next page with the server cursor", async () => {
   expect(vi.mocked(track).mock.calls.filter(([name]) => name === "search_results")).toEqual([
     ["search_results", { category: "user", source: "page", count: 1, zero: false, has_more: true, q_len: 5, page_location: location.origin }],
   ]);
+});
+
+it("rechecks an earlier result before sending so a newly existing friend receives no request", async () => {
+  search.mockResolvedValueOnce({ items: [person("a")], nextCursor: "c1" })
+    .mockResolvedValueOnce({ items: [person("b")], nextCursor: null });
+  renderPage("/ko/explore/athletes?q=rider");
+  await userEvent.click(await screen.findByTestId("E5-2-4"));
+  await screen.findByRole("link", { name: "rider-b" });
+
+  setCollectionDocs("friends/test-uid/users", [{ id: "a" }]);
+  await userEvent.click(within(row("rider-a")).getByRole("button", { name: "rider-a님에게 친구 요청" }));
+  expect(await within(row("rider-a")).findByRole("button", { name: "친구" })).toBeDisabled();
+  expect(send).not.toHaveBeenCalled();
 });
 
 it.each([

@@ -105,7 +105,7 @@ describe("MobileFeedPage", () => {
   it("consumes external search without duplicating query controls and follows its external reset", async () => {
     setCollectionDocs("activities", [{ id: "match", ...createMockActivity({ id: "match", description: "설레임 검색 결과" }) }]);
     function Feed() {
-      const search = useActivitySearch(new Set());
+      const search = useActivitySearch();
       externalSearch = search;
       return <MobileFeedPage activities={[]} activitySearch={search} loading={false} hasMore={false} loadingMore={false} onLoadMore={vi.fn()} feedScope="all" />;
     }
@@ -126,7 +126,7 @@ describe("MobileFeedPage", () => {
     const viewer = { uid: "viewer", isAnonymous: false } as User;
     setCollectionDocs("activities", []);
     function Feed() {
-      externalSearch = useActivitySearch(new Set());
+      externalSearch = useActivitySearch();
       return <MobileFeedPage activities={activities} activitySearch={externalSearch} loading={false} hasMore={false}
         loadingMore={false} onLoadMore={vi.fn()} feedScope="all" />;
     }
@@ -261,7 +261,7 @@ describe("MobileFeedPage", () => {
     searchWhere.mockClear();
 
     function SearchFeed() {
-      const activitySearch = useActivitySearch(new Set());
+      const activitySearch = useActivitySearch();
       externalSearch = activitySearch;
       return <MobileFeedPage activities={[]} activitySearch={activitySearch} loading={false} hasMore={false}
         loadingMore={false} onLoadMore={vi.fn()} feedScope="all" />;
@@ -329,7 +329,7 @@ describe("MobileFeedPage", () => {
       .mockResolvedValueOnce({ items: matches.slice(20, 40).map(d=>d.data()),nextCursor:"40",exhausted:false } as never);
 
     function SearchFeed() {
-      const activitySearch = useActivitySearch(new Set());
+      const activitySearch = useActivitySearch();
       externalSearch = activitySearch;
       return <MobileFeedPage activities={[]} activitySearch={activitySearch} loading={false} hasMore={false}
         loadingMore={false} onLoadMore={vi.fn()} feedScope="all" />;
@@ -355,10 +355,10 @@ describe("MobileFeedPage", () => {
     const friendActivity = createMockActivity({ id: "friend-private", userId: "friend-1", visibility: "friends", description: "설레임 비공개 라이딩" });
 
     function SearchFeed() {
-      const activitySearch = useActivitySearch(new Set(["friend-1"]));
+      const activitySearch = useActivitySearch("friends");
       externalSearch = activitySearch;
       return <MobileFeedPage activities={[friendActivity]} activitySearch={activitySearch} loading={false} hasMore={false}
-        loadingMore={false} onLoadMore={vi.fn()} feedScope="friends" friendIds={["friend-1"]} />;
+        loadingMore={false} onLoadMore={vi.fn()} feedScope="friends" />;
     }
     renderWithProviders(<SearchFeed />, { authenticated: true });
 
@@ -374,7 +374,7 @@ describe("MobileFeedPage", () => {
     searchRead.mockClear().mockRejectedValueOnce(new Error("search unavailable"));
 
     function SearchFeed() {
-      const activitySearch = useActivitySearch(new Set());
+      const activitySearch = useActivitySearch();
       externalSearch = activitySearch;
       return <MobileFeedPage activities={[loaded]} activitySearch={activitySearch} loading={false} hasMore={false}
         loadingMore={false} onLoadMore={vi.fn()} feedScope="all" />;
@@ -403,7 +403,7 @@ describe("MobileFeedPage", () => {
 
 
     function SearchFeed() {
-      const activitySearch = useActivitySearch(new Set());
+      const activitySearch = useActivitySearch();
       externalSearch = activitySearch;
       return <MobileFeedPage activities={[]} activitySearch={activitySearch} loading={false} hasMore={false}
         loadingMore={false} onLoadMore={vi.fn()} feedScope="all" sportFilter="run" />;
@@ -816,7 +816,6 @@ describe("MobileFeedPage", () => {
         loadingMore={false}
         onLoadMore={vi.fn()}
         currentUserId="test-uid"
-        friendIds={["friend-1"]}
         feedScope="all"
       />,
       { authenticated: true },
@@ -826,13 +825,12 @@ describe("MobileFeedPage", () => {
 
     rerender(
       <MobileFeedPage
-        activities={[ownActivity, friendActivity, publicActivity]}
+        activities={[ownActivity, friendActivity]}
         loading={false}
         hasMore={false}
         loadingMore={false}
         onLoadMore={vi.fn()}
         currentUserId="test-uid"
-        friendIds={["friend-1"]}
         feedScope="friends"
       />,
     );

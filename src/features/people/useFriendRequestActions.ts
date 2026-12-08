@@ -1,5 +1,6 @@
 import { resolveProfilePhotoUrl } from "@shared/profileAvatar";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { collection, documentId, getDocsFromServer, limit, query, where } from "firebase/firestore";
 import { useTranslation } from "react-i18next";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { useAuth } from "../../contexts/AuthContext";
@@ -8,6 +9,8 @@ import { useDialog } from "../../contexts/DialogContext";
 import { useFriends, sendFriendRequest } from "../../hooks/useFriends";
 import { track } from "../../services/analytics";
 import { logClientError } from "../../services/errorLogger";
+import { useFriendListSignal } from "../ride-world/useFriendListSignal";
+import { FRIEND_LIST_PAGE_SIZE } from "../../hooks/useFriendList";
 
 export type FriendState = "friend" | "sent" | "received" | "none";
 export type PendingAction = "send" | "accept" | "cancel";
@@ -19,7 +22,8 @@ export interface FriendRequestTarget {
 }
 
 export interface FriendRequestActions {
-  friendState: (id: string) => FriendState;
+  friendState: (id: string) => FriendState | undefined;
+  readPage: (targets: readonly string[]) => Promise<ReadonlyMap<string, FriendState> | undefined>;
   pending: ReadonlyMap<string, PendingAction>;
   /** `analytics` 는 friend_request_send 이벤트에 그대로 붙는다(via 등). */
   send: (target: FriendRequestTarget, analytics: Record<string, unknown>) => Promise<void>;
@@ -33,42 +37,70 @@ export interface FriendRequestActions {
  */
 export function useFriendRequestActions(): FriendRequestActions {
   const { user, profile } = useAuth();
-  const { firestore } = useFirebaseServices();
+  const services = useFirebaseServices();
+  const { firestore } = services;
   const { t } = useTranslation("friends");
   const { showToast } = useToast();
   const dialog = useDialog();
-  const { friends, requests, sentRequests = [], acceptRequest, cancelRequest } = useFriends();
+  const { acceptRequest, cancelRequest } = useFriends("actions");
+  const scope = useMemo(() => ({ viewer: user, services }), [user, services]);
+  const latest = useRef<{ scope: typeof scope; ids: string[] }>(null);
   const [pending, setPending] = useState<ReadonlyMap<string, PendingAction>>(() => new Map());
-  // 낙관적 상태는 걸 당시의 구독 상태(base)와 함께 둔다 — 구독이 바뀌면(확인·상대 행동) 구독 쪽을 따른다
-  const [localStatus, setLocalStatus] = useState<ReadonlyMap<string, { state: FriendState; base: FriendState }>>(() => new Map());
+  const [resolved, setResolved] = useState<{ scope: typeof scope; states: ReadonlyMap<string, FriendState> }>();
+  const [localStatus, setLocalStatus] = useState<ReadonlyMap<string, { state: FriendState; base: FriendState | undefined }>>(() => new Map());
 
-  const friendIds = useMemo(() => new Set(friends.map(friend => friend.userId)), [friends]);
-  const receivedIds = useMemo(() => new Set(requests.map(request => request.requesterId)), [requests]);
-  const sentIds = useMemo(() => new Set(sentRequests.map(request => request.targetId)), [sentRequests]);
-  const subscribedState = (id: string): FriendState => {
-    if (friendIds.has(id)) return "friend";
-    if (receivedIds.has(id)) return "received";
-    return sentIds.has(id) ? "sent" : "none";
-  };
-  const friendState = (id: string): FriendState => {
+  useEffect(() => { setLocalStatus(new Map()); setPending(new Map()); }, [scope]);
+
+  const readPage = useCallback(async (targets: readonly string[], rememberPage = true) => {
+    const { viewer } = scope;
+    if (!viewer || viewer.isAnonymous || !targets.length) return;
+    const ids = [...new Set(targets)].filter(id => id && id !== viewer.uid).slice(0, FRIEND_LIST_PAGE_SIZE);
+    if (!ids.length) return;
+    const authViewer = services.auth.currentUser;
+    if (!authViewer || authViewer.uid !== viewer.uid) return;
+    const current = () => services.auth.currentUser === authViewer && services.isSessionApproved?.(authViewer) !== false;
+    if (!current()) return;
+    if (rememberPage) latest.current = { scope, ids };
+    const read = async (...path: [string, string, string]) => {
+      const page = await getDocsFromServer(query(collection(firestore, ...path),
+        where(documentId(), "in", ids), limit(ids.length)));
+      return new Set(page.docs.map(row => row.id));
+    };
+    try {
+      // Relationship admission is scoped to this result page, independent of the management list cursor.
+      const [friends, received, sent] = await Promise.all([
+        read("friends", viewer.uid, "users"),
+        read("friend_requests", viewer.uid, "items"),
+        read("users", viewer.uid, "sent_friend_requests"),
+      ]);
+      if (!current()) return;
+      const next = new Map(ids.map(id => [id,
+        (friends.has(id) ? "friend" : received.has(id) ? "received" : sent.has(id) ? "sent" : "none") as FriendState]));
+      setResolved(previous => ({ scope, states: new Map([
+        ...(previous?.scope === scope ? previous.states : []), ...next,
+      ]) }));
+      setLocalStatus(previous => new Map([...previous].filter(([id, local]) => !next.has(id) || next.get(id) === local.base)));
+      return next;
+    } catch (error) {
+      if (!current()) return;
+      logClientError("friendRequestActions.relationships", error, { count: ids.length }, services, viewer);
+      setResolved(previous => {
+        if (previous?.scope !== scope) return previous;
+        return { scope, states: new Map([...previous.states].filter(([id]) => !ids.includes(id))) };
+      });
+    }
+  }, [firestore, scope, services]);
+  const refreshRelationships = useCallback(() => {
+    if (latest.current?.scope === scope) void readPage(latest.current.ids);
+  }, [readPage, scope]);
+  useFriendListSignal(services, user, refreshRelationships, false);
+
+  const subscribedState = (id: string) => resolved?.scope === scope ? resolved.states.get(id) : undefined;
+  const friendState = (id: string): FriendState | undefined => {
     const subscribed = subscribedState(id);
     const local = localStatus.get(id);
-    return local && local.base === subscribed ? local.state : subscribed;
+    return subscribed !== undefined && local?.base === subscribed ? local.state : subscribed;
   };
-  // 구독이 기준값에서 한 번이라도 벗어나면(반영·다른 변경) 낙관적 값은 버린다 — 남겨 두면
-  // 보냄 → 상대 거절로 구독이 기준값(none)에 돌아왔을 때 옛 "요청됨"이 되살아난다.
-  useEffect(() => {
-    setLocalStatus(previous => {
-      let next: Map<string, { state: FriendState; base: FriendState }> | null = null;
-      for (const [id, local] of previous) {
-        const subscribed = friendIds.has(id) ? "friend" : receivedIds.has(id) ? "received" : sentIds.has(id) ? "sent" : "none";
-        if (subscribed === local.base) continue;
-        next ??= new Map(previous);
-        next.delete(id);
-      }
-      return next ?? previous;
-    });
-  }, [friendIds, receivedIds, sentIds]);
 
   const withPending = async (id: string, action: PendingAction, work: () => Promise<void>) => {
     if (pending.has(id)) return;
@@ -83,7 +115,9 @@ export function useFriendRequestActions(): FriendRequestActions {
   });
 
   const send = (target: FriendRequestTarget, analytics: Record<string, unknown>) => withPending(target.id, "send", async () => {
-    if (!user) return;
+    if (!user || friendState(target.id) !== "none") return;
+    const relationships = await readPage([target.id], false);
+    if (relationships?.get(target.id) !== "none") return;
     setLocal(target.id, "sent");
     try {
       await sendFriendRequest({
@@ -121,5 +155,5 @@ export function useFriendRequestActions(): FriendRequestActions {
     }
   });
 
-  return { friendState, pending, send, accept, cancel };
+  return { friendState, readPage, pending, send, accept, cancel };
 }

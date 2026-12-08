@@ -135,6 +135,7 @@ function isInvalidArgumentError(error: unknown): boolean {
 
 export interface UseActivitiesOptions {
   navigationKey?: string;
+  friendRevision?: string;
   feedFilters?: ActivityFeedFilters;
   subscriptionIds?: readonly string[];
   subscriptionKey?: string;
@@ -155,7 +156,7 @@ export function useActivities(
     [friendIds],
   );
   // 전체와 친구 피드는 친구 목록 갱신 시 조회 범위와 커서를 함께 갱신한다.
-  const activeFriendIdsKey = (scope === "all" || scope === "friends") && user ? friendIdsKey : "";
+  const activeFriendIdsKey = (scope === "all" || scope === "friends") && user ? options.friendRevision ?? friendIdsKey : "";
   const subscriptionIdsKey = scope === "following" && ACTIVITY_SUBSCRIPTIONS_ENABLED && user && !user.isAnonymous
     ? [...new Set(options.subscriptionIds ?? [])].filter(id => id && id !== user.uid).sort().join("\u0000") : "";
   const subscriptionKey = scope === "following" ? options.subscriptionKey ?? "" : "";
@@ -811,25 +812,22 @@ export function activityDateFrom(preset: DatePreset): number | null {
   }
 }
 
-export type OwnerPreset = "all" | "friends" | "me";
-
 const SEARCH_LIMIT = SEARCH_PAGE_SIZE;
 type RouteActivitySearch = { keyword: string; datePreset: DatePreset };
-async function fetchActivitySearchResults(services: FirebaseServices, token: string, dateFrom: number | null, cursor?: string | null, subscriptionIds?: readonly string[], signal?: AbortSignal): Promise<Omit<ActivityListSnapshot, "firstPage">> {
+async function fetchActivitySearchResults(services: FirebaseServices, token: string, dateFrom: number | null, scope: ActivityFeedScope, cursor?: string | null, signal?: AbortSignal): Promise<Omit<ActivityListSnapshot, "firstPage">> {
   if (!token) return { items: [], cursor: null, hasMore: false, expiresAt: 0, from: dateFrom };
-  const page = await loadActivityDiscovery(services, { scope: subscriptionIds ? 'following' : 'all', keyword: token, limit: SEARCH_LIMIT,
+  const page = await loadActivityDiscovery(services, { scope, keyword: token, limit: SEARCH_LIMIT,
     ...(dateFrom !== null ? { fromInclusive: dateFrom } : {}), ...(cursor ? { cursor } : {}) }, signal);
   return { items: page.items, cursor: page.nextCursor, hasMore: !page.exhausted, expiresAt: page.expiresAt, from: dateFrom };
 }
 
-export function useActivitySearch(friendIds: ReadonlySet<string>, subscriptions?: { ids: readonly string[]; key: string; ready: boolean }, navigationKey?: string, routeSearch?: RouteActivitySearch) {
+export function useActivitySearch(scope: ActivityFeedScope = "all", subscriptions?: { ids: readonly string[]; key: string; ready: boolean }, navigationKey?: string, routeSearch?: RouteActivitySearch, friendRevision?: string) {
   const { user, loading: authLoading } = useAuth();
   const { memory, revision } = useActivityListMemory(Boolean(navigationKey));
   const visible = useRetainedPageVisible();
   const services = useFirebaseServices();
 
   const subscriptionIdsKey = subscriptions ? [...new Set(subscriptions.ids)].sort().join("\u0000") : null;
-  const subscriptionIds = useMemo(() => subscriptionIdsKey === null ? undefined : subscriptionIdsKey ? subscriptionIdsKey.split("\u0000") : [], [subscriptionIdsKey]);
   const subscriptionReady = subscriptions?.ready ?? true;
   const searchOwnerKey = JSON.stringify([feedSessionKey(memory ?? user), feedSessionKey(services), user?.uid ?? "anonymous", subscriptions?.key ?? null, subscriptionIdsKey]);
   const [searchResultState, setSearchResultState] = useState<(ActivityListSnapshot & { requestKey: string }) | null>(null);
@@ -844,11 +842,10 @@ export function useActivitySearch(friendIds: ReadonlySet<string>, subscriptions?
   const keywordToken = searchedKeyword.toLowerCase().split(/[^\p{L}\p{N}]+/gu).filter(Boolean)[0] ?? "";
   const active = !!searchedKeyword;
   const safety = useActivitySafety(user && !user.isAnonymous ? user.uid : null, active);
-  const [ownerPreset, setOwnerPreset] = useState<OwnerPreset>("all");
 
   const [displayCount, setDisplayCount] = useState(20);
   const [retryCount, setRetryCount] = useState(0);
-  const cacheKey = JSON.stringify(["search", searchOwnerKey, searchedKeyword, datePreset, navigationKey]);
+  const cacheKey = JSON.stringify(["search", searchOwnerKey, scope, scope === "all" || scope === "friends" ? friendRevision : undefined, searchedKeyword, datePreset, navigationKey]);
   const requestKey = JSON.stringify([cacheKey, revision]);
   const error = failedRequest === requestKey;
   const searchEpoch = useRef(0);
@@ -861,7 +858,6 @@ export function useActivitySearch(friendIds: ReadonlySet<string>, subscriptions?
     searchEpoch.current += 1;
     setSearchedKeyword(kw);
     setDatePreset(initialDatePreset);
-    setOwnerPreset("all");
     setDisplayCount(20);
     setSearchResultState(null);
     setRetryCount((count) => count + 1);
@@ -875,7 +871,7 @@ export function useActivitySearch(friendIds: ReadonlySet<string>, subscriptions?
   // Reset displayCount when filters change
   useEffect(() => {
     setDisplayCount(20);
-  }, [searchedKeyword, datePreset, ownerPreset]);
+  }, [searchedKeyword, datePreset]);
 
   // Re-fetch when keyword or datePreset changes
   useEffect(() => {
@@ -899,7 +895,7 @@ export function useActivitySearch(friendIds: ReadonlySet<string>, subscriptions?
     setFailedRequest(null);
     const dateFrom = activityDateFrom(datePreset);
 
-    fetchActivitySearchResults(services, keywordToken, dateFrom, undefined, subscriptionIds, controller.signal)
+    fetchActivitySearchResults(services, keywordToken, dateFrom, scope, undefined, controller.signal)
       .then(page => {
         if (cancelled || searchEpoch.current !== requestEpoch) return;
         const snapshot = { ...page, firstPage: page };
@@ -916,28 +912,15 @@ export function useActivitySearch(friendIds: ReadonlySet<string>, subscriptions?
       });
 
     return cleanup;
-  }, [active, authLoading, keywordToken, datePreset, requestKey, retryCount, subscriptionIds, subscriptionReady, services, memory, cacheKey, revision]);
+  }, [active, authLoading, keywordToken, datePreset, requestKey, retryCount, scope, subscriptionReady, services, memory, cacheKey, revision]);
 
-  // Client-side owner filter (server can't do friends filter efficiently)
   const currentSearchResultState = active && !authLoading && subscriptionReady && searchResultState?.requestKey === requestKey
     ? searchResultState : null;
   const searchExpiresAt = currentSearchResultState?.expiresAt;
   useEffect(() => {
     if (memory && visible && searchExpiresAt !== undefined && searchExpiresAt > 0 && searchExpiresAt <= Date.now()) retry();
   }, [memory, visible, searchExpiresAt, retry]);
-  const filterSearchResults = useCallback((items: Activity[]) => {
-    let filtered = items;
-
-    if (user && ownerPreset !== "all") {
-      if (ownerPreset === "me") {
-        filtered = filtered.filter((a) => a.userId === user.uid);
-      } else if (ownerPreset === "friends") {
-        filtered = filtered.filter((a) => friendIds.has(a.userId));
-      }
-    }
-
-    return filtered.filter(safety.allows);
-  }, [ownerPreset, user, friendIds, safety.allows]);
+  const filterSearchResults = useCallback((items: Activity[]) => items.filter(safety.allows), [safety.allows]);
   const results = useMemo(() => filterSearchResults(currentSearchResultState?.items ?? []), [currentSearchResultState, filterSearchResults]);
   const firstPage = currentSearchResultState?.firstPage;
 
@@ -947,7 +930,7 @@ export function useActivitySearch(friendIds: ReadonlySet<string>, subscriptions?
     loadingMoreEpoch.current = requestEpoch;
     setLoadingMore(true);
     // A cursor is only valid for the same cutoff as the first page.
-    fetchActivitySearchResults(services, keywordToken, currentSearchResultState.from, currentSearchResultState.cursor, subscriptionIds)
+    fetchActivitySearchResults(services, keywordToken, currentSearchResultState.from, scope, currentSearchResultState.cursor)
       .then((page) => {
         if (searchEpoch.current !== requestEpoch || (memory && memory.revision() !== revision)) return;
         const snapshot = {
@@ -973,7 +956,7 @@ export function useActivitySearch(friendIds: ReadonlySet<string>, subscriptions?
         if (loadingMoreEpoch.current === requestEpoch) loadingMoreEpoch.current = null;
         if (searchEpoch.current === requestEpoch) setLoadingMore(false);
       });
-  }, [active, currentSearchResultState, datePreset, error, loading, keywordToken, requestKey, subscriptionIds, memory, cacheKey, revision, services]);
+  }, [active, currentSearchResultState, datePreset, error, loading, keywordToken, requestKey, scope, memory, cacheKey, revision, services]);
   const loadMore = useCallback(() => {
     if (displayCount < results.length) setDisplayCount((prev) => prev + 20);
     else loadMoreServer();
@@ -984,7 +967,6 @@ export function useActivitySearch(friendIds: ReadonlySet<string>, subscriptions?
     searchEpoch.current += 1;
     setSearchedKeyword("");
     setDatePreset("all");
-    setOwnerPreset("all");
     setSearchResultState(null);
     setFailedRequest(null);
   }, []);
@@ -993,8 +975,6 @@ export function useActivitySearch(friendIds: ReadonlySet<string>, subscriptions?
     search,
     datePreset,
     setDatePreset,
-    ownerPreset,
-    setOwnerPreset,
     results: results.slice(0, displayCount),
     allResults: results,
     firstPage: firstPage && { results: filterSearchResults(firstPage.items), hasMore: firstPage.hasMore },

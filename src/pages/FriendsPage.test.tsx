@@ -16,6 +16,8 @@ import { useLocation } from "react-router-dom";
 import { track } from "../services/analytics";
 import { DialogProvider } from "../contexts/DialogContext";
 import FriendsPage from "./FriendsPage";
+import { getDocsFromServer, query } from "firebase/firestore";
+import { FRIEND_LIST_PAGE_SIZE } from "../hooks/useFriendList";
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
 import {
   setCollectionDocs,
@@ -54,7 +56,7 @@ describe("FriendsPage", () => {
   it("renders friend page heading", async () => {
     renderWithProviders(<FriendsPage />, { authenticated: true });
     await waitFor(() => {
-      expect(screen.getByText("친구")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "친구" })).toBeInTheDocument();
     });
   });
 
@@ -113,8 +115,8 @@ describe("FriendsPage", () => {
   it("shows tabs for friends and requests", async () => {
     renderWithProviders(<FriendsPage />, { authenticated: true });
     await waitFor(() => {
-      expect(screen.getByText(/친구 \(/)).toBeInTheDocument();
-      expect(screen.getByText(/^요청 \(/)).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "친구" })).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "받은 요청" })).toBeInTheDocument();
     });
   });
 
@@ -128,10 +130,10 @@ describe("FriendsPage", () => {
     renderWithProviders(<FriendsPage />, { authenticated: true });
 
     await waitFor(() => {
-      expect(screen.getByText(/^요청 \(/)).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "받은 요청" })).toBeInTheDocument();
     });
 
-    await user.click(screen.getByText(/^요청 \(/));
+    await user.click(screen.getByRole("tab", { name: "받은 요청" }));
 
     await waitFor(() => {
       expect(screen.getByText("요청자")).toBeInTheDocument();
@@ -164,7 +166,7 @@ describe("FriendsPage", () => {
     expect(screen.getByText("Blue RIDER One")).toBeInTheDocument();
     expect(screen.queryByText("Other friend")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("tab", { name: /^요청/ }));
+    await user.click(screen.getByRole("tab", { name: /^받은 요청/ }));
     expect(screen.getByText("Green Rider Two")).toBeInTheDocument();
     expect(screen.queryByText("Other requester")).not.toBeInTheDocument();
 
@@ -179,6 +181,34 @@ describe("FriendsPage", () => {
     expect(screen.getByTestId("P3.empty")).toBeInTheDocument();
     fireEvent.change(input, { target: { value: "" } });
     expect(screen.getAllByTestId("P3-5-1")).toHaveLength(3);
+  });
+
+  it("fetches a single next page only when requested, even with zero nickname matches", async () => {
+    const path = "friends/test-uid/users";
+    const initial = Array.from({ length: FRIEND_LIST_PAGE_SIZE }, (_, index) => ({
+      id: `friend-${index}`, nickname: `Rider ${index}`,
+    }));
+    setCollectionDocs(path, initial);
+    const reads = vi.mocked(getDocsFromServer);
+    const friendReads = () => reads.mock.calls.filter(([request]) =>
+      (request as unknown as { _collectionPath: string })._collectionPath === path);
+    reads.mockClear();
+
+    renderWithProviders(<FriendsPage />, { authenticated: true });
+    await screen.findByText("Rider 0");
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Later Rider" } });
+    expect(screen.getByTestId("P3.empty")).toBeInTheDocument();
+    expect(friendReads()).toHaveLength(1);
+
+    setCollectionDocs(path, [{ id: "later", nickname: "Later Rider" }]);
+    fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
+    expect(await screen.findByText("Later Rider")).toBeInTheDocument();
+    expect(friendReads()).toHaveLength(2);
+    expect(vi.mocked(query)).toHaveBeenCalledWith(expect.objectContaining({ path }),
+      expect.objectContaining({ type: "orderBy", args: ["__name__"] }),
+      expect.objectContaining({ type: "startAfter", args: [initial[initial.length - 1].id] }),
+      expect.objectContaining({ type: "limit", args: [FRIEND_LIST_PAGE_SIZE] }));
+    expect(screen.queryByRole("button", { name: "더 보기" })).toBeNull();
   });
 
   it("records the settled nickname search once, after composition, with only aggregate fields", async () => {
@@ -205,7 +235,7 @@ describe("FriendsPage", () => {
         ["search_results", { category: "friend", source: "page", count: 1, zero: false, has_more: false, q_len: 5, page_location: location.origin }],
       ]);
 
-      fireEvent.click(screen.getByRole("tab", { name: /^요청/ }));
+      fireEvent.click(screen.getByRole("tab", { name: /^받은 요청/ }));
       expect(screen.getByTestId("P3.empty")).toBeInTheDocument();
       fireEvent.change(input, { target: { value: "rider" } });
       act(() => vi.advanceTimersByTime(1000));
@@ -233,7 +263,7 @@ describe("FriendsPage", () => {
     setCollectionDocs("users/test-uid/sent_friend_requests", [{ id: "target-user", targetNickname: "Recipient", createdAt: 1 }]);
     renderWithProviders(<DialogProvider><FriendsPage /></DialogProvider>, { authenticated: true });
     expect(await screen.findAllByRole("tab")).toHaveLength(3);
-    await userEvent.click(screen.getByRole("tab", { name: "보낸 요청 (1)" }));
+    await userEvent.click(screen.getByRole("tab", { name: "보낸 요청" }));
     expect(screen.getByText("Recipient")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "요청 취소" }));
     expect(mockDeleteDoc).not.toHaveBeenCalled();
@@ -246,7 +276,7 @@ describe("FriendsPage", () => {
     setCollectionDocs("users/test-uid/sent_friend_requests", [{ id: "target-user", targetNickname: "Recipient", targetPhotoURL: "https://example.com/avatar.jpg", createdAt: 1000 }]);
     renderWithProviders(<DialogProvider><FriendsPage /></DialogProvider>, { authenticated: true, route: "/ko/athlete/me/friends?tab=sent" });
     expect(await screen.findByText("Recipient")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "보낸 요청 (1)" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "보낸 요청" })).toHaveAttribute("aria-selected", "true");
     await userEvent.click(screen.getByRole("button", { name: "요청 취소" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "취소" }));
     expect(mockDeleteDoc).not.toHaveBeenCalled();
@@ -278,7 +308,7 @@ describe("relationship management inside friends", () => {
     expect(screen.queryByRole("link", { name: "초대" })).not.toBeInTheDocument();
     await userEvent.click(within(navigation).getByRole("tab", { name: "친구" }));
     expect(screen.getByPlaceholderText("친구코드를 입력하세요")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /^요청/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /^받은 요청/ })).toHaveAttribute("aria-selected", "true");
   });
   it("paginates subscriptions and removes a relationship only after unsubscribe succeeds", async () => {
     subscriptionFlags.enabled = true;

@@ -65,7 +65,6 @@ interface MobileFeedPageProps {
   activitySearch?: ReturnType<typeof useActivitySearch>;
   feedNavigationKey?: string;
   currentUserId?: string | null;
-  friendIds?: string[];
   subscriptionIds?: readonly string[];
   feedScope: ActivityFeedScope;
   sportFilter?: SportFilter;
@@ -399,7 +398,7 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
 }
 
 export default function MobileFeedPage({
-  activities, loading, error = false, unavailableMessage, onRetry, hasMore, loadingMore, onLoadMore, currentUserId = null, friendIds = [], subscriptionIds = [],
+  activities, loading, error = false, unavailableMessage, onRetry, hasMore, loadingMore, onLoadMore, currentUserId = null, subscriptionIds = [],
   activitySearch,
   feedNavigationKey,
   feedScope,
@@ -428,7 +427,6 @@ export default function MobileFeedPage({
     setDepth({ key: renderKey, limit });
   };
   const subscriptionIdSet = useMemo(() => new Set(subscriptionIds), [subscriptionIds]);
-  const friendIdSet = useMemo(() => new Set(friendIds), [friendIds]);
   const signedIn = !!user && !user.isAnonymous;
   const effectiveFeedScope = signedIn ? feedScope : "all";
   // 측정 오류 trivial 활동(거리<100m 또는 시간<60s) 항상 숨김.
@@ -451,7 +449,6 @@ export default function MobileFeedPage({
   const matchesFeed = (activity: Activity) => {
     if (isTrivialActivity(activity) || sportFilter !== "all" && getDiscipline(activity.type) !== sportFilter || cutoff > 0 && !(activity.startTime >= cutoff)) return false;
     if (effectiveFeedScope === "following") return activity.userId === currentUserId || subscriptionIdSet.has(activity.userId);
-    if (effectiveFeedScope === "friends") return activity.userId === currentUserId || friendIdSet.has(activity.userId);
     if (effectiveFeedScope === "self") return currentUserId != null && activity.userId === currentUserId;
     return true;
   };
