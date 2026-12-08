@@ -32,6 +32,7 @@ import Avatar from "../components/Avatar";
 import ProfileSocialStats from "../components/profile/ProfileSocialStats";
 import { ChevronRight } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
+import { useAboutLandingRedirect } from "../hooks/useAboutLandingRedirect";
 import { isSignInCancelled } from "../utils/signInCancelled";
 import { useToast } from "../contexts/ToastContext";
 import { useLocale } from "../contexts/LocaleContext";
@@ -200,6 +201,7 @@ export default function DashboardPage() {
 function DashboardContent() {
   const { t, i18n } = useTranslation("dashboard");
   const { user, profile, loading: authLoading, signIn } = useAuth();
+  useAboutLandingRedirect();
   const leftRailRef = useStickySidebar<HTMLElement>();
   const rightRailRef = useStickySidebar<HTMLElement>();
   const { showToast } = useToast();
