@@ -571,6 +571,8 @@
   "src/features/people/AthleteSearchResults.tsx",
   "src/features/people/FriendSuggestionsRow.tsx",
   "src/features/people/useFriendRequestActions.ts",
+  "src/features/race/RaceList.tsx",
+  "src/features/race/raceApi.ts",
   "src/features/ride-world/accountWorldSignal.ts",
   "src/features/ride-world/activityMapSignalPool.ts",
   "src/features/ride-world/followWorldSignal.ts",
