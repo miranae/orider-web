@@ -11,6 +11,7 @@
   "tab.requests": "邀請（{{count}}）",
   "tab.requestsAria": "收到 {{count}} 則好友邀請",
   "tabsLabel": "好友分頁",
+  "searchNickname": "依暱稱搜尋",
   "empty.friends": "還沒有好友，用好友代碼新增看看吧！",
   "empty.requests": "沒有收到好友邀請。",
   "remove": "刪除",
