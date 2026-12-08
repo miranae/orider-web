@@ -15,7 +15,11 @@ import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../contexts/AuthContext";
 import { ToastProvider } from "../contexts/ToastContext";
 import React from "react";
-import { getDoc } from "firebase/firestore";
+import { getDoc, getDocsFromServer } from "firebase/firestore";
+import { followWorldSignal } from "../features/ride-world/followWorldSignal";
+import { resetRuntimeConfigForTests } from "../services/runtimeConfig";
+
+vi.mock("../features/ride-world/followWorldSignal", () => ({ followWorldSignal: vi.fn(() => () => {}) }));
 
 function wrapper({ children }: { children: React.ReactNode }) {
   return React.createElement(
@@ -89,6 +93,28 @@ describe("useFriends", () => {
       expect(result.current.requests.length).toBe(1);
     });
     expect(result.current.requests[0]?.nickname).toBe("Requester");
+  });
+
+  it("re-reads only the signaled list and ignores duplicate revisions", async () => {
+    resetRuntimeConfigForTests({ firebaseProjectId: "miranae-orider-g1", worldAccountSignalsEnabled: true });
+    try {
+      simulateLogin({ uid: "uid-1" });
+      const path = "users/uid-1/sent_friend_requests";
+      setCollectionDocs(path, [{ id: "target", targetNickname: "Recipient" }]);
+      const reads = vi.mocked(getDocsFromServer);
+      reads.mockClear();
+      const { result } = renderHook(() => useFriends(), { wrapper });
+      await waitFor(() => expect(result.current.sentRequests).toHaveLength(1));
+      const receive = vi.mocked(followWorldSignal).mock.lastCall![2];
+      const frame = { v: 1, type: "friend-list_signal", list: "sent", revision: "1767590000:000000001" };
+      reads.mockClear();
+      setCollectionDocs(path, []);
+      act(() => { receive(frame); receive(frame); });
+      await waitFor(() => expect(result.current.sentRequests).toHaveLength(0));
+      expect(reads).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ _collectionPath: path }));
+    } finally {
+      resetRuntimeConfigForTests();
+    }
   });
 
   it("fails closed synchronously across account switch and logout", async () => {

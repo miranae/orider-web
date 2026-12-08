@@ -115,14 +115,26 @@ it("discards a retained home list after a detail change invalidates it", async (
   expect(state.read).toHaveBeenCalledTimes(2);
 });
 it('does not read inactive search, forwards token/date and supports empty next pages',async()=>{
- state.read.mockResolvedValueOnce(page([],'ad1.search')).mockResolvedValueOnce(page(['match']));const {result}=renderHook(()=>useActivitySearch(new Set()));expect(state.read).not.toHaveBeenCalled();
+ state.read.mockResolvedValueOnce(page([],'ad1.search')).mockResolvedValueOnce(page(['match']));const {result}=renderHook(()=>useActivitySearch());expect(state.read).not.toHaveBeenCalled();
  act(()=>result.current.search('Ride 한강','30d'));await waitFor(()=>expect(result.current.loading).toBe(false));expect(state.read.mock.calls[0]![1]).toMatchObject({scope:'all',keyword:'ride',limit:20,fromInclusive:expect.any(Number)});expect(result.current.hasMore).toBe(true);act(()=>result.current.loadMore());await waitFor(()=>expect(result.current.results).toHaveLength(1));
 });
 it('hides old-account search results while the new request is pending',async()=>{
- state.read.mockResolvedValueOnce(page(['old'])).mockImplementationOnce(()=>new Promise(()=>{}));const {result,rerender}=renderHook(()=>useActivitySearch(new Set()));act(()=>result.current.search('ride'));await waitFor(()=>expect(result.current.results).toHaveLength(1));state.user={uid:'other',isAnonymous:false};rerender();expect(result.current.results).toEqual([]);
+ state.read.mockResolvedValueOnce(page(['old'])).mockImplementationOnce(()=>new Promise(()=>{}));const {result,rerender}=renderHook(()=>useActivitySearch());act(()=>result.current.search('ride'));await waitFor(()=>expect(result.current.results).toHaveLength(1));state.user={uid:'other',isAnonymous:false};rerender();expect(result.current.results).toEqual([]);
+});
+it("searches the server friend scope on both cursor pages", async () => {
+  state.read.mockResolvedValueOnce(page([], "ad1.search")).mockResolvedValueOnce(page(["beyond-initial-friends"]));
+  const { result } = renderHook(() => useActivitySearch("friends"));
+  act(() => result.current.search("ride"));
+  await waitFor(() => expect(result.current.hasMoreServerResults).toBe(true));
+  act(() => result.current.loadMoreServer());
+  await waitFor(() => expect(result.current.results.map(item => item.id)).toEqual(["beyond-initial-friends"]));
+  expect(state.read.mock.calls.map(([, request]) => request)).toEqual([
+    expect.objectContaining({ scope: "friends", keyword: "ride" }),
+    expect.objectContaining({ scope: "friends", keyword: "ride", cursor: "ad1.search" }),
+  ]);
 });
 it('uses the server following scope and reset clears search rows',async()=>{
- state.read.mockResolvedValue(page(['match']));const {result}=renderHook(()=>useActivitySearch(new Set(),{ids:['not-authority'],key:'k',ready:true}));act(()=>result.current.search('ride'));await waitFor(()=>expect(result.current.results).toHaveLength(1));expect(state.read.mock.calls[0]![1]).toMatchObject({scope:'following'});act(()=>result.current.reset());expect(result.current.results).toEqual([]);expect(result.current.active).toBe(false);
+ state.read.mockResolvedValue(page(['match']));const {result}=renderHook(()=>useActivitySearch("following",{ids:['not-authority'],key:'k',ready:true}));act(()=>result.current.search('ride'));await waitFor(()=>expect(result.current.results).toHaveLength(1));expect(state.read.mock.calls[0]![1]).toMatchObject({scope:'following'});act(()=>result.current.reset());expect(result.current.results).toEqual([]);expect(result.current.active).toBe(false);
 });
 it('shares a current initial request across concurrent mounts',async()=>{
  let resolve!:(v:ReturnType<typeof page>)=>void;state.read.mockImplementation(()=>new Promise(r=>{resolve=r;}));const a=renderHook(()=>useActivities()),b=renderHook(()=>useActivities());await waitFor(()=>expect(state.read).toHaveBeenCalledOnce());await act(async()=>resolve(page(['shared'])));expect(a.result.current.activities).toHaveLength(1);expect(b.result.current.activities).toHaveLength(1);
@@ -140,7 +152,7 @@ it("restores search results and its original first page without new reads", asyn
     .mockRejectedValueOnce({ code: "functions/permission-denied" })
     .mockResolvedValueOnce(page(["new-first-page"]));
   const options = { wrapper: withMemory() };
-  const useHomeSearch = () => useActivitySearch(new Set(), undefined, "home", { keyword: "ride", datePreset: "all" });
+  const useHomeSearch = () => useActivitySearch("all", undefined, "home", { keyword: "ride", datePreset: "all" });
   const first = renderHook(useHomeSearch, options);
   await waitFor(() => expect(first.result.current.results).toHaveLength(20));
   act(() => first.result.current.loadMore());

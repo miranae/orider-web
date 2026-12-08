@@ -27,11 +27,6 @@ export default function FriendsPage({ hideTitle = false }: { hideTitle?: boolean
   const { user } = useAuth();
   const { t } = useTranslation("friends");
   const { t: commonT } = useTranslation("common");
-  const {
-    friends, requests, sentRequests = [], readError, retryRead, cancelRequest, friendCode,
-    friendCodeLoading, loading, requestsLoading, sentRequestsLoading, actionLoading,
-    addByCode, acceptRequest, declineRequest, removeFriend,
-  } = useFriends();
   const { showToast } = useToast();
   const dialog = useDialog();
   const navigate = useNavigate();
@@ -44,6 +39,11 @@ export default function FriendsPage({ hideTitle = false }: { hideTitle?: boolean
   const requestedTab = searchParams.get("tab");
   const [tab, setTab] = useState<"friends" | "requests" | "sent">(requestedTab === "requests" || requestedTab === "sent" ? requestedTab : "friends");
   useEffect(() => { if (requestedTab === "requests" || requestedTab === "sent") setTab(requestedTab); }, [requestedTab]);
+  const {
+    friends, requests, sentRequests, pages, cancelRequest, friendCode,
+    friendCodeLoading, actionLoading,
+    addByCode, acceptRequest, declineRequest, removeFriend,
+  } = useFriends(view === "friends" ? "all" : "actions");
   const [pendingRequests, setPendingRequests] = useState<Set<string>>(() => new Set());
   const [nicknameInput, setNicknameInput] = useState("");
   const nicknameQuery = nicknameInput.trim().toLowerCase();
@@ -52,14 +52,15 @@ export default function FriendsPage({ hideTitle = false }: { hideTitle?: boolean
   const visibleFriends = nicknameQuery && tab === "friends" ? friends.filter(matchesNickname) : friends;
   const visibleRequests = nicknameQuery && tab === "requests" ? requests.filter(matchesNickname) : requests;
   const visibleSentRequests = nicknameQuery && tab === "sent" ? sentRequests.filter(matchesNickname) : sentRequests;
-  const tabLoading = { friends: loading, requests: requestsLoading, sent: sentRequestsLoading }[tab];
-  const searchReady = !tabLoading && readError == null;
+  const page = pages[tab];
+  const initialLoading = page.loading && page.rows.length === 0;
+  const searchReady = !page.loading && page.error == null;
   useSearchResultsAnalytics({
     category: "friend",
     query: settledQuery,
     ready: Boolean(user) && view === "friends" && searchReady,
     count: { friends: visibleFriends.length, requests: visibleRequests.length, sent: visibleSentRequests.length }[tab],
-    hasMore: false,
+    hasMore: page.hasMore,
     live: true,
     fromPage: true,
   });
@@ -237,6 +238,7 @@ export default function FriendsPage({ hideTitle = false }: { hideTitle?: boolean
         type="search"
         data-testid="P3-0-4"
         aria-label={t("searchNickname")}
+        aria-describedby="friend-search-scope"
         placeholder={t("searchNickname")}
         leadingIcon={<Search />}
         autoComplete="off"
@@ -245,12 +247,16 @@ export default function FriendsPage({ hideTitle = false }: { hideTitle?: boolean
         {...compositionProps}
       />
 
+      <Text as="p" id="friend-search-scope" variant="caption" tone="secondary">{t("searchLoaded")}</Text>
+
       {/* Tabs */}
       <div className="friends-tabs" role="tablist" data-testid="P3-0-1" aria-label={t("tabsLabel")}>
-        {(["friends", "requests", "sent"] as const).map((target) => <Button key={target} role="tab" aria-selected={tab === target} variant={tab === target ? "secondary" : "ghost"} onClick={() => setTab(target)}>{t(`tab.${target}`, {count: target === "friends" ? friends.length : target === "requests" ? requests.length : sentRequests.length})}</Button>)}
+        {(["friends", "requests", "sent"] as const).map((target) => <Button key={target} role="tab" aria-selected={tab === target} variant={tab === target ? "secondary" : "ghost"} onClick={() => setTab(target)}>{t(`tab.${target}`)}</Button>)}
       </div>
 
-      {readError != null && <p role="alert" data-testid="P3.error"><Resolvable resolve={{ onClick: retryRead }}>{t("readFailed")}</Resolvable></p>}
+      {page.error != null && <p role="alert" data-testid="P3.error"><Resolvable resolve={{ onClick: page.retry }}>{t("readFailed")}</Resolvable></p>}
+      {initialLoading && <div data-testid="P3.loading" role="status"><Text>{commonT("button.loading")}</Text></div>}
+      {((!initialLoading && page.error == null) || page.rows.length > 0) && <>
       {tab === "sent" && <Card data-testid="P3-5">{visibleSentRequests.length === 0 ? (nicknameQuery ? searchEmpty : <p>{t("sentEmpty")}</p>) : visibleSentRequests.map(request => <div key={request.targetId} data-testid="P3-5-1" className="friends-sent"><Link to={`/athlete/${request.targetId}`} className="flex items-center gap-2"><Avatar name={request.nickname || t("defaultNickname")} imageUrl={request.profileImage} size="md" /><span>{request.nickname || t("defaultNickname")}<Text as="time" variant="caption" tone="secondary">{request.createdAt > 0 ? new Date(request.createdAt).toLocaleString() : "—"}</Text></span></Link><Button size="sm" disabled={pendingRequests.has(`cancel:${request.targetId}`)} onClick={async () => {
         const key = `cancel:${request.targetId}`;
         if (pendingRequests.has(key)) return;
@@ -263,11 +269,7 @@ export default function FriendsPage({ hideTitle = false }: { hideTitle?: boolean
       {/* Friend list */}
       {tab === "friends" && (
         <Card data-testid="P3-1" padding="none" className="rounded-[var(--r-lg)] overflow-hidden">
-          {loading ? (
-            <div data-testid="P3.loading" className="flex items-center justify-center py-12">
-              <div className="w-6 h-6 border-2 border-[var(--lime)] border-t-transparent rounded-full animate-spin" />
-            </div>
-          ) : visibleFriends.length === 0 ? (
+          {visibleFriends.length === 0 ? (
             nicknameQuery ? searchEmpty :
             <div data-testid="P3.empty" className="px-4 py-12 text-center text-[length:var(--fs-sm)] text-[var(--ink-3)]">
               {t("empty.friends")}
@@ -330,6 +332,8 @@ export default function FriendsPage({ hideTitle = false }: { hideTitle?: boolean
           )}
         </Card>
       )}
+      </>}
+      {page.hasMore && page.error == null && <Button variant="secondary" block loading={page.loading} onClick={page.more}>{t("loadMore")}</Button>}
       </>}
     </div>
   );

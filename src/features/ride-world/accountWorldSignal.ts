@@ -1,12 +1,13 @@
 import type { User } from "firebase/auth";
 import { getRuntimeConfig, isEmulatorRuntime } from "../../services/runtimeConfig";
 
-type Topic = "notification" | "device";
+type Topic = "notification" | "device" | "friend-list";
 type AppCheck = (forceRefresh?: boolean) => Promise<string | null>;
 
 export function accountWorldEndpoint(topic: Topic, projectId?: string): string | undefined {
   const localSignal = topic === "notification" ? import.meta.env.VITE_ORIDER_LOCAL_NOTIFICATION_REDIS
-    : import.meta.env.VITE_ORIDER_LOCAL_DEVICE_REDIS;
+    : topic === "device" ? import.meta.env.VITE_ORIDER_LOCAL_DEVICE_REDIS
+    : import.meta.env.VITE_ORIDER_LOCAL_FRIEND_LIST_SIGNAL_REDIS;
   if (projectId === "demo-orider-lab" && isEmulatorRuntime() && import.meta.env.DEV &&
       import.meta.env.VITE_ORIDER_LOCAL_WORLD === "1" && localSignal === "1") {
     return `ws://127.0.0.1:19487/${topic}-signals`;

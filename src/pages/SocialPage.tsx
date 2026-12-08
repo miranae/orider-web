@@ -9,7 +9,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
 import Avatar from "../components/Avatar";
 import { ErrorState } from "../components/redesign";
-import { Text } from "../theme/components";
+import { Button, Text } from "../theme/components";
 import { useMobile } from "../hooks/useMobile";
 import { ICON_SIZE } from "../theme/tokens/icon";
 
@@ -87,7 +87,9 @@ export default function SocialPage() {
 
 function FriendsTab() {
   const { t } = useTranslation("common");
-  const { friends, friendCode, loading } = useFriends();
+  const { t: friendsT } = useTranslation("friends");
+  const { friends, friendCode, pages } = useFriends("friends");
+  const { loading, hasMore, error, retry, more } = pages.friends;
   const { showToast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const isMobile = useMobile();
@@ -115,6 +117,7 @@ function FriendsTab() {
           <Search size={ICON_SIZE.sm} style={{ color: "var(--ink-4)", flexShrink: 0 }} />
           <input
             type="text"
+            aria-describedby="social-friend-search-scope"
             placeholder={t("social.searchFriendsPlaceholder")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -156,7 +159,7 @@ function FriendsTab() {
       </div>
 
       <div className="flex items-center justify-between" style={{ padding: "14px 16px 8px" }}>
-        <Text variant="eyebrow">{t("social.followingCount", { count: friends.length })}</Text>
+        <Text id="social-friend-search-scope" variant="caption" tone="secondary">{friendsT("searchLoaded")}</Text>
       </div>
 
       {loading && (
@@ -181,7 +184,9 @@ function FriendsTab() {
         </Link>
       ))}
 
-      {!loading && filtered.length === 0 && (
+      {error != null && <Button variant="secondary" onClick={retry}>{friendsT("readFailed")}</Button>}
+      {hasMore && error == null && <Button variant="secondary" block loading={loading} onClick={more}>{friendsT("loadMore")}</Button>}
+      {!loading && error == null && filtered.length === 0 && (
         <div style={{ padding: "var(--space-8) var(--space-6)", textAlign: "center", color: "var(--ink-4)", fontSize: "var(--fs-sm)", lineHeight: 1.5 }}>
           <div>{searchQuery ? t("social.searchEmpty") : t("social.noFriends")}</div>
           {!searchQuery && (
