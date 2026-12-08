@@ -1,4 +1,4 @@
-import { feedSessionKey } from "../services/feedNavigationDepth";
+import { feedSessionKey } from "../services/feedSessionKey";
 import { isHubReturnState } from "../services/hubReturn";
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { useLocation, useNavigationType } from "react-router-dom";
@@ -20,6 +20,10 @@ export function useMainScrollPosition(mainRef: RefObject<HTMLElement | null>, id
     if (!main) return;
     const changedAccount = previousIdentity.current !== identity;
     previousIdentity.current = identity;
+    if (changedAccount) {
+      positions.current.clear();
+      screenPositions.current.clear();
+    }
     const changedPage = previousPath.current !== location.pathname;
     previousPath.current = location.pathname;
     const positionKey = `${feedSessionKey(identity)}:${location.key}`;

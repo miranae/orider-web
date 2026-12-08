@@ -127,6 +127,16 @@ AI 분석 등 저장된 분석 결과는 데이터나 분석기 판이 바뀌어
 
 *Keep the normal release path short. Verify the target, reviewed artifact and critical live behavior, and retain the existing recovery path. Reuse build and test evidence. Require a reproducible failure and concrete impact before adding a blocking release control. Accepted brief transition interruptions and recoverable failures that preserve the live release do not block a merge on their own.*
 
+### P15. 주기적 조회를 만들지 않고, 검색·목록 1회 비용은 데이터가 늘어도 일정하게 둔다
+- 타이머·폴링·일정 간격 새로고침·서버 일정 실행으로 조회를 대신하지 않습니다. 실시간 구독도 새로 만들지 않습니다. 변경은 P11처럼 신호로 받고 값은 다시 조회합니다. 기존 예외(P11의 Redis 경로, 모임 위치 전체 장애 폴러)는 그대로 둡니다.
+- 검색·목록 1회(또는 「더 보기」 1회)에 읽는 문서 수는 한 페이지 상한으로 고정합니다. 컬렉션을 전부 읽거나 많이 읽은 뒤 거르지 않습니다. 정적 파일을 통째로 받아 거르는 방식도 새로 만들지 않습니다. 조건은 색인 질의로 겁니다.
+- 거른 뒤 결과가 모자라도 다음 페이지를 자동으로 더 읽지 않습니다. 짧은 페이지를 그대로 보여 주고, 다음 페이지는 사용자가 「더 보기」를 누를 때만 읽습니다.
+- 입력하는 대로 서버를 부르지 않습니다. 제출할 때, 또는 입력이 멈춘 뒤 1회만 부릅니다. 이미 받은 목록을 화면에서 거르는 것은 괜찮습니다.
+- 쓰기 트리거는 감시하는 필드가 바뀐 경우에만 일하고, 결과가 같으면 쓰지 않습니다.
+- 결정 기록: 서버 ADR [2026-12-08-no-polling-bounded-search-cost](https://github.com/miranae/orider-g1-web/blob/dev/docs/adr/2026-12-08-no-polling-bounded-search-cost.md). 이 원칙 전부터 있던 사례(세그먼트 `overview.json` 통째 받기 등)는 고칠 때 이 원칙을 따릅니다.
+
+*No periodic reads: no timers, polling, interval refresh, scheduled jobs or new realtime listeners as a substitute for queries (existing P11 exceptions stay). A single search/list request (or one "load more") reads at most one page regardless of data size: no read-everything-then-filter, no whole static files, no auto-fetching further pages to fill a filtered result — show the short page and fetch more only on user action. Don't call the server on every keystroke (submit, or once after typing pauses). Write triggers act only when watched fields change and skip identical writes.*
+
 ## 범위 (Scope)
 
 ### P14. 접근성은 일반 사용자 1만 명 전까지 범위 밖이다

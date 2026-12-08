@@ -1,3 +1,4 @@
+import { announceActivityListInvalidation } from "./activityContentChanged";
 import { doc, onSnapshot } from "firebase/firestore";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { activityMapWorldEndpoint, subscribeActivityMapSignals } from "../features/ride-world/activityMapSignalPool";
@@ -100,6 +101,7 @@ function invalidate(entry: Entry, notify = true) {
   if (notify) for (const listener of entry.listeners) listener();
 }
 export function forgetPublicActivityDetail(services: FirebaseServices, id: string, revoked = false) {
+  if (revoked) announceActivityListInvalidation(services, id);
   const entry = scopes.get(services)?.entries.get(id);
   if (!entry) return;
   invalidate(entry, false);
@@ -115,13 +117,17 @@ function watchSignals(scope: Scope, id: string, entry: Entry) {
   const endpoint = activityMapWorldEndpoint(services.firestore.app?.options?.projectId, viewer);
   entry.worldReady = !endpoint;
   entry.firestoreBaselinesNeeded = viewer && !viewer.isAnonymous ? 2 : 1;
+  const changedActivity = () => {
+    announceActivityListInvalidation(services, id);
+    invalidate(entry);
+  };
   const watch = (collection: string, key: string) => {
     let previous: number | undefined;
     return onSnapshot(doc(services.firestore, collection, key), { includeMetadataChanges: true }, snapshot => {
       if (!isCurrent(scope) || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
       const revision = snapshot.data()?.seq ?? 0;
       if (previous === undefined) entry.firestoreBaselinesNeeded--;
-      if (previous !== undefined && revision !== previous) invalidate(entry);
+      if (previous !== undefined && revision !== previous) changedActivity();
       previous = revision;
       if (signalsReady(entry)) releaseBaselineWaiters(entry);
     }, error => {
@@ -130,7 +136,7 @@ function watchSignals(scope: Scope, id: string, entry: Entry) {
       if (isPermissionDeniedError(error) && !entry.firestoreDenied) {
         entry.firestoreDenied = true;
         revokeCachedNativeActivityPhoto(services, id);
-        invalidate(entry);
+        changedActivity();
       }
       releaseBaselineWaiters(entry);
     });
@@ -144,13 +150,13 @@ function watchSignals(scope: Scope, id: string, entry: Entry) {
       if (!entry.worldDenied) {
         entry.worldDenied = true;
         revokeCachedNativeActivityPhoto(services, id);
-        invalidate(entry);
+        changedActivity();
       }
       releaseBaselineWaiters(entry);
     } else if (ready) {
       const accessRestored = entry.worldDenied;
       entry.worldDenied = false;
-      if (accessRestored || changed) invalidate(entry);
+      if (accessRestored || changed) changedActivity();
       if (signalsReady(entry)) releaseBaselineWaiters(entry);
     }
   }) : undefined;

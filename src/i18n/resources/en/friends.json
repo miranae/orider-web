@@ -11,6 +11,7 @@
   "tab.requests": "Requests ({{count}})",
   "tab.requestsAria": "{{count}} incoming friend requests",
   "tabsLabel": "Friends tabs",
+  "searchNickname": "Search by nickname",
   "empty.friends": "No friends yet. Add someone with their friend code!",
   "empty.requests": "No incoming friend requests.",
   "remove": "Remove",
