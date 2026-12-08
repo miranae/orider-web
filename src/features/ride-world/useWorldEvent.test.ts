@@ -78,7 +78,7 @@ it("운영 구독에 App Check 토큰을 보내고 4001 만료 뒤 새 토큰으
 });
 
 it("운영 신호 전용 구독은 토픽별 플래그가 켜졌을 때만 운영 월드에 연결한다(g1-web#4214)", async () => {
-  const signal = (topic?: "discord" | "spectator") => ({ topic, changed: vi.fn(), disconnected: vi.fn() });
+  const signal = (topic?: "discord" | "spectator") => ({ topic, changed: vi.fn(), disconnected: vi.fn(), phaseChanged: vi.fn() });
   resetRuntimeConfigForTests({ firebaseProjectId: "miranae-orider-g1", worldEventViewsEnabled: true });
   expect(isProductionWorldSignalEnabled()).toBe(false);
   renderHook(() => useWorldEvent("meeting", user, undefined, undefined, signal(), undefined, false, true));
@@ -97,6 +97,8 @@ it("운영 신호 전용 구독은 토픽별 플래그가 켜졌을 때만 운�
   expect(socket.sent[0]).toMatchObject({ type: "event_subscribe", eventId: "meeting", signalOnly: true, appCheck: "app-check" });
   act(() => socket.receive({ v: 1, type: "event_signal", eventId: "meeting", meetingVersion: "1700000000:000000001" }));
   expect(meeting.changed).toHaveBeenCalledWith("1700000000:000000001");
+  act(() => socket.receive({ v: 1, type: "event_signal", eventId: "meeting", meetingPhase: "LIVE" }));
+  expect(meeting.phaseChanged).toHaveBeenCalledWith("LIVE");
   resetRuntimeConfigForTests({ firebaseProjectId: "miranae-orider-g1", worldEventViewsEnabled: true, worldSpectatorSignalsEnabled: true });
   expect(isProductionWorldSignalEnabled("spectator")).toBe(true);
 });
