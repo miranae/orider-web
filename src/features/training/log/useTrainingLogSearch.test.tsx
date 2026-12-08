@@ -1,10 +1,13 @@
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { FirebaseError } from "firebase/app";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import type { Activity } from "@shared/types";
 import { loadActivityDiscovery, type DiscoveryActivity } from "../../../services/activityDiscovery";
 import { track } from "../../../services/analytics";
+import { logClientError } from "../../../services/errorLogger";
+import { RetainedPageContext } from "../../../contexts/RetainedPageContext";
 import { TrainingLogSearchField, TrainingLogSearchResults } from "./TrainingLogSearch";
 import { useTrainingLogSearch } from "./useTrainingLogSearch";
 
@@ -12,6 +15,7 @@ const auth = vi.hoisted(() => ({ user: { uid: "owner" } }));
 vi.mock("../../../contexts/AuthContext", () => ({ useAuth: () => auth }));
 vi.mock("../../../services/activityDiscovery", () => ({ loadActivityDiscovery: vi.fn() }));
 vi.mock("../../../services/analytics", () => ({ track: vi.fn(), trackEmbedded: vi.fn() }));
+vi.mock("../../../services/errorLogger", () => ({ logClientError: vi.fn() }));
 
 const activity = (id: string, description: string, startTime = 10): DiscoveryActivity =>
   ({ id, description, startTime, type: "Ride", userId: "owner" }) as DiscoveryActivity;
@@ -25,6 +29,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   reads.mockReset();
   vi.mocked(track).mockClear();
+  vi.mocked(logClientError).mockClear();
 });
 
 afterEach(() => vi.useRealTimers());
@@ -87,4 +92,41 @@ describe("training log search", () => {
     expect(result.current.rows.map(row => row.id)).toEqual(["later"]);
     expect(events()).toHaveLength(1);
   });
+  it("reuses the loaded page when a retained workout log becomes visible again", async () => {
+    reads.mockResolvedValue(page([activity("found", "Ride route")], "ad1.next"));
+    function Log({ visible }: { visible: boolean }) {
+      return <RetainedPageContext.Provider value={visible}><SearchLog /></RetainedPageContext.Provider>;
+    }
+    function SearchLog() {
+      const search = useTrainingLogSearch([], "all");
+      return <><TrainingLogSearchField search={search} /><TrainingLogSearchResults search={search} /></>;
+    }
+    const view = render(<MemoryRouter><Log visible /></MemoryRouter>);
+    fireEvent.change(screen.getByTestId("P1-1-2"), { target: { value: "ride" } });
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(screen.getByRole("link", { name: /Ride route/ })).toBeInTheDocument();
+    view.rerender(<MemoryRouter><Log visible={false} /></MemoryRouter>);
+    view.rerender(<MemoryRouter><Log visible /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: /Ride route/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "더보기" })).toBeEnabled();
+    expect(reads).toHaveBeenCalledTimes(1);
+    expect(events()).toHaveLength(1);
+  });
+
+  it("reports a web lookup failure without including the search text and retries the first page", async () => {
+    reads.mockRejectedValueOnce(new FirebaseError("functions/unavailable", "Sensitive title"))
+      .mockResolvedValueOnce(page([activity("found", "Sensitive title")]));
+    const { result } = renderHook(() => useTrainingLogSearch([], "all"), { wrapper });
+    act(() => result.current.change("Sensitive title"));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(result.current.error).toBe(true);
+    expect(logClientError).toHaveBeenCalledExactlyOnceWith("TrainingLogPage.searchActivities", new Error("activity_discovery_failed"),
+      { scope: "self", continuation: false, code: "functions/unavailable" }, expect.anything(), auth.user);
+    expect(events()).toHaveLength(0);
+    await act(async () => result.current.retry());
+    expect(result.current.rows.map(row => row.id)).toEqual(["found"]);
+    expect(result.current.error).toBe(false);
+    expect(events()).toHaveLength(1);
+  });
+
 });

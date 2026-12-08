@@ -38,6 +38,7 @@ export function TrainingLogSearchResults({ search }: { search: TrainingLogSearch
           const path = `/activity/${encodeURIComponent(activity.id)}`;
           return <li key={activity.id}>
             <LocalizedLink to={path} className={listActionClass()} onClick={embedded ? event => {
+              if (event.defaultPrevented) return;
               event.preventDefault();
               navigate(path);
             } : undefined}>

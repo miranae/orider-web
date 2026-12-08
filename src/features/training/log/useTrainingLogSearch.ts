@@ -1,3 +1,4 @@
+import { FirebaseError } from "firebase/app";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import type { Activity } from "@shared/types";
@@ -6,6 +7,7 @@ import { useRetainedPageVisible } from "../../../contexts/RetainedPageContext";
 import { useFirebaseServices } from "../../../contexts/FirebaseServicesContext";
 import { useQuietSearchInput, useSearchResultsAnalytics } from "../../../hooks/useSearchResultsAnalytics";
 import { loadActivityDiscovery } from "../../../services/activityDiscovery";
+import { logClientError } from "../../../services/errorLogger";
 import { getDiscipline } from "../../../utils/disciplineFilter";
 
 const PAGE_SIZE = 20;
@@ -30,9 +32,10 @@ export function useTrainingLogSearch(monthActivities: Activity[], sport: string,
   const tokens = useMemo(() => query.toLowerCase().split(/[^\p{L}\p{N}]+/gu).filter(Boolean), [query]);
   const keyword = tokens[0];
   const canSearch = Boolean(user && keyword && keyword.length <= 200);
-  const session = useMemo(() => ({ user, services, value, visible }), [user, services, value, visible]);
+  const session = useMemo(() => ({ user, services, value }), [user, services, value]);
   const [remote, setRemote] = useState({ session, page: EMPTY_PAGE });
   const [limit, setLimit] = useState({ session, count: PAGE_SIZE });
+  const started = useRef<typeof session | null>(null);
   const inFlight = useRef<AbortController | null>(null);
   const page = remote.session === session ? remote.page : EMPTY_PAGE;
   const visibleLimit = limit.session === session ? limit.count : PAGE_SIZE;
@@ -57,20 +60,29 @@ export function useTrainingLogSearch(monthActivities: Activity[], sport: string,
         session,
         count: (current.session === session ? current.count : PAGE_SIZE) + PAGE_SIZE,
       }));
-    } catch {
-      if (!controller.signal.aborted) setRemote({ session, page: { ...previous, status: "error" } });
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (services.scope !== "embedded" && !(error instanceof Error && error.message === "account_changed")) {
+        const code = error instanceof FirebaseError ? error.code : undefined;
+        logClientError("TrainingLogPage.searchActivities", new Error("activity_discovery_failed"),
+          { scope: "self", continuation: Boolean(cursor), code }, services, user);
+      }
+      setRemote({ session, page: { ...previous, status: "error" } });
     } finally {
       if (inFlight.current === controller) inFlight.current = null;
     }
   }, [canSearch, keyword, query, services, session, settledQuery, visible]);
 
+  useEffect(() => () => {
+    inFlight.current?.abort();
+    inFlight.current = null;
+  }, [session]);
+
   useEffect(() => {
+    if (!visible || !canSearch || settledQuery !== query || started.current === session) return;
+    started.current = session;
     void fetchPage(EMPTY_PAGE);
-    return () => {
-      inFlight.current?.abort();
-      inFlight.current = null;
-    };
-  }, [fetchPage]);
+  }, [canSearch, fetchPage, query, session, settledQuery, visible]);
 
   const rows = useMemo(() => {
     if (!query || !tokens.length) return [];
