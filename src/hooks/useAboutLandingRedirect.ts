@@ -2,7 +2,16 @@ import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { stripLangPrefix } from "../i18n/detector";
-import { aboutLandingTarget, readLandingUrl } from "../utils/aboutLandingRedirect";
+import { getInitialUrl } from "../services/initialUrl";
+import { ABOUT_SEEN_KEY, aboutLandingTarget } from "../utils/aboutLandingRedirect";
+
+function readAboutSeen(): boolean {
+  try {
+    return window.sessionStorage.getItem(ABOUT_SEEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 /** Decided once per document: later in-app visits to the home never redirect. */
 let landingDecided = false;
@@ -18,11 +27,12 @@ export function useAboutLandingRedirect(): void {
       lang: location.pathname.split("/")[1] ?? "",
       path: stripLangPrefix(location.pathname),
       search: location.search,
-      landingUrl: readLandingUrl(),
+      landingUrl: getInitialUrl(),
       currentUrl: window.location.href,
       referrer: document.referrer,
       authLoading,
       signedIn: Boolean(user),
+      aboutSeen: readAboutSeen(),
     });
     // Full document load: the about page is a static file, not an SPA route.
     if (target) window.location.replace(target);

@@ -13,6 +13,9 @@
 /** Languages that ship a static about page under public/<lang>/about/. */
 const ABOUT_PAGE_LANGS = new Set(["ko", "en"]);
 
+/** Firebase Auth handler hosts of Orider projects; a referrer from these is a sign-in return. */
+const AUTH_HANDLER_HOSTS = new Set(["miranae-orider-g1.firebaseapp.com", "orider-dev.firebaseapp.com"]);
+
 /** A referrer that means "already inside Orider" (same site, about page, auth handler) — never redirect. */
 function isInternalReferrer(referrer: string, currentUrl: string): boolean {
   let host: string;
@@ -27,12 +30,15 @@ function isInternalReferrer(referrer: string, currentUrl: string): boolean {
   } catch {
     currentHost = null;
   }
-  return host === currentHost || host === "orider.co.kr" || host.endsWith(".orider.co.kr") || host.endsWith(".firebaseapp.com");
+  return host === currentHost || host === "orider.co.kr" || host.endsWith(".orider.co.kr") || AUTH_HANDLER_HOSTS.has(host);
 }
 
-function normalizedPath(url: string): string | null {
+/** Path of a URL with no query and no fragment, or null (unparsable, or it carried either). */
+function bareNormalizedPath(url: string): string | null {
   try {
-    const path = new URL(url).pathname;
+    const parsed = new URL(url);
+    if (parsed.search !== "" || parsed.hash !== "") return null;
+    const path = parsed.pathname;
     return path.length > 1 ? path.replace(/\/+$/, "") : path;
   } catch {
     return null;
@@ -44,31 +50,31 @@ export interface AboutLandingInput {
   /** Path without the language prefix; the home is "/". */
   path: string;
   search: string;
-  /** URL of the document the tab first loaded (navigation timing entry), or null if unknown. */
+  /** URL the tab first loaded, captured before boot code strips handoff/invite params; null if unknown. */
   landingUrl: string | null;
   currentUrl: string;
   referrer: string;
   authLoading: boolean;
   /** Any Firebase user, anonymous guests included. */
   signedIn: boolean;
+  /** The static about page ran in this tab (session flag), so a referrer-less return is not a first visit. */
+  aboutSeen: boolean;
 }
 
 /** Returns the about page path to replace the current page with, or null to stay. */
 export function aboutLandingTarget(input: AboutLandingInput): string | null {
   if (input.path !== "/" || input.search !== "") return null;
   if (!ABOUT_PAGE_LANGS.has(input.lang)) return null;
-  if (input.authLoading || input.signedIn) return null;
+  if (input.authLoading || input.signedIn || input.aboutSeen) return null;
   if (isInternalReferrer(input.referrer, input.currentUrl)) return null;
   if (input.landingUrl === null) return null;
-  const landing = normalizedPath(input.landingUrl);
+  // A landing URL with a query or fragment (handoff, invite, search) is never a plain home visit,
+  // even after boot code removed it from the address bar.
+  const landing = bareNormalizedPath(input.landingUrl);
   // The bare root "/" reaches the home through the locale redirect, so it counts as landing on it.
-  if (landing === null || (landing !== "/" && landing !== normalizedPath(input.currentUrl))) return null;
+  if (landing === null || (landing !== "/" && landing !== bareNormalizedPath(input.currentUrl))) return null;
   return `/${input.lang}/about/`;
 }
 
-/** URL of the first document loaded in this tab, independent of later client-side navigation. */
-export function readLandingUrl(): string | null {
-  if (typeof performance === "undefined" || typeof performance.getEntriesByType !== "function") return null;
-  const entry = performance.getEntriesByType("navigation")[0];
-  return entry && typeof entry.name === "string" && entry.name !== "" ? entry.name : null;
-}
+/** Session key the static about pages set (public/about/landing-seen.js). */
+export const ABOUT_SEEN_KEY = "orider:about-seen";
