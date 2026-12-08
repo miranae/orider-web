@@ -10,6 +10,7 @@ const base: AboutLandingInput = {
   referrer: "",
   authLoading: false,
   signedIn: false,
+  aboutSeen: false,
 };
 
 describe("aboutLandingTarget", () => {
@@ -48,6 +49,23 @@ describe("aboutLandingTarget", () => {
   it("keeps the home when returning from the sign-in handler on an orider subdomain or firebaseapp.com", () => {
     expect(aboutLandingTarget({ ...base, referrer: "https://auth.orider.co.kr/" })).toBeNull();
     expect(aboutLandingTarget({ ...base, referrer: "https://miranae-orider-g1.firebaseapp.com/__/auth/handler" })).toBeNull();
+  });
+
+  it("redirects visitors coming from an unrelated Firebase Hosting site", () => {
+    expect(aboutLandingTarget({ ...base, referrer: "https://example.firebaseapp.com/" })).toBe("/ko/about/");
+  });
+
+  it("keeps the home when the about page was already seen in this tab, even without a referrer", () => {
+    expect(aboutLandingTarget({ ...base, aboutSeen: true })).toBeNull();
+  });
+
+  it("keeps the home when the landing URL carried a query that boot code stripped before mount", () => {
+    expect(aboutLandingTarget({ ...base, landingUrl: "https://orider.co.kr/ko?handoff=expired" })).toBeNull();
+    expect(aboutLandingTarget({ ...base, landingUrl: "https://orider.co.kr/ko?q=seoul" })).toBeNull();
+  });
+
+  it("keeps the home when the landing URL carried a fragment (app handoff, impersonation)", () => {
+    expect(aboutLandingTarget({ ...base, landingUrl: "https://orider.co.kr/ko#handoff=expired" })).toBeNull();
   });
 
   it("keeps the home when the referrer is the same site on another host (stage, preview)", () => {
