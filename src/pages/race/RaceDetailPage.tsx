@@ -66,7 +66,9 @@ export default function RaceDetailPage() {
     [t("race.field.region"), [race.regions.join(" "), race.venue].filter(Boolean).join(" · ")],
     [t("race.field.distances"), race.distances.map((e) => (e.distanceKm === null ? e.label : `${e.label} ${formatRaceDistance(e.distanceKm)}km`)).join(" · ")],
     [t("race.field.registration"), open || close ? `${open ?? "?"} – ${close ?? "?"}` : t("race.status.unknown")],
-    [t("race.field.lastVerified"), new Date(race.lastVerifiedAt).toLocaleDateString(locale, { year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Seoul" })],
+    [t("race.field.lastVerified"), race.lastVerifiedAt === null
+      ? ""
+      : new Date(race.lastVerifiedAt).toLocaleDateString(locale, { year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Seoul" })],
   ];
 
   return (
@@ -88,9 +90,11 @@ export default function RaceDetailPage() {
         </dl>
       </Card>
       <Alert variant="warning" role="note">{t("race.verifyNotice")}</Alert>
-      <a className={buttonClass({ variant: "primary" })} href={race.officialUrl} target="_blank" rel="noopener noreferrer" style={{ alignSelf: "flex-start" }}>
-        {t("race.officialLink")} <ExternalLink size={ICON_SIZE.sm} aria-hidden="true" />
-      </a>
+      {race.officialUrl && (
+        <a className={buttonClass({ variant: "primary" })} href={race.officialUrl} target="_blank" rel="noopener noreferrer" style={{ alignSelf: "flex-start" }}>
+          {t("race.officialLink")} <ExternalLink size={ICON_SIZE.sm} aria-hidden="true" />
+        </a>
+      )}
     </div>
   );
 }
