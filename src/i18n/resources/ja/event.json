@@ -671,6 +671,8 @@
   "participantTable.col.speed": "速度",
   "participantTable.status.lostSignal": "信号なし",
   "filter.region": "地域",
+  "filter.searchPlaceholder": "イベント名または地域",
+  "button.search": "検索",
   "filter.statusLabel": "進行状況",
   "filter.typeLabel": "イベントの種類",
   "filter.dateLabel": "日付の範囲",
