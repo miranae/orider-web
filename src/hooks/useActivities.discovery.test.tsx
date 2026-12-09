@@ -1,5 +1,7 @@
 import { createElement, type ReactNode } from "react";
-import { ActivityListMemoryContext, createActivityListMemory } from "../contexts/ActivityListMemory";
+import { ActivityListMemoryContext, createActivityListMemory, useActivityListSession } from "../contexts/ActivityListMemory";
+import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
+import { announceActivityContentChange, announceActivityListInvalidation } from "../services/activityContentChanged";
 import {act,renderHook,waitFor} from '@testing-library/react';
 import {beforeEach,expect,it,vi} from 'vitest';
 import {useActivities,useActivitySearch} from './useActivities';
@@ -44,6 +46,76 @@ function withMemory(memory = createActivityListMemory()) {
   return ({ children }: { children?: ReactNode }) =>
     createElement(ActivityListMemoryContext.Provider, { value: memory }, children);
 }
+
+const homeLists = [
+  {
+    name: "feed",
+    useList: () => {
+      const feed = useActivities("all", [], { navigationKey: "home" });
+      return { items: feed.activities, loadMore: feed.loadMore, limit: 10 };
+    },
+  },
+  {
+    name: "search",
+    useList: () => {
+      const search = useActivitySearch("all", undefined, "home", { keyword: "ride", datePreset: "all" });
+      return { items: search.results, loadMore: search.loadMoreServer, limit: 20 };
+    },
+  },
+] as const;
+
+it.each(homeLists)("keeps the $name depth on a comment signal and refreshes once on an access signal", async ({ useList }) => {
+  const viewer = state.user as FirebaseServices["auth"]["currentUser"];
+  const services = { ...state.services, auth: { currentUser: viewer } } as unknown as FirebaseServices;
+  function Session({ children }: { children?: ReactNode }) {
+    const memory = useActivityListSession(services, viewer);
+    return createElement(ActivityListMemoryContext.Provider, { value: memory }, children);
+  }
+  state.read.mockResolvedValueOnce(page(["first"], "ad1.next"))
+    .mockResolvedValueOnce(page(["changed"], "ad1.last"))
+    .mockResolvedValueOnce(page(["last"]))
+    .mockResolvedValueOnce(page(["first"]));
+  const { result } = renderHook(useList, { wrapper: Session });
+  await waitFor(() => expect(result.current.items).toHaveLength(1));
+  await act(async () => result.current.loadMore());
+  await waitFor(() => expect(result.current.items).toHaveLength(2));
+
+  act(() => announceActivityContentChange("changed", { commentsOnly: true }));
+  expect(result.current.items.map(item => item.id)).toEqual(["first", "changed"]);
+  expect(state.read).toHaveBeenCalledTimes(2);
+
+  await act(async () => result.current.loadMore());
+  await waitFor(() => expect(result.current.items).toHaveLength(3));
+  expect(state.read.mock.calls[2]![1]).toMatchObject({ cursor: "ad1.last" });
+  act(() => announceActivityListInvalidation(services, "changed"));
+  await waitFor(() => expect(result.current.items.map(item => item.id)).toEqual(["first"]));
+  expect(state.read).toHaveBeenCalledTimes(4);
+  expect(state.read.mock.calls[3]![1]).toMatchObject({ limit: result.current.limit });
+  expect(state.read.mock.calls[3]![1]).not.toHaveProperty("cursor");
+});
+
+it.each(homeLists)("restarts the open $name with one first page when load more finds an expired approval", async ({ useList }) => {
+  const initial = page(["first"], "ad1.next");
+  state.read.mockResolvedValueOnce(initial)
+    .mockResolvedValueOnce({ ...page(["second"], "ad1.expired"), expiresAt: initial.expiresAt + 60_000 })
+    .mockImplementationOnce(async () => page(["renewed"], "ad1.fresh"));
+  const { result } = renderHook(useList, { wrapper: withMemory() });
+  await waitFor(() => expect(result.current.items).toHaveLength(1));
+  await act(async () => result.current.loadMore());
+  await waitFor(() => expect(result.current.items).toHaveLength(2));
+
+  const clock = vi.spyOn(Date, "now").mockReturnValue(initial.expiresAt);
+  try {
+    expect(state.read).toHaveBeenCalledTimes(2);
+    await act(async () => result.current.loadMore());
+    await waitFor(() => expect(result.current.items.map(item => item.id)).toEqual(["renewed"]));
+    expect(state.read).toHaveBeenCalledTimes(3);
+    expect(state.read.mock.calls[2]![1]).toMatchObject({ limit: result.current.limit });
+    expect(state.read.mock.calls[2]![1]).not.toHaveProperty("cursor");
+  } finally {
+    clock.mockRestore();
+  }
+});
 
 it("restores the home list without re-reading and continues with the original period and cursor", async () => {
   state.read.mockResolvedValueOnce(page(["first"], "ad1.next"))

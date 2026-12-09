@@ -66,7 +66,7 @@ export function createActivitySocialMutationClient(invoke: Invoke = (name, paylo
     editComment: (activityId: string, commentId: string, text: string) =>
       invoke<{ activityId: string; commentId: string; text: string }, { commentId: string; text: string }>(
         "editActivityComment", { activityId, commentId, text },
-      ).then(result => { announceActivityContentChange(activityId); return result; }),
+      ).then(result => { announceActivityContentChange(activityId, { commentsOnly: true }); return result; }),
     reportComment: (activityId: string, commentId: string, note: string) =>
       invoke<{ activityId: string; commentId: string; reason: "other"; note: string }, { reportId: string; status: string; duplicate: boolean }>(
         "reportActivitySocialContent", { activityId, commentId, reason: "other", note },
@@ -78,7 +78,7 @@ export function createActivitySocialMutationClient(invoke: Invoke = (name, paylo
     deleteComment: (activityId: string, commentId: string) =>
       invoke<{ activityId: string; commentId: string }, { deleted: boolean }>(
         "deleteActivityComment", { activityId, commentId },
-      ).then(result => { announceActivityContentChange(activityId); return result; }),
+      ).then(result => { announceActivityContentChange(activityId, { commentsOnly: true }); return result; }),
   };
 }
 

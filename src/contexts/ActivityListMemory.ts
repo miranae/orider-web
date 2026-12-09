@@ -79,7 +79,8 @@ export function useActivityListSession(services: FirebaseServices, user: Firebas
   ), [services, user, signedInAt, delegation]);
   useEffect(() => {
     const changed = (event: Event) => {
-      const detail = (event as CustomEvent<{ activityId?: string; membershipMayChange?: boolean }>).detail;
+      const detail = (event as CustomEvent<{ activityId?: string; membershipMayChange?: boolean; commentsOnly?: boolean }>).detail;
+      if (detail?.commentsOnly && !detail.membershipMayChange) return;
       memory.invalidate(detail?.membershipMayChange ? undefined : detail?.activityId);
     };
     window.addEventListener("orider:activity-content-changed", changed);
