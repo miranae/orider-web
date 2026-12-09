@@ -1,4 +1,6 @@
 import { useEmbeddedContent } from "../embedded/surfaceLoading";
+import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { lazyWithRetry as lazy } from "../utils/lazyWithRetry";
 import "./EventControls.css";
 import { Bell, CalendarDays, ChevronDown, Eye, Mountain, Users } from "lucide-react";
@@ -18,12 +20,15 @@ import { ErrorBoundary } from "../components/ErrorBoundary";
 import { decodeTrack, encodePolyline } from "../utils/polyline";
 import { getMapboxToken } from "../utils/mapbox";
 import { getStorage, ref, getDownloadURL } from "firebase/storage";
-import { Button, Card, Chip, DropdownSelect, Text, buttonClass } from "../theme/components";
+import { Button, Card, Chip, DropdownSelect, Input, Text, buttonClass } from "../theme/components";
+import { useSearchResultsAnalytics } from "../hooks/useSearchResultsAnalytics";
 import type { MapRef } from "react-map-gl/mapbox";
 import { MAP_STYLE, DEFAULT_VIEW } from "../utils/mapbox";
 import { buildMonthCells, firstPolylinePoint } from "../features/event/discovery/eventViews";
 import { ICON_SIZE } from "../theme/tokens/icon";
 import TabNav from "../components/TabNav";
+import { RacePreview, RaceSection, useRaces } from "../features/race/RaceList";
+import "../features/race/RaceList.css";
 
 const MapGL = lazy(() => Promise.all([import("react-map-gl/mapbox"), import("mapbox-gl/dist/mapbox-gl.css")]).then(([module]) => module));
 const Marker = lazy(() => import("react-map-gl/mapbox").then(module => ({ default: module.Marker })));
@@ -32,9 +37,15 @@ const Popup = lazy(() => import("react-map-gl/mapbox").then(module => ({ default
 type EventStatus = "OPEN" | "LIVE" | "FINISHED" | "CANCELLED" | "DRAFT" | "UNKNOWN";
 type DisplayEventStatus = EventStatus | "PAST";
 type EventVisibility = "PUBLIC" | "GROUP" | "PRIVATE" | "UNKNOWN";
-type DatePreset = "ALL" | "WEEKEND" | "MONTH";
+const DATE_PRESETS = ["ALL", "WEEKEND", "MONTH"] as const;
+type DatePreset = typeof DATE_PRESETS[number];
 type EventView = "LIST" | "CALENDAR" | "MAP";
-type EventDifficulty = "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
+const EVENT_DIFFICULTIES = ["BEGINNER", "INTERMEDIATE", "ADVANCED", "EXPERT"] as const;
+type EventDifficulty = typeof EVENT_DIFFICULTIES[number];
+const DEFAULT_FILTERS = { status: "ALL", type: "ALL", region: "ALL", date: "ALL", difficulty: "ALL" };
+/** 이벤트 화면 위쪽 구분(#2203) — 외부 대회는 races 에서 읽어 화면에서만 함께 보인다. */
+export type EventKind = "ALL" | "EVENTS" | "RACES";
+export const EVENT_KINDS: readonly EventKind[] = ["ALL", "EVENTS", "RACES"];
 
 const PUBLIC_EVENT_STATUSES = ["OPEN", "LIVE", "FINISHED"] as const;
 
@@ -63,11 +74,18 @@ interface EventInfo {
   inlinePolyline?: string;
 }
 
+const EMPTY_EVENTS: EventInfo[] = [];
+
+// S-3 generateKeywords indexes prefixes of lowercase Unicode letter/number tokens.
+function tokenizeEventSearch(text: string) {
+  return text.toLowerCase().split(/[^\p{L}\p{N}]+/gu).filter(Boolean);
+}
+
 const STATUS_TAB_KEYS: Array<{ k: "ALL" | EventStatus; labelKey: string }> = [
-  { k: "ALL", labelKey: "filter.all" },
+  { k: "ALL", labelKey: "discovery.upcoming" },
   { k: "OPEN", labelKey: "status.open" },
   { k: "LIVE", labelKey: "status.live" },
-  { k: "FINISHED", labelKey: "status.finished" },
+  { k: "FINISHED", labelKey: "discovery.past" },
 ];
 
 const STATUS_META_KEYS: Record<DisplayEventStatus, { labelKey: string; color: string; chip: "lime" | "aqua" | null }> = {
@@ -235,6 +253,18 @@ export function matchesDatePreset(startTime: number, preset: DatePreset, now = n
 
 export default function EventsPage() {
   const { t } = useTranslation("event");
+  const embedded = useEmbeddedMode();
+  const { pathname, state: locationState } = useLocation();
+  const [params, setParams] = useSearchParams();
+  const query = params.get("q")?.trim() ?? "";
+  const searchWords = useMemo(() => tokenizeEventSearch(query), [query]);
+  const statusFilter = STATUS_TAB_KEYS.find(({ k }) => k === params.get("status")?.toUpperCase())?.k ?? "ALL";
+  const publicList = statusFilter === "FINISHED" ? "past" : "upcoming";
+  const [search, setSearch] = useState({ query, publicList, draft: query, cursor: undefined as string | undefined });
+  const sameSearch = search.query === query && search.publicList === publicList;
+  if (!sameSearch) setSearch({ query, publicList, draft: search.query === query ? search.draft : query, cursor: undefined });
+  const pageCursor = sameSearch ? search.cursor : undefined;
+  const setPageCursor = (cursor: string | undefined) => setSearch(current => ({ ...current, cursor }));
   const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(max-width: 900px)").matches);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 900px)");
@@ -248,29 +278,43 @@ export default function EventsPage() {
   // 임베드(앱 탐색 탭)는 별도 Firebase app 을 쓴다 — 싱글턴 대신 주입된 인스턴스(#847).
   const services = useFirebaseServices();
   const { firestore } = services;
-  const [events, setEvents] = useState<EventInfo[]>([]);
+  const [loadedEvents, setEvents] = useState<EventInfo[]>(EMPTY_EVENTS);
   const [coursePolylines, setCoursePolylines] = useState<Record<string, string>>({});
   const [courseThumbs, setCourseThumbs] = useState<Record<string, string>>({});
   const viewer = services.auth.currentUser;
-  const [pageCursor, setPageCursor] = useState<string>();
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [pageError, setPageError] = useState<unknown>(null);
   const [pageAttempt, setPageAttempt] = useState(0);
-  const pageScope = useMemo(() => ({ services, viewer, pageCursor, pageAttempt }), [services, viewer, pageCursor, pageAttempt]);
+  const pageScope = useMemo(() => ({ services, viewer, pageCursor, pageAttempt, query, publicList }), [services, viewer, pageCursor, pageAttempt, query, publicList]);
   const pageScopeRef = useRef(pageScope);
   pageScopeRef.current = pageScope;
   const [resolvedPageScope, setResolvedPageScope] = useState<typeof pageScope | null>(null);
   const loading = resolvedPageScope !== pageScope;
+  const events = loading ? EMPTY_EVENTS : loadedEvents;
   const [participation, setParticipation] = useState<{ scope: typeof pageScope; key: string; ids: Set<string>; unknown: Set<string> } | null>(null);
-  const [statusFilter, setStatusFilter] = useState<"ALL" | EventStatus>("ALL");
-  const [typeFilter, setTypeFilter] = useState<string>("ALL");
-  const [regionFilter, setRegionFilter] = useState<string>("ALL");
-  const [datePreset, setDatePreset] = useState<DatePreset>("ALL");
+  const typeFilter = TYPE_FILTER_KEYS.find(({ k }) => k === params.get("type")?.toUpperCase())?.k ?? "ALL";
+  const requestedRegion = params.get("region")?.trim() || "ALL";
+  const regionFilter = requestedRegion.toLowerCase();
+  const datePreset = DATE_PRESETS.find(preset => preset === params.get("date")?.toUpperCase()) ?? "ALL";
+  const difficultyFilter = EVENT_DIFFICULTIES.find(difficulty => difficulty === params.get("difficulty")?.toUpperCase()) ?? "ALL";
+  const updateFilters = (changes: Partial<typeof DEFAULT_FILTERS & { q: string }>) => {
+    // 같은 화면의 메뉴 검색은 라우터가 다시 그리기 전에 브라우저 주소에 반영될 수 있다.
+    const current = window.location.pathname === pathname ? new URLSearchParams(window.location.search) : params;
+    const next = new URLSearchParams(current);
+    for (const [key, value] of Object.entries(changes)) {
+      if (!value || (key !== "q" && value === "ALL")) next.delete(key);
+      else next.set(key, value);
+    }
+    if (next.toString() !== current.toString()) setParams(next, {
+      replace: embedded, preventScrollReset: true, state: changes.q === undefined ? locationState : null,
+    });
+  };
   const [view, setView] = useState<EventView>("LIST");
   const [calendarMonth, setCalendarMonth] = useState(() => new Date());
   const [mapEventId, setMapEventId] = useState<string | null>(null);
-  const [difficultyFilter, setDifficultyFilter] = useState<"ALL" | EventDifficulty>("ALL");
   const [now, setNow] = useState(() => Date.now());
+  const [kind, setKind] = useState<EventKind>("ALL");
+  const races = useRaces();
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 15_000);
@@ -280,7 +324,7 @@ export default function EventsPage() {
   useEffect(() => {
     let cancelled = false;
     const current = () => !cancelled && pageScopeRef.current === pageScope && services.auth.currentUser === viewer;
-    setEvents([]);
+    setEvents(EMPTY_EVENTS);
     setParticipation(null);
     setCoursePolylines({});
     setCourseThumbs({});
@@ -288,7 +332,9 @@ export default function EventsPage() {
     setNextCursor(null);
     (async () => {
       try {
-        const snap = await getPublicEvents([...PUBLIC_EVENT_STATUSES], pageCursor, services);
+        const [keyword, ...remainingWords] = searchWords;
+        if (query && !keyword) return;
+        const snap = await getPublicEvents(publicList, pageCursor, services, keyword);
         if (!current()) return;
         setNextCursor(snap.nextCursor);
         const list: EventInfo[] = [];
@@ -296,7 +342,11 @@ export default function EventsPage() {
           const d = doc.data();
           const info = d.info || {};
           // 공개 목록 방어선: 서버 쿼리와 같은 조건을 클라이언트에서도 한 번 더 확인한다.
-          if (!isPublicEventInfo(info, true)) return;
+          if (!isPublicEventInfo(info, true) || (info.status === "FINISHED") !== (publicList === "past")) return;
+          if (remainingWords.length) {
+            const words = tokenizeEventSearch(`${info.name ?? ""} ${info.region ?? ""}`);
+            if (!remainingWords.every(word => words.some(candidate => candidate.startsWith(word)))) return;
+          }
           list.push({
             id: doc.id,
             name: info.name || t("noName"),
@@ -312,7 +362,7 @@ export default function EventsPage() {
             round: typeof info.round === "number" ? info.round : undefined,
             viewerCount: typeof d.counters?.viewerCount === "number" ? d.counters.viewerCount : undefined,
             followerCount: typeof d.counters?.followerCount === "number" ? d.counters.followerCount : undefined,
-            difficulty: (["BEGINNER", "INTERMEDIATE", "ADVANCED", "EXPERT"] as const).includes(info.difficulty) ? info.difficulty : undefined,
+            difficulty: EVENT_DIFFICULTIES.includes(info.difficulty) ? info.difficulty : undefined,
             registered: registeredEventCount(d.counters?.totalRegistered),
             maxParticipants: info.settings?.maxParticipants ?? info.maxParticipants,
             distance: typeof info.distance === "number" ? info.distance / 1000 : undefined,
@@ -332,11 +382,12 @@ export default function EventsPage() {
         setResolvedPageScope(pageScope);
 
         // courseGpx가 URL인 이벤트 — 비동기 fetch 후 inlinePolyline 채워 setEvents 업데이트
+        const resultIds = new Set(list.map(event => event.id));
         const urlGpxEvents = snap.docs.filter((d) => {
           const info = d.data().info || {};
           const cg: string = typeof info.courseGpx === "string" ? info.courseGpx : "";
           const noCourseIds = !Array.isArray(info.courseIds) || info.courseIds.length === 0;
-          return noCourseIds && cg && /^https?:\/\//i.test(cg.trim());
+          return resultIds.has(d.id) && noCourseIds && cg && /^https?:\/\//i.test(cg.trim());
         });
         if (urlGpxEvents.length > 0) {
           (async () => {
@@ -400,7 +451,7 @@ export default function EventsPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [firestore, services, viewer, pageCursor, pageScope]);
+  }, [firestore, services, viewer, pageCursor, pageScope, publicList, query, searchWords]);
 
   const participationKey = JSON.stringify(events.map(event => event.id));
   useEffect(() => {
@@ -432,27 +483,25 @@ export default function EventsPage() {
 
   const filtered = useMemo(() => {
     return events
-      .filter((e) => statusFilter === "ALL" || (statusFilter === "FINISHED" ? ["FINISHED", "PAST"].includes(displayEventStatus(e, now)) : displayEventStatus(e, now) === statusFilter))
+      .filter((e) => statusFilter === "ALL" || displayEventStatus(e, now) === statusFilter)
       .filter((e) => typeFilter === "ALL" || e.type === typeFilter)
-      .filter((e) => regionFilter === "ALL" || e.region?.trim() === regionFilter)
+      .filter((e) => regionFilter === "all" || e.region?.trim().toLowerCase() === regionFilter)
       .filter((e) => matchesDatePreset(e.startTime, datePreset, new Date(now)))
-      .filter((e) => difficultyFilter === "ALL" || e.difficulty === difficultyFilter)
-      .sort((a, b) => {
-        // LIVE/OPEN 먼저, 종료는 뒤로 — 같은 상태 내 가까운 시작일 우선 (종료는 최근순)
-        const bucket = (s: DisplayEventStatus) => (s === "LIVE" ? 0 : s === "OPEN" ? 1 : 2);
-        const ba = bucket(displayEventStatus(a, now));
-        const bb = bucket(displayEventStatus(b, now));
-        if (ba !== bb) return ba - bb;
-        if (ba === 2) return b.startTime - a.startTime;
-        return a.startTime - b.startTime;
-      });
+      .filter((e) => difficultyFilter === "ALL" || e.difficulty === difficultyFilter);
   }, [datePreset, difficultyFilter, events, now, regionFilter, statusFilter, typeFilter]);
+  useSearchResultsAnalytics({
+    category: "event", query, ready: !loading && !pageError && !pageCursor,
+    count: filtered.length, hasMore: !!nextCursor,
+  });
 
   const regions = useMemo(
     () => Array.from(new Set(events.map((event) => event.region?.trim()).filter((region): region is string => !!region)))
       .sort((a, b) => a.localeCompare(b, localeTag())),
     [events],
   );
+  const selectedRegion = regionFilter === "all" ? "ALL"
+    : regions.find(region => region.toLowerCase() === regionFilter) ?? requestedRegion;
+  const regionOptions = regions.includes(selectedRegion) || selectedRegion === "ALL" ? regions : [...regions, selectedRegion];
 
   const { live: liveCount, open: openCount } = useMemo(() => eventAvailability(events, now), [events, now]);
   const signedIn = user != null && !user.isAnonymous;
@@ -465,7 +514,7 @@ export default function EventsPage() {
     ...(signedIn ? [{ lbl: t(isMobile ? "summary.myEventsShort" : "summary.myEvents"), val: myCount, sub: t("summary.thisSeason"), dot: "var(--ink-2)" }] : []),
   ];
   const showSummary = events.length > 0 && (signedIn || liveCount + openCount > 0);
-  const activeAdvancedCount = [typeFilter, regionFilter, datePreset, difficultyFilter].filter((value) => value !== "ALL").length;
+  const activeAdvancedCount = [typeFilter, selectedRegion, datePreset, difficultyFilter].filter((value) => value !== "ALL").length;
   const calendarCells = useMemo(() => buildMonthCells(filtered, calendarMonth), [calendarMonth, filtered]);
   const monthEvents = useMemo(() => calendarCells.filter(cell => cell.inMonth).flatMap(cell => cell.events), [calendarCells]);
   const mapEvents = useMemo(() => filtered.map((event) => {
@@ -493,35 +542,27 @@ export default function EventsPage() {
 
   const advancedFilters = (
     <>
-      <div data-testid="E3-1" className="event-type-filters" role="group" aria-label={t("filter.typeLabel")}>
+      <div className="event-type-filters" role="group" aria-label={t("filter.typeLabel")}>
         {TYPE_FILTERS.map((item) => {
           const active = typeFilter === item.k;
-          return <Chip key={item.k} selectable selected={active} onClick={() => setTypeFilter(item.k)}>
+          return <Chip key={item.k} selectable selected={active} onClick={() => updateFilters({ type: item.k })}>
             {item.icon && <span aria-hidden="true">{item.icon}</span>} {item.label}
           </Chip>;
         })}
       </div>
-      {regions.length > 0 && <div data-testid="E3-1-1"><DropdownSelect label={t("filter.region")} value={regionFilter} onChange={setRegionFilter}
-        options={[{ value: "ALL", label: t("filter.allRegions") }, ...regions.map(region => ({ value: region, label: region }))]} /></div>}
+      {regionOptions.length > 0 && <div data-testid="E3-1-1"><DropdownSelect label={t("filter.region")} value={selectedRegion} onChange={region => updateFilters({ region })}
+        options={[{ value: "ALL", label: t("filter.allRegions") }, ...regionOptions.map(region => ({ value: region, label: region }))]} /></div>}
       <div className="event-date-filters" role="group" aria-label={t("filter.dateLabel")}>
-        {(["ALL", "WEEKEND", "MONTH"] as const).map((preset) => <Chip key={preset} selectable selected={datePreset === preset} onClick={() => setDatePreset(preset)}>
+        {DATE_PRESETS.map((preset) => <Chip key={preset} selectable selected={datePreset === preset} onClick={() => updateFilters({ date: preset })}>
           {t(`filter.date.${preset.toLowerCase()}`)}
         </Chip>)}
       </div>
-      <DropdownSelect label={t("filter.difficulty")} value={difficultyFilter} onChange={value => setDifficultyFilter(value as "ALL" | EventDifficulty)}
-        options={[{ value: "ALL", label: t("filter.allDifficulties") }, ...(["BEGINNER", "INTERMEDIATE", "ADVANCED", "EXPERT"] as const).map(difficulty => ({ value: difficulty, label: t(`difficulty.${difficulty.toLowerCase()}`) }))]} />
+      <DropdownSelect label={t("filter.difficulty")} value={difficultyFilter} onChange={difficulty => updateFilters({ difficulty })}
+        options={[{ value: "ALL", label: t("filter.allDifficulties") }, ...EVENT_DIFFICULTIES.map(difficulty => ({ value: difficulty, label: t(`difficulty.${difficulty.toLowerCase()}`) }))]} />
     </>
   );
 
   useEmbeddedContent("events", { loading, error: pageError, inlineRefreshError: true });
-  if (loading) {
-    return (
-      <div className="py-4">
-        <LoadingSkeleton kind="list" count={6} />
-      </div>
-    );
-  }
-
   return (
     <div className="event-controls-surface explore-events-surface space-y-4" style={{ paddingBottom: 40 }}>
       {isMobile ? (
@@ -565,6 +606,15 @@ export default function EventsPage() {
         </Card>
       )}
 
+      <TabNav appearance="segmented" aria-label={t("race.kindLabel")} activeTab={kind}
+        tabs={EVENT_KINDS.map((id) => ({ id, label: t(`race.kind.${id.toLowerCase()}`) }))}
+        onChange={(id) => setKind(id as EventKind)} />
+
+      {kind === "RACES" ? (
+        <RaceSection races={races.races} loading={races.loading} error={races.error} onRetry={races.retry} />
+      ) : <>
+      {kind === "ALL" && <RacePreview races={races.races} onShowAll={() => setKind("RACES")} />}
+
       {/* 요약 strip — 진행중/모집중 (+로그인 시 내 참가) */}
       {showSummary && (
         <div
@@ -603,17 +653,34 @@ export default function EventsPage() {
         </div>
       )}
 
-      {events.length > 0 && liveCount + openCount === 0 && (
+      {publicList === "upcoming" && events.length > 0 && liveCount + openCount === 0 && (
         <Text as="p" variant="body" tone="secondary" className="event-availability-note">{t("availability.title")} · {t("availability.pastList")}</Text>
       )}
 
       {/* 필터 행 */}
-      <div className="event-filter-toolbar">
+      <div data-testid="E3-1" className="event-filter-toolbar">
         {/* 상태 탭 — 코치·탐색 상단 탭과 같은 밑줄 탭(TabNav, 2026-11-04) */}
         <div className="event-status-filters">
           <TabNav aria-label={t("filter.statusLabel")} tabs={STATUS_TABS.map(tab => ({ id: tab.k, label: tab.label }))} activeTab={statusFilter}
-            onChange={id => setStatusFilter(id as "ALL" | EventStatus)} />
+            onChange={status => updateFilters({ status })} />
         </div>
+
+        <form data-testid="E3-1-3" role="search" className="event-search" onSubmit={event => {
+          event.preventDefault();
+          const draft = search.draft.trim();
+          setSearch({ query, publicList, draft, cursor: undefined });
+          updateFilters({ q: draft });
+        }}>
+          <Input type="search" aria-label={t("filter.searchPlaceholder")} placeholder={t("filter.searchPlaceholder")}
+            value={search.draft} onChange={event => {
+              const draft = event.currentTarget.value;
+              setSearch(current => ({ ...current, draft }));
+            }}
+            onKeyDown={event => {
+              if (event.key === "Enter" && event.nativeEvent.isComposing) event.preventDefault();
+            }} />
+          <Button type="submit" variant="secondary">{t("button.search")}</Button>
+        </form>
 
         <details className="event-advanced-filters">
           <summary>{t("filter.more")}{activeAdvancedCount > 0 && <span className="event-filter-count">{activeAdvancedCount}</span>}<ChevronDown className="event-filter-chevron" size={ICON_SIZE.md} aria-hidden="true" /></summary>
@@ -643,14 +710,21 @@ export default function EventsPage() {
         )}
       </div>
 
-      {(nextCursor || pageCursor) && !pageError && <div>
+      {!loading && (nextCursor || pageCursor) && !pageError && <div>
         <p role="status">{t("discovery.partial")}</p>
         {pageCursor && <Button size="sm" variant="secondary" onClick={() => setPageCursor(undefined)}>{t("discovery.first")}</Button>}
         {nextCursor && <Button size="sm" variant="secondary" onClick={() => setPageCursor(nextCursor)}>{t("message.next")}</Button>}
       </div>}
 
       {/* 리스트 — 2컬럼 그리드 */}
-      {pageError ? <ErrorState title={t("dashboard.errorLoadEvent")} onRetry={() => { setPageCursor(undefined); setPageAttempt(value => value + 1); }} /> : events.length === 0 ? (
+      {loading ? <LoadingSkeleton kind="list" count={6} />
+        : pageError ? <ErrorState title={t("dashboard.errorLoadEvent")} onRetry={() => { setPageCursor(undefined); setPageAttempt(value => value + 1); }} />
+        : query && filtered.length === 0 ? (
+        <div data-testid="E3-2.empty">
+          <EmptyState title={t("empty.noResults")}
+            actions={events.length ? [{ label: t("button.resetFilters"), variant: "primary", onClick: () => updateFilters(DEFAULT_FILTERS) }] : undefined} />
+        </div>
+      ) : events.length === 0 ? (
         <EmptyState
           icon={<CalendarDays size={ICON_SIZE.lg} style={{ marginInline: "auto" }} />}
           title={nextCursor || pageCursor ? t("discovery.emptyPage") : t("empty.noEvents")}
@@ -663,7 +737,7 @@ export default function EventsPage() {
           title={t("empty.noMatch")}
           description={t("empty.adjustFilters")}
           actions={[
-            { label: t("button.resetFilters"), variant: "primary" as const, onClick: () => { setStatusFilter("ALL"); setTypeFilter("ALL"); setRegionFilter("ALL"); setDatePreset("ALL"); setDifficultyFilter("ALL"); } },
+            { label: t("button.resetFilters"), variant: "primary" as const, onClick: () => updateFilters(DEFAULT_FILTERS) },
             ...(user ? [{ label: t("button.create"), variant: "secondary" as const, href: "/event/create" }] : []),
           ]}
         />
@@ -728,6 +802,7 @@ export default function EventsPage() {
           ))}
         </div>
       )}
+      </>}
 
       <style>{`
         .explore-events-surface [data-testid="E3-4"] .mapboxgl-map { font-family: inherit; }
@@ -739,6 +814,7 @@ export default function EventsPage() {
         .event-mobile-heading p { margin: var(--space-1) 0 0; color: var(--ink-2); font-size: var(--fs-xs); }
         .event-mobile-heading a { flex-shrink: 0; }
         .event-filter-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); padding-top: var(--space-1); }
+        .event-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); flex: 1 1 16rem; min-width: 0; }
         .event-card__title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; line-height: 1.35; }
         .event-status-filters { min-width: 0; }
         .event-advanced-filters { position: relative; margin-left: auto; }
@@ -761,6 +837,7 @@ export default function EventsPage() {
           .event-summary > div { padding: var(--space-2) !important; gap: var(--space-1) !important; }
           .event-summary__sub { display: none; }
           .event-filter-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
+          .event-search { grid-column: 1 / -1; grid-row: 2; }
           .event-advanced-filters { margin-left: 0; }
           .event-advanced-filters[open] { grid-column: 1 / -1; }
           .event-advanced-filters__body select { width: 100%; }

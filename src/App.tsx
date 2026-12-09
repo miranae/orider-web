@@ -80,6 +80,7 @@ const EventsPage = lazyTimed("EventsPage", () => import("./pages/EventsPage"));
 const EventCreatePage = lazyTimed("EventCreatePage", () => import("./pages/EventCreatePage"));
 const EventOrganizerPage = lazyTimed("EventOrganizerPage", () => import("./pages/EventOrganizerPage"));
 const EventDetailPage = lazyTimed("EventDetailPage", () => import("./pages/event/EventDetailPage"));
+const RaceDetailPage = lazyTimed("RaceDetailPage", () => import("./pages/race/RaceDetailPage"));
 const EventDashboardPage = lazyTimed("EventDashboardPage", () => import("./pages/event/EventDashboardPage"));
 const EventLivePage = lazyTimed("EventLivePage", () => import("./pages/event/EventLivePage"));
 const EventResultsPage = lazyTimed("EventResultsPage", () => import("./pages/event/EventResultsPage"));
@@ -241,6 +242,8 @@ export function AppRoutes() {
           <Route path="event/create" element={<EventCreatePage />} />
           {/* Event detail page route */}
           <Route path="event/:eventId" element={<EventDetailPage />} />
+          {/* 외부 대회 상세(#2203) */}
+          <Route path="race/:raceId" element={<RaceDetailPage />} />
           <Route path="event/:eventId/host" element={<EventDashboardPage />} />
           <Route path="event/:eventId/host/edit" element={<EventEditPage />} />
           <Route path="event/:eventId/host/participants" element={<EventParticipantsPage />} />

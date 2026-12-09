@@ -5,7 +5,8 @@ import { httpsCallable } from "firebase/functions";
 import { useSpectatorPreferences } from "./preferences";
 import { useMeetingSpectator, WORLD_CONNECT_GRACE_MS } from "./useMeetingSpectator";
 import { spectatorFixture } from "./fixtures";
-const control = vi.hoisted(() => ({request: vi.fn(), signals: [] as {path: string; next: () => void; error: (error: unknown) => void; stop: ReturnType<typeof vi.fn>}[], services: {auth: {currentUser: {uid: "member"} as {uid: string} | null}, functions: {}, firestore: {}, ensureAppCheckReady: vi.fn(async () => {})}}));
+type SignalSnapshot = { data: () => {info: {status: string}} };
+const control = vi.hoisted(() => ({request: vi.fn(), signals: [] as {path: string; next: (snapshot?: SignalSnapshot) => void; error: (error: unknown) => void; stop: ReturnType<typeof vi.fn>}[], services: {auth: {currentUser: {uid: "member"} as {uid: string} | null}, functions: {}, firestore: {}, ensureAppCheckReady: vi.fn(async () => {})}}));
 import type { useWorldEvent, WorldEventFrame } from "../ride-world/useWorldEvent";
 const world = vi.hoisted(() => ({ subscribe: vi.fn<typeof useWorldEvent>(), production: false, spectatorSignals: false }));
 vi.mock("../ride-world/useWorldEvent", () => ({
@@ -14,10 +15,10 @@ vi.mock("../ride-world/useWorldEvent", () => ({
   isProductionWorldSignalEnabled: (topic?: string) => topic === "spectator" && world.spectatorSignals,
   useWorldEvent: world.subscribe,
 }));
-vi.mock("firebase/firestore", () => ({doc: (_db: unknown, path: string) => path, onSnapshot: vi.fn((path: string, next: () => void, error: (error: unknown) => void) => {const stop = vi.fn(); control.signals.push({path, next, error, stop}); return stop;})}));
+vi.mock("firebase/firestore", () => ({doc: (_db: unknown, path: string) => path, onSnapshot: vi.fn((path: string, next: (snapshot?: SignalSnapshot) => void, error: (error: unknown) => void) => {const stop = vi.fn(); control.signals.push({path, next, error, stop}); return stop;})}));
 vi.mock("firebase/functions", () => ({httpsCallable: vi.fn(() => control.request)}));
 vi.mock("../../contexts/FirebaseServicesContext", () => ({useFirebaseServices: () => control.services}));
-vi.mock("../../services/errorLogger", () => ({logClientError: vi.fn()}));
+vi.mock("../../services/errorLogger", () => ({debugLog: vi.fn(), logClientError: vi.fn()}));
 const outage = vi.hoisted(() => ({value: null as unknown, active: [] as boolean[]}));
 vi.mock("./useMeetingOutage", () => ({useMeetingOutage: (active: boolean) => { outage.active.push(active); return outage.value; }}));
 beforeEach(() => { vi.clearAllMocks(); outage.value = null; outage.active = []; world.production = false; world.subscribe.mockReturnValue(null); control.signals = []; control.services.auth.currentUser = {uid: "member"}; Object.defineProperty(document, "hidden", {configurable: true, value: false}); });
@@ -169,6 +170,33 @@ it("운영 관전 신호 플래그가 켜지면 운영 월드 spectator 토픽�
   const socket = world.subscribe.mock.calls.findLast(call => call[4]?.topic === "spectator");
   expect(socket?.[0]).toBe("meeting");
   expect(socket?.[7]).toBe(true);
+});
+
+it.each(["world", "firestore"])("%s에서 LIVE 신호를 받으면 5초 대기 없이 한 번 다시 읽고 월드 위치를 구독한다", async source => {
+  world.production = true;
+  world.spectatorSignals = true;
+  control.request.mockResolvedValueOnce({data: {...data(), status: "OPEN"}}).mockResolvedValue({data: {...data(), status: "LIVE"}});
+  const {result} = renderHook(() => useMeetingSpectator("club", "meeting", "member"));
+  await waitFor(() => expect(result.current.data?.status).toBe("OPEN"));
+  const phaseSocket = world.subscribe.mock.calls.findLast(([event, , , , signal]) =>
+    event === "meeting" && signal && !signal.topic)?.[4];
+  const hasViews = () => world.subscribe.mock.calls.some(([event, , , , signal]) => event === "meeting" && !signal);
+  expect(hasViews()).toBe(false);
+  vi.useFakeTimers();
+  act(() => control.signals.find(s => s.path.endsWith("spectator_signals/latest"))!.next());
+  await act(async () => {
+    if (source === "world") {
+      phaseSocket!.phaseChanged!("LIVE");
+      phaseSocket!.phaseChanged!("LIVE");
+    } else {
+      control.signals.find(s => s.path === "events/meeting")!.next({data: () => ({info: {status: "LIVE"}})});
+    }
+  });
+  expect(control.request).toHaveBeenCalledTimes(2);
+  expect(result.current.data?.status).toBe("LIVE");
+  expect(hasViews()).toBe(true);
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+  expect(control.request).toHaveBeenCalledTimes(2);
 });
 
 it("관전 신호가 준비돼도 신호 문서를 계속 듣고 권한 철회에 화면을 비운다", async () => {

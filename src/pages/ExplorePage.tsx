@@ -1,3 +1,4 @@
+import { useQuietSearchInput, useSearchResultsAnalytics } from "../hooks/useSearchResultsAnalytics";
 import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import { SEARCH_PAGE_SIZE } from "../constants/pagination";
 import InfoTip from "../components/InfoTip";
@@ -25,6 +26,7 @@ import { segmentTileUrl } from "../utils/segmentTiles";
 import { formatSegmentRegion } from "../utils/regionName";
 import { ErrorState, Resolvable } from "../components/redesign";
 import { Button, Card, Chip, Text, buttonClass, Input } from "../theme/components";
+import { useSegmentSearch } from "../hooks/useSegmentSearch";
 import { useMobile } from "../hooks/useMobile";
 import { useAuth } from "../contexts/AuthContext";
 import { usePersonalHeatmap } from "../hooks/usePersonalHeatmap";
@@ -372,13 +374,18 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
   const [overviewError, setOverviewError] = useState<unknown>(null);
   const [overviewReloadKey, setOverviewReloadKey] = useState(0);
   const [category, setCategory] = useState<Category>("all");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [inputValue, setInputValue] = useState("");
+  const [sp, setSp] = useSearchParams();
+  const initialQuery = isVisible ? sp.get("q") ?? "" : "";
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
+  const [submission, setSubmission] = useState(0);
+  const [inputValue, setInputValue] = useState(initialQuery);
+  const { settledQuery, compositionProps } = useQuietSearchInput(inputValue);
+  const menuSearchQuery = location.state?.menuSearchQuery;
+  const trackedSegmentQueries = useRef(new Set<string>());
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mapBounds, setMapBounds] = useState<LngLatBounds | null>(null);
   // URL 상태(#488): 맵 중심/줌·카테고리·검색어를 URL 에 직렬화 → 공유·새로고침 복원.
-  const [sp, setSp] = useSearchParams();
   const [mapCenter, setMapCenter] = useState<{ lng: number; lat: number } | null>(null);
   const urlReadyRef = useRef(false);
   // 초기 뷰: URL c/z 우선, 없으면 DEFAULT_VIEW (lazy init — 1회).
@@ -423,8 +430,10 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
     }
   }, []);
 
-  // overview.json 로드 (최초 1회)
+  const needsOverview = !searchQuery || Boolean(mapboxToken && !mapFailed);
+  // 지도와 검색어 없는 둘러보기에 타일 overview를 사용한다.
   useEffect(() => {
+    if (!needsOverview) return;
     // 인증 복원으로 허브가 재마운트돼도 진행 중인 공용 요청의 결과를 각 화면이 받는다.
     if (!moduleCache.overview && !moduleCache.overviewRequest) {
       moduleCache.overviewRequest = fetchStaticJson<TileOverview>(segmentTileUrl(`overview.json?v=${Date.now()}`))
@@ -476,7 +485,7 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
         setLoading(false);
       });
     return () => { active = false; };
-  }, [overviewReloadKey]);
+  }, [needsOverview, overviewReloadKey]);
 
   // 지역 폴리라인 lazy 로드 (zoom >= 10)
   useEffect(() => {
@@ -523,54 +532,58 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
   const [listTab, setListTab] = useState<"bounds" | "notable" | "challenged">("bounds");
   const [discipline, setDiscipline] = useState<"bike" | "run">("bike");
 
+  const search = useSegmentSearch(isVisible && listTab !== "challenged" ? searchQuery : "", submission);
+  const matchesFilters = useCallback((s: SegmentData) => (
+    (s.discipline ?? s.sport ?? "bike") === discipline
+    && (category === "all" || (category === "climb" ? s.climbCategory > 0 : s.climbCategory === 0))
+  ), [category, discipline]);
+  const filterSearchItems = (items: typeof search.items) => items.map((s): SegmentData => ({
+    id: s.id,
+    name: s.name ?? s.id,
+    distance: s.distance ?? NaN,
+    averageGrade: typeof s.averageGrade === "number" ? s.averageGrade : NaN,
+    maximumGrade: typeof s.maximumGrade === "number" ? s.maximumGrade : NaN,
+    elevationHigh: typeof s.elevationHigh === "number" ? s.elevationHigh : NaN,
+    elevationLow: typeof s.elevationLow === "number" ? s.elevationLow : NaN,
+    climbCategory: typeof s.climbCategory === "number" ? s.climbCategory : 0,
+    discipline: String(s.discipline ?? s.sport ?? "bike"),
+    city: typeof s.city === "string" ? s.city : undefined,
+    state: typeof s.state === "string" ? s.state : undefined,
+  })).filter(s => matchesFilters(s) && (listTab !== "notable" || s.climbCategory >= 1));
+  const searchSegments = filterSearchItems(search.items);
+  const searchIds = useMemo(() => new Set(search.items.map(s => s.id)), [search.items]);
+
   const displaySegments = useMemo(() => {
-    let filtered = allSegments.filter((s) => (s.discipline ?? s.sport ?? "bike") === discipline);
-
-    if (category === "climb") {
-      filtered = filtered.filter((s) => s.climbCategory > 0);
-    } else if (category === "flat") {
-      filtered = filtered.filter((s) => s.climbCategory === 0);
-    }
-
-    if (searchQuery) {
-      const tokens = searchQuery.toLowerCase().split(/[^\p{L}\p{N}]+/gu).filter(Boolean);
-      filtered = filtered.filter((s) => {
-        const text = `${s.name} ${s.city ?? ""} ${s.state ?? ""}`.toLowerCase();
-        return tokens.every((t) => text.includes(t));
-      });
-    }
-
     // 비현실 획득고도 세그먼트가 상위로 노출되지 않도록 sanitized gain 으로 정렬.
-    return [...filtered].sort((a, b) => rankingElevGain(b) - rankingElevGain(a));
-  }, [allSegments, category, searchQuery, discipline]);
+    return allSegments.filter(matchesFilters).sort((a, b) => rankingElevGain(b) - rankingElevGain(a));
+  }, [allSegments, matchesFilters]);
 
   const visibleOnMap = useMemo(() => {
-    if (!mapBounds || !mapboxToken || mapFailed) return displaySegments;
-    return displaySegments.filter((s) => isInBounds(s, mapBounds, polylineCache.current));
-  }, [displaySegments, mapBounds, mapboxToken, mapFailed]);
+    const segments = searchQuery && listTab !== "challenged" ? displaySegments.filter(s => searchIds.has(s.id)) : displaySegments;
+    if (!mapBounds || !mapboxToken || mapFailed) return segments;
+    return segments.filter((s) => isInBounds(s, mapBounds, polylineCache.current));
+  }, [displaySegments, mapBounds, mapboxToken, mapFailed, searchQuery, searchIds, listTab]);
 
-  // 리스트는 항상 현재 지도 뷰를 반영(#488) — 선택 시 frozen 시키던 동작 제거(드래그 후 새로
-  // 보이는 세그먼트가 리스트에 안 뜨던 문제 해소). 검색 중엔 뷰 무관 전체 결과.
-  const listSource = listTab === "notable" ? displaySegments.filter((s) => s.climbCategory >= 1).sort((a, b) => b.climbCategory - a.climbCategory || b.distance - a.distance || a.id.localeCompare(b.id)).slice(0, 4) : searchQuery ? displaySegments : visibleOnMap;
-  const listSegments = useMemo(
-    () => listSource.slice(0, listLimit),
-    [listSource, listLimit],
-  );
-  const hasMoreList = listLimit < listSource.length;
+  // 검색 결과는 지도 범위와 무관하며, 검색 API의 페이지 순서를 유지한다.
+  const listSource = searchQuery ? searchSegments : listTab === "notable"
+    ? displaySegments.filter((s) => s.climbCategory >= 1).sort((a, b) => b.climbCategory - a.climbCategory || b.distance - a.distance || a.id.localeCompare(b.id)).slice(0, 4)
+    : visibleOnMap;
+  const listSegments = searchQuery ? listSource : listSource.slice(0, listLimit);
+  const hasMoreList = !searchQuery && listLimit < listSource.length;
 
   useEffect(() => {
     setListLimit(LIST_PAGE_SIZE);
   }, [category, searchQuery, mapBounds, listTab, discipline]);
 
-  const handleSearch = () => setSearchQuery(inputValue.trim());
+  const handleSearch = () => {
+    setSearchQuery(inputValue.trim());
+    setSubmission(value => value + 1);
+    setSelectedId(null);
+    setHoveredId(null);
+  };
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (isEnterSubmit(e.nativeEvent)) handleSearch();
   };
-  // 실시간 검색(#488) — 입력 디바운스 250ms 로 검색어 반영(Enter/버튼은 즉시).
-  useEffect(() => {
-    const id = setTimeout(() => setSearchQuery(inputValue.trim()), 250);
-    return () => clearTimeout(id);
-  }, [inputValue]);
 
   // 메뉴 검색과 브라우저 이동으로 바뀐 URL 조건도 반영한다.
   const serializedFiltersRef = useRef<string | null>(null);
@@ -595,19 +608,18 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
   useEffect(() => {
     if (!urlReadyRef.current) return;
     const id = setTimeout(() => {
+      const next = new URLSearchParams(sp);
+      if (searchQuery) next.set("q", searchQuery); else next.delete("q");
+      if (category !== "all") next.set("cat", category); else next.delete("cat");
+      next.set("sport", discipline);
+      if (mapCenter) next.set("c", `${mapCenter.lng.toFixed(4)},${mapCenter.lat.toFixed(4)}`);
+      if (mapZoom) next.set("z", mapZoom.toFixed(1));
+      if (next.toString() === sp.toString()) return;
       serializedFiltersRef.current = JSON.stringify([searchQuery, category, discipline]);
-      setSp(previous => {
-        const next = new URLSearchParams(previous);
-        if (searchQuery) next.set("q", searchQuery); else next.delete("q");
-        if (category !== "all") next.set("cat", category); else next.delete("cat");
-        next.set("sport", discipline);
-        if (mapCenter) next.set("c", `${mapCenter.lng.toFixed(4)},${mapCenter.lat.toFixed(4)}`);
-        if (mapZoom) next.set("z", mapZoom.toFixed(1));
-        return next;
-      }, { replace: true });
+      setSp(next, { replace: true, state: searchQuery === urlQuery && menuSearchQuery ? { menuSearchQuery } : null });
     }, 400);
     return () => clearTimeout(id);
-  }, [searchQuery, category, discipline, mapCenter, mapZoom, setSp, urlQuery, urlCategory, urlSport]);
+  }, [searchQuery, category, discipline, mapCenter, mapZoom, sp, setSp, urlQuery, menuSearchQuery]);
 
   const scrollToCard = useCallback((id: string) => {
     const idx = displaySegments.findIndex((s) => s.id === id);
@@ -699,27 +711,20 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
     setTooltipInfo(null);
   }, []);
 
-  useEmbeddedContent("segments", { loading: !hasRendered || loading, error: overviewError, cached: cachedOverview });
-  if (!hasRendered) return null;
-  if (!loading && overviewError) {
-    return (
-      <div className="flex flex-col -mb-6 lg:h-[calc(100dvh-56px)]">
-        <div className="flex-shrink-0 pb-4 space-y-4 border-b border-[var(--line-soft)]">
-          <div className="flex items-center justify-between">
-            <Text as="h1" variant="pageTitle" data-testid="E2-0" className="explore-page-title">{t("title")}</Text>
-          </div>
-        </div>
-        <div className="flex-1 flex items-center justify-center p-6">
-          <ErrorState
-            title={t("error.overviewLoadFailed")}
-            description={t("error.overviewLoadFailedDesc")}
-            onRetry={() => setOverviewReloadKey((key) => key + 1)}
-          />
-        </div>
-      </div>
-    );
-  }
+  const searchingCatalog = Boolean(searchQuery && listTab !== "challenged");
+  useEmbeddedContent("segments", {
+    loading: !hasRendered || (searchingCatalog ? search.loading : loading),
+    error: searchingCatalog ? search.error : overviewError,
+    cached: !searchingCatalog && cachedOverview,
+    inlineRefreshError: searchingCatalog,
+  });
+  useSearchResultsAnalytics({
+    category: "segment", query: searchQuery, live: true, seenQueries: trackedSegmentQueries.current,
+    ready: hasRendered && !search.loading && !search.error && listTab !== "challenged" && settledQuery === searchQuery,
+    count: search.firstPage ? filterSearchItems(search.firstPage.items).length : 0, hasMore: search.firstPage?.hasMore ?? false,
+  });
 
+  if (!hasRendered) return null;
   return (
     // 모바일: 고정 높이 없이 자연 스크롤(짧은 지도 + 목록이 아래로 흐름) — 지도가 화면을 다 덮어
     // 순위/기록을 못 보던 문제 해결. 데스크톱(lg)만 풀 높이 분할 화면 유지.
@@ -754,7 +759,11 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
               aria-label={t("search.label")}
               placeholder={t("search.placeholder")}
               value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
+              {...compositionProps}
+              onChange={(e) => {
+                setInputValue(e.target.value);
+                if (!e.target.value) setSearchQuery("");
+              }}
               onKeyDown={handleKeyDown}
               className="segment-search-input w-full"
             />
@@ -775,9 +784,13 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
       </div>
 
       {/* 메인: 지도 + 목록 */}
-      {loading ? (
+      {!searchQuery && loading ? (
         <div className="flex-1 flex items-center justify-center">
           <div className="w-8 h-8 border-4 border-[var(--lime)] border-t-transparent rounded-full animate-spin" />
+        </div>
+      ) : !searchQuery && overviewError ? (
+        <div className="flex-1 flex items-center justify-center p-6">
+          <ErrorState title={t("error.overviewLoadFailed")} description={t("error.overviewLoadFailedDesc")} onRetry={() => setOverviewReloadKey(key => key + 1)} />
         </div>
       ) : (
         <div className="flex-1 flex flex-col lg:flex-row min-h-0">
@@ -836,7 +849,8 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
                 </div>
               )}
             </div>
-            {!mapboxToken || mapFailed ? <ErrorState title={t("explore.mapUnavailable")} onRetry={mapboxToken ? () => setMapFailed(false) : undefined} /> : <div data-testid="E2-1-1" className="h-full"><MapGL
+            {needsOverview && overviewError ? <ErrorState title={t("error.overviewLoadFailed")} onRetry={() => setOverviewReloadKey(key => key + 1)} />
+              : !mapboxToken || mapFailed ? <ErrorState title={t("explore.mapUnavailable")} onRetry={mapboxToken ? () => setMapFailed(false) : undefined} /> : <div data-testid="E2-1-1" className="h-full"><MapGL
               mapboxAccessToken={mapboxToken}
               mapStyle={MAP_STYLE}
               initialViewState={initialView}
@@ -919,9 +933,9 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
                 lg 옆 칸은 구분선과만 띄우고 오른쪽 끝은 정렬선에 붙인다. */}
             <div data-testid={listTab === "bounds" ? undefined : "E2-3"} className="py-3 lg:pl-3">
               <div className="flex flex-wrap gap-2 mb-3">{(["bounds", "notable", "challenged"] as const).map((tab) => <Button key={tab} variant={listTab === tab ? "primary" : "secondary"} size="sm" className={listTab === tab ? "font-bold" : undefined} aria-pressed={listTab === tab} onClick={() => setListTab(tab)}>{t(`explore.listTab.${tab}`)}</Button>)}</div>
-              {listTab === "challenged" ? <LeaderboardPage search={searchQuery} discipline={discipline} category={category} /> : <>
+              {listTab === "challenged" ? <LeaderboardPage search={searchQuery} discipline={discipline} category={category} settledQuery={settledQuery} seenQueries={trackedSegmentQueries.current} /> : <>
               {/* 선택된 세그먼트 상세 패널 */}
-              {selectedId && (() => {
+              {selectedId && (!searchQuery || searchSegments.some(s => s.id === selectedId)) && (() => {
                 const sel = allSegments.find((s) => s.id === selectedId);
                 if (!sel) return null;
                 const distKm = segmentMetric(sel.distance, 2, 1000);
@@ -990,13 +1004,18 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
                 );
               })()}
 
+              {searchQuery && search.error != null && <ErrorState
+                title={t("course:segmentSearch.loadFailed")}
+                onRetry={search.hasMore ? search.loadMore : search.retry}
+              />}
+              {searchQuery && search.loading ? <Text role="status">{t("course:segmentSearch.loading")}</Text> : <>
               <Text as="div" variant="eyebrow" className="mb-2">
                 {searchQuery
                   ? t("stats.resultCount", { count: listSource.length })
                   : t("stats.areaCount", { count: listSource.length })}
               </Text>
               {listSource.length === 0 ? (
-                <div className="text-center py-12 text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-3)" }}>
+                (!searchQuery || search.error == null) && <div className="text-center py-12 text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-3)" }}>
                   {searchQuery
                     ? t("empty.noResults")
                     : allSegments.length === 0
@@ -1028,6 +1047,12 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
                       </button>
                     </div>
                   )}
+                </div>
+              )}
+              </>}
+              {searchQuery && search.hasMore && search.error == null && (
+                <div className="flex justify-center mt-4">
+                  <Button variant="secondary" loading={search.loadingMore} onClick={search.loadMore}>{t("common:button.more")}</Button>
                 </div>
               )}
             </>}

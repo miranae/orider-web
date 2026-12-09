@@ -230,7 +230,10 @@ prepare_codex_review_workspace() {
   fi
   chmod 400 "$REVIEW_PARENT/codex-review.sb" \
     || { cleanup_review_workspace; die "guarded Codex sandbox profile 권한 설정 실패"; }
-  if ! git archive "$HEAD_OID" | tar -x -C "$REVIEW_DIR"; then
+  # bsdtar 는 tar 끝 표시(빈 레코드 2개)를 읽으면 남은 레코드 패딩을 읽지 않고 파이프를 닫는다.
+  # 그때 아직 쓰던 git archive 가 SIGPIPE 로 메시지 없이 죽어 pipefail 이 간헐 실패로 만든다
+  # (부하 중 merge-gate-report.test.mjs 가 이 줄에서 출력 없이 실패). 추출 성공 뒤 남은 입력을 비운다.
+  if ! git archive "$HEAD_OID" | { tar -x -C "$REVIEW_DIR" && cat >/dev/null; }; then
     cleanup_review_workspace
     die "PR head tracked snapshot 생성 실패"
   fi

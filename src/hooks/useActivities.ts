@@ -1,6 +1,8 @@
 import { loadActivityDiscovery } from "../services/activityDiscovery";
 import { useFirebaseServices, type FirebaseServices } from "../contexts/FirebaseServicesContext";
-import { feedSessionKey, readFeedDepth, saveFeedDepth } from "../services/feedNavigationDepth";
+import { feedSessionKey } from "../services/feedSessionKey";
+import { useActivityListMemory, type ActivityListSnapshot } from "../contexts/ActivityListMemory";
+import { useRetainedPageVisible } from "../contexts/RetainedPageContext";
 import { useActivitySafety } from "./useActivitySafety";
 import { ACTIVITY_SUBSCRIPTIONS_ENABLED } from "../config/activitySubscriptions";
 import { SEARCH_PAGE_SIZE } from "../constants/pagination";
@@ -107,6 +109,7 @@ function invalidDiscoveryCursor(error: unknown) {
 type FeedCursor = string;
 
 type ActivityPage = {
+  expiresAt?: number;
   serverMetadata?: { fromCache: boolean; hasPendingWrites: boolean };
   items: Activity[];
   cursor: FeedCursor | null;
@@ -115,7 +118,10 @@ type ActivityPage = {
 
 const activityPageRequests = new Map<string, Promise<ActivityPage>>();
 
-function feedCursorRequestKey(cursor: FeedCursor | null): unknown { return cursor; }
+function appendActivities(items: Activity[], next: Activity[]) {
+  const seen = new Set(items.map(item => item.id));
+  return [...items, ...next.filter(item => !seen.has(item.id))];
+}
 
 /** 홈 피드 필터. 서버(getActivityDiscovery)가 쿼리로 거른다 — 한 페이지가 다른 종목으로 차서 비는 일을 막는다. */
 export interface ActivityFeedFilters {
@@ -129,6 +135,7 @@ function isInvalidArgumentError(error: unknown): boolean {
 
 export interface UseActivitiesOptions {
   navigationKey?: string;
+  friendRevision?: string;
   feedFilters?: ActivityFeedFilters;
   subscriptionIds?: readonly string[];
   subscriptionKey?: string;
@@ -149,17 +156,22 @@ export function useActivities(
     [friendIds],
   );
   // 전체와 친구 피드는 친구 목록 갱신 시 조회 범위와 커서를 함께 갱신한다.
-  const activeFriendIdsKey = (scope === "all" || scope === "friends") && user ? friendIdsKey : "";
+  const activeFriendIdsKey = (scope === "all" || scope === "friends") && user ? options.friendRevision ?? friendIdsKey : "";
   const subscriptionIdsKey = scope === "following" && ACTIVITY_SUBSCRIPTIONS_ENABLED && user && !user.isAnonymous
     ? [...new Set(options.subscriptionIds ?? [])].filter(id => id && id !== user.uid).sort().join("\u0000") : "";
   const subscriptionKey = scope === "following" ? options.subscriptionKey ?? "" : "";
-  const sessionKey = feedSessionKey(user);
+  const singlePage = Boolean(options.navigationKey);
+  const { memory, revision } = useActivityListMemory(singlePage);
+  const visible = useRetainedPageVisible();
+  const sessionKey = feedSessionKey(memory ?? user);
   const filterDiscipline = options.feedFilters?.sport && options.feedFilters.sport !== "all" ? options.feedFilters.sport : undefined;
   const filterDatePreset = options.feedFilters?.datePreset ?? "all";
   // 기간 시작은 프리셋이 바뀔 때 한 번만 정한다 — 렌더마다 Date.now() 를 읽으면 요청 키가 흔들려 커서가 초기화된다.
   const filterFromInclusive = useMemo(() => activityDateFrom(filterDatePreset) ?? undefined, [filterDatePreset]);
   const feedFilterKey = JSON.stringify([filterDiscipline ?? null, filterFromInclusive ?? null]);
-  const depthKey = options.navigationKey ? `${sessionKey}:${scope}:${options.navigationKey}` : undefined;
+  const cacheKey = JSON.stringify(["feed", scope, activeFriendIdsKey, subscriptionIdsKey, subscriptionKey,
+    filterDiscipline, filterDatePreset, options.navigationKey]);
+  const snapshotRef = useRef<ActivityListSnapshot | null>(null);
   const feedRequestKey = JSON.stringify([
     sessionKey, feedSessionKey(services),
     user == null ? "anonymous" : "authenticated",
@@ -169,7 +181,8 @@ export function useActivities(
     subscriptionIdsKey,
     subscriptionKey,
     feedFilterKey,
-    depthKey ?? null,
+    options.navigationKey ?? null,
+    revision,
   ]);
   const feedRequestKeyRef = useRef(feedRequestKey);
   const feedRequestGenerationRef = useRef(0);
@@ -199,36 +212,38 @@ export function useActivities(
   const [hasUnfilteredActivity, setHasUnfilteredActivity] = useState<boolean | null>(null);
   const [retryGeneration, setRetryGeneration] = useState(0);
   const retry = useCallback(() => {
+    memory?.forget(cacheKey);
     feedRequestGenerationRef.current += 1;
     setRetryGeneration((generation) => generation + 1);
-  }, []);
+  }, [memory, cacheKey]);
 
   const fetchPageRequest = useCallback(async (
-    uid: string | null, cursor: FeedCursor | null, pageSize = FEED_PAGE_SIZE,
+    uid: string | null, cursor: FeedCursor | null, pageSize: number, fromInclusive: number | undefined,
   ): Promise<ActivityPage> => {
     if ((scope === 'self' || scope === 'friends' || scope === 'following') && (!uid || user?.isAnonymous)) return { items: [], cursor: null, hasMore: false };
     const base = { scope, limit: pageSize, ...(cursor ? { cursor } : {}) };
     const filtered = { ...base, ...(filterDiscipline ? { discipline: filterDiscipline } : {}),
-      ...(filterFromInclusive !== undefined ? { fromInclusive: filterFromInclusive } : {}) };
+      ...(fromInclusive !== undefined ? { fromInclusive } : {}) };
     let page;
     try {
       page = await loadActivityDiscovery(services, filtered);
     } catch (error) {
       // 필터를 모르는 이전 서버(배포 순서가 어긋난 경우)는 invalid-argument 로 거절한다. 그때는 필터 없이 받고
       // 화면의 종목·기간 판정(MobileFeedPage)에 맡긴다 — 오늘까지의 동작과 같다.
-      if ((!filterDiscipline && filterFromInclusive === undefined) || !isInvalidArgumentError(error)) throw error;
-      logClientError("useActivities.feedFilter.rejected", error, { scope, discipline: filterDiscipline ?? null, hasDateFilter: filterFromInclusive !== undefined });
+      if ((!filterDiscipline && fromInclusive === undefined) || !isInvalidArgumentError(error)) throw error;
+      logClientError("useActivities.feedFilter.rejected", error, { scope, discipline: filterDiscipline ?? null, hasDateFilter: fromInclusive !== undefined });
       page = await loadActivityDiscovery(services, base);
     }
-    debugLog("useActivities.page", { scope, discipline: filterDiscipline ?? null, hasDateFilter: filterFromInclusive !== undefined,
+    debugLog("useActivities.page", { scope, discipline: filterDiscipline ?? null, hasDateFilter: fromInclusive !== undefined,
       items: page.items.length, scanned: page.scannedCount, exhausted: page.exhausted });
-    return { items: page.items, cursor: page.nextCursor, hasMore: !page.exhausted };
-  }, [services, scope, user?.isAnonymous, filterDiscipline, filterFromInclusive]);
+    return { items: page.items, cursor: page.nextCursor, hasMore: !page.exhausted, expiresAt: page.expiresAt };
+  }, [services, scope, user?.isAnonymous, filterDiscipline]);
 
   const fetchPage = useCallback((
     uid: string | null,
     cursor: FeedCursor | null,
     pageSize = FEED_PAGE_SIZE,
+    fromInclusive = filterFromInclusive,
   ): Promise<ActivityPage> => {
     const key = JSON.stringify([
       sessionKey, feedSessionKey(services),
@@ -238,8 +253,10 @@ export function useActivities(
       activeFriendIdsKey,
       subscriptionIdsKey,
       subscriptionKey,
-      feedFilterKey,
-      feedCursorRequestKey(cursor),
+      filterDiscipline,
+      fromInclusive,
+      revision,
+      cursor,
       pageSize,
     ]);
     const existing = activityPageRequests.get(key);
@@ -248,7 +265,7 @@ export function useActivities(
     // Firestore의 poisoned AsyncQueue는 getDocs Promise를 resolve/reject하지 않은 채
     // 남길 수 있다. 공유 Map에는 deadline이 적용된 Promise를 저장해 timeout 뒤 반드시
     // 제거하고, 이후 auth generation이 같은 멈춘 요청에 다시 합류하지 않게 한다.
-    const request = withActivityFeedTimeout(fetchPageRequest(uid, cursor, pageSize));
+    const request = withActivityFeedTimeout(fetchPageRequest(uid, cursor, pageSize, fromInclusive));
     activityPageRequests.set(key, request);
     void request.finally(() => {
       if (activityPageRequests.get(key) === request) activityPageRequests.delete(key);
@@ -256,7 +273,7 @@ export function useActivities(
       // 원래 request의 rejection은 호출자가 처리한다. finally 파생 Promise만 흡수한다.
     });
     return request;
-  }, [activeFriendIdsKey, subscriptionIdsKey, subscriptionKey, feedFilterKey, fetchPageRequest, scope, sessionKey, services]);
+  }, [activeFriendIdsKey, subscriptionIdsKey, subscriptionKey, filterDiscipline, filterFromInclusive, revision, fetchPageRequest, scope, sessionKey, services]);
 
   // 초기 로드 + 유저 변경 시 리셋
   useEffect(() => {
@@ -270,6 +287,19 @@ export function useActivities(
       return;
     }
     if (authLoading) return;
+    const saved = memory?.read(cacheKey);
+    snapshotRef.current = saved ?? null;
+    if (saved) {
+      setActivities(saved.items);
+      setLoadedRequestKey(feedRequestKey);
+      setFeedCursor(saved.cursor);
+      setHasMore(saved.hasMore);
+      setHasUnfilteredActivity(null);
+      setLoading(false);
+      setLoadingMore(false);
+      setError(false);
+      return;
+    }
 
     let cancelled = false;
 
@@ -321,6 +351,7 @@ export function useActivities(
       }
     };
 
+    const initialSize = singlePage ? FEED_PAGE_SIZE : FIRST_FEED_CHUNK_SIZE;
     const load = async () => {
       setLoading(true);
       setHasUnfilteredActivity(null);
@@ -332,7 +363,7 @@ export function useActivities(
 
       let first: ActivityPage | null = null;
       try {
-        first = await fetchPage(user?.uid ?? null, null, FIRST_FEED_CHUNK_SIZE);
+        first = await fetchPage(user?.uid ?? null, null, initialSize);
       } catch (err) {
         if (cancelled) return;
         if (isActivityFeedTimeoutError(err)) {
@@ -340,7 +371,7 @@ export function useActivities(
             context: "first",
             scope,
           });
-          first = await retryFetchPage(null, FIRST_FEED_CHUNK_SIZE, "first");
+          first = await retryFetchPage(null, initialSize, "first");
         } else {
           if (handleActivityFeedError("useActivities.initialLoad.first", err, { scope })) {
             if (!cancelled) {
@@ -350,7 +381,7 @@ export function useActivities(
             }
             return;
           }
-          first = await retryFetchPage(null, FIRST_FEED_CHUNK_SIZE, "first");
+          first = await retryFetchPage(null, initialSize, "first");
         }
       }
 
@@ -369,6 +400,15 @@ export function useActivities(
         setFeedCursor(first.cursor);
         setHasMore(first.hasMore);
         setLoading(false);
+
+        if (singlePage) {
+          if (first.expiresAt !== undefined) {
+            const snapshot = { ...first, expiresAt: first.expiresAt, from: filterFromInclusive ?? null };
+            snapshotRef.current = snapshot;
+            memory?.save(cacheKey, snapshot, revision);
+          }
+          return;
+        }
 
         if (!first.cursor || !first.hasMore) {
           await probeUnfilteredIfEmpty(first.items.length, first.hasMore);
@@ -408,22 +448,7 @@ export function useActivities(
         });
         setFeedCursor(rest.cursor);
         setHasMore(rest.hasMore);
-        // Restore the visited depth using fresh authorized reads, never cached rows.
-        let replay = rest;
-        let count = first.items.length + rest.items.length;
-        const desired = readFeedDepth(depthKey, 0);
-        let replayPages = 0;
-        while (count < desired && replay.cursor && replay.hasMore && !cancelled && replayPages++ < 20) {
-          try { replay = await fetchPage(user?.uid ?? null, replay.cursor); }
-          catch { if (!cancelled) { setActivities([]); setError(true); } return; }
-          if (cancelled) return;
-          count += replay.items.length;
-          const replayItems = replay.items;
-          setActivities(previous => [...previous, ...replayItems.filter(item => !previous.some(existing => existing.id === item.id))]);
-          setFeedCursor(replay.cursor);
-          setHasMore(replay.hasMore);
-        }
-        await probeUnfilteredIfEmpty(count, replay.hasMore);
+        await probeUnfilteredIfEmpty(first.items.length + rest.items.length, rest.hasMore);
 
       } finally {
         if (!cancelled) setLoading(false);
@@ -433,26 +458,41 @@ export function useActivities(
 
     load();
     return () => { cancelled = true; };
-  }, [enabled, authLoading, user, fetchPage, retryGeneration, feedRequestKey, depthKey, services, scope, filterDiscipline, filterFromInclusive]);
+  }, [enabled, authLoading, user, fetchPage, retryGeneration, feedRequestKey, memory, cacheKey, revision, singlePage, services, scope, filterDiscipline, filterFromInclusive]);
+
+  useEffect(() => {
+    if (visible && snapshotRef.current && snapshotRef.current.expiresAt <= Date.now()) retry();
+  }, [visible, retry]);
 
   const loadMore = useCallback(async () => {
-    if (!enabled || !feedCursor || loadingMore) return;
+    if (!enabled || authLoading || loadedRequestKey !== feedRequestKey || !feedCursor || loadingMore) return;
+    const snapshot = snapshotRef.current;
+    if (snapshot && snapshot.expiresAt <= Date.now()) {
+      retry();
+      return;
+    }
     const requestKey = feedRequestKey;
     const requestGeneration = feedRequestGenerationRef.current;
     const isCurrentRequest = () => (
       mountedRef.current
       && feedRequestKeyRef.current === requestKey
       && feedRequestGenerationRef.current === requestGeneration
+      && (!memory || memory.revision() === revision)
     );
     setLoadingMore(true);
     try {
-      const result = await fetchPage(user?.uid ?? null, feedCursor);
+      const result = await fetchPage(user?.uid ?? null, feedCursor, FEED_PAGE_SIZE, snapshot?.from ?? undefined);
       // 필터/사용자/친구 목록이 바뀐 동안 끝난 이전 요청은 새 피드에 섞지 않는다.
       // A→B→A처럼 키가 되돌아와도 단조 증가 generation으로 옛 A 요청을 구분한다.
       if (!isCurrentRequest()) return;
       noteFirestoreServerSuccess(result.serverMetadata);
-      saveFeedDepth(depthKey, activities.length + result.items.length);
-      setActivities((prev) => [...prev, ...result.items.filter(item => !prev.some(old => old.id === item.id))]);
+      const items = appendActivities(activities, result.items);
+      if (snapshot && result.expiresAt !== undefined) {
+        const next = { ...snapshot, ...result, items, expiresAt: Math.min(snapshot.expiresAt, result.expiresAt) };
+        snapshotRef.current = next;
+        memory?.save(cacheKey, next, revision);
+      }
+      setActivities(items);
       setFeedCursor(result.cursor);
       setHasMore(result.hasMore);
     } catch (err) {
@@ -463,17 +503,23 @@ export function useActivities(
       } else {
         handleActivityFeedError("useActivities.loadMore", err, { scope });
       }
-      if (invalidDiscoveryCursor(err)) { setActivities([]); setFeedCursor(null); setHasMore(false); }
+      if (invalidDiscoveryCursor(err)) {
+        snapshotRef.current = null;
+        memory?.forget(cacheKey);
+        setActivities([]);
+        setFeedCursor(null);
+        setHasMore(false);
+      }
       setError(true);
     } finally {
       if (isCurrentRequest()) {
         setLoadingMore(false);
       }
     }
-  }, [enabled, feedCursor, loadingMore, user, fetchPage, feedRequestKey, depthKey, activities.length]);
+  }, [enabled, authLoading, loadedRequestKey, feedCursor, loadingMore, user, fetchPage, feedRequestKey, memory, cacheKey, revision, activities, scope, retry]);
 
   return {
-    activities: loadedRequestKey === feedRequestKey ? activities.filter(safety.allows) : [],
+    activities: !authLoading && enabled && loadedRequestKey === feedRequestKey ? activities.filter(safety.allows) : [],
     totalCount,
     hasUnfilteredActivity: loadedRequestKey === feedRequestKey ? hasUnfilteredActivity : null,
     loading: loading || safety.loading,
@@ -770,28 +816,25 @@ export function activityDateFrom(preset: DatePreset): number | null {
   }
 }
 
-export type OwnerPreset = "all" | "friends" | "me";
-
 const SEARCH_LIMIT = SEARCH_PAGE_SIZE;
-type SearchCursor = string;
-type SearchPage = { results: Activity[]; cursors: SearchCursor[]; hasMore: boolean };
 type RouteActivitySearch = { keyword: string; datePreset: DatePreset };
-async function fetchActivitySearchResults(services: FirebaseServices, token: string, dateFrom: number | null, previousCursors?: SearchCursor[], subscriptionIds?: readonly string[], signal?: AbortSignal): Promise<SearchPage> {
-  if (!token) return { results: [], cursors: [], hasMore: false };
-  const page = await loadActivityDiscovery(services, { scope: subscriptionIds ? 'following' : 'all', keyword: token, limit: SEARCH_LIMIT,
-    ...(dateFrom !== null ? { fromInclusive: dateFrom } : {}), ...(previousCursors?.[0] ? { cursor: previousCursors[0] } : {}) }, signal);
-  return { results: page.items, cursors: page.nextCursor ? [page.nextCursor] : [], hasMore: !page.exhausted };
+async function fetchActivitySearchResults(services: FirebaseServices, token: string, dateFrom: number | null, scope: ActivityFeedScope, cursor?: string | null, signal?: AbortSignal): Promise<Omit<ActivityListSnapshot, "firstPage">> {
+  if (!token) return { items: [], cursor: null, hasMore: false, expiresAt: 0, from: dateFrom };
+  const page = await loadActivityDiscovery(services, { scope, keyword: token, limit: SEARCH_LIMIT,
+    ...(dateFrom !== null ? { fromInclusive: dateFrom } : {}), ...(cursor ? { cursor } : {}) }, signal);
+  return { items: page.items, cursor: page.nextCursor, hasMore: !page.exhausted, expiresAt: page.expiresAt, from: dateFrom };
 }
 
-export function useActivitySearch(friendIds: ReadonlySet<string>, subscriptions?: { ids: readonly string[]; key: string; ready: boolean }, navigationKey?: string, routeSearch?: RouteActivitySearch) {
-  const { user } = useAuth();
+export function useActivitySearch(scope: ActivityFeedScope = "all", subscriptions?: { ids: readonly string[]; key: string; ready: boolean }, navigationKey?: string, routeSearch?: RouteActivitySearch, friendRevision?: string) {
+  const { user, loading: authLoading } = useAuth();
+  const { memory, revision } = useActivityListMemory(Boolean(navigationKey));
+  const visible = useRetainedPageVisible();
   const services = useFirebaseServices();
 
   const subscriptionIdsKey = subscriptions ? [...new Set(subscriptions.ids)].sort().join("\u0000") : null;
-  const subscriptionIds = useMemo(() => subscriptionIdsKey === null ? undefined : subscriptionIdsKey ? subscriptionIdsKey.split("\u0000") : [], [subscriptionIdsKey]);
   const subscriptionReady = subscriptions?.ready ?? true;
-  const searchOwnerKey = JSON.stringify([feedSessionKey(user), feedSessionKey(services), user?.uid ?? "anonymous", subscriptions?.key ?? null, subscriptionIdsKey]);
-  const [searchResultState, setSearchResultState] = useState<(SearchPage & { ownerKey: string; keyword: string; datePreset: DatePreset; dateFrom: number | null }) | null>(null);
+  const searchOwnerKey = JSON.stringify([feedSessionKey(memory ?? user), feedSessionKey(services), user?.uid ?? "anonymous", subscriptions?.key ?? null, subscriptionIdsKey]);
+  const [searchResultState, setSearchResultState] = useState<(ActivityListSnapshot & { requestKey: string }) | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const loadingMoreEpoch = useRef<number | null>(null);
@@ -803,14 +846,11 @@ export function useActivitySearch(friendIds: ReadonlySet<string>, subscriptions?
   const keywordToken = searchedKeyword.toLowerCase().split(/[^\p{L}\p{N}]+/gu).filter(Boolean)[0] ?? "";
   const active = !!searchedKeyword;
   const safety = useActivitySafety(user && !user.isAnonymous ? user.uid : null, active);
-  const [ownerPreset, setOwnerPreset] = useState<OwnerPreset>("all");
 
   const [displayCount, setDisplayCount] = useState(20);
-  const searchDepthKey = navigationKey ? `${searchOwnerKey}:search:${navigationKey}:${searchedKeyword}:${datePreset}` : undefined;
-  const depthKeyRef = useRef(searchDepthKey);
-  depthKeyRef.current = searchDepthKey;
   const [retryCount, setRetryCount] = useState(0);
-  const requestKey = JSON.stringify([searchOwnerKey, keywordToken, datePreset]);
+  const cacheKey = JSON.stringify(["search", searchOwnerKey, scope, scope === "all" || scope === "friends" ? friendRevision : undefined, searchedKeyword, datePreset, navigationKey]);
+  const requestKey = JSON.stringify([cacheKey, revision]);
   const error = failedRequest === requestKey;
   const searchEpoch = useRef(0);
 
@@ -822,40 +862,49 @@ export function useActivitySearch(friendIds: ReadonlySet<string>, subscriptions?
     searchEpoch.current += 1;
     setSearchedKeyword(kw);
     setDatePreset(initialDatePreset);
-    setOwnerPreset("all");
     setDisplayCount(20);
     setSearchResultState(null);
     setRetryCount((count) => count + 1);
   }, []);
 
-  const retry = useCallback(() => setRetryCount((count) => count + 1), []);
+  const retry = useCallback(() => {
+    memory?.forget(cacheKey);
+    setRetryCount(count => count + 1);
+  }, [memory, cacheKey]);
+
+  // Reset displayCount when filters change
+  useEffect(() => {
+    setDisplayCount(20);
+  }, [searchedKeyword, datePreset]);
 
   // Re-fetch when keyword or datePreset changes
   useEffect(() => {
-    if (!active || !subscriptionReady) return;
-
+    if (!active || authLoading || !subscriptionReady) return;
     let cancelled = false;
     const controller = new AbortController();
     const requestEpoch = ++searchEpoch.current;
-    const requestDepthKey = depthKeyRef.current;
+    const cleanup = () => { cancelled = true; controller.abort(); searchEpoch.current += 1; };
+    const saved = memory?.read(cacheKey);
+    if (saved) {
+      setSearchResultState({ ...saved, requestKey });
+      setDisplayCount(Math.max(20, saved.items.length));
+      setFailedRequest(null);
+      setLoading(false);
+      setLoadingMore(false);
+      return cleanup;
+    }
+
     setLoading(true);
     setLoadingMore(false);
     setFailedRequest(null);
     const dateFrom = activityDateFrom(datePreset);
 
-    fetchActivitySearchResults(services, keywordToken, dateFrom, undefined, subscriptionIds, controller.signal)
-      .then(async (page) => {
-        let accumulated = page;
-        let pages = 0;
-        const desired = readFeedDepth(requestDepthKey, 0);
-        while (!cancelled && searchEpoch.current === requestEpoch && accumulated.hasMore && accumulated.results.length < desired && pages++ < 10) {
-          const next = await fetchActivitySearchResults(services, keywordToken, dateFrom, accumulated.cursors, subscriptionIds, controller.signal);
-          accumulated = { ...next, results: [...accumulated.results, ...next.results.filter(item => !accumulated.results.some(previous => previous.id === item.id))] };
-        }
-        if (!cancelled && searchEpoch.current === requestEpoch) {
-          setSearchResultState({ ownerKey: searchOwnerKey, keyword: keywordToken, datePreset, dateFrom, ...accumulated });
-          setDisplayCount(Math.max(20, desired));
-        }
+    fetchActivitySearchResults(services, keywordToken, dateFrom, scope, undefined, controller.signal)
+      .then(page => {
+        if (cancelled || searchEpoch.current !== requestEpoch) return;
+        const snapshot = { ...page, firstPage: page };
+        memory?.save(cacheKey, snapshot, revision);
+        setSearchResultState({ ...snapshot, requestKey });
       })
       .catch((err) => {
         if (cancelled || searchEpoch.current !== requestEpoch) return;
@@ -866,73 +915,73 @@ export function useActivitySearch(friendIds: ReadonlySet<string>, subscriptions?
         if (!cancelled && searchEpoch.current === requestEpoch) setLoading(false);
       });
 
-    return () => { cancelled = true; controller.abort(); searchEpoch.current += 1; };
-  }, [active, keywordToken, datePreset, searchOwnerKey, requestKey, retryCount, subscriptionIds, subscriptionReady, services]);
+    return cleanup;
+  }, [active, authLoading, keywordToken, datePreset, requestKey, retryCount, scope, subscriptionReady, services, memory, cacheKey, revision]);
 
-  // Reset displayCount when filters change
-  useEffect(() => {
-    setDisplayCount(20);
-  }, [searchedKeyword, datePreset, ownerPreset]);
-
-  // Client-side owner filter (server can't do friends filter efficiently)
-  const currentSearchResultState = active && searchResultState?.ownerKey === searchOwnerKey && searchResultState.keyword === keywordToken && searchResultState.datePreset === datePreset
+  const currentSearchResultState = active && !authLoading && subscriptionReady && searchResultState?.requestKey === requestKey
     ? searchResultState : null;
-  const results = useMemo(() => {
-    if (!active) return [];
-
-    let filtered = currentSearchResultState?.results ?? [];
-
-    if (user && ownerPreset !== "all") {
-      if (ownerPreset === "me") {
-        filtered = filtered.filter((a) => a.userId === user.uid);
-      } else if (ownerPreset === "friends") {
-        filtered = filtered.filter((a) => friendIds.has(a.userId));
-      }
-    }
-
-    return filtered.filter(safety.allows);
-  }, [active, currentSearchResultState, ownerPreset, user, friendIds, safety.allows]);
+  const searchExpiresAt = currentSearchResultState?.expiresAt;
+  const restartExpiredSearch = useCallback(() => {
+    if (searchExpiresAt === undefined || searchExpiresAt === 0 || searchExpiresAt > Date.now()) return false;
+    setSearchResultState(null);
+    setDisplayCount(20);
+    retry();
+    return true;
+  }, [searchExpiresAt, retry]);
+  useEffect(() => {
+    if (memory && visible) restartExpiredSearch();
+  }, [memory, visible, restartExpiredSearch]);
+  const filterSearchResults = useCallback((items: Activity[]) => items.filter(safety.allows), [safety.allows]);
+  const results = useMemo(() => filterSearchResults(currentSearchResultState?.items ?? []), [currentSearchResultState, filterSearchResults]);
+  const firstPage = currentSearchResultState?.firstPage;
 
   const loadMoreServer = useCallback(() => {
     if (!active || loading || error || !currentSearchResultState?.hasMore || loadingMoreEpoch.current === searchEpoch.current) return;
+    if (restartExpiredSearch()) return;
     const requestEpoch = searchEpoch.current;
     loadingMoreEpoch.current = requestEpoch;
     setLoadingMore(true);
     // A cursor is only valid for the same cutoff as the first page.
-    fetchActivitySearchResults(services, keywordToken, currentSearchResultState.dateFrom, currentSearchResultState.cursors, subscriptionIds)
+    fetchActivitySearchResults(services, keywordToken, currentSearchResultState.from, scope, currentSearchResultState.cursor)
       .then((page) => {
-        if (searchEpoch.current !== requestEpoch) return;
-        saveFeedDepth(searchDepthKey, currentSearchResultState.results.length + page.results.length);
-        setSearchResultState((previous) => previous === currentSearchResultState ? {
-          ...previous,
-          results: [...previous.results, ...page.results.filter((activity) => !previous.results.some((item) => item.id === activity.id))],
-          cursors: page.cursors,
-          hasMore: page.hasMore,
-        } : previous);
+        if (searchEpoch.current !== requestEpoch || (memory && memory.revision() !== revision)) return;
+        const snapshot = {
+          ...currentSearchResultState,
+          ...page,
+          items: appendActivities(currentSearchResultState.items, page.items),
+          expiresAt: Math.min(currentSearchResultState.expiresAt, page.expiresAt),
+        };
+        memory?.save(cacheKey, snapshot, revision);
+        setSearchResultState(snapshot);
         setDisplayCount((prev) => prev + 20);
       })
       .catch((err) => {
-        if (searchEpoch.current !== requestEpoch) return;
+        if (searchEpoch.current !== requestEpoch || (memory && memory.revision() !== revision)) return;
         logClientError("useActivitySearch.loadMore", err, { datePreset });
-        if (invalidDiscoveryCursor(err)) setSearchResultState(null);
+        if (invalidDiscoveryCursor(err)) {
+          memory?.forget(cacheKey);
+          setSearchResultState(null);
+        }
         setFailedRequest(requestKey);
       })
       .finally(() => {
         if (loadingMoreEpoch.current === requestEpoch) loadingMoreEpoch.current = null;
         if (searchEpoch.current === requestEpoch) setLoadingMore(false);
       });
-  }, [active, currentSearchResultState, datePreset, error, loading, keywordToken, requestKey, subscriptionIds, searchDepthKey, services]);
+  }, [active, currentSearchResultState, datePreset, error, loading, keywordToken, requestKey, scope, memory, cacheKey, revision, services, restartExpiredSearch]);
   const loadMore = useCallback(() => {
-    if (displayCount < results.length) setDisplayCount((prev) => prev + 20);
-    else loadMoreServer();
-  }, [displayCount, loadMoreServer, results.length]);
+    if (displayCount < results.length) {
+      if (!restartExpiredSearch()) setDisplayCount((prev) => prev + 20);
+    } else {
+      loadMoreServer();
+    }
+  }, [displayCount, loadMoreServer, results.length, restartExpiredSearch]);
   const hasMore = displayCount < results.length || !!currentSearchResultState?.hasMore;
 
   const reset = useCallback(() => {
     searchEpoch.current += 1;
     setSearchedKeyword("");
     setDatePreset("all");
-    setOwnerPreset("all");
     setSearchResultState(null);
     setFailedRequest(null);
   }, []);
@@ -941,10 +990,9 @@ export function useActivitySearch(friendIds: ReadonlySet<string>, subscriptions?
     search,
     datePreset,
     setDatePreset,
-    ownerPreset,
-    setOwnerPreset,
     results: results.slice(0, displayCount),
     allResults: results,
+    firstPage: firstPage && { results: filterSearchResults(firstPage.items), hasMore: firstPage.hasMore },
     searchedKeyword,
     hasMoreServerResults: !!currentSearchResultState?.hasMore,
     loadingMore,

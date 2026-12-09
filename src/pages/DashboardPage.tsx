@@ -6,7 +6,7 @@ export type { WeeklyTssBar } from "../components/dashboard/WeeklyTrainingLoadBar
 import GlossaryText from "../components/common/GlossaryText";
 import InfoTip from "../components/InfoTip";
 import { GlossaryProvider } from "../components/common/GlossaryProvider";
-import { useState, useRef, useMemo, type ComponentProps } from "react";
+import { useState, useRef, useMemo, useCallback, type ComponentProps } from "react";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -32,6 +32,7 @@ import Avatar from "../components/Avatar";
 import ProfileSocialStats from "../components/profile/ProfileSocialStats";
 import { ChevronRight } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
+import { useAboutLandingRedirect } from "../hooks/useAboutLandingRedirect";
 import { isSignInCancelled } from "../utils/signInCancelled";
 import { useToast } from "../contexts/ToastContext";
 import { useLocale } from "../contexts/LocaleContext";
@@ -39,7 +40,8 @@ import { formatTrainingLoad } from "../utils/trainingLoadDisplay";
 import { formatDistance } from "../utils/units";
 import { useActivities, useWeeklyStats, useActivitySearch } from "../hooks/useActivities";
 import type { ActivityFeedScope } from "../hooks/useActivities";
-import { useFriends } from "../hooks/useFriends";
+import { useFriendListSignal, type FriendListKind } from "../features/ride-world/useFriendListSignal";
+import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { logClientError } from "../services/errorLogger";
 import { isYearRecapSeason } from "../utils/yearRecapSeason";
 import { useCanonicalHomeSummary } from "../hooks/useCanonicalHomeSummary";
@@ -200,6 +202,7 @@ export default function DashboardPage() {
 function DashboardContent() {
   const { t, i18n } = useTranslation("dashboard");
   const { user, profile, loading: authLoading, signIn } = useAuth();
+  useAboutLandingRedirect();
   const leftRailRef = useStickySidebar<HTMLElement>();
   const rightRailRef = useStickySidebar<HTMLElement>();
   const { showToast } = useToast();
@@ -227,8 +230,14 @@ function DashboardContent() {
   const mobileDatePreset = dateParam === "all" || dateParam === "7d" || dateParam === "30d" || dateParam === "90d" || dateParam === "year" ? dateParam : dashboardPreferences.datePreset;
   const { units } = useLocale();
   const isMobile = useMobile(1024);
-  const { friends } = useFriends();
-  const friendIds = useMemo(() => new Set(friends.map((friend) => friend.userId)), [friends]);
+  const services = useFirebaseServices();
+  const uid = user?.uid;
+  const [friendSignal, setFriendSignal] = useState<{ uid: string; revision: string | null }>();
+  const friendRevision = friendSignal?.uid === uid ? friendSignal?.revision ?? undefined : undefined;
+  const friendListChanged = useCallback((list: FriendListKind, revision: string | null) => {
+    if (uid && list === "friends") setFriendSignal({ uid, revision });
+  }, [uid]);
+  useFriendListSignal(services, user, friendListChanged, false);
   const requestedFeedScope: ActivityFeedScope = user && !user.isAnonymous ? (scopeParam === "all" || scopeParam === "friends" || scopeParam === "self" || scopeParam === "following" ? scopeParam : dashboardPreferences.feedScope) : "all";
   const feedScope = requestedFeedScope === "following" && !ACTIVITY_SUBSCRIPTIONS_ENABLED ? "all" : requestedFeedScope;
   const sportParam = searchParams.get("sport");
@@ -240,17 +249,10 @@ function DashboardContent() {
   // 피드 종목: 모바일은 저장된 필터, 데스크톱은 종목 탭(전체 탭은 필터 없음). 서버 쿼리와 화면 판정이 같은 값을 쓴다.
   const feedSportFilter = isMobile ? mobileSportFilter : discipline === "tri" ? "all" : discipline;
   const locationKey = `${feedLocation.key}:${feedLocation.search}`;
-  const feedFiltersKey = JSON.stringify([feedScope, feedSportFilter, mobileDatePreset]);
-  const feedVisit = useRef({ locationKey, feedFiltersKey, query: queryParam, key: locationKey });
-  if (feedVisit.current.locationKey !== locationKey || feedVisit.current.feedFiltersKey !== feedFiltersKey) {
-    // 검색을 열고 바꾸거나 닫아도, 기본 피드 조건이 같으면 더 보기 깊이를 유지한다.
-    const searchOnly = feedVisit.current.feedFiltersKey === feedFiltersKey && (feedVisit.current.query !== queryParam || !!queryParam);
-    const key = searchOnly ? feedVisit.current.key : locationKey;
-    feedVisit.current = { locationKey, feedFiltersKey, query: queryParam, key };
-  }
-  const feedNavigationKey = feedVisit.current.key;
+  const feedNavigationKey = JSON.stringify([feedScope, feedSportFilter, mobileDatePreset]);
   const subscriptions = useActivitySubscriptions(feedScope === "following");
-  const { activities, loading: activitiesLoading, loadMore, hasMore, loadingMore, error: activitiesError, retry: retryActivities, hasUnfilteredActivity } = useActivities(feedScope, [...friendIds], {
+  const { activities, loading: activitiesLoading, loadMore, hasMore, loadingMore, error: activitiesError, retry: retryActivities, hasUnfilteredActivity } = useActivities(feedScope, [], {
+    friendRevision,
     navigationKey: feedNavigationKey,
     feedFilters: { sport: feedSportFilter, datePreset: mobileDatePreset },
     enabled: feedScope !== "following" || subscriptions.ready,
@@ -264,8 +266,8 @@ function DashboardContent() {
   // 꺼져 있으면(오늘의 기본값) 아래 KPI 는 useWeeklyStats 의 클라 집계를 그대로 그린다.
   const canonicalHome = useCanonicalHomeSummary(!isMobile);
   const canonicalFitness = useCanonicalFitnessSummary("homeSummary", !isMobile);
-  const searchState = useActivitySearch(friendIds, feedScope === "following" ? subscriptions : undefined, locationKey,
-    { keyword: queryParam, datePreset: mobileDatePreset });
+  const searchState = useActivitySearch(feedScope, feedScope === "following" ? subscriptions : undefined, "home",
+    { keyword: queryParam, datePreset: mobileDatePreset }, friendRevision);
   const activitySearch = { ...searchState,
     loading: searchState.loading || feedScope === "following" && subscriptions.loading,
     error: searchState.error || feedScope === "following" && subscriptions.error,
@@ -602,7 +604,6 @@ function DashboardContent() {
     loadingMore={loadingMore}
     onLoadMore={loadMore}
     currentUserId={user?.uid ?? null}
-    friendIds={[...friendIds]}
     subscriptionIds={subscriptions.ids}
     unavailableMessage={feedScope === "following" && subscriptions.unavailable ? t("feed.subscriptionsUnavailable") : undefined}
     feedScope={feedScope}

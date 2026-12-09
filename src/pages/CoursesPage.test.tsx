@@ -6,6 +6,7 @@ import type { CourseData } from "../features/courses/courseSnapshot";
 import CoursesPage from "./CoursesPage";
 import courseKo from "../i18n/resources/ko/course.json";
 import courseEn from "../i18n/resources/en/course.json";
+import { track } from "../services/analytics";
 import { searchVisibleCoursesPage } from "../features/courses/useCourseCatalog";
 
 const { mockLogClientError } = vi.hoisted(() => ({
@@ -108,9 +109,12 @@ describe("CoursesPage guest call to action", () => {
   });
 });
 
+vi.mock("../services/analytics", () => ({ track: vi.fn() }));
+
 describe("CoursesPage mobile layout", () => {
   beforeEach(() => {
     mockLogClientError.mockClear();
+    vi.mocked(track).mockClear();
   });
 
   it("queries the server only after the user submits the course search", async () => {
@@ -129,6 +133,9 @@ describe("CoursesPage mobile layout", () => {
     }
     fireEvent.keyDown(input, { key: "Enter" });
     await waitFor(() => expect(searchVisibleCoursesPage).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(vi.mocked(track).mock.calls.filter(([name]) => name === "search_results")).toEqual([
+      ["search_results", { category: "course", source: "page", count: 0, zero: true, has_more: false, q_len: 3, page_location: location.origin }],
+    ]));
   });
 
   it("returns to the catalog when the active course search is cleared", async () => {
@@ -147,6 +154,24 @@ describe("CoursesPage mobile layout", () => {
     expect(await screen.findByRole("heading", { name: "남한강 자전거길" })).toBeInTheDocument();
     expect(screen.getByTestId("course-query")).toHaveTextContent(/^\?surface=paved$/);
     expect(searchVisibleCoursesPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a region-and-tag match and measures the filtered course results", async () => {
+    vi.mocked(searchVisibleCoursesPage).mockResolvedValueOnce({
+      items: [
+        { ...mockCourses[0]!, tags: ["업힐"] },
+        { ...mockCourses[1]!, regions: ["양평"] },
+      ],
+      cursor: null,
+      hasMore: false,
+    });
+    renderWithProviders(<CoursesPage />, { route: "/explore/courses?q=양평%20업힐" });
+
+    expect(await screen.findByRole("heading", { name: "남한강 자전거길" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "북한강 코스" })).not.toBeInTheDocument();
+    await waitFor(() => expect(vi.mocked(track).mock.calls.filter(([name]) => name === "search_results")).toEqual([
+      ["search_results", { category: "course", source: "page", count: 1, zero: false, has_more: false, q_len: 5, page_location: location.origin }],
+    ]));
   });
 
   it("applies menu surface and difficulty filters, external updates, reset, and history on the mounted page", async () => {
@@ -254,6 +279,37 @@ describe("CoursesPage mobile layout", () => {
     await userEvent.click(screen.getByRole("button", { name: "지도 다시 불러오기" }));
 
     expect(screen.getByTestId("courses-map")).toBeInTheDocument();
+  });
+});
+
+describe("CoursesPage running viewer (#2201)", () => {
+  it("offers race-distance shortcuts on a running range and restores the cycling range when the viewed sport changes", async () => {
+    function SportSwitch() {
+      const navigate = useNavigate();
+      return <button onClick={() => navigate("/explore/courses?sport=bike")}>Switch to cycling</button>;
+    }
+    renderWithProviders(<><SportSwitch /><CoursesPage /></>, { route: "/explore/courses?sport=run" });
+    const filters = within(screen.getByTestId("E1-3"));
+    expect(filters.getByRole("slider", { name: "최대 이동거리" })).toHaveAttribute("max", "50");
+    const shortcuts = within(filters.getByRole("group", { name: courseKo["filter.runDistancePresets"] }));
+    const marathon = shortcuts.getByRole("button", { name: courseKo["filter.runDistance.full"] });
+
+    await userEvent.click(marathon);
+    expect(marathon).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("heading", { name: "남한강 자전거길" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "북한강 코스" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "코스 조건 · 1개 적용" })).toBeInTheDocument();
+
+    await userEvent.click(marathon);
+    expect(screen.getByRole("heading", { name: "북한강 코스" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "코스 조건 · 0개 적용" })).toBeInTheDocument();
+
+    await userEvent.click(marathon);
+    fireEvent.click(screen.getByRole("button", { name: "Switch to cycling" }));
+    expect(await screen.findByRole("heading", { name: "북한강 코스" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "코스 조건 · 0개 적용" })).toBeInTheDocument();
+    expect(filters.getByRole("slider", { name: "최대 이동거리" })).toHaveAttribute("max", "200");
+    expect(filters.queryByRole("group", { name: courseKo["filter.runDistancePresets"] })).not.toBeInTheDocument();
   });
 });
 

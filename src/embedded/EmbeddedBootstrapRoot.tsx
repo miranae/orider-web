@@ -113,6 +113,7 @@ const MenuPageSurface = lazy(() => import("./surfaces/MenuPageSurface"));
 
 const CONTRACT_VERSION = 1 as const;
 const MEETING_INVITE_CAPABILITY = "host.meetingInvite.v1";
+const MEETING_INVITE_BINDING_CAPABILITY = "host.meetingInviteBinding.v1";
 const HEX_COLOR = /^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/;
 const SUPPORTED_LOCALES = new Set(["ko", "en"]);
 const HOST_CAPABILITY = /^[A-Za-z0-9._-]{1,64}$/;
@@ -259,7 +260,7 @@ function parseHostTheme(value: unknown): HostTheme | null {
 
 function parseAcceptedSession(payload: unknown, meetingInviteAdvertised: boolean): AcceptedSession | null {
   const keys = ["theme", "locale", "safeInsets", "capabilities"];
-  if (meetingInviteAdvertised) keys.push("invite");
+  if (meetingInviteAdvertised) keys.push("invite", "inviteBinding");
   if (!isRecord(payload) || !hasOnlyKeys(payload, keys)) return null;
   let hostCapabilities: string[] = [];
   if (payload.capabilities !== undefined) {
@@ -1031,6 +1032,7 @@ export default function EmbeddedBootstrapRoot({
 
   useEffect(() => {
     let meetingInviteAdvertised = false;
+    let inviteAuthorization: { requestId?: string; expectedUid: string | null } | null = null;
     const handleMessage = (message: HostBridgeEnvelope) => {
       if (message.type === "host.authorize") {
         const authorization = parseAuthorizePayload(message.payload, isHubSurfaceKind(surfaceKind) || isPublicMenuPage(surfaceKind));
@@ -1038,6 +1040,9 @@ export default function EmbeddedBootstrapRoot({
           safeSend("surface.error", { code: "invalid_host_payload" }, message.requestId);
           return;
         }
+        const previousUid = inviteAuthorization?.expectedUid ?? acceptedUid.current;
+        if (previousUid && previousUid !== authorization.expectedUid) clearEmbeddedUrlInvite(readPathname());
+        inviteAuthorization = { requestId: message.requestId, expectedUid: authorization.expectedUid };
         retryAcceptance.current = null;
         const attempt = authorizationAttempt.current + 1;
         authorizationAttempt.current = attempt;
@@ -1123,13 +1128,32 @@ export default function EmbeddedBootstrapRoot({
         const pathname = readPathname();
         const hostSupportsMeetingInvite = accepted.hostCapabilities.includes(MEETING_INVITE_CAPABILITY);
         const payload = message.payload;
-        const hasBridgeInvite = meetingInviteAdvertised && isRecord(payload) && "invite" in payload;
+        const hasBridgeInvite = meetingInviteAdvertised && isRecord(payload) && ("invite" in payload || "inviteBinding" in payload);
         if (hostSupportsMeetingInvite) clearEmbeddedUrlInvite(pathname);
-        const code = hasBridgeInvite ? parseMeetingInviteCode(payload.invite) : readEmbeddedUrlInvite(pathname, currentUid);
-        if (hasBridgeInvite && !code) {
-          logClientError("embedded.meetingInvite", new Error("embedded-bridge/invalid-meeting-invite"),
-            undefined, hostDiagnosticServices);
-        } else if (code && surfaceKind === "event-detail" && isEmbeddedMeetingInvitePath(pathname)) {
+        let code: string | null = null;
+        if (hasBridgeInvite) {
+          const binding = payload.inviteBinding;
+          // The acceptance envelope's requestId tracks the surface session.
+          if (
+            hostSupportsMeetingInvite
+            && accepted.hostCapabilities.includes(MEETING_INVITE_BINDING_CAPABILITY)
+            && inviteAuthorization?.requestId
+            && isRecord(binding)
+            && hasOnlyKeys(binding, ["authorizeRequestId", "approvedUid"])
+            && binding.authorizeRequestId === inviteAuthorization.requestId
+            && binding.approvedUid === currentUid
+          ) {
+            code = parseMeetingInviteCode(payload.invite);
+            if (!code) logClientError("embedded.meetingInvite", new Error("embedded-bridge/invalid-meeting-invite"),
+              undefined, hostDiagnosticServices);
+          } else {
+            logClientError("embedded.meetingInvite", new Error("embedded-bridge/meeting-invite-binding-mismatch"),
+              undefined, hostDiagnosticServices);
+          }
+        } else {
+          code = readEmbeddedUrlInvite(pathname, currentUid);
+        }
+        if (code && surfaceKind === "event-detail" && isEmbeddedMeetingInvitePath(pathname)) {
           const invite: EmbeddedMeetingInvite = {
             pathname,
             code: formatMeetingInviteCode(code),
@@ -1461,6 +1485,7 @@ export default function EmbeddedBootstrapRoot({
           COURSE_RIDE_CAPABILITY,
           MEETING_RIDE_CAPABILITY,
           MEETING_INVITE_CAPABILITY,
+          MEETING_INVITE_BINDING_CAPABILITY,
           CLUB_DETAIL_EMBED_CAPABILITY,
           COURSE_DETAIL_EMBED_CAPABILITY,
           SEGMENT_DETAIL_EMBED_CAPABILITY,

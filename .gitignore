@@ -1,5 +1,6 @@
 # Dependencies
-node_modules/
+# node_modules/ (trailing slash) does not match the symlink start-work.sh creates in worktrees
+node_modules
 
 # Build output
 dist/
