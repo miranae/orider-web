@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { COURSE_SPORT_CHOICES, courseSportsForChoice, type CourseSportChoice } from "../features/courses/courseSports";
 import { localeTag } from "../utils/localeDate";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
@@ -189,6 +190,8 @@ export default function CreateCoursePage() {
   const [description, setDescription] = useState("");
   // 노면/난이도 — 생성 시 입력(기존엔 편집 후에만 설정 가능했음, #489). 빈 값 허용.
   const [surface, setSurface] = useState<"" | "paved" | "gravel" | "mixed">("");
+  // 종목 태그(#2230) — 기본 "둘 다"(칸 없음). 한 종목에만 맞는 코스일 때만 고른다.
+  const [sportChoice, setSportChoice] = useState<CourseSportChoice>("both");
   const [difficulty, setDifficulty] = useState<number | null>(null);
 
   // Submission
@@ -411,6 +414,7 @@ export default function CreateCoursePage() {
     Boolean(name.trim()) ||
     Boolean(description.trim()) ||
     Boolean(surface) ||
+    sportChoice !== "both" ||
     difficulty !== null ||
     Boolean(gpxXml) ||
     rangeChanged
@@ -501,6 +505,7 @@ export default function CreateCoursePage() {
           name,
           description,
           surface: surface || null,
+          sports: courseSportsForChoice(sportChoice),
           difficulty,
         });
         result = res.data;
@@ -513,6 +518,7 @@ export default function CreateCoursePage() {
           name,
           description,
           surface: surface || null,
+          sports: courseSportsForChoice(sportChoice),
           difficulty,
         });
         result = res.data;
@@ -523,6 +529,7 @@ export default function CreateCoursePage() {
           name,
           description,
           surface: surface || null,
+          sports: courseSportsForChoice(sportChoice),
           difficulty,
         });
         result = res.data;
@@ -533,6 +540,7 @@ export default function CreateCoursePage() {
           name,
           description,
           surface: surface || null,
+          sports: courseSportsForChoice(sportChoice),
           difficulty,
         });
         result = res.data;
@@ -916,6 +924,32 @@ export default function CreateCoursePage() {
                 rows={2}
                 className="w-full"
               />
+            </div>
+
+            {/* 종목 — 생성 시 입력(#2230). "둘 다"가 기본이고 저장 값은 칸 없음이다. */}
+            <div>
+              <label className="block text-[length:var(--fs-sm)] font-medium text-[var(--ink-1)] mb-1">{t("edit.sports")}</label>
+              <div role="radiogroup" onKeyDown={handleCourseRadioKey} aria-label={t("edit.sports")} className="flex items-center flex-wrap gap-1.5">
+                {COURSE_SPORT_CHOICES.map((choice) => {
+                  const active = sportChoice === choice;
+                  return (
+                    <button
+                      key={choice}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      tabIndex={active ? 0 : -1}
+                      onClick={() => setSportChoice(choice)}
+                      className={buttonClass({ variant: "ghost", className: "px-2.5 py-1 text-[length:var(--fs-xs)] rounded-[var(--r-sm)] border transition-colors" })}
+                      style={active
+                        ? { background: "color-mix(in oklch, var(--lime) 12%, transparent)", borderColor: "var(--lime)", color: "var(--lime)" }
+                        : { borderColor: "var(--line-soft)", color: "var(--ink-2)" }}
+                    >
+                      {t(`edit.sports.${choice}`)}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* 노면 — 생성 시 입력(#489) */}

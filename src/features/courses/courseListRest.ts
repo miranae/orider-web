@@ -30,6 +30,7 @@ export const COURSE_LIST_FIELDS = [
   "likeCount",
   "createdAt",
   "surface",
+  "sports",
   "difficulty",
   "startLat",
   "startLon",
