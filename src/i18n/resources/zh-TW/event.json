@@ -793,6 +793,8 @@
   "liveView.lastCheckpoint": "最近通過的檢查點",
   "liveView.durationUnit": "時:分:秒",
   "dashboard.trackingEnded": "活動已結束，即時位置追蹤已停止。",
+  "discovery.upcoming": "即將舉行",
+  "discovery.past": "過往活動",
   "discovery.partial": "這是目前頁面的結果，如有下一頁請繼續查看。",
   "discovery.first": "第一頁",
   "discovery.emptyPage": "此頁面沒有可顯示的活動。",

@@ -793,6 +793,8 @@
   "liveView.lastCheckpoint": "最新の通過地点",
   "liveView.durationUnit": "時:分:秒",
   "dashboard.trackingEnded": "終了したイベントのため、リアルタイムの位置提供は終了しました。",
+  "discovery.upcoming": "開催予定",
+  "discovery.past": "過去のイベント",
   "discovery.partial": "現在のページの結果です。次のページがある場合は続けて確認してください。",
   "discovery.first": "最初のページ",
   "discovery.emptyPage": "このページに表示するイベントはありません。",

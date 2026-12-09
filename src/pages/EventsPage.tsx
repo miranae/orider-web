@@ -82,10 +82,10 @@ function tokenizeEventSearch(text: string) {
 }
 
 const STATUS_TAB_KEYS: Array<{ k: "ALL" | EventStatus; labelKey: string }> = [
-  { k: "ALL", labelKey: "filter.all" },
+  { k: "ALL", labelKey: "discovery.upcoming" },
   { k: "OPEN", labelKey: "status.open" },
   { k: "LIVE", labelKey: "status.live" },
-  { k: "FINISHED", labelKey: "status.finished" },
+  { k: "FINISHED", labelKey: "discovery.past" },
 ];
 
 const STATUS_META_KEYS: Record<DisplayEventStatus, { labelKey: string; color: string; chip: "lime" | "aqua" | null }> = {
@@ -258,9 +258,12 @@ export default function EventsPage() {
   const [params, setParams] = useSearchParams();
   const query = params.get("q")?.trim() ?? "";
   const searchWords = useMemo(() => tokenizeEventSearch(query), [query]);
-  const [search, setSearch] = useState({ query, draft: query, cursor: undefined as string | undefined });
-  if (search.query !== query) setSearch({ query, draft: query, cursor: undefined });
-  const pageCursor = search.query === query ? search.cursor : undefined;
+  const statusFilter = STATUS_TAB_KEYS.find(({ k }) => k === params.get("status")?.toUpperCase())?.k ?? "ALL";
+  const publicList = statusFilter === "FINISHED" ? "past" : "upcoming";
+  const [search, setSearch] = useState({ query, publicList, draft: query, cursor: undefined as string | undefined });
+  const sameSearch = search.query === query && search.publicList === publicList;
+  if (!sameSearch) setSearch({ query, publicList, draft: search.query === query ? search.draft : query, cursor: undefined });
+  const pageCursor = sameSearch ? search.cursor : undefined;
   const setPageCursor = (cursor: string | undefined) => setSearch(current => ({ ...current, cursor }));
   const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(max-width: 900px)").matches);
   useEffect(() => {
@@ -282,14 +285,13 @@ export default function EventsPage() {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [pageError, setPageError] = useState<unknown>(null);
   const [pageAttempt, setPageAttempt] = useState(0);
-  const pageScope = useMemo(() => ({ services, viewer, pageCursor, pageAttempt, query }), [services, viewer, pageCursor, pageAttempt, query]);
+  const pageScope = useMemo(() => ({ services, viewer, pageCursor, pageAttempt, query, publicList }), [services, viewer, pageCursor, pageAttempt, query, publicList]);
   const pageScopeRef = useRef(pageScope);
   pageScopeRef.current = pageScope;
   const [resolvedPageScope, setResolvedPageScope] = useState<typeof pageScope | null>(null);
   const loading = resolvedPageScope !== pageScope;
   const events = loading ? EMPTY_EVENTS : loadedEvents;
   const [participation, setParticipation] = useState<{ scope: typeof pageScope; key: string; ids: Set<string>; unknown: Set<string> } | null>(null);
-  const statusFilter = STATUS_TAB_KEYS.find(({ k }) => k === params.get("status")?.toUpperCase())?.k ?? "ALL";
   const typeFilter = TYPE_FILTER_KEYS.find(({ k }) => k === params.get("type")?.toUpperCase())?.k ?? "ALL";
   const requestedRegion = params.get("region")?.trim() || "ALL";
   const regionFilter = requestedRegion.toLowerCase();
@@ -332,7 +334,7 @@ export default function EventsPage() {
       try {
         const [keyword, ...remainingWords] = searchWords;
         if (query && !keyword) return;
-        const snap = await getPublicEvents([...PUBLIC_EVENT_STATUSES], pageCursor, services, keyword);
+        const snap = await getPublicEvents(publicList, pageCursor, services, keyword);
         if (!current()) return;
         setNextCursor(snap.nextCursor);
         const list: EventInfo[] = [];
@@ -340,7 +342,7 @@ export default function EventsPage() {
           const d = doc.data();
           const info = d.info || {};
           // 공개 목록 방어선: 서버 쿼리와 같은 조건을 클라이언트에서도 한 번 더 확인한다.
-          if (!isPublicEventInfo(info, true)) return;
+          if (!isPublicEventInfo(info, true) || (info.status === "FINISHED") !== (publicList === "past")) return;
           if (remainingWords.length) {
             const words = tokenizeEventSearch(`${info.name ?? ""} ${info.region ?? ""}`);
             if (!remainingWords.every(word => words.some(candidate => candidate.startsWith(word)))) return;
@@ -449,7 +451,7 @@ export default function EventsPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [firestore, services, viewer, pageCursor, pageScope, query, searchWords]);
+  }, [firestore, services, viewer, pageCursor, pageScope, publicList, query, searchWords]);
 
   const participationKey = JSON.stringify(events.map(event => event.id));
   useEffect(() => {
@@ -481,20 +483,11 @@ export default function EventsPage() {
 
   const filtered = useMemo(() => {
     return events
-      .filter((e) => statusFilter === "ALL" || (statusFilter === "FINISHED" ? ["FINISHED", "PAST"].includes(displayEventStatus(e, now)) : displayEventStatus(e, now) === statusFilter))
+      .filter((e) => statusFilter === "ALL" || displayEventStatus(e, now) === statusFilter)
       .filter((e) => typeFilter === "ALL" || e.type === typeFilter)
       .filter((e) => regionFilter === "all" || e.region?.trim().toLowerCase() === regionFilter)
       .filter((e) => matchesDatePreset(e.startTime, datePreset, new Date(now)))
-      .filter((e) => difficultyFilter === "ALL" || e.difficulty === difficultyFilter)
-      .sort((a, b) => {
-        // LIVE/OPEN 먼저, 종료는 뒤로 — 같은 상태 내 가까운 시작일 우선 (종료는 최근순)
-        const bucket = (s: DisplayEventStatus) => (s === "LIVE" ? 0 : s === "OPEN" ? 1 : 2);
-        const ba = bucket(displayEventStatus(a, now));
-        const bb = bucket(displayEventStatus(b, now));
-        if (ba !== bb) return ba - bb;
-        if (ba === 2) return b.startTime - a.startTime;
-        return a.startTime - b.startTime;
-      });
+      .filter((e) => difficultyFilter === "ALL" || e.difficulty === difficultyFilter);
   }, [datePreset, difficultyFilter, events, now, regionFilter, statusFilter, typeFilter]);
   useSearchResultsAnalytics({
     category: "event", query, ready: !loading && !pageError && !pageCursor,
@@ -660,7 +653,7 @@ export default function EventsPage() {
         </div>
       )}
 
-      {events.length > 0 && liveCount + openCount === 0 && (
+      {publicList === "upcoming" && events.length > 0 && liveCount + openCount === 0 && (
         <Text as="p" variant="body" tone="secondary" className="event-availability-note">{t("availability.title")} · {t("availability.pastList")}</Text>
       )}
 
@@ -675,7 +668,7 @@ export default function EventsPage() {
         <form data-testid="E3-1-3" role="search" className="event-search" onSubmit={event => {
           event.preventDefault();
           const draft = search.draft.trim();
-          setSearch({ query, draft, cursor: undefined });
+          setSearch({ query, publicList, draft, cursor: undefined });
           updateFilters({ q: draft });
         }}>
           <Input type="search" aria-label={t("filter.searchPlaceholder")} placeholder={t("filter.searchPlaceholder")}

@@ -22,19 +22,19 @@ describe("authorized event discovery adapter", () => {
     expect(page.nextCursor).toBe("meeting");
     expect(getDocs).not.toHaveBeenCalled();
   });
-  it("paginates public discovery with the same explicit status scope", async () => {
+  it("paginates public discovery with the same explicit list and keyword", async () => {
     setCallableImplementation("listVisibleEventEnvelopes", value => {
       const request = value as { cursor?: string };
       return { data: { rows: [{ id: request.cursor ? "second" : "first", data: { info: { visibility: "PUBLIC" } } }], nextCursor: request.cursor ? null : "first" } };
     });
-    const result = await getPublicEvents(["OPEN", "LIVE", "FINISHED"], undefined, webServices());
+    const result = await getPublicEvents("past", undefined, webServices(), "ride");
     expect(result.docs.map(doc => doc.id)).toEqual(["first"]);
     expect(mockCallableInvocations.filter(call => call.name === "listVisibleEventEnvelopes")).toHaveLength(1);
-    const second = await getPublicEvents(["OPEN", "LIVE", "FINISHED"], result.nextCursor!, webServices());
+    const second = await getPublicEvents("past", result.nextCursor!, webServices(), "ride");
     expect(second.docs.map(doc => doc.id)).toEqual(["second"]);
     expect(mockCallableInvocations.filter(call => call.name === "listVisibleEventEnvelopes").map(call => call.data)).toEqual([
-      { publicOnly: true, statuses: ["OPEN", "LIVE", "FINISHED"], limit: 250 },
-      { publicOnly: true, statuses: ["OPEN", "LIVE", "FINISHED"], limit: 250, cursor: "first" },
+      { publicOnly: true, publicList: "past", limit: 250, keyword: "ride" },
+      { publicOnly: true, publicList: "past", limit: 250, keyword: "ride", cursor: "first" },
     ]);
   });
   it("does not auto-scan private windows and resumes only on another explicit page action", async () => {
@@ -48,14 +48,14 @@ describe("authorized event discovery adapter", () => {
         { id: "group", data: { info: { visibility: "GROUP" } } },
       ], nextCursor: null } };
     });
-    const first = await getPublicEvents(["OPEN", "LIVE"], undefined, webServices());
+    const first = await getPublicEvents("upcoming", undefined, webServices());
     expect(first.docs).toEqual([]);expect(first.nextCursor).toBe(token);
     expect(mockCallableInvocations.filter(call => call.name === "listVisibleEventEnvelopes")).toHaveLength(1);
-    const result = await getPublicEvents(["OPEN", "LIVE"], first.nextCursor!, webServices());
+    const result = await getPublicEvents("upcoming", first.nextCursor!, webServices());
     expect(result.docs.map(doc => doc.id)).toEqual(["public", "legacy", "group"]);
     expect(mockCallableInvocations.filter(call => call.name === "listVisibleEventEnvelopes").map(call => call.data)).toEqual([
-      { publicOnly: true, statuses: ["OPEN", "LIVE"], limit: 250 },
-      { publicOnly: true, statuses: ["OPEN", "LIVE"], limit: 250, cursor: token },
+      { publicOnly: true, publicList: "upcoming", limit: 250 },
+      { publicOnly: true, publicList: "upcoming", limit: 250, cursor: token },
     ]);
     expect(getDocs).not.toHaveBeenCalled();
   });
@@ -107,11 +107,11 @@ it("calls public discovery through the injected embedded session instead of the 
   const services = { auth: { currentUser: { uid: "embedded" } }, functions: { embedded: true }, ensureAppCheckReady: vi.fn() } as unknown as FirebaseServices;
   const defaultReadiness = vi.mocked(ensureAppCheckReady).mock.calls.length;
   setCallableResult("listVisibleEventEnvelopes", { data: { rows: [{ id: "public", data: { info: { visibility: "PUBLIC" } } }], nextCursor: null } });
-  const page = await getPublicEvents(["OPEN", "LIVE"], undefined, services);
+  const page = await getPublicEvents("upcoming", undefined, services);
   expect(page.docs.map(doc => doc.id)).toEqual(["public"]);
   expect(services.ensureAppCheckReady).toHaveBeenCalledOnce();
   expect(vi.mocked(ensureAppCheckReady).mock.calls.length).toBe(defaultReadiness);
   expect(httpsCallable).toHaveBeenLastCalledWith(services.functions, "listVisibleEventEnvelopes");
-  expect(mockCallableInvocations.at(-1)).toEqual({ name: "listVisibleEventEnvelopes", data: { publicOnly: true, statuses: ["OPEN", "LIVE"], limit: 250 } });
+  expect(mockCallableInvocations.at(-1)).toEqual({ name: "listVisibleEventEnvelopes", data: { publicOnly: true, publicList: "upcoming", limit: 250 } });
 });
 

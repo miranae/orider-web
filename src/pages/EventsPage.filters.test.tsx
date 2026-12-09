@@ -2,12 +2,11 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation, useNavigationType } from "react-router-dom";
 import { installEventDiscoveryFixture } from "../__tests__/fixtures/eventDiscovery";
-import { mockCallableInvocations, setCollectionDocs } from "../__tests__/mocks/firebase";
+import { mockCallableInvocations, setCallableImplementation, setCollectionDocs } from "../__tests__/mocks/firebase";
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
 import { EmbeddedNavigationContext } from "../embedded/EmbeddedNavigationContext";
 import labels from "../i18n/resources/ko/event.json";
 import { track } from "../services/analytics";
-import { setCallableImplementation } from "../__tests__/mocks/firebase";
 import EventsPage from "./EventsPage";
 
 vi.mock("../services/analytics", () => ({ track: vi.fn(), trackEmbedded: vi.fn().mockResolvedValue(undefined) }));
@@ -59,13 +58,13 @@ it("restores all five filters from a changed address and keeps q through edits a
 
   renderWithProviders(<><EventsPage /><Address /></>, { route: route.toLowerCase() });
   expect(await screen.findByText("Matching ride")).toBeVisible();
-  expect(screen.getByTestId("E3-1-2")).toHaveTextContent("1 / 6");
+  expect(screen.getByTestId("E3-1-2")).toHaveTextContent("1 / 5");
   expect(statusTab(labels["status.open"])).toHaveAttribute("aria-selected", "true");
   fireEvent.click(statusTab(labels["status.live"]));
   fireEvent.click(screen.getByRole("button", { name: labels["button.resetFilters"] }));
   expect(screen.getByTestId("address")).toHaveTextContent("/ko/explore/events?q=ride");
-  expect(screen.getByTestId("E3-1-2")).toHaveTextContent("6 / 6");
-  expect(eventRequests()).toEqual(Array.from({ length: 2 }, () => ({ publicOnly: true, statuses: ["OPEN", "LIVE", "FINISHED"], limit: 250, keyword: "ride" })));
+  expect(screen.getByTestId("E3-1-2")).toHaveTextContent("5 / 5");
+  expect(eventRequests()).toEqual(Array.from({ length: 2 }, () => ({ publicOnly: true, publicList: "upcoming", limit: 250, keyword: "ride" })));
 });
 
 it("replaces the embedded history entry and preserves the tab selector and q", async () => {
@@ -74,7 +73,7 @@ it("replaces the embedded history entry and preserves the tab selector and q", a
     { route: "/ko/embed/explore?hubPage=events&q=ride" },
   );
   await screen.findByText("Matching ride");
-  fireEvent.click(statusTab(labels["status.finished"]));
+  fireEvent.click(statusTab(labels["discovery.past"]));
   const address = screen.getByTestId("address");
   expect(address).toHaveAttribute("data-navigation", "REPLACE");
   expect(address).toHaveTextContent("/ko/embed/explore?hubPage=events&q=ride&status=FINISHED");
@@ -139,7 +138,7 @@ it("keeps continuation available after client AND filtering and resets the curso
   const form = within(screen.getByTestId("E3-1-3"));
   fireEvent.change(form.getByRole("searchbox"), { target: { value: "seoul" } });
   fireEvent.click(form.getByRole("button"));
-  await waitFor(() => expect(eventRequests().at(-1)).toEqual({ publicOnly: true, statuses: ["OPEN", "LIVE", "FINISHED"], limit: 250, keyword: "seoul" }));
+  await waitFor(() => expect(eventRequests().at(-1)).toEqual({ publicOnly: true, publicList: "upcoming", limit: 250, keyword: "seoul" }));
   expect(await screen.findByText("Seoul Ride")).toBeVisible();
   expect(vi.mocked(track).mock.calls.filter(([event]) => event === "search_results")).toEqual([
     ["search_results", expect.objectContaining({ count: 0, zero: false, has_more: true })],
@@ -161,4 +160,50 @@ it("keeps the latest same-page search when the menu updates history before the r
     view.unmount();
     window.history.replaceState(previousState, "", previous);
   }
+});
+
+it("opens past events on demand and keeps search continuations scoped to the selected list", async () => {
+  const now = Date.now();
+  const row = (id: string, name: string, status: string, startTime: number) => ({
+    id, data: { info: { name, status, startTime, visibility: "PUBLIC" } },
+  });
+  setCallableImplementation("listVisibleEventEnvelopes", value => {
+    const { publicList, cursor } = value as { publicList: string; cursor?: string };
+    if (publicList === "upcoming") {
+      return { data: { rows: cursor
+        ? [row("later", "Later ride", "OPEN", now + 30_000)]
+        : [row("closest", "Closest ride", "OPEN", now + 10_000), row("live", "Live ride", "LIVE", now + 20_000)],
+      nextCursor: cursor ? null : "upcoming-cursor" } };
+    }
+    return { data: { rows: cursor
+      ? [row("earliest", "Earliest ride", "FINISHED", now - 30_000)]
+      : [row("recent", "Recent ride", "FINISHED", now - 10_000), row("older", "Older ride", "FINISHED", now - 20_000)],
+    nextCursor: cursor ? null : "past-cursor" } };
+  });
+  renderWithProviders(<EventsPage />, { route: "/ko/explore/events?q=ride" });
+  const next = () => screen.findByRole("button", { name: labels["message.next"] });
+  const cards = () => screen.getAllByTestId("E3-2-1");
+  const request = (publicList: "upcoming" | "past", cursor?: string) => ({
+    publicOnly: true, publicList, limit: 250, keyword: "ride", ...(cursor ? { cursor } : {}),
+  });
+
+  await screen.findByText("Closest ride");
+  expect(cards()[0]).toHaveTextContent("Closest ride");
+  expect(eventRequests()).toEqual([request("upcoming")]);
+  fireEvent.click(await next());
+  expect(await screen.findByText("Later ride")).toBeVisible();
+
+  fireEvent.click(statusTab(labels["discovery.past"]));
+  await screen.findByText("Recent ride");
+  expect(cards()[0]).toHaveTextContent("Recent ride");
+  expect(cards()[1]).toHaveTextContent("Older ride");
+  fireEvent.click(await next());
+  expect(await screen.findByText("Earliest ride")).toBeVisible();
+
+  fireEvent.click(statusTab(labels["discovery.upcoming"]));
+  expect(await screen.findByText("Closest ride")).toBeVisible();
+  expect(eventRequests()).toEqual([
+    request("upcoming"), request("upcoming", "upcoming-cursor"),
+    request("past"), request("past", "past-cursor"), request("upcoming"),
+  ]);
 });
