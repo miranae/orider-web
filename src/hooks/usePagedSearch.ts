@@ -12,6 +12,7 @@ export function usePagedSearch<T extends { id: string }, C>(key: string | null, 
   const pending = useRef(false);
   const cursor = useRef<C | null>(null);
   const more = useRef(false);
+  const [firstPage, setFirstPage] = useState<SearchPage<T, C> | null>(null);
   const [items, setItems] = useState<T[]>([]);
   const [resultKey, setResultKey] = useState<string | null>(key);
   const [loading, setLoading] = useState(key !== null);
@@ -30,6 +31,7 @@ export function usePagedSearch<T extends { id: string }, C>(key: string | null, 
       const page = await fetchRef.current(reset ? null : cursor.current);
       if (version !== epoch.current) return;
       setResultKey(scope.current);
+      if (reset) setFirstPage(page);
       cursor.current = page.cursor;
       more.current = page.hasMore;
       setHasMore(page.hasMore);
@@ -54,12 +56,18 @@ export function usePagedSearch<T extends { id: string }, C>(key: string | null, 
     if (scope.current !== key || key === null) setItems([]);
     scope.current = key;
     setError(null);
+    setFirstPage(null);
     setHasMore(false);
     setLoadingMore(false);
-    if (key !== null) void request(true); else setLoading(false);
+    if (key !== null) {
+      setLoading(true);
+      const version = epoch.current;
+      // StrictMode can discard this setup before any request should be sent.
+      queueMicrotask(() => { if (version === epoch.current) void request(true); });
+    } else setLoading(false);
     return () => { epoch.current += 1; };
   }, [key, retryKey, request]);
 
   const current = resultKey === key;
-  return { items: current ? items : [], loading: loading || (!current && key !== null), loadingMore: current && loadingMore, error: current ? error : null, hasMore: current && hasMore, loadMore: () => request(false), retry: () => setRetryKey(value => value + 1) };
+  return { firstPage: current ? firstPage : null, items: current ? items : [], loading: loading || (!current && key !== null), loadingMore: current && loadingMore, error: current ? error : null, hasMore: current && hasMore, loadMore: () => request(false), retry: () => setRetryKey(value => value + 1) };
 }

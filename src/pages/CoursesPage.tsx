@@ -1,3 +1,4 @@
+import { useSearchResultsAnalytics } from "../hooks/useSearchResultsAnalytics";
 import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
@@ -286,6 +287,10 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
   const activeLoading = searchQuery ? serverSearchLoading : loading;
 
   useEmbeddedContent("courses", { loading: !hasRendered || activeLoading, error: activeLoadError });
+  useSearchResultsAnalytics({
+    category: "course", query: searchQuery, ready: hasRendered && !activeLoading && !activeLoadError,
+    count: listCourses.length, hasMore: serverSearch.hasMore,
+  });
   if (!hasRendered) return null;
 
   return (

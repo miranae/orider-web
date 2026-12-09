@@ -57,16 +57,25 @@ describe('기존 코스로 모임 준비', () => {
     mocks.runCourseListQuery.mockResolvedValueOnce({ docs: [{ id: 'legacy', data: legacy }], rawCount: 1, cursor: null });
     expect((await loadCourseCatalogPage()).items.map(item => item.id)).toEqual(['legacy']);
   });
-  it('검색은 이름 앞부분으로 서버에서 찾고 비공개·지운 코스는 거른다', async () => {
+  it('지역 낱말로 서버에서 찾고 나머지 낱말과 공개 여부를 확인한다', async () => {
     const { trackPoints: _omit, ...listed } = source;
-    mocks.runCourseListQuery.mockResolvedValueOnce({ docs: [{ id: 'hit', data: listed }, { id: 'private', data: { ...listed, visibility: 'private' } }, { id: 'gone', data: { ...listed, deletedAt: 1 } }], rawCount: 3, cursor: null });
-    const found = await searchCourseCatalog('  동강 ');
+    mocks.runCourseListQuery.mockResolvedValueOnce({ docs: [
+      { id: 'hit', data: { ...listed, tags: ['업힐'] } },
+      { id: 'wrong-tag', data: listed },
+      { id: 'private', data: { ...listed, tags: ['업힐'], visibility: 'private' } },
+      { id: 'gone', data: { ...listed, tags: ['업힐'], deletedAt: 1 } },
+    ], rawCount: 4, cursor: null });
+    const found = await searchCourseCatalog('  Namsan-업힐 ');
     const query = mocks.runCourseListQuery.mock.calls.at(-1)![1];
-    expect(query).toMatchObject({ orderField: 'name', namePrefix: '동강', fields: COURSE_CATALOG_FIELDS });
+    expect(query).toMatchObject({
+      orderField: 'createdAt', direction: 'DESCENDING', keyword: 'namsan',
+      fields: expect.arrayContaining([...COURSE_CATALOG_FIELDS, 'regions', 'tags']),
+    });
     expect(query.equals).toBeUndefined();
     expect(found.map(item => item.id)).toEqual(['hit']);
     mocks.runCourseListQuery.mockClear();
     expect(await searchCourseCatalog('   ')).toEqual([]);
+    expect(await searchCourseCatalog(' - ')).toEqual([]);
     expect(mocks.runCourseListQuery).not.toHaveBeenCalled();
   });
   it('가져오기는 고른 코스 하나의 원본으로 경로를 만들고, 없는 코스는 null 이다', async () => {

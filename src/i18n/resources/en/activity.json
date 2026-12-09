@@ -1426,6 +1426,7 @@
     "tabCalendar": "Calendar",
     "viewToggle": "View",
     "importLink": "Import",
+    "searchResults": "Activity search results",
     "searchPlaceholder": "Search activities"
   },
   "import": {

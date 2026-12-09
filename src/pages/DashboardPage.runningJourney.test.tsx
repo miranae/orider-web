@@ -1,3 +1,4 @@
+import { ActivityListMemoryContext, createActivityListMemory } from "../contexts/ActivityListMemory";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import i18n from "i18next";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -59,7 +60,8 @@ function show(route = "/ko", controls?: ReactNode) {
     nextMeeting: null, latestFinished: null, unread: { posts: 0, meetings: 0 },
   } });
   const client = new QueryClient();
-  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[route]}><ThemeProvider><OriderThemeProvider><LocaleProvider><ToastProvider>{controls}<DashboardPage /></ToastProvider></LocaleProvider></OriderThemeProvider></ThemeProvider></MemoryRouter></QueryClientProvider>);
+  const memory = createActivityListMemory();
+  return render(<ActivityListMemoryContext.Provider value={memory}><QueryClientProvider client={client}><MemoryRouter initialEntries={[route]}><ThemeProvider><OriderThemeProvider><LocaleProvider><ToastProvider>{controls}<DashboardPage /></ToastProvider></LocaleProvider></OriderThemeProvider></ThemeProvider></MemoryRouter></QueryClientProvider></ActivityListMemoryContext.Provider>);
 }
 
 beforeEach(async () => { await i18n.changeLanguage("ko"); vi.clearAllMocks(); state.canonicalEnabled = false; state.recapSeason = false; state.mobile = true; state.sportFilter = "run"; state.feedScope = "self"; state.user = { uid: "owner", isAnonymous: false }; state.runs = []; state.available = true; state.weeklyLoad = undefined; state.feedControls = false;
@@ -91,7 +93,7 @@ it("leaves the club card and its callable out for anonymous visitors", () => {
   expect(mockCallableInvocations.some(call => call.name === "getMyClubHome")).toBe(false);
 });
 
-it("keeps base feed pages and cursor across two search cycles and reads only the current search keyword", async () => {
+it("keeps the base cursor and reuses both searches on return", async () => {
   function Navigation() {
     const navigate = useNavigate();
     const search = (word: string) => navigate(`/ko/?scope=all&date=all&sport=all&q=${word}`);
@@ -108,18 +110,18 @@ it("keeps base feed pages and cursor across two search cycles and reads only the
   state.feedControls = true;
   const requests = () => vi.mocked(loadActivityDiscovery).mock.calls.map(([, request]) => request);
   vi.mocked(loadActivityDiscovery).mockImplementation(async (_services, request) => {
-    const nextCursor = request.limit === 3 ? "first-page" : request.limit === 7 ? "next-page" : null;
-    return { items: [], exhausted: !nextCursor, nextCursor } as never;
+    const nextCursor = !request.keyword && !request.cursor ? "ad1.next-page" : null;
+    return { items: [], exhausted: !nextCursor, nextCursor, expiresAt: Date.now() + 600_000 } as never;
   });
   show("/ko/", <Navigation />);
   const expected: ReturnType<typeof requests> = [
-    { scope: "all", limit: 3 }, { scope: "all", limit: 7, cursor: "first-page" },
+    { scope: "all", limit: 10 },
   ];
   await waitFor(() => expect(requests()).toEqual(expected));
   for (let round = 0; round < 2; round++) {
     for (const keyword of ["alpha", "beta"]) {
       fireEvent.click(screen.getByRole("button", { name: `Search ${keyword}` }));
-      expected.push({ scope: "all", limit: SEARCH_PAGE_SIZE, keyword });
+      if (round === 0) expected.push({ scope: "all", limit: SEARCH_PAGE_SIZE, keyword });
       await waitFor(() => expect(requests()).toEqual(expected));
       expect(screen.getByTestId("mobile-journey-slot")).toHaveAttribute("data-query", keyword);
     }
@@ -130,14 +132,14 @@ it("keeps base feed pages and cursor across two search cycles and reads only the
     expect(requests()).toEqual(expected);
   }
   fireEvent.click(screen.getByRole("button", { name: "Feed more" }));
-  expected.push({ scope: "all", limit: 10, cursor: "next-page" });
+  expected.push({ scope: "all", limit: 10, cursor: "ad1.next-page" });
   await waitFor(() => expect(requests()).toEqual(expected));
   fireEvent.click(screen.getByRole("button", { name: "Running feed" }));
-  const runningPages = [{ scope: "all", limit: 3, discipline: "run" }, { scope: "all", limit: 7, cursor: "first-page", discipline: "run" }] as const;
-  expected.push(...runningPages);
+  const runningPage = { scope: "all", limit: 10, discipline: "run" } as const;
+  expected.push(runningPage);
   await waitFor(() => expect(requests()).toEqual(expected));
   fireEvent.click(screen.getByRole("button", { name: "Feed retry" }));
-  expected.push(...runningPages);
+  expected.push(runningPage);
   await waitFor(() => expect(requests()).toEqual(expected));
 });
 

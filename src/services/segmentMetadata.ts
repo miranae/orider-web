@@ -8,7 +8,10 @@ export type SegmentMetadata = { id: string; name?: string; distance?: number; [k
 type SegmentMetadataServices = Pick<FirebaseServices, "auth" | "functions" | "ensureAppCheckReady" | "isSessionApproved" | "scope">
   & Partial<Pick<FirebaseServices, "getAppCheckToken" | "firestore">>;
 type SegmentMetadataPage = { items: SegmentMetadata[]; cursor: string | null; hasMore: boolean };
-type SegmentMetadataRequest = { ids?: string[]; mode?: "popular" | "creator"; creatorUid?: string; cursor?: string; publicOnly?: boolean };
+type SegmentMetadataRequest = { cursor?: string; publicOnly?: boolean } & (
+  | { mode?: "popular" | "creator"; ids?: string[]; creatorUid?: string; keyword?: never }
+  | { mode: "search"; keyword: string; ids?: never; creatorUid?: never }
+);
 type SegmentMetadataReuse = { revision: string };
 type Receipt = { value: SegmentMetadataPage; expiresAt: number };
 type Viewer = SegmentMetadataServices["auth"]["currentUser"];

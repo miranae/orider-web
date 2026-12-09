@@ -1,4 +1,5 @@
 import "../../pages/ExploreAthletesPage.css";
+import { useSearchResultsAnalytics } from "../../hooks/useSearchResultsAnalytics";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
@@ -19,6 +20,7 @@ import type { FriendRequestActions } from "./useFriendRequestActions";
 
 interface SearchState {
   query: string;
+  submission: number;
   status: "loading" | "done" | "error";
   items: SearchUserItem[];
   nextCursor: string | null;
@@ -39,6 +41,7 @@ export function AthleteSearchResults({ query, searchKey = 0, actions, via }: {
   via: string;
 }) {
   const services = useFirebaseServices();
+  const { readPage } = actions;
   const { t } = useTranslation("friends");
   const { t: commonT, i18n } = useTranslation("common");
   const { units } = useLocale();
@@ -46,18 +49,20 @@ export function AthleteSearchResults({ query, searchKey = 0, actions, via }: {
   const [search, setSearch] = useState<SearchState | null>(null);
   const epoch = useRef(0);
 
-  const runSearch = useCallback(async (value: string) => {
+  const runSearch = useCallback(async (value: string, submission: number) => {
     const request = ++epoch.current;
-    setSearch({ query: value, status: "loading", items: [], nextCursor: null, error: null, loadingMore: false });
+    setSearch({ query: value, submission, status: "loading", items: [], nextCursor: null, error: null, loadingMore: false });
     try {
       const result = await searchUsers(value, null, services);
       if (request !== epoch.current) return;
-      setSearch({ query: value, status: "done", items: result.items, nextCursor: result.nextCursor, error: null, loadingMore: false });
+      await readPage(result.items.map(item => item.id));
+      if (request !== epoch.current) return;
+      setSearch({ query: value, submission, status: "done", items: result.items, nextCursor: result.nextCursor, error: null, loadingMore: false });
     } catch (error) {
       if (request !== epoch.current) return;
-      setSearch({ query: value, status: "error", items: [], nextCursor: null, error: userSearchErrorKind(error), loadingMore: false });
+      setSearch({ query: value, submission, status: "error", items: [], nextCursor: null, error: userSearchErrorKind(error), loadingMore: false });
     }
-  }, [services]);
+  }, [services, readPage]);
 
   useEffect(() => {
     if (!query) {
@@ -65,7 +70,7 @@ export function AthleteSearchResults({ query, searchKey = 0, actions, via }: {
       setSearch(null);
       return;
     }
-    void runSearch(query);
+    void runSearch(query, searchKey);
   }, [query, searchKey, runSearch]);
 
   const loadMore = async () => {
@@ -75,6 +80,8 @@ export function AthleteSearchResults({ query, searchKey = 0, actions, via }: {
     setSearch(previous => previous && { ...previous, loadingMore: true });
     try {
       const result = await searchUsers(current, nextCursor, services);
+      if (request !== epoch.current) return;
+      await readPage(result.items.map(item => item.id));
       if (request !== epoch.current) return;
       setSearch(previous => previous && {
         ...previous,
@@ -88,6 +95,12 @@ export function AthleteSearchResults({ query, searchKey = 0, actions, via }: {
       showToast(t(`search.error.${userSearchErrorKind(error)}`), "error");
     }
   };
+
+  useSearchResultsAnalytics({
+    category: "user", query, submission: searchKey,
+    ready: search?.query === query && search.submission === searchKey && search.status === "done",
+    count: search?.items.length ?? 0, hasMore: Boolean(search?.nextCursor),
+  });
 
   if (!search) return null;
 
@@ -109,7 +122,7 @@ export function AthleteSearchResults({ query, searchKey = 0, actions, via }: {
           aria-label={t("search.action.cancelNamed", { name })} onClick={() => void actions.cancel(item)}>{t("cancelRequest")}</Button>
       </span>;
     }
-    if (!item.friendRequestsAllowed) return null;
+    if (state !== "none" || !item.friendRequestsAllowed) return null;
     return <Button data-testid="E5-2-2" size="sm" disabled={!!action} aria-label={t("search.action.requestNamed", { name })}
       onClick={() => void actions.send(item, { via, matched_by: item.matchedBy })}>{t("search.action.request")}</Button>;
   };
@@ -167,7 +180,7 @@ export function AthleteSearchResults({ query, searchKey = 0, actions, via }: {
     {search.status === "loading" ? <div data-testid="E5.loading"><LoadingSkeleton kind="list" count={3} /></div>
       : search.status === "error" ? <div data-testid="E5.error">
         <ErrorState compact title={commonT("error.title")} description={t(`search.error.${search.error ?? "failed"}`)}
-          onRetry={search.error === "invalid" || search.error === "unauthenticated" || search.error === "rateLimited" ? undefined : () => void runSearch(search.query)} />
+          onRetry={search.error === "invalid" || search.error === "unauthenticated" || search.error === "rateLimited" ? undefined : () => void runSearch(search.query, search.submission)} />
       </div>
         : search.items.length === 0 ? <div data-testid="E5.empty"><EmptyState compact title={t("search.empty")} description={t("search.emptyHint")} /></div>
           : <Card padding="none" className="explore-people-list">
