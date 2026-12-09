@@ -13,6 +13,7 @@ import { useToast } from "../../contexts/ToastContext";
 import { useDialog } from "../../contexts/DialogContext";
 import { EmptyState, ErrorState, LoadingSkeleton, PageHeader, PermissionGate } from "../../components/redesign";
 import { Button, Card, Text, Input, Textarea } from "../../theme/components";
+import { COURSE_SPORT_CHOICES, courseSportChoice, courseSportsForChoice, courseSportsFromData, type CourseSportChoice } from "../../features/courses/courseSports";
 
 type Surface = "paved" | "gravel" | "mixed" | "";
 
@@ -24,6 +25,7 @@ interface CourseEditData {
   distance: number;
   elevationGain: number;
   surface: Surface;
+  sportChoice: CourseSportChoice;
   difficulty: number | null;
 }
 
@@ -52,6 +54,7 @@ export default function CourseEditPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [surface, setSurface] = useState<Surface>("");
+  const [sportChoice, setSportChoice] = useState<CourseSportChoice>("both");
   const [difficulty, setDifficulty] = useState<number | null>(null);
 
   // 로그인 안내를 눌러 같은 화면에서 로그인하면(또는 계정이 바뀌면) 다시 읽는다 — 로그인 전 권한 거부가 남지 않게.
@@ -79,12 +82,14 @@ export default function CourseEditPage() {
         distance: d.distance ?? 0,
         elevationGain: d.elevationGain ?? 0,
         surface: (d.surface as Surface) ?? "",
+        sportChoice: courseSportChoice(courseSportsFromData(d.sports)),
         difficulty: typeof d.difficulty === "number" ? d.difficulty : null,
       };
       setData(parsed);
       setName(parsed.name);
       setDescription(parsed.description);
       setSurface(parsed.surface);
+      setSportChoice(parsed.sportChoice);
       setDifficulty(parsed.difficulty);
     } catch (err) {
       // 기록은 늦은 응답이어도 남기고, 화면 반영만 최신 조회로 제한한다.
@@ -118,6 +123,8 @@ export default function CourseEditPage() {
         description: description.trim(),
         // 빈 값/null 명시 전송 — CF가 null 처리해 기존 값을 지움
         surface: surface || null,
+        // 종목 태그(#2230): "둘 다"는 null — 서버가 칸을 지운다.
+        sports: courseSportsForChoice(sportChoice),
         difficulty: difficulty ?? null,
       };
       await fn(payload);
@@ -238,6 +245,31 @@ export default function CourseEditPage() {
       {/* 노면 + 난이도 */}
       <Card padding="none" style={{ padding: 'var(--space-5)', marginBottom: 'var(--space-4)' }}>
         <h2 className="text-[length:var(--fs-sm)] font-semibold mb-3" style={{ color: "var(--ink-1)" }}>{t("edit.sectionCharacteristics")}</h2>
+
+        <div style={{ marginBottom: 'var(--space-4)' }}>
+          <Text as="div" variant="eyebrow" style={{ marginBottom: "var(--space-1-5)" }}>{t("edit.sports")}</Text>
+          <div role="radiogroup" aria-label={t("edit.sports")} className="flex items-center flex-wrap" style={{ gap: "var(--space-1-5)" }}>
+            {COURSE_SPORT_CHOICES.map((choice) => {
+              const active = sportChoice === choice;
+              return (
+                <Button
+                  key={choice}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setSportChoice(choice)} variant="secondary" size="sm"
+                  style={{
+                    background: active ? "var(--bg-3)" : "transparent",
+                    color: active ? "var(--ink-0)" : "var(--ink-3)",
+                    fontWeight: active ? 600 : 400,
+                  }}
+                >
+                  {t(`edit.sports.${choice}`)}
+                </Button>
+              );
+            })}
+          </div>
+        </div>
 
         <div style={{ marginBottom: 'var(--space-4)' }}>
           <Text as="div" variant="eyebrow" style={{ marginBottom: "var(--space-1-5)" }}>{t("edit.surface")}</Text>

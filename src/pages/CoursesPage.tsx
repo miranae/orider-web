@@ -24,6 +24,7 @@ import { CourseList } from "../features/courses/CourseList";
 import { CoursesMap, isCourseInBounds } from "../features/courses/CoursesMap";
 import { filterAndSortCourses, type SortMode, type SurfaceFilter } from "../features/courses/courseCatalog";
 import { courseFilterScale } from "../features/courses/courseFilterScale";
+import { applyViewerSport, viewerHidesOtherSports } from "../features/courses/courseSports";
 import type { CourseData, LatLngTuple } from "../features/courses/courseSnapshot";
 import ChallengeFeed from "../components/discover/ChallengeFeed";
 import CourseSegmentSearch from "../components/discover/CourseSegmentSearch";
@@ -60,7 +61,10 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
   const { t } = useTranslation("course");
   const { user, signIn } = useAuth();
   // 코스는 종목 공용이다. 보는 사람의 종목(앱 `sport=`, 웹 프로필)에 맞춰 필터 입력 범위만 바꾼다(#2201).
-  const filterScale = courseFilterScale(useDefaultSport());
+  const viewerSport = useDefaultSport();
+  const filterScale = courseFilterScale(viewerSport);
+  // 종목 태그(#2230): 러너에게 "자전거만", 라이더에게 "러닝만" 코스를 기본으로 숨기고 수와 "보기"를 알린다.
+  const [showOtherSports, setShowOtherSports] = useState(false);
   const services = useFirebaseServices();
   const navigate = useNavigate();
   const location = useLocation();
@@ -153,7 +157,7 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
   const activeCourses = searchQuery ? serverSearchCourses : allCourses;
   const activePolylineCache = searchQuery ? searchPolylineCache : polylineCache;
 
-  const displayCourses = useMemo(() => {
+  const matchedCourses = useMemo(() => {
     return filterAndSortCourses(activeCourses, {
       searchQuery,
       sortMode,
@@ -168,6 +172,11 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
       radiusKm,
     });
   }, [activeCourses, searchQuery, sortMode, surfaceFilter, difficultyFilter, distanceMinKm, distanceMaxKm, elevationMinM, elevationMaxM, regionFilter, myLoc, radiusKm, filterScale]);
+  // 다른 거르기(내 주변 포함)를 다 건 뒤 종목으로 뺀다 — "N개 숨김"이 지금 조건에서 보였을 수가 되게.
+  const { courses: displayCourses, hiddenCount: hiddenOtherSportCount } = useMemo(
+    () => applyViewerSport(matchedCourses, viewerSport, showOtherSports),
+    [matchedCourses, viewerSport, showOtherSports],
+  );
 
   const regionOptions = useMemo(() => {
     return Array.from(new Set(activeCourses.flatMap((course) => course.regions))).filter(Boolean).sort((a, b) => a.localeCompare(b));
@@ -583,6 +592,14 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
 
           <div data-testid="course-results" data-embedded-scroll-container={embedded || undefined} className={`course-catalog-list flex-1 overflow-y-auto${mapUnavailable ? "" : " lg:flex-[1] lg:max-w-md"}`} style={{ borderTop: "1px solid var(--line-soft)", background: "var(--bg-0)" }}>
             {searchQuery ? <CourseSegmentSearch query={searchQuery} /> : !mineOnly && <details className="course-popular p-3"><summary>{t("recommendations")}</summary><ChallengeFeed part="courses" /></details>}
+            {viewerHidesOtherSports(viewerSport) && (hiddenOtherSportCount > 0 || showOtherSports) && (
+              <div data-testid="course-sport-filter" className="course-sport-filter">
+                <span>{showOtherSports ? t("sportFilter.showing") : t("sportFilter.hidden", { count: hiddenOtherSportCount })}</span>
+                <Button size="sm" variant="ghost" aria-pressed={showOtherSports} onClick={() => setShowOtherSports((value) => !value)}>
+                  {t("sportFilter.toggle")}
+                </Button>
+              </div>
+            )}
             <CourseList
               courses={listCourses}
               allCourseCount={activeCourses.length}

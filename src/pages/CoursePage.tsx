@@ -63,6 +63,7 @@ import { useSignInResolve } from "../hooks/useSignInResolve";
 import { revealFocusTarget } from "../services/focusTarget";
 import { Button, Card, Chip, IconButton, Text, buttonClass, Input, Textarea, DropdownSelect } from "../theme/components";
 import { courseTagLabel, primaryCourseTags } from "../features/courses/courseTags";
+import { courseSportsFromData } from "../features/courses/courseSports";
 import { CourseRidePlanSection } from "../features/courses/CourseRidePlanSection";
 import { canonicalDisplayShowsValue } from "@shared/types/canonicalDisplay";
 import { courseAnalysisNoteKey, useCourseAnalysis } from "../hooks/useCourseAnalysis";
@@ -121,6 +122,8 @@ interface CourseData {
   visibility?: "public" | "private";
   curated?: boolean;
   hidden?: boolean;
+  /** 종목 태그(#2230) — 문서 원본 값. 표시는 courseSportsFromData 로 읽는다. */
+  sports?: unknown;
 }
 
 const OFFICIAL_COURSE_BOT_UID = "orider_official";
@@ -1095,6 +1098,7 @@ function CoursePageContent() {
           </div>
           <div className="course-hero-chips">
             {officialCourse && <Chip variant="accent">{t("badge.official")}</Chip>}
+            {courseSportsFromData(course.sports)?.map((sport) => <Chip key={sport} variant="default">{t(`edit.sports.${sport}`)}</Chip>)}
             {isAdmin && course.hidden === true && <Chip variant="accent"><Resolvable resolve={{ onClick: () => { if (unhideButtonRef.current) revealFocusTarget(unhideButtonRef.current); } }}>{t("admin.hiddenBadge")}</Resolvable></Chip>}
             {course.regions.map((r) => (
               <Chip key={r} variant="accent">{r}</Chip>
