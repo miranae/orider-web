@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { filterRaces, formatRaceDate, formatRaceDistance, parseRaceItem, sortRacesByDate, type RaceItem } from "./raceApi";
+import { setCallableImplementation } from "../../__tests__/mocks/firebase";
+import { getFunctions } from "firebase/functions";
+import {
+  fetchRace, filterRaces, formatRaceDate, formatRaceDistance, parseRaceItem, RaceContractError, safeOfficialUrl, sortRacesByDate, type RaceItem,
+} from "./raceApi";
 
 const base = {
   id: "r1", name: "예시 하프 마라톤", sports: ["run"], startDate: "2027-04-11", endDate: null,
@@ -11,7 +15,6 @@ const base = {
 describe("parseRaceItem", () => {
   it("필수 칸이 없거나 모르는 상태면 버린다", () => {
     expect(parseRaceItem(base)?.id).toBe("r1");
-    expect(parseRaceItem({ ...base, officialUrl: undefined })).toBeNull();
     expect(parseRaceItem({ ...base, status: "maybe" })).toBeNull();
     expect(parseRaceItem(null)).toBeNull();
   });
@@ -21,6 +24,35 @@ describe("parseRaceItem", () => {
     expect(item?.sports).toEqual(["run"]);
     expect(item?.regions).toEqual(["경기도"]);
     expect(item?.distances).toEqual([{ label: "10K", distanceKm: null }]);
+  });
+
+  it("공식 링크는 https 만 받고, 아니면 대회는 두고 링크만 비운다", () => {
+    for (const bad of ["javascript:alert(1)", "data:text/html,x", "http://example.com/race", "//example.com", "예시", 3, undefined]) {
+      const item = parseRaceItem({ ...base, officialUrl: bad });
+      expect(item?.id).toBe("r1");
+      expect(item?.officialUrl).toBeNull();
+    }
+    expect(safeOfficialUrl("https://example.com/race?a=1")).toBe("https://example.com/race?a=1");
+    expect(safeOfficialUrl(" JavaScript:alert(1)")).toBeNull();
+  });
+
+  it("마지막 확인일이 없거나 0 이하면 null", () => {
+    expect(parseRaceItem(base)?.lastVerifiedAt).toBe(1);
+    for (const bad of [0, -1, Number.NaN, "1", undefined]) {
+      expect(parseRaceItem({ ...base, lastVerifiedAt: bad })?.lastVerifiedAt).toBeNull();
+    }
+  });
+});
+
+describe("fetchRace", () => {
+  it("대회가 없으면 null, 응답 모양이 틀리면 RaceContractError", async () => {
+    const functions = getFunctions();
+    setCallableImplementation("getRace", () => ({ data: { race: null } }));
+    await expect(fetchRace(functions, "r1")).resolves.toBeNull();
+    setCallableImplementation("getRace", () => ({ data: { race: { id: "r1" } } }));
+    await expect(fetchRace(functions, "r1")).rejects.toBeInstanceOf(RaceContractError);
+    setCallableImplementation("getRace", () => ({ data: { race: base } }));
+    await expect(fetchRace(functions, "r1")).resolves.toMatchObject({ id: "r1" });
   });
 });
 

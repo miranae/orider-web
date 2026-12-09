@@ -68,9 +68,11 @@ export function RaceCard({ race }: { race: RaceItem }) {
         {where && <span>{where}</span>}
       </div>
       {distances && <div className="race-card__distances">{distances}</div>}
-      <a className="race-card__official" href={race.officialUrl} target="_blank" rel="noopener noreferrer">
-        {t("race.officialLink")}<ExternalLink size={ICON_SIZE.sm} aria-hidden="true" />
-      </a>
+      {race.officialUrl && (
+        <a className="race-card__official" href={race.officialUrl} target="_blank" rel="noopener noreferrer">
+          {t("race.officialLink")}<ExternalLink size={ICON_SIZE.sm} aria-hidden="true" />
+        </a>
+      )}
     </Card>
   );
 }

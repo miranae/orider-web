@@ -27,9 +27,19 @@ export interface RaceItem {
   registrationCloseDate: string | null;
   registrationOpenTime: string | null;
   registrationCloseTime: string | null;
-  officialUrl: string;
-  lastVerifiedAt: number;
+  /** https 공식 페이지. https 가 아니거나 모양이 틀리면 null — 링크를 그리지 않는다(#2228). */
+  officialUrl: string | null;
+  /** 운영자가 공식 페이지와 맞춰 본 시각(ms). 없으면 null — 줄을 숨긴다. */
+  lastVerifiedAt: number | null;
   status: RaceStatus;
+}
+
+/** `getRace` 응답을 읽지 못했다 — "없는 대회"와 달리 기록하고 오류로 보인다(P12). */
+export class RaceContractError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RaceContractError";
+  }
 }
 
 /** 대회 구분의 상태 탭 — 종료된 대회는 목록에 오지 않는다. */
@@ -43,6 +53,19 @@ function str(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
+/**
+ * 공식 링크는 https 만 받는다. 서버도 https 만 저장하지만(validateRaceInput) 화면에서 한 번 더 막아
+ * `javascript:`·`data:` 같은 주소가 href 로 그려지지 않게 한다.
+ */
+export function safeOfficialUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  try {
+    return new URL(value).protocol === "https:" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 /** 응답 한 건을 방어적으로 읽는다 — 모양이 어긋난 칸은 버리고, 필수 칸이 없으면 건너뛴다. */
 export function parseRaceItem(value: unknown): RaceItem | null {
   if (!value || typeof value !== "object") return null;
@@ -50,9 +73,8 @@ export function parseRaceItem(value: unknown): RaceItem | null {
   const id = str(d.id);
   const name = str(d.name);
   const startDate = str(d.startDate);
-  const officialUrl = str(d.officialUrl);
   const status = STATUSES.find((s) => s === d.status);
-  if (!id || !name || !startDate || !officialUrl || !status) return null;
+  if (!id || !name || !startDate || !status) return null;
   return {
     id,
     name,
@@ -72,8 +94,10 @@ export function parseRaceItem(value: unknown): RaceItem | null {
     registrationCloseDate: str(d.registrationCloseDate),
     registrationOpenTime: str(d.registrationOpenTime),
     registrationCloseTime: str(d.registrationCloseTime),
-    officialUrl,
-    lastVerifiedAt: typeof d.lastVerifiedAt === "number" ? d.lastVerifiedAt : 0,
+    officialUrl: safeOfficialUrl(d.officialUrl),
+    lastVerifiedAt: typeof d.lastVerifiedAt === "number" && Number.isFinite(d.lastVerifiedAt) && d.lastVerifiedAt > 0
+      ? d.lastVerifiedAt
+      : null,
     status,
   };
 }
@@ -85,7 +109,11 @@ export async function fetchRaces(functions: Functions): Promise<RaceItem[]> {
 
 export async function fetchRace(functions: Functions, raceId: string): Promise<RaceItem | null> {
   const res = await httpsCallable<{ raceId: string }, { race?: unknown }>(functions, "getRace")({ raceId });
-  return parseRaceItem(res.data.race);
+  const raw = res.data?.race;
+  if (raw === undefined || raw === null) return null;
+  const race = parseRaceItem(raw);
+  if (!race) throw new RaceContractError("getRace 응답을 읽지 못했습니다");
+  return race;
 }
 
 /** 대회 지역 표시용 첫 칸(시·도). 거르기는 시·도 기준이다. */
