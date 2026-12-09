@@ -4,8 +4,10 @@ import { type DocumentData } from "firebase/firestore";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 
 export interface EventEnvelopeDoc { id: string; data(): DocumentData }
+type PublicList = "upcoming" | "past";
+
 /** timeWindow: 클럽 조회의 다가오는·지난 구간(#1620). 서버가 시작 시각으로 거른다. */
-interface Options { groupId?: string; publicOnly?: boolean; statuses?: string[]; limit?: number; cursor?: string; descending?: boolean; timeWindow?: "upcoming" | "past"; keyword?: string }
+interface Options { groupId?: string; publicOnly?: boolean; statuses?: string[]; limit?: number; cursor?: string; descending?: boolean; timeWindow?: "upcoming" | "past"; keyword?: string; publicList?: PublicList }
 interface Page { rows: Array<{ id: string; data: DocumentData }>; nextCursor: string | null }
 
 /** Discovery never falls back to a raw events query: that would bypass private-event filtering. */
@@ -31,7 +33,7 @@ export async function getVisibleEventPage(options: Options, services: DiscoveryS
  * 임베드(앱 탐색 탭)는 기본 Firebase 를 초기화하지 않는다 — 화면의 `useFirebaseServices()` 를 넘겨야
  * 임베드 세션의 functions·App Check 로 호출된다(#1485).
  */
-export async function getPublicEvents(statuses: string[], cursor: string | undefined, services: DiscoveryServices, keyword?: string) {
-  return getVisibleEventPage({ publicOnly: true, statuses, limit: 250, ...(cursor ? { cursor } : {}), ...(keyword ? { keyword } : {}) }, services);
+export async function getPublicEvents(publicList: PublicList, cursor: string | undefined, services: DiscoveryServices, keyword?: string) {
+  return getVisibleEventPage({ publicOnly: true, publicList, limit: 250, ...(cursor ? { cursor } : {}), ...(keyword ? { keyword } : {}) }, services);
 }
 
