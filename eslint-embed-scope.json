@@ -469,6 +469,7 @@
   "src/features/courses/courseFilterScale.ts",
   "src/features/courses/courseListRest.ts",
   "src/features/courses/courseSnapshot.ts",
+  "src/features/courses/courseSports.ts",
   "src/features/courses/courseTags.ts",
   "src/features/courses/courseVisibility.ts",
   "src/features/courses/courseWaypoints.ts",

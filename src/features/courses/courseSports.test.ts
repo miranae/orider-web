@@ -3,7 +3,8 @@ import { COURSE_DETAIL_FIELDS } from "./courseDetailAsset";
 import { COURSE_LIST_FIELDS } from "./courseListRest";
 import { courseFromSnapshotData } from "./courseSnapshot";
 import {
-  applyViewerSport, courseSportChoice, courseSportsForChoice, courseSportsFromData, isOtherSportCourse, viewerHidesOtherSports,
+  applyCourseSportFilter, courseFilterScaleSport, courseSportChoice, courseSportsForChoice, courseSportsFromData, defaultCourseSportFilter,
+  isOtherSportCourse,
 } from "./courseSports";
 
 describe("코스 종목 태그 읽기·쓰기 (#2230)", () => {
@@ -32,26 +33,33 @@ describe("코스 종목 태그 읽기·쓰기 (#2230)", () => {
   });
 });
 
-describe("보는 사람 종목으로 거르기", () => {
+describe("목록의 종목 거르기", () => {
   const both = { id: "both", sports: null };
   const runOnly = { id: "run", sports: ["run" as const] };
   const bikeOnly = { id: "bike", sports: ["bike" as const] };
   const courses = [both, runOnly, bikeOnly];
 
-  it("러너는 '자전거만', 라이더는 '러닝만'을 숨기고, 둘 다는 누구에게나 보인다", () => {
-    expect(applyViewerSport(courses, "run", false)).toEqual({ courses: [both, runOnly], hiddenCount: 1 });
-    expect(applyViewerSport(courses, "bike", false)).toEqual({ courses: [both, bikeOnly], hiddenCount: 1 });
+  it("처음 선택은 보는 사람의 종목 — 철인3종·수영은 '전체'", () => {
+    expect(defaultCourseSportFilter("run")).toBe("run");
+    expect(defaultCourseSportFilter("bike")).toBe("bike");
+    expect(defaultCourseSportFilter("tri")).toBe("all");
+    expect(defaultCourseSportFilter("swim")).toBe("all");
+  });
+
+  it("'러닝'은 '자전거만'을, '자전거'는 '러닝만'을 빼고, 둘 다는 늘 남는다", () => {
+    expect(applyCourseSportFilter(courses, "run")).toEqual({ courses: [both, runOnly], hiddenCount: 1 });
+    expect(applyCourseSportFilter(courses, "bike")).toEqual({ courses: [both, bikeOnly], hiddenCount: 1 });
     expect(isOtherSportCourse(null, "run")).toBe(false);
   });
 
-  it("철인3종·수영은 아무것도 숨기지 않는다", () => {
-    for (const viewer of ["tri", "swim"] as const) {
-      expect(applyViewerSport(courses, viewer, false)).toEqual({ courses, hiddenCount: 0 });
-      expect(viewerHidesOtherSports(viewer)).toBe(false);
-    }
+  it("'전체'는 아무것도 빼지 않는다", () => {
+    expect(applyCourseSportFilter(courses, "all")).toEqual({ courses, hiddenCount: 0 });
   });
 
-  it("'다른 종목 코스도 보기'를 켜면 모두 보이고 숨긴 수는 0", () => {
-    expect(applyViewerSport(courses, "run", true)).toEqual({ courses, hiddenCount: 0 });
+  it("거리·고도 범위는 고른 종목을 따르고, '전체'면 보는 사람의 종목", () => {
+    expect(courseFilterScaleSport("bike", "run")).toBe("bike");
+    expect(courseFilterScaleSport("run", "bike")).toBe("run");
+    expect(courseFilterScaleSport("all", "run")).toBe("run");
+    expect(courseFilterScaleSport("all", "tri")).toBe("tri");
   });
 });

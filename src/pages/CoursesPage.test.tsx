@@ -312,49 +312,71 @@ describe("CoursesPage course sport tags (#2230)", () => {
     mockCourses[0]!.sports = a;
     mockCourses[1]!.sports = b;
   }
+  const hiddenText = (count: number) => courseKo["sportFilter.hidden"].replace("{{count}}", String(count));
+  const sportGroup = () => within(screen.getByRole("group", { name: courseKo["edit.sports"] }));
   afterEach(() => tagCourses(null, null));
 
-  it("내 주변 + 러너: '자전거만' 코스는 숨고 수를 알리며, '다른 종목 코스도 보기'를 켜면 둘 다 보인다", async () => {
+  it("내 주변 + 러너: 종목은 '러닝'으로 시작해 '자전거만' 코스를 빼고 수를 알린다. '전체'를 고르면 둘 다 보인다", async () => {
     tagCourses(["bike"], null);
     nearHere();
     renderWithProviders(<CoursesPage />, { route: "/explore/courses?sport=run" });
     fireEvent.click(screen.getAllByText("20km")[0]!);
 
     expect(await screen.findByRole("heading", { name: "북한강 코스" })).toBeInTheDocument();
+    expect(sportGroup().getByRole("button", { name: courseKo["filter.sport.run"] })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("heading", { name: "남한강 자전거길" })).not.toBeInTheDocument();
-    const line = screen.getByTestId("course-sport-filter");
-    expect(line).toHaveTextContent(courseKo["sportFilter.hidden"].replace("{{count}}", "1"));
+    expect(screen.getByTestId("course-sport-filter")).toHaveTextContent(hiddenText(1));
+    // 처음 선택은 적용 조건으로 세지 않는다(내 주변만 1개).
+    expect(screen.getByRole("button", { name: "코스 조건 · 1개 적용" })).toBeInTheDocument();
 
-    const toggle = within(line).getByRole("button", { name: courseKo["sportFilter.toggle"] });
-    await userEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-pressed", "true");
-    expect(line).toHaveTextContent(courseKo["sportFilter.showing"]);
+    await userEvent.click(sportGroup().getByRole("button", { name: courseKo["filter.all"] }));
     expect(screen.getByRole("heading", { name: "남한강 자전거길" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "북한강 코스" })).toBeInTheDocument();
+    expect(screen.queryByTestId("course-sport-filter")).not.toBeInTheDocument();
     expect(screen.getByTestId("course-sport-badge")).toHaveTextContent(courseKo["edit.sports.bike"]);
+    expect(screen.getByRole("button", { name: "코스 조건 · 2개 적용" })).toBeInTheDocument();
   });
 
-  it("라이더에게는 '러닝만' 코스를 숨긴다", async () => {
+  it("러너가 '자전거'를 고르면 '러닝만'이 빠지고 거리 칸이 자전거 범위가 되며, 초기화하면 '러닝'으로 돌아간다", async () => {
+    tagCourses(null, ["run"]);
+    renderWithProviders(<CoursesPage />, { route: "/explore/courses?sport=run" });
+    const filters = within(screen.getByTestId("E1-3"));
+    expect(filters.getByRole("slider", { name: "최대 이동거리" })).toHaveAttribute("max", "50");
+
+    await userEvent.click(sportGroup().getByRole("button", { name: courseKo["filter.sport.bike"] }));
+    expect(screen.getByRole("heading", { name: "남한강 자전거길" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "북한강 코스" })).not.toBeInTheDocument();
+    expect(filters.getByRole("slider", { name: "최대 이동거리" })).toHaveAttribute("max", "200");
+    expect(filters.queryByRole("group", { name: courseKo["filter.runDistancePresets"] })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getAllByRole("button", { name: courseKo["filter.reset"] })[0]!);
+    expect(sportGroup().getByRole("button", { name: courseKo["filter.sport.run"] })).toHaveAttribute("aria-pressed", "true");
+    expect(filters.getByRole("slider", { name: "최대 이동거리" })).toHaveAttribute("max", "50");
+    expect(screen.getByRole("heading", { name: "북한강 코스" })).toBeInTheDocument();
+  });
+
+  it("라이더는 '자전거'로 시작해 '러닝만' 코스를 뺀다", async () => {
     tagCourses(null, ["run"]);
     renderWithProviders(<CoursesPage />, { route: "/explore/courses?sport=bike" });
     expect(await screen.findByRole("heading", { name: "남한강 자전거길" })).toBeInTheDocument();
+    expect(sportGroup().getByRole("button", { name: courseKo["filter.sport.bike"] })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("heading", { name: "북한강 코스" })).not.toBeInTheDocument();
-    expect(screen.getByTestId("course-sport-filter")).toBeInTheDocument();
+    expect(screen.getByTestId("course-sport-filter")).toHaveTextContent(hiddenText(1));
   });
 
-  it.each(["tri", "swim"])("보는 종목이 %s 이면 아무것도 숨지 않고 숨김 줄도 없다", async (sport) => {
+  it.each(["tri", "swim"])("보는 종목이 %s 이면 '전체'로 시작해 아무것도 빼지 않는다", async (sport) => {
     tagCourses(["bike"], ["run"]);
     renderWithProviders(<CoursesPage />, { route: `/explore/courses?sport=${sport}` });
     expect(await screen.findByRole("heading", { name: "남한강 자전거길" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "북한강 코스" })).toBeInTheDocument();
+    expect(sportGroup().getByRole("button", { name: courseKo["filter.all"] })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByTestId("course-sport-filter")).not.toBeInTheDocument();
   });
 
-  it("태그가 없으면(둘 다) 숨김 줄을 그리지 않는다", async () => {
+  it("태그가 없으면(둘 다) 안내 문구와 표시를 그리지 않는다", async () => {
     renderWithProviders(<CoursesPage />, { route: "/explore/courses?sport=run" });
     expect(await screen.findByRole("heading", { name: "남한강 자전거길" })).toBeInTheDocument();
     expect(screen.queryByTestId("course-sport-filter")).not.toBeInTheDocument();
     expect(screen.queryByTestId("course-sport-badge")).not.toBeInTheDocument();
   });
 });
-

@@ -29,32 +29,38 @@ export function courseSportsForChoice(choice: CourseSportChoice): CourseSport[] 
   return choice === "both" ? null : [choice];
 }
 
+/** 목록 조건 칸의 "종목" 거르기. "전체"는 아무것도 빼지 않는다. */
+export type CourseSportFilter = "all" | CourseSport;
+export const COURSE_SPORT_FILTERS: readonly CourseSportFilter[] = ["all", "run", "bike"];
+
 /**
- * 보는 사람에게 기본으로 숨길 코스인가 — 러너는 "자전거만", 라이더는 "러닝만"을 숨긴다.
- * 둘 다(칸 없음)는 누구에게나 보이고, 철인3종·수영은 아무것도 숨기지 않는다(기획 §2.4).
+ * 처음 선택 = 보는 사람의 종목 — 러너는 "러닝", 라이더는 "자전거"로 시작해 다른 종목 전용 코스를 기본으로 숨긴다.
+ * 철인3종·수영은 "전체"로 시작한다(기획 §2.4).
  */
-export function isOtherSportCourse(sports: readonly CourseSport[] | null, viewer: Discipline): boolean {
-  if (!sports || sports.length !== 1) return false;
-  if (viewer === "run") return sports[0] === "bike";
-  if (viewer === "bike") return sports[0] === "run";
-  return false;
+export function defaultCourseSportFilter(viewer: Discipline): CourseSportFilter {
+  return viewer === "run" || viewer === "bike" ? viewer : "all";
+}
+
+/** 고른 종목에서 뺄 코스인가 — "러닝"이면 "자전거만", "자전거"면 "러닝만"을 뺀다. 둘 다(칸 없음)는 늘 남는다. */
+export function isOtherSportCourse(sports: readonly CourseSport[] | null, filter: CourseSportFilter): boolean {
+  if (filter === "all" || !sports || sports.length !== 1) return false;
+  return sports[0] !== filter;
 }
 
 /**
- * 다른 종목 코스를 기본으로 빼고, 뺀 수를 함께 돌려준다. 다른 거르기(검색·노면·거리·지역·내 주변)를 다 건
- * 뒤에 부른다 — "N개 숨김"이 지금 조건에서 보였을 코스 수가 되게.
+ * 고른 종목으로 거르고, 뺀 수를 함께 돌려준다. 다른 거르기(검색·노면·거리·지역·내 주변)를 다 건 뒤에 부른다 —
+ * "N개 숨김"이 지금 조건에서 보였을 코스 수가 되게.
  */
-export function applyViewerSport<T extends { sports: CourseSport[] | null }>(
+export function applyCourseSportFilter<T extends { sports: CourseSport[] | null }>(
   courses: T[],
-  viewer: Discipline,
-  showOtherSports: boolean,
+  filter: CourseSportFilter,
 ): { courses: T[]; hiddenCount: number } {
-  if (showOtherSports) return { courses, hiddenCount: 0 };
-  const visible = courses.filter((course) => !isOtherSportCourse(course.sports, viewer));
+  if (filter === "all") return { courses, hiddenCount: 0 };
+  const visible = courses.filter((course) => !isOtherSportCourse(course.sports, filter));
   return { courses: visible, hiddenCount: courses.length - visible.length };
 }
 
-/** 보는 종목에서 숨길 수 있는 코스가 있는 종목인가(철인3종·수영은 아니다). */
-export function viewerHidesOtherSports(viewer: Discipline): boolean {
-  return viewer === "run" || viewer === "bike";
+/** 거리·고도 칸 범위를 정할 종목 — 종목을 고르면 그 종목, "전체"면 보는 사람의 종목. */
+export function courseFilterScaleSport(filter: CourseSportFilter, viewer: Discipline): Discipline {
+  return filter === "all" ? viewer : filter;
 }
