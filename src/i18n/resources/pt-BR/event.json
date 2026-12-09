@@ -793,6 +793,8 @@
   "liveView.lastCheckpoint": "Último ponto de controle",
   "liveView.durationUnit": "h:mm:ss",
   "dashboard.trackingEnded": "O rastreamento de localização ao vivo terminou porque o evento foi encerrado.",
+  "discovery.upcoming": "Próximos",
+  "discovery.past": "Eventos anteriores",
   "discovery.partial": "Os resultados são da página atual. Avance para a próxima página quando disponível.",
   "discovery.first": "Primeira página",
   "discovery.emptyPage": "Nenhum evento para exibir nesta página.",

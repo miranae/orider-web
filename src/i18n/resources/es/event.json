@@ -793,6 +793,8 @@
   "liveView.lastCheckpoint": "Último punto de control",
   "liveView.durationUnit": "h:mm:ss",
   "dashboard.trackingEnded": "El seguimiento de ubicación en directo terminó porque este evento está cerrado.",
+  "discovery.upcoming": "Próximos",
+  "discovery.past": "Eventos pasados",
   "discovery.partial": "Los resultados son de la página actual. Continúa a la página siguiente cuando esté disponible.",
   "discovery.first": "Primera página",
   "discovery.emptyPage": "No hay eventos para mostrar en esta página.",
