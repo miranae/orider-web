@@ -208,6 +208,13 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
     const readComments = !localPreview && !!user && !user.isAnonymous && activity.commentCount > 0;
     if (!localPreview && !readComments) return;
     const controller = new AbortController();
+    const commentsChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ activityId?: string; commentsOnly?: boolean }>).detail;
+      if (detail?.activityId !== activity.id || !detail.commentsOnly) return;
+      setCommentPreview(null);
+      setContentRetry(value => value + 1);
+    };
+    if (readComments) window.addEventListener("orider:activity-content-changed", commentsChanged);
     const load = () => {
       const request = localPreview
         ? loadLocalActivityFeedContent(services, activity.id, controller.signal).then(data => {
@@ -223,15 +230,19 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
         }
       });
     };
+    let observer: IntersectionObserver | undefined;
     if (typeof IntersectionObserver === "undefined") load();
     else {
-      const observer = new IntersectionObserver(entries => {
-        if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); load(); }
+      observer = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) { observer?.disconnect(); load(); }
       });
       if (cardRef.current) observer.observe(cardRef.current);
-      return () => { observer.disconnect(); controller.abort(); };
     }
-    return () => controller.abort();
+    return () => {
+      if (readComments) window.removeEventListener("orider:activity-content-changed", commentsChanged);
+      observer?.disconnect();
+      controller.abort();
+    };
   }, [activity.id, activity.commentCount, services, user, sourceRevision, contentRetry]);
   const localDay = toLocalDate(Date.now());
   const timestamp = useMemo(() => activityTimestampParts(activity.startTime, i18n.language, new Date(`${localDay}T12:00:00`).getTime()), [activity.startTime, i18n.language, localDay]);
