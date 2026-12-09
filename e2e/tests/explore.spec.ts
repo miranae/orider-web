@@ -65,6 +65,50 @@ test.describe('Explore / Segments', () => {
   });
 });
 
+test('anonymous visitors can page through public course lists and searches', async ({ page }) => {
+  const requests: unknown[] = [];
+  const headers: Array<string | undefined> = [];
+  await page.route('**/listPublicCourses', route => {
+    const request = route.request();
+    const { data } = request.postDataJSON();
+    if (data.limit === 4) return route.fulfill({ json: { result: { rows: [], nextCursor: null } } });
+    requests.push(data);
+    headers.push(request.headers().authorization);
+    const name = data.keyword ? '남산 업힐 코스' : '공개 강변 코스';
+    const result = data.cursor
+      ? { rows: [{ id: 'public-course', data: { name, startLat: 37.55, startLon: 127, createdAt: 100 } }], nextCursor: null }
+      : { rows: [], nextCursor: data.keyword ? 'search-next' : 'list-next' };
+    return route.fulfill({ json: { result } });
+  });
+  await page.route('**/getPublicSegmentMetadata', route => route.fulfill({
+    json: { result: { items: [], cursor: null, hasMore: false } },
+  }));
+  await page.goto('/ko/explore/courses');
+
+  const list = page.getByTestId('course-results');
+  const more = list.getByRole('button', { name: '더보기', exact: true });
+  await expect(more).toBeVisible();
+  expect(requests).toEqual([{ mode: 'latest', limit: 20, cursor: null }]);
+  await more.click();
+  await expect(list.getByText('공개 강변 코스', { exact: true })).toBeVisible();
+  await expect(more).toHaveCount(0);
+
+  const input = page.getByRole('searchbox', { name: '코스 검색...' });
+  await input.fill('남산 업힐');
+  await input.press('Enter');
+  await expect(more).toBeVisible();
+  await more.click();
+  await expect(list.getByText('남산 업힐 코스', { exact: true })).toBeVisible();
+  await expect(more).toHaveCount(0);
+  expect(requests).toEqual([
+    { mode: 'latest', limit: 20, cursor: null },
+    { mode: 'latest', limit: 20, cursor: 'list-next' },
+    { mode: 'latest', limit: 20, cursor: null, keyword: '남산' },
+    { mode: 'latest', limit: 20, cursor: 'search-next', keyword: '남산' },
+  ]);
+  expect(headers).toEqual([undefined, undefined, undefined, undefined]);
+});
+
 test.describe('Explore / touch scroll chaining', () => {
   test.use({ hasTouch: true });
 
@@ -77,7 +121,7 @@ test.describe('Explore / touch scroll chaining', () => {
       await page.route('**/segments/tiles/overview.json*', request => request.fulfill({
         json: { v: 2, ts: 0, count: segments.length, segments },
       }));
-      await page.route('**/documents:runQuery', request => request.fulfill({ json: [] }));
+      await page.route('**/listPublicCourses', request => request.fulfill({ json: { result: { rows: [], nextCursor: null } } }));
       await page.setViewportSize({ width: 411, height: 780 });
       await page.goto(`/ko/explore/${route}`);
       const list = page.getByTestId(listId);

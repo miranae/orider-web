@@ -14,7 +14,7 @@ import { loadSegmentDetail, type SegmentChoice } from './segmentCatalog';
 vi.mock('./segmentCatalog',async importOriginal=>({...await importOriginal<typeof import('./segmentCatalog')>(),loadSegmentDetail:vi.fn(async choice=>choice)}));
 import { logClientError } from '../../services/errorLogger';
 import { loadCourseCatalogPage, loadCourseCatalog, loadSavedCourse, searchCourseCatalog, type SavedCourseChoice } from './courseCatalog';
-vi.mock('./courseCatalog',()=>({loadSavedCourse:vi.fn((id:string)=>Promise.resolve(vi.mocked(loadCourseCatalog).getMockImplementation()?.()??[]).then(items=>items.find(item=>item.id===id)??null)),loadCourseCatalogPage:vi.fn((...args: unknown[])=>vi.mocked(loadCourseCatalog)(...args as []).then(items=>({items,cursor:null,hasMore:false}))),loadCourseCatalog:vi.fn(),searchCourseCatalog:vi.fn(async()=>[]),toCoursePlan:(course:SavedCourseChoice)=>({source:{kind:'saved-course',id:course.id,name:course.name},distanceKm:course.distanceKm,elevationGainM:course.elevationGainM,checkpoints:course.checkpoints,track:course.track,segments:[]})}));
+vi.mock('./courseCatalog',()=>({loadSavedCourse:vi.fn((id:string)=>Promise.resolve(vi.mocked(loadCourseCatalog).getMockImplementation()?.()??[]).then(items=>items.find(item=>item.id===id)??null)),loadCourseCatalogPage:vi.fn((...args: unknown[])=>vi.mocked(loadCourseCatalog)(...args as []).then(items=>({items,cursor:null,hasMore:false}))),loadCourseCatalog:vi.fn(),searchCourseCatalog:vi.fn(async()=>({items:[],cursor:null,hasMore:false})),toCoursePlan:(course:SavedCourseChoice)=>({source:{kind:'saved-course',id:course.id,name:course.name},distanceKm:course.distanceKm,elevationGainM:course.elevationGainM,checkpoints:course.checkpoints,track:course.track,segments:[]})}));
 const course:SavedCourseChoice={id:'saved-route',name:'기존 강변 코스',description:'강변을 따라 카페에서 쉬어요.',distanceKm:42,elevationGainM:320,checkpoints:[{name:'편의점 보급',source:'course',type:'보급',distanceKm:15,note:'물 채우기'}]};
 const gpx='<gpx><metadata><name>가을 GPX</name></metadata><wpt lat="37.005" lon="127.005"><name>중간 카페</name></wpt><trk><trkseg><trkpt lat="37" lon="127"><ele>0</ele></trkpt><trkpt lat="37.005" lon="127.005"><ele>100</ele></trkpt><trkpt lat="37.01" lon="127.01"><ele>200</ele></trkpt><trkpt lat="37.015" lon="127.015"><ele>50</ele></trkpt></trkseg></trk></gpx>';
 function Harness({initial}:{initial:Meeting}){const[meeting,setMeeting]=useState(initial);return <><CoursePreparation meeting={meeting} onChange={setMeeting} onBusyChange={vi.fn()}/><output aria-label="현재 전체 거리">{meeting.distanceKm??'미정'}</output><CoursePreview meeting={meeting}/></>;}
@@ -52,21 +52,22 @@ describe('코스부터 준비하는 모집 작성',()=>{
   it('불러온 목록에 없는 코스도 이름으로 서버에서 찾아 보여 준다',async()=>{
     // 목록 첫 페이지 안에서만 거르면 그 밖의 코스는 검색해도 "찾는 코스가 없어요" 였다(2026-11-15 제보).
     const far:SavedCourseChoice={...course,id:'far-route',name:'남산 업힐',description:undefined};
-    vi.mocked(searchCourseCatalog).mockResolvedValueOnce([far]);
+    vi.mocked(searchCourseCatalog).mockResolvedValueOnce({items:[],cursor:'search-next',hasMore:true}).mockResolvedValueOnce({items:[far],cursor:null,hasMore:false});
     const initial={...createSeed().meetings[2]!,courseSource:undefined,courseHighlights:''};
     render(<Harness initial={initial}/>);
     fireEvent.click(screen.getByRole('tab',{name:'기존 코스 가져오기'}));
     await screen.findByText('기존 강변 코스');
     fireEvent.change(screen.getByLabelText('기존 코스 이름 검색'),{target:{value:'남산'}});
-    expect(await screen.findByText('남산 업힐',{},{timeout:2000})).toBeTruthy();
-    expect(vi.mocked(searchCourseCatalog).mock.calls.at(-1)![0]).toBe('남산');
+    fireEvent.click(await screen.findByRole('button',{name:'더보기'}));
+    expect(await screen.findByText('남산 업힐')).toBeTruthy();
+    expect(searchCourseCatalog).toHaveBeenLastCalledWith('남산', expect.anything(), 'search-next');
     expect(screen.queryByText('기존 강변 코스')).toBeNull();
     expect(screen.queryByText('찾는 코스가 없어요. 다른 이름으로 찾아보세요.')).toBeNull();
   });
   it('검색어를 바꾸면 이전 검색 결과를 바로 버리고, 늦게 실패한 이전 검색도 기록한다',async()=>{
     const first:SavedCourseChoice={...course,id:'first',name:'남산 업힐',description:undefined};
     let failLate!:(error:Error)=>void;
-    vi.mocked(searchCourseCatalog).mockResolvedValueOnce([first]).mockImplementationOnce(()=>new Promise((_,reject)=>{failLate=reject;})).mockResolvedValueOnce([]);
+    vi.mocked(searchCourseCatalog).mockResolvedValueOnce({items:[first],cursor:null,hasMore:false}).mockImplementationOnce(()=>new Promise((_,reject)=>{failLate=reject;})).mockResolvedValueOnce({items:[],cursor:null,hasMore:false});
     const initial={...createSeed().meetings[2]!,courseSource:undefined,courseHighlights:''};
     render(<Harness initial={initial}/>);
     fireEvent.click(screen.getByRole('tab',{name:'기존 코스 가져오기'}));
@@ -241,7 +242,7 @@ it.each(["list", "detail"])("discards late old-app %s reads and starts the next 
   const initial = { ...createSeed().meetings[2]!, courseSource: undefined, distanceKm: undefined, elevationGainM: undefined, courseStops: [], courseCheckpoints: [], courseTrack: undefined, segments: [] };
   const change = vi.fn(), busy = vi.fn();
   const tree = (services: FirebaseServices) => <FirebaseServicesProvider services={services}><CoursePreparation meeting={initial} onChange={change} onBusyChange={busy} /></FirebaseServicesProvider>;
-  const oldCursor = { id: "old-app-cursor" } as unknown as NonNullable<Awaited<ReturnType<typeof loadCourseCatalogPage>>["cursor"]>;
+  const oldCursor = "old-app-cursor";
   let finishList!: (value: Awaited<ReturnType<typeof loadCourseCatalogPage>>) => void;
   let finishDetail!: (value: SavedCourseChoice | null) => void;
   vi.mocked(loadCourseCatalogPage).mockResolvedValueOnce({ items: [course], cursor: oldCursor, hasMore: true });

@@ -3,6 +3,7 @@ import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { mt } from "./meetingText";
 import { logClientError } from "../../services/errorLogger";
 import { useEffect, useRef, useState } from "react";
+import { usePagedSearch } from "../../hooks/usePagedSearch";
 import { Button, Chip, Stack } from "../../theme/components";
 import { Field, Input, Textarea } from "../../theme/components/Input";
 import type { CourseCheckpoint, Meeting, MeetingVenue } from "./domain";
@@ -72,9 +73,7 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePre
   );
   const [courses, setCourses] = useState<SavedCourseChoice[] | null>(null);
   const [query, setQuery] = useState("");
-  // 결과는 그 결과를 낸 검색어와 함께 둔다 — 검색어가 바뀌면 이전 결과를 바로 버린다.
-  const [searchHits, setSearchHits] = useState<{ text: string; items: SavedCourseChoice[] }>({ text: "", items: [] });
-  const [searching, setSearching] = useState(false);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const courseCursor = useRef<Awaited<ReturnType<typeof loadCourseCatalogPage>>["cursor"]>(null);
   const [hasMoreCourses, setHasMoreCourses] = useState(false);
   const coursePending = useRef(false);
@@ -304,23 +303,23 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePre
       courseStops: points.map((point) => point.name),
     });
   // 불러온 목록에 없는 코스도 서버의 낱말 색인으로 찾는다.
-  const searchText = courses === null ? "" : query.trim();
+  const searchText = activeMode === "saved-course" && browsingCourses && courses !== null ? query.trim() : "";
+  const latestSearch = useRef(searchText);
+  latestSearch.current = searchText;
   useEffect(() => {
-    if (!searchText) { setSearching(false); return; }
-    let cancelled = false;
-    setSearching(true);
-    const timer = setTimeout(() => {
-      searchCourseCatalog(searchText, firebaseServices)
-        .then((found) => { if (!cancelled) setSearchHits({ text: searchText, items: found }); })
-        .catch((failure) => {
-          // 화면 갱신만 취소한다 — 늦게 끝난 요청의 실패도 원인 추적을 위해 기록한다.
-          logClientError("CoursePreparation.savedCourseSearch", failure, { length: searchText.length, stale: cancelled }, firebaseServices);
-          if (!cancelled) setSearchHits({ text: searchText, items: [] });
-        })
-        .finally(() => { if (!cancelled) setSearching(false); });
-    }, 300);
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [searchText, firebaseServices]);
+    const timer = setTimeout(() => setDebouncedSearch(searchText), 300);
+    return () => clearTimeout(timer);
+  }, [searchText]);
+  const searchKey = searchText && searchText === debouncedSearch ? searchText : null;
+  const search = usePagedSearch(searchKey, async (cursor: string | null) => {
+    try {
+      return await searchCourseCatalog(searchText, firebaseServices, cursor);
+    } catch (failure) {
+      logClientError("CoursePreparation.savedCourseSearch", failure, { length: searchText.length, stale: latestSearch.current !== searchText }, firebaseServices);
+      throw failure;
+    }
+  });
+  const searching = Boolean(searchText && (!searchKey || search.loading || search.loadingMore));
   const queryTokens = tokenizeCourseSearch(searchText);
   const localHits = courses?.filter((course) => {
     const text = `${course.name} ${course.description ?? ""}`.toLowerCase();
@@ -328,9 +327,9 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePre
   }) ?? [];
   const hits = [
     ...new Map(
-      [...localHits, ...(searchText && searchHits.text === searchText ? searchHits.items : [])].map((course) => [course.id, course]),
+      [...localHits, ...search.items].map((course) => [course.id, course]),
     ).values(),
-  ].slice(0, 15);
+  ];
   return (
     <section
       className="cp-course-preparation"
@@ -417,7 +416,7 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePre
                   placeholder={mt("함께 달릴 코스 이름")}
                 />
               </Field>
-              {hits.length === 0 && !searching && (
+              {hits.length === 0 && !searching && !search.hasMore && !search.error && (
                 <p className="cp-muted">
                   {mt("찾는 코스가 없어요. 다른 이름으로 찾아보세요.")}
                 </p>
@@ -446,7 +445,18 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePre
                   </li>
                 ))}
               </ul>
-              {hasMoreCourses && <Stack direction="row" wrap><Button size="sm" variant="outline" loading={loading} onClick={() => void load(true)}>{mt("더보기")}</Button></Stack>}
+              {search.error ? (
+                <div role="alert">
+                  {mt("기존 코스를 불러오지 못했어요. 다시 시도해주세요.")}
+                  <Button size="sm" onClick={search.hasMore ? search.loadMore : search.retry}>{mt("코스 다시 불러오기")}</Button>
+                </div>
+              ) : (searchText ? search.hasMore : hasMoreCourses) && (
+                <Stack direction="row" wrap>
+                  <Button size="sm" variant="outline" loading={searchText ? search.loadingMore : loading} onClick={searchText ? search.loadMore : () => void load(true)}>
+                    {mt("더보기")}
+                  </Button>
+                </Stack>
+              )}
             </>
           )}
         </div>

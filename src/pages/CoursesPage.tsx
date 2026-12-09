@@ -28,7 +28,6 @@ import type { CourseData, LatLngTuple } from "../features/courses/courseSnapshot
 import ChallengeFeed from "../components/discover/ChallengeFeed";
 import CourseSegmentSearch from "../components/discover/CourseSegmentSearch";
 import { searchVisibleCoursesPage, useCourseCatalog } from "../features/courses/useCourseCatalog";
-import type { CourseListCursor } from "../features/courses/courseListRest";
 
 const COURSES_CONTROL_STACK_STYLE: React.CSSProperties = {
   display: "flex",
@@ -62,7 +61,7 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
   const { user, signIn } = useAuth();
   // 코스는 종목 공용이다. 보는 사람의 종목(앱 `sport=`, 웹 프로필)에 맞춰 필터 입력 범위만 바꾼다(#2201).
   const filterScale = courseFilterScale(useDefaultSport());
-  const { firestore, auth, getAppCheckToken } = useFirebaseServices();
+  const services = useFirebaseServices();
   const navigate = useNavigate();
   const location = useLocation();
   const embeddedMode = useEmbeddedMode();
@@ -146,8 +145,8 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
 
   const serverSearch = usePagedSearch(
     searchQuery.trim() ? JSON.stringify([searchQuery.trim(), mineOnly, user?.uid]) : null,
-    (cursor: CourseListCursor | null) =>
-      searchVisibleCoursesPage({ firestore, auth, getAppCheckToken }, searchQuery, SEARCH_PAGE_SIZE, searchPolylineCache.current, searchPolylineValueCache.current, mineOnly ? user?.uid : undefined, cursor),
+    (cursor: string | null) =>
+      searchVisibleCoursesPage(services, searchQuery, SEARCH_PAGE_SIZE, searchPolylineCache.current, searchPolylineValueCache.current, mineOnly ? user?.uid : undefined, cursor),
   );
   const { items: serverSearchCourses, loading: serverSearchLoading, error: serverSearchError } = serverSearch;
 
