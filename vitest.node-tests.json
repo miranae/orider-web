@@ -72,6 +72,7 @@
   "src/features/board/reportPayload.test.ts",
   "src/features/courseBuilder/routeBuilder.test.ts",
   "src/features/courses/courseCatalog.test.ts",
+  "src/features/courses/courseFilterScale.test.ts",
   "src/features/courses/courseSnapshot.test.ts",
   "src/features/courses/courseStageProfile.test.ts",
   "src/features/courses/courseTags.test.ts",

@@ -282,6 +282,37 @@ describe("CoursesPage mobile layout", () => {
   });
 });
 
+describe("CoursesPage running viewer (#2201)", () => {
+  it("offers race-distance shortcuts on a running range and restores the cycling range when the viewed sport changes", async () => {
+    function SportSwitch() {
+      const navigate = useNavigate();
+      return <button onClick={() => navigate("/explore/courses?sport=bike")}>Switch to cycling</button>;
+    }
+    renderWithProviders(<><SportSwitch /><CoursesPage /></>, { route: "/explore/courses?sport=run" });
+    const filters = within(screen.getByTestId("E1-3"));
+    expect(filters.getByRole("slider", { name: "최대 이동거리" })).toHaveAttribute("max", "50");
+    const shortcuts = within(filters.getByRole("group", { name: courseKo["filter.runDistancePresets"] }));
+    const marathon = shortcuts.getByRole("button", { name: courseKo["filter.runDistance.full"] });
+
+    await userEvent.click(marathon);
+    expect(marathon).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("heading", { name: "남한강 자전거길" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "북한강 코스" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "코스 조건 · 1개 적용" })).toBeInTheDocument();
+
+    await userEvent.click(marathon);
+    expect(screen.getByRole("heading", { name: "북한강 코스" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "코스 조건 · 0개 적용" })).toBeInTheDocument();
+
+    await userEvent.click(marathon);
+    fireEvent.click(screen.getByRole("button", { name: "Switch to cycling" }));
+    expect(await screen.findByRole("heading", { name: "북한강 코스" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "코스 조건 · 0개 적용" })).toBeInTheDocument();
+    expect(filters.getByRole("slider", { name: "최대 이동거리" })).toHaveAttribute("max", "200");
+    expect(filters.queryByRole("group", { name: courseKo["filter.runDistancePresets"] })).not.toBeInTheDocument();
+  });
+});
+
 it("TC-1-11: the embedded my courses chip replaces the current list entry", () => {
   function Probe() {
     const { search } = useLocation();
