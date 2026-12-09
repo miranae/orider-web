@@ -467,6 +467,10 @@ export function useActivities(
   const loadMore = useCallback(async () => {
     if (!enabled || authLoading || loadedRequestKey !== feedRequestKey || !feedCursor || loadingMore) return;
     const snapshot = snapshotRef.current;
+    if (snapshot && snapshot.expiresAt <= Date.now()) {
+      retry();
+      return;
+    }
     const requestKey = feedRequestKey;
     const requestGeneration = feedRequestGenerationRef.current;
     const isCurrentRequest = () => (
@@ -512,7 +516,7 @@ export function useActivities(
         setLoadingMore(false);
       }
     }
-  }, [enabled, authLoading, loadedRequestKey, feedCursor, loadingMore, user, fetchPage, feedRequestKey, memory, cacheKey, revision, activities, scope]);
+  }, [enabled, authLoading, loadedRequestKey, feedCursor, loadingMore, user, fetchPage, feedRequestKey, memory, cacheKey, revision, activities, scope, retry]);
 
   return {
     activities: !authLoading && enabled && loadedRequestKey === feedRequestKey ? activities.filter(safety.allows) : [],
@@ -917,15 +921,23 @@ export function useActivitySearch(scope: ActivityFeedScope = "all", subscription
   const currentSearchResultState = active && !authLoading && subscriptionReady && searchResultState?.requestKey === requestKey
     ? searchResultState : null;
   const searchExpiresAt = currentSearchResultState?.expiresAt;
+  const restartExpiredSearch = useCallback(() => {
+    if (searchExpiresAt === undefined || searchExpiresAt === 0 || searchExpiresAt > Date.now()) return false;
+    setSearchResultState(null);
+    setDisplayCount(20);
+    retry();
+    return true;
+  }, [searchExpiresAt, retry]);
   useEffect(() => {
-    if (memory && visible && searchExpiresAt !== undefined && searchExpiresAt > 0 && searchExpiresAt <= Date.now()) retry();
-  }, [memory, visible, searchExpiresAt, retry]);
+    if (memory && visible) restartExpiredSearch();
+  }, [memory, visible, restartExpiredSearch]);
   const filterSearchResults = useCallback((items: Activity[]) => items.filter(safety.allows), [safety.allows]);
   const results = useMemo(() => filterSearchResults(currentSearchResultState?.items ?? []), [currentSearchResultState, filterSearchResults]);
   const firstPage = currentSearchResultState?.firstPage;
 
   const loadMoreServer = useCallback(() => {
     if (!active || loading || error || !currentSearchResultState?.hasMore || loadingMoreEpoch.current === searchEpoch.current) return;
+    if (restartExpiredSearch()) return;
     const requestEpoch = searchEpoch.current;
     loadingMoreEpoch.current = requestEpoch;
     setLoadingMore(true);
@@ -956,11 +968,14 @@ export function useActivitySearch(scope: ActivityFeedScope = "all", subscription
         if (loadingMoreEpoch.current === requestEpoch) loadingMoreEpoch.current = null;
         if (searchEpoch.current === requestEpoch) setLoadingMore(false);
       });
-  }, [active, currentSearchResultState, datePreset, error, loading, keywordToken, requestKey, scope, memory, cacheKey, revision, services]);
+  }, [active, currentSearchResultState, datePreset, error, loading, keywordToken, requestKey, scope, memory, cacheKey, revision, services, restartExpiredSearch]);
   const loadMore = useCallback(() => {
-    if (displayCount < results.length) setDisplayCount((prev) => prev + 20);
-    else loadMoreServer();
-  }, [displayCount, loadMoreServer, results.length]);
+    if (displayCount < results.length) {
+      if (!restartExpiredSearch()) setDisplayCount((prev) => prev + 20);
+    } else {
+      loadMoreServer();
+    }
+  }, [displayCount, loadMoreServer, results.length, restartExpiredSearch]);
   const hasMore = displayCount < results.length || !!currentSearchResultState?.hasMore;
 
   const reset = useCallback(() => {
