@@ -18,6 +18,18 @@ function dropLegacyStoredSport(): void {
   }
 }
 
+/**
+ * 보는 사람이 밝힌 종목만 — URL `?sport=` 또는 프로필 주 종목. 모르면 `null`.
+ * 자전거 폴백을 거르기 기본값으로 쓰면 종목을 고른 적 없는 방문자에게 러닝 코스가 숨겨진다(P9, #2230).
+ */
+export function useStatedSport(): Discipline | null {
+  const [searchParams] = useSearchParams();
+  const { profile } = useAuth();
+  const urlSport = searchParams.get("sport") as Discipline | null;
+  if (urlSport && VALID.includes(urlSport)) return urlSport;
+  return profile?.primaryDiscipline ?? null;
+}
+
 export function useDefaultSport(activities?: { type: string; startTime: number }[]): Discipline {
   const [searchParams] = useSearchParams();
   const { profile } = useAuth();

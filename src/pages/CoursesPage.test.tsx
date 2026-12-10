@@ -9,8 +9,10 @@ import courseEn from "../i18n/resources/en/course.json";
 import { track } from "../services/analytics";
 import { searchVisibleCoursesPage } from "../features/courses/useCourseCatalog";
 
-const { mockLogClientError } = vi.hoisted(() => ({
+const { mockLogClientError, mockInBounds } = vi.hoisted(() => ({
   mockLogClientError: vi.fn(),
+  // 지도 범위 판정 — 기본은 모두 범위 안. 종목 숨김 수를 범위에서 세는지 볼 때만 바꾼다(#2230).
+  mockInBounds: vi.fn((_course: { id: string }) => true),
 }));
 
 const mockCourses: CourseData[] = [
@@ -89,13 +91,20 @@ vi.mock("../features/courses/useCourseCatalog", () => ({
 }));
 
 vi.mock("../features/courses/CoursesMap", () => ({
-  isCourseInBounds: () => true,
-  CoursesMap: ({ className, onMapFailed }: { className?: string; onMapFailed: (error: unknown, context: Record<string, unknown>) => void }) => (
+  isCourseInBounds: (course: { id: string }) => mockInBounds(course),
+  CoursesMap: ({ className, onMapFailed, onBoundsChange, onSelectCourse }: {
+    className?: string;
+    onMapFailed: (error: unknown, context: Record<string, unknown>) => void;
+    onBoundsChange?: (bounds: unknown) => void;
+    onSelectCourse?: (id: string) => void;
+  }) => (
     <div data-testid="courses-map" className={className}>
       지도
       <button type="button" onClick={() => onMapFailed(new Error("style blocked"), { phase: "style-load", status: 403 })}>
         지도 실패
       </button>
+      <button type="button" onClick={() => onBoundsChange?.({})}>지도 범위 정하기</button>
+      <button type="button" onClick={() => onSelectCourse?.("course-b")}>지도에서 북한강 고르기</button>
     </div>
   ),
 }));
@@ -339,7 +348,42 @@ describe("CoursesPage course sport tags (#2230)", () => {
   }
   const hiddenText = (count: number) => courseKo["sportFilter.hidden"].replace("{{count}}", String(count));
   const sportGroup = () => within(screen.getByRole("group", { name: courseKo["edit.sports"] }));
-  afterEach(() => tagCourses(null, null));
+  afterEach(() => {
+    tagCourses(null, null);
+    mockInBounds.mockImplementation(() => true);
+  });
+
+  it("종목을 모르는 방문자(sport 없음·비로그인)는 '전체'로 시작해 러닝 전용 코스도 보인다 (P9)", async () => {
+    tagCourses(["bike"], ["run"]);
+    renderWithProviders(<CoursesPage />, { route: "/explore/courses" });
+    expect(await screen.findByRole("heading", { name: "남한강 자전거길" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "북한강 코스" })).toBeInTheDocument();
+    expect(sportGroup().getByRole("button", { name: courseKo["filter.all"] })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByTestId("course-sport-filter")).not.toBeInTheDocument();
+  });
+
+  it("고른 코스가 종목 거르기로 빠지면 선택이 풀려 목록·선택 창에 남지 않는다", async () => {
+    tagCourses(null, ["run"]);
+    const { container } = renderWithProviders(<CoursesPage />, { route: "/explore/courses?sport=tri" });
+    await userEvent.click(screen.getByRole("button", { name: "지도에서 북한강 고르기" }));
+    await waitFor(() => expect(container.querySelector(".course-selected-panel")).not.toBeNull());
+
+    await userEvent.click(sportGroup().getByRole("button", { name: courseKo["filter.sport.bike"] }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "북한강 코스" })).not.toBeInTheDocument());
+    expect(container.querySelector(".course-selected-panel")).toBeNull();
+    expect(screen.getByTestId("course-sport-filter")).toHaveTextContent(hiddenText(1));
+  });
+
+  it("목록이 지도 범위로 좁혀지면 숨긴 수도 범위 안에서만 센다", async () => {
+    tagCourses(["bike"], null);
+    mockInBounds.mockImplementation((course) => course.id !== "course-a");
+    renderWithProviders(<CoursesPage />, { route: "/explore/courses?sport=run" });
+    expect(await screen.findByTestId("course-sport-filter")).toHaveTextContent(hiddenText(1));
+
+    // 화면 밖에만 있는 '자전거만' 코스는 '전체'를 골라도 지금 목록에 늘지 않으므로 세지 않는다.
+    await userEvent.click(screen.getByRole("button", { name: "지도 범위 정하기" }));
+    await waitFor(() => expect(screen.queryByTestId("course-sport-filter")).not.toBeInTheDocument());
+  });
 
   it("내 주변 + 러너: 종목은 '러닝'으로 시작해 '자전거만' 코스를 빼고 수를 알린다. '전체'를 고르면 둘 다 보인다", async () => {
     tagCourses(["bike"], null);

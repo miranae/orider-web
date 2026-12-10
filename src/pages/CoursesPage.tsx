@@ -13,7 +13,7 @@ import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNaviga
 import type { LngLatBounds } from "mapbox-gl";
 import { logClientError } from "../services/errorLogger";
 import { useAuth } from "../contexts/AuthContext";
-import { useDefaultSport } from "../hooks/useDefaultSport";
+import { useDefaultSport, useStatedSport } from "../hooks/useDefaultSport";
 import { getMapboxToken } from "../utils/mapbox";
 import { isEnterSubmit } from "../utils/isEnterSubmit";
 import { ChevronDown } from "lucide-react";
@@ -24,7 +24,7 @@ import { CourseList } from "../features/courses/CourseList";
 import { CoursesMap, isCourseInBounds } from "../features/courses/CoursesMap";
 import { filterAndSortCourses, type SortMode, type SurfaceFilter } from "../features/courses/courseCatalog";
 import { courseFilterScale } from "../features/courses/courseFilterScale";
-import { applyCourseSportFilter, COURSE_SPORT_FILTERS, courseFilterScaleSport, defaultCourseSportFilter, type CourseSportFilter } from "../features/courses/courseSports";
+import { applyCourseSportFilter, COURSE_SPORT_FILTERS, courseFilterScaleSport, defaultCourseSportFilter, isOtherSportCourse, type CourseSportFilter } from "../features/courses/courseSports";
 import type { CourseData, LatLngTuple } from "../features/courses/courseSnapshot";
 import ChallengeFeed from "../components/discover/ChallengeFeed";
 import CourseSegmentSearch from "../components/discover/CourseSegmentSearch";
@@ -62,9 +62,9 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
   const { user, signIn } = useAuth();
   // 코스는 종목 공용이다. 보는 사람의 종목(앱 `sport=`, 웹 프로필)에 맞춰 필터 입력 범위만 바꾼다(#2201).
   const viewerSport = useDefaultSport();
-  // 종목 태그(#2230): 조건 칸의 "종목"은 보는 사람의 종목으로 시작한다 — 러너에게 "자전거만", 라이더에게 "러닝만"
-  // 코스가 기본으로 빠진다. 보는 종목이 바뀌면 처음 값으로 돌아간다.
-  const defaultSportFilter = defaultCourseSportFilter(viewerSport);
+  // 종목 태그(#2230): 조건 칸의 "종목"은 보는 사람이 밝힌 종목으로 시작한다 — 러너에게 "자전거만", 라이더에게 "러닝만"
+  // 코스가 기본으로 빠진다. 종목을 모르는 방문자는 "전체"다(자전거 폴백을 쓰지 않는다, P9). 보는 종목이 바뀌면 처음 값으로 돌아간다.
+  const defaultSportFilter = defaultCourseSportFilter(useStatedSport());
   const [sportFilter, setSportFilter] = useState<CourseSportFilter>(defaultSportFilter);
   const [appliedDefaultSportFilter, setAppliedDefaultSportFilter] = useState(defaultSportFilter);
   if (appliedDefaultSportFilter !== defaultSportFilter) {
@@ -181,7 +181,7 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
     });
   }, [activeCourses, searchQuery, sortMode, surfaceFilter, difficultyFilter, distanceMinKm, distanceMaxKm, elevationMinM, elevationMaxM, regionFilter, myLoc, radiusKm, filterScale]);
   // 다른 거르기(내 주변 포함)를 다 건 뒤 종목으로 뺀다 — "N개 숨김"이 지금 조건에서 보였을 수가 되게.
-  const { courses: displayCourses, hiddenCount: hiddenOtherSportCount } = useMemo(
+  const { courses: displayCourses, hiddenCount: hiddenOtherSportCountAll } = useMemo(
     () => applyCourseSportFilter(matchedCourses, sportFilter),
     [matchedCourses, sportFilter],
   );
@@ -229,6 +229,20 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
     if (!mapBounds) return displayCourses;
     return displayCourses.filter((c) => isCourseInBounds(c, mapBounds, activePolylineCache.current));
   }, [activePolylineCache, displayCourses, mapBounds, mapUnavailable]);
+
+  // 목록이 지도 범위로 좁혀지면 숨긴 수도 그 범위에서 센다 — 안내대로 "전체"를 고르면 그만큼 목록에 늘어나게.
+  const hiddenOtherSportCount = useMemo(() => {
+    if (searchQuery || mapUnavailable || !mapBounds || hiddenOtherSportCountAll === 0) return hiddenOtherSportCountAll;
+    return matchedCourses.filter((c) => isOtherSportCourse(c.sports, sportFilter) && isCourseInBounds(c, mapBounds, activePolylineCache.current)).length;
+  }, [activePolylineCache, hiddenOtherSportCountAll, mapBounds, mapUnavailable, matchedCourses, searchQuery, sportFilter]);
+
+  // 고른 코스가 거르기로 빠지면 선택을 푼다 — 고정 목록(frozenList)과 상세 창에 빠진 코스가 남지 않게.
+  useEffect(() => {
+    if (selectedId && !displayCourses.some((c) => c.id === selectedId)) {
+      setSelectedId(null);
+      setHoveredId(null);
+    }
+  }, [displayCourses, selectedId]);
 
   const [frozenList, setFrozenList] = useState<CourseData[] | null>(null);
 

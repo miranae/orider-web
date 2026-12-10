@@ -43,6 +43,8 @@ describe("목록의 종목 거르기", () => {
     expect(defaultCourseSportFilter("bike")).toBe("bike");
     expect(defaultCourseSportFilter("tri")).toBe("all");
     expect(defaultCourseSportFilter("swim")).toBe("all");
+    // 종목을 모르면(비로그인·sport 없음) 자전거 폴백 대신 "전체" — P9.
+    expect(defaultCourseSportFilter(null)).toBe("all");
   });
 
   it("'러닝'은 '자전거만'을, '자전거'는 '러닝만'을 빼고, 둘 다는 늘 남는다", () => {
