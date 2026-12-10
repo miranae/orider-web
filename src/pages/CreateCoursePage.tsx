@@ -274,7 +274,7 @@ export default function CreateCoursePage() {
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select")) return;
 
       e.preventDefault();
       const delta = e.key === "ArrowLeft" ? -1 : 1;
