@@ -374,6 +374,21 @@ describe("CoursesPage course sport tags (#2230)", () => {
     expect(screen.getByTestId("course-sport-filter")).toHaveTextContent(hiddenText(1));
   });
 
+  it("선택한 코스가 계속 보이면 선택을 유지하면서 종목에 맞게 목록을 다시 고정한다", async () => {
+    tagCourses(["bike"], null);
+    const { container } = renderWithProviders(<CoursesPage />, { route: "/explore/courses?sport=tri" });
+    await userEvent.click(screen.getByRole("button", { name: "지도에서 북한강 고르기" }));
+    await waitFor(() => expect(container.querySelector(".course-selected-panel")).not.toBeNull());
+
+    await userEvent.click(sportGroup().getByRole("button", { name: courseKo["filter.sport.run"] }));
+    expect(screen.queryByRole("heading", { name: "남한강 자전거길" })).not.toBeInTheDocument();
+    expect(container.querySelector(".course-selected-panel")).not.toBeNull();
+
+    await userEvent.click(sportGroup().getByRole("button", { name: courseKo["filter.all"] }));
+    expect(screen.getByRole("heading", { name: "남한강 자전거길" })).toBeInTheDocument();
+    expect(container.querySelector(".course-selected-panel")).not.toBeNull();
+  });
+
   it("목록이 지도 범위로 좁혀지면 숨긴 수도 범위 안에서만 센다", async () => {
     tagCourses(["bike"], null);
     mockInBounds.mockImplementation((course) => course.id !== "course-a");

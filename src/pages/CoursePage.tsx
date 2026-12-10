@@ -63,7 +63,8 @@ import { useSignInResolve } from "../hooks/useSignInResolve";
 import { revealFocusTarget } from "../services/focusTarget";
 import { Button, Card, Chip, IconButton, Text, buttonClass, Input, Textarea, DropdownSelect } from "../theme/components";
 import { courseTagLabel, primaryCourseTags } from "../features/courses/courseTags";
-import { COURSE_SPORT_CHOICES, courseSportChoice, courseSportsForChoice, courseSportsFromData, type CourseSportChoice } from "../features/courses/courseSports";
+import { CourseSportField } from "../features/courses/CourseSportField";
+import { courseSportChoice, courseSportsForChoice, courseSportsFromData, type CourseSportChoice } from "../features/courses/courseSports";
 import { CourseRidePlanSection } from "../features/courses/CourseRidePlanSection";
 import { canonicalDisplayShowsValue } from "@shared/types/canonicalDisplay";
 import { courseAnalysisNoteKey, useCourseAnalysis } from "../hooks/useCourseAnalysis";
@@ -1368,16 +1369,7 @@ function CoursePageContent() {
               />
               <div className="text-[length:var(--fs-xs)] text-right" style={{ color: "var(--ink-4)" }}>{t("form.charLimit", { current: editDesc.length, max: 200 })}</div>
             </div>
-            <div style={COURSE_INFO_SECTION_STYLE}>
-              <Text as="div" variant="body">{t("edit.sports")}</Text>
-              <div role="group" aria-label={t("edit.sports")} data-testid="course-inline-sports" style={{ ...COURSE_INLINE_WRAP_STYLE, gap: "var(--space-1-5)" }}>
-                {COURSE_SPORT_CHOICES.map((choice) => (
-                  <Chip key={choice} selectable selected={editSport === choice} onClick={() => setEditSport(choice)}>
-                    {t(`edit.sports.${choice}`)}
-                  </Chip>
-                ))}
-              </div>
-            </div>
+            <CourseSportField value={editSport} onChange={setEditSport} />
             <div style={COURSE_INLINE_WRAP_STYLE}>
               <Button
                 onClick={handleSaveEdit}

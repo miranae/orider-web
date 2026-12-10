@@ -462,6 +462,7 @@
   "src/features/courseEngine/waypoints.ts",
   "src/features/courses/CourseList.tsx",
   "src/features/courses/CourseRidePlanSection.tsx",
+  "src/features/courses/CourseSportField.tsx",
   "src/features/courses/CourseStageProfile.tsx",
   "src/features/courses/CoursesMap.tsx",
   "src/features/courses/catalogQueryMode.ts",

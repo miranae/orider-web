@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 vi.mock("firebase/auth", () => ({
@@ -66,9 +66,9 @@ describe("course inline edit sport tag (#2230)", () => {
     await screen.findByText("Climbing course");
     fireEvent.click(screen.getAllByRole("button", { name: courseKo["button.edit"] })[0]!);
 
-    const group = within(await screen.findByTestId("course-inline-sports"));
-    expect(group.getByRole("button", { name: courseKo["edit.sports.bike"] })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(group.getByRole("button", { name: courseKo["edit.sports.run"] }));
+    const group = await screen.findByRole("combobox", { name: courseKo["edit.sports"] });
+    expect(group).toHaveValue("bike");
+    fireEvent.change(group, { target: { value: "run" } });
     fireEvent.click(screen.getByRole("button", { name: courseKo["button.save"] }));
 
     await waitFor(() => expect(calls).toHaveLength(1));
@@ -82,8 +82,8 @@ describe("course inline edit sport tag (#2230)", () => {
     await screen.findByText("Climbing course");
     fireEvent.click(screen.getAllByRole("button", { name: courseKo["button.edit"] })[0]!);
 
-    const group = within(await screen.findByTestId("course-inline-sports"));
-    expect(group.getByRole("button", { name: courseKo["edit.sports.both"] })).toHaveAttribute("aria-pressed", "true");
+    const group = await screen.findByRole("combobox", { name: courseKo["edit.sports"] });
+    expect(group).toHaveValue("both");
     fireEvent.click(screen.getByRole("button", { name: courseKo["button.save"] }));
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toMatchObject({ sports: null });
