@@ -252,6 +252,11 @@ export function CourseList({
                 <div style={COURSE_LIST_INLINE_STYLE}>
                   <Text as="h3" variant="title" className="flex-1" tone="primary" style={{ margin: 0 }}><button type="button" className={buttonClass({ variant: "ghost", className: "course-list-title-button" })} aria-pressed={selectedId === course.id} onClick={event => { event.stopPropagation(); handleCardSelect(course.id); }}>{course.name}</button></Text>
                   {course.curated && <OfficialCourseChip />}
+                  {course.sports?.length === 1 && (
+                    <span data-testid="course-sport-badge" className="font-medium" style={{ ...COURSE_LIST_BADGE_STYLE, background: "var(--bg-3)", color: "var(--ink-2)" }}>
+                      {t(`edit.sports.${course.sports[0]}`)}
+                    </span>
+                  )}
                   {course.surface && (
                     <span className="font-medium" style={{ ...COURSE_LIST_BADGE_STYLE, ...surfaceChipStyle(course.surface) }}>
                       {t(`edit.surface.${course.surface}`)}
