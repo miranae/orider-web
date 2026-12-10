@@ -24,6 +24,7 @@ import { CourseList } from "../features/courses/CourseList";
 import { CoursesMap, isCourseInBounds } from "../features/courses/CoursesMap";
 import { filterAndSortCourses, type SortMode, type SurfaceFilter } from "../features/courses/courseCatalog";
 import { courseFilterScale } from "../features/courses/courseFilterScale";
+import { applyCourseSportFilter, COURSE_SPORT_FILTERS, courseFilterScaleSport, defaultCourseSportFilter, type CourseSportFilter } from "../features/courses/courseSports";
 import type { CourseData, LatLngTuple } from "../features/courses/courseSnapshot";
 import ChallengeFeed from "../components/discover/ChallengeFeed";
 import CourseSegmentSearch from "../components/discover/CourseSegmentSearch";
@@ -60,7 +61,18 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
   const { t } = useTranslation("course");
   const { user, signIn } = useAuth();
   // 코스는 종목 공용이다. 보는 사람의 종목(앱 `sport=`, 웹 프로필)에 맞춰 필터 입력 범위만 바꾼다(#2201).
-  const filterScale = courseFilterScale(useDefaultSport());
+  const viewerSport = useDefaultSport();
+  // 종목 태그(#2230): 조건 칸의 "종목"은 보는 사람의 종목으로 시작한다 — 러너에게 "자전거만", 라이더에게 "러닝만"
+  // 코스가 기본으로 빠진다. 보는 종목이 바뀌면 처음 값으로 돌아간다.
+  const defaultSportFilter = defaultCourseSportFilter(viewerSport);
+  const [sportFilter, setSportFilter] = useState<CourseSportFilter>(defaultSportFilter);
+  const [appliedDefaultSportFilter, setAppliedDefaultSportFilter] = useState(defaultSportFilter);
+  if (appliedDefaultSportFilter !== defaultSportFilter) {
+    setAppliedDefaultSportFilter(defaultSportFilter);
+    setSportFilter(defaultSportFilter);
+  }
+  // 거리·고도 범위는 고른 종목을 따른다(러너가 "자전거"를 고르면 자전거 범위).
+  const filterScale = courseFilterScale(courseFilterScaleSport(sportFilter, viewerSport));
   const services = useFirebaseServices();
   const navigate = useNavigate();
   const location = useLocation();
@@ -153,7 +165,7 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
   const activeCourses = searchQuery ? serverSearchCourses : allCourses;
   const activePolylineCache = searchQuery ? searchPolylineCache : polylineCache;
 
-  const displayCourses = useMemo(() => {
+  const matchedCourses = useMemo(() => {
     return filterAndSortCourses(activeCourses, {
       searchQuery,
       sortMode,
@@ -168,12 +180,18 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
       radiusKm,
     });
   }, [activeCourses, searchQuery, sortMode, surfaceFilter, difficultyFilter, distanceMinKm, distanceMaxKm, elevationMinM, elevationMaxM, regionFilter, myLoc, radiusKm, filterScale]);
+  // 다른 거르기(내 주변 포함)를 다 건 뒤 종목으로 뺀다 — "N개 숨김"이 지금 조건에서 보였을 수가 되게.
+  const { courses: displayCourses, hiddenCount: hiddenOtherSportCount } = useMemo(
+    () => applyCourseSportFilter(matchedCourses, sportFilter),
+    [matchedCourses, sportFilter],
+  );
 
   const regionOptions = useMemo(() => {
     return Array.from(new Set(activeCourses.flatMap((course) => course.regions))).filter(Boolean).sort((a, b) => a.localeCompare(b));
   }, [activeCourses]);
 
   const activeFilterCount = [
+    sportFilter !== defaultSportFilter,
     surfaceFilter !== "", difficultyFilter !== null,
     distanceMinKm > 0 || distanceMaxKm < filterScale.distanceMaxKm,
     elevationMinM > 0 || elevationMaxM < filterScale.elevationMaxM,
@@ -196,6 +214,7 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
     );
   };
   const resetFilters = () => {
+    setSportFilter(defaultSportFilter);
     setSurfaceFilter(""); setDifficultyFilter(null);
     const next = new URLSearchParams(searchParams);
     next.delete("surface"); next.delete("difficulty");
@@ -373,6 +392,14 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
 
         {/* 노면/난이도 다축 필터(#489) + 거리/고도/지역 탐색 필터(#243) — 접기 토글은 모바일에서 정렬 칩 줄에 있다 */}
         <div id="course-catalog-filter-controls" data-collapsed={!mobileFiltersOpen} data-testid="E1-3" className="course-catalog-filters" style={COURSES_FILTER_ROW_STYLE}>
+          <div role="group" aria-label={t("edit.sports")} data-testid="course-sport-filter-group" className="flex shrink-0 items-center" style={COURSES_FILTER_GROUP_STYLE}>
+            <span className="text-[length:var(--fs-xs)]" style={{ color: "var(--ink-3)" }}>{t("edit.sports")}</span>
+            {COURSE_SPORT_FILTERS.map((value) => (
+              <Chip key={value} selectable selected={sportFilter === value} onClick={() => setSportFilter(value)}>
+                {value === "all" ? t("filter.all") : t(`filter.sport.${value}`)}
+              </Chip>
+            ))}
+          </div>
           <div className="flex shrink-0 items-center" style={COURSES_FILTER_GROUP_STYLE}>
             <span className="text-[length:var(--fs-xs)]" style={{ color: "var(--ink-3)" }}>{t("edit.surface")}</span>
             {([
@@ -583,6 +610,11 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
 
           <div data-testid="course-results" data-embedded-scroll-container={embedded || undefined} className={`course-catalog-list flex-1 overflow-y-auto${mapUnavailable ? "" : " lg:flex-[1] lg:max-w-md"}`} style={{ borderTop: "1px solid var(--line-soft)", background: "var(--bg-0)" }}>
             {searchQuery ? <CourseSegmentSearch query={searchQuery} /> : !mineOnly && <details className="course-popular p-3"><summary>{t("recommendations")}</summary><ChallengeFeed part="courses" /></details>}
+            {hiddenOtherSportCount > 0 && (
+              <p data-testid="course-sport-filter" className="course-sport-filter">
+                {t("sportFilter.hidden", { count: hiddenOtherSportCount })}
+              </p>
+            )}
             <CourseList
               courses={listCourses}
               allCourseCount={activeCourses.length}

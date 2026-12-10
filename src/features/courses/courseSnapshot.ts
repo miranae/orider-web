@@ -1,4 +1,5 @@
 import { decodeTrack } from "../../utils/polyline";
+import { courseSportsFromData, type CourseSport } from "./courseSports";
 
 export type LatLngTuple = [number, number];
 
@@ -26,6 +27,8 @@ export interface CourseData {
   likeCount: number;
   createdAt: number;
   surface: string | null;
+  /** 종목 태그(#2230). `null` = 러닝·자전거 둘 다. */
+  sports: CourseSport[] | null;
   difficulty: number | null;
   startLat: number;
   startLon: number;
@@ -82,6 +85,7 @@ export function courseFromSnapshotData(id: string, data: Record<string, unknown>
     likeCount: numberOrZero(data.likeCount),
     createdAt: numberOrZero(data.createdAt),
     surface: typeof data.surface === "string" ? data.surface : null,
+    sports: courseSportsFromData(data.sports),
     difficulty: typeof data.difficulty === "number" ? data.difficulty : null,
     startLat: numberOrZero(data.startLat),
     startLon: numberOrZero(data.startLon),
