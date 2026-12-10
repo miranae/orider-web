@@ -35,9 +35,9 @@ export const COURSE_SPORT_FILTERS: readonly CourseSportFilter[] = ["all", "run",
 
 /**
  * 처음 선택 = 보는 사람의 종목 — 러너는 "러닝", 라이더는 "자전거"로 시작해 다른 종목 전용 코스를 기본으로 숨긴다.
- * 철인3종·수영은 "전체"로 시작한다(기획 §2.4).
+ * 철인3종·수영, 그리고 종목을 모르는 방문자(`null`)는 "전체"로 시작한다(기획 §2.4, P9).
  */
-export function defaultCourseSportFilter(viewer: Discipline): CourseSportFilter {
+export function defaultCourseSportFilter(viewer: Discipline | null): CourseSportFilter {
   return viewer === "run" || viewer === "bike" ? viewer : "all";
 }
 
