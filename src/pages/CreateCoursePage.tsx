@@ -4,7 +4,8 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { COURSE_SPORT_CHOICES, courseSportsForChoice, type CourseSportChoice } from "../features/courses/courseSports";
+import { CourseSportField } from "../features/courses/CourseSportField";
+import { courseSportsForChoice, type CourseSportChoice } from "../features/courses/courseSports";
 import { localeTag } from "../utils/localeDate";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
@@ -926,31 +927,7 @@ export default function CreateCoursePage() {
               />
             </div>
 
-            {/* 종목 — 생성 시 입력(#2230). "둘 다"가 기본이고 저장 값은 칸 없음이다. */}
-            <div>
-              <label className="block text-[length:var(--fs-sm)] font-medium text-[var(--ink-1)] mb-1">{t("edit.sports")}</label>
-              <div role="radiogroup" onKeyDown={handleCourseRadioKey} aria-label={t("edit.sports")} className="flex items-center flex-wrap gap-1.5">
-                {COURSE_SPORT_CHOICES.map((choice) => {
-                  const active = sportChoice === choice;
-                  return (
-                    <button
-                      key={choice}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      tabIndex={active ? 0 : -1}
-                      onClick={() => setSportChoice(choice)}
-                      className={buttonClass({ variant: "ghost", className: "px-2.5 py-1 text-[length:var(--fs-xs)] rounded-[var(--r-sm)] border transition-colors" })}
-                      style={active
-                        ? { background: "color-mix(in oklch, var(--lime) 12%, transparent)", borderColor: "var(--lime)", color: "var(--lime)" }
-                        : { borderColor: "var(--line-soft)", color: "var(--ink-2)" }}
-                    >
-                      {t(`edit.sports.${choice}`)}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <CourseSportField value={sportChoice} onChange={setSportChoice} />
 
             {/* 노면 — 생성 시 입력(#489) */}
             <div>

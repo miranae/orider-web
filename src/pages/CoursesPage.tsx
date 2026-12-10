@@ -244,17 +244,18 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
     }
   }, [displayCourses, selectedId]);
 
-  const [frozenList, setFrozenList] = useState<CourseData[] | null>(null);
+  const [frozenList, setFrozenList] = useState<{ sport: CourseSportFilter; courses: CourseData[] } | null>(null);
 
   useEffect(() => {
     if (selectedId) {
-      if (!frozenList) setFrozenList(visibleOnMap);
+      if (frozenList?.sport !== sportFilter) setFrozenList({ sport: sportFilter, courses: visibleOnMap });
     } else {
       setFrozenList(null);
     }
-  }, [selectedId, visibleOnMap, frozenList]);
+  }, [selectedId, visibleOnMap, frozenList, sportFilter]);
 
-  const listCourses = searchQuery ? displayCourses : (frozenList || visibleOnMap);
+  const mapListCourses = frozenList?.sport === sportFilter ? frozenList.courses : visibleOnMap;
+  const listCourses = searchQuery ? displayCourses : mapListCourses;
 
   const handleSelectCourse = useCallback((id: string) => {
     setSelectedId((prev) => (prev === id ? null : id));
