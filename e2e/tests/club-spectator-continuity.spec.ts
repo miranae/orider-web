@@ -24,3 +24,13 @@ test('find a friend once, return, and switch cameras without losing them', async
   await expect(page.getByRole('button', {name: '친구 따라보기', exact: true})).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('acknowledges the first and changed rider sample drawn on the map', async ({page}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'One real Mapbox canvas is enough to verify the render callback.');
+  await page.route('https://api.mapbox.com/styles/**', route => route.fulfill({json: {version: 8, sources: {}, layers: [{id: 'background', type: 'background', paint: {'background-color': '#e6f0ea'}}]}}));
+  await page.goto('/e2e/fixtures/club-spectator.html?diagnostics=1');
+  const rendered = page.getByTestId('rendered-rider-sample');
+  await expect(rendered).toHaveText('-3000');
+  await page.getByRole('button', {name: 'Move test rider'}).click();
+  await expect(rendered).toHaveText('0');
+});
