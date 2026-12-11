@@ -121,6 +121,14 @@ describe("모임 작성 화면의 일시", () => {
     expect(document.getElementById("meeting-date")).toHaveAttribute("aria-invalid", "true");
   });
 
+  it.each(["", "   "])("집결 장소 없이는 미리보기로 넘어가지 않는다 (%j)", (place) => {
+    renderForm({ ...meeting, date: "2030-10-27", place });
+    fireEvent.click(screen.getByRole("button", { name: "모집글 미리보기" }));
+    expect(screen.queryByRole("button", { name: "모집 시작" })).toBeNull();
+    expect(document.activeElement).toBe(document.getElementById("meeting-place"));
+    expect(document.getElementById("meeting-place")).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("집결 시각을 옮기면 합류 시각도 같은 만큼 옮긴다", () => {
     renderForm({ ...meeting, date: "2030-10-27", joins: [
       { id: "main", place: "반포", time: "08:00" }, { id: "next", place: "잠수교", time: "08:20" },

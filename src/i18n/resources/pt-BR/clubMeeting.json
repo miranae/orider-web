@@ -74,7 +74,6 @@
   "구간 정보를 다시 가져오지 못했어요. 기존 선택은 유지됩니다.": "Não foi possível atualizar este segmento. Sua seleção foi mantida.",
   "구간 진행 방식": "Como pedalar este trecho",
   "구간으로 준비": "Dos segmentos",
-  "기본 집결 장소": "Principal ponto de encontro",
   "기존": "Atual ",
   "기존 세그먼트 상세 보기 (새 탭) ↗": "Ver detalhes do segmento (nova aba) ↗",
   "기존 세그먼트 찾기": "Encontre segmentos existentes",
@@ -665,5 +664,7 @@
   "이전 날짜": "Datas anteriores",
   "다음 날짜": "Próximas datas",
   "자세한 설정": "Mais configurações",
-  "나중에 정해도 돼요": "Pode decidir depois"
+  "나중에 정해도 돼요": "Pode decidir depois",
+  "집결 장소를 입력해주세요.": "Informe o ponto de encontro.",
+  "필수 · 모이는 곳": "Obrigatório · Onde se encontrar"
 }

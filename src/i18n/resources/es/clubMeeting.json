@@ -74,7 +74,6 @@
   "구간 정보를 다시 가져오지 못했어요. 기존 선택은 유지됩니다.": "No se pudo actualizar este segmento. Tu selección se conserva.",
   "구간 진행 방식": "Cómo rodar este tramo",
   "구간으로 준비": "Desde segmentos",
-  "기본 집결 장소": "Punto de encuentro principal",
   "기존": "Actual ",
   "기존 세그먼트 상세 보기 (새 탭) ↗": "Ver detalles del segmento (nueva pestaña) ↗",
   "기존 세그먼트 찾기": "Buscar segmentos existentes",
@@ -665,5 +664,7 @@
   "이전 날짜": "Fechas anteriores",
   "다음 날짜": "Fechas siguientes",
   "자세한 설정": "Más ajustes",
-  "나중에 정해도 돼요": "Puedes decidirlo después"
+  "나중에 정해도 돼요": "Puedes decidirlo después",
+  "집결 장소를 입력해주세요.": "Indica el punto de encuentro.",
+  "필수 · 모이는 곳": "Obligatorio · Punto de encuentro"
 }

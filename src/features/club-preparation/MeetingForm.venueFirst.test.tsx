@@ -78,7 +78,7 @@ describe("실내·실외를 먼저 고르는 모임 작성 (#1779)", () => {
     });
     try {
       fireEvent.click(screen.getByRole("button", { name: "기존 코스 고르기" }));
-      expect(screen.getByRole("textbox", { name: "기본 집결 장소" })).toHaveValue("강변공원 북문");
+      expect(screen.getByRole("textbox", { name: "집결 장소" })).toHaveValue("강변공원 북문");
       expect(screen.getAllByText(/초안을 저장하지 못했어요/).length).toBeGreaterThan(0);
       expect(logClientError).toHaveBeenCalledWith("MeetingForm.writeDraft", expect.any(Error), {
         errorName: "QuotaExceededError",
@@ -226,7 +226,7 @@ describe("실내·실외를 먼저 고르는 모임 작성 (#1779)", () => {
   it("실외 집결 장소는 코스 출발 위치로 채우고 주최자가 수정한 값은 지킨다", () => {
     render(<MeetingForm state={state([])} initial={fresh} draftNamespace="vf.place" onSave={vi.fn()} onClose={vi.fn()} />);
     fireEvent.click(radio(/실외/));
-    const place = () => screen.getByLabelText("기본 집결 장소") as HTMLInputElement;
+    const place = () => screen.getByLabelText("집결 장소") as HTMLInputElement;
     fireEvent.click(screen.getByRole("button", { name: "GPX 고르기" }));
     expect(place().value).toBe("37.50000, 127.00000");
     fireEvent.click(screen.getByRole("button", { name: "기존 코스 고르기" }));
@@ -243,7 +243,7 @@ describe("실내·실외를 먼저 고르는 모임 작성 (#1779)", () => {
     fireEvent.click(radio(/실내/));
     fireEvent.click(screen.getByRole("button", { name: "실내로 바꾸고 코스 비우기" }));
     fireEvent.click(radio(/실외/));
-    expect((screen.getByLabelText("기본 집결 장소") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("집결 장소") as HTMLInputElement).value).toBe("");
   });
 
   it("복구한 초안의 자동 집결 장소도 코스 교체를 따라간다", () => {
@@ -254,7 +254,7 @@ describe("실내·실외를 먼저 고르는 모임 작성 (#1779)", () => {
     unmount();
     render(<MeetingForm {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "기존 코스 고르기" }));
-    expect((screen.getByLabelText("기본 집결 장소") as HTMLInputElement).value).toBe("강변공원 북문");
+    expect((screen.getByLabelText("집결 장소") as HTMLInputElement).value).toBe("강변공원 북문");
   });
 
   it("새 모임 요약은 적은 항목만 싣고 모임 종류·비용을 보이며 날짜 확인은 버튼 바로 위에 둔다", () => {

@@ -46,7 +46,7 @@ const sameCourseSource = (a?: CourseSource, b?: CourseSource) =>
 const courseTitle = (source?: CourseSource) =>
   source && source.kind !== "segments" ? source.name.replace(/\.gpx$/i, "").slice(0, 300) : "";
 /** 저장 검증 오류를 고칠 칸. 오류 문구를 누르면 작성 단계로 돌아가 이 칸에 초점을 둔다. */
-type FixTarget = "course" | "venue" | "date" | "join";
+type FixTarget = "course" | "venue" | "date" | "place" | "join";
 
 export const meetingVenueLabel = (venue: MeetingVenue | undefined): string =>
   venue === "indoor" ? mt("실내") : venue === "outdoor" ? mt("실외") : "";
@@ -134,6 +134,8 @@ export default function MeetingForm({
             form.querySelector<HTMLElement>("input[name='meeting-venue']"))
           : fixRequest.target === "join"
             ? form.querySelector<HTMLElement>("[id^='time-'][data-empty]")
+          : fixRequest.target === "place"
+            ? form.querySelector<HTMLElement>("#meeting-place")
             : form.querySelector<HTMLElement>("#meeting-date");
     if (target) revealFocusTarget(target);
   }, [fixRequest, preview]);
@@ -372,6 +374,12 @@ export default function MeetingForm({
     formRef.current?.querySelectorAll<HTMLElement>("input:invalid, select:invalid, textarea:invalid").forEach((field) => {
       for (let node = field.closest("details"); node; node = node.parentElement?.closest("details") ?? null) node.open = true;
     });
+    // 집결 장소는 필수다. 빈칸만 넣은 값은 브라우저 필수 검사를 통과하므로 먼저 본다.
+    if (draft.venue === "outdoor" && !draft.place.trim()) {
+      failWithFix(mt("집결 장소를 입력해주세요."), "place");
+      goFix("place");
+      return;
+    }
     if (!formRef.current?.reportValidity()) return;
     if (!draft.date || !draft.time || startNotFuture()) {
       if (!draft.date || !draft.time) failWithFix(mt("날짜와 시각을 선택해주세요."), "date");
@@ -642,11 +650,13 @@ export default function MeetingForm({
           />
         </Field>
         {!indoor && (
-          <Field label={mt("기본 집결 장소")} htmlFor="meeting-place">
+          <Field label={mt("집결 장소")} htmlFor="meeting-place" error={fixTarget === "place" ? saveError : undefined}>
             <Input
               id="meeting-place"
               maxLength={300}
               required
+              invalid={fixTarget === "place"}
+              placeholder={mt("필수 · 모이는 곳")}
               value={draft.place}
               onChange={(e) => {
                 autoPlace.current = null;

@@ -16,7 +16,7 @@ test("mobile: keyboard-sized viewport keeps the focused meeting field uncovered"
   await page.goto("/e2e/fixtures/club-meeting-entry.html?lang=ko&role=leader");
   await page.getByRole("link", { name: /주말 라이더/ }).click();
   await page.getByRole("link", { name: "모임 만들기", exact: true }).click();
-  const field = page.getByRole("textbox", { name: "기본 집결 장소", exact: true });
+  const field = page.getByRole("textbox", { name: "집결 장소", exact: true });
   await field.focus();
   // Android resize 방식으로 키보드가 차지한 높이를 제외한다.
   await page.setViewportSize({ width: 390, height: 300 });
@@ -74,7 +74,7 @@ test("ko: 실내·실외를 먼저 고르고 그에 맞는 코스만 고른다 (
 
   await page.getByRole("radio", { name: /실내/ }).check();
   await expect(tabs).toHaveText(["앱 실내 코스"]);
-  await expect(page.getByRole("textbox", { name: "기본 집결 장소", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "집결 장소", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "출발 일시", exact: true })).toBeVisible();
   await page.getByRole("listitem").filter({ hasText: "한강 자전거길" }).getByRole("button", { name: "이 코스 가져오기" }).click();
   await expect(page.locator(".cp-imported-summary")).toContainText("한강 자전거길");
@@ -91,7 +91,7 @@ test("ko: 실내·실외를 먼저 고르고 그에 맞는 코스만 고른다 (
   await page.locator("summary", { hasText: "나중에 정해도 돼요" }).click();
   await expect(tabs).toHaveText(["기존 코스 가져오기", "GPX로 준비하기", "세그먼트로 준비하기"]);
   await expect(page.locator(".cp-imported-summary")).toHaveCount(0);
-  await expect(page.getByRole("textbox", { name: "기본 집결 장소", exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "집결 장소", exact: true })).toBeVisible();
   await shot("04-outdoor");
 
   // 다시 실내로 — 코스가 없으니 묻지 않는다. 코스 없이 미리보기를 누르면 넘어가지 않고 이유를 알린다.
@@ -134,7 +134,7 @@ test("ko: 실외 GPX의 실제 출발 장소를 집결 장소와 미리보기에
     name: "start-point.gpx", mimeType: "application/gpx+xml",
     buffer: Buffer.from(`<gpx><wpt lat="37.5" lon="127.0001"><name>근처 카페</name></wpt><wpt lat="37.5" lon="127"><name>강변공원 북문</name></wpt><trk><name>강변 코스</name><trkseg>${track}</trkseg></trk></gpx>`),
   });
-  await expect(page.getByRole("textbox", { name: "기본 집결 장소" })).toHaveValue("강변공원 북문");
+  await expect(page.getByRole("textbox", { name: "집결 장소" })).toHaveValue("강변공원 북문");
   await pickMeetingDay(page, "10월 25일 (금)");
   await page.getByRole("button", { name: "모집글 미리보기", exact: true }).click();
   await expect(page.locator(".cp-review-summary")).toContainText("강변공원 북문");

@@ -93,7 +93,6 @@
   "구간 정보를 다시 가져오지 못했어요. 기존 선택은 유지됩니다.": "Could not refresh this segment. Your selection is preserved.",
   "구간 진행 방식": "How to ride this section",
   "구간으로 준비": "From segments",
-  "기본 집결 장소": "Main meeting point",
   "기존": "Existing ",
   "기존 세그먼트 상세 보기 (새 탭) ↗": "View segment details (new tab) ↗",
   "기존 세그먼트 찾기": "Find existing segments",
@@ -665,5 +664,7 @@
   "이전 날짜": "Earlier dates",
   "다음 날짜": "Later dates",
   "자세한 설정": "More settings",
-  "나중에 정해도 돼요": "You can decide later"
+  "나중에 정해도 돼요": "You can decide later",
+  "집결 장소를 입력해주세요.": "Enter a meeting place.",
+  "필수 · 모이는 곳": "Required · Where to meet"
 }
