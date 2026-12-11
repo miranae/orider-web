@@ -41,15 +41,14 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
   // 정지 판정은 새 위치 표본(마커 표본 시각·진행·격차 변경)이 온 시각 기준이다. 시청자 수·명단만 바뀐 delta는 세지 않는다.
   const sampleKey = worldViews && world ? JSON.stringify([world.eventId, world.markers.map(m => [m.id, m.capturedAt, m.progressM, m.gapToLeaderM, m.gapToSelectedM])]) : null;
   const diagnostics = world?.spectatorDiagnostics === true ? spectatorVisit.mapRendered : null;
-  const [stalledSamples, setStalledSamples] = useState<{ key: string; connection: typeof diagnostics } | null>(null);
+  const [stalledSamples, setStalledSamples] = useState<string | null>(null);
   useEffect(() => {
     if (sampleKey === null) return;
-    const timer = setTimeout(() => setStalledSamples({ key: sampleKey, connection: diagnostics }), WORLD_FRAME_STALL_MS);
+    const timer = setTimeout(() => setStalledSamples(sampleKey), WORLD_FRAME_STALL_MS);
     return () => clearTimeout(timer);
-  }, [sampleKey, diagnostics]);
+  }, [sampleKey]);
   // 팔로우 대상이 바뀌어도 같은 모임의 위치는 계속 쓴다. 선택 격차만 구독의 선택 기준을 확인한다.
-  const samplesStalled = stalledSamples?.key === sampleKey && stalledSamples.connection === diagnostics;
-  const worldCovers = worldViews && world !== null && !samplesStalled &&
+  const worldCovers = worldViews && world !== null && stalledSamples !== sampleKey &&
     worldFrameCoversRiders(activeState.data, world);
   const worldCoversRef = useRef(worldCovers);
   worldCoversRef.current = worldCovers;
@@ -291,8 +290,8 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
   const locationSource: SpectatorLocationSource = !awaitingWorld ? "normal" : outage ? "outage" : connectTimedOut ? "failed" : "connecting";
   const shown = outage && activeState.data ? {...activeState, receivedAt: outage.receivedAt,
     data: {...activeState.data, serverNowMs: outage.data.serverNowMs, locations: outage.data.locations}} : activeState;
-  // Mapbox가 확인한 표본은 현재 연결의 프레임과 대조한다. 위치 상태가 그대로여도 프레임의 소유 연결은 바뀔 수 있다.
-  const shownWorldFrame = worldCovers && !outage ? world : null;
+  // 위치·진행값의 월드 전환은 새 표본을 기다린다. 화면에 그려진 표본의 진단은 현재 소켓 프레임과 따로 대조한다.
+  const shownWorldFrame = worldViews && !outage ? world : null;
   const participantSamplesConnection = shownWorldFrame ? diagnostics ?? undefined : undefined;
   const onParticipantSamplesRendered = shownWorldFrame && participantSamplesConnection
     ? (samples: RenderedPositionSample[]) => {

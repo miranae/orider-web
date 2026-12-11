@@ -5,6 +5,7 @@ import { httpsCallable } from "firebase/functions";
 import { useSpectatorPreferences } from "./preferences";
 import { useMeetingSpectator, WORLD_CONNECT_GRACE_MS, WORLD_FRAME_STALL_MS } from "./useMeetingSpectator";
 import { spectatorFixture } from "./fixtures";
+import { liveRiders } from "./presentation";
 type SignalSnapshot = { data: () => {info: {status: string}} };
 const control = vi.hoisted(() => ({request: vi.fn(), signals: [] as {path: string; next: (snapshot?: SignalSnapshot) => void; error: (error: unknown) => void; stop: ReturnType<typeof vi.fn>}[], services: {auth: {currentUser: {uid: "member"} as {uid: string} | null}, functions: {}, firestore: {}, ensureAppCheckReady: vi.fn(async () => {})}}));
 import type { useWorldEvent, WorldEventFrame } from "../ride-world/useWorldEvent";
@@ -289,7 +290,8 @@ const openLocationSignals = () => locationSignals().filter(s => s.stop.mock.call
 
 it("정지 판정된 위치와 같은 표본으로 재연결하면 새 프레임의 지도 렌더를 확인한다", async () => {
   world.production = true;
-  const courseFree = {...data(), course: null};
+  const fixture = data();
+  const courseFree = {...fixture, course: null, locations: fixture.locations.map(rider => ({...rider, courseId: null}))};
   control.request.mockImplementation(async () => ({data: courseFree}));
   const first = vi.fn();
   const second = vi.fn();
@@ -305,6 +307,7 @@ it("정지 판정된 위치와 같은 표본으로 재연결하면 새 프레임
   await waitFor(() => expect(result.current.participantSamplesConnection).toBe(first));
   const onFirstRender = result.current.onParticipantSamplesRendered;
   const positions = [{uid: "rider-two", sampledAtMs: initial.markers[1]!.capturedAt}];
+  expect(liveRiders(result.current.data!, Date.now())).toContainEqual(expect.objectContaining(positions[0]));
   onFirstRender?.(positions);
   expect(first).toHaveBeenCalledExactlyOnceWith(initial, positions);
 
@@ -313,13 +316,15 @@ it("정지 판정된 위치와 같은 표본으로 재연결하면 새 프레임
   frame = {...serverFrame(2, positions[0]!.sampledAtMs + 1000), spectatorDiagnostics: true};
   rerender();
   await act(async () => { await vi.advanceTimersByTimeAsync(WORLD_FRAME_STALL_MS); });
-  expect(result.current.onParticipantSamplesRendered).toBeUndefined();
+  expect(openLocationSignals()).toHaveLength(1);
 
   frame = {...frame, revision: 1};
   callback = second;
   rerender();
   const recovered = [{uid: "rider-two", sampledAtMs: frame.markers[1]!.capturedAt}];
   expect(result.current.participantSamplesConnection).toBe(second);
+  expect(openLocationSignals()).toHaveLength(1);
+  expect(liveRiders(result.current.data!, Date.now())).toContainEqual(expect.objectContaining(recovered[0]));
   onFirstRender?.(recovered);
   result.current.onParticipantSamplesRendered?.(recovered);
   expect(first).toHaveBeenCalledTimes(1);
