@@ -203,6 +203,7 @@
 .cp-product .cp-form-actions>.cp-muted { font-size:var(--ft-caption-size); }
 .cp-product .cp-form-panel details.cp-divider { padding:var(--space-4) var(--space-5); border:1px solid var(--line-soft); border-radius:var(--r-md); margin:0; }
 .cp-product .cp-form-panel details.cp-divider>summary { cursor:pointer; font-size:var(--ft-body-medium-size); }
+.cp-product .cp-form-panel details.cp-divider:not([open])>summary { margin-bottom:0; }
 .cp-product .cp-form-panel details.cp-divider[open]>.cp-stack { margin-top:var(--space-4); }
 .cp-product .cp-form-preview .cp-review-summary { padding:var(--space-4); border:1px solid var(--line-soft); border-radius:var(--r-md); }
 @media(max-width:68rem) {
@@ -227,7 +228,9 @@
   .cp-product-host-bar>h2,.cp-product-host-bar>p { grid-column:1; }
   .cp-product-host-bar>.cp-actions { gap:var(--space-2); }
   .cp-meeting-sidebar .cp-roster-grid { grid-template-columns:minmax(0,1fr); }
-  .cp-product>.cp-form-panel { --cp-form-panel-pad:var(--space-4); }
+  /* 휴대폰은 단계 상자 하나만 남긴다 — 바깥 상자까지 겹치면 입력 폭이 줄고 왼쪽 선이 여러 개가 된다. */
+  .cp-product>.cp-form-panel { --cp-form-panel-pad:0px; border:0; background:transparent; }
+  .cp-form-grid.cp-form-grid--pair { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .cp-product .cp-form-step { padding:var(--space-4); }
   .cp-product .cp-form-panel details.cp-divider { padding:var(--space-4); }
   .cp-product .cp-form-actions { padding:var(--space-3); }

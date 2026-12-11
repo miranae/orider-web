@@ -332,12 +332,10 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePre
   ];
   return (
     <section
-      className="cp-course-preparation"
+      className="cp-course-preparation cp-form-step"
       aria-label={mt("코스 먼저 준비")}
     >
-      <div>
-        <span className="cp-eyebrow">{mt("2. 코스를 준비해요")}</span>
-        <h2>{mt("어떤 코스로 달릴까요?")}</h2>
+      <h3>{mt("3. 어떤 코스로 달릴까요?")}</h3>
         <p className="cp-muted">
           {venue === "indoor"
             ? mt("실내 모임은 앱에 들어 있는 실내 코스에서 골라요.")
@@ -345,7 +343,6 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePre
               ? mt("기존 코스를 가져오거나 GPX·세그먼트로 함께 달릴 길을 준비하세요.")
               : mt("실내·실외를 먼저 골라주세요. 고른 쪽에 맞는 코스만 보여드려요.")}
         </p>
-      </div>
       {modes.length > 0 && <div
         className="cp-course-modes"
         role="tablist"

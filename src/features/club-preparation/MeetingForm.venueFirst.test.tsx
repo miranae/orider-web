@@ -91,7 +91,7 @@ describe("실내·실외를 먼저 고르는 모임 작성 (#1779)", () => {
   it("실내·실외 선택이 코스 준비보다 먼저 나온다", () => {
     render(<MeetingForm state={state([])} initial={fresh} draftNamespace="vf.order" onSave={vi.fn()} onClose={vi.fn()} />);
     const headings = screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
-    expect(headings.slice(0, 2)).toEqual(["1. 실내·실외를 골라주세요", "3. 모임을 알려주세요"]);
+    expect(headings.slice(0, 3)).toEqual(["1. 실내·실외를 골라주세요", "2. 언제 모일까요?", "4. 모임을 소개해주세요"]);
     const venue = screen.getByRole("radio", { name: /실내/ });
     const course = document.querySelector(".cp-course-preparation")!;
     expect(venue.compareDocumentPosition(course) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

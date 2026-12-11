@@ -321,7 +321,6 @@
   "2. 첫 기록 남기기 - 오라이더 앱 사용 설명서": "2. Tu primera actividad - Manual de la app Orider",
   "2. 첫 기록 남기기 — 자동 일시정지·자동 랩": "2. Tu primera actividad — Pausa automática · vuelta automática",
   "2. 첫 기록 남기기 →": "2. Tu primera actividad →",
-  "2. 코스를 준비해요": "2. Prepara la ruta",
   "2.1 홈 — 활동 피드와 최근 7일": "2.1 Inicio — Feed de actividades y últimos 7 días",
   "2.2 원하는 활동 찾기": "2.2 Buscar una actividad",
   "2.3 운동일지 — 월 캘린더": "2.3 Diario de entrenamiento — Calendario mensual",
@@ -333,7 +332,6 @@
   "20분 최고 출력": "Mejor potencia de 20 minutos",
   "2장": "Capítulo 2",
   "2초간 길게 눌러야 보내집니다. 그룹 전원에게 “도움이 필요합니다”가 뜹니다. 실수로 보냈다면": "Hay que mantenerlo pulsado 2 segundos para enviarlo. A todo el grupo le aparece «Necesito ayuda». Si lo enviaste por error, pulsa ",
-  "3. 모임을 알려주세요": "3. Presenta la quedada",
   "3. 센서 연결": "3. Conectar sensores",
   "3. 센서 연결 - 오라이더 앱 사용 설명서": "3. Conectar sensores - Manual de la app Orider",
   "3. 센서 연결 →": "3. Conectar sensores →",
@@ -4169,5 +4167,10 @@
   "🌐 전체공개 ▾": "🌐 Público ▾",
   "🤖 AI 라이딩 분석": "🤖 Análisis IA de la salida",
   "🤖 AI 러닝 코칭": "🤖 Coaching IA de carrera",
-  "🩺 코치 처방": "🩺 Prescripción del entrenador"
+  "🩺 코치 처방": "🩺 Prescripción del entrenador",
+  "2. 언제 모일까요?": "2. ¿Cuándo quedamos?",
+  "3. 어떤 코스로 달릴까요?": "3. ¿Por dónde rodamos?",
+  "4. 모임을 소개해주세요": "4. Presenta la salida",
+  "집결 일시": "Fecha y hora de encuentro",
+  "을 넣습니다.": ": rellénalos."
 }

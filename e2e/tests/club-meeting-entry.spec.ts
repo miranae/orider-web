@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 
-// 날짜 띠는 오늘부터 2주라 시각을 고정한다.
+// 달력은 이번 주부터 2주를 보여주므로 시각을 고정한다.
 test.beforeEach(async ({ page }) => { await page.clock.setFixedTime("2030-10-20T09:00:00+09:00"); });
 
 async function pickMeetingDay(page: Page, day: string) {

@@ -1,17 +1,18 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { CalendarDays, Clock3 } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Clock3, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import DateField from "../../components/redesign/DateField";
 import { useTrainingDialog } from "../../components/training/useTrainingDialog";
-import { Button } from "../../theme/components/Button";
+import { Button, IconButton } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import { mt } from "./meetingText";
 import {
   addMeetingDays,
   isMeetingStartNotFuture,
   meetingDayLabel,
-  meetingDaysFromToday,
+  meetingWeekStart,
+  meetingWeeks,
+  meetingWeeksLabel,
   meetingTimeLabel,
   meetingToday,
   minuteChoices,
@@ -24,7 +25,7 @@ const firstOpenDate = (time: string) => {
   return isMeetingStartNotFuture(today, time) ? addMeetingDays(today, 1) : today;
 };
 const pad = (value: number) => String(value).padStart(2, "0");
-const STRIP_DAYS = 14;
+const PAGE_DAYS = 14;
 
 /** 세로 휠 한 열. 밀기·마우스 휠은 브라우저 스크롤 스냅에 맡기고, 누르기·방향키는 해당 줄로 바로 옮긴다. */
 function WheelColumn({ label, options, index, onIndex, initialFocus = false }: {
@@ -128,49 +129,55 @@ function PickerSheet({ title, value, onConfirm, onClose }: {
   const withDate = value.date !== undefined;
   const [date, setDate] = useState(() => value.date || firstOpenDate(value.time || "08:00"));
   const [time, setTime] = useState(value.time || "08:00");
+  const [page, setPage] = useState(() => {
+    // 이번 주부터 2주씩 끊는다 — 고른 날이 든 묶음을 먼저 연다.
+    const first = meetingWeekStart(meetingToday());
+    const ahead = Math.max(0, Math.floor((Date.parse(date) - Date.parse(first)) / 86_400_000 / PAGE_DAYS));
+    return addMeetingDays(first, ahead * PAGE_DAYS);
+  });
   const ref = useTrainingDialog<HTMLDivElement>(onClose, false);
-  const daysRef = useRef<HTMLDivElement>(null);
-  // 고른 날이 날짜 띠 밖에 있으면 보이게 옮긴다.
-  useEffect(() => {
-    const strip = daysRef.current;
-    const day = strip?.querySelector<HTMLElement>("[aria-pressed='true']");
-    if (!strip || !day) return;
-    const offset = day.getBoundingClientRect().left - strip.getBoundingClientRect().left;
-    if (offset < 0 || offset + day.offsetWidth > strip.clientWidth)
-      strip.scrollLeft += offset - (strip.clientWidth - day.offsetWidth) / 2;
-  }, [date]);
-  // 달력을 닫으려고 바깥을 누른 것이면 창까지 닫지 않는다.
-  const calendarWasOpen = useRef(false);
   const unchanged = date === value.date && time === value.time;
   const past = withDate && !unchanged && isMeetingStartNotFuture(date, time);
   const locale = i18n.language || "ko";
   const timeText = meetingTimeLabel(time, t("time.am"), t("time.pm"), locale);
   return createPortal(
     <div className="cp-picker"
-      onPointerDown={() => { calendarWasOpen.current = !!ref.current?.querySelector("[aria-expanded='true']"); }}
-      onClick={(event) => { if (event.target === event.currentTarget && !calendarWasOpen.current) onClose(); }}>
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="cp-picker__sheet">
         <div className="cp-picker__heading">
-          <h2 id={titleId}>{title}</h2>
-          <Button type="button" size="sm" variant="ghost" onClick={onClose}>{mt("닫기")}</Button>
+          <div>
+            <h2 id={titleId}>{title}</h2>
+            <p className="cp-picker__summary" aria-live="polite">
+              {withDate ? `${meetingDayLabel(date, locale)} ${timeText}` : timeText}
+            </p>
+          </div>
+          <IconButton type="button" size="sm" variant="ghost" aria-label={mt("닫기")} icon={<X size={ICON_SIZE.md} />} onClick={onClose} />
         </div>
-        <p className="cp-picker__summary" aria-live="polite">
-          <strong>{withDate ? `${meetingDayLabel(date, locale)} ${timeText}` : timeText}</strong>
-        </p>
         {withDate && (
-          <>
-            <div ref={daysRef} className="cp-picker__days" role="group" aria-label={mt("날짜")}>
-              {meetingDaysFromToday(STRIP_DAYS).map((day) => (
+          <div className="cp-picker__calendar" role="group" aria-label={mt("날짜")}>
+            <div className="cp-picker__month">
+              <strong aria-live="polite">{meetingWeeksLabel(page, PAGE_DAYS, locale)}</strong>
+              <span>
+                <IconButton type="button" size="sm" variant="ghost" aria-label={mt("이전 날짜")} disabled={page <= meetingToday()}
+                  icon={<ChevronLeft size={ICON_SIZE.md} />} onClick={() => setPage(addMeetingDays(page, -PAGE_DAYS))} />
+                <IconButton type="button" size="sm" variant="ghost" aria-label={mt("다음 날짜")}
+                  icon={<ChevronRight size={ICON_SIZE.md} />} onClick={() => setPage(addMeetingDays(page, PAGE_DAYS))} />
+              </span>
+            </div>
+            <div className="cp-picker__days">
+              {meetingWeeks(page, 7).map((day) => (
+                <span key={`weekday-${day}`} aria-hidden="true">
+                  {new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`))}
+                </span>
+              ))}
+              {meetingWeeks(page, PAGE_DAYS).map((day) => (
                 <button key={day} type="button" className="cp-picker__day" aria-pressed={day === date}
-                  aria-label={meetingDayLabel(day, locale)} onClick={() => setDate(day)}>
-                  <span>{new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`))}</span>
-                  <strong>{Number(day.slice(8))}</strong>
+                  aria-label={meetingDayLabel(day, locale)} disabled={day < meetingToday()} onClick={() => setDate(day)}>
+                  {Number(day.slice(8))}
                 </button>
               ))}
             </div>
-            <DateField portal presets={false} icon={<CalendarDays size={ICON_SIZE.md} aria-hidden="true" />}
-              min={meetingToday()} value={date} onChange={setDate} />
-          </>
+          </div>
         )}
         <TimeWheel time={time} onUpdate={(update) => setTime((current) => {
           const [hour, minute] = update(Number(current.slice(0, 2)), Number(current.slice(3)));

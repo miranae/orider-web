@@ -40,16 +40,14 @@ describe("모임 일시 휠", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("달력을 닫으려고 바깥을 눌러도 창은 남고, 달력이 없을 때만 닫힌다", () => {
-    open("2030-10-27", "08:00");
-    const sheet = screen.getByRole("dialog");
-    const backdrop = sheet.parentElement!;
-    const tap = () => { fireEvent.pointerDown(backdrop); fireEvent.mouseDown(backdrop); fireEvent.click(backdrop); };
-    fireEvent.click(within(sheet).getByRole("button", { name: /2030년/ }));
-    tap();
-    expect(sheet).toBeInTheDocument();
-    tap();
-    expect(sheet).not.toBeInTheDocument();
+  it("먼 날짜는 달력을 넘겨 고르고 지난 날은 고를 수 없다", () => {
+    const onChange = open("2030-10-25", "20:00");
+    expect(screen.getByRole("button", { name: /10월 24일/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "이전 날짜" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "다음 날짜" }));
+    fireEvent.click(screen.getByRole("button", { name: /11월 9일/ }));
+    fireEvent.click(confirm());
+    expect(onChange).toHaveBeenCalledWith({ date: "2030-11-09", time: "20:00" });
   });
 
   it("닫거나 Esc 로 나가면 값을 바꾸지 않고 칸으로 초점을 돌려준다", () => {

@@ -633,6 +633,48 @@ export default function MeetingForm({
           </section>
         )}
         </section>
+        <section className="cp-form-step">
+        <h3>{mt("2. 언제 모일까요?")}</h3>
+        <Field label={startLabel} htmlFor="meeting-date">
+          <MeetingDateTimePicker
+            id="meeting-date"
+            label={startLabel}
+            date={draft.date}
+            time={draft.time}
+            error={fixTarget === "date" ? saveError : undefined}
+            onChange={({ date = draft.date, time }) => {
+              setDateConfirmed(false);
+              patch({
+                date,
+                time,
+                joins: draft.joins.map((join, index) => ({
+                  ...join,
+                  time: index ? shiftMeetingTime(join.time, draft.time, time) : time,
+                })),
+              });
+            }}
+          />
+        </Field>
+        {!indoor && (
+          <Field label={mt("기본 집결 장소")} htmlFor="meeting-place">
+            <Input
+              id="meeting-place"
+              maxLength={300}
+              required
+              value={draft.place}
+              onChange={(e) => {
+                autoPlace.current = null;
+                patch({
+                  place: e.target.value,
+                  joins: draft.joins.map((join, index) =>
+                    index ? join : { ...join, place: e.target.value },
+                  ),
+                });
+              }}
+            />
+          </Field>
+        )}
+        </section>
         <CoursePreparation
           meeting={completeDraft()}
           onChange={(next) => {
@@ -656,7 +698,7 @@ export default function MeetingForm({
           onBusyChange={setReading}
         />
         <section className="cp-form-step">
-        <h3>{mt("3. 모임을 알려주세요")}</h3>
+        <h3>{mt("4. 모임을 소개해주세요")}</h3>
         <Field label={mt("모임 이름")} htmlFor="meeting-title">
           <Input
             id="meeting-title"
@@ -666,7 +708,7 @@ export default function MeetingForm({
             onChange={(e) => patch({ title: e.target.value })}
           />
         </Field>
-        <div className="cp-form-grid">
+        <div className="cp-form-grid cp-form-grid--pair">
           <Field label={mt("모임 종류")} htmlFor="meeting-kind">
             <Select
               id="meeting-kind"
@@ -707,45 +749,6 @@ export default function MeetingForm({
             />
           </Field>
         </div>
-        <Field label={startLabel} htmlFor="meeting-date">
-          <MeetingDateTimePicker
-            id="meeting-date"
-            label={startLabel}
-            date={draft.date}
-            time={draft.time}
-            error={fixTarget === "date" ? saveError : undefined}
-            onChange={({ date = draft.date, time }) => {
-              setDateConfirmed(false);
-              patch({
-                date,
-                time,
-                joins: draft.joins.map((join, index) => ({
-                  ...join,
-                  time: index ? shiftMeetingTime(join.time, draft.time, time) : time,
-                })),
-              });
-            }}
-          />
-        </Field>
-        {!indoor && (
-          <Field label={mt("기본 집결 장소")} htmlFor="meeting-place">
-            <Input
-              id="meeting-place"
-              maxLength={300}
-              required
-              value={draft.place}
-              onChange={(e) => {
-                autoPlace.current = null;
-                patch({
-                  place: e.target.value,
-                  joins: draft.joins.map((join, index) =>
-                    index ? join : { ...join, place: e.target.value },
-                  ),
-                });
-              }}
-            />
-          </Field>
-        )}
         <Field label={mt("속도·운영 강도")} htmlFor="meeting-pace">
           <Input
             id="meeting-pace"

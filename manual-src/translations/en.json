@@ -321,7 +321,6 @@
   "2. 첫 기록 남기기 - 오라이더 앱 사용 설명서": "2. Your First Recording - Orider App Manual",
   "2. 첫 기록 남기기 — 자동 일시정지·자동 랩": "2. Your First Recording — Auto-Pause and Auto Lap",
   "2. 첫 기록 남기기 →": "2. Your First Recording →",
-  "2. 코스를 준비해요": "2. Prepare the route",
   "2.1 홈 — 활동 피드와 최근 7일": "2.1 Home — activity feed and last 7 days",
   "2.2 원하는 활동 찾기": "2.2 Finding the activity you want",
   "2.3 운동일지 — 월 캘린더": "2.3 Training log — monthly calendar",
@@ -333,7 +332,6 @@
   "20분 최고 출력": "Best 20-minute power",
   "2장": "Chapter 2",
   "2초간 길게 눌러야 보내집니다. 그룹 전원에게 “도움이 필요합니다”가 뜹니다. 실수로 보냈다면": "Press and hold for 2 seconds to send. “Help needed” appears for everyone in the group. If you sent it by mistake, tap",
-  "3. 모임을 알려주세요": "3. Tell people about the meetup",
   "3. 센서 연결": "3. Connecting Sensors",
   "3. 센서 연결 - 오라이더 앱 사용 설명서": "3. Connecting Sensors - Orider App Manual",
   "3. 센서 연결 →": "3. Connecting Sensors →",
@@ -4169,5 +4167,10 @@
   "🌐 전체공개 ▾": "🌐 Public ▾",
   "🤖 AI 라이딩 분석": "🤖 AI Ride Analysis",
   "🤖 AI 러닝 코칭": "🤖 AI Running Coaching",
-  "🩺 코치 처방": "🩺 Coach's prescription"
+  "🩺 코치 처방": "🩺 Coach's prescription",
+  "2. 언제 모일까요?": "2. When are we meeting?",
+  "3. 어떤 코스로 달릴까요?": "3. Where shall we ride?",
+  "4. 모임을 소개해주세요": "4. Introduce the meeting",
+  "집결 일시": "Meeting date and time",
+  "을 넣습니다.": ": enter these."
 }

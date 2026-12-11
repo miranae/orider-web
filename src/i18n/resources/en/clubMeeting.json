@@ -155,7 +155,6 @@
   "아래로": "Down",
   "아직 연결한 구간이 없어요.": "No segments selected yet.",
   "안내 없음": "No information",
-  "어떤 코스로 달릴까요?": "Where shall we ride?",
   "어떤 풍경과 라이딩을 함께할지 소개해주세요.": "Introduce the scenery and the ride you have planned.",
   "에 개최하는 모임이 맞습니다.": "is the correct date and time for this meeting.",
   "예: 28–33km/h · 로테 없음": "For example: 28–33 km/h · No rotation",
@@ -311,8 +310,6 @@
   "동부 5고개": "Eastern five passes",
   "양수역 출발 벗·서후·명달리·다락재·유명산 순환": "Loop from Yangsu Station over five passes to Yumyeongsan",
   "1. 실내·실외를 골라주세요": "1. Choose indoor or outdoor",
-  "2. 코스를 준비해요": "2. Prepare the course",
-  "3. 모임을 알려주세요": "3. Tell us about the meeting",
   "실내 모임은 앱에 들어 있는 실내 코스에서 골라요.": "Indoor meetings pick from the indoor courses built into the app.",
   "실내·실외를 먼저 골라주세요. 고른 쪽에 맞는 코스만 보여드려요.": "Choose indoor or outdoor first. Only matching courses are shown.",
   "구간 소개용이에요. 구간 사이를 잇는 전체 경로는 만들지 않아, 참석자가 이어진 코스를 받지 못합니다.": "This introduces segments only. No full route connecting them is created, so riders do not get one continuous course.",
@@ -666,5 +663,10 @@
   "정하기": "Set",
   "이미 지난 시각이에요.": "This time has already passed.",
   "집결 시각보다 일러요.": "Earlier than the meeting time.",
-  "합류 시각을 선택해주세요.": "Choose a join time."
+  "합류 시각을 선택해주세요.": "Choose a join time.",
+  "2. 언제 모일까요?": "2. When are we meeting?",
+  "3. 어떤 코스로 달릴까요?": "3. Where shall we ride?",
+  "4. 모임을 소개해주세요": "4. Introduce the meeting",
+  "이전 날짜": "Earlier dates",
+  "다음 날짜": "Later dates"
 }
