@@ -90,8 +90,6 @@ describe("실내·실외를 먼저 고르는 모임 작성 (#1779)", () => {
 
   it("실내·실외 선택이 코스 준비보다 먼저 나온다", () => {
     render(<MeetingForm state={state([])} initial={fresh} draftNamespace="vf.order" onSave={vi.fn()} onClose={vi.fn()} />);
-    const headings = screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
-    expect(headings.slice(0, 3)).toEqual(["1. 실내·실외를 골라주세요", "2. 언제 모일까요?", "4. 모임을 소개해주세요"]);
     const venue = screen.getByRole("radio", { name: /실내/ });
     const course = document.querySelector(".cp-course-preparation")!;
     expect(venue.compareDocumentPosition(course) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -263,8 +261,6 @@ describe("실내·실외를 먼저 고르는 모임 작성 (#1779)", () => {
     const outdoor: Meeting = { ...fresh, title: "남산 번개", venue: "outdoor", place: "반포 한강공원", fee: 12000,
       joins: [{ id: "main", place: "반포 한강공원", time: "08:00" }] };
     render(<MeetingForm state={state([])} initial={outdoor} draftNamespace="vf.review" onSave={vi.fn()} onClose={vi.fn()} />);
-    // 속도·운영 강도는 접힌 칸이 아니라 기본 칸에 있다.
-    expect(document.getElementById("meeting-pace")!.closest("details")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "모집글 미리보기" }));
     const terms = [...document.querySelectorAll(".cp-review-summary dt")].map((term) => term.textContent);
     expect(terms).toEqual(["모임 이름", "실내 / 실외", "모임 종류", "일시", "집결 장소", "정원", "비용", "합류 지점"]);

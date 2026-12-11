@@ -222,7 +222,6 @@
   "프로필의 거리 위치를 가리키면 지도에서도 확인할 수 있어요.": "Aponte para uma distância no perfil para ver o local no mapa.",
   "함께 달릴 코스 이름": "Nome da rota que vamos pedalar juntos",
   "함께 달릴 코스의 특징과 보급 장소를 준비하고 있어요.": "Os destaques da rota e os pontos de abastecimento estão sendo preparados.",
-  "함께할 다음 라이딩": "Seu próximo pedal em grupo",
   "합류 시각": "Horário de entrada",
   "합류 장소": "Local de entrada",
   "합류 지점": "Pontos de encontro",
@@ -290,7 +289,6 @@
   "탄천·남한산성·팔당호·하남 순환": "Circuito Tancheon, Namhansanseong, lago Paldang e Hanam",
   "동부 5고개": "Cinco serras do leste",
   "양수역 출발 벗·서후·명달리·다락재·유명산 순환": "Circuito da estação Yangsu por cinco serras até Yumyeongsan",
-  "1. 실내·실외를 골라주세요": "1. Escolha indoor ou ao ar livre",
   "실내 모임은 앱에 들어 있는 실내 코스에서 골라요.": "Encontros indoor usam as rotas indoor integradas ao aplicativo.",
   "실내·실외를 먼저 골라주세요. 고른 쪽에 맞는 코스만 보여드려요.": "Escolha primeiro indoor ou ao ar livre. Só as rotas correspondentes serão mostradas.",
   "구간 소개용이에요. 구간 사이를 잇는 전체 경로는 만들지 않아, 참석자가 이어진 코스를 받지 못합니다.": "Isto apenas apresenta segmentos. Nenhum trajeto completo ligando-os é criado, então os participantes não recebem uma rota contínua.",
@@ -664,9 +662,8 @@
   "이미 지난 시각이에요.": "Este horário já passou.",
   "집결 시각보다 일러요.": "Antes do horário de encontro.",
   "합류 시각을 선택해주세요.": "Escolha um horário de entrada.",
-  "2. 언제 모일까요?": "2. Quando vamos nos encontrar?",
-  "3. 어떤 코스로 달릴까요?": "3. Por onde vamos pedalar?",
-  "4. 모임을 소개해주세요": "4. Apresente o encontro",
   "이전 날짜": "Datas anteriores",
-  "다음 날짜": "Próximas datas"
+  "다음 날짜": "Próximas datas",
+  "자세한 설정": "Mais configurações",
+  "나중에 정해도 돼요": "Pode decidir depois"
 }

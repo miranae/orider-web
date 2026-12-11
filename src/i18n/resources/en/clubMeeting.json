@@ -241,7 +241,6 @@
   "프로필의 거리 위치를 가리키면 지도에서도 확인할 수 있어요.": "Point to a distance in the profile to see its location on the map.",
   "함께 달릴 코스 이름": "Name of the course to ride together",
   "함께 달릴 코스의 특징과 보급 장소를 준비하고 있어요.": "Course highlights and supply stops are being prepared.",
-  "함께할 다음 라이딩": "Your next ride together",
   "합류 시각": "Join time",
   "합류 장소": "Join location",
   "합류 지점": "Meeting points",
@@ -309,7 +308,6 @@
   "탄천·남한산성·팔당호·하남 순환": "Tancheon, Namhansanseong, Paldang Lake and Hanam loop",
   "동부 5고개": "Eastern five passes",
   "양수역 출발 벗·서후·명달리·다락재·유명산 순환": "Loop from Yangsu Station over five passes to Yumyeongsan",
-  "1. 실내·실외를 골라주세요": "1. Choose indoor or outdoor",
   "실내 모임은 앱에 들어 있는 실내 코스에서 골라요.": "Indoor meetings pick from the indoor courses built into the app.",
   "실내·실외를 먼저 골라주세요. 고른 쪽에 맞는 코스만 보여드려요.": "Choose indoor or outdoor first. Only matching courses are shown.",
   "구간 소개용이에요. 구간 사이를 잇는 전체 경로는 만들지 않아, 참석자가 이어진 코스를 받지 못합니다.": "This introduces segments only. No full route connecting them is created, so riders do not get one continuous course.",
@@ -664,9 +662,8 @@
   "이미 지난 시각이에요.": "This time has already passed.",
   "집결 시각보다 일러요.": "Earlier than the meeting time.",
   "합류 시각을 선택해주세요.": "Choose a join time.",
-  "2. 언제 모일까요?": "2. When are we meeting?",
-  "3. 어떤 코스로 달릴까요?": "3. Where shall we ride?",
-  "4. 모임을 소개해주세요": "4. Introduce the meeting",
   "이전 날짜": "Earlier dates",
-  "다음 날짜": "Later dates"
+  "다음 날짜": "Later dates",
+  "자세한 설정": "More settings",
+  "나중에 정해도 돼요": "You can decide later"
 }

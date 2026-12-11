@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 
-// 달력은 이번 주부터 2주를 보여주므로 시각을 고정한다.
+// 날짜는 오늘부터 한 주를 보여주므로 시각을 고정한다.
 test.beforeEach(async ({ page }) => { await page.clock.setFixedTime("2030-10-20T09:00:00+09:00"); });
 
 async function pickMeetingDay(page: Page, day: string) {
@@ -54,7 +54,7 @@ for (const lang of ["ko", "en"]) {
     await expect(page.getByTestId("flow-location")).toHaveText(`/${lang}/club/fixture/meetings/new`);
     await expect(page.locator(".cp-form-panel form")).toBeVisible();
     await expect(page.getByRole("link", { name: lang === "ko" ? "모임 만들기" : "Create a meeting", exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: lang === "ko" ? "닫기" : "Close", exact: true }).click();
+    await page.getByRole("button", { name: lang === "ko" ? "닫고 나중에 계속" : "Continue later", exact: true }).click();
     await expect(page.getByTestId("flow-location")).toHaveText(`/${lang}/club/fixture`);
     await expect(create).toBeVisible();
   });
@@ -70,7 +70,6 @@ test("ko: 실내·실외를 먼저 고르고 그에 맞는 코스만 고른다 (
   const tabs = page.getByRole("tab");
   // 고르기 전에는 코스 준비 방법을 열지 않는다.
   await expect(tabs).toHaveCount(0);
-  await expect(page.getByText("실내·실외를 먼저 골라주세요.", { exact: false })).toBeVisible();
   await shot("01-venue-first");
 
   await page.getByRole("radio", { name: /실내/ }).check();
@@ -89,6 +88,7 @@ test("ko: 실내·실외를 먼저 고르고 그에 맞는 코스만 고른다 (
   await expect(confirm).toContainText("한강 자전거길");
   await shot("03-venue-switch-confirm");
   await confirm.getByRole("button", { name: "실외로 바꾸고 코스 비우기" }).click();
+  await page.locator("summary", { hasText: "나중에 정해도 돼요" }).click();
   await expect(tabs).toHaveText(["기존 코스 가져오기", "GPX로 준비하기", "세그먼트로 준비하기"]);
   await expect(page.locator(".cp-imported-summary")).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "기본 집결 장소", exact: true })).toBeVisible();
@@ -127,6 +127,7 @@ test("ko: 실외 GPX의 실제 출발 장소를 집결 장소와 미리보기에
   await page.getByRole("link", { name: /주말 라이더/ }).click();
   await page.getByRole("link", { name: "모임 만들기", exact: true }).click();
   await page.getByRole("radio", { name: /실외/ }).check();
+  await page.locator("summary", { hasText: "나중에 정해도 돼요" }).click();
   await page.getByRole("tab", {name: "GPX로 준비하기"}).click();
   const track = Array.from({ length: 60 }, (_, i) => `<trkpt lat="${37.5 + i * .00018}" lon="127"/>`).join("");
   await page.locator('input[type="file"]').setInputFiles({

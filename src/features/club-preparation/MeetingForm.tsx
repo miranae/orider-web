@@ -98,17 +98,13 @@ export default function MeetingForm({
   const [outdoorChangesConfirmed, setOutdoorChangesConfirmed] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const autoPlace = useRef<string | null>(recovery.autoPlace ?? null);
-  const courseSectionRef = useRef<HTMLDetailsElement>(null);
   const courseReadyRef = useRef<HTMLSelectElement>(null);
   const [courseFocusRequest, setCourseFocusRequest] = useState(
     focusCourseReady ? 1 : 0,
   );
   useEffect(() => {
     if (!courseFocusRequest || preview) return;
-    const section = courseSectionRef.current;
-    if (section) section.open = true;
-    courseReadyRef.current?.scrollIntoView?.({ block: "center" });
-    courseReadyRef.current?.focus({ preventScroll: true });
+    if (courseReadyRef.current) revealFocusTarget(courseReadyRef.current);
   }, [courseFocusRequest, preview]);
   const requestCourseReadyFocus = () => {
     setPreview(false);
@@ -372,6 +368,10 @@ export default function MeetingForm({
   /** 미리보기로 넘어가기 전에 저장을 막을 조건을 모두 본다 — 「모집 시작」을 누른 뒤에야 코스 오류가 나오지 않게(#1779). */
   const openPreview = () => {
     if (reading || saving) return;
+    // 접힌 칸에 빠진 값이 있으면 펼친다 — 접힌 채로는 브라우저가 어느 칸인지 알려주지 못한다.
+    formRef.current?.querySelectorAll<HTMLElement>("input:invalid, select:invalid, textarea:invalid").forEach((field) => {
+      for (let node = field.closest("details"); node; node = node.parentElement?.closest("details") ?? null) node.open = true;
+    });
     if (!formRef.current?.reportValidity()) return;
     if (!draft.date || !draft.time || startNotFuture()) {
       if (!draft.date || !draft.time) failWithFix(mt("날짜와 시각을 선택해주세요."), "date");
@@ -536,15 +536,7 @@ export default function MeetingForm({
     );
   return (
     <section className="cp-form-panel">
-      <div className="cp-section-heading">
-        <div>
-          <span className="cp-eyebrow">{mt("함께할 다음 라이딩")}</span>
-          <h2>{mt("모임 준비하기")}</h2>
-        </div>
-        <Button size="sm" variant="ghost" disabled={saving} onClick={onClose}>
-          {mt("닫기")}
-        </Button>
-      </div>
+      <h2 className="cp-form-title">{mt("모임 준비하기")}</h2>
       {recovery.meeting && (
         <p className="cp-feedback" role="status">
           {mt(
@@ -586,31 +578,28 @@ export default function MeetingForm({
           openPreview();
         }}
       >
-        <section className="cp-form-step">
-        <h3>{mt("1. 실내·실외를 골라주세요")}</h3>
         <fieldset className="cp-venue-choice" aria-describedby="meeting-venue-hint">
-          <legend>{mt("실내 / 실외")}</legend>
+          <legend className="sr-only">{mt("실내 / 실외")}</legend>
+          <div className="cp-venue-options">
+            {MEETING_VENUE_OPTIONS.map((option) => (
+              <label key={option.value} className="cp-venue-option">
+                <input
+                  type="radio"
+                  name="meeting-venue"
+                  value={option.value}
+                  required
+                  checked={draft.venue === option.value}
+                  onChange={() => chooseVenue(option.value)}
+                />
+                <span>{mt(option.label)}</span>
+              </label>
+            ))}
+          </div>
           <p id="meeting-venue-hint" className="cp-muted">
-            {existing && !initial.venue
+            {existing && !initial.venue && !draft.venue
               ? mt("이 모임은 아직 실내·실외가 정해지지 않았어요. 저장하려면 선택해주세요.")
-              : mt("실내 모임만 앱 실내 라이딩의 신청한 모임에 나타납니다.")}
+              : mt(MEETING_VENUE_OPTIONS.find((option) => option.value === draft.venue)?.hint ?? "실내 모임만 앱 실내 라이딩의 신청한 모임에 나타납니다.")}
           </p>
-          {MEETING_VENUE_OPTIONS.map((option) => (
-            <label key={option.value} className="cp-venue-option">
-              <input
-                type="radio"
-                name="meeting-venue"
-                value={option.value}
-                required
-                checked={draft.venue === option.value}
-                onChange={() => chooseVenue(option.value)}
-              />
-              <span>
-                <strong>{mt(option.label)}</strong>
-                <span className="cp-muted">{mt(option.hint)}</span>
-              </span>
-            </label>
-          ))}
         </fieldset>
         {pendingVenue && (
           <section className="cp-import-confirm" role="region" aria-label={mt("실내·실외 변경 확인")}>
@@ -632,9 +621,6 @@ export default function MeetingForm({
             </div>
           </section>
         )}
-        </section>
-        <section className="cp-form-step">
-        <h3>{mt("2. 언제 모일까요?")}</h3>
         <Field label={startLabel} htmlFor="meeting-date">
           <MeetingDateTimePicker
             id="meeting-date"
@@ -674,7 +660,20 @@ export default function MeetingForm({
             />
           </Field>
         )}
-        </section>
+        <Field label={mt("모임 이름")} htmlFor="meeting-title">
+          <Input
+            id="meeting-title"
+            maxLength={300}
+            required
+            value={draft.title}
+            onChange={(e) => patch({ title: e.target.value })}
+          />
+        </Field>
+        {/* 실내는 코스가 있어야 열 수 있어 펼쳐 두고, 실외는 나중에 정해도 되어 접어 둔다. */}
+        <details className="cp-divider" open={indoor}>
+          <summary>
+            {mt("코스")} <span className="cp-muted">{draft.courseSource?.name ?? (indoor ? "" : mt("나중에 정해도 돼요"))}</span>
+          </summary>
         <CoursePreparation
           meeting={completeDraft()}
           onChange={(next) => {
@@ -697,17 +696,10 @@ export default function MeetingForm({
           }}
           onBusyChange={setReading}
         />
-        <section className="cp-form-step">
-        <h3>{mt("4. 모임을 소개해주세요")}</h3>
-        <Field label={mt("모임 이름")} htmlFor="meeting-title">
-          <Input
-            id="meeting-title"
-            maxLength={300}
-            required
-            value={draft.title}
-            onChange={(e) => patch({ title: e.target.value })}
-          />
-        </Field>
+        </details>
+        <details className="cp-divider">
+          <summary>{mt("자세한 설정")}</summary>
+          <div className="cp-stack">
         <div className="cp-form-grid cp-form-grid--pair">
           <Field label={mt("모임 종류")} htmlFor="meeting-kind">
             <Select
@@ -768,8 +760,7 @@ export default function MeetingForm({
             placeholder={mt("어떤 풍경과 라이딩을 함께할지 소개해주세요.")}
           />
         </Field>
-        </section>
-        <details className="cp-divider" ref={courseSectionRef}>
+        <details className="cp-divider">
           <summary>{mt("코스 소개·수동 보정")}</summary>
           <div className="cp-stack">
             <div className="cp-form-grid">
@@ -950,6 +941,8 @@ export default function MeetingForm({
               onChange={(e) => patch({ fee: Number(e.target.value) })}
             />
           </Field>
+        </details>
+          </div>
         </details>
         {actions()}
       </form>

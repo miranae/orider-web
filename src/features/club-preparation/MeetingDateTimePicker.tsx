@@ -10,9 +10,7 @@ import {
   addMeetingDays,
   isMeetingStartNotFuture,
   meetingDayLabel,
-  meetingWeekStart,
-  meetingWeeks,
-  meetingWeeksLabel,
+  meetingDays,
   meetingTimeLabel,
   meetingToday,
   minuteChoices,
@@ -25,7 +23,7 @@ const firstOpenDate = (time: string) => {
   return isMeetingStartNotFuture(today, time) ? addMeetingDays(today, 1) : today;
 };
 const pad = (value: number) => String(value).padStart(2, "0");
-const PAGE_DAYS = 14;
+const PAGE_DAYS = 7;
 
 /** 세로 휠 한 열. 밀기·마우스 휠은 브라우저 스크롤 스냅에 맡기고, 누르기·방향키는 해당 줄로 바로 옮긴다. */
 function WheelColumn({ label, options, index, onIndex, initialFocus = false }: {
@@ -130,10 +128,9 @@ function PickerSheet({ title, value, onConfirm, onClose }: {
   const [date, setDate] = useState(() => value.date || firstOpenDate(value.time || "08:00"));
   const [time, setTime] = useState(value.time || "08:00");
   const [page, setPage] = useState(() => {
-    // 이번 주부터 2주씩 끊는다 — 고른 날이 든 묶음을 먼저 연다.
-    const first = meetingWeekStart(meetingToday());
-    const ahead = Math.max(0, Math.floor((Date.parse(date) - Date.parse(first)) / 86_400_000 / PAGE_DAYS));
-    return addMeetingDays(first, ahead * PAGE_DAYS);
+    // 오늘부터 한 주씩 끊는다 — 고른 날이 든 주를 먼저 연다.
+    const ahead = Math.max(0, Math.floor((Date.parse(date) - Date.parse(meetingToday())) / 86_400_000 / PAGE_DAYS));
+    return addMeetingDays(meetingToday(), ahead * PAGE_DAYS);
   });
   const ref = useTrainingDialog<HTMLDivElement>(onClose, false);
   const unchanged = date === value.date && time === value.time;
@@ -154,29 +151,18 @@ function PickerSheet({ title, value, onConfirm, onClose }: {
           <IconButton type="button" size="sm" variant="ghost" aria-label={mt("닫기")} icon={<X size={ICON_SIZE.md} />} onClick={onClose} />
         </div>
         {withDate && (
-          <div className="cp-picker__calendar" role="group" aria-label={mt("날짜")}>
-            <div className="cp-picker__month">
-              <strong aria-live="polite">{meetingWeeksLabel(page, PAGE_DAYS, locale)}</strong>
-              <span>
-                <IconButton type="button" size="sm" variant="ghost" aria-label={mt("이전 날짜")} disabled={page <= meetingToday()}
-                  icon={<ChevronLeft size={ICON_SIZE.md} />} onClick={() => setPage(addMeetingDays(page, -PAGE_DAYS))} />
-                <IconButton type="button" size="sm" variant="ghost" aria-label={mt("다음 날짜")}
-                  icon={<ChevronRight size={ICON_SIZE.md} />} onClick={() => setPage(addMeetingDays(page, PAGE_DAYS))} />
-              </span>
-            </div>
-            <div className="cp-picker__days">
-              {meetingWeeks(page, 7).map((day) => (
-                <span key={`weekday-${day}`} aria-hidden="true">
-                  {new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`))}
-                </span>
-              ))}
-              {meetingWeeks(page, PAGE_DAYS).map((day) => (
-                <button key={day} type="button" className="cp-picker__day" aria-pressed={day === date}
-                  aria-label={meetingDayLabel(day, locale)} disabled={day < meetingToday()} onClick={() => setDate(day)}>
-                  {Number(day.slice(8))}
-                </button>
-              ))}
-            </div>
+          <div className="cp-picker__days" role="group" aria-label={mt("날짜")}>
+            <IconButton type="button" size="sm" variant="ghost" aria-label={mt("이전 날짜")} disabled={page <= meetingToday()}
+              icon={<ChevronLeft size={ICON_SIZE.md} />} onClick={() => setPage(addMeetingDays(page, -PAGE_DAYS))} />
+            {meetingDays(page, PAGE_DAYS).map((day) => (
+              <button key={day} type="button" className="cp-picker__day" aria-pressed={day === date}
+                aria-label={meetingDayLabel(day, locale)} onClick={() => setDate(day)}>
+                <small>{new Intl.DateTimeFormat(locale, { weekday: "narrow", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`))}</small>
+                {Number(day.slice(8))}
+              </button>
+            ))}
+            <IconButton type="button" size="sm" variant="ghost" aria-label={mt("다음 날짜")}
+              icon={<ChevronRight size={ICON_SIZE.md} />} onClick={() => setPage(addMeetingDays(page, PAGE_DAYS))} />
           </div>
         )}
         <TimeWheel time={time} onUpdate={(update) => setTime((current) => {

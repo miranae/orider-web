@@ -46,21 +46,9 @@ export function addMeetingDays(date: string, days: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 }
 
-/** 그 날이 든 주의 일요일. */
-export function meetingWeekStart(date: string): string {
-  return addMeetingDays(date, -new Date(`${date}T00:00:00Z`).getUTCDay());
-}
-
-export function meetingWeeks(start: string, count: number): string[] {
+/** start 부터 count 일의 날짜(YYYY-MM-DD). */
+export function meetingDays(start: string, count: number): string[] {
   return Array.from({ length: count }, (_, index) => addMeetingDays(start, index));
-}
-
-/** 달력 묶음의 제목. 달이 걸치면 두 달을 함께 적는다. */
-export function meetingWeeksLabel(start: string, count: number, locale = "ko"): string {
-  const format = new Intl.DateTimeFormat(locale, { year: "numeric", month: "long", timeZone: "UTC" });
-  const first = new Date(`${start}T00:00:00Z`);
-  const last = new Date(`${addMeetingDays(start, count - 1)}T00:00:00Z`);
-  return first.getUTCMonth() === last.getUTCMonth() ? format.format(first) : `${format.format(first)} – ${format.format(last)}`;
 }
 
 /** 「12월 19일 (토)」처럼 요일까지 읽는 날짜. */

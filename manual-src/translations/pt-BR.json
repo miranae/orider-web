@@ -256,7 +256,6 @@
   "1. 설치와 첫 실행 →": "1. Instalação e primeiro uso →",
   "1. 시작하기": "1. Primeiros passos",
   "1. 시작하기 - 오라이더 웹 설명서": "1. Primeiros passos - Manual web do Orider",
-  "1. 실내·실외를 골라주세요": "1. Escolha indoor ou outdoor",
   "1.1 앱은 기록하고, 웹은 되짚어 봅니다": "1.1 O app registra, a web revisa",
   "1.2 로그인하기": "1.2 Entrar",
   "1.3 화면 구성 — 메뉴 5개와 오른쪽 위 버튼": "1.3 Estrutura da tela — 5 menus e os botões do canto superior direito",
@@ -4168,9 +4167,7 @@
   "🤖 AI 라이딩 분석": "🤖 Análise de pedalada com IA",
   "🤖 AI 러닝 코칭": "🤖 Coaching de corrida com IA",
   "🩺 코치 처방": "🩺 Prescrição do treinador",
-  "2. 언제 모일까요?": "2. Quando vamos nos encontrar?",
-  "3. 어떤 코스로 달릴까요?": "3. Por onde vamos pedalar?",
-  "4. 모임을 소개해주세요": "4. Apresente o encontro",
   "집결 일시": "Data e horário de encontro",
-  "을 넣습니다.": ": preencha esses campos."
+  "을 넣습니다.": ": preencha esses campos.",
+  "자세한 설정": "Mais configurações"
 }

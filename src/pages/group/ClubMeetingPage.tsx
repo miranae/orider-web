@@ -181,11 +181,8 @@ function ClubMeetingContent({
   };
   return (
     <div className="cp-app cp-product">
-      <GroupSubNav
-        group={group}
-        isCreator={canManageGroup(group, user.uid, role)}
-        compact={mode !== "detail"}
-      />
+      {/* 작성 화면은 입력에만 집중하게 클럽 머리말을 두지 않는다 — 아래 「모임」 링크로 돌아간다. */}
+      {mode === "detail" && <GroupSubNav group={group} isCreator={canManageGroup(group, user.uid, role)} />}
       <div className="cp-product-header">
         <Link to={`/club/${group.id}`} replace={embedded || undefined}
           onClick={event => { if (backTo(`/club/${group.id}`)) event.preventDefault(); }}>

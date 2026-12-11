@@ -40,10 +40,11 @@ describe("모임 일시 휠", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("먼 날짜는 달력을 넘겨 고르고 지난 날은 고를 수 없다", () => {
+  it("먼 날짜는 한 주씩 넘겨 고르고 지난 주로는 못 간다", () => {
     const onChange = open("2030-10-25", "20:00");
-    expect(screen.getByRole("button", { name: /10월 24일/ })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /10월 24일/ })).toBeNull();
     expect(screen.getByRole("button", { name: "이전 날짜" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "다음 날짜" }));
     fireEvent.click(screen.getByRole("button", { name: "다음 날짜" }));
     fireEvent.click(screen.getByRole("button", { name: /11월 9일/ }));
     fireEvent.click(confirm());
