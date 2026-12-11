@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -13,11 +13,10 @@ import {
   meetingDays,
   meetingTimeLabel,
   meetingToday,
-  minuteChoices,
 } from "./meetingSchedule";
 import "./meetingDateTimePicker.css";
 
-/** 휠에서 고르기 좋은 시각이 이미 지났으면 다음 날을 먼저 보여준다. */
+/** 처음 보여 줄 시각이 이미 지났으면 다음 날을 먼저 보여준다. */
 const firstOpenDate = (time: string) => {
   const today = meetingToday();
   return isMeetingStartNotFuture(today, time) ? addMeetingDays(today, 1) : today;
@@ -25,97 +24,65 @@ const firstOpenDate = (time: string) => {
 const pad = (value: number) => String(value).padStart(2, "0");
 const PAGE_DAYS = 7;
 
-/** 세로 휠 한 열. 밀기·마우스 휠은 브라우저 스크롤 스냅에 맡기고, 누르기·방향키는 해당 줄로 바로 옮긴다. */
-function WheelColumn({ label, options, index, onIndex, initialFocus = false }: {
-  label: string;
-  options: string[];
-  index: number;
-  onIndex: (index: number) => void;
-  initialFocus?: boolean;
-}) {
-  const id = useId();
-  const ref = useRef<HTMLDivElement>(null);
-  const rowHeight = () => ref.current?.querySelector<HTMLElement>("[role='option']")?.offsetHeight ?? 0;
-  // 값이 휠 밖(누르기·방향키·열기)에서 바뀌었을 때만 그 줄로 옮긴다. 미는 중에는 이미 그 줄이라 건드리지 않는다.
-  useLayoutEffect(() => {
-    const node = ref.current;
-    const height = rowHeight();
-    if (!node || !height) return;
-    if (Math.round(node.scrollTop / height) !== index) node.scrollTop = index * height;
-  }, [index]);
-  const select = (next: number) => onIndex(Math.max(0, Math.min(options.length - 1, next)));
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const next = { ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: options.length - 1 }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    select(next);
-  };
-  return (
-    <div
-      ref={ref}
-      className="cp-wheel__column"
-      role="listbox"
-      aria-label={label}
-      aria-activedescendant={`${id}-${index}`}
-      tabIndex={0}
-      data-dialog-initial-focus={initialFocus || undefined}
-      onKeyDown={onKeyDown}
-      onScroll={(event) => {
-        const height = rowHeight();
-        if (!height) return;
-        const next = Math.max(0, Math.min(options.length - 1, Math.round(event.currentTarget.scrollTop / height)));
-        if (next !== index) onIndex(next);
-      }}
-    >
-      {options.map((option, position) => (
-        <div
-          key={option}
-          id={`${id}-${position}`}
-          role="option"
-          aria-selected={position === index}
-          className="cp-wheel__option"
-          onClick={() => select(position)}
-        >
-          {option}
-        </div>
+const DIAL_STEPS = Array.from({ length: 12 }, (_, index) => index);
+/** 12시 방향에서 시계 방향으로 turn(0~1) 만큼 돈 자리(시계판 크기에 대한 %). */
+const dialPoint = (turn: number) => ({ x: 50 + 40 * Math.sin(turn * 2 * Math.PI), y: 50 - 40 * Math.cos(turn * 2 * Math.PI) });
+
+/** 시계판. 시를 누르면 바로 분으로 넘어가 두 번에 끝난다. */
+function TimeDial({ time, onChange }: { time: string; onChange: (time: string) => void }) {
+  const { t, i18n } = useTranslation("common");
+  const [mode, setMode] = useState<"hour" | "minute">("hour");
+  const hour = Number(time.slice(0, 2));
+  const minute = Number(time.slice(3));
+  const byHour = mode === "hour";
+  const update = (nextHour: number, nextMinute: number) => onChange(`${pad(nextHour)}:${pad(nextMinute)}`);
+  const periods = (
+    <div key="period" className="cp-dial__group" role="group" aria-label={mt("오전·오후")}>
+      {[t("time.am"), t("time.pm")].map((name, half) => (
+        <button key={name} type="button" className="cp-dial__choice" aria-pressed={(hour < 12 ? 0 : 1) === half}
+          onClick={() => update((hour % 12) + half * 12, minute)}>{name}</button>
       ))}
     </div>
   );
-}
-
-/** 두 열이 잇따라 움직여도 서로 덮어쓰지 않게, 바뀐 부분만 최신 시각에 얹는다. */
-type TimeUpdate = (hour: number, minute: number) => [hour: number, minute: number];
-
-function TimeWheel({ time, onUpdate }: { time: string; onUpdate: (update: TimeUpdate) => void }) {
-  const { t, i18n } = useTranslation("common");
-  const hour = Number(time.slice(0, 2));
-  const minute = Number(time.slice(3));
-  // 5분 단위에 없는 저장된 분(예: 06:37)은 열려 있는 동안 계속 고를 수 있게 둔다.
-  const [minutes] = useState(() => minuteChoices(minute));
-  const half = hour < 12 ? 0 : 1;
-  const period = (
-    <WheelColumn key="period" label={mt("오전·오후")} options={[t("time.am"), t("time.pm")]} index={half}
-      onIndex={(next) => onUpdate((h, m) => [(h % 12) + next * 12, m])} />
+  const fields = (
+    <div key="fields" className="cp-dial__group" role="group" aria-label={t("field.selectTimeAria")}>
+      <button type="button" className="cp-dial__choice" aria-pressed={byHour} data-dialog-initial-focus
+        aria-label={`${t("time.hour")} ${hour % 12 || 12}`} onClick={() => setMode("hour")}>{hour % 12 || 12}</button>
+      <span aria-hidden="true">:</span>
+      {/* 5분 단위가 아닌 저장된 분(예: 06:37)도 시계판에서 새로 고르기 전까지 그대로 둔다. */}
+      <button type="button" className="cp-dial__choice" aria-pressed={!byHour}
+        aria-label={`${t("time.minute")} ${pad(minute)}`} onClick={() => setMode("minute")}>{pad(minute)}</button>
+    </div>
   );
-  // 시는 화면에 적힌 차례(12, 1, 2 … 11)대로 둔다 — 12시가 그 반나절의 처음이다.
-  const columns = [
-    <WheelColumn key="hour" initialFocus label={t("time.hour")} options={["12", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]}
-      index={hour % 12} onIndex={(next) => onUpdate((h, m) => [next + (h < 12 ? 0 : 12), m])} />,
-    <WheelColumn key="minute" label={t("time.minute")} options={minutes.map(pad)}
-      index={Math.max(0, minutes.indexOf(minute))} onIndex={(next) => onUpdate((h) => [h, minutes[next]!])} />,
-  ];
+  const hand = dialPoint(byHour ? (hour % 12) / 12 : minute / 60);
   return (
-    <div className="cp-wheel">
-      {i18n.language?.startsWith("en") || i18n.language?.startsWith("es") || i18n.language?.startsWith("pt")
-        ? [...columns, period]
-        : [period, ...columns]}
+    <div className="cp-dial">
+      <div className="cp-dial__fields">
+        {/^(en|es|pt)/.test(i18n.language ?? "") ? [fields, periods] : [periods, fields]}
+      </div>
+      <div className="cp-dial__face" role="group" aria-label={t(byHour ? "time.hour" : "time.minute")}>
+        <svg viewBox="0 0 100 100" aria-hidden="true"><line x1="50" y1="50" x2={hand.x} y2={hand.y} /><circle cx="50" cy="50" r="1.5" /></svg>
+        {DIAL_STEPS.map((step) => {
+          const { x, y } = dialPoint(step / 12);
+          return (
+            <button key={step} type="button" className="cp-dial__number" style={{ left: `${x}%`, top: `${y}%` }}
+              aria-pressed={byHour ? hour % 12 === step : minute === step * 5}
+              onClick={() => {
+                if (byHour) { update(step + (hour < 12 ? 0 : 12), minute); setMode("minute"); }
+                else update(hour, step * 5);
+              }}>
+              {byHour ? step || 12 : pad(step * 5)}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
 interface PickerValue { date?: string; time: string }
 
-/** 날짜 띠(있을 때) + 시각 휠을 담은 창. 「정하기」를 눌러야 값이 바뀐다. */
+/** 날짜 띠(있을 때) + 시계판을 담은 창. 「정하기」를 눌러야 값이 바뀐다. */
 function PickerSheet({ title, value, onConfirm, onClose }: {
   title: string;
   value: PickerValue;
@@ -165,10 +132,7 @@ function PickerSheet({ title, value, onConfirm, onClose }: {
               icon={<ChevronRight size={ICON_SIZE.md} />} onClick={() => setPage(addMeetingDays(page, PAGE_DAYS))} />
           </div>
         )}
-        <TimeWheel time={time} onUpdate={(update) => setTime((current) => {
-          const [hour, minute] = update(Number(current.slice(0, 2)), Number(current.slice(3)));
-          return `${pad(hour)}:${pad(minute)}`;
-        })} />
+        <TimeDial time={time} onChange={setTime} />
         {past && <p className="cp-picker__error" role="status">{mt("이미 지난 시각이에요.")}</p>}
         <Button type="button" variant="primary" disabled={past}
           onClick={() => { onConfirm(withDate ? { date, time } : { time }); onClose(); }}>

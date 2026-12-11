@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MeetingDateTimePicker from "./MeetingDateTimePicker";
 import MeetingForm from "./MeetingForm";
 import { newClubMeeting } from "./meetingCopy";
-import { addMeetingDays, meetingTimeLabel, meetingToday, minuteChoices, shiftMeetingTime } from "./meetingSchedule";
+import { addMeetingDays, meetingTimeLabel, meetingToday, shiftMeetingTime } from "./meetingSchedule";
 import type { Meeting, State } from "./domain";
 
 vi.mock("./CoursePreparation", () => ({ default: () => null }));
@@ -18,7 +18,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 const pick = (column: string, option: string) =>
-  fireEvent.click(within(screen.getByRole("listbox", { name: column })).getByRole("option", { name: option }));
+  fireEvent.click(within(screen.getByRole("group", { name: column })).getByRole("button", { name: option }));
 const confirm = () => screen.getByRole("button", { name: "정하기" });
 const open = (date: string | undefined, time: string) => {
   const onChange = vi.fn();
@@ -27,7 +27,7 @@ const open = (date: string | undefined, time: string) => {
   return onChange;
 };
 
-describe("모임 일시 휠", () => {
+describe("모임 일시 시계판", () => {
   it("날짜와 시각을 골라 「정하기」를 눌러야 값이 바뀐다", () => {
     const onChange = open("2030-10-27", "08:00");
     fireEvent.click(screen.getByRole("button", { name: /10월 26일/, pressed: false }));
@@ -64,9 +64,18 @@ describe("모임 일시 휠", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it("방향키로도 고르고 12시는 정오·자정으로 읽는다", () => {
+  it("시를 고르면 분으로 넘어가고, 시 칸을 누르면 되돌아온다", () => {
+    open(undefined, "08:00");
+    pick("시", "9");
+    expect(screen.queryByRole("group", { name: "시" })).toBeNull();
+    pick("분", "30");
+    fireEvent.click(screen.getByRole("button", { name: "시 9" }));
+    expect(within(screen.getByRole("group", { name: "시" })).getByRole("button", { name: "9" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("12시는 정오·자정으로 읽고 오후는 시를 바꿔도 지킨다", () => {
     const onChange = open(undefined, "13:00");
-    fireEvent.keyDown(screen.getByRole("listbox", { name: "시" }), { key: "ArrowUp" });
+    pick("시", "12");
     fireEvent.click(confirm());
     expect(onChange).toHaveBeenLastCalledWith({ time: "12:00" });
     cleanup();
@@ -163,9 +172,7 @@ describe("일시 계산", () => {
     expect(shiftMeetingTime("09:00", "", "08:00")).toBe("09:00");
     expect(shiftMeetingTime("", "08:00", "10:00")).toBe("");
   });
-  it("분 목록과 표기", () => {
-    expect(minuteChoices(30)).toHaveLength(12);
-    expect(minuteChoices(37)).toContain(37);
+  it("시각 표기", () => {
     expect(meetingTimeLabel("00:05", "오전", "오후")).toBe("오전 12:05");
     expect(meetingTimeLabel("13:05", "AM", "PM", "en")).toBe("1:05 PM");
   });

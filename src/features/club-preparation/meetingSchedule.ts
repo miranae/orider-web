@@ -69,12 +69,6 @@ export function meetingTimeLabel(time: string, am: string, pm: string, locale = 
   return /^(en|es|pt)/.test(locale) ? `${clock} ${period}` : `${period} ${clock}`;
 }
 
-/** 5분 단위 분 목록. 이미 저장된 다른 분은 사라지지 않게 함께 싣는다. */
-export function minuteChoices(current: number): number[] {
-  const list = Array.from({ length: 12 }, (_, index) => index * 5);
-  return list.includes(current) ? list : [...list, current].sort((a, b) => a - b);
-}
-
 /**
  * 집결 시각을 옮긴 만큼 합류 시각도 옮긴다. 간격을 잃지 않도록, 같은 날을 벗어나거나
  * 원래 집결보다 이른(이미 확인이 필요한) 합류 시각은 그대로 둔다.
