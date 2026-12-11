@@ -25,6 +25,7 @@ import { BUILTIN_COURSES, loadBuiltinCoursePlan, type BuiltinCourse } from "./bu
 import MeetingSegmentPicker from "./MeetingSegments";
 import type { MeetingSegment } from "./segmentCatalog";
 import "./coursePreparation.css";
+import type { MeetingChoices } from "./meetingChoices";
 import {
   checkpointDistanceValue,
   checkpointTypeLabel,
@@ -55,15 +56,18 @@ interface CoursePreparationProps {
   meeting: Meeting;
   onChange: (meeting: Meeting) => void;
   onBusyChange: (busy: boolean) => void;
+  /** 코스를 아직 고르지 않았을 때 먼저 열 준비 방법. */
+  initialMode?: MeetingChoices["courseMode"];
+  onModeChoose?: (mode: NonNullable<MeetingChoices["courseMode"]>) => void;
 }
 export default function CoursePreparation(props: CoursePreparationProps) {
   return <FirebaseSessionBoundary><CoursePreparationContent {...props} /></FirebaseSessionBoundary>;
 }
 
-function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePreparationProps) {
+function CoursePreparationContent({ meeting, onChange, onBusyChange, initialMode, onModeChoose }: CoursePreparationProps) {
   const firebaseServices = useFirebaseServices();
   const [mode, setMode] = useState<Mode>(
-    meeting.courseSource?.kind ?? "saved-course",
+    meeting.courseSource?.kind ?? initialMode ?? "saved-course",
   );
   // 실내·실외를 고르기 전에는 코스 준비 방법을 열지 않는다. 고른 쪽에 없는 방법이 선택돼 있으면 첫 방법으로 본다.
   const modes: readonly Mode[] = meeting.venue ? MODES_BY_VENUE[meeting.venue] : [];
@@ -368,6 +372,7 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePre
                 // 불러오기에 실패한 채 같은 탭을 다시 누르면 다시 불러온다.
                 if (courses === null) void load();
               }
+              if (value !== "builtin") onModeChoose?.(value);
               setMode(value);
               setError("");
             }}
@@ -438,8 +443,8 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePre
                   <Button size="sm" onClick={search.hasMore ? search.loadMore : search.retry}>{mt("코스 다시 불러오기")}</Button>
                 </div>
               ) : (searchText ? search.hasMore : hasMoreCourses) && (
-                <Stack direction="row" wrap>
-                  <Button size="sm" variant="outline" loading={searchText ? search.loadingMore : loading} onClick={searchText ? search.loadMore : () => void load(true)}>
+                <Stack direction="row" justify="end">
+                  <Button className="cp-course-more" variant="outline" loading={searchText ? search.loadingMore : loading} onClick={searchText ? search.loadMore : () => void load(true)}>
                     {mt("더보기")}
                   </Button>
                 </Stack>

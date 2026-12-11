@@ -140,6 +140,9 @@
 .cp-product .cp-form-panel .cp-form-title { margin:0 0 var(--space-4); font-size:var(--fs-xl); }
 /* 접어 둔 설정 안의 설정은 상자를 또 두르지 않고 줄로만 나눈다. */
 .cp-product .cp-form-panel details.cp-divider details.cp-divider { padding:var(--space-3) 0 0; border:0; border-top:1px solid var(--line-soft); border-radius:0; }
+/* 「닫고 나중에 계속」과 같은 크기로, 아래 막대와 같은 오른쪽 줄에 둔다. */
+.cp-course-more { min-width:9.25rem; }
+@media(max-width:36rem) { .cp-course-more { width:calc(50% - var(--space-2) / 2); } }
 .cp-course-section { display:grid; gap:var(--space-2); }
 .cp-course-section>h3 { margin:0; }
 .cp-product .cp-form-panel .cp-course-section>.cp-course-preparation { padding:0; border:0; background:transparent; }

@@ -271,6 +271,29 @@ describe("실내·실외를 먼저 고르는 모임 작성 (#1779)", () => {
     expect(check.nextElementSibling).toBe(screen.getByRole("button", { name: "모집 시작" }).parentElement);
   });
 
+  it("새 모임은 마지막으로 누른 실내·실외와 모임 종류로 열고, 다른 회원이나 저장된 모임에는 쓰지 않는다", () => {
+    const form = (uid: string, group: string, initial = newClubMeeting(), meetings: Meeting[] = []) => {
+      const kinds = [{ id: "flash", name: "번개", active: true }, { id: "tour", name: "투어", active: true }];
+      render(<MeetingForm state={{ ...state(meetings), kinds }} initial={initial} draftNamespace={`${uid}.${group}`} choicesUid={uid} onSave={vi.fn()} onClose={vi.fn()} />);
+    };
+    form("a", "one");
+    fireEvent.click(radio(/실내/));
+    fireEvent.change(document.getElementById("meeting-kind")!, { target: { value: "tour" } });
+    cleanup();
+    form("a", "two");
+    expect(radio(/실내/).checked).toBe(true);
+    expect(document.getElementById("meeting-kind")).toHaveValue("tour");
+    fireEvent.click(document.getElementById("meeting-date")!);
+    expect(screen.getByRole("dialog")).toHaveTextContent("오후 8:00");
+    cleanup();
+    form("b", "two");
+    expect(radio(/실내/).checked).toBe(false);
+    cleanup();
+    const legacy: Meeting = { ...fresh, id: "m9", venue: undefined };
+    form("a", "three", legacy, [legacy]);
+    expect(radio(/실내/).checked).toBe(false);
+  });
+
   it("수정 요약은 비용만 바꿔도 그 변경을 보인다", () => {
     const saved: Meeting = { ...fresh, id: "m2", title: "남산 번개", venue: "outdoor", place: "반포", joins: [{ id: "main", place: "반포", time: "08:00" }] };
     render(<MeetingForm state={state([saved])} initial={saved} initialRevision={1} draftNamespace="vf.fee" onSave={vi.fn()} onClose={vi.fn()} />);

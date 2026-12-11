@@ -422,6 +422,7 @@
   "src/features/club-preparation/courseCatalog.ts",
   "src/features/club-preparation/courseTrackPreview.ts",
   "src/features/club-preparation/domain.ts",
+  "src/features/club-preparation/meetingChoices.ts",
   "src/features/club-preparation/meetingCopy.ts",
   "src/features/club-preparation/meetingCoursePlan.ts",
   "src/features/club-preparation/meetingDrafts.ts",

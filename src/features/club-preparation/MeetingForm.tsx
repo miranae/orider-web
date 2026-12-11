@@ -12,6 +12,7 @@ import { courseFitsVenue, meetingCourseIssue } from "./domain";
 import { clearCourse, courseStartPlace } from "./meetingCoursePlan";
 import CoursePreparation from "./CoursePreparation";
 import CoursePreview, { CourseSummary } from "./CoursePreview";
+import { readMeetingChoices, rememberMeetingChoice } from "./meetingChoices";
 import { clearDraft, draftScope, readDraft, writeDraft } from "./meetingDrafts";
 import MeetingDateTimePicker from "./MeetingDateTimePicker";
 import { isMeetingStartNotFuture, meetingDateTimeLabel, shiftMeetingTime } from "./meetingSchedule";
@@ -57,6 +58,7 @@ export default function MeetingForm({
   onSave,
   onClose,
   draftNamespace,
+  choicesUid,
   initialRevision,
   english = false,
   focusCourseReady = false,
@@ -67,6 +69,8 @@ export default function MeetingForm({
   onSave: (m: Meeting, baseRevision?: number) => void | Promise<void>;
   onClose: () => void;
   draftNamespace?: string;
+  /** 마지막으로 누른 선택을 기억할 회원. 없으면 기억하지 않는다. */
+  choicesUid?: string;
   initialRevision?: number;
   english?: boolean;
   /** 「최종 코스 준비 중」 칩에서 들어왔을 때 접힌 코스 섹션을 펼치고 확정 칸에 초점을 둔다. */
@@ -80,7 +84,18 @@ export default function MeetingForm({
     : draftScope(initial, existing);
   const [recovery] = useState(() => readDraft(scope));
   const [baseRevision] = useState(recovery.baseRevision ?? initialRevision);
-  const [draft, setDraft] = useState<Meeting>(() =>
+  const [choices] = useState(() => readMeetingChoices(choicesUid));
+  /** 새 모임은 지난번에 누른 실내·실외와 모임 종류를 골라 둔 채로 연다. */
+  const withChoices = (meeting: Meeting): Meeting => {
+    if (existing || meeting.venue) return meeting;
+    const kindId = !recovery.meeting && state.kinds.some((kind) => kind.active && kind.id === choices.kindId)
+      ? choices.kindId! : meeting.kindId;
+    if (!choices.venue) return { ...meeting, kindId };
+    const time = !meeting.date && meeting.time === DEFAULT_TIME.outdoor ? DEFAULT_TIME[choices.venue] : meeting.time;
+    return { ...meeting, kindId, venue: choices.venue, time,
+      joins: meeting.joins.map((join, index) => ({ ...join, time: index ? shiftMeetingTime(join.time, meeting.time, time) : time })) };
+  };
+  const [draft, setDraft] = useState<Meeting>(() => withChoices(
     recovery.meeting
       ? {
           ...recovery.meeting,
@@ -88,7 +103,7 @@ export default function MeetingForm({
           notices: initial.notices,
         }
       : initial,
-  );
+  ));
   const [stopText, setStopText] = useState(
     (recovery.meeting ?? initial).courseStops?.join("\n") ?? "",
   );
@@ -597,7 +612,10 @@ export default function MeetingForm({
                   value={option.value}
                   required
                   checked={draft.venue === option.value}
-                  onChange={() => chooseVenue(option.value)}
+                  onChange={() => {
+                    rememberMeetingChoice(choicesUid, { venue: option.value });
+                    chooseVenue(option.value);
+                  }}
                 />
                 <span>{mt(option.label)}</span>
               </label>
@@ -702,6 +720,8 @@ export default function MeetingForm({
             setStopText(next.courseStops?.join("\n") ?? "");
           }}
           onBusyChange={setReading}
+          initialMode={existing ? undefined : choices.courseMode}
+          onModeChoose={(courseMode) => rememberMeetingChoice(choicesUid, { courseMode })}
         />
         </section>
         <details className="cp-divider">
@@ -712,7 +732,11 @@ export default function MeetingForm({
             <Select
               id="meeting-kind"
               value={draft.kindId}
-              onChange={(e) => patch({ kindId: e.target.value })}
+              onChange={(e) => {
+                // 「다른 종류」는 이름을 새로 적어야 해서 기억하지 않는다.
+                if (e.target.value !== "custom") rememberMeetingChoice(choicesUid, { kindId: e.target.value });
+                patch({ kindId: e.target.value });
+              }}
             >
               {state.kinds
                 .filter((kind) => kind.active || kind.id === draft.kindId)

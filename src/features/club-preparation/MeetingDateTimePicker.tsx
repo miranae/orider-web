@@ -1,6 +1,6 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CalendarDays, ChevronLeft, ChevronRight, Clock3, X } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Clock3, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useTrainingDialog } from "../../components/training/useTrainingDialog";
 import { Button, IconButton } from "../../theme/components";
@@ -80,6 +80,41 @@ function TimeDial({ time, onChange }: { time: string; onChange: (time: string) =
   );
 }
 
+/** 한 달 달력. 오늘 이전 날은 고를 수 없다. */
+function MonthCalendar({ date, onSelect }: { date: string; onSelect: (date: string) => void }) {
+  const { t, i18n } = useTranslation("common");
+  const locale = i18n.language || "ko";
+  const today = meetingToday();
+  const [month, setMonth] = useState(date.slice(0, 7));
+  const first = `${month}-01`;
+  const start = addMeetingDays(first, -new Date(`${first}T00:00:00Z`).getUTCDay());
+  const nextMonth = addMeetingDays(first, 31).slice(0, 7);
+  const prevMonth = addMeetingDays(first, -1).slice(0, 7);
+  const daysInMonth = (Date.parse(`${nextMonth}-01`) - Date.parse(first)) / 86_400_000;
+  const offset = (Date.parse(first) - Date.parse(start)) / 86_400_000;
+  const format = (options: Intl.DateTimeFormatOptions, day: string) =>
+    new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+  return (
+    <div className="cp-calendar" role="group" aria-label={t("field.selectDateAria")}>
+      <div className="cp-calendar__heading">
+        <IconButton type="button" size="sm" variant="ghost" aria-label={t("field.prevMonth")} disabled={month <= today.slice(0, 7)}
+          icon={<ChevronLeft size={ICON_SIZE.md} />} onClick={() => setMonth(prevMonth)} />
+        <strong aria-live="polite">{format({ year: "numeric", month: "long" }, first)}</strong>
+        <IconButton type="button" size="sm" variant="ghost" aria-label={t("field.nextMonth")}
+          icon={<ChevronRight size={ICON_SIZE.md} />} onClick={() => setMonth(nextMonth)} />
+      </div>
+      <div className="cp-calendar__grid">
+        {meetingDays(start, 7).map((day) => <small key={day} aria-hidden="true">{format({ weekday: "narrow" }, day)}</small>)}
+        {Array.from({ length: offset }, (_, index) => <span key={index} />)}
+        {meetingDays(first, daysInMonth).map((day) => (
+          <button key={day} type="button" className="cp-picker__day" disabled={day < today} aria-pressed={day === date}
+            aria-label={meetingDayLabel(day, locale)} onClick={() => onSelect(day)}>{Number(day.slice(8))}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 interface PickerValue { date?: string; time: string }
 
 /** 날짜 띠(있을 때) + 시계판을 담은 창. 「정하기」를 눌러야 값이 바뀐다. */
@@ -94,11 +129,14 @@ function PickerSheet({ title, value, onConfirm, onClose }: {
   const withDate = value.date !== undefined;
   const [date, setDate] = useState(() => value.date || firstOpenDate(value.time || "08:00"));
   const [time, setTime] = useState(value.time || "08:00");
-  const [page, setPage] = useState(() => {
+  const weekOf = (day: string) => {
     // 오늘부터 한 주씩 끊는다 — 고른 날이 든 주를 먼저 연다.
-    const ahead = Math.max(0, Math.floor((Date.parse(date) - Date.parse(meetingToday())) / 86_400_000 / PAGE_DAYS));
+    const ahead = Math.max(0, Math.floor((Date.parse(day) - Date.parse(meetingToday())) / 86_400_000 / PAGE_DAYS));
     return addMeetingDays(meetingToday(), ahead * PAGE_DAYS);
-  });
+  };
+  const [page, setPage] = useState(() => weekOf(date));
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const dateButton = useRef<HTMLButtonElement>(null);
   const ref = useTrainingDialog<HTMLDivElement>(onClose, false);
   const unchanged = date === value.date && time === value.time;
   const past = withDate && !unchanged && isMeetingStartNotFuture(date, time);
@@ -111,13 +149,19 @@ function PickerSheet({ title, value, onConfirm, onClose }: {
         <div className="cp-picker__heading">
           <div>
             <h2 id={titleId}>{title}</h2>
-            <p className="cp-picker__summary" aria-live="polite">
-              {withDate ? `${meetingDayLabel(date, locale)} ${timeText}` : timeText}
-            </p>
+            <div className="cp-picker__summary">
+              {withDate && (
+                <button ref={dateButton} type="button" className="cp-picker__date" aria-expanded={calendarOpen}
+                  onClick={() => setCalendarOpen(!calendarOpen)}>
+                  {meetingDayLabel(date, locale)} <ChevronDown size={ICON_SIZE.md} aria-hidden="true" />
+                </button>
+              )}
+              <span aria-live="polite">{timeText}</span>
+            </div>
           </div>
           <IconButton type="button" size="sm" variant="ghost" aria-label={mt("닫기")} icon={<X size={ICON_SIZE.md} />} onClick={onClose} />
         </div>
-        {withDate && (
+        {withDate && !calendarOpen && (
           <div className="cp-picker__days" role="group" aria-label={mt("날짜")}>
             <IconButton type="button" size="sm" variant="ghost" aria-label={mt("이전 날짜")} disabled={page <= meetingToday()}
               icon={<ChevronLeft size={ICON_SIZE.md} />} onClick={() => setPage(addMeetingDays(page, -PAGE_DAYS))} />
@@ -132,7 +176,14 @@ function PickerSheet({ title, value, onConfirm, onClose }: {
               icon={<ChevronRight size={ICON_SIZE.md} />} onClick={() => setPage(addMeetingDays(page, PAGE_DAYS))} />
           </div>
         )}
-        <TimeDial time={time} onChange={setTime} />
+        {calendarOpen
+          ? <MonthCalendar date={date} onSelect={(day) => {
+              setDate(day);
+              setPage(weekOf(day));
+              setCalendarOpen(false);
+              dateButton.current?.focus();
+            }} />
+          : <TimeDial time={time} onChange={setTime} />}
         {past && <p className="cp-picker__error" role="status">{mt("이미 지난 시각이에요.")}</p>}
         <Button type="button" variant="primary" disabled={past}
           onClick={() => { onConfirm(withDate ? { date, time } : { time }); onClose(); }}>

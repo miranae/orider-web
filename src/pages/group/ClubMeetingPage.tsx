@@ -240,6 +240,7 @@ function ClubMeetingContent({
             mode === "edit" && data ? data.meeting : newClubMeeting()
           }
           draftNamespace={`${encodeURIComponent(user.uid)}.${encodeURIComponent(group.id)}.${mode === "new" ? "new" : "edit"}`}
+          choicesUid={user.uid}
           initialRevision={mode === "edit" ? data?.revision : undefined}
           english={en}
           focusCourseReady={

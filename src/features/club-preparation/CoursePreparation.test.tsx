@@ -55,6 +55,13 @@ describe('코스부터 준비하는 모집 작성',()=>{
     expect(screen.getByText('기존 강변 코스')).toBeTruthy();
     expect(loadCourseCatalogPage).toHaveBeenCalledTimes(1);
   });
+  it('마지막에 누른 준비 방법으로 열고, 새로 누른 방법을 알린다',()=>{
+    const chosen=vi.fn();
+    render(<CoursePreparation meeting={{...createSeed().meetings[2]!,venue:'outdoor',courseSource:undefined}} onChange={vi.fn()} onBusyChange={vi.fn()} initialMode="gpx" onModeChoose={chosen}/>);
+    expect(screen.getByRole('tab',{name:'GPX로 준비하기'}).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('tab',{name:'세그먼트로 준비하기'}));
+    expect(chosen).toHaveBeenCalledExactlyOnceWith('segments');
+  });
   it('불러오기에 실패한 뒤 같은 탭을 다시 눌러도 다시 불러온다',async()=>{
     vi.mocked(loadCourseCatalogPage).mockRejectedValueOnce(new Error('course-list/http-403'));
     render(<Harness initial={{...createSeed().meetings[2]!,courseSource:undefined,courseHighlights:''}}/>);

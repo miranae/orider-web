@@ -51,6 +51,25 @@ describe("모임 일시 시계판", () => {
     expect(onChange).toHaveBeenCalledWith({ date: "2030-11-09", time: "20:00" });
   });
 
+  it("날짜를 누르면 달력이 열리고, 고른 날의 주로 돌아온다", () => {
+    const onChange = open("2030-10-27", "20:00");
+    const toggle = screen.getByRole("button", { name: /10월 27일/, expanded: false });
+    fireEvent.click(toggle);
+    const calendar = screen.getByRole("group", { name: "날짜 선택" });
+    expect(screen.queryByRole("group", { name: "시" })).toBeNull();
+    expect(within(calendar).getByRole("button", { name: /10월 24일/ })).toBeDisabled();
+    expect(within(calendar).getByRole("button", { name: "이전 달" })).toBeDisabled();
+    fireEvent.click(within(calendar).getByRole("button", { name: "다음 달" }));
+    fireEvent.click(within(calendar).getByRole("button", { name: "다음 달" }));
+    expect(within(calendar).getAllByRole("button", { name: /12월/ })).toHaveLength(31);
+    fireEvent.click(within(calendar).getByRole("button", { name: /12월 25일/ }));
+    expect(screen.queryByRole("group", { name: "날짜 선택" })).toBeNull();
+    expect(document.activeElement).toBe(toggle);
+    expect(screen.getByRole("button", { name: /12월 25일/, pressed: true })).toBeTruthy();
+    fireEvent.click(confirm());
+    expect(onChange).toHaveBeenCalledWith({ date: "2030-12-25", time: "20:00" });
+  });
+
   it("닫거나 Esc 로 나가면 값을 바꾸지 않고 칸으로 초점을 돌려준다", () => {
     const onChange = vi.fn();
     render(<MeetingDateTimePicker id="when" label="집결 일시" date="2030-10-27" time="08:00" onChange={onChange} />);
