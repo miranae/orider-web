@@ -22,7 +22,7 @@ import {
   ErrorState,
   LoadingSkeleton,
 } from "../../components/redesign";
-import { Button, Card, Chip, IconButton, buttonClass, Stack } from "../../theme/components";
+import { Button, Card, Chip, Disclosure, IconButton, buttonClass, Stack } from "../../theme/components";
 import { Field, Input, Select, Textarea } from "../../theme/components/Input";
 import GroupSubNav from "../../components/group/GroupSubNav";
 import InfoTip from "../../components/InfoTip";
@@ -30,7 +30,7 @@ import { canManageGroup } from "../../features/group/groupPermissions";
 import MeetingForm from "../../features/club-preparation/MeetingForm";
 import MeetingPeople from "../../features/club-preparation/MeetingPeople";
 import MeetingTeams from "../../features/club-preparation/MeetingTeams";
-import HostPreparationChecklist from "../../features/club-preparation/HostPreparationChecklist";
+import HostPreparationChecklist, { preparationFollowUps } from "../../features/club-preparation/HostPreparationChecklist";
 import { unassignedMembers } from "../../features/club-preparation/teamAssignment";
 import CoursePreview, {
   CourseSummary,
@@ -182,7 +182,7 @@ function ClubMeetingContent({
   return (
     <div className="cp-app cp-product">
       {/* 작성 화면은 입력에만 집중하게 클럽 머리말을 두지 않는다 — 아래 「모임」 링크로 돌아간다. */}
-      {mode === "detail" && <GroupSubNav group={group} isCreator={canManageGroup(group, user.uid, role)} />}
+      {mode === "detail" && <GroupSubNav group={group} isCreator={canManageGroup(group, user.uid, role)} compact />}
       <div className="cp-product-header">
         <Link to={`/club/${group.id}`} replace={embedded || undefined}
           onClick={event => { if (backTo(`/club/${group.id}`)) event.preventDefault(); }}>
@@ -288,6 +288,18 @@ function ClubMeetingContent({
   );
 }
 
+/** 접힌 칸(모임 관리 등) 안의 자리로 가는 링크는 먼저 펼친다. 펼친 것이 있으면 true. */
+function revealSection(id: string): boolean {
+  let opened = false;
+  for (let node: HTMLElement | null = document.getElementById(id); node; node = node.parentElement) {
+    if (node instanceof HTMLDetailsElement && !node.open) {
+      node.open = true;
+      opened = true;
+    }
+  }
+  return opened;
+}
+
 function ServerMeetingDetail({
   data,
   uid,
@@ -389,6 +401,10 @@ function ServerMeetingDetail({
       resultsRef.current?.scrollIntoView?.({ block: "start" });
     }
   }, [hash, hasResults, locationKey]);
+  useEffect(() => {
+    if (!hash.startsWith("#meeting-")) return;
+    if (revealSection(hash.slice(1))) document.getElementById(hash.slice(1))?.scrollIntoView?.({ block: "start" });
+  }, [hash, locationKey]);
   const live = meeting.status !== "cancelled" && !completed;
   const busy = pending || !!error;
   const canRide = !!hostNavigate && hostCapabilities.includes(MEETING_RIDE_CAPABILITY) &&
@@ -402,12 +418,52 @@ function ServerMeetingDetail({
   const occupied =
     joined.length +
     meeting.registrations.filter((item) => item.status === "offered").length;
+  const teamBoard = (
+      <MeetingTeams
+        meeting={meeting}
+        members={data.members}
+        uid={uid}
+        isHost={data.isHost && live}
+        revision={data.revision}
+        disabled={busy || !live}
+        english={en}
+        onReload={reload}
+        onSave={async (teams, expectedRevision) => {
+          await saveClubMeetingTeams({
+            eventId: data.eventId,
+            expectedRevision,
+            teams,
+          });
+          await reload();
+        }}
+      />
+  );
+  // 첫 합류 지점은 모임의 집결 장소와 같다 — 다른 합류 지점이 있을 때만 따로 알린다.
+  const extraJoins = meeting.joins.length > 1;
+  const followUps = preparationFollowUps(meeting);
+  const unassignedCount = meeting.teams?.length
+    ? unassignedMembers(meeting.teams, meeting.registrations).length
+    : 0;
+  // 접힌 「모임 관리」에서도 챙길 일이 보이게 한다.
+  const manageSummary = live
+    ? [
+        [followUps.unconfirmed.length, "hostPreparationChecklistCopy.unconfirmed_notices"] as const,
+        [followUps.unsetTravel.length, "hostPreparationChecklistCopy.meeting_point_not_selected"] as const,
+        [unassignedCount, "hostPreparationChecklistCopy.unassigned"] as const,
+      ].filter(([count]) => count > 0).map(([count, key]) => `${clubText(key)} ${count}`).join(" · ") || undefined
+    : undefined;
   return (
-    <div className="cp-meeting-detail">
+    <div
+      className="cp-meeting-detail"
+      onClickCapture={(event) => {
+        const link = (event.target as Element).closest('a[href^="#meeting-"]');
+        if (link) revealSection(link.getAttribute("href")!.slice(1));
+      }}
+    >
       {!!(failure || error) && (
         <div className="cp-error" role="alert">
           {failure || meetingErrorMessage(error, en)}{" "}
-          <Button size="sm" onClick={() => void run(reload)}>
+          <Button onClick={() => void run(reload)}>
             {clubText("clubMeetingPageCopy.reload_latest_information")}
           </Button>
         </div>
@@ -453,12 +509,9 @@ function ServerMeetingDetail({
               {introductionLead}
               {introduction.length > introductionLead.length ? "…" : ""}
             </p>}
-            <details onToggle={(event) => setIntroductionExpanded(event.currentTarget.open)}>
-              <summary>
-                {clubText("clubMeetingPageCopy.read_full_introduction")}
-              </summary>
+            <Disclosure title={clubText("clubMeetingPageCopy.read_full_introduction")} onToggle={(event) => setIntroductionExpanded(event.currentTarget.open)}>
               <p>{meeting.description}</p>
-            </details>
+            </Disclosure>
           </div>
         ) : (
           <p>{meeting.description}</p>
@@ -477,8 +530,6 @@ function ServerMeetingDetail({
             {clubText("clubMeetingPageCopy.attending_waiting", { value1: joined.length, value2: meeting.capacity, value3: waiting.length })}
           </span>
         </div>
-        <MeetingInviteShare key={`${data.groupId}/${data.eventId}`} groupId={data.groupId} eventId={data.eventId} title={meeting.title} date={meeting.date} time={meeting.time} place={meeting.place} en={en} inviteManagerUid={inviteManagerUid} />
-        <CourseSummary meeting={meeting} />
         {canRide && <Button variant="primary" disabled={busy}
           onClick={() => hostNavigate(meetingRidePath(data.groupId, data.eventId))}>
           {clubText("meetingAccess.ride")}
@@ -494,27 +545,10 @@ function ServerMeetingDetail({
             </InfoTip>
           </p>
         )}
-        {meeting.status !== "cancelled" && <div className="cp-actions"><Link className={buttonClass({variant: "secondary", size: "sm"})} to={`/club/${data.groupId}/meetings/${data.eventId}/live`}>{/* 실내 모임만 가상주행이다. 야외(구분 전 모임 포함)는 그냥 관전이다(#1954). */}{clubText(completed ? "clubMeetingPageCopy.spectator_results" : meeting.venue !== "indoor" ? "clubMeetingPageCopy.spectator_outdoor" : meeting.courseTrack ? "clubMeetingPageCopy.spectator_watch" : "clubMeetingPageCopy.spectator_lobby")}</Link></div>}
-        {data.isHost && (
-          <nav
-            className="cp-hero-tools"
-            aria-label={clubText("clubMeetingPageCopy.manage_meeting")}
-          >
-            <a href="#meeting-people">
-              {clubText("clubMeetingPageCopy.jump_to_roster")}
-            </a>
-            <a href="#meeting-notices">
-              {clubText("clubMeetingPageCopy.jump_to_notices")}
-            </a>
-            <a href="#meeting-host-tools">
-              {clubText("clubMeetingPageCopy.registration")}
-            </a>
-            <a href="#meeting-teams">{clubText("clubMeetingPageCopy.groups")}</a>
-          </nav>
-        )}
       </section>
+      {/* 휴대폰은 이 순서 그대로 한 줄, 넓은 화면은 참석·명단이 오른쪽에 온다. */}
       <div className="cp-meeting-columns">
-        <aside className="cp-meeting-sidebar">
+        <aside className="cp-meeting-attend">
           <Card className="cp-attendance-panel">
             <h2>{clubText("clubMeetingPageCopy.my_attendance")}</h2>
             <p>
@@ -593,10 +627,7 @@ function ServerMeetingDetail({
               </div>
             )}
             {current?.status === "joined" && live && (
-              <details>
-                <summary>
-                  {clubText("clubMeetingPageCopy.meeting_point_and_travel")}
-                </summary>
+              <Disclosure title={clubText("clubMeetingPageCopy.meeting_point_and_travel")}>
                 <div className="cp-stack">
                   <Field
                     label={clubText("clubMeetingPageCopy.meeting_point")}
@@ -641,7 +672,7 @@ function ServerMeetingDetail({
                       />
                     </Field>
                   ))}
-                  <Stack direction="row" wrap><Button size="sm"
+                  <Stack direction="row" wrap><Button
                     disabled={busy}
                     onClick={() =>
                       void run(() =>
@@ -652,13 +683,154 @@ function ServerMeetingDetail({
                     {clubText("clubMeetingPageCopy.save_travel_plan")}
                   </Button></Stack>
                 </div>
-              </details>
+              </Disclosure>
             )}
           </Card>
-          <MeetingPeople state={state} meeting={meeting} actor={uid} />
+          <div className="cp-meeting-links">
+            <MeetingInviteShare key={`${data.groupId}/${data.eventId}`} groupId={data.groupId} eventId={data.eventId} title={meeting.title} date={meeting.date} time={meeting.time} place={meeting.place} en={en} inviteManagerUid={inviteManagerUid} />
+            {meeting.status !== "cancelled" && <div className="cp-actions"><Link className={buttonClass({variant: "secondary"})} to={`/club/${data.groupId}/meetings/${data.eventId}/live`}>{/* 실내 모임만 가상주행이다. 야외(구분 전 모임 포함)는 그냥 관전이다(#1954). */}{clubText(completed ? "clubMeetingPageCopy.spectator_results" : meeting.venue !== "indoor" ? "clubMeetingPageCopy.spectator_outdoor" : meeting.courseTrack ? "clubMeetingPageCopy.spectator_watch" : "clubMeetingPageCopy.spectator_lobby")}</Link></div>}
+          </div>
         </aside>
-        <div className="cp-meeting-course">
+        <div className="cp-meeting-main">
+          {completed && data.completion && (
+            <Card id="results" ref={resultsRef}>
+              {/* 결과 새로고침은 카드 하단 버튼 대신 제목 옆 아이콘으로 두고, 다시 읽는 동안 스피너를 보여준다. */}
+              <div className="cp-heading-with-edit">
+                <h2 id="meeting-results">{clubText("clubMeetingPageCopy.meeting_results")}</h2>
+                <IconButton
+                  size="sm"
+                  variant="ghost"
+                  loading={busy}
+                  aria-label={clubText("clubMeetingPageCopy.refresh_results")}
+                  title={clubText("clubMeetingPageCopy.refresh_results")}
+                  icon={<RefreshCw size={ICON_SIZE.sm} />}
+                  onClick={() => void run(async () => {})}
+                />
+              </div>
+              <div aria-live="polite">
+                {data.completion.summary ? <p>{clubText("clubMeetingPageCopy.finished_pending_dnf_total", { value1: data.completion.summary.finishedCount, value2: data.completion.summary.pendingCount, value3: data.completion.summary.dnfCount, value4: data.completion.summary.totalParticipants })}</p> : <p>{clubText("clubMeetingPageCopy.the_meeting_summary_is_processing_individual")}</p>}
+                {data.completion.own && <p>{clubText("clubMeetingPageCopy.my_recording")} · {data.completion.own.verified
+                  ? clubText("clubMeetingPageCopy.result_verified")
+                  : ["REGISTERED", "CHECKED_IN", "PAID"].includes(data.completion.own.status) ? clubText("clubMeetingPageCopy.no_recording") : clubText("clubMeetingPageCopy.result_pending")}
+                  {data.completion.own.verified && data.completion.own.durationMs != null && <> · {Math.floor(data.completion.own.durationMs / 60000)}:{String(Math.floor(data.completion.own.durationMs / 1000) % 60).padStart(2, "0")}</>}
+                </p>}
+              </div>
+              {data.completion.riders && <ul aria-label={clubText("clubMeetingPageCopy.this_meeting_s_rider_results")}>
+                {data.completion.riders.map(rider => <li key={rider.uid}>
+                  <strong>{rider.displayName}</strong>{" · "}{clubText(rider.status === "FINISHED" ? "clubMeetingPageCopy.verified" : rider.status === "DNF" ? "clubMeetingPageCopy.did_not_finish" : rider.status === "NO_RECORDING" ? "clubMeetingPageCopy.no_recording" : "clubMeetingPageCopy.rider_result_pending")}
+                  {rider.status === "FINISHED" && rider.durationMs != null && <> · {Math.floor(rider.durationMs / 60000)}:{String(Math.floor(rider.durationMs / 1000) % 60).padStart(2, "0")}</>}
+                </li>)}
+              </ul>}
+              {visible && !busy && (
+                <MeetingRecapShare
+                  key={JSON.stringify([locationKey, data.completion.state, data.snapshotSignalVersion])}
+                  eventId={data.eventId}
+                  uid={uid}
+                  publicClubUrl={publicClub ? `${window.location.origin}/${en ? "en" : "ko"}/club/${encodeURIComponent(data.groupId)}` : undefined}
+                />
+              )}
+            </Card>
+          )}
+          {(extraJoins || meeting.parking || meeting.weather || meeting.fee > 0) && <Card className="cp-preparation-panel">
+            <h2>{clubText("clubMeetingPageCopy.meeting_and_preparation")}</h2>
+            {extraJoins && meeting.joins.map((join) => (
+              <p key={join.id}>
+                {join.time} · {join.place}
+              </p>
+            ))}
+            {meeting.parking && <p>{meeting.parking}</p>}
+            {meeting.weather && <p className="cp-notice">☁ {meeting.weather}</p>}
+            {meeting.fee > 0 && (
+              <p>
+                <InfoTip
+                  title={clubText("clubMeetingPageCopy.estimated_cost")}
+                  label={clubText("clubMeetingPageCopy.estimated_cost")}
+                  content={clubText("clubMeetingPageCopy.information_only_payment_status_is_not")}
+                >{clubText("clubMeetingPageCopy.estimated_cost")}</InfoTip>{" · "}
+                {meeting.fee.toLocaleString(en ? "en-US" : "ko-KR")} {clubText("clubMeetingPageCopy.krw")}
+              </p>
+            )}
+          </Card>}
+          {(data.isHost || meeting.notices.length > 0 || data.noticePageCursor) && <Card id="meeting-notices">
+            {/* 이전·최신 공지 이동은 카드 제목 옆 작은 화살표 아이콘으로 둔다. */}
+            <div className="cp-heading-with-edit">
+              <h2>{clubText("clubMeetingPageCopy.notices_and_changes")}</h2>
+              {data.noticeNextCursor && (
+                <IconButton
+                  size="sm"
+                  variant="ghost"
+                  aria-label={clubText("clubMeetingPageCopy.older_notices")}
+                  title={clubText("clubMeetingPageCopy.older_notices")}
+                  icon={<ChevronLeft size={ICON_SIZE.sm} />}
+                  disabled={busy}
+                  onClick={() => void run(loadOlderNotices, false)}
+                />
+              )}
+              {data.noticePageCursor && (
+                <IconButton
+                  size="sm"
+                  variant="ghost"
+                  aria-label={clubText("clubMeetingPageCopy.latest_notices")}
+                  title={clubText("clubMeetingPageCopy.latest_notices")}
+                  icon={<ChevronRight size={ICON_SIZE.sm} />}
+                  disabled={busy}
+                  onClick={() => void run(reload, false)}
+                />
+              )}
+            </div>
+            {(data.noticeNextCursor || data.noticePageCursor) && <p className="cp-muted">
+              {clubText("clubMeetingPageCopy.notices_and_follow_ups_reflect_the")}
+            </p>}
+            {meeting.notices.length === 0 && (
+              <p>{clubText("clubMeetingPageCopy.no_notices_yet")}</p>
+            )}
+            {meeting.notices.map((item) => (
+              <article className="cp-announcement" key={item.id}>
+                <h3>{item.title}</h3>
+                <p>{item.body}</p>
+                {data.isHost ? (
+                  <>
+                    <p>
+                      {clubText("clubMeetingPageCopy.confirmed", { value1: item.confirmed.length, value2: item.targets.length })}
+                    </p>
+                    <Disclosure title={clubText("clubMeetingPageCopy.members_who_have_not_confirmed")}>
+                      <p>
+                        {item.targets
+                          .filter((id) => !item.confirmed.includes(id))
+                          .map(
+                            (id) =>
+                              data.members.find((member) => member.id === id)
+                                ?.name ?? clubText("clubMeetingPageCopy.club_member"),
+                          )
+                          .join(", ") ||
+                          clubText("clubMeetingPageCopy.everyone_confirmed")}
+                      </p>
+                    </Disclosure>
+                  </>
+                ) : item.targets.includes(uid) && !item.confirmed.includes(uid) ? (
+                  <Stack direction="row" wrap><Button
+                    disabled={busy}
+                    onClick={() =>
+                      void run(() =>
+                        confirmClubMeetingNotice(data.eventId, item.id),
+                      )
+                    }
+                  >
+                    {clubText("clubMeetingPageCopy.i_have_read_this")}
+                  </Button></Stack>
+                ) : (
+                  <span>
+                    {item.confirmed.includes(uid)
+                      ? clubText("clubMeetingPageCopy.confirmed_notice")
+                      : clubText("clubMeetingPageCopy.meeting_notice_2")}
+                  </span>
+                )}
+              </article>
+            ))}
+          </Card>}
+          <MeetingDiscord key={`${uid}/${data.eventId}`} eventId={data.eventId} groupId={data.groupId} uid={uid} en={en} ended={!live} isHost={data.isHost} />
           <CoursePreview
+            summary={<CourseSummary meeting={meeting} />}
             meeting={meeting}
             descriptionMode="course-only"
             onEdit={data.isHost && live ? onEdit : undefined}
@@ -666,98 +838,20 @@ function ServerMeetingDetail({
             onPrepareCourse={data.isHost && live ? onPrepareCourse : undefined}
           />
         </div>
+        <aside className="cp-meeting-sidebar">
+          <MeetingPeople state={state} meeting={meeting} actor={uid} />
+          {/* 주최자의 조 편성은 아래 「모임 관리」에서 한다. */}
+          {!data.isHost && teamBoard}
+        </aside>
       </div>
-      {completed && data.completion && (
-        <Card id="results" ref={resultsRef}>
-          {/* 결과 새로고침은 카드 하단 버튼 대신 제목 옆 아이콘으로 두고, 다시 읽는 동안 스피너를 보여준다. */}
-          <div className="cp-heading-with-edit">
-            <h2 id="meeting-results">{clubText("clubMeetingPageCopy.meeting_results")}</h2>
-            <IconButton
-              size="sm"
-              variant="ghost"
-              loading={busy}
-              aria-label={clubText("clubMeetingPageCopy.refresh_results")}
-              title={clubText("clubMeetingPageCopy.refresh_results")}
-              icon={<RefreshCw size={ICON_SIZE.sm} />}
-              onClick={() => void run(async () => {})}
-            />
-          </div>
-          <div aria-live="polite">
-            {data.completion.summary ? <p>{clubText("clubMeetingPageCopy.finished_pending_dnf_total", { value1: data.completion.summary.finishedCount, value2: data.completion.summary.pendingCount, value3: data.completion.summary.dnfCount, value4: data.completion.summary.totalParticipants })}</p> : <p>{clubText("clubMeetingPageCopy.the_meeting_summary_is_processing_individual")}</p>}
-            {data.completion.own && <p>{clubText("clubMeetingPageCopy.my_recording")} · {data.completion.own.verified
-              ? clubText("clubMeetingPageCopy.result_verified")
-              : ["REGISTERED", "CHECKED_IN", "PAID"].includes(data.completion.own.status) ? clubText("clubMeetingPageCopy.no_recording") : clubText("clubMeetingPageCopy.result_pending")}
-              {data.completion.own.verified && data.completion.own.durationMs != null && <> · {Math.floor(data.completion.own.durationMs / 60000)}:{String(Math.floor(data.completion.own.durationMs / 1000) % 60).padStart(2, "0")}</>}
-            </p>}
-          </div>
-          {data.completion.riders && <ul aria-label={clubText("clubMeetingPageCopy.this_meeting_s_rider_results")}>
-            {data.completion.riders.map(rider => <li key={rider.uid}>
-              <strong>{rider.displayName}</strong>{" · "}{clubText(rider.status === "FINISHED" ? "clubMeetingPageCopy.verified" : rider.status === "DNF" ? "clubMeetingPageCopy.did_not_finish" : rider.status === "NO_RECORDING" ? "clubMeetingPageCopy.no_recording" : "clubMeetingPageCopy.rider_result_pending")}
-              {rider.status === "FINISHED" && rider.durationMs != null && <> · {Math.floor(rider.durationMs / 60000)}:{String(Math.floor(rider.durationMs / 1000) % 60).padStart(2, "0")}</>}
-            </li>)}
-          </ul>}
-          {visible && !busy && (
-            <MeetingRecapShare
-              key={JSON.stringify([locationKey, data.completion.state, data.snapshotSignalVersion])}
-              eventId={data.eventId}
-              uid={uid}
-              publicClubUrl={publicClub ? `${window.location.origin}/${en ? "en" : "ko"}/club/${encodeURIComponent(data.groupId)}` : undefined}
-            />
-          )}
-        </Card>
-      )}
       {data.isHost && (
-        <Card
+        <Disclosure
           id="meeting-host-tools"
-          className="cp-host-bar cp-product-host-bar"
+          className="cp-manage"
+          title={<span role="heading" aria-level={2}>{clubText("clubMeetingPageCopy.manage_meeting")}</span>}
+          description={manageSummary}
         >
-          <h2>{clubText("clubMeetingPageCopy.manage_meeting")}</h2>
-          <div className="cp-actions">
-            {live && <Button size="sm" disabled={busy} onClick={() => setConfirmingFinish(true)}>{clubText("clubMeetingPageCopy.finish_meeting")}</Button>}
-            {/* 모임 전체 취소는 공지 카드에서 떼어 운영 카드 끝의 작은 위험 동작으로 둔다(파괴적 동작이라 글자 버튼 유지, 확정 단계 그대로). */}
-            {live && <Button variant="danger" size="sm" disabled={busy} onClick={() => setCancelling(true)}>{clubText("clubMeetingPageCopy.cancel_the_meeting")}</Button>}
-          </div>
-          {live && confirmingFinish && <div role="group" aria-label={clubText("clubMeetingPageCopy.confirm_meeting_completion")}>
-            <p>{clubText("clubMeetingPageCopy.finishing_closes_new_participation_and_location")}</p>
-            <Button loading={busy} onClick={() => void run(() => finishClubMeeting(data.eventId, data.revision))}>{clubText("clubMeetingPageCopy.confirm_finish")}</Button>
-            <Button disabled={busy} onClick={() => setConfirmingFinish(false)}>{clubText("clubMeetingPageCopy.go_back")}</Button>
-          </div>}
-          {live && cancelling && (
-            <div className="cp-notice">
-              <p>
-                {clubText("clubMeetingPageCopy.a_cancellation_notice_will_be_recorded")}
-              </p>
-              <Field
-                label={clubText("clubMeetingPageCopy.cancellation_reason")}
-                htmlFor="cancel-reason"
-              >
-                <Textarea
-                  id="cancel-reason"
-                  maxLength={3000}
-                  value={cancelReason}
-                  onChange={(event) => setCancelReason(event.target.value)}
-                />
-              </Field>
-              <Stack direction="row" wrap>
-              <Button
-                variant="danger"
-                disabled={busy || !cancelReason.trim()}
-                onClick={() =>
-                  void run(async () => {
-                    await cancelClubMeeting(data.eventId, cancelReason);
-                    setCancelling(false);
-                  })
-                }
-              >
-                {clubText("clubMeetingPageCopy.confirm_cancellation")}
-              </Button>
-              <Button disabled={pending} onClick={() => setCancelling(false)}>
-                {clubText("clubMeetingPageCopy.go_back")}
-              </Button>
-              </Stack>
-            </div>
-          )}
-          {live && (
+          {live && <Card>
             <Field
               label={clubText("clubMeetingPageCopy.registration")}
               htmlFor="meeting-recruitment"
@@ -786,230 +880,153 @@ function ServerMeetingDetail({
                 </option>
               </Select>
             </Field>
-          )}
-        </Card>
-      )}
-      {data.isHost && live && (
-        <HostPreparationChecklist
-          meeting={meeting}
-          noticePageLimited={Boolean(data.noticeNextCursor || data.noticePageCursor)}
-          members={data.members}
-          unassignedCount={
-            meeting.teams?.length
-              ? unassignedMembers(meeting.teams, meeting.registrations).length
-              : undefined
-          }
-        />
-      )}
-      <MeetingTeams
-        meeting={meeting}
-        members={data.members}
-        uid={uid}
-        isHost={data.isHost && live}
-        revision={data.revision}
-        disabled={busy || !live}
-        english={en}
-        onReload={reload}
-        onSave={async (teams, expectedRevision) => {
-          await saveClubMeetingTeams({
-            eventId: data.eventId,
-            expectedRevision,
-            teams,
-          });
-          await reload();
-        }}
-      />
-      {data.isHost && (
-        <Card id="meeting-travel">
-          <details>
-            <summary>
-              {clubText("clubMeetingPageCopy.meeting_points_and_travel_plans")}
-            </summary>
-            {[
-              ...meeting.joins,
-              {
-                id: "",
-                place: clubText("clubMeetingPageCopy.meeting_point_not_selected"),
-                time: "",
-              },
-            ].map((join) => (
-              <section className="cp-announcement" key={join.id}>
-                <h3>
-                  {join.time} {join.place}
-                </h3>
-                {meeting.registrations
-                  .filter(
-                    (person) =>
-                      person.status === "joined" &&
-                      (join.id
-                        ? person.joinId === join.id
-                        : !meeting.joins.some(
-                            (point) => point.id === person.joinId,
-                          )),
-                  )
-                  .map((person) => (
-                    <p key={person.memberId}>
-                      <strong>
-                        {data.members.find(
-                          (member) => member.id === person.memberId,
-                        )?.name ?? clubText("clubMeetingPageCopy.club_member")}
-                      </strong>{" "}
-                      · {clubText("clubMeetingPageCopy.outbound")}:{" "}
-                      {person.outbound || clubText("clubMeetingPageCopy.not_set")} ·{" "}
-                      {clubText("clubMeetingPageCopy.return")}:{" "}
-                      {person.inbound || clubText("clubMeetingPageCopy.not_set")}
-                    </p>
-                  ))}
-              </section>
-            ))}
-          </details>
-        </Card>
-      )}
-      <MeetingDiscord key={`${uid}/${data.eventId}`} eventId={data.eventId} groupId={data.groupId} uid={uid} en={en} ended={!live} />
-      {(meeting.joins.length > 0 || meeting.parking || meeting.weather || meeting.fee > 0) && <Card className="cp-preparation-panel">
-        <h2>{clubText("clubMeetingPageCopy.meeting_and_preparation")}</h2>
-        {meeting.joins.map((join) => (
-          <p key={join.id}>
-            {join.time} · {join.place}
-          </p>
-        ))}
-        {meeting.parking && <p>{meeting.parking}</p>}
-        {meeting.weather && <p className="cp-notice">☁ {meeting.weather}</p>}
-        {meeting.fee > 0 && (
-          <p>
-            <InfoTip
-              title={clubText("clubMeetingPageCopy.estimated_cost")}
-              label={clubText("clubMeetingPageCopy.estimated_cost")}
-              content={clubText("clubMeetingPageCopy.information_only_payment_status_is_not")}
-            >{clubText("clubMeetingPageCopy.estimated_cost")}</InfoTip>{" · "}
-            {meeting.fee.toLocaleString(en ? "en-US" : "ko-KR")} {clubText("clubMeetingPageCopy.krw")}
-          </p>
-        )}
-      </Card>}
-      <Card id="meeting-notices">
-        {/* 이전·최신 공지 이동은 카드 제목 옆 작은 화살표 아이콘으로 둔다. */}
-        <div className="cp-heading-with-edit">
-          <h2>{clubText("clubMeetingPageCopy.notices_and_changes")}</h2>
-          {data.noticeNextCursor && (
-            <IconButton
-              size="sm"
-              variant="ghost"
-              aria-label={clubText("clubMeetingPageCopy.older_notices")}
-              title={clubText("clubMeetingPageCopy.older_notices")}
-              icon={<ChevronLeft size={ICON_SIZE.sm} />}
-              disabled={busy}
-              onClick={() => void run(loadOlderNotices, false)}
+          </Card>}
+          {live && (
+            <HostPreparationChecklist
+              meeting={meeting}
+              noticePageLimited={Boolean(data.noticeNextCursor || data.noticePageCursor)}
+              members={data.members}
+              unassignedCount={
+                meeting.teams?.length
+                  ? unassignedMembers(meeting.teams, meeting.registrations).length
+                  : undefined
+              }
             />
           )}
-          {data.noticePageCursor && (
-            <IconButton
-              size="sm"
-              variant="ghost"
-              aria-label={clubText("clubMeetingPageCopy.latest_notices")}
-              title={clubText("clubMeetingPageCopy.latest_notices")}
-              icon={<ChevronRight size={ICON_SIZE.sm} />}
-              disabled={busy}
-              onClick={() => void run(reload, false)}
-            />
-          )}
-        </div>
-        {(data.noticeNextCursor || data.noticePageCursor) && <p className="cp-muted">
-          {clubText("clubMeetingPageCopy.notices_and_follow_ups_reflect_the")}
-        </p>}
-        {meeting.notices.length === 0 && (
-          <p>{clubText("clubMeetingPageCopy.no_notices_yet")}</p>
-        )}
-        {meeting.notices.map((item) => (
-          <article className="cp-announcement" key={item.id}>
-            <h3>{item.title}</h3>
-            <p>{item.body}</p>
-            {data.isHost ? (
-              <>
-                <p>
-                  {clubText("clubMeetingPageCopy.confirmed", { value1: item.confirmed.length, value2: item.targets.length })}
-                </p>
-                <details>
-                  <summary>
-                    {clubText("clubMeetingPageCopy.members_who_have_not_confirmed")}
-                  </summary>
-                  <p>
-                    {item.targets
-                      .filter((id) => !item.confirmed.includes(id))
-                      .map(
-                        (id) =>
-                          data.members.find((member) => member.id === id)
-                            ?.name ?? clubText("clubMeetingPageCopy.club_member"),
-                      )
-                      .join(", ") ||
-                      clubText("clubMeetingPageCopy.everyone_confirmed")}
-                  </p>
-                </details>
-              </>
-            ) : item.targets.includes(uid) && !item.confirmed.includes(uid) ? (
-              <Stack direction="row" wrap><Button size="sm"
-                disabled={busy}
+          {teamBoard}
+          <Card id="meeting-travel">
+            <Disclosure title={clubText("clubMeetingPageCopy.meeting_points_and_travel_plans")}>
+              {[
+                ...meeting.joins,
+                {
+                  id: "",
+                  place: clubText("clubMeetingPageCopy.meeting_point_not_selected"),
+                  time: "",
+                },
+              ].map((join) => (
+                <section className="cp-announcement" key={join.id}>
+                  <h3>
+                    {join.time} {join.place}
+                  </h3>
+                  {meeting.registrations
+                    .filter(
+                      (person) =>
+                        person.status === "joined" &&
+                        (join.id
+                          ? person.joinId === join.id
+                          : !meeting.joins.some(
+                              (point) => point.id === person.joinId,
+                            )),
+                    )
+                    .map((person) => (
+                      <p key={person.memberId}>
+                        <strong>
+                          {data.members.find(
+                            (member) => member.id === person.memberId,
+                          )?.name ?? clubText("clubMeetingPageCopy.club_member")}
+                        </strong>{" "}
+                        · {clubText("clubMeetingPageCopy.outbound")}:{" "}
+                        {person.outbound || clubText("clubMeetingPageCopy.not_set")} ·{" "}
+                        {clubText("clubMeetingPageCopy.return")}:{" "}
+                        {person.inbound || clubText("clubMeetingPageCopy.not_set")}
+                      </p>
+                    ))}
+                </section>
+              ))}
+            </Disclosure>
+          </Card>
+        {live && (
+          <Card>
+            <Disclosure title={clubText("clubMeetingPageCopy.publish_a_notice")}>
+              <Field
+                label={clubText("clubMeetingPageCopy.notice_title")}
+                htmlFor="notice-title"
+              >
+                <Input
+                  id="notice-title"
+                  maxLength={150}
+                  value={noticeTitle}
+                  onChange={(event) => setNoticeTitle(event.target.value)}
+                />
+              </Field>
+              <Field
+                label={clubText("clubMeetingPageCopy.notice_body")}
+                htmlFor="notice-body"
+              >
+                <Textarea
+                  id="notice-body"
+                  maxLength={3000}
+                  value={notice}
+                  onChange={(event) => setNotice(event.target.value)}
+                />
+              </Field>
+              <Button
+                disabled={busy || !notice.trim()}
                 onClick={() =>
-                  void run(() =>
-                    confirmClubMeetingNotice(data.eventId, item.id),
-                  )
+                  void run(async () => {
+                    await publishClubMeetingNotice(
+                      data.eventId,
+                      noticeTitle || clubText("clubMeetingPageCopy.meeting_notice"),
+                      notice,
+                    );
+                    setNotice("");
+                    setNoticeTitle("");
+                  })
                 }
               >
-                {clubText("clubMeetingPageCopy.i_have_read_this")}
-              </Button></Stack>
-            ) : (
-              <span>
-                {item.confirmed.includes(uid)
-                  ? clubText("clubMeetingPageCopy.confirmed_notice")
-                  : clubText("clubMeetingPageCopy.meeting_notice_2")}
-              </span>
+                {clubText("clubMeetingPageCopy.publish_notice")}
+              </Button>
+            </Disclosure>
+          </Card>
+        )}
+          {live && <Card>
+            <div className="cp-actions">
+              <Button disabled={busy} onClick={() => setConfirmingFinish(true)}>{clubText("clubMeetingPageCopy.finish_meeting")}</Button>
+              {/* 모임 전체 취소는 공지 카드에서 떼어 모임 관리 맨 끝의 위험 동작으로 둔다(파괴적 동작이라 글자 버튼 유지, 확정 단계 그대로). */}
+              <Button variant="danger" disabled={busy} onClick={() => setCancelling(true)}>{clubText("clubMeetingPageCopy.cancel_the_meeting")}</Button>
+            </div>
+            {confirmingFinish && <div role="group" aria-label={clubText("clubMeetingPageCopy.confirm_meeting_completion")}>
+              <p>{clubText("clubMeetingPageCopy.finishing_closes_new_participation_and_location")}</p>
+              <Button loading={busy} onClick={() => void run(() => finishClubMeeting(data.eventId, data.revision))}>{clubText("clubMeetingPageCopy.confirm_finish")}</Button>
+              <Button disabled={busy} onClick={() => setConfirmingFinish(false)}>{clubText("clubMeetingPageCopy.go_back")}</Button>
+            </div>}
+            {cancelling && (
+              <div className="cp-notice">
+                <p>
+                  {clubText("clubMeetingPageCopy.a_cancellation_notice_will_be_recorded")}
+                </p>
+                <Field
+                  label={clubText("clubMeetingPageCopy.cancellation_reason")}
+                  htmlFor="cancel-reason"
+                >
+                  <Textarea
+                    id="cancel-reason"
+                    maxLength={3000}
+                    value={cancelReason}
+                    onChange={(event) => setCancelReason(event.target.value)}
+                  />
+                </Field>
+                <Stack direction="row" wrap>
+                <Button
+                  variant="danger"
+                  disabled={busy || !cancelReason.trim()}
+                  onClick={() =>
+                    void run(async () => {
+                      await cancelClubMeeting(data.eventId, cancelReason);
+                      setCancelling(false);
+                    })
+                  }
+                >
+                  {clubText("clubMeetingPageCopy.confirm_cancellation")}
+                </Button>
+                <Button disabled={pending} onClick={() => setCancelling(false)}>
+                  {clubText("clubMeetingPageCopy.go_back")}
+                </Button>
+                </Stack>
+              </div>
             )}
-          </article>
-        ))}
-      </Card>
-      {data.isHost && live && (
-        <Card>
-          <details>
-            <summary>{clubText("clubMeetingPageCopy.publish_a_notice")}</summary>
-            <Field
-              label={clubText("clubMeetingPageCopy.notice_title")}
-              htmlFor="notice-title"
-            >
-              <Input
-                id="notice-title"
-                maxLength={150}
-                value={noticeTitle}
-                onChange={(event) => setNoticeTitle(event.target.value)}
-              />
-            </Field>
-            <Field
-              label={clubText("clubMeetingPageCopy.notice_body")}
-              htmlFor="notice-body"
-            >
-              <Textarea
-                id="notice-body"
-                maxLength={3000}
-                value={notice}
-                onChange={(event) => setNotice(event.target.value)}
-              />
-            </Field>
-            <Button
-              disabled={busy || !notice.trim()}
-              onClick={() =>
-                void run(async () => {
-                  await publishClubMeetingNotice(
-                    data.eventId,
-                    noticeTitle || clubText("clubMeetingPageCopy.meeting_notice"),
-                    notice,
-                  );
-                  setNotice("");
-                  setNoticeTitle("");
-                })
-              }
-            >
-              {clubText("clubMeetingPageCopy.publish_notice")}
-            </Button>
-          </details>
-        </Card>
+          </Card>}
+        </Disclosure>
       )}
     </div>
   );

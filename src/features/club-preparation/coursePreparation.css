@@ -5,7 +5,6 @@
 .cp-saved-courses { list-style:none; padding:0; margin:0; display:grid; gap:var(--space-3); max-height:28rem; overflow:auto; }
 .cp-saved-courses li { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); border:1px solid var(--line-soft); padding:var(--space-3); border-radius:var(--r-md); }
 .cp-saved-courses li>div { min-width:0; overflow-wrap:anywhere; }
-.cp-saved-courses li>.ds-btn { flex-shrink:0; }
 .cp-imported-summary,.cp-import-confirm { display:grid; gap:var(--space-3); background:var(--bg-2); border-radius:var(--r-md); padding:var(--space-4); }
 .cp-import-confirm { border:1px solid var(--color-primary-dark); }
 .cp-checkpoint-editor { display:grid; gap:var(--space-3); padding-block:var(--space-3); border-bottom:1px solid var(--line-soft); }

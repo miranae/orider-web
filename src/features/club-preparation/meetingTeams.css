@@ -85,8 +85,12 @@
   .cp-team-board > .cp-section-heading > .cp-actions {
     width: 100%;
   }
-  .cp-team-save > .ds-btn {
-    flex: 1;
+  .cp-team-save {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cp-team-save > p {
+    grid-column: 1 / -1;
   }
 }
 .cp-team-initial {
@@ -128,22 +132,23 @@
   font-size: var(--ft-body-size);
 }
 .cp-team-targets {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
   gap: var(--space-2);
 }
 .cp-team-check {
   display: flex;
   flex: 1 1 7rem;
   align-items: center;
-  gap: var(--space-2);
-  cursor: pointer;
-  min-height: var(--dim-button-height);
   min-width: 0;
 }
-.cp-team-check input {
-  flex-shrink: 0;
-  accent-color: var(--color-primary-dark);
+.cp-team-check__name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-height: var(--dim-button-height);
+  min-width: 0;
+  cursor: pointer;
 }
 .cp-team-person--selected {
   background: var(--bg-2);
@@ -156,21 +161,6 @@
   gap: var(--space-1);
   padding-block: 0;
 }
-.cp-team-person > .ds-btn {
-  font-size: var(--fs-xs);
-}
-.cp-team-settings {
-  font-size: var(--ft-body-size);
-  color: var(--ink-2);
-}
-.cp-team-settings > summary {
-  cursor: pointer;
-  padding-block: var(--space-2);
-}
-.cp-team-settings[open] > .cp-stack {
-  gap: var(--space-3);
-  padding-block: var(--space-3);
-}
 .cp-team-grid {
   align-items: start;
 }
@@ -181,9 +171,6 @@
   .cp-team-selection > .cp-section-heading > .cp-actions {
     gap: var(--space-2);
   }
-  .cp-team-targets > .ds-btn {
-    flex: 1 1 7rem;
-  }
 }
 /* 많은 조·긴 선택명단도 선택바가 화면 전체를 가리지 않도록 제한한다. */
 .cp-team-selection {
@@ -192,6 +179,7 @@
   overflow-y: auto;
 }
 .cp-team-destination {
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

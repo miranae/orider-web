@@ -509,12 +509,12 @@ function GroupRideContent() {
 
       <p>{t("ridePage.discoveryScope")}</p>
       {loadError && <p role="alert">{t("error.loadFailed")}</p>}
-      {hasMore && <Button size="sm" variant="secondary" disabled={loadingMore} onClick={() => void loadMore()}>{t(loadingMore ? "ridePage.discoveryLoading" : "ridePage.discoveryMore")}</Button>}
+      {hasMore && <Button variant="secondary" disabled={loadingMore} onClick={() => void loadMore()}>{t(loadingMore ? "ridePage.discoveryLoading" : "ridePage.discoveryMore")}</Button>}
       {limited && <p>{t("ridePage.discoveryLimited")}</p>}
       {pendingStreams.size > 0 && <p role="status">{t("rides.streamLoading")}</p>}
       {streamErrors.size > 0 && <Card className="mb-4">
         <p role="alert">{t("rides.streamFailed")}</p>
-        <Button size="sm" variant="secondary" disabled={pendingStreams.size > 0} onClick={retryStreams}>{t("invite.retry")}</Button>
+        <Button variant="secondary" disabled={pendingStreams.size > 0} onClick={retryStreams}>{t("invite.retry")}</Button>
       </Card>}
       <div className="club-ride-content">
           <section className="club-ride-selection" aria-labelledby="ride-selection-heading">
@@ -698,7 +698,7 @@ function GroupRideContent() {
                     <a data-testid="C2R-4-1" href={photo.url ?? undefined} target="_blank" rel="noreferrer" aria-label={t("ridePage.photos.open", { name: photo.riderName })}>
                       <img src={photo.url ?? ""} alt={photo.caption ?? t("ridePage.photos.alt", { name: photo.riderName })} loading="lazy" style={{ width: "100%", aspectRatio: "4 / 3", objectFit: "cover", borderRadius: "var(--r-md)", border: "1px solid var(--line-soft)" }} />
                     </a>
-                    <figcaption className="text-[length:var(--fs-xs)] mt-1 truncate" style={{ color: "var(--ink-3)" }}>
+                    <figcaption className="text-[length:var(--ft-label-size)] mt-1 truncate" style={{ color: "var(--ink-3)" }}>
                       {photo.riderName}{photo.caption ? ` · ${photo.caption}` : ""}
                     </figcaption>
                   </figure>

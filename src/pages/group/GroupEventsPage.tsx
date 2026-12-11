@@ -29,7 +29,7 @@ import {
 } from "../../components/redesign";
 import { UnifiedClubEventList, type ClubEvent } from "../../features/group/UnifiedClubEventList";
 import { clubEventQuery, type ClubEventWindow } from "../../features/group/clubEventWindow";
-import { Button, buttonClass } from "../../theme/components";
+import { Button, buttonClass, Disclosure } from "../../theme/components";
 import { logClientError } from "../../services/errorLogger";
 import { useMobile } from "../../hooks/useMobile";
 
@@ -233,13 +233,12 @@ function GroupEventsContent() {
   const manager = canManageGroup(group, user?.uid, role);
   if (!role) return <Navigate to={clubHomePath} replace />;
   const calendarUrl = groupCalendarUrl(group);
-  const meetingTools = (calendarUrl || user?.uid === group.creatorId) && <details className="club-meeting-tools">
-          <summary>{t("meetings.tools")}</summary>
+  const meetingTools = (calendarUrl || user?.uid === group.creatorId) && <Disclosure className="club-meeting-tools" title={t("meetings.tools")}>
           <div className="club-meeting-tool-actions">
-            {calendarUrl && <a data-testid="C3-0-1" className={buttonClass({ variant: "secondary", size: "sm" })} href={calendarUrl}>{t("events.subscribe")}</a>}
-            {user?.uid === group.creatorId && <Link data-testid="C3-0-2" className={buttonClass({ variant: "secondary", size: "sm" })} to={`/event/create?groupId=${encodeURIComponent(group.id)}`}>{i18n.language.startsWith("en") ? "Create a race" : "대회 만들기"}</Link>}
+            {calendarUrl && <a data-testid="C3-0-1" className={buttonClass({ variant: "secondary" })} href={calendarUrl}>{t("events.subscribe")}</a>}
+            {user?.uid === group.creatorId && <Link data-testid="C3-0-2" className={buttonClass({ variant: "secondary" })} to={`/event/create?groupId=${encodeURIComponent(group.id)}`}>{i18n.language.startsWith("en") ? "Create a race" : "대회 만들기"}</Link>}
           </div>
-        </details>;
+        </Disclosure>;
 
   return (
     <div data-testid="C3" className="space-y-4">
@@ -248,7 +247,7 @@ function GroupEventsContent() {
         {/* 휴대폰은 탭 이름(모임)이 제목이다 — 제목·설명 문장을 두지 않고 「모임 만들기」를 목록 아래 넓은 버튼으로 둔다. */}
         {!mobile && <div className="club-meetings-heading">
           <div><h2>{t("meetings.title")}</h2><p>{t("meetings.description")}</p></div>
-          <Link className={buttonClass({ variant: "primary", size: "sm" })} to={`/club/${group.id}/meetings/new`}>{t("meetings.create")}</Link>
+          <Link className={buttonClass({ variant: "primary" })} to={`/club/${group.id}/meetings/new`}>{t("meetings.create")}</Link>
         </div>}
         {!mobile && meetingTools}
       </header>
@@ -258,7 +257,8 @@ function GroupEventsContent() {
           <Button
             key={value}
             size="sm"
-            variant={value === eventWindow ? "primary" : "secondary"}
+            touchHeight
+            variant="neutral"
             aria-pressed={value === eventWindow}
             onClick={() => setEventWindow(value)}
           >
@@ -270,7 +270,7 @@ function GroupEventsContent() {
         loading={loading || meetingLoading} error={error || meetingError}
         hasMore={!!(eventNextCursor || eventCursor || nextCursor)} onRetry={() => { setEventPage({ scope: eventScope }); setRetry(value => value + 1); }} />
       {loadedMeetingScope === meetingScope && nextCursor && !meetingError && (
-        <Button size="sm" loading={loadingMore} disabled={loadingMore} onClick={() => void loadMoreMeetings()}>
+        <Button loading={loadingMore} disabled={loadingMore} onClick={() => void loadMoreMeetings()}>
           {i18n.language.startsWith("en") ? "Load more meetings" : "모임 더 보기"}
         </Button>
       )}
@@ -278,8 +278,8 @@ function GroupEventsContent() {
       {mobile && meetingTools}
       {!loading && !error && (eventNextCursor || eventCursor) && <div>
         <p role="status">{t("event:discovery.partial")}</p>
-        {eventCursor && <Button size="sm" variant="secondary" onClick={() => setEventPage({ scope: eventScope })}>{t("event:discovery.first")}</Button>}
-        {eventNextCursor && <Button size="sm" variant="secondary" onClick={() => setEventPage({ scope: eventScope, cursor: eventNextCursor })}>{t("event:message.next")}</Button>}
+        {eventCursor && <Button variant="secondary" onClick={() => setEventPage({ scope: eventScope })}>{t("event:discovery.first")}</Button>}
+        {eventNextCursor && <Button variant="secondary" onClick={() => setEventPage({ scope: eventScope, cursor: eventNextCursor })}>{t("event:message.next")}</Button>}
       </div>}
     </div>
   );

@@ -29,10 +29,13 @@ import {
 export default function ClubCourseMap({
   meeting,
   onPrepareCourse,
+  hideWhenEmpty = false,
 }: {
   meeting: Meeting;
   /** 코스를 준비할 수 있는 사람(주최자)에게만 — 「주행 경로를 준비해주세요」를 누르면 코스 준비 칸으로 간다. */
   onPrepareCourse?: () => void;
+  /** 경로를 준비할 수 없는 사람에게는 빈 지도 안내를 두지 않는다. */
+  hideWhenEmpty?: boolean;
 }) {
   const { t } = useTranslation("course");
   const parts = useMemo(
@@ -91,6 +94,7 @@ export default function ClubCourseMap({
     point?.lat !== undefined && point.lon !== undefined
       ? ([point.lat, point.lon] as [number, number])
       : null;
+  if (!active && hideWhenEmpty) return null;
   if (!active)
     return (
       <div className="cp-course-map-empty">

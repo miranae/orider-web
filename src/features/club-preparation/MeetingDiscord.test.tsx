@@ -22,6 +22,14 @@ const show=(extra={})=>render(<MemoryRouter><MeetingDiscord eventId="meeting" gr
 beforeEach(()=>{vi.resetAllMocks();transport.paths=[];api.signals=[];api.getClubMeetingDiscord.mockResolvedValue(view());api.openClubMeetingDiscord.mockResolvedValue(ready);api.closeClubMeetingDiscord.mockResolvedValue(view({state:"closed"}));});
 afterEach(()=>{vi.unstubAllEnvs();resetRuntimeConfigForTests();});
 describe("meeting public Discord voice",()=>{
+ it.each([["none",false],["closed",false],["ready",true]] as const)("참가자에게는 열린 음성방만 보인다 (%s)",async(state,visible)=>{
+  api.getClubMeetingDiscord.mockResolvedValue({...ready,isHost:false,state});
+  show({isHost:false});
+  expect(screen.queryByRole("heading")).toBeNull();
+  await waitFor(()=>expect(api.getClubMeetingDiscord).toHaveBeenCalled());
+  if(visible) expect(await screen.findByRole("heading")).toBeVisible();
+  else { await Promise.resolve(); expect(screen.queryByRole("heading")).toBeNull(); }
+ });
  it.each(["ko", "en", "ja", "zh-TW", "pt-BR", "es"])("renders the voice-room controls in %s", async (locale) => {
   const loaders = import.meta.glob("../../i18n/resources/*/clubMeeting.json", { import: "default" });
   const load = loaders[`../../i18n/resources/${locale}/clubMeeting.json`];

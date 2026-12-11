@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { useDialog } from "../../contexts/DialogContext";
 import { getPublicUserProfiles } from "../../services/publicProfiles";
-import { Button, Card } from "../../theme/components";
+import { Button, Card, Disclosure } from "../../theme/components";
 import { Resolvable } from "../redesign/states/Resolvable";
 import { normalizeStartTime } from "../../utils/event-time";
 import { logClientError } from "../../services/errorLogger";
@@ -87,7 +87,7 @@ function GroupRequestHistoryContent({ userId, groupId, sectionId, focusRequest, 
     }, err => { logClientError("GroupRequestHistory.pendingLookup", err, { groupId: lookupGroupId }); });
   }, [lookupGroupId, userId, groupId, firestore]);
   if (!rows.length && !error) return null;
-  const entries = <>{error ? <p role="alert"><Resolvable resolve={{ onClick: () => setReadAttempt(n => n + 1) }}>{t("error.loadFailed")}</Resolvable></p> : rows.map(row => <div key={row.id} className="space-y-2"><div className="flex items-center justify-between gap-3"><span>{row.name} · {t(`requests.${row.status}`)} · {row.requestedAt ? new Date(row.requestedAt).toLocaleString(i18n.language) : "–"}{row.resolvedAt ? ` → ${new Date(row.resolvedAt).toLocaleString(i18n.language)}` : ""}</span>{!groupId && row.status === "pending" && <Button data-testid="C0-1-3-cancel" {...focusTargetProps(clubRequestFocusKey(row.groupId))} size="sm" disabled={busy !== null} onClick={async () => {
+  const entries = <>{error ? <p role="alert"><Resolvable resolve={{ onClick: () => setReadAttempt(n => n + 1) }}>{t("error.loadFailed")}</Resolvable></p> : rows.map(row => <div key={row.id} className="space-y-2"><div className="flex items-center justify-between gap-3"><span>{row.name} · {t(`requests.${row.status}`)} · {row.requestedAt ? new Date(row.requestedAt).toLocaleString(i18n.language) : "–"}{row.resolvedAt ? ` → ${new Date(row.resolvedAt).toLocaleString(i18n.language)}` : ""}</span>{!groupId && row.status === "pending" && <Button data-testid="C0-1-3-cancel" {...focusTargetProps(clubRequestFocusKey(row.groupId))} size="sm" touchHeight disabled={busy !== null} onClick={async () => {
     if (!userId || busy || auth.currentUser?.uid !== userId) return;
     const scope = intent.current;
     if (!(await dialog.confirm(t("requests.cancelConfirm"), { destructive: true }))) return;
@@ -100,10 +100,10 @@ function GroupRequestHistoryContent({ userId, groupId, sectionId, focusRequest, 
     } catch (err) { if (intent.current === scope) setActionErrors(prev => ({ ...prev, [row.id]: true })); logClientError("GroupRequestHistory.cancel", err); }
     finally { if (intent.current === scope) setBusy(null); }
   }}>{t("requests.cancel")}</Button>}</div>{actionErrors[row.id] && <p role="alert">{t("requests.cancelFailed")}</p>}</div>)}</>;
-  if (row) return <details data-testid="C0-1-3" className="club-m-details" open={defaultOpen || undefined}>
-    <summary data-testid="C0-1-4" className="club-m-row club-m-row--button"><span>{row.label}</span>{row.count && <span className="club-m-row__count">{row.count}</span>}</summary>
-    <div className="club-m-panel">{entries}</div>
-  </details>;
-  const history = <Card data-testid={groupId ? "C7-1-2" : "C0-1-3"} className="space-y-3"><details open={defaultOpen || undefined}><summary>{t("requests.history")}</summary>{entries}</details></Card>;
+  if (row) return <Disclosure data-testid="C0-1-3" open={defaultOpen || undefined}
+    title={<span data-testid="C0-1-4" className="club-m-request-title"><span>{row.label}</span>{row.count && <span className="club-m-row__count">{row.count}</span>}</span>}>
+    {entries}
+  </Disclosure>;
+  const history = <Card data-testid={groupId ? "C7-1-2" : "C0-1-3"} padding="none" className="club-fold-card" style={{ padding: "0 var(--space-4)" }}><Disclosure title={t("requests.history")} open={defaultOpen || undefined}>{entries}</Disclosure></Card>;
   return sectionId ? <section data-testid={sectionId}>{history}</section> : history;
 }

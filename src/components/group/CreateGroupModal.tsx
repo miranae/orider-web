@@ -293,7 +293,7 @@ export default function CreateGroupModal({ open, onClose, onCreated }: CreateGro
                     key={o.v}
                     type="button"
                     onClick={() => toggleSport(o.v)}
-                    aria-pressed={active} variant="secondary" size="sm"
+                    aria-pressed={active} variant="secondary" size="sm" touchHeight
                     style={{
                       background: active ? "var(--bg-3)" : "transparent",
                       color: active ? "var(--ink-0)" : "var(--ink-3)",
@@ -361,7 +361,7 @@ export default function CreateGroupModal({ open, onClose, onCreated }: CreateGro
                     role="radio"
                     tabIndex={active ? 0 : -1}
                     aria-checked={active}
-                    onClick={() => setApproval(o.v)} variant="secondary" size="sm"
+                    onClick={() => setApproval(o.v)} variant="secondary" size="sm" touchHeight
                     style={{
                       background: active ? "var(--bg-3)" : "transparent",
                       color: active ? "var(--ink-0)" : "var(--ink-3)",

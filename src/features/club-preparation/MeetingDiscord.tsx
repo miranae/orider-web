@@ -15,8 +15,8 @@ import { getRuntimeConfig, isEmulatorRuntime } from "../../services/runtimeConfi
 import { isProductionWorldSignalEnabled, useWorldEvent } from "../ride-world/useWorldEvent";
 
 /** Independent from attendance: spectators can use/share the same public Discord invite. */
-export default function MeetingDiscord({ eventId, groupId, uid, ended = false }: {
-  eventId: string; groupId: string; uid: string; ended?: boolean; en: boolean;
+export default function MeetingDiscord({ eventId, groupId, uid, ended = false, isHost = true }: {
+  eventId: string; groupId: string; uid: string; ended?: boolean; en: boolean; isHost?: boolean;
 }) {
   const services = useFirebaseServices();
   const viewer = services.auth?.currentUser ?? null;
@@ -117,32 +117,35 @@ export default function MeetingDiscord({ eventId, groupId, uid, ended = false }:
   const safeInvite = data?.inviteUrl && /^https:\/\/discord\.gg\/[A-Za-z0-9_-]+$/.test(data.inviteUrl) ? data.inviteUrl : null;
   const safeServer = data?.serverInviteUrl && /^https:\/\/discord\.gg\/[A-Za-z0-9_-]+$/.test(data.serverInviteUrl) ? data.serverInviteUrl : null;
   const canOpen = data?.available && data.isHost && data.linked && !ended && !["ready", "closing"].includes(data.state);
+  // 참가자에게는 음성방이 있는지 알기 전까지 자리를 잡지 않는다 — 없으면 카드가 떴다 사라진다.
+  if (!data && !error && !isHost) return null;
   if (data && !data.available && !error) return null;
+  // 주최자가 음성방을 열기 전에는 참가자에게 빈 안내 카드를 두지 않는다.
+  if (data && !error && !data.isHost && (ended || ["none", "closed"].includes(data.state))) return null;
   return <Card className="space-y-3">
     {/* 주최자의 음성 채널 닫기는 카드 제목 옆 작은 통화 종료 아이콘으로 두고, 확정 단계는 그대로 거친다. */}
     <div className="cp-heading-with-edit">
-      <h2><InfoTip label={t("discordRoom.discord_voice_room")} title={t("discordRoom.discord_voice_room")} content={[
+      <h2><InfoTip tone="inherit" label={t("discordRoom.discord_voice_room")} title={t("discordRoom.discord_voice_room")} content={[
         t("discordRoom.a_public_voice_room_for_riders"),
         ...(data?.isHost ? [t("discordRoom.for_first_use_link_your_account")] : []),
       ].join(" ")}>{t("discordRoom.discord_voice_room")}</InfoTip></h2>
       {!ended && data?.isHost && ["ready", "preparing", "closing"].includes(data.state) && <IconButton size="sm" variant="ghost" aria-label={t("discordRoom.close_voice_room")} title={t("discordRoom.close_voice_room")} icon={<PhoneOff size={ICON_SIZE.sm} />} disabled={pending} onClick={() => setConfirmClose(true)} />}
     </div>
     {ended && <p>{t("discordRoom.the_meeting_has_ended_its_voice")}</p>}
-    {error && <p role="alert">{t("discordRoom.could_not_confirm_the_voice_room")} <Button variant="ghost" size="sm" onClick={() => { setSignalRetry(value => value + 1); void reload(); }} disabled={pending}>{t("discordRoom.retry")}</Button></p>}
+    {error && <p role="alert">{t("discordRoom.could_not_confirm_the_voice_room")} <Button variant="ghost" onClick={() => { setSignalRetry(value => value + 1); void reload(); }} disabled={pending}>{t("discordRoom.retry")}</Button></p>}
     {!data && !error && <p role="status">{t("discordRoom.checking_the_voice_room")}</p>}
-    {ready && safeInvite && <Stack direction="row" wrap><a href={safeInvite} target="_blank" rel="noopener noreferrer" className={buttonClass({variant: "discord", size: "sm"})}><DiscordLogo />{t("discordRoom.join_on_discord")}</a></Stack>}
+    {ready && safeInvite && <Stack direction="row" wrap><a href={safeInvite} target="_blank" rel="noopener noreferrer" className={buttonClass({variant: "discord"})}><DiscordLogo />{t("discordRoom.join_on_discord")}</a></Stack>}
     {!ended && data?.state === "preparing" && <p role="status">{t("discordRoom.preparing_the_room_please_check_again")}</p>}
     {!ended && data?.state === "closing" && <p role="status">{t("discordRoom.removing_the_voice_room")}</p>}
     {!ended && data?.isHost && <>
-      {!data.linked && <Stack direction="row" wrap><LocalizedLink to="/settings/account" className={buttonClass({variant:"outline", size:"sm"})}>{t("discordRoom.link_discord_account")}</LocalizedLink></Stack>}
+      {!data.linked && <Stack direction="row" wrap><LocalizedLink to="/settings/account" className={buttonClass({variant:"outline"})}>{t("discordRoom.link_discord_account")}</LocalizedLink></Stack>}
       {safeServer && data.state !== "ready" && <p><a href={safeServer} target="_blank" rel="noopener noreferrer">{t("discordRoom.join_the_orider_discord_server")}</a></p>}
-      {canOpen && <Stack direction="row" wrap><Button variant="discord" size="sm" leadingIcon={<DiscordLogo />} loading={pending} onClick={() => void mutate(false)}>{t(data.state === "preparing" ? "discordRoom.retry_room_setup" : "discordRoom.open_voice_room")}</Button></Stack>}
+      {canOpen && <Stack direction="row" wrap><Button variant="discord" leadingIcon={<DiscordLogo />} loading={pending} onClick={() => void mutate(false)}>{t(data.state === "preparing" ? "discordRoom.retry_room_setup" : "discordRoom.open_voice_room")}</Button></Stack>}
       {confirmClose && <div role="group" aria-label={t("discordRoom.confirm_closing_the_voice_room")}>
         <p>{t("discordRoom.closing_the_room_also_ends_the")}</p>
         <Button variant="danger" loading={pending} onClick={() => void mutate(true)}>{t("discordRoom.confirm_close")}</Button>
         <Button variant="ghost" disabled={pending} onClick={() => setConfirmClose(false)}>{t("discordRoom.go_back")}</Button>
       </div>}
     </>}
-    {!ended && data && !data.isHost && ["none", "closed"].includes(data.state) && <p>{t("discordRoom.join_here_after_the_organizer_opens")}</p>}
   </Card>;
 }

@@ -204,10 +204,10 @@ describe('코스부터 준비하는 모집 작성',()=>{
     expect(screen.getByRole('region',{name:'코스 지도와 고도표'})).toBeTruthy();
     expect(screen.getByRole('link',{name:/기존 세그먼트 상세/})).toBeTruthy();
   });
-  it('직접 추가한 체크포인트 이름·유형·거리·메모를 수정한다',()=>{
+  it('직접 추가한 체크포인트 이름·유형·거리·메모를 수정한다',async()=>{
     render(<Harness initial={{...createSeed().meetings[2]!,courseCheckpoints:[{name:'원래 지점',source:'manual'}]}}/>);
-    fireEvent.click(screen.getByText(/체크포인트 확인·수정/,{selector:'summary'}));
-    fireEvent.change(screen.getByLabelText('체크포인트 이름'),{target:{value:'카페 재집결'}});
+    fireEvent.click(screen.getByText(/체크포인트 확인·수정/));
+    fireEvent.change(await screen.findByLabelText('체크포인트 이름'),{target:{value:'카페 재집결'}});
     fireEvent.change(screen.getByLabelText('유형'),{target:{value:'재집결'}});
     fireEvent.change(screen.getByLabelText('출발부터 거리 (km)'),{target:{value:'12.5'}});
     fireEvent.change(screen.getByLabelText('체크포인트 메모'),{target:{value:'입구에서 기다려요.'}});
@@ -215,11 +215,11 @@ describe('코스부터 준비하는 모집 작성',()=>{
     expect(points.textContent).toContain('카페 재집결');expect(points.textContent).toContain('12.5km');expect(points.textContent).toContain('입구에서 기다려요.');
   });
 
-  it('체크포인트 입력 표시를 읽기 좋게 바꿔도 원본 거리와 유형 코드는 유지한다',()=>{
+  it('체크포인트 입력 표시를 읽기 좋게 바꿔도 원본 거리와 유형 코드는 유지한다',async()=>{
     const distance=31.264664971566393;const onChange=vi.fn();
     render(<CoursePreparation meeting={{...createSeed().meetings[2]!,courseCheckpoints:[{name:'보급소',source:'course',type:'FOOD',distanceKm:distance}]}} onChange={onChange} onBusyChange={vi.fn()}/>);
-    fireEvent.click(screen.getByText(/체크포인트 확인·수정/,{selector:'summary'}));
-    expect((screen.getByLabelText('출발부터 거리 (km)') as HTMLInputElement).value).toBe('31.26');
+    fireEvent.click(screen.getByText(/체크포인트 확인·수정/));
+    expect((await screen.findByLabelText('출발부터 거리 (km)') as HTMLInputElement).value).toBe('31.26');
     expect((screen.getByLabelText('유형') as HTMLInputElement).value).toBe('음식·보급');expect(onChange).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('체크포인트 이름'),{target:{value:'편의점 보급'}});
     expect(onChange.mock.calls[0]![0].courseCheckpoints[0]).toMatchObject({type:'FOOD',distanceKm:distance});

@@ -344,7 +344,6 @@
     "closing_the_room_also_ends_the": "Closing the room also ends the call for everyone connected.",
     "confirm_close": "Confirm close",
     "go_back": "Go back",
-    "join_here_after_the_organizer_opens": "Join here after the organizer opens a voice room.",
     "open_voice_room": "Open voice room",
     "retry_room_setup": "Retry room setup"
   },
@@ -418,7 +417,6 @@
   },
   "meetingPeopleCopy": {
     "cancelled": "{{value1}} cancelled",
-    "no_one_is_waiting": "No one is waiting.",
     "place_offered": "Place offered",
     "you": "You",
     "message": "{{value1}}",
@@ -618,9 +616,6 @@
     "this_meeting_was_cancelled": "This meeting was cancelled.",
     "this_meeting_has_ended_check_your": "This meeting has ended. Check your result below.",
     "my_attendance": "My attendance",
-    "groups": "Groups",
-    "jump_to_notices": "Jump to notices",
-    "jump_to_roster": "Jump to roster",
     "ride_together_indoors": "Ride together indoors",
     "select_this_meeting_on_the_app": "Select this meeting on the app’s ride preparation screen. Connect your indoor bike and trainer, then start at the agreed time; the meeting course is applied automatically. Follow each other’s progress on the meeting map, where indoor riders are labelled ‘Indoor’.",
     "attending_waiting": "{{value1}} / {{value2}} attending · {{value3}} waiting",

@@ -187,9 +187,9 @@ export default function MeetingRecapShareDialog({ recap, uid, ownActivityId, pub
         </ToggleControls>
         <Stack gap="var(--space-2)">
           <Stack direction="row" gap="var(--space-2)" wrap>
-            <Button size="sm" variant="outline" leadingIcon={<ImagePlus size={ICON_SIZE.sm} />} disabled={sharing}
+            <Button variant="outline" leadingIcon={<ImagePlus size={ICON_SIZE.sm} />} disabled={sharing}
               onClick={() => fileInput.current?.click()}>{recapText("share.pickPhoto")}</Button>
-            {photo && <Button size="sm" variant="ghost" disabled={sharing}
+            {photo && <Button variant="ghost" disabled={sharing}
               onClick={() => { photoRequest.current++; setError(null); setPhoto(null); }}>{t("crewCard.removePhoto")}</Button>}
           </Stack>
           <input ref={fileInput} type="file" accept="image/*" hidden onChange={(e) => { void pickPhoto(e); }} />

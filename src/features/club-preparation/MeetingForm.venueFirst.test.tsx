@@ -266,8 +266,10 @@ describe("실내·실외를 먼저 고르는 모임 작성 (#1779)", () => {
     expect(terms).toEqual(["모임 이름", "실내 / 실외", "모임 종류", "일시", "집결 장소", "정원", "비용", "합류 지점"]);
     expect(document.querySelector(".cp-review-summary")!.textContent).toContain("12,000원");
     expect(screen.queryByText("안내 없음")).toBeNull();
-    const check = screen.getByRole("checkbox").closest("label")!;
+    const check = screen.getByRole("checkbox").closest(".cp-date-check")!;
     expect(check.textContent).toContain("2030-10-25 (금) 08:00에 개최하는 모임이 맞습니다.");
+    fireEvent.click(screen.getByText(/에 개최하는 모임이 맞습니다/));
+    expect(screen.getByRole("checkbox")).toHaveProperty("checked", true);
     expect(check.nextElementSibling).toBe(screen.getByRole("button", { name: "모집 시작" }).parentElement);
   });
 

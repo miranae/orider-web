@@ -63,7 +63,7 @@ export default function MeetingSchedule({ schedule, language }: Props) {
     {view === "calendar" && <>
       <div className="club-schedule__heading"><Text as="h3" variant="subtitle" aria-live="polite">{dateLabel(`${month}-01`, { year: "numeric", month: "long" })}</Text><div className="club-schedule__navigation">
         <Button variant="ghost" size="sm" aria-label={c.previous} onClick={() => move(-1)} leadingIcon={<ChevronLeft />} />
-        <Button variant="secondary" size="sm" onClick={() => { setMonth(today.slice(0, 7)); setSelected(today); }}>{c.today}</Button>
+        <Button variant="secondary" size="sm" touchHeight onClick={() => { setMonth(today.slice(0, 7)); setSelected(today); }}>{c.today}</Button>
         <Button variant="ghost" size="sm" aria-label={c.next} onClick={() => move(1)} leadingIcon={<ChevronRight />} />
       </div></div>
       <div className="club-schedule__calendar" role="group" aria-label={c.calendar}>
@@ -77,7 +77,7 @@ export default function MeetingSchedule({ schedule, language }: Props) {
           </div>;
         })}
       </div>
-      <div className="club-schedule__heading"><Text as="h3" variant="subtitle">{selected ? dateLabel(selected, { month: "long", day: "numeric", weekday: "long" }) : c.monthAll}</Text>{selected && <Button variant="ghost" size="sm" onClick={() => setSelected(null)}>{c.monthAll}</Button>}</div>
+      <div className="club-schedule__heading"><Text as="h3" variant="subtitle">{selected ? dateLabel(selected, { month: "long", day: "numeric", weekday: "long" }) : c.monthAll}</Text>{selected && <Button variant="ghost" size="sm" touchHeight onClick={() => setSelected(null)}>{c.monthAll}</Button>}</div>
     </>}
     {schedule.undatedCount > 0 && <Text as="p" variant="caption" tone="secondary">{language.startsWith("en") ? `${schedule.undatedCount} posts have no clear date. Check the cafe.` : `날짜를 확인하지 못한 글 ${schedule.undatedCount}개는 카페에서 확인하세요.`}</Text>}
     <div className="club-schedule__agenda" aria-live="polite">{visible.length === 0 ? <Text as="p" tone="secondary">{c.empty}</Text> : visible.map(([date, items]) => <section className="club-schedule__date-group" key={date} aria-label={date}>
