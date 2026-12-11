@@ -5,6 +5,7 @@ import { getRuntimeConfig, isEmulatorRuntime } from "../../services/runtimeConfi
 import { logClientError } from "../../services/errorLogger";
 import { watchWorldReadiness, type WorldErrorReporter } from "./worldReadiness";
 import { useFirebaseServices, type FirebaseServices } from "../../contexts/FirebaseServicesContext";
+import { spectatorDiagnosticNow, spectatorViewDiagnostics } from "./spectatorViewDiagnostics";
 
 export interface WorldEventMarker {
   id: string;
@@ -47,6 +48,17 @@ export interface WorldEventFrame {
   track?: string | null;
   /** 어느 구독의 응답인지 가릴 수 없는 프레임이면 true. 선택 격차를 쓰지 않는다. */
   trackUnknown?: boolean;
+  /** 운영 월드가 이 소켓에서 화면 반영 진단 메시지를 처리한다. */
+  spectatorDiagnostics?: boolean;
+}
+
+type SpectatorMapRender = ReturnType<typeof spectatorViewDiagnostics>["mapRendered"];
+
+export interface SpectatorDiagnosticVisit {
+  sessionId?: string;
+  disconnectedAt: number | null;
+  mapDisconnectedAt?: number | null;
+  mapRendered: SpectatorMapRender | null;
 }
 
 type WorldEventDelta = Partial<Pick<WorldEventFrame, "roster" | "counts" | "viewers">> &
@@ -113,7 +125,7 @@ interface SignalSubscription {
 
 export function useWorldEvent(
   eventId: string | undefined, user: User | null | undefined, track?: string | null, viewport?: WorldViewport, signal?: SignalSubscription, trackBib?: number, allowGuest = false,
-  production = false,
+  production = false, spectatorVisit?: SpectatorDiagnosticVisit,
 ) {
   const services = useFirebaseServices();
   const signalOnly = signal !== undefined;
@@ -137,8 +149,11 @@ export function useWorldEvent(
     const report: WorldErrorReporter = (source, error, context) =>
       logClientError(source, error, context, services, identity);
     const viewerSessionId = !identity && allowGuest ? viewerSessionIdForEvent(event) : undefined;
+    const visit = url === productionEndpoint && identity && !signalOnly ? spectatorVisit : undefined;
+    const diagnosticSessionId = visit ? (visit.sessionId ??= globalThis.crypto?.randomUUID?.()) : undefined;
     let disposed = false;
     let socket: WebSocket | undefined;
+    let diagnostics: ReturnType<typeof spectatorViewDiagnostics> | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let readinessGrace: ReturnType<typeof setTimeout> | undefined;
     let delayMs = 1000;
@@ -150,6 +165,16 @@ export function useWorldEvent(
     let generation = 0;
     let initial: ReturnType<typeof setTimeout> | undefined;
     let trackRetry: ReturnType<typeof setTimeout> | undefined;
+    const stopDiagnostics = (flush = false) => {
+      diagnostics?.stop(flush);
+      diagnostics = undefined;
+      if (visit) {
+        visit.mapRendered = null;
+        const now = spectatorDiagnosticNow();
+        visit.disconnectedAt ??= now;
+        visit.mapDisconnectedAt ??= now;
+      }
+    };
     const open = async () => {
       if (!ready || denied || disposed) return;
       const attempt = ++generation;
@@ -163,6 +188,11 @@ export function useWorldEvent(
         if (disposed || !ready || attempt !== generation) return;
         const connection = new WebSocket(url);
         socket = connection;
+        const connectionDiagnostics = diagnosticSessionId && visit
+          ? spectatorViewDiagnostics(event, connection, spectatorDiagnosticNow(), visit.disconnectedAt, visit.mapDisconnectedAt ?? null,
+              () => { visit.mapDisconnectedAt = null; }) : undefined;
+        diagnostics = connectionDiagnostics;
+        if (visit) visit.mapRendered = connectionDiagnostics?.mapRendered ?? null;
         initial = setTimeout(() => {
           if (socket !== connection) return;
           report("RideWorld.eventFirstFrame", new Error("World event first frame timed out"), { eventId: event });
@@ -182,7 +212,9 @@ export function useWorldEvent(
           try {
             pendingTracks.push(options.current.track ?? null);
             lastSentAt = Date.now();
-            connection.send(JSON.stringify({ v: 1, type: "event_subscribe", eventId: event, token, ...(appCheck ? { appCheck } : {}), guest: !identity && allowGuest, viewerSessionId, signalOnly, signalTopic, ...options.current }));
+            connection.send(JSON.stringify({ v: 1, type: "event_subscribe", eventId: event, token,
+              ...(appCheck ? { appCheck } : {}), guest: !identity && allowGuest, viewerSessionId,
+              spectatorDiagnosticSessionId: diagnosticSessionId, signalOnly, signalTopic, ...options.current }));
           } catch (error) {
             report("RideWorld.subscribeEvent", error, { eventId: event });
             connection.close();
@@ -218,7 +250,8 @@ export function useWorldEvent(
         });
         connection.addEventListener("message", ({ data }) => {
           try {
-            const frame = JSON.parse(String(data)) as WorldEventFrame | WorldEventDelta | MeetingSignal;
+            const raw = String(data);
+            const frame = JSON.parse(raw) as WorldEventFrame | WorldEventDelta | MeetingSignal;
             if (disposed || liveScope.current !== scope || socket !== connection || frame.eventId !== event) return;
             if (frame.v !== 1) throw new Error("Unsupported World event protocol version");
             if (frame.type === "event_signal") {
@@ -280,6 +313,8 @@ export function useWorldEvent(
               };
             } else return;
             delayMs = 1000;
+            connectionDiagnostics?.receive(latest, raw);
+            if (visit && latest.spectatorDiagnostics === true) visit.disconnectedAt = null;
             setState({ scope, services, viewer: identity, frame: latest });
           } catch (error) {
             report("RideWorld.decodeEvent", error, { eventId: event });
@@ -292,6 +327,7 @@ export function useWorldEvent(
             report("RideWorld.eventClosed", new Error("World event socket closed"), { eventId: event, code });
           }
           socket = undefined;
+          stopDiagnostics();
           hasFrame = false;
           clearTimeout(initial);
           clearTimeout(trackRetry);
@@ -323,6 +359,7 @@ export function useWorldEvent(
       clearTimeout(trackRetry);
       const connection = socket;
       socket = undefined;
+      if (connection) stopDiagnostics(true);
       hasFrame = false;
       subscribeCurrent.current = null;
       connection?.close();
@@ -349,9 +386,10 @@ export function useWorldEvent(
       clearTimeout(retry);
       clearTimeout(initial);
       clearTimeout(trackRetry);
+      if (socket) stopDiagnostics(true);
       if (socket && socket.readyState < WebSocket.CLOSING) socket.close();
     };
-  }, [eventId, scope, signalOnly, signalTopic, user, allowGuest, services, production]);
+  }, [eventId, scope, signalOnly, signalTopic, user, allowGuest, services, production, spectatorVisit]);
   useEffect(() => { subscribeCurrent.current?.(); }, [track, viewport?.lat, viewport?.lon, trackBib]);
   return state?.scope === scope && state.services === services && state.viewer === (user ?? null) ? state.frame : null;
 }

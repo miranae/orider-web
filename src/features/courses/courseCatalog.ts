@@ -46,6 +46,14 @@ export function matchesCourseSearch(course: CourseData, tokens: readonly string[
   return tokens.every((token) => text.includes(token));
 }
 
+/**
+ * 체감난도 거르기에 쓰는 난도 — 사용자가 고른 `difficulty` 가 있으면 그 값, 없으면 서버 계산 난도(#2246).
+ * `difficulty` 는 만들 때 고르지 않아도 되는 칸이라 대부분 비어 있어, 그것만 비교하면 결과가 0개가 된다.
+ */
+export function courseFilterDifficulty(course: Pick<CourseData, "difficulty" | "computedDifficulty">): number | null {
+  return course.difficulty ?? course.computedDifficulty ?? null;
+}
+
 export function filterAndSortCourses(courses: CourseData[], filters: CourseCatalogFilters): CourseData[] {
   let filtered = courses;
   const queryTokens = tokenizeCourseSearch(filters.searchQuery);
@@ -59,7 +67,7 @@ export function filterAndSortCourses(courses: CourseData[], filters: CourseCatal
   }
 
   if (filters.difficultyFilter != null) {
-    filtered = filtered.filter((course) => course.difficulty === filters.difficultyFilter);
+    filtered = filtered.filter((course) => courseFilterDifficulty(course) === filters.difficultyFilter);
   }
 
   if (filters.distanceMinKm != null) {

@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useMemo, useRef, useState } from "react";
-import EventMap, { type LocationData } from "../../components/event/EventMap";
+import EventMap, { type LocationData, type RenderedPositionSample } from "../../components/event/EventMap";
 import { LocalizedLink as Link } from "../../components/LocalizedLink";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { logClientError } from "../../services/errorLogger";
@@ -14,7 +14,7 @@ import type { MeetingSpectatorSnapshot } from "./types";
 import type { SpectatorLocationSource } from "./useMeetingSpectator";
 import "./spectator.css";
 
-export default function MeetingSpectatorView({snapshot, now, receivedAt, en, preferences, onPreferencesChange, locationSource = "normal"}: {preferences?: SpectatorPreferences; onPreferencesChange?: (patch: Partial<SpectatorPreferences>) => void; snapshot: MeetingSpectatorSnapshot; now: number; receivedAt: number; en: boolean; locationSource?: SpectatorLocationSource}) {
+export default function MeetingSpectatorView({snapshot, now, receivedAt, en, preferences, onPreferencesChange, locationSource = "normal", onParticipantSamplesRendered, participantSamplesConnection}: {preferences?: SpectatorPreferences; onPreferencesChange?: (patch: Partial<SpectatorPreferences>) => void; snapshot: MeetingSpectatorSnapshot; now: number; receivedAt: number; en: boolean; locationSource?: SpectatorLocationSource; onParticipantSamplesRendered?: (samples: RenderedPositionSample[]) => void; participantSamplesConnection?: object}) {
   const services = useFirebaseServices();
   const user = services.auth?.currentUser ?? null;
   const { t: clubText } = useTranslation("clubMeeting");
@@ -40,6 +40,7 @@ export default function MeetingSpectatorView({snapshot, now, receivedAt, en, pre
   const mapTarget = prefs.mapMode === "rider" && reference && !staleRider(reference, now) &&
     (reference.status === "RIDING" || reference.status === "STOPPED") ? reference.uid : null;
   const locations: LocationData[] = riders.filter(r => r.uid === mapTarget || visible.some(p => p.uid === r.uid)).map(r => ({uid: r.uid, lat: r.lat, lng: r.lng, displayName: r.displayName,
+    sampledAtMs: onParticipantSamplesRendered ? r.sampledAtMs : undefined,
     speedAvailable: r.speedMps !== null, distanceAvailable: r.progressM !== null,
     speed: r.speedMps === null ? 0 : r.speedMps * 3.6, distance: r.progressM ?? 0, status: r.status,
     bib: null, category: null, rank: null, overallRank: null, lastCp: null, geohash: null}));
@@ -75,7 +76,7 @@ export default function MeetingSpectatorView({snapshot, now, receivedAt, en, pre
           {/* 코스 전체 보기는 글자 버튼 대신 코스 이름 옆 작은 맞춤 아이콘으로 둔다(코스맵의 전체 경로 보기와 같은 모양). */}
           <IconButton size="sm" variant="ghost" aria-label={clubText("meetingSpectatorViewCopy.show_entire_course")} title={clubText("meetingSpectatorViewCopy.show_entire_course")} icon={<LocateFixed size={ICON_SIZE.sm} />} onClick={() => { update({mapMode: "course"}); setMapRevision(v => v + 1); }} /></div>
           <p>{(snapshot.course.distanceM / 1000).toFixed(1)} km</p></div> : <h2>{clubText("meetingSpectatorViewCopy.rider_positions_on_map")}</h2>}</div>
-        <div className="club-live-map"><EventMap key={`${snapshot.course?.courseId ?? "free-ride"}/${mapRevision}`} locations={locations} selectedUid={mapTarget} selectedFocusRequest={followRequest} onSelectParticipant={uid => { if (uid) setSelected(uid); }} courseLatlngs={courseLatlngs} preserveSelectionOnPopupClose followSelected onLogError={(source, error, context) => logClientError(source, error, context, services, user)} /></div>
+        <div className="club-live-map"><EventMap key={`${snapshot.course?.courseId ?? "free-ride"}/${mapRevision}`} locations={locations} selectedUid={mapTarget} selectedFocusRequest={followRequest} onSelectParticipant={uid => { if (uid) setSelected(uid); }} courseLatlngs={courseLatlngs} preserveSelectionOnPopupClose followSelected onLogError={(source, error, context) => logClientError(source, error, context, services, user)} onParticipantSamplesRendered={onParticipantSamplesRendered} participantSamplesConnection={participantSamplesConnection} /></div>
       </Card>}
       <Card aria-label={clubText("meetingSpectatorViewCopy.selected_rider")}>
         <div className="club-live-heading"><h2>{selectedPerson?.displayName ?? clubText("meetingSpectatorViewCopy.choose_a_friend_to_watch")}</h2>

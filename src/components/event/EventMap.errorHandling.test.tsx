@@ -19,10 +19,11 @@ vi.mock("react-map-gl/mapbox", async () => {
 
   return {
     default: forwardRef(function Map(
-      { children, onLoad, onError }: {
+      { children, onLoad, onError, onRender }: {
         children?: React.ReactNode;
         onLoad?: (e: { target: unknown }) => void;
         onError?: (e: Record<string, unknown>) => void;
+        onRender?: (e: { target: unknown }) => void;
         [k: string]: unknown;
       },
       ref: React.ForwardedRef<{ getCanvas: () => HTMLCanvasElement | null }>,
@@ -33,7 +34,8 @@ vi.mock("react-map-gl/mapbox", async () => {
       // 최신 핸들러를 ref에 유지해 stale-closure 없이 커스텀 이벤트에서 사용한다.
       const latestOnLoad = useRef(onLoad);
       const latestOnError = useRef(onError);
-      useEffect(() => { latestOnLoad.current = onLoad; latestOnError.current = onError; });
+      const latestOnRender = useRef(onRender);
+      useEffect(() => { latestOnLoad.current = onLoad; latestOnError.current = onError; latestOnRender.current = onRender; });
 
       useImperativeHandle(ref, () => ({ getCanvas: () => canvasRef.current }), []);
 
@@ -48,12 +50,15 @@ vi.mock("react-map-gl/mapbox", async () => {
           const detail = (e as CustomEvent).detail ?? { target: {} };
           latestOnLoad.current?.(detail as { target: unknown });
         };
+        const handleRender = (e: Event) => latestOnRender.current?.({ target: (e as CustomEvent).detail });
 
         container.addEventListener("test:maperror", handleError);
         container.addEventListener("test:mapload", handleLoad);
+        container.addEventListener("test:maprender", handleRender);
         return () => {
           container.removeEventListener("test:maperror", handleError);
           container.removeEventListener("test:mapload", handleLoad);
+          container.removeEventListener("test:maprender", handleRender);
         };
       }, []); // 마운트 한 번만 등록. 최신 핸들러는 latestOn* ref로 참조.
 
@@ -108,6 +113,32 @@ function fireMapError(detail: Record<string, unknown>) {
     );
   });
 }
+
+it("같은 위치 표본은 연결당 한 번 확인하고 재연결 직후에도 다시 확인한다", () => {
+  const sample = { uid: "rider", sampledAtMs: 100 };
+  const props = {
+    locations: [{ ...sample, lat: 37, lng: 127, status: "RIDING", displayName: "라이더",
+      speed: null, distance: null, bib: null, category: null, rank: null, overallRank: null, lastCp: null, geohash: null }],
+    selectedUid: null,
+    onSelectParticipant: vi.fn(),
+  };
+  const first = vi.fn();
+  const second = vi.fn();
+  const fireRender = () => act(() => {
+    screen.getByTestId("map-stub").dispatchEvent(new CustomEvent("test:maprender", {
+      detail: { getLayer: () => ({}), isSourceLoaded: () => true, queryRenderedFeatures: () => [{ properties: sample }] },
+    }));
+  });
+  const { rerender } = render(<EventMap {...props} onParticipantSamplesRendered={first} participantSamplesConnection={first} />);
+  fireRender();
+  fireRender();
+  expect(first).toHaveBeenCalledExactlyOnceWith([sample]);
+
+  rerender(<EventMap {...props} onParticipantSamplesRendered={second} participantSamplesConnection={second} />);
+  fireRender();
+  fireRender();
+  expect(second).toHaveBeenCalledExactlyOnceWith([sample]);
+});
 
 function fireMapLoad(target: unknown = {}) {
   act(() => {

@@ -578,6 +578,7 @@
   "src/features/ride-world/accountWorldSignal.ts",
   "src/features/ride-world/activityMapSignalPool.ts",
   "src/features/ride-world/followWorldSignal.ts",
+  "src/features/ride-world/spectatorViewDiagnostics.ts",
   "src/features/ride-world/useFriendListSignal.ts",
   "src/features/ride-world/useWorldEvent.ts",
   "src/features/ride-world/worldReadiness.ts",
