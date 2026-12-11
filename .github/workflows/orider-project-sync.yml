@@ -1,0 +1,50 @@
+name: Orider 프로젝트 동기화
+on:
+  issues:
+    types: [opened, closed, reopened, status_changed, labeled, unlabeled]
+  pull_request_target:
+    types: [opened, closed, reopened, edited, labeled, unlabeled, ready_for_review, converted_to_draft]
+  issue_comment:
+    types: [created, edited]
+  workflow_dispatch:
+    inputs:
+      number:
+        description: 갱신할 이슈 또는 PR 번호
+        required: true
+        type: number
+  schedule:
+    - cron: '37 18 * * *'
+permissions: {}
+concurrency:
+  group: orider-project-${{ github.repository }}-${{ github.event.issue.number || github.event.pull_request.number || inputs.number || 'reconcile' }}
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: >-
+      github.repository_owner == 'miranae' &&
+      vars.ORIDER_PROJECT_SYNC_APP_ID != '' &&
+      (github.event_name != 'issue_comment' || github.event.comment.user.login == 'ansrudska')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: 프로젝트 전용 앱 토큰 발급
+        id: app
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.ORIDER_PROJECT_SYNC_APP_ID }}
+          private-key: ${{ secrets.ORIDER_PROJECT_SYNC_APP_PRIVATE_KEY }}
+          owner: miranae
+          permission-contents: read
+          permission-issues: read
+          permission-pull-requests: read
+          permission-organization-projects: write
+      - name: 신뢰된 버전으로 프로젝트 갱신
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          PROJECT_SYNC_REF: 84dcbc7dfa9522a8f7f5734d708a4e0517a8b74e
+        run: |
+          set -euo pipefail
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/miranae/orider-tools/contents/bots/projects/sync.py?ref=$PROJECT_SYNC_REF" \
+            > "$RUNNER_TEMP/orider-project-sync.py"
+          python3 "$RUNNER_TEMP/orider-project-sync.py"
