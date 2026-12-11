@@ -290,7 +290,12 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
   const shown = outage && activeState.data ? {...activeState, receivedAt: outage.receivedAt,
     data: {...activeState.data, serverNowMs: outage.data.serverNowMs, locations: outage.data.locations}} : activeState;
   const shownWorldFrame = worldCovers && !outage ? activeState.worldFrame : undefined;
-  const onParticipantSamplesRendered = shownWorldFrame?.spectatorDiagnostics === true
-    ? (samples: RenderedPositionSample[]) => spectatorVisit.mapRendered?.(shownWorldFrame, samples) : undefined;
-  return { ...shown, locationSource, onParticipantSamplesRendered, reload: () => setRetry(v => v + 1) };
+  const participantSamplesConnection = shownWorldFrame?.spectatorDiagnostics === true
+    ? spectatorVisit.mapRendered ?? undefined : undefined;
+  const onParticipantSamplesRendered = shownWorldFrame && participantSamplesConnection
+    ? (samples: RenderedPositionSample[]) => {
+      if (spectatorVisit.mapRendered === participantSamplesConnection) participantSamplesConnection(shownWorldFrame, samples);
+    } : undefined;
+  return { ...shown, locationSource, onParticipantSamplesRendered, participantSamplesConnection,
+    reload: () => setRetry(v => v + 1) };
 }
