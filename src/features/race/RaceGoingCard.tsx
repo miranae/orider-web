@@ -11,14 +11,24 @@ import { fetchRaceGoing, saveRaceGoing, type RaceGoingSummary } from "./raceGoin
 import type { RaceItem } from "./raceApi";
 
 type Load = { summary: RaceGoingSummary | null; loading: boolean; error: boolean };
+type RaceGoingCardProps = { race: Pick<RaceItem, "id" | "status" | "distances"> };
 
 /**
  * 대회 상세의 "나가요" 카드. 대회 접수가 아니라 Orider 안의 표시다 — 접수는 공식 페이지에서 한다.
  * 이름은 친구·같은 클럽 사람만 서버가 보내 주고, 나머지는 수로만 보인다.
  */
-export function RaceGoingCard({ race }: { race: Pick<RaceItem, "id" | "status" | "distances"> }) {
-  const { t } = useTranslation("event");
+export function RaceGoingCard({ race }: RaceGoingCardProps) {
   const { user, signIn } = useAuth();
+  const uid = user?.uid ?? null;
+  // 참가 정보와 진행 중인 요청의 화면 상태를 대회·계정에 묶는다.
+  return <RaceGoingCardForViewer key={JSON.stringify([race.id, uid])} race={race} uid={uid} signIn={signIn} />;
+}
+
+function RaceGoingCardForViewer({ race, uid, signIn }: RaceGoingCardProps & {
+  uid: string | null;
+  signIn: () => Promise<void>;
+}) {
+  const { t } = useTranslation("event");
   const services = useFirebaseServices();
   const [load, setLoad] = useState<Load>({ summary: null, loading: true, error: false });
   const [attempt, setAttempt] = useState(0);
@@ -28,7 +38,6 @@ export function RaceGoingCard({ race }: { race: Pick<RaceItem, "id" | "status" |
   const [saveError, setSaveError] = useState(false);
   const ended = race.status === "ended";
   const choices = race.distances.map((d) => d.label);
-  const uid = user?.uid ?? null;
 
   useEffect(() => {
     let cancelled = false;
@@ -41,7 +50,7 @@ export function RaceGoingCard({ race }: { race: Pick<RaceItem, "id" | "status" |
         setLoad({ summary: null, loading: false, error: true });
       });
     return () => { cancelled = true; };
-  }, [services, race.id, uid, attempt]);
+  }, [services, race.id, attempt]);
 
   async function save(going: boolean, distanceLabel: string | null) {
     setSaving(true);
@@ -59,7 +68,7 @@ export function RaceGoingCard({ race }: { race: Pick<RaceItem, "id" | "status" |
   }
 
   function start() {
-    if (!user) {
+    if (!uid) {
       void signIn().catch(() => {});
       return;
     }
@@ -122,7 +131,7 @@ export function RaceGoingCard({ race }: { race: Pick<RaceItem, "id" | "status" |
 
       {summary && !ended && !mine && !picking && (
         <Button variant="primary" onClick={start} loading={saving} style={{ alignSelf: "flex-start" }}>
-          {user ? t("race.going.button") : t("race.going.signIn")}
+          {uid ? t("race.going.button") : t("race.going.signIn")}
         </Button>
       )}
 
