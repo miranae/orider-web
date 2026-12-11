@@ -1,0 +1,27 @@
+/* 모임 일시 칸과 고르는 창. 휴대폰은 아래에서, 넓은 화면은 가운데에 뜬다. */
+.cp-picker-trigger { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); width:100%; min-height:var(--dim-button-height); padding:var(--space-1) var(--space-3); border:1px solid transparent; border-radius:var(--r-md); background:var(--control-fill); color:var(--ink-0); font:inherit; text-align:start; cursor:pointer; }
+.cp-picker-trigger>span { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--space-1) var(--space-2); min-width:0; }
+.cp-picker-trigger small { color:var(--ink-2); font-size:var(--fs-sm); }
+.cp-picker-trigger>svg { flex-shrink:0; color:var(--ink-2); }
+.cp-picker-trigger[data-empty] { color:var(--ink-2); }
+.cp-picker-trigger[aria-invalid] { border-color:var(--color-error); }
+.cp-picker { position:fixed; inset:0; z-index:300; display:flex; align-items:flex-end; justify-content:center; background:color-mix(in srgb, black 50%, transparent); }
+.cp-picker__sheet { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-3); box-sizing:border-box; width:100%; max-width:30rem; max-height:100%; overflow-y:auto; padding:var(--space-4) var(--space-5); padding-bottom:calc(var(--space-5) + max(env(safe-area-inset-bottom,0px), var(--orider-host-safe-bottom,0px))); border-radius:var(--r-lg) var(--r-lg) 0 0; background:var(--bg-1); color:var(--ink-0); }
+.cp-picker__heading { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); }
+.cp-picker__heading h2 { margin:0; font-size:var(--fs-md); font-weight:600; }
+.cp-picker__summary { margin:0; font-size:var(--fs-xl); }
+.cp-picker__days { display:flex; gap:var(--space-2); overflow-x:auto; padding-block:var(--space-1); }
+.cp-picker__day { display:grid; place-items:center; align-content:center; flex:0 0 3.25rem; min-height:3.75rem; border:0; border-radius:var(--r-md); background:var(--bg-2); color:var(--ink-0); font:inherit; font-size:var(--fs-sm); cursor:pointer; }
+.cp-picker__day[aria-pressed="true"] { background:var(--lime); color:var(--primary-fg); }
+.cp-picker__error { margin:0; color:var(--color-error); font-size:var(--fs-sm); text-align:center; }
+.cp-wheel { --cp-wheel-row:3rem; position:relative; display:flex; isolation:isolate; }
+.cp-wheel::before { content:""; position:absolute; z-index:-1; inset-inline:0; top:calc(var(--cp-wheel-row) * 2); height:var(--cp-wheel-row); border-radius:var(--r-md); background:var(--bg-2); }
+.cp-wheel__column { flex:1; box-sizing:border-box; height:calc(var(--cp-wheel-row) * 5); padding-block:calc(var(--cp-wheel-row) * 2); overflow-y:auto; overscroll-behavior:contain; scroll-snap-type:y mandatory; scrollbar-width:none; border-radius:var(--r-md); }
+.cp-wheel__column::-webkit-scrollbar { display:none; }
+.cp-wheel__option { display:grid; place-items:center; height:var(--cp-wheel-row); scroll-snap-align:center; color:var(--ink-2); font-size:var(--fs-lg); font-variant-numeric:tabular-nums; cursor:pointer; user-select:none; }
+.cp-wheel__option[aria-selected="true"] { color:var(--ink-0); font-weight:700; }
+@media(min-width:48rem) {
+  .cp-picker { align-items:center; }
+  .cp-picker__sheet { border-radius:var(--r-lg); padding-bottom:var(--space-5); }
+}
+@media(max-height:40rem) { .cp-wheel { --cp-wheel-row:2.5rem; } }

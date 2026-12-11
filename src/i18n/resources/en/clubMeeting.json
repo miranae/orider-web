@@ -658,5 +658,13 @@
     "verified": "Verified",
     "did_not_finish": "DNF",
     "rider_result_pending": "Result pending"
-  }
+  },
+  "집결 일시": "Meeting date and time",
+  "출발 일시": "Start date and time",
+  "날짜와 시각을 선택해주세요.": "Choose a date and time.",
+  "오전·오후": "AM or PM",
+  "정하기": "Set",
+  "이미 지난 시각이에요.": "This time has already passed.",
+  "집결 시각보다 일러요.": "Earlier than the meeting time.",
+  "합류 시각을 선택해주세요.": "Choose a join time."
 }

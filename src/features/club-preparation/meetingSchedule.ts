@@ -35,3 +35,55 @@ export function meetingDateTimeLabel(date: string, time: string, locale = "ko"):
   const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(day);
   return `${date} (${weekday}) ${time}`.trim();
 }
+
+const DAY_MS = 86_400_000;
+/** 모임 일시는 한국 시각이므로 「오늘」도 한국 날짜로 센다. */
+export function meetingToday(now: number = Date.now()): string {
+  return new Date(now + 9 * 3_600_000).toISOString().slice(0, 10);
+}
+
+export function addMeetingDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** 오늘부터 count 일의 날짜(YYYY-MM-DD). */
+export function meetingDaysFromToday(count: number, now: number = Date.now()): string[] {
+  const today = meetingToday(now);
+  return Array.from({ length: count }, (_, index) => addMeetingDays(today, index));
+}
+
+/** 「12월 19일 (토)」처럼 요일까지 읽는 날짜. */
+export function meetingDayLabel(date: string, locale = "ko"): string {
+  const day = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(day.getTime())) return date;
+  const year = date.slice(0, 4) === meetingToday().slice(0, 4) ? {} : { year: "numeric" as const };
+  return new Intl.DateTimeFormat(locale, { ...year, month: "long", day: "numeric", weekday: "short", timeZone: "UTC" }).format(day);
+}
+
+/** 오전·오후는 번역 문구를 받는다 — 런타임에 따라 Intl 이 한국어에서도 「PM」을 내놓는다. */
+export function meetingTimeLabel(time: string, am: string, pm: string, locale = "ko"): string {
+  const matched = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!matched) return time;
+  const hour = Number(matched[1]);
+  const clock = `${hour % 12 || 12}:${matched[2]}`;
+  const period = hour < 12 ? am : pm;
+  return /^(en|es|pt)/.test(locale) ? `${clock} ${period}` : `${period} ${clock}`;
+}
+
+/** 5분 단위 분 목록. 이미 저장된 다른 분은 사라지지 않게 함께 싣는다. */
+export function minuteChoices(current: number): number[] {
+  const list = Array.from({ length: 12 }, (_, index) => index * 5);
+  return list.includes(current) ? list : [...list, current].sort((a, b) => a - b);
+}
+
+/**
+ * 집결 시각을 옮긴 만큼 합류 시각도 옮긴다. 간격을 잃지 않도록, 같은 날을 벗어나거나
+ * 원래 집결보다 이른(이미 확인이 필요한) 합류 시각은 그대로 둔다.
+ */
+export function shiftMeetingTime(time: string, from: string, to: string): string {
+  if (![time, from, to].every((value) => /^\d{2}:\d{2}$/.test(value)) || time < from) return time;
+  const minutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+  const shifted = minutes(time) + minutes(to) - minutes(from);
+  if (shifted > 1439) return time;
+  return `${String(Math.floor(shifted / 60)).padStart(2, "0")}:${String(shifted % 60).padStart(2, "0")}`;
+}

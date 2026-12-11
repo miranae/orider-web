@@ -658,5 +658,13 @@
     "joinedNamed": "Te has unido a {{name}}.",
     "joinFailed": "No se pudo unir al club. Inténtalo de nuevo.",
     "ride": "Rodar en esta salida"
-  }
+  },
+  "집결 일시": "Fecha y hora de encuentro",
+  "출발 일시": "Fecha y hora de salida",
+  "날짜와 시각을 선택해주세요.": "Elige una fecha y una hora.",
+  "오전·오후": "a. m. o p. m.",
+  "정하기": "Confirmar",
+  "이미 지난 시각이에요.": "Esta hora ya pasó.",
+  "집결 시각보다 일러요.": "Es anterior a la hora de encuentro.",
+  "합류 시각을 선택해주세요.": "Elige una hora de incorporación."
 }
