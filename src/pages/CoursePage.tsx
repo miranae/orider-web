@@ -63,6 +63,8 @@ import { useSignInResolve } from "../hooks/useSignInResolve";
 import { revealFocusTarget } from "../services/focusTarget";
 import { Button, Card, Chip, IconButton, Text, buttonClass, Input, Textarea, DropdownSelect } from "../theme/components";
 import { courseTagLabel, primaryCourseTags } from "../features/courses/courseTags";
+import { CourseSportField } from "../features/courses/CourseSportField";
+import { courseSportChoice, courseSportsForChoice, courseSportsFromData, type CourseSportChoice } from "../features/courses/courseSports";
 import { CourseRidePlanSection } from "../features/courses/CourseRidePlanSection";
 import { canonicalDisplayShowsValue } from "@shared/types/canonicalDisplay";
 import { courseAnalysisNoteKey, useCourseAnalysis } from "../hooks/useCourseAnalysis";
@@ -121,6 +123,8 @@ interface CourseData {
   visibility?: "public" | "private";
   curated?: boolean;
   hidden?: boolean;
+  /** 종목 태그(#2230) — 문서 원본 값. 표시는 courseSportsFromData 로 읽는다. */
+  sports?: unknown;
 }
 
 const OFFICIAL_COURSE_BOT_UID = "orider_official";
@@ -439,6 +443,8 @@ function CoursePageContent() {
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState("");
   const [editDesc, setEditDesc] = useState("");
+  // 종목 태그(#2230): 상세의 연필·편집 탭에서도 종목을 바꾼다 — 별도 편집 화면에만 있으면 기존 동선에서 못 고친다.
+  const [editSport, setEditSport] = useState<CourseSportChoice>("both");
   const [saving, setSaving] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
 
@@ -887,6 +893,7 @@ function CoursePageContent() {
     if (!course || !canEdit) return;
     setEditName(course.name);
     setEditDesc(course.description || "");
+    setEditSport(courseSportChoice(courseSportsFromData(course.sports)));
     setEditing(true);
     setDetailTab("edit");
     setTimeout(() => nameInputRef.current?.focus(), 50);
@@ -915,7 +922,8 @@ function CoursePageContent() {
     setSaving(true);
     try {
       const fn = httpsCallable(functions, "updateMyCourse");
-      await fn({ courseId, name: trimName, description: trimDesc });
+      // "둘 다"는 null — 서버가 칸을 지운다.
+      await fn({ courseId, name: trimName, description: trimDesc, sports: courseSportsForChoice(editSport) });
       setEditing(false);
       setDetailTab("overview");
       showToast(t("error.updateSuccess"));
@@ -942,7 +950,7 @@ function CoursePageContent() {
   const canEdit = isOwner && course?.trackLoadState !== "loading";
   const isAdmin = tokenAdmin || profileHasAdminFlag(profile);
   useEffect(() => {
-    if (detailTab === "edit" && canEdit && course && !editing) { setEditing(true); setEditName(course.name); setEditDesc(course.description || ""); }
+    if (detailTab === "edit" && canEdit && course && !editing) { setEditing(true); setEditName(course.name); setEditDesc(course.description || ""); setEditSport(courseSportChoice(courseSportsFromData(course.sports))); }
   }, [detailTab, canEdit, course, editing]);
 
   const hostBack = useHostWebBack("courses");
@@ -1095,6 +1103,7 @@ function CoursePageContent() {
           </div>
           <div className="course-hero-chips">
             {officialCourse && <Chip variant="accent">{t("badge.official")}</Chip>}
+            {courseSportsFromData(course.sports)?.map((sport) => <Chip key={sport} variant="default">{t(`edit.sports.${sport}`)}</Chip>)}
             {isAdmin && course.hidden === true && <Chip variant="accent"><Resolvable resolve={{ onClick: () => { if (unhideButtonRef.current) revealFocusTarget(unhideButtonRef.current); } }}>{t("admin.hiddenBadge")}</Resolvable></Chip>}
             {course.regions.map((r) => (
               <Chip key={r} variant="accent">{r}</Chip>
@@ -1360,6 +1369,7 @@ function CoursePageContent() {
               />
               <div className="text-[length:var(--fs-xs)] text-right" style={{ color: "var(--ink-4)" }}>{t("form.charLimit", { current: editDesc.length, max: 200 })}</div>
             </div>
+            <CourseSportField value={editSport} onChange={setEditSport} />
             <div style={COURSE_INLINE_WRAP_STYLE}>
               <Button
                 onClick={handleSaveEdit}

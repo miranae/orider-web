@@ -4,6 +4,8 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { CourseSportField } from "../features/courses/CourseSportField";
+import { courseSportsForChoice, type CourseSportChoice } from "../features/courses/courseSports";
 import { localeTag } from "../utils/localeDate";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
@@ -189,6 +191,8 @@ export default function CreateCoursePage() {
   const [description, setDescription] = useState("");
   // 노면/난이도 — 생성 시 입력(기존엔 편집 후에만 설정 가능했음, #489). 빈 값 허용.
   const [surface, setSurface] = useState<"" | "paved" | "gravel" | "mixed">("");
+  // 종목 태그(#2230) — 기본 "둘 다"(칸 없음). 한 종목에만 맞는 코스일 때만 고른다.
+  const [sportChoice, setSportChoice] = useState<CourseSportChoice>("both");
   const [difficulty, setDifficulty] = useState<number | null>(null);
 
   // Submission
@@ -270,7 +274,7 @@ export default function CreateCoursePage() {
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select")) return;
 
       e.preventDefault();
       const delta = e.key === "ArrowLeft" ? -1 : 1;
@@ -411,6 +415,7 @@ export default function CreateCoursePage() {
     Boolean(name.trim()) ||
     Boolean(description.trim()) ||
     Boolean(surface) ||
+    sportChoice !== "both" ||
     difficulty !== null ||
     Boolean(gpxXml) ||
     rangeChanged
@@ -501,6 +506,7 @@ export default function CreateCoursePage() {
           name,
           description,
           surface: surface || null,
+          sports: courseSportsForChoice(sportChoice),
           difficulty,
         });
         result = res.data;
@@ -513,6 +519,7 @@ export default function CreateCoursePage() {
           name,
           description,
           surface: surface || null,
+          sports: courseSportsForChoice(sportChoice),
           difficulty,
         });
         result = res.data;
@@ -523,6 +530,7 @@ export default function CreateCoursePage() {
           name,
           description,
           surface: surface || null,
+          sports: courseSportsForChoice(sportChoice),
           difficulty,
         });
         result = res.data;
@@ -533,6 +541,7 @@ export default function CreateCoursePage() {
           name,
           description,
           surface: surface || null,
+          sports: courseSportsForChoice(sportChoice),
           difficulty,
         });
         result = res.data;
@@ -917,6 +926,8 @@ export default function CreateCoursePage() {
                 className="w-full"
               />
             </div>
+
+            <CourseSportField value={sportChoice} onChange={setSportChoice} />
 
             {/* 노면 — 생성 시 입력(#489) */}
             <div>

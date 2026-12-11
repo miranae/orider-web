@@ -671,6 +671,8 @@
   "participantTable.col.speed": "速度",
   "participantTable.status.lostSignal": "無訊號",
   "filter.region": "地區",
+  "filter.searchPlaceholder": "活動名稱或地區",
+  "button.search": "搜尋",
   "filter.statusLabel": "活動狀態",
   "filter.typeLabel": "活動類型",
   "filter.dateLabel": "日期範圍",
