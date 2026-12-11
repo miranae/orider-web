@@ -13,7 +13,8 @@ import { useToast } from "../../contexts/ToastContext";
 import { useDialog } from "../../contexts/DialogContext";
 import { EmptyState, ErrorState, LoadingSkeleton, PageHeader, PermissionGate } from "../../components/redesign";
 import { Button, Card, Text, Input, Textarea } from "../../theme/components";
-import { COURSE_SPORT_CHOICES, courseSportChoice, courseSportsForChoice, courseSportsFromData, type CourseSportChoice } from "../../features/courses/courseSports";
+import { CourseSportField } from "../../features/courses/CourseSportField";
+import { courseSportChoice, courseSportsForChoice, courseSportsFromData, type CourseSportChoice } from "../../features/courses/courseSports";
 
 type Surface = "paved" | "gravel" | "mixed" | "";
 
@@ -246,29 +247,8 @@ export default function CourseEditPage() {
       <Card padding="none" style={{ padding: 'var(--space-5)', marginBottom: 'var(--space-4)' }}>
         <h2 className="text-[length:var(--fs-sm)] font-semibold mb-3" style={{ color: "var(--ink-1)" }}>{t("edit.sectionCharacteristics")}</h2>
 
-        <div style={{ marginBottom: 'var(--space-4)' }}>
-          <Text as="div" variant="eyebrow" style={{ marginBottom: "var(--space-1-5)" }}>{t("edit.sports")}</Text>
-          <div role="radiogroup" aria-label={t("edit.sports")} className="flex items-center flex-wrap" style={{ gap: "var(--space-1-5)" }}>
-            {COURSE_SPORT_CHOICES.map((choice) => {
-              const active = sportChoice === choice;
-              return (
-                <Button
-                  key={choice}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setSportChoice(choice)} variant="secondary" size="sm"
-                  style={{
-                    background: active ? "var(--bg-3)" : "transparent",
-                    color: active ? "var(--ink-0)" : "var(--ink-3)",
-                    fontWeight: active ? 600 : 400,
-                  }}
-                >
-                  {t(`edit.sports.${choice}`)}
-                </Button>
-              );
-            })}
-          </div>
+        <div style={{ marginBottom: "var(--space-4)" }}>
+          <CourseSportField value={sportChoice} onChange={setSportChoice} />
         </div>
 
         <div style={{ marginBottom: 'var(--space-4)' }}>

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { mockCallableInvocations, setCallableResult, setDocData } from "../../__tests__/mocks/firebase";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
@@ -16,10 +16,10 @@ describe("course edit sport tag (#2230)", () => {
     setCallableResult("updateMyCourse", { data: { ok: true } });
     renderWithProviders(<CourseEditPage />, { route: "/ko/course/course-1/edit", authenticated: true });
 
-    const group = await screen.findByRole("radiogroup", { name: courseKo["edit.sports"] });
-    expect(within(group).getByRole("radio", { name: courseKo["edit.sports.bike"] })).toHaveAttribute("aria-checked", "true");
+    const group = await screen.findByRole("combobox", { name: courseKo["edit.sports"] });
+    expect(group).toHaveValue("bike");
 
-    fireEvent.click(within(group).getByRole("radio", { name: courseKo["edit.sports.both"] }));
+    fireEvent.change(group, { target: { value: "both" } });
     fireEvent.click(screen.getByRole("button", { name: courseKo["edit.saveChanges"] }));
 
     await waitFor(() => expect(mockCallableInvocations.some((call) => call.name === "updateMyCourse")).toBe(true));
@@ -29,7 +29,7 @@ describe("course edit sport tag (#2230)", () => {
   it("태그가 없는 코스는 '둘 다'로 열린다", async () => {
     setDocData("courses/course-1", { name: "북한강 코스", description: "", creatorId: "test-uid", distance: 30000, elevationGain: 210 });
     renderWithProviders(<CourseEditPage />, { route: "/ko/course/course-1/edit", authenticated: true });
-    const group = await screen.findByRole("radiogroup", { name: courseKo["edit.sports"] });
-    expect(within(group).getByRole("radio", { name: courseKo["edit.sports.both"] })).toHaveAttribute("aria-checked", "true");
+    const group = await screen.findByRole("combobox", { name: courseKo["edit.sports"] });
+    expect(group).toHaveValue("both");
   });
 });

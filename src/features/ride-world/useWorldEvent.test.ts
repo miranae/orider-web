@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { User } from "firebase/auth";
-import { isProductionWorldEventEnabled, isProductionWorldSignalEnabled, TRACK_RETRY_LIMIT, TRACK_RETRY_MS, useWorldEvent } from "./useWorldEvent";
+import { isProductionWorldEventEnabled, isProductionWorldSignalEnabled, TRACK_RETRY_LIMIT, TRACK_RETRY_MS, useWorldEvent, type SpectatorDiagnosticVisit } from "./useWorldEvent";
 import { resetRuntimeConfigForTests } from "../../services/runtimeConfig";
 import { logClientError } from "../../services/errorLogger";
 
@@ -75,6 +75,57 @@ it("운영 구독에 App Check 토큰을 보내고 4001 만료 뒤 새 토큰으
   act(() => second.open());
   expect(second.sent[0]).toMatchObject({ token: "fresh-id", appCheck: "app-check" });
   expect(control.services.getAppCheckToken).toHaveBeenLastCalledWith(true);
+});
+
+it("관전 진단은 서버 지원이 확인된 뒤 첫 수신과 지도 반영·재연결을 따로 기록한다", async () => {
+  resetRuntimeConfigForTests({ firebaseProjectId: "miranae-orider-g1", worldEventViewsEnabled: true });
+  const visit: SpectatorDiagnosticVisit = {disconnectedAt: null, mapRendered: null};
+  const { result, rerender } = renderHook(({ eventId }) =>
+    useWorldEvent(eventId, user, null, undefined, undefined, undefined, false, true, visit),
+    { initialProps: {eventId: "meeting" as string | undefined} });
+  await waitFor(() => expect(FakeSocket.instances).toHaveLength(1));
+  const first = FakeSocket.instances[0]!;
+  act(() => first.open());
+  const sessionId = first.sent[0]?.spectatorDiagnosticSessionId;
+  expect(sessionId).toMatch(/^[0-9a-f-]{36}$/);
+  act(() => first.receive(snapshot));
+  expect(first.sent.filter(message => message.type === "event_view_diagnostic")).toHaveLength(0);
+
+  vi.useFakeTimers();
+  act(() => first.close(4001));
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  const second = FakeSocket.instances[1]!;
+  act(() => second.open());
+  expect(second.sent[0]?.spectatorDiagnosticSessionId).toBe(sessionId);
+  const rider = { id: "marker", uid: "rider", kind: "virtual", status: "riding", lat: 37, lon: 127, capturedAt: 100 };
+  const capable = { ...snapshot, spectatorDiagnostics: true, markers: [rider] };
+  act(() => second.receive(capable));
+  const messages = () => second.sent.filter(message => message.type === "event_view_diagnostic");
+  expect(messages()).toMatchObject([{stage: "first_frame", revision: 1, receivedFrames: 1, appliedUpdates: 0, reconnectMs: 1000, mapRecoveryMs: null}]);
+  act(() => visit.mapRendered?.(result.current!, [{uid: "rider", sampledAtMs: 90}]));
+  expect(messages()).toHaveLength(1);
+  await act(async () => { await vi.advanceTimersByTimeAsync(40); });
+  act(() => {
+    visit.mapRendered?.(result.current!, [{uid: "rider", sampledAtMs: 100}]);
+    visit.mapRendered?.(result.current!, [{uid: "rider", sampledAtMs: 100}]);
+  });
+  expect(messages()[1]).toMatchObject({stage: "first_applied", appliedRevision: 1, appliedUpdates: 1, mapRecoveryMs: 1040});
+  const rosterDelta = { v: 1, type: "event_delta", eventId: "meeting", revision: 2, updatedAt: 2, roster: [{uid: "rider", state: "RIDING"}], viewers: 2 };
+  act(() => second.receive(rosterDelta));
+  await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+  expect(messages()[2]).toMatchObject({stage: "summary", revision: 2, receivedFrames: 1, appliedUpdates: 1,
+    receivedBytes: new TextEncoder().encode(JSON.stringify(capable) + JSON.stringify(rosterDelta)).byteLength});
+  act(() => second.receive({...rosterDelta, revision: 3}));
+  rerender({eventId: undefined});
+  expect(messages()[3]).toMatchObject({stage: "final", revision: 3, receivedFrames: 0, appliedUpdates: 0});
+  await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+  rerender({eventId: "meeting"});
+  await act(async () => {});
+  const third = FakeSocket.instances[2]!;
+  act(() => third.open());
+  expect(third.sent[0]?.spectatorDiagnosticSessionId).toBe(sessionId);
+  act(() => third.receive(capable));
+  expect(third.sent[1]).toMatchObject({stage: "first_frame", reconnectMs: 2000});
 });
 
 it("운영 신호 전용 구독은 토픽별 플래그가 켜졌을 때만 운영 월드에 연결한다(g1-web#4214)", async () => {

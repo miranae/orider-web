@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { mockCallableInvocations, setCallableResult } from "../__tests__/mocks/firebase";
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
 import courseKo from "../i18n/resources/ko/course.json";
@@ -14,7 +14,7 @@ async function openGpxForm() {
   const view = renderWithProviders(<CreateCoursePage />, { authenticated: true, route: "/ko/course/create?mode=gpx" });
   await screen.findByRole("button", { name: "GPX 업로드" });
   fireEvent.change(view.container.querySelector('input[type="file"]')!, { target: { files: [new File([GPX], "route.gpx", { type: "application/gpx+xml" })] } });
-  const group = await screen.findByRole("radiogroup", { name: courseKo["edit.sports"] });
+  const group = await screen.findByRole("combobox", { name: courseKo["edit.sports"] });
   fireEvent.change(screen.getByPlaceholderText(courseKo["form.courseNamePlaceholder"]), { target: { value: "강변 러닝 코스" } });
   return group;
 }
@@ -27,7 +27,7 @@ describe("create course sport tag (#2230)", () => {
   it("기본은 '둘 다'이고 그대로 등록하면 sports: null(칸 없음)을 보낸다", async () => {
     setCallableResult("createCourseFromGpx", { data: { courseId: "new-1" } });
     const group = await openGpxForm();
-    expect(within(group).getByRole("radio", { name: courseKo["edit.sports.both"] })).toHaveAttribute("aria-checked", "true");
+    expect(group).toHaveValue("both");
     fireEvent.click(screen.getByRole("button", { name: courseKo["button.register"] }));
     await waitFor(() => expect(gpxCall()).toBeDefined());
     expect(gpxCall()).toMatchObject({ name: "강변 러닝 코스", sports: null });
@@ -36,7 +36,7 @@ describe("create course sport tag (#2230)", () => {
   it("'러닝만'을 고르면 sports: ['run'] 을 보낸다", async () => {
     setCallableResult("createCourseFromGpx", { data: { courseId: "new-2" } });
     const group = await openGpxForm();
-    fireEvent.click(within(group).getByRole("radio", { name: courseKo["edit.sports.run"] }));
+    fireEvent.change(group, { target: { value: "run" } });
     fireEvent.click(screen.getByRole("button", { name: courseKo["button.register"] }));
     await waitFor(() => expect(gpxCall()).toBeDefined());
     expect(gpxCall()).toMatchObject({ sports: ["run"] });
