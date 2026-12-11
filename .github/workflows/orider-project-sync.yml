@@ -34,6 +34,7 @@ jobs:
           app-id: ${{ vars.ORIDER_PROJECT_SYNC_APP_ID }}
           private-key: ${{ secrets.ORIDER_PROJECT_SYNC_APP_PRIVATE_KEY }}
           owner: miranae
+          repositories: orider-g1-app,orider-g1-web,orider-web,orider-admin-web,orider-tools,orider-doc
           permission-contents: read
           permission-issues: read
           permission-pull-requests: read
