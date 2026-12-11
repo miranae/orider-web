@@ -258,7 +258,7 @@ describe("실내·실외를 먼저 고르는 모임 작성 (#1779)", () => {
   });
 
   it("새 모임 요약은 적은 항목만 싣고 모임 종류·비용을 보이며 날짜 확인은 버튼 바로 위에 둔다", () => {
-    const outdoor: Meeting = { ...fresh, title: "남산 번개", venue: "outdoor", place: "반포 한강공원", fee: 12000,
+    const outdoor: Meeting = { ...fresh, title: "남산 번개", venue: "outdoor", place: "반포 한강공원", fee: 12000, courseSource: gpx,
       joins: [{ id: "main", place: "반포 한강공원", time: "08:00" }] };
     render(<MeetingForm state={state([])} initial={outdoor} draftNamespace="vf.review" onSave={vi.fn()} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "모집글 미리보기" }));

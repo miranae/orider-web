@@ -8,7 +8,7 @@ import { Button } from "../../theme/components/Button";
 import { Stack } from "../../theme/components/Stack";
 import { Field, Input, Select, Textarea } from "../../theme/components/Input";
 import type { CourseSource, Meeting, MeetingVenue, State } from "./domain";
-import { courseFitsVenue, indoorCourseIssue } from "./domain";
+import { courseFitsVenue, meetingCourseIssue } from "./domain";
 import { clearCourse, courseStartPlace } from "./meetingCoursePlan";
 import CoursePreparation from "./CoursePreparation";
 import CoursePreview, { CourseSummary } from "./CoursePreview";
@@ -279,10 +279,10 @@ export default function MeetingForm({
       failWithFix(mt("실내 모임인지 실외 모임인지 선택해주세요."), "venue");
       return;
     }
-    // 실내 모임은 이어진 코스 경로가 있어야 출발 시각에 시작할 수 있다 — 저장 전에 막는다(2026-11-14).
-    const indoorIssue = indoorCourseIssue(draft, state.meetings.find((meeting) => meeting.id === initial.id));
-    if (indoorIssue) {
-      failWithFix(mt(indoorIssue), "course");
+    // 실내·실외 모두 코스가 있어야 열 수 있다 — 저장 전에 막는다.
+    const courseIssue = meetingCourseIssue(draft, state.meetings.find((meeting) => meeting.id === initial.id));
+    if (courseIssue) {
+      failWithFix(mt(courseIssue), "course");
       return;
     }
     if (!existing && !dateConfirmed) {
@@ -391,9 +391,9 @@ export default function MeetingForm({
       goFix("join");
       return;
     }
-    const indoorIssue = indoorCourseIssue(draft, state.meetings.find((meeting) => meeting.id === initial.id));
-    if (indoorIssue) {
-      failWithFix(mt(indoorIssue), "course");
+    const courseIssue = meetingCourseIssue(draft, state.meetings.find((meeting) => meeting.id === initial.id));
+    if (courseIssue) {
+      failWithFix(mt(courseIssue), "course");
       goFix("course");
       return;
     }
@@ -679,11 +679,8 @@ export default function MeetingForm({
             onChange={(e) => patch({ title: e.target.value })}
           />
         </Field>
-        {/* 실내는 코스가 있어야 열 수 있어 펼쳐 두고, 실외는 나중에 정해도 되어 접어 둔다. */}
-        <details className="cp-divider" open={indoor}>
-          <summary>
-            {mt("코스")} <span className="cp-muted">{draft.courseSource?.name ?? (indoor ? "" : mt("나중에 정해도 돼요"))}</span>
-          </summary>
+        <section className="cp-course-section">
+          <h3 className="ds-field__label">{mt("코스")}</h3>
         <CoursePreparation
           meeting={completeDraft()}
           onChange={(next) => {
@@ -706,7 +703,7 @@ export default function MeetingForm({
           }}
           onBusyChange={setReading}
         />
-        </details>
+        </section>
         <details className="cp-divider">
           <summary>{mt("자세한 설정")}</summary>
           <div className="cp-stack">

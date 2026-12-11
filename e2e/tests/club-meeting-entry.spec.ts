@@ -88,7 +88,6 @@ test("ko: 실내·실외를 먼저 고르고 그에 맞는 코스만 고른다 (
   await expect(confirm).toContainText("한강 자전거길");
   await shot("03-venue-switch-confirm");
   await confirm.getByRole("button", { name: "실외로 바꾸고 코스 비우기" }).click();
-  await page.locator("summary", { hasText: "나중에 정해도 돼요" }).click();
   await expect(tabs).toHaveText(["기존 코스 가져오기", "GPX로 준비하기", "세그먼트로 준비하기"]);
   await expect(page.locator(".cp-imported-summary")).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "집결 장소", exact: true })).toBeVisible();
@@ -127,7 +126,6 @@ test("ko: 실외 GPX의 실제 출발 장소를 집결 장소와 미리보기에
   await page.getByRole("link", { name: /주말 라이더/ }).click();
   await page.getByRole("link", { name: "모임 만들기", exact: true }).click();
   await page.getByRole("radio", { name: /실외/ }).check();
-  await page.locator("summary", { hasText: "나중에 정해도 돼요" }).click();
   await page.getByRole("tab", {name: "GPX로 준비하기"}).click();
   const track = Array.from({ length: 60 }, (_, i) => `<trkpt lat="${37.5 + i * .00018}" lon="127"/>`).join("");
   await page.locator('input[type="file"]').setInputFiles({

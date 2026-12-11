@@ -17,6 +17,7 @@ const filled: Meeting = {
   place: "반포 한강공원",
   // 실내·실외는 필수다(#1547) — 고르지 않으면 미리보기로 넘어가지 않는다.
   venue: "outdoor",
+  courseSource: { kind: "gpx", name: "남산.gpx" },
   joins: [{ id: "main", place: "반포 한강공원", time: "08:00" }],
 };
 const state = (meetings: Meeting[]): State => ({

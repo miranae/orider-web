@@ -12,7 +12,7 @@ import MeetingForm from "./MeetingForm";
 import i18n from "../../i18n";
 import { newClubMeeting } from "./meetingCopy";
 import { draftScope, readDraft, writeDraft } from "./meetingDrafts";
-import type { State } from "./domain";
+import type { Meeting, State } from "./domain";
 vi.mock("./CoursePreparation", () => ({ default: () => null }));
 vi.mock("./CoursePreview", () => ({
   default: () => null,
@@ -151,7 +151,7 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
     afterEach(() => vi.useRealTimers());
     // 고르는 창은 지난 시각을 받지 않는다 — 저장해 둔 초안의 시각이 그사이 지난 경우를 재현한다.
     const renderForm = (existing: boolean, time: string, onSave = vi.fn()) => {
-      const meeting = { ...initial, time: "12:00" };
+      const meeting: Meeting = { ...initial, time: "12:00", courseSource: { kind: "gpx", name: "남산.gpx" } };
       const scope = existing ? "limit-edit" : "limit-new";
       writeDraft(`${scope}.${draftScope(meeting, existing)}`, { ...meeting, time }, existing ? 4 : undefined);
       render(
