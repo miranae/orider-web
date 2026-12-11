@@ -99,7 +99,7 @@
   "기존 세그먼트로 코스 소개": "Introduce the course with segments",
   "기존 코스": "Existing course",
   "기존 코스 가져오기": "Import an existing course",
-  "기존 코스 불러오기": "Load existing courses",
+  "코스를 불러오고 있어요.": "Loading courses…",
   "기존 코스 이름 검색": "Search course names",
   "기존 코스를 가져오거나 GPX·세그먼트로 함께 달릴 길을 준비하세요.": "Import a course, upload GPX, or choose segments to prepare the ride.",
   "기존 코스를 불러오지 못했어요. 다시 시도해주세요.": "Could not load courses. Please try again.",

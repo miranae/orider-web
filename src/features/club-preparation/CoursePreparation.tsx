@@ -223,6 +223,13 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePre
       setLoading(false);
     }
   };
+  // 기존 코스 칸이 열리면 목록을 바로 보여준다 — 처음 열 때와 다른 탭에서 돌아올 때가 같아야 한다.
+  const needsCourses = activeMode === "saved-course" && browsingCourses && courses === null;
+  const loadCourses = useRef(load);
+  loadCourses.current = load;
+  useEffect(() => {
+    if (needsCourses) void loadCourses.current();
+  }, [needsCourses]);
   // 목록에는 경로가 없다 — 고른 코스 하나의 경로를 받은 뒤 가져온다(#1545).
   const importCourse = async (course: SavedCourseChoice) => {
     const version = ++readVersion.current;
@@ -358,8 +365,7 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePre
                 meeting.courseSource?.kind !== "saved-course"
               ) {
                 setBrowsingCourses(true);
-                // 이미 고른 탭을 다시 눌러도 반응이 있어야 한다 — 목록을 바로 불러온다(새 모임은 이 탭이 기본이라
-                // 눌러도 화면이 그대로여서 "반응 없음" 으로 보였다).
+                // 불러오기에 실패한 채 같은 탭을 다시 누르면 다시 불러온다.
                 if (courses === null) void load();
               }
               setMode(value);
@@ -378,21 +384,12 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePre
           {!browsingCourses ? (
             <Stack direction="row" wrap><Button size="sm"
               variant="outline"
-              onClick={() => {
-                setBrowsingCourses(true);
-                if (courses === null) void load();
-              }}
+              onClick={() => setBrowsingCourses(true)}
             >
               {mt("다른 코스 찾기")}
             </Button></Stack>
           ) : courses === null ? (
-            <Stack direction="row" wrap><Button size="sm"
-              variant="outline"
-              loading={loading}
-              onClick={() => void load()}
-            >
-              {mt("기존 코스 불러오기")}
-            </Button></Stack>
+            !error && <p role="status">{mt("코스를 불러오고 있어요.")}</p>
           ) : (
             <>
               <Field
