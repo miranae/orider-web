@@ -64,6 +64,19 @@ describe("filterAndSortCourses", () => {
     expect(result.map((item) => item.id)).toEqual(["a"]);
   });
 
+  it("체감난도는 사용자가 고른 값이 없으면 서버 계산 난도로 비교한다 — 대부분 비어 있어 0개가 되던 버그 (#2246)", () => {
+    const courses = [
+      course("rated", { difficulty: 2, computedDifficulty: 4 }),
+      course("computed", { difficulty: null, computedDifficulty: 2 }),
+      course("unknown", { difficulty: null, computedDifficulty: null }),
+      course("legacy"),
+    ];
+    expect(filterAndSortCourses(courses, { ...baseFilters, difficultyFilter: 2 }).map((c) => c.id).sort()).toEqual(["computed", "rated"]);
+    // 사용자가 고른 값이 우선이다 — 계산 난도 4 인 "rated" 는 4 로 거르면 빠진다.
+    expect(filterAndSortCourses(courses, { ...baseFilters, difficultyFilter: 4 }).map((c) => c.id)).toEqual([]);
+    expect(filterAndSortCourses(courses, baseFilters)).toHaveLength(4);
+  });
+
   it("filters by surface and difficulty, then sorts by popularity", () => {
     const result = filterAndSortCourses([
       course("a", { surface: "gravel", difficulty: 3, likeCount: 2 }),

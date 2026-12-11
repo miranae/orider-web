@@ -11,6 +11,7 @@ import { ICON_SIZE } from "../../theme/tokens/icon";
 import { localeTag } from "../../utils/localeDate";
 import { fetchRace, formatRaceDate, formatRaceDistance, type RaceItem } from "../../features/race/raceApi";
 import { RACE_STATUS_CHIP } from "../../features/race/RaceList";
+import { RaceGoingCard } from "../../features/race/RaceGoingCard";
 import "../../features/race/RaceList.css";
 
 const LONG_DATE: Intl.DateTimeFormatOptions = { year: "numeric", month: "long", day: "numeric", weekday: "short" };
@@ -95,6 +96,7 @@ export default function RaceDetailPage() {
           {t("race.officialLink")} <ExternalLink size={ICON_SIZE.sm} aria-hidden="true" />
         </a>
       )}
+      <RaceGoingCard race={race} />
     </div>
   );
 }

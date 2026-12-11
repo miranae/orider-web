@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onSnapshot } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { useSpectatorPreferences } from "./preferences";
-import { useMeetingSpectator, WORLD_CONNECT_GRACE_MS } from "./useMeetingSpectator";
+import { useMeetingSpectator, WORLD_CONNECT_GRACE_MS, WORLD_FRAME_STALL_MS } from "./useMeetingSpectator";
 import { spectatorFixture } from "./fixtures";
+import { liveRiders } from "./presentation";
 type SignalSnapshot = { data: () => {info: {status: string}} };
 const control = vi.hoisted(() => ({request: vi.fn(), signals: [] as {path: string; next: (snapshot?: SignalSnapshot) => void; error: (error: unknown) => void; stop: ReturnType<typeof vi.fn>}[], services: {auth: {currentUser: {uid: "member"} as {uid: string} | null}, functions: {}, firestore: {}, ensureAppCheckReady: vi.fn(async () => {})}}));
 import type { useWorldEvent, WorldEventFrame } from "../ride-world/useWorldEvent";
@@ -286,6 +287,49 @@ const serverMarker = (uid: string, capturedAt: number, progressM: number, gapToL
 const serverFrame = (revision: number, capturedAt = Date.now(), riding = 3, markers = [serverMarker("rider-one", capturedAt, 2600, 0), serverMarker("rider-two", capturedAt, 2500, 100), serverMarker("rider-three", capturedAt, 2000, 600)]) =>
   ({v: 1 as const, type: "event_snapshot" as const, eventId: "meeting", revision, updatedAt: capturedAt, viewers: 1, counts: {riding, total: riding}, roster: [], markers});
 const openLocationSignals = () => locationSignals().filter(s => s.stop.mock.calls.length === 0);
+
+it("정지 판정된 위치와 같은 표본으로 재연결하면 새 프레임의 지도 렌더를 확인한다", async () => {
+  world.production = true;
+  const fixture = data();
+  const courseFree = {...fixture, course: null, locations: fixture.locations.map(rider => ({...rider, courseId: null}))};
+  control.request.mockImplementation(async () => ({data: courseFree}));
+  const first = vi.fn();
+  const second = vi.fn();
+  const initial = {...serverFrame(1), spectatorDiagnostics: true};
+  let frame = initial;
+  let callback = first;
+  world.subscribe.mockImplementation((event, _user, _track, _viewport, signal, _bib, _guest, _production, visit) => {
+    if (!event || signal || !visit) return null;
+    visit.mapRendered = callback;
+    return frame;
+  });
+  const {result, rerender} = renderHook(() => useMeetingSpectator("club", "meeting", "member"));
+  await waitFor(() => expect(result.current.participantSamplesConnection).toBe(first));
+  const onFirstRender = result.current.onParticipantSamplesRendered;
+  const positions = [{uid: "rider-two", sampledAtMs: initial.markers[1]!.capturedAt}];
+  expect(liveRiders(result.current.data!, Date.now())).toContainEqual(expect.objectContaining(positions[0]));
+  onFirstRender?.(positions);
+  expect(first).toHaveBeenCalledExactlyOnceWith(initial, positions);
+
+  vi.useFakeTimers();
+  // 같은 연결에 새 위치 표본을 한 번 전달해 fake timer 기준으로 정지 타이머를 시작한다.
+  frame = {...serverFrame(2, positions[0]!.sampledAtMs + 1000), spectatorDiagnostics: true};
+  rerender();
+  await act(async () => { await vi.advanceTimersByTimeAsync(WORLD_FRAME_STALL_MS); });
+  expect(openLocationSignals()).toHaveLength(1);
+
+  frame = {...frame, revision: 1};
+  callback = second;
+  rerender();
+  const recovered = [{uid: "rider-two", sampledAtMs: frame.markers[1]!.capturedAt}];
+  expect(result.current.participantSamplesConnection).toBe(second);
+  expect(openLocationSignals()).toHaveLength(1);
+  expect(liveRiders(result.current.data!, Date.now())).toContainEqual(expect.objectContaining(recovered[0]));
+  onFirstRender?.(recovered);
+  result.current.onParticipantSamplesRendered?.(recovered);
+  expect(first).toHaveBeenCalledTimes(1);
+  expect(second).toHaveBeenCalledExactlyOnceWith(frame, recovered);
+});
 
 it("완전한 서버 진행 프레임 동안 위치 신호를 쉬고, 프레임이 멈추면 다시 열어 콜러블로 따라잡은 뒤 재전환한다", async () => {
   world.production = true;

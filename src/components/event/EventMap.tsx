@@ -15,6 +15,7 @@ export interface LocationData {
   uid: string;
   lat: number;
   lng: number;
+  sampledAtMs?: number;
   speed: number | null;
   distance: number | null;
   status: string;
@@ -26,6 +27,8 @@ export interface LocationData {
   lastCp: number | null;
   geohash: string | null;
 }
+
+export type RenderedPositionSample = { uid: string; sampledAtMs: number };
 
 export interface CheckpointMarker {
   cpId: string;
@@ -80,6 +83,10 @@ interface EventMapProps {
   onFatalMapError?: () => void;
   /** 오류 기록 경로. 임베드 운영 화면은 주입 서비스(서버 백업 로그)를 쓰는 기록 함수를 넘긴다. 기본은 logClientError. */
   onLogError?: (source: string, error: unknown, context?: Record<string, unknown>) => void;
+  /** 현재 참가자 원 레이어에 실제로 그려진 위치 표본. 모임 관전의 운영 진단에서만 쓴다. */
+  onParticipantSamplesRendered?: (samples: RenderedPositionSample[]) => void;
+  /** 같은 위치 표본이라도 새 관전 연결에는 다시 렌더 확인을 보낸다. */
+  participantSamplesConnection?: object;
 }
 
 /** WebGL 컨텍스트 손실 후 복구(webglcontextrestored)를 기다리는 시간. 넘으면 치명 오류로 보고 대체한다. */
@@ -123,6 +130,7 @@ function toGeoJSONCollection(locations: LocationData[], selectedUid: string | nu
       },
       properties: {
         uid: loc.uid,
+        ...(loc.sampledAtMs === undefined ? {} : { sampledAtMs: loc.sampledAtMs }),
         displayName: loc.displayName,
         bib: loc.bib,
         status: loc.status,
@@ -282,6 +290,8 @@ export default function EventMap({
   pendingFinish = false,
   onFatalMapError,
   onLogError = logClientError,
+  onParticipantSamplesRendered,
+  participantSamplesConnection,
 }: EventMapProps) {
   const mapboxToken = getMapboxToken();
   const { t } = useTranslation("event");
@@ -364,6 +374,10 @@ export default function EventMap({
   };
 
   const geojson = toGeoJSONCollection(locations, selectedUid, pendingFinish);
+  const renderSamples = onParticipantSamplesRendered
+    ? locations.flatMap(loc => loc.sampledAtMs === undefined ? [] : [[loc.uid, loc.sampledAtMs] as const]) : [];
+  const renderSampleKey = renderSamples.length ? JSON.stringify(renderSamples) : null;
+  const checkedRender = useRef({ connection: participantSamplesConnection, key: null as string | null, retryAt: 0 });
   const routeGeojson = useMemo(
     () => buildRouteGeoJSON(coursePolylines, courseLatlngs),
     [coursePolylines, courseLatlngs]
@@ -415,6 +429,29 @@ export default function EventMap({
         catch (error) { onLogError("EventMap.style", error); }
       }}
       onError={handleMapError}
+      onRender={onParticipantSamplesRendered && renderSampleKey ? ({ target }) => {
+        const now = performance.now();
+        const checked = checkedRender.current;
+        if (checked.connection !== participantSamplesConnection) {
+          checked.connection = participantSamplesConnection;
+          checked.key = null;
+          checked.retryAt = 0;
+        }
+        if (checked.key === renderSampleKey || now < checked.retryAt ||
+            !target.getLayer("participants-circle") || !target.isSourceLoaded("participants")) return;
+        checked.retryAt = now + 100;
+        const expected = new globalThis.Map(renderSamples);
+        const seen = new globalThis.Map<string, number>();
+        for (const feature of target.queryRenderedFeatures({ layers: ["participants-circle"] })) {
+          const { uid, sampledAtMs } = feature.properties ?? {};
+          if (typeof uid === "string" && typeof sampledAtMs === "number" && expected.get(uid) === sampledAtMs) {
+            seen.set(uid, sampledAtMs);
+          }
+        }
+        if (!seen.size) return;
+        checked.key = renderSampleKey;
+        onParticipantSamplesRendered([...seen].map(([uid, sampledAtMs]) => ({ uid, sampledAtMs })));
+      } : undefined}
       onMoveEnd={onWorldViewport ? ({ viewState }) => onWorldViewport({
         lat: Math.round(viewState.latitude * 200) / 200,
         lon: Math.round(viewState.longitude * 200) / 200,

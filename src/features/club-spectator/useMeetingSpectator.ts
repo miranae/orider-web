@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { isLocalWorldEventEnabled, isProductionWorldEventEnabled, isProductionWorldSignalEnabled, useWorldEvent, type WorldEventFrame } from "../ride-world/useWorldEvent";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { isLocalWorldEventEnabled, isProductionWorldEventEnabled, isProductionWorldSignalEnabled, useWorldEvent, type SpectatorDiagnosticVisit, type WorldEventFrame } from "../ride-world/useWorldEvent";
+import type { RenderedPositionSample } from "../../components/event/EventMap";
 import { doc, onSnapshot } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
@@ -31,13 +32,15 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
   // 운영 플래그가 켜지면 월드 위치와 서버 계산 진행·격차를 바로 반영한다. 프레임이 보이는 주행자를 모두 담는 동안에만
   // 위치 변경 신호(=반복 콜러블)를 멈추고, 프레임이 빠지거나 멈추거나 끊기면 신호를 다시 열어 콜러블로 따라잡는다(P11).
   const worldViews = isProductionWorldEventEnabled();
+  const spectatorVisit = useMemo<SpectatorDiagnosticVisit>(() => ({disconnectedAt: null, mapRendered: null}), [scope]);
   const world = useWorldEvent(activeState.data?.status === "LIVE" ? eventId : undefined,
-    uid === services.auth.currentUser?.uid ? services.auth.currentUser : null, selectedUid, undefined, undefined, undefined, false, worldViews);
+    uid === services.auth.currentUser?.uid ? services.auth.currentUser : null, selectedUid, undefined, undefined, undefined, false, worldViews, spectatorVisit);
   const worldActive = world !== null;
   const worldViewsRef = useRef(worldViews);
   worldViewsRef.current = worldViews;
   // 정지 판정은 새 위치 표본(마커 표본 시각·진행·격차 변경)이 온 시각 기준이다. 시청자 수·명단만 바뀐 delta는 세지 않는다.
   const sampleKey = worldViews && world ? JSON.stringify([world.eventId, world.markers.map(m => [m.id, m.capturedAt, m.progressM, m.gapToLeaderM, m.gapToSelectedM])]) : null;
+  const diagnostics = world?.spectatorDiagnostics === true ? spectatorVisit.mapRendered : null;
   const [stalledSamples, setStalledSamples] = useState<string | null>(null);
   useEffect(() => {
     if (sampleKey === null) return;
@@ -287,5 +290,13 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
   const locationSource: SpectatorLocationSource = !awaitingWorld ? "normal" : outage ? "outage" : connectTimedOut ? "failed" : "connecting";
   const shown = outage && activeState.data ? {...activeState, receivedAt: outage.receivedAt,
     data: {...activeState.data, serverNowMs: outage.data.serverNowMs, locations: outage.data.locations}} : activeState;
-  return { ...shown, locationSource, reload: () => setRetry(v => v + 1) };
+  // 위치·진행값의 월드 전환은 새 표본을 기다린다. 화면에 그려진 표본의 진단은 현재 소켓 프레임과 따로 대조한다.
+  const shownWorldFrame = worldViews && !outage ? world : null;
+  const participantSamplesConnection = shownWorldFrame ? diagnostics ?? undefined : undefined;
+  const onParticipantSamplesRendered = shownWorldFrame && participantSamplesConnection
+    ? (samples: RenderedPositionSample[]) => {
+      if (spectatorVisit.mapRendered === participantSamplesConnection) participantSamplesConnection(shownWorldFrame, samples);
+    } : undefined;
+  return { ...shown, locationSource, onParticipantSamplesRendered, participantSamplesConnection,
+    reload: () => setRetry(v => v + 1) };
 }
