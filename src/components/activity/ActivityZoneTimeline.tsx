@@ -54,7 +54,7 @@ export function ActivityZoneTimeline({ metrics }: ActivityZoneTimelineProps) {
   const hasObservedAxis = [metrics?.hrZoneBoundaries ? axes?.heartrate : undefined, metrics?.contextSnapshot?.ftp ? axes?.watts : undefined].filter(values => values?.some(value => typeof value === "number" && Number.isFinite(value))).length;
   if (hasObservedAxis === 0) return null;
   return <>
-    {series.length > 0 && <ZoneTimeline series={series} movingDurationSec={metrics?.movingTimeSec} />}
+    {series.length > 0 && <ZoneTimeline showBucketReadout={false} series={series} movingDurationSec={metrics?.movingTimeSec} />}
     {series.length < hasObservedAxis && <Text as="p" variant="bodySmall" tone="secondary">{t("analysis.zones.timelineCoverageUnavailable")}</Text>}
   </>;
 }

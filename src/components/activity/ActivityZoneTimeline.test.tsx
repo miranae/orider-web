@@ -19,6 +19,8 @@ describe("ActivityZoneTimeline", () => {
     expect(screen.getByRole("region", { name: "존 타임라인" })).toBeInTheDocument();
     const z7 = screen.getAllByRole("img", { name: /Z7 100%$/ });
     expect(z7).not.toHaveLength(0);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(z7[0]).not.toHaveAttribute("title");
     z7.forEach((interval) => expect(interval.firstElementChild).toHaveStyle({ backgroundColor: "var(--violet)" }));
   });
 
