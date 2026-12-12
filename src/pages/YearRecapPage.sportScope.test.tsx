@@ -24,6 +24,9 @@ vi.mock("../components/recap/recapShareCanvas", async (importOriginal) => ({
 }));
 // 기본 배경은 같은 출처 사진 — jsdom 은 이미지를 디코드하지 못하므로 그림 하나로 대신한다.
 vi.mock("../components/recap/recapBackgrounds", async (importOriginal) => ({ ...(await importOriginal<typeof import("../components/recap/recapBackgrounds")>()), loadRecapBackground: vi.fn(async (src: string) => ({ src, width: 2880, height: 1920 })) }));
+vi.mock("../features/activity/share/activityShareCard", () => ({
+  loadShareCardImage: vi.fn(async () => ({ naturalWidth: 1000, naturalHeight: 298 })),
+}));
 vi.mock("file-saver", () => ({ saveAs: mocks.save }));
 import YearRecapPage from "./YearRecapPage";
 function show(query = "", services?: FirebaseServices, hostShare: ContextType<typeof EmbeddedShareImageContext> = null) {
