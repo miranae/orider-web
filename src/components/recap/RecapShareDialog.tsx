@@ -5,7 +5,10 @@ import { Download, Image as ImageIcon, ImagePlus, Share2 } from "lucide-react";
 import Modal from "../Modal";
 import { Alert, Button, ImageChoiceGrid, Spinner, Text, ToggleButton, ToggleControls } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
+import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
+import { useEmbeddedShareImage } from "../../embedded/shareImage";
 import { debugLog, logClientError } from "../../services/errorLogger";
+import { firebaseDiagnosticCode } from "../../utils/firebaseErrors";
 import type { FirebaseServices } from "../../contexts/FirebaseServicesContext";
 import type { YearRecap } from "../../utils/yearRecap";
 import {
@@ -39,7 +42,7 @@ interface Preview {
   ratio: RecapShareRatio;
 }
 
-type ErrorKey = "render" | "share" | "save" | "photoType" | "photoSize" | "photoOpen";
+type ErrorKey = "render" | "share" | "hostShare" | "save" | "photoType" | "photoSize" | "photoOpen";
 
 /**
  * 연간 기록 공유 카드 미리보기 (#2161, P2-4-3).
@@ -49,6 +52,8 @@ type ErrorKey = "render" | "share" | "save" | "photoType" | "photoSize" | "photo
  */
 export default function RecapShareDialog({ open, onClose, recap, labels, year, canExport, services }: RecapShareDialogProps) {
   const { t } = useTranslation("recap");
+  const embedded = useEmbeddedMode();
+  const shareWithHost = useEmbeddedShareImage();
   const [ratio, setRatio] = useState<RecapShareRatio>("square");
   const [backgroundId, setBackgroundId] = useState<string>(DEFAULT_RECAP_BACKGROUND.id);
   // 기기 사진은 URL 을 만들지 않고 비트맵으로만 들고 있는다 — 사용자 파일이 img src 로 흐르지 않게.
@@ -146,13 +151,23 @@ export default function RecapShareDialog({ open, onClose, recap, labels, year, c
     if (!preview || sharing || !canExport()) return;
     setError(null);
     setSharing(true);
+    const viaHost = Boolean(shareWithHost);
     try {
-      const file = new File([preview.blob], fileName, { type: "image/png" });
-      await navigator.share({ files: [file], title: labels.title });
-      debugLog("recapShare.shared", { ratio: preview.ratio });
+      if (shareWithHost) {
+        // 앱 안에서는 호스트 공유 시트로만 내보낸다. 실패해도 다운로드로 넘어가지 않는다(#2280).
+        await shareWithHost(preview.blob, services.auth.currentUser?.uid ?? "", canExport);
+        debugLog("recapShare.hostShared", { ratio: preview.ratio });
+      } else {
+        const file = new File([preview.blob], fileName, { type: "image/png" });
+        await navigator.share({ files: [file], title: labels.title });
+        debugLog("recapShare.shared", { ratio: preview.ratio });
+      }
     } catch (err) {
-      // 공유 시트를 닫으면 AbortError — 정상 동작.
-      if (!(err instanceof DOMException && err.name === "AbortError")) {
+      if (viaHost) {
+        setError("hostShare");
+        logClientError("RecapShareDialog.hostShare", err, { year, ratio: preview.ratio, code: firebaseDiagnosticCode(err) }, services);
+      } else if (!(err instanceof DOMException && err.name === "AbortError")) {
+        // 공유 시트를 닫으면 AbortError — 정상 동작.
         setError("share");
         logClientError("RecapShareDialog.share", err, { year, ratio: preview.ratio }, services);
       }
@@ -178,6 +193,11 @@ export default function RecapShareDialog({ open, onClose, recap, labels, year, c
 
   const busy = sharing || saving;
   const ready = Boolean(preview) && !rendering;
+  // 앱 임베드: 저장(브라우저 다운로드)은 숨기고 호스트 공유만 남긴다. 기능이 없는 앱에는 안내만.
+  const hostShareAvailable = Boolean(shareWithHost);
+  const shareAvailable = hostShareAvailable || (!embedded && canShareFiles);
+  const saveAvailable = !embedded;
+  const hostShareUnsupported = embedded && !hostShareAvailable;
 
   return (
     <Modal open={open} onClose={onClose} title={t("share.dialogTitle")} maxWidth="max-w-lg" busy={busy}>
@@ -211,20 +231,23 @@ export default function RecapShareDialog({ open, onClose, recap, labels, year, c
             addAction={{ label: t("share.pickPhoto"), icon: <ImagePlus size={ICON_SIZE.md} aria-hidden="true" />, onClick: () => fileInput.current?.click() }}
           />
           <input ref={fileInput} type="file" accept="image/*" hidden onChange={(e) => { void onPickPhoto(e); }} data-testid="P2-4-3-3-file" />
-          <Text tone="tertiary" variant="bodySmall">{t("share.photoPrivacy")}</Text>
+          <Text tone="tertiary" variant="bodySmall">{embedded ? t("share.photoPrivacyEmbedded") : t("share.photoPrivacy")}</Text>
         </div>
 
+        {hostShareUnsupported && <Alert data-testid="P2-4-3-6" variant="info">{t("share.updateApp")}</Alert>}
         {error && <Alert data-testid="P2-4-3-5" variant="danger">{t(`share.error.${error}`)}</Alert>}
 
         <div data-testid="P2-4-3-4" className="recap-share-actions">
-          {canShareFiles && (
+          {shareAvailable && (
             <Button variant="primary" leadingIcon={<Share2 size={ICON_SIZE.md} />} loading={sharing} disabled={!ready || saving} onClick={() => { void share(); }}>
               {t("share.shareAction")}
             </Button>
           )}
-          <Button variant={canShareFiles ? "secondary" : "primary"} leadingIcon={<Download size={ICON_SIZE.md} />} loading={saving} disabled={!ready || sharing} onClick={save}>
-            {t("share.saveAction")}
-          </Button>
+          {saveAvailable && (
+            <Button variant={shareAvailable ? "secondary" : "primary"} leadingIcon={<Download size={ICON_SIZE.md} />} loading={saving} disabled={!ready || sharing} onClick={save}>
+              {t("share.saveAction")}
+            </Button>
+          )}
         </div>
       </div>
     </Modal>

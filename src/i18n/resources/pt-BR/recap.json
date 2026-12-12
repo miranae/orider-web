@@ -71,8 +71,11 @@
       "save": "Não foi possível salvar a imagem. Tente novamente.",
       "photoType": "Só é possível escolher imagens.",
       "photoSize": "A foto é grande demais. Escolha uma com menos de 30 MB.",
-      "photoOpen": "Não foi possível abrir esta foto. Escolha um JPG ou PNG."
-    }
+      "photoOpen": "Não foi possível abrir esta foto. Escolha um JPG ou PNG.",
+      "hostShare": "Não foi possível abrir o menu do app. Atualize o app e tente de novo."
+    },
+    "photoPrivacyEmbedded": "Dentro do app, a imagem do cartão é enviada por um momento para compartilhar e depois apagada.",
+    "updateApp": "Atualize o app Orider para compartilhar este cartão dentro do app."
   },
   "shareTitle": "Retrospectiva {{year}}",
   "shareFooter": "orider.co.kr · Orider",
