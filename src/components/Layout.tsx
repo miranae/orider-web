@@ -3,7 +3,7 @@ import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import FocusedClubHeader from "./group/FocusedClubHeader";
 import { isFocusedClubPath, readFocusedClub } from "../features/group/focusedClub";
 import { useNotificationInbox } from "../hooks/useNotificationInbox";
-import { NotificationInboxMore, NotificationInboxStatus } from "./notifications/NotificationInboxStatus";
+import { NotificationInboxControls, NotificationInboxMore, NotificationInboxStatus } from "./notifications/NotificationInboxStatus";
 import { useFocusTarget } from "../hooks/useFocusTarget";
 import { useMainScrollPosition } from "../hooks/useMainScrollPosition";
 import { Suspense, useState, useEffect, useRef } from "react";
@@ -107,7 +107,8 @@ function DashboardShell() {
 export default function Layout() {
   const [notifOpen, setNotifOpen] = useState(false);
   const inbox = useNotificationInbox();
-  const notifications = inbox.items;
+  const [showNotificationHistory, setShowNotificationHistory] = useState(false);
+  const notifications = inbox.items.filter(item => item.read === showNotificationHistory);
   const { user, profile } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -159,9 +160,11 @@ export default function Layout() {
     );
   }, [user]);
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
-
-  const handleMarkAllRead = () => { void inbox.markRead(notifications.filter(item => !item.read).map(item => item.id)); };
+  const unreadCount = inbox.items.filter(item => !item.read).length;
+  const openNotifications = () => {
+    setShowNotificationHistory(false);
+    void inbox.refresh();
+  };
   const handleNotificationClick = (notification: Notification) => {
     if (!user || user.isAnonymous || auth.currentUser?.uid !== user.uid || !notifications.some(item => item.id === notification.id)) return;
     const target = notificationTarget(notification);
@@ -173,9 +176,11 @@ export default function Layout() {
     if (!user || user.isAnonymous || auth.currentUser?.uid !== user.uid) return;
     inbox.remove(notification.id);
   };
+  const notificationControls = <NotificationInboxControls history={showNotificationHistory} onSelect={setShowNotificationHistory}
+    canMarkAll={unreadCount > 0 || inbox.hasMore} markingAll={inbox.markingAll} onMarkAll={() => void inbox.markAllRead()} />;
   const notificationStatus = <NotificationInboxStatus empty={!notifications.length} loading={inbox.loading} failed={inbox.failed}
-    hasMore={inbox.hasMore} deleteFailed={inbox.deleteFailed} onRetry={() => void inbox.refresh()} />;
-  const notificationFooter = <NotificationInboxMore hasMore={inbox.hasMore} loading={inbox.loading} onMore={() => void inbox.more()} />;
+    history={showNotificationHistory} bulkFailed={inbox.bulkFailed} hasMore={inbox.hasMore} deleteFailed={inbox.deleteFailed} onRetry={() => void inbox.refresh()} />;
+  const notificationFooter = <NotificationInboxMore hasMore={inbox.hasMore} loading={inbox.loading || inbox.markingAll} onMore={() => void inbox.more()} />;
 
   return (
     <div className="flex flex-col" style={{ height: "100dvh", background: 'var(--bg-0)', color: 'var(--ink-1)' }}>
@@ -186,11 +191,11 @@ export default function Layout() {
         notificationFooter={notificationFooter}
         unreadCount={unreadCount}
         friendRequestCount={friendRequestCount}
-        onMarkAllRead={handleMarkAllRead}
+        notificationControls={notificationControls}
         onNotificationClick={(notification) => { void handleNotificationClick(notification); }}
         onNotificationDelete={handleNotificationDelete}
-        onMobileNotifClick={() => { if (!notifOpen) void inbox.refresh(); setNotifOpen(!notifOpen); }}
-        onNotificationsOpen={() => void inbox.refresh()}
+        onMobileNotifClick={() => { if (!notifOpen) openNotifications(); setNotifOpen(!notifOpen); }}
+        onNotificationsOpen={openNotifications}
       />}
 
       {/* 홈은 대시보드 셸, 다른 페이지는 콘텐츠 셸. 기본 허브 화면은 탭을 오가는 동안 살려 둔다. */}
@@ -248,7 +253,7 @@ export default function Layout() {
             notifications={notifications}
             notificationStatus={notificationStatus}
             notificationFooter={notificationFooter}
-            onMarkAllRead={handleMarkAllRead}
+            notificationControls={notificationControls}
             onNotificationClick={(notification) => { void handleNotificationClick(notification); }}
             onNotificationDelete={handleNotificationDelete}
           />

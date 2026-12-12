@@ -382,6 +382,12 @@
     }
   },
   "notif": {
+    "inbox": "Inbox",
+    "history": "Notification history",
+    "noUnread": "No unread notifications",
+    "noHistory": "No read notifications",
+    "markingAll": "Marking as read",
+    "markAllFailed": "Could not mark all notifications as read. Try again.",
     "fromUser": "Notification from {{fromNickname}}"
   },
   "sportFilter": {

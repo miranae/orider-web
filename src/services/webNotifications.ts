@@ -32,6 +32,16 @@ export function createWebNotificationClient(services: FirebaseServices) {
         : item) };
     },
     markRead: (ids: string[]) => call<{ ids: string[] }>("markWebNotificationsRead", { ids }),
+    async markAllRead() {
+      let cursor: string | null = null;
+      do {
+        const page: { nextCursor: string | null } = await call("markWebNotificationsRead", { all: true, ...(cursor ? { cursor } : {}) });
+        if (page.nextCursor !== null && (typeof page.nextCursor !== "string" || !page.nextCursor || page.nextCursor === cursor)) {
+          throw new Error("invalid_notification_cursor");
+        }
+        cursor = page.nextCursor;
+      } while (cursor);
+    },
     // 알림함에서만 숨긴다(서버 soft delete, 멱등). 호출당 1~20개.
     delete: (ids: string[]) => call<{ ids: string[] }>("deleteWebNotifications", { ids }),
     comment: (activityId: string, commentId: string) => call<{ comment: ActivityFeedComment | null }>("getActivityPublicComment", { activityId, commentId }),
