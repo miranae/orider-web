@@ -60,6 +60,7 @@ describe("activity analysis domain composition", () => {
     expect(energy.getByText("336 kcal")).toBeInTheDocument();
     expect(energy.getByText("319 kcal")).toBeInTheDocument();
     expect(energy.getByText("8.3 g")).toBeInTheDocument();
+    expect(energy.getByText(/지방·탄수화물 배분은/)).toHaveTextContent(/모델의 추정값/);
     expect(energy.getByText("18")).toBeInTheDocument();
     expect(screen.getAllByText("319 kcal")).toHaveLength(1);
   });
@@ -317,14 +318,14 @@ it("shows only the saved calorie total for heart-rate or time based load without
   expect(screen.getByTestId("K22-12")).not.toHaveTextContent(/FATMAX|power work|319 kcal/);
 });
 
-it("keeps measured cadence and pedal balance while hiding heart-rate efficiency for estimated power", () => {
-  fixture.raw = { cadence: <p>saved cadence</p>, heartRate: <p>heart efficiency</p>, dynamics: <p>measured pedal balance</p> };
+it("keeps independent heart-rate, cadence and pedal balance for estimated power", () => {
+  fixture.raw = { cadence: <p>saved cadence</p>, heartRate: <p>saved heart rate</p>, dynamics: <p>measured pedal balance</p> };
   renderWithProviders(<ActivityAnalysisBody {...props({
     ...rich, availability: { ...rich.availability!, power: "estimated" },
   })} />);
   const efficiency = within(screen.getByTestId("K22-11"));
   expect(efficiency.getByText("saved cadence")).toBeVisible();
-  expect(efficiency.queryByText("heart efficiency")).not.toBeInTheDocument();
+  expect(efficiency.getByText("saved heart rate")).toBeVisible();
   fireEvent.click(efficiency.getByText("페달링 패턴 자세히 보기"));
   expect(efficiency.getByText("measured pedal balance")).toBeVisible();
 });

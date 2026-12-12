@@ -612,8 +612,8 @@ export default function AnalysisTab({
     : decoupling < 5 ? "good" : decoupling < 10 ? "warn" : "bad";
 
   const hasLongestPedalingEffort = !renderSections && hasPower && finiteSavedMetric(sm?.cyclingMetrics?.longestZ4PlusSec);
-  const showPowerPedaling = hasPower && (!renderSections || !estimatedPower);
-  const hasPedalingMetrics = finiteSavedMetric(sm?.cyclingMetrics?.cadenceStdDev) || showPowerPedaling && !!sm?.quadrant
+  const showPowerDerivedDetails = hasPower && (!renderSections || !estimatedPower);
+  const hasPedalingMetrics = finiteSavedMetric(sm?.cyclingMetrics?.cadenceStdDev) || showPowerDerivedDetails && !!sm?.quadrant
     || hasLongestPedalingEffort || finiteSavedMetric(sm?.cyclingMetrics?.coastingSec) || finiteSavedMetric(sm?.cyclingMetrics?.longestCoastSec);
   const assembledZones = hasHr && !presentedHrZone?.seconds.some(seconds => seconds > 0) && !hrZones?.some(zone => zone.seconds > 0) && (
     <div role="region" aria-label={t("analysis.zones.hr")}>
@@ -722,7 +722,7 @@ export default function AnalysisTab({
     pedaling: hasPedalingMetrics && (
         <div>
           <h3 className="text-[length:var(--fs-sm)] font-semibold mb-3" style={{ color: 'var(--ink-1)' }}>{t("analysis.section.pedalQuality")}</h3>
-          {showPowerPedaling && sm?.quadrant && (
+          {showPowerDerivedDetails && sm?.quadrant && (
             <div className="grid grid-cols-2 gap-3">
               <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="amber" label={t("analysis.metric.q4")} value={Math.round(sm.quadrant.q4Pct).toString()} unit="%" description={t("analysis.metric.q4Desc")} tooltip={t("analysis.glossary.quadrant")} />
               <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="lime" label={t("analysis.metric.q1")} value={Math.round(sm.quadrant.q1Pct).toString()} unit="%" description={t("analysis.metric.q1Desc")} tooltip={t("analysis.glossary.quadrant")} />
@@ -745,12 +745,12 @@ export default function AnalysisTab({
           </div>
         </div>
       ),
-    heartRate: (hasHr && (!renderSections || [hrStats.avg, integratedPresentation && summary?.maxHeartRate != null ? null : hrStats.max, hrDrift, hasPower ? ef : null, hasPower ? decoupling : null].some(value => value != null)) && (
+    heartRate: (hasHr && (!renderSections || [hrStats.avg, hrStats.max, hrDrift, showPowerDerivedDetails ? ef : null, showPowerDerivedDetails ? decoupling : null].some(value => value != null)) && (
         <div>
           <h3 className="text-[length:var(--fs-sm)] font-semibold mb-3" style={{ color: 'var(--ink-1)' }}>{t("analysis.section.hr")}</h3>
           <div className="activity-analysis-metric-grid grid grid-cols-2 md:grid-cols-4 gap-3">
             {(renderSections || !(integratedPresentation && summary?.averageHeartRate != null)) && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="rose" label={t("analysis.metric.avgHr")} value={hrStats.avg != null ? Math.round(hrStats.avg).toString() : null} unit="bpm" tooltip={t("analysis.glossary.avgHr")} />}
-            {!(integratedPresentation && summary?.maxHeartRate != null) && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="rose" label={t("analysis.metric.maxHr")} value={hrStats.max != null ? Math.round(hrStats.max).toString() : null} unit="bpm" tooltip={t("analysis.glossary.maxHr")} />}
+            {(renderSections || !(integratedPresentation && summary?.maxHeartRate != null)) && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="rose" label={t("analysis.metric.maxHr")} value={hrStats.max != null ? Math.round(hrStats.max).toString() : null} unit="bpm" tooltip={t("analysis.glossary.maxHr")} />}
             <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections}
               label={t("analysis.metric.hrDrift")}
               value={hrDrift != null ? `${hrDrift >= 0 ? "+" : ""}${hrDrift.toFixed(1)}%` : null}
@@ -758,7 +758,7 @@ export default function AnalysisTab({
               tone={hrDrift == null ? "default" : Math.abs(hrDrift) < 3 ? "good" : Math.abs(hrDrift) < 6 ? "warn" : "bad"}
               termId="hrDrift" tooltip={t("analysis.glossary.hrDrift")}
             />
-            {hasPower && (
+            {showPowerDerivedDetails && (
               <>
                 <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="aqua" label={t("analysis.metric.ef")} value={ef != null ? ef.toFixed(2) : null} description={t("analysis.metric.efDesc")} termId="ef" tooltip={t("analysis.glossary.ef")} />
                 <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections}
@@ -771,7 +771,7 @@ export default function AnalysisTab({
               </>
             )}
           </div>
-          {decoupling != null && (
+          {(!renderSections || showPowerDerivedDetails) && decoupling != null && (
             <div className="text-[length:var(--fs-xs)] mt-2" style={{ color: 'var(--ink-3)' }}>
               {decoupling < 5
                 ? t("analysis.decoupling.good")
@@ -810,7 +810,7 @@ export default function AnalysisTab({
           </div>
         </div>
       )),
-    exercise: renderSections && ![integratedPresentation && summary?.distance != null ? null : distanceKm, showElevationGain ? elevGain : null, speed.avgKph, speed.maxKph].some(value => value != null) ? null : ((cadenceStats.avg != null || speed.avgKph != null || distanceKm != null || elevGain != null || caloriesKcal != null) && (
+    exercise: renderSections && ![integratedPresentation && summary?.distance != null ? null : distanceKm, showElevationGain ? elevGain : null, speed.avgKph, speed.maxKph].some(value => value != null) ? null : ((cadenceStats.avg != null || speed.avgKph != null || speed.maxKph != null || distanceKm != null || elevGain != null || caloriesKcal != null) && (
         <div>
           <h3 className="text-[length:var(--fs-sm)] font-semibold mb-3" style={{ color: 'var(--ink-1)' }}>{t("analysis.section.exerciseData")}</h3>
           <div className="activity-analysis-metric-grid grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -836,6 +836,7 @@ export default function AnalysisTab({
           substrate={sm.substrate}
           fatMax={sm.fatMax}
           compact={!!renderSections}
+          showModelNotes={!renderSections}
           isVirtualPower={isVirtualPower}
         />
       )),

@@ -255,8 +255,8 @@ export default function ActivityAnalysisBody(props: Props) {
         </>}
       </Topic>
       <Topic id="efficiency" testId="K22-11" title={t("detail.analysisTopics.efficiency")}>
-        {extras(estimated ? ["평균 케이던스", "Average cadence"] : ["평균 케이던스", "Average cadence", "평균 심박", "Average HR", "최대 심박", "Max HR"])}
-        {!estimated && raw.heartRate}{raw.cadence}
+        {extras(["평균 케이던스", "Average cadence", "평균 심박", "Average HR", "최대 심박", "Max HR"])}
+        {raw.heartRate}{raw.cadence}
         {(readable(raw.pedaling) || readable(raw.dynamics)) && <Disclosure title={t("analysisReading.pedalingDetails")}>{raw.pedaling}{raw.dynamics}</Disclosure>}
         {!estimated && personal(["cadenceVariability", "paceVariability", "muscularLoad"])}
       </Topic>
@@ -290,7 +290,7 @@ export default function ActivityAnalysisBody(props: Props) {
           return changed.length ? <div className="activity-analysis-comparison">{note(t("detail.analysisTopics.fuelDifference"))}{facts(changed.map(([name, , metric, unit]) => [name, num(metric, unit)]))}</div> : null;
         })()}
         {!calorieOnly && <>{raw.energyFacts}{extras(["일량", "Work"])}{raw.metabolism}</>}
-        {energy && !readable(raw.metabolism) && note(t("detail.analysisTopics.energyModel"))}
+        {!calorieOnly && (energy || (context?.substrate?.totalKcal ?? 0) > 0) && note(t("detail.analysisTopics.energyModel"))}
       </Topic>
       <Topic id="terrain" testId="K22-13" title={t(elevationSuspect ? "overlay.speed" : "detail.analysisTopics.terrain")}>
         {raw.exercise}{raw.speedCurve}

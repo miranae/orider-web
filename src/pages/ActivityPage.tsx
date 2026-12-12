@@ -706,7 +706,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     const observed = buildSummaryStats(effectiveStreams, streamSensorSummary, { distanceM: activity?.summary?.distance,
       movingTimeSec: serverMetrics.metrics?.movingTimeSec ?? activity?.summary?.movingTimeSec
         ?? (activity?.source === "strava" ? activity.summary.ridingTimeMillis / 1000 : null) });
-    if (sport !== "ride" && !stravaRecordOf(activity)) return withCanonicalChartSummary(observed, canonicalSummaryMetrics);
+    if (!stravaRecordOf(activity)) return withCanonicalChartSummary(observed, canonicalSummaryMetrics);
     const metrics = serverMetrics.metrics;
     return withStoredAnalysisChartSummary(observed, {
       avgSpeedKph: sport === "ride" && isImplausibleAvgSpeed(metrics?.avgSpeedKph) ? null : metrics?.avgSpeedKph,
@@ -973,6 +973,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   const canRideActivityRoute = (isActivityOwner || activity.visibility === "everyone") && sport === "ride" && hasTrack;
   const canShowAiAnalysis = sport === "ride" || sport === "run";
   const showElevation = sport === "ride" || sport === "run";
+  const hasElevationSamples = !!effectiveStreams?.altitude?.some(value => value != null && Number.isFinite(value));
 
   // activitySanity 가드 — 비현실 속도 노출 차단용. sport "ride" → discipline "bike".
   const discipline = sport === "ride" ? "bike" : sport === "run" ? "run" : "swim";
@@ -1382,6 +1383,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         workKj={activePowerOverride || suppressServerPowerMetrics ? null : latestMetrics?.workKj}
       />}
       {activeTab === "analysis" && sport === "ride" && <div className="activity-analysis-exploration-toggle" data-testid="K22-8"><Button variant="outline" aria-expanded={analysisExploreOpen} aria-controls="activity-analysis-exploration" onClick={() => setAnalysisExploreOpen(value => !value)}>{t("analysisReading.exploration")}<ChevronDown size={ICON_SIZE.md} aria-hidden="true" /></Button><Text as="p" variant="caption" tone="tertiary">{t("analysisReading.explorationHint")}</Text></div>}
+      {elevationSuspect && (!analysisExploreOpen || !hasElevationSamples || elevData.length === 0) && <Text as="p" variant="caption" tone="secondary" className="activity-analysis-exploration-toggle">{t("analysisChart.elevationSuspect")}</Text>}
       <div id="activity-analysis-exploration" hidden={cyclingAnalysis && !analysisExploreOpen} className="activity-detail-hero" data-analysis={activeTab === "analysis"} data-reading-width={cyclingAnalysis || undefined} data-testid="activity-detail-hero">
       <div id="activity-route-map" className="activity-detail-map relative" data-testid="D1-1" ref={runLocationAnchor} tabIndex={hasTrack ? -1 : undefined} role={hasTrack ? "region" : undefined} aria-label={hasTrack ? t("segments.mapRegion") : undefined}>
       {selectedMapSegment && <div className="activity-detail-segment-map-selection">
@@ -1441,11 +1443,11 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         </Card>
       )}
       {showElevation && elevData.length > 0 && (
-        <div ref={analysisRangeAnchor} tabIndex={-1} role="region" aria-label={t("detail.chartsTitle")}><ActivityPerformanceCharts embedded analysisStyle canonicalSummary={sport === "ride" || !!providerRecord || hasCanonicalSensorPresentation} elevationSuspect={elevationSuspect} powerPreview={activePowerOverride != null}
+        <div ref={analysisRangeAnchor} tabIndex={-1} role="region" aria-label={t("detail.chartsTitle")}><ActivityPerformanceCharts embedded analysisStyle canonicalSummary={!!providerRecord || hasCanonicalSensorPresentation} elevationSuspect={elevationSuspect} powerPreview={activePowerOverride != null}
           chartIdentity={visualIdentity} rawStreams={effectiveStreams} sensorSelectionContext={sensorSelectionContext}
           selectedElapsedRange={rangeSelection.selection} rawElapsedAxis={rangeSelection.axis} sourceIndices={sourceIndices}
           visualRange={visualRange} onVisualRangeChange={setVisualRange} hoverIndex={hoverIndex} segments={chartSegments}
-          hasElevation={!!effectiveStreams?.altitude?.some(value => value != null && Number.isFinite(value))}
+          hasElevation={hasElevationSamples}
           elevData={elevData} availableOverlays={availableOverlays} activeOverlays={activeOverlays ?? new Set(availableOverlays.map(item => item.key))}
           focusedOverlayKey={focusedOverlayKey} toggleOverlay={toggleOverlay} chartOverlays={chartOverlays}
           hoverPoint={hoverPoint} summaryStats={summaryStats} sport={sport} recordedRunCadenceUnit={recordedRunCadenceUnit}
