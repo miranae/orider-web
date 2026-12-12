@@ -128,6 +128,17 @@ it("shows a stored maximum speed even in standalone analysis without streams", (
   expect(screen.queryByText(koActivity.analysis.empty.noStreamsTitle)).not.toBeInTheDocument();
 });
 
+it("marks stale, partial stored speed and omits an implausible average in standalone analysis", () => {
+  state.language = "ko";
+  state.metrics = { status: "stale", metrics: { discipline: "bike", computedAt: 1700000000000,
+    inputCoverage: "partial_terminal", avgSpeedKph: 120, maxSpeedKph: 56 } } as unknown as UseActivityMetricsState;
+  renderRide();
+  expect(screen.getByText("56.0")).toBeVisible();
+  expect(screen.queryByText("120.0")).not.toBeInTheDocument();
+  expect(screen.getByText(koActivity.serverMetrics.staleChip)).toBeVisible();
+  expect(screen.getByText(koActivity.serverMetrics.truncatedInputChip)).toBeVisible();
+});
+
 describe("뷰어의 활동 분석 범위 (P1)", () => {
   /** 파워·페달링·존·클라임이 있는 남의 라이딩. 서버가 보낸 기준값(FTP·체중)도 함께 온다. */
   function powerRide(): UseActivityMetricsState {

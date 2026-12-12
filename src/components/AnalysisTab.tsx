@@ -400,12 +400,13 @@ export default function AnalysisTab({
   const recovery = overviewRecovery;
   const cadenceStats = { avg: sm?.avgCadence ?? null, max: sm?.maxCadence ?? null };
   // 상세 분석은 제공자 summary 사본이 아니라 ETL 정본을 표시한다.
+  const validateSpeed = renderSections || sport === "ride";
   const speed = {
-    avgKph: renderSections && isImplausibleAvgSpeed(sm?.avgSpeedKph) ? null : sm?.avgSpeedKph ?? null,
-    maxKph: renderSections && isImplausibleMaxSpeed(sm?.maxSpeedKph) ? null : sm?.maxSpeedKph ?? null,
+    avgKph: validateSpeed && isImplausibleAvgSpeed(sm?.avgSpeedKph) ? null : sm?.avgSpeedKph ?? null,
+    maxKph: validateSpeed && isImplausibleMaxSpeed(sm?.maxSpeedKph) ? null : sm?.maxSpeedKph ?? null,
   };
   const hasStoredRideSpeed = sport === "ride" && finiteSavedMetric(speed.maxKph) && speed.maxKph > 0
-    && !isImplausibleMaxSpeed(speed.maxKph) && sm?.inputPending !== true && sm?.inputCoverage !== "pending";
+    && sm?.inputPending !== true && sm?.inputCoverage !== "pending";
   const distanceKm = sm ? resolveObservedDistanceKm(sm, summary?.distance) : null;
   const elevGain = sm?.elevationGainM ?? null;
   const showElevationGain = !integratedPresentation?.routeLoad?.elevationSuspect && !(integratedPresentation && summary?.elevationGain != null);
@@ -629,7 +630,8 @@ export default function AnalysisTab({
       {/* Phase A.7: 서버 메트릭 배너 (있으면 표시) */}
       <ServerMetricsBanner
         state={visibleServerMetrics}
-        showStatusWithoutMetrics={hasIndependentPedaling || cyclingDynamicsCards.length > 0 || (!analysisSummary && !streams.time?.length && (hasHr || hasPower))}
+        showStatusWithoutMetrics={hasIndependentPedaling || cyclingDynamicsCards.length > 0
+          || (!analysisSummary && !streams.time?.length && (hasHr || hasPower || hasStoredRideSpeed || hasSpeedHrDecoupling))}
         suppressPowerMetrics={suppressServerPowerMetrics || serverMetrics.metrics?.avgPower != null}
         suppressHeartRateMetrics={suppressServerHeartRateMetrics || serverMetrics.metrics?.avgHr != null}
       />
