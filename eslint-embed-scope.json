@@ -964,6 +964,7 @@
   "src/theme/components/ComparisonChart.tsx",
   "src/theme/components/ControlToolbar.tsx",
   "src/theme/components/DataTable.tsx",
+  "src/theme/components/DateTimePicker.tsx",
   "src/theme/components/Disclosure.tsx",
   "src/theme/components/DistributionStrip.tsx",
   "src/theme/components/DropdownSelect.tsx",
