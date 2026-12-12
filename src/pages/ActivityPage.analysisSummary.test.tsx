@@ -238,8 +238,7 @@ describe("ActivityPage server summary presentation", () => {
     model.serverMetrics = { status: "stale", metrics: { version: ACTIVITY_METRICS_VERSION,
       computedAt, avgPower: 125, avgHr: 150, maxHr: 175, avgCadence: 95, maxCadence: 120,
     } } as ActivityAnalysisModel["serverMetrics"];
-    const summary = model.analysisTabProps!;
-    summary.analysisSummary = model.serverMetrics.metrics!.analysisSummary = {
+    model.serverMetrics.metrics!.analysisSummary = {
       schemaVersion: 1, laps: [], caloriesFallbackKcal: null, hasAnalysisStreams: true, sensors: null,
       correctedAverages: { averagePower: 152, averageHeartRate: 138, maxHeartRate: 166,
         averageCadence: 82, maxCadence: 99, maxPower: null, normalizedPower: null, tss: null },

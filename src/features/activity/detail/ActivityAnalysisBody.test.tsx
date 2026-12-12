@@ -146,6 +146,16 @@ it("shows a corrected saved sensor average without repeating the older overview 
   expect(sensors.queryByText("95rpm")).not.toBeInTheDocument();
 });
 
+it("shows the stored average power in the records section alongside other power statistics", () => {
+  fixture.raw = { power: <p>최대 파워 380 W</p> };
+  const input = props(rich);
+  input.analysisProps.summary = { averagePower: 170 } as NonNullable<typeof input.analysisProps.summary>;
+  renderWithProviders(<ActivityAnalysisBody {...input} showAveragePower sharedStats={{ ...input.sharedStats, averagePower: 152 }} />);
+  const records = within(topic("파워 기록과 최고 노력"));
+  expect(records.getByText("152 W")).toBeVisible();
+  expect(records.queryByText("170W")).not.toBeInTheDocument();
+});
+
 it("preserves both fuel model outputs without repeating the fuel chart", () => {
   fixture.raw = { context: { ftp: 220, weightKg: null, caloriesKcal: 336, substrate: { totalKcal: 320, fatPct: 0.25, fatKcal: 80, carbKcal: 240 }, zoneKj: undefined, workKj: null, maxHr: null, hrZones: null, powerZones: null, powerCurve: [] } as unknown as NonNullable<ActivityAnalysisSections["context"]> };
   renderWithProviders(<ActivityAnalysisBody {...props(rich)} />);
