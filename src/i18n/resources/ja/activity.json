@@ -3021,6 +3021,12 @@
     "more": "さらに読み込む"
   },
   "analysisReading": {
+    "estimatedPowerNoRecords": "推定パワーは自己記録に反映されません。",
+    "anaerobicReserve": "無酸素性予備力",
+    "aboveFtpEfforts": "FTPを超えた30秒以上の区間",
+    "effortCount_one": "{{count}}回",
+    "above120Ftp": "FTPの120%を超えた合計時間",
+    "effortCount_other": "{{count}}回",
     "powerTitle": "時間別のベストパワー",
     "powerDescription": "各時間で維持できた最高の平均値で、ライド全体の平均ではありません。",
     "compareWith": "パワー比較の基準",

@@ -568,9 +568,12 @@ describe("ActivityPage", () => {
     expect(screen.queryByRole("button", { name: "활동 통계" })).not.toBeInTheDocument();
     expect(screen.getByText("164.9")).toBeInTheDocument();
     expect(screen.getByText("0.94")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("시간별 수치와 기록 근거"));
-    expect(within(summary).getByRole("row", { name: /5s 679/ })).toBeInTheDocument();
-    expect(within(summary).getByRole("row", { name: /Z7.*1:40/ })).toBeInTheDocument();
+    const records = within(summary).getByTestId("K22-2");
+    expect(within(records).getByRole("row", { name: /20분 178/ })).toBeVisible();
+    expect(within(records).queryByText("679")).not.toBeInTheDocument();
+    expect(within(records).getByText(/개인기록에 반영하지/)).toBeVisible();
+    expect(within(summary).getByRole("row", { name: /Z6\+.*1:40/ })).toBeVisible();
+    expect(within(summary).queryByRole("row", { name: /Z7/ })).not.toBeInTheDocument();
     expect(screen.getByText("49.0 / 51.0")).toBeInTheDocument();
     const notice = screen.getByTestId("K22-14");
     expect(notice).toHaveTextContent(/이 라이더의 활동은 추정 파워로 분석했으며 기준 FTP 확인이 필요해요/);

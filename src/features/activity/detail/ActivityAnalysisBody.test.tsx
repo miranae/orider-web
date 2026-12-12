@@ -65,11 +65,14 @@ describe("activity analysis domain composition", () => {
   });
 
   it("renders one power-duration curve and preserves comparison fields at that duration", () => {
-    renderWithProviders(<ActivityAnalysisBody {...props(rich)} />);
+    renderWithProviders(<ActivityAnalysisBody {...props({
+      ...rich, powerFingerprint: [...rich.powerFingerprint!, { duration: "20m", watts: 220, allTimeBestWatts: 220, allTimeBestPct: 100, previousBestPct: 110, recordAchievement: "new" }],
+    })} />);
     expect(screen.getAllByTestId("power-curve")).toHaveLength(1);
     const records = within(topic("파워 기록과 최고 노력"));
     expect(records.getByText("92.3%")).toBeInTheDocument();
     expect(records.getByText("95%")).toBeInTheDocument();
+    expect(records.getByText("110%")).toBeInTheDocument();
     expect(records.getByText("230 W")).toBeInTheDocument();
   });
 
@@ -231,4 +234,52 @@ it.each([
   } else {
     expect(screen.getByText(/이 라이더의 임계값이 없어/)).toBeInTheDocument();
   }
+});
+
+it("shows estimated power from five minutes onward and combines the high zones without a record comparison", () => {
+  const input = props({
+    ...rich,
+    availability: { ...rich.availability!, power: "estimated" },
+    powerFingerprint: [{ duration: "1m", watts: 333 }, ...rich.powerFingerprint!],
+    zones: [{ kind: "power", seconds: [100, 20, 10, 0, 0, 30, 40], priority: "primary" }],
+  });
+  fixture.raw = { anaerobic: <p>CP and W prime</p>, power: <p>Maximum power and VI</p> };
+  renderWithProviders(<ActivityAnalysisBody {...input} />);
+
+  const records = within(screen.getByTestId("K22-2"));
+  expect(records.getByRole("rowheader", { name: "5분" })).toBeVisible();
+  expect(records.queryByRole("rowheader", { name: "1분" })).not.toBeInTheDocument();
+  expect(records.queryByTestId("power-curve")).not.toBeInTheDocument();
+  expect(records.queryByText("Maximum power and VI")).not.toBeInTheDocument();
+  expect(records.getByText(/개인기록에 반영하지/)).toBeVisible();
+  const intensity = within(screen.getByTestId("K22-3"));
+  const merged = intensity.getByRole("rowheader", { name: /Z6\+/ }).closest("tr")!;
+  expect(within(merged).getByRole("cell", { name: "1:10" })).toBeVisible();
+  expect(intensity.queryByRole("rowheader", { name: /Z7/ })).not.toBeInTheDocument();
+  expect(intensity.getByText("2회 · 1분 31초")).toBeVisible();
+  expect(screen.queryByTestId("K22-10")).not.toBeInTheDocument();
+});
+
+it("keeps the longest match with the intensity facts and shows the measured reserve model separately", () => {
+  fixture.raw = {
+    highIntensity: { matches: { count: 2, totalSec: 91, peakW: 300, longestW: 320, longestSec: 51 } },
+    anaerobic: <p>CP and W prime</p>,
+  };
+  renderWithProviders(<ActivityAnalysisBody {...props(rich)} />);
+
+  const intensity = within(screen.getByTestId("K22-3"));
+  expect(intensity.getByText("51초")).toBeVisible();
+  expect(intensity.getByText("320 W")).toBeVisible();
+  expect(intensity.queryByText("CP and W prime")).not.toBeInTheDocument();
+  expect(within(screen.getByTestId("K22-10")).getByText("CP and W prime")).toBeVisible();
+});
+
+it("omits power and intensity topics for a ride with only GPS data", () => {
+  renderWithProviders(<ActivityAnalysisBody {...props({
+    ...rich, availability: { ...rich.availability!, power: "not_applicable", heartRate: "unavailable" },
+    powerFingerprint: undefined, thresholdWork: undefined, zones: undefined,
+  })} peakInspector={null} />);
+
+  expect(screen.queryByTestId("K22-2")).not.toBeInTheDocument();
+  expect(screen.queryByTestId("K22-3")).not.toBeInTheDocument();
 });

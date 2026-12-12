@@ -43,15 +43,15 @@ function readable(node: ReactNode): boolean {
 }
 
 /** A section belongs to a reader's question; existing card boundaries do not determine its contents. */
-function Topic({ id, title, children, visible = true }: { id: string; title: string; children: ReactNode; visible?: boolean }) {
+function Topic({ id, testId, title, children, visible = true }: { id: string; testId?: string; title: string; children: ReactNode; visible?: boolean }) {
   if (!visible || !readable(children)) return null;
-  return <Section className="activity-analysis-topic" title={title} headingId={`analysis-topic-${id}`} data-analysis-topic={id}>
+  return <Section className="activity-analysis-topic" title={title} headingId={`analysis-topic-${id}`} data-analysis-topic={id} data-testid={testId}>
     <div className="activity-analysis-topic__body">{children}</div>
   </Section>;
 }
 
 export default function ActivityAnalysisBody(props: Props) {
-  const { overview, analysisProps, isOwner, preview, ftpW, timeline, provenance, benchmark, peakInspector, sensorFallback } = props;
+  const { overview, analysisProps, isOwner, preview, ftpW, timeline, provenance, peakInspector, sensorFallback } = props;
   const { t } = useTranslation("activity");
   const p = overview.enabled && !overview.loading && overview.response?.status === "available" ? overview.response.presentation : undefined;
   const label = (key: string) => t(`overviewEvidence.${key}`);
@@ -69,27 +69,36 @@ export default function ActivityAnalysisBody(props: Props) {
   const render = (raw: ActivityAnalysisSections) => {
     const context = raw.context;
     const power = p?.session.discipline === "bike";
-    const effort = power ? p?.thresholdWork : undefined;
+    const effort = power && !analysisProps?.suppressServerPowerMetrics ? p?.thresholdWork : undefined;
     const energy = power ? p?.energy : undefined;
     const canonicalFuel = energy?.fatPct != null && energy.carbPct != null;
     const currentFtp = context?.ftp ?? ftpW;
     const thresholdNotice = power
       ? (isOwner ? "ftpComparisonMissing" : "ftpComparisonMissingOther")
       : (isOwner ? "thresholdMissing" : "thresholdMissingOther");
-    const records = p?.availability?.records === "evaluated";
-    const curveRows = [...(power ? p?.powerFingerprint ?? [] : [])];
+    const estimated = !analysisProps?.suppressServerPowerMetrics && (
+      p?.availability?.power === "estimated" || p?.session.loadSource === "estimated_power"
+      || analysisProps?.isVirtualPower === true || analysisProps?.serverMetrics?.metrics?.isVirtualPower === true
+    );
+    const powerSuppressed = analysisProps?.suppressServerPowerMetrics === true;
+    const hasMeasuredPower = !powerSuppressed && !estimated && (p?.availability?.power === "available"
+      || !!p?.powerFingerprint?.length || readable(raw.power) || readable(raw.powerCurve) || readable(peakInspector) || !!context?.powerCurve.length || !!p?.peakMoment);
+    const benchmark = hasMeasuredPower ? props.benchmark : null;
+    const records = !estimated && p?.availability?.records === "evaluated";
+    const savedPowerRows = power && !analysisProps?.suppressServerPowerMetrics ? p?.powerFingerprint ?? [] : [];
+    const curveRows = savedPowerRows.filter(row => (powerDurationSeconds(row.duration) ?? 0) >= (estimated ? 300 : 1));
     // Add existing measured durations to the same curve, retaining canonical comparison fields.
     for (const point of context?.powerCurve ?? []) {
-      if (!curveRows.some(row => powerDurationSeconds(row.duration) === point.durationSeconds)) {
+      if ((!estimated || point.durationSeconds >= 300) && !curveRows.some(row => powerDurationSeconds(row.duration) === point.durationSeconds)) {
         const seconds = point.durationSeconds;
         curveRows.push({ duration: seconds >= 3600 && seconds % 3600 === 0 ? `${capDecimals(seconds / 3600)}h` : seconds >= 60 && seconds % 60 === 0 ? `${capDecimals(seconds / 60)}m` : `${seconds}s`, watts: point.maxPower });
       }
     }
     curveRows.sort((a, b) => (powerDurationSeconds(a.duration) ?? 0) - (powerDurationSeconds(b.duration) ?? 0));
-    const showsPreviousBest = records && curveRows.some(row => row.previousBestPct != null && num(row.previousBestPct) !== num(row.allTimeBestPct));
+    const showsPreviousBest = records && curveRows.some(row => row.recordAchievement === "new" && row.previousBestPct != null && num(row.previousBestPct) !== num(row.allTimeBestPct));
     type PowerRow = NonNullable<ActivityOverviewPresentation["powerFingerprint"]>[number];
     const powerColumns: { label: string; value: (row: PowerRow) => string; primary?: boolean }[] = [
-      { label: label("duration"), value: row => row.duration, primary: true },
+      { label: label("duration"), value: row => estimated ? span(powerDurationSeconds(row.duration)!) : row.duration, primary: true },
       { label: "W", value: row => num(row.watts), primary: true },
       ...(context?.weightKg ? [{ label: "W/kg", value: (row: PowerRow) => (row.watts / context.weightKg!).toFixed(2) }] : []),
       ...(currentFtp ? [{ label: "% FTP", value: (row: PowerRow) => num(row.watts / currentFtp * 100, "%") }] : []),
@@ -102,8 +111,34 @@ export default function ActivityAnalysisBody(props: Props) {
       { label: label("samples"), value: row => num(row.priorSampleCount) },
       { label: "PR", value: row => records && row.recordAchievement ? label(`records.${row.recordAchievement}`) : "—" },
     ];
-    const availablePowerColumns = powerColumns.filter(column => column.primary || curveRows.some(row => column.value(row) !== "—"));
-    const zones = (p?.zones ?? []).filter(zone => zone.kind !== "power" || power);
+    const availablePowerColumns = powerColumns.filter(column => column.primary || (!estimated && curveRows.some(row => column.value(row) !== "—")));
+    const powerTable = curveRows.length > 0 && <div className="activity-analysis-table" role="region" tabIndex={0} aria-label={t("detail.analysisTopics.records")}><table>
+      <thead><tr>{availablePowerColumns.map(column => <th scope="col" key={column.label}>{column.label}</th>)}</tr></thead>
+      <tbody>{curveRows.map(row => <tr key={row.duration}>{availablePowerColumns.map((column, index) => index === 0 ? <th scope="row" key={column.label}>{column.value(row)}</th> : <td key={column.label}>{column.value(row)}</td>)}</tr>)}</tbody>
+    </table></div>;
+    const zones = (p?.zones ?? []).filter(zone => zone.seconds.some(seconds => seconds > 0)
+      && (zone.kind === "power" ? power && !analysisProps?.suppressServerPowerMetrics : !analysisProps?.suppressServerHeartRateMetrics));
+    if (context?.powerZones?.some(row => row.seconds > 0) && !zones.some(zone => zone.kind === "power")) {
+      zones.unshift({ kind: "power", seconds: context.powerZones.map(row => row.seconds), priority: "primary" });
+    }
+    if (context?.hrZones?.some(row => row.seconds > 0) && !zones.some(zone => zone.kind === "heartRate")) {
+      zones.push({ kind: "heartRate", seconds: context.hrZones.map(row => row.seconds), priority: "primary" });
+    }
+    const storedIntensity = raw.highIntensity;
+    const matchCount = effort?.matchesCount ?? storedIntensity?.matches?.count;
+    const matchSeconds = effort?.matchesTotalSec ?? storedIntensity?.matches?.totalSec;
+    const longestZ4 = effort?.longestZ4PlusSec ?? storedIntensity?.longestZ4PlusSec;
+    const anaerobicSeconds = effort?.anaerobicSec ?? storedIntensity?.anaerobicSec;
+    const workAboveFtp = effort?.aboveFtpKj ?? storedIntensity?.matches?.aboveFtpKj;
+    const longestMatch = storedIntensity?.matches?.longestSec;
+    const longestMatchWatts = storedIntensity?.matches?.longestW;
+    const highIntensity: [name: string, value: string, description?: string][] = [];
+    if (matchCount != null) highIntensity.push([t("analysisReading.aboveFtpEfforts"), [t("analysisReading.effortCount", { count: matchCount }), matchSeconds != null ? span(matchSeconds) : null].filter(Boolean).join(" · ")]);
+    if (longestZ4 != null) highIntensity.push([copy("longest"), span(longestZ4)]);
+    if (anaerobicSeconds != null) highIntensity.push([t("analysisReading.above120Ftp"), span(anaerobicSeconds)]);
+    if (workAboveFtp != null) highIntensity.push([label("anaerobicWork"), num(workAboveFtp, " kJ")]);
+    if (longestMatch != null && longestMatch > 0) highIntensity.push([t("analysis.metric.longestMatch"), span(longestMatch), longestMatchWatts ? num(longestMatchWatts, " W") : undefined]);
+    const hasReserveModel = !estimated && readable(raw.anaerobic);
     const loadSource = p?.session.loadSource;
     const loadBasis = loadSource === "estimated_power" ? t("detail.acceptedLoadEstimatedPowerBasis")
       : loadSource === "time" ? t("detail.acceptedLoadTimeBasis")
@@ -170,42 +205,39 @@ export default function ActivityAnalysisBody(props: Props) {
         </Disclosure>}
         {!readable(raw.load) && props.storedLoad != null && <Stat compact label={t("detail.analysisLoadLabel")} value={String(Math.round(props.storedLoad))} />}
       </Topic>
-      <Topic id="intensity" title={t("detail.analysisTopics.intensity")} visible={zones.length > 0 || readable(raw.zones) || readable(raw.bands) || readable(raw.anaerobic) || !!effort && Object.values(effort).some(value => value != null)}>
-        <div className="activity-analysis-zones">{zones.map(zone => {
+      <Topic id="intensity" testId="K22-3" title={t("detail.analysisTopics.intensity")} visible={zones.length > 0 || readable(raw.zones) || readable(raw.bands) || highIntensity.length > 0}>
+        {zones.length > 0 && <div className="activity-analysis-zones">{zones.map(zone => {
           const isPower = zone.kind === "power";
           return <section key={zone.kind} className="activity-analysis-zone" aria-label={label(zone.kind)}>
           <Text as="h3" variant="bodyMedium" weight={600}>{label(zone.kind)}</Text>
           <ZoneTimeBar layout="rows" zone={zone} heading={t("overviewSummary.thisActivity")}
+            foldPowerTail={isPower && estimated}
             workKj={isPower && context?.zoneKj ? zone.seconds.map((_, i) => context.zoneKj?.[`z${i + 1}` as keyof typeof context.zoneKj]) : undefined}
-            afterStrip={isPower ? <PowerZoneReadings seiler={context?.seilerZones} bands={context?.criticalBands} powerSeconds={context?.powerZones?.map(row => row.seconds)} /> : undefined} />
-          {zone.priorSampleCount != null && note(`${label("samples")} ${num(zone.priorSampleCount)}${zone.baselinePercentages ? ` · ${label(`baselineScope.${zone.baselineScope ?? "sameCharacter"}`)}` : ""}${zone.historyCompleteness ? ` · ${label(`completeness.${zone.historyCompleteness}`)}` : ""}${zone.provisional ? ` · ${label("zoneProvisional")}` : ""}`)}
-        </section>; })}</div>
-        {context?.maxHr != null && note(`${t("detail.analysisTopics.hrBasis")} ${num(context.maxHr, " bpm")}`)}
-        {readable(raw.zones) && <Disclosure title={t("analysisReading.zoneDetails")}>{raw.zones}</Disclosure>}
-        {personal(["highIntensityExposure"])}
-        {(!zones.some(zone => zone.kind === "power") || !criticalDistribution(context?.criticalBands, context?.powerZones?.map(row => row.seconds))) && readable(raw.bands) && <Disclosure title={t("analysisReading.thresholdDetails")}>{raw.bands}</Disclosure>}
-        {effort && facts([
-          ...(effort.matchesCount != null ? [[copy("matches"), num(effort.matchesCount)]] as [string, ReactNode][] : []),
-          ...(effort.matchesTotalSec != null ? [[label("matchesTotal"), span(effort.matchesTotalSec)]] as [string, ReactNode][] : []),
-          ...(effort.longestZ4PlusSec != null ? [[copy("longest"), span(effort.longestZ4PlusSec)]] as [string, ReactNode][] : []),
-          ...(effort.anaerobicSec != null ? [[copy("anaerobic"), span(effort.anaerobicSec)]] as [string, ReactNode][] : []),
-          ...(effort.aboveFtpKj != null ? [[label("anaerobicWork"), num(effort.aboveFtpKj, " kJ")]] as [string, ReactNode][] : []),
-          ...(effort.wPrimeDepletionPct != null ? [[copy("reserve"), num(effort.wPrimeDepletionPct, "%")]] as [string, ReactNode][] : []),
-          ...(effort.wPrimeRemainingPct != null ? [[copy("remaining"), num(effort.wPrimeRemainingPct, "%")]] as [string, ReactNode][] : []),
-        ])}
-        {readable(raw.anaerobic) && <Disclosure title={t("analysisReading.anaerobicDetails")}>{raw.anaerobic}</Disclosure>}
-        {(effort?.wPrimeDepletionPct != null || effort?.wPrimeRemainingPct != null || readable(raw.anaerobic)) && note(t("detail.analysisTopics.wPrimeModel"))}
+            afterStrip={isPower && !estimated ? <PowerZoneReadings seiler={context?.seilerZones} bands={context?.criticalBands} powerSeconds={context?.powerZones?.map(row => row.seconds)} /> : undefined} />
+          {zone.priorSampleCount != null && !estimated && note(`${label("samples")} ${num(zone.priorSampleCount)}${zone.baselinePercentages ? ` · ${label(`baselineScope.${zone.baselineScope ?? "sameCharacter"}`)}` : ""}${zone.historyCompleteness ? ` · ${label(`completeness.${zone.historyCompleteness}`)}` : ""}${zone.provisional ? ` · ${label("zoneProvisional")}` : ""}`)}
+        </section>; })}</div>}
+        {zones.some(zone => zone.kind === "heartRate") && context?.maxHr != null && note(`${t("detail.analysisTopics.hrBasis")} ${num(context.maxHr, " bpm")}`)}
+        {raw.zones}
+        {!estimated && personal(["highIntensityExposure"])}
+        {!estimated && (!zones.some(zone => zone.kind === "power") || !criticalDistribution(context?.criticalBands, context?.powerZones?.map(row => row.seconds))) && readable(raw.bands) && <Disclosure title={t("analysisReading.thresholdDetails")}>{raw.bands}</Disclosure>}
+        {highIntensity.length > 0 && <div className="activity-analysis-intensity-stats">
+          {highIntensity.map(([name, value, description]) => <Stat key={name} card compact label={name} value={value} description={description} />)}
+        </div>}
       </Topic>
-      <Topic id="records" title={t("detail.analysisTopics.records")} visible={curveRows.length > 0 || readable(raw.power) || readable(raw.powerCurve) || readable(benchmark) || readable(peakInspector) || !!p?.peakMoment || readable(props.powerControls)}>
+      <Topic id="anaerobic" testId="K22-10" title={t("analysisReading.anaerobicReserve")} visible={hasReserveModel}>
+        {raw.anaerobic}
+        {note(t("detail.analysisTopics.wPrimeModel"))}
+      </Topic>
+      <Topic id="records" testId="K22-2" title={t("detail.analysisTopics.records")} visible={curveRows.length > 0 || readable(props.powerControls) || hasMeasuredPower || preview && readable(raw.power)}>
         {props.powerControls}
+        {preview && raw.power}
+        {estimated && <>{powerTable}{note(t("analysisReading.estimatedPowerNoRecords"))}</>}
+        {hasMeasuredPower && !preview && <>
         {extras(["평균 파워", "Average power"])}
         {(curveRows.length > 0 || readable(raw.powerCurve) || readable(benchmark)) && <ActivityPowerComparison inlineControls={curveRows.length > 0} benchmark={benchmark}
           current={curveRows.length > 0 ? (<OverviewPowerCurve interactiveReading rows={curveRows} recordsEvaluated={records} comparableMedian={p?.comparisonMetadata?.historyCompleteness === "complete" && curveRows.some(row => row.deltaPct != null && Number.isFinite(row.deltaPct) && (row.medianWatts ?? 0) > 0 && (row.priorSampleCount ?? 0) >= 3)} ftpW={currentFtp} />) : raw.powerCurve}
           evidence={curveRows.length > 0 ? <>
-          <div className="activity-analysis-table" role="region" tabIndex={0} aria-label={t("detail.analysisTopics.records")}><table>
-            <thead><tr>{availablePowerColumns.map(column => <th scope="col" key={column.label}>{column.label}</th>)}</tr></thead>
-            <tbody>{curveRows.map(row => <tr key={row.duration}>{availablePowerColumns.map((column, index) => index === 0 ? <th scope="row" key={column.label}>{column.value(row)}</th> : <td key={column.label}>{column.value(row)}</td>)}</tr>)}</tbody>
-          </table></div>
+          {powerTable}
           {records && curveRows.some(row => row.allTimeBestPct != null) && note(label("bestScope"))}
           {showsPreviousBest && note(label("previousBestScope"))}
           {p?.comparisonMetadata && note(t("overviewEvidence.scope", { days: p.comparisonMetadata.windowDays, count: p.comparisonMetadata.priorSampleCount, character: label(`characters.${p.comparisonMetadata.character}`) }))}
@@ -216,6 +248,7 @@ export default function ActivityAnalysisBody(props: Props) {
         {(curveRows.length > 0 || p?.availability?.records) && note(label(`recordStates.${records ? p?.powerFingerprint?.length ? "evaluatedWithEvidence" : "evaluatedEmpty" : p?.availability?.records ?? "unavailable"}`))}
         {peakInspector}
         {p?.peakMoment && note([label("peakMoment"), p.peakMoment.segmentName, p.peakMoment.segmentPr ? label("segmentPr") : null, p.peakMoment.fromKm != null && p.peakMoment.toKm != null ? t("overviewEvidence.peakMomentAt", { from: capDecimals(p.peakMoment.fromKm), to: capDecimals(p.peakMoment.toKm) }) : null, `${span(p.peakMoment.durationSec)} · ${num(p.peakMoment.avgPowerW, " W")}`, p.peakMoment.avgSpeedKmh != null ? num(p.peakMoment.avgSpeedKmh, " km/h") : null, p.peakMoment.maxHr != null ? `${label("maxHrShort")} ${num(p.peakMoment.maxHr, " bpm")}` : null].filter(Boolean).join(" · "))}
+        </>}
       </Topic>
       <Topic id="efficiency" title={t("detail.analysisTopics.efficiency")}>
         {extras(["평균 케이던스", "Average cadence", "평균 심박", "Average HR", "최대 심박", "Max HR"])}

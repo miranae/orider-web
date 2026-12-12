@@ -71,6 +71,7 @@ export interface ActivityAnalysisSections {
   dynamics?: ReactNode; pedaling?: ReactNode; heartRate?: ReactNode; bands?: ReactNode;
   cadence?: ReactNode; energyFacts?: ReactNode; recovery?: ReactNode; exercise?: ReactNode; metabolism?: ReactNode; zones?: ReactNode; bestEfforts?: ReactNode;
   powerCurve?: ReactNode; speedCurve?: ReactNode; climbs?: ReactNode; runSplits?: ReactNode; laps?: ReactNode;
+  highIntensity?: { matches?: ActivityMetricsDoc["matches"]; longestZ4PlusSec?: number | null; anaerobicSec?: number; };
   context?: { seilerZones?: ReturnType<typeof presentSeilerZones>; criticalBands?: ReturnType<typeof presentCriticalBands>; ftp: number | null; weightKg: number | null; caloriesKcal: number | null; substrate: ActivityMetricsDoc["substrate"]; zoneKj: ActivityMetricsDoc["zoneKj"] | undefined; workKj: number | null | undefined; maxHr: number | null; hrZones: ReturnType<typeof hrZoneDistribution> | null; powerZones: ReturnType<typeof powerZoneDistribution> | null; powerCurve: ReturnType<typeof powerCurvePoints> };
 }
 
@@ -413,7 +414,8 @@ export default function AnalysisTab({
   const matches = sm && hasPower && sm.matches
     ? { count: sm.matches.count, totalSeconds: sm.matches.totalSec, peakPower: sm.matches.peakW ?? null, longestSeconds: sm.matches.longestSec ?? 0, longestAvgPower: sm.matches.longestW || null }
     : null;
-  const cp = sm && hasPower && !isVirtualPower && sm.cp != null && sm.wPrime != null
+  const estimatedPower = isVirtualPower || sm?.isVirtualPower === true || integratedPresentation?.availability?.power === "estimated" || integratedPresentation?.session.loadSource === "estimated_power";
+  const cp = sm && hasPower && !estimatedPower && sm.cp != null && sm.wPrime != null
     ? { cp: sm.cp, wPrime: sm.wPrime, rSquared: sm.cpR2 ?? null }
     : null;
   const wbal = useMemo(() => (sm && cp ? presentWPrimeBalance(sm) : null), [sm, cp]);
@@ -607,18 +609,14 @@ export default function AnalysisTab({
   const decoupTone = decoupling == null ? "default"
     : decoupling < 5 ? "good" : decoupling < 10 ? "warn" : "bad";
 
-  const assembledZones = <>
-    {hasHr && !presentedHrZone && (hrZones?.length
-      ? <ZoneDistributionChart title={t("analysis.zones.hr")} zones={hrZones} />
-      : <div role="region" aria-label={t("analysis.zones.hr")}><Text as="p" variant="bodySmall" tone="secondary">{hrZonesEmptyDescription}</Text></div>)}
-    {hasPower && !integratedPower?.zones?.some(zone => zone.kind === "power") && <ZoneDistributionChart surface="sheen" title={t("analysis.zones.power")} zones={powerZones ?? []} />}
-    {!integratedPower?.zones?.some(zone => zone.kind === "power") && seilerZones && polarization && <section className="space-y-3">
-      <Text as="h3" variant="bodyMedium" weight={600}>{t("analysis.seiler.title")}</Text>
-      {seilerZones.map(zone => <div key={zone.zone}><div className="flex justify-between gap-3"><Text variant="bodySmall">Z{zone.zone} {t(`analysis.seiler.z${zone.zone}`)}</Text><Text variant="bodySmall" mono>{zone.pct.toFixed(1)}%</Text></div><div className="activity-analysis-zone-track" aria-hidden="true"><span style={{ width: `${zone.pct}%`, background: zone.color }} /></div></div>)}
-      <Text as="p" variant="bodySmall">{t(`analysis.seiler.${polarization.verdict}`)} · {t("analysis.seiler.extremePct")} {polarization.extremePct.toFixed(0)}%</Text>
-      <Text as="p" variant="caption" tone="tertiary">{POLARIZATION_DESCRIPTION[polarization.verdict][locale.startsWith("ko") ? "ko" : "en"]}</Text>
-    </section>}
-  </>;
+  const hasLongestPedalingEffort = !renderSections && hasPower && finiteSavedMetric(sm?.cyclingMetrics?.longestZ4PlusSec);
+  const hasPedalingMetrics = finiteSavedMetric(sm?.cyclingMetrics?.cadenceStdDev) || hasPower && !!sm?.quadrant
+    || hasLongestPedalingEffort || finiteSavedMetric(sm?.cyclingMetrics?.coastingSec) || finiteSavedMetric(sm?.cyclingMetrics?.longestCoastSec);
+  const assembledZones = hasHr && !presentedHrZone?.seconds.some(seconds => seconds > 0) && !hrZones?.some(zone => zone.seconds > 0) && (
+    <div role="region" aria-label={t("analysis.zones.hr")}>
+      <Text as="p" variant="bodySmall" tone="secondary"><Resolvable resolve={hrContextMissing && isOwner ? { to: thresholdSettingsHref("bike", FOCUS_TARGETS.maxHr) } : undefined}>{hrZonesEmptyDescription}</Resolvable></Text>
+    </div>
+  );
   const sections: ActivityAnalysisSections = {
     status: <>
       {/* Phase A.7: 서버 메트릭 배너 (있으면 표시) */}
@@ -661,7 +659,7 @@ export default function AnalysisTab({
       </div>
 
     </>,
-    power: (hasPower && powerStatsVisible && (
+    power: (hasPower && powerStatsVisible && (!renderSections || !estimatedPower || suppressServerPowerMetrics) && (
         <div>
           <div className="flex items-center gap-2 mb-3">
             <h3 className="text-[length:var(--fs-sm)] font-semibold" style={{ color: 'var(--ink-1)' }}>{t("analysis.section.power")}</h3>
@@ -671,7 +669,7 @@ export default function AnalysisTab({
             {!(integratedPresentation && (sport === "ride" || sport === "run") && summary?.averagePower != null) && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="lime" label={t("analysis.metric.avgPower")} value={powerStats.avg != null ? Math.round(powerStats.avg).toString() : null} unit="W" tooltip={t("analysis.glossary.avgPower")} />}
             <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="lime" label={t("analysis.metric.maxPower")} value={powerStats.max != null ? Math.round(powerStats.max).toString() : null} unit="W" description={t("analysis.metric.maxPowerDesc")} tooltip={t("analysis.glossary.maxPower")} />
             {!renderSections && (integratedPower?.session.normalizedPowerW == null) && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="violet" label="NP" value={np != null ? Math.round(np).toString() : null} unit="W" description={t("analysis.metric.npDesc")} termId="np" tooltip={t("analysis.glossary.np")} />}
-            <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="violet" label="xPower" value={xPower != null ? Math.round(xPower).toString() : null} unit="W" description={t("analysis.metric.xPowerDesc")} termId="xpower" tooltip={t("analysis.glossary.xpower")} />
+            {!renderSections && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="violet" label="xPower" value={xPower != null ? Math.round(xPower).toString() : null} unit="W" description={t("analysis.metric.xPowerDesc")} termId="xpower" tooltip={t("analysis.glossary.xpower")} />}
             <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="amber" label="VI" value={vi?.toFixed(2)} description={t("analysis.metric.viDesc")} termId="vi" tooltip={t("analysis.glossary.vi")} />
             {weightKg && (
               <>
@@ -682,9 +680,10 @@ export default function AnalysisTab({
           </div>
         </div>
       )),
-    anaerobic: (hasPower && (cp || (matches && matches.count > 0)) && (
+    highIntensity: renderSections && hasPower && hasFtp ? { matches: sm?.matches, longestZ4PlusSec: sm?.cyclingMetrics?.longestZ4PlusSec, anaerobicSec: sm?.zonesSec?.anaerobic } : undefined,
+    anaerobic: (hasPower && (cp || (!renderSections && matches && matches.count > 0)) && (
         <div>
-          <h3 className="text-[length:var(--fs-sm)] font-semibold mb-3" style={{ color: 'var(--ink-1)' }}>{t("analysis.section.criticalPower")}</h3>
+          {!renderSections && <h3 className="text-[length:var(--fs-sm)] font-semibold mb-3" style={{ color: 'var(--ink-1)' }}>{t("analysis.section.criticalPower")}</h3>}
           <div className="activity-analysis-metric-grid grid grid-cols-2 md:grid-cols-4 gap-3">
             {cp && (
               <>
@@ -692,7 +691,7 @@ export default function AnalysisTab({
                 <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="amber" label={t("analysis.metric.wPrime")} value={Math.round(cp.wPrime / 1000).toString()} unit="kJ" description={t("analysis.metric.wPrimeDesc")} termId="wprime" tooltip={t("analysis.glossary.wprime")} />
               </>
             )}
-            {matches && matches.count > 0 && (
+            {!renderSections && matches && matches.count > 0 && (
               <>
                 {(integratedPower?.thresholdWork?.matchesCount == null) && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="rose" label={t("analysis.metric.matches")} value={matches.count.toString()} unit={t("analysis.metric.matchesUnit")} description={t("analysis.metric.matchesDesc", { ftp })} tooltip={t("analysis.glossary.matches")} />}
                 {(integratedPower?.thresholdWork?.matchesTotalSec == null || integratedPower.thresholdWork.matchesCount == null) && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="rose" label={t("analysis.metric.matchesTime")} value={formatDuration(matches.totalSeconds)} description={matches.peakPower != null ? t("overviewEvidence.peakPower", { value: Math.round(matches.peakPower) }) : undefined} tooltip={t("analysis.glossary.matchesTime")} />}
@@ -717,8 +716,7 @@ export default function AnalysisTab({
         </div>
       )),
     dynamics: (cyclingDynamicsSection),
-    pedaling: renderSections && !(finiteSavedMetric(sm?.cyclingMetrics?.cadenceStdDev) || hasPower && (sm?.quadrant || sm?.cyclingMetrics?.longestZ4PlusSec != null && sm.cyclingMetrics.longestZ4PlusSec >= 0 && integratedPower?.thresholdWork?.longestZ4PlusSec == null) || finiteSavedMetric(sm?.cyclingMetrics?.coastingSec) || finiteSavedMetric(sm?.cyclingMetrics?.longestCoastSec)) ? null : (((finiteSavedMetric(sm?.cyclingMetrics?.cadenceStdDev) || hasPower && (sm?.quadrant || sm?.cyclingMetrics?.longestZ4PlusSec != null))
-        || finiteSavedMetric(sm?.cyclingMetrics?.coastingSec) || finiteSavedMetric(sm?.cyclingMetrics?.longestCoastSec)) && (
+    pedaling: hasPedalingMetrics && (
         <div>
           <h3 className="text-[length:var(--fs-sm)] font-semibold mb-3" style={{ color: 'var(--ink-1)' }}>{t("analysis.section.pedalQuality")}</h3>
           {hasPower && sm?.quadrant && (
@@ -730,7 +728,7 @@ export default function AnalysisTab({
             </div>
           )}
           <div className="activity-analysis-metric-grid grid grid-cols-2 md:grid-cols-4 gap-3">
-            {hasPower && sm?.cyclingMetrics?.longestZ4PlusSec != null && sm.cyclingMetrics.longestZ4PlusSec >= 0 && integratedPower?.thresholdWork?.longestZ4PlusSec == null && (
+            {!renderSections && hasPower && sm?.cyclingMetrics?.longestZ4PlusSec != null && sm.cyclingMetrics.longestZ4PlusSec >= 0 && integratedPower?.thresholdWork?.longestZ4PlusSec == null && (
               <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="amber" label={t("analysis.metric.longestZ4")} value={formatDuration(sm.cyclingMetrics.longestZ4PlusSec)} description={t("analysis.metric.longestZ4Desc")} tooltip={t("analysis.glossary.longestZ4")} />
             )}
             {finiteSavedMetric(sm?.cyclingMetrics?.cadenceStdDev) && (
@@ -743,7 +741,7 @@ export default function AnalysisTab({
             )}
           </div>
         </div>
-      )),
+      ),
     heartRate: (hasHr && (!renderSections || [hrStats.avg, integratedPresentation && summary?.maxHeartRate != null ? null : hrStats.max, hrDrift, hasPower ? ef : null, hasPower ? decoupling : null].some(value => value != null)) && (
         <div>
           <h3 className="text-[length:var(--fs-sm)] font-semibold mb-3" style={{ color: 'var(--ink-1)' }}>{t("analysis.section.hr")}</h3>
