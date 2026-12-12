@@ -23,7 +23,8 @@ export function useCourses(options: UseCoursesOptions = {}) {
       const previous = cursor?.[index];
       if (previous?.exhausted) return { previous, docs: [] };
       const snap = await getDocs(query(collection(firestore, "courses"),
-        ...(indexed ? [where("hidden", "==", false), where("deletedAt", "==", null)] : []),
+        where("deletedAt", "==", null),
+        ...(indexed ? [where("hidden", "==", false)] : []),
         ...(source === "mine" ? [where("creatorId", "==", uid), orderBy("createdAt", "desc")] : [orderBy("likeCount", "desc")]),
         ...(previous?.last ? [startAfter(previous.last)] : []), limit(SEARCH_PAGE_SIZE),
       ));
