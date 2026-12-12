@@ -84,7 +84,7 @@ import { getSportLabelKey } from "../utils/sportType";
 import { isIndoorActivity, isVirtualActivityType } from "../utils/indoorActivity";
 import { getDiscipline } from "../utils/disciplineFilter";
 import { isImplausibleAvgSpeed, isImplausibleMaxSpeed } from "../utils/activitySanity";
-import { savedActivitySummary, withCorrectedCyclingAverages } from "../services/savedActivityMetrics";
+import { readSavedActivityAnalysisSummary, savedActivitySummary, withCorrectedCyclingAverages } from "../services/savedActivityMetrics";
 import { getStravaActivityId } from "../utils/stravaActivity";
 import { useFitnessTimeseries } from "../hooks/useFitnessTimeseries";
 import { usePdc } from "../hooks/usePdc";
@@ -200,9 +200,10 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     revertVirtualPowerPreview,
     activePowerOverride,
   } = analysisModel;
-  const correctedAverages = sport === "ride" && !activePowerOverride ? analysisTabProps?.analysisSummary?.correctedAverages : undefined;
-  const serverMetrics = useMemo(() => withCorrectedCyclingAverages(rawServerMetrics, correctedAverages),
-    [rawServerMetrics, correctedAverages]);
+  const correctedAverages = sport === "ride" ? readSavedActivityAnalysisSummary(rawServerMetrics.metrics)?.correctedAverages : undefined;
+  const powerPreview = activePowerOverride != null;
+  const serverMetrics = useMemo(() => withCorrectedCyclingAverages(rawServerMetrics, correctedAverages, powerPreview),
+    [rawServerMetrics, correctedAverages, powerPreview]);
   const visibleCoRiders = useCoRiderActivities(activity, isActivityOwner);
   const stravaSummaryLang = i18n.language?.startsWith("en") ? "en" : "ko";
   const shareDiscipline = getDiscipline(activity?.type);
@@ -958,7 +959,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
 
   const sharePerformanceMetrics = [
     shareMetric(`${activity.source === "strava" ? "Orider " : ""}${t(sport === "run" ? "analysis.run.hrLoad" : "page.share.tss")}`, activityTss),
-    shareMetric(`${activity.source === "strava" ? "Orider " : ""}${t(activityNp != null ? "page.share.normalizedPower" : sport === "run" ? "stat.runningPower" : "stat.avgPower")}`, activityNp ?? (providerRecord && !activePowerOverride ? latestMetrics?.avgPower : avgPowerValue), "W"),
+    shareMetric(`${activity.source === "strava" ? "Orider " : ""}${t(activityNp != null ? "page.share.normalizedPower" : sport === "run" ? "stat.runningPower" : "stat.avgPower")}`, activityNp ?? (!powerNeedsPreview && (providerRecord || correctedAverages) ? latestMetrics?.avgPower : avgPowerValue), "W"),
     shareMetric("CTL", fitnessAtActivity?.ctl),
     shareMetric("ATL", fitnessAtActivity?.atl),
     shareMetric("TSB", fitnessAtActivity?.tsb, undefined, true),
@@ -1521,7 +1522,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         </div>
       </Modal>
       <input ref={photoInputRef} type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
-      {activeTab === "compare" && isActivityOwner && <ActivityGrowthPanel activity={activity} metrics={serverMetrics.metrics} currentMetricsStatus={serverMetrics.status} isOwner={isActivityOwner} comparisonOnly />}
+      {activeTab === "compare" && isActivityOwner && <ActivityGrowthPanel activity={activity} metrics={rawServerMetrics.metrics} currentMetricsStatus={rawServerMetrics.status} isOwner={isActivityOwner} comparisonOnly />}
 
       {activeTab === "overview" && <div data-testid="D1-2" className="space-y-4">
 

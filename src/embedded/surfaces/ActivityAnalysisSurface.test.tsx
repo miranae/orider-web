@@ -304,10 +304,10 @@ it("uses the shared ride summary and estimated power table with AI immediately a
 it("keeps measured average power and corrected sensor readings when the overview is available", () => {
   state.model = {
     ...state.model, isActivityOwner: true, sport: "ride", streamsError: null,
-    analysisTabProps: { summary: { averagePower: 130 }, analysisSummary: {
-      correctedAverages: { averagePower: 154, averageHeartRate: 137, averageCadence: 84 },
-    } },
-    serverMetrics: { status: "ready", metrics: { avgPower: 130, avgHr: 149, avgCadence: 95 } },
+    analysisTabProps: { summary: { averagePower: 130 } },
+    serverMetrics: { status: "ready", metrics: { avgPower: 130, avgHr: 149, avgCadence: 95, analysisSummary: {
+      schemaVersion: 1, correctedAverages: { averagePower: 154, averageHeartRate: 137, averageCadence: 84 },
+    } } },
     overview: { ...state.model.overview, loading: false, response: {
       status: "available", activityId: "a", version: "activity-overview-v1", inputDigest: "fixture",
       presentation: {

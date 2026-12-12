@@ -1,4 +1,4 @@
-import { withCorrectedCyclingAverages } from "../../services/savedActivityMetrics";
+import { readSavedActivityAnalysisSummary, withCorrectedCyclingAverages } from "../../services/savedActivityMetrics";
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import { ActivityPublicAccess } from "../../features/activity/detail/ActivityPublicAccess";
 import type { PublicActivityModelInput } from "../../hooks/useActivityAnalysisModel";
@@ -94,10 +94,11 @@ function ActivityAnalysisContent({
   const { user } = useAuth();
   const { t: tCommon } = useTranslation("common");
   const { t } = useTranslation("activity");
-  const correctedAverages = model.sport === "ride" && !model.activePowerOverride
-    ? model.analysisTabProps?.analysisSummary?.correctedAverages : undefined;
-  const serverMetrics = useMemo(() => withCorrectedCyclingAverages(model.serverMetrics, correctedAverages),
-    [model.serverMetrics, correctedAverages]);
+  const correctedAverages = model.sport === "ride"
+    ? readSavedActivityAnalysisSummary(model.serverMetrics?.metrics)?.correctedAverages : undefined;
+  const powerPreview = model.activePowerOverride != null;
+  const serverMetrics = useMemo(() => withCorrectedCyclingAverages(model.serverMetrics, correctedAverages, powerPreview),
+    [model.serverMetrics, correctedAverages, powerPreview]);
   const formatFullDate = useFormatFullDate();
   const { units } = useLocale();
   const { distVal, distUnit, speedVal, speedUnit } = useActivityUnitFormatters(units);

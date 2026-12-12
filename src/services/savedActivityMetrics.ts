@@ -20,14 +20,20 @@ export function savedActivityMetricsState(raw: Record<string, unknown> | null | 
   return { status: retained || raw.stale === true || version < ACTIVITY_METRICS_VERSION ? "stale" : "ready", metrics };
 }
 
+export function readSavedActivityAnalysisSummary(metrics: ActivityMetricsDoc | null | undefined) {
+  return metrics?.inputPending !== true && metrics?.inputCoverage !== "pending"
+    && metrics?.analysisSummary?.schemaVersion === 1 ? metrics.analysisSummary : undefined;
+}
+
 export function withCorrectedCyclingAverages(
   state: UseActivityMetricsState,
   averages?: ActivityAnalysisSummary["correctedAverages"],
+  powerPreview = false,
 ): UseActivityMetricsState {
   if (!state?.metrics || !averages) return state;
   return { ...state, metrics: {
     ...state.metrics,
-    avgPower: averages.averagePower,
+    avgPower: powerPreview ? state.metrics.avgPower : averages.averagePower,
     avgHr: averages.averageHeartRate,
     maxHr: averages.maxHeartRate,
     avgCadence: averages.averageCadence,

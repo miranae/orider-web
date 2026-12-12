@@ -1,3 +1,4 @@
+import { readSavedActivityAnalysisSummary } from "../../../services/savedActivityMetrics";
 import { capDecimals } from "../../../utils/numberDisplay";
 import { Fragment, isValidElement, type ComponentProps, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -170,7 +171,15 @@ export default function ActivityAnalysisBody(props: Props) {
       ["평균 심박", "Average HR", sourceValue(props.sharedStats.averageHeartRate, "bpm")],
       ["최대 심박", "Max HR", sourceValue(props.sharedStats.maxHeartRate, "bpm")],
     ] as const) { knownFacts[ko] = value; knownFacts[en] = value; }
-    const remainingDetails = (p?.sportDetails ?? []).filter(row => knownFacts[row.label] == null || row.value.replace(/\s+/g, "") !== knownFacts[row.label]?.replace(/\s+/g, ""));
+    const correctedAverages = readSavedActivityAnalysisSummary(analysisProps?.serverMetrics?.metrics)?.correctedAverages;
+    const correctedSensors = [
+      ...(correctedAverages?.averagePower != null && readable(raw.power) ? ["평균 파워", "Average power"] : []),
+      ...(readable(raw.heartRate) && correctedAverages?.averageHeartRate != null ? ["평균 심박", "Average HR"] : []),
+      ...(readable(raw.heartRate) && correctedAverages?.maxHeartRate != null ? ["최대 심박", "Max HR"] : []),
+      ...(readable(raw.cadence) && correctedAverages?.averageCadence != null ? ["평균 케이던스", "Average cadence"] : []),
+    ];
+    const remainingDetails = (p?.sportDetails ?? []).filter(row => !correctedSensors.includes(row.label)
+      && (knownFacts[row.label] == null || row.value.replace(/\s+/g, "") !== knownFacts[row.label]?.replace(/\s+/g, "")));
     const detailFacts = (labels: string[]) => remainingDetails.filter(row => labels.includes(row.label));
     const extras = (labels: string[]) => { const rows = detailFacts(labels); return rows.length ? facts(rows.map(row => [row.label, row.value])) : null; };
     const extraDetails = remainingDetails.filter(row => !Object.prototype.hasOwnProperty.call(knownFacts, row.label));

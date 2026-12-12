@@ -239,7 +239,7 @@ describe("ActivityPage server summary presentation", () => {
       computedAt, avgPower: 125, avgHr: 150, maxHr: 175, avgCadence: 95, maxCadence: 120,
     } } as ActivityAnalysisModel["serverMetrics"];
     const summary = model.analysisTabProps!;
-    summary.analysisSummary = {
+    summary.analysisSummary = model.serverMetrics.metrics!.analysisSummary = {
       schemaVersion: 1, laps: [], caloriesFallbackKcal: null, hasAnalysisStreams: true, sensors: null,
       correctedAverages: { averagePower: 152, averageHeartRate: 138, maxHeartRate: 166,
         averageCadence: 82, maxCadence: 99, maxPower: null, normalizedPower: null, tss: null },
@@ -255,8 +255,11 @@ describe("ActivityPage server summary presentation", () => {
       averageHeartRate: 145, maxHeartRate: 150, averageCadence: 90, maxCadence: 95,
       averagePower: 120, maxPower: 130, heartRateSource: null, powerSource: null, rejections: [],
     };
-    renderWithProviders(<ActivityPage />, { authenticated: true, route: "/ko/activity/summary-only?tab=analysis" });
-    expect(screen.getByTestId("activity-detail-hero")).toHaveTextContent("평균 파워152W");
+    renderWithProviders(<ActivityPage />, { authenticated: true, route: "/ko/activity/summary-only" });
+    const hero = screen.getByTestId("activity-detail-hero");
+    expect(hero).toBeVisible();
+    expect(hero).toHaveTextContent("평균 파워152W");
+    fireEvent.click(screen.getByRole("tab", { name: "분석" }));
     expect(mocks.analysisProps).toHaveBeenLastCalledWith(expect.objectContaining({
       serverMetrics: expect.objectContaining({ metrics: expect.objectContaining({ avgPower: 152, avgHr: 138, avgCadence: 82 }) }),
     }));
