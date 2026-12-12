@@ -1,4 +1,4 @@
-import { savedActivitySummary } from "../services/savedActivityMetrics";
+import { readSavedActivityAnalysisSummary, savedActivitySummary } from "../services/savedActivityMetrics";
 import { withImportedObservationTime } from "../features/activity/detail/importedActivityObservations";
 import { canonicalActivityChartMetrics } from "../features/activity/detail/activityPerformancePresentation";
 import { withActivityPresentation } from "@shared/analysis/activityPresentation";
@@ -193,10 +193,7 @@ export function useActivityAnalysisModel(
   const showingSavedAnalysis = !!savedAnalysis && canReadSavedAnalysis;
   // 확정 요약이 오기 전에는 스트림을 요청하지 않는다. 과거 문서만 기존 경로로 폴백한다.
   // 활동을 볼 수 있는 누구나 같은 저장 요약을 읽는다 (P1) — 옛 좁은 공개 문서엔 없어 폴백한다.
-  const serverAnalysisSummary = serverMetrics.metrics?.inputPending !== true
-    && serverMetrics.metrics?.inputCoverage !== "pending"
-    && serverMetrics.metrics?.analysisSummary?.schemaVersion === 1
-    ? serverMetrics.metrics.analysisSummary : null;
+  const serverAnalysisSummary = readSavedActivityAnalysisSummary(serverMetrics.metrics);
   const {
     streams: ownedStreams,
     retryStreams,

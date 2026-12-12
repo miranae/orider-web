@@ -129,6 +129,33 @@ it("keeps an unmatched known producer fact beside its own domain", () => {
   expect(within(topic("심박·페달링 효율")).getByText("81rpm")).toBeInTheDocument();
 });
 
+it("shows a corrected saved sensor average without repeating the older overview value", () => {
+  fixture.raw = { heartRate: <p>138 bpm</p>, cadence: <p>82 rpm</p> };
+  const input = props({ ...rich, sportDetails: [
+    { label: "평균 심박", value: "150bpm", priority: "secondary" },
+    { label: "평균 케이던스", value: "95rpm", priority: "secondary" },
+  ] });
+  input.analysisProps.serverMetrics = { status: "ready", metrics: { analysisSummary: {
+    schemaVersion: 1, correctedAverages: { averageHeartRate: 138, averageCadence: 82 },
+  } } } as NonNullable<typeof input.analysisProps.serverMetrics>;
+  renderWithProviders(<ActivityAnalysisBody {...input} />);
+  const sensors = within(topic("심박·페달링 효율"));
+  expect(sensors.getByText("138 bpm")).toBeVisible();
+  expect(sensors.getByText("82 rpm")).toBeVisible();
+  expect(sensors.queryByText("150bpm")).not.toBeInTheDocument();
+  expect(sensors.queryByText("95rpm")).not.toBeInTheDocument();
+});
+
+it("shows the stored average power in the records section alongside other power statistics", () => {
+  fixture.raw = { power: <p>최대 파워 380 W</p> };
+  const input = props(rich);
+  input.analysisProps.summary = { averagePower: 170 } as NonNullable<typeof input.analysisProps.summary>;
+  renderWithProviders(<ActivityAnalysisBody {...input} showAveragePower sharedStats={{ ...input.sharedStats, averagePower: 152 }} />);
+  const records = within(topic("파워 기록과 최고 노력"));
+  expect(records.getByText("152 W")).toBeVisible();
+  expect(records.queryByText("170W")).not.toBeInTheDocument();
+});
+
 it("preserves both fuel model outputs without repeating the fuel chart", () => {
   fixture.raw = { context: { ftp: 220, weightKg: null, caloriesKcal: 336, substrate: { totalKcal: 320, fatPct: 0.25, fatKcal: 80, carbKcal: 240 }, zoneKj: undefined, workKj: null, maxHr: null, hrZones: null, powerZones: null, powerCurve: [] } as unknown as NonNullable<ActivityAnalysisSections["context"]> };
   renderWithProviders(<ActivityAnalysisBody {...props(rich)} />);

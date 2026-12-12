@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 import type AnalysisTab from "../components/AnalysisTab";
 import type { ActivityAnalysisModel } from "../hooks/useActivityAnalysisModel";
+import { ACTIVITY_METRICS_VERSION } from "@shared/types/activity-metrics";
 import { createMockActivity } from "../__tests__/fixtures/mockData";
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
 import ActivityPage from "./ActivityPage";
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   analysisProps: vi.fn(),
   lapProps: vi.fn(),
   requestStreams: vi.fn(),
+  chartProps: vi.fn(),
 }));
 vi.mock("../hooks/useActivityAnalysisModel", () => ({ useActivityAnalysisModel: () => mocks.model }));
 vi.mock("../hooks/useFitnessTimeseries", () => ({ useFitnessTimeseries: () => ({ timeseries: null }) }));
@@ -23,6 +25,9 @@ vi.mock("../components/AnalysisTab", () => ({ default: (props: ComponentProps<ty
   const content = <div data-testid="summary-analysis">Analysis</div>;
   return props.renderSections ? props.renderSections({ load: content }) : content;
 }, AnalysisLapTable: (props: Record<string, unknown>) => { mocks.lapProps(props); return <div data-testid="summary-laps"><h3>랩 분석</h3>Laps</div>; } }));
+vi.mock("../features/activity/detail/ActivityPerformanceCharts", () => ({
+  default: (props: unknown) => { mocks.chartProps(props); return null; },
+}));
 vi.mock("../components/RouteMap", () => ({ default: () => <div /> }));
 vi.mock("../components/ElevationChart", () => ({ default: () => <div /> }));
 vi.mock("../components/activity/AiRideAnalysisCard", () => ({ default: () => <div data-testid="stored-ai-card" /> }));
@@ -36,6 +41,7 @@ beforeEach(() => {
   mocks.analysisProps.mockClear();
   mocks.lapProps.mockClear();
   mocks.requestStreams.mockClear();
+  mocks.chartProps.mockClear();
   const activity = createMockActivity({ id: "summary-only", userId: "test-uid", source: "orider", segmentEffortCount: 0 });
   mocks.model = {
     activity, setActivity: vi.fn(), loadingActivity: false, activityLoadError: null,
@@ -219,6 +225,48 @@ describe("ActivityPage server summary presentation", () => {
     expect(screen.getByText("이 기록에 표시할 차트 데이터가 없습니다.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
     expect(mocks.requestStreams).not.toHaveBeenCalled();
+  });
+
+  it("uses the same saved cycling averages in the summary, analysis and matching chart", () => {
+    const model = mocks.model!;
+    const activity = model.activity!;
+    const computedAt = 123;
+    activity.activityPresentationV1 = {
+      version: 1, metricsVersion: ACTIVITY_METRICS_VERSION, computedAt, activityRevision: null,
+      contentSelectedRevision: null, sensorOriginActivityId: activity.id, summary: activity.summary,
+    } as typeof activity.activityPresentationV1;
+    model.serverMetrics = { status: "stale", metrics: { version: ACTIVITY_METRICS_VERSION,
+      computedAt, avgPower: 125, avgHr: 150, maxHr: 175, avgCadence: 95, maxCadence: 120,
+    } } as ActivityAnalysisModel["serverMetrics"];
+    model.serverMetrics.metrics!.analysisSummary = {
+      schemaVersion: 1, laps: [], caloriesFallbackKcal: null, hasAnalysisStreams: true, sensors: null,
+      correctedAverages: { averagePower: 152, averageHeartRate: 138, maxHeartRate: 166,
+        averageCadence: 82, maxCadence: 99, maxPower: null, normalizedPower: null, tss: null },
+    };
+    model.streams = model.effectiveStreams = {
+      userId: activity.userId, time: [0, 1, 2], distance: [0, 5, 10], altitude: [1, 2, 3],
+      watts: [110, 120, 130], heartrate: [140, 145, 150], cadence: [85, 90, 95],
+    };
+    model.streamSensorSummary = {
+      hasHeartRateStream: true, hasRejectedHeartRateStream: false,
+      hasCadenceStream: true, hasRejectedCadenceStream: false,
+      hasPowerStream: true, hasRejectedPowerStream: false, hasReliablePower: true,
+      averageHeartRate: 145, maxHeartRate: 150, averageCadence: 90, maxCadence: 95,
+      averagePower: 120, maxPower: 130, heartRateSource: null, powerSource: null, rejections: [],
+    };
+    renderWithProviders(<ActivityPage />, { authenticated: true, route: "/ko/activity/summary-only" });
+    const hero = screen.getByTestId("activity-detail-hero");
+    expect(hero).toBeVisible();
+    expect(hero).toHaveTextContent("평균 파워152W");
+    fireEvent.click(screen.getByRole("tab", { name: "분석" }));
+    expect(mocks.analysisProps).toHaveBeenLastCalledWith(expect.objectContaining({
+      serverMetrics: expect.objectContaining({ metrics: expect.objectContaining({ avgPower: 152, avgHr: 138, avgCadence: 82 }) }),
+    }));
+    expect(mocks.chartProps).toHaveBeenLastCalledWith(expect.objectContaining({
+      summaryStats: expect.objectContaining({ overlays: expect.objectContaining({
+        power: expect.objectContaining({ avg: 152 }), hr: { avg: 138, max: 166 }, cadence: { avg: 82, max: 99 },
+      }) }),
+    }));
   });
 
   it("keeps saved laps visible while requesting streams for matching and export", () => {

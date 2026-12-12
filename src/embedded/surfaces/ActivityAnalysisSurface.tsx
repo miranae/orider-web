@@ -1,3 +1,4 @@
+import { readSavedActivityAnalysisSummary, withCorrectedCyclingAverages } from "../../services/savedActivityMetrics";
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import { ActivityPublicAccess } from "../../features/activity/detail/ActivityPublicAccess";
 import type { PublicActivityModelInput } from "../../hooks/useActivityAnalysisModel";
@@ -93,19 +94,11 @@ function ActivityAnalysisContent({
   const { user } = useAuth();
   const { t: tCommon } = useTranslation("common");
   const { t } = useTranslation("activity");
-  const correctedAverages = model.sport === "ride" ? model.analysisTabProps?.analysisSummary?.correctedAverages : undefined;
-  const serverMetrics = useMemo(() => {
-    const state = model.serverMetrics;
-    if (!state?.metrics || !correctedAverages) return state;
-    return { ...state, metrics: {
-      ...state.metrics,
-      avgPower: correctedAverages.averagePower,
-      avgHr: correctedAverages.averageHeartRate,
-      maxHr: correctedAverages.maxHeartRate,
-      avgCadence: correctedAverages.averageCadence,
-      maxCadence: correctedAverages.maxCadence,
-    } };
-  }, [model.serverMetrics, correctedAverages]);
+  const correctedAverages = model.sport === "ride"
+    ? readSavedActivityAnalysisSummary(model.serverMetrics?.metrics)?.correctedAverages : undefined;
+  const powerPreview = model.activePowerOverride != null;
+  const serverMetrics = useMemo(() => withCorrectedCyclingAverages(model.serverMetrics, correctedAverages, powerPreview),
+    [model.serverMetrics, correctedAverages, powerPreview]);
   const formatFullDate = useFormatFullDate();
   const { units } = useLocale();
   const { distVal, distUnit, speedVal, speedUnit } = useActivityUnitFormatters(units);
