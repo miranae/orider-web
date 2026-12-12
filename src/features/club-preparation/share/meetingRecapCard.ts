@@ -1,5 +1,5 @@
 import {
-  BRAND_MARK_POINTS, drawBrand, drawCover, ellipsize, fitSize, loadRecapShareFonts, RECAP_SHARE_FONT, RECAP_SHARE_HEIGHT, RECAP_SHARE_WIDTH,
+  drawBrand, drawCover, ellipsize, fitSize, loadRecapShareFonts, RECAP_SHARE_FONT, RECAP_SHARE_HEIGHT, RECAP_SHARE_WIDTH,
   type RecapShareRatio,
 } from "../../../components/recap/recapShareCanvas";
 import type { ClubMeetingRecap } from "../../../services/clubMeetings";
@@ -41,35 +41,24 @@ function drawRoundImage(
   ctx.restore();
 }
 
-/** 공개 경로가 없을 때 가운데가 비지 않도록 브랜드 꺾은선을 옅게 크게 그린다 */
-function drawRouteWatermark(ctx: CanvasRenderingContext2D, top: number, height: number) {
-  const size = Math.min(RECAP_SHARE_WIDTH - 2 * MARGIN, height) * 0.8;
-  if (size <= 0) return;
-  const x = (RECAP_SHARE_WIDTH - size) / 2;
-  const y = top + (height - size) / 2;
+/** 공개 경로가 없는 경우 중앙에 단색 심볼을 옅게 표시한다. */
+function drawRouteWatermark(ctx: CanvasRenderingContext2D, symbol: HTMLImageElement | null, top: number, height: number) {
+  if (!symbol || height <= 0) return;
+  const width = Math.min(RECAP_SHARE_WIDTH - 2 * MARGIN, height) * 0.8;
+  const imageHeight = width * symbol.naturalHeight / symbol.naturalWidth;
   ctx.save();
-  ctx.strokeStyle = "rgba(112,242,230,0.16)";
-  ctx.lineWidth = size * 0.06;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.beginPath();
-  BRAND_MARK_POINTS.forEach(([px, py], index) => {
-    const pointX = x + px / 100 * size;
-    const pointY = y + py / 100 * size;
-    if (index === 0) ctx.moveTo(pointX, pointY);
-    else ctx.lineTo(pointX, pointY);
-  });
-  ctx.stroke();
+  ctx.globalAlpha = 0.16;
+  ctx.drawImage(symbol, (RECAP_SHARE_WIDTH - width) / 2, top + (height - imageHeight) / 2, width, imageHeight);
   ctx.restore();
 }
 
-function drawRoutes(ctx: CanvasRenderingContext2D, riders: ClubMeetingRecap["publicRiders"], top: number, height: number) {
+function drawRoutes(ctx: CanvasRenderingContext2D, riders: ClubMeetingRecap["publicRiders"], top: number, height: number, symbol: HTMLImageElement | null) {
   const routes = riders.flatMap(({ encodedPolyline }) => {
     const points = encodedPolyline ? decodePolyline(encodedPolyline, 200) : [];
     return points.length >= 2 ? [points] : [];
   });
   if (!routes.length) {
-    drawRouteWatermark(ctx, top, height);
+    drawRouteWatermark(ctx, symbol, top, height);
     return;
   }
   const points = routes.flat();
@@ -112,11 +101,13 @@ export async function drawMeetingRecapCard(
 ): Promise<HTMLCanvasElement> {
   const { visible, extra } = meetingRecapRiderStrip(recap);
   const loadImage = (url: string | null) => url ? loadShareCardImage(url, signal) : Promise.resolve(null);
-  const [logo, avatars] = await Promise.all([
+  const [logo, avatars, brand, brandSymbol] = await Promise.all([
     loadImage(recap.club.logo),
     Promise.all(visible.map(rider => loadImage(rider.avatar))),
+    loadImage("/brand/2026-12-13/lockup-en-reverse.svg"),
+    loadImage("/brand/2026-12-13/symbol-white.svg"),
     loadRecapShareFonts([
-      recap.club.name, recap.meeting.title, ...visible.map(rider => rider.name), ...Object.values(labels), "O-Rider +0123456789",
+      recap.club.name, recap.meeting.title, ...visible.map(rider => rider.name), ...Object.values(labels), "+0123456789",
     ].join(" ")),
   ]);
   signal?.throwIfAborted();
@@ -171,7 +162,7 @@ export async function drawMeetingRecapCard(
   const footer = height - (story ? 180 : 74);
   const stripY = footer - (story ? 253 : 193);
   const routeTop = header + (story ? 520 : 397);
-  drawRoutes(ctx, recap.publicRiders, routeTop, stripY - routeTop - 32);
+  drawRoutes(ctx, recap.publicRiders, routeTop, stripY - routeTop - 32, brandSymbol);
 
   const avatarSize = story ? 98 : 80;
   const slot = available / 7;
@@ -188,6 +179,6 @@ export async function drawMeetingRecapCard(
   ctx.textAlign = "left";
   ctx.fillStyle = "rgba(255,255,255,0.23)";
   ctx.fillRect(MARGIN, footer - 45, available, 2);
-  drawBrand(ctx, MARGIN, footer - 30, 40);
+  drawBrand(ctx, brand, MARGIN, footer - 30, 40);
   return canvas;
 }

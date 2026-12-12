@@ -1,3 +1,4 @@
+import { loadShareCardImage } from "../../features/activity/share/activityShareCard";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { saveAs } from "file-saver";
@@ -84,12 +85,13 @@ export default function RecapShareDialog({ open, onClose, recap, labels, year, u
     setRendering(true);
     void (async () => {
       try {
-        const [background] = await Promise.all([
+        const [background, brand] = await Promise.all([
           presetSrc ? loadRecapBackground(presetSrc) : Promise.resolve(uploadBitmap),
-          loadRecapShareFonts(Object.values(labels).filter((v): v is string => typeof v === "string").join("") + "0123456789,.kmO-Rider…"),
+          loadShareCardImage("/brand/2026-12-13/lockup-en-reverse.svg"),
+          loadRecapShareFonts(Object.values(labels).filter((v): v is string => typeof v === "string").join("") + "0123456789,.km…"),
         ]);
         if (mine !== generation.current) return;
-        const canvas = drawRecapShareCard(recap, labels, ratio, background);
+        const canvas = drawRecapShareCard(recap, labels, ratio, background, brand);
         const blob = await canvasToPngBlob(canvas);
         if (mine !== generation.current) return;
         // 그리는 사이 앱 세션 승인이 풀렸으면 결과를 남기지 않는다.

@@ -48,7 +48,6 @@ export const RECAP_SHARE_HEIGHT: Record<RecapShareRatio, number> = { square: 108
 
 // 카드 고유 배색 — 사진 위 가독성 기준이라 테마 토큰과 분리한다. 청록은 브랜드 accent(#2161).
 const TEAL = "#4FD5D1";
-const TEAL_DEEP = "#008986";
 const PANEL = "#0B1315";
 const INK = "#FFFFFF";
 const INK_SOFT = "rgba(255,255,255,0.8)";
@@ -137,35 +136,10 @@ function drawValueUnit(ctx: CanvasRenderingContext2D, value: string, unit: strin
   }
 }
 
-/** 브랜드 마크 안의 꺾은선 (100×100 칸 기준, public/favicon.svg 와 같은 좌표) */
-export const BRAND_MARK_POINTS = [[16, 72], [37, 39], [52, 56], [69, 32], [79.9, 61]] as const;
-
-/** 브랜드 마크(둥근 청록 사각 + 흰 선, public/favicon.svg 와 같은 모양) + 워드마크 */
-export function drawBrand(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
-  ctx.save();
-  const g = ctx.createLinearGradient(x, y, x + size, y + size);
-  g.addColorStop(0, TEAL);
-  g.addColorStop(1, TEAL_DEEP);
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.roundRect(x, y, size, size, size * 0.22);
-  ctx.fill();
-  const k = size / 100;
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 13 * k;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.beginPath();
-  BRAND_MARK_POINTS.forEach(([px, py], i) => {
-    if (i === 0) ctx.moveTo(x + px * k, y + py * k);
-    else ctx.lineTo(x + px * k, y + py * k);
-  });
-  ctx.stroke();
-  ctx.font = font(800, Math.round(size * 0.56));
-  ctx.fillStyle = INK;
-  ctx.textBaseline = "middle";
-  ctx.fillText("O-Rider", x + size * 1.25, y + size / 2 + 2);
-  ctx.restore();
+/** 어두운 공유 카드에 브랜드 키트의 반전 가로 조합을 그린다. */
+export function drawBrand(ctx: CanvasRenderingContext2D, brand: HTMLImageElement | null, x: number, y: number, height: number) {
+  if (!brand) return;
+  ctx.drawImage(brand, x, y, height * brand.naturalWidth / brand.naturalHeight, height);
 }
 
 /** 오른쪽 정렬 종목 칩 */
@@ -235,6 +209,7 @@ export function drawRecapShareCard(
   labels: RecapShareLabels,
   ratio: RecapShareRatio = "square",
   background: (CanvasImageSource & { width: number; height: number }) | null = null,
+  brand: HTMLImageElement | null = null,
 ): HTMLCanvasElement {
   const W = RECAP_SHARE_WIDTH;
   const H = RECAP_SHARE_HEIGHT[ratio];
@@ -269,7 +244,7 @@ export function drawRecapShareCard(
   }
 
   // 머리: 브랜드 + 종목 칩
-  drawBrand(ctx, pad, L.brand[0], L.brand[1]);
+  drawBrand(ctx, brand, pad, L.brand[0], L.brand[1]);
   if (labels.sport) drawChip(ctx, labels.sport, W - pad, L.chip[0], L.chip[1], cw / 2);
 
   // 제목 + 닉네임 (사진 아래쪽)
