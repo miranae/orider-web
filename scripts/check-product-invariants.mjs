@@ -27,7 +27,7 @@ export const RULES = [
       "src/embedded/trainingSurfaceCache.ts": "", "src/features/board/postDraft.ts": "",
       "src/features/club-preparation/domain.ts": "", "src/features/club-preparation/meetingCopy.ts": "",
       "src/features/club-preparation/meetingDrafts.ts": "", "src/hooks/useActiveBikeProfile.ts": "",
-      "src/features/club-preparation/meetingChoices.ts": "uid로 나눈 새 모임 기본 선택(장소·코스 방식·종류)만 저장; uid 없으면 읽기·쓰기 안 함",
+      "src/features/club-preparation/meetingChoices.ts": "uid 로 나눈 키에 모임 작성 기본 선택(장소·코스 방식·종류 id)만 저장; uid 없으면 읽기·쓰기 안 함",
       "src/features/club-spectator/preferences.ts": "uid/groupId/eventId로 나눈 관전 설정만 저장; 위치·코스 본문 제외, 계정/모임 전환 회귀 테스트",
       "src/hooks/useDashboardPreferences.ts": "", "src/hooks/useDefaultSport.ts": "", "src/hooks/useFirstSyncCelebration.ts": "",
       "src/i18n/detector.ts": "계정 무관(언어)", "src/i18n/index.ts": "계정 무관(언어)", "src/pages/event/EventLivePage.tsx": "",

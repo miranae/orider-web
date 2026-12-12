@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { ArrowDown, ArrowUp, ArrowUpRight, Check, Crosshair, ImagePlus, Minus, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { ICON_SIZE } from '../theme/tokens/icon';
 import {
-  List, ListRow, listActionClass, Button, IconButton, ControlToolbar, ToolbarButton, DropdownSelect, MediaViewer, Checkbox, RadioGroup, Card, Section, Disclosure, Select, Field, Input, DataTable, ComboChart, Text, ToggleControls, ToggleButton,
+  List, ListRow, listActionClass, DateTimePicker, Button, IconButton, ControlToolbar, ToolbarButton, DropdownSelect, MediaViewer, Checkbox, RadioGroup, Card, Section, Disclosure, Select, Field, Input, DataTable, ComboChart, Text, ToggleControls, ToggleButton,
   Stat, Chip, Spinner, Toast, ImageChoiceGrid, ChartRangeControls, type ChartRangeMode, SegmentTimeline, ReferenceGauge, BeforeAfterPlot,
   type DataTableColumn,
   MapResizeControls, MapNavigation, MapControlButton, MapMedalButton, ChartLegend, ChartValue, ChartTooltip,
@@ -110,6 +110,26 @@ function ImageChoicePreview() {
   const [selected, setSelected] = useState('countryside-road');
   const choices = ['countryside-road', 'alpine-road', 'dusk-climb', 'above-the-clouds'].map((id, index) => ({ id, label: `기본 사진 ${index + 1}`, src: `/images/recap-backgrounds/${id}-thumb.webp` }));
   return <ImageChoiceGrid label="예시 배경" choices={choices} value={selected} onChange={setSelected} addAction={{ label: '사진 고르기', icon: <ImagePlus size={ICON_SIZE.md} aria-hidden="true" />, onClick: () => undefined }} />;
+}
+
+const PREVIEW_TODAY = new Date().toLocaleDateString('sv-SE');
+const previewDay = (date: string) => new Intl.DateTimeFormat('ko', { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
+const previewTime = (time: string) => `${Number(time.slice(0, 2)) < 12 ? '오전' : '오후'} ${Number(time.slice(0, 2)) % 12 || 12}:${time.slice(3)}`;
+
+function DateTimePickerPreview() {
+  const [date, setDate] = useState('');
+  const [time, setTime] = useState('08:00');
+  const [joinTime, setJoinTime] = useState('08:30');
+  const shared = {
+    locale: 'ko', today: PREVIEW_TODAY, formatDay: previewDay, formatTime: previewTime,
+    validate: (next: { date: string; time: string }) => next.date && Date.parse(`${next.date}T${next.time}:00`) <= Date.now() ? '이미 지난 시각이에요.' : undefined,
+    labels: { am: '오전', pm: '오후', period: '오전·오후', hour: '시', minute: '분', time: '시각 선택', dates: '날짜', previousDates: '이전 날짜', nextDates: '다음 날짜', calendar: '날짜 선택', previousMonth: '이전 달', nextMonth: '다음 달', close: '닫기', confirm: '정하기' },
+  };
+  return <div className="catalog-inline-controls" style={{ flexDirection: 'column', alignItems: 'stretch', maxWidth: 360 }}>
+    <DateTimePicker {...shared} id="catalog-datetime" label="출발 일시 · 날짜와 시각" date={date} time={time} placeholder="날짜와 시각을 선택해주세요."
+      onChange={next => { setDate(next.date ?? ''); setTime(next.time); }} />
+    <DateTimePicker {...shared} id="catalog-time" label="합류 시각 · 시각만" time={joinTime} placeholder="시각 선택" onChange={next => setJoinTime(next.time)} />
+  </div>;
 }
 
 function ControlsCatalog() {
@@ -482,6 +502,12 @@ function ControlsCatalog() {
           <MediaViewer open={mediaOpen} item={{ id: `example-${mediaIndex}`, url: '/favicon.svg', alt: 'ORider 예시 아이콘' }} label="예시 미디어" position={`${mediaIndex + 1} / 2`}
             labels={{ previous: '이전 사진', next: '다음 사진', zoomIn: '확대', zoomOut: '축소', close: '닫기' }}
             onClose={() => setMediaOpen(false)} onPrevious={() => setMediaIndex(index => 1 - index)} onNext={() => setMediaIndex(index => 1 - index)} />
+        </section>
+
+        <section id="date-time" className="catalog-section">
+          <Text as="h2" variant="title">날짜·시각 고르기</Text>
+          <Text as="p" variant="bodySmall">DateTimePicker: 칸을 누르면 한 주 날짜 띠·한 달 달력·시계판 창이 열리고 「정하기」로 확정합니다. 고를 수 있는 첫 날, 표기, 지난 시각 같은 검증과 저장은 호출 기능이 정합니다.</Text>
+          <DateTimePickerPreview />
         </section>
 
         <section id="lists" className="catalog-section">
