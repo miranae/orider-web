@@ -6,7 +6,8 @@ import { firebaseDiagnosticCode } from "../utils/firebaseErrors";
 import type { EmbeddedBridge } from "./bridge";
 
 export const HOST_SHARE_IMAGE_CAPABILITY = "host.shareImage.v1";
-const MAX_SHARE_IMAGE_BYTES = 2 * 1024 * 1024;
+// Storage 규칙(g1-web share_cards)·Android 수신 상한과 같은 값. 사진 배경 스토리 카드가 2MB 를 넘는다.
+const MAX_SHARE_IMAGE_BYTES = 6 * 1024 * 1024;
 
 type ShareImage = (file: Blob, uid: string, isCurrent: () => boolean) => Promise<void>;
 export const EmbeddedShareImageContext = createContext<ShareImage | null>(null);

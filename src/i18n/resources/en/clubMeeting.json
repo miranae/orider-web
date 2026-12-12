@@ -7,11 +7,12 @@
     "elevation": "Elevation gain {{value}} m",
     "ownNameOnly": "Your route and stats won’t appear on the card",
     "photoPrivacy": "Photos stay on your device. Cards with a photo are kept off the temporary app storage.",
-    "removePhoto": "Remove photo",
+    "photoPrivacyApp": "When you share from the app, only the finished card image is uploaded briefly to a private spot only you can read, then deleted automatically. Your original photo is never uploaded.",
+    "appUpdateNeeded": "Update the app to the latest version to share and save cards from the app.",
+    "plainBackground": "Plain",
     "error": {
-      "hostShare": "Couldn’t open the app share sheet. You can try saving the image.",
+      "hostShare": "Couldn't open the app's share sheet. Please try again.",
       "render": "Couldn’t create the card preview.",
-      "photo": "Choose a supported image up to 30 MB.",
       "share": "Couldn’t share or save the card. Try again."
     },
     "together_one": "{{count}} rider together",

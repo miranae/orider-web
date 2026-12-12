@@ -7,11 +7,12 @@
     "elevation": "Ganho de elevação {{value}} m",
     "ownNameOnly": "Sua rota e seus dados não aparecem no cartão",
     "photoPrivacy": "As fotos são usadas no seu dispositivo. Cartões com foto não são enviados ao armazenamento temporário do app.",
-    "removePhoto": "Remover foto",
+    "photoPrivacyApp": "Ao compartilhar pelo app, só a imagem final do cartão é enviada por pouco tempo para um local privado que só você pode ler e depois apagada automaticamente. A foto original nunca é enviada.",
+    "appUpdateNeeded": "Atualize o app para a versão mais recente para compartilhar e salvar cartões pelo app.",
+    "plainBackground": "Simples",
     "error": {
-      "hostShare": "Não foi possível abrir o menu do app. Você pode tentar salvar a imagem.",
+      "hostShare": "Não foi possível abrir o compartilhamento do app. Tente novamente.",
       "render": "Não foi possível criar a prévia do cartão.",
-      "photo": "Escolha uma imagem compatível de até 30 MB.",
       "share": "Não foi possível compartilhar ou salvar o cartão. Tente novamente."
     },
     "together_one": "{{count}} ciclista junto",
