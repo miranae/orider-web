@@ -283,3 +283,14 @@ it("omits power and intensity topics for a ride with only GPS data", () => {
   expect(screen.queryByTestId("K22-2")).not.toBeInTheDocument();
   expect(screen.queryByTestId("K22-3")).not.toBeInTheDocument();
 });
+
+it("keeps the selected sensor average when the saved power metrics are suppressed", () => {
+  fixture.raw = { power: <p>Average power 190 W</p> };
+  const input = props(rich);
+  renderWithProviders(<ActivityAnalysisBody {...input} analysisProps={{ ...input.analysisProps, suppressServerPowerMetrics: true }} />);
+
+  const records = within(screen.getByTestId("K22-2"));
+  expect(records.getByText("Average power 190 W")).toBeVisible();
+  expect(records.queryByTestId("power-curve")).not.toBeInTheDocument();
+  expect(records.queryByText("peak locator")).not.toBeInTheDocument();
+});

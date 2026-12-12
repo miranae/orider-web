@@ -81,6 +81,7 @@ export default function ActivityAnalysisBody(props: Props) {
       || analysisProps?.isVirtualPower === true || analysisProps?.serverMetrics?.metrics?.isVirtualPower === true
     );
     const powerSuppressed = analysisProps?.suppressServerPowerMetrics === true;
+    const hasSelectedPower = (preview || powerSuppressed) && readable(raw.power);
     const hasMeasuredPower = !powerSuppressed && !estimated && (p?.availability?.power === "available"
       || !!p?.powerFingerprint?.length || readable(raw.power) || readable(raw.powerCurve) || readable(peakInspector) || !!context?.powerCurve.length || !!p?.peakMoment);
     const benchmark = hasMeasuredPower ? props.benchmark : null;
@@ -228,9 +229,9 @@ export default function ActivityAnalysisBody(props: Props) {
         {raw.anaerobic}
         {note(t("detail.analysisTopics.wPrimeModel"))}
       </Topic>
-      <Topic id="records" testId="K22-2" title={t("detail.analysisTopics.records")} visible={curveRows.length > 0 || readable(props.powerControls) || hasMeasuredPower || preview && readable(raw.power)}>
+      <Topic id="records" testId="K22-2" title={t("detail.analysisTopics.records")} visible={curveRows.length > 0 || readable(props.powerControls) || hasMeasuredPower || hasSelectedPower}>
         {props.powerControls}
-        {preview && raw.power}
+        {hasSelectedPower && raw.power}
         {estimated && <>{powerTable}{note(t("analysisReading.estimatedPowerNoRecords"))}</>}
         {hasMeasuredPower && !preview && <>
         {extras(["평균 파워", "Average power"])}
