@@ -71,8 +71,11 @@
       "save": "無法儲存圖片，請再試一次。",
       "photoType": "只能選擇圖片檔。",
       "photoSize": "照片太大，請選擇 30MB 以下的照片。",
-      "photoOpen": "無法開啟此照片，請選擇 JPG 或 PNG。"
-    }
+      "photoOpen": "無法開啟此照片，請選擇 JPG 或 PNG。",
+      "hostShare": "無法開啟 App 的分享選單。請更新 App 後再試一次。"
+    },
+    "photoPrivacyEmbedded": "在 App 內，卡片圖片會暫時上傳以便分享，之後會刪除。",
+    "updateApp": "請更新 Orider App，才能在 App 內分享這張卡片。"
   },
   "shareTitle": "{{year}} 年度回顧",
   "shareFooter": "orider.co.kr · Orider",

@@ -71,8 +71,11 @@
       "save": "画像を保存できませんでした。もう一度お試しください。",
       "photoType": "画像ファイルのみ選べます。",
       "photoSize": "写真が大きすぎます。30MB以下の写真を選んでください。",
-      "photoOpen": "この写真を開けませんでした。JPG・PNGを選んでください。"
-    }
+      "photoOpen": "この写真を開けませんでした。JPG・PNGを選んでください。",
+      "hostShare": "アプリの共有画面を開けませんでした。アプリを更新してもう一度お試しください。"
+    },
+    "photoPrivacyEmbedded": "アプリ内ではカード画像を共有のために一時的にアップロードし、その後削除します。",
+    "updateApp": "アプリ内でこのカードを共有するには、Orider アプリを更新してください。"
   },
   "shareTitle": "{{year}} 年間まとめ",
   "shareFooter": "orider.co.kr · Orider",

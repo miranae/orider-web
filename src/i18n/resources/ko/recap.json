@@ -71,8 +71,11 @@
       "save": "이미지를 저장하지 못했어요. 다시 시도해 주세요.",
       "photoType": "사진 파일만 고를 수 있어요.",
       "photoSize": "사진이 너무 커요. 30MB 이하 사진을 골라 주세요.",
-      "photoOpen": "이 사진을 열지 못했어요. JPG·PNG 사진을 골라 주세요."
-    }
+      "photoOpen": "이 사진을 열지 못했어요. JPG·PNG 사진을 골라 주세요.",
+      "hostShare": "앱 공유 창을 열지 못했어요. 앱을 업데이트한 뒤 다시 시도해 주세요."
+    },
+    "photoPrivacyEmbedded": "앱 안에서는 카드 이미지를 앱과 공유하려고 잠깐 업로드한 뒤 삭제해요.",
+    "updateApp": "앱 안에서 이 카드를 공유하려면 Orider 앱을 업데이트해 주세요."
   },
   "shareTitle": "{{year}} 연말결산",
   "shareFooter": "orider.co.kr · 오라이더",
