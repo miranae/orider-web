@@ -45,9 +45,9 @@ function readable(node: ReactNode): boolean {
 }
 
 /** A section belongs to a reader's question; existing card boundaries do not determine its contents. */
-function Topic({ id, testId, title, children, visible = true, section }: { id: string; testId?: string; title: string; children: ReactNode; visible?: boolean; section?: "power" | "zones" }) {
+function Topic({ id, testId, title, children, visible = true, section, reference }: { id: string; testId?: string; title: string; children: ReactNode; visible?: boolean; section?: "power" | "zones"; reference?: ReactNode }) {
   if (!visible || !readable(children)) return null;
-  return <Section className="activity-analysis-topic" title={title} headingId={`analysis-topic-${id}`} data-analysis-topic={id} data-testid={testId} data-analysis-section={section}>
+  return <Section className="activity-analysis-topic" title={title} actions={reference} headingId={`analysis-topic-${id}`} data-analysis-topic={id} data-testid={testId} data-analysis-section={section}>
     <div className="activity-analysis-topic__body">{children}</div>
   </Section>;
 }
@@ -62,6 +62,11 @@ export default function ActivityAnalysisBody(props: Props) {
   const span = (seconds: number) => formatSpan(seconds, { hour: copy("hour"), minute: copy("minute"), second: copy("second") });
   const signed = (value: number | undefined, unit: string) => value != null && Number.isFinite(value) ? `${value > 0 ? "+" : ""}${num(value, unit)}` : "—";
   const note = (value: ReactNode) => <Text as="p" variant="bodySmall" tone="secondary"><GlossaryText>{value}</GlossaryText></Text>;
+  const progress = (message: string) => <div role="status">
+    <Stack direction="row" align="center" gap="var(--space-2)">
+      <Spinner /><Text variant="bodySmall" tone="secondary">{message}</Text>
+    </Stack>
+  </div>;
   const facts = (rows: [string, ReactNode][]) => <dl className="activity-analysis-facts">{rows.map(([name, value]) => <div key={name}><Text as="dt" variant="bodySmall" tone="secondary"><GlossaryText>{name}</GlossaryText></Text><Text as="dd" variant="bodyMedium" weight={600}>{value}</Text></div>)}</dl>;
   const personal = (axes: string[]) => (p?.personal ?? []).filter(row => axes.includes(row.axis)).map(row => <div key={row.axis} className="activity-analysis-comparison">
     <PercentMeter mid value={row.personalIndex} label={<GlossaryText>{label(`axes.${row.axis}`)}</GlossaryText>} display={`${num(row.personalIndex)} · ${row.sampleCount}${copy("samples")}`} />
@@ -72,14 +77,17 @@ export default function ActivityAnalysisBody(props: Props) {
     const context = raw.context;
     const serverMetrics = analysisProps?.serverMetrics;
     const metrics = serverMetrics?.metrics;
-    const zoneReadiness = metrics?.sectionReadiness?.sections;
-    const powerZonesPending = !preview && !analysisProps?.suppressServerPowerMetrics && zoneReadiness?.power?.status === "pending";
-    const hrZonesPending = !analysisProps?.suppressServerHeartRateMetrics && zoneReadiness?.heartRate?.status === "pending";
-    const zonePending = (kind: "power" | "heartRate") => kind === "power" ? powerZonesPending : hrZonesPending;
+    const sensorReadiness = metrics?.sectionReadiness?.sections;
+    const powerInputPending = !preview && !analysisProps?.suppressServerPowerMetrics && sensorReadiness?.power?.status === "pending";
+    const hrInputPending = !analysisProps?.suppressServerHeartRateMetrics && sensorReadiness?.heartRate?.status === "pending";
+    const zonePending = (kind: "power" | "heartRate") => kind === "power" ? powerInputPending : hrInputPending;
     const previousMetricsTime = serverMetrics?.status === "stale" && metrics?.inputPending !== true && metrics?.inputCoverage !== "pending"
       && metrics?.computedAt != null && Number.isFinite(metrics.computedAt)
       ? new Date(metrics.computedAt).toLocaleString(i18n?.language, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
       : null;
+    const pendingRevision = serverMetrics?.status === "stale" ? metrics?.pendingSectionReadiness?.sections : undefined;
+    const sensorRecalculating = (kind: "power" | "heartRate") => pendingRevision?.[kind]?.status === "pending"
+      && (kind === "power" ? !preview && !analysisProps?.suppressServerPowerMetrics : !analysisProps?.suppressServerHeartRateMetrics);
     const power = p?.session.discipline === "bike";
     const elevationSuspect = p?.routeLoad?.elevationSuspect === true;
     const effort = power && !analysisProps?.suppressServerPowerMetrics ? p?.thresholdWork : undefined;
@@ -98,7 +106,7 @@ export default function ActivityAnalysisBody(props: Props) {
     const powerSuppressed = analysisProps?.suppressServerPowerMetrics === true;
     const hasSelectedPower = (preview || powerSuppressed) && readable(raw.power);
     const hasMeasuredPower = !powerSuppressed && !estimated && (p?.availability?.power === "available"
-      || !!p?.powerFingerprint?.length || readable(raw.power) || readable(raw.powerCurve) || readable(peakInspector) || !!context?.powerCurve.length || !!p?.peakMoment);
+      || !!p?.powerFingerprint?.length || readable(raw.power) || readable(raw.powerCurve) || readable(peakInspector) || !!context?.powerCurve?.length || !!p?.peakMoment);
     const benchmark = hasMeasuredPower ? props.benchmark : null;
     const records = !estimated && p?.availability?.records === "evaluated";
     const savedPowerRows = power && !analysisProps?.suppressServerPowerMetrics ? p?.powerFingerprint ?? [] : [];
@@ -135,17 +143,18 @@ export default function ActivityAnalysisBody(props: Props) {
     const presentedZones = (p?.zones ?? []).filter(zone => zone.seconds.some(seconds => seconds > 0)
       && (zone.kind === "power" ? power && !analysisProps?.suppressServerPowerMetrics : !analysisProps?.suppressServerHeartRateMetrics));
     const zones = presentedZones.filter(zone => !zonePending(zone.kind));
-    if (!powerZonesPending && context?.powerZones?.some(row => row.seconds > 0) && !zones.some(zone => zone.kind === "power")) {
+    if (!powerInputPending && context?.powerZones?.some(row => row.seconds > 0) && !zones.some(zone => zone.kind === "power")) {
       zones.unshift({ kind: "power", seconds: context.powerZones.map(row => row.seconds), priority: "primary" });
     }
-    if (!hrZonesPending && context?.hrZones?.some(row => row.seconds > 0) && !zones.some(zone => zone.kind === "heartRate")) {
+    if (!hrInputPending && context?.hrZones?.some(row => row.seconds > 0) && !zones.some(zone => zone.kind === "heartRate")) {
       zones.push({ kind: "heartRate", seconds: context.hrZones.map(row => row.seconds), priority: "primary" });
     }
     const zoneKinds = zones.map(zone => zone.kind);
-    if (powerZonesPending) zoneKinds.push("power");
-    if (hrZonesPending) zoneKinds.push("heartRate");
-    const storedIntensity = powerZonesPending ? undefined : raw.highIntensity;
-    const zoneEffort = powerZonesPending ? undefined : effort;
+    for (const kind of ["power", "heartRate"] as const) {
+      if (!zoneKinds.includes(kind) && (zonePending(kind) || sensorRecalculating(kind))) zoneKinds.push(kind);
+    }
+    const storedIntensity = powerInputPending ? undefined : raw.highIntensity;
+    const zoneEffort = powerInputPending ? undefined : effort;
     const matchCount = zoneEffort?.matchesCount ?? storedIntensity?.matches?.count;
     const matchSeconds = zoneEffort?.matchesTotalSec ?? storedIntensity?.matches?.totalSec;
     const longestZ4 = zoneEffort?.longestZ4PlusSec ?? storedIntensity?.longestZ4PlusSec;
@@ -170,6 +179,15 @@ export default function ActivityAnalysisBody(props: Props) {
     const showAveragePower = props.showAveragePower && power
       && (analysisProps?.summary?.averagePower != null || correctedAverages?.averagePower != null)
       && props.sharedStats.averagePower != null && Number.isFinite(props.sharedStats.averagePower);
+    const hasPowerReadings = curveRows.length > 0 || previousEstimatedAverage != null || hasMeasuredPower;
+    const recordsPending = powerInputPending || sensorRecalculating("power");
+    const showPowerReadings = !powerInputPending && hasPowerReadings;
+    const powerReference = showPowerReadings && !preview && sensorReadiness?.power?.status === "partial_terminal";
+    const powerFromPreviousMetrics = showPowerReadings && !preview && (
+      previousEstimatedAverage != null || (sensorRecalculating("power") && !!savedPowerRows.length)
+      || (!savedPowerRows.length && !p?.peakMoment
+        && (!!context?.powerCurve?.length || readable(raw.power) || readable(raw.powerCurve)))
+    );
     const loadSource = p?.session.loadSource;
     const loadBasis = loadSource === "estimated_power" ? t("detail.acceptedLoadEstimatedPowerBasis")
       : loadSource === "time" ? t("detail.acceptedLoadTimeBasis")
@@ -243,24 +261,22 @@ export default function ActivityAnalysisBody(props: Props) {
         {!readable(raw.load) && props.storedLoad != null && <Stat compact label={t("detail.analysisLoadLabel")} value={String(Math.round(props.storedLoad))} />}
       </Topic>
       <Topic id="intensity" testId="K22-3" section="zones" title={t("detail.analysisTopics.intensity")}
-        visible={zoneKinds.length > 0 || readable(raw.zones) || (!powerZonesPending && readable(raw.bands)) || highIntensity.length > 0}>
+        visible={zoneKinds.length > 0 || readable(raw.zones) || (!powerInputPending && readable(raw.bands)) || highIntensity.length > 0}>
         {zoneKinds.length > 0 && <div className="activity-analysis-zones">
           {zoneKinds.map(kind => {
             const zone = zones.find(item => item.kind === kind);
             const pending = zonePending(kind);
+            const recalculating = sensorRecalculating(kind);
             const isPower = kind === "power";
-            const limited = !pending && (zone?.provisional || zoneReadiness?.[kind]?.status === "partial_terminal");
-            const previousTime = !pending && !presentedZones.some(item => item.kind === kind) ? previousMetricsTime : null;
+            const limited = !pending && (zone?.provisional || sensorReadiness?.[kind]?.status === "partial_terminal");
+            const previousTime = recalculating || !presentedZones.some(item => item.kind === kind) ? previousMetricsTime : null;
             return <section key={kind} className="activity-analysis-zone" aria-label={label(kind)}>
               <Stack direction="row" wrap align="center" gap="var(--space-2)">
                 <Text as="h3" variant="bodyMedium" weight={600}>{label(kind)}</Text>
                 {limited && <Chip>{t("analysisReading.zoneReference")}</Chip>}
               </Stack>
-              {pending ? <div role="status">
-                <Stack direction="row" align="center" gap="var(--space-2)">
-                  <Spinner /><Text variant="bodySmall" tone="secondary">{t("analysisReading.zonePending")}</Text>
-                </Stack>
-              </div> : zone && <>
+              {(pending || recalculating) && progress(t("analysisReading.zonePending"))}
+              {zone && <>
                 <ZoneTimeBar layout="rows" zone={zone} heading={t("overviewSummary.thisActivity")}
                   foldPowerTail={isPower && estimated}
                   workKj={isPower && context?.zoneKj ? zone.seconds.map((_, i) => context.zoneKj?.[`z${i + 1}` as keyof typeof context.zoneKj]) : undefined}
@@ -271,10 +287,10 @@ export default function ActivityAnalysisBody(props: Props) {
             </section>;
           })}
         </div>}
-        {!hrZonesPending && zones.some(zone => zone.kind === "heartRate") && context?.maxHr != null && note(`${t("detail.analysisTopics.hrBasis")} ${num(context.maxHr, " bpm")}`)}
+        {!hrInputPending && zones.some(zone => zone.kind === "heartRate") && context?.maxHr != null && note(`${t("detail.analysisTopics.hrBasis")} ${num(context.maxHr, " bpm")}`)}
         {raw.zones}
-        {!estimated && !powerZonesPending && personal(["highIntensityExposure"])}
-        {!estimated && !powerZonesPending && (!zones.some(zone => zone.kind === "power") || !criticalDistribution(context?.criticalBands, context?.powerZones?.map(row => row.seconds))) && readable(raw.bands) && <Disclosure title={t("analysisReading.thresholdDetails")}>{raw.bands}</Disclosure>}
+        {!estimated && !powerInputPending && personal(["highIntensityExposure"])}
+        {!estimated && !powerInputPending && (!zones.some(zone => zone.kind === "power") || !criticalDistribution(context?.criticalBands, context?.powerZones?.map(row => row.seconds))) && readable(raw.bands) && <Disclosure title={t("analysisReading.thresholdDetails")}>{raw.bands}</Disclosure>}
         {highIntensity.length > 0 && <div className="activity-analysis-intensity-stats">
           {highIntensity.map(([name, value, description]) => <Stat key={name} card compact label={name} value={value} description={description} />)}
         </div>}
@@ -286,16 +302,21 @@ export default function ActivityAnalysisBody(props: Props) {
         ])}
         {note(t("detail.analysisTopics.wPrimeModel"))}
       </Topic>
-      <Topic id="records" testId="K22-2" section="power" title={t("detail.analysisTopics.records")} visible={curveRows.length > 0 || previousEstimatedAverage != null || readable(props.powerControls) || hasMeasuredPower || hasSelectedPower}>
+      <Topic id="records" testId="K22-2" section="power" title={t("detail.analysisTopics.records")}
+        reference={powerReference ? <Chip>{t("analysisReading.zoneReference")}</Chip> : undefined}
+        visible={recordsPending || showPowerReadings || readable(props.powerControls) || hasSelectedPower}>
         {props.powerControls}
         {hasSelectedPower && raw.power}
-        {estimated && <>
+        {recordsPending && progress(t("analysisReading.powerPending"))}
+        {powerFromPreviousMetrics && previousMetricsTime && note(t(
+          previousEstimatedAverage != null ? "reanalysis.revisionTime" : "analysisReading.zonePrevious", { time: previousMetricsTime },
+        ))}
+        {estimated && !powerInputPending && <>
           {powerTable}
           {previousEstimatedAverage != null && facts([[t("analysis.metric.avgPower"), num(previousEstimatedAverage, " W")]])}
-          {previousEstimatedAverage != null && previousMetricsTime && note(t("reanalysis.revisionTime", { time: previousMetricsTime }))}
           {note(t("analysisReading.estimatedPowerNoRecords"))}
         </>}
-        {hasMeasuredPower && !preview && <>
+        {hasMeasuredPower && !preview && !powerInputPending && <>
         {showAveragePower
           ? facts([[t("analysis.metric.avgPower"), num(props.sharedStats.averagePower, " W")]])
           : extras(["평균 파워", "Average power"])}

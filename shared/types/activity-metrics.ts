@@ -60,6 +60,10 @@ export interface CyclingDynamicsMetrics {
   };
 }
 
+type SensorSectionReadiness = { sections?: Partial<Record<"power" | "heartRate", {
+  status: "pending" | "final" | "partial_terminal" | "not_applicable";
+}>> };
+
 export interface ActivityMetrics {
   powerDurationCurve?: PowerDurationCurve;
   analysisSummary?: ActivityAnalysisSummary;
@@ -187,9 +191,9 @@ export interface ActivityMetrics {
   inputPending?: boolean;
   inputCoverage?: "complete" | "partial_terminal" | "pending";
   /** 서버가 축별로 판정한 입력 준비도. 구형·공개 문서에는 없을 수 있다. */
-  sectionReadiness?: { sections?: Partial<Record<"power" | "heartRate", {
-    status: "pending" | "final" | "partial_terminal" | "not_applicable";
-  }>> };
+  sectionReadiness?: SensorSectionReadiness;
+  /** 새 입력 준비도. 보존한 분석값의 준비도는 sectionReadiness에 남는다. */
+  pendingSectionReadiness?: SensorSectionReadiness;
 
   // ── A.6 신규: 존 별 누적 일 (kJ) — power zone z1..z7.
   /** 사이클만 의미 있음 (watts 필요). watts 없으면 모두 0. */

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import type { ActivityOverviewPresentation } from "@shared/types/activity-overview";
 import { renderWithProviders } from "../../../__tests__/utils/renderWithProviders";
+import { savedActivityMetricsState } from "../../../services/savedActivityMetrics";
 import ActivityAnalysisBody from "./ActivityAnalysisBody";
 import type { ActivityAnalysisSections } from "../../../components/AnalysisTab";
 
@@ -328,6 +329,46 @@ it("keeps completed zones visible while the other sensor is pending", () => {
   expect(heartRate.getByText("참고")).toBeVisible();
   expect(heartRate.getByRole("table")).toBeVisible();
   expect(intensity.queryByText(/FTP 초과 30초/)).not.toBeInTheDocument();
+});
+
+it("keeps the highest-power section in place while the first power result is pending", () => {
+  const input = props(rich);
+  input.analysisProps.serverMetrics = { status: "ready", metrics: {
+    sectionReadiness: { sections: { power: { status: "pending" } } },
+  } as NonNullable<NonNullable<typeof input.analysisProps.serverMetrics>["metrics"]> };
+
+  renderWithProviders(<ActivityAnalysisBody {...input} />);
+  const power = within(screen.getByTestId("K22-2"));
+  expect(power.getByRole("status")).toHaveTextContent(/최고 파워를 계산/);
+  expect(power.queryByTestId("power-curve")).not.toBeInTheDocument();
+  expect(power.queryByText("peak locator")).not.toBeInTheDocument();
+});
+
+it("keeps dated power and zone readings while new power input is pending", () => {
+  const input = { ...props(), benchmark: null, peakInspector: null };
+  fixture.raw = { context: {
+    powerZones: [{ seconds: 61 }], powerCurve: [{ durationSeconds: 300, maxPower: 260 }],
+  } as NonNullable<ActivityAnalysisSections["context"]> };
+  input.analysisProps.serverMetrics = savedActivityMetricsState({
+    computedAt: Date.UTC(2026, 11, 12, 8, 51), inputPending: true, inputCoverage: "pending", savedInputCoverage: "partial_terminal",
+    sectionReadiness: { sections: { power: { status: "partial_terminal" } } },
+    pendingSectionReadiness: { sections: { power: { status: "pending" } } },
+  });
+
+  const { rerender } = renderWithProviders(<ActivityAnalysisBody {...input} />);
+  const power = within(screen.getByTestId("K22-2"));
+  expect(power.getByRole("status")).toHaveTextContent(/최고 파워를 계산/);
+  expect(power.getByText("참고")).toBeVisible();
+  expect(power.getByTestId("power-curve")).toBeVisible();
+  expect(power.getByText(/이전 분석 · .+ 기준/)).toBeVisible();
+
+  const zones = within(screen.getByTestId("K22-3"));
+  expect(zones.getByRole("status")).toHaveTextContent(/구역을 계산/);
+  expect(zones.getByRole("cell", { name: "1:01" })).toBeVisible();
+  expect(zones.getByText(/이전 분석 · .+ 기준/)).toBeVisible();
+  rerender(<ActivityAnalysisBody {...input} overview={props(rich).overview} />);
+  expect(power.getByText(/이전 분석 · .+ 기준/)).toBeVisible();
+  expect(zones.getByText(/이전 분석 · .+ 기준/)).toBeVisible();
 });
 
 it("dates the previous saved zone rows inside the intensity section", () => {
