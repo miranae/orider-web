@@ -13,12 +13,12 @@ interface NotifSheetProps {
   notifications: Notification[];
   notificationStatus?: ReactNode;
   notificationFooter?: ReactNode;
-  onMarkAllRead: () => void;
+  notificationControls?: ReactNode;
   onNotificationClick: (notification: Notification) => void;
   onNotificationDelete?: (notification: Notification) => void;
 }
 
-export default function NotifSheet({ open, onClose, notifications, onMarkAllRead, onNotificationClick, onNotificationDelete, notificationStatus, notificationFooter }: NotifSheetProps) {
+export default function NotifSheet({ open, onClose, notifications, notificationControls, onNotificationClick, onNotificationDelete, notificationStatus, notificationFooter }: NotifSheetProps) {
   const { t } = useTranslation("common");
   useBodyScrollLock(open);
 
@@ -45,20 +45,12 @@ export default function NotifSheet({ open, onClose, notifications, onMarkAllRead
         >
           <span style={{ fontSize: "var(--fs-sm)", fontWeight: 700, color: "var(--ink-0)" }}>{t("label.notifications")}</span>
           <div className="flex items-center gap-3">
-            {notifications.length > 0 && (
-              <button
-                type="button"
-                onClick={onMarkAllRead}
-                style={{ fontSize: "var(--fs-xs)", color: "var(--lime)", fontWeight: 500, background: "none", border: "none", cursor: "pointer", padding: "10px 8px" }}
-              >
-                {t("button.markAllRead")}
-              </button>
-            )}
             <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", padding: "var(--space-2)", minWidth: 44, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center" }}>
               <X size={ICON_SIZE.lg} style={{ color: "var(--ink-3)" }} />
             </button>
           </div>
         </div>
+        {notificationControls}
         {notificationStatus}
         {notifications.length === 0 && !notificationStatus && (
           <div style={{ padding: "var(--space-8) var(--space-6)", textAlign: "center", color: "var(--ink-4)", fontSize: "var(--fs-sm)" }}>
