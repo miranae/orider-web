@@ -491,6 +491,16 @@ it("uses the record chips as the only selector and color legend for all records,
   expect(elevation.mock.lastCall?.[0].overlays.filter((overlay: { yAxisID: string }) => overlay.yAxisID === "yPower")).toHaveLength(6);
 });
 
+it("shows why a loaded record has no flow as text on its chip, not only on hover", async () => {
+  setCollectionDocs("activities", ["first", "second"].map(id => ({ ...activity(id, null, null), source: "strava", stravaActivityId: id })));
+  setCallableImplementation("stravaGetActivityStreams", request =>
+    (request as { stravaActivityId: string }).stravaActivityId === "second" ? { data: {} } : { data: { distance: [0, 1000], altitude: [10, 20], watts: [100, 200] } });
+  renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });
+  const chip = await screen.findByRole("button", { name: "second 숨기기" });
+  await waitFor(() => expect(chip).toHaveTextContent(i18n.t("group:ridePage.chart.recordNoFlow")));
+  expect(screen.getByRole("button", { name: "first 숨기기" }).querySelector(".club-ride-chip-state")).toBeNull();
+});
+
 it("orders the page head → failure → record chips → map → performance card and states each fact once", async () => {
   setCollectionDocs("activities", ["first", "second"].map(id => ({ ...activity(id, null, null), source: "strava", stravaActivityId: id })));
   setCallableImplementation("stravaGetActivityStreams", request => {

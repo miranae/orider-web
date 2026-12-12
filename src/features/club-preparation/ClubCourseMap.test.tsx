@@ -34,9 +34,10 @@ describe('모임 코스 지도와 고도표',()=>{
   });
   it('GPX 의 출발·도착은 서로 다른 전용 마커이고 중간의 같은 이름 지점은 경유지로 둔다',()=>{
     const meeting={...createSeed().meetings[2]!,courseTrack:{fileName:'real.gpx',distanceKm:2,points:[{lat:37,lon:127,ele:0},{lat:37.01,lon:127,ele:50},{lat:37.02,lon:127,ele:100}]},courseCheckpoints:[
-      {name:'출발',lat:37,lon:127,distanceKm:0,source:'gpx' as const},{name:'도착',lat:37.01,lon:127,distanceKm:1,source:'gpx' as const},{name:'도착',lat:37.02,lon:127,distanceKm:2,source:'gpx' as const}]};
+      {name:'출발',lat:37,lon:127,distanceKm:0,source:'gpx' as const},{name:'도착',lat:37.01,lon:127,distanceKm:1,source:'gpx' as const},{name:'도착',lat:37.02,lon:127,distanceKm:2,source:'gpx' as const},{name:'새 체크포인트',source:'manual' as const}]};
     render(<ClubCourseMap meeting={meeting}/>);
     const pins=(captured.map.waypoints as {icon:React.ReactElement<{'data-endpoint'?:string;style:{background:string}}>}[]).map(item=>item.icon.props);
+    // 나중에 추가한 체크포인트가 끝에 붙어도(좌표 없음) 도착은 그대로다.
     expect(pins.map(pin=>pin['data-endpoint'])).toEqual(['start',undefined,'finish']);
     expect(new Set(pins.map(pin=>pin.style.background)).size).toBe(3);
     expect(screen.getByRole('button',{name:/^출발출발 · 0km$/})).toBeTruthy();

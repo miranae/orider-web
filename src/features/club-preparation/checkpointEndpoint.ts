@@ -2,22 +2,25 @@ import type { CourseCheckpoint } from "./domain";
 
 export type CheckpointEndpoint = "start" | "finish";
 
-const START_NAMES = new Set(["출발", "start", "출발지", "출발점"]);
-const FINISH_NAMES = new Set(["도착", "finish", "end", "goal", "도착지", "도착점"]);
+const START_VALUES = new Set(["start", "출발", "출발지", "출발점"]);
+const FINISH_VALUES = new Set(["finish", "end", "goal", "도착", "도착지", "도착점"]);
+const matches = (point: Pick<CourseCheckpoint, "name" | "type">, values: Set<string>) =>
+  values.has(point.type?.trim().toLowerCase() ?? "") || values.has(point.name.trim().toLowerCase());
 
 /**
- * 출발·도착 지점을 가려낸다. GPX 가져오기는 이름만 「출발」「도착」으로 넣고 유형을 비워 두므로
- * (meetingCoursePlan) 유형 코드가 없으면 맨 앞·맨 끝 지점의 이름으로 판정한다.
- * 중간 지점은 이름이 같아도 출발·도착으로 보지 않는다.
+ * 출발·도착 지점의 위치를 가려낸다. GPX 가져오기는 이름만 「출발」「도착」으로 넣고 유형을 비워 두며
+ * (meetingCoursePlan), 주최자가 나중에 추가한 체크포인트는 배열 끝에 붙는다. 그래서 자리 대신
+ * 「출발로 표시된 첫 지점」과 「도착으로 표시된 마지막 지점」을 쓴다(유형 코드나 이름).
+ * 중간에 같은 이름이 또 있어도 하나씩만 출발·도착이다.
  */
-export function checkpointEndpoint(point: Pick<CourseCheckpoint, "name" | "type">, index: number, count: number): CheckpointEndpoint | null {
-  const type = point.type?.trim().toUpperCase();
-  if (type === "START") return "start";
-  if (type === "FINISH") return "finish";
-  const name = point.name.trim().toLowerCase();
-  if (index === 0 && START_NAMES.has(name)) return "start";
-  if (index === count - 1 && FINISH_NAMES.has(name)) return "finish";
-  return null;
+export function checkpointEndpoints(points: readonly Pick<CourseCheckpoint, "name" | "type">[]): Map<number, CheckpointEndpoint> {
+  const result = new Map<number, CheckpointEndpoint>();
+  const start = points.findIndex(point => matches(point, START_VALUES));
+  let finish = -1;
+  for (let index = points.length - 1; index >= 0; index -= 1) if (matches(points[index]!, FINISH_VALUES)) { finish = index; break; }
+  if (start >= 0) result.set(start, "start");
+  if (finish >= 0 && finish !== start) result.set(finish, "finish");
+  return result;
 }
 
 /** 지도의 경로 끝점 점(출발 초록·도착 빨강)과 같은 색 계열을 쓴다. */

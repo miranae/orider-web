@@ -98,7 +98,7 @@ function GroupRideContent() {
   })), [activities, t]);
   const riderLabel = (activity: Activity) => riderLabels.get(activity.id) ?? activity.nickname;
   // 사람(userId)마다 다른 색, 같은 사람의 기록은 같은 색 계열에서 명도만 다르게. 지도·칩·차트·표가 같은 값을 쓴다.
-  const activityColors = useMemo(() => groupRideRecordColors(activities, riderColors), [activities, riderColors]);
+  const activityColors = useMemo(() => groupRideRecordColors(activities, riderColors, darkMapCasing ? "dark" : "light"), [activities, riderColors, darkMapCasing]);
   const colorOf = (activity: Activity) => activityColors.get(activity.id)!;
   const [mapExpanded, setMapExpanded] = useState(false);
   const mapRef = useRef<MapRef>(null);
@@ -535,6 +535,8 @@ function GroupRideContent() {
                 aria-label={t(visibleRiders.has(a.id) ? "ridePage.hideRider" : "ridePage.showRider", { name: riderLabel(a) })}
                 title={recordFlowState(a) ?? undefined}>
                 {recordDot(a, !visibleRiders.has(a.id) || recordFlowState(a) != null)}{riderLabel(a)}
+                {/* 흐름이 없는 이유는 터치에서도 보이게 글자로 둔다. 불러오기 실패는 위쪽 안내 카드가 맡는다. */}
+                {recordFlowState(a) != null && !streamErrors.has(a.id) && <span className="club-ride-chip-state"> · {recordFlowState(a)}</span>}
               </ToggleButton>)}
             </ToggleControls>
           </section>

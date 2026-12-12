@@ -20,7 +20,7 @@ import {
 } from "../courseEngine/waypointLanes";
 import { waypointPipAnchorStyle } from "../courses/courseWaypoints";
 import "../event/detail/event-profile.css";
-import { checkpointEndpoint, ENDPOINT_COLOR, readEndpointColor } from "./checkpointEndpoint";
+import { checkpointEndpoints, ENDPOINT_COLOR, readEndpointColor } from "./checkpointEndpoint";
 import type { Meeting } from "./domain";
 import {
   clubVisualParts,
@@ -65,8 +65,9 @@ export default function ClubCourseMap({
   const laneFor = (point: (typeof checkpoints)[number]) =>
     classifyLane({ name: point.name, type: point.type ?? "" });
   // 출발·도착은 경유지 분류(🏁 구간 등)와 섞이지 않게 지도의 경로 끝점과 같은 색의 전용 마커를 쓴다.
+  const endpoints = checkpointEndpoints(checkpoints);
   const pinOf = (point: (typeof checkpoints)[number], index: number) => {
-    const endpoint = checkpointEndpoint(point, index, checkpoints.length);
+    const endpoint = endpoints.get(index);
     if (endpoint)
       return {
         endpoint,
@@ -151,7 +152,7 @@ export default function ClubCourseMap({
   const checkpointProfile = checkpoints.flatMap((checkpoint, index) => {
     const position = profileCheckpoint(active, checkpoint);
     // 출발·도착은 고도표 양 끝 자체라 경유지 줄에 다시 넣지 않는다.
-    return position && !checkpointEndpoint(checkpoint, index, checkpoints.length)
+    return position && !endpoints.has(index)
       ? [
           {
             ...position,
