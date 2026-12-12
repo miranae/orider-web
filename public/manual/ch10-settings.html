@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>10. 설정 한눈에 - 오라이더 앱 사용 설명서</title>
-<meta name="description" content="오라이더 앱 사용 설명서 (Android·iOS) — 설정 메뉴 지도와 데이터·배터리 절약, 고급">
+<meta name="description" content="오라이더 앱 사용 설명서 (Android·iOS) — 설정 메뉴 지도와 계정, 데이터·배터리 절약, 고급">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -27,56 +27,74 @@
       <li>언어·경량 모드·시뮬레이션 같은 고급 항목을 압니다.</li>
     </ul>
   </div>
-  <p>설정은 <span class="path">더보기 &gt; 설정</span>에서 엽니다. 라이딩·러닝 준비 화면 오른쪽 위 톱니(라이딩 설정 / 러닝 설정)를 눌러도 열립니다.</p>
+  <p>설정은 우상단 <strong>☰(햄버거 메뉴) &gt; 설정</strong>에서 엽니다. 라이딩·러닝 준비 화면의 톱니바퀴(주행 설정 / 러닝 설정)를 눌러서도 열립니다.</p>
   <div class="shots">
     <figure class="shot">
-      <img src="screenshots/app-settings.jpg" alt="설정 첫 화면" loading="lazy" width="682" height="1200">
-      <figcaption><strong>설정</strong> — 맨 위 계정 카드에서 로그인 상태(“Google 계정 연결됨”)를 먼저 확인하세요.</figcaption>
+      <img src="screenshots/22-settings.png" alt="설정 첫 화면" loading="lazy" width="720" height="1560">
+      <figcaption><strong>설정</strong> — 맨 위 프로필 카드에서 로그인 상태와 아바타 사진 편집을 확인합니다.</figcaption>
     </figure>
   </div>
 
   <h3 id="map">설정 메뉴 지도</h3>
-  <p>아래 표는 Android 기준입니다. iPhone에서 위치가 다른 메뉴는 <a href="ch00-before.html#ios-menus">0장 대응표</a>를 보세요.</p>
+  <p>설정은 프로필 카드 아래 <strong>운동 설정 · 기록·연결 · 디자인 · 계정·시스템</strong> 네 구역으로 나뉩니다. 아래 표는 Android 기준이며, iPhone에서 위치가 다른 메뉴는 <a href="ch00-before.html#ios-menus">0장 대응표</a>를 보세요.</p>
   <table>
     <tr><th>구역</th><th>메뉴</th><th>들어 있는 것</th><th>설명</th></tr>
-    <tr><td rowspan="3">라이딩</td><td>내 자전거</td><td>센서 연결, 휠 둘레, 가상 파워</td><td><a href="ch03-sensors.html">3장</a></td></tr>
-    <tr><td>주행 설정</td><td>라이더 프로필(FTP·최대 심박수), 자동 일시정지, 자동 시작, 리마인더, 러닝 거리 음성 안내, 자동 랩, 라이드 워크아웃, 임계치 알림</td><td><a href="ch02-first-record.html#auto">2장</a> · <a href="ch08-training.html#workout">8장</a></td></tr>
-    <tr><td>화면</td><td>주행 · 데이터 필드 · 네비게이션(지도 포함) · 사운드</td><td><a href="ch04-screen.html">4장</a></td></tr>
+    <tr><td>프로필 카드</td><td>(맨 위)</td><td>아바타 사진 편집, 이름, 이메일</td><td>누르면 계정 화면(<a href="#account">아래</a>)</td></tr>
+    <tr><td rowspan="3">운동 설정</td><td>자전거 설정</td><td>센서 · 주행 설정(라이더 프로필 FTP·최대 심박수, 자동 일시정지, 라이드 워크아웃)</td><td><a href="ch03-sensors.html">3장</a> · <a href="ch08-training.html#workout">8장</a></td></tr>
+    <tr><td>러닝 설정</td><td>실시간 코치 · 러닝 데이터 필드</td><td><a href="ch04-screen.html#fields">4장</a> · <a href="ch08-training.html#running-coach">8장</a></td></tr>
+    <tr><td>화면·소리</td><td>데이터 필드 · 내비게이션 · 사운드</td><td><a href="ch04-screen.html">4장</a></td></tr>
     <tr><td rowspan="2">기록 · 연결</td><td>기록/경로/상태</td><td>주행 기록 · 경로 관리 · 상태(PMC, AI 코치)</td><td><a href="ch05-records.html">5장</a></td></tr>
-    <tr><td>소셜</td><td>알림, 활동 피드, 친구 관리, 라이딩 그룹, 실시간 위치 공유, 심박 공유</td><td><a href="ch07-together.html">7장</a></td></tr>
+    <tr><td>소셜</td><td>알림, 친구 관리, 그룹, 실시간 위치 공유, 심박 공유</td><td><a href="ch07-together.html">7장</a></td></tr>
     <tr><td><span class="os os-android">Android</span> 디자인</td><td>테마</td><td>기본 / 고대비 (야외). iPhone에는 테마 설정이 없습니다.</td><td><a href="ch04-screen.html#theme">4장</a></td></tr>
-    <tr><td rowspan="3">계정 · 시스템</td><td>계정</td><td>로그인, 위치 공유 대상, 활동 기본 공개범위, 닉네임·친구 코드, Strava, 삼성 헬스, 웹 대시보드</td><td><a href="#account">아래</a> · <a href="ch09-connect.html">9장</a></td></tr>
+    <tr><td rowspan="2">계정 · 시스템</td><td>계정</td><td>로그인, 위치 공유, 활동 기본 공개범위, Strava, 삼성 헬스, 계정 삭제</td><td><a href="#account">아래</a> · <a href="ch09-connect.html">9장</a></td></tr>
     <tr><td>시스템</td><td>데이터 절약 · 배터리 절약 · 고급 · 앱 정보</td><td><a href="#system">아래</a></td></tr>
-    <tr><td>O-Rider</td><td>버전, 이용약관, 개인정보처리방침, 라이선스</td><td>—</td></tr>
   </table>
   <div class="shots">
     <figure class="shot">
-      <img src="screenshots/app-ride-settings.jpg" alt="주행 설정 화면" loading="lazy" width="682" height="1200">
-      <figcaption><strong>주행 설정</strong> — 라이더 프로필(FTP · 최대 심박수)과 자동 일시정지의 <strong>속도 임계값</strong> · <strong>대기 시간</strong>을 숫자로 직접 바꿉니다.</figcaption>
+      <img src="screenshots/22b-settings-display-group.png" alt="화면·소리 그룹" loading="lazy" width="720" height="1560">
+      <figcaption><strong>화면·소리</strong> — 데이터 필드 · 내비게이션 · 사운드 세 항목만 들어 있습니다. 주행 설정은 자전거 설정 안에 있습니다.</figcaption>
+    </figure>
+    <figure class="shot">
+      <img src="screenshots/22c-settings-records-group.png" alt="기록/경로/상태 그룹" loading="lazy" width="720" height="1560">
+      <figcaption><strong>기록/경로/상태</strong> — 주행 기록 · 경로 관리 · 상태(오늘의 워크아웃과 컨디션 상태)입니다.</figcaption>
+    </figure>
+    <figure class="shot">
+      <img src="screenshots/22d-settings-system-group.png" alt="장치/시스템 그룹" loading="lazy" width="720" height="1560">
+      <figcaption><strong>시스템(장치/시스템)</strong> — 데이터 절약 · 배터리 절약 · 고급 · 앱 정보입니다. 센서는 자전거 설정 안의 센서 설정에서 관리합니다.</figcaption>
     </figure>
   </div>
-  <div class="info">FTP · 최대 심박은 웹 <strong>코치 &gt; 컨디션 &gt; 전체 종목 훈련 기준 설정</strong>과 앱 <strong>설정 &gt; 주행 설정 &gt; 라이더 프로필</strong> 어느 쪽에서 바꿔도 서버가 서로 맞춰 줍니다. 체중은 웹 훈련 기준 설정에서 바꾸세요(앱에서는 설정 &gt; 내 자전거 &gt; 가상 파워를 켰을 때 ‘라이더 체중’으로 보입니다). 가장 나중에 저장한 값이 양쪽에 적용되며, 반영까지 잠시 걸릴 수 있습니다. 분석·존·목표 판정은 웹의 훈련 기준 설정 값을 기준으로 계산하므로, 값이 다르게 보이면 웹 코치 &gt; 컨디션에서 확인하세요.</div>
+  <div class="shots">
+    <figure class="shot">
+      <img src="screenshots/40-ride-settings-from-ride.png" alt="주행 설정 화면" loading="lazy" width="720" height="1560">
+      <figcaption><strong>주행 설정</strong> — 라이더 프로필(FTP · 최대 심박수), 파워존, 파워 표시 단위, 자동 일시정지의 <strong>속도 임계값</strong> · <strong>대기 시간</strong>을 숫자로 직접 바꿉니다.</figcaption>
+    </figure>
+  </div>
+  <div class="info">FTP · 최대 심박은 웹 <strong>코치 &gt; 컨디션 &gt; 전체 종목 훈련 기준 설정</strong>과 앱 <strong>설정 &gt; 자전거 설정 &gt; 주행 설정 &gt; 라이더 프로필</strong> 어느 쪽에서 바꿔도 서버가 서로 맞춰 줍니다. 체중은 웹 훈련 기준 설정에서 바꾸세요(앱에서는 <span class="path">햄버거 &gt; 센서</span>에서 가상 파워를 켰을 때 ‘라이더 체중’으로 보입니다). 가장 나중에 저장한 값이 양쪽에 적용되며, 반영까지 잠시 걸릴 수 있습니다. 분석·존·목표 판정은 웹의 훈련 기준 설정 값을 기준으로 계산하므로, 값이 다르게 보이면 웹 코치 &gt; 컨디션에서 확인하세요.</div>
 
   <h3 id="account">계정</h3>
   <table>
     <tr><th>항목</th><th>설명</th></tr>
-    <tr><td>계정 카드</td><td>이름, 이메일, 로그아웃</td></tr>
-    <tr><td>위치 공유</td><td>(<span class="os os-ios">iOS</span> 설정 &gt; 소셜) 내 위치를 보일 대상(전체공개 / 친구만 / 비공개). 공유 켜기는 <span class="path">설정 &gt; 소셜 &gt; 실시간 위치 공유</span>에서 따로 합니다(<a href="ch07-together.html#location">7장</a>). 공개 범위 이름 대응은 <a href="ch07-together.html#visibility">7장 대응표</a>.</td></tr>
-    <tr><td>활동 기본 공개범위</td><td>(<span class="os os-ios">iOS</span> 설정 &gt; 소셜) 새 기록을 올릴 때의 기본값. 활동별로 바꿀 수 있습니다.</td></tr>
-    <tr><td>닉네임 · 친구 코드</td><td>친구에게 보이는 이름과 내 6자리 친구 코드</td></tr>
-    <tr><td>STRAVA · 삼성 헬스 · 웹 대시보드</td><td><a href="ch09-connect.html">9장</a>. <span class="os os-ios">iOS</span> Strava는 설정 &gt; 연결, Apple 건강은 설정 &gt; 기록 · 연결 &gt; 헬스 연동에 있습니다.</td></tr>
+    <tr><td>계정 카드</td><td>이름, 이메일, 로그아웃. “Google 계정으로 로그인되어 데이터가 안전하게 보관됩니다” 안내가 로그인 상태를 알려 줍니다.</td></tr>
+    <tr><td>위치 공유</td><td>내 위치를 보일 대상(전체 공개 / 친구만 / 비공개)을 고릅니다. 공유 켜기는 <span class="path">설정 &gt; 소셜 &gt; 실시간 위치 공유</span>에서 따로 합니다(<a href="ch07-together.html#location">7장</a>). 공개 범위 이름 대응은 <a href="ch07-together.html#visibility">7장 대응표</a>.</td></tr>
+    <tr><td>활동 기본 공개범위</td><td>새 기록을 올릴 때의 기본값. 활동별로 바꿀 수 있습니다.</td></tr>
+    <tr><td>닉네임 · 친구 코드</td><td>친구에게 보이는 이름(연필 아이콘으로 변경)과 내 6자리 친구 코드(공유 아이콘).</td></tr>
+    <tr><td>칼로리 계산 프로필</td><td>출생 연도 · 성별로 칼로리를 계산합니다.</td></tr>
+    <tr><td>STRAVA</td><td>연결 · 자동 업로드 · Strava용 요약 자동 생성 및 게시 · Strava에서 가져오기(<a href="ch09-connect.html#strava">9장</a>).</td></tr>
+    <tr><td>삼성 헬스</td><td><span class="os os-android">Android</span> 운동 가져오기(<a href="ch09-connect.html#health">9장</a>). <span class="os os-ios">iOS</span>는 설정의 헬스 연동 항목.</td></tr>
+    <tr><td>로그인 연결 관리</td><td>웹에서 Google·네이버·카카오·Strava 로그인을 연결하거나 해제합니다. 지금 계정으로 로그인된 채 열립니다.</td></tr>
   </table>
   <div class="warn">계정 카드의 <strong>로그아웃</strong>을 누르면 소셜·동기화 기능이 멈춥니다. 다른 계정으로 바꿀 때만 쓰세요.</div>
 
   <h4 id="delete">계정 삭제와 데이터 내보내기</h4>
-  <p>계정 삭제 요청과 전체 데이터 내려받기는 앱이 아니라 웹(orider.co.kr)에서 합니다.</p>
+  <p><strong>계정 및 데이터 삭제</strong>는 계정 화면 맨 아래 행으로 들어갈 수 있습니다. 누르면 공개 웹(<a href="https://orider.co.kr/account-deletion">orider.co.kr/account-deletion</a>)이 열리고, 삭제 범위와 처리 상태를 확인한 뒤 본인 인증 후 영구 삭제를 요청합니다(Android·iOS 모두).</p>
   <ul>
     <li><strong>데이터 내보내기·기록 삭제</strong> — 웹 설정 &gt; 내 데이터. <a href="/web-manual/ch10-settings.html#s10-7">웹 설명서 10.7</a>을 보세요.</li>
-    <li><strong>계정 및 데이터 삭제 요청</strong> — 웹 설정 &gt; 계정 &gt; 계정 관리의 “계정 삭제 안내 및 요청”, 또는 <a href="https://orider.co.kr/account-deletion">orider.co.kr/account-deletion</a>. 절차는 <a href="/web-manual/ch10-settings.html#s10-8">웹 설명서 10.8</a>을 보세요.</li>
+    <li><strong>삭제 절차 안내</strong> — <a href="/web-manual/ch10-settings.html#s10-8">웹 설명서 10.8</a>을 보세요.</li>
   </ul>
   <div class="info">Apple 로그인·게스트 계정이거나 로그인할 수 없다면 삭제 화면에 안내된 개인정보 담당자 이메일로 요청합니다. 필요한 기록은 삭제 요청 전에 먼저 내보내세요.</div>
 
   <h3 id="system">시스템</h3>
+  <p><span class="path">설정 &gt; 시스템</span>에는 데이터 절약 · 배터리 절약 · 고급 · 앱 정보(이용약관, 개인정보처리방침, 버전 정보)가 들어 있습니다.</p>
   <h4 id="data">데이터 절약</h4>
   <p><span class="os os-ios">iOS</span> iPhone은 <span class="path">설정 &gt; 시스템 &gt; 전력 관리</span>에서 데이터 절약을 정하고, 선택지 이름은 <strong>오프라인 · 모두 허용 · Wi-Fi만</strong>입니다(<a href="ch00-before.html#ios-menus">0장 대응표</a>). 아래 표는 Android 기준입니다.</p>
   <p><span class="os os-android">Android</span> 항목마다 <strong>오프라인 · 셀룰러+WiFi · WiFi만</strong> 중 하나를 고릅니다. 화면 맨 위에 현재 네트워크(예: WiFi)가 표시됩니다.</p>
@@ -89,13 +107,7 @@
   </table>
 
   <h4 id="battery">배터리 절약</h4>
-  <p><span class="os os-ios">iOS</span> iPhone은 <span class="path">설정 &gt; 시스템 &gt; 배터리 설정</span>입니다. 프리셋(표준 · 절약 · 대시보드 · 사용자 정의), GPS 모드(<strong>고정밀 · 균형 · GPS 끔</strong>), 화면 밝기가 있고, “화면 자동꺼짐” 대신 <span class="path">설정 &gt; 화면 &gt; 디스플레이 &gt; 화면 켜짐 유지</span>를 씁니다. 아래 그림과 표는 Android 기준입니다.</p>
-  <div class="shots">
-    <figure class="shot">
-      <img src="screenshots/app-battery.jpg" alt="배터리 절약 화면" loading="lazy" width="682" height="1200">
-      <figcaption><strong>배터리 절약</strong> — 프리셋을 고르면 아래 항목이 함께 바뀝니다. 맨 아래 안내도 꼭 읽으세요.</figcaption>
-    </figure>
-  </div>
+  <p><span class="os os-ios">iOS</span> iPhone은 <span class="path">설정 &gt; 시스템 &gt; 배터리 설정</span>입니다. 프리셋(표준 · 절약 · 대시보드 · 사용자 정의), GPS 모드(<strong>고정밀 · 균형 · GPS 끔</strong>), 화면 밝기가 있고, “화면 자동꺼짐” 대신 <span class="path">설정 &gt; 화면 &gt; 디스플레이 &gt; 화면 켜짐 유지</span>를 씁니다. 아래 표는 Android 기준입니다.</p>
   <table>
     <tr><th>항목</th><th>선택</th><th>설명</th></tr>
     <tr><td>프리셋</td><td>표준 · 절약 · 대시보드 · 사용자 정의</td><td>절약·대시보드를 고르면 위치 공유와 날씨 정보가 자동으로 꺼집니다. 항목을 직접 바꾸면 사용자 정의가 됩니다.</td></tr>
@@ -106,16 +118,10 @@
   </table>
 
   <h4 id="advanced">고급</h4>
-  <div class="shots">
-    <figure class="shot">
-      <img src="screenshots/app-advanced.jpg" alt="고급 설정 화면" loading="lazy" width="682" height="1200">
-      <figcaption><strong>고급</strong> — 앱 표시 언어는 <strong>자동 · 한국어 · EN</strong> 중에서 고릅니다.</figcaption>
-    </figure>
-  </div>
   <table>
     <tr><th>항목</th><th>설명</th></tr>
     <tr><td>언어</td><td>자동(휴대폰 언어) · 한국어 · EN</td></tr>
-    <tr><td>그룹 경량 모드</td><td>그룹 참여 중에만 켤 수 있습니다(<a href="ch07-together.html#lightweight">7장</a>).</td></tr>
+    <tr><td>경량 모드</td><td><span class="path">설정 &gt; 시스템 &gt; 고급</span>의 토글로 켭니다(Android·iOS 같음). 주행 화면의 전환 버튼은 양 플랫폼에서 사라졌고(<a href="ch07-together.html#lightweight">7장</a>), 그룹 참여 중에만 켤 수 있습니다.</td></tr>
     <tr><td>시뮬레이션 모드 사용</td><td>켜고 START를 누르면 가상 데이터로 실행됩니다(테스트용). 실제 기록과 섞이지 않게 쓴 뒤 꺼 두세요.</td></tr>
     <tr><td>O-Rider 개선에 참여</td><td>익명화된 사용 데이터를 공유합니다.</td></tr>
     <tr><td>크래시 로그</td><td>앱 오류 기록을 보고 개발팀에 전달할 때 씁니다.</td></tr>
@@ -124,7 +130,7 @@
 
   <h3 id="stuck">자주 막히는 점</h3>
   <div class="tip">장거리 라이딩 전에는 배터리 절약의 <strong>주행 생존 목표</strong>를 예상 시간에 맞추고, 보조 배터리를 챙기세요.</div>
-  <div class="info">이 설명서는 2026년 10월 출시 버전 기준입니다. 다음 업데이트에서 메뉴 이름이 바뀔 수 있으니, 다르면 화면의 문구를 기준으로 찾아 주세요.</div>
+  <div class="info">이 설명서는 2026년 12월 출시 버전(1.6.40) 기준입니다. 다음 업데이트에서 메뉴 이름이 바뀔 수 있으니, 다르면 화면의 문구를 기준으로 찾아 주세요.</div>
 </section>
 
 <nav class="bottom-nav" aria-label="장 이동">
@@ -135,7 +141,7 @@
 </div>
 
 <footer>
-  <p>오라이더 앱 사용 설명서 (Android·iOS) · 개정 2026-10-18 · 2026년 10월 출시 버전 기준</p>
+  <p>오라이더 앱 사용 설명서 (Android·iOS) · 개정 2026-12-12 · 2026년 12월 출시 버전(1.6.40) 기준</p>
   <p>&copy; 2026 Miranae · <a href="https://orider.co.kr">O-Rider</a> · <a href="/web-manual/">웹 설명서</a></p>
 </footer>
 
