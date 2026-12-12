@@ -7,11 +7,10 @@
     "elevation": "爬升 {{value}} m",
     "ownNameOnly": "你的路線與騎乘紀錄不會顯示在卡片上",
     "photoPrivacy": "照片僅在裝置上使用。含照片的卡片不會上傳至 App 的暫存空間。",
-    "removePhoto": "移除照片",
+    "plainBackground": "基本",
     "error": {
       "hostShare": "無法開啟 App 的分享選單。你可以嘗試儲存圖片。",
       "render": "無法產生卡片預覽。",
-      "photo": "請選擇 30 MB 以下的支援圖片。",
       "share": "無法分享或儲存卡片，請再試一次。"
     },
     "together_one": "{{count}} 位騎友同行",

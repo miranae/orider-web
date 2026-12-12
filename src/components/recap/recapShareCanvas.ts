@@ -74,7 +74,7 @@ export async function loadRecapShareFonts(text: string): Promise<void> {
 }
 
 /** 사진을 W×H 칸에 가운데 기준으로 덮어 그린다 */
-function drawCover(ctx: CanvasRenderingContext2D, img: CanvasImageSource & { width: number; height: number }, W: number, H: number) {
+export function drawCover(ctx: CanvasRenderingContext2D, img: CanvasImageSource & { width: number; height: number }, W: number, H: number) {
   if (!img.width || !img.height) return;
   const s = Math.max(W / img.width, H / img.height);
   const w = img.width * s;
@@ -90,8 +90,8 @@ export function ellipsize(ctx: CanvasRenderingContext2D, text: string, maxW: num
   return `${chars.join("")}…`;
 }
 
-/** 글꼴 크기를 줄여 maxW 에 맞춘다. 반환값은 실제 쓴 크기. */
-function fitSize(ctx: CanvasRenderingContext2D, text: string, weight: number, size: number, maxW: number): number {
+/** 글꼴 크기를 줄여 maxW 에 맞춘다(최소 절반). 반환값은 실제 쓴 크기. */
+export function fitSize(ctx: CanvasRenderingContext2D, text: string, weight: number, size: number, maxW: number): number {
   let s = size;
   const min = Math.round(size * 0.5);
   ctx.font = font(weight, s);
@@ -138,7 +138,7 @@ function drawValueUnit(ctx: CanvasRenderingContext2D, value: string, unit: strin
 }
 
 /** 브랜드 마크(둥근 청록 사각 + 흰 선, public/favicon.svg 와 같은 모양) + 워드마크 */
-function drawBrand(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+export function drawBrand(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
   ctx.save();
   const g = ctx.createLinearGradient(x, y, x + size, y + size);
   g.addColorStop(0, TEAL);
