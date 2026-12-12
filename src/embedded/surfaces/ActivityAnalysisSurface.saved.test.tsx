@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { SavedActivityAnalysis } from "../../services/activityReanalysis";
 import ActivityAnalysisSurface from "./ActivityAnalysisSurface";
 
+vi.mock("../../contexts/LocaleContext", () => ({ useLocale: () => ({ units: "metric" }) }));
+
 const f = vi.hoisted(() => {
   const user = { uid: "owner" };
   return { user, services: { auth: { currentUser: user } }, history: vi.fn(), load: vi.fn(), request: vi.fn(),
@@ -27,7 +29,7 @@ vi.mock("../../hooks/useActivityAnalysisModel", () => ({ useActivityAnalysisMode
     overview: { loading: false, error: f.failStreams, response: null, retry: vi.fn() }, retryStreams: vi.fn(),
     analysisTabProps: { avgPower: saved?.metrics.avgPower ?? 222 }, requestStreams: vi.fn() };
 } }));
-vi.mock("../../components/AnalysisTab", () => ({ default: ({ avgPower }: { avgPower: number }) => <div>stored power {avgPower}</div> }));
+vi.mock("../../components/AnalysisTab", () => ({ default: ({ avgPower, renderSections }: { avgPower: number; renderSections: (sections: import("../../components/AnalysisTab").ActivityAnalysisSections) => React.ReactNode }) => renderSections({ power: <div>stored power {avgPower}</div> }) }));
 vi.mock("../../components/activity/AiRideAnalysisCard", () => ({ default: ({ activityId, isActivityOwner }: { activityId: string; isActivityOwner: boolean }) => <div>shared AI history {activityId} {String(isActivityOwner)}</div> }));
 vi.mock("../../features/activity/detail/ActivityDetailedCharts", () => ({ default: () => <div>current source chart</div> }));
 vi.mock("../../features/activity/detail/ActivityPersonalBenchmark", () => ({ ActivityPersonalBenchmark: () => <div>current benchmark</div> }));
@@ -44,6 +46,8 @@ beforeEach(() => {
 });
 const props = () => ({ activityId: "a", retryKey: 0, onError: vi.fn(), onReady: vi.fn() });
 async function selectPrevious() {
+  const selector = screen.getByRole("button", { name: "reanalysis.chooseRevision" });
+  if (selector.getAttribute("aria-expanded") === "false") fireEvent.click(selector);
   fireEvent.click(screen.getByText("reanalysis.history"));
   fireEvent.click(await screen.findByText("reanalysis.savedVersion"));
   await screen.findByText("stored power 111");

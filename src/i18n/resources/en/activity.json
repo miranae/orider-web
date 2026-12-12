@@ -3005,6 +3005,9 @@
     "recover": "Check previous progress"
   },
   "reanalysis": {
+    "revision": "Analysis version",
+    "revisionTime": "Analysis version · {{time}}",
+    "chooseRevision": "Choose version",
     "title": "Saved and new analysis",
     "keepSaved": "Your saved analysis remains available. You can choose to analyze again with the new version.",
     "versions": "Saved version {{saved}} · Latest version {{latest}}",
