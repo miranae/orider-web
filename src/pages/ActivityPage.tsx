@@ -84,7 +84,7 @@ import { getSportLabelKey } from "../utils/sportType";
 import { isIndoorActivity, isVirtualActivityType } from "../utils/indoorActivity";
 import { getDiscipline } from "../utils/disciplineFilter";
 import { isImplausibleAvgSpeed, isImplausibleMaxSpeed } from "../utils/activitySanity";
-import { savedActivitySummary } from "../services/savedActivityMetrics";
+import { savedActivitySummary, withCorrectedCyclingAverages } from "../services/savedActivityMetrics";
 import { getStravaActivityId } from "../utils/stravaActivity";
 import { useFitnessTimeseries } from "../hooks/useFitnessTimeseries";
 import { usePdc } from "../hooks/usePdc";
@@ -183,7 +183,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     loadingStreams,
     retryStreams,
     requestStreams,
-    serverMetrics,
+    serverMetrics: rawServerMetrics,
     overview,
     isActivityOwner,
     sport,
@@ -200,6 +200,9 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     revertVirtualPowerPreview,
     activePowerOverride,
   } = analysisModel;
+  const correctedAverages = sport === "ride" && !activePowerOverride ? analysisTabProps?.analysisSummary?.correctedAverages : undefined;
+  const serverMetrics = useMemo(() => withCorrectedCyclingAverages(rawServerMetrics, correctedAverages),
+    [rawServerMetrics, correctedAverages]);
   const visibleCoRiders = useCoRiderActivities(activity, isActivityOwner);
   const stravaSummaryLang = i18n.language?.startsWith("en") ? "en" : "ko";
   const shareDiscipline = getDiscipline(activity?.type);
@@ -1577,7 +1580,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         ftpW={serverMetrics.metrics?.contextSnapshot?.ftp ?? null} totalCalories={providerRecord ? latestMetrics?.caloriesKcal ?? null : stripStats.caloriesKcal.value}
         storedLoad={!activePowerOverride && !analysisTabProps?.suppressServerPowerMetrics && (serverMetrics.status === "ready" || serverMetrics.status === "stale") ? serverMetrics.metrics?.tss ?? null : null}
         sharedStats={providerRecord ? { averagePower: latestMetrics?.avgPower ?? null, averageCadence: latestMetrics?.avgCadence ?? null, averageHeartRate: latestMetrics?.avgHr ?? null, maxHeartRate: latestMetrics?.maxHr ?? null } : { averagePower: stripStats.avgPower.value, averageCadence: stripStats.avgCadence.value, averageHeartRate: stripStats.avgHr.value, maxHeartRate: stripStats.maxHr.value }}
-        analysisProps={analysisTabProps ? { ...analysisTabProps, onSignIn: () => { void signIn(); } } : null}
+        analysisProps={analysisTabProps ? { ...analysisTabProps, serverMetrics, onSignIn: () => { void signIn(); } } : null}
         timeline={null}
         provenance={differentLoadValues ? <Text as="p" variant="caption" tone="secondary">{t("detail.loadValuesDescription")}{serverMetrics.status === "stale" ? ` · ${t("detail.previousAnalysisValue")}` : ""}</Text> : null}
         benchmark={isActivityOwner && shareDiscipline === "bike" ? <>
