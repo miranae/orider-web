@@ -314,6 +314,35 @@ it("shows a previous estimated average as its own metric when no five-minute pea
   expect(screen.queryByTestId("K22-2")).not.toBeInTheDocument();
 });
 
+it("keeps completed zones visible while the other sensor is pending", () => {
+  const input = props({ ...rich, zones: [...rich.zones!, { kind: "heartRate", seconds: [30, 60], priority: "secondary" }] });
+  input.analysisProps.serverMetrics = { status: "ready", metrics: {
+    sectionReadiness: { sections: { power: { status: "pending" }, heartRate: { status: "partial_terminal" } } },
+  } as NonNullable<NonNullable<typeof input.analysisProps.serverMetrics>["metrics"]> };
+  renderWithProviders(<ActivityAnalysisBody {...input} />);
+  const intensity = within(screen.getByTestId("K22-3"));
+  const power = within(intensity.getByRole("region", { name: "파워" }));
+  const heartRate = within(intensity.getByRole("region", { name: "심박" }));
+  expect(power.getByRole("status")).toHaveTextContent("구역을 계산하고 있어요");
+  expect(power.queryByRole("table")).not.toBeInTheDocument();
+  expect(heartRate.getByText("참고")).toBeVisible();
+  expect(heartRate.getByRole("table")).toBeVisible();
+  expect(intensity.queryByText(/FTP 초과 30초/)).not.toBeInTheDocument();
+});
+
+it("dates the previous saved zone rows inside the intensity section", () => {
+  const input = props();
+  fixture.raw = { context: { powerZones: [{ seconds: 61 }] } as NonNullable<ActivityAnalysisSections["context"]> };
+  input.analysisProps.serverMetrics = { status: "stale", metrics: {
+    computedAt: Date.UTC(2026, 11, 12, 8, 51), inputCoverage: "complete",
+  } as NonNullable<NonNullable<typeof input.analysisProps.serverMetrics>["metrics"]> };
+  renderWithProviders(<ActivityAnalysisBody {...input} />);
+  const intensity = within(screen.getByTestId("K22-3"));
+  expect(intensity.getByRole("cell", { name: "1:01" })).toBeVisible();
+  expect(intensity.getByText(/이전 분석 · .+ 기준/)).toBeVisible();
+  expect(intensity.queryByRole("status")).not.toBeInTheDocument();
+});
+
 it("requires both saved reserve readings when no detailed model is available", () => {
   const input = { ...rich, thresholdWork: { ...rich.thresholdWork, wPrimeRemainingPct: 26 } };
   const { rerender } = renderWithProviders(<ActivityAnalysisBody {...props(input)} />);

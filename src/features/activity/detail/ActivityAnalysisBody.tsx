@@ -11,7 +11,7 @@ import GlossaryText from "../../../components/common/GlossaryText";
 import { LocalizedLink } from "../../../components/LocalizedLink";
 import { activityThresholdHref } from "./activityThresholdHref";
 import FuelSplitBar from "../../../components/FuelSplitBar";
-import { Chip, Disclosure, IconButton, Section, Stack, Stat, Text } from "../../../theme/components";
+import { Chip, Disclosure, IconButton, Section, Spinner, Stack, Stat, Text } from "../../../theme/components";
 import { ICON_SIZE } from "../../../theme/tokens/icon";
 import { RefreshCw } from "lucide-react";
 import { criticalDistribution, PowerZoneReadings } from "./PowerZoneReadings";
@@ -70,6 +70,16 @@ export default function ActivityAnalysisBody(props: Props) {
 
   const render = (raw: ActivityAnalysisSections) => {
     const context = raw.context;
+    const serverMetrics = analysisProps?.serverMetrics;
+    const metrics = serverMetrics?.metrics;
+    const zoneReadiness = metrics?.sectionReadiness?.sections;
+    const powerZonesPending = !preview && !analysisProps?.suppressServerPowerMetrics && zoneReadiness?.power?.status === "pending";
+    const hrZonesPending = !analysisProps?.suppressServerHeartRateMetrics && zoneReadiness?.heartRate?.status === "pending";
+    const zonePending = (kind: "power" | "heartRate") => kind === "power" ? powerZonesPending : hrZonesPending;
+    const previousMetricsTime = serverMetrics?.status === "stale" && metrics?.inputPending !== true && metrics?.inputCoverage !== "pending"
+      && metrics?.computedAt != null && Number.isFinite(metrics.computedAt)
+      ? new Date(metrics.computedAt).toLocaleString(i18n?.language, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+      : null;
     const power = p?.session.discipline === "bike";
     const elevationSuspect = p?.routeLoad?.elevationSuspect === true;
     const effort = power && !analysisProps?.suppressServerPowerMetrics ? p?.thresholdWork : undefined;
@@ -122,20 +132,25 @@ export default function ActivityAnalysisBody(props: Props) {
       <thead><tr>{availablePowerColumns.map(column => <th scope="col" key={column.label}>{column.label}</th>)}</tr></thead>
       <tbody>{curveRows.map(row => <tr key={row.duration}>{availablePowerColumns.map((column, index) => index === 0 ? <th scope="row" key={column.label}>{column.value(row)}</th> : <td key={column.label}>{column.value(row)}</td>)}</tr>)}</tbody>
     </table></div>;
-    const zones = (p?.zones ?? []).filter(zone => zone.seconds.some(seconds => seconds > 0)
+    const presentedZones = (p?.zones ?? []).filter(zone => zone.seconds.some(seconds => seconds > 0)
       && (zone.kind === "power" ? power && !analysisProps?.suppressServerPowerMetrics : !analysisProps?.suppressServerHeartRateMetrics));
-    if (context?.powerZones?.some(row => row.seconds > 0) && !zones.some(zone => zone.kind === "power")) {
+    const zones = presentedZones.filter(zone => !zonePending(zone.kind));
+    if (!powerZonesPending && context?.powerZones?.some(row => row.seconds > 0) && !zones.some(zone => zone.kind === "power")) {
       zones.unshift({ kind: "power", seconds: context.powerZones.map(row => row.seconds), priority: "primary" });
     }
-    if (context?.hrZones?.some(row => row.seconds > 0) && !zones.some(zone => zone.kind === "heartRate")) {
+    if (!hrZonesPending && context?.hrZones?.some(row => row.seconds > 0) && !zones.some(zone => zone.kind === "heartRate")) {
       zones.push({ kind: "heartRate", seconds: context.hrZones.map(row => row.seconds), priority: "primary" });
     }
-    const storedIntensity = raw.highIntensity;
-    const matchCount = effort?.matchesCount ?? storedIntensity?.matches?.count;
-    const matchSeconds = effort?.matchesTotalSec ?? storedIntensity?.matches?.totalSec;
-    const longestZ4 = effort?.longestZ4PlusSec ?? storedIntensity?.longestZ4PlusSec;
-    const anaerobicSeconds = effort?.anaerobicSec ?? storedIntensity?.anaerobicSec;
-    const workAboveFtp = effort?.aboveFtpKj ?? storedIntensity?.matches?.aboveFtpKj;
+    const zoneKinds = zones.map(zone => zone.kind);
+    if (powerZonesPending) zoneKinds.push("power");
+    if (hrZonesPending) zoneKinds.push("heartRate");
+    const storedIntensity = powerZonesPending ? undefined : raw.highIntensity;
+    const zoneEffort = powerZonesPending ? undefined : effort;
+    const matchCount = zoneEffort?.matchesCount ?? storedIntensity?.matches?.count;
+    const matchSeconds = zoneEffort?.matchesTotalSec ?? storedIntensity?.matches?.totalSec;
+    const longestZ4 = zoneEffort?.longestZ4PlusSec ?? storedIntensity?.longestZ4PlusSec;
+    const anaerobicSeconds = zoneEffort?.anaerobicSec ?? storedIntensity?.anaerobicSec;
+    const workAboveFtp = zoneEffort?.aboveFtpKj ?? storedIntensity?.matches?.aboveFtpKj;
     const longestMatch = storedIntensity?.matches?.longestSec;
     const longestMatchWatts = storedIntensity?.matches?.longestW;
     const highIntensity: [name: string, value: string, description?: string][] = [];
@@ -147,16 +162,11 @@ export default function ActivityAnalysisBody(props: Props) {
     const reservePercentages = [effort?.wPrimeDepletionPct, effort?.wPrimeRemainingPct];
     const hasSavedReserve = reservePercentages.every(value => value != null && Number.isFinite(value));
     const hasReserveModel = !estimated && (readable(raw.anaerobic) || hasSavedReserve);
-    const serverMetrics = analysisProps?.serverMetrics;
-    const metrics = serverMetrics?.metrics;
     const correctedAverages = readSavedActivityAnalysisSummary(metrics)?.correctedAverages;
     const savedAveragePower = correctedAverages ? correctedAverages.averagePower : metrics?.avgPower;
     const previousEstimatedAverage = estimated && !preview && serverMetrics?.status === "stale"
       && metrics?.isVirtualPower === true && metrics.inputPending !== true && metrics.inputCoverage !== "pending" && curveRows.length === 0
       && savedAveragePower != null && Number.isFinite(savedAveragePower) ? savedAveragePower : null;
-    const previousPowerTime = previousEstimatedAverage != null && metrics?.computedAt != null && Number.isFinite(metrics.computedAt)
-      ? new Date(metrics.computedAt).toLocaleString(i18n?.language, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
-      : null;
     const showAveragePower = props.showAveragePower && power
       && (analysisProps?.summary?.averagePower != null || correctedAverages?.averagePower != null)
       && props.sharedStats.averagePower != null && Number.isFinite(props.sharedStats.averagePower);
@@ -232,21 +242,39 @@ export default function ActivityAnalysisBody(props: Props) {
         </Disclosure>}
         {!readable(raw.load) && props.storedLoad != null && <Stat compact label={t("detail.analysisLoadLabel")} value={String(Math.round(props.storedLoad))} />}
       </Topic>
-      <Topic id="intensity" testId="K22-3" section="zones" title={t("detail.analysisTopics.intensity")} visible={zones.length > 0 || readable(raw.zones) || readable(raw.bands) || highIntensity.length > 0}>
-        {zones.length > 0 && <div className="activity-analysis-zones">{zones.map(zone => {
-          const isPower = zone.kind === "power";
-          return <section key={zone.kind} className="activity-analysis-zone" aria-label={label(zone.kind)}>
-          <Text as="h3" variant="bodyMedium" weight={600}>{label(zone.kind)}</Text>
-          <ZoneTimeBar layout="rows" zone={zone} heading={t("overviewSummary.thisActivity")}
-            foldPowerTail={isPower && estimated}
-            workKj={isPower && context?.zoneKj ? zone.seconds.map((_, i) => context.zoneKj?.[`z${i + 1}` as keyof typeof context.zoneKj]) : undefined}
-            afterStrip={isPower && !estimated ? <PowerZoneReadings seiler={context?.seilerZones} bands={context?.criticalBands} powerSeconds={context?.powerZones?.map(row => row.seconds)} /> : undefined} />
-          {zone.priorSampleCount != null && !estimated && note(`${label("samples")} ${num(zone.priorSampleCount)}${zone.baselinePercentages ? ` · ${label(`baselineScope.${zone.baselineScope ?? "sameCharacter"}`)}` : ""}${zone.historyCompleteness ? ` · ${label(`completeness.${zone.historyCompleteness}`)}` : ""}${zone.provisional ? ` · ${label("zoneProvisional")}` : ""}`)}
-        </section>; })}</div>}
-        {zones.some(zone => zone.kind === "heartRate") && context?.maxHr != null && note(`${t("detail.analysisTopics.hrBasis")} ${num(context.maxHr, " bpm")}`)}
+      <Topic id="intensity" testId="K22-3" section="zones" title={t("detail.analysisTopics.intensity")}
+        visible={zoneKinds.length > 0 || readable(raw.zones) || (!powerZonesPending && readable(raw.bands)) || highIntensity.length > 0}>
+        {zoneKinds.length > 0 && <div className="activity-analysis-zones">
+          {zoneKinds.map(kind => {
+            const zone = zones.find(item => item.kind === kind);
+            const pending = zonePending(kind);
+            const isPower = kind === "power";
+            const limited = !pending && (zone?.provisional || zoneReadiness?.[kind]?.status === "partial_terminal");
+            const previousTime = !pending && !presentedZones.some(item => item.kind === kind) ? previousMetricsTime : null;
+            return <section key={kind} className="activity-analysis-zone" aria-label={label(kind)}>
+              <Stack direction="row" wrap align="center" gap="var(--space-2)">
+                <Text as="h3" variant="bodyMedium" weight={600}>{label(kind)}</Text>
+                {limited && <Chip>{t("analysisReading.zoneReference")}</Chip>}
+              </Stack>
+              {pending ? <div role="status">
+                <Stack direction="row" align="center" gap="var(--space-2)">
+                  <Spinner /><Text variant="bodySmall" tone="secondary">{t("analysisReading.zonePending")}</Text>
+                </Stack>
+              </div> : zone && <>
+                <ZoneTimeBar layout="rows" zone={zone} heading={t("overviewSummary.thisActivity")}
+                  foldPowerTail={isPower && estimated}
+                  workKj={isPower && context?.zoneKj ? zone.seconds.map((_, i) => context.zoneKj?.[`z${i + 1}` as keyof typeof context.zoneKj]) : undefined}
+                  afterStrip={isPower && !estimated ? <PowerZoneReadings seiler={context?.seilerZones} bands={context?.criticalBands} powerSeconds={context?.powerZones?.map(row => row.seconds)} /> : undefined} />
+                {zone.priorSampleCount != null && !estimated && note(`${label("samples")} ${num(zone.priorSampleCount)}${zone.baselinePercentages ? ` · ${label(`baselineScope.${zone.baselineScope ?? "sameCharacter"}`)}` : ""}${zone.historyCompleteness ? ` · ${label(`completeness.${zone.historyCompleteness}`)}` : ""}${zone.provisional ? ` · ${label("zoneProvisional")}` : ""}`)}
+                {previousTime && note(t("analysisReading.zonePrevious", { time: previousTime }))}
+              </>}
+            </section>;
+          })}
+        </div>}
+        {!hrZonesPending && zones.some(zone => zone.kind === "heartRate") && context?.maxHr != null && note(`${t("detail.analysisTopics.hrBasis")} ${num(context.maxHr, " bpm")}`)}
         {raw.zones}
-        {!estimated && personal(["highIntensityExposure"])}
-        {!estimated && (!zones.some(zone => zone.kind === "power") || !criticalDistribution(context?.criticalBands, context?.powerZones?.map(row => row.seconds))) && readable(raw.bands) && <Disclosure title={t("analysisReading.thresholdDetails")}>{raw.bands}</Disclosure>}
+        {!estimated && !powerZonesPending && personal(["highIntensityExposure"])}
+        {!estimated && !powerZonesPending && (!zones.some(zone => zone.kind === "power") || !criticalDistribution(context?.criticalBands, context?.powerZones?.map(row => row.seconds))) && readable(raw.bands) && <Disclosure title={t("analysisReading.thresholdDetails")}>{raw.bands}</Disclosure>}
         {highIntensity.length > 0 && <div className="activity-analysis-intensity-stats">
           {highIntensity.map(([name, value, description]) => <Stat key={name} card compact label={name} value={value} description={description} />)}
         </div>}
@@ -264,7 +292,7 @@ export default function ActivityAnalysisBody(props: Props) {
         {estimated && <>
           {powerTable}
           {previousEstimatedAverage != null && facts([[t("analysis.metric.avgPower"), num(previousEstimatedAverage, " W")]])}
-          {previousPowerTime && note(t("reanalysis.revisionTime", { time: previousPowerTime }))}
+          {previousEstimatedAverage != null && previousMetricsTime && note(t("reanalysis.revisionTime", { time: previousMetricsTime }))}
           {note(t("analysisReading.estimatedPowerNoRecords"))}
         </>}
         {hasMeasuredPower && !preview && <>

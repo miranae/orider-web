@@ -458,10 +458,13 @@ it.each([true, false])("explains missing activity-time HR reference in empty zon
   const props = { sport: "ride" as const, streams: { time: [], distance: [] } as unknown as ActivityStreams,
     renderSections: assembled ? ((sections: import("./AnalysisTab").ActivityAnalysisSections) => <>{sections.zones}</>) : undefined };
   const { rerender } = render(<AnalysisTab {...props} isOwner />);
-  expect(within(screen.getByRole("region", { name: "analysis.zones.hr" })).getByText("overviewEvidence.hrContextMissing")).toBeInTheDocument();
-  // Allowed visitors receive the same activity-time reference explanation.
+  const zone = () => within(screen.getByRole("region", { name: "analysis.zones.hr" }));
+  const ownerNotice = assembled ? "analysisReading.hrZonesLockedOwner" : "overviewEvidence.hrContextMissing";
+  expect(zone().getByText(ownerNotice)).toBeInTheDocument();
+  if (assembled) expect(zone().getByRole("link", { name: ownerNotice })).toHaveAttribute("href", expect.stringContaining("focus=max-hr"));
   rerender(<AnalysisTab {...props} isOwner={false} />);
-  expect(within(screen.getByRole("region", { name: "analysis.zones.hr" })).getByText("overviewEvidence.hrContextMissing")).toBeInTheDocument();
+  expect(zone().getByText(assembled ? "analysisReading.hrZonesLockedOther" : ownerNotice)).toBeInTheDocument();
+  expect(zone().queryByRole("link")).not.toBeInTheDocument();
   state.metrics = { ...state.metrics, metrics: { ...state.metrics.metrics!, contextSnapshot: { maxHr: 190 } } } as UseActivityMetricsState;
   rerender(<AnalysisTab {...props} isOwner />);
   expect(screen.queryByText("overviewEvidence.hrContextMissing")).not.toBeInTheDocument();

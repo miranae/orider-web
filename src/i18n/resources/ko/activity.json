@@ -3026,6 +3026,11 @@
     "more": "더 보기"
   },
   "analysisReading": {
+    "hrZonesLockedOwner": "최대 심박수를 설정하면 심박 구역을 계산할 수 있어요.",
+    "hrZonesLockedOther": "이 라이더의 최대 심박수 기준이 없어 심박 구역을 표시할 수 없어요.",
+    "zoneReference": "참고",
+    "zonePending": "구역을 계산하고 있어요.",
+    "zonePrevious": "이전 분석 · {{time}} 기준",
     "estimatedPowerNoRecords": "개인기록에 반영하지 않아요.",
     "anaerobicReserve": "무산소 여력",
     "aboveFtpEfforts": "FTP 초과 30초 이상",
