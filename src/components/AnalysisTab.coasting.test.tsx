@@ -144,8 +144,9 @@ describe("뷰어의 활동 분석 범위 (P1)", () => {
     let sections: import("./AnalysisTab").ActivityAnalysisSections | undefined;
     renderViewer(value => { sections = value; return null; });
     expect(sections?.pedaling).toBeTruthy();
-    expect(sections?.zones).toBeTruthy();
     expect(sections?.context).toMatchObject({ ftp: 250, weightKg: 70 });
+    expect(sections?.context?.powerZones?.map(zone => zone.seconds)).toEqual([600, 1200, 1800, 900, 600, 300, 0]);
+    expect(sections?.context?.hrZones?.map(zone => zone.seconds)).toEqual([600, 1800, 1800, 900, 300]);
   });
 
   it("페달링 지표를 그리되 소유자 동작(클라임 세그먼트 만들기)은 숨긴다", () => {
