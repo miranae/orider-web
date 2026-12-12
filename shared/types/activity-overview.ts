@@ -56,7 +56,7 @@ export interface ActivityOverviewPresentation {
     load?: number;
     loadKind?: "tss" | "load";
     /** 부하가 무엇에서 나왔나. `time` 은 파워·심박 없이 이동 시간으로만 추정한 값이라 표시 층이 "추정" 을 붙인다. */
-    loadSource?: "tss" | "trimp" | "time";
+    loadSource?: "tss" | "trimp" | "time" | "estimated_power";
     /** 현재 FTP 기준 계산값을 표시하지만 신뢰도 확인이 필요하다. */
     ftpVerificationRequired?: boolean;
     intensityFactor?: number;

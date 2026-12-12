@@ -116,8 +116,9 @@ function main() {
   }
 
   // overview wire 의미도 미러가 보존해야 한다 — 표시값만 맞아도 추정/잠정이 빠지면 계약 드리프트다.
+  // miranae/orider-g1-web#4552: 추정 파워 TSS의 출처를 추가한 dev 머지본.
   const overview = readFileSync(new URL('../shared/types/activity-overview.ts', import.meta.url), 'utf8');
-  if (createHash('sha256').update(overview).digest('hex') !== 'da7f1bd309c822a594c7597ec0723e041cdb6db99e501792ebbcdf026feee1b6') errors.push('overview 전체 계약 mirror가 backend 합의본과 다르다');
+  if (createHash('sha256').update(overview).digest('hex') !== '65849a2a016be9534baa34e07f1af8df170455cae26b4761ac15bac7459a3b23') errors.push('overview 전체 계약 mirror가 backend 합의본과 다르다');
   if (!/power:\s*[^;]*"estimated"/.test(overview)) errors.push('overview power estimated 의미가 없다');
   if (!/ftpVerificationRequired\?:\s*boolean/.test(overview)) errors.push('overview FTP 확인 필요 의미가 없다');
 
