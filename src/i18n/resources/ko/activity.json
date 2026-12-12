@@ -3005,6 +3005,9 @@
     "recover": "이전 진행 확인"
   },
   "reanalysis": {
+    "revision": "분석 판",
+    "revisionTime": "분석 판 · {{time}}",
+    "chooseRevision": "다른 판 보기",
     "title": "저장된 분석과 새 분석",
     "keepSaved": "저장된 분석은 그대로 볼 수 있습니다. 원할 때 새 버전으로 다시 분석할 수 있습니다.",
     "versions": "저장 버전 {{saved}} · 최신 버전 {{latest}}",

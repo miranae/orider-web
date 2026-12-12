@@ -1,6 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import ActivityAnalysisSurface from "./ActivityAnalysisSurface";
+
+vi.mock("../../contexts/LocaleContext", () => ({ useLocale: () => ({ units: "metric" }) }));
 const props = vi.hoisted(()=>({evidence:vi.fn(),analysis:vi.fn()}));
 vi.mock("../../hooks/useActivityAnalysisModel",()=>({useActivityAnalysisModel:()=>({
   activity:{id:"public"},isActivityOwner:false,loadingActivity:false,activityProcessing:false,

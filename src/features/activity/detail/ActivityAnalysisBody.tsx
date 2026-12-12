@@ -43,9 +43,9 @@ function readable(node: ReactNode): boolean {
 }
 
 /** A section belongs to a reader's question; existing card boundaries do not determine its contents. */
-function Topic({ id, testId, title, children, visible = true }: { id: string; testId?: string; title: string; children: ReactNode; visible?: boolean }) {
+function Topic({ id, testId, title, children, visible = true, section }: { id: string; testId?: string; title: string; children: ReactNode; visible?: boolean; section?: "power" | "zones" }) {
   if (!visible || !readable(children)) return null;
-  return <Section className="activity-analysis-topic" title={title} headingId={`analysis-topic-${id}`} data-analysis-topic={id} data-testid={testId}>
+  return <Section className="activity-analysis-topic" title={title} headingId={`analysis-topic-${id}`} data-analysis-topic={id} data-testid={testId} data-analysis-section={section}>
     <div className="activity-analysis-topic__body">{children}</div>
   </Section>;
 }
@@ -176,7 +176,7 @@ export default function ActivityAnalysisBody(props: Props) {
         {note(t(overview.loading ? "overviewEvidence.loading" : overview.error ? "overviewEvidence.error" : overview.response?.status === "unavailable" ? `overviewEvidence.unavailable.${overview.response.reason}` : "overviewEvidence.missing"))}
         {!overview.loading && !(overview.response?.status === "unavailable" && overview.response.reason === "rollout_disabled") && <IconButton variant="ghost" size="sm" icon={<RefreshCw size={ICON_SIZE.sm} />} aria-label={label("retry")} title={label("retry")} onClick={overview.retry} />}
       </div>}
-      <Topic id="training" title={t("detail.analysisTopics.training")} visible={!!p && (p.session.load != null || p.session.normalizedPowerW != null || p.session.intensityFactor != null || !!fitness || !!p.coachSentence || !!p.personal?.length || p.thresholdBasis === "none") || readable(raw.load) || props.storedLoad != null}>
+      <Topic id="training" testId="K22-9" title={t("detail.analysisTopics.training")} visible={!!p && (p.session.load != null || p.session.normalizedPowerW != null || p.session.intensityFactor != null || !!fitness || !!p.coachSentence || !!p.personal?.length || p.thresholdBasis === "none") || readable(raw.load) || props.storedLoad != null}>
         {p && !props.summaryOutside && <Stack gap="var(--space-3)">
           <Stack direction="row" wrap>{p.session.character && <Chip variant="accent">{label(`characters.${p.session.character}`)}</Chip>}{!!p.aboveUsualVolume && <Chip>{copy("aboveUsualVolume")}</Chip>}</Stack>
           {p.coachSentence && <Text as="p" variant="bodyLarge" tone="primary"><GlossaryText>{p.coachSentence}</GlossaryText></Text>}
@@ -209,7 +209,7 @@ export default function ActivityAnalysisBody(props: Props) {
         </Disclosure>}
         {!readable(raw.load) && props.storedLoad != null && <Stat compact label={t("detail.analysisLoadLabel")} value={String(Math.round(props.storedLoad))} />}
       </Topic>
-      <Topic id="intensity" testId="K22-3" title={t("detail.analysisTopics.intensity")} visible={zones.length > 0 || readable(raw.zones) || readable(raw.bands) || highIntensity.length > 0}>
+      <Topic id="intensity" testId="K22-3" section="zones" title={t("detail.analysisTopics.intensity")} visible={zones.length > 0 || readable(raw.zones) || readable(raw.bands) || highIntensity.length > 0}>
         {zones.length > 0 && <div className="activity-analysis-zones">{zones.map(zone => {
           const isPower = zone.kind === "power";
           return <section key={zone.kind} className="activity-analysis-zone" aria-label={label(zone.kind)}>
@@ -232,7 +232,7 @@ export default function ActivityAnalysisBody(props: Props) {
         {raw.anaerobic}
         {note(t("detail.analysisTopics.wPrimeModel"))}
       </Topic>
-      <Topic id="records" testId="K22-2" title={t("detail.analysisTopics.records")} visible={curveRows.length > 0 || readable(props.powerControls) || hasMeasuredPower || hasSelectedPower}>
+      <Topic id="records" testId="K22-2" section="power" title={t("detail.analysisTopics.records")} visible={curveRows.length > 0 || readable(props.powerControls) || hasMeasuredPower || hasSelectedPower}>
         {props.powerControls}
         {hasSelectedPower && raw.power}
         {estimated && <>{powerTable}{note(t("analysisReading.estimatedPowerNoRecords"))}</>}
@@ -301,7 +301,7 @@ export default function ActivityAnalysisBody(props: Props) {
           ...(p.routeLoad.avgGradePct != null ? [[label("avgGrade"), num(p.routeLoad.avgGradePct, "%")]] as [string, ReactNode][] : []),
           ...(p.routeLoad.maxGradePct != null ? [[label("maxGrade"), num(p.routeLoad.maxGradePct, "%")]] as [string, ReactNode][] : []),
         ])}
-        {!elevationSuspect && readable(raw.climbs) && <Disclosure title={t("analysisReading.climbDetails")}>{raw.climbs}</Disclosure>}{raw.runSplits}{raw.laps}
+        {!elevationSuspect && readable(raw.climbs) && <Disclosure title={t("analysisReading.climbDetails")}>{raw.climbs}</Disclosure>}{raw.runSplits}{readable(raw.laps) && <div data-testid="K22-4">{raw.laps}</div>}
       </Topic>
       {sensorFallback}
       {!!extraDetails.length && facts(extraDetails.map(row => [row.label, row.value]))}

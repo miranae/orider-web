@@ -2,6 +2,8 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ActivityAnalysisSurface from "./ActivityAnalysisSurface";
 
+vi.mock("../../contexts/LocaleContext", () => ({ useLocale: () => ({ units: "metric" }) }));
+
 const state = vi.hoisted(() => ({ isOwner: false }));
 vi.mock("../../hooks/useActivityAnalysisModel", () => ({ useActivityAnalysisModel: () => ({
   activity: { id: "a1", nickname: "다른라이더", profileImage: null, description: "한강 라이딩", type: "Ride", startTime: Date.UTC(2026, 9, 1, 3) },

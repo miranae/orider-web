@@ -11,7 +11,7 @@ vi.mock("../../features/activity/detail/ActivityGrowthPanel", () => ({ ActivityG
 vi.mock("../../features/activity/detail/ActivityOverviewEvidence", () => ({ default: () => null }));
 vi.mock("../../features/activity/detail/ActivityDetailedCharts", () => ({ default: () => null }));
 vi.mock("../../components/activity/AiRideAnalysisCard", () => ({ default: () => null }));
-vi.mock("../../components/AnalysisTab", () => ({ default: () => null }));
+vi.mock("../../components/AnalysisTab", () => ({ default: ({ renderSections }: { renderSections: (sections: import("../../components/AnalysisTab").ActivityAnalysisSections) => React.ReactNode }) => renderSections({}) }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string, params?: Record<string, unknown>) => {
   let text: unknown = ko;
   for (const part of key.split(".")) text = (text as Record<string, unknown>)?.[part];
