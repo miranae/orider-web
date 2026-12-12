@@ -304,10 +304,10 @@ it("uses the shared ride summary and estimated power table with AI immediately a
 it("keeps measured average power and corrected sensor readings when the overview is available", () => {
   state.model = {
     ...state.model, isActivityOwner: true, sport: "ride", streamsError: null,
-    analysisTabProps: { summary: { averagePower: 130 } },
-    serverMetrics: { status: "ready", metrics: { avgPower: 130, avgHr: 149, avgCadence: 95, analysisSummary: {
+    analysisTabProps: { summary: { averagePower: 130 }, analysisSummary: {
       correctedAverages: { averagePower: 154, averageHeartRate: 137, averageCadence: 84 },
-    } } },
+    } },
+    serverMetrics: { status: "ready", metrics: { avgPower: 130, avgHr: 149, avgCadence: 95 } },
     overview: { ...state.model.overview, loading: false, response: {
       status: "available", activityId: "a", version: "activity-overview-v1", inputDigest: "fixture",
       presentation: {
@@ -323,4 +323,22 @@ it("keeps measured average power and corrected sensor readings when the overview
   expect(summary.getByText("84")).toBeVisible();
   expect(summary.queryByText("149")).not.toBeInTheDocument();
   expect(summary.queryByText("95")).not.toBeInTheDocument();
+});
+
+it("leaves missing stored average power empty even when the activity summary has a value", () => {
+  state.model = {
+    ...state.model, isActivityOwner: true, sport: "ride", streamsError: null,
+    analysisTabProps: { summary: { averagePower: 222 } },
+    serverMetrics: { status: "ready", metrics: { avgPower: null, np: 180 } },
+    overview: { ...state.model.overview, loading: false, response: {
+      status: "available", activityId: "a", version: "activity-overview-v1", inputDigest: "fixture",
+      presentation: {
+        session: { discipline: "bike", loadSource: "tss", load: 45, normalizedPowerW: 180 },
+        availability: { power: "available" },
+      },
+    } },
+  } as ActivityAnalysisModel;
+  render(<MemoryRouter><ActivityAnalysisSurface activityId="a" retryKey={0} onReady={vi.fn()} onError={vi.fn()} /></MemoryRouter>);
+  expect(screen.getByTestId("K22-7")).toBeVisible();
+  expect(screen.queryByText("222 W")).not.toBeInTheDocument();
 });

@@ -93,6 +93,19 @@ function ActivityAnalysisContent({
   const { user } = useAuth();
   const { t: tCommon } = useTranslation("common");
   const { t } = useTranslation("activity");
+  const correctedAverages = model.sport === "ride" ? model.analysisTabProps?.analysisSummary?.correctedAverages : undefined;
+  const serverMetrics = useMemo(() => {
+    const state = model.serverMetrics;
+    if (!state?.metrics || !correctedAverages) return state;
+    return { ...state, metrics: {
+      ...state.metrics,
+      avgPower: correctedAverages.averagePower,
+      avgHr: correctedAverages.averageHeartRate,
+      maxHr: correctedAverages.maxHeartRate,
+      avgCadence: correctedAverages.averageCadence,
+      maxCadence: correctedAverages.maxCadence,
+    } };
+  }, [model.serverMetrics, correctedAverages]);
   const formatFullDate = useFormatFullDate();
   const { units } = useLocale();
   const { distVal, distUnit, speedVal, speedUnit } = useActivityUnitFormatters(units);
@@ -286,13 +299,14 @@ function ActivityAnalysisContent({
   const presentation = ride && !showingSaved && model.overview.enabled && !model.overview.loading
     && model.overview.response?.status === "available" ? model.overview.response.presentation : undefined;
   const analysisReady = model.analysisTabProps && (model.sport === "run" || hasStoredAnalysis || (!model.loadingStreams && !model.showStreamSpinner));
-  const metrics = model.serverMetrics?.metrics;
-  const correctedAverages = metrics?.analysisSummary?.correctedAverages;
+  const metrics = serverMetrics?.metrics;
+  const currentInputs = metrics?.inputPending !== true && metrics?.inputCoverage !== "pending";
+  const storedMetrics = currentInputs ? metrics : null;
   const sensorStats = {
-    averagePower: model.analysisTabProps?.suppressServerPowerMetrics ? null : correctedAverages ? correctedAverages.averagePower : metrics?.avgPower ?? model.analysisTabProps?.summary?.averagePower ?? null,
-    averageCadence: model.analysisTabProps?.suppressServerCadenceMetrics ? null : correctedAverages ? correctedAverages.averageCadence : metrics?.avgCadence ?? null,
-    averageHeartRate: model.analysisTabProps?.suppressServerHeartRateMetrics ? null : correctedAverages ? correctedAverages.averageHeartRate : metrics?.avgHr ?? null,
-    maxHeartRate: model.analysisTabProps?.suppressServerHeartRateMetrics ? null : correctedAverages ? correctedAverages.maxHeartRate : metrics?.maxHr ?? null,
+    averagePower: model.analysisTabProps?.suppressServerPowerMetrics ? null : storedMetrics?.avgPower ?? null,
+    averageCadence: model.analysisTabProps?.suppressServerCadenceMetrics ? null : storedMetrics?.avgCadence ?? null,
+    averageHeartRate: model.analysisTabProps?.suppressServerHeartRateMetrics ? null : storedMetrics?.avgHr ?? null,
+    maxHeartRate: model.analysisTabProps?.suppressServerHeartRateMetrics ? null : storedMetrics?.maxHr ?? null,
   };
   const storedSpeed = metrics?.avgSpeedKph;
   const benchmark = !showingSaved && (!ride || model.isActivityOwner) && <ActivityPersonalBenchmark activityId={activityId} ownerUid={model.isActivityOwner ? user?.uid : null}
@@ -309,7 +323,7 @@ function ActivityAnalysisContent({
           if (peak && !model.streams && !model.loadingStreams) model.requestStreams();
           if (peak && ride) requestAnimationFrame(() => content.current?.querySelector('[data-testid="K22-8"]')?.scrollIntoView?.({ block: "start" }));
         }} />;
-  const charts = !showingSaved && (model.sport === "run" || model.sport === "ride") && <ActivityDetailedCharts key={activityId} model={model} elevationSuspect={presentation?.routeLoad?.elevationSuspect} highlightedPeak={selectedPeak} onClearHighlightedPeak={() => setPeakSelection({ activityId, peak: null })} />;
+  const charts = !showingSaved && (model.sport === "run" || model.sport === "ride") && <ActivityDetailedCharts key={activityId} model={serverMetrics === model.serverMetrics ? model : { ...model, serverMetrics }} elevationSuspect={presentation?.routeLoad?.elevationSuspect} highlightedPeak={selectedPeak} onClearHighlightedPeak={() => setPeakSelection({ activityId, peak: null })} />;
   const ai = model.activity?.id === activityId && (model.sport === "ride" || model.sport === "run") && <div data-testid="K22-5"><AiRideAnalysisCard
         activityId={activityId} enabled sport={model.sport} isActivityOwner={model.isActivityOwner}
         summaryPreview={model.activity?.aiSummaryPreview} summaryPreviewEn={model.activity?.aiSummaryPreview_en} /></div>;
@@ -342,7 +356,7 @@ function ActivityAnalysisContent({
       {ride && ai}
       {ride ? charts && <div data-testid="K22-8">{charts}</div> : charts}
       {ride && (analysisReady || presentation) ? <ActivityAnalysisBody
-        overview={model.overview} analysisProps={model.analysisTabProps} isOwner={model.isActivityOwner}
+        overview={model.overview} analysisProps={model.analysisTabProps ? { ...model.analysisTabProps, serverMetrics } : null} isOwner={model.isActivityOwner}
         summaryOutside={!!presentation} showAveragePower preview={model.activePowerOverride != null} ftpW={metrics?.contextSnapshot?.ftp ?? null}
         totalCalories={metrics?.caloriesKcal ?? null} storedLoad={invalidatedPower ? null : metrics?.tss ?? null}
         sharedStats={sensorStats} timeline={null} provenance={null} benchmark={benchmark} peakInspector={peakInspector} sensorFallback={null} />
