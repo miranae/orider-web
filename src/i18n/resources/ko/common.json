@@ -382,6 +382,12 @@
     }
   },
   "notif": {
+    "inbox": "알림함",
+    "history": "알림 히스토리",
+    "noUnread": "읽지 않은 알림이 없습니다",
+    "noHistory": "읽은 알림이 없습니다",
+    "markingAll": "읽음 처리 중",
+    "markAllFailed": "모두 읽음 처리를 완료하지 못했습니다. 다시 시도해 주세요.",
     "fromUser": "{{fromNickname}}님의 알림"
   },
   "sportFilter": {

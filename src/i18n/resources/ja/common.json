@@ -377,6 +377,12 @@
     }
   },
   "notif": {
+    "inbox": "受信箱",
+    "history": "通知履歴",
+    "noUnread": "未読の通知はありません",
+    "noHistory": "既読の通知はありません",
+    "markingAll": "既読にしています",
+    "markAllFailed": "すべての通知を既読にできませんでした。もう一度お試しください。",
     "fromUser": "{{fromNickname}}さんからの通知"
   },
   "sportFilter": {

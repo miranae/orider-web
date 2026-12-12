@@ -47,6 +47,9 @@ export function useNotificationInbox() {
   const pageDepth = useRef(1);
   const pendingRefresh = useRef<{ client: typeof client; generation: number; promise: Promise<void> } | null>(null);
   const deletion = useRef<DeletionQueue | null>(null);
+  const markingAll = useRef<InboxClient | null>(null);
+  const [bulkOwner, setBulkOwner] = useState<InboxClient | null>(null);
+  const [bulkError, setBulkError] = useState<InboxClient | null>(null);
   const [deleteError, setDeleteError] = useState<InboxClient | null>(null);
   // 삭제 대기·확정 행은 어떤 조회 결과에서도 보이지 않게 한다.
   const withoutDeleted = useCallback((owner: InboxClient, items: Notification[]) => {
@@ -335,6 +338,27 @@ export function useNotificationInbox() {
       }
     }
   };
+  const markAllRead = async () => {
+    if (!uid || services.auth.currentUser?.uid !== uid || markingAll.current === client) return;
+    markingAll.current = client;
+    setBulkOwner(client);
+    setBulkError(null);
+    try {
+      await client.markAllRead();
+    } catch (error) {
+      logClientError("useNotificationInbox.markAllRead", error, undefined, services, user);
+      if (activeClient.current === client) setBulkError(client);
+    } finally {
+      if (activeClient.current === client && document.visibilityState === "visible") {
+        generation.current += 1;
+        await reload();
+      }
+      if (markingAll.current === client) {
+        markingAll.current = null;
+        setBulkOwner(null);
+      }
+    }
+  };
   /** 개별 삭제: 즉시 목록에서 빼고, 300ms 동안 모은 뒤 20개 단위로 보낸다. 확인·되돌리기 없음. */
   const remove = (id: string) => {
     const queue = deletion.current;
@@ -351,7 +375,8 @@ export function useNotificationInbox() {
     else if (!queue.timer) queue.timer = setTimeout(queue.flush, NOTIFICATION_DELETE_DELAY_MS);
   };
   return {
-    items: current?.items ?? [], loading, failed, refresh, more, hasMore: !!current?.cursor, markRead,
+    items: current?.items ?? [], loading, failed, refresh, more, hasMore: !!current?.cursor, markRead, markAllRead,
+    markingAll: bulkOwner === client, bulkFailed: bulkError === client,
     remove, deleteFailed: deleteError !== null && deleteError === client,
   };
 }
