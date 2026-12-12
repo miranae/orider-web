@@ -235,6 +235,8 @@
     "thresholdMissingChip": "No threshold set",
     "thresholdMissing": "Set your FTP or max heart rate to fill in zones, intensity and same-type comparisons.",
     "thresholdMissingOther": "This rider has no threshold set, so same-type comparisons are withheld.",
+    "ftpComparisonMissing": "Set your FTP to compare this activity with similar rides.",
+    "ftpComparisonMissingOther": "This rider hasn’t set an FTP for comparing similar rides.",
     "thresholdMissingCta": "Set thresholds",
     "peaks": "Peak power by duration",
     "route": "Route",
@@ -328,7 +330,7 @@
     "recoveryGuidance": "Check sleep, fatigue and soreness. High combined load does not establish muscle or joint readiness for this sport.",
     "overviewTitle": "ORider activity overview",
     "overviewSource": "See your session's character and how it compares with your own history.",
-    "hrContextMissing": "Activity-time heart-rate reference is unavailable.",
+    "hrContextMissing": "No maximum heart rate was saved for this activity’s analysis.",
     "peakMoment": "Best moment",
     "peakMomentAt": "{{from}}–{{to}} km",
     "segmentPr": "PR",
@@ -1915,7 +1917,7 @@
     "chartLocation": "Show window on chart",
     "twentyTitle": "Best 20-minute power",
     "twentySelect": "Analyze this time interval",
-    "twentyMissing": "This earlier calculation has no saved time interval for the best effort."
+    "twentyMissing": "The location of the best 20-minute effort wasn’t saved."
   },
   "benchmark": {
     "title": "Compare with my recent 90-day best power",

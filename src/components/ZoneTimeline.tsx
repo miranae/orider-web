@@ -42,7 +42,7 @@ function formatBucketComposition(
 }
 
 /** Compact, keyboard/screen-reader-described zone sequence for activity analysis. */
-export default function ZoneTimeline({ series, bucketCount = 32, movingDurationSec }: { series: ZoneTimelineSeries[]; bucketCount?: number; movingDurationSec?: number }) {
+export default function ZoneTimeline({ series, bucketCount = 32, movingDurationSec, showBucketReadout = true }: { series: ZoneTimelineSeries[]; bucketCount?: number; movingDurationSec?: number; showBucketReadout?: boolean }) {
   const { t } = useTranslation("activity");
   const formatDuration = (seconds: number): string => {
     const rounded = Math.round(seconds);
@@ -64,7 +64,7 @@ export default function ZoneTimeline({ series, bucketCount = 32, movingDurationS
   return <Section className="mt-5" headingLevel={4}
     title={t("analysis.zones.timelineTitle")} description={t("analysis.zones.timelineDesc")}
     actions={t("analysis.zones.timelineDuration", { duration: formatDuration(durationSec) })}>
-    <SegmentTimeline aria-label={t("analysis.zones.timelineAria", { duration: formatDuration(durationSec) })}
+    <SegmentTimeline presentation={showBucketReadout ? "timeline" : "overview"} aria-label={t("analysis.zones.timelineAria", { duration: formatDuration(durationSec) })}
       accessibleHint={t("analysis.zones.timelineAccessible")}
       rows={rows.map(row => ({ id: row.id, label: row.label, surface: row.id === "power" ? "sheen" : "plain",
         buckets: row.buckets.map((bucket, index) => ({ id: String(index), weight: bucket.durationSec || 1,

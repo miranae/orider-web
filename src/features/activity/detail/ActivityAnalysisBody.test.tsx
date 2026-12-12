@@ -73,6 +73,20 @@ describe("activity analysis domain composition", () => {
     expect(records.getByText("230 W")).toBeInTheDocument();
   });
 
+  it("shows identical all-time and prior comparisons once, with weights when saved", () => {
+    const row = rich.powerFingerprint![0]!;
+    fixture.raw.context = { ftp: 220, weightKg: 80, caloriesKcal: null, substrate: null,
+      zoneKj: undefined, workKj: null, maxHr: null, hrZones: null, powerZones: null, powerCurve: [] };
+    renderWithProviders(<ActivityAnalysisBody {...props({
+      ...rich, powerFingerprint: [{ ...row, previousBestPct: row.allTimeBestPct }],
+    })} totalCalories={319} />);
+    const records = within(topic("파워 기록과 최고 노력"));
+    expect(records.getAllByText("92.3%")).toHaveLength(1);
+    expect(records.getByRole("columnheader", { name: "W/kg" })).toBeInTheDocument();
+    expect(records.getByText("3.00")).toBeInTheDocument();
+    expect(within(topic("회복·에너지")).getAllByText("319 kcal")).toHaveLength(1);
+  });
+
   it("removes source-matched sport-detail copies and preserves unknown or differing values", () => {
     renderWithProviders(<ActivityAnalysisBody {...props(rich)} />);
     expect(screen.queryByText("170W")).not.toBeInTheDocument();
@@ -212,5 +226,9 @@ it.each([
   expect(screen.getByTestId("analysis-threshold-cta")).toHaveAttribute("href", expect.stringContaining(href));
   view.rerender(<ActivityAnalysisBody {...props(presentation)} isOwner={false} />);
   expect(screen.queryByTestId("analysis-threshold-cta")).not.toBeInTheDocument();
-  expect(screen.getByText(/이 라이더의 임계값이 없어/)).toBeInTheDocument();
+  if (discipline === "bike") {
+    expect(screen.getByText(/이 라이더가 직접 설정한/)).toHaveTextContent("이 라이더가 직접 설정한 FTP가 없어");
+  } else {
+    expect(screen.getByText(/이 라이더의 임계값이 없어/)).toBeInTheDocument();
+  }
 });

@@ -115,15 +115,15 @@ it("presents exact elapsed selection statistics instead of enclosing downsample 
   expect(presentation.lanes.power?.average).toBe("200");
 });
 
-it("labels calculated elevation separately from Strava sensor summary headings", () => {
+it("uses the same analysis labels for whole-activity chart statistics", () => {
   const points = [point];
   const available = getPerformanceOverlays(points, "ride", "metric", null, "cadence");
   const selected = new Set(available.map(cfg => cfg.key));
-  render(<ActivityPerformanceCharts analysisStyle sourceLabel="Strava" elevData={[{ distance: 100, elevation: 0 }]}
+  render(<ActivityPerformanceCharts analysisStyle canonicalSummary elevData={[{ distance: 100, elevation: 0 }]}
     availableOverlays={available} activeOverlays={selected} focusedOverlayKey={null} toggleOverlay={vi.fn()}
     chartOverlays={buildChartOverlays(available, selected, points, key => key)} hoverPoint={point}
     summaryStats={{ minElev: 0, maxElev: 100, overlays: { speed: { avg: 25.6, max: 60.4 } } }} sport="ride" recordedRunCadenceUnit={null} metrics={null} />);
   const presentation = captured.props.analysisPresentation as AnalysisChartPresentation;
-  expect(presentation.maximumLabel).toMatch(/Strava/);
-  expect(presentation.elevation.maximumLabel).toMatch(/Orider/);
+  expect(presentation.maximumLabel).toBe("분석 최고");
+  expect(presentation.elevation.maximumLabel).toBeUndefined();
 });

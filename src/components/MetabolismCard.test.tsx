@@ -7,6 +7,14 @@ const substrate = { totalKcal: 319, fatPct: 0.236, fatKcal: 75, carbKcal: 244 };
 const fatMax = { fatMaxWatts: 132, fatMaxPctFtp: 0.6, sustainableMin: 240, tssAtFatMax: 144 };
 
 describe("MetabolismCard in composed analysis", () => {
+  it("keeps the FATMAX intensity without projecting its duration or training load", () => {
+    renderWithProviders(<MetabolismCard substrate={substrate} fatMax={fatMax} compact />);
+    expect(screen.getByText("132")).toBeInTheDocument();
+    expect(screen.queryByText("144")).not.toBeInTheDocument();
+    expect(screen.queryByText(/총 추정 소비/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/장시간/)).not.toBeInTheDocument();
+  });
+
   it("keeps FATMAX facts when the composer owns the fuel split", () => {
     const { container } = renderWithProviders(<MetabolismCard substrate={substrate} fatMax={fatMax} showFuelSplit={false} />);
     expect(container.querySelector(".fuel-split-bar")).toBeNull();

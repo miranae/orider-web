@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { withStravaChartSummary, withCanonicalChartSummary, getPerformanceOverlays } from "./activityPerformancePresentation";
+import { withStoredAnalysisChartSummary, withCanonicalChartSummary, getPerformanceOverlays } from "./activityPerformancePresentation";
 import { buildChartOverlays } from "./activityDetailDerived";
 import type { SampledPoint } from "./activityDetailUtils";
 const point = (speed: number, heartRate: number | null = null, power: number | null = null): SampledPoint => ({
@@ -37,24 +37,25 @@ it("keeps canonical averages when public metrics omit private maxima", () => {
   expect(withCanonicalChartSummary(observed, null)).toBe(observed);
 });
 
-it("keeps Strava whole-activity chart headings on the same provider values as the overview", () => {
+it("uses saved analysis power and speed for the whole-activity chart", () => {
   const observed = { minElev: 0, maxElev: 100, overlays: { speed: { avg: 25.2, max: 54.2 }, power: { avg: 120, max: 780 } } };
-  const activity = { source: "strava", stravaSummaryV1: { version: 1, average_speed: 25.6 / 3.6, max_speed: 60.4 / 3.6, average_watts: 120.9 } } as unknown as import("@shared/types").Activity;
-  const result = withStravaChartSummary(observed, activity);
-  expect(result?.overlays.speed.avg).toBeCloseTo(25.6); expect(result?.overlays.speed.max).toBeCloseTo(60.4);
-  expect(result?.overlays.power.avg).toBe(120.9); expect(observed.overlays.speed.max).toBe(54.2);
+  const result = withStoredAnalysisChartSummary(observed, { avgSpeedKph: 25.6, maxSpeedKph: 60.4, avgPower: 121 });
+  expect(result?.overlays.speed).toEqual({ avg: 25.6, max: 60.4 });
+  expect(result?.overlays.power).toEqual({ avg: 121, max: NaN });
+  expect(observed.overlays.speed.max).toBe(54.2);
 });
 
-it("does not fill missing Strava maxima, HR or cadence from stream calculations", () => {
+it("does not replace missing analysis values with observed statistics, including while analysis is pending", () => {
   const observed = { minElev: 0, maxElev: 100, overlays: {
     speed: { avg: 25.2, max: 54.2 }, power: { avg: 120, max: 780 },
     hr: { avg: 141, max: 182 }, cadence: { avg: 71, max: 107 },
   } };
-  const activity = { source: "strava", stravaSummaryV1: { version: 1, average_watts: 121, average_heartrate: 140 } } as unknown as import("@shared/types").Activity;
-  const result = withStravaChartSummary(observed, activity)!;
+  const metrics = { avgPower: 121, avgHr: 140 };
+  const result = withStoredAnalysisChartSummary(observed, metrics)!;
   expect(result.overlays.power).toEqual({ avg: 121, max: NaN });
   expect(result.overlays.hr).toEqual({ avg: 140, max: NaN });
   expect(result.overlays.cadence).toEqual({ avg: NaN, max: NaN });
   expect(result.overlays.speed).toEqual({ avg: NaN, max: NaN });
-  expect(withStravaChartSummary(observed, activity, true)?.overlays.power).toEqual(observed.overlays.power);
+  expect(withStoredAnalysisChartSummary(observed, null)?.overlays.power).toEqual({ avg: NaN, max: NaN });
+  expect(withStoredAnalysisChartSummary(observed, metrics, true)?.overlays.power).toEqual(observed.overlays.power);
 });

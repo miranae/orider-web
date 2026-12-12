@@ -567,3 +567,5 @@ semantic accent 16% 음영과 2px 양끝선을 그리며 취소·선택 완료 �
 Interactive `Card` consumers can pass `aria-pressed` for single-choice lists. The shared selected state uses an accent border and soft surface; keep the selected value and callbacks in the feature. The Coach condition catalogue demonstrates this with activity contribution selection.
 
 `Input`의 `leadingIcon`은 장식용 왼쪽 아이콘과 입력 여백을 함께 제공합니다. `textAlign="end"`로 안내 문구와 입력 글자를 오른쪽에 정렬할 수 있으며, `endAction`과 함께 사용할 수 있습니다.
+
+차트에서 선택한 구간의 상세를 따로 표시한다면 `SegmentTimeline presentation="overview"`로 전체 타임라인만 표시합니다. 존 이름과 보조기기용 구간 설명은 유지합니다.

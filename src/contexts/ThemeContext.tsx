@@ -3,8 +3,8 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -79,12 +79,8 @@ export function ThemeProvider({ children, forceDark = false, hostControlled = fa
     return () => mq.removeEventListener("change", handler);
   }, []);
 
-  // 적용
-  const lastResolvedRef = useRef<ResolvedTheme | null>(null);
-  useEffect(() => {
-    if (lastResolvedRef.current !== resolvedTheme) {
-      lastResolvedRef.current = resolvedTheme;
-    }
+  // Keep the root attribute and native form colors in the same paint as the design tokens.
+  useLayoutEffect(() => {
     applyResolvedToHtml(resolvedTheme);
   }, [theme, resolvedTheme]);
 

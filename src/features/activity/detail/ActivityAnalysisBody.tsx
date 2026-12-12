@@ -73,6 +73,9 @@ export default function ActivityAnalysisBody(props: Props) {
     const energy = power ? p?.energy : undefined;
     const canonicalFuel = energy?.fatPct != null && energy.carbPct != null;
     const currentFtp = context?.ftp ?? ftpW;
+    const thresholdNotice = power
+      ? (isOwner ? "ftpComparisonMissing" : "ftpComparisonMissingOther")
+      : (isOwner ? "thresholdMissing" : "thresholdMissingOther");
     const records = p?.availability?.records === "evaluated";
     const curveRows = [...(power ? p?.powerFingerprint ?? [] : [])];
     // Add existing measured durations to the same curve, retaining canonical comparison fields.
@@ -83,6 +86,7 @@ export default function ActivityAnalysisBody(props: Props) {
       }
     }
     curveRows.sort((a, b) => (powerDurationSeconds(a.duration) ?? 0) - (powerDurationSeconds(b.duration) ?? 0));
+    const showsPreviousBest = records && curveRows.some(row => row.previousBestPct != null && num(row.previousBestPct) !== num(row.allTimeBestPct));
     type PowerRow = NonNullable<ActivityOverviewPresentation["powerFingerprint"]>[number];
     const powerColumns: { label: string; value: (row: PowerRow) => string; primary?: boolean }[] = [
       { label: label("duration"), value: row => row.duration, primary: true },
@@ -91,7 +95,7 @@ export default function ActivityAnalysisBody(props: Props) {
       ...(currentFtp ? [{ label: "% FTP", value: (row: PowerRow) => num(row.watts / currentFtp * 100, "%") }] : []),
       { label: label("allTimeBest"), value: row => records ? num(row.allTimeBestWatts, " W") : "—" },
       { label: label("bestPct"), value: row => records ? num(row.allTimeBestPct, "%") : "—" },
-      { label: label("previousBestPct"), value: row => records ? num(row.previousBestPct, "%") : "—" },
+      ...(showsPreviousBest ? [{ label: label("previousBestPct"), value: (row: PowerRow) => num(row.previousBestPct, "%") }] : []),
       { label: label("median"), value: row => num(row.medianWatts, " W") },
       { label: label("change"), value: row => signed(row.deltaPct, "%") },
       { label: label("rank"), value: row => num(row.competitionRank) },
@@ -130,7 +134,7 @@ export default function ActivityAnalysisBody(props: Props) {
       </div>}
       <Topic id="training" title={t("detail.analysisTopics.training")} visible={!!p && (p.session.load != null || p.session.normalizedPowerW != null || p.session.intensityFactor != null || !!fitness || !!p.coachSentence || !!p.personal?.length || p.thresholdBasis === "none") || readable(raw.load) || props.storedLoad != null}>
         {p && !props.summaryOutside && <Stack gap="var(--space-3)">
-          <Stack direction="row" wrap>{p.session.character && <Chip variant="accent">{label(`characters.${p.session.character}`)}</Chip>}{p.aboveUsualVolume && <Chip>{copy("aboveUsualVolume")}</Chip>}</Stack>
+          <Stack direction="row" wrap>{p.session.character && <Chip variant="accent">{label(`characters.${p.session.character}`)}</Chip>}{!!p.aboveUsualVolume && <Chip>{copy("aboveUsualVolume")}</Chip>}</Stack>
           {p.coachSentence && <Text as="p" variant="bodyLarge" tone="primary"><GlossaryText>{p.coachSentence}</GlossaryText></Text>}
           {p.session.classificationReason && note(p.session.classificationReason)}
           {!!p.observedEffects?.length && note(p.observedEffects.join(" · "))}
@@ -150,7 +154,7 @@ export default function ActivityAnalysisBody(props: Props) {
         {fitness && (post ? <FitnessShift prior={fitness} post={post} rowLabel={key => <GlossaryText>{fitnessName(key)}</GlossaryText>} metricName={fitnessName}
           priorCaption={`${copy("beforeLegend")} · ${form(fitness)} · ${fitness.asOf}`} postCaption={`${label("after")} · ${form(post)} · ${post.asOf}`} />
           : <>{facts((["ctl", "atl", "tsb"] as const).map(key => [fitnessName(key), num(fitness[key])]))}{note(`${form(fitness)} · ${fitness.asOf}`)}</>)}
-        {p?.thresholdBasis === "none" && <div className="activity-analysis-comparison">{note(copy(isOwner ? "thresholdMissing" : "thresholdMissingOther"))}{isOwner && <LocalizedLink data-testid="analysis-threshold-cta" to={activityThresholdHref(p.session.discipline)}>{copy("thresholdMissingCta")}</LocalizedLink>}</div>}
+        {p?.thresholdBasis === "none" && <div className="activity-analysis-comparison">{note(copy(thresholdNotice))}{isOwner && <LocalizedLink data-testid="analysis-threshold-cta" to={activityThresholdHref(p.session.discipline)}>{copy("thresholdMissingCta")}</LocalizedLink>}</div>}
         {p && !p.personal?.length && p.availability?.personal && p.availability.personal !== "available" && note(label(`personalStates.${p.availability.personal}`))}
         {personal(["sessionLoad", ...(p?.personal ?? []).filter(row => !["sessionLoad", "highIntensityExposure", "cadenceVariability", "paceVariability", "muscularLoad"].includes(row.axis)).map(row => row.axis)])}
         {currentFtp != null && note(`${t("detail.analysisTopics.ftpBasis")} ${num(currentFtp, " W")}`)}
@@ -200,7 +204,8 @@ export default function ActivityAnalysisBody(props: Props) {
             <thead><tr>{availablePowerColumns.map(column => <th scope="col" key={column.label}>{column.label}</th>)}</tr></thead>
             <tbody>{curveRows.map(row => <tr key={row.duration}>{availablePowerColumns.map((column, index) => index === 0 ? <th scope="row" key={column.label}>{column.value(row)}</th> : <td key={column.label}>{column.value(row)}</td>)}</tr>)}</tbody>
           </table></div>
-          {note(`${label("bestScope")} · ${label("previousBestScope")}`)}
+          {records && curveRows.some(row => row.allTimeBestPct != null) && note(label("bestScope"))}
+          {showsPreviousBest && note(label("previousBestScope"))}
           {p?.comparisonMetadata && note(t("overviewEvidence.scope", { days: p.comparisonMetadata.windowDays, count: p.comparisonMetadata.priorSampleCount, character: label(`characters.${p.comparisonMetadata.character}`) }))}
 </> : null} />}
         {readable(raw.power) && <Disclosure title={t("analysisReading.powerMetrics")}>{raw.power}</Disclosure>}
@@ -223,7 +228,7 @@ export default function ActivityAnalysisBody(props: Props) {
         {raw.recovery}
         {(modelCalories != null || activityCalories != null) && facts([
           ...(activityCalories != null ? [[t("detail.analysisTopics.activityCalories"), num(activityCalories, " kcal")]] as [string, ReactNode][] : []),
-          ...(modelCalories != null ? [[t("detail.analysisTopics.modelCalories"), num(modelCalories, " kcal")]] as [string, ReactNode][] : []),
+          ...(modelCalories != null && num(modelCalories) !== num(activityCalories) ? [[t("detail.analysisTopics.modelCalories"), num(modelCalories, " kcal")]] as [string, ReactNode][] : []),
         ])}
         {canonicalFuel && <FuelSplitBar size="compact" fat={{ label: label("fat"), pct: energy!.fatPct!, kcal: energy!.fatKcal }} carb={{ label: label("carb"), pct: energy!.carbPct!, kcal: energy!.carbKcal }} />}
         {energy && !canonicalFuel && facts([
