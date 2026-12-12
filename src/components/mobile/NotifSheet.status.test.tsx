@@ -7,7 +7,7 @@ import { NotificationInboxMore, NotificationInboxStatus } from "../notifications
 const item = { id: "n1", type: "friend_accept", fromUserId: "f1", fromNickname: "조용우", message: "조용우님과 친구가 되었습니다.", read: false, createdAt: Date.now() } as unknown as Notification;
 
 function sheet(state: { items: Notification[]; loading: boolean; failed?: boolean; hasMore?: boolean }) {
-  return renderWithProviders(<NotifSheet open onClose={() => undefined} onMarkAllRead={() => undefined} onNotificationClick={() => undefined}
+  return renderWithProviders(<NotifSheet open onClose={() => undefined} onNotificationClick={() => undefined}
     notifications={state.items}
     notificationStatus={<NotificationInboxStatus empty={!state.items.length} loading={state.loading} failed={state.failed ?? false} hasMore={state.hasMore} onRetry={() => undefined} />}
     notificationFooter={<NotificationInboxMore hasMore={state.hasMore ?? false} loading={state.loading} onMore={() => undefined} />} />);
@@ -28,12 +28,12 @@ it("처음 불러오는 중에만 확인 중 문구를, 비어 있으면 알림 
   view.unmount();
   sheet({ items: [], loading: false });
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
-  expect(screen.getByText("알림이 없습니다")).toBeInTheDocument();
+  expect(screen.getByText("읽지 않은 알림이 없습니다")).toBeInTheDocument();
 });
 
 it("행마다 알림 삭제 버튼이 있고, 누르면 행 이동 없이 그 알림만 삭제를 요청한다", async () => {
   const onDelete = vi.fn(); const onClick = vi.fn();
-  renderWithProviders(<NotifSheet open onClose={() => undefined} onMarkAllRead={() => undefined} onNotificationClick={onClick}
+  renderWithProviders(<NotifSheet open onClose={() => undefined} onNotificationClick={onClick}
     onNotificationDelete={onDelete} notifications={[item]} />);
   const button = screen.getByTestId("notification_delete");
   expect(button).toHaveAccessibleName("알림 삭제");
@@ -50,6 +50,6 @@ it("삭제 실패 문구는 조회 실패와 따로 보이고, 빈 페이지라�
   expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
   cleanup();
   sheet({ items: [], loading: false, hasMore: true });
-  expect(screen.queryByText("알림이 없습니다")).not.toBeInTheDocument();
+  expect(screen.queryByText("읽지 않은 알림이 없습니다")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "이전 알림 더 보기" })).toBeInTheDocument();
 });
