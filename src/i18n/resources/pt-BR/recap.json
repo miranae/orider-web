@@ -62,10 +62,13 @@
     "myPhoto": "Minha foto",
     "pickPhoto": "Escolher foto",
     "photoPrivacy": "Sua foto é desenhada só neste dispositivo e nunca é enviada.",
+    "photoPrivacyApp": "Ao compartilhar pelo app, só a imagem final do cartão é enviada por pouco tempo para um local privado que só você pode ler e depois apagada automaticamente. A foto original nunca é enviada.",
+    "appUpdateNeeded": "Atualize o app para a versão mais recente para compartilhar e salvar cartões pelo app.",
     "shareAction": "Compartilhar",
     "saveAction": "Salvar imagem",
     "longestStreak90d": "Maior sequência (últimos 90 dias)",
     "error": {
+      "hostShare": "Não foi possível abrir o compartilhamento do app. Tente novamente.",
       "render": "Não foi possível criar o card. Tente novamente.",
       "share": "Não foi possível compartilhar. Salve a imagem e publique você mesmo.",
       "save": "Não foi possível salvar a imagem. Tente novamente.",
