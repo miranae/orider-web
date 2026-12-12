@@ -146,10 +146,20 @@ describe("useActivityAnalysisModel", () => {
     expect(result.current.analysisTabProps?.serverMetrics.metrics?.cyclingMetrics?.cadenceStdDev).toBe(0);
   });
 
-  it.each([{inputPending:true},{inputCoverage:"pending"},{}])("does not promote pending or empty saved evidence %j", async extra => {
+  it("opens analysis for a saved maximum speed without raw streams", async () => {
+    const activity = { ...makeActivity("orider_saved_speed"), summary: { distance: 30, ridingTimeMillis: 4000 } } as Activity;
+    setDocData(`activities/${activity.id}`, activity as unknown as Record<string, unknown>);
+    setDocData(`activity_metrics/${activity.id}`, { version: ACTIVITY_METRICS_VERSION, discipline: "bike", maxSpeedKph: 56 });
+    const { result } = renderHook(() => useActivityAnalysisModel(activity.id));
+    await waitFor(() => expect(result.current.analysisTabProps?.serverMetrics.metrics?.maxSpeedKph).toBe(56));
+    expect(result.current.hasAnalysisStreams).toBe(false);
+  });
+
+  it.each([{ inputPending: true, maxSpeedKph: 56 }, { inputCoverage: "pending", maxSpeedKph: 56 }, { maxSpeedKph: 300 }, {}])("does not promote pending or empty saved evidence %j", async extra => {
     const activity = {...makeActivity("orider_unready_saved"), summary: {distance:30,ridingTimeMillis:4000}} as Activity;
     setDocData(`activities/${activity.id}`, activity as unknown as Record<string,unknown>);
-    setDocData(`activity_metrics/${activity.id}`, {version:ACTIVITY_METRICS_VERSION,...extra,...(Object.keys(extra).length?{cyclingMetrics:{cadenceStdDev:7.2}}:{})});
+    setDocData(`activity_metrics/${activity.id}`, { version: ACTIVITY_METRICS_VERSION, ...extra,
+      ...("inputPending" in extra || "inputCoverage" in extra ? { cyclingMetrics: { cadenceStdDev: 7.2 } } : {}) });
     const {result}=renderHook(()=>useActivityAnalysisModel(activity.id));
     await waitFor(()=>expect(result.current.serverMetrics.status).toBe("ready"));
     expect(result.current.analysisTabProps).toBeNull();

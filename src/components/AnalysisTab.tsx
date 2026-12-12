@@ -394,14 +394,19 @@ export default function AnalysisTab({
   const hrDrift = sm?.decoupling?.hrDriftPct ?? null;
   const ef = sm?.decoupling?.ef ?? null;
   const decoupling = sm?.decoupling?.decouplingPct ?? null;
+  const speedBasedDecoupling = sm?.decoupling?.basis === "speed_hr";
+  const hasSpeedHrDecoupling = speedBasedDecoupling && finiteSavedMetric(decoupling);
   const trimp = sm?.trimp ?? null;
   const recovery = overviewRecovery;
   const cadenceStats = { avg: sm?.avgCadence ?? null, max: sm?.maxCadence ?? null };
   // 상세 분석은 제공자 summary 사본이 아니라 ETL 정본을 표시한다.
+  const validateSpeed = renderSections || sport === "ride";
   const speed = {
-    avgKph: renderSections && isImplausibleAvgSpeed(sm?.avgSpeedKph) ? null : sm?.avgSpeedKph ?? null,
-    maxKph: renderSections && isImplausibleMaxSpeed(sm?.maxSpeedKph) ? null : sm?.maxSpeedKph ?? null,
+    avgKph: validateSpeed && isImplausibleAvgSpeed(sm?.avgSpeedKph) ? null : sm?.avgSpeedKph ?? null,
+    maxKph: validateSpeed && isImplausibleMaxSpeed(sm?.maxSpeedKph) ? null : sm?.maxSpeedKph ?? null,
   };
+  const hasStoredRideSpeed = sport === "ride" && finiteSavedMetric(speed.maxKph) && speed.maxKph > 0
+    && sm?.inputPending !== true && sm?.inputCoverage !== "pending";
   const distanceKm = sm ? resolveObservedDistanceKm(sm, summary?.distance) : null;
   const elevGain = sm?.elevationGainM ?? null;
   const showElevationGain = !integratedPresentation?.routeLoad?.elevationSuspect && !(integratedPresentation && summary?.elevationGain != null);
@@ -567,7 +572,7 @@ export default function AnalysisTab({
 
   const hasIndependentPedaling = [sm?.cyclingMetrics?.cadenceStdDev, sm?.cyclingMetrics?.coastingSec, sm?.cyclingMetrics?.longestCoastSec].some(value => typeof value === "number" && Number.isFinite(value));
   if (!renderSections && !hasPower && !hasHr && !hasIndependentPedaling && cyclingDynamicsCards.length === 0 && !hasRunAnalysis
-    && !laps?.length && caloriesKcal == null && climbRows.length === 0) {
+    && !hasStoredRideSpeed && !hasSpeedHrDecoupling && !laps?.length && caloriesKcal == null && climbRows.length === 0) {
     // 서버 분석 문서가 아직 없거나 로딩 중이면 "스트림 없음" 이 아니다 — 모름을 없음으로 그리지 않는다.
     // kill switch — 서버가 이 면을 껐다. 빈 화면으로 두면 "데이터가 없다" 로 읽힌다.
     if (serverMetrics.status === "disabled") {
@@ -625,7 +630,8 @@ export default function AnalysisTab({
       {/* Phase A.7: 서버 메트릭 배너 (있으면 표시) */}
       <ServerMetricsBanner
         state={visibleServerMetrics}
-        showStatusWithoutMetrics={hasIndependentPedaling || cyclingDynamicsCards.length > 0 || (!analysisSummary && !streams.time?.length && (hasHr || hasPower))}
+        showStatusWithoutMetrics={hasIndependentPedaling || cyclingDynamicsCards.length > 0
+          || (!analysisSummary && !streams.time?.length && (hasHr || hasPower || hasStoredRideSpeed || hasSpeedHrDecoupling))}
         suppressPowerMetrics={suppressServerPowerMetrics || serverMetrics.metrics?.avgPower != null}
         suppressHeartRateMetrics={suppressServerHeartRateMetrics || serverMetrics.metrics?.avgHr != null}
       />
@@ -745,7 +751,7 @@ export default function AnalysisTab({
           </div>
         </div>
       ),
-    heartRate: (hasHr && (!renderSections || [hrStats.avg, hrStats.max, hrDrift, showPowerDerivedDetails ? ef : null, showPowerDerivedDetails ? decoupling : null].some(value => value != null)) && (
+    heartRate: ((hasHr || hasSpeedHrDecoupling) && (
         <div>
           <h3 className="text-[length:var(--fs-sm)] font-semibold mb-3" style={{ color: 'var(--ink-1)' }}>{t("analysis.section.hr")}</h3>
           <div className="activity-analysis-metric-grid grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -758,20 +764,22 @@ export default function AnalysisTab({
               tone={hrDrift == null ? "default" : Math.abs(hrDrift) < 3 ? "good" : Math.abs(hrDrift) < 6 ? "warn" : "bad"}
               termId="hrDrift" tooltip={t("analysis.glossary.hrDrift")}
             />
-            {showPowerDerivedDetails && (
-              <>
-                <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="aqua" label={t("analysis.metric.ef")} value={ef != null ? ef.toFixed(2) : null} description={t("analysis.metric.efDesc")} termId="ef" tooltip={t("analysis.glossary.ef")} />
-                <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections}
-                  label={t("analysis.metric.decoupling")}
-                  value={decoupling != null ? `${decoupling >= 0 ? "+" : ""}${decoupling.toFixed(1)}%` : null}
-                  description={t("analysis.metric.decouplingDesc")}
-                  tone={decoupTone}
-                  termId="decoupling" tooltip={t("analysis.glossary.decoupling")}
-                />
-              </>
+            {showPowerDerivedDetails && !speedBasedDecoupling && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="aqua" label={t("analysis.metric.ef")} value={ef != null ? ef.toFixed(2) : null} description={t("analysis.metric.efDesc")} termId="ef" tooltip={t("analysis.glossary.ef")} />}
+            {speedBasedDecoupling ? (
+              <MetricCard hideUnavailable label={t("analysis.metric.speedHrDecoupling")}
+                value={hasSpeedHrDecoupling ? `${decoupling >= 0 ? "+" : ""}${decoupling.toFixed(1)}%` : null}
+                description={t("analysis.run.paceHrDecouplingDesc")} />
+            ) : showPowerDerivedDetails && (
+              <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections}
+                label={t("analysis.metric.decoupling")}
+                value={decoupling != null ? `${decoupling >= 0 ? "+" : ""}${decoupling.toFixed(1)}%` : null}
+                description={t("analysis.metric.decouplingDesc")}
+                tone={decoupTone}
+                termId="decoupling" tooltip={t("analysis.glossary.decoupling")}
+              />
             )}
           </div>
-          {(!renderSections || showPowerDerivedDetails) && decoupling != null && (
+          {!speedBasedDecoupling && (!renderSections || showPowerDerivedDetails) && decoupling != null && (
             <div className="text-[length:var(--fs-xs)] mt-2" style={{ color: 'var(--ink-3)' }}>
               {decoupling < 5
                 ? t("analysis.decoupling.good")

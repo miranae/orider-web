@@ -1050,6 +1050,7 @@
       "efDesc": "Normalized power ÷ average heart rate",
       "decoupling": "Decoupling",
       "decouplingDesc": "Aerobic durability (Pw:Hr)",
+      "speedHrDecoupling": "Speed–heart rate decoupling",
       "distance": "Distance",
       "elevGain": "Elev Gain",
       "avgSpeed": "Avg Speed",
