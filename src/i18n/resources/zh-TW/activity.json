@@ -3021,6 +3021,12 @@
     "more": "載入更多"
   },
   "analysisReading": {
+    "estimatedPowerNoRecords": "估算功率不計入個人紀錄。",
+    "anaerobicReserve": "無氧儲備",
+    "aboveFtpEfforts": "超過 FTP 至少 30 秒",
+    "effortCount_one": "{{count}} 次",
+    "above120Ftp": "超過 120% FTP 的累計時間",
+    "effortCount_other": "{{count}} 次",
     "powerTitle": "各時長最佳功率",
     "powerDescription": "各時長可持續的最高平均值，而非整趟騎乘的平均。",
     "compareWith": "功率比較基準",

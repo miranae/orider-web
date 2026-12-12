@@ -3021,6 +3021,12 @@
     "more": "더 보기"
   },
   "analysisReading": {
+    "estimatedPowerNoRecords": "개인기록에 반영하지 않아요.",
+    "anaerobicReserve": "무산소 여력",
+    "aboveFtpEfforts": "FTP 초과 30초 이상",
+    "effortCount_one": "{{count}}회",
+    "above120Ftp": "120% FTP 초과 누적",
+    "effortCount_other": "{{count}}회",
     "powerTitle": "시간별 최고 파워",
     "powerDescription": "각 시간 동안 가장 높게 유지한 평균 출력입니다. 전체 라이딩의 평균 파워와는 다릅니다.",
     "compareWith": "파워 비교 기준",

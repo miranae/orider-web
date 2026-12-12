@@ -3021,6 +3021,12 @@
     "more": "Load more"
   },
   "analysisReading": {
+    "estimatedPowerNoRecords": "Estimated power does not count toward personal records.",
+    "anaerobicReserve": "Anaerobic reserve",
+    "aboveFtpEfforts": "Above FTP for at least 30 sec",
+    "effortCount_one": "{{count}} effort",
+    "above120Ftp": "Total time above 120% FTP",
+    "effortCount_other": "{{count}} efforts",
     "powerTitle": "Best power by duration",
     "powerDescription": "Your highest sustained average at each duration, not the average for the whole ride.",
     "compareWith": "Power comparison basis",
