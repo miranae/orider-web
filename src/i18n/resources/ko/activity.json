@@ -1050,6 +1050,7 @@
       "efDesc": "정규화 파워 ÷ 평균 심박",
       "decoupling": "디커플링",
       "decouplingDesc": "유산소 내구성 (Pw:Hr)",
+      "speedHrDecoupling": "속도·심박 디커플링",
       "distance": "이동거리",
       "elevGain": "고도 상승",
       "avgSpeed": "평균 속도",

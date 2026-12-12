@@ -27,6 +27,11 @@ export default function ActivityDetailedCharts({ model, highlightedPeak = null, 
     [model.effectiveStreams, model.sensorSelectionContext]);
   const sourceIndices = useMemo(() => sampled.map(point => point.sourceIndex ?? -1), [sampled]);
   const rangeSelection = useActivityRangeSelection(model, sampled);
+  const [previousPeak, setPreviousPeak] = useState(highlightedPeak);
+  if (previousPeak !== highlightedPeak) {
+    setPreviousPeak(highlightedPeak);
+    if (highlightedPeak) rangeSelection.clear();
+  }
   const cadenceUnit = model.serverMetrics?.metrics?.cadenceUnit
     ?? (model.activity?.source === "strava" ? "strides_per_minute" : model.activity?.source === "orider" ? "spm" : null);
   const available = useMemo(() => getPerformanceOverlays(sampled, model.sport, units, cadenceUnit, t("analysis.run.cadenceUnit")),

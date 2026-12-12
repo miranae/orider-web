@@ -171,6 +171,17 @@ describe("뷰어의 활동 분석 범위 (P1)", () => {
     expect(screen.queryByText("analysis.metric.avgSpeed")).not.toBeInTheDocument();
   });
 
+  it("explains saved speed–heart rate decoupling for a ride without power", () => {
+    state.language = "ko";
+    state.metrics = { status: "ready", metrics: { discipline: "bike", avgHr: 138,
+      decoupling: { basis: "speed_hr", decouplingPct: 8, hrDriftPct: 2 } } } as unknown as UseActivityMetricsState;
+    renderViewer(sections => <>{sections.heartRate}</>);
+    expect(screen.getByText(koActivity.analysis.metric.speedHrDecoupling)).toBeVisible();
+    expect(screen.getByText("+8.0%")).toBeVisible();
+    expect(screen.getByText(koActivity.analysis.run.paceHrDecouplingDesc)).toBeVisible();
+    expect(screen.queryByText(koActivity.analysis.metric.ef)).not.toBeInTheDocument();
+  });
+
   it("페달링 지표를 그리되 소유자 동작(클라임 세그먼트 만들기)은 숨긴다", () => {
     state.metrics = powerRide();
     renderViewer();

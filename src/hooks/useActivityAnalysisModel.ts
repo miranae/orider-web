@@ -1,6 +1,7 @@
 import { readSavedActivityAnalysisSummary, savedActivitySummary } from "../services/savedActivityMetrics";
 import { withImportedObservationTime } from "../features/activity/detail/importedActivityObservations";
 import { canonicalActivityChartMetrics } from "../features/activity/detail/activityPerformancePresentation";
+import { isImplausibleMaxSpeed } from "../utils/activitySanity";
 import { withActivityPresentation } from "@shared/analysis/activityPresentation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentProps, Dispatch, SetStateAction } from "react";
@@ -400,10 +401,13 @@ export function useActivityAnalysisModel(
     if (wattsOverride && !activePowerOverride) setWattsOverride(null);
   }, [activePowerOverride, wattsOverride]);
 
-  // Saved sensor evidence remains readable when the raw stream is unavailable.
+  // Saved measurements remain readable when the raw stream is unavailable.
   // Pending inputs and empty documents are not usable evidence, even with a current schema.
   const stored = serverMetrics.metrics;
-  const hasStoredSensorAnalysis = (serverMetrics.status === "ready" || serverMetrics.status === "stale")
+  const maxSpeed = stored?.maxSpeedKph;
+  const hasStoredRideSpeed = sport === "ride" && maxSpeed != null && Number.isFinite(maxSpeed)
+    && maxSpeed > 0 && !isImplausibleMaxSpeed(maxSpeed);
+  const hasStoredAnalysis = (serverMetrics.status === "ready" || serverMetrics.status === "stale")
     && stored?.inputPending !== true && stored?.inputCoverage !== "pending"
     && ([stored?.avgCadence, stored?.maxCadence, stored?.avgHr, stored?.maxHr,
       stored?.avgPower, stored?.np, stored?.cyclingMetrics?.cadenceStdDev,
@@ -412,10 +416,10 @@ export function useActivityAnalysisModel(
       stored?.decoupling?.ef, stored?.decoupling?.decouplingPct,
       ...Object.values(stored?.quadrant ?? {}),
     ].some(value => typeof value === "number" && Number.isFinite(value))
-      || !!stored && buildCyclingDynamicsCards(stored).length > 0);
+      || hasStoredRideSpeed || !!stored && buildCyclingDynamicsCards(stored).length > 0);
 
   const analysisTabProps = useMemo<AnalysisTabProps | null>(() => {
-    if (!activity || (!analysisProjection && !serverAnalysisSummary && !hasStoredSensorAnalysis && sport !== "run") || !displayedSummary) return null;
+    if (!activity || (!analysisProjection && !serverAnalysisSummary && !hasStoredAnalysis && sport !== "run") || !displayedSummary) return null;
     return {
       activityId: activityId ?? null,
       isOwner: isActivityOwner,
@@ -440,7 +444,7 @@ export function useActivityAnalysisModel(
     activity,
     activityId,
     analysisProjection,
-    hasStoredSensorAnalysis,
+    hasStoredAnalysis,
     displayedSummary,
     hasStreamCadenceCandidate,
     hasStreamHeartRateCandidate,

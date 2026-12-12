@@ -613,6 +613,7 @@ export default function AnalysisTab({
 
   const hasLongestPedalingEffort = !renderSections && hasPower && finiteSavedMetric(sm?.cyclingMetrics?.longestZ4PlusSec);
   const showPowerDerivedDetails = hasPower && (!renderSections || !estimatedPower);
+  const speedBasedDecoupling = sm?.decoupling?.basis === "speed_hr";
   const hasPedalingMetrics = finiteSavedMetric(sm?.cyclingMetrics?.cadenceStdDev) || showPowerDerivedDetails && !!sm?.quadrant
     || hasLongestPedalingEffort || finiteSavedMetric(sm?.cyclingMetrics?.coastingSec) || finiteSavedMetric(sm?.cyclingMetrics?.longestCoastSec);
   const assembledZones = hasHr && !presentedHrZone?.seconds.some(seconds => seconds > 0) && !hrZones?.some(zone => zone.seconds > 0) && (
@@ -745,7 +746,7 @@ export default function AnalysisTab({
           </div>
         </div>
       ),
-    heartRate: (hasHr && (!renderSections || [hrStats.avg, hrStats.max, hrDrift, showPowerDerivedDetails ? ef : null, showPowerDerivedDetails ? decoupling : null].some(value => value != null)) && (
+    heartRate: ((hasHr || speedBasedDecoupling && decoupling != null) && (
         <div>
           <h3 className="text-[length:var(--fs-sm)] font-semibold mb-3" style={{ color: 'var(--ink-1)' }}>{t("analysis.section.hr")}</h3>
           <div className="activity-analysis-metric-grid grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -758,20 +759,22 @@ export default function AnalysisTab({
               tone={hrDrift == null ? "default" : Math.abs(hrDrift) < 3 ? "good" : Math.abs(hrDrift) < 6 ? "warn" : "bad"}
               termId="hrDrift" tooltip={t("analysis.glossary.hrDrift")}
             />
-            {showPowerDerivedDetails && (
-              <>
-                <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="aqua" label={t("analysis.metric.ef")} value={ef != null ? ef.toFixed(2) : null} description={t("analysis.metric.efDesc")} termId="ef" tooltip={t("analysis.glossary.ef")} />
-                <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections}
-                  label={t("analysis.metric.decoupling")}
-                  value={decoupling != null ? `${decoupling >= 0 ? "+" : ""}${decoupling.toFixed(1)}%` : null}
-                  description={t("analysis.metric.decouplingDesc")}
-                  tone={decoupTone}
-                  termId="decoupling" tooltip={t("analysis.glossary.decoupling")}
-                />
-              </>
+            {showPowerDerivedDetails && !speedBasedDecoupling && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="aqua" label={t("analysis.metric.ef")} value={ef != null ? ef.toFixed(2) : null} description={t("analysis.metric.efDesc")} termId="ef" tooltip={t("analysis.glossary.ef")} />}
+            {speedBasedDecoupling ? (
+              <MetricCard hideUnavailable label={t("analysis.metric.speedHrDecoupling")}
+                value={decoupling != null ? `${decoupling >= 0 ? "+" : ""}${decoupling.toFixed(1)}%` : null}
+                description={t("analysis.run.paceHrDecouplingDesc")} />
+            ) : showPowerDerivedDetails && (
+              <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections}
+                label={t("analysis.metric.decoupling")}
+                value={decoupling != null ? `${decoupling >= 0 ? "+" : ""}${decoupling.toFixed(1)}%` : null}
+                description={t("analysis.metric.decouplingDesc")}
+                tone={decoupTone}
+                termId="decoupling" tooltip={t("analysis.glossary.decoupling")}
+              />
             )}
           </div>
-          {(!renderSections || showPowerDerivedDetails) && decoupling != null && (
+          {!speedBasedDecoupling && (!renderSections || showPowerDerivedDetails) && decoupling != null && (
             <div className="text-[length:var(--fs-xs)] mt-2" style={{ color: 'var(--ink-3)' }}>
               {decoupling < 5
                 ? t("analysis.decoupling.good")
