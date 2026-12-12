@@ -973,7 +973,8 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   const canRideActivityRoute = (isActivityOwner || activity.visibility === "everyone") && sport === "ride" && hasTrack;
   const canShowAiAnalysis = sport === "ride" || sport === "run";
   const showElevation = sport === "ride" || sport === "run";
-  const hasElevationSamples = !!effectiveStreams?.altitude?.some(value => value != null && Number.isFinite(value));
+  const altitude = effectiveStreams?.altitude;
+  const hasElevationSamples = Array.isArray(altitude) && altitude.some(value => value != null && Number.isFinite(value));
 
   // activitySanity 가드 — 비현실 속도 노출 차단용. sport "ride" → discipline "bike".
   const discipline = sport === "ride" ? "bike" : sport === "run" ? "run" : "swim";
