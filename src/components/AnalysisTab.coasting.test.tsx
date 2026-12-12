@@ -119,6 +119,15 @@ it.each([{avgHr:120},{avgPower:180}])("retains the saved-only previous-analysis 
   expect(screen.getByText(koActivity.serverMetrics.staleChip)).toBeVisible();
 });
 
+it("shows a stored maximum speed even in standalone analysis without streams", () => {
+  state.language = "ko";
+  state.metrics = { status: "ready", metrics: { discipline: "bike", maxSpeedKph: 56 } } as unknown as UseActivityMetricsState;
+  renderRide();
+  expect(screen.getByText(koActivity.analysis.metric.maxSpeed)).toBeVisible();
+  expect(screen.getByText("56.0")).toBeVisible();
+  expect(screen.queryByText(koActivity.analysis.empty.noStreamsTitle)).not.toBeInTheDocument();
+});
+
 describe("뷰어의 활동 분석 범위 (P1)", () => {
   /** 파워·페달링·존·클라임이 있는 남의 라이딩. 서버가 보낸 기준값(FTP·체중)도 함께 온다. */
   function powerRide(): UseActivityMetricsState {
@@ -171,14 +180,19 @@ describe("뷰어의 활동 분석 범위 (P1)", () => {
     expect(screen.queryByText("analysis.metric.avgSpeed")).not.toBeInTheDocument();
   });
 
-  it("explains saved speed–heart rate decoupling for a ride without power", () => {
+  it.each([8, NaN, Infinity])("explains saved speed–heart rate decoupling for finite values (%s)", decouplingPct => {
     state.language = "ko";
     state.metrics = { status: "ready", metrics: { discipline: "bike", avgHr: 138,
-      decoupling: { basis: "speed_hr", decouplingPct: 8, hrDriftPct: 2 } } } as unknown as UseActivityMetricsState;
+      decoupling: { basis: "speed_hr", decouplingPct, hrDriftPct: 2 } } } as unknown as UseActivityMetricsState;
     renderViewer(sections => <>{sections.heartRate}</>);
-    expect(screen.getByText(koActivity.analysis.metric.speedHrDecoupling)).toBeVisible();
-    expect(screen.getByText("+8.0%")).toBeVisible();
-    expect(screen.getByText(koActivity.analysis.run.paceHrDecouplingDesc)).toBeVisible();
+    if (Number.isFinite(decouplingPct)) {
+      expect(screen.getByText(koActivity.analysis.metric.speedHrDecoupling)).toBeVisible();
+      expect(screen.getByText("+8.0%")).toBeVisible();
+      expect(screen.getByText(koActivity.analysis.run.paceHrDecouplingDesc)).toBeVisible();
+    } else {
+      expect(screen.queryByText(koActivity.analysis.metric.speedHrDecoupling)).not.toBeInTheDocument();
+    }
+    expect(screen.getByText(koActivity.analysis.metric.avgHr)).toBeVisible();
     expect(screen.queryByText(koActivity.analysis.metric.ef)).not.toBeInTheDocument();
   });
 

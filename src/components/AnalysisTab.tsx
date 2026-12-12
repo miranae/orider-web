@@ -394,6 +394,8 @@ export default function AnalysisTab({
   const hrDrift = sm?.decoupling?.hrDriftPct ?? null;
   const ef = sm?.decoupling?.ef ?? null;
   const decoupling = sm?.decoupling?.decouplingPct ?? null;
+  const speedBasedDecoupling = sm?.decoupling?.basis === "speed_hr";
+  const hasSpeedHrDecoupling = speedBasedDecoupling && finiteSavedMetric(decoupling);
   const trimp = sm?.trimp ?? null;
   const recovery = overviewRecovery;
   const cadenceStats = { avg: sm?.avgCadence ?? null, max: sm?.maxCadence ?? null };
@@ -402,6 +404,8 @@ export default function AnalysisTab({
     avgKph: renderSections && isImplausibleAvgSpeed(sm?.avgSpeedKph) ? null : sm?.avgSpeedKph ?? null,
     maxKph: renderSections && isImplausibleMaxSpeed(sm?.maxSpeedKph) ? null : sm?.maxSpeedKph ?? null,
   };
+  const hasStoredRideSpeed = sport === "ride" && finiteSavedMetric(speed.maxKph) && speed.maxKph > 0
+    && !isImplausibleMaxSpeed(speed.maxKph) && sm?.inputPending !== true && sm?.inputCoverage !== "pending";
   const distanceKm = sm ? resolveObservedDistanceKm(sm, summary?.distance) : null;
   const elevGain = sm?.elevationGainM ?? null;
   const showElevationGain = !integratedPresentation?.routeLoad?.elevationSuspect && !(integratedPresentation && summary?.elevationGain != null);
@@ -567,7 +571,7 @@ export default function AnalysisTab({
 
   const hasIndependentPedaling = [sm?.cyclingMetrics?.cadenceStdDev, sm?.cyclingMetrics?.coastingSec, sm?.cyclingMetrics?.longestCoastSec].some(value => typeof value === "number" && Number.isFinite(value));
   if (!renderSections && !hasPower && !hasHr && !hasIndependentPedaling && cyclingDynamicsCards.length === 0 && !hasRunAnalysis
-    && !laps?.length && caloriesKcal == null && climbRows.length === 0) {
+    && !hasStoredRideSpeed && !hasSpeedHrDecoupling && !laps?.length && caloriesKcal == null && climbRows.length === 0) {
     // 서버 분석 문서가 아직 없거나 로딩 중이면 "스트림 없음" 이 아니다 — 모름을 없음으로 그리지 않는다.
     // kill switch — 서버가 이 면을 껐다. 빈 화면으로 두면 "데이터가 없다" 로 읽힌다.
     if (serverMetrics.status === "disabled") {
@@ -613,7 +617,6 @@ export default function AnalysisTab({
 
   const hasLongestPedalingEffort = !renderSections && hasPower && finiteSavedMetric(sm?.cyclingMetrics?.longestZ4PlusSec);
   const showPowerDerivedDetails = hasPower && (!renderSections || !estimatedPower);
-  const speedBasedDecoupling = sm?.decoupling?.basis === "speed_hr";
   const hasPedalingMetrics = finiteSavedMetric(sm?.cyclingMetrics?.cadenceStdDev) || showPowerDerivedDetails && !!sm?.quadrant
     || hasLongestPedalingEffort || finiteSavedMetric(sm?.cyclingMetrics?.coastingSec) || finiteSavedMetric(sm?.cyclingMetrics?.longestCoastSec);
   const assembledZones = hasHr && !presentedHrZone?.seconds.some(seconds => seconds > 0) && !hrZones?.some(zone => zone.seconds > 0) && (
@@ -746,7 +749,7 @@ export default function AnalysisTab({
           </div>
         </div>
       ),
-    heartRate: ((hasHr || speedBasedDecoupling && decoupling != null) && (
+    heartRate: ((hasHr || hasSpeedHrDecoupling) && (
         <div>
           <h3 className="text-[length:var(--fs-sm)] font-semibold mb-3" style={{ color: 'var(--ink-1)' }}>{t("analysis.section.hr")}</h3>
           <div className="activity-analysis-metric-grid grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -762,7 +765,7 @@ export default function AnalysisTab({
             {showPowerDerivedDetails && !speedBasedDecoupling && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="aqua" label={t("analysis.metric.ef")} value={ef != null ? ef.toFixed(2) : null} description={t("analysis.metric.efDesc")} termId="ef" tooltip={t("analysis.glossary.ef")} />}
             {speedBasedDecoupling ? (
               <MetricCard hideUnavailable label={t("analysis.metric.speedHrDecoupling")}
-                value={decoupling != null ? `${decoupling >= 0 ? "+" : ""}${decoupling.toFixed(1)}%` : null}
+                value={hasSpeedHrDecoupling ? `${decoupling >= 0 ? "+" : ""}${decoupling.toFixed(1)}%` : null}
                 description={t("analysis.run.paceHrDecouplingDesc")} />
             ) : showPowerDerivedDetails && (
               <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections}

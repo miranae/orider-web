@@ -72,10 +72,16 @@ describe("ActivityDetailedCharts range flow (embedded)", () => {
     act(() => latest().onRangeChange!([10, 30]));
     expect(latest().chartHighlightRange).toEqual([10, 30]);
 
+    rerender(<ActivityDetailedCharts model={model} highlightedPeak={{ ...peak, toKm: 2 }} />);
+    expect(latest().range).toEqual([10, 30]);
+    expect(latest().onRangeChange).toBeDefined();
+
     rerender(<ActivityDetailedCharts model={model} highlightedPeak={peak} />);
     expect(latest().chartHighlightRange).toEqual([40, 100]);
     expect(latest().range).toEqual([0, 100]);
+    expect(latest().onRangeChange).toBeUndefined();
 
+    fireEvent.click(screen.getByRole("button", { name: "구간 분석" }));
     act(() => latest().onRangeChange!([20, 60]));
     expect(latest().chartHighlightRange).toEqual([20, 60]);
   });

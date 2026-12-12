@@ -27,10 +27,14 @@ export default function ActivityDetailedCharts({ model, highlightedPeak = null, 
     [model.effectiveStreams, model.sensorSelectionContext]);
   const sourceIndices = useMemo(() => sampled.map(point => point.sourceIndex ?? -1), [sampled]);
   const rangeSelection = useActivityRangeSelection(model, sampled);
-  const [previousPeak, setPreviousPeak] = useState(highlightedPeak);
-  if (previousPeak !== highlightedPeak) {
-    setPreviousPeak(highlightedPeak);
-    if (highlightedPeak) rangeSelection.clear();
+  const peakAxis = model.serverMetrics.metrics?.peakEfforts?.indexAxis;
+  const peakChartRange = useMemo(() => resolvePeakEffortLocation(highlightedPeak, peakAxis, model.streams, sampled)?.chartRange,
+    [highlightedPeak, peakAxis, model.streams, sampled]);
+  const locatedPeak = peakChartRange ? highlightedPeak : null;
+  const [previousLocatedPeak, setPreviousLocatedPeak] = useState(locatedPeak);
+  if (previousLocatedPeak !== locatedPeak) {
+    setPreviousLocatedPeak(locatedPeak);
+    if (locatedPeak && rangeSelection.enabled) rangeSelection.toggle();
   }
   const cadenceUnit = model.serverMetrics?.metrics?.cadenceUnit
     ?? (model.activity?.source === "strava" ? "strides_per_minute" : model.activity?.source === "orider" ? "spm" : null);
@@ -79,7 +83,7 @@ export default function ActivityDetailedCharts({ model, highlightedPeak = null, 
         canonicalSummary={canonicalMetrics != null}
         summaryStats={withCanonicalChartSummary(buildSummaryStats(model.effectiveStreams, model.streamSensorSummary), canonicalMetrics)}
         sport={model.sport} recordedRunCadenceUnit={cadenceUnit} hasElevation={hasElevation}
-        chartHighlightRange={rangeSelection.selection ? rangeSelection.chartRange : resolvePeakEffortLocation(highlightedPeak, model.serverMetrics.metrics?.peakEfforts?.indexAxis, model.streams, sampled)?.chartRange}
+        chartHighlightRange={rangeSelection.selection ? rangeSelection.chartRange : peakChartRange}
         onHoverIndex={setHoverIndex} metrics={model.serverMetrics?.metrics} powerSource={model.streamSensorSummary?.powerSource}
         elapsedAxisSec={rangeSelection.sampledAxis ?? undefined} xAxis={rangeSelection.xAxis}
         rangeControls={<ActivityRangeControls selection={rangeSelection} showToggle part="toolbar" />}
