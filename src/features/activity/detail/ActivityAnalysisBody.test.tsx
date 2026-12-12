@@ -288,6 +288,32 @@ it("shows estimated power from five minutes onward and combines the high zones w
   expect(screen.queryByTestId("K22-10")).not.toBeInTheDocument();
 });
 
+it("shows a previous estimated average as its own metric when no five-minute peak was saved", () => {
+  const input = props();
+  fixture.raw = { context: { powerCurve: [{ durationSeconds: 60, maxPower: 300 }] } as NonNullable<ActivityAnalysisSections["context"]> };
+  const metrics = {
+    isVirtualPower: true, avgPower: 146, computedAt: Date.UTC(2026, 11, 12, 8, 51),
+    analysisSummary: { schemaVersion: 1, correctedAverages: { averagePower: 152 } },
+  } as NonNullable<NonNullable<typeof input.analysisProps.serverMetrics>["metrics"]>;
+  const analysisProps = { ...input.analysisProps, serverMetrics: { status: "stale" as const, metrics } };
+  const view = renderWithProviders(<ActivityAnalysisBody {...input} analysisProps={analysisProps} />);
+  const power = within(screen.getByTestId("K22-2"));
+  expect(power.getByText("152 W")).toBeVisible();
+  expect(power.getByText(/분석 판 · /)).toBeVisible();
+  expect(power.queryByRole("table")).not.toBeInTheDocument();
+  expect(power.queryByText("170 W")).not.toBeInTheDocument();
+
+  view.rerender(<ActivityAnalysisBody {...input} analysisProps={{
+    ...analysisProps, serverMetrics: { status: "stale", metrics: { ...metrics, inputPending: true } },
+  }} />);
+  expect(screen.queryByTestId("K22-2")).not.toBeInTheDocument();
+
+  view.rerender(<ActivityAnalysisBody {...input} analysisProps={{
+    ...analysisProps, isVirtualPower: true, serverMetrics: { status: "stale", metrics: { ...metrics, isVirtualPower: false } },
+  }} />);
+  expect(screen.queryByTestId("K22-2")).not.toBeInTheDocument();
+});
+
 it("requires both saved reserve readings when no detailed model is available", () => {
   const input = { ...rich, thresholdWork: { ...rich.thresholdWork, wPrimeRemainingPct: 26 } };
   const { rerender } = renderWithProviders(<ActivityAnalysisBody {...props(input)} />);
