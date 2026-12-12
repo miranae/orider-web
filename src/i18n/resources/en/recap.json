@@ -62,10 +62,13 @@
     "myPhoto": "My photo",
     "pickPhoto": "Choose photo",
     "photoPrivacy": "Your photo is only drawn on this device and never uploaded.",
+    "photoPrivacyApp": "When you share from the app, only the finished card image is uploaded briefly to a private spot only you can read, then deleted automatically. Your original photo is never uploaded.",
+    "appUpdateNeeded": "Update the app to the latest version to share and save cards from the app.",
     "shareAction": "Share",
     "saveAction": "Save image",
     "longestStreak90d": "Longest streak (last 90 days)",
     "error": {
+      "hostShare": "Couldn't open the app's share sheet. Please try again.",
       "render": "Couldn't create the card. Please try again.",
       "share": "Couldn't share. Save the image and post it yourself.",
       "save": "Couldn't save the image. Please try again.",
