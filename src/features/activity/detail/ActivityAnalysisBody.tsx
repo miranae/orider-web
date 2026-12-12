@@ -104,6 +104,11 @@ export default function ActivityAnalysisBody(props: Props) {
     ];
     const availablePowerColumns = powerColumns.filter(column => column.primary || curveRows.some(row => column.value(row) !== "—"));
     const zones = (p?.zones ?? []).filter(zone => zone.kind !== "power" || power);
+    const loadSource = p?.session.loadSource;
+    const loadBasis = loadSource === "estimated_power" ? t("detail.acceptedLoadEstimatedPowerBasis")
+      : loadSource === "time" ? t("detail.acceptedLoadTimeBasis")
+      : loadSource === "trimp" ? t("detail.acceptedLoadHrBasis")
+      : p?.session.loadKind === "tss" ? t("detail.acceptedLoadTssBasis") : "";
     const fitness = p?.priorFitnessStatus;
     const post = p?.postFitnessStatus;
     const fitnessName = (key: "ctl" | "atl" | "tsb") => p?.fitnessScope === "integrated" ? copy(`integrated_${key}`) : copy(key);
@@ -144,22 +149,19 @@ export default function ActivityAnalysisBody(props: Props) {
             {power && p.session.intensityFactor != null && <Stat compact label="IF" value={p.session.intensityFactor.toFixed(2)} />}
           </div>
           {power && p.session.intensityFactor != null && <IntensityGauge value={p.session.intensityFactor} />}
-          {p.session.load != null && note(`${t("detail.acceptedLoadDescription")} ${p.session.loadKind === "tss" ? t("detail.acceptedLoadTssBasis") : p.session.loadSource === "time" ? t("detail.acceptedLoadTimeBasis") : p.session.loadSource === "trimp" ? t("detail.acceptedLoadHrBasis") : ""}`)}
+          {p.session.load != null && note(`${t("detail.acceptedLoadDescription")} ${loadBasis}`)}
         </Stack>}
-        {props.summaryOutside && p && <>
-          {power && p.session.intensityFactor != null && <IntensityGauge value={p.session.intensityFactor} />}
-          {p.session.load != null && note(`${t("detail.acceptedLoadDescription")} ${p.session.loadKind === "tss" ? t("detail.acceptedLoadTssBasis") : p.session.loadSource === "time" ? t("detail.acceptedLoadTimeBasis") : p.session.loadSource === "trimp" ? t("detail.acceptedLoadHrBasis") : ""}`)}
-        </>}
+        {props.summaryOutside && p?.session.load != null && note(`${t("detail.acceptedLoadDescription")} ${loadBasis}`)}
         {provenance}
         {fitness && (post ? <FitnessShift prior={fitness} post={post} rowLabel={key => <GlossaryText>{fitnessName(key)}</GlossaryText>} metricName={fitnessName}
           priorCaption={`${copy("beforeLegend")} · ${form(fitness)} · ${fitness.asOf}`} postCaption={`${label("after")} · ${form(post)} · ${post.asOf}`} />
           : <>{facts((["ctl", "atl", "tsb"] as const).map(key => [fitnessName(key), num(fitness[key])]))}{note(`${form(fitness)} · ${fitness.asOf}`)}</>)}
-        {p?.thresholdBasis === "none" && <div className="activity-analysis-comparison">{note(copy(thresholdNotice))}{isOwner && <LocalizedLink data-testid="analysis-threshold-cta" to={activityThresholdHref(p.session.discipline)}>{copy("thresholdMissingCta")}</LocalizedLink>}</div>}
+        {!props.summaryOutside && p?.thresholdBasis === "none" && <div className="activity-analysis-comparison">{note(copy(thresholdNotice))}{isOwner && <LocalizedLink data-testid="analysis-threshold-cta" to={activityThresholdHref(p.session.discipline)}>{copy("thresholdMissingCta")}</LocalizedLink>}</div>}
         {p && !p.personal?.length && p.availability?.personal && p.availability.personal !== "available" && note(label(`personalStates.${p.availability.personal}`))}
         {personal(["sessionLoad", ...(p?.personal ?? []).filter(row => !["sessionLoad", "highIntensityExposure", "cadenceVariability", "paceVariability", "muscularLoad"].includes(row.axis)).map(row => row.axis)])}
         {currentFtp != null && note(`${t("detail.analysisTopics.ftpBasis")} ${num(currentFtp, " W")}`)}
-        {p?.availability?.power === "estimated" && note(label("powerEstimated"))}
-        {p?.session.ftpVerificationRequired && note(label("ftpVerificationRequired"))}
+        {!props.summaryOutside && p?.availability?.power === "estimated" && note(label("powerEstimated"))}
+        {!props.summaryOutside && p?.session.ftpVerificationRequired && note(label("ftpVerificationRequired"))}
         {extras(["분석 기준 FTP", "Analysis FTP"])}
         {(readable(raw.load) || p?.fitnessScope === "integrated" || p?.sportFitnessStatus) && <Disclosure title={t("analysisReading.fitnessBasis")}>
           {p?.fitnessScope === "integrated" && note(label("fitnessDefinition"))}

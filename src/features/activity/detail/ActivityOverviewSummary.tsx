@@ -229,7 +229,7 @@ export function ActivityOverviewSummaryContent({ presentation: p, isOwner = true
             {p.session.load != null && <Stat {...latin(loadLabel)} label={<GlossaryText>{loadLabel}</GlossaryText>} value={number(p.session.load)} />}
             {powerVisible && p.session.normalizedPowerW != null && <Stat data-latin="" label={<GlossaryText>NP</GlossaryText>} value={number(p.session.normalizedPowerW)} unit="W" />}
           </div>
-          {p.session.load != null && note(`${t("detail.acceptedLoadDescription")}${p.session.loadKind === "tss" ? ` ${t("detail.acceptedLoadTssBasis")}` : p.session.loadSource === "time" ? ` ${t("detail.acceptedLoadTimeBasis")}` : p.session.loadSource === "trimp" ? ` ${t("detail.acceptedLoadHrBasis")}` : ""}`)}
+          {p.session.load != null && note(`${t("detail.acceptedLoadDescription")}${p.session.loadSource === "estimated_power" ? ` ${t("detail.acceptedLoadEstimatedPowerBasis")}` : p.session.loadKind === "tss" ? ` ${t("detail.acceptedLoadTssBasis")}` : p.session.loadSource === "time" ? ` ${t("detail.acceptedLoadTimeBasis")}` : p.session.loadSource === "trimp" ? ` ${t("detail.acceptedLoadHrBasis")}` : ""}`)}
           {!hasGauge && sessionFacts.length > 0 && <div className="activity-overview-hero">{sessionFacts}</div>}
           {hasGauge && <div className="activity-overview-if">
             <div className="activity-overview-if__head">
