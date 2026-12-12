@@ -1,5 +1,5 @@
 /**
- * 연간 기록 공유 카드 기본 배경 사진 묶음 (#2161).
+ * 공유 카드 기본 배경 사진 묶음 (#2161) — 연간 기록 카드와 모임 크루 카드가 함께 쓴다.
  *
  * 모두 CC0 사진이며 출처·라이선스는 public/images/recap-backgrounds/SOURCES.md 에 기록한다.
  * 캔버스가 오염되지 않도록(toBlob 실패) 반드시 웹과 같은 출처(public/)에서 불러온다.
@@ -12,7 +12,11 @@ export interface RecapBackground {
   thumb: string;
 }
 
-const IDS = ["countryside-road", "alpine-road", "dusk-climb", "above-the-clouds", "two-riders-blur", "top-down"] as const;
+const IDS = [
+  "countryside-road", "alpine-road", "dusk-climb", "above-the-clouds", "two-riders-blur", "top-down",
+  // 강변·호숫가·해변 (2026-12-12 추가)
+  "riverside-path", "dike-path", "lakeside-dusk", "beach-ride", "beach-boardwalk", "seaside-sunset",
+] as const;
 
 export const RECAP_BACKGROUNDS: readonly RecapBackground[] = IDS.map((id) => ({
   id,
