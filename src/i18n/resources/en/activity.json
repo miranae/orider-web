@@ -3026,6 +3026,11 @@
     "more": "Load more"
   },
   "analysisReading": {
+    "hrZonesLockedOwner": "Set your maximum heart rate to enable heart rate zones.",
+    "hrZonesLockedOther": "Heart rate zones need this rider’s maximum heart rate.",
+    "zoneReference": "For reference",
+    "zonePending": "Calculating zones.",
+    "zonePrevious": "Previous analysis as of {{time}}",
     "estimatedPowerNoRecords": "Estimated power does not count toward personal records.",
     "anaerobicReserve": "Anaerobic reserve",
     "aboveFtpEfforts": "Above FTP for at least 30 sec",

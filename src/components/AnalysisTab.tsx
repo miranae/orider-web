@@ -620,9 +620,14 @@ export default function AnalysisTab({
   const showPowerDerivedDetails = hasPower && (!renderSections || !estimatedPower);
   const hasPedalingMetrics = finiteSavedMetric(sm?.cyclingMetrics?.cadenceStdDev) || showPowerDerivedDetails && !!sm?.quadrant
     || hasLongestPedalingEffort || finiteSavedMetric(sm?.cyclingMetrics?.coastingSec) || finiteSavedMetric(sm?.cyclingMetrics?.longestCoastSec);
-  const assembledZones = hasHr && !presentedHrZone?.seconds.some(seconds => seconds > 0) && !hrZones?.some(zone => zone.seconds > 0) && (
+  const assembledZones = hasHr && sm?.sectionReadiness?.sections?.heartRate?.status !== "pending"
+    && !presentedHrZone?.seconds.some(seconds => seconds > 0) && !hrZones?.some(zone => zone.seconds > 0) && (
     <div role="region" aria-label={t("analysis.zones.hr")}>
-      <Text as="p" variant="bodySmall" tone="secondary"><Resolvable resolve={hrContextMissing && isOwner ? { to: thresholdSettingsHref("bike", FOCUS_TARGETS.maxHr) } : undefined}>{hrZonesEmptyDescription}</Resolvable></Text>
+      <Text as="p" variant="bodySmall" tone="secondary">
+        <Resolvable resolve={hrContextMissing && isOwner ? { to: thresholdSettingsHref("bike", FOCUS_TARGETS.maxHr) } : undefined}>
+          {hrContextMissing ? t(isOwner ? "analysisReading.hrZonesLockedOwner" : "analysisReading.hrZonesLockedOther") : hrZonesEmptyDescription}
+        </Resolvable>
+      </Text>
     </div>
   );
   const sections: ActivityAnalysisSections = {
@@ -643,7 +648,7 @@ export default function AnalysisTab({
           <Resolvable resolve={isOwner ? { to: thresholdSettingsHref("bike", FOCUS_TARGETS.ftp) } : undefined}>{t("overviewEvidence.ftpMissing")}</Resolvable>
         </div>
       )}
-      {hrContextMissing && (
+      {!renderSections && hrContextMissing && (
         <div className="rounded-[var(--r-lg)] px-4 py-2.5 text-[length:var(--fs-xs)]" style={{ background: 'color-mix(in srgb, var(--amber) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--amber) 30%, transparent)', color: 'var(--amber)' }}>
           <Resolvable resolve={isOwner ? { to: thresholdSettingsHref(sport === "run" || sport === "swim" ? sport : "bike", FOCUS_TARGETS.maxHr) } : undefined}>{t("overviewEvidence.hrContextMissing")}</Resolvable>
         </div>
