@@ -326,7 +326,6 @@
     "closing_the_room_also_ends_the": "Al cerrar la sala también termina la llamada para todos los conectados.",
     "confirm_close": "Confirmar cierre",
     "go_back": "Volver",
-    "join_here_after_the_organizer_opens": "Únete aquí cuando el organizador abra una sala de voz.",
     "open_voice_room": "Abrir sala de voz",
     "retry_room_setup": "Reintentar la configuración de la sala"
   },
@@ -400,7 +399,6 @@
   },
   "meetingPeopleCopy": {
     "cancelled": "{{value1}} canceló",
-    "no_one_is_waiting": "No hay nadie en espera.",
     "place_offered": "Plaza ofrecida",
     "you": "Tú",
     "message": "{{value1}}",
@@ -600,9 +598,6 @@
     "this_meeting_was_cancelled": "Esta salida se canceló.",
     "this_meeting_has_ended_check_your": "Esta salida ha terminado. Consulta tu resultado abajo.",
     "my_attendance": "Mi asistencia",
-    "groups": "Grupos",
-    "jump_to_notices": "Ir a los avisos",
-    "jump_to_roster": "Ir a la lista",
     "ride_together_indoors": "Rodad juntos en interior",
     "select_this_meeting_on_the_app": "Selecciona esta salida en la pantalla de preparación de la app. Conecta tu bicicleta y tu rodillo, y empieza a la hora acordada; la ruta de la salida se aplica automáticamente. Sigue el progreso de los demás en el mapa de la salida, donde los ciclistas en interior aparecen como «Indoor».",
     "attending_waiting": "{{value1}} / {{value2}} asisten · {{value3}} en espera",

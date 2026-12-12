@@ -68,7 +68,7 @@ export default function MeetingRecapShare({ eventId, uid, publicClubUrl }: Props
   if (!available) return null;
   return <>
     <div className="cp-actions">
-      <Button size="sm" variant="outline" leadingIcon={<Share2 size={ICON_SIZE.sm} />} loading={opening}
+      <Button variant="outline" leadingIcon={<Share2 size={ICON_SIZE.sm} />} loading={opening}
         onClick={() => void openPreview()}>{t("crewCard.title")}</Button>
     </div>
     {preview && <MeetingRecapShareDialog {...preview} uid={uid} publicClubUrl={publicClubUrl} onClose={() => setPreview(null)} />}

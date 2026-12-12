@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import InfoTip from "../../components/InfoTip";
 import { useState } from "react";
 import { Copy, Share2 } from "lucide-react";
-import { Button } from "../../theme/components";
+import { Button, Disclosure } from "../../theme/components";
 import { useGroupInviteCode } from "../../hooks/useGroupInviteCode";
 import { meetingInviteQueryCode } from "../group/meetingInviteEntry";
 import { ICON_SIZE } from "../../theme/tokens/icon";
@@ -71,20 +71,19 @@ export default function MeetingInviteShare({ groupId, eventId, title, date, time
   return (
     <section className="cp-meeting-invite" aria-label={clubText("meetingInviteShareCopy.invite_to_meeting")}>
       <div className="cp-actions">
-        <Button size="sm" variant="outline" leadingIcon={<Copy size={ICON_SIZE.sm} />}
+        <Button variant="outline" leadingIcon={<Copy size={ICON_SIZE.sm} />}
           loading={loadingCode} onClick={() => void copy(url)}>
           {clubText("meetingInviteShareCopy.copy_invite_link")}
         </Button>
-        <Button size="sm" variant="outline" leadingIcon={<Share2 size={ICON_SIZE.sm} />}
+        <Button variant="outline" leadingIcon={<Share2 size={ICON_SIZE.sm} />}
           loading={loadingCode} onClick={() => void share()}>
           {clubText("meetingInviteShareCopy.share")}
         </Button>
         <InfoTip label={clubText("meetingInviteShareCopy.invitation_help")} title={clubText("meetingInviteShareCopy.invite_to_meeting")} content={clubText("meetingInviteShareCopy.share_via_kakaotalk_or_messages_sign")}>{clubText("meetingInviteShareCopy.invitation_help")}</InfoTip>
       </div>
-      {!loadingCode && <details>
-        <summary>{clubText("meetingInviteShareCopy.invitation_link")}</summary>
+      {!loadingCode && <Disclosure title={clubText("meetingInviteShareCopy.invitation_link")}>
         <a href={url}>{url}</a>
-      </details>}
+      </Disclosure>}
       <p role="status">{status}</p>
     </section>
   );

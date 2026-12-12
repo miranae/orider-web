@@ -2,6 +2,7 @@ import { Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '../../theme/components/Card';
 import { Chip } from '../../theme/components/Chip';
+import { Disclosure } from '../../theme/components/Disclosure';
 import { meetingHostId, memberName, type Meeting, type State } from './domain';
 import { ICON_SIZE } from '../../theme/tokens/icon';
 import InfoTip from '../../components/InfoTip';
@@ -48,7 +49,7 @@ export default function MeetingPeople({ state, meeting, actor }: {
           </ul>
           {!joined.length && <p className="cp-muted">{clubText("meetingPeopleCopy.no_attendees_yet")}</p>}
         </section>
-        <section aria-label={clubText("meetingPeopleCopy.waitlist_2")}>
+        {waiting.length > 0 && <section aria-label={clubText("meetingPeopleCopy.waitlist_2")}>
           <h3><InfoTip
             title={clubText("meetingPeopleCopy.waitlist")}
             label={clubText("meetingPeopleCopy.waitlist")}
@@ -64,14 +65,12 @@ export default function MeetingPeople({ state, meeting, actor }: {
               </li>
             ))}
           </ol>
-          {!waiting.length && <p className="cp-muted">{clubText("meetingPeopleCopy.no_one_is_waiting")}</p>}
-        </section>
+        </section>}
       </div>
       {cancelled.length > 0 && (
-        <details className="cp-divider">
-          <summary>{clubText("meetingPeopleCopy.cancelled", { value1: cancelled.length })}</summary>
+        <Disclosure title={clubText("meetingPeopleCopy.cancelled", { value1: cancelled.length })}>
           <ul className="cp-roster">{cancelled.map(person => <li key={person.memberId}>{memberName(state, person.memberId)}</li>)}</ul>
-        </details>
+        </Disclosure>
       )}
     </Card>
   );

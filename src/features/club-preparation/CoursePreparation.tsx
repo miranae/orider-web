@@ -2,9 +2,9 @@ import FirebaseSessionBoundary from "../../contexts/FirebaseSessionBoundary";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { mt } from "./meetingText";
 import { logClientError } from "../../services/errorLogger";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { usePagedSearch } from "../../hooks/usePagedSearch";
-import { Button, Chip, Stack } from "../../theme/components";
+import { Button, Checkbox, Chip, Disclosure, Stack } from "../../theme/components";
 import { Field, Input, Textarea } from "../../theme/components/Input";
 import type { CourseCheckpoint, Meeting, MeetingVenue } from "./domain";
 import { tokenizeCourseSearch } from "../courses/courseCatalog";
@@ -86,6 +86,7 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange, initialMode
   const [error, setError] = useState("");
   const [pending, setPending] = useState<ImportPlan | null>(null);
   const [preserveManual, setPreserveManual] = useState(true);
+  const preserveManualId = useId();
   const [checkpointEditing, setCheckpointEditing] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
   const latest = useRef(meeting);
@@ -387,7 +388,7 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange, initialMode
             {mt("공개 코스의 거리·획득고도·체크포인트를 함께 가져옵니다.")}
           </p>
           {!browsingCourses ? (
-            <Stack direction="row" wrap><Button size="sm"
+            <Stack direction="row" wrap><Button
               variant="outline"
               onClick={() => setBrowsingCourses(true)}
             >
@@ -428,6 +429,7 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange, initialMode
                     </div>
                     <Button
                       size="sm"
+                      touchHeight
                       loading={importingCourse === course.id}
                       disabled={importingCourse !== null}
                       onClick={() => void importCourse(course)}
@@ -440,11 +442,11 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange, initialMode
               {search.error ? (
                 <div role="alert">
                   {mt("기존 코스를 불러오지 못했어요. 다시 시도해주세요.")}
-                  <Button size="sm" onClick={search.hasMore ? search.loadMore : search.retry}>{mt("코스 다시 불러오기")}</Button>
+                  <Button onClick={search.hasMore ? search.loadMore : search.retry}>{mt("코스 다시 불러오기")}</Button>
                 </div>
               ) : (searchText ? search.hasMore : hasMoreCourses) && (
                 <Stack direction="row" justify="end">
-                  <Button className="cp-course-more" variant="outline" loading={searchText ? search.loadingMore : loading} onClick={searchText ? search.loadMore : () => void load(true)}>
+                  <Button className="cp-form-add" variant="outline" loading={searchText ? search.loadingMore : loading} onClick={searchText ? search.loadMore : () => void load(true)}>
                     {mt("더보기")}
                   </Button>
                 </Stack>
@@ -514,6 +516,7 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange, initialMode
                 </div>
                 <Button
                   size="sm"
+                  touchHeight
                   loading={importingCourse === course.id}
                   disabled={importingCourse !== null}
                   onClick={() => void importBuiltin(course)}
@@ -529,7 +532,7 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange, initialMode
         <div className="cp-error" role="alert">
           {error}
           {activeMode === "saved-course" && (
-            <Button size="sm" onClick={() => void load()}>
+            <Button onClick={() => void load()}>
               {mt("코스 다시 불러오기")}
             </Button>
           )}
@@ -587,17 +590,15 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange, initialMode
           {mt(warning)}
         </p>
       ))}
-      <details className="cp-divider" open={checkpointEditing}>
-        <summary
-          onClick={(event) => {
-            event.preventDefault();
-            setCheckpointEditing((value) => !value);
-          }}
-        >
+      <Disclosure
+        title={<>
           {mt("체크포인트 확인·수정 (")}
           {checkpoints.length}
           {mt("개)")}
-        </summary>
+        </>}
+        open={checkpointEditing}
+        onToggle={(event) => setCheckpointEditing(event.currentTarget.open)}
+      >
         {checkpointEditing && (
           <div className="cp-stack">
             {checkpoints.map((point, index) => (
@@ -697,7 +698,6 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange, initialMode
                   </p>
                 )}
                 <Stack direction="row" wrap><Button
-                  size="sm"
                   variant="ghost"
                   onClick={() =>
                     changePoints(checkpoints.filter((_, i) => i !== index))
@@ -707,7 +707,8 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange, initialMode
                 </Button></Stack>
               </article>
             ))}
-            <Stack direction="row" wrap><Button size="sm"
+            <Stack direction="row" justify="end"><Button
+              className="cp-form-add"
               variant="outline"
               disabled={checkpoints.length >= 100}
               onClick={() =>
@@ -721,7 +722,7 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange, initialMode
             </Button></Stack>
           </div>
         )}
-      </details>
+      </Disclosure>
       {pending && (
         <section
           ref={confirmation}
@@ -818,14 +819,15 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange, initialMode
               {mt("개")}
             </p>
           )}
-          <label className="cp-date-check">
-            <input
-              type="checkbox"
+          <Stack direction="row" align="center" className="cp-date-check">
+            <Checkbox
+              id={preserveManualId}
+              aria-label={mt("직접 추가한 체크포인트 유지")}
               checked={preserveManual}
               onChange={(event) => setPreserveManual(event.target.checked)}
             />
-            {mt("직접 추가한 체크포인트 유지")}
-          </label>
+            <label htmlFor={preserveManualId}>{mt("직접 추가한 체크포인트 유지")}</label>
+          </Stack>
           <div className="cp-actions">
             <Button
               onClick={() => {

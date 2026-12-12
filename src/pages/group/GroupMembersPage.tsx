@@ -20,7 +20,7 @@ import GroupSubNav from "../../components/group/GroupSubNav";
 import Avatar from "../../components/Avatar";
 import InviteMemberModal from "../../components/group/InviteMemberModal";
 import { EmptyState, ErrorState, LoadingSkeleton, Resolvable } from "../../components/redesign";
-import { Button, Card, Chip, Text, DropdownSelect, IconButton, Input } from "../../theme/components";
+import { Button, Card, Checkbox, Chip, Disclosure, Text, DropdownSelect, IconButton, Input } from "../../theme/components";
 import { buildGroupInviteUrl } from "../../features/group/groupInviteLink";
 import { useGroupInviteCode } from "../../hooks/useGroupInviteCode";
 import { localeTag } from "../../utils/localeDate";
@@ -56,7 +56,6 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
   const { groupId } = useParams();
   const [searchParams] = useSearchParams();
   const leadershipSection = searchParams.get("section") === "leadership";
-  const leadershipRef = useRef<HTMLDetailsElement>(null);
   const [leadershipOpen, setLeadershipOpen] = useState(false);
   const [regeneratingCode, setRegeneratingCode] = useState(false);
   const { user } = useAuth();
@@ -169,8 +168,9 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
     setTab("members");
     setLeadershipOpen(true);
     const frame = requestAnimationFrame(() => {
-      leadershipRef.current?.scrollIntoView?.({ block: "start" });
-      leadershipRef.current?.focus();
+      const leadership = document.getElementById("club-leadership");
+      leadership?.scrollIntoView?.({ block: "start" });
+      leadership?.focus();
     });
     return () => cancelAnimationFrame(frame);
   }, [leadershipSection, isOwner, groupLoading, membersLoading, groupId]);
@@ -456,7 +456,7 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
     <div className="club-surface club-members">
       {!management && <GroupSubNav group={group} isCreator={canManageGroup(group, user?.uid, members.find(member => member.id === user?.uid && ["active", "approved"].includes(member.status))?.role ?? null)} />}
 
-      {!management && !isOwner && user && members.some(member => member.id === user.uid) && <details data-testid="C6-0-3"><summary aria-label={t("members.menu")}>⋯</summary><Button size="sm" variant="danger" disabled={leaving} onClick={async () => {
+      {!management && !isOwner && user && members.some(member => member.id === user.uid) && <Disclosure data-testid="C6-0-3" className="mb-4" title={t("members.menu")}><div><Button variant="danger" disabled={leaving} onClick={async () => {
         if (!groupId || !user || leaving) return;
         const uid = user.uid;
         const intent = leaveIntent.current;
@@ -473,7 +473,7 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
           if (leaveIntent.current !== intent || auth.currentUser?.uid !== uid) return;
           logClientError("GroupMembersPage.leave", error, { groupId }); showToast(t("error.leaveFailed"), "error");
         } finally { if (leaveIntent.current === intent) setLeaving(false); }
-      }}>{t("button.leave")}</Button></details>}
+      }}>{t("button.leave")}</Button></div></Disclosure>}
 
       {/* Tabs */}
       <div data-testid="C6-0" role="tablist" onKeyDown={event=>handleGroupChoiceKey(event,"tab")} aria-label={t("breadcrumb.memberManagement")} className="flex items-center" style={{ gap: "var(--space-0-5)", borderBottom: "1px solid var(--line-soft)", marginBottom: 'var(--space-4)' }}>
@@ -529,20 +529,19 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
                 <Button
                   type="button"
                   onClick={handleBulkRemove}
-                  disabled={bulkBusy} variant="secondary" size="sm"
-                  style={{ color: "var(--rose)", borderColor: "color-mix(in oklch, var(--rose) 40%, transparent)" }}
+                  disabled={bulkBusy} variant="ghost" size="sm" touchHeight
                 >
                   {bulkBusy ? t("button.saving") : t("button.remove")}
                 </Button>
               </div>
             )}
             <div style={{ flex: 1 }} />
-            {canManage && <Button data-testid="C6-0-2" onClick={() => setTab("invite")} variant="primary" size="sm">{t("button.invite")}</Button>}
+            {canManage && <Button data-testid="C6-0-2" onClick={() => setTab("invite")} variant="primary">{t("button.invite")}</Button>}
           </div>
 
           {(memberPage > 0 || filteredMembers.length > 50) && <div className="flex gap-2">
-            <Button variant="secondary" size="sm" disabled={memberPage === 0} onClick={() => setMemberPage(page => page - 1)}>{t("members.previousPage")}</Button>
-            <Button variant="secondary" size="sm" disabled={(memberPage + 1) * 50 >= filteredMembers.length} onClick={() => setMemberPage(page => page + 1)}>{t("members.nextPage")}</Button>
+            <Button variant="secondary" size="sm" touchHeight disabled={memberPage === 0} onClick={() => setMemberPage(page => page - 1)}>{t("members.previousPage")}</Button>
+            <Button variant="secondary" size="sm" touchHeight disabled={(memberPage + 1) * 50 >= filteredMembers.length} onClick={() => setMemberPage(page => page + 1)}>{t("members.nextPage")}</Button>
           </div>}
           {Boolean(membersError) && <ErrorState title={t("error.membersLoadFailed")} onRetry={retryMembers} compact />}
           {membersLoading ? (
@@ -550,7 +549,7 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
           ) : membersError && members.length === 0 ? null : filteredMembers.length === 0 ? (
             <EmptyState icon={<Search size={ICON_SIZE.lg} style={{ marginInline: "auto" }} />} title={t("empty.noMembers")} compact />
           ) : (
-            <><p className="club-table-hint" id={management ? "club-management-table-hint" : "club-members-table-hint"}>{t("members.table.scrollHint")}</p><Card data-testid={management ? "C7-2" : "C6-2"} role="region" aria-label={t("breadcrumb.memberManagement")} aria-describedby={management ? "club-management-table-hint" : "club-members-table-hint"} tabIndex={0} className="club-members-table" padding="none" style={{ padding: 0, overflowX: "auto" }}>
+            <Card data-testid={management ? "C7-2" : "C6-2"} role="region" aria-label={t("breadcrumb.memberManagement")} tabIndex={0} data-selectable={isCreator || undefined} className="club-members-table" padding="none" style={{ padding: 0, overflowX: "auto" }}>
               {/* Header */}
               <div className="club-members-row club-members-row--header"
                 style={{
@@ -564,13 +563,15 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
               >
                 <div>
                   {isCreator && (
-                    <input
-                      type="checkbox"
+                    <Checkbox
+                      id={`club-${groupId}-select-all`}
                       checked={selectableMemberIds.length > 0 && selected.size === selectableMemberIds.length}
                       onChange={(e) => setSelected(e.target.checked ? new Set(selectableMemberIds) : new Set())}
                       aria-label={t("members.selectAll")}
                     />
                   )}
+                  {/* 세로 목록에서는 열 제목이 없으므로 선택칸 옆에 이름을 보인다. */}
+                  {isCreator && <label htmlFor={`club-${groupId}-select-all`} className="club-member-label">{t("members.selectAll")}</label>}
                 </div>
                 <div>{t("members.table.name")}</div>
                 <div>{t("members.table.role")}</div>
@@ -599,8 +600,7 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
                   >
                     <div>
                       {isCreator && !isMe && (
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           checked={selected.has(m.id)}
                           onChange={() => toggleSel(m.id)}
                           aria-label={t("members.selectMember", { name: m.profile?.nickname ?? m.id })}
@@ -612,13 +612,13 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
                       <Text variant="bodyMedium" truncate tone="primary">
                         {m.profile?.nickname ?? m.id}
                       </Text>
-                      {isMe && <Chip style={{ fontSize: "var(--fs-2xs)", color: "var(--lime)" }}>{t("members.self")}</Chip>}
+                      {isMe && <Chip style={{ fontSize: "var(--ft-caption-size)", color: "var(--lime)" }}>{t("members.self")}</Chip>}
                     </Link>
-                    <div className="text-[length:var(--ft-body-size)]" style={{ color: role === "leader" ? "var(--lime)" : role === "co-leader" ? "var(--aqua)" : "var(--ink-2)" }}>
+                    <div className="club-member-role text-[length:var(--ft-body-size)]" style={{ color: role === "leader" ? "var(--lime)" : role === "co-leader" ? "var(--aqua)" : "var(--ink-2)" }}>
                       {ROLE_LABELS[role] ?? role}
                     </div>
-                    <Text as="div" variant="num" className="text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-2)" }}>{joinDate}</Text>
-                    <Text as="div" variant="num" className="text-[length:var(--ft-body-size)] text-right" style={{ color: "var(--ink-1)" }}>
+                    <Text as="div" variant="num" className="club-member-joined text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-2)" }}><span className="club-member-label">{t("members.table.joinedDate")} </span>{joinDate}</Text>
+                    <Text as="div" variant="num" className="club-member-stats text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-1)" }}>
                       {stats ? `${(stats.distance / 1000).toFixed(0)}km · ${stats.rideCount}${t("members.rideUnit")}` : "—"}
                     </Text>
                     <div className="club-member-actions">
@@ -634,6 +634,7 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
                             )}
                             variant="secondary"
                             size="sm"
+                            touchHeight
                           >
                             {roleBusyId === m.id
                               ? t("button.saving")
@@ -643,9 +644,9 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
                             type="button"
                             onClick={() => void handleRemoveMember(m.id, m.profile?.nickname ?? m.id)}
                             disabled={bulkBusy || roleBusyId === m.id}
-                            variant="secondary"
+                            variant="ghost"
                             size="sm"
-                            style={{ color: "var(--rose)", borderColor: "color-mix(in oklch, var(--rose) 40%, transparent)" }}
+                            touchHeight
                           >
                             {t("button.remove")}
                           </Button>
@@ -655,13 +656,12 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
                   </div>
                 );
               })}
-            </Card></>
+            </Card>
           )}
           {isCreator && (
-            <Card data-testid="C7-3" padding="none" className="mt-4 mb-4" style={{ padding: "var(--space-4)" }}>
-              <details ref={leadershipRef} id="club-leadership" className="club-leadership-details" tabIndex={-1} open={leadershipOpen} onToggle={event=>setLeadershipOpen(event.currentTarget.open)}>
-                <summary>{t("members.leadership.title")}</summary><div className="mt-4">
-              <p className="text-[length:var(--ft-body-size)] mt-1 mb-3" style={{ color: "var(--ink-3)" }}>
+            <Card data-testid="C7-3" padding="none" className="club-fold-card mt-4 mb-4" style={{ padding: "0 var(--space-4)" }}>
+              <Disclosure title={t("members.leadership.title")} id="club-leadership" className="club-leadership-details" tabIndex={-1} open={leadershipOpen} onToggle={event=>setLeadershipOpen(event.currentTarget.open)}>
+              <p className="text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-3)" }}>
                 {t("members.leadership.desc")}
               </p>
               {leadershipCandidates.length === 0 ? (
@@ -672,28 +672,27 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
                     <span className="block mb-1">{t("members.leadership.target")}</span>
                     <DropdownSelect value={leadershipTargetId} onChange={setLeadershipTargetId} disabled={leadershipBusy} className="club-leadership-select" label={t("members.leadership.target")} options={leadershipCandidates.map(member => ({ value: member.id, label: `${member.profile?.nickname ?? member.id}${member.role === "co-leader" ? ` · ${t("members.role.coLeader")}` : ""}` }))} />
                   </label>
-                  <label className="flex items-center text-[length:var(--ft-body-size)]" style={{ gap: "var(--space-2)", color: "var(--ink-2)" }}>
-                    <input
-                      type="checkbox"
+                  <div className="club-leadership-leave flex items-center text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-2)" }}>
+                    <Checkbox
+                      id="club-leave-after-transfer"
+                      aria-label={t("members.leadership.leaveAfterTransfer")}
                       checked={leaveAfterTransfer}
                       onChange={(event) => setLeaveAfterTransfer(event.target.checked)}
                       disabled={leadershipBusy}
                     />
-                    {t("members.leadership.leaveAfterTransfer")}
-                  </label>
+                    <label htmlFor="club-leave-after-transfer">{t("members.leadership.leaveAfterTransfer")}</label>
+                  </div>
                   <Button data-testid="C7-3-1"
                     type="button"
                     variant="secondary"
-                    size="sm"
                     disabled={!leadershipTargetId || leadershipBusy}
                     onClick={() => { void handleLeadershipTransfer(); }}
-                    style={{ color: "var(--amber)" }}
                   >
                     {leadershipBusy ? t("button.saving") : t("members.leadership.transfer")}
                   </Button>
                 </div>
               )}
-              </div></details>
+              </Disclosure>
             </Card>
           )}
         </section>
@@ -731,8 +730,8 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
                       </div>
                       {isCreator && (
                         <div className="flex items-center" style={{ gap: "var(--space-1-5)" }}>
-                          <Button data-testid="C7-1-1" type="button" onClick={() => handleApprove(p.userId)} variant="primary" size="sm">{t("button.approve")}</Button>
-                          <Button type="button" onClick={() => handleReject(p.userId)} variant="secondary" size="sm" style={{ color: "var(--rose)" }}>{t("button.reject")}</Button>
+                          <Button data-testid="C7-1-1" type="button" onClick={() => handleApprove(p.userId)} variant="primary" size="sm" touchHeight>{t("button.approve")}</Button>
+                          <Button type="button" onClick={() => handleReject(p.userId)} variant="ghost" size="sm" touchHeight>{t("button.reject")}</Button>
                         </div>
                       )}
                     </li>
@@ -748,8 +747,8 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
       {/* INVITE TAB */}
       {tab === "invite" && canManage && (
         <Card role="tabpanel" id={`club-${groupId}-panel-invite`} aria-labelledby={`club-${groupId}-tab-invite`} data-testid="C6-3" padding="none" style={{ padding: 'var(--space-4)' }}>
-          <h2 className="text-[length:var(--ft-title-size)] font-semibold" style={{ color: "var(--ink-0)", marginBottom: 'var(--space-2)' }}>{t("members.inviteLink")}</h2>
-          {invite.status === "failed" ? <div className="club-invite-load-error mb-4" role="alert"><Text as="p" variant="body">{t("invite.linkLoadFailed")}</Text><div className="flex items-center" style={{ gap: 'var(--space-2)' }}><Button variant="secondary" size="sm" onClick={()=>{ invite.retry(); setInvitationsAttempt(value=>value+1); }}>{t("invite.retry")}</Button>{regenerateCodeButton}</div></div> : invite.code ? <>
+          <h2 className="club-card-title" style={{ color: "var(--ink-0)", marginBottom: 'var(--space-2)' }}>{t("members.inviteLink")}</h2>
+          {invite.status === "failed" ? <div className="club-invite-load-error mb-4" role="alert"><Text as="p" variant="body">{t("invite.linkLoadFailed")}</Text><div className="flex items-center" style={{ gap: 'var(--space-2)' }}><Button variant="secondary" onClick={()=>{ invite.retry(); setInvitationsAttempt(value=>value+1); }}>{t("invite.retry")}</Button>{regenerateCodeButton}</div></div> : invite.code ? <>
           <div className="flex items-center" style={{ gap: 'var(--space-2)', marginBottom: 'var(--space-4)' }}>
             <code style={{ padding: "var(--space-2) var(--space-3)", background: "var(--bg-2)", border: "1px solid var(--line-soft)", borderRadius: "var(--r-md)", fontFamily: "var(--font-code)", color: "var(--lime)", flex: 1, minWidth: 0, overflowWrap: "anywhere", wordBreak: "break-word" }}>
               {invite.code ? buildGroupInviteUrl(invite.code, i18n.language) : ""}
@@ -767,7 +766,7 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
                 }
                 setInviteLinkCopied(true);
                 setTimeout(() => setInviteLinkCopied(false), 2000);
-              }} variant="secondary" size="sm"
+              }} variant="secondary"
             >
               {inviteLinkCopied ? t("invite.copied") : t("button.copy")}
             </Button>
@@ -779,8 +778,8 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
           </p>
 
           {invite.details && <p className="mb-4" data-testid="C6-3-lifecycle">{t("settings.inviteLifecycle", {date: new Date(invite.details.expiresAt).toLocaleDateString(localeTag()),used:invite.details.useCount,limit:invite.details.useLimit})}</p>}
-          <div className="flex flex-wrap gap-2 mb-4"><Button onClick={() => setShowInvite(true)} variant="secondary" size="sm">{t("invite.directLabel")}</Button></div>
-          {invitationsError && invite.status !== "failed" && <div role="alert" className="club-invite-load-error mb-4"><Text as="p" variant="body">{t("invite.historyLoadFailed")}</Text><Button variant="secondary" size="sm" onClick={()=>setInvitationsAttempt(value=>value+1)}>{t("invite.retry")}</Button></div>}
+          <div className="flex flex-wrap gap-2 mb-4"><Button onClick={() => setShowInvite(true)} variant="secondary">{t("invite.directLabel")}</Button></div>
+          {invitationsError && invite.status !== "failed" && <div role="alert" className="club-invite-load-error mb-4"><Text as="p" variant="body">{t("invite.historyLoadFailed")}</Text><Button variant="secondary" onClick={()=>setInvitationsAttempt(value=>value+1)}>{t("invite.retry")}</Button></div>}
           {invitations.length > 0 && (
             <div data-testid="C6-3-2">
               <h3 className="text-[length:var(--ft-subtitle-size)] font-semibold" style={{ color: "var(--ink-1)", marginBottom: 'var(--space-2)' }}>{t("members.sentInvitations")}</h3>
@@ -788,7 +787,7 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
                 {invitations.map((inv, i) => (
                   <li key={i} className="flex items-center justify-between" style={{ padding: "6px 0", borderBottom: "1px dashed var(--line-soft)", fontSize: "var(--ft-body-size)" }}>
                     <span style={{ color: "var(--ink-1)" }}>{inv.email}</span>
-                    <Chip style={{ fontSize: "var(--fs-2xs)", color: inv.status === "accepted" ? "var(--lime)" : "var(--ink-3)" }}>
+                    <Chip style={{ fontSize: "var(--ft-caption-size)", color: inv.status === "accepted" ? "var(--lime)" : "var(--ink-3)" }}>
                       {inv.status === "accepted" ? t("members.invitationStatus.accepted") : t("members.invitationStatus.pending")}
                     </Chip>
                   </li>

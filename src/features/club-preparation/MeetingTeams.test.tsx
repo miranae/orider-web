@@ -175,9 +175,41 @@ describe("조 명단 복사·편집은 제목 옆 아이콘으로 둔다", () =>
     expect(screen.queryByRole("button", { name: "조편성 편집" })).toBeNull();
   });
   it("주최자가 아니면 복사·편집 아이콘을 보여주지 않는다", () => {
-    renderWithProviders(wrap(initial, 1, vi.fn(), undefined, false));
+    const teams = createInitialTeamDraft(initial.registrations, 2);
+    renderWithProviders(wrap({ ...initial, teams }, 1, vi.fn(), undefined, false));
+    expect(screen.getByText("함께 달릴 조")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "명단 복사" })).toBeNull();
     expect(screen.queryByRole("button", { name: "조 나누기" })).toBeNull();
+  });
+});
+
+describe("회원에게 보이는 조편성", () => {
+  const teams = [{ id: "one", name: "바람조", memberIds: ["a"] }];
+  it("조가 없으면 회원에게는 아무것도 그리지 않고 주최자에게는 빈 안내 하나만 보인다", () => {
+    const view = renderWithProviders(wrap(initial, 1, vi.fn(), undefined, false));
+    expect(document.getElementById("meeting-teams")).toBeNull();
+    view.rerender(wrap(initial, 1, vi.fn()));
+    expect(screen.getByText("아직 조편성이 없어요.")).toBeInTheDocument();
+    expect(screen.queryByText("현재 배정된 조가 없어요.")).toBeNull();
+  });
+  it("조가 있으면 회원에게 조 명단을 보이되 미배정 이름은 주최자에게만 보인다", () => {
+    const meeting = { ...initial, teams };
+    const view = renderWithProviders(wrap(meeting, 1, vi.fn(), undefined, false));
+    expect(screen.getByRole("region", { name: "바람조" })).toBeInTheDocument();
+    expect(screen.queryByText("보리")).toBeNull();
+    expect(screen.queryByRole("heading", { name: /미배정/ })).toBeNull();
+    view.rerender(wrap(meeting, 1, vi.fn()));
+    expect(screen.getByText("보리")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /미배정/ })).toBeInTheDocument();
+  });
+  it("편집 중 주최 권한이 사라져도 작성하던 조와 미배정 명단을 남긴다", () => {
+    const view = renderWithProviders(wrap(initial, 1, vi.fn()));
+    fireEvent.click(screen.getByRole("button", { name: "조 나누기" }));
+    view.rerender(wrap(initial, 1, vi.fn(), undefined, false));
+    expect(screen.getByRole("heading", { name: /미배정/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "편집 취소" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "편집 취소" }));
+    expect(document.getElementById("meeting-teams")).toBeNull();
   });
 });
 
@@ -220,7 +252,7 @@ describe("5명 조편성 조정", () => {
     expect(
       screen
         .getAllByText("조 설정")
-        .every((summary) => !summary.parentElement?.hasAttribute("open")),
+        .every((summary) => summary.closest("details")?.open === false),
     ).toBe(true);
     expect(screen.queryAllByRole("combobox")).toHaveLength(0);
     const choose = (n: number) =>

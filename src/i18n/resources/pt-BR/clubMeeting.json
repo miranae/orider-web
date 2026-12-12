@@ -326,7 +326,6 @@
     "closing_the_room_also_ends_the": "Fechar a sala também encerra a chamada para todos os conectados.",
     "confirm_close": "Confirmar fechamento",
     "go_back": "Voltar",
-    "join_here_after_the_organizer_opens": "Entre aqui depois que o organizador abrir uma sala de voz.",
     "open_voice_room": "Abrir sala de voz",
     "retry_room_setup": "Tentar configurar a sala novamente"
   },
@@ -400,7 +399,6 @@
   },
   "meetingPeopleCopy": {
     "cancelled": "{{value1}} cancelado",
-    "no_one_is_waiting": "Ninguém está esperando.",
     "place_offered": "Vaga oferecida",
     "you": "Você",
     "message": "{{value1}}",
@@ -600,9 +598,6 @@
     "this_meeting_was_cancelled": "Este encontro foi cancelado.",
     "this_meeting_has_ended_check_your": "Este encontro terminou. Veja seu resultado abaixo.",
     "my_attendance": "Minha presença",
-    "groups": "Grupos",
-    "jump_to_notices": "Ir para os avisos",
-    "jump_to_roster": "Ir para a lista",
     "ride_together_indoors": "Pedalem juntos no indoor",
     "select_this_meeting_on_the_app": "Selecione este encontro na tela de preparação de pedal do aplicativo. Conecte sua bike e o rolo de treino e comece no horário combinado; a rota do encontro é aplicada automaticamente. Acompanhem o progresso uns dos outros no mapa do encontro, onde os ciclistas no indoor aparecem como \"Indoor\".",
     "attending_waiting": "{{value1}} / {{value2}} confirmados · {{value3}} em espera",

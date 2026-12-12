@@ -1,8 +1,8 @@
 import { mt } from "./meetingText";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Mountain, Pencil, Route } from "lucide-react";
-import { Card, Chip, IconButton } from "../../theme/components";
+import { Card, Chip, Disclosure, IconButton } from "../../theme/components";
 import type { Meeting } from "./domain";
 import ClubCourseMap from "./ClubCourseMap";
 import "./coursePreview.css";
@@ -53,6 +53,7 @@ export default function CoursePreview({
   onConfirmCourse,
   onPrepareCourse,
   descriptionMode = "full",
+  summary,
 }: {
   meeting: Meeting;
   onEdit?: () => void;
@@ -61,6 +62,8 @@ export default function CoursePreview({
   /** 코스 확정 권한이 있을 때 「최종 코스 준비 중」 칩을 누르면 확정 칸으로 데려간다. */
   onConfirmCourse?: () => void;
   descriptionMode?: "full" | "course-only";
+  /** 카드 맨 위에 놓는 거리·획득고도 요약. */
+  summary?: ReactNode;
 }) {
   const [pendingNoteOpen, setPendingNoteOpen] = useState(false);
   const { i18n } = useTranslation();
@@ -71,6 +74,9 @@ export default function CoursePreview({
   const stops = meeting.courseStops?.length
     ? meeting.courseStops
     : [meeting.place, mt("주요 경유지 준비 중")];
+  const highlights = meeting.courseHighlights || (descriptionMode === "full" ? meeting.description : "");
+  // 모임 상세의 참가자에게는 아직 준비되지 않은 칸의 빈 안내를 되풀이하지 않는다.
+  const showEmpty = descriptionMode === "full" || !!onEdit;
   return (
     <Card className="cp-course-preview" aria-label={mt("코스 소개와 코스맵")}>
       <div className="cp-section-heading">
@@ -113,12 +119,9 @@ export default function CoursePreview({
           )}
         </p>
       )}
-      <p>
-        {meeting.courseHighlights ||
-          (descriptionMode === "full" ? meeting.description : "") ||
-          mt("함께 달릴 코스의 특징과 보급 장소를 준비하고 있어요.")}
-      </p>
-      <ClubCourseMap meeting={meeting} onPrepareCourse={onPrepareCourse} />
+      {summary}
+      {(highlights || showEmpty) && <p>{highlights || mt("함께 달릴 코스의 특징과 보급 장소를 준비하고 있어요.")}</p>}
+      <ClubCourseMap meeting={meeting} onPrepareCourse={onPrepareCourse} hideWhenEmpty={!showEmpty} />
       {meeting.courseSource && (
         <p className="cp-muted">
           {mt("코스 출처 ·")}
@@ -127,12 +130,7 @@ export default function CoursePreview({
       )}
       {checkpoints.length > 0 && (
         <section className="cp-stack" aria-label={mt("코스 체크포인트")}>
-          <details>
-            <summary>
-              {mt("경유지 상세 안내 (")}
-              {checkpoints.length}
-              {mt("개)")}
-            </summary>
+          <Disclosure title={<>{mt("경유지 상세 안내 (")}{checkpoints.length}{mt("개)")}</>}>
             {checkpoints.some((point) => point.source === "segments") && (
               <p className="cp-muted">
                 <InfoTip
@@ -165,10 +163,10 @@ export default function CoursePreview({
                 </li>
               ))}
             </ol>
-          </details>
+          </Disclosure>
         </section>
       )}
-      {checkpoints.length === 0 && (
+      {checkpoints.length === 0 && (showEmpty || !!meeting.courseStops?.length) && (
         <ol className="cp-course-stops">
           {stops.map((stop, index) => (
             <li key={`${index}-${stop}`}>
@@ -178,7 +176,7 @@ export default function CoursePreview({
           ))}
         </ol>
       )}
-      <MeetingSegmentCards segments={meeting.segments} onEdit={onEdit} />
+      {(showEmpty || !!meeting.segments?.length) && <MeetingSegmentCards segments={meeting.segments} onEdit={onEdit} />}
     </Card>
   );
 }

@@ -326,7 +326,6 @@
     "closing_the_room_also_ends_the": "關閉語音頻道後，所有連線中的人通話也會結束。",
     "confirm_close": "確定關閉頻道",
     "go_back": "返回",
-    "join_here_after_the_organizer_opens": "主辦人開啟語音頻道後，即可在此加入。",
     "open_voice_room": "開啟語音頻道",
     "retry_room_setup": "重試頻道準備"
   },
@@ -400,7 +399,6 @@
   },
   "meetingPeopleCopy": {
     "cancelled": "取消參加 {{value1}} 人",
-    "no_one_is_waiting": "沒有候補中的成員。",
     "place_offered": "名額邀請中",
     "you": "我",
     "message": "{{value1}} 人",
@@ -600,9 +598,6 @@
     "this_meeting_was_cancelled": "此聚會已取消。",
     "this_meeting_has_ended_check_your": "此聚會已結束，請在下方查看您的結果。",
     "my_attendance": "我的參加狀態",
-    "groups": "分組",
-    "jump_to_notices": "前往公告",
-    "jump_to_roster": "前往名單",
     "ride_together_indoors": "在室內一起騎",
     "select_this_meeting_on_the_app": "請在 App 的騎乘準備畫面中選擇此聚會。連接室內自行車與訓練台，並在約定時間開始，即會自動套用聚會路線。可在聚會地圖上查看彼此的進度，室內參加者會標示為「室內」。",
     "attending_waiting": "參加 {{value1}} / {{value2}} 人 · 候補 {{value3}} 人",

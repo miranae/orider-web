@@ -290,10 +290,12 @@ it("keeps exact range and formatted coverage accessible without adding visible c
   await open();
   fireEvent.click(screen.getByRole("button", { name: "시간 (실제 시각)" }));
   act(() => elevation.mock.lastCall?.[0].onViewportChange([0, 3532 / 60], [0, 60]));
-  expect(screen.getByTestId("ride-range-context")).toHaveTextContent("58:52");
+  // 화면 줄은 범위 이름만(숫자는 차트의 「현재 구간」과 중복), 정확한 범위·폭은 산출 기준 설명에 남긴다.
+  expect(screen.getByTestId("ride-range-context")).toHaveTextContent(/^보이는 구간 관측 평균$/);
   const panel = screen.getByTestId("ride-chart-inspection");
   fireEvent.click(within(panel).getByRole("button", { name: /구간 평균 산출 기준/ }));
   expect(await screen.findByRole("tooltip")).toHaveTextContent("관측 58:52");
+  expect(screen.getByRole("tooltip")).toHaveTextContent(/· 58:52 ·/);
   expect(panel).not.toHaveTextContent("3532.0");
 });
 

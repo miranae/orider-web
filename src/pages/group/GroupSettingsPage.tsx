@@ -1,7 +1,7 @@
 import { isSportUiEnabled } from "../../config/sportFeatures";
 import { handleGroupChoiceKey } from "../../features/group/groupControlKeys";
 import { Users } from "lucide-react";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { LocalizedLink as Link } from "../../components/LocalizedLink";
@@ -13,15 +13,19 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useDialog } from "../../contexts/DialogContext";
 import { useToast } from "../../contexts/ToastContext";
 import { useGroup, useGroupMemberRole } from "../../hooks/useGroup";
+import { useMobile } from "../../hooks/useMobile";
 import { canManageGroup } from "../../features/group/groupPermissions";
 import GroupSubNav from "../../components/group/GroupSubNav";
 import VisibilityToggle from "../../components/group/VisibilityToggle";
 import { EmptyState, ErrorState } from "../../components/redesign";
 import type { GroupApproval, GroupKind, GroupToggles } from "@shared/types";
-import { Button, Card, Switch, Text, Input, Textarea } from "../../theme/components";
+import { Button, Card, Chip, Disclosure, Switch, Text, Input, Textarea } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 
+type FoldedSection = "rules" | "permissions" | "monthlyGoal";
+
 export default function GroupSettingsPage() {
+  const mobile = useMobile();
   const { auth, firestore } = useFirebaseServices();
   const { t } = useTranslation("group");
   const { groupId } = useParams();
@@ -80,15 +84,28 @@ export default function GroupSettingsPage() {
   const editRevision = useRef(0);
   const saveContext = useRef(0);
 
-  const markDirty = () => {
+  // 휴대폰에서 접히는 묶음별 마지막 편집 시점 — 접힌 제목의 「수정됨」 표시에 쓴다.
+  const [editedSections, setEditedSections] = useState<Partial<Record<FoldedSection, number>>>({});
+
+  const markDirty = (section?: FoldedSection) => {
     editRevision.current += 1;
     dirtyRef.current = true; setDirty(true);
+    if (section) {
+      const revision = editRevision.current;
+      setEditedSections((prev) => ({ ...prev, [section]: revision }));
+    }
   };
+
+  /** 휴대폰은 자주 바꾸지 않는 묶음을 접어 둔다. 데스크톱은 펼친 카드 그대로. */
+  const section = (id: FoldedSection, title: string, heading: ReactNode, children: ReactNode) => mobile
+    ? <Disclosure title={<span className="club-settings-fold-title">{title}{editedSections[id] !== undefined && <Chip variant="accent">{t("settings.modified")}</Chip>}</span>}>{children}</Disclosure>
+    : <>{heading}{children}</>;
+  const sectionCard = mobile ? { className: "club-fold-card", style: { padding: "0 var(--space-4)" } } : { style: { padding: "var(--space-5)" } };
 
   useEffect(() => {
     saveContext.current += 1;
     editRevision.current += 1;
-    dirtyRef.current = false; setDirty(false);
+    dirtyRef.current = false; setDirty(false); setEditedSections({});
     setSaving(false); setDeleting(false); setShowDeleteConfirm(false);
     seededGroupIdRef.current = null;
     return () => { saveContext.current += 1; };
@@ -123,7 +140,7 @@ export default function GroupSettingsPage() {
   };
 
   const toggleFlag = (k: keyof GroupToggles) => {
-    markDirty();
+    markDirty("permissions");
     setToggles((prev) => ({ ...prev, [k]: !prev[k] }));
   };
 
@@ -190,6 +207,8 @@ export default function GroupSettingsPage() {
         monthlyGoalKm: Math.max(0, Math.min(1_000_000, monthlyGoalKm)),
       });
       if (!current()) return;
+      // 저장을 누른 뒤에 다시 고친 묶음만 「수정됨」으로 남긴다.
+      setEditedSections((prev) => Object.fromEntries(Object.entries(prev).filter(([, edited]) => edited > revision)));
       if (revision === editRevision.current) { dirtyRef.current = false; setDirty(false); }
       showToast(t("settings.saveSuccess"));
     } catch (err) {
@@ -225,9 +244,9 @@ export default function GroupSettingsPage() {
       <div className="club-settings-grid">
         <div className="club-settings-main">
         {/* 프로필 */}
-        <Card data-testid="C7-4" padding="none" style={{ padding: 'var(--space-5)' }}>
+        <Card data-testid="C7-4" padding={mobile ? "card" : "none"} style={mobile ? undefined : { padding: 'var(--space-5)' }}>
           <h2 className="text-[length:var(--ft-title-size)] font-semibold mb-4" style={{ color: "var(--ink-1)" }}>{t("settings.profile")}</h2>
-          <div className="grid gap-3" style={{ gridTemplateColumns: "100px 1fr", marginBottom: 'var(--space-4)' }}>
+          <div className="grid gap-3" style={{ gridTemplateColumns: "100px minmax(0, 1fr)", marginBottom: 'var(--space-4)' }}>
             <div>
               <label className="club-settings-label" htmlFor="club-settings-badge">{t("settings.badge")}</label>
               <Input id="club-settings-badge"
@@ -287,7 +306,7 @@ export default function GroupSettingsPage() {
                     onClick={() => {
                       markDirty();
                       setKind(k);
-                    }} variant="secondary" size="sm"
+                    }} variant="secondary" size="sm" touchHeight
                     style={{ background: active ? "var(--bg-3)" : "transparent", color: active ? "var(--ink-0)" : "var(--ink-3)", fontWeight: active ? 600 : 400 }}
                   >
                     {KIND_LABELS[k]}
@@ -306,7 +325,7 @@ export default function GroupSettingsPage() {
                     key={o.v}
                     type="button"
                     onClick={() => toggleSport(o.v)}
-                    aria-pressed={active} variant="secondary" size="sm"
+                    aria-pressed={active} variant="secondary" size="sm" touchHeight
                     style={{ background: active ? "var(--bg-3)" : "transparent", color: active ? "var(--ink-0)" : "var(--ink-3)", fontWeight: active ? 600 : 400 }}
                   >
                     {o.label}
@@ -325,19 +344,20 @@ export default function GroupSettingsPage() {
               }}
               className="w-full px-3 py-2 rounded-[var(--r-md)] text-[length:var(--ft-body-medium-size)] resize-none"
               style={{ background: "var(--bg-2)", border: "1px solid var(--line)", color: "var(--ink-1)" }}
-              rows={3}
+              rows={mobile ? 2 : 3}
               maxLength={200}
             />
           </div>
         </Card>
 
         {/* 그룹 규칙 */}
-        <Card padding="none" style={{ padding: 'var(--space-5)' }}>
-          <h2 className="text-[length:var(--ft-title-size)] font-semibold mb-4" style={{ color: "var(--ink-1)" }}><label htmlFor="club-settings-rules">{t("settings.rules")}</label></h2>
+        <Card padding="none" {...sectionCard}>
+          {section("rules", t("settings.rules"), <h2 className="text-[length:var(--ft-title-size)] font-semibold mb-4" style={{ color: "var(--ink-1)" }}><label htmlFor="club-settings-rules">{t("settings.rules")}</label></h2>, <>
           <Textarea id="club-settings-rules"
+            aria-label={t("settings.rules")}
             value={rules}
             onChange={(e) => {
-              markDirty();
+              markDirty("rules");
               setRules(e.target.value);
             }}
             className="w-full px-3 py-2 rounded-[var(--r-md)] text-[length:var(--ft-body-medium-size)] resize-none"
@@ -347,12 +367,13 @@ export default function GroupSettingsPage() {
             placeholder={t("settings.rulesPlaceholder")}
           />
           <div className="text-[length:var(--ft-body-size)] text-right mt-1" style={{ color: "var(--ink-4)" }}>{rules.length}/500</div>
+          </>)}
         </Card>
 
         </div>
         <div className="club-settings-aside">
         {/* 공개 & 가입 */}
-        {isCreator && <Card data-testid="C7-4-2" padding="none" style={{ padding: 'var(--space-5)' }}>
+        {isCreator && <Card data-testid="C7-4-2" padding={mobile ? "card" : "none"} style={mobile ? undefined : { padding: 'var(--space-5)' }}>
           <h2 className="text-[length:var(--ft-title-size)] font-semibold mb-4" style={{ color: "var(--ink-1)" }}>{t("settings.visibility")}</h2>
           <div style={{ marginBottom: 'var(--space-4)' }}>
             <Text as="div" variant="bodyMedium" style={{ marginBottom: "var(--space-1-5)" }}>{t("settings.visibilityLabel")}</Text>
@@ -379,7 +400,7 @@ export default function GroupSettingsPage() {
                     onClick={() => {
                       markDirty();
                       setApproval(o.v);
-                    }} variant="secondary" size="sm"
+                    }} variant="secondary" size="sm" touchHeight
                     style={{ background: active ? "var(--bg-3)" : "transparent", color: active ? "var(--ink-0)" : "var(--ink-3)", fontWeight: active ? 600 : 400 }}
                   >
                     {o.label}
@@ -390,33 +411,33 @@ export default function GroupSettingsPage() {
           </div>
         </Card>}
 
-        <section data-testid="C7-5"><Card data-testid="C7-5-1" padding="none" style={{padding:'var(--space-5)'}}>
-          <h2 className="club-card-title mb-4">{t("settings.permissions")}</h2>
-          {([
+        <section data-testid="C7-5"><Card data-testid="C7-5-1" padding="none" {...sectionCard}>
+          {section("permissions", t("settings.permissions"), <h2 className="club-card-title mb-4">{t("settings.permissions")}</h2>, <div>{([
             {title: "settings.permissionsSharing", keys: ["membersPost", "ridePhotos", "showInDirectory"]},
             {title: "settings.permissionsNotifications", keys: ["notifyMembers", "postEvents"]},
-          ] as const).map(section => <section key={section.title} className="club-settings-toggle-section">
-            <Text as="h3" variant="subtitle">{t(section.title)}</Text>
-            {section.keys.map(key => <div key={key} className="club-settings-toggle-row">
+          ] as const).map(part => <section key={part.title} className="club-settings-toggle-section">
+            <Text as="h3" variant="subtitle">{t(part.title)}</Text>
+            {part.keys.map(key => <div key={key} className="club-settings-toggle-row">
               <div><label htmlFor={`club-settings-${key}`} className="club-settings-label">{TOGGLE_LABELS[key].label}</label><p id={`club-settings-${key}-hint`}>{TOGGLE_LABELS[key].desc}</p></div>
               <Switch id={`club-settings-${key}`} aria-describedby={`club-settings-${key}-hint`} checked={toggles[key]} onChange={()=>toggleFlag(key)} />
             </div>)}
-          </section>)}
+          </section>)}</div>)}
         </Card></section>
 
         {/* 월간 팀 목표 */}
-        <Card padding="none" style={{ padding: 'var(--space-5)' }}>
-          <h2 className="text-[length:var(--ft-title-size)] font-semibold mb-2" style={{ color: "var(--ink-1)" }}><label htmlFor="club-settings-monthly-goal">{t("settings.monthlyGoal.title")}</label></h2>
+        <Card padding="none" {...sectionCard}>
+          {section("monthlyGoal", t("settings.monthlyGoal.title"), <h2 className="text-[length:var(--ft-title-size)] font-semibold mb-2" style={{ color: "var(--ink-1)" }}><label htmlFor="club-settings-monthly-goal">{t("settings.monthlyGoal.title")}</label></h2>, <>
           <p className="text-[length:var(--ft-body-size)] mb-3" style={{ color: "var(--ink-3)" }}>{t("settings.monthlyGoal.desc")}</p>
           <div className="flex items-center" style={{ gap: "var(--space-2)" }}>
             <Input id="club-settings-monthly-goal"
+              aria-label={t("settings.monthlyGoal.title")}
               type="number"
               min={0}
               max={1_000_000}
               step={10}
               value={monthlyGoalKm}
               onChange={(event) => {
-                markDirty();
+                markDirty("monthlyGoal");
                 setMonthlyGoalKm(Number(event.target.value) || 0);
               }}
               className="px-3 py-2 rounded-[var(--r-md)] text-[length:var(--ft-body-medium-size)]"
@@ -424,12 +445,13 @@ export default function GroupSettingsPage() {
             />
             <Text variant="unit">km</Text>
           </div>
+          </>)}
         </Card>
 
         </div>
       </div>
         {/* 저장 */}
-        <div className="club-settings-save-bar">
+        <div className="club-settings-save-bar" data-dirty={dirty || undefined}>
           <Text as="p" variant="body" tone="secondary" role="status">{saving ? t("button.saving") : dirty ? t("settings.unsavedChanges") : t("settings.noChanges")}</Text>
           <Button data-testid="C7-0"
             onClick={handleSave}
@@ -440,9 +462,9 @@ export default function GroupSettingsPage() {
         </div>
 
         {/* 그룹 삭제는 소유권이 있는 생성자에게만 허용한다. */}
-        {isCreator && <section data-testid="C7-7"><Card data-testid="C7-7-1" padding="none" style={{padding:"var(--space-5)",borderColor:"color-mix(in srgb, var(--rose) 30%, transparent)"}}
+        {isCreator && <section data-testid="C7-7"><Card data-testid="C7-7-1" padding="none" className="club-fold-card" style={{padding:"0 var(--space-4)",borderColor:"color-mix(in srgb, var(--rose) 30%, transparent)"}}
         >
-          <details className="club-settings-danger"><summary>{t("settings.dangerZone")}</summary><div className="mt-4">
+          <Disclosure className="club-settings-danger" title={t("settings.dangerZone")}><div>
           <p className="text-[length:var(--ft-body-size)] mb-2" style={{ color: "var(--ink-2)" }}>
             {t("settings.deleteDescription")}
           </p>
@@ -468,13 +490,13 @@ export default function GroupSettingsPage() {
               </Button>
             </div>
           ) : (
-            <Button size="sm" variant="danger"
+            <Button variant="danger"
               onClick={() => setShowDeleteConfirm(true)}
             >
               {t("button.deleteGroup")}
             </Button>
           )}
-          </div></details>
+          </div></Disclosure>
         </Card></section>}
     </div>
   );

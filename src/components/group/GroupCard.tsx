@@ -90,7 +90,7 @@ export default function GroupCard({ group, showJoinButton, showMyRole, onJoin, j
           width: "calc(var(--space-8) + var(--space-2))", height: "calc(var(--space-8) + var(--space-2))", borderRadius: "var(--r-lg)",
           background: "var(--bg-2)",
           display: "grid", placeItems: "center",
-          fontSize: "var(--fs-md)", fontWeight: 800, color: meta.color, letterSpacing: "-0.02em",
+          fontSize: "var(--ft-body-medium-size)", fontWeight: 800, color: meta.color, letterSpacing: "-0.02em",
           flexShrink: 0, whiteSpace: "nowrap", overflow: "hidden", lineHeight: 1,
         }}
       >
@@ -114,7 +114,7 @@ export default function GroupCard({ group, showJoinButton, showMyRole, onJoin, j
             <Chip style={{ color: "var(--lime)", fontSize: "var(--ft-caption-size)", padding: "1px 6px", whiteSpace: "nowrap" }}>{t("card.leader")}</Chip>
           )}
         </div>
-        <div className="flex items-center flex-wrap text-[length:var(--fs-sm)]" style={{ gap: 'var(--space-1)', color: "var(--ink-2)", marginBottom: "var(--space-1-5)" }}>
+        <div className="flex items-center flex-wrap text-[length:var(--ft-body-small-size)]" style={{ gap: 'var(--space-1)', color: "var(--ink-2)", marginBottom: "var(--space-1-5)" }}>
           <span aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", color: meta.color }}>{meta.icon}</span>
           {/* 종목 15 청록 (K5) */}
           <span style={{ color: "var(--control-accent-text)" }}>{kindLabel ?? t(meta.labelKey)}</span>
@@ -125,7 +125,7 @@ export default function GroupCard({ group, showJoinButton, showMyRole, onJoin, j
           </>)}
         </div>
         {group.description && !why && (
-          <p className="text-[length:var(--fs-sm)] line-clamp-2" style={{ color: "var(--ink-2)", margin: 0 }}>{group.description}</p>
+          <p className="text-[length:var(--ft-body-small-size)] line-clamp-2" style={{ color: "var(--ink-2)", margin: 0 }}>{group.description}</p>
         )}
         {why && (
           <p className="text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-2)", margin: 0 }}>{why}</p>
@@ -151,7 +151,7 @@ export default function GroupCard({ group, showJoinButton, showMyRole, onJoin, j
             {joinUnconfirmed && !joinPending && !joining && !joinChecking ? (
               // 「가입 확인 필요」를 누르면 클럽 화면으로 — 거기서 이 클럽 하나의 회원 여부를 읽는다.
               // 목록 다시 읽기는 같은 이유로 또 실패하므로 두지 않는다(#1574).
-              <Link data-testid="C0-2-3" to={`/club/${group.id}`} className={buttonClass({ variant: "primary", size: "sm" })}>
+              <Link data-testid="C0-2-3" to={`/club/${group.id}`} className={buttonClass({ variant: "primary", size: "sm", touchHeight: true })}>
                 {t("card.joinUnconfirmed")}
               </Link>
             ) : (
@@ -159,7 +159,7 @@ export default function GroupCard({ group, showJoinButton, showMyRole, onJoin, j
               type="button"
               // 「승인 대기」를 누르면 다시 신청하지 않고 내 가입 신청 기록의 그 행으로 데려간다.
               onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (joinPending) onShowPendingRequest?.(); else onJoin(); }}
-              disabled={joining || (joinPending && !onShowPendingRequest) || joinChecking || joinUnconfirmed} variant={joinPending ? "secondary" : "primary"} size="sm"
+              disabled={joining || (joinPending && !onShowPendingRequest) || joinChecking || joinUnconfirmed} variant={joinPending ? "secondary" : "primary"} size="sm" touchHeight
             >
               {joinPending ? t("card.joinPending") : joining ? t("card.joining") : joinChecking ? t("card.joinChecking") : joinUnconfirmed ? t("card.joinUnconfirmed") : t("card.join")}
             </Button>

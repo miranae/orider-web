@@ -287,6 +287,7 @@ function ControlsCatalog() {
         <section id="cards" className="catalog-section">
           <Section title="요약과 상세" description="핵심 결과는 본문에, 표와 계산 근거는 같은 펼침 패턴에 둡니다.">
             <Disclosure title="수치와 계산 기준" description="필요할 때 원본 수치와 비교 범위를 확인합니다."><Text as="p" variant="bodySmall">이번 활동 240 W · 최근 90일 최고 260 W. 비교 기준의 날짜와 출처는 상세 정보와 함께 표시합니다.</Text></Disclosure>
+            <Disclosure variant="panel" title="모임 관리" description="모집 상태와 조 편성을 바꿉니다."><Text as="p" variant="bodySmall">panel · 본문과 떨어진 관리 도구 묶음은 채운 면과 제목 크기의 요약으로 둡니다.</Text></Disclosure>
           </Section>
           <div className="catalog-section-heading"><Text as="h2" variant="title">카드와 섹션</Text><Text as="p" variant="body" tone="tertiary">카드는 독립된 콘텐츠를, 섹션은 이어지는 정보의 순서와 위계를 만듭니다.</Text></div>
           <div className="catalog-card-grid">

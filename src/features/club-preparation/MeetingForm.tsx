@@ -3,8 +3,10 @@ import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { logClientError } from "../../services/errorLogger";
 import { mt } from "./meetingText";
 import { twoDecimals } from "./checkpointPresentation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "../../theme/components/Button";
+import { Checkbox } from "../../theme/components/Checkbox";
+import { Disclosure } from "../../theme/components/Disclosure";
 import { Stack } from "../../theme/components/Stack";
 import { Field, Input, Select, Textarea } from "../../theme/components/Input";
 import type { CourseSource, Meeting, MeetingVenue, State } from "./domain";
@@ -111,6 +113,8 @@ export default function MeetingForm({
   const [preview, setPreview] = useState(false);
   const [dateConfirmed, setDateConfirmed] = useState(false);
   const [outdoorChangesConfirmed, setOutdoorChangesConfirmed] = useState(false);
+  const dateCheckId = useId();
+  const outdoorCheckId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const autoPlace = useRef<string | null>(recovery.autoPlace ?? null);
   const courseReadyRef = useRef<HTMLSelectElement>(null);
@@ -451,7 +455,7 @@ export default function MeetingForm({
             </span>
             <h2>{draft.title}</h2>
           </div>
-          <Button size="sm" disabled={saving} onClick={() => setPreview(false)}>
+          <Button disabled={saving} onClick={() => setPreview(false)}>
             {mt("작성으로 돌아가기")}
           </Button>
         </div>
@@ -519,27 +523,33 @@ export default function MeetingForm({
           )}
           {/* 날짜 확인은 「모집 시작」 바로 위에 둔다 — 체크 전에는 버튼이 꺼져 있어, 떨어져 있으면 이유를 찾지 못한다. */}
           {!existing && (
-            <label className="cp-date-check">
-              <input
-                type="checkbox"
+            <Stack direction="row" align="center" className="cp-date-check">
+              <Checkbox
+                id={dateCheckId}
+                aria-label={`${meetingDateTimeLabel(draft.date, draft.time, locale)}${mt("에 개최하는 모임이 맞습니다.")}`}
                 disabled={saving}
                 checked={dateConfirmed}
                 onChange={(event) => setDateConfirmed(event.target.checked)}
-              />{" "}
-              {meetingDateTimeLabel(draft.date, draft.time, locale)}
-              {mt("에 개최하는 모임이 맞습니다.")}
-            </label>
+              />
+              <label htmlFor={dateCheckId}>
+                {meetingDateTimeLabel(draft.date, draft.time, locale)}
+                {mt("에 개최하는 모임이 맞습니다.")}
+              </label>
+            </Stack>
           )}
           {requiresOutdoorConfirmation && (
-            <label className="cp-date-check">
-              <input
-                type="checkbox"
+            <Stack direction="row" align="center" className="cp-date-check">
+              <Checkbox
+                id={outdoorCheckId}
+                aria-label={mt("위에 표시된 실외 집결·합류·안내 정보가 변경되거나 삭제되는 것을 확인했습니다.")}
                 disabled={saving}
                 checked={outdoorChangesConfirmed}
                 onChange={(event) => setOutdoorChangesConfirmed(event.target.checked)}
-              />{" "}
-              {mt("위에 표시된 실외 집결·합류·안내 정보가 변경되거나 삭제되는 것을 확인했습니다.")}
-            </label>
+              />
+              <label htmlFor={outdoorCheckId}>
+                {mt("위에 표시된 실외 집결·합류·안내 정보가 변경되거나 삭제되는 것을 확인했습니다.")}
+              </label>
+            </Stack>
           )}
           <div onPointerDown={preserveActionPosition} className="cp-form-actions cp-form-actions--bottom cp-form-actions--bar mobile-form-actions">
             <Button disabled={saving} onClick={() => setPreview(false)}>
@@ -566,7 +576,6 @@ export default function MeetingForm({
             "작성하던 초안을 복구했어요. 게시된 모임 내용은 아직 바뀌지 않았습니다.",
           )}{" "}
           <Button
-            size="sm"
             variant="ghost"
             onClick={() => {
               clearDraft(scope);
@@ -582,7 +591,6 @@ export default function MeetingForm({
           <Resolvable resolve={fixResolve()}>{saveError}</Resolvable>
           {recovery.error && (
             <Button
-              size="sm"
               onClick={() => {
                 clearDraft(scope);
                 onClose();
@@ -724,9 +732,7 @@ export default function MeetingForm({
           onModeChoose={(courseMode) => rememberMeetingChoice(choicesUid, { courseMode })}
         />
         </section>
-        <details className="cp-divider">
-          <summary>{mt("자세한 설정")}</summary>
-          <div className="cp-stack">
+        <Disclosure title={mt("자세한 설정")}>
         <div className="cp-form-grid cp-form-grid--pair">
           <Field label={mt("모임 종류")} htmlFor="meeting-kind">
             <Select
@@ -791,9 +797,7 @@ export default function MeetingForm({
             placeholder={mt("어떤 풍경과 라이딩을 함께할지 소개해주세요.")}
           />
         </Field>
-        <details className="cp-divider">
-          <summary>{mt("코스 소개·수동 보정")}</summary>
-          <div className="cp-stack">
+        <Disclosure title={mt("코스 소개·수동 보정")}>
             <div className="cp-form-grid">
               <Field label={mt("거리 (km)")} htmlFor="meeting-distance">
                 <Input
@@ -871,11 +875,8 @@ export default function MeetingForm({
                 <option value="true">{mt("코스 확정")}</option>
               </Select>
             </Field>
-          </div>
-        </details>
-        {!indoor && <details className="cp-divider">
-          <summary>{mt("합류·이동 안내")}</summary>
-          <div className="cp-stack">
+        </Disclosure>
+        {!indoor && <Disclosure title={mt("합류·이동 안내")}>
             <Field label={mt("우천 시 판단 안내")} htmlFor="meeting-weather">
               <Input
                 id="meeting-weather"
@@ -927,7 +928,7 @@ export default function MeetingForm({
                     }
                   />
                 </Field>
-                <Stack direction="row" wrap><Button size="sm"
+                <Stack direction="row" wrap><Button
                   variant="ghost"
                   onClick={() =>
                     patch({
@@ -939,7 +940,8 @@ export default function MeetingForm({
                 </Button></Stack>
               </div>
             ))}
-            <Stack direction="row" wrap><Button size="sm"
+            <Stack direction="row" justify="end"><Button
+              className="cp-form-add"
               variant="outline"
               onClick={() =>
                 patch({
@@ -952,10 +954,8 @@ export default function MeetingForm({
             >
               {mt("＋ 합류 지점 추가")}
             </Button></Stack>
-          </div>
-        </details>}
-        <details className="cp-divider">
-          <summary>{mt("비용 설정 · 필요한 모임만")}</summary>
+        </Disclosure>}
+        <Disclosure title={mt("비용 설정 · 필요한 모임만")}>
           <Field
             label={mt("예상 비용 · 없으면 0원")}
             hint={mt(
@@ -972,9 +972,8 @@ export default function MeetingForm({
               onChange={(e) => patch({ fee: Number(e.target.value) })}
             />
           </Field>
-        </details>
-          </div>
-        </details>
+        </Disclosure>
+        </Disclosure>
         {actions()}
       </form>
     </section>

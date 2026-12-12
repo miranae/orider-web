@@ -22,7 +22,7 @@ export default function GroupLeaderboardTable({
       className="rounded-[var(--r-lg)] overflow-hidden"
       style={{ background: "var(--bg-1)", border: "1px solid var(--line-soft)" }}
     >
-      <table className="w-full text-[length:var(--fs-sm)]">
+      <table className="w-full text-[length:var(--ft-body-small-size)]">
         <thead>
           <tr style={{ background: "var(--bg-2)", borderBottom: "1px solid var(--line-soft)", color: "var(--ink-2)" }}>
             <th className="text-left px-4 py-3 font-medium w-14">{t("leaderboard.table.rank")}</th>
@@ -56,7 +56,7 @@ export default function GroupLeaderboardTable({
               >
                 <td className="px-4 py-3 font-medium">
                   {i < 3 ? (
-                    <span className="text-[length:var(--fs-lg)]">{RANK_BADGES[i]}</span>
+                    <span className="text-[length:var(--ft-title-size)]">{RANK_BADGES[i]}</span>
                   ) : (
                     <span style={{ color: "var(--ink-3)" }}>{e.rank}</span>
                   )}

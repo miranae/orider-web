@@ -32,6 +32,20 @@ describe('모임 코스 지도와 고도표',()=>{
     const firstRequest=captured.map.flyToRange;fireEvent.click(screen.getByRole('button',{name:'전체 경로 보기'}));expect(captured.map.flyToRange).toEqual({startIndex:0,endIndex:1,requestId:2});expect(captured.map.flyToRange).not.toBe(firstRequest);
     fireEvent.click(screen.getByRole('button',{name:/정상.*거리 미정/}));expect(captured.map.flyToRange).toBeNull();expect(captured.map.flyToPosition).toEqual([37.01,127]);
   });
+  it('GPX 의 출발·도착은 서로 다른 전용 마커이고 중간의 같은 이름 지점은 경유지로 둔다',()=>{
+    const meeting={...createSeed().meetings[2]!,courseTrack:{fileName:'real.gpx',distanceKm:2,points:[{lat:37,lon:127,ele:0},{lat:37.01,lon:127,ele:50},{lat:37.02,lon:127,ele:100}]},courseCheckpoints:[
+      {name:'출발',lat:37,lon:127,distanceKm:0,source:'gpx' as const},{name:'도착',lat:37.01,lon:127,distanceKm:1,source:'gpx' as const},{name:'도착',lat:37.02,lon:127,distanceKm:2,source:'gpx' as const},{name:'새 체크포인트',source:'manual' as const}]};
+    render(<ClubCourseMap meeting={meeting}/>);
+    const pins=(captured.map.waypoints as {icon:React.ReactElement<{'data-endpoint'?:string;style:{background:string}}>}[]).map(item=>item.icon.props);
+    // 나중에 추가한 체크포인트가 끝에 붙어도(좌표 없음) 도착은 그대로다.
+    expect(pins.map(pin=>pin['data-endpoint'])).toEqual(['start',undefined,'finish']);
+    expect(new Set(pins.map(pin=>pin.style.background)).size).toBe(3);
+    expect(screen.getByRole('button',{name:/^출발출발 · 0km$/})).toBeTruthy();
+    expect(screen.getByRole('button',{name:/^도착도착 · 2km$/})).toBeTruthy();
+    // 고도표 양 끝인 출발·도착은 경유지 줄에 다시 넣지 않는다.
+    expect(screen.queryByRole('button',{name:/^출발 · .*지도에서 경유지 보기/})).toBeNull();
+    expect(screen.getAllByRole('button',{name:/^도착 · .*지도에서 경유지 보기/})).toHaveLength(1);
+  });
   it('좌표·실제 고도 정보가 없으면 개요도나 고도표를 꾸미지 않는다',()=>{
     const view=render(<ClubCourseMap meeting={createSeed().meetings[2]!}/>);expect(screen.getByText('주행 경로를 준비해주세요')).toBeTruthy();
     view.rerender(<ClubCourseMap meeting={{...createSeed().meetings[2]!,courseTrack:{fileName:'no-elevation',distanceKm:1,elevationGainM:400,points:[{lat:37,lon:127},{lat:37.01,lon:127}]}}}/>);expect(screen.getByText(/확인된 고도 데이터가 없어요/)).toBeTruthy();expect(screen.queryByRole('button',{name:'고도 위치 가리키기'})).toBeNull();

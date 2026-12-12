@@ -56,20 +56,21 @@ export default function GroupSubNav({ group, isCreator, compact = false }: Group
           <Link to="/clubs" style={{ color: "var(--ink-2)" }}>{t("subNav.groupList")}</Link>
         </nav>}
         <div className="club-subnav-header">
-          <div>
+          {/* 이름과 ⋯ 만 한 줄에 둔다 — 소개가 길어도 ⋯ 이 아래로 밀리지 않는다. */}
+          <div className="club-subnav-title">
             <Text as="h1" variant="pageTitle" data-testid="C1-0-1">{group.name}</Text>
-            <Text as="p" variant="body" tone="secondary" className="mt-1">
-              {t("dashboard.memberCount", { count: group.memberCount })}
-            </Text>
-            {!compact && group.description && (
-              <Text as="p" variant="body" tone="secondary" className="mt-1">{group.description}</Text>
-            )}
+            <ClubHeaderMenu label={t("subNav.more")} items={[
+              { id: "C1-0-5", label: t("members"), to: destination(`${base}/members${sharedSearch}`) },
+              ...(isCreator ? [{ id: "C1-0-6", label: t("subNav.settings"), to: destination(`${base}/settings${sharedSearch}`) }] : []),
+              { id: "C1-0-4", label: t("button.share"), onSelect: () => { void share(); } },
+            ]} />
           </div>
-          <ClubHeaderMenu label={t("subNav.more")} items={[
-            { id: "C1-0-5", label: t("members"), to: destination(`${base}/members${sharedSearch}`) },
-            ...(isCreator ? [{ id: "C1-0-6", label: t("subNav.settings"), to: destination(`${base}/settings${sharedSearch}`) }] : []),
-            { id: "C1-0-4", label: t("button.share"), onSelect: () => { void share(); } },
-          ]} />
+          <Text as="p" variant="body" tone="secondary" className="mt-1">
+            {t("dashboard.memberCount", { count: group.memberCount })}
+          </Text>
+          {!compact && group.description && (
+            <Text as="p" variant="body" tone="secondary" className="mt-1">{group.description}</Text>
+          )}
         </div>
         <RouteTabNav replace={embedded || undefined} tabs={mobileTabs.map(tab => ({ ...tab, specId: "C1-0-2", to: destination(`${tab.to}${sharedSearch}`), activePaths: tab.activePaths?.map(destination) }))} />
       </div>
@@ -95,18 +96,18 @@ export default function GroupSubNav({ group, isCreator, compact = false }: Group
         <Link to="/clubs" style={{ color: "var(--ink-2)" }}>{t("subNav.groupList")}</Link>
       </nav>}
       <div className="club-subnav-header">
-        <div>
+        <div className="club-subnav-title">
           <Text as="h1" variant="pageTitle" data-testid="C1-0-1">{group.name}</Text>
-          {!compact && group.description && (
-            <Text as="p" variant="body" tone="secondary" className="mt-1">{group.description}</Text>
-          )}
-          <Text as="p" variant="body" tone="secondary" className="mt-1">
-            {t("dashboard.memberCount", { count: group.memberCount })}
-          </Text>
+          {/* 공유는 머리글 오른쪽의 작은 아이콘으로 — 큰 글자 버튼이 클럽 이름 옆 자리를 차지하지 않게 */}
+          <IconButton variant="secondary" data-testid="C1-0-4" aria-label={t("button.share")} title={t("button.share")} icon={<Share2 size={ICON_SIZE.md} />}
+            onClick={share} />
         </div>
-      {/* 공유는 머리글 오른쪽의 작은 아이콘으로 — 큰 글자 버튼이 클럽 이름 옆 자리를 차지하지 않게 */}
-      <IconButton variant="secondary" data-testid="C1-0-4" aria-label={t("button.share")} title={t("button.share")} icon={<Share2 size={ICON_SIZE.md} />}
-        onClick={share} />
+        {!compact && group.description && (
+          <Text as="p" variant="body" tone="secondary" className="mt-1">{group.description}</Text>
+        )}
+        <Text as="p" variant="body" tone="secondary" className="mt-1">
+          {t("dashboard.memberCount", { count: group.memberCount })}
+        </Text>
       </div>
       <RouteTabNav replace={embedded || undefined} tabs={tabs.map(tab => ({ ...tab, specId: "C1-0-2", to: destination(`${tab.to}${sharedSearch}`), activePaths: tab.activePaths?.map(destination) }))} />
 
