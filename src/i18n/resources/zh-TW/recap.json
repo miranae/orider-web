@@ -62,10 +62,13 @@
     "myPhoto": "我的照片",
     "pickPhoto": "選擇照片",
     "photoPrivacy": "選擇的照片只會在此裝置上繪製，不會上傳。",
+    "photoPrivacyApp": "從 App 分享時，只會將完成的卡片圖片暫時上傳到只有你能讀取的位置，之後自動刪除。不會上傳你選的原始照片。",
+    "appUpdateNeeded": "將 App 更新到最新版本後，即可在 App 中分享和儲存卡片。",
     "shareAction": "分享",
     "saveAction": "儲存圖片",
     "longestStreak90d": "最長連續（最近 90 天）",
     "error": {
+      "hostShare": "無法開啟 App 的分享畫面，請再試一次。",
       "render": "無法建立卡片，請再試一次。",
       "share": "無法分享。請儲存圖片後自行上傳。",
       "save": "無法儲存圖片，請再試一次。",

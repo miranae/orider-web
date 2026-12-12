@@ -342,3 +342,26 @@ export function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob | null>
     canvas.toBlob((blob) => resolve(blob), "image/png");
   });
 }
+
+/** Reduce an oversized export while preserving the preview and the card aspect ratio. */
+export async function fitRecapSharePng(blob: Blob, maxBytes: number): Promise<Blob> {
+  if (blob.size < maxBytes) return blob;
+
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d", { alpha: false });
+    if (!ctx) throw new Error("Unable to resize recap card");
+
+    for (const scale of [0.75, 0.5]) {
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const resized = await canvasToPngBlob(canvas);
+      if (resized && resized.size < maxBytes) return resized;
+    }
+    throw new Error("Recap card exceeds the host share size limit");
+  } finally {
+    bitmap.close();
+  }
+}

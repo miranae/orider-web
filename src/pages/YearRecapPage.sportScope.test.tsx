@@ -3,7 +3,10 @@ import enRecap from "../i18n/resources/en/recap.json";
 import enCommon from "../i18n/resources/en/common.json";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { FirebaseServicesProvider, type FirebaseServices } from "../contexts/FirebaseServicesContext";
+import { EmbeddedNavigationContext } from "../embedded/EmbeddedNavigationContext";
+import { EmbeddedShareImageContext, MAX_SHARE_IMAGE_BYTES } from "../embedded/shareImage";
 import { MemoryRouter } from "react-router-dom";
+import type { ContextType } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockActivity, createMockSummary } from "../__tests__/fixtures/mockData";
 const mocks = vi.hoisted(() => ({ user: { uid: "owner" }, activities: [] as import("@shared/types").Activity[], error: false, retry: vi.fn(), lifetimeRead: vi.fn(async () => [] as import("@shared/types").Activity[]), draw: vi.fn((_recap: unknown, _labels: unknown, _ratio: unknown) => ({})), encode: vi.fn<() => Promise<Blob>>(), save: vi.fn() }));
@@ -13,21 +16,35 @@ vi.mock("../hooks/useYearActivities", () => ({ useYearActivities: (_uid: string,
 vi.mock("../hooks/useRunRecords", () => ({ useRunRecords: () => ({ run: undefined }) }));
 vi.mock("../hooks/useMilestones", () => ({ useMilestones: () => ({ achieved: new Map(), loading: false, markCelebrated: vi.fn() }) }));
 vi.mock("../components/fitness/LifetimeMilestonesGrid", () => ({ default: ({scopeLabel}: {scopeLabel: string}) => <p data-testid="lifetime-scope">{scopeLabel}</p> }));
-vi.mock("../components/recap/recapShareCanvas", () => ({ drawRecapShareCard: mocks.draw, canvasToPngBlob: mocks.encode, loadRecapShareFonts: async () => undefined }));
+vi.mock("../components/recap/recapShareCanvas", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../components/recap/recapShareCanvas")>()),
+  drawRecapShareCard: mocks.draw,
+  canvasToPngBlob: mocks.encode,
+  loadRecapShareFonts: async () => undefined,
+}));
 // 기본 배경은 같은 출처 사진 — jsdom 은 이미지를 디코드하지 못하므로 그림 하나로 대신한다.
 vi.mock("../components/recap/recapBackgrounds", async (importOriginal) => ({ ...(await importOriginal<typeof import("../components/recap/recapBackgrounds")>()), loadRecapBackground: vi.fn(async (src: string) => ({ src, width: 2880, height: 1920 })) }));
 vi.mock("file-saver", () => ({ saveAs: mocks.save }));
 import YearRecapPage from "./YearRecapPage";
-function show(query = "", services?: FirebaseServices) {
+function show(query = "", services?: FirebaseServices, hostShare: ContextType<typeof EmbeddedShareImageContext> = null) {
   mocks.draw.mockClear();
   mocks.activities = [
     createMockActivity({ type: "Ride", startTime: Date.UTC(2025, 1, 1), summary: createMockSummary({ distance: 10000 }) }),
     createMockActivity({ type: "Run", startTime: Date.UTC(2025, 1, 2), summary: createMockSummary({ distance: 5000 }) }),
     createMockActivity({ type: "Swim", startTime: Date.UTC(2025, 1, 3), summary: createMockSummary({ distance: 1000 }) }),
   ];
-  return render(<MemoryRouter initialEntries={[`/ko/athlete/me/records?year=2025${query}`]}>{services
-    ? <FirebaseServicesProvider services={services}><YearRecapPage /></FirebaseServicesProvider>
-    : <YearRecapPage />}</MemoryRouter>);
+  const page = <YearRecapPage />;
+  const surface = services ? (
+    <FirebaseServicesProvider services={services}>
+      <EmbeddedNavigationContext.Provider value={vi.fn()}>
+        <EmbeddedShareImageContext.Provider value={hostShare}>{page}</EmbeddedShareImageContext.Provider>
+      </EmbeddedNavigationContext.Provider>
+    </FirebaseServicesProvider>
+  ) : page;
+  return render(<MemoryRouter initialEntries={[`/ko/athlete/me/records?year=2025${query}`]}>{surface}</MemoryRouter>);
+}
+function embeddedServices(isSessionApproved = () => true) {
+  return { scope: "embedded", auth: { currentUser: mocks.user }, isSessionApproved } as unknown as FirebaseServices;
 }
 async function sharedRecap() {
   fireEvent.click(within(screen.getByTestId("P2-4-2")).getByRole("button", { name: "공유 카드 만들기" }));
@@ -44,17 +61,110 @@ beforeEach(() => {
 
 it("does not export the recap when the app revokes approval during encoding", async () => {
   let approved = true;
+  const hostShare = vi.fn();
   let finishEncoding!: (blob: Blob) => void;
   mocks.encode.mockImplementationOnce(() => new Promise(resolve => { finishEncoding = resolve; }));
-  show("", { scope: "embedded", auth: { currentUser: mocks.user }, isSessionApproved: () => approved } as unknown as FirebaseServices);
+  show("", embeddedServices(() => approved), hostShare);
   await sharedRecap();
   approved = false;
   await act(async () => finishEncoding(new Blob(["private recap"], { type: "image/png" })));
-  const save = screen.getByRole("button", { name: "이미지 저장" });
-  expect(save).toBeDisabled();
-  fireEvent.click(save);
+  const share = screen.getByRole("button", { name: "공유하기" });
+  expect(share).toBeDisabled();
+  fireEvent.click(share);
+  expect(hostShare).not.toHaveBeenCalled();
   expect(mocks.save).not.toHaveBeenCalled();
   expect(screen.queryByRole("img", { name: /공유 카드 미리보기/ })).not.toBeInTheDocument();
+});
+
+describe("embedded recap export", () => {
+  it("offers only host share and sends the rendered PNG with a preset or device photo", async () => {
+    const hostShare = vi.fn().mockResolvedValue(undefined);
+    const devicePhoto = new File(["original"], "ride.jpg", { type: "image/jpeg" });
+    const photoCard = new Blob(["card with photo"], { type: "image/png" });
+    const bitmap = { width: 4000, height: 3000, close: vi.fn() };
+    vi.stubGlobal("createImageBitmap", vi.fn(async () => bitmap));
+    try {
+      show("", embeddedServices(), hostShare);
+      await sharedRecap();
+      const share = screen.getByRole("button", { name: "공유하기" });
+      await waitFor(() => expect(share).toBeEnabled());
+      expect(screen.queryByRole("button", { name: "이미지 저장" })).not.toBeInTheDocument();
+      expect(screen.getByText(/카드 이미지만.*자동으로 지워요/)).toBeInTheDocument();
+      fireEvent.click(share);
+      await waitFor(() => expect(share).toBeEnabled());
+      expect(hostShare).toHaveBeenCalledExactlyOnceWith(expect.any(Blob), "owner", expect.any(Function));
+
+      mocks.encode.mockResolvedValueOnce(photoCard);
+      fireEvent.change(screen.getByTestId("P2-4-3-3-file"), { target: { files: [devicePhoto] } });
+      await screen.findByRole("button", { name: "내 사진", pressed: true });
+      await waitFor(() => expect(share).toBeEnabled());
+      fireEvent.click(share);
+      await waitFor(() => expect(hostShare).toHaveBeenNthCalledWith(2, photoCard, "owner", expect.any(Function)));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("offers a retry after host share fails without downloading or invoking web share", async () => {
+    const hostShare = vi.fn().mockRejectedValueOnce(new Error("host unavailable")).mockResolvedValue(undefined);
+    const webShare = vi.fn();
+    Object.assign(navigator, { share: webShare, canShare: () => true });
+    try {
+      show("", embeddedServices(), hostShare);
+      await sharedRecap();
+      const share = screen.getByRole("button", { name: "공유하기" });
+      await waitFor(() => expect(share).toBeEnabled());
+      fireEvent.click(share);
+      expect(await screen.findByRole("alert")).toHaveTextContent(/다시 시도/);
+      fireEvent.click(share);
+      await waitFor(() => expect(hostShare).toHaveBeenCalledTimes(2));
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(webShare).not.toHaveBeenCalled();
+      expect(mocks.save).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(navigator, "share");
+      Reflect.deleteProperty(navigator, "canShare");
+    }
+  });
+
+  it("resizes a card at the exclusive host size limit before sharing", async () => {
+    const hostShare = vi.fn().mockResolvedValue(undefined);
+    const limitPng = new Blob([new Uint8Array(MAX_SHARE_IMAGE_BYTES)], { type: "image/png" });
+    const smallerPng = new Blob(["resized card"], { type: "image/png" });
+    const bitmap = { width: 1080, height: 1080, close: vi.fn() };
+    const drawImage = vi.fn();
+    const decode = vi.fn(async () => bitmap);
+    vi.stubGlobal("createImageBitmap", decode);
+    const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D);
+    const encode = vi.spyOn(HTMLCanvasElement.prototype, "toBlob")
+      .mockImplementationOnce(callback => callback(limitPng))
+      .mockImplementationOnce(callback => callback(smallerPng));
+    try {
+      mocks.encode.mockResolvedValueOnce(limitPng);
+      show("", embeddedServices(), hostShare);
+      await sharedRecap();
+      const share = screen.getByRole("button", { name: "공유하기" });
+      await waitFor(() => expect(share).toBeEnabled());
+      fireEvent.click(share);
+      await waitFor(() => expect(hostShare).toHaveBeenCalledExactlyOnceWith(smallerPng, "owner", expect.any(Function)));
+      expect(decode).toHaveBeenCalledWith(limitPng);
+      expect(drawImage).toHaveBeenCalledWith(bitmap, 0, 0, 540, 540);
+      expect(bitmap.close).toHaveBeenCalledOnce();
+    } finally {
+      encode.mockRestore();
+      context.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("shows an update notice and no export controls in an older app", async () => {
+    show("", embeddedServices());
+    await sharedRecap();
+    await screen.findByRole("img", { name: /공유 카드 미리보기/ });
+    expect(screen.getByRole("alert")).toHaveTextContent(/업데이트/);
+    expect(screen.queryByRole("button", { name: "공유하기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "이미지 저장" })).not.toBeInTheDocument();
+  });
 });
 
 describe("recap share preview (#2161)", () => {
