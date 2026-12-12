@@ -54,7 +54,7 @@ function Topic({ id, testId, title, children, visible = true, section }: { id: s
 
 export default function ActivityAnalysisBody(props: Props) {
   const { overview, analysisProps, isOwner, preview, ftpW, timeline, provenance, peakInspector, sensorFallback } = props;
-  const { t } = useTranslation("activity");
+  const { t, i18n } = useTranslation("activity");
   const p = overview.enabled && !overview.loading && overview.response?.status === "available" ? overview.response.presentation : undefined;
   const label = (key: string) => t(`overviewEvidence.${key}`);
   const copy = (key: string) => t(`overviewSummary.${key}`);
@@ -147,7 +147,16 @@ export default function ActivityAnalysisBody(props: Props) {
     const reservePercentages = [effort?.wPrimeDepletionPct, effort?.wPrimeRemainingPct];
     const hasSavedReserve = reservePercentages.every(value => value != null && Number.isFinite(value));
     const hasReserveModel = !estimated && (readable(raw.anaerobic) || hasSavedReserve);
-    const correctedAverages = readSavedActivityAnalysisSummary(analysisProps?.serverMetrics?.metrics)?.correctedAverages;
+    const serverMetrics = analysisProps?.serverMetrics;
+    const metrics = serverMetrics?.metrics;
+    const correctedAverages = readSavedActivityAnalysisSummary(metrics)?.correctedAverages;
+    const savedAveragePower = correctedAverages ? correctedAverages.averagePower : metrics?.avgPower;
+    const previousEstimatedAverage = estimated && !preview && serverMetrics?.status === "stale"
+      && metrics?.isVirtualPower === true && metrics.inputPending !== true && metrics.inputCoverage !== "pending" && curveRows.length === 0
+      && savedAveragePower != null && Number.isFinite(savedAveragePower) ? savedAveragePower : null;
+    const previousPowerTime = previousEstimatedAverage != null && metrics?.computedAt != null && Number.isFinite(metrics.computedAt)
+      ? new Date(metrics.computedAt).toLocaleString(i18n?.language, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+      : null;
     const showAveragePower = props.showAveragePower && power
       && (analysisProps?.summary?.averagePower != null || correctedAverages?.averagePower != null)
       && props.sharedStats.averagePower != null && Number.isFinite(props.sharedStats.averagePower);
@@ -249,10 +258,15 @@ export default function ActivityAnalysisBody(props: Props) {
         ])}
         {note(t("detail.analysisTopics.wPrimeModel"))}
       </Topic>
-      <Topic id="records" testId="K22-2" section="power" title={t("detail.analysisTopics.records")} visible={curveRows.length > 0 || readable(props.powerControls) || hasMeasuredPower || hasSelectedPower}>
+      <Topic id="records" testId="K22-2" section="power" title={t("detail.analysisTopics.records")} visible={curveRows.length > 0 || previousEstimatedAverage != null || readable(props.powerControls) || hasMeasuredPower || hasSelectedPower}>
         {props.powerControls}
         {hasSelectedPower && raw.power}
-        {estimated && <>{powerTable}{note(t("analysisReading.estimatedPowerNoRecords"))}</>}
+        {estimated && <>
+          {powerTable}
+          {previousEstimatedAverage != null && facts([[t("analysis.metric.avgPower"), num(previousEstimatedAverage, " W")]])}
+          {previousPowerTime && note(t("reanalysis.revisionTime", { time: previousPowerTime }))}
+          {note(t("analysisReading.estimatedPowerNoRecords"))}
+        </>}
         {hasMeasuredPower && !preview && <>
         {showAveragePower
           ? facts([[t("analysis.metric.avgPower"), num(props.sharedStats.averagePower, " W")]])
