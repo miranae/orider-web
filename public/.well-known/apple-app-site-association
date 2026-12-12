@@ -13,7 +13,10 @@
           "/ko/group/join/*",
           "/en/course/*",
           "/en/friend/*",
-          "/en/group/join/*"
+          "/en/group/join/*",
+          "/m/*",
+          "/ko/m/*",
+          "/en/m/*"
         ]
       }
     ]
