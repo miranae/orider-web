@@ -469,6 +469,10 @@ function GroupRideContent() {
     if (hasFlow) return null;
     return t(streamErrors.has(activity.id) ? "ridePage.chart.recordFailed" : pendingStreams.has(activity.id) ? "ridePage.chart.recordLoading" : chartAxis === "time" && !clockAxes.get(activity.id) ? "ridePage.chart.recordNoClock" : "ridePage.chart.recordNoFlow");
   };
+  // 흐름이 없어 차트에서 빠진 기록 — 가장 긴 기록을 이름으로 밝혀 가로축이 왜 짧은지 알린다.
+  const excludedRecords = visibleActivities.filter(activity => recordFlowState(activity) != null).sort((a, b) => b.summary.distance - a.summary.distance);
+  const excludedNote = excludedRecords.length === 0 ? undefined
+    : t(excludedRecords.length === 1 ? "ridePage.chart.excludedOne" : "ridePage.chart.excludedMany", { name: riderLabel(excludedRecords[0]!), count: excludedRecords.length - 1 });
   const recordDot = (activity: Activity, faded = false) => <span className="club-ride-record-dot" data-faded={faded || undefined} style={{ background: colorOf(activity) }} aria-hidden="true" />;
   const inspectionColumns: DataTableColumn<InspectionRow>[] = [
     { id: "record", header: t("ridePage.comparisonTable.name"), rowHeader: true,
@@ -671,6 +675,7 @@ function GroupRideContent() {
                 xAxisLabel={t(chartAxis === "time" ? "ridePage.chart.timeMode" : "rides.streamLabels.distanceAxis")}
                 activeMetrics={activeOverlays}
                 powerLabel={PERF_OVERLAY_CONFIGS.find(config => config.key === "power")?.label}
+                excludedNote={excludedNote}
                 selectedCoordinate={hasInspection ? chartAxis === "time" ? (inspectedTime! - clockOrigin) / 60_000 : inspectedDistance! / 1000 : null}
                 onHoverCoordinate={handleHoverCoordinate}
                 onViewportChange={handleViewportChange}

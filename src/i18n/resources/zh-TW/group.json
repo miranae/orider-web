@@ -578,6 +578,8 @@
   "ridePage.chart.metricMissing": "沒有可顯示的感測器紀錄。",
   "ridePage.chart.inspectionTitle": "所選點數值比較",
   "ridePage.chart.currentRange": "目前區段：{{start}}–{{end}} {{unit}}",
+  "ridePage.chart.excludedOne": "已排除 {{name}}（無串流資料）",
+  "ridePage.chart.excludedMany": "已排除 {{name}} 等另 {{count}} 筆（無串流資料）",
   "ridePage.range.timeBasis": "相同的實際時刻區段・各指標僅以有紀錄的時間計算平均。",
   "ridePage.range.distanceBasis": "各紀錄的累積距離區段會對應到該紀錄的時刻，並非相同實際時刻的比較。",
   "ridePage.range.averageSpeed": "實測平均速度",

@@ -499,6 +499,10 @@ it("shows why a loaded record has no flow as text on its chip, not only on hover
   const chip = await screen.findByRole("button", { name: "second 숨기기" });
   await waitFor(() => expect(chip).toHaveTextContent(i18n.t("group:ridePage.chart.recordNoFlow")));
   expect(screen.getByRole("button", { name: "first 숨기기" }).querySelector(".club-ride-chip-state")).toBeNull();
+  // 가로축 범위가 그려진 기록만으로 잡히므로, 빠진 기록을 현재 구간 옆에 밝힌다.
+  await waitFor(() => expect(elevation.mock.lastCall?.[0].excludedNote).toBe("second 제외(흐름 없음)"));
+  fireEvent.click(chip);
+  await waitFor(() => expect(elevation.mock.lastCall?.[0].excludedNote).toBeUndefined());
 });
 
 it("orders the page head → failure → record chips → map → performance card and states each fact once", async () => {

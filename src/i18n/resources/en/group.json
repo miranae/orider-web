@@ -578,6 +578,8 @@
   "ridePage.chart.metricMissing": "No recorded sensor data is available.",
   "ridePage.chart.inspectionTitle": "Selected sample comparison",
   "ridePage.chart.currentRange": "Current range: {{start}}–{{end}} {{unit}}",
+  "ridePage.chart.excludedOne": "{{name}} excluded (no stream data)",
+  "ridePage.chart.excludedMany": "{{name}} and {{count}} more excluded (no stream data)",
   "ridePage.range.timeBasis": "Same recorded clock window; each metric averages only its observed time.",
   "ridePage.range.distanceBasis": "Each record’s distance window maps to its own clock; these windows may cover different actual times.",
   "ridePage.range.averageSpeed": "Observed mean speed",

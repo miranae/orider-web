@@ -19,6 +19,8 @@ interface Props {
   overlays?: GroupRideOverlay[];
   activeMetrics: ReadonlySet<string>;
   powerLabel?: string;
+  /** 선택했지만 흐름이 없어 차트(와 가로축 범위)에서 빠진 기록 안내. 범위가 왜 짧은지 알려 준다. */
+  excludedNote?: string;
   selectedCoordinate: number | null;
   onHoverCoordinate: (coordinate: number | null) => void;
   onViewportChange?: (range: [number, number] | null, fullRange: [number, number]) => void;
@@ -27,7 +29,7 @@ interface Props {
 }
 
 const EMPTY_OVERLAYS: GroupRideOverlay[] = [];
-export default function GroupRidePerformanceChart({ data, baseLabel, baseColor, xAxis = "distance", elapsedAxisSec, formatXAxisTick, formatRangeValue, overlays = EMPTY_OVERLAYS, activeMetrics, powerLabel, selectedCoordinate, onHoverCoordinate, onViewportChange }: Props) {
+export default function GroupRidePerformanceChart({ data, baseLabel, baseColor, xAxis = "distance", elapsedAxisSec, formatXAxisTick, formatRangeValue, overlays = EMPTY_OVERLAYS, activeMetrics, powerLabel, excludedNote, selectedCoordinate, onHoverCoordinate, onViewportChange }: Props) {
   const { t } = useTranslation("group");
   const { variant } = useOriderTheme();
   const resolvedBaseColor = baseColor ?? FUNCTIONAL_COLORS.map.recordedTrack;
@@ -70,7 +72,7 @@ export default function GroupRidePerformanceChart({ data, baseLabel, baseColor, 
   }
   return { lanes, globalMin, globalMax };
   }, [data, baseLabel, resolvedBaseColor, xAxis, elapsedAxisSec, overlays, activeMetrics, powerLabel, t]);
-  const rangeLabel = useCallback((start: number, end: number) => t("ridePage.chart.currentRange", { start: formatRangeValue?.(start) ?? formatXAxisTick?.(start) ?? start.toFixed(1), end: formatRangeValue?.(end) ?? formatXAxisTick?.(end) ?? end.toFixed(1), unit: xAxis === "elapsed" ? "" : "km" }), [formatRangeValue, formatXAxisTick, t, xAxis]);
+  const rangeLabel = useCallback((start: number, end: number) => t("ridePage.chart.currentRange", { start: formatRangeValue?.(start) ?? formatXAxisTick?.(start) ?? start.toFixed(1), end: formatRangeValue?.(end) ?? formatXAxisTick?.(end) ?? end.toFixed(1), unit: xAxis === "elapsed" ? "" : "km" }) + (excludedNote ? ` · ${excludedNote}` : ""), [excludedNote, formatRangeValue, formatXAxisTick, t, xAxis]);
   return <ComparisonChart lanes={lanes} domain={[globalMin, globalMax]} minSpan={xAxis === "elapsed" ? 1 / 60 : 0.1} axisKey={xAxis}
     colors={variant.chartColors} formatTick={formatXAxisTick} rangeLabel={rangeLabel}
     selectedCoordinate={selectedCoordinate} onHoverCoordinate={onHoverCoordinate} onViewportChange={onViewportChange}

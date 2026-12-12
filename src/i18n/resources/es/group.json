@@ -578,6 +578,8 @@
   "ridePage.chart.metricMissing": "No hay datos de sensores registrados.",
   "ridePage.chart.inspectionTitle": "Comparación de la muestra seleccionada",
   "ridePage.chart.currentRange": "Rango actual: {{start}}–{{end}} {{unit}}",
+  "ridePage.chart.excludedOne": "{{name}} excluido (sin datos de flujo)",
+  "ridePage.chart.excludedMany": "{{name}} y {{count}} más excluidos (sin datos de flujo)",
   "ridePage.range.timeBasis": "Misma ventana de hora registrada; cada métrica promedia solo su tiempo observado.",
   "ridePage.range.distanceBasis": "La ventana de distancia de cada registro corresponde a su propio reloj; estas ventanas pueden abarcar momentos reales distintos.",
   "ridePage.range.averageSpeed": "Velocidad media observada",

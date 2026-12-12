@@ -578,6 +578,8 @@
   "ridePage.chart.metricMissing": "表示できるセンサー記録がありません。",
   "ridePage.chart.inspectionTitle": "選択地点の数値比較",
   "ridePage.chart.currentRange": "現在の区間: {{start}}–{{end}} {{unit}}",
+  "ridePage.chart.excludedOne": "{{name}} は除外（ストリームなし）",
+  "ridePage.chart.excludedMany": "{{name}} ほか{{count}}件を除外（ストリームなし）",
   "ridePage.range.timeBasis": "同じ実際の時刻の区間 · 指標ごとに記録が確認された時間のみを平均に反映します。",
   "ridePage.range.distanceBasis": "各記録の累計距離の区間を、その記録の時刻に対応させます。同じ実際の時刻での比較ではありません。",
   "ridePage.range.averageSpeed": "観測平均速度",
