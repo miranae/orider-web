@@ -39,7 +39,7 @@ import { useParams, useSearchParams, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { elapsedRangeFromChartSelection, visualRouteSelection } from "../features/activity/detail/activityRangeSelection";
-import { canonicalActivityChartMetrics, withStravaChartSummary, withCanonicalChartSummary, getPerformanceOverlays } from "../features/activity/detail/activityPerformancePresentation";
+import { canonicalActivityChartMetrics, withStoredAnalysisChartSummary, withCanonicalChartSummary, getPerformanceOverlays } from "../features/activity/detail/activityPerformancePresentation";
 import { ActivityGrowthPanel } from "../features/activity/detail/ActivityGrowthPanel";
 import { ActivityAnalysisSummary } from "../features/activity/detail/ActivityAnalysisSummary";
 import { ActivityPersonalBenchmark } from "../features/activity/detail/ActivityPersonalBenchmark";
@@ -700,11 +700,21 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     sampledData, sport, units, recordedRunCadenceUnit, t("analysis.run.cadenceUnit"),
   ), [sampledData, sport, units, recordedRunCadenceUnit, t]);
   const canonicalSummaryMetrics = selectedAnalysis ? null : canonicalActivityChartMetrics(activity, serverMetrics.metrics, !!activePowerOverride);
-  const summaryStats = useMemo(() => withStravaChartSummary(withCanonicalChartSummary(
-    buildSummaryStats(effectiveStreams, streamSensorSummary, { distanceM: activity?.summary?.distance,
+  const { suppressServerPowerMetrics, suppressServerHeartRateMetrics, suppressServerCadenceMetrics } = analysisTabProps ?? {};
+  const summaryStats = useMemo(() => {
+    const observed = buildSummaryStats(effectiveStreams, streamSensorSummary, { distanceM: activity?.summary?.distance,
       movingTimeSec: serverMetrics.metrics?.movingTimeSec ?? activity?.summary?.movingTimeSec
-        ?? (activity?.source === "strava" ? activity.summary.ridingTimeMillis / 1000 : null) }), canonicalSummaryMetrics,
-  ), activity, !!activePowerOverride), [effectiveStreams, streamSensorSummary, canonicalSummaryMetrics, activity, activePowerOverride, serverMetrics.metrics]);
+        ?? (activity?.source === "strava" ? activity.summary.ridingTimeMillis / 1000 : null) });
+    if (!stravaRecordOf(activity)) return withCanonicalChartSummary(observed, canonicalSummaryMetrics);
+    const metrics = serverMetrics.metrics;
+    return withStoredAnalysisChartSummary(observed, {
+      avgSpeedKph: metrics?.avgSpeedKph, maxSpeedKph: metrics?.maxSpeedKph,
+      avgPower: suppressServerPowerMetrics ? null : metrics?.avgPower, maxPower: suppressServerPowerMetrics ? null : metrics?.maxPower,
+      avgHr: suppressServerHeartRateMetrics ? null : metrics?.avgHr, maxHr: suppressServerHeartRateMetrics ? null : metrics?.maxHr,
+      avgCadence: suppressServerCadenceMetrics ? null : metrics?.avgCadence, maxCadence: suppressServerCadenceMetrics ? null : metrics?.maxCadence,
+    }, !!activePowerOverride);
+  }, [effectiveStreams, streamSensorSummary, canonicalSummaryMetrics, activity, activePowerOverride, serverMetrics.metrics,
+    suppressServerPowerMetrics, suppressServerHeartRateMetrics, suppressServerCadenceMetrics]);
   const { location: runSplitLocation, onSelectSplit: selectRunSplit } = useRunSplitLocation(activityId, activity?.id, sport === "run", streams, sampledData, resolveObservedDistanceKm(serverMetrics.metrics ?? {}, activity?.summary?.distance));
   // 스플릿 선택은 프로필이 마운트·탭 전환 때도 자동으로 부르므로 드래그를 풀지 않는다.
   // 사용자가 "구간 위치 보기"를 눌렀을 때만 이전 드래그 범위를 풀어 스플릿 하이라이트를 보인다.
@@ -1414,7 +1424,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         </Card>
       )}
       {showElevation && elevData.length > 0 && (
-        <div ref={analysisRangeAnchor} tabIndex={-1} role="region" aria-label={t("detail.chartsTitle")}><ActivityPerformanceCharts embedded analysisStyle canonicalSummary={!!providerRecord || hasCanonicalSensorPresentation} sourceLabel={providerRecord && !activePowerOverride ? "Strava" : undefined} powerPreview={activePowerOverride != null}
+        <div ref={analysisRangeAnchor} tabIndex={-1} role="region" aria-label={t("detail.chartsTitle")}><ActivityPerformanceCharts embedded analysisStyle canonicalSummary={!!providerRecord || hasCanonicalSensorPresentation} powerPreview={activePowerOverride != null}
           chartIdentity={visualIdentity} rawStreams={effectiveStreams} sensorSelectionContext={sensorSelectionContext}
           selectedElapsedRange={rangeSelection.selection} rawElapsedAxis={rangeSelection.axis} sourceIndices={sourceIndices}
           visualRange={visualRange} onVisualRangeChange={setVisualRange} hoverIndex={hoverIndex} segments={chartSegments}

@@ -12,11 +12,11 @@ export function ActivityAnalysisSummary({ presentation: p }: { presentation: Act
     <div className="activity-analysis-summary__reading">
       <Text as="h3" variant="bodySmall" tone="secondary">{t("analysisReading.summary")}</Text>
       {p.coachSentence && <Text as="p" variant="title"><GlossaryText>{p.coachSentence}</GlossaryText></Text>}
-      {(session.classificationReason || p.observedEffects?.length) && <Text as="p" variant="bodySmall" tone="secondary">{[session.classificationReason, ...(p.observedEffects ?? [])].filter(Boolean).join(" · ")}</Text>}
+      {(!!session.classificationReason || !!p.observedEffects?.length) && <Text as="p" variant="bodySmall" tone="secondary">{[session.classificationReason, ...(p.observedEffects ?? [])].filter(Boolean).join(" · ")}</Text>}
       <div className="activity-analysis-summary__tags">
         {session.character && <Chip variant="accent">{t(`overviewEvidence.characters.${session.character}`)}</Chip>}
         {p.availability?.power === "estimated" && <Chip>{t("overviewEvidence.powerEstimated")}</Chip>}
-        {p.aboveUsualVolume && <Chip>{t("overviewSummary.aboveUsualVolume")}</Chip>}
+        {!!p.aboveUsualVolume && <Chip>{t("overviewSummary.aboveUsualVolume")}</Chip>}
       </div>
     </div>
     <div className="activity-analysis-summary__metrics">

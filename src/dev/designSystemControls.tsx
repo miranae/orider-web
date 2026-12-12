@@ -419,6 +419,7 @@ function ControlsCatalog() {
             <div className="catalog-analysis-timeline">
               <div className="catalog-table-heading"><Text as="h4" variant="bodyMedium"><InfoTip title="존 타임라인" label="존 타임라인 설명" content="준비된 파워·심박 존을 경과 시간에 비례해 표시한 생성 예시입니다. 존 계산과 기준값 판단은 페이지가 담당하고, 공통 컴포넌트는 구간의 비율과 라벨을 표시합니다.">존 타임라인</InfoTip></Text><Text variant="caption" tone="tertiary">구간 폭은 시간 비율 · 파워 존 내부만 은은한 명암</Text></div>
               <SegmentTimeline rows={analysisTimelineRows} aria-label={`생성한 파워·심박 존 타임라인 · ${analysisRangeCaption}`} accessibleHint="구간을 탭하거나 키보드로 선택하면 범위와 존 구성을 아래에서 확인할 수 있습니다. 스크린리더와 마우스 도움말도 지원합니다. 준비한 예시 값이며 실제 존 계산을 수행하지 않습니다." />
+              <SegmentTimeline presentation="overview" rows={analysisTimelineRows} aria-label="파워·심박 존 전체 타임라인" />
               <SegmentTimeline presentation="distribution" rows={analysisTimelineRows} aria-label="같은 준비된 존 구성의 읽기 전용 분포 · 정확한 값은 위의 고정 설명에서 확인" />
               <ChartLegend marker="dot" items={analysisZoneColors.slice(0, 5).map((color, index) => ({ label: `Z${index + 1}`, color }))} />
             </div>
