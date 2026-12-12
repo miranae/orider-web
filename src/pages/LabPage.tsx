@@ -135,6 +135,7 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
     const q = query(
       collection(firestore, "courses"),
       where("creatorId", "==", uid),
+      where("deletedAt", "==", null),
     );
     const unsub = onSnapshot(q, (snap) => {
       setCourses(
