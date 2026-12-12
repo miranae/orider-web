@@ -1,14 +1,16 @@
 import type { ActivityOverviewPresentation } from "@shared/types/activity-overview";
 import { useTranslation } from "react-i18next";
-import { Card, Chip, Stat, Text } from "../../../theme";
+import { Card, Chip, Stack, Stat, Text } from "../../../theme";
 import { LocalizedLink } from "../../../components/LocalizedLink";
 import GlossaryProvider from "../../../components/common/GlossaryProvider";
 import GlossaryText from "../../../components/common/GlossaryText";
 import { activityThresholdHref } from "./activityThresholdHref";
 import { formatSpan, IntensityGauge } from "./ActivityOverviewCharts";
+import type { UseActivityMetricsState } from "../../../hooks/useActivityMetrics";
+import { ActivityAnalysisReadiness, analysisReadiness, previousAnalysisTime } from "./ActivityAnalysisReadiness";
 
 interface Props {
-  presentation: ActivityOverviewPresentation;
+  presentation?: ActivityOverviewPresentation;
   isOwner: boolean;
   averageHeartRate?: number | null;
   averageCadence?: number | null;
@@ -17,11 +19,22 @@ interface Props {
   distance?: string;
   distanceUnit?: string;
   workKj?: number | null;
+  serverMetrics?: UseActivityMetricsState;
 }
 
-export function ActivityAnalysisSummary({ presentation: p, isOwner, averageHeartRate, averageCadence, averageSpeed, speedUnit, distance, distanceUnit, workKj }: Props) {
-  const { t } = useTranslation("activity");
+export function ActivityAnalysisSummary({ presentation: p, isOwner, averageHeartRate, averageCadence, averageSpeed, speedUnit, distance, distanceUnit, workKj, serverMetrics }: Props) {
+  const { t, i18n } = useTranslation("activity");
+  const loadStatus = analysisReadiness(serverMetrics, "load");
+  if (!p) {
+    if (!loadStatus.pending && !loadStatus.recalculating) return null;
+    return <Card variant="flat" className="activity-analysis-summary" id="activity-analysis-summary" data-testid="K22-7">
+      <Text as="h3" variant="title">{t("analysisReading.summary")}</Text>
+      <ActivityAnalysisReadiness status={loadStatus} time={null} />
+    </Card>;
+  }
   const { session, availability } = p;
+  const showLoad = !loadStatus.pending && session.load != null;
+  const showPower = !analysisReadiness(serverMetrics, "power").pending && !loadStatus.pending;
   const source = session.loadSource;
   const estimated = source === "estimated_power" || availability?.power === "estimated";
   const measured = !estimated && (availability ? availability.power === "available"
@@ -50,25 +63,29 @@ export function ActivityAnalysisSummary({ presentation: p, isOwner, averageHeart
       {isOwner ? <LocalizedLink className="underline" to={activityThresholdHref(noPower && heartRate ? "other" : "bike")}>{notice}</LocalizedLink> : notice}
     </Text>}
     <div className="activity-analysis-summary__reading">
-      <Text as="h3" variant="title"><GlossaryText>{p.coachSentence || t("analysisReading.summary")}</GlossaryText></Text>
-      {(!!session.classificationReason || !!p.observedEffects?.length) && <Text as="p" variant="bodySmall" tone="secondary">{[session.classificationReason, ...(p.observedEffects ?? [])].filter(Boolean).join(" · ")}</Text>}
-      {(session.character || p.aboveUsualVolume) && <div className="activity-analysis-summary__tags">
+      <Stack direction="row" align="center" wrap gap="var(--space-2)">
+        <Text as="h3" variant="title"><GlossaryText>{(!loadStatus.pending && p.coachSentence) || t("analysisReading.summary")}</GlossaryText></Text>
+        {showLoad && loadStatus.reference && <Chip>{t("analysisReading.zoneReference")}</Chip>}
+      </Stack>
+      <ActivityAnalysisReadiness status={loadStatus} time={showLoad && loadStatus.recalculating ? previousAnalysisTime(serverMetrics, i18n.language) : null} />
+      {!loadStatus.pending && (!!session.classificationReason || !!p.observedEffects?.length) && <Text as="p" variant="bodySmall" tone="secondary">{[session.classificationReason, ...(p.observedEffects ?? [])].filter(Boolean).join(" · ")}</Text>}
+      {!loadStatus.pending && (session.character || p.aboveUsualVolume) && <div className="activity-analysis-summary__tags">
         {session.character && <Chip variant="accent">{t(`overviewEvidence.characters.${session.character}`)}</Chip>}
         {p.aboveUsualVolume && <Chip>{t("overviewSummary.aboveUsualVolume")}</Chip>}
       </div>}
     </div>
     <div className="activity-analysis-summary__metrics">
-      {session.load != null && <Stat compact label={loadLabel} value={number(session.load)} description={t(`analysisReading.${loadMeaning}`)} />}
+      {!loadStatus.pending && session.load != null && <Stat compact label={loadLabel} value={number(session.load)} description={t(`analysisReading.${loadMeaning}`)} />}
       {!measured && session.movingSec != null && <Stat compact label={t("stat.movingTime")} value={formatSpan(session.movingSec, {
         hour: t("overviewSummary.hour"), minute: t("overviewSummary.minute"), second: t("overviewSummary.second"),
       })} />}
-      {!noPower && session.normalizedPowerW != null && <Stat compact label={<GlossaryText>NP</GlossaryText>} value={number(session.normalizedPowerW)} unit="W" description={t("analysisReading.npMeaning")} />}
+      {showPower && !noPower && session.normalizedPowerW != null && <Stat compact label={<GlossaryText>NP</GlossaryText>} value={number(session.normalizedPowerW)} unit="W" description={t("analysisReading.npMeaning")} />}
       {!estimated && heartRate && metric(t("stat.avgHr"), averageHeartRate, "bpm")}
       {measured && metric(t("analysisReading.averageCadence"), averageCadence, "rpm")}
-      {estimated && metric(t("analysis.metric.work"), workKj, "kJ")}
+      {showPower && estimated && metric(t("analysis.metric.work"), workKj, "kJ")}
       {noPower && !heartRate && distance != null && <Stat compact label={t("stat.distance")} value={distance} unit={distanceUnit} />}
       {noPower && !heartRate && averageSpeed != null && <Stat compact label={t("stat.avgSpeed")} value={averageSpeed} unit={speedUnit} />}
-      {!noPower && session.intensityFactor != null && <div className="activity-analysis-summary__gauge">
+      {showPower && !noPower && session.intensityFactor != null && <div className="activity-analysis-summary__gauge">
         <Stat compact label={<GlossaryText>IF</GlossaryText>} value={session.intensityFactor.toFixed(2)} description={t("analysisReading.ifMeaning")} />
         <IntensityGauge value={session.intensityFactor} />
       </div>}

@@ -18,6 +18,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import AnalysisTab from "../../components/AnalysisTab";
 import ActivityAnalysisBody from "../../features/activity/detail/ActivityAnalysisBody";
 import { ActivityAnalysisSummary } from "../../features/activity/detail/ActivityAnalysisSummary";
+import { analysisReadiness } from "../../features/activity/detail/ActivityAnalysisReadiness";
 import { useLocale } from "../../contexts/LocaleContext";
 import { isImplausibleAvgSpeed } from "../../utils/activitySanity";
 import "../../pages/activity/activity-detail-page.css";
@@ -292,6 +293,7 @@ function ActivityAnalysisContent({
   const presentation = ride && !showingSaved && model.overview.enabled && !model.overview.loading
     && model.overview.response?.status === "available" ? model.overview.response.presentation : undefined;
   const analysisReady = model.analysisTabProps && (model.sport === "run" || hasStoredAnalysis || (!model.loadingStreams && !model.showStreamSpinner));
+  const loadStatus = analysisReadiness(powerPreview ? undefined : serverMetrics, "load");
   const metrics = serverMetrics?.metrics;
   const currentInputs = metrics?.inputPending !== true && metrics?.inputCoverage !== "pending";
   const storedMetrics = currentInputs ? metrics : null;
@@ -340,16 +342,17 @@ function ActivityAnalysisContent({
           {t(model.sport === "run" && runLabel ? runLabel : label).replace(/^🤖\s*/u, "")}
         </Button>)}
       </Stack></nav>}
-      {presentation ? <ActivityAnalysisSummary presentation={presentation} isOwner={model.isActivityOwner}
+      {ride ? <ActivityAnalysisSummary presentation={presentation} isOwner={model.isActivityOwner}
+        serverMetrics={powerPreview ? undefined : serverMetrics}
         averageHeartRate={sensorStats.averageHeartRate} averageCadence={sensorStats.averageCadence}
         averageSpeed={storedSpeed != null && Number.isFinite(storedSpeed) && !isImplausibleAvgSpeed(storedSpeed, "bike") ? speedVal(storedSpeed) : undefined}
-        speedUnit={speedUnit} distance={presentation.session.distanceKm != null ? distVal(presentation.session.distanceKm * 1000) : undefined}
+        speedUnit={speedUnit} distance={presentation?.session.distanceKm != null ? distVal(presentation.session.distanceKm * 1000) : undefined}
         distanceUnit={distUnit} workKj={invalidatedPower ? null : metrics?.workKj} />
-        : !ride && !showingSaved && <ActivityOverviewEvidence isOwner={model.isActivityOwner} overview={model.overview} preview={model.activePowerOverride != null} />}
+        : !showingSaved && <ActivityOverviewEvidence isOwner={model.isActivityOwner} overview={model.overview} preview={powerPreview} />}
       {ride && ai}
       {ride ? charts && <div data-testid="K22-8">{charts}</div> : charts}
-      {ride && (analysisReady || presentation) ? <ActivityAnalysisBody
-        overview={model.overview} analysisProps={model.analysisTabProps ? { ...model.analysisTabProps, serverMetrics } : null} isOwner={model.isActivityOwner}
+      {ride && (analysisReady || presentation || loadStatus.pending || loadStatus.recalculating) ? <ActivityAnalysisBody
+        overview={model.overview} analysisProps={model.analysisTabProps} serverMetrics={serverMetrics} isOwner={model.isActivityOwner}
         summaryOutside={!!presentation} showAveragePower preview={model.activePowerOverride != null} ftpW={metrics?.contextSnapshot?.ftp ?? null}
         totalCalories={metrics?.caloriesKcal ?? null} storedLoad={invalidatedPower ? null : metrics?.tss ?? null}
         sharedStats={sensorStats} timeline={null} provenance={null} benchmark={benchmark} peakInspector={peakInspector} sensorFallback={null} />

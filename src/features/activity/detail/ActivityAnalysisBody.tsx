@@ -6,20 +6,23 @@ import type { ActivityOverviewPresentation } from "@shared/types/activity-overvi
 import { ActivityPowerComparison } from "./ActivityPowerComparison";
 import AnalysisTab, { type ActivityAnalysisSections } from "../../../components/AnalysisTab";
 import type { useActivityOverview } from "../../../hooks/useActivityOverview";
+import type { UseActivityMetricsState } from "../../../hooks/useActivityMetrics";
 import GlossaryProvider from "../../../components/common/GlossaryProvider";
 import GlossaryText from "../../../components/common/GlossaryText";
 import { LocalizedLink } from "../../../components/LocalizedLink";
 import { activityThresholdHref } from "./activityThresholdHref";
 import FuelSplitBar from "../../../components/FuelSplitBar";
-import { Chip, Disclosure, IconButton, Section, Spinner, Stack, Stat, Text } from "../../../theme/components";
+import { Chip, Disclosure, IconButton, Section, Stack, Stat, Text } from "../../../theme/components";
 import { ICON_SIZE } from "../../../theme/tokens/icon";
 import { RefreshCw } from "lucide-react";
 import { criticalDistribution, PowerZoneReadings } from "./PowerZoneReadings";
+import { ActivityAnalysisProgress, ActivityAnalysisReadiness, analysisReadiness, previousAnalysisTime } from "./ActivityAnalysisReadiness";
 import { FitnessShift, ZoneTimeBar, IntensityGauge, OverviewPowerCurve, PercentMeter, formatSpan, powerDurationSeconds } from "./ActivityOverviewCharts";
 
 interface Props {
   overview: ReturnType<typeof useActivityOverview>;
   analysisProps: ComponentProps<typeof AnalysisTab> | null;
+  serverMetrics?: UseActivityMetricsState;
   isOwner: boolean;
   preview: boolean;
   ftpW: number | null;
@@ -54,6 +57,7 @@ function Topic({ id, testId, title, children, visible = true, section, reference
 
 export default function ActivityAnalysisBody(props: Props) {
   const { overview, analysisProps, isOwner, preview, ftpW, timeline, provenance, peakInspector, sensorFallback } = props;
+  const serverMetrics = props.serverMetrics ?? analysisProps?.serverMetrics;
   const { t, i18n } = useTranslation("activity");
   const p = overview.enabled && !overview.loading && overview.response?.status === "available" ? overview.response.presentation : undefined;
   const label = (key: string) => t(`overviewEvidence.${key}`);
@@ -62,11 +66,7 @@ export default function ActivityAnalysisBody(props: Props) {
   const span = (seconds: number) => formatSpan(seconds, { hour: copy("hour"), minute: copy("minute"), second: copy("second") });
   const signed = (value: number | undefined, unit: string) => value != null && Number.isFinite(value) ? `${value > 0 ? "+" : ""}${num(value, unit)}` : "—";
   const note = (value: ReactNode) => <Text as="p" variant="bodySmall" tone="secondary"><GlossaryText>{value}</GlossaryText></Text>;
-  const progress = (message: string) => <div role="status">
-    <Stack direction="row" align="center" gap="var(--space-2)">
-      <Spinner /><Text variant="bodySmall" tone="secondary">{message}</Text>
-    </Stack>
-  </div>;
+  const progress = (message: string) => <ActivityAnalysisProgress message={message} />;
   const facts = (rows: [string, ReactNode][]) => <dl className="activity-analysis-facts">{rows.map(([name, value]) => <div key={name}><Text as="dt" variant="bodySmall" tone="secondary"><GlossaryText>{name}</GlossaryText></Text><Text as="dd" variant="bodyMedium" weight={600}>{value}</Text></div>)}</dl>;
   const personal = (axes: string[]) => (p?.personal ?? []).filter(row => axes.includes(row.axis)).map(row => <div key={row.axis} className="activity-analysis-comparison">
     <PercentMeter mid value={row.personalIndex} label={<GlossaryText>{label(`axes.${row.axis}`)}</GlossaryText>} display={`${num(row.personalIndex)} · ${row.sampleCount}${copy("samples")}`} />
@@ -75,16 +75,12 @@ export default function ActivityAnalysisBody(props: Props) {
 
   const render = (raw: ActivityAnalysisSections) => {
     const context = raw.context;
-    const serverMetrics = analysisProps?.serverMetrics;
     const metrics = serverMetrics?.metrics;
     const sensorReadiness = metrics?.sectionReadiness?.sections;
     const powerInputPending = !preview && !analysisProps?.suppressServerPowerMetrics && sensorReadiness?.power?.status === "pending";
     const hrInputPending = !analysisProps?.suppressServerHeartRateMetrics && sensorReadiness?.heartRate?.status === "pending";
     const zonePending = (kind: "power" | "heartRate") => kind === "power" ? powerInputPending : hrInputPending;
-    const previousMetricsTime = serverMetrics?.status === "stale" && metrics?.inputPending !== true && metrics?.inputCoverage !== "pending"
-      && metrics?.computedAt != null && Number.isFinite(metrics.computedAt)
-      ? new Date(metrics.computedAt).toLocaleString(i18n?.language, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
-      : null;
+    const previousMetricsTime = previousAnalysisTime(serverMetrics, i18n?.language);
     const pendingRevision = serverMetrics?.status === "stale" ? metrics?.pendingSectionReadiness?.sections : undefined;
     const sensorRecalculating = (kind: "power" | "heartRate") => pendingRevision?.[kind]?.status === "pending"
       && (kind === "power" ? !preview && !analysisProps?.suppressServerPowerMetrics : !analysisProps?.suppressServerHeartRateMetrics);
@@ -171,6 +167,10 @@ export default function ActivityAnalysisBody(props: Props) {
     const reservePercentages = [effort?.wPrimeDepletionPct, effort?.wPrimeRemainingPct];
     const hasSavedReserve = reservePercentages.every(value => value != null && Number.isFinite(value));
     const hasReserveModel = !estimated && (readable(raw.anaerobic) || hasSavedReserve);
+    const reserveStatus = analysisReadiness(!preview && !powerSuppressed ? serverMetrics : undefined, "power");
+    const reserveProgress = !estimated && (hasReserveModel || p?.availability?.power === "available")
+      && (reserveStatus.pending || reserveStatus.recalculating);
+    const showReserve = hasReserveModel && !reserveStatus.pending;
     const correctedAverages = readSavedActivityAnalysisSummary(metrics)?.correctedAverages;
     const savedAveragePower = correctedAverages ? correctedAverages.averagePower : metrics?.avgPower;
     const previousEstimatedAverage = estimated && !preview && serverMetrics?.status === "stale"
@@ -189,6 +189,11 @@ export default function ActivityAnalysisBody(props: Props) {
         && (!!context?.powerCurve?.length || readable(raw.power) || readable(raw.powerCurve)))
     );
     const loadSource = p?.session.loadSource;
+    const loadStatus = analysisReadiness(preview ? undefined : serverMetrics, "load");
+    const storedLoadVisible = props.storedLoad != null || readable(raw.load) && (metrics?.tss != null || metrics?.trimp != null);
+    const loadReference = loadStatus.reference && (p?.session.load != null || storedLoadVisible);
+    const previousLoadTime = !preview && (storedLoadVisible && !p || loadStatus.recalculating && (storedLoadVisible || p?.session.load != null))
+      ? previousMetricsTime : null;
     const loadBasis = loadSource === "estimated_power" ? t("detail.acceptedLoadEstimatedPowerBasis")
       : loadSource === "time" ? t("detail.acceptedLoadTimeBasis")
       : loadSource === "trimp" ? t("detail.acceptedLoadHrBasis")
@@ -227,38 +232,43 @@ export default function ActivityAnalysisBody(props: Props) {
         {note(t(overview.loading ? "overviewEvidence.loading" : overview.error ? "overviewEvidence.error" : overview.response?.status === "unavailable" ? `overviewEvidence.unavailable.${overview.response.reason}` : "overviewEvidence.missing"))}
         {!overview.loading && !(overview.response?.status === "unavailable" && overview.response.reason === "rollout_disabled") && <IconButton variant="ghost" size="sm" icon={<RefreshCw size={ICON_SIZE.sm} />} aria-label={label("retry")} title={label("retry")} onClick={overview.retry} />}
       </div>}
-      <Topic id="training" testId="K22-9" title={t("detail.analysisTopics.training")} visible={!!p && (p.session.load != null || p.session.normalizedPowerW != null || p.session.intensityFactor != null || !!fitness || !!p.coachSentence || !!p.personal?.length || p.thresholdBasis === "none") || readable(raw.load) || props.storedLoad != null}>
-        {p && !props.summaryOutside && <Stack gap="var(--space-3)">
-          <Stack direction="row" wrap>{p.session.character && <Chip variant="accent">{label(`characters.${p.session.character}`)}</Chip>}{!!p.aboveUsualVolume && <Chip>{copy("aboveUsualVolume")}</Chip>}</Stack>
-          {p.coachSentence && <Text as="p" variant="bodyLarge" tone="primary"><GlossaryText>{p.coachSentence}</GlossaryText></Text>}
-          {p.session.classificationReason && note(p.session.classificationReason)}
-          {!!p.observedEffects?.length && note(p.observedEffects.join(" · "))}
-          <div className="activity-analysis-fact-cluster">
-            {p.session.load != null && <Stat compact label={t("detail.acceptedLoadLabel")} value={num(p.session.load)} />}
-            {power && p.session.normalizedPowerW != null && <Stat compact label="NP" value={num(p.session.normalizedPowerW)} unit="W" />}
-            {power && p.session.intensityFactor != null && <Stat compact label="IF" value={p.session.intensityFactor.toFixed(2)} />}
-          </div>
-          {power && p.session.intensityFactor != null && <IntensityGauge value={p.session.intensityFactor} />}
-          {p.session.load != null && note(`${t("detail.acceptedLoadDescription")} ${loadBasis}`)}
-        </Stack>}
-        {props.summaryOutside && p?.session.load != null && note(`${t("detail.acceptedLoadDescription")} ${loadBasis}`)}
-        {provenance}
-        {fitness && (post ? <FitnessShift prior={fitness} post={post} rowLabel={key => <GlossaryText>{fitnessName(key)}</GlossaryText>} metricName={fitnessName}
-          priorCaption={`${copy("beforeLegend")} · ${form(fitness)} · ${fitness.asOf}`} postCaption={`${label("after")} · ${form(post)} · ${post.asOf}`} />
-          : <>{facts((["ctl", "atl", "tsb"] as const).map(key => [fitnessName(key), num(fitness[key])]))}{note(`${form(fitness)} · ${fitness.asOf}`)}</>)}
-        {!props.summaryOutside && p?.thresholdBasis === "none" && <div className="activity-analysis-comparison">{note(copy(thresholdNotice))}{isOwner && <LocalizedLink data-testid="analysis-threshold-cta" to={activityThresholdHref(p.session.discipline)}>{copy("thresholdMissingCta")}</LocalizedLink>}</div>}
-        {p && !p.personal?.length && p.availability?.personal && p.availability.personal !== "available" && note(label(`personalStates.${p.availability.personal}`))}
-        {personal(["sessionLoad", ...(p?.personal ?? []).filter(row => !["sessionLoad", "highIntensityExposure", "cadenceVariability", "paceVariability", "muscularLoad"].includes(row.axis)).map(row => row.axis)])}
-        {currentFtp != null && note(`${t("detail.analysisTopics.ftpBasis")} ${num(currentFtp, " W")}`)}
-        {!props.summaryOutside && p?.availability?.power === "estimated" && note(label("powerEstimated"))}
-        {!props.summaryOutside && p?.session.ftpVerificationRequired && note(label("ftpVerificationRequired"))}
-        {extras(["분석 기준 FTP", "Analysis FTP"])}
-        {(readable(raw.load) || p?.fitnessScope === "integrated" || p?.sportFitnessStatus) && <Disclosure title={t("analysisReading.fitnessBasis")}>
-          {p?.fitnessScope === "integrated" && note(label("fitnessDefinition"))}
-          {p?.sportFitnessStatus && note(`${t("overviewSummary.sportOnly", { sport: label(`sports.${p.sportFitnessStatus.discipline}`) })} · CTL ${num(p.sportFitnessStatus.ctl)}${p.sportFitnessStatus.evidence !== "sufficient" ? ` · ${label("fitnessLimited")}` : ""}`)}
-          {raw.load}
-        </Disclosure>}
-        {!readable(raw.load) && props.storedLoad != null && <Stat compact label={t("detail.analysisLoadLabel")} value={String(Math.round(props.storedLoad))} />}
+      <Topic id="training" testId="K22-9" title={t("detail.analysisTopics.training")}
+        reference={loadReference ? <Chip>{t("analysisReading.zoneReference")}</Chip> : undefined}
+        visible={loadStatus.pending || loadStatus.recalculating || !!p && (p.session.load != null || p.session.normalizedPowerW != null || p.session.intensityFactor != null || !!fitness || !!p.coachSentence || !!p.personal?.length || p.thresholdBasis === "none") || readable(raw.load) || props.storedLoad != null}>
+        <ActivityAnalysisReadiness status={loadStatus} time={previousLoadTime} />
+        {!loadStatus.pending && <>
+          {p && !props.summaryOutside && <Stack gap="var(--space-3)">
+            <Stack direction="row" wrap>{p.session.character && <Chip variant="accent">{label(`characters.${p.session.character}`)}</Chip>}{!!p.aboveUsualVolume && <Chip>{copy("aboveUsualVolume")}</Chip>}</Stack>
+            {p.coachSentence && <Text as="p" variant="bodyLarge" tone="primary"><GlossaryText>{p.coachSentence}</GlossaryText></Text>}
+            {p.session.classificationReason && note(p.session.classificationReason)}
+            {!!p.observedEffects?.length && note(p.observedEffects.join(" · "))}
+            <div className="activity-analysis-fact-cluster">
+              {p.session.load != null && <Stat compact label={t("detail.acceptedLoadLabel")} value={num(p.session.load)} />}
+              {power && p.session.normalizedPowerW != null && <Stat compact label="NP" value={num(p.session.normalizedPowerW)} unit="W" />}
+              {power && p.session.intensityFactor != null && <Stat compact label="IF" value={p.session.intensityFactor.toFixed(2)} />}
+            </div>
+            {power && p.session.intensityFactor != null && <IntensityGauge value={p.session.intensityFactor} />}
+            {p.session.load != null && note(`${t("detail.acceptedLoadDescription")} ${loadBasis}`)}
+          </Stack>}
+          {props.summaryOutside && p?.session.load != null && note(`${t("detail.acceptedLoadDescription")} ${loadBasis}`)}
+          {provenance}
+          {fitness && (post ? <FitnessShift prior={fitness} post={post} rowLabel={key => <GlossaryText>{fitnessName(key)}</GlossaryText>} metricName={fitnessName}
+            priorCaption={`${copy("beforeLegend")} · ${form(fitness)} · ${fitness.asOf}`} postCaption={`${label("after")} · ${form(post)} · ${post.asOf}`} />
+            : <>{facts((["ctl", "atl", "tsb"] as const).map(key => [fitnessName(key), num(fitness[key])]))}{note(`${form(fitness)} · ${fitness.asOf}`)}</>)}
+          {!props.summaryOutside && p?.thresholdBasis === "none" && <div className="activity-analysis-comparison">{note(copy(thresholdNotice))}{isOwner && <LocalizedLink data-testid="analysis-threshold-cta" to={activityThresholdHref(p.session.discipline)}>{copy("thresholdMissingCta")}</LocalizedLink>}</div>}
+          {p && !p.personal?.length && p.availability?.personal && p.availability.personal !== "available" && note(label(`personalStates.${p.availability.personal}`))}
+          {personal(["sessionLoad", ...(p?.personal ?? []).filter(row => !["sessionLoad", "highIntensityExposure", "cadenceVariability", "paceVariability", "muscularLoad"].includes(row.axis)).map(row => row.axis)])}
+          {currentFtp != null && note(`${t("detail.analysisTopics.ftpBasis")} ${num(currentFtp, " W")}`)}
+          {!props.summaryOutside && p?.availability?.power === "estimated" && note(label("powerEstimated"))}
+          {!props.summaryOutside && p?.session.ftpVerificationRequired && note(label("ftpVerificationRequired"))}
+          {extras(["분석 기준 FTP", "Analysis FTP"])}
+          {(readable(raw.load) || p?.fitnessScope === "integrated" || p?.sportFitnessStatus) && <Disclosure title={t("analysisReading.fitnessBasis")}>
+            {p?.fitnessScope === "integrated" && note(label("fitnessDefinition"))}
+            {p?.sportFitnessStatus && note(`${t("overviewSummary.sportOnly", { sport: label(`sports.${p.sportFitnessStatus.discipline}`) })} · CTL ${num(p.sportFitnessStatus.ctl)}${p.sportFitnessStatus.evidence !== "sufficient" ? ` · ${label("fitnessLimited")}` : ""}`)}
+            {raw.load}
+          </Disclosure>}
+          {!readable(raw.load) && props.storedLoad != null && <Stat compact label={t("detail.analysisLoadLabel")} value={String(Math.round(props.storedLoad))} />}
+        </>}
       </Topic>
       <Topic id="intensity" testId="K22-3" section="zones" title={t("detail.analysisTopics.intensity")}
         visible={zoneKinds.length > 0 || readable(raw.zones) || (!powerInputPending && readable(raw.bands)) || highIntensity.length > 0}>
@@ -295,12 +305,15 @@ export default function ActivityAnalysisBody(props: Props) {
           {highIntensity.map(([name, value, description]) => <Stat key={name} card compact label={name} value={value} description={description} />)}
         </div>}
       </Topic>
-      <Topic id="anaerobic" testId="K22-10" title={t("analysisReading.anaerobicReserve")} visible={hasReserveModel}>
-        {readable(raw.anaerobic) ? raw.anaerobic : facts([
+      <Topic id="anaerobic" testId="K22-10" title={t("analysisReading.anaerobicReserve")}
+        reference={showReserve && reserveStatus.reference ? <Chip>{t("analysisReading.zoneReference")}</Chip> : undefined}
+        visible={showReserve || reserveProgress}>
+        <ActivityAnalysisReadiness status={reserveStatus} time={showReserve && (reserveStatus.recalculating || readable(raw.anaerobic)) ? previousMetricsTime : null} />
+        {showReserve && (readable(raw.anaerobic) ? raw.anaerobic : facts([
           [label("depletion"), num(effort?.wPrimeDepletionPct, "%")],
           [label("remaining"), num(effort?.wPrimeRemainingPct, "%")],
-        ])}
-        {note(t("detail.analysisTopics.wPrimeModel"))}
+        ]))}
+        {showReserve && note(t("detail.analysisTopics.wPrimeModel"))}
       </Topic>
       <Topic id="records" testId="K22-2" section="power" title={t("detail.analysisTopics.records")}
         reference={powerReference ? <Chip>{t("analysisReading.zoneReference")}</Chip> : undefined}
@@ -392,5 +405,6 @@ export default function ActivityAnalysisBody(props: Props) {
       {p?.qualityNote && note(label("qualityNote"))}
     </div></GlossaryProvider>;
   };
-  return <AnalysisTab {...(analysisProps ?? { activityId: null, isOwner, streams: { userId: "", time: [], distance: [] }, serverMetrics: { status: "loading", metrics: null } })} integratedPresentation={p} renderSections={render} />;
+  return <AnalysisTab {...(analysisProps ?? { activityId: null, isOwner, streams: { userId: "", time: [], distance: [] } })}
+    serverMetrics={analysisProps ? serverMetrics : { status: "loading", metrics: null }} integratedPresentation={p} renderSections={render} />;
 }

@@ -1179,6 +1179,9 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     time: formatTime(effort.elapsedTime),
   })) : (activity.topAchievements ?? []).map((result, index) => ({ id: `published-${index}`, segmentId: result.segmentId, name: result.segmentName, badge: result.type, time: result.time }));
 
+  const analysisPresentation = overview.enabled && !overview.loading && overview.response?.status === "available"
+    ? overview.response.presentation : undefined;
+
   return (
     <div className="site-shell activity-detail">
       <RouteInventoryReturn ownerUid={activity.userId} />
@@ -1379,12 +1382,13 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
           <a href="#activity-route-map" onClick={() => setAnalysisExploreOpen(true)}>{t("analysisReading.explore")}</a>
         </nav>
       </header>}
-      {activeTab === "analysis" && sport === "ride" && overview.enabled && !overview.loading && overview.response?.status === "available" && <ActivityAnalysisSummary
-        presentation={overview.response.presentation} isOwner={isActivityOwner}
+      {activeTab === "analysis" && sport === "ride" && <ActivityAnalysisSummary
+        presentation={analysisPresentation} isOwner={isActivityOwner}
+        serverMetrics={powerPreview ? undefined : serverMetrics}
         averageHeartRate={suppressServerHeartRateMetrics ? null : storedAnalysisSummary ? storedAnalysisSummary.averageHeartRate : providerRecord ? providerRecord.average_heartrate : s.averageHeartRate}
         averageCadence={suppressServerCadenceMetrics ? null : storedAnalysisSummary ? storedAnalysisSummary.averageCadence : providerRecord ? providerRecord.average_cadence : s.averageCadence}
         averageSpeed={storedAverageSpeed != null && Number.isFinite(storedAverageSpeed) && !isImplausibleAvgSpeed(storedAverageSpeed, discipline) ? speedVal(storedAverageSpeed) : undefined} speedUnit={speedUnit}
-        distance={overview.response.presentation.session.distanceKm != null ? distVal(overview.response.presentation.session.distanceKm * 1000) : undefined} distanceUnit={distUnit}
+        distance={analysisPresentation?.session.distanceKm != null ? distVal(analysisPresentation.session.distanceKm * 1000) : undefined} distanceUnit={distUnit}
         workKj={activePowerOverride || suppressServerPowerMetrics ? null : latestMetrics?.workKj}
       />}
       {activeTab === "analysis" && sport === "ride" && <div className="activity-analysis-exploration-toggle" data-testid="K22-8"><Button variant="outline" aria-expanded={analysisExploreOpen} aria-controls="activity-analysis-exploration" onClick={() => setAnalysisExploreOpen(value => !value)}>{t("analysisReading.exploration")}<ChevronDown size={ICON_SIZE.md} aria-hidden="true" /></Button><Text as="p" variant="caption" tone="tertiary">{t("analysisReading.explorationHint")}</Text></div>}
@@ -1581,7 +1585,8 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         ftpW={serverMetrics.metrics?.contextSnapshot?.ftp ?? null} totalCalories={providerRecord ? latestMetrics?.caloriesKcal ?? null : stripStats.caloriesKcal.value}
         storedLoad={!activePowerOverride && !analysisTabProps?.suppressServerPowerMetrics && (serverMetrics.status === "ready" || serverMetrics.status === "stale") ? serverMetrics.metrics?.tss ?? null : null}
         sharedStats={providerRecord ? { averagePower: latestMetrics?.avgPower ?? null, averageCadence: latestMetrics?.avgCadence ?? null, averageHeartRate: latestMetrics?.avgHr ?? null, maxHeartRate: latestMetrics?.maxHr ?? null } : { averagePower: stripStats.avgPower.value, averageCadence: stripStats.avgCadence.value, averageHeartRate: stripStats.avgHr.value, maxHeartRate: stripStats.maxHr.value }}
-        analysisProps={analysisTabProps ? { ...analysisTabProps, serverMetrics, onSignIn: () => { void signIn(); } } : null}
+        serverMetrics={serverMetrics}
+        analysisProps={analysisTabProps ? { ...analysisTabProps, onSignIn: () => { void signIn(); } } : null}
         timeline={null}
         provenance={differentLoadValues ? <Text as="p" variant="caption" tone="secondary">{t("detail.loadValuesDescription")}{serverMetrics.status === "stale" ? ` · ${t("detail.previousAnalysisValue")}` : ""}</Text> : null}
         benchmark={isActivityOwner && shareDiscipline === "bike" ? <>

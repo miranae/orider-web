@@ -3022,6 +3022,7 @@
   },
   "analysisReading": {
     "estimatedPowerNoRecords": "估算功率不計入個人紀錄。",
+    "sectionPending": "正在計算分析結果。",
     "anaerobicReserve": "無氧儲備",
     "aboveFtpEfforts": "超過 FTP 至少 30 秒",
     "effortCount_one": "{{count}} 次",

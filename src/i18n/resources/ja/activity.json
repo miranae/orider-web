@@ -3023,6 +3023,7 @@
   },
   "analysisReading": {
     "estimatedPowerNoRecords": "推定パワーは自己記録に反映されません。",
+    "sectionPending": "分析を計算しています。",
     "anaerobicReserve": "無酸素性予備力",
     "aboveFtpEfforts": "FTPを超えた30秒以上の区間",
     "effortCount_one": "{{count}}回",

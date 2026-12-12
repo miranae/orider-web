@@ -3022,6 +3022,7 @@
   },
   "analysisReading": {
     "estimatedPowerNoRecords": "A potência estimada não conta para recordes pessoais.",
+    "sectionPending": "Calculando a análise.",
     "anaerobicReserve": "Reserva anaeróbica",
     "aboveFtpEfforts": "Acima do FTP por pelo menos 30 s",
     "effortCount_one": "{{count}} esforço",
