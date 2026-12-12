@@ -25,6 +25,7 @@ import { BUILTIN_COURSES, loadBuiltinCoursePlan, type BuiltinCourse } from "./bu
 import MeetingSegmentPicker from "./MeetingSegments";
 import type { MeetingSegment } from "./segmentCatalog";
 import "./coursePreparation.css";
+import type { MeetingChoices } from "./meetingChoices";
 import {
   checkpointDistanceValue,
   checkpointTypeLabel,
@@ -55,15 +56,18 @@ interface CoursePreparationProps {
   meeting: Meeting;
   onChange: (meeting: Meeting) => void;
   onBusyChange: (busy: boolean) => void;
+  /** 코스를 아직 고르지 않았을 때 먼저 열 준비 방법. */
+  initialMode?: MeetingChoices["courseMode"];
+  onModeChoose?: (mode: NonNullable<MeetingChoices["courseMode"]>) => void;
 }
 export default function CoursePreparation(props: CoursePreparationProps) {
   return <FirebaseSessionBoundary><CoursePreparationContent {...props} /></FirebaseSessionBoundary>;
 }
 
-function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePreparationProps) {
+function CoursePreparationContent({ meeting, onChange, onBusyChange, initialMode, onModeChoose }: CoursePreparationProps) {
   const firebaseServices = useFirebaseServices();
   const [mode, setMode] = useState<Mode>(
-    meeting.courseSource?.kind ?? "saved-course",
+    meeting.courseSource?.kind ?? initialMode ?? "saved-course",
   );
   // 실내·실외를 고르기 전에는 코스 준비 방법을 열지 않는다. 고른 쪽에 없는 방법이 선택돼 있으면 첫 방법으로 본다.
   const modes: readonly Mode[] = meeting.venue ? MODES_BY_VENUE[meeting.venue] : [];
@@ -223,6 +227,13 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePre
       setLoading(false);
     }
   };
+  // 기존 코스 칸이 열리면 목록을 바로 보여준다 — 처음 열 때와 다른 탭에서 돌아올 때가 같아야 한다.
+  const needsCourses = activeMode === "saved-course" && browsingCourses && courses === null;
+  const loadCourses = useRef(load);
+  loadCourses.current = load;
+  useEffect(() => {
+    if (needsCourses) void loadCourses.current();
+  }, [needsCourses]);
   // 목록에는 경로가 없다 — 고른 코스 하나의 경로를 받은 뒤 가져온다(#1545).
   const importCourse = async (course: SavedCourseChoice) => {
     const version = ++readVersion.current;
@@ -335,17 +346,7 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePre
       className="cp-course-preparation"
       aria-label={mt("코스 먼저 준비")}
     >
-      <div>
-        <span className="cp-eyebrow">{mt("2. 코스를 준비해요")}</span>
-        <h2>{mt("어떤 코스로 달릴까요?")}</h2>
-        <p className="cp-muted">
-          {venue === "indoor"
-            ? mt("실내 모임은 앱에 들어 있는 실내 코스에서 골라요.")
-            : venue === "outdoor"
-              ? mt("기존 코스를 가져오거나 GPX·세그먼트로 함께 달릴 길을 준비하세요.")
-              : mt("실내·실외를 먼저 골라주세요. 고른 쪽에 맞는 코스만 보여드려요.")}
-        </p>
-      </div>
+      {!venue && <p className="cp-muted">{mt("실내·실외를 먼저 골라주세요. 고른 쪽에 맞는 코스만 보여드려요.")}</p>}
       {modes.length > 0 && <div
         className="cp-course-modes"
         role="tablist"
@@ -368,10 +369,10 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePre
                 meeting.courseSource?.kind !== "saved-course"
               ) {
                 setBrowsingCourses(true);
-                // 이미 고른 탭을 다시 눌러도 반응이 있어야 한다 — 목록을 바로 불러온다(새 모임은 이 탭이 기본이라
-                // 눌러도 화면이 그대로여서 "반응 없음" 으로 보였다).
+                // 불러오기에 실패한 채 같은 탭을 다시 누르면 다시 불러온다.
                 if (courses === null) void load();
               }
+              if (value !== "builtin") onModeChoose?.(value);
               setMode(value);
               setError("");
             }}
@@ -388,21 +389,12 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePre
           {!browsingCourses ? (
             <Stack direction="row" wrap><Button size="sm"
               variant="outline"
-              onClick={() => {
-                setBrowsingCourses(true);
-                if (courses === null) void load();
-              }}
+              onClick={() => setBrowsingCourses(true)}
             >
               {mt("다른 코스 찾기")}
             </Button></Stack>
           ) : courses === null ? (
-            <Stack direction="row" wrap><Button size="sm"
-              variant="outline"
-              loading={loading}
-              onClick={() => void load()}
-            >
-              {mt("기존 코스 불러오기")}
-            </Button></Stack>
+            !error && <p role="status">{mt("코스를 불러오고 있어요.")}</p>
           ) : (
             <>
               <Field
@@ -451,8 +443,8 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange }: CoursePre
                   <Button size="sm" onClick={search.hasMore ? search.loadMore : search.retry}>{mt("코스 다시 불러오기")}</Button>
                 </div>
               ) : (searchText ? search.hasMore : hasMoreCourses) && (
-                <Stack direction="row" wrap>
-                  <Button size="sm" variant="outline" loading={searchText ? search.loadingMore : loading} onClick={searchText ? search.loadMore : () => void load(true)}>
+                <Stack direction="row" justify="end">
+                  <Button className="cp-course-more" variant="outline" loading={searchText ? search.loadingMore : loading} onClick={searchText ? search.loadMore : () => void load(true)}>
                     {mt("더보기")}
                   </Button>
                 </Stack>

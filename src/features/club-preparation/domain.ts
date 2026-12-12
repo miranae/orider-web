@@ -104,6 +104,13 @@ export function indoorCourseIssue(m: Pick<Meeting, 'venue' | 'courseTrack' | 'co
   if (trackChanged && m.courseSource?.kind !== 'builtin') return '실내 모임은 앱 실내 코스만 쓸 수 있어요. 앱 실내 코스를 골라주세요.';
   return null;
 }
+/** 코스가 있어야 모임을 열 수 있다(실내·실외 모두). 코스 없이 이미 저장된 실외 모임의 제목·설명 수정은 막지 않는다. */
+export function meetingCourseIssue(m: Meeting, previous?: Meeting): string | null {
+  if (m.venue !== 'outdoor') return indoorCourseIssue(m, previous);
+  if (hasCourse(m) || (previous && previous.venue !== 'indoor' && !hasCourse(previous))) return null;
+  return '코스를 골라주세요.';
+}
+const hasCourse = (m: Meeting) => Boolean(m.courseTrack || m.segments?.length || (m.courseSource && m.courseSource.kind !== 'segments'));
 /** 고른 코스가 실내·실외 선택에 맞는지 — 실내는 앱 내장 코스만, 실외는 내장 코스를 쓰지 않는다. 코스가 없으면 맞는 것으로 본다. */
 export function courseFitsVenue(m: Pick<Meeting, 'courseSource'>, venue: MeetingVenue): boolean {
   if (!m.courseSource) return true;

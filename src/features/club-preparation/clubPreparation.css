@@ -131,11 +131,22 @@
 .cp-form-actions--bottom { position:sticky; bottom:0; border-top:1px solid var(--line-soft); }
 .cp-date-check { display:flex; align-items:flex-start; gap:var(--space-2); font-weight:600; }
 .cp-venue-choice { display:grid; gap:var(--space-2); margin:0; padding:0; border:0; }
-.cp-venue-choice>legend { margin-bottom:var(--space-1); font-weight:600; color:var(--ink-0); }
-.cp-venue-option { display:flex; align-items:flex-start; gap:var(--space-2); padding:var(--space-3); border:1px solid var(--line-soft); border-radius:var(--r-md); cursor:pointer; }
-.cp-venue-option:has(input:checked) { border-color:var(--lime); background:var(--bg-2); }
-.cp-venue-option>input { margin-top:var(--space-1); accent-color:var(--lime); }
-.cp-venue-option>span { display:grid; gap:var(--space-1); }
+.cp-venue-choice { min-width:0; }
+.cp-venue-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:var(--space-1); border-radius:var(--r-md); background:var(--control-fill); }
+.cp-venue-option { position:relative; display:grid; place-items:center; min-height:var(--dim-button-height); border-radius:var(--r-md); color:var(--ink-1); font-weight:600; cursor:pointer; }
+.cp-venue-option>input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+.cp-venue-option:has(input:checked) { background:var(--color-primary-dark); color:var(--bg-1); }
+.cp-venue-option:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
+.cp-product .cp-form-panel .cp-form-title { margin:0 0 var(--space-4); font-size:var(--fs-xl); }
+/* 접어 둔 설정 안의 설정은 상자를 또 두르지 않고 줄로만 나눈다. */
+.cp-product .cp-form-panel details.cp-divider details.cp-divider { padding:var(--space-3) 0 0; border:0; border-top:1px solid var(--line-soft); border-radius:0; }
+/* 「닫고 나중에 계속」과 같은 크기로, 아래 막대와 같은 오른쪽 줄에 둔다. */
+.cp-course-more { min-width:9.25rem; }
+@media(max-width:36rem) { .cp-course-more { width:calc(50% - var(--space-2) / 2); } }
+.cp-course-section { display:grid; gap:var(--space-2); }
+.cp-course-section>h3 { margin:0; }
+.cp-product .cp-form-panel .cp-course-section>.cp-course-preparation { padding:0; border:0; background:transparent; }
+.cp-divider>summary>.cp-muted { font-weight:400; margin-inline-start:var(--space-2); }
 .cp-draft-banner { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); margin-bottom:var(--space-5); }
 @media(max-width:60rem) { .cp-detail-layout--host>.cp-detail-main>.cp-hero,.cp-detail-layout--host>.cp-detail-main>.cp-my-prep,.cp-detail-layout--host>.cp-detail-main>.cp-course-preview-slot,.cp-detail-layout--host>.cp-detail-main>.cp-people,.cp-detail-layout--host>aside { grid-row:auto; } }
 @media(max-width:36rem) { .cp-form-actions>.cp-actions { width:100%; } .cp-form-actions .ds-btn { flex:1; } .cp-draft-banner { flex-wrap:wrap; } }
@@ -203,6 +214,7 @@
 .cp-product .cp-form-actions>.cp-muted { font-size:var(--ft-caption-size); }
 .cp-product .cp-form-panel details.cp-divider { padding:var(--space-4) var(--space-5); border:1px solid var(--line-soft); border-radius:var(--r-md); margin:0; }
 .cp-product .cp-form-panel details.cp-divider>summary { cursor:pointer; font-size:var(--ft-body-medium-size); }
+.cp-product .cp-form-panel details.cp-divider:not([open])>summary { margin-bottom:0; }
 .cp-product .cp-form-panel details.cp-divider[open]>.cp-stack { margin-top:var(--space-4); }
 .cp-product .cp-form-preview .cp-review-summary { padding:var(--space-4); border:1px solid var(--line-soft); border-radius:var(--r-md); }
 @media(max-width:68rem) {
@@ -227,7 +239,9 @@
   .cp-product-host-bar>h2,.cp-product-host-bar>p { grid-column:1; }
   .cp-product-host-bar>.cp-actions { gap:var(--space-2); }
   .cp-meeting-sidebar .cp-roster-grid { grid-template-columns:minmax(0,1fr); }
-  .cp-product>.cp-form-panel { --cp-form-panel-pad:var(--space-4); }
+  /* 휴대폰은 단계 상자 하나만 남긴다 — 바깥 상자까지 겹치면 입력 폭이 줄고 왼쪽 선이 여러 개가 된다. */
+  .cp-product>.cp-form-panel { --cp-form-panel-pad:0px; border:0; background:transparent; }
+  .cp-form-grid.cp-form-grid--pair { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .cp-product .cp-form-step { padding:var(--space-4); }
   .cp-product .cp-form-panel details.cp-divider { padding:var(--space-4); }
   .cp-product .cp-form-actions { padding:var(--space-3); }

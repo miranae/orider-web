@@ -11,8 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MeetingForm from "./MeetingForm";
 import i18n from "../../i18n";
 import { newClubMeeting } from "./meetingCopy";
-import { readDraft } from "./meetingDrafts";
-import type { State } from "./domain";
+import { draftScope, readDraft, writeDraft } from "./meetingDrafts";
+import type { Meeting, State } from "./domain";
 vi.mock("./CoursePreparation", () => ({ default: () => null }));
 vi.mock("./CoursePreview", () => ({
   default: () => null,
@@ -149,30 +149,29 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
       vi.setSystemTime(now);
     });
     afterEach(() => vi.useRealTimers());
-    const renderForm = (existing: boolean, onSave = vi.fn()) => {
+    // 고르는 창은 지난 시각을 받지 않는다 — 저장해 둔 초안의 시각이 그사이 지난 경우를 재현한다.
+    const renderForm = (existing: boolean, time: string, onSave = vi.fn()) => {
+      const meeting: Meeting = { ...initial, time: "12:00", courseSource: { kind: "gpx", name: "남산.gpx" } };
+      const scope = existing ? "limit-edit" : "limit-new";
+      writeDraft(`${scope}.${draftScope(meeting, existing)}`, { ...meeting, time }, existing ? 4 : undefined);
       render(
         <MeetingForm
           state={existing ? state : { ...state, meetings: [] }}
-          initial={{ ...initial, time: "12:00" }}
+          initial={meeting}
           initialRevision={existing ? 4 : undefined}
-          draftNamespace={existing ? "limit-edit" : "limit-new"}
+          draftNamespace={scope}
           onSave={onSave}
           onClose={vi.fn()}
         />,
       );
       return onSave;
     };
-    const setTime = (value: string) =>
-      fireEvent.change(screen.getByLabelText("집결 시각"), {
-        target: { value },
-      });
     const preview = () =>
       fireEvent.click(
         screen.getAllByRole("button", { name: "모집글 미리보기" })[0]!,
       );
     it("새 모임은 현재 시각 정각으로 미리보기·게시할 수 없다", () => {
-      const save = renderForm(false);
-      setTime("10:30");
+      const save = renderForm(false, "10:30");
       preview();
       expect(screen.getByRole("alert").textContent).toContain(
         "집결 시각이 이미 지났어요",
@@ -181,8 +180,7 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
       expect(save).not.toHaveBeenCalled();
     });
     it("1분 뒤 시각은 새 모임으로 게시할 수 있다", async () => {
-      const save = renderForm(false);
-      setTime("10:31");
+      const save = renderForm(false, "10:31");
       preview();
       fireEvent.click(screen.getByRole("checkbox"));
       fireEvent.click(screen.getByRole("button", { name: "모집 시작" }));
@@ -213,8 +211,7 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
     });
 
     it("일정 변경도 현재 시각 정각이면 막는다", () => {
-      const save = renderForm(true);
-      setTime("10:30");
+      const save = renderForm(true, "10:30");
       preview();
       expect(screen.getByRole("alert").textContent).toContain(
         "집결 시각이 이미 지났어요",
@@ -225,8 +222,7 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
       expect(save).not.toHaveBeenCalled();
     });
     it("1분 뒤 시각으로 바꾸는 일정 변경은 저장한다", async () => {
-      const save = renderForm(true);
-      setTime("10:31");
+      const save = renderForm(true, "10:31");
       preview();
       fireEvent.click(screen.getByRole("button", { name: "변경 내용 저장" }));
       await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
@@ -257,7 +253,7 @@ describe("실내 / 실외 선택", () => {
     // 실내 모임은 모이는 곳이 없다 — 집결 장소·합류 안내를 묻지 않는다(#1779).
     expect(document.getElementById("meeting-place")).toBeNull();
     expect(screen.queryByText("합류·이동 안내")).toBeNull();
-    expect(screen.getByLabelText("출발 시각")).toBeTruthy();
+    expect(screen.getByLabelText("출발 일시")).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: "모집글 미리보기" })[0]!);
     // 요일을 함께 보여 날짜 착오를 확인할 수 있다. 2030-10-25 는 금요일.
     expect(screen.getByText(/실내 · 2030-10-25 \(금\) 08:00$/)).toBeTruthy();

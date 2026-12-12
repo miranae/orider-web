@@ -1,11 +1,22 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
+
+// 날짜는 오늘부터 한 주를 보여주므로 시각을 고정한다.
+test.beforeEach(async ({ page }) => { await page.clock.setFixedTime("2030-10-20T09:00:00+09:00"); });
+
+async function pickMeetingDay(page: Page, day: string) {
+  await page.locator("#meeting-date").click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("button", { name: day, exact: true }).click();
+  await sheet.getByRole("button", { name: "정하기", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+}
 test("mobile: keyboard-sized viewport keeps the focused meeting field uncovered", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Mobile keyboard layout");
   await page.goto("/e2e/fixtures/club-meeting-entry.html?lang=ko&role=leader");
   await page.getByRole("link", { name: /주말 라이더/ }).click();
   await page.getByRole("link", { name: "모임 만들기", exact: true }).click();
-  const field = page.getByRole("textbox", { name: "기본 집결 장소", exact: true });
+  const field = page.getByRole("textbox", { name: "집결 장소", exact: true });
   await field.focus();
   // Android resize 방식으로 키보드가 차지한 높이를 제외한다.
   await page.setViewportSize({ width: 390, height: 300 });
@@ -43,7 +54,7 @@ for (const lang of ["ko", "en"]) {
     await expect(page.getByTestId("flow-location")).toHaveText(`/${lang}/club/fixture/meetings/new`);
     await expect(page.locator(".cp-form-panel form")).toBeVisible();
     await expect(page.getByRole("link", { name: lang === "ko" ? "모임 만들기" : "Create a meeting", exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: lang === "ko" ? "닫기" : "Close", exact: true }).click();
+    await page.getByRole("button", { name: lang === "ko" ? "닫고 나중에 계속" : "Continue later", exact: true }).click();
     await expect(page.getByTestId("flow-location")).toHaveText(`/${lang}/club/fixture`);
     await expect(create).toBeVisible();
   });
@@ -59,13 +70,12 @@ test("ko: 실내·실외를 먼저 고르고 그에 맞는 코스만 고른다 (
   const tabs = page.getByRole("tab");
   // 고르기 전에는 코스 준비 방법을 열지 않는다.
   await expect(tabs).toHaveCount(0);
-  await expect(page.getByText("실내·실외를 먼저 골라주세요.", { exact: false })).toBeVisible();
   await shot("01-venue-first");
 
   await page.getByRole("radio", { name: /실내/ }).check();
   await expect(tabs).toHaveText(["앱 실내 코스"]);
-  await expect(page.getByRole("textbox", { name: "기본 집결 장소", exact: true })).toHaveCount(0);
-  await expect(page.getByLabel("출발 시각", { exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "집결 장소", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "출발 일시", exact: true })).toBeVisible();
   await page.getByRole("listitem").filter({ hasText: "한강 자전거길" }).getByRole("button", { name: "이 코스 가져오기" }).click();
   await expect(page.locator(".cp-imported-summary")).toContainText("한강 자전거길");
   // 빈 모임 이름은 코스 이름으로 채운다.
@@ -80,7 +90,7 @@ test("ko: 실내·실외를 먼저 고르고 그에 맞는 코스만 고른다 (
   await confirm.getByRole("button", { name: "실외로 바꾸고 코스 비우기" }).click();
   await expect(tabs).toHaveText(["기존 코스 가져오기", "GPX로 준비하기", "세그먼트로 준비하기"]);
   await expect(page.locator(".cp-imported-summary")).toHaveCount(0);
-  await expect(page.getByRole("textbox", { name: "기본 집결 장소", exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "집결 장소", exact: true })).toBeVisible();
   await shot("04-outdoor");
 
   // 다시 실내로 — 코스가 없으니 묻지 않는다. 코스 없이 미리보기를 누르면 넘어가지 않고 이유를 알린다.
@@ -89,7 +99,7 @@ test("ko: 실내·실외를 먼저 고르고 그에 맞는 코스만 고른다 (
   const title = page.getByRole("textbox", { name: "모임 이름", exact: true });
   await expect(title).toHaveValue("");
   await title.fill("토요 실내 번개");
-  await page.getByLabel("날짜", { exact: true }).fill("2030-10-25");
+  await pickMeetingDay(page, "10월 25일 (금)");
   await page.getByRole("button", { name: "모집글 미리보기", exact: true }).click();
   await expect(page.getByRole("alert").first()).toContainText("실내 모임은 코스 경로가 필요해요");
   await expect(page.getByRole("button", { name: "모집 시작", exact: true })).toHaveCount(0);
@@ -99,7 +109,7 @@ test("ko: 실내·실외를 먼저 고르고 그에 맞는 코스만 고른다 (
   await page.getByRole("button", { name: "모집글 미리보기", exact: true }).click();
   const start = page.getByRole("button", { name: "모집 시작", exact: true });
   await expect(start).toBeDisabled();
-  await expect(page.getByText("2030-10-25 (금) 08:00에 개최하는 모임이 맞습니다.")).toBeVisible();
+  await expect(page.getByText("2030-10-25 (금) 20:00에 개최하는 모임이 맞습니다.")).toBeVisible();
   // 코스가 확정으로 게시된다 — 「최종 코스 준비 중」 칩이 없다.
   await expect(page.getByText("최종 코스 준비 중")).toHaveCount(0);
   await expect(page.locator(".cp-review-summary")).not.toContainText("안내 없음");
@@ -122,8 +132,8 @@ test("ko: 실외 GPX의 실제 출발 장소를 집결 장소와 미리보기에
     name: "start-point.gpx", mimeType: "application/gpx+xml",
     buffer: Buffer.from(`<gpx><wpt lat="37.5" lon="127.0001"><name>근처 카페</name></wpt><wpt lat="37.5" lon="127"><name>강변공원 북문</name></wpt><trk><name>강변 코스</name><trkseg>${track}</trkseg></trk></gpx>`),
   });
-  await expect(page.getByRole("textbox", { name: "기본 집결 장소" })).toHaveValue("강변공원 북문");
-  await page.getByLabel("날짜", { exact: true }).fill("2030-10-25");
+  await expect(page.getByRole("textbox", { name: "집결 장소" })).toHaveValue("강변공원 북문");
+  await pickMeetingDay(page, "10월 25일 (금)");
   await page.getByRole("button", { name: "모집글 미리보기", exact: true }).click();
   await expect(page.locator(".cp-review-summary")).toContainText("강변공원 북문");
 });

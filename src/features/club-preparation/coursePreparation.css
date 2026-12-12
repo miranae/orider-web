@@ -15,8 +15,6 @@
 
 /* 가져올 코스가 먼저 보이고, 반복 입력은 필요한 때만 펼친다. */
 .cp-product .cp-course-preparation { gap:var(--space-5); padding:var(--space-5); background:var(--bg-0); }
-.cp-product .cp-course-preparation>div:first-child h2 { font-size:var(--fs-xl); }
-.cp-product .cp-course-preparation>div:first-child>p { max-width:45rem; margin-top:var(--space-2); font-size:var(--ft-body-size); }
 .cp-product .cp-course-modes button { min-height:calc(var(--dim-button-height) + var(--space-4)); line-height:1.5; font-size:var(--ft-body-medium-size); transition:border-color .15s ease,background .15s ease; }
 .cp-product .cp-course-modes button[aria-selected="true"] { border-width:2px; background:var(--accent-soft-bg,var(--bg-2)); }
 .cp-product .cp-course-modes button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }

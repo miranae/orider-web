@@ -25,7 +25,6 @@ describe('코스부터 준비하는 모집 작성',()=>{
   it('기존 코스를 비교하고 취소하면 원형 유지, 확인하면 통계·체크포인트 자동 적용한다',async()=>{
     const initial={...createSeed().meetings[2]!,courseHighlights:'',courseCheckpoints:[{name:'직접 정한 만남',source:'manual' as const,distanceKm:2}]};
     render(<Harness initial={initial}/>);
-    fireEvent.click(screen.getByRole('button',{name:'기존 코스 불러오기'}));
     fireEvent.click(await screen.findByRole('button',{name:'이 코스 가져오기'}));
     expect((await screen.findByRole('region',{name:'코스 변경 확인'})).textContent).toContain('기존 강변 코스');
     fireEvent.click(screen.getByRole('button',{name:'변경 취소'}));expect(screen.getByLabelText('현재 전체 거리').textContent).toBe('86');
@@ -35,19 +34,40 @@ describe('코스부터 준비하는 모집 작성',()=>{
     expect(screen.getByRole('region',{name:'코스 체크포인트'}).textContent).toContain('직접 정한 만남');
     expect(screen.getByText('강변을 따라 카페에서 쉬어요.')).toBeTruthy();
   });
-  it('기존 코스 가져오기 탭을 누르면 바로 목록을 불러오고 실패는 원인을 기록한다',async()=>{
-    // 새 모임은 이 탭이 기본이라 누르면 화면이 그대로였다("반응 없음", 2026-11-14 제보) — 누르면 목록을 읽어야 한다.
+  it('기존 코스 칸은 누르지 않아도 목록을 바로 보여주고 실패는 원인을 기록한다',async()=>{
     const initial={...createSeed().meetings[2]!,courseSource:undefined,courseHighlights:''};
     vi.mocked(loadCourseCatalogPage).mockRejectedValueOnce(new Error('course-list/http-403'));
     const embedded={auth:{currentUser:{uid:'owner'}},firestore:{},functions:{},ensureAppCheckReady:vi.fn(),getAppCheckToken:vi.fn()} as unknown as FirebaseServices;
     render(<FirebaseServicesProvider services={embedded}><Harness initial={initial}/></FirebaseServicesProvider>);
-    fireEvent.click(screen.getByRole('tab',{name:'기존 코스 가져오기'}));
     expect(await screen.findByText('기존 코스를 불러오지 못했어요. 다시 시도해주세요.')).toBeTruthy();
     // 임베드에 주입된 Firebase 서비스로 기록한다(4번째 인자) — 없으면 일반 Firebase 경로를 골라 서버 로그가 빠진다.
     expect(vi.mocked(logClientError)).toHaveBeenCalledWith('CoursePreparation.savedCourseList',expect.any(Error),{append:false},embedded);
-    fireEvent.click(screen.getByRole('button',{name:'기존 코스 불러오기'}));
+    fireEvent.click(screen.getByRole('button',{name:'코스 다시 불러오기'}));
     expect(await screen.findByText('기존 강변 코스')).toBeTruthy();
     expect(loadCourseCatalogPage).toHaveBeenCalledTimes(2);
+  });
+  it('다른 준비 방법을 눌렀다 돌아와도 같은 목록이 그대로 있다',async()=>{
+    render(<Harness initial={{...createSeed().meetings[2]!,courseSource:undefined,courseHighlights:''}}/>);
+    expect(await screen.findByText('기존 강변 코스')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab',{name:'GPX로 준비하기'}));
+    expect(screen.queryByText('기존 강변 코스')).toBeNull();
+    fireEvent.click(screen.getByRole('tab',{name:'기존 코스 가져오기'}));
+    expect(screen.getByText('기존 강변 코스')).toBeTruthy();
+    expect(loadCourseCatalogPage).toHaveBeenCalledTimes(1);
+  });
+  it('마지막에 누른 준비 방법으로 열고, 새로 누른 방법을 알린다',()=>{
+    const chosen=vi.fn();
+    render(<CoursePreparation meeting={{...createSeed().meetings[2]!,venue:'outdoor',courseSource:undefined}} onChange={vi.fn()} onBusyChange={vi.fn()} initialMode="gpx" onModeChoose={chosen}/>);
+    expect(screen.getByRole('tab',{name:'GPX로 준비하기'}).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('tab',{name:'세그먼트로 준비하기'}));
+    expect(chosen).toHaveBeenCalledExactlyOnceWith('segments');
+  });
+  it('불러오기에 실패한 뒤 같은 탭을 다시 눌러도 다시 불러온다',async()=>{
+    vi.mocked(loadCourseCatalogPage).mockRejectedValueOnce(new Error('course-list/http-403'));
+    render(<Harness initial={{...createSeed().meetings[2]!,courseSource:undefined,courseHighlights:''}}/>);
+    await screen.findByRole('button',{name:'코스 다시 불러오기'});
+    fireEvent.click(screen.getByRole('tab',{name:'기존 코스 가져오기'}));
+    expect(await screen.findByText('기존 강변 코스')).toBeTruthy();
   });
   it('불러온 목록에 없는 코스도 이름으로 서버에서 찾아 보여 준다',async()=>{
     // 목록 첫 페이지 안에서만 거르면 그 밖의 코스는 검색해도 "찾는 코스가 없어요" 였다(2026-11-15 제보).
@@ -142,7 +162,7 @@ describe('코스부터 준비하는 모집 작성',()=>{
   it('100개 체크포인트를 가져올 때 수동 지점 보존으로 초과하면 적용을 막는다',async()=>{
     vi.mocked(loadCourseCatalog).mockResolvedValue([{...course,checkpoints:Array.from({length:100},(_,index)=>({name:`가져올 지점 ${index}`,source:'course' as const,distanceKm:index}))}]);
     render(<Harness initial={{...createSeed().meetings[2]!,courseCheckpoints:[{name:'직접 정한 지점',source:'manual'}]}}/>);
-    fireEvent.click(screen.getByRole('button',{name:'기존 코스 불러오기'}));fireEvent.click(await screen.findByRole('button',{name:'이 코스 가져오기'}));
+    fireEvent.click(await screen.findByRole('button',{name:'이 코스 가져오기'}));
     fireEvent.click(await screen.findByRole('button',{name:'확인하고 적용'}));
     expect(screen.getByRole('alert').textContent).toContain('100개');expect(screen.getByLabelText('현재 전체 거리').textContent).toBe('86');
     fireEvent.click(screen.getByRole('checkbox',{name:'직접 추가한 체크포인트 유지'}));fireEvent.click(screen.getByRole('button',{name:'확인하고 적용'}));
@@ -175,7 +195,7 @@ describe('코스부터 준비하는 모집 작성',()=>{
 
   it('코스 교체 전 경로와 주요 구간 삭제를 알리고 취소하면 기존 안내를 보존한다',async()=>{
     const initial={...createSeed().meetings[2]!,courseTrack:{fileName:'old.gpx',distanceKm:86,points:[{lat:37,lon:127},{lat:37.1,lon:127.1}]},segments:[{id:'old-public',name:'기존 구간',source:'public-catalog' as const,mode:'오픈' as const,instruction:'정상에서 만나요.'}]};
-    render(<Harness initial={initial}/>);fireEvent.click(screen.getByRole('button',{name:'기존 코스 불러오기'}));fireEvent.click(await screen.findByRole('button',{name:'이 코스 가져오기'}));
+    render(<Harness initial={initial}/>);fireEvent.click(await screen.findByRole('button',{name:'이 코스 가져오기'}));
     const confirm=await screen.findByRole('region',{name:'코스 변경 확인'});
     expect(confirm.textContent).toContain('이전: 경로 있음 / 가져올 경로: 경로 없음');
     expect(confirm.textContent).toContain('기존 1개 → 가져올 구간 0개');
@@ -209,7 +229,7 @@ describe('코스부터 준비하는 모집 작성',()=>{
 
   it('기존 코스를 적용한 뒤 목록을 접고 다시 찾을 때 로딩한 목록을 재사용한다',async()=>{
     render(<Harness initial={createSeed().meetings[2]!}/>);
-    fireEvent.click(screen.getByRole('button',{name:'기존 코스 불러오기'}));fireEvent.click(await screen.findByRole('button',{name:'이 코스 가져오기'}));
+    fireEvent.click(await screen.findByRole('button',{name:'이 코스 가져오기'}));
     expect(screen.getByLabelText('기존 코스 이름 검색')).toBeTruthy();
     fireEvent.click(await screen.findByRole('button',{name:'변경 취소'}));expect(screen.getByRole('button',{name:'이 코스 가져오기'})).toBeTruthy();
     fireEvent.click(screen.getByRole('button',{name:'이 코스 가져오기'}));fireEvent.click(await screen.findByRole('button',{name:'확인하고 적용'}));
@@ -221,7 +241,7 @@ describe('코스부터 준비하는 모집 작성',()=>{
   it('목록에 없는 경로는 고른 코스에서만 받아 가져오고, 실패하면 알린다',async()=>{
     vi.mocked(loadSavedCourse).mockResolvedValueOnce({...course,track:{fileName:'기존 강변 코스',distanceKm:42,segmentStarts:[0],points:[{lat:37,lon:127},{lat:37.1,lon:127.1}]}});
     const initial={...createSeed().meetings[2]!,courseTrack:{fileName:'old.gpx',distanceKm:86,points:[{lat:37,lon:127},{lat:37.1,lon:127.1}]}};
-    render(<Harness initial={initial}/>);fireEvent.click(screen.getByRole('button',{name:'기존 코스 불러오기'}));fireEvent.click(await screen.findByRole('button',{name:'이 코스 가져오기'}));
+    render(<Harness initial={initial}/>);fireEvent.click(await screen.findByRole('button',{name:'이 코스 가져오기'}));
     expect((await screen.findByRole('region',{name:'코스 변경 확인'})).textContent).toContain('가져올 경로: 경로 있음');
     expect(loadSavedCourse).toHaveBeenLastCalledWith('saved-route', expect.objectContaining({auth: expect.anything(), firestore: expect.anything()}));
     fireEvent.click(screen.getByRole('button',{name:'변경 취소'}));
@@ -250,7 +270,6 @@ it.each(["list", "detail"])("discards late old-app %s reads and starts the next 
   else vi.mocked(loadSavedCourse).mockImplementationOnce(() => new Promise(resolve => { finishDetail = resolve; }));
   vi.mocked(loadCourseCatalogPage).mockResolvedValueOnce({ items: [{ ...course, id: "new-course", name: "New app course" }], cursor: null, hasMore: false });
   const view = render(tree(first));
-  fireEvent.click(screen.getByRole("button", { name: "기존 코스 불러오기" }));
   await screen.findByText(course.name);
   if (phase === "list") fireEvent.click(screen.getByRole("button", { name: "더보기" }));
   else fireEvent.click(screen.getByRole("button", { name: "이 코스 가져오기" }));
@@ -259,7 +278,6 @@ it.each(["list", "detail"])("discards late old-app %s reads and starts the next 
   await act(async () => { if (phase === "list") finishList({ items: [course], cursor: oldCursor, hasMore: false }); else finishDetail(course); });
   expect(change).not.toHaveBeenCalled();
   expect(screen.queryByText(course.name)).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "기존 코스 불러오기" }));
   await screen.findByText("New app course");
   expect(loadCourseCatalogPage).toHaveBeenLastCalledWith(null, next);
 });
