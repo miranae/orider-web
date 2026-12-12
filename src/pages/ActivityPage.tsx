@@ -84,6 +84,7 @@ import { getSportLabelKey } from "../utils/sportType";
 import { isIndoorActivity, isVirtualActivityType } from "../utils/indoorActivity";
 import { getDiscipline } from "../utils/disciplineFilter";
 import { isImplausibleAvgSpeed, isImplausibleMaxSpeed } from "../utils/activitySanity";
+import { savedActivitySummary } from "../services/savedActivityMetrics";
 import { getStravaActivityId } from "../utils/stravaActivity";
 import { useFitnessTimeseries } from "../hooks/useFitnessTimeseries";
 import { usePdc } from "../hooks/usePdc";
@@ -1092,6 +1093,10 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   ] as (SummarySensorMetric | null)[]).filter((metric): metric is SummarySensorMetric => metric != null);
 
   const acceptedLoad = overview.response?.status === "available" ? overview.response.presentation.session.load : null;
+  const storedAnalysisSummary = latestMetrics ? savedActivitySummary(latestMetrics) : null;
+  const storedAverageSpeed = storedAnalysisSummary ? storedAnalysisSummary.averageSpeed : providerRecord
+    ? providerRecord.average_speed == null ? null : providerRecord.average_speed * 3.6
+    : s.averageSpeed;
   const analysisLoad = serverMetrics.metrics?.tss;
   // 두 화면에 표시하는 정밀도가 다른 경우도 사용자가 보는 차이를 안내한다.
   const differentLoadValues = !activePowerOverride && !analysisTabProps?.suppressServerPowerMetrics
@@ -1364,7 +1369,14 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
           <a href="#activity-route-map" onClick={() => setAnalysisExploreOpen(true)}>{t("analysisReading.explore")}</a>
         </nav>
       </header>}
-      {activeTab === "analysis" && sport === "ride" && overview.enabled && !overview.loading && overview.response?.status === "available" && <ActivityAnalysisSummary presentation={overview.response.presentation} />}
+      {activeTab === "analysis" && sport === "ride" && overview.enabled && !overview.loading && overview.response?.status === "available" && <ActivityAnalysisSummary
+        presentation={overview.response.presentation} isOwner={isActivityOwner}
+        averageHeartRate={suppressServerHeartRateMetrics ? null : storedAnalysisSummary ? storedAnalysisSummary.averageHeartRate : providerRecord ? providerRecord.average_heartrate : s.averageHeartRate}
+        averageCadence={suppressServerCadenceMetrics ? null : storedAnalysisSummary ? storedAnalysisSummary.averageCadence : providerRecord ? providerRecord.average_cadence : s.averageCadence}
+        averageSpeed={storedAverageSpeed != null && Number.isFinite(storedAverageSpeed) && !isImplausibleAvgSpeed(storedAverageSpeed, discipline) ? speedVal(storedAverageSpeed) : undefined} speedUnit={speedUnit}
+        distance={overview.response.presentation.session.distanceKm != null ? distVal(overview.response.presentation.session.distanceKm * 1000) : undefined} distanceUnit={distUnit}
+        workKj={activePowerOverride || suppressServerPowerMetrics ? null : latestMetrics?.workKj}
+      />}
       {activeTab === "analysis" && sport === "ride" && <div className="activity-analysis-exploration-toggle"><Button variant="outline" aria-expanded={analysisExploreOpen} aria-controls="activity-analysis-exploration" onClick={() => setAnalysisExploreOpen(value => !value)}>{t("analysisReading.exploration")}<ChevronDown size={ICON_SIZE.md} aria-hidden="true" /></Button><Text as="p" variant="caption" tone="tertiary">{t("analysisReading.explorationHint")}</Text></div>}
       <div id="activity-analysis-exploration" hidden={activeTab === "analysis" && sport === "ride" && !analysisExploreOpen} className="activity-detail-hero" data-analysis={activeTab === "analysis"} data-testid="activity-detail-hero">
       <div id="activity-route-map" className="activity-detail-map relative" data-testid="D1-1" ref={runLocationAnchor} tabIndex={hasTrack ? -1 : undefined} role={hasTrack ? "region" : undefined} aria-label={hasTrack ? t("segments.mapRegion") : undefined}>

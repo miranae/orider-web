@@ -142,7 +142,8 @@ describe("ActivityPage presentation", () => {
     fireEvent.click(screen.getByRole("tab", { name: "분석" }));
     const summary = await screen.findByTestId("activity-analysis-domains");
     await screen.findByText("dev 정본 활동 개요");
-    expect(within(summary).getByRole("img", { name: "강도 게이지 · IF 0.83 (FTP 1.00 기준)" })).toBeInTheDocument();
+    expect(within(screen.getByTestId("K22-7")).getByRole("img", { name: "강도 게이지 · IF 0.83 (FTP 1.00 기준)" })).toBeVisible();
+    expect(screen.getAllByRole("img", { name: /강도 게이지/ })).toHaveLength(1);
     expect(within(summary).getByRole("row", { name: /Z1.*2:00/ })).toBeInTheDocument();
     expect(within(summary).getByRole("img", { name: "체력 · CTL 10.0 → 11.0" })).toBeInTheDocument();
     expect(within(summary).getByRole("img", { name: "피로 · ATL 12.0 → 15.0" })).toBeInTheDocument();
@@ -160,6 +161,23 @@ describe("ActivityPage presentation", () => {
     expect(screen.getAllByTestId("ai-ride-analysis-card")).toHaveLength(1);
     expect(screen.getByTestId("ai-ride-analysis-card")).toBeVisible();
 
+  });
+
+  it("omits an implausible stored average speed from a GPS-only training summary", async () => {
+    const activity = createMockActivity({
+      id: mockRoute.activityId, userId: "test-uid",
+      summary: createMockSummary({ averageSpeed: 120 }),
+    });
+    setDocData(`activities/${activity.id}`, activity as unknown as Record<string, unknown>);
+    setDocData(`activity_metrics/${activity.id}`, { version: ACTIVITY_METRICS_VERSION, computedAt: 1, avgSpeedKph: 120 });
+    setCallableResult("getActivityOverview", { data: {
+      status: "available", activityId: activity.id, version: "activity-overview-v1", inputDigest: "fixture",
+      presentation: { session: { discipline: "bike", load: 26, loadSource: "time" } },
+    } });
+    renderWithProviders(<ActivityPage />, { authenticated: true, route: `/ko/activity/${activity.id}?tab=analysis` });
+    const summary = within(await screen.findByTestId("K22-7"));
+    expect(summary.getByText("26")).toBeVisible();
+    expect(summary.queryByText("평균 속도")).not.toBeInTheDocument();
   });
 
   it.each([{ load: 220, stale: false }, { load: null, stale: false }, { load: 220, stale: true }])("distinguishes accepted load $load from stored analysis TSS (stale=$stale) without replacing either", async ({ load, stale }) => {
