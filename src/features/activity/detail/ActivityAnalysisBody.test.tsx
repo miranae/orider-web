@@ -60,6 +60,7 @@ describe("activity analysis domain composition", () => {
     expect(energy.getByText("336 kcal")).toBeInTheDocument();
     expect(energy.getByText("319 kcal")).toBeInTheDocument();
     expect(energy.getByText("8.3 g")).toBeInTheDocument();
+    expect(energy.getByText(/지방·탄수화물 배분은/)).toHaveTextContent(/모델의 추정값/);
     expect(energy.getByText("18")).toBeInTheDocument();
     expect(screen.getAllByText("319 kcal")).toHaveLength(1);
   });
@@ -293,4 +294,38 @@ it("keeps the selected sensor average when the saved power metrics are suppresse
   expect(records.getByText("Average power 190 W")).toBeVisible();
   expect(records.queryByTestId("power-curve")).not.toBeInTheDocument();
   expect(records.queryByText("peak locator")).not.toBeInTheDocument();
+});
+
+it("keeps saved speed and hides terrain details when elevation is suspect", () => {
+  fixture.raw = { exercise: <p>saved speed</p>, climbs: <p>climb detail</p> };
+  renderWithProviders(<ActivityAnalysisBody {...props({
+    ...rich, routeLoad: { ...rich.routeLoad, elevationSuspect: true },
+  })} />);
+  const speed = within(screen.getByTestId("K22-13"));
+  expect(speed.getByRole("heading", { name: "속도" })).toBeVisible();
+  expect(speed.getByText("saved speed")).toBeVisible();
+  expect(speed.queryByText("9%")).not.toBeInTheDocument();
+  expect(speed.queryByText("climb detail")).not.toBeInTheDocument();
+});
+
+it("shows only the saved calorie total for heart-rate or time based load without power", () => {
+  fixture.raw = { energyFacts: <p>power work</p>, metabolism: <p>FATMAX</p> };
+  renderWithProviders(<ActivityAnalysisBody {...props({
+    ...rich, session: { discipline: "bike", loadSource: "trimp", caloriesKcal: 210 },
+    availability: { ...rich.availability!, power: "unavailable" },
+  })} totalCalories={null} />);
+  expect(screen.getByTestId("K22-12")).toHaveTextContent("210 kcal");
+  expect(screen.getByTestId("K22-12")).not.toHaveTextContent(/FATMAX|power work|319 kcal/);
+});
+
+it("keeps independent heart-rate, cadence and pedal balance for estimated power", () => {
+  fixture.raw = { cadence: <p>saved cadence</p>, heartRate: <p>saved heart rate</p>, dynamics: <p>measured pedal balance</p> };
+  renderWithProviders(<ActivityAnalysisBody {...props({
+    ...rich, availability: { ...rich.availability!, power: "estimated" },
+  })} />);
+  const efficiency = within(screen.getByTestId("K22-11"));
+  expect(efficiency.getByText("saved cadence")).toBeVisible();
+  expect(efficiency.getByText("saved heart rate")).toBeVisible();
+  fireEvent.click(efficiency.getByText("페달링 패턴 자세히 보기"));
+  expect(efficiency.getByText("measured pedal balance")).toBeVisible();
 });

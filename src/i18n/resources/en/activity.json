@@ -2808,7 +2808,7 @@
     "moreShort": "More",
     "summarySharing": "Share summary",
     "analysisTopics": {
-      "energyModel": "Recovery time and fat/carbohydrate allocation are model estimates, not direct physiological measurements.",
+      "energyModel": "The fat and carbohydrate split is estimated from power.",
       "wPrimeModel": "W′ capacity, balance and depletion are power-based model estimates. Their basis differs from work above FTP.",
       "storedMetrics": "Stored analysis metrics",
       "fuelDifference": "The summary fuel model and metric fuel model differ. Their differing values are listed below.",
@@ -2838,6 +2838,7 @@
     }
   },
   "analysisChart": {
+    "elevationSuspect": "Elevation quality is low, so elevation gain and terrain analysis are hidden.",
     "selectHint": "Drag across the chart to inspect a range.",
     "keyboardHelp": "Use arrow keys to move the cursor and Shift+arrow keys to select a range. Escape restores the full range.",
     "selectedStats": "Observed average and maximum within the selected range, separate from saved whole-activity metrics.",

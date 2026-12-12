@@ -2808,7 +2808,7 @@
     "moreShort": "더 보기",
     "summarySharing": "요약 공유",
     "analysisTopics": {
-      "energyModel": "회복시간과 지방·탄수화물 배분은 모델 추정값이며 직접 측정한 생리값이 아닙니다.",
+      "energyModel": "지방·탄수화물 배분은 파워 기반 모델의 추정값이에요.",
       "wPrimeModel": "W′ 용량·잔량과 방전 비율은 파워에 기반한 모델 추정값입니다. FTP 초과 운동량과는 기준이 다릅니다.",
       "storedMetrics": "저장된 분석 지표",
       "fuelDifference": "요약의 연료 모델과 분석 지표 모델의 입력·결과가 다릅니다. 다른 값은 아래에 구분했습니다.",
@@ -2838,6 +2838,7 @@
     }
   },
   "analysisChart": {
+    "elevationSuspect": "고도 기록의 품질이 낮아 획득 고도와 지형 분석을 표시하지 않아요.",
     "selectHint": "그래프를 드래그하면 구간 기록을 볼 수 있어요.",
     "keyboardHelp": "화살표로 위치를 이동하고 Shift+화살표로 범위를 선택합니다. Escape로 전체 범위를 복원합니다.",
     "selectedStats": "선택 구간의 관측 평균·최고입니다. 저장된 전체 활동 지표와 구분됩니다.",

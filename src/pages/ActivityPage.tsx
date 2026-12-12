@@ -709,12 +709,13 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     if (!stravaRecordOf(activity)) return withCanonicalChartSummary(observed, canonicalSummaryMetrics);
     const metrics = serverMetrics.metrics;
     return withStoredAnalysisChartSummary(observed, {
-      avgSpeedKph: metrics?.avgSpeedKph, maxSpeedKph: metrics?.maxSpeedKph,
+      avgSpeedKph: sport === "ride" && isImplausibleAvgSpeed(metrics?.avgSpeedKph) ? null : metrics?.avgSpeedKph,
+      maxSpeedKph: sport === "ride" && isImplausibleMaxSpeed(metrics?.maxSpeedKph) ? null : metrics?.maxSpeedKph,
       avgPower: suppressServerPowerMetrics ? null : metrics?.avgPower, maxPower: suppressServerPowerMetrics ? null : metrics?.maxPower,
       avgHr: suppressServerHeartRateMetrics ? null : metrics?.avgHr, maxHr: suppressServerHeartRateMetrics ? null : metrics?.maxHr,
       avgCadence: suppressServerCadenceMetrics ? null : metrics?.avgCadence, maxCadence: suppressServerCadenceMetrics ? null : metrics?.maxCadence,
     }, !!activePowerOverride);
-  }, [effectiveStreams, streamSensorSummary, canonicalSummaryMetrics, activity, activePowerOverride, serverMetrics.metrics,
+  }, [effectiveStreams, streamSensorSummary, canonicalSummaryMetrics, activity, activePowerOverride, serverMetrics.metrics, sport,
     suppressServerPowerMetrics, suppressServerHeartRateMetrics, suppressServerCadenceMetrics]);
   const { location: runSplitLocation, onSelectSplit: selectRunSplit } = useRunSplitLocation(activityId, activity?.id, sport === "run", streams, sampledData, resolveObservedDistanceKm(serverMetrics.metrics ?? {}, activity?.summary?.distance));
   // 스플릿 선택은 프로필이 마운트·탭 전환 때도 자동으로 부르므로 드래그를 풀지 않는다.
@@ -924,6 +925,9 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   const s = activity.summary;
   const latestMetrics = serverMetrics.status === "ready" || serverMetrics.status === "stale" ? serverMetrics.metrics : null;
   const hasCanonicalSensorPresentation = canonicalSummaryMetrics != null;
+  const cyclingAnalysis = activeTab === "analysis" && sport === "ride";
+  const elevationSuspect = cyclingAnalysis && overview.response?.status === "available"
+    && overview.response.presentation.routeLoad?.elevationSuspect === true;
   const powerNeedsPreview = activePowerOverride != null || hasStreamPowerCandidate && !hasCanonicalSensorPresentation;
   const displayedSummary = { ...(hasCanonicalSensorPresentation ? s : selectedSummary ?? s),
     ...(!selectedAnalysis && activity.source === "strava" ? { tss: null, normalizedPower: null, swolf: null } : {}),
@@ -969,6 +973,8 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   const canRideActivityRoute = (isActivityOwner || activity.visibility === "everyone") && sport === "ride" && hasTrack;
   const canShowAiAnalysis = sport === "ride" || sport === "run";
   const showElevation = sport === "ride" || sport === "run";
+  const altitude = effectiveStreams?.altitude;
+  const hasElevationSamples = Array.isArray(altitude) && altitude.some(value => value != null && Number.isFinite(value));
 
   // activitySanity 가드 — 비현실 속도 노출 차단용. sport "ride" → discipline "bike".
   const discipline = sport === "ride" ? "bike" : sport === "run" ? "run" : "swim";
@@ -1377,14 +1383,16 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         distance={overview.response.presentation.session.distanceKm != null ? distVal(overview.response.presentation.session.distanceKm * 1000) : undefined} distanceUnit={distUnit}
         workKj={activePowerOverride || suppressServerPowerMetrics ? null : latestMetrics?.workKj}
       />}
-      {activeTab === "analysis" && sport === "ride" && <div className="activity-analysis-exploration-toggle"><Button variant="outline" aria-expanded={analysisExploreOpen} aria-controls="activity-analysis-exploration" onClick={() => setAnalysisExploreOpen(value => !value)}>{t("analysisReading.exploration")}<ChevronDown size={ICON_SIZE.md} aria-hidden="true" /></Button><Text as="p" variant="caption" tone="tertiary">{t("analysisReading.explorationHint")}</Text></div>}
-      <div id="activity-analysis-exploration" hidden={activeTab === "analysis" && sport === "ride" && !analysisExploreOpen} className="activity-detail-hero" data-analysis={activeTab === "analysis"} data-testid="activity-detail-hero">
+      {activeTab === "analysis" && sport === "ride" && <div className="activity-analysis-exploration-toggle" data-testid="K22-8"><Button variant="outline" aria-expanded={analysisExploreOpen} aria-controls="activity-analysis-exploration" onClick={() => setAnalysisExploreOpen(value => !value)}>{t("analysisReading.exploration")}<ChevronDown size={ICON_SIZE.md} aria-hidden="true" /></Button><Text as="p" variant="caption" tone="tertiary">{t("analysisReading.explorationHint")}</Text></div>}
+      {elevationSuspect && (!analysisExploreOpen || !hasElevationSamples || elevData.length === 0) && <Text as="p" variant="caption" tone="secondary" className="activity-analysis-exploration-toggle">{t("analysisChart.elevationSuspect")}</Text>}
+      <div id="activity-analysis-exploration" hidden={cyclingAnalysis && !analysisExploreOpen} className="activity-detail-hero" data-analysis={activeTab === "analysis"} data-reading-width={cyclingAnalysis || undefined} data-testid="activity-detail-hero">
       <div id="activity-route-map" className="activity-detail-map relative" data-testid="D1-1" ref={runLocationAnchor} tabIndex={hasTrack ? -1 : undefined} role={hasTrack ? "region" : undefined} aria-label={hasTrack ? t("segments.mapRegion") : undefined}>
       {selectedMapSegment && <div className="activity-detail-segment-map-selection">
         <p role="status">{t("segments.selectedOnMap", { name: selectedMapSegment.name })}</p>
         {segmentMapSelection?.requestId !== undefined && <Button variant="outline" size="sm" onClick={returnToSegment}>{t("segments.returnToSegment")}</Button>}
       </div>}
       {(activeTab !== "analysis" || sport !== "ride" || analysisExploreOpen || explorationMounted) && <ActivityMediaPanel key={moderationScope}
+        routeVisible={cyclingAnalysis ? analysisExploreOpen : undefined}
         allowOwnerPreview={!publicAccess}
         publicRouteParts={publicAccess?.routeParts}
         activity={activity}
@@ -1436,11 +1444,11 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         </Card>
       )}
       {showElevation && elevData.length > 0 && (
-        <div ref={analysisRangeAnchor} tabIndex={-1} role="region" aria-label={t("detail.chartsTitle")}><ActivityPerformanceCharts embedded analysisStyle canonicalSummary={!!providerRecord || hasCanonicalSensorPresentation} powerPreview={activePowerOverride != null}
+        <div ref={analysisRangeAnchor} tabIndex={-1} role="region" aria-label={t("detail.chartsTitle")}><ActivityPerformanceCharts embedded analysisStyle canonicalSummary={!!providerRecord || hasCanonicalSensorPresentation} elevationSuspect={elevationSuspect} powerPreview={activePowerOverride != null}
           chartIdentity={visualIdentity} rawStreams={effectiveStreams} sensorSelectionContext={sensorSelectionContext}
           selectedElapsedRange={rangeSelection.selection} rawElapsedAxis={rangeSelection.axis} sourceIndices={sourceIndices}
           visualRange={visualRange} onVisualRangeChange={setVisualRange} hoverIndex={hoverIndex} segments={chartSegments}
-          hasElevation={!!effectiveStreams?.altitude?.some(value => value != null && Number.isFinite(value))}
+          hasElevation={hasElevationSamples}
           elevData={elevData} availableOverlays={availableOverlays} activeOverlays={activeOverlays ?? new Set(availableOverlays.map(item => item.key))}
           focusedOverlayKey={focusedOverlayKey} toggleOverlay={toggleOverlay} chartOverlays={chartOverlays}
           hoverPoint={hoverPoint} summaryStats={summaryStats} sport={sport} recordedRunCadenceUnit={recordedRunCadenceUnit}

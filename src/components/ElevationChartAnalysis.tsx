@@ -12,7 +12,7 @@ import { analysisCoordinates, analysisDomain, analysisPlotPoints, analysisObserv
 import type { ElevationChartProps } from "./ElevationChart";
 import "../theme/charts/analysisTimeline.css";
 
-export interface AnalysisLaneLabel { maximumLabel?: string; averageLabel?: ReactNode; label: string; maximum: string; average?: string; current: string; unit: string; formatScale?: (value: number) => string }
+export interface AnalysisLaneLabel { note?: string; maximumLabel?: string; averageLabel?: ReactNode; label: string; maximum: string; average?: string; current: string; unit: string; formatScale?: (value: number) => string }
 export interface AnalysisChartPresentation {
   /** raw_parts 고도 관측의 실제 경과 시각. 모든 값은 차트의 표본 인덱스와 대응한다. */
   elevationObservationTimeSec?: readonly number[];
@@ -127,6 +127,10 @@ export default function ElevationChartAnalysis({ data, overlays = [], elapsedAxi
     ctx.restore();
   } }).current;
   const label = (value: AnalysisLaneLabel) => <div className="analysis-timeline-label"><Text variant="bodySmall" weight={600}>{value.label}</Text>{value.maximum !== "—" && <Text variant="caption" tone="tertiary">{value.maximumLabel ?? p.maximumLabel} {value.maximum}</Text>}{value.average !== undefined && value.average !== "—" && <Text variant="caption" tone="tertiary">{value.averageLabel ?? p.averageLabel} {value.average}</Text>}</div>;
+  const current = (value?: AnalysisLaneLabel) => value && value.current !== "—" ? <>
+    <Text variant="bodyMedium" weight={600}>{value.current}</Text>
+    <Text variant="caption" tone="tertiary">{value.unit}</Text>
+  </> : null;
   const options = (overview: boolean) => ({ responsive: true, maintainAspectRatio: false, animation: false as const, parsing: false as const,
     layout: { padding: 0 }, events: [], plugins: { legend: { display: false }, tooltip: { enabled: false } },
     scales: { x: { type: "linear" as const, min: (overview ? fullDomain : domain)[0], max: (overview ? fullDomain : domain)[1], display: false },
@@ -206,7 +210,7 @@ export default function ElevationChartAnalysis({ data, overlays = [], elapsedAxi
     </div><div aria-hidden="true" className="analysis-timeline-scale"><span>{formatScale(yMax)}</span><span>{formatScale(yMin)}</span></div></>;
   };
   return <div ref={timelineRef} className="analysis-timeline">
-    {showElevation && <div className="analysis-timeline-row analysis-timeline-overview">{label(p.elevation)}{plot("elevation", data.map(point => point.elevation), variant.chartColors.gridAxis, true)}<Text variant="bodySmall" className="analysis-timeline-current">{p.elevation.current} {p.elevation.unit}</Text></div>}
+    {showElevation && <div className="analysis-timeline-row analysis-timeline-overview">{label(p.elevation)}{plot("elevation", data.map(point => point.elevation), variant.chartColors.gridAxis, true)}<div className="analysis-timeline-current">{current(p.elevation)}</div>{p.elevation.note && <Text as="p" variant="caption" tone="secondary" className="analysis-timeline-note">{p.elevation.note}</Text>}</div>}
     {/* 구간을 선택해도 고도 아래·지표 위 높이가 바뀌지 않도록 설명 자리를 항상 같은 높이로 둔다. */}
     {(interactive || p.selectionCaption) && <div className="analysis-timeline-row analysis-timeline-caption" data-selection={p.selectionCaption ? "active" : "idle"}>
       <div className="analysis-timeline-caption-slot">{activeSegment ? segmentSummary : p.selectionCaption ?? (p.selectionHint ? <Text variant="caption" tone="tertiary">{p.selectionHint}</Text> : null)}</div>
@@ -229,6 +233,6 @@ export default function ElevationChartAnalysis({ data, overlays = [], elapsedAxi
     </>}
     {p.controls && <div className="analysis-timeline-row analysis-timeline-toolbar"><div>{p.controls}</div></div>}
     <div className="analysis-timeline-row analysis-timeline-axis"><div className="analysis-timeline-axis-controls">{p.axisControls}</div><div aria-hidden="true" className="analysis-timeline-ticks">{Array.from({ length: tickCount }, (_, index) => <span key={index} style={{ left: `${index / (tickCount - 1) * 100}%`, transform: index === 0 ? undefined : index === tickCount - 1 ? "translateX(-100%)" : "translateX(-50%)" }}>{coordinate.elapsed ? formatElapsedBoundary(Math.round((domain[0] + (domain[1] - domain[0]) * index / (tickCount - 1)) * 60)) : (domain[0] + (domain[1] - domain[0]) * index / (tickCount - 1)).toFixed(1)}</span>)}</div><Text variant="caption" aria-hidden="true" className="analysis-timeline-axis-unit">{coordinate.elapsed ? "" : units === "imperial" ? "mi" : "km"}</Text><span /></div>
-    {overlays.map(overlay => <div key={overlay.key ?? overlay.label} className="analysis-timeline-row">{label(p.lanes[overlay.key ?? ""] ?? { label: overlay.label, maximum: "—", average: "—", current: "—", unit: overlay.unit ?? "" })}{plot(overlay.key ?? overlay.label, overlay.data, overlay.color, false, overlay.reverseAxis)}<div className="analysis-timeline-current"><Text variant="bodyMedium" weight={600}>{p.lanes[overlay.key ?? ""]?.current ?? "—"}</Text><Text variant="caption" tone="tertiary">{p.lanes[overlay.key ?? ""]?.unit ?? overlay.unit}</Text></div></div>)}
+    {overlays.map(overlay => <div key={overlay.key ?? overlay.label} className="analysis-timeline-row">{label(p.lanes[overlay.key ?? ""] ?? { label: overlay.label, maximum: "—", average: "—", current: "—", unit: overlay.unit ?? "" })}{plot(overlay.key ?? overlay.label, overlay.data, overlay.color, false, overlay.reverseAxis)}<div className="analysis-timeline-current">{current(p.lanes[overlay.key ?? ""])}</div></div>)}
   </div>;
 }

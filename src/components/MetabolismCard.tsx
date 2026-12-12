@@ -19,6 +19,7 @@ interface MetabolismCardProps {
   showFuelSplit?: boolean;
   /** The energy section already shows the total and only needs FATMAX intensity. */
   compact?: boolean;
+  showModelNotes?: boolean;
 }
 
 const panelStyle: CSSProperties = {
@@ -49,11 +50,13 @@ export default function MetabolismCard({
   isVirtualPower = false,
   showFuelSplit = true,
   compact = false,
+  showModelNotes = true,
 }: MetabolismCardProps) {
   const { t } = useTranslation("activity");
   const { t: term } = useTranslation("termGlossary");
 
-  if (!substrate || substrate.totalKcal <= 0 || (!showFuelSplit && !fatMax && !isVirtualPower)) return null;
+  const showVirtualPowerNote = showModelNotes && isVirtualPower;
+  if (!substrate || substrate.totalKcal <= 0 || (!showFuelSplit && !fatMax && !showVirtualPowerNote)) return null;
 
   const fatPctRound = Math.round(substrate.fatPct * 1000) / 10;
   const carbPctRound = Math.round((1 - substrate.fatPct) * 1000) / 10;
@@ -77,7 +80,7 @@ export default function MetabolismCard({
         </h3>
       </div>
 
-      {isVirtualPower && (
+      {showVirtualPowerNote && (
         <div
           className="rounded-[var(--r-lg)] px-4 py-2.5 text-[length:var(--fs-xs)] mb-3"
           style={{
@@ -149,9 +152,9 @@ export default function MetabolismCard({
         )}
       </div>}
 
-      <Text as="div" variant="caption" tone="tertiary" style={{ marginTop: "var(--space-2)" }}>
+      {showModelNotes && <Text as="div" variant="caption" tone="tertiary" style={{ marginTop: "var(--space-2)" }}>
         {t("metabolism.disclaimer")}
-      </Text>
+      </Text>}
     </div>
   );
 }
