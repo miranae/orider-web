@@ -7,9 +7,15 @@ import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
 import { setCollectionDocs, mockSignInWithPopup, mockCollectionData, getCurrentUser } from "../__tests__/mocks/firebase";
 import { createMockNotification } from "../__tests__/fixtures/mockData";
 
-const notificationApi = vi.hoisted(() => ({ mark: vi.fn() }));
+const notificationApi = vi.hoisted(() => ({ mark: vi.fn(), markAll: vi.fn() }));
 vi.mock("../services/webNotifications", () => ({ createWebNotificationClient: () => ({
   list: async () => { await Promise.resolve(); return { items: mockCollectionData.get(`notifications/${getCurrentUser()?.uid}/items`) ?? [], nextCursor: null }; },
+  markAllRead: async () => {
+    notificationApi.markAll();
+    const path = `notifications/${getCurrentUser()?.uid}/items`;
+    const items = mockCollectionData.get(path) ?? [];
+    setCollectionDocs(path, items.map(item => ({ ...item, read: true })));
+  },
   markRead: async (ids: string[]) => { await notificationApi.mark(ids); return { ids }; },
 }) }));
 function LocationProbe() { const location = useLocation(); return <output data-testid="destination">{location.pathname}{location.search}</output>; }
@@ -214,8 +220,8 @@ describe("Layout", () => {
     });
   });
 
-  it("marks visible notifications read while retaining the list", async () => {
-    notificationApi.mark.mockClear();
+  it("moves bulk-read notifications to history and keeps previously read items there", async () => {
+    notificationApi.markAll.mockClear();
     const user = userEvent.setup();
     renderWithProviders(<Layout />, {
       authenticated: true,
@@ -232,14 +238,17 @@ describe("Layout", () => {
     await user.click(notificationButtons[0]!);
     await user.click(await screen.findByRole("button", { name: "모두 읽음" }));
 
-    await waitFor(() => expect(notificationApi.mark).toHaveBeenCalledWith(["n1", "n2"]));
+    expect(notificationApi.markAll).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("읽지 않은 알림이 없습니다")).toBeInTheDocument();
+    expect(screen.queryByText("첫 번째 알림")).not.toBeInTheDocument();
+    expect(screen.queryByText("이미 읽은 알림")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "알림 히스토리" }));
     expect(screen.getByText("첫 번째 알림")).toBeInTheDocument();
     expect(screen.getByText("두 번째 알림")).toBeInTheDocument();
     expect(screen.getByText("이미 읽은 알림")).toBeInTheDocument();
-    expect(screen.queryByText("알림이 없습니다")).not.toBeInTheDocument();
   });
 
-  it("shows the mobile clear action when all notifications are already read", async () => {
+  it("opens with an empty inbox when notifications have already been read", async () => {
     const user = userEvent.setup();
     renderWithProviders(<Layout />, {
       authenticated: true,
@@ -253,7 +262,8 @@ describe("Layout", () => {
     const notificationButtons = await screen.findAllByRole("button", { name: "알림" });
     await user.click(notificationButtons[0]!);
 
-    expect(await screen.findByRole("button", { name: "모두 읽음" })).toBeInTheDocument();
+    expect(await screen.findByText("읽지 않은 알림이 없습니다")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "모두 읽음" })).not.toBeInTheDocument();
   });
 
   it("opens profile dropdown with profile/settings/logout items", async () => {
