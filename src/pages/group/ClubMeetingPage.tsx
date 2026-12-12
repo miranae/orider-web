@@ -848,6 +848,7 @@ function ServerMeetingDetail({
         <Disclosure
           id="meeting-host-tools"
           className="cp-manage"
+          variant="panel"
           title={<span role="heading" aria-level={2}>{clubText("clubMeetingPageCopy.manage_meeting")}</span>}
           description={manageSummary}
         >

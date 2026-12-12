@@ -92,10 +92,7 @@
 .cp-meeting-main { grid-column:1; grid-row:1 / span 2; }
 .cp-meeting-sidebar { grid-column:2; grid-row:2; }
 .cp-meeting-links { display:grid; gap:var(--space-2); min-width:0; }
-/* 주최자 도구는 접힌 한 줄로 두고, 펼치면 칸마다 카드로 나눈다. */
-.cp-manage { border-top:0; }
-.cp-manage>.ds-disclosure__summary { padding:var(--space-4); border-radius:var(--r-md); background:var(--bg-1); }
-.cp-manage .ds-disclosure__title [role="heading"] { font-size:var(--ft-title-size); }
+/* 주최자 도구는 접힌 한 줄(Disclosure variant="panel")로 두고, 펼치면 칸마다 카드로 나눈다. */
 .cp-product .cp-attendance-panel { display:grid; gap:var(--space-3); }
 .cp-attendance-panel>.cp-actions { display:grid; }
 .cp-product .cp-people { display:grid; gap:var(--space-4); }
