@@ -38,6 +38,7 @@
 .analysis-timeline-toolbar > div, .analysis-timeline-caption > div { grid-column: 2 / -1; min-width: 0; }
 .analysis-timeline-toolbar, .analysis-timeline-caption, .analysis-timeline-segments-row { border-bottom: 0; }
 .analysis-timeline-current { font-variant-numeric: tabular-nums; }
+.analysis-timeline-note { grid-column: 1 / -1; margin: 0; padding-block-end: var(--space-2); }
 .analysis-timeline-current > * { white-space: nowrap; }
 
 .analysis-timeline-axis { padding-block: var(--space-1) 0; }

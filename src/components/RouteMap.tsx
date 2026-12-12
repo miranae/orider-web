@@ -114,6 +114,8 @@ interface RouteMapProps {
   pixelRatio?: number;
   /** 초기 fitBounds 패딩(px). 기본 20. 피드 썸네일은 라인이 가장자리에 붙지 않게 더 키운다. */
   fitPadding?: number;
+  /** Defer camera fitting while a surrounding disclosure is closed. */
+  visible?: boolean;
   /** 캔버스 캡처에 포함되는 경로 시작(초록)·종료(빨강) 마커 */
   showRouteEndpoints?: boolean;
   /** 상세 경로의 선명도를 조절한다. 다른 지도는 기본 두께를 유지한다. */
@@ -413,7 +415,7 @@ function RouteNavigation({ labels, bounds, padding, onFit, readOnly }: {
 
 type RouteViewState = { longitude: number; latitude: number; zoom: number; bearing: number; pitch: number };
 
-function RouteCameraControls({ bounds, navigationBounds, autoFitKey, disabled, padding, labels, onFit, autoFit, readOnly, expandedView }: {
+function RouteCameraControls({ bounds, navigationBounds, autoFitKey, disabled, padding, labels, onFit, autoFit, readOnly, expandedView, visible }: {
   bounds: LngLatBoundsLike;
   navigationBounds: LngLatBoundsLike;
   autoFitKey: string;
@@ -424,11 +426,16 @@ function RouteCameraControls({ bounds, navigationBounds, autoFitKey, disabled, p
   autoFit: boolean;
   readOnly: boolean;
   expandedView: RouteViewState | null;
+  visible?: boolean;
 }) {
   const { current: map } = useMap();
   const fittedKey = useRef<string | null>(null);
   const previousReadOnly = useRef(readOnly);
   useEffect(() => {
+    if (visible === false) {
+      if (readOnly) fittedKey.current = null;
+      return;
+    }
     if (map && previousReadOnly.current !== readOnly) {
       previousReadOnly.current = readOnly;
       fittedKey.current = null;
@@ -442,10 +449,11 @@ function RouteCameraControls({ bounds, navigationBounds, autoFitKey, disabled, p
     }
     if (!autoFit || disabled) { fittedKey.current = null; return; }
     if (fittedKey.current !== autoFitKey && map) {
+      if (visible) map.resize();
       map.fitBounds(bounds, routeFitOptions(bounds, padding, 0));
       fittedKey.current = autoFitKey;
     }
-  }, [map, bounds, autoFitKey, disabled, padding, autoFit, readOnly, expandedView]);
+  }, [map, bounds, autoFitKey, disabled, padding, autoFit, readOnly, expandedView, visible]);
   return labels ? <RouteNavigation labels={labels} bounds={navigationBounds} padding={padding} readOnly={readOnly} onFit={() => {
     fittedKey.current = autoFitKey;
     onFit();
@@ -566,6 +574,7 @@ export default function RouteMap({
   preserveDrawingBuffer,
   pixelRatio,
   fitPadding = 20,
+  visible,
   showRouteEndpoints = false,
   routeLineWidth = 2,
   navigationLabels,
@@ -1103,7 +1112,7 @@ export default function RouteMap({
           </Source>
         )}
 
-        <RouteCameraControls labels={navigationLabels} bounds={readOnly ? fullRouteBounds ?? bounds : bounds} navigationBounds={fullRouteBounds ?? bounds}
+        <RouteCameraControls visible={visible} labels={navigationLabels} bounds={readOnly ? fullRouteBounds ?? bounds : bounds} navigationBounds={fullRouteBounds ?? bounds}
           autoFitKey={JSON.stringify(recordedBounds ?? bounds)} disabled={!readOnly && (isRoutePosition(flyToPosition) || (!drawable && isRoutePosition(selectedPoint))) && !cameraIntent.current.full}
           padding={fitPadding} autoFit={readOnly || !previewWhileLoading || !detailCameraExplored.current} readOnly={readOnly}
           expandedView={detailCameraExplored.current ? lastDetailView.current : null}

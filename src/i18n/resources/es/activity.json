@@ -2808,7 +2808,7 @@
     "moreShort": "Más",
     "summarySharing": "Compartir resumen",
     "analysisTopics": {
-      "energyModel": "El tiempo de recuperación y el reparto entre grasas y carbohidratos son estimaciones del modelo, no mediciones fisiológicas directas.",
+      "energyModel": "La distribución de grasas y carbohidratos se estima a partir de la potencia.",
       "wPrimeModel": "La capacidad, el saldo y el agotamiento de W′ son estimaciones del modelo basadas en la potencia. Su base difiere del trabajo por encima del FTP.",
       "storedMetrics": "Métricas de análisis guardadas",
       "fuelDifference": "El modelo de combustible del resumen y el de las métricas difieren. Los valores distintos se indican abajo.",
@@ -2838,6 +2838,7 @@
     }
   },
   "analysisChart": {
+    "elevationSuspect": "Los datos de altitud son de baja calidad, por lo que se ocultan el desnivel acumulado y el análisis del terreno.",
     "selectHint": "Arrastra sobre el gráfico para analizar un tramo.",
     "keyboardHelp": "Usa las flechas para mover el cursor y Mayús+flechas para seleccionar un tramo. Escape restaura el rango completo.",
     "selectedStats": "Media y máximo observados en el tramo seleccionado, independientes de las métricas guardadas de toda la actividad.",

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cleanup, fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "../contexts/ThemeContext";
@@ -134,7 +135,7 @@ describe("뷰어의 활동 분석 범위 (P1)", () => {
       },
     } as unknown as UseActivityMetricsState;
   }
-  const renderViewer = (renderSections?: (sections: import("./AnalysisTab").ActivityAnalysisSections) => null) => render(
+  const renderViewer = (renderSections?: (sections: import("./AnalysisTab").ActivityAnalysisSections) => ReactNode) => render(
     <ThemeProvider><OriderThemeProvider><AnalysisTab activityId="viewer-ride" sport="ride" isOwner={false} renderSections={renderSections}
       streams={{ time: [], distance: [] } as unknown as ActivityStreams} summary={{ distance: 42000 } as never} /></OriderThemeProvider></ThemeProvider>,
   );
@@ -147,6 +148,15 @@ describe("뷰어의 활동 분석 범위 (P1)", () => {
     expect(sections?.context).toMatchObject({ ftp: 250, weightKg: 70 });
     expect(sections?.context?.powerZones?.map(zone => zone.seconds)).toEqual([600, 1200, 1800, 900, 600, 300, 0]);
     expect(sections?.context?.hrZones?.map(zone => zone.seconds)).toEqual([600, 1800, 1800, 900, 300]);
+  });
+
+  it("keeps cadence facts and omits force quadrants when power is estimated", () => {
+    state.metrics = powerRide();
+    state.metrics.metrics!.isVirtualPower = true;
+    renderViewer(sections => <>{sections.cadence}{sections.pedaling}</>);
+    expect(screen.getByText("analysis.metric.avgRpm")).toBeVisible();
+    expect(screen.getByText("analysis.metric.cadenceConsistency")).toBeVisible();
+    expect(screen.queryByText("analysis.metric.q1")).not.toBeInTheDocument();
   });
 
   it("페달링 지표를 그리되 소유자 동작(클라임 세그먼트 만들기)은 숨긴다", () => {

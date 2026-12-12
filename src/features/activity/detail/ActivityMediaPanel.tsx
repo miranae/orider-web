@@ -24,6 +24,7 @@ type StreamPhoto = {
 type ActivityMediaPanelProps = {
   activity: Activity;
   allowOwnerPreview?: boolean;
+  routeVisible?: boolean;
   publicRouteParts?: [number, number][][];
   streams: ActivityStreams | null;
   sport: SportCategory;
@@ -49,6 +50,7 @@ type ActivityMediaPanelProps = {
 export function ActivityMediaPanel({
   activity,
   allowOwnerPreview = true,
+  routeVisible,
   publicRouteParts,
   streams,
   sport,
@@ -116,6 +118,7 @@ export function ActivityMediaPanel({
             height="activity-detail-route-map"
             interactive
             readOnly={!mapExpanded}
+            visible={routeVisible}
             previewWhileLoading
             showRouteEndpoints
             routeLineWidth={3}
