@@ -4,7 +4,7 @@ import enCommon from "../i18n/resources/en/common.json";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { FirebaseServicesProvider, type FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { EmbeddedNavigationContext } from "../embedded/EmbeddedNavigationContext";
-import { EmbeddedShareImageContext } from "../embedded/shareImage";
+import { EmbeddedShareImageContext, MAX_SHARE_IMAGE_BYTES } from "../embedded/shareImage";
 import { MemoryRouter } from "react-router-dom";
 import type { ContextType } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,7 +16,12 @@ vi.mock("../hooks/useYearActivities", () => ({ useYearActivities: (_uid: string,
 vi.mock("../hooks/useRunRecords", () => ({ useRunRecords: () => ({ run: undefined }) }));
 vi.mock("../hooks/useMilestones", () => ({ useMilestones: () => ({ achieved: new Map(), loading: false, markCelebrated: vi.fn() }) }));
 vi.mock("../components/fitness/LifetimeMilestonesGrid", () => ({ default: ({scopeLabel}: {scopeLabel: string}) => <p data-testid="lifetime-scope">{scopeLabel}</p> }));
-vi.mock("../components/recap/recapShareCanvas", () => ({ drawRecapShareCard: mocks.draw, canvasToPngBlob: mocks.encode, loadRecapShareFonts: async () => undefined }));
+vi.mock("../components/recap/recapShareCanvas", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../components/recap/recapShareCanvas")>()),
+  drawRecapShareCard: mocks.draw,
+  canvasToPngBlob: mocks.encode,
+  loadRecapShareFonts: async () => undefined,
+}));
 // 기본 배경은 같은 출처 사진 — jsdom 은 이미지를 디코드하지 못하므로 그림 하나로 대신한다.
 vi.mock("../components/recap/recapBackgrounds", async (importOriginal) => ({ ...(await importOriginal<typeof import("../components/recap/recapBackgrounds")>()), loadRecapBackground: vi.fn(async (src: string) => ({ src, width: 2880, height: 1920 })) }));
 vi.mock("file-saver", () => ({ saveAs: mocks.save }));
@@ -119,6 +124,36 @@ describe("embedded recap export", () => {
     } finally {
       Reflect.deleteProperty(navigator, "share");
       Reflect.deleteProperty(navigator, "canShare");
+    }
+  });
+
+  it("resizes a card at the exclusive host size limit before sharing", async () => {
+    const hostShare = vi.fn().mockResolvedValue(undefined);
+    const limitPng = new Blob([new Uint8Array(MAX_SHARE_IMAGE_BYTES)], { type: "image/png" });
+    const smallerPng = new Blob(["resized card"], { type: "image/png" });
+    const bitmap = { width: 1080, height: 1080, close: vi.fn() };
+    const drawImage = vi.fn();
+    const decode = vi.fn(async () => bitmap);
+    vi.stubGlobal("createImageBitmap", decode);
+    const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D);
+    const encode = vi.spyOn(HTMLCanvasElement.prototype, "toBlob")
+      .mockImplementationOnce(callback => callback(limitPng))
+      .mockImplementationOnce(callback => callback(smallerPng));
+    try {
+      mocks.encode.mockResolvedValueOnce(limitPng);
+      show("", embeddedServices(), hostShare);
+      await sharedRecap();
+      const share = screen.getByRole("button", { name: "공유하기" });
+      await waitFor(() => expect(share).toBeEnabled());
+      fireEvent.click(share);
+      await waitFor(() => expect(hostShare).toHaveBeenCalledExactlyOnceWith(smallerPng, "owner", expect.any(Function)));
+      expect(decode).toHaveBeenCalledWith(limitPng);
+      expect(drawImage).toHaveBeenCalledWith(bitmap, 0, 0, 540, 540);
+      expect(bitmap.close).toHaveBeenCalledOnce();
+    } finally {
+      encode.mockRestore();
+      context.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 

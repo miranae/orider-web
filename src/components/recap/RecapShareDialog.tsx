@@ -6,7 +6,7 @@ import Modal from "../Modal";
 import { Alert, Button, ImageChoiceGrid, Spinner, Text, ToggleButton, ToggleControls } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
-import { useEmbeddedShareImage } from "../../embedded/shareImage";
+import { MAX_SHARE_IMAGE_BYTES, useEmbeddedShareImage } from "../../embedded/shareImage";
 import { debugLog, logClientError } from "../../services/errorLogger";
 import type { FirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { firebaseDiagnosticCode } from "../../utils/firebaseErrors";
@@ -14,6 +14,7 @@ import type { YearRecap } from "../../utils/yearRecap";
 import {
   canvasToPngBlob,
   drawRecapShareCard,
+  fitRecapSharePng,
   loadRecapShareFonts,
   type RecapShareLabels,
   type RecapShareRatio,
@@ -157,7 +158,9 @@ export default function RecapShareDialog({ open, onClose, recap, labels, year, u
     setSharing(true);
     try {
       if (hostShare) {
-        await hostShare(preview.blob, uid, isCurrent);
+        const file = await fitRecapSharePng(preview.blob, MAX_SHARE_IMAGE_BYTES);
+        if (!isCurrent()) return;
+        await hostShare(file, uid, isCurrent);
         debugLog("recapShare.hostShared", { ratio: preview.ratio });
         return;
       }
