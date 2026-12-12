@@ -5,7 +5,7 @@ import { useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import RouteMap from "../../components/RouteMap";
 import { Resolvable } from "../../components/redesign/states/Resolvable";
-import { LocateFixed } from "lucide-react";
+import { Flag, LocateFixed, Play } from "lucide-react";
 import { IconButton } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import ElevationChart, {
@@ -20,6 +20,7 @@ import {
 } from "../courseEngine/waypointLanes";
 import { waypointPipAnchorStyle } from "../courses/courseWaypoints";
 import "../event/detail/event-profile.css";
+import { checkpointEndpoint, ENDPOINT_COLOR, readEndpointColor } from "./checkpointEndpoint";
 import type { Meeting } from "./domain";
 import {
   clubVisualParts,
@@ -63,6 +64,28 @@ export default function ClubCourseMap({
   );
   const laneFor = (point: (typeof checkpoints)[number]) =>
     classifyLane({ name: point.name, type: point.type ?? "" });
+  // 출발·도착은 경유지 분류(🏁 구간 등)와 섞이지 않게 지도의 경로 끝점과 같은 색의 전용 마커를 쓴다.
+  const pinOf = (point: (typeof checkpoints)[number], index: number) => {
+    const endpoint = checkpointEndpoint(point, index, checkpoints.length);
+    if (endpoint)
+      return {
+        endpoint,
+        color: `var(${ENDPOINT_COLOR[endpoint].variable})`,
+        canvasColor: readEndpointColor(endpoint),
+        icon: endpoint === "start"
+          ? <Play size={ICON_SIZE.xs} fill="currentColor" aria-hidden />
+          : <Flag size={ICON_SIZE.xs} fill="currentColor" aria-hidden />,
+        label: mt(endpoint === "start" ? "출발" : "도착"),
+      };
+    const lane = laneFor(point);
+    return {
+      endpoint: null,
+      color: LANE_DEFS[lane].color,
+      canvasColor: readLaneColor(lane),
+      icon: LANE_DEFS[lane].icon,
+      label: t(laneLabelKey(lane, "course")),
+    };
+  };
   const waypoints = checkpoints.flatMap((point, index) =>
     point.lat === undefined || point.lon === undefined
       ? []
@@ -74,9 +97,10 @@ export default function ClubCourseMap({
             icon: (
               <span
                 className="cp-map-pin"
-                style={{ background: LANE_DEFS[laneFor(point)].color }}
+                data-endpoint={pinOf(point, index).endpoint ?? undefined}
+                style={{ background: pinOf(point, index).color }}
               >
-                {LANE_DEFS[laneFor(point)].icon}
+                {pinOf(point, index).icon}
               </span>
             ),
             active: chosenPoint === index,
@@ -117,7 +141,7 @@ export default function ClubCourseMap({
       ? [
           {
             ...position,
-            color: readLaneColor(laneFor(checkpoint)),
+            color: pinOf(checkpoint, index).canvasColor,
             label: `${index + 1}. ${checkpoint.name}`,
             active: chosenPoint === index,
           },
@@ -126,7 +150,8 @@ export default function ClubCourseMap({
   });
   const checkpointProfile = checkpoints.flatMap((checkpoint, index) => {
     const position = profileCheckpoint(active, checkpoint);
-    return position
+    // 출발·도착은 고도표 양 끝 자체라 경유지 줄에 다시 넣지 않는다.
+    return position && !checkpointEndpoint(checkpoint, index, checkpoints.length)
       ? [
           {
             ...position,
@@ -297,14 +322,15 @@ export default function ClubCourseMap({
               onClick={() => selectPoint(index)}
             >
               <span
-                style={{ background: LANE_DEFS[laneFor(checkpoint)].color }}
+                data-endpoint={pinOf(checkpoint, index).endpoint ?? undefined}
+                style={{ background: pinOf(checkpoint, index).color }}
               >
-                {LANE_DEFS[laneFor(checkpoint)].icon}
+                {pinOf(checkpoint, index).icon}
               </span>
               <span className="cp-waypoint-name">
                 {checkpoint.name}
                 <small>
-                  {t(laneLabelKey(laneFor(checkpoint), "course"))} ·{" "}
+                  {pinOf(checkpoint, index).label} ·{" "}
                   {checkpoint.distanceKm === undefined
                     ? mt("거리 미정")
                     : `${twoDecimals(checkpoint.distanceKm)}km`}

@@ -238,6 +238,8 @@ export function ComparisonChart({ lanes, domain: fullDomain, minSpan: requestedM
   }, [selectedCoordinate, dragRange, panels, domain, colors.gridAxis, interactionColor]);
   const caption = rangeLabel(domain[0], domain[1]);
   return <div ref={chartFrame} onKeyDown={event => { if (event.key !== 'Escape' || (mode === 'inspect' && !drag.current)) return; event.preventDefault(); event.stopPropagation(); clearDrag(true); setMode('inspect'); }}><ChartFrame variant="embedded">
+    {/* 도구와 현재 구간을 한 줄에 둔다. 비활성 이동 이유는 문장 대신 버튼 title 로. */}
+    <div className="ds-chart-range-row">
     <ChartRangeControls mode={mode} canPan={narrowed} canReset={narrowed || mode !== 'inspect' || dragRange != null} labels={labels}
       onModeChange={changeMode} onReset={() => { clearDrag(); setViewport(null); setMode('inspect'); }}
       onPanKeyDown={event => {
@@ -248,8 +250,9 @@ export function ComparisonChart({ lanes, domain: fullDomain, minSpan: requestedM
         setViewport({ key: axisKey, range });
       }} />
     <ChartRangeCaption>{caption}</ChartRangeCaption>
+    </div>
     {description}
-    {(mode !== 'inspect' || !narrowed) && <ChartRangeCaption aria-live="off">{mode === 'select' ? labels.rangeHint : mode === 'pan' ? labels.panHint : labels.panUnavailable}</ChartRangeCaption>}
+    {mode !== 'inspect' && <ChartRangeCaption aria-live="off">{mode === 'select' ? labels.rangeHint : labels.panHint}</ChartRangeCaption>}
     {beforePlot}
     {panels.map(panel => <ChartLane key={panel.id} title={panel.label} unit={panel.unit} subdued={panel.subdued} aria-label={`${panel.label} (${panel.unit})`}>
       <ChartPlot tone={panel.subdued ? 'background' : 'metric'} gesture={mode !== 'inspect' ? 'none' : 'pan-y'} empty={!panel.chartData.datasets.some(dataset => dataset.data.some(point => point.y != null)) ? labels.empty : undefined}

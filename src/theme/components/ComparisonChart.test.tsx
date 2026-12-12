@@ -46,7 +46,9 @@ it('keeps three tools, an inspect default and one shared viewport with prepared 
   const view = render(<ComparisonChart {...props} />);
   expect(screen.getAllByRole('button')).toHaveLength(3);
   expect(screen.getByRole('button', { name: '구간 이동' })).toBeDisabled();
-  expect(screen.getByText('구간을 선택하면 이동할 수 있어요')).toBeInTheDocument();
+  expect(screen.queryByText('구간을 선택하면 이동할 수 있어요')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '구간 이동' })).toHaveAttribute('title', '구간을 선택하면 이동할 수 있어요');
+  expect(screen.getByText('0–10 km').closest('.ds-chart-range-row')).toContainElement(screen.getByRole('button', { name: '구간 선택' }));
   expect(screen.getByRole('button', { name: '초기화' })).toBeDisabled();
   expect(screen.getAllByRole('img')).toHaveLength(2);
   expect(screen.getByText('표본 설명').compareDocumentPosition(screen.getByText('기록 범례')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

@@ -1,6 +1,5 @@
-import { useCallback, useMemo, type ReactNode } from "react";
+import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import InfoTip from "../../components/InfoTip";
 import { ComparisonChart, type ComparisonChartLane } from "../../theme/components";
 import { useOriderTheme } from "../../theme";
 import { FUNCTIONAL_COLORS } from "../../theme/generated";
@@ -20,7 +19,6 @@ interface Props {
   overlays?: GroupRideOverlay[];
   activeMetrics: ReadonlySet<string>;
   powerLabel?: string;
-  beforePlot?: ReactNode;
   selectedCoordinate: number | null;
   onHoverCoordinate: (coordinate: number | null) => void;
   onViewportChange?: (range: [number, number] | null, fullRange: [number, number]) => void;
@@ -29,7 +27,7 @@ interface Props {
 }
 
 const EMPTY_OVERLAYS: GroupRideOverlay[] = [];
-export default function GroupRidePerformanceChart({ data, baseLabel, baseColor, xAxis = "distance", elapsedAxisSec, formatXAxisTick, formatRangeValue, overlays = EMPTY_OVERLAYS, activeMetrics, powerLabel, beforePlot, selectedCoordinate, onHoverCoordinate, onViewportChange }: Props) {
+export default function GroupRidePerformanceChart({ data, baseLabel, baseColor, xAxis = "distance", elapsedAxisSec, formatXAxisTick, formatRangeValue, overlays = EMPTY_OVERLAYS, activeMetrics, powerLabel, selectedCoordinate, onHoverCoordinate, onViewportChange }: Props) {
   const { t } = useTranslation("group");
   const { variant } = useOriderTheme();
   const resolvedBaseColor = baseColor ?? FUNCTIONAL_COLORS.map.recordedTrack;
@@ -77,6 +75,5 @@ export default function GroupRidePerformanceChart({ data, baseLabel, baseColor, 
     colors={variant.chartColors} formatTick={formatXAxisTick} rangeLabel={rangeLabel}
     selectedCoordinate={selectedCoordinate} onHoverCoordinate={onHoverCoordinate} onViewportChange={onViewportChange}
     labels={{ controls: t("ridePage.chart.zoomControls"), selectRange: t("ridePage.chart.zoomRange"), selectRangeShort: t("ridePage.chart.rangeControl"), panRange: t("ridePage.chart.panRange"), panHint: t("ridePage.chart.panHint"), panUnavailable: t("ridePage.chart.panUnavailable"), reset: t("ridePage.chart.resetZoom"), rangeHint: t("ridePage.chart.rangeHint"), empty: t("ridePage.chart.metricMissing") }}
-    beforePlot={beforePlot}
-    description={<p className="club-ride-section-note"><InfoTip activation="click" tone="accent" content={t("ridePage.chart.samplingHelp")}>{t("ridePage.chart.samplingNote")}</InfoTip></p>} />;
+    />;
 }

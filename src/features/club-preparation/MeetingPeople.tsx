@@ -51,7 +51,6 @@ export default function MeetingPeople({ state, meeting, actor }: {
         </section>
         {waiting.length > 0 && <section aria-label={clubText("meetingPeopleCopy.waitlist_2")}>
           <h3><InfoTip
-            tone="inherit"
             title={clubText("meetingPeopleCopy.waitlist")}
             label={clubText("meetingPeopleCopy.waitlist")}
             content={clubText("meetingPeopleCopy.available_places_are_offered_in_waitlist")}

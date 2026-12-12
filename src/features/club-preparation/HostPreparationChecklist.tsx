@@ -43,7 +43,7 @@ export default function HostPreparationChecklist({ meeting, members, unassignedC
   };
   return (
     <Card className="cp-followups" id="meeting-followups">
-      <div className="cp-section-heading"><h2><InfoTip tone="inherit" label={clubText("hostPreparationChecklistCopy.preparation_at_a_glance")} title={clubText("hostPreparationChecklistCopy.preparation_at_a_glance")} content={clubText("hostPreparationChecklistCopy.follow_ups_reflect_the_current_roster")}>{clubText("hostPreparationChecklistCopy.preparation_at_a_glance")}</InfoTip></h2></div>
+      <div className="cp-section-heading"><h2><InfoTip label={clubText("hostPreparationChecklistCopy.preparation_at_a_glance")} title={clubText("hostPreparationChecklistCopy.preparation_at_a_glance")} content={clubText("hostPreparationChecklistCopy.follow_ups_reflect_the_current_roster")}>{clubText("hostPreparationChecklistCopy.preparation_at_a_glance")}</InfoTip></h2></div>
       {noticePageLimited && <p className="cp-muted">{clubText("hostPreparationChecklistCopy.notice_follow_ups_cover_this_page")}</p>}
       <div className="cp-followup-links">
         {unassignedCount !== undefined && <a href="#meeting-teams"><strong>{unassignedCount}</strong><span>{clubText("hostPreparationChecklistCopy.unassigned")}</span></a>}

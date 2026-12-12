@@ -347,6 +347,8 @@ fixture 좌표를 준비하며 별도 가짜 SVG 차트를 그리지 않는다.
   카탈로그는 같은 테마의 미리보기 variant에서 전달하며 렌더러 자체는 provider를 요구하지 않는다.
 - `formatTick?`, `rangeLabel(start,end)`, `labels`로 지역화한다. labels 키는
   `controls`, `selectRange`, `selectRangeShort`, `panRange`, `panHint`, `panUnavailable`, `reset`, `rangeHint`, `empty`다.
+  도구와 현재 구간(`rangeLabel`)은 한 줄에 놓인다. `panUnavailable`은 이동 버튼이 비활성일 때 버튼 `title`로만 쓰고
+  화면 문장으로 보이지 않는다. `rangeHint`·`panHint`는 선택·이동 모드가 켜졌을 때만 보인다.
   `description?`은 표본 평균 설명 같은 공통 도움말 슬롯이다.
 - `selectedCoordinate`, `onHoverCoordinate`, `onViewportChange(range,fullRange)`는 실제 공통 x좌표를 쓴다.
   null viewport는 전체 범위이며 키보드 원본 표본 선택·고정 비교 표·지도 연결은 소비자가 계속 소유한다.

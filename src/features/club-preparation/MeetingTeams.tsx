@@ -491,7 +491,7 @@ export default function MeetingTeams({
           <div>
             <h2>
               <Users size={ICON_SIZE.md} aria-hidden="true" />{" "}
-              <InfoTip tone="inherit" label={clubText("meetingTeamsCopy.riding_groups")} title={clubText("meetingTeamsCopy.riding_groups")} content={clubText("meetingTeamsCopy.groups_can_be_assigned_after_attendance")}>{clubText("meetingTeamsCopy.riding_groups")}</InfoTip>
+              <InfoTip label={clubText("meetingTeamsCopy.riding_groups")} title={clubText("meetingTeamsCopy.riding_groups")} content={clubText("meetingTeamsCopy.groups_can_be_assigned_after_attendance")}>{clubText("meetingTeamsCopy.riding_groups")}</InfoTip>
             </h2>
             <p className="cp-muted">
               {clubText("meetingTeamsCopy.attending_assigned_unassigned", { value1: attending.length, value2: attending.length - unassigned.length, value3: unassigned.length })}

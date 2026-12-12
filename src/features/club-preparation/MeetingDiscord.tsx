@@ -125,7 +125,7 @@ export default function MeetingDiscord({ eventId, groupId, uid, ended = false, i
   return <Card className="space-y-3">
     {/* 주최자의 음성 채널 닫기는 카드 제목 옆 작은 통화 종료 아이콘으로 두고, 확정 단계는 그대로 거친다. */}
     <div className="cp-heading-with-edit">
-      <h2><InfoTip tone="inherit" label={t("discordRoom.discord_voice_room")} title={t("discordRoom.discord_voice_room")} content={[
+      <h2><InfoTip label={t("discordRoom.discord_voice_room")} title={t("discordRoom.discord_voice_room")} content={[
         t("discordRoom.a_public_voice_room_for_riders"),
         ...(data?.isHost ? [t("discordRoom.for_first_use_link_your_account")] : []),
       ].join(" ")}>{t("discordRoom.discord_voice_room")}</InfoTip></h2>
