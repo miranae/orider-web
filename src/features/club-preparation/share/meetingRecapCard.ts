@@ -1,5 +1,5 @@
 import {
-  drawBrand, drawCover, ellipsize, fitSize, loadRecapShareFonts, RECAP_SHARE_FONT, RECAP_SHARE_HEIGHT, RECAP_SHARE_WIDTH,
+  BRAND_MARK_POINTS, drawBrand, drawCover, ellipsize, fitSize, loadRecapShareFonts, RECAP_SHARE_FONT, RECAP_SHARE_HEIGHT, RECAP_SHARE_WIDTH,
   type RecapShareRatio,
 } from "../../../components/recap/recapShareCanvas";
 import type { ClubMeetingRecap } from "../../../services/clubMeetings";
@@ -41,12 +41,37 @@ function drawRoundImage(
   ctx.restore();
 }
 
+/** 공개 경로가 없을 때 가운데가 비지 않도록 브랜드 꺾은선을 옅게 크게 그린다 */
+function drawRouteWatermark(ctx: CanvasRenderingContext2D, top: number, height: number) {
+  const size = Math.min(RECAP_SHARE_WIDTH - 2 * MARGIN, height) * 0.8;
+  if (size <= 0) return;
+  const x = (RECAP_SHARE_WIDTH - size) / 2;
+  const y = top + (height - size) / 2;
+  ctx.save();
+  ctx.strokeStyle = "rgba(112,242,230,0.16)";
+  ctx.lineWidth = size * 0.06;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  BRAND_MARK_POINTS.forEach(([px, py], index) => {
+    const pointX = x + px / 100 * size;
+    const pointY = y + py / 100 * size;
+    if (index === 0) ctx.moveTo(pointX, pointY);
+    else ctx.lineTo(pointX, pointY);
+  });
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawRoutes(ctx: CanvasRenderingContext2D, riders: ClubMeetingRecap["publicRiders"], top: number, height: number) {
   const routes = riders.flatMap(({ encodedPolyline }) => {
     const points = encodedPolyline ? decodePolyline(encodedPolyline, 200) : [];
     return points.length >= 2 ? [points] : [];
   });
-  if (!routes.length) return;
+  if (!routes.length) {
+    drawRouteWatermark(ctx, top, height);
+    return;
+  }
   const points = routes.flat();
   const lats = points.map(([lat]) => lat);
   const lons = points.map(([, lon]) => lon);
@@ -110,21 +135,16 @@ export async function drawMeetingRecapCard(
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, width, height);
   if (photo) {
-    // 연간 기록 카드(#2161 시안 B)처럼 사진은 위쪽에만 깔고 아래 단색으로 녹인다. 글자는 위에서 짙게 덮어 읽히게.
-    // 전체를 사진으로 덮으면 스토리 PNG 가 앱 공유 상한(2MB)을 넘는다.
-    const photoHeight = Math.round(height * 0.52);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, width, photoHeight);
-    ctx.clip();
-    drawCover(ctx, photo, width, photoHeight);
-    ctx.restore();
-    const shade = ctx.createLinearGradient(0, 0, 0, photoHeight + 1);
-    shade.addColorStop(0, "rgba(5,18,22,0.78)");
-    shade.addColorStop(0.5, "rgba(5,18,22,0.5)");
-    shade.addColorStop(1, "#123436");
+    // 사진을 카드 전체에 깔고, 글자가 놓이는 위(제목)·아래(라이더 줄)는 짙게, 가운데(경로)는 옅게 덮는다.
+    // 앱 공유 상한이 6MB 라 사진 스토리(약 2.2MB)도 넘길 수 있다.
+    drawCover(ctx, photo, width, height);
+    const shade = ctx.createLinearGradient(0, 0, 0, height);
+    shade.addColorStop(0, "rgba(5,18,22,0.80)");
+    shade.addColorStop(0.42, "rgba(5,18,22,0.55)");
+    shade.addColorStop(0.68, "rgba(5,18,22,0.58)");
+    shade.addColorStop(1, "rgba(5,18,22,0.90)");
     ctx.fillStyle = shade;
-    ctx.fillRect(0, 0, width, photoHeight + 1);
+    ctx.fillRect(0, 0, width, height);
   }
 
   const available = width - MARGIN * 2;
@@ -155,13 +175,16 @@ export async function drawMeetingRecapCard(
 
   const avatarSize = story ? 98 : 80;
   const slot = available / 7;
+  // 라이더 줄은 가운데 정렬 — 적게 탄 모임에서 한쪽에 몰리지 않게.
+  const columns = visible.length + (extra ? 1 : 0);
+  const firstCenter = width / 2 - slot * (columns - 1) / 2;
   ctx.textAlign = "center";
   visible.forEach((rider, index) => {
-    const center = MARGIN + slot * (index + 0.5);
+    const center = firstCenter + slot * index;
     drawRoundImage(ctx, avatars[index] ?? null, rider.name, center - avatarSize / 2, stripY, avatarSize);
     text(rider.name, center, stripY + avatarSize + 40, 26, INK, 700, slot - 12);
   });
-  if (extra) text(`+${extra}`, MARGIN + slot * 6.5, stripY + avatarSize / 2 + 12, 39, ACCENT, 800, slot);
+  if (extra) text(`+${extra}`, firstCenter + slot * visible.length, stripY + avatarSize / 2 + 12, 39, ACCENT, 800, slot);
   ctx.textAlign = "left";
   ctx.fillStyle = "rgba(255,255,255,0.23)";
   ctx.fillRect(MARGIN, footer - 45, available, 2);

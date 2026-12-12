@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../__tests__/utils/renderWithProviders";
+import { EmbeddedNavigationContext } from "../../../embedded/EmbeddedNavigationContext";
 import { EmbeddedShareImageContext } from "../../../embedded/shareImage";
 import type { ClubMeetingRecap } from "../../../services/clubMeetings";
 import MeetingRecapShareDialog from "./MeetingRecapShareDialog";
@@ -31,11 +32,14 @@ const recap: ClubMeetingRecap = {
 const presetImage = { width: 10, height: 10 } as unknown as HTMLImageElement;
 const devicePhoto = { width: 20, height: 20, close: vi.fn() } as unknown as ImageBitmap;
 
-function show(hostShare: ((blob: Blob, uid: string, isCurrent: () => boolean) => Promise<void>) | null = null) {
+type HostShare = (blob: Blob, uid: string, isCurrent: () => boolean) => Promise<void>;
+function show(hostShare: HostShare | null = null, embedded = hostShare !== null) {
   return renderWithProviders(
-    <EmbeddedShareImageContext.Provider value={hostShare}>
-      <MeetingRecapShareDialog recap={recap} uid="test-uid" onClose={() => undefined} />
-    </EmbeddedShareImageContext.Provider>,
+    <EmbeddedNavigationContext.Provider value={embedded ? () => undefined : null}>
+      <EmbeddedShareImageContext.Provider value={hostShare}>
+        <MeetingRecapShareDialog recap={recap} uid="test-uid" onClose={() => undefined} />
+      </EmbeddedShareImageContext.Provider>
+    </EmbeddedNavigationContext.Provider>,
     { authenticated: true },
   );
 }
@@ -66,27 +70,49 @@ describe("MeetingRecapShareDialog", () => {
     expect(mocks.download).toHaveBeenCalledWith(expect.any(Blob), "orider-crew-square.png");
   });
 
-  it("기본 배경 사진을 고르면 그 사진으로 다시 그리고 앱 공유 창으로 보낸다", async () => {
+  it("첫 기본 사진으로 시작하고, 단색을 고르면 사진 없이 다시 그려 앱 공유 창으로 보낸다", async () => {
     const hostShare = vi.fn(async () => undefined);
     show(hostShare);
-    await waitFor(() => expect(mocks.draw).toHaveBeenCalledWith(recap, expect.anything(), "square", null, expect.anything()));
-    fireEvent.click(screen.getByRole("button", { name: "기본 사진 1" }));
-    await waitFor(() => expect(mocks.draw).toHaveBeenLastCalledWith(recap, expect.anything(), "square", presetImage, expect.anything()));
+    await waitFor(() => expect(mocks.draw).toHaveBeenCalledWith(recap, expect.anything(), "square", presetImage, expect.anything()));
+    expect(mocks.loadBackground).toHaveBeenCalledWith("/images/recap-backgrounds/countryside-road.webp");
+    fireEvent.click(screen.getByRole("button", { name: "기본" }));
+    await waitFor(() => expect(mocks.draw).toHaveBeenLastCalledWith(recap, expect.anything(), "square", null, expect.anything()));
     const share = await screen.findByRole("button", { name: "공유하기" });
     await waitFor(() => expect(share).toBeEnabled());
     fireEvent.click(share);
     await waitFor(() => expect(hostShare).toHaveBeenCalledWith(expect.any(Blob), "test-uid", expect.any(Function)));
   });
 
-  it("기기 사진이 들어간 카드는 앱 전달 저장소로 올리지 않는다", async () => {
+  it("앱 안에서는 기기 사진 카드도 앱 공유 창으로 보내고, 동작하지 않는 이미지 저장은 숨긴다", async () => {
     const hostShare = vi.fn(async () => undefined);
     show(hostShare);
     await screen.findByRole("button", { name: "공유하기" });
+    expect(screen.queryByRole("button", { name: "이미지 저장" })).not.toBeInTheDocument();
+    expect(screen.getByText(/나만 읽을 수 있는 곳에 잠시 올렸다가/)).toBeInTheDocument();
     pickFile(new File(["x"], "me.jpg", { type: "image/jpeg" }));
     await waitFor(() => expect(mocks.draw).toHaveBeenLastCalledWith(recap, expect.anything(), "square", devicePhoto, expect.anything()));
     expect(await screen.findByRole("button", { name: "내 사진" })).toHaveAttribute("aria-pressed", "true");
-    await waitFor(() => expect(screen.queryByRole("button", { name: "공유하기" })).not.toBeInTheDocument());
-    expect(hostShare).not.toHaveBeenCalled();
+    const share = screen.getByRole("button", { name: "공유하기" });
+    await waitFor(() => expect(share).toBeEnabled());
+    fireEvent.click(share);
+    await waitFor(() => expect(hostShare).toHaveBeenCalledOnce());
+  });
+
+  it("앱 공유가 실패하면 다운로드로 넘기지 않고 다시 시도하라고 알린다", async () => {
+    const hostShare = vi.fn(async () => { throw new Error("upload"); });
+    show(hostShare);
+    const share = await screen.findByRole("button", { name: "공유하기" });
+    await waitFor(() => expect(share).toBeEnabled());
+    fireEvent.click(share);
+    expect(await screen.findByText("앱 공유 창을 열지 못했어요. 다시 시도해 주세요.")).toBeInTheDocument();
+    expect(mocks.download).not.toHaveBeenCalled();
+  });
+
+  it("앱 공유를 지원하지 않는 옛 앱에서는 업데이트를 안내하고 내보내기 버튼을 두지 않는다", async () => {
+    show(null, true);
+    expect(await screen.findByText(/앱을 최신 버전으로 업데이트하면/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "공유하기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "이미지 저장" })).not.toBeInTheDocument();
   });
 
   it("사진 오류를 종류별로 알린다", async () => {

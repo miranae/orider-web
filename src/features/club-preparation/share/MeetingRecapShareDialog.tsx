@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Download, Image as ImageIcon, ImagePlus, Palette, Share2 } from "lucide-react";
 import Modal from "../../../components/Modal";
 import type { RecapShareRatio } from "../../../components/recap/recapShareCanvas";
-import { RECAP_BACKGROUNDS, loadRecapBackground } from "../../../components/recap/recapBackgrounds";
+import { DEFAULT_RECAP_BACKGROUND, RECAP_BACKGROUNDS, loadRecapBackground } from "../../../components/recap/recapBackgrounds";
 import "../../../components/recap/RecapShareDialog.css";
 import { useFirebaseServices } from "../../../contexts/FirebaseServicesContext";
 import { useEmbeddedMode } from "../../../embedded/EmbeddedNavigationContext";
@@ -64,7 +64,8 @@ export default function MeetingRecapShareDialog({ recap, uid, ownActivityId, pub
   const mounted = useRef(false);
   const photoRequest = useRef(0);
   const [ratio, setRatio] = useState<RecapShareRatio>("square");
-  const [backgroundId, setBackgroundId] = useState<string>(PLAIN_ID);
+  // 성과카드(#2161)처럼 첫 기본 사진으로 시작한다.
+  const [backgroundId, setBackgroundId] = useState<string>(DEFAULT_RECAP_BACKGROUND.id);
   // 기기 사진은 URL 을 만들지 않고 비트맵으로만 든다 — 사용자 파일이 img src 로 흐르지 않게(#2161 과 같음).
   const [photo, setPhoto] = useState<ImageBitmap | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -94,6 +95,8 @@ export default function MeetingRecapShareDialog({ recap, uid, ownActivityId, pub
     return () => { mounted.current = false; photoRequest.current++; };
   }, []);
   useEffect(() => () => { photo?.close(); }, [photo]);
+  const canExport = () => mounted.current && viewer?.uid === uid && !viewer.isAnonymous
+    && services.auth.currentUser === viewer && (services.isSessionApproved?.(viewer) ?? true);
   const presetSrc = backgroundId === PLAIN_ID || backgroundId === UPLOAD_ID
     ? null
     : RECAP_BACKGROUNDS.find(background => background.id === backgroundId)?.src ?? null;
@@ -114,6 +117,11 @@ export default function MeetingRecapShareDialog({ recap, uid, ownActivityId, pub
         const blob = await canvasToPng(canvas, signal);
         if (signal.aborted) return;
         if (!blob) throw new Error("PNG encoding failed");
+        // 그리는 사이 계정이 바뀌거나 앱 세션 승인이 풀렸으면 결과를 남기지 않는다(#2161 과 같음).
+        if (!canExport()) {
+          debugLog("MeetingRecapShareDialog.renderDiscarded", { ratio, background: backgroundId });
+          return;
+        }
         stage = "preview";
         url = URL.createObjectURL(blob);
         const backgroundMissing = Boolean(presetSrc) && !background;
@@ -158,14 +166,14 @@ export default function MeetingRecapShareDialog({ recap, uid, ownActivityId, pub
     }
   }
 
-  const canExport = () => mounted.current && viewer?.uid === uid && !viewer.isAnonymous
-    && services.auth.currentUser === viewer && (services.isSessionApproved?.(viewer) ?? true);
   const currentPreview = preview?.ratio === ratio && preview.backgroundId === backgroundId && preview.photo === uploadPhoto
     ? preview : null;
   const fileName = `orider-crew-${ratio}.png`;
-  // 기기 사진이 들어간 카드만 앱 전달(업로드)을 막는다. 기본 배경 사진은 공개 정적 이미지라 앱 공유 창으로 보낸다.
-  const hostShare = shareWithHost && !currentPreview?.photo ? shareWithHost : null;
-  const shareAvailable = Boolean(hostShare) || (canShareFiles && !(embedded && !shareWithHost));
+  // 앱 안에서는 웹 다운로드·Web Share 가 동작하지 않는다(앱 웹뷰에 다운로드 처리가 없음). 앱이 공유 창을
+  // 열어 주면(host.shareImage.v1) 기기 사진 카드까지 모두 그 경로로 보낸다 — 본인만 읽는 경로에 잠시 올렸다 지운다.
+  const hostShare = shareWithHost;
+  const shareAvailable = Boolean(hostShare) || (!embedded && canShareFiles);
+  const saveAvailable = !embedded;
 
   async function share() {
     if (!currentPreview || sharing || !canExport()) return;
@@ -179,16 +187,13 @@ export default function MeetingRecapShareDialog({ recap, uid, ownActivityId, pub
         } catch (reason) {
           logClientError("MeetingRecapShareDialog.hostShare", new Error("App crew card share failed"),
             { code: firebaseDiagnosticCode(reason), ratio, background: backgroundId, bytes: currentPreview.blob.size }, services, viewer);
-          if (canExport()) {
-            downloadShareCard(currentPreview.blob, fileName);
-            setError("hostShare");
-          }
+          // 앱 안에서는 다운로드 대체가 동작하지 않으므로 다시 시도하도록 안내만 한다.
+          if (canExport()) setError("hostShare");
         }
       } else {
         const file = new File([currentPreview.blob], fileName, { type: "image/png" });
         const result = await shareEventImage(file, recap.meeting.title, {
           text: publicClubUrl ?? preferredStoreText(language),
-          downloadOnly: embedded && !shareWithHost,
         });
         debugLog("MeetingRecapShareDialog.shared", { ratio, background: backgroundId, result });
       }
@@ -222,16 +227,16 @@ export default function MeetingRecapShareDialog({ recap, uid, ownActivityId, pub
   const visibilityPath = ownActivityId ? `/activity/${encodeURIComponent(ownActivityId)}/edit#activity-visibility` : null;
   return (
     <Modal open onClose={onClose} title={t("crewCard.title")} maxWidth="max-w-lg" busy={sharing}>
-      <div className="recap-share-dialog">
-        <div className={`recap-share-preview recap-share-preview--compact recap-share-preview--${ratio}`} aria-busy={rendering || undefined}>
+      <div data-testid="CM-CC" className="recap-share-dialog">
+        <div data-testid="CM-CC-1" className={`recap-share-preview recap-share-preview--compact recap-share-preview--${ratio}`} aria-busy={rendering || undefined}>
           {currentPreview && <img src={currentPreview.url} alt={previewAlt} />}
           {rendering && <div className="recap-share-preview__busy" role="status" aria-label={recapText("share.rendering")}><Spinner size="lg" /></div>}
         </div>
-        <ToggleControls aria-label={recapText("share.ratio")}>
+        <ToggleControls data-testid="CM-CC-2" aria-label={recapText("share.ratio")}>
           <ToggleButton selected={ratio === "square"} disabled={sharing} onClick={() => { if (ratio !== "square") { setError(null); setRatio("square"); } }}>{recapText("share.ratioSquare")}</ToggleButton>
           <ToggleButton selected={ratio === "story"} disabled={sharing} onClick={() => { if (ratio !== "story") { setError(null); setRatio("story"); } }}>{recapText("share.ratioStory")}</ToggleButton>
         </ToggleControls>
-        <div>
+        <div data-testid="CM-CC-3">
           <Text as="p" variant="label" tone="secondary">{recapText("share.background")}</Text>
           <ImageChoiceGrid
             className="recap-share-backgrounds"
@@ -248,18 +253,21 @@ export default function MeetingRecapShareDialog({ recap, uid, ownActivityId, pub
             ]}
             addAction={{ label: recapText("share.pickPhoto"), icon: <ImagePlus size={ICON_SIZE.md} aria-hidden="true" />, onClick: () => fileInput.current?.click() }}
           />
-          <input ref={fileInput} type="file" accept="image/*" hidden onChange={(e) => { void pickPhoto(e); }} />
+          <input ref={fileInput} type="file" accept="image/*" hidden onChange={(e) => { void pickPhoto(e); }} data-testid="CM-CC-3-file" />
           {currentPreview?.backgroundMissing && <Text tone="tertiary" variant="bodySmall">{recapText("share.backgroundFallback")}</Text>}
-          <Text variant="bodySmall" tone="secondary">{t("crewCard.photoPrivacy")}</Text>
+          <Text variant="bodySmall" tone="secondary">{t(embedded ? "crewCard.photoPrivacyApp" : "crewCard.photoPrivacy")}</Text>
         </div>
         {ownNameOnly && (visibilityPath
           ? <Button wrap align="start" variant="ghost" onClick={() => { onClose(); navigate(visibilityPath); }}>{t("crewCard.ownNameOnly")}</Button>
           : <Text variant="bodySmall">{t("crewCard.ownNameOnly")}</Text>)}
-        {error && <Alert variant="danger">{error.startsWith("photo") ? recapText(`share.error.${error}`) : t(`crewCard.error.${error}`)}</Alert>}
-        <div className="recap-share-actions">
-          <Button variant={shareAvailable ? "secondary" : "primary"} leadingIcon={<Download size={ICON_SIZE.md} />} disabled={!currentPreview || sharing} onClick={download}>
-            {recapText("share.saveAction")}
-          </Button>
+        {embedded && !shareWithHost && <Alert data-testid="CM-CC-6" variant="info">{t("crewCard.appUpdateNeeded")}</Alert>}
+        {error && <Alert data-testid="CM-CC-5" variant="danger">{error.startsWith("photo") ? recapText(`share.error.${error}`) : t(`crewCard.error.${error}`)}</Alert>}
+        <div data-testid="CM-CC-4" className="recap-share-actions">
+          {saveAvailable && (
+            <Button variant={shareAvailable ? "secondary" : "primary"} leadingIcon={<Download size={ICON_SIZE.md} />} disabled={!currentPreview || sharing} onClick={download}>
+              {recapText("share.saveAction")}
+            </Button>
+          )}
           {shareAvailable && (
             <Button variant="primary" leadingIcon={<Share2 size={ICON_SIZE.md} />} loading={sharing} disabled={!currentPreview} onClick={() => { void share(); }}>
               {recapText("share.shareAction")}

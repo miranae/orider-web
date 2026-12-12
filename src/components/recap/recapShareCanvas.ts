@@ -137,6 +137,9 @@ function drawValueUnit(ctx: CanvasRenderingContext2D, value: string, unit: strin
   }
 }
 
+/** 브랜드 마크 안의 꺾은선 (100×100 칸 기준, public/favicon.svg 와 같은 좌표) */
+export const BRAND_MARK_POINTS = [[16, 72], [37, 39], [52, 56], [69, 32], [79.9, 61]] as const;
+
 /** 브랜드 마크(둥근 청록 사각 + 흰 선, public/favicon.svg 와 같은 모양) + 워드마크 */
 export function drawBrand(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
   ctx.save();
@@ -153,7 +156,7 @@ export function drawBrand(ctx: CanvasRenderingContext2D, x: number, y: number, s
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.beginPath();
-  ([[16, 72], [37, 39], [52, 56], [69, 32], [79.9, 61]] as const).forEach(([px, py], i) => {
+  BRAND_MARK_POINTS.forEach(([px, py], i) => {
     if (i === 0) ctx.moveTo(x + px * k, y + py * k);
     else ctx.lineTo(x + px * k, y + py * k);
   });
