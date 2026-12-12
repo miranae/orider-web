@@ -7,11 +7,12 @@
     "elevation": "Desnivel positivo {{value}} m",
     "ownNameOnly": "Tu ruta y tus datos no aparecerán en la tarjeta",
     "photoPrivacy": "Las fotos se usan en tu dispositivo. Las tarjetas con foto no se suben al almacenamiento temporal de la app.",
-    "removePhoto": "Quitar foto",
+    "photoPrivacyApp": "Al compartir desde la app, solo la imagen final de la tarjeta se sube brevemente a un lugar privado que solo tú puedes leer y luego se borra automáticamente. Tu foto original nunca se sube.",
+    "appUpdateNeeded": "Actualiza la app a la última versión para compartir y guardar tarjetas desde la app.",
+    "plainBackground": "Sencillo",
     "error": {
-      "hostShare": "No se pudo abrir el menú de la app. Puedes intentar guardar la imagen.",
+      "hostShare": "No se pudo abrir el menú para compartir de la app. Inténtalo de nuevo.",
       "render": "No se pudo crear la vista previa.",
-      "photo": "Elige una imagen compatible de hasta 30 MB.",
       "share": "No se pudo compartir o guardar la tarjeta. Inténtalo de nuevo."
     },
     "together_one": "{{count}} ciclista junto",
