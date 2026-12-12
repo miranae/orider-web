@@ -9,7 +9,7 @@ vi.mock("../../../services/runtimeConfig", () => ({ getRuntimeConfig: () => ({ a
 vi.mock("./ActivityRangeAnalysisPanel", () => ({ default: (props: unknown) => { mocks.range(props); return <div data-testid="range-analysis" />; }, ActivityRangeControls: () => null }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock("../../../contexts/LocaleContext", () => ({ useLocale: () => ({ units: "metric" }) }));
-vi.mock("./ActivityPerformanceCharts", () => ({ default: ({ rangeAnalysis }: { rangeAnalysis: ReactNode }) => <div data-testid="performance-chart">{rangeAnalysis}</div> }));
+vi.mock("./ActivityPerformanceCharts", () => ({ default: ({ rangeAnalysis, elevationSuspect }: { rangeAnalysis: ReactNode; elevationSuspect?: boolean }) => <div data-testid="performance-chart">{rangeAnalysis}{elevationSuspect && <p>elevation warning in chart</p>}</div> }));
 const request = vi.fn();
 const peak = { durationSec: 60, startOffsetSec: 0, fromKm: 0, toKm: 0.2 } as RidePeakEffort;
 const streams = { distance: [0, 100, 200], time: [0, 10, 20], altitude: [0, 1, 2] };
@@ -47,6 +47,14 @@ describe("ActivityDetailedCharts peak selection", () => {
     render(<ActivityDetailedCharts model={{ ...model, streams: null, effectiveStreams: null, streamsSignInRequired: true }} highlightedPeak={peak} />);
     expect(screen.getByText("page.analysisSignInTitle")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "kudosCard.loginAction" })).not.toBeInTheDocument();
+  });
+
+  it("shows the elevation warning outside the chart only while the chart is unavailable or closed", () => {
+    render(<ActivityDetailedCharts model={model} elevationSuspect />);
+    expect(screen.getByText("analysisChart.elevationSuspect")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "page.detailedCharts" }));
+    expect(screen.queryByText("analysisChart.elevationSuspect")).not.toBeInTheDocument();
+    expect(screen.getByText("elevation warning in chart")).toBeVisible();
   });
 
   it("clears forced-open peak selection on hide and permits an ordinary reopen without stream reads", () => {

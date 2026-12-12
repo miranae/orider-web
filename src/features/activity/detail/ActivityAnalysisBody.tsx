@@ -32,6 +32,7 @@ interface Props {
   sensorFallback: ReactNode;
   powerControls?: ReactNode;
   summaryOutside?: boolean;
+  showAveragePower?: boolean;
 }
 
 function readable(node: ReactNode): boolean {
@@ -142,7 +143,11 @@ export default function ActivityAnalysisBody(props: Props) {
     if (anaerobicSeconds != null) highIntensity.push([t("analysisReading.above120Ftp"), span(anaerobicSeconds)]);
     if (workAboveFtp != null) highIntensity.push([label("anaerobicWork"), num(workAboveFtp, " kJ")]);
     if (longestMatch != null && longestMatch > 0) highIntensity.push([t("analysis.metric.longestMatch"), span(longestMatch), longestMatchWatts ? num(longestMatchWatts, " W") : undefined]);
-    const hasReserveModel = !estimated && readable(raw.anaerobic);
+    const reservePercentages = [effort?.wPrimeDepletionPct, effort?.wPrimeRemainingPct];
+    const hasSavedReserve = reservePercentages.every(value => value != null && Number.isFinite(value));
+    const hasReserveModel = !estimated && (readable(raw.anaerobic) || hasSavedReserve);
+    const showAveragePower = props.showAveragePower && power && analysisProps?.summary?.averagePower != null
+      && props.sharedStats.averagePower != null && Number.isFinite(props.sharedStats.averagePower);
     const loadSource = p?.session.loadSource;
     const loadBasis = loadSource === "estimated_power" ? t("detail.acceptedLoadEstimatedPowerBasis")
       : loadSource === "time" ? t("detail.acceptedLoadTimeBasis")
@@ -229,7 +234,10 @@ export default function ActivityAnalysisBody(props: Props) {
         </div>}
       </Topic>
       <Topic id="anaerobic" testId="K22-10" title={t("analysisReading.anaerobicReserve")} visible={hasReserveModel}>
-        {raw.anaerobic}
+        {readable(raw.anaerobic) ? raw.anaerobic : facts([
+          [label("depletion"), num(effort?.wPrimeDepletionPct, "%")],
+          [label("remaining"), num(effort?.wPrimeRemainingPct, "%")],
+        ])}
         {note(t("detail.analysisTopics.wPrimeModel"))}
       </Topic>
       <Topic id="records" testId="K22-2" section="power" title={t("detail.analysisTopics.records")} visible={curveRows.length > 0 || readable(props.powerControls) || hasMeasuredPower || hasSelectedPower}>
@@ -237,7 +245,9 @@ export default function ActivityAnalysisBody(props: Props) {
         {hasSelectedPower && raw.power}
         {estimated && <>{powerTable}{note(t("analysisReading.estimatedPowerNoRecords"))}</>}
         {hasMeasuredPower && !preview && <>
-        {extras(["평균 파워", "Average power"])}
+        {showAveragePower
+          ? facts([[t("analysis.metric.avgPower"), num(props.sharedStats.averagePower, " W")]])
+          : extras(["평균 파워", "Average power"])}
         {(curveRows.length > 0 || readable(raw.powerCurve) || readable(benchmark)) && <ActivityPowerComparison inlineControls={curveRows.length > 0} benchmark={benchmark}
           current={curveRows.length > 0 ? (<OverviewPowerCurve interactiveReading rows={curveRows} recordsEvaluated={records} comparableMedian={p?.comparisonMetadata?.historyCompleteness === "complete" && curveRows.some(row => row.deltaPct != null && Number.isFinite(row.deltaPct) && (row.medianWatts ?? 0) > 0 && (row.priorSampleCount ?? 0) >= 3)} ftpW={currentFtp} />) : raw.powerCurve}
           evidence={curveRows.length > 0 ? <>

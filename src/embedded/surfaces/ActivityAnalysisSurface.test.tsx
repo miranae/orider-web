@@ -300,3 +300,27 @@ it("uses the shared ride summary and estimated power table with AI immediately a
   expect(power.getByRole("cell", { name: "192" })).toBeVisible();
   expect(power.queryByRole("cell", { name: "381" })).not.toBeInTheDocument();
 });
+
+it("keeps measured average power and corrected sensor readings when the overview is available", () => {
+  state.model = {
+    ...state.model, isActivityOwner: true, sport: "ride", streamsError: null,
+    analysisTabProps: { summary: { averagePower: 130 } },
+    serverMetrics: { status: "ready", metrics: { avgPower: 130, avgHr: 149, avgCadence: 95, analysisSummary: {
+      correctedAverages: { averagePower: 154, averageHeartRate: 137, averageCadence: 84 },
+    } } },
+    overview: { ...state.model.overview, loading: false, response: {
+      status: "available", activityId: "a", version: "activity-overview-v1", inputDigest: "fixture",
+      presentation: {
+        session: { discipline: "bike", loadSource: "tss", load: 45, normalizedPowerW: 181 },
+        availability: { power: "available", heartRate: "available" },
+      },
+    } },
+  } as unknown as ActivityAnalysisModel;
+  render(<MemoryRouter><ActivityAnalysisSurface activityId="a" retryKey={0} onReady={vi.fn()} onError={vi.fn()} /></MemoryRouter>);
+  expect(within(screen.getByTestId("K22-2")).getByText("154 W")).toBeVisible();
+  const summary = within(screen.getByTestId("K22-7"));
+  expect(summary.getByText("137")).toBeVisible();
+  expect(summary.getByText("84")).toBeVisible();
+  expect(summary.queryByText("149")).not.toBeInTheDocument();
+  expect(summary.queryByText("95")).not.toBeInTheDocument();
+});

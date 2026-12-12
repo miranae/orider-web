@@ -261,6 +261,17 @@ it("shows estimated power from five minutes onward and combines the high zones w
   expect(screen.queryByTestId("K22-10")).not.toBeInTheDocument();
 });
 
+it("requires both saved reserve readings when no detailed model is available", () => {
+  const input = { ...rich, thresholdWork: { ...rich.thresholdWork, wPrimeRemainingPct: 26 } };
+  const { rerender } = renderWithProviders(<ActivityAnalysisBody {...props(input)} />);
+  expect(screen.queryByTestId("K22-10")).not.toBeInTheDocument();
+
+  rerender(<ActivityAnalysisBody {...props({ ...input, thresholdWork: { ...input.thresholdWork, wPrimeDepletionPct: 74 } })} />);
+  const reserve = within(screen.getByTestId("K22-10"));
+  expect(reserve.getByText("26%")).toBeVisible();
+  expect(reserve.getByText("74%")).toBeVisible();
+});
+
 it("keeps the longest match with the intensity facts and shows the measured reserve model separately", () => {
   fixture.raw = {
     highIntensity: { matches: { count: 2, totalSec: 91, peakW: 300, longestW: 320, longestSec: 51 } },

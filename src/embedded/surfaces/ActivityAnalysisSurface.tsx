@@ -287,15 +287,16 @@ function ActivityAnalysisContent({
     && model.overview.response?.status === "available" ? model.overview.response.presentation : undefined;
   const analysisReady = model.analysisTabProps && (model.sport === "run" || hasStoredAnalysis || (!model.loadingStreams && !model.showStreamSpinner));
   const metrics = model.serverMetrics?.metrics;
+  const correctedAverages = metrics?.analysisSummary?.correctedAverages;
   const sensorStats = {
-    averagePower: model.avgPowerValue ?? null,
-    averageCadence: model.analysisTabProps?.suppressServerCadenceMetrics ? null : metrics?.avgCadence ?? null,
-    averageHeartRate: model.analysisTabProps?.suppressServerHeartRateMetrics ? null : metrics?.avgHr ?? null,
-    maxHeartRate: model.analysisTabProps?.suppressServerHeartRateMetrics ? null : metrics?.maxHr ?? null,
+    averagePower: model.analysisTabProps?.suppressServerPowerMetrics ? null : correctedAverages ? correctedAverages.averagePower : metrics?.avgPower ?? model.analysisTabProps?.summary?.averagePower ?? null,
+    averageCadence: model.analysisTabProps?.suppressServerCadenceMetrics ? null : correctedAverages ? correctedAverages.averageCadence : metrics?.avgCadence ?? null,
+    averageHeartRate: model.analysisTabProps?.suppressServerHeartRateMetrics ? null : correctedAverages ? correctedAverages.averageHeartRate : metrics?.avgHr ?? null,
+    maxHeartRate: model.analysisTabProps?.suppressServerHeartRateMetrics ? null : correctedAverages ? correctedAverages.maxHeartRate : metrics?.maxHr ?? null,
   };
   const storedSpeed = metrics?.avgSpeedKph;
   const benchmark = !showingSaved && (!ride || model.isActivityOwner) && <ActivityPersonalBenchmark activityId={activityId} ownerUid={model.isActivityOwner ? user?.uid : null}
-        sport={model.sport === "ride" ? "bike" : model.sport}
+        sport={ride ? "bike" : model.sport} embedded={ride}
         metrics={model.activePowerOverride || model.analysisTabProps?.suppressServerPowerMetrics ? null : model.serverMetrics?.metrics ?? null} />;
   const invalidatedPower = model.activePowerOverride != null || model.analysisTabProps?.suppressServerPowerMetrics === true;
   const peakInspector = (visiblePeakEfforts(metrics ?? null, invalidatedPower).length > 0 || twentyMinuteEffort(metrics ?? null, invalidatedPower)) && <ActivityPeakEffortInspector chartOnly activityId={activityId} metrics={model.serverMetrics?.metrics ?? null}
@@ -306,8 +307,9 @@ function ActivityAnalysisContent({
         onLocate={showingSaved ? undefined : peak => {
           setPeakSelection({ activityId, peak });
           if (peak && !model.streams && !model.loadingStreams) model.requestStreams();
+          if (peak && ride) requestAnimationFrame(() => content.current?.querySelector('[data-testid="K22-8"]')?.scrollIntoView?.({ block: "start" }));
         }} />;
-  const charts = !showingSaved && (model.sport === "run" || model.sport === "ride") && <ActivityDetailedCharts key={activityId} model={model} highlightedPeak={selectedPeak} onClearHighlightedPeak={() => setPeakSelection({ activityId, peak: null })} />;
+  const charts = !showingSaved && (model.sport === "run" || model.sport === "ride") && <ActivityDetailedCharts key={activityId} model={model} elevationSuspect={presentation?.routeLoad?.elevationSuspect} highlightedPeak={selectedPeak} onClearHighlightedPeak={() => setPeakSelection({ activityId, peak: null })} />;
   const ai = model.activity?.id === activityId && (model.sport === "ride" || model.sport === "run") && <div data-testid="K22-5"><AiRideAnalysisCard
         activityId={activityId} enabled sport={model.sport} isActivityOwner={model.isActivityOwner}
         summaryPreview={model.activity?.aiSummaryPreview} summaryPreviewEn={model.activity?.aiSummaryPreview_en} /></div>;
@@ -341,7 +343,7 @@ function ActivityAnalysisContent({
       {ride ? charts && <div data-testid="K22-8">{charts}</div> : charts}
       {ride && (analysisReady || presentation) ? <ActivityAnalysisBody
         overview={model.overview} analysisProps={model.analysisTabProps} isOwner={model.isActivityOwner}
-        summaryOutside={!!presentation} preview={model.activePowerOverride != null} ftpW={metrics?.contextSnapshot?.ftp ?? null}
+        summaryOutside={!!presentation} showAveragePower preview={model.activePowerOverride != null} ftpW={metrics?.contextSnapshot?.ftp ?? null}
         totalCalories={metrics?.caloriesKcal ?? null} storedLoad={invalidatedPower ? null : metrics?.tss ?? null}
         sharedStats={sensorStats} timeline={null} provenance={null} benchmark={benchmark} peakInspector={peakInspector} sensorFallback={null} />
         : analysisReady && model.analysisTabProps ? <>{benchmark}{peakInspector}<AnalysisTab {...model.analysisTabProps} embeddedSections /></>

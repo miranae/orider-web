@@ -7,14 +7,14 @@ import type { RidePeakEffort } from "@shared/types/activity-metrics";
 import { resolvePeakEffortLocation } from "./activityPeakEfforts";
 import { useActivityRangeSelection } from "../../../hooks/useActivityRangeSelection";
 import ActivityRangeAnalysisPanel, { ActivityRangeControls } from "./ActivityRangeAnalysisPanel";
-import { Button } from "../../../theme/components";
+import { Button, Text } from "../../../theme/components";
 import ActivityPerformanceCharts from "./ActivityPerformanceCharts";
 import { ActivityAnalysisSignInCard, StreamUnavailableCard } from "./ActivityDetailStates";
 import { buildChartOverlays, buildSampledData, buildSummaryStats, selectChartOverlay } from "./activityDetailDerived";
 import { canonicalActivityChartMetrics, withCanonicalChartSummary, getPerformanceOverlays } from "./activityPerformancePresentation";
 
 /** 원시 스트림은 사용자가 상세 차트를 열 때만 기존 로더에 요청한다. */
-export default function ActivityDetailedCharts({ model, highlightedPeak = null, onClearHighlightedPeak, onSignIn }: { model: ActivityAnalysisModel; highlightedPeak?: RidePeakEffort | null; onClearHighlightedPeak?: () => void; onSignIn?: () => void }) {
+export default function ActivityDetailedCharts({ model, highlightedPeak = null, onClearHighlightedPeak, onSignIn, elevationSuspect = false }: { model: ActivityAnalysisModel; highlightedPeak?: RidePeakEffort | null; onClearHighlightedPeak?: () => void; onSignIn?: () => void; elevationSuspect?: boolean }) {
   const { t } = useTranslation("activity");
   const { units } = useLocale();
   const [openedActivityId, setOpenedActivityId] = useState<string | null>(null);
@@ -33,7 +33,9 @@ export default function ActivityDetailedCharts({ model, highlightedPeak = null, 
     [sampled, model.sport, units, cadenceUnit, t]);
   const selected = activeOverlays ?? new Set(available.map(cfg => cfg.key));
   const canonicalMetrics = canonicalActivityChartMetrics(model.activity, model.serverMetrics.metrics, !!model.activePowerOverride);
-  const hasElevation = !!model.effectiveStreams?.altitude?.some(value => value != null && Number.isFinite(value));
+  const altitude = model.effectiveStreams?.altitude;
+  const hasElevation = Array.isArray(altitude) && altitude.some(value => value != null && Number.isFinite(value));
+  const hasVisibleChart = opened && !model.streamsSignInRequired && sampled.length > 0;
   const overlays = buildChartOverlays(available, selected, sampled, label => label === "power" && model.streamSensorSummary?.powerSource
     ? t(model.streamSensorSummary?.powerSource === "watts_calc" || model.streamSensorSummary?.powerSource === "virtualPowerOverride"
       ? "page.chartVirtualPower" : "page.chartMeasuredPower") : t(`overlay.${label}`));
@@ -52,13 +54,14 @@ export default function ActivityDetailedCharts({ model, highlightedPeak = null, 
           if (!model.streamsSignInRequired && !model.streams && !model.loadingStreams) model.requestStreams();
         }
       }}>{t(opened ? "page.hideDetailedCharts" : "page.detailedCharts")}</Button>
+      {elevationSuspect && (!hasVisibleChart || !hasElevation) && <Text as="p" variant="caption" tone="secondary">{t("analysisChart.elevationSuspect")}</Text>}
       {opened && model.streamsSignInRequired && <ActivityAnalysisSignInCard onSignIn={onSignIn} />}
       {opened && !model.streamsSignInRequired && (model.loadingStreams || model.showStreamSpinner) && <p role="status">{t("page.loadingGps")}</p>}
       {opened && !model.streamsSignInRequired && !model.loadingStreams && !model.showStreamSpinner && (model.streamsError || !sampled.length) && (
         <StreamUnavailableCard title={t("page.detailedCharts")} message={model.streamsError ?? t("page.chartsUnavailable")}
           retryLabel={t("page.retry")} onRetry={() => { void model.retryStreams(); }} />
       )}
-      {opened && !model.streamsSignInRequired && sampled.length > 0 && <ActivityPerformanceCharts
+      {hasVisibleChart && <ActivityPerformanceCharts elevationSuspect={elevationSuspect}
         rawStreams={model.effectiveStreams} sensorSelectionContext={model.sensorSelectionContext}
         selectedElapsedRange={rangeSelection.selection} rawElapsedAxis={rangeSelection.axis} sourceIndices={sourceIndices}
         elevData={sampled.map(point => ({ distance: point.distance, elevation: point.altitude }))}

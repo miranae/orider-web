@@ -178,6 +178,7 @@ export default function ActivityPerformanceCharts({
           )}
 
           {rangeControls}
+          {hasElevation && elevationSuspect && <Text as="p" variant="caption" tone="secondary">{t("analysisChart.elevationSuspect")}</Text>}
           <ElevationChart
             elapsedAxisSec={elapsedAxisSec} xAxis={xAxis}
             data={elevData}
