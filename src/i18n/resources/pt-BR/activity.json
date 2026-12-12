@@ -3021,6 +3021,12 @@
     "more": "Carregar mais"
   },
   "analysisReading": {
+    "estimatedPowerNoRecords": "A potência estimada não conta para recordes pessoais.",
+    "anaerobicReserve": "Reserva anaeróbica",
+    "aboveFtpEfforts": "Acima do FTP por pelo menos 30 s",
+    "effortCount_one": "{{count}} esforço",
+    "above120Ftp": "Tempo total acima de 120% do FTP",
+    "effortCount_other": "{{count}} esforços",
     "powerTitle": "Melhor potência por duração",
     "powerDescription": "Sua maior média sustentada em cada duração, e não a média do pedal inteiro.",
     "compareWith": "Base da comparação de potência",

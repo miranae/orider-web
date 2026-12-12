@@ -130,6 +130,8 @@ export interface ActivityMetrics {
     peakW: number;
     longestW: number;
     longestSec?: number;
+    /** Work above FTP in kJ. Absent in older metrics documents. */
+    aboveFtpKj?: number;
   };
 
   // ── 클라임 (자동 감지 + 분류 + VAM/W·kg)

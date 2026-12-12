@@ -3021,6 +3021,12 @@
     "more": "Cargar más"
   },
   "analysisReading": {
+    "estimatedPowerNoRecords": "La potencia estimada no cuenta para los récords personales.",
+    "anaerobicReserve": "Reserva anaeróbica",
+    "aboveFtpEfforts": "Por encima del FTP durante al menos 30 s",
+    "effortCount_one": "{{count}} esfuerzo",
+    "above120Ftp": "Tiempo total por encima del 120% del FTP",
+    "effortCount_other": "{{count}} esfuerzos",
     "powerTitle": "Mejor potencia por duración",
     "powerDescription": "Tu media sostenida más alta en cada duración, no la media de toda la salida.",
     "compareWith": "Referencia de comparación de potencia",
