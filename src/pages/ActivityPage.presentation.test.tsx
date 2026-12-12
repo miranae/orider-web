@@ -163,6 +163,23 @@ describe("ActivityPage presentation", () => {
 
   });
 
+  it("omits an implausible stored average speed from a GPS-only training summary", async () => {
+    const activity = createMockActivity({
+      id: mockRoute.activityId, userId: "test-uid",
+      summary: createMockSummary({ averageSpeed: 120 }),
+    });
+    setDocData(`activities/${activity.id}`, activity as unknown as Record<string, unknown>);
+    setDocData(`activity_metrics/${activity.id}`, { version: ACTIVITY_METRICS_VERSION, computedAt: 1, avgSpeedKph: 120 });
+    setCallableResult("getActivityOverview", { data: {
+      status: "available", activityId: activity.id, version: "activity-overview-v1", inputDigest: "fixture",
+      presentation: { session: { discipline: "bike", load: 26, loadSource: "time" } },
+    } });
+    renderWithProviders(<ActivityPage />, { authenticated: true, route: `/ko/activity/${activity.id}?tab=analysis` });
+    const summary = within(await screen.findByTestId("K22-7"));
+    expect(summary.getByText("26")).toBeVisible();
+    expect(summary.queryByText("평균 속도")).not.toBeInTheDocument();
+  });
+
   it.each([{ load: 220, stale: false }, { load: null, stale: false }, { load: 220, stale: true }])("distinguishes accepted load $load from stored analysis TSS (stale=$stale) without replacing either", async ({ load, stale }) => {
     mockRoute.activityId = `load-provenance-owner-${load ?? "missing"}-${stale}`;
     const activity = createMockActivity({ id: mockRoute.activityId, userId: "test-uid" });

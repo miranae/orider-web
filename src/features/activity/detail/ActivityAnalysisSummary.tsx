@@ -24,7 +24,8 @@ export function ActivityAnalysisSummary({ presentation: p, isOwner, averageHeart
   const { session, availability } = p;
   const source = session.loadSource;
   const estimated = source === "estimated_power" || availability?.power === "estimated";
-  const measured = !estimated && (availability?.power === "available" || session.normalizedPowerW != null);
+  const measured = !estimated && (availability ? availability.power === "available"
+    : session.normalizedPowerW != null || session.intensityFactor != null);
   const heartRate = source === "trimp" || (availability ? availability.heartRate === "available" : averageHeartRate != null);
   const noPower = !measured && !estimated;
   const ownerCopy = isOwner ? "Owner" : "Other";
@@ -36,7 +37,8 @@ export function ActivityAnalysisSummary({ presentation: p, isOwner, averageHeart
   const notice = noticeKey ? t(`analysisReading.${noticeKey}${ownerCopy}`)
     : thresholdMissing ? t(`overviewSummary.ftpComparisonMissing${isOwner ? "" : "Other"}`) : null;
 
-  const loadLabel = source === "trimp" ? "hrTSS" : source === "estimated_power" || source === "tss" && session.loadKind === "tss" ? "TSS" : t("detail.acceptedLoadLabel");
+  const loadLabel = source === "estimated_power" || source === "tss" && session.loadKind === "tss" ? "TSS"
+    : source === "trimp" && session.loadKind === "tss" ? "hrTSS" : t("detail.acceptedLoadLabel");
   const loadMeaning = source === "estimated_power" ? "loadEstimatedPowerMeaning" : source === "time" ? "loadTimeMeaning"
     : source === "trimp" ? "loadHrMeaning" : "loadMeaning";
   const number = (value: number) => Math.round(value * 10) / 10;

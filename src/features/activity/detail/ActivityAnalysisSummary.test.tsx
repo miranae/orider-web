@@ -41,13 +41,18 @@ describe("cycling analysis summary", () => {
     expect(screen.queryByText("147")).not.toBeInTheDocument();
   });
 
-  it("links the heart-rate load notice to max HR and omits power figures", () => {
-    const ride = presentation("not_applicable", "available", { load: 32, loadSource: "trimp" });
+  it.each([["load", "반영 훈련 부하"], ["tss", "hrTSS"]] as const)("uses the saved heart-rate load kind %s and links to max HR", (loadKind, label) => {
+    const ride = presentation("not_applicable", "available", { load: 32, loadSource: "trimp", loadKind });
     renderWithProviders(<ActivityAnalysisSummary presentation={ride} isOwner averageHeartRate={125} />);
     expect(screen.getByRole("link", { name: /심박/ })).toHaveAttribute("href", expect.stringContaining("focus=max-hr"));
-    expect(screen.getByText("hrTSS")).toBeVisible();
+    expect(screen.getByText(label)).toBeVisible();
     expect(screen.getByText("125")).toBeVisible();
     expect(screen.queryByLabelText(/IF/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the stored IF for older rides with no sensor availability or NP", () => {
+    renderWithProviders(<ActivityAnalysisSummary presentation={{ session: { discipline: "bike", intensityFactor: 0.65 } }} isOwner />);
+    expect(screen.getByLabelText(/IF 0\.65/)).toBeVisible();
   });
 
   it("shows distance and speed for time-only load without power metrics", () => {

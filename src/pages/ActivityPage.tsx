@@ -84,6 +84,7 @@ import { getSportLabelKey } from "../utils/sportType";
 import { isIndoorActivity, isVirtualActivityType } from "../utils/indoorActivity";
 import { getDiscipline } from "../utils/disciplineFilter";
 import { isImplausibleAvgSpeed, isImplausibleMaxSpeed } from "../utils/activitySanity";
+import { savedActivitySummary } from "../services/savedActivityMetrics";
 import { getStravaActivityId } from "../utils/stravaActivity";
 import { useFitnessTimeseries } from "../hooks/useFitnessTimeseries";
 import { usePdc } from "../hooks/usePdc";
@@ -1092,7 +1093,8 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   ] as (SummarySensorMetric | null)[]).filter((metric): metric is SummarySensorMetric => metric != null);
 
   const acceptedLoad = overview.response?.status === "available" ? overview.response.presentation.session.load : null;
-  const storedAverageSpeed = latestMetrics ? latestMetrics.avgSpeedKph : providerRecord
+  const storedAnalysisSummary = latestMetrics ? savedActivitySummary(latestMetrics) : null;
+  const storedAverageSpeed = storedAnalysisSummary ? storedAnalysisSummary.averageSpeed : providerRecord
     ? providerRecord.average_speed == null ? null : providerRecord.average_speed * 3.6
     : s.averageSpeed;
   const analysisLoad = serverMetrics.metrics?.tss;
@@ -1369,11 +1371,11 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
       </header>}
       {activeTab === "analysis" && sport === "ride" && overview.enabled && !overview.loading && overview.response?.status === "available" && <ActivityAnalysisSummary
         presentation={overview.response.presentation} isOwner={isActivityOwner}
-        averageHeartRate={latestMetrics ? latestMetrics.avgHr : providerRecord ? providerRecord.average_heartrate : s.averageHeartRate}
-        averageCadence={latestMetrics ? latestMetrics.avgCadence : providerRecord ? providerRecord.average_cadence : s.averageCadence}
-        averageSpeed={storedAverageSpeed != null && Number.isFinite(storedAverageSpeed) ? speedVal(storedAverageSpeed) : undefined} speedUnit={speedUnit}
+        averageHeartRate={suppressServerHeartRateMetrics ? null : storedAnalysisSummary ? storedAnalysisSummary.averageHeartRate : providerRecord ? providerRecord.average_heartrate : s.averageHeartRate}
+        averageCadence={suppressServerCadenceMetrics ? null : storedAnalysisSummary ? storedAnalysisSummary.averageCadence : providerRecord ? providerRecord.average_cadence : s.averageCadence}
+        averageSpeed={storedAverageSpeed != null && Number.isFinite(storedAverageSpeed) && !isImplausibleAvgSpeed(storedAverageSpeed, discipline) ? speedVal(storedAverageSpeed) : undefined} speedUnit={speedUnit}
         distance={overview.response.presentation.session.distanceKm != null ? distVal(overview.response.presentation.session.distanceKm * 1000) : undefined} distanceUnit={distUnit}
-        workKj={latestMetrics?.workKj}
+        workKj={activePowerOverride || suppressServerPowerMetrics ? null : latestMetrics?.workKj}
       />}
       {activeTab === "analysis" && sport === "ride" && <div className="activity-analysis-exploration-toggle"><Button variant="outline" aria-expanded={analysisExploreOpen} aria-controls="activity-analysis-exploration" onClick={() => setAnalysisExploreOpen(value => !value)}>{t("analysisReading.exploration")}<ChevronDown size={ICON_SIZE.md} aria-hidden="true" /></Button><Text as="p" variant="caption" tone="tertiary">{t("analysisReading.explorationHint")}</Text></div>}
       <div id="activity-analysis-exploration" hidden={activeTab === "analysis" && sport === "ride" && !analysisExploreOpen} className="activity-detail-hero" data-analysis={activeTab === "analysis"} data-testid="activity-detail-hero">

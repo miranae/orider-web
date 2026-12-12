@@ -573,7 +573,7 @@ describe("ActivityPage", () => {
     expect(within(summary).getByRole("row", { name: /Z7.*1:40/ })).toBeInTheDocument();
     expect(screen.getByText("49.0 / 51.0")).toBeInTheDocument();
     const notice = screen.getByTestId("K22-14");
-    expect(notice).toHaveTextContent(/이 라이더의 활동을 추정 파워와 임시 FTP로 분석/);
+    expect(notice).toHaveTextContent(/이 라이더의 활동은 추정 파워로 분석했으며 기준 FTP 확인이 필요해요/);
     expect(within(notice).queryByRole("link")).not.toBeInTheDocument();
     expect(summary).not.toHaveTextContent(notice.textContent ?? "");
     expect(screen.queryByText("FTP 미설정")).not.toBeInTheDocument();
