@@ -430,6 +430,7 @@
     "attendees": "Attendees",
     "this_is_the_roster_at_cancellation": "This is the roster at cancellation. Registration and place offers have ended.",
     "who_is_joining": "Who is joining?",
+    "who_joined": "Who joined",
     "registrations_when_cancelled": "Registrations when cancelled",
     "capacity_count": "Capacity {{count}}",
     "capacity_with_reservations": "Capacity {{capacity}} · {{reserved}} places reserved for offers"

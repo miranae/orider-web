@@ -411,6 +411,7 @@
     "attendees": "Asistentes",
     "this_is_the_roster_at_cancellation": "Esta es la lista en el momento de la cancelación. Las inscripciones y ofertas de plaza han terminado.",
     "who_is_joining": "¿Quién se apunta?",
+    "who_joined": "Quiénes participaron",
     "registrations_when_cancelled": "Inscripciones al cancelar",
     "capacity_count": "Capacidad {{count}}",
     "capacity_with_reservations": "Capacidad {{capacity}} · {{reserved}} plazas reservadas para ofertas"

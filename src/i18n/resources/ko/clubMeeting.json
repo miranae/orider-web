@@ -426,6 +426,7 @@
     "attendees": "참석 명단",
     "this_is_the_roster_at_cancellation": "취소 당시의 명단입니다. 취소 후 모집·충원은 진행하지 않습니다.",
     "who_is_joining": "누가 함께 오나요?",
+    "who_joined": "함께한 사람",
     "registrations_when_cancelled": "취소 당시 신청 인원",
     "capacity_count": "정원 {{count}}명",
     "capacity_with_reservations": "정원 {{capacity}}명 · 자리 제안 {{reserved}}석 예약 중"
