@@ -36,6 +36,49 @@ const props = (presentation?: ActivityOverviewPresentation) => ({
 const topic = (name: string) => screen.getByRole("heading", { name, level: 2 }).closest("section")!;
 beforeEach(() => { fixture.raw = {}; fixture.calls.mockClear(); fixture.curve.mockClear(); });
 
+it("keeps settled cadence, recorded calories and speed visible while heart rate, fuel and elevation are pending", () => {
+  fixture.raw = { heartRate: <p>143 bpm</p>, cadence: <p>83 rpm</p>, exercise: <p>31 km/h</p>, climbs: <p>climb details</p> };
+  renderWithProviders(<ActivityAnalysisBody {...props(rich)} totalCalories={336} serverMetrics={savedActivityMetricsState({
+    caloriesKcal: 336, caloriesSource: "time", inputPending: true, inputCoverage: "pending",
+    sectionReadiness: { sections: {
+      heartRate: { status: "pending" }, cadence: { status: "final" }, power: { status: "pending" },
+      climb: { status: "pending" }, route: { status: "pending" },
+    } },
+  })} />);
+  const sensors = within(screen.getByTestId("K22-11"));
+  expect(sensors.getByRole("status")).toHaveTextContent(/심박.*계산/);
+  expect(sensors.getByText("83 rpm")).toBeVisible();
+  expect(sensors.queryByText("143 bpm")).not.toBeInTheDocument();
+  const energy = within(screen.getByTestId("K22-12"));
+  expect(energy.getByRole("status")).toBeVisible();
+  expect(energy.getByText("336 kcal")).toBeVisible();
+  expect(energy.getByText("시간 기반 추정")).toBeVisible();
+  expect(energy.queryByText("319 kcal")).not.toBeInTheDocument();
+  const terrain = within(screen.getByTestId("K22-13"));
+  expect(terrain.getByRole("status")).toBeVisible();
+  expect(terrain.getByText("31 km/h")).toBeVisible();
+  expect(terrain.queryByText("9%")).not.toBeInTheDocument();
+});
+
+it("qualifies preserved sensor, calorie and terrain values with their saved readiness and time", () => {
+  fixture.raw = { heartRate: <p>143 bpm</p>, cadence: <p>83 rpm</p> };
+  renderWithProviders(<ActivityAnalysisBody {...props(rich)} totalCalories={336} serverMetrics={savedActivityMetricsState({
+    caloriesKcal: 336, caloriesSource: "heart_rate", computedAt: Date.UTC(2026, 11, 12, 8, 51),
+    inputPending: true, inputCoverage: "pending", savedInputCoverage: "partial_terminal",
+    sectionReadiness: { sections: { heartRate: { status: "partial_terminal" }, climb: { status: "partial_terminal" } } },
+    pendingSectionReadiness: { sections: { heartRate: { status: "pending" }, climb: { status: "pending" } } },
+  })} />);
+  for (const id of ["K22-11", "K22-12", "K22-13"]) {
+    const section = within(screen.getByTestId(id));
+    expect(section.getByText("참고", { exact: true })).toBeVisible();
+    expect(section.getByRole("status")).toBeVisible();
+    expect(section.getAllByText(/이전 분석.*기준/).length).toBeGreaterThan(0);
+  }
+  expect(within(screen.getByTestId("K22-11")).getByText("143 bpm")).toBeVisible();
+  expect(within(screen.getByTestId("K22-12")).getByText("심박 기반")).toBeVisible();
+  expect(within(screen.getByTestId("K22-13")).getByText("9%")).toBeVisible();
+});
+
 describe("activity analysis domain composition", () => {
   it("puts each topic in reading order without the former Summary and technical-card documents", () => {
     fixture.raw = { load: <p>stored TSS 43</p>, pedaling: <p>pedaling facts</p>, speedCurve: <p>speed curve</p>, metabolism: <p>FATMAX</p> };

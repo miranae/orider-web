@@ -2829,6 +2829,7 @@
       "efficiency": "心率與踩踏效率",
       "energy": "恢復與能量",
       "terrain": "速度與地形",
+      "caloriePowerBasis": "依功率估算",
       "activityCalories": "總活動能量",
       "modelCalories": "依功率的補給模型"
     },

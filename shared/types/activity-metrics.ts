@@ -60,7 +60,9 @@ export interface CyclingDynamicsMetrics {
   };
 }
 
-type ActivitySectionReadiness = { sections?: Partial<Record<"load" | "power" | "heartRate", {
+export type ActivityMetricsSection = "load" | "power" | "heartRate" | "climb" | "cadence" | "route";
+
+type ActivitySectionReadiness = { sections?: Partial<Record<ActivityMetricsSection, {
   status: "pending" | "final" | "partial_terminal" | "not_applicable";
 }>> };
 

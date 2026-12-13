@@ -2830,6 +2830,7 @@
       "efficiency": "심박·페달링 효율",
       "energy": "회복·에너지",
       "terrain": "속도·지형",
+      "caloriePowerBasis": "파워 기반",
       "activityCalories": "총 소모 열량",
       "modelCalories": "파워 기반 연료 모델"
     },

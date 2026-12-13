@@ -89,7 +89,7 @@ export default function ActivityAnalysisBody(props: Props) {
     const effort = power && !analysisProps?.suppressServerPowerMetrics ? p?.thresholdWork : undefined;
     const calorieOnly = (p?.session.loadSource === "time" || p?.session.loadSource === "trimp")
       && p.availability?.power !== "available" && p.availability?.power !== "estimated";
-    const energy = power && !calorieOnly && !analysisProps?.suppressServerPowerMetrics ? p?.energy : undefined;
+    const energy = power && !calorieOnly && !powerInputPending && !analysisProps?.suppressServerPowerMetrics ? p?.energy : undefined;
     const canonicalFuel = energy?.fatPct != null && energy.carbPct != null;
     const currentFtp = context?.ftp ?? ftpW;
     const thresholdNotice = power
@@ -202,8 +202,29 @@ export default function ActivityAnalysisBody(props: Props) {
     const post = p?.postFitnessStatus;
     const fitnessName = (key: "ctl" | "atl" | "tsb") => p?.fitnessScope === "integrated" ? copy(`integrated_${key}`) : copy(key);
     const form = (state: NonNullable<ActivityOverviewPresentation["priorFitnessStatus"]>) => p?.fitnessEvidence && p.fitnessEvidence !== "sufficient" ? label("fitnessLimited") : label(`forms.${state.formBand}`);
-    const modelCalories = calorieOnly ? null : energy?.totalKcal ?? context?.substrate?.totalKcal;
-    const activityCalories = props.totalCalories ?? context?.caloriesKcal ?? p?.session.caloriesKcal;
+    const modelCalories = calorieOnly || powerInputPending ? null : energy?.totalKcal ?? context?.substrate?.totalKcal;
+    const recordedCalories = props.totalCalories ?? context?.caloriesKcal ?? p?.session.caloriesKcal;
+    const calorieSource = recordedCalories != null && recordedCalories === metrics?.caloriesKcal ? metrics?.caloriesSource : undefined;
+    const calorieInput = calorieSource === "heart_rate" || (recordedCalories == null && loadSource === "trimp") ? "heartRate"
+      : calorieSource === "power" ? "power" : undefined;
+    const calorieBasis = calorieSource === "time" ? t("detail.acceptedLoadTimeBasis")
+      : calorieSource === "heart_rate" ? t("detail.acceptedLoadHrBasis")
+      : calorieSource === "power" ? t(estimated ? "detail.acceptedLoadEstimatedPowerBasis" : "detail.analysisTopics.caloriePowerBasis") : null;
+    const powerEnergyState = !preview && !powerSuppressed ? serverMetrics : undefined;
+    const hrState = !analysisProps?.suppressServerHeartRateMetrics ? serverMetrics : undefined;
+    const hrStatus = analysisReadiness(hrState, "heartRate");
+    const cadenceStatus = analysisReadiness(!analysisProps?.suppressServerCadenceMetrics ? serverMetrics : undefined, "cadence");
+    const climbStatus = analysisReadiness(serverMetrics, "climb");
+    const calorieStatus = analysisReadiness(calorieInput === "power" ? powerEnergyState : hrState, calorieInput);
+    const fuelStatus = analysisReadiness(!calorieOnly && calorieInput !== "power" ? powerEnergyState : undefined, "power");
+    // A recorded calorie total and modeled fuel can use different inputs.
+    const activityCalories = calorieStatus.pending ? null : recordedCalories;
+    const hasSavedCalories = activityCalories != null && activityCalories === metrics?.caloriesKcal;
+    const hasFuel = modelCalories != null || energy != null || !calorieOnly && !powerInputPending && (readable(raw.energyFacts) || readable(raw.metabolism));
+    const calorieReference = hasSavedCalories && calorieStatus.reference;
+    const fuelReference = hasFuel && (calorieInput === "power" ? calorieStatus.reference : fuelStatus.reference);
+    const isCalculating = (status: ReturnType<typeof analysisReadiness>) => status.pending || status.recalculating;
+    const referenceBadge = (visible: boolean) => visible ? <Chip>{t("analysisReading.zoneReference")}</Chip> : undefined;
     // Producer-defined labels only. Unknown server facts remain visible; no fuzzy text routing.
     const sourceValue = (value: number | null | undefined, suffix: string) => value != null ? `${Math.round(value * 10) / 10}${suffix}` : null;
     const knownFacts: Record<string, string | null> = {};
@@ -225,6 +246,17 @@ export default function ActivityAnalysisBody(props: Props) {
     const detailFacts = (labels: string[]) => remainingDetails.filter(row => labels.includes(row.label));
     const extras = (labels: string[]) => { const rows = detailFacts(labels); return rows.length ? facts(rows.map(row => [row.label, row.value])) : null; };
     const extraDetails = remainingDetails.filter(row => !Object.prototype.hasOwnProperty.call(knownFacts, row.label));
+    const heartRateFacts = !hrStatus.pending && <>{extras(["평균 심박", "Average HR", "최대 심박", "Max HR"])}{raw.heartRate}</>;
+    const cadenceExtras = extras(["평균 케이던스", "Average cadence"]);
+    const pedalingDetails = readable(raw.pedaling) || readable(raw.dynamics)
+      ? <Disclosure title={t("analysisReading.pedalingDetails")}>{raw.pedaling}{raw.dynamics}</Disclosure> : null;
+    const pedalingComparison = !estimated && personal(["cadenceVariability", "paceVariability", "muscularLoad"]);
+    const cadenceFacts = !cadenceStatus.pending && <>{cadenceExtras}{raw.cadence}{pedalingDetails}{pedalingComparison}</>;
+    const heartRateVisible = readable(heartRateFacts);
+    const cadenceVisible = readable(cadenceFacts);
+    const hasSpeed = readable(raw.exercise) || readable(raw.speedCurve);
+    const hasElevation = readable(raw.exercise) && (metrics?.elevationGainM ?? 0) > 0 && !(p && analysisProps?.summary?.elevationGain != null);
+    const hasTerrain = !elevationSuspect && !climbStatus.pending && (hasElevation || p?.routeLoad != null || readable(raw.climbs));
     return <GlossaryProvider scopeKey="activity-analysis-domains"><div className="activity-analysis-domains" data-testid="activity-analysis-domains">
       <Topic id="timeline" title={t("detail.analysisTopics.timeline")}>{timeline}</Topic>
       {raw.status}
@@ -349,13 +381,19 @@ export default function ActivityAnalysisBody(props: Props) {
         {p?.peakMoment && note([label("peakMoment"), p.peakMoment.segmentName, p.peakMoment.segmentPr ? label("segmentPr") : null, p.peakMoment.fromKm != null && p.peakMoment.toKm != null ? t("overviewEvidence.peakMomentAt", { from: capDecimals(p.peakMoment.fromKm), to: capDecimals(p.peakMoment.toKm) }) : null, `${span(p.peakMoment.durationSec)} · ${num(p.peakMoment.avgPowerW, " W")}`, p.peakMoment.avgSpeedKmh != null ? num(p.peakMoment.avgSpeedKmh, " km/h") : null, p.peakMoment.maxHr != null ? `${label("maxHrShort")} ${num(p.peakMoment.maxHr, " bpm")}` : null].filter(Boolean).join(" · "))}
         </>}
       </Topic>
-      <Topic id="efficiency" testId="K22-11" title={t("detail.analysisTopics.efficiency")}>
-        {extras(["평균 케이던스", "Average cadence", "평균 심박", "Average HR", "최대 심박", "Max HR"])}
-        {raw.heartRate}{raw.cadence}
-        {(readable(raw.pedaling) || readable(raw.dynamics)) && <Disclosure title={t("analysisReading.pedalingDetails")}>{raw.pedaling}{raw.dynamics}</Disclosure>}
-        {!estimated && personal(["cadenceVariability", "paceVariability", "muscularLoad"])}
+      <Topic id="efficiency" testId="K22-11" title={t("detail.analysisTopics.efficiency")}
+        visible={heartRateVisible || cadenceVisible || isCalculating(hrStatus) || isCalculating(cadenceStatus)}
+        reference={referenceBadge(heartRateVisible && hrStatus.reference || cadenceVisible && cadenceStatus.reference)}>
+        <ActivityAnalysisReadiness label={t("overlay.hr")} status={hrStatus}
+          time={hrState && readable(raw.heartRate) ? previousMetricsTime : null} />
+        {heartRateFacts}
+        <ActivityAnalysisReadiness label={t("overlay.cadence")} status={cadenceStatus}
+          time={!analysisProps?.suppressServerCadenceMetrics && (readable(raw.cadence) || readable(raw.pedaling) || readable(raw.dynamics)) ? previousMetricsTime : null} />
+        {cadenceFacts}
       </Topic>
-      <Topic id="energy" testId="K22-12" title={t("detail.analysisTopics.energy")}>
+      <Topic id="energy" testId="K22-12" title={t("detail.analysisTopics.energy")} reference={referenceBadge(calorieReference || fuelReference)}>
+        {(isCalculating(calorieStatus) || isCalculating(fuelStatus)) && progress(t("analysisReading.sectionPending"))}
+        {(hasSavedCalories || hasFuel) && previousMetricsTime && note(t("analysisReading.zonePrevious", { time: previousMetricsTime }))}
         {!calorieOnly && <>{p?.recoveryGuidance && note(label("recoveryGuidance"))}
         {!p?.recoveryGuidance && p?.recovery?.hours != null && <Stat compact label={copy("recoveryHours")} value={num(p.recovery.hours)} unit={copy("hour")} />}
         {p?.recovery && facts([[label("recoveryLoad"), num(p.recovery.load)], [label("historicalCtl"), num(p.recovery.ctl)]])}
@@ -364,6 +402,7 @@ export default function ActivityAnalysisBody(props: Props) {
           ...(activityCalories != null ? [[t("detail.analysisTopics.activityCalories"), num(activityCalories, " kcal")]] as [string, ReactNode][] : []),
           ...(modelCalories != null && num(modelCalories) !== num(activityCalories) ? [[t("detail.analysisTopics.modelCalories"), num(modelCalories, " kcal")]] as [string, ReactNode][] : []),
         ])}
+        {activityCalories != null && calorieBasis && note(calorieBasis)}
         {canonicalFuel && <FuelSplitBar size="compact" fat={{ label: label("fat"), pct: energy!.fatPct!, kcal: energy!.fatKcal }} carb={{ label: label("carb"), pct: energy!.carbPct!, kcal: energy!.carbKcal }} />}
         {energy && !canonicalFuel && facts([
           ...(energy.fatPct != null ? [[label("fat"), num(energy.fatPct, "%")]] as [string, ReactNode][] : []),
@@ -384,19 +423,22 @@ export default function ActivityAnalysisBody(props: Props) {
           const changed = different.filter(([, canonical, metric]) => canonical == null || Math.round(canonical * 10) !== Math.round(metric * 10));
           return changed.length ? <div className="activity-analysis-comparison">{note(t("detail.analysisTopics.fuelDifference"))}{facts(changed.map(([name, , metric, unit]) => [name, num(metric, unit)]))}</div> : null;
         })()}
-        {!calorieOnly && <>{raw.energyFacts}{extras(["일량", "Work"])}{raw.metabolism}</>}
-        {!calorieOnly && (energy || (context?.substrate?.totalKcal ?? 0) > 0) && note(t("detail.analysisTopics.energyModel"))}
+        {!calorieOnly && !powerInputPending && <>{raw.energyFacts}{extras(["일량", "Work"])}{raw.metabolism}</>}
+        {!calorieOnly && !powerInputPending && (energy || (context?.substrate?.totalKcal ?? 0) > 0) && note(t("detail.analysisTopics.energyModel"))}
       </Topic>
-      <Topic id="terrain" testId="K22-13" title={t(elevationSuspect ? "overlay.speed" : "detail.analysisTopics.terrain")}>
+      <Topic id="terrain" testId="K22-13" title={t(elevationSuspect ? "overlay.speed" : "detail.analysisTopics.terrain")}
+        reference={referenceBadge(hasTerrain && climbStatus.reference)}>
+        {!elevationSuspect && isCalculating(climbStatus) && progress(t("analysisReading.sectionPending"))}
+        {(hasSpeed || hasTerrain) && previousMetricsTime && note(t("analysisReading.zonePrevious", { time: previousMetricsTime }))}
         {raw.exercise}{raw.speedCurve}
-        {!elevationSuspect && p?.routeLoad && facts([
+        {hasTerrain && p?.routeLoad && facts([
           ...(p.routeLoad.terrain ? [[label("terrainLabel"), label(`terrain.${p.routeLoad.terrain}`)]] as [string, ReactNode][] : []),
           ...(p.routeLoad.climbCount != null ? [[label("climbs"), num(p.routeLoad.climbCount)]] as [string, ReactNode][] : []),
           ...(p.routeLoad.highestCategory ? [[label("category"), p.routeLoad.highestCategory]] as [string, ReactNode][] : []),
           ...(p.routeLoad.avgGradePct != null ? [[label("avgGrade"), num(p.routeLoad.avgGradePct, "%")]] as [string, ReactNode][] : []),
           ...(p.routeLoad.maxGradePct != null ? [[label("maxGrade"), num(p.routeLoad.maxGradePct, "%")]] as [string, ReactNode][] : []),
         ])}
-        {!elevationSuspect && readable(raw.climbs) && <Disclosure title={t("analysisReading.climbDetails")}>{raw.climbs}</Disclosure>}{raw.runSplits}{readable(raw.laps) && <div data-testid="K22-4">{raw.laps}</div>}
+        {hasTerrain && readable(raw.climbs) && <Disclosure title={t("analysisReading.climbDetails")}>{raw.climbs}</Disclosure>}{raw.runSplits}{readable(raw.laps) && <div data-testid="K22-4">{raw.laps}</div>}
       </Topic>
       {sensorFallback}
       {!!extraDetails.length && facts(extraDetails.map(row => [row.label, row.value]))}

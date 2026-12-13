@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import type { ActivityMetricsSection } from "@shared/types/activity-metrics";
 import type { UseActivityMetricsState } from "../../../hooks/useActivityMetrics";
 import { Spinner, Stack, Text } from "../../../theme/components";
 
@@ -9,12 +10,12 @@ export function previousAnalysisTime(state: UseActivityMetricsState | undefined,
   return new Date(computedAt).toLocaleString(language, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
-export function analysisReadiness(state: UseActivityMetricsState | undefined, section: "load" | "power") {
-  const status = state?.metrics?.sectionReadiness?.sections?.[section]?.status;
+export function analysisReadiness(state: UseActivityMetricsState | undefined, section: ActivityMetricsSection | undefined) {
+  const status = section ? state?.metrics?.sectionReadiness?.sections?.[section]?.status : undefined;
   return {
     pending: status === "pending",
     reference: status === "partial_terminal",
-    recalculating: state?.status === "stale"
+    recalculating: section != null && state?.status === "stale"
       && state.metrics.pendingSectionReadiness?.sections?.[section]?.status === "pending",
   };
 }
@@ -27,13 +28,15 @@ export function ActivityAnalysisProgress({ message }: { message: string }) {
   </div>;
 }
 
-export function ActivityAnalysisReadiness({ status, time }: {
+export function ActivityAnalysisReadiness({ status, time, label }: {
   status: ReturnType<typeof analysisReadiness>;
   time: string | null;
+  label?: string;
 }) {
   const { t } = useTranslation("activity");
+  const qualify = (message: string) => label ? `${label} · ${message}` : message;
   return <>
-    {(status.pending || status.recalculating) && <ActivityAnalysisProgress message={t("analysisReading.sectionPending")} />}
-    {time && !status.pending && <Text as="p" variant="bodySmall" tone="secondary">{t("analysisReading.zonePrevious", { time })}</Text>}
+    {(status.pending || status.recalculating) && <ActivityAnalysisProgress message={qualify(t("analysisReading.sectionPending"))} />}
+    {time && !status.pending && <Text as="p" variant="bodySmall" tone="secondary">{qualify(t("analysisReading.zonePrevious", { time }))}</Text>}
   </>;
 }
