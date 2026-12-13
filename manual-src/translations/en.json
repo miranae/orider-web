@@ -5172,5 +5172,9 @@
   "중 하나를 씁니다. 실내·실외 모두 코스를 골라야 모집을 시작할 수 있습니다. 실내·실외를 바꿔 고른 코스가 맞지 않게 되면 확인을 받고 코스를 비웁니다.": ". Both indoor and outdoor meetups need a route before you can start recruiting. If switching between indoor and outdoor makes the chosen route incompatible, you'll be asked to confirm and the route will be cleared.",
   "집결 일시": "Meeting date and time",
   "을 넣습니다.": ": enter these.",
-  "자세한 설정": "More settings"
+  "자세한 설정": "More settings",
+  "위 표는": "The table above is based on ",
+  "솔로 주행": "solo rides",
+  "기준입니다. 클럽 모임·이벤트 주행에 참가하면 스위치나 공개 범위와 관계없이 참가자에게 위치가 표시됩니다(모임·이벤트 화면 안내를 따릅니다).": ". When you join a club meetup or event ride, your location is shown to participants regardless of the switch or the visibility scope (follow the meetup/event screen guidance).",
+  "(실시간 연결)로 전달됩니다. 네트워크가 불안정하거나 월드 서버에 장애가 있으면 앱이 잠시 이전 실시간 방식(Firestore 리스너)으로 바뀌었다가 월드 연결이 복구되면 다시 월드로 복귀합니다. 월드 연결이 성공한 뒤 한 기기만 연결이 끊긴 경우에는 자동 전환되지 않고 재연결로 복구합니다 — 위치 갱신이 멈춘 것 같으면 앱을 다시 켜 보세요. 먼저 로그인 상태와 인터넷 연결을 확인하고, 잠시 뒤 다시 보세요. 위치 공유 스위치가 꺼져 있으면 솔로 주행에서는 아무에게도 내 위치가 가지 않습니다(모임·이벤트 주행에 참가하면 스위치와 관계없이 참가자에게 위치가 표시됩니다 —": " is delivered over the World (realtime connection). If the network is unstable or the World server has an outage, the app briefly switches to the previous realtime method (Firestore listeners) and returns to the World when the World connection recovers. If only one device loses its connection after the World connection succeeded, it does not switch automatically and recovers by reconnecting — if location updates seem stuck, restart the app. First check your login state and internet connection, then look again in a moment. With the location sharing switch off, your location does not reach anyone during solo rides (when you join a meetup or event ride, your location is shown to participants regardless of the switch — "
 }

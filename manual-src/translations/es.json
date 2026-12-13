@@ -5163,5 +5163,9 @@
   "중 하나를 씁니다. 실내·실외 모두 코스를 골라야 모집을 시작할 수 있습니다. 실내·실외를 바꿔 고른 코스가 맞지 않게 되면 확인을 받고 코스를 비웁니다.": ". Tanto en interior como en exterior, hay que elegir una ruta para abrir la convocatoria. Si cambias entre interior y exterior y la ruta elegida deja de encajar, se te pedirá confirmación y se vaciará la ruta.",
   "집결 일시": "Fecha y hora de encuentro",
   "을 넣습니다.": ": rellénalos.",
-  "자세한 설정": "Más ajustes"
+  "자세한 설정": "Más ajustes",
+  "위 표는": "La tabla anterior se basa en ",
+  "솔로 주행": "pedear en solitario",
+  "기준입니다. 클럽 모임·이벤트 주행에 참가하면 스위치나 공개 범위와 관계없이 참가자에게 위치가 표시됩니다(모임·이벤트 화면 안내를 따릅니다).": ". Al participar en un encuentro o ride de evento, tu ubicación se muestra a los participantes con o sin el interruptor y el alcance (sigue la guía de la pantalla del encuentro/evento).",
+  "(실시간 연결)로 전달됩니다. 네트워크가 불안정하거나 월드 서버에 장애가 있으면 앱이 잠시 이전 실시간 방식(Firestore 리스너)으로 바뀌었다가 월드 연결이 복구되면 다시 월드로 복귀합니다. 월드 연결이 성공한 뒤 한 기기만 연결이 끊긴 경우에는 자동 전환되지 않고 재연결로 복구합니다 — 위치 갱신이 멈춘 것 같으면 앱을 다시 켜 보세요. 먼저 로그인 상태와 인터넷 연결을 확인하고, 잠시 뒤 다시 보세요. 위치 공유 스위치가 꺼져 있으면 솔로 주행에서는 아무에게도 내 위치가 가지 않습니다(모임·이벤트 주행에 참가하면 스위치와 관계없이 참가자에게 위치가 표시됩니다 —": " se entrega por Mundo (conexión en tiempo real). Si la red es inestable o el servidor de Mundo falla, la app cambia brevemente al método anterior (listeners de Firestore) y vuelve a Mundo cuando la conexión se recupera. Si solo un dispositivo pierde la conexión después de que Mundo conectó, no hay cambio automático: se recupera reconectando; si las actualizaciones de ubicación parecen detenidas, vuelve a abrir la app. Primero comprueba tu sesión y la conexión, y vuelve a mirar en un momento. Con el interruptor de compartir apagado, tu ubicación no llega a nadie mientras pedaleas en solitario (al participar en un encuentro o ride de evento, tu ubicación se muestra a los participantes con o sin el interruptor — "
 }
