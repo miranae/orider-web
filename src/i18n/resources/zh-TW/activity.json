@@ -1012,6 +1012,7 @@
       "speedCurve": "速度曲線"
     },
     "metric": {
+      "speedHrDecoupling": "速度與心率解耦",
       "tssDesc": "訓練壓力",
       "ifDesc": "FTP {{ftp}}W",
       "ifDescDefault": "FTP {{ftp}}W（預設）",
@@ -2839,6 +2840,7 @@
     }
   },
   "analysisChart": {
+    "elevationSuspect": "海拔資料品質不佳，因此不顯示累積爬升與地形分析。",
     "selectHint": "在圖表上拖曳即可查看區間。",
     "keyboardHelp": "使用方向鍵移動游標，Shift+方向鍵選擇區間。按 Esc 還原完整範圍。",
     "selectedStats": "所選區間內的觀測平均值與最大值，與已儲存的整個活動指標分開。",
@@ -3010,6 +3012,9 @@
     "recover": "確認先前的進度"
   },
   "reanalysis": {
+    "revision": "分析版本",
+    "revisionTime": "分析版本 · {{time}}",
+    "chooseRevision": "查看其他版本",
     "title": "已儲存與新的分析",
     "keepSaved": "已儲存的分析仍可使用。你可以選擇以新版本重新分析。",
     "versions": "已儲存版本 {{saved}} · 最新版本 {{latest}}",
@@ -3027,6 +3032,12 @@
     "more": "載入更多"
   },
   "analysisReading": {
+    "hrZonesLockedOwner": "設定最大心率後，即可計算心率區間。",
+    "hrZonesLockedOther": "這位騎士尚未設定最大心率，因此無法顯示心率區間。",
+    "zoneReference": "供參考",
+    "powerPending": "正在計算峰值功率。",
+    "zonePending": "正在計算區間。",
+    "zonePrevious": "上次分析 · 截至 {{time}}",
     "intensityMapLoading": "正在載入路線…",
     "intensityMapUnavailable": "此區段無法顯示在地圖上。",
     "estimatedPowerNoRecords": "估算功率不計入個人紀錄。",
