@@ -305,13 +305,22 @@ export default function EventMap({
   const [mapInstance, setMapInstance] = useState<MapRef | null>(null);
   useEffect(() => {
     if (participantDisplay !== "nickname" || !mapInstance) return;
-    const updateLabels = () => positionEventMapNicknames(mapInstance.getContainer());
+    let frame: number | null = null;
+    const updateLabels = () => {
+      if (frame !== null) return;
+      // Measure after Mapbox has updated the marker transforms for this move.
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        positionEventMapNicknames(mapInstance.getContainer());
+      });
+    };
     updateLabels();
     mapInstance.on("move", updateLabels);
     mapInstance.on("resize", updateLabels);
     return () => {
       mapInstance.off("move", updateLabels);
       mapInstance.off("resize", updateLabels);
+      if (frame !== null) cancelAnimationFrame(frame);
     };
   }, [mapInstance, participantDisplay, locations]);
   const failFatal = useCallback((kind: FatalMapKind, status: number | null) => {

@@ -83,9 +83,11 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
     const readySubscriptions = new Set<string>();
     let scheduled: ReturnType<typeof setTimeout> | undefined;
     let snapshotStatus: MeetingSpectatorSnapshot["status"] | undefined;
+    let venue: MeetingSpectatorSnapshot["venue"];
     let liveRefresh = false;
     let liveReadGeneration: number | undefined;
     const viewer = services.auth.currentUser;
+    const eventPath = `events/${eventId}`;
     const current = () => !disposed && services.auth.currentUser === viewer && viewer?.uid === uid;
     const clear = (error: unknown = null, loading = false) => setState({scope, data: null, receivedAt: 0, loading, error});
     const stop = () => { stopLocationSignal?.(); stopLocationSignal = undefined; stops.forEach(unsubscribe => unsubscribe()); stops = []; readySubscriptions.clear(); clearTimeout(scheduled); scheduled = undefined; clearTimeout(recovery); recovery = undefined; };
@@ -123,7 +125,7 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
         const result = await httpsCallable<{eventId: string; selectedUid: string | null}, MeetingSpectatorSnapshot>(services.functions, "getClubMeetingSpectator", {timeout: 15000})({eventId, selectedUid: requestedUid});
         if (!current() || ticket !== generation || document.hidden || blocked) return;
         if (selectedRef.current !== requestedUid) { queued = true; return; }
-        const data = result.data;
+        const data = {...result.data, venue: venue ?? result.data.venue};
         if (data.eventId !== eventId || data.groupId !== groupId || data.selectedUid !== requestedUid || !Number.isFinite(data.serverNowMs) || !Array.isArray(data.locations)) throw new Error("invalid_spectator_response");
         snapshotStatus = data.status;
         if (readForLive) debugLog("ClubMeetingSpectator.liveRefresh", {eventId, stage: "read-completed", status: data.status});
@@ -200,18 +202,22 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
         if (!current() || document.hidden || blocked || ticket !== generation) return;
         // 신호 문서에는 위치가 없다. 권한·모임 상태가 바뀌어도 기존 조회로 다시 확인한다.
         const paths = [
-          {path: `events/${eventId}`, sensitive: true},
+          {path: eventPath, sensitive: true},
           {path: `groups/${groupId}`, sensitive: true},
           {path: `groups/${groupId}/members/${uid}`, sensitive: true},
         ];
         for (const {path, sensitive} of paths) {
           if (blocked || ticket !== generation) break;
           const unsubscribe = onSnapshot(doc(services.firestore, path), snapshot => {
+            if (!current()) return;
+            const isEvent = path === eventPath;
+            const info = isEvent ? snapshot?.data()?.info : undefined;
+            if (isEvent) {
+              venue = info?.venue === "indoor" || info?.venue === "outdoor" ? info.venue : undefined;
+            }
             readySubscriptions.add(path);
             signal(sensitive);
-            if (path === `events/${eventId}` && snapshot?.data()?.info?.status === "LIVE") {
-              refreshLive("firestore");
-            }
+            if (info?.status === "LIVE") refreshLive("firestore");
           }, fail);
           if (blocked || ticket !== generation) unsubscribe(); else stops.push(unsubscribe);
         }
