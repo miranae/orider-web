@@ -313,6 +313,7 @@
   "src/features/activity/detail/ActivityRouteInventoryPanel.tsx",
   "src/features/activity/detail/ActivityRunDistanceEvidencePanel.tsx",
   "src/features/activity/detail/ActivityStatsGrid.tsx",
+  "src/features/activity/detail/ActivityStoredChartStats.tsx",
   "src/features/activity/detail/AnnualRunHistoryPanel.tsx",
   "src/features/activity/detail/CyclingDistanceCoveredRankingsPanel.tsx",
   "src/features/activity/detail/CyclingDistanceHistoryPanel.tsx",

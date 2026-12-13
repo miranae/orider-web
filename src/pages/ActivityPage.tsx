@@ -1473,7 +1473,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
           range={rangeSelection.selection ? rangeSelection.chartRange : [0, sampledData.length - 1]}
           onRangeChange={rangeSelection.enabled && rangeSelection.sampledAxis && rangeSelection.selection && !visualRange ? rangeSelection.selectChart : undefined}
           onHoverIndex={handleElevHover} chartHighlightRange={chartHighlightRange}
-          metrics={serverMetrics.metrics} powerSource={streamSensorSummary?.powerSource}
+          metrics={serverMetrics.metrics} powerSource={streamSensorSummary?.powerSource} recording={cyclingAnalysis && !selectedAnalysis ? { activity, state: serverMetrics, owner: isActivityOwner && !publicAccess } : undefined}
         /></div>
       )}
 

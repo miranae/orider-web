@@ -69,6 +69,8 @@ type ActivitySectionReadiness = { sections?: Partial<Record<ActivityMetricsSecti
 export interface ActivityMetrics {
   powerDurationCurve?: PowerDurationCurve;
   analysisSummary?: ActivityAnalysisSummary;
+  /** Linked sensor recording used by the owner-only saved analysis. */
+  sensorOriginActivityId?: string;
   // ── 기본 (Coggan)
   np: number | null;
   if: number | null;
