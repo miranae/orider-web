@@ -5,7 +5,7 @@ import {
   mockCallableInvocations,
   setCallableImplementation,
 } from "../../__tests__/mocks/firebase";
-import PublicActivityRouteThumbnail, { CanonicalActivityRouteThumbnail as ActivityRouteThumbnail, isUniformPixelData } from "./ActivityRouteThumbnail";
+import PublicActivityRouteThumbnail, { CanonicalActivityRouteThumbnail as ActivityRouteThumbnail, isBlankMapThumbnailCanvas, isUniformPixelData } from "./ActivityRouteThumbnail";
 import type { PublicActivityMap } from "../../services/publicActivityMaps";
 import { resetRuntimeConfigForTests } from "../../services/runtimeConfig";
 import type { Map as MapboxMap } from "mapbox-gl";
@@ -534,6 +534,33 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
       await waitFor(() => expect(thumbnailInvocations()).toHaveLength(2));
     } finally {
       visibility.mockRestore();
+    }
+  });
+
+  it("captures when the document became visible between first render and listener registration", async () => {
+    installSuccessfulCoordinator();
+    // 첫 읽기(초기 상태)만 숨김, 이후는 보임 — 이벤트 없이 바뀐 경우.
+    let reads = 0;
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockImplementation(() => (reads++ === 0 ? "hidden" : "visible"));
+    try {
+      renderWithProviders(<ActivityRouteThumbnail {...baseProps} />,
+        { authenticated: true, user: { uid: baseProps.userId } });
+      await waitFor(() => expect(thumbnailInvocations()).toHaveLength(2));
+    } finally {
+      visibility.mockRestore();
+    }
+  });
+
+  it("treats an unreadable canvas as not blank instead of throwing", () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 4; canvas.height = 4;
+    const getContext = vi.spyOn(canvas, "getContext").mockImplementation((() => ({
+      getImageData: () => { throw new Error("SecurityError"); },
+    })) as unknown as typeof canvas.getContext);
+    try {
+      expect(isBlankMapThumbnailCanvas(canvas)).toBe(false);
+    } finally {
+      getContext.mockRestore();
     }
   });
 

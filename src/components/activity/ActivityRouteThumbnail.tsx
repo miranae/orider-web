@@ -1126,7 +1126,9 @@ export function isBlankMapThumbnailCanvas(output: HTMLCanvasElement): boolean {
   let data: ArrayLike<number> | undefined;
   try {
     data = output.getContext("2d", { willReadFrequently: true })?.getImageData(0, 0, width, height).data;
-  } catch {
+  } catch (error) {
+    // 읽기 실패는 검사 생략으로 남겨 운영 로그에서 정상 판정과 구분한다.
+    logClientError("ActivityRouteThumbnail.blankCheckRead", error, { width, height });
     return false;
   }
   // 크기가 맞지 않으면(읽기 실패·모의 문맥) 판단하지 않는다.
@@ -1342,6 +1344,8 @@ function usePageVisible(): boolean {
   useEffect(() => {
     const update = () => setPageVisible(document.visibilityState === "visible");
     document.addEventListener("visibilitychange", update);
+    // 첫 렌더와 리스너 등록 사이에 바뀐 상태를 놓치지 않는다.
+    update();
     return () => document.removeEventListener("visibilitychange", update);
   }, []);
   return pageVisible;
