@@ -109,6 +109,7 @@ export default function ActivityDetailedCharts({ model, highlightedPeak = null, 
         }}
         chartOverlays={overlays} hoverPoint={hoverIndex == null ? null : sampled[hoverIndex] ?? null}
         canonicalSummary={canonicalMetrics != null}
+        recording={{ activity, state: model.serverMetrics }} powerPreview={model.activePowerOverride != null}
         summaryStats={withCanonicalChartSummary(buildSummaryStats(model.effectiveStreams, model.streamSensorSummary), canonicalMetrics)}
         sport={model.sport} recordedRunCadenceUnit={cadenceUnit} hasElevation={hasElevation}
         chartHighlightRange={rangeSelection.selection ? rangeSelection.chartRange : peakChartRange}
