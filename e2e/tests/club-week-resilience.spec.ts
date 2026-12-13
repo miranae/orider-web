@@ -14,6 +14,13 @@ for(const phase of ['loading','error'])test(`week ${phase} preserves club naviga
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
+test('a week with no activity hides ranking pagination even when another page is available', async ({ page }, info) => {
+  await page.goto('/e2e/fixtures/club-week-resilience.html?phase=empty');
+  await expect(page.getByText('이번 주 함께한 활동이 없어요', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '순위 더 보기', exact: true })).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('empty-week.png'), fullPage: true, animations: 'disabled' });
+});
+
 test('week rankings load only requested pages and reset on metric change',async({page},info)=>{
   await page.goto('/e2e/fixtures/club-week-resilience.html?phase=paged');
   await expect(page.getByRole('progressbar')).toHaveCount(20);
