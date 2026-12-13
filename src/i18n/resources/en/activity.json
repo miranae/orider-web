@@ -2830,6 +2830,7 @@
       "efficiency": "Heart rate and pedaling efficiency",
       "energy": "Recovery and energy",
       "terrain": "Speed and terrain",
+      "caloriePowerBasis": "Power-based",
       "activityCalories": "Total activity energy",
       "modelCalories": "Power-based fuel model"
     },

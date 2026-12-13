@@ -2829,6 +2829,7 @@
       "efficiency": "心拍数とペダリング効率",
       "energy": "回復とエネルギー",
       "terrain": "速度と地形",
+      "caloriePowerBasis": "パワーに基づく推定",
       "activityCalories": "アクティビティの総消費エネルギー",
       "modelCalories": "パワーにもとづくエネルギーモデル"
     },

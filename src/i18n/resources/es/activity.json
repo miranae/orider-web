@@ -2829,6 +2829,7 @@
       "efficiency": "Eficiencia cardíaca y de pedaleo",
       "energy": "Recuperación y energía",
       "terrain": "Velocidad y terreno",
+      "caloriePowerBasis": "Estimación basada en la potencia",
       "activityCalories": "Energía total de la actividad",
       "modelCalories": "Modelo de combustible basado en la potencia"
     },

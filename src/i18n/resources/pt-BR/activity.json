@@ -2829,6 +2829,7 @@
       "efficiency": "Frequência cardíaca e eficiência da pedalada",
       "energy": "Recuperação e energia",
       "terrain": "Velocidade e terreno",
+      "caloriePowerBasis": "Estimativa com base na potência",
       "activityCalories": "Energia total da atividade",
       "modelCalories": "Modelo de energia baseado em potência"
     },
