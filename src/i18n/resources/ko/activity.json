@@ -3032,6 +3032,8 @@
     "more": "더 보기"
   },
   "analysisReading": {
+    "intensityMapLoading": "경로를 불러오는 중…",
+    "intensityMapUnavailable": "이 노력 구간을 지도에 표시할 수 없어요.",
     "hrZonesLockedOwner": "최대 심박수를 설정하면 심박 구역을 계산할 수 있어요.",
     "hrZonesLockedOther": "이 라이더의 최대 심박수 기준이 없어 심박 구역을 표시할 수 없어요.",
     "zoneReference": "참고",

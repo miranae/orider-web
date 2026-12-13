@@ -1,3 +1,4 @@
+import ActivityIntensityTiles, { type IntensityTile } from "./ActivityIntensityTiles";
 import { readSavedActivityAnalysisSummary } from "../../../services/savedActivityMetrics";
 import { capDecimals } from "../../../utils/numberDisplay";
 import { Fragment, isValidElement, type ComponentProps, type ReactNode } from "react";
@@ -35,6 +36,7 @@ interface Props {
   peakInspector: ReactNode;
   sensorFallback: ReactNode;
   powerControls?: ReactNode;
+  intensityRoute?: Parameters<typeof ActivityIntensityTiles>[0]["activity"];
   summaryOutside?: boolean;
   showAveragePower?: boolean;
 }
@@ -158,12 +160,12 @@ export default function ActivityAnalysisBody(props: Props) {
     const workAboveFtp = zoneEffort?.aboveFtpKj ?? storedIntensity?.matches?.aboveFtpKj;
     const longestMatch = storedIntensity?.matches?.longestSec;
     const longestMatchWatts = storedIntensity?.matches?.longestW;
-    const highIntensity: [name: string, value: string, description?: string][] = [];
-    if (matchCount != null) highIntensity.push([t("analysisReading.aboveFtpEfforts"), [t("analysisReading.effortCount", { count: matchCount }), matchSeconds != null ? span(matchSeconds) : null].filter(Boolean).join(" · ")]);
-    if (longestZ4 != null) highIntensity.push([copy("longest"), span(longestZ4)]);
-    if (anaerobicSeconds != null) highIntensity.push([t("analysisReading.above120Ftp"), span(anaerobicSeconds)]);
+    const highIntensity: IntensityTile[] = [];
+    if (matchCount != null) highIntensity.push([t("analysisReading.aboveFtpEfforts"), [t("analysisReading.effortCount", { count: matchCount }), matchSeconds != null ? span(matchSeconds) : null].filter(Boolean).join(" · "), undefined, "matches"]);
+    if (longestZ4 != null) highIntensity.push([copy("longest"), span(longestZ4), undefined, "longestZ4Plus"]);
+    if (anaerobicSeconds != null) highIntensity.push([t("analysisReading.above120Ftp"), span(anaerobicSeconds), undefined, "anaerobic"]);
     if (workAboveFtp != null) highIntensity.push([label("anaerobicWork"), num(workAboveFtp, " kJ")]);
-    if (longestMatch != null && longestMatch > 0) highIntensity.push([t("analysis.metric.longestMatch"), span(longestMatch), longestMatchWatts ? num(longestMatchWatts, " W") : undefined]);
+    if (longestMatch != null && longestMatch > 0) highIntensity.push([t("analysis.metric.longestMatch"), span(longestMatch), longestMatchWatts ? num(longestMatchWatts, " W") : undefined, "longestMatch"]);
     const reservePercentages = [effort?.wPrimeDepletionPct, effort?.wPrimeRemainingPct];
     const hasSavedReserve = reservePercentages.every(value => value != null && Number.isFinite(value));
     const hasReserveModel = !estimated && (readable(raw.anaerobic) || hasSavedReserve);
@@ -333,9 +335,9 @@ export default function ActivityAnalysisBody(props: Props) {
         {raw.zones}
         {!estimated && !powerInputPending && personal(["highIntensityExposure"])}
         {!estimated && !powerInputPending && (!zones.some(zone => zone.kind === "power") || !criticalDistribution(context?.criticalBands, context?.powerZones?.map(row => row.seconds))) && readable(raw.bands) && <Disclosure title={t("analysisReading.thresholdDetails")}>{raw.bands}</Disclosure>}
-        {highIntensity.length > 0 && <div className="activity-analysis-intensity-stats">
-          {highIntensity.map(([name, value, description]) => <Stat key={name} card compact label={name} value={value} description={description} />)}
-        </div>}
+        {highIntensity.length > 0 && <ActivityIntensityTiles key={JSON.stringify([props.intensityRoute?.id, metrics?.metricsRevision, metrics?.computedAt, isOwner])}
+          tiles={highIntensity} isOwner={isOwner} activity={props.intensityRoute}
+          metrics={!preview && !powerSuppressed && !powerInputPending ? metrics : null} />}
       </Topic>
       <Topic id="anaerobic" testId="K22-10" title={t("analysisReading.anaerobicReserve")}
         reference={showReserve && reserveStatus.reference ? <Chip>{t("analysisReading.zoneReference")}</Chip> : undefined}

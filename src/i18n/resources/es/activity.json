@@ -1012,6 +1012,7 @@
       "speedCurve": "Curva de velocidad"
     },
     "metric": {
+      "speedHrDecoupling": "Desacoplamiento entre velocidad y frecuencia cardíaca",
       "tssDesc": "Estrés de entrenamiento",
       "ifDesc": "FTP {{ftp}}W",
       "ifDescDefault": "FTP {{ftp}}W (predeterminado)",
@@ -3011,6 +3012,9 @@
     "recover": "Comprobar el progreso anterior"
   },
   "reanalysis": {
+    "revision": "Versión del análisis",
+    "revisionTime": "Versión del análisis · {{time}}",
+    "chooseRevision": "Elegir otra versión",
     "title": "Análisis guardado y nuevo",
     "keepSaved": "Tu análisis guardado sigue disponible. Puedes volver a analizar con la nueva versión cuando quieras.",
     "versions": "Versión guardada {{saved}} · Última versión {{latest}}",
@@ -3028,6 +3032,14 @@
     "more": "Cargar más"
   },
   "analysisReading": {
+    "hrZonesLockedOwner": "Configura tu frecuencia cardíaca máxima para calcular las zonas de frecuencia cardíaca.",
+    "hrZonesLockedOther": "Se necesita la frecuencia cardíaca máxima de este ciclista para mostrar sus zonas de frecuencia cardíaca.",
+    "zoneReference": "Como referencia",
+    "powerPending": "Calculando la potencia máxima.",
+    "zonePending": "Calculando las zonas.",
+    "zonePrevious": "Análisis anterior · a fecha de {{time}}",
+    "intensityMapLoading": "Cargando ruta…",
+    "intensityMapUnavailable": "No hay ruta disponible para este esfuerzo.",
     "estimatedPowerNoRecords": "La potencia estimada no cuenta para los récords personales.",
     "sectionPending": "Calculando el análisis.",
     "anaerobicReserve": "Reserva anaeróbica",

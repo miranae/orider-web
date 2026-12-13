@@ -1012,6 +1012,7 @@
       "speedCurve": "Curva de velocidade"
     },
     "metric": {
+      "speedHrDecoupling": "Desacoplamento entre velocidade e frequência cardíaca",
       "tssDesc": "Estresse de treino",
       "ifDesc": "FTP {{ftp}}W",
       "ifDescDefault": "FTP {{ftp}}W (padrão)",
@@ -2839,6 +2840,7 @@
     }
   },
   "analysisChart": {
+    "elevationSuspect": "Os dados de altitude são de baixa qualidade, por isso o ganho de elevação e a análise do terreno não são exibidos.",
     "selectHint": "Arraste no gráfico para analisar um intervalo.",
     "keyboardHelp": "Use as setas para mover o cursor e Shift+setas para selecionar um intervalo. Esc restaura o intervalo completo.",
     "selectedStats": "Média e máximo observados no intervalo selecionado, separados das métricas salvas da atividade inteira.",
@@ -3010,6 +3012,9 @@
     "recover": "Verificar andamento anterior"
   },
   "reanalysis": {
+    "revision": "Versão da análise",
+    "revisionTime": "Versão da análise · {{time}}",
+    "chooseRevision": "Escolher outra versão",
     "title": "Análise salva e nova análise",
     "keepSaved": "Sua análise salva continua disponível. Você pode optar por analisar novamente com a nova versão.",
     "versions": "Versão salva {{saved}} · Versão mais recente {{latest}}",
@@ -3027,6 +3032,14 @@
     "more": "Carregar mais"
   },
   "analysisReading": {
+    "hrZonesLockedOwner": "Defina sua frequência cardíaca máxima para calcular as zonas de frequência cardíaca.",
+    "hrZonesLockedOther": "As zonas de frequência cardíaca dependem da frequência cardíaca máxima deste ciclista.",
+    "zoneReference": "Para referência",
+    "powerPending": "Calculando a potência de pico.",
+    "zonePending": "Calculando as zonas.",
+    "zonePrevious": "Análise anterior · em {{time}}",
+    "intensityMapLoading": "Carregando percurso…",
+    "intensityMapUnavailable": "Não há percurso disponível para este esforço.",
     "estimatedPowerNoRecords": "A potência estimada não conta para recordes pessoais.",
     "sectionPending": "Calculando a análise.",
     "anaerobicReserve": "Reserva anaeróbica",

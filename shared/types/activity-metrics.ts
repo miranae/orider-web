@@ -1,3 +1,4 @@
+import type { ActivityIntensityLocations } from "./activity-intensity-locations";
 import type { PowerDurationCurve } from "./power-duration-curve";
 import type { RunningPaceZoneAnalysis } from "./training-analysis-periods";
 import type { RunDistanceKey } from "./personal-records";
@@ -67,6 +68,7 @@ type ActivitySectionReadiness = { sections?: Partial<Record<ActivityMetricsSecti
 }>> };
 
 export interface ActivityMetrics {
+  intensityLocationsV1?: ActivityIntensityLocations;
   powerDurationCurve?: PowerDurationCurve;
   analysisSummary?: ActivityAnalysisSummary;
   /** Linked sensor recording used by the owner-only saved analysis. */

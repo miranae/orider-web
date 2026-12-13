@@ -1012,6 +1012,7 @@
       "speedCurve": "速度カーブ"
     },
     "metric": {
+      "speedHrDecoupling": "速度と心拍のデカップリング",
       "tssDesc": "トレーニングストレス",
       "ifDesc": "FTP {{ftp}}W",
       "ifDescDefault": "FTP {{ftp}}W（デフォルト）",
@@ -3011,6 +3012,9 @@
     "recover": "以前の進行状況を確認"
   },
   "reanalysis": {
+    "revision": "分析バージョン",
+    "revisionTime": "分析バージョン · {{time}}",
+    "chooseRevision": "別のバージョンを表示",
     "title": "保存済みの分析と新しい分析",
     "keepSaved": "保存済みの分析は引き続き利用できます。新しいバージョンで再分析することもできます。",
     "versions": "保存済みバージョン {{saved}} · 最新バージョン {{latest}}",
@@ -3028,6 +3032,14 @@
     "more": "さらに読み込む"
   },
   "analysisReading": {
+    "hrZonesLockedOwner": "最大心拍数を設定すると、心拍ゾーンを計算できます。",
+    "hrZonesLockedOther": "このライダーの最大心拍数が未設定のため、心拍ゾーンを表示できません。",
+    "zoneReference": "参考",
+    "powerPending": "最大パワーを計算しています。",
+    "zonePending": "ゾーンを計算しています。",
+    "zonePrevious": "前回の分析 · {{time}} 時点",
+    "intensityMapLoading": "ルートを読み込み中…",
+    "intensityMapUnavailable": "この区間を地図に表示できません。",
     "estimatedPowerNoRecords": "推定パワーは自己記録に反映されません。",
     "sectionPending": "分析を計算しています。",
     "anaerobicReserve": "無酸素性予備力",
