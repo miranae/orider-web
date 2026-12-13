@@ -45,6 +45,7 @@ export default function GroupWeekPage() {
   const fmt = (value: number, key: Metric) => key === "distance" ? `${(value / 1000).toFixed(1)} km` : key === "elevation" ? `${Math.round(value)} m` : `${Math.floor(value / 3600000)}h ${Math.floor(value % 3600000 / 60000)}m`;
   const rows = ranking.entries;
   const max = rows[0]?.[metric] ?? 0;
+  const hasWeeklyActivity = (weeklyStats?.activeMembers ?? 0) > 0;
   const cycling = (group.sports ?? [group.discipline ?? "bike"]).includes("bike");
   // 휴대폰 요약은 거리·활동 멤버·횟수 세 칸. 시간·상승은 아래 지표 버튼(순위)으로 본다.
   const tiles: Array<[string, string | number]> = mobile
@@ -53,9 +54,9 @@ export default function GroupWeekPage() {
   const header = <header data-testid="C5-0"><h2 data-testid="C5-0-1" className="club-card-title">{t("subNav.week")} · {monday.toLocaleDateString(i18n.language, { timeZone: "Asia/Seoul" })} – {sunday.toLocaleDateString(i18n.language, { timeZone: "Asia/Seoul" })}</h2>
     <p data-testid="C5-0-3">{t("week.source")}</p></header>;
   const rankingSection = <section data-testid="C5-2"><div className="flex flex-wrap gap-2">{(["distance", "time", "elevation"] as const).map(key => <Button data-testid="C5-2-1" key={key} size="sm" touchHeight variant="neutral" aria-pressed={key === metric} onClick={() => setMetric(key)}>{t(`week.metricLabels.${key}`)}</Button>)}</div>
-    {!weeklyStats || weeklyStats.activeMembers === 0 ? <div data-testid="C5-2-3"><EmptyState title={t("week.empty")} /></div> : ranking.loading ? <LoadingSkeleton kind="list" count={5} /> : ranking.error ? <ErrorState title={t("week.loadFailed")} onRetry={ranking.retry} /> : rows.map(stats => <Card key={stats.userId} className="space-y-2"><Link data-testid="C5-2-2" to={`/athlete/${stats.userId}`}>{stats.nickname}{stats.userId === user?.uid ? ` ${t("dashboard.meIndicator")}` : ""}</Link><p className="font-mono text-[length:var(--ft-body-medium-size)]">{fmt(stats[metric], metric)}</p><progress value={stats[metric]} max={max || 1} aria-label={`${stats.nickname} · ${t(`week.metricLabels.${metric}`)}`} className="club-week-progress" /></Card>)}
-    {ranking.moreError && <ErrorState title={t("week.loadFailed")} onRetry={() => { void ranking.loadMore(); }} />}
-    {ranking.hasMore && <Button variant="secondary" disabled={ranking.loadingMore} onClick={() => { void ranking.loadMore(); }}>{t("week.loadMore")}</Button>}
+    {!hasWeeklyActivity ? <div data-testid="C5-2-3"><EmptyState title={t("week.empty")} /></div> : ranking.loading ? <LoadingSkeleton kind="list" count={5} /> : ranking.error ? <ErrorState title={t("week.loadFailed")} onRetry={ranking.retry} /> : rows.map(stats => <Card key={stats.userId} className="space-y-2"><Link data-testid="C5-2-2" to={`/athlete/${stats.userId}`}>{stats.nickname}{stats.userId === user?.uid ? ` ${t("dashboard.meIndicator")}` : ""}</Link><p className="font-mono text-[length:var(--ft-body-medium-size)]">{fmt(stats[metric], metric)}</p><progress value={stats[metric]} max={max || 1} aria-label={`${stats.nickname} · ${t(`week.metricLabels.${metric}`)}`} className="club-week-progress" /></Card>)}
+    {hasWeeklyActivity && ranking.moreError && <ErrorState title={t("week.loadFailed")} onRetry={() => { void ranking.loadMore(); }} />}
+    {hasWeeklyActivity && ranking.hasMore && <Button variant="secondary" disabled={ranking.loadingMore} onClick={() => { void ranking.loadMore(); }}>{t("week.loadMore")}</Button>}
     </section>;
 
   if (mobile) {
