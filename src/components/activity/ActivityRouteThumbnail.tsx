@@ -367,6 +367,8 @@ export function CanonicalActivityRouteThumbnail({
   const containerRef = useRef<HTMLDivElement>(null);
   const captureRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
+  // 앱이 백그라운드로 가면(숨은 웹뷰) WebGL 그리기가 멈춰 검정 캔버스가 찍힌다 — 보일 때만 캡처한다(#2306).
+  const pageVisible = usePageVisible();
   const imageRef = useRef<HTMLImageElement | null>(null);
   const variant: MapThumbnailVariant = shape === "square" ? "square" : "wide";
   const dimensions = MAP_THUMBNAIL_DIMENSIONS[variant];
@@ -601,7 +603,7 @@ export function CanonicalActivityRouteThumbnail({
   }, [canonicalImageUrl, needsCapture]);
 
   useEffect(() => {
-    if (!(captureOnly ? onScreen : visible) || !needsCapture || captured.current) return;
+    if (!(captureOnly ? onScreen : visible) || !pageVisible || !needsCapture || captured.current) return;
     const requestedSlot: CaptureSlot = {
       token: Symbol(captureIdentity),
       identity: captureIdentity,
@@ -614,7 +616,7 @@ export function CanonicalActivityRouteThumbnail({
       release();
       setCaptureSlot((current) => current === requestedSlot ? null : current);
     };
-  }, [captureOnly, onScreen, visible, needsCapture, canonicalFileName, canonicalVersion, captureIdentity, telemetry]);
+  }, [captureOnly, onScreen, visible, pageVisible, needsCapture, canonicalFileName, canonicalVersion, captureIdentity, telemetry]);
 
   useEffect(() => {
     if (!captureSlot) return;
@@ -634,11 +636,16 @@ export function CanonicalActivityRouteThumbnail({
   const handleMapLoad = useCallback(async (map?: MapboxMap) => {
     const ownedSlot = captureSlot;
     if (captured.current || !needsCapture || ownedSlot?.identity !== captureIdentity) return;
+    const mapCanvas = captureRef.current?.querySelector("canvas");
+    if (!isMapCanvasDrawable(mapCanvas)) {
+      // 숨은 문서·잃은 WebGL 문맥에서는 찍지 않는다. 슬롯을 내려 지도를 치우고, 다시 보이면 새 슬롯으로 처음부터 찍는다.
+      releaseCaptureSlot(ownedSlot.token);
+      if (mounted.current) setCaptureSlot((current) => current === ownedSlot ? null : current);
+      return;
+    }
     captured.current = true;
     telemetry?.end("mapMs");
     telemetry?.begin("captureMs");
-
-    const mapCanvas = captureRef.current?.querySelector("canvas");
 
     const viewer = services.auth.currentUser;
     const stillCurrent = () => mounted.current && activeCanonicalKey.current === captureIdentity
@@ -648,6 +655,8 @@ export function CanonicalActivityRouteThumbnail({
     try {
       if (!mapCanvas) throw new Error("map-thumbnail/canvas-not-found");
       const snapshot = copyCanonicalMapThumbnailCanvas(mapCanvas, dimensions);
+      // 빈(한 가지 색) 캔버스는 정본으로 올리지 않는다 — 검정 썸네일이 남으면 다시 만들어지지 않는다(#2306).
+      if (isBlankMapThumbnailCanvas(snapshot)) throw new Error("map-thumbnail/blank-capture");
       const projection = captureThumbnailProjection(map, mapCanvas,
         getCanonicalMapThumbnailCrop(mapCanvas.width, mapCanvas.height, dimensions));
       telemetry?.end("captureMs");
@@ -724,6 +733,7 @@ export function CanonicalActivityRouteThumbnail({
       }
       if (!stillCurrent()) return;
       const reason = message.includes("webp-unsupported") ? "webp_unsupported" : message.endsWith("-timeout") ? "capture_timeout"
+        : message.includes("map-thumbnail/blank-capture") ? "capture_blank"
         : (phase === "prepare" || phase === "finalize") && !shouldReportMapCaptureError(err) ? "upload_rejected" : "capture_failed";
       captureResult.current = { identity: captureIdentity, outcome: "failed", reason };
     } finally {
@@ -1071,6 +1081,48 @@ export function getCanonicalMapThumbnailCrop(
   };
 }
 
+/** 문서가 보이고 지도 캔버스의 WebGL 문맥이 살아 있어야 찍을 수 있다. */
+export function isMapCanvasDrawable(mapCanvas: HTMLCanvasElement | null | undefined): boolean {
+  if (typeof document !== "undefined" && document.visibilityState !== "visible") return false;
+  if (!mapCanvas) return true; // 캔버스 없음은 기존 canvas-not-found 실패로 처리한다.
+  const gl = mapCanvas.getContext("webgl2") ?? mapCanvas.getContext("webgl");
+  return !gl?.isContextLost?.();
+}
+
+const BLANK_SAMPLE_SIZE = 32;
+/** 표본 화소가 이 비율 이상 같은 색(채널 차 이 값 이하)이면 빈 캔버스로 본다. 경로 선·지형이 있는 지도는 훨씬 다양하다. */
+const BLANK_UNIFORM_RATIO = 0.995;
+const BLANK_CHANNEL_TOLERANCE = 6;
+
+/** 축소 표본이 거의 한 색(검정·투명 포함)인지 본다. 표본을 읽을 수 없으면 빈 것으로 보지 않는다. */
+export function isBlankMapThumbnailCanvas(output: HTMLCanvasElement): boolean {
+  const sample = document.createElement("canvas");
+  sample.width = BLANK_SAMPLE_SIZE;
+  sample.height = BLANK_SAMPLE_SIZE;
+  const context = sample.getContext("2d", { willReadFrequently: true });
+  if (!context) return false;
+  context.drawImage(output, 0, 0, BLANK_SAMPLE_SIZE, BLANK_SAMPLE_SIZE);
+  let data: Uint8ClampedArray;
+  try {
+    data = context.getImageData(0, 0, BLANK_SAMPLE_SIZE, BLANK_SAMPLE_SIZE).data;
+  } catch {
+    return false;
+  }
+  const total = BLANK_SAMPLE_SIZE * BLANK_SAMPLE_SIZE;
+  // 표본 크기가 맞지 않으면(읽기 실패·모의 문맥) 판단하지 않는다.
+  if (!data || data.length !== total * 4) return false;
+  const channel = (index: number) => data[index] ?? 0;
+  const firstTransparent = channel(3) <= BLANK_CHANNEL_TOLERANCE;
+  const near = (index: number, offset: number) => Math.abs(channel(index + offset) - channel(offset)) <= BLANK_CHANNEL_TOLERANCE;
+  let same = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    // 투명 화소끼리는 색 채널과 상관없이 같은 것으로 본다.
+    const transparent = firstTransparent && channel(i + 3) <= BLANK_CHANNEL_TOLERANCE;
+    if (transparent || (near(i, 0) && near(i, 1) && near(i, 2) && near(i, 3))) same++;
+  }
+  return same / total >= BLANK_UNIFORM_RATIO;
+}
+
 export function copyCanonicalMapThumbnailCanvas(
   mapCanvas: HTMLCanvasElement,
   dimensions: MapThumbnailDimensions = MAP_THUMBNAIL_DIMENSIONS.wide,
@@ -1271,4 +1323,15 @@ function getErrorCode(error: unknown): string | null {
   if (typeof error !== "object" || error === null || !("code" in error)) return null;
   const code = (error as { code?: unknown }).code;
   return typeof code === "string" ? code : null;
+}
+
+/** 문서 보임 상태 — 숨으면 지도 캡처를 미룬다(#2306). */
+function usePageVisible(): boolean {
+  const [pageVisible, setPageVisible] = useState(() => typeof document === "undefined" || document.visibilityState === "visible");
+  useEffect(() => {
+    const update = () => setPageVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+  return pageVisible;
 }
