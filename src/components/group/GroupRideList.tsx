@@ -23,7 +23,7 @@ export default function GroupRideList({ stats, showScope = true }: { stats: Grou
       <div data-testid="C2-0" className="flex flex-wrap items-center gap-3 mb-4">
         <span className="text-[length:var(--ft-body-medium-size)]" style={{ color: "var(--ink-2)" }}>{t("rides.activityCountFilter")}:</span>
         {[0, 2, 5].map((n) => (
-          <Button size="sm" variant={minActivities === n ? "primary" : "secondary"} data-testid="C2-0-1"
+          <Button size="sm" touchHeight variant="neutral" data-testid="C2-0-1"
             key={n}
             onClick={() => setMinActivities(n)}
             aria-pressed={minActivities === n}
@@ -46,7 +46,7 @@ export default function GroupRideList({ stats, showScope = true }: { stats: Grou
           ))}
           {loadMoreError && <p role="alert">{t(loadMoreError === "unavailable" ? "error.rideStatsUnavailable" : "error.rideStatsLoadFailed")}</p>}
           {hasMore && (
-            <Button size="sm" variant="secondary" data-testid="C2-1-2"
+            <Button variant="secondary" data-testid="C2-1-2"
               type="button"
               onClick={() => { void loadMore(); }}
               disabled={loadingMore}

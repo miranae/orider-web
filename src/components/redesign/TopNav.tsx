@@ -36,13 +36,13 @@ interface TopNavProps {
   onNotificationsOpen?: () => void;
   unreadCount?: number;
   friendRequestCount?: number;
-  onMarkAllRead?: () => void;
+  notificationControls?: ReactNode;
   onNotificationClick?: (notification: Notification) => void;
   onNotificationDelete?: (notification: Notification) => void;
   onMobileNotifClick?: () => void;
 }
 
-export default function TopNav({ active, notifications = [], unreadCount = 0, friendRequestCount = 0, onMarkAllRead, onNotificationClick, onNotificationDelete, onMobileNotifClick, notificationStatus, notificationFooter, onNotificationsOpen }: TopNavProps) {
+export default function TopNav({ active, notifications = [], unreadCount = 0, friendRequestCount = 0, notificationControls, onNotificationClick, onNotificationDelete, onMobileNotifClick, notificationStatus, notificationFooter, onNotificationsOpen }: TopNavProps) {
   const { t } = useTranslation('common');
   const { user, profile, signIn, logout } = useAuth();
   const { showToast } = useToast();
@@ -243,17 +243,15 @@ export default function TopNav({ active, notifications = [], unreadCount = 0, fr
           className={`flex items-center gap-2 rounded-[var(--r-sm)] ds-tap-target ${navFocusClass}`}
           style={{ textDecoration: 'none', flexShrink: 0 }}
         >
-          <img src={iconSvg} alt="Orider" style={{ width: 24, height: 24, borderRadius: "var(--r-sm)", flexShrink: 0 }} />
+          <img src={iconSvg} alt="Orider" style={{ width: 24, height: 24, flexShrink: 0 }} />
           <span
+            aria-hidden="true"
             style={{
-              fontWeight: 700,
-              fontSize: "var(--fs-sm)",
-              letterSpacing: '0.04em',
-              color: 'var(--ink-0)',
+              width: 58, height: 18, flexShrink: 0,
+              backgroundColor: "var(--ink-0)",
+              mask: "url('/brand/2026-12-13/wordmark-en-black.svg') center / contain no-repeat",
             }}
-          >
-            O<span style={{ color: 'var(--ink-3)' }}>·</span>RIDER
-          </span>
+          />
         </Link>
 
         {/* 데스크톱 네비게이션 링크 (1024px 이상) */}
@@ -377,19 +375,9 @@ export default function TopNav({ active, notifications = [], unreadCount = 0, fr
                       }}
                     >
                       <span style={{ fontSize: "var(--fs-sm)", fontWeight: 600, color: 'var(--ink-0)' }}>{t('topnav.notifications')}</span>
-                      {onMarkAllRead && notifications.length > 0 && (
-                        <button
-                          onClick={() => { onMarkAllRead(); }}
-                          style={{
-                            fontSize: "var(--fs-xs)", color: 'var(--ink-3)', background: 'none',
-                            border: 'none', cursor: 'pointer', padding: 0,
-                          }}
-                        >
-                          {t('button.markAllRead')}
-                        </button>
-                      )}
                     </div>
 
+                    {notificationControls}
                     {/* 알림 목록 */}
                     <div style={{ maxHeight: 360, overflowY: 'auto' }}>
                       {notificationStatus}

@@ -13,7 +13,7 @@ import {
   useManagedGroups,
 } from "../../hooks/useGroupChallenges";
 import { logClientError } from "../../services/errorLogger";
-import { Button, Card, Chip, DropdownSelect, Input, Text } from "../../theme/components";
+import { Button, Card, Chip, Disclosure, DropdownSelect, Input, Text } from "../../theme/components";
 import { ErrorState, LoadingSkeleton, Resolvable } from "../redesign";
 import { revealFocusTarget } from "../../services/focusTarget";
 
@@ -67,7 +67,7 @@ export default function GroupChallengesPanel({ userId, groups }: { userId: strin
     <section data-testid="E4-2" className="mb-4" aria-labelledby="group-challenges-title">
       <div className="flex items-end justify-between mb-3" style={{ gap: "var(--space-3)" }}>
         <div>
-          <h2 id="group-challenges-title" className="text-[length:var(--fs-lg)] font-bold" style={{ color: "var(--ink-0)" }}>{t("challenges.title")}</h2>
+          <Text as="h2" id="group-challenges-title" variant="title">{t("challenges.title")}</Text>
           <p className="text-[length:var(--ft-body-size)] mt-1" style={{ color: "var(--ink-3)" }}>{t("challenges.desc")}</p>
         </div>
       </div>
@@ -80,8 +80,7 @@ export default function GroupChallengesPanel({ userId, groups }: { userId: strin
               <DropdownSelect value={groupId} onChange={setGroupId} label={t("challenges.managedGroup")}
                 options={managedGroups.map(group => ({ value: group.id, label: group.name }))} />
             </div>
-            <details className="challenge-create-details">
-              <summary>{t("challenges.create")}</summary>
+            <Disclosure className="challenge-create-details" title={t("challenges.create")}>
               <div className="challenge-create-fields">
             <label ref={createNameRef} className="text-[length:var(--ft-body-size)] flex-1" style={{ color: "var(--ink-2)", minWidth: 180 }}>
               <span className="block mb-1">{t("challenges.name")}</span>
@@ -91,7 +90,7 @@ export default function GroupChallengesPanel({ userId, groups }: { userId: strin
               {submitting ? t("challenges.creating") : t("challenges.create")}
             </Button>
               </div>
-            </details>
+            </Disclosure>
           </div>
         </Card>
       )}

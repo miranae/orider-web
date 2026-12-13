@@ -38,7 +38,7 @@ export default function ClubMeetingLivePage() {
         ? <ErrorState title={en ? "This meeting could not be found." : "모임을 찾을 수 없어요."} description={en ? "It may have been deleted." : "삭제된 모임일 수 있어요."} resolve={{to: `/club/${groupId}`}} />
         : <ErrorState title={en ? "Could not load live positions." : "관전 정보를 불러오지 못했어요."}
           description={en ? "The connection may be unstable. Please try again shortly." : "연결이 불안정할 수 있어요. 잠시 후 다시 시도해주세요."} onRetry={live.reload} />)}
-    {live.error != null && live.data && <p role="status">{en ? "Connection interrupted. Showing the last received positions." : "연결이 불안정해요. 마지막으로 받은 위치를 표시하고 있어요."} <Button size="sm" variant="secondary" onClick={live.reload}>{en ? "Retry" : "다시 시도"}</Button></p>}
+    {live.error != null && live.data && <p role="status">{en ? "Connection interrupted. Showing the last received positions." : "연결이 불안정해요. 마지막으로 받은 위치를 표시하고 있어요."} <Button variant="secondary" onClick={live.reload}>{en ? "Retry" : "다시 시도"}</Button></p>}
     {live.data && meetingId && <MeetingDiscord key={`${user.uid}/${meetingId}/voice`} eventId={meetingId} groupId={groupId!} uid={user.uid} en={en} ended={!["OPEN", "LIVE"].includes(live.data.status)} />}
     {live.data && <MeetingSpectatorView key={`${user.uid}/${meetingId}`} snapshot={live.data} preferences={preferences.value} onPreferencesChange={preferences.update} now={live.data.serverNowMs + Math.max(0, now - live.receivedAt)} receivedAt={live.receivedAt} locationSource={live.locationSource} en={en} onParticipantSamplesRendered={live.onParticipantSamplesRendered} participantSamplesConnection={live.participantSamplesConnection} />}
   </main>;

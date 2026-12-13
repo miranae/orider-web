@@ -379,9 +379,9 @@ export default function GroupDashboardPage() {
               rows={2}
               placeholder={canManage ? t("dashboard.posts.announcementPlaceholder") : t("dashboard.posts.placeholder")}
               aria-label={t("dashboard.posts.placeholder")}
-              style={{ flex: 1, resize: "vertical", borderRadius: "var(--r-md)", border: "1px solid var(--line-soft)", background: "var(--bg-2)", color: "var(--ink-0)", padding: "10px 12px" }}
+              style={{ flex: 1, resize: "vertical", borderRadius: "var(--r-md)", border: "1px solid var(--line-soft)", background: "var(--bg-2)", color: "var(--ink-0)" }}
             />
-            <button data-testid="C1-3-2" type="button" className={buttonClass({ variant: "primary", size: "sm" })} disabled={posting || !postContent.trim()} onClick={() => { void submitPost(); }}>
+            <button data-testid="C1-3-2" type="button" className={buttonClass({ variant: "primary" })} disabled={posting || !postContent.trim()} onClick={() => { void submitPost(); }}>
               {posting ? t("dashboard.posts.posting") : t("dashboard.posts.submit")}
             </button>
           </div>
@@ -460,10 +460,10 @@ export default function GroupDashboardPage() {
                       disabled={savingPost}
                     />
                     <div className="flex gap-2">
-                      <button type="button" className={buttonClass({ variant: "primary", size: "sm" })} disabled={savingPost || !editingContent.trim()} onClick={() => { void savePost(); }}>
+                      <button type="button" className={buttonClass({ variant: "primary" })} disabled={savingPost || !editingContent.trim()} onClick={() => { void savePost(); }}>
                         {t("dashboard.posts.save")}
                       </button>
-                      <button type="button" className={buttonClass({ variant: "secondary", size: "sm" })} disabled={savingPost} onClick={() => { setEditingPostId(null); setEditingContent(""); }}>
+                      <button type="button" className={buttonClass({ variant: "secondary" })} disabled={savingPost} onClick={() => { setEditingPostId(null); setEditingContent(""); }}>
                         {t("dashboard.posts.cancel")}
                       </button>
                     </div>
@@ -482,7 +482,7 @@ export default function GroupDashboardPage() {
         <Card className="club-news-stats-error mb-4" role="alert" padding="card"><div>
           <Text as="p" variant="bodyMedium">{t(ridesError === "unavailable" ? "error.rideStatsUnavailable" : "error.rideStatsLoadFailed")}</Text>
           <Text as="p" variant="body" tone="secondary">{t("error.rideStatsRetry")}</Text>
-        </div><Button variant="secondary" size="sm" onClick={retryRides}>{t("invite.retry")}</Button></Card>
+        </div><Button variant="secondary" onClick={retryRides}>{t("invite.retry")}</Button></Card>
       ) : aggregate && (
         <Card data-testid="C1-1" padding="none" className="mb-4" style={{ borderRadius: "var(--r-lg)", padding: "var(--space-4)" }}>
           <div data-testid="C1-1-1" className="grid grid-cols-1 sm:grid-cols-3" style={{ gap: "var(--space-3)" }}>
@@ -549,7 +549,7 @@ export default function GroupDashboardPage() {
                   {e.status === "OPEN" && (
                     <Link
                       to={e.meeting ? `/club/${groupId}/meetings/${e.id}` : e.myRsvp === null || e.myRsvp ? `/event/${e.id}` : `/event/${e.id}/register`}
-                      className={buttonClass({ variant: e.myRsvp ? "secondary" : "primary", size: "sm" })}
+                      className={buttonClass({ variant: e.myRsvp ? "secondary" : "primary", size: "sm", touchHeight: true })}
                       style={{ whiteSpace: "nowrap" }}
                     >
                       {e.meeting ? t("dashboard.viewMeeting") : e.myRsvp === null ? t("events.viewDetails") : e.myRsvp ? t("dashboard.eventAction.manageRsvp") : t("dashboard.eventAction.rsvp")}

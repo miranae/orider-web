@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../__tests__/utils/renderWithProviders";
 import { createMockActivity, createMockSummary } from "../../../__tests__/fixtures/mockData";
 import type { ActivityAnalysisModel } from "../../../hooks/useActivityAnalysisModel";
+import type { RidePeakEffort } from "@shared/types/activity-metrics";
 import ActivityDetailedCharts from "./ActivityDetailedCharts";
 
 // 임베디드 상세 차트는 확대 없는 기존 차트다. 실제 구간 컨트롤·선택 모델로 시작 → 선택 → 지우기 → 재선택을 검증한다.
@@ -18,7 +19,7 @@ vi.mock("./ActivityRangeAnalysisPanel", async importOriginal => ({
   default: () => <div data-testid="range-analysis" />,
 }));
 
-const latest = () => chartProps.mock.lastCall![0] as { range: [number, number]; onRangeChange?: (range: [number, number]) => void };
+const latest = () => chartProps.mock.lastCall![0] as { range: [number, number]; chartHighlightRange?: [number, number]; onRangeChange?: (range: [number, number]) => void };
 
 function ownerModel(): ActivityAnalysisModel {
   const epoch = 1791375809874, count = 101;
@@ -59,5 +60,29 @@ describe("ActivityDetailedCharts range flow (embedded)", () => {
     expect(latest().onRangeChange).toBeUndefined();
     expect(latest().range).toEqual([0, 100]);
     expect(screen.getByRole("button", { name: "구간 분석" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("replaces the selected custom range when locating a stored peak effort", async () => {
+    const model = ownerModel();
+    model.serverMetrics.metrics = { peakEfforts: { indexAxis: "route" } } as NonNullable<ActivityAnalysisModel["serverMetrics"]["metrics"]>;
+    const peak = { durationSec: 60, startOffsetSec: 40, fromKm: 0.4, toKm: 1 } as RidePeakEffort;
+    const { rerender } = renderWithProviders(<ActivityDetailedCharts model={model} />, { authenticated: true });
+    fireEvent.click(await screen.findByRole("button", { name: "상세 차트 보기" }));
+    fireEvent.click(screen.getByRole("button", { name: "구간 분석" }));
+    act(() => latest().onRangeChange!([10, 30]));
+    expect(latest().chartHighlightRange).toEqual([10, 30]);
+
+    rerender(<ActivityDetailedCharts model={model} highlightedPeak={{ ...peak, toKm: 2 }} />);
+    expect(latest().range).toEqual([10, 30]);
+    expect(latest().onRangeChange).toBeDefined();
+
+    rerender(<ActivityDetailedCharts model={model} highlightedPeak={peak} />);
+    expect(latest().chartHighlightRange).toEqual([40, 100]);
+    expect(latest().range).toEqual([0, 100]);
+    expect(latest().onRangeChange).toBeUndefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "구간 분석" }));
+    act(() => latest().onRangeChange!([20, 60]));
+    expect(latest().chartHighlightRange).toEqual([20, 60]);
   });
 });

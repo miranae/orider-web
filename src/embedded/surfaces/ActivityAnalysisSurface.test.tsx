@@ -11,7 +11,13 @@ vi.mock("../../hooks/useActivityAnalysisModel", () => ({ useActivityAnalysisMode
 vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => ({ user: { uid: "owner" } }) }));
 vi.mock("../../contexts/LocaleContext", () => ({ useLocale: () => ({ locale: "ko", units: "metric" }) }));
 vi.mock("../../hooks/useActivityGrowthHistory", () => ({ useActivityGrowthHistory: state.growthHistory }));
-vi.mock("../../components/AnalysisTab", () => ({ default: (props: { testPower?: boolean }) => <div>stream analysis{props.testPower && <section data-testid="K22-2" data-analysis-section="power">power</section>}<section data-testid="K22-3" data-analysis-section="zones">zones</section></div> }));
+vi.mock("../../components/AnalysisTab", () => ({
+  default: ({ testPower, renderSections }: { testPower?: boolean; renderSections?: (sections: import("../../components/AnalysisTab").ActivityAnalysisSections) => React.ReactNode }) => {
+    const power = testPower ? <p>power</p> : null;
+    const zones = <p>zones</p>;
+    return renderSections ? renderSections({ powerCurve: power, zones }) : <div>stream analysis{power}{zones}</div>;
+  },
+}));
 vi.mock("../../features/activity/detail/ActivityPersonalBenchmark", () => ({ ActivityPersonalBenchmark: () => null }));
 vi.mock("../../features/activity/detail/ActivityDetailedCharts", () => ({ default: () => null }));
 vi.mock("../../features/activity/detail/ActivityPeakEffortInspector", () => ({ default: () => null, visiblePeakEfforts: () => [] }));
@@ -116,12 +122,12 @@ describe("embedded activity analysis missing vs connection failure", () => {
 
 
 describe("analysis section and first content contract", () => {
-  it("waits for real data, scrolls once, and does not resend first content on rerender", async () => {
-    const scroll = vi.fn(); HTMLElement.prototype.scrollIntoView = scroll;
+  it.each([["power", "K22-2"], ["zones", "K22-3"]])("scrolls once to %s after stored data arrives", async (section, target) => {
+    const scroll = vi.fn(function (this: Element) { expect(this).toHaveAttribute("data-testid", target); }); HTMLElement.prototype.scrollIntoView = scroll;
     state.model = { ...state.model, isActivityOwner: true, sport: "ride", streamsError: null,
       serverMetrics: { status: "loading", metrics: null } } as unknown as ActivityAnalysisModel;
     const onFirstContent = vi.fn(), onReady = vi.fn();
-    const props = { activityId: "a", retryKey: 0, section: "power", onReady, onFirstContent, onError: vi.fn() };
+    const props = { activityId: "a", retryKey: 0, section, onReady, onFirstContent, onError: vi.fn() };
     const { rerender } = render(<ActivityAnalysisSurface {...props} />);
     expect(onReady).toHaveBeenCalledTimes(1);
     expect(onFirstContent).not.toHaveBeenCalled();
@@ -271,4 +277,68 @@ describe("FU.17 activity analysis signals", () => {
       flow.stop();
     },
   );
+});
+
+it("uses the shared ride summary and estimated power table with AI immediately after the summary", () => {
+  state.model = {
+    ...state.model, isActivityOwner: true, sport: "ride", streamsError: null,
+    overview: { ...state.model.overview, loading: false, response: {
+      status: "available", activityId: "a", version: "activity-overview-v1", inputDigest: "fixture",
+      presentation: {
+        coachSentence: "K22 synthetic riding summary",
+        session: { discipline: "bike", loadSource: "estimated_power", load: 45, ftpVerificationRequired: true },
+        powerFingerprint: [{ duration: "1m", watts: 381 }, { duration: "5m", watts: 192 }],
+      },
+    } },
+  } as ActivityAnalysisModel;
+  render(<MemoryRouter><ActivityAnalysisSurface activityId="a" retryKey={0} onReady={vi.fn()} onError={vi.fn()} /></MemoryRouter>);
+  const summary = screen.getByTestId("K22-7");
+  expect(within(summary).getByRole("heading", { name: "K22 synthetic riding summary" })).toBeVisible();
+  expect(within(screen.getByTestId("K22-14")).getByRole("link")).toHaveAttribute("href", "/ko/settings/training?sport=bike&focus=ftp");
+  expect(summary.nextElementSibling).toBe(screen.getByTestId("K22-5"));
+  const power = within(screen.getByTestId("K22-2"));
+  expect(power.getByRole("cell", { name: "192" })).toBeVisible();
+  expect(power.queryByRole("cell", { name: "381" })).not.toBeInTheDocument();
+});
+
+it("keeps measured average power and corrected sensor readings when the overview is available", () => {
+  state.model = {
+    ...state.model, isActivityOwner: true, sport: "ride", streamsError: null,
+    analysisTabProps: { summary: { averagePower: 130 } },
+    serverMetrics: { status: "ready", metrics: { avgPower: 130, avgHr: 149, avgCadence: 95, analysisSummary: {
+      schemaVersion: 1, correctedAverages: { averagePower: 154, averageHeartRate: 137, averageCadence: 84 },
+    } } },
+    overview: { ...state.model.overview, loading: false, response: {
+      status: "available", activityId: "a", version: "activity-overview-v1", inputDigest: "fixture",
+      presentation: {
+        session: { discipline: "bike", loadSource: "tss", load: 45, normalizedPowerW: 181 },
+        availability: { power: "available", heartRate: "available" },
+      },
+    } },
+  } as unknown as ActivityAnalysisModel;
+  render(<MemoryRouter><ActivityAnalysisSurface activityId="a" retryKey={0} onReady={vi.fn()} onError={vi.fn()} /></MemoryRouter>);
+  expect(within(screen.getByTestId("K22-2")).getByText("154 W")).toBeVisible();
+  const summary = within(screen.getByTestId("K22-7"));
+  expect(summary.getByText("137")).toBeVisible();
+  expect(summary.getByText("84")).toBeVisible();
+  expect(summary.queryByText("149")).not.toBeInTheDocument();
+  expect(summary.queryByText("95")).not.toBeInTheDocument();
+});
+
+it("leaves missing stored average power empty even when the activity summary has a value", () => {
+  state.model = {
+    ...state.model, isActivityOwner: true, sport: "ride", streamsError: null,
+    analysisTabProps: { summary: { averagePower: 222 } },
+    serverMetrics: { status: "ready", metrics: { avgPower: null, np: 180 } },
+    overview: { ...state.model.overview, loading: false, response: {
+      status: "available", activityId: "a", version: "activity-overview-v1", inputDigest: "fixture",
+      presentation: {
+        session: { discipline: "bike", loadSource: "tss", load: 45, normalizedPowerW: 180 },
+        availability: { power: "available" },
+      },
+    } },
+  } as ActivityAnalysisModel;
+  render(<MemoryRouter><ActivityAnalysisSurface activityId="a" retryKey={0} onReady={vi.fn()} onError={vi.fn()} /></MemoryRouter>);
+  expect(screen.getByTestId("K22-7")).toBeVisible();
+  expect(screen.queryByText("222 W")).not.toBeInTheDocument();
 });

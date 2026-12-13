@@ -49,7 +49,7 @@ export default function RideCard({ ride }: RideCardProps) {
           </div>
         </div>
         {memberPreview.length > 0 && <div className="flex flex-col items-end" style={{ gap: "var(--space-1)" }}>
-          <span className="text-[length:var(--fs-xs)]" style={{ color: "var(--ink-3)" }}>{t("rides.card.membersPreview")}</span>
+          <span className="text-[length:var(--ft-label-size)]" style={{ color: "var(--ink-3)" }}>{t("rides.card.membersPreview")}</span>
           <div className="flex -space-x-2" role="group" aria-label={t("rides.card.membersPreview")}>
             {memberPreview.map(activity => (
               <Avatar key={activity.userId || activity.id} name={activity.nickname} imageUrl={activity.profileImage} size="sm" />

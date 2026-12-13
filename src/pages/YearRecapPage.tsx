@@ -232,7 +232,7 @@ export default function YearRecapPage() {
               </Button>
             </div>
             {shareOpen && (
-              <RecapShareDialog open onClose={() => setShareOpen(false)} recap={recap} labels={shareLabels} year={year} canExport={canExport} services={services} />
+              <RecapShareDialog open onClose={() => setShareOpen(false)} recap={recap} labels={shareLabels} year={year} uid={user.uid} canExport={canExport} services={services} />
             )}
           </Card>
         </Stack>

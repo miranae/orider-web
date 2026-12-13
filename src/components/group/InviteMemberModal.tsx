@@ -133,9 +133,9 @@ function InviteMemberModalContent({ open, onClose, groupId, inviteCode, inviteSt
     <Modal accessible open={open} onClose={onClose} title={t("invite.modalTitle")}>
       <div className="mb-6">
         <Text as="h3" variant="subtitle" className="mb-3">{t("members.inviteLink")}</Text>
-        {inviteStatus === "failed" ? <div className="club-invite-load-error" role="alert"><Text as="p" variant="body">{t("invite.linkLoadFailed")}</Text><Button variant="secondary" size="sm" onClick={onRetry}>{t("invite.retry")}</Button></div> : inviteCode ? <div className="flex items-center gap-2">
+        {inviteStatus === "failed" ? <div className="club-invite-load-error" role="alert"><Text as="p" variant="body">{t("invite.linkLoadFailed")}</Text><Button variant="secondary" onClick={onRetry}>{t("invite.retry")}</Button></div> : inviteCode ? <div className="flex items-center gap-2">
           <code className="min-w-0 flex-1 px-3 py-2 rounded-[var(--r-md)] text-[length:var(--ft-body-medium-size)]" style={{background:"var(--bg-1)",color:"var(--ink-0)",wordBreak:"break-all"}}>{buildGroupInviteUrl(inviteCode,i18n.language)}</code>
-          <Button variant="secondary" size="sm" onClick={handleCopy}>{copied ? t("invite.copied") : t("button.copy")}</Button>
+          <Button variant="secondary" onClick={handleCopy}>{copied ? t("invite.copied") : t("button.copy")}</Button>
         </div> : <Text as="p" variant="body" role="status">{t(`invite.${inviteStatus}`)}</Text>}
       </div>
 
@@ -158,7 +158,6 @@ function InviteMemberModalContent({ open, onClose, groupId, inviteCode, inviteSt
           <Button variant="primary"
             onClick={() => handleSearch()}
             disabled={searching || !searchQuery.trim()}
-            className="px-3 py-2 text-[length:var(--ft-body-medium-size)] font-medium rounded-[var(--r-md)] bg-[var(--lime)] text-[var(--bg-0)] hover:opacity-90 disabled:opacity-50 transition-colors"
           >
             {t("invite.searchButton")}
           </Button>
@@ -174,12 +173,11 @@ function InviteMemberModalContent({ open, onClose, groupId, inviteCode, inviteSt
                   <span className="text-[length:var(--ft-body-medium-size)]" style={{ color: "var(--ink-0)" }}>{r.profile.nickname}</span>
                 </div>
                 {invitedIds.has(r.id) ? (
-                  <span className="text-[length:var(--fs-xs)] text-green-500">{t("invite.invitedStatus")}</span>
+                  <span className="text-[length:var(--ft-label-size)] text-green-500">{t("invite.invitedStatus")}</span>
                 ) : (
-                  <Button variant="primary"
+                  <Button variant="secondary" size="sm" touchHeight
                     onClick={() => handleInvite(r.id)}
                     disabled={inviting !== null}
-                    className="px-3 py-1 text-[length:var(--fs-xs)] font-medium rounded-[var(--r-md)] bg-[var(--lime)] text-[var(--bg-0)] hover:opacity-90 disabled:opacity-50 transition-colors"
                   >
                     {inviting === r.id ? "..." : t("invite.inviteButton")}
                   </Button>
@@ -193,7 +191,7 @@ function InviteMemberModalContent({ open, onClose, groupId, inviteCode, inviteSt
       {hasMore && <Button variant="secondary" disabled={searching} onClick={() => handleSearch(true)}>{t("common:button.more")}</Button>}
 
       <div className="flex justify-end mt-6">
-        <Button variant="secondary" onClick={onClose} className="px-4 py-2 text-[length:var(--ft-body-medium-size)]" style={{ color: "var(--ink-2)" }}>
+        <Button variant="secondary" onClick={onClose}>
           {t("invite.close")}
         </Button>
       </div>

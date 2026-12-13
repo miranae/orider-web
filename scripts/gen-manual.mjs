@@ -261,7 +261,7 @@ function page({ file, title, group, contentInner, prev, next }) {
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261213" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${esc(title)} - 오라이더 웹 설명서</title>
 <link rel="stylesheet" href="style.css">
@@ -316,7 +316,7 @@ const landing = `<!DOCTYPE html>
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261213" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>오라이더 웹 설명서</title>
 <link rel="stylesheet" href="style.css">

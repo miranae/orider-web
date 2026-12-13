@@ -265,7 +265,7 @@ function MeetingSegmentPickerContent({ selected, onChange, onBusyChange }: Meeti
         )}
       </p>
       {!enabled ? (
-        <Stack direction="row" wrap><Button size="sm" variant="outline" onClick={() => setEnabled(true)}>
+        <Stack direction="row" wrap><Button variant="outline" onClick={() => setEnabled(true)}>
           {mt("기존 세그먼트 찾기")}
         </Button></Stack>
       ) : (
@@ -284,7 +284,7 @@ function MeetingSegmentPickerContent({ selected, onChange, onBusyChange }: Meeti
           {loadError && (
             <div role="alert" className="cp-notice">
               <p>{loadError}</p>
-              <Stack direction="row" wrap><Button size="sm" onClick={() => setRetry((n) => n + 1)}>
+              <Stack direction="row" wrap><Button onClick={() => setRetry((n) => n + 1)}>
                 {mt("다시 불러오기")}
               </Button></Stack>
             </div>
@@ -314,6 +314,7 @@ function MeetingSegmentPickerContent({ selected, onChange, onBusyChange }: Meeti
                 </div>
                 <Button
                   size="sm"
+                  touchHeight
                   disabled={
                     Boolean(selecting) ||
                     selected.some((item) => item.id === s.id)
@@ -364,6 +365,7 @@ function MeetingSegmentPickerContent({ selected, onChange, onBusyChange }: Meeti
             <div className="cp-actions">
               <Button
                 size="sm"
+                touchHeight
                 variant="ghost"
                 disabled={!index}
                 aria-label={`${s.name} ${mt("위로")}`}
@@ -373,6 +375,7 @@ function MeetingSegmentPickerContent({ selected, onChange, onBusyChange }: Meeti
               </Button>
               <Button
                 size="sm"
+                touchHeight
                 variant="ghost"
                 disabled={index === selected.length - 1}
                 aria-label={`${s.name} ${mt("아래로")}`}
@@ -382,6 +385,7 @@ function MeetingSegmentPickerContent({ selected, onChange, onBusyChange }: Meeti
               </Button>
               <Button
                 size="sm"
+                touchHeight
                 variant="ghost"
                 aria-label={`${s.name} ${mt("제거")}`}
                 onClick={() => onChange(selected.filter((x) => x.id !== s.id))}

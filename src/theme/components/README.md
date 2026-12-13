@@ -61,6 +61,14 @@ import { Button, Card, Stat, Stack, Chip, Text } from '@/theme';
 | `outline` | 외곽선으로 구분·강조할 행동 |
 | `danger` | 삭제처럼 파괴적인 행동 |
 
+### 버튼 크기·위치 기준
+
+- 화면·카드·양식·대화상자의 글자 버튼은 높이 44px — `size`를 주지 않는다(기본 `md`). 화면 머리의 주 동작(찾기·만들기·초대)도 같다.
+- 목록·표의 행 안 동작과, 거르기·기간 전환처럼 나란히 놓인 선택 버튼은 `size="sm" touchHeight`를 쓴다. 모양은 작아도 조작 높이는 44px이다. 32px 높이의 글자 버튼은 남기지 않는다.
+- 추가 버튼은 줄 오른쪽에 둔다. 삭제·내보내기는 테두리 없는 `ghost`를 쓰고, 되돌릴 수 없는 최종 확정에만 `danger`를 쓴다. 위험 색을 인라인으로 입히지 않는다.
+- 닫기·화살표 같은 아이콘 버튼은 이 기준의 대상이 아니다(`IconButton`).
+- `primary`는 화면의 주 동작에만 쓴다. 선택 상태는 `ToggleButton selected`나 `variant="neutral"` + `aria-pressed`로 나타낸다.
+
 `block align="start"`는 긴 목록 항목 버튼의 전체 폭, 줄바꿈과 시작 정렬을 함께 제공합니다. 페이지 CSS로 버튼의 정렬·줄바꿈을 덮어쓰지 않습니다.
 
 `wrap`은 내용 너비를 유지하는 동작 버튼이 좁은 영역에서 여러 줄로 늘어나게 합니다. `sm`·`md`·`lg`의 최소 높이와 공통 터치 영역을 유지하며, `<Button wrap>`과 링크의 `buttonClass({ wrap: true })`에서 함께 사용합니다. 전체 폭이 필요한 목록 항목은 `block`을 사용합니다.
@@ -108,6 +116,10 @@ import { buttonClass } from '@/theme';
 - 에러 토스트는 성공/정보보다 길게 유지되며 닫기 버튼을 제공한다. 사용자가 반드시 읽어야 하는 오류는 토스트만 쓰지 말고 화면 내 `ErrorState`도 함께 둔다.
 - 공용 확인 대화상자(`useDialog().confirm`)는 기본으로 제목·아이콘이 있는 `Alert` 배너 안에 본문을 보인다. 한 문장으로 충분한 확인(예: "프로필 사진을 삭제할까요?")은 `plain: true`로 제목·아이콘·배너 없이 본문과 버튼만 보인다. 본문이 대화상자 이름이 되며, 파괴적 동작은 `destructive`와 동사 `confirmLabel`("삭제")을 함께 넘겨 빨강은 그 버튼에만 둔다.
 - 클릭 가능한 `Card`와 `Chip`은 직접 role/tabIndex를 붙이지 않아도 `onClick` 또는 `selectable` prop으로 키보드 실행이 보강된다.
+
+## 날짜·시각 고르기
+
+`DateTimePicker`는 날짜·시각 칸과 고르는 창(휴대폰은 아래에서, 넓은 화면은 가운데)입니다. `date`를 주면(빈 문자열 포함) 한 주 날짜 띠·한 달 달력·시계판으로 날짜와 시각을, 주지 않으면 시계판으로 시각만 고르며 「정하기」(`labels.confirm`)를 눌러야 `onChange`가 불립니다. 고를 수 있는 첫 날(`today`), 처음 고를 날(`defaultDate`), 표기(`formatDay`·`formatTime`), 정할 수 없는 값의 이유(`validate`), 문구(`labels`)와 저장은 호출 기능이 정합니다. 칸·날짜 버튼·시계판 모양을 기능 CSS로 따로 만들지 않습니다. 카탈로그의 「날짜·시각 고르기」에서 확인할 수 있습니다.
 
 ## 목록 행
 
@@ -339,6 +351,8 @@ fixture 좌표를 준비하며 별도 가짜 SVG 차트를 그리지 않는다.
   카탈로그는 같은 테마의 미리보기 variant에서 전달하며 렌더러 자체는 provider를 요구하지 않는다.
 - `formatTick?`, `rangeLabel(start,end)`, `labels`로 지역화한다. labels 키는
   `controls`, `selectRange`, `selectRangeShort`, `panRange`, `panHint`, `panUnavailable`, `reset`, `rangeHint`, `empty`다.
+  도구와 현재 구간(`rangeLabel`)은 한 줄에 놓인다. `panUnavailable`은 이동 버튼이 비활성일 때 버튼 `title`로만 쓰고
+  화면 문장으로 보이지 않는다. `rangeHint`·`panHint`는 선택·이동 모드가 켜졌을 때만 보인다.
   `description?`은 표본 평균 설명 같은 공통 도움말 슬롯이다.
 - `selectedCoordinate`, `onHoverCoordinate`, `onViewportChange(range,fullRange)`는 실제 공통 x좌표를 쓴다.
   null viewport는 전체 범위이며 키보드 원본 표본 선택·고정 비교 표·지도 연결은 소비자가 계속 소유한다.
@@ -536,7 +550,7 @@ semantic accent 16% 음영과 2px 양끝선을 그리며 취소·선택 완료 �
 3. **비교**: 같은 지표의 기간별 비교는 `ToggleControls variant="axis"`로 기준을 바꿉니다. 비교별 차트를 세로로 쌓지 않습니다. 축·색·플롯 높이는 같게 유지하고, 선택한 시간의 현재값·기준값을 차트 아래에도 남깁니다.
 4. **근거**: 핵심 분포와 결과는 펼쳐 두고, 큰 표·파생 지표·계산 방법은 `Disclosure`에 둡니다. 누락값을 0으로 보이게 하거나 비교 기간·실측 여부를 숨기지 않습니다.
 
-`Disclosure`는 native `details`/`summary`의 키보드 동작을 사용합니다. `title`은 무엇을 확인할 수 있는지, 선택적인 `description`은 포함된 정보의 범위를 씁니다. 요약 안에는 버튼이나 링크를 중첩하지 않습니다. 기본은 닫힘이며 열림이 꼭 필요한 경우 `open`을 사용합니다. 자식은 마운트 상태를 유지하므로 비싼 조회의 지연 실행은 기능에서 별도로 관리해야 합니다.
+`Disclosure`는 native `details`/`summary`의 키보드 동작을 사용합니다. `title`은 무엇을 확인할 수 있는지, 선택적인 `description`은 포함된 정보의 범위를 씁니다. 요약 안에는 버튼이나 링크를 중첩하지 않습니다. 기본은 닫힘이며 열림이 꼭 필요한 경우 `open`을 사용합니다. `variant`는 본문 흐름 안의 근거용 `inline`(기본, 위 구분선)과, 화면 아래 별도 관리 도구 묶음용 `panel`(구분선 없이 채운 요약 면·제목 크기 레이블) 중에서 고릅니다. 기능 CSS에서 `.ds-disclosure__*`를 덮어쓰지 않습니다. 자식은 마운트 상태를 유지하므로 비싼 조회의 지연 실행은 기능에서 별도로 관리해야 합니다.
 
 검수는 점수 대신 다음 관측을 남깁니다: 실제 데이터 출처와 기준일, 390px/데스크톱에서 가로 넘침 없음, 비교 전환 시 하나의 차트, 시간 선택과 수치·출처의 동기화, 닫힌 상세의 재접근, 빈 값·권한 없는 데이터의 처리. 화면 사진은 민감한 활동 정보를 제외한 합성 예시만 저장소에 커밋합니다.
 
@@ -553,3 +567,5 @@ semantic accent 16% 음영과 2px 양끝선을 그리며 취소·선택 완료 �
 Interactive `Card` consumers can pass `aria-pressed` for single-choice lists. The shared selected state uses an accent border and soft surface; keep the selected value and callbacks in the feature. The Coach condition catalogue demonstrates this with activity contribution selection.
 
 `Input`의 `leadingIcon`은 장식용 왼쪽 아이콘과 입력 여백을 함께 제공합니다. `textAlign="end"`로 안내 문구와 입력 글자를 오른쪽에 정렬할 수 있으며, `endAction`과 함께 사용할 수 있습니다.
+
+차트에서 선택한 구간의 상세를 따로 표시한다면 `SegmentTimeline presentation="overview"`로 전체 타임라인만 표시합니다. 존 이름과 보조기기용 구간 설명은 유지합니다.

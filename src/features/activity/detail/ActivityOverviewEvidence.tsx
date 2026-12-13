@@ -95,7 +95,7 @@ export function ActivityOverviewEvidenceContent({ presentation: p, isOwner = tru
     {!supplemental && section("stimulus", [
       [label("sport"), label(`sports.${p.session.discipline}`)],
       [label("character"), p.session.character ? label(`characters.${p.session.character}`) + (p.aboveUsualVolume ? ` · ${label("aboveUsualVolume")}` : "") : "—"],
-      [`${t("detail.acceptedLoadLabel")} · ${p.session.loadKind === "tss" ? t("detail.acceptedLoadTssBasis") : p.session.loadSource === "time" ? t("detail.acceptedLoadTimeBasis") : p.session.loadSource === "trimp" ? t("detail.acceptedLoadHrBasis") : label("load")}`, number(p.session.load)],
+      [`${t("detail.acceptedLoadLabel")} · ${p.session.loadSource === "estimated_power" ? t("detail.acceptedLoadEstimatedPowerBasis") : p.session.loadKind === "tss" ? t("detail.acceptedLoadTssBasis") : p.session.loadSource === "time" ? t("detail.acceptedLoadTimeBasis") : p.session.loadSource === "trimp" ? t("detail.acceptedLoadHrBasis") : label("load")}`, number(p.session.load)],
       ...(powerVisible ? [["IF", p.session.intensityFactor != null ? p.session.intensityFactor.toFixed(2) : "—"], ["NP", number(p.session.normalizedPowerW, " W")]] as [string, string][] : []),
       [label("highZone"), `${number(highPercent, "%")} · ${highZone ? label(highZone.kind) : "—"}`],
       ...(powerVisible ? [

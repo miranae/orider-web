@@ -1,4 +1,4 @@
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, within, cleanup } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import ActivityPerformanceCharts from "./ActivityPerformanceCharts";
 import { getPerformanceOverlays } from "./activityPerformancePresentation";
@@ -8,6 +8,8 @@ import { rawPartChartStreams } from "../../../__tests__/fixtures/rawPartChartStr
 import type { AnalysisChartPresentation } from "../../../components/ElevationChartAnalysis";
 import type { OverlayDataset } from "../../../components/ElevationChart";
 import type { SampledPoint } from "./activityDetailUtils";
+import type { Activity } from "@shared/types";
+import { savedActivityMetricsState } from "../../../services/savedActivityMetrics";
 const captured = vi.hoisted(() => ({ props: {} as Record<string, unknown> }));
 vi.mock("../../../contexts/LocaleContext", () => ({ useLocale: () => ({ units: "metric" }) }));
 vi.mock("../../../components/ElevationChart", () => ({ default: (props: Record<string, unknown>) => {
@@ -115,15 +117,73 @@ it("presents exact elapsed selection statistics instead of enclosing downsample 
   expect(presentation.lanes.power?.average).toBe("200");
 });
 
-it("labels calculated elevation separately from Strava sensor summary headings", () => {
+it("uses the same analysis labels for whole-activity chart statistics", () => {
   const points = [point];
   const available = getPerformanceOverlays(points, "ride", "metric", null, "cadence");
   const selected = new Set(available.map(cfg => cfg.key));
-  render(<ActivityPerformanceCharts analysisStyle sourceLabel="Strava" elevData={[{ distance: 100, elevation: 0 }]}
+  render(<ActivityPerformanceCharts analysisStyle canonicalSummary elevData={[{ distance: 100, elevation: 0 }]}
     availableOverlays={available} activeOverlays={selected} focusedOverlayKey={null} toggleOverlay={vi.fn()}
     chartOverlays={buildChartOverlays(available, selected, points, key => key)} hoverPoint={point}
     summaryStats={{ minElev: 0, maxElev: 100, overlays: { speed: { avg: 25.6, max: 60.4 } } }} sport="ride" recordedRunCadenceUnit={null} metrics={null} />);
   const presentation = captured.props.analysisPresentation as AnalysisChartPresentation;
-  expect(presentation.maximumLabel).toMatch(/Strava/);
-  expect(presentation.elevation.maximumLabel).toMatch(/Orider/);
+  expect(presentation.maximumLabel).toBe("분석 최고");
+  expect(presentation.elevation.maximumLabel).toBeUndefined();
+});
+
+it.each([true, false])("separates observed and saved ride statistics (web chart: %s)", analysisStyle => {
+  const fixture = rawPartChartStreams();
+  const rawStreams = markRawPartStreams({
+    ...fixture, velocity_smooth: fixture.velocity_smooth!.map((value, index) => index === 0 ? 40 : value),
+    watts: fixture.time!.map((_, index) => index % 2 === 0 ? null : 200),
+    watts_calc: fixture.time!.map(() => 160),
+  }, "a".repeat(64));
+  const points = buildSampledData(rawStreams);
+  const available = getPerformanceOverlays(points, "ride", "metric", null, "cadence");
+  const selected = new Set(available.map(cfg => cfg.key));
+  const activity = { id: "root", source: "orider", activityPresentationV1: {
+    version: 1, activityRevision: null, contentSelectedRevision: null, sensorOriginActivityId: "current-recording",
+  } } as Activity;
+  const pending = { inputPending: true, inputCoverage: "pending", avgHr: 151, sensorOriginActivityId: "previous-recording" };
+  const saved = savedActivityMetricsState({ ...pending, savedInputCoverage: "complete", computedAt: Date.UTC(2026, 11, 12),
+    avgPower: 217, maxPower: 425, maxPower3s: 310, analysisSummary: { schemaVersion: 1, correctedAverages: { averagePower: 221 } } });
+  const chart = (state = saved, preview = false) => {
+    const streams = preview ? { ...rawStreams, watts: rawStreams.time!.map(() => 250) } : rawStreams;
+    const context = preview ? { powerOverride: { source: "virtualPowerOverride" as const, time: rawStreams.time! } } : undefined;
+    const chartPoints = preview ? buildSampledData(streams, context) : points;
+    return <ActivityPerformanceCharts analysisStyle={analysisStyle} rawStreams={streams} powerPreview={preview}
+      sensorSelectionContext={context} elevData={chartPoints.map(p => ({ distance: p.distance, elevation: p.altitude }))}
+      availableOverlays={available} activeOverlays={selected} focusedOverlayKey={null} toggleOverlay={vi.fn()}
+      chartOverlays={buildChartOverlays(available, selected, chartPoints, key => key)} hoverPoint={null}
+      recording={{ activity, state }} summaryStats={null}
+      sport="ride" recordedRunCadenceUnit={null} metrics={state.metrics} />;
+  };
+  const view = render(chart());
+  const table = screen.getByRole("table", { name: "저장된 O-Rider 분석값" });
+  expect(within(table).getByText("151 bpm")).toBeInTheDocument();
+  expect(within(table).queryByText("139 bpm")).not.toBeInTheDocument();
+  expect(within(table).getByText("221 W")).toBeInTheDocument();
+  expect(within(table).getByText("310 W")).toBeInTheDocument();
+  if (analysisStyle) {
+    const presentation = captured.props.analysisPresentation as AnalysisChartPresentation;
+    expect(presentation.lanes.hr?.maximum).toBe("139");
+    expect(presentation.lanes.speed?.average).toBe("18.0");
+    expect(presentation.lanes.power).toMatchObject({ label: "실측 파워", average: "200" });
+    expect(presentation.maximumLabel).toBe("관측 최고");
+  } else {
+    expect(screen.getByText(/관측 최고 139 bpm/)).toBeInTheDocument();
+    expect(screen.getByText(/실측 파워 · 관측 평균 200 W/)).toBeInTheDocument();
+  }
+  expect(screen.getByText(/이전에 연결했던 센서 기록/)).toBeInTheDocument();
+  view.rerender(chart(saved, true));
+  expect(within(table).getByText("221 W")).toBeInTheDocument();
+  if (analysisStyle) {
+    const presentation = captured.props.analysisPresentation as AnalysisChartPresentation;
+    expect(presentation.lanes.power).toMatchObject({ label: "가상 파워", average: "250", maximumLabel: "최고" });
+  } else {
+    expect(screen.getByText(/가상 파워 · 평균 250 W/)).toBeInTheDocument();
+  }
+  view.rerender(chart(savedActivityMetricsState({ avgHr: 151 })));
+  expect(screen.queryByText(/이전에 연결했던 센서 기록/)).not.toBeInTheDocument();
+  view.rerender(chart(savedActivityMetricsState(pending)));
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
 });

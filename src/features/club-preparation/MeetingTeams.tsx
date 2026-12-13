@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import InfoTip from "../../components/InfoTip";
-import { useRef, useState, type CSSProperties } from "react";
+import { useId, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowUp,
@@ -11,7 +11,7 @@ import {
   Plus,
   Users,
 } from "lucide-react";
-import { Button, Card, Chip, IconButton } from "../../theme/components";
+import { Button, Card, Checkbox, Chip, Disclosure, IconButton } from "../../theme/components";
 import { Field, Input, Select, Textarea } from "../../theme/components/Input";
 import type { Meeting, MeetingTeam, Member } from "./domain";
 import {
@@ -108,6 +108,7 @@ export default function MeetingTeams({
   const [copyFallback, setCopyFallback] = useState(false);
   const [reviewRequired, setReviewRequired] = useState(false);
   const [saving, setSaving] = useState(false);
+  const checkIdPrefix = useId();
   const guard = useRef(false);
   const board = useRef<HTMLDivElement>(null);
   const [generations, setGenerations] = useState<Record<string, string | null>>(
@@ -346,9 +347,9 @@ export default function MeetingTeams({
           </button>
         )}
         {editing ? (
-          <label className="cp-team-check">
-            <input
-              type="checkbox"
+          <div className="cp-team-check">
+            <Checkbox
+              id={`${checkIdPrefix}-${memberId}`}
               aria-label={clubText("meetingTeamsCopy.select", { value1: name(memberId) })}
               checked={selectedMembers.includes(memberId)}
               disabled={
@@ -366,11 +367,13 @@ export default function MeetingTeams({
                 )
               }
             />
-            <strong>
-              {name(memberId)}
-              {memberId === uid ? clubText("meetingTeamsCopy.you") : ""}
-            </strong>
-          </label>
+            <label className="cp-team-check__name" htmlFor={`${checkIdPrefix}-${memberId}`}>
+              <strong>
+                {name(memberId)}
+                {memberId === uid ? clubText("meetingTeamsCopy.you") : ""}
+              </strong>
+            </label>
+          </div>
         ) : (
           <strong>
             {name(memberId)}
@@ -387,6 +390,7 @@ export default function MeetingTeams({
                 <Button
                   key={side}
                   size="sm"
+                  touchHeight
                   variant="ghost"
                   disabled={
                     !adjacent || saving || disabled || !canEdit || stale
@@ -421,6 +425,7 @@ export default function MeetingTeams({
         {editing && assignedTeam ? (
           <Button
             size="sm"
+            touchHeight
             variant={isLeader ? "outline" : "ghost"}
             disabled={saving || disabled || !canEdit || stale}
             aria-label={clubText(isLeader ? "meetingTeamsCopy.clear_leader_label" : "meetingTeamsCopy.set_leader_label", { name: name(memberId) })}
@@ -448,6 +453,8 @@ export default function MeetingTeams({
     stale ||
     !dirty ||
     !!validateMeetingTeams(draft, meeting.registrations);
+  // 회원에게 보여줄 조가 없으면 그리지 않는다. 편집 중에 권한이 바뀐 주최자는 작성 내용을 그대로 본다.
+  if (!isHost && !editing && !teams.length) return null;
   return (
     <Card id="meeting-teams" className="cp-teams">
       {drag.ghost &&
@@ -551,7 +558,7 @@ export default function MeetingTeams({
               ? clubText("meetingTeamsCopy.unsaved_groups_members_still_see_the")
               : clubText("meetingTeamsCopy.editing_groups_changes_become_visible_to")}
           </p>
-        ) : (
+        ) : teams.length > 0 && (
           <p className="cp-muted">
             {currentTeam
               ? clubText(currentTeam.leaderId === uid ? "meetingTeamsCopy.your_team_leader" : "meetingTeamsCopy.your_team", { team: currentTeam.name })
@@ -585,10 +592,7 @@ export default function MeetingTeams({
             <p>
               {clubText("meetingTeamsCopy.review_attendance_and_saved_groups_cancelled")}
             </p>
-            <details>
-              <summary>
-                {clubText("meetingTeamsCopy.currently_saved_groups")}
-              </summary>
+            <Disclosure title={clubText("meetingTeamsCopy.currently_saved_groups")}>
               {(meeting.teams ?? []).map((team) => (
                 <p key={team.id}>
                   {team.name} ·{" "}
@@ -596,17 +600,15 @@ export default function MeetingTeams({
                     clubText("meetingTeamsCopy.empty")}
                 </p>
               ))}
-            </details>
+            </Disclosure>
             <div className="cp-actions">
               <Button
-                size="sm"
                 disabled={saving}
                 onClick={() => void reviewLatest()}
               >
                 {clubText("meetingTeamsCopy.reload_latest")}
               </Button>
               <Button
-                size="sm"
                 disabled={saving || reviewRequired}
                 onClick={() => {
                   change(
@@ -655,7 +657,7 @@ export default function MeetingTeams({
                 onChange={(event) => setInitialSize(Number(event.target.value))}
               />
             </Field>
-            <Button size="sm"
+            <Button
               variant="outline"
               disabled={
                 saving || disabled || !canEdit || stale || !attending.length
@@ -684,7 +686,6 @@ export default function MeetingTeams({
         {editing && (
           <div className="cp-actions">
             <Button
-              size="sm"
               leadingIcon={<Plus size={ICON_SIZE.md} />}
               disabled={saving || disabled || !canEdit || draft.length >= 40}
               onClick={() =>
@@ -701,7 +702,6 @@ export default function MeetingTeams({
               {clubText("meetingTeamsCopy.add_group")}
             </Button>
             <Button
-              size="sm"
               disabled={
                 saving ||
                 disabled ||
@@ -747,6 +747,7 @@ export default function MeetingTeams({
               <div className="cp-actions">
                 <Button
                   size="sm"
+                  touchHeight
                   variant="primary"
                   loading={saving}
                   disabled={saveDisabled}
@@ -756,6 +757,7 @@ export default function MeetingTeams({
                 </Button>
                 <Button
                   size="sm"
+                  touchHeight
                   disabled={saving}
                   onClick={() => {
                     setEditing(false);
@@ -771,6 +773,7 @@ export default function MeetingTeams({
             <div className="cp-actions">
               <Button
                 size="sm"
+                touchHeight
                 variant="ghost"
                 disabled={saving || disabled || !canEdit || stale}
                 onClick={() =>
@@ -781,6 +784,7 @@ export default function MeetingTeams({
               </Button>
               <Button
                 size="sm"
+                touchHeight
                 variant="ghost"
                 disabled={
                   saving || disabled || !canEdit || stale || !unassigned.length
@@ -793,6 +797,7 @@ export default function MeetingTeams({
               </Button>
               <Button
                 size="sm"
+                touchHeight
                 variant="ghost"
                 disabled={!selectedMembers.length}
                 onClick={() => setSelected([])}
@@ -803,6 +808,7 @@ export default function MeetingTeams({
             {undo && (
               <Button
                 size="sm"
+                touchHeight
                 variant="ghost"
                 disabled={saving || disabled || !canEdit || stale}
                 onClick={() => {
@@ -818,10 +824,7 @@ export default function MeetingTeams({
             )}
             {selectedMembers.length > 0 ? (
               <>
-                <details>
-                  <summary>
-                    {clubText("meetingTeamsCopy.selected_members_current_groups")}
-                  </summary>
+                <Disclosure title={clubText("meetingTeamsCopy.selected_members_current_groups")}>
                   <p className="cp-muted">
                     {selectedMembers
                       .map(
@@ -830,7 +833,7 @@ export default function MeetingTeams({
                       )
                       .join(", ")}
                   </p>
-                </details>
+                </Disclosure>
                 <div className="cp-team-targets">
                   {draft.length > 4 ? (
                     <div className="cp-team-destination">
@@ -855,6 +858,7 @@ export default function MeetingTeams({
                       </Select>
                       <Button
                         size="sm"
+                        touchHeight
                         variant="outline"
                         disabled={
                           saving ||
@@ -874,6 +878,7 @@ export default function MeetingTeams({
                         <Button
                           key={team.id}
                           size="sm"
+                          block
                           variant="outline"
                           disabled={saving || disabled || !canEdit || stale}
                           onClick={() => moveSelected(team.id)}
@@ -885,6 +890,7 @@ export default function MeetingTeams({
                   )}
                   <Button
                     size="sm"
+                    block
                     disabled={saving || disabled || !canEdit || stale}
                     onClick={() => moveSelected("")}
                   >
@@ -892,6 +898,7 @@ export default function MeetingTeams({
                   </Button>
                   <Button
                     size="sm"
+                    block
                     variant="outline"
                     disabled={
                       saving ||
@@ -972,9 +979,7 @@ export default function MeetingTeams({
                   : clubText("meetingTeamsCopy.not_chosen")}
               </p>
               {editing && (
-                <details className="cp-team-settings">
-                  <summary>{clubText("meetingTeamsCopy.group_settings")}</summary>
-                  <div className="cp-stack">
+                <Disclosure title={clubText("meetingTeamsCopy.group_settings")}>
                     <Field
                       label={clubText("meetingTeamsCopy.group_name")}
                       htmlFor={`team-name-${team.id}`}
@@ -1025,7 +1030,6 @@ export default function MeetingTeams({
                       />
                     </Field>
                     <Button
-                      size="sm"
                       variant="ghost"
                       disabled={saving || disabled || !canEdit}
                       onClick={() =>
@@ -1034,8 +1038,7 @@ export default function MeetingTeams({
                     >
                       {clubText("meetingTeamsCopy.delete_group_unassign_members")}
                     </Button>
-                  </div>
-                </details>
+                </Disclosure>
               )}
               {team.memberIds.map(memberRow)}
               {!team.memberIds.length && (
@@ -1051,7 +1054,8 @@ export default function MeetingTeams({
             {clubText("meetingTeamsCopy.no_groups_yet")}
           </p>
         )}
-        <section
+        {/* 회원에게는 참석자 명단과 겹치므로 보이지 않는다. 편집 중 권한이 바뀌어도 초안의 미배정은 남긴다. */}
+        {(isHost || editing) && <section
           className="cp-team-unassigned"
           data-team-drop=""
           data-drop-active={drag.dropTarget === "" || undefined}
@@ -1065,7 +1069,7 @@ export default function MeetingTeams({
               {clubText("meetingTeamsCopy.no_unassigned_attendees")}
             </p>
           )}
-        </section>
+        </section>}
         {editing && (
           <div className="cp-team-save">
             <Button

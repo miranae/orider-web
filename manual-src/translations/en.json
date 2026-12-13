@@ -5004,7 +5004,7 @@
   "— 트레이너가 정한 저항(부하 강도)을 데이터 필드와 화면에 보여 줍니다.": "— Shows the resistance (load intensity) set by the trainer in data fields and on screen.",
   "연결이 끊기면": "If the connection drops,",
   "보냈던 목표와 제어권은 풀립니다(\"트레이너 제어 미연결\" 상태). 다시 연결하면 마지막 목표를 이어서 보냅니다.": "the target you sent and control are released (“Trainer control not connected” state). Reconnecting resumes the last target.",
-  "트레이너의 제어 채널(Control Point)만 연결되지 않으면": "If only the trainer's control channel (Control Point) is connected,",
+  "트레이너의 제어 채널(Control Point)만 연결되지 않으면": "If the trainer is connected but its control channel (Control Point) is not,",
   "으로 표시되고 파워 측정만 기록됩니다. 이 경우 트레이너를 다시 연결하세요(": " — only power measurement is recorded, and load control is inactive. In this case, reconnect the trainer (",
   "11장": "Chapter 11",
   "따라 하기: 워크아웃과 가상 경로 고르기": "Step by step: choosing a workout and virtual route",
@@ -5167,5 +5167,10 @@
   "오라이더 앱 사용 설명서 (Android·iOS) — 설정 메뉴 지도와 계정, 데이터·배터리 절약, 고급": "Orider App Manual (Android/iOS) — settings menu map and account, data and battery saving, advanced",
   "오라이더 앱 사용 설명서 (Android·iOS) — GPS·센서·저장·Strava·종목·실내·모임 문제": "Orider App Manual (Android/iOS) — GPS, sensor, saving, Strava, sport, indoor, and meetup issues",
   "오라이더 앱 사용 설명서 (Android·iOS) — 스마트 트레이너 연결, 실내 워크아웃·가상 경로, 2D/3D 라이드 뷰, 실내 월드·모임": "Orider App Manual (Android/iOS) — smart trainer connection, indoor workouts and virtual routes, 2D/3D Ride View, indoor World and meetups",
-  "으로 바뀝니다. GPS를 쓰지 않고, 트레이너가 알려 주는 파워·케이던스로 기록합니다. 실내 코스를 고르면 지도 자리가": " changes. It records by the power and cadence the trainer reports, without GPS. When you pick an indoor course, the map slot becomes "
+  "으로 바뀝니다. GPS를 쓰지 않고, 트레이너가 알려 주는 파워·케이던스로 기록합니다. 실내 코스를 고르면 지도 자리가": " changes. It records by the power and cadence the trainer reports, without GPS. When you pick an indoor course, the map slot becomes ",
+  "집결 장소": "Meeting place",
+  "중 하나를 씁니다. 실내·실외 모두 코스를 골라야 모집을 시작할 수 있습니다. 실내·실외를 바꿔 고른 코스가 맞지 않게 되면 확인을 받고 코스를 비웁니다.": ". Both indoor and outdoor meetups need a route before you can start recruiting. If switching between indoor and outdoor makes the chosen route incompatible, you'll be asked to confirm and the route will be cleared.",
+  "집결 일시": "Meeting date and time",
+  "을 넣습니다.": ": enter these.",
+  "자세한 설정": "More settings"
 }

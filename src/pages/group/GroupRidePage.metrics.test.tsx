@@ -13,7 +13,8 @@ import { loadActivityDiscovery } from "../../services/activityDiscovery";
 import GroupRidePage from "./GroupRidePage";
 import { useTheme } from "../../contexts/ThemeContext";
 import { FUNCTIONAL_COLORS } from "../../theme/generated";
-import { getComparisonSeriesColors } from "../../theme/charts/comparisonSeriesColors";
+import { getPersonSeriesColors } from "../../theme/charts/comparisonSeriesColors";
+import { groupRideRecordColors } from "./groupRideColors";
 
 const { comparison, elevation, publicProfiles, streamsApi } = vi.hoisted(() => ({ comparison: vi.fn(), elevation: vi.fn(), publicProfiles: vi.fn(), streamsApi: vi.fn() }));
 vi.mock("../../services/personalDataApi", () => ({ getActivityStreams: streamsApi, getActivityStreamsWithAuth: streamsApi }));
@@ -41,6 +42,9 @@ vi.mock("./GroupRidePerformanceChart", () => ({ default: (props: { beforePlot?: 
 vi.mock("../../utils/mapbox", () => ({ getMapboxToken: () => "test-token", MAP_STYLE: "", applyKoreaCyclingStyle: vi.fn() }));
 vi.mock("react-map-gl/mapbox", () => ({ default: ({ children, onError }: { children: React.ReactNode; onError: () => void }) => <div><button onClick={onError}>simulate map error</button>{children}</div>, Source: ({ children, data }: { children: React.ReactNode; data: unknown }) => <div data-testid="route-source" data-geometry={JSON.stringify(data)}>{children}</div>, Layer: ({ id, paint }: { id: string; paint: Record<string, string> }) => <div data-testid={`layer-${id}`} data-color={paint["line-color"]} data-width={paint["line-width"]} data-opacity={paint["line-opacity"]} />, Marker: ({ longitude, latitude }: { longitude: number; latitude: number }) => <div data-testid="hover-marker" data-longitude={longitude} data-latitude={latitude} /> }));
 
+function dotColor(element: Element | null | undefined) { return (element?.querySelector(".club-ride-record-dot") as HTMLElement | null)?.style.background; }
+function rgb(hex: string) { return `rgb(${[1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16)).join(", ")})`; }
+
 function RideWithExit() {
   const navigate = useNavigate();
   return <><button onClick={() => navigate("/ko/elsewhere")}>다른 화면</button><GroupRidePage /></>;
@@ -60,7 +64,11 @@ describe("club ride metric presentation", () => {
     ]);
     renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });
     expect(await screen.findByText("활동 기록 4개 · 참가자 3명")).toBeInTheDocument();
-    expect(screen.getByTestId("club-ride-detail-scope")).toHaveTextContent("회원 외 동행자와 본인의 연결 활동");
+    const scope = screen.getByTestId("club-ride-detail-scope");
+    expect(scope).not.toHaveTextContent("회원 외 동행자와 본인의 연결 활동");
+    fireEvent.click(within(scope).getByRole("button", { name: "상세 기록의 조회 범위" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("회원 외 동행자와 본인의 연결 활동");
+    expect(screen.getByRole("tooltip")).toHaveTextContent("현재 조회한 공개 활동과 본인 활동을 비교합니다.");
     expect(screen.getByRole("button", { name: "같은 사람 · 69.7 km 숨기기" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "같은 사람 · 52.4 km 숨기기" }));
     expect(screen.getByRole("button", { name: "같은 사람 · 52.4 km 표시" })).toBeInTheDocument();
@@ -222,24 +230,25 @@ describe("club ride metric presentation", () => {
     expect(screen.getAllByRole("table")).toHaveLength(1);
     expect(screen.queryByTestId("C2R-3")).not.toBeInTheDocument();
   });
-  it("applies the record selection to the only table and keeps its empty structure mounted", async () => {
+  it("filters the only table by the record chips and says 'none selected' in one place", async () => {
     setCollectionDocs("activities", [activity("Zero rider", 0, 250), activity("Missing rider", null, null)]);
     renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });
     const panel = await screen.findByTestId("ride-chart-inspection");
-    const table = within(panel).getByRole("table");
+    expect(within(panel).getByRole("table")).toHaveAccessibleName(i18n.t("group:ridePage.chart.pointTitle"));
+    expect(within(panel).queryAllByRole("checkbox")).toHaveLength(0);
     for (const button of screen.getAllByTestId("C2R-0-1")) fireEvent.click(button);
     expect(screen.getByRole("status")).toHaveTextContent("표시할 기록을 선택하세요");
+    expect(screen.getAllByText("표시할 기록을 선택하세요.")).toHaveLength(1);
     expect(screen.queryByTestId("ride-range-context")).not.toBeInTheDocument();
     expect(panel).not.toHaveTextContent(i18n.t("group:ridePage.chart.selectSample"));
     expect(screen.queryByText(i18n.t("group:ridePage.chart.inspectHint"))).not.toBeInTheDocument();
-    expect(within(panel).getByRole("table")).toHaveAccessibleName(i18n.t("group:ridePage.chart.pointTitle"));
-    expect(within(table).getAllByRole("row")).toHaveLength(3);
-    expect(within(table).getAllByRole("checkbox")).toHaveLength(2);
-    for (const checkbox of within(table).getAllByRole("checkbox")) expect(checkbox).not.toBeChecked();
-    fireEvent.click(within(table).getByRole("checkbox", { name: "Zero rider 표시" }));
-    expect(within(table).getByRole("checkbox", { name: "Zero rider 표시" })).toBeChecked();
+    expect(within(panel).queryByRole("table")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Zero rider 표시" }));
     expect(screen.getByRole("button", { name: "Zero rider 숨기기" })).toHaveAttribute("aria-pressed", "true");
-    expect(within(panel).getByRole("table")).toBe(table);
+    const table = within(panel).getByRole("table");
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    expect(within(table).getByRole("row", { name: /Zero rider/ })).toBeInTheDocument();
+    expect(within(table).queryByText("Missing rider")).not.toBeInTheDocument();
   });
   it("distinguishes equal-distance records by the same rider everywhere", async () => {
     setCollectionDocs("activities", ["one", "two"].map(id => ({ ...activity(id, null, null), userId: "same", nickname: "Same rider" })));
@@ -410,7 +419,7 @@ it("updates map, elevation, sensor series and table colors together on theme cha
   await screen.findByTestId("layer-route-main-second");
   const points = elevation.mock.lastCall?.[0].data;
   const checkColors = (mode: "light" | "dark") => {
-    const colors = getComparisonSeriesColors(mode);
+    const colors = getPersonSeriesColors(mode);
     expect(screen.getByTestId("layer-route-main-first")).toHaveAttribute("data-color", colors[0]);
     expect(screen.getByTestId("layer-route-main-second")).toHaveAttribute("data-color", colors[1]);
     expect(elevation.mock.lastCall?.[0].baseColor).toBe(colors[0]);
@@ -419,20 +428,25 @@ it("updates map, elevation, sensor series and table colors together on theme cha
     expect(powers.map((overlay: { color: string }) => overlay.color)).toEqual([colors[0], colors[1]]);
     for (const [index, name] of ["first", "second"].entries()) {
       const row = within(screen.getByTestId("ride-chart-inspection")).getByRole("link", { name });
-      expect(within(row.closest("tr")!).getByRole("checkbox")).toHaveStyle({ "--ds-checkbox-color": colors[index] });
+      expect(dotColor(row.closest("tr"))).toBe(rgb(colors[index]!));
+      expect(dotColor(screen.getByRole("button", { name: `${name} 숨기기` }))).toBe(rgb(colors[index]!));
     }
     expect(elevation.mock.lastCall?.[0].data).toEqual(points);
     for (const id of ["first", "second"]) {
       const casing = screen.queryByTestId(`layer-route-casing-${id}`);
-      expect(casing).toHaveAttribute("data-opacity", mode === "light" ? "0" : "0.85");
+      expect(casing).toHaveAttribute("data-opacity", mode === "light" ? "0" : "0.5");
+      expect(screen.getByTestId(`layer-route-main-${id}`)).toHaveAttribute("data-width", "2");
+      expect(screen.queryByTestId(`layer-route-glow-${id}`)).not.toBeInTheDocument();
       {
         expect(casing).toHaveAttribute("data-color", FUNCTIONAL_COLORS.map.routeCasing);
-        expect(casing).toHaveAttribute("data-width", "5");
+        expect(casing).toHaveAttribute("data-width", "3.5");
         expect(casing!.compareDocumentPosition(screen.getByTestId(`layer-route-main-${id}`)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       }
     }
   };
   checkColors("light");
+  // 겹친 곳이 진해지도록 반투명 선(구간 강조 전).
+  for (const id of ["first", "second"]) expect(screen.getByTestId(`layer-route-main-${id}`)).toHaveAttribute("data-opacity", "0.65");
   const stableCasing = screen.getByTestId("layer-route-casing-first");
   fireEvent.click(screen.getByRole("button", { name: "Dark fixture" }));
   await waitFor(() => checkColors("dark"));
@@ -442,7 +456,8 @@ it("updates map, elevation, sensor series and table colors together on theme cha
   expect(rangeCasing).toHaveAttribute("data-color", FUNCTIONAL_COLORS.map.routeCasing);
   expect(rangeCasing).toHaveAttribute("data-width", "7");
   expect(rangeCasing.compareDocumentPosition(screen.getByTestId("layer-range-main-first")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(screen.getByTestId("layer-route-casing-first")).toHaveAttribute("data-opacity", "0.2");
+  expect(screen.getByTestId("layer-route-casing-first")).toHaveAttribute("data-opacity", "0.15");
+  expect(screen.getByTestId("layer-range-main-first")).toHaveAttribute("data-opacity", "0.95");
   fireEvent.click(screen.getByRole("button", { name: "Light fixture" }));
   await waitFor(() => checkColors("light"));
   expect(screen.getByTestId("layer-route-casing-first")).toBe(stableCasing);
@@ -451,31 +466,106 @@ it("updates map, elevation, sensor series and table colors together on theme cha
 });
 
 
-it("keeps hidden records selectable in the table and caps only the visible legend, not chart series", async () => {
+it("uses the record chips as the only selector and color legend for all records, without a chart legend", async () => {
   setCollectionDocs("activities", Array.from({ length: 6 }, (_, index) => ({ ...activity(`Record ${index + 1}`, null, null), source: "orider" })));
   for (let index = 1; index <= 6; index++) setRideStream(`Record ${index}`, { distance: [0, 1000], altitude: [10, 20], watts: [0, 200], latlng: [[37, 127], [38, 128]] });
   renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });
   await screen.findByTestId("C2R-2");
   await waitFor(() => expect(elevation.mock.lastCall?.[0].overlays.filter((overlay: { yAxisID: string }) => overlay.yAxisID === "yPower")).toHaveLength(6));
+  expect(elevation.mock.lastCall?.[0].beforePlot).toBeUndefined();
+  expect(screen.queryByRole("list", { name: i18n.t("group:ridePage.selectionTitle") })).not.toBeInTheDocument();
+  const chips = screen.getAllByTestId("C2R-0-1");
+  expect(chips).toHaveLength(6);
+  for (const chip of chips) expect(chip.querySelector(".club-ride-record-dot")).not.toHaveAttribute("data-faded");
   const table = within(screen.getByTestId("ride-chart-inspection")).getByRole("table");
-  const legend = screen.getByRole("list", { name: i18n.t("group:ridePage.selectionTitle") });
-  expect(within(legend).getAllByRole("listitem")).toHaveLength(5);
-  expect(within(legend).getByLabelText("+2개 선택 기록")).toHaveTextContent("…");
-  expect(legend).not.toHaveTextContent("Record 5");
-  act(() => elevation.mock.lastCall?.[0].onHoverCoordinate(1));
-  fireEvent.click(within(table).getByRole("checkbox", { name: "Record 1 표시" }));
-  const hidden = within(table).getByRole("row", { name: /Record 1/ });
-  expect(hidden).toHaveTextContent("숨김");
-  for (const cell of within(hidden).getAllByRole("cell")) expect(cell).not.toHaveTextContent("200");
-  expect(screen.getByRole("button", { name: "Record 1 표시" })).toHaveAttribute("aria-pressed", "false");
-  expect(legend).not.toHaveTextContent("Record 1");
-  expect(within(legend).getByLabelText("+1개 선택 기록")).toBeInTheDocument();
+  expect(within(table).queryAllByRole("checkbox")).toHaveLength(0);
+  expect(within(table).getAllByRole("row")).toHaveLength(7);
+  fireEvent.click(screen.getByRole("button", { name: "Record 1 숨기기" }));
+  expect(screen.getByRole("button", { name: "Record 1 표시" }).querySelector(".club-ride-record-dot")).toHaveAttribute("data-faded", "true");
+  expect(within(table).queryByRole("row", { name: /Record 1/ })).not.toBeInTheDocument();
+  expect(within(table).getAllByRole("row")).toHaveLength(6);
+  expect(screen.getByTestId("ride-selection-count")).toHaveTextContent("6개 중 5개 표시");
   expect(elevation.mock.lastCall?.[0].overlays.filter((overlay: { yAxisID: string }) => overlay.yAxisID === "yPower")).toHaveLength(5);
-  expect(within(table).getAllByRole("checkbox")).toHaveLength(6);
-  fireEvent.click(within(table).getByRole("checkbox", { name: "Record 1 표시" }));
-  expect(within(table).getByRole("checkbox", { name: "Record 1 표시" })).toBeChecked();
-  expect(screen.getByRole("button", { name: "Record 1 숨기기" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Record 1 표시" }));
+  expect(within(table).getByRole("row", { name: /Record 1/ })).toBeInTheDocument();
   expect(elevation.mock.lastCall?.[0].overlays.filter((overlay: { yAxisID: string }) => overlay.yAxisID === "yPower")).toHaveLength(6);
+});
+
+it("shows why a loaded record has no flow as text on its chip, not only on hover", async () => {
+  setCollectionDocs("activities", ["first", "second"].map(id => ({ ...activity(id, null, null), source: "strava", stravaActivityId: id })));
+  setCallableImplementation("stravaGetActivityStreams", request =>
+    (request as { stravaActivityId: string }).stravaActivityId === "second" ? { data: {} } : { data: { distance: [0, 1000], altitude: [10, 20], watts: [100, 200] } });
+  renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });
+  const chip = await screen.findByRole("button", { name: "second 숨기기" });
+  await waitFor(() => expect(chip).toHaveTextContent(i18n.t("group:ridePage.chart.recordNoFlow")));
+  expect(screen.getByRole("button", { name: "first 숨기기" }).querySelector(".club-ride-chip-state")).toBeNull();
+  // 가로축 범위가 그려진 기록만으로 잡히므로, 빠진 기록을 현재 구간 옆에 밝힌다.
+  await waitFor(() => expect(elevation.mock.lastCall?.[0].excludedNote).toBe("second 제외(흐름 없음)"));
+  fireEvent.click(chip);
+  await waitFor(() => expect(elevation.mock.lastCall?.[0].excludedNote).toBeUndefined());
+});
+
+it("orders the page head → failure → record chips → map → performance card and states each fact once", async () => {
+  setCollectionDocs("activities", ["first", "second"].map(id => ({ ...activity(id, null, null), source: "strava", stravaActivityId: id })));
+  setCallableImplementation("stravaGetActivityStreams", request => {
+    if ((request as { stravaActivityId: string }).stravaActivityId === "second") throw new Error("offline");
+    return { data: { distance: [0, 1000], altitude: [10, 20], watts: [100, 200] } };
+  });
+  renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });
+  const alert = await screen.findByRole("alert");
+  const card = await screen.findByTestId("C2R-2");
+  const map = await screen.findByTestId("C2R-1");
+  const sequence = [screen.getByTestId("C2R-0"), screen.getByTestId("club-ride-detail-scope"), alert, screen.getByRole("heading", { name: i18n.t("group:ridePage.selectionTitle") }), map, card];
+  for (let index = 1; index < sequence.length; index++) expect(sequence[index - 1]!.compareDocumentPosition(sequence[index]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  // 카드 안: 제목+축 전환(머리) → 지표 토글 → 차트 → 비교 표
+  const header = within(card).getByTestId("ride-chart-header");
+  expect(within(header).getByRole("group", { name: i18n.t("group:ridePage.chart.axisChoice") })).toBeInTheDocument();
+  expect(within(header).getByRole("button", { name: i18n.t("group:ridePage.chart.basisTitle") })).toBeInTheDocument();
+  const inCard = [header, within(card).getByTestId("C2R-2-1"), within(card).getByRole("group", { name: i18n.t("group:ridePage.elevationAndPerf") }), within(card).getByTestId("ride-chart-inspection")];
+  for (let index = 1; index < inCard.length; index++) expect(inCard[index - 1]!.compareDocumentPosition(inCard[index]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  // 반복 제거: 상시 안내 문장·범례 실패 표시·표본 평균 줄·키보드 안내 글자
+  for (const key of ["ridePage.detailScope", "ridePage.discoveryScope", "ridePage.chart.samplingNote", "ridePage.chart.recordFailed"]) expect(screen.queryByText(i18n.t(`group:${key}`), { exact: false })).not.toBeInTheDocument();
+  expect(screen.queryByText(/지도·차트·표에 같은 기록 선택/)).not.toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: i18n.t("group:invite.retry") })).toHaveLength(1);
+  const failedChip = screen.getByRole("button", { name: "second 숨기기" });
+  expect(failedChip).toHaveAttribute("title", i18n.t("group:ridePage.chart.recordFailed"));
+  expect(failedChip.querySelector(".club-ride-record-dot")).toHaveAttribute("data-faded", "true");
+  expect(screen.getByRole("button", { name: "first 숨기기" }).querySelector(".club-ride-record-dot")).not.toHaveAttribute("data-faded");
+  const hint = screen.getByText(i18n.t("group:ridePage.chart.inspectHint"));
+  expect(hint).toHaveClass("sr-only");
+  expect(within(card).getByRole("group", { name: i18n.t("group:ridePage.elevationAndPerf") })).toHaveAttribute("aria-describedby", hint.id);
+});
+
+it("colors records by person: different people get different palette colors, one person's records share a shaded hue everywhere", async () => {
+  function LightTheme() { const { setTheme } = useTheme(); return <button onClick={() => setTheme("light")}>Light fixture</button>; }
+  const records = [{ id: "first", userId: "same" }, { id: "second", userId: "same" }, { id: "third", userId: "other" }];
+  setCollectionDocs("activities", records.map(record => ({ ...activity(record.id, null, null), userId: record.userId, source: "orider" })));
+  for (const { id } of records) setRideStream(id, { distance: [0, 1000], altitude: [10, 20], watts: [0, 200] });
+  renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<><LightTheme /><GroupRidePage /></>} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });
+  fireEvent.click(screen.getByRole("button", { name: "Light fixture" }));
+  await screen.findByTestId("C2R-2");
+  await waitFor(() => expect(elevation.mock.lastCall?.[0].overlays.filter((overlay: { yAxisID: string }) => overlay.yAxisID === "yPower")).toHaveLength(3));
+  const palette = getPersonSeriesColors("light");
+  const expected = groupRideRecordColors(records, palette);
+  expect(expected.get("first")).toBe(palette[0]);
+  expect(expected.get("third")).toBe(palette[1]);
+  expect(expected.get("second")).not.toBe(expected.get("first"));
+  const check = () => {
+    const powers = elevation.mock.lastCall?.[0].overlays.filter((overlay: { yAxisID: string }) => overlay.yAxisID === "yPower");
+    for (const { id } of records) {
+      const color = expected.get(id)!;
+      // 픽스처의 공개 지도 미리보기는 first·second 에만 있다.
+      if (id !== "third") expect(screen.getByTestId(`layer-route-main-${id}`)).toHaveAttribute("data-color", color);
+      expect(dotColor(screen.getByRole("button", { name: new RegExp(`^${id} .* 숨기기$|^${id} 숨기기$`) }))).toBe(rgb(color));
+      expect(dotColor(within(screen.getByTestId("ride-chart-inspection")).getByRole("link", { name: new RegExp(`^${id}`) }).closest("tr"))).toBe(rgb(color));
+      expect(powers.find((overlay: { key: string }) => overlay.key === `power:${id}`).color).toBe(color);
+    }
+  };
+  await waitFor(check);
+  // 선택을 바꿔도 남은 기록의 색은 그대로다.
+  fireEvent.click(screen.getByRole("button", { name: /^first .* 숨기기$/ }));
+  expect(screen.getByTestId("layer-route-main-second")).toHaveAttribute("data-color", expected.get("second"));
+  expect(dotColor(screen.getByRole("button", { name: "third 숨기기" }))).toBe(rgb(expected.get("third")!));
 });
 
 vi.mock("../../services/activityDiscovery", () => ({ loadActivityDiscovery: vi.fn(async () => ({ items: mockCollectionData.get("activities") ?? [], nextCursor: null, scannedCount: 0, exhausted: true, totalCount: null })) }));
