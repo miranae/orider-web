@@ -3028,6 +3028,8 @@
     "more": "Cargar más"
   },
   "analysisReading": {
+    "intensityMapLoading": "Cargando ruta…",
+    "intensityMapUnavailable": "No hay ruta disponible para este esfuerzo.",
     "estimatedPowerNoRecords": "La potencia estimada no cuenta para los récords personales.",
     "sectionPending": "Calculando el análisis.",
     "anaerobicReserve": "Reserva anaeróbica",

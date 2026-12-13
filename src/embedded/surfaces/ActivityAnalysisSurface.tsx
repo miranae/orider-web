@@ -355,6 +355,7 @@ function ActivityAnalysisContent({
       {ride ? charts && <div data-testid="K22-8">{charts}</div> : charts}
       {ride && (analysisReady || presentation || loadStatus.pending || loadStatus.recalculating) ? <ActivityAnalysisBody
         overview={model.overview} analysisProps={model.analysisTabProps} serverMetrics={serverMetrics} isOwner={model.isActivityOwner}
+        intensityRoute={model.activity ? { id: activityId, userId: model.activity.userId, thumbnailTrack: model.activity.thumbnailTrack, parts: publicRouteParts } : undefined}
         summaryOutside={!!presentation} showAveragePower preview={model.activePowerOverride != null} ftpW={metrics?.contextSnapshot?.ftp ?? null}
         totalCalories={metrics?.caloriesKcal ?? null} storedLoad={invalidatedPower ? null : metrics?.tss ?? null}
         sharedStats={sensorStats} timeline={null} provenance={null} benchmark={benchmark} peakInspector={peakInspector} sensorFallback={null} />
