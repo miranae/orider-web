@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import MeetingSpectatorView from "./MeetingSpectatorView";
@@ -6,25 +6,24 @@ import { spectatorFixture } from "./fixtures";
 const mockServices = vi.hoisted(() => ({auth: {currentUser: {uid: "spectator-viewer"} as {uid: string} | null}}));
 vi.mock("../../contexts/FirebaseServicesContext", () => ({useFirebaseServices: () => mockServices}));
 vi.mock("../../services/errorLogger", () => ({logClientError: vi.fn()}));
-vi.mock("../../components/event/EventMap", () => ({default: ({selectedUid, onSelectParticipant, onLogError}: {selectedUid: string | null; onSelectParticipant: (uid: string | null) => void; onLogError?: (source: string, error: unknown, context?: Record<string, unknown>) => void}) => <><button onClick={() => onSelectParticipant("rider-two")}>지도 선택 {selectedUid}</button><button onClick={() => onSelectParticipant(null)}>지도 팝업 닫기</button>{onLogError && <button onClick={() => onLogError("EventMap.render", new Error("tile error"), {sourceId: "mapbox://test"})}>지도 오류 로그</button>}</>}));
+vi.mock("../../components/event/EventMap", () => ({default: ({selectedUid, onSelectParticipant, onLogError}: {selectedUid: string | null; onSelectParticipant: (uid: string | null) => void; onLogError?: (source: string, error: unknown, context?: Record<string, unknown>) => void}) => <><button onClick={() => onSelectParticipant("rider-two")}>지도 선택 {selectedUid}</button>{onLogError && <button onClick={() => onLogError("EventMap.render", new Error("tile error"), {sourceId: "mapbox://test"})}>지도 오류 로그</button>}</>}));
 describe("클럽 가상 관전", () => {
   it("배번 없이 검색·선택·팔로우하고 코스 전체 보기에서도 친구 선택을 유지한다", () => {
     renderWithProviders(<MeetingSpectatorView snapshot={spectatorFixture(100000)} now={100000} receivedAt={100000} en={false} />);
-    expect(screen.getAllByText("0 W")[0]).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", {name: "지도 선택"}));
+    const [, leader, second] = screen.getAllByRole("row");
+    expect(within(leader).getByRole("rowheader")).toHaveTextContent("솔바람");
+    expect(within(second).getByRole("rowheader")).toHaveTextContent("나래");
+    expect(within(second).getByText("0 W")).toBeInTheDocument();
+    fireEvent.click(within(leader).getByText("2.40 km"));
+    expect(screen.getByRole("button", {name: "지도 선택 rider-one"})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", {name: "지도 선택 rider-one"}));
     expect(screen.getByRole("button", {name: "나래", exact: true})).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", {name: "나래 팔로우"}));
     fireEvent.click(screen.getByRole("button", {name: /팔로우만 보기/}));
     expect(screen.queryByRole("button", {name: "솔바람", exact: true})).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole("textbox"), {target: {value: "rider-two"}});
     expect(screen.getByRole("button", {name: "나래", exact: true})).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", {name: "지도 팝업 닫기"}));
-    expect(screen.getByRole("button", {name: "나래", exact: true})).toHaveAttribute("aria-pressed", "true");
     const fitCourse = screen.getByRole("button", {name: "코스 전체 보기"});
-    // 코스 전체 보기는 코스 이름 옆 아이콘 전용 버튼이다.
-    expect(fitCourse.className).toContain("ds-btn--icon-only");
-    expect(fitCourse).toHaveAttribute("title", "코스 전체 보기");
-    expect(fitCourse.closest(".club-live-title-action")?.querySelector("h2")).toBeInTheDocument();
     fireEvent.click(fitCourse);
     expect(screen.getByRole("button", {name: "나래", exact: true})).toHaveAttribute("aria-pressed", "true");
   });

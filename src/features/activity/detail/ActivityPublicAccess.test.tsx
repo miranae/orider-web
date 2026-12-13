@@ -132,8 +132,12 @@ it("reuses verified detail on focus and a brief tab return", async () => {
   const body = await screen.findByText(/health_connect/);
   fireEvent.focus(window);
   visibility.mockReturnValue("hidden");
-  fireEvent(document, new Event("visibilitychange"));
-  expect(body).not.toBeVisible();
+  // 검증 후 visibilitychange 구독은 본문이 보인 뒤의 effect 에서 붙는다. 부하에서는 그보다 먼저 이벤트가 나갈 수 있어,
+  // 숨김 이벤트(반복해도 같은 결과)를 구독이 붙어 반영될 때까지 다시 보낸다.
+  await waitFor(() => {
+    fireEvent(document, new Event("visibilitychange"));
+    expect(body).not.toBeVisible();
+  });
   visibility.mockReturnValue("visible");
   fireEvent(document, new Event("visibilitychange"));
   fireEvent.focus(window);
@@ -147,7 +151,10 @@ it("keeps expired tab content hidden until an explicit retry", async () => {
   render(<Probe />);
   const body = await screen.findByText(/health_connect/);
   visibility.mockReturnValue("hidden");
-  fireEvent(document, new Event("visibilitychange"));
+  await waitFor(() => {
+    fireEvent(document, new Event("visibilitychange"));
+    expect(body).not.toBeVisible();
+  });
   now.mockReturnValue(100_000 + PUBLIC_ACCESS_VERIFIED_TTL_MS + 1);
   visibility.mockReturnValue("visible");
   fireEvent(document, new Event("visibilitychange"));

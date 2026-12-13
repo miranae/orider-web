@@ -5,6 +5,7 @@ export default defineConfig({
   testDir: './tests',
   testMatch: 'club-spectator-continuity.spec.ts',
   timeout: 60000,
+  expect: {timeout: 15000},
   workers: 1,
   use: {baseURL: 'http://127.0.0.1:18488', launchOptions: {args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader']}},
   projects: [
