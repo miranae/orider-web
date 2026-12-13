@@ -1585,8 +1585,8 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
       {/* 러닝 인트로 — 기록 갱신 축하 + 쉬운 말 해석 요약 (§3.4a, §1) */}
       <RunActivityIntro detail={runDetail} activityId={activityId} gapSecPerKm={runGapSecPerKm} />
 
-      {sport === "ride" ? <ActivityAnalysisBody summaryOutside showAveragePower={correctedAverages?.averagePower != null}
-        overview={overview} isOwner={isActivityOwner} preview={activePowerOverride != null}
+      {sport === "ride" ? <ActivityAnalysisBody intensityRoute={{ id: activity.id, userId: activity.userId, thumbnailTrack: activity.thumbnailTrack, parts: publicAccess?.routeParts }}
+        summaryOutside showAveragePower={correctedAverages?.averagePower != null} overview={overview} isOwner={isActivityOwner} preview={activePowerOverride != null}
         ftpW={serverMetrics.metrics?.contextSnapshot?.ftp ?? null} totalCalories={providerRecord ? latestMetrics?.caloriesKcal ?? null : stripStats.caloriesKcal.value}
         storedLoad={!activePowerOverride && !analysisTabProps?.suppressServerPowerMetrics && (serverMetrics.status === "ready" || serverMetrics.status === "stale") ? serverMetrics.metrics?.tss ?? null : null}
         sharedStats={providerRecord ? { averagePower: latestMetrics?.avgPower ?? null, averageCadence: latestMetrics?.avgCadence ?? null, averageHeartRate: latestMetrics?.avgHr ?? null, maxHeartRate: latestMetrics?.maxHr ?? null } : { averagePower: stripStats.avgPower.value, averageCadence: stripStats.avgCadence.value, averageHeartRate: stripStats.avgHr.value, maxHeartRate: stripStats.maxHr.value }}

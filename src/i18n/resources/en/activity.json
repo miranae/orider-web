@@ -3032,6 +3032,8 @@
     "more": "Load more"
   },
   "analysisReading": {
+    "intensityMapLoading": "Loading route…",
+    "intensityMapUnavailable": "No route is available for this effort.",
     "hrZonesLockedOwner": "Set your maximum heart rate to enable heart rate zones.",
     "hrZonesLockedOther": "Heart rate zones need this rider’s maximum heart rate.",
     "zoneReference": "For reference",

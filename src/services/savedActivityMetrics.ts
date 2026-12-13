@@ -8,7 +8,9 @@ export function savedActivityMetrics(value: Record<string, unknown>): { metrics:
   if (envelope && (value.status !== "final" || !value.metrics || typeof value.metrics !== "object" || Array.isArray(value.metrics))) return { metrics: null, retained: false };
   const raw = envelope ? value.metrics as Record<string, unknown> : value;
   const retained = !envelope && raw.inputPending === true && (raw.savedInputCoverage === "complete" || raw.savedInputCoverage === "partial_terminal");
-  return { metrics: (retained ? { ...raw, inputCoverage: raw.savedInputCoverage, inputPending: false } : raw) as unknown as ActivityMetricsDoc, retained };
+  const metrics = retained ? { ...raw, inputCoverage: raw.savedInputCoverage, inputPending: false } : raw;
+  return { metrics: (envelope && typeof value.metricsRevision === "string"
+    ? { ...metrics, metricsRevision: value.metricsRevision } : metrics) as unknown as ActivityMetricsDoc, retained };
 }
 
 /** Firestore and the public detail response share the analysis lifecycle. */

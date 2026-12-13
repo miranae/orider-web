@@ -3028,6 +3028,8 @@
     "more": "さらに読み込む"
   },
   "analysisReading": {
+    "intensityMapLoading": "ルートを読み込み中…",
+    "intensityMapUnavailable": "この区間を地図に表示できません。",
     "estimatedPowerNoRecords": "推定パワーは自己記録に反映されません。",
     "sectionPending": "分析を計算しています。",
     "anaerobicReserve": "無酸素性予備力",
