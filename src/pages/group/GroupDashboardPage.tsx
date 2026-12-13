@@ -11,7 +11,7 @@ import Modal from "../../components/Modal";
 import InfoTip from "../../components/InfoTip";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { LocalizedLink as Link } from "../../components/LocalizedLink";
 import { collection, doc, getDoc, query, where, limit, onSnapshot } from "firebase/firestore";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
@@ -33,7 +33,7 @@ import GroupSubNav from "../../components/group/GroupSubNav";
 import RideCard from "../../components/group/RideCard";
 import Avatar from "../../components/Avatar";
 import { EmptyState, ErrorState, LoadingSkeleton } from "../../components/redesign";
-import { DropdownSelect, Button, Card, Chip, IconButton, Text, buttonClass, Textarea } from "../../theme/components";
+import { Alert, DropdownSelect, Button, Card, Chip, IconButton, Text, buttonClass, Textarea } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import { useMobile } from "../../hooks/useMobile";
 
@@ -58,6 +58,9 @@ export default function GroupDashboardPage() {
   const { auth, ensureAppCheckReady, firestore, functions } = useFirebaseServices();
   const { t, i18n } = useTranslation(["group", "event"]);
   const { groupId } = useParams();
+  const { pathname, state: locationState } = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const postId = /\/news\/?$/.test(pathname) ? searchParams.get("postId") || undefined : undefined;
   const { user: authUser, loading: authLoading } = useAuth();
   // Anonymous Firebase sessions are visitors, not club members or join identities.
   const user = authUser?.isAnonymous ? null : authUser;
@@ -76,7 +79,9 @@ export default function GroupDashboardPage() {
   const { members, loading: membersLoading, error: membersError, retry: retryMembers } = useGroupMembers(user && currentMemberRole && !mobile ? groupId : undefined, 8, accessKey);
 
   const { rides, aggregate, loading: ridesLoading, error: ridesError, retry: retryRides } = useGroupRideStats(user && currentMemberRole ? groupId : undefined, accessKey);
-  const { posts, loading: postsLoading, error: postsError } = useGroupPosts(user && currentMemberRole ? groupId : undefined, accessKey);
+  const canReadPosts = !authLoading && !!user && !roleLoading && !!currentMemberRole
+    && !groupLoading && !!group && group.id === groupId;
+  const { posts, loading: postsLoading, error: postsError } = useGroupPosts(canReadPosts ? groupId : undefined, accessKey, postId);
   const [postContent, setPostContent] = useState("");
   const [posting, setPosting] = useState(false);
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
@@ -90,11 +95,13 @@ export default function GroupDashboardPage() {
     setEditingPostId(null);
     setEditingContent("");
     setSavingPost(false);
-    setJoining(false); setJoinPending(false); setPostActionBusy(false); setReportingPostId(null);
+    setPostActionBusy(false); setReportingPostId(null);
     return () => { editIntent.current += 1; };
-  }, [groupId, accessKey]);
+  }, [groupId, accessKey, postId]);
 
   useEffect(() => {
+    setJoining(false);
+    setJoinPending(false);
     if (!user || !groupId || currentMemberRole) return;
     return onSnapshot(query(collection(firestore, "users", user.uid, "group_requests"), where("groupId", "==", groupId), where("status", "==", "pending"), limit(1)), snapshot => setJoinPending(!snapshot.empty), error => { logClientError("GroupDashboardPage.pending", error, { groupId }); });
   }, [groupId, user?.uid, currentMemberRole]);
@@ -177,13 +184,35 @@ export default function GroupDashboardPage() {
     return () => { cancelled = true; };
   }, [groupId, t, user?.uid, accessKey, upcomingAttempt, getClubMeetingSnapshot, auth, functions, ensureAppCheckReady, mobile]);
 
-  useEmbeddedContent("club_detail", {
+  const clubLoading = authLoading || (!!user && (groupLoading || roleLoading));
+  useEmbeddedContent("club_detail", postId ? {
+    // Unavailable posts have an inline state with a route back to news.
+    loading: clubLoading || (canReadPosts && postsLoading),
+  } : {
     // Guests delegate the primary read to PublicClubPreview.
     loading: authLoading || !user || groupLoading || roleLoading,
     error: roleError || groupError,
     reason: roleError || groupError ? undefined : !group ? "not_found"
       : !currentMemberRole && group.visibility !== "public" ? "denied" : undefined,
   });
+
+  const backToNews = postId && (
+    <Button variant="secondary" wrap onClick={() => {
+      const next = new URLSearchParams(searchParams);
+      next.delete("postId");
+      setSearchParams(next, { state: locationState });
+    }}>{t("dashboard.posts.backToNews")}</Button>
+  );
+  const postUnavailable = <Alert title={t("dashboard.posts.unavailable")} />;
+  if (postId && !clubLoading && !canReadPosts) {
+    const accessError = roleError || groupError;
+    return <div className="club-surface space-y-4">
+      {accessError && !isPermissionDeniedError(accessError)
+        ? <ErrorState title={t("error.loadFailed")} onRetry={roleError ? retryRole : () => window.location.reload()} />
+        : postUnavailable}
+      {backToNews}
+    </div>;
+  }
   if (!user && !authLoading) return <PublicClubPreview groupId={groupId} />;
 
   // 「비공개 클럽입니다」를 누르면 클럽 찾기의 초대 코드 입력칸으로 데려간다.
@@ -333,6 +362,7 @@ export default function GroupDashboardPage() {
       </Modal>
       <GroupSubNav group={group} isCreator={canManage} />
 
+      {!postId && <>
       {/* Hero 영역 */}
       <Card padding="none" className="club-identity mb-4" style={{ borderRadius: "var(--r-lg)", padding: "var(--space-4)" }}>
         <div className="club-identity-main">
@@ -365,12 +395,14 @@ export default function GroupDashboardPage() {
         </Card>
       )}
 
+      </>}
+
       <Card data-testid="C1-3" padding="none" className="mb-4" style={{ borderRadius: "var(--r-lg)", padding: "var(--space-4)" }}>
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h2 className="club-card-title" style={{ color: "var(--ink-1)" }}>{t("dashboard.posts.title")}</h2>
-          <Text as="span" variant="body">{t("dashboard.posts.latest")}</Text>
+          {postId ? backToNews : <Text as="span" variant="body">{t("dashboard.posts.latest")}</Text>}
         </div>
-        {canPost && (
+        {!postId && canPost && (
           <div className="flex items-end mb-4" style={{ gap: "var(--space-2)" }}>
             <Textarea data-testid="C1-3-1"
               value={postContent}
@@ -388,7 +420,8 @@ export default function GroupDashboardPage() {
         )}
         {postsLoading ? (
           <LoadingSkeleton kind="list" count={2} />
-        ) : postsError ? <ErrorState title={t("error.loadFailed")} onRetry={() => window.location.reload()} /> : posts.length === 0 ? (
+        ) : postId && (isPermissionDeniedError(postsError) || (!postsError && posts.length === 0)) ? postUnavailable
+          : postsError ? <ErrorState title={t("error.loadFailed")} onRetry={() => window.location.reload()} /> : posts.length === 0 ? (
           <p className="text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-3)" }}>{t("dashboard.posts.empty")}</p>
         ) : (
           <ul className="space-y-2" style={{ listStyle: "none", margin: 0, padding: 0 }}>

@@ -35,7 +35,7 @@ describe("createGroupPost", () => {
 it("resubscribes denied posts after membership approval", async () => {
   setCollectionDocs("groups/approval/posts", [{ id: "post-1", content: "Member post" }]);
   vi.mocked(onSnapshot).mockImplementationOnce((...args) => {
-    const onError = args[2];
+    const onError = args[3];
     if (typeof onError === "function") onError(new Error("denied"));
     return () => {};
   });

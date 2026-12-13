@@ -162,6 +162,8 @@
   "dashboard.posts.posting": "게시 중…",
   "dashboard.posts.success": "클럽에 게시했습니다.",
   "dashboard.posts.failed": "클럽에 게시하지 못했습니다.",
+  "dashboard.posts.backToNews": "소식 목록으로 돌아가기",
+  "dashboard.posts.unavailable": "삭제되었거나 볼 수 없는 글입니다.",
   "dashboard.posts.empty": "아직 등록된 공지나 소식이 없습니다.",
   "dashboard.posts.edit": "수정",
   "dashboard.posts.editContent": "게시글 내용 수정",
