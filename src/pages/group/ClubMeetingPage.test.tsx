@@ -473,9 +473,27 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     await screen.findByRole("button",{name:"참석 취소"});
     expect(screen.queryByRole("button",{name:"모임 전체 취소"})).not.toBeInTheDocument();
   });
+  it.each(["OPEN", "LIVE"] as const)("열린 모임(%s)은 초대와 예정 명단을 유지한다", async rideStatus => {
+    fixture(false);
+    control.data!.rideStatus = rideStatus;
+    show("detail");
+    expect(await screen.findByRole("region", { name: "모임 초대" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "누가 함께 오나요?" })).toBeVisible();
+  });
+  it.each(["meeting", "ride"] as const)("취소된 모임(%s)은 초대를 숨기고 취소 당시 명단을 표시한다", async cancelledBy => {
+    fixture(false);
+    if (cancelledBy === "meeting") control.data!.meeting = { ...control.data!.meeting, status: "cancelled" };
+    else control.data!.rideStatus = "CANCELLED";
+    show("detail");
+    expect(await screen.findByRole("heading", { name: "취소 당시 신청 인원" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "모임 초대" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "크루 카드 공유" })).not.toBeInTheDocument();
+  });
   it("참가자에게 마무리 조작을 제공하지 않고 자기 결과와 대기 수를 구분한다", async () => {
     fixture(false,true);show("detail");
     expect(await screen.findByText("모임 결과")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "함께한 사람" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "모임 초대" })).not.toBeInTheDocument();
     expect(screen.getByText(/내 결과를 확인하세요/)).toBeInTheDocument();
     expect(screen.getByText(/완료 5명 · 확인 대기 1명/)).toBeInTheDocument();
     expect(screen.getByText(/내 기록 · 결과 확인 완료 · 2:05/)).toBeInTheDocument();
@@ -536,7 +554,10 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     });
     setDocData("events/event/participants/test-uid", { verifiedActivityId: "orider_demo" });
     show("detail", undefined, { host });
-    fireEvent.click(await screen.findByRole("button", { name: "크루 카드 공유" }));
+    const share = await screen.findByRole("button", { name: "크루 카드 공유" });
+    const riderSummary = screen.getByText(/완료 5명 · 확인 대기 1명/);
+    expect(share.compareDocumentPosition(riderSummary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(share);
     fireEvent.click(await screen.findByRole("button", { name: "경로·기록은 카드에 안 나와요" }));
     expect(control.getRecap).toHaveBeenCalledTimes(2);
     expect(host).toHaveBeenCalledWith("/ko/activity/orider_demo/edit#activity-visibility");

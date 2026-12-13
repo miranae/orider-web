@@ -391,7 +391,8 @@ function ServerMeetingDetail({
   )
     .slice(0, 180)
     .join("");
-  const completed = data.rideStatus === "FINISHED";
+  const cancelled = meeting.status === "cancelled" || data.rideStatus === "CANCELLED";
+  const completed = !cancelled && data.rideStatus === "FINISHED";
   const { hash, key: locationKey } = useLocation();
   const visible = useRetainedPageVisible();
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -405,7 +406,7 @@ function ServerMeetingDetail({
     if (!hash.startsWith("#meeting-")) return;
     if (revealSection(hash.slice(1))) document.getElementById(hash.slice(1))?.scrollIntoView?.({ block: "start" });
   }, [hash, locationKey]);
-  const live = meeting.status !== "cancelled" && !completed;
+  const live = !cancelled && !completed;
   const busy = pending || !!error;
   const canRide = !!hostNavigate && hostCapabilities.includes(MEETING_RIDE_CAPABILITY) &&
     live && (data.rideStatus === "OPEN" || data.rideStatus === "LIVE") && current?.status === "joined";
@@ -690,10 +691,10 @@ function ServerMeetingDetail({
               </Disclosure>
             )}
           </Card>
-          <div className="cp-meeting-links">
-            <MeetingInviteShare key={`${data.groupId}/${data.eventId}`} groupId={data.groupId} eventId={data.eventId} title={meeting.title} date={meeting.date} time={meeting.time} place={meeting.place} en={en} inviteManagerUid={inviteManagerUid} />
-            {meeting.status !== "cancelled" && <div className="cp-actions"><Link className={buttonClass({variant: "secondary"})} to={`/club/${data.groupId}/meetings/${data.eventId}/live`}>{/* 실내 모임만 가상주행이다. 야외(구분 전 모임 포함)는 그냥 관전이다(#1954). */}{clubText(completed ? "clubMeetingPageCopy.spectator_results" : meeting.venue !== "indoor" ? "clubMeetingPageCopy.spectator_outdoor" : meeting.courseTrack ? "clubMeetingPageCopy.spectator_watch" : "clubMeetingPageCopy.spectator_lobby")}</Link></div>}
-          </div>
+          {!cancelled && <div className="cp-meeting-links">
+            {live && <MeetingInviteShare key={`${data.groupId}/${data.eventId}`} groupId={data.groupId} eventId={data.eventId} title={meeting.title} date={meeting.date} time={meeting.time} place={meeting.place} en={en} inviteManagerUid={inviteManagerUid} />}
+            <div className="cp-actions"><Link className={buttonClass({variant: "secondary"})} to={`/club/${data.groupId}/meetings/${data.eventId}/live`}>{/* 실내 모임만 가상주행이다. 야외(구분 전 모임 포함)는 그냥 관전이다(#1954). */}{clubText(completed ? "clubMeetingPageCopy.spectator_results" : meeting.venue !== "indoor" ? "clubMeetingPageCopy.spectator_outdoor" : meeting.courseTrack ? "clubMeetingPageCopy.spectator_watch" : "clubMeetingPageCopy.spectator_lobby")}</Link></div>
+          </div>}
         </aside>
         <div className="cp-meeting-main">
           {completed && data.completion && (
@@ -711,6 +712,14 @@ function ServerMeetingDetail({
                   onClick={() => void run(async () => {})}
                 />
               </div>
+              {visible && !busy && (
+                <MeetingRecapShare
+                  key={JSON.stringify([locationKey, data.completion.state, data.snapshotSignalVersion])}
+                  eventId={data.eventId}
+                  uid={uid}
+                  publicClubUrl={publicClub ? `${window.location.origin}/${en ? "en" : "ko"}/club/${encodeURIComponent(data.groupId)}` : undefined}
+                />
+              )}
               <div aria-live="polite">
                 {data.completion.summary ? <p>{clubText("clubMeetingPageCopy.finished_pending_dnf_total", { value1: data.completion.summary.finishedCount, value2: data.completion.summary.pendingCount, value3: data.completion.summary.dnfCount, value4: data.completion.summary.totalParticipants })}</p> : <p>{clubText("clubMeetingPageCopy.the_meeting_summary_is_processing_individual")}</p>}
                 {data.completion.own && <p>{clubText("clubMeetingPageCopy.my_recording")} · {data.completion.own.verified
@@ -725,14 +734,6 @@ function ServerMeetingDetail({
                   {rider.status === "FINISHED" && rider.durationMs != null && <> · {Math.floor(rider.durationMs / 60000)}:{String(Math.floor(rider.durationMs / 1000) % 60).padStart(2, "0")}</>}
                 </li>)}
               </ul>}
-              {visible && !busy && (
-                <MeetingRecapShare
-                  key={JSON.stringify([locationKey, data.completion.state, data.snapshotSignalVersion])}
-                  eventId={data.eventId}
-                  uid={uid}
-                  publicClubUrl={publicClub ? `${window.location.origin}/${en ? "en" : "ko"}/club/${encodeURIComponent(data.groupId)}` : undefined}
-                />
-              )}
             </Card>
           )}
           {(extraJoins || meeting.parking || meeting.weather || meeting.fee > 0) && <Card className="cp-preparation-panel">
@@ -843,7 +844,7 @@ function ServerMeetingDetail({
           />
         </div>
         <aside className="cp-meeting-sidebar">
-          <MeetingPeople state={state} meeting={meeting} actor={uid} />
+          <MeetingPeople state={state} meeting={meeting} actor={uid} phase={cancelled ? "cancelled" : completed ? "completed" : "active"} />
           {/* 주최자의 조 편성은 아래 「모임 관리」에서 한다. */}
           {!data.isHost && teamBoard}
         </aside>

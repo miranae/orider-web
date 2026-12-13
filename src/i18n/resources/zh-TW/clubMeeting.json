@@ -411,6 +411,7 @@
     "attendees": "參加名單",
     "this_is_the_roster_at_cancellation": "此為取消當時的名單。取消後不再進行招募或補位。",
     "who_is_joining": "誰會一起來？",
+    "who_joined": "一起參加的人",
     "registrations_when_cancelled": "取消當時的報名人數",
     "capacity_count": "名額 {{count}} 人",
     "capacity_with_reservations": "名額 {{capacity}} 人 · 保留 {{reserved}} 個邀請名額"

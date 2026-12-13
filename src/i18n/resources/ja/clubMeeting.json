@@ -411,6 +411,7 @@
     "attendees": "参加者名簿",
     "this_is_the_roster_at_cancellation": "キャンセル時点の名簿です。キャンセル後の募集・補充は行いません。",
     "who_is_joining": "誰が一緒に来ますか?",
+    "who_joined": "参加した人",
     "registrations_when_cancelled": "キャンセル時点の申込人数",
     "capacity_count": "定員 {{count}}人",
     "capacity_with_reservations": "定員 {{capacity}}人 · 空き枠案内のため{{reserved}}席を確保中"
