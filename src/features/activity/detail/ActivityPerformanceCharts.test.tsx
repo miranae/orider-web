@@ -131,7 +131,12 @@ it("uses the same analysis labels for whole-activity chart statistics", () => {
 });
 
 it.each([true, false])("separates observed and saved ride statistics (web chart: %s)", analysisStyle => {
-  const rawStreams = markRawPartStreams(rawPartChartStreams(), "a".repeat(64));
+  const fixture = rawPartChartStreams();
+  const rawStreams = markRawPartStreams({
+    ...fixture, velocity_smooth: fixture.velocity_smooth!.map((value, index) => index === 0 ? 40 : value),
+    watts: fixture.time!.map((_, index) => index % 2 === 0 ? null : 200),
+    watts_calc: fixture.time!.map(() => 160),
+  }, "a".repeat(64));
   const points = buildSampledData(rawStreams);
   const available = getPerformanceOverlays(points, "ride", "metric", null, "cadence");
   const selected = new Set(available.map(cfg => cfg.key));
@@ -139,27 +144,46 @@ it.each([true, false])("separates observed and saved ride statistics (web chart:
     version: 1, activityRevision: null, contentSelectedRevision: null, sensorOriginActivityId: "current-recording",
   } } as Activity;
   const pending = { inputPending: true, inputCoverage: "pending", avgHr: 151, sensorOriginActivityId: "previous-recording" };
-  const saved = savedActivityMetricsState({ ...pending, savedInputCoverage: "complete", computedAt: Date.UTC(2026, 11, 12) });
-  const chart = (owner: boolean, state = saved) => <ActivityPerformanceCharts analysisStyle={analysisStyle} rawStreams={rawStreams}
-    elevData={points.map(p => ({ distance: p.distance, elevation: p.altitude }))}
-    availableOverlays={available} activeOverlays={selected} focusedOverlayKey={null} toggleOverlay={vi.fn()}
-    chartOverlays={buildChartOverlays(available, selected, points, key => key)} hoverPoint={null}
-    recording={{ activity, owner, state }} summaryStats={buildSummaryStats(rawStreams, null)}
-    sport="ride" recordedRunCadenceUnit={null} metrics={state.metrics} />;
-  const view = render(chart(true));
+  const saved = savedActivityMetricsState({ ...pending, savedInputCoverage: "complete", computedAt: Date.UTC(2026, 11, 12),
+    avgPower: 217, maxPower: 425, maxPower3s: 310, analysisSummary: { schemaVersion: 1, correctedAverages: { averagePower: 221 } } });
+  const chart = (state = saved, preview = false) => {
+    const streams = preview ? { ...rawStreams, watts: rawStreams.time!.map(() => 250) } : rawStreams;
+    const context = preview ? { powerOverride: { source: "virtualPowerOverride" as const, time: rawStreams.time! } } : undefined;
+    const chartPoints = preview ? buildSampledData(streams, context) : points;
+    return <ActivityPerformanceCharts analysisStyle={analysisStyle} rawStreams={streams} powerPreview={preview}
+      sensorSelectionContext={context} elevData={chartPoints.map(p => ({ distance: p.distance, elevation: p.altitude }))}
+      availableOverlays={available} activeOverlays={selected} focusedOverlayKey={null} toggleOverlay={vi.fn()}
+      chartOverlays={buildChartOverlays(available, selected, chartPoints, key => key)} hoverPoint={null}
+      recording={{ activity, state }} summaryStats={null}
+      sport="ride" recordedRunCadenceUnit={null} metrics={state.metrics} />;
+  };
+  const view = render(chart());
   const table = screen.getByRole("table", { name: "저장된 O-Rider 분석값" });
   expect(within(table).getByText("151 bpm")).toBeInTheDocument();
   expect(within(table).queryByText("139 bpm")).not.toBeInTheDocument();
+  expect(within(table).getByText("221 W")).toBeInTheDocument();
+  expect(within(table).getByText("310 W")).toBeInTheDocument();
   if (analysisStyle) {
     const presentation = captured.props.analysisPresentation as AnalysisChartPresentation;
     expect(presentation.lanes.hr?.maximum).toBe("139");
+    expect(presentation.lanes.speed?.average).toBe("18.0");
+    expect(presentation.lanes.power).toMatchObject({ label: "실측 파워", average: "200" });
     expect(presentation.maximumLabel).toBe("관측 최고");
   } else {
     expect(screen.getByText(/관측 최고 139 bpm/)).toBeInTheDocument();
+    expect(screen.getByText(/실측 파워 · 관측 평균 200 W/)).toBeInTheDocument();
   }
   expect(screen.getByText(/이전에 연결했던 센서 기록/)).toBeInTheDocument();
-  view.rerender(chart(false));
+  view.rerender(chart(saved, true));
+  expect(within(table).getByText("221 W")).toBeInTheDocument();
+  if (analysisStyle) {
+    const presentation = captured.props.analysisPresentation as AnalysisChartPresentation;
+    expect(presentation.lanes.power).toMatchObject({ label: "가상 파워", average: "250", maximumLabel: "최고" });
+  } else {
+    expect(screen.getByText(/가상 파워 · 평균 250 W/)).toBeInTheDocument();
+  }
+  view.rerender(chart(savedActivityMetricsState({ avgHr: 151 })));
   expect(screen.queryByText(/이전에 연결했던 센서 기록/)).not.toBeInTheDocument();
-  view.rerender(chart(true, savedActivityMetricsState(pending)));
+  view.rerender(chart(savedActivityMetricsState(pending)));
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
 });

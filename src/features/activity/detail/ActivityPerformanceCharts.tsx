@@ -1,7 +1,7 @@
 import { hasImportedObservations } from "./importedActivityObservations";
 import type { Activity, ActivityStreams } from "@shared/types";
 import { isRawPartStreams } from "../../../services/activityStreamSource";
-import { buildAlignedActivityChartChannels, buildSummaryStats, deriveStreamSensorSummary, type ActivitySensorSelectionContext } from "./activityDetailDerived";
+import { buildAlignedActivityChartChannels, buildRecordedChartSummary, type buildSummaryStats, type ActivitySensorSelectionContext } from "./activityDetailDerived";
 import { useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocale } from "../../../contexts/LocaleContext";
@@ -44,7 +44,7 @@ interface ActivityPerformanceChartsProps {
   chartOverlays: OverlayDataset[];
   hoverPoint: SampledPoint | null;
   summaryStats: ReturnType<typeof buildSummaryStats>;
-  recording?: { activity: Activity; state: ActivityAnalysisModel["serverMetrics"]; owner: boolean };
+  recording?: { activity: Activity; state: ActivityAnalysisModel["serverMetrics"] };
   canonicalSummary?: boolean;
   elevationSuspect?: boolean;
   powerPreview?: boolean;
@@ -72,11 +72,8 @@ export default function ActivityPerformanceCharts({
   const hasStreams = elevData.length > 0;
   const focusedOverlay = availableOverlays.find(cfg => cfg.key === focusedOverlayKey) ?? null;
   const separateStats = sport === "ride" && recording?.activity.source === "orider";
-  const observed = useMemo(() => {
-    if (!separateStats || !rawStreams) return null;
-    const sensors = deriveStreamSensorSummary(rawStreams, sensorSelectionContext);
-    return { stats: buildSummaryStats(rawStreams, sensors), powerSource: sensors?.powerSource };
-  }, [separateStats, rawStreams, sensorSelectionContext]);
+  const observed = useMemo(() => separateStats && rawStreams ? buildRecordedChartSummary(rawStreams, sensorSelectionContext) : null,
+    [separateStats, rawStreams, sensorSelectionContext]);
   const wholeStats = separateStats ? observed?.stats : summaryStats;
   const chartPowerSource = separateStats ? observed?.powerSource : powerSource;
   const chartPowerLabel = chartPowerSource
@@ -127,7 +124,7 @@ export default function ActivityPerformanceCharts({
           keyboardLabel: t("analysisChart.keyboardHelp"),
           elevation: { label: t("page.elevation"), note: elevationSuspect ? t("analysisChart.elevationSuspect") : undefined, maximum: elevationValue(stats?.maxElev), current: elevationValue(hoverIndex == null ? hoverPoint?.altitude : analysisData[hoverIndex]?.elevation), unit: units === "imperial" ? "ft" : "m", formatScale: elevationValue },
           lanes: Object.fromEntries(availableOverlays.map(cfg => [cfg.key, { label: overlayLabel(cfg),
-            ...(!separateStats && powerPreview && cfg.key === "power" ? {
+            ...(powerPreview && cfg.key === "power" ? {
               maximumLabel: t("peakInspector.maximum"),
               averageLabel: t("peakInspector.average"),
             } : {}),
@@ -184,11 +181,13 @@ export default function ActivityPerformanceCharts({
                     const stat = rawStat && sport === "run" && cfg.key === "speed" ? { ...rawStat, avg: rawStat.avg > 0 ? 60 / rawStat.avg * (units === "imperial" ? 1.609344 : 1) : 0 }
                       : rawStat && sport === "run" && cfg.key === "cadence" && recordedRunCadenceUnit != null ? { ...rawStat, avg: runningCadenceSpm(rawStat.avg, recordedRunCadenceUnit) ?? rawStat.avg } : rawStat;
                     if (!stat || !activeOverlays.has(cfg.key)) return [];
+                    const observedLabels = separateStats && !(powerPreview && cfg.key === "power");
                     return [
                       !separateStats && <span key={`${cfg.key}-sep`} style={{ color: 'var(--line)' }}>|</span>,
                       <span key={cfg.key} style={{ color: cfg.dotColor }}>
-                        {separateStats ? `${overlayLabel(cfg)} · ${t("analysisChart.observedAverage")}` : t("page.avgPrefix")} {cfg.formatValue?.(stat.avg) ?? (cfg.key === "speed" ? stat.avg.toFixed(1) : Math.round(stat.avg))} {cfg.unit}
-                        {separateStats && Number.isFinite(stat.max) && ` · ${t("analysisChart.observedMaximum")} ${cfg.key === "speed" ? stat.max.toFixed(1) : Math.round(stat.max)} ${cfg.unit}`}
+                        {separateStats && `${overlayLabel(cfg)} · `}
+                        {t(observedLabels ? "analysisChart.observedAverage" : "page.avgPrefix")} {Number.isFinite(stat.avg) ? cfg.formatValue?.(stat.avg) ?? (cfg.key === "speed" ? stat.avg.toFixed(1) : Math.round(stat.avg)) : "—"} {cfg.unit}
+                        {separateStats && Number.isFinite(stat.max) && ` · ${t(observedLabels ? "analysisChart.observedMaximum" : "peakInspector.maximum")} ${cfg.key === "speed" ? stat.max.toFixed(1) : Math.round(stat.max)} ${cfg.unit}`}
                       </span>,
                     ];
                   })}

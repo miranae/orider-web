@@ -1568,6 +1568,12 @@ export function getAvailableOverlays(sampledData: SampledPoint[]): OverlayConfig
   }));
 }
 
+export function buildRecordedChartSummary(streams: ActivityStreams, context?: ActivitySensorSelectionContext) {
+  const sensors = deriveStreamSensorSummary(streams, context);
+  const measuredPower = !context?.powerOverride && rawPartChartChannel(streams, "watts")?.some(value => value != null && value >= 0);
+  return { stats: buildSummaryStats(streams, sensors), powerSource: measuredPower ? "watts" as const : sensors?.powerSource };
+}
+
 export function buildSummaryStats(
   streams: ActivityStreams | null,
   sensorSummary: StreamSensorSummary | null,
@@ -1578,9 +1584,11 @@ export function buildSummaryStats(
   );
   const stats: Record<string, { avg: number; max: number }> = {};
   const speed = positiveValues(streams?.velocity_smooth).map((value) => value * 3.6);
+  const speedMax = observedMaxSpeedKph(runtimeArray<number>(streams?.velocity_smooth));
   if (speed.length > 0) stats.speed = {
-    avg: speedContext ? averageActivitySpeedKph(speedContext.distanceM, speedContext.movingTimeSec) ?? NaN : average(speed),
-    max: observedMaxSpeedKph(runtimeArray<number>(streams?.velocity_smooth)) ?? NaN,
+    avg: speedContext ? averageActivitySpeedKph(speedContext.distanceM, speedContext.movingTimeSec) ?? NaN
+      : speedMax == null ? NaN : average(speed.filter(value => value <= speedMax)),
+    max: speedMax ?? NaN,
   };
   if (sensorSummary?.averageHeartRate != null && sensorSummary.maxHeartRate != null) {
     stats.hr = { avg: sensorSummary.averageHeartRate, max: sensorSummary.maxHeartRate };
