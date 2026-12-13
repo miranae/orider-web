@@ -74,14 +74,14 @@ function ActivityAnalysisEntry(props: ActivityAnalysisSurfaceProps) {
   const requirePublic = useCallback(() => setPublicMode(true), []);
   if (publicMode) return <ActivityPublicAccess embedded activityId={props.activityId} retryKey={props.retryKey}
     onReady={ignoreAccessReady} onError={props.onError}>
-    {({ model }) => <ActivityAnalysisContent {...props} publicInput={model} />}
+    {({ model, routeParts }) => <ActivityAnalysisContent {...props} publicInput={model} publicRouteParts={routeParts} />}
   </ActivityPublicAccess>;
   return <ActivityAnalysisContent {...props} onPublicAccessRequired={requirePublic} />;
 }
 
 function ActivityAnalysisContent({
-  activityId, retryKey, onReady, onError, section, onFirstContent, publicInput, onPublicAccessRequired,
-}: ActivityAnalysisSurfaceProps & { publicInput?: PublicActivityModelInput; onPublicAccessRequired?: () => void }) {
+  activityId, retryKey, onReady, onError, section, onFirstContent, publicInput, publicRouteParts, onPublicAccessRequired,
+}: ActivityAnalysisSurfaceProps & { publicInput?: PublicActivityModelInput; publicRouteParts?: [number, number][][]; onPublicAccessRequired?: () => void }) {
   const [peakSelection, setPeakSelection] = useState<{ activityId: string; peak: RidePeakEffort | null }>({ activityId, peak: null });
   const { selected: savedAnalysis, select: selectSavedAnalysis } = useSavedActivityAnalysisSelection(activityId);
   const model = useActivityAnalysisModel(activityId, publicInput, savedAnalysis, { ownerProbeOnly: true });
@@ -318,7 +318,9 @@ function ActivityAnalysisContent({
           if (peak && !model.streams && !model.loadingStreams) model.requestStreams();
           if (peak && ride) requestAnimationFrame(() => content.current?.querySelector('[data-testid="K22-8"]')?.scrollIntoView?.({ block: "start" }));
         }} />;
-  const charts = !showingSaved && (model.sport === "run" || model.sport === "ride") && <ActivityDetailedCharts key={activityId} model={serverMetrics === model.serverMetrics ? model : { ...model, serverMetrics }} elevationSuspect={presentation?.routeLoad?.elevationSuspect} highlightedPeak={selectedPeak} onClearHighlightedPeak={() => setPeakSelection({ activityId, peak: null })} />;
+  const charts = !showingSaved && (model.sport === "run" || model.sport === "ride") && <ActivityDetailedCharts key={activityId}
+    model={serverMetrics === model.serverMetrics ? model : { ...model, serverMetrics }} publicRouteParts={publicRouteParts}
+    elevationSuspect={presentation?.routeLoad?.elevationSuspect} highlightedPeak={selectedPeak} onClearHighlightedPeak={() => setPeakSelection({ activityId, peak: null })} />;
   const ai = model.activity?.id === activityId && (model.sport === "ride" || model.sport === "run") && <div data-testid="K22-5"><AiRideAnalysisCard
         activityId={activityId} enabled sport={model.sport} isActivityOwner={model.isActivityOwner}
         summaryPreview={model.activity?.aiSummaryPreview} summaryPreviewEn={model.activity?.aiSummaryPreview_en} /></div>;
