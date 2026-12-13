@@ -637,8 +637,8 @@ export function CanonicalActivityRouteThumbnail({
     const ownedSlot = captureSlot;
     if (captured.current || !needsCapture || ownedSlot?.identity !== captureIdentity) return;
     const mapCanvas = captureRef.current?.querySelector("canvas");
-    if (!isMapCanvasDrawable(mapCanvas)) {
-      // 숨은 문서·잃은 WebGL 문맥에서는 찍지 않는다. 슬롯을 내려 지도를 치우고, 다시 보이면 새 슬롯으로 처음부터 찍는다.
+    if (isDocumentHidden()) {
+      // 숨은 문서에서는 찍지 않는다. 슬롯을 내려 지도를 치우고, 다시 보이면 새 슬롯으로 처음부터 찍는다.
       releaseCaptureSlot(ownedSlot.token);
       if (mounted.current) setCaptureSlot((current) => current === ownedSlot ? null : current);
       return;
@@ -654,6 +654,8 @@ export function CanonicalActivityRouteThumbnail({
     let phase: MapThumbnailPhase = "capture";
     try {
       if (!mapCanvas) throw new Error("map-thumbnail/canvas-not-found");
+      // 보이는 상태에서 WebGL 문맥을 잃으면 기다려도 돌아온다는 보장이 없다. 실패로 정착시켜 호스트가 다시 시도하게 한다.
+      if (isMapCanvasContextLost(mapCanvas)) throw new Error("map-thumbnail/webgl-context-lost");
       const snapshot = copyCanonicalMapThumbnailCanvas(mapCanvas, dimensions);
       // 빈(한 가지 색) 캔버스는 정본으로 올리지 않는다 — 검정 썸네일이 남으면 다시 만들어지지 않는다(#2306).
       if (isBlankMapThumbnailCanvas(snapshot)) throw new Error("map-thumbnail/blank-capture");
@@ -1081,46 +1083,55 @@ export function getCanonicalMapThumbnailCrop(
   };
 }
 
-/** 문서가 보이고 지도 캔버스의 WebGL 문맥이 살아 있어야 찍을 수 있다. */
-export function isMapCanvasDrawable(mapCanvas: HTMLCanvasElement | null | undefined): boolean {
-  if (typeof document !== "undefined" && document.visibilityState !== "visible") return false;
-  if (!mapCanvas) return true; // 캔버스 없음은 기존 canvas-not-found 실패로 처리한다.
-  const gl = mapCanvas.getContext("webgl2") ?? mapCanvas.getContext("webgl");
-  return !gl?.isContextLost?.();
+/** 문서가 숨어 있으면(앱 백그라운드 등) 지도 캔버스를 찍지 않고 다시 보일 때까지 기다린다. */
+export function isDocumentHidden(): boolean {
+  return typeof document !== "undefined" && document.visibilityState !== "visible";
 }
 
-const BLANK_SAMPLE_SIZE = 32;
-/** 표본 화소가 이 비율 이상 같은 색(채널 차 이 값 이하)이면 빈 캔버스로 본다. 경로 선·지형이 있는 지도는 훨씬 다양하다. */
-const BLANK_UNIFORM_RATIO = 0.995;
-const BLANK_CHANNEL_TOLERANCE = 6;
+/** 지도 캔버스의 WebGL 문맥을 잃었는지 본다. 잃은 문맥의 버퍼는 검게 읽힌다. */
+export function isMapCanvasContextLost(mapCanvas: HTMLCanvasElement): boolean {
+  const gl = mapCanvas.getContext("webgl2") ?? mapCanvas.getContext("webgl");
+  return gl?.isContextLost?.() === true;
+}
 
-/** 축소 표본이 거의 한 색(검정·투명 포함)인지 본다. 표본을 읽을 수 없으면 빈 것으로 보지 않는다. */
-export function isBlankMapThumbnailCanvas(output: HTMLCanvasElement): boolean {
-  const sample = document.createElement("canvas");
-  sample.width = BLANK_SAMPLE_SIZE;
-  sample.height = BLANK_SAMPLE_SIZE;
-  const context = sample.getContext("2d", { willReadFrequently: true });
-  if (!context) return false;
-  context.drawImage(output, 0, 0, BLANK_SAMPLE_SIZE, BLANK_SAMPLE_SIZE);
-  let data: Uint8ClampedArray;
-  try {
-    data = context.getImageData(0, 0, BLANK_SAMPLE_SIZE, BLANK_SAMPLE_SIZE).data;
-  } catch {
-    return false;
-  }
-  const total = BLANK_SAMPLE_SIZE * BLANK_SAMPLE_SIZE;
-  // 표본 크기가 맞지 않으면(읽기 실패·모의 문맥) 판단하지 않는다.
-  if (!data || data.length !== total * 4) return false;
+const BLANK_CHANNEL_TOLERANCE = 6;
+/**
+ * 배경색과 다른 화소가 전체의 이 비율 이하이면 빈 캔버스로 본다. 축소 표본은 얇은 경로를 놓치므로
+ * 원본 해상도 전체를 훑는다. 2560x914 에 1px 세로선 하나(0.04%)도 빈 것으로 보지 않는다.
+ */
+const BLANK_MAX_DIFFERENT_RATIO = 0.0001;
+
+/** RGBA 화소 배열이 거의 한 색(검정·투명 포함)인지 본다. 첫 화소를 배경색으로 삼는다. */
+export function isUniformPixelData(data: ArrayLike<number>): boolean {
+  const total = Math.floor(data.length / 4);
+  if (total === 0) return false;
   const channel = (index: number) => data[index] ?? 0;
   const firstTransparent = channel(3) <= BLANK_CHANNEL_TOLERANCE;
   const near = (index: number, offset: number) => Math.abs(channel(index + offset) - channel(offset)) <= BLANK_CHANNEL_TOLERANCE;
-  let same = 0;
-  for (let i = 0; i < data.length; i += 4) {
+  const limit = Math.floor(total * BLANK_MAX_DIFFERENT_RATIO);
+  let different = 0;
+  for (let i = 0; i < total * 4; i += 4) {
     // 투명 화소끼리는 색 채널과 상관없이 같은 것으로 본다.
-    const transparent = firstTransparent && channel(i + 3) <= BLANK_CHANNEL_TOLERANCE;
-    if (transparent || (near(i, 0) && near(i, 1) && near(i, 2) && near(i, 3))) same++;
+    if (firstTransparent && channel(i + 3) <= BLANK_CHANNEL_TOLERANCE) continue;
+    if (near(i, 0) && near(i, 1) && near(i, 2) && near(i, 3)) continue;
+    if (++different > limit) return false;
   }
-  return same / total >= BLANK_UNIFORM_RATIO;
+  return true;
+}
+
+/** 업로드할 캔버스가 거의 한 색인지 본다. 화소를 읽을 수 없으면 빈 것으로 보지 않는다. */
+export function isBlankMapThumbnailCanvas(output: HTMLCanvasElement): boolean {
+  const { width, height } = output;
+  if (width <= 0 || height <= 0) return false;
+  let data: ArrayLike<number> | undefined;
+  try {
+    data = output.getContext("2d", { willReadFrequently: true })?.getImageData(0, 0, width, height).data;
+  } catch {
+    return false;
+  }
+  // 크기가 맞지 않으면(읽기 실패·모의 문맥) 판단하지 않는다.
+  if (!data || data.length !== width * height * 4) return false;
+  return isUniformPixelData(data);
 }
 
 export function copyCanonicalMapThumbnailCanvas(

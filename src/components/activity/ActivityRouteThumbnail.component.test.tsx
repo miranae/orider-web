@@ -5,7 +5,7 @@ import {
   mockCallableInvocations,
   setCallableImplementation,
 } from "../../__tests__/mocks/firebase";
-import PublicActivityRouteThumbnail, { CanonicalActivityRouteThumbnail as ActivityRouteThumbnail } from "./ActivityRouteThumbnail";
+import PublicActivityRouteThumbnail, { CanonicalActivityRouteThumbnail as ActivityRouteThumbnail, isUniformPixelData } from "./ActivityRouteThumbnail";
 import type { PublicActivityMap } from "../../services/publicActivityMaps";
 import { resetRuntimeConfigForTests } from "../../services/runtimeConfig";
 import type { Map as MapboxMap } from "mapbox-gl";
@@ -486,18 +486,38 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
   });
 
   // #2306: 앱이 백그라운드에서 돌아오면 WebView 의 지도 캔버스가 검게 찍혀 정본으로 올라갔다.
-  function mockSampledPixels(pixel: (index: number) => [number, number, number, number]) {
-    // 전역 setup 의 2D 문맥 모의를 그대로 쓰고 표본 화소만 바꾼다.
+  type Rgba = [number, number, number, number];
+  function mockSampledPixels(pixel: (x: number, y: number, width: number) => Rgba, webglContextLost = false) {
+    // 전역 setup 의 2D 문맥 모의를 그대로 쓰고, 업로드 캔버스 원본 해상도의 화소만 바꾼다.
     const base = document.createElement("canvas").getContext("2d") as unknown as Record<string, unknown>;
-    return vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    const context = {
       ...base,
       getImageData: (_x: number, _y: number, width: number, height: number) => {
         const data = new Uint8ClampedArray(width * height * 4);
-        for (let index = 0; index < width * height; index++) data.set(pixel(index), index * 4);
+        for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) data.set(pixel(x, y, width), (y * width + x) * 4);
         return { data };
       },
-    } as unknown as CanvasRenderingContext2D);
+    };
+    return vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(((kind: string) =>
+      kind.startsWith("webgl") ? { isContextLost: () => webglContextLost } : context) as unknown as typeof HTMLCanvasElement.prototype.getContext);
   }
+  const mapBackground: Rgba = [232, 236, 228, 255];
+  const routeColour: Rgba = [252, 76, 2, 255];
+  /** 단색 지도 바탕 위에 1px 남북 경로 하나만 지나가는 원본 화소. */
+  const thinNorthSouthRoute = (x: number, _y: number, width: number): Rgba => x === Math.floor(width / 2) ? routeColour : mapBackground;
+
+  it("judges blank pixels at full resolution so a thin route on a 2560x914 canvas is kept", () => {
+    const width = 2560, height = 914;
+    const pixels = (pixel: (x: number) => Rgba) => {
+      const data = new Uint8ClampedArray(width * height * 4);
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) data.set(pixel(x), (y * width + x) * 4);
+      return data;
+    };
+    expect(isUniformPixelData(pixels(x => thinNorthSouthRoute(x, 0, width)))).toBe(false);
+    expect(isUniformPixelData(pixels(() => mapBackground))).toBe(true);
+    expect(isUniformPixelData(pixels(() => [0, 0, 0, 255]))).toBe(true);
+    expect(isUniformPixelData(pixels(() => [0, 0, 0, 0]))).toBe(true);
+  });
 
   it("does not capture while the document is hidden and captures once it is visible again", async () => {
     installSuccessfulCoordinator();
@@ -518,9 +538,9 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
   });
 
   it.each([
-    { label: "black", pixel: (): [number, number, number, number] => [0, 0, 0, 255] },
-    { label: "transparent", pixel: (): [number, number, number, number] => [0, 0, 0, 0] },
-    { label: "single colour", pixel: (): [number, number, number, number] => [210, 220, 230, 255] },
+    { label: "black", pixel: (): Rgba => [0, 0, 0, 255] },
+    { label: "transparent", pixel: (): Rgba => [0, 0, 0, 0] },
+    { label: "single colour", pixel: (): Rgba => mapBackground },
   ])("does not upload a $label capture and reports capture_blank", async ({ pixel }) => {
     installSuccessfulCoordinator();
     resetRuntimeConfigForTests({ activityThumbnailSampleRate: 1 });
@@ -546,22 +566,43 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     }
   });
 
-  it("uploads a capture that shows a route over the map", async () => {
+  it("uploads a capture whose only detail is a thin north-south route", async () => {
     installSuccessfulCoordinator();
-    // 밝은 지도 바탕 위에 대각선 경로가 지나가는 표본.
-    const canvas = mockSampledPixels(index => {
-      const x = index % 32, y = Math.floor(index / 32);
-      return Math.abs(x - y) <= 1 ? [252, 76, 2, 255] : [232 + (x % 4), 236, 228 + (y % 3), 255];
-    });
+    const canvas = mockSampledPixels(thinNorthSouthRoute);
     try {
       renderWithProviders(<ActivityRouteThumbnail {...baseProps} />,
         { authenticated: true, user: { uid: baseProps.userId } });
       await waitFor(() => expect(thumbnailInvocations()).toHaveLength(2));
-      expect(thumbnailInvocations()[1].name).toBe("finalizeActivityMapThumbnailUpload");
+      expect(thumbnailInvocations()[1]?.name).toBe("finalizeActivityMapThumbnailUpload");
     } finally {
       canvas.mockRestore();
     }
   });
+
+  it("settles as a failed capture when the visible map loses its WebGL context", async () => {
+    installSuccessfulCoordinator();
+    resetRuntimeConfigForTests({ activityThumbnailSampleRate: 1 });
+    thumbnailAnalytics.track.mockClear();
+    const canvas = mockSampledPixels(thinNorthSouthRoute, true);
+    const onSettled = vi.fn();
+    try {
+      liveMaps.maps[baseProps.activityId] = {
+        activityId: baseProps.activityId, revision: "context-lost",
+        contentRevision: 1, contentSelectedRevision: 1,
+        mapPreview: { encodedPolyline: baseProps.polyline, imageUrl: null },
+      };
+      renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} captureOnly onSettled={onSettled} />,
+        { authenticated: true, user: { uid: baseProps.userId } });
+      await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(thumbnailAnalytics.track).toHaveBeenCalledWith("activity_map_thumbnail",
+        expect.objectContaining({ reason: "capture_failed" })));
+      expect(thumbnailInvocations()).toHaveLength(0);
+    } finally {
+      canvas.mockRestore();
+      resetRuntimeConfigForTests();
+    }
+  });
+
 
   it("keeps a published wide image when the same revision's preview hash changes", async () => {
     const oldImage = storageUrl("activity-123.r1.route-v2-05b5fd248435068c.webp");
