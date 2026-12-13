@@ -98,6 +98,7 @@ import SegmentEffortsCard from "../components/activity/SegmentEffortsCard";
 import { segmentHistoryPath } from "../features/segments/segmentHistoryNavigation";
 import { logClientError } from "../services/errorLogger";
 import { Button, Card, IconButton, Text, ToggleButton, ToggleControls, buttonClass } from "../theme/components";
+import { ActivityRouteReadiness } from "../features/activity/detail/ActivityAnalysisReadiness";
 import { ErrorState } from "../components/redesign";
 import { formatDuration, formatTime, type SegmentEffortData } from "../features/activity/detail/activityDetailUtils";
 import { ActivityStatsGrid, hasSecondaryActivityStats } from "../features/activity/detail/ActivityStatsGrid";
@@ -1391,7 +1392,11 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         distance={analysisPresentation?.session.distanceKm != null ? distVal(analysisPresentation.session.distanceKm * 1000) : undefined} distanceUnit={distUnit}
         workKj={activePowerOverride || suppressServerPowerMetrics ? null : latestMetrics?.workKj}
       />}
-      {activeTab === "analysis" && sport === "ride" && <div className="activity-analysis-exploration-toggle" data-testid="K22-8"><Button variant="outline" aria-expanded={analysisExploreOpen} aria-controls="activity-analysis-exploration" onClick={() => setAnalysisExploreOpen(value => !value)}>{t("analysisReading.exploration")}<ChevronDown size={ICON_SIZE.md} aria-hidden="true" /></Button><Text as="p" variant="caption" tone="tertiary">{t("analysisReading.explorationHint")}</Text></div>}
+      {activeTab === "analysis" && sport === "ride" && <div className="activity-analysis-exploration-toggle" data-testid="K22-8">
+        <Button variant="outline" aria-expanded={analysisExploreOpen} aria-controls="activity-analysis-exploration" onClick={() => setAnalysisExploreOpen(value => !value)}>{t("analysisReading.exploration")}<ChevronDown size={ICON_SIZE.md} aria-hidden="true" /></Button>
+        <Text as="p" variant="caption" tone="tertiary">{t("analysisReading.explorationHint")}</Text>
+        {!selectedAnalysis && <ActivityRouteReadiness state={serverMetrics} owner={isActivityOwner} hasRoute={publicAccess ? !!(publicAccess.routeParts?.length || activity.thumbnailTrack) : hasTrack} />}
+      </div>}
       {elevationSuspect && (!analysisExploreOpen || !hasElevationSamples || elevData.length === 0) && <Text as="p" variant="caption" tone="secondary" className="activity-analysis-exploration-toggle">{t("analysisChart.elevationSuspect")}</Text>}
       <div id="activity-analysis-exploration" hidden={cyclingAnalysis && !analysisExploreOpen} className="activity-detail-hero" data-analysis={activeTab === "analysis"} data-reading-width={cyclingAnalysis || undefined} data-testid="activity-detail-hero">
       <div id="activity-route-map" className="activity-detail-map relative" data-testid="D1-1" ref={runLocationAnchor} tabIndex={hasTrack ? -1 : undefined} role={hasTrack ? "region" : undefined} aria-label={hasTrack ? t("segments.mapRegion") : undefined}>

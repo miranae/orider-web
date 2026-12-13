@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { ActivityMetricsSection } from "@shared/types/activity-metrics";
 import type { UseActivityMetricsState } from "../../../hooks/useActivityMetrics";
-import { Spinner, Stack, Text } from "../../../theme/components";
+import { Chip, Spinner, Stack, Text } from "../../../theme/components";
 
 export function previousAnalysisTime(state: UseActivityMetricsState | undefined, language: string) {
   if (state?.status !== "stale") return null;
@@ -38,5 +38,19 @@ export function ActivityAnalysisReadiness({ status, time, label }: {
   return <>
     {(status.pending || status.recalculating) && <ActivityAnalysisProgress message={qualify(t("analysisReading.sectionPending"))} />}
     {time && !status.pending && <Text as="p" variant="bodySmall" tone="secondary">{qualify(t("analysisReading.zonePrevious", { time }))}</Text>}
+  </>;
+}
+
+export function ActivityRouteReadiness({ state, owner, hasRoute }: {
+  state: UseActivityMetricsState | undefined;
+  owner: boolean;
+  hasRoute: boolean;
+}) {
+  const { t } = useTranslation("activity");
+  if (!owner && !hasRoute) return null;
+  const status = analysisReadiness(state, "route");
+  return <>
+    {status.reference && hasRoute && <Chip>{t("analysisReading.zoneReference")}</Chip>}
+    <ActivityAnalysisReadiness status={status} time={null} />
   </>;
 }

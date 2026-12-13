@@ -3,7 +3,11 @@ import { expect, it, vi } from "vitest";
 import ActivityAnalysisSurface from "./ActivityAnalysisSurface";
 
 vi.mock("../../contexts/LocaleContext", () => ({ useLocale: () => ({ units: "metric" }) }));
-const props = vi.hoisted(() => ({ analysis: vi.fn() }));
+const props = vi.hoisted(() => ({
+  analysis: vi.fn(),
+  charts: vi.fn(),
+  routeParts: [[[37, 127], [37.01, 127.01]]],
+}));
 vi.mock("../../hooks/useActivityAnalysisModel", () => ({ useActivityAnalysisModel: () => ({
   activity: { id: "public", nickname: "Visitor ride" }, sport: "ride", isActivityOwner: false,
   loadingActivity: false, activityProcessing: false, loadingStreams: false, showStreamSpinner: false,
@@ -15,9 +19,14 @@ vi.mock("../../hooks/useActivityAnalysisModel", () => ({ useActivityAnalysisMode
 }) }));
 // 비소유자 활동은 공개 접근 경로에서 허가된 모델을 받는다.
 vi.mock("../../features/activity/detail/ActivityPublicAccess", () => ({
-  ActivityPublicAccess: ({ children }: { children: (value: unknown) => unknown }) => children({ model: { activity: { id: "public" }, metrics: { status: "ready", metrics: null } } }),
+  ActivityPublicAccess: ({ children }: { children: (value: unknown) => unknown }) => children({
+    model: { activity: { id: "public" }, metrics: { status: "ready", metrics: null } },
+    routeParts: props.routeParts,
+  }),
 }));
-vi.mock("../../features/activity/detail/ActivityDetailedCharts", () => ({ default: () => null }));
+vi.mock("../../features/activity/detail/ActivityDetailedCharts", () => ({
+  default: (value: unknown) => { props.charts(value); return null; },
+}));
 vi.mock("../../components/activity/AiRideAnalysisCard", () => ({ default: () => null }));
 vi.mock("../../components/AnalysisTab", () => ({
   default: (value: { renderSections: (sections: import("../../components/AnalysisTab").ActivityAnalysisSections) => React.ReactNode }) => {
@@ -31,4 +40,5 @@ it("uses the shared ride analysis for a visitor without turning the threshold no
   expect(within(screen.getByTestId("K22-14")).queryByRole("link")).not.toBeInTheDocument();
   expect(within(screen.getByTestId("K22-3")).getByText("Stored zones")).toBeVisible();
   expect(props.analysis).toHaveBeenCalledWith(expect.objectContaining({ isOwner: false }));
+  expect(props.charts).toHaveBeenCalledWith(expect.objectContaining({ publicRouteParts: props.routeParts }));
 });
