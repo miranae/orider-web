@@ -3030,6 +3030,7 @@
     "hrZonesLockedOther": "Heart rate zones need this rider’s maximum heart rate.",
     "zoneReference": "For reference",
     "powerPending": "Calculating peak power.",
+    "sectionPending": "Calculating analysis.",
     "zonePending": "Calculating zones.",
     "zonePrevious": "Previous analysis as of {{time}}",
     "estimatedPowerNoRecords": "Estimated power does not count toward personal records.",

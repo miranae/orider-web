@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ActivityOverviewPresentation } from "@shared/types/activity-overview";
 import { renderWithProviders } from "../../../__tests__/utils/renderWithProviders";
+import { savedActivityMetricsState } from "../../../services/savedActivityMetrics";
 import { ActivityAnalysisSummary } from "./ActivityAnalysisSummary";
 
 function presentation(
@@ -17,6 +18,35 @@ function presentation(
 }
 
 describe("cycling analysis summary", () => {
+  it("keeps the summary in place before the first load result and hides provisional load", () => {
+    const serverMetrics = savedActivityMetricsState({
+      inputPending: true, inputCoverage: "pending", sectionReadiness: { sections: { load: { status: "pending" } } },
+    });
+    const view = renderWithProviders(<ActivityAnalysisSummary isOwner serverMetrics={serverMetrics} />);
+    expect(within(screen.getByTestId("K22-7")).getByRole("status")).toHaveTextContent(/계산하고 있어요/);
+    view.rerender(<ActivityAnalysisSummary isOwner serverMetrics={serverMetrics} averageHeartRate={135}
+      presentation={presentation("available", "available", { load: 62, normalizedPowerW: 190, intensityFactor: 0.74 })} />);
+    const summary = within(screen.getByTestId("K22-7"));
+    expect(summary.queryByText("62")).not.toBeInTheDocument();
+    expect(summary.queryByLabelText(/IF/)).not.toBeInTheDocument();
+    expect(summary.getByText("135")).toBeVisible();
+  });
+
+  it("shows dated reference load while a fresh revision is pending", () => {
+    const serverMetrics = savedActivityMetricsState({
+      computedAt: Date.UTC(2026, 11, 12, 8, 51), inputPending: true, inputCoverage: "pending",
+      savedInputCoverage: "partial_terminal", sectionReadiness: { sections: { load: { status: "partial_terminal" } } },
+      pendingSectionReadiness: { sections: { load: { status: "pending" } } },
+    });
+    renderWithProviders(<ActivityAnalysisSummary isOwner={false} serverMetrics={serverMetrics}
+      presentation={presentation("available", "available", { load: 62 })} />);
+    const summary = within(screen.getByTestId("K22-7"));
+    expect(summary.getByText("62")).toBeVisible();
+    expect(summary.getByText("참고")).toBeVisible();
+    expect(summary.getByText(/이전 분석 · .+ 기준/)).toBeVisible();
+    expect(summary.getByRole("status")).toBeVisible();
+  });
+
   it("shows stored power and sensor readings for a measured ride", () => {
     const ride = presentation("available", "available", { load: 62, loadKind: "tss", normalizedPowerW: 190, intensityFactor: 0.74 });
     renderWithProviders(<ActivityAnalysisSummary presentation={ride} isOwner averageHeartRate={135} averageCadence={89} />);

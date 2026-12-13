@@ -344,6 +344,45 @@ it("keeps the highest-power section in place while the first power result is pen
   expect(power.queryByText("peak locator")).not.toBeInTheDocument();
 });
 
+it("shows first load and reserve progress without revealing provisional values", () => {
+  const input = props(rich);
+  fixture.raw = { load: <p>provisional load</p>, anaerobic: <p>provisional reserve</p> };
+  const serverMetrics = savedActivityMetricsState({
+    inputPending: true, inputCoverage: "pending",
+    sectionReadiness: { sections: { load: { status: "pending" }, power: { status: "pending" } } },
+  });
+  const view = renderWithProviders(<ActivityAnalysisBody {...input} analysisProps={null} serverMetrics={serverMetrics} />);
+  for (const [id, value] of [["K22-9", "provisional load"], ["K22-10", "provisional reserve"]]) {
+    const section = within(screen.getByTestId(id));
+    expect(section.getByRole("status")).toHaveTextContent(/계산하고 있어요/);
+    expect(section.queryByText(value)).not.toBeInTheDocument();
+    expect(section.queryByText(/이전 분석 · .+ 기준/)).not.toBeInTheDocument();
+  }
+  view.rerender(<ActivityAnalysisBody {...input} serverMetrics={serverMetrics} analysisProps={{ ...input.analysisProps, isVirtualPower: true }} />);
+  expect(screen.queryByTestId("K22-10")).not.toBeInTheDocument();
+});
+
+it("keeps saved load and reserve visible during recalculation and marks their evidence separately", () => {
+  const input = props(rich);
+  fixture.raw = { load: <p>stored load</p>, anaerobic: <p>stored reserve</p> };
+  input.analysisProps.serverMetrics = savedActivityMetricsState({
+    tss: 42, computedAt: Date.UTC(2026, 11, 12, 8, 51), inputPending: true, inputCoverage: "pending", savedInputCoverage: "partial_terminal",
+    sectionReadiness: { sections: { load: { status: "partial_terminal" }, power: { status: "final" } } },
+    pendingSectionReadiness: { sections: { load: { status: "pending" }, power: { status: "pending" } } },
+  });
+  renderWithProviders(<ActivityAnalysisBody {...input} />);
+  const training = within(screen.getByTestId("K22-9"));
+  expect(training.getByText("참고")).toBeVisible();
+  expect(training.getByText("stored load")).toBeInTheDocument();
+  expect(training.getByText(/이전 분석 · .+ 기준/)).toBeVisible();
+  expect(training.getByRole("status")).toBeVisible();
+  const reserve = within(screen.getByTestId("K22-10"));
+  expect(reserve.queryByText("참고")).not.toBeInTheDocument();
+  expect(reserve.getByText("stored reserve")).toBeVisible();
+  expect(reserve.getByText(/이전 분석 · .+ 기준/)).toBeVisible();
+  expect(reserve.getByRole("status")).toBeVisible();
+});
+
 it("keeps dated power and zone readings while new power input is pending", () => {
   const input = { ...props(), benchmark: null, peakInspector: null };
   fixture.raw = { context: {
