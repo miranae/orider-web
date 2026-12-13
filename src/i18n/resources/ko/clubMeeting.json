@@ -611,6 +611,7 @@
     "waitlist_position": "대기 {{value1}}번째",
     "attending": "참석 신청 완료",
     "this_meeting_was_cancelled": "취소된 모임입니다.",
+    "this_meeting_has_ended": "마무리된 모임입니다.",
     "this_meeting_has_ended_check_your": "마무리된 모임입니다. 아래에서 내 결과를 확인하세요.",
     "my_attendance": "내 참석",
     "ride_together_indoors": "실내에서 함께 타기",

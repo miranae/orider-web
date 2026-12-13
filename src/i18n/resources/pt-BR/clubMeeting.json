@@ -596,6 +596,7 @@
     "waitlist_position": "Posição na lista de espera: {{value1}}",
     "attending": "Confirmado",
     "this_meeting_was_cancelled": "Este encontro foi cancelado.",
+    "this_meeting_has_ended": "Este encontro terminou.",
     "this_meeting_has_ended_check_your": "Este encontro terminou. Veja seu resultado abaixo.",
     "my_attendance": "Minha presença",
     "ride_together_indoors": "Pedalem juntos no indoor",
