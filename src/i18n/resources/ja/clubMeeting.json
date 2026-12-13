@@ -596,6 +596,7 @@
     "waitlist_position": "キャンセル待ち {{value1}}番目",
     "attending": "参加申込済み",
     "this_meeting_was_cancelled": "キャンセルされたミーティングです。",
+    "this_meeting_has_ended": "終了したミーティングです。",
     "this_meeting_has_ended_check_your": "終了したミーティングです。下で自分の結果を確認してください。",
     "my_attendance": "自分の参加状況",
     "ride_together_indoors": "屋内で一緒に走る",

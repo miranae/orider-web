@@ -615,6 +615,7 @@
     "waitlist_position": "Waitlist position {{value1}}",
     "attending": "Attending",
     "this_meeting_was_cancelled": "This meeting was cancelled.",
+    "this_meeting_has_ended": "This meeting has ended.",
     "this_meeting_has_ended_check_your": "This meeting has ended. Check your result below.",
     "my_attendance": "My attendance",
     "ride_together_indoors": "Ride together indoors",
