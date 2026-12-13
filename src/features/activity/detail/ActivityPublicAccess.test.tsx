@@ -1,3 +1,4 @@
+import { ACTIVITY_METRICS_VERSION } from "@shared/types/activity-metrics";
 import { encodePolyline } from "../../../utils/polyline";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -51,6 +52,17 @@ it("retains the server's source, group, segment count and measured zero in the s
   render(<Probe />);
   expect(await screen.findByText('{"source":"health_connect","group":"ride","count":4,"power":0}')).toBeVisible();
 });
+it.each(["complete", "partial_terminal", undefined])("marks previous public averages as retained only with saved coverage %s", async coverage => {
+  state.load.mockResolvedValue({ ...detail, metrics: {
+    version: ACTIVITY_METRICS_VERSION, avgPower: 142, inputPending: true, inputCoverage: "pending", savedInputCoverage: coverage,
+  } });
+  render(<MemoryRouter><ActivityPublicAccess {...options}>{({ model }) => {
+    const { status, metrics } = model.metrics;
+    return <output>{JSON.stringify([status, metrics?.inputPending, metrics?.inputCoverage, metrics?.avgPower])}</output>;
+  }}</ActivityPublicAccess></MemoryRouter>);
+  expect(await screen.findByText(JSON.stringify([coverage === undefined ? "ready" : "stale", coverage === undefined, coverage ?? "pending", 142]))).toBeVisible();
+});
+
 it("masks the previous detail immediately on same-UID session replacement", async () => {
   const view = render(<Probe />);
   await screen.findByText(/health_connect/);

@@ -32,13 +32,14 @@ import type { MapRef } from "react-map-gl/mapbox";
 import "./ClubSurface.css";
 import "./GroupRidePage.css";
 import { EmptyState, ErrorState } from "../../components/redesign";
-import { Button, Card, Checkbox, DataTable, IconButton, Section, type DataTableColumn, ChartHeader, ChartLegend, ChartValue, MapControlButton, MapNavigation, MapResizeControls, Text, ToggleButton, ToggleControls } from "../../theme/components";
+import { Button, Card, DataTable, IconButton, Section, type DataTableColumn, ChartHeader, ChartValue, MapControlButton, MapNavigation, MapResizeControls, Text, ToggleButton, ToggleControls } from "../../theme/components";
 import { useOriderTheme } from "../../theme";
 import { FUNCTIONAL_COLORS } from "../../theme/generated";
-import { getComparisonSeriesColors } from "../../theme/charts/comparisonSeriesColors";
+import { getPersonSeriesColors } from "../../theme/charts/comparisonSeriesColors";
 import { observedRideRange } from "./groupRideRangeMetrics";
 import { groupRideClock, nearestClockSample, clockSampleTolerance } from "./groupRideClock";
 import { GroupRideOverlayControls } from "./GroupRideOverlayControls";
+import { groupRideRecordColors } from "./groupRideColors";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 
 
@@ -71,7 +72,7 @@ function GroupRideContent() {
   const { group } = useGroup(groupId);
   const { variant, theme } = useOriderTheme();
   const darkMapCasing = variant === theme.scheme.dark;
-  const riderColors = getComparisonSeriesColors(darkMapCasing ? "dark" : "light");
+  const riderColors = getPersonSeriesColors(darkMapCasing ? "dark" : "light");
   const { context: loadedActivityContext, activities: loadedActivities, loading, loadingMore, error: loadError, hasMore, limited, loadMore, refresh } = useGroupRideActivities(rideId, user);
   const { streams, riderNames, pendingStreams, streamErrors, retryStreams } = useGroupRideReadResources(loadedActivities, loadedActivityContext, services);
   const activities = useMemo(() => loadedActivities.map((activity, index) => ({
@@ -96,7 +97,8 @@ function GroupRideContent() {
     return [activity.id, collisions.length > 1 ? `${label} · ${t("ridePage.recordNumber", { number: [...collisions].sort((a, b) => a.id.localeCompare(b.id)).findIndex(other => other.id === activity.id) + 1 })}` : label];
   })), [activities, t]);
   const riderLabel = (activity: Activity) => riderLabels.get(activity.id) ?? activity.nickname;
-  const activityColors = useMemo(() => new globalThis.Map([...activities].sort((a, b) => a.id.localeCompare(b.id)).map((activity, index) => [activity.id, riderColors[index % riderColors.length]!])), [activities, riderColors]);
+  // 사람(userId)마다 다른 색, 같은 사람의 기록은 같은 색 계열에서 명도만 다르게. 지도·칩·차트·표가 같은 값을 쓴다.
+  const activityColors = useMemo(() => groupRideRecordColors(activities, riderColors, darkMapCasing ? "dark" : "light"), [activities, riderColors, darkMapCasing]);
   const colorOf = (activity: Activity) => activityColors.get(activity.id)!;
   const [mapExpanded, setMapExpanded] = useState(false);
   const mapRef = useRef<MapRef>(null);
@@ -423,6 +425,7 @@ function GroupRideContent() {
     });
   }).join(". ");
 
+  const rangeContext = averageViewport ? chartAxis === "time" ? t("ridePage.range.clockContext", { start: formatChartRange(averageViewport.start), end: formatChartRange(averageViewport.end), duration: formatElapsedBoundary(Math.round((averageViewport.end - averageViewport.start) * 600) / 10), timezone: clockZone }) : t("ridePage.range.distanceContext", { start: averageViewport.start.toFixed(2), end: averageViewport.end.toFixed(2), width: (averageViewport.end - averageViewport.start).toFixed(2) }) : "";
   const hasVisibleStreamErrors = visibleActivities.some(activity => streamErrors.has(activity.id));
 
   if (loading) {
@@ -457,18 +460,23 @@ function GroupRideContent() {
   const date = new Date(Math.min(...activities.map((a) => a.startTime)));
   const dateStr = activities.length ? date.toLocaleDateString(localeTag(), { year: "numeric", month: "long", day: "numeric", weekday: "short" }) : "";
   type InspectionRow = (typeof inspectedRiders)[number];
-  const comparisonRows: InspectionRow[] = activities.map(activity => inspectedRiders.find(row => row.activity.id === activity.id) ?? { activity, values: [], selectedIndex: -1, sampleTime: undefined });
-  const recordLegend = <ChartLegend marker="dot" align="end" aria-label={t("ridePage.selectionTitle")} items={[
-    ...visibleActivities.slice(0, 4).map(activity => {
-      const hasFlow = elevationChartData?.records.some(record => record.id === activity.id) || fullOverlays.some(overlay => overlay.key?.endsWith(`:${activity.id}`));
-      return { seriesId: activity.id, color: hasFlow ? colorOf(activity) : `color-mix(in srgb, ${colorOf(activity)} 30%, transparent)`, label: <span>{riderLabel(activity)}{!hasFlow && <span className="club-ride-legend-state"> · {t(streamErrors.has(activity.id) ? "ridePage.chart.recordFailed" : pendingStreams.has(activity.id) ? "ridePage.chart.recordLoading" : chartAxis === "time" && !clockAxes.get(activity.id) ? "ridePage.chart.recordNoClock" : "ridePage.chart.recordNoFlow")}</span>}</span> };
-    }),
-    ...(visibleActivities.length > 4 ? [{ seriesId: "additional-records", color: "transparent", label: <span aria-label={t("ridePage.chart.additionalRecords", { count: visibleActivities.length - 4 })} title={t("ridePage.chart.additionalRecords", { count: visibleActivities.length - 4 })}>…</span> }] : []),
-  ]} />;
+  // 표는 위쪽 기록 칩 선택을 그대로 따른다(별도 선택 없음).
+  const comparisonRows: InspectionRow[] = visibleActivities.map(activity => inspectedRiders.find(row => row.activity.id === activity.id) ?? { activity, values: [], selectedIndex: -1, sampleTime: undefined });
+  // 흐름을 그리지 못한 선택 기록은 칩의 색 점을 흐리게 하고 이유는 칩 title 로만 둔다(실패 안내는 위쪽 카드 한 곳).
+  const recordFlowState = (activity: Activity) => {
+    if (!visibleRiders.has(activity.id)) return null;
+    const hasFlow = elevationChartData?.records.some(record => record.id === activity.id) || fullOverlays.some(overlay => overlay.key?.endsWith(`:${activity.id}`));
+    if (hasFlow) return null;
+    return t(streamErrors.has(activity.id) ? "ridePage.chart.recordFailed" : pendingStreams.has(activity.id) ? "ridePage.chart.recordLoading" : chartAxis === "time" && !clockAxes.get(activity.id) ? "ridePage.chart.recordNoClock" : "ridePage.chart.recordNoFlow");
+  };
+  // 흐름이 없어 차트에서 빠진 기록 — 가장 긴 기록을 이름으로 밝혀 가로축이 왜 짧은지 알린다.
+  const excludedRecords = visibleActivities.filter(activity => recordFlowState(activity) != null).sort((a, b) => b.summary.distance - a.summary.distance);
+  const excludedNote = excludedRecords.length === 0 ? undefined
+    : t(excludedRecords.length === 1 ? "ridePage.chart.excludedOne" : "ridePage.chart.excludedMany", { name: riderLabel(excludedRecords[0]!), count: excludedRecords.length - 1 });
+  const recordDot = (activity: Activity, faded = false) => <span className="club-ride-record-dot" data-faded={faded || undefined} style={{ background: colorOf(activity) }} aria-hidden="true" />;
   const inspectionColumns: DataTableColumn<InspectionRow>[] = [
     { id: "record", header: t("ridePage.comparisonTable.name"), rowHeader: true,
-      cell: ({ activity }) => <div className="club-ride-record-choice"><Checkbox color={colorOf(activity)} checked={visibleRiders.has(activity.id)} onChange={() => toggleRider(activity.id)} aria-label={t("ridePage.recordCheckbox", { name: riderLabel(activity) })} />
-        <div><Link to={`/activity/${activity.id}`} className="club-ride-record-link">{riderLabel(activity)}</Link>{!visibleRiders.has(activity.id) && <Text as="span" variant="caption" tone="tertiary"> · {t("ridePage.recordHidden")}</Text>}</div></div> },
+      cell: ({ activity }) => <span className="club-ride-record-name">{recordDot(activity)}<Link to={`/activity/${activity.id}`} className="club-ride-record-link">{riderLabel(activity)}</Link></span> },
     ...["hr", "power", "speed", ...(activeOverlays.has("cadence") ? ["cadence"] : []), "elevation"].map(key => {
       const config = PERF_OVERLAY_CONFIGS.find(metric => metric.key === key);
       return { id: key, header: `${config?.label ?? t("rides.streamLabels.elevation")} (${config?.unit ?? "m"})`, align: "end" as const,
@@ -504,27 +512,35 @@ function GroupRideContent() {
           onClick={refresh}
         />
       </div>
-      <p className="text-[length:var(--ft-body-medium-size)] mb-2" style={{ color: "var(--ink-2)" }}>{t("ridePage.activityParticipants", { activities: activities.length, participants: riderActivityCounts.size })}</p>
-      <p className="club-record-scope" data-testid="club-ride-detail-scope">{t("ridePage.detailScope")}</p>
-
-      <p>{t("ridePage.discoveryScope")}</p>
+      {/* 동행자 포함·조회 범위 안내는 상시 문장 대신 개수 줄의 설명 하나로 합친다. */}
+      <p className="club-ride-summary" data-testid="club-ride-detail-scope">
+        <span>{t("ridePage.activityParticipants", { activities: activities.length, participants: riderActivityCounts.size })}</span>
+        {" · "}
+        <InfoTip title={t("ridePage.scopeTitle")} label={t("ridePage.scopeTitle")} content={`${t("ridePage.detailScope")} ${t("ridePage.discoveryScope")}`}>{t("ridePage.scopeTrigger")}</InfoTip>
+      </p>
       {loadError && <p role="alert">{t("error.loadFailed")}</p>}
-      {hasMore && <Button size="sm" variant="secondary" disabled={loadingMore} onClick={() => void loadMore()}>{t(loadingMore ? "ridePage.discoveryLoading" : "ridePage.discoveryMore")}</Button>}
+      {hasMore && <Button variant="secondary" disabled={loadingMore} onClick={() => void loadMore()}>{t(loadingMore ? "ridePage.discoveryLoading" : "ridePage.discoveryMore")}</Button>}
       {limited && <p>{t("ridePage.discoveryLimited")}</p>}
       {pendingStreams.size > 0 && <p role="status">{t("rides.streamLoading")}</p>}
       {streamErrors.size > 0 && <Card className="mb-4">
         <p role="alert">{t("rides.streamFailed")}</p>
-        <Button size="sm" variant="secondary" disabled={pendingStreams.size > 0} onClick={retryStreams}>{t("invite.retry")}</Button>
+        <Button variant="secondary" disabled={pendingStreams.size > 0} onClick={retryStreams}>{t("invite.retry")}</Button>
       </Card>}
       <div className="club-ride-content">
           <section className="club-ride-selection" aria-labelledby="ride-selection-heading">
-            <Text as="h2" variant="subtitle" id="ride-selection-heading" className="mb-3">{t("ridePage.selectionTitle")}</Text>
-            <p className="club-ride-section-note">{t("ridePage.selectionScope", { count: visibleRiders.size, total: activities.length })}</p>
+            {/* 기록 칩이 곧 색 범례다: 지도·차트·표가 같은 색과 같은 선택을 쓴다. */}
+            <div className="club-ride-selection-head">
+              <Text as="h2" variant="subtitle" id="ride-selection-heading">{t("ridePage.selectionTitle")}</Text>
+              <Text as="span" variant="caption" tone="tertiary" data-testid="ride-selection-count">{t("ridePage.selectionScope", { count: visibleRiders.size, total: activities.length })}</Text>
+            </div>
             <ToggleControls aria-label={t("ridePage.selectionTitle")}>
               {activities.map(a => <ToggleButton data-testid="C2R-0-1" key={a.id}
                 selected={visibleRiders.has(a.id)} onClick={() => toggleRider(a.id)}
-                aria-label={t(visibleRiders.has(a.id) ? "ridePage.hideRider" : "ridePage.showRider", { name: riderLabel(a) })}>
-                {riderLabel(a)}
+                aria-label={t(visibleRiders.has(a.id) ? "ridePage.hideRider" : "ridePage.showRider", { name: riderLabel(a) })}
+                title={recordFlowState(a) ?? undefined}>
+                {recordDot(a, !visibleRiders.has(a.id) || recordFlowState(a) != null)}{riderLabel(a)}
+                {/* 흐름이 없는 이유는 터치에서도 보이게 글자로 둔다. 불러오기 실패는 위쪽 안내 카드가 맡는다. */}
+                {recordFlowState(a) != null && !streamErrors.has(a.id) && <span className="club-ride-chip-state"> · {recordFlowState(a)}</span>}
               </ToggleButton>)}
             </ToggleControls>
           </section>
@@ -550,26 +566,16 @@ function GroupRideContent() {
               >
                 {visibleRouteGeoJSONs.map((route) => (
                   <Source key={route.id} type="geojson" data={route.geojson}>
-                    <Layer
-                      id={`route-glow-${route.id}`}
-                      type="line"
-                      paint={{
-                        "line-color": route.color,
-                        "line-width": 8,
-                        "line-opacity": highlightedRange ? 0.04 : 0.3,
-                      }}
-                      layout={{ "line-cap": "round", "line-join": "round" }}
-                    />
                     <Layer id={`route-casing-${route.id}`} type="line"
-                      paint={{ "line-color": FUNCTIONAL_COLORS.map.routeCasing, "line-width": 5, "line-opacity": darkMapCasing ? highlightedRange ? 0.2 : 0.85 : 0 }}
+                      paint={{ "line-color": FUNCTIONAL_COLORS.map.routeCasing, "line-width": 3.5, "line-opacity": darkMapCasing ? highlightedRange ? 0.15 : 0.5 : 0 }}
                       layout={{ "line-cap": "round", "line-join": "round" }} />
                     <Layer
                       id={`route-main-${route.id}`}
                       type="line"
                       paint={{
                         "line-color": route.color,
-                        "line-width": 3,
-                        "line-opacity": highlightedRange ? 0.2 : 0.9,
+                        "line-width": 2,
+                        "line-opacity": highlightedRange ? 0.2 : 0.65,
                       }}
                       layout={{ "line-cap": "round", "line-join": "round" }}
                     />
@@ -612,15 +618,21 @@ function GroupRideContent() {
           {visibleRiders.size === 0 && <p role="status" className="club-ride-empty">{t("ridePage.noneSelected")}</p>}
           {visibleRiders.size > 0 && visibleRouteGeoJSONs.every(route => route.geojson.geometry.coordinates.length === 0) && pendingStreams.size === 0 && !hasVisibleStreamErrors && <p className="club-ride-empty">{t("ridePage.noRoute")}</p>}
           {visibleRiders.size > 0 && !elevationChartData && pendingStreams.size === 0 && !hasVisibleStreamErrors && <p className="club-ride-section-note">{t(chartAxis === "time" ? "ridePage.chart.noClock" : "ridePage.noElevation")}</p>}
-          <ToggleControls variant="axis" aria-label={t("ridePage.chart.axisChoice")}>
-            {(["distance", "time"] as const).map(axis => <ToggleButton key={axis} selected={chartAxis === axis} onClick={() => { setChartAxis(axis); setSelectedViewport(null); setFullViewport(null); setHoverCoordinate(null); dismissedCoordinate.current = null; dismissedInspectionIndex.current = null; setHoverIndex(null); setInspectionIndex(null); }}>{t(axis === "time" ? "ridePage.chart.timeMode" : "ridePage.chart.distanceMode")}</ToggleButton>)}
-          </ToggleControls>
           {/* 고도 & 성능 차트 */}
             <Card data-testid={elevationChartData ? "C2R-2" : undefined} className="mb-4">
-              <ChartHeader size="compact" className="mb-3" title={<Text as="h2" variant="subtitle">{t("ridePage.elevationAndPerf")}</Text>} />
-
-              <p className="club-ride-section-note">{t(chartAxis === "time" ? "ridePage.chart.timeCoverage" : "ridePage.chart.coverage", { selected: visibleActivities.length, count: elevationChartData?.records.length ?? 0 })}</p>
-              <p className="club-ride-section-note"><InfoTip activation="click" tone="accent" content={t(chartAxis === "time" ? "ridePage.chart.timeHelp" : "ridePage.chart.distanceHelp")}>{t(chartAxis === "time" ? "ridePage.chart.timeBasis" : "ridePage.chart.distanceBasis", { timezone: clockZone })}</InfoTip>{elevationChartData && <> · {t("ridePage.chart.baseRecord", { name: elevationChartData.baseName })}</>}</p>
+              {/* 축 기준·기준 기록·흐름 개수·표본 평균 설명은 제목 옆 설명 하나로 모은다. */}
+              <ChartHeader size="compact" className="mb-3" data-testid="ride-chart-header"
+                title={<span className="club-ride-card-title"><Text as="h2" variant="subtitle">{t("ridePage.elevationAndPerf")}</Text>
+                  <InfoTip title={t("ridePage.chart.basisTitle")} label={t("ridePage.chart.basisTitle")}
+                    content={[
+                      `${t(chartAxis === "time" ? "ridePage.chart.timeBasis" : "ridePage.chart.distanceBasis", { timezone: clockZone })}.`,
+                      t(chartAxis === "time" ? "ridePage.chart.timeHelp" : "ridePage.chart.distanceHelp"),
+                      `${t(chartAxis === "time" ? "ridePage.chart.timeCoverage" : "ridePage.chart.coverage", { selected: visibleActivities.length, count: elevationChartData?.records.length ?? 0 })}${elevationChartData ? ` · ${t("ridePage.chart.baseRecord", { name: elevationChartData.baseName })}` : ""}.`,
+                      `${t("ridePage.chart.samplingNote")}: ${t("ridePage.chart.samplingHelp")}`,
+                    ].join(" ")}>{t("ridePage.chart.basisTrigger")}</InfoTip></span>}
+                actions={<ToggleControls variant="axis" aria-label={t("ridePage.chart.axisChoice")}>
+                  {(["distance", "time"] as const).map(axis => <ToggleButton key={axis} selected={chartAxis === axis} onClick={() => { setChartAxis(axis); setSelectedViewport(null); setFullViewport(null); setHoverCoordinate(null); dismissedCoordinate.current = null; dismissedInspectionIndex.current = null; setHoverIndex(null); setInspectionIndex(null); }}>{t(axis === "time" ? "ridePage.chart.timeMode" : "ridePage.chart.distanceMode")}</ToggleButton>)}
+                </ToggleControls>} />
               <GroupRideOverlayControls
                 overlays={availablePerfOverlays}
                 activeOverlays={activeOverlays}
@@ -628,7 +640,8 @@ function GroupRideContent() {
                 elevationLabel={t("ridePage.chart.elevationBackground")}
               />
 
-              {visibleActivities.length > 0 && <p id="ride-chart-inspection-hint" className="text-[length:var(--ft-body-small-size)] mb-2" style={{ color: "var(--ink-2)" }}>{t("ridePage.chart.inspectHint")}</p>}
+              {/* 키보드 조작 안내는 화면 글자 대신 차트의 설명(aria-describedby)으로만 둔다. */}
+              {visibleActivities.length > 0 && <p id="ride-chart-inspection-hint" className="sr-only">{t("ridePage.chart.inspectHint")}</p>}
               <div ref={inspectionChartRef} tabIndex={visibleActivities.length > 0 ? 0 : undefined} role="group" aria-label={t("ridePage.elevationAndPerf")} aria-describedby={visibleActivities.length > 0 ? "ride-chart-inspection-hint" : undefined}
                 className="relative rounded-[var(--r-md)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
                 onPointerDown={event => { if (event.pointerType === "touch") event.currentTarget.focus({ preventScroll: true }); }}
@@ -661,8 +674,8 @@ function GroupRideContent() {
                 formatRangeValue={chartAxis === "time" ? formatChartRange : undefined}
                 xAxisLabel={t(chartAxis === "time" ? "ridePage.chart.timeMode" : "rides.streamLabels.distanceAxis")}
                 activeMetrics={activeOverlays}
-                beforePlot={recordLegend}
                 powerLabel={PERF_OVERLAY_CONFIGS.find(config => config.key === "power")?.label}
+                excludedNote={excludedNote}
                 selectedCoordinate={hasInspection ? chartAxis === "time" ? (inspectedTime! - clockOrigin) / 60_000 : inspectedDistance! / 1000 : null}
                 onHoverCoordinate={handleHoverCoordinate}
                 onViewportChange={handleViewportChange}
@@ -678,10 +691,11 @@ function GroupRideContent() {
                   event.stopPropagation(); inspectionChartRef.current?.focus({ preventScroll: true });
                   dismissedInspectionIndex.current = inspectedIndex; dismissedCoordinate.current = hoverCoordinate; setHoverCoordinate(null); setInspectionIndex(null); setHoverIndex(null);
                 }} />}>
-                {visibleActivities.length > 0 && <p className="club-ride-section-note" data-testid="ride-range-context">{t(selectedViewport ? "ridePage.range.visibleScope" : "ridePage.range.fullScope")}{averageViewport && <> · {chartAxis === "time" ? t("ridePage.range.clockContext", { start: formatChartRange(averageViewport.start), end: formatChartRange(averageViewport.end), duration: formatElapsedBoundary(Math.round((averageViewport.end - averageViewport.start) * 600) / 10), timezone: clockZone }) : t("ridePage.range.distanceContext", { start: averageViewport.start.toFixed(2), end: averageViewport.end.toFixed(2), width: (averageViewport.end - averageViewport.start).toFixed(2) })}</>}</p>}
-                <DataTable caption={t("ridePage.chart.pointTitle")} captionVisibility="screen-reader" rowHeaderWidth="selectable" columns={inspectionColumns}
-                  rows={comparisonRows} rowKey={row => row.activity.id} emptyLabel={t(visibleRiders.size === 0 ? "ridePage.noneSelected" : "ridePage.chart.selectSample")} />
-                {visibleActivities.length > 0 && <p className="club-ride-section-note"><InfoTip activation="click" tone="accent" label={t("ridePage.range.methodTitle")} title={t("ridePage.range.methodTitle")} content={`${t("ridePage.range.definition")} ${t(chartAxis === "time" ? "ridePage.range.timeBasis" : "ridePage.range.distanceBasis")} ${t(chartAxis === "time" ? "ridePage.chart.timeSampleBasis" : "ridePage.chart.sampleBasis")} ${t("ridePage.missingMetric")} ${coverageDetails}`}>{t("ridePage.range.methodTrigger")}</InfoTip> · {t("ridePage.range.shortDefinition")}</p>}
+                {/* 표시 구간 숫자는 차트의 「현재 구간」과 같으므로 화면에는 평균 범위 이름만 두고, 정확한 범위·산출 기준은 설명에 둔다. */}
+                {visibleActivities.length > 0 && <p className="club-ride-section-note" data-testid="ride-range-context"><InfoTip label={t("ridePage.range.methodTitle")} title={t("ridePage.range.methodTitle")} content={`${averageViewport ? `${rangeContext}. ` : ""}${t("ridePage.range.definition")} ${t(chartAxis === "time" ? "ridePage.range.timeBasis" : "ridePage.range.distanceBasis")} ${t(chartAxis === "time" ? "ridePage.chart.timeSampleBasis" : "ridePage.chart.sampleBasis")} ${t("ridePage.missingMetric")} ${coverageDetails}`}>{t(selectedViewport ? "ridePage.range.visibleScope" : "ridePage.range.fullScope")}</InfoTip></p>}
+                {/* 선택이 없을 때의 안내는 기록 칩 아래 한 곳에서만 한다. */}
+                {visibleActivities.length > 0 && <DataTable caption={t("ridePage.chart.pointTitle")} captionVisibility="screen-reader" columns={inspectionColumns}
+                  rows={comparisonRows} rowKey={row => row.activity.id} emptyLabel={t("ridePage.chart.selectSample")} />}
               </Section>
               </div>
             </Card>
@@ -698,7 +712,7 @@ function GroupRideContent() {
                     <a data-testid="C2R-4-1" href={photo.url ?? undefined} target="_blank" rel="noreferrer" aria-label={t("ridePage.photos.open", { name: photo.riderName })}>
                       <img src={photo.url ?? ""} alt={photo.caption ?? t("ridePage.photos.alt", { name: photo.riderName })} loading="lazy" style={{ width: "100%", aspectRatio: "4 / 3", objectFit: "cover", borderRadius: "var(--r-md)", border: "1px solid var(--line-soft)" }} />
                     </a>
-                    <figcaption className="text-[length:var(--fs-xs)] mt-1 truncate" style={{ color: "var(--ink-3)" }}>
+                    <figcaption className="text-[length:var(--ft-label-size)] mt-1 truncate" style={{ color: "var(--ink-3)" }}>
                       {photo.riderName}{photo.caption ? ` · ${photo.caption}` : ""}
                     </figcaption>
                   </figure>

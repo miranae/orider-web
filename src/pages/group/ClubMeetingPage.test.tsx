@@ -287,8 +287,6 @@ describe("실제 인증 회원의 클럽 모임 동선", () => {
     const edit = screen.getByRole("button", { name: "모임 수정" });
     expect(edit.className).toContain("ds-btn--icon-only");
     expect(edit.closest(".cp-hero-title")?.querySelector("h1")?.textContent).toBe("실제 모임");
-    expect(edit.closest(".cp-hero-tools")).toBeNull();
-    expect(screen.getByRole("link", { name: "명단 바로가기" }).closest(".cp-hero-tools")).not.toBeNull();
   });
   it("새로고침은 아이콘 버튼이고 다시 읽는 동안 로딩 상태를 보여준다", async () => {
     let finish: () => void = () => {};
@@ -360,6 +358,45 @@ describe("실제 인증 회원의 클럽 모임 동선", () => {
   });
 });
 
+describe("모임 상세의 읽는 순서", () => {
+  function detail(isHost: boolean, over: Partial<ReturnType<typeof newClubMeeting>> = {}) {
+    control.data = { eventId: "event", groupId: "club", revision: 1, isHost, rideStatus: "OPEN",
+      meeting: { ...newClubMeeting(), id: "event", hostId: isHost ? "test-uid" : "host", parking: "공원 주차장", registrations: [registration],
+        notices: [{ id: "n", title: "출발 안내", body: "7시 출발", targets: ["test-uid"], confirmed: [] }], ...over } as never,
+      members: [{ id: "test-uid", name: "실제 회원" }] };
+  }
+  it.each([true, false])("참석 → 집결·공지 → 참석자 순서로 읽는다 (주최자 %s)", async (isHost) => {
+    detail(isHost);
+    show("detail");
+    await screen.findByRole("heading", { name: "내 참석" });
+    const order = ["내 참석", "집결과 준비", "공지와 변경", "누가 함께 오나요?"].map(name => screen.getByRole("heading", { name }));
+    order.slice(1).forEach((item, index) =>
+      expect(order[index]!.compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
+  });
+  it("주최자 도구는 접혀 있고 접힌 채로 챙길 일을 알린다", async () => {
+    detail(true);
+    show("detail");
+    const manage = (await screen.findByText("모임 관리")).closest("details")!;
+    expect(manage).not.toHaveAttribute("open");
+    expect(manage.querySelector("summary")).toHaveTextContent("공지 미확인 1");
+    expect(manage).toContainElement(document.getElementById("meeting-followups"));
+  });
+  it("모임 관리 안을 가리키는 주소로 오면 펼친다", async () => {
+    detail(true);
+    show("detail", "/ko/club/club/meetings/event#meeting-followups");
+    const manage = (await screen.findByText("모임 관리")).closest("details")!;
+    await waitFor(() => expect(manage).toHaveAttribute("open"));
+  });
+  it("참가자에게는 주최자 도구와 내용 없는 공지 카드를 두지 않는다", async () => {
+    detail(false, { notices: [], parking: "" });
+    show("detail");
+    await screen.findByRole("heading", { name: "내 참석" });
+    expect(screen.queryByText("모임 관리")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "공지와 변경" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "집결과 준비" })).toBeNull();
+  });
+});
+
 describe("클럽 모임 마무리와 개인 결과", () => {
   function fixture(isHost: boolean, completed = false) {
     control.data = {eventId:"event",groupId:"club",revision:7,isHost,rideStatus:completed?"FINISHED":"OPEN",meeting:{...newClubMeeting(),id:"event",hostId:isHost?"test-uid":"host",registrations:[registration]},members:[{id:"test-uid",name:"테스트 회원"}],...(completed?{completion:{state:"ready" as const,summary:{totalParticipants:6,finishedCount:5,pendingCount:1,dnfCount:0},own:{status:"FINISHED",verified:true,durationMs:125000}}}:{})};
@@ -413,13 +450,13 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(finishClubMeeting).toHaveBeenCalledTimes(1);expect(finishClubMeeting).toHaveBeenCalledWith("event",7);release();
     await waitFor(()=>expect(control.reload).toHaveBeenCalled());
   });
-  it("모임 전체 취소는 운영 카드의 작은 글자 버튼이고 사유 입력과 확정 뒤에만 취소한다", async () => {
+  it("모임 전체 취소는 모임 관리의 글자 버튼이고 사유 입력과 확정 뒤에만 취소한다", async () => {
     fixture(true);show("detail");
     const trigger=await screen.findByRole("button",{name:"모임 전체 취소"});
-    // 공지 카드가 아니라 「모임 운영」 카드 안의 작은 위험 동작이며, 파괴적 동작이라 글자를 유지한다.
+    // 접힌 「모임 관리」 안의 위험 동작이며, 파괴적 동작이라 글자를 유지한다.
     const hostCard=trigger.closest("#meeting-host-tools");
-    expect(hostCard?.querySelector("h2")?.textContent).toBe("모임 운영");
-    expect(trigger).toHaveClass("ds-btn--danger","ds-btn--sm");
+    expect(hostCard?.querySelector("summary")).toHaveTextContent("모임 관리");
+    expect(trigger).toHaveClass("ds-btn--danger");
     expect(trigger).not.toHaveClass("ds-btn--icon-only");
     expect(trigger.textContent).toBe("모임 전체 취소");
     fireEvent.click(trigger);

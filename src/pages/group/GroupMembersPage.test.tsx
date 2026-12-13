@@ -95,7 +95,7 @@ describe("GroupMembersPage", () => {
     renderMembersPage();
     expect(screen.getByRole("tab", {name:/대기중/})).toBeInTheDocument();
     expect(screen.getByRole("tab", {name:"초대"})).toBeInTheDocument();
-    const transfer=screen.getByText("클럽장 이임",{selector:"summary"}).closest("details")!;
+    const transfer=screen.getByText("클럽장 이임",{selector:".ds-disclosure__title"}).closest("details")!;
     expect(transfer).not.toHaveAttribute("open");
     const table=screen.getByRole("region",{name:"멤버 관리"});
     expect(table.compareDocumentPosition(transfer)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -107,17 +107,41 @@ describe("GroupMembersPage", () => {
     const view=renderWithProviders(page,{route:"/ko/group/group-1/members?section=leadership",authenticated:true});
     expect(screen.queryByTestId("C7-3")).not.toBeInTheDocument();
     groupState.loading=false;view.rerender(page);
-    await waitFor(()=>expect(screen.getByText("클럽장 이임",{selector:"summary"}).closest("details")).toHaveAttribute("open"));
+    await waitFor(()=>expect(screen.getByText("클럽장 이임",{selector:".ds-disclosure__title"}).closest("details")).toHaveAttribute("open"));
   });
 
   it.each(["remove","role","transfer"])("cancels a stale %s confirmation after an account change",async action=>{
     let confirm!:(ok:boolean)=>void;mockConfirm.mockImplementationOnce(()=>new Promise<boolean>(resolve=>{confirm=resolve;}));
     mockMembers.push({id:"member-1",role:"member",status:"active",profile:{nickname:"Rider One"}});renderMembersPage();
-    if(action==="transfer"){fireEvent.click(screen.getByText("클럽장 이임",{selector:"summary"}));fireEvent.click(screen.getByTestId("C7-3-1"));}
+    if(action==="transfer"){fireEvent.click(screen.getByText("클럽장 이임",{selector:".ds-disclosure__title"}));fireEvent.click(screen.getByTestId("C7-3-1"));}
     else fireEvent.click(screen.getByRole("button",{name:action==="role"?"Rider One님 부리더 지정":"내보내기"}));
     await act(async()=>simulateLogin({uid:"other-account"}));await act(async()=>confirm(true));
     expect(mockCallableInvocations.filter(call=>["removeGroupMember","setGroupMemberRole","transferGroupLeadership"].includes(call.name))).toHaveLength(0);
   });
+  it("selects members with the shared checkboxes and removes them in bulk", async () => {
+    mockMembers.push({id:"test-uid",role:"leader",status:"active",profile:{nickname:"Owner"}},{id:"member-1",role:"member",status:"active",profile:{nickname:"Rider One"}},{id:"member-2",role:"co-leader",status:"active",profile:{nickname:"Rider Two"}});
+    setCallableResult("removeGroupMember", { data: { success: true } });
+    renderMembersPage();
+    const all = screen.getByRole("checkbox", { name: "모두 선택" });
+    fireEvent.click(screen.getByText("모두 선택"));
+    expect(all).toBeChecked();
+    expect(within(screen.getByRole("region", { name: "멤버 관리" })).getAllByRole("checkbox").filter(box => box !== all)).toHaveLength(2);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Rider Two/ }));
+    expect(all).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /Rider One/ })).toBeChecked();
+    fireEvent.click(within(screen.getByTestId("C6-1")).getByRole("button", { name: "내보내기" }));
+    await waitFor(() => expect(mockCallableInvocations).toContainEqual({ name: "removeGroupMember", data: { groupId: "group-1", targetUserId: "member-1" } }));
+    expect(mockCallableInvocations.filter(call => call.name === "removeGroupMember")).toHaveLength(1);
+    expect(screen.queryByText(/스크롤/)).not.toBeInTheDocument();
+  });
+
+  it("toggles leaving after transfer by tapping its text", () => {
+    mockMembers.push({id:"member-1",role:"member",status:"active",profile:{nickname:"Rider One"}});
+    renderMembersPage();
+    fireEvent.click(screen.getByText("이임 완료 후 클럽에서 탈퇴"));
+    expect(screen.getByRole("checkbox", { name: "이임 완료 후 클럽에서 탈퇴" })).toBeChecked();
+  });
+
   it("uses arrow and Home/End keys to activate the member tab panels with one tab stop",()=>{
     renderMembersPage();const list=screen.getByRole("tablist",{name:"멤버 관리"});
     const first=list.querySelector<HTMLButtonElement>('[role="tab"]')!;first.focus();fireEvent.keyDown(first,{key:"ArrowRight"});
@@ -292,7 +316,7 @@ describe("GroupMembersPage", () => {
     setCallableResult("transferGroupLeadership", { data: { success: true, leftGroup: true } });
     renderMembersPage();
 
-    fireEvent.click(screen.getByText("클럽장 이임", {selector:"summary"}));
+    fireEvent.click(screen.getByText("클럽장 이임", {selector:".ds-disclosure__title"}));
     fireEvent.click(screen.getByRole("combobox", { name: "새 클럽장" }));
     expect(await screen.findByRole("option", { name: "Rider One" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Recovered Leader" })).toBeInTheDocument();

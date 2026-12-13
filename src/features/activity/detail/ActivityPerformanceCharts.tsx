@@ -1,7 +1,7 @@
 import { hasImportedObservations } from "./importedActivityObservations";
-import type { ActivityStreams } from "@shared/types";
+import type { Activity, ActivityStreams } from "@shared/types";
 import { isRawPartStreams } from "../../../services/activityStreamSource";
-import { buildAlignedActivityChartChannels, type ActivitySensorSelectionContext } from "./activityDetailDerived";
+import { buildAlignedActivityChartChannels, buildRecordedChartSummary, type buildSummaryStats, type ActivitySensorSelectionContext } from "./activityDetailDerived";
 import { useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocale } from "../../../contexts/LocaleContext";
@@ -14,8 +14,8 @@ import { elapsedRangeFromChartSelection, formatElapsedBoundary } from "./activit
 import { activityVisualRangeStats } from "./activityVisualRangeStats";
 import { runningCadenceSpm } from "../../../utils/runningCadence";
 import type { OverlayConfig, SampledPoint } from "./activityDetailUtils";
-import type { buildSummaryStats } from "./activityDetailDerived";
 import type { ActivityAnalysisModel } from "../../../hooks/useActivityAnalysisModel";
+import { ActivityStoredChartStats } from "./ActivityStoredChartStats";
 
 interface ActivityPerformanceChartsProps {
   analysisStyle?: boolean;
@@ -44,8 +44,9 @@ interface ActivityPerformanceChartsProps {
   chartOverlays: OverlayDataset[];
   hoverPoint: SampledPoint | null;
   summaryStats: ReturnType<typeof buildSummaryStats>;
+  recording?: { activity: Activity; state: ActivityAnalysisModel["serverMetrics"] };
   canonicalSummary?: boolean;
-  sourceLabel?: string;
+  elevationSuspect?: boolean;
   powerPreview?: boolean;
   sport: string;
   recordedRunCadenceUnit: Parameters<typeof runningCadenceSpm>[1];
@@ -61,7 +62,7 @@ interface ActivityPerformanceChartsProps {
 /** 공유 웹/임베드 차트. 표본 선택·단위·서버 구간 계약은 기존 상세 모델을 그대로 사용한다. */
 export default function ActivityPerformanceCharts({
   elevData, availableOverlays, activeOverlays, focusedOverlayKey, toggleOverlay,
-  chartOverlays, hoverPoint, summaryStats, canonicalSummary = false, sourceLabel, powerPreview = false, sport, recordedRunCadenceUnit,
+  chartOverlays, hoverPoint, summaryStats, recording, canonicalSummary = false, elevationSuspect = false, powerPreview = false, sport, recordedRunCadenceUnit,
   onHoverIndex, chartHighlightRange, metrics, powerSource, hasElevation = true, range, onRangeChange,
   axisControls, rangeControls, rangeAnalysis, elapsedAxisSec, xAxis, embedded = false,
   analysisStyle = false, selectedElapsedRange, chartIdentity, hoverIndex, visualRange, onVisualRangeChange, visualSummaryStats, segments, rawElapsedAxis, sourceIndices, rawStreams, sensorSelectionContext,
@@ -70,9 +71,18 @@ export default function ActivityPerformanceCharts({
   const { units } = useLocale();
   const hasStreams = elevData.length > 0;
   const focusedOverlay = availableOverlays.find(cfg => cfg.key === focusedOverlayKey) ?? null;
-  const overlayLabel = (cfg: OverlayConfig) => cfg.key === "power" && powerSource
-    ? t(powerSource === "watts_calc" || powerSource === "virtualPowerOverride" ? "page.chartVirtualPower" : "page.chartMeasuredPower")
-    : t(`overlay.${cfg.label}`);
+  const separateStats = sport === "ride" && recording?.activity.source === "orider";
+  const observed = useMemo(() => separateStats && rawStreams ? buildRecordedChartSummary(rawStreams, sensorSelectionContext) : null,
+    [separateStats, rawStreams, sensorSelectionContext]);
+  const wholeStats = separateStats ? observed?.stats : summaryStats;
+  const chartPowerSource = separateStats ? observed?.powerSource : powerSource;
+  const chartPowerLabel = chartPowerSource
+    ? t(chartPowerSource === "watts_calc" || chartPowerSource === "virtualPowerOverride" ? "page.chartVirtualPower" : "page.chartMeasuredPower")
+    : t("overlay.power");
+  const overlayLabel = (cfg: OverlayConfig) => cfg.key === "power" ? chartPowerLabel : t(`overlay.${cfg.label}`);
+  const storedStats = separateStats && recording && <ActivityStoredChartStats {...recording} speedInMiles={analysisStyle && units === "imperial"} />;
+  const labeledOverlays = separateStats && !analysisStyle ? chartOverlays.map(overlay => overlay.key === "power"
+    ? { ...overlay, label: `${chartPowerLabel} (${overlay.unit})` } : overlay) : chartOverlays;
   const title = !hasElevation ? t("page.detailedCharts") : availableOverlays.length > 0 ? t("page.elevTitleWithPerf") : t("page.elevProfile");
   const sourceChannels = useMemo(() => analysisStyle && rawStreams ? buildAlignedActivityChartChannels(rawStreams, sensorSelectionContext) : null, [analysisStyle, rawStreams, sensorSelectionContext]);
   const analysisData = useMemo(() => rawStreams && !hasImportedObservations(rawStreams) && sourceIndices?.length === elevData.length && rawStreams.altitude?.length === rawStreams.distance?.length
@@ -87,11 +97,13 @@ export default function ActivityPerformanceCharts({
   })) : chartOverlays, [analysisStyle, rawStreams, sourceIndices, chartOverlays, sourceChannels]);
   const observedStats = useMemo(() => analysisStyle ? activityVisualRangeStats(rawStreams, sensorSelectionContext, rawElapsedAxis, sourceIndices, visualRange, selectedElapsedRange) : null, [analysisStyle, rawStreams, sensorSelectionContext, rawElapsedAxis, sourceIndices, visualRange, selectedElapsedRange]);
   if (analysisStyle) {
-    const stats = selectedElapsedRange ? observedStats : visualRange ? visualSummaryStats ?? observedStats : summaryStats;
+    const stats = selectedElapsedRange ? observedStats : visualRange ? visualSummaryStats ?? observedStats : wholeStats;
+    const useCanonicalLabels = !separateStats && canonicalSummary && !visualRange && !selectedElapsedRange;
+    const showObservationLabels = separateStats && !selectedElapsedRange && !visualRange;
     const formatMetric = (cfg: OverlayConfig, value: number | null | undefined, summary = false) => {
       if (value == null || !Number.isFinite(value)) return "—";
       if (summary && sport === "run" && cfg.key === "speed") value = value > 0 ? 60 / value * (units === "imperial" ? 1.609344 : 1) : null;
-      else if (summary && sport === "run" && cfg.key === "cadence" && (sourceLabel || recordedRunCadenceUnit != null)) value = runningCadenceSpm(value, sourceLabel && !visualRange ? "strides_per_minute" : recordedRunCadenceUnit);
+      else if (summary && sport === "run" && cfg.key === "cadence" && recordedRunCadenceUnit != null) value = runningCadenceSpm(value, recordedRunCadenceUnit);
       else if (sport !== "run" && cfg.key === "speed" && units === "imperial") value /= 1.609344;
       return value == null || !Number.isFinite(value) ? "—" : cfg.formatValue?.(value) ?? (cfg.key === "speed" ? value.toFixed(1) : String(Math.round(value)));
     };
@@ -106,17 +118,21 @@ export default function ActivityPerformanceCharts({
         onHoverIndex={onHoverIndex} highlightRange={chartHighlightRange} rangeMode={!!onRangeChange} range={range} onRangeChange={onRangeChange} analysisPresentation={{ elapsedViewport: selectedElapsedRange, axisControls, identity: chartIdentity, visualRange, onVisualRangeChange, hoverIndex, segments,
           elevationObservationTimeSec: isRawPartStreams(rawStreams) ? elapsedAxisSec : undefined,
           segmentsLabel: t("tab.segments"), segmentDetailsLabel: t("tab.segments"), canonicalRange: chartHighlightRange, selectionHint: t("analysisChart.selectHint"), selectionCaption: visualRange ? <div className="activity-analysis-selection"><Text variant="bodySmall">{t("analysisChart.selection")} · {summaryParts.join(" · ")}</Text></div> : null,
-          controls: rangeControls ? <div className="activity-analysis-controls">{rangeControls}</div> : undefined, maximumLabel: sourceLabel && !visualRange ? `${sourceLabel} ${t("peakInspector.maximum")}` : t(canonicalSummary && !visualRange ? "analysisChart.canonicalMaximum" : "peakInspector.maximum"), averageLabel: sourceLabel && !visualRange ? `${sourceLabel} ${t("peakInspector.average")}` : canonicalSummary && !visualRange ? t("analysisChart.canonicalAverage") : visualRange ? t("peakInspector.average") : <InfoTip tone="inherit" title={t("peakInspector.average")} content={t(selectedElapsedRange ? "analysisChart.observedRangeStats" : "analysisChart.observedStats")} label={t("peakInspector.average")}>{t("peakInspector.average")}</InfoTip>, keyboardLabel: t("analysisChart.keyboardHelp"),
-          elevation: { maximumLabel: sourceLabel ? `${t("sourceMetrics.orider")} ${t("peakInspector.maximum")}` : undefined, label: t("page.elevation"), maximum: elevationValue(stats?.maxElev), current: elevationValue(hoverIndex == null ? hoverPoint?.altitude : analysisData[hoverIndex]?.elevation), unit: units === "imperial" ? "ft" : "m", formatScale: elevationValue },
+          controls: rangeControls ? <div className="activity-analysis-controls">{rangeControls}</div> : undefined,
+          maximumLabel: t(useCanonicalLabels ? "analysisChart.canonicalMaximum" : showObservationLabels ? "analysisChart.observedMaximum" : "peakInspector.maximum"),
+          averageLabel: useCanonicalLabels ? t("analysisChart.canonicalAverage") : showObservationLabels ? t("analysisChart.observedAverage") : visualRange ? t("peakInspector.average") : <InfoTip tone="inherit" title={t("peakInspector.average")} content={t(selectedElapsedRange ? "analysisChart.observedRangeStats" : "analysisChart.observedStats")} label={t("peakInspector.average")}>{t("peakInspector.average")}</InfoTip>,
+          keyboardLabel: t("analysisChart.keyboardHelp"),
+          elevation: { label: t("page.elevation"), note: elevationSuspect ? t("analysisChart.elevationSuspect") : undefined, maximum: elevationValue(stats?.maxElev), current: elevationValue(hoverIndex == null ? hoverPoint?.altitude : analysisData[hoverIndex]?.elevation), unit: units === "imperial" ? "ft" : "m", formatScale: elevationValue },
           lanes: Object.fromEntries(availableOverlays.map(cfg => [cfg.key, { label: overlayLabel(cfg),
-            ...(sourceLabel && powerPreview && cfg.key === "power" ? {
-              maximumLabel: `${t("sourceMetrics.orider")} ${t("peakInspector.maximum")}`,
-              averageLabel: `${t("sourceMetrics.orider")} ${t("peakInspector.average")}`,
+            ...(powerPreview && cfg.key === "power" ? {
+              maximumLabel: t("peakInspector.maximum"),
+              averageLabel: t("peakInspector.average"),
             } : {}),
             maximum: formatMetric(cfg, stats?.overlays[cfg.key]?.max, true), average: formatMetric(cfg, stats?.overlays[cfg.key]?.avg, true),
             current: formatMetric(cfg, hoverIndex != null ? analysisOverlays.find(overlay => overlay.key === cfg.key)?.data[hoverIndex] : hoverPoint ? cfg.getValue(hoverPoint) : null), formatScale: value => formatMetric(cfg, value), unit: sport !== "run" && cfg.key === "speed" && units === "imperial" ? "mph" : cfg.unit }])) }} />
       {rangeAnalysis}
       <ActivityZoneTimeline metrics={metrics} />
+      {storedStats}
     </div>;
   }
   const content = <>
@@ -157,18 +173,21 @@ export default function ActivityPerformanceCharts({
                     ];
                   })}
                 </>
-              ) : summaryStats ? (
+              ) : wholeStats ? (
                 <>
-                  {hasElevation && <span style={{ color: "var(--chart-altitude)" }}>{t("page.elevationRange", { min: Math.round(summaryStats.minElev), max: Math.round(summaryStats.maxElev) })}</span>}
+                  {hasElevation && <span style={{ color: "var(--chart-altitude)" }}>{t("page.elevationRange", { min: Math.round(wholeStats.minElev), max: Math.round(wholeStats.maxElev) })}</span>}
                   {availableOverlays.flatMap((cfg) => {
-                    const rawStat = summaryStats.overlays[cfg.key];
+                    const rawStat = wholeStats.overlays[cfg.key];
                     const stat = rawStat && sport === "run" && cfg.key === "speed" ? { ...rawStat, avg: rawStat.avg > 0 ? 60 / rawStat.avg * (units === "imperial" ? 1.609344 : 1) : 0 }
                       : rawStat && sport === "run" && cfg.key === "cadence" && recordedRunCadenceUnit != null ? { ...rawStat, avg: runningCadenceSpm(rawStat.avg, recordedRunCadenceUnit) ?? rawStat.avg } : rawStat;
                     if (!stat || !activeOverlays.has(cfg.key)) return [];
+                    const observedLabels = separateStats && !(powerPreview && cfg.key === "power");
                     return [
-                      <span key={`${cfg.key}-sep`} style={{ color: 'var(--line)' }}>|</span>,
+                      !separateStats && <span key={`${cfg.key}-sep`} style={{ color: 'var(--line)' }}>|</span>,
                       <span key={cfg.key} style={{ color: cfg.dotColor }}>
-                        {t("page.avgPrefix")} {cfg.formatValue?.(stat.avg) ?? (cfg.key === "speed" ? stat.avg.toFixed(1) : Math.round(stat.avg))} {cfg.unit}
+                        {separateStats && `${overlayLabel(cfg)} · `}
+                        {t(observedLabels ? "analysisChart.observedAverage" : "page.avgPrefix")} {Number.isFinite(stat.avg) ? cfg.formatValue?.(stat.avg) ?? (cfg.key === "speed" ? stat.avg.toFixed(1) : Math.round(stat.avg)) : "—"} {cfg.unit}
+                        {separateStats && Number.isFinite(stat.max) && ` · ${t(observedLabels ? "analysisChart.observedMaximum" : "peakInspector.maximum")} ${cfg.key === "speed" ? stat.max.toFixed(1) : Math.round(stat.max)} ${cfg.unit}`}
                       </span>,
                     ];
                   })}
@@ -178,6 +197,7 @@ export default function ActivityPerformanceCharts({
           )}
 
           {rangeControls}
+          {hasElevation && elevationSuspect && <Text as="p" variant="caption" tone="secondary">{t("analysisChart.elevationSuspect")}</Text>}
           <ElevationChart
             elapsedAxisSec={elapsedAxisSec} xAxis={xAxis}
             data={elevData}
@@ -185,13 +205,14 @@ export default function ActivityPerformanceCharts({
             showElevation={hasElevation}
             rangeMode={!!onRangeChange} range={range} onRangeChange={onRangeChange}
             onHoverIndex={hasStreams ? onHoverIndex : undefined}
-            overlays={chartOverlays.length > 0 ? chartOverlays : undefined}
+            overlays={labeledOverlays.length > 0 ? labeledOverlays : undefined}
             focusedOverlayKey={focusedOverlayKey}
             separateOverlayLanes={chartOverlays.length > 0}
             highlightRange={chartHighlightRange}
           />
           {rangeAnalysis}
           <ActivityZoneTimeline metrics={metrics} />
+          {storedStats}
   </>;
   return embedded ? <Section title={title} headingLevel={3}>{content}</Section>
     : <Card><Text as="h2" variant="subtitle" weight={600} className="mb-3">{title}</Text>{content}</Card>;

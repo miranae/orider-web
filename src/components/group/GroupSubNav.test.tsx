@@ -57,6 +57,7 @@ describe("GroupSubNav", () => {
     expect(share).toHaveClass("ds-btn--icon-only");
     expect(share).toHaveAttribute("title", "공유");
     expect(share).toHaveTextContent("");
+    expect(share.parentElement).toBe(screen.getByRole("heading", { level: 1 }).parentElement);
   });
   it("keeps the embedded news and meetings navigation inside the same club session", () => {
     renderWithProviders(<Routes><Route path="/:lang/embed/clubs/:groupId/*" element={<GroupSubNav group={group} isCreator={false} compact />} /></Routes>, { route: "/ko/embed/clubs/group-1/news" });

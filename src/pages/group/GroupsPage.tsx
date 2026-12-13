@@ -445,15 +445,15 @@ export default function GroupsPage() {
         </div>
       )}
 
-      {publicHasMore && !publicLoading && <Button size="sm" variant="secondary" disabled={publicLoadingMore} onClick={loadMorePublicGroups}>{t("common:button.more")}</Button>}
+      {publicHasMore && !publicLoading && <Button variant="secondary" disabled={publicLoadingMore} onClick={loadMorePublicGroups}>{t("common:button.more")}</Button>}
   </>;
 
   const header = <header data-testid="C0-0" className="club-page-header">
         <div><Text as="h1" variant="pageTitle">{t("clubsTitle")}</Text>
         {!compactList && user && myGroups.length > 0 && <Text as="p" variant="bodySmall" tone="tertiary" data-testid="C0-0-1">{t("list.groupCount", { count: myGroups.length })}</Text>}</div>
         <div className={compactList ? "club-page-actions club-page-actions--compact" : "club-page-actions"}>
-          {user && myGroups.length > 0 && <Button size="sm" touchHeight={compactList} data-testid="C0-0-2" variant="secondary" aria-expanded={compactList ? findOpen : undefined} aria-controls={compactList && findOpen ? "club-find" : undefined} onClick={openFind}>{t(compactList ? "list.findShort" : "list.findClubs")}</Button>}
-          {user && <Button size="sm" touchHeight={compactList} data-testid="C0-0-3" onClick={() => setShowCreate(true)} variant="primary">{t(compactList ? "list.createShort" : "button.create")}</Button>}
+          {user && myGroups.length > 0 && <Button data-testid="C0-0-2" variant="secondary" aria-expanded={compactList ? findOpen : undefined} aria-controls={compactList && findOpen ? "club-find" : undefined} onClick={openFind}>{t(compactList ? "list.findShort" : "list.findClubs")}</Button>}
+          {user && <Button data-testid="C0-0-3" onClick={() => setShowCreate(true)} variant="primary">{t(compactList ? "list.createShort" : "button.create")}</Button>}
         </div>
       </header>;
   const errorLine = error && <p role="alert" className="text-[length:var(--ft-body-size)] text-red-500 mb-4">{error}</p>;
@@ -512,7 +512,7 @@ export default function GroupsPage() {
 
       {user && !myLoading && !myGroupsError && myGroups.length === 0 && <GroupRequestHistory userId={user?.uid} sectionId="C0-1" focusRequest={pendingFocus} />}
       {/* 클럽 거리 리그는 탐색(/explore/challenges)에 있다 — 휴대폰 클럽 목록에서는 두지 않는다. */}
-      {!mobile && <Card padding="card" className="club-league-card"><Text as="h2" variant="subtitle">{t("challenges.title")}</Text><Text as="p" variant="body" tone="secondary">{t("challenges.desc")}</Text><Link data-testid="C0-4" to="/explore/challenges">{t("list.viewLeague")}</Link></Card>}
+      {!mobile && <Card padding="card" className="club-league-card"><Text as="h2" variant="title">{t("challenges.title")}</Text><Text as="p" variant="body" tone="secondary">{t("challenges.desc")}</Text><Link data-testid="C0-4" to="/explore/challenges">{t("list.viewLeague")}</Link></Card>}
 
       {createModal}
     </div>

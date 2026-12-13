@@ -243,17 +243,15 @@ export default function TopNav({ active, notifications = [], unreadCount = 0, fr
           className={`flex items-center gap-2 rounded-[var(--r-sm)] ds-tap-target ${navFocusClass}`}
           style={{ textDecoration: 'none', flexShrink: 0 }}
         >
-          <img src={iconSvg} alt="Orider" style={{ width: 24, height: 24, borderRadius: "var(--r-sm)", flexShrink: 0 }} />
+          <img src={iconSvg} alt="Orider" style={{ width: 24, height: 24, flexShrink: 0 }} />
           <span
+            aria-hidden="true"
             style={{
-              fontWeight: 700,
-              fontSize: "var(--fs-sm)",
-              letterSpacing: '0.04em',
-              color: 'var(--ink-0)',
+              width: 58, height: 18, flexShrink: 0,
+              backgroundColor: "var(--ink-0)",
+              mask: "url('/brand/2026-12-13/wordmark-en-black.svg') center / contain no-repeat",
             }}
-          >
-            O<span style={{ color: 'var(--ink-3)' }}>·</span>RIDER
-          </span>
+          />
         </Link>
 
         {/* 데스크톱 네비게이션 링크 (1024px 이상) */}

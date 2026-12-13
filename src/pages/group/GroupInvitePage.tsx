@@ -128,7 +128,7 @@ export default function GroupInvitePage() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-2.13a4 4 0 10-8 0 4 4 0 008 0zm6 0a4 4 0 10-8 0" />
             </svg>
           </div>
-          <h1 className="text-[length:var(--fs-xl)] font-bold mb-2" style={{ color: "var(--ink-0)" }}>
+          <h1 className="text-[length:var(--ft-title-size)] font-bold mb-2" style={{ color: "var(--ink-0)" }}>
             {t("inviteLink.title")}
           </h1>
           <p className="mb-6" style={{ color: "var(--ink-2)" }}>
@@ -155,8 +155,8 @@ export default function GroupInvitePage() {
       <Text as="h1" variant="subtitle">{t("inviteLink.title")}</Text>
       <Text role="alert">{t(joinError === "invalid" ? "error.invalidInviteCode" : "inviteLink.retryMessage")}</Text>
       {retryAt > 0 && <Text>{t("error.joinVerificationWait", { count: Math.ceil((retryAt - Date.now()) / 60_000) })}</Text>}
-      {joinError === "failed" && <Button size="sm" disabled={retryAt > 0} onClick={() => setAttempt(value => value + 1)}>{t("inviteLink.retry")}</Button>}
-      <Button size="sm" variant="ghost" onClick={() => navigate("/clubs")}>{t("subNav.groupList")}</Button>
+      {joinError === "failed" && <Button disabled={retryAt > 0} onClick={() => setAttempt(value => value + 1)}>{t("inviteLink.retry")}</Button>}
+      <Button variant="ghost" onClick={() => navigate("/clubs")}>{t("subNav.groupList")}</Button>
     </Stack>
   </div>;
   return null;

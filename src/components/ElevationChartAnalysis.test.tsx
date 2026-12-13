@@ -146,3 +146,13 @@ it("clips elapsed plot and tick labels to exact requested time rather than enclo
   expect(screen.getByText("0:21")).toBeInTheDocument();
   expect(screen.getByText("1:21")).toBeInTheDocument();
 });
+
+it("shows the quality note with the elevation plot and keeps missing current readings blank", () => {
+  renderWithProviders(<ElevationChart data={data} analysisPresentation={{
+    elevation: { label: "Elevation", maximum: "40", current: "—", unit: "m", note: "Elevation quality warning" },
+    lanes: {}, maximumLabel: "Max", averageLabel: "Avg", keyboardLabel: "keyboard", segmentsLabel: "Segments", segmentDetailsLabel: "Details",
+  }} />);
+  const plot = screen.getByRole("group", { name: "Elevation · keyboard" });
+  expect(plot.parentElement).toHaveTextContent("Elevation quality warning");
+  expect(screen.queryByText("— m")).not.toBeInTheDocument();
+});
