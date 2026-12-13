@@ -2,7 +2,7 @@ import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { getRuntimeConfig, bundledFunctionsBase, isStageParityRuntime, STAGE_PARITY_GATEWAY } from "./runtimeConfig";
 import { localTrainingEmulatorAvailable, matchesLocalTrainingEmulator } from "./localTrainingEmulator";
 
-type Capability = "routes" | "bikePeriods";
+type Capability = "routes" | "intensityRoutes" | "bikePeriods";
 const project = "miranae-orider-g1", region = "asia-northeast3";
 const productionEndpoint = `https://${region}-${project}.cloudfunctions.net`;
 const stageEndpoint = "https://asia-northeast3-orider-dev.cloudfunctions.net";

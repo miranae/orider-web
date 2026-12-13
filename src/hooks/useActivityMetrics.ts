@@ -23,6 +23,7 @@ import { savedActivityMetricsState } from "../services/savedActivityMetrics";
 import { useEffect, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import type { ActivityMetrics } from "@shared/types/activity-metrics";
+import type { ActivityIntensityRouteRanges } from "@shared/types/activity-intensity-locations";
 import { logClientError } from "../services/errorLogger";
 import { useAuth } from "../contexts/AuthContext";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
@@ -39,6 +40,9 @@ import { canonicalRolloutObservedOff } from "../services/canonicalRollout";
  * 이전엔 이 파일이 같은 문서를 따로 선언해 필드가 두 곳에서 갈렸다 (#2437).
  */
 export type ActivityMetricsDoc = ActivityMetrics & {
+  metricsRevision?: string;
+  /** View-time projection from the detail and analysis history callables. */
+  intensityRouteRangesV1?: ActivityIntensityRouteRanges;
   newPrs?: Array<{ duration?: string; durationSeconds?: number; rank?: number; value?: number; watts?: number }>;
 };
 

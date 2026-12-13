@@ -3027,6 +3027,8 @@
     "more": "載入更多"
   },
   "analysisReading": {
+    "intensityMapLoading": "正在載入路線…",
+    "intensityMapUnavailable": "此區段無法顯示在地圖上。",
     "estimatedPowerNoRecords": "估算功率不計入個人紀錄。",
     "sectionPending": "正在計算分析結果。",
     "anaerobicReserve": "無氧儲備",

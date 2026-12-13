@@ -3027,6 +3027,8 @@
     "more": "Carregar mais"
   },
   "analysisReading": {
+    "intensityMapLoading": "Carregando percurso…",
+    "intensityMapUnavailable": "Não há percurso disponível para este esforço.",
     "estimatedPowerNoRecords": "A potência estimada não conta para recordes pessoais.",
     "sectionPending": "Calculando a análise.",
     "anaerobicReserve": "Reserva anaeróbica",
