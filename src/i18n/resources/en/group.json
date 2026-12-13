@@ -162,6 +162,8 @@
   "dashboard.posts.posting": "Posting…",
   "dashboard.posts.success": "Posted to the club.",
   "dashboard.posts.failed": "Could not post to the club.",
+  "dashboard.posts.backToNews": "Back to club news",
+  "dashboard.posts.unavailable": "This post was deleted or you do not have access.",
   "dashboard.posts.empty": "No announcements or updates yet.",
   "dashboard.posts.edit": "Edit",
   "dashboard.posts.editContent": "Edit post content",

@@ -162,6 +162,8 @@
   "dashboard.posts.posting": "Publicando…",
   "dashboard.posts.success": "Publicado en el club.",
   "dashboard.posts.failed": "No se pudo publicar en el club.",
+  "dashboard.posts.backToNews": "Volver a las noticias del club",
+  "dashboard.posts.unavailable": "Esta publicación fue eliminada o no tienes acceso.",
   "dashboard.posts.empty": "Aún no hay anuncios ni novedades.",
   "dashboard.posts.edit": "Editar",
   "dashboard.posts.editContent": "Editar el contenido de la publicación",
