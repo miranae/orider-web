@@ -382,9 +382,12 @@ fixture 좌표를 준비하며 별도 가짜 SVG 차트를 그리지 않는다.
 `{ id, header, cell, align?, rowHeader?, sortDirection? }`, `rows`, `rowKey`, `caption`을 전달한다.
 수치는 `align="end"`, 이름은 `rowHeader: true`로 명시하고 실제 0과 결측(—)을 구분한다.
 첫 열은 기본 sticky이며 좁은 폭에서는 표 내부의 명명된 region만 가로 스크롤한다.
+짧은 값이 많은 표는 `density="compact"`로 열 최소 폭과 좌우 여백을 줄일 수 있다.
 `loading`/`loadingLabel`/`emptyLabel`은 native caption·열 제목을 유지하고, 가로로 긴 표의
 바깥에서 현재 보이는 프레임 폭에 맞춰 상태를 표시한다. 상태는 표의 접근성 설명과 연결한다. 정렬은 소비자가 원본
 row 순서를 실제로 변경하고 해당 열의 `sortDirection`(`ascending`/`descending`/`none`)을 제공한다.
+행을 선택하는 표는 `selectedRowKey`로 행을 강조하고, `onRowSelect`로 셀 클릭을 처리한다.
+이름 칸에는 같은 선택 동작과 `aria-pressed`를 가진 Button을 제공해 키보드로도 선택한다.
 표 헤더의 정렬 행동은 공통 Button을 사용한다. DS에 별도 정렬·페이지네이션 프레임워크를 넣지 않는다.
 
 `ComboChart`는 같은 x축의 막대와 선을 **한 Canvas**에 그린다. 기존 `ComparisonChart`의
