@@ -6,7 +6,7 @@ import { useSpectatorPreferences } from "./preferences";
 import { useMeetingSpectator, WORLD_CONNECT_GRACE_MS, WORLD_FRAME_STALL_MS } from "./useMeetingSpectator";
 import { spectatorFixture } from "./fixtures";
 import { liveRiders } from "./presentation";
-type SignalSnapshot = { data: () => {info: {status: string}} };
+type SignalSnapshot = { data: () => {info: {status: string; venue?: string}} };
 const control = vi.hoisted(() => ({request: vi.fn(), signals: [] as {path: string; next: (snapshot?: SignalSnapshot) => void; error: (error: unknown) => void; stop: ReturnType<typeof vi.fn>}[], services: {auth: {currentUser: {uid: "member"} as {uid: string} | null}, functions: {}, firestore: {}, ensureAppCheckReady: vi.fn(async () => {})}}));
 import type { useWorldEvent, WorldEventFrame } from "../ride-world/useWorldEvent";
 const world = vi.hoisted(() => ({ subscribe: vi.fn<typeof useWorldEvent>(), production: false, spectatorSignals: false }));
@@ -65,6 +65,17 @@ describe("회원 관전 조회 경계", () => {
     const {result} = renderHook(() => useMeetingSpectator("club", "meeting", "member"));
     await waitFor(() => expect(result.current.error).toBeTruthy());
     expect(result.current.data).toBeNull();
+  });
+
+  it("코스가 있는 야외 모임의 분류를 이미 구독 중인 이벤트 신호에서 가져온다", async () => {
+    control.request.mockResolvedValue({data: data()});
+    const {result} = renderHook(() => useMeetingSpectator("club", "meeting", "member"));
+    await waitFor(() => expect(result.current.data?.course).toMatchObject({courseId: "fixture-course"}));
+    vi.useFakeTimers();
+    act(() => control.signals.find(s => s.path === "events/meeting")!.next({data: () => ({info: {status: "LIVE", venue: "outdoor"}})}));
+    await act(async () => { await vi.advanceTimersByTimeAsync(5001); });
+    expect(result.current.data).toMatchObject({venue: "outdoor", course: {courseId: "fixture-course"}});
+    expect(onSnapshot).toHaveBeenCalledTimes(4);
   });
 });
 

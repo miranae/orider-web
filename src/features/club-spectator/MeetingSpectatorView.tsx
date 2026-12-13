@@ -8,7 +8,7 @@ import { LocateFixed } from "lucide-react";
 import { Alert, Button, Card, DataTable, IconButton, Input, type DataTableColumn } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import { liveRiders, staleRider } from "./presentation";
-import { spectatorPeople, spectatorStatus } from "./people";
+import { hasCourseComparison, spectatorPeople, spectatorStatus } from "./people";
 import { emptySpectatorPreferences, type SpectatorPreferences } from "./preferences";
 import type { MeetingSpectatorSnapshot } from "./types";
 import type { SpectatorLocationSource } from "./useMeetingSpectator";
@@ -33,7 +33,7 @@ export default function MeetingSpectatorView({snapshot, now, receivedAt, en, pre
   };
   const riders = liveRiders(snapshot, now);
   const reference = riders.find(r => r.uid === selected);
-  const people = spectatorPeople(snapshot, now);
+  const people = spectatorPeople(snapshot, now, en ? "en" : "ko");
   const selectedPerson = people.find(p => p.uid === selected);
   const matchesSearch = (r: typeof people[number]) =>
     `${r.displayName} ${r.uid}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
@@ -73,22 +73,28 @@ export default function MeetingSpectatorView({snapshot, now, receivedAt, en, pre
     : clubText("meetingSpectatorViewCopy.waiting_for_riding_positions")
     : clubText("meetingSpectatorViewCopy.no_attendees_yet");
   const gap = (meters: number | null) => meters === null ? "—" : `${meters >= 0 ? "+" : "−"}${Math.abs(meters).toFixed(0)} m`;
+  const comparesCourse = hasCourseComparison(snapshot);
 
-  const columns: DataTableColumn<typeof people[number]>[] = [
-    {id: "rank", header: eventText("rank"), align: "end", cell: r => r.rank ?? "—"},
+  type RiderColumn = DataTableColumn<typeof people[number]>;
+  const columns: RiderColumn[] = [
+    ...(comparesCourse ? [
+      {id: "rank", header: eventText("rank"), align: "end", cell: r => r.rank ?? "—"},
+    ] satisfies RiderColumn[] : []),
     {id: "nickname", header: eventText("nickname"), rowHeader: true, cell: r =>
-      <Button size="sm" variant="ghost" wrap align="start" aria-pressed={selected === r.uid} onClick={() => followOnMap(r.uid)}>{r.displayName}</Button>},
+      <Button size="sm" variant="ghost" wrap align="start" aria-pressed={selected === r.uid} onClick={() => followOnMap(r.uid)}>{r.displayName}</Button>,
+      sortDirection: comparesCourse ? undefined : "ascending"},
     {id: "status", header: eventText("liveView.statusLabel"), cell: r => spectatorStatus(r.state, en)},
-    {id: "progress", header: clubText("meetingSpectatorViewCopy.course_position"), align: "end",
-      sortDirection: snapshot.course ? "descending" : undefined,
-      cell: r => r.rider?.progressM == null ? "—" : `${(r.rider.progressM / 1000).toFixed(2)} km`},
-    {id: "gap", header: clubText("meetingSpectatorViewCopy.gap_to_front"), align: "end", cell: r => gap(r.rider?.gapToLeaderM ?? null)},
+    ...(comparesCourse ? [
+      {id: "progress", header: clubText("meetingSpectatorViewCopy.course_position"), align: "end", sortDirection: "descending",
+        cell: r => r.rider?.progressM == null ? "—" : `${(r.rider.progressM / 1000).toFixed(2)} km`},
+      {id: "gap", header: clubText("meetingSpectatorViewCopy.gap_to_front"), align: "end", cell: r => gap(r.rider?.gapToLeaderM ?? null)},
+    ] satisfies RiderColumn[] : []),
     {id: "speed", header: clubText("meetingSpectatorViewCopy.speed"), align: "end",
       cell: r => r.rider?.speedMps == null ? "—" : `${(r.rider.speedMps * 3.6).toFixed(1)} km/h`},
     {id: "sample", header: clubText("meetingSpectatorViewCopy.position_sample"), align: "end", cell: r => r.rider
       ? <time dateTime={new Date(r.rider.sampledAtMs).toISOString()}>{new Date(r.rider.sampledAtMs).toLocaleTimeString(en ? "en-US" : "ko-KR", {hour12: false})}</time> : "—"},
   ];
-  if (showPower) columns.push({id: "power", header: clubText("meetingSpectatorViewCopy.power"), align: "end",
+  if (comparesCourse && showPower) columns.push({id: "power", header: clubText("meetingSpectatorViewCopy.power"), align: "end",
     cell: r => r.rider?.powerWatts == null ? "—" : `${r.rider.powerWatts} W`});
   columns.push({id: "follow", header: clubText("meetingSpectatorViewCopy.follow"), cell: r => {
     const isFollowed = followed.includes(r.uid);
@@ -121,8 +127,8 @@ export default function MeetingSpectatorView({snapshot, now, receivedAt, en, pre
       </div>
       <Card><div className="club-live-heading"><h2>{clubText("meetingSpectatorViewCopy.rider_positions")}</h2><Button size="sm" variant="secondary" onClick={() => update({followingOnly: !followingOnly})} aria-pressed={followingOnly}>{clubText("meetingSpectatorViewCopy.following_only")} ({followed.filter(uid => people.some(r => r.uid === uid)).length})</Button></div>
         <Input aria-label={clubText("meetingSpectatorViewCopy.search_name_or_rider_id")} placeholder={clubText("meetingSpectatorViewCopy.name_or_rider_id")} value={search} maxLength={200} onChange={e => update({search: e.target.value})} />
-        <p className="club-live-muted">{clubText("meetingSpectatorViewCopy.gaps_compare_positions_on_the_same")}
-          {!sensorsVisible && <> {clubText("meetingSpectatorViewCopy.power_riding_participants_only")}</>}</p>
+        {comparesCourse && <p className="club-live-muted">{clubText("meetingSpectatorViewCopy.gaps_compare_positions_on_the_same")}
+          {!sensorsVisible && <> {clubText("meetingSpectatorViewCopy.power_riding_participants_only")}</>}</p>}
         {selectedPerson && prefs.mapMode === "rider" && !mapTarget && <p role="status">{clubText("meetingSpectatorViewCopy.waiting_for_selected_position")}</p>}
         {selected && !selectedPerson && <p role="status">{clubText("meetingSpectatorViewCopy.waiting_for_your_selected_friend_s")}</p>}
         <DataTable caption={clubText("meetingSpectatorViewCopy.rider_positions")} captionVisibility="screen-reader"
