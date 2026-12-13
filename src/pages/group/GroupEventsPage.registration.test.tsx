@@ -15,6 +15,13 @@ vi.mock("../../hooks/useGroup", () => ({
 }));
 /** 지금부터 offset 뒤의 KST 날짜·시각 — 모임 목록 항목 형식. */
 function kst(offset:number){const at=new Date(Date.now()+offset+9*3600000).toISOString();return {date:at.slice(0,10),time:at.slice(11,16)};}
+function scheduledMeeting(eventId: string, offset: number): ClubMeetingListItem {
+  return {
+    eventId, rideStatus: "OPEN",
+    meeting: { title: eventId, ...kst(offset), place: "집결지", status: "open", capacity: 10 },
+    participantCount: 0, waitingCount: 0,
+  } as ClubMeetingListItem;
+}
 function showPage() {
   renderWithProviders(<Routes><Route path="/:lang/club/:groupId/events" element={<GroupEventsPage />} /></Routes>, { route: "/ko/club/club/events", authenticated: true });
 }
@@ -143,6 +150,33 @@ describe("club event registration actions", () => {
     setCollectionDocs("events",[]);showPage();fireEvent.click(screen.getByRole("button",{name:"지난 이벤트"}));
     expect(await screen.findByText("지난 모임이나 대회가 없어요")).toBeInTheDocument();
     expect(screen.queryByText("예정된 모임이나 대회가 없어요")).not.toBeInTheDocument();
+  });
+  it("shows the upcoming empty state without a load-more button when all meeting pages are past", async () => {
+    const day = 86400000;
+    setCollectionDocs("events", []);
+    vi.mocked(listClubMeetings)
+      .mockResolvedValueOnce({ meetings: [scheduledMeeting("어제 모임", -day)], nextCursor: "older" })
+      .mockResolvedValueOnce({ meetings: [scheduledMeeting("그제 모임", -2 * day)], nextCursor: null });
+    showPage();
+    expect(await screen.findByText("예정된 모임이나 대회가 없어요")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "모임 더 보기" })).not.toBeInTheDocument();
+  });
+  it("skips pages outside the upcoming window and offers load more only for a later upcoming page", async () => {
+    const day = 86400000;
+    setCollectionDocs("events", []);
+    vi.mocked(listClubMeetings)
+      .mockResolvedValueOnce({ meetings: [scheduledMeeting("어제 모임", -day)], nextCursor: "first" })
+      .mockResolvedValueOnce({ meetings: [scheduledMeeting("첫 예정 모임", 2 * day)], nextCursor: "gap" })
+      .mockResolvedValueOnce({ meetings: [], nextCursor: "next" })
+      .mockResolvedValueOnce({ meetings: [scheduledMeeting("다음 예정 모임", day)], nextCursor: "tail" })
+      .mockResolvedValueOnce({ meetings: [scheduledMeeting("그제 모임", -2 * day)], nextCursor: null });
+    showPage();
+    const more = await screen.findByRole("button", { name: "모임 더 보기" });
+    expect(screen.getByRole("link", { name: "첫 예정 모임" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "다음 예정 모임" })).not.toBeInTheDocument();
+    fireEvent.click(more);
+    expect(await screen.findByRole("link", { name: "다음 예정 모임" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "모임 더 보기" })).not.toBeInTheDocument());
   });
   it.each(["REGISTERED", "PAID", "CHECKED_IN", "RIDING"])("offers management for canonical active status %s", async status => {
     setDocData("events/event-1/participants/test-uid", { status });
