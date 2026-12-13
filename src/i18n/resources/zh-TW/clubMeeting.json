@@ -596,6 +596,7 @@
     "waitlist_position": "候補第 {{value1}} 位",
     "attending": "已報名參加",
     "this_meeting_was_cancelled": "此聚會已取消。",
+    "this_meeting_has_ended": "此聚會已結束。",
     "this_meeting_has_ended_check_your": "此聚會已結束，請在下方查看您的結果。",
     "my_attendance": "我的參加狀態",
     "ride_together_indoors": "在室內一起騎",

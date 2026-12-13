@@ -552,15 +552,19 @@ function ServerMeetingDetail({
           <Card className="cp-attendance-panel">
             <h2>{clubText("clubMeetingPageCopy.my_attendance")}</h2>
             <p>
-              {completed ? clubText("clubMeetingPageCopy.this_meeting_has_ended_check_your") : !live
-                ? clubText("clubMeetingPageCopy.this_meeting_was_cancelled")
-                : current?.status === "joined"
-                  ? clubText("clubMeetingPageCopy.attending")
-                  : current?.status === "waiting"
-                    ? clubText("clubMeetingPageCopy.waitlist_position", { value1: waiting.findIndex((item) => item.memberId === uid) + 1 })
-                    : current?.status === "offered"
-                      ? clubText("clubMeetingPageCopy.a_place_has_been_offered_to")
-                      : clubText("clubMeetingPageCopy.ready_to_ride_together")}
+              {completed
+                ? clubText(current?.status === "joined"
+                  ? "clubMeetingPageCopy.this_meeting_has_ended_check_your"
+                  : "clubMeetingPageCopy.this_meeting_has_ended")
+                : !live
+                  ? clubText("clubMeetingPageCopy.this_meeting_was_cancelled")
+                  : current?.status === "joined"
+                    ? clubText("clubMeetingPageCopy.attending")
+                    : current?.status === "waiting"
+                      ? clubText("clubMeetingPageCopy.waitlist_position", { value1: waiting.findIndex((item) => item.memberId === uid) + 1 })
+                      : current?.status === "offered"
+                        ? clubText("clubMeetingPageCopy.a_place_has_been_offered_to")
+                        : clubText("clubMeetingPageCopy.ready_to_ride_together")}
             </p>
             {live && (
               <div className="cp-actions">

@@ -476,6 +476,7 @@ describe("클럽 모임 마무리와 개인 결과", () => {
   it("참가자에게 마무리 조작을 제공하지 않고 자기 결과와 대기 수를 구분한다", async () => {
     fixture(false,true);show("detail");
     expect(await screen.findByText("모임 결과")).toBeInTheDocument();
+    expect(screen.getByText(/내 결과를 확인하세요/)).toBeInTheDocument();
     expect(screen.getByText(/완료 5명 · 확인 대기 1명/)).toBeInTheDocument();
     expect(screen.getByText(/내 기록 · 결과 확인 완료 · 2:05/)).toBeInTheDocument();
     expect(screen.queryByRole("button",{name:"모임 마무리"})).not.toBeInTheDocument();
@@ -486,6 +487,23 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(refresh).toHaveAttribute("title","결과 새로고침");
     expect(refresh.closest(".cp-heading-with-edit")?.querySelector("h2")?.textContent).toBe("모임 결과");
   });
+  it.each(["none", "waiting", "offered", "cancelled"] as const)(
+    "마무리된 모임에서 참석하지 않은 회원(%s)에게 개인 결과를 안내하지 않는다",
+    async status => {
+      fixture(false, true);
+      const { meeting, completion } = control.data!;
+      meeting.registrations = [
+        { ...registration, memberId: "host" },
+        ...(status === "none" ? [] : [{ ...registration, status }]),
+      ];
+      delete completion!.own;
+      show("detail");
+
+      expect(await screen.findByRole("heading", { name: "내 참석" })).toBeInTheDocument();
+      expect(screen.queryByText(/내 결과를 확인하세요/)).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "모임 결과" })).toBeInTheDocument();
+    },
+  );
   it.each(["REGISTERED", "CHECKED_IN", "PAID"])("미시작 참가 상태 %s는 기록 없음으로 표시한다", async status => {
     fixture(false,true);control.data!.completion={state:"ready",summary:null,own:{status,verified:false,durationMs:null}};show("detail");
     expect(await screen.findByText(/내 기록 · 기록 없음/)).toBeInTheDocument();
