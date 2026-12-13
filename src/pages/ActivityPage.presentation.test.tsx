@@ -180,6 +180,20 @@ describe("ActivityPage presentation", () => {
     expect(summary.queryByText("평균 속도")).not.toBeInTheDocument();
   });
 
+  it("explains missing terrain while the elevation chart is collapsed or has no samples", async () => {
+    const activity = createMockActivity({ id: mockRoute.activityId, userId: "test-uid" });
+    setDocData(`activities/${activity.id}`, activity as unknown as Record<string, unknown>);
+    setCallableResult("getActivityOverview", { data: {
+      status: "available", activityId: activity.id, version: "activity-overview-v1", inputDigest: "fixture",
+      presentation: { session: { discipline: "bike" }, routeLoad: { elevationSuspect: true } },
+    } });
+    renderWithProviders(<ActivityPage />, { authenticated: true, route: `/ko/activity/${activity.id}?tab=analysis` });
+    const warning = await screen.findByText(/고도 기록의 품질이 낮아/);
+    expect(warning).toBeVisible();
+    fireEvent.click(within(screen.getByTestId("K22-8")).getByRole("button"));
+    expect(warning).toBeVisible();
+  });
+
   it.each([{ load: 220, stale: false }, { load: null, stale: false }, { load: 220, stale: true }])("distinguishes accepted load $load from stored analysis TSS (stale=$stale) without replacing either", async ({ load, stale }) => {
     mockRoute.activityId = `load-provenance-owner-${load ?? "missing"}-${stale}`;
     const activity = createMockActivity({ id: mockRoute.activityId, userId: "test-uid" });

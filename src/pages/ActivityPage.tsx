@@ -84,7 +84,7 @@ import { getSportLabelKey } from "../utils/sportType";
 import { isIndoorActivity, isVirtualActivityType } from "../utils/indoorActivity";
 import { getDiscipline } from "../utils/disciplineFilter";
 import { isImplausibleAvgSpeed, isImplausibleMaxSpeed } from "../utils/activitySanity";
-import { savedActivitySummary } from "../services/savedActivityMetrics";
+import { readSavedActivityAnalysisSummary, savedActivitySummary, withCorrectedCyclingAverages } from "../services/savedActivityMetrics";
 import { getStravaActivityId } from "../utils/stravaActivity";
 import { useFitnessTimeseries } from "../hooks/useFitnessTimeseries";
 import { usePdc } from "../hooks/usePdc";
@@ -98,6 +98,7 @@ import SegmentEffortsCard from "../components/activity/SegmentEffortsCard";
 import { segmentHistoryPath } from "../features/segments/segmentHistoryNavigation";
 import { logClientError } from "../services/errorLogger";
 import { Button, Card, IconButton, Text, ToggleButton, ToggleControls, buttonClass } from "../theme/components";
+import { ActivityRouteReadiness } from "../features/activity/detail/ActivityAnalysisReadiness";
 import { ErrorState } from "../components/redesign";
 import { formatDuration, formatTime, type SegmentEffortData } from "../features/activity/detail/activityDetailUtils";
 import { ActivityStatsGrid, hasSecondaryActivityStats } from "../features/activity/detail/ActivityStatsGrid";
@@ -183,7 +184,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     loadingStreams,
     retryStreams,
     requestStreams,
-    serverMetrics,
+    serverMetrics: rawServerMetrics,
     overview,
     isActivityOwner,
     sport,
@@ -200,6 +201,10 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     revertVirtualPowerPreview,
     activePowerOverride,
   } = analysisModel;
+  const correctedAverages = sport === "ride" ? readSavedActivityAnalysisSummary(rawServerMetrics.metrics)?.correctedAverages : undefined;
+  const powerPreview = activePowerOverride != null;
+  const serverMetrics = useMemo(() => withCorrectedCyclingAverages(rawServerMetrics, correctedAverages, powerPreview),
+    [rawServerMetrics, correctedAverages, powerPreview]);
   const visibleCoRiders = useCoRiderActivities(activity, isActivityOwner);
   const stravaSummaryLang = i18n.language?.startsWith("en") ? "en" : "ko";
   const shareDiscipline = getDiscipline(activity?.type);
@@ -709,12 +714,13 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     if (!stravaRecordOf(activity)) return withCanonicalChartSummary(observed, canonicalSummaryMetrics);
     const metrics = serverMetrics.metrics;
     return withStoredAnalysisChartSummary(observed, {
-      avgSpeedKph: metrics?.avgSpeedKph, maxSpeedKph: metrics?.maxSpeedKph,
+      avgSpeedKph: sport === "ride" && isImplausibleAvgSpeed(metrics?.avgSpeedKph) ? null : metrics?.avgSpeedKph,
+      maxSpeedKph: sport === "ride" && isImplausibleMaxSpeed(metrics?.maxSpeedKph) ? null : metrics?.maxSpeedKph,
       avgPower: suppressServerPowerMetrics ? null : metrics?.avgPower, maxPower: suppressServerPowerMetrics ? null : metrics?.maxPower,
       avgHr: suppressServerHeartRateMetrics ? null : metrics?.avgHr, maxHr: suppressServerHeartRateMetrics ? null : metrics?.maxHr,
       avgCadence: suppressServerCadenceMetrics ? null : metrics?.avgCadence, maxCadence: suppressServerCadenceMetrics ? null : metrics?.maxCadence,
     }, !!activePowerOverride);
-  }, [effectiveStreams, streamSensorSummary, canonicalSummaryMetrics, activity, activePowerOverride, serverMetrics.metrics,
+  }, [effectiveStreams, streamSensorSummary, canonicalSummaryMetrics, activity, activePowerOverride, serverMetrics.metrics, sport,
     suppressServerPowerMetrics, suppressServerHeartRateMetrics, suppressServerCadenceMetrics]);
   const { location: runSplitLocation, onSelectSplit: selectRunSplit } = useRunSplitLocation(activityId, activity?.id, sport === "run", streams, sampledData, resolveObservedDistanceKm(serverMetrics.metrics ?? {}, activity?.summary?.distance));
   // 스플릿 선택은 프로필이 마운트·탭 전환 때도 자동으로 부르므로 드래그를 풀지 않는다.
@@ -924,6 +930,9 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   const s = activity.summary;
   const latestMetrics = serverMetrics.status === "ready" || serverMetrics.status === "stale" ? serverMetrics.metrics : null;
   const hasCanonicalSensorPresentation = canonicalSummaryMetrics != null;
+  const cyclingAnalysis = activeTab === "analysis" && sport === "ride";
+  const elevationSuspect = cyclingAnalysis && overview.response?.status === "available"
+    && overview.response.presentation.routeLoad?.elevationSuspect === true;
   const powerNeedsPreview = activePowerOverride != null || hasStreamPowerCandidate && !hasCanonicalSensorPresentation;
   const displayedSummary = { ...(hasCanonicalSensorPresentation ? s : selectedSummary ?? s),
     ...(!selectedAnalysis && activity.source === "strava" ? { tss: null, normalizedPower: null, swolf: null } : {}),
@@ -951,7 +960,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
 
   const sharePerformanceMetrics = [
     shareMetric(`${activity.source === "strava" ? "Orider " : ""}${t(sport === "run" ? "analysis.run.hrLoad" : "page.share.tss")}`, activityTss),
-    shareMetric(`${activity.source === "strava" ? "Orider " : ""}${t(activityNp != null ? "page.share.normalizedPower" : sport === "run" ? "stat.runningPower" : "stat.avgPower")}`, activityNp ?? (providerRecord && !activePowerOverride ? latestMetrics?.avgPower : avgPowerValue), "W"),
+    shareMetric(`${activity.source === "strava" ? "Orider " : ""}${t(activityNp != null ? "page.share.normalizedPower" : sport === "run" ? "stat.runningPower" : "stat.avgPower")}`, activityNp ?? (!powerNeedsPreview && (providerRecord || correctedAverages) ? latestMetrics?.avgPower : avgPowerValue), "W"),
     shareMetric("CTL", fitnessAtActivity?.ctl),
     shareMetric("ATL", fitnessAtActivity?.atl),
     shareMetric("TSB", fitnessAtActivity?.tsb, undefined, true),
@@ -969,6 +978,8 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   const canRideActivityRoute = (isActivityOwner || activity.visibility === "everyone") && sport === "ride" && hasTrack;
   const canShowAiAnalysis = sport === "ride" || sport === "run";
   const showElevation = sport === "ride" || sport === "run";
+  const altitude = effectiveStreams?.altitude;
+  const hasElevationSamples = Array.isArray(altitude) && altitude.some(value => value != null && Number.isFinite(value));
 
   // activitySanity 가드 — 비현실 속도 노출 차단용. sport "ride" → discipline "bike".
   const discipline = sport === "ride" ? "bike" : sport === "run" ? "run" : "swim";
@@ -1168,6 +1179,9 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     name: effort.name, badge: effort.prRank ? effort.prRank === 1 ? "PR" : effort.prRank === 2 ? "2nd" : "3rd" : `KOM ${effort.komRank}`,
     time: formatTime(effort.elapsedTime),
   })) : (activity.topAchievements ?? []).map((result, index) => ({ id: `published-${index}`, segmentId: result.segmentId, name: result.segmentName, badge: result.type, time: result.time }));
+
+  const analysisPresentation = overview.enabled && !overview.loading && overview.response?.status === "available"
+    ? overview.response.presentation : undefined;
 
   return (
     <div className="site-shell activity-detail">
@@ -1369,22 +1383,29 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
           <a href="#activity-route-map" onClick={() => setAnalysisExploreOpen(true)}>{t("analysisReading.explore")}</a>
         </nav>
       </header>}
-      {activeTab === "analysis" && sport === "ride" && overview.enabled && !overview.loading && overview.response?.status === "available" && <ActivityAnalysisSummary
-        presentation={overview.response.presentation} isOwner={isActivityOwner}
+      {activeTab === "analysis" && sport === "ride" && <ActivityAnalysisSummary
+        presentation={analysisPresentation} isOwner={isActivityOwner}
+        serverMetrics={powerPreview ? undefined : serverMetrics}
         averageHeartRate={suppressServerHeartRateMetrics ? null : storedAnalysisSummary ? storedAnalysisSummary.averageHeartRate : providerRecord ? providerRecord.average_heartrate : s.averageHeartRate}
         averageCadence={suppressServerCadenceMetrics ? null : storedAnalysisSummary ? storedAnalysisSummary.averageCadence : providerRecord ? providerRecord.average_cadence : s.averageCadence}
         averageSpeed={storedAverageSpeed != null && Number.isFinite(storedAverageSpeed) && !isImplausibleAvgSpeed(storedAverageSpeed, discipline) ? speedVal(storedAverageSpeed) : undefined} speedUnit={speedUnit}
-        distance={overview.response.presentation.session.distanceKm != null ? distVal(overview.response.presentation.session.distanceKm * 1000) : undefined} distanceUnit={distUnit}
+        distance={analysisPresentation?.session.distanceKm != null ? distVal(analysisPresentation.session.distanceKm * 1000) : undefined} distanceUnit={distUnit}
         workKj={activePowerOverride || suppressServerPowerMetrics ? null : latestMetrics?.workKj}
       />}
-      {activeTab === "analysis" && sport === "ride" && <div className="activity-analysis-exploration-toggle"><Button variant="outline" aria-expanded={analysisExploreOpen} aria-controls="activity-analysis-exploration" onClick={() => setAnalysisExploreOpen(value => !value)}>{t("analysisReading.exploration")}<ChevronDown size={ICON_SIZE.md} aria-hidden="true" /></Button><Text as="p" variant="caption" tone="tertiary">{t("analysisReading.explorationHint")}</Text></div>}
-      <div id="activity-analysis-exploration" hidden={activeTab === "analysis" && sport === "ride" && !analysisExploreOpen} className="activity-detail-hero" data-analysis={activeTab === "analysis"} data-testid="activity-detail-hero">
+      {activeTab === "analysis" && sport === "ride" && <div className="activity-analysis-exploration-toggle" data-testid="K22-8">
+        <Button variant="outline" aria-expanded={analysisExploreOpen} aria-controls="activity-analysis-exploration" onClick={() => setAnalysisExploreOpen(value => !value)}>{t("analysisReading.exploration")}<ChevronDown size={ICON_SIZE.md} aria-hidden="true" /></Button>
+        <Text as="p" variant="caption" tone="tertiary">{t("analysisReading.explorationHint")}</Text>
+        {!selectedAnalysis && <ActivityRouteReadiness state={serverMetrics} owner={isActivityOwner} hasRoute={publicAccess ? !!(publicAccess.routeParts?.length || activity.thumbnailTrack) : hasTrack} />}
+      </div>}
+      {elevationSuspect && (!analysisExploreOpen || !hasElevationSamples || elevData.length === 0) && <Text as="p" variant="caption" tone="secondary" className="activity-analysis-exploration-toggle">{t("analysisChart.elevationSuspect")}</Text>}
+      <div id="activity-analysis-exploration" hidden={cyclingAnalysis && !analysisExploreOpen} className="activity-detail-hero" data-analysis={activeTab === "analysis"} data-reading-width={cyclingAnalysis || undefined} data-testid="activity-detail-hero">
       <div id="activity-route-map" className="activity-detail-map relative" data-testid="D1-1" ref={runLocationAnchor} tabIndex={hasTrack ? -1 : undefined} role={hasTrack ? "region" : undefined} aria-label={hasTrack ? t("segments.mapRegion") : undefined}>
       {selectedMapSegment && <div className="activity-detail-segment-map-selection">
         <p role="status">{t("segments.selectedOnMap", { name: selectedMapSegment.name })}</p>
         {segmentMapSelection?.requestId !== undefined && <Button variant="outline" size="sm" onClick={returnToSegment}>{t("segments.returnToSegment")}</Button>}
       </div>}
       {(activeTab !== "analysis" || sport !== "ride" || analysisExploreOpen || explorationMounted) && <ActivityMediaPanel key={moderationScope}
+        routeVisible={cyclingAnalysis ? analysisExploreOpen : undefined}
         allowOwnerPreview={!publicAccess}
         publicRouteParts={publicAccess?.routeParts}
         activity={activity}
@@ -1436,11 +1457,11 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         </Card>
       )}
       {showElevation && elevData.length > 0 && (
-        <div ref={analysisRangeAnchor} tabIndex={-1} role="region" aria-label={t("detail.chartsTitle")}><ActivityPerformanceCharts embedded analysisStyle canonicalSummary={!!providerRecord || hasCanonicalSensorPresentation} powerPreview={activePowerOverride != null}
+        <div ref={analysisRangeAnchor} tabIndex={-1} role="region" aria-label={t("detail.chartsTitle")}><ActivityPerformanceCharts embedded analysisStyle canonicalSummary={!!providerRecord || hasCanonicalSensorPresentation} elevationSuspect={elevationSuspect} powerPreview={activePowerOverride != null}
           chartIdentity={visualIdentity} rawStreams={effectiveStreams} sensorSelectionContext={sensorSelectionContext}
           selectedElapsedRange={rangeSelection.selection} rawElapsedAxis={rangeSelection.axis} sourceIndices={sourceIndices}
           visualRange={visualRange} onVisualRangeChange={setVisualRange} hoverIndex={hoverIndex} segments={chartSegments}
-          hasElevation={!!effectiveStreams?.altitude?.some(value => value != null && Number.isFinite(value))}
+          hasElevation={hasElevationSamples}
           elevData={elevData} availableOverlays={availableOverlays} activeOverlays={activeOverlays ?? new Set(availableOverlays.map(item => item.key))}
           focusedOverlayKey={focusedOverlayKey} toggleOverlay={toggleOverlay} chartOverlays={chartOverlays}
           hoverPoint={hoverPoint} summaryStats={summaryStats} sport={sport} recordedRunCadenceUnit={recordedRunCadenceUnit}
@@ -1452,7 +1473,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
           range={rangeSelection.selection ? rangeSelection.chartRange : [0, sampledData.length - 1]}
           onRangeChange={rangeSelection.enabled && rangeSelection.sampledAxis && rangeSelection.selection && !visualRange ? rangeSelection.selectChart : undefined}
           onHoverIndex={handleElevHover} chartHighlightRange={chartHighlightRange}
-          metrics={serverMetrics.metrics} powerSource={streamSensorSummary?.powerSource}
+          metrics={serverMetrics.metrics} powerSource={streamSensorSummary?.powerSource} recording={cyclingAnalysis && !selectedAnalysis ? { activity, state: serverMetrics } : undefined}
         /></div>
       )}
 
@@ -1510,7 +1531,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         </div>
       </Modal>
       <input ref={photoInputRef} type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
-      {activeTab === "compare" && isActivityOwner && <ActivityGrowthPanel activity={activity} metrics={serverMetrics.metrics} currentMetricsStatus={serverMetrics.status} isOwner={isActivityOwner} comparisonOnly />}
+      {activeTab === "compare" && isActivityOwner && <ActivityGrowthPanel activity={activity} metrics={rawServerMetrics.metrics} currentMetricsStatus={rawServerMetrics.status} isOwner={isActivityOwner} comparisonOnly />}
 
       {activeTab === "overview" && <div data-testid="D1-2" className="space-y-4">
 
@@ -1564,11 +1585,12 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
       {/* 러닝 인트로 — 기록 갱신 축하 + 쉬운 말 해석 요약 (§3.4a, §1) */}
       <RunActivityIntro detail={runDetail} activityId={activityId} gapSecPerKm={runGapSecPerKm} />
 
-      {sport === "ride" ? <ActivityAnalysisBody summaryOutside
+      {sport === "ride" ? <ActivityAnalysisBody summaryOutside showAveragePower={correctedAverages?.averagePower != null}
         overview={overview} isOwner={isActivityOwner} preview={activePowerOverride != null}
         ftpW={serverMetrics.metrics?.contextSnapshot?.ftp ?? null} totalCalories={providerRecord ? latestMetrics?.caloriesKcal ?? null : stripStats.caloriesKcal.value}
         storedLoad={!activePowerOverride && !analysisTabProps?.suppressServerPowerMetrics && (serverMetrics.status === "ready" || serverMetrics.status === "stale") ? serverMetrics.metrics?.tss ?? null : null}
         sharedStats={providerRecord ? { averagePower: latestMetrics?.avgPower ?? null, averageCadence: latestMetrics?.avgCadence ?? null, averageHeartRate: latestMetrics?.avgHr ?? null, maxHeartRate: latestMetrics?.maxHr ?? null } : { averagePower: stripStats.avgPower.value, averageCadence: stripStats.avgCadence.value, averageHeartRate: stripStats.avgHr.value, maxHeartRate: stripStats.maxHr.value }}
+        serverMetrics={serverMetrics}
         analysisProps={analysisTabProps ? { ...analysisTabProps, onSignIn: () => { void signIn(); } } : null}
         timeline={null}
         provenance={differentLoadValues ? <Text as="p" variant="caption" tone="secondary">{t("detail.loadValuesDescription")}{serverMetrics.status === "stale" ? ` · ${t("detail.previousAnalysisValue")}` : ""}</Text> : null}

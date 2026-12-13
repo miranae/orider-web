@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import type { ActivityOverviewPresentation } from "@shared/types/activity-overview";
 import { renderWithProviders } from "../../../__tests__/utils/renderWithProviders";
+import { savedActivityMetricsState } from "../../../services/savedActivityMetrics";
 import ActivityAnalysisBody from "./ActivityAnalysisBody";
 import type { ActivityAnalysisSections } from "../../../components/AnalysisTab";
 
@@ -35,6 +36,49 @@ const props = (presentation?: ActivityOverviewPresentation) => ({
 const topic = (name: string) => screen.getByRole("heading", { name, level: 2 }).closest("section")!;
 beforeEach(() => { fixture.raw = {}; fixture.calls.mockClear(); fixture.curve.mockClear(); });
 
+it("keeps settled cadence, recorded calories and speed visible while heart rate, fuel and elevation are pending", () => {
+  fixture.raw = { heartRate: <p>143 bpm</p>, cadence: <p>83 rpm</p>, exercise: <p>31 km/h</p>, climbs: <p>climb details</p> };
+  renderWithProviders(<ActivityAnalysisBody {...props(rich)} totalCalories={336} serverMetrics={savedActivityMetricsState({
+    caloriesKcal: 336, caloriesSource: "time", inputPending: true, inputCoverage: "pending",
+    sectionReadiness: { sections: {
+      heartRate: { status: "pending" }, cadence: { status: "final" }, power: { status: "pending" },
+      climb: { status: "pending" }, route: { status: "pending" },
+    } },
+  })} />);
+  const sensors = within(screen.getByTestId("K22-11"));
+  expect(sensors.getByRole("status")).toHaveTextContent(/심박.*계산/);
+  expect(sensors.getByText("83 rpm")).toBeVisible();
+  expect(sensors.queryByText("143 bpm")).not.toBeInTheDocument();
+  const energy = within(screen.getByTestId("K22-12"));
+  expect(energy.getByRole("status")).toBeVisible();
+  expect(energy.getByText("336 kcal")).toBeVisible();
+  expect(energy.getByText("시간 기반 추정")).toBeVisible();
+  expect(energy.queryByText("319 kcal")).not.toBeInTheDocument();
+  const terrain = within(screen.getByTestId("K22-13"));
+  expect(terrain.getByRole("status")).toBeVisible();
+  expect(terrain.getByText("31 km/h")).toBeVisible();
+  expect(terrain.queryByText("9%")).not.toBeInTheDocument();
+});
+
+it("qualifies preserved sensor, calorie and terrain values with their saved readiness and time", () => {
+  fixture.raw = { heartRate: <p>143 bpm</p>, cadence: <p>83 rpm</p> };
+  renderWithProviders(<ActivityAnalysisBody {...props(rich)} totalCalories={336} serverMetrics={savedActivityMetricsState({
+    caloriesKcal: 336, caloriesSource: "heart_rate", computedAt: Date.UTC(2026, 11, 12, 8, 51),
+    inputPending: true, inputCoverage: "pending", savedInputCoverage: "partial_terminal",
+    sectionReadiness: { sections: { heartRate: { status: "partial_terminal" }, climb: { status: "partial_terminal" } } },
+    pendingSectionReadiness: { sections: { heartRate: { status: "pending" }, climb: { status: "pending" } } },
+  })} />);
+  for (const id of ["K22-11", "K22-12", "K22-13"]) {
+    const section = within(screen.getByTestId(id));
+    expect(section.getByText("참고", { exact: true })).toBeVisible();
+    expect(section.getByRole("status")).toBeVisible();
+    expect(section.getAllByText(/이전 분석.*기준/).length).toBeGreaterThan(0);
+  }
+  expect(within(screen.getByTestId("K22-11")).getByText("143 bpm")).toBeVisible();
+  expect(within(screen.getByTestId("K22-12")).getByText("심박 기반")).toBeVisible();
+  expect(within(screen.getByTestId("K22-13")).getByText("9%")).toBeVisible();
+});
+
 describe("activity analysis domain composition", () => {
   it("puts each topic in reading order without the former Summary and technical-card documents", () => {
     fixture.raw = { load: <p>stored TSS 43</p>, pedaling: <p>pedaling facts</p>, speedCurve: <p>speed curve</p>, metabolism: <p>FATMAX</p> };
@@ -60,6 +104,7 @@ describe("activity analysis domain composition", () => {
     expect(energy.getByText("336 kcal")).toBeInTheDocument();
     expect(energy.getByText("319 kcal")).toBeInTheDocument();
     expect(energy.getByText("8.3 g")).toBeInTheDocument();
+    expect(energy.getByText(/지방·탄수화물 배분은/)).toHaveTextContent(/모델의 추정값/);
     expect(energy.getByText("18")).toBeInTheDocument();
     expect(screen.getAllByText("319 kcal")).toHaveLength(1);
   });
@@ -126,6 +171,33 @@ it("suppresses legacy recovery hours when sport-specific guidance supersedes the
 it("keeps an unmatched known producer fact beside its own domain", () => {
   renderWithProviders(<ActivityAnalysisBody {...props({ ...rich, sportDetails: [{ label: "평균 케이던스", value: "81rpm", priority: "secondary" }] })} />);
   expect(within(topic("심박·페달링 효율")).getByText("81rpm")).toBeInTheDocument();
+});
+
+it("shows a corrected saved sensor average without repeating the older overview value", () => {
+  fixture.raw = { heartRate: <p>138 bpm</p>, cadence: <p>82 rpm</p> };
+  const input = props({ ...rich, sportDetails: [
+    { label: "평균 심박", value: "150bpm", priority: "secondary" },
+    { label: "평균 케이던스", value: "95rpm", priority: "secondary" },
+  ] });
+  input.analysisProps.serverMetrics = { status: "ready", metrics: { analysisSummary: {
+    schemaVersion: 1, correctedAverages: { averageHeartRate: 138, averageCadence: 82 },
+  } } } as NonNullable<typeof input.analysisProps.serverMetrics>;
+  renderWithProviders(<ActivityAnalysisBody {...input} />);
+  const sensors = within(topic("심박·페달링 효율"));
+  expect(sensors.getByText("138 bpm")).toBeVisible();
+  expect(sensors.getByText("82 rpm")).toBeVisible();
+  expect(sensors.queryByText("150bpm")).not.toBeInTheDocument();
+  expect(sensors.queryByText("95rpm")).not.toBeInTheDocument();
+});
+
+it("shows the stored average power in the records section alongside other power statistics", () => {
+  fixture.raw = { power: <p>최대 파워 380 W</p> };
+  const input = props(rich);
+  input.analysisProps.summary = { averagePower: 170 } as NonNullable<typeof input.analysisProps.summary>;
+  renderWithProviders(<ActivityAnalysisBody {...input} showAveragePower sharedStats={{ ...input.sharedStats, averagePower: 152 }} />);
+  const records = within(topic("파워 기록과 최고 노력"));
+  expect(records.getByText("152 W")).toBeVisible();
+  expect(records.queryByText("170W")).not.toBeInTheDocument();
 });
 
 it("preserves both fuel model outputs without repeating the fuel chart", () => {
@@ -260,6 +332,151 @@ it("shows estimated power from five minutes onward and combines the high zones w
   expect(screen.queryByTestId("K22-10")).not.toBeInTheDocument();
 });
 
+it("shows a previous estimated average as its own metric when no five-minute peak was saved", () => {
+  const input = props();
+  fixture.raw = { context: { powerCurve: [{ durationSeconds: 60, maxPower: 300 }] } as NonNullable<ActivityAnalysisSections["context"]> };
+  const metrics = {
+    isVirtualPower: true, avgPower: 146, computedAt: Date.UTC(2026, 11, 12, 8, 51),
+    analysisSummary: { schemaVersion: 1, correctedAverages: { averagePower: 152 } },
+  } as NonNullable<NonNullable<typeof input.analysisProps.serverMetrics>["metrics"]>;
+  const analysisProps = { ...input.analysisProps, serverMetrics: { status: "stale" as const, metrics } };
+  const view = renderWithProviders(<ActivityAnalysisBody {...input} analysisProps={analysisProps} />);
+  const power = within(screen.getByTestId("K22-2"));
+  expect(power.getByText("152 W")).toBeVisible();
+  expect(power.getByText(/분석 판 · /)).toBeVisible();
+  expect(power.queryByRole("table")).not.toBeInTheDocument();
+  expect(power.queryByText("170 W")).not.toBeInTheDocument();
+
+  view.rerender(<ActivityAnalysisBody {...input} analysisProps={{
+    ...analysisProps, serverMetrics: { status: "stale", metrics: { ...metrics, inputPending: true } },
+  }} />);
+  expect(screen.queryByTestId("K22-2")).not.toBeInTheDocument();
+
+  view.rerender(<ActivityAnalysisBody {...input} analysisProps={{
+    ...analysisProps, isVirtualPower: true, serverMetrics: { status: "stale", metrics: { ...metrics, isVirtualPower: false } },
+  }} />);
+  expect(screen.queryByTestId("K22-2")).not.toBeInTheDocument();
+});
+
+it("keeps completed zones visible while the other sensor is pending", () => {
+  const input = props({ ...rich, zones: [...rich.zones!, { kind: "heartRate", seconds: [30, 60], priority: "secondary" }] });
+  input.analysisProps.serverMetrics = { status: "ready", metrics: {
+    sectionReadiness: { sections: { power: { status: "pending" }, heartRate: { status: "partial_terminal" } } },
+  } as NonNullable<NonNullable<typeof input.analysisProps.serverMetrics>["metrics"]> };
+  renderWithProviders(<ActivityAnalysisBody {...input} />);
+  const intensity = within(screen.getByTestId("K22-3"));
+  const power = within(intensity.getByRole("region", { name: "파워" }));
+  const heartRate = within(intensity.getByRole("region", { name: "심박" }));
+  expect(power.getByRole("status")).toHaveTextContent("구역을 계산하고 있어요");
+  expect(power.queryByRole("table")).not.toBeInTheDocument();
+  expect(heartRate.getByText("참고")).toBeVisible();
+  expect(heartRate.getByRole("table")).toBeVisible();
+  expect(intensity.queryByText(/FTP 초과 30초/)).not.toBeInTheDocument();
+});
+
+it("keeps the highest-power section in place while the first power result is pending", () => {
+  const input = props(rich);
+  input.analysisProps.serverMetrics = { status: "ready", metrics: {
+    sectionReadiness: { sections: { power: { status: "pending" } } },
+  } as NonNullable<NonNullable<typeof input.analysisProps.serverMetrics>["metrics"]> };
+
+  renderWithProviders(<ActivityAnalysisBody {...input} />);
+  const power = within(screen.getByTestId("K22-2"));
+  expect(power.getByRole("status")).toHaveTextContent(/최고 파워를 계산/);
+  expect(power.queryByTestId("power-curve")).not.toBeInTheDocument();
+  expect(power.queryByText("peak locator")).not.toBeInTheDocument();
+});
+
+it("shows first load and reserve progress without revealing provisional values", () => {
+  const input = props(rich);
+  fixture.raw = { load: <p>provisional load</p>, anaerobic: <p>provisional reserve</p> };
+  const serverMetrics = savedActivityMetricsState({
+    inputPending: true, inputCoverage: "pending",
+    sectionReadiness: { sections: { load: { status: "pending" }, power: { status: "pending" } } },
+  });
+  const view = renderWithProviders(<ActivityAnalysisBody {...input} analysisProps={null} serverMetrics={serverMetrics} />);
+  for (const [id, value] of [["K22-9", "provisional load"], ["K22-10", "provisional reserve"]]) {
+    const section = within(screen.getByTestId(id));
+    expect(section.getByRole("status")).toHaveTextContent(/계산하고 있어요/);
+    expect(section.queryByText(value)).not.toBeInTheDocument();
+    expect(section.queryByText(/이전 분석 · .+ 기준/)).not.toBeInTheDocument();
+  }
+  view.rerender(<ActivityAnalysisBody {...input} serverMetrics={serverMetrics} analysisProps={{ ...input.analysisProps, isVirtualPower: true }} />);
+  expect(screen.queryByTestId("K22-10")).not.toBeInTheDocument();
+});
+
+it("keeps saved load and reserve visible during recalculation and marks their evidence separately", () => {
+  const input = props(rich);
+  fixture.raw = { load: <p>stored load</p>, anaerobic: <p>stored reserve</p> };
+  input.analysisProps.serverMetrics = savedActivityMetricsState({
+    tss: 42, computedAt: Date.UTC(2026, 11, 12, 8, 51), inputPending: true, inputCoverage: "pending", savedInputCoverage: "partial_terminal",
+    sectionReadiness: { sections: { load: { status: "partial_terminal" }, power: { status: "final" } } },
+    pendingSectionReadiness: { sections: { load: { status: "pending" }, power: { status: "pending" } } },
+  });
+  renderWithProviders(<ActivityAnalysisBody {...input} />);
+  const training = within(screen.getByTestId("K22-9"));
+  expect(training.getByText("참고")).toBeVisible();
+  expect(training.getByText("stored load")).toBeInTheDocument();
+  expect(training.getByText(/이전 분석 · .+ 기준/)).toBeVisible();
+  expect(training.getByRole("status")).toBeVisible();
+  const reserve = within(screen.getByTestId("K22-10"));
+  expect(reserve.queryByText("참고")).not.toBeInTheDocument();
+  expect(reserve.getByText("stored reserve")).toBeVisible();
+  expect(reserve.getByText(/이전 분석 · .+ 기준/)).toBeVisible();
+  expect(reserve.getByRole("status")).toBeVisible();
+});
+
+it("keeps dated power and zone readings while new power input is pending", () => {
+  const input = { ...props(), benchmark: null, peakInspector: null };
+  fixture.raw = { context: {
+    powerZones: [{ seconds: 61 }], powerCurve: [{ durationSeconds: 300, maxPower: 260 }],
+  } as NonNullable<ActivityAnalysisSections["context"]> };
+  input.analysisProps.serverMetrics = savedActivityMetricsState({
+    computedAt: Date.UTC(2026, 11, 12, 8, 51), inputPending: true, inputCoverage: "pending", savedInputCoverage: "partial_terminal",
+    sectionReadiness: { sections: { power: { status: "partial_terminal" } } },
+    pendingSectionReadiness: { sections: { power: { status: "pending" } } },
+  });
+
+  const { rerender } = renderWithProviders(<ActivityAnalysisBody {...input} />);
+  const power = within(screen.getByTestId("K22-2"));
+  expect(power.getByRole("status")).toHaveTextContent(/최고 파워를 계산/);
+  expect(power.getByText("참고")).toBeVisible();
+  expect(power.getByTestId("power-curve")).toBeVisible();
+  expect(power.getByText(/이전 분석 · .+ 기준/)).toBeVisible();
+
+  const zones = within(screen.getByTestId("K22-3"));
+  expect(zones.getByRole("status")).toHaveTextContent(/구역을 계산/);
+  expect(zones.getByRole("cell", { name: "1:01" })).toBeVisible();
+  expect(zones.getByText(/이전 분석 · .+ 기준/)).toBeVisible();
+  rerender(<ActivityAnalysisBody {...input} overview={props(rich).overview} />);
+  expect(power.getByText(/이전 분석 · .+ 기준/)).toBeVisible();
+  expect(zones.getByText(/이전 분석 · .+ 기준/)).toBeVisible();
+});
+
+it("dates the previous saved zone rows inside the intensity section", () => {
+  const input = props();
+  fixture.raw = { context: { powerZones: [{ seconds: 61 }] } as NonNullable<ActivityAnalysisSections["context"]> };
+  input.analysisProps.serverMetrics = { status: "stale", metrics: {
+    computedAt: Date.UTC(2026, 11, 12, 8, 51), inputCoverage: "complete",
+  } as NonNullable<NonNullable<typeof input.analysisProps.serverMetrics>["metrics"]> };
+  renderWithProviders(<ActivityAnalysisBody {...input} />);
+  const intensity = within(screen.getByTestId("K22-3"));
+  expect(intensity.getByRole("cell", { name: "1:01" })).toBeVisible();
+  expect(intensity.getByText(/이전 분석 · .+ 기준/)).toBeVisible();
+  expect(intensity.queryByRole("status")).not.toBeInTheDocument();
+});
+
+it("requires both saved reserve readings when no detailed model is available", () => {
+  const input = { ...rich, thresholdWork: { ...rich.thresholdWork, wPrimeRemainingPct: 26 } };
+  const { rerender } = renderWithProviders(<ActivityAnalysisBody {...props(input)} />);
+  expect(screen.queryByTestId("K22-10")).not.toBeInTheDocument();
+
+  rerender(<ActivityAnalysisBody {...props({ ...input, thresholdWork: { ...input.thresholdWork, wPrimeDepletionPct: 74 } })} />);
+  const reserve = within(screen.getByTestId("K22-10"));
+  expect(reserve.getByText("26%")).toBeVisible();
+  expect(reserve.getByText("74%")).toBeVisible();
+});
+
 it("keeps the longest match with the intensity facts and shows the measured reserve model separately", () => {
   fixture.raw = {
     highIntensity: { matches: { count: 2, totalSec: 91, peakW: 300, longestW: 320, longestSec: 51 } },
@@ -293,4 +510,38 @@ it("keeps the selected sensor average when the saved power metrics are suppresse
   expect(records.getByText("Average power 190 W")).toBeVisible();
   expect(records.queryByTestId("power-curve")).not.toBeInTheDocument();
   expect(records.queryByText("peak locator")).not.toBeInTheDocument();
+});
+
+it("keeps saved speed and hides terrain details when elevation is suspect", () => {
+  fixture.raw = { exercise: <p>saved speed</p>, climbs: <p>climb detail</p> };
+  renderWithProviders(<ActivityAnalysisBody {...props({
+    ...rich, routeLoad: { ...rich.routeLoad, elevationSuspect: true },
+  })} />);
+  const speed = within(screen.getByTestId("K22-13"));
+  expect(speed.getByRole("heading", { name: "속도" })).toBeVisible();
+  expect(speed.getByText("saved speed")).toBeVisible();
+  expect(speed.queryByText("9%")).not.toBeInTheDocument();
+  expect(speed.queryByText("climb detail")).not.toBeInTheDocument();
+});
+
+it("shows only the saved calorie total for heart-rate or time based load without power", () => {
+  fixture.raw = { energyFacts: <p>power work</p>, metabolism: <p>FATMAX</p> };
+  renderWithProviders(<ActivityAnalysisBody {...props({
+    ...rich, session: { discipline: "bike", loadSource: "trimp", caloriesKcal: 210 },
+    availability: { ...rich.availability!, power: "unavailable" },
+  })} totalCalories={null} />);
+  expect(screen.getByTestId("K22-12")).toHaveTextContent("210 kcal");
+  expect(screen.getByTestId("K22-12")).not.toHaveTextContent(/FATMAX|power work|319 kcal/);
+});
+
+it("keeps independent heart-rate, cadence and pedal balance for estimated power", () => {
+  fixture.raw = { cadence: <p>saved cadence</p>, heartRate: <p>saved heart rate</p>, dynamics: <p>measured pedal balance</p> };
+  renderWithProviders(<ActivityAnalysisBody {...props({
+    ...rich, availability: { ...rich.availability!, power: "estimated" },
+  })} />);
+  const efficiency = within(screen.getByTestId("K22-11"));
+  expect(efficiency.getByText("saved cadence")).toBeVisible();
+  expect(efficiency.getByText("saved heart rate")).toBeVisible();
+  fireEvent.click(efficiency.getByText("페달링 패턴 자세히 보기"));
+  expect(efficiency.getByText("measured pedal balance")).toBeVisible();
 });

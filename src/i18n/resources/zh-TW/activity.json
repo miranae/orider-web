@@ -2829,6 +2829,7 @@
       "efficiency": "心率與踩踏效率",
       "energy": "恢復與能量",
       "terrain": "速度與地形",
+      "caloriePowerBasis": "依功率估算",
       "activityCalories": "總活動能量",
       "modelCalories": "依功率的補給模型"
     },
@@ -2844,6 +2845,11 @@
     "segments": "路段",
     "restore": "還原完整範圍",
     "observedRangeStats": "平均值依所選經過時間區間內的感測器觀測時間加權。感測器平均速度可能與伺服器的距離除以移動時間不同。",
+    "observedAverage": "觀測平均值",
+    "observedMaximum": "觀測最大值",
+    "savedStats": "已儲存的 O-Rider 分析",
+    "statMetric": "指標",
+    "changedSensorRecording": "圖表顯示目前連結的感測器記錄。已儲存的分析使用先前連結的記錄。",
     "observedStats": "依觀測原始樣本計算的平均值與最大值。數值可能與已儲存的活動摘要不同。",
     "selection": "所選區間",
     "selectedStatsLabel": "所選區間統計",
@@ -3022,6 +3028,7 @@
   },
   "analysisReading": {
     "estimatedPowerNoRecords": "估算功率不計入個人紀錄。",
+    "sectionPending": "正在計算分析結果。",
     "anaerobicReserve": "無氧儲備",
     "aboveFtpEfforts": "超過 FTP 至少 30 秒",
     "effortCount_one": "{{count}} 次",

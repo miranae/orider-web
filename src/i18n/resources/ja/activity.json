@@ -2808,7 +2808,7 @@
     "moreShort": "もっと見る",
     "summarySharing": "サマリーを共有",
     "analysisTopics": {
-      "energyModel": "回復時間と脂肪・炭水化物の配分はモデルによる推定であり、生理的な直接測定ではありません。",
+      "energyModel": "脂質と炭水化物の割合はパワーに基づく推定値です。",
       "wPrimeModel": "W′の容量・残量・消耗はパワーにもとづくモデル推定です。FTP超えの仕事量とは基準が異なります。",
       "storedMetrics": "保存された分析指標",
       "fuelDifference": "サマリーのエネルギーモデルと指標のエネルギーモデルが異なります。異なる値を以下に示します。",
@@ -2829,6 +2829,7 @@
       "efficiency": "心拍数とペダリング効率",
       "energy": "回復とエネルギー",
       "terrain": "速度と地形",
+      "caloriePowerBasis": "パワーに基づく推定",
       "activityCalories": "アクティビティの総消費エネルギー",
       "modelCalories": "パワーにもとづくエネルギーモデル"
     },
@@ -2838,12 +2839,18 @@
     }
   },
   "analysisChart": {
+    "elevationSuspect": "標高データの品質が低いため、獲得標高と地形分析は表示されません。",
     "selectHint": "グラフをドラッグすると範囲を確認できます。",
     "keyboardHelp": "矢印キーでカーソルを移動し、Shift+矢印キーで範囲を選択します。Escキーで全範囲に戻ります。",
     "selectedStats": "選択範囲で観測された平均と最大値です。保存されたアクティビティ全体の指標とは別のものです。",
     "segments": "セグメント",
     "restore": "全範囲に戻す",
     "observedRangeStats": "平均値は、選択した経過時間区間内のセンサー観測時間で加重しています。センサーの平均速度は、サーバーの距離÷移動時間と異なる場合があります。",
+    "observedAverage": "観測平均",
+    "observedMaximum": "観測最大",
+    "savedStats": "保存済みのO-Rider分析",
+    "statMetric": "指標",
+    "changedSensorRecording": "グラフには現在リンクされているセンサー記録が表示されます。保存済みの分析は以前リンクされていた記録を使用しています。",
     "observedStats": "観測された元のサンプルによる平均と最大値です。保存されたアクティビティの概要とは異なる場合があります。",
     "selection": "選択範囲",
     "selectedStatsLabel": "選択範囲の統計",
@@ -3022,6 +3029,7 @@
   },
   "analysisReading": {
     "estimatedPowerNoRecords": "推定パワーは自己記録に反映されません。",
+    "sectionPending": "分析を計算しています。",
     "anaerobicReserve": "無酸素性予備力",
     "aboveFtpEfforts": "FTPを超えた30秒以上の区間",
     "effortCount_one": "{{count}}回",

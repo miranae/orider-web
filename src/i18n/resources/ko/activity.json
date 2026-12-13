@@ -1050,6 +1050,7 @@
       "efDesc": "정규화 파워 ÷ 평균 심박",
       "decoupling": "디커플링",
       "decouplingDesc": "유산소 내구성 (Pw:Hr)",
+      "speedHrDecoupling": "속도·심박 디커플링",
       "distance": "이동거리",
       "elevGain": "고도 상승",
       "avgSpeed": "평균 속도",
@@ -2808,7 +2809,7 @@
     "moreShort": "더 보기",
     "summarySharing": "요약 공유",
     "analysisTopics": {
-      "energyModel": "회복시간과 지방·탄수화물 배분은 모델 추정값이며 직접 측정한 생리값이 아닙니다.",
+      "energyModel": "지방·탄수화물 배분은 파워 기반 모델의 추정값이에요.",
       "wPrimeModel": "W′ 용량·잔량과 방전 비율은 파워에 기반한 모델 추정값입니다. FTP 초과 운동량과는 기준이 다릅니다.",
       "storedMetrics": "저장된 분석 지표",
       "fuelDifference": "요약의 연료 모델과 분석 지표 모델의 입력·결과가 다릅니다. 다른 값은 아래에 구분했습니다.",
@@ -2829,6 +2830,7 @@
       "efficiency": "심박·페달링 효율",
       "energy": "회복·에너지",
       "terrain": "속도·지형",
+      "caloriePowerBasis": "파워 기반",
       "activityCalories": "총 소모 열량",
       "modelCalories": "파워 기반 연료 모델"
     },
@@ -2838,12 +2840,18 @@
     }
   },
   "analysisChart": {
+    "elevationSuspect": "고도 기록의 품질이 낮아 획득 고도와 지형 분석을 표시하지 않아요.",
     "selectHint": "그래프를 드래그하면 구간 기록을 볼 수 있어요.",
     "keyboardHelp": "화살표로 위치를 이동하고 Shift+화살표로 범위를 선택합니다. Escape로 전체 범위를 복원합니다.",
     "selectedStats": "선택 구간의 관측 평균·최고입니다. 저장된 전체 활동 지표와 구분됩니다.",
     "segments": "세그먼트",
     "restore": "전체 범위 복원",
     "observedRangeStats": "선택한 경과시간 범위의 센서 관측 시간을 가중한 평균입니다. 속도 센서 평균은 서버의 거리÷이동시간 평균 속도와 다를 수 있습니다.",
+    "observedAverage": "관측 평균",
+    "observedMaximum": "관측 최고",
+    "savedStats": "저장된 O-Rider 분석값",
+    "statMetric": "지표",
+    "changedSensorRecording": "차트는 현재 연결된 센서 기록을 표시합니다. 저장된 분석값은 이전에 연결했던 센서 기록에서 계산했습니다.",
     "observedStats": "관측된 원시 표본의 평균·최고입니다. 저장된 활동 요약 지표와 다를 수 있습니다.",
     "selection": "선택 구간",
     "selectedStatsLabel": "선택 구간 통계",
@@ -3004,6 +3012,9 @@
     "recover": "이전 진행 확인"
   },
   "reanalysis": {
+    "revision": "분석 판",
+    "revisionTime": "분석 판 · {{time}}",
+    "chooseRevision": "다른 판 보기",
     "title": "저장된 분석과 새 분석",
     "keepSaved": "저장된 분석은 그대로 볼 수 있습니다. 원할 때 새 버전으로 다시 분석할 수 있습니다.",
     "versions": "저장 버전 {{saved}} · 최신 버전 {{latest}}",
@@ -3021,6 +3032,13 @@
     "more": "더 보기"
   },
   "analysisReading": {
+    "hrZonesLockedOwner": "최대 심박수를 설정하면 심박 구역을 계산할 수 있어요.",
+    "hrZonesLockedOther": "이 라이더의 최대 심박수 기준이 없어 심박 구역을 표시할 수 없어요.",
+    "zoneReference": "참고",
+    "powerPending": "최고 파워를 계산하고 있어요.",
+    "sectionPending": "분석을 계산하고 있어요.",
+    "zonePending": "구역을 계산하고 있어요.",
+    "zonePrevious": "이전 분석 · {{time}} 기준",
     "estimatedPowerNoRecords": "개인기록에 반영하지 않아요.",
     "anaerobicReserve": "무산소 여력",
     "aboveFtpEfforts": "FTP 초과 30초 이상",

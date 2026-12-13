@@ -2829,6 +2829,7 @@
       "efficiency": "Frequência cardíaca e eficiência da pedalada",
       "energy": "Recuperação e energia",
       "terrain": "Velocidade e terreno",
+      "caloriePowerBasis": "Estimativa com base na potência",
       "activityCalories": "Energia total da atividade",
       "modelCalories": "Modelo de energia baseado em potência"
     },
@@ -2844,6 +2845,11 @@
     "segments": "Segmentos",
     "restore": "Restaurar intervalo completo",
     "observedRangeStats": "As médias são ponderadas pelo tempo de observação do sensor dentro do intervalo de tempo decorrido selecionado. A velocidade média do sensor pode diferir da distância do servidor dividida pelo tempo em movimento.",
+    "observedAverage": "Média observada",
+    "observedMaximum": "Máximo observado",
+    "savedStats": "Análise salva do O-Rider",
+    "statMetric": "Métrica",
+    "changedSensorRecording": "O gráfico mostra o registro de sensores vinculado atualmente. A análise salva usou um registro vinculado anteriormente.",
     "observedStats": "Média e máximo das amostras brutas observadas. Os valores podem diferir do resumo salvo da atividade.",
     "selection": "Intervalo selecionado",
     "selectedStatsLabel": "Estatísticas do intervalo selecionado",
@@ -3022,6 +3028,7 @@
   },
   "analysisReading": {
     "estimatedPowerNoRecords": "A potência estimada não conta para recordes pessoais.",
+    "sectionPending": "Calculando a análise.",
     "anaerobicReserve": "Reserva anaeróbica",
     "aboveFtpEfforts": "Acima do FTP por pelo menos 30 s",
     "effortCount_one": "{{count}} esforço",

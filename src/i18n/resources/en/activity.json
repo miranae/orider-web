@@ -1050,6 +1050,7 @@
       "efDesc": "Normalized power ÷ average heart rate",
       "decoupling": "Decoupling",
       "decouplingDesc": "Aerobic durability (Pw:Hr)",
+      "speedHrDecoupling": "Speed–heart rate decoupling",
       "distance": "Distance",
       "elevGain": "Elev Gain",
       "avgSpeed": "Avg Speed",
@@ -2808,7 +2809,7 @@
     "moreShort": "More",
     "summarySharing": "Share summary",
     "analysisTopics": {
-      "energyModel": "Recovery time and fat/carbohydrate allocation are model estimates, not direct physiological measurements.",
+      "energyModel": "The fat and carbohydrate split is estimated from power.",
       "wPrimeModel": "W′ capacity, balance and depletion are power-based model estimates. Their basis differs from work above FTP.",
       "storedMetrics": "Stored analysis metrics",
       "fuelDifference": "The summary fuel model and metric fuel model differ. Their differing values are listed below.",
@@ -2829,6 +2830,7 @@
       "efficiency": "Heart rate and pedaling efficiency",
       "energy": "Recovery and energy",
       "terrain": "Speed and terrain",
+      "caloriePowerBasis": "Power-based",
       "activityCalories": "Total activity energy",
       "modelCalories": "Power-based fuel model"
     },
@@ -2838,12 +2840,18 @@
     }
   },
   "analysisChart": {
+    "elevationSuspect": "Elevation quality is low, so elevation gain and terrain analysis are hidden.",
     "selectHint": "Drag across the chart to inspect a range.",
     "keyboardHelp": "Use arrow keys to move the cursor and Shift+arrow keys to select a range. Escape restores the full range.",
     "selectedStats": "Observed average and maximum within the selected range, separate from saved whole-activity metrics.",
     "segments": "Segments",
     "restore": "Restore full range",
     "observedRangeStats": "Averages are weighted by sensor observation time within the selected elapsed interval. Average sensor speed can differ from the server’s distance divided by moving time.",
+    "observedAverage": "Observed average",
+    "observedMaximum": "Observed maximum",
+    "savedStats": "Saved O-Rider analysis",
+    "statMetric": "Metric",
+    "changedSensorRecording": "The chart shows the currently linked sensor recording. The saved analysis used a previously linked recording.",
     "observedStats": "Average and maximum from observed raw samples. Values may differ from the saved activity summary.",
     "selection": "Selected range",
     "selectedStatsLabel": "Selected range statistics",
@@ -3004,6 +3012,9 @@
     "recover": "Check previous progress"
   },
   "reanalysis": {
+    "revision": "Analysis version",
+    "revisionTime": "Analysis version · {{time}}",
+    "chooseRevision": "Choose version",
     "title": "Saved and new analysis",
     "keepSaved": "Your saved analysis remains available. You can choose to analyze again with the new version.",
     "versions": "Saved version {{saved}} · Latest version {{latest}}",
@@ -3021,6 +3032,13 @@
     "more": "Load more"
   },
   "analysisReading": {
+    "hrZonesLockedOwner": "Set your maximum heart rate to enable heart rate zones.",
+    "hrZonesLockedOther": "Heart rate zones need this rider’s maximum heart rate.",
+    "zoneReference": "For reference",
+    "powerPending": "Calculating peak power.",
+    "sectionPending": "Calculating analysis.",
+    "zonePending": "Calculating zones.",
+    "zonePrevious": "Previous analysis as of {{time}}",
     "estimatedPowerNoRecords": "Estimated power does not count toward personal records.",
     "anaerobicReserve": "Anaerobic reserve",
     "aboveFtpEfforts": "Above FTP for at least 30 sec",

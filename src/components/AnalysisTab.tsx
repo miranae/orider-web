@@ -1,3 +1,4 @@
+import { isImplausibleAvgSpeed, isImplausibleMaxSpeed } from "../utils/activitySanity";
 import { capDecimals } from "../utils/numberDisplay";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -393,16 +394,23 @@ export default function AnalysisTab({
   const hrDrift = sm?.decoupling?.hrDriftPct ?? null;
   const ef = sm?.decoupling?.ef ?? null;
   const decoupling = sm?.decoupling?.decouplingPct ?? null;
+  const speedBasedDecoupling = sm?.decoupling?.basis === "speed_hr";
+  const hasSpeedHrDecoupling = speedBasedDecoupling && finiteSavedMetric(decoupling);
   const trimp = sm?.trimp ?? null;
   const recovery = overviewRecovery;
   const cadenceStats = { avg: sm?.avgCadence ?? null, max: sm?.maxCadence ?? null };
   // 상세 분석은 제공자 summary 사본이 아니라 ETL 정본을 표시한다.
+  const validateSpeed = renderSections || sport === "ride";
   const speed = {
-    avgKph: sm?.avgSpeedKph ?? null,
-    maxKph: sm?.maxSpeedKph ?? null,
+    avgKph: validateSpeed && isImplausibleAvgSpeed(sm?.avgSpeedKph) ? null : sm?.avgSpeedKph ?? null,
+    maxKph: validateSpeed && isImplausibleMaxSpeed(sm?.maxSpeedKph) ? null : sm?.maxSpeedKph ?? null,
   };
+  const hasStoredRideSpeed = sport === "ride" && finiteSavedMetric(speed.maxKph) && speed.maxKph > 0
+    && sm?.inputPending !== true && sm?.inputCoverage !== "pending";
   const distanceKm = sm ? resolveObservedDistanceKm(sm, summary?.distance) : null;
   const elevGain = sm?.elevationGainM ?? null;
+  const showElevationGain = !(renderSections && sm?.sectionReadiness?.sections?.climb?.status === "pending")
+    && !integratedPresentation?.routeLoad?.elevationSuspect && !(integratedPresentation && summary?.elevationGain != null);
   const hrZones = useMemo(() => (sm && hasHr ? hrZoneDistribution(sm) : null), [sm, hasHr]);
   const powerZones = useMemo(() => (sm && hasPower ? powerZoneDistribution(sm) : null), [sm, hasPower]);
   const seilerZones = useMemo(() => (sm && hasPower && sport !== "run" && sport !== "swim" ? presentSeilerZones(sm) : null), [sm, hasPower, sport]);
@@ -565,7 +573,7 @@ export default function AnalysisTab({
 
   const hasIndependentPedaling = [sm?.cyclingMetrics?.cadenceStdDev, sm?.cyclingMetrics?.coastingSec, sm?.cyclingMetrics?.longestCoastSec].some(value => typeof value === "number" && Number.isFinite(value));
   if (!renderSections && !hasPower && !hasHr && !hasIndependentPedaling && cyclingDynamicsCards.length === 0 && !hasRunAnalysis
-    && !laps?.length && caloriesKcal == null && climbRows.length === 0) {
+    && !hasStoredRideSpeed && !hasSpeedHrDecoupling && !laps?.length && caloriesKcal == null && climbRows.length === 0) {
     // 서버 분석 문서가 아직 없거나 로딩 중이면 "스트림 없음" 이 아니다 — 모름을 없음으로 그리지 않는다.
     // kill switch — 서버가 이 면을 껐다. 빈 화면으로 두면 "데이터가 없다" 로 읽힌다.
     if (serverMetrics.status === "disabled") {
@@ -610,11 +618,17 @@ export default function AnalysisTab({
     : decoupling < 5 ? "good" : decoupling < 10 ? "warn" : "bad";
 
   const hasLongestPedalingEffort = !renderSections && hasPower && finiteSavedMetric(sm?.cyclingMetrics?.longestZ4PlusSec);
-  const hasPedalingMetrics = finiteSavedMetric(sm?.cyclingMetrics?.cadenceStdDev) || hasPower && !!sm?.quadrant
+  const showPowerDerivedDetails = hasPower && (!renderSections || !estimatedPower);
+  const hasPedalingMetrics = finiteSavedMetric(sm?.cyclingMetrics?.cadenceStdDev) || showPowerDerivedDetails && !!sm?.quadrant
     || hasLongestPedalingEffort || finiteSavedMetric(sm?.cyclingMetrics?.coastingSec) || finiteSavedMetric(sm?.cyclingMetrics?.longestCoastSec);
-  const assembledZones = hasHr && !presentedHrZone?.seconds.some(seconds => seconds > 0) && !hrZones?.some(zone => zone.seconds > 0) && (
+  const assembledZones = hasHr && sm?.sectionReadiness?.sections?.heartRate?.status !== "pending"
+    && !presentedHrZone?.seconds.some(seconds => seconds > 0) && !hrZones?.some(zone => zone.seconds > 0) && (
     <div role="region" aria-label={t("analysis.zones.hr")}>
-      <Text as="p" variant="bodySmall" tone="secondary"><Resolvable resolve={hrContextMissing && isOwner ? { to: thresholdSettingsHref("bike", FOCUS_TARGETS.maxHr) } : undefined}>{hrZonesEmptyDescription}</Resolvable></Text>
+      <Text as="p" variant="bodySmall" tone="secondary">
+        <Resolvable resolve={hrContextMissing && isOwner ? { to: thresholdSettingsHref("bike", FOCUS_TARGETS.maxHr) } : undefined}>
+          {hrContextMissing ? t(isOwner ? "analysisReading.hrZonesLockedOwner" : "analysisReading.hrZonesLockedOther") : hrZonesEmptyDescription}
+        </Resolvable>
+      </Text>
     </div>
   );
   const sections: ActivityAnalysisSections = {
@@ -622,7 +636,8 @@ export default function AnalysisTab({
       {/* Phase A.7: 서버 메트릭 배너 (있으면 표시) */}
       <ServerMetricsBanner
         state={visibleServerMetrics}
-        showStatusWithoutMetrics={hasIndependentPedaling || cyclingDynamicsCards.length > 0 || (!analysisSummary && !streams.time?.length && (hasHr || hasPower))}
+        showStatusWithoutMetrics={hasIndependentPedaling || cyclingDynamicsCards.length > 0
+          || (!analysisSummary && !streams.time?.length && (hasHr || hasPower || hasStoredRideSpeed || hasSpeedHrDecoupling))}
         suppressPowerMetrics={suppressServerPowerMetrics || serverMetrics.metrics?.avgPower != null}
         suppressHeartRateMetrics={suppressServerHeartRateMetrics || serverMetrics.metrics?.avgHr != null}
       />
@@ -634,7 +649,7 @@ export default function AnalysisTab({
           <Resolvable resolve={isOwner ? { to: thresholdSettingsHref("bike", FOCUS_TARGETS.ftp) } : undefined}>{t("overviewEvidence.ftpMissing")}</Resolvable>
         </div>
       )}
-      {hrContextMissing && (
+      {!renderSections && hrContextMissing && (
         <div className="rounded-[var(--r-lg)] px-4 py-2.5 text-[length:var(--fs-xs)]" style={{ background: 'color-mix(in srgb, var(--amber) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--amber) 30%, transparent)', color: 'var(--amber)' }}>
           <Resolvable resolve={isOwner ? { to: thresholdSettingsHref(sport === "run" || sport === "swim" ? sport : "bike", FOCUS_TARGETS.maxHr) } : undefined}>{t("overviewEvidence.hrContextMissing")}</Resolvable>
         </div>
@@ -719,7 +734,7 @@ export default function AnalysisTab({
     pedaling: hasPedalingMetrics && (
         <div>
           <h3 className="text-[length:var(--fs-sm)] font-semibold mb-3" style={{ color: 'var(--ink-1)' }}>{t("analysis.section.pedalQuality")}</h3>
-          {hasPower && sm?.quadrant && (
+          {showPowerDerivedDetails && sm?.quadrant && (
             <div className="grid grid-cols-2 gap-3">
               <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="amber" label={t("analysis.metric.q4")} value={Math.round(sm.quadrant.q4Pct).toString()} unit="%" description={t("analysis.metric.q4Desc")} tooltip={t("analysis.glossary.quadrant")} />
               <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="lime" label={t("analysis.metric.q1")} value={Math.round(sm.quadrant.q1Pct).toString()} unit="%" description={t("analysis.metric.q1Desc")} tooltip={t("analysis.glossary.quadrant")} />
@@ -742,12 +757,12 @@ export default function AnalysisTab({
           </div>
         </div>
       ),
-    heartRate: (hasHr && (!renderSections || [hrStats.avg, integratedPresentation && summary?.maxHeartRate != null ? null : hrStats.max, hrDrift, hasPower ? ef : null, hasPower ? decoupling : null].some(value => value != null)) && (
+    heartRate: ((hasHr || hasSpeedHrDecoupling) && (
         <div>
           <h3 className="text-[length:var(--fs-sm)] font-semibold mb-3" style={{ color: 'var(--ink-1)' }}>{t("analysis.section.hr")}</h3>
           <div className="activity-analysis-metric-grid grid grid-cols-2 md:grid-cols-4 gap-3">
             {(renderSections || !(integratedPresentation && summary?.averageHeartRate != null)) && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="rose" label={t("analysis.metric.avgHr")} value={hrStats.avg != null ? Math.round(hrStats.avg).toString() : null} unit="bpm" tooltip={t("analysis.glossary.avgHr")} />}
-            {!(integratedPresentation && summary?.maxHeartRate != null) && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="rose" label={t("analysis.metric.maxHr")} value={hrStats.max != null ? Math.round(hrStats.max).toString() : null} unit="bpm" tooltip={t("analysis.glossary.maxHr")} />}
+            {(renderSections || !(integratedPresentation && summary?.maxHeartRate != null)) && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="rose" label={t("analysis.metric.maxHr")} value={hrStats.max != null ? Math.round(hrStats.max).toString() : null} unit="bpm" tooltip={t("analysis.glossary.maxHr")} />}
             <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections}
               label={t("analysis.metric.hrDrift")}
               value={hrDrift != null ? `${hrDrift >= 0 ? "+" : ""}${hrDrift.toFixed(1)}%` : null}
@@ -755,20 +770,22 @@ export default function AnalysisTab({
               tone={hrDrift == null ? "default" : Math.abs(hrDrift) < 3 ? "good" : Math.abs(hrDrift) < 6 ? "warn" : "bad"}
               termId="hrDrift" tooltip={t("analysis.glossary.hrDrift")}
             />
-            {hasPower && (
-              <>
-                <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="aqua" label={t("analysis.metric.ef")} value={ef != null ? ef.toFixed(2) : null} description={t("analysis.metric.efDesc")} termId="ef" tooltip={t("analysis.glossary.ef")} />
-                <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections}
-                  label={t("analysis.metric.decoupling")}
-                  value={decoupling != null ? `${decoupling >= 0 ? "+" : ""}${decoupling.toFixed(1)}%` : null}
-                  description={t("analysis.metric.decouplingDesc")}
-                  tone={decoupTone}
-                  termId="decoupling" tooltip={t("analysis.glossary.decoupling")}
-                />
-              </>
+            {showPowerDerivedDetails && !speedBasedDecoupling && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="aqua" label={t("analysis.metric.ef")} value={ef != null ? ef.toFixed(2) : null} description={t("analysis.metric.efDesc")} termId="ef" tooltip={t("analysis.glossary.ef")} />}
+            {speedBasedDecoupling ? (
+              <MetricCard hideUnavailable label={t("analysis.metric.speedHrDecoupling")}
+                value={hasSpeedHrDecoupling ? `${decoupling >= 0 ? "+" : ""}${decoupling.toFixed(1)}%` : null}
+                description={t("analysis.run.paceHrDecouplingDesc")} />
+            ) : showPowerDerivedDetails && (
+              <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections}
+                label={t("analysis.metric.decoupling")}
+                value={decoupling != null ? `${decoupling >= 0 ? "+" : ""}${decoupling.toFixed(1)}%` : null}
+                description={t("analysis.metric.decouplingDesc")}
+                tone={decoupTone}
+                termId="decoupling" tooltip={t("analysis.glossary.decoupling")}
+              />
             )}
           </div>
-          {decoupling != null && (
+          {!speedBasedDecoupling && (!renderSections || showPowerDerivedDetails) && decoupling != null && (
             <div className="text-[length:var(--fs-xs)] mt-2" style={{ color: 'var(--ink-3)' }}>
               {decoupling < 5
                 ? t("analysis.decoupling.good")
@@ -807,14 +824,14 @@ export default function AnalysisTab({
           </div>
         </div>
       )),
-    exercise: renderSections && ![integratedPresentation && summary?.distance != null ? null : distanceKm, integratedPresentation && summary?.elevationGain != null ? null : elevGain, integratedPresentation && summary?.averageSpeed != null ? null : speed.avgKph, integratedPresentation && summary?.maxSpeed != null ? null : speed.maxKph].some(value => value != null) ? null : ((cadenceStats.avg != null || speed.avgKph != null || distanceKm != null || elevGain != null || caloriesKcal != null) && (
+    exercise: renderSections && ![integratedPresentation && summary?.distance != null ? null : distanceKm, showElevationGain ? elevGain : null, speed.avgKph, speed.maxKph].some(value => value != null) ? null : ((cadenceStats.avg != null || speed.avgKph != null || speed.maxKph != null || distanceKm != null || elevGain != null || caloriesKcal != null) && (
         <div>
           <h3 className="text-[length:var(--fs-sm)] font-semibold mb-3" style={{ color: 'var(--ink-1)' }}>{t("analysis.section.exerciseData")}</h3>
           <div className="activity-analysis-metric-grid grid grid-cols-2 md:grid-cols-4 gap-3">
             {!(integratedPresentation && summary?.distance != null) && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="aqua" label={t("analysis.metric.distance")} value={distanceKm != null ? distVal(distanceKm) : null} unit={distUnit} tooltip={t("analysis.glossary.distance")} />}
-            {!(integratedPresentation && summary?.elevationGain != null) && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="aqua" label={t("analysis.metric.elevGain")} value={elevGain != null && elevGain > 0 ? elevValRound(elevGain).toString() : null} unit={elevUnit} termId="elevationGain" tooltip={t("analysis.glossary.elevGain")} />}
-            {!(integratedPresentation && summary?.averageSpeed != null) && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="lime" label={t("analysis.metric.avgSpeed")} value={speed.avgKph != null ? speedVal(speed.avgKph) : null} unit={speedUnit} tooltip={t("analysis.glossary.avgSpeed")} />}
-            {!(integratedPresentation && summary?.maxSpeed != null) && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="lime" label={t("analysis.metric.maxSpeed")} value={speed.maxKph != null ? speedVal(speed.maxKph) : null} unit={speedUnit} tooltip={t("analysis.glossary.maxSpeed")} />}
+            {showElevationGain && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="aqua" label={t("analysis.metric.elevGain")} value={elevGain != null && elevGain > 0 ? elevValRound(elevGain).toString() : null} unit={elevUnit} termId="elevationGain" tooltip={t("analysis.glossary.elevGain")} />}
+            {!(!renderSections && integratedPresentation && summary?.averageSpeed != null) && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="lime" label={t("analysis.metric.avgSpeed")} value={speed.avgKph != null ? speedVal(speed.avgKph) : null} unit={speedUnit} tooltip={t("analysis.glossary.avgSpeed")} />}
+            {!(!renderSections && integratedPresentation && summary?.maxSpeed != null) && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="lime" label={t("analysis.metric.maxSpeed")} value={speed.maxKph != null ? speedVal(speed.maxKph) : null} unit={speedUnit} tooltip={t("analysis.glossary.maxSpeed")} />}
             {!renderSections && !(integratedPresentation && (sport === "ride" || sport === "run" || sport === "swim") && summary?.averageCadence != null) && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="violet" label={t("analysis.metric.avgRpm")} value={cadenceStats.avg != null ? Math.round(cadenceStats.avg).toString() : null} unit="rpm" termId="cadence" tooltip={t("analysis.glossary.avgRpm")} />}
             {!renderSections && <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="violet" label={t("analysis.metric.maxRpm")} value={cadenceStats.max != null ? Math.round(cadenceStats.max).toString() : null} unit="rpm" termId="cadence" tooltip={t("analysis.glossary.maxRpm")} />}
             {sport === "run" && sm?.runMetrics?.minPaceSecPerKm != null && (
@@ -833,6 +850,7 @@ export default function AnalysisTab({
           substrate={sm.substrate}
           fatMax={sm.fatMax}
           compact={!!renderSections}
+          showModelNotes={!renderSections}
           isVirtualPower={isVirtualPower}
         />
       )),
