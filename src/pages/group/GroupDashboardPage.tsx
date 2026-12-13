@@ -81,7 +81,7 @@ export default function GroupDashboardPage() {
   const { rides, aggregate, loading: ridesLoading, error: ridesError, retry: retryRides } = useGroupRideStats(user && currentMemberRole ? groupId : undefined, accessKey);
   const canReadPosts = !authLoading && !!user && !roleLoading && !!currentMemberRole
     && !groupLoading && !!group && group.id === groupId;
-  const { posts, loading: postsLoading, error: postsError } = useGroupPosts(canReadPosts ? groupId : undefined, accessKey, postId);
+  const { posts, loading: postsLoading, error: postsError, retry: retryPosts } = useGroupPosts(canReadPosts ? groupId : undefined, accessKey, postId);
   const [postContent, setPostContent] = useState("");
   const [posting, setPosting] = useState(false);
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
@@ -329,6 +329,7 @@ export default function GroupDashboardPage() {
       if (editIntent.current !== intent || auth.currentUser?.uid !== uid) return;
       setEditingPostId(null);
       setEditingContent("");
+      if (postId) retryPosts();
       showToast(t("dashboard.posts.updated"));
     } catch (err) {
       if (editIntent.current !== intent || auth.currentUser?.uid !== uid) return;
@@ -421,7 +422,7 @@ export default function GroupDashboardPage() {
         {postsLoading ? (
           <LoadingSkeleton kind="list" count={2} />
         ) : postId && (isPermissionDeniedError(postsError) || (!postsError && posts.length === 0)) ? postUnavailable
-          : postsError ? <ErrorState title={t("error.loadFailed")} onRetry={() => window.location.reload()} /> : posts.length === 0 ? (
+          : postsError ? <ErrorState title={t("error.loadFailed")} onRetry={postId ? retryPosts : () => window.location.reload()} /> : posts.length === 0 ? (
           <p className="text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-3)" }}>{t("dashboard.posts.empty")}</p>
         ) : (
           <ul className="space-y-2" style={{ listStyle: "none", margin: 0, padding: 0 }}>
@@ -472,7 +473,7 @@ export default function GroupDashboardPage() {
                             if (!isCurrent()) return;
                             await httpsCallable(functions, "deleteGroupPost")({ groupId, postId: post.id });
                             if (!isCurrent()) return;
-                            if (!deleting) showToast(t("dashboard.posts.reported"));
+                            if (postId) retryPosts();
                           } catch (error) { if (!isCurrent()) return; logClientError("GroupDashboardPage.postAction", error, { groupId, postId: post.id }); showToast(t("dashboard.posts.actionFailed"), "error"); }
                           finally { if (isCurrent()) setPostActionBusy(false); }
                           }}

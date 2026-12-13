@@ -1,8 +1,8 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { doc } from "firebase/firestore";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { clearDocData, setCollectionDocs, setDocData } from "../../__tests__/mocks/firebase";
+import { clearDocData, setCallableImplementation, setCollectionDocs, setDocData, simulateLogin } from "../../__tests__/mocks/firebase";
 import { FirebaseServicesProvider, type FirebaseServices } from "../../contexts/FirebaseServicesContext";
 import ClubDetailSurface from "../../embedded/surfaces/ClubDetailSurface";
 import GroupDashboardPage from "./GroupDashboardPage";
@@ -25,6 +25,7 @@ vi.mock("../../services/eventDiscovery", () => ({
   getVisibleEventPage: async () => ({ docs: [], nextCursor: null }),
 }));
 vi.mock("../../hooks/useMyClubHome", () => ({ useMyClubSeen: () => undefined }));
+vi.mock("../../contexts/DialogContext", () => ({ useDialog: () => ({ confirm: async () => true }) }));
 
 const postPath = "groups/club-1/posts";
 const embeddedServices = { firestore: {}, auth: { currentUser: { uid: "viewer" } } } as FirebaseServices;
@@ -38,7 +39,7 @@ function CurrentLocation() {
 }
 
 function openNews(path: string) {
-  render(
+  return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/:lang/club/:groupId/news" element={<GroupDashboardPage />} />
@@ -81,13 +82,16 @@ describe.each([
 
   it("looks up an older member post in the same club and offers the list after deletion", async () => {
     setDocData(`${postPath}/older`, samplePost("post", "Older member post"));
-    openNews(`${path}?postId=older&from=notification`);
+    const address = `${path}?postId=older&from=notification`;
+    const view = openNews(address);
     expect(await screen.findByText("Older member post")).toBeVisible();
     if (path.includes("/embed/")) {
       expect(doc).toHaveBeenCalledWith(embeddedServices.firestore, "groups", "club-1", "posts", "older");
     }
 
-    act(() => clearDocData(`${postPath}/older`));
+    view.unmount();
+    clearDocData(`${postPath}/older`);
+    openNews(address);
     expect(await screen.findByRole("alert")).toBeVisible();
     expect(screen.queryByText("Older member post")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "소식 목록으로 돌아가기" }));
@@ -115,4 +119,19 @@ it("keeps the normal latest-posts entry when there is no identifier", async () =
   expect(await screen.findByText("Recent announcement")).toBeVisible();
   expect(screen.getByText("Recent member post")).toBeVisible();
   expect(screen.queryByRole("button", { name: "소식 목록으로 돌아가기" })).not.toBeInTheDocument();
+});
+
+it("refreshes the linked view after a member deletes their own older post", async () => {
+  const path = `${postPath}/owned`;
+  simulateLogin({ uid: "viewer" });
+  setDocData(path, { ...samplePost("post", "My older post"), authorId: "viewer" });
+  setCallableImplementation("deleteGroupPost", () => {
+    clearDocData(path);
+    return { data: { success: true } };
+  });
+  openNews("/ko/club/club-1/news?postId=owned");
+  expect(await screen.findByText("My older post")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "삭제" }));
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(screen.queryByText("My older post")).not.toBeInTheDocument();
 });

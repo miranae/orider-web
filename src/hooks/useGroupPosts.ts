@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { collection, doc, limit, onSnapshot, orderBy, query, type DocumentData } from "firebase/firestore";
+import { useEffect, useMemo, useReducer, useState } from "react";
+import { collection, doc, getDocFromServer, getDocsFromServer, limit, onSnapshot, orderBy, query, type DocumentData, type QuerySnapshot } from "firebase/firestore";
 import { httpsCallable, type Functions } from "firebase/functions";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { logClientError } from "../services/errorLogger";
@@ -46,60 +46,66 @@ function isPostDocumentId(id: string): boolean {
 
 export function useGroupPosts(groupId: string | undefined, accessKey?: string, postId?: string) {
   const services = useFirebaseServices();
-  const source = useMemo(() => ({ services, groupId, accessKey }), [services, groupId, accessKey]);
+  const [attempt, retry] = useReducer(value => value + 1, 0);
+  const source = useMemo(() => ({ services, groupId, accessKey, postId, attempt }),
+    [services, groupId, accessKey, postId, attempt]);
   const [latest, setLatest] = useState<{
     source: typeof source;
     posts: GroupPost[];
-    confirmed: boolean;
     error?: unknown;
   }>();
+  useEffect(() => {
+    if (!source.groupId) return;
+    const { groupId, services, postId } = source;
+    const list = query(collection(services.firestore, "groups", groupId, "posts"), orderBy("createdAt", "desc"), limit(5));
+    let active = true;
+    const receive = (snapshot: QuerySnapshot) => {
+      if (active) setLatest({ source, posts: snapshot.docs.map(readGroupPost) });
+    };
+    const fail = (error: unknown) => {
+      if (!active) return;
+      setLatest({ source, posts: [], error });
+      logClientError("useGroupPosts.latest", error, { groupId }, services);
+    };
+    // Confirm membership with the server when opening a notification link.
+    if (!postId) return onSnapshot(list, receive, fail);
+    void getDocsFromServer(list).then(receive, fail);
+    return () => { active = false; };
+  }, [source]);
+
+  const current = latest?.source === source ? latest : undefined;
+  const listed = current?.posts.find(post => post.id === postId);
+  const lookupId = current && !current.error && postId && !listed && isPostDocumentId(postId) ? postId : undefined;
+
   const [individual, setIndividual] = useState<{
     source: typeof source;
-    id: string;
     posts: GroupPost[];
     error?: unknown;
   }>();
 
   useEffect(() => {
-    if (!source.groupId) return;
     const { groupId, services } = source;
-    const list = query(collection(services.firestore, "groups", groupId, "posts"), orderBy("createdAt", "desc"), limit(5));
-    return onSnapshot(list, { includeMetadataChanges: true }, snapshot => {
-      setLatest({ source, posts: snapshot.docs.map(readGroupPost), confirmed: !snapshot.metadata.fromCache });
-    }, error => {
-      setLatest({ source, posts: [], confirmed: false, error });
-      logClientError("useGroupPosts.snapshot", error, { groupId }, services);
-    });
-  }, [source]);
-
-  const current = latest?.source === source ? latest : undefined;
-  const listed = current?.confirmed ? current.posts.find(post => post.id === postId) : undefined;
-  const lookupId = current?.confirmed && postId && !listed && isPostDocumentId(postId) ? postId : undefined;
-
-  useEffect(() => {
-    setIndividual(undefined);
-    if (!source.groupId || !lookupId) return;
-    const { groupId, services } = source;
+    if (!groupId || !lookupId) return;
+    let active = true;
     const ref = doc(services.firestore, "groups", groupId, "posts", lookupId);
-    return onSnapshot(ref, { includeMetadataChanges: true }, snapshot => {
-      // A cached document or cache miss cannot establish the current member's access.
-      if (snapshot.metadata.fromCache) return;
-      setIndividual({ source, id: lookupId, posts: snapshot.exists() ? [readGroupPost(snapshot)] : [] });
+    void getDocFromServer(ref).then(snapshot => {
+      if (active) setIndividual({ source, posts: snapshot.exists() ? [readGroupPost(snapshot)] : [] });
     }, error => {
-      setIndividual({ source, id: lookupId, posts: [], error });
+      if (!active) return;
+      setIndividual({ source, posts: [], error });
       logClientError("useGroupPosts.individual", error, { groupId }, services);
     });
+    return () => { active = false; };
   }, [source, lookupId]);
 
-  if (!groupId) return { posts: [], loading: false };
+  if (!groupId) return { posts: [], loading: false, retry };
   if (!current || current.error || !postId) {
-    return { posts: current?.posts ?? [], loading: !current, error: current?.error };
+    return { posts: current?.posts ?? [], loading: !current, error: current?.error, retry };
   }
-  if (!current.confirmed) return { posts: [], loading: true };
-  if (listed) return { posts: [listed], loading: false };
-  if (!lookupId) return { posts: [], loading: false };
-  const match = individual?.source === source && individual.id === lookupId ? individual : undefined;
-  return { posts: match?.posts ?? [], loading: !match, error: match?.error };
+  if (listed) return { posts: [listed], loading: false, retry };
+  if (!lookupId) return { posts: [], loading: false, retry };
+  const match = individual?.source === source ? individual : undefined;
+  return { posts: match?.posts ?? [], loading: !match, error: match?.error, retry };
 }
 
 export async function createGroupPost(input: {
