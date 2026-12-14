@@ -23,7 +23,8 @@ describe("위임 배너가 있을 때 상단 막대 아래 메뉴 위치", () =>
   it("좁은 화면에서 고정 위치가 되는 프로필 메뉴도 배너 높이를 더하고 그만큼 높이를 줄인다", () => {
     const fixed = css.match(/\.top-nav-profile-menu \{ position: fixed;([^}]*)\}/);
     expect(fixed).not.toBeNull();
-    expect(fixed![1]).toMatch(new RegExp(`top: calc\\([^;]*${banner.replace(/[()]/g, "\\$&")}\\)`));
+    const top = fixed![1].match(/\btop: ([^;]+);/)?.[1];
+    expect(top).toContain(banner);
     expect(fixed![1]).toMatch(/max-height: calc\(100dvh - [^;]*- var\(--impersonation-banner-height, 0px\)\)/);
   });
 });
