@@ -314,6 +314,8 @@
   "metrics.elevationHelp": "このコースに保存された上り区間の上昇標高の合計です。",
   "metrics.gainPerKmHelp": "獲得標高 {{gain}} m を総距離 {{distance}} km で割った値は {{value}} m/km です。区間の勾配とは計算基準が異なります。",
   "metrics.climbHelp": "保存された上り区間のうち最も高いクライムカテゴリーです。Cat 4からCat 1、HCの順に難易度が上がります。",
+  "metrics.difficultyBadge": "体感難易度 {{value}}",
+  "metrics.difficultyHelp": "距離・獲得標高・1 kmあたりの上昇をまとめて、1(やさしい)から5(とても難しい)で表した値です。コース作成者が難易度を選んだ場合はその値を使います。Catバッジは最もきつい上り1つの等級なので、体感難易度と異なることがあります。",
   "metrics.ascentRatio": "上昇比率",
   "metrics.ascentRatioHelp": "コースの累計上昇標高を総距離で割った百分率です。保存されたコースの値を表示しており、個々の上り区間の平均勾配ではありません。",
   "prepare.parameters": "体重・機材と計算条件",

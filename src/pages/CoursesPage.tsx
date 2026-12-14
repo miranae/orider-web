@@ -1,4 +1,5 @@
 import { useSearchResultsAnalytics } from "../hooks/useSearchResultsAnalytics";
+import InfoTip from "../components/InfoTip";
 import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
@@ -559,7 +560,7 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
             })}
           </div>
           <div className="flex shrink-0 items-center" style={COURSES_FILTER_GROUP_STYLE}>
-            <span className="text-[length:var(--fs-xs)]" style={{ color: "var(--ink-3)" }}>{t("difficulty")}</span>
+            <span className="text-[length:var(--fs-xs)]" style={{ color: "var(--ink-3)" }}><InfoTip tone="inherit" title={t("difficulty")} content={t("metrics.difficultyHelp")}>{t("difficulty")}</InfoTip></span>
             <Chip onClick={() => updateRouteFilter("difficulty", "")} selectable selected={difficultyFilter == null}>
               {t("filter.all")}
             </Chip>
