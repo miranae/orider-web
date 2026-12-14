@@ -14,6 +14,7 @@ export function createActivityListMemory(isCurrent = () => true) {
   const renderLimits = new Map<string, number>();
   const listeners = new Set<() => void>();
   let revision = 0;
+  let loading = 0;
   return {
     read(key: string) {
       const snapshot = lists.get(key);
@@ -38,8 +39,17 @@ export function createActivityListMemory(isCurrent = () => true) {
       renderLimits.set(key, limit);
       if (renderLimits.size > MAX_LISTS) renderLimits.delete(renderLimits.keys().next().value!);
     },
+    /** 목록 조회를 시작할 때 부르고, 끝나면 돌려받은 함수를 부른다. */
+    beginLoad() {
+      loading++;
+      let open = true;
+      return () => {
+        if (open) { open = false; loading--; }
+      };
+    },
     invalidate(activityId?: string) {
-      if (activityId && ![...lists.values()].some(list => list.items.some(item => item.id === activityId))) return;
+      // 조회 중인 응답에는 아직 저장 목록에 없는 활동이 들어 있을 수 있어, 그동안은 신호를 버리지 않는다.
+      if (activityId && loading === 0 && ![...lists.values()].some(list => list.items.some(item => item.id === activityId))) return;
       lists.clear();
       revision++;
       for (const listener of listeners) listener();
