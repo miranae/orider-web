@@ -314,6 +314,8 @@
   "metrics.elevationHelp": "Total ascent from the uphill sections stored for this course.",
   "metrics.gainPerKmHelp": "Stored elevation gain {{gain}} m divided by the full distance {{distance}} km gives {{value}} m/km. This uses a different basis from segment gradient.",
   "metrics.climbHelp": "Highest stored climb category on this course. Difficulty increases from Cat 4 through Cat 1 to HC.",
+  "metrics.difficultyBadge": "Difficulty {{value}}",
+  "metrics.difficultyHelp": "A 1 (easy) to 5 (very hard) rating that combines distance, elevation gain and gain per km. If the course creator picked a difficulty, that value is used. The Cat badge grades only the single hardest climb, so it can differ from this rating.",
   "metrics.ascentRatio": "Ascent ratio",
   "metrics.ascentRatioHelp": "Stored cumulative ascent divided by the full course distance, expressed as a percentage. This is not the average gradient of individual uphill sections.",
   "prepare.parameters": "Rider, equipment and assumptions",

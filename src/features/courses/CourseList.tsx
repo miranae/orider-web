@@ -5,6 +5,7 @@ import React, { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Card, Chip, Text, buttonClass } from "../../theme/components";
 import type { CourseData } from "./courseSnapshot";
+import { courseFilterDifficulty } from "./courseCatalog";
 import { courseTagLabel, primaryCourseTags } from "./courseTags";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import { Resolvable } from "../../components/redesign/states/Resolvable";
@@ -82,6 +83,7 @@ function SelectedCoursePanel({ course, onOpenCourse }: SelectedCoursePanelProps)
   const mpk = course.distance > 0 ? (course.elevationGain / (course.distance / 1000)).toFixed(1) : "0";
   const maxCat = course.climbs.length > 0 ? Math.max(...course.climbs.map((c) => c.cat)) : 0;
   const catLabel = maxCat > 0 ? climbCatLabel(maxCat) : "-";
+  const difficulty = courseFilterDifficulty(course);
 
   return (
     <Card className="course-selected-panel" padding="none" style={{ padding: 0, overflow: "hidden", borderRadius: "var(--r-md)", marginBottom: "var(--space-3)" }}>
@@ -110,11 +112,12 @@ function SelectedCoursePanel({ course, onOpenCourse }: SelectedCoursePanelProps)
           [t("distance"), distKm, "km"],
           [t("elevationGain"), String(elevM), "m"],
           [t("metrics.gainPerKm"), mpk, "m/km"],
+          [t("difficulty"), difficulty != null ? String(difficulty) : "-", null],
           [t("metrics.climbCategory"), catLabel, null],
           [t("metrics.likes"), String(course.likeCount), null],
         ] as [string, string, string | null][]).map(([k, v, u]) => (
           <div key={k} style={{ padding: "var(--space-2)", background: "var(--bg-1)" }}>
-            <Text as="div" variant="body" style={{ marginBottom: "var(--space-1)" }}>{k === t("metrics.gainPerKm") ? <InfoTip title={k} content={t("metrics.gainPerKmHelp", { distance: distKm, gain: elevM, value: mpk })}>{k}</InfoTip> : k}</Text>
+            <Text as="div" variant="body" style={{ marginBottom: "var(--space-1)" }}>{k === t("metrics.gainPerKm") ? <InfoTip title={k} content={t("metrics.gainPerKmHelp", { distance: distKm, gain: elevM, value: mpk })}>{k}</InfoTip> : k === t("difficulty") ? <InfoTip title={k} content={t("metrics.difficultyHelp")}>{k}</InfoTip> : k}</Text>
             <div>
               <Text variant="dataMedium" style={{ fontSize: "var(--fs-sm)" }}>{v}</Text>
               {u && <Text variant="unit">{u}</Text>}
@@ -230,6 +233,7 @@ export function CourseList({
             const elevM = Math.round(course.elevationGain);
             const mpk = course.distance > 0 ? (course.elevationGain / (course.distance / 1000)).toFixed(1) : "0";
             const tags = primaryCourseTags(course, 5);
+            const difficulty = courseFilterDifficulty(course);
             return (
               <div data-testid="E1-4-2"
                 key={course.id}
@@ -260,6 +264,11 @@ export function CourseList({
                   {course.surface && (
                     <span className="font-medium" style={{ ...COURSE_LIST_BADGE_STYLE, ...surfaceChipStyle(course.surface) }}>
                       {t(`edit.surface.${course.surface}`)}
+                    </span>
+                  )}
+                  {difficulty != null && (
+                    <span data-testid="course-difficulty-badge" className="font-medium" style={{ ...COURSE_LIST_BADGE_STYLE, background: "var(--bg-3)", color: "var(--ink-2)" }}>
+                      <InfoTip tone="inherit" title={t("difficulty")} content={t("metrics.difficultyHelp")} label={t("metrics.difficultyBadge", { value: difficulty })}>{t("metrics.difficultyBadge", { value: difficulty })}</InfoTip>
                     </span>
                   )}
                   {course.climbs.length > 0 && (
