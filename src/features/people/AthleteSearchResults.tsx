@@ -81,7 +81,7 @@ export function AthleteSearchResults({ query, searchKey = 0, actions, via }: {
     try {
       const result = await searchUsers(current, nextCursor, services);
       if (request !== epoch.current) return;
-      await readPage(result.items.map(item => item.id));
+      await readPage(result.items.map(item => item.id), true);
       if (request !== epoch.current) return;
       setSearch(previous => previous && {
         ...previous,
