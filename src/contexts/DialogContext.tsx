@@ -23,6 +23,8 @@ export interface DialogOptions {
   destructive?: boolean;
   /** 제목·아이콘·안내 배너 없이 본문 한 문장과 버튼만 보이는 확인. 본문이 대화상자 이름이 된다. */
   plain?: boolean;
+  /** 중단되면 열린 창을 취소로 닫는다. 창을 연 화면이 사라질 때(예: 계정 전환) 남지 않게 한다. */
+  signal?: AbortSignal;
 }
 
 export interface PromptDialogOptions extends DialogOptions {
@@ -67,8 +69,17 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   const open = useCallback(
     (kind: DialogKind, message: ReactNode, options: PromptDialogOptions = {}) =>
       new Promise<boolean | string | null>((resolve) => {
+        if (options.signal?.aborted) {
+          resolve(null);
+          return;
+        }
+        const request: DialogRequest = { kind, message, options, resolve };
+        options.signal?.addEventListener("abort", () => {
+          resolve(null);
+          setRequest((current) => (current === request ? null : current));
+        }, { once: true });
         setPromptValue(options.defaultValue ?? "");
-        setRequest({ kind, message, options, resolve });
+        setRequest(request);
       }),
     [],
   );

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDialog } from "../../contexts/DialogContext";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
@@ -14,6 +14,13 @@ export function FtpDevicesCard({ uid, names }: { uid: string; names: ReadonlyMap
   const [devices, setDevices] = useState<FtpRegistration[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const mounted = useRef<AbortController | null>(null);
+  // 계정이 바뀌면 카드가 uid 키로 다시 마운트된다. 이전 계정의 확인창이 남지 않게 함께 닫는다.
+  useEffect(() => {
+    const controller = new AbortController();
+    mounted.current = controller;
+    return () => controller.abort();
+  }, []);
 
   async function load() {
     const viewer = services.auth?.currentUser;
@@ -34,7 +41,7 @@ export function FtpDevicesCard({ uid, names }: { uid: string; names: ReadonlyMap
     setBusy(true);
     setError(false);
     try {
-      if (await dialog.confirm(t("device.ftpRetireConfirm", { name }), { destructive: true })) {
+      if (await dialog.confirm(t("device.ftpRetireConfirm", { name }), { destructive: true, signal: mounted.current?.signal })) {
         await retireFtpRegistration(services, uid, device.id);
         setDevices((current) => current?.filter((item) => item.id !== device.id) ?? null);
       }

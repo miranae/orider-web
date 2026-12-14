@@ -200,3 +200,40 @@ describe("DialogProvider", () => {
     await waitFor(() => expect(screen.getByText("new rider")).toBeTruthy());
   });
 });
+
+describe("DialogProvider signal", () => {
+  function SignalHarness({ controller }: { controller: AbortController }) {
+    const dialog = useDialog();
+    const [result, setResult] = useState("none");
+    return (
+      <>
+        <button type="button" onClick={async () => setResult(String(await dialog.confirm("Remove device?", { signal: controller.signal })))}>
+          open
+        </button>
+        <output>{result}</output>
+      </>
+    );
+  }
+
+  it("closes the open confirm as cancelled when its signal aborts", async () => {
+    const controller = new AbortController();
+    render(<DialogProvider><SignalHarness controller={controller} /></DialogProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "open" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Remove device?");
+
+    act(() => controller.abort());
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await screen.findByText("false")).toBeInTheDocument();
+  });
+
+  it("does not open a confirm whose signal already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    render(<DialogProvider><SignalHarness controller={controller} /></DialogProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "open" }));
+
+    expect(await screen.findByText("false")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
