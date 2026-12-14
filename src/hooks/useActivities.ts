@@ -456,8 +456,9 @@ export function useActivities(
       }
     };
 
-    load();
-    return () => { cancelled = true; };
+    const loaded = memory?.beginLoad();
+    void load().finally(() => loaded?.());
+    return () => { cancelled = true; loaded?.(); };
   }, [enabled, authLoading, user, fetchPage, retryGeneration, feedRequestKey, memory, cacheKey, revision, singlePage, services, scope, filterDiscipline, filterFromInclusive]);
 
   useEffect(() => {
@@ -480,6 +481,7 @@ export function useActivities(
       && (!memory || memory.revision() === revision)
     );
     setLoadingMore(true);
+    const loaded = memory?.beginLoad();
     try {
       const result = await fetchPage(user?.uid ?? null, feedCursor, FEED_PAGE_SIZE, snapshot?.from ?? undefined);
       // 필터/사용자/친구 목록이 바뀐 동안 끝난 이전 요청은 새 피드에 섞지 않는다.
@@ -512,6 +514,7 @@ export function useActivities(
       }
       setError(true);
     } finally {
+      loaded?.();
       if (isCurrentRequest()) {
         setLoadingMore(false);
       }
@@ -898,6 +901,7 @@ export function useActivitySearch(scope: ActivityFeedScope = "all", subscription
     setLoadingMore(false);
     setFailedRequest(null);
     const dateFrom = activityDateFrom(datePreset);
+    const loaded = memory?.beginLoad();
 
     fetchActivitySearchResults(services, keywordToken, dateFrom, scope, undefined, controller.signal)
       .then(page => {
@@ -912,10 +916,11 @@ export function useActivitySearch(scope: ActivityFeedScope = "all", subscription
         setSearchResultState(null); setFailedRequest(requestKey);
       })
       .finally(() => {
+        loaded?.();
         if (!cancelled && searchEpoch.current === requestEpoch) setLoading(false);
       });
 
-    return cleanup;
+    return () => { cleanup(); loaded?.(); };
   }, [active, authLoading, keywordToken, datePreset, requestKey, retryCount, scope, subscriptionReady, services, memory, cacheKey, revision]);
 
   const currentSearchResultState = active && !authLoading && subscriptionReady && searchResultState?.requestKey === requestKey
@@ -941,6 +946,7 @@ export function useActivitySearch(scope: ActivityFeedScope = "all", subscription
     const requestEpoch = searchEpoch.current;
     loadingMoreEpoch.current = requestEpoch;
     setLoadingMore(true);
+    const loaded = memory?.beginLoad();
     // A cursor is only valid for the same cutoff as the first page.
     fetchActivitySearchResults(services, keywordToken, currentSearchResultState.from, scope, currentSearchResultState.cursor)
       .then((page) => {
@@ -965,6 +971,7 @@ export function useActivitySearch(scope: ActivityFeedScope = "all", subscription
         setFailedRequest(requestKey);
       })
       .finally(() => {
+        loaded?.();
         if (loadingMoreEpoch.current === requestEpoch) loadingMoreEpoch.current = null;
         if (searchEpoch.current === requestEpoch) setLoadingMore(false);
       });

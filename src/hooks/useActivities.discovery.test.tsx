@@ -94,6 +94,61 @@ it.each(homeLists)("keeps the $name depth on a comment signal and refreshes once
   expect(state.read.mock.calls[3]![1]).not.toHaveProperty("cursor");
 });
 
+function sessionWrapper() {
+  const viewer = state.user as FirebaseServices["auth"]["currentUser"];
+  const services = { ...state.services, auth: { currentUser: viewer } } as unknown as FirebaseServices;
+  function Session({ children }: { children?: ReactNode }) {
+    const memory = useActivityListSession(services, viewer);
+    return createElement(ActivityListMemoryContext.Provider, { value: memory }, children);
+  }
+  return { services, Session };
+}
+
+it.each(homeLists)("drops a late $name first page after an access signal for an activity it had not stored yet", async ({ useList }) => {
+  const { services, Session } = sessionWrapper();
+  let resolveLate!: (value: ReturnType<typeof page>) => void;
+  state.read.mockImplementationOnce(() => new Promise(resolve => { resolveLate = resolve; }))
+    .mockResolvedValueOnce(page(["kept"]));
+  const { result } = renderHook(useList, { wrapper: Session });
+  await waitFor(() => expect(state.read).toHaveBeenCalledOnce());
+
+  act(() => announceActivityListInvalidation(services, "denied"));
+  await act(async () => resolveLate(page(["denied", "kept"])));
+
+  await waitFor(() => expect(result.current.items.map(item => item.id)).toEqual(["kept"]));
+  expect(state.read).toHaveBeenCalledTimes(2);
+});
+
+it.each(homeLists)("drops a late $name next page after an access signal for an activity it had not stored yet", async ({ useList }) => {
+  const { services, Session } = sessionWrapper();
+  let resolveLate!: (value: ReturnType<typeof page>) => void;
+  state.read.mockResolvedValueOnce(page(["first"], "ad1.next"))
+    .mockImplementationOnce(() => new Promise(resolve => { resolveLate = resolve; }))
+    .mockResolvedValueOnce(page(["first"]));
+  const { result } = renderHook(useList, { wrapper: Session });
+  await waitFor(() => expect(result.current.items).toHaveLength(1));
+  act(() => { void result.current.loadMore(); });
+  await waitFor(() => expect(state.read).toHaveBeenCalledTimes(2));
+
+  act(() => announceActivityListInvalidation(services, "denied"));
+  await act(async () => resolveLate(page(["denied"])));
+
+  await waitFor(() => expect(state.read).toHaveBeenCalledTimes(3));
+  expect(result.current.items.map(item => item.id)).toEqual(["first"]);
+  expect(state.read.mock.calls[2]![1]).not.toHaveProperty("cursor");
+});
+
+it.each(homeLists)("ignores an access signal for an unrelated activity once the $name has settled", async ({ useList }) => {
+  const { services, Session } = sessionWrapper();
+  state.read.mockResolvedValueOnce(page(["first"]));
+  const { result } = renderHook(useList, { wrapper: Session });
+  await waitFor(() => expect(result.current.items).toHaveLength(1));
+
+  act(() => announceActivityListInvalidation(services, "elsewhere"));
+  expect(result.current.items.map(item => item.id)).toEqual(["first"]);
+  expect(state.read).toHaveBeenCalledOnce();
+});
+
 it.each(homeLists)("restarts the open $name with one first page when load more finds an expired approval", async ({ useList }) => {
   const initial = page(["first"], "ad1.next");
   state.read.mockResolvedValueOnce(initial)
