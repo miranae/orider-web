@@ -17,6 +17,9 @@ interface MetabolismCardProps {
   isVirtualPower?: boolean;
   /** 통합 분석에서 같은 연료 분할을 이미 표시한 경우 FATMAX와 모델 안내만 남긴다. */
   showFuelSplit?: boolean;
+  /** The energy section already shows the total and only needs FATMAX intensity. */
+  compact?: boolean;
+  showModelNotes?: boolean;
 }
 
 const panelStyle: CSSProperties = {
@@ -46,11 +49,14 @@ export default function MetabolismCard({
   fatMax,
   isVirtualPower = false,
   showFuelSplit = true,
+  compact = false,
+  showModelNotes = true,
 }: MetabolismCardProps) {
   const { t } = useTranslation("activity");
   const { t: term } = useTranslation("termGlossary");
 
-  if (!substrate || substrate.totalKcal <= 0 || (!showFuelSplit && !fatMax && !isVirtualPower)) return null;
+  const showVirtualPowerNote = showModelNotes && isVirtualPower;
+  if (!substrate || substrate.totalKcal <= 0 || (!showFuelSplit && !fatMax && !showVirtualPowerNote)) return null;
 
   const fatPctRound = Math.round(substrate.fatPct * 1000) / 10;
   const carbPctRound = Math.round((1 - substrate.fatPct) * 1000) / 10;
@@ -74,7 +80,7 @@ export default function MetabolismCard({
         </h3>
       </div>
 
-      {isVirtualPower && (
+      {showVirtualPowerNote && (
         <div
           className="rounded-[var(--r-lg)] px-4 py-2.5 text-[length:var(--fs-xs)] mb-3"
           style={{
@@ -92,7 +98,7 @@ export default function MetabolismCard({
         <FuelSplitBar
           fat={{ label: t("metabolism.fat"), pct: fatPctRound, kcal: substrate.fatKcal }}
           carb={{ label: t("metabolism.carb"), pct: carbPctRound, kcal: substrate.carbKcal }}
-          footer={<Text as="div" variant="caption" tone="tertiary" style={{ marginTop: "var(--space-2)" }}>
+          footer={!compact && <Text as="div" variant="caption" tone="tertiary" style={{ marginTop: "var(--space-2)" }}>
             {t("metabolism.totalKcal", { kcal: substrate.totalKcal })}
           </Text>}
         />
@@ -115,7 +121,7 @@ export default function MetabolismCard({
           </Text>
         </div>
 
-        {sustainText && (
+        {!compact && sustainText && (
           <div style={metricStyle}>
             <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", marginBottom: "var(--space-2)" }}>
               <Dot color="var(--aqua)" />
@@ -130,7 +136,7 @@ export default function MetabolismCard({
           </div>
         )}
 
-        {fatMax.tssAtFatMax != null && (
+        {!compact && fatMax.tssAtFatMax != null && (
           <div style={metricStyle}>
             <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", marginBottom: "var(--space-2)" }}>
               <Dot color="var(--violet)" />
@@ -146,9 +152,9 @@ export default function MetabolismCard({
         )}
       </div>}
 
-      <Text as="div" variant="caption" tone="tertiary" style={{ marginTop: "var(--space-2)" }}>
+      {showModelNotes && <Text as="div" variant="caption" tone="tertiary" style={{ marginTop: "var(--space-2)" }}>
         {t("metabolism.disclaimer")}
-      </Text>
+      </Text>}
     </div>
   );
 }

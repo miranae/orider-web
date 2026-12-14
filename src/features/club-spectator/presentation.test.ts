@@ -29,14 +29,20 @@ it("역순 위치를 되돌리지 않고 현재 응답에서 빠진 탈퇴 멤�
 });
 
 
-it("코스 모임은 서버 진행값 순으로 세우고 순위를 붙이며, 진행값이 없으면 뒤에 둔다. 코스 없는 모임은 받은 순서다 (#1957)", () => {
+it("실내 모임은 서버 진행값 순으로 세우고 순위를 붙이며, 진행값이 없으면 뒤에 둔다 (#1957)", () => {
   const snapshot = spectatorFixture(100000);
   // 서버가 준 순서를 일부러 뒤집는다.
   snapshot.participants = [...snapshot.participants!].reverse();
   snapshot.locations = snapshot.locations.map(r => r.uid === "rider-two" ? {...r, progressM: 2600} : r);
-  expect(spectatorPeople(snapshot, 100000).map(p => [p.uid, p.rank])).toEqual([
+  expect(spectatorPeople(snapshot, 100000, "ko").map(p => [p.uid, p.rank])).toEqual([
     ["rider-two", 1], ["rider-one", 2], ["rider-four", null], ["rider-three", null]]);
-  const free = {...snapshot, course: null, locations: snapshot.locations.map(r => ({...r, courseId: null}))};
-  expect(spectatorPeople(free, 100000).map(p => [p.uid, p.rank])).toEqual([
-    ["rider-four", null], ["rider-three", null], ["rider-two", null], ["rider-one", null]]);
+});
+
+it("야외 모임은 순위 없이 닉네임순으로 세우고 응답 순서가 바뀌어도 동명이인의 순서를 유지한다", () => {
+  const snapshot = spectatorFixture(100000);
+  const participants = snapshot.participants!.map(p => p.uid === "rider-three" ? {...p, displayName: "나래"} : p);
+  const free = {...snapshot, course: null, locations: snapshot.locations.map(r => ({...r, courseId: null})), participants};
+  const order = [["rider-three", null], ["rider-two", null], ["rider-four", null], ["rider-one", null]];
+  expect(spectatorPeople(free, 100000, "ko").map(p => [p.uid, p.rank])).toEqual(order);
+  expect(spectatorPeople({...free, participants: [...participants].reverse()}, 100000, "ko").map(p => [p.uid, p.rank])).toEqual(order);
 });

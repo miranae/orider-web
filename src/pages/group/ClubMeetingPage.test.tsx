@@ -287,8 +287,6 @@ describe("실제 인증 회원의 클럽 모임 동선", () => {
     const edit = screen.getByRole("button", { name: "모임 수정" });
     expect(edit.className).toContain("ds-btn--icon-only");
     expect(edit.closest(".cp-hero-title")?.querySelector("h1")?.textContent).toBe("실제 모임");
-    expect(edit.closest(".cp-hero-tools")).toBeNull();
-    expect(screen.getByRole("link", { name: "명단 바로가기" }).closest(".cp-hero-tools")).not.toBeNull();
   });
   it("새로고침은 아이콘 버튼이고 다시 읽는 동안 로딩 상태를 보여준다", async () => {
     let finish: () => void = () => {};
@@ -360,6 +358,45 @@ describe("실제 인증 회원의 클럽 모임 동선", () => {
   });
 });
 
+describe("모임 상세의 읽는 순서", () => {
+  function detail(isHost: boolean, over: Partial<ReturnType<typeof newClubMeeting>> = {}) {
+    control.data = { eventId: "event", groupId: "club", revision: 1, isHost, rideStatus: "OPEN",
+      meeting: { ...newClubMeeting(), id: "event", hostId: isHost ? "test-uid" : "host", parking: "공원 주차장", registrations: [registration],
+        notices: [{ id: "n", title: "출발 안내", body: "7시 출발", targets: ["test-uid"], confirmed: [] }], ...over } as never,
+      members: [{ id: "test-uid", name: "실제 회원" }] };
+  }
+  it.each([true, false])("참석 → 집결·공지 → 참석자 순서로 읽는다 (주최자 %s)", async (isHost) => {
+    detail(isHost);
+    show("detail");
+    await screen.findByRole("heading", { name: "내 참석" });
+    const order = ["내 참석", "집결과 준비", "공지와 변경", "누가 함께 오나요?"].map(name => screen.getByRole("heading", { name }));
+    order.slice(1).forEach((item, index) =>
+      expect(order[index]!.compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
+  });
+  it("주최자 도구는 접혀 있고 접힌 채로 챙길 일을 알린다", async () => {
+    detail(true);
+    show("detail");
+    const manage = (await screen.findByText("모임 관리")).closest("details")!;
+    expect(manage).not.toHaveAttribute("open");
+    expect(manage.querySelector("summary")).toHaveTextContent("공지 미확인 1");
+    expect(manage).toContainElement(document.getElementById("meeting-followups"));
+  });
+  it("모임 관리 안을 가리키는 주소로 오면 펼친다", async () => {
+    detail(true);
+    show("detail", "/ko/club/club/meetings/event#meeting-followups");
+    const manage = (await screen.findByText("모임 관리")).closest("details")!;
+    await waitFor(() => expect(manage).toHaveAttribute("open"));
+  });
+  it("참가자에게는 주최자 도구와 내용 없는 공지 카드를 두지 않는다", async () => {
+    detail(false, { notices: [], parking: "" });
+    show("detail");
+    await screen.findByRole("heading", { name: "내 참석" });
+    expect(screen.queryByText("모임 관리")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "공지와 변경" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "집결과 준비" })).toBeNull();
+  });
+});
+
 describe("클럽 모임 마무리와 개인 결과", () => {
   function fixture(isHost: boolean, completed = false) {
     control.data = {eventId:"event",groupId:"club",revision:7,isHost,rideStatus:completed?"FINISHED":"OPEN",meeting:{...newClubMeeting(),id:"event",hostId:isHost?"test-uid":"host",registrations:[registration]},members:[{id:"test-uid",name:"테스트 회원"}],...(completed?{completion:{state:"ready" as const,summary:{totalParticipants:6,finishedCount:5,pendingCount:1,dnfCount:0},own:{status:"FINISHED",verified:true,durationMs:125000}}}:{})};
@@ -413,13 +450,13 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(finishClubMeeting).toHaveBeenCalledTimes(1);expect(finishClubMeeting).toHaveBeenCalledWith("event",7);release();
     await waitFor(()=>expect(control.reload).toHaveBeenCalled());
   });
-  it("모임 전체 취소는 운영 카드의 작은 글자 버튼이고 사유 입력과 확정 뒤에만 취소한다", async () => {
+  it("모임 전체 취소는 모임 관리의 글자 버튼이고 사유 입력과 확정 뒤에만 취소한다", async () => {
     fixture(true);show("detail");
     const trigger=await screen.findByRole("button",{name:"모임 전체 취소"});
-    // 공지 카드가 아니라 「모임 운영」 카드 안의 작은 위험 동작이며, 파괴적 동작이라 글자를 유지한다.
+    // 접힌 「모임 관리」 안의 위험 동작이며, 파괴적 동작이라 글자를 유지한다.
     const hostCard=trigger.closest("#meeting-host-tools");
-    expect(hostCard?.querySelector("h2")?.textContent).toBe("모임 운영");
-    expect(trigger).toHaveClass("ds-btn--danger","ds-btn--sm");
+    expect(hostCard?.querySelector("summary")).toHaveTextContent("모임 관리");
+    expect(trigger).toHaveClass("ds-btn--danger");
     expect(trigger).not.toHaveClass("ds-btn--icon-only");
     expect(trigger.textContent).toBe("모임 전체 취소");
     fireEvent.click(trigger);
@@ -436,9 +473,28 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     await screen.findByRole("button",{name:"참석 취소"});
     expect(screen.queryByRole("button",{name:"모임 전체 취소"})).not.toBeInTheDocument();
   });
+  it.each(["OPEN", "LIVE"] as const)("열린 모임(%s)은 초대와 예정 명단을 유지한다", async rideStatus => {
+    fixture(false);
+    control.data!.rideStatus = rideStatus;
+    show("detail");
+    expect(await screen.findByRole("region", { name: "모임 초대" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "누가 함께 오나요?" })).toBeVisible();
+  });
+  it.each(["meeting", "ride"] as const)("취소된 모임(%s)은 초대를 숨기고 취소 당시 명단을 표시한다", async cancelledBy => {
+    fixture(false);
+    if (cancelledBy === "meeting") control.data!.meeting = { ...control.data!.meeting, status: "cancelled" };
+    else control.data!.rideStatus = "CANCELLED";
+    show("detail");
+    expect(await screen.findByRole("heading", { name: "취소 당시 신청 인원" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "모임 초대" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "크루 카드 공유" })).not.toBeInTheDocument();
+  });
   it("참가자에게 마무리 조작을 제공하지 않고 자기 결과와 대기 수를 구분한다", async () => {
     fixture(false,true);show("detail");
     expect(await screen.findByText("모임 결과")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "함께한 사람" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "모임 초대" })).not.toBeInTheDocument();
+    expect(screen.getByText(/내 결과를 확인하세요/)).toBeInTheDocument();
     expect(screen.getByText(/완료 5명 · 확인 대기 1명/)).toBeInTheDocument();
     expect(screen.getByText(/내 기록 · 결과 확인 완료 · 2:05/)).toBeInTheDocument();
     expect(screen.queryByRole("button",{name:"모임 마무리"})).not.toBeInTheDocument();
@@ -449,6 +505,23 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(refresh).toHaveAttribute("title","결과 새로고침");
     expect(refresh.closest(".cp-heading-with-edit")?.querySelector("h2")?.textContent).toBe("모임 결과");
   });
+  it.each(["none", "waiting", "offered", "cancelled"] as const)(
+    "마무리된 모임에서 참석하지 않은 회원(%s)에게 개인 결과를 안내하지 않는다",
+    async status => {
+      fixture(false, true);
+      const { meeting, completion } = control.data!;
+      meeting.registrations = [
+        { ...registration, memberId: "host" },
+        ...(status === "none" ? [] : [{ ...registration, status }]),
+      ];
+      delete completion!.own;
+      show("detail");
+
+      expect(await screen.findByRole("heading", { name: "내 참석" })).toBeInTheDocument();
+      expect(screen.queryByText(/내 결과를 확인하세요/)).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "모임 결과" })).toBeInTheDocument();
+    },
+  );
   it.each(["REGISTERED", "CHECKED_IN", "PAID"])("미시작 참가 상태 %s는 기록 없음으로 표시한다", async status => {
     fixture(false,true);control.data!.completion={state:"ready",summary:null,own:{status,verified:false,durationMs:null}};show("detail");
     expect(await screen.findByText(/내 기록 · 기록 없음/)).toBeInTheDocument();
@@ -481,7 +554,10 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     });
     setDocData("events/event/participants/test-uid", { verifiedActivityId: "orider_demo" });
     show("detail", undefined, { host });
-    fireEvent.click(await screen.findByRole("button", { name: "크루 카드 공유" }));
+    const share = await screen.findByRole("button", { name: "크루 카드 공유" });
+    const riderSummary = screen.getByText(/완료 5명 · 확인 대기 1명/);
+    expect(share.compareDocumentPosition(riderSummary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(share);
     fireEvent.click(await screen.findByRole("button", { name: "경로·기록은 카드에 안 나와요" }));
     expect(control.getRecap).toHaveBeenCalledTimes(2);
     expect(host).toHaveBeenCalledWith("/ko/activity/orider_demo/edit#activity-visibility");

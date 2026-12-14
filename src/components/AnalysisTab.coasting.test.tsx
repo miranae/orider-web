@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cleanup, fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "../contexts/ThemeContext";
@@ -118,6 +119,26 @@ it.each([{avgHr:120},{avgPower:180}])("retains the saved-only previous-analysis 
   expect(screen.getByText(koActivity.serverMetrics.staleChip)).toBeVisible();
 });
 
+it("shows a stored maximum speed even in standalone analysis without streams", () => {
+  state.language = "ko";
+  state.metrics = { status: "ready", metrics: { discipline: "bike", maxSpeedKph: 56 } } as unknown as UseActivityMetricsState;
+  renderRide();
+  expect(screen.getByText(koActivity.analysis.metric.maxSpeed)).toBeVisible();
+  expect(screen.getByText("56.0")).toBeVisible();
+  expect(screen.queryByText(koActivity.analysis.empty.noStreamsTitle)).not.toBeInTheDocument();
+});
+
+it("marks stale, partial stored speed and omits an implausible average in standalone analysis", () => {
+  state.language = "ko";
+  state.metrics = { status: "stale", metrics: { discipline: "bike", computedAt: 1700000000000,
+    inputCoverage: "partial_terminal", avgSpeedKph: 120, maxSpeedKph: 56 } } as unknown as UseActivityMetricsState;
+  renderRide();
+  expect(screen.getByText("56.0")).toBeVisible();
+  expect(screen.queryByText("120.0")).not.toBeInTheDocument();
+  expect(screen.getByText(koActivity.serverMetrics.staleChip)).toBeVisible();
+  expect(screen.getByText(koActivity.serverMetrics.truncatedInputChip)).toBeVisible();
+});
+
 describe("뷰어의 활동 분석 범위 (P1)", () => {
   /** 파워·페달링·존·클라임이 있는 남의 라이딩. 서버가 보낸 기준값(FTP·체중)도 함께 온다. */
   function powerRide(): UseActivityMetricsState {
@@ -134,7 +155,7 @@ describe("뷰어의 활동 분석 범위 (P1)", () => {
       },
     } as unknown as UseActivityMetricsState;
   }
-  const renderViewer = (renderSections?: (sections: import("./AnalysisTab").ActivityAnalysisSections) => null) => render(
+  const renderViewer = (renderSections?: (sections: import("./AnalysisTab").ActivityAnalysisSections) => ReactNode) => render(
     <ThemeProvider><OriderThemeProvider><AnalysisTab activityId="viewer-ride" sport="ride" isOwner={false} renderSections={renderSections}
       streams={{ time: [], distance: [] } as unknown as ActivityStreams} summary={{ distance: 42000 } as never} /></OriderThemeProvider></ThemeProvider>,
   );
@@ -144,8 +165,46 @@ describe("뷰어의 활동 분석 범위 (P1)", () => {
     let sections: import("./AnalysisTab").ActivityAnalysisSections | undefined;
     renderViewer(value => { sections = value; return null; });
     expect(sections?.pedaling).toBeTruthy();
-    expect(sections?.zones).toBeTruthy();
     expect(sections?.context).toMatchObject({ ftp: 250, weightKg: 70 });
+    expect(sections?.context?.powerZones?.map(zone => zone.seconds)).toEqual([600, 1200, 1800, 900, 600, 300, 0]);
+    expect(sections?.context?.hrZones?.map(zone => zone.seconds)).toEqual([600, 1800, 1800, 900, 300]);
+  });
+
+  it("keeps measured cadence and heart rate while omitting power-derived detail for estimated power", () => {
+    state.metrics = powerRide();
+    state.metrics.metrics!.isVirtualPower = true;
+    state.metrics.metrics!.decoupling = { ef: 1.3, decouplingPct: 8, hrDriftPct: 2 };
+    renderViewer(sections => <>{sections.cadence}{sections.pedaling}{sections.heartRate}</>);
+    expect(screen.getByText("analysis.metric.avgRpm")).toBeVisible();
+    expect(screen.getByText("analysis.metric.cadenceConsistency")).toBeVisible();
+    expect(screen.getByText("analysis.metric.avgHr")).toBeVisible();
+    expect(screen.getByText("analysis.metric.hrDrift")).toBeVisible();
+    expect(screen.queryByText("analysis.metric.ef")).not.toBeInTheDocument();
+    expect(screen.queryByText("analysis.metric.decoupling")).not.toBeInTheDocument();
+    expect(screen.queryByText("analysis.metric.q1")).not.toBeInTheDocument();
+  });
+
+  it("keeps a valid stored maximum when every other speed fact is absent or rejected", () => {
+    state.metrics = { status: "ready", metrics: { discipline: "bike", avgSpeedKph: 120, maxSpeedKph: 56 } } as unknown as UseActivityMetricsState;
+    renderViewer(sections => <>{sections.exercise}</>);
+    expect(screen.getByText("analysis.metric.maxSpeed")).toBeVisible();
+    expect(screen.queryByText("analysis.metric.avgSpeed")).not.toBeInTheDocument();
+  });
+
+  it.each([8, NaN, Infinity])("explains saved speed–heart rate decoupling for finite values (%s)", decouplingPct => {
+    state.language = "ko";
+    state.metrics = { status: "ready", metrics: { discipline: "bike", avgHr: 138,
+      decoupling: { basis: "speed_hr", decouplingPct, hrDriftPct: 2 } } } as unknown as UseActivityMetricsState;
+    renderViewer(sections => <>{sections.heartRate}</>);
+    if (Number.isFinite(decouplingPct)) {
+      expect(screen.getByText(koActivity.analysis.metric.speedHrDecoupling)).toBeVisible();
+      expect(screen.getByText("+8.0%")).toBeVisible();
+      expect(screen.getByText(koActivity.analysis.run.paceHrDecouplingDesc)).toBeVisible();
+    } else {
+      expect(screen.queryByText(koActivity.analysis.metric.speedHrDecoupling)).not.toBeInTheDocument();
+    }
+    expect(screen.getByText(koActivity.analysis.metric.avgHr)).toBeVisible();
+    expect(screen.queryByText(koActivity.analysis.metric.ef)).not.toBeInTheDocument();
   });
 
   it("페달링 지표를 그리되 소유자 동작(클라임 세그먼트 만들기)은 숨긴다", () => {

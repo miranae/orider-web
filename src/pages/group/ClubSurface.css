@@ -5,8 +5,7 @@
   line-height: var(--ft-body-line-height);
   color: var(--ink-1);
 }
-.club-page-header,
-.club-subnav-header {
+.club-page-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -18,10 +17,18 @@
 .club-page-header { padding-bottom: var(--space-1); row-gap: var(--space-4); }
 /* HIG 큰 제목 아래 부제는 한 칸 띄운다 */
 .club-page-header h1 + p { margin-top: var(--space-2); }
-.club-page-header > div:first-child,
-.club-subnav-header > div { min-width: 0; flex: 1 1 auto; }
+.club-page-header > div:first-child { min-width: 0; flex: 1 1 auto; }
 .club-page-header h1,
 .club-subnav-header h1 { overflow-wrap: anywhere; }
+/* 클럽 머리글: 첫 줄은 이름과 ⋯(공유)만, 소개·멤버 수는 그 아래 전체 폭. */
+.club-subnav-header { margin-bottom: var(--space-4); }
+.club-subnav-title { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.club-subnav-title > h1 { min-width: 0; flex: 1 1 auto; }
+/* 첫 탭 글자를 클럽 이름과 같은 왼쪽 선에 맞춘다 — 화살표는 자리를 차지하지 않게 띄우고, 탭 안쪽 여백(10px)만큼 당긴다. */
+.club-subnav .route-tab-nav__more { position: absolute; }
+.club-subnav .route-tab-nav__scroller { margin-inline-start: calc((var(--space-2) + var(--space-0-5)) * -1); }
+/* 카드 하나를 통째로 접는 묶음은 공통 접기의 윗줄을 없앤다(카드 테두리가 이미 구분한다). */
+.club-fold-card > .ds-disclosure { border-top: 0; }
 .club-page-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .club-invite-card,
 .club-league-card { display: grid; gap: var(--space-3); margin-block: var(--space-4); }
@@ -47,22 +54,45 @@
   min-width: 54rem;
   column-gap: var(--space-3);
 }
+.club-members-row--header { align-items: center; }
 .club-members-row--header > div { white-space: nowrap; }
 .club-member-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); padding-left: var(--space-2); }
-.club-table-hint { display: none; font-size: var(--ft-body-size); color: var(--ink-2); margin-bottom: var(--space-2); }
-@media (max-width: 60rem) { .club-table-hint { display: block; } }
+.club-member-stats { text-align: right; }
+.club-member-label { display: none; }
+/* 표가 다 들어가지 않는 폭에서는 옆으로 미는 대신 멤버마다 이름·역할 / 거리·횟수·가입일 / 관리 세 줄로 쌓는다. */
+@media (max-width: 60rem) {
+  .club-members-row {
+    grid-template-columns: 0 auto minmax(0, 1fr) auto;
+    grid-template-areas: "select name name role" ". stats joined joined" ". actions actions actions";
+    min-width: 0; column-gap: 0; row-gap: var(--space-1);
+  }
+  .club-members-table[data-selectable] .club-members-row { grid-template-columns: var(--dim-button-height) auto minmax(0, 1fr) auto; }
+  .club-members-row > :first-child { grid-area: select; }
+  .club-members-row > a { grid-area: name; }
+  .club-members-row > a > :first-child { flex-shrink: 0; }
+  .club-member-role { grid-area: role; padding-inline-start: var(--space-3); }
+  .club-member-stats { grid-area: stats; text-align: start; }
+  .club-member-joined { grid-area: joined; padding-inline-start: var(--space-3); }
+  .club-member-actions { grid-area: actions; padding-left: 0; }
+  .club-member-actions:empty { display: none; }
+  .club-member-label { display: inline; }
+  /* 열 제목 줄에는 「모두 선택」만 남긴다 — 선택 권한이 없으면 줄째로 없앤다. */
+  .club-members-table .club-members-row--header { display: none; }
+  .club-members-table[data-selectable] .club-members-row--header { display: block; }
+  .club-members-row--header > :not(:first-child) { display: none; }
+  .club-members-row--header > :first-child { display: flex; align-items: center; }
+}
 @media (max-width: 36rem) {
-  .club-settings [data-testid="C7-4"] > .grid { grid-template-columns: minmax(0, 1fr) !important; }
   .club-settings input,
   .club-members input { min-width: 0; }
 }
 
 .club-my-filters { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 /* 라벨 15 보조색, 입력·선택 상자는 공용 36 채움 프레임 그대로 (K3). */
-.club-my-filters label { display: grid; gap: var(--space-2); flex: 1 1 12rem; font-size: var(--fs-sm); color: var(--ink-2); }
+.club-my-filters label { display: grid; gap: var(--space-2); flex: 1 1 12rem; font-size: var(--ft-body-small-size); color: var(--ink-2); }
 .club-my-filters input,
 .club-my-filters select { width: 100%; }
-.club-invite-label { font-size: var(--fs-sm); color: var(--ink-2); }
+.club-invite-label { font-size: var(--ft-body-small-size); color: var(--ink-2); }
 .club-find-query { flex: 1 1 12.5rem; min-width: 0; }
 /* 예시 문구가 잘리지 않도록 여유가 있으면 너비를 유지하고, 부모가 더 좁을 때는 한 줄에 맞춘다. */
 .club-find-city { flex: 0 0 16rem; max-width: 100%; min-width: 0; }
@@ -88,13 +118,18 @@
 .club-settings-toggle-row + .club-settings-toggle-row { border-top: 1px solid var(--line-soft); }
 .club-settings-toggle-row p { font-size: var(--ft-body-size); line-height: var(--ft-body-line-height); color: var(--ink-2); margin: 0; }
 .club-settings-save-bar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between; padding-block: var(--space-4); margin-bottom: var(--space-4); border-bottom: 1px solid var(--line-soft); }
+.club-settings-save-bar > p { flex: 1 1 0; min-width: 0; }
+.club-settings-fold-title { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* 바꾼 내용이 있으면 저장 줄을 보이는 화면 맨 아래에 붙인다. 웹 lg 미만은 site-main 이 하단 탭 여백을 이미
+   두므로 bottom:0 이 탭 바로 위다. lg 이상은 기기 안전 영역을, 임베드는 앱이 알려준 안전 영역을 막대가 비운다. */
+.club-settings-save-bar[data-dirty] { position: sticky; bottom: 0; z-index: 5; background: var(--bg-0); border-top: var(--dim-divider-thickness) solid var(--line-soft); padding-block: var(--space-3); }
+@media (min-width: 64rem) { .club-settings-save-bar[data-dirty] { padding-bottom: max(var(--space-3), env(safe-area-inset-bottom, 0px)); } }
+.orider-embedded-root .club-settings-save-bar[data-dirty] { padding-bottom: calc(var(--space-3) + var(--orider-host-safe-bottom, 0px)); }
 .club-settings-administration { display: grid; gap: var(--space-4); margin-bottom: var(--space-4); }
 .club-settings-administration-grid { display: grid; gap: var(--space-4); }
-.club-settings-danger > summary { cursor: pointer; font-size: var(--ft-title-size); font-weight: var(--ft-title-weight); color: var(--color-error); }
+.club-settings-danger > summary { color: var(--color-error); }
 @media (max-width: 56.25rem) { .club-settings-grid { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 36rem) { .club-settings-save-bar > .ds-btn { width: 100%; } }
 .club-settings h2 { font-weight: var(--ft-title-weight); }
-.club-settings [data-testid="C7-4-2"] button { font-size: var(--ft-body-size); }
 
 .club-settings-aside > .ds-card,
 .club-settings-aside > section,
@@ -115,10 +150,10 @@
   .club-settings .club-members .club-leadership-select { width: 100%; }
 }
 
-.club-members .club-leadership-details > summary { cursor: pointer; font-size: var(--ft-subtitle-size); font-weight: var(--ft-subtitle-weight); }
 .club-members .club-leadership-details > div > .flex > label { min-width: 0; max-width: 100%; }
 @media (max-width: 36rem) {
-  .club-members .club-leadership-details > div > .flex > label { flex-basis: 100%; }
+  .club-members .club-leadership-details > div > .flex > label,
+  .club-leadership-leave { flex-basis: 100%; }
   .club-members .club-leadership-select { width: 100%; }
 }
 
@@ -138,7 +173,7 @@
   box-sizing: border-box;
   height: auto;
   min-height: calc(var(--dim-button-height) * 2);
-  padding: var(--space-2) var(--space-3) !important;
+  padding: var(--space-2) var(--space-3);
   font-size: var(--ft-body-size);
   line-height: var(--ft-body-line-height);
 }
@@ -171,7 +206,7 @@
 /* 휴대폰 클럽 목록(모임 먼저) — 회색 묶음 카드 안의 행 목록. 데스크톱은 이 클래스를 쓰지 않는다. */
 .club-list-compact { display: flex; flex-direction: column; gap: var(--space-4); }
 .club-list-compact > .club-page-header { margin-bottom: 0; }
-.club-page-actions--compact { width: auto !important; flex-wrap: nowrap; }
+.club-page-actions--compact { width: auto; flex-wrap: nowrap; }
 .club-m-section,
 .club-list-compact .club-my-section {
   display: flex; flex-direction: column; margin: 0;
@@ -197,19 +232,19 @@
 .club-m-row__title,
 .club-m-row__name { font-weight: 600; color: var(--ink-0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .club-m-row__title { font-size: var(--ft-body-medium-size, var(--ft-body-size)); }
-.club-m-row__meta { font-size: var(--fs-sm); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.club-m-row__meta { font-size: var(--ft-body-small-size); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .club-m-row__chevron,
 .club-m-row__count { color: var(--ink-2); font-variant-numeric: tabular-nums; flex-shrink: 0; }
 .club-m-row__action { flex-shrink: 0; }
 .club-m-badge {
   width: 36px; height: 36px; flex-shrink: 0; border-radius: var(--r-md); background: var(--bg-2);
-  display: grid; place-items: center; font-size: var(--fs-sm); font-weight: 800; color: var(--ink-1); overflow: hidden; white-space: nowrap;
+  display: grid; place-items: center; font-size: var(--ft-body-small-size); font-weight: 800; color: var(--ink-1); overflow: hidden; white-space: nowrap;
 }
 .club-m-panel { display: grid; gap: var(--space-2); padding-bottom: var(--space-3); }
 .club-m-find { display: flex; flex-direction: column; }
 
 /* 휴대폰 클럽 상세 머리글 ⋯ 메뉴 */
-.club-subnav-header > .club-subnav-menu { position: relative; flex: 0 0 auto; min-width: 0; }
+.club-subnav-title > .club-subnav-menu { position: relative; flex: 0 0 auto; min-width: 0; }
 .club-subnav-menu__panel {
   position: absolute; inset-inline-end: 0; top: calc(100% + var(--space-1)); z-index: 20; min-width: 10rem;
   display: flex; flex-direction: column; padding: var(--space-1);
@@ -224,10 +259,8 @@
 .club-subnav-menu__item:focus-visible { background: var(--bg-2); }
 .club-meetings-create { width: 100%; min-height: 48px; justify-content: center; }
 /* 휴대폰 활동 탭 이번 주 요약 세 칸 — 값이 한 줄에 들어가게 */
-.club-week-tiles p { font-size: var(--fs-sm); color: var(--ink-2); }
+.club-week-tiles p { font-size: var(--ft-body-small-size); color: var(--ink-2); }
 .club-week-tiles strong { font-size: var(--ft-title-size); white-space: nowrap; }
 /* 휴대폰 「가입 신청」 행 — 펼침 제목을 다른 행과 같은 모양으로 */
-.club-m-section > .club-m-row + .club-m-details,
-.club-m-section > .club-m-panel + .club-m-details { border-top: 1px solid var(--line-soft); }
-.club-m-details > summary { list-style: none; }
-.club-m-details > summary::-webkit-details-marker { display: none; }
+.club-m-request-title { display: inline-flex; align-items: baseline; gap: var(--space-2); }
+.club-m-request-title > :first-child { font-size: var(--ft-body-medium-size); font-weight: var(--ft-body-medium-weight); color: var(--ink-0); }

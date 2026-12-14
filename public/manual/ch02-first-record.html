@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261213" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>2. 첫 기록 남기기 - 오라이더 앱 사용 설명서</title>
 <meta name="description" content="오라이더 앱 사용 설명서 (Android·iOS) — 라이딩·러닝 시작, 일시정지, 랩, 종료와 저장">
@@ -22,78 +22,101 @@
   <div class="can-do">
     <strong>이 장에서 할 수 있는 것</strong>
     <ul>
-      <li>준비 화면에서 GPS·센서·경로 상태를 확인하고 기록을 시작합니다.</li>
-      <li>기록 중 일시정지·재개·랩을 쓰고, 끝나면 종료해 저장합니다.</li>
+      <li>준비 화면에서 GPS·센서·모임·경로 상태를 확인하고 기록을 시작합니다.</li>
+      <li>기록 중 페이지를 넘겨 데이터·지도·경로·모임·코칭을 봅니다.</li>
+      <li>일시정지·재개·랩을 쓰고, 끝나면 종료 확인 카드로 종료해 저장합니다.</li>
       <li>자동 일시정지와 자동 시작이 언제 동작하는지 압니다.</li>
     </ul>
   </div>
 
   <h3 id="ready">따라 하기: 기록 시작</h3>
   <ol>
-    <li>홈 오른쪽 위 종목 토글에서 <strong>자전거</strong> 또는 <strong>러닝</strong>을 고릅니다.</li>
+    <li>홈 상단바의 종목 토글에서 <strong>자전거</strong> 또는 <strong>러닝</strong>을 고릅니다.</li>
     <li>하단 가운데 <strong>라이딩</strong>(러닝이면 <strong>러닝</strong>) 탭을 누릅니다. <strong>라이딩 준비 / 러닝 준비</strong> 화면이 열립니다.</li>
-    <li>준비 화면에서 GPS, 센서, 경로 줄을 확인합니다(아래 표). 러닝 준비 화면도 배치는 같고 센서 줄이 “심박 센서 (선택)”입니다.</li>
-    <li>맨 아래 <strong>라이딩 시작</strong> 또는 <strong>러닝 시작</strong>을 누르면 기록이 시작됩니다.</li>
+    <li>준비 화면에서 GPS, 센서, 경로 줄을 확인합니다(아래 표). 맨 위 종목 카드(예: “사이클링 · 오프 라이드 · 기본 자전거”)가 이번 기록의 종목과 자전거 프로필입니다.</li>
+    <li>맨 아래 <strong>라이딩 시작</strong> 또는 <strong>러닝 시작</strong>을 누르면 기록이 시작됩니다. 시작 버튼 위에는 “개인 기록을 시작합니다” 같은 지금 시작 방식이 적힙니다.</li>
   </ol>
   <div class="shots">
     <figure class="shot">
-      <img src="screenshots/app-ride-ready-bike.jpg" alt="라이딩 준비 화면" loading="lazy" width="682" height="1321">
-      <figcaption><strong>라이딩 준비</strong> — 맨 위 “자전거 기록” 카드가 이번 기록의 종목입니다. GPS는 “기록을 시작하면 확인됩니다”로 표시되고 시작 후 정확도를 잡습니다.</figcaption>
+      <img src="screenshots/05-ride-ready-bike.png" alt="라이딩 준비 화면" loading="lazy" width="332" height="720">
+      <figcaption><strong>라이딩 준비</strong> — 맨 위 종목 카드, 모임 카드(“참가 신청한 모임이 없어요”), GPS·센서·센서 관리·경로 줄이 차례로 있습니다. 우상단 톱니바퀴로 주행 설정을 엽니다.</figcaption>
+    </figure>
+    <figure class="shot">
+      <img src="screenshots/38-run-ready.png" alt="러닝 준비 화면" loading="lazy" width="332" height="720">
+      <figcaption><strong>러닝 준비</strong> — 센서 줄이 “심박 센서 (선택)”이고 “선택 안 함” 상태에서도 시작할 수 있습니다. 자전거 준비와 달리 센서 관리 줄은 없습니다.</figcaption>
     </figure>
   </div>
   <table>
     <tr><th>준비 화면 줄</th><th>표시 예</th><th>뜻과 할 일</th></tr>
-    <tr><td>GPS</td><td>대기 / 준비됨 / 정확도 낮음 / 권한 없음</td><td>“권한 없음”이면 위치 권한을 허용하세요. “정확도 낮음”이면 하늘이 트인 곳에서 잠시 기다립니다.</td></tr>
-    <tr><td>센서</td><td>자전거: 속도 센서, 파워 · 심박 · 케이던스 / 러닝: 심박 센서 (선택)</td><td>“연결된 기기 없음”이어도 기록은 됩니다. 연결은 <a href="ch03-sensors.html">3장</a>.</td></tr>
-    <tr><td>경로</td><td>선택하지 않음 / 경로 이름</td><td>코스를 따라가려면 먼저 경로를 불러옵니다(<a href="ch06-courses.html">6장</a>). 줄이 가려 있으면 화면을 아래로 내리세요.</td></tr>
+    <tr><td>GPS</td><td>기록을 시작하면 확인됩니다 (대기) / 이전 위치 정확도 5 m</td><td>“권한 없음”이면 위치 권한을 허용하세요. “정확도 낮음”이면 하늘이 트인 곳에서 잠시 기다립니다.</td></tr>
+    <tr><td>센서</td><td>자전거: 연결된 기기 없음 + 연결하기 / 러닝: 심박 센서 (선택) · 선택 안 함</td><td>“연결된 기기 없음”이어도 기록은 됩니다. 연결은 <a href="ch03-sensors.html">3장</a>. 블루투스가 꺼져 있으면 켜라는 안내가 함께 나옵니다.</td></tr>
+    <tr><td>센서 관리</td><td>이 자전거의 센서를 확인하고 연결하세요</td><td>자전거 준비 화면에만 있습니다. 등록한 센서 상태와 배터리 잔량을 확인합니다(<a href="ch03-sensors.html#pair">3장</a>).</td></tr>
+    <tr><td>모임</td><td>참가 신청한 모임이 없어요 + 클럽에서 모임 찾기 &rsaquo;</td><td>참가한 클럽 모임이 있으면 모임 카드로 신청 목록이 나옵니다. 모임을 고르지 않으면(“선택 안 함”) 개인 라이딩으로 기록됩니다(<a href="ch07-together.html#meetings">7장</a>).</td></tr>
+    <tr><td>경로</td><td>선택하지 않음</td><td>코스를 따라가려면 먼저 경로를 불러옵니다(<a href="ch06-courses.html">6장</a>).</td></tr>
+    <tr><td>가상 경로 · 워크아웃 (실내)</td><td>고른 가상 경로 또는 워크아웃 이름</td><td>스마트 트레이너로 탈 때 고릅니다. 고른 이름만 표시되고, 실내 워크아웃 설명은 <a href="ch12-indoor.html#workouts">12장</a>.</td></tr>
   </table>
   <div class="warn">로그인하지 않았으면 “로그인 안 됨 — 이 라이드는 클라우드에 백업되지 않습니다”, 등록한 센서가 아직 안 붙었으면 “등록 센서 N개가 아직 연결되지 않았습니다” 경고가 나옵니다. 경고가 있어도 시작은 할 수 있지만, 이유를 확인한 뒤 시작하세요.</div>
+  <div class="info">음성팩을 아직 받지 않았으면 준비 화면에 음성팩 안내가 표시됩니다. 받기·음색 고르기는 <a href="ch04-screen.html#sound">4장</a>.</div>
+  <div class="warn">스마트 트레이너로 <strong>실내</strong> 주행은 트레이너·파워·속도 기기 중 하나가 연결되어야 시작할 수 있습니다. 연결 방법과 실내 화면은 <a href="ch12-indoor.html">12장</a>.</div>
 
   <h3 id="pages">화면 읽는 법: 기록 중 화면</h3>
-  <p>기록이 시작되면 위쪽 탭 <strong>데이터 · 지도 · 경로</strong>로 페이지를 바꿉니다. 맨 아래에는 늘 <strong>종료</strong>와 <strong>일시정지</strong> 버튼이 있습니다.</p>
+  <p>기록이 시작되면 위쪽 세그먼트 탭과 좌우 스와이프로 페이지를 바꿉니다. 맨 아래에는 늘 <strong>종료</strong>와 <strong>일시정지</strong> 버튼이 있습니다. 자전거는 <strong>데이터 · 지도</strong> 탭이 기본이고, 러닝은 <strong>데이터 · 코칭 · 지도</strong> 탭이 보입니다.</p>
   <div class="shots">
     <figure class="shot">
-      <img src="screenshots/01_ride_data.png" alt="기록 중 데이터 페이지" loading="lazy" width="682" height="1336">
-      <figcaption><strong>데이터 페이지</strong> (예시 화면 — 시뮬레이션이라 숫자는 의미 없음) — 가장 큰 숫자가 현재 속도입니다. 아래 칸은 데이터 필드 배치(<a href="ch04-screen.html#fields">4장</a>)대로 나오고, 오른쪽 위 자전거 이름(예: 루베)이 지금 쓰는 자전거 프로필입니다.</figcaption>
+      <img src="screenshots/06-ride-data.png" alt="기록 중 데이터 페이지" loading="lazy" width="332" height="720">
+      <figcaption><strong>데이터 페이지</strong> (시뮬레이션 화면 — 숫자는 예시) — 가장 큰 숫자가 현재 속도입니다. 아래 칸은 데이터 필드 배치(<a href="ch04-screen.html#fields">4장</a>)대로 나오고, <strong>주행 시간</strong>은 실제로 움직인 시간, <strong>시계</strong>는 전체 경과 시간입니다. 점 세 개는 데이터 페이지가 여러 장이라는 표시입니다.</figcaption>
+    </figure>
+    <figure class="shot">
+      <img src="screenshots/07-ride-map.png" alt="기록 중 지도 페이지" loading="lazy" width="332" height="720">
+      <figcaption><strong>지도 페이지</strong> (시뮬레이션 화면 — 지도 타일이 로드되지 않은 상태) — 아래쪽 지표 카드(현재 속도 · 케이던스 · 최근 실측 고도), 왼쪽 기온·바람 카드, 오른쪽 방향 버튼과 현재 위치 버튼이 있습니다. 경로를 로드하면 턴 안내 카드가 위에 추가됩니다.</figcaption>
     </figure>
   </div>
   <table>
     <tr><th>페이지</th><th>보이는 것</th><th>나타나는 조건</th></tr>
-    <tr><td><strong>데이터</strong></td><td>속도·페이스, 거리, 시간, 심박 등 내가 배치한 데이터 필드. 숫자 아래 점은 데이터 페이지가 여러 장이라는 표시입니다.</td><td>항상</td></tr>
-    <tr><td><strong>지도</strong></td><td>현재 위치, 지나온 길, 불러온 경로, 턴 안내 카드, 기온·바람</td><td>항상 (<a href="ch06-courses.html#nav">6장</a>)</td></tr>
-    <tr><td><strong>경로</strong></td><td>경로 이름, 턴 안내 상태, 경로 진행률(지나온·남은·전체 거리), 획고 진행률, 전체 고도 그래프와 현재 위치</td><td>경로를 불러왔을 때</td></tr>
-    <tr><td><strong>오르막</strong></td><td>남은 거리·남은 고도·경사도 (ClimbPro)</td><td>오르막 정보가 있을 때 (<a href="ch06-courses.html#climbpro">6장</a>)</td></tr>
-    <tr><td><strong>코칭</strong></td><td>러닝 코칭 안내</td><td>러닝 기록 중 (<a href="ch08-training.html#running-coach">8장</a>)</td></tr>
+    <tr><td><strong>0 데이터</strong></td><td>속도·페이스, 거리, 시간, 심박 등 내가 배치한 데이터 필드. 파워는 기본 W/kg, 시간 필드는 경과/이동 구분. 필드를 <strong>길게 누르면</strong> 빠른 설정이 열립니다.</td><td>항상</td></tr>
+    <tr><td><strong>1 지도</strong></td><td>현재 위치, 지나온 길, 불러온 경로, 턴 안내 카드·클라임 칩·귀환 버튼, 기온·바람, 아래 지표 카드</td><td>항상 (<a href="ch06-courses.html#nav">6장</a>). 실내 주행이면 자리에 <strong>라이드 뷰</strong>(<a href="ch12-indoor.html#rideview">12장</a>)</td></tr>
+    <tr><td><strong>2 경로</strong></td><td>경로 이름, 경로 진행률(지나온·남은·전체 거리), 전체 고도 그래프와 현재 위치. 오르막이 있으면 클라임 프로로 대체됩니다.</td><td>경로나 오르막이 있을 때</td></tr>
+    <tr><td><strong>3 클라임 프로</strong></td><td>오르막 등급·번호, 경사 막대, 남은 거리·남은 고도·경사도 (ClimbPro)</td><td>경로와 오르막 정보가 모두 있을 때 (<a href="ch06-courses.html#climbpro">6장</a>)</td></tr>
+    <tr><td><strong>4 모임</strong></td><td>LIVE 배지, 참가자 목록 시트, 리더 대시보드, 지도 위 참가자 마커</td><td>모임으로 주행 중일 때 (<a href="ch07-together.html#meetings">7장</a>)</td></tr>
+    <tr><td><strong>5 러닝 코칭</strong></td><td>페이스·심박 목표 실행, 다음 구간 안내</td><td>러닝 기록 중 (<a href="ch08-training.html#running-coach">8장</a>)</td></tr>
   </table>
-  <p>오르막 페이지에서는 위쪽에 오르막 등급(예: “중상급”)과 오르막 번호, 가운데에 경사 막대그래프, 그 아래에 <strong>남은 거리 · 남은 고도 · 경사도</strong>가 나옵니다.</p>
+  <p>기록 중에도 위쪽 <strong>모임 LIVE</strong> 배지가 보이면 모임 주행 중이라는 뜻입니다. 데이터 페이지의 필드 숫자를 <strong>길게 누르면</strong> 그 필드만 빠르게 고치는 빠른 설정이 열립니다.</p>
+  <div class="shots">
+    <figure class="shot">
+      <img src="screenshots/38b-run-data.png" alt="러닝 데이터 페이지" loading="lazy" width="332" height="720">
+      <figcaption><strong>러닝 데이터 페이지</strong> (시뮬레이션 화면 — 숫자는 예시) — 가장 큰 숫자가 페이스입니다. 맨 위 “개인 기록 · 모임 연결 안 됨” 칩은 개인 기록으로 시작했고 모임에 붙지 않았다는 뜻입니다.</figcaption>
+    </figure>
+  </div>
+  <div class="info">태블릿·폴드처럼 <strong>넓은 화면</strong>에서는 데이터와 지도를 나란히 보는 대시보드 배치를 지원합니다.</div>
 
   <h3 id="controls">따라 하기: 일시정지 · 재개 · 종료</h3>
   <ol>
-    <li>잠시 멈추려면 아래 <strong>일시정지</strong>를 누릅니다. 버튼이 <strong>종료 · 재개</strong>로 바뀝니다.</li>
+    <li>잠시 멈추려면 아래 <strong>일시정지</strong>를 누릅니다. 버튼이 <strong>종료 · 재개</strong>(수동 일시정지)로 바뀝니다.</li>
     <li>다시 출발하려면 <strong>재개</strong>를 누릅니다. 수동 일시정지 중에 움직이면 “이동 중입니다 · 계속하기를 눌러 주세요” 안내와 함께 <strong>계속하기</strong> 버튼이 나옵니다.</li>
-    <li>끝내려면 <strong>종료</strong>를 누르고, “주행 종료 — 주행을 종료하시겠습니까?”에서 <strong>종료</strong>를 누릅니다. 계속 타려면 <strong>취소</strong>.</li>
+    <li>끝내려면 <strong>종료</strong>를 누르면 화면 위에서 <strong>종료 확인 카드</strong>가 뜹니다(시스템 알림창이 아님). “기록을 종료할까요?” 카드에서 <strong>종료</strong>를 누릅니다. 계속 타려면 <strong>취소</strong>.</li>
+    <li>목적지 근처에 도착하면 <strong>도착 안내</strong> 창이 뜨고, 여기서 종료를 골라 도착 기록으로 저장할 수 있습니다.</li>
     <li>Strava가 연결되어 있고 자동 업로드가 꺼져 있으면 “이 라이드를 Strava에 업로드하시겠습니까?”가 나옵니다. <strong>업로드</strong> / <strong>건너뛰기</strong> 중에서 고르고, 다음부터 자동으로 올리려면 <strong>설정</strong>을 누릅니다(<a href="ch09-connect.html#strava">9장</a>).</li>
-    <li>“라이딩 완료 — 요약을 확인하시겠습니까?”에서 <strong>확인</strong>을 누르면 방금 기록의 활동 상세가 열립니다. <strong>닫기</strong>를 눌러도 기록은 저장되어 있습니다.</li>
+    <li>요약 확인을 고르면 방금 기록의 <strong>활동 상세</strong>가 열립니다. 로그인 상태면 완료 화면에서 <strong>이 기록으로 만들기</strong>로 AI 일기·리포트·포스터 스튜디오로 갈 수 있습니다(<a href="ch05-records.html">5장</a>). <strong>닫기</strong>를 눌러도 기록은 저장되어 있습니다.</li>
   </ol>
   <div class="shots">
     <figure class="shot">
-      <img src="screenshots/app-ride-paused.jpg" alt="일시정지 상태의 경로 페이지" loading="lazy" width="682" height="1336">
-      <figcaption><strong>일시정지 상태 (경로 페이지)</strong> (시뮬레이션 화면) — 아래 버튼이 <strong>종료 · 재개</strong>로 바뀝니다. 위쪽 “턴 안내 사용 중”은 네비 시작으로 턴 안내를 켠 상태라는 뜻입니다.</figcaption>
+      <img src="screenshots/08-ride-paused.png" alt="일시정지 상태의 지도 페이지" loading="lazy" width="332" height="720">
+      <figcaption><strong>일시정지 상태 (지도 페이지)</strong> (시뮬레이션 화면) — 아래 버튼이 <strong>종료 · 재개(수동 일시정지)</strong>로 바뀝니다.</figcaption>
     </figure>
     <figure class="shot">
-      <img src="screenshots/app-ride-end-dialogs.jpg" alt="종료 확인, Strava 업로드 질문, 라이딩 완료 창" loading="lazy" width="682" height="1137">
-      <figcaption><strong>종료 뒤 차례로 뜨는 창</strong> — 주행 종료 확인 → Strava 업로드 질문(자동 업로드가 꺼져 있을 때) → 요약 보기.</figcaption>
+      <img src="screenshots/09-ride-stop-card.png" alt="주행 종료 확인 카드" loading="lazy" width="332" height="720">
+      <figcaption><strong>종료 확인 카드</strong> — 종료 버튼 뒤 시스템 창이 아니라 화면 위 카드가 뜹니다. “기록을 종료할까요? 이동 경로와 센서 기록이 모두 없는 활동은 저장되지 않을 수 있습니다.”에서 <strong>종료</strong> / <strong>취소</strong>를 고릅니다.</figcaption>
     </figure>
     <figure class="shot">
-      <img src="screenshots/app-ride-summary.jpg" alt="방금 끝낸 기록의 활동 상세" loading="lazy" width="682" height="621">
-      <figcaption><strong>요약 = 활동 상세</strong> (예시 화면 — 시뮬레이션이라 숫자는 의미 없음) — 막 끝낸 기록에는 <strong>임시 계산값</strong> 표시가 붙을 수 있습니다. 서버 계산이 아직 끝나지 않아 휴대폰이 계산한 값을 먼저 보여 준다는 뜻이고, 서버 계산이 끝나면 서버 값으로 바뀝니다.</figcaption>
+      <img src="screenshots/10c-ride-end-prompt.png" alt="라이딩 완료 프롬프트" loading="lazy" width="332" height="720">
+      <figcaption><strong>라이딩 완료</strong> (시뮬레이션 화면) — 저장이 끝나면 “요약을 확인하시겠습니까?” 프롬프트가 뜹니다. <strong>확인</strong>을 누르면 활동 상세(요약)로 가고, <strong>이 기록으로 만들기</strong>로 기록 활용 스튜디오(<a href="ch05-records.html#studio">5장</a>)로 갑니다.</figcaption>
     </figure>
   </div>
-  <div class="info">구간을 나누려면 <span class="path">설정 &gt; 주행 설정 &gt; 자동 랩</span>에서 거리·시간·출발선 기준을 고릅니다. 데이터 필드의 <strong>랩 · 랩 거리 · 랩 시간</strong>으로 구간 기록을 봅니다.</div>
+  <div class="info">구간을 나누려면 <span class="path">설정 &gt; 화면·소리 &gt; 주행</span>에서 자동 랩 기준을 고릅니다. 데이터 필드의 <strong>랩 · 랩 거리 · 랩 시간</strong>으로 구간 기록을 봅니다.</div>
   <div class="tip">저장한 기록은 홈의 <strong>최근 활동</strong>과 <span class="path">설정 &gt; 기록/경로/상태 &gt; 주행 기록</span>에서 볼 수 있습니다(<a href="ch05-records.html">5장</a>).</div>
 
   <h3 id="auto">자동 일시정지 · 자동 시작 · 자동 랩</h3>
-  <p>설정 위치: <span class="path">설정 &gt; 주행 설정</span></p>
+  <p>설정 위치: <span class="path">설정 &gt; 화면·소리 &gt; 주행</span> (주행 화면 우상단 톱니바퀴에서도 열립니다)</p>
   <table>
     <tr><th>항목</th><th>하는 일</th></tr>
     <tr><td>자동 일시정지 — 속도 임계값 · 대기 시간</td><td>속도가 임계값 아래로 대기 시간만큼 떨어지면 멈추고, 움직이면 다시 기록합니다. 화면에 “자동 일시정지 · 움직이면 자동으로 재개됩니다”가 나옵니다.</td></tr>
@@ -111,9 +134,15 @@
   </ul>
 
   <h3 id="stuck">자주 막히는 점</h3>
+  <div class="shots">
+    <figure class="shot">
+      <img src="screenshots/10-ride-summary.png" alt="종료 실패 후 복원 안내가 뜬 준비 화면" loading="lazy" width="332" height="720">
+      <figcaption><strong>종료 실패 뒤 준비 화면</strong> — 종료가 저장 직전에 실패하면 준비 화면으로 돌아오면서 “이전에 요청한 종료 기록을 복구 중입니다. 종료를 다시 시도해 주세요.” 안내가 뜹니다. 앱을 끄지 말고 <strong>종료</strong>를 다시 누르세요.</figcaption>
+    </figure>
+  </div>
   <div class="warn">“라이드 저장 실패 — 종료 버튼을 눌러 다시 시도하세요”가 나오면 앱을 끄지 말고 <strong>종료</strong>를 다시 누르세요. 앱을 강제로 닫으면 마지막 구간이 빠질 수 있습니다.</div>
   <div class="info">러닝 페이스가 <strong>--:--</strong>이면 멈춰 있거나 아직 속도를 계산할 수 없는 상태입니다. 출발 직후나 고층 건물 사이에서는 몇 초 기다리면 숫자가 나옵니다.</div>
-  <div class="info">그룹 이벤트 중에는 “그룹 주행은 라이딩 준비 화면에서 시작해 주세요”처럼 준비 화면에서만 시작하도록 안내할 수 있습니다(<a href="ch07-together.html#events">7장</a>).</div>
+  <div class="info">모임·이벤트 주행 중에는 “개인 기록 · 모임 연결 안 됨” 칩이 보일 수 있는데, 모임 연결이 실패해도 개인 기록은 그대로 저장됩니다(<a href="ch07-together.html#meetings">7장</a>).</div>
 </section>
 
 <nav class="bottom-nav" aria-label="장 이동">
@@ -124,7 +153,7 @@
 </div>
 
 <footer>
-  <p>오라이더 앱 사용 설명서 (Android·iOS) · 개정 2026-10-18 · 2026년 10월 출시 버전 기준</p>
+  <p>오라이더 앱 사용 설명서 (Android·iOS) · 개정 2026-12-12 · 2026년 12월 출시 버전(1.6.40) 기준</p>
   <p>&copy; 2026 Miranae · <a href="https://orider.co.kr">O-Rider</a> · <a href="/web-manual/">웹 설명서</a></p>
 </footer>
 

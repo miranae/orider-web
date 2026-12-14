@@ -377,6 +377,12 @@
     }
   },
   "notif": {
+    "inbox": "Bandeja de entrada",
+    "history": "Historial de notificaciones",
+    "noUnread": "No hay notificaciones sin leer",
+    "noHistory": "No hay notificaciones leídas",
+    "markingAll": "Marcando como leídas",
+    "markAllFailed": "No se pudieron marcar todas las notificaciones como leídas. Inténtalo de nuevo.",
     "fromUser": "Notificación de {{fromNickname}}"
   },
   "sportFilter": {

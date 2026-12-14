@@ -1,0 +1,6 @@
+.event-map-nickname {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: max-content;
+  max-width: 10rem;
+}

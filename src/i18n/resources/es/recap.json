@@ -62,10 +62,13 @@
     "myPhoto": "Mi foto",
     "pickPhoto": "Elegir foto",
     "photoPrivacy": "Tu foto solo se dibuja en este dispositivo y nunca se sube.",
+    "photoPrivacyApp": "Al compartir desde la app, solo la imagen final de la tarjeta se sube brevemente a un lugar privado que solo tú puedes leer y luego se borra automáticamente. Tu foto original nunca se sube.",
+    "appUpdateNeeded": "Actualiza la app a la última versión para compartir y guardar tarjetas desde la app.",
     "shareAction": "Compartir",
     "saveAction": "Guardar imagen",
     "longestStreak90d": "Racha más larga (últimos 90 días)",
     "error": {
+      "hostShare": "No se pudo abrir el menú para compartir de la app. Inténtalo de nuevo.",
       "render": "No se pudo crear la tarjeta. Inténtalo de nuevo.",
       "share": "No se pudo compartir. Guarda la imagen y publícala tú.",
       "save": "No se pudo guardar la imagen. Inténtalo de nuevo.",

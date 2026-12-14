@@ -184,18 +184,26 @@ function ZoneStrip({ weights, className, label, labelled = false, items, sheen =
   </div>;
 }
 
-export function ZoneTimeBar({ zone, highPercent, baselineHighPercent, heading, afterStrip, workKj, layout = "compact" }: { afterStrip?: ReactNode; workKj?: readonly (number | undefined)[]; layout?: "compact" | "rows"; zone: Zone; highPercent?: number; baselineHighPercent?: number; heading: ReactNode }) {
+export function ZoneTimeBar({ zone, highPercent, baselineHighPercent, heading, afterStrip, workKj, layout = "compact", foldPowerTail = false }: { afterStrip?: ReactNode; workKj?: readonly (number | undefined)[]; layout?: "compact" | "rows"; zone: Zone; highPercent?: number; baselineHighPercent?: number; heading: ReactNode; foldPowerTail?: boolean }) {
   const { t } = useTranslation(["activity", "fitness"]);
   const labels = zone.kind === "power" ? POWER_ZONE_LABELS : HR_ZONE_LABELS;
-  const pcts = zone.currentPercentages?.length === zone.seconds.length ? zone.currentPercentages : undefined;
-  const weights = pcts ?? zone.seconds;
-  const baseline = zone.baselinePercentages?.length === zone.seconds.length && (zone.priorSampleCount ?? 0) > 0 ? zone.baselinePercentages : undefined;
-  const describe = (values: number[] | undefined) => zone.seconds.map((sec, i) => `Z${i + 1} ${values ? `${one(values[i]!)}%` : clock(sec)}`).join(", ");
-  const name = (i: number) => `Z${i + 1}${labels[i] ? ` ${t(labels[i]!.nameKey)}` : ""}`;
-  const items = zone.seconds.map((sec, i) => ({ label: name(i), detail: [clock(sec), pcts ? `${one(pcts[i]!)}%` : null, zone.kind === "power" && i === 4 ? t("analysisReading.powerVo2Range") : null].filter(Boolean).join(" · ") }));
+  const foldTail = (values: number[]) => foldPowerTail && values.length > 6
+    ? [...values.slice(0, 5), values.slice(5).reduce((total, value) => total + value, 0)]
+    : values;
+  const seconds = foldTail(zone.seconds);
+  const pcts = zone.currentPercentages?.length === zone.seconds.length ? foldTail(zone.currentPercentages) : undefined;
+  const weights = pcts ?? seconds;
+  const weightTotal = pcts ? 100 : Math.max(1, weights.reduce((total, weight) => total + weight, 0));
+  const baseline = !foldPowerTail && zone.baselinePercentages?.length === zone.seconds.length && (zone.priorSampleCount ?? 0) > 0 ? zone.baselinePercentages : undefined;
+  const work = workKj && (foldPowerTail && workKj.length > 6
+    ? [...workKj.slice(0, 5), workKj.slice(5).every(value => value != null) ? foldTail(workKj.map(value => value ?? 0))[5] : undefined]
+    : workKj);
+  const describe = (values: number[] | undefined) => seconds.map((sec, i) => `Z${i + 1}${foldPowerTail && i === 5 ? "+" : ""} ${values ? `${one(values[i]!)}%` : clock(sec)}`).join(", ");
+  const name = (i: number) => foldPowerTail && i === 5 ? `Z6+ ${t(labels[i]!.nameKey)}` : `Z${i + 1}${labels[i] ? ` ${t(labels[i]!.nameKey)}` : ""}`;
+  const items = seconds.map((sec, i) => ({ label: name(i), detail: [clock(sec), pcts ? `${one(pcts[i]!)}%` : null, zone.kind === "power" && i === 4 ? t("analysisReading.powerVo2Range") : null].filter(Boolean).join(" · ") }));
   // 0% 존은 범례 한 줄로 접는다 — 빈 칸이 같은 무게로 자리를 차지하지 않게.
-  const shown = zone.seconds.flatMap((sec, i) => (pcts ? pcts[i]! > 0 : sec > 0) ? [i] : []);
-  const empty = zone.seconds.flatMap((sec, i) => (pcts ? pcts[i]! > 0 : sec > 0) ? [] : [i]);
+  const shown = seconds.flatMap((sec, i) => (pcts ? pcts[i]! > 0 : sec > 0) ? [i] : []);
+  const empty = seconds.flatMap((sec, i) => (pcts ? pcts[i]! > 0 : sec > 0) ? [] : [i]);
   return <div className="activity-overview-zones">
     <div className="activity-overview-zones__head">
       <Text variant="bodySmall" tone="secondary">{heading}</Text>
@@ -211,20 +219,21 @@ export function ZoneTimeBar({ zone, highPercent, baselineHighPercent, heading, a
       <Text variant="caption" tone="tertiary">{t(zone.baselineScope === "discipline" ? "overviewSummary.zoneBaselineDiscipline" : "overviewSummary.zoneBaseline", { count: zone.priorSampleCount })}
         {baselineHighPercent != null && <> · <GlossaryText>{t("overviewSummary.usualHigh", { pct: one(baselineHighPercent) })}</GlossaryText></>}</Text>
     </div>}
-    {layout === "rows" ? <table className={`activity-zone-reading-table ${workKj ? "activity-zone-reading-table--work" : ""}`} aria-label={t("overviewSummary.zoneBarLabel")}>
-      <thead><tr><th scope="col">{t("overviewEvidence.zone")}</th>{pcts && <th scope="col">%</th>}<th scope="col">{t("overviewEvidence.duration")}</th>{workKj && <th scope="col">kJ</th>}</tr></thead>
-      <tbody>{zone.seconds.map((seconds, i) => <tr key={i}>
+    {layout === "rows" ? <table className={`activity-zone-reading-table ${work ? "activity-zone-reading-table--work" : ""}`} aria-label={t("overviewSummary.zoneBarLabel")}>
+      <thead><tr><th scope="col">{t("overviewEvidence.zone")}</th><th scope="col"><span className="sr-only">{t("overviewSummary.zoneBarLabel")}</span></th>{pcts && <th scope="col">%</th>}<th scope="col">{t("overviewEvidence.duration")}</th>{work && <th scope="col">kJ</th>}</tr></thead>
+      <tbody>{seconds.map((seconds, i) => <tr key={i}>
         <th scope="row"><span className="activity-zone-reading-name"><span aria-hidden="true" className={`activity-overview-swatch activity-overview-zone--${i + 1}`} />{name(i)}</span></th>
-        {pcts && <td>{baseline ? <InfoTip tone="inherit" title={name(i)} label={t("analysisReading.zoneComparison", { zone: name(i) })} content={[t("overviewSummary.usualPct", { pct: one(baseline[i]!) }), zone.deltaPercentagePoints?.[i] != null ? `${t("overviewEvidence.change")} ${zone.deltaPercentagePoints[i]! > 0 ? "+" : ""}${one(zone.deltaPercentagePoints[i]!)}%p` : null].filter(Boolean).join(" · ")}>{`${one(pcts[i]!)}%`}</InfoTip> : `${one(pcts[i]!)}%`}</td>}<td>{clock(seconds)}</td>{workKj && <td>{workKj[i] != null && Number.isFinite(workKj[i]) ? one(workKj[i]!) : "—"}</td>}
+        <td className="activity-zone-reading-bar" aria-hidden="true"><span className={`activity-overview-zone--${i + 1}`} style={{ width: `${weights[i]! / weightTotal * 100}%` }} /></td>
+        {pcts && <td>{baseline ? <InfoTip tone="inherit" title={name(i)} label={t("analysisReading.zoneComparison", { zone: name(i) })} content={[t("overviewSummary.usualPct", { pct: one(baseline[i]!) }), zone.deltaPercentagePoints?.[i] != null ? `${t("overviewEvidence.change")} ${zone.deltaPercentagePoints[i]! > 0 ? "+" : ""}${one(zone.deltaPercentagePoints[i]!)}%p` : null].filter(Boolean).join(" · ")}>{`${one(pcts[i]!)}%`}</InfoTip> : `${one(pcts[i]!)}%`}</td>}<td>{clock(seconds)}</td>{work && <td>{work[i] != null && Number.isFinite(work[i]) ? one(work[i]!) : "—"}</td>}
       </tr>)}</tbody>
     </table> : <>
     <ul className="activity-overview-zones__legend" style={cssVar({ "--rows": Math.ceil(shown.length / 2) })}>
       {shown.map((i) => <li key={i}>
         <span aria-hidden="true" className={`activity-overview-swatch activity-overview-zone--${i + 1}`} />
         <span className="activity-overview-zones__name"><b>Z{i + 1}</b><span className="activity-overview-zones__label"> {labels[i] ? t(labels[i]!.nameKey) : ""}</span></span>
-        <span className="activity-overview-zones__value">{pcts ? `${one(pcts[i]!)}%` : clock(zone.seconds[i]!)}</span>
+        <span className="activity-overview-zones__value">{pcts ? `${one(pcts[i]!)}%` : clock(seconds[i]!)}</span>
         {(pcts || baseline) && <span className="activity-overview-zones__time">
-          {pcts && <span className="activity-overview-zones__clock activity-overview-mixed__num">{clock(zone.seconds[i]!)}</span>}
+          {pcts && <span className="activity-overview-zones__clock activity-overview-mixed__num">{clock(seconds[i]!)}</span>}
           {baseline && <span className="activity-overview-zones__usual"><span className="activity-overview-zones__sep" aria-hidden="true">{pcts ? " · " : ""}</span><MixedValue value={t("overviewSummary.usualPct", { pct: one(baseline[i]!) })} /></span>}
         </span>}
       </li>)}
@@ -350,8 +359,6 @@ export function OverviewPowerCurve({ rows, recordsEvaluated, comparableMedian, f
   const peak = points.reduce((max, p) => Math.max(max, p.value), 0);
   const selectedIndex = Math.max(0, points.findIndex(point => point.durationSeconds === selectedDuration));
   const selected = points[selectedIndex];
-  const referenceValue = comparison?.values[selectedIndex];
-  const gap = selected && referenceValue != null ? Math.round(selected.value - referenceValue) : null;
   const ftp = ftpW != null && Number.isFinite(ftpW) && ftpW > 0 ? Math.round(ftpW) : null;
   return <div className="activity-overview-curve">
     {interactiveReading && selected && <PowerReadingControls><label className="activity-benchmark-duration" htmlFor={`${listId}-duration`}><Text variant="bodySmall" tone="secondary">{t("benchmark.duration")}</Text><Select id={`${listId}-duration`} value={selected.durationSeconds} onChange={event => setSelectedDuration(Number(event.target.value))}>{points.map(point => <option key={point.durationSeconds} value={point.durationSeconds}>{duration(point.row.duration)}</option>)}</Select></label></PowerReadingControls>}
@@ -369,7 +376,6 @@ export function OverviewPowerCurve({ rows, recordsEvaluated, comparableMedian, f
     {interactiveReading && selected && <>
 
       <div className="activity-benchmark-values"><Stat compact label={t("overviewSummary.thisActivity")} value={one(selected.value)} unit="W" />{comparison && <Stat compact label={comparison.label} value={comparison.values[selectedIndex] != null ? one(comparison.values[selectedIndex]!) : "—"} unit={comparison.values[selectedIndex] != null ? "W" : undefined} />}</div>
-      {comparison && gap != null && <Text as="p" variant="bodySmall" tone="secondary">{t(`analysisReading.record${gap < 0 ? "Lower" : gap > 0 ? "Higher" : "Equal"}`, { duration: duration(selected.row.duration), reference: comparison.label, gap: Math.abs(gap) })}</Text>}
       {!!facts(selected.row).length && <Text as="p" variant="bodySmall" tone="secondary">{facts(selected.row).join(" · ")}</Text>}
     </>}
     {/* 캔버스를 못 읽는 보조기기용 — 같은 값의 목록. 화면에는 툴팁·라벨이 같은 일을 한다. */}

@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import MeetingSpectatorView from "./MeetingSpectatorView";
@@ -6,27 +6,30 @@ import { spectatorFixture } from "./fixtures";
 const mockServices = vi.hoisted(() => ({auth: {currentUser: {uid: "spectator-viewer"} as {uid: string} | null}}));
 vi.mock("../../contexts/FirebaseServicesContext", () => ({useFirebaseServices: () => mockServices}));
 vi.mock("../../services/errorLogger", () => ({logClientError: vi.fn()}));
-vi.mock("../../components/event/EventMap", () => ({default: ({selectedUid, onSelectParticipant, onLogError}: {selectedUid: string | null; onSelectParticipant: (uid: string | null) => void; onLogError?: (source: string, error: unknown, context?: Record<string, unknown>) => void}) => <><button onClick={() => onSelectParticipant("rider-two")}>지도 선택 {selectedUid}</button><button onClick={() => onSelectParticipant(null)}>지도 팝업 닫기</button>{onLogError && <button onClick={() => onLogError("EventMap.render", new Error("tile error"), {sourceId: "mapbox://test"})}>지도 오류 로그</button>}</>}));
+vi.mock("../../components/event/EventMap", () => ({default: ({selectedUid, onSelectParticipant, onLogError}: {selectedUid: string | null; onSelectParticipant: (uid: string | null) => void; onLogError?: (source: string, error: unknown, context?: Record<string, unknown>) => void}) => <><button onClick={() => onSelectParticipant("rider-two")}>지도 선택 {selectedUid}</button>{onLogError && <button onClick={() => onLogError("EventMap.render", new Error("tile error"), {sourceId: "mapbox://test"})}>지도 오류 로그</button>}</>}));
 describe("클럽 가상 관전", () => {
   it("배번 없이 검색·선택·팔로우하고 코스 전체 보기에서도 친구 선택을 유지한다", () => {
     renderWithProviders(<MeetingSpectatorView snapshot={spectatorFixture(100000)} now={100000} receivedAt={100000} en={false} />);
-    expect(screen.getAllByText("0 W")[0]).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", {name: "지도 선택"}));
-    expect(screen.getByRole("button", {name: "나래", exact: true})).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(screen.getByRole("button", {name: "나래 팔로우"}));
+    const table = within(screen.getByRole("table"));
+    const [header, leader, second] = table.getAllByRole("row");
+    expect(within(leader).getByRole("rowheader")).toHaveTextContent("솔바람");
+    expect(within(second).getByRole("rowheader")).toHaveTextContent("나래");
+    expect(within(header).getByRole("columnheader", {name: "코스 위치"})).toHaveAttribute("aria-sort", "descending");
+    expect(within(header).getByRole("columnheader", {name: "선두 격차"})).toBeInTheDocument();
+    expect(within(second).getByText("+120 m")).toBeInTheDocument();
+    expect(within(second).getByText("0 W")).toBeInTheDocument();
+    fireEvent.click(within(leader).getByText("2.40 km"));
+    expect(screen.getByRole("button", {name: "지도 선택 rider-one"})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", {name: "지도 선택 rider-one"}));
+    expect(within(second).getByRole("button", {name: "나래", exact: true})).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(second).getByRole("button", {name: "나래 팔로우"}));
     fireEvent.click(screen.getByRole("button", {name: /팔로우만 보기/}));
-    expect(screen.queryByRole("button", {name: "솔바람", exact: true})).not.toBeInTheDocument();
+    expect(table.queryByRole("button", {name: "솔바람", exact: true})).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole("textbox"), {target: {value: "rider-two"}});
-    expect(screen.getByRole("button", {name: "나래", exact: true})).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", {name: "지도 팝업 닫기"}));
-    expect(screen.getByRole("button", {name: "나래", exact: true})).toHaveAttribute("aria-pressed", "true");
+    expect(table.getByRole("button", {name: "나래", exact: true})).toBeInTheDocument();
     const fitCourse = screen.getByRole("button", {name: "코스 전체 보기"});
-    // 코스 전체 보기는 코스 이름 옆 아이콘 전용 버튼이다.
-    expect(fitCourse.className).toContain("ds-btn--icon-only");
-    expect(fitCourse).toHaveAttribute("title", "코스 전체 보기");
-    expect(fitCourse.closest(".club-live-title-action")?.querySelector("h2")).toBeInTheDocument();
     fireEvent.click(fitCourse);
-    expect(screen.getByRole("button", {name: "나래", exact: true})).toHaveAttribute("aria-pressed", "true");
+    expect(table.getByRole("button", {name: "나래", exact: true})).toHaveAttribute("aria-pressed", "true");
   });
   it("종료 후 실시간 위치 대신 모임 결과와 기록 비교 진입을 제공한다", () => {
     renderWithProviders(<MeetingSpectatorView snapshot={{...spectatorFixture(100000), status: "FINISHED", course: null, locations: []}} now={100000} receivedAt={100000} en={false} />);
@@ -81,14 +84,30 @@ it("지도 오류를 주입된 서비스 객체와 함께 logClientError로 기�
   expect(logClientError).toHaveBeenCalledWith("EventMap.render", expect.any(Error), {sourceId: "mapbox://test"}, mockServices, mockServices.auth.currentUser);
 });
 
-it("코스 없는 야외 모임도 위치가 오면 지도를 보여 주고 코스 준비 안내를 띄우지 않는다 (#4215)", () => {
+it("야외 관람에서는 지도와 이름순 위치 정보를 표시하고 코스 비교는 숨긴다", () => {
   const fixture = spectatorFixture(100000);
   const free = {...fixture, course: null, locations: fixture.locations.map(r => ({...r, courseId: null, progressM: null, gapToLeaderM: null}))};
-  renderWithProviders(<MeetingSpectatorView snapshot={free} now={100000} receivedAt={100000} en={false} />);
+  const view = renderWithProviders(<MeetingSpectatorView snapshot={free} now={100000} receivedAt={100000} en={false} />);
   expect(screen.getByRole("heading", {name: "함께 달리는 위치"})).toBeInTheDocument();
   expect(screen.getByRole("button", {name: /지도 선택/})).toBeInTheDocument();
   expect(screen.queryByRole("button", {name: "코스 전체 보기"})).not.toBeInTheDocument();
   expect(screen.queryByText(/모임 코스를 준비하고 있어요/)).not.toBeInTheDocument();
+  const table = screen.getByRole("table");
+  expect(within(table).getAllByRole("columnheader").map(header => header.textContent))
+    .toEqual(["닉네임", "참가 상태", "속도", "위치 수신", "팔로우"]);
+  expect(within(table).getByRole("columnheader", {name: "닉네임"})).toHaveAttribute("aria-sort", "ascending");
+  expect(within(table).getAllByRole("rowheader").map(row => row.textContent)).toEqual(["나래", "새벽", "솔바람", "여울"]);
+  expect(screen.queryByText(/같은 코스에서의 앞뒤 간격/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", {name: /지도 선택/}));
+  expect(within(table).getByRole("button", {name: "나래", exact: true})).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(within(table).getByText("28.8 km/h"));
+  expect(screen.getByRole("button", {name: "지도 선택 rider-one"})).toBeInTheDocument();
+
+  view.rerender(<MeetingSpectatorView snapshot={{...fixture, venue: "outdoor"}} now={100000} receivedAt={100000} en={false} />);
+  expect(screen.getByRole("button", {name: "코스 전체 보기"})).toBeInTheDocument();
+  expect(screen.queryByRole("columnheader", {name: /순위|코스 위치|선두 격차/})).not.toBeInTheDocument();
+  expect(screen.queryByText(/같은 코스에서의 앞뒤 간격/)).not.toBeInTheDocument();
+  expect(within(table).getAllByRole("rowheader").map(row => row.textContent)).toEqual(["나래", "새벽", "솔바람", "여울"]);
 });
 
 it("위치 출처가 정상이 아니면 배너를 한 줄로 보이고 정상이면 숨긴다 (#1952)", () => {

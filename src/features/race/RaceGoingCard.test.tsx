@@ -1,7 +1,7 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import * as errorLogger from "../../services/errorLogger";
-import { mockCallableInvocations, setCallableImplementation } from "../../__tests__/mocks/firebase";
+import { getCurrentUser, mockCallableInvocations, setCallableImplementation, simulateLogout } from "../../__tests__/mocks/firebase";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import strings from "../../i18n/resources/ko/event.json";
 import { RaceGoingCard } from "./RaceGoingCard";
@@ -84,6 +84,34 @@ describe("RaceGoingCard", () => {
     renderWithProviders(<RaceGoingCard race={HALF_RACE} />);
 
     expect(await screen.findByRole("button", { name: strings["race.going.signIn"] })).toBeInTheDocument();
+  });
+
+  it("로그아웃 즉시 이전 계정의 이름과 내 참가 표시를 지우고 늦은 저장 응답도 버린다", async () => {
+    const memberSummary = { ...SUMMARY, mine: { distanceLabel: "하프" } };
+    const publicSummary = { ...SUMMARY, total: 7, people: [], hiddenCount: 7 };
+    let finishPublic!: (response: { data: typeof publicSummary }) => void;
+    let finishSave!: (response: { data: typeof memberSummary }) => void;
+    const publicResponse = new Promise<{ data: typeof publicSummary }>((resolve) => { finishPublic = resolve; });
+    const saveResponse = new Promise<{ data: typeof memberSummary }>((resolve) => { finishSave = resolve; });
+    setCallableImplementation("getRaceGoing", () => getCurrentUser() ? { data: memberSummary } : publicResponse);
+    setCallableImplementation("setRaceGoing", () => saveResponse);
+    renderWithProviders(<RaceGoingCard race={HALF_RACE} />, { authenticated: true });
+
+    const undo = await screen.findByRole("button", { name: strings["race.going.undo"] });
+    expect(screen.getByText("김민준")).toBeInTheDocument();
+    fireEvent.click(undo);
+    expect(mockCallableInvocations.at(-1)?.name).toBe("setRaceGoing");
+
+    act(() => simulateLogout());
+    expect(screen.queryByText("김민준")).not.toBeInTheDocument();
+    expect(screen.queryByText(t("race.going.mineWith", { distance: "하프" }))).not.toBeInTheDocument();
+    await act(async () => { finishPublic({ data: publicSummary }); });
+    expect(await screen.findByRole("button", { name: strings["race.going.signIn"] })).toBeInTheDocument();
+
+    await act(async () => { finishSave({ data: memberSummary }); });
+    expect(screen.getByText(t("race.going.count", { count: 7 }))).toBeInTheDocument();
+    expect(screen.queryByText("김민준")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: strings["race.going.undo"] })).not.toBeInTheDocument();
   });
 
   it("저장에 실패하면 기록하고 알린다", async () => {

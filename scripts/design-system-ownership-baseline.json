@@ -120,46 +120,6 @@
     "fingerprint": "fff3fa19acdf5fdb21ac8f0b1009fff7b533ee6ea22f135ea51dc1df42a93203"
   },
   {
-    "path": "src/features/club-preparation/clubPreparation.css",
-    "selector": "@media(max-width:36rem) > .cp-page-heading>.cp-actions>.ds-btn",
-    "fingerprint": "af185eb15362577708be1737b1ab59ff147d93c4ad1cc2a9735c5bb400152e2b"
-  },
-  {
-    "path": "src/features/club-preparation/clubPreparation.css",
-    "selector": "@media(max-width:36rem) > .cp-form-actions .ds-btn",
-    "fingerprint": "908de5f85dc1a837422cfc199cae4ee5b5ffd558675fd4ee1dadcb475f7e3df4"
-  },
-  {
-    "path": "src/features/club-preparation/clubPreparation.css",
-    "selector": ".cp-attendance-panel>.cp-actions .ds-btn--primary",
-    "fingerprint": "3bce05d70426b8dc643d116de487526ed3924a20753c4e0e4f8f41223a6c266e"
-  },
-  {
-    "path": "src/features/club-preparation/coursePreparation.css",
-    "selector": ".cp-saved-courses li>.ds-btn",
-    "fingerprint": "229c009b089f73213c714c3b313f63c9dec8369f91b9310af2e365dd97cdccf4"
-  },
-  {
-    "path": "src/features/club-preparation/meetingSegments.css",
-    "selector": ".cp-segment-results li>.ds-btn",
-    "fingerprint": "5ed39648aa88022eb982e62cd31d263c2311bce8804eb051b53a322e50a0033f"
-  },
-  {
-    "path": "src/features/club-preparation/meetingTeams.css",
-    "selector": "@media (max-width: 36rem) > .cp-team-save > .ds-btn",
-    "fingerprint": "0556f5ddbbe4fcb66dc1deb65a1972fbe12c37d2137b9456026b4568b2af3dd1"
-  },
-  {
-    "path": "src/features/club-preparation/meetingTeams.css",
-    "selector": ".cp-team-person > .ds-btn",
-    "fingerprint": "fa14ef2232bbd4b42d77377d2426ae4ceb473bf07e27718e42571f51ff25af8e"
-  },
-  {
-    "path": "src/features/club-preparation/meetingTeams.css",
-    "selector": "@media (max-width: 36rem) > .cp-team-targets > .ds-btn",
-    "fingerprint": "b787efac2c5e1d590a06a58b2a3692c223b8704202ffcf74961d1611f40a77d5"
-  },
-  {
     "path": "src/features/coach/coach-consent.css",
     "selector": "@media (max-width: 47.999rem) > .coach-consent-sheet__actions .ds-btn",
     "fingerprint": "ebb5334cb0f514f084418db45575ed79557bf0831ef3478823c33a4e7378ff79"
@@ -533,11 +493,6 @@
     "path": "src/pages/group/ClubSurface.css",
     "selector": ".club-surface .ds-btn--primary, .club-surface .ds-btn--primary:hover:not(:disabled)",
     "fingerprint": "1e7bfa0fb9de684a1c9eb069142a1fc3127872225500d6a867764f12e21a47a8"
-  },
-  {
-    "path": "src/pages/group/ClubSurface.css",
-    "selector": "@media (max-width: 36rem) > .club-settings-save-bar > .ds-btn",
-    "fingerprint": "f0c77f8430dce1d65bf3656cbf932129db5586d15cc9ad4ce746b51a3f7d474e"
   },
   {
     "path": "src/pages/group/ClubSurface.css",

@@ -32,6 +32,14 @@ describe("GroupSubNav phone tabs", () => {
     expect(screen.getByRole("button", { name: "공유" })).toBeInTheDocument();
   });
 
+  it.each(["", "아주 긴 소개 ".repeat(30)])("keeps the menu on the name row and the intro below it (%#)", (description) => {
+    renderWithProviders(<Routes><Route path="/:lang/club/:groupId" element={<GroupSubNav group={{ ...bikeClub, description }} isCreator={false} />} /></Routes>, { route: "/ko/club/group-1" });
+    const row = screen.getByTestId("C1-0-1").parentElement!;
+    expect(row).toContainElement(screen.getByRole("button", { name: "클럽 메뉴" }));
+    expect(row).not.toContainElement(screen.getByText("멤버 42명"));
+    if (description) expect(row).not.toContainElement(screen.getByText(description.trim()));
+  });
+
   it("gives running clubs the activity tab on the week address", () => {
     show(runClub, "/ko/club/group-1");
     expect(screen.getByRole("link", { name: "활동" })).toHaveAttribute("href", "/ko/club/group-1/week");

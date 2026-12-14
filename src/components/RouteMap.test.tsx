@@ -98,6 +98,17 @@ describe("RouteMap", () => {
     mapProps.markers.length = 0;
   });
 
+  it("fits the latest visible route after a retained disclosure is opened", () => {
+    const fitBounds = vi.fn();
+    mapProps.api = { fitBounds, resize: vi.fn(), zoomIn: vi.fn(), zoomOut: vi.fn(), getContainer: () => document.createElement("div") };
+    const route: [number, number][] = [[37, 127], [37.04, 127.02]];
+    const view = renderWithProviders(<RouteMap latlng={route.slice(0, 1)} readOnly visible={false} />);
+    view.rerender(<RouteMap latlng={route} readOnly visible={false} />);
+    expect(fitBounds).not.toHaveBeenCalled();
+    view.rerender(<RouteMap latlng={route} readOnly visible />);
+    expect(fitBounds).toHaveBeenCalledWith([[127, 37], [127.02, 37.04]], expect.anything());
+  });
+
   it("shows a saved preview before mounting the map and keeps it while tiles load", () => {
     const props = { latlng: [[37, 127], [37.01, 127.02]] as [number, number][], fallbackImageUrl: "https://example.test/map.webp", fallbackImageAlt: "Saved route" };
     const fitBounds = vi.fn();

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12. 실내 라이딩과 3D 라이드 뷰 - 오라이더 앱 사용 설명서</title>
+<meta name="description" content="오라이더 앱 사용 설명서 (Android·iOS) — 스마트 트레이너 연결, 실내 워크아웃·가상 경로, 2D/3D 라이드 뷰, 실내 월드·모임">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav class="chapter-nav">
+  <div class="nav-left"><a href="index.html">&larr; 목차</a></div>
+  <div class="nav-title">12. 실내 라이딩과 3D 라이드 뷰</div>
+  <div class="nav-right"><a href="ch11-faq.html">&larr; 이전</a><span class="nav-sep">|</span><a href="appendix.html">다음 &rarr;</a></div>
+</nav>
+
+<div class="container">
+<section id="top">
+  <h2>12. 실내 라이딩과 3D 라이드 뷰</h2>
+  <div class="can-do">
+    <strong>이 장에서 할 수 있는 것</strong>
+    <ul>
+      <li>스마트 트레이너를 연결하고 실내 라이딩을 시작합니다.</li>
+      <li>ERG·FTP 테스트·LSD 같은 실내 워크아웃과 가상 경로를 고릅니다.</li>
+      <li>주행 중 보이는 2D·3D 라이드 뷰 화면을 읽습니다.</li>
+      <li>실내 월드에서 동료와 함께 타고, 클럽 모임에 참가합니다.</li>
+    </ul>
+  </div>
+
+  <p>스마트 트레이너에 자전거를 물리면 앱이 <strong>실내 라이딩</strong>으로 바뀝니다. GPS를 쓰지 않고, 트레이너가 알려 주는 파워·케이던스로 기록합니다. 실내 코스를 고르면 지도 자리가 <strong>라이드 뷰</strong>(2D·3D 장면)로 바뀌고, 동료의 지표가 실시간으로 함께 보입니다.</p>
+  <div class="info">자전거 프로필에서 트레이너를 연결한 자전거는 <strong>실내 라이딩</strong>으로 자동으로 켜집니다("스마트 트레이너를 연결한 자전거는 자동으로 켜져요 · GPS 사용 안 함"). 준비 화면의 줄도 GPS·속도 센서 대신 <strong>스마트 트레이너 · 심박 · 가상 경로 · 워크아웃</strong>으로 바뀝니다.</div>
+  <div class="warn"><strong>트레이너·파워미터·속도 센서 중 움직임을 줄 기기가 하나도 없으면 실내 기록을 시작할 수 없습니다.</strong> 이때 시작 버튼 자리가 <strong>트레이너 연결</strong>로 바뀌며, 누르면 센서 관리 화면으로 안내됩니다. 시뮬레이션 모드를 켠 경우에만 기기 없이 시작할 수 있습니다(<a href="ch10-settings.html#advanced">10장 고급</a>).</div>
+
+  <h3 id="connect">따라 하기: 스마트 트레이너 연결</h3>
+  <ol>
+    <li>트레이너 전원을 켜고 페달을 돌려 깨웁니다. 검색은 <strong>스마트 트레이너로 확인된 기기만</strong> 연결합니다 — 일반 자전거 속도 센서는 트레이너로 잡히지 않습니다.</li>
+    <li><span class="path">☰ &gt; 센서</span>(센서 관리)에서 트레이너를 검색해 연결합니다. 준비 화면의 <strong>트레이너 연결</strong> 버튼을 눌러도 같은 화면으로 갑니다.</li>
+    <li>연결되면 준비 화면의 <strong>스마트 트레이너</strong> 줄에 기기와 부하 제어 상태("부하 제어 · 파워 …")가 표시됩니다.</li>
+  </ol>
+  <figure class="shot">
+    <img src="screenshots/35-indoor-ready.png" alt="실내 라이딩 준비 화면" loading="lazy" width="332" height="720">
+    <figcaption><strong>실내 라이딩 준비</strong> — 트레이너가 연결되면 GPS·속도 센서 줄이 <strong>스마트 트레이너 · 심박 · 가상 경로 · 워크아웃</strong>으로 바뀝니다. 기기가 없으면 시작 버튼 자리가 <strong>트레이너 연결</strong>로 표시됩니다.</figcaption>
+  </figure>
+  <figure class="shot">
+    <img src="screenshots/36-indoor-trainer-sensors.png" alt="트레이너 연결 버튼이 여는 센서 화면" loading="lazy" width="332" height="720">
+    <figcaption><strong>트레이너 연결</strong> — 시작 버튼(트레이너 연결)을 누르면 여는 센서 화면입니다. 프로파일의 "실내" 배지가 그 자전거가 실내 라이딩용이라는 표시입니다.</figcaption>
+  </figure>
+  <p>연결 방식은 표준 <strong>FTMS</strong>(블루투스)이고, Tacx 트레이너는 <strong>FE-C</strong> 제어로도 동작합니다. 케이던스는 트레이너가 보내는 값을 그대로 받으므로 별도의 케이던스 센서가 필요 없습니다.</p>
+  <ul>
+    <li><strong>파워 소스</strong> — 파워 값을 어디서 읽을지 고릅니다(스마트 트레이너 등). 부하 제어는 파워 소스와 상관없이 스마트 트레이너가 합니다.</li>
+    <li><strong>트레이너 부하</strong> — 트레이너가 정한 저항(부하 강도)을 데이터 필드와 화면에 보여 줍니다.</li>
+    <li><strong>연결이 끊기면</strong> 보냈던 목표와 제어권은 풀립니다("트레이너 제어 미연결" 상태). 다시 연결하면 마지막 목표를 이어서 보냅니다.</li>
+  </ul>
+  <div class="info">트레이너의 제어 채널(Control Point)만 연결되지 않으면 <strong>"트레이너 제어 불가 — 측정만 사용"</strong>으로 표시되고 파워 측정만 기록됩니다. 이 경우 트레이너를 다시 연결하세요(<a href="ch11-faq.html#indoor">11장</a>).</div>
+
+  <h3 id="workouts">따라 하기: 워크아웃과 가상 경로 고르기</h3>
+  <p>준비 화면의 <strong>가상 경로</strong>·<strong>워크아웃</strong> 줄에서 고릅니다. 고르지 않으면 기본 코스(한강 자전거길)와 오늘 추천 운동으로 시작합니다.</p>
+  <h4>가상 경로</h4>
+  <p>앱에 내장된 코스 9종과 내가 저장한 경로를 씁니다. 시트 맨 위에 <strong>즐겨찾기</strong>(최대 5개)가 고정되고, 경로를 고르면 거리·상승·회전/왕여부가 요약으로 보입니다.</p>
+  <table>
+    <tr><th>내장 코스</th><th>성격</th></tr>
+    <tr><td>한강 자전거길 (기본)</td><td>평지 12.5km 왕복(잠실↔반포)</td></tr>
+    <tr><td>남산</td><td>54.6km 순환, 상승 약 600m</td></tr>
+    <tr><td>북악 스카이웨이</td><td>7.4km 업힐 왕복, 상승 약 200m</td></tr>
+    <tr><td>하오고개</td><td>3.7km 업힐 왕복, 상승 약 110m</td></tr>
+    <tr><td>옷걸이</td><td>한강 남·북단 순환 26.6km 평지</td></tr>
+    <tr><td>경안천→팔당</td><td>62.8km 순환, 상승 약 700m</td></tr>
+    <tr><td>분원리</td><td>17.5km 왕복, 상승 약 160m</td></tr>
+    <tr><td>멧돼지</td><td>61.4km 순환, 상승 약 570m</td></tr>
+    <tr><td>송추 9고개</td><td>121.9km 순환, 상승 약 1,670m</td></tr>
+  </table>
+  <h4>워크아웃</h4>
+  <p>선택 시트 맨 위에 <strong>"트레이너에 보낼 운동 · FTP …W"</strong>가 뜨고, 아래에 운동들이 나열됩니다.</p>
+  <table>
+    <tr><th>운동</th><th>하는 일</th></tr>
+    <tr><td>오늘 추천</td><td>오늘의 운동(기본은 ERG). 휴식이면 "오늘은 휴식 · ERG 없이 자유 주행"으로 표시됩니다.</td></tr>
+    <tr><td>ERG 라이딩 (일정 파워)</td><td>트레이너가 정한 파워를 일정하게 유지시킵니다. 주행 중 ERG 막대에서 파워를 ±10W로 조절할 수 있습니다.</td></tr>
+    <tr><td>램프 FTP 테스트</td><td>점차 올리는 파워로 FTP를 측정합니다. 종료 뒤 <strong>결과 FTP 적용</strong>을 제안합니다.</td></tr>
+    <tr><td>20분 FTP 테스트</td><td>워밍업 뒤 ERG 끄고 20분 전력으로 측정합니다. 종료 뒤 결과 FTP를 적용할 수 있습니다.</td></tr>
+    <tr><td>LSD 90분 · LSD 2시간</td><td>낮은 강도로 긴 거리를 유지하는 장거리 주행입니다.</td></tr>
+    <tr><td>자유 주행 (ERG 끔)</td><td>ERG 없이 평지(경로가 있으면 경로 경사) 저항으로 탑니다.</td></tr>
+    <tr><td>나의 운동</td><td>직접 만든 운동(<a href="ch08-training.html#workout">8장</a>의 워크아웃과 별개인 실내 전용 운동)과 파워존 설정을 씁니다.</td></tr>
+  </table>
+  <div class="info">주행 중 트레이너가 안전 정지(안전 멈춤)를 요청하면 <strong>"트레이너 안전 정지 — 눌러서 재개"</strong>가 표시되고, 눌러야 다시 달립니다.</div>
+
+  <h3 id="rideview">화면 읽는 법: 라이드 뷰 (2D · 3D)</h3>
+  <p>실내 코스를 정하고 달리면 주행 화면의 <strong>지도 자리(1번 페이지)</strong>가 라이드 뷰로 바뀝니다. 위에서 내려다본 도로 위에 나와 코스를 달리는 장면이고, <strong>2D(위에서)</strong>와 <strong>3D(원근)</strong>로 바꿀 수 있습니다. 3D에서는 라이더(남여 선택)·가로수·길가 관중·코스 표식까지 그려집니다.</p>
+  <ul>
+    <li><strong>장면</strong> — 고저(오르내림)가 경사 색으로 표시되고, 고도 프로필·<strong>미니맵</strong>이 함께 보입니다. 손가락으로 <strong>핀치 줌</strong>·<strong>끌어 옮기기</strong>를 하고, 손을 떼면 내 라이더 위치로 자동 복귀합니다. 하단 주행 버튼은 접을 수 있습니다.</li>
+    <li><strong>지표 줄</strong> — 맨 위 진행 시간, 그 아래 파워 | 속도 | 케이던스 | 심박 | 경사가 한 줄로 보입니다.</li>
+    <li><strong>동료 목록</strong> — 화면 왼쪽에 진행 순서로 최대 6행(나 포함, 강조). 저지 색·이름·나와의 간격(+12 m, −5 m)·W/kg가 뜨고, 추정 파워는 <strong>~</strong>, 체중을 모르면 <strong>—</strong>로 표시합니다.</li>
+    <li><strong>심박 존 빛</strong> — 동료 라이더 아래 바닥이 심박 존(Z1~Z5) 색으로 빛납니다.</li>
+    <li><strong>펠레톤</strong> — 함께 달리는 동료 무리가 한 덩어리로 배치되어 보입니다.</li>
+    <li><strong>드래프트</strong> — 앞사람 뒤에서 달리면 공기저항이 줄어 "드래프트 −N%"가 뜨고 주변 동료에게는 바람 줄로 보여 줍니다. 트레이너 저항에도 드래프트가 반영됩니다.</li>
+    <li><strong>지난 나 고스트</strong> — 같은 코스의 지난 기록과 초 단위 간격을 비교하는 고스트 라인이 보입니다.</li>
+    <li><strong>코스 알림</strong> — 코스의 구간 시작·끝·접근을 알려 줍니다.</li>
+  </ul>
+  <div class="info">드래프트 바람 표시 등 3D 장식은 <span class="path">설정 &gt; 자전거 설정 &gt; 주행 설정 &gt; 실내 3D 효과</span>에서 켜고 끕니다(주행 중 라이드 뷰 안이나 사운드 설정에는 없습니다).</div>
+
+  <h3 id="world">실내 월드: 동료 지표 실시간</h3>
+  <p>실내에서도 <strong>월드</strong>(실시간 연결)로 동료의 지표를 주고받습니다. 동료가 보내는 파워·체중·파워존·심박존 지표가 약 0.3초 주기로 갱신되고, 라이드 뷰의 동료 목록·심박 존 빛·이름표에 반영됩니다.</p>
+  <div class="info">실시간 동료 지표는 <strong>표시 전용</strong>입니다 — 내 기록·순위·물리 계산에는 쓰이지 않습니다. 운영 서버가 지표를 보내지 않으면 위치는 그대로이고 지표 칸만 비어 보입니다. 월드는 장애 때 이전 실시간 방식(Firestore)으로 짧게 바뀌었다가 다시 돌아오므로(7장), 지표가 멈춘 것처럼 보여도 잠시 뒤 정상적으로 복귀합니다.</div>
+
+  <h3 id="meetings">실내 모임</h3>
+  <p>클럽 모임에 참가하면 <strong>가상 그룹 라이딩</strong>으로 연결됩니다. 모임 코스는 대기 중에 준비되고, 워크아웃은 <strong>"ERG 끔 · 모임 코스 경사 따라 저항"</strong>이 기본입니다.</p>
+  <ul>
+    <li><strong>출발 대기</strong> — 출발 시각 전에 START를 누르면 출발 대기에 들어가고, 예정 시각에 함께 자동 출발합니다. 대기가 취소되어도 기록은 남지 않습니다. 상세는 <a href="ch07-together.html#meetings">7장 모임</a>.</li>
+    <li><strong>코스 미리 받기</strong> — 대기 중이면 모임의 코스를 미리 받아 둡니다("모임 코스 … km 받아 둠 · 출발하면 코스 경사를 따라 달려요").</li>
+    <li><strong>모임을 고르지 않으면</strong> — "선택 안 함"이면 개인 라이딩으로, 가상 경로를 직접 고릅니다.</li>
+    <li><strong>주행 중</strong> — 지도 위 참가자 마커·말풍선, 모임 페이지(LIVE 배지·참가자 목록)는 <a href="ch07-together.html#meetings">7장</a>과 같습니다.</li>
+  </ul>
+
+  <h3 id="tablet">태블릿 · 폴드 대시보드</h3>
+  <div class="info"><span class="os os-android">Android</span> <span class="os os-ios">iOS</span> 태블릿·폴드처럼 화면이 넓은 기기(iPad, 갤럭시탭)에서는 주행 화면이 <strong>데이터(왼쪽) + 라이드 뷰·지도(오른쪽)</strong> 나란히 배치됩니다. 화면을 돌리거나 분할 창으로 쓰더라도 같은 규칙으로 넓은 배치가 적용되고, 휴대폰에서는 예전과 같이 한 화면에 표시됩니다.</div>
+
+  <h3 id="stuck">자주 막히는 점</h3>
+  <ul>
+    <li><strong>트레이너를 못 찾겠어요</strong> — 트레이너 전원을 켜고 페달을 돌려 깨운 뒤 다시 검색하세요. 다른 앱이나 사이클링 컴퓨터가 같은 트레이너에 붙어 있으면 먼저 끊습니다. 스마트 트레이너로 확인되지 않는 기기는 연결되지 않습니다.</li>
+    <li><strong>저항이 안 정해져요 (측정만 됩니다)</strong> — "트레이너 제어 불가 — 측정만 사용"이면 제어 채널이 연결되지 않은 것입니다. 센서 관리(<span class="path">☰ &gt; 센서</span>)에서 트레이너를 다시 연결하세요. 연결이 끊기면 제어권은 풀립니다.</li>
+    <li><strong>케이던스가 안 보여요</strong> — 트레이너가 케이던스를 보내지 않으면 별도 케이던스 센서가 필요합니다.</li>
+    <li><strong>라이드 뷰가 안 떠요</strong> — 라이드 뷰는 실내 코스가 정해진 실내 주행 중에는 지도 자리를 대신합니다. 코스를 고르지 않았으면 기본 코스(한강 자전거길)로 보입니다.</li>
+    <li><strong>동료 지표가 빈칸이에요</strong> — 표시 전용 지표라 서버에서 오지 않으면 비어 보입니다. 위치·프레임은 그대로 유지되니 잠시 뒤 다시 확인하세요.</li>
+    <li><strong>드래프트가 반영되지 않아요</strong> — <span class="path">설정 &gt; 자전거 설정 &gt; 주행 설정 &gt; 실내 3D 효과</span>에서 드래프트 바람 표시를 켜 두세요.</li>
+  </ul>
+  <p>실외 워크아웃(지구력·템포·역치 등)과 러닝 코칭은 <a href="ch08-training.html#workout">8장</a>, 센서 연결 일반은 <a href="ch03-sensors.html">3장</a>을 보세요. 용어(ERG·FTP 테스트·LSD·드래프트 등)는 <a href="appendix.html#glossary">부록 용어</a>에 정리했습니다.</p>
+</section>
+
+<nav class="bottom-nav" aria-label="장 이동">
+  <a href="ch11-faq.html">&larr; 11. 문제 해결 (FAQ)</a>
+  <span class="nav-title"><a href="index.html">목차</a></span>
+  <a href="appendix.html">딥링크와 용어 &rarr;</a>
+</nav>
+</div>
+
+<footer>
+  <p>오라이더 앱 사용 설명서 (Android·iOS) · 개정 2026-12-12 · 2026년 12월 출시 버전(1.6.40) 기준</p>
+  <p>&copy; 2026 Miranae · <a href="https://orider.co.kr">O-Rider</a> · <a href="/web-manual/">웹 설명서</a></p>
+</footer>
+
+</body>
+</html>

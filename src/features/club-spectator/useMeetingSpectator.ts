@@ -17,7 +17,7 @@ export const WORLD_CONNECT_GRACE_MS = 10000;
 /** 관람 위치 출처 상태(#1952). 정상이면 화면 배너를 숨긴다. */
 export type SpectatorLocationSource = "connecting" | "failed" | "outage" | "normal";
 
-interface State { scope: string; data: MeetingSpectatorSnapshot | null; receivedAt: number; loading: boolean; error: unknown; worldFrame?: WorldEventFrame }
+interface State { scope: string; data: MeetingSpectatorSnapshot | null; receivedAt: number; loading: boolean; error: unknown }
 /** 값은 회원 전용 API로 재검증하고 Firestore는 변경 신호로만 구독한다. */
 export function useMeetingSpectator(groupId: string | undefined, eventId: string | undefined, uid: string | undefined, selectedUid: string | null = null) {
   const services = useFirebaseServices();
@@ -28,7 +28,7 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
   const refreshSelection = useRef<() => void>(() => {});
   const [retry, setRetry] = useState(0);
   const [state, setState] = useState<State>({scope, data: null, receivedAt: 0, loading: true, error: null});
-  const activeState = state.scope === scope ? state : {data: null, loading: !!uid, error: null, receivedAt: 0, worldFrame: undefined};
+  const activeState = state.scope === scope ? state : {data: null, loading: !!uid, error: null, receivedAt: 0};
   // 운영 플래그가 켜지면 월드 위치와 서버 계산 진행·격차를 바로 반영한다. 프레임이 보이는 주행자를 모두 담는 동안에만
   // 위치 변경 신호(=반복 콜러블)를 멈추고, 프레임이 빠지거나 멈추거나 끊기면 신호를 다시 열어 콜러블로 따라잡는다(P11).
   const worldViews = isProductionWorldEventEnabled();
@@ -40,6 +40,7 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
   worldViewsRef.current = worldViews;
   // 정지 판정은 새 위치 표본(마커 표본 시각·진행·격차 변경)이 온 시각 기준이다. 시청자 수·명단만 바뀐 delta는 세지 않는다.
   const sampleKey = worldViews && world ? JSON.stringify([world.eventId, world.markers.map(m => [m.id, m.capturedAt, m.progressM, m.gapToLeaderM, m.gapToSelectedM])]) : null;
+  const diagnostics = world?.spectatorDiagnostics === true ? spectatorVisit.mapRendered : null;
   const [stalledSamples, setStalledSamples] = useState<string | null>(null);
   useEffect(() => {
     if (sampleKey === null) return;
@@ -82,9 +83,11 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
     const readySubscriptions = new Set<string>();
     let scheduled: ReturnType<typeof setTimeout> | undefined;
     let snapshotStatus: MeetingSpectatorSnapshot["status"] | undefined;
+    let venue: MeetingSpectatorSnapshot["venue"];
     let liveRefresh = false;
     let liveReadGeneration: number | undefined;
     const viewer = services.auth.currentUser;
+    const eventPath = `events/${eventId}`;
     const current = () => !disposed && services.auth.currentUser === viewer && viewer?.uid === uid;
     const clear = (error: unknown = null, loading = false) => setState({scope, data: null, receivedAt: 0, loading, error});
     const stop = () => { stopLocationSignal?.(); stopLocationSignal = undefined; stops.forEach(unsubscribe => unsubscribe()); stops = []; readySubscriptions.clear(); clearTimeout(scheduled); scheduled = undefined; clearTimeout(recovery); recovery = undefined; };
@@ -122,7 +125,7 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
         const result = await httpsCallable<{eventId: string; selectedUid: string | null}, MeetingSpectatorSnapshot>(services.functions, "getClubMeetingSpectator", {timeout: 15000})({eventId, selectedUid: requestedUid});
         if (!current() || ticket !== generation || document.hidden || blocked) return;
         if (selectedRef.current !== requestedUid) { queued = true; return; }
-        const data = result.data;
+        const data = {...result.data, venue: venue ?? result.data.venue};
         if (data.eventId !== eventId || data.groupId !== groupId || data.selectedUid !== requestedUid || !Number.isFinite(data.serverNowMs) || !Array.isArray(data.locations)) throw new Error("invalid_spectator_response");
         snapshotStatus = data.status;
         if (readForLive) debugLog("ClubMeetingSpectator.liveRefresh", {eventId, stage: "read-completed", status: data.status});
@@ -137,7 +140,7 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
             ? retainWorldPositions(previous, data, frame !== null)
             : retainNewerSamples(previous, data);
           const latest = frame ? applyWorldFrame(merged, frame, data.serverNowMs) : merged;
-          return {scope, data: latest, receivedAt, loading: false, error: null, worldFrame: frame ?? undefined};
+          return {scope, data: latest, receivedAt, loading: false, error: null};
         });
       } catch (error) {
         if (current() && ticket === generation) fail(error);
@@ -199,18 +202,22 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
         if (!current() || document.hidden || blocked || ticket !== generation) return;
         // 신호 문서에는 위치가 없다. 권한·모임 상태가 바뀌어도 기존 조회로 다시 확인한다.
         const paths = [
-          {path: `events/${eventId}`, sensitive: true},
+          {path: eventPath, sensitive: true},
           {path: `groups/${groupId}`, sensitive: true},
           {path: `groups/${groupId}/members/${uid}`, sensitive: true},
         ];
         for (const {path, sensitive} of paths) {
           if (blocked || ticket !== generation) break;
           const unsubscribe = onSnapshot(doc(services.firestore, path), snapshot => {
+            if (!current()) return;
+            const isEvent = path === eventPath;
+            const info = isEvent ? snapshot?.data()?.info : undefined;
+            if (isEvent) {
+              venue = info?.venue === "indoor" || info?.venue === "outdoor" ? info.venue : undefined;
+            }
             readySubscriptions.add(path);
             signal(sensitive);
-            if (path === `events/${eventId}` && snapshot?.data()?.info?.status === "LIVE") {
-              refreshLive("firestore");
-            }
+            if (info?.status === "LIVE") refreshLive("firestore");
           }, fail);
           if (blocked || ticket !== generation) unsubscribe(); else stops.push(unsubscribe);
         }
@@ -257,7 +264,7 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
       const serverNowMs = old.data.serverNowMs + Math.max(0, now - old.receivedAt);
       // 월드가 정상일 때만 반영한다. 커버로 바뀌면 콜러블 진행·격차를 지우고 최신 프레임으로 즉시 덮는다(P11, 출처 단일화).
       const data = applyWorldFrame(entering ? enterWorldMode(old.data) : old.data, world, serverNowMs);
-      return data === old.data ? old : {...old, data: {...data, serverNowMs}, receivedAt: now, worldFrame: world};
+      return data === old.data ? old : {...old, data: {...data, serverNowMs}, receivedAt: now};
     });
   }, [world, worldViews, worldCovers, scope]);
   // 월드 전체 장애(#4203) 동안에는 서버가 확정한 장애 회차의 좌표로 위치만 덮는다(#4215). 월드 프레임이 돌아오면 바로 빠진다.
@@ -289,8 +296,13 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
   const locationSource: SpectatorLocationSource = !awaitingWorld ? "normal" : outage ? "outage" : connectTimedOut ? "failed" : "connecting";
   const shown = outage && activeState.data ? {...activeState, receivedAt: outage.receivedAt,
     data: {...activeState.data, serverNowMs: outage.data.serverNowMs, locations: outage.data.locations}} : activeState;
-  const shownWorldFrame = worldCovers && !outage ? activeState.worldFrame : undefined;
-  const onParticipantSamplesRendered = shownWorldFrame?.spectatorDiagnostics === true
-    ? (samples: RenderedPositionSample[]) => spectatorVisit.mapRendered?.(shownWorldFrame, samples) : undefined;
-  return { ...shown, locationSource, onParticipantSamplesRendered, reload: () => setRetry(v => v + 1) };
+  // 위치·진행값의 월드 전환은 새 표본을 기다린다. 화면에 그려진 표본의 진단은 현재 소켓 프레임과 따로 대조한다.
+  const shownWorldFrame = worldViews && !outage ? world : null;
+  const participantSamplesConnection = shownWorldFrame ? diagnostics ?? undefined : undefined;
+  const onParticipantSamplesRendered = shownWorldFrame && participantSamplesConnection
+    ? (samples: RenderedPositionSample[]) => {
+      if (spectatorVisit.mapRendered === participantSamplesConnection) participantSamplesConnection(shownWorldFrame, samples);
+    } : undefined;
+  return { ...shown, locationSource, onParticipantSamplesRendered, participantSamplesConnection,
+    reload: () => setRetry(v => v + 1) };
 }

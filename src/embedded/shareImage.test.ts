@@ -64,3 +64,13 @@ it("records a cleanup failure without including the private storage path", async
     { code: "storage/unauthorized" }, expect.any(Object), expect.objectContaining({ uid: "rider" }),
   );
 });
+
+it("accepts cards just under 6MB and rejects 6MB without uploading", async () => {
+  const sized = (bytes: number) => ({ type: "image/png", size: bytes }) as Blob;
+  const { share, send } = fixture();
+  await share!(sized(6 * 1024 * 1024 - 1), "rider", () => true);
+  expect(send).toHaveBeenCalledOnce();
+  storage.uploadBytes.mockClear();
+  await expect(share!(sized(6 * 1024 * 1024), "rider", () => true)).rejects.toThrow("share-image/invalid-file");
+  expect(storage.uploadBytes).not.toHaveBeenCalled();
+});

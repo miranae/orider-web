@@ -1,3 +1,4 @@
+import smallMarkSvg from "../../../assets/icon.svg?raw";
 import { saveAs } from "file-saver";
 
 export interface ActivityShareMetric {
@@ -59,7 +60,8 @@ const ELEVATION_BLOCK = {
   width: 316,
   height: 92,
 } as const;
-const ORIDER_BRAND = "#008986";
+const ORIDER_BRAND = "#11968C";
+const SMALL_MARK_PATH = smallMarkSvg.match(/<path d="([^"]+)"/)?.[1];
 const ORIDER_BRAND_DARK = "#006F6C";
 const ORIDER_BRAND_LIGHT = "#4FD5D1";
 // mapbox-gl v3 공식 88×23 로고의 원본 벡터 경로. 지도 내보내기 귀속에 사용한다.
@@ -125,19 +127,19 @@ function drawContainedImage(
 }
 
 function drawOriderMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {
+  // 07_favicon의 소형 심볼을 사용한다. 카드 생성에 이미지 요청을 추가하지 않는다.
+  if (!SMALL_MARK_PATH) return;
+  ctx.save();
   ctx.fillStyle = ORIDER_BRAND;
-  ctx.fillRect(x, y, size, size);
   ctx.beginPath();
-  ctx.moveTo(x + size * 0.16, y + size * 0.72);
-  ctx.lineTo(x + size * 0.37, y + size * 0.39);
-  ctx.lineTo(x + size * 0.52, y + size * 0.56);
-  ctx.lineTo(x + size * 0.69, y + size * 0.32);
-  ctx.lineTo(x + size * 0.84, y + size * 0.72);
-  ctx.strokeStyle = "#FFFFFF";
-  ctx.lineWidth = size * 0.16;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.stroke();
+  ctx.roundRect(x, y, size, size, size * 0.22);
+  ctx.fill();
+  const scale = size / 100;
+  ctx.translate(x - scale * 9, y - scale * 9);
+  ctx.scale(scale * 1.18, scale * 1.18);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fill(new Path2D(SMALL_MARK_PATH));
+  ctx.restore();
 }
 
 function drawMapboxLogo(ctx: CanvasRenderingContext2D, x: number, y: number, width: number): void {

@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { ArrowDown, ArrowUp, ArrowUpRight, Check, Crosshair, ImagePlus, Minus, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { ICON_SIZE } from '../theme/tokens/icon';
 import {
-  List, ListRow, listActionClass, Button, IconButton, ControlToolbar, ToolbarButton, DropdownSelect, MediaViewer, Checkbox, RadioGroup, Card, Section, Disclosure, Select, Field, Input, DataTable, ComboChart, Text, ToggleControls, ToggleButton,
+  List, ListRow, listActionClass, DateTimePicker, Button, IconButton, ControlToolbar, ToolbarButton, DropdownSelect, MediaViewer, Checkbox, RadioGroup, Card, Section, Disclosure, Select, Field, Input, DataTable, ComboChart, Text, ToggleControls, ToggleButton,
   Stat, Chip, Spinner, Toast, ImageChoiceGrid, ChartRangeControls, type ChartRangeMode, SegmentTimeline, ReferenceGauge, BeforeAfterPlot,
   type DataTableColumn,
   MapResizeControls, MapNavigation, MapControlButton, MapMedalButton, ChartLegend, ChartValue, ChartTooltip,
@@ -112,6 +112,26 @@ function ImageChoicePreview() {
   return <ImageChoiceGrid label="예시 배경" choices={choices} value={selected} onChange={setSelected} addAction={{ label: '사진 고르기', icon: <ImagePlus size={ICON_SIZE.md} aria-hidden="true" />, onClick: () => undefined }} />;
 }
 
+const PREVIEW_TODAY = new Date().toLocaleDateString('sv-SE');
+const previewDay = (date: string) => new Intl.DateTimeFormat('ko', { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
+const previewTime = (time: string) => `${Number(time.slice(0, 2)) < 12 ? '오전' : '오후'} ${Number(time.slice(0, 2)) % 12 || 12}:${time.slice(3)}`;
+
+function DateTimePickerPreview() {
+  const [date, setDate] = useState('');
+  const [time, setTime] = useState('08:00');
+  const [joinTime, setJoinTime] = useState('08:30');
+  const shared = {
+    locale: 'ko', today: PREVIEW_TODAY, formatDay: previewDay, formatTime: previewTime,
+    validate: (next: { date: string; time: string }) => next.date && Date.parse(`${next.date}T${next.time}:00`) <= Date.now() ? '이미 지난 시각이에요.' : undefined,
+    labels: { am: '오전', pm: '오후', period: '오전·오후', hour: '시', minute: '분', time: '시각 선택', dates: '날짜', previousDates: '이전 날짜', nextDates: '다음 날짜', calendar: '날짜 선택', previousMonth: '이전 달', nextMonth: '다음 달', close: '닫기', confirm: '정하기' },
+  };
+  return <div className="catalog-inline-controls" style={{ flexDirection: 'column', alignItems: 'stretch', maxWidth: 360 }}>
+    <DateTimePicker {...shared} id="catalog-datetime" label="출발 일시 · 날짜와 시각" date={date} time={time} placeholder="날짜와 시각을 선택해주세요."
+      onChange={next => { setDate(next.date ?? ''); setTime(next.time); }} />
+    <DateTimePicker {...shared} id="catalog-time" label="합류 시각 · 시각만" time={joinTime} placeholder="시각 선택" onChange={next => setJoinTime(next.time)} />
+  </div>;
+}
+
 function ControlsCatalog() {
   const [mediaOpen, setMediaOpen] = useState(false);
   const [mediaIndex, setMediaIndex] = useState(0);
@@ -162,8 +182,9 @@ function ControlsCatalog() {
     const nextDirection = active && tableSort.direction === 'descending' ? 'ascending' : 'descending';
     return <Button variant="ghost" size="sm" aria-label={`${label} ${nextDirection === 'ascending' ? '오름차순' : '내림차순'} 정렬`} onClick={() => setTableSort({ key, direction: nextDirection })}>{label} ({unit}){active && (tableSort.direction === 'ascending' ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />)}</Button>;
   };
+  const [selectedSummary, setSelectedSummary] = useState<string | null>(null);
   const summaryColumns: DataTableColumn<FixtureSummaryRow>[] = [
-    { id: 'label', header: '활동', rowHeader: true, cell: row => row.label },
+    { id: 'label', header: '활동', rowHeader: true, cell: row => <Button variant="ghost" size="sm" wrap aria-pressed={selectedSummary === row.id} onClick={() => setSelectedSummary(row.id)}>{row.label}</Button> },
     { id: 'distance', sortDirection: tableSort.key === 'distance' ? tableSort.direction : 'none', header: sortHeader('distance', '거리', 'km'), align: 'end', cell: row => row.distance.toFixed(1) },
     { id: 'duration', sortDirection: tableSort.key === 'duration' ? tableSort.direction : 'none', header: sortHeader('duration', '시간', '분'), align: 'end', cell: row => row.duration },
     { id: 'power', sortDirection: tableSort.key === 'power' ? tableSort.direction : 'none', header: sortHeader('power', '평균 파워', 'W'), align: 'end', cell: row => row.power == null ? '—' : row.power.toFixed(0) },
@@ -267,6 +288,7 @@ function ControlsCatalog() {
         <section id="cards" className="catalog-section">
           <Section title="요약과 상세" description="핵심 결과는 본문에, 표와 계산 근거는 같은 펼침 패턴에 둡니다.">
             <Disclosure title="수치와 계산 기준" description="필요할 때 원본 수치와 비교 범위를 확인합니다."><Text as="p" variant="bodySmall">이번 활동 240 W · 최근 90일 최고 260 W. 비교 기준의 날짜와 출처는 상세 정보와 함께 표시합니다.</Text></Disclosure>
+            <Disclosure variant="panel" title="모임 관리" description="모집 상태와 조 편성을 바꿉니다."><Text as="p" variant="bodySmall">panel · 본문과 떨어진 관리 도구 묶음은 채운 면과 제목 크기의 요약으로 둡니다.</Text></Disclosure>
           </Section>
           <div className="catalog-section-heading"><Text as="h2" variant="title">카드와 섹션</Text><Text as="p" variant="body" tone="tertiary">카드는 독립된 콘텐츠를, 섹션은 이어지는 정보의 순서와 위계를 만듭니다.</Text></div>
           <div className="catalog-card-grid">
@@ -357,7 +379,7 @@ function ControlsCatalog() {
         <section id="tables" className="catalog-section">
           <div className="catalog-section-heading"><Text as="h2" variant="title">표</Text><Text as="p" variant="body" tone="tertiary">같은 단위는 열로 정렬하고, 비교할 이름은 가로로 이동해도 유지합니다.</Text></div>
           <div className="catalog-table-heading"><ToggleControls variant="axis" aria-label="표 예시 상태"><ToggleButton selected={tableState === 'records'} onClick={() => setTableState('records')}>기록</ToggleButton><ToggleButton selected={tableState === 'empty'} onClick={() => setTableState('empty')}>비어 있음</ToggleButton><ToggleButton selected={tableState === 'loading'} onClick={() => setTableState('loading')}>불러오는 중</ToggleButton></ToggleControls></div>
-          <DataTable caption="활동 요약 · 생성한 예시" columns={summaryColumns} rows={tableState === 'records' ? sortedRows : []} rowKey={row => row.id} loading={tableState === 'loading'} loadingLabel="예시 기록을 불러오는 중입니다." emptyLabel="표시할 예시 기록이 없습니다. 위에서 기록을 선택해 복원하세요." />
+          <DataTable caption="활동 요약 · 생성한 예시" columns={summaryColumns} rows={tableState === 'records' ? sortedRows : []} rowKey={row => row.id} density="compact" selectedRowKey={selectedSummary} onRowSelect={row => setSelectedSummary(row.id)} loading={tableState === 'loading'} loadingLabel="예시 기록을 불러오는 중입니다." emptyLabel="표시할 예시 기록이 없습니다. 위에서 기록을 선택해 복원하세요." />
           <Text as="p" variant="bodySmall" tone="tertiary">거리·시간·평균 파워 제목을 눌러 정렬합니다. 현재: {tableSort.key === 'distance' ? '거리' : tableSort.key === 'duration' ? '시간' : '평균 파워'} {tableSort.direction === 'ascending' ? '오름차순' : '내림차순'}. <strong>0</strong>은 관측한 값, <strong>—</strong>는 수신한 값이 없음을 뜻합니다. 미수신 값은 정렬 방향과 관계없이 마지막에 둡니다.</Text>
           <Text as="p" variant="bodySmall" tone="tertiary">DataTable은 caption·표 머리글·고정 이름 열·가로 스크롤·로딩과 빈 상태를 관리합니다. 행 순서와 정렬 상태는 페이지가 소유합니다. 소스: <code>src/theme/components/DataTable.tsx</code>.</Text>
         </section>
@@ -398,6 +420,7 @@ function ControlsCatalog() {
             <div className="catalog-analysis-timeline">
               <div className="catalog-table-heading"><Text as="h4" variant="bodyMedium"><InfoTip title="존 타임라인" label="존 타임라인 설명" content="준비된 파워·심박 존을 경과 시간에 비례해 표시한 생성 예시입니다. 존 계산과 기준값 판단은 페이지가 담당하고, 공통 컴포넌트는 구간의 비율과 라벨을 표시합니다.">존 타임라인</InfoTip></Text><Text variant="caption" tone="tertiary">구간 폭은 시간 비율 · 파워 존 내부만 은은한 명암</Text></div>
               <SegmentTimeline rows={analysisTimelineRows} aria-label={`생성한 파워·심박 존 타임라인 · ${analysisRangeCaption}`} accessibleHint="구간을 탭하거나 키보드로 선택하면 범위와 존 구성을 아래에서 확인할 수 있습니다. 스크린리더와 마우스 도움말도 지원합니다. 준비한 예시 값이며 실제 존 계산을 수행하지 않습니다." />
+              <SegmentTimeline presentation="overview" rows={analysisTimelineRows} aria-label="파워·심박 존 전체 타임라인" />
               <SegmentTimeline presentation="distribution" rows={analysisTimelineRows} aria-label="같은 준비된 존 구성의 읽기 전용 분포 · 정확한 값은 위의 고정 설명에서 확인" />
               <ChartLegend marker="dot" items={analysisZoneColors.slice(0, 5).map((color, index) => ({ label: `Z${index + 1}`, color }))} />
             </div>
@@ -481,6 +504,12 @@ function ControlsCatalog() {
           <MediaViewer open={mediaOpen} item={{ id: `example-${mediaIndex}`, url: '/favicon.svg', alt: 'ORider 예시 아이콘' }} label="예시 미디어" position={`${mediaIndex + 1} / 2`}
             labels={{ previous: '이전 사진', next: '다음 사진', zoomIn: '확대', zoomOut: '축소', close: '닫기' }}
             onClose={() => setMediaOpen(false)} onPrevious={() => setMediaIndex(index => 1 - index)} onNext={() => setMediaIndex(index => 1 - index)} />
+        </section>
+
+        <section id="date-time" className="catalog-section">
+          <Text as="h2" variant="title">날짜·시각 고르기</Text>
+          <Text as="p" variant="bodySmall">DateTimePicker: 칸을 누르면 한 주 날짜 띠·한 달 달력·시계판 창이 열리고 「정하기」로 확정합니다. 고를 수 있는 첫 날, 표기, 지난 시각 같은 검증과 저장은 호출 기능이 정합니다.</Text>
+          <DateTimePickerPreview />
         </section>
 
         <section id="lists" className="catalog-section">

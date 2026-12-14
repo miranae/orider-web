@@ -104,22 +104,22 @@ it("reuses the approved detail across connection loss until a change signal arri
   stop();
 });
 
-it("drops an approved detail without fetching again when Firestore denies its signal", async () => {
-  const load = vi.fn().mockResolvedValue(detail);
-  await readPublicActivityDetail(services, "ride", load);
-  const changed = vi.fn();
-  const stop = subscribePublicActivityDetailChanges(services, "ride", changed);
-  signals.snapshot.mock.calls[0]![3]({ code: "permission-denied" });
-  expect(changed).toHaveBeenCalledOnce();
-  const lateSubscriber = vi.fn();
-  const stopLate = subscribePublicActivityDetailChanges(services, "ride", lateSubscriber);
-  expect(lateSubscriber).toHaveBeenCalledOnce();
-  stopLate();
-  await expect(readPublicActivityDetail(services, "ride", load)).rejects.toMatchObject({
-    code: "functions/permission-denied",
+it("loads public detail when Firestore denies the signed-in viewer signal before its baseline", async () => {
+  signals.snapshot.mockImplementation((ref, _options, next) => {
+    if (ref === "activity_map_signals/ride") {
+      next({ data: () => ({ seq: 1 }), metadata: { fromCache: false } });
+    }
+    return () => {};
   });
+  const load = vi.fn().mockResolvedValue(detail);
+  const receipt = readPublicActivityDetail(services, "ride", load);
+  expect(load).not.toHaveBeenCalled();
+
+  const viewerSignal = signals.snapshot.mock.calls.find(([ref]) => ref === "activity_map_viewer_signals/viewer");
+  viewerSignal![3]({ code: "permission-denied" });
+
+  await expect(receipt).resolves.toMatchObject({ detail });
   expect(load).toHaveBeenCalledOnce();
-  stop();
 });
 
 it("invalidates only for a trusted changed Firestore revision while the detail is detached", async () => {

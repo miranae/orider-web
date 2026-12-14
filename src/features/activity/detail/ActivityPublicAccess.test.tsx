@@ -1,3 +1,4 @@
+import { ACTIVITY_METRICS_VERSION } from "@shared/types/activity-metrics";
 import { encodePolyline } from "../../../utils/polyline";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -51,6 +52,17 @@ it("retains the server's source, group, segment count and measured zero in the s
   render(<Probe />);
   expect(await screen.findByText('{"source":"health_connect","group":"ride","count":4,"power":0}')).toBeVisible();
 });
+it.each(["complete", "partial_terminal", undefined])("marks previous public averages as retained only with saved coverage %s", async coverage => {
+  state.load.mockResolvedValue({ ...detail, metrics: {
+    version: ACTIVITY_METRICS_VERSION, avgPower: 142, inputPending: true, inputCoverage: "pending", savedInputCoverage: coverage,
+  } });
+  render(<MemoryRouter><ActivityPublicAccess {...options}>{({ model }) => {
+    const { status, metrics } = model.metrics;
+    return <output>{JSON.stringify([status, metrics?.inputPending, metrics?.inputCoverage, metrics?.avgPower])}</output>;
+  }}</ActivityPublicAccess></MemoryRouter>);
+  expect(await screen.findByText(JSON.stringify([coverage === undefined ? "ready" : "stale", coverage === undefined, coverage ?? "pending", 142]))).toBeVisible();
+});
+
 it("masks the previous detail immediately on same-UID session replacement", async () => {
   const view = render(<Probe />);
   await screen.findByText(/health_connect/);
@@ -120,8 +132,12 @@ it("reuses verified detail on focus and a brief tab return", async () => {
   const body = await screen.findByText(/health_connect/);
   fireEvent.focus(window);
   visibility.mockReturnValue("hidden");
-  fireEvent(document, new Event("visibilitychange"));
-  expect(body).not.toBeVisible();
+  // 검증 후 visibilitychange 구독은 본문이 보인 뒤의 effect 에서 붙는다. 부하에서는 그보다 먼저 이벤트가 나갈 수 있어,
+  // 숨김 이벤트(반복해도 같은 결과)를 구독이 붙어 반영될 때까지 다시 보낸다.
+  await waitFor(() => {
+    fireEvent(document, new Event("visibilitychange"));
+    expect(body).not.toBeVisible();
+  });
   visibility.mockReturnValue("visible");
   fireEvent(document, new Event("visibilitychange"));
   fireEvent.focus(window);
@@ -135,7 +151,10 @@ it("keeps expired tab content hidden until an explicit retry", async () => {
   render(<Probe />);
   const body = await screen.findByText(/health_connect/);
   visibility.mockReturnValue("hidden");
-  fireEvent(document, new Event("visibilitychange"));
+  await waitFor(() => {
+    fireEvent(document, new Event("visibilitychange"));
+    expect(body).not.toBeVisible();
+  });
   now.mockReturnValue(100_000 + PUBLIC_ACCESS_VERIFIED_TTL_MS + 1);
   visibility.mockReturnValue("visible");
   fireEvent(document, new Event("visibilitychange"));

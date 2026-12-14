@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261213" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>1. 설치와 첫 실행 - 오라이더 앱 사용 설명서</title>
 <meta name="description" content="오라이더 앱 사용 설명서 (Android·iOS) — 권한 허용, 로그인, 홈 화면 읽는 법">
@@ -22,7 +22,7 @@
   <div class="can-do">
     <strong>이 장에서 할 수 있는 것</strong>
     <ul>
-      <li>앱을 설치하고 기록에 필요한 권한을 허용합니다.</li>
+      <li>앱을 설치하고 첫 실행 안내를 읽고 기록에 필요한 권한을 허용합니다.</li>
       <li>Google 계정으로 로그인해 기록을 클라우드에 백업합니다.</li>
       <li>홈 화면에서 오늘 할 운동과 최근 기록을 읽습니다.</li>
     </ul>
@@ -31,9 +31,16 @@
   <h3 id="install">따라 하기: 설치와 권한</h3>
   <ol>
     <li><a href="https://apps.apple.com/kr/app/o-rider/id6775696052" target="_blank" rel="noopener">App Store</a> 또는 <a href="https://play.google.com/store/apps/details?id=com.miranae.orider" target="_blank" rel="noopener">Google Play</a>에서 <strong>O-Rider</strong>를 설치합니다.</li>
-    <li>앱을 열면 권한을 차례로 묻습니다. 아래 표를 보고 허용하세요.</li>
+    <li>앱을 처음 열면 <strong>“위치 및 운동 데이터 사용 안내”</strong> 화면이 나타납니다. 위치·백그라운드 위치, 블루투스·운동·심박 데이터의 사용 목적과 선택 권한(알림·신체 활동)을 확인하고 동의합니다.</li>
+    <li>동의하면 위치·블루투스 등 권한을 차례로 묻습니다. 아래 표를 보고 허용하세요.</li>
     <li>위치 권한은 <strong>“항상 허용”</strong>(백그라운드 위치)까지 허용해야 화면이 꺼져도 기록이 이어집니다.</li>
   </ol>
+  <div class="shots">
+    <figure class="shot">
+      <img src="screenshots/01-onboarding-ko.png" alt="첫 실행 데이터 사용 안내 화면" loading="lazy" width="332" height="720">
+      <figcaption><strong>위치 및 운동 데이터 사용 안내</strong> — 첫 실행에 뜨는 안내 화면입니다. 동의한 뒤 Android 권한을 선택합니다.</figcaption>
+    </figure>
+  </div>
   <table>
     <tr><th>권한</th><th>쓰는 곳</th><th>허용하지 않으면</th></tr>
     <tr><td>위치 (정확한 위치)</td><td>GPS 거리·경로 기록, 지도</td><td>GPS 거리·경로를 기록할 수 없습니다. 준비 화면 GPS 줄에 “위치 권한이 필요합니다”가 나옵니다.</td></tr>
@@ -46,33 +53,51 @@
 
   <h3 id="login">따라 하기: 로그인</h3>
   <ol>
-    <li><span class="path">더보기 &gt; 설정</span>을 엽니다.</li>
-    <li>맨 위 계정 카드에서 <strong>Google로 로그인</strong>을 누르고 계정을 고릅니다.</li>
-    <li>로그인되면 카드에 <strong>“Google 계정 연결됨”</strong>이 표시됩니다.</li>
+    <li>홈 <strong>오른쪽 위 아바타</strong>(사람 아이콘)를 누릅니다. 햄버거 메뉴 &gt; 연결 서비스에서도 같은 로그인 화면으로 갈 수 있습니다.</li>
+    <li>로그인 화면에서 <strong>Google로 로그인</strong>을 누르고 계정을 고릅니다. <span class="os os-ios">iOS</span> iPhone에서는 <strong>Apple로 로그인</strong>도 고를 수 있습니다.</li>
+    <li>로그인되면 아바타를 누르면 <strong>내 프로필</strong>이 열립니다. 로그인하지 않은 상태에서는 로그인이 먼저 나옵니다.</li>
   </ol>
-  <div class="info"><span class="os os-ios">iOS</span> iPhone에서는 <strong>Apple로 로그인</strong>도 고를 수 있습니다. 다만 웹(orider.co.kr)은 Google 계정 로그인만 지원하므로, 웹에서도 기록을 보려면 Google로 로그인하세요. 로그인하지 않고(게스트로) 쓴 기록은 웹에서 볼 수 없습니다.</div>
-  <p>로그인 후에는 <span class="path">설정 &gt; 계정</span>에서 이름·이메일, 친구 코드, 위치 공유, 활동 기본 공개범위, Strava 연결을 관리합니다(<a href="ch10-settings.html#account">10장</a>).</p>
+  <div class="info">웹(orider.co.kr)은 Google 계정 로그인만 지원하므로, 웹에서도 기록을 보려면 Google로 로그인하세요. 로그인하지 않고(게스트로) 쓴 기록은 웹에서 볼 수 없습니다. 코치·클럽·탐색 탭에서 로그인이 필요할 때도 앱의 로그인 화면이 뜨기 때문에, 한 번 로그인해 두면 임베드 탭에서도 그대로 이어집니다.</div>
+  <p>로그인 후에는 <span class="path">설정 &gt; 계정</span>(햄버거 &gt; 연결 서비스)에서 이름·이메일, 친구 코드, 위치 공유, 활동 기본 공개범위, Strava 연결을 관리합니다(<a href="ch10-settings.html#account">10장</a>).</p>
 
   <h3 id="home">화면 읽는 법: 홈</h3>
+  <p>홈은 <strong>상단 가로 캐러셀</strong>(한 장씩 밀어서 보는 카드) + <strong>최근 활동 피드</strong>로 구성됩니다.</p>
   <div class="shots">
     <figure class="shot">
-      <img src="screenshots/app-home.png" alt="오라이더 앱 홈 화면" loading="lazy" width="682" height="1326">
-      <figcaption><strong>홈</strong> — 오른쪽 위 <strong>종목 토글</strong>(자전거 / 러닝)에서 지금 고른 종목이 밝게 표시됩니다.</figcaption>
+      <img src="screenshots/01-home.png" alt="홈 화면 첫 장 - 오늘 카드" loading="lazy" width="332" height="720">
+      <figcaption><strong>홈 — “오늘” 카드</strong> — 캐러셀 첫 장에 오늘 계획(예: 장거리 Z2)이 <strong>시작</strong> 버튼과 함께 있고, 오른쪽 아래에 <strong>계획 보기 ›</strong>가 있습니다. 아래 점 4개가 캐러셀 장을 보여 줍니다.</figcaption>
+    </figure>
+    <figure class="shot">
+      <img src="screenshots/01b-home-carousel-2.png" alt="홈 캐러셀 이번 주 카드" loading="lazy" width="332" height="720">
+      <figcaption><strong>이번 주 카드</strong> — 요일별 심박 존 링과 함께 <strong>최근 7일</strong> 합계(거리·활동 횟수·시간) 3칸이 있습니다.</figcaption>
+    </figure>
+    <figure class="shot">
+      <img src="screenshots/01c-home-carousel-3.png" alt="홈 캐러셀 컨디션 카드" loading="lazy" width="332" height="720">
+      <figcaption><strong>컨디션 카드</strong> — 최근 90일 컨디션 흐름을 보여 주며, <strong>코치에서 보기 ›</strong>로 코치 탭으로 갑니다.</figcaption>
+    </figure>
+    <figure class="shot">
+      <img src="screenshots/01d-home-carousel-4.png" alt="홈 캐러셀 날씨 카드" loading="lazy" width="332" height="720">
+      <figcaption><strong>날씨 카드</strong> — 위치 권한을 허용하면 현재 날씨를 보여 줍니다.</figcaption>
     </figure>
   </div>
   <table>
     <tr><th>위치</th><th>보이는 것</th><th>누르면</th></tr>
-    <tr><td>맨 위 오른쪽</td><td>종목 토글, 알림(종 아이콘), 프로필 사진</td><td>종목 전환 / 알림 목록 / 계정</td></tr>
-    <tr><td>인사말 아래</td><td>현재 위치의 기온·바람</td><td>—</td></tr>
-    <tr><td><strong>오늘</strong> 카드</td><td>계획에 잡힌 오늘 운동(없으면 “오늘은 휴식”), 다음 운동 날짜, 기록 시작 버튼, <strong>계획 보기 ›</strong></td><td>기록 준비 화면 / 계획 탭</td></tr>
-    <tr><td><strong>최근 7일</strong></td><td>거리 · 활동 횟수 · 시간 합계</td><td>—</td></tr>
-    <tr><td><strong>최근 활동</strong></td><td>지도와 함께 최근 기록 목록, 필터 칩(예: “본인 · 7일”)</td><td><strong>전체 보기</strong> → 주행 기록 목록 / 항목 → 활동 상세</td></tr>
+    <tr><td>상단 바</td><td>종목 토글(자전거 / 러닝 슬라이드), 알림 벨(안 읽은 점), 프로필 아바타, 햄버거 메뉴(☰)</td><td>종목 전환 / 알림 목록 / 내 프로필(비로그인이면 로그인 화면) / <a href="ch00-before.html#menu">메뉴</a></td></tr>
+    <tr><td><strong>캐러셀</strong> (가로 밀기)</td><td>오늘 계획 → 이번 주(링 + 최근 7일 요약) → 컨디션 → 날씨. 클럽이 있으면 <strong>내 클럽</strong> 카드와 클럽 이벤트 카드도 등장</td><td>오늘 카드 주 버튼 → 기록 준비 화면 또는 계획 화면 / 컨디션 카드 → 코치 탭 / 내 클럽 카드 → 클럽 상세</td></tr>
+    <tr><td><strong>최근 활동</strong> 피드</td><td>최근 기록 카드 목록, 필터 칩 — 범위(전체·팔로잉·친구·본인 중 고름)와 기간(7·30·90일·전체), 오른쪽 위 <strong>전체 보기</strong></td><td>전체 보기 → 주행 기록 목록 / 카드 → 활동 상세</td></tr>
   </table>
+  <div class="shots">
+    <figure class="shot">
+      <img src="screenshots/02-home-feed.png" alt="최근 활동 피드" loading="lazy" width="332" height="720">
+      <figcaption><strong>최근 활동 피드</strong> — 필터 칩(본인 · 7일)으로 범위와 기간을 고릅니다. 기록이 없으면 “첫 라이딩을 기록해 보세요” 안내가 납니다.</figcaption>
+    </figure>
+  </div>
   <div class="tip">오늘 카드의 버튼은 종목에 따라 “러닝 기록 시작”처럼 바뀝니다. 버튼을 눌러도 바로 기록되지 않고 <strong>준비 화면</strong>이 먼저 열립니다(<a href="ch02-first-record.html#ready">2장</a>).</div>
+  <div class="info">최근 활동 피드는 로그인해야 볼 수 있습니다. 피드의 동영상은 소리를 끄고 무한 반복 재생되는데, 셀룰러에서도 재생됩니다(휴대폰의 저데이터 모드나 인터넷이 끊긴 경우는 예외). 카드를 누르면 전체화면으로 열고 좌우로 넘길 수 있습니다. 당겨서 새로고침도 됩니다.</div>
 
   <h3 id="stuck">자주 막히는 점</h3>
   <div class="warn">위치 권한을 “앱 사용 중에만”으로 두면 주머니에 넣고 달리거나 화면이 꺼졌을 때 기록이 끊길 수 있습니다. 휴대폰 설정 &gt; 애플리케이션 &gt; O-Rider &gt; 권한 &gt; 위치에서 <strong>항상 허용</strong>으로 바꿔 주세요.</div>
-  <div class="info">홈의 최근 활동이 비어 있으면 아직 저장된 기록이 없거나, 필터 칩이 좁은 기간·대상으로 설정된 경우입니다.</div>
+  <div class="info">홈의 최근 활동이 비어 있으면 아직 저장된 기록이 없거나, 필터 칩이 좁은 기간·대상으로 설정된 경우입니다. 로그아웃 상태에서는 피드가 비어 보입니다.</div>
 </section>
 
 <nav class="bottom-nav" aria-label="장 이동">
@@ -83,7 +108,7 @@
 </div>
 
 <footer>
-  <p>오라이더 앱 사용 설명서 (Android·iOS) · 개정 2026-10-18 · 2026년 10월 출시 버전 기준</p>
+  <p>오라이더 앱 사용 설명서 (Android·iOS) · 개정 2026-12-12 · 2026년 12월 출시 버전(1.6.40) 기준</p>
   <p>&copy; 2026 Miranae · <a href="https://orider.co.kr">O-Rider</a> · <a href="/web-manual/">웹 설명서</a></p>
 </footer>
 
