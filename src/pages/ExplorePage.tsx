@@ -345,7 +345,13 @@ const moduleCache = {
 
 /** `embedded`: 앱 탐색 임베드는 웹 경로(/explore/segments)가 아니어도 항상 보이는 화면이다. */
 export default function ExplorePage({ embedded = false }: { embedded?: boolean } = {}) {
-  return <SegmentSurface><ExploreSegmentsContent embedded={embedded} /></SegmentSurface>;
+  const [sp] = useSearchParams();
+  // 첫 진입 뒤 지도가 sport·z·c 를 URL 에 채워도 열린 설명이 닫히지 않게, 목록을 바꾸는 조건만 범위로 쓴다(#2152).
+  // 읽는 쪽(ExploreSegmentsContent 의 urlQuery·urlCategory·urlSport)과 같은 기본값으로 맞춘다.
+  const category = sp.get("cat");
+  const helpScope = JSON.stringify([sp.get("q") ?? "", category === "climb" || category === "flat" ? category : "all",
+    sp.get("sport") === "run" ? "run" : "bike"]);
+  return <SegmentSurface helpScope={helpScope}><ExploreSegmentsContent embedded={embedded} /></SegmentSurface>;
 }
 
 function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
