@@ -406,7 +406,10 @@
       "emptyDescription": "심박, 파워, 페이스 스트림이 충분히 기록되면 강도별 체류 시간이 자동으로 표시됩니다."
     },
     "criticalPace": {
-      "half": "하프"
+      "half": "하프",
+      "unitSec": "{{n}}초",
+      "unitMin": "{{n}}분",
+      "unitHour": "{{n}}시간"
     },
     "speedCurve": {
       "datasetLabel": "최고 평균 속도",

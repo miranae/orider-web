@@ -406,7 +406,10 @@
       "emptyDescription": "Cuando se registren datos de frecuencia cardiaca, potencia o ritmo durante buena parte de la actividad, aquí aparecerá el tiempo en cada zona de intensidad."
     },
     "criticalPace": {
-      "half": "Media"
+      "half": "Media",
+      "unitSec": "{{n}} s",
+      "unitMin": "{{n}} min",
+      "unitHour": "{{n}} h"
     },
     "speedCurve": {
       "datasetLabel": "Mejor velocidad media",
