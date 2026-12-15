@@ -11,12 +11,22 @@ export type MeetingPlaceTarget = { name?: string; point?: CoursePoint };
 
 /**
  * 「코스 출발 지점에서 모여요」를 골랐는데 출발 지점에 붙은 이름이 없을 때 집결 장소에 넣는 고정 문구(번역 열쇠).
- * 실내 모임의 「앱 실내 라이딩」처럼 주최자 언어로 저장하고, 한국어 원문이나 보는 사람 언어의 번역과 같으면 알아본다.
+ * 실내 모임의 「앱 실내 라이딩」처럼 주최자 언어로 저장하므로, 저장에 사용한 언어와 관계없이 알아본다.
  * 서버는 집결 장소를 글로만 받아서, 이 문구와 출발 지점 이름으로 「출발 지점 그 자리」를 알아본다.
  */
 export const COURSE_START_PLACE = '코스 출발 지점';
 
-const isCourseStartPhrase = (place: string) => place === COURSE_START_PLACE || place === mt(COURSE_START_PLACE);
+// 서버에는 번역된 문자열만 남는다. 이미 저장된 값은 번역을 바꾸더라도 이 목록에 보존한다.
+const savedCourseStartPhrases = new Set([
+  COURSE_START_PLACE,
+  'Course start',
+  'コースのスタート地点',
+  '路線起點',
+  'Início do percurso',
+  'Inicio del recorrido',
+]);
+
+const isCourseStartPhrase = (place: string) => savedCourseStartPhrases.has(place) || place === mt(COURSE_START_PLACE);
 
 /** 「코스 출발 지점에서 모여요」를 고르면 집결 장소에 넣는 글 — 출발 지점에 붙은 이름, 없으면 고정 문구. 위치를 모르는 코스는 빈 값. */
 export function courseStartPlaceText(meeting: Meeting): string {
