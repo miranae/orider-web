@@ -34,9 +34,13 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
   const worldViews = isProductionWorldEventEnabled();
   const spectatorSignal = useRef<(code?: number) => void>(() => {});
   const spectatorVisit = useMemo<SpectatorDiagnosticVisit>(() => ({disconnectedAt: null, mapRendered: null}), [scope]);
-  const world = useWorldEvent(activeState.data?.status === "LIVE" ? eventId : undefined,
+  // 권한 거부(4003)·Firestore 전용(4004)으로 데이터가 지워졌다가 다시 LIVE가 돼도
+  // 같은 화면에서 위치 소켓과 재조회가 반복되지 않도록 명시적 재시도까지 대체 경로를 쓴다.
+  const [deniedScope, setDeniedScope] = useState<string | null>(null);
+  useEffect(() => setDeniedScope(null), [scope]);
+  const world = useWorldEvent(activeState.data?.status === "LIVE" && deniedScope !== scope ? eventId : undefined,
     uid === services.auth.currentUser?.uid ? services.auth.currentUser : null, selectedUid, undefined, undefined, undefined, false, worldViews, spectatorVisit,
-    code => spectatorSignal.current(code));
+    code => { setDeniedScope(scope); spectatorSignal.current(code); });
   const worldActive = world !== null;
   const worldViewsRef = useRef(worldViews);
   worldViewsRef.current = worldViews;
@@ -327,5 +331,5 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
       if (spectatorVisit.mapRendered === participantSamplesConnection) participantSamplesConnection(shownWorldFrame, samples);
     } : undefined;
   return { ...shown, locationSource, onParticipantSamplesRendered, participantSamplesConnection,
-    reload: () => setRetry(v => v + 1) };
+    reload: () => { setDeniedScope(null); setRetry(v => v + 1); } };
 }

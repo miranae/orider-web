@@ -652,14 +652,17 @@ it("정차·재출발, 명단 정렬과 선택 변경은 월드에서 반영하�
   rerender({selectedUid: "rider-three"});
   expect(rider()).toMatchObject({status: "STOPPED", gapToSelectedM: null});
   expect(result.current.data?.selectedUid).toBe("rider-three");
-  for (let i = 3; i <= 5; i++) {
+  for (let i = 3; i <= 27; i++) {
     await act(async () => vi.advanceTimersByTimeAsync(2000));
-    frame = {...serverFrame(i), roster: [riding, other], track: "rider-three"};
+    const status = i % 2 === 0 ? "paused" : "riding";
+    const next = serverFrame(i);
+    frame = {...next, roster: [{...riding, state: status}, other], track: "rider-three",
+      markers: next.markers.map(marker => marker.uid === "rider-two" ? {...marker, status} : marker)};
     rerender({selectedUid: "rider-three"});
+    expect(rider()?.status).toBe(status === "paused" ? "STOPPED" : "RIDING");
   }
-  expect(rider()?.status).toBe("RIDING");
   expect(control.request).toHaveBeenCalledTimes(1);
-  frame = {...serverFrame(6), roster: [riding, other, {uid: "new", state: "riding"}]};
+  frame = {...serverFrame(28), roster: [riding, other, {uid: "new", state: "riding"}]};
   rerender({selectedUid: "rider-three"});
   await act(async () => vi.advanceTimersByTimeAsync(150));
   expect(control.request).toHaveBeenCalledTimes(2);
@@ -690,4 +693,27 @@ it("우선 구독의 초기 신호는 한 번만 조회하고 잠깐 끊긴 위�
   expect(currentSignal()?.[0]).toBeUndefined();
   await act(async () => vi.advanceTimersByTimeAsync(4100));
   expect(control.request).toHaveBeenCalledTimes(1);
+});
+
+it.each([4003, 4004])("위치 소켓 %s 후 API가 LIVE여도 직접 재시도하기 전에는 재구독하지 않는다", async code => {
+  world.production = world.spectatorSignals = true;
+  control.request.mockResolvedValue({data: data()});
+  vi.useFakeTimers();
+  const frame = serverFrame(1);
+  world.subscribe.mockImplementation((event, _user, _track, _viewport, signal) => event && !signal ? frame : null);
+  const {result} = renderHook(() => useMeetingSpectator("club", "meeting", "member"));
+  const location = () => fullWorld(world.subscribe.mock.calls).at(-1)!;
+  await act(async () => vi.advanceTimersByTimeAsync(200));
+  expect(location()[0]).toBe("meeting");
+  act(() => location()[9]!(code));
+  expect(result.current.data).toBeNull();
+  await act(async () => vi.advanceTimersByTimeAsync(16000));
+  expect(result.current.data?.status).toBe("LIVE");
+  expect(location()[0]).toBeUndefined();
+  expect(openLocationSignals()).toHaveLength(1);
+  expect(control.request).toHaveBeenCalledTimes(2);
+  act(() => result.current.reload());
+  await act(async () => vi.advanceTimersByTimeAsync(200));
+  expect(location()[0]).toBe("meeting");
+  expect(control.request).toHaveBeenCalledTimes(3);
 });
