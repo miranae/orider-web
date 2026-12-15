@@ -311,7 +311,7 @@
   "discordRoom": {
     "discord_voice_room": "Discordボイスルーム",
     "a_public_voice_room_for_riders": "参加者と観戦者が一緒に使う公開ボイスチャンネルで、ミーティングの終了・キャンセル後に自動で削除されます。",
-    "for_first_use_link_your_account": "初回はアカウントを連携し、OriderのDiscordサーバーに参加してください。Discordで参加者を右クリックすると、ボイス接続を切断できます。",
+    "for_first_use_link_your_account": "初回はアカウントを連携し、O.CLUBのDiscordサーバーに参加してください。Discordで参加者を右クリックすると、ボイス接続を切断できます。",
     "close_voice_room": "ボイスチャンネルを閉じる",
     "the_meeting_has_ended_its_voice": "ミーティングが終了したため、ボイスチャンネルを整理しています。",
     "could_not_confirm_the_voice_room": "ボイスチャンネルの状態を確認できませんでした。もう一度ご確認ください。",
@@ -321,7 +321,7 @@
     "preparing_the_room_please_check_again": "ボイスチャンネルを準備しています。しばらくしてから再度ご確認ください。",
     "removing_the_voice_room": "ボイスチャンネルを整理しています。",
     "link_discord_account": "Discordアカウントを連携",
-    "join_the_orider_discord_server": "OriderのDiscordサーバーに参加",
+    "join_the_orider_discord_server": "O.CLUBのDiscordサーバーに参加",
     "confirm_closing_the_voice_room": "ボイスチャンネルを閉じる確認",
     "closing_the_room_also_ends_the": "ボイスチャンネルを閉じると、接続中の人たちの通話も終了します。",
     "confirm_close": "チャンネルを閉じる",

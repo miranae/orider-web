@@ -330,7 +330,7 @@
   "discordRoom": {
     "discord_voice_room": "Discord voice room",
     "a_public_voice_room_for_riders": "A public voice room for riders and spectators, removed automatically when the meeting ends or is cancelled.",
-    "for_first_use_link_your_account": "For first use, link your account and join the ORider Discord server. Right-click a participant in Discord to disconnect them from voice.",
+    "for_first_use_link_your_account": "For first use, link your account and join the O.CLUB Discord server. Right-click a participant in Discord to disconnect them from voice.",
     "close_voice_room": "Close voice room",
     "the_meeting_has_ended_its_voice": "The meeting has ended. Its voice channel is being removed.",
     "could_not_confirm_the_voice_room": "Could not confirm the voice room. Please retry.",
@@ -340,7 +340,7 @@
     "preparing_the_room_please_check_again": "Preparing the room. Please check again shortly.",
     "removing_the_voice_room": "Removing the voice room…",
     "link_discord_account": "Link Discord account",
-    "join_the_orider_discord_server": "Join the ORider Discord server",
+    "join_the_orider_discord_server": "Join the O.CLUB Discord server",
     "confirm_closing_the_voice_room": "Confirm closing the voice room",
     "closing_the_room_also_ends_the": "Closing the room also ends the call for everyone connected.",
     "confirm_close": "Confirm close",

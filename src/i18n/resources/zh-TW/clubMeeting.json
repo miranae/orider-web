@@ -311,7 +311,7 @@
   "discordRoom": {
     "discord_voice_room": "Discord 語音聚會",
     "a_public_voice_room_for_riders": "參加者與觀看者共用的公開語音頻道，聚會結束或取消後會自動刪除。",
-    "for_first_use_link_your_account": "首次使用時，請連結帳號並加入 Orider Discord 伺服器。在 Discord 中對參加者按右鍵即可中斷其語音連線。",
+    "for_first_use_link_your_account": "首次使用時，請連結帳號並加入 O.CLUB Discord 伺服器。在 Discord 中對參加者按右鍵即可中斷其語音連線。",
     "close_voice_room": "關閉語音頻道",
     "the_meeting_has_ended_its_voice": "聚會已結束，正在清理語音頻道。",
     "could_not_confirm_the_voice_room": "無法確認語音頻道狀態，請再確認一次。",
@@ -321,7 +321,7 @@
     "preparing_the_room_please_check_again": "正在準備語音頻道，請稍後再確認。",
     "removing_the_voice_room": "正在清理語音頻道…",
     "link_discord_account": "連結 Discord 帳號",
-    "join_the_orider_discord_server": "加入 Orider Discord 伺服器",
+    "join_the_orider_discord_server": "加入 O.CLUB Discord 伺服器",
     "confirm_closing_the_voice_room": "確認關閉語音頻道",
     "closing_the_room_also_ends_the": "關閉語音頻道後，所有連線中的人通話也會結束。",
     "confirm_close": "確定關閉頻道",
