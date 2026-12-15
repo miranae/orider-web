@@ -61,7 +61,9 @@ const ELEVATION_BLOCK = {
   height: 92,
 } as const;
 const ORIDER_BRAND = "#11968C";
-const SMALL_MARK_PATH = smallMarkSvg.match(/<path d="([^"]+)"/)?.[1];
+const SMALL_MARK_TAG = smallMarkSvg.match(/<path\b[^>]*>/)?.[0];
+const SMALL_MARK_PATH = SMALL_MARK_TAG?.match(/\sd="([^"]+)"/)?.[1];
+const SMALL_MARK_SCALE = Number(SMALL_MARK_TAG?.match(/\stransform="scale\(([^)]+)\)"/)?.[1]);
 const ORIDER_BRAND_DARK = "#006F6C";
 const ORIDER_BRAND_LIGHT = "#4FD5D1";
 // mapbox-gl v3 공식 88×23 로고의 원본 벡터 경로. 지도 내보내기 귀속에 사용한다.
@@ -128,17 +130,17 @@ function drawContainedImage(
 
 function drawOriderMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {
   // 07_favicon의 소형 심볼을 사용한다. 카드 생성에 이미지 요청을 추가하지 않는다.
-  if (!SMALL_MARK_PATH) return;
+  if (!SMALL_MARK_PATH || !Number.isFinite(SMALL_MARK_SCALE) || SMALL_MARK_SCALE <= 0) return;
   ctx.save();
   ctx.fillStyle = ORIDER_BRAND;
   ctx.beginPath();
   ctx.roundRect(x, y, size, size, size * 0.22);
   ctx.fill();
-  const scale = size / 100;
-  ctx.translate(x - scale * 9, y - scale * 9);
-  ctx.scale(scale * 1.18, scale * 1.18);
+  const scale = size / 100 * SMALL_MARK_SCALE;
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
   ctx.fillStyle = "#FFFFFF";
-  ctx.fill(new Path2D(SMALL_MARK_PATH));
+  ctx.fill(new Path2D(SMALL_MARK_PATH), "evenodd");
   ctx.restore();
 }
 
