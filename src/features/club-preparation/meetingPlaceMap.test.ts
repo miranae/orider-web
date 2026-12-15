@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createSeed, type Meeting } from './domain';
-import { courseStartPlaceText, kakaoMapUrl, meetingPlaceTarget, naverMapUrl, placeAtCourseStart, placeSearchText } from './meetingPlaceMap';
+import { COURSE_START_PLACE, courseStartPlaceText, kakaoMapUrl, meetingPlaceTarget, naverMapUrl, placeAtCourseStart, placeSearchText } from './meetingPlaceMap';
 
 const PIN = '모임 집결 장소';
 const withCourse: Meeting = {
@@ -36,6 +36,17 @@ describe('집결 장소 지도 링크', () => {
     expect(kakaoMapUrl(target, PIN)).toBe(`https://map.kakao.com/link/search/${path('사당역 4번 출구')}`);
     expect(naverMapUrl(target)).toBe(`https://map.naver.com/p/search/${path('사당역 4번 출구')}`);
   });
+
+  const meetingTranslations = import.meta.glob<Record<string, string>>('../../i18n/resources/*/clubMeeting.json', {
+    eager: true,
+    import: 'default',
+  });
+  it.each(Object.values(meetingTranslations).map(messages => messages[COURSE_START_PLACE]))(
+    '다른 작성 언어로 저장된 출발점 “%s”도 같은 좌표에서 연다',
+    (place) => {
+      expect(meetingPlaceTarget({ ...withCourse, place })).toEqual({ point: { lat: 37.5117, lon: 126.9946 } });
+    },
+  );
 
   it('예전 모임에 남은 좌표 글자는 카카오맵 핀으로만 연다', () => {
     const target = meetingPlaceTarget({ ...withCourse, place: '37.51170, 126.99460' })!;
