@@ -326,7 +326,7 @@
   "discordRoom": {
     "discord_voice_room": "디스코드 음성 모임",
     "a_public_voice_room_for_riders": "참석자와 관전자가 함께 사용하는 공개 음성 채널이며, 모임 종료·취소 후 자동 삭제됩니다.",
-    "for_first_use_link_your_account": "처음에는 계정을 연결하고 오라이더 디스코드 서버에 참가해주세요. 디스코드에서 참가자를 우클릭하면 음성 연결을 끊을 수 있습니다.",
+    "for_first_use_link_your_account": "처음에는 계정을 연결하고 O.CLUB 디스코드 서버에 참가해주세요. 디스코드에서 참가자를 우클릭하면 음성 연결을 끊을 수 있습니다.",
     "close_voice_room": "음성 채널 닫기",
     "the_meeting_has_ended_its_voice": "모임이 끝나 음성 채널을 정리합니다.",
     "could_not_confirm_the_voice_room": "음성 채널 상태를 확인하지 못했어요. 다시 확인해주세요.",
@@ -336,7 +336,7 @@
     "preparing_the_room_please_check_again": "음성 채널을 준비하고 있어요. 잠시 후 다시 확인해주세요.",
     "removing_the_voice_room": "음성 채널을 정리하고 있어요.",
     "link_discord_account": "디스코드 계정 연결",
-    "join_the_orider_discord_server": "오라이더 디스코드 서버 참가",
+    "join_the_orider_discord_server": "O.CLUB 디스코드 서버 참가",
     "confirm_closing_the_voice_room": "음성 채널 닫기 확인",
     "closing_the_room_also_ends_the": "음성 채널을 닫으면 연결 중인 사람들의 통화도 끝납니다.",
     "confirm_close": "채널 닫기 확정",

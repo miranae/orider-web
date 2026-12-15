@@ -311,7 +311,7 @@
   "discordRoom": {
     "discord_voice_room": "Sala de voz de Discord",
     "a_public_voice_room_for_riders": "Sala de voz pública para participantes y espectadores; se elimina automáticamente cuando la salida termina o se cancela.",
-    "for_first_use_link_your_account": "La primera vez, vincula tu cuenta y únete al servidor de Discord de Orider. Haz clic derecho en un participante en Discord para desconectarlo de la voz.",
+    "for_first_use_link_your_account": "La primera vez, vincula tu cuenta y únete al servidor de Discord de O.CLUB. Haz clic derecho en un participante en Discord para desconectarlo de la voz.",
     "close_voice_room": "Cerrar sala de voz",
     "the_meeting_has_ended_its_voice": "La salida ha terminado. Se está eliminando su canal de voz.",
     "could_not_confirm_the_voice_room": "No se pudo confirmar la sala de voz. Inténtalo de nuevo.",
@@ -321,7 +321,7 @@
     "preparing_the_room_please_check_again": "Preparando la sala. Vuelve a comprobarlo en breve.",
     "removing_the_voice_room": "Eliminando la sala de voz…",
     "link_discord_account": "Vincular cuenta de Discord",
-    "join_the_orider_discord_server": "Unirse al servidor de Discord de Orider",
+    "join_the_orider_discord_server": "Unirse al servidor de Discord de O.CLUB",
     "confirm_closing_the_voice_room": "Confirmar cierre de la sala de voz",
     "closing_the_room_also_ends_the": "Al cerrar la sala también termina la llamada para todos los conectados.",
     "confirm_close": "Confirmar cierre",
