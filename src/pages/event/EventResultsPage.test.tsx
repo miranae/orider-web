@@ -10,6 +10,7 @@ import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import { setDocData, simulateLogin } from "../../__tests__/mocks/firebase";
 
 import { auth } from "../../services/firebase";
+import { EmbeddedNavigationContext } from "../../embedded/EmbeddedNavigationContext";
 import { getPublicUserProfile } from "../../services/publicProfiles";
 const paging = vi.hoisted(() => ({ page: vi.fn(), host: null as null | { uid: string; getIdTokenResult: () => Promise<{ claims: object }> } }));
 vi.mock("../../contexts/AuthContext", async original => {
@@ -99,6 +100,39 @@ describe("EventResultsPage group CTA", () => {
     expect(shouldShowResultsGroupCta("group-1", undefined, false, false, false)).toBe(false);
     expect(shouldShowResultsGroupCta("group-1", "group-1", false, true, false)).toBe(false);
     expect(shouldShowResultsGroupCta("group-1", "group-1", false, false, true)).toBe(false);
+  });
+});
+
+describe("EventResultsPage app install links (#2003)", () => {
+  const results = <Routes><Route path="/ko/event/:eventId/results" element={<EventResultsPage />} /></Routes>;
+  const inApp = <EmbeddedNavigationContext.Provider value={() => undefined}>{results}</EmbeddedNavigationContext.Provider>;
+
+  it("keeps the install links for a spectator on the browser web", async () => {
+    setDocData("events/first", { info: { name: "Spectator fixture", status: "FINISHED", type: "TOUR" } });
+    renderWithProviders(results, { route: "/ko/event/first/results" });
+    await screen.findByRole("heading", { name: "Spectator fixture" });
+    expect(await screen.findByRole("link", { name: /App Store/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Google Play/ })).toBeInTheDocument();
+  });
+
+  it("drops the install links and the then-empty card inside the app", async () => {
+    setDocData("events/first", { info: { name: "Spectator fixture", status: "FINISHED", type: "TOUR" } });
+    renderWithProviders(inApp, { route: "/ko/event/first/results" });
+    await screen.findByRole("heading", { name: "Spectator fixture" });
+    await waitFor(() => expect(paging.page).toHaveBeenCalled());
+    expect(screen.queryByRole("link", { name: /App Store/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Google Play/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("관전에서 다음 참여로 이어가세요")).not.toBeInTheDocument();
+  });
+
+  it("keeps the club continuation inside the app without the install links", async () => {
+    setDocData("groups/club-1", { name: "Fixture club", status: "active" });
+    setDocData("events/first", { info: { name: "Club spectator fixture", status: "FINISHED", type: "TOUR", groupId: "club-1" } });
+    renderWithProviders(inApp, { route: "/ko/event/first/results" });
+    expect(await screen.findByText("관전에서 다음 참여로 이어가세요")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Fixture club/ })).toBeInTheDocument();
+    expect(screen.queryByText("앱에서 라이딩 기록과 이벤트 알림을 받아보세요.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /App Store/ })).not.toBeInTheDocument();
   });
 });
 
