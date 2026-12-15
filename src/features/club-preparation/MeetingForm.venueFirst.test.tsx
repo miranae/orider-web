@@ -242,6 +242,10 @@ describe("실내·실외를 먼저 고르는 모임 작성 (#1779)", () => {
     expect(placeInput()).toHaveValue("");
     expect(screen.getByRole("link", { name: /출발 지점 주변 지도 열기/ })).toHaveAttribute("href",
       `https://map.kakao.com/link/map/${encodeURIComponent("코스 출발 지점")},37.5,127`);
+    fireEvent.change(placeInput()!, { target: { value: "Course start" } });
+    expect(startCheck()).not.toBeChecked();
+    fireEvent.change(placeInput()!, { target: { value: "Course start parking lot" } });
+    expect(placeInput()).toHaveValue("Course start parking lot");
     fireEvent.change(placeInput()!, { target: { value: "편의점 앞" } });
     // 직접 적은 이름은 그 이름으로 찾는다(끝의 「앞」은 검색에서만 뺌). 코스를 바꿔도 지킨다.
     expect(maps().getByRole("link", { name: /카카오맵/ })).toHaveAttribute("href",

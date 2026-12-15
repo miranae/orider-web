@@ -117,6 +117,7 @@ export default function MeetingForm({
   const [preview, setPreview] = useState(false);
   const [dateConfirmed, setDateConfirmed] = useState(false);
   const [outdoorChangesConfirmed, setOutdoorChangesConfirmed] = useState(false);
+  const [editingCustomPlace, setEditingCustomPlace] = useState(false);
   const dateCheckId = useId();
   const outdoorCheckId = useId();
   const placeStartCheckId = useId();
@@ -188,11 +189,12 @@ export default function MeetingForm({
   // (2026-12-15 모임 만들기 점검: 도로명주소는 넓은 구역이라 부정확했고, 출발 지점을 열어 주변을 눌러 보며 이름을 찾았다).
   // 참석자가 누를 지도 버튼은 「참석자는 …」 문장 바로 아래에 둬 출발 지점 주변 지도 버튼과 섞이지 않게 한다.
   const courseStart = courseStartPoint(draft);
-  const atCourseStart = placeAtCourseStart(draft);
+  const atCourseStart = !editingCustomPlace && placeAtCourseStart(draft);
   const placeTarget = meetingPlaceTarget(draft);
   const setPlace = (place: string) =>
     patch({ place, joins: draft.joins.map((join, index) => (index ? join : { ...join, place })) });
   const chooseCourseStart = (on: boolean) => {
+    setEditingCustomPlace(!on);
     if (on) {
       const place = courseStartPlaceText(draft);
       customPlace.current = draft.place;
@@ -290,7 +292,7 @@ export default function MeetingForm({
     };
     const leftIndoorPlace =
       venue === "outdoor" && (base.place === INDOOR_PLACE || base.place === mt(INDOOR_PLACE));
-    const clearedCoursePlace = dropCourse && (draft.place === autoPlace.current || placeAtCourseStart(draft));
+    const clearedCoursePlace = dropCourse && (draft.place === autoPlace.current || atCourseStart);
     if (dropCourse) autoPlace.current = null;
     setDraft({
       ...base,
@@ -776,6 +778,7 @@ export default function MeetingForm({
                 placeholder={mt("필수 · 모이는 곳")}
                 value={draft.place}
                 onChange={(e) => {
+                  setEditingCustomPlace(true);
                   autoPlace.current = null;
                   setPlace(e.target.value);
                 }}
@@ -807,7 +810,8 @@ export default function MeetingForm({
             // 위치를 모르는 코스로 바꾸면 비워서 주최자가 적게 한다. 주최자가 직접 적은 장소는 건드리지 않는다.
             const place = courseStartPlaceText(next);
             if (next.venue === "outdoor" && (newCourse || place !== courseStartPlaceText(draft))
-              && (!next.place.trim() || next.place === autoPlace.current || placeAtCourseStart(draft))) {
+              && (!next.place.trim() || next.place === autoPlace.current || atCourseStart)) {
+              setEditingCustomPlace(false);
               autoPlace.current = place || null;
               setDraft({ ...updated, place, joins: updated.joins.map((join, index) =>
                 index || (join.place.trim() && join.place !== next.place) ? join : { ...join, place }) });
