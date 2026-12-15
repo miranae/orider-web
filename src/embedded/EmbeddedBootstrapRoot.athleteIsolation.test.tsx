@@ -8,6 +8,10 @@ import { setDocData, setCallableImplementation, simulateLogout } from "../__test
 import { createMockProfile } from "../__tests__/fixtures/mockData";
 import type { EmbeddedBridge, HostBridgeEnvelope } from "./bridge";
 import EmbeddedBootstrapRoot from "./EmbeddedBootstrapRoot";
+// 표면이 lazy 로 여는 실제 선수 페이지를 수집 단계에서 미리 변환해 둔다. vi.dynamicImportSettled() 는 표면 청크만 기다리고
+// 그 렌더가 뒤늦게 시작하는 이 무거운 import 는 기다리지 않아, 게이트 부하에서 첫 findBy(5초)가 변환 중에 끝났다.
+// lazy()·Suspense 경로는 그대로 타고, 캐시된 모듈로 곧바로 풀린다.
+import "../pages/AthletePage";
 
 const isolated = vi.hoisted(() => ({
   auth: { currentUser: null, authStateReady: vi.fn().mockResolvedValue(undefined) },
