@@ -406,7 +406,10 @@
       "emptyDescription": "When heart-rate, power, or pace streams are recorded for enough of the activity, time in each intensity zone will appear here."
     },
     "criticalPace": {
-      "half": "Half"
+      "half": "Half",
+      "unitSec": "{{n}} s",
+      "unitMin": "{{n}} min",
+      "unitHour": "{{n}} h"
     },
     "speedCurve": {
       "datasetLabel": "Best average speed",
