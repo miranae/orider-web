@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { getDoc, getDocs, query, limit, startAfter } from "firebase/firestore";
 import { logClientError } from "../../services/errorLogger";
 import { Route, Routes, useNavigate } from "react-router-dom";
-import { displayRankFor, shouldShowResultsGroupCta, type ResultEntry } from "./EventResultsPage";
+import { completionShareCard, displayRankFor, shouldShowResultsGroupCta, type ResultEntry } from "./EventResultsPage";
 import EventResultsPage from "./EventResultsPage";
 import { isVerifiedEventFinisher } from "../../features/event/resultVerification";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
@@ -100,6 +100,24 @@ describe("EventResultsPage group CTA", () => {
     expect(shouldShowResultsGroupCta("group-1", undefined, false, false, false)).toBe(false);
     expect(shouldShowResultsGroupCta("group-1", "group-1", false, true, false)).toBe(false);
     expect(shouldShowResultsGroupCta("group-1", "group-1", false, false, true)).toBe(false);
+  });
+});
+
+describe("completion share card contents (#2166)", () => {
+  const t = (key: string, options?: Record<string, unknown>) => options ? `${key}:${JSON.stringify(options)}` : key;
+  const head = { name: "설악 그란폰도", date: "2027. 5. 16.", distanceKm: 112.4, elevationGain: 1840 };
+  const result = { displayName: "라이더", finishTime: 4 * 3_600_000, overallRank: 12, category: "A", rank: 3, avgSpeed: null };
+
+  it("adds distance, climb and the average speed worked out from the finish time", () => {
+    const card = completionShareCard(head, result, t);
+    expect(card).toMatchObject({ kind: "finished", badge: "shareCard.badge.finished", result: "4:00:00", riderName: "라이더" });
+    expect(card.metrics.map(metric => metric.value)).toEqual(["112.4 km", `${(1840).toLocaleString()} m`, "28.1 km/h"]);
+  });
+
+  it("prefers the recorded average speed and leaves out values the event does not have", () => {
+    const card = completionShareCard({ ...head, distanceKm: null, elevationGain: null }, { ...result, avgSpeed: 31.26 }, t);
+    expect(card.metrics).toEqual([{ label: "shareCard.metric.avgSpeed", value: "31.3 km/h" }]);
+    expect(completionShareCard({ ...head, distanceKm: null, elevationGain: null }, result, t).metrics).toEqual([]);
   });
 });
 
