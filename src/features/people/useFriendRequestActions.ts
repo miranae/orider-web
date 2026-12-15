@@ -13,6 +13,8 @@ import { useFriendListSignal } from "../ride-world/useFriendListSignal";
 import { FRIEND_LIST_PAGE_SIZE } from "../../hooks/useFriendList";
 
 export type FriendState = "friend" | "sent" | "received" | "none";
+/** 변경 신호 때 다시 읽을 사람 수 상한("더 보기"로 늘린 페이지들). 넘치면 먼저 불러온 사람부터 뺀다. */
+export const FRIEND_STATE_REFRESH_LIMIT = FRIEND_LIST_PAGE_SIZE * 5;
 export type PendingAction = "send" | "accept" | "cancel";
 
 /** 친구 요청 대상 — 사람 검색 결과와 친구 추천 카드가 같이 쓴다. */
@@ -23,7 +25,8 @@ export interface FriendRequestTarget {
 
 export interface FriendRequestActions {
   friendState: (id: string) => FriendState | undefined;
-  readPage: (targets: readonly string[]) => Promise<ReadonlyMap<string, FriendState> | undefined>;
+  /** `more` 는 "더 보기"로 붙인 페이지 — 앞 페이지와 함께 변경 신호 때 다시 읽는다. 없으면 새 목록으로 본다. */
+  readPage: (targets: readonly string[], more?: boolean) => Promise<ReadonlyMap<string, FriendState> | undefined>;
   pending: ReadonlyMap<string, PendingAction>;
   /** `analytics` 는 friend_request_send 이벤트에 그대로 붙는다(via 등). */
   send: (target: FriendRequestTarget, analytics: Record<string, unknown>) => Promise<void>;
@@ -44,14 +47,15 @@ export function useFriendRequestActions(): FriendRequestActions {
   const dialog = useDialog();
   const { acceptRequest, cancelRequest } = useFriends("actions");
   const scope = useMemo(() => ({ viewer: user, services }), [user, services]);
-  const latest = useRef<{ scope: typeof scope; ids: string[] }>(null);
+  // 지금 목록에 불러온 모든 페이지. 마지막 페이지만 기억하면 앞 페이지 버튼이 옛 관계로 남는다(#2335).
+  const shown = useRef<{ scope: typeof scope; ids: string[] }>(null);
   const [pending, setPending] = useState<ReadonlyMap<string, PendingAction>>(() => new Map());
   const [resolved, setResolved] = useState<{ scope: typeof scope; states: ReadonlyMap<string, FriendState> }>();
   const [localStatus, setLocalStatus] = useState<ReadonlyMap<string, { state: FriendState; base: FriendState | undefined }>>(() => new Map());
 
   useEffect(() => { setLocalStatus(new Map()); setPending(new Map()); }, [scope]);
 
-  const readPage = useCallback(async (targets: readonly string[], rememberPage = true) => {
+  const readIds = useCallback(async (targets: readonly string[], remember: "new" | "more" | false) => {
     const { viewer } = scope;
     if (!viewer || viewer.isAnonymous || !targets.length) return;
     const ids = [...new Set(targets)].filter(id => id && id !== viewer.uid).slice(0, FRIEND_LIST_PAGE_SIZE);
@@ -60,7 +64,10 @@ export function useFriendRequestActions(): FriendRequestActions {
     if (!authViewer || authViewer.uid !== viewer.uid) return;
     const current = () => services.auth.currentUser === authViewer && services.isSessionApproved?.(authViewer) !== false;
     if (!current()) return;
-    if (rememberPage) latest.current = { scope, ids };
+    if (remember) {
+      const kept = remember === "more" && shown.current?.scope === scope ? shown.current.ids.filter(id => !ids.includes(id)) : [];
+      shown.current = { scope, ids: [...kept, ...ids].slice(-FRIEND_STATE_REFRESH_LIMIT) };
+    }
     const read = async (...path: [string, string, string]) => {
       const page = await getDocsFromServer(query(collection(firestore, ...path),
         where(documentId(), "in", ids), limit(ids.length)));
@@ -90,9 +97,17 @@ export function useFriendRequestActions(): FriendRequestActions {
       });
     }
   }, [firestore, scope, services]);
+  const readPage = useCallback((targets: readonly string[], more = false) => {
+    if (!more) shown.current = null; // 새 검색이나 추천 목록 — 앞 목록은 더 이상 화면에 없다.
+    return readIds(targets, more ? "more" : "new");
+  }, [readIds]);
   const refreshRelationships = useCallback(() => {
-    if (latest.current?.scope === scope) void readPage(latest.current.ids);
-  }, [readPage, scope]);
+    if (shown.current?.scope !== scope) return;
+    const { ids } = shown.current;
+    for (let start = 0; start < ids.length; start += FRIEND_LIST_PAGE_SIZE) {
+      void readIds(ids.slice(start, start + FRIEND_LIST_PAGE_SIZE), false);
+    }
+  }, [readIds, scope]);
   useFriendListSignal(services, user, refreshRelationships, false);
 
   const subscribedState = (id: string) => resolved?.scope === scope ? resolved.states.get(id) : undefined;
@@ -116,7 +131,7 @@ export function useFriendRequestActions(): FriendRequestActions {
 
   const send = (target: FriendRequestTarget, analytics: Record<string, unknown>) => withPending(target.id, "send", async () => {
     if (!user || friendState(target.id) !== "none") return;
-    const relationships = await readPage([target.id], false);
+    const relationships = await readIds([target.id], false);
     if (relationships?.get(target.id) !== "none") return;
     setLocal(target.id, "sent");
     try {

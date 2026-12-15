@@ -226,6 +226,37 @@ it("rechecks an earlier result before sending so a newly existing friend receive
   expect(send).not.toHaveBeenCalled();
 });
 
+it("refreshes every loaded page on a relationship signal, not just the last one (#2335)", async () => {
+  search.mockResolvedValueOnce({ items: [person("a")], nextCursor: "c1" })
+    .mockResolvedValueOnce({ items: [person("b")], nextCursor: null });
+  renderPage("/ko/explore/athletes?q=rider");
+  await userEvent.click(await screen.findByTestId("E5-2-4"));
+  await screen.findByRole("link", { name: "rider-b" });
+
+  // 1페이지 사람(a)이 나에게 요청, 2페이지 사람(b)은 친구가 됨
+  setCollectionDocs("friend_requests/test-uid/items", [{ id: "a" }]);
+  setCollectionDocs("friends/test-uid/users", [{ id: "b" }]);
+  act(() => vi.mocked(useFriendListSignal).mock.lastCall![2]("incoming", "1767590000:000000003"));
+  expect(await within(row("rider-a")).findByRole("button", { name: "rider-a 친구 요청 수락" })).toBeInTheDocument();
+  expect(await within(row("rider-b")).findByRole("button", { name: "친구" })).toBeDisabled();
+});
+
+it("forgets the previous search's people once a new search replaces the list", async () => {
+  search.mockResolvedValueOnce({ items: [person("a")], nextCursor: null })
+    .mockResolvedValueOnce({ items: [person("b")], nextCursor: null });
+  renderPage("/ko/explore/athletes?q=rider");
+  await screen.findByRole("link", { name: "rider-a" });
+  const input = screen.getByTestId("E5-1-1");
+  await userEvent.clear(input);
+  await userEvent.type(input, "other{Enter}");
+  await screen.findByRole("link", { name: "rider-b" });
+
+  vi.mocked(where).mockClear();
+  act(() => vi.mocked(useFriendListSignal).mock.lastCall![2]("friends", "1767590000:000000004"));
+  await waitFor(() => expect(vi.mocked(where)).toHaveBeenCalledWith("__name__", "in", ["b"]));
+  expect(vi.mocked(where)).not.toHaveBeenCalledWith("__name__", "in", expect.arrayContaining(["a"]));
+});
+
 it.each([
   ["functions/unauthenticated", "로그인한 뒤 검색할 수 있어요."],
   ["functions/invalid-argument", "검색어를 1~100자로 입력해 주세요."],
