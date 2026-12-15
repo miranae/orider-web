@@ -27,6 +27,7 @@ import { Button, Card, Chip, Text } from "../../theme/components";
 import { useGroup } from "../../hooks/useGroup";
 import { useGroupNextEvents } from "../../hooks/useGroupNextEvents";
 import AppInstallLinks from "../../components/AppInstallLinks";
+import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import { buildOriderSharePayload, shareOrCopy } from "../../features/share/oriderShareText";
 import { createEventShareImage, shareEventImage } from "../../features/event/share/eventShareCard";
 import { isVerifiedEventFinisher } from "../../features/event/resultVerification";
@@ -167,6 +168,8 @@ export default function EventResultsPage() {
   useEffect(() => { setCsvNotice(null); }, [eventId]);
   const groupId = eventHead?.groupId;
   const { group, loading: groupLoading, error: groupError, inactive: groupInactive } = useGroup(groupId);
+  // #2003: 앱 안(임베드)에서는 이미 앱에 있으니 설치 안내를 빼고, 남는 이어가기 링크가 없으면 카드도 그리지 않는다.
+  const embedded = useEmbeddedMode();
   const { eventByGroup: nextEvents, incompleteGroups = new Set<string>() } = useGroupNextEvents(groupId ? [groupId] : [], eventId, true, user?.uid);
 
   const shareResults = async () => {
@@ -973,7 +976,7 @@ export default function EventResultsPage() {
           className="event-results-aside flex flex-col"
           style={{ gap: "var(--space-3)", alignSelf: "start", position: "sticky", top: 68 }}
         >
-          {!authLoading && !myResult && (
+          {!authLoading && !myResult && (!embedded || activeGroupId) && (
             <Card padding="none" style={{ padding: "var(--space-4)", borderColor: "color-mix(in oklch, var(--aqua) 30%, var(--line-soft))" }}>
               <Text as="div" variant="eyebrow">{t("resultsView.nextAction.eyebrow")}</Text>
               <div className="text-[length:var(--ft-subtitle-size)] font-semibold" style={{ color: "var(--ink-0)", marginTop: "var(--space-1)" }}>{t("resultsView.nextAction.title")}</div>
@@ -990,10 +993,12 @@ export default function EventResultsPage() {
                   </Link>
                 </div>
               )}
-              <div style={{ marginTop: "var(--space-3)", paddingTop: "var(--space-3)", borderTop: "1px solid var(--line-soft)" }}>
-                <div className="text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-3)", marginBottom: "var(--space-2)" }}>{t("resultsView.nextAction.app")}</div>
-                <AppInstallLinks compact appStoreLabel={t("resultsView.nextAction.ios")} playStoreLabel={t("resultsView.nextAction.android")} />
-              </div>
+              {!embedded && (
+                <div style={{ marginTop: "var(--space-3)", paddingTop: "var(--space-3)", borderTop: "1px solid var(--line-soft)" }}>
+                  <div className="text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-3)", marginBottom: "var(--space-2)" }}>{t("resultsView.nextAction.app")}</div>
+                  <AppInstallLinks compact appStoreLabel={t("resultsView.nextAction.ios")} playStoreLabel={t("resultsView.nextAction.android")} />
+                </div>
+              )}
             </Card>
           )}
           {/* 내 결과 */}
