@@ -47,9 +47,16 @@ it("keeps the saved course range when arrow keys are used in the sport picker", 
   const sport = await screen.findByRole("combobox", { name: courseKo["edit.sports"] });
   const range = screen.getByRole("status", { name: "Map range" });
   expect(range).toHaveTextContent("0–2");
+  // The range shortcut attaches to window in a passive effect after the streams render; under load
+  // findByRole can resolve before that effect runs. Each press either moves the start once or is
+  // dropped before the listener exists, so retry until it is live, then check the picker keys.
+  await waitFor(() => {
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(range).toHaveTextContent("1–2");
+  });
   fireEvent.keyDown(sport, { key: "ArrowRight" });
   fireEvent.keyDown(sport, { key: "ArrowLeft", shiftKey: true });
-  expect(range).toHaveTextContent("0–2");
-  fireEvent.keyDown(window, { key: "ArrowRight" });
   expect(range).toHaveTextContent("1–2");
+  fireEvent.keyDown(window, { key: "ArrowLeft" });
+  expect(range).toHaveTextContent("0–2");
 });

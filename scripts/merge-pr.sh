@@ -12,6 +12,7 @@
 #
 # Usage:
 #   scripts/merge-pr.sh [PR_NUMBER] [options]
+#   scripts/merge-pr.sh --check-args PR_NUMBER [options]
 #
 # Options:
 #   --test-file <path>        Repeatable; scoped tests for JSX-child deletion only (feature→dev).
@@ -59,27 +60,62 @@ DO_BUILD=1
 RUN_E2E=0
 WAIT_CHECKS=1
 KEEP_WORKTREE=0
+CHECK_ARGS=0
 PR_NUM=""
 TEST_FILES=()
 TEST_SCOPE_EVIDENCE=""
 
+# Identify the mode before parsing so errors preceding the flag use the same contract.
+for arg in "$@"; do
+  if [[ "$arg" == --check-args ]]; then
+    CHECK_ARGS=1
+    break
+  fi
+done
+
+usage() {
+  printf '%s\n' \
+    '사용법: scripts/merge-pr.sh [PR_NUMBER] [options]' \
+    '        scripts/merge-pr.sh --check-args PR_NUMBER [options]' \
+    '  --check-args: 봇 호출 인자만 검증합니다. 성공 0, 인자 오류 2.' \
+    '  --accept-review-blockers N: 검증 모드에서는 후속 이슈 번호 하나, MERGE_PR_EXPECTED_HEAD_SHA 및 AI 리뷰 실행이 필요합니다.'
+}
+
+arg_error() {
+  printf '%s\n' "$1" >&2
+  if [[ "$CHECK_ARGS" == 1 ]]; then
+    usage >&2
+  fi
+  exit 2
+}
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --check-args) ;;
     --test-file)
-      [[ -n "${2:-}" && "${2:-}" != -* ]] || { echo "--test-file 경로가 필요합니다." >&2; exit 2; }
+      [[ -n "${2:-}" && "${2:-}" != -* ]] || arg_error "--test-file 경로가 필요합니다."
       TEST_FILES+=("$2"); shift ;;
     --no-merge) DO_MERGE=0 ;;
     --no-review) RUN_REVIEW=0 ;;
     --accept-review-blockers)
-      [[ "${2:-}" =~ ^[0-9]+(,[0-9]+)*$ ]] \
-        || { echo "--accept-review-blockers: 콤마로 구분한 이슈 번호가 필요합니다." >&2; exit 2; }
+      if [[ "$CHECK_ARGS" == 1 ]]; then
+        [[ "${2:-}" =~ ^[1-9][0-9]*$ && -z "$ACCEPT_REVIEW_BLOCKERS" ]] \
+          || arg_error "--accept-review-blockers: 후속 이슈 번호 하나를 한 번만 지정해야 합니다."
+      else
+        [[ "${2:-}" =~ ^[0-9]+(,[0-9]+)*$ ]] \
+          || arg_error "--accept-review-blockers: 콤마로 구분한 이슈 번호가 필요합니다."
+      fi
       ACCEPT_REVIEW_BLOCKERS="$2"; shift ;;
     --self-review-file)
-      [[ -n "${2:-}" && "${2:-}" != -* ]] || { echo "--self-review-file 경로가 필요합니다." >&2; exit 2; }
-      SELF_REVIEW_FILE="$(realpath "$2")"; shift ;;
+      [[ -n "${2:-}" && "${2:-}" != -* ]] || arg_error "--self-review-file 경로가 필요합니다."
+      SELF_REVIEW_FILE="$2"; shift ;;
     --blockers-only|--major-and-blocker) REVIEW_SCOPE=blockers-only ;;
     --review-full) REVIEW_RANGE_MODE=full ;;
-    --review-since) REVIEW_SINCE="${2:-}"; shift ;;
+    --review-since)
+      if [[ "$CHECK_ARGS" == 1 ]]; then
+        [[ -n "${2:-}" && "${2:-}" != -* ]] || arg_error "--review-since REF 값이 필요합니다."
+      fi
+      REVIEW_SINCE="${2:-}"; shift ;;
     --all-findings) REVIEW_SCOPE=all-findings ;;
     --no-visual-check) REQUIRE_VISUAL_CHECK=0 ;;
     --require-github-review) REQUIRE_GITHUB_REVIEW=1 ;;
@@ -87,11 +123,29 @@ while [[ $# -gt 0 ]]; do
     --e2e) RUN_E2E=1 ;;
     --no-wait) WAIT_CHECKS=0 ;;
     --keep-worktree) KEEP_WORKTREE=1 ;;
-    [0-9]*) PR_NUM="$1" ;;
-    *) echo "알 수 없는 인자: $1" >&2; exit 2 ;;
+    [0-9]*)
+      if [[ "$CHECK_ARGS" == 1 ]]; then
+        [[ "$1" =~ ^[1-9][0-9]*$ ]] || arg_error "잘못된 PR 번호: $1"
+        [[ -z "$PR_NUM" ]] || arg_error "PR 번호는 하나만 지정해야 합니다."
+      fi
+      PR_NUM="$1" ;;
+    *) arg_error "알 수 없는 인자: $1" ;;
   esac
   shift
 done
+
+if [[ "$CHECK_ARGS" == 1 ]]; then
+  [[ -n "$PR_NUM" ]] || arg_error "PR 번호가 필요합니다."
+  if [[ -n "$ACCEPT_REVIEW_BLOCKERS" ]]; then
+    [[ "$RUN_REVIEW" == 1 ]] || arg_error "--accept-review-blockers에는 AI 리뷰 실행이 필요합니다."
+    [[ -n "$PINNED_HEAD" ]] || arg_error "--accept-review-blockers에는 MERGE_PR_EXPECTED_HEAD_SHA가 필요합니다."
+  fi
+  exit 0
+fi
+
+if [[ -n "$SELF_REVIEW_FILE" ]]; then
+  SELF_REVIEW_FILE="$(realpath "$SELF_REVIEW_FILE")"
+fi
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
