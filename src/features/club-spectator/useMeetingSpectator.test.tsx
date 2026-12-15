@@ -588,10 +588,11 @@ it("월드 프레임이 주행자를 모두 담는 동안 운영 관전 위치 �
   act(() => socket?.[4]?.changed("1790000000:000000000"));
   await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
   expect(control.request).toHaveBeenCalledTimes(1);
-  // 권한 끊김은 커버 중에도 화면을 비우고 다시 확인한다.
+  // 신호 전용 소켓을 닫은 동안 위치 소켓에서 직접 권한 철회를 받는다.
   frame = serverFrame(2);
   rerender();
-  act(() => socket?.[4]?.disconnected(4003));
+  expect(world.subscribe.mock.calls.findLast(call => call[4]?.topic === "spectator")?.[0]).toBeUndefined();
+  act(() => fullWorld(world.subscribe.mock.calls).at(-1)?.[9]?.(4003));
   expect(result.current.data).toBeNull();
 });
 
@@ -628,4 +629,65 @@ it("운영 월드 관전이 꺼져 있거나 주행 중이 아니면 위치 출�
   const open = renderHook(() => useMeetingSpectator("club", "meeting", "member"));
   await waitFor(() => expect(open.result.current.data?.status).toBe("OPEN"));
   expect(open.result.current.locationSource).toBe("normal");
+});
+
+it("정차·재출발, 명단 정렬과 선택 변경은 월드에서 반영하고 새 참가자만 다시 확인한다", async () => {
+  world.production = true;
+  control.request.mockImplementation(async ({selectedUid}) => ({data: {...data(), selectedUid}}));
+  const {result, rerender} = renderHook(({selectedUid}) => useMeetingSpectator("club", "meeting", "member", selectedUid),
+    {initialProps: {selectedUid: "rider-one"}});
+  await waitFor(() => expect(result.current.data).toBeTruthy());
+  vi.useFakeTimers();
+  const riding = {uid: "rider-two", state: "riding"};
+  const other = {uid: "rider-one", state: "riding"};
+  const base = serverFrame(1);
+  let frame: WorldEventFrame = {...base, track: "rider-one", roster: [riding, other],
+    markers: base.markers.map(marker => ({...marker, gapToSelectedM: 120, selectedGapExpiresAtMs: Date.now() + 20000}))};
+  world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : frame);
+  const rider = () => result.current.data?.locations.find(row => row.uid === "rider-two");
+  rerender({selectedUid: "rider-one"});
+  expect(rider()).toMatchObject({status: "RIDING", gapToSelectedM: 120});
+  frame = {...base, revision: 2, track: "rider-one", roster: [other, {...riding, state: "paused"}],
+    markers: base.markers.map(marker => marker.uid === "rider-two" ? {...marker, status: "paused"} : marker)};
+  rerender({selectedUid: "rider-three"});
+  expect(rider()).toMatchObject({status: "STOPPED", gapToSelectedM: null});
+  expect(result.current.data?.selectedUid).toBe("rider-three");
+  for (let i = 3; i <= 5; i++) {
+    await act(async () => vi.advanceTimersByTimeAsync(2000));
+    frame = {...serverFrame(i), roster: [riding, other], track: "rider-three"};
+    rerender({selectedUid: "rider-three"});
+  }
+  expect(rider()?.status).toBe("RIDING");
+  expect(control.request).toHaveBeenCalledTimes(1);
+  frame = {...serverFrame(6), roster: [riding, other, {uid: "new", state: "riding"}]};
+  rerender({selectedUid: "rider-three"});
+  await act(async () => vi.advanceTimersByTimeAsync(150));
+  expect(control.request).toHaveBeenCalledTimes(2);
+});
+
+it("우선 구독의 초기 신호는 한 번만 조회하고 잠깐 끊긴 위치가 복구되면 대체 조회를 취소한다", async () => {
+  world.production = world.spectatorSignals = true;
+  control.request.mockResolvedValue({data: data()});
+  vi.useFakeTimers();
+  const {result, rerender} = renderHook(() => useMeetingSpectator("club", "meeting", "member"));
+  await act(async () => vi.advanceTimersByTimeAsync(20));
+  expect(control.signals).toHaveLength(4);
+  act(() => control.signals.forEach(signal => signal.next()));
+  await act(async () => vi.advanceTimersByTimeAsync(150));
+  expect(result.current.data).toBeTruthy();
+  let frame: WorldEventFrame | null = serverFrame(1);
+  world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : frame);
+  const currentSignal = () => world.subscribe.mock.calls.findLast(call => call[4]?.topic === "spectator");
+  rerender();
+  expect(currentSignal()?.[0]).toBeUndefined();
+  frame = null;
+  rerender();
+  expect(currentSignal()?.[0]).toBe("meeting");
+  act(() => currentSignal()?.[4]?.changed("1:0"));
+  await act(async () => vi.advanceTimersByTimeAsync(1000));
+  frame = serverFrame(2);
+  rerender();
+  expect(currentSignal()?.[0]).toBeUndefined();
+  await act(async () => vi.advanceTimersByTimeAsync(4100));
+  expect(control.request).toHaveBeenCalledTimes(1);
 });

@@ -34,7 +34,7 @@ const sameProgress = (a: SpectatorRider, b: SpectatorRider) => progressKeys.ever
 
 /**
  * 월드(Redis) 위치·진행·격차를 받은 즉시 반영한다(P11 Redis 실시간 경로 예외).
- * 위치·속도·파워·상태는 더 최신 표본일 때만 옮긴다. 화면 위치보다 오래된 표본은 위치도 진행도 되돌리지 않는다.
+ * 위치·속도·파워는 더 최신 표본일 때만 옮긴다. 화면 위치보다 오래된 표본은 위치도 진행도 되돌리지 않는다.
  * 진행·격차는 P6(다시 계산하지 않음): 명단의 주행(RIDING) 참가자 마커에 서버 진행 필드가 있으면 그대로 쓴다.
  * 코스 없는 야외 모임은 위치·속도·파워·상태만 옮기고 진행·격차는 없음(null)으로 둔다(#4215).
  * 월드가 정상일 때만 호출한다(장애·정지·미연결 시 호출하지 않음).
@@ -56,20 +56,20 @@ export function applyWorldFrame(snapshot: MeetingSpectatorSnapshot, frame: World
     const powerLive = typeof marker.power === "number" && typeof marker.powerExpiresAtMs === "number" && marker.powerExpiresAtMs > now;
     const ended = prior?.status === "FINISHED" || prior?.status === "DNF";
     const server = course && riding.has(uid) ? serverProgress(marker) : null;
-    // 같은 표본이면 위치는 그대로 두고 서버 진행·격차만 갱신한다(선두 이동 재전송 포함).
+    const status = ended ? prior.status : marker.eventStatus === "lost_signal" ? "LOST_SIGNAL" : marker.status === "paused" ? "STOPPED" : "RIDING";
+    // 같은 표본에도 정차/재출발과 서버 격차가 바뀔 수 있다. 좌표는 그대로 둔다.
     // 더 최신 표본이면 위치·속도·파워·상태를 옮기고 진행·격차는 직전 값을 남겼다가 서버 필드가 있으면 덮는다.
-    let row: SpectatorRider = prior && prior.sampledAtMs === marker.capturedAt ? prior : {
+    let row: SpectatorRider = prior && prior.sampledAtMs === marker.capturedAt ? {...prior, status} : {
       uid, displayName: prior?.displayName ?? names.get(uid) ?? "회원", courseId: course?.courseId ?? null,
       lat: marker.lat, lng: marker.lon, sampledAtMs: marker.capturedAt, progressM: prior?.progressM ?? null,
       speedMps: typeof marker.speedMps === "number" && marker.speedMps >= 0 && marker.speedMps <= 100 ? marker.speedMps : null,
       powerWatts: powerLive ? marker.power! : null, powerExpiresAtMs: powerLive ? marker.powerExpiresAtMs! : null,
       gapToLeaderM: prior?.gapToLeaderM ?? null, leaderGapExpiresAtMs: prior?.leaderGapExpiresAtMs ?? null,
       gapToSelectedM: prior?.gapToSelectedM ?? null, selectedGapExpiresAtMs: prior?.selectedGapExpiresAtMs ?? null,
-      status: ended ? prior.status : marker.eventStatus === "lost_signal" ? "LOST_SIGNAL" : marker.status === "paused" ? "STOPPED" : "RIDING",
+      status,
     };
     if (server) row = withProgress(row, server, selectedMatches);
-    if (row === prior) continue;
-    if (prior && row.sampledAtMs === prior.sampledAtMs && sameProgress(prior, row)) continue;
+    if (prior && row.sampledAtMs === prior.sampledAtMs && row.status === prior.status && sameProgress(prior, row)) continue;
     rows.set(uid, row);
     changed = true;
   }
