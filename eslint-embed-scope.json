@@ -498,6 +498,7 @@
   "src/features/event/form/eventFormUtils.ts",
   "src/features/event/register/eventRegistrationUtils.ts",
   "src/features/event/resultVerification.ts",
+  "src/features/event/share/EventShareCardDialog.tsx",
   "src/features/event/share/eventShareCard.ts",
   "src/features/event/share/publicEventUrl.ts",
   "src/features/event/viewerPresence.ts",
