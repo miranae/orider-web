@@ -8,6 +8,7 @@ import { isPermissionDeniedError } from "../../utils/firebaseErrors";
 import { useEmbeddedBackTo, useEmbeddedHostCapabilities, useEmbeddedMode, useEmbeddedNavigation } from "../../embedded/EmbeddedNavigationContext";
 import MeetingInviteShare from "../../features/club-preparation/MeetingInviteShare";
 import MeetingDiscord from "../../features/club-preparation/MeetingDiscord";
+import MeetingPlaceMaps from "../../features/club-preparation/MeetingPlaceMaps";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Pencil, RefreshCw, Users } from "lucide-react";
 import { useLocation, useParams, useSearchParams } from "react-router-dom";
@@ -525,6 +526,7 @@ function ServerMeetingDetail({
           <span>
             <MapPin size={ICON_SIZE.md} aria-hidden="true" />
             {meeting.place}
+            <MeetingPlaceMaps meeting={meeting} />
           </span>
           <span>
             <Users size={ICON_SIZE.md} aria-hidden="true" />

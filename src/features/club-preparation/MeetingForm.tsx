@@ -4,14 +4,18 @@ import { logClientError } from "../../services/errorLogger";
 import { mt } from "./meetingText";
 import { twoDecimals } from "./checkpointPresentation";
 import { useEffect, useId, useRef, useState } from "react";
-import { Button } from "../../theme/components/Button";
+import { ExternalLink, MapPin } from "lucide-react";
+import { Button, buttonClass } from "../../theme/components/Button";
 import { Checkbox } from "../../theme/components/Checkbox";
 import { Disclosure } from "../../theme/components/Disclosure";
 import { Stack } from "../../theme/components/Stack";
 import { Field, Input, Select, Textarea } from "../../theme/components/Input";
+import { ICON_SIZE } from "../../theme/tokens/icon";
 import type { CourseSource, Meeting, MeetingVenue, State } from "./domain";
 import { courseFitsVenue, meetingCourseIssue } from "./domain";
-import { clearCourse, courseStartPlace } from "./meetingCoursePlan";
+import { clearCourse, courseStartPoint } from "./meetingCoursePlan";
+import { COURSE_START_PLACE, courseStartPlaceText, kakaoMapUrl, meetingPlaceTarget, placeAtCourseStart } from "./meetingPlaceMap";
+import MeetingPlaceMaps from "./MeetingPlaceMaps";
 import CoursePreparation from "./CoursePreparation";
 import CoursePreview, { CourseSummary } from "./CoursePreview";
 import { readMeetingChoices, rememberMeetingChoice } from "./meetingChoices";
@@ -115,8 +119,12 @@ export default function MeetingForm({
   const [outdoorChangesConfirmed, setOutdoorChangesConfirmed] = useState(false);
   const dateCheckId = useId();
   const outdoorCheckId = useId();
+  const placeStartCheckId = useId();
+  const placeFixedId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const autoPlace = useRef<string | null>(recovery.autoPlace ?? null);
+  // 「코스 출발 지점에서 모여요」를 켜기 전에 주최자가 적어 둔 집결 장소 — 다시 끄면 돌려준다.
+  const customPlace = useRef("");
   const courseReadyRef = useRef<HTMLSelectElement>(null);
   const [courseFocusRequest, setCourseFocusRequest] = useState(
     focusCourseReady ? 1 : 0,
@@ -174,6 +182,66 @@ export default function MeetingForm({
   });
   const indoor = draft.venue === "indoor";
   const startLabel = indoor ? mt("출발 일시") : mt("집결 일시");
+  // 집결 장소. 위치를 아는 실외 코스를 고르면 「코스 출발 지점에서 모여요」로 출발 지점 그 자리를 집결 장소로 둔다 —
+  // 집결 장소 글은 출발 지점 이름(없으면 고정 문구)이 되고, 모임 화면 카카오맵 버튼은 그 위치에 바로 핀을 꽂는다.
+  // 끄면 직접 적은 이름으로 찾으므로 출발 지점 주변 지도를 열어 모일 곳의 이름을 찾게 한다
+  // (2026-12-15 모임 만들기 점검: 도로명주소는 넓은 구역이라 부정확했고, 출발 지점을 열어 주변을 눌러 보며 이름을 찾았다).
+  // 참석자가 누를 지도 버튼은 「참석자는 …」 문장 바로 아래에 둬 출발 지점 주변 지도 버튼과 섞이지 않게 한다.
+  const courseStart = courseStartPoint(draft);
+  const atCourseStart = placeAtCourseStart(draft);
+  const placeTarget = meetingPlaceTarget(draft);
+  const setPlace = (place: string) =>
+    patch({ place, joins: draft.joins.map((join, index) => (index ? join : { ...join, place })) });
+  const chooseCourseStart = (on: boolean) => {
+    if (on) {
+      const place = courseStartPlaceText(draft);
+      customPlace.current = draft.place;
+      autoPlace.current = place;
+      setPlace(place);
+    } else {
+      autoPlace.current = null;
+      setPlace(customPlace.current);
+    }
+  };
+  const attendeeMaps = placeTarget && (
+    <>
+      {placeTarget.name && <span>{mt("참석자는 아래 지도 버튼으로 이 이름을 찾아요. 눌러서 맞는 곳이 나오는지 확인해 보세요.")}</span>}
+      <MeetingPlaceMaps meeting={draft} />
+    </>
+  );
+  const placeHint = (
+    <span className="cp-place-hint">
+      {atCourseStart ? (
+        <>
+          <span>
+            {placeTarget?.name
+              ? mt("카카오맵은 출발 지점 위치 그대로, 네이버 지도는 이 이름으로 찾아요. 눌러서 맞는지 확인해 보세요.")
+              : mt("출발 지점에 따로 붙은 이름이 없어 「코스 출발 지점」으로 보여요. 참석자는 카카오맵에서 정확한 위치를 봐요.")}
+          </span>
+          <MeetingPlaceMaps meeting={draft} />
+        </>
+      ) : courseStart ? (
+        <>
+          <span>{mt("출발 지점 주변 지도에서 모일 곳을 눌러 보고, 나오는 이름을 그대로 적어 주세요.")}</span>
+          <a
+            className={buttonClass({ variant: "secondary", size: "sm" })}
+            href={kakaoMapUrl({ point: courseStart }, mt(COURSE_START_PLACE))}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {mt("출발 지점 주변 지도 열기")}
+            <ExternalLink size={ICON_SIZE.sm} aria-hidden="true" />
+          </a>
+          {attendeeMaps}
+        </>
+      ) : (
+        <>
+          {!draft.courseSource && <span>{mt("아래에서 코스를 고르면 코스 출발 지점을 집결 장소로 쓸 수 있어요.")}</span>}
+          {attendeeMaps || <span>{mt("지도 앱에서 검색되는 이름 그대로 적어 주세요. 예: 반포한강공원 세빛섬")}</span>}
+        </>
+      )}
+    </span>
+  );
   const locale = english ? "en" : "ko";
   const convertsOutdoor = existing && initial.venue === "outdoor" && indoor;
   /**
@@ -222,7 +290,7 @@ export default function MeetingForm({
     };
     const leftIndoorPlace =
       venue === "outdoor" && (base.place === INDOOR_PLACE || base.place === mt(INDOOR_PLACE));
-    const clearedCoursePlace = dropCourse && draft.place === autoPlace.current;
+    const clearedCoursePlace = dropCourse && (draft.place === autoPlace.current || placeAtCourseStart(draft));
     if (dropCourse) autoPlace.current = null;
     setDraft({
       ...base,
@@ -676,24 +744,43 @@ export default function MeetingForm({
           />
         </Field>
         {!indoor && (
-          <Field label={mt("집결 장소")} htmlFor="meeting-place" error={fixTarget === "place" ? saveError : undefined}>
-            <Input
-              id="meeting-place"
-              maxLength={300}
-              required
-              invalid={fixTarget === "place"}
-              placeholder={mt("필수 · 모이는 곳")}
-              value={draft.place}
-              onChange={(e) => {
-                autoPlace.current = null;
-                patch({
-                  place: e.target.value,
-                  joins: draft.joins.map((join, index) =>
-                    index ? join : { ...join, place: e.target.value },
-                  ),
-                });
-              }}
-            />
+          <Field
+            label={mt("집결 장소")}
+            htmlFor={atCourseStart ? undefined : "meeting-place"}
+            hint={placeHint}
+            error={fixTarget === "place" ? saveError : undefined}
+          >
+            {courseStart && (
+              <Stack direction="row" align="center" className="cp-place-start-check">
+                <Checkbox
+                  id={placeStartCheckId}
+                  aria-label={mt("코스 출발 지점에서 모여요")}
+                  checked={atCourseStart}
+                  aria-describedby={atCourseStart ? placeFixedId : undefined}
+                  onChange={(event) => chooseCourseStart(event.target.checked)}
+                />
+                <label htmlFor={placeStartCheckId}>{mt("코스 출발 지점에서 모여요")}</label>
+              </Stack>
+            )}
+            {atCourseStart ? (
+              <p className="cp-place-fixed" id={placeFixedId}>
+                <MapPin size={ICON_SIZE.md} aria-hidden="true" />
+                <strong>{draft.place}</strong>
+              </p>
+            ) : (
+              <Input
+                id="meeting-place"
+                maxLength={300}
+                required
+                invalid={fixTarget === "place"}
+                placeholder={mt("필수 · 모이는 곳")}
+                value={draft.place}
+                onChange={(e) => {
+                  autoPlace.current = null;
+                  setPlace(e.target.value);
+                }}
+              />
+            )}
           </Field>
         )}
         <Field label={mt("모임 이름")} htmlFor="meeting-title">
@@ -716,9 +803,11 @@ export default function MeetingForm({
             const untouched = !next.title.trim() || next.title === courseTitle(draft.courseSource);
             const newCourse = !sameCourseSource(next.courseSource, draft.courseSource);
             const updated = title && untouched && newCourse ? { ...next, title } : next;
-            const place = courseStartPlace(next);
-            if (next.venue === "outdoor" && (newCourse || place !== courseStartPlace(draft))
-              && (!next.place.trim() || next.place === autoPlace.current)) {
+            // 집결 장소가 비었거나, 자동으로 채운 그대로거나, 코스 출발 지점이면 새 코스의 출발 지점을 따른다.
+            // 위치를 모르는 코스로 바꾸면 비워서 주최자가 적게 한다. 주최자가 직접 적은 장소는 건드리지 않는다.
+            const place = courseStartPlaceText(next);
+            if (next.venue === "outdoor" && (newCourse || place !== courseStartPlaceText(draft))
+              && (!next.place.trim() || next.place === autoPlace.current || placeAtCourseStart(draft))) {
               autoPlace.current = place || null;
               setDraft({ ...updated, place, joins: updated.joins.map((join, index) =>
                 index || (join.place.trim() && join.place !== next.place) ? join : { ...join, place }) });

@@ -5,6 +5,8 @@ import { ChevronRight, Mountain, Pencil, Route } from "lucide-react";
 import { Card, Chip, Disclosure, IconButton } from "../../theme/components";
 import type { Meeting } from "./domain";
 import ClubCourseMap from "./ClubCourseMap";
+import CourseStartLink from "./CourseStartLink";
+import { meetingPlaceTarget } from "./meetingPlaceMap";
 import "./coursePreview.css";
 import { checkpointTypeLabel, twoDecimals } from "./checkpointPresentation";
 import { MeetingSegmentCards } from "./MeetingSegments";
@@ -121,6 +123,8 @@ export default function CoursePreview({
       )}
       {summary}
       {(highlights || showEmpty) && <p>{highlights || mt("함께 달릴 코스의 특징과 보급 장소를 준비하고 있어요.")}</p>}
+      {/* 주최자가 코스 출발 지점과 다른 곳을 집결 장소로 적었으면 코스가 시작하는 자리를 따로 알려 준다. */}
+      {!meetingPlaceTarget(meeting)?.point && <CourseStartLink meeting={meeting} />}
       <ClubCourseMap meeting={meeting} onPrepareCourse={onPrepareCourse} hideWhenEmpty={!showEmpty} />
       {meeting.courseSource && (
         <p className="cp-muted">

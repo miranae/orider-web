@@ -111,6 +111,22 @@ describe('코스부터 준비하는 모집 작성',()=>{
     expect(screen.getByRole('region',{name:'코스 체크포인트'}).textContent).toContain('중간 카페');
     expect(screen.queryByRole('link',{name:/기존 세그먼트 상세/})).toBeNull();
   });
+  it('고른 실외 코스 카드에서 출발 지점을 카카오맵 핀으로 연다',()=>{
+    const meeting={...createSeed().meetings[2]!,place:'편의점 앞',courseSource:{kind:'gpx' as const,name:'가을 GPX'},courseCheckpoints:[],segments:[],
+      courseTrack:{fileName:'autumn.gpx',distanceKm:1,points:[{lat:37,lon:127},{lat:37.01,lon:127.01}]}};
+    render(<CoursePreparation meeting={meeting} onChange={vi.fn()} onBusyChange={vi.fn()}/>);
+    // 이름 없는 GPX 출발점은 「코스 출발 지점」 이름표를 단 핀으로 연다.
+    expect(screen.getByRole('link',{name:'출발 지점 카카오맵에서 보기'})).toHaveAttribute('href',`https://map.kakao.com/link/map/${encodeURIComponent('코스 출발 지점')},37,127`);
+  });
+  it('코스 소개는 집결 장소가 코스 출발점 그 자리면 출발 지점을 따로 띄우지 않는다',()=>{
+    const base={...createSeed().meetings[2]!,courseSource:{kind:'saved-course' as const,id:'river',name:'강변'},
+      courseTrack:{fileName:'river.gpx',distanceKm:1,points:[{lat:37,lon:127},{lat:37.01,lon:127.01}]},
+      courseCheckpoints:[{name:'강변공원 북문',type:'START',source:'course' as const,distanceKm:0,lat:37,lon:127}]};
+    const {rerender}=render(<CoursePreview meeting={{...base,place:'강변공원 북문'}}/>);
+    expect(screen.queryByRole('link',{name:'출발 지점 카카오맵에서 보기'})).toBeNull();
+    rerender(<CoursePreview meeting={{...base,place:'편의점 앞'}}/>);
+    expect(screen.getByRole('link',{name:'출발 지점 카카오맵에서 보기'})).toHaveAttribute('href',`https://map.kakao.com/link/map/${encodeURIComponent('강변공원 북문')},37,127`);
+  });
   it('앱 내장 실내 코스를 고르면 번들 GPX 경로와 내장 코스 출처를 적용한다',async()=>{
     // 실내 모임 코스로 앱 내장 코스(새만금 등)를 고를 수 없어 출발이 보류됐다(orider-g1-web#3677).
     const initial={...createSeed().meetings[2]!,venue:'indoor' as const,courseSource:undefined,distanceKm:undefined,elevationGainM:undefined,courseHighlights:'',courseStops:[],courseCheckpoints:[],segments:[],courseTrack:undefined};

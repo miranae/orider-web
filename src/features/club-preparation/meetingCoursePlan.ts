@@ -20,18 +20,29 @@ function isFinishCheckpoint(point: CourseCheckpoint): boolean {
     || /^(?:도착|도착점|finish|end)$/i.test(point.name.trim());
 }
 
+const hasCoordinates = (point: { lat?: number; lon?: number } | undefined): point is CoursePoint =>
+  point?.lat !== undefined && point.lon !== undefined && Math.abs(point.lat) <= 90 && Math.abs(point.lon) <= 180;
+
+/** 실외 모임 코스가 시작하는 자리. 앱 내장(실내) 코스나 위치를 모르는 코스는 없다. */
+export function courseStartPoint(meeting: Meeting): CoursePoint | undefined {
+  if (meeting.venue !== 'outdoor' || !meeting.courseSource || meeting.courseSource.kind === 'builtin') return undefined;
+  const start = meeting.courseSource.kind === 'segments'
+    ? meeting.segments?.[0]?.geometry?.[0]
+    : meeting.courseTrack?.points[0] ?? meeting.courseCheckpoints?.find(point => point.distanceKm === 0 && point.source !== 'manual'
+      && !isFinishCheckpoint(point) && hasCoordinates(point));
+  return hasCoordinates(start) ? { lat: start.lat, lon: start.lon } : undefined;
+}
+
+/**
+ * 집결 장소에 자동으로 채우는 코스 출발점 이름. 이름이 없거나 출발 표식이 여럿이라 하나로 정할 수 없으면 빈 값이다.
+ * 좌표는 사람이 지도 앱에서 찾을 수 없어 글자로 채우지 않는다 — 주최자가 찾을 수 있는 이름을 적는다.
+ */
 export function courseStartPlace(meeting: Meeting): string {
-  if (meeting.venue !== 'outdoor' || !meeting.courseSource || meeting.courseSource.kind === 'builtin') return '';
+  const start = courseStartPoint(meeting);
+  if (!start) return '';
   const checkpoints = meeting.courseCheckpoints ?? [];
   const track = meeting.courseTrack;
   const secondPartIndex = track?.segmentStarts?.[1];
-  const hasCoordinates = (point: { lat?: number; lon?: number } | undefined): point is CoursePoint =>
-    point?.lat !== undefined && point.lon !== undefined && Math.abs(point.lat) <= 90 && Math.abs(point.lon) <= 180;
-  const start = meeting.courseSource.kind === 'segments'
-    ? meeting.segments?.[0]?.geometry?.[0]
-    : track?.points[0] ?? checkpoints.find(point => point.distanceKm === 0 && point.source !== 'manual'
-      && !isFinishCheckpoint(point) && hasCoordinates(point));
-  if (!hasCoordinates(start)) return '';
   // 출발로 명시된 지점에는 트랙과의 작은 오차를 허용한다. 일반 경유지는 좌표가 일치해야 한다.
   const candidates = checkpoints.flatMap(point => {
     const name = point.name.trim();
@@ -48,10 +59,9 @@ export function courseStartPlace(meeting: Meeting): string {
   });
   const explicit = new Map(candidates.filter(point => point.explicitStart)
     .map(point => [JSON.stringify([point.name, point.lat, point.lon]), point]));
-  const coordinates = `${start.lat.toFixed(5)}, ${start.lon.toFixed(5)}`;
-  if (explicit.size > 1) return coordinates;
+  if (explicit.size > 1) return '';
   const name = explicit.values().next().value?.name ?? candidates.sort((a, b) => a.offset - b.offset)[0]?.name;
-  return name?.slice(0, 300) ?? coordinates;
+  return name?.slice(0, 300) ?? '';
 }
 
 /** 경로가 있는 코스를 가져오면 코스를 확정으로 둔다 — 확정 칸이 접힌 곳에 있어 「준비 중」으로 게시되던 것을 막는다(#1779). 경로 없는 구간 소개는 주최자가 확정한다. */

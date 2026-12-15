@@ -83,6 +83,17 @@
 .cp-meeting-facts { display:flex; flex-wrap:wrap; gap:var(--space-3) var(--space-6); color:var(--ink-1); font-size:var(--ft-body-size); }
 .cp-meeting-facts>span { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-2); }
 .cp-meeting-facts svg { color:var(--color-primary-dark); flex-shrink:0; }
+/* 집결 장소 옆 지도 앱 버튼 둘은 함께 줄바꿈한다. */
+.cp-place-maps { display:inline-flex; flex-wrap:wrap; gap:var(--space-2); }
+/* 작성 폼 집결 장소 안내: 안내 글과 지도 버튼을 줄마다 쌓는다 — 문장 속 링크는 글자와 구분되지 않는다. */
+.cp-place-hint { display:grid; justify-items:start; gap:var(--space-2); }
+/* 집결 장소 「코스 출발 지점에서 모여요」 체크와, 켰을 때 글 칸 대신 보이는 장소 이름 줄. */
+.cp-place-start-check { display:flex; align-items:center; gap:var(--space-2); font-weight:600; }
+.cp-place-fixed { display:flex; align-items:center; gap:var(--space-2); margin:0; }
+.cp-place-fixed svg { color:var(--color-primary-dark); flex-shrink:0; }
+/* 코스 칸의 출발 지점: 깃발 · 이름 · 지도 버튼을 한 줄에 두고 좁으면 버튼만 다음 줄로. */
+.cp-course-start { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); margin:0; }
+.cp-course-start svg { color:var(--color-primary-dark); flex-shrink:0; }
 .cp-product .cp-meeting-main .cp-course-summary { border-top:0; padding-top:0; }
 .cp-product .cp-meeting-main .cp-course-summary strong { font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:var(--fs-xl); }
 /* 넓은 화면은 왼쪽에 읽을 내용, 오른쪽에 참석·명단. DOM 순서(참석 → 본문 → 명단)가 휴대폰 순서다. */

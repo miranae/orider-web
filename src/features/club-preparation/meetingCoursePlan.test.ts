@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { createSeed, loadLocal, saveMeeting, STORAGE_KEY } from './domain';
-import { applyCoursePlan, courseStartPlace, readGpxCoursePlan, readSegmentCoursePlan } from './meetingCoursePlan';
+import { applyCoursePlan, courseStartPlace, courseStartPoint, readGpxCoursePlan, readSegmentCoursePlan } from './meetingCoursePlan';
 import { meetingSegmentsSchema, selectSegment } from './segmentCatalog';
 const segment = (elevations?: number[], latitude = 37) => `<trkseg>${[0, 1, 2, 3].map((step) => `<trkpt lat="${latitude + step * .001}" lon="127">${elevations ? `<ele>${elevations[step]}</ele>` : ''}</trkpt>`).join('')}</trkseg>`;
 const gpx = (track: string, extra = '') => `<gpx>${extra}<trk><name>한 바퀴</name>${track}</trk></gpx>`;
@@ -21,10 +21,12 @@ describe('모임 코스 가져오기', () => {
     expect(courseStartPlace(applyCoursePlan(meeting, plan))).toBe('공원 입구');
   });
 
-  it('서로 다른 구간의 출발 표식이 트랙 시작 근처에 있으면 실제 시작 좌표를 사용한다', () => {
+  it('서로 다른 구간의 출발 표식이 트랙 시작 근처에 있으면 이름을 고르지 않고 시작 위치만 남긴다', () => {
     const plan = readGpxCoursePlan(gpx(segment() + segment(undefined, 37.00003), '<wpt lat="37.0001" lon="127"><name>첫 구간 입구</name><type>START</type></wpt><wpt lat="37.00003" lon="127"><name>다음 구간 입구</name><type>START</type></wpt>'), 'multi-part.gpx');
     const meeting = { ...createSeed().meetings[2]!, venue: 'outdoor' as const };
-    expect(courseStartPlace(applyCoursePlan(meeting, plan))).toBe('37.00000, 127.00000');
+    // 좌표는 사람이 찾을 수 없어 집결 장소 글자로 넣지 않는다 — 위치는 지도 버튼이 쓴다.
+    expect(courseStartPlace(applyCoursePlan(meeting, plan))).toBe('');
+    expect(courseStartPoint(applyCoursePlan(meeting, plan))).toEqual({ lat: 37, lon: 127 });
   });
 
   it('같은 이름의 출발 표식이 중복돼도 집결 장소 이름을 유지한다', () => {
@@ -39,7 +41,7 @@ describe('모임 코스 가져오기', () => {
     const route = segment() + segment(undefined, 37.0001) + segment(undefined, 37.0002);
     const plan = readGpxCoursePlan(gpx(route, '<wpt lat="37.0001" lon="127"><name>공원 입구</name><type>START</type></wpt><wpt lat="37.0002" lon="127"><name>공원 입구</name><type>START</type></wpt>'), 'same-name-starts.gpx');
     const meeting = { ...createSeed().meetings[2]!, venue: 'outdoor' as const };
-    expect(courseStartPlace(applyCoursePlan(meeting, plan))).toBe('37.00000, 127.00000');
+    expect(courseStartPlace(applyCoursePlan(meeting, plan))).toBe('');
   });
 
   it('순환 GPX의 명시된 도착 표식을 집결 장소로 쓰지 않는다', () => {
@@ -47,14 +49,14 @@ describe('모임 코스 가져오기', () => {
     const plan = readGpxCoursePlan(gpx(route, '<wpt lat="37" lon="127"><name>완주 행사장</name><type>FINISH</type></wpt>'), 'finish.gpx');
     const meeting = { ...createSeed().meetings[2]!, venue: 'outdoor' as const };
     expect(plan.checkpoints.find(point => point.name === '완주 행사장')?.distanceKm).toBe(0);
-    expect(courseStartPlace(applyCoursePlan(meeting, plan))).toBe('37.00000, 127.00000');
+    expect(courseStartPlace(applyCoursePlan(meeting, plan))).toBe('');
   });
 
   it('첫 좌표에서 11m 떨어진 다음 GPX 구간의 출발 표식을 집결 장소로 쓰지 않는다', () => {
     const plan = readGpxCoursePlan(gpx(segment() + segment(undefined, 36.9999), '<wpt lat="36.9999" lon="127"><name>다음 구간 입구</name><type>START</type></wpt>'), 'split-start.gpx');
     const meeting = { ...createSeed().meetings[2]!, venue: 'outdoor' as const };
     expect(plan.track?.segmentStarts).toHaveLength(2);
-    expect(courseStartPlace(applyCoursePlan(meeting, plan))).toBe('37.00000, 127.00000');
+    expect(courseStartPlace(applyCoursePlan(meeting, plan))).toBe('');
   });
 
   it('경로 없는 저장 코스의 0km 도착 표식만으로 집결 장소를 설정하지 않는다', () => {
