@@ -21,6 +21,14 @@ await i18next.init({lng: language, resources: {[language]: namespaces}, interpol
 const now = Date.now();
 const snapshot = spectatorFixture(now);
 if (params.get("state") === "finished") { snapshot.status = "FINISHED"; snapshot.course = null; snapshot.locations = []; }
+if (params.get("state") === "clustered") {
+  const start = snapshot.course!.points[0];
+  snapshot.locations = snapshot.locations.map(rider => ({
+    ...rider, lat: start.lat, lng: start.lon, displayName: rider.displayName.repeat(5),
+    status: "RIDING", sampledAtMs: now,
+  }));
+  snapshot.participants = snapshot.locations.map(({uid, displayName, status}) => ({uid, displayName, status}));
+}
 // 위치 출처 배너(#1952) 화면 확인용 합성 상태.
 const source = (["connecting", "failed", "outage"] as const).find(value => value === params.get("source")) ?? "normal";
 const diagnostics = params.get("diagnostics") === "1";

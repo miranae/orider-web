@@ -162,6 +162,8 @@
   "dashboard.posts.posting": "投稿中…",
   "dashboard.posts.success": "クラブに投稿しました。",
   "dashboard.posts.failed": "クラブに投稿できませんでした。",
+  "dashboard.posts.backToNews": "クラブのお知らせ一覧に戻る",
+  "dashboard.posts.unavailable": "この投稿は削除されたか、閲覧権限がありません。",
   "dashboard.posts.empty": "まだお知らせや最新情報はありません。",
   "dashboard.posts.edit": "編集",
   "dashboard.posts.editContent": "投稿内容を編集",

@@ -104,8 +104,8 @@ export async function drawMeetingRecapCard(
   const [logo, avatars, brand, brandSymbol] = await Promise.all([
     loadImage(recap.club.logo),
     Promise.all(visible.map(rider => loadImage(rider.avatar))),
-    loadImage("/brand/2026-12-13/lockup-en-reverse.svg"),
-    loadImage("/brand/2026-12-13/symbol-white.svg"),
+    loadImage("/brand/2026-12-15/lockup-en-reverse.svg"),
+    loadImage("/brand/2026-12-15/symbol-white.svg"),
     loadRecapShareFonts([
       recap.club.name, recap.meeting.title, ...visible.map(rider => rider.name), ...Object.values(labels), "+0123456789",
     ].join(" ")),

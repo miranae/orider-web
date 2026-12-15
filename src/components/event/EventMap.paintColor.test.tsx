@@ -1,4 +1,4 @@
-import { render, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import EventMap from "./EventMap";
 
@@ -78,4 +78,19 @@ describe("EventMap mapbox paint 색", () => {
     document.documentElement.style.setProperty("--primary-fg", "oklch(0.99 0.005 90)");
     await waitFor(() => expect(paints.some((p) => p["line-color"] === "rgba(252, 252, 250, 1.000)")).toBe(true));
   });
+});
+
+it("일반 이벤트 지도는 선택한 주행자의 속도와 거리를 팝업으로 표시한다", () => {
+  const props = {
+    locations: [{
+      uid: "rider", displayName: "주행자", lat: 37.5, lng: 127, speed: 24, distance: 2500, status: "RIDING",
+      bib: null, category: null, rank: null, overallRank: null, lastCp: null, geohash: null,
+    }],
+    onSelectParticipant: vi.fn(),
+  };
+  const view = render(<EventMap {...props} selectedUid={null} />);
+  expect(screen.queryByText("24.0 km/h")).not.toBeInTheDocument();
+  view.rerender(<EventMap {...props} selectedUid="rider" />);
+  expect(screen.getByText("24.0 km/h")).toBeInTheDocument();
+  expect(screen.getByText("2.5 km")).toBeInTheDocument();
 });

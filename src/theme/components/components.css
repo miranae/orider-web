@@ -802,13 +802,17 @@ select.ds-select--filter[aria-invalid="true"] { border-color: var(--color-error)
 .ds-data-table-scroll { max-width: 100%; overflow-x: auto; }
 .ds-data-table-scroll:focus-visible { outline: var(--space-0-5) solid var(--accent); outline-offset: calc(var(--space-0-5) * -1); }
 .ds-data-table { width: 100%; min-width: calc(var(--space-7) * 3 + var(--space-4) + (var(--ds-table-columns) - 1) * var(--space-8) * 2); table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: var(--ft-body-small-size); line-height: var(--ft-body-small-line-height); font-variant-numeric: tabular-nums; }
+.ds-data-table[data-density="compact"] { min-width: calc(var(--ds-table-columns) * (var(--space-7) * 2 + var(--space-4))); }
 .ds-data-table caption { padding: var(--space-3); text-align: start; color: var(--ink-0); font-size: var(--ft-body-medium-size); font-weight: var(--ft-subtitle-weight); }
 .ds-data-table :is(th, td) { padding: var(--space-3); border-bottom: var(--dim-divider-thickness) solid var(--line-soft); text-align: start; vertical-align: middle; overflow-wrap: anywhere; }
+.ds-data-table[data-density="compact"] :is(th, td) { padding-inline: var(--space-2); }
 .ds-data-table thead th { background: var(--bg-2); color: var(--ink-2); font-weight: var(--ft-body-medium-weight); }
 .ds-data-table :is(th, td)[data-align="end"] { text-align: end; }
 .ds-data-table tbody th { color: var(--ink-0); font-weight: var(--ft-body-medium-weight); }
 .ds-data-table[data-sticky-first="true"] tr > :first-child { position: sticky; left: 0; z-index: 1; width: var(--ds-table-row-header-width, 28%); background: var(--bg-1); border-right: var(--dim-divider-thickness) solid var(--line-soft); }
 .ds-data-table[data-sticky-first="true"] thead tr > :first-child { background: var(--bg-2); z-index: 2; }
+.ds-data-table tbody tr[data-selected="true"] > * { background: color-mix(in srgb, var(--accent) 16%, var(--bg-1)); }
+.ds-data-table tbody tr[data-selectable="true"] { cursor: pointer; }
 .ds-data-table tbody tr:last-child > * { border-bottom: 0; }
 .ds-data-table__status { padding: var(--space-5) var(--space-3); text-align: center; color: var(--ink-2); font-size: var(--ft-body-small-size); line-height: var(--ft-body-small-line-height); overflow-wrap: anywhere; }
 .ds-combo-chart__plot { position: relative; height: calc(var(--space-8) * 6); min-width: 0; touch-action: pan-y; border-radius: var(--r-md); }

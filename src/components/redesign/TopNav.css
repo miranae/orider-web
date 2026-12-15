@@ -15,7 +15,8 @@
 }
 .mobile-navigation {
   position: fixed;
-  top: var(--dim-button-height);
+  /* 상단 막대는 위임 배너 높이만큼 내려온다(TopNav.tsx sticky top) — 메뉴도 같이 내려야 첫 줄이 가려지지 않는다(#2212). */
+  top: calc(var(--dim-button-height) + var(--impersonation-banner-height, 0px));
   inset-inline: 0;
   /* 하단 탭 막대 49 + 윗선 1 */
   bottom: calc(var(--space-8) + var(--space-0-5) + env(safe-area-inset-bottom, 0px));
@@ -161,7 +162,7 @@
 /* 넓은 화면의 상단 막대 52 — 기본 규칙 뒤에 두어 덮어쓴다. */
 @media (min-width: 48rem) {
   .top-nav { height: calc(var(--space-8) + var(--space-1)); }
-  .mobile-navigation { top: calc(var(--space-8) + var(--space-1)); }
+  .mobile-navigation { top: calc(var(--space-8) + var(--space-1) + var(--impersonation-banner-height, 0px)); }
 }
 
 .top-nav-profile-menu { position: absolute; top: calc(var(--dim-button-height) + var(--space-0-5)); right: 0; width: 12.5rem; }
@@ -173,6 +174,6 @@
   .top-nav-spacer { display: none; }
   .top-nav-actions { flex: 1; }
   .mobile-menu-trigger { flex-shrink: 0; }
-  .mobile-navigation { top: calc(var(--dim-button-height) * 2); }
-  .top-nav-profile-menu { position: fixed; top: calc(var(--dim-button-height) * 2); inset-inline: var(--site-shell-gutter); width: auto; max-height: calc(100dvh - var(--dim-button-height) * 2); overflow-y: auto; }
+  .mobile-navigation { top: calc(var(--dim-button-height) * 2 + var(--impersonation-banner-height, 0px)); }
+  .top-nav-profile-menu { position: fixed; top: calc(var(--dim-button-height) * 2 + var(--impersonation-banner-height, 0px)); inset-inline: var(--site-shell-gutter); width: auto; max-height: calc(100dvh - var(--dim-button-height) * 2 - var(--impersonation-banner-height, 0px)); overflow-y: auto; }
 }

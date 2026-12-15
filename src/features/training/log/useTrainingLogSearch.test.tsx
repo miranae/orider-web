@@ -113,6 +113,27 @@ describe("training log search", () => {
     expect(events()).toHaveLength(1);
   });
 
+  it.each([
+    ["2026-12-08", ["dec8"]],
+    ["2026-12", ["dec12", "dec8"]],
+    ["bc12", ["AbC12x"]],
+    ["morning", ["dec8"]],
+  ])("finds loaded records by date or activity ID as well as by title (#2337): %s", async (query, expected) => {
+    reads.mockResolvedValue(page([]));
+    const at = (iso: string) => Date.parse(`${iso}+09:00`);
+    const month = [
+      activity("dec8", "Morning ride", at("2026-12-08T07:00:00")),
+      activity("dec12", "Evening ride", at("2026-12-12T19:00:00")),
+      // 같은 숫자를 다른 순서로 가진 날짜는 걸리지 않는다
+      activity("aug12", "Old ride", at("2026-08-12T00:30:00")),
+      activity("AbC12x", "Commute", at("2026-11-30T23:00:00")),
+    ];
+    const { result } = renderHook(() => useTrainingLogSearch(month, "all"), { wrapper });
+    act(() => result.current.change(query));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(result.current.rows.map(row => row.id)).toEqual(expected);
+  });
+
   it("reports a web lookup failure without including the search text and retries the first page", async () => {
     reads.mockRejectedValueOnce(new FirebaseError("functions/unavailable", "Sensitive title"))
       .mockResolvedValueOnce(page([activity("found", "Sensitive title")]));

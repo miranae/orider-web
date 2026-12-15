@@ -106,3 +106,37 @@ describe("course list selection panel visibility on narrow screens", () => {
     expect(wide).not.toHaveBeenCalled();
   });
 });
+
+describe("course list perceived difficulty (#2330)", () => {
+  function showWith(overrides: Partial<CourseData>, selected = false) {
+    const item = { ...course, ...overrides };
+    renderWithProviders(<CourseList courses={[item]} allCourseCount={1} selectedCourse={selected ? item : null}
+      selectedId={selected ? item.id : null} hoveredId={null} searchQuery="" cardRefs={{ current: new Map() }} mapUnavailable={false}
+      onHoverCourse={vi.fn()} onSelectCourse={vi.fn()} onOpenCourse={vi.fn()} />);
+  }
+  it("shows the same difficulty the filter compares, falling back to the server value", () => {
+    showWith({ difficulty: null, computedDifficulty: 3 });
+    expect(screen.getByTestId("course-difficulty-badge")).toHaveTextContent("체감난도 3");
+  });
+  it("prefers the creator's chosen difficulty like the filter does", () => {
+    showWith({ difficulty: 5, computedDifficulty: 3 });
+    expect(screen.getByTestId("course-difficulty-badge")).toHaveTextContent("체감난도 5");
+  });
+  it("hides the badge when no difficulty is known", () => {
+    showWith({ difficulty: null, computedDifficulty: null });
+    expect(screen.queryByTestId("course-difficulty-badge")).toBeNull();
+  });
+  it("explains the rating and how it differs from the Cat badge", () => {
+    showWith({ difficulty: null, computedDifficulty: 3 });
+    fireEvent.click(screen.getByRole("button", { name: "체감난도 3" }));
+    const tip = screen.getByRole("tooltip");
+    expect(tip).toHaveTextContent("1(쉬움)부터 5(매우 어려움)");
+    expect(tip).toHaveTextContent("직접 골랐으면");
+    expect(tip).toHaveTextContent("Cat 배지");
+  });
+  it("lists the difficulty in the selected course panel", () => {
+    showWith({ difficulty: null, computedDifficulty: 4 }, true);
+    expect(screen.getAllByText("체감난도").length).toBeGreaterThan(0);
+    expect(screen.getByText("4")).toBeInTheDocument();
+  });
+});

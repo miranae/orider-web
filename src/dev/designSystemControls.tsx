@@ -182,8 +182,9 @@ function ControlsCatalog() {
     const nextDirection = active && tableSort.direction === 'descending' ? 'ascending' : 'descending';
     return <Button variant="ghost" size="sm" aria-label={`${label} ${nextDirection === 'ascending' ? '오름차순' : '내림차순'} 정렬`} onClick={() => setTableSort({ key, direction: nextDirection })}>{label} ({unit}){active && (tableSort.direction === 'ascending' ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />)}</Button>;
   };
+  const [selectedSummary, setSelectedSummary] = useState<string | null>(null);
   const summaryColumns: DataTableColumn<FixtureSummaryRow>[] = [
-    { id: 'label', header: '활동', rowHeader: true, cell: row => row.label },
+    { id: 'label', header: '활동', rowHeader: true, cell: row => <Button variant="ghost" size="sm" wrap aria-pressed={selectedSummary === row.id} onClick={() => setSelectedSummary(row.id)}>{row.label}</Button> },
     { id: 'distance', sortDirection: tableSort.key === 'distance' ? tableSort.direction : 'none', header: sortHeader('distance', '거리', 'km'), align: 'end', cell: row => row.distance.toFixed(1) },
     { id: 'duration', sortDirection: tableSort.key === 'duration' ? tableSort.direction : 'none', header: sortHeader('duration', '시간', '분'), align: 'end', cell: row => row.duration },
     { id: 'power', sortDirection: tableSort.key === 'power' ? tableSort.direction : 'none', header: sortHeader('power', '평균 파워', 'W'), align: 'end', cell: row => row.power == null ? '—' : row.power.toFixed(0) },
@@ -378,7 +379,7 @@ function ControlsCatalog() {
         <section id="tables" className="catalog-section">
           <div className="catalog-section-heading"><Text as="h2" variant="title">표</Text><Text as="p" variant="body" tone="tertiary">같은 단위는 열로 정렬하고, 비교할 이름은 가로로 이동해도 유지합니다.</Text></div>
           <div className="catalog-table-heading"><ToggleControls variant="axis" aria-label="표 예시 상태"><ToggleButton selected={tableState === 'records'} onClick={() => setTableState('records')}>기록</ToggleButton><ToggleButton selected={tableState === 'empty'} onClick={() => setTableState('empty')}>비어 있음</ToggleButton><ToggleButton selected={tableState === 'loading'} onClick={() => setTableState('loading')}>불러오는 중</ToggleButton></ToggleControls></div>
-          <DataTable caption="활동 요약 · 생성한 예시" columns={summaryColumns} rows={tableState === 'records' ? sortedRows : []} rowKey={row => row.id} loading={tableState === 'loading'} loadingLabel="예시 기록을 불러오는 중입니다." emptyLabel="표시할 예시 기록이 없습니다. 위에서 기록을 선택해 복원하세요." />
+          <DataTable caption="활동 요약 · 생성한 예시" columns={summaryColumns} rows={tableState === 'records' ? sortedRows : []} rowKey={row => row.id} density="compact" selectedRowKey={selectedSummary} onRowSelect={row => setSelectedSummary(row.id)} loading={tableState === 'loading'} loadingLabel="예시 기록을 불러오는 중입니다." emptyLabel="표시할 예시 기록이 없습니다. 위에서 기록을 선택해 복원하세요." />
           <Text as="p" variant="bodySmall" tone="tertiary">거리·시간·평균 파워 제목을 눌러 정렬합니다. 현재: {tableSort.key === 'distance' ? '거리' : tableSort.key === 'duration' ? '시간' : '평균 파워'} {tableSort.direction === 'ascending' ? '오름차순' : '내림차순'}. <strong>0</strong>은 관측한 값, <strong>—</strong>는 수신한 값이 없음을 뜻합니다. 미수신 값은 정렬 방향과 관계없이 마지막에 둡니다.</Text>
           <Text as="p" variant="bodySmall" tone="tertiary">DataTable은 caption·표 머리글·고정 이름 열·가로 스크롤·로딩과 빈 상태를 관리합니다. 행 순서와 정렬 상태는 페이지가 소유합니다. 소스: <code>src/theme/components/DataTable.tsx</code>.</Text>
         </section>

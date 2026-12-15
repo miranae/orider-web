@@ -125,7 +125,7 @@ interface SignalSubscription {
 
 export function useWorldEvent(
   eventId: string | undefined, user: User | null | undefined, track?: string | null, viewport?: WorldViewport, signal?: SignalSubscription, trackBib?: number, allowGuest = false,
-  production = false, spectatorVisit?: SpectatorDiagnosticVisit,
+  production = false, spectatorVisit?: SpectatorDiagnosticVisit, onDenied?: (code: number) => void,
 ) {
   const services = useFirebaseServices();
   const signalOnly = signal !== undefined;
@@ -133,6 +133,8 @@ export function useWorldEvent(
   const scope = JSON.stringify([eventId, user?.uid, signalOnly, signalTopic, allowGuest]);
   const liveScope = useRef(scope);
   liveScope.current = scope;
+  const deniedCurrent = useRef(onDenied);
+  deniedCurrent.current = onDenied;
   const signalCurrent = useRef(signal);
   signalCurrent.current = signal;
   const options = useRef({ track, viewport, trackBib });
@@ -334,6 +336,7 @@ export function useWorldEvent(
           if (subscribeCurrent.current === resubscribe) subscribeCurrent.current = null;
           setState(null);
           denied = code === 4003 || code === 4004;
+          if (denied && !signalOnly && liveScope.current === scope) deniedCurrent.current?.(code);
           if (code === 4001) refreshCredentials = true;
           if (signalAccepted || denied) (liveScope.current === scope ? signalCurrent.current : undefined)?.disconnected(code);
           signalAccepted = false;

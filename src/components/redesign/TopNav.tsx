@@ -249,7 +249,7 @@ export default function TopNav({ active, notifications = [], unreadCount = 0, fr
             style={{
               width: 58, height: 18, flexShrink: 0,
               backgroundColor: "var(--ink-0)",
-              mask: "url('/brand/2026-12-13/wordmark-en-black.svg') center / contain no-repeat",
+              mask: "url('/brand/2026-12-15/wordmark-en-black.svg') center / contain no-repeat",
             }}
           />
         </Link>

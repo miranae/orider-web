@@ -3,13 +3,14 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { getDoc, getDocs, query, limit, startAfter } from "firebase/firestore";
 import { logClientError } from "../../services/errorLogger";
 import { Route, Routes, useNavigate } from "react-router-dom";
-import { displayRankFor, shouldShowResultsGroupCta, type ResultEntry } from "./EventResultsPage";
+import { completionShareCard, displayRankFor, shouldShowResultsGroupCta, type ResultEntry } from "./EventResultsPage";
 import EventResultsPage from "./EventResultsPage";
 import { isVerifiedEventFinisher } from "../../features/event/resultVerification";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import { setDocData, simulateLogin } from "../../__tests__/mocks/firebase";
 
 import { auth } from "../../services/firebase";
+import { EmbeddedNavigationContext } from "../../embedded/EmbeddedNavigationContext";
 import { getPublicUserProfile } from "../../services/publicProfiles";
 const paging = vi.hoisted(() => ({ page: vi.fn(), host: null as null | { uid: string; getIdTokenResult: () => Promise<{ claims: object }> } }));
 vi.mock("../../contexts/AuthContext", async original => {
@@ -99,6 +100,57 @@ describe("EventResultsPage group CTA", () => {
     expect(shouldShowResultsGroupCta("group-1", undefined, false, false, false)).toBe(false);
     expect(shouldShowResultsGroupCta("group-1", "group-1", false, true, false)).toBe(false);
     expect(shouldShowResultsGroupCta("group-1", "group-1", false, false, true)).toBe(false);
+  });
+});
+
+describe("completion share card contents (#2166)", () => {
+  const t = (key: string, options?: Record<string, unknown>) => options ? `${key}:${JSON.stringify(options)}` : key;
+  const head = { name: "설악 그란폰도", date: "2027. 5. 16.", distanceKm: 112.4, elevationGain: 1840 };
+  const result = { displayName: "라이더", finishTime: 4 * 3_600_000, overallRank: 12, category: "A", rank: 3, avgSpeed: null };
+
+  it("adds distance, climb and the average speed worked out from the finish time", () => {
+    const card = completionShareCard(head, result, t);
+    expect(card).toMatchObject({ kind: "finished", badge: "shareCard.badge.finished", result: "4:00:00", riderName: "라이더" });
+    expect(card.metrics.map(metric => metric.value)).toEqual(["112.4 km", `${(1840).toLocaleString()} m`, "28.1 km/h"]);
+  });
+
+  it("prefers the recorded average speed and leaves out values the event does not have", () => {
+    const card = completionShareCard({ ...head, distanceKm: null, elevationGain: null }, { ...result, avgSpeed: 31.26 }, t);
+    expect(card.metrics).toEqual([{ label: "shareCard.metric.avgSpeed", value: "31.3 km/h" }]);
+    expect(completionShareCard({ ...head, distanceKm: null, elevationGain: null }, result, t).metrics).toEqual([]);
+  });
+});
+
+describe("EventResultsPage app install links (#2003)", () => {
+  const results = <Routes><Route path="/ko/event/:eventId/results" element={<EventResultsPage />} /></Routes>;
+  const inApp = <EmbeddedNavigationContext.Provider value={() => undefined}>{results}</EmbeddedNavigationContext.Provider>;
+
+  it("keeps the install links for a spectator on the browser web", async () => {
+    setDocData("events/first", { info: { name: "Spectator fixture", status: "FINISHED", type: "TOUR" } });
+    renderWithProviders(results, { route: "/ko/event/first/results" });
+    await screen.findByRole("heading", { name: "Spectator fixture" });
+    expect(await screen.findByRole("link", { name: /App Store/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Google Play/ })).toBeInTheDocument();
+  });
+
+  it("drops the install links and the then-empty card inside the app", async () => {
+    setDocData("events/first", { info: { name: "Spectator fixture", status: "FINISHED", type: "TOUR" } });
+    renderWithProviders(inApp, { route: "/ko/event/first/results" });
+    await screen.findByRole("heading", { name: "Spectator fixture" });
+    await waitFor(() => expect(paging.page).toHaveBeenCalled());
+    expect(screen.queryByRole("link", { name: /App Store/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Google Play/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("관전에서 다음 참여로 이어가세요")).not.toBeInTheDocument();
+  });
+
+  it("keeps the club continuation inside the app without the install links", async () => {
+    setDocData("groups/club-1", { name: "Fixture club", status: "active" });
+    setDocData("events/first", { info: { name: "Club spectator fixture", status: "FINISHED", type: "TOUR", groupId: "club-1" } });
+    renderWithProviders(inApp, { route: "/ko/event/first/results" });
+    expect(await screen.findByText("관전에서 다음 참여로 이어가세요")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Fixture club/ })).toBeInTheDocument();
+    expect(screen.queryByText("앱에서 라이딩 기록과 이벤트 알림을 받아보세요.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /App Store/ })).not.toBeInTheDocument();
   });
 });
 

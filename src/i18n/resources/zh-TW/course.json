@@ -314,6 +314,8 @@
   "metrics.elevationHelp": "此路線儲存的各爬坡區段爬升高度總和。",
   "metrics.gainPerKmHelp": "總爬升 {{gain}} m 除以總距離 {{distance}} km，得到 {{value}} m/km。計算基準與區段坡度不同。",
   "metrics.climbHelp": "此路線已儲存的爬坡中最高的分級。難度由 Cat 4、Cat 1 到 HC 依序提高。",
+  "metrics.difficultyBadge": "難度 {{value}}",
+  "metrics.difficultyHelp": "綜合距離、爬升高度與每公里爬升，以 1（簡單）到 5（非常困難）表示的數值。若路線建立者自行選了難度，則使用該數值。Cat 徽章只代表最難的一段爬坡分級，因此可能與難度不同。",
   "metrics.ascentRatio": "爬升比",
   "metrics.ascentRatioHelp": "路線累積爬升除以總距離的百分比。顯示的是已儲存的路線數值，並非個別爬坡區段的平均坡度。",
   "prepare.parameters": "體重、裝備與計算條件",

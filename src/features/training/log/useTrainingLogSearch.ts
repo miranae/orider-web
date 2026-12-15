@@ -2,6 +2,7 @@ import { FirebaseError } from "firebase/app";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import type { Activity } from "@shared/types";
+import { planDayKey } from "@shared/training/planDate";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useRetainedPageVisible } from "../../../contexts/RetainedPageContext";
 import { useFirebaseServices } from "../../../contexts/FirebaseServicesContext";
@@ -86,12 +87,15 @@ export function useTrainingLogSearch(monthActivities: Activity[], sport: string,
 
   const rows = useMemo(() => {
     if (!query || !tokens.length) return [];
+    // #2217 전 운동일지 검색처럼 활동 ID·날짜(YYYY-MM-DD, KST)로도 찾는다. 서버 색인은 제목뿐이라 불러온 기록에서만 맞춘다.
+    const whole = query.toLowerCase();
     const byId = new Map([...page.items, ...monthActivities].map(activity => [activity.id, activity]));
     return [...byId.values()].filter(activity => {
       if (user && activity.userId !== user.uid) return false;
       if (sport !== "all" && getDiscipline(activity.type) !== sport) return false;
       const title = activity.description?.toLowerCase() ?? "";
-      return tokens.every(token => title.includes(token));
+      if (tokens.every(token => title.includes(token))) return true;
+      return activity.id.toLowerCase().includes(whole) || planDayKey(activity.startTime).includes(whole);
     }).sort((a, b) => b.startTime - a.startTime);
   }, [query, tokens, page.items, monthActivities, user, sport]);
 

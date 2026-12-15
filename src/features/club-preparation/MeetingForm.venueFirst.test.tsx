@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MeetingForm from "./MeetingForm";
 import { newClubMeeting } from "./meetingCopy";
@@ -78,7 +78,7 @@ describe("실내·실외를 먼저 고르는 모임 작성 (#1779)", () => {
     });
     try {
       fireEvent.click(screen.getByRole("button", { name: "기존 코스 고르기" }));
-      expect(screen.getByRole("textbox", { name: "집결 장소" })).toHaveValue("강변공원 북문");
+      expect(screen.getByRole("checkbox", { name: "코스 출발 지점에서 모여요" })).toHaveAccessibleDescription("강변공원 북문");
       expect(screen.getAllByText(/초안을 저장하지 못했어요/).length).toBeGreaterThan(0);
       expect(logClientError).toHaveBeenCalledWith("MeetingForm.writeDraft", expect.any(Error), {
         errorName: "QuotaExceededError",
@@ -223,17 +223,44 @@ describe("실내·실외를 먼저 고르는 모임 작성 (#1779)", () => {
     expect(title()).toBe("토요 정기 라이딩");
   });
 
-  it("실외 집결 장소는 코스 출발 위치로 채우고 주최자가 수정한 값은 지킨다", () => {
+  it("코스를 고르면 「코스 출발 지점에서 모여요」로 출발 지점을 집결 장소로 두고, 끄면 출발 지점 주변에서 찾은 이름을 받는다", () => {
     render(<MeetingForm state={state([])} initial={fresh} draftNamespace="vf.place" onSave={vi.fn()} onClose={vi.fn()} />);
     fireEvent.click(radio(/실외/));
-    const place = () => screen.getByLabelText("집결 장소") as HTMLInputElement;
+    const startCheck = () => screen.queryByRole("checkbox", { name: "코스 출발 지점에서 모여요" }) as HTMLInputElement | null;
+    const placeInput = () => screen.queryByRole("textbox", { name: "집결 장소" }) as HTMLInputElement | null;
+    const maps = () => within(screen.getByRole("group", { name: "집결 장소를 지도 앱에서 보기" }));
+    expect(startCheck()).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "GPX 고르기" }));
-    expect(place().value).toBe("37.50000, 127.00000");
+    // 이름 없는 출발 지점은 고정 문구로 두고 카카오맵만 그 자리에 핀을 꽂는다 — 네이버 지도는 웹에서 좌표로 열 수 없다.
+    expect(startCheck()).toBeChecked();
+    expect(startCheck()).toHaveAccessibleDescription("코스 출발 지점");
+    expect(placeInput()).toBeNull();
+    expect(maps().getByRole("link", { name: /카카오맵/ }).getAttribute("href")).toMatch(/^https:\/\/map\.kakao\.com\/link\/map\/.+,37\.5,127$/);
+    expect(maps().queryByRole("link", { name: /네이버 지도/ })).toBeNull();
+    // 끄면 직접 적는다 — 출발 지점 주변 지도를 열어 모일 곳의 이름을 찾게 한다.
+    fireEvent.click(startCheck()!);
+    expect(placeInput()).toHaveValue("");
+    expect(screen.getByRole("link", { name: /출발 지점 주변 지도 열기/ })).toHaveAttribute("href",
+      `https://map.kakao.com/link/map/${encodeURIComponent("코스 출발 지점")},37.5,127`);
+    fireEvent.change(placeInput()!, { target: { value: "Course start" } });
+    expect(startCheck()).not.toBeChecked();
+    fireEvent.change(placeInput()!, { target: { value: "Course start parking lot" } });
+    expect(placeInput()).toHaveValue("Course start parking lot");
+    fireEvent.change(placeInput()!, { target: { value: "편의점 앞" } });
+    // 직접 적은 이름은 그 이름으로 찾는다(끝의 「앞」은 검색에서만 뺌). 코스를 바꿔도 지킨다.
+    expect(maps().getByRole("link", { name: /카카오맵/ })).toHaveAttribute("href",
+      `https://map.kakao.com/link/search/${encodeURIComponent("편의점")}`);
     fireEvent.click(screen.getByRole("button", { name: "기존 코스 고르기" }));
-    expect(place().value).toBe("강변공원 북문");
-    fireEvent.change(place(), { target: { value: "편의점 앞" } });
-    fireEvent.click(screen.getByRole("button", { name: "GPX 고르기" }));
-    expect(place().value).toBe("편의점 앞");
+    expect(placeInput()).toHaveValue("편의점 앞");
+    // 다시 켜면 출발 지점 이름을 쓰고, 끄면 적어 둔 이름을 돌려준다.
+    fireEvent.click(startCheck()!);
+    expect(startCheck()).toHaveAccessibleDescription("강변공원 북문");
+    expect(maps().getByRole("link", { name: /카카오맵/ })).toHaveAttribute("href",
+      `https://map.kakao.com/link/map/${encodeURIComponent("강변공원 북문")},37.5,127`);
+    expect(maps().getByRole("link", { name: /네이버 지도/ })).toHaveAttribute("href",
+      `https://map.naver.com/p/search/${encodeURIComponent("강변공원 북문")}`);
+    fireEvent.click(startCheck()!);
+    expect(placeInput()).toHaveValue("편의점 앞");
   });
 
   it("실내로 바꿔 코스를 비우면 자동으로 채운 집결 장소도 비운다", () => {
@@ -254,7 +281,7 @@ describe("실내·실외를 먼저 고르는 모임 작성 (#1779)", () => {
     unmount();
     render(<MeetingForm {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "기존 코스 고르기" }));
-    expect((screen.getByLabelText("집결 장소") as HTMLInputElement).value).toBe("강변공원 북문");
+    expect(screen.getByRole("checkbox", { name: "코스 출발 지점에서 모여요" })).toHaveAccessibleDescription("강변공원 북문");
   });
 
   it("새 모임 요약은 적은 항목만 싣고 모임 종류·비용을 보이며 날짜 확인은 버튼 바로 위에 둔다", () => {

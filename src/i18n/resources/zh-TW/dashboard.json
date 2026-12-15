@@ -406,7 +406,10 @@
       "emptyDescription": "記錄足夠的心率、功率或配速資料後，這裡會自動顯示各強度區間的時間。"
     },
     "criticalPace": {
-      "half": "半馬"
+      "half": "半馬",
+      "unitSec": "{{n}} 秒",
+      "unitMin": "{{n}} 分鐘",
+      "unitHour": "{{n}} 小時"
     },
     "speedCurve": {
       "datasetLabel": "最佳平均速度",

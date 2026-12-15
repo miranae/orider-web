@@ -8,6 +8,7 @@ import { isPermissionDeniedError } from "../../utils/firebaseErrors";
 import { useEmbeddedBackTo, useEmbeddedHostCapabilities, useEmbeddedMode, useEmbeddedNavigation } from "../../embedded/EmbeddedNavigationContext";
 import MeetingInviteShare from "../../features/club-preparation/MeetingInviteShare";
 import MeetingDiscord from "../../features/club-preparation/MeetingDiscord";
+import MeetingPlaceMaps from "../../features/club-preparation/MeetingPlaceMaps";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Pencil, RefreshCw, Users } from "lucide-react";
 import { useLocation, useParams, useSearchParams } from "react-router-dom";
@@ -391,7 +392,8 @@ function ServerMeetingDetail({
   )
     .slice(0, 180)
     .join("");
-  const completed = data.rideStatus === "FINISHED";
+  const cancelled = meeting.status === "cancelled" || data.rideStatus === "CANCELLED";
+  const completed = !cancelled && data.rideStatus === "FINISHED";
   const { hash, key: locationKey } = useLocation();
   const visible = useRetainedPageVisible();
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -405,7 +407,7 @@ function ServerMeetingDetail({
     if (!hash.startsWith("#meeting-")) return;
     if (revealSection(hash.slice(1))) document.getElementById(hash.slice(1))?.scrollIntoView?.({ block: "start" });
   }, [hash, locationKey]);
-  const live = meeting.status !== "cancelled" && !completed;
+  const live = !cancelled && !completed;
   const busy = pending || !!error;
   const canRide = !!hostNavigate && hostCapabilities.includes(MEETING_RIDE_CAPABILITY) &&
     live && (data.rideStatus === "OPEN" || data.rideStatus === "LIVE") && current?.status === "joined";
@@ -524,6 +526,7 @@ function ServerMeetingDetail({
           <span>
             <MapPin size={ICON_SIZE.md} aria-hidden="true" />
             {meeting.place}
+            <MeetingPlaceMaps meeting={meeting} />
           </span>
           <span>
             <Users size={ICON_SIZE.md} aria-hidden="true" />
@@ -552,15 +555,19 @@ function ServerMeetingDetail({
           <Card className="cp-attendance-panel">
             <h2>{clubText("clubMeetingPageCopy.my_attendance")}</h2>
             <p>
-              {completed ? clubText("clubMeetingPageCopy.this_meeting_has_ended_check_your") : !live
-                ? clubText("clubMeetingPageCopy.this_meeting_was_cancelled")
-                : current?.status === "joined"
-                  ? clubText("clubMeetingPageCopy.attending")
-                  : current?.status === "waiting"
-                    ? clubText("clubMeetingPageCopy.waitlist_position", { value1: waiting.findIndex((item) => item.memberId === uid) + 1 })
-                    : current?.status === "offered"
-                      ? clubText("clubMeetingPageCopy.a_place_has_been_offered_to")
-                      : clubText("clubMeetingPageCopy.ready_to_ride_together")}
+              {completed
+                ? clubText(current?.status === "joined"
+                  ? "clubMeetingPageCopy.this_meeting_has_ended_check_your"
+                  : "clubMeetingPageCopy.this_meeting_has_ended")
+                : !live
+                  ? clubText("clubMeetingPageCopy.this_meeting_was_cancelled")
+                  : current?.status === "joined"
+                    ? clubText("clubMeetingPageCopy.attending")
+                    : current?.status === "waiting"
+                      ? clubText("clubMeetingPageCopy.waitlist_position", { value1: waiting.findIndex((item) => item.memberId === uid) + 1 })
+                      : current?.status === "offered"
+                        ? clubText("clubMeetingPageCopy.a_place_has_been_offered_to")
+                        : clubText("clubMeetingPageCopy.ready_to_ride_together")}
             </p>
             {live && (
               <div className="cp-actions">
@@ -686,10 +693,10 @@ function ServerMeetingDetail({
               </Disclosure>
             )}
           </Card>
-          <div className="cp-meeting-links">
-            <MeetingInviteShare key={`${data.groupId}/${data.eventId}`} groupId={data.groupId} eventId={data.eventId} title={meeting.title} date={meeting.date} time={meeting.time} place={meeting.place} en={en} inviteManagerUid={inviteManagerUid} />
-            {meeting.status !== "cancelled" && <div className="cp-actions"><Link className={buttonClass({variant: "secondary"})} to={`/club/${data.groupId}/meetings/${data.eventId}/live`}>{/* 실내 모임만 가상주행이다. 야외(구분 전 모임 포함)는 그냥 관전이다(#1954). */}{clubText(completed ? "clubMeetingPageCopy.spectator_results" : meeting.venue !== "indoor" ? "clubMeetingPageCopy.spectator_outdoor" : meeting.courseTrack ? "clubMeetingPageCopy.spectator_watch" : "clubMeetingPageCopy.spectator_lobby")}</Link></div>}
-          </div>
+          {!cancelled && <div className="cp-meeting-links">
+            {live && <MeetingInviteShare key={`${data.groupId}/${data.eventId}`} groupId={data.groupId} eventId={data.eventId} title={meeting.title} date={meeting.date} time={meeting.time} place={meeting.place} en={en} inviteManagerUid={inviteManagerUid} />}
+            <div className="cp-actions"><Link className={buttonClass({variant: "secondary"})} to={`/club/${data.groupId}/meetings/${data.eventId}/live`}>{/* 실내 모임만 가상주행이다. 야외(구분 전 모임 포함)는 그냥 관전이다(#1954). */}{clubText(completed ? "clubMeetingPageCopy.spectator_results" : meeting.venue !== "indoor" ? "clubMeetingPageCopy.spectator_outdoor" : meeting.courseTrack ? "clubMeetingPageCopy.spectator_watch" : "clubMeetingPageCopy.spectator_lobby")}</Link></div>
+          </div>}
         </aside>
         <div className="cp-meeting-main">
           {completed && data.completion && (
@@ -707,6 +714,14 @@ function ServerMeetingDetail({
                   onClick={() => void run(async () => {})}
                 />
               </div>
+              {visible && !busy && (
+                <MeetingRecapShare
+                  key={JSON.stringify([locationKey, data.completion.state, data.snapshotSignalVersion])}
+                  eventId={data.eventId}
+                  uid={uid}
+                  publicClubUrl={publicClub ? `${window.location.origin}/${en ? "en" : "ko"}/club/${encodeURIComponent(data.groupId)}` : undefined}
+                />
+              )}
               <div aria-live="polite">
                 {data.completion.summary ? <p>{clubText("clubMeetingPageCopy.finished_pending_dnf_total", { value1: data.completion.summary.finishedCount, value2: data.completion.summary.pendingCount, value3: data.completion.summary.dnfCount, value4: data.completion.summary.totalParticipants })}</p> : <p>{clubText("clubMeetingPageCopy.the_meeting_summary_is_processing_individual")}</p>}
                 {data.completion.own && <p>{clubText("clubMeetingPageCopy.my_recording")} · {data.completion.own.verified
@@ -721,14 +736,6 @@ function ServerMeetingDetail({
                   {rider.status === "FINISHED" && rider.durationMs != null && <> · {Math.floor(rider.durationMs / 60000)}:{String(Math.floor(rider.durationMs / 1000) % 60).padStart(2, "0")}</>}
                 </li>)}
               </ul>}
-              {visible && !busy && (
-                <MeetingRecapShare
-                  key={JSON.stringify([locationKey, data.completion.state, data.snapshotSignalVersion])}
-                  eventId={data.eventId}
-                  uid={uid}
-                  publicClubUrl={publicClub ? `${window.location.origin}/${en ? "en" : "ko"}/club/${encodeURIComponent(data.groupId)}` : undefined}
-                />
-              )}
             </Card>
           )}
           {(extraJoins || meeting.parking || meeting.weather || meeting.fee > 0) && <Card className="cp-preparation-panel">
@@ -839,7 +846,7 @@ function ServerMeetingDetail({
           />
         </div>
         <aside className="cp-meeting-sidebar">
-          <MeetingPeople state={state} meeting={meeting} actor={uid} />
+          <MeetingPeople state={state} meeting={meeting} actor={uid} phase={cancelled ? "cancelled" : completed ? "completed" : "active"} />
           {/* 주최자의 조 편성은 아래 「모임 관리」에서 한다. */}
           {!data.isHost && teamBoard}
         </aside>

@@ -4,7 +4,6 @@ import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { activityMapWorldEndpoint, subscribeActivityMapSignals } from "../features/ride-world/activityMapSignalPool";
 import type { ActivityStreams } from "@shared/types";
 import type { ActivityOverviewResponse } from "@shared/types/activity-overview";
-import { isPermissionDeniedError } from "../utils/firebaseErrors";
 import { revokeCachedNativeActivityPhoto } from "./nativeActivityPhotoCache";
 import type { PublicActivityDetail, PublicCommentsPage } from "./publicActivityDetail";
 
@@ -40,7 +39,6 @@ type Entry = {
   firestoreBaselinesNeeded: number;
   worldReady: boolean;
   worldDenied: boolean;
-  firestoreDenied: boolean;
   baselineWaiters: Set<() => void>;
 };
 type Scope = {
@@ -130,14 +128,10 @@ function watchSignals(scope: Scope, id: string, entry: Entry) {
       if (previous !== undefined && revision !== previous) changedActivity();
       previous = revision;
       if (signalsReady(entry)) releaseBaselineWaiters(entry);
-    }, error => {
+    }, () => {
       if (!isCurrent(scope)) return;
+      // Firestore signals track revisions. A failed watch only disables receipt reuse.
       entry.watching = false;
-      if (isPermissionDeniedError(error) && !entry.firestoreDenied) {
-        entry.firestoreDenied = true;
-        revokeCachedNativeActivityPhoto(services, id);
-        changedActivity();
-      }
       releaseBaselineWaiters(entry);
     });
   };
@@ -197,7 +191,7 @@ function getEntry(services: FirebaseServices, id: string, contextUid: string | n
   const existing = scope.entries.get(id);
   const entry: Entry = existing ?? {
     version: 0, listeners: new Set(), watching: true, reusableReceipt: false,
-    firestoreBaselinesNeeded: 0, worldReady: false, worldDenied: false, firestoreDenied: false, baselineWaiters: new Set(),
+    firestoreBaselinesNeeded: 0, worldReady: false, worldDenied: false, baselineWaiters: new Set(),
   };
   scope.entries.delete(id);
   scope.entries.set(id, entry);
@@ -209,7 +203,7 @@ export function subscribePublicActivityDetailChanges(services: FirebaseServices,
   if (services.isSessionApproved?.(services.auth.currentUser) === false) return () => {};
   const { scope, entry } = getEntry(services, id, contextUid);
   entry.listeners.add(listener);
-  if (entry.worldDenied || entry.firestoreDenied || entry.revokedAt === entry.version) listener();
+  if (entry.worldDenied || entry.revokedAt === entry.version) listener();
   return () => {
     entry.listeners.delete(listener);
     if (!entry.listeners.size && !entry.pending && (!entry.receipt || !isFresh(entry.receipt))) remove(scope, id, entry);
@@ -381,16 +375,15 @@ export async function readPublicActivityDetail(
     try {
       if (!signalsReady(entry) && entry.watching) await waitForBaselines(entry);
       if (!isCurrent(scope)) throw Error("account_changed");
-      if ((!options.force && (entry.worldDenied || entry.firestoreDenied)) || (entry.revokedAt ?? 0) > version) throw Object.assign(new Error("activity_access_changed"), { code: "functions/permission-denied" });
+      if ((!options.force && entry.worldDenied) || (entry.revokedAt ?? 0) > version) throw Object.assign(new Error("activity_access_changed"), { code: "functions/permission-denied" });
       if (entry.version !== version) return readPublicActivityDetail(services, id, load, { contextUid });
       const reusable = signalsReady(entry);
       const detail = await load();
       if (!isCurrent(scope)) throw Error("account_changed");
-      if ((!options.force && (entry.worldDenied || entry.firestoreDenied)) || (entry.revokedAt ?? 0) > version) throw Object.assign(new Error("activity_access_changed"), { code: "functions/permission-denied" });
+      if ((!options.force && entry.worldDenied) || (entry.revokedAt ?? 0) > version) throw Object.assign(new Error("activity_access_changed"), { code: "functions/permission-denied" });
       if (entry.version !== version) return readPublicActivityDetail(services, id, load, { contextUid });
       if (options.force) {
         entry.worldDenied = false;
-        entry.firestoreDenied = false;
         entry.revokedAt = undefined;
       }
       const receipt = { detail, verifiedAt: Date.now() };

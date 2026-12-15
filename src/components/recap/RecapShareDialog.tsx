@@ -87,7 +87,7 @@ export default function RecapShareDialog({ open, onClose, recap, labels, year, u
       try {
         const [background, brand] = await Promise.all([
           presetSrc ? loadRecapBackground(presetSrc) : Promise.resolve(uploadBitmap),
-          loadShareCardImage("/brand/2026-12-13/lockup-en-reverse.svg"),
+          loadShareCardImage("/brand/2026-12-15/lockup-en-reverse.svg"),
           loadRecapShareFonts(Object.values(labels).filter((v): v is string => typeof v === "string").join("") + "0123456789,.km…"),
         ]);
         if (mine !== generation.current) return;

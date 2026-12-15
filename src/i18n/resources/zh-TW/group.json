@@ -162,6 +162,8 @@
   "dashboard.posts.posting": "發布中…",
   "dashboard.posts.success": "已發布到俱樂部。",
   "dashboard.posts.failed": "無法發布到俱樂部。",
+  "dashboard.posts.backToNews": "返回俱樂部消息列表",
+  "dashboard.posts.unavailable": "這則貼文已刪除，或你沒有瀏覽權限。",
   "dashboard.posts.empty": "還沒有任何公告或消息。",
   "dashboard.posts.edit": "編輯",
   "dashboard.posts.editContent": "編輯貼文內容",

@@ -440,7 +440,7 @@ describe("event participant privacy boundaries", () => {
     await screen.findAllByText("Rider 0");
     expect(screen.getAllByText(eventStrings["resultsView.verificationPending"]).length).toBeGreaterThan(0);
     expect(screen.queryByText(eventStrings["label.podium"])).toBeNull();
-    expect(screen.queryByLabelText(eventStrings["shareCard.completion"])).toBeNull();
+    expect(screen.queryByRole("button", { name: eventStrings["shareCard.completion"] })).toBeNull();
     expect(screen.queryByText("0:00:01")).toBeNull();
     expect(getDocs).not.toHaveBeenCalled();
     expect(getEventPublicParticipantsPage).toHaveBeenCalledWith("ev", null, expect.objectContaining({ auth, firestore: expect.anything() }), expect.any(Function));
@@ -457,7 +457,7 @@ describe("event participant privacy boundaries", () => {
     expect(screen.getByText(eventStrings["resultsView.pendingCount"].replace("{{count}}", "6"))).toBeInTheDocument();
     expect(screen.getAllByText(eventStrings["resultsView.verificationPending"]).length).toBeGreaterThan(0);
     expect(screen.queryByText(eventStrings["label.podium"])).toBeNull();
-    expect(screen.queryByLabelText(eventStrings["shareCard.completion"])).toBeNull();
+    expect(screen.queryByRole("button", { name: eventStrings["shareCard.completion"] })).toBeNull();
     expect(screen.queryByText(/0:00:\d\d/)).toBeNull();
   });
 
@@ -472,7 +472,7 @@ describe("event participant privacy boundaries", () => {
     show(<EventResultsPage />);
     await screen.findAllByText("Verified rider");
     expect(screen.getByText(eventStrings["label.podium"])).toBeInTheDocument();
-    expect(screen.getByLabelText(eventStrings["shareCard.completion"])).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: eventStrings["shareCard.completion"] })).toBeInTheDocument();
     expect(screen.queryByText("PRIVATE NAME")).toBeNull();
     expect(screen.queryByText("9999")).toBeNull();
   });
@@ -506,7 +506,7 @@ describe("event participant privacy boundaries", () => {
     show(<EventResultsPage />);
     await screen.findAllByText("Host pending");
     expect(screen.queryByText(eventStrings["label.podium"])).toBeNull();
-    expect(screen.queryByLabelText(eventStrings["shareCard.completion"])).toBeNull();
+    expect(screen.queryByRole("button", { name: eventStrings["shareCard.completion"] })).toBeNull();
     expect(screen.queryByText("222w")).toBeNull();
     expect(vi.mocked(getDocs).mock.calls.some(([q]) => collectionPath(q) === "events/ev/participants")).toBe(true);
   });

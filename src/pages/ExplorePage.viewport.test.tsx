@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { setCallableImplementation, setCallableResult } from "../__tests__/mocks/firebase";
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import ExplorePage from "./ExplorePage";
 const { mapProps, fitBounds } = vi.hoisted(() => ({ mapProps:vi.fn(), fitBounds:vi.fn() }));
 vi.mock("../utils/mapbox", () => ({getMapboxToken:()=>"test-token",MAP_STYLE:"test-style",DEFAULT_VIEW:{latitude:36.5,longitude:127.5,zoom:7},applyKoreaCyclingStyle:vi.fn()}));
@@ -44,6 +44,22 @@ it("explains the existing private-grid totals with a bounded recorded-period bas
  fireEvent.click(screen.getByRole("button",{name:"맥스 스퀘어 4×4"}));
  expect(await screen.findByRole("tooltip")).toHaveTextContent("빈칸 없이");
  expect(screen.getByRole("tooltip")).toHaveTextContent("가로 4칸·세로 4칸");
+});
+
+it("keeps help open while the first visit writes map state to the URL, and closes it when the sport changes (#2152)",async()=>{
+ function Url(){return <output data-testid="url">{useLocation().search}</output>;}
+ function RunTab(){const navigate=useNavigate();return <button onClick={()=>navigate("/explore/segments?sport=run")}>Run</button>;}
+ renderWithProviders(<><RunTab/><Url/><ExplorePage/></>,{route:"/explore/segments",authenticated:true});
+ fireEvent.click(await screen.findByTestId("E2-1-3"));
+ fireEvent.click(screen.getByRole("button",{name:"방문 타일 383개"}));
+ expect(await screen.findByRole("tooltip")).toHaveTextContent("최근 12개월");
+ await waitFor(()=>expect(screen.getByTestId("url")).toHaveTextContent("sport=bike"));
+ await new Promise(resolve=>setTimeout(resolve,100));
+ expect(screen.getByRole("tooltip")).toHaveTextContent("최근 12개월");
+ expect(screen.getByRole("button",{name:"방문 타일 383개"})).toHaveAttribute("aria-expanded","true");
+ // 실제로 목록 조건이 바뀌면(종목) 열린 설명을 닫는다. 버튼을 누르지 않고 URL 만 바꿔 밖 클릭 닫기와 구분한다.
+ act(()=>{screen.getByRole("button",{name:"Run"}).click();});
+ await waitFor(()=>expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
 });
 
 it("applies another menu query while the segment page stays mounted",async()=>{

@@ -2,7 +2,7 @@ import { EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "../.
 import { mockCallableInvocations, setCallableImplementation, setCallableResult, setDocData, simulateLogin } from "../../__tests__/mocks/firebase";
 import { clearMeetingInvite, stashMeetingInvite } from "../../features/group/meetingInviteEntry";
 import { getPublicClub, PublicClubUnavailable } from "../../services/publicClubs";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
@@ -302,13 +302,14 @@ describe("실제 인증 회원의 클럽 모임 동선", () => {
     finish();
     await waitFor(() => expect(refresh).not.toHaveAttribute("aria-busy"));
   });
-  it("모임 상세에 실내 실외 구분을 보여주고 실외 모임에는 실내 함께 타기 안내를 숨긴다", async () => {
+  it("모임 상세에 실내 실외 구분을 보여주고 실외 모임에는 집결 장소 지도 버튼을 두며 실내 함께 타기 안내를 숨긴다", async () => {
     const meeting = {
       ...newClubMeeting(),
       id: "event",
       hostId: "test-uid",
       title: "실외 모임",
       venue: "outdoor" as const,
+      place: "사당역 4번 출구",
       registrations: [registration],
       courseTrack: { fileName: "a.gpx", distanceKm: 1, points: [{ lat: 37, lon: 127 }, { lat: 37.01, lon: 127.01 }] },
     };
@@ -316,6 +317,9 @@ describe("실제 인증 회원의 클럽 모임 동선", () => {
     show("detail");
     expect(await screen.findByText("실외 모임", { selector: ".ds-chip, .ds-chip *" })).toBeInTheDocument();
     expect(screen.queryByText("실내에서 함께 타기")).toBeNull();
+    const maps = within(screen.getByRole("group", { name: "집결 장소를 지도 앱에서 보기" }));
+    expect(maps.getByRole("link", { name: "카카오맵" })).toHaveAttribute("href", `https://map.kakao.com/link/search/${encodeURIComponent("사당역 4번 출구")}`);
+    expect(maps.getByRole("link", { name: "네이버 지도" })).toHaveAttribute("href", `https://map.naver.com/p/search/${encodeURIComponent("사당역 4번 출구")}`);
   });
   it("비회원에게 작성 동작을 제공하지 않는다", async () => {
     control.role = null;
@@ -473,9 +477,28 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     await screen.findByRole("button",{name:"참석 취소"});
     expect(screen.queryByRole("button",{name:"모임 전체 취소"})).not.toBeInTheDocument();
   });
+  it.each(["OPEN", "LIVE"] as const)("열린 모임(%s)은 초대와 예정 명단을 유지한다", async rideStatus => {
+    fixture(false);
+    control.data!.rideStatus = rideStatus;
+    show("detail");
+    expect(await screen.findByRole("region", { name: "모임 초대" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "누가 함께 오나요?" })).toBeVisible();
+  });
+  it.each(["meeting", "ride"] as const)("취소된 모임(%s)은 초대를 숨기고 취소 당시 명단을 표시한다", async cancelledBy => {
+    fixture(false);
+    if (cancelledBy === "meeting") control.data!.meeting = { ...control.data!.meeting, status: "cancelled" };
+    else control.data!.rideStatus = "CANCELLED";
+    show("detail");
+    expect(await screen.findByRole("heading", { name: "취소 당시 신청 인원" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "모임 초대" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "크루 카드 공유" })).not.toBeInTheDocument();
+  });
   it("참가자에게 마무리 조작을 제공하지 않고 자기 결과와 대기 수를 구분한다", async () => {
     fixture(false,true);show("detail");
     expect(await screen.findByText("모임 결과")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "함께한 사람" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "모임 초대" })).not.toBeInTheDocument();
+    expect(screen.getByText(/내 결과를 확인하세요/)).toBeInTheDocument();
     expect(screen.getByText(/완료 5명 · 확인 대기 1명/)).toBeInTheDocument();
     expect(screen.getByText(/내 기록 · 결과 확인 완료 · 2:05/)).toBeInTheDocument();
     expect(screen.queryByRole("button",{name:"모임 마무리"})).not.toBeInTheDocument();
@@ -486,6 +509,23 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(refresh).toHaveAttribute("title","결과 새로고침");
     expect(refresh.closest(".cp-heading-with-edit")?.querySelector("h2")?.textContent).toBe("모임 결과");
   });
+  it.each(["none", "waiting", "offered", "cancelled"] as const)(
+    "마무리된 모임에서 참석하지 않은 회원(%s)에게 개인 결과를 안내하지 않는다",
+    async status => {
+      fixture(false, true);
+      const { meeting, completion } = control.data!;
+      meeting.registrations = [
+        { ...registration, memberId: "host" },
+        ...(status === "none" ? [] : [{ ...registration, status }]),
+      ];
+      delete completion!.own;
+      show("detail");
+
+      expect(await screen.findByRole("heading", { name: "내 참석" })).toBeInTheDocument();
+      expect(screen.queryByText(/내 결과를 확인하세요/)).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "모임 결과" })).toBeInTheDocument();
+    },
+  );
   it.each(["REGISTERED", "CHECKED_IN", "PAID"])("미시작 참가 상태 %s는 기록 없음으로 표시한다", async status => {
     fixture(false,true);control.data!.completion={state:"ready",summary:null,own:{status,verified:false,durationMs:null}};show("detail");
     expect(await screen.findByText(/내 기록 · 기록 없음/)).toBeInTheDocument();
@@ -518,7 +558,10 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     });
     setDocData("events/event/participants/test-uid", { verifiedActivityId: "orider_demo" });
     show("detail", undefined, { host });
-    fireEvent.click(await screen.findByRole("button", { name: "크루 카드 공유" }));
+    const share = await screen.findByRole("button", { name: "크루 카드 공유" });
+    const riderSummary = screen.getByText(/완료 5명 · 확인 대기 1명/);
+    expect(share.compareDocumentPosition(riderSummary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(share);
     fireEvent.click(await screen.findByRole("button", { name: "경로·기록은 카드에 안 나와요" }));
     expect(control.getRecap).toHaveBeenCalledTimes(2);
     expect(host).toHaveBeenCalledWith("/ko/activity/orider_demo/edit#activity-visibility");

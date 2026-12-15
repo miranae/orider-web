@@ -8,7 +8,7 @@ import GlossaryText from "../../components/common/GlossaryText";
 import InfoTip from "../../components/InfoTip";
 import "../../features/event/detail/event-linked-pages.css";
 import EventDetailNavigation from "../../features/event/EventDetailNavigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { LocalizedLink as Link } from "../../components/LocalizedLink";
@@ -27,10 +27,13 @@ import { Button, Card, Chip, Text } from "../../theme/components";
 import { useGroup } from "../../hooks/useGroup";
 import { useGroupNextEvents } from "../../hooks/useGroupNextEvents";
 import AppInstallLinks from "../../components/AppInstallLinks";
+import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import { buildOriderSharePayload, shareOrCopy } from "../../features/share/oriderShareText";
-import { createEventShareImage, shareEventImage } from "../../features/event/share/eventShareCard";
 import { isVerifiedEventFinisher } from "../../features/event/resultVerification";
 import { ICON_SIZE } from "../../theme/tokens/icon";
+
+import type { EventShareCard } from "../../features/event/share/eventShareCard";
+const EventShareCardDialog = lazy(() => import("../../features/event/share/EventShareCardDialog"));
 
 export interface ResultEntry {
   userId: string;
@@ -58,6 +61,8 @@ interface EventHead {
   status: string;
   resultContractVersion?: number;
   groupId?: string;
+  /** 연결 코스가 하나일 때만 — 완주 카드 경로(#2166). 여러 코스는 대안일 수 있어 고르지 않는다. */
+  courseId?: string;
 }
 
 const MEDAL_COLORS: Record<number, string> = {
@@ -88,6 +93,30 @@ export function shouldShowResultsGroupCta(
   hasError: boolean,
 ): boolean {
   return !!groupId && !loading && loadedGroupId === groupId && !inactive && !hasError;
+}
+
+/** 완주 카드(#2166) — 기록·순위와 코스 거리·상승고도·평균 속도. 값이 없는 칸은 넣지 않는다. */
+export function completionShareCard(
+  head: Pick<EventHead, "name" | "date" | "distanceKm" | "elevationGain">,
+  result: Pick<ResultEntry, "displayName" | "finishTime" | "overallRank" | "category" | "rank" | "avgSpeed">,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): EventShareCard {
+  const hours = result.finishTime != null && result.finishTime > 0 ? result.finishTime / 3_600_000 : null;
+  const speed = result.avgSpeed ?? (head.distanceKm != null && hours ? head.distanceKm / hours : null);
+  return {
+    kind: "finished",
+    badge: t("shareCard.badge.finished"),
+    eventName: head.name,
+    riderName: result.displayName,
+    date: head.date,
+    result: formatDuration(result.finishTime),
+    rank: t("resultsView.myRankDetail", { rank1: result.overallRank, cat: result.category, rank2: result.rank }),
+    metrics: [
+      ...(head.distanceKm == null ? [] : [{ label: t("shareCard.metric.distance"), value: `${head.distanceKm.toFixed(1)} km` }]),
+      ...(head.elevationGain == null ? [] : [{ label: t("shareCard.metric.elevation"), value: `${Math.round(head.elevationGain).toLocaleString()} m` }]),
+      ...(speed == null || !Number.isFinite(speed) ? [] : [{ label: t("shareCard.metric.avgSpeed"), value: `${speed.toFixed(1)} km/h` }]),
+    ],
+  };
 }
 
 function formatDuration(ms: number | null): string {
@@ -150,6 +179,7 @@ export default function EventResultsPage() {
 
   const [resultScope, setResultScope] = useState<{ eventId: string; owner: typeof auth.currentUser; services: typeof services } | null>(null);
   const [eventHead, setEventHead] = useState<EventHead | null>(null);
+  const [shareCardOpen, setShareCardOpen] = useState(false);
   const [results, setResults] = useState<ResultEntry[]>([]);
   const [reload, setReload] = useState(0);
   const pausePages = useRef<(() => void) | null>(null);
@@ -167,6 +197,8 @@ export default function EventResultsPage() {
   useEffect(() => { setCsvNotice(null); }, [eventId]);
   const groupId = eventHead?.groupId;
   const { group, loading: groupLoading, error: groupError, inactive: groupInactive } = useGroup(groupId);
+  // #2003: 앱 안(임베드)에서는 이미 앱에 있으니 설치 안내를 빼고, 남는 이어가기 링크가 없으면 카드도 그리지 않는다.
+  const embedded = useEmbeddedMode();
   const { eventByGroup: nextEvents, incompleteGroups = new Set<string>() } = useGroupNextEvents(groupId ? [groupId] : [], eventId, true, user?.uid);
 
   const shareResults = async () => {
@@ -230,6 +262,7 @@ export default function EventResultsPage() {
           status: info.status || "FINISHED",
           resultContractVersion: typeof info.resultContractVersion === "number" ? info.resultContractVersion : undefined,
           groupId: typeof info.groupId === "string" ? info.groupId : undefined,
+          courseId: courseIds.length === 1 ? courseIds[0] : undefined,
         });
 
         // 코스 요약은 결과 페이지와 권한 확인을 기다리게 하지 않는다.
@@ -973,7 +1006,7 @@ export default function EventResultsPage() {
           className="event-results-aside flex flex-col"
           style={{ gap: "var(--space-3)", alignSelf: "start", position: "sticky", top: 68 }}
         >
-          {!authLoading && !myResult && (
+          {!authLoading && !myResult && (!embedded || activeGroupId) && (
             <Card padding="none" style={{ padding: "var(--space-4)", borderColor: "color-mix(in oklch, var(--aqua) 30%, var(--line-soft))" }}>
               <Text as="div" variant="eyebrow">{t("resultsView.nextAction.eyebrow")}</Text>
               <div className="text-[length:var(--ft-subtitle-size)] font-semibold" style={{ color: "var(--ink-0)", marginTop: "var(--space-1)" }}>{t("resultsView.nextAction.title")}</div>
@@ -990,10 +1023,12 @@ export default function EventResultsPage() {
                   </Link>
                 </div>
               )}
-              <div style={{ marginTop: "var(--space-3)", paddingTop: "var(--space-3)", borderTop: "1px solid var(--line-soft)" }}>
-                <div className="text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-3)", marginBottom: "var(--space-2)" }}>{t("resultsView.nextAction.app")}</div>
-                <AppInstallLinks compact appStoreLabel={t("resultsView.nextAction.ios")} playStoreLabel={t("resultsView.nextAction.android")} />
-              </div>
+              {!embedded && (
+                <div style={{ marginTop: "var(--space-3)", paddingTop: "var(--space-3)", borderTop: "1px solid var(--line-soft)" }}>
+                  <div className="text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-3)", marginBottom: "var(--space-2)" }}>{t("resultsView.nextAction.app")}</div>
+                  <AppInstallLinks compact appStoreLabel={t("resultsView.nextAction.ios")} playStoreLabel={t("resultsView.nextAction.android")} />
+                </div>
+              )}
             </Card>
           )}
           {/* 내 결과 */}
@@ -1073,16 +1108,7 @@ export default function EventResultsPage() {
                 >
                   <Link2 size={ICON_SIZE.sm} aria-hidden="true" />
                 </Button>
-                {complete && myResult.verifiedFinisher && <Button type="button" variant="secondary" size="sm" aria-label={t("shareCard.completion")} disabled={profileNamesPending && myResult.displayName === "—"} onClick={async () => {
-                  try {
-                    const file = await createEventShareImage({ eventName: eventHead.name, riderName: myResult.displayName, date: eventHead.date, kind: "finished", result: formatDuration(myResult.finishTime), rank: t("resultsView.myRankDetail", { rank1: myResult.overallRank, cat: myResult.category, rank2: myResult.rank }) });
-                    const result = await shareEventImage(file, eventHead.name);
-                    if (result === "downloaded") await dialog.alert(t("shareCard.downloaded"), { variant: "success" });
-                  } catch (err) {
-                    logClientError("EventResultsPage.shareCompletionCard", err, { eventId });
-                    await dialog.alert(t("resultsView.shareFailed"), { variant: "danger" });
-                  }
-                }}><Image size={ICON_SIZE.sm} aria-hidden="true" /></Button>}
+                {complete && myResult.verifiedFinisher && <Button type="button" variant="secondary" size="sm" disabled={shareCardOpen || !user || (profileNamesPending && myResult.displayName === "—")} onClick={() => setShareCardOpen(true)}><Image size={ICON_SIZE.sm} aria-hidden="true" /> {t("shareCard.completion")}</Button>}
               </div>
             </Card>
           )}
@@ -1167,6 +1193,17 @@ export default function EventResultsPage() {
           .podium-grid { grid-template-columns: 1fr !important; }
         }
       `}</style>
+      {shareCardOpen && user && eventHead && myResult?.verifiedFinisher && (
+        <Suspense fallback={null}>
+          <EventShareCardDialog
+            eventId={eventId ?? ""}
+            uid={user.uid}
+            courseId={eventHead.courseId}
+            card={completionShareCard(eventHead, myResult, t)}
+            onClose={() => setShareCardOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
     </GlossaryProvider>
   );

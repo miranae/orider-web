@@ -406,7 +406,10 @@
       "emptyDescription": "心拍・パワー・ペースのストリームが十分に記録されると、強度別の滞在時間が自動で表示されます。"
     },
     "criticalPace": {
-      "half": "ハーフ"
+      "half": "ハーフ",
+      "unitSec": "{{n}}秒",
+      "unitMin": "{{n}}分",
+      "unitHour": "{{n}}時間"
     },
     "speedCurve": {
       "datasetLabel": "最高平均速度",

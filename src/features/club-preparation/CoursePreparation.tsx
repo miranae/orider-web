@@ -23,6 +23,7 @@ import {
 } from "./meetingCoursePlan";
 import { BUILTIN_COURSES, loadBuiltinCoursePlan, type BuiltinCourse } from "./builtinCourseCatalog";
 import MeetingSegmentPicker from "./MeetingSegments";
+import CourseStartLink from "./CourseStartLink";
 import type { MeetingSegment } from "./segmentCatalog";
 import "./coursePreparation.css";
 import type { MeetingChoices } from "./meetingChoices";
@@ -562,6 +563,7 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange, initialMode
             {checkpoints.length}
             {mt("개")}
           </p>
+          <CourseStartLink meeting={meeting} />
           {meeting.segments?.some((segment) => segment.source === "gpx") && (
             <p className="cp-muted">
               {mt("이 모임용 생성 구간")}
