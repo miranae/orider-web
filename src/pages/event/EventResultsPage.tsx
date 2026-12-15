@@ -8,7 +8,7 @@ import GlossaryText from "../../components/common/GlossaryText";
 import InfoTip from "../../components/InfoTip";
 import "../../features/event/detail/event-linked-pages.css";
 import EventDetailNavigation from "../../features/event/EventDetailNavigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { LocalizedLink as Link } from "../../components/LocalizedLink";
@@ -29,9 +29,11 @@ import { useGroupNextEvents } from "../../hooks/useGroupNextEvents";
 import AppInstallLinks from "../../components/AppInstallLinks";
 import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import { buildOriderSharePayload, shareOrCopy } from "../../features/share/oriderShareText";
-import { createEventShareImage, shareEventImage } from "../../features/event/share/eventShareCard";
 import { isVerifiedEventFinisher } from "../../features/event/resultVerification";
 import { ICON_SIZE } from "../../theme/tokens/icon";
+
+import type { EventShareCard } from "../../features/event/share/eventShareCard";
+const EventShareCardDialog = lazy(() => import("../../features/event/share/EventShareCardDialog"));
 
 export interface ResultEntry {
   userId: string;
@@ -59,6 +61,8 @@ interface EventHead {
   status: string;
   resultContractVersion?: number;
   groupId?: string;
+  /** 연결 코스가 하나일 때만 — 완주 카드 경로(#2166). 여러 코스는 대안일 수 있어 고르지 않는다. */
+  courseId?: string;
 }
 
 const MEDAL_COLORS: Record<number, string> = {
@@ -89,6 +93,30 @@ export function shouldShowResultsGroupCta(
   hasError: boolean,
 ): boolean {
   return !!groupId && !loading && loadedGroupId === groupId && !inactive && !hasError;
+}
+
+/** 완주 카드(#2166) — 기록·순위와 코스 거리·상승고도·평균 속도. 값이 없는 칸은 넣지 않는다. */
+export function completionShareCard(
+  head: Pick<EventHead, "name" | "date" | "distanceKm" | "elevationGain">,
+  result: Pick<ResultEntry, "displayName" | "finishTime" | "overallRank" | "category" | "rank" | "avgSpeed">,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): EventShareCard {
+  const hours = result.finishTime != null && result.finishTime > 0 ? result.finishTime / 3_600_000 : null;
+  const speed = result.avgSpeed ?? (head.distanceKm != null && hours ? head.distanceKm / hours : null);
+  return {
+    kind: "finished",
+    badge: t("shareCard.badge.finished"),
+    eventName: head.name,
+    riderName: result.displayName,
+    date: head.date,
+    result: formatDuration(result.finishTime),
+    rank: t("resultsView.myRankDetail", { rank1: result.overallRank, cat: result.category, rank2: result.rank }),
+    metrics: [
+      ...(head.distanceKm == null ? [] : [{ label: t("shareCard.metric.distance"), value: `${head.distanceKm.toFixed(1)} km` }]),
+      ...(head.elevationGain == null ? [] : [{ label: t("shareCard.metric.elevation"), value: `${Math.round(head.elevationGain).toLocaleString()} m` }]),
+      ...(speed == null || !Number.isFinite(speed) ? [] : [{ label: t("shareCard.metric.avgSpeed"), value: `${speed.toFixed(1)} km/h` }]),
+    ],
+  };
 }
 
 function formatDuration(ms: number | null): string {
@@ -151,6 +179,7 @@ export default function EventResultsPage() {
 
   const [resultScope, setResultScope] = useState<{ eventId: string; owner: typeof auth.currentUser; services: typeof services } | null>(null);
   const [eventHead, setEventHead] = useState<EventHead | null>(null);
+  const [shareCardOpen, setShareCardOpen] = useState(false);
   const [results, setResults] = useState<ResultEntry[]>([]);
   const [reload, setReload] = useState(0);
   const pausePages = useRef<(() => void) | null>(null);
@@ -233,6 +262,7 @@ export default function EventResultsPage() {
           status: info.status || "FINISHED",
           resultContractVersion: typeof info.resultContractVersion === "number" ? info.resultContractVersion : undefined,
           groupId: typeof info.groupId === "string" ? info.groupId : undefined,
+          courseId: courseIds.length === 1 ? courseIds[0] : undefined,
         });
 
         // 코스 요약은 결과 페이지와 권한 확인을 기다리게 하지 않는다.
@@ -1078,16 +1108,7 @@ export default function EventResultsPage() {
                 >
                   <Link2 size={ICON_SIZE.sm} aria-hidden="true" />
                 </Button>
-                {complete && myResult.verifiedFinisher && <Button type="button" variant="secondary" size="sm" aria-label={t("shareCard.completion")} disabled={profileNamesPending && myResult.displayName === "—"} onClick={async () => {
-                  try {
-                    const file = await createEventShareImage({ eventName: eventHead.name, riderName: myResult.displayName, date: eventHead.date, kind: "finished", result: formatDuration(myResult.finishTime), rank: t("resultsView.myRankDetail", { rank1: myResult.overallRank, cat: myResult.category, rank2: myResult.rank }) });
-                    const result = await shareEventImage(file, eventHead.name);
-                    if (result === "downloaded") await dialog.alert(t("shareCard.downloaded"), { variant: "success" });
-                  } catch (err) {
-                    logClientError("EventResultsPage.shareCompletionCard", err, { eventId });
-                    await dialog.alert(t("resultsView.shareFailed"), { variant: "danger" });
-                  }
-                }}><Image size={ICON_SIZE.sm} aria-hidden="true" /></Button>}
+                {complete && myResult.verifiedFinisher && <Button type="button" variant="secondary" size="sm" disabled={shareCardOpen || !user || (profileNamesPending && myResult.displayName === "—")} onClick={() => setShareCardOpen(true)}><Image size={ICON_SIZE.sm} aria-hidden="true" /> {t("shareCard.completion")}</Button>}
               </div>
             </Card>
           )}
@@ -1172,6 +1193,17 @@ export default function EventResultsPage() {
           .podium-grid { grid-template-columns: 1fr !important; }
         }
       `}</style>
+      {shareCardOpen && user && eventHead && myResult?.verifiedFinisher && (
+        <Suspense fallback={null}>
+          <EventShareCardDialog
+            eventId={eventId ?? ""}
+            uid={user.uid}
+            courseId={eventHead.courseId}
+            card={completionShareCard(eventHead, myResult, t)}
+            onClose={() => setShareCardOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
     </GlossaryProvider>
   );
