@@ -127,8 +127,8 @@ export async function drawEventShareCard(
 ): Promise<HTMLCanvasElement> {
   const metrics = card.metrics.slice(0, 3);
   const [brand, symbol] = await Promise.all([
-    loadShareCardImage("/brand/2026-12-13/lockup-en-reverse.svg", signal),
-    loadShareCardImage("/brand/2026-12-13/symbol-white.svg", signal),
+    loadShareCardImage("/brand/2026-12-15/lockup-en-reverse.svg", signal),
+    loadShareCardImage("/brand/2026-12-15/symbol-white.svg", signal),
     loadRecapShareFonts([
       card.badge, card.eventName, card.riderName, card.date, card.result ?? "", card.rank ?? "",
       ...metrics.flatMap(metric => [metric.label, metric.value]), "0123456789:·,.",

@@ -145,6 +145,12 @@ describe("drawActivityShareCard privacy", () => {
     await drawActivityShareCard(cardInput());
     expect(ctx.fillText).toHaveBeenCalledWith("O·RIDER", 44, 37);
     expect(ctx.roundRect).toHaveBeenCalledWith(24, 24, 14, 14, 14 * 0.22);
+    expect(ctx.translate).toHaveBeenCalledWith(24, 24);
+    // The source path uses a 288-unit grid inside the favicon's 100-unit viewBox.
+    const [[scaleX, scaleY]] = vi.mocked(ctx.scale).mock.calls;
+    expect(scaleX * 288).toBeCloseTo(14);
+    expect(scaleY).toBe(scaleX);
+    expect(ctx.fill).toHaveBeenCalledWith(expect.any(Path2D), "evenodd");
     const activityLineCall = vi.mocked(ctx.fillText).mock.calls.findIndex(([text]) => text === "Ride · Today");
     expect(ctx.fillTextStyles[activityLineCall]).toBe("#FFFFFF");
   });
