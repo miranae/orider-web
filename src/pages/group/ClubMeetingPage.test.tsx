@@ -2,7 +2,7 @@ import { EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "../.
 import { mockCallableInvocations, setCallableImplementation, setCallableResult, setDocData, simulateLogin } from "../../__tests__/mocks/firebase";
 import { clearMeetingInvite, stashMeetingInvite } from "../../features/group/meetingInviteEntry";
 import { getPublicClub, PublicClubUnavailable } from "../../services/publicClubs";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
@@ -302,13 +302,14 @@ describe("실제 인증 회원의 클럽 모임 동선", () => {
     finish();
     await waitFor(() => expect(refresh).not.toHaveAttribute("aria-busy"));
   });
-  it("모임 상세에 실내 실외 구분을 보여주고 실외 모임에는 실내 함께 타기 안내를 숨긴다", async () => {
+  it("모임 상세에 실내 실외 구분을 보여주고 실외 모임에는 집결 장소 지도 버튼을 두며 실내 함께 타기 안내를 숨긴다", async () => {
     const meeting = {
       ...newClubMeeting(),
       id: "event",
       hostId: "test-uid",
       title: "실외 모임",
       venue: "outdoor" as const,
+      place: "사당역 4번 출구",
       registrations: [registration],
       courseTrack: { fileName: "a.gpx", distanceKm: 1, points: [{ lat: 37, lon: 127 }, { lat: 37.01, lon: 127.01 }] },
     };
@@ -316,6 +317,9 @@ describe("실제 인증 회원의 클럽 모임 동선", () => {
     show("detail");
     expect(await screen.findByText("실외 모임", { selector: ".ds-chip, .ds-chip *" })).toBeInTheDocument();
     expect(screen.queryByText("실내에서 함께 타기")).toBeNull();
+    const maps = within(screen.getByRole("group", { name: "집결 장소를 지도 앱에서 보기" }));
+    expect(maps.getByRole("link", { name: "카카오맵" })).toHaveAttribute("href", `https://map.kakao.com/link/search/${encodeURIComponent("사당역 4번 출구")}`);
+    expect(maps.getByRole("link", { name: "네이버 지도" })).toHaveAttribute("href", `https://map.naver.com/p/search/${encodeURIComponent("사당역 4번 출구")}`);
   });
   it("비회원에게 작성 동작을 제공하지 않는다", async () => {
     control.role = null;
