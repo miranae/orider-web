@@ -388,3 +388,17 @@ it("무작위 선택 변경·서버 처리 지연·구독 버림·snapshot 합�
     vi.useRealTimers();
   }
 }, 60000);
+
+it.each([4003, 4004])("위치 소켓은 권한 거부 %s만 전달하고 정상 구독 해제에는 재조회하지 않는다", async code => {
+  resetRuntimeConfigForTests({ firebaseProjectId: "miranae-orider-g1", worldEventViewsEnabled: true });
+  const onDenied = vi.fn();
+  const {rerender} = renderHook(({event}) => useWorldEvent(event, user, null, undefined, undefined, undefined, false, true, undefined, onDenied),
+    {initialProps: {event: "meeting"}});
+  await waitFor(() => expect(FakeSocket.instances).toHaveLength(1));
+  act(() => FakeSocket.instances[0]!.open());
+  rerender({event: "other"});
+  await waitFor(() => expect(FakeSocket.instances).toHaveLength(2));
+  expect(onDenied).not.toHaveBeenCalled();
+  act(() => FakeSocket.instances[1]!.close(code));
+  expect(onDenied).toHaveBeenCalledExactlyOnceWith(code);
+});

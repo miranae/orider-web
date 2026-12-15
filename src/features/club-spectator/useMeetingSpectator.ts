@@ -32,9 +32,15 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
   // 운영 플래그가 켜지면 월드 위치와 서버 계산 진행·격차를 바로 반영한다. 프레임이 보이는 주행자를 모두 담는 동안에만
   // 위치 변경 신호(=반복 콜러블)를 멈추고, 프레임이 빠지거나 멈추거나 끊기면 신호를 다시 열어 콜러블로 따라잡는다(P11).
   const worldViews = isProductionWorldEventEnabled();
+  const spectatorSignal = useRef<(code?: number) => void>(() => {});
   const spectatorVisit = useMemo<SpectatorDiagnosticVisit>(() => ({disconnectedAt: null, mapRendered: null}), [scope]);
-  const world = useWorldEvent(activeState.data?.status === "LIVE" ? eventId : undefined,
-    uid === services.auth.currentUser?.uid ? services.auth.currentUser : null, selectedUid, undefined, undefined, undefined, false, worldViews, spectatorVisit);
+  // 권한 거부(4003)·Firestore 전용(4004)으로 데이터가 지워졌다가 다시 LIVE가 돼도
+  // 같은 화면에서 위치 소켓과 재조회가 반복되지 않도록 명시적 재시도까지 대체 경로를 쓴다.
+  const [deniedScope, setDeniedScope] = useState<string | null>(null);
+  useEffect(() => setDeniedScope(null), [scope]);
+  const world = useWorldEvent(activeState.data?.status === "LIVE" && deniedScope !== scope ? eventId : undefined,
+    uid === services.auth.currentUser?.uid ? services.auth.currentUser : null, selectedUid, undefined, undefined, undefined, false, worldViews, spectatorVisit,
+    code => { setDeniedScope(scope); spectatorSignal.current(code); });
   const worldActive = world !== null;
   const worldViewsRef = useRef(worldViews);
   worldViewsRef.current = worldViews;
@@ -58,7 +64,7 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
   // 관전 위치 변경 신호: 로컬 실험실 또는 운영 월드(g1-web#4214). 서버가 Redis 발행 성공 시 신호 문서를 쓰지 않기 때문이다.
   const spectatorRedis = import.meta.env.VITE_ORIDER_LOCAL_SPECTATOR_REDIS === "1" && isLocalWorldEventEnabled() ||
     isProductionWorldSignalEnabled("spectator");
-  const spectatorSignal = useRef<(code?: number) => void>(() => {});
+  const rosterSignal = useRef<() => void>(() => {});
   const viewer = uid === services.auth.currentUser?.uid ? services.auth.currentUser : null;
   const liveSignal = useRef<() => void>(() => {});
   useWorldEvent(activeState.data?.status === "OPEN" ? eventId : undefined, viewer, undefined, undefined, {
@@ -67,10 +73,9 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
     disconnected: code => { if (code === 4003) spectatorSignal.current(code); },
     phaseChanged: phase => { if (phase === "LIVE") liveSignal.current(); },
   }, undefined, false, true);
-  useWorldEvent(spectatorRedis ? eventId : undefined, viewer, undefined, undefined, {
+  useWorldEvent(spectatorRedis && !worldCovers ? eventId : undefined, viewer, undefined, undefined, {
     topic: "spectator",
-    // 월드 프레임이 주행자를 모두 담는 동안 위치 신호는 문서 리스너처럼 쉰다(#1931). 커버가 빠질 때·명단이 바뀔 때·권한 끊김은
-    // 아래 효과와 disconnected 가 따로 다시 읽는다.
+    // 월드 위치 구독이 정상일 때는 중복 신호 소켓을 닫고 위치 소켓에서 직접 권한 철회를 받는다.
     changed: () => { if (!worldCoversRef.current) spectatorSignal.current(); },
     disconnected: code => spectatorSignal.current(code),
   }, undefined, false, true);
@@ -82,6 +87,7 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
     let stopLocationSignal: (() => void) | undefined;
     const readySubscriptions = new Set<string>();
     let scheduled: ReturnType<typeof setTimeout> | undefined;
+    let locationOnly = false;
     let snapshotStatus: MeetingSpectatorSnapshot["status"] | undefined;
     let venue: MeetingSpectatorSnapshot["venue"];
     let liveRefresh = false;
@@ -111,6 +117,7 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
     const load = async () => {
       if (document.hidden || !current() || blocked) return;
       if (inFlight) { queued = true; return; }
+      clearTimeout(scheduled); scheduled = undefined;
       inFlight = true;
       const readForLive = liveRefresh;
       liveRefresh = false;
@@ -151,13 +158,15 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
         else if (queued && current() && !document.hidden && !blocked) { queued = false; signal(); }
       }
     };
-    const signal = (sensitive = false) => {
+    const signal = (sensitive = false, location = false) => {
       if (!current() || document.hidden || blocked) return;
       if (sensitive) { generation++; clear(null, true); }
+      // 권한·명단 확인은 위치 신호와 합쳐져도 반드시 수행한다. 위치만 기다리는 동안 월드가 복구되면 생략한다.
+      locationOnly = location && (scheduled === undefined || locationOnly);
       // 변경 신호가 계속 와도 타이머를 미루지 않는다. 최대 5초 창에서 한 번만 재조회한다.
       if (scheduled === undefined) scheduled = setTimeout(() => {
         scheduled = undefined;
-        void load();
+        if (!locationOnly || !worldCoversRef.current) void load();
       }, Math.max(100, 5000 - (Date.now() - lastReadAt)));
     };
     const refreshLive = (source: "world" | "firestore") => {
@@ -170,7 +179,11 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
       if (!inFlight) void load();
     };
     liveSignal.current = () => refreshLive("world");
-    spectatorSignal.current = code => signal(code === 4003 || code === 4004);
+    rosterSignal.current = () => signal();
+    spectatorSignal.current = code => {
+      if (code === 4003 || code === 4004) signal(true);
+      else if (!worldCoversRef.current) signal(false, true);
+    };
     // 월드 프레임이 보이는 주행자를 모두 담으면 위치 변경 신호 구독을 쉰다. 관전 Redis 신호가 붙어 있어도 신호 문서는
     // 계속 듣는다 — 발행 실패 시 서버가 문서에 대신 쓴다(g1-web#4214). 두 신호가 겹쳐도 5초 창에서 한 번만 읽는다.
     // 명단·권한 신호(event·group·member)는 계속 구독해 콜러블로 다시 확인한다.
@@ -185,7 +198,7 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
         try {
           stopLocationSignal = onSnapshot(doc(services.firestore, path), () => {
             readySubscriptions.add(path);
-            signal();
+            signal(false, true);
           }, fail);
         } catch (error) { fail(error); }
       }
@@ -222,18 +235,27 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
           if (blocked || ticket !== generation) unsubscribe(); else stops.push(unsubscribe);
         }
         syncSignal();
-        void load();
+        // 최초 권한 확인은 구독 직후 도착하는 초기 스냅샷들과 같은 창에서 한 번만 수행한다.
+        if (worldViewsRef.current && !lastReadAt) signal();
+        else void load();
       } catch (error) { if (ticket === generation) fail(error); }
       finally { if (starting === ticket) starting = null; }
     };
-    refreshSelection.current = () => { lastReadAt = 0; void load(); };
+    refreshSelection.current = () => {
+      if (snapshotStatus === "LIVE" && coveredWorld.current && !inFlight) {
+        // 선택 변경은 월드가 track 재구독으로 처리한다. 확인 전에는 이전 대상의 격차를 숨긴다.
+        const selectedUid = selectedRef.current;
+        setState(old => old.scope !== scope || !old.data ? old : {...old, data: {...old.data, selectedUid,
+          locations: old.data.locations.map(row => ({...row, gapToSelectedM: null, selectedGapExpiresAtMs: null}))}});
+      } else { lastReadAt = 0; void load(); }
+    };
     void start();
     const visible = () => { recoveryAttempts = 0; lastReadAt = 0; generation++; queued = false; liveRefresh = false; stop(); clear(null, !document.hidden && !blocked); if (!document.hidden && !blocked) void start(); };
     const focus = () => { if (!document.hidden && !blocked) { recoveryAttempts = 0; if (!stops.length) void start(); else void load(); } };
     document.addEventListener("visibilitychange", visible);
     window.addEventListener("focus", focus);
     window.addEventListener("online", focus);
-    return () => { disposed = true; liveSignal.current = () => {}; spectatorSignal.current = () => {}; syncLocationSignal.current = () => {}; stop(); document.removeEventListener("visibilitychange", visible); window.removeEventListener("focus", focus); window.removeEventListener("online", focus); };
+    return () => { disposed = true; liveSignal.current = () => {}; spectatorSignal.current = () => {}; rosterSignal.current = () => {}; syncLocationSignal.current = () => {}; stop(); document.removeEventListener("visibilitychange", visible); window.removeEventListener("focus", focus); window.removeEventListener("online", focus); };
   }, [services, scope, groupId, eventId, uid, retry, spectatorRedis, viewer]);
   useEffect(() => { syncLocationSignal.current(); if (world && !worldViews) spectatorSignal.current(); }, [world, worldActive, worldViews]);
   const previousCovers = useRef(worldCovers);
@@ -245,13 +267,24 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
     if (!worldCovers) spectatorSignal.current();
   }, [worldCovers]);
   // 위치 신호를 쉬는 동안 명단 상태(완주·이탈·합류)가 바뀌면 콜러블로 한 번 다시 확인한다(5초 창에 묶인다).
-  const rosterKey = worldViews && world ? JSON.stringify(world.roster) : null;
-  const previousRoster = useRef(rosterKey);
+  // 마커가 전달하는 정차/재출발은 명단 변경이 아니다. 순서가 바뀌어도 같은 참가자 집합은 다시 읽지 않는다.
+  const roster = worldViews ? world?.roster : undefined;
+  const rosterKey = useMemo(() => roster ? JSON.stringify(roster.map(({uid, state}) =>
+    [uid, state === "paused" ? "riding" : state] as const).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : null, [roster]);
+  const previousRoster = useRef({scope, rosterKey});
   useEffect(() => {
-    const changed = previousRoster.current !== null && rosterKey !== null && previousRoster.current !== rosterKey;
-    previousRoster.current = rosterKey;
-    if (changed && worldCoversRef.current) spectatorSignal.current();
-  }, [rosterKey]);
+    // 짧은 재연결 중 명단 변경을 놓치지 않도록 마지막으로 수신한 명단과 비교한다.
+    if (rosterKey === null) return;
+    const previous = previousRoster.current;
+    previousRoster.current = {scope, rosterKey};
+    if (previous.scope === scope && previous.rosterKey !== null && previous.rosterKey !== rosterKey) rosterSignal.current();
+  }, [rosterKey, scope]);
+  useEffect(() => {
+    if (previousSelection.current !== selectedUid) {
+      previousSelection.current = selectedUid;
+      refreshSelection.current();
+    }
+  }, [selectedUid]);
   const appliedWorld = useRef(false);
   useEffect(() => {
     if (!worldViews || !world || !worldCovers) { appliedWorld.current = false; return; }
@@ -269,12 +302,6 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
   }, [world, worldViews, worldCovers, scope]);
   // 월드 전체 장애(#4203) 동안에는 서버가 확정한 장애 회차의 좌표로 위치만 덮는다(#4215). 월드 프레임이 돌아오면 바로 빠진다.
   const outage = useMeetingOutage(worldViews && world === null && activeState.data?.status === "LIVE", groupId, eventId, viewer, selectedUid);
-  useEffect(() => {
-    if (previousSelection.current !== selectedUid) {
-      previousSelection.current = selectedUid;
-      refreshSelection.current();
-    }
-  }, [selectedUid]);
   // 위치 출처 상태: 운영 월드 관전이 켜진 주행 중 모임만 판정한다. 월드 프레임이 있으면 정상, 서버가 장애 회차를 확정했으면
   // 대체 경로, 프레임이 아직 없으면 유예 시간 동안 연결 중·그 뒤로 연결 실패다. 프레임이 돌아오면 바로 정상으로 돌아간다.
   const awaitingWorld = worldViews && activeState.data?.status === "LIVE" && world === null;
@@ -304,5 +331,5 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
       if (spectatorVisit.mapRendered === participantSamplesConnection) participantSamplesConnection(shownWorldFrame, samples);
     } : undefined;
   return { ...shown, locationSource, onParticipantSamplesRendered, participantSamplesConnection,
-    reload: () => setRetry(v => v + 1) };
+    reload: () => { setDeniedScope(null); setRetry(v => v + 1); } };
 }
