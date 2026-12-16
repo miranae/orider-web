@@ -1,4 +1,8 @@
 {
+  "aggregation": {
+    "inProgress": "Aggregation in progress",
+    "provisionalRanking": "Provisional ranking · aggregation in progress"
+  },
   "inviteLink.retry": "Retry joining",
   "inviteLink.retryMessage": "Could not join the club. Your invite link is preserved. Check your connection and try again.",
   "public.loginAction": "Sign in to join a club",

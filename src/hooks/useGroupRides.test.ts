@@ -42,9 +42,38 @@ describe("useGroupRideStats", () => {
     expect(result.current.loadMoreError).toBeNull();
     expect(result.current.rides.map(ride => ride.groupRideId)).toEqual(["first", "second"]);
     expect(mockCallableInvocations.filter(call => call.name === "getGroupRideStats").map(call => call.data)).toEqual([
-      { groupId: "pages", pageSize: 20, targetedReadsVersion: 1 },
-      { groupId: "pages", pageSize: 20, cursor, pageOnly: true },
-      { groupId: "pages", pageSize: 20, cursor, pageOnly: true },
+      { groupId: "pages", pageSize: 20, targetedReadsVersion: 1, aggregationStatusVersion: 1 },
+      { groupId: "pages", pageSize: 20, cursor, pageOnly: true, aggregationStatusVersion: 1 },
+      { groupId: "pages", pageSize: 20, cursor, pageOnly: true, aggregationStatusVersion: 1 },
+    ]);
+  });
+
+  it("restarts at the first page when the repair revision changes and removes the old rows", async () => {
+    const cursor = { startTime: 0, groupRideId: "", position: "opaque", repairRevision: "a".repeat(64) };
+    let firstPages = 0;
+    setCallableImplementation("getGroupRideStats", request => {
+      if ((request as { cursor?: unknown }).cursor) {
+        throw Object.assign(new Error("group_rides_changed"), { code: "functions/failed-precondition" });
+      }
+      if (++firstPages === 1) return { data: {
+        rides: [{ groupRideId: "old" }], nextCursor: cursor, aggregationStatus: { rides: "partial" },
+      } };
+      return { data: {
+        nextCursor: null, aggregationStatus: { rides: "pending", month: "ready", lifetime: "pending" },
+        aggregate: { monthKey: "2026-12", monthlyDistance: 1500 },
+      } };
+    });
+    const { result } = renderHook(() => useGroupRideStats("club"));
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    await act(async () => { await result.current.loadMore(); });
+    await waitFor(() => expect(result.current.aggregationStatus?.rides).toBe("pending"));
+    expect(result.current.rides).toEqual([]);
+    expect(result.current.aggregate).toEqual({ monthKey: "2026-12", monthlyDistance: 1500 });
+    expect(result.current.hasMore).toBe(false);
+    expect(mockCallableInvocations.map(call => call.data)).toEqual([
+      { groupId: "club", pageSize: 20, targetedReadsVersion: 1, aggregationStatusVersion: 1 },
+      { groupId: "club", pageSize: 20, cursor, pageOnly: true, aggregationStatusVersion: 1 },
+      { groupId: "club", pageSize: 20, targetedReadsVersion: 1, aggregationStatusVersion: 1 },
     ]);
   });
 
@@ -65,8 +94,8 @@ describe("useGroupRideStats", () => {
     expect(httpsCallable).not.toHaveBeenCalled();
     await act(async () => { resolveReady(); });
     expect(mockCallableInvocations).toEqual([{ name: "getGroupRideStats", data: phase === "initial"
-      ? { groupId: "qa-group", pageSize: 20, targetedReadsVersion: 1 }
-      : { groupId: "qa-group", pageSize: 20, cursor, pageOnly: true } }]);
+      ? { groupId: "qa-group", pageSize: 20, targetedReadsVersion: 1, aggregationStatusVersion: 1 }
+      : { groupId: "qa-group", pageSize: 20, cursor, pageOnly: true, aggregationStatusVersion: 1 } }]);
   });
 
   it.each(["initial", "page"] as const)("gates the %s request and propagates readiness failure without dispatch", async (phase) => {
@@ -118,7 +147,7 @@ describe("useGroupRideStats", () => {
     const { rerender } = renderHook(({ groupId }) => useGroupRideStats(groupId), { initialProps: { groupId: "old" } });
     rerender({ groupId: "new" });
     await act(async () => { resolveReady(); });
-    expect(mockCallableInvocations).toEqual([{ name: "getGroupRideStats", data: { groupId: "new", pageSize: 20, targetedReadsVersion: 1 } }]);
+    expect(mockCallableInvocations).toEqual([{ name: "getGroupRideStats", data: { groupId: "new", pageSize: 20, targetedReadsVersion: 1, aggregationStatusVersion: 1 } }]);
   });
 
   it("reports an unavailable callable and clears the error on retry", async () => {
@@ -239,8 +268,8 @@ describe("useGroupRideStats", () => {
     const { result } = renderHook(() => useGroupRideStats("group-pages"));
     await waitFor(() => expect(result.current.hasMore).toBe(true));
     await act(async () => { await result.current.loadMore(); });
-    expect(calls).toEqual([{ groupId: "group-pages", pageSize: 20, targetedReadsVersion: 1 },
-      { groupId: "group-pages", pageSize: 20, cursor, pageOnly: true }]);
+    expect(calls).toEqual([{ groupId: "group-pages", pageSize: 20, targetedReadsVersion: 1, aggregationStatusVersion: 1 },
+      { groupId: "group-pages", pageSize: 20, cursor, pageOnly: true, aggregationStatusVersion: 1 }]);
     expect(result.current.rides.map((ride) => ride.groupRideId)).toEqual(["new", "old"]);
     expect(result.current.aggregate?.lifetimeRideCount).toBe(2);
     expect(result.current.hasMore).toBe(false);

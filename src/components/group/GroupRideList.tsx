@@ -7,12 +7,13 @@ import { Button } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import type { useGroupRideStats } from "../../hooks/useGroupRides";
 
-type GroupRideStats = Pick<ReturnType<typeof useGroupRideStats>, "rides" | "loading" | "loadingMore" | "loadMoreError" | "hasMore" | "loadMore">;
+type GroupRideStats = Pick<ReturnType<typeof useGroupRideStats>, "rides" | "aggregationStatus" | "loading" | "loadingMore" | "loadMoreError" | "hasMore" | "loadMore">;
 
 /** 공동 기록 목록(참가 인원 필터 + 카드 + 더 보기). 공동 기록 화면과 휴대폰 활동 화면이 함께 쓴다. */
 export default function GroupRideList({ stats, showScope = true }: { stats: GroupRideStats; showScope?: boolean }) {
   const { t } = useTranslation("group");
   const { rides, loading, loadingMore, loadMoreError, hasMore, loadMore } = stats;
+  const status = stats.aggregationStatus?.rides ?? "ready";
   const [minActivities, setMinActivities] = useState(0);
   const filteredRides = useMemo(() => {
     if (minActivities === 0) return rides;
@@ -33,9 +34,10 @@ export default function GroupRideList({ stats, showScope = true }: { stats: Grou
         ))}
       </div>
 
+      {!loading && status !== "ready" && <p role="status">{t("aggregation.inProgress")}</p>}
       {loading && rides.length === 0 ? (
         <LoadingSkeleton kind="list" count={5} />
-      ) : filteredRides.length === 0 && !hasMore ? (
+      ) : filteredRides.length === 0 && !hasMore && status === "ready" ? (
         <EmptyState icon={<SportIcon sport="bike" size={ICON_SIZE.lg} style={{ marginInline: "auto" }} />} title={t("empty.noRides")} compact
           // 참가 인원 필터 때문에 비었으면 문구를 누르면 필터를 푼다.
           resolve={minActivities > 0 ? { onClick: () => setMinActivities(0) } : undefined} />
