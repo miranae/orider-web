@@ -78,7 +78,7 @@ jobs:
           set -euo pipefail
           target="${MIRROR_TARGET:-ansrudska/${GITHUB_REPOSITORY#*/}}"
 
-          export GIT_SSH_COMMAND="ssh -i \"$MIRROR_TMP/mirror_key\" -o UserKnownHostsFile=\"$MIRROR_TMP/known_hosts\" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          export GIT_SSH_COMMAND="ssh -F /dev/null -i \"$MIRROR_TMP/mirror_key\" -o UserKnownHostsFile=\"$MIRROR_TMP/known_hosts\" -o GlobalKnownHostsFile=/dev/null -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
           cd "$MIRROR_TMP/src.git"
           # 남길 ref 패턴. GitHub 은 refs/pull/* 등 자체 관리 ref 의 push 를 거부하므로
           # clone --mirror 로 함께 받아온 그것들은 어느 모드에서나 제거해야 한다.
