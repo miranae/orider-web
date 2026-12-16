@@ -2,13 +2,11 @@ name: mirror-to-personal
 
 # 원본 저장소 → 개인 미러 저장소 단방향 백업 미러 (개인 계정, private).
 #
-# 목적은 **백업**이다. 따라서 실시간이 아니라 하루 1회 cron 만 돌리고,
-# `main` 과 태그만 가져간다 (feature 브랜치는 백업 대상 아님).
-# → Actions 소모: 저장소당 월 ~30분(job 당 분 단위 올림), 5 저장소 합계 ~150분.
+# 필요할 때 수동으로 실행한다. 백업 범위는 기본적으로 main 과 태그다.
 #
 # ⚠️ 단방향이다. 미러 쪽에 직접 커밋하면 다음 실행의 mirror push 에 덮여 사라진다.
 # ⚠️ 미러 저장소는 Actions 를 꺼뒀다(미러 push 가 그쪽에서 워크플로를 재발화하는 루프 방지).
-#     이중 안전장치로 아래 `if: github.repository_owner == 'miranae'` 가드도 둔다.
+#     이중 안전장치로 아래 `if: github.repository_owner == 'miranae' && github.ref == 'refs/heads/main'` 가드도 둔다.
 #
 # 인증: 저장소별 **deploy key**(미러 저장소 1개에만 write). PAT 아님 = 최소 권한.
 #   - secret  MIRROR_SSH_KEY : ed25519 비밀키 (미러 저장소에 공개키가 write deploy key 로 등록됨)
@@ -18,8 +16,6 @@ name: mirror-to-personal
 # 전체 브랜치까지 백업하려면 아래 MIRROR_REFS 를 'all' 로 바꾼다 (비용 동일 — 실행 횟수가 같다).
 
 on:
-  schedule:
-    - cron: '30 18 * * *' # 매일 03:30 KST
   workflow_dispatch:
 
 permissions:
@@ -34,27 +30,28 @@ env:
 
 jobs:
   mirror:
-    if: github.repository_owner == 'miranae'
-    runs-on: ubuntu-latest
+    if: github.repository_owner == 'miranae' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, macOS, ARM64, web-hosting]
     steps:
       # [1/4] TLS 로 검증된 GitHub API 에서 공식 host key 를 받아 고정한다.
       #       `ssh-keyscan` 은 실행 시점의 응답을 그대로 신뢰(TOFU)하므로 MITM 을 못 막는다.
       - name: '[1/4] read: GitHub 공식 SSH host key 고정'
         run: |
           set -euo pipefail
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          mirror_tmp="$(mktemp -d "$RUNNER_TEMP/mirror-to-personal.XXXXXXXX")"
+          echo "MIRROR_TMP=$mirror_tmp" >> "$GITHUB_ENV"
           curl -fsSL --retry 3 https://api.github.com/meta \
             | python3 -c 'import json,sys; print("\n".join("github.com "+k for k in json.load(sys.stdin)["ssh_keys"]))' \
-            > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
-          echo "host key $(wc -l < ~/.ssh/known_hosts) 개 고정 (api.github.com/meta)"
+            > "$mirror_tmp/known_hosts"
+          chmod 600 "$mirror_tmp/known_hosts"
+          echo "host key $(wc -l < "$mirror_tmp/known_hosts") 개 고정 (api.github.com/meta)"
 
       - name: '[2/4] read: 원본 bare 미러 클론'
         run: |
           set -euo pipefail
           echo "clone ← ${GITHUB_REPOSITORY} (bare mirror)"
           git clone --mirror \
-            "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" src.git
+            "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$MIRROR_TMP/src.git"
 
       - name: '[3/4] deploy key 준비 + 대상 결정'
         env:
@@ -70,19 +67,19 @@ jobs:
             all|main-and-tags) : ;;
             *) echo "::error::MIRROR_REFS='${MIRROR_REFS}' 는 미지원 값이다 (all | main-and-tags). 오타로 백업 ref 가 prune 되는 것을 막기 위해 중단한다."; exit 1 ;;
           esac
-          printf '%s\n' "$MIRROR_SSH_KEY" > ~/.ssh/mirror_key
-          chmod 600 ~/.ssh/mirror_key
+          printf '%s\n' "$MIRROR_SSH_KEY" > "$MIRROR_TMP/mirror_key"
+          chmod 600 "$MIRROR_TMP/mirror_key"
           echo "target=${MIRROR_TARGET:-ansrudska/${GITHUB_REPOSITORY#*/}} MIRROR_REFS=${MIRROR_REFS}"
 
       - name: '[4/4] write: 개인 계정 미러로 push'
         env:
           MIRROR_TARGET: ${{ vars.MIRROR_TARGET }}
-          GIT_SSH_COMMAND: ssh -i ~/.ssh/mirror_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
         run: |
           set -euo pipefail
           target="${MIRROR_TARGET:-ansrudska/${GITHUB_REPOSITORY#*/}}"
 
-          cd src.git
+          export GIT_SSH_COMMAND="ssh -F /dev/null -i \"$MIRROR_TMP/mirror_key\" -o UserKnownHostsFile=\"$MIRROR_TMP/known_hosts\" -o GlobalKnownHostsFile=/dev/null -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          cd "$MIRROR_TMP/src.git"
           # 남길 ref 패턴. GitHub 은 refs/pull/* 등 자체 관리 ref 의 push 를 거부하므로
           # clone --mirror 로 함께 받아온 그것들은 어느 모드에서나 제거해야 한다.
           if [ "${MIRROR_REFS}" = all ]; then
@@ -102,3 +99,7 @@ jobs:
           # --mirror: 남긴 ref 를 그대로 반영하고, 대상에만 있는 ref 는 prune 한다.
           git push --mirror "git@github.com:${target}.git"
           echo "미러 완료 (MIRROR_REFS=${MIRROR_REFS}) → https://github.com/${target}"
+
+      - name: 임시 미러와 자격 증명 삭제
+        if: always() && env.MIRROR_TMP != ''
+        run: rm -rf -- "$MIRROR_TMP"
