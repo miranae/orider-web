@@ -78,7 +78,7 @@ export default function GroupDashboardPage() {
     !groupLoading && group?.id === groupId ? groupId : undefined, "posts");
   const { members, loading: membersLoading, error: membersError, retry: retryMembers } = useGroupMembers(user && currentMemberRole && !mobile ? groupId : undefined, 8, accessKey);
 
-  const { rides, aggregate, loading: ridesLoading, error: ridesError, retry: retryRides } = useGroupRideStats(user && currentMemberRole ? groupId : undefined, accessKey);
+  const { rides, aggregate, aggregationStatus, loading: ridesLoading, error: ridesError, retry: retryRides } = useGroupRideStats(user && currentMemberRole ? groupId : undefined, accessKey);
   const canReadPosts = !authLoading && !!user && !roleLoading && !!currentMemberRole
     && !groupLoading && !!group && group.id === groupId;
   const { posts, loading: postsLoading, error: postsError, retry: retryPosts } = useGroupPosts(canReadPosts ? groupId : undefined, accessKey, postId);
@@ -522,26 +522,26 @@ export default function GroupDashboardPage() {
           <div data-testid="C1-1-1" className="grid grid-cols-1 sm:grid-cols-3" style={{ gap: "var(--space-3)" }}>
             <div>
               <Text as="div" variant="body"><InfoTip title={t("dashboard.identity.lifetimeDistance")} content={t("dashboard.identity.distanceHelp")} label={t("dashboard.identity.lifetimeDistance")}>{t("dashboard.identity.lifetimeDistance")}</InfoTip></Text>
-              <Text as="div" variant="dataLarge">{(aggregate.lifetimeDistance / 1000).toLocaleString(undefined, { maximumFractionDigits: 0 })} km</Text>
+              <Text as="div" variant="dataLarge">{aggregate.lifetimeDistance === undefined ? t("aggregation.inProgress") : `${(aggregate.lifetimeDistance / 1000).toLocaleString(undefined, { maximumFractionDigits: 0 })} km`}</Text>
             </div>
             <div>
               <Text as="div" variant="body">{t("dashboard.identity.rideCount")}</Text>
-              <Text as="div" variant="dataLarge">{aggregate.lifetimeRideCount.toLocaleString()} {t("members.rideUnit")}</Text>
+              <Text as="div" variant="dataLarge">{aggregate.lifetimeRideCount === undefined ? t("aggregation.inProgress") : `${aggregate.lifetimeRideCount.toLocaleString()} ${t("members.rideUnit")}`}</Text>
             </div>
             <div>
               <Text as="div" variant="body"><InfoTip title={t("dashboard.identity.longestRide")} content={t("dashboard.identity.longestRideHelp")} label={t("dashboard.identity.longestRide")}>{t("dashboard.identity.longestRide")}</InfoTip></Text>
-              <Text as="div" variant="dataLarge">{(aggregate.longestRideDistance / 1000).toFixed(1)} km</Text>
+              <Text as="div" variant="dataLarge">{aggregate.longestRideDistance === undefined ? t("aggregation.inProgress") : `${(aggregate.longestRideDistance / 1000).toFixed(1)} km`}</Text>
             </div>
           </div>
           {(group.monthlyGoalKm ?? 0) > 0 && (
             <div data-testid="C1-1-2" className="mt-4 pt-4" style={{ borderTop: "1px solid var(--line-soft)" }}>
               <div className="flex items-center justify-between text-[length:var(--ft-body-size)] mb-2" style={{ color: "var(--ink-2)" }}>
                 <span>{t("dashboard.monthlyGoal.title", { month: aggregate.monthKey })}</span>
-                <span>{(aggregate.monthlyDistance / 1000).toFixed(1)} / {group.monthlyGoalKm?.toLocaleString()} km</span>
+                <span>{aggregate.monthlyDistance === undefined ? t("aggregation.inProgress") : `${(aggregate.monthlyDistance / 1000).toFixed(1)} / ${group.monthlyGoalKm?.toLocaleString()} km`}</span>
               </div>
-              <div style={{ height: 8, borderRadius: "var(--r-xl)", overflow: "hidden", background: "var(--bg-3)" }}>
+              {aggregate.monthlyDistance !== undefined && <div style={{ height: 8, borderRadius: "var(--r-xl)", overflow: "hidden", background: "var(--bg-3)" }}>
                 <div style={{ width: `${Math.min(100, aggregate.monthlyDistance / ((group.monthlyGoalKm ?? 1) * 1000) * 100)}%`, height: "100%", background: "var(--lime)" }} />
-              </div>
+              </div>}
             </div>
           )}
         </Card>
@@ -606,9 +606,10 @@ export default function GroupDashboardPage() {
               <h2 className="club-card-title" style={{ color: "var(--ink-1)" }}>{t("dashboard.recentRides")}</h2>
               <Link to={`/club/${groupId}/rides`} className="text-[length:var(--ft-body-size)]" style={{ color: "var(--lime)" }}>{t("dashboard.moreRides")}</Link>
             </div>
+            {!ridesLoading && aggregationStatus?.rides && aggregationStatus.rides !== "ready" && <p role="status">{t("aggregation.inProgress")}</p>}
             {ridesLoading ? (
               <LoadingSkeleton kind="list" count={3} />
-            ) : rides.length === 0 ? (
+            ) : rides.length === 0 && (!aggregationStatus?.rides || aggregationStatus.rides === "ready") ? (
               <Text as="p" variant="body" tone="secondary">{t("dashboard.noRides")}</Text>
             ) : (
               <div className="space-y-3">
