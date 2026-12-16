@@ -1,8 +1,6 @@
 {
-  "aggregation": {
-    "inProgress": "Cálculo en curso",
-    "provisionalRanking": "Clasificación provisional · cálculo en curso"
-  },
+  "aggregation.inProgress": "Cálculo en curso",
+  "aggregation.provisionalRanking": "Clasificación provisional · cálculo en curso",
   "inviteLink.retry": "Reintentar unirse",
   "inviteLink.retryMessage": "No se pudo unir al club. Tu enlace de invitación se conserva. Revisa tu conexión e inténtalo de nuevo.",
   "public.loginAction": "Inicia sesión para unirte a un club",

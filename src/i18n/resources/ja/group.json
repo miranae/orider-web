@@ -1,8 +1,6 @@
 {
-  "aggregation": {
-    "inProgress": "集計中",
-    "provisionalRanking": "暫定順位 · 集計中"
-  },
+  "aggregation.inProgress": "集計中",
+  "aggregation.provisionalRanking": "暫定順位 · 集計中",
   "inviteLink.retry": "参加を再試行",
   "inviteLink.retryMessage": "クラブに参加できませんでした。招待リンクは保持されています。接続状態を確認してもう一度お試しください。",
   "public.loginAction": "ログインしてクラブに参加する",

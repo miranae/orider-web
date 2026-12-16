@@ -1,8 +1,6 @@
 {
-  "aggregation": {
-    "inProgress": "統計中",
-    "provisionalRanking": "暫定排名 · 統計中"
-  },
+  "aggregation.inProgress": "統計中",
+  "aggregation.provisionalRanking": "暫定排名 · 統計中",
   "inviteLink.retry": "重新嘗試加入",
   "inviteLink.retryMessage": "無法加入俱樂部。邀請連結已保留，請檢查網路連線後再試一次。",
   "public.loginAction": "登入並加入俱樂部",
