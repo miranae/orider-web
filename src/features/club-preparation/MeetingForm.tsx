@@ -380,8 +380,11 @@ export default function MeetingForm({
     }
     savingRef.current = true;
     setSaving(true);
+    // 성공하면 다시 켜지 않는다 — 상세로 넘어가지 못하고 이 화면에 남아도 같은 모임을 또 만들지 않게(#2362).
+    let saved = false;
     try {
       await onSave(meetingToSave(), baseRevision);
+      saved = true;
       clearDraft(scope);
     } catch (error) {
       setSaveError(
@@ -392,8 +395,10 @@ export default function MeetingForm({
             : mt("저장하지 못했어요. 초안은 보관했습니다."),
       );
     } finally {
-      savingRef.current = false;
-      setSaving(false);
+      if (!saved) {
+        savingRef.current = false;
+        setSaving(false);
+      }
     }
   };
   const kindLabel = (meeting: Meeting) =>
