@@ -61,10 +61,10 @@ export interface MemberRideStat {
 interface RideStatsResponse {
   rides?: GroupRideSummary[];
   aggregationStatus?: RideAggregationStatus;
-  memberStats: Record<string, MemberRideStat>;
+  memberStats?: Record<string, MemberRideStat>;
   computedAt: number;
   cached: boolean;
-  aggregate?: GroupRideAggregate;
+  aggregate?: AvailableAggregate;
   nextCursor?: GroupRideCursor | null;
   weeklyStats?: Partial<GroupWeekStats>;
   memberWeekStats?: Record<string, GroupMemberWeekStat>;
