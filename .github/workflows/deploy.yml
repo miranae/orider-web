@@ -269,7 +269,7 @@ jobs:
 
   attest-production-deployment:
     needs: deploy
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64, web-hosting]
     permissions:
       contents: read
       deployments: read
