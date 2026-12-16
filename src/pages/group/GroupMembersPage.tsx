@@ -219,7 +219,7 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
 
   const visibleMembers = filteredMembers.slice(memberPage * 50, (memberPage + 1) * 50);
   const visibleActiveIds = visibleMembers.filter(member => ["active", "approved"].includes(member.status)).map(member => member.id);
-  const { memberStats } = useGroupRideStats(groupId, undefined, visibleActiveIds);
+  const { memberStats, aggregationStatus } = useGroupRideStats(groupId, undefined, visibleActiveIds);
   useEffect(() => { setMemberPage(0); }, [groupId, search, roleFilter]);
 
   const selectableMemberIds = useMemo(
@@ -619,7 +619,9 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
                     </div>
                     <Text as="div" variant="num" className="club-member-joined text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-2)" }}><span className="club-member-label">{t("members.table.joinedDate")} </span>{joinDate}</Text>
                     <Text as="div" variant="num" className="club-member-stats text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-1)" }}>
-                      {stats ? `${(stats.distance / 1000).toFixed(0)}km · ${stats.rideCount}${t("members.rideUnit")}` : "—"}
+                      {aggregationStatus?.members?.[m.id] && aggregationStatus.members[m.id] !== "ready"
+                        ? t("aggregation.inProgress")
+                        : stats ? `${(stats.distance / 1000).toFixed(0)}km · ${stats.rideCount}${t("members.rideUnit")}` : "—"}
                     </Text>
                     <div className="club-member-actions">
                       {isCreator && !isMe && m.id !== group.creatorId && role !== "leader" && (role === "member" || role === "co-leader") && (

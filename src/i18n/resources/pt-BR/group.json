@@ -1,4 +1,6 @@
 {
+  "aggregation.inProgress": "Apuração em andamento",
+  "aggregation.provisionalRanking": "Classificação provisória · apuração em andamento",
   "inviteLink.retry": "Tentar entrar novamente",
   "inviteLink.retryMessage": "Não foi possível entrar no clube. Seu link de convite foi mantido. Verifique sua conexão e tente novamente.",
   "public.loginAction": "Entre para participar de um clube",
