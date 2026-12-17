@@ -89,7 +89,9 @@ it("opens the real meeting form, pops back to its parent, and replaces the news 
   expect(screen.getAllByRole("link", { name: "모임 만들기" })).toHaveLength(1);
   expect(screen.getByRole("link", { name: "모임", exact: true })).toHaveAttribute("aria-current", "page");
   fireEvent.click(create);
-  await screen.findByRole("heading", { name: "모임 준비하기" });
+  // 파일의 첫 테스트라 lazy ClubMeetingPage 모듈을 여기서 처음 변환·로드한다. 라우터 전환은 로드가 끝날 때까지
+  // 이전 화면(POP)을 유지하므로, 게이트 부하에서는 기본 1초 대기를 넘길 수 있다 — 첫 로드 대기에만 여유를 준다.
+  await screen.findByRole("heading", { name: "모임 준비하기" }, { timeout: 10000 });
   expect(screen.getByTestId("history-action")).toHaveTextContent("PUSH");
   expect(screen.queryByRole("link", { name: "모임 만들기" })).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "← 모임 목록" })).toHaveAttribute("href", "/ko/embed/clubs/club-lara");
