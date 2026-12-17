@@ -75,6 +75,7 @@ interface EventMapProps {
   waypoints?: CourseWaypoint[];
   /** 첫 로드시 코스에 맞춰 fitBounds */
   fitToCourse?: boolean;
+  fitToInitialParticipants?: boolean;
   onWorldViewport?: (view: { lat: number; lon: number }) => void;
   /** 운영자 대시보드 표(ParticipantTable pendingFinish)와 같은 규칙: 행사 종료 전 완주자 순위를 숨기고 "결과 대기"로 보인다. */
   pendingFinish?: boolean;
@@ -207,55 +208,110 @@ function buildRouteGeoJSON(
   return { type: "FeatureCollection", features };
 }
 
+const FIT_PADDING = 40;
+
 function FitToBounds({
   polylines,
   latlngs,
   enabled,
+  initialParticipants,
+  selectedUid,
+  onLogError,
 }: {
   polylines: string[];
   latlngs: Array<Array<[number, number]>>;
   enabled: boolean;
+  initialParticipants?: LocationData[];
+  selectedUid: string | null;
+  onLogError: NonNullable<EventMapProps["onLogError"]>;
 }) {
   const { current: map } = useMap();
   const fittedRef = useRef(false);
 
   useEffect(() => {
-    if (!enabled || !map || fittedRef.current) return;
-    if (polylines.length === 0 && latlngs.length === 0) return;
+    if (!map || fittedRef.current) return;
+    const hasCourse = polylines.length > 0 || latlngs.length > 0;
+    if (hasCourse ? !enabled : !initialParticipants) return;
+    if (!hasCourse && selectedUid) {
+      fittedRef.current = true;
+      return;
+    }
+
     let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
-    let hasPoint = false;
     const visit = (lat: number, lng: number) => {
-      hasPoint = true;
       if (lat < minLat) minLat = lat;
       if (lat > maxLat) maxLat = lat;
       if (lng < minLng) minLng = lng;
       if (lng > maxLng) maxLng = lng;
     };
-    for (const p of polylines) {
-      if (!p) continue;
-      for (const [lat, lng] of decodePolyline(p)) visit(lat, lng);
+    if (hasCourse) {
+      for (const p of polylines) {
+        if (!p) continue;
+        for (const [lat, lng] of decodePolyline(p)) visit(lat, lng);
+      }
+      for (const track of latlngs) {
+        for (const [lat, lng] of track) visit(lat, lng);
+      }
+    } else {
+      for (const { lat, lng } of initialParticipants ?? []) {
+        if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+          visit(lat, lng);
+        }
+      }
     }
-    for (const track of latlngs) {
-      for (const [lat, lng] of track) visit(lat, lng);
+
+    const bounds: [[number, number], [number, number]] | null = minLat === Infinity ? null : [
+      [minLng === maxLng ? minLng - 0.0005 : minLng, minLat === maxLat ? minLat - 0.0005 : minLat],
+      [minLng === maxLng ? maxLng + 0.0005 : maxLng, minLat === maxLat ? maxLat + 0.0005 : maxLat],
+    ];
+    if (hasCourse) {
+      if (!bounds) return;
+      map.fitBounds(bounds, { padding: FIT_PADDING, duration: 600 });
+      fittedRef.current = true;
+      return;
     }
-    if (!hasPoint) return;
-    if (minLat === maxLat) {
-      minLat -= 0.0005;
-      maxLat += 0.0005;
+    if (bounds) {
+      // LngLat rejects the degenerate-bound expansion past either pole.
+      bounds[0][1] = Math.max(-90, bounds[0][1]);
+      bounds[1][1] = Math.min(90, bounds[1][1]);
     }
-    if (minLng === maxLng) {
-      minLng -= 0.0005;
-      maxLng += 0.0005;
-    }
-    map.fitBounds(
-      [
-        [minLng, minLat],
-        [maxLng, maxLat],
-      ],
-      { padding: 40, duration: 600 }
-    );
-    fittedRef.current = true;
-  }, [map, polylines, latlngs, enabled]);
+
+    const container = map.getContainer();
+    const hasRoom = () => container.clientWidth > FIT_PADDING * 2 && container.clientHeight > FIT_PADDING * 2;
+    const observer = new ResizeObserver(() => {
+      if (hasRoom()) map.resize();
+    });
+    const stop = () => {
+      observer.disconnect();
+      map.off("load", fitParticipants);
+      map.off("resize", fitParticipants);
+      map.off("movestart", yieldToGesture);
+    };
+    const finish = () => {
+      fittedRef.current = true;
+      stop();
+    };
+    const yieldToGesture = (event: { originalEvent?: Event }) => {
+      // A window resize can emit movestart with its own DOM event.
+      if (event.originalEvent && event.originalEvent.type !== "resize") finish();
+    };
+    const fitParticipants = () => {
+      if (fittedRef.current || !bounds || !hasRoom()) return;
+      try {
+        map.fitBounds(bounds, { padding: FIT_PADDING, duration: 0, maxZoom: 14, retainPadding: false });
+        finish();
+      } catch {
+        onLogError("EventMap.initialParticipants", new Error("initial_participant_camera_fit_failed"));
+      }
+    };
+
+    map.on("load", fitParticipants);
+    map.on("resize", fitParticipants);
+    map.on("movestart", yieldToGesture);
+    if (!hasRoom()) observer.observe(container);
+    fitParticipants();
+    return stop;
+  }, [map, polylines, latlngs, enabled, initialParticipants, selectedUid, onLogError]);
 
   return null;
 }
@@ -286,6 +342,7 @@ export default function EventMap({
   checkpoints = [],
   waypoints = [],
   fitToCourse = true,
+  fitToInitialParticipants = false,
   followSelected = false,
   selectedFocusRequest = 0,
   participantDisplay = "popup",
@@ -557,7 +614,8 @@ export default function EventMap({
         </Marker>
       ))}
 
-      <FitToBounds polylines={coursePolylines} latlngs={courseLatlngs} enabled={fitToCourse} />
+      <FitToBounds polylines={coursePolylines} latlngs={courseLatlngs} enabled={fitToCourse}
+        initialParticipants={fitToInitialParticipants ? locations : undefined} selectedUid={selectedUid} onLogError={onLogError} />
 
       {/* Participant circles via GeoJSON + Layer */}
       <Source id="participants" type="geojson" data={geojson}>
