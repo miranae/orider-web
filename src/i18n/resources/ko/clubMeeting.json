@@ -651,6 +651,7 @@
     "only_this_meeting_s_host_can": "이 모임의 주최자만 수정할 수 있어요.",
     "back_to_club": "클럽으로",
     "an_active_club_membership_is_required": "현재 활동 중인 클럽 회원만 이용할 수 있어요.",
+    "created_but_not_opened": "모임을 만들었지만 상세 화면을 열지 못했어요.",
     "could_not_verify_club_membership": "클럽 회원 자격을 확인하지 못했어요.",
     "sign_in": "로그인",
     "sign_in_to_use_club_meetings": "로그인하고 클럽 모임을 이용해주세요.",

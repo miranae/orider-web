@@ -636,6 +636,7 @@
     "only_this_meeting_s_host_can": "このミーティングを編集できるのは主催者のみです。",
     "back_to_club": "クラブへ戻る",
     "an_active_club_membership_is_required": "現在アクティブなクラブメンバーのみ利用できます。",
+    "created_but_not_opened": "ミーティングを作成しましたが、詳細画面を開けませんでした。",
     "could_not_verify_club_membership": "クラブメンバーの資格を確認できませんでした。",
     "sign_in": "ログイン",
     "sign_in_to_use_club_meetings": "ログインしてクラブミーティングをご利用ください。",

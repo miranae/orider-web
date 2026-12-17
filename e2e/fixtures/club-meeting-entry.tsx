@@ -1,5 +1,8 @@
 import { createRoot } from "react-dom/client";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { EmbeddedLinkRouter } from "../../src/embedded/EmbeddedLinkRouter";
+import { EmbeddedNavigationContext } from "../../src/embedded/EmbeddedNavigationContext";
+import ClubDetailSurface from "../../src/embedded/surfaces/ClubDetailSurface";
+import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import i18next from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { OriderThemeProvider } from "../../src/theme";
@@ -25,12 +28,20 @@ const lang = english ? "en" : "ko";
 await i18next.init({ lng: lang, resources: { ko: { group: ko, event: koEvent, common: koCommon, clubMeeting: koMeeting }, en: { group: en, event: enEvent, common: enCommon, clubMeeting: enMeeting } }, interpolation: { escapeValue: false } });
 function Position() { const l = useLocation(); return <output data-testid="flow-location" hidden>{l.pathname}</output>; }
 function Clubs() { return <><h1>{english ? "My clubs" : "내 클럽"}</h1><GroupCard group={group} showMyRole /></>; }
+const embedded = new URLSearchParams(location.search).has("embed");
+history.replaceState({ idx: 0 }, "", embedded ? `/${lang}/embed/clubs/fixture/meetings/new` : `/${lang}/clubs`);
 createRoot(document.getElementById("root")!).render(
   <ThemeProvider><OriderThemeProvider><FirebaseServicesProvider services={services as unknown as FirebaseServices}>
-    <I18nextProvider i18n={i18next}><MemoryRouter initialEntries={[`/${lang}/clubs`]}><main className="site-shell site-shell--padded"><Position /><Routes>
+    <I18nextProvider i18n={i18next}><BrowserRouter><div className="site-shell site-shell--padded"><Position /><Routes>
       <Route path="/:lang/clubs" element={<Clubs />} />
       <Route path="/:lang/club/:groupId" element={<ClubHomePage />} />
       <Route path="/:lang/club/:groupId/meetings/new" element={<ClubMeetingPage mode="new" />} />
-    </Routes></main></MemoryRouter></I18nextProvider>
+      <Route path="/:lang/club/:groupId/meetings/:meetingId" element={<ClubMeetingPage />} />
+      <Route path="/:lang/embed/clubs/:groupId/*" element={
+        <EmbeddedNavigationContext.Provider value={() => { throw new Error("Unexpected host navigation"); }}>
+          <EmbeddedLinkRouter><ClubDetailSurface retryKey={0} onReady={() => {}} onError={code => { throw new Error(code); }} /></EmbeddedLinkRouter>
+        </EmbeddedNavigationContext.Provider>
+      } />
+    </Routes></div></BrowserRouter></I18nextProvider>
   </FirebaseServicesProvider></OriderThemeProvider></ThemeProvider>,
 );

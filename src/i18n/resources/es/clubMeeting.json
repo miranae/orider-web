@@ -636,6 +636,7 @@
     "only_this_meeting_s_host_can": "Solo el organizador de esta salida puede editarla.",
     "back_to_club": "Volver al club",
     "an_active_club_membership_is_required": "Se requiere ser miembro activo del club.",
+    "created_but_not_opened": "Se creó la salida, pero no se pudieron abrir los detalles.",
     "could_not_verify_club_membership": "No se pudo verificar la membresía del club.",
     "sign_in": "Iniciar sesión",
     "sign_in_to_use_club_meetings": "Inicia sesión para usar las salidas del club.",

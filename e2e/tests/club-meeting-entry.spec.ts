@@ -137,3 +137,45 @@ test("ko: 실외 GPX의 실제 출발 장소를 집결 장소와 미리보기에
   await page.getByRole("button", { name: "모집글 미리보기", exact: true }).click();
   await expect(page.locator(".cp-review-summary")).toContainText("강변공원 북문");
 });
+
+test("실외 모임의 고도표를 터치한 뒤 생성한 모임 상세를 연다 (#2362)", async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("console", message => {
+    if (message.type() === "error" && message.text().includes("Maximum update depth")) errors.push(message.text());
+  });
+  const embedded = info.project.name === "mobile";
+  await page.goto("/e2e/fixtures/club-meeting-entry.html?lang=ko" + (embedded ? "&embed" : ""));
+  if (!embedded) {
+    await page.getByRole("link", { name: /주말 라이더/ }).click();
+    await page.getByRole("link", { name: "모임 만들기", exact: true }).click();
+  }
+  await page.getByRole("radio", { name: /실외/ }).check();
+  await pickMeetingDay(page, "10월 25일 (금)");
+  await page.getByLabel("집결 장소", { exact: true }).fill("광장");
+  await page.getByLabel("모임 이름", { exact: true }).fill("테스트 라이딩");
+  await page.getByRole("button", { name: "이 코스 가져오기" }).click();
+  await expect(page.locator(".cp-imported-summary")).toContainText("강변 한 바퀴");
+  await page.getByRole("button", { name: "모집글 미리보기", exact: true }).click();
+  // 스크롤을 시작한 손가락이 고도표에 닿는다. Chart.js는 갱신할 때 마지막 터치를 다시 전달한다.
+  const chart = page.locator(".cp-elevation-profile canvas");
+  await chart.scrollIntoViewIfNeeded();
+  await chart.evaluate(canvas => {
+    const box = canvas.getBoundingClientRect();
+    const touch = new Touch({ identifier: 0, target: canvas, clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 });
+    canvas.dispatchEvent(new TouchEvent("touchstart", { touches: [touch], bubbles: true }));
+  });
+  await page.getByRole("checkbox").check();
+  await page.screenshot({ path: info.outputPath("preview.png") });
+  await page.getByRole("button", { name: "모집 시작", exact: true }).click();
+  const detail = embedded ? "/ko/embed/clubs/fixture/meetings/created" : "/ko/club/fixture/meetings/created";
+  await expect(page).toHaveURL(detail);
+  await expect(page.getByTestId("flow-location")).toHaveText(detail);
+  await expect(page.getByRole("heading", { level: 1, name: "테스트 라이딩" })).toBeVisible();
+  await expect(page.getByText("모집 중", { exact: true })).toBeVisible();
+  await expect(page.getByText("게시 전 미리보기")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "모집 시작", exact: true })).toHaveCount(0);
+  expect(errors).toEqual([]);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: info.outputPath("detail.png"), animations: "disabled" });
+});
