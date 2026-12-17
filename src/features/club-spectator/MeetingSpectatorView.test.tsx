@@ -3,10 +3,15 @@ import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import MeetingSpectatorView from "./MeetingSpectatorView";
 import { spectatorFixture } from "./fixtures";
+const renderEventMap = vi.hoisted(() => vi.fn());
 const mockServices = vi.hoisted(() => ({auth: {currentUser: {uid: "spectator-viewer"} as {uid: string} | null}}));
 vi.mock("../../contexts/FirebaseServicesContext", () => ({useFirebaseServices: () => mockServices}));
 vi.mock("../../services/errorLogger", () => ({logClientError: vi.fn()}));
-vi.mock("../../components/event/EventMap", () => ({default: ({selectedUid, onSelectParticipant, onLogError}: {selectedUid: string | null; onSelectParticipant: (uid: string | null) => void; onLogError?: (source: string, error: unknown, context?: Record<string, unknown>) => void}) => <><button onClick={() => onSelectParticipant("rider-two")}>지도 선택 {selectedUid}</button>{onLogError && <button onClick={() => onLogError("EventMap.render", new Error("tile error"), {sourceId: "mapbox://test"})}>지도 오류 로그</button>}</>}));
+vi.mock("../../components/event/EventMap", () => ({default: (props: React.ComponentProps<typeof import("../../components/event/EventMap").default>) => {
+  renderEventMap(props);
+  const {selectedUid, onSelectParticipant, onLogError} = props;
+  return <><button onClick={() => onSelectParticipant("rider-two")}>지도 선택 {selectedUid}</button>{onLogError && <button onClick={() => onLogError("EventMap.render", new Error("tile error"), {sourceId: "mapbox://test"})}>지도 오류 로그</button>}</>;
+}}));
 describe("클럽 가상 관전", () => {
   it("배번 없이 검색·선택·팔로우하고 코스 전체 보기에서도 친구 선택을 유지한다", () => {
     renderWithProviders(<MeetingSpectatorView snapshot={spectatorFixture(100000)} now={100000} receivedAt={100000} en={false} />);
@@ -142,4 +147,23 @@ it("빈 상태 문구를 명단 0명·출발 전·주행 중으로 나눈다 (#1
   view.rerender(<MeetingSpectatorView snapshot={{...fixture, participants: undefined, course: null, locations: []}} now={100000} receivedAt={100000} en={false} />);
   expect(screen.getByText("주행 중인 참가자의 위치를 기다리고 있어요.")).toBeInTheDocument();
   expect(screen.getByText(/정해진 코스가 없는 모임이에요/)).toBeInTheDocument();
+});
+
+it("코스 없는 야외 관람에서 표시된 주행자만 첫 카메라 맞춤에 전달한다", () => {
+  const now = 100000;
+  const fixture = spectatorFixture(now);
+  const snapshot = {...fixture, course: null, locations: fixture.locations.map(rider => ({...rider, courseId: null}))};
+  const view = renderWithProviders(<MeetingSpectatorView snapshot={snapshot} now={now} receivedAt={now} en={false} />);
+  expect(renderEventMap).toHaveBeenLastCalledWith(expect.objectContaining({fitToInitialParticipants: true}));
+
+  view.rerender(<MeetingSpectatorView snapshot={{...snapshot, venue: "outdoor"}} now={now} receivedAt={now} en={false} />);
+  fireEvent.change(screen.getByRole("textbox"), {target: {value: "나래"}});
+  expect(renderEventMap).toHaveBeenLastCalledWith(expect.objectContaining({
+    fitToInitialParticipants: true, locations: [expect.objectContaining({uid: "rider-two"})],
+  }));
+
+  view.rerender(<MeetingSpectatorView snapshot={{...snapshot, venue: "indoor"}} now={now} receivedAt={now} en={false} />);
+  expect(renderEventMap).toHaveBeenLastCalledWith(expect.objectContaining({fitToInitialParticipants: false}));
+  view.rerender(<MeetingSpectatorView snapshot={{...fixture, venue: "outdoor"}} now={now} receivedAt={now} en={false} />);
+  expect(renderEventMap).toHaveBeenLastCalledWith(expect.objectContaining({fitToInitialParticipants: false}));
 });
