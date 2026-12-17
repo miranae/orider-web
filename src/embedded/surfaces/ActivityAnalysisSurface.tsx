@@ -243,7 +243,8 @@ function ActivityAnalysisContent({
   }, [activityId, retryKey, requiresPublic, model.loadingActivity, model.activityProcessing]);
   const scrollToSection = useCallback(() => {
     const current = attempt.current;
-    if (!current.first || contentTimedOut || current.scrolled || current.touched || (section !== "power" && section !== "zones")) return;
+    if (!current.first || contentTimedOut || current.scrolled || current.touched) return;
+    if (section !== "power" && section !== "zones" && section !== "splits") return;
     const target = content.current?.querySelector(`[data-analysis-section="${section}"]`);
     if (target && (target.childElementCount > 0 || target.textContent?.trim())) {
       current.scrolled = true; revealSection(target);

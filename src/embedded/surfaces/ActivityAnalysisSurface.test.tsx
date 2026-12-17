@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActivityAnalysisModel } from "../../hooks/useActivityAnalysisModel";
 import { MemoryRouter } from "react-router-dom";
 import activityCopy from "../../i18n/resources/ko/activity.json";
+import RunAnalysisPanel from "../../components/activity/RunAnalysisPanel";
 import ActivityAnalysisSurface from "./ActivityAnalysisSurface";
 
 const state = vi.hoisted(() => ({ model: {} as ActivityAnalysisModel, growthHistory: vi.fn() }));
@@ -12,7 +13,10 @@ vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => ({ user: { uid: "o
 vi.mock("../../contexts/LocaleContext", () => ({ useLocale: () => ({ locale: "ko", units: "metric" }) }));
 vi.mock("../../hooks/useActivityGrowthHistory", () => ({ useActivityGrowthHistory: state.growthHistory }));
 vi.mock("../../components/AnalysisTab", () => ({
-  default: ({ testPower, renderSections }: { testPower?: boolean; renderSections?: (sections: import("../../components/AnalysisTab").ActivityAnalysisSections) => React.ReactNode }) => {
+  default: ({ testPower, embeddedSections, renderSections }: { testPower?: boolean; embeddedSections?: boolean; renderSections?: (sections: import("../../components/AnalysisTab").ActivityAnalysisSections) => React.ReactNode }) => {
+    if (state.model.sport === "run" && state.model.serverMetrics?.metrics) {
+      return <RunAnalysisPanel embeddedSections={embeddedSections} metrics={state.model.serverMetrics.metrics} />;
+    }
     const power = testPower ? <p>power</p> : null;
     const zones = <p>zones</p>;
     return renderSections ? renderSections({ powerCurve: power, zones }) : <div>stream analysis{power}{zones}</div>;
@@ -122,23 +126,57 @@ describe("embedded activity analysis missing vs connection failure", () => {
 
 
 describe("analysis section and first content contract", () => {
-  it.each([["power", "K22-2"], ["zones", "K22-3"]])("scrolls once to %s after stored data arrives", async (section, target) => {
+  it.each([["power", "K22-2"], ["zones", "K22-3"], ["splits", "K22-4"]])("scrolls once to %s after stored data arrives", async (section, target) => {
     const scroll = vi.fn(function (this: Element) { expect(this).toHaveAttribute("data-testid", target); }); HTMLElement.prototype.scrollIntoView = scroll;
-    state.model = { ...state.model, isActivityOwner: true, sport: "ride", streamsError: null,
+    state.model = { ...state.model, isActivityOwner: true, sport: section === "splits" ? "run" : "ride", streamsError: null,
       serverMetrics: { status: "loading", metrics: null } } as unknown as ActivityAnalysisModel;
     const onFirstContent = vi.fn(), onReady = vi.fn();
     const props = { activityId: "a", retryKey: 0, section, onReady, onFirstContent, onError: vi.fn() };
     const { rerender } = render(<ActivityAnalysisSurface {...props} />);
     expect(onReady).toHaveBeenCalledTimes(1);
     expect(onFirstContent).not.toHaveBeenCalled();
-    state.model = { ...state.model, serverMetrics: { status: "ready", metrics: { version: 999 } },
+    expect(scroll).not.toHaveBeenCalled();
+    const metrics = section === "splits" ? { discipline: "run", splits: [{ km: 1, paceSec: 300 }] } : { version: 999 };
+    state.model = { ...state.model, serverMetrics: { status: "ready", metrics },
       analysisTabProps: { testPower: true }, overview: { ...state.model.overview, loading: false } } as unknown as ActivityAnalysisModel;
     rerender(<ActivityAnalysisSurface {...props} />);
     await waitFor(() => expect(onFirstContent).toHaveBeenCalledTimes(1));
+    expect(onFirstContent).toHaveBeenCalledBefore(scroll);
     expect(scroll).toHaveBeenCalledTimes(1);
     rerender(<ActivityAnalysisSurface {...props} />);
     expect(scroll).toHaveBeenCalledTimes(1);
     expect(onFirstContent).toHaveBeenCalledTimes(1);
+  });
+  it.each([false, true])("handles late running splits once per attempt (pointer input: %s)", async touched => {
+    const scroll = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scroll;
+    const props = { activityId: "a", retryKey: 0, section: "splits", onReady: vi.fn(), onFirstContent: vi.fn(), onError: vi.fn() };
+    const updateSplits = (splits: { km: number; paceSec: number }[]) => {
+      state.model = { ...state.model, isActivityOwner: true, sport: "run", streamsError: null,
+        analysisTabProps: {}, serverMetrics: { status: "ready", metrics: { discipline: "run", splits } },
+      } as unknown as ActivityAnalysisModel;
+    };
+    updateSplits([]);
+    const { rerender } = render(<ActivityAnalysisSurface {...props} />);
+    await waitFor(() => expect(props.onFirstContent).toHaveBeenCalledOnce());
+    expect(scroll).not.toHaveBeenCalled();
+    if (touched) fireEvent.pointerDown(screen.getByRole("main"));
+    for (const km of [1, 2]) {
+      updateSplits([{ km, paceSec: 300 }]);
+      rerender(<ActivityAnalysisSurface {...props} />);
+      await act(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())));
+      expect(screen.getByTestId("run-split-profile")).toBeVisible();
+      expect(scroll).toHaveBeenCalledTimes(touched ? 0 : 1);
+    }
+    expect(props.onFirstContent).toHaveBeenCalledOnce();
+    scroll.mockClear();
+    fireEvent.click(screen.getByTestId("K22-1-3"));
+    expect(scroll.mock.contexts.at(-1)).toBe(screen.getByTestId("K22-4"));
+    expect(scroll).toHaveBeenCalledOnce();
+    rerender(<ActivityAnalysisSurface {...props} retryKey={1} />);
+    await waitFor(() => expect(props.onFirstContent).toHaveBeenCalledTimes(2));
+    expect(scroll).toHaveBeenCalledTimes(2);
+    expect(scroll.mock.contexts.at(-1)).toBe(screen.getByTestId("K22-4"));
   });
   it("keeps user scroll position when analysis arrives later", async () => {
     const scroll = vi.fn(); HTMLElement.prototype.scrollIntoView = scroll;
@@ -158,7 +196,7 @@ describe("analysis section and first content contract", () => {
 
 
 describe("analysis navigation fallbacks and content timeout", () => {
-  it.each(["unknown", "power", null])("keeps overview for absent or unsupported section %s", async section => {
+  it.each(["unknown", "power", "splits", null])("keeps overview for absent or unsupported section %s", async section => {
     const scroll = vi.fn(); HTMLElement.prototype.scrollIntoView = scroll;
     state.model = { ...state.model, isActivityOwner: true, sport: "ride", streamsError: null,
       analysisTabProps: {}, serverMetrics: { status: "ready", metrics: { version: 999 } } } as unknown as ActivityAnalysisModel;
