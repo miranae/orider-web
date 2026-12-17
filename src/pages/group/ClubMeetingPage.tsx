@@ -97,6 +97,7 @@ function ClubMeetingContent({
     };
   }, []);
   const [refreshing, setRefreshing] = useState(false);
+  const [unopenedMeetingId, setUnopenedMeetingId] = useState<string | null>(null);
   const snapshot = useClubMeeting(
     sourceId,
     role ? uid : undefined,
@@ -142,6 +143,22 @@ function ClubMeetingContent({
         actions={[
           { label: clubText("clubMeetingPageCopy.back_to_club"), href: `/club/${groupId}` },
         ]}
+      />
+    );
+  // 생성이 확정된 뒤에는 이동 실패가 폼의 저장 잠금을 풀지 않게 한다.
+  const openCreatedMeeting = (eventId: string) => {
+    if (!mounted.current || currentAuthoringScope.current !== authoringScope) return;
+    try {
+      navigate(`/club/${group.id}/meetings/${eventId}`);
+    } catch {
+      setUnopenedMeetingId(eventId);
+    }
+  };
+  if (mode === "new" && unopenedMeetingId)
+    return (
+      <ErrorState
+        title={clubText("clubMeetingPageCopy.created_but_not_opened")}
+        onRetry={() => openCreatedMeeting(unopenedMeetingId)}
       />
     );
   if (sourceId && snapshot.loading)
@@ -273,11 +290,7 @@ function ClubMeetingContent({
                   meetingRequestId(user.uid, scope),
                 );
                 clearMeetingRequestId(user.uid, scope);
-                if (
-                  mounted.current &&
-                  currentAuthoringScope.current === authoringScope
-                )
-                  navigate(`/club/${group.id}/meetings/${result.eventId}`);
+                openCreatedMeeting(result.eventId);
               }
             } catch (error) {
               throw new Error(meetingErrorMessage(error, en));

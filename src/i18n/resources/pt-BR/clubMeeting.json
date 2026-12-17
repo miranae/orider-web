@@ -636,6 +636,7 @@
     "only_this_meeting_s_host_can": "Só o organizador deste encontro pode editá-lo.",
     "back_to_club": "Voltar ao clube",
     "an_active_club_membership_is_required": "É necessário ser membro ativo do clube.",
+    "created_but_not_opened": "O encontro foi criado, mas não foi possível abrir os detalhes.",
     "could_not_verify_club_membership": "Não foi possível verificar sua participação no clube.",
     "sign_in": "Entrar",
     "sign_in_to_use_club_meetings": "Entre para usar os encontros do clube.",
