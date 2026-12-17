@@ -233,6 +233,8 @@ describe("embedded meeting creation", () => {
       fireEvent.click(publish);
       await screen.findByRole("alert");
       expect(publish).not.toBeInTheDocument();
+      expect(logClientError).toHaveBeenCalledWith("ClubMeetingPage.openCreatedMeeting", expect.any(Error),
+        { code: "DataCloneError" }, expect.objectContaining({ functions: isolated.functions }));
       fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
       expect(await screen.findByRole("heading", { name: title, level: 1 })).toBeVisible();
       expect(window.location.pathname).toBe(base + eventId);

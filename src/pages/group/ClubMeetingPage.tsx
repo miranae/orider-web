@@ -15,6 +15,8 @@ import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useRetainedPageVisible } from "../../contexts/RetainedPageContext";
 import { useAuth } from "../../contexts/AuthContext";
+import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
+import { logClientError } from "../../services/errorLogger";
 import { useGroup, useGroupMemberRole } from "../../hooks/useGroup";
 import { useLocalizedNavigate } from "../../hooks/useLocalizedNavigate";
 import { LocalizedLink as Link } from "../../components/LocalizedLink";
@@ -63,6 +65,7 @@ function ClubMeetingContent({
   mode = "detail", embeddedInvite,
 }: ClubMeetingPageProps) {
   const { createClubMeeting, updateClubMeeting } = useClubMeetingsApi();
+  const services = useFirebaseServices();
   const { groupId, meetingId } = useParams();
   const [search] = useSearchParams();
   const { user, loading: authLoading, signIn } = useAuth();
@@ -150,8 +153,11 @@ function ClubMeetingContent({
     if (!mounted.current || currentAuthoringScope.current !== authoringScope) return;
     try {
       navigate(`/club/${group.id}/meetings/${eventId}`);
-    } catch {
+    } catch (error) {
       setUnopenedMeetingId(eventId);
+      // 브라우저 오류 원문에는 이동하려던 주소가 포함될 수 있다.
+      const code = error instanceof DOMException ? error.name : "unknown";
+      logClientError("ClubMeetingPage.openCreatedMeeting", new Error("Could not open created meeting"), { code }, services);
     }
   };
   if (mode === "new" && unopenedMeetingId)
