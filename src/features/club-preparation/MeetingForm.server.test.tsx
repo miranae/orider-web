@@ -186,6 +186,29 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
       fireEvent.click(screen.getByRole("button", { name: "모집 시작" }));
       await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     });
+    it("게시에 성공하면 화면이 그대로 남아도 「모집 시작」을 다시 켜지 않는다(#2362)", async () => {
+      // 성공 뒤 상세로 넘어가지 못하고 미리보기에 남으면, 다시 누를 때마다 같은 모임이 하나씩 더 생겼다.
+      const save = renderForm(false, "10:31", vi.fn().mockResolvedValue(undefined));
+      preview();
+      fireEvent.click(screen.getByRole("checkbox"));
+      const publish = screen.getByRole("button", { name: "모집 시작" }) as HTMLButtonElement;
+      fireEvent.click(publish);
+      await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(publish.disabled).toBe(true), { timeout: 1000 });
+      fireEvent.click(publish);
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+    it("게시에 실패하면 「모집 시작」을 다시 눌러 재시도할 수 있다", async () => {
+      const save = renderForm(false, "10:31", vi.fn().mockRejectedValueOnce(new Error("일시적 오류")).mockResolvedValue(undefined));
+      preview();
+      fireEvent.click(screen.getByRole("checkbox"));
+      fireEvent.click(screen.getByRole("button", { name: "모집 시작" }));
+      expect(await screen.findByText("일시적 오류")).toBeTruthy();
+      const publish = screen.getByRole("button", { name: "모집 시작" }) as HTMLButtonElement;
+      await waitFor(() => expect(publish.disabled).toBe(false));
+      fireEvent.click(publish);
+      await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    });
     it("실내 모임은 코스 경로가 없으면 저장하지 않고 이유를 보인다", async () => {
       // 경로 없는 실내 모임은 출발 시각에 서버가 코스를 거부해 시작하지 못했다(2026-11-14).
       const indoor = { ...initial, time: "08:00", venue: "indoor" as const, courseTrack: undefined };
