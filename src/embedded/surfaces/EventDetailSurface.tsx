@@ -1,7 +1,8 @@
 import { lazy } from "react";
-import { Navigate, Route, Routes, useParams } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { GlossaryProvider } from "../../components/common/GlossaryProvider";
+import type { EmbeddedMeetingInvite } from "../../features/group/meetingInviteEntry";
 import HubSurfaceFrame, { type HubSurfaceProps } from "./HubSurfaceFrame";
 
 const ClubMeetingLivePage = lazy(() => import("../../pages/group/ClubMeetingLivePage"));
@@ -19,7 +20,10 @@ function EventDetailRedirect() {
 }
 
 /** 웹과 같은 이벤트 화면. 등록·결과·주최자 화면도 로그인된 같은 웹뷰 안에서 연다. */
-export default function EventDetailSurface(props: HubSurfaceProps) {
+export default function EventDetailSurface({ meetingInvite, ...props }: HubSurfaceProps & {
+  meetingInvite?: EmbeddedMeetingInvite;
+}) {
+  const { pathname } = useLocation();
   const { t } = useTranslation("common");
   return (
     <HubSurfaceFrame {...props} title={t("nav.events")} testId="embedded-event-detail">
@@ -27,7 +31,9 @@ export default function EventDetailSurface(props: HubSurfaceProps) {
         <Routes>
           <Route index element={<EventDetailPage />} />
           <Route path="meeting/:groupId/:meetingId/live" element={<ClubMeetingLivePage />} />
-          <Route path="meeting/:groupId/:meetingId" element={<ClubMeetingPage />} />
+          <Route path="meeting/:groupId/:meetingId" element={
+            <ClubMeetingPage embeddedInvite={meetingInvite?.pathname === pathname ? meetingInvite : undefined} />
+          } />
           <Route path="register" element={<EventRegisterPage />} />
           <Route path="results" element={<EventResultsPage />} />
           <Route path="host" element={<EventDashboardPage />} />

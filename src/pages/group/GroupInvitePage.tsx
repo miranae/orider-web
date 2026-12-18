@@ -10,9 +10,11 @@ import { appCheckFailureRecovery } from "../../services/appCheckFailureRecovery"
 import { logClientError } from "../../services/errorLogger";
 import { useAuth } from "../../contexts/AuthContext";
 import { useInPlaceSignIn } from "../../hooks/useInPlaceSignIn";
+import { useInvalidateMyClubHome } from "../../hooks/useMyClubHome";
 import { useToast } from "../../contexts/ToastContext";
 import { useLocalizedNavigate as useNavigate } from "../../hooks/useLocalizedNavigate";
 import { normalizeGroupInviteCode } from "../../features/group/groupInviteLink";
+import { focusClub } from "../../features/group/focusedClub";
 import { isPendingGroupJoinResult, type JoinGroupByCodeResult } from "../../features/group/groupJoinResult";
 
 function InviteSpinner({ label }: { label: string }) {
@@ -33,6 +35,7 @@ export default function GroupInvitePage() {
   const { code } = useParams<{ code: string }>();
   const { t } = useTranslation("group");
   const { user, loading: authLoading } = useAuth();
+  const invalidateMyClubHome = useInvalidateMyClubHome();
   const { login, pending: loginPending, failed: loginFailed } = useInPlaceSignIn();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -67,14 +70,16 @@ export default function GroupInvitePage() {
       .then(() => current() ? httpsCallable<{ inviteCode: string }, JoinGroupByCodeResult>(functions, "joinGroupByCode")({ inviteCode }) : undefined)
       .then((result) => {
         if (!current() || !result) return;
+        const groupId = result.data.groupId;
+        if (!groupId) throw new Error("Missing group id");
+        focusClub(groupId);
         if (isPendingGroupJoinResult(result.data)) {
           finish("success");
           showToast(t("join.pendingToast"));
           navigate("/clubs", { replace: true });
           return;
         }
-        const groupId = result.data.groupId;
-        if (!groupId) throw new Error("Missing group id");
+        void invalidateMyClubHome(sdkUser.uid);
         finish("success");
         showToast(t("inviteLink.joined"));
         navigate(`/club/${groupId}`, { replace: true });
@@ -93,7 +98,7 @@ export default function GroupInvitePage() {
       })
       .finally(() => { if (current()) setProcessing(false); });
     return () => { cancelled = true; finish("cancelled"); };
-  }, [authLoading, inviteCode, navigate, showToast, t, user, isAnonymous, attempt]);
+  }, [authLoading, inviteCode, navigate, showToast, t, user, isAnonymous, attempt, invalidateMyClubHome]);
 
   if (authLoading) {
     return <InviteSpinner label={t("inviteLink.loading")} />;
@@ -123,7 +128,7 @@ export default function GroupInvitePage() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-2.13a4 4 0 10-8 0 4 4 0 008 0zm6 0a4 4 0 10-8 0" />
             </svg>
           </div>
-          <h1 className="text-[length:var(--fs-xl)] font-bold mb-2" style={{ color: "var(--ink-0)" }}>
+          <h1 className="text-[length:var(--ft-title-size)] font-bold mb-2" style={{ color: "var(--ink-0)" }}>
             {t("inviteLink.title")}
           </h1>
           <p className="mb-6" style={{ color: "var(--ink-2)" }}>
@@ -150,8 +155,8 @@ export default function GroupInvitePage() {
       <Text as="h1" variant="subtitle">{t("inviteLink.title")}</Text>
       <Text role="alert">{t(joinError === "invalid" ? "error.invalidInviteCode" : "inviteLink.retryMessage")}</Text>
       {retryAt > 0 && <Text>{t("error.joinVerificationWait", { count: Math.ceil((retryAt - Date.now()) / 60_000) })}</Text>}
-      {joinError === "failed" && <Button size="sm" disabled={retryAt > 0} onClick={() => setAttempt(value => value + 1)}>{t("inviteLink.retry")}</Button>}
-      <Button size="sm" variant="ghost" onClick={() => navigate("/clubs")}>{t("subNav.groupList")}</Button>
+      {joinError === "failed" && <Button disabled={retryAt > 0} onClick={() => setAttempt(value => value + 1)}>{t("inviteLink.retry")}</Button>}
+      <Button variant="ghost" onClick={() => navigate("/clubs")}>{t("subNav.groupList")}</Button>
     </Stack>
   </div>;
   return null;

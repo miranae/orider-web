@@ -42,7 +42,7 @@ export default function FriendInvitePage() {
   const { t } = useTranslation("friends");
   const { user, loading: authLoading, signIn } = useAuth();
   const signedIn = !!user && !user.isAnonymous;
-  const { addByCode, actionLoading } = useFriends();
+  const { addByCode, actionLoading } = useFriends("actions");
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [processing, setProcessing] = useState(false);

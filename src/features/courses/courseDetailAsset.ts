@@ -24,7 +24,7 @@ export const COURSE_DETAIL_FIELDS = [
   "distance", "elevationGain", "averageGrade", "maximumGrade", "elevationHigh", "elevationLow", "waypoints",
   "climbs", "photos", "regions", "likeCount", "viewCount", "createdAt", "updatedAt", "deletedAt", "hidden",
   "segmentIds", "segmentNames", "tags", "autoTags", "distanceBand", "elevationBand", "difficultyBand",
-  "bikeLaneRatioStatus", "visibility", "curated", "trackVersion", "trackAsset",
+  "bikeLaneRatioStatus", "visibility", "curated", "sports", "trackVersion", "trackAsset",
 ];
 const MAX_BYTES = 16 * 1024 * 1024;
 const CACHE_NAME = "orider-public-course-tracks-v1";

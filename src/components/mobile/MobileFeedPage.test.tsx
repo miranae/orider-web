@@ -14,6 +14,7 @@ import { loadActivityDiscovery } from "../../services/activityDiscovery";
 import type { User } from "firebase/auth";
 import { AuthContextProvider } from "../../contexts/AuthContext";
 import { activityFeedSourceRevision } from "../../services/activityFeedContent";
+import * as activityFeedContent from "../../services/activityFeedContent";
 import { signInCancelledError } from "../../utils/signInCancelled";
 
 vi.mock("../../services/analytics", () => ({ track: vi.fn() }));
@@ -104,7 +105,7 @@ describe("MobileFeedPage", () => {
   it("consumes external search without duplicating query controls and follows its external reset", async () => {
     setCollectionDocs("activities", [{ id: "match", ...createMockActivity({ id: "match", description: "설레임 검색 결과" }) }]);
     function Feed() {
-      const search = useActivitySearch(new Set());
+      const search = useActivitySearch();
       externalSearch = search;
       return <MobileFeedPage activities={[]} activitySearch={search} loading={false} hasMore={false} loadingMore={false} onLoadMore={vi.fn()} feedScope="all" />;
     }
@@ -116,6 +117,36 @@ describe("MobileFeedPage", () => {
     expect(screen.queryByText("검색: 설레임")).not.toBeInTheDocument();
     await act(async () => { externalSearch.reset(); });
     expect(screen.queryByText("설레임 검색 결과")).not.toBeInTheDocument();
+  });
+
+  it("keeps already-read Home card comments through two searches and returns", async () => {
+    const read = vi.spyOn(activityFeedContent, "loadActivityFeedComments").mockResolvedValue([]);
+    const activities = [createMockActivity({ id: "match", description: "설레임 라이딩", commentCount: 2 }),
+      createMockActivity({ id: "base", description: "기본 피드 카드", commentCount: 1 })];
+    const viewer = { uid: "viewer", isAnonymous: false } as User;
+    setCollectionDocs("activities", []);
+    function Feed() {
+      externalSearch = useActivitySearch();
+      return <MobileFeedPage activities={activities} activitySearch={externalSearch} loading={false} hasMore={false}
+        loadingMore={false} onLoadMore={vi.fn()} feedScope="all" />;
+    }
+    try {
+      renderWithProviders(<AuthContextProvider value={{ user: viewer, profile: null, loading: false, profileLoading: false, signIn: vi.fn(), logout: vi.fn() }}>
+        <Feed />
+      </AuthContextProvider>);
+      const matching = screen.getByText("설레임 라이딩").closest("article");
+      const base = screen.getByText("기본 피드 카드").closest("article");
+      for (let cycle = 0; cycle < 2; cycle++) {
+        await searchFromMenu("설레임");
+        await waitFor(() => expect(matching).toBeVisible());
+        expect(base).not.toBeVisible();
+        expect(base).not.toHaveAttribute("data-scroll-anchor");
+        await act(async () => { externalSearch.reset(); });
+        expect(base).toBeVisible();
+        expect(screen.getByText("설레임 라이딩").closest("article")).toBe(matching);
+      }
+      expect(read.mock.calls.map(([, , activityId]) => activityId)).toEqual(["match", "base"]);
+    } finally { read.mockRestore(); }
   });
 
   it("shows the activity occurrence timestamp and its persisted device without a relative-age label", () => {
@@ -151,11 +182,10 @@ describe("MobileFeedPage", () => {
   it("shows public feed controls for an anonymous session rather than owner-only content", async () => {
     const user = userEvent.setup();
     renderWithProviders(<AuthContextProvider value={{ user: { uid: "anonymous", isAnonymous: true } as User, profile: null, loading: false, profileLoading: false, signIn: vi.fn(), logout: vi.fn() }}>
-      <MobileFeedPage activities={[]} loading={false} hasMore={false} loadingMore={false} onLoadMore={vi.fn()} feedScope="self" sportFilter="run" runningJourney={<p>Owner running program</p>} />
+      <MobileFeedPage activities={[]} loading={false} hasMore={false} loadingMore={false} onLoadMore={vi.fn()} feedScope="self" sportFilter="run" />
     </AuthContextProvider>);
     expect(screen.getByRole("heading", { name: "공개 활동" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "로그인" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Owner running program")).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
   it("opens metric help without following the activity overlay or parsing an author's title", async () => {
@@ -231,7 +261,7 @@ describe("MobileFeedPage", () => {
     searchWhere.mockClear();
 
     function SearchFeed() {
-      const activitySearch = useActivitySearch(new Set());
+      const activitySearch = useActivitySearch();
       externalSearch = activitySearch;
       return <MobileFeedPage activities={[]} activitySearch={activitySearch} loading={false} hasMore={false}
         loadingMore={false} onLoadMore={vi.fn()} feedScope="all" />;
@@ -241,7 +271,7 @@ describe("MobileFeedPage", () => {
     await searchFromMenu("설레임");
 
     expect(await screen.findByText("설레임 첫 라이딩")).toBeInTheDocument();
-    expect(searchWhere).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({keyword:"설레임",scope:"all"}));
+    expect(searchWhere.mock.calls.map(([, request]) => request)).toContainEqual(expect.objectContaining({ keyword: "설레임", scope: "all" }));
     await act(async () => { externalSearch.reset(); });
     expect(screen.queryByText("설레임 첫 라이딩")).not.toBeInTheDocument();
   });
@@ -293,12 +323,13 @@ describe("MobileFeedPage", () => {
       const activity = createMockActivity({ id: `ride-${index}`, description: `설레임 활동 ${index}`, startTime: 1_000_000 - index });
       return { id: activity.id, data: () => activity };
     });
+    vi.mocked(track).mockClear();
     const reads = vi.mocked(loadActivityDiscovery).mockClear();
     reads.mockResolvedValueOnce({ items: matches.slice(0, 20).map(d=>d.data()),nextCursor:"20",exhausted:false } as never)
       .mockResolvedValueOnce({ items: matches.slice(20, 40).map(d=>d.data()),nextCursor:"40",exhausted:false } as never);
 
     function SearchFeed() {
-      const activitySearch = useActivitySearch(new Set());
+      const activitySearch = useActivitySearch();
       externalSearch = activitySearch;
       return <MobileFeedPage activities={[]} activitySearch={activitySearch} loading={false} hasMore={false}
         loadingMore={false} onLoadMore={vi.fn()} feedScope="all" />;
@@ -314,6 +345,9 @@ describe("MobileFeedPage", () => {
     expect(await screen.findByText("설레임 활동 39")).toBeInTheDocument();
     expect(screen.queryByText("설레임 활동 40")).not.toBeInTheDocument();
     expect(reads).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(track).mock.calls.filter(([name]) => name === "search_results")).toEqual([
+      ["search_results", { category: "activity", source: "page", count: 20, zero: false, has_more: true, q_len: 3, page_location: location.origin }],
+    ]);
   });
   it("keeps a loaded friend's nonpublic matching activity in search results", async () => {
     const user = userEvent.setup();
@@ -321,10 +355,10 @@ describe("MobileFeedPage", () => {
     const friendActivity = createMockActivity({ id: "friend-private", userId: "friend-1", visibility: "friends", description: "설레임 비공개 라이딩" });
 
     function SearchFeed() {
-      const activitySearch = useActivitySearch(new Set(["friend-1"]));
+      const activitySearch = useActivitySearch("friends");
       externalSearch = activitySearch;
       return <MobileFeedPage activities={[friendActivity]} activitySearch={activitySearch} loading={false} hasMore={false}
-        loadingMore={false} onLoadMore={vi.fn()} feedScope="friends" friendIds={["friend-1"]} />;
+        loadingMore={false} onLoadMore={vi.fn()} feedScope="friends" />;
     }
     renderWithProviders(<SearchFeed />, { authenticated: true });
 
@@ -340,7 +374,7 @@ describe("MobileFeedPage", () => {
     searchRead.mockClear().mockRejectedValueOnce(new Error("search unavailable"));
 
     function SearchFeed() {
-      const activitySearch = useActivitySearch(new Set());
+      const activitySearch = useActivitySearch();
       externalSearch = activitySearch;
       return <MobileFeedPage activities={[loaded]} activitySearch={activitySearch} loading={false} hasMore={false}
         loadingMore={false} onLoadMore={vi.fn()} feedScope="all" />;
@@ -357,6 +391,7 @@ describe("MobileFeedPage", () => {
   });
 
   it("loads the next server page when the selected sport hides the first 20 hits", async () => {
+    vi.mocked(track).mockClear();
     const user = userEvent.setup();
     const firstPage = Array.from({ length: 20 }, (_, index) => {
       const activity = createMockActivity({ id: `bike-${index}`, type: "ride", description: `설레임 사이클 ${index}`, startTime: 1_000_000 - index });
@@ -368,7 +403,7 @@ describe("MobileFeedPage", () => {
 
 
     function SearchFeed() {
-      const activitySearch = useActivitySearch(new Set());
+      const activitySearch = useActivitySearch();
       externalSearch = activitySearch;
       return <MobileFeedPage activities={[]} activitySearch={activitySearch} loading={false} hasMore={false}
         loadingMore={false} onLoadMore={vi.fn()} feedScope="all" sportFilter="run" />;
@@ -380,7 +415,10 @@ describe("MobileFeedPage", () => {
     await user.click(screen.getByRole("button", { name: "더 보기" }));
 
     expect(await screen.findByText("설레임 나중 러닝")).toBeInTheDocument();
-    expect(loadActivityDiscovery).toHaveBeenLastCalledWith(expect.anything(),expect.objectContaining({cursor:"20"}));
+    expect(vi.mocked(loadActivityDiscovery).mock.lastCall?.[1]).toEqual(expect.objectContaining({ cursor: "20" }));
+    expect(vi.mocked(track).mock.calls.filter(([name]) => name === "search_results")).toEqual([
+      ["search_results", { category: "activity", source: "page", count: 0, zero: false, has_more: true, q_len: 3, page_location: location.origin }],
+    ]);
   });
 
 
@@ -778,7 +816,6 @@ describe("MobileFeedPage", () => {
         loadingMore={false}
         onLoadMore={vi.fn()}
         currentUserId="test-uid"
-        friendIds={["friend-1"]}
         feedScope="all"
       />,
       { authenticated: true },
@@ -788,13 +825,12 @@ describe("MobileFeedPage", () => {
 
     rerender(
       <MobileFeedPage
-        activities={[ownActivity, friendActivity, publicActivity]}
+        activities={[ownActivity, friendActivity]}
         loading={false}
         hasMore={false}
         loadingMore={false}
         onLoadMore={vi.fn()}
         currentUserId="test-uid"
-        friendIds={["friend-1"]}
         feedScope="friends"
       />,
     );
@@ -823,18 +859,6 @@ it("gives mobile running distance, pace and time primary positions with sensors 
  expect(screen.getByTestId("run-card-primary")).not.toHaveTextContent("264 W");
  expect(screen.getByTestId("run-card-secondary")).toHaveTextContent("264 W");
  expect(screen.getByTestId("run-card-secondary")).toHaveTextContent("150 bpm");
-});
-
-it("keeps personal running guidance available on signed-in feeds while hiding it for guests", () => {
- const props = { activities: [], loading: false, hasMore: false, loadingMore: false, onLoadMore: vi.fn(), feedScope: "all" as const, onFeedScopeChange: vi.fn(), sportFilter: "run" as const, runningJourney: <div>personal-run-program</div> };
- const guest = renderWithProviders(<MobileFeedPage {...props} />);
- expect(screen.queryByText("personal-run-program")).not.toBeInTheDocument();
- guest.unmount();
- const publicFeed = renderWithProviders(<MobileFeedPage {...props} />, { authenticated: true });
- expect(screen.getByTestId("mobile-owner-running-journey")).toHaveTextContent("personal-run-program");
- publicFeed.unmount();
- renderWithProviders(<MobileFeedPage {...props} feedScope="self" />, { authenticated: true });
- expect(screen.getByTestId("mobile-owner-running-journey")).toHaveTextContent("personal-run-program");
 });
 
 it.each([false, true])("distinguishes confirmed elapsed time from an untyped provider duration (%s)", confirmed => {

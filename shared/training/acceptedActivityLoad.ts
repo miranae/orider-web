@@ -20,7 +20,8 @@ export function acceptedActivityLoad(activity: Record<string, unknown>, discipli
   const reliable = recorded !== null || streamTss !== null;
   const durationMillis = activityDurationMillis(summary);
   if (isNegligibleActivitySummary({ ...summary, ridingTimeMillis: durationMillis })) return { value: 0, known: true, reliable, source: 'excluded' };
-  const precomputedTss = activity.source === 'strava' && streamTss !== null ? null : recorded;
+  // 서버 확정 부하는 기록 출처와 관계없이 우선한다. 원본 기록 TSS는 보존한다.
+  const precomputedTss = streamTss !== null ? null : recorded;
   const load = estimateLoad({ precomputedTss, streamTss, ftp: ftp ?? null,
     avgPower: typeof summary.averagePower === 'number' ? summary.averagePower : null,
     streamTrimpTss: typeof summary.streamTrimpTss === 'number' ? summary.streamTrimpTss : null,

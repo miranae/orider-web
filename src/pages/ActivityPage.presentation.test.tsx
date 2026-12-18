@@ -142,7 +142,8 @@ describe("ActivityPage presentation", () => {
     fireEvent.click(screen.getByRole("tab", { name: "분석" }));
     const summary = await screen.findByTestId("activity-analysis-domains");
     await screen.findByText("dev 정본 활동 개요");
-    expect(within(summary).getByRole("img", { name: "강도 게이지 · IF 0.83 (FTP 1.00 기준)" })).toBeInTheDocument();
+    expect(within(screen.getByTestId("K22-7")).getByRole("img", { name: "강도 게이지 · IF 0.83 (FTP 1.00 기준)" })).toBeVisible();
+    expect(screen.getAllByRole("img", { name: /강도 게이지/ })).toHaveLength(1);
     expect(within(summary).getByRole("row", { name: /Z1.*2:00/ })).toBeInTheDocument();
     expect(within(summary).getByRole("img", { name: "체력 · CTL 10.0 → 11.0" })).toBeInTheDocument();
     expect(within(summary).getByRole("img", { name: "피로 · ATL 12.0 → 15.0" })).toBeInTheDocument();
@@ -160,6 +161,37 @@ describe("ActivityPage presentation", () => {
     expect(screen.getAllByTestId("ai-ride-analysis-card")).toHaveLength(1);
     expect(screen.getByTestId("ai-ride-analysis-card")).toBeVisible();
 
+  });
+
+  it("omits an implausible stored average speed from a GPS-only training summary", async () => {
+    const activity = createMockActivity({
+      id: mockRoute.activityId, userId: "test-uid",
+      summary: createMockSummary({ averageSpeed: 120 }),
+    });
+    setDocData(`activities/${activity.id}`, activity as unknown as Record<string, unknown>);
+    setDocData(`activity_metrics/${activity.id}`, { version: ACTIVITY_METRICS_VERSION, computedAt: 1, avgSpeedKph: 120 });
+    setCallableResult("getActivityOverview", { data: {
+      status: "available", activityId: activity.id, version: "activity-overview-v1", inputDigest: "fixture",
+      presentation: { session: { discipline: "bike", load: 26, loadSource: "time" } },
+    } });
+    renderWithProviders(<ActivityPage />, { authenticated: true, route: `/ko/activity/${activity.id}?tab=analysis` });
+    const summary = within(await screen.findByTestId("K22-7"));
+    expect(summary.getByText("26")).toBeVisible();
+    expect(summary.queryByText("평균 속도")).not.toBeInTheDocument();
+  });
+
+  it("explains missing terrain while the elevation chart is collapsed or has no samples", async () => {
+    const activity = createMockActivity({ id: mockRoute.activityId, userId: "test-uid" });
+    setDocData(`activities/${activity.id}`, activity as unknown as Record<string, unknown>);
+    setCallableResult("getActivityOverview", { data: {
+      status: "available", activityId: activity.id, version: "activity-overview-v1", inputDigest: "fixture",
+      presentation: { session: { discipline: "bike" }, routeLoad: { elevationSuspect: true } },
+    } });
+    renderWithProviders(<ActivityPage />, { authenticated: true, route: `/ko/activity/${activity.id}?tab=analysis` });
+    const warning = await screen.findByText(/고도 기록의 품질이 낮아/);
+    expect(warning).toBeVisible();
+    fireEvent.click(within(screen.getByTestId("K22-8")).getByRole("button"));
+    expect(warning).toBeVisible();
   });
 
   it.each([{ load: 220, stale: false }, { load: null, stale: false }, { load: 220, stale: true }])("distinguishes accepted load $load from stored analysis TSS (stale=$stale) without replacing either", async ({ load, stale }) => {
@@ -440,6 +472,26 @@ it("renders ACL-authorized visitors through the existing detail tabs and full se
   expect(await screen.findByText("활동 단위 분석 유지")).toBeInTheDocument();
   expect(mockCallableInvocations.some(call => call.name === "getActivityPublicStreams")).toBe(true);
   expect(screen.queryByRole("heading", { name: "요약 공유" })).not.toBeInTheDocument();
+});
+
+it("does not request the same bounded public photo inventory after opening it", async () => {
+  const activity = createMockActivity({ id: "public-photos-bounded", userId: "other-owner", source: "orider", photoCount: 25 });
+  const photos = Array.from({ length: 20 }, (_, index) => ({ id: `photo-${index}`, url: `https://images.example/${index}.jpg`, caption: null }));
+  const detail = { activity, viewerHasKudos: false, mapPreview: { imageUrl: null, encodedPolyline: null }, uploadedPhotosTruncated: true,
+    content: { activityId: activity.id, status: "ready", memo: null, comments: [], photos: photos.slice(0, 5), totalPhotoCount: 25 } };
+  setCallableResult("getActivityPublicPhotos", { data: { photos, truncated: true } });
+  renderWithProviders(<ActivityPage publicAccess={{ activityId: activity.id, retryKey: 0, initialDetail: detail as never, onReady: () => {}, onError: () => {} }} />,
+    { authenticated: true, route: `/ko/activity/${activity.id}` });
+  const loads = () => mockCallableInvocations.filter(call => call.name === "getActivityPublicPhotos");
+  fireEvent.click(await screen.findByRole("button", { name: "사진 더 불러오기" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "사진 더 불러오기" })).not.toBeInTheDocument());
+  expect(loads()).toHaveLength(1);
+
+  fireEvent.click(screen.getByRole("button", { name: "사진 1 / 25 보기" }));
+  fireEvent.click(await screen.findByRole("button", { name: "사진 닫기" }));
+  fireEvent.click(screen.getByRole("button", { name: "사진 2 / 25 보기" }));
+  await screen.findByRole("button", { name: "사진 닫기" });
+  expect(loads()).toHaveLength(1);
 });
 
 it("shows authorized medal points on disconnected public geometry without original-index map actions", async () => {

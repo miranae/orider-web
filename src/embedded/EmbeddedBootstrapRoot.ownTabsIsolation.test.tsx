@@ -174,6 +174,20 @@ it("opens the tab in-profile links point to, keeping their query", async () => {
   expect(leftEmbed(send)).toEqual([]);
 }, 60000);
 
+it("opens a training log search result through native navigation exactly once", async () => {
+  setCollectionDocs("activities", [{
+    id: "training-search-ride", userId: "owner-1", type: "Ride", description: "오전 순환 운동",
+    startTime: Date.parse("2026-11-02T09:00:00+09:00"), deletedAt: null,
+    summary: { distance: 5000, ridingTimeMillis: 900000 },
+  }]);
+  const { send } = await signIn("/ko/embed/athlete/owner-1/activities?date=2026-11-02");
+  const field = await screen.findByTestId("P1-1-2", {}, { timeout: 8000 });
+  fireEvent.change(field, { target: { value: "순환" } });
+  const result = await within(screen.getByTestId("P1-4")).findByRole("link", { name: /오전 순환 운동/ });
+  fireEvent.click(result);
+  expect(leftEmbed(send)).toEqual([["navigation.openNative", { path: "/ko/activity/training-search-ride" }, undefined]]);
+}, 30000);
+
 /** 운동일지 탭은 제목 「기록」과 코치 「계획 · 기록」 하위 탭 없이 활동 기록만 보인다 — 「계획」(앱 계획 화면)으로 가는 길이 없다. */
 function expectRecordsOnlyLog() {
   const panel = screen.getByTestId("P0-3-panel");

@@ -5,7 +5,10 @@ import { decodePolyline } from '../../utils/polyline';
 import { cumulativeDistances } from '../courseEngine/geo';
 import type { CourseCheckpoint, CoursePoint, CourseTrack } from './domain';
 import type { CoursePlan } from './meetingCoursePlan';
-import type { CourseListCursor } from '../courses/courseListRest';
+import { listPublicCourses } from '../../services/publicCourses';
+import { matchesCourseSearch, tokenizeCourseSearch } from '../courses/courseCatalog';
+import { courseFromSnapshotData } from '../courses/courseSnapshot';
+import { isVisibleCourseDocData } from '../courses/courseVisibility';
 
 export type SavedCourseChoice = {
   id: string;
@@ -27,7 +30,7 @@ const coordinate = (lat: unknown, lon: unknown): boolean => finite(lat) && finit
  * 118개가 이 필드 없이 저장돼 있어, `=== 'public'` 로 거르면 모임 화면에 17개만 보였다(2026-11-15).
  */
 export function parseSavedCourse(id: string, data: Record<string, unknown>): SavedCourseChoice | null {
-  if (!/^[A-Za-z0-9_-]{1,128}$/.test(id) || data.deletedAt != null || data.hidden === true || (data.visibility ?? 'public') !== 'public' || typeof data.name !== 'string' || !data.name.trim()) return null;
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(id) || !isVisibleCourseDocData(data) || (data.visibility ?? 'public') !== 'public' || typeof data.name !== 'string' || !data.name.trim()) return null;
   const name = data.name.trim().slice(0, 300);
   const distanceKm = nonnegative(data.distance) ? data.distance / 1000 : undefined;
   const elevationGainM = nonnegative(data.elevationGain) ? data.elevationGain : undefined;
@@ -63,12 +66,6 @@ export function parseSavedCourse(id: string, data: Record<string, unknown>): Sav
   return { id, name, description: typeof data.description === 'string' ? data.description.slice(0, 5000) : undefined, distanceKm, elevationGainM, checkpoints, track, segmentIds: Array.isArray(data.segmentIds) ? data.segmentIds.filter((value): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value)).slice(0, 50) : undefined };
 }
 
-/**
- * 목록이 쓰는 필드만(#1545). 코스 문서의 trackPoints·elevationProfile·polyline 은 목록 20건에 수십 MB 라
- * 받지 않는다 — 경로는 주최자가 고른 코스 하나만 `loadSavedCourse` 로 읽는다.
- */
-export const COURSE_CATALOG_FIELDS = ['name', 'description', 'distance', 'elevationGain', 'waypoints', 'segmentIds', 'visibility', 'deletedAt', 'hidden'] as const;
-
 let readiness: Promise<void> | undefined;
 async function catalogServices(injected?: FirebaseServices) {
   if (injected) return injected;
@@ -76,48 +73,27 @@ async function catalogServices(injected?: FirebaseServices) {
   const services = await import('../../services/firebase');
   readiness ??= (async () => { if (!services.getFirebaseApp()) await services.initFirebase(); })().catch(error => { readiness = undefined; throw error; });
   await readiness;
-  return { firestore: services.firestore, auth: services.auth, getAppCheckToken: services.getAppCheckToken };
+  return { firestore: services.firestore, auth: services.auth, functions: services.functions, ensureAppCheckReady: services.ensureAppCheckReady, getAppCheckToken: services.getAppCheckToken };
 }
 
-/**
- * 기존 코스 목록과 같은 공개 읽기(문서 이름 순). 서버 rules를 그대로 적용하며 데이터를 쓰지 않는다.
- *
- * `visibility == public` 조건도 넘기지 않는다 — 필드가 없는(=공개) 코스를 빠뜨린다. 비공개·숨김은 파싱이 거른다.
- *
- * `deletedAt == null` 조건은 서버에 넘기지 않는다 — 운영 rules 가 그 조건이 붙은 목록 조회를 403 으로 거부해
- * "기존 코스 불러오기" 가 늘 실패했다(2026-11-14 운영 REST 재현: 조건 있음 403, 없음 200). 또 Firestore 의 null
- * 일치는 필드가 **있고** null 인 문서만 골라 `deletedAt` 이 없는 코스를 빠뜨린다. 지운 코스는 `parseSavedCourse` 가 거른다.
- */
-export async function loadCourseCatalogPage(cursor: CourseListCursor | null = null, injected?: FirebaseServices) {
-  const { runCourseListQuery } = await import('../courses/courseListRest');
-  const page = await runCourseListQuery(await catalogServices(injected), {
-    orderField: '__name__', direction: 'ASCENDING', limit: SEARCH_PAGE_SIZE, cursor,
-    fields: COURSE_CATALOG_FIELDS,
-  });
-  const items = page.docs.flatMap(document => {
-    const course = parseSavedCourse(document.id, document.data);
-    return course ? [course] : [];
-  });
-  return { items, cursor: page.cursor, hasMore: page.rawCount === SEARCH_PAGE_SIZE };
+export function loadCourseCatalogPage(cursor: string | null = null, injected?: FirebaseServices) {
+  return searchCourseCatalog('', injected, cursor);
 }
 
-/**
- * 이름 앞부분으로 서버에서 찾는다(코스 목록 화면 검색과 같은 name 범위 조회). 불러온 목록 안에서만 거르면
- * 첫 20건 밖의 코스는 검색해도 나오지 않았다(2026-11-15 제보).
- */
-export async function searchCourseCatalog(text: string, injected?: FirebaseServices): Promise<SavedCourseChoice[]> {
-  const prefix = text.trim();
-  if (!prefix) return [];
-  const { runCourseListQuery } = await import('../courses/courseListRest');
-  const page = await runCourseListQuery(await catalogServices(injected), {
-    orderField: 'name', direction: 'ASCENDING', limit: SEARCH_PAGE_SIZE, cursor: null,
-    fields: COURSE_CATALOG_FIELDS,
-    namePrefix: prefix,
+/** 첫 낱말은 서버에서 찾고 나머지 낱말은 검색용 메타데이터에서 확인한다. */
+export async function searchCourseCatalog(text: string, injected?: FirebaseServices, cursor: string | null = null) {
+  const [keyword, ...remainingTokens] = tokenizeCourseSearch(text);
+  if (text.trim() && !keyword) return { items: [], cursor: null, hasMore: false };
+
+  const page = await listPublicCourses(await catalogServices(injected), {
+    mode: 'picker', limit: SEARCH_PAGE_SIZE, cursor, keyword,
   });
-  return page.docs.flatMap(document => {
-    const course = parseSavedCourse(document.id, document.data);
+  const items = page.rows.flatMap(({ id, data }) => {
+    if (remainingTokens.length && !matchesCourseSearch(courseFromSnapshotData(id, data), remainingTokens)) return [];
+    const course = parseSavedCourse(id, data);
     return course ? [course] : [];
   });
+  return { items, cursor: page.nextCursor, hasMore: page.nextCursor !== null };
 }
 
 /** 고른 코스 하나의 경로까지 읽는다(상세와 같은 트랙 파일·캐시). 지금은 가져올 수 없는 코스면 null. */

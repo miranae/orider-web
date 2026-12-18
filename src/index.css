@@ -136,6 +136,9 @@ a:active,
 /* 페이지 이동 때 스크린리더 위치를 옮기려고 main 에 코드로 포커스를 준다(useMainScrollPosition).
    tabIndex=-1 이라 Tab 으로는 닿지 않으므로 링을 그리지 않는다 — 그리면 본문 전체에 테두리가 남는다. */
 .site-main:focus { outline: none; }
+/* 바닥글을 스크롤 영역 끝에 두면서, 짧은 화면에서도 화면 맨 아래에 오게 한다. */
+.site-main-body { display: flex; flex-direction: column; min-height: 100%; }
+.site-main-content { flex: 1 0 auto; min-width: 0; }
 
 /* 키보드 포커스 링 — 마우스 포커스에는 표시되지 않고 Tab/화살표 키에만 노출 */
 :where(button, a, [role="tab"], [role="button"], input, textarea, select):focus-visible {

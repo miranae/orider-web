@@ -20,7 +20,7 @@ const viewerSignal = (seq?: number) => signalAt("activity_map_viewer_signals/own
 beforeEach(() => { vi.clearAllMocks(); m.listeners = []; m.user = { uid: "owner", isAnonymous: true }; m.services.auth.currentUser = m.user; m.load.mockResolvedValue(map); });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); m.services.firestore.app.options.projectId = "fixture"; });
 
-it("drops an in-flight map after a Redis revocation and clears any displayed map when the socket fails", async () => {
+it("drops an invalidated in-flight map and keeps a valid map through transport failure", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
   vi.stubEnv("VITE_ORIDER_LOCAL_WORLD", "1");
   vi.stubEnv("VITE_ORIDER_LOCAL_ACTIVITY_MAP_REDIS", "1");
@@ -37,6 +37,7 @@ it("drops an in-flight map after a Redis revocation and clears any displayed map
   act(() => socket.onopen());
   expect(socket.send).toHaveBeenCalledWith(expect.stringContaining("emulator-token"));
   expect(m.listeners).toHaveLength(2);
+  signal("a", 1); viewerSignal(1);
   act(() => socket.onmessage(frame));
   // 월드가 붙어도 Firestore 신호는 유지한다(g1-web#4214).
   expect(m.listeners.every(listener => listener.unsubscribe.mock.calls.length === 0)).toBe(true);
@@ -46,12 +47,14 @@ it("drops an in-flight map after a Redis revocation and clears any displayed map
   m.load.mockResolvedValue(map);
   act(() => socket.onmessage(frame));
   await waitFor(() => expect(view.result.current.maps.a).toEqual(map));
-  act(() => socket.onclose(new CloseEvent('close', { code: 1013 })));
-  expect(view.result.current).toMatchObject({ maps: {}, failed: true });
+  const reads = m.load.mock.calls.length;
+  act(() => socket.onclose(new CloseEvent("close", { code: 1013 })));
+  expect(view.result.current).toMatchObject({ maps: { a: map }, failed: false });
+  expect(m.load).toHaveBeenCalledTimes(reads);
   expect(m.listeners.filter(listener => !listener.unsubscribe.mock.calls.length)).toHaveLength(2);
   view.unmount();
 });
-it("signed-in production viewers use the hosted World with App Check and keep Firestore signals (g1-web#4214)", async () => {
+it.each(["firestore", "world"] as const)("shares the first map read when the %s baseline arrives first", async first => {
   resetRuntimeConfigForTests({ firebaseProjectId: "miranae-orider-g1", worldActivityMapSignalsEnabled: true });
   m.services.firestore.app.options.projectId = "miranae-orider-g1";
   m.user = { uid: "owner", isAnonymous: false };
@@ -67,8 +70,19 @@ it("signed-in production viewers use the hosted World with App Check and keep Fi
     await waitFor(() => expect(urls).toEqual(["wss://world.orider.co.kr/activity-map-signals"]));
     act(() => socket.onopen());
     expect(JSON.parse(socket.send.mock.calls[0][0])).toMatchObject({ activityIds: ["a"], token: "id-token", appCheck: "app-check" });
-    act(() => socket.onmessage({ data: JSON.stringify({ v: 1, type: "activity_map_signal" }) }));
+    const worldBaseline = () => act(() => socket.onmessage({ data: JSON.stringify({ v: 1, type: "activity_map_signal" }) }));
+    const firestoreBaseline = () => { signal("a", 1); viewerSignal(1); };
+    if (first === "firestore") {
+      firestoreBaseline();
+      expect(m.load).not.toHaveBeenCalled();
+      worldBaseline();
+    } else {
+      worldBaseline();
+      expect(m.load).not.toHaveBeenCalled();
+      firestoreBaseline();
+    }
     await waitFor(() => expect(view.result.current.maps.a).toEqual(map));
+    expect(m.load).toHaveBeenCalledOnce();
     expect(m.listeners.map(l => l.path)).toEqual(["activity_map_signals/a", "activity_map_viewer_signals/owner"]);
     expect(m.listeners.every(l => !l.unsubscribe.mock.calls.length)).toBe(true);
   } finally { view.unmount(); resetRuntimeConfigForTests(); }
@@ -109,7 +123,7 @@ it("shares one connection across visible cards and refreshes only the changed ac
     expect(second.result.current.maps.b).toBeDefined();
   } finally { first.unmount(); second.unmount(); }
 });
-it("clears a Firestore-loaded map and rechecks access when the first World frame denies the activity (#1961)", async () => {
+it("clears a Firestore-loaded map without repeating the map request when the first World frame denies the activity (#1961)", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
   vi.stubEnv("VITE_ORIDER_LOCAL_WORLD", "1");
   vi.stubEnv("VITE_ORIDER_LOCAL_ACTIVITY_MAP_REDIS", "1");
@@ -129,11 +143,19 @@ it("clears a Firestore-loaded map and rechecks access when the first World frame
     m.load.mockClear();
     act(() => socket.onopen());
     act(() => socket.onmessage({ data: JSON.stringify({ v: 1, type: "activity_map_signal", deniedActivityIds: ["a"] }) }));
-    expect(view.result.current.maps.a).toBeUndefined();
     await waitFor(() => expect(view.result.current.maps).toEqual({ a: null }));
-    expect(m.load).toHaveBeenCalledWith(m.services, "a", expect.any(AbortSignal));
+    expect(m.load).not.toHaveBeenCalled();
   } finally { view.unmount(); }
 });
+it("drops the cached map on Firestore denial without fetching it again", async () => {
+  const view = renderHook(() => usePublicActivityMaps(["a"]));
+  signal("a", 1);
+  await waitFor(() => expect(view.result.current.maps.a).toEqual(map));
+  act(() => m.listeners[0]!.error(Object.assign(new Error("denied"), { code: "permission-denied" })));
+  expect(view.result.current.maps.a).toBeNull();
+  expect(m.load).toHaveBeenCalledOnce();
+});
+
 it("loads once every signal has a baseline and never polls", async () => {
   vi.useFakeTimers();
   const view = renderHook(() => usePublicActivityMaps(["a", "b"]));
@@ -182,6 +204,17 @@ it("same UID identity replacement clears already verified geometry", async () =>
   const { result, rerender } = renderHook(() => usePublicActivityMaps(["a"]));
   signal("a", 1); await waitFor(() => expect(result.current.maps.a).toEqual(map));
   m.load.mockImplementation(() => new Promise(() => {})); m.user = { uid: "owner", isAnonymous: true }; m.services.auth.currentUser = m.user; rerender(); expect(result.current.maps).toEqual({});
+});
+it("clears verified geometry when the same SDK user object has a new sign-in time", async () => {
+  const sdkUser = { ...m.user, metadata: { lastSignInTime: "first session" } };
+  m.services.auth.currentUser = sdkUser;
+  const { result, rerender } = renderHook(() => usePublicActivityMaps(["a"]));
+  signal("a", 1);
+  await waitFor(() => expect(result.current.maps.a).toEqual(map));
+  sdkUser.metadata.lastSignInTime = "new session";
+  rerender();
+  expect(result.current.maps).toEqual({});
+  expect(m.listeners[0].unsubscribe).toHaveBeenCalled();
 });
 it("a signed-in viewer also waits for and reloads on its relationship signal", async () => {
   m.user = { uid: "owner", isAnonymous: false }; m.services.auth.currentUser = m.user;

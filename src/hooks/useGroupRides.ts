@@ -28,7 +28,21 @@ export interface GroupRideSummary {
   averageElevationGain?: number;
 }
 
-export interface GroupRideCursor { startTime: number; groupRideId: string }
+export type GroupAggregationStatus = "ready" | "partial" | "pending";
+interface RideAggregationStatus {
+  rides: GroupAggregationStatus;
+  lifetime?: GroupAggregationStatus;
+  month?: GroupAggregationStatus;
+  week?: GroupAggregationStatus;
+  activeMembers?: GroupAggregationStatus;
+  members?: Record<string, GroupAggregationStatus>;
+}
+export interface GroupRideCursor {
+  startTime: number;
+  groupRideId: string;
+  repairRevision?: string;
+  position?: string;
+}
 export interface GroupWeekStats {
   totalDistance: number;
   totalTime: number;
@@ -45,13 +59,14 @@ export interface MemberRideStat {
 }
 
 interface RideStatsResponse {
-  rides: GroupRideSummary[];
-  memberStats: Record<string, MemberRideStat>;
+  rides?: GroupRideSummary[];
+  aggregationStatus?: RideAggregationStatus;
+  memberStats?: Record<string, MemberRideStat>;
   computedAt: number;
   cached: boolean;
-  aggregate?: GroupRideAggregate;
+  aggregate?: AvailableAggregate;
   nextCursor?: GroupRideCursor | null;
-  weeklyStats?: GroupWeekStats;
+  weeklyStats?: Partial<GroupWeekStats>;
   memberWeekStats?: Record<string, GroupMemberWeekStat>;
 }
 
@@ -63,19 +78,29 @@ export interface GroupRideAggregate {
   longestRideDistance: number;
 }
 
-export function normalizeGroupRideAggregate(value: unknown): GroupRideAggregate | null {
+type AvailableAggregate = Pick<GroupRideAggregate, "monthKey"> & Partial<GroupRideAggregate>;
+
+export function normalizeGroupRideAggregate(
+  value: unknown, status?: RideAggregationStatus,
+): AvailableAggregate | null {
   if (!value || typeof value !== "object") return null;
   const data = value as Record<string, unknown>;
-  const numericKeys = ["monthlyDistance", "lifetimeDistance", "lifetimeRideCount", "longestRideDistance"] as const;
   if (typeof data.monthKey !== "string" || !/^\d{4}-\d{2}$/.test(data.monthKey)) return null;
-  if (numericKeys.some((key) => typeof data[key] !== "number" || !Number.isFinite(data[key]) || data[key] < 0)) return null;
-  return {
-    monthKey: data.monthKey,
-    monthlyDistance: data.monthlyDistance as number,
-    lifetimeDistance: data.lifetimeDistance as number,
-    lifetimeRideCount: data.lifetimeRideCount as number,
-    longestRideDistance: data.longestRideDistance as number,
-  };
+
+  const aggregate: AvailableAggregate = { monthKey: data.monthKey };
+  const fields = {
+    monthlyDistance: status?.month,
+    lifetimeDistance: status?.lifetime,
+    lifetimeRideCount: status?.lifetime,
+    longestRideDistance: status?.lifetime,
+  } as const;
+  for (const key of Object.keys(fields) as Array<keyof typeof fields>) {
+    if (fields[key] === "pending" || fields[key] === "partial") continue;
+    const number = data[key];
+    if (typeof number !== "number" || !Number.isFinite(number) || number < 0) return null;
+    aggregate[key] = number;
+  }
+  return aggregate;
 }
 
 export function useGroupRideStats(groupId: string | undefined, accessKey?: string, requestedMemberIds: string[] = []) {
@@ -86,20 +111,22 @@ export function useGroupRideStats(groupId: string | undefined, accessKey?: strin
   const [rides, setRides] = useState<GroupRideSummary[]>([]);
   const [memberStats, setMemberStats] = useState<Record<string, MemberRideStat>>({});
   const [loading, setLoading] = useState(true);
-  const [aggregate, setAggregate] = useState<GroupRideAggregate | null>(null);
-  const [weeklyStats, setWeeklyStats] = useState<GroupWeekStats | null>(null);
+  const [aggregate, setAggregate] = useState<AvailableAggregate | null>(null);
+  const [weeklyStats, setWeeklyStats] = useState<Partial<GroupWeekStats> | null>(null);
   const [memberWeekStats, setMemberWeekStats] = useState<Record<string, GroupMemberWeekStat> | null>(null);
+  const [aggregationStatus, setAggregationStatus] = useState<RideAggregationStatus>();
   const [nextCursor, setNextCursor] = useState<GroupRideCursor | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<"unavailable" | "failed" | null>(null);
   const [loadMoreError, setLoadMoreError] = useState<"unavailable" | "failed" | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const generation = useRef(0);
+  const pageInFlight = useRef(false);
   const retry = useCallback(() => setRetryKey((key) => key + 1), []);
 
   const loadMore = useCallback(async () => {
-    if (!uid || !groupId || !nextCursor || loadingMore) return;
-    const requestedGroup = groupId;
+    if (!uid || !groupId || !nextCursor || pageInFlight.current) return;
+    pageInFlight.current = true;
     const requestedGeneration = generation.current;
     const isCurrent = () => generation.current === requestedGeneration && auth.currentUser?.uid === uid;
     setLoadingMore(true);
@@ -107,9 +134,16 @@ export function useGroupRideStats(groupId: string | undefined, accessKey?: strin
     try {
       await ensureAppCheckReady();
       if (!isCurrent()) return;
-      const fn = httpsCallable<{ groupId: string; pageSize: number; cursor: GroupRideCursor; pageOnly: true }, RideStatsResponse>(functions, "getGroupRideStats");
-      const { data } = await fn({ groupId, pageSize: 20, cursor: nextCursor, pageOnly: true });
-      if (!isCurrent() || requestedGroup !== groupId) return;
+      const fn = httpsCallable<{ groupId: string; pageSize: number; cursor: GroupRideCursor; pageOnly: true; aggregationStatusVersion: 1 }, RideStatsResponse>(functions, "getGroupRideStats");
+      const { data } = await fn({ groupId, pageSize: 20, cursor: nextCursor, pageOnly: true, aggregationStatusVersion: 1 });
+      if (!isCurrent()) return;
+      const status = data.aggregationStatus?.rides;
+      if (status) setAggregationStatus(previous => ({ ...previous, rides: status }));
+      if (status === "pending") {
+        setRides([]);
+        setNextCursor(null);
+        return;
+      }
       setRides((previous) => {
         const existing = new Set(previous.map((ride) => ride.groupRideId));
         return [...previous, ...(data.rides ?? []).filter((ride) => !existing.has(ride.groupRideId))];
@@ -117,17 +151,26 @@ export function useGroupRideStats(groupId: string | undefined, accessKey?: strin
       setNextCursor(data.nextCursor ?? null);
     } catch (error) {
       if (isCurrent()) {
-        const code = (error as { code?: string } | null)?.code;
+        const failure = error as { code?: string; message?: string } | null;
+        const code = failure?.code;
+        if ((code === "functions/failed-precondition" || code === "failed-precondition") && failure?.message === "group_rides_changed") {
+          setRides([]);
+          setNextCursor(null);
+          retry();
+          return;
+        }
         setLoadMoreError(code === "functions/unavailable" || code === "unavailable" ? "unavailable" : "failed");
         logClientError("useGroupRideStats.loadMore", error, { groupId });
       }
     } finally {
-      if (isCurrent()) setLoadingMore(false);
+      if (isCurrent()) { pageInFlight.current = false; setLoadingMore(false); }
     }
-  }, [auth, ensureAppCheckReady, functions, groupId, loadingMore, nextCursor, uid]);
+  }, [auth, ensureAppCheckReady, functions, groupId, nextCursor, retry, uid]);
 
   useEffect(() => {
     generation.current += 1;
+    pageInFlight.current = false;
+    setAggregationStatus(undefined);
     setError(null);
     setLoadMoreError(null);
     if (!groupId || !uid) {
@@ -157,15 +200,16 @@ export function useGroupRideStats(groupId: string | undefined, accessKey?: strin
       try {
         await ensureAppCheckReady();
         if (!isCurrent()) return;
-        const fn = httpsCallable<{ groupId: string; pageSize: number; targetedReadsVersion: 1; memberIds?: string[] }, RideStatsResponse>(functions, "getGroupRideStats");
-        const { data } = await fn({ groupId, pageSize: 20, targetedReadsVersion: 1, ...(memberIdsKey !== "[]" ? { memberIds: JSON.parse(memberIdsKey) as string[] } : {}) });
+        const fn = httpsCallable<{ groupId: string; pageSize: number; targetedReadsVersion: 1; aggregationStatusVersion: 1; memberIds?: string[] }, RideStatsResponse>(functions, "getGroupRideStats");
+        const { data } = await fn({ groupId, pageSize: 20, targetedReadsVersion: 1, aggregationStatusVersion: 1, ...(memberIdsKey !== "[]" ? { memberIds: JSON.parse(memberIdsKey) as string[] } : {}) });
         if (!isCurrent()) return;
-        setRides(data.rides ?? []);
+        setAggregationStatus(data.aggregationStatus);
+        setRides(data.aggregationStatus?.rides === "pending" ? [] : data.rides ?? []);
         setMemberStats(data.memberStats ?? {});
-        setAggregate(normalizeGroupRideAggregate(data.aggregate));
+        setAggregate(normalizeGroupRideAggregate(data.aggregate, data.aggregationStatus));
         setWeeklyStats(data.weeklyStats ?? null);
         setMemberWeekStats(data.memberWeekStats ?? null);
-        setNextCursor(data.nextCursor ?? null);
+        setNextCursor(data.aggregationStatus?.rides === "pending" ? null : data.nextCursor ?? null);
       } catch (err) {
         if (!isCurrent()) return;
         setRides([]);
@@ -190,5 +234,5 @@ export function useGroupRideStats(groupId: string | undefined, accessKey?: strin
     };
   }, [auth, ensureAppCheckReady, functions, groupId, retryKey, uid, accessKey, memberIdsKey]);
 
-  return { rides, memberStats, aggregate, weeklyStats, memberWeekStats, loading, loadingMore, error, loadMoreError, retry, hasMore: nextCursor !== null, loadMore };
+  return { rides, memberStats, aggregate, weeklyStats, memberWeekStats, aggregationStatus, loading, loadingMore, error, loadMoreError, retry, hasMore: nextCursor !== null, loadMore };
 }

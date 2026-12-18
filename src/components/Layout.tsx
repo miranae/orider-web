@@ -1,5 +1,9 @@
+import { ActivityListMemoryContext, useActivityListSession } from "../contexts/ActivityListMemory";
+import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
+import FocusedClubHeader from "./group/FocusedClubHeader";
+import { isFocusedClubPath, readFocusedClub } from "../features/group/focusedClub";
 import { useNotificationInbox } from "../hooks/useNotificationInbox";
-import { NotificationInboxMore, NotificationInboxStatus } from "./notifications/NotificationInboxStatus";
+import { NotificationInboxControls, NotificationInboxMore, NotificationInboxStatus } from "./notifications/NotificationInboxStatus";
 import { useFocusTarget } from "../hooks/useFocusTarget";
 import { useMainScrollPosition } from "../hooks/useMainScrollPosition";
 import { Suspense, useState, useEffect, useRef } from "react";
@@ -103,16 +107,20 @@ function DashboardShell() {
 export default function Layout() {
   const [notifOpen, setNotifOpen] = useState(false);
   const inbox = useNotificationInbox();
-  const notifications = inbox.items;
+  const [showNotificationHistory, setShowNotificationHistory] = useState(false);
+  const notifications = inbox.items.filter(item => item.read === showNotificationHistory);
   const { user, profile } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const path = stripLangPrefix(location.pathname);
+  const focus = readFocusedClub();
+  const focused = focus && isFocusedClubPath(path, focus) ? focus : null;
   const activeNav = resolveDetailHub(path, location.state);
   const highlightNav = resolveNavHighlight(path, location.state);
   const mainRef = useRef<HTMLElement>(null);
   const outlet = useOutlet();
-  useMainScrollPosition(mainRef, user);
+  const activityListSession = useActivityListSession(useFirebaseServices(), user);
+  useMainScrollPosition(mainRef, activityListSession);
   useFocusTarget();
   useEffect(() => {
     rememberHubLocation(user?.uid ?? null, path, location.search, location.state);
@@ -152,9 +160,11 @@ export default function Layout() {
     );
   }, [user]);
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
-
-  const handleMarkAllRead = () => { void inbox.markRead(notifications.filter(item => !item.read).map(item => item.id)); };
+  const unreadCount = inbox.items.filter(item => !item.read).length;
+  const openNotifications = () => {
+    setShowNotificationHistory(false);
+    void inbox.refresh();
+  };
   const handleNotificationClick = (notification: Notification) => {
     if (!user || user.isAnonymous || auth.currentUser?.uid !== user.uid || !notifications.some(item => item.id === notification.id)) return;
     const target = notificationTarget(notification);
@@ -166,28 +176,35 @@ export default function Layout() {
     if (!user || user.isAnonymous || auth.currentUser?.uid !== user.uid) return;
     inbox.remove(notification.id);
   };
+  const notificationControls = <NotificationInboxControls history={showNotificationHistory} onSelect={setShowNotificationHistory}
+    canMarkAll={unreadCount > 0 || inbox.hasMore} markingAll={inbox.markingAll} onMarkAll={() => void inbox.markAllRead()} />;
   const notificationStatus = <NotificationInboxStatus empty={!notifications.length} loading={inbox.loading} failed={inbox.failed}
-    hasMore={inbox.hasMore} deleteFailed={inbox.deleteFailed} onRetry={() => void inbox.refresh()} />;
-  const notificationFooter = <NotificationInboxMore hasMore={inbox.hasMore} loading={inbox.loading} onMore={() => void inbox.more()} />;
+    history={showNotificationHistory} bulkFailed={inbox.bulkFailed} hasMore={inbox.hasMore} deleteFailed={inbox.deleteFailed} onRetry={() => void inbox.refresh()} />;
+  const notificationFooter = <NotificationInboxMore hasMore={inbox.hasMore} loading={inbox.loading || inbox.markingAll} onMore={() => void inbox.more()} />;
 
   return (
     <div className="flex flex-col" style={{ height: "100dvh", background: 'var(--bg-0)', color: 'var(--ink-1)' }}>
-      <TopNav
+      {focused ? <FocusedClubHeader key={focused.groupId} focus={focused} /> : <TopNav
         active={highlightNav}
         notifications={notifications}
         notificationStatus={notificationStatus}
         notificationFooter={notificationFooter}
         unreadCount={unreadCount}
         friendRequestCount={friendRequestCount}
-        onMarkAllRead={handleMarkAllRead}
+        notificationControls={notificationControls}
         onNotificationClick={(notification) => { void handleNotificationClick(notification); }}
         onNotificationDelete={handleNotificationDelete}
-        onMobileNotifClick={() => { if (!notifOpen) void inbox.refresh(); setNotifOpen(!notifOpen); }}
-        onNotificationsOpen={() => void inbox.refresh()}
-      />
+        onMobileNotifClick={() => { if (!notifOpen) openNotifications(); setNotifOpen(!notifOpen); }}
+        onNotificationsOpen={openNotifications}
+      />}
 
       {/* 홈은 대시보드 셸, 다른 페이지는 콘텐츠 셸. 기본 허브 화면은 탭을 오가는 동안 살려 둔다. */}
       <main ref={mainRef} tabIndex={-1} className="site-main flex-1 overflow-x-hidden overflow-y-auto relative z-0">
+        {/* 바닥글은 스크롤 영역 안 맨 끝에 둔다 — 고정하면 데스크톱 화면 아래 ~80px 를 항상 가린다.
+            짧은 화면에서는 본문이 min-height 로 늘어나 바닥글이 화면 맨 아래에 온다. */}
+        <div className="site-main-body">
+        <div className="site-main-content">
+        <ActivityListMemoryContext.Provider value={activityListSession}>
         <RetainedHubPages path={path} hub={activeNav} owner={user?.uid ?? null}>
           {path === "/" ? (
             <div className="site-shell md:px-6 md:py-6" data-page-shell="home">
@@ -197,7 +214,7 @@ export default function Layout() {
             </div>
           ) : (
             <EnteringShell className={`site-shell site-shell--padded py-6${path.startsWith("/coach/") || path === "/athlete/me/activities" ? " coach-surface ds-touch-compact" : ""}`} data-page-shell="content">
-              {isHubSubRoute(path) && <HubSubNav hubKey={activeNav} />}
+              {!focused && isHubSubRoute(path) && <HubSubNav hubKey={activeNav} />}
               <Suspense fallback={<LoadingSkeleton kind="list" />}>
                 {path === "/explore/segments" && <ExplorePage />}
                 {path === "/explore/courses" && <CoursesPage />}
@@ -208,24 +225,27 @@ export default function Layout() {
             </EnteringShell>
           )}
         </RetainedHubPages>
+        </ActivityListMemoryContext.Provider>
+        </div>
+          {/* Common desktop footer; mobile legal links remain in the utility menu. */}
+          {!focused && <footer data-testid={path === "/" ? "H-F" : undefined}
+            className="hidden lg:block flex-shrink-0 border-t"
+            style={{ borderColor: 'var(--line)', background: 'var(--bg-1)' }}
+          >
+            <div className="site-shell site-shell--padded py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[length:var(--fs-xs)]" style={{ color: 'var(--ink-3)' }}>
+              <span className="flex items-center gap-2">&copy; 2026 Orider <span className="inline-block px-1.5 py-0.5 text-[length:var(--fs-xs)] rounded-[var(--r-sm)] font-medium" style={{ background: 'var(--amber)', color: 'var(--bg-0)', opacity: 0.85 }}>Beta</span><span className="flex items-center gap-1" style={{ color: 'var(--ink-3)' }}><svg className="w-3 h-3 text-[#FC4C02]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066m-7.008-5.599l2.836 5.598h4.172L10.463 0l-7 13.828h4.169" /></svg>Powered by Strava</span></span>
+              <div data-testid={path === "/" ? "H-F-1" : undefined}><FooterNavigation /></div>
+            </div>
+          </footer>}
+        </div>
       </main>
 
-      {/* Common desktop footer; mobile legal links remain in the utility menu. */}
-      <footer data-testid={path === "/" ? "H-F" : undefined}
-        className="hidden lg:block flex-shrink-0 border-t"
-        style={{ borderColor: 'var(--line)', background: 'var(--bg-1)' }}
-      >
-        <div className="site-shell site-shell--padded py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[length:var(--fs-xs)]" style={{ color: 'var(--ink-3)' }}>
-          <span className="flex items-center gap-2">&copy; 2026 Orider <span className="inline-block px-1.5 py-0.5 text-[length:var(--fs-xs)] rounded-[var(--r-sm)] font-medium" style={{ background: 'var(--amber)', color: 'var(--bg-0)', opacity: 0.85 }}>Beta</span><span className="flex items-center gap-1" style={{ color: 'var(--ink-3)' }}><svg className="w-3 h-3 text-[#FC4C02]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066m-7.008-5.599l2.836 5.598h4.172L10.463 0l-7 13.828h4.169" /></svg>Powered by Strava</span></span>
-          <div data-testid={path === "/" ? "H-F-1" : undefined}><FooterNavigation /></div>
-        </div>
-      </footer>
 
       {/* Mobile bottom tab bar */}
-      <MobileTabBar active={highlightNav} />
+      {!focused && <MobileTabBar active={highlightNav} />}
 
       {/* Mobile notification bottom sheet */}
-      {notifOpen && (
+      {!focused && notifOpen && (
         <Suspense fallback={null}>
           <NotifSheet
             open={notifOpen}
@@ -233,7 +253,7 @@ export default function Layout() {
             notifications={notifications}
             notificationStatus={notificationStatus}
             notificationFooter={notificationFooter}
-            onMarkAllRead={handleMarkAllRead}
+            notificationControls={notificationControls}
             onNotificationClick={(notification) => { void handleNotificationClick(notification); }}
             onNotificationDelete={handleNotificationDelete}
           />

@@ -14,7 +14,10 @@ import { AuthContextProvider, useAuth } from "../../contexts/AuthContext";
 import { readDashboardPreferences, updateDashboardPreferences, useDashboardPreferences } from "../../hooks/useDashboardPreferences";
 vi.mock("../../hooks/useGlobalSearch", () => ({ useGlobalSearch: () => ({ results: { activities: [], courses: [] } }) }));
 beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
-function Location() { const location = useLocation(); return <output>{location.pathname}{location.search}</output>; }
+function Location() {
+  const location = useLocation();
+  return <output data-menu-query={location.state?.menuSearchQuery ?? undefined}>{location.pathname}{location.search}</output>;
+}
 function MountedHomePreferences() {
   const { user, loading } = useAuth();
   const { preferences } = useDashboardPreferences(user?.uid ?? null, loading);
@@ -29,14 +32,22 @@ function ClosingMenuJourney() {
 it.each([
   ["activities", "/ko/?q=test&scope=all&date=all&sport=all"], ["clubs", "/ko/clubs?q=test"], ["courses", "/ko/explore/courses?q=test"],
   ["segments", "/ko/explore/segments?q=test"], ["posts", "/ko/community/board?q=test"], ["athletes", "/ko/explore/athletes?q=test"],
+  ["events", "/ko/explore/events?q=test"],
 ])("submits %s to its real localized search destination", async (category, path) => {
   const onNavigate = vi.fn();
   renderWithProviders(<><MobileMenuSearch onNavigate={onNavigate} /><Location /></>, { route: "/ko" });
-  await userEvent.selectOptions(screen.getByLabelText("검색 대상"), category);
+  await userEvent.selectOptions(screen.getByTestId("X1-5-1"), category);
   await userEvent.type(screen.getByLabelText("검색어"), "test");
   await userEvent.click(screen.getByRole("button", { name: "검색하기" }));
   expect(onNavigate).toHaveBeenCalledOnce();
   expect(screen.getByRole("status").textContent).toBe(path);
+  expect(screen.getByRole("status")).toHaveAttribute("data-menu-query", "test");
+});
+
+it.each(["/ko/explore/events?q=river", "/ko/embed/search?q=river&result=events"])("restores the event search draft from %s", route => {
+  renderWithProviders(<MobileMenuSearch onNavigate={vi.fn()} />, { route });
+  expect(screen.getByRole("option", { name: "이벤트", selected: true })).toHaveValue("events");
+  expect(screen.getByLabelText("검색어")).toHaveValue("river");
 });
 
 it.each([

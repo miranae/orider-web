@@ -1,6 +1,7 @@
 import { installEventDiscoveryFixture } from "../../__tests__/fixtures/eventDiscovery";
+import { mockCallableInvocations } from "../../__tests__/mocks/firebase";
 vi.mock("../../services/clubMeetings", () => { const api = { listClubMeetings: vi.fn(async () => ({ meetings: [], nextCursor: null })) }; return { ...api, createClubMeetingsApi: () => api }; });
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
@@ -29,6 +30,9 @@ describe("phone club meetings tab", () => {
     expect(create).toHaveAttribute("href", "/ko/club/club/meetings/new");
     expect(create).toHaveTextContent("모임 만들기");
     expect(upcoming.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await waitFor(() => expect(mockCallableInvocations.filter(call => call.name === "updateMyClubHome")).toEqual([
+      { name: "updateMyClubHome", data: { action: "seen", groupId: "club", scope: "meetings" } },
+    ]));
   });
 
   it("keeps the desktop heading and description", async () => {

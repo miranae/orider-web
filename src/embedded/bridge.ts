@@ -28,6 +28,7 @@ export const WEB_MESSAGE_TYPES = [
   "run.startScheduled",
   // host.signInRequest.v1 협상 후에만 보낸다. payload: { surface, returnPath? } (signInRequest.ts).
   "auth.signInRequested",
+  "share.image",
 ] as const;
 
 export type HostMessageType = (typeof HOST_MESSAGE_TYPES)[number];

@@ -84,7 +84,15 @@
     "noName": "名前なし",
     "editNickname": "ニックネームを変更",
     "change": "変更",
-    "bioSaveFailed": "自己紹介を保存できませんでした。もう一度お試しください。"
+    "bioSaveFailed": "自己紹介を保存できませんでした。もう一度お試しください。",
+    "bodyInfoConflict": "身体情報が別の場所で変更されました。ページを再読み込みしてから、もう一度入力してください。",
+    "birthYear": "生まれ年",
+    "birthYearRange": "{{min}}年から{{max}}年までの生まれ年を入力してください。",
+    "gender": "性別",
+    "genderUnset": "未設定",
+    "genderMale": "男性",
+    "genderFemale": "女性",
+    "calorieDefaults": "心拍数からサイクリングの消費カロリーを推定するとき、空欄の項目はそれぞれ年齢30歳・性別男性として計算します。"
   },
   "privacy": {
     "settingChanged": "設定を保存しました",
@@ -130,7 +138,7 @@
     "saving": "保存中…",
     "saved": "身体情報を保存しました",
     "saveFailed": "保存に失敗しました",
-    "weightRange": "体重は20〜300kgの範囲で入力してください",
+    "weightRange": "体重は{{min}}〜{{max}}kgの範囲で入力してください",
     "heightRange": "身長は100〜250cmの範囲で入力してください",
     "phoneRequired": "緊急連絡先を使用するには、名前と電話番号の両方が必要です"
   },

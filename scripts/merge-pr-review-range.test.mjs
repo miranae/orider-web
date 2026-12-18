@@ -163,3 +163,36 @@ test("legacy blockers-only PASS refs never narrow a current-policy review", () =
     assert.match(mergeScript, /REVIEW_STATE_REF_PREFIX="refs\/codex-review-v2\/pr-"/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+// 리뷰어는 사진을 보지 않는다 — 바이너리는 "Binary files … differ" 한 줄만 남아야 한다.
+// --binary 로 넣다가 사진 몇 장만으로 입력 상한을 넘겨 리뷰가 실행조차 안 됐다(orider-web#2165).
+test("리뷰 diff 는 바이너리 내용을 넣지 않고 텍스트 변경만 담는다", () => {
+  const dir = mkdtempSync(join(tmpdir(), "merge-pr-review-diff-"));
+  const git = (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" }).trim();
+  try {
+    git("init", "-q", "-b", "main");
+    git("config", "user.email", "t@example.com");
+    git("config", "user.name", "t");
+    writeFileSync(join(dir, "code.ts"), "export const a = 1;\n");
+    git("add", "-A");
+    git("commit", "-q", "-m", "base");
+    const base = git("rev-parse", "HEAD");
+    // NUL 이 섞인 200KB 이미지 흉내 + 텍스트 변경
+    const photo = Buffer.alloc(200_000);
+    for (let i = 0; i < photo.length; i += 1) photo[i] = (i * 7919) % 256;
+    writeFileSync(join(dir, "photo.webp"), photo);
+    writeFileSync(join(dir, "code.ts"), "export const a = 2;\n");
+    git("add", "-A");
+    git("commit", "-q", "-m", "head");
+    const head = git("rev-parse", "HEAD");
+    const out = join(dir, "diff.patch");
+    const script = `${extractFunction("write_review_diff")}\ncd "${dir}" && write_review_diff "${base}...${head}" "${out}"`;
+    const run = spawnSync("bash", ["-c", script], { encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    const diff = readFileSync(out, "utf8");
+    assert.match(diff, /Binary files \/dev\/null and b\/photo\.webp differ/);
+    assert.match(diff, /^\+export const a = 2;$/m);
+    assert.doesNotMatch(diff, /GIT binary patch/);
+    assert.ok(diff.length < 2_000, `바이너리 내용이 새어 들어갔다: ${diff.length}바이트`);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

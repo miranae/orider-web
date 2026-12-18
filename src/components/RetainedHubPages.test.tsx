@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { expect, it, vi } from "vitest";
-import { getActiveHub } from "../config/navHubs";
+import { getActiveHub, resolveDetailHub } from "../config/navHubs";
+import { stripLangPrefix } from "../i18n/detector";
 import { RetainedHubPages, retainedScreenKey } from "./RetainedHubPages";
-import { HUB_RETURN_STATE } from "../services/hubReturn";
+import { HUB_RETURN_STATE, rememberHubLocation, resetHubLocationsForTest } from "../services/hubReturn";
+import MobileTabBar from "./mobile/MobileTabBar";
 
 function Page({ name }: { name: string }) {
   const [count, setCount] = useState(0);
@@ -78,6 +80,37 @@ it("탭으로 같은 화면에 돌아오면 새 방문(location.key)으로 보�
   fireEvent.click(screen.getByText("Coach tab"));
   fireEvent.click(screen.getByText("Home link"));
   expect(screen.getByText(/^key:/).textContent).not.toBe(first);
+});
+
+it("활동 상세에서 활성 홈 탭으로 돌아오면 이전 피드 위치를 유지하고 홈에서 다시 누르면 초기화한다", () => {
+  resetHubLocationsForTest();
+  function FeedShell() {
+    const location = useLocation();
+    const navigate = useNavigate();
+    const path = stripLangPrefix(location.pathname);
+    const hub = resolveDetailHub(path, location.state);
+    useEffect(() => {
+      rememberHubLocation("u1", path, location.search, location.state);
+    }, [path, location.search, location.state]);
+    return <>
+      <button onClick={() => navigate("/ko/activity/a1")}>Open activity</button>
+      <MobileTabBar active={hub} />
+      <RetainedHubPages path={path} hub={hub} owner="u1">{path === "/" ? <><KeyPage /><Page name="feed" /></> : <p>activity</p>}</RetainedHubPages>
+    </>;
+  }
+  try {
+    render(<MemoryRouter initialEntries={["/ko/?sport=run"]}><FeedShell /></MemoryRouter>);
+    const first = screen.getByText(/^key:/).textContent;
+    fireEvent.click(screen.getByText("Open activity"));
+    const home = screen.getByRole("link", { name: "홈" });
+    expect(home).toHaveAttribute("aria-current", "page");
+    fireEvent.click(home);
+    expect(screen.getByText(/^key:/).textContent).toBe(first);
+    expect(screen.getByText("feed sees /ko/?sport=run")).toBeVisible();
+    fireEvent.click(screen.getByRole("link", { name: "홈" }));
+    expect(screen.getByText(/^key:/).textContent).not.toBe(first);
+    expect(screen.getByText("feed sees /ko")).toBeVisible();
+  } finally { resetHubLocationsForTest(); }
 });
 
 it("코치 컨디션·오늘·분석은 한 화면으로, 계획·목표는 따로 살려 둔다", () => {

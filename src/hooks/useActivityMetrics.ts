@@ -1,4 +1,4 @@
-import { savedActivityMetrics } from "../services/savedActivityMetrics";
+import { savedActivityMetricsState } from "../services/savedActivityMetrics";
 /**
  * useActivityMetrics — Phase A 산출물 `activity_metrics/{activityId}` 구독.
  *
@@ -22,7 +22,8 @@ import { savedActivityMetrics } from "../services/savedActivityMetrics";
 
 import { useEffect, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
-import { ACTIVITY_METRICS_VERSION, type ActivityMetrics } from "@shared/types/activity-metrics";
+import type { ActivityMetrics } from "@shared/types/activity-metrics";
+import type { ActivityIntensityRouteRanges } from "@shared/types/activity-intensity-locations";
 import { logClientError } from "../services/errorLogger";
 import { useAuth } from "../contexts/AuthContext";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
@@ -39,6 +40,9 @@ import { canonicalRolloutObservedOff } from "../services/canonicalRollout";
  * 이전엔 이 파일이 같은 문서를 따로 선언해 필드가 두 곳에서 갈렸다 (#2437).
  */
 export type ActivityMetricsDoc = ActivityMetrics & {
+  metricsRevision?: string;
+  /** View-time projection from the detail and analysis history callables. */
+  intensityRouteRangesV1?: ActivityIntensityRouteRanges;
   newPrs?: Array<{ duration?: string; durationSeconds?: number; rank?: number; value?: number; watts?: number }>;
 };
 
@@ -148,27 +152,7 @@ export function useActivityMetrics(activityId: string | null, isOwner = true): U
           update({ status: "missing", metrics: null });
           return;
         }
-        // 캐스팅은 hook 사용자 책임 영역 — 서버 doc 스키마는 functions 쪽에서 강제.
-        const raw = snap.data() as Record<string, unknown>;
-        // v3 수명주기 문서는 final의 metrics만 서빙한다. pending/invalid의 사본은 확정값이 아니다.
-        const isLifecycleDocument = Object.prototype.hasOwnProperty.call(raw, "status")
-          || Object.prototype.hasOwnProperty.call(raw, "schemaVersion");
-        if (isLifecycleDocument && (raw.status !== "final"
-          || !raw.metrics || typeof raw.metrics !== "object" || Array.isArray(raw.metrics))) {
-          update({ status: raw.status === "pending" ? "loading" : "missing", metrics: null });
-          return;
-        }
-        // 소유자·뷰어 모두 서버가 준 문서를 그대로 쓴다 — 클라이언트 화이트리스트는 두지 않는다.
-        // 활동 단위 분석(FTP 대비 값·W/kg·존·역치 포함)은 활동을 볼 수 있는 누구에게나 같다
-        // (docs/product-invariants.md P1). 옛 좁은 공개 문서는 필드가 없을 뿐이며 소비처가 결측으로 다룬다.
-        const { metrics: data, retained } = savedActivityMetrics(raw) as { metrics: ActivityMetricsDoc; retained: boolean };
-        // version 이 클라 기대보다 낮으면 stale — 값은 그대로 노출하되 호출자가 표식을 붙인다.
-        // version 필드가 아예 없는 옛 문서는 0 으로 본다 — 모름을 최신으로 그리면 안 된다 (#2237).
-        const version = typeof data.version === "number" && Number.isSafeInteger(data.version)
-          && data.version >= 0 ? data.version : 0;
-        const isStale = retained || (isLifecycleDocument && raw.stale === true)
-          || version < ACTIVITY_METRICS_VERSION;
-        update({ status: isStale ? "stale" : "ready", metrics: data });
+        update(savedActivityMetricsState(snap.data() as Record<string, unknown>));
       },
       (err) => {
         if (!active) return;

@@ -1,11 +1,22 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
+import { readPublicActivityDetail } from "./publicActivityDetailCache";
+import type { PublicActivityDetail } from "./publicActivityDetail";
 import { loadNativeActivityCover, setNativeActivityCover, authorizeNativeActivityPhoto, isLegacyActivityPhotoUrl, loadNativeActivityPhoto, setProviderPhotosHidden, uploadNativeActivityPhoto } from "./nativeActivityPhoto";
 const mocks = vi.hoisted(() => ({ call: vi.fn(), getFunctions: vi.fn(() => ({})), callable: vi.fn(), ready: vi.fn() }));
+vi.mock("firebase/firestore", async importOriginal => ({
+  ...await importOriginal<typeof import("firebase/firestore")>(),
+  doc: vi.fn(),
+  onSnapshot: (_: unknown, __: unknown, next: (snapshot: unknown) => void) => {
+    next({ metadata: { fromCache: false, hasPendingWrites: false }, data: () => undefined });
+    return () => {};
+  },
+}));
 vi.mock("firebase/functions", () => ({ getFunctions: mocks.getFunctions, httpsCallable: (...args: unknown[]) => { mocks.callable(...args); return mocks.call; }, connectFunctionsEmulator: vi.fn() }));
 vi.mock("./runtimeConfig", async (importOriginal) => ({ ...await importOriginal<typeof import("./runtimeConfig")>(), getRuntimeConfig: () => ({ appEnvironment: "production" }), isEmulatorRuntime: () => false }));
-const services = (uid: string | null = "owner") => ({ auth: { currentUser: uid ? { uid, isAnonymous: false } : null }, functions: { app: { name: "test" } }, ensureAppCheckReady: mocks.ready } as unknown as FirebaseServices);
+const services = (uid: string | null = "owner") => ({ auth: { currentUser: uid ? { uid, isAnonymous: false } : null }, functions: { app: { name: "test" } }, firestore: {}, ensureAppCheckReady: mocks.ready } as unknown as FirebaseServices);
 const photo = { activityId: "ride", photoId: "photo" };
+const coverDetail = { activity: { id: "ride", userId: "owner" }, content: { activityId: "ride" }, viewerHasKudos: false, nativeCoverPhotoId: null, nativeCoverRevision: "r0" } as PublicActivityDetail;
 beforeEach(() => { vi.clearAllMocks(); mocks.ready.mockResolvedValue(undefined); mocks.call.mockResolvedValue({ data: { base64: "aW1hZ2U=", contentType: "image/webp" } }); });
 it("reads bytes with the injected app and never accepts a returned download URL", async () => {
   const source = services(null);
@@ -84,7 +95,7 @@ it("checks access without requesting another image payload and rejects unconfirm
 
 it("loads cover CAS state and validates selections without altering image-byte access", async () => {
   const source = services();
-  mocks.call.mockResolvedValue({ data: { nativeCoverPhotoId: null, nativeCoverRevision: "r0" } });
+  mocks.call.mockResolvedValue({ data: coverDetail });
   await expect(loadNativeActivityCover(source, "ride")).resolves.toEqual({ photoId: null, coverRevision: "r0" });
   mocks.call.mockResolvedValue({ data: { photoId: "photo", coverRevision: "r1" } });
   await setNativeActivityCover(source, "ride", "photo", "r0");
@@ -92,6 +103,35 @@ it("loads cover CAS state and validates selections without altering image-byte a
   await expect(setNativeActivityCover(services(null), "ride", "photo", "r0")).rejects.toThrow("sign_in_required");
   mocks.call.mockImplementation(async () => { Object.assign(source.auth, { currentUser: { uid: "other" } }); return { data: { photoId: "photo", coverRevision: "r2" } }; });
   await expect(setNativeActivityCover(source, "ride", "photo", "r1")).rejects.toThrow("account_changed");
+});
+
+it("reuses route-authorized and fallback cover revisions across repeated viewer openings", async () => {
+  const source = services();
+  const detail = coverDetail;
+  const receipt = await readPublicActivityDetail(source, "ride", async () => detail);
+  for (let opening = 0; opening < 2; opening++) {
+    await expect(loadNativeActivityCover(source, "ride", receipt)).resolves.toEqual({ photoId: null, coverRevision: "r0" });
+  }
+  expect(mocks.call).not.toHaveBeenCalled();
+
+  const fallback = services();
+  mocks.call.mockResolvedValue({ data: detail });
+  for (let opening = 0; opening < 2; opening++) {
+    await expect(loadNativeActivityCover(fallback, "ride")).resolves.toEqual({ photoId: null, coverRevision: "r0" });
+  }
+  expect(mocks.call.mock.calls).toEqual([[{ activityId: "ride" }]]);
+  mocks.call.mockResolvedValue({ data: { ...detail, nativeCoverPhotoId: "photo", nativeCoverRevision: "r1" } });
+  await expect(loadNativeActivityCover(fallback, "ride", undefined, true)).resolves.toEqual({ photoId: "photo", coverRevision: "r1" });
+  expect(mocks.call.mock.calls).toEqual([[{ activityId: "ride" }], [{ activityId: "ride" }]]);
+});
+
+it("does not populate the shared detail cache from an invalid cover response", async () => {
+  const source = services();
+  mocks.call.mockResolvedValueOnce({ data: { ...coverDetail, content: { activityId: "different" } } });
+  await expect(loadNativeActivityCover(source, "ride")).rejects.toThrow("invalid_public_activity");
+  const valid = vi.fn().mockResolvedValue(coverDetail);
+  await expect(readPublicActivityDetail(source, "ride", valid)).resolves.toEqual(expect.objectContaining({ detail: coverDetail }));
+  expect(valid).toHaveBeenCalledTimes(1);
 });
 
 it("coalesces overlapping image reads but reauthorizes every subsequent read", async () => {
@@ -151,7 +191,7 @@ it("announces an activity content change only after hiding or restoring Strava p
     mocks.call.mockResolvedValue({ data: { hiddenIds: ["p1"] } });
     await expect(setProviderPhotosHidden(services(), "ride", ["p1"], true)).resolves.toEqual(["p1"]);
     expect(changed).toHaveBeenCalledTimes(1);
-    expect((changed.mock.calls[0][0] as CustomEvent).detail).toEqual({ activityId: "ride" });
+    expect((changed.mock.calls[0][0] as CustomEvent).detail).toEqual({ activityId: "ride", membershipMayChange: false });
     mocks.call.mockRejectedValue(new Error("denied"));
     await expect(setProviderPhotosHidden(services(), "ride", ["p1"], false)).rejects.toThrow("denied");
     mocks.call.mockResolvedValue({ data: { hiddenIds: [1] } });

@@ -32,6 +32,28 @@ describe("activity overview read cache", () => {
     resolve({ data: { activityId: "a" } });
     await expect(pending).rejects.toThrow("input_changed");
   });
+  it("never shares a cached or pending response with a fresh login as the same user", async () => {
+    const firebase = services();
+    let finish!: (value: unknown) => void;
+    mocks.callable.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const old = loadActivityOverview(firebase, "u1", "a", "ko", "r");
+    const rejected = expect(old).rejects.toThrow("input_changed");
+    await Promise.resolve();
+    Object.assign(firebase.auth, { currentUser: { uid: "u1" } });
+    await loadActivityOverview(firebase, "u1", "a", "ko", "r");
+    finish({ data: { activityId: "a" } });
+    await rejected;
+    await loadActivityOverview(firebase, "u1", "a", "ko", "r");
+    expect(mocks.callable).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not fall back to an old service receipt when its caller owns authorization caching", async () => {
+    const firebase = services();
+    await loadActivityOverview(firebase, "u1", "a", "ko", "r");
+    await loadActivityOverview(firebase, "u1", "a", "ko", "r", false, false);
+    expect(mocks.callable).toHaveBeenCalledTimes(2);
+  });
+
   it("expires cache after 30 seconds and never retains rejected calls", async () => {
     const firebase = services();
     const now = vi.spyOn(Date, "now").mockReturnValue(1_000);

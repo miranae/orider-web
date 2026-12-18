@@ -4,6 +4,7 @@ import { AuthContextProvider } from "../../contexts/AuthContext";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import { createMockActivity } from "../../__tests__/fixtures/mockData";
 import { activityFeedSourceRevision } from "../../services/activityFeedContent";
+import { announceActivityContentChange } from "../../services/activityContentChanged";
 import { CompactActivityCard } from "./MobileFeedPage";
 
 const mocks = vi.hoisted(() => ({ load: vi.fn(), comments: vi.fn(), enabled: true }));
@@ -85,4 +86,21 @@ it("discards operating comment responses when the viewer changes", async () => {
   expect(signal.aborted).toBe(true);
   await act(async () => resolveOld([{ id: "old", text: "이전 계정 댓글" }]));
   expect(screen.queryByText("이전 계정 댓글")).not.toBeInTheDocument();
+});
+
+it("replaces a retained comment preview after only its activity signals a comment change", async () => {
+  mocks.enabled = false;
+  mocks.comments.mockResolvedValueOnce([{ id: "deleted", text: "삭제된 댓글" }])
+    .mockResolvedValueOnce([{ id: "remaining", text: "남은 댓글" }]);
+  renderWithProviders(<Feed />);
+  expect(await screen.findByText("삭제된 댓글")).toBeVisible();
+
+  act(() => announceActivityContentChange("another-activity", { commentsOnly: true }));
+  expect(mocks.comments).toHaveBeenCalledTimes(1);
+
+  act(() => announceActivityContentChange(activity.id, { commentsOnly: true }));
+  expect(screen.queryByText("삭제된 댓글")).not.toBeInTheDocument();
+  expect(await screen.findByText("남은 댓글")).toBeVisible();
+  expect(mocks.comments).toHaveBeenCalledTimes(2);
+  expect(mocks.comments.mock.calls[1]?.[2]).toBe(activity.id);
 });

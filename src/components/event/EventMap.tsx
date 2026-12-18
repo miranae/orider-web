@@ -1,3 +1,6 @@
+import { Chip } from "../../theme/components";
+import "./event-map-label.css";
+import { positionEventMapNicknames } from "./positionEventMapNicknames";
 import { logClientError } from "../../services/errorLogger";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { useEffect, useRef, useCallback, useMemo } from "react";
@@ -15,6 +18,7 @@ export interface LocationData {
   uid: string;
   lat: number;
   lng: number;
+  sampledAtMs?: number;
   speed: number | null;
   distance: number | null;
   status: string;
@@ -26,6 +30,8 @@ export interface LocationData {
   lastCp: number | null;
   geohash: string | null;
 }
+
+export type RenderedPositionSample = { uid: string; sampledAtMs: number };
 
 export interface CheckpointMarker {
   cpId: string;
@@ -55,7 +61,7 @@ interface EventMapProps {
   followSelected?: boolean;
   selectedFocusRequest?: number;
   /** Closing a popup keeps the watched rider and camera selected. */
-  preserveSelectionOnPopupClose?: boolean;
+  participantDisplay?: "popup" | "nickname";
   locations: LocationData[];
   selectedUid: string | null;
   onSelectParticipant: (uid: string | null) => void;
@@ -69,6 +75,7 @@ interface EventMapProps {
   waypoints?: CourseWaypoint[];
   /** 첫 로드시 코스에 맞춰 fitBounds */
   fitToCourse?: boolean;
+  fitToInitialParticipants?: boolean;
   onWorldViewport?: (view: { lat: number; lon: number }) => void;
   /** 운영자 대시보드 표(ParticipantTable pendingFinish)와 같은 규칙: 행사 종료 전 완주자 순위를 숨기고 "결과 대기"로 보인다. */
   pendingFinish?: boolean;
@@ -80,6 +87,10 @@ interface EventMapProps {
   onFatalMapError?: () => void;
   /** 오류 기록 경로. 임베드 운영 화면은 주입 서비스(서버 백업 로그)를 쓰는 기록 함수를 넘긴다. 기본은 logClientError. */
   onLogError?: (source: string, error: unknown, context?: Record<string, unknown>) => void;
+  /** 현재 참가자 원 레이어에 실제로 그려진 위치 표본. 모임 관전의 운영 진단에서만 쓴다. */
+  onParticipantSamplesRendered?: (samples: RenderedPositionSample[]) => void;
+  /** 같은 위치 표본이라도 새 관전 연결에는 다시 렌더 확인을 보낸다. */
+  participantSamplesConnection?: object;
 }
 
 /** WebGL 컨텍스트 손실 후 복구(webglcontextrestored)를 기다리는 시간. 넘으면 치명 오류로 보고 대체한다. */
@@ -123,6 +134,7 @@ function toGeoJSONCollection(locations: LocationData[], selectedUid: string | nu
       },
       properties: {
         uid: loc.uid,
+        ...(loc.sampledAtMs === undefined ? {} : { sampledAtMs: loc.sampledAtMs }),
         displayName: loc.displayName,
         bib: loc.bib,
         status: loc.status,
@@ -196,55 +208,110 @@ function buildRouteGeoJSON(
   return { type: "FeatureCollection", features };
 }
 
+const FIT_PADDING = 40;
+
 function FitToBounds({
   polylines,
   latlngs,
   enabled,
+  initialParticipants,
+  selectedUid,
+  onLogError,
 }: {
   polylines: string[];
   latlngs: Array<Array<[number, number]>>;
   enabled: boolean;
+  initialParticipants?: LocationData[];
+  selectedUid: string | null;
+  onLogError: NonNullable<EventMapProps["onLogError"]>;
 }) {
   const { current: map } = useMap();
   const fittedRef = useRef(false);
 
   useEffect(() => {
-    if (!enabled || !map || fittedRef.current) return;
-    if (polylines.length === 0 && latlngs.length === 0) return;
+    if (!map || fittedRef.current) return;
+    const hasCourse = polylines.length > 0 || latlngs.length > 0;
+    if (hasCourse ? !enabled : !initialParticipants) return;
+    if (!hasCourse && selectedUid) {
+      fittedRef.current = true;
+      return;
+    }
+
     let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
-    let hasPoint = false;
     const visit = (lat: number, lng: number) => {
-      hasPoint = true;
       if (lat < minLat) minLat = lat;
       if (lat > maxLat) maxLat = lat;
       if (lng < minLng) minLng = lng;
       if (lng > maxLng) maxLng = lng;
     };
-    for (const p of polylines) {
-      if (!p) continue;
-      for (const [lat, lng] of decodePolyline(p)) visit(lat, lng);
+    if (hasCourse) {
+      for (const p of polylines) {
+        if (!p) continue;
+        for (const [lat, lng] of decodePolyline(p)) visit(lat, lng);
+      }
+      for (const track of latlngs) {
+        for (const [lat, lng] of track) visit(lat, lng);
+      }
+    } else {
+      for (const { lat, lng } of initialParticipants ?? []) {
+        if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+          visit(lat, lng);
+        }
+      }
     }
-    for (const track of latlngs) {
-      for (const [lat, lng] of track) visit(lat, lng);
+
+    const bounds: [[number, number], [number, number]] | null = minLat === Infinity ? null : [
+      [minLng === maxLng ? minLng - 0.0005 : minLng, minLat === maxLat ? minLat - 0.0005 : minLat],
+      [minLng === maxLng ? maxLng + 0.0005 : maxLng, minLat === maxLat ? maxLat + 0.0005 : maxLat],
+    ];
+    if (hasCourse) {
+      if (!bounds) return;
+      map.fitBounds(bounds, { padding: FIT_PADDING, duration: 600 });
+      fittedRef.current = true;
+      return;
     }
-    if (!hasPoint) return;
-    if (minLat === maxLat) {
-      minLat -= 0.0005;
-      maxLat += 0.0005;
+    if (bounds) {
+      // LngLat rejects the degenerate-bound expansion past either pole.
+      bounds[0][1] = Math.max(-90, bounds[0][1]);
+      bounds[1][1] = Math.min(90, bounds[1][1]);
     }
-    if (minLng === maxLng) {
-      minLng -= 0.0005;
-      maxLng += 0.0005;
-    }
-    map.fitBounds(
-      [
-        [minLng, minLat],
-        [maxLng, maxLat],
-      ],
-      { padding: 40, duration: 600 }
-    );
-    fittedRef.current = true;
-  }, [map, polylines, latlngs, enabled]);
+
+    const container = map.getContainer();
+    const hasRoom = () => container.clientWidth > FIT_PADDING * 2 && container.clientHeight > FIT_PADDING * 2;
+    const observer = new ResizeObserver(() => {
+      if (hasRoom()) map.resize();
+    });
+    const stop = () => {
+      observer.disconnect();
+      map.off("load", fitParticipants);
+      map.off("resize", fitParticipants);
+      map.off("movestart", yieldToGesture);
+    };
+    const finish = () => {
+      fittedRef.current = true;
+      stop();
+    };
+    const yieldToGesture = (event: { originalEvent?: Event }) => {
+      // A window resize can emit movestart with its own DOM event.
+      if (event.originalEvent && event.originalEvent.type !== "resize") finish();
+    };
+    const fitParticipants = () => {
+      if (fittedRef.current || !bounds || !hasRoom()) return;
+      try {
+        map.fitBounds(bounds, { padding: FIT_PADDING, duration: 0, maxZoom: 14, retainPadding: false });
+        finish();
+      } catch {
+        onLogError("EventMap.initialParticipants", new Error("initial_participant_camera_fit_failed"));
+      }
+    };
+
+    map.on("load", fitParticipants);
+    map.on("resize", fitParticipants);
+    map.on("movestart", yieldToGesture);
+    if (!hasRoom()) observer.observe(container);
+    fitParticipants();
+    return stop;
+  }, [map, polylines, latlngs, enabled, initialParticipants, selectedUid, onLogError]);
 
   return null;
 }
@@ -275,23 +342,44 @@ export default function EventMap({
   checkpoints = [],
   waypoints = [],
   fitToCourse = true,
+  fitToInitialParticipants = false,
   followSelected = false,
   selectedFocusRequest = 0,
-  preserveSelectionOnPopupClose = false,
+  participantDisplay = "popup",
   onWorldViewport,
   pendingFinish = false,
   onFatalMapError,
   onLogError = logClientError,
+  onParticipantSamplesRendered,
+  participantSamplesConnection,
 }: EventMapProps) {
   const mapboxToken = getMapboxToken();
   const { t } = useTranslation("event");
   const [popupInfo, setPopupInfo] = useState<LocationData | null>(null);
-  const [dismissedUid, setDismissedUid] = useState<string | null>(null);
-  const previousPopupSelection = useRef(selectedUid);
   const fatalErrorLogged = useRef(false);
   const loadedRef = useRef(false);
   const loadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [mapInstance, setMapInstance] = useState<MapRef | null>(null);
+  useEffect(() => {
+    if (participantDisplay !== "nickname" || !mapInstance) return;
+    let frame: number | null = null;
+    const updateLabels = () => {
+      if (frame !== null) return;
+      // Measure after Mapbox has updated the marker transforms for this move.
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        positionEventMapNicknames(mapInstance.getContainer());
+      });
+    };
+    updateLabels();
+    mapInstance.on("move", updateLabels);
+    mapInstance.on("resize", updateLabels);
+    return () => {
+      mapInstance.off("move", updateLabels);
+      mapInstance.off("resize", updateLabels);
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, [mapInstance, participantDisplay, locations]);
   const failFatal = useCallback((kind: FatalMapKind, status: number | null) => {
     if (!fatalErrorLogged.current) {
       fatalErrorLogged.current = true;
@@ -364,6 +452,10 @@ export default function EventMap({
   };
 
   const geojson = toGeoJSONCollection(locations, selectedUid, pendingFinish);
+  const renderSamples = onParticipantSamplesRendered
+    ? locations.flatMap(loc => loc.sampledAtMs === undefined ? [] : [[loc.uid, loc.sampledAtMs] as const]) : [];
+  const renderSampleKey = renderSamples.length ? JSON.stringify(renderSamples) : null;
+  const checkedRender = useRef({ connection: participantSamplesConnection, key: null as string | null, retryAt: 0 });
   const routeGeojson = useMemo(
     () => buildRouteGeoJSON(coursePolylines, courseLatlngs),
     [coursePolylines, courseLatlngs]
@@ -382,25 +474,20 @@ export default function EventMap({
 
   const handleMarkerClick = useCallback(
     (loc: LocationData) => {
-      setDismissedUid(null);
-      onSelectParticipant(preserveSelectionOnPopupClose ? loc.uid : loc.uid === selectedUid ? null : loc.uid);
-      setPopupInfo(preserveSelectionOnPopupClose ? loc : loc.uid === selectedUid ? null : loc);
+      if (participantDisplay === "nickname") {
+        onSelectParticipant(loc.uid);
+        return;
+      }
+      const next = loc.uid === selectedUid ? null : loc;
+      onSelectParticipant(next?.uid ?? null);
+      setPopupInfo(next);
     },
-    [selectedUid, onSelectParticipant, preserveSelectionOnPopupClose]
+    [selectedUid, onSelectParticipant, participantDisplay]
   );
 
-  // Sync popup with selectedUid changes from table
   useEffect(() => {
-    const changed = previousPopupSelection.current !== selectedUid;
-    previousPopupSelection.current = selectedUid;
-    if (changed) setDismissedUid(null);
-    if (!selectedUid || (preserveSelectionOnPopupClose && !changed && dismissedUid === selectedUid)) {
-      setPopupInfo(null);
-      return;
-    }
-    const loc = locations.find((l) => l.uid === selectedUid);
-    setPopupInfo(loc ?? null);
-  }, [selectedUid, locations, dismissedUid, preserveSelectionOnPopupClose]);
+    setPopupInfo(participantDisplay === "popup" ? locations.find(loc => loc.uid === selectedUid) ?? null : null);
+  }, [selectedUid, locations, participantDisplay]);
 
   return (
     <Map
@@ -415,6 +502,29 @@ export default function EventMap({
         catch (error) { onLogError("EventMap.style", error); }
       }}
       onError={handleMapError}
+      onRender={onParticipantSamplesRendered && renderSampleKey ? ({ target }) => {
+        const now = performance.now();
+        const checked = checkedRender.current;
+        if (checked.connection !== participantSamplesConnection) {
+          checked.connection = participantSamplesConnection;
+          checked.key = null;
+          checked.retryAt = 0;
+        }
+        if (checked.key === renderSampleKey || now < checked.retryAt ||
+            !target.getLayer("participants-circle") || !target.isSourceLoaded("participants")) return;
+        checked.retryAt = now + 100;
+        const expected = new globalThis.Map(renderSamples);
+        const seen = new globalThis.Map<string, number>();
+        for (const feature of target.queryRenderedFeatures({ layers: ["participants-circle"] })) {
+          const { uid, sampledAtMs } = feature.properties ?? {};
+          if (typeof uid === "string" && typeof sampledAtMs === "number" && expected.get(uid) === sampledAtMs) {
+            seen.set(uid, sampledAtMs);
+          }
+        }
+        if (!seen.size) return;
+        checked.key = renderSampleKey;
+        onParticipantSamplesRendered([...seen].map(([uid, sampledAtMs]) => ({ uid, sampledAtMs })));
+      } : undefined}
       onMoveEnd={onWorldViewport ? ({ viewState }) => onWorldViewport({
         lat: Math.round(viewState.latitude * 200) / 200,
         lon: Math.round(viewState.longitude * 200) / 200,
@@ -504,7 +614,8 @@ export default function EventMap({
         </Marker>
       ))}
 
-      <FitToBounds polylines={coursePolylines} latlngs={courseLatlngs} enabled={fitToCourse} />
+      <FitToBounds polylines={coursePolylines} latlngs={courseLatlngs} enabled={fitToCourse}
+        initialParticipants={fitToInitialParticipants ? locations : undefined} selectedUid={selectedUid} onLogError={onLogError} />
 
       {/* Participant circles via GeoJSON + Layer */}
       <Source id="participants" type="geojson" data={geojson}>
@@ -541,8 +652,15 @@ export default function EventMap({
           longitude={loc.lng}
           latitude={loc.lat}
           anchor="center"
+          ref={participantDisplay === "nickname" ? marker => {
+            // Mapbox defaults to a decorative image role. This marker contains a focusable control.
+            marker?.getElement().removeAttribute("role");
+            marker?.getElement().removeAttribute("aria-label");
+          } : undefined}
           onClick={(e) => {
             e.originalEvent.stopPropagation();
+            if (participantDisplay === "nickname" && e.originalEvent.target instanceof Element &&
+              e.originalEvent.target.closest('button, [role="button"]')) return;
             handleMarkerClick(loc);
           }}
         >
@@ -556,7 +674,12 @@ export default function EventMap({
               background: "transparent",
             }}
           >
-            {loc.rideKind && <span
+            {participantDisplay === "nickname" ? <div className="event-map-nickname">
+              <Chip selectable selected={selectedUid === loc.uid} wrap onClick={event => {
+                event.stopPropagation();
+                handleMarkerClick(loc);
+              }}>{loc.displayName}</Chip>
+            </div> : loc.rideKind && <span
               className="pointer-events-none absolute whitespace-nowrap rounded-full px-1.5 text-[length:var(--fs-xs)]"
               style={{ left: 18, top: 0, color: "var(--ink-0)", background: "var(--bg-0)" }}
             >{loc.rideKind === "virtual" ? "가상" : "실외"}</span>}
@@ -565,15 +688,14 @@ export default function EventMap({
       ))}
 
       {/* Popup for selected participant */}
-      {popupInfo && (
+      {participantDisplay === "popup" && popupInfo && (
         <Popup
           longitude={popupInfo.lng}
           latitude={popupInfo.lat}
           anchor="bottom"
           onClose={() => {
             setPopupInfo(null);
-            if (preserveSelectionOnPopupClose) setDismissedUid(selectedUid);
-            else onSelectParticipant(null);
+            onSelectParticipant(null);
           }}
           closeOnClick={false}
           maxWidth="200px"

@@ -1,35 +1,28 @@
 import { handleGroupChoiceKey } from "../../features/group/groupControlKeys";
 import { useTranslation } from "react-i18next";
+import { Button } from "../../theme/components";
 
 interface VisibilityToggleProps {
   value: "public" | "private";
   onChange: (value: "public" | "private") => void;
 }
 
+/** 설명 없는 짧은 두 값이라 RadioGroup 대신 같은 화면의 클럽 종류·가입 승인과 같은 선택 버튼을 쓴다. */
 export default function VisibilityToggle({ value, onChange }: VisibilityToggleProps) {
   const { t } = useTranslation("group");
   return (
-    <div role="radiogroup" aria-label={t("settings.visibilityLabel")} onKeyDown={event=>handleGroupChoiceKey(event,"radio")} className="flex gap-3">
-      <button type="button" role="radio" aria-checked={value === "private"} tabIndex={value === "private" ? 0 : -1}
-        onClick={() => onChange("private")}
-        className={`flex-1 px-3 py-2 rounded-[var(--r-md)] text-[length:var(--fs-sm)] font-medium border transition-colors ${
-          value === "private"
-            ? "border-[var(--lime)] bg-[var(--bg-2)] text-[var(--lime)]"
-            : "border-[var(--line-soft)] text-[var(--ink-2)]"
-        }`}
-      >
-        {t("create.visibility.private")}
-      </button>
-      <button type="button" role="radio" aria-checked={value === "public"} tabIndex={value === "public" ? 0 : -1}
-        onClick={() => onChange("public")}
-        className={`flex-1 px-3 py-2 rounded-[var(--r-md)] text-[length:var(--fs-sm)] font-medium border transition-colors ${
-          value === "public"
-            ? "border-[var(--lime)] bg-[var(--bg-2)] text-[var(--lime)]"
-            : "border-[var(--line-soft)] text-[var(--ink-2)]"
-        }`}
-      >
-        {t("create.visibility.public")}
-      </button>
+    <div role="radiogroup" aria-label={t("settings.visibilityLabel")} onKeyDown={event=>handleGroupChoiceKey(event,"radio")} className="flex items-center flex-wrap" style={{ gap: "var(--space-1-5)" }}>
+      {(["private", "public"] as const).map((option) => {
+        const active = value === option;
+        return (
+          <Button key={option} role="radio" aria-checked={active} tabIndex={active ? 0 : -1}
+            onClick={() => onChange(option)} variant="secondary" size="sm" touchHeight
+            style={{ background: active ? "var(--bg-3)" : "transparent", color: active ? "var(--ink-0)" : "var(--ink-3)", fontWeight: active ? 600 : 400 }}
+          >
+            {t(`create.visibility.${option}`)}
+          </Button>
+        );
+      })}
     </div>
   );
 }

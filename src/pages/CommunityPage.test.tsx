@@ -6,12 +6,10 @@ import { EmbeddedNavigationContext } from "../embedded/EmbeddedNavigationContext
 import CommunityPage from "./CommunityPage";
 import { searchUsers } from "../services/userSearch";
 import { listFriendSuggestions, type FriendSuggestion } from "../services/friendSuggestions";
+import { setCollectionDocs } from "../__tests__/mocks/firebase";
 import { sendFriendRequest } from "../hooks/useFriends";
 
 const friendsState = vi.hoisted(() => ({
-  friends: [] as { userId: string }[],
-  requests: [] as { requesterId: string }[],
-  sentRequests: [] as { targetId: string }[],
   acceptRequest: vi.fn(),
   cancelRequest: vi.fn(),
 }));
@@ -39,7 +37,6 @@ beforeEach(() => {
   search.mockReset().mockResolvedValue({ items: [], nextCursor: null });
   suggestions.mockReset().mockResolvedValue([]);
   send.mockReset().mockResolvedValue(undefined);
-  friendsState.friends = []; friendsState.requests = []; friendsState.sentRequests = [];
 });
 
 it("shows one search box, the suggestion row and the community board list without a query", async () => {
@@ -69,7 +66,7 @@ it("sends a friend request from a suggestion card and marks it sent", async () =
 
 it.each([
   ["an empty list", () => suggestions.mockResolvedValue([])],
-  ["only existing friends", () => { friendsState.friends = [{ userId: "a" }]; suggestions.mockResolvedValue([suggestion("a")]); }],
+  ["only existing friends", () => { setCollectionDocs("friends/test-uid/users", [{ id: "a" }]); suggestions.mockResolvedValue([suggestion("a")]); }],
 ])("hides the whole suggestion row for %s", async (_label, arrange) => {
   arrange();
   renderPage();

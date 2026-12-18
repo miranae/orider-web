@@ -1,7 +1,10 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { ActivityListMemoryContext, createActivityListMemory } from "../contexts/ActivityListMemory";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import i18n from "i18next";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { mockCallableInvocations, setCallableResult, simulateLogin } from "../__tests__/mocks/firebase";
 import enDashboard from "../i18n/resources/en/dashboard.json";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import type { Activity } from "@shared/types";
@@ -14,8 +17,13 @@ import { useRunHistory } from "../hooks/useRunHistory";
 import { useUserFitness } from "../hooks/useUserFitness";
 import { useFitnessTimeseries } from "../hooks/useFitnessTimeseries";
 import { useRunRecords } from "../hooks/useRunRecords";
+import { loadActivityDiscovery } from "../services/activityDiscovery";
+import { SEARCH_PAGE_SIZE } from "../constants/pagination";
 
-const state = vi.hoisted(() => ({ canonicalEnabled: false, recapSeason: false, mobile: true, sportFilter: "run", feedScope: "self", user: { uid: "owner", isAnonymous: false } as { uid: string; isAnonymous: boolean } | null, runs: [] as Activity[], available: true, update: vi.fn(), weeklyRequest: vi.fn(), weeklyLoad: undefined as Array<number | null> | undefined }));
+const state = vi.hoisted(() => ({ canonicalEnabled: false, recapSeason: false, mobile: true, sportFilter: "run", feedScope: "self", user: { uid: "owner", isAnonymous: false } as { uid: string; isAnonymous: boolean } | null, runs: [] as Activity[], available: true, update: vi.fn(), weeklyRequest: vi.fn(), weeklyLoad: undefined as Array<number | null> | undefined, feedControls: false }));
+vi.mock("../services/activityDiscovery", async importOriginal => ({
+  ...await importOriginal<typeof import("../services/activityDiscovery")>(), loadActivityDiscovery: vi.fn(),
+}));
 vi.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ user: state.user, profile: { createdAt: 1, thresholdPace: null }, loading: false, signIn: vi.fn() }) }));
 vi.mock("../hooks/useCanonicalFitnessSummary", () => ({ useCanonicalFitnessSummary: () => ({ enabled: state.canonicalEnabled, values: null, display: null }) }));
 vi.mock("../hooks/useFitnessTimeseries", () => ({ useFitnessTimeseries: vi.fn(() => { throw new Error("중복 시계열 구독 금지"); }) }));
@@ -29,7 +37,7 @@ vi.mock("../utils/yearRecapSeason", () => ({ isYearRecapSeason: () => state.reca
 vi.mock("../utils/runnerLevel", () => ({ estimateRunnerLevel: () => ({ level: "regular" }) }));
 vi.mock("../utils/shoeStatus", () => ({ latestShoeStatus: () => ({ replacementDue: true }) }));
 vi.mock("../utils/runWeeklyRecap", () => ({ computeRunWeeklyRecap: () => ({ lastWeek: { count: 1 } }), isRecapVisible: () => true }));
-vi.mock("../components/mobile/MobileFeedPage", () => ({ default: ({ todayStrip, runningJourney, sportFilter, feedScope, datePreset, activitySearch, showYearRecapBanner }: { todayStrip?: ReactNode; runningJourney?: ReactNode; sportFilter?: string; feedScope?: string; datePreset?: string; activitySearch?: { searchedKeyword: string }; showYearRecapBanner?: boolean }) => <div data-testid="mobile-journey-slot" data-sport-filter={sportFilter} data-feed-scope={feedScope} data-date-preset={datePreset} data-query={activitySearch?.searchedKeyword} data-year-recap={String(!!showYearRecapBanner)}>{todayStrip}{runningJourney}</div> }));
+vi.mock("../components/mobile/MobileFeedPage", () => ({ default: ({ todayStrip, runningJourney, sportFilter, feedScope, datePreset, activitySearch, showYearRecapBanner, hasMore, onLoadMore, onRetry }: { todayStrip?: ReactNode; runningJourney?: ReactNode; sportFilter?: string; feedScope?: string; datePreset?: string; activitySearch?: { searchedKeyword: string }; showYearRecapBanner?: boolean; hasMore?: boolean; onLoadMore?: () => void; onRetry?: () => void }) => <div data-testid="mobile-journey-slot" data-sport-filter={sportFilter} data-feed-scope={feedScope} data-date-preset={datePreset} data-query={activitySearch?.searchedKeyword} data-year-recap={String(!!showYearRecapBanner)}>{todayStrip}{runningJourney}{state.feedControls && <><button disabled={!hasMore} onClick={onLoadMore}>Feed more</button><button onClick={onRetry}>Feed retry</button></>}</div> }));
 vi.mock("../components/dashboard/RunEmptyState", () => ({ default: () => <div>run-empty-journey</div> }));
 vi.mock("../components/dashboard/WeeklyRecapCard", () => ({ default: () => <div>run-weekly-recap</div> }));
 vi.mock("../components/dashboard/ThresholdPaceNudge", () => ({ default: () => <div>run-threshold-nudge</div> }));
@@ -45,12 +53,95 @@ vi.mock("../hooks/useActivities", async importOriginal => {
   } };
 });
 
-function show(route = "/ko") {
-  return render(<MemoryRouter initialEntries={[route]}><ThemeProvider><OriderThemeProvider><LocaleProvider><ToastProvider><DashboardPage /></ToastProvider></LocaleProvider></OriderThemeProvider></ThemeProvider></MemoryRouter>);
+function show(route = "/ko", controls?: ReactNode) {
+  if (state.user) simulateLogin(state.user);
+  setCallableResult("getMyClubHome", { data: {
+    state: "ok", clubs: [{ groupId: "club", name: "Fixture Club" }], selectedGroupId: "club", selection: "first",
+    nextMeeting: null, latestFinished: null, unread: { posts: 0, meetings: 0 },
+  } });
+  const client = new QueryClient();
+  const memory = createActivityListMemory();
+  return render(<ActivityListMemoryContext.Provider value={memory}><QueryClientProvider client={client}><MemoryRouter initialEntries={[route]}><ThemeProvider><OriderThemeProvider><LocaleProvider><ToastProvider>{controls}<DashboardPage /></ToastProvider></LocaleProvider></OriderThemeProvider></ThemeProvider></MemoryRouter></QueryClientProvider></ActivityListMemoryContext.Provider>);
 }
 
-beforeEach(async () => { await i18n.changeLanguage("ko"); vi.clearAllMocks(); state.canonicalEnabled = false; state.recapSeason = false; state.mobile = true; state.sportFilter = "run"; state.feedScope = "self"; state.user = { uid: "owner", isAnonymous: false }; state.runs = []; state.available = true; state.weeklyLoad = undefined; });
+beforeEach(async () => { await i18n.changeLanguage("ko"); vi.clearAllMocks(); state.canonicalEnabled = false; state.recapSeason = false; state.mobile = true; state.sportFilter = "run"; state.feedScope = "self"; state.user = { uid: "owner", isAnonymous: false }; state.runs = []; state.available = true; state.weeklyLoad = undefined; state.feedControls = false;
+  vi.mocked(loadActivityDiscovery).mockResolvedValue({ items: [], exhausted: true, nextCursor: null } as never);
+});
 afterEach(cleanup);
+
+it("keeps the club card off the mobile home and does not read it there", () => {
+  state.mobile = true;
+  show();
+  expect(screen.getByTestId("mobile-journey-slot")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "내 클럽" })).toBeNull();
+  expect(mockCallableInvocations.some(call => call.name === "getMyClubHome")).toBe(false);
+});
+
+it("places the club card in the desktop right rail, outside the activity feed", async () => {
+  state.mobile = false;
+  const { container } = show();
+  const card = await screen.findByRole("region", { name: "내 클럽" });
+  await within(card).findByRole("heading", { name: "Fixture Club" });
+  expect(container.querySelector(".desktop-dashboard-right")?.contains(card)).toBe(true);
+  expect(container.querySelector(".desktop-dashboard-feed")?.contains(card)).toBe(false);
+});
+
+it("leaves the club card and its callable out for anonymous visitors", () => {
+  state.user = { uid: "guest", isAnonymous: true };
+  show();
+  expect(screen.queryByRole("region", { name: "내 클럽" })).toBeNull();
+  expect(mockCallableInvocations.some(call => call.name === "getMyClubHome")).toBe(false);
+});
+
+it("keeps the base cursor and reuses both searches on return", async () => {
+  function Navigation() {
+    const navigate = useNavigate();
+    const search = (word: string) => navigate(`/ko/?scope=all&date=all&sport=all&q=${word}`);
+    return <>
+      <button onClick={() => search("alpha")}>Search alpha</button>
+      <button onClick={() => search("beta")}>Search beta</button>
+      <button onClick={() => navigate("/ko/")}>Clear search</button>
+      <button onClick={() => navigate("/ko/?sport=run")}>Running feed</button>
+    </>;
+  }
+  state.user = null;
+  state.feedScope = "all";
+  state.sportFilter = "all";
+  state.feedControls = true;
+  const requests = () => vi.mocked(loadActivityDiscovery).mock.calls.map(([, request]) => request);
+  vi.mocked(loadActivityDiscovery).mockImplementation(async (_services, request) => {
+    const nextCursor = !request.keyword && !request.cursor ? "ad1.next-page" : null;
+    return { items: [], exhausted: !nextCursor, nextCursor, expiresAt: Date.now() + 600_000 } as never;
+  });
+  show("/ko/", <Navigation />);
+  const expected: ReturnType<typeof requests> = [
+    { scope: "all", limit: 10 },
+  ];
+  await waitFor(() => expect(requests()).toEqual(expected));
+  for (let round = 0; round < 2; round++) {
+    for (const keyword of ["alpha", "beta"]) {
+      fireEvent.click(screen.getByRole("button", { name: `Search ${keyword}` }));
+      if (round === 0) expected.push({ scope: "all", limit: SEARCH_PAGE_SIZE, keyword });
+      await waitFor(() => expect(requests()).toEqual(expected));
+      expect(screen.getByTestId("mobile-journey-slot")).toHaveAttribute("data-query", keyword);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Search beta" }));
+    expect(requests()).toEqual(expected);
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(screen.getByTestId("mobile-journey-slot")).toHaveAttribute("data-query", "");
+    expect(requests()).toEqual(expected);
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Feed more" }));
+  expected.push({ scope: "all", limit: 10, cursor: "ad1.next-page" });
+  await waitFor(() => expect(requests()).toEqual(expected));
+  fireEvent.click(screen.getByRole("button", { name: "Running feed" }));
+  const runningPage = { scope: "all", limit: 10, discipline: "run" } as const;
+  expected.push(runningPage);
+  await waitFor(() => expect(requests()).toEqual(expected));
+  fireEvent.click(screen.getByRole("button", { name: "Feed retry" }));
+  expected.push(runningPage);
+  await waitFor(() => expect(requests()).toEqual(expected));
+});
 
 describe("owner running dashboard journey parity", () => {
   it("keeps communities below schedules without duplicating the global app installation footer", async () => {
@@ -108,44 +199,26 @@ describe("owner running dashboard journey parity", () => {
     expect(screen.getByTestId("mobile-journey-slot")).toHaveAttribute("data-sport-filter", "all");
     expect(state.update).not.toHaveBeenCalled();
   });
-  it("uses the mobile saved run filter without requiring a URL sport parameter", () => {
+  it("keeps the mobile home to the feed and skips running reads even on the run filter", () => {
+    state.runs = [{} as Activity];
     show();
-    expect(screen.getByTestId("mobile-journey-slot")).toHaveTextContent("run-empty-journey");
-    expect(screen.queryByTestId("H2-3-1")).not.toBeInTheDocument();
-    expect(useRunHistory).toHaveBeenCalledWith(8, true);
-    expect(useUserFitness).toHaveBeenCalledWith(false);
-    expect(useRunRecords).toHaveBeenCalledWith(true);
+    const slot = screen.getByTestId("mobile-journey-slot");
+    expect(slot).toHaveAttribute("data-sport-filter", "run");
+    expect(slot).toBeEmptyDOMElement();
+    expect(screen.queryByTestId("dashboard-running-journey")).not.toBeInTheDocument();
+    expect(useRunHistory).toHaveBeenCalledWith(8, false);
+    expect(useRunRecords).toHaveBeenCalledWith(false);
   });
   it("does not claim a first-run empty state when running history is unavailable", () => {
     state.available = false;
     show();
     expect(screen.queryByText("run-empty-journey")).not.toBeInTheDocument();
   });
-  it("keeps situational running setup notices on mobile while leaving training recap and load to Coach", () => {
-    state.runs = [{} as Activity];
-    show();
-    const slot = screen.getByTestId("mobile-journey-slot");
-    for (const text of ["run-threshold-nudge", "run-shoe-status"]) expect(slot).toHaveTextContent(text);
-    expect(slot).not.toHaveTextContent("run-cross-load");
-    expect(slot).not.toHaveTextContent("run-weekly-recap");
-    expect(screen.getByTestId("dashboard-running-journey")).not.toHaveTextContent("run-cross-load");
-    expect(screen.getAllByText("run-threshold-nudge")).toHaveLength(1);
-    expect(screen.getByTestId("dashboard-running-journey")).toHaveTextContent("run-threshold-nudge");
-    expect(slot).not.toHaveTextContent("run-empty-journey");
-  });
-  it("uses an explicit URL run selection on mobile even when the saved filter is bike", () => {
+  it("uses an explicit URL run selection for the mobile feed filter even when the saved filter is bike", () => {
     state.sportFilter = "bike";
     show("/ko?sport=run");
-    expect(screen.getByTestId("dashboard-running-journey")).toBeInTheDocument();
     expect(screen.getByTestId("mobile-journey-slot")).toHaveAttribute("data-sport-filter", "run");
-    expect(useRunHistory).toHaveBeenCalledWith(8, true);
-  });
-  it.each(["all", "friends"])("keeps situational personal guidance independent of feed scope on the mobile %s feed", scope => {
-    state.feedScope = scope; state.runs = [{} as Activity];
-    show();
-    expect(screen.getByTestId("dashboard-running-journey")).toBeInTheDocument();
-    expect(screen.queryByTestId("H2-3-4")).not.toBeInTheDocument();
-    expect(useRunHistory).toHaveBeenCalledWith(8, true);
+    expect(screen.queryByTestId("dashboard-running-journey")).not.toBeInTheDocument();
   });
   it.each([null, { uid: "guest", isAnonymous: true }])("does not show an owner journey for a guest account", user => {
     state.user = user;

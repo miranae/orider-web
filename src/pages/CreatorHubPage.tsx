@@ -778,7 +778,7 @@ export default function CreatorHubPage({ section: sectionOverride, mode = "rider
         {/* 제목은 다른 탐색 화면처럼 카드 밖, 하위 탭 바로 아래(셸 여백 16)에 둔다. */}
         {section === "overview" && <header>
           <Text as="h1" variant="pageTitle" data-testid="E6-0" className="max-w-4xl">{copy.headline}</Text>
-          <p className="mt-2 max-w-4xl text-[length:var(--fs-base)] leading-7" style={{ color: "var(--ink-3)" }}><GlossaryText>{copy.subtitle}</GlossaryText></p>
+          <p className="mt-2 max-w-4xl text-[length:var(--fs-sm)] leading-7" style={{ color: "var(--ink-3)" }}><GlossaryText>{copy.subtitle}</GlossaryText></p>
         </header>}
         <div className="min-w-0 rounded-[var(--r-lg)] border p-6 md:p-8" style={{ background: "var(--bg-1)", borderColor: "var(--line)" }}>
           {section === "overview" ? (
@@ -827,7 +827,7 @@ export default function CreatorHubPage({ section: sectionOverride, mode = "rider
 
       {section === "overview" && (
       <section className="rounded-[var(--r-lg)] border p-5 md:p-6" style={{ background: "var(--bg-1)", borderColor: "var(--line)" }}>
-        <h2 className="text-[length:var(--fs-base)] font-semibold" style={{ color: "var(--ink-0)" }}>
+        <h2 className="text-[length:var(--fs-md)] font-semibold" style={{ color: "var(--ink-0)" }}>
           {i18n.t("creatorHubCopy.more_ways_to_use_your_rides", { ns: "common" })}
         </h2>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
@@ -851,7 +851,7 @@ export default function CreatorHubPage({ section: sectionOverride, mode = "rider
       <section ref={deploySectionRef} className="scroll-mt-28 rounded-[var(--r-lg)] border p-5 md:p-6" style={{ background: "var(--bg-1)", borderColor: "var(--line)" }}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-[length:var(--fs-base)] font-semibold" style={{ color: "var(--ink-0)" }}><GlossaryText>{copy.deployTitle}</GlossaryText></h2>
+            <h2 className="text-[length:var(--fs-md)] font-semibold" style={{ color: "var(--ink-0)" }}><GlossaryText>{copy.deployTitle}</GlossaryText></h2>
             <p className="mt-2 max-w-4xl text-[length:var(--ft-body-size)] leading-6" style={{ color: "var(--ink-3)" }}><GlossaryText>{copy.deployBody}</GlossaryText></p>
           </div>
           <Link to={DEVELOPER_GUIDE_PATH} className={buttonClass({ variant: "secondary", size: "sm" })}>
@@ -874,7 +874,7 @@ export default function CreatorHubPage({ section: sectionOverride, mode = "rider
       <section className="rounded-[var(--r-lg)] border p-5 md:p-6" style={{ background: "var(--bg-1)", borderColor: "var(--line)" }}>
         <div className="flex items-center gap-2">
           <FileText size={ICON_SIZE.md} style={{ color: "var(--aqua)" }} />
-          <h2 className="text-[length:var(--fs-base)] font-semibold" style={{ color: "var(--ink-0)" }}><GlossaryText>{copy.apiDocs.title}</GlossaryText></h2>
+          <h2 className="text-[length:var(--fs-md)] font-semibold" style={{ color: "var(--ink-0)" }}><GlossaryText>{copy.apiDocs.title}</GlossaryText></h2>
         </div>
         <p className="mt-2 text-[length:var(--ft-body-size)] leading-5" style={{ color: "var(--ink-3)" }}><GlossaryText>{copy.apiDocs.body}</GlossaryText></p>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -892,7 +892,7 @@ export default function CreatorHubPage({ section: sectionOverride, mode = "rider
 
       {section === "deploy" && (
       <section className="rounded-[var(--r-lg)] border p-5 md:p-6" style={{ background: "var(--bg-1)", borderColor: "var(--line)" }}>
-          <h2 className="text-[length:var(--fs-base)] font-semibold" style={{ color: "var(--ink-0)" }}><GlossaryText>{copy.useModesTitle}</GlossaryText></h2>
+          <h2 className="text-[length:var(--fs-md)] font-semibold" style={{ color: "var(--ink-0)" }}><GlossaryText>{copy.useModesTitle}</GlossaryText></h2>
           <div className="mt-4 grid gap-3 md:grid-cols-3">
             {copy.useModes.map((mode) => {
               const toPath = typeof mode.to === "string" ? mode.to : mode.to.pathname ?? "";
@@ -932,7 +932,7 @@ export default function CreatorHubPage({ section: sectionOverride, mode = "rider
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="text-[length:var(--ft-body-size)] font-semibold" style={{ color: "var(--lime)" }}>{item.name}</div>
-                    <div className="mt-1 text-[length:var(--fs-base)] font-semibold leading-6" style={{ color: "var(--ink-0)" }}><CreatorTechnicalText language={i18n.language}>{item.goal}</CreatorTechnicalText></div>
+                    <div className="mt-1 text-[length:var(--fs-md)] font-semibold leading-6" style={{ color: "var(--ink-0)" }}><CreatorTechnicalText language={i18n.language}>{item.goal}</CreatorTechnicalText></div>
                   </div>
                   <Chip>{item.label}</Chip>
                 </div>
@@ -1023,7 +1023,7 @@ export default function CreatorHubPage({ section: sectionOverride, mode = "rider
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="min-w-0 break-words text-[length:var(--fs-base)] font-semibold leading-5" style={{ color: "var(--ink-0)" }}>{item.title}</h2>
+                        <h2 className="min-w-0 break-words text-[length:var(--fs-md)] font-semibold leading-5" style={{ color: "var(--ink-0)" }}>{item.title}</h2>
                         <Chip>{item.status}</Chip>
                       </div>
                       <p className="mt-1 break-words text-[length:var(--ft-body-size)] leading-5" style={{ color: "var(--ink-3)" }}>{item.summary}</p>
@@ -1114,7 +1114,7 @@ export default function CreatorHubPage({ section: sectionOverride, mode = "rider
           <div ref={shareSectionRef} className="scroll-mt-28 rounded-[var(--r-lg)] border p-4" style={{ background: "var(--bg-1)", borderColor: "var(--line)" }}>
             <div className="flex items-center gap-2">
               <Bell size={ICON_SIZE.md} style={{ color: "var(--amber)" }} />
-              <h2 className="text-[length:var(--fs-base)] font-semibold" style={{ color: "var(--ink-0)" }}><GlossaryText>{copy.email.title}</GlossaryText></h2>
+              <h2 className="text-[length:var(--fs-md)] font-semibold" style={{ color: "var(--ink-0)" }}><GlossaryText>{copy.email.title}</GlossaryText></h2>
             </div>
             <p className="mt-2 text-[length:var(--ft-body-size)] leading-5" style={{ color: "var(--ink-3)" }}><GlossaryText>{copy.email.riderBody}</GlossaryText></p>
             <div className="mt-3 rounded-[var(--r-md)] border p-3 text-[length:var(--ft-body-size)] leading-5" style={{ background: "var(--bg-2)", borderColor: "var(--line-soft)", color: "var(--ink-2)" }}>
@@ -1125,7 +1125,7 @@ export default function CreatorHubPage({ section: sectionOverride, mode = "rider
           <div className="rounded-[var(--r-lg)] border p-4" style={{ background: "var(--bg-1)", borderColor: "var(--line)" }}>
             <div className="flex items-center gap-2">
               <Lock size={ICON_SIZE.md} style={{ color: "var(--lime)" }} />
-              <h2 className="text-[length:var(--fs-base)] font-semibold" style={{ color: "var(--ink-0)" }}><GlossaryText>{copy.privacyTitle}</GlossaryText></h2>
+              <h2 className="text-[length:var(--fs-md)] font-semibold" style={{ color: "var(--ink-0)" }}><GlossaryText>{copy.privacyTitle}</GlossaryText></h2>
             </div>
             <ul className="mt-3 space-y-2">
               {copy.privacy.map((item) => (
@@ -1205,7 +1205,7 @@ export default function CreatorHubPage({ section: sectionOverride, mode = "rider
           <div className="rounded-[var(--r-lg)] border p-4" style={{ background: "var(--bg-1)", borderColor: "var(--line)" }}>
             <div className="flex items-center gap-2">
               <Bot size={ICON_SIZE.md} style={{ color: "var(--lime)" }} />
-              <h2 className="text-[length:var(--fs-base)] font-semibold" style={{ color: "var(--ink-0)" }}><GlossaryText>{copy.credit.title}</GlossaryText></h2>
+              <h2 className="text-[length:var(--fs-md)] font-semibold" style={{ color: "var(--ink-0)" }}><GlossaryText>{copy.credit.title}</GlossaryText></h2>
             </div>
             <details className="creator-technical-summary mt-3"><summary>{i18n.t("creatorHubCopy.generation_limits_and_data", { ns: "common" })}</summary>
             <p className="mt-2 text-[length:var(--ft-body-size)] leading-5" style={{ color: "var(--ink-3)" }}><GlossaryText>{copy.credit.body}</GlossaryText></p>
@@ -1229,7 +1229,7 @@ export default function CreatorHubPage({ section: sectionOverride, mode = "rider
           <div className="rounded-[var(--r-lg)] border p-4" style={{ background: "var(--bg-1)", borderColor: "var(--line)" }}>
             <div className="flex items-center gap-2">
               <Lock size={ICON_SIZE.md} style={{ color: "var(--lime)" }} />
-              <h2 className="text-[length:var(--fs-base)] font-semibold" style={{ color: "var(--ink-0)" }}><GlossaryText>{copy.privacyTitle}</GlossaryText></h2>
+              <h2 className="text-[length:var(--fs-md)] font-semibold" style={{ color: "var(--ink-0)" }}><GlossaryText>{copy.privacyTitle}</GlossaryText></h2>
             </div>
             <ul className="mt-3 space-y-2">
               {copy.privacy.map((item) => (
@@ -1253,7 +1253,7 @@ export default function CreatorHubPage({ section: sectionOverride, mode = "rider
                 <LineChart size={ICON_SIZE.sm} />
                 {chartUsesOwnData ? copy.weekly.own : user ? copy.weekly.empty : copy.weekly.demo}
               </div>
-              <h2 className="text-[length:var(--fs-base)] font-semibold" style={{ color: "var(--ink-0)" }}><GlossaryText>{copy.weekly.title}</GlossaryText></h2>
+              <h2 className="text-[length:var(--fs-md)] font-semibold" style={{ color: "var(--ink-0)" }}><GlossaryText>{copy.weekly.title}</GlossaryText></h2>
               <p className="mt-1 max-w-3xl text-[length:var(--ft-body-size)] leading-5" style={{ color: "var(--ink-3)" }}><GlossaryText>{copy.weekly.body}</GlossaryText></p>
             </div>
             <Button data-testid="E6-2-2" size="sm" variant="secondary" onClick={handleCopyChart} disabled={Boolean(user && chartWeeks.length === 0)}>
@@ -1309,7 +1309,7 @@ export default function CreatorHubPage({ section: sectionOverride, mode = "rider
             ].map((stat) => (
               <div key={stat.label} className="rounded-[var(--r-md)] border p-2" style={{ background: "var(--bg-2)", borderColor: "var(--line-soft)" }}>
                 <Text as="div" variant="eyebrow">{stat.label}</Text>
-                <div className="mt-1 text-[length:var(--fs-base)] font-semibold tabular-nums" style={{ color: "var(--ink-0)" }}>{stat.value}</div>
+                <div className="mt-1 text-[length:var(--fs-md)] font-semibold tabular-nums" style={{ color: "var(--ink-0)" }}>{stat.value}</div>
               </div>
             ))}
           </div>
@@ -1350,7 +1350,7 @@ export default function CreatorHubPage({ section: sectionOverride, mode = "rider
         <aside className="rounded-[var(--r-md)] border p-4" style={{ background: "var(--bg-2)", borderColor: "var(--line-soft)" }}>
           <div className="flex items-center gap-2">
             <ShieldCheck size={ICON_SIZE.md} style={{ color: "var(--lime)" }} />
-            <h2 className="text-[length:var(--fs-base)] font-semibold" style={{ color: "var(--ink-0)" }}><GlossaryText>{copy.marketRulesTitle}</GlossaryText></h2>
+            <h2 className="text-[length:var(--fs-md)] font-semibold" style={{ color: "var(--ink-0)" }}><GlossaryText>{copy.marketRulesTitle}</GlossaryText></h2>
           </div>
           <ul className="mt-4 space-y-3">
             {copy.marketRules.map((rule) => (
@@ -1368,7 +1368,7 @@ export default function CreatorHubPage({ section: sectionOverride, mode = "rider
       {/* 앱 안 라이더 화면은 요청 버튼이 없어 이 칸이 비므로 통째로 두지 않는다(#1922). */}
       {section !== "overview" && !(rider && inApp) && (
       <section className="rounded-[var(--r-lg)] border p-4" style={{ background: "var(--bg-1)", borderColor: "var(--line)" }}>
-        <h2 className="text-[length:var(--fs-base)] font-semibold" style={{ color: "var(--ink-0)" }}><GlossaryText>{copy.builderTitle}</GlossaryText></h2>
+        <h2 className="text-[length:var(--fs-md)] font-semibold" style={{ color: "var(--ink-0)" }}><GlossaryText>{copy.builderTitle}</GlossaryText></h2>
         <p className="mt-1 max-w-4xl text-[length:var(--ft-body-size)] leading-5" style={{ color: "var(--ink-3)" }}><GlossaryText>{rider ? copy.riderBuilderBody : copy.builderBody}</GlossaryText></p>
         <div className="mt-3 flex flex-wrap gap-2">
           {!rider && <>

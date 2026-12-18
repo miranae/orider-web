@@ -47,7 +47,7 @@ export default function EmptyState({ icon, title, description, actions, resolve,
         {title}
       </span>
       {description && (
-        <span style={{ display: "block", fontSize: "var(--fs-base)", color: "var(--ink-3)", lineHeight: 1.5 }}>{description}</span>
+        <span style={{ display: "block", fontSize: "var(--fs-sm)", color: "var(--ink-3)", lineHeight: 1.5 }}>{description}</span>
       )}
       </Resolvable>
       <StateActions actions={actions} />

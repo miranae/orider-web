@@ -11,7 +11,7 @@ import { useTheme, type ResolvedTheme } from '../contexts/ThemeContext';
 import type { OriderTheme, OriderThemeVariant } from './OriderTheme';
 import { DEFAULT_THEME, THEMES, type ThemeId } from './themes';
 import { CHART_CSS_VARIABLES, COLOR_CSS_VARIABLES, DIMENSION_CSS_VARIABLES } from './generated';
-import { FONT_SIZE_RAMP, LEGACY_FONT_SIZE_RAMP, LEGACY_UI_TYPOGRAPHY } from './tokens/typography';
+import { DESKTOP_FONT_SIZE_MAP, DESKTOP_TYPE_MEDIA, FONT_SIZE_RAMP, LEGACY_FONT_SIZE_RAMP, LEGACY_UI_TYPOGRAPHY } from './tokens/typography';
 
 /**
  * 디자인 시스템 Provider — 앱(Compose `LocalOriderTheme`) 패턴의 웹 포팅.
@@ -122,9 +122,30 @@ function applyToRoot(theme: OriderTheme, variant: OriderThemeVariant, typeScale:
     if (tk.letterSpacing) style.setProperty(`--ft-${k}-letter-spacing`, tk.letterSpacing);
   });
 
+  applyDesktopTypeScale(typeScale === 'hig' ? [
+    ...Object.entries(FONT_SIZE_RAMP).map(([step, size]) => [`--fs-${step}`, size] as const),
+    ...(Object.keys(t) as Array<keyof typeof t>).filter((key) => !String(key).startsWith('data')).map((key) => [`--ft-${toKebab(key as string)}-size`, t[key].size] as const),
+  ] : []);
+
   // 테마 식별자 — CSS 에서 attr 셀렉터 활용 가능
   document.documentElement.setAttribute('data-design-theme', theme.id);
   document.documentElement.setAttribute('data-type-scale', typeScale);
+}
+
+const DESKTOP_TYPE_STYLE_ID = 'orider-desktop-type-scale';
+
+/**
+ * 데스크톱 모드 글자 크기를 미디어 쿼리 스타일로 덧씌운다. 휴대폰 값은 위에서 인라인으로 넣었으니
+ * 화면 폭·입력 방식이 바뀌면 CSS 가 즉시 고른다(자바스크립트 감시·깜빡임 없음).
+ * 인라인 스타일이 일반 규칙보다 우선이라 데스크톱 값에만 !important 를 쓴다.
+ */
+function applyDesktopTypeScale(vars: ReadonlyArray<readonly [string, number]>) {
+  let el = document.getElementById(DESKTOP_TYPE_STYLE_ID);
+  const decls = vars.filter(([, size]) => DESKTOP_FONT_SIZE_MAP[size] !== undefined && DESKTOP_FONT_SIZE_MAP[size] !== size)
+    .map(([name, size]) => `${name}:${DESKTOP_FONT_SIZE_MAP[size]}px !important;`);
+  if (!decls.length) { el?.remove(); return; }
+  if (!el) { el = document.createElement('style'); el.id = DESKTOP_TYPE_STYLE_ID; document.head.appendChild(el); }
+  el.textContent = `@media ${DESKTOP_TYPE_MEDIA}{:root{${decls.join('')}}}`;
 }
 
 export function OriderThemeProvider({ children, typeScale = 'hig' }: { children: ReactNode; typeScale?: TypeScale }) {

@@ -66,48 +66,39 @@ it("keeps detailed criteria collapsed and gives anonymous riders a readable labe
 });
 
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
-it("does not poll visible entries, re-checks on focus once the result ages, and clears them on a network failure", async () => {
+it("requires explicit refresh after an expired tab return and clears records on failure", async () => {
   const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+  let visibility: DocumentVisibilityState = "visible";
+  vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
   renderWithProviders(<SegmentLeaderboard segmentId="s" />, { authenticated: true });
-  fireEvent.click(screen.getByRole("button", { name: "처음부터 조회·새로고침" }));
+  const load = screen.getByRole("button", { name: "처음부터 조회·새로고침" });
+  fireEvent.click(load);
   await screen.findByRole("link", { name: /라이더/ });
-  vi.useFakeTimers({ toFake: ["setTimeout", "setInterval"] });
-  await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000); });
-  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  now.mockReturnValue(1_000_000 + 5 * 60_000);
+  await act(async () => window.dispatchEvent(new Event("focus")));
   expect(mocks.load).toHaveBeenCalledTimes(1);
   expect(screen.getByRole("link", { name: /라이더/ })).toBeInTheDocument();
+  await act(async () => { visibility = "hidden"; document.dispatchEvent(new Event("visibilitychange")); });
+  await act(async () => { visibility = "visible"; document.dispatchEvent(new Event("visibilitychange")); });
+  expect(screen.queryByRole("link", { name: /라이더/ })).not.toBeInTheDocument();
+  expect(mocks.load).toHaveBeenCalledTimes(1);
   mocks.load.mockRejectedValueOnce(new Error("offline"));
-  now.mockReturnValue(1_000_000 + 5 * 60_000);
-  await act(async () => { window.dispatchEvent(new Event("focus")); await vi.advanceTimersByTimeAsync(0); });
+  fireEvent.click(load);
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
   expect(mocks.load).toHaveBeenCalledTimes(2);
-  expect(screen.queryByRole("link", { name: /라이더/ })).not.toBeInTheDocument();
-  expect(screen.getByRole("alert")).toBeInTheDocument();
 });
-it("hides immediately in the background and checks once after visible plus focus", async () => {
-  let visible = "visible";
-  vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visible as DocumentVisibilityState);
-  renderWithProviders(<SegmentLeaderboard segmentId="s" />, { authenticated: true });
-  fireEvent.click(screen.getByRole("button", { name: "처음부터 조회·새로고침" }));
-  await screen.findByRole("link", { name: /라이더/ });
-  await act(async () => { visible = "hidden"; document.dispatchEvent(new Event("visibilitychange")); });
-  expect(screen.queryByRole("link", { name: /라이더/ })).not.toBeInTheDocument();
-  let resolve!: (value: unknown) => void;
-  mocks.load.mockReturnValueOnce(new Promise(r => { resolve = r; }));
-  await act(async () => { visible = "visible"; document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("focus")); });
-  expect(mocks.load).toHaveBeenCalledTimes(2);
-  expect(screen.queryByRole("link", { name: /라이더/ })).not.toBeInTheDocument();
-  await act(async () => resolve(response("재확인 라이더")));
-  expect(screen.getByRole("link", { name: /재확인 라이더/ })).toBeInTheDocument();
-});
-it("rejects an in-flight result delivered while hidden and refreshes on return", async () => {
-  let visible = "visible", resolve!: (value: unknown) => void;
-  vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visible as DocumentVisibilityState);
+it("rejects an in-flight result delivered while hidden and waits for another explicit request", async () => {
+  let visibility: DocumentVisibilityState = "visible", resolve!: (value: unknown) => void;
+  vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
   mocks.load.mockReturnValueOnce(new Promise(r => { resolve = r; }));
   renderWithProviders(<SegmentLeaderboard segmentId="s" />, { authenticated: true });
-  fireEvent.click(screen.getByRole("button", { name: "처음부터 조회·새로고침" }));
-  await act(async () => { visible = "hidden"; document.dispatchEvent(new Event("visibilitychange")); resolve(response("이전 라이더")); });
+  const load = screen.getByRole("button", { name: "처음부터 조회·새로고침" });
+  fireEvent.click(load);
+  await act(async () => { visibility = "hidden"; document.dispatchEvent(new Event("visibilitychange")); resolve(response("이전 라이더")); });
   expect(screen.queryByRole("link", { name: /이전 라이더/ })).not.toBeInTheDocument();
-  await act(async () => { visible = "visible"; document.dispatchEvent(new Event("visibilitychange")); });
+  await act(async () => { visibility = "visible"; document.dispatchEvent(new Event("visibilitychange")); });
+  expect(mocks.load).toHaveBeenCalledTimes(1);
+  fireEvent.click(load);
   expect(await screen.findByRole("link", { name: /라이더/ })).toBeInTheDocument();
 });
 
@@ -120,19 +111,22 @@ it("clears a displayed result when the same UID receives a new SDK session", asy
  expect(mocks.load).toHaveBeenCalledTimes(1);
 });
 
-it("rechecks a fast hidden-visible round trip even just after a recent result", async () => {
+it("reuses the selected ranking page after a fast hidden-visible round trip", async () => {
   let visibility: DocumentVisibilityState = "visible";
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
   renderWithProviders(<SegmentLeaderboard segmentId="s" />, { authenticated: true });
   fireEvent.click(screen.getByRole("button", { name: "처음부터 조회·새로고침" }));
   await screen.findByRole("link", { name: /라이더/ });
+  mocks.load.mockResolvedValueOnce(response("다음 페이지", null));
+  fireEvent.click(screen.getByRole("button", { name: "다음 빠른 기록 확인" }));
+  await screen.findByRole("link", { name: /다음 페이지/ });
   await act(async () => window.dispatchEvent(new Event("focus")));
-  expect(mocks.load).toHaveBeenCalledTimes(1);
+  expect(mocks.load).toHaveBeenCalledTimes(2);
   await act(async () => { visibility = "hidden"; document.dispatchEvent(new Event("visibilitychange")); });
-  expect(screen.queryByRole("link", { name: /라이더/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: /다음 페이지/ })).not.toBeInTheDocument();
   await act(async () => { visibility = "visible"; document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("focus")); });
   expect(mocks.load).toHaveBeenCalledTimes(2);
-  expect(screen.getByRole("link", { name: /라이더/ })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /다음 페이지/ })).toBeInTheDocument();
 });
 
 it("로그인 전 안내 문구를 누르면 로그인 창을 열고, 새 버튼은 만들지 않는다", async () => {

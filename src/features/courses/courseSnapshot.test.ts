@@ -75,6 +75,14 @@ describe("applyCourseDocChanges", () => {
 });
 
 describe("courseFromSnapshotData", () => {
+  it("서버 계산 난도는 1~5 정수만 읽고 나머지는 null (#2246)", async () => {
+    const { courseFromSnapshotData } = await import("./courseSnapshot");
+    expect(courseFromSnapshotData("c", { computedDifficulty: 3 }).computedDifficulty).toBe(3);
+    for (const bad of [0, 6, 2.5, "3", null, undefined]) {
+      expect(courseFromSnapshotData("c", { computedDifficulty: bad }).computedDifficulty).toBeNull();
+    }
+  });
+
   it("parses curated and visibility fields", async () => {
     const { courseFromSnapshotData } = await import("./courseSnapshot");
 

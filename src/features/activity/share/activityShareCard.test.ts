@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { canvasToPng, drawActivityShareCard, downloadShareCard } from "./activityShareCard";
 import { saveAs } from "file-saver";
 
 vi.mock("file-saver", () => ({ saveAs: vi.fn() }));
+
+beforeEach(() => { stubPath2D(); });
 
 afterEach(() => {
   vi.useRealTimers();
@@ -17,6 +19,7 @@ function context() {
     lineWidth: 0,
     font: "",
     fillRect: vi.fn(),
+    roundRect: vi.fn(),
     fillText: vi.fn(),
     drawImage: vi.fn(),
     createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
@@ -97,12 +100,12 @@ describe("drawActivityShareCard privacy", () => {
     await drawActivityShareCard({ ...cardInput(), elevationProfile });
     const lineCalls = vi.mocked(ctx.lineTo).mock.calls;
     const coordinates = lineCalls.flat();
-    const chartLineCalls = lineCalls.slice(4);
-    expect(ctx.fill).toHaveBeenCalledOnce();
+    const chartLineCalls = lineCalls;
+    expect(ctx.fill).toHaveBeenCalledTimes(3);
     expect(coordinates.every(Number.isFinite)).toBe(true);
     expect(chartLineCalls.some(([x]) => x === 332)).toBe(true);
     expect(chartLineCalls.every(([x, y]) => Number(x) >= 32 && Number(x) <= 332 && Number(y) >= 510 && Number(y) <= 562)).toBe(true);
-    expect(ctx.stroke).toHaveBeenCalledTimes(3);
+    expect(ctx.stroke).toHaveBeenCalledTimes(2);
     expect(ctx.strokeStyle).toBe("#4FD5D1");
     expect(ctx.lineWidth).toBe(2.5);
     expect(ctx.fillText).toHaveBeenCalledWith("Elevation profile · Elevation 100 m", 332, 500);
@@ -141,11 +144,13 @@ describe("drawActivityShareCard privacy", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx);
     await drawActivityShareCard(cardInput());
     expect(ctx.fillText).toHaveBeenCalledWith("O·RIDER", 44, 37);
-    expect(ctx.fillRect).toHaveBeenCalledWith(24, 24, 14, 14);
-    const markCall = vi.mocked(ctx.fillRect).mock.calls.findIndex(([x, y, width, height]) =>
-      x === 24 && y === 24 && width === 14 && height === 14,
-    );
-    expect(ctx.fillRectStyles[markCall]).toBe("#008986");
+    expect(ctx.roundRect).toHaveBeenCalledWith(24, 24, 14, 14, 14 * 0.22);
+    expect(ctx.translate).toHaveBeenCalledWith(24, 24);
+    // The source path uses a 288-unit grid inside the favicon's 100-unit viewBox.
+    const [[scaleX, scaleY]] = vi.mocked(ctx.scale).mock.calls;
+    expect(scaleX * 288).toBeCloseTo(14);
+    expect(scaleY).toBe(scaleX);
+    expect(ctx.fill).toHaveBeenCalledWith(expect.any(Path2D), "evenodd");
     const activityLineCall = vi.mocked(ctx.fillText).mock.calls.findIndex(([text]) => text === "Ride · Today");
     expect(ctx.fillTextStyles[activityLineCall]).toBe("#FFFFFF");
   });
@@ -164,7 +169,7 @@ describe("drawActivityShareCard privacy", () => {
     expect(ctx.drawImage).toHaveBeenCalledWith(routeCanvas, 0, 0, 1080, 600);
     expect(image).not.toHaveBeenCalled();
     expect(ctx.createLinearGradient).not.toHaveBeenCalled();
-    expect(paths).toHaveLength(2);
+    expect(paths).toHaveLength(3);
     expect(ctx.translate).toHaveBeenCalledWith(774, 563);
     expect(ctx.scale).toHaveBeenCalledWith(53 / 88, 53 / 88);
     expect(ctx.fillText).toHaveBeenCalledWith("© Mapbox · © OpenStreetMap", 1056, 574);
@@ -189,7 +194,7 @@ describe("drawActivityShareCard privacy", () => {
       backgroundImageUrl: "https://example.com/canvas-map.png",
     });
     expect(ctx.drawImage).toHaveBeenCalledOnce();
-    expect(paths).toHaveLength(2);
+    expect(paths).toHaveLength(3);
     expect(ctx.fillText).toHaveBeenCalledWith("© Mapbox · © OpenStreetMap", 1056, 574);
   });
 

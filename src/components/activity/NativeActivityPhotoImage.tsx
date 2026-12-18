@@ -19,7 +19,7 @@ export function NativeActivityPhotoImage({ nativePhoto, onAccessRevoked, retryab
   const loadScope = useMemo(() => ({ services, scopeKey }), [services, scopeKey]);
   const [nearbyScope, setNearbyScope] = useState<typeof loadScope | null>(null);
   const [retainedScope, setRetainedScope] = useState<typeof loadScope | null>(null);
-  const { url, error, retry } = useNativeActivityPhoto(
+  const { url, error, retry, rejectImage } = useNativeActivityPhoto(
     nativePhoto, typeof IntersectionObserver === "undefined" || nearbyScope === loadScope
       || (retainOnScroll && retainedScope === loadScope),
   );
@@ -58,6 +58,7 @@ export function NativeActivityPhotoImage({ nativePhoto, onAccessRevoked, retryab
     }} onError={event => {
       if (retainOnScroll) setRetainedScope(null);
       setFailedUrl(url);
+      rejectImage(url);
       logClientError("NativeActivityPhotoImage.decode", new Error("activity-photo-image-decode-failed"), {}, services, viewer);
       props.onError?.(event);
     }} /> : error || decodeFailed ? <Text as="span" variant="caption" role="status">{t("publicDetail.photosFailed")}</Text> : <span role="status" aria-label={t("page.photoPreview")} />}

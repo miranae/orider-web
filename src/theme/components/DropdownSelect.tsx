@@ -25,10 +25,12 @@ export interface DropdownSelectProps {
   menuZIndex?: number;
   /** Match a toolbar's independent touch target height. */
   touchTarget?: boolean;
+  /** 아래 화살표 아이콘만 보이는 바탕 없는 트리거(카드 머리의 보조 선택) — 이름은 label 이 aria-label 로 맡고, 목록은 트리거 오른쪽 끝에 맞춰 연다. */
+  iconOnly?: boolean;
 }
 
 /** Opt-in single selection; focus stays on the combobox while its listbox is open. */
-export function DropdownSelect({ value, onChange, options, label, id, placeholder = '', disabled, className, menuZIndex, touchTarget = false }: DropdownSelectProps) {
+export function DropdownSelect({ value, onChange, options, label, id, placeholder = '', disabled, className, menuZIndex, touchTarget = false, iconOnly = false }: DropdownSelectProps) {
   const generatedId = useId();
   const triggerId = id ?? generatedId;
   const listId = `${triggerId}-list`;
@@ -86,12 +88,12 @@ export function DropdownSelect({ value, onChange, options, label, id, placeholde
       const border = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
       const height = Math.min(menu.scrollHeight + border, maxHeight);
       const top = below >= height || below >= above ? trigger.bottom + gap : trigger.top - height - gap;
-      const next = { left: Math.max(bounds.left + margin, Math.min(trigger.left, bounds.right - width - margin)), top: Math.max(bounds.top + margin, Math.min(top, bounds.bottom - height - margin)), width, maxHeight };
+      const next = { left: Math.max(bounds.left + margin, Math.min(iconOnly ? trigger.right - width : trigger.left, bounds.right - width - margin)), top: Math.max(bounds.top + margin, Math.min(top, bounds.bottom - height - margin)), width, maxHeight };
       setPosition(previous => previous && Object.keys(next).every(key => previous[key as keyof typeof next] === next[key as keyof typeof next]) ? previous : next);
     };
     place();
     return observeViewport(place);
-  }, [open, options, position?.width]);
+  }, [open, options, position?.width, iconOnly]);
 
   useEffect(() => {
     if (!open) return;
@@ -148,14 +150,14 @@ export function DropdownSelect({ value, onChange, options, label, id, placeholde
     }
   }
 
-  return <div className={cn('ds-dropdown-select', touchTarget && 'ds-dropdown-select--touch', className)}>
+  return <div className={cn('ds-dropdown-select', touchTarget && 'ds-dropdown-select--touch', iconOnly && 'ds-dropdown-select--icon-only', className)}>
     <button ref={triggerRef} id={triggerId} type="button" role="combobox" aria-label={label}
       aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined}
       aria-activedescendant={open && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
       disabled={unavailable} className="ds-dropdown-select__trigger" onKeyDown={onKeyDown}
       onBlur={event => { if (!menuRef.current?.contains(event.relatedTarget)) close(); }}
       onClick={() => { setKeyboardNavigation(false); if (open) close(); else show(); }}>
-      <span>{selected?.label ?? placeholder}</span><ChevronDown size={ICON_SIZE.md} aria-hidden="true" />
+      {!iconOnly && <span>{selected?.label ?? placeholder}</span>}<ChevronDown size={ICON_SIZE.md} aria-hidden="true" />
     </button>
     {open && createPortal(<div ref={menuRef} id={listId} role="listbox" aria-label={label} className="ds-dropdown-select__menu"
       style={{ ...position, zIndex: menuZIndex, visibility: position ? 'visible' : 'hidden' }}>

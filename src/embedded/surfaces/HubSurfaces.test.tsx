@@ -36,6 +36,7 @@ vi.mock("../../components/redesign/MobileMenuSearch", async () => {
       return <div>
         <button type="button" onClick={() => navigate("/clubs?q=river&sport=run")}>search clubs</button>
         <button type="button" onClick={() => navigate("/community/board?q=help")}>search posts</button>
+        <button type="button" onClick={() => navigate("/explore/events?q=river")}>search events</button>
         <button type="button" onClick={() => navigate("/?q=ride&scope=all")}>search activities</button>
       </div>;
     },
@@ -222,5 +223,20 @@ describe("search embed", () => {
     const host = renderSurface(<SearchSurface {...props} />, "/ko/embed/search");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "search activities" })));
     expect(host).toHaveBeenCalledWith("/ko/?q=ride&scope=all");
+  });
+
+  it("renders an event search in place, and restores it from the embedded address", async () => {
+    const view = <SearchSurface {...props} />;
+    const host = renderSurface(view, "/ko/embed/search");
+    fireEvent.click(screen.getByRole("button", { name: "search events" }));
+    expect(await screen.findByTestId("page-events")).toHaveAttribute("data-query", "q=river&result=events");
+    expect(host).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "search posts" }));
+    expect(await screen.findByTestId("page-board")).toHaveAttribute("data-query", "q=help");
+    expect(screen.queryByTestId("page-events")).not.toBeInTheDocument();
+
+    const shared = "/ko/embed/search?q=river&result=events&status=OPEN";
+    renderSurface(view, shared);
+    expect(await screen.findByTestId("page-events")).toHaveAttribute("data-query", "q=river&result=events&status=OPEN");
   });
 });

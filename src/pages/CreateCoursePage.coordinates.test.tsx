@@ -75,7 +75,7 @@ it("uses roving radio keys for surface and difficulty without changing pointer d
   expect(surfaceRadios[3]).toHaveFocus();
   fireEvent.keyDown(surfaceRadios[3]!, { key: "ArrowDown" });
   expect(surfaceRadios[0]).toHaveFocus();
-  const difficulty = screen.getAllByRole("radiogroup").find(group => group !== surface)!;
+  const difficulty = screen.getByRole("radiogroup", { name: /^난이도/ });
   const difficultyRadios = within(difficulty).getAllByRole("radio");
   expect(difficultyRadios[0]).toHaveAttribute("tabindex", "0");
   difficultyRadios[0]!.focus();

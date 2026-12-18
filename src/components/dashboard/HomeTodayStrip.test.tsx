@@ -1,20 +1,25 @@
+import type { ComponentProps } from "react";
 import { GlossaryProvider } from "../common/GlossaryProvider";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ user: { uid: "owner", isAnonymous: false } as { uid: string; isAnonymous: boolean } | null, enabled: true, appCheck: null as Promise<void> | null, eventsFailed: false, eventsEmpty: false, goalsFailed: false, decisionFailed: false, callable: vi.fn(), goal: null as null | { id: string; title: string; eventDate: number }, snapshot: vi.fn(), projection: null as null | {goalId: string; goalDay: {ctl: number}} }));
+const mocks = vi.hoisted(() => ({ user: { uid: "owner", isAnonymous: false } as { uid: string; isAnonymous: boolean } | null, enabled: true, appCheck: null as Promise<void> | null, eventsFailed: false, eventsEmpty: false, goalsFailed: false, decisionFailed: false, undecided: false, callable: vi.fn(), goal: null as null | { id: string; title: string; eventDate: number }, snapshot: vi.fn(), projection: null as null | {goalId: string; goalDay: {ctl: number}} }));
 vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => ({ user: mocks.user }) }));
-vi.mock("../../hooks/useTodayTrainingDecision", () => ({ useTodayTrainingDecision: () => ({ loading: false, unavailable: mocks.decisionFailed, decision: mocks.decisionFailed ? null : { scheduledProjectionValidUntil: Date.now() + 60000, representativeSessionId: "session", effectiveSessions: [{ sessionId: "session", current: { workout: "easy", durationMin: 30 } }] } }) }));
+vi.mock("../../hooks/useTodayTrainingDecision", () => ({ useTodayTrainingDecision: () => ({ loading: false, unavailable: mocks.decisionFailed, decision: mocks.decisionFailed || mocks.undecided ? null : { scheduledProjectionValidUntil: Date.now() + 60000, representativeSessionId: "session", effectiveSessions: [{ sessionId: "session", current: { workout: "easy", durationMin: 30 } }] } }) }));
 vi.mock("../../services/runtimeConfig", () => ({ getRuntimeConfig: () => ({ trainingDecisionEnabled: mocks.enabled }) }));
 vi.mock("../../services/firebase", () => ({ firestore: {}, functions: {}, ensureAppCheckReady: () => mocks.appCheck ?? Promise.resolve() }));
 vi.mock("../../services/errorLogger", () => ({ logClientError: vi.fn() }));
 vi.mock("firebase/functions", () => ({ httpsCallable: (_functions: unknown, name: string) => { mocks.callable(name); return async () => { if (mocks.eventsFailed) throw new Error("events unavailable"); return ({ data: { events: (mocks.eventsEmpty ? [] : [5, 1, 4, 2, 3]).map((day) => ({ eventId: `e${day}`, name: `Event ${day}`, startTime: Date.now() + day * 86400000 })) } }); }; } }));
 vi.mock("firebase/firestore", () => ({ doc: (_db: unknown, ...parts: string[]) => ({path: parts.join("/")}), collection: vi.fn(), query: vi.fn(), where: vi.fn(), limit: vi.fn(), onSnapshot: (ref: {path?: string} | undefined, callback: (value: unknown) => void, onError: (error: Error) => void) => { mocks.snapshot(ref?.path); if (ref?.path) { callback({data: () => mocks.projection}); return vi.fn(); } if (mocks.goalsFailed) { onError(new Error("goals unavailable")); return vi.fn(); } callback({ docs: mocks.goal ? [{ id: mocks.goal.id, data: () => mocks.goal }] : [] }); return vi.fn(); } }));
-import HomeTodayStrip from "./HomeTodayStrip";
+import HomeTodayStripPart from "./HomeTodayStrip";
 import HomeUpcomingEvents from "./HomeUpcomingEvents";
+/** 데스크톱 홈은 같은 판을 오른쪽 칸(rail)과 왼쪽 칸 아래(insights)로 나눠 그린다 — 두 칸을 함께 본다. */
+function HomeTodayStrip(stripProps: ComponentProps<typeof HomeTodayStripPart>) {
+  return <><HomeTodayStripPart {...stripProps} /><HomeTodayStripPart {...stripProps} part="insights" /></>;
+}
 const props = { discipline: "bike" as const, fitness: { ctl: 20, atl: 30, tsb: -10 }, weeklyDetails: null, monthlyKm: 100, weeklyAverageKm: 50, guidance: "Guide" };
 describe("home today strip", () => {
-  beforeEach(() => { mocks.user = { uid: "owner", isAnonymous: false }; mocks.enabled = true; mocks.appCheck = null; mocks.eventsFailed = false; mocks.eventsEmpty = false; mocks.goalsFailed = false; mocks.decisionFailed = false; mocks.goal = null; mocks.projection = null; vi.clearAllMocks(); });
+  beforeEach(() => { mocks.user = { uid: "owner", isAnonymous: false }; mocks.enabled = true; mocks.appCheck = null; mocks.eventsFailed = false; mocks.eventsEmpty = false; mocks.goalsFailed = false; mocks.decisionFailed = false; mocks.undecided = false; mocks.goal = null; mocks.projection = null; vi.clearAllMocks(); });
   it("keeps goal recovery scoped to running when the goal snapshot fails", () => {
     mocks.goalsFailed = true;
     render(<MemoryRouter><HomeTodayStrip {...props} discipline="run" /></MemoryRouter>);
@@ -112,15 +117,17 @@ describe("home today strip", () => {
     expect(screen.getByRole("link", { name: "분석 보기 →" })).toHaveAttribute("href", "/ko/coach/analysis?sport=run");
     expect(screen.getByRole("link", { name: "목표 만들기 →" })).toHaveAttribute("href", "/ko/coach/goals?sport=run");
   });
-  it("prioritizes desktop running condition and goal before recap, history and supporting detail", () => {
+  it("keeps desktop running condition with supporting detail on the rail and month goal, weekly history and recap in time order in insights", () => {
     mocks.goal = { id: "g", title: "Run goal", eventDate: Date.now() + 86400000 };
     render(<MemoryRouter><HomeTodayStrip {...props} discipline="run" runningRecap={<p>Run recap</p>} weeklyDetails={<p>Run weeks</p>} secondaryDetails={<section data-testid="supporting-detail">Cross-sport load</section>} /></MemoryRouter>);
-    const condition = screen.getByTestId("H2-1-1");
-    const goal = screen.getByTestId("H2-3-3");
-    const recap = screen.getByTestId("H2-3-4");
-    const history = screen.getByTestId("H2-3-2");
-    const supporting = screen.getByTestId("supporting-detail");
-    for (const [before, after] of [[condition, goal], [goal, recap], [recap, history], [history, supporting]]) {
+    const rail = screen.getByTestId("home-today-strip");
+    const insights = screen.getByTestId("home-today-insights");
+    const condition = within(rail).getByTestId("H2-1-1");
+    const supporting = within(rail).getByTestId("supporting-detail");
+    const goal = within(insights).getByTestId("H2-3-3");
+    const recap = within(insights).getByTestId("H2-3-4");
+    const history = within(insights).getByTestId("H2-3-2");
+    for (const [before, after] of [[condition, supporting], [goal, history], [history, recap]]) {
       expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
   });
@@ -129,7 +136,9 @@ describe("home today strip", () => {
     render(<MemoryRouter><GlossaryProvider><HomeTodayStrip {...props} conditionDiscipline="tri" fitness={{ ctl: 90, atl: 100, tsb: -10 }} /></GlossaryProvider></MemoryRouter>);
     const condition = screen.getByTestId("H2-1-1");
     expect(screen.getByRole("heading", { name: "통합 · 컨디션" })).toBeInTheDocument();
-    expect(condition).toHaveTextContent("CTL 90.0 · ATL 100.0 · TSB -10.0");
+    expect(condition).toHaveTextContent(/CTL\s*90\.0/);
+    expect(condition).toHaveTextContent(/ATL\s*100\.0/);
+    expect(condition).toHaveTextContent(/TSB\s*-10\.0/);
     const path = screen.getByRole("link", { name: "컨디션 보기 →" }).getAttribute("href")!;
     expect(path).toBe("/ko/coach/condition?sport=tri");
     expect(screen.getByRole("link", { name: "정하기 →" })).toHaveAttribute("href", "/ko/coach/plan?sport=bike");
@@ -183,4 +192,11 @@ describe("home today strip", () => {
     } finally { now.mockRestore(); }
   });
 
+  it("makes the undecided notice itself the plan link instead of repeating it in the header", () => {
+    mocks.undecided = true;
+    render(<MemoryRouter><HomeTodayStrip {...props} /></MemoryRouter>);
+    const today = screen.getByTestId("H2-2-1");
+    expect(within(today).getAllByRole("link")).toHaveLength(1);
+    expect(within(today).getByRole("link", { name: "오늘 운동을 코치에서 정해보세요" })).toHaveAttribute("href", expect.stringContaining("/coach/plan?sport=bike"));
+  });
 });

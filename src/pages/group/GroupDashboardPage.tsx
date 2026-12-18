@@ -1,4 +1,5 @@
 import { useEmbeddedContent } from "../../embedded/surfaceLoading";
+import { useMyClubSeen } from "../../hooks/useMyClubHome";
 import { useClubMeetingsApi } from "../../features/club-preparation/useClubMeetingsApi";
 import { getVisibleEventPage } from "../../services/eventDiscovery";
 import { clubEventQuery, clubEventWindow, compareClubEvents } from "../../features/group/clubEventWindow";
@@ -10,7 +11,7 @@ import Modal from "../../components/Modal";
 import InfoTip from "../../components/InfoTip";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { LocalizedLink as Link } from "../../components/LocalizedLink";
 import { collection, doc, getDoc, query, where, limit, onSnapshot } from "firebase/firestore";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
@@ -32,7 +33,7 @@ import GroupSubNav from "../../components/group/GroupSubNav";
 import RideCard from "../../components/group/RideCard";
 import Avatar from "../../components/Avatar";
 import { EmptyState, ErrorState, LoadingSkeleton } from "../../components/redesign";
-import { DropdownSelect, Button, Card, Chip, IconButton, Text, buttonClass, Textarea } from "../../theme/components";
+import { Alert, DropdownSelect, Button, Card, Chip, IconButton, Text, buttonClass, Textarea } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import { useMobile } from "../../hooks/useMobile";
 
@@ -57,6 +58,9 @@ export default function GroupDashboardPage() {
   const { auth, ensureAppCheckReady, firestore, functions } = useFirebaseServices();
   const { t, i18n } = useTranslation(["group", "event"]);
   const { groupId } = useParams();
+  const { pathname, state: locationState } = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const postId = /\/news\/?$/.test(pathname) ? searchParams.get("postId") || undefined : undefined;
   const { user: authUser, loading: authLoading } = useAuth();
   // Anonymous Firebase sessions are visitors, not club members or join identities.
   const user = authUser?.isAnonymous ? null : authUser;
@@ -70,10 +74,14 @@ export default function GroupDashboardPage() {
   const { role: currentMemberRole, loading: roleLoading, error: roleError, retry: retryRole } = useGroupMemberRole(groupId, user?.uid);
   const accessKey = `${user?.uid ?? ""}:${currentMemberRole ?? ""}`;
   const { group, loading: groupLoading, error: groupError, inactive: groupInactive } = useGroup(user ? groupId : undefined, accessKey);
+  useMyClubSeen(!authLoading && currentMemberRole && !roleLoading ? user?.uid : undefined,
+    !groupLoading && group?.id === groupId ? groupId : undefined, "posts");
   const { members, loading: membersLoading, error: membersError, retry: retryMembers } = useGroupMembers(user && currentMemberRole && !mobile ? groupId : undefined, 8, accessKey);
 
-  const { rides, aggregate, loading: ridesLoading, error: ridesError, retry: retryRides } = useGroupRideStats(user && currentMemberRole ? groupId : undefined, accessKey);
-  const { posts, loading: postsLoading, error: postsError } = useGroupPosts(user && currentMemberRole ? groupId : undefined, accessKey);
+  const { rides, aggregate, aggregationStatus, loading: ridesLoading, error: ridesError, retry: retryRides } = useGroupRideStats(user && currentMemberRole ? groupId : undefined, accessKey);
+  const canReadPosts = !authLoading && !!user && !roleLoading && !!currentMemberRole
+    && !groupLoading && !!group && group.id === groupId;
+  const { posts, loading: postsLoading, error: postsError, retry: retryPosts } = useGroupPosts(canReadPosts ? groupId : undefined, accessKey, postId);
   const [postContent, setPostContent] = useState("");
   const [posting, setPosting] = useState(false);
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
@@ -87,11 +95,13 @@ export default function GroupDashboardPage() {
     setEditingPostId(null);
     setEditingContent("");
     setSavingPost(false);
-    setJoining(false); setJoinPending(false); setPostActionBusy(false); setReportingPostId(null);
+    setPostActionBusy(false); setReportingPostId(null);
     return () => { editIntent.current += 1; };
-  }, [groupId, accessKey]);
+  }, [groupId, accessKey, postId]);
 
   useEffect(() => {
+    setJoining(false);
+    setJoinPending(false);
     if (!user || !groupId || currentMemberRole) return;
     return onSnapshot(query(collection(firestore, "users", user.uid, "group_requests"), where("groupId", "==", groupId), where("status", "==", "pending"), limit(1)), snapshot => setJoinPending(!snapshot.empty), error => { logClientError("GroupDashboardPage.pending", error, { groupId }); });
   }, [groupId, user?.uid, currentMemberRole]);
@@ -174,13 +184,35 @@ export default function GroupDashboardPage() {
     return () => { cancelled = true; };
   }, [groupId, t, user?.uid, accessKey, upcomingAttempt, getClubMeetingSnapshot, auth, functions, ensureAppCheckReady, mobile]);
 
-  useEmbeddedContent("club_detail", {
+  const clubLoading = authLoading || (!!user && (groupLoading || roleLoading));
+  useEmbeddedContent("club_detail", postId ? {
+    // Unavailable posts have an inline state with a route back to news.
+    loading: clubLoading || (canReadPosts && postsLoading),
+  } : {
     // Guests delegate the primary read to PublicClubPreview.
     loading: authLoading || !user || groupLoading || roleLoading,
     error: roleError || groupError,
     reason: roleError || groupError ? undefined : !group ? "not_found"
       : !currentMemberRole && group.visibility !== "public" ? "denied" : undefined,
   });
+
+  const backToNews = postId && (
+    <Button variant="secondary" wrap onClick={() => {
+      const next = new URLSearchParams(searchParams);
+      next.delete("postId");
+      setSearchParams(next, { state: locationState });
+    }}>{t("dashboard.posts.backToNews")}</Button>
+  );
+  const postUnavailable = <Alert title={t("dashboard.posts.unavailable")} />;
+  if (postId && !clubLoading && !canReadPosts) {
+    const accessError = roleError || groupError;
+    return <div className="club-surface space-y-4">
+      {accessError && !isPermissionDeniedError(accessError)
+        ? <ErrorState title={t("error.loadFailed")} onRetry={roleError ? retryRole : () => window.location.reload()} />
+        : postUnavailable}
+      {backToNews}
+    </div>;
+  }
   if (!user && !authLoading) return <PublicClubPreview groupId={groupId} />;
 
   // 「비공개 클럽입니다」를 누르면 클럽 찾기의 초대 코드 입력칸으로 데려간다.
@@ -297,6 +329,7 @@ export default function GroupDashboardPage() {
       if (editIntent.current !== intent || auth.currentUser?.uid !== uid) return;
       setEditingPostId(null);
       setEditingContent("");
+      if (postId) retryPosts();
       showToast(t("dashboard.posts.updated"));
     } catch (err) {
       if (editIntent.current !== intent || auth.currentUser?.uid !== uid) return;
@@ -330,6 +363,7 @@ export default function GroupDashboardPage() {
       </Modal>
       <GroupSubNav group={group} isCreator={canManage} />
 
+      {!postId && <>
       {/* Hero 영역 */}
       <Card padding="none" className="club-identity mb-4" style={{ borderRadius: "var(--r-lg)", padding: "var(--space-4)" }}>
         <div className="club-identity-main">
@@ -362,12 +396,14 @@ export default function GroupDashboardPage() {
         </Card>
       )}
 
+      </>}
+
       <Card data-testid="C1-3" padding="none" className="mb-4" style={{ borderRadius: "var(--r-lg)", padding: "var(--space-4)" }}>
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h2 className="club-card-title" style={{ color: "var(--ink-1)" }}>{t("dashboard.posts.title")}</h2>
-          <Text as="span" variant="body">{t("dashboard.posts.latest")}</Text>
+          {postId ? backToNews : <Text as="span" variant="body">{t("dashboard.posts.latest")}</Text>}
         </div>
-        {canPost && (
+        {!postId && canPost && (
           <div className="flex items-end mb-4" style={{ gap: "var(--space-2)" }}>
             <Textarea data-testid="C1-3-1"
               value={postContent}
@@ -376,16 +412,17 @@ export default function GroupDashboardPage() {
               rows={2}
               placeholder={canManage ? t("dashboard.posts.announcementPlaceholder") : t("dashboard.posts.placeholder")}
               aria-label={t("dashboard.posts.placeholder")}
-              style={{ flex: 1, resize: "vertical", borderRadius: "var(--r-md)", border: "1px solid var(--line-soft)", background: "var(--bg-2)", color: "var(--ink-0)", padding: "10px 12px" }}
+              style={{ flex: 1, resize: "vertical", borderRadius: "var(--r-md)", border: "1px solid var(--line-soft)", background: "var(--bg-2)", color: "var(--ink-0)" }}
             />
-            <button data-testid="C1-3-2" type="button" className={buttonClass({ variant: "primary", size: "sm" })} disabled={posting || !postContent.trim()} onClick={() => { void submitPost(); }}>
+            <button data-testid="C1-3-2" type="button" className={buttonClass({ variant: "primary" })} disabled={posting || !postContent.trim()} onClick={() => { void submitPost(); }}>
               {posting ? t("dashboard.posts.posting") : t("dashboard.posts.submit")}
             </button>
           </div>
         )}
         {postsLoading ? (
           <LoadingSkeleton kind="list" count={2} />
-        ) : postsError ? <ErrorState title={t("error.loadFailed")} onRetry={() => window.location.reload()} /> : posts.length === 0 ? (
+        ) : postId && (isPermissionDeniedError(postsError) || (!postsError && posts.length === 0)) ? postUnavailable
+          : postsError ? <ErrorState title={t("error.loadFailed")} onRetry={postId ? retryPosts : () => window.location.reload()} /> : posts.length === 0 ? (
           <p className="text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-3)" }}>{t("dashboard.posts.empty")}</p>
         ) : (
           <ul className="space-y-2" style={{ listStyle: "none", margin: 0, padding: 0 }}>
@@ -436,7 +473,7 @@ export default function GroupDashboardPage() {
                             if (!isCurrent()) return;
                             await httpsCallable(functions, "deleteGroupPost")({ groupId, postId: post.id });
                             if (!isCurrent()) return;
-                            if (!deleting) showToast(t("dashboard.posts.reported"));
+                            if (postId) retryPosts();
                           } catch (error) { if (!isCurrent()) return; logClientError("GroupDashboardPage.postAction", error, { groupId, postId: post.id }); showToast(t("dashboard.posts.actionFailed"), "error"); }
                           finally { if (isCurrent()) setPostActionBusy(false); }
                           }}
@@ -457,10 +494,10 @@ export default function GroupDashboardPage() {
                       disabled={savingPost}
                     />
                     <div className="flex gap-2">
-                      <button type="button" className={buttonClass({ variant: "primary", size: "sm" })} disabled={savingPost || !editingContent.trim()} onClick={() => { void savePost(); }}>
+                      <button type="button" className={buttonClass({ variant: "primary" })} disabled={savingPost || !editingContent.trim()} onClick={() => { void savePost(); }}>
                         {t("dashboard.posts.save")}
                       </button>
-                      <button type="button" className={buttonClass({ variant: "secondary", size: "sm" })} disabled={savingPost} onClick={() => { setEditingPostId(null); setEditingContent(""); }}>
+                      <button type="button" className={buttonClass({ variant: "secondary" })} disabled={savingPost} onClick={() => { setEditingPostId(null); setEditingContent(""); }}>
                         {t("dashboard.posts.cancel")}
                       </button>
                     </div>
@@ -479,32 +516,32 @@ export default function GroupDashboardPage() {
         <Card className="club-news-stats-error mb-4" role="alert" padding="card"><div>
           <Text as="p" variant="bodyMedium">{t(ridesError === "unavailable" ? "error.rideStatsUnavailable" : "error.rideStatsLoadFailed")}</Text>
           <Text as="p" variant="body" tone="secondary">{t("error.rideStatsRetry")}</Text>
-        </div><Button variant="secondary" size="sm" onClick={retryRides}>{t("invite.retry")}</Button></Card>
+        </div><Button variant="secondary" onClick={retryRides}>{t("invite.retry")}</Button></Card>
       ) : aggregate && (
         <Card data-testid="C1-1" padding="none" className="mb-4" style={{ borderRadius: "var(--r-lg)", padding: "var(--space-4)" }}>
           <div data-testid="C1-1-1" className="grid grid-cols-1 sm:grid-cols-3" style={{ gap: "var(--space-3)" }}>
             <div>
               <Text as="div" variant="body"><InfoTip title={t("dashboard.identity.lifetimeDistance")} content={t("dashboard.identity.distanceHelp")} label={t("dashboard.identity.lifetimeDistance")}>{t("dashboard.identity.lifetimeDistance")}</InfoTip></Text>
-              <Text as="div" variant="dataLarge">{(aggregate.lifetimeDistance / 1000).toLocaleString(undefined, { maximumFractionDigits: 0 })} km</Text>
+              <Text as="div" variant="dataLarge">{aggregate.lifetimeDistance === undefined ? t("aggregation.inProgress") : `${(aggregate.lifetimeDistance / 1000).toLocaleString(undefined, { maximumFractionDigits: 0 })} km`}</Text>
             </div>
             <div>
               <Text as="div" variant="body">{t("dashboard.identity.rideCount")}</Text>
-              <Text as="div" variant="dataLarge">{aggregate.lifetimeRideCount.toLocaleString()} {t("members.rideUnit")}</Text>
+              <Text as="div" variant="dataLarge">{aggregate.lifetimeRideCount === undefined ? t("aggregation.inProgress") : `${aggregate.lifetimeRideCount.toLocaleString()} ${t("members.rideUnit")}`}</Text>
             </div>
             <div>
               <Text as="div" variant="body"><InfoTip title={t("dashboard.identity.longestRide")} content={t("dashboard.identity.longestRideHelp")} label={t("dashboard.identity.longestRide")}>{t("dashboard.identity.longestRide")}</InfoTip></Text>
-              <Text as="div" variant="dataLarge">{(aggregate.longestRideDistance / 1000).toFixed(1)} km</Text>
+              <Text as="div" variant="dataLarge">{aggregate.longestRideDistance === undefined ? t("aggregation.inProgress") : `${(aggregate.longestRideDistance / 1000).toFixed(1)} km`}</Text>
             </div>
           </div>
           {(group.monthlyGoalKm ?? 0) > 0 && (
             <div data-testid="C1-1-2" className="mt-4 pt-4" style={{ borderTop: "1px solid var(--line-soft)" }}>
               <div className="flex items-center justify-between text-[length:var(--ft-body-size)] mb-2" style={{ color: "var(--ink-2)" }}>
                 <span>{t("dashboard.monthlyGoal.title", { month: aggregate.monthKey })}</span>
-                <span>{(aggregate.monthlyDistance / 1000).toFixed(1)} / {group.monthlyGoalKm?.toLocaleString()} km</span>
+                <span>{aggregate.monthlyDistance === undefined ? t("aggregation.inProgress") : `${(aggregate.monthlyDistance / 1000).toFixed(1)} / ${group.monthlyGoalKm?.toLocaleString()} km`}</span>
               </div>
-              <div style={{ height: 8, borderRadius: "var(--r-xl)", overflow: "hidden", background: "var(--bg-3)" }}>
+              {aggregate.monthlyDistance !== undefined && <div style={{ height: 8, borderRadius: "var(--r-xl)", overflow: "hidden", background: "var(--bg-3)" }}>
                 <div style={{ width: `${Math.min(100, aggregate.monthlyDistance / ((group.monthlyGoalKm ?? 1) * 1000) * 100)}%`, height: "100%", background: "var(--lime)" }} />
-              </div>
+              </div>}
             </div>
           )}
         </Card>
@@ -546,7 +583,7 @@ export default function GroupDashboardPage() {
                   {e.status === "OPEN" && (
                     <Link
                       to={e.meeting ? `/club/${groupId}/meetings/${e.id}` : e.myRsvp === null || e.myRsvp ? `/event/${e.id}` : `/event/${e.id}/register`}
-                      className={buttonClass({ variant: e.myRsvp ? "secondary" : "primary", size: "sm" })}
+                      className={buttonClass({ variant: e.myRsvp ? "secondary" : "primary", size: "sm", touchHeight: true })}
                       style={{ whiteSpace: "nowrap" }}
                     >
                       {e.meeting ? t("dashboard.viewMeeting") : e.myRsvp === null ? t("events.viewDetails") : e.myRsvp ? t("dashboard.eventAction.manageRsvp") : t("dashboard.eventAction.rsvp")}
@@ -569,9 +606,10 @@ export default function GroupDashboardPage() {
               <h2 className="club-card-title" style={{ color: "var(--ink-1)" }}>{t("dashboard.recentRides")}</h2>
               <Link to={`/club/${groupId}/rides`} className="text-[length:var(--ft-body-size)]" style={{ color: "var(--lime)" }}>{t("dashboard.moreRides")}</Link>
             </div>
+            {!ridesLoading && aggregationStatus?.rides && aggregationStatus.rides !== "ready" && <p role="status">{t("aggregation.inProgress")}</p>}
             {ridesLoading ? (
               <LoadingSkeleton kind="list" count={3} />
-            ) : rides.length === 0 ? (
+            ) : rides.length === 0 && (!aggregationStatus?.rides || aggregationStatus.rides === "ready") ? (
               <Text as="p" variant="body" tone="secondary">{t("dashboard.noRides")}</Text>
             ) : (
               <div className="space-y-3">

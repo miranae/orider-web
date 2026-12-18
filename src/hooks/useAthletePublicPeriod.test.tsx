@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { useAthletePublicPeriod, publicPeriodBounds } from "./useAthletePublicPeriod";
+import { resetPublicAthleteReadsForTests } from "../services/publicAthleteReadCache";
 const mocks = vi.hoisted(() => ({ load: vi.fn(), listener: null as null | ((user: unknown) => void), hostUser: null as { uid: string } | null, log: vi.fn(), services: { scope: undefined as "embedded" | undefined, auth: { currentUser: {uid:"viewer"} as { uid: string } | null, app: {} } } }));
 vi.mock("../contexts/FirebaseServicesContext", () => ({ useFirebaseServices: () => mocks.services }));
 vi.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ user: mocks.hostUser }) }));
@@ -7,7 +8,7 @@ vi.mock("../services/errorLogger", () => ({ logClientError: mocks.log }));
 vi.mock("../services/activityDiscovery", () => ({ loadActivityDiscovery: mocks.load }));
 vi.mock("firebase/auth", () => ({ onAuthStateChanged: (_: unknown, listener: (user: unknown) => void) => { mocks.listener = listener; return vi.fn(); } }));
 const page = (ids: string[], cursor: string | null = null) => ({items:ids.map(id=>({id})),nextCursor:cursor,exhausted:cursor===null,expiresAt:Date.now()+600000});
-beforeEach(() => { mocks.load.mockReset(); mocks.log.mockClear(); mocks.hostUser = null; mocks.services.scope = undefined; mocks.services.auth.currentUser = { uid: "viewer" }; Object.defineProperty(document,"visibilityState",{configurable:true,value:"visible"}); });
+beforeEach(() => { resetPublicAthleteReadsForTests(); mocks.load.mockReset(); mocks.log.mockClear(); mocks.hostUser = null; mocks.services.scope = undefined; mocks.services.auth.currentUser = { uid: "viewer" }; Object.defineProperty(document,"visibilityState",{configurable:true,value:"visible"}); });
 it("validates KST dates and a bounded one-year selection", () => {
  expect(publicPeriodBounds("2026-01-01","2026-01-01")).toEqual({start:Date.parse("2025-12-31T15:00Z"),end:Date.parse("2026-01-01T15:00Z")});
  expect(publicPeriodBounds("2026-02-30","2026-03-01")).toBeNull();
@@ -121,13 +122,29 @@ it("records late callable failures after an access signal cancels a pending page
   expect(result.current.items.map(item => item.id)).toEqual(["current"]);
 });
 
-it("hides old rows while backgrounded and refreshes on return", async () => {
- mocks.load.mockResolvedValueOnce(page(["a"])).mockResolvedValueOnce(page([]));
- const {result}=renderHook(()=>useAthletePublicPeriod("target","2026-01-01","2026-01-31"));
- await waitFor(()=>expect(result.current.status).toBe("complete"));
- act(()=>{Object.defineProperty(document,"visibilityState",{value:"hidden"});document.dispatchEvent(new Event("visibilitychange"));}); expect(result.current.items).toEqual([]);
- act(()=>{Object.defineProperty(document,"visibilityState",{value:"visible"});document.dispatchEvent(new Event("visibilitychange"));});
- await waitFor(()=>expect(result.current.status).toBe("complete")); expect(result.current.items).toEqual([]);
+it("retains authorized rows and pagination through immediate focus and tab return, but rechecks after expiry", async () => {
+ const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+ try {
+  mocks.load.mockResolvedValueOnce(page(["a"], "ad1.next")).mockResolvedValueOnce(page(["b"]));
+  const {result}=renderHook(()=>useAthletePublicPeriod("target","2026-01-01","2026-01-31"));
+  await waitFor(()=>expect(result.current.status).toBe("partial"));
+  act(()=>window.dispatchEvent(new Event("focus")));
+  act(()=>{Object.defineProperty(document,"visibilityState",{value:"hidden"});document.dispatchEvent(new Event("visibilitychange"));});
+  expect(result.current.items).toEqual([]);
+  act(()=>{Object.defineProperty(document,"visibilityState",{value:"visible"});document.dispatchEvent(new Event("visibilitychange"));});
+  expect(result.current.items.map(item => item.id)).toEqual(["a"]);
+  expect(result.current.cursor).toBe("ad1.next");
+  expect(mocks.load).toHaveBeenCalledTimes(1);
+  now.mockReturnValue(1_030_000);
+  act(()=>window.dispatchEvent(new Event("focus")));
+  expect(result.current.status).toBe("stale");
+  expect(result.current.items).toEqual([]);
+  expect(mocks.load).toHaveBeenCalledTimes(1);
+  await act(()=>result.current.refresh());
+  expect(result.current.items.map(item => item.id)).toEqual(["b"]);
+  expect(mocks.load).toHaveBeenCalledTimes(2);
+  expect(mocks.load.mock.calls[1][1]).not.toHaveProperty("cursor");
+ } finally { now.mockRestore(); }
 });
 it("does not extend the oldest authorization deadline through continuation or 429", async () => {
  vi.useFakeTimers();

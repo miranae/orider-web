@@ -80,6 +80,25 @@ export const FONT_SIZE_RAMP = {
 
 export type FontSizeStep = keyof typeof FONT_SIZE_RAMP;
 
+/**
+ * 데스크톱 글자 크기 — 휴대폰·태블릿은 iOS 단계(`FONT_SIZE_RAMP`), 데스크톱은 구글 M3 단계.
+ * 애플도 Mac 에서는 iOS 크기를 그대로 쓰지 않는다(본문 17→13, Mac Catalyst 77%). 웹에서 13 은 작아 M3(본문 16)를 따른다.
+ * 데스크톱 = 1024px 이상 + 마우스. iPad 처럼 넓어도 터치면 iOS 단계(애플 iPad 본문 17pt).
+ */
+export const DESKTOP_TYPE_MEDIA = '(min-width: 64rem) and (hover: hover) and (pointer: fine)';
+/** iOS 크기 → 데스크톱(M3) 크기. 표에 없는 크기(데이터 수치 등)는 바꾸지 않는다. 하한 12px(#401). */
+export const DESKTOP_FONT_SIZE_MAP: Readonly<Record<number, number>> = {
+  34: 28, // Large Title → Headline M
+  28: 24, // Title 1 → Headline S
+  22: 22, // Title 2 = Title L
+  20: 18, // Title 3
+  17: 16, // Body → Body L
+  16: 15, // Callout
+  15: 14, // Subheadline → Body M
+  13: 12, // Footnote → Label M
+  12: 12, // Caption 1 = Body S (하한)
+};
+
 export const DEFAULT_TYPOGRAPHY: TypographyTokens = {
   dataHero:   { size: 44, weight: 500, mono: true, letterSpacing: '-0.03em', lineHeight: 1 },
   dataLarge:  { size: 28, weight: 500, mono: true, letterSpacing: '-0.02em', lineHeight: 1 },

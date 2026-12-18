@@ -1,34 +1,102 @@
-import { useEffect, useState } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
-import { useFirebaseServices } from '../contexts/FirebaseServicesContext';
-import { createPublicActivityClient, type PublicActivityDetail } from '../services/publicActivityDetail';
+import { useEffect, useRef, useState } from "react";
+import { onAuthStateChanged } from "firebase/auth";
+import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
+import { createPublicActivityClient, isPublicActivityAccessError } from "../services/publicActivityDetail";
+import {
+  forgetPublicActivityDetail, PUBLIC_ACCESS_VERIFIED_TTL_MS, readPublicActivityDetail,
+  subscribePublicActivityDetailChanges, type PublicActivityReceipt,
+} from "../services/publicActivityDetailCache";
+import { revokeCachedNativeActivityPhoto } from "../services/nativeActivityPhotoCache";
 
-/** The board never reads or reconstructs an owner's raw activity. */
-export function useLinkedPublicActivity(activityId?: string) {
+/** The board and detail view share one authorized public projection. */
+export function useLinkedPublicActivity(activityId?: string, contextUid?: string | null) {
   const services = useFirebaseServices();
   const viewer = services.auth.currentUser;
-  const [state, setState] = useState<{id:string;services:typeof services;viewer:typeof viewer;data:PublicActivityDetail}|null>(null);
+  const uid = contextUid === undefined ? viewer?.uid ?? null : contextUid;
+  const viewerUid = viewer?.uid ?? null;
+  const [visible, setVisible] = useState(document.visibilityState !== "hidden");
+  const [attempt, setAttempt] = useState(0);
+  const attempted = useRef(attempt);
+  const [state, setState] = useState<{
+    id: string; services: typeof services; viewerUid: string | null; uid: string | null;
+    receipt: PublicActivityReceipt; expired?: boolean;
+  } | null>(null);
+
   useEffect(() => {
+    if (!activityId) return;
     let generation = 0;
     let alive = true;
+    let needsRead = true;
+    let receipt: PublicActivityReceipt | null = null;
+    const current = () => alive && (services.auth.currentUser?.uid ?? null) === viewerUid
+      && services.isSessionApproved?.(services.auth.currentUser) !== false;
     const load = () => {
+      if (!needsRead || document.visibilityState === "hidden" || !current()) return;
+      needsRead = false;
+      const force = attempted.current !== attempt;
+      attempted.current = attempt;
       const request = ++generation;
-      setState(null);
-      if (!activityId || document.visibilityState === 'hidden' || services.auth.currentUser !== viewer) return;
-      void createPublicActivityClient(services).load(activityId).then(data => {
-        if (alive && request === generation && services.auth.currentUser === viewer && data.activity.id === activityId && data.content.activityId === activityId)
-          setState({id:activityId,services,viewer,data});
-      }).catch(() => { if (alive && request === generation) setState(null); });
+      const client = createPublicActivityClient(services);
+      void readPublicActivityDetail(services, activityId, async () => {
+        const result = await client.load(activityId);
+        if (result.activity.id !== activityId || result.content.activityId !== activityId) throw Error("invalid_public_activity");
+        return result;
+      }, { force, contextUid: uid }).then(data => {
+        if (!current() || request !== generation) return;
+        receipt = data;
+        setState({ id: activityId, services, viewerUid, uid, receipt: data });
+      }).catch(error => {
+        if (!current() || request !== generation) return;
+        if (isPublicActivityAccessError(error) || error?.code === "functions/unauthenticated") {
+          forgetPublicActivityDetail(services, activityId, true);
+          revokeCachedNativeActivityPhoto(services, activityId);
+        }
+        setState(null);
+      });
     };
-    const changed = () => load();
-    const unsubscribe = onAuthStateChanged(services.auth, changed);
-    document.addEventListener('visibilitychange', changed);
-    window.addEventListener('orider:activity-content-changed', changed);
-    window.addEventListener('orider:activity-safety-changed', changed);
-    // 주기 재조회 없음: 띄워 둔 게시글에서 카드가 30초마다 사라졌다 나타나고 함수 호출이 쌓였다.
-    // 권한 재확인은 탭 복귀·로그인 변경·안전/내용 변경 이벤트 때만 한다.
+    let stopWatching: () => void;
+    try {
+      stopWatching = subscribePublicActivityDetailChanges(services, activityId, () => {
+        ++generation;
+        needsRead = true;
+        receipt = null;
+        setState(null);
+        load();
+      }, uid);
+    } catch (error) {
+      if (error instanceof Error && error.message === "account_changed") return;
+      throw error;
+    }
+    const stopAuth = onAuthStateChanged(services.auth, () => {
+      if (!current()) { ++generation; setState(null); }
+    });
+    const visibility = () => {
+      const showing = document.visibilityState !== "hidden";
+      if (showing && receipt) {
+        const age = Date.now() - receipt.verifiedAt;
+        if (age < 0 || age >= PUBLIC_ACCESS_VERIFIED_TTL_MS) {
+          setState(previous => previous && previous.receipt === receipt ? { ...previous, expired: true } : previous);
+        }
+      }
+      setVisible(showing);
+      load();
+    };
+    document.addEventListener("visibilitychange", visibility);
     load();
-    return () => { alive=false; generation++; unsubscribe(); document.removeEventListener('visibilitychange',changed); window.removeEventListener('orider:activity-content-changed',changed); window.removeEventListener('orider:activity-safety-changed',changed); };
-  }, [activityId, services, viewer]);
-  return state && state.id===activityId && state.services===services && state.viewer===viewer ? state.data : null;
+    return () => {
+      alive = false;
+      generation++;
+      stopWatching();
+      stopAuth();
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [activityId, services, viewerUid, uid, attempt]);
+
+  const matching = visible && state && state.id === activityId && state.services === services && state.viewerUid === viewerUid
+    && state.uid === uid && services.isSessionApproved?.(viewer) !== false ? state : null;
+  return {
+    detail: matching && !matching.expired ? matching.receipt.detail : null,
+    expired: matching?.expired === true,
+    retry: () => { setState(null); setAttempt(value => value + 1); },
+  };
 }

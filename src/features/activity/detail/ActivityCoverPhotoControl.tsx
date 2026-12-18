@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFirebaseServices } from "../../../contexts/FirebaseServicesContext";
 import { loadNativeActivityCover, setNativeActivityCover, type NativeActivityCover } from "../../../services/nativeActivityPhoto";
+import type { PublicActivityReceipt } from "../../../services/publicActivityDetailCache";
 import { RefreshCw, Star } from "lucide-react";
 import { IconButton, Text } from "../../../theme/components";
 import { ICON_SIZE } from "../../../theme/tokens/icon";
 
 /** Mounted only for an authenticated native activity owner and keyed by viewer/activity. */
-export function ActivityCoverPhotoControl({ activityId, photoId }: { activityId: string; photoId: string }) {
+export function ActivityCoverPhotoControl({ activityId, photoId, receipt }: { activityId: string; photoId: string; receipt?: PublicActivityReceipt }) {
   const services = useFirebaseServices();
   const { t } = useTranslation("activity");
   const [cover, setCover] = useState<NativeActivityCover | null>(null);
@@ -17,13 +18,16 @@ export function ActivityCoverPhotoControl({ activityId, photoId }: { activityId:
   const [attempt, setAttempt] = useState(0);
   const alive = useRef(false);
   const pending = useRef(false);
+  const previousAttempt = useRef(attempt);
   useEffect(() => {
     let active = true; alive.current = true;
     setCover(null); setBusy(true); setFailed(false); setSaved(false);
-    void loadNativeActivityCover(services, activityId).then(value => { if (active) setCover(value); })
+    const refresh = attempt !== previousAttempt.current;
+    previousAttempt.current = attempt;
+    void loadNativeActivityCover(services, activityId, receipt, refresh).then(value => { if (active) setCover(value); })
       .catch(() => { if (active) setFailed(true); }).finally(() => { if (active) setBusy(false); });
     return () => { active = false; alive.current = false; };
-  }, [services, activityId, attempt]);
+  }, [services, activityId, attempt, receipt]);
   const save = async () => {
     if (!cover || busy || pending.current) return;
     pending.current = true; setBusy(true); setFailed(false); setSaved(false);

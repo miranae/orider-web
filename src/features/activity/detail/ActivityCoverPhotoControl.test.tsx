@@ -28,6 +28,7 @@ it("does not overwrite after a conflict or network failure and reloads before re
   api.load.mockResolvedValue({ photoId: "p1", coverRevision: "newer" });
   fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "대표사진으로 선택" })).toBeEnabled());
+  expect(api.load).toHaveBeenLastCalledWith(expect.anything(), "ride", undefined, true);
   api.save.mockResolvedValue({ photoId: "p2", coverRevision: "r3" });
   fireEvent.click(screen.getByRole("button", { name: "대표사진으로 선택" }));
   await screen.findByTitle("현재 대표사진"); expect(api.save).toHaveBeenLastCalledWith(expect.anything(), "ride", "p2", "newer");

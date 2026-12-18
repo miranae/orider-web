@@ -2,13 +2,14 @@ import SignInRequired from "../components/SignInRequired";
 import { ACTIVITY_SUBSCRIPTIONS_ENABLED } from "../config/activitySubscriptions";
 import RelationshipManagementList, { type RelationshipView } from "../components/profile/RelationshipManagementList";
 import "../components/profile/ProfileSocialStats.css";
-import { Copy } from "lucide-react";
+import { Copy, Search } from "lucide-react";
 import "./FriendsPage.css";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { useTranslation } from "react-i18next";
 import { useFriends } from "../hooks/useFriends";
+import { useQuietSearchInput, useSearchResultsAnalytics } from "../hooks/useSearchResultsAnalytics";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
 import { useDialog } from "../contexts/DialogContext";
@@ -26,7 +27,6 @@ export default function FriendsPage({ hideTitle = false }: { hideTitle?: boolean
   const { user } = useAuth();
   const { t } = useTranslation("friends");
   const { t: commonT } = useTranslation("common");
-  const { friends, requests, sentRequests = [], readError, retryRead, cancelRequest, friendCode, friendCodeLoading, loading, actionLoading, addByCode, acceptRequest, declineRequest, removeFriend } = useFriends();
   const { showToast } = useToast();
   const dialog = useDialog();
   const navigate = useNavigate();
@@ -39,7 +39,36 @@ export default function FriendsPage({ hideTitle = false }: { hideTitle?: boolean
   const requestedTab = searchParams.get("tab");
   const [tab, setTab] = useState<"friends" | "requests" | "sent">(requestedTab === "requests" || requestedTab === "sent" ? requestedTab : "friends");
   useEffect(() => { if (requestedTab === "requests" || requestedTab === "sent") setTab(requestedTab); }, [requestedTab]);
+  const {
+    friends, requests, sentRequests, pages, cancelRequest, friendCode,
+    friendCodeLoading, actionLoading,
+    addByCode, acceptRequest, declineRequest, removeFriend,
+  } = useFriends(view === "friends" ? "all" : "actions");
   const [pendingRequests, setPendingRequests] = useState<Set<string>>(() => new Set());
+  const [nicknameInput, setNicknameInput] = useState("");
+  const nicknameQuery = nicknameInput.trim().toLowerCase();
+  const { settledQuery, compositionProps } = useQuietSearchInput(nicknameInput);
+  const matchesNickname = ({ nickname }: { nickname: string }) => nickname.toLowerCase().includes(nicknameQuery);
+  const visibleFriends = nicknameQuery && tab === "friends" ? friends.filter(matchesNickname) : friends;
+  const visibleRequests = nicknameQuery && tab === "requests" ? requests.filter(matchesNickname) : requests;
+  const visibleSentRequests = nicknameQuery && tab === "sent" ? sentRequests.filter(matchesNickname) : sentRequests;
+  const page = pages[tab];
+  const initialLoading = page.loading && page.rows.length === 0;
+  const searchReady = !page.loading && page.error == null;
+  useSearchResultsAnalytics({
+    category: "friend",
+    query: settledQuery,
+    ready: Boolean(user) && view === "friends" && searchReady,
+    count: { friends: visibleFriends.length, requests: visibleRequests.length, sent: visibleSentRequests.length }[tab],
+    hasMore: page.hasMore,
+    live: true,
+    fromPage: true,
+  });
+  const searchEmpty = searchReady && (
+    <div role="status" data-testid="P3.empty" className="px-4 py-12 text-center text-[length:var(--fs-sm)] text-[var(--ink-3)]">
+      {commonT("discover.noResults")}
+    </div>
+  );
 
   const handleShareInvite = async () => {
     if (!friendCode) return;
@@ -205,13 +234,30 @@ export default function FriendsPage({ hideTitle = false }: { hideTitle?: boolean
         </div>
       </Card>
 
+      <Input
+        type="search"
+        data-testid="P3-0-4"
+        aria-label={t("searchNickname")}
+        aria-describedby="friend-search-scope"
+        placeholder={t("searchNickname")}
+        leadingIcon={<Search />}
+        autoComplete="off"
+        value={nicknameInput}
+        onChange={(event) => setNicknameInput(event.target.value)}
+        {...compositionProps}
+      />
+
+      <Text as="p" id="friend-search-scope" variant="caption" tone="secondary">{t("searchLoaded")}</Text>
+
       {/* Tabs */}
       <div className="friends-tabs" role="tablist" data-testid="P3-0-1" aria-label={t("tabsLabel")}>
-        {(["friends", "requests", "sent"] as const).map((target) => <Button key={target} role="tab" aria-selected={tab === target} variant={tab === target ? "secondary" : "ghost"} onClick={() => setTab(target)}>{t(`tab.${target}`, {count: target === "friends" ? friends.length : target === "requests" ? requests.length : sentRequests.length})}</Button>)}
+        {(["friends", "requests", "sent"] as const).map((target) => <Button key={target} role="tab" aria-selected={tab === target} variant={tab === target ? "secondary" : "ghost"} onClick={() => setTab(target)}>{t(`tab.${target}`)}</Button>)}
       </div>
 
-      {readError != null && <p role="alert" data-testid="P3.error"><Resolvable resolve={{ onClick: retryRead }}>{t("readFailed")}</Resolvable></p>}
-      {tab === "sent" && <Card data-testid="P3-5">{sentRequests.length === 0 ? <p>{t("sentEmpty")}</p> : sentRequests.map(request => <div key={request.targetId} data-testid="P3-5-1" className="friends-sent"><Link to={`/athlete/${request.targetId}`} className="flex items-center gap-2"><Avatar name={request.nickname || t("defaultNickname")} imageUrl={request.profileImage} size="md" /><span>{request.nickname || t("defaultNickname")}<Text as="time" variant="caption" tone="secondary">{request.createdAt > 0 ? new Date(request.createdAt).toLocaleString() : "—"}</Text></span></Link><Button size="sm" disabled={pendingRequests.has(`cancel:${request.targetId}`)} onClick={async () => {
+      {page.error != null && <p role="alert" data-testid="P3.error"><Resolvable resolve={{ onClick: page.retry }}>{t("readFailed")}</Resolvable></p>}
+      {initialLoading && <div data-testid="P3.loading" role="status"><Text>{commonT("button.loading")}</Text></div>}
+      {((!initialLoading && page.error == null) || page.rows.length > 0) && <>
+      {tab === "sent" && <Card data-testid="P3-5">{visibleSentRequests.length === 0 ? (nicknameQuery ? searchEmpty : <p>{t("sentEmpty")}</p>) : visibleSentRequests.map(request => <div key={request.targetId} data-testid="P3-5-1" className="friends-sent"><Link to={`/athlete/${request.targetId}`} className="flex items-center gap-2"><Avatar name={request.nickname || t("defaultNickname")} imageUrl={request.profileImage} size="md" /><span>{request.nickname || t("defaultNickname")}<Text as="time" variant="caption" tone="secondary">{request.createdAt > 0 ? new Date(request.createdAt).toLocaleString() : "—"}</Text></span></Link><Button size="sm" disabled={pendingRequests.has(`cancel:${request.targetId}`)} onClick={async () => {
         const key = `cancel:${request.targetId}`;
         if (pendingRequests.has(key)) return;
         setPendingRequests(prev => new Set(prev).add(key));
@@ -223,17 +269,14 @@ export default function FriendsPage({ hideTitle = false }: { hideTitle?: boolean
       {/* Friend list */}
       {tab === "friends" && (
         <Card data-testid="P3-1" padding="none" className="rounded-[var(--r-lg)] overflow-hidden">
-          {loading ? (
-            <div data-testid="P3.loading" className="flex items-center justify-center py-12">
-              <div className="w-6 h-6 border-2 border-[var(--lime)] border-t-transparent rounded-full animate-spin" />
-            </div>
-          ) : friends.length === 0 ? (
+          {visibleFriends.length === 0 ? (
+            nicknameQuery ? searchEmpty :
             <div data-testid="P3.empty" className="px-4 py-12 text-center text-[length:var(--fs-sm)] text-[var(--ink-3)]">
               {t("empty.friends")}
             </div>
           ) : (
             <div className="divide-y divide-[var(--line-soft)]">
-              {friends.map((f) => (
+              {visibleFriends.map((f) => (
                 <div data-testid="P3-1-1" key={f.userId} className="px-4 py-3 flex items-center gap-3 hover:bg-[var(--bg-2)] transition-colors">
                   <Link to={`/athlete/${f.userId}`} className="flex items-center gap-3 flex-1 min-w-0">
                     <Avatar name={f.nickname} imageUrl={f.profileImage} size="md" />
@@ -255,13 +298,14 @@ export default function FriendsPage({ hideTitle = false }: { hideTitle?: boolean
       {/* Friend requests */}
       {tab === "requests" && (
         <Card data-testid="P3-2" padding="none" className="rounded-[var(--r-lg)] overflow-hidden">
-          {requests.length === 0 ? (
+          {visibleRequests.length === 0 ? (
+            nicknameQuery ? searchEmpty :
             <div className="px-4 py-12 text-center text-[length:var(--fs-sm)] text-[var(--ink-3)]">
               {t("empty.requests")}
             </div>
           ) : (
             <div className="divide-y divide-[var(--line-soft)]">
-              {requests.map((r) => {
+              {visibleRequests.map((r) => {
                 const accepting = pendingRequests.has(`accept:${r.requesterId}`);
                 const declining = pendingRequests.has(`decline:${r.requesterId}`);
                 const requestPending = accepting || declining;
@@ -288,6 +332,8 @@ export default function FriendsPage({ hideTitle = false }: { hideTitle?: boolean
           )}
         </Card>
       )}
+      </>}
+      {page.hasMore && page.error == null && <Button variant="secondary" block loading={page.loading} onClick={page.more}>{t("loadMore")}</Button>}
       </>}
     </div>
   );

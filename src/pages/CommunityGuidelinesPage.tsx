@@ -62,7 +62,7 @@ export default function CommunityGuidelinesPage() {
       </Card>
 
       <section className="rounded-[var(--r-lg)] border p-5" style={{ background: "var(--bg-1)", borderColor: "var(--line)" }}>
-        <h2 className="text-[length:var(--fs-base)] font-semibold text-[var(--ink-0)]">{t("guidelines.next.title")}</h2>
+        <h2 className="text-[length:var(--fs-md)] font-semibold text-[var(--ink-0)]">{t("guidelines.next.title")}</h2>
         <p className="mt-2 text-[length:var(--fs-sm)] leading-6 text-[var(--ink-2)]">{t("guidelines.next.body")}</p>
         <div className="mt-4 grid gap-2 min-[420px]:flex min-[420px]:flex-wrap">
           <Link to="/" className={buttonClass({ variant: "primary", size: "sm", className: "justify-center" })}>

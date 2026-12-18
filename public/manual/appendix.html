@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261215" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>딥링크와 용어 - 오라이더 앱 사용 설명서</title>
 <meta name="description" content="오라이더 앱 사용 설명서 (Android·iOS) — 공유 링크 형식, 용어 풀이">
@@ -13,7 +13,7 @@
 <nav class="chapter-nav">
   <div class="nav-left"><a href="index.html">&larr; 목차</a></div>
   <div class="nav-title">딥링크와 용어</div>
-  <div class="nav-right"><a href="ch11-faq.html">&larr; 이전</a><span class="nav-sep">|</span><a href="index.html">목차 &rarr;</a></div>
+  <div class="nav-right"><a href="ch12-indoor.html">&larr; 이전</a><span class="nav-sep">|</span><a href="index.html">목차 &rarr;</a></div>
 </nav>
 
 <div class="container">
@@ -34,7 +34,7 @@
     <tr><td><code>https://orider.co.kr/course/{코스ID}</code></td><td>코스 (앱이 없으면 웹에서 열림)</td></tr>
     <tr><td><code>https://orider.co.kr/friend/{친구코드}</code></td><td>친구 추가</td></tr>
     <tr><td><code>https://orider.co.kr/group/join/{초대코드}</code></td><td>그룹 참여</td></tr>
-    <tr><td><code>orider://course/{코스ID}</code> · <code>orider://friend/{친구코드}</code> · <code>orider://group/{초대코드}</code></td><td>위와 같음 (앱 전용 형식)</td></tr>
+    <tr><td><code>orider://course/{코스ID}</code> · <code>orider://friend/{친구코드}</code> · <code>orider://group/join/{초대코드}</code></td><td>위와 같음 (앱 전용 형식)</td></tr>
   </table>
   <p>웹 주소 앞에 <code>/ko/</code>·<code>/en/</code>이 붙은 링크(예: <code>https://orider.co.kr/ko/course/…</code>)도 똑같이 앱에서 열립니다.</p>
   <div class="tip"><span class="os os-android">Android</span> 휴대폰에 받은 <strong>.gpx</strong> 파일을 파일 앱에서 누르고 O-Rider를 고르면 경로로 가져올 수 있습니다.</div>
@@ -48,6 +48,9 @@
     <dt>케이던스 (rpm · spm)</dt><dd>자전거는 1분 동안 페달이 도는 수(rpm), 러닝은 1분 동안의 걸음 수(spm)입니다.</dd>
     <dt>랩</dt><dd>기록을 나눈 구간입니다. 랩 버튼이나 자동 랩으로 만듭니다.</dd>
     <dt>FTP</dt><dd>1시간 정도 버틸 수 있는 최대 평균 파워(W)입니다. 파워 존과 IF·TSS 계산의 기준입니다.</dd>
+    <dt>FTP 테스트</dt><dd>실내에서 FTP를 다시 재는 운동입니다. 램프(점차 상승) 또는 20분 방식이 있고, 종료 뒤 결과 FTP를 적용할 수 있습니다(<a href="ch12-indoor.html#workouts">12장</a>).</dd>
+    <dt>ERG</dt><dd>스마트 트레이너가 설정한 목표 파워를 붙잡아 주는 실내 주행 방식입니다. 케이던스나 경사가 바뀌어도 트레이너가 그 파워를 유지시킵니다.</dd>
+    <dt>LSD (Long Slow Distance)</dt><dd>낮은 강도로 긴 거리를 가는 장거리 주행입니다. 앱에는 90분·2시간 워크아웃이 있습니다(<a href="ch12-indoor.html#workouts">12장</a>).</dd>
     <dt>NP (Normalized Power)</dt><dd>강약이 섞인 라이딩의 실제 부담을 반영해 다듬은 평균 파워입니다.</dd>
     <dt>IF (Intensity Factor)</dt><dd>NP ÷ FTP. 1.00이면 FTP와 같은 강도로 탔다는 뜻입니다.</dd>
     <dt>TSS (Training Stress Score)</dt><dd>강도와 시간을 함께 반영한 운동 부하 점수입니다. FTP로 1시간 타면 100입니다.</dd>
@@ -61,18 +64,25 @@
     <dt>하이브리드 부스트</dt><dd>네트워크가 될 때 서버로 경로를 한 번 더 다듬어 턴 안내를 정확하게 하는 기능입니다.</dd>
     <dt>Di2 · AXS</dt><dd>Shimano와 SRAM의 전자 변속기입니다.</dd>
     <dt>경량 모드</dt><dd>그룹 라이딩에서 화면과 위치 기록 빈도를 줄여 배터리·데이터를 아끼는 모드입니다.</dd>
+    <dt>음성팩 (녹음 음성)</dt><dd>코치·길 안내를 들려주는 녹음 음성입니다. 받기 전에는 휴대폰 기본 음성으로 안내하고, Wi-Fi에서 자동으로 받습니다. 음색(여성/남성)을 고를 수 있습니다(<a href="ch04-screen.html#sound">4장</a>).</dd>
+    <dt>라이드 뷰</dt><dd>실내 코스 주행 중 지도 자리를 대신하는 화면입니다. 코스·동료·드래프트를 2D(위에서) 또는 3D(원근) 장면에 보여 줍니다(<a href="ch12-indoor.html#rideview">12장</a>).</dd>
+    <dt>드래프트</dt><dd>앞사람 뒤에 붙어 달릴 때 공기저항이 줄어드는 효과입니다. 라이드 뷰에서는 "드래프트 −N%"와 바람 줄로 보여 주고, 스마트 트레이너 저항에도 반영됩니다(<a href="ch12-indoor.html#rideview">12장</a>).</dd>
+    <dt>월드</dt><dd>친구·그룹의 위치, 메시지, 실내 동료 지표를 실시간으로 주고받는 연결입니다. 장애가 나면 잠시 이전 실시간 방식(Firestore)으로 바뀌었다가 다시 돌아옵니다(<a href="ch07-together.html#location">7장</a>).</dd>
+    <dt>모임 출발 대기</dt><dd>클럽 모임의 출발 시각 전에 START를 눌러 대기 상태에 들어가는 것입니다. 입장 신호와 카운트다운 후 예정 시각에 자동 출발하며, 대기 중에는 기록이 남지 않습니다(<a href="ch07-together.html#meetings">7장</a>).</dd>
+    <dt>기록 활용 스튜디오 (“이 기록으로 만들기”)</dt><dd>기록을 바탕으로 AI 일기·리포트·사진 포스터를 만들어 주는 스튜디오입니다. 활동 상세나 주행 종료 화면에서 들어갑니다(<a href="ch05-records.html">5장</a>).</dd>
+    <dt>코치 탭 · 임베드</dt><dd>코치·클럽·탐색 탭은 웹(orider.co.kr) 화면을 앱 안에 그대로 보여 주는 방식(임베드)입니다. 로그인과 인터넷이 필요합니다(<a href="ch00-before.html#tabs">0장</a>).</dd>
   </dl>
 </section>
 
 <nav class="bottom-nav" aria-label="장 이동">
-  <a href="ch11-faq.html">&larr; 11. 문제 해결 (FAQ)</a>
+  <a href="ch12-indoor.html">&larr; 12. 실내 라이딩과 3D 라이드 뷰</a>
   <span class="nav-title"><a href="index.html">목차</a></span>
   <a href="index.html">목차로 &rarr;</a>
 </nav>
 </div>
 
 <footer>
-  <p>오라이더 앱 사용 설명서 (Android·iOS) · 개정 2026-10-18 · 2026년 10월 출시 버전 기준</p>
+  <p>오라이더 앱 사용 설명서 (Android·iOS) · 개정 2026-12-12 · 2026년 12월 출시 버전(1.6.40) 기준</p>
   <p>&copy; 2026 Miranae · <a href="https://orider.co.kr">O-Rider</a> · <a href="/web-manual/">웹 설명서</a></p>
 </footer>
 

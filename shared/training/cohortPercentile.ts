@@ -3,9 +3,7 @@
  *
  * G9 (2026-06-06)
  *
- * 서버 functions/src/analysis/percentile-util.ts 의 percentileOf 와 동일 알고리즘.
- *  functions tsconfig 가 shared 를 include 하지 않아 양쪽에 복제(pdc.ts mirror 패턴).
- *  진실은 percentile-util.test.ts 로 고정.
+ * 새 집계는 생성하지 않지만, 기존 stats 문서를 읽는 웹 호환성을 위해 유지한다.
  */
 
 import type { CohortBreakpoints } from "../types/cohort-percentiles";

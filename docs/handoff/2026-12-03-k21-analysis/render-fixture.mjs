@@ -1,0 +1,37 @@
+import fs from 'node:fs/promises'; import path from 'node:path'; import os from 'node:os'; import {pathToFileURL} from 'node:url'; import http from 'node:http'; import {execFileSync} from 'node:child_process';
+const repo=path.resolve(import.meta.dirname,'../../..');
+const out=process.env.K21_PREVIEW_OUTPUT ?? await fs.mkdtemp(path.join(os.tmpdir(),'orider-k21-analysis-'));
+await fs.mkdir(out,{recursive:true});
+const {build}=await import(pathToFileURL(path.join(repo,'node_modules/esbuild/lib/main.js')).href);
+const {chromium}=await import(pathToFileURL(path.join(repo,'node_modules/playwright/index.mjs')).href);
+// 실제 표면과 분석 위젯을 렌더하되 인증·데이터·부가 카드만 로컬 고정 자료로 대체한다.
+// 아래 브라우저 라우트가 localhost 외 모든 요청을 막으므로 서버 검증으로 세지 않는다.
+
+const metrics={version:30,discipline:'bike',computedAt:1,inputCoverage:'complete',avgPower:180,maxPower:420,np:195,if:0.78,tss:55,avgHr:142,maxHr:174,powerZoneSec:[500,700,1000,500,200,100,0],hrZoneSec:[300,700,1200,600,200],mmp:{'5s':420,'60s':320,'300s':260,'1200s':230},contextSnapshot:{ftp:250,maxHr:190},durationSec:3000,distanceKm:25,laps:[{number:1,distanceKm:25,durationMs:3000000,avgSpeed:30,avgHeartRate:142}]};
+const model={activity:{id:'fixture',userId:'fixture-owner',nickname:'테스트 라이더',type:'Ride',startTime:1700000000000,summary:{distance:25000,ridingTimeMillis:3000000,averageSpeed:30,averagePower:180}},isActivityOwner:true,sport:'ride',loadingActivity:false,loadingStreams:false,activityProcessing:false,showStreamSpinner:false,serverMetrics:{status:'ready',metrics},overview:{loading:false,response:{status:'unavailable'},error:false},analysisTabProps:{activityId:'fixture',sport:'ride',isOwner:true,streams:{time:[],distance:[]},serverMetrics:{status:'ready',metrics},summary:{distance:25000,averagePower:180,averageHeartRate:142}}};
+const fake=new Map([
+['useActivityAnalysisModel',`const model=${JSON.stringify(model)};model.retryActivity=()=>{};model.retryStreams=()=>{};model.requestStreams=()=>{};model.overview.retry=()=>{};export const useActivityAnalysisModel=()=>model;`],
+['useActivityMetrics','export const useActivityMetrics=()=>({status:"disabled",metrics:null});'],
+['useSavedActivityAnalysisSelection','export const useSavedActivityAnalysisSelection=()=>({selected:undefined,select:()=>{}});'],
+['AuthContext','export const useAuth=()=>({user:{uid:"fixture-owner",isAnonymous:false},loading:false});'],
+['LocaleContext','export const useLocale=()=>({units:"metric",locale:"ko",lang:"ko",language:"ko"});'],
+['FirebaseServicesContext','export const useFirebaseServices=()=>({auth:{currentUser:null},firestore:{}});'],
+['ActivityPublicAccess','export const ActivityPublicAccess=()=>null;'],
+['ActivityGrowthPanel','export const ActivityGrowthPanel=()=>null;'],
+['ActivityPersonalBenchmark','export const ActivityPersonalBenchmark=()=>null;'],
+['ActivityDetailedCharts','export default ()=>null;'],['ActivityPeakEffortInspector','export default ()=>null;'],['ActivityOverviewEvidence','export default ()=>null;'],['ActivityReanalysisControl','export const ActivityReanalysisControl=()=>null;'],['AiRideAnalysisCard','export default ()=>null;'],
+]);
+const resources={};for(const name of ['activity','common','termGlossary','metricGlossary'])resources[name]=JSON.parse(await fs.readFile(`${repo}/src/i18n/resources/ko/${name}.json`,'utf8'));
+fake.set('react-i18next',`const resources=${JSON.stringify(resources)};export const useTranslation=(ns='activity')=>({t:(key,values={})=>{const v=key.split('.').reduce((a,k)=>a?.[k],resources[ns]??resources.activity);return typeof v==='string'?v.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(values[k]??'')):key;},i18n:{language:'ko',resolvedLanguage:'ko'}});`);
+const entry=`import React from '${repo}/node_modules/react/index.js';import{createRoot}from'${repo}/node_modules/react-dom/client.js';import{MemoryRouter}from'${repo}/node_modules/react-router-dom/dist/index.mjs';import{ThemeProvider}from'${repo}/src/contexts/ThemeContext.tsx';import{OriderThemeProvider}from'${repo}/src/theme/OriderThemeProvider.tsx';import Surface from '${repo}/src/embedded/surfaces/ActivityAnalysisSurface.tsx';import '${repo}/src/embedded/embedded.css';createRoot(document.getElementById('root')).render(<MemoryRouter><ThemeProvider><OriderThemeProvider><Surface activityId="fixture" retryKey={0} onReady={()=>{}} onError={code=>{window.fixtureError=code}} /></OriderThemeProvider></ThemeProvider></MemoryRouter>);`;
+const before=execFileSync('git',['show','ec54bf15:src/embedded/surfaces/ActivityAnalysisSurface.tsx'],{cwd:repo,encoding:'utf8'});
+for(const mode of ['before','after'])await build({stdin:{contents:entry,resolveDir:repo,loader:'tsx'},outfile:`${out}/${mode}.js`,bundle:true,format:'esm',jsx:'automatic',alias:{'@shared':`${repo}/shared`},define:{'import.meta.env':'{}','process.env.NODE_ENV':'"production"'},loader:{'.woff2':'file','.woff':'file','.svg':'dataurl'},plugins:[{name:'offline-fixture',setup(b){b.onResolve({filter:/.*/},args=>{const key=[...fake.keys()].find(k=>args.path===k||args.path.endsWith('/'+k));if(key)return{path:key,namespace:'fixture'};});b.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:fake.get(args.path),loader:'tsx',resolveDir:repo}));if(mode==='before')b.onLoad({filter:/embedded\/surfaces\/ActivityAnalysisSurface\.tsx$/},()=>({contents:before,loader:'tsx',resolveDir:`${repo}/src/embedded/surfaces`}));}}]});
+await fs.symlink(`${repo}/dist/assets`,`${out}/assets`).catch(()=>{});
+const css=[...((await fs.readFile(`${repo}/dist/index.html`,'utf8')).matchAll(/href="(\/assets\/[^\"]+\.css)"/g))].map(m=>`<link rel="stylesheet" href="${m[1]}">`).join('');
+for(const mode of ['before','after'])await fs.writeFile(`${out}/${mode}.html`,`<!doctype html><html lang="ko"><meta name="viewport" content="width=device-width,initial-scale=1">${css}<link rel="stylesheet" href="/${mode}.css"><body><div id="root"></div><script type="module" src="/${mode}.js"></script></body></html>`);
+const server=http.createServer(async(req,res)=>{try{const file=path.join(out,new URL(req.url,'http://localhost').pathname);const data=await fs.readFile(file);res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.html')?'text/html':'application/octet-stream');res.end(data);}catch{res.statusCode=404;res.end();}});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const origin=`http://127.0.0.1:${server.address().port}`;
+const browser=await chromium.launch({headless:true});
+try{for(const mode of ['before','after']){const page=await browser.newPage({viewport:{width:375,height:812},deviceScaleFactor:1});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());await page.goto(`${origin}/${mode}.html`);await page.waitForTimeout(1500);if(errors.length)throw new Error(errors.join('\n'));await page.locator('main').waitFor();const width=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:innerWidth,error:window.fixtureError,nav:document.querySelector("nav")?.innerText,ai:document.querySelector('[data-testid="K22-5"]')?.outerHTML.slice(0,500)}));if(width.scroll>375||width.error)throw new Error(JSON.stringify(width));await page.screenshot({path:`${out}/${mode}-375.png`,fullPage:false});console.log(mode,width);await page.close();}}finally{await browser.close();server.close();}
+
+console.log("fixture_output",out);

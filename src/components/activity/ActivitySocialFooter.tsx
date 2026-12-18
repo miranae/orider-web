@@ -1,5 +1,5 @@
 import { resolveProfilePhotoUrl } from "@shared/profileAvatar";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSignInResolve } from "../../hooks/useSignInResolve";
 import { useTranslation } from "react-i18next";
 import { Heart, MessageCircle } from "lucide-react";
@@ -17,7 +17,7 @@ import { track, trackActivationStep } from "../../services/analytics";
 import { logClientError } from "../../services/errorLogger";
 import { getDiscipline } from "../../utils/disciplineFilter";
 import { useHydratedSocialProfiles } from "./useHydratedSocialProfiles";
-import { activitySocialErrorMessageKey, activitySocialMutations } from "../../services/activitySocialMutations";
+import { activitySocialErrorMessageKey, createActivitySocialMutationClientForServices } from "../../services/activitySocialMutations";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 
@@ -37,6 +37,7 @@ export default function ActivitySocialFooter({ activity, presentation = "default
   const { showToast } = useToast();
 
   const services = useFirebaseServices();
+  const activitySocialMutations = useMemo(() => createActivitySocialMutationClientForServices(services), [services]);
   // 실패 알림 문구 자체가 해결이다: 로그인 만료 → 로그인, 앱 보안 확인 실패 → 새로고침(앱 임베드는 웹 새로고침을 주지 않는다).
   const showSocialError = (err: unknown) => {
     const key = activitySocialErrorMessageKey(err);

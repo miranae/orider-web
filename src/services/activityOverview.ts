@@ -8,7 +8,9 @@ export function localActivityOverviewUrl(dev: boolean, hostname: string, configu
     && configured === "/api/local/activity-overview" ? configured : null;
 }
 
-const requests = new WeakMap<FirebaseServices, Map<string, { expires: number; promise: Promise<ActivityOverviewResponse> }>>();
+type Viewer = FirebaseServices["auth"]["currentUser"];
+type Read = { expires: number; promise: Promise<ActivityOverviewResponse> };
+const requests = new WeakMap<FirebaseServices, { viewer: Viewer; signedInAt?: string; reads: Map<string, Read> }>();
 
 /**
  * App Check 가 간헐적으로 거부하는 호출인가.
@@ -37,14 +39,21 @@ function isAppCheckRejection(error: unknown): boolean {
  * 숨기므로, 이 실패를 그대로 두면 사용자에게 "개요가 그냥 없는 것" 으로 보이고 원인도 남지
  * 않는다. 재시도까지 실패하면 표준 로거에 남긴다.
  */
-export function loadActivityOverview(services: FirebaseServices, uid: string | null, activityId: string, lang: "ko" | "en", revision: string, refresh = false): Promise<ActivityOverviewResponse> {
-  const signedInUid = () => services.auth.currentUser?.uid ?? null;
-  if (signedInUid() !== uid) return Promise.reject(new Error("account_changed"));
-  let cache = requests.get(services);
-  if (!cache) { cache = new Map(); requests.set(services, cache); }
+export function loadActivityOverview(services: FirebaseServices, uid: string | null, activityId: string, lang: "ko" | "en", revision: string, refresh = false, retain = true): Promise<ActivityOverviewResponse> {
+  const viewer = services.auth.currentUser;
+  const signedInAt = viewer?.metadata?.lastSignInTime;
+  const current = () => (viewer?.uid ?? null) === uid && services.auth.currentUser === viewer
+    && viewer?.metadata?.lastSignInTime === signedInAt && services.isSessionApproved?.(viewer) !== false;
+  if (!current()) return Promise.reject(new Error("account_changed"));
+  let scope = retain ? requests.get(services) : undefined;
+  if (retain && (!scope || scope.viewer !== viewer || scope.signedInAt !== signedInAt)) {
+    scope = { viewer, signedInAt, reads: new Map() };
+    requests.set(services, scope);
+  }
+  const cache = scope?.reads;
   const previewUrl = localActivityOverviewUrl(import.meta.env.DEV, globalThis.location?.hostname ?? "", import.meta.env.VITE_ACTIVITY_OVERVIEW_PREVIEW_URL);
   const key = JSON.stringify([uid, activityId, lang, revision, previewUrl]);
-  const prior = cache.get(key);
+  const prior = cache?.get(key);
   if (!refresh && prior && prior.expires > Date.now()) return prior.promise;
   const promise = (async () => {
     const call = async (): Promise<ActivityOverviewResponse> => {
@@ -59,10 +68,10 @@ export function loadActivityOverview(services: FirebaseServices, uid: string | n
         } finally { clearTimeout(timeout); }
       } else {
         await services.ensureAppCheckReady();
-        if (signedInUid() !== uid) throw new Error("account_changed");
+        if (!current()) throw new Error("account_changed");
         data = (await httpsCallable<{ activityId: string; lang: "ko" | "en" }, ActivityOverviewResponse>(services.functions, "getActivityOverview")({ activityId, lang })).data;
       }
-      if (signedInUid() !== uid || data.activityId !== activityId) throw new Error("input_changed");
+      if (!current() || data.activityId !== activityId) throw new Error("input_changed");
       return data;
     };
     try {
@@ -77,8 +86,10 @@ export function loadActivityOverview(services: FirebaseServices, uid: string | n
       }
     }
   })();
-  cache.set(key, { expires: Date.now() + 30_000, promise });
-  void promise.catch(() => { if (cache.get(key)?.promise === promise) cache.delete(key); });
-  for (const [oldKey, entry] of cache) if (entry.expires <= Date.now()) cache.delete(oldKey);
+  if (cache) {
+    cache.set(key, { expires: Date.now() + 30_000, promise });
+    void promise.catch(() => { if (cache.get(key)?.promise === promise) cache.delete(key); });
+    for (const [oldKey, entry] of cache) if (entry.expires <= Date.now()) cache.delete(oldKey);
+  }
   return promise;
 }

@@ -29,28 +29,33 @@ describe("week ranking pages", () => {
     expect(result.current.entries.map(entry => entry.userId)).toEqual(["rider", "zero"]);
     expect(result.current.hasMore).toBe(false);
     expect(mockCallableInvocations.filter(call => call.name === "getGroupWeekRanking").map(call => call.data)).toEqual([
-      { groupId: "club", metric: "distance", pageSize: 20 },
-      { groupId: "club", metric: "distance", pageSize: 20, cursor },
-      { groupId: "club", metric: "distance", pageSize: 20, cursor },
+      { groupId: "club", metric: "distance", pageSize: 20, aggregationStatusVersion: 1 },
+      { groupId: "club", metric: "distance", pageSize: 20, aggregationStatusVersion: 1, cursor },
+      { groupId: "club", metric: "distance", pageSize: 20, aggregationStatusVersion: 1, cursor },
     ]);
   });
-  it("clears stale accumulated pages and waits for explicit reload after a revision change", async () => {
-    let pageRequested = false;
+  it("passes an opaque cursor intact and restarts when its repair revision expires", async () => {
+    const cursor = { phase: "scores", userId: "", value: 0, metric: "distance", weekStartAt: 1,
+      revision: 1, membershipVersion: 1, repairRevision: "b".repeat(64), position: "opaque" };
+    let firstPages = 0;
     setCallableImplementation("getGroupWeekRanking", request => {
       if ((request as { cursor?: unknown }).cursor) {
-        pageRequested = true;
         throw Object.assign(new Error("group_ranking_changed"), { code: "functions/failed-precondition" });
       }
-      return { data: { entries: [{ userId: "old-first" }], nextCursor: { phase: "scores", userId: "old-first", value: 100, metric: "distance", weekStartAt: 1, revision: 1, membershipVersion: 1 } } };
+      if (++firstPages === 1) return { data: {
+        entries: [{ userId: "old-first" }], nextCursor: cursor, aggregationStatus: { ranking: "partial" },
+      } };
+      return { data: { nextCursor: null, aggregationStatus: { ranking: "pending" } } };
     });
     const { result } = renderHook(() => useGroupWeekRanking("club", "distance"));
-    await waitFor(() => expect(result.current.entries).toHaveLength(1));
+    await waitFor(() => expect(result.current.aggregationStatus).toBe("partial"));
     await act(async () => { await result.current.loadMore(); });
-    expect(pageRequested).toBe(true); expect(result.current.entries).toEqual([]); expect(result.current.error).toBe(true); expect(result.current.hasMore).toBe(false);
-    expect(mockCallableInvocations.filter(call => call.name === "getGroupWeekRanking")).toHaveLength(2);
-    act(() => result.current.retry());
-    await waitFor(() => expect(result.current.entries).toHaveLength(1));
-    expect(mockCallableInvocations.filter(call => call.name === "getGroupWeekRanking")).toHaveLength(3);
+    await waitFor(() => expect(result.current.aggregationStatus).toBe("pending"));
+    expect(result.current.entries).toEqual([]);
+    expect(result.current.error).toBe(false);
+    expect(result.current.hasMore).toBe(false);
+    const firstRequest = { groupId: "club", metric: "distance", pageSize: 20, aggregationStatusVersion: 1 };
+    expect(mockCallableInvocations.map(call => call.data)).toEqual([firstRequest, { ...firstRequest, cursor }, firstRequest]);
   });
   it("discards old metric responses and clears old rows while the new metric loads", async () => {
     let resolve!: (response: unknown) => void;

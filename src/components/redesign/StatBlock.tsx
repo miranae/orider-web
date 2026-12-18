@@ -44,7 +44,7 @@ export default function StatBlock({
       <div className="flex items-baseline" style={{ gap: 'var(--space-1)' }}>
         <Text variant="dataLarge" style={{ fontSize: 'var(--fs-3xl)' }}>{value}</Text>
         {unit != null && (
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-base)', color: 'var(--ink-2)', fontWeight: 400 }}>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', color: 'var(--ink-2)', fontWeight: 400 }}>
             <GlossaryText>{unit}</GlossaryText>
           </span>
         )}
@@ -57,7 +57,7 @@ export default function StatBlock({
       {/* 델타 */}
       {delta != null && (
         <Text as="div" variant="mono" className="flex items-center"
-          style={{ gap: "var(--space-0-5)", fontSize: 'var(--fs-base)', color: deltaColor, fontWeight: 500 }}
+          style={{ gap: "var(--space-0-5)", fontSize: 'var(--fs-md)', color: deltaColor, fontWeight: 500 }}
         >
           {deltaKind === 'up' && <ArrowUp size={ICON_SIZE.xs} strokeWidth={2.5} />}
           {deltaKind === 'down' && <ArrowDown size={ICON_SIZE.xs} strokeWidth={2.5} />}

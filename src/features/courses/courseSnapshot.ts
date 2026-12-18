@@ -1,4 +1,5 @@
 import { decodeTrack } from "../../utils/polyline";
+import { courseSportsFromData, type CourseSport } from "./courseSports";
 
 export type LatLngTuple = [number, number];
 
@@ -26,7 +27,11 @@ export interface CourseData {
   likeCount: number;
   createdAt: number;
   surface: string | null;
+  /** 종목 태그(#2230). `null` = 러닝·자전거 둘 다. */
+  sports: CourseSport[] | null;
   difficulty: number | null;
+  /** 서버가 거리·획득고도로 계산한 난도 1~5(g1-web#4516). 체감난도 거르기는 `difficulty` 가 없을 때 이 값으로 비교한다. */
+  computedDifficulty?: number | null;
   startLat: number;
   startLon: number;
   visibility: "public" | "private" | null;
@@ -82,7 +87,10 @@ export function courseFromSnapshotData(id: string, data: Record<string, unknown>
     likeCount: numberOrZero(data.likeCount),
     createdAt: numberOrZero(data.createdAt),
     surface: typeof data.surface === "string" ? data.surface : null,
+    sports: courseSportsFromData(data.sports),
     difficulty: typeof data.difficulty === "number" ? data.difficulty : null,
+    computedDifficulty: Number.isInteger(data.computedDifficulty) && (data.computedDifficulty as number) >= 1 && (data.computedDifficulty as number) <= 5
+      ? data.computedDifficulty as number : null,
     startLat: numberOrZero(data.startLat),
     startLon: numberOrZero(data.startLon),
     visibility: data.visibility === "public" || data.visibility === "private" ? data.visibility : null,

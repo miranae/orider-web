@@ -2,13 +2,49 @@ import { renderHook, waitFor, act } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { getDoc } from "firebase/firestore";
 import type { Activity } from "@shared/types";
+import { useFirebaseServices } from "../../../contexts/FirebaseServicesContext";
+import { clearPublicActivityDetails, readPublicActivityDetail } from "../../../services/publicActivityDetailCache";
+import type { PublicActivityDetail } from "../../../services/publicActivityDetail";
 import { useActivityStreamsLoader } from "./useActivityStreamsLoader";
 const mocks = vi.hoisted(() => ({ streams: vi.fn() }));
 vi.mock("../../../services/publicActivityDetail", () => ({ createPublicActivityClient: () => mocks, isPublicActivityAccessError: (error: {code?: string}) => error.code === "functions/permission-denied" }));
+vi.mock("firebase/firestore", async importOriginal => ({
+  ...await importOriginal<typeof import("firebase/firestore")>(),
+  doc: (_: unknown, collection: string, id: string) => ({ path: `${collection}/${id}` }),
+  getDoc: vi.fn(),
+  onSnapshot: (_: unknown, _options: unknown, next: (snapshot: unknown) => void) => {
+    next({ data: () => ({ seq: 1 }), metadata: { fromCache: false } });
+    return () => {};
+  },
+}));
 const t = (key: string) => key;
 const getStreams = vi.fn();
 const activity = { id: "a", userId: "owner", source: "orider", type: "VirtualRide" } as Activity;
 beforeEach(() => { mocks.streams.mockReset(); getStreams.mockClear(); });
+it("reuses approved display streams on a quick reopen and refreshes on explicit retry", async () => {
+  const context = renderHook(useFirebaseServices);
+  const services = context.result.current;
+  const loadDetail = vi.fn().mockResolvedValue({ activity } as PublicActivityDetail);
+  const receipt = await readPublicActivityDetail(services, "a", loadDetail);
+  const streams = { userId: "owner", time: [0, 1], watts: [0, 150] };
+  mocks.streams.mockResolvedValue({ state: "available", activityId: "a", streams });
+  const first = renderHook(() => useActivityStreamsLoader({
+    activityId: "a", activity, userId: undefined, getStreams, t, publicAccess: true, accessReceipt: receipt,
+  }));
+  await waitFor(() => expect(first.result.current.streams).toEqual(streams));
+  first.unmount();
+  const readAgain = await readPublicActivityDetail(services, "a", loadDetail);
+  const reopened = renderHook(() => useActivityStreamsLoader({
+    activityId: "a", activity, userId: undefined, getStreams, t, publicAccess: true, accessReceipt: readAgain,
+  }));
+  await waitFor(() => expect(reopened.result.current.streams).toEqual(streams));
+  expect(mocks.streams).toHaveBeenCalledOnce();
+  await act(async () => { await reopened.result.current.retryStreams(); });
+  expect(mocks.streams).toHaveBeenCalledTimes(2);
+  reopened.unmount();
+  clearPublicActivityDetails(services);
+  context.unmount();
+});
 it("uses the authorized full-resolution reader without raw Firestore or provider reads, retaining streams on social refresh", async () => {
   const streams = { time: [0, .5, 1], watts: [200, 0, 150] };
   mocks.streams.mockResolvedValue({ state: "available", activityId: "a", streams });

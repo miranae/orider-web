@@ -1,15 +1,23 @@
-import { collection, doc } from "firebase/firestore";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { BrowserRouter, Route, Routes, useNavigationType } from "react-router-dom";
+import { ThemeProvider } from "../contexts/ThemeContext";
+import { OriderThemeProvider } from "../theme";
+import type { Meeting } from "../features/club-preparation/domain";
+import { newClubMeeting } from "../features/club-preparation/meetingCopy";
+import { Suspense, use } from "react";
+import { readDraft } from "../features/club-preparation/meetingDrafts";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { httpsCallable } from "firebase/functions";
 import { auth, firestore, functions, initFirebase } from "../services/firebase";
 import { setDocData, setCallableImplementation, simulateLogin } from "../__tests__/mocks/firebase";
+import { logClientError } from "../services/errorLogger";
+import { clearDepartedMeetingInvite, stashMeetingInvite } from "../features/group/meetingInviteEntry";
+import { resetRuntimeConfigForTests } from "../services/runtimeConfig";
 import type { EmbeddedBridge, HostBridgeEnvelope } from "./bridge";
 import EmbeddedBootstrapRoot from "./EmbeddedBootstrapRoot";
 
 const isolated = vi.hoisted(() => ({
-  auth: { currentUser: null as { uid: string } | null, authStateReady: vi.fn().mockResolvedValue(undefined) },
-  firestore: { instance: "embedded-only" }, functions: { app: { name: "embedded-only" } },
+  auth: { currentUser: null as { uid: string; getIdToken?: () => Promise<string> } | null, authStateReady: vi.fn().mockResolvedValue(undefined) },
+  firestore: { instance: "embedded-only" }, functions: { app: { name: "embedded-only", options: { projectId: "example-test" } } },
   ordinaryInit: vi.fn(),
 }));
 // Keep shared SDK network fakes, but remove the ordinary app that otherwise hides missing injection.
@@ -24,11 +32,23 @@ vi.mock("./embeddedFirebase", () => ({
   embeddedFirestoreOwnerUid: () => null, getEmbeddedFirestore: () => isolated.firestore,
   isolateEmbeddedAccount: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock("../services/errorLogger", async importOriginal => ({
+  ...await importOriginal<object>(), logClientError: vi.fn(),
+}));
 vi.mock("../services/appHandoff", () => ({ consumeAppHandoffCode: vi.fn().mockResolvedValue(undefined) }));
 
 
-// 앱 전체를 띄우는 통합 테스트라 단독으로도 3초 안팎 걸린다 — 게이트처럼 부하가 높을 때 기본 5초에 걸리지 않게 여유를 준다.
-it("opens the real meeting form, pops back to its parent, and replaces the news tab without reopening the session", async () => {
+vi.mock("../features/club-preparation/courseCatalog", async importOriginal => {
+  const catalog = await importOriginal<typeof import("../features/club-preparation/courseCatalog")>();
+  const course = catalog.parseSavedCourse("ridge", {
+    name: "테스트 능선", distance: 1400,
+    trackPoints: [{ lat: 37, lon: 127, alt: 10 }, { lat: 37.01, lon: 127.01, alt: 30 }],
+    waypoints: [{ name: "입구", type: "START", latitude: 37, longitude: 127, distanceFromStartMeters: 0 }],
+  })!;
+  return { ...catalog, loadCourseCatalogPage: async () => ({ items: [course], hasMore: false, cursor: null }), loadSavedCourse: async () => course };
+});
+
+async function openClub(detailReady?: Promise<void>) {
   simulateLogin({ uid: "owner-1" });
   isolated.auth.currentUser = { uid: "owner-1" };
   setDocData("groups/club-lara", { name: "One coherent club", creatorId: "another-host", memberCount: 3, description: "Club introduction", sports: ["bike"], visibility: "public" });
@@ -44,21 +64,34 @@ it("opens the real meeting form, pops back to its parent, and replaces the news 
   const emit = (type: HostBridgeEnvelope["type"], payload: unknown) => act(async () => {
     for (const listener of listeners) listener({ version: 1, type, payload });
   });
-  function HistoryAction() { return <output data-testid="history-action">{useNavigationType()}</output>; }
+  function HistoryAction() {
+    const { pathname } = useLocation();
+    const action = useNavigationType();
+    if (detailReady && pathname.includes("/meetings/created-")) use(detailReady);
+    return <output data-testid="history-action" data-path={pathname}>{action}</output>;
+  }
   window.history.replaceState({ idx: 0 }, "", "/ko/embed/clubs/club-lara");
-  const view = render(<BrowserRouter><HistoryAction /><Routes>
+  const view = render(<ThemeProvider><OriderThemeProvider><BrowserRouter><Suspense fallback={null}><HistoryAction /><Routes>
     <Route path="/:lang/embed/clubs/:groupId/*" element={<EmbeddedBootstrapRoot bridgeFactory={factory} surfaceKind="club-detail" />} />
-  </Routes></BrowserRouter>);
+  </Routes></Suspense></BrowserRouter></OriderThemeProvider></ThemeProvider>);
   await waitFor(() => expect(send.mock.calls.some(([type]) => type === "bootstrap.ready")).toBe(true));
   await emit("host.authorize", { expectedUid: "owner-1", contractVersion: 1 });
   await waitFor(() => expect(send).toHaveBeenCalledWith("auth.state", { uid: "owner-1" }, undefined));
   await emit("host.sessionAccepted", { theme: { mode: "light" }, locale: "ko", safeInsets: { top: 0, bottom: 0 } });
+  return { view, send, factory, emit, dispose };
+}
+
+// 앱 전체를 띄우는 통합 테스트라 단독으로도 3초 안팎 걸린다 — 게이트처럼 부하가 높을 때 기본 5초에 걸리지 않게 여유를 준다.
+it("opens the real meeting form, pops back to its parent, and replaces the news tab without reopening the session", async () => {
+  const { view, send, factory, emit, dispose } = await openClub();
   const create = await screen.findByRole("link", { name: "모임 만들기" });
   await screen.findByText("Isolated cafe schedule");
   expect(screen.getAllByRole("link", { name: "모임 만들기" })).toHaveLength(1);
   expect(screen.getByRole("link", { name: "모임", exact: true })).toHaveAttribute("aria-current", "page");
   fireEvent.click(create);
-  await screen.findByRole("heading", { name: "모임 준비하기" });
+  // 파일의 첫 테스트라 lazy ClubMeetingPage 모듈을 여기서 처음 변환·로드한다. 라우터 전환은 로드가 끝날 때까지
+  // 이전 화면(POP)을 유지하므로, 게이트 부하에서는 기본 1초 대기를 넘길 수 있다 — 첫 로드 대기에만 여유를 준다.
+  await screen.findByRole("heading", { name: "모임 준비하기" }, { timeout: 10000 });
   expect(screen.getByTestId("history-action")).toHaveTextContent("PUSH");
   expect(screen.queryByRole("link", { name: "모임 만들기" })).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "← 모임 목록" })).toHaveAttribute("href", "/ko/embed/clubs/club-lara");
@@ -86,3 +119,286 @@ it("opens the real meeting form, pops back to its parent, and replaces the news 
   window.history.replaceState(null, "", "/");
   expect(dispose).toHaveBeenCalledTimes(1);
 }, 15000);
+
+
+describe("embedded meeting creation", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2030-10-20T09:00:00+09:00"));
+    localStorage.clear();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    window.history.replaceState(null, "", "/");
+  });
+
+  const base = "/ko/embed/clubs/club-lara/meetings/";
+  const draft = "owner-1.club-lara.new.new-new";
+  function deferred() {
+    let release!: () => void;
+    const ready = new Promise<void>(resolve => { release = resolve; });
+    return { ready, release };
+  }
+
+  async function preview(venue: "indoor" | "outdoor", detailReady?: Promise<void>) {
+    const { send, factory } = await openClub(detailReady);
+    const eventId = "created-" + venue;
+    const title = "테스트 라이딩 " + venue;
+    let meeting: Meeting;
+    const create = vi.fn(async request => {
+      meeting = { ...newClubMeeting(), ...request.meeting, id: eventId, hostId: "owner-1" };
+      return { data: { eventId } };
+    });
+    const read = vi.fn(async request => {
+      if (request.eventId !== eventId || create.mock.calls[0]?.[0].groupId !== "club-lara") throw new Error("unknown meeting");
+      return { data: { eventId, groupId: "club-lara", meeting, members: [{ id: "owner-1", name: "Host" }], revision: 1, isHost: true } };
+    });
+    setCallableImplementation("createClubMeeting", create);
+    setCallableImplementation("getClubMeetingSnapshot", read);
+    fireEvent.click(await screen.findByRole("link", { name: "모임 만들기" }));
+    await screen.findByRole("heading", { name: "모임 준비하기" });
+    expect(window.location.pathname).toBe(base + "new");
+    fireEvent.click(screen.getByRole("radio", { name: venue === "outdoor" ? /실외/ : /실내/ }));
+    fireEvent.click(document.getElementById("meeting-date")!);
+    const sheet = within(screen.getByRole("dialog"));
+    fireEvent.click(sheet.getByRole("button", { name: "10월 25일 (금)" }));
+    fireEvent.click(sheet.getByRole("button", { name: "정하기" }));
+    fireEvent.change(screen.getByLabelText("모임 이름"), { target: { value: title } });
+    if (venue === "outdoor") fireEvent.change(screen.getByLabelText("집결 장소"), { target: { value: "광장" } });
+    fireEvent.click((await screen.findAllByRole("button", { name: "이 코스 가져오기" }))[0]!);
+    await waitFor(() => expect(screen.getAllByRole("status").some(node => node.textContent?.includes(venue === "outdoor" ? "테스트 능선" : "앱 실내 코스"))).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: "모집글 미리보기" }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    const publish = screen.getByRole("button", { name: "모집 시작" });
+    return { send, factory, publish, create, read, eventId, title };
+  }
+
+  it.each(["outdoor", "indoor"] as const)("publishes an %s ride once and renders the returned meeting", async venue => {
+    const transition = deferred();
+    const { send, factory, publish, create, read, eventId, title } = await preview(venue, transition.ready);
+    const response = deferred();
+    const save = create.getMockImplementation()!;
+    create.mockImplementationOnce(async request => { await response.ready; return save(request); });
+    fireEvent.click(publish);
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(publish).toBeDisabled();
+    fireEvent.click(publish);
+    await act(async () => response.release());
+    expect(window.location.pathname).toBe(base + eventId);
+    expect(screen.getByTestId("history-action")).toHaveAttribute("data-path", base + "new");
+    expect(publish).toBeInTheDocument();
+    expect(publish).toBeDisabled();
+    fireEvent.click(publish);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(read).not.toHaveBeenCalled();
+    await act(async () => transition.release());
+    await waitFor(() => expect(screen.getByTestId("history-action")).toHaveAttribute("data-path", base + eventId));
+    await waitFor(() => expect(read).toHaveBeenCalledWith({ eventId }));
+    expect(await screen.findByRole("heading", { name: title, level: 1 })).toBeVisible();
+    expect(screen.getByText("모집 중")).toBeVisible();
+    expect(screen.queryByText("게시 전 미리보기")).toBeNull();
+    expect(publish).not.toBeInTheDocument();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(factory).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls.some(([type]) => type === "navigation.openNative" || type === "navigation.openExternal")).toBe(false);
+  }, 15000);
+
+  it("reuses the draft and request ID after a failed write, and retries a failed read separately", async () => {
+    const { send, create, read, publish, title, eventId } = await preview("outdoor");
+    create.mockRejectedValueOnce(new Error("offline"));
+    read.mockRejectedValueOnce(Object.assign(new Error("denied"), { code: "permission-denied" }));
+    fireEvent.click(publish);
+    await screen.findByRole("alert");
+    expect(readDraft(draft).meeting?.title).toBe(title);
+    expect(publish).toBeEnabled();
+    fireEvent.click(publish);
+    // 임베드가 상세 조회 실패를 받아 별도 재시도 화면을 표시할 때까지 기다린다.
+    await waitFor(() => expect(send).toHaveBeenCalledWith("surface.error", expect.objectContaining({ reason: "denied" }), undefined));
+    const retry = await screen.findByRole("button", { name: "다시 시도" });
+    expect(retry).toBeVisible();
+    expect(create.mock.calls[0]![0].requestId).toBeTruthy();
+    expect(create.mock.calls[1]![0]).toEqual(create.mock.calls[0]![0]);
+    expect(readDraft(draft).meeting).toBeUndefined();
+    expect(publish).not.toBeInTheDocument();
+    fireEvent.click(retry);
+    expect(await screen.findByRole("heading", { name: title, level: 1 })).toBeVisible();
+    expect(read).toHaveBeenLastCalledWith({ eventId });
+    expect(create).toHaveBeenCalledTimes(2);
+  }, 15000);
+
+  it("retries only navigation if history rejects the transition after creation", async () => {
+    const { create, publish, title, eventId } = await preview("outdoor");
+    const push = vi.spyOn(window.history, "pushState").mockImplementationOnce(() => {
+      throw new DOMException("history unavailable", "DataCloneError");
+    });
+    try {
+      fireEvent.click(publish);
+      await screen.findByRole("alert");
+      expect(publish).not.toBeInTheDocument();
+      expect(logClientError).toHaveBeenCalledWith("ClubMeetingPage.openCreatedMeeting", expect.any(Error),
+        { code: "DataCloneError" }, expect.objectContaining({ functions: isolated.functions }));
+      fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
+      expect(await screen.findByRole("heading", { name: title, level: 1 })).toBeVisible();
+      expect(window.location.pathname).toBe(base + eventId);
+      expect(create).toHaveBeenCalledTimes(1);
+    } finally {
+      push.mockRestore();
+    }
+  }, 15000);
+
+  it("ignores the result when the author returns to the club during creation", async () => {
+    const { create, read, publish, eventId } = await preview("outdoor");
+    const response = deferred();
+    create.mockImplementationOnce(async () => { await response.ready; return { data: { eventId } }; });
+    fireEvent.click(publish);
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("link", { name: "← 모임 목록" }));
+    await screen.findByRole("link", { name: "모임 만들기" });
+    await act(async () => response.release());
+    expect(window.location.pathname).toBe("/ko/embed/clubs/club-lara");
+    expect(read).not.toHaveBeenCalled();
+  }, 15000);
+});
+
+describe("embedded meeting invitation", () => {
+  const meetingPath = "/ko/embed/event/event/meeting/club/event";
+  const session = { theme: { mode: "light" }, locale: "ko", safeInsets: { top: 0, bottom: 0 } };
+  const inviteCapabilities = ["host.meetingInvite.v1", "host.meetingInviteBinding.v1"];
+  const boundInvite = (authorizeRequestId: string, approvedUid: string, invite = "aBcd2345") => ({
+    ...session, capabilities: inviteCapabilities, invite, inviteBinding: { authorizeRequestId, approvedUid },
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetRuntimeConfigForTests();
+    clearDepartedMeetingInvite("/");
+    window.history.replaceState(null, "", "/");
+  });
+
+  async function openMeeting(search = "") {
+    resetRuntimeConfigForTests({ publicClubApiUrl: "https://example.test/publicClubs" });
+    simulateLogin({ uid: "owner-1" });
+    isolated.auth.currentUser = { uid: "owner-1", getIdToken: async () => "test-id-token" };
+    setDocData("groups/club", { name: "Invitation club" });
+    const fetch = vi.fn<(url: string | URL, init?: RequestInit) => Promise<Response>>(async url => String(url).endsWith("/joinGroupByCode")
+      ? Response.json({ result: { groupId: "club", status: "pending" } })
+      : Response.json({ club: { id: "club", name: "Invitation club", description: "", approval: "auto" } }));
+    vi.stubGlobal("fetch", fetch);
+    const listeners = new Set<(message: HostBridgeEnvelope) => void>();
+    const send = vi.fn();
+    const bridge: EmbeddedBridge = {
+      send,
+      subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener); },
+      dispose: vi.fn(),
+    };
+    const emit = (type: HostBridgeEnvelope["type"], payload: unknown, requestId?: string) => act(async () => {
+      for (const listener of listeners) listener({ version: 1, type, payload, requestId });
+    });
+    window.history.replaceState(null, "", meetingPath + search);
+    stashMeetingInvite();
+    render(<BrowserRouter><Routes>
+      <Route path="/:lang/embed/event/:eventId/*" element={<EmbeddedBootstrapRoot bridgeFactory={() => bridge} surfaceKind="event-detail" />} />
+    </Routes></BrowserRouter>);
+    expect(send).toHaveBeenCalledWith("bootstrap.ready", expect.objectContaining({
+      capabilities: expect.arrayContaining(inviteCapabilities),
+    }), undefined);
+    const authorize = async (uid: string, requestId: string) => {
+      await emit("host.authorize", { expectedUid: uid, contractVersion: 1 }, requestId);
+      await waitFor(() => expect(send).toHaveBeenCalledWith("auth.state", { uid }, requestId));
+    };
+    await authorize("owner-1", "authorize-1");
+    return { fetch, send, emit, authorize };
+  }
+
+  it.each([
+    ["the bridge code bound to the current approval", "?invite=ZZZZ9999", boundInvite("authorize-1", "owner-1")],
+    ["the URL code on a legacy host", "?invite=aBcd2345", session],
+  ])("joins a non-member using %s and displays the approval request", async (_, search, payload) => {
+    const { fetch, send, emit } = await openMeeting(search);
+    await emit("host.sessionAccepted", payload, "session-trace");
+
+    expect(await screen.findByText(/가입 요청을 보냈어요/)).toBeInTheDocument();
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/joinGroupByCode"))).toEqual([
+      [expect.stringMatching(/\/joinGroupByCode$/), expect.objectContaining({
+        body: JSON.stringify({ data: { inviteCode: "ABCD-2345", expectedGroupId: "club" } }),
+      })],
+    ]);
+    expect(window.location.href).toBe(window.location.origin + meetingPath);
+    expect(JSON.stringify([window.history.state, { ...sessionStorage }, send.mock.calls])).not.toMatch(/abcd-?2345|zzzz-?9999/i);
+  }, 15000);
+
+  it.each([
+    ["the previous account", "authorize-1", "owner-1"],
+    ["a different request for the current account", "authorize-1", "owner-2"],
+    ["a different UID on the current request", "authorize-2", "owner-1"],
+  ])("discards an invite bound to %s after switching accounts", async (_, requestId, uid) => {
+    const { fetch, emit, authorize } = await openMeeting();
+    await emit("host.sessionRejected", { reason: "native_session_closed" });
+    isolated.auth.currentUser = { uid: "owner-2", getIdToken: async () => "second-test-id-token" };
+    simulateLogin({ uid: "owner-2" });
+    await authorize("owner-2", "authorize-2");
+    vi.mocked(logClientError).mockClear();
+
+    await emit("host.sessionAccepted", boundInvite(requestId, uid), "session-trace");
+
+    expect(await screen.findByRole("button", { name: "클럽 가입" })).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/joinGroupByCode"))).toBe(false);
+    expect(logClientError).toHaveBeenCalledWith("embedded.meetingInvite", new Error("embedded-bridge/meeting-invite-binding-mismatch"),
+      undefined, expect.any(Object));
+    expect(JSON.stringify(vi.mocked(logClientError).mock.calls)).not.toMatch(/abcd-?2345/i);
+  }, 15000);
+
+  it("discards a stashed URL invite when another account authorizes before the first acceptance", async () => {
+    const { fetch, emit, authorize } = await openMeeting("?invite=ABCD2345#invite=ABCD2345");
+    isolated.auth.currentUser = { uid: "owner-2", getIdToken: async () => "second-test-id-token" };
+    simulateLogin({ uid: "owner-2" });
+    await authorize("owner-2", "authorize-2");
+    await emit("host.sessionAccepted", session);
+
+    expect(await screen.findByRole("button", { name: "클럽 가입" })).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/joinGroupByCode"))).toBe(false);
+    expect(window.location.href).toBe(window.location.origin + meetingPath);
+  }, 15000);
+
+  it("does not retry an unconsumed legacy URL invite under a second account after session rejection", async () => {
+    const { fetch, emit, authorize } = await openMeeting("?invite=ABCD2345");
+    const fetchFixture = fetch.getMockImplementation()!;
+    fetch.mockImplementation((url, init) => String(url).endsWith("/joinGroupByCode")
+      ? Promise.reject(new Error("offline"))
+      : fetchFixture(url, init));
+    await emit("host.sessionAccepted", session);
+    await screen.findByRole("button", { name: "다시 시도" });
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/joinGroupByCode"))).toHaveLength(1);
+
+    await emit("host.sessionRejected", { reason: "native_session_closed" });
+    const uid = "owner-2";
+    isolated.auth.currentUser = { uid, getIdToken: async () => "second-test-id-token" };
+    simulateLogin({ uid });
+    await authorize(uid, "authorize-2");
+    await emit("host.sessionAccepted", session);
+
+    expect(await screen.findByRole("button", { name: "클럽 가입" })).toBeInTheDocument();
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/joinGroupByCode"))).toHaveLength(1);
+  }, 15000);
+
+  it.each([
+    ["a legacy host", "", session],
+    ["an invalid invite", "", boundInvite("authorize-1", "owner-1", "test.invalid-code")],
+    ["an unbound bridge invite", "", { ...session, capabilities: ["host.meetingInvite.v1"], invite: "aBcd2345" }],
+    ["a capable host with only a URL invite", "?invite=ABCD2345", { ...session, capabilities: ["host.meetingInvite.v1"] }],
+  ])("shows existing access options for %s", async (_, search, payload) => {
+    const { fetch, send, emit } = await openMeeting(search);
+    vi.mocked(logClientError).mockClear();
+    await emit("host.sessionAccepted", payload);
+    expect(await screen.findByRole("button", { name: "클럽 가입" })).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/joinGroupByCode"))).toBe(false);
+    expect(window.location.search).toBe("");
+    expect(JSON.stringify(send.mock.calls)).not.toContain("test.invalid-code");
+    if ("invite" in payload) {
+      const reason = "inviteBinding" in payload ? "invalid-meeting-invite" : "meeting-invite-binding-mismatch";
+      expect(logClientError).toHaveBeenCalledWith("embedded.meetingInvite", new Error(`embedded-bridge/${reason}`),
+        undefined, expect.any(Object));
+      expect(JSON.stringify(vi.mocked(logClientError).mock.calls)).not.toContain(payload.invite);
+    }
+  }, 15000);
+});

@@ -3,7 +3,8 @@ import { activityVisibilityKeys } from "../../utils/activityVisibility";
 import type { DiscoveryActivity } from "../../services/activityDiscovery";
 import { useJourneyReadiness } from "../../hooks/useJourneyReadiness";
 import { useLocation } from "react-router-dom";
-import { feedSessionKey, readFeedDepth, saveFeedDepth } from "../../services/feedNavigationDepth";
+import { feedSessionKey } from "../../services/feedSessionKey";
+import { useActivityListMemory } from "../../contexts/ActivityListMemory";
 import { compareActivityFeedOrder } from "../../utils/activityFeedOrder";
 import { NativeActivityPhotoImage } from "../activity/NativeActivityPhotoImage";
 import { seoulYearStartMs } from "../../utils/seoulWeek";
@@ -30,11 +31,12 @@ import ActivityFeedVideo from "../activity/ActivityFeedVideo";
 import ActivitySocialFooter from "../activity/ActivitySocialFooter";
 import { activityTimestampParts, toLocalDate } from "../../utils/dateUtils";
 import { getDiscipline, getDisciplineIcon, getDisciplineLabelKey } from "../../utils/disciplineFilter";
-import { Button, Card, Text, buttonClass } from "../../theme/components";
+import { Button, Text, buttonClass } from "../../theme/components";
 import { useAuth } from "../../contexts/AuthContext";
 import { isTrivialActivity } from "../../utils/activityFilter";
 import { resolveDuration, resolveAvgSpeedKph, durationLabelBasis } from "../../utils/activityTime";
 import { isImplausibleAvgSpeed, isImplausibleActivity } from "../../utils/activitySanity";
+import { useSearchResultsAnalytics } from "../../hooks/useSearchResultsAnalytics";
 import type { ActivityFeedScope, useActivitySearch } from "../../hooks/useActivities";
 import ActivityRouteThumbnail from "../activity/ActivityRouteThumbnail";
 import type { DashboardDatePreset, DashboardSportFilter } from "../../hooks/useDashboardPreferences";
@@ -61,14 +63,12 @@ interface MobileFeedPageProps {
   loadingMore: boolean;
   onLoadMore: () => void;
   activitySearch?: ReturnType<typeof useActivitySearch>;
-  showYearRecapBanner?: boolean;
+  feedNavigationKey?: string;
   currentUserId?: string | null;
-  friendIds?: string[];
   subscriptionIds?: readonly string[];
   feedScope: ActivityFeedScope;
   sportFilter?: SportFilter;
   datePreset?: DashboardDatePreset;
-  runningJourney?: ReactNode;
   /** 필터 결과가 비었을 때 필터 없이도 활동이 있는지(useActivities 의 확인 결과). false 일 때만 "아직 활동 없음". */
   hasUnfilteredActivity?: boolean | null;
 }
@@ -83,24 +83,30 @@ function MobileFeedSkeleton() {
   return (
     <div aria-hidden="true" className="mobile-feed-skeleton">
       {[0, 1, 2].map((idx) => (
-        <div key={idx} style={{ borderBottom: "1px solid var(--line-soft)", padding: "14px 16px" }}>
-          <div className="flex items-center gap-2.5" style={{ marginBottom: "var(--space-3)" }}>
-            <div style={{ width: 34, height: 34, borderRadius: "50%", background: "var(--bg-3)" }} />
-            <div style={{ flex: 1 }}>
-              <div style={{ width: 92, height: 12, borderRadius: "var(--r-sm)", background: "var(--bg-3)", marginBottom: "var(--space-1-5)" }} />
-              <div style={{ width: 54, height: 10, borderRadius: "var(--r-sm)", background: "var(--bg-2)" }} />
+        <div key={idx} className="mobile-feed-skeleton-card">
+          <div className="mobile-feed-card-header">
+            <div className="mobile-feed-skeleton-avatar" />
+            <div className="mobile-feed-skeleton-identity">
+              <div className="mobile-feed-skeleton-line mobile-feed-skeleton-line--author" />
+              <div className="mobile-feed-skeleton-line mobile-feed-skeleton-line--muted mobile-feed-skeleton-line--meta" />
             </div>
-            <div style={{ width: 52, height: 22, borderRadius: "var(--r-sm)", background: "var(--bg-2)" }} />
+            <div className="mobile-feed-skeleton-sport" />
+            <div className="mobile-feed-skeleton-line mobile-feed-skeleton-line--title" />
           </div>
-          <div style={{ width: "68%", height: 16, borderRadius: "var(--r-sm)", background: "var(--bg-3)", marginBottom: "var(--space-3)" }} />
-          <div style={{ aspectRatio: "var(--feed-thumb-aspect)", margin: "0 -16px 12px", background: "var(--bg-2)" }} />
           <div className="mobile-feed-stats">
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i}>
-                <div style={{ width: 36, height: 9, borderRadius: "var(--r-sm)", background: "var(--bg-2)", marginBottom: "var(--space-1-5)" }} />
-                <div style={{ width: 44, height: 14, borderRadius: "var(--r-sm)", background: "var(--bg-3)" }} />
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="mobile-feed-stat">
+                <div className="mobile-feed-skeleton-line mobile-feed-skeleton-line--muted mobile-feed-skeleton-line--stat-label" />
+                <div className="mobile-feed-skeleton-line mobile-feed-skeleton-line--stat-value" />
               </div>
             ))}
+          </div>
+          <div className="mobile-feed-route">
+            <div className="mobile-feed-skeleton-thumb" />
+          </div>
+          <div className="mobile-feed-skeleton-social">
+            <div className="mobile-feed-skeleton-action" />
+            <div className="mobile-feed-skeleton-action" />
           </div>
         </div>
       ))}
@@ -173,8 +179,8 @@ function ActivityMemo({ memo, memoTruncated = false, activityId, generated = fal
 }
 
 /** 시안과 일치하는 컴팩트 모바일 활동 카드 */
-export function CompactActivityCard({ activity: rawActivity, priority = false, authorNickname }: {
-  activity: Activity; priority?: boolean; authorNickname?: string | null;
+export function CompactActivityCard({ activity: rawActivity, priority = false, hidden = false, authorNickname }: {
+  activity: Activity; priority?: boolean; hidden?: boolean; authorNickname?: string | null;
 }) {
   const activity = withActivityPresentation(rawActivity);
   const { t, i18n } = useTranslation("dashboard");
@@ -202,6 +208,13 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, a
     const readComments = !localPreview && !!user && !user.isAnonymous && activity.commentCount > 0;
     if (!localPreview && !readComments) return;
     const controller = new AbortController();
+    const commentsChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ activityId?: string; commentsOnly?: boolean }>).detail;
+      if (detail?.activityId !== activity.id || !detail.commentsOnly) return;
+      setCommentPreview(null);
+      setContentRetry(value => value + 1);
+    };
+    if (readComments) window.addEventListener("orider:activity-content-changed", commentsChanged);
     const load = () => {
       const request = localPreview
         ? loadLocalActivityFeedContent(services, activity.id, controller.signal).then(data => {
@@ -217,15 +230,19 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, a
         }
       });
     };
+    let observer: IntersectionObserver | undefined;
     if (typeof IntersectionObserver === "undefined") load();
     else {
-      const observer = new IntersectionObserver(entries => {
-        if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); load(); }
+      observer = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) { observer?.disconnect(); load(); }
       });
       if (cardRef.current) observer.observe(cardRef.current);
-      return () => { observer.disconnect(); controller.abort(); };
     }
-    return () => controller.abort();
+    return () => {
+      if (readComments) window.removeEventListener("orider:activity-content-changed", commentsChanged);
+      observer?.disconnect();
+      controller.abort();
+    };
   }, [activity.id, activity.commentCount, services, user, sourceRevision, contentRetry]);
   const localDay = toLocalDate(Date.now());
   const timestamp = useMemo(() => activityTimestampParts(activity.startTime, i18n.language, new Date(`${localDay}T12:00:00`).getTime()), [activity.startTime, i18n.language, localDay]);
@@ -285,7 +302,7 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, a
   });
 
   return (
-    <article ref={cardRef} data-scroll-anchor={activity.id} data-testid="H1-2-1" className="mobile-feed-card">
+    <article ref={cardRef} hidden={hidden} data-scroll-anchor={hidden ? undefined : activity.id} data-testid="H1-2-1" className="mobile-feed-card">
       <Link
         to={`/activity/${activity.id}`}
         aria-label={activity.description || t("mobileFeed.defaultActivity")}
@@ -297,8 +314,8 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, a
       <div className="mobile-feed-card-header">
         <span className="mobile-feed-card-avatar"><Avatar userId={activity.userId} name={nickname} imageUrl={activity.profileImage} size={40} className="mobile-feed-author-avatar" /></span>
         <div className="mobile-feed-card-identity">
-          <Text as="div" variant="bodySmall" size="md" weight={600} tone="primary" className="mobile-feed-author-name">{nickname}</Text>
-          <Text as="div" variant="caption" size="sm" tone="tertiary" className="mobile-feed-activity-metadata">
+          <Text as="div" variant="subtitle" tone="primary" className="mobile-feed-author-name">{nickname}</Text>
+          <Text as="div" variant="caption" tone="tertiary" className="mobile-feed-activity-metadata">
             <time dateTime={timestamp?.iso}>{occurredAt}</time>
             {device && <span>{`·\u00a0${device}`}</span>}
             {region && <span>{`·\u00a0${region}`}</span>}
@@ -308,7 +325,7 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, a
         <span className="mobile-feed-card-sport" role="img" aria-label={activitySportLabel}>
           {activitySport ? <HomeActivitySportIcon sport={activitySport} size={ICON_SIZE.lg} /> : getDisciplineIcon(null)}
         </span>
-        <Text as="h3" variant="title" size="xl" weight={700} tone="primary" className="mobile-feed-activity-title">
+        <Text as="h3" variant="title" weight={700} tone="primary" className="mobile-feed-activity-title">
           {activity.description || t("mobileFeed.defaultActivity")}
         </Text>
         {showDataWarning && (
@@ -392,12 +409,12 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, a
 }
 
 export default function MobileFeedPage({
-  activities, loading, error = false, unavailableMessage, onRetry, hasMore, loadingMore, onLoadMore, showYearRecapBanner = false, currentUserId = null, friendIds = [], subscriptionIds = [],
+  activities, loading, error = false, unavailableMessage, onRetry, hasMore, loadingMore, onLoadMore, currentUserId = null, subscriptionIds = [],
   activitySearch,
+  feedNavigationKey,
   feedScope,
   sportFilter: controlledSportFilter,
   datePreset: controlledDatePreset,
-  runningJourney,
   hasUnfilteredActivity = null,
   anonIntro,
 }: MobileFeedPageProps) {
@@ -407,46 +424,76 @@ export default function MobileFeedPage({
   const sportFilter = controlledSportFilter ?? "all";
   const datePreset = controlledDatePreset ?? "all";
   const location = useLocation();
-  const renderKey = `${feedSessionKey(user)}:render:${location.key}:${location.search}:${activitySearch?.searchedKeyword ?? ""}:${sportFilter}:${datePreset}:${feedScope}`;
-  const [renderLimit, setRenderLimit] = useState(() => readFeedDepth(renderKey, MOBILE_FEED_RENDER_INITIAL));
-  useEffect(() => { setRenderLimit(readFeedDepth(renderKey, MOBILE_FEED_RENDER_INITIAL)); }, [renderKey]);
-  const extendRenderLimit = () => setRenderLimit(value => { const next = value + MOBILE_FEED_RENDER_STEP; saveFeedDepth(renderKey, next); return next; });
+  const routeKey = `${location.key}:${location.search}`;
+  const { memory } = useActivityListMemory();
+  const depthScope = feedSessionKey(memory ?? user);
+  const filterScope = `${sportFilter}:${datePreset}:${feedScope}`;
+  const baseRenderKey = `${depthScope}:${feedNavigationKey ?? routeKey}::${filterScope}`;
+  const renderKey = searchActive ? JSON.stringify([baseRenderKey, activitySearch!.searchedKeyword]) : baseRenderKey;
+  const [depth, setDepth] = useState<{ key: string; limit: number }>();
+  const renderLimit = depth?.key === renderKey ? depth.limit : memory?.renderLimit(renderKey) ?? MOBILE_FEED_RENDER_INITIAL;
+  const extendRenderLimit = () => {
+    const limit = renderLimit + MOBILE_FEED_RENDER_STEP;
+    memory?.saveRenderLimit(renderKey, limit);
+    setDepth({ key: renderKey, limit });
+  };
   const subscriptionIdSet = useMemo(() => new Set(subscriptionIds), [subscriptionIds]);
-  const friendIdSet = useMemo(() => new Set(friendIds), [friendIds]);
   const signedIn = !!user && !user.isAnonymous;
   const effectiveFeedScope = signedIn ? feedScope : "all";
   // 측정 오류 trivial 활동(거리<100m 또는 시간<60s) 항상 숨김.
-  const sourceActivities = searchActive ? (() => {
-    const keyword = activitySearch!.searchedKeyword.toLowerCase();
-    const merged = new Map(activitySearch!.allResults.map((activity) => [activity.id, activity]));
+  const mergeSearchActivities = (results: Activity[], query: string) => {
+    const keyword = query.toLowerCase();
+    const merged = new Map(results.map((activity) => [activity.id, activity]));
     for (const activity of activities) {
       if (`${activity.description ?? ""} ${activity.nickname ?? ""} ${activity.type ?? ""}`.toLowerCase().includes(keyword)) {
         merged.set(activity.id, activity);
       }
     }
     return [...merged.values()].sort(compareActivityFeedOrder);
-  })() : activities;
-  const visibleActivities = sourceActivities.filter((a) => !isTrivialActivity(a));
-  const filteredBySport = sportFilter === "all" ? visibleActivities : visibleActivities.filter(a => getDiscipline(a.type) === sportFilter);
-  const filteredByScope = filteredBySport.filter((a) => {
-    if (effectiveFeedScope === "following") return a.userId === currentUserId || subscriptionIdSet.has(a.userId);
-    if (effectiveFeedScope === "friends") return a.userId === currentUserId || friendIdSet.has(a.userId);
-    if (effectiveFeedScope === "self") return currentUserId != null && a.userId === currentUserId;
-    return true;
-  });
+  };
+  const sourceActivities = searchActive ? mergeSearchActivities(activitySearch!.allResults, activitySearch!.searchedKeyword) : activities;
   const cutoff = datePreset === "all"
     ? 0
     : datePreset === "year"
       ? seoulYearStartMs(Date.now())
       : Date.now() - (datePreset === "7d" ? 7 : datePreset === "30d" ? 30 : 90) * 86400000;
-  const filteredByDate = cutoff > 0 ? filteredByScope.filter((a) => a.startTime >= cutoff) : filteredByScope;
+  const matchesFeed = (activity: Activity) => {
+    if (isTrivialActivity(activity) || sportFilter !== "all" && getDiscipline(activity.type) !== sportFilter || cutoff > 0 && !(activity.startTime >= cutoff)) return false;
+    if (effectiveFeedScope === "following") return activity.userId === currentUserId || subscriptionIdSet.has(activity.userId);
+    if (effectiveFeedScope === "self") return currentUserId != null && activity.userId === currentUserId;
+    return true;
+  };
   // 종목·기간은 서버가 쿼리로 거른다. 위 판정은 이전 서버로 내려간 경우의 안전망이라 결과가 같다.
   // 빈 결과의 문구: 이미 받은 활동이 걸러졌거나, 필터 없이 활동이 있거나 있는지 모르면 "조건에 맞는 활동 없음".
   const feedFiltersActive = sportFilter !== "all" || datePreset !== "all";
   const showNoMatches = activities.length > 0 || feedFiltersActive && hasUnfilteredActivity !== false;
-  const filteredActivities = filteredByDate;
+  // 빈 전체 피드에서는 추가 조회 없이 기존 기록을 가져오는 경로도 제공한다.
+  const showImportActions = !showNoMatches || (effectiveFeedScope === "all" && hasUnfilteredActivity === null);
+  const filteredActivities = sourceActivities.filter(matchesFeed);
+  const firstSearchPage = activitySearch?.firstPage;
+  const firstSearchCount = firstSearchPage && searchActive
+    ? mergeSearchActivities(firstSearchPage.results, activitySearch!.searchedKeyword).filter(matchesFeed).length : 0;
+  useSearchResultsAnalytics({
+    category: "activity", query: activitySearch?.searchedKeyword ?? "",
+    ready: searchActive && Boolean(firstSearchPage) && !authLoading && !activitySearch?.loading && !activitySearch?.error,
+    count: Math.min(firstSearchCount, MOBILE_FEED_RENDER_INITIAL),
+    hasMore: Boolean(firstSearchPage?.hasMore) || firstSearchCount > MOBILE_FEED_RENDER_INITIAL,
+  });
   const moreCandidates = !searchActive && effectiveFeedScope === "following" && hasMore;
   const renderedActivities = filteredActivities.slice(0, renderLimit);
+  const cardsLoading = searchActive ? activitySearch!.loading : loading;
+  const visibleCards = cardsLoading ? [] : renderedActivities;
+  const retainedBase = useRef<{ key: string; ids: Set<string> } | null>(null);
+  useEffect(() => {
+    if (!searchActive) retainedBase.current = { key: baseRenderKey, ids: new Set(visibleCards.map(activity => activity.id)) };
+  }, [baseRenderKey, searchActive, visibleCards]);
+  const visibleIds = new Set(visibleCards.map(activity => activity.id));
+  // Keep previously mounted base cards on the same keyed list while searching.
+  // A card that also matches the search keeps its comment and photo state.
+  const retained = searchActive && retainedBase.current?.key === baseRenderKey ? retainedBase.current.ids : null;
+  const hiddenBase = retained ? activities.filter(activity => retained.has(activity.id) && !visibleIds.has(activity.id) && matchesFeed(activity)) : [];
+  const cards = [...visibleCards, ...hiddenBase].map((activity, index) => <CompactActivityCard key={`activity:${activity.id}`} activity={activity}
+    hidden={index >= visibleCards.length} priority={index < Math.min(2, visibleCards.length)} />);
   const retryMeasurement = useJourneyReadiness("feed_first_content", "web_home_feed", "feed_initial", true,
     renderKey, user, authLoading || (searchActive ? activitySearch!.loading : loading) ? null
       : (searchActive ? activitySearch!.error : error) ? "error" : filteredActivities.length ? "success" : "empty");
@@ -457,21 +504,6 @@ export default function MobileFeedPage({
     for (const [key, value] of Object.entries(changes)) params.set(key, value);
     return `${location.pathname}?${params}`;
   };
-  const supportingCards = (
-    <>
-      {showYearRecapBanner && (
-        <div style={{ padding: "var(--space-3) var(--space-4)", borderBottom: "1px solid var(--line-soft)" }}>
-          <Card padding="none" style={{ padding: "var(--space-4)", borderColor: "var(--lime)" }}>
-            <Text variant="eyebrow" tone="secondary">{t("yearRecap.eyebrow")}</Text>
-            <Text as="h2" variant="subtitle" weight={700} style={{ display: "block", marginTop: "var(--space-1)", color: "var(--ink-0)" }}>{t("yearRecap.title")}</Text>
-            <Text variant="bodySmall" tone="tertiary" style={{ display: "block", marginTop: "var(--space-1)", marginBottom: "var(--space-3)" }}><GlossaryText>{t("yearRecap.desc")}</GlossaryText></Text>
-            <Link to="/athlete/me/records" className={buttonClass({ variant: "primary", size: "sm", block: true })} style={{ textDecoration: "none" }}>{t("yearRecap.cta")}</Link>
-          </Card>
-        </div>
-      )}
-    </>
-  );
-
   // 구독 범위를 아직 쓸 수 없다는 문구를 누르면 전체 범위로 바꾼다.
   if (unavailableMessage) return <div role="status" style={{ padding: "var(--space-6)" }}><Text as="p" variant="bodySmall" tone="secondary"><Resolvable resolve={{ to: feedHref({ scope: "all" }) }}>{unavailableMessage}</Resolvable></Text></div>;
   return (
@@ -480,17 +512,13 @@ export default function MobileFeedPage({
       <Text as="h2" className="sr-only">{t(signedIn ? "mobileFeed.feedTitle" : "mobileFeed.publicTitle")}</Text>
       {!authLoading && !signedIn && anonIntro}
 
-      {signedIn && sportFilter === "run" && runningJourney && (
-        <div data-testid="mobile-owner-running-journey" className="space-y-3">{runningJourney}</div>
-      )}
-
       {/* 활동 피드 */}
       {(searchActive ? activitySearch!.loading : loading) && (
         <MobileFeedSkeleton />
       )}
 
       {!searchActive && !loading && error && (
-        <div role="alert" style={{ padding: "var(--space-8) var(--space-6)", textAlign: "center" }}>
+        <div role="alert" className="mobile-feed-state">
           <div style={{ fontSize: "var(--fs-sm)", fontWeight: 600, color: "var(--ink-0)", marginBottom: "var(--space-2)" }}>{t(activities.length > 0 ? "feed.partialError.title" : "feed.error.title")}</div>
           <div style={{ fontSize: "var(--fs-sm)", color: "var(--ink-2)", marginBottom: "var(--space-4)" }}>{t(activities.length > 0 ? "feed.partialError.description" : "feed.error.description")}</div>
           {onRetry && <Button variant="primary" size="sm" onClick={() => { retryMeasurement(); onRetry?.(); }}>{t(activities.length > 0 ? "feed.partialError.retry" : "feed.error.retry")}</Button>}
@@ -498,28 +526,26 @@ export default function MobileFeedPage({
       )}
 
       {searchActive && !activitySearch!.loading && activitySearch!.error && (
-        <div role="alert" style={{ padding: "var(--space-8) var(--space-6)", textAlign: "center" }}>
+        <div role="alert" className="mobile-feed-state">
           <div style={{ fontSize: "var(--fs-sm)", marginBottom: "var(--space-4)" }}>{t(filteredActivities.length > 0 ? "feed.partialError.title" : "feed.error.title")}</div>
           <Button variant="primary" size="sm" onClick={() => { retryMeasurement(); activitySearch!.retry(); }}>{t("feed.error.retry")}</Button>
         </div>
       )}
 
       {!(searchActive ? activitySearch!.loading || activitySearch!.error : loading || error) && filteredActivities.length === 0 && (
-        <div style={{ padding: "var(--space-8) var(--space-6)", textAlign: "center" }}>
+        <div className="mobile-feed-state">
           <div aria-hidden="true" style={{ fontSize: "var(--fs-4xl)", marginBottom: 'var(--space-3)' }}>{sportFilter === "all" ? getDisciplineIcon(null) : <SportIcon sport={sportFilter} size={ICON_SIZE.xl} style={{ margin: "0 auto" }} />}</div>
           <div style={{ fontSize: "var(--fs-sm)", fontWeight: 600, color: "var(--ink-0)", marginBottom: 'var(--space-2)' }}>{(searchActive && activitySearch!.hasMoreServerResults || moreCandidates) ? t("feed.search.morePossibleTitle") : searchActive ? t("feed.search.emptyTitle") : showNoMatches ? t("feed.noMatches.title") : t("mobileFeed.emptyTitle")}</div>
           <div style={{ fontSize: "var(--fs-sm)", color: "var(--ink-2)" }}>{(searchActive && activitySearch!.hasMoreServerResults || moreCandidates) ? t("feed.search.morePossibleDescription") : searchActive ? t("feed.search.emptyDescription")
             // 「필터나 기간을 바꿔…」 → 종목·기간을 전체로, 「Strava를 연동하거나…」 → 연결 화면.
             : showNoMatches ? <Resolvable resolve={feedFiltersActive ? { to: feedHref({ sport: "all", date: "all" }) } : undefined}>{t("feed.noMatches.description")}</Resolvable>
             : <Resolvable resolve={signedIn ? { to: "/settings/connections" } : undefined}>{t("mobileFeed.emptyDesc")}</Resolvable>}</div>
-          {signedIn && !searchActive && !hasMore && activities.length === 0 && !showNoMatches && <div className="flex gap-3 mt-3"><a href={ORIDER_PLAY_STORE_URL}>Google Play</a><a href={ORIDER_APP_STORE_URL}>App Store</a><Link to="/athlete/me/activities?import=1">{t("todayStrip.importHistory")}</Link></div>}
+          {signedIn && !searchActive && !hasMore && activities.length === 0 && showImportActions && <div className="flex gap-3 mt-3"><a href={ORIDER_PLAY_STORE_URL}>Google Play</a><a href={ORIDER_APP_STORE_URL}>App Store</a><Link to="/athlete/me/activities?import=1">{t("todayStrip.importHistory")}</Link></div>}
 
         </div>
       )}
       <div>
-        {!(searchActive ? activitySearch!.loading : loading) && renderedActivities[0] && <CompactActivityCard key={renderedActivities[0].id} activity={renderedActivities[0]} priority />}
-        <div hidden={searchActive ? activitySearch!.loading : loading}>{supportingCards}</div>
-        {!(searchActive ? activitySearch!.loading : loading) && renderedActivities.slice(1).map((activity, index) => <CompactActivityCard key={activity.id} activity={activity} priority={index < 1} />)}
+        {cards}
       </div>
 
       {!(searchActive ? activitySearch!.loading || activitySearch!.error : loading || error) && (hasHiddenLocalItems || (searchActive ? activitySearch!.hasMoreServerResults : hasMore)) && (

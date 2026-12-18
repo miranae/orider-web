@@ -69,7 +69,7 @@ export const HUBS: Hub[] = [
     ],
     match: (p) =>
       p.startsWith("/explore/") || p.startsWith("/course/") ||
-      p.startsWith("/segment/") || p.startsWith("/event/") || p.startsWith("/live/"),
+      p.startsWith("/segment/") || p.startsWith("/event/") || p.startsWith("/race/") || p.startsWith("/live/"),
   },
   {
     key: "community",

@@ -30,7 +30,7 @@ printf '{}\n' >"$CODEX_HOME/auth.json"
 cat >"$TEST_TMP/bin/git" <<'MOCK'
 #!/usr/bin/env bash
 if [[ "${1:-}" == "-C" ]]; then shift 2; fi
-if [[ "${1:-}" == "diff" && " $* " == *" --binary "* ]]; then
+if [[ "${1:-}" == "diff" && " $* " == *" --no-textconv "* ]]; then
   printf 'diff --git a/scripts/fixture.mjs b/scripts/fixture.mjs\n+export const value = 1;\n'
   exit 0
 fi

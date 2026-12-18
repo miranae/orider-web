@@ -21,12 +21,55 @@ await i18next.init({lng: language, resources: {[language]: namespaces}, interpol
 const now = Date.now();
 const snapshot = spectatorFixture(now);
 if (params.get("state") === "finished") { snapshot.status = "FINISHED"; snapshot.course = null; snapshot.locations = []; }
+if (params.get("state") === "clustered") {
+  const start = snapshot.course!.points[0];
+  snapshot.locations = snapshot.locations.map(rider => ({
+    ...rider, lat: start.lat, lng: start.lon, displayName: rider.displayName.repeat(5),
+    status: "RIDING", sampledAtMs: now,
+  }));
+  snapshot.participants = snapshot.locations.map(({uid, displayName, status}) => ({uid, displayName, status}));
+}
 // 위치 출처 배너(#1952) 화면 확인용 합성 상태.
 const source = (["connecting", "failed", "outage"] as const).find(value => value === params.get("source")) ?? "normal";
+const venue = params.get("venue");
+const freeRide = params.get("state") === "free-ride";
+if (venue === "outdoor" || venue === "indoor") snapshot.venue = venue;
+const firstLocations = snapshot.locations.map((rider, index) => ({
+  ...rider, courseId: null, lat: 37.52 + index * 0.003, lng: 126.94 + index * 0.004,
+  status: "RIDING" as const, sampledAtMs: now,
+}));
+if (freeRide) {
+  snapshot.title = en ? "Evening Han River ride" : "저녁 한강 라이딩";
+  snapshot.course = null;
+  snapshot.locations = [];
+}
+const diagnostics = params.get("diagnostics") === "1";
 function Journey() {
   const [clock, setClock] = useState(now);
+  const [currentSnapshot, setCurrentSnapshot] = useState(snapshot);
+  const [changedSource, setChangedSource] = useState(false);
+  const [renderedUids, setRenderedUids] = useState<string[]>([]);
+  const [renderedSample, setRenderedSample] = useState<number | null>(null);
   useEffect(() => { const timer = setInterval(() => setClock(Date.now()), 1000); return () => clearInterval(timer); }, []);
   const preferences = useSpectatorPreferences("synthetic-viewer", snapshot.groupId, snapshot.eventId);
-  return <MeetingSpectatorView snapshot={snapshot} now={clock} receivedAt={now} locationSource={source} en={en} preferences={preferences.value} onPreferencesChange={preferences.update} />;
+  return <>
+    {freeRide && <div data-testid="position-fixture-controls">
+      <button type="button" onClick={() => setCurrentSnapshot(old => ({...old, locations: firstLocations}))}>Send first positions</button>
+      <button type="button" onClick={() => setCurrentSnapshot(old => ({...old, locations: old.locations.map(rider =>
+        rider.uid === "rider-two" ? {...rider, lng: rider.lng + 0.001, sampledAtMs: Date.now()} :
+        rider.uid === "rider-three" ? {...rider, lng: rider.lng + 0.2, sampledAtMs: Date.now()} : rider)}))}>Send updated positions</button>
+      <button type="button" onClick={() => setChangedSource(value => !value)}>Switch location source</button>
+      <output data-testid="rendered-riders">{renderedUids.join(",")}</output>
+    </div>}
+    {diagnostics && <><button type="button" onClick={() => setCurrentSnapshot(old => ({...old, locations: old.locations.map(rider =>
+      rider.uid === "rider-two" ? {...rider, lng: 126.96, sampledAtMs: now} : rider)}))}>Move test rider</button>
+      <output data-testid="rendered-rider-sample">{renderedSample}</output></>}
+    <MeetingSpectatorView snapshot={currentSnapshot} now={clock} receivedAt={now} locationSource={changedSource ? "connecting" : source} en={en} preferences={preferences.value} onPreferencesChange={preferences.update}
+      onParticipantSamplesRendered={diagnostics || freeRide ? (samples) => {
+        if (freeRide) setRenderedUids(samples.map(sample => sample.uid).sort());
+        const sample = samples.find(value => value.uid === "rider-two");
+        if (sample) setRenderedSample(sample.sampledAtMs - now);
+      } : undefined} />
+  </>;
 }
 createRoot(document.getElementById("root")!).render(<I18nextProvider i18n={i18next}><BrowserRouter><ThemeProvider><OriderThemeProvider><main className="site-shell club-live-page"><Journey /></main></OriderThemeProvider></ThemeProvider></BrowserRouter></I18nextProvider>);

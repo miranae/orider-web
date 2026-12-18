@@ -11,16 +11,19 @@ import { ActivityReanalysisControl } from "../features/activity/detail/ActivityR
 import type { JourneyOutcome } from "../services/journeyMeasurement";
 import { useJourneyReadiness, ownerAnalysisOutcome } from "../hooks/useJourneyReadiness";
 import { activityIndependentRoute } from "../features/activity/detail/activityIndependentRoute";
-import { createPublicActivityClient, isPublicActivityAccessError, type PublicActivityDetail } from "../services/publicActivityDetail";
+import { createPublicActivityClient, type PublicActivityDetail } from "../services/publicActivityDetail";
+import type { PublicActivityReceipt } from "../services/publicActivityDetailCache";
 import ActivityDetailLoading from "../features/activity/detail/ActivityDetailLoading";
 import { useAuthorizedActivityComments } from "../features/activity/detail/useAuthorizedActivityComments";
 import { ActivityPublicAccess, type ActivityPublicAccessState } from "../features/activity/detail/ActivityPublicAccess";
+import { usePublicActivityPhotoInventory } from "../features/activity/detail/usePublicActivityPhotoInventory";
 import type { PublicActivitySessionOptions } from "../hooks/usePublicActivitySession";
 import ActivityMapThumbnailReplaceControl from "../components/activity/ActivityMapThumbnailReplaceControl";
-import { loadActivityDiscovery } from "../services/activityDiscovery";
+import { useCoRiderActivities } from "../hooks/useCoRiderActivities";
 import RouteInventoryReturn from "../features/activity/detail/RouteInventoryReturn";
 import { announceActivityContentChange } from "../services/activityContentChanged";
 import { uploadNativeActivityPhoto } from "../services/nativeActivityPhoto";
+import { expireCachedNativeActivityPhotos, revokeCachedNativeActivityPhoto } from "../services/nativeActivityPhotoCache";
 import { hiddenProviderPhotoIds, stravaOverviewPhotoTotal, withoutHiddenProviderPhotos, withoutHiddenStreamPhotos } from "../features/activity/detail/providerPhotoVisibility";
 import { useProviderPhotoHiding } from "../features/activity/detail/useProviderPhotoHiding";
 import { NativeActivityMemoEditorView, useNativeMemoEditor } from "../components/activity/NativeActivityMemoEditor";
@@ -36,7 +39,7 @@ import { useParams, useSearchParams, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { elapsedRangeFromChartSelection, visualRouteSelection } from "../features/activity/detail/activityRangeSelection";
-import { canonicalActivityChartMetrics, withStravaChartSummary, withCanonicalChartSummary, getPerformanceOverlays } from "../features/activity/detail/activityPerformancePresentation";
+import { canonicalActivityChartMetrics, withStoredAnalysisChartSummary, withCanonicalChartSummary, getPerformanceOverlays } from "../features/activity/detail/activityPerformancePresentation";
 import { ActivityGrowthPanel } from "../features/activity/detail/ActivityGrowthPanel";
 import { ActivityAnalysisSummary } from "../features/activity/detail/ActivityAnalysisSummary";
 import { ActivityPersonalBenchmark } from "../features/activity/detail/ActivityPersonalBenchmark";
@@ -81,6 +84,7 @@ import { getSportLabelKey } from "../utils/sportType";
 import { isIndoorActivity, isVirtualActivityType } from "../utils/indoorActivity";
 import { getDiscipline } from "../utils/disciplineFilter";
 import { isImplausibleAvgSpeed, isImplausibleMaxSpeed } from "../utils/activitySanity";
+import { readSavedActivityAnalysisSummary, savedActivitySummary, withCorrectedCyclingAverages } from "../services/savedActivityMetrics";
 import { getStravaActivityId } from "../utils/stravaActivity";
 import { useFitnessTimeseries } from "../hooks/useFitnessTimeseries";
 import { usePdc } from "../hooks/usePdc";
@@ -94,6 +98,7 @@ import SegmentEffortsCard from "../components/activity/SegmentEffortsCard";
 import { segmentHistoryPath } from "../features/segments/segmentHistoryNavigation";
 import { logClientError } from "../services/errorLogger";
 import { Button, Card, IconButton, Text, ToggleButton, ToggleControls, buttonClass } from "../theme/components";
+import { ActivityRouteReadiness } from "../features/activity/detail/ActivityAnalysisReadiness";
 import { ErrorState } from "../components/redesign";
 import { formatDuration, formatTime, type SegmentEffortData } from "../features/activity/detail/activityDetailUtils";
 import { ActivityStatsGrid, hasSecondaryActivityStats } from "../features/activity/detail/ActivityStatsGrid";
@@ -107,7 +112,6 @@ import { useSegmentMapMedals } from "../features/activity/detail/useSegmentMapMe
 import { resizeImageToWebp } from "../features/activity/detail/imageResize";
 import { useActivityUnitFormatters, useFormatFullDate, useTimeAgo, type UploadedPhoto } from "../features/activity/detail/activityDisplay";
 import { RideActivityRouteButton } from "../features/activity/detail/RideActivityRouteButton";
-import { selectActualCoRiders } from "../utils/coRiders";
 import { isPermissionDeniedError } from "../utils/firebaseErrors";
 import { ActivityShareButton } from "../features/activity/share/ActivityShareButton";
 import type { ActivityShareMetric } from "../features/activity/share/activityShareCard";
@@ -119,10 +123,10 @@ import { fitnessDateKeyFor } from "@shared/training/dateKey";
 import { ICON_SIZE } from "../theme/tokens/icon";
 /** 숨김 목록이 없을 때 매 렌더 같은 배열을 쓰도록 둔다(임시 값 비교가 참조로 흔들리지 않게). */
 const NO_HIDDEN_PROVIDER_IDS: string[] = [];
-export default function ActivityPage({ publicAccess, initialOwnerActivity, initialOwnerActivityVerifiedAt, detailMeasurement, detailRetry }: { publicAccess?: PublicActivitySessionOptions; initialOwnerActivity?: PublicActivityDetail["activity"]; initialOwnerActivityVerifiedAt?: number; detailMeasurement?: (outcome: JourneyOutcome) => void; detailRetry?: () => void } = {}) {
-  return publicAccess ? <ActivityPublicAccess {...publicAccess}>{access => <ActivityPageContent publicAccess={access} detailMeasurement={access.session.detailMeasurement} />}</ActivityPublicAccess> : <ActivityPageContent initialOwnerActivity={initialOwnerActivity} initialOwnerActivityVerifiedAt={initialOwnerActivityVerifiedAt} detailMeasurement={detailMeasurement} detailRetry={detailRetry} />;
+export default function ActivityPage({ publicAccess, initialOwnerActivity, initialOwnerActivityVerifiedAt, ownerReceipt, detailMeasurement, detailRetry }: { publicAccess?: PublicActivitySessionOptions; initialOwnerActivity?: PublicActivityDetail["activity"]; initialOwnerActivityVerifiedAt?: number; ownerReceipt?: PublicActivityReceipt; detailMeasurement?: (outcome: JourneyOutcome) => void; detailRetry?: () => void } = {}) {
+  return publicAccess ? <ActivityPublicAccess {...publicAccess}>{access => <ActivityPageContent publicAccess={access} detailMeasurement={access.session.detailMeasurement} />}</ActivityPublicAccess> : <ActivityPageContent initialOwnerActivity={initialOwnerActivity} initialOwnerActivityVerifiedAt={initialOwnerActivityVerifiedAt} ownerReceipt={ownerReceipt} detailMeasurement={detailMeasurement} detailRetry={detailRetry} />;
 }
-function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerActivityVerifiedAt, detailMeasurement, detailRetry }: { publicAccess?: ActivityPublicAccessState; initialOwnerActivity?: PublicActivityDetail["activity"]; initialOwnerActivityVerifiedAt?: number; detailMeasurement?: (outcome: JourneyOutcome) => void; detailRetry?: () => void }) {
+function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerActivityVerifiedAt, ownerReceipt, detailMeasurement, detailRetry }: { publicAccess?: ActivityPublicAccessState; initialOwnerActivity?: PublicActivityDetail["activity"]; initialOwnerActivityVerifiedAt?: number; ownerReceipt?: PublicActivityReceipt; detailMeasurement?: (outcome: JourneyOutcome) => void; detailRetry?: () => void }) {
   const { firestore } = useFirebaseServices();
   const { t, i18n } = useTranslation("activity");
   const { t: tCommon } = useTranslation("common");
@@ -141,8 +145,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   const [explorationMounted, setExplorationMounted] = useState(false);
   const [analysisExploreOpen, setAnalysisExploreOpen] = useState(false);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
-  const [coRiders, setCoRiders] = useState<Activity[]>([]);
-  const [coRiderIdentity, setCoRiderIdentity] = useState("");
   const [liked, setLiked] = useState(false);
   const [kudosList, setKudosList] = useState<{ userId: string; nickname: string; profileImage?: string | null }[]>([]);
   const [kudosLoaded, setKudosLoaded] = useState(false);
@@ -182,7 +184,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     loadingStreams,
     retryStreams,
     requestStreams,
-    serverMetrics,
+    serverMetrics: rawServerMetrics,
     overview,
     isActivityOwner,
     sport,
@@ -199,8 +201,11 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     revertVirtualPowerPreview,
     activePowerOverride,
   } = analysisModel;
-  const currentCoRiderIdentity = `${activityId ?? ""}:${user?.uid ?? "guest"}:${activity?.groupRideId ?? ""}`;
-  const visibleCoRiders = coRiderIdentity === currentCoRiderIdentity ? coRiders : [];
+  const correctedAverages = sport === "ride" ? readSavedActivityAnalysisSummary(rawServerMetrics.metrics)?.correctedAverages : undefined;
+  const powerPreview = activePowerOverride != null;
+  const serverMetrics = useMemo(() => withCorrectedCyclingAverages(rawServerMetrics, correctedAverages, powerPreview),
+    [rawServerMetrics, correctedAverages, powerPreview]);
+  const visibleCoRiders = useCoRiderActivities(activity, isActivityOwner);
   const stravaSummaryLang = i18n.language?.startsWith("en") ? "en" : "ko";
   const shareDiscipline = getDiscipline(activity?.type);
   // 미지 종목(요가·근력 등)은 종목별 피트니스 시계열이 없다 — uid 를 주지 않아 조회를
@@ -215,23 +220,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   // Photo upload/delete
   const photoServices = useFirebaseServices();
   const uploadedPhotoIdentity = `${activityId ?? ""}:${user?.uid ?? "guest"}`;
-  const [publicPhotosBusy, setPublicPhotosBusy] = useState(false);
-  const [publicPhotosError, setPublicPhotosError] = useState<string | null>(null);
-  const publicPhotoGeneration = useRef(0);
-  useEffect(() => () => { publicPhotoGeneration.current++; }, [publicAccess?.session.client, activityId]);
-  const loadPublicPhotos = async () => {
-    if (!publicAccess || !activityId || publicPhotosBusy) return;
-    const generation = publicPhotoGeneration.current;
-    setPublicPhotosBusy(true); setPublicPhotosError(null);
-    try {
-      const page = await publicAccess.session.client.photos(activityId);
-      if (generation !== publicPhotoGeneration.current) return;
-      publicAccess.session.setDetail(current => current ? { ...current, content: { ...current.content, photos: page.photos }, uploadedPhotosTruncated: page.truncated } : current);
-    } catch (error) {
-      if (generation !== publicPhotoGeneration.current) return;
-      if (isPublicActivityAccessError(error)) publicAccess.session.revokeAccess(); else setPublicPhotosError(t("publicDetail.photosFailed"));
-    } finally { if (generation === publicPhotoGeneration.current) setPublicPhotosBusy(false); }
-  };
+  const publicPhotoInventory = usePublicActivityPhotoInventory(publicAccess);
   const [uploadedPhotoState, setUploadedPhotoState] = useState<{ identity: string; photos: UploadedPhoto[] } | null>(null);
   const uploadedPhotos = uploadedPhotoState?.identity === uploadedPhotoIdentity ? uploadedPhotoState.photos : [];
   const [photoUploading, setPhotoUploading] = useState(false);
@@ -365,7 +354,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     setKudosLoaded(false);
     setKudosTouched(false);
     setLiked(false);
-    setCoRiders([]);
   }, [activityId]);
   // 첫 활동 상세 진입 마일스톤 — 로그인 사용자가 activity 로드 완료 후 1회.
   // deps 를 primitive identity 로 좁혀 setActivity 가 같은 doc 으로 재할당되어도 useEffect 가 안 돎.
@@ -373,30 +361,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     if (!user || !activity) return;
     trackActivationStep(user.uid, "first_activity_open", { activity_id: activity.id });
   }, [user?.uid, activity?.id]);
-  // Fetch co-riders: activities with the same groupRideId
-  useEffect(() => {
-    if (!activity?.groupRideId) {
-      setCoRiders([]);
-      return;
-    }
-
-    let cancelled = false;
-    const identity = currentCoRiderIdentity;
-    loadActivityDiscovery(photoServices, { scope: "groupRide", rideId: activity.groupRideId, anchorActivityId: activity.id, limit: 20 }).then(page => {
-      if (!cancelled) {
-        setCoRiders(selectActualCoRiders(activity, page.items, { serverVerifiedAnchorId: activity.id }));
-        setCoRiderIdentity(identity);
-      }
-    }).catch((err) => {
-      if (cancelled) return;
-      if (isPermissionDeniedError(err)) {
-        setCoRiders([]);
-        return;
-      }
-      logClientError("ActivityPage.bg", err, {});
-    });
-    return () => { cancelled = true; };
-  }, [activity?.groupRideId, activity?.id, currentCoRiderIdentity, photoServices, user]);
 
   // Real-time kudos subscription
   useEffect(() => {
@@ -566,7 +530,8 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     if (!(await dialog.confirm(t("page.deleteConfirm"), { destructive: true }))) return;
     const deletedAt = Date.now();
     await updateDoc(doc(firestore, "activities", activityId), { deletedAt });
-    announceActivityContentChange(activityId);
+    revokeCachedNativeActivityPhoto(photoServices, activityId);
+    announceActivityContentChange(activityId, { membershipMayChange: true, groupRideId: activity?.groupRideId });
     setActivity({ ...activity, deletedAt } as Activity);
     showToast(t("page.deleteToast"), "info");
   };
@@ -574,7 +539,8 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   const handleRestoreActivity = async () => {
     if (!activityId || !user || !isActivityOwner) return;
     await updateDoc(doc(firestore, "activities", activityId), { deletedAt: null });
-    announceActivityContentChange(activityId);
+    expireCachedNativeActivityPhotos(photoServices, activityId);
+    announceActivityContentChange(activityId, { membershipMayChange: true, groupRideId: activity?.groupRideId });
     setActivity({ ...activity, deletedAt: null } as Activity);
     showToast(t("page.restoreToast"));
   };
@@ -584,7 +550,8 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     setActivity({ ...activity, visibility });
     try {
       await updateDoc(doc(firestore, "activities", activity.id), { visibility });
-      announceActivityContentChange(activity.id);
+      expireCachedNativeActivityPhotos(photoServices, activity.id);
+      announceActivityContentChange(activity.id, { membershipMayChange: true, groupRideId: activity.groupRideId });
       showToast(tCommon("activityVisibility.applied", { name: tCommon(activityVisibilityKeys(visibility).name) }));
     } catch (err) {
       setActivity(current => current?.id === activity.id && current.visibility === visibility ? { ...current, visibility: activity.visibility } : current);
@@ -660,6 +627,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     if (!activityId) return;
     if (!(await dialog.confirm(t("page.photoToast.deleteConfirm"), { destructive: true }))) return;
     await updateDoc(doc(firestore, "activity_photos", activityId, "photos", photo.id), { deletedAt: Date.now() });
+    revokeCachedNativeActivityPhoto(photoServices, activityId, photo.id);
     showToast(t("page.photoToast.deleted"));
   };
   // Strava 사진 숨기기·다시 보이기(주인). Strava 원본은 건드리지 않는다.
@@ -738,11 +706,22 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     sampledData, sport, units, recordedRunCadenceUnit, t("analysis.run.cadenceUnit"),
   ), [sampledData, sport, units, recordedRunCadenceUnit, t]);
   const canonicalSummaryMetrics = selectedAnalysis ? null : canonicalActivityChartMetrics(activity, serverMetrics.metrics, !!activePowerOverride);
-  const summaryStats = useMemo(() => withStravaChartSummary(withCanonicalChartSummary(
-    buildSummaryStats(effectiveStreams, streamSensorSummary, { distanceM: activity?.summary?.distance,
+  const { suppressServerPowerMetrics, suppressServerHeartRateMetrics, suppressServerCadenceMetrics } = analysisTabProps ?? {};
+  const summaryStats = useMemo(() => {
+    const observed = buildSummaryStats(effectiveStreams, streamSensorSummary, { distanceM: activity?.summary?.distance,
       movingTimeSec: serverMetrics.metrics?.movingTimeSec ?? activity?.summary?.movingTimeSec
-        ?? (activity?.source === "strava" ? activity.summary.ridingTimeMillis / 1000 : null) }), canonicalSummaryMetrics,
-  ), activity, !!activePowerOverride), [effectiveStreams, streamSensorSummary, canonicalSummaryMetrics, activity, activePowerOverride, serverMetrics.metrics]);
+        ?? (activity?.source === "strava" ? activity.summary.ridingTimeMillis / 1000 : null) });
+    if (!stravaRecordOf(activity)) return withCanonicalChartSummary(observed, canonicalSummaryMetrics);
+    const metrics = serverMetrics.metrics;
+    return withStoredAnalysisChartSummary(observed, {
+      avgSpeedKph: sport === "ride" && isImplausibleAvgSpeed(metrics?.avgSpeedKph) ? null : metrics?.avgSpeedKph,
+      maxSpeedKph: sport === "ride" && isImplausibleMaxSpeed(metrics?.maxSpeedKph) ? null : metrics?.maxSpeedKph,
+      avgPower: suppressServerPowerMetrics ? null : metrics?.avgPower, maxPower: suppressServerPowerMetrics ? null : metrics?.maxPower,
+      avgHr: suppressServerHeartRateMetrics ? null : metrics?.avgHr, maxHr: suppressServerHeartRateMetrics ? null : metrics?.maxHr,
+      avgCadence: suppressServerCadenceMetrics ? null : metrics?.avgCadence, maxCadence: suppressServerCadenceMetrics ? null : metrics?.maxCadence,
+    }, !!activePowerOverride);
+  }, [effectiveStreams, streamSensorSummary, canonicalSummaryMetrics, activity, activePowerOverride, serverMetrics.metrics, sport,
+    suppressServerPowerMetrics, suppressServerHeartRateMetrics, suppressServerCadenceMetrics]);
   const { location: runSplitLocation, onSelectSplit: selectRunSplit } = useRunSplitLocation(activityId, activity?.id, sport === "run", streams, sampledData, resolveObservedDistanceKm(serverMetrics.metrics ?? {}, activity?.summary?.distance));
   // 스플릿 선택은 프로필이 마운트·탭 전환 때도 자동으로 부르므로 드래그를 풀지 않는다.
   // 사용자가 "구간 위치 보기"를 눌렀을 때만 이전 드래그 범위를 풀어 스플릿 하이라이트를 보인다.
@@ -951,6 +930,9 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   const s = activity.summary;
   const latestMetrics = serverMetrics.status === "ready" || serverMetrics.status === "stale" ? serverMetrics.metrics : null;
   const hasCanonicalSensorPresentation = canonicalSummaryMetrics != null;
+  const cyclingAnalysis = activeTab === "analysis" && sport === "ride";
+  const elevationSuspect = cyclingAnalysis && overview.response?.status === "available"
+    && overview.response.presentation.routeLoad?.elevationSuspect === true;
   const powerNeedsPreview = activePowerOverride != null || hasStreamPowerCandidate && !hasCanonicalSensorPresentation;
   const displayedSummary = { ...(hasCanonicalSensorPresentation ? s : selectedSummary ?? s),
     ...(!selectedAnalysis && activity.source === "strava" ? { tss: null, normalizedPower: null, swolf: null } : {}),
@@ -978,7 +960,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
 
   const sharePerformanceMetrics = [
     shareMetric(`${activity.source === "strava" ? "Orider " : ""}${t(sport === "run" ? "analysis.run.hrLoad" : "page.share.tss")}`, activityTss),
-    shareMetric(`${activity.source === "strava" ? "Orider " : ""}${t(activityNp != null ? "page.share.normalizedPower" : sport === "run" ? "stat.runningPower" : "stat.avgPower")}`, activityNp ?? (providerRecord && !activePowerOverride ? latestMetrics?.avgPower : avgPowerValue), "W"),
+    shareMetric(`${activity.source === "strava" ? "Orider " : ""}${t(activityNp != null ? "page.share.normalizedPower" : sport === "run" ? "stat.runningPower" : "stat.avgPower")}`, activityNp ?? (!powerNeedsPreview && (providerRecord || correctedAverages) ? latestMetrics?.avgPower : avgPowerValue), "W"),
     shareMetric("CTL", fitnessAtActivity?.ctl),
     shareMetric("ATL", fitnessAtActivity?.atl),
     shareMetric("TSB", fitnessAtActivity?.tsb, undefined, true),
@@ -996,6 +978,8 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   const canRideActivityRoute = (isActivityOwner || activity.visibility === "everyone") && sport === "ride" && hasTrack;
   const canShowAiAnalysis = sport === "ride" || sport === "run";
   const showElevation = sport === "ride" || sport === "run";
+  const altitude = effectiveStreams?.altitude;
+  const hasElevationSamples = Array.isArray(altitude) && altitude.some(value => value != null && Number.isFinite(value));
 
   // activitySanity 가드 — 비현실 속도 노출 차단용. sport "ride" → discipline "bike".
   const discipline = sport === "ride" ? "bike" : sport === "run" ? "run" : "swim";
@@ -1120,6 +1104,10 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   ] as (SummarySensorMetric | null)[]).filter((metric): metric is SummarySensorMetric => metric != null);
 
   const acceptedLoad = overview.response?.status === "available" ? overview.response.presentation.session.load : null;
+  const storedAnalysisSummary = latestMetrics ? savedActivitySummary(latestMetrics) : null;
+  const storedAverageSpeed = storedAnalysisSummary ? storedAnalysisSummary.averageSpeed : providerRecord
+    ? providerRecord.average_speed == null ? null : providerRecord.average_speed * 3.6
+    : s.averageSpeed;
   const analysisLoad = serverMetrics.metrics?.tss;
   // 두 화면에 표시하는 정밀도가 다른 경우도 사용자가 보는 차이를 안내한다.
   const differentLoadValues = !activePowerOverride && !analysisTabProps?.suppressServerPowerMetrics
@@ -1176,7 +1164,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   // 지도 마커·팝업도 숨긴 Strava 사진을 빼고 그린다.
   const mapPhotos = withoutHiddenStreamPhotos(photos, hiddenProviderIds);
   const overviewPhotoCandidates: OverviewPhoto[] = [
-    ...(isActivityOwner && activity.source === "orider" && uploadedPhotoState?.identity === uploadedPhotoIdentity ? [] : withoutHiddenProviderPhotos(activityOverviewMedia(photos, publishedContent?.photos), hiddenProviderIds)),
+    ...(isActivityOwner && activity.source === "orider" && uploadedPhotoState?.identity === uploadedPhotoIdentity ? [] : withoutHiddenProviderPhotos(activityOverviewMedia(photos, publicPhotoInventory.photos ?? publishedContent?.photos), hiddenProviderIds)),
     ...uploadedPhotos.map(photo => ({ ...photo, id: `upload-${photo.id}`, uploadId: photo.id, ownerId: photo.userId })),
   ];
   // Owner uploads carry deletion/location controls; prefer them over the same published preview.
@@ -1191,6 +1179,9 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     name: effort.name, badge: effort.prRank ? effort.prRank === 1 ? "PR" : effort.prRank === 2 ? "2nd" : "3rd" : `KOM ${effort.komRank}`,
     time: formatTime(effort.elapsedTime),
   })) : (activity.topAchievements ?? []).map((result, index) => ({ id: `published-${index}`, segmentId: result.segmentId, name: result.segmentName, badge: result.type, time: result.time }));
+
+  const analysisPresentation = overview.enabled && !overview.loading && overview.response?.status === "available"
+    ? overview.response.presentation : undefined;
 
   return (
     <div className="site-shell activity-detail">
@@ -1218,7 +1209,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
                   <path d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066m-7.008-5.599l2.836 5.598h4.172L10.463 0l-7 13.828h4.169" />
                 </svg>
               ) : (
-                <img src="/favicon.svg" alt="Orider" className="w-4 h-4" />
+                <img src="/favicon.svg?v=20261215" alt="Orider" className="w-4 h-4" />
               )}
               <span
                 className="inline-flex items-center gap-1 text-[length:var(--fs-sm)] px-1.5 py-0.5 rounded-[var(--r-sm)] font-medium"
@@ -1249,15 +1240,15 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
               <input type="text" value={descriptionText} onChange={e => setDescriptionText(e.target.value)}
                 onBlur={handleSaveDescription}
                 onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); handleSaveDescription(); } if (e.key === "Escape") setEditingDescription(false); }}
-                autoFocus className="ds-text ds-text--page-title bg-transparent outline-none w-full" style={{ borderBottom: "2px solid var(--lime)" }} />
+                autoFocus className="ds-text ds-text--title bg-transparent outline-none w-full" style={{ borderBottom: "2px solid var(--lime)" }} />
             ) : isActivityOwner ? (
               <button type="button" className="group block max-w-full text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lime)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-0)]"
                 onClick={() => { setDescriptionText(activity.description || ""); setEditingDescription(true); }} aria-label={t("page.editTitleAria")}>
-                <Text as="h1" variant="pageTitle">{activity.description || tCommon(getSportLabelKey(activity.type))}
+                <Text as="h1" variant="title">{activity.description || tCommon(getSportLabelKey(activity.type))}
                   <svg className="inline-block w-4 h-4 ml-1.5 text-[var(--ink-3)] group-hover:text-[var(--lime)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
                 </Text>
               </button>
-            ) : <Text data-testid="D1-0" as="h1" variant="pageTitle">{activity.description || tCommon(getSportLabelKey(activity.type))}</Text>}
+            ) : <Text data-testid="D1-0" as="h1" variant="title">{activity.description || tCommon(getSportLabelKey(activity.type))}</Text>}
             <div className="flex flex-col items-start gap-2 mt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
               <span className="text-[length:var(--fs-sm)]" style={{ color: 'var(--ink-2)', wordBreak: "keep-all", lineHeight: 1.5 }}>{formatFullDate(activity.startTime)}</span>
             </div>
@@ -1373,9 +1364,9 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         hiddenProviderCount={isActivityOwner ? hiddenProviderIds.length : 0} providerPhotoBusy={providerPhotos.busy}
         onRestoreProviderPhotos={isActivityOwner && hiddenProviderIds.length ? () => { void providerPhotos.change(hiddenProviderIds.slice(0, 50), false); } : undefined}
         companions={visibleCoRiders} achievements={overviewAchievements}
- coverPhotoId={activity.source === "orider" ? coverPhotoId : null} canChooseCover={activity.source === "orider"} owner={isActivityOwner} viewerId={user?.uid} uploading={photoUploading} canUpload={uploadedPhotos.length < MAX_PHOTOS}
-        loadingPhotos={publicAccess ? publicPhotosBusy : loadingStreams || showStreamSpinner} photoError={publicAccess ? publicPhotosError : (activity.photoCount ?? 0) > overviewPhotos.length ? streamsError : null} canLoadPhotos={!streamsSignInRequired}
-        onSignIn={() => { void signIn(); }} onLoadPhotos={() => { if (publicAccess) { void loadPublicPhotos(); return; } if (streamsError) void retryStreams(); else requestStreams(); }} onUpload={() => photoInputRef.current?.click()}
+        coverPhotoId={activity.source === "orider" ? coverPhotoId : null} coverReceipt={ownerReceipt} canChooseCover={activity.source === "orider"} owner={isActivityOwner} viewerId={user?.uid} uploading={photoUploading} canUpload={uploadedPhotos.length < MAX_PHOTOS}
+        loadingPhotos={publicAccess ? publicPhotoInventory.busy : loadingStreams || showStreamSpinner} photoError={publicAccess ? publicPhotoInventory.failed ? t("publicDetail.photosFailed") : null : (activity.photoCount ?? 0) > overviewPhotos.length ? streamsError : null} canLoadPhotos={publicAccess ? publicPhotoInventory.canLoad : !streamsSignInRequired}
+        onSignIn={streamsSignInRequired ? () => { void signIn(); } : undefined} onLoadPhotos={() => { if (publicAccess) { void publicPhotoInventory.load(); return; } if (streamsError) void retryStreams(); else requestStreams(); }} onUpload={() => photoInputRef.current?.click()}
         onDelete={id => { const photo = uploadedPhotos.find(item => item.id === id); if (photo) void handleDeletePhoto(photo); }}
         onLocate={location => { locatePhoto(location); document.getElementById("activity-route-map")?.scrollIntoView({ behavior: "smooth" }); }}
         onShowResults={() => setActiveTab("segments")} />}
@@ -1392,15 +1383,29 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
           <a href="#activity-route-map" onClick={() => setAnalysisExploreOpen(true)}>{t("analysisReading.explore")}</a>
         </nav>
       </header>}
-      {activeTab === "analysis" && sport === "ride" && overview.enabled && !overview.loading && overview.response?.status === "available" && <ActivityAnalysisSummary presentation={overview.response.presentation} />}
-      {activeTab === "analysis" && sport === "ride" && <div className="activity-analysis-exploration-toggle"><Button variant="outline" aria-expanded={analysisExploreOpen} aria-controls="activity-analysis-exploration" onClick={() => setAnalysisExploreOpen(value => !value)}>{t("analysisReading.exploration")}<ChevronDown size={ICON_SIZE.md} aria-hidden="true" /></Button><Text as="p" variant="caption" tone="tertiary">{t("analysisReading.explorationHint")}</Text></div>}
-      <div id="activity-analysis-exploration" hidden={activeTab === "analysis" && sport === "ride" && !analysisExploreOpen} className="activity-detail-hero" data-analysis={activeTab === "analysis"} data-testid="activity-detail-hero">
+      {activeTab === "analysis" && sport === "ride" && <ActivityAnalysisSummary
+        presentation={analysisPresentation} isOwner={isActivityOwner}
+        serverMetrics={powerPreview ? undefined : serverMetrics}
+        averageHeartRate={suppressServerHeartRateMetrics ? null : storedAnalysisSummary ? storedAnalysisSummary.averageHeartRate : providerRecord ? providerRecord.average_heartrate : s.averageHeartRate}
+        averageCadence={suppressServerCadenceMetrics ? null : storedAnalysisSummary ? storedAnalysisSummary.averageCadence : providerRecord ? providerRecord.average_cadence : s.averageCadence}
+        averageSpeed={storedAverageSpeed != null && Number.isFinite(storedAverageSpeed) && !isImplausibleAvgSpeed(storedAverageSpeed, discipline) ? speedVal(storedAverageSpeed) : undefined} speedUnit={speedUnit}
+        distance={analysisPresentation?.session.distanceKm != null ? distVal(analysisPresentation.session.distanceKm * 1000) : undefined} distanceUnit={distUnit}
+        workKj={activePowerOverride || suppressServerPowerMetrics ? null : latestMetrics?.workKj}
+      />}
+      {activeTab === "analysis" && sport === "ride" && <div className="activity-analysis-exploration-toggle" data-testid="K22-8">
+        <Button variant="outline" aria-expanded={analysisExploreOpen} aria-controls="activity-analysis-exploration" onClick={() => setAnalysisExploreOpen(value => !value)}>{t("analysisReading.exploration")}<ChevronDown size={ICON_SIZE.md} aria-hidden="true" /></Button>
+        <Text as="p" variant="caption" tone="tertiary">{t("analysisReading.explorationHint")}</Text>
+        {!selectedAnalysis && <ActivityRouteReadiness state={serverMetrics} owner={isActivityOwner} hasRoute={publicAccess ? !!(publicAccess.routeParts?.length || activity.thumbnailTrack) : hasTrack} />}
+      </div>}
+      {elevationSuspect && (!analysisExploreOpen || !hasElevationSamples || elevData.length === 0) && <Text as="p" variant="caption" tone="secondary" className="activity-analysis-exploration-toggle">{t("analysisChart.elevationSuspect")}</Text>}
+      <div id="activity-analysis-exploration" hidden={cyclingAnalysis && !analysisExploreOpen} className="activity-detail-hero" data-analysis={activeTab === "analysis"} data-reading-width={cyclingAnalysis || undefined} data-testid="activity-detail-hero">
       <div id="activity-route-map" className="activity-detail-map relative" data-testid="D1-1" ref={runLocationAnchor} tabIndex={hasTrack ? -1 : undefined} role={hasTrack ? "region" : undefined} aria-label={hasTrack ? t("segments.mapRegion") : undefined}>
       {selectedMapSegment && <div className="activity-detail-segment-map-selection">
         <p role="status">{t("segments.selectedOnMap", { name: selectedMapSegment.name })}</p>
         {segmentMapSelection?.requestId !== undefined && <Button variant="outline" size="sm" onClick={returnToSegment}>{t("segments.returnToSegment")}</Button>}
       </div>}
       {(activeTab !== "analysis" || sport !== "ride" || analysisExploreOpen || explorationMounted) && <ActivityMediaPanel key={moderationScope}
+        routeVisible={cyclingAnalysis ? analysisExploreOpen : undefined}
         allowOwnerPreview={!publicAccess}
         publicRouteParts={publicAccess?.routeParts}
         activity={activity}
@@ -1452,11 +1457,11 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         </Card>
       )}
       {showElevation && elevData.length > 0 && (
-        <div ref={analysisRangeAnchor} tabIndex={-1} role="region" aria-label={t("detail.chartsTitle")}><ActivityPerformanceCharts embedded analysisStyle canonicalSummary={!!providerRecord || hasCanonicalSensorPresentation} sourceLabel={providerRecord && !activePowerOverride ? "Strava" : undefined} powerPreview={activePowerOverride != null}
+        <div ref={analysisRangeAnchor} tabIndex={-1} role="region" aria-label={t("detail.chartsTitle")}><ActivityPerformanceCharts embedded analysisStyle canonicalSummary={!!providerRecord || hasCanonicalSensorPresentation} elevationSuspect={elevationSuspect} powerPreview={activePowerOverride != null}
           chartIdentity={visualIdentity} rawStreams={effectiveStreams} sensorSelectionContext={sensorSelectionContext}
           selectedElapsedRange={rangeSelection.selection} rawElapsedAxis={rangeSelection.axis} sourceIndices={sourceIndices}
           visualRange={visualRange} onVisualRangeChange={setVisualRange} hoverIndex={hoverIndex} segments={chartSegments}
-          hasElevation={!!effectiveStreams?.altitude?.some(value => value != null && Number.isFinite(value))}
+          hasElevation={hasElevationSamples}
           elevData={elevData} availableOverlays={availableOverlays} activeOverlays={activeOverlays ?? new Set(availableOverlays.map(item => item.key))}
           focusedOverlayKey={focusedOverlayKey} toggleOverlay={toggleOverlay} chartOverlays={chartOverlays}
           hoverPoint={hoverPoint} summaryStats={summaryStats} sport={sport} recordedRunCadenceUnit={recordedRunCadenceUnit}
@@ -1468,7 +1473,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
           range={rangeSelection.selection ? rangeSelection.chartRange : [0, sampledData.length - 1]}
           onRangeChange={rangeSelection.enabled && rangeSelection.sampledAxis && rangeSelection.selection && !visualRange ? rangeSelection.selectChart : undefined}
           onHoverIndex={handleElevHover} chartHighlightRange={chartHighlightRange}
-          metrics={serverMetrics.metrics} powerSource={streamSensorSummary?.powerSource}
+          metrics={serverMetrics.metrics} powerSource={streamSensorSummary?.powerSource} recording={cyclingAnalysis && !selectedAnalysis ? { activity, state: serverMetrics } : undefined}
         /></div>
       )}
 
@@ -1526,7 +1531,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         </div>
       </Modal>
       <input ref={photoInputRef} type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
-      {activeTab === "compare" && isActivityOwner && <ActivityGrowthPanel activity={activity} metrics={serverMetrics.metrics} currentMetricsStatus={serverMetrics.status} isOwner={isActivityOwner} comparisonOnly />}
+      {activeTab === "compare" && isActivityOwner && <ActivityGrowthPanel activity={activity} metrics={rawServerMetrics.metrics} currentMetricsStatus={rawServerMetrics.status} isOwner={isActivityOwner} comparisonOnly />}
 
       {activeTab === "overview" && <div data-testid="D1-2" className="space-y-4">
 
@@ -1580,11 +1585,12 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
       {/* 러닝 인트로 — 기록 갱신 축하 + 쉬운 말 해석 요약 (§3.4a, §1) */}
       <RunActivityIntro detail={runDetail} activityId={activityId} gapSecPerKm={runGapSecPerKm} />
 
-      {sport === "ride" ? <ActivityAnalysisBody summaryOutside
-        overview={overview} isOwner={isActivityOwner} preview={activePowerOverride != null}
+      {sport === "ride" ? <ActivityAnalysisBody intensityRoute={{ id: activity.id, userId: activity.userId, thumbnailTrack: activity.thumbnailTrack, parts: publicAccess?.routeParts }}
+        summaryOutside showAveragePower={correctedAverages?.averagePower != null} overview={overview} isOwner={isActivityOwner} preview={activePowerOverride != null}
         ftpW={serverMetrics.metrics?.contextSnapshot?.ftp ?? null} totalCalories={providerRecord ? latestMetrics?.caloriesKcal ?? null : stripStats.caloriesKcal.value}
         storedLoad={!activePowerOverride && !analysisTabProps?.suppressServerPowerMetrics && (serverMetrics.status === "ready" || serverMetrics.status === "stale") ? serverMetrics.metrics?.tss ?? null : null}
         sharedStats={providerRecord ? { averagePower: latestMetrics?.avgPower ?? null, averageCadence: latestMetrics?.avgCadence ?? null, averageHeartRate: latestMetrics?.avgHr ?? null, maxHeartRate: latestMetrics?.maxHr ?? null } : { averagePower: stripStats.avgPower.value, averageCadence: stripStats.avgCadence.value, averageHeartRate: stripStats.avgHr.value, maxHeartRate: stripStats.maxHr.value }}
+        serverMetrics={serverMetrics}
         analysisProps={analysisTabProps ? { ...analysisTabProps, onSignIn: () => { void signIn(); } } : null}
         timeline={null}
         provenance={differentLoadValues ? <Text as="p" variant="caption" tone="secondary">{t("detail.loadValuesDescription")}{serverMetrics.status === "stale" ? ` · ${t("detail.previousAnalysisValue")}` : ""}</Text> : null}

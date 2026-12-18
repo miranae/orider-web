@@ -207,7 +207,10 @@ describe("PaneAccount nickname save", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
 
     fireEvent.change(input, { target: { files: [file] } });
-    await screen.findByRole("dialog", { name: "profile.cropTitle" });
+    const reopened = await screen.findByRole("dialog", { name: "profile.cropTitle" });
+    // Esc 리스너는 다이얼로그의 passive effect 가 초기 포커스를 옮긴 직후 등록한다.
+    // DOM 에 보인 것만으로는 그 effect 가 아직 안 돌았을 수 있어(부하 시 Esc 유실), 포커스 이동을 기다린다.
+    await waitFor(() => expect(reopened).toContainElement(document.activeElement as HTMLElement | null));
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 

@@ -1,22 +1,38 @@
 import { useTranslation } from "react-i18next";
 import { Trash2 } from "lucide-react";
-import { Button, IconButton, Stack, Text, cn } from "../../theme/components";
+import { Button, IconButton, Stack, Text, ToggleButton, cn } from "../../theme/components";
 
 // 목록 위: 첫 불러오기·빈 상태·실패만. 30초 백그라운드 갱신 중엔 목록을 그대로 두고 문구를 띄우지 않는다.
 // 빈 페이지라도 커서가 남아 있으면(숨긴 행만 읽은 경우) "알림 없음" 대신 아래 더 보기만 둔다.
-export function NotificationInboxStatus({ loading, failed, empty, onRetry, hasMore = false, deleteFailed = false }: {
-  empty: boolean; loading: boolean; failed: boolean; onRetry: () => void; hasMore?: boolean; deleteFailed?: boolean;
+export function NotificationInboxStatus({ loading, failed, empty, onRetry, hasMore = false, deleteFailed = false, history = false, bulkFailed = false }: {
+  empty: boolean; loading: boolean; failed: boolean; onRetry: () => void; hasMore?: boolean; deleteFailed?: boolean; history?: boolean; bulkFailed?: boolean;
 }) {
   const { t } = useTranslation("common");
   const showEmpty = empty && !loading && !failed && !hasMore;
   const showLoading = empty && loading;
-  if (!showEmpty && !showLoading && !failed && !deleteFailed) return null;
+  if (!showEmpty && !showLoading && !failed && !deleteFailed && !bulkFailed) return null;
   return <div style={{ padding: "var(--space-4)", textAlign: showEmpty || showLoading ? "center" : undefined }}>
     <Stack gap="var(--space-2)">
-      {showEmpty && <Text tone="tertiary">{t("label.noNotifications")}</Text>}
+      {showEmpty && <Text tone="tertiary">{t(history ? "notif.noHistory" : "notif.noUnread")}</Text>}
       {showLoading && <Text role="status" tone="tertiary">{t("notif.loading")}</Text>}
+      {bulkFailed && <Text role="alert">{t("notif.markAllFailed")}</Text>}
       {deleteFailed && <Text role="alert">{t("notif.deleteFailed")}</Text>}
       {failed && <><Text role="alert">{t("notif.failed")}</Text><Stack direction="row" wrap><Button size="sm" variant="outline" onClick={onRetry}>{t("notif.retry")}</Button></Stack></>}
+    </Stack>
+  </div>;
+}
+
+export function NotificationInboxControls({ history, onSelect, canMarkAll, markingAll, onMarkAll }: {
+  history: boolean; onSelect: (history: boolean) => void; canMarkAll: boolean; markingAll: boolean; onMarkAll: () => void;
+}) {
+  const { t } = useTranslation("common");
+  return <div style={{ padding: "var(--space-2) var(--space-3)" }}>
+    <Stack direction="row" wrap gap="var(--space-2)">
+      <ToggleButton selected={!history} onClick={() => onSelect(false)}>{t("notif.inbox")}</ToggleButton>
+      <ToggleButton selected={history} onClick={() => onSelect(true)}>{t("notif.history")}</ToggleButton>
+      {!history && (canMarkAll || markingAll) && <Button size="sm" variant="ghost" disabled={markingAll} onClick={onMarkAll}>
+        {t(markingAll ? "notif.markingAll" : "button.markAllRead")}
+      </Button>}
     </Stack>
   </div>;
 }

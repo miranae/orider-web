@@ -4,3 +4,29 @@
 .home-today-header h2 { min-width: 0; flex: 1 1 calc(var(--space-8) * 2); }
 .home-today-strip a { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .home-today-weekly { display: grid; gap: var(--space-4); min-width: 0; }
+.home-today-condition-body { display: grid; gap: var(--space-2); }
+.home-today-fitness-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  padding: var(--space-2);
+  border-radius: var(--r-md);
+  background: var(--bg-2);
+}
+.home-today-fitness-metrics > div {
+  display: grid;
+  gap: var(--space-0-5);
+  min-width: 0;
+  text-align: center;
+}
+.home-today-fitness-metrics > div + div {
+  border-left: var(--dim-divider-thickness) solid var(--line-soft);
+}
+.home-today-fitness-metrics dd { margin: 0; }
+.home-today-fitness-metrics--with-threshold { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* 고스트 sm 링크는 좌우 안쪽 여백(space-3)만큼 글자가 카드 본문선에서 밀린다 — 여백만큼 바깥으로 당겨 글자선을 맞추고 누르는 영역은 유지. */
+.home-today-secondary { display: grid; gap: var(--space-3); min-width: 0; padding-top: var(--space-4); border-top: var(--dim-divider-thickness) solid var(--line-soft); }
+.home-today-secondary > * { min-width: 0; }
+/* 일정·보조 카드가 모두 없으면 구분선만 남지 않게 — 안에 그릴 것이 없을 때 칸 자체를 숨긴다. */
+.home-today-secondary:empty { display: none; }

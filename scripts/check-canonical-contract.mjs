@@ -47,9 +47,12 @@ function main() {
     ['training/physicalRideEvidence.fixture.json', '9af4d9021447b1049b37f82dec9edc51216f07437b1f6830a15c1b179afaf93f'],
     ['training/physicalRideEvidence.ts', '49172ee603a27165a777b07d519cf83ab7419a96fc5e55911d3a2ff0d2f353f3'],
     ['training/activityLoad.ts', '4bf4343c2c66be877c5ffbf78e1d2cc8f98c1610d2ce5356e0a624abe7e1649b'],
-    ['training/metabolism.ts', '717615ac5d04842ee57981e9fee7bdef915079356befb8f35a10caee366d296b'],
+    // Server #4399 (fb855f9b8) and profile validation from #4404 (68a5a0071).
+    ['training/metabolism.ts', '1d4033dab912328063e3699d560337683ca6deb96a010db0071f352d0949bf1d'],
+    ['training/activity-calories-profile.ts', '7acd8791de1722579cfe3684aa46fdfb5e8689ff63d1a91857feda4fe00794cf'],
+    ['training/__fixtures__/activityCalories.golden.json', '847df5e8bee0836204647f0622193afa267971dcb6bf33183dabbc6fffb058da'],
     ['training/planMetrics.ts', '954ff82007acf63420fd345512502a3fea3bae1af5818ffb8a6d00909a2f9ac6'],
-  ['training/acceptedActivityLoad.ts', 'd03e722e60bb7579cfd53e6e1e80eb51d4962f10944449c552c622627995e4f6'],
+    ['training/acceptedActivityLoad.ts', 'adbda691510764099c7ce529992a29a8ce9748d7e9984b4960a9a55aed498e43'],
     ['training/effectiveExecutionPrescription.ts', 'cac6fc75f2e0168feeb229492501b7d14e92ac66f30e71a853cb4bc5f4345ad4'],
     ['training/fitnessLoadLifecycle.ts', '553c8cdcf73a6e43184d426ceda810f1997e1cd5aa748ecd68bbe3cc33c13014'],
     ['training/dateKey.ts', '183d97c472f55f0e7a7867b3f1f1f842243cd26ed600bc3f8095c534fe3b2199'],
@@ -113,8 +116,9 @@ function main() {
   }
 
   // overview wire 의미도 미러가 보존해야 한다 — 표시값만 맞아도 추정/잠정이 빠지면 계약 드리프트다.
+  // miranae/orider-g1-web#4552: 추정 파워 TSS의 출처를 추가한 dev 머지본.
   const overview = readFileSync(new URL('../shared/types/activity-overview.ts', import.meta.url), 'utf8');
-  if (createHash('sha256').update(overview).digest('hex') !== 'da7f1bd309c822a594c7597ec0723e041cdb6db99e501792ebbcdf026feee1b6') errors.push('overview 전체 계약 mirror가 backend 합의본과 다르다');
+  if (createHash('sha256').update(overview).digest('hex') !== '65849a2a016be9534baa34e07f1af8df170455cae26b4761ac15bac7459a3b23') errors.push('overview 전체 계약 mirror가 backend 합의본과 다르다');
   if (!/power:\s*[^;]*"estimated"/.test(overview)) errors.push('overview power estimated 의미가 없다');
   if (!/ftpVerificationRequired\?:\s*boolean/.test(overview)) errors.push('overview FTP 확인 필요 의미가 없다');
 

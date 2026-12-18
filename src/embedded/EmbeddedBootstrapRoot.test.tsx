@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => {
     planRunStarter: undefined as unknown,
     planBackgroundRefreshKeys: [] as unknown[],
     logClientError: vi.fn(),
+    analysisClosed: false,
     surfaceReadyCallbacks: {
       activityAnalysis: null as (() => void) | null,
       fitness: null as ((status?: "cached" | "fresh" | "error", contentComplete?: boolean) => void) | null,
@@ -120,12 +121,17 @@ vi.mock("../services/appHandoff", () => ({
 }));
 
 vi.mock("./surfaces/ActivityAnalysisSurface", () => ({
-  default: function MockActivityAnalysisSurface({ onReady }: { onReady: () => void }) {
+  default: function MockActivityAnalysisSurface({ onReady, onFirstContent, onError, retryKey }: import("./surfaces/ActivityAnalysisSurface").ActivityAnalysisSurfaceProps) {
     const services = useFirebaseServices();
+    const closed = mocks.analysisClosed;
+    useEffect(() => {
+      if (closed) onError("streams_load_failed");
+    }, [closed, onError, retryKey]);
     mocks.surfaceHookMounts();
     mocks.surfaceServices(services);
     mocks.surfaceReadyCallbacks.activityAnalysis = onReady;
-    return <div data-testid="analysis-surface" />;
+    if (closed) return null;
+    return <div data-testid="analysis-surface"><button onClick={() => onFirstContent?.(123)}>first analysis content</button></div>;
   },
 }));
 
@@ -254,6 +260,7 @@ describe("EmbeddedBootstrapRoot session gate", () => {
     mocks.surfaceServices.mockClear();
     mocks.fitnessSurfaceMounts.mockClear();
     mocks.planSurfaceMounts.mockClear();
+    mocks.analysisClosed = false;
     mocks.surfaceLifecycle.mockClear();
     mocks.surfaceReadyCallbacks.activityAnalysis = null;
     mocks.surfaceReadyCallbacks.fitness = null;
@@ -413,6 +420,20 @@ describe("EmbeddedBootstrapRoot session gate", () => {
     expect(ready.payload.capabilities.includes("embedded-persistent-auth-v1")).toBe(verified);
   });
 
+  it("rejects the invite field before announcing capability support", async () => {
+    let finishPersistence!: (value: boolean) => void;
+    mocks.persistenceReadiness = new Promise(resolve => { finishPersistence = resolve; });
+    const bridge = createFakeBridge();
+    renderBootstrap(bridge, "/ko/embed/event/event/meeting/club/event", "event-detail");
+    await act(async () => bridge.emit(hostMessage("host.authorize", { expectedUid: "owner-1", contractVersion: 1 })));
+    act(() => bridge.emit(hostMessage("host.sessionAccepted", { ...acceptedPayload(), invite: "ABCD2345" }, "session")));
+    expect(bridge.sent).toContainEqual({
+      type: "surface.error", payload: { code: "invalid_host_payload" }, requestId: "session",
+    });
+    expect(bridge.sent.some(message => message.type === "bootstrap.ready")).toBe(false);
+    await act(async () => finishPersistence(false));
+  });
+
   it("화면이 닫힌 뒤 끝난 저장 검사로 늦은 부트스트랩을 보내지 않는다", async () => {
     let resolve!: (value: boolean) => void;
     mocks.persistenceReadiness = new Promise((done) => { resolve = done; });
@@ -458,6 +479,8 @@ describe("EmbeddedBootstrapRoot session gate", () => {
           "surface-selection-request-id-v1",
           "run-start-scheduled-v1",
           "host.courseRide.v1",
+          "host.meetingRide.v1",
+          "host.meetingInvite.v1", "host.meetingInviteBinding.v1",
           "club-detail-embed-v1",
           "course-detail-embed-v1",
           "segment-detail-embed-v1",
@@ -465,6 +488,7 @@ describe("EmbeddedBootstrapRoot session gate", () => {
           "records-studio-embed-v1",
           "app-menu-embed-v1",
           "host.signInRequest.v1",
+          "host.shareImage.v1",
           "host.lifecycle",
           "host.themeChanged",
         ],
@@ -504,6 +528,27 @@ describe("EmbeddedBootstrapRoot session gate", () => {
       requestId: undefined,
     });
     expect(bridge.sent.some((message) => message.type === "telemetry.event")).toBe(false);
+  });
+
+  it("reports a closed analysis to the host and accepts retry after reopening", async () => {
+    mocks.analysisClosed = true;
+    const bridge = createFakeBridge();
+    renderBootstrap(bridge);
+    await act(async () => bridge.emit(hostMessage("host.authorize", { expectedUid: "owner-1", contractVersion: 1 })));
+    act(() => bridge.emit(hostMessage("host.sessionAccepted", acceptedPayload())));
+
+    await waitFor(() => expect(bridge.sent.filter(message => message.type === "surface.error")).toEqual([
+      { type: "surface.error", payload: { code: "streams_load_failed" }, requestId: undefined },
+    ]));
+    expect(screen.queryByTestId("analysis-surface")).not.toBeInTheDocument();
+
+    mocks.analysisClosed = false;
+    act(() => bridge.emit(hostMessage("host.retry", {}, "retry-analysis")));
+    expect(await screen.findByTestId("analysis-surface")).toBeVisible();
+    act(() => mocks.surfaceReadyCallbacks.activityAnalysis?.());
+    expect(bridge.sent).toContainEqual({
+      type: "surface.ready", payload: { activityId: "activity-1" }, requestId: undefined,
+    });
   });
 
   it("keeps coach navigation within the accepted session and follows the native tab on reselection", async () => {

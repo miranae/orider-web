@@ -21,6 +21,8 @@ import { logClientError } from "../services/errorLogger";
 import { useAuth } from "../contexts/AuthContext";
 import type { Activity } from "@shared/types";
 import { useMobile } from "../hooks/useMobile";
+import { TrainingLogSearchField, TrainingLogSearchResults } from "../features/training/log/TrainingLogSearch";
+import { useTrainingLogSearch } from "../features/training/log/useTrainingLogSearch";
 import MobileLogPage from "../components/mobile/MobileLogPage";
 import SportFilterTabs from "../components/mobile/SportFilterTabs";
 import ImportActivityModal from "../components/mobile/ImportActivityModal";
@@ -679,6 +681,8 @@ export default function TrainingLogPage({ recordsOnly = false }: { recordsOnly?:
     return () => media.removeEventListener("change", update);
   }, []);
 
+  const desktopSearch = useTrainingLogSearch(monthActivities, sportFilter, !isMobile && !isNarrowLayout);
+
   const fitnessReturn = comparisonState?.fitnessPeriodReturn;
   const safeFitnessReturn = fitnessReturn?.uid === user?.uid && typeof fitnessReturn?.pathname === "string" && /^\/(?:ko\/|en\/)?coach\/(?:analysis|condition)$/.test(fitnessReturn.pathname) && typeof fitnessReturn.search === "string" && typeof fitnessReturn.hash === "string" ? fitnessReturn : null;
   const fitnessPeriodReturnLink = safeFitnessReturn && <LocalizedLink to={safeFitnessReturn}>{t("fitness:periodLoad.return")}</LocalizedLink>;
@@ -701,14 +705,6 @@ export default function TrainingLogPage({ recordsOnly = false }: { recordsOnly?:
   }
 
   if (isMobile || isNarrowLayout) {
-    if (failedMonths.has(selectedMonthKey)) {
-      return (
-        <div style={{ padding: "var(--space-4)" }}>
-          {planRecordHeader}
-          <ErrorState title={tCommon("error.title")} onRetry={retryMonth} />
-        </div>
-      );
-    }
     return (
       <>
       {planRecordHeader}
@@ -726,7 +722,8 @@ export default function TrainingLogPage({ recordsOnly = false }: { recordsOnly?:
         representativeCandidates={monthCandidates}
         year={selectedMonth.year}
         month={selectedMonth.month}
-        loading={!loadedMonths.has(selectedMonthKey)}
+        loading={!loadedMonths.has(selectedMonthKey) && !failedMonths.has(selectedMonthKey)}
+        monthError={failedMonths.has(selectedMonthKey) ? <ErrorState title={tCommon("error.title")} onRetry={retryMonth} /> : undefined}
         aggregateUnavailable={representativeState.loading || representativeState.error}
         onChangeMonth={shiftMonth}
       />
@@ -744,6 +741,7 @@ export default function TrainingLogPage({ recordsOnly = false }: { recordsOnly?:
       <header data-testid="P1-1" className="training-log-header">
         <div className="training-log-heading">
           <Text as="span" variant="caption" tone="secondary">{t("page.logActivities", { count: kpi.count })}</Text>
+          <TrainingLogSearchField search={desktopSearch} />
         </div>
         <div className="training-log-notes">
           {kpi.tssEstimated && <Text as="p" variant="caption" tone="secondary">{t("log.estimateBasis")}</Text>}
@@ -770,6 +768,7 @@ export default function TrainingLogPage({ recordsOnly = false }: { recordsOnly?:
 
       {/* ── 바디 ───────────────────────────────────────────────────── */}
       <div data-testid="P1-0" className="training-log-body">
+        {desktopSearch.active ? <TrainingLogSearchResults search={desktopSearch} /> : <>
 
         {/* 월 네비게이션 */}
         <div className="training-log-month-nav">
@@ -948,7 +947,7 @@ export default function TrainingLogPage({ recordsOnly = false }: { recordsOnly?:
             ))}
           </div>
         </Card>}
-
+        </>}
       </div>
       <ImportActivityModal open={importOpen} onClose={closeImport} />
     </div>

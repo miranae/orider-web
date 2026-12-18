@@ -83,9 +83,13 @@ describe("group post editing", () => {
     fireEvent.click(screen.getByRole("button", { name: "로그인하고 클럽 참여하기" }));
     await waitFor(() => expect(state.signIn).toHaveBeenCalledTimes(1));
     expect(mockCallableInvocations.some(call => call.name === "joinGroupPublic")).toBe(false);
+    expect(mockCallableInvocations.some(call => call.name === "updateMyClubHome")).toBe(false);
     state.isAnonymous = false; state.roleError = null;
     view.rerender(<Page />);
     await waitFor(() => expect(screen.getByTestId("C1-3-1")).toBeInTheDocument());
+    await waitFor(() => expect(mockCallableInvocations.filter(call => call.name === "updateMyClubHome")).toEqual([
+      { name: "updateMyClubHome", data: { action: "seen", groupId: "group-1", scope: "posts" } },
+    ]));
     expect(useGroupMemberRole).toHaveBeenLastCalledWith("group-1", "owner");
     expect(screen.queryByTestId("public-club-preview")).not.toBeInTheDocument();
   });

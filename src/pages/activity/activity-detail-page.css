@@ -79,7 +79,7 @@
 .activity-detail .activity-stats-primary:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .activity-stats-primary > div { padding: var(--space-3); border-bottom: 0 !important; }
 .activity-stats-primary > div:last-child { border-right: 0 !important; }
-.activity-stats-primary .ds-text--eyebrow { font-size: var(--fs-xs); letter-spacing: normal; }
+.activity-stats-primary .ds-text--eyebrow { letter-spacing: normal; }
 .activity-stats-primary .ds-text--data-large { font-size: var(--fs-xl); }
 .activity-stats-primary .ds-text--unit { font-size: var(--fs-xs); }
 /* "추가 기록 보기" 펼침: 카드 안 최소 44 행, 본문 17, 아래 화살표 20. */
@@ -92,7 +92,7 @@
 .activity-detail-secondary-stats > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: calc(var(--space-1) * -1); }
 .activity-stats-secondary > div { padding: var(--space-3); }
 .activity-stats-secondary .ds-text--data-large { font-size: var(--fs-xl); }
-.activity-stats-secondary .ds-text--eyebrow { font-size: var(--fs-xs); letter-spacing: normal; }
+.activity-stats-secondary .ds-text--eyebrow { letter-spacing: normal; }
 .activity-stats-secondary .ds-text--unit { font-size: var(--fs-xs); }
 .activity-detail-resizable-map { position: relative; height: 16rem; min-height: 12rem; }
 .activity-detail-route-frame[data-map-expanded="true"] .activity-detail-resizable-map { height: max(16rem, min(70dvh, 46rem)); }
@@ -101,7 +101,7 @@
 /* 메뉴(3선)는 오른쪽 위 모서리에 띄워 제목·날짜가 카드 폭을 다 쓰게 한다 — 이름 줄만 메뉴 폭만큼 비운다 */
 .activity-detail-header .activity-detail-header__menu { position: absolute; top: var(--space-2); right: var(--space-2); }
 .activity-detail-header__name-row { padding-inline-end: calc(var(--space-7) + var(--space-3)); }
-.activity-detail-header .ds-text--page-title { font-size: var(--fs-xl); font-weight: 700; letter-spacing: normal; }
+.activity-detail-header .ds-text--title { font-weight: 700; letter-spacing: normal; }
 .activity-detail-summary { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 @media (min-width: 64rem) {
   .activity-detail-header { padding: var(--space-5); }
@@ -201,8 +201,6 @@
 .activity-analysis-table thead th { color: var(--ink-2); font-weight: 500; }
 .activity-analysis-zone { display: grid; gap: var(--space-3); min-width: 0; }
 .activity-analysis-zone-value { display: grid; gap: var(--space-1); min-width: 6rem; }
-.activity-analysis-zone-track { display: block; height: var(--space-2); width: 100%; background: var(--bg-3); border-radius: var(--r-sm); overflow: hidden; }
-.activity-analysis-zone-track > span { display: block; height: 100%; border-radius: inherit; }
 @media (min-width: 60rem) { .activity-analysis-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .activity-analysis-domains .activity-benchmark-reading { max-width: none; }
@@ -230,12 +228,12 @@
 .activity-detail-hero[data-analysis="true"] .activity-detail-resizable-map { height: 15.625rem; }
 .activity-detail-hero[data-analysis="true"] .activity-detail-route-frame[data-map-expanded="true"] .activity-detail-resizable-map { height: max(16rem, min(70dvh, 46rem)); }
 .activity-detail-summary[hidden] { display: none; }
-.activity-detail-chart-workspace { min-width: 0; }
+.activity-detail-chart-workspace, .activity-detail-hero[data-reading-width="true"] > * { min-width: 0; }
 
 .activity-mobile-records { display: grid; gap: var(--space-3); margin-block: 0; min-width: 0; } /* 부모 간격 16 에 여백 16 이 더해져 32 였다 */
 
 /* Reading layout: bounded measure, paired comparable data, supporting detail on demand. */
-.activity-detail-analysis-content { width: 100%; max-width: 68rem; margin-inline: auto; }
+.activity-detail-hero[data-reading-width="true"], .activity-detail-analysis-content { width: 100%; max-width: 68rem; margin-inline: auto; }
 .activity-analysis-intro { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-4); flex-wrap: wrap; }
 .activity-analysis-intro > div { display: grid; gap: var(--space-2); }
 .activity-analysis-intro > nav { grid-column: 1 / -1; }
@@ -253,18 +251,20 @@
 .activity-power-comparison__header > div:first-child { display: grid; gap: var(--space-2); flex: 1 1 20rem; }
 .activity-analysis-topic__body > p { max-width: 65ch; }
 #activity-tab-panel, #activity-route-map { scroll-margin-top: 10rem; }
-@media (min-width: 60rem) { .activity-analysis-zones { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 60rem) { .activity-analysis-zones:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* The summary reads as an interpretation followed by explained measures on both sizes. */
 .activity-analysis-summary { display: grid; gap: var(--space-6); }
 .activity-analysis-summary__reading { display: grid; gap: var(--space-3); max-width: 70ch; }
 .activity-analysis-summary__tags { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.activity-analysis-summary__metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); border-top: 1px solid var(--line-soft); padding-top: var(--space-5); }
+.activity-analysis-summary__metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-5); border-top: 1px solid var(--line-soft); padding-top: var(--space-5); }
+.activity-analysis-summary__metrics:empty { display: none; }
+.activity-analysis-summary__gauge { grid-column: 1 / -1; display: grid; gap: var(--space-3); }
 .activity-analysis-exploration-toggle { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-4); }
 .activity-detail-hero[hidden] { display: none; }
 .activity-analysis-comparison-reading { display: grid; gap: var(--space-2); max-width: 70ch; padding-block: var(--space-3); border-top: 1px solid var(--line-soft); }
 @media (max-width: 40rem) {
-  .activity-analysis-summary__metrics { grid-template-columns: 1fr; gap: var(--space-5); }
+  .activity-analysis-summary__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
   .activity-analysis-exploration-toggle { align-items: stretch; flex-direction: column; }
 }
 
@@ -285,3 +285,5 @@
 
 .activity-power-basis { display: grid; gap: var(--space-2); align-content: end; }
 .activity-analysis-zone > .activity-overview-zones { align-content: start; }
+
+.activity-analysis-intensity-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }

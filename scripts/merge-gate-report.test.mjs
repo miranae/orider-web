@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -70,4 +70,104 @@ test("a review record that cannot be read fails the report instead of showing no
   assert.throws(() => renderGateReport({ ...input, reviewJson: "{broken" }));
   assert.throws(() => renderGateReport({ ...input, reviewJson: "[]" }), /리뷰 기록 형식/u);
   assert.match(renderGateReport({ ...input, reviewJson: "" }), /AI 리뷰: \*\*결과 없음\*\*/u);
+});
+
+test("review transfer is bound to an open issue, the reviewed head and the remaining gates", t => {
+  const dir = mkdtempSync(join(tmpdir(), "merge-review-transfer-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const repo = join(dir, "repo");
+  mkdirSync(join(repo, "scripts"), { recursive: true });
+  mkdirSync(join(repo, "node_modules"));
+  mkdirSync(join(dir, "bin"));
+  const write = (file, content) => writeFileSync(join(repo, "scripts", file), content);
+  const git = (...args) => execFileSync("git", ["-c", "user.name=Gate Test", "-c", "user.email=gate@example.test",
+    "-c", "commit.gpgsign=false", ...args], { cwd: repo, encoding: "utf8" }).trim();
+  write("codex-review.sb", "sandbox fixture");
+  symlinkSync("../../external-sentinel", join(repo, "scripts", "codex-review-external-link.fixture"));
+  git("init", "-q", "-b", "fixture");
+  git("add", ".");
+  git("commit", "-qm", "base");
+  git("branch", "dev");
+  git("remote", "add", "origin", ".");
+  git("fetch", "-q", "origin", "dev");
+  write("merge-pr.sh", readFileSync(new URL("./merge-pr.sh", import.meta.url)));
+  write("merge-gate-report.mjs", readFileSync(new URL("./merge-gate-report.mjs", import.meta.url)));
+  write("review-policy.mjs", 'console.log("test review policy");');
+  write("review-context.mjs", `import { writeFileSync } from "node:fs";
+writeFileSync(process.argv.at(-1), JSON.stringify({ contexts: [""] }));`);
+  write("merge-review.mjs", `import { readFileSync, writeFileSync } from "node:fs";
+const request = JSON.parse(readFileSync(process.argv[2], "utf8"));
+if (request.head !== process.env.TEST_HEAD) process.exit(1);
+const findings = "BLOCKER test finding";
+writeFileSync(request.output, JSON.stringify({ state: "BLOCK", provider: "mock", findings }));
+console.log(findings);`);
+  write("gate-vitest.mjs", 'if (process.env.TEST_FAILURE === "vitest") process.exit(1);');
+  write("merge-check-policy.mjs", 'if (process.env.TEST_FAILURE === "checks") process.exit(1);');
+  git("add", ".");
+  git("commit", "-qm", "gate under test");
+  const head = git("rev-parse", "HEAD");
+  const other = "a".repeat(40);
+  const stub = (name, body) => writeFileSync(join(dir, "bin", name), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 });
+  // The gate uses macOS mktemp -t prefixes. Give the fixture portable templates.
+  stub("mktemp", `if [[ "$1" == -d ]]; then
+  command -p mktemp -d "$TEST_TMP/$3.XXXXXX"
+else
+  command -p mktemp "$TEST_TMP/$2.XXXXXX"
+fi`);
+  stub("npm", "exit 0");
+  stub("npx", "exit 0");
+  stub("gh", `case "$1 $2" in
+  "issue view") [[ "$3" == 7 || "$3" == 8 ]] && echo OPEN || echo CLOSED ;;
+  "pr view")
+    oid="$TEST_HEAD"
+    if [[ "$5" == *mergeable* && "$TEST_FAILURE" == changed ]]; then oid="$TEST_OTHER"; fi
+    printf '{"state":"OPEN","isDraft":false,"baseRefName":"dev","headRefName":"feat/test","headRefOid":"%s","mergeStateStatus":"%s","mergeable":"MERGEABLE"}\\n' "$oid" "$TEST_MERGE_STATE"
+    ;;
+  "api user") echo mock ;;
+  "pr comment") cp "$5" "$TEST_REPORT" ;;
+  "pr merge") printf '%s\\n' "$@" >"$TEST_MERGE_CALL"; exit 1 ;;
+  *) exit 1 ;;
+esac`);
+  const report = join(dir, "report");
+  const mergeCall = join(dir, "merge-call");
+  const accept = ["--accept-review-blockers", "7,8"];
+  const run = (flags, { expected = head, failure = "", mergeState = "CLEAN" } = {}) => {
+    const { status, stdout, stderr, error } = spawnSync("bash", ["scripts/merge-pr.sh", "1", ...flags], {
+      cwd: repo, encoding: "utf8", timeout: 20_000,
+      env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}`, MERGE_PR_EXPECTED_HEAD_SHA: expected,
+        TEST_HEAD: head, TEST_OTHER: other, TEST_FAILURE: failure, TEST_MERGE_STATE: mergeState,
+        TEST_REPORT: report, TEST_MERGE_CALL: mergeCall, TEST_TMP: dir },
+    });
+    assert.ifError(error);
+    return { status, output: stdout + stderr };
+  };
+
+  const dryRun = run([...accept, "--no-merge"]);
+  assert.equal(dryRun.status, 0, dryRun.output);
+  assert.match(dryRun.output, /BLOCKER test finding/);
+  assert.match(dryRun.output, /리뷰 BLOCK 수용.*#7, #8/);
+  assert.throws(() => readFileSync(report), { code: "ENOENT" });
+  for (const [flags, options, error] of [
+    [accept, { expected: other }, /게이트 시작: PR head/],
+    [accept, { mergeState: "BEHIND" }, /고정 head가 BEHIND/],
+    [["--accept-review-blockers", "7,9"], {}, /이슈 #9 상태가 OPEN이 아닙니다/],
+    [["--accept-review-blockers", "7,"], {}, /콤마로 구분한 이슈 번호/],
+    [[...accept, "--no-review"], {}, /--no-review와 함께 사용할 수 없습니다/],
+    [accept, { failure: "changed" }, /머지 직전: PR head/],
+    [accept, { failure: "vitest" }, /embedded Firebase isolation 실패/],
+    [accept, { failure: "checks" }, /GitHub 검사 정책 미통과/],
+    [[], { expected: "" }, /코드 리뷰 BLOCK — 머지 중단/],
+  ]) {
+    const result = run(flags, options);
+    assert.notEqual(result.status, 0, result.output);
+    assert.match(result.output, error);
+    assert.throws(() => readFileSync(mergeCall), { code: "ENOENT" });
+  }
+
+  const mockedMerge = run(accept);
+  assert.match(mockedMerge.output, /gh pr merge 실패/);
+  assert.match(readFileSync(report, "utf8"), /리뷰 BLOCK 수용.*#7, #8/);
+  assert.match(readFileSync(report, "utf8"), /AI 리뷰: \*\*BLOCK\*\*/);
+  assert.deepEqual(readFileSync(mergeCall, "utf8").trim().split("\n"),
+    ["pr", "merge", "1", "--squash", "--match-head-commit", head]);
 });

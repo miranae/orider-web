@@ -126,7 +126,8 @@ describe("러닝 분석 게이트", () => {
     const metrics = gpsOnlyRunMetrics().metrics!;
     const splits = [{ km: 1, paceSec: 300 }, { km: 2, paceSec: 310 }, { km: 2.5, paceSec: 320 }, { km: 3, paceSec: NaN }];
     const onSelectSplit = vi.fn();
-    const { rerender } = render(<RunAnalysisPanel metrics={{ ...metrics, splits, distanceKm: 2.5 }} onSelectSplit={onSelectSplit} />);
+    const { container, rerender } = render(<RunAnalysisPanel metrics={{ ...metrics, splits, distanceKm: 2.5 }} onSelectSplit={onSelectSplit} />);
+    expect(container.querySelector('[data-analysis-section="splits"]')).toBeNull();
     expect(onSelectSplit).toHaveBeenLastCalledWith(splits[0]);
     const rows = within(screen.getByRole("group", { name: "km별 페이스 탐색" })).getAllByRole("button");
     fireEvent.keyDown(rows[0]!, { key: "ArrowDown" });
@@ -458,10 +459,13 @@ it.each([true, false])("explains missing activity-time HR reference in empty zon
   const props = { sport: "ride" as const, streams: { time: [], distance: [] } as unknown as ActivityStreams,
     renderSections: assembled ? ((sections: import("./AnalysisTab").ActivityAnalysisSections) => <>{sections.zones}</>) : undefined };
   const { rerender } = render(<AnalysisTab {...props} isOwner />);
-  expect(within(screen.getByRole("region", { name: "analysis.zones.hr" })).getByText("overviewEvidence.hrContextMissing")).toBeInTheDocument();
-  // Allowed visitors receive the same activity-time reference explanation.
+  const zone = () => within(screen.getByRole("region", { name: "analysis.zones.hr" }));
+  const ownerNotice = assembled ? "analysisReading.hrZonesLockedOwner" : "overviewEvidence.hrContextMissing";
+  expect(zone().getByText(ownerNotice)).toBeInTheDocument();
+  if (assembled) expect(zone().getByRole("link", { name: ownerNotice })).toHaveAttribute("href", expect.stringContaining("focus=max-hr"));
   rerender(<AnalysisTab {...props} isOwner={false} />);
-  expect(within(screen.getByRole("region", { name: "analysis.zones.hr" })).getByText("overviewEvidence.hrContextMissing")).toBeInTheDocument();
+  expect(zone().getByText(assembled ? "analysisReading.hrZonesLockedOther" : ownerNotice)).toBeInTheDocument();
+  expect(zone().queryByRole("link")).not.toBeInTheDocument();
   state.metrics = { ...state.metrics, metrics: { ...state.metrics.metrics!, contextSnapshot: { maxHr: 190 } } } as UseActivityMetricsState;
   rerender(<AnalysisTab {...props} isOwner />);
   expect(screen.queryByText("overviewEvidence.hrContextMissing")).not.toBeInTheDocument();
@@ -518,4 +522,36 @@ it("keeps a stale saved running curve and record in the real analysis panel", ()
  expect(within(panel).getByText("5:21/km")).toBeVisible();
  expect(within(panel).getByText("20:00")).toBeVisible();
  expect(within(panel).queryByRole("button")).not.toBeInTheDocument();
+});
+
+it("embedded canonical running keeps pace zones and split anchors on the real early return", () => {
+  state.metrics = gpsOnlyRunMetrics();
+  state.metrics = { ...state.metrics, metrics: { ...state.metrics.metrics!, avgHr: 145, hrZoneSec: [60, 120, 80, 0, 0], maxHr: 180 } };
+  render(<AnalysisTab activityId="run-anchor" sport="run" embeddedSections isOwner
+    streams={{ time: [], distance: [] } as unknown as ActivityStreams} />);
+  expect(screen.getByTestId("K22-2")).toContainElement(screen.getByTestId("run-efforts"));
+  expect(screen.getByTestId("K22-3")).toHaveAttribute("data-analysis-section", "zones");
+  const target = screen.getByTestId("K22-4");
+  expect(target).toBeInTheDocument();
+  expect(target).toContainElement(screen.getByTestId("run-split-profile"));
+  expect([...screen.getByTestId("run-analysis").querySelectorAll('[data-analysis-section="splits"]')]).toEqual([target]);
+});
+
+it("표시 가능한 부분 구간은 이동 대상으로 삼고 결측·무효·타이머 불일치 안내는 수동 탐색만 유지한다", () => {
+  const metrics = gpsOnlyRunMetrics().metrics!;
+  const partial = { km: 0.5, paceSec: 305 };
+  const { rerender } = render(<RunAnalysisPanel embeddedSections metrics={{ ...metrics, splits: [partial] }} />);
+  const target = screen.getByTestId("K22-4");
+  expect(target).toHaveAttribute("data-analysis-section", "splits");
+  expect(within(target).getByTestId("run-split-profile")).toBeVisible();
+  for (const splits of [[], [{ km: 0, paceSec: 300 }, { km: 1, paceSec: NaN }]]) {
+    rerender(<RunAnalysisPanel embeddedSections metrics={{ ...metrics, splits }} />);
+    expect(target).not.toHaveAttribute("data-analysis-section");
+    expect(within(target).getByText("analysis.run.splitsUnavailable")).toBeVisible();
+  }
+  rerender(<RunAnalysisPanel embeddedSections metrics={{ ...metrics,
+    runMetrics: { ...metrics.runMetrics!, splitTimeStatus: "native_timer_mismatch" },
+  }} />);
+  expect(target).not.toHaveAttribute("data-analysis-section");
+  expect(within(target).getByText("analysis.run.splitTimerMismatch")).toBeVisible();
 });

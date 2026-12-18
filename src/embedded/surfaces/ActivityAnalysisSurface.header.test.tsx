@@ -2,6 +2,8 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ActivityAnalysisSurface from "./ActivityAnalysisSurface";
 
+vi.mock("../../contexts/LocaleContext", () => ({ useLocale: () => ({ units: "metric" }) }));
+
 const state = vi.hoisted(() => ({ isOwner: false }));
 vi.mock("../../hooks/useActivityAnalysisModel", () => ({ useActivityAnalysisModel: () => ({
   activity: { id: "a1", nickname: "다른라이더", profileImage: null, description: "한강 라이딩", type: "Ride", startTime: Date.UTC(2026, 9, 1, 3) },
@@ -10,6 +12,11 @@ vi.mock("../../hooks/useActivityAnalysisModel", () => ({ useActivityAnalysisMode
   analysisTabProps: { activityId: "a1", isOwner: state.isOwner },
   retryActivity: vi.fn(), retryStreams: vi.fn(),
 }) }));
+// 비소유자 활동은 공개 접근 경로(ActivityPublicAccess)를 거친다 — 공개 세션이 허가된 모델을 넘긴 상태를 재현한다.
+vi.mock("../../features/activity/detail/ActivityPublicAccess", () => ({
+  ActivityPublicAccess: ({ children }: { children: (value: unknown) => unknown }) =>
+    children({ model: { activity: { id: "a1" }, metrics: { status: "ready", metrics: null } } }),
+}));
 vi.mock("../../features/activity/detail/ActivityOverviewEvidence", () => ({ default: () => <div /> }));
 vi.mock("../../components/AnalysisTab", () => ({ default: () => <div data-testid="analysis" /> }));
 

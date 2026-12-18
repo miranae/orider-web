@@ -16,8 +16,8 @@ export function athletePhotoIdentity(photo: Pick<AthletePhoto, "url" | "nativePh
   return isNativePhotoReference(photo.nativePhoto) ? JSON.stringify([photo.nativePhoto.activityId, photo.nativePhoto.photoId]) : photo.url;
 }
 
-function GalleryPhotoImage({ src, caption, thumbnail = false, native = false }: {
-  src: string; caption: string | null; thumbnail?: boolean; native?: boolean;
+function GalleryPhotoImage({ src, caption, thumbnail = false, onDecodeFailure }: {
+  src: string; caption: string | null; thumbnail?: boolean; onDecodeFailure?: (url: string) => void;
 }) {
   const { t } = useTranslation("athlete");
   const services = useFirebaseServices();
@@ -30,7 +30,8 @@ function GalleryPhotoImage({ src, caption, thumbnail = false, native = false }: 
     loading={thumbnail ? "lazy" : undefined}
     onError={() => {
       setFailedUrl(src);
-      logClientError("AthletePhotoGallery.image", new Error(native ? "athlete-photo/image-decode-failed" : "athlete-photo/image-load-failed"),
+      onDecodeFailure?.(src);
+      logClientError("AthletePhotoGallery.image", new Error(onDecodeFailure ? "athlete-photo/image-decode-failed" : "athlete-photo/image-load-failed"),
         { placement: thumbnail ? "thumbnail" : "viewer" }, services, viewer);
     }}
   />;
@@ -64,7 +65,7 @@ export default function AthletePhotoGallery({ photos: inputPhotos, cover = false
     <Modal open={!!photo} onClose={() => setSelected(null)} title={t("profile.recentPhotos")} maxWidth="max-w-4xl">
       {photo && <div className="athlete-photo-viewer">
         {!photo.nativePhoto ? <GalleryPhotoImage key={photo.url} src={photo.url} caption={photo.caption} />
-          : nativePreview.url ? <GalleryPhotoImage key={nativePreview.url} src={nativePreview.url} caption={photo.caption} native />
+          : nativePreview.url ? <GalleryPhotoImage key={nativePreview.url} src={nativePreview.url} caption={photo.caption} onDecodeFailure={nativePreview.rejectImage} />
           : <Text role="status">{activityT(nativePreview.error ? "publicDetail.photosFailed" : "detail.loadingData")}</Text>}
         {photo.nativePhoto && nativePreview.error != null && <Button size="sm" onClick={nativePreview.retry}>{activityT("page.retry")}</Button>}
         {photo.caption && <p>{photo.caption}</p>}

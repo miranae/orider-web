@@ -1,5 +1,7 @@
+import { clearFocusedClub, isFocusedClubPath, readFocusedClub } from "./features/group/focusedClub";
+import { clearDepartedMeetingInvite, meetingInviteUrlToClean, stashMeetingInvite } from "./features/group/meetingInviteEntry";
 import MeetingInviteRedirect from "./pages/group/MeetingInviteRedirect";
-import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useRef, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -78,6 +80,7 @@ const EventsPage = lazyTimed("EventsPage", () => import("./pages/EventsPage"));
 const EventCreatePage = lazyTimed("EventCreatePage", () => import("./pages/EventCreatePage"));
 const EventOrganizerPage = lazyTimed("EventOrganizerPage", () => import("./pages/EventOrganizerPage"));
 const EventDetailPage = lazyTimed("EventDetailPage", () => import("./pages/event/EventDetailPage"));
+const RaceDetailPage = lazyTimed("RaceDetailPage", () => import("./pages/race/RaceDetailPage"));
 const EventDashboardPage = lazyTimed("EventDashboardPage", () => import("./pages/event/EventDashboardPage"));
 const EventLivePage = lazyTimed("EventLivePage", () => import("./pages/event/EventLivePage"));
 const EventResultsPage = lazyTimed("EventResultsPage", () => import("./pages/event/EventResultsPage"));
@@ -239,6 +242,8 @@ export function AppRoutes() {
           <Route path="event/create" element={<EventCreatePage />} />
           {/* Event detail page route */}
           <Route path="event/:eventId" element={<EventDetailPage />} />
+          {/* 외부 대회 상세(#2203) */}
+          <Route path="race/:raceId" element={<RaceDetailPage />} />
           <Route path="event/:eventId/host" element={<EventDashboardPage />} />
           <Route path="event/:eventId/host/edit" element={<EventEditPage />} />
           <Route path="event/:eventId/host/participants" element={<EventParticipantsPage />} />
@@ -425,7 +430,23 @@ function CoachTodayRedirect() {
 }
 export default function App() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { pathname, search, hash, state } = location;
+  const needsInviteCleanup = meetingInviteUrlToClean(pathname, search, hash);
+  useEffect(() => {
+    if (needsInviteCleanup) {
+      const cleanUrl = new URL(`${pathname}${search}${hash}`, window.location.origin);
+      stashMeetingInvite(cleanUrl);
+      void navigate({ pathname, search: cleanUrl.search, hash: cleanUrl.hash }, { replace: true, state });
+      return;
+    }
+    clearDepartedMeetingInvite(pathname);
+    const focus = readFocusedClub();
+    if (focus && !isFocusedClubPath(pathname, focus)) clearFocusedClub();
+  }, [pathname, search, hash, state, needsInviteCleanup, navigate]);
 
+  // An in-app router navigation can enter these routes without reloading the document.
+  if (needsInviteCleanup) return null;
   if (isEmbeddedRoutePath(location.pathname)) {
     return (
       <Suspense fallback={<LoadingSpinner />}>

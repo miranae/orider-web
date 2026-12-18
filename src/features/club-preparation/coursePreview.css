@@ -2,7 +2,7 @@
 .cp-course-summary>div { display:grid; gap:var(--space-1); }
 .cp-course-summary span { display:flex; align-items:center; gap:var(--space-2); font-size:var(--fs-sm); color:var(--ink-2); }
 .cp-course-summary strong { font-size:var(--fs-2xl); color:var(--ink-0); font-weight:750; }
-.cp-course-summary small { font-size:var(--fs-base); font-weight:500; color:var(--ink-2); }
+.cp-course-summary small { font-size:var(--fs-sm); font-weight:500; color:var(--ink-2); }
 .cp-course-summary>p { grid-column:1/-1; font-size:var(--fs-sm); color:var(--ink-2); }
 .cp-course-preview { display:grid; gap:var(--space-4); }
 .cp-course-preview>p { font-size:var(--fs-sm); }

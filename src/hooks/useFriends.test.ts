@@ -12,10 +12,16 @@ import {
 } from "../__tests__/mocks/firebase";
 import { createMockFriend, createMockFriendRequest } from "../__tests__/fixtures/mockData";
 import { MemoryRouter } from "react-router-dom";
-import { AuthProvider } from "../contexts/AuthContext";
+import { useFriendListSignal } from "../features/ride-world/useFriendListSignal";
+import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
+import { AuthProvider, useAuth } from "../contexts/AuthContext";
 import { ToastProvider } from "../contexts/ToastContext";
 import React from "react";
-import { getDoc } from "firebase/firestore";
+import { getDoc, getDocsFromServer } from "firebase/firestore";
+import { followWorldSignal } from "../features/ride-world/followWorldSignal";
+import { resetRuntimeConfigForTests } from "../services/runtimeConfig";
+
+vi.mock("../features/ride-world/followWorldSignal", () => ({ followWorldSignal: vi.fn(() => () => {}) }));
 
 function wrapper({ children }: { children: React.ReactNode }) {
   return React.createElement(
@@ -89,6 +95,49 @@ describe("useFriends", () => {
       expect(result.current.requests.length).toBe(1);
     });
     expect(result.current.requests[0]?.nickname).toBe("Requester");
+  });
+
+  it("re-reads only the signaled list and ignores duplicate revisions", async () => {
+    resetRuntimeConfigForTests({ firebaseProjectId: "miranae-orider-g1", worldAccountSignalsEnabled: true });
+    try {
+      simulateLogin({ uid: "uid-1" });
+      const path = "users/uid-1/sent_friend_requests";
+      setCollectionDocs(path, [{ id: "target", targetNickname: "Recipient" }]);
+      const reads = vi.mocked(getDocsFromServer);
+      reads.mockClear();
+      const { result } = renderHook(() => useFriends(), { wrapper });
+      await waitFor(() => expect(result.current.sentRequests).toHaveLength(1));
+      const receive = vi.mocked(followWorldSignal).mock.lastCall![2];
+      const frame = { v: 1, type: "friend-list_signal", list: "sent", revision: "1767590000:000000001" };
+      reads.mockClear();
+      setCollectionDocs(path, []);
+      act(() => { receive(frame); receive(frame); });
+      await waitFor(() => expect(result.current.sentRequests).toHaveLength(0));
+      expect(reads).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ _collectionPath: path }));
+    } finally {
+      resetRuntimeConfigForTests();
+    }
+  });
+
+  it("uses the first home feed signal as a baseline and reports a later revision only", async () => {
+    resetRuntimeConfigForTests({ firebaseProjectId: "miranae-orider-g1", worldAccountSignalsEnabled: true });
+    try {
+      simulateLogin({ uid: "uid-1" });
+      const changed = vi.fn();
+      vi.mocked(followWorldSignal).mockClear();
+      renderHook(() => useFriendListSignal(useFirebaseServices(), useAuth().user, changed, false), { wrapper });
+      await waitFor(() => expect(followWorldSignal).toHaveBeenCalled());
+      const receive = vi.mocked(followWorldSignal).mock.lastCall![2];
+      const initial = { v: 1, type: "friend-list_signal", list: "friends", revision: "1767590000:000000001" };
+      expect(receive(initial)).toBe(true);
+      expect(receive(initial)).toBe(true);
+      expect(changed).not.toHaveBeenCalled();
+      const revision = "1767590000:000000002";
+      expect(receive({ ...initial, revision })).toBe(true);
+      expect(changed).toHaveBeenCalledExactlyOnceWith("friends", revision);
+    } finally {
+      resetRuntimeConfigForTests();
+    }
   });
 
   it("fails closed synchronously across account switch and logout", async () => {

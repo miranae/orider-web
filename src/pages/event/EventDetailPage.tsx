@@ -58,7 +58,7 @@ import "../../features/event/detail/event-profile.css";
 import { cancelEventRegistration } from "../../features/event/detail/cancelRegistration";
 import { buildOriderSharePayload, shareOrCopy } from "../../features/share/oriderShareText";
 import { buildEventIcs, downloadIcsFile, icsFileName } from "../../features/event/detail/generateIcs";
-import { createEventShareImage, shareEventImage } from "../../features/event/share/eventShareCard";
+import { decodePolyline } from "../../utils/polyline";
 import { isEmulatorRuntime } from "../../services/runtimeConfig";
 import { buildEventFollowPayload, followerExists } from "../../features/event/detail/eventFollow";
 import { useGroup } from "../../hooks/useGroup";
@@ -67,6 +67,7 @@ import { ICON_SIZE } from "../../theme/tokens/icon";
 
 const ElevationChart = lazy(() => import("../../components/ElevationChart"));
 const RouteMap = lazy(() => import("../../components/RouteMap"));
+const EventShareCardDialog = lazy(() => import("../../features/event/share/EventShareCardDialog"));
 
 /** 이보다 트랙에서 멀리 떨어진 웨이포인트는 프로필·지도에 찍지 않는다(m). */
 const OFF_TRACK_LIMIT_M = 2_000;
@@ -113,6 +114,7 @@ export default function EventDetailPage() {
     }]),
   ) as Record<WpLane, { label: string; color: string; icon: string }>;
   const [event, setEvent] = useState<EventDetail | null>(null);
+  const [shareCardOpen, setShareCardOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -682,6 +684,13 @@ export default function EventDetailPage() {
   const distanceM = finiteMetric(courseData?.distance ?? singleLinkedCourse?.distance);
   const gainM = finiteMetric(courseData ? (hasUsableElevation ? courseData.elevationGain : null) : singleLinkedCourse?.elevationGain);
   const highM = courseData ? (hasUsableElevation ? courseData.maxElevation : null) : singleLinkedCourse?.elevationHigh;
+  // 참가 카드(#2166) — 화면에 보이는 코스 거리·상승고도·경로를 그대로 쓴다. 값이 없는 칸은 넣지 않는다.
+  const shareCardRoute = courseData?.latlng?.length ? courseData.latlng
+    : singleLinkedCourse?.polyline ? decodePolyline(singleLinkedCourse.polyline, 300) : undefined;
+  const shareCardMetrics = [
+    ...(distanceM == null ? [] : [{ label: t("shareCard.metric.distance"), value: `${(distanceM / 1000).toFixed(1)} km` }]),
+    ...(gainM == null ? [] : [{ label: t("shareCard.metric.elevation"), value: `${Math.round(gainM).toLocaleString()} m` }]),
+  ];
   const metrics = [
     { label: t("detail.metric.distance"), value: distanceM == null ? "—" : (distanceM / 1000).toFixed(1), unit: "km", explanation: t(courseData ? "detail.metric.distanceGpx" : "detail.metric.distanceLinked") },
     { label: t("detail.metric.elevationGain"), value: gainM == null ? "—" : Math.round(gainM).toString(), unit: "m", explanation: t("detail.metric.elevationGainHelp") },
@@ -800,16 +809,7 @@ export default function EventDetailPage() {
                   </Button></>
                 )}
                 {event.status === "OPEN" && isParticipant && (
-                  <><Button type="button" variant="secondary" size="sm" onClick={async () => {
-                    try {
-                      const file = await createEventShareImage({ eventName: event.name, riderName: user?.displayName || t("detail.defaultNickname"), date: formatDateTime(event.startTime), kind: "registered" });
-                      const result = await shareEventImage(file, event.name);
-                      if (result === "downloaded") showToast(t("shareCard.downloaded"));
-                    } catch (err) {
-                      logClientError("EventDetailPage.shareRegistrationCard", err, { eventId });
-                      showToast(t("detail.toast.shareFailed"));
-                    }
-                  }}><Image size={ICON_SIZE.sm} aria-hidden="true" /> {t("shareCard.registration")}</Button><Button
+                  <><Button type="button" variant="secondary" size="sm" disabled={!user || shareCardOpen} onClick={() => setShareCardOpen(true)}><Image size={ICON_SIZE.sm} aria-hidden="true" /> {t("shareCard.registration")}</Button><Button
                     type="button" variant="secondary" size="sm"
                     disabled={withdrawing || !canCancelRegistration}
                     onClick={() => { void handleCancelRegistration(); }}
@@ -1316,7 +1316,7 @@ export default function EventDetailPage() {
                 <Play size={ICON_SIZE.lg} aria-hidden="true" />
               </div>
               <div>
-                <div className="text-[length:var(--fs-base)] font-semibold" style={{ color: "var(--ink-0)", marginBottom: "var(--space-1-5)" }}>
+                <div className="text-[length:var(--fs-md)] font-semibold" style={{ color: "var(--ink-0)", marginBottom: "var(--space-1-5)" }}>
                   {t("confirm.startEvent")}
                 </div>
                 <div className="text-[length:var(--fs-xs)]" style={{ color: "var(--ink-3)", lineHeight: 1.5 }}>
@@ -1365,6 +1365,24 @@ export default function EventDetailPage() {
           <span aria-hidden="true">✓</span>
           {toast}
         </div>
+      )}
+      {shareCardOpen && user && (
+        <Suspense fallback={null}>
+          <EventShareCardDialog
+            eventId={eventId ?? ""}
+            uid={user.uid}
+            card={{
+              kind: "registered",
+              badge: t("shareCard.badge.registered"),
+              eventName: event.name,
+              riderName: user.displayName || t("detail.defaultNickname"),
+              date: formatDateTime(event.startTime),
+              metrics: shareCardMetrics,
+              route: shareCardRoute,
+            }}
+            onClose={() => setShareCardOpen(false)}
+          />
+        </Suspense>
       )}
     </div>
     </GlossaryProvider>

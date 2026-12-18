@@ -1,4 +1,5 @@
 import { ActivityCoverPhotoControl } from "./ActivityCoverPhotoControl";
+import type { PublicActivityReceipt } from "../../../services/publicActivityDetailCache";
 import { NativeActivityPhotoImage } from "../../../components/activity/NativeActivityPhotoImage";
 import { useNativeActivityPhoto } from "../../../hooks/useNativeActivityPhoto";
 import { isNativePhotoReference, isLegacyActivityPhotoUrl, type NativePhotoReference } from "../../../services/nativeActivityPhoto";
@@ -20,7 +21,7 @@ export interface OverviewAchievement { id: string; segmentId: string; name: stri
 interface Props {
   activityId: string; memo: string | null; memoMono?: boolean; memoGeneratedAt?: number; memoLoading?: boolean; memoError?: boolean; photosKnown?: boolean; memoTruncated?: boolean; photos: OverviewPhoto[]; totalPhotos: number;
   companions: Activity[]; achievements: OverviewAchievement[];
-  coverPhotoId?: string | null; canChooseCover?: boolean; owner: boolean; viewerId?: string; uploading: boolean; canUpload: boolean;
+  coverPhotoId?: string | null; coverReceipt?: PublicActivityReceipt; canChooseCover?: boolean; owner: boolean; viewerId?: string; uploading: boolean; canUpload: boolean;
   loadingPhotos: boolean; photoError?: string | null; canLoadPhotos: boolean;
   onSignIn?: () => void; onLoadPhotos: () => void; onUpload: () => void; onDelete: (id: string) => void; onLocate: (location: [number, number]) => void;
   onShowResults: () => void;
@@ -135,7 +136,7 @@ export default function ActivityOverviewSocial(props: Props) {
           {props.owner && props.onHideProviderPhoto && photo && providerPhotoIdOf(photo) && <IconButton variant="ghost" icon={<EyeOff size={ICON_SIZE.md} />} disabled={props.providerPhotoBusy}
             aria-label={t("overviewSocial.hideProviderPhoto")} title={t("overviewSocial.hideProviderPhoto")} onClick={() => { props.onHideProviderPhoto!(providerPhotoIdOf(photo)!); setSelected(null); }} />}
           {props.canChooseCover && props.owner && props.viewerId && photo?.nativePhoto && photo.ownerId === props.viewerId && <ActivityCoverPhotoControl
-            key={`${activityId}:${props.viewerId}`} activityId={activityId} photoId={photo.nativePhoto.photoId} />}
+            key={`${activityId}:${props.viewerId}`} activityId={activityId} photoId={photo.nativePhoto.photoId} receipt={props.coverReceipt} />}
           {total > safePhotos.length && props.canLoadPhotos && <Button variant="ghost" size="sm" disabled={props.loadingPhotos} onClick={load}>{t(props.photoError ? "page.retry" : props.loadingPhotos ? "detail.loadingData" : "overviewSocial.loadPhotos")}</Button>}
         </div>
         {props.loadingPhotos && <Text as="p" variant="bodySmall" role="status">{t("detail.loadingData")}</Text>}

@@ -3,6 +3,8 @@ import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { callApprovedActivityRead, reportApprovedActivityReadFailure } from "../embedded/callApprovedActivityRead";
 import { isFunctionsGatewayRuntime, getRuntimeConfig, isEmulatorRuntime } from "./runtimeConfig";
 import { announceActivityContentChange } from "./activityContentChanged";
+import { createPublicActivityClient, type PublicActivityDetail } from "./publicActivityDetail";
+import type { PublicActivityReceipt } from "./publicActivityDetailCache";
 
 export interface NativePhotoReference { activityId: string; photoId: string }
 const id = /^[A-Za-z0-9_-]{1,160}$/;
@@ -119,20 +121,37 @@ export async function authorizeNativeActivityPhoto(services: FirebaseServices, p
 }
 
 export interface NativeActivityCover { photoId: string | null; coverRevision: string }
-function coverResult(value: NativeActivityCover): NativeActivityCover {
+function coverResult(value: { photoId: unknown; coverRevision: unknown }): NativeActivityCover {
   if ((value.photoId !== null && (typeof value.photoId !== "string" || !id.test(value.photoId))) ||
     typeof value.coverRevision !== "string" || !value.coverRevision) throw new Error("invalid_cover_response");
-  return value;
+  return { photoId: value.photoId, coverRevision: value.coverRevision };
 }
-export async function loadNativeActivityCover(services: FirebaseServices, activityId: string): Promise<NativeActivityCover> {
-  if (!services.auth.currentUser || services.auth.currentUser.isAnonymous) throw new Error("sign_in_required");
-  const result = await call<{ nativeCoverPhotoId: string | null; nativeCoverRevision: string }>(services, "getActivityPublicDetail", { activityId });
-  return coverResult({ photoId: result.nativeCoverPhotoId, coverRevision: result.nativeCoverRevision });
+export async function loadNativeActivityCover(
+  services: FirebaseServices, activityId: string, receipt?: PublicActivityReceipt, refresh = false,
+): Promise<NativeActivityCover> {
+  const viewer = services.auth.currentUser;
+  if (!viewer || viewer.isAnonymous) throw new Error("sign_in_required");
+  const signedInAt = viewer.metadata?.lastSignInTime;
+  const coverFrom = (detail: PublicActivityDetail) => {
+    assertPhotoViewer(services, viewer);
+    if (viewer.metadata?.lastSignInTime !== signedInAt) throw new Error("account_changed");
+    if (detail.activity?.id !== activityId || detail.activity.userId !== viewer.uid) throw new Error("activity_owner_changed");
+    return coverResult({ photoId: detail.nativeCoverPhotoId, coverRevision: detail.nativeCoverRevision });
+  };
+  const { readPublicActivityDetail } = await import("./publicActivityDetailCache");
+  const authorized = await readPublicActivityDetail(services, activityId, async () => {
+    const detail = await createPublicActivityClient(services).load(activityId);
+    coverFrom(detail);
+    return detail;
+  }, { handoff: receipt, force: refresh });
+  return coverFrom(authorized.detail);
 }
 export async function setNativeActivityCover(services: FirebaseServices, activityId: string, photoId: string | null, expectedCoverRevision: string): Promise<NativeActivityCover> {
   if (!services.auth.currentUser || services.auth.currentUser.isAnonymous) throw new Error("sign_in_required");
   if (!id.test(activityId) || (photoId !== null && !id.test(photoId)) || !expectedCoverRevision) throw new Error("invalid_cover_request");
-  return coverResult(await call<NativeActivityCover>(services, "setActivityCoverPhoto", { activityId, photoId, expectedCoverRevision }));
+  const result = coverResult(await call<NativeActivityCover>(services, "setActivityCoverPhoto", { activityId, photoId, expectedCoverRevision }));
+  announceActivityContentChange(activityId);
+  return result;
 }
 
 /**

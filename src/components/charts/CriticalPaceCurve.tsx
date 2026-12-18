@@ -72,7 +72,12 @@ export default function CriticalPaceCurve({ color = "var(--amber)", stableSelect
 
   const durations = [...new Set([...recentPoints, ...prevPoints].map(point => point.durationSec))].sort((a, b) => a - b);
   const selected = selectedDuration != null && durations.includes(selectedDuration) ? selectedDuration : stableSelection ? [1800, 1200, 300].find(duration => durations.includes(duration)) ?? durations[0] ?? null : null;
-  const durationLabel = (seconds: number) => seconds < 60 ? `${seconds}s` : seconds % 3600 !== 0 ? `${capDecimals(seconds / 60)}m` : `${capDecimals(seconds / 3600)}h`;
+  // #1990: "22m" 은 분인지 미터인지 헷갈린다 — 단위는 번역 리소스에서 가져온다(참고선·축·읽기 카드·표 공통).
+  const durationLabel = (seconds: number) => seconds < 60 ? t("charts.criticalPace.unitSec", { n: seconds })
+    : seconds % 3600 !== 0 ? t("charts.criticalPace.unitMin", { n: capDecimals(seconds / 60) })
+    : t("charts.criticalPace.unitHour", { n: capDecimals(seconds / 3600) });
+  // 축 눈금은 375px 폭에 7개가 들어가야 해 짧은 표기를 유지한다(30s·1m·…·2h — 시간 축이라 거리로 읽히지 않는다).
+  const axisLabel = (seconds: number) => seconds < 60 ? `${seconds}s` : seconds % 3600 !== 0 ? `${capDecimals(seconds / 60)}m` : `${capDecimals(seconds / 3600)}h`;
   const choosePointer = (event: PointerEvent<SVGSVGElement> | MouseEvent<SVGSVGElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect();
     if (!bounds.width || !Number.isFinite(event.clientX)) return;
@@ -97,7 +102,7 @@ export default function CriticalPaceCurve({ color = "var(--amber)", stableSelect
     <ChartFrame variant="embedded">
     <p id={`${chartId}-periods`} className={periodLabels ? "sr-only" : "critical-pace-curve__note"}>{periodLabels ? `${recentLabel} · ${previousLabel}` : fitnessT("criticalPace.periodNote")}</p>
     <div className="critical-pace-curve__references" aria-label={fitnessT("criticalPace.referenceNote")}>
-      {refMarkers.map(({ dur, label }) => <span key={label}>{label} · {dur}m</span>)}
+      {refMarkers.map(({ dur, label }) => <span key={label}>{label} · {durationLabel(dur * 60)}</span>)}
     </div>
     <div className="critical-pace-curve__chart">
       <div className="critical-pace-curve__y-axis" aria-hidden="true"><span>/km</span>{[paceMin, (paceMin + paceMax) / 2, paceMax].map(pace => <span key={pace} style={{ top: `${(sy(pace) - padT) / chartH * 100}%` }}>{secToMmss(pace)}</span>)}</div>
@@ -114,7 +119,7 @@ export default function CriticalPaceCurve({ color = "var(--amber)", stableSelect
         {current.map(({ dur, pace }, i) => <circle key={i} cx={sx(dur)} cy={sy(pace)} r="3" fill={color} />)}
         {selected != null && <line x1={sx(selected / 60)} x2={sx(selected / 60)} y1={padT} y2={padT + chartH} stroke="var(--ink-2)" strokeDasharray="3 3" />}
       </svg>
-      <div className="critical-pace-curve__x-axis" aria-hidden="true">{xTicks.map((duration, index) => <span key={duration} data-edge={index === 0 ? "start" : index === xTicks.length - 1 ? "end" : undefined} style={{ left: `${(sx(duration) - padL) / chartW * 100}%` }}>{durationLabel(duration * 60)}</span>)}</div>
+      <div className="critical-pace-curve__x-axis" aria-hidden="true">{xTicks.map((duration, index) => <span key={duration} data-edge={index === 0 ? "start" : index === xTicks.length - 1 ? "end" : undefined} style={{ left: `${(sx(duration) - padL) / chartW * 100}%` }}>{axisLabel(duration * 60)}</span>)}</div>
     </div>
     <p id={`${chartId}-reference-note`} className="critical-pace-curve__note">{fitnessT("criticalPace.referenceNote")}</p>
     {selected != null && <Card variant="inset" padding="compact" id={`${chartId}-tooltip`} className={stableSelection ? "critical-pace-curve__readout" : undefined} tabIndex={stableSelection ? 0 : undefined} aria-label={stableSelection ? fitnessT("criticalPace.duration") : undefined} role="status" aria-live="polite">
@@ -124,7 +129,7 @@ export default function CriticalPaceCurve({ color = "var(--amber)", stableSelect
     </Card>}
     </ChartFrame>
     <DataTable caption={fitnessT("criticalPace.title")} captionVisibility="screen-reader" rows={durations} rowKey={duration => String(duration)} emptyLabel={t("charts.fitness.noData")} columns={[
-      { id: "duration", header: fitnessT("criticalPace.duration"), rowHeader: true, cell: duration => duration < 60 ? `${duration}s` : `${capDecimals(duration / 60)}m` },
+      { id: "duration", header: fitnessT("criticalPace.duration"), rowHeader: true, cell: duration => durationLabel(duration) },
       ...([{ id: "recent", points: recentPoints }, { id: "previous", points: prevPoints }]).map(({ id, points }) => ({ id, header: periodLabels ? (id === "recent" ? recentLabel : previousLabel) : fitnessT(`criticalPace.${id}`), align: "end" as const, cell: (duration: number) => { const point = points.find(point => point.durationSec === duration); return <ChartValue primary={point ? `${secToMmss(point.paceSecPerKm)} /km` : "—"} />; } })),
     ]} /></div>
   );

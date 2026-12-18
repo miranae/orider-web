@@ -39,7 +39,7 @@ export default function PermissionGate({
         {resolvedTitle}
       </span>
       {resolvedDescription && (
-        <span style={{ display: "block", fontSize: "var(--fs-base)", color: "var(--ink-3)", lineHeight: 1.5 }}>{resolvedDescription}</span>
+        <span style={{ display: "block", fontSize: "var(--fs-sm)", color: "var(--ink-3)", lineHeight: 1.5 }}>{resolvedDescription}</span>
       )}
       </Resolvable>
       {onAction && (

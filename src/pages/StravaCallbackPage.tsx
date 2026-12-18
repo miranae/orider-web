@@ -273,7 +273,7 @@ export default function StravaCallbackPage() {
               <p className="text-[length:var(--fs-xs)] text-[var(--ink-4)]">
                 {t("stravaCallback.summary.eyebrow")}
               </p>
-              <p className="mt-1 text-[length:var(--fs-base)] font-semibold text-[var(--ink-0)]">
+              <p className="mt-1 text-[length:var(--fs-md)] font-semibold text-[var(--ink-0)]">
                 {successSummary
                   ? t("stravaCallback.summary.title", { count: successSummary.activityCount })
                   : t("stravaCallback.summary.loading")}

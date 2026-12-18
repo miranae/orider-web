@@ -14,10 +14,10 @@
  * payload 필드 컨벤션: camelCase. PII (이메일/실명) 절대 금지 — uid 만 사용.
  */
 import {
-  getAnalytics,
   initializeAnalytics,
   isSupported,
   logEvent as fbLogEvent,
+  setDefaultEventParameters,
   setUserId as fbSetUserId,
   setUserProperties as fbSetUserProperties,
   type Analytics,
@@ -27,9 +27,44 @@ import { getFirebaseApp } from "./firebase";
 import { isEmulatorRuntime } from "./runtimeConfig";
 
 let analytics: Analytics | null = null;
+const privateUrlParams = new Set(["q", "code", "state", "token", "access_token", "id_token", "refresh_token", "handoff", "impersonatetoken"]);
+
+function originContext() {
+  const origin = window.location.origin;
+  return { page_location: origin, page_referrer: origin };
+}
+
+function analyticsUrl(value: unknown, fallback: string): string {
+  if (typeof value !== "string" || !value) return fallback;
+  try {
+    const url = new URL(value, window.location.origin);
+    // Analytics can flush after a callback has already removed its credentials from the browser URL.
+    const keys = [...url.searchParams.keys(), ...new URLSearchParams(url.hash.slice(1)).keys()];
+    return keys.some(key => privateUrlParams.has(key.toLowerCase())) ? url.origin : value;
+  } catch {
+    return fallback;
+  }
+}
+
+function analyticsParams(params?: Record<string, unknown>): Record<string, unknown> {
+  const { page_location, page_referrer } = originContext();
+  const current = analyticsUrl(window.location.href, page_location);
+  return {
+    ...params,
+    page_location: current === page_location ? current : analyticsUrl(params?.page_location, current),
+    page_referrer: analyticsUrl(params?.page_referrer ?? document.referrer, page_referrer),
+  };
+}
+
+function initializePrivateAnalytics(app: FirebaseApp): Analytics {
+  const context = originContext();
+  // The stream can collect its own events. Give the tag a safe URL before config runs.
+  setDefaultEventParameters(context);
+  return initializeAnalytics(app, { config: { ...context, send_page_view: false } });
+}
 
 // init 전 발생한 호출 보관 큐 (init 시 순서대로 flush).
-const pendingEvents: Array<{ name: string; params?: Record<string, unknown> }> = [];
+const pendingEvents: Array<{ name: string; params: Record<string, unknown> }> = [];
 let pendingUserId: string | null | undefined = undefined; // undefined = 미설정
 let pendingUserProps: Record<string, string> | null = null;
 
@@ -49,7 +84,7 @@ export function initAnalytics(): void {
   const app = getFirebaseApp();
   if (!app) return; // initFirebase 전 — 다음 호출에서 재시도.
 
-  analytics = getAnalytics(app);
+  analytics = initializePrivateAnalytics(app);
 
   // 큐 flush — 사용자 속성 먼저, 그다음 이벤트(시간순).
   if (pendingUserId !== undefined) fbSetUserId(analytics, pendingUserId);
@@ -61,10 +96,12 @@ export function initAnalytics(): void {
 }
 
 export function track(eventName: string, params?: Record<string, unknown>): void {
+  if (!analytics && isEmulatorRuntime()) return;
+  const safeParams = analyticsParams(params);
   if (analytics) {
-    fbLogEvent(analytics, eventName, params);
-  } else if (!isEmulatorRuntime()) {
-    pendingEvents.push({ name: eventName, params });
+    fbLogEvent(analytics, eventName, safeParams);
+  } else {
+    pendingEvents.push({ name: eventName, params: safeParams });
   }
 }
 
@@ -72,14 +109,15 @@ export function track(eventName: string, params?: Record<string, unknown>): void
 const embeddedAnalytics = new WeakMap<FirebaseApp, Promise<Analytics | null>>();
 export async function trackEmbedded(app: FirebaseApp, eventName: string, params: Record<string, unknown>): Promise<void> {
   if (isEmulatorRuntime()) return;
+  const safeParams = analyticsParams(params);
   let instance = embeddedAnalytics.get(app);
   if (!instance) {
     instance = isSupported().then(supported => supported
-      ? initializeAnalytics(app, { config: { send_page_view: false } }) : null).catch(() => null);
+      ? initializePrivateAnalytics(app) : null).catch(() => null);
     embeddedAnalytics.set(app, instance);
   }
   const target = await instance;
-  if (target) fbLogEvent(target, eventName, params);
+  if (target) fbLogEvent(target, eventName, safeParams);
 }
 
 export function setAnalyticsUserId(uid: string | null): void {

@@ -42,15 +42,15 @@ it("reports a failed published photo without including its URL and lets viewers 
   expect(dialog.getByRole("img", { name: "Next" })).toBeInTheDocument();
   logger.mockRestore();
 });
-it("keeps native full-view failures retryable and removes old bytes on account changes", async () => {
+it("reuses the thumbnail in full view and clears the old bytes on account change", async () => {
   const create = vi.spyOn(URL,"createObjectURL").mockReturnValue("blob:private-photo");
   const reference={activityId:"ride",photoId:"photo"};
   renderWithProviders(<AthletePhotoGallery photos={[{id:"photo",activityId:"ride",url:"",caption:"Native",nativePhoto:reference}]} />, {authenticated:true});
   await waitFor(() => expect(screen.getByRole("img",{name:"Native"})).toHaveAttribute("src","blob:private-photo"));
-  load.mockRejectedValueOnce(new Error("network")); fireEvent.click(screen.getByRole("button",{name:"활동 사진 보기"}));
+  fireEvent.click(screen.getByRole("button",{name:"활동 사진 보기"}));
   const dialog = await screen.findByRole("dialog");
-  fireEvent.click(await within(dialog).findByRole("button",{name:"다시 시도"}));
   await waitFor(() => expect(within(dialog).getByRole("img",{name:"Native"})).toHaveAttribute("src","blob:private-photo"));
+  expect(load).toHaveBeenCalledTimes(1);
   load.mockRejectedValue(new Error("permission-denied"));
   act(() => simulateLogin({uid:"other",displayName:"Other",email:"other@example.test",photoURL:null}));
   await waitFor(() => expect(within(dialog).queryByRole("img",{name:"Native"})).toBeNull());

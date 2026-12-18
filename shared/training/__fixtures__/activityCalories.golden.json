@@ -1,0 +1,484 @@
+{
+  "version": 2,
+  "cases": [
+    {
+      "id": "power-precedes-keytel-and-uses-unrounded-work",
+      "activity": {
+        "type": "Ride",
+        "source": "orider",
+        "startTime": 1767225600000
+      },
+      "streams": {
+        "time": [0, 1, 2, 3],
+        "watts": [126, 126, 126, 126],
+        "heartrate": [140, 140, 140, 140]
+      },
+      "athlete": {
+        "weightKg": 70,
+        "gender": "male",
+        "birthYear": 1996
+      },
+      "expected": {
+        "effortDurationSec": 3,
+        "caloriesKcal": 1,
+        "caloriesSource": "power"
+      }
+    },
+    {
+      "id": "power-gap-keeps-existing-sample-integration",
+      "activity": {
+        "type": "Ride",
+        "source": "orider"
+      },
+      "streams": {
+        "time": [0, 1, 2, 30, 31, 32],
+        "watts": [240, 240, 240, 240, 240, 240]
+      },
+      "athlete": {},
+      "expected": {
+        "effortDurationSec": 32,
+        "caloriesKcal": 1,
+        "caloriesSource": "power"
+      }
+    },
+    {
+      "id": "heart-rate-keytel-male",
+      "activity": {
+        "type": "Ride",
+        "source": "orider",
+        "startTime": 1767225600000
+      },
+      "streams": {
+        "time": [0, 900, 1800, 2700, 3600],
+        "heartrate": [130, 150, 140, 130, 150]
+      },
+      "athlete": {
+        "weightKg": 82,
+        "gender": "male",
+        "birthYear": 1978
+      },
+      "expected": {
+        "effortDurationSec": 3600,
+        "caloriesKcal": 849,
+        "caloriesSource": "heart_rate",
+        "caloriesInputs": {
+          "ageYears": "profile",
+          "weightKg": "profile",
+          "gender": "profile"
+        }
+      }
+    },
+    {
+      "id": "heart-rate-keytel-female",
+      "activity": {
+        "type": "Ride",
+        "source": "orider",
+        "startTime": 1767225600000
+      },
+      "streams": {
+        "time": [0, 900, 1800, 2700, 3600],
+        "heartrate": [130, 150, 140, 130, 150]
+      },
+      "athlete": {
+        "weightKg": 58.5,
+        "gender": "female",
+        "birthYear": 1984
+      },
+      "expected": {
+        "effortDurationSec": 3600,
+        "caloriesKcal": 544,
+        "caloriesSource": "heart_rate",
+        "caloriesInputs": {
+          "ageYears": "profile",
+          "weightKg": "profile",
+          "gender": "profile"
+        }
+      }
+    },
+    {
+      "id": "heart-rate-empty-profile",
+      "activity": {
+        "type": "Ride",
+        "source": "orider",
+        "startTime": 1767225600000
+      },
+      "streams": {
+        "time": [0, 900, 1800, 2700, 3600],
+        "heartrate": [130, 150, 140, 130, 150]
+      },
+      "athlete": {},
+      "expected": {
+        "effortDurationSec": 3600,
+        "caloriesKcal": 763,
+        "caloriesSource": "heart_rate",
+        "caloriesInputs": {
+          "ageYears": "default",
+          "weightKg": "default",
+          "gender": "default"
+        }
+      }
+    },
+    {
+      "id": "heart-rate-invalid-profile-values",
+      "activity": {
+        "type": "Ride",
+        "source": "orider",
+        "startTime": 1767225600000
+      },
+      "streams": {
+        "time": [0, 900, 1800, 2700, 3600],
+        "heartrate": [130, 150, 140, 130, 150]
+      },
+      "athlete": {
+        "birthYear": 2027,
+        "weightKg": 251,
+        "gender": null
+      },
+      "expected": {
+        "effortDurationSec": 3600,
+        "caloriesKcal": 763,
+        "caloriesSource": "heart_rate",
+        "caloriesInputs": {
+          "ageYears": "default",
+          "weightKg": "default",
+          "gender": "default"
+        }
+      }
+    },
+    {
+      "id": "bike-time-without-heart-rate",
+      "activity": {
+        "type": "Ride",
+        "source": "orider",
+        "startTime": 1767225600000
+      },
+      "streams": {
+        "time": [0, 3600]
+      },
+      "athlete": {},
+      "expected": {
+        "effortDurationSec": 3600,
+        "caloriesKcal": 480,
+        "caloriesSource": "time"
+      }
+    },
+    {
+      "id": "heart-rate-default-age",
+      "activity": {
+        "type": "Ride",
+        "source": "orider"
+      },
+      "streams": {
+        "time": [0, 900, 1800, 2700, 3600],
+        "heartrate": [130, 150, 140, 130, 150]
+      },
+      "athlete": {
+        "weightKg": 70,
+        "gender": "male"
+      },
+      "expected": {
+        "effortDurationSec": 3600,
+        "caloriesKcal": 763,
+        "caloriesSource": "heart_rate",
+        "caloriesInputs": {
+          "ageYears": "default",
+          "weightKg": "profile",
+          "gender": "profile"
+        }
+      }
+    },
+    {
+      "id": "heart-rate-default-gender",
+      "activity": {
+        "type": "Ride",
+        "source": "orider",
+        "startTime": 1767225600000
+      },
+      "streams": {
+        "time": [0, 900, 1800, 2700, 3600],
+        "heartrate": [130, 150, 140, 130, 150]
+      },
+      "athlete": {
+        "weightKg": 70,
+        "birthYear": 1996
+      },
+      "expected": {
+        "effortDurationSec": 3600,
+        "caloriesKcal": 763,
+        "caloriesSource": "heart_rate",
+        "caloriesInputs": {
+          "ageYears": "profile",
+          "weightKg": "profile",
+          "gender": "default"
+        }
+      }
+    },
+    {
+      "id": "heart-rate-default-weight",
+      "activity": {
+        "type": "Ride",
+        "source": "orider",
+        "startTime": 1767225600000
+      },
+      "streams": {
+        "time": [0, 900, 1800, 2700, 3600],
+        "heartrate": [130, 150, 140, 130, 150]
+      },
+      "athlete": {
+        "gender": "male",
+        "birthYear": 1996
+      },
+      "expected": {
+        "effortDurationSec": 3600,
+        "caloriesKcal": 763,
+        "caloriesSource": "heart_rate",
+        "caloriesInputs": {
+          "ageYears": "profile",
+          "weightKg": "default",
+          "gender": "profile"
+        }
+      }
+    },
+    {
+      "id": "native-timer-excludes-pauses-and-rounds-kcal-once",
+      "activity": {
+        "type": "Ride",
+        "source": "orider",
+        "summary": {
+          "elapsedTimeMillis": 60000,
+          "movingTimeMillis": 33600
+        }
+      },
+      "streams": {
+        "time": [0, 1, 59, 60],
+        "heartrate": [140, 140, 140, 140]
+      },
+      "athlete": {
+        "weightKg": 70,
+        "gender": "male"
+      },
+      "expected": {
+        "effortDurationSec": 34,
+        "caloriesKcal": 7,
+        "caloriesSource": "heart_rate",
+        "caloriesInputs": {
+          "ageYears": "default",
+          "weightKg": "profile",
+          "gender": "profile"
+        }
+      }
+    },
+    {
+      "id": "file-timer-and-time-weighted-moving-heart-rate",
+      "activity": {
+        "type": "Ride",
+        "summarySource": "file",
+        "summary": {
+          "elapsedTimeMillis": 4500000,
+          "movingTimeSec": 3600
+        },
+        "startTime": 1767225600000
+      },
+      "streams": {
+        "time": [0, 900, 2700, 3600, 4500],
+        "heartrate": [132, 151, 190, 130, 128],
+        "velocity_smooth": [5, 5, 0, 5, 5]
+      },
+      "athlete": {
+        "weightKg": 70,
+        "gender": "male",
+        "birthYear": 1996
+      },
+      "expected": {
+        "effortDurationSec": 3600,
+        "caloriesKcal": 748,
+        "caloriesSource": "heart_rate",
+        "caloriesInputs": {
+          "ageYears": "profile",
+          "weightKg": "profile",
+          "gender": "profile"
+        }
+      }
+    },
+    {
+      "id": "elapsed-fallback-with-observed-stops",
+      "activity": {
+        "type": "Ride"
+      },
+      "streams": {
+        "time": [0, 20, 40, 60],
+        "velocity_smooth": [5, 0, 0, 5],
+        "heartrate": [140, 140, 140, 140]
+      },
+      "athlete": {},
+      "expected": {
+        "effortDurationSec": 60,
+        "caloriesKcal": 13,
+        "caloriesSource": "heart_rate",
+        "caloriesInputs": {
+          "ageYears": "default",
+          "weightKg": "default",
+          "gender": "default"
+        }
+      }
+    },
+    {
+      "id": "running-provider",
+      "activity": {
+        "type": "Run",
+        "source": "strava",
+        "summary": {
+          "calories": 42.5,
+          "caloriesSource": "provider"
+        },
+        "startTime": 1767225600000
+      },
+      "streams": {
+        "time": [0, 30, 60]
+      },
+      "athlete": {
+        "weightKg": 70,
+        "gender": "male",
+        "birthYear": 1996
+      },
+      "expected": {
+        "effortDurationSec": 60,
+        "caloriesKcal": 43,
+        "caloriesSource": "provider"
+      }
+    },
+    {
+      "id": "running-recorded",
+      "activity": {
+        "type": "Run",
+        "source": "orider",
+        "summary": {
+          "calories": 42.49
+        },
+        "startTime": 1767225600000
+      },
+      "streams": {
+        "time": [0, 30, 60]
+      },
+      "athlete": {
+        "weightKg": 70,
+        "gender": "male",
+        "birthYear": 1996
+      },
+      "expected": {
+        "effortDurationSec": 60,
+        "caloriesKcal": 42,
+        "caloriesSource": "recorded"
+      }
+    },
+    {
+      "id": "running-distance-over-legacy-strava-power-estimate",
+      "activity": {
+        "type": "Run",
+        "source": "strava",
+        "summary": {
+          "distance": 10000,
+          "calories": 999,
+          "caloriesSource": "power_estimate"
+        },
+        "startTime": 1767225600000
+      },
+      "streams": {
+        "time": [0, 30, 60]
+      },
+      "athlete": {
+        "weightKg": 70,
+        "gender": "male",
+        "birthYear": 1996
+      },
+      "expected": {
+        "effortDurationSec": 60,
+        "caloriesKcal": 725,
+        "caloriesSource": "distance_weight"
+      }
+    },
+    {
+      "id": "running-distance-without-weight-uses-time",
+      "activity": {
+        "type": "Run",
+        "summary": {
+          "distance": 10000,
+          "elapsedTimeMillis": 3600000
+        }
+      },
+      "streams": {
+        "time": [0, 1800, 3600],
+        "heartrate": [140, 140, 140]
+      },
+      "athlete": {},
+      "expected": {
+        "effortDurationSec": 3600,
+        "caloriesKcal": 600,
+        "caloriesSource": "time"
+      }
+    },
+    {
+      "id": "run-time",
+      "activity": {
+        "type": "Run",
+        "startTime": 1767225600000
+      },
+      "streams": {
+        "time": [0, 900, 1800, 2700, 3600],
+        "heartrate": [130, 150, 140, 130, 150]
+      },
+      "athlete": {
+        "weightKg": 70,
+        "gender": "male",
+        "birthYear": 1996
+      },
+      "expected": {
+        "effortDurationSec": 3600,
+        "caloriesKcal": 600,
+        "caloriesSource": "time"
+      }
+    },
+    {
+      "id": "swim-time",
+      "activity": {
+        "type": "Swim",
+        "startTime": 1767225600000
+      },
+      "streams": {
+        "time": [0, 900, 1800, 2700, 3600],
+        "heartrate": [130, 150, 140, 130, 150]
+      },
+      "athlete": {
+        "weightKg": 70,
+        "gender": "male",
+        "birthYear": 1996
+      },
+      "expected": {
+        "effortDurationSec": 3600,
+        "caloriesKcal": 540,
+        "caloriesSource": "time"
+      }
+    },
+    {
+      "id": "yoga-time",
+      "activity": {
+        "type": "Yoga",
+        "startTime": 1767225600000
+      },
+      "streams": {
+        "time": [0, 900, 1800, 2700, 3600],
+        "heartrate": [130, 150, 140, 130, 150]
+      },
+      "athlete": {
+        "weightKg": 70,
+        "gender": "male",
+        "birthYear": 1996
+      },
+      "expected": {
+        "effortDurationSec": 3600,
+        "caloriesKcal": 300,
+        "caloriesSource": "time"
+      }
+    }
+  ]
+}

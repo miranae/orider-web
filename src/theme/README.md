@@ -20,25 +20,77 @@ cross-repo 배포/버전 계약은 후속 작업으로 남겨 둔다.
 - 색만으로 상태를 표현하지 않고, 누름·포커스·비활성·처리 중 상태를 공통 구현한다. 작은 화면에서도 조작 영역과 긴 레이블을 확보한다.
 - 차트는 데이터 선을 우선하고 축·단위·범위·고정 값 표가 해석을 돕게 한다. 서로 다른 단위는 정렬된 레인으로 나눈다.
 
-### 글자·아이콘 크기 — HIG 텍스트 스타일
+### 글자·아이콘 크기 — 휴대폰은 iOS, 데스크톱은 M3
 
-크기는 `tokens/typography.ts` 의 `HIG_TEXT_SIZE`(iOS 기본 글자 크기 Large, px = pt)에서만 가져온다. 화면 폭과 관계없이 같은 단계를 쓴다.
+크기는 화면 모드에 따라 두 벌이다. 휴대폰·태블릿은 애플 iOS 텍스트 스타일(`HIG_TEXT_SIZE`, Dynamic Type Large, px = pt), 데스크톱은 구글 Material 3 단계를 쓴다.
 
-| 단계 | `--fs-*` | HIG 스타일 | `<Text variant>` |
+- **데스크톱 모드** = `DESKTOP_TYPE_MEDIA` — 화면 폭 1024px 이상 **이고** 마우스(`hover: hover`·`pointer: fine`). 홈이 3칸 배치로 바뀌는 지점과 같다.
+- **휴대폰 모드** = 그 밖 전부. 넓어도 터치 기기(iPad 가로 등)는 휴대폰 모드다 — 애플도 iPad 본문을 17pt 로 둔다.
+- 왜 두 벌인가: 애플은 Mac 에서 iOS 크기를 그대로 쓰지 않는다(본문 17→13pt, Mac Catalyst 는 화면 전체 77%). 웹에서 13 은 작아 데스크톱은 M3(본문 16)를 따른다.
+
+| `--fs-*` | 휴대폰 (iOS) | 데스크톱 (M3) | `<Text variant>` |
 |---|---|---|---|
-| 12 | `2xs` | Caption 1 | `caption`, `eyebrow` |
-| 13 | `xs` | Footnote | `label`, `status` |
-| 15 | `sm` | Subheadline | `bodySmall` |
-| 16 | `base` | Callout | — |
-| 17 | `md` | Body / Headline | `body`, `bodyMedium`, `bodyLarge`, `subtitle`(600) |
-| 20 | `lg` | Title 3 | — |
-| 22 | `xl` | Title 2 | `title` |
-| 28 | `2xl` | Title 1 | — |
-| 34 | `3xl` | Large Title | `pageTitle` |
+| `2xs` | 12 Caption 1 | 12 Body S | `caption` |
+| `xs` | 13 Footnote | 12 Label M | `label`, `status`, `eyebrow` |
+| `sm` | 15 Subheadline | 14 Body M | `bodySmall` |
+| `base` | 16 Callout | 15 | — (새 코드에서 쓰지 않음) |
+| `md` | 17 Body / Headline | 16 Body L | `body`, `bodyMedium`, `bodyLarge`, `subtitle`(600) |
+| `lg` | 20 Title 3 | 18 | — |
+| `xl` | 22 Title 2 | 22 Title L | `title` |
+| `2xl` | 28 Title 1 | 24 Headline S | — |
+| `3xl` | 34 Large Title | 28 Headline M | `pageTitle` |
+
+- 휴대폰 값은 Provider 가 `<html>` 인라인으로, 데스크톱 값은 `DESKTOP_FONT_SIZE_MAP` 으로 만든 미디어 쿼리 스타일(`#orider-desktop-type-scale`)로 넣는다. 화면 폭·입력 방식이 바뀌면 CSS 가 즉시 고른다. 데이터 수치(`data*`)와 앱 임베드(`legacy`)는 두 벌로 나누지 않는다.
+- 화면 코드는 모드를 몰라도 된다 — 단계 이름(`variant`, `--fs-*`)만 쓰면 모드에 맞는 크기가 나온다. 숫자 크기나 다른 단계 값을 덮어쓰면 모드를 따라가지 않는다.
+
+### 글자 단계 사용 기준
+
+단계는 화면이 아니라 **글자의 역할**로 고른다. 같은 역할이면 어느 탭에서든 같은 단계다. 크기는 휴대폰 / 데스크톱 순.
+
+| 역할 | `<Text variant>` | 크기 | 예 |
+|---|---|---|---|
+| 페이지 제목 (화면당 하나) | `pageTitle` | 34 / 28 | 대화 내역, 클럽, 게시판 |
+| 큰 구역 제목·한 줄 판정 | `title` | 22 / 22 | 프로필 이름, 컨디션 "회복 여유" |
+| 카드·구역 제목, 피드 작성자 | `subtitle` | 17 / 16 (600) | 저장된 대화, 이번 달, 작성자 이름 |
+| **본문 (기본값)** | `body` | 17 / 16 | 목록 항목 제목, 카드 설명, 피드·활동 메모, 코치 질문·답변, 빈 상태 안내 |
+| 본문 안 강조 | `bodyMedium` | 17 / 16 (500) | 오늘 운동 이름, 설정 항목 이름 |
+| 보조 설명 | `bodySmall` | 15 / 14 | 페이지 제목 아래 설명, 목록 항목의 부제, 빈 상태 설명 |
+| 폼 라벨 | `label` | 13 / 12 | 이어 묻기, 친구 코드 |
+| 지표 이름 (수치 위 라벨) | `eyebrow` | 13 / 12 | 이동거리, 획득고도, FTP, 진행 중 |
+| 시각·단위·출처 | `caption` | 12 / 12 | 오후 5:01, km, 데이터 기준 |
+| 입력칸 글자 | (컴포넌트 기본) | 17 / 16 | Input·Textarea. 768px 미만은 최소 16(iOS 자동 확대 방지), 덮어쓰지 않는다 |
+
+- **망설여지면 `body` 다.** `bodySmall` 은 바로 위에 더 큰 주 글자가 있는 보조 글자에만 쓴다.
+- **강조는 크기가 아니라 굵기로.** `bodyMedium`·`subtitle` 은 본문과 같은 크기라 튀지 않는다.
+- **단계 크기를 덮어쓰지 않는다.** CSS `font-size`, 인라인 `fontSize`, `<Text size>` 로 단계와 다른 크기를 주면 같은 단계가 화면마다 달라지고 데스크톱 모드도 따라가지 않는다. 크기가 다르면 맞는 단계로 바꾼다.
+- **16px(`--fs-base`)은 대응 단계가 없다.** 제목·이름·수치는 `--fs-md`, 설명은 `--fs-sm` 을 쓴다.
 
 - `--fs-*` 와 `--ft-*` 는 Provider 가 `FONT_SIZE_RAMP`·`DEFAULT_TYPOGRAPHY` 로 주입하고, `orider.tokens.json` 의 정적 `--fs-*`(하이드레이션 전 기본값)는 같은 값이어야 한다 (`designTokens.test.ts` 가 검사). CSS 에 `font-size: 13px` 같은 숫자를 쓰지 않는다.
 - 아이콘은 `tokens/icon.ts` 의 `ICON_SIZE`(xs 13 · sm 15 · md 17 · lg 22 · xl 28)를 쓴다 — 곁의 글자 단계와 같은 값, 상단 막대·툴바·하단 탭은 `lg`. 숫자 `size` 는 ESLint `design-system/no-numeric-icon-size` 가 막는다. `<Button leadingIcon>` 안 아이콘은 버튼 글자 크기(`1em`)를 따른다.
 - 데이터 수치(`data*`)는 HIG 스타일이 없어 앱 비례를 유지한다. 최소 12px(#401)이라 Caption 2(11)는 쓰지 않는다.
+
+### 글자 단계 사용 기준
+
+단계는 화면이 아니라 **글자의 역할**로 고른다. 같은 역할이면 어느 탭에서든 같은 단계다.
+
+| 역할 | `<Text variant>` | 크기 | 예 |
+|---|---|---|---|
+| 페이지 제목 (화면당 하나) | `pageTitle` | 34 | 대화 내역, 클럽, 게시판 |
+| 큰 구역 제목·강조 문장 | `title` | 22 | 프로필 이름, 컨디션 한 줄 판정 |
+| 카드·구역 제목 | `subtitle` | 17 (600) | 저장된 대화, 이번 달, 내 일정 |
+| 목록 항목 제목 | `bodySmall` | 15 | 대화 제목, 게시글 제목, 클럽 이름 |
+| 카드·피드·대화 본문 | `bodySmall` | 15 | 코치 질문·답변, 피드 메모, 카드 설명, 빈 상태 안내 |
+| 읽기 전용 긴 글 (화면의 주인공인 본문) | `body` | 17 | 게시글 상세 본문, 설명서 본문 |
+| 강조 한 줄 (본문 단계 안에서 굵게) | `bodyMedium` | 17 (500) | 오늘 운동 이름, 설정 항목 이름 |
+| 입력칸 글자 | (컴포넌트 기본) | 17 | Input·Textarea — 16px 미만은 iOS 자동 확대, 덮어쓰지 않는다 |
+| 폼 라벨·짧은 메타 | `label` | 13 | 이어 묻기, 친구 코드 |
+| 지표 이름 (수치 위 라벨) | `eyebrow` | 13 | 이동거리, 획득고도, FTP |
+| 시각·단위·보조 설명 | `caption` | 12 | 2026. 12. 6. 오후 5:01, km, 데이터 기준 |
+
+- **본문 기본값은 `bodySmall`(15)이다.** `body`(17)는 화면 대부분을 차지하는 긴 글을 읽는 화면에만 쓴다. 목록·카드·피드처럼 여러 항목이 나란히 놓이면 15를 쓴다.
+- **단계 크기를 CSS 로 덮어쓰지 않는다.** `.ds-text--eyebrow { font-size: var(--ft-body-size) }` 처럼 단계 이름과 다른 크기를 주면 같은 단계가 화면마다 달라진다. 크기가 다르면 맞는 단계로 바꾼다.
+- **16px(`--fs-base`, Callout)은 대응 단계가 없다.** 새 코드에서 글자 크기로 쓰지 않는다 — 15(`bodySmall`)나 17(`body`) 중 역할에 맞는 쪽을 쓴다.
+- **반복되는 메타는 뺀다.** 모든 항목이 같은 값(예: 종목 필터와 같은 종목 칩)이면 항목마다 보이지 않고, 다른 값일 때만 보인다.
 
 구체적인 선택·조합과 상태는 [실물 카탈로그](/design-system-controls.html), 컴포넌트 API는 [사용 가이드](components/README.md)가 정본이다. 새 화면에서 개별적인 버튼·지도·차트 표현을 다시 만들지 않는다.
 

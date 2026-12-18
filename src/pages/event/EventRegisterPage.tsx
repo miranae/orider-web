@@ -1118,7 +1118,7 @@ export default function EventRegisterPage() {
                     </div>
                   </div>
                   <div style={{ textAlign: "right" }}>
-                    <Text as="div" variant="eyebrow" style={{ fontSize: "var(--fs-xs)", marginBottom: "var(--space-0-5)" }}>{t("label.entryFee")}</Text>
+                    <Text as="div" variant="eyebrow" style={{ marginBottom: "var(--space-0-5)" }}>{t("label.entryFee")}</Text>
                     <Text as="div" variant="dataMedium">₩ {(event.fee ?? 0).toLocaleString(localeTag())}</Text>
                   </div>
                 </div>

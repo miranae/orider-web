@@ -245,10 +245,10 @@ export default function SwimGoalSetupWizard({ Stepper }: SwimGoalSetupWizardProp
                 <Text as="label" variant="eyebrow" style={{ display: 'block', marginTop: 'var(--space-5)', marginBottom: 'var(--space-2)' }}>{t('swimWizard.targetTime')}</Text>
                 <div style={{ display: 'flex', gap: "var(--space-2)", alignItems: 'center' }}>
                   <input type="number" value={goalMin} onChange={e => setGoalMin(+e.target.value)} min={0} max={120}
-                    style={{ width: 72, padding: '10px 12px', background: 'var(--bg-2)', border: '1px solid var(--line)', borderRadius: "var(--r-md)", fontSize: "var(--fs-base)", color: 'var(--ink-0)', fontFamily: 'var(--font-mono)', textAlign: 'center' }} />
+                    style={{ width: 72, padding: '10px 12px', background: 'var(--bg-2)', border: '1px solid var(--line)', borderRadius: "var(--r-md)", fontSize: "var(--fs-md)", color: 'var(--ink-0)', fontFamily: 'var(--font-mono)', textAlign: 'center' }} />
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: "var(--fs-sm)", color: 'var(--ink-2)' }}>{t('swimWizard.minUnit')}</span>
                   <input type="number" value={goalSec} onChange={e => setGoalSec(+e.target.value)} min={0} max={59}
-                    style={{ width: 72, padding: '10px 12px', background: 'var(--bg-2)', border: '1px solid var(--line)', borderRadius: "var(--r-md)", fontSize: "var(--fs-base)", color: 'var(--ink-0)', fontFamily: 'var(--font-mono)', textAlign: 'center' }} />
+                    style={{ width: 72, padding: '10px 12px', background: 'var(--bg-2)', border: '1px solid var(--line)', borderRadius: "var(--r-md)", fontSize: "var(--fs-md)", color: 'var(--ink-0)', fontFamily: 'var(--font-mono)', textAlign: 'center' }} />
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: "var(--fs-sm)", color: 'var(--ink-2)' }}>{t('swimWizard.secUnit')}</span>
                 </div>
                 <div style={{ marginTop: "var(--space-2)", padding: '10px 12px', background: 'var(--bg-2)', borderRadius: "var(--r-md)", border: '1px solid var(--line-soft)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

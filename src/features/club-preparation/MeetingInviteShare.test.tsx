@@ -4,11 +4,28 @@ import { logClientError } from "../../services/errorLogger";
 import MeetingInviteShare, { meetingInviteUrl } from "./MeetingInviteShare";
 vi.mock("../../services/errorLogger", () => ({ logClientError: vi.fn() }));
 vi.mock("../../contexts/FirebaseServicesContext", () => ({ useFirebaseServices: () => ({ scope: "embedded" }) }));
+const invite = vi.hoisted(() => ({ code: "", status: "failed" }));
+vi.mock("../../hooks/useGroupInviteCode", () => ({
+  useGroupInviteCode: (_group?: string, manager?: string) => manager ? invite : { code: "", status: "denied" },
+}));
 const props = { groupId: "club", eventId: "event", title: "주말 라이딩", date: "2026-11-22", time: "09:00", place: "한강", en: false };
-afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
+afterEach(() => { invite.code = ""; invite.status = "failed"; vi.unstubAllGlobals(); vi.clearAllMocks(); });
 describe("meeting invitations", () => {
   it("creates an encoded compact link without session information", () => {
     expect(meetingInviteUrl("https://orider.co.kr/", "a/b", "c?d", true)).toBe("https://orider.co.kr/en/m/a%2Fb/c%3Fd");
+  });
+  it.each([
+    ["owner", "ABCD-2345", "?invite=ABCD2345"],
+    [undefined, "ABCD-2345", ""],
+    ["owner", "", ""],
+  ])("copies a code only when a manager has a usable code", async (inviteManagerUid, code, query) => {
+    invite.code = code;
+    invite.status = code ? "ready" : "failed";
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    render(<MeetingInviteShare {...props} inviteManagerUid={inviteManagerUid} />);
+    fireEvent.click(screen.getByRole("button", { name: "초대 링크 복사" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/ko/m/club/event${query}`));
   });
   it("copies only the link when requested", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);

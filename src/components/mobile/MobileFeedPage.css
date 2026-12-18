@@ -4,7 +4,8 @@
 }
 
 /* HIG 피드: 좌우 16, 아바타 40 + 간격 12 → 글 시작 위치 68. */
-.mobile-feed-card {
+.mobile-feed-card,
+.mobile-feed-skeleton-card {
   --feed-avatar-size: calc(var(--space-7) + var(--space-2));
   --feed-column-gap: var(--space-3);
   --feed-content-inset: calc(var(--feed-avatar-size) + var(--feed-column-gap));
@@ -175,3 +176,95 @@
 .mobile-feed-photo-remaining { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--ink-0) 60%, transparent); color: var(--bg-1); font-size: var(--fs-xl); font-weight: 600; }
 
 .mobile-feed-content-error { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-3) 0 0 var(--feed-content-inset); color: var(--ink-2); font-size: var(--fs-xs); }
+
+.mobile-feed-state {
+  padding: var(--space-8) var(--space-6);
+  text-align: center;
+}
+@keyframes mobile-feed-skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .45; }
+}
+.mobile-feed-skeleton-avatar,
+.mobile-feed-skeleton-line,
+.mobile-feed-skeleton-sport,
+.mobile-feed-skeleton-thumb,
+.mobile-feed-skeleton-action {
+  animation: mobile-feed-skeleton-pulse 1.5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-feed-skeleton-avatar,
+  .mobile-feed-skeleton-line,
+  .mobile-feed-skeleton-sport,
+  .mobile-feed-skeleton-thumb,
+  .mobile-feed-skeleton-action {
+    animation: none;
+  }
+}
+.mobile-feed-skeleton-avatar {
+  width: var(--feed-avatar-size);
+  height: var(--feed-avatar-size);
+  border-radius: 50%;
+  background: var(--bg-3);
+}
+.mobile-feed-skeleton-identity {
+  display: grid;
+  gap: var(--space-1-5);
+  align-self: center;
+  min-width: 0;
+}
+.mobile-feed-skeleton-line {
+  border-radius: var(--r-sm);
+  background: var(--bg-3);
+}
+.mobile-feed-skeleton-line--muted {
+  background: var(--bg-2);
+}
+.mobile-feed-skeleton-line--author {
+  width: calc(var(--space-8) * 2);
+  height: var(--fs-sm);
+}
+.mobile-feed-skeleton-line--meta {
+  width: calc(var(--space-8) * 3);
+  max-width: 100%;
+  height: var(--fs-2xs);
+}
+.mobile-feed-skeleton-sport {
+  width: calc(var(--space-5) + var(--space-0-5));
+  height: calc(var(--space-5) + var(--space-0-5));
+  border-radius: var(--r-sm);
+  background: var(--bg-2);
+  justify-self: center;
+  align-self: center;
+}
+.mobile-feed-skeleton-line--title {
+  width: 68%;
+  height: var(--fs-xl);
+  align-self: center;
+}
+.mobile-feed-skeleton-line--stat-label {
+  width: var(--space-7);
+  height: var(--fs-2xs);
+  margin: var(--space-1) 0;
+}
+.mobile-feed-skeleton-line--stat-value {
+  width: var(--space-8);
+  height: var(--fs-xl);
+}
+.mobile-feed-skeleton-thumb {
+  aspect-ratio: var(--feed-thumb-aspect);
+  border-radius: var(--r-md);
+  background: var(--bg-2);
+}
+.mobile-feed-skeleton-social {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--dim-button-height);
+}
+.mobile-feed-skeleton-action {
+  width: var(--space-8);
+  height: var(--fs-sm);
+  border-radius: var(--r-sm);
+  background: var(--bg-2);
+}

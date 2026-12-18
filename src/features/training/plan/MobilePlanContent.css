@@ -182,7 +182,7 @@
 .mobile-plan-day-row__date strong { color: var(--ink-0); font-size: var(--fs-sm); }
 .mobile-plan-day-row__date strong[data-today] { color: var(--accent); }
 .mobile-plan-day-row__bar { width: 3px; height: 24px; border-radius: var(--r-xs); }
-.mobile-plan-day-row__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-base); }
+.mobile-plan-day-row__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); }
 .mobile-plan-day-row__name[data-rest] { color: var(--ink-3); }
 .mobile-plan-day-row__status { color: var(--ink-3); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .mobile-plan-day-row__status[data-status="done"] { color: var(--color-success); }

@@ -284,7 +284,7 @@ export function embeddedInternalDestination(currentPath: string, destination: st
  * 검색 임베드가 폼 아래에 그리는 결과 목록. 활동(웹 홈 피드)은 없다 — 앱으로 넘긴다.
  * 사람·게시글 결과는 탐색 서브탭이 커뮤니티로 합쳐진 뒤에도 각 목록 화면을 그대로 쓴다.
  */
-export type EmbeddedSearchResult = "clubs" | "courses" | "segments" | "athletes" | "board";
+export type EmbeddedSearchResult = "clubs" | "courses" | "segments" | "events" | "athletes" | "board";
 
 /** MobileMenuSearch 가 이동하려는 웹 목록 경로 → 검색 임베드 결과 종류와 그 목록이 읽을 쿼리. */
 export function searchResultForDestination(destination: string): { result: EmbeddedSearchResult; params: URLSearchParams } | null {
@@ -294,6 +294,7 @@ export function searchResultForDestination(destination: string): { result: Embed
   const result: EmbeddedSearchResult | null = /^\/clubs\/?$/.test(path) ? "clubs"
     : /^\/explore\/courses\/?$/.test(path) ? "courses"
     : /^\/explore\/segments\/?$/.test(path) ? "segments"
+    : /^\/explore\/events\/?$/.test(path) ? "events"
     : /^\/explore\/athletes\/?$/.test(path) ? "athletes"
     : /^\/community\/board\/?$/.test(path) ? "board"
     : null;

@@ -1,4 +1,27 @@
 {
+  "myClub": {
+    "title": "내 클럽",
+    "switchClub": "클럽 바꾸기",
+    "switchFailed": "클럽을 바꾸지 못했습니다. 다시 선택해 주세요.",
+    "today": "오늘",
+    "tomorrow": "내일",
+    "live": "진행 중",
+    "indoor": "실내",
+    "outdoor": "실외",
+    "registered": "신청 완료",
+    "notRegistered": "미신청",
+    "meetings": "다가오는 모임",
+    "noMeetings": "예정된 모임 없음",
+    "viewResults": "결과 보기",
+    "resultsPending": "결과 정리 중",
+    "unread": "새 소식 {{total}}",
+    "joinTitle": "초대 코드로 클럽 가입",
+    "inviteCode": "초대 코드",
+    "join": "가입",
+    "browse": "클럽 둘러보기",
+    "loadFailed": "클럽 정보를 불러오지 못했습니다",
+    "retry": "다시 시도"
+  },
   "header": {
     "greetingPrefix": "안녕하세요, ",
     "greetingSuffix": "님.",
@@ -98,12 +121,6 @@
       "retry": "목록 다시 불러오기"
     }
   },
-  "yearRecap": {
-    "eyebrow": "12월 시즌",
-    "title": "올해의 라이딩을 연말결산으로 확인하세요",
-    "desc": "거리, 시간, 고도, 90일 일관성, 월별 흐름을 한 장의 공유 카드로 정리합니다.",
-    "cta": "연말결산 보기"
-  },
   "streak": {
     "allEyebrow": "전체 종목 운동 루틴",
     "allTitle": "{{count}}주 연속 운동",
@@ -148,6 +165,7 @@
       "distanceRow": "이동거리 (km)",
       "loadRow": "훈련 부하 (TSS)",
       "summary": "주간 거리와 훈련 부하 요약",
+      "summaryToggle": "주간 평균·최고 기록",
       "metric": "지표",
       "summaryHelpTitle": "훈련 부하 점수 (TSS)",
       "summaryHelp": "운동 시간과 강도를 반영한 부하 점수입니다. 평균은 확인된 {{count}}주 기준입니다. ≈ 추정값 포함 · + 확인한 기록의 합계 · — 미확인",
@@ -388,7 +406,10 @@
       "emptyDescription": "심박, 파워, 페이스 스트림이 충분히 기록되면 강도별 체류 시간이 자동으로 표시됩니다."
     },
     "criticalPace": {
-      "half": "하프"
+      "half": "하프",
+      "unitSec": "{{n}}초",
+      "unitMin": "{{n}}분",
+      "unitHour": "{{n}}시간"
     },
     "speedCurve": {
       "datasetLabel": "최고 평균 속도",
@@ -753,7 +774,7 @@
     "week": "월간 운동일지",
     "more": "일정·운동 안내 더 보기",
     "support": "앱 설치·도움말",
-    "recap": "연간 회고 보기 →",
+    "recap": "연간 회고 보기",
     "firstRecord": "첫 운동 기록하기 · 앱 설치",
     "importHistory": "기존 기록 가져오기",
     "goalCtl": "목표일 예상 CTL {{value}}",

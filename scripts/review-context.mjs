@@ -79,14 +79,17 @@ function snapshot(repo, head) {
   return { files, git };
 }
 
-export function buildReviewContext({ repo, head, from, maxBytes = 800000, depth = 2, batches = false }) {
+export function buildReviewContext({ repo, head, from, maxBytes = 800000, depth = 2, batches = false, paths }) {
   if (!Number.isInteger(maxBytes) || maxBytes < 1) throw new Error("Review context budget must be a positive integer");
   if (!Number.isInteger(depth) || depth < 2 || depth > 5) throw new Error("Review depth must be between 2 and 5");
   const pin = ref => execFileSync("git", ["-C", repo, "rev-parse", "--verify", `${ref}^{commit}`], { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }).trim();
   head = pin(head); from = pin(from);
   const { files, git } = snapshot(repo, head);
-  const changed = git(["diff", "--name-only", "--diff-filter=ACMRT", `${from}...${head}`]).toString().trim().split("\n").filter(Boolean);
-  const addedInDiff = new Set(git(["diff", "--name-only", "--diff-filter=A", `${from}...${head}`]).toString().trim().split("\n").filter(Boolean));
+  const pathSelection = paths ? new Set(paths) : null;
+  const changedFiles = (filter) => git(["diff", "--no-renames", "--name-only", "-z", `--diff-filter=${filter}`, `${from}...${head}`])
+    .toString().split("\0").filter(file => file && (!pathSelection || pathSelection.has(file)));
+  const changed = changedFiles("ACMRT");
+  const addedInDiff = new Set(changedFiles("A"));
   const parsed = new Map();
   const edgesOf = file => {
     const value = files.get(file); if (!value) return [];

@@ -1,3 +1,4 @@
+import { useSearchResultsAnalytics } from "../hooks/useSearchResultsAnalytics";
 import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
 import React, { useState, useEffect, useRef } from 'react';
@@ -185,6 +186,10 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
   const displayedPosts = clientExcluded.size > 0 && !isMyInquiryView && !isMyPosts
     ? listPosts.filter(p => !p.tags?.some(tag => clientExcluded.has(tag)))
     : listPosts;
+  useSearchResultsAnalytics({
+    category: "board", query: submittedQuery, ready: !isMyPosts && !isMyInquiryView && !listLoading && !listError && (pagedSearch || page === 1 && urlPage === 1),
+    count: displayedPosts.length, hasMore: pagedSearch ? searchHasMore : totalPages > 1,
+  });
   const filteredOutAllPosts = listPosts.length > 0 && displayedPosts.length === 0;
   const hasActiveFilters = Boolean(submittedQuery || activeTag || uncheckedTags.size);
   const effectiveListTotal = getEffectiveListTotal({

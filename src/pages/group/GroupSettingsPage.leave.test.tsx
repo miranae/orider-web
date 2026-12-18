@@ -20,7 +20,7 @@ vi.mock("../../hooks/useGroupRides", () => ({ useGroupRideStats: () => ({ member
 vi.mock("../../components/group/GroupSubNav", () => ({ default: () => null }));
 vi.mock("../../services/errorLogger", () => ({ logClientError: vi.fn() }));
 function Page() { return <MemoryRouter initialEntries={["/group/group-1/settings"]}><Link to="/group/group-2/settings">Another group</Link><Routes><Route path="/group/:groupId/settings" element={<GroupMembersPage />} /></Routes></MemoryRouter>; }
-function renderPage() { const view = render(<Page />); fireEvent.click(screen.getByLabelText("클럽 메뉴")); return view; }
+function renderPage() { const view = render(<Page />); fireEvent.click(screen.getByText("클럽 메뉴")); return view; }
 beforeEach(() => {
   state.uid = "qa-rider"; state.navigate.mockReset(); state.showToast.mockReset();
   Object.assign(auth, { currentUser: { uid: "qa-rider" } });

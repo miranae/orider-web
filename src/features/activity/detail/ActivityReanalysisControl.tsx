@@ -9,25 +9,25 @@ import { logClientError } from "../../../services/errorLogger";
 
 type ReanalysisProps = { canReanalyze?: boolean; onAccessRevoked?: () => void; activityId: string; selectedRevision?: string; onSelect: (value: SavedActivityAnalysis | null) => void;
   /** 아이콘 버튼 하나로 접어 두고 누를 때만 패널을 연다(활동 상세 분석 머리글용). 이전 분석을 보는 중이면 열린 채로 시작한다. */
-  collapsible?: boolean };
+  collapsible?: boolean; compact?: boolean; calculatedAt?: number | null };
 
 /** This control never edits or clears displayed metrics; publication remains server-owned. */
-export function ActivityReanalysisControl({ activityId, selectedRevision, onSelect, canReanalyze = true, onAccessRevoked, collapsible = false }: ReanalysisProps) {
+export function ActivityReanalysisControl({ activityId, selectedRevision, onSelect, canReanalyze = true, onAccessRevoked, collapsible = false, compact = false, calculatedAt }: ReanalysisProps) {
   const services = useFirebaseServices(), viewer = services.auth.currentUser;
   const client = useMemo(() => createActivityReanalysisClient(services), [services, viewer]);
   const identity = useMemo(() => ({ client, activityId }), [client, activityId]);
   const scope = useRef({ identity, generation: 0 });
   if (scope.current.identity !== identity) scope.current = { identity, generation: scope.current.generation + 1 };
-  return <ReanalysisSession key={scope.current.generation} activityId={activityId} client={client} selectedRevision={selectedRevision} onSelect={onSelect} canReanalyze={canReanalyze && !!viewer && !viewer.isAnonymous} onAccessRevoked={onAccessRevoked} collapsible={collapsible} />;
+  return <ReanalysisSession key={scope.current.generation} activityId={activityId} client={client} selectedRevision={selectedRevision} onSelect={onSelect} canReanalyze={canReanalyze && !!viewer && !viewer.isAnonymous} onAccessRevoked={onAccessRevoked} collapsible={collapsible} compact={compact} calculatedAt={calculatedAt} />;
 }
-function ReanalysisSession({ activityId, client, selectedRevision, onSelect, canReanalyze, onAccessRevoked, collapsible }: { canReanalyze: boolean; onAccessRevoked?: () => void; activityId: string; client: ReturnType<typeof createActivityReanalysisClient>; selectedRevision?: string; onSelect: (value: SavedActivityAnalysis | null) => void; collapsible: boolean }) {
+function ReanalysisSession({ activityId, client, selectedRevision, onSelect, canReanalyze, onAccessRevoked, collapsible, compact, calculatedAt }: { canReanalyze: boolean; onAccessRevoked?: () => void; activityId: string; client: ReturnType<typeof createActivityReanalysisClient>; selectedRevision?: string; onSelect: (value: SavedActivityAnalysis | null) => void; collapsible: boolean; compact: boolean; calculatedAt?: number | null }) {
   const [stored, setStored] = useState<{ client: typeof client; activityId: string; data: ActivityReanalysisState } | null>(null);
   const [history, setHistory] = useState<ActivityAnalysisHistory | null>(null);
   const [busy, setBusy] = useState(false), [failed, setFailed] = useState<"request" | "history" | null>(null);
   const [result, setResult] = useState<"queued" | "completed" | null>(null);
   const generation = useRef(0), pending = useRef(false);
   const request = useRef<{ id: string; revision: string | null } | null>(null);
-  const { t } = useTranslation("activity");
+  const { t, i18n } = useTranslation("activity");
   // 접힘 상태 — 이전 분석을 보는 중이면 돌아가기 동작이 보이도록 펼친다.
   const [open, setOpen] = useState(!!selectedRevision);
   const panelId = useId();
@@ -82,7 +82,7 @@ function ReanalysisSession({ activityId, client, selectedRevision, onSelect, can
     }
     finally { if (token === generation.current) { pending.current = false; setBusy(false); } }
   };
-  const panel = <section id={panelId} aria-label={t("reanalysis.title")} className={collapsible ? "activity-reanalysis__panel" : undefined}>
+  const panel = <section id={panelId} aria-label={t("reanalysis.title")} className={collapsible && !compact ? "activity-reanalysis__panel" : undefined}>
     <Stack gap="sm">
       <Text as="p" variant="bodySmall" tone="secondary">{t("reanalysis.keepSaved")}</Text>
       {state && <Text as="p" variant="bodySmall">{t("reanalysis.versions", { saved: state.calculatorVersion ?? "—", latest: state.latestCalculatorVersion })}</Text>}
@@ -100,6 +100,15 @@ function ReanalysisSession({ activityId, client, selectedRevision, onSelect, can
       {history?.nextCursor && <Stack direction="row"><Button size="sm" variant="ghost" disabled={busy} onClick={() => { void readHistory(undefined, history.nextCursor!); }}>{t("reanalysis.more")}</Button></Stack>}
     </Stack>
   </section>;
+  if (compact) return <div>
+    <Stack direction="row" justify="space-between" align="center" gap="var(--space-2)">
+      <Text variant="bodySmall" tone="secondary">{calculatedAt != null && Number.isFinite(calculatedAt)
+        ? t("reanalysis.revisionTime", { time: new Date(calculatedAt).toLocaleString(i18n?.language, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) }) : t("reanalysis.revision")}</Text>
+      <Button size="sm" touchHeight variant="ghost" aria-expanded={open} aria-controls={open ? panelId : undefined}
+        onClick={() => setOpen(value => !value)}>{t("reanalysis.chooseRevision")}</Button>
+    </Stack>
+    {open && panel}
+  </div>;
   if (!collapsible) return panel;
   const title = t("reanalysis.title");
   // 이전 분석을 보는 중이거나 실패가 남아 있으면 접어도 점으로 알린다.

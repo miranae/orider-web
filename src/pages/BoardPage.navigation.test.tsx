@@ -2,13 +2,19 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmbeddedNavigationContext } from '../embedded/EmbeddedNavigationContext';
+import { track } from "../services/analytics";
 import BoardPage from './BoardPage';
 
-const board = vi.hoisted(() => ({ list: vi.fn(), refresh: vi.fn(), goToPage: vi.fn(), mobile: false }));
+vi.mock("../services/analytics", () => ({ track: vi.fn(), trackEmbedded: vi.fn().mockResolvedValue(undefined) }));
+const board = vi.hoisted(() => ({ list: vi.fn(), refresh: vi.fn(), goToPage: vi.fn(), mobile: false, emptyFirstPage: false }));
 vi.mock('../hooks/useMobile', () => ({ useMobile: () => board.mobile }));
 vi.mock('../features/board/useBoard', () => ({
   useBoardPosts: (...args: unknown[]) => {
     board.list(...args);
+    if (board.emptyFirstPage) return {
+      posts: [], total: 0, totalPages: 1, page: 1, loading: false, error: null,
+      pagedSearch: true, searchHasMore: true, refresh: board.refresh, goToPage: board.goToPage,
+    };
     return {
       posts: [{ id: 'post-1', boardType: 'free', title: '라이딩 이야기', content: '본문 미리보기\n![private-photo](gs://test-orider/board_images/owner/post/photo.png)\n![public-photo](https://example.com/photo.png)', createdAt: 1720000000000, tags: ['road'], nickname: 'Rider', viewCount: 1200, likeCount: 4, commentCount: 2, userId: 'other', imageUrls: ['https://example.com/board-image.jpg'] }],
       total: 80, totalPages: 4, page: args[5], loading: false, error: null,
@@ -35,7 +41,7 @@ function renderBoard(route = '/ko/community/board') {
   return render(<MemoryRouter initialEntries={[route]}><Surface /></MemoryRouter>);
 }
 
-beforeEach(() => { board.mobile = false; board.list.mockClear(); board.refresh.mockClear(); board.goToPage.mockClear(); });
+beforeEach(() => { vi.mocked(track).mockClear(); board.mobile = false; board.list.mockClear(); board.refresh.mockClear(); board.goToPage.mockClear(); });
 
 describe('board navigation and independent controls', () => {
   it('keeps image alt text and storage paths out of post excerpts', () => {
@@ -140,6 +146,18 @@ describe('app explore community list (#1929)', () => {
     renderBoard();
     expect(screen.getByRole('button', { name: '글쓰기' }).closest('.board-list-header')).not.toBeNull();
     expect(document.querySelector('.board-write-fab')).toBeNull();
+  });
+
+  it('reports an empty first search page with a next cursor as nonzero', () => {
+    board.emptyFirstPage = true;
+    try {
+      renderCommunity('/ko/community/board?q=bike');
+      expect(vi.mocked(track).mock.calls.filter(([name]) => name === "search_results")).toEqual([
+        ["search_results", { category: "board", source: "page", count: 0, zero: false, has_more: true, q_len: 4, page_location: location.origin }],
+      ]);
+    } finally {
+      board.emptyFirstPage = false;
+    }
   });
 
   it('keeps the inquiry query and searches posts by the community query', () => {

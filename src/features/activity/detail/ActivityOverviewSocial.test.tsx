@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "../../../__tests__/utils/renderWithProviders";
 import type { Activity } from "@shared/types";
+import type { PublicActivityReceipt } from "../../../services/publicActivityDetailCache";
 import ActivityOverviewSocial, { type OverviewPhoto } from "./ActivityOverviewSocial";
 
 const nativeLoad = vi.hoisted(() => vi.fn());
@@ -192,6 +193,22 @@ it("places the owner's cover star in the same viewer icon row as locate/delete",
   expect(star).toHaveClass("ds-btn--icon-only");
   expect(star.parentElement).toHaveClass("activity-overview-viewer-controls");
   expect(star.parentElement).toContainElement(screen.getByRole("button", { name: "삭제" }));
+});
+it("hands the same route receipt to the cover control on each lightbox opening", async () => {
+  nativeLoad.mockResolvedValue(new Blob(["photo"], { type: "image/webp" }));
+  coverLoad.mockClear().mockResolvedValue({ photoId: null, coverRevision: "r0" });
+  const coverReceipt = { verifiedAt: 1 } as PublicActivityReceipt;
+  const item = { id: "upload-p1", url: "", caption: "native 1", nativePhoto: { activityId: "ride", photoId: "p1" }, ownerId: "owner" };
+  renderWithProviders(<ActivityOverviewSocial {...base} activityId="ride" photos={[item]} totalPhotos={1} owner viewerId="owner" canChooseCover coverReceipt={coverReceipt} />);
+  for (let opening = 0; opening < 2; opening++) {
+    fireEvent.click(screen.getByRole("button", { name: "사진 1 / 1 보기" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "대표사진으로 선택" })).toBeEnabled());
+    fireEvent.keyDown(document, { key: "Escape" });
+  }
+  expect(coverLoad.mock.calls).toEqual([
+    [expect.anything(), "ride", coverReceipt, false],
+    [expect.anything(), "ride", coverReceipt, false],
+  ]);
 });
 it("puts the owner add-photo action inside the photo grid as an icon tile", () => {
   const view = renderWithProviders(<ActivityOverviewSocial {...base} owner canUpload viewerId="owner" />);

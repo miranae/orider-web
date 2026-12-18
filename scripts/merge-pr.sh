@@ -12,11 +12,14 @@
 #
 # Usage:
 #   scripts/merge-pr.sh [PR_NUMBER] [options]
+#   scripts/merge-pr.sh --check-args PR_NUMBER [options]
 #
 # Options:
 #   --test-file <path>        Repeatable; scoped tests for JSX-child deletion only (feature→dev).
 #   --no-merge                Run gates only.
 #   --no-review               Skip local AI code review.
+#   --accept-review-blockers N[,N...]
+#                             Run review and accept a BLOCK recorded in open issues in this repo.
 #   --self-review-file <path>  Exact-input self review after both CLIs are unavailable.
 #   --blockers-only           Block only BLOCKER findings (default).
 #   --major-and-blocker        Legacy alias for the default review scope.
@@ -27,6 +30,7 @@
 #   --e2e                     Run Playwright E2E.
 #   --no-wait                 Do not wait for GitHub checks.
 #   --keep-worktree           Do not remove the current worktree/branch after merge.
+#   MERGE_PR_EXPECTED_HEAD_SHA=<sha>  Require this exact PR head and disable automatic base updates.
 #
 # 속도 설계 (2026-07-10):
 #   - 변경 분류는 AI 리뷰 강도만 결정한다: 제품 코드=full(medium), 툴링=fast(low), 문서=skip.
@@ -38,6 +42,8 @@ set -euo pipefail
 
 DO_MERGE=1
 RUN_REVIEW=1
+ACCEPT_REVIEW_BLOCKERS=""
+PINNED_HEAD="${MERGE_PR_EXPECTED_HEAD_SHA:-}"
 REVIEW_SCOPE=blockers-only
 REVIEW_RANGE_MODE=delta   # delta(기본)=마지막으로 PASS 한 head 이후만 · full=PR 전체
 SELF_REVIEW_FILE=""
@@ -54,23 +60,62 @@ DO_BUILD=1
 RUN_E2E=0
 WAIT_CHECKS=1
 KEEP_WORKTREE=0
+CHECK_ARGS=0
 PR_NUM=""
 TEST_FILES=()
 TEST_SCOPE_EVIDENCE=""
 
+# Identify the mode before parsing so errors preceding the flag use the same contract.
+for arg in "$@"; do
+  if [[ "$arg" == --check-args ]]; then
+    CHECK_ARGS=1
+    break
+  fi
+done
+
+usage() {
+  printf '%s\n' \
+    '사용법: scripts/merge-pr.sh [PR_NUMBER] [options]' \
+    '        scripts/merge-pr.sh --check-args PR_NUMBER [options]' \
+    '  --check-args: 봇 호출 인자만 검증합니다. 성공 0, 인자 오류 2.' \
+    '  --accept-review-blockers N: 검증 모드에서는 후속 이슈 번호 하나, MERGE_PR_EXPECTED_HEAD_SHA 및 AI 리뷰 실행이 필요합니다.'
+}
+
+arg_error() {
+  printf '%s\n' "$1" >&2
+  if [[ "$CHECK_ARGS" == 1 ]]; then
+    usage >&2
+  fi
+  exit 2
+}
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --check-args) ;;
     --test-file)
-      [[ -n "${2:-}" && "${2:-}" != -* ]] || { echo "--test-file 경로가 필요합니다." >&2; exit 2; }
+      [[ -n "${2:-}" && "${2:-}" != -* ]] || arg_error "--test-file 경로가 필요합니다."
       TEST_FILES+=("$2"); shift ;;
     --no-merge) DO_MERGE=0 ;;
     --no-review) RUN_REVIEW=0 ;;
+    --accept-review-blockers)
+      if [[ "$CHECK_ARGS" == 1 ]]; then
+        [[ "${2:-}" =~ ^[1-9][0-9]*$ && -z "$ACCEPT_REVIEW_BLOCKERS" ]] \
+          || arg_error "--accept-review-blockers: 후속 이슈 번호 하나를 한 번만 지정해야 합니다."
+      else
+        [[ "${2:-}" =~ ^[0-9]+(,[0-9]+)*$ ]] \
+          || arg_error "--accept-review-blockers: 콤마로 구분한 이슈 번호가 필요합니다."
+      fi
+      ACCEPT_REVIEW_BLOCKERS="$2"; shift ;;
     --self-review-file)
-      [[ -n "${2:-}" && "${2:-}" != -* ]] || { echo "--self-review-file 경로가 필요합니다." >&2; exit 2; }
-      SELF_REVIEW_FILE="$(realpath "$2")"; shift ;;
+      [[ -n "${2:-}" && "${2:-}" != -* ]] || arg_error "--self-review-file 경로가 필요합니다."
+      SELF_REVIEW_FILE="$2"; shift ;;
     --blockers-only|--major-and-blocker) REVIEW_SCOPE=blockers-only ;;
     --review-full) REVIEW_RANGE_MODE=full ;;
-    --review-since) REVIEW_SINCE="${2:-}"; shift ;;
+    --review-since)
+      if [[ "$CHECK_ARGS" == 1 ]]; then
+        [[ -n "${2:-}" && "${2:-}" != -* ]] || arg_error "--review-since REF 값이 필요합니다."
+      fi
+      REVIEW_SINCE="${2:-}"; shift ;;
     --all-findings) REVIEW_SCOPE=all-findings ;;
     --no-visual-check) REQUIRE_VISUAL_CHECK=0 ;;
     --require-github-review) REQUIRE_GITHUB_REVIEW=1 ;;
@@ -78,11 +123,29 @@ while [[ $# -gt 0 ]]; do
     --e2e) RUN_E2E=1 ;;
     --no-wait) WAIT_CHECKS=0 ;;
     --keep-worktree) KEEP_WORKTREE=1 ;;
-    [0-9]*) PR_NUM="$1" ;;
-    *) echo "알 수 없는 인자: $1" >&2; exit 2 ;;
+    [0-9]*)
+      if [[ "$CHECK_ARGS" == 1 ]]; then
+        [[ "$1" =~ ^[1-9][0-9]*$ ]] || arg_error "잘못된 PR 번호: $1"
+        [[ -z "$PR_NUM" ]] || arg_error "PR 번호는 하나만 지정해야 합니다."
+      fi
+      PR_NUM="$1" ;;
+    *) arg_error "알 수 없는 인자: $1" ;;
   esac
   shift
 done
+
+if [[ "$CHECK_ARGS" == 1 ]]; then
+  [[ -n "$PR_NUM" ]] || arg_error "PR 번호가 필요합니다."
+  if [[ -n "$ACCEPT_REVIEW_BLOCKERS" ]]; then
+    [[ "$RUN_REVIEW" == 1 ]] || arg_error "--accept-review-blockers에는 AI 리뷰 실행이 필요합니다."
+    [[ -n "$PINNED_HEAD" ]] || arg_error "--accept-review-blockers에는 MERGE_PR_EXPECTED_HEAD_SHA가 필요합니다."
+  fi
+  exit 0
+fi
+
+if [[ -n "$SELF_REVIEW_FILE" ]]; then
+  SELF_REVIEW_FILE="$(realpath "$SELF_REVIEW_FILE")"
+fi
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
@@ -134,6 +197,8 @@ assert_local_head_matches_pr() {
   local where="$1" local_head
   local_head="$(git rev-parse HEAD)"
   [[ -n "$HEAD_OID" ]] || die "$where: PR head SHA를 확인하지 못했습니다."
+  [[ -z "$PINNED_HEAD" || "$HEAD_OID" == "$PINNED_HEAD" ]] \
+    || die "$where: PR head(${HEAD_OID:0:12})가 고정한 head(${PINNED_HEAD:0:12})와 다릅니다."
   if [[ "$local_head" != "$HEAD_OID" ]]; then
     die "$where: 로컬 HEAD(${local_head:0:8})와 PR head(${HEAD_OID:0:8})가 다릅니다. git fetch/pull 또는 push 후 재실행하세요."
   fi
@@ -165,6 +230,14 @@ resolve_review_range() {
     candidate="$(git rev-parse --verify "${REVIEW_STATE_REF_PREFIX}${PR_NUM}^{commit}" 2>/dev/null || true)"
     origin_label="이전 PASS"
   fi
+  if [[ "$BASE" == main && ( "$HEADREF" == dev || "$HEADREF" == promote/snapshot-* ) && -z "$REVIEW_SINCE" && "$REVIEW_RANGE_MODE" == delta ]]; then
+    local reviewed_prefix
+    reviewed_prefix="$(node scripts/promotion-review-reuse.mjs plan "origin/$BASE" "$HEAD_OID" "$REVIEW_SCOPE")" || reviewed_prefix=""
+    if [[ -n "$reviewed_prefix" ]]; then
+      candidate="$reviewed_prefix"
+      origin_label="검증된 dev 리뷰"
+    fi
+  fi
   [[ -n "$candidate" ]] || return 0
   if [[ "$candidate" == "$HEAD_OID" ]]; then
     log "[리뷰] 이 head 는 이미 PASS 했습니다(${candidate:0:8}) — 전체 범위로 다시 봅니다."
@@ -176,6 +249,15 @@ resolve_review_range() {
   fi
   REVIEW_FROM_REV="$candidate"
   REVIEW_RANGE_LABEL="delta(${candidate:0:8}..${HEAD_OID:0:8}, ${origin_label})"
+}
+
+# 리뷰 입력 diff. 이미지·글꼴 같은 바이너리는 내용 없이 "Binary files … differ" 한 줄로만 남긴다
+# (리뷰어는 사진을 볼 필요가 없다). --binary 로 넣었을 때 사진 몇 장(base85)만으로 입력 상한을 넘겨
+# 리뷰가 실행조차 안 됐다(orider-web#2165, 1.88MB > 900KB, 2026-12-06). --no-textconv 는
+# 저장소 textconv 설정이 바이너리를 텍스트로 풀어 넣지 못하게 막는다.
+write_review_diff() {
+  local range="$1" out="$2"
+  git diff --no-ext-diff --no-textconv "$range" >"$out"
 }
 
 prepare_codex_review_workspace() {
@@ -202,7 +284,10 @@ prepare_codex_review_workspace() {
   fi
   chmod 400 "$REVIEW_PARENT/codex-review.sb" \
     || { cleanup_review_workspace; die "guarded Codex sandbox profile 권한 설정 실패"; }
-  if ! git archive "$HEAD_OID" | tar -x -C "$REVIEW_DIR"; then
+  # bsdtar 는 tar 끝 표시(빈 레코드 2개)를 읽으면 남은 레코드 패딩을 읽지 않고 파이프를 닫는다.
+  # 그때 아직 쓰던 git archive 가 SIGPIPE 로 메시지 없이 죽어 pipefail 이 간헐 실패로 만든다
+  # (부하 중 merge-gate-report.test.mjs 가 이 줄에서 출력 없이 실패). 추출 성공 뒤 남은 입력을 비운다.
+  if ! git archive "$HEAD_OID" | { tar -x -C "$REVIEW_DIR" && cat >/dev/null; }; then
     cleanup_review_workspace
     die "PR head tracked snapshot 생성 실패"
   fi
@@ -212,12 +297,12 @@ prepare_codex_review_workspace() {
   REVIEW_SCHEMA="$REVIEW_INPUT_DIR/output.schema.json"
   REVIEW_CONTEXT="$REVIEW_INPUT_DIR/context.txt"
   resolve_review_range
-  git diff --binary --no-ext-diff "$REVIEW_FROM_REV...$HEAD_OID" >"$REVIEW_DIFF" \
+  write_review_diff "$REVIEW_FROM_REV...$HEAD_OID" "$REVIEW_DIFF" \
     || { cleanup_review_workspace; die "PR head diff 생성 실패"; }
-  # Codex 입력 상한을 넘기면 리뷰가 아예 실행되지 않는다 — 불투명한 -32602 대신 여기서 끊는다.
+  # 기능 PR은 기존 상한을 유지하고 main은 전체 패치를 증거로 보관한 뒤 입력을 분할한다.
   local diff_bytes
   diff_bytes="$(wc -c <"$REVIEW_DIFF" | tr -d ' ')"
-  if [[ "$diff_bytes" -gt "$REVIEW_MAX_DIFF_BYTES" ]]; then
+  if [[ "$diff_bytes" -gt "$REVIEW_MAX_DIFF_BYTES" && "$BASE" != main ]]; then
     cleanup_review_workspace
     die "리뷰 입력이 상한을 넘습니다(${diff_bytes}바이트 > ${REVIEW_MAX_DIFF_BYTES}). 범위=${REVIEW_RANGE_LABEL}. --review-since <ref> 로 좁히거나 PR 을 나누세요."
   fi
@@ -226,7 +311,7 @@ prepare_codex_review_workspace() {
     printf 'review_range=%s\n' "$REVIEW_RANGE_LABEL"
     printf 'review_from=%s\n' "$REVIEW_FROM_REV"
     printf 'head=%s\n' "$HEAD_OID"
-    if [[ "$REVIEW_FROM_REV" != "origin/$BASE" ]]; then
+    if [[ "$REVIEW_FROM_REV" != "origin/$BASE" || "$BASE" == main ]]; then
       printf '%s\n' 'note=이 diff 는 증분이다. 아래는 PR 전체가 건드린 파일 목록(맥락용, 이 diff 에 없는 파일도 있다).'
       printf 'pr_changed_files=%s\n' "$(git diff --name-only "origin/$BASE...$HEAD_OID" | tr '\n' ' ')"
     fi
@@ -236,9 +321,11 @@ prepare_codex_review_workspace() {
   metadata_bytes="$(wc -c <"$REVIEW_METADATA" | tr -d ' ')"
   # Reserve the actual prompt/metadata size plus framing; do not waste a fixed 50 KB or truncate sources.
   context_budget=$((REVIEW_MAX_INPUT_BYTES - diff_bytes - prompt_bytes - metadata_bytes - 1024))
-  node scripts/review-context.mjs --repo "$REPO_ROOT" --head "$HEAD_OID" --from "$REVIEW_FROM_REV" \
-    --max-bytes "$context_budget" --out "$REVIEW_CONTEXT" \
-    || die "관련 의존성 문맥 생성 실패 — 문맥을 생략한 PASS는 허용하지 않습니다."
+  if [[ "$BASE" != main ]]; then
+    node scripts/review-context.mjs --repo "$REPO_ROOT" --head "$HEAD_OID" --from "$REVIEW_FROM_REV" \
+      --max-bytes "$context_budget" --out "$REVIEW_CONTEXT" \
+      || die "관련 의존성 문맥 생성 실패 — 문맥을 생략한 PASS는 허용하지 않습니다."
+  fi
   cat >"$REVIEW_SCHEMA" <<'JSON'
 {"type":"object","properties":{"findings":{"type":"string"},"verdict":{"type":"string","enum":["PASS","BLOCK"]}},"required":["findings","verdict"],"additionalProperties":false}
 JSON
@@ -314,11 +401,26 @@ if [[ -n "$(git status --porcelain)" ]]; then
 fi
 assert_local_head_matches_pr "게이트 시작"
 
+BLOCKER_ISSUES=""
+if [[ -n "$ACCEPT_REVIEW_BLOCKERS" ]]; then
+  [[ "$RUN_REVIEW" == 1 ]] || die "--accept-review-blockers는 --no-review와 함께 사용할 수 없습니다."
+  PINNED_HEAD="$HEAD_OID"
+  IFS=, read -r -a issue_numbers <<<"$ACCEPT_REVIEW_BLOCKERS"
+  for issue in "${issue_numbers[@]}"; do
+    issue_state="$(gh issue view "$issue" --json state -q .state)" \
+      || die "--accept-review-blockers: 이슈 #$issue 조회 실패"
+    [[ "$issue_state" == OPEN ]] \
+      || die "--accept-review-blockers: 이슈 #$issue 상태가 OPEN이 아닙니다: $issue_state"
+    BLOCKER_ISSUES="${BLOCKER_ISSUES:+$BLOCKER_ISSUES, }#$issue"
+  done
+fi
+
 # ── BEHIND 자동 갱신 ──────────────────────────────────────────────────────────
 # base 전진으로 BEHIND 면 지금 origin/$BASE 를 머지해 푸시한다 — 로컬 게이트가 갱신된
 # 코드 기준으로 돌고 CI 재실행도 병렬로 진행돼, 게이트 전부 통과 후 BEHIND 로 죽어
 # 수동 갱신+전체 재실행하던 낭비(#227 사례)가 없어진다.
 if [[ "$MERGE_STATE" == "BEHIND" ]]; then
+  [[ -z "${PINNED_HEAD:-}" ]] || die "고정 head가 BEHIND 상태입니다. 브랜치 갱신 후 새 head로 게이트를 실행하세요."
   # A promotion head is a long-lived branch: update it only through a reviewed PR.
   case "$HEADREF" in
     main|dev|promote/snapshot-*) die "보호 통합 브랜치·고정 스냅샷은 자동 push하지 않습니다. 정상 동기화 PR, 새 스냅샷 또는 main 기반 hotfix PR을 사용하세요." ;;
@@ -338,6 +440,7 @@ CHANGED="$(git diff --name-only "origin/$BASE...HEAD" 2>/dev/null || true)"
 # 제품 원칙(문서·기계 검사)을 바꾸는 PR 은 저장소 관리자의 GitHub 승인이 있어야 머지한다.
 # 관리자 본인이 올린 PR 은 스스로 승인할 수 없으므로 예외. 판정은 머지 직전 메타데이터로 다시 한다.
 INVARIANTS_PATH="docs/product-invariants.md"
+ADR_DIR="docs/adr"
 INVARIANTS_PAT='^docs/product-invariants\.md$|^scripts/check-product-invariants(\.test)?\.mjs$'
 INVARIANTS_CHANGED="$(grep -E "$INVARIANTS_PAT" <<<"$CHANGED" || true)"
 PR_AUTHOR_ADMIN=0
@@ -363,6 +466,10 @@ if [[ -n "$CHANGED" ]]; then
   elif grep -qE "$TOOLING_PAT" <<<"$CHANGED"; then
     review_mode="fast"
   fi
+fi
+
+if [[ -n "$BLOCKER_ISSUES" && "$review_mode" == skip ]]; then
+  review_mode=fast
 fi
 
 # ── 뷰포트 점유 요소 시각 증빙 게이트 ────────────────────────────────────────
@@ -452,6 +559,9 @@ if [[ "$RUN_REVIEW" == 1 && "$review_mode" != "skip" ]]; then
   REVIEW_LOG="$(realpath "$REVIEW_LOG")"
   REVIEW_PROMPT="$(node scripts/review-policy.mjs "$REVIEW_SCOPE" "${TEST_SCOPE_EVIDENCE:-Vitest --changed origin/$BASE (기본)}")" \
     || die "리뷰 정책 생성 실패"
+  if [[ "$BASE" == main ]]; then
+    REVIEW_PROMPT+=$'\n승격 검토에서는 전체 변경 파일 목록을 참고하여 배치 간 호출 계약, 접근 권한 및 배포 순서의 회귀도 확인한다.'
+  fi
 
   # 제품 원칙은 PR 판이 아니라 base 판을 넣는다 — PR 이 원칙을 고쳐 자기 리뷰를 통과시키지 못하게.
   INVARIANTS_DOC="$(git show "origin/$BASE:$INVARIANTS_PATH" 2>/dev/null || true)"
@@ -461,12 +571,28 @@ if [[ "$RUN_REVIEW" == 1 && "$review_mode" != "skip" ]]; then
     warn "origin/$BASE 에 $INVARIANTS_PATH 가 없어 제품 원칙 없이 리뷰합니다."
   fi
 
+  # 결정 기록(ADR)도 base 판의 accepted 만 넣는다 — 후보 diff 가 ADR 을 고쳐 리뷰를 우회하지 못하게.
+  ADR_DOCS=""
+  while IFS= read -r adr_path; do
+    [[ -z "$adr_path" || "$adr_path" == "$ADR_DIR/README.md" ]] && continue
+    adr_body="$(git show "origin/$BASE:$adr_path" 2>/dev/null || true)"
+    grep -qE '^- 상태:[[:space:]]*accepted' <<<"$adr_body" || continue
+    ADR_DOCS+=$'\n\n### '"$adr_path"$'\n'"$adr_body"
+  done < <(git ls-tree --name-only "origin/$BASE" "$ADR_DIR/" 2>/dev/null | grep -E '\.md$' || true)
+  if [[ -n "$ADR_DOCS" ]]; then
+    REVIEW_PROMPT+=$'\n\n결정 기록(ADR, 필독, 신뢰된 base 판):\n아래는 저장소 소유자가 이미 내린 정책·설계 결정이다.\n(1) 결정 자체와 결정이 수용한 위험을 BLOCKER 로 올리지 마라.\n(2) 이 diff 가 결정의 규칙을 어기거나 결정이 지키기로 한 선을 약하게 하면 줄 시작을 BLOCKER 로 하고 ADR 파일 이름과 file:line 을 적어 보고하라. 결정 이전부터 있던 코드는 제외한다.\n(3) 이 diff 가 그 결정을 대체하는 새 ADR 을 추가하고 옛 ADR 의 상태를 superseded by 로 바꿨다면 (2)의 위반으로 보지 말고, 요약에 "결정 변경: <파일>" 을 적어라.\n(4) 여기 없는 새 위험은 평소대로 지적하라.\n\n--- 결정 기록 시작 ---'"$ADR_DOCS"$'\n--- 결정 기록 끝 ---'
+  fi
+
   review_effort="medium"
   if [[ "$review_mode" == "fast" ]]; then
     # 툴링 전용 diff — 모델은 설치된 기본값을 따르고 추론 강도만 낮춘다.
     review_effort="low"
   fi
   prepare_codex_review_workspace
+  if [[ "$BASE" == main ]]; then
+    REVIEW_PROMPT_TEXT="$REVIEW_PROMPT" node scripts/promotion-review-input.mjs "$REVIEW_FROM_REV" "$HEAD_OID" \
+      "$REVIEW_METADATA" "$REVIEW_INPUT" "$REVIEW_MAX_INPUT_BYTES" || die "승격 리뷰 입력 분할 실패"
+  else
   REVIEW_PROMPT_TEXT="$REVIEW_PROMPT" node --input-type=module - "$REVIEW_CONTEXT" "$REVIEW_METADATA" "$REVIEW_DIFF" "$REVIEW_INPUT" "$REVIEW_MAX_INPUT_BYTES" <<'NODE'
 import { readFileSync, writeFileSync } from 'node:fs';
 const [contextPath, metadataPath, diffPath, output, limit] = process.argv.slice(2);
@@ -478,12 +604,13 @@ if (inputs.some(input => Buffer.byteLength(input) > Number(limit))) throw new Er
 writeFileSync(output, inputs.length === 1 ? inputs[0] : JSON.stringify({ reviewBatches: inputs }), { mode: 0o600 });
 console.log(`  dependency_review_batches=${inputs.length}`);
 NODE
+  fi
   chmod 600 "$REVIEW_INPUT"
   assert_trusted_review_input "$REVIEW_DIFF"
   assert_trusted_review_input "$REVIEW_METADATA"
   assert_trusted_review_input "$REVIEW_INPUT"
   assert_trusted_review_input "$REVIEW_SCHEMA"
-  assert_trusted_review_input "$REVIEW_CONTEXT"
+  [[ "$BASE" == main ]] || assert_trusted_review_input "$REVIEW_CONTEXT"
   REVIEW_REQUEST="$REVIEW_INPUT_DIR/request.json"
   REVIEW_EVIDENCE_DIR="$(git rev-parse --path-format=absolute --git-common-dir)/merge-reviews/pr-$PR_NUM/$HEAD_OID"
   node - "$REVIEW_REQUEST" "$PR_NUM" "$HEAD_OID" "$(git rev-parse "origin/$BASE")" "$BASE" \
@@ -578,28 +705,40 @@ if [[ "$REVIEW_STARTED" == 1 ]]; then
   review_rc=0
   wait "$REVIEW_PID" || review_rc=$?
   REVIEW_STARTED=0
-  cat "$REVIEW_LOG"
+  if [[ "$review_rc" -eq 0 && -n "$BLOCKER_ISSUES" ]]; then
+    # PR 봇이 수락 로그 직전의 지적을 후속 이슈에 추가한다.
+    sed 's/^/  │ /' "$REVIEW_LOG"
+  else
+    cat "$REVIEW_LOG"
+  fi
   cleanup_review_workspace
   [[ "$review_rc" -eq 0 ]] || die "코드 리뷰 실행 또는 격리/자체 리뷰 검증 실패 — 머지 중단"
   verdict="$(json_field "$(cat "$REVIEW_OUT")" state)"
   provider="$(json_field "$(cat "$REVIEW_OUT")" provider)"
   if [[ "$verdict" == "BLOCK" ]]; then
-    die "코드 리뷰 BLOCK — 머지 중단 (provider=$provider, evidence=$REVIEW_EVIDENCE_DIR)"
+    [[ -n "$BLOCKER_ISSUES" ]] \
+      || die "코드 리뷰 BLOCK — 머지 중단 (provider=$provider, evidence=$REVIEW_EVIDENCE_DIR)"
+    warn "리뷰 BLOCK 수용 — 지적은 이슈 $BLOCKER_ISSUES 로 기록됨"
+    GATE_NOTES+=("리뷰 BLOCK 수용 — 이슈 $BLOCKER_ISSUES")
   elif [[ "$verdict" == "needs-self-review" ]]; then
     die "자체 리뷰 대기 — 머지 중단 (evidence=$REVIEW_EVIDENCE_DIR)"
   elif [[ "$verdict" == "PASS" ]]; then
     # 자체 리뷰를 독립 리뷰의 증분 시작점으로 사용하지 않는다.
     if [[ "$provider" != "self" ]]; then
+      if [[ "$BASE" == dev ]]; then
+        node scripts/promotion-review-reuse.mjs record "origin/$BASE" "$HEAD_OID" "$REVIEW_SCOPE" "$REVIEW_FROM_REV" "$provider" \
+          || log "[리뷰] 승격 재사용 증거 기록 실패"
+      fi
       git update-ref "${REVIEW_STATE_REF_PREFIX}${PR_NUM}" "$HEAD_OID" 2>/dev/null \
         || log "[리뷰] 델타 시작점 기록 실패 — 다음 실행은 전체 범위로 봅니다."
     fi
     printf '  \033[1;32m리뷰 PASS (%s)\033[0m\n' "$provider"
-    REVIEW_RESULT_FILE="$(mktemp -t orider-merge-review-result)"
-    cp "$REVIEW_OUT" "$REVIEW_RESULT_FILE"
-    rm -f "$REVIEW_OUT" "$REVIEW_LOG"
   else
     die "코드 리뷰 verdict 누락"
   fi
+  REVIEW_RESULT_FILE="$(mktemp -t orider-merge-review-result)"
+  cp "$REVIEW_OUT" "$REVIEW_RESULT_FILE"
+  rm -f "$REVIEW_OUT" "$REVIEW_LOG"
 else
   [[ "$RUN_REVIEW" == 0 ]] && log "로컬 AI 코드리뷰 생략 (--no-review)" || log "문서 전용 변경 — 로컬 AI 코드리뷰 생략"
 fi

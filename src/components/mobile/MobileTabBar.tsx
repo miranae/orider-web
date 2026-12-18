@@ -1,6 +1,7 @@
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { PRIMARY_HUBS, type HubKey } from "../../config/navHubs";
+import { isDetailRoute, PRIMARY_HUBS, type HubKey } from "../../config/navHubs";
+import { stripLangPrefix } from "../../i18n/detector";
 import { HUB_RETURN_STATE, hubReturnTarget } from "../../services/hubReturn";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import "./MobileTabBar.css";
@@ -17,6 +18,7 @@ export default function MobileTabBar({
 }) {
   const { t } = useTranslation("common");
   const { lang } = useParams();
+  const fromDetail = isDetailRoute(stripLangPrefix(useLocation().pathname));
   const localized = (to: string) => `/${lang ?? 'ko'}${to === '/' ? '' : to}`;
 
   return (
@@ -32,11 +34,12 @@ export default function MobileTabBar({
         {PRIMARY_HUBS.map(({ key, to, icon: Icon, labelKey }) => {
           const label = t(labelKey);
           const isActive = active === key;
+          const returning = !isActive || fromDetail;
           return (
             <Link
               key={key}
-              to={localized(isActive ? to : hubReturnTarget(key, to))}
-              state={isActive ? undefined : HUB_RETURN_STATE}
+              to={localized(returning ? hubReturnTarget(key, to) : to)}
+              state={returning ? HUB_RETURN_STATE : undefined}
               aria-current={isActive ? "page" : undefined}
               className={`mobile-tab-bar-item ${mobileTabFocusClass}`}
             >

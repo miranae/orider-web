@@ -1,6 +1,7 @@
-import { savedActivitySummary } from "../services/savedActivityMetrics";
+import { readSavedActivityAnalysisSummary, savedActivitySummary } from "../services/savedActivityMetrics";
 import { withImportedObservationTime } from "../features/activity/detail/importedActivityObservations";
 import { canonicalActivityChartMetrics } from "../features/activity/detail/activityPerformancePresentation";
+import { isImplausibleMaxSpeed } from "../utils/activitySanity";
 import { withActivityPresentation } from "@shared/analysis/activityPresentation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentProps, Dispatch, SetStateAction } from "react";
@@ -82,6 +83,7 @@ export interface PublicActivityModelInput {
   activity: Activity | null;
   metrics: ReturnType<typeof useActivityMetrics>;
   accessRevision?: string;
+  accessReceipt?: import("../services/publicActivityDetailCache").PublicActivityReceipt | null;
   onAccessRevoked?: () => void;
 }
 
@@ -89,6 +91,7 @@ export function useActivityAnalysisModel(
   activityId: string | undefined,
   publicInput?: PublicActivityModelInput,
   savedAnalysis?: import("../services/activityReanalysis").SavedActivityAnalysis,
+  options?: { ownerProbeOnly?: boolean },
 ): ActivityAnalysisModel {
   const firebaseServices = useFirebaseServices();
   const { firestore } = firebaseServices;
@@ -185,16 +188,13 @@ export function useActivityAnalysisModel(
     && activity.id === activityId
     && !!user
     && activity.userId === user.uid;
-  const ownedMetrics = useActivityMetrics(!publicMode && activity?.id === activityId ? activityId ?? null : null, isActivityOwner);
+  const ownedMetrics = useActivityMetrics(!publicMode && (!options?.ownerProbeOnly || isActivityOwner) && activity?.id === activityId ? activityId ?? null : null, isActivityOwner);
   const canReadSavedAnalysis = !!activity && activity.id === activityId;
   const serverMetrics = savedAnalysis && canReadSavedAnalysis ? { status: "stale" as const, metrics: savedAnalysis.metrics } : publicMode ? publicInput.metrics : ownedMetrics;
   const showingSavedAnalysis = !!savedAnalysis && canReadSavedAnalysis;
   // 확정 요약이 오기 전에는 스트림을 요청하지 않는다. 과거 문서만 기존 경로로 폴백한다.
   // 활동을 볼 수 있는 누구나 같은 저장 요약을 읽는다 (P1) — 옛 좁은 공개 문서엔 없어 폴백한다.
-  const serverAnalysisSummary = serverMetrics.metrics?.inputPending !== true
-    && serverMetrics.metrics?.inputCoverage !== "pending"
-    && serverMetrics.metrics?.analysisSummary?.schemaVersion === 1
-    ? serverMetrics.metrics.analysisSummary : null;
+  const serverAnalysisSummary = readSavedActivityAnalysisSummary(serverMetrics.metrics);
   const {
     streams: ownedStreams,
     retryStreams,
@@ -208,11 +208,12 @@ export function useActivityAnalysisModel(
     activity,
     publicAccess: publicMode,
     accessRevision: publicInput?.accessRevision,
+    accessReceipt: publicInput?.accessReceipt,
     onAccessRevoked: publicInput?.onAccessRevoked,
     userId: user?.uid,
     getStreams,
     t,
-    enabled: !showingSavedAnalysis && !!activity && ((!isActivityOwner && !publicMode) || (
+    enabled: !showingSavedAnalysis && !!activity && (!options?.ownerProbeOnly || isActivityOwner || publicMode) && ((!isActivityOwner && !publicMode) || (
       serverMetrics.status !== "loading" && serverMetrics.status !== "disabled"
       && serverMetrics.metrics?.inputPending !== true
       && serverMetrics.metrics?.inputCoverage !== "pending"
@@ -234,7 +235,7 @@ export function useActivityAnalysisModel(
     activity?.isVirtualPower, activity?.virtualPowerParams, activity?.visibility,
     overviewActivity?.metadataRevision,
     overviewActivity?.updatedAt,
-  ]));
+  ]), publicInput?.accessReceipt, publicInput?.onAccessRevoked);
   const isStrava = activity?.source === "strava";
   const sport = getSportCategory(activity?.type || (isStrava ? undefined : "Ride"));
   const isRide = sport === "ride";
@@ -400,10 +401,13 @@ export function useActivityAnalysisModel(
     if (wattsOverride && !activePowerOverride) setWattsOverride(null);
   }, [activePowerOverride, wattsOverride]);
 
-  // Saved sensor evidence remains readable when the raw stream is unavailable.
+  // Saved measurements remain readable when the raw stream is unavailable.
   // Pending inputs and empty documents are not usable evidence, even with a current schema.
   const stored = serverMetrics.metrics;
-  const hasStoredSensorAnalysis = (serverMetrics.status === "ready" || serverMetrics.status === "stale")
+  const maxSpeed = stored?.maxSpeedKph;
+  const hasStoredRideSpeed = sport === "ride" && maxSpeed != null && Number.isFinite(maxSpeed)
+    && maxSpeed > 0 && !isImplausibleMaxSpeed(maxSpeed);
+  const hasStoredAnalysis = (serverMetrics.status === "ready" || serverMetrics.status === "stale")
     && stored?.inputPending !== true && stored?.inputCoverage !== "pending"
     && ([stored?.avgCadence, stored?.maxCadence, stored?.avgHr, stored?.maxHr,
       stored?.avgPower, stored?.np, stored?.cyclingMetrics?.cadenceStdDev,
@@ -412,10 +416,10 @@ export function useActivityAnalysisModel(
       stored?.decoupling?.ef, stored?.decoupling?.decouplingPct,
       ...Object.values(stored?.quadrant ?? {}),
     ].some(value => typeof value === "number" && Number.isFinite(value))
-      || !!stored && buildCyclingDynamicsCards(stored).length > 0);
+      || hasStoredRideSpeed || !!stored && buildCyclingDynamicsCards(stored).length > 0);
 
   const analysisTabProps = useMemo<AnalysisTabProps | null>(() => {
-    if (!activity || (!analysisProjection && !serverAnalysisSummary && !hasStoredSensorAnalysis && sport !== "run") || !displayedSummary) return null;
+    if (!activity || (!analysisProjection && !serverAnalysisSummary && !hasStoredAnalysis && sport !== "run") || !displayedSummary) return null;
     return {
       activityId: activityId ?? null,
       isOwner: isActivityOwner,
@@ -440,7 +444,7 @@ export function useActivityAnalysisModel(
     activity,
     activityId,
     analysisProjection,
-    hasStoredSensorAnalysis,
+    hasStoredAnalysis,
     displayedSummary,
     hasStreamCadenceCandidate,
     hasStreamHeartRateCandidate,

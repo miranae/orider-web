@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cyclingWorkKcal,
+  computeActivityCalories,
   relativeFatOxidation,
   fatEnergyFraction,
   fatMaxIntensityPctFtp,
@@ -9,6 +10,41 @@ import {
   FATMAX_PEAK_PCT_FTP,
   SUSTAINABLE_CAP_MIN,
 } from "./metabolism";
+import { isProfileGender, resolveKeytelInputs } from "./activity-calories-profile";
+import activityCaloriesGolden from "./__fixtures__/activityCalories.golden.json";
+
+describe("shared cycling calories golden contract", () => {
+  // These fixtures have a prepared moving HR of 140 bpm. The server suite also
+  // verifies preparation of the effort duration, moving HR and power inputs.
+  const keytelCases = activityCaloriesGolden.cases.filter(({ streams, expected }) =>
+    expected.caloriesSource === "heart_rate" && !streams.velocity_smooth);
+
+  it.each(keytelCases)("$id", ({ activity, athlete, expected }) => {
+    const workoutYear = activity.startTime === undefined ? undefined : new Date(activity.startTime).getUTCFullYear();
+    const { inputs, sources } = resolveKeytelInputs({
+      birthYear: athlete.birthYear,
+      weightKg: athlete.weightKg,
+      gender: isProfileGender(athlete.gender) ? athlete.gender : undefined,
+    }, workoutYear);
+
+    expect(computeActivityCalories({
+      ...inputs,
+      discipline: "bike",
+      workKj: 0,
+      effortDurationSec: expected.effortDurationSec,
+      averageMovingHrBpm: 140,
+    })).toEqual({ caloriesKcal: expected.caloriesKcal, caloriesSource: expected.caloriesSource });
+    expect(sources).toEqual(expected.caloriesInputs);
+  });
+
+  it("keeps power ahead of heart rate and rounds only the final kcal", () => {
+    const fixture = activityCaloriesGolden.cases.find(({ id }) => id === "power-precedes-keytel-and-uses-unrounded-work")!;
+    expect(computeActivityCalories({
+      discipline: "bike", workKj: 0.504, effortDurationSec: fixture.expected.effortDurationSec,
+      averageMovingHrBpm: 140, weightKg: 70, ageYears: 30, gender: "male",
+    })).toEqual({ caloriesKcal: fixture.expected.caloriesKcal, caloriesSource: fixture.expected.caloriesSource });
+  });
+});
 
 describe("relativeFatOxidation", () => {
   it("정점(%FTP=FATMAX)에서 최대값 1", () => {

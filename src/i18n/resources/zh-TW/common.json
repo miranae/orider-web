@@ -377,6 +377,12 @@
     }
   },
   "notif": {
+    "inbox": "收件匣",
+    "history": "通知記錄",
+    "noUnread": "沒有未讀通知",
+    "noHistory": "沒有已讀通知",
+    "markingAll": "正在標記為已讀",
+    "markAllFailed": "無法將所有通知標記為已讀，請再試一次。",
     "fromUser": "來自 {{fromNickname}} 的通知"
   },
   "sportFilter": {

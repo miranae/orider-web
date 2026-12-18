@@ -236,7 +236,7 @@ export default function OnboardingPage() {
                   }}
                 >
                   {icon}
-                  <span className="text-[length:var(--fs-base)] font-semibold">{t(`discipline.${key}`)}</span>
+                  <span className="text-[length:var(--fs-md)] font-semibold">{t(`discipline.${key}`)}</span>
                 </button>
               ))}
             </div>

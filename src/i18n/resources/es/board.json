@@ -85,6 +85,7 @@
   "label.noResultsArchive": "No se encontraron publicaciones archivadas",
   "label.firstAuthor": "Publica el primer mensaje.",
   "label.selectionReason": "Motivo de la selección",
+  "label.reloadLinkedActivity": "Volver a comprobar el acceso a la actividad vinculada",
   "label.linkedActivity": "Actividad de ciclismo vinculada",
   "label.commentReaction": "Reacción al comentario",
   "label.source": "Fuente:",

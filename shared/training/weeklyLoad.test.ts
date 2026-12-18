@@ -30,13 +30,23 @@ describe("recommendWeeklyLoad — base 페이즈 (#365)", () => {
     expect(base.targetTss[1]).toBeLessThan(build.targetTss[1]);
   });
 
-  it("목표 없음(daysUntilGoal null) 이면 base 로 분류되지 않음", () => {
-    const r = recommendWeeklyLoad({ ctl: 60, tsb: -8 });
+  it.each([undefined, null])("목표 없음(daysUntilGoal %s) 이면 base 로 분류되지 않음", (daysUntilGoal) => {
+    const r = recommendWeeklyLoad({ ctl: 60, tsb: -8, daysUntilGoal });
     expect(r.balanceGuide.phase).not.toBe("base");
   });
 });
 
 describe("recommendWeeklyLoad — phase 판정", () => {
+  it("목표가 8주 초과로 남으면 base 1.0~1.08 ramp", () => {
+    const r = recommendWeeklyLoad({ ctl: 50, tsb: -12, daysUntilGoal: 57 });
+    expect(r.balanceGuide.phase).toBe("base");
+    expect(r.targetTss).toEqual([350, 378]);
+  });
+
+  it("목표 D-56 경계는 base가 아닌 build", () => {
+    expect(recommendWeeklyLoad({ ctl: 50, tsb: -12, daysUntilGoal: 56 }).balanceGuide.phase).toBe("build");
+  });
+
   it("빌드기: 목표 D-30 + 폼 여유 → build, Balance −10~−30", () => {
     const r = recommendWeeklyLoad({ ctl: 60, tsb: -12, daysUntilGoal: 30 });
     expect(r.balanceGuide.phase).toBe("build");

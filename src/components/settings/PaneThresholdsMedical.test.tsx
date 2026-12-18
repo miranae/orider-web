@@ -41,6 +41,87 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe("cycling calorie profile inputs", () => {
+  const utcYear = new Date().getUTCFullYear();
+
+  it("saves alongside weight, reloads the saved values, and clears only the calorie fields", async () => {
+    const first = render(<ProfileBodyEditor />);
+    const year = screen.getByRole("textbox", { name: "profile.birthYear" });
+    const gender = screen.getByRole("combobox", { name: "profile.gender" });
+    await waitFor(() => expect(year).toBeEnabled());
+    expect(year).toHaveAccessibleDescription("profile.calorieDefaults");
+    fireEvent.change(year, { target: { value: String(utcYear - 120) } });
+    fireEvent.change(gender, { target: { value: "female" } });
+    fireEvent.change(screen.getByLabelText("training.fieldWeight"), { target: { value: "68" } });
+    fireEvent.click(screen.getByRole("button", { name: "training.btnSave" }));
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("personal.saved"));
+    expect(mocks.metricCommand).toHaveBeenLastCalledWith({
+      mutationId: expect.any(String), patch: { weightKg: 68, birthYear: utcYear - 120, gender: "female" },
+      expectedRevisions: { weightKg: null, birthYear: null, gender: null },
+    });
+    expect(mocks.syncDevices).toHaveBeenCalledWith("u1", { weightKg: 68 });
+
+    first.unmount();
+    mocks.getDoc.mockResolvedValue({ data: () => ({
+      weightKg: 68, weightRevision: "confirmed-r1",
+      birthYear: utcYear - 120, birthYearRevision: "confirmed-r1",
+      gender: "female", genderRevision: "confirmed-r1",
+    }) });
+    render(<ProfileBodyEditor />);
+    const loadedYear = screen.getByRole("textbox", { name: "profile.birthYear" });
+    const loadedGender = screen.getByRole("combobox", { name: "profile.gender" });
+    await waitFor(() => expect(loadedYear).toHaveValue(String(utcYear - 120)));
+    expect(loadedGender).toHaveValue("female");
+    expect(loadedYear).not.toHaveAccessibleDescription();
+    fireEvent.change(loadedYear, { target: { value: "" } });
+    fireEvent.change(loadedGender, { target: { value: "" } });
+    expect(loadedGender).toHaveAccessibleDescription("profile.calorieDefaults");
+    fireEvent.click(screen.getByRole("button", { name: "training.btnSave" }));
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledTimes(2));
+    expect(mocks.metricCommand).toHaveBeenLastCalledWith({
+      mutationId: expect.any(String), patch: { birthYear: null, gender: null },
+      expectedRevisions: { birthYear: "confirmed-r1", gender: "confirmed-r1" },
+    });
+    expect(mocks.syncDevices).toHaveBeenCalledTimes(1);
+    expect(mocks.updateDoc).not.toHaveBeenCalled();
+  });
+
+  it("rejects years outside the UTC range and non-integer input before saving", async () => {
+    render(<ProfileBodyEditor />);
+    const year = screen.getByRole("textbox", { name: "profile.birthYear" });
+    const save = screen.getByRole("button", { name: "training.btnSave" });
+    await waitFor(() => expect(save).toBeEnabled());
+    for (const [index, invalidYear] of [utcYear + 1, utcYear, utcYear - 121, utcYear - 20.5].entries()) {
+      fireEvent.change(year, { target: { value: String(invalidYear) } });
+      fireEvent.click(save);
+      expect(mocks.toast).toHaveBeenCalledTimes(index + 1);
+      expect(year).toBeInvalid();
+    }
+    expect(mocks.metricCommand).not.toHaveBeenCalled();
+  });
+
+  it("keeps weight and demographics unsynced when their revision check fails", async () => {
+    mocks.getDoc.mockResolvedValue({ data: () => ({
+      weightKg: 68, weightRevision: "weight-r1", gender: "male", genderRevision: "gender-r2",
+    }) });
+    mocks.metricCommand.mockRejectedValueOnce({ code: "functions/aborted" });
+    render(<ProfileBodyEditor />);
+    const gender = screen.getByRole("combobox", { name: "profile.gender" });
+    await waitFor(() => expect(gender).toHaveValue("male"));
+    fireEvent.change(gender, { target: { value: "female" } });
+    fireEvent.change(screen.getByLabelText("training.fieldWeight"), { target: { value: "69" } });
+    fireEvent.click(screen.getByRole("button", { name: "training.btnSave" }));
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("profile.bodyInfoConflict", "error"));
+    expect(mocks.metricCommand).toHaveBeenCalledWith({
+      mutationId: expect.any(String), patch: { weightKg: 69, gender: "female" },
+      expectedRevisions: { weightKg: "weight-r1", gender: "gender-r2" },
+    });
+    expect(gender).toHaveValue("female");
+    expect(mocks.syncDevices).not.toHaveBeenCalled();
+    expect(mocks.updateDoc).not.toHaveBeenCalled();
+  });
+});
+
 describe("separate threshold and private medical writes", () => {
   it("LTHR-only save leaves FTP/device/medical untouched and ignores invalid emergency data", async () => {
     render(<PaneThresholds />);
@@ -225,6 +306,23 @@ describe("compact body reference beside FTP settings", () => {
 });
 
 
+it.each([["24", "25"], ["251", "250"]])("rejects %s kg and saves at the %s kg boundary", async (invalid, boundary) => {
+  render(<ProfileBodyEditor />);
+  const weight = screen.getByRole("textbox", { name: "training.fieldWeight" });
+  const save = screen.getByRole("button", { name: "training.btnSave" });
+  await waitFor(() => expect(save).toBeEnabled());
+  fireEvent.change(weight, { target: { value: invalid } });
+  fireEvent.click(save);
+  expect(mocks.toast).toHaveBeenCalledWith("personal.weightRange");
+  expect(mocks.metricCommand).not.toHaveBeenCalled();
+
+  fireEvent.change(weight, { target: { value: boundary } });
+  fireEvent.click(save);
+  await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("personal.saved"));
+  expect(mocks.metricCommand).toHaveBeenCalledOnce();
+  expect(mocks.metricCommand).toHaveBeenCalledWith(expect.objectContaining({ patch: { weightKg: Number(boundary) } }));
+});
+
 it("profile body editing saves only body fields and preserves revision after partial height failure", async () => {
   mocks.getDoc.mockResolvedValue({ data: () => ({ weightKg: 68, heightCm: 172, weightRevision: "r0" }) });
   render(<ProfileBodyEditor />);
@@ -237,7 +335,7 @@ it("profile body editing saves only body fields and preserves revision after par
   expect(mocks.metricCommand).toHaveBeenCalledWith({ mutationId: expect.any(String), patch: { weightKg: 69 }, expectedRevisions: { weightKg: "r0" } });
   expect(mocks.persist).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "training.btnSave" }));
-  await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("training.saved"));
+  await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("personal.saved"));
   expect(mocks.metricCommand).toHaveBeenCalledTimes(1);
   expect(mocks.updateDoc).toHaveBeenLastCalledWith("users/u1", { heightCm: 173 });
 });
@@ -292,7 +390,7 @@ it("reports a device sync partial failure after body profile commit", async () =
   await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("training.syncPartialFail", "error", { resolve: { to: "/settings/device" } }));
   expect(mocks.metricCommand).toHaveBeenCalledTimes(1);
   expect(mocks.syncDevices).toHaveBeenCalledWith("u1", { weightKg: 72 });
-  expect(mocks.toast).not.toHaveBeenCalledWith("training.saved");
+  expect(mocks.toast).not.toHaveBeenCalledWith("personal.saved");
 });
 
 it("declining multi-bike weight sync preserves bikes after profile and device updates", async () => {
@@ -302,7 +400,7 @@ it("declining multi-bike weight sync preserves bikes after profile and device up
   await waitFor(() => expect(screen.getByLabelText("training.fieldWeight")).toHaveValue("70"));
   fireEvent.change(screen.getByLabelText("training.fieldWeight"), { target: { value: "72" } });
   fireEvent.click(screen.getByRole("button", { name: "training.btnSave" }));
-  await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("training.saved"));
+  await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("personal.saved"));
   expect(mocks.confirm).toHaveBeenCalledWith("training.syncBikeConfirm");
   expect(mocks.syncDevices).toHaveBeenCalledWith("u1", { weightKg: 72 });
   expect(mocks.syncBikes).not.toHaveBeenCalled();

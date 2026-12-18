@@ -96,7 +96,7 @@ describe("event map camera intent", () => {
       { id: "late", info: { name: "Late route", status: "FINISHED", type: "TOUR", visibility: "PUBLIC", region: "서울", startTime: 1000, courseGpx: "https://example.test/late.gpx" } },
       { id: "ready", info: { name: "Ready route", status: "FINISHED", type: "GRANFONDO", visibility: "PUBLIC", region: "부산", startTime: 2000, courseGpx: gpx(35, 129) } },
     ]);
-    const view = renderWithProviders(<EventsPage />, { route: "/ko/explore/events" });
+    const view = renderWithProviders(<EventsPage />, { route: "/ko/explore/events?status=FINISHED" });
     fireEvent.click(await screen.findByRole("button", { name: eventStrings["view.map"], exact: true }));
     await screen.findByTestId("map-stub");
     await waitFor(() => expect(fitBounds).toHaveBeenCalled());
@@ -117,7 +117,7 @@ describe("event map camera intent", () => {
     const date = new Date();
     date.setDate(15);
     setCollectionDocs("events", [{ id: "calendar-event", info: { name, status: "FINISHED", type: "TOUR", visibility: "PUBLIC", startTime: date.getTime() } }]);
-    renderWithProviders(<EventsPage />, { route: "/ko/explore/events" });
+    renderWithProviders(<EventsPage />, { route: "/ko/explore/events?status=FINISHED" });
     fireEvent.click(await screen.findByRole("button", { name: eventStrings["view.calendar"], exact: true }));
     const calendar = await screen.findByTestId("E3-3");
     expect(calendar.querySelectorAll(".event-calendar-weekday")).toHaveLength(7);
@@ -137,7 +137,7 @@ describe("event map camera intent", () => {
     const now = new Date();
     const previousMonth = new Date(now.getFullYear(), now.getMonth() - 1, 15);
     setCollectionDocs("events", [{ id: "previous", info: { name: "Previous month event", status: "FINISHED", type: "TOUR", visibility: "PUBLIC", startTime: previousMonth.getTime() } }]);
-    renderWithProviders(<EventsPage />, { route: "/ko/explore/events" });
+    renderWithProviders(<EventsPage />, { route: "/ko/explore/events?status=FINISHED" });
     fireEvent.click(await screen.findByRole("button", { name: eventStrings["view.calendar"], exact: true }));
     expect(await screen.findByText(eventStrings["view.noMonthEvents"])).toBeInTheDocument();
     expect(screen.getByRole("region", { hidden: true })).toHaveAttribute("aria-label", eventStrings["view.monthEvents"].replace("{{count}}", "0"));
@@ -148,7 +148,7 @@ describe("event map camera intent", () => {
       { id: "first", info: { name: "First marker", status: "FINISHED", type: "TOUR", visibility: "PUBLIC", startTime: 1000, courseGpx: gpx(35, 129) } },
       { id: "second", info: { name: "Second marker", status: "FINISHED", type: "TOUR", visibility: "PUBLIC", startTime: 2000, courseGpx: gpx(37.5, 127) } },
     ]);
-    renderWithProviders(<EventsPage />, { route: "/ko/explore/events" });
+    renderWithProviders(<EventsPage />, { route: "/ko/explore/events?status=FINISHED" });
     fireEvent.click(await screen.findByRole("button", { name: eventStrings["view.map"], exact: true }));
     fireEvent.click(await screen.findByRole("button", { name: "First marker" }));
     let popup = await screen.findByRole("dialog");
@@ -170,7 +170,7 @@ describe("event map camera intent", () => {
 });
 
 describe("event status tabs", () => {
-  it("uses the same underline tabs as the coach and explore rows and filters by status", async () => {
+  it("opens past events on the past tab", async () => {
     setCollectionDocs("events", [
       { id: "open", info: { name: "Open ride", status: "OPEN", type: "TOUR", visibility: "PUBLIC", startTime: Date.now() + 86_400_000 } },
       { id: "done", info: { name: "Finished ride", status: "FINISHED", type: "TOUR", visibility: "PUBLIC", startTime: 1000 } },
@@ -179,11 +179,11 @@ describe("event status tabs", () => {
     expect(await screen.findByText("Open ride", { exact: true })).toBeInTheDocument();
     const tablist = screen.getByRole("tablist", { name: eventStrings["filter.statusLabel"] });
     expect(within(tablist).getAllByRole("tab").map(tab => tab.textContent)).toEqual([
-      eventStrings["filter.all"], eventStrings["status.open"], eventStrings["status.live"], eventStrings["status.finished"],
+      eventStrings["discovery.upcoming"], eventStrings["status.open"], eventStrings["status.live"], eventStrings["discovery.past"],
     ]);
-    expect(within(tablist).getByRole("tab", { name: eventStrings["filter.all"] })).toHaveAttribute("aria-selected", "true");
-    fireEvent.click(within(tablist).getByRole("tab", { name: eventStrings["status.finished"] }));
-    expect(within(tablist).getByRole("tab", { name: eventStrings["status.finished"] })).toHaveAttribute("aria-selected", "true");
+    expect(within(tablist).getByRole("tab", { name: eventStrings["discovery.upcoming"] })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(within(tablist).getByRole("tab", { name: eventStrings["discovery.past"] }));
+    expect(within(tablist).getByRole("tab", { name: eventStrings["discovery.past"] })).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByText("Finished ride", { exact: true })).toBeInTheDocument();
     expect(screen.queryByText("Open ride", { exact: true })).not.toBeInTheDocument();
   });
@@ -261,14 +261,14 @@ describe("event summary strip", () => {
   const future = Date.now() + 86_400_000;
   const myEventLabels = [eventStrings["summary.myEvents"], eventStrings["summary.myEventsShort"]];
 
-  it("hides the all-zero strip from guests and leaves the availability note", async () => {
+  it("hides the guest summary and current availability note on the past tab", async () => {
     setCollectionDocs("events", [
       { id: "done", info: { name: "Finished ride", status: "FINISHED", type: "TOUR", visibility: "PUBLIC", startTime: 1000 } },
     ]);
-    const { container } = renderWithProviders(<EventsPage />, { route: "/ko/explore/events" });
+    const { container } = renderWithProviders(<EventsPage />, { route: "/ko/explore/events?status=FINISHED" });
     expect(await screen.findByText("Finished ride", { exact: true })).toBeInTheDocument();
     expect(container.querySelector(".event-summary")).toBeNull();
-    expect(screen.getByText(new RegExp(eventStrings["availability.title"]))).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(eventStrings["availability.title"]))).not.toBeInTheDocument();
   });
 
   it("shows guests live and open counts without a my-events column", async () => {
@@ -287,7 +287,7 @@ describe("event summary strip", () => {
     setCollectionDocs("events", [
       { id: "done", info: { name: "Finished ride", status: "FINISHED", type: "TOUR", visibility: "PUBLIC", startTime: 1000 } },
     ]);
-    const { container } = renderWithProviders(<EventsPage />, { route: "/ko/explore/events", authenticated: true });
+    const { container } = renderWithProviders(<EventsPage />, { route: "/ko/explore/events?status=FINISHED", authenticated: true });
     expect(await screen.findByText("Finished ride", { exact: true })).toBeInTheDocument();
     const summary = await waitFor(() => { const el = container.querySelector(".event-summary"); expect(el).not.toBeNull(); return el; });
     expect(summary?.children).toHaveLength(3);

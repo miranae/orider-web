@@ -289,7 +289,7 @@ function RiderCard({
           [t("liveView.statusLabel"), statusText, ""],
         ].map(([k, v, u]) => (
           <div key={k} style={{ padding: "10px 12px", background: "var(--bg-1)" }}>
-            <Text as="div" variant="eyebrow" style={{ fontSize: "var(--ft-body-size)", marginBottom: 'var(--space-1)' }}>
+            <Text as="div" variant="eyebrow" style={{ marginBottom: 'var(--space-1)' }}>
               <GlossaryText>{k}</GlossaryText>
             </Text>
             <div className="flex items-baseline" style={{ gap: "var(--space-1)" }}>

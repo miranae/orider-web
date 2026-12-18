@@ -14,7 +14,7 @@ import { loadSegmentDetail, type SegmentChoice } from './segmentCatalog';
 vi.mock('./segmentCatalog',async importOriginal=>({...await importOriginal<typeof import('./segmentCatalog')>(),loadSegmentDetail:vi.fn(async choice=>choice)}));
 import { logClientError } from '../../services/errorLogger';
 import { loadCourseCatalogPage, loadCourseCatalog, loadSavedCourse, searchCourseCatalog, type SavedCourseChoice } from './courseCatalog';
-vi.mock('./courseCatalog',()=>({loadSavedCourse:vi.fn((id:string)=>Promise.resolve(vi.mocked(loadCourseCatalog).getMockImplementation()?.()??[]).then(items=>items.find(item=>item.id===id)??null)),loadCourseCatalogPage:vi.fn((...args: unknown[])=>vi.mocked(loadCourseCatalog)(...args as []).then(items=>({items,cursor:null,hasMore:false}))),loadCourseCatalog:vi.fn(),searchCourseCatalog:vi.fn(async()=>[]),toCoursePlan:(course:SavedCourseChoice)=>({source:{kind:'saved-course',id:course.id,name:course.name},distanceKm:course.distanceKm,elevationGainM:course.elevationGainM,checkpoints:course.checkpoints,track:course.track,segments:[]})}));
+vi.mock('./courseCatalog',()=>({loadSavedCourse:vi.fn((id:string)=>Promise.resolve(vi.mocked(loadCourseCatalog).getMockImplementation()?.()??[]).then(items=>items.find(item=>item.id===id)??null)),loadCourseCatalogPage:vi.fn((...args: unknown[])=>vi.mocked(loadCourseCatalog)(...args as []).then(items=>({items,cursor:null,hasMore:false}))),loadCourseCatalog:vi.fn(),searchCourseCatalog:vi.fn(async()=>({items:[],cursor:null,hasMore:false})),toCoursePlan:(course:SavedCourseChoice)=>({source:{kind:'saved-course',id:course.id,name:course.name},distanceKm:course.distanceKm,elevationGainM:course.elevationGainM,checkpoints:course.checkpoints,track:course.track,segments:[]})}));
 const course:SavedCourseChoice={id:'saved-route',name:'기존 강변 코스',description:'강변을 따라 카페에서 쉬어요.',distanceKm:42,elevationGainM:320,checkpoints:[{name:'편의점 보급',source:'course',type:'보급',distanceKm:15,note:'물 채우기'}]};
 const gpx='<gpx><metadata><name>가을 GPX</name></metadata><wpt lat="37.005" lon="127.005"><name>중간 카페</name></wpt><trk><trkseg><trkpt lat="37" lon="127"><ele>0</ele></trkpt><trkpt lat="37.005" lon="127.005"><ele>100</ele></trkpt><trkpt lat="37.01" lon="127.01"><ele>200</ele></trkpt><trkpt lat="37.015" lon="127.015"><ele>50</ele></trkpt></trkseg></trk></gpx>';
 function Harness({initial}:{initial:Meeting}){const[meeting,setMeeting]=useState(initial);return <><CoursePreparation meeting={meeting} onChange={setMeeting} onBusyChange={vi.fn()}/><output aria-label="현재 전체 거리">{meeting.distanceKm??'미정'}</output><CoursePreview meeting={meeting}/></>;}
@@ -25,7 +25,6 @@ describe('코스부터 준비하는 모집 작성',()=>{
   it('기존 코스를 비교하고 취소하면 원형 유지, 확인하면 통계·체크포인트 자동 적용한다',async()=>{
     const initial={...createSeed().meetings[2]!,courseHighlights:'',courseCheckpoints:[{name:'직접 정한 만남',source:'manual' as const,distanceKm:2}]};
     render(<Harness initial={initial}/>);
-    fireEvent.click(screen.getByRole('button',{name:'기존 코스 불러오기'}));
     fireEvent.click(await screen.findByRole('button',{name:'이 코스 가져오기'}));
     expect((await screen.findByRole('region',{name:'코스 변경 확인'})).textContent).toContain('기존 강변 코스');
     fireEvent.click(screen.getByRole('button',{name:'변경 취소'}));expect(screen.getByLabelText('현재 전체 거리').textContent).toBe('86');
@@ -35,38 +34,60 @@ describe('코스부터 준비하는 모집 작성',()=>{
     expect(screen.getByRole('region',{name:'코스 체크포인트'}).textContent).toContain('직접 정한 만남');
     expect(screen.getByText('강변을 따라 카페에서 쉬어요.')).toBeTruthy();
   });
-  it('기존 코스 가져오기 탭을 누르면 바로 목록을 불러오고 실패는 원인을 기록한다',async()=>{
-    // 새 모임은 이 탭이 기본이라 누르면 화면이 그대로였다("반응 없음", 2026-11-14 제보) — 누르면 목록을 읽어야 한다.
+  it('기존 코스 칸은 누르지 않아도 목록을 바로 보여주고 실패는 원인을 기록한다',async()=>{
     const initial={...createSeed().meetings[2]!,courseSource:undefined,courseHighlights:''};
     vi.mocked(loadCourseCatalogPage).mockRejectedValueOnce(new Error('course-list/http-403'));
     const embedded={auth:{currentUser:{uid:'owner'}},firestore:{},functions:{},ensureAppCheckReady:vi.fn(),getAppCheckToken:vi.fn()} as unknown as FirebaseServices;
     render(<FirebaseServicesProvider services={embedded}><Harness initial={initial}/></FirebaseServicesProvider>);
-    fireEvent.click(screen.getByRole('tab',{name:'기존 코스 가져오기'}));
     expect(await screen.findByText('기존 코스를 불러오지 못했어요. 다시 시도해주세요.')).toBeTruthy();
     // 임베드에 주입된 Firebase 서비스로 기록한다(4번째 인자) — 없으면 일반 Firebase 경로를 골라 서버 로그가 빠진다.
     expect(vi.mocked(logClientError)).toHaveBeenCalledWith('CoursePreparation.savedCourseList',expect.any(Error),{append:false},embedded);
-    fireEvent.click(screen.getByRole('button',{name:'기존 코스 불러오기'}));
+    fireEvent.click(screen.getByRole('button',{name:'코스 다시 불러오기'}));
     expect(await screen.findByText('기존 강변 코스')).toBeTruthy();
     expect(loadCourseCatalogPage).toHaveBeenCalledTimes(2);
+  });
+  it('다른 준비 방법을 눌렀다 돌아와도 같은 목록이 그대로 있다',async()=>{
+    render(<Harness initial={{...createSeed().meetings[2]!,courseSource:undefined,courseHighlights:''}}/>);
+    expect(await screen.findByText('기존 강변 코스')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab',{name:'GPX로 준비하기'}));
+    expect(screen.queryByText('기존 강변 코스')).toBeNull();
+    fireEvent.click(screen.getByRole('tab',{name:'기존 코스 가져오기'}));
+    expect(screen.getByText('기존 강변 코스')).toBeTruthy();
+    expect(loadCourseCatalogPage).toHaveBeenCalledTimes(1);
+  });
+  it('마지막에 누른 준비 방법으로 열고, 새로 누른 방법을 알린다',()=>{
+    const chosen=vi.fn();
+    render(<CoursePreparation meeting={{...createSeed().meetings[2]!,venue:'outdoor',courseSource:undefined}} onChange={vi.fn()} onBusyChange={vi.fn()} initialMode="gpx" onModeChoose={chosen}/>);
+    expect(screen.getByRole('tab',{name:'GPX로 준비하기'}).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('tab',{name:'세그먼트로 준비하기'}));
+    expect(chosen).toHaveBeenCalledExactlyOnceWith('segments');
+  });
+  it('불러오기에 실패한 뒤 같은 탭을 다시 눌러도 다시 불러온다',async()=>{
+    vi.mocked(loadCourseCatalogPage).mockRejectedValueOnce(new Error('course-list/http-403'));
+    render(<Harness initial={{...createSeed().meetings[2]!,courseSource:undefined,courseHighlights:''}}/>);
+    await screen.findByRole('button',{name:'코스 다시 불러오기'});
+    fireEvent.click(screen.getByRole('tab',{name:'기존 코스 가져오기'}));
+    expect(await screen.findByText('기존 강변 코스')).toBeTruthy();
   });
   it('불러온 목록에 없는 코스도 이름으로 서버에서 찾아 보여 준다',async()=>{
     // 목록 첫 페이지 안에서만 거르면 그 밖의 코스는 검색해도 "찾는 코스가 없어요" 였다(2026-11-15 제보).
     const far:SavedCourseChoice={...course,id:'far-route',name:'남산 업힐',description:undefined};
-    vi.mocked(searchCourseCatalog).mockResolvedValueOnce([far]);
+    vi.mocked(searchCourseCatalog).mockResolvedValueOnce({items:[],cursor:'search-next',hasMore:true}).mockResolvedValueOnce({items:[far],cursor:null,hasMore:false});
     const initial={...createSeed().meetings[2]!,courseSource:undefined,courseHighlights:''};
     render(<Harness initial={initial}/>);
     fireEvent.click(screen.getByRole('tab',{name:'기존 코스 가져오기'}));
     await screen.findByText('기존 강변 코스');
     fireEvent.change(screen.getByLabelText('기존 코스 이름 검색'),{target:{value:'남산'}});
-    expect(await screen.findByText('남산 업힐',{},{timeout:2000})).toBeTruthy();
-    expect(vi.mocked(searchCourseCatalog).mock.calls.at(-1)![0]).toBe('남산');
+    fireEvent.click(await screen.findByRole('button',{name:'더보기'}));
+    expect(await screen.findByText('남산 업힐')).toBeTruthy();
+    expect(searchCourseCatalog).toHaveBeenLastCalledWith('남산', expect.anything(), 'search-next');
     expect(screen.queryByText('기존 강변 코스')).toBeNull();
     expect(screen.queryByText('찾는 코스가 없어요. 다른 이름으로 찾아보세요.')).toBeNull();
   });
   it('검색어를 바꾸면 이전 검색 결과를 바로 버리고, 늦게 실패한 이전 검색도 기록한다',async()=>{
     const first:SavedCourseChoice={...course,id:'first',name:'남산 업힐',description:undefined};
     let failLate!:(error:Error)=>void;
-    vi.mocked(searchCourseCatalog).mockResolvedValueOnce([first]).mockImplementationOnce(()=>new Promise((_,reject)=>{failLate=reject;})).mockResolvedValueOnce([]);
+    vi.mocked(searchCourseCatalog).mockResolvedValueOnce({items:[first],cursor:null,hasMore:false}).mockImplementationOnce(()=>new Promise((_,reject)=>{failLate=reject;})).mockResolvedValueOnce({items:[],cursor:null,hasMore:false});
     const initial={...createSeed().meetings[2]!,courseSource:undefined,courseHighlights:''};
     render(<Harness initial={initial}/>);
     fireEvent.click(screen.getByRole('tab',{name:'기존 코스 가져오기'}));
@@ -89,6 +110,22 @@ describe('코스부터 준비하는 모집 작성',()=>{
     expect(screen.getByText(/이 모임용 생성 구간 2개/)).toBeTruthy();
     expect(screen.getByRole('region',{name:'코스 체크포인트'}).textContent).toContain('중간 카페');
     expect(screen.queryByRole('link',{name:/기존 세그먼트 상세/})).toBeNull();
+  });
+  it('고른 실외 코스 카드에서 출발 지점을 카카오맵 핀으로 연다',()=>{
+    const meeting={...createSeed().meetings[2]!,place:'편의점 앞',courseSource:{kind:'gpx' as const,name:'가을 GPX'},courseCheckpoints:[],segments:[],
+      courseTrack:{fileName:'autumn.gpx',distanceKm:1,points:[{lat:37,lon:127},{lat:37.01,lon:127.01}]}};
+    render(<CoursePreparation meeting={meeting} onChange={vi.fn()} onBusyChange={vi.fn()}/>);
+    // 이름 없는 GPX 출발점은 「코스 출발 지점」 이름표를 단 핀으로 연다.
+    expect(screen.getByRole('link',{name:'출발 지점 카카오맵에서 보기'})).toHaveAttribute('href',`https://map.kakao.com/link/map/${encodeURIComponent('코스 출발 지점')},37,127`);
+  });
+  it('코스 소개는 집결 장소가 코스 출발점 그 자리면 출발 지점을 따로 띄우지 않는다',()=>{
+    const base={...createSeed().meetings[2]!,courseSource:{kind:'saved-course' as const,id:'river',name:'강변'},
+      courseTrack:{fileName:'river.gpx',distanceKm:1,points:[{lat:37,lon:127},{lat:37.01,lon:127.01}]},
+      courseCheckpoints:[{name:'강변공원 북문',type:'START',source:'course' as const,distanceKm:0,lat:37,lon:127}]};
+    const {rerender}=render(<CoursePreview meeting={{...base,place:'강변공원 북문'}}/>);
+    expect(screen.queryByRole('link',{name:'출발 지점 카카오맵에서 보기'})).toBeNull();
+    rerender(<CoursePreview meeting={{...base,place:'편의점 앞'}}/>);
+    expect(screen.getByRole('link',{name:'출발 지점 카카오맵에서 보기'})).toHaveAttribute('href',`https://map.kakao.com/link/map/${encodeURIComponent('강변공원 북문')},37,127`);
   });
   it('앱 내장 실내 코스를 고르면 번들 GPX 경로와 내장 코스 출처를 적용한다',async()=>{
     // 실내 모임 코스로 앱 내장 코스(새만금 등)를 고를 수 없어 출발이 보류됐다(orider-g1-web#3677).
@@ -141,7 +178,7 @@ describe('코스부터 준비하는 모집 작성',()=>{
   it('100개 체크포인트를 가져올 때 수동 지점 보존으로 초과하면 적용을 막는다',async()=>{
     vi.mocked(loadCourseCatalog).mockResolvedValue([{...course,checkpoints:Array.from({length:100},(_,index)=>({name:`가져올 지점 ${index}`,source:'course' as const,distanceKm:index}))}]);
     render(<Harness initial={{...createSeed().meetings[2]!,courseCheckpoints:[{name:'직접 정한 지점',source:'manual'}]}}/>);
-    fireEvent.click(screen.getByRole('button',{name:'기존 코스 불러오기'}));fireEvent.click(await screen.findByRole('button',{name:'이 코스 가져오기'}));
+    fireEvent.click(await screen.findByRole('button',{name:'이 코스 가져오기'}));
     fireEvent.click(await screen.findByRole('button',{name:'확인하고 적용'}));
     expect(screen.getByRole('alert').textContent).toContain('100개');expect(screen.getByLabelText('현재 전체 거리').textContent).toBe('86');
     fireEvent.click(screen.getByRole('checkbox',{name:'직접 추가한 체크포인트 유지'}));fireEvent.click(screen.getByRole('button',{name:'확인하고 적용'}));
@@ -174,7 +211,7 @@ describe('코스부터 준비하는 모집 작성',()=>{
 
   it('코스 교체 전 경로와 주요 구간 삭제를 알리고 취소하면 기존 안내를 보존한다',async()=>{
     const initial={...createSeed().meetings[2]!,courseTrack:{fileName:'old.gpx',distanceKm:86,points:[{lat:37,lon:127},{lat:37.1,lon:127.1}]},segments:[{id:'old-public',name:'기존 구간',source:'public-catalog' as const,mode:'오픈' as const,instruction:'정상에서 만나요.'}]};
-    render(<Harness initial={initial}/>);fireEvent.click(screen.getByRole('button',{name:'기존 코스 불러오기'}));fireEvent.click(await screen.findByRole('button',{name:'이 코스 가져오기'}));
+    render(<Harness initial={initial}/>);fireEvent.click(await screen.findByRole('button',{name:'이 코스 가져오기'}));
     const confirm=await screen.findByRole('region',{name:'코스 변경 확인'});
     expect(confirm.textContent).toContain('이전: 경로 있음 / 가져올 경로: 경로 없음');
     expect(confirm.textContent).toContain('기존 1개 → 가져올 구간 0개');
@@ -183,10 +220,10 @@ describe('코스부터 준비하는 모집 작성',()=>{
     expect(screen.getByRole('region',{name:'코스 지도와 고도표'})).toBeTruthy();
     expect(screen.getByRole('link',{name:/기존 세그먼트 상세/})).toBeTruthy();
   });
-  it('직접 추가한 체크포인트 이름·유형·거리·메모를 수정한다',()=>{
+  it('직접 추가한 체크포인트 이름·유형·거리·메모를 수정한다',async()=>{
     render(<Harness initial={{...createSeed().meetings[2]!,courseCheckpoints:[{name:'원래 지점',source:'manual'}]}}/>);
-    fireEvent.click(screen.getByText(/체크포인트 확인·수정/,{selector:'summary'}));
-    fireEvent.change(screen.getByLabelText('체크포인트 이름'),{target:{value:'카페 재집결'}});
+    fireEvent.click(screen.getByText(/체크포인트 확인·수정/));
+    fireEvent.change(await screen.findByLabelText('체크포인트 이름'),{target:{value:'카페 재집결'}});
     fireEvent.change(screen.getByLabelText('유형'),{target:{value:'재집결'}});
     fireEvent.change(screen.getByLabelText('출발부터 거리 (km)'),{target:{value:'12.5'}});
     fireEvent.change(screen.getByLabelText('체크포인트 메모'),{target:{value:'입구에서 기다려요.'}});
@@ -194,11 +231,11 @@ describe('코스부터 준비하는 모집 작성',()=>{
     expect(points.textContent).toContain('카페 재집결');expect(points.textContent).toContain('12.5km');expect(points.textContent).toContain('입구에서 기다려요.');
   });
 
-  it('체크포인트 입력 표시를 읽기 좋게 바꿔도 원본 거리와 유형 코드는 유지한다',()=>{
+  it('체크포인트 입력 표시를 읽기 좋게 바꿔도 원본 거리와 유형 코드는 유지한다',async()=>{
     const distance=31.264664971566393;const onChange=vi.fn();
     render(<CoursePreparation meeting={{...createSeed().meetings[2]!,courseCheckpoints:[{name:'보급소',source:'course',type:'FOOD',distanceKm:distance}]}} onChange={onChange} onBusyChange={vi.fn()}/>);
-    fireEvent.click(screen.getByText(/체크포인트 확인·수정/,{selector:'summary'}));
-    expect((screen.getByLabelText('출발부터 거리 (km)') as HTMLInputElement).value).toBe('31.26');
+    fireEvent.click(screen.getByText(/체크포인트 확인·수정/));
+    expect((await screen.findByLabelText('출발부터 거리 (km)') as HTMLInputElement).value).toBe('31.26');
     expect((screen.getByLabelText('유형') as HTMLInputElement).value).toBe('음식·보급');expect(onChange).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('체크포인트 이름'),{target:{value:'편의점 보급'}});
     expect(onChange.mock.calls[0]![0].courseCheckpoints[0]).toMatchObject({type:'FOOD',distanceKm:distance});
@@ -208,7 +245,7 @@ describe('코스부터 준비하는 모집 작성',()=>{
 
   it('기존 코스를 적용한 뒤 목록을 접고 다시 찾을 때 로딩한 목록을 재사용한다',async()=>{
     render(<Harness initial={createSeed().meetings[2]!}/>);
-    fireEvent.click(screen.getByRole('button',{name:'기존 코스 불러오기'}));fireEvent.click(await screen.findByRole('button',{name:'이 코스 가져오기'}));
+    fireEvent.click(await screen.findByRole('button',{name:'이 코스 가져오기'}));
     expect(screen.getByLabelText('기존 코스 이름 검색')).toBeTruthy();
     fireEvent.click(await screen.findByRole('button',{name:'변경 취소'}));expect(screen.getByRole('button',{name:'이 코스 가져오기'})).toBeTruthy();
     fireEvent.click(screen.getByRole('button',{name:'이 코스 가져오기'}));fireEvent.click(await screen.findByRole('button',{name:'확인하고 적용'}));
@@ -220,7 +257,7 @@ describe('코스부터 준비하는 모집 작성',()=>{
   it('목록에 없는 경로는 고른 코스에서만 받아 가져오고, 실패하면 알린다',async()=>{
     vi.mocked(loadSavedCourse).mockResolvedValueOnce({...course,track:{fileName:'기존 강변 코스',distanceKm:42,segmentStarts:[0],points:[{lat:37,lon:127},{lat:37.1,lon:127.1}]}});
     const initial={...createSeed().meetings[2]!,courseTrack:{fileName:'old.gpx',distanceKm:86,points:[{lat:37,lon:127},{lat:37.1,lon:127.1}]}};
-    render(<Harness initial={initial}/>);fireEvent.click(screen.getByRole('button',{name:'기존 코스 불러오기'}));fireEvent.click(await screen.findByRole('button',{name:'이 코스 가져오기'}));
+    render(<Harness initial={initial}/>);fireEvent.click(await screen.findByRole('button',{name:'이 코스 가져오기'}));
     expect((await screen.findByRole('region',{name:'코스 변경 확인'})).textContent).toContain('가져올 경로: 경로 있음');
     expect(loadSavedCourse).toHaveBeenLastCalledWith('saved-route', expect.objectContaining({auth: expect.anything(), firestore: expect.anything()}));
     fireEvent.click(screen.getByRole('button',{name:'변경 취소'}));
@@ -241,7 +278,7 @@ it.each(["list", "detail"])("discards late old-app %s reads and starts the next 
   const initial = { ...createSeed().meetings[2]!, courseSource: undefined, distanceKm: undefined, elevationGainM: undefined, courseStops: [], courseCheckpoints: [], courseTrack: undefined, segments: [] };
   const change = vi.fn(), busy = vi.fn();
   const tree = (services: FirebaseServices) => <FirebaseServicesProvider services={services}><CoursePreparation meeting={initial} onChange={change} onBusyChange={busy} /></FirebaseServicesProvider>;
-  const oldCursor = { id: "old-app-cursor" } as unknown as NonNullable<Awaited<ReturnType<typeof loadCourseCatalogPage>>["cursor"]>;
+  const oldCursor = "old-app-cursor";
   let finishList!: (value: Awaited<ReturnType<typeof loadCourseCatalogPage>>) => void;
   let finishDetail!: (value: SavedCourseChoice | null) => void;
   vi.mocked(loadCourseCatalogPage).mockResolvedValueOnce({ items: [course], cursor: oldCursor, hasMore: true });
@@ -249,7 +286,6 @@ it.each(["list", "detail"])("discards late old-app %s reads and starts the next 
   else vi.mocked(loadSavedCourse).mockImplementationOnce(() => new Promise(resolve => { finishDetail = resolve; }));
   vi.mocked(loadCourseCatalogPage).mockResolvedValueOnce({ items: [{ ...course, id: "new-course", name: "New app course" }], cursor: null, hasMore: false });
   const view = render(tree(first));
-  fireEvent.click(screen.getByRole("button", { name: "기존 코스 불러오기" }));
   await screen.findByText(course.name);
   if (phase === "list") fireEvent.click(screen.getByRole("button", { name: "더보기" }));
   else fireEvent.click(screen.getByRole("button", { name: "이 코스 가져오기" }));
@@ -258,7 +294,6 @@ it.each(["list", "detail"])("discards late old-app %s reads and starts the next 
   await act(async () => { if (phase === "list") finishList({ items: [course], cursor: oldCursor, hasMore: false }); else finishDetail(course); });
   expect(change).not.toHaveBeenCalled();
   expect(screen.queryByText(course.name)).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "기존 코스 불러오기" }));
   await screen.findByText("New app course");
   expect(loadCourseCatalogPage).toHaveBeenLastCalledWith(null, next);
 });

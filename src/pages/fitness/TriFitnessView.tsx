@@ -614,19 +614,19 @@ export default function TriFitnessView({ condition = false, evidenceOnly = false
             }}
           >
             <div>
-              <Text as="div" variant="caption" style={{ fontSize: "var(--fs-xs)", marginBottom: "var(--space-1)" }}>{t("daily.weekTSS")}</Text>
+              <Text as="div" variant="eyebrow" style={{ marginBottom: "var(--space-1)" }}>{t("daily.weekTSS")}</Text>
               <div><Text variant="dataMedium">{displayedWeeklyTss}</Text><Text variant="unit"> {t("triView.total")}</Text></div>
             </div>
             <div>
-              <Text as="div" variant="caption" style={{ fontSize: "var(--fs-xs)", marginBottom: "var(--space-1)" }}>{t("discipline.bike")}</Text>
+              <Text as="div" variant="eyebrow" style={{ marginBottom: "var(--space-1)" }}>{t("discipline.bike")}</Text>
               <div><Text variant="dataMedium">{weeklyEvidence.bike.display}</Text><Text variant="unit"> TSS</Text></div>
             </div>
             <div>
-              <Text as="div" variant="caption" style={{ fontSize: "var(--fs-xs)", marginBottom: "var(--space-1)" }}>{t("discipline.run")}</Text>
+              <Text as="div" variant="eyebrow" style={{ marginBottom: "var(--space-1)" }}>{t("discipline.run")}</Text>
               <div><Text variant="dataMedium">{weeklyEvidence.run.display}</Text><Text variant="unit"> TSS</Text></div>
             </div>
             {isSportUiEnabled("swim") && <div>
-              <Text as="div" variant="caption" style={{ fontSize: "var(--fs-xs)", marginBottom: "var(--space-1)" }}>{t("discipline.swim")}</Text>
+              <Text as="div" variant="eyebrow" style={{ marginBottom: "var(--space-1)" }}>{t("discipline.swim")}</Text>
               <div><Text variant="dataMedium">{weeklyEvidence.swim.display}</Text><Text variant="unit"> TSS</Text></div>
             </div>}
           </div>

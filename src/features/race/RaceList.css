@@ -1,0 +1,186 @@
+/* 외부 대회 목록(#2203) — 디자인 토큰만 쓴다. */
+.race-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-3);
+}
+
+.race-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.race-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.race-card__title {
+  color: var(--ink-0);
+  font-size: var(--ft-subtitle-size);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.race-card__title:hover,
+.race-card__title:focus-visible {
+  color: var(--accent);
+}
+
+.race-card__meta,
+.race-card__distances {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  color: var(--ink-2);
+  font-size: var(--ft-body-size);
+}
+
+.race-card__distances {
+  color: var(--ink-3);
+}
+
+.race-card__official {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  align-self: flex-start;
+  color: var(--accent);
+  font-size: var(--ft-body-size);
+}
+
+.race-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.race-preview__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.race-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-bottom: var(--space-8);
+}
+
+.race-detail__facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.race-detail__facts dt {
+  color: var(--ink-3);
+}
+
+.race-detail__facts dd {
+  margin: 0;
+  color: var(--ink-1);
+  overflow-wrap: anywhere;
+}
+
+/* 대회 "나가요" 카드 */
+.race-going {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.race-going__head,
+.race-going__row,
+.race-going__mine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.race-going__title {
+  margin: 0;
+  color: var(--ink-0);
+  font-size: var(--ft-subtitle-size);
+  font-weight: 600;
+}
+
+.race-going__count {
+  color: var(--accent);
+  font-size: var(--ft-body-size);
+  font-weight: 600;
+}
+
+.race-going__mine-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.race-going__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.race-going__pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.race-going__pick legend {
+  margin-bottom: var(--space-2);
+  color: var(--ink-1);
+  font-size: var(--ft-body-size);
+  font-weight: 600;
+}
+
+.race-going__people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.race-going__person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.race-going__name {
+  color: var(--ink-0);
+  font-size: var(--ft-body-size);
+  overflow-wrap: anywhere;
+}
+
+.race-going__muted {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--ft-body-size);
+}
+
+.race-going__note {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}

@@ -32,6 +32,14 @@ This file lists product decisions that a single PR can silently break. The merge
 
 *For #1725, existing-account bulk backfill, initialization and ledger repair are explicitly excluded by the user. Missing/unready canonical aggregates may return pending/failed without numbers; this readiness state is not an audience-based privacy restriction. Public reads must not start initialization.*
 
+### P1a. 같은 뷰어의 서버 승인 응답을 유효 기간 안에 재사용한다
+
+웹에서 최초 서버 조회가 승인한 활동 공개 범위는 활동 전체에 적용됩니다. 같은 Firebase UID가 같은 활동과 조회 조건에서 받은 유효한 응답은 로그인 시각이나 SDK 사용자 객체가 재로그인으로 바뀌어도 재사용할 수 있습니다. 화면 복귀, 스크롤, 확대, 탭 포커스와 변경 신호 재연결은 새 조회를 시작하는 이유가 아닙니다. 응답 유효 기간은 연장하지 않습니다.
+
+다른 UID·활동·조회 조건에는 기존 승인을 적용하지 않습니다. 다음 실제 서버 조회에서 새로운 공개 범위를 적용하고, 서버의 명시적인 활동 접근 거부를 받으면 현재 뷰어에게 해당 활동 데이터를 표시하지 않습니다. 자료 종류나 화면마다 별도 공개 범위 또는 재확인 조건을 두지 않습니다.
+
+*Reuse a server-authorized activity response for the same Firebase UID, activity, and query within its original lifetime, including after reauthentication changes the login timestamp or SDK user object. Navigation, scrolling, tab focus, and reconnecting the change-signal stream do not trigger a repeat read. Apply updated access on the next actual server read, and remove activity data on explicit denial. Activity visibility is a single decision for the entire activity.*
+
 ### P2. 기본값: 프로필 공개, 활동 나만 보기, 월드 위치 공개
 프로필은 설정하지 않았으면 공개입니다. 활동은 기본 「나만 보기」입니다. 기본값을 바꾸는 변경(초기값, 미설정 해석, 폴백)은 원칙 변경입니다.
 
@@ -91,6 +99,11 @@ AI 분석 등 저장된 분석 결과는 데이터나 분석기 판이 바뀌어
 *Activity map thumbnails are rendered once, by the web renderer, at the first client that uses them (apps use a hidden web view); they show map + route + markers (start/end, segment medals, photo locations). No server pre-rendering and no static map image APIs.*
 
 ### P11. 변경은 신호로 알리고, 값은 기존 조회로 다시 받는다
+
+**웹의 승인된 활동 데이터 예외(P1a):** 변경 신호용 연결이 끊기거나 다시 붙는 것만으로 유효한 콘텐츠를 다시 조회하지 않습니다. 실제 변경 신호와 권한 거부는 반영하고, 이후 새 조회에서는 서버 권한을 적용합니다. 이 예외는 이미 받은 활동 데이터에 적용합니다.
+
+*For already-authorized web activity data, a signal-stream disconnect or reconnect alone does not trigger a repeat read. Apply actual change and access-denied signals and enforce server authorization on new reads.*
+
 다른 화면·사용자의 변경은 신호(시퀀스 번호 등)로 알리고, 값은 기존 조회로 다시 읽습니다. 모든 경우를 이벤트 내용으로 덮어쓰거나 주기적 폴링으로 대신하지 않습니다.
 
 **웹 홈 피드 지도 미리보기:** P1의 범위에서는 피드 응답 갱신 시점에 새 값을 반영합니다. 피드 카드는 화면에 들어올 때 지도 신호를 구독하거나 접근 권한을 다시 조회하지 않습니다(2026-12-04). *Web home-feed map previews use the server-authorized feed snapshot for the same viewer session and update with the feed; a card shown in the feed may show its map without re-verifying access (2026-12-04). Cards for start/end-protected activities, mismatched sessions and other map surfaces follow their existing verification paths.*
@@ -113,6 +126,16 @@ AI 분석 등 저장된 분석 결과는 데이터나 분석기 판이 바뀌어
 - 운영자가 수용한 짧은 전환 순단이나, 현재 서비스를 계속 제공하면서 기존 후보로 다시 실행할 수 있는 실패는 그 자체로 머지를 차단하지 않습니다. 정상 개발·배포가 느려지는 변경은 기본 경로에 넣기 전에 효과와 비용을 따로 검토합니다.
 
 *Keep the normal release path short. Verify the target, reviewed artifact and critical live behavior, and retain the existing recovery path. Reuse build and test evidence. Require a reproducible failure and concrete impact before adding a blocking release control. Accepted brief transition interruptions and recoverable failures that preserve the live release do not block a merge on their own.*
+
+### P15. 주기적 조회를 만들지 않고, 검색·목록 1회 비용은 데이터가 늘어도 일정하게 둔다
+- 타이머·폴링·일정 간격 새로고침·서버 일정 실행으로 조회를 대신하지 않습니다. 실시간 구독도 새로 만들지 않습니다. 변경은 P11처럼 신호로 받고 값은 다시 조회합니다. 기존 예외(P11의 Redis 경로, 모임 위치 전체 장애 폴러)는 그대로 둡니다.
+- 검색·목록 1회(또는 「더 보기」 1회)에 읽는 문서 수는 한 페이지 상한으로 고정합니다. 컬렉션을 전부 읽거나 많이 읽은 뒤 거르지 않습니다. 정적 파일을 통째로 받아 거르는 방식도 새로 만들지 않습니다. 조건은 색인 질의로 겁니다.
+- 거른 뒤 결과가 모자라도 다음 페이지를 자동으로 더 읽지 않습니다. 짧은 페이지를 그대로 보여 주고, 다음 페이지는 사용자가 「더 보기」를 누를 때만 읽습니다.
+- 입력하는 대로 서버를 부르지 않습니다. 제출할 때, 또는 입력이 멈춘 뒤 1회만 부릅니다. 이미 받은 목록을 화면에서 거르는 것은 괜찮습니다.
+- 쓰기 트리거는 감시하는 필드가 바뀐 경우에만 일하고, 결과가 같으면 쓰지 않습니다.
+- 결정 기록: 서버 ADR [2026-12-08-no-polling-bounded-search-cost](https://github.com/miranae/orider-g1-web/blob/dev/docs/adr/2026-12-08-no-polling-bounded-search-cost.md). 이 원칙 전부터 있던 사례(세그먼트 `overview.json` 통째 받기 등)는 고칠 때 이 원칙을 따릅니다.
+
+*No periodic reads: no timers, polling, interval refresh, scheduled jobs or new realtime listeners as a substitute for queries (existing P11 exceptions stay). A single search/list request (or one "load more") reads at most one page regardless of data size: no read-everything-then-filter, no whole static files, no auto-fetching further pages to fill a filtered result — show the short page and fetch more only on user action. Don't call the server on every keystroke (submit, or once after typing pauses). Write triggers act only when watched fields change and skip identical writes.*
 
 ## 범위 (Scope)
 

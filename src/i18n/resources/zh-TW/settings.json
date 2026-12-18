@@ -84,7 +84,15 @@
     "noName": "未命名",
     "editNickname": "變更暱稱",
     "change": "變更",
-    "bioSaveFailed": "無法儲存自我介紹，請再試一次。"
+    "bioSaveFailed": "無法儲存自我介紹，請再試一次。",
+    "bodyInfoConflict": "你的身體資料已在其他地方變更。請重新整理頁面後再輸入一次。",
+    "birthYear": "出生年份",
+    "birthYearRange": "請輸入 {{min}} 年到 {{max}} 年之間的出生年份。",
+    "gender": "性別",
+    "genderUnset": "未設定",
+    "genderMale": "男性",
+    "genderFemale": "女性",
+    "calorieDefaults": "以心率估算騎乘卡路里時，空白欄位分別以 30 歲與男性作為預設值。"
   },
   "privacy": {
     "settingChanged": "已儲存設定",
@@ -130,7 +138,7 @@
     "saving": "儲存中…",
     "saved": "已儲存身體資料",
     "saveFailed": "儲存失敗",
-    "weightRange": "體重必須介於 20～300kg",
+    "weightRange": "體重必須介於 {{min}}～{{max}}kg",
     "heightRange": "身高必須介於 100～250cm",
     "phoneRequired": "使用緊急聯絡人時，姓名與電話皆為必填"
   },

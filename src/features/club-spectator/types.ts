@@ -26,6 +26,7 @@ export interface MeetingSpectatorSnapshot {
   eventId: string;
   groupId: string;
   title: string;
+  venue?: "indoor" | "outdoor";
   status: "OPEN" | "LIVE" | "FINISHED" | "CANCELLED";
   serverNowMs: number;
   selectedUid: string | null;

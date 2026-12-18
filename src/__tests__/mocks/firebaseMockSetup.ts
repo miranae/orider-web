@@ -55,7 +55,9 @@ vi.mock("../../services/firebase", () => ({
 // Analytics 는 테스트 환경에서 null 이므로 호출 사이트에서 단락(short-circuit)됨.
 // 그래도 import 자체가 throw 하지 않도록 stub 제공.
 vi.mock("firebase/analytics", () => ({
-  getAnalytics: vi.fn(() => null),
+  initializeAnalytics: vi.fn(() => null),
+  isSupported: vi.fn(async () => false),
+  setDefaultEventParameters: vi.fn(),
   logEvent: vi.fn(),
   setUserId: vi.fn(),
   setUserProperties: vi.fn(),

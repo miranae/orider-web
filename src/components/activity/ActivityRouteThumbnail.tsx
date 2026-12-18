@@ -24,7 +24,9 @@ import { createActivityThumbnailTelemetry, type ActivityThumbnailTelemetry, type
 const RouteMap = lazy(() => import("../RouteMap"));
 
 function MapThumbnailSkeleton() {
-  return <div data-map-thumbnail-skeleton className="w-full h-full animate-pulse bg-[var(--bg-2)]" aria-hidden="true" />;
+  // 자리표시자는 그려지는 지도 위를 덮는다(RouteMap loadingPlaceholder). 바깥은 불투명하게 두고 깜빡임은 안쪽에만 —
+  // 바깥에 animate-pulse(불투명도 1↔0.5)를 걸면 아래 지도가 반쯤 비쳐 흐리게 서서히 나타나 보였다.
+  return <div data-map-thumbnail-skeleton className="w-full h-full bg-[var(--bg-1)]" aria-hidden="true"><div className="w-full h-full animate-pulse bg-[var(--bg-2)]" /></div>;
 }
 
 export const MAP_THUMBNAIL_RENDER_VERSION = "route-v2";
@@ -248,10 +250,15 @@ function MapUnavailableNotice({ failed = false }: { failed?: boolean }) {
 }
 
 function VerifiedActivityRouteThumbnail(props: ActivityRouteThumbnailProps & { onScreen: boolean; telemetry: ActivityThumbnailTelemetry }) {
-  const { onScreen, telemetry } = props;
-  const { maps, failed } = usePublicActivityMaps([props.activityId], onScreen);
-  const map = onScreen ? maps[props.activityId] : undefined;
-  const mapResolved = onScreen && Object.prototype.hasOwnProperty.call(maps, props.activityId);
+  const { activityId, onScreen, telemetry } = props;
+  const [seenActivityId, setSeenActivityId] = useState<string | null>(null);
+  useEffect(() => {
+    if (onScreen) setSeenActivityId(activityId);
+  }, [activityId, onScreen]);
+  // Keep verification and its revocation signals for the mounted card. Mapbox still follows the viewport.
+  const { maps, failed } = usePublicActivityMaps([activityId], onScreen || seenActivityId === activityId, onScreen);
+  const map = maps[activityId];
+  const mapResolved = Object.prototype.hasOwnProperty.call(maps, activityId);
   const hasRoute = !!(map && (map.mapPreview.encodedPolyline || map.mapPreview.encodedPolylineParts?.length
     || (props.shape === "square" ? map.mapPreview.squareImageUrl : map.mapPreview.imageUrl)));
   const { onSettled } = props;
@@ -292,11 +299,21 @@ function VerifiedActivityRouteThumbnail(props: ActivityRouteThumbnailProps & { o
 type CanonicalActivityRouteThumbnailProps = ActivityRouteThumbnailProps & {
   telemetry?: ActivityThumbnailTelemetry;
   feedApproved?: boolean;
+  markerRead?: ReturnType<ReturnType<typeof createPublicActivityClient>["createMapMarkerRead"]>;
 };
 
 function ActivityRouteThumbnailPublication(props: CanonicalActivityRouteThumbnailProps) {
   const { shape = "wide", onSettled, publishBothShapes, allowCapture, encodedPolylineParts, polyline,
-    feedApproved, mapImageUrl, squareImageUrl } = props;
+    feedApproved, mapImageUrl, squareImageUrl, activityId, contentRevision, contentSelectedRevision,
+    photoCount, segmentEffortCount } = props;
+  const services = useFirebaseServices();
+  const viewer = services.auth.currentUser;
+  const signedInAt = viewer?.metadata?.lastSignInTime;
+  const route = encodedPolylineParts?.join("\0") ?? polyline;
+  const markerRead = useMemo(
+    () => createPublicActivityClient(services).createMapMarkerRead(activityId),
+    [services, viewer, signedInAt, activityId, contentRevision, contentSelectedRevision, route, photoCount, segmentEffortCount],
+  );
   const primaryImageUrl = shape === "wide" ? mapImageUrl : squareImageUrl;
   const companionImageUrl = shape === "wide" ? squareImageUrl : mapImageUrl;
   const publishCompanion = publishBothShapes && allowCapture && !!(polyline || encodedPolylineParts?.length)
@@ -310,10 +327,11 @@ function ActivityRouteThumbnailPublication(props: CanonicalActivityRouteThumbnai
   }, [publishCompanion, primarySettled, companionSettled, onSettled]);
 
   return <>
-    <CanonicalActivityRouteThumbnail {...props} allowCapture={allowCapture && !(feedApproved && !encodedPolylineParts && primaryImageUrl)}
+    <CanonicalActivityRouteThumbnail {...props} markerRead={markerRead}
+      allowCapture={allowCapture && !(feedApproved && !encodedPolylineParts && primaryImageUrl)}
       onSettled={publishCompanion && onSettled ? settlePrimary : onSettled} />
     {publishCompanion && <CanonicalActivityRouteThumbnail {...props} shape={shape === "wide" ? "square" : "wide"}
-      captureOnly telemetry={undefined} onSettled={onSettled ? settleCompanion : undefined} />}
+      markerRead={markerRead} captureOnly telemetry={undefined} onSettled={onSettled ? settleCompanion : undefined} />}
   </>;
 }
 
@@ -340,6 +358,7 @@ export function CanonicalActivityRouteThumbnail({
   onScreen = true,
   telemetry,
   feedApproved = false,
+  markerRead,
 }: CanonicalActivityRouteThumbnailProps) {
   const { t } = useTranslation("activity");
   const { user } = useAuth();
@@ -348,6 +367,8 @@ export function CanonicalActivityRouteThumbnail({
   const containerRef = useRef<HTMLDivElement>(null);
   const captureRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
+  // 앱이 백그라운드로 가면(숨은 웹뷰) WebGL 그리기가 멈춰 검정 캔버스가 찍힌다 — 보일 때만 캡처한다(#2306).
+  const pageVisible = usePageVisible();
   const imageRef = useRef<HTMLImageElement | null>(null);
   const variant: MapThumbnailVariant = shape === "square" ? "square" : "wide";
   const dimensions = MAP_THUMBNAIL_DIMENSIONS[variant];
@@ -379,9 +400,15 @@ export function CanonicalActivityRouteThumbnail({
     : polyline.trim();
   const multipart = !!encodedPolylineParts?.length;
   const keyIdentity = `${activityId}:${routeSource}:${revisionIdentity}`;
+  const currentViewer = services.auth.currentUser;
+  const signedInAt = currentViewer?.metadata?.lastSignInTime;
+  const markers = useMemo(
+    () => markerRead ?? createPublicActivityClient(services).createMapMarkerRead(activityId),
+    [markerRead, services, currentViewer, signedInAt, activityId, keyIdentity, segmentEffortCount, photoCount],
+  );
   const snapshotOwner = user?.uid ?? "anonymous";
   const liveHost = useRef<HTMLDivElement>(null);
-  const liveScope = useMemo(() => ({ keyIdentity, services }), [keyIdentity, services]);
+  const liveScope = useMemo(() => ({ keyIdentity, services, currentViewer, signedInAt }), [keyIdentity, services, currentViewer, signedInAt]);
   const activeLiveScope = useRef(liveScope);
   activeLiveScope.current = liveScope;
   const [liveResult, setLiveResult] = useState<{ key: string; outcome: "live" | "fallback" } | null>(null);
@@ -399,7 +426,8 @@ export function CanonicalActivityRouteThumbnail({
     }
     const viewer = services.auth.currentUser;
     const stillCurrent = () => mounted.current && activeLiveScope.current === liveScope
-      && liveHost.current === host && services.auth.currentUser === viewer && services.isSessionApproved?.(viewer) !== false;
+      && liveHost.current === host && services.auth.currentUser === viewer && viewer?.metadata?.lastSignInTime === liveScope.signedInAt
+      && services.isSessionApproved?.(viewer) !== false;
     try {
       let output = canvas;
       // Disconnected previews are local snapshots without a stored image.
@@ -411,7 +439,7 @@ export function CanonicalActivityRouteThumbnail({
           output.width = width;
           output.height = height;
           output.getContext("2d")?.drawImage(canvas, 0, 0);
-          const medals = await createPublicActivityClient(services).mapMedals(activityId).catch(error => {
+          const medals = await markers.mapMedals().catch(error => {
             if (stillCurrent()) logClientError("ActivityRouteThumbnail.medals", error, { activityId }, services, viewer, "", stillCurrent);
             return [];
           });
@@ -436,7 +464,7 @@ export function CanonicalActivityRouteThumbnail({
         logClientError("ActivityRouteThumbnail.routeSnapshot", error, { activityId }, services, viewer, "", stillCurrent);
       }
     }
-  }, [activityId, encodedPolylineParts, keyIdentity, liveScope, polyline, routeParts, segmentEffortCount, services, snapshotOwner, telemetry]);
+  }, [activityId, encodedPolylineParts, keyIdentity, liveScope, markers, polyline, routeParts, segmentEffortCount, services, snapshotOwner, telemetry]);
   const handleLiveFallback = useCallback(() => {
     if (telemetry?.active()) telemetry.end("liveMapMs");
     setLiveResult({ key: keyIdentity, outcome: "fallback" });
@@ -575,7 +603,7 @@ export function CanonicalActivityRouteThumbnail({
   }, [canonicalImageUrl, needsCapture]);
 
   useEffect(() => {
-    if (!(captureOnly ? onScreen : visible) || !needsCapture || captured.current) return;
+    if (!(captureOnly ? onScreen : visible) || !pageVisible || !needsCapture || captured.current) return;
     const requestedSlot: CaptureSlot = {
       token: Symbol(captureIdentity),
       identity: captureIdentity,
@@ -588,7 +616,7 @@ export function CanonicalActivityRouteThumbnail({
       release();
       setCaptureSlot((current) => current === requestedSlot ? null : current);
     };
-  }, [captureOnly, onScreen, visible, needsCapture, canonicalFileName, canonicalVersion, captureIdentity, telemetry]);
+  }, [captureOnly, onScreen, visible, pageVisible, needsCapture, canonicalFileName, canonicalVersion, captureIdentity, telemetry]);
 
   useEffect(() => {
     if (!captureSlot) return;
@@ -608,19 +636,29 @@ export function CanonicalActivityRouteThumbnail({
   const handleMapLoad = useCallback(async (map?: MapboxMap) => {
     const ownedSlot = captureSlot;
     if (captured.current || !needsCapture || ownedSlot?.identity !== captureIdentity) return;
+    const mapCanvas = captureRef.current?.querySelector("canvas");
+    if (isDocumentHidden()) {
+      // 숨은 문서에서는 찍지 않는다. 슬롯을 내려 지도를 치우고, 다시 보이면 새 슬롯으로 처음부터 찍는다.
+      releaseCaptureSlot(ownedSlot.token);
+      if (mounted.current) setCaptureSlot((current) => current === ownedSlot ? null : current);
+      return;
+    }
     captured.current = true;
     telemetry?.end("mapMs");
     telemetry?.begin("captureMs");
 
-    const mapCanvas = captureRef.current?.querySelector("canvas");
-
     const viewer = services.auth.currentUser;
     const stillCurrent = () => mounted.current && activeCanonicalKey.current === captureIdentity
-      && activeLiveScope.current === liveScope && services.auth.currentUser === viewer && services.isSessionApproved?.(viewer) !== false;
+      && activeLiveScope.current === liveScope && services.auth.currentUser === viewer
+      && viewer?.metadata?.lastSignInTime === liveScope.signedInAt && services.isSessionApproved?.(viewer) !== false;
     let phase: MapThumbnailPhase = "capture";
     try {
       if (!mapCanvas) throw new Error("map-thumbnail/canvas-not-found");
+      // 보이는 상태에서 WebGL 문맥을 잃으면 기다려도 돌아온다는 보장이 없다. 실패로 정착시켜 호스트가 다시 시도하게 한다.
+      if (isMapCanvasContextLost(mapCanvas)) throw new Error("map-thumbnail/webgl-context-lost");
       const snapshot = copyCanonicalMapThumbnailCanvas(mapCanvas, dimensions);
+      // 빈(한 가지 색) 캔버스는 정본으로 올리지 않는다 — 검정 썸네일이 남으면 다시 만들어지지 않는다(#2306).
+      if (isBlankMapThumbnailCanvas(snapshot)) throw new Error("map-thumbnail/blank-capture");
       const projection = captureThumbnailProjection(map, mapCanvas,
         getCanonicalMapThumbnailCrop(mapCanvas.width, mapCanvas.height, dimensions));
       telemetry?.end("captureMs");
@@ -634,13 +672,13 @@ export function CanonicalActivityRouteThumbnail({
       if (!stillCurrent()) return;
       let mapProjection = variant === "wide" ? projection : undefined;
       if ((segmentEffortCount ?? 0) > 0 || (photoCount ?? 0) > 0) {
-        const markers = await createPublicActivityClient(services).mapMarkers(activityId);
+        const { photoPositions, medals } = await markers.mapMarkers();
         if (!stillCurrent()) return;
         // Marker data augments this first image. It never changes the canonical key.
-        if (markers.photoPositions.length || markers.medals.length) {
+        if (photoPositions.length || medals.length) {
           if (!projection) throw new Error("map-thumbnail/marker-projection-missing");
-          drawMapThumbnailPhotos(snapshot, projection, markers.photoPositions);
-          const placed = pinMedalsToDisplayedRoute(markers.medals, routeParts ?? [routeTrackSlots(polyline)]);
+          drawMapThumbnailPhotos(snapshot, projection, photoPositions);
+          const placed = pinMedalsToDisplayedRoute(medals, routeParts ?? [routeTrackSlots(polyline)]);
           if (drawMapThumbnailMedals(snapshot, projection, placed) && mapProjection) mapProjection += ";medals";
         }
       }
@@ -697,6 +735,7 @@ export function CanonicalActivityRouteThumbnail({
       }
       if (!stillCurrent()) return;
       const reason = message.includes("webp-unsupported") ? "webp_unsupported" : message.endsWith("-timeout") ? "capture_timeout"
+        : message.includes("map-thumbnail/blank-capture") ? "capture_blank"
         : (phase === "prepare" || phase === "finalize") && !shouldReportMapCaptureError(err) ? "upload_rejected" : "capture_failed";
       captureResult.current = { identity: captureIdentity, outcome: "failed", reason };
     } finally {
@@ -709,7 +748,7 @@ export function CanonicalActivityRouteThumbnail({
         setCaptureEndedIdentity(captureIdentity);
       }
     }
-  }, [activityId, canonicalFileName, captureIdentity, captureSlot, dimensions, liveScope, needsCapture, photoCount, polyline, routeParts, revisionState, segmentEffortCount, services, variant, telemetry]);
+  }, [activityId, canonicalFileName, captureIdentity, captureSlot, dimensions, liveScope, markers, needsCapture, photoCount, polyline, routeParts, revisionState, segmentEffortCount, services, variant, telemetry]);
 
   if (captureOnly) return captureSlot ? renderCaptureViewport() : null;
 
@@ -1044,6 +1083,59 @@ export function getCanonicalMapThumbnailCrop(
   };
 }
 
+/** 문서가 숨어 있으면(앱 백그라운드 등) 지도 캔버스를 찍지 않고 다시 보일 때까지 기다린다. */
+export function isDocumentHidden(): boolean {
+  return typeof document !== "undefined" && document.visibilityState !== "visible";
+}
+
+/** 지도 캔버스의 WebGL 문맥을 잃었는지 본다. 잃은 문맥의 버퍼는 검게 읽힌다. */
+export function isMapCanvasContextLost(mapCanvas: HTMLCanvasElement): boolean {
+  const gl = mapCanvas.getContext("webgl2") ?? mapCanvas.getContext("webgl");
+  return gl?.isContextLost?.() === true;
+}
+
+const BLANK_CHANNEL_TOLERANCE = 6;
+/**
+ * 배경색과 다른 화소가 전체의 이 비율 이하이면 빈 캔버스로 본다. 축소 표본은 얇은 경로를 놓치므로
+ * 원본 해상도 전체를 훑는다. 2560x914 에 1px 세로선 하나(0.04%)도 빈 것으로 보지 않는다.
+ */
+const BLANK_MAX_DIFFERENT_RATIO = 0.0001;
+
+/** RGBA 화소 배열이 거의 한 색(검정·투명 포함)인지 본다. 첫 화소를 배경색으로 삼는다. */
+export function isUniformPixelData(data: ArrayLike<number>): boolean {
+  const total = Math.floor(data.length / 4);
+  if (total === 0) return false;
+  const channel = (index: number) => data[index] ?? 0;
+  const firstTransparent = channel(3) <= BLANK_CHANNEL_TOLERANCE;
+  const near = (index: number, offset: number) => Math.abs(channel(index + offset) - channel(offset)) <= BLANK_CHANNEL_TOLERANCE;
+  const limit = Math.floor(total * BLANK_MAX_DIFFERENT_RATIO);
+  let different = 0;
+  for (let i = 0; i < total * 4; i += 4) {
+    // 투명 화소끼리는 색 채널과 상관없이 같은 것으로 본다.
+    if (firstTransparent && channel(i + 3) <= BLANK_CHANNEL_TOLERANCE) continue;
+    if (near(i, 0) && near(i, 1) && near(i, 2) && near(i, 3)) continue;
+    if (++different > limit) return false;
+  }
+  return true;
+}
+
+/** 업로드할 캔버스가 거의 한 색인지 본다. 화소를 읽을 수 없으면 빈 것으로 보지 않는다. */
+export function isBlankMapThumbnailCanvas(output: HTMLCanvasElement): boolean {
+  const { width, height } = output;
+  if (width <= 0 || height <= 0) return false;
+  let data: ArrayLike<number> | undefined;
+  try {
+    data = output.getContext("2d", { willReadFrequently: true })?.getImageData(0, 0, width, height).data;
+  } catch (error) {
+    // 읽기 실패는 검사 생략으로 남겨 운영 로그에서 정상 판정과 구분한다.
+    logClientError("ActivityRouteThumbnail.blankCheckRead", error, { width, height });
+    return false;
+  }
+  // 크기가 맞지 않으면(읽기 실패·모의 문맥) 판단하지 않는다.
+  if (!data || data.length !== width * height * 4) return false;
+  return isUniformPixelData(data);
+}
+
 export function copyCanonicalMapThumbnailCanvas(
   mapCanvas: HTMLCanvasElement,
   dimensions: MapThumbnailDimensions = MAP_THUMBNAIL_DIMENSIONS.wide,
@@ -1244,4 +1336,17 @@ function getErrorCode(error: unknown): string | null {
   if (typeof error !== "object" || error === null || !("code" in error)) return null;
   const code = (error as { code?: unknown }).code;
   return typeof code === "string" ? code : null;
+}
+
+/** 문서 보임 상태 — 숨으면 지도 캡처를 미룬다(#2306). */
+function usePageVisible(): boolean {
+  const [pageVisible, setPageVisible] = useState(() => typeof document === "undefined" || document.visibilityState === "visible");
+  useEffect(() => {
+    const update = () => setPageVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", update);
+    // 첫 렌더와 리스너 등록 사이에 바뀐 상태를 놓치지 않는다.
+    update();
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+  return pageVisible;
 }

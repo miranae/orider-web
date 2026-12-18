@@ -110,6 +110,9 @@ describe("search embed results", () => {
     expect(clubs?.params.get("sport")).toBe("run");
     expect(searchResultForDestination("/ko/explore/courses?q=a")?.result).toBe("courses");
     expect(searchResultForDestination("/en/explore/segments")?.result).toBe("segments");
+    const events = searchResultForDestination("/en/explore/events/?q=river&type=TOUR");
+    expect(events?.result).toBe("events");
+    expect(events?.params.toString()).toBe("q=river&type=TOUR");
     expect(searchResultForDestination("/ko/explore/athletes?q=b")?.result).toBe("athletes");
     expect(searchResultForDestination("/ko/community/board?type=devlog")?.result).toBe("board");
   });

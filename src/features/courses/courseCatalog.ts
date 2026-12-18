@@ -28,25 +28,38 @@ export function distanceKm(lat1: number, lon1: number, lat2: number, lon2: numbe
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+export function tokenizeCourseSearch(text: string): string[] {
+  return text.toLowerCase().split(/[^\p{L}\p{N}]+/gu).filter(Boolean);
+}
+
+export const COURSE_SEARCH_METADATA_FIELDS = [
+  "regions", "tags", "autoTags", "segmentNames", "distanceBand", "elevationBand", "difficultyBand",
+] as const;
+
+export function matchesCourseSearch(course: CourseData, tokens: readonly string[]): boolean {
+  if (tokens.length === 0) return true;
+  const text = [
+    course.name,
+    ...COURSE_SEARCH_METADATA_FIELDS.flatMap((field) => course[field]),
+    ...uniqueCourseTags(course).map(courseTagLabel),
+  ].filter(Boolean).join(" ").toLowerCase();
+  return tokens.every((token) => text.includes(token));
+}
+
+/**
+ * 체감난도 거르기에 쓰는 난도 — 사용자가 고른 `difficulty` 가 있으면 그 값, 없으면 서버 계산 난도(#2246).
+ * `difficulty` 는 만들 때 고르지 않아도 되는 칸이라 대부분 비어 있어, 그것만 비교하면 결과가 0개가 된다.
+ */
+export function courseFilterDifficulty(course: Pick<CourseData, "difficulty" | "computedDifficulty">): number | null {
+  return course.difficulty ?? course.computedDifficulty ?? null;
+}
+
 export function filterAndSortCourses(courses: CourseData[], filters: CourseCatalogFilters): CourseData[] {
   let filtered = courses;
-  const queryTokens = filters.searchQuery.toLowerCase().split(/[^\p{L}\p{N}]+/gu).filter(Boolean);
+  const queryTokens = tokenizeCourseSearch(filters.searchQuery);
 
   if (queryTokens.length > 0) {
-    filtered = filtered.filter((course) => {
-      const text = [
-        course.name,
-        ...course.regions,
-        ...course.tags,
-        ...course.autoTags,
-        ...uniqueCourseTags(course).map(courseTagLabel),
-        ...course.segmentNames,
-        course.distanceBand,
-        course.elevationBand,
-        course.difficultyBand,
-      ].filter(Boolean).join(" ").toLowerCase();
-      return queryTokens.every((token) => text.includes(token));
-    });
+    filtered = filtered.filter((course) => matchesCourseSearch(course, queryTokens));
   }
 
   if (filters.surfaceFilter) {
@@ -54,7 +67,7 @@ export function filterAndSortCourses(courses: CourseData[], filters: CourseCatal
   }
 
   if (filters.difficultyFilter != null) {
-    filtered = filtered.filter((course) => course.difficulty === filters.difficultyFilter);
+    filtered = filtered.filter((course) => courseFilterDifficulty(course) === filters.difficultyFilter);
   }
 
   if (filters.distanceMinKm != null) {

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { RULES, scanFiles } from "./check-product-invariants.mjs";
 
@@ -53,6 +55,37 @@ test("merge-pr.sh reviews against the base copy and requires admin approval for 
   const guard = script.indexOf('|| die "제품 원칙(문서·검사)을 바꾸는 PR');
   assert.ok(guard > 0 && guard < script.indexOf('if [[ "$DO_MERGE" == 0 ]]'), "the approval check runs before --no-merge exits and before merging");
   assert.ok(guard > script.lastIndexOf('REVIEW_DECISION="$(json_field "$META" reviewDecision)"'), "the approval check uses the final metadata");
+});
+
+test("merge-pr.sh gives the reviewer only the accepted ADRs from the base branch", () => {
+  const script = readFileSync("scripts/merge-pr.sh", "utf8");
+  assert.match(script, /git show "origin\/\$BASE:\$adr_path"/u, "ADRs are read from the base branch copy, not the PR's");
+  assert.ok(script.indexOf('--blockers-only 기준으로 리뷰하라') < script.indexOf('ADR_DOCS=""'),
+    "ADRs are appended after the blockers-only instruction");
+  const start = script.indexOf('  ADR_DOCS=""');
+  const block = script.slice(start, script.indexOf("--- 결정 기록 끝 ---'\n  fi\n", start) + "--- 결정 기록 끝 ---'\n  fi\n".length);
+  const dir = mkdtempSync(join(tmpdir(), "adr-gate-"));
+  const sh = (cmd) => execFileSync("bash", ["-c", `set -euo pipefail\ncd "$1"\n${cmd}`, "_", dir], { encoding: "utf8" });
+  const adr = (status) => `# t\n\n- 상태: ${status}\n- 날짜: 2026-12-05\n`;
+  sh("git init -q && git config user.email t@t && git config user.name t && mkdir -p docs/adr");
+  writeFileSync(join(dir, "docs/adr/README.md"), adr("accepted"));
+  writeFileSync(join(dir, "docs/adr/a-accepted.md"), adr("accepted") + "BASE-BODY\n");
+  writeFileSync(join(dir, "docs/adr/b-superseded.md"), adr("superseded by a-accepted.md"));
+  writeFileSync(join(dir, "docs/adr/c-proposed.md"), adr("proposed"));
+  writeFileSync(join(dir, "docs/adr/d-rejected.md"), adr("rejected"));
+  sh("git add -A && git commit -qm base && git update-ref refs/remotes/origin/dev HEAD");
+  writeFileSync(join(dir, "docs/adr/a-accepted.md"), adr("accepted") + "PR-BODY\n");
+  writeFileSync(join(dir, "docs/adr/e-pr-only.md"), adr("accepted"));
+  sh("git add -A && git commit -qm pr");
+  const prompt = sh(`BASE=dev ADR_DIR=docs/adr REVIEW_PROMPT=P\n${block}printf '%s' "$REVIEW_PROMPT"`);
+  assert.match(prompt, /결정 기록\(ADR, 필독, 신뢰된 base 판\)/u);
+  assert.match(prompt, /### docs\/adr\/a-accepted\.md\n# t[\s\S]*BASE-BODY/u, "accepted ADR from base is included with its heading");
+  for (const excluded of ["README.md", "b-superseded.md", "c-proposed.md", "d-rejected.md", "e-pr-only.md", "PR-BODY"]) {
+    assert.ok(!prompt.includes(excluded), `${excluded} must not reach the reviewer`);
+  }
+  sh("git update-ref refs/remotes/origin/dev $(git commit-tree $(git mktree </dev/null) -m empty)");
+  assert.equal(sh(`BASE=dev ADR_DIR=docs/adr REVIEW_PROMPT=P\n${block}printf '%s' "$REVIEW_PROMPT"`), "P", "no ADR section when base has no ADRs");
+  rmSync(dir, { recursive: true, force: true });
 });
 
 test("the principle-change approval must come from an admin on the exact head", () => {
