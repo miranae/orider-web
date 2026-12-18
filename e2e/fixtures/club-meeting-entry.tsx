@@ -1,3 +1,5 @@
+import type { CSSProperties, ReactNode } from "react";
+import MobileTabBar from "../../src/components/mobile/MobileTabBar";
 import { createRoot } from "react-dom/client";
 import { EmbeddedLinkRouter } from "../../src/embedded/EmbeddedLinkRouter";
 import { EmbeddedNavigationContext } from "../../src/embedded/EmbeddedNavigationContext";
@@ -24,17 +26,42 @@ import "../../src/index.css";
 import "../../src/theme/generated.css";
 import "../../src/theme/components/components.css";
 import "../../src/pages/group/ClubSurface.css";
+import "../../src/embedded/embedded.css";
 const lang = english ? "en" : "ko";
 await i18next.init({ lng: lang, resources: { ko: { group: ko, event: koEvent, common: koCommon, clubMeeting: koMeeting }, en: { group: en, event: enEvent, common: enCommon, clubMeeting: enMeeting } }, interpolation: { escapeValue: false } });
 function Position() { const l = useLocation(); return <output data-testid="flow-location" hidden>{l.pathname}</output>; }
 function Clubs() { return <><h1>{english ? "My clubs" : "내 클럽"}</h1><GroupCard group={group} showMyRole /></>; }
-const params = new URLSearchParams(location.search);
-const rootPath = params.has("embed") ? `/${lang}/embed/clubs/fixture` : `/${lang}/club/fixture`;
-const entryPath = params.has("past") ? `${rootPath}/meetings/past` : params.has("embed") ? `${rootPath}/meetings/new` : `/${lang}/clubs`;
+const options = new URLSearchParams(location.search);
+const embedded = options.has("embed");
+
+function FixtureShell({ children }: { children: ReactNode }) {
+  const shell = <div className="site-shell site-shell--padded">{children}</div>;
+  if (embedded) {
+    // The native bootstrap supplies the surface colors and bottom inset.
+    const hostStyle = {
+      "--orider-host-bg": "var(--bg-0)",
+      "--orider-host-surface": "var(--bg-1)",
+      "--orider-host-text-primary": "var(--ink-0)",
+      "--orider-host-text-secondary": "var(--ink-2)",
+      "--orider-host-accent": "var(--accent)",
+      "--orider-host-safe-bottom": "34px",
+    } as CSSProperties;
+    return <div className="orider-embedded-root" style={hostStyle}>{shell}</div>;
+  }
+  if (!options.has("mobile-shell")) return shell;
+  return (
+    <div className="flex h-dvh flex-col">
+      <main className="site-main relative z-0 flex-1 overflow-x-hidden overflow-y-auto">{shell}</main>
+      <MobileTabBar active="club" />
+    </div>
+  );
+}
+const rootPath = embedded ? `/${lang}/embed/clubs/fixture` : `/${lang}/club/fixture`;
+const entryPath = options.has("past") ? `${rootPath}/meetings/past` : embedded ? `${rootPath}/meetings/new` : `/${lang}/clubs`;
 history.replaceState({ idx: 0 }, "", entryPath);
 createRoot(document.getElementById("root")!).render(
   <ThemeProvider><OriderThemeProvider><FirebaseServicesProvider services={services as unknown as FirebaseServices}>
-    <I18nextProvider i18n={i18next}><BrowserRouter><div className="site-shell site-shell--padded"><Position /><Routes>
+    <I18nextProvider i18n={i18next}><BrowserRouter><FixtureShell><Position /><Routes>
       <Route path="/:lang/clubs" element={<Clubs />} />
       <Route path="/:lang/club/:groupId" element={<ClubHomePage />} />
       <Route path="/:lang/club/:groupId/meetings/new" element={<ClubMeetingPage mode="new" />} />
@@ -44,6 +71,6 @@ createRoot(document.getElementById("root")!).render(
           <EmbeddedLinkRouter><ClubDetailSurface retryKey={0} onReady={() => {}} onError={code => { throw new Error(code); }} /></EmbeddedLinkRouter>
         </EmbeddedNavigationContext.Provider>
       } />
-    </Routes></div></BrowserRouter></I18nextProvider>
+    </Routes></FixtureShell></BrowserRouter></I18nextProvider>
   </FirebaseServicesProvider></OriderThemeProvider></ThemeProvider>,
 );

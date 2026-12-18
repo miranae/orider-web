@@ -31,6 +31,7 @@ const past: Meeting = {
   title: "지난 강변 모임", place: "강변공원", capacity: 25,
 };
 let created: Meeting | undefined;
+let failNextCreation = params.has("fail-first-create");
 const api = {
   listClubMeetings: async () => ({ meetings: params.has("past") ? [{
     eventId: past.id, meeting: past, rideStatus: "FINISHED", participantCount: 0, waitingCount: 0, isHost: true,
@@ -39,6 +40,10 @@ const api = {
   getClubMeetingDiscord: async () => ({ available: false }),
   createClubMeeting: async (groupId: string, meeting: Meeting) => {
     if (groupId !== group.id || created) throw new Error("unexpected creation");
+    if (failNextCreation) {
+      failNextCreation = false;
+      throw new Error("Fixture network failure");
+    }
     created = { ...meeting, hostId: user.uid, id: "created" };
     return { eventId: created.id };
   },
