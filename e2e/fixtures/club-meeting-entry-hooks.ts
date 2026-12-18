@@ -26,11 +26,16 @@ export const loadCourseSource = async () => course;
 export const doc = () => ({});
 export const onSnapshot = () => () => {};
 let created: Meeting | undefined;
+let failNextCreation = params.has("fail-first-create");
 const api = {
   listClubMeetings: async () => ({ meetings: [], nextCursor: null }),
   getClubMeetingDiscord: async () => ({ available: false }),
   createClubMeeting: async (groupId: string, meeting: Meeting) => {
     if (groupId !== group.id || created) throw new Error("unexpected creation");
+    if (failNextCreation) {
+      failNextCreation = false;
+      throw new Error("Fixture network failure");
+    }
     created = { ...meeting, hostId: user.uid, id: "created" };
     return { eventId: created.id };
   },
