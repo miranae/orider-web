@@ -114,6 +114,30 @@ test('CLI gate reads every page, rejects no-wait pending and waits ordinary chec
   assert.ok(calls.some(args => args.at(-1).includes('filter=latest&per_page=100')));
 });
 
+test('no-wait gate rereads a recalculating merge state but stays bounded and fails closed', async () => {
+  const open = { headRefOid: head, state: 'OPEN', isDraft: false };
+  const unknown = { ...open, mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN' };
+  const clean = { ...open, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' };
+  const gate = async states => {
+    let reads = 0, pauses = 0;
+    const query = (...args) => {
+      if (args[0] === 'repo') return { nameWithOwner: repository };
+      if (args[0] === 'pr') return states[Math.min(reads++, states.length - 1)];
+      if (args.at(-1).includes('/check-runs?')) return [{ check_runs: [] }];
+      if (args.at(-1).includes('/statuses?')) return [[]];
+      throw new Error(`Unexpected API ${args}`);
+    };
+    const error = await runGate('1237', head, false, { query, pause: async () => { pauses++; } }).then(() => null, e => e.message);
+    return { error, pauses };
+  };
+  assert.deepEqual(await gate([unknown, { ...clean, mergeStateStatus: 'UNKNOWN' }, clean]), { error: null, pauses: 2 });
+  assert.deepEqual(await gate([unknown]), { error: 'mergeable=UNKNOWN', pauses: 12 });
+  assert.deepEqual(await gate([unknown, { ...open, mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' }]), { error: 'mergeable=CONFLICTING', pauses: 1 });
+  assert.deepEqual(await gate([{ ...open, mergeable: 'CONFLICTING', mergeStateStatus: 'UNKNOWN' }]), { error: 'mergeable=CONFLICTING', pauses: 0 });
+  assert.deepEqual(await gate([{ ...clean, mergeStateStatus: 'BLOCKED' }]), { error: 'mergeStateStatus=BLOCKED', pauses: 0 });
+  assert.deepEqual(await gate([unknown, { ...clean, headRefOid: 'b'.repeat(40) }]), { error: 'PR 상태 또는 검증한 head 변경', pauses: 1 });
+});
+
 test('CLI rejects PR head drift even when only CodeQL checks exist', async () => {
   const query = (...args) => {
     if (args[0] === 'repo') return { nameWithOwner: repository };
