@@ -248,8 +248,11 @@ it.each(["earliest", "latest"] as const)("reports a failure from the %s calendar
   if (endpoint === "latest") vi.mocked(getDocs).mockResolvedValueOnce({ docs: [] } as never);
   vi.mocked(getDocs).mockRejectedValueOnce(failure);
   const report = vi.fn();
-  await expect(readRecapYears("owner", () => false, createYearReadSession("owner"), report)).rejects.toBe(failure);
+  const observe = vi.fn();
+  await expect(readRecapYears("owner", () => false, createYearReadSession("owner"), report, observe)).rejects.toBe(failure);
   expect(report.mock.calls).toEqual([[endpoint, failure]]);
+  expect(observe.mock.calls).toEqual(endpoint === "earliest" ? [["earliest", "request"]]
+    : [["earliest", "request"], ["earliest", "complete", 0], ["latest", "request"]]);
 });
 
 it("does not cache a cancelled page or one completed after same-UID SDK replacement", async () => {
@@ -257,12 +260,14 @@ it("does not cache a cancelled page or one completed after same-UID SDK replacem
   const session = createYearReadSession("owner");
   let resolve!: (value: unknown) => void;
   vi.mocked(getDocs).mockImplementationOnce(() => new Promise(done => { resolve = done as never; }));
-  const request = readYearActivities("owner", 2025, () => false, undefined, session);
+  const observe = vi.fn();
+  const request = readYearActivities("owner", 2025, () => false, undefined, session, observe);
   auth.currentUser = { uid: "owner" } as never;
   resolve({ docs: [doc(ride("late", new Date(2025, 5, 1).getTime()))] });
   await expect(request).rejects.toThrow("cancelled");
   expect(session.docs.size).toBe(0);
   expect(session.coverage).toEqual([]);
+  expect(observe.mock.calls).toEqual([["range", "request"]]);
 });
 
 it("keeps the mounted-view snapshot across hidden edits and reads fresh data in a new view", async () => {
