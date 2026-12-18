@@ -3,6 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 const passing = new Set(['success', 'neutral', 'skipped']);
+// GitHub는 base가 움직이면 mergeable을 비동기로 다시 계산하며 그동안 UNKNOWN을 준다.
+const mergeStateRetries = 12;
 const pending = new Set(['queued', 'in_progress', 'waiting', 'pending', 'requested']);
 
 function actionsRunId(check, repository) {
@@ -93,6 +95,7 @@ function gh(...args) {
 
 export async function runGate(pr, head, wait, { query = gh, pause = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
   const repository = query('repo', 'view', '--json', 'nameWithOwner').nameWithOwner;
+  let unknownReads = 0;
   for (;;) {
     const checks = query('api', '--paginate', '--slurp', `repos/${repository}/commits/${head}/check-runs?filter=latest&per_page=100`).flatMap(page => page.check_runs);
     const statuses = query('api', '--paginate', '--slurp', `repos/${repository}/commits/${head}/statuses?per_page=100`).flat();
@@ -108,6 +111,13 @@ export async function runGate(pr, head, wait, { query = gh, pause = ms => new Pr
     console.log(`GitHub 검사: ${result.state}; 비차단 검사(CodeQL·DCO) ${result.ignored.length}개${result.reasons.length ? `; ${result.reasons.join(', ')}` : ''}`);
     if (result.state === 'blocked' || (result.state === 'pending' && !wait)) throw new Error('비차단 검사(CodeQL·DCO)를 제외한 GitHub 검사 미통과');
     if (result.state === 'pending') {
+      await pause(10000);
+      continue;
+    }
+    if ([meta.mergeable, meta.mergeStateStatus].includes('UNKNOWN') && meta.mergeable !== 'CONFLICTING'
+      && unknownReads < mergeStateRetries) {
+      unknownReads += 1;
+      console.log(`GitHub 병합 상태 계산 중 — 다시 조회 ${unknownReads}/${mergeStateRetries}`);
       await pause(10000);
       continue;
     }

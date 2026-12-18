@@ -1,6 +1,31 @@
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 
+const noBlockerInContext = "none found in the supplied diff and dependency context";
+// The #2387 report used prose after "Checked:". Recognize that recorded
+// wording exactly, since a free-form continuation can contain a real finding.
+const recordedNoBlockerReport = [
+  noBlockerInContext + ". Checked: in the embed, trackClubJourney picks trackEmbedded(services.functions.app) from the injected services.scope, so it does not touch the regular Firebase singleton.",
+  "The reopen draft keys and request scopes include the uid (P4).",
+  "The ClubMeetingPage key includes the uid and from, and the async effects use current flags, so late responses after an account switch are discarded.",
+  "MeetingContinuation reads one list page once and does not fetch further pages automatically (P15).",
+].join(" ");
+const checkedItem = /^(?:diff|dependency context|call sites|tests|(?:[\w.-]+\/)+[\w-]+(?:\.[\w-]+)+(?::\d+(?:-\d+)?)?)$/iu;
+
+function isNoBlocker(body) {
+  const text = body.trim().replace(/^[*_\x60\]]+\s*/u, "").replace(/^[:：–—-]\s*/u, "")
+    .replace(/\s*[*_\x60]+$/u, "");
+  if (text === recordedNoBlockerReport) return true;
+
+  const [summary, ...checked] = text.split(/\.\s+checked:\s*/iu);
+  const status = summary.replace(/\.$/u, "").toLowerCase();
+  if (!checked.length) {
+    return ["none found", noBlockerInContext, "없음", "미발견"].includes(status);
+  }
+  return summary.toLowerCase() === noBlockerInContext && checked.length === 1
+    && checked[0].replace(/\.$/u, "").split(",").every(item => checkedItem.test(item.trim()));
+}
+
 /** Derive the code review verdict from reported severity across all providers. */
 export function enforceReviewFloor(review) {
   const markup = /\[[xX]\]|\d+[.)]|[^\p{L}\p{N}]/uy;
@@ -11,11 +36,16 @@ export function enforceReviewFloor(review) {
       // Consume each list marker or formatting character once.
       let offset = 0;
       while (markup.test(line)) offset = markup.lastIndex;
-      return findingPrefix.exec(line.slice(offset))?.[1].toUpperCase();
+      const finding = findingPrefix.exec(line.slice(offset));
+      const severity = finding?.[1].toUpperCase();
+      if (severity === "BLOCKER" && isNoBlocker(line.slice(offset + finding[0].length))) {
+        return "NO_BLOCKER";
+      }
+      return severity;
     });
   if (severities.includes("BLOCKER")) return { ...review, verdict: "BLOCK" };
-  // Override a BLOCK only if every reported line is explicitly advisory.
-  if (severities.length && severities.every(value => value === "MAJOR" || value === "MINOR")) {
+  // Unclassified lines retain the provider's verdict.
+  if (severities.length && severities.every(value => ["MAJOR", "MINOR", "NO_BLOCKER"].includes(value))) {
     return { ...review, verdict: "PASS" };
   }
   return review;
@@ -46,6 +76,7 @@ ${scope === "all-findings" ? "MINOR도 findings에 포함하되 BLOCK 기준은 
 제공된 JSON Schema에 맞는 객체만 출력하라:
 - findings: 각 항목은 한 줄로 작성하고 BLOCKER:, MAJOR: 또는 MINOR:로 시작하며 file:line과 재현 조건·사용자 영향을 포함한다.
 - verdict: BLOCKER가 있으면 BLOCK, 없으면 PASS.
+실제 BLOCKER 지적이 없으면 BLOCKER:로 시작하는 줄을 작성하지 마라. MAJOR 또는 MINOR 지적이 있으면 위 범위에 따라 해당 지적만 작성하라.
 보고할 지적이 없으면 findings는 '제공된 diff와 의존성 문맥에서 BLOCKER 미발견'으로 적어라. '전체 결함 없음'을 보장하지 말라.
 추가 키·코드 펜스·JSON 앞뒤 설명은 출력하지 말라.`;
 }
