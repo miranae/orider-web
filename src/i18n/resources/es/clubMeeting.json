@@ -9,6 +9,7 @@
     "newMeeting": "Abrir una nueva quedada",
     "courseRetry": "No se pudo comprobar la ruta",
     "skipCourse": "Continuar sin la ruta",
+    "courseStartNeedsPlace": "El punto de inicio de la ruta anterior no está disponible. Introduce un lugar de encuentro para volver a abrir la quedada.",
     "courseRemoved": "Se quitó la ruta anterior porque ya no está disponible. Para una quedada de interior, elige una ruta de interior de la aplicación.",
     "reopen": "Volver a abrir esta quedada",
     "openNext": "Abrir la próxima quedada",

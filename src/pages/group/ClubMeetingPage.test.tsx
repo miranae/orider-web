@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import ClubMeetingPage from "./ClubMeetingPage";
 import { loadSavedCourse } from "../../features/club-preparation/courseCatalog";
+import { writeDraft } from "../../features/club-preparation/meetingDrafts";
 import { newClubMeeting } from "../../features/club-preparation/meetingCopy";
 import {
   cancelClubMeeting,
@@ -26,6 +27,7 @@ const control = vi.hoisted(() => ({
   loadOlderNotices: vi.fn(),
   form: null as null | {
     initial: ReturnType<typeof newClubMeeting>;
+    reopenDraft?: ReturnType<typeof newClubMeeting>;
     initialRevision?: number;
     onSave: (
       meeting: ReturnType<typeof newClubMeeting>,
@@ -558,18 +560,58 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(source.courseSource.id).toBe("old-route");
   });
 
+  it.each(["unavailable", "skip", "no course", "invalid GPX"])(
+    "clears an unlocated course start when reopening with %s",
+    async scenario => {
+      fixture(false, true);
+      const source = control.data!.meeting;
+      source.venue = "outdoor";
+      source.place = "Course start";
+      if (scenario === "invalid GPX") {
+        source.courseSource = { kind: "gpx", name: "Broken route" };
+        source.courseTrack = { fileName: "broken.gpx", distanceKm: 1, points: [{ lat: 100, lon: 0 }, { lat: 101, lon: 0 }] };
+      } else if (scenario !== "no course") {
+        source.courseSource = { kind: "saved-course", id: "old-route", name: "Old route" };
+      }
+      if (scenario === "skip") vi.mocked(loadSavedCourse).mockRejectedValueOnce(new Error("network"));
+      if (scenario === "unavailable") vi.mocked(loadSavedCourse).mockResolvedValueOnce(null);
+      show("new", "/ko/club/club/meetings/new?from=event");
+      if (scenario === "skip") fireEvent.click(await screen.findByRole("button", { name: /코스 없이 계속/ }));
+      await screen.findByRole("button", { name: "서버 저장" });
+      expect(control.form?.initial).toMatchObject({ place: "", joins: [{ place: "" }] });
+      expect(source.place).toBe("Course start");
+    },
+  );
+
+  it("clears an unlocated course start in a recovered draft", async () => {
+    fixture(false, true);
+    const draft = { ...newClubMeeting(), venue: "outdoor" as const, title: "Recovered", place: "Course start" };
+    draft.joins = [{ ...draft.joins[0]!, place: draft.place }, { id: "next", place: "River park", time: "09:00" }];
+    writeDraft("test-uid.club.reopen.event.new-new", draft);
+    show("new", "/ko/club/club/meetings/new?from=event");
+    await screen.findByRole("button", { name: "서버 저장" });
+    expect(control.form?.reopenDraft).toMatchObject({
+      title: draft.title, place: "", joins: [{ place: "" }, { place: "River park" }],
+    });
+  });
+
   it("retries a temporary saved course error before allowing a reopened draft", async () => {
     fixture(false, true);
     const source = control.data!.meeting;
     source.venue = "outdoor";
     source.courseSource = { kind: "saved-course", id: "retry-route", name: "Route" };
-    vi.mocked(loadSavedCourse).mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce(null);
+    source.place = "Course start";
+    const track = { fileName: "route.gpx", distanceKm: 1, points: [{ lat: 37, lon: 127 }, { lat: 37.01, lon: 127 }] };
+    vi.mocked(loadSavedCourse).mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce({
+      id: "retry-route", name: "Route", checkpoints: [], track,
+    });
     show("new", "/ko/club/club/meetings/new?from=event");
     const error = await screen.findByRole("alert");
     expect(screen.queryByRole("button", { name: "서버 저장" })).not.toBeInTheDocument();
     fireEvent.click(within(error).getByRole("button"));
     await screen.findByRole("button", { name: "서버 저장" });
     expect(loadSavedCourse).toHaveBeenCalledTimes(2);
+    expect(control.form?.initial).toMatchObject({ place: source.place, courseTrack: track });
   });
 
   it("links each public recording once, using the group ride ID", async () => {

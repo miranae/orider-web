@@ -9,6 +9,7 @@
     "newMeeting": "Abrir novo encontro",
     "courseRetry": "Não foi possível verificar o percurso",
     "skipCourse": "Continuar sem o percurso",
+    "courseStartNeedsPlace": "O ponto de partida do percurso anterior está indisponível. Informe um local de encontro para reabrir o encontro.",
     "courseRemoved": "O percurso anterior foi removido porque está indisponível. Para um encontro indoor, escolha um percurso indoor do app.",
     "reopen": "Reabrir este encontro",
     "openNext": "Abrir o próximo encontro",

@@ -10,6 +10,7 @@ import { parseMeetingDraft, type Meeting } from "./domain";
 import { copyClubMeeting } from "./meetingCopy";
 import { applyCoursePlan, clearCourse, type CoursePlan } from "./meetingCoursePlan";
 import { draftScope, readDraft } from "./meetingDrafts";
+import { missingCourseStartLocation } from "./meetingPlaceMap";
 import MeetingForm from "./MeetingForm";
 
 async function checkCourse(meeting: Meeting, services: ReturnType<typeof useFirebaseServices>) {
@@ -76,10 +77,18 @@ export default function ReopenMeetingForm({ source, draftNamespace, ...props }: 
     </Button>
   </>;
 
+  const needsPlace = missingCourseStartLocation(result.meeting);
+  const meeting = needsPlace ? {
+    ...result.meeting,
+    place: "",
+    joins: result.meeting.joins.map((join, index) =>
+      index === 0 && join.place.trim() === result.meeting.place.trim() ? { ...join, place: "" } : join),
+  } : result.meeting;
   return <>
     {result.removed && <Alert variant="info">{t("journey.courseRemoved")}</Alert>}
+    {needsPlace && <Alert variant="info">{t("journey.courseStartNeedsPlace")}</Alert>}
     <MeetingForm {...props} draftNamespace={draftNamespace} reopen
-      initial={seed.recovered ? seed.initial : result.meeting}
-      reopenDraft={seed.recovered ? result.meeting : undefined} />
+      initial={seed.recovered ? seed.initial : meeting}
+      reopenDraft={seed.recovered ? meeting : undefined} />
   </>;
 }

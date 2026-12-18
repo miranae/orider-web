@@ -15,7 +15,7 @@ import { ICON_SIZE } from "../../theme/tokens/icon";
 import type { CourseSource, Meeting, MeetingVenue, State } from "./domain";
 import { courseFitsVenue, hasCourse, meetingCourseIssue } from "./domain";
 import { clearCourse, courseStartPoint } from "./meetingCoursePlan";
-import { COURSE_START_PLACE, courseStartPlaceText, kakaoMapUrl, meetingPlaceTarget, placeAtCourseStart } from "./meetingPlaceMap";
+import { COURSE_START_PLACE, courseStartPlaceText, kakaoMapUrl, meetingPlaceTarget, missingCourseStartLocation, placeAtCourseStart } from "./meetingPlaceMap";
 import MeetingPlaceMaps from "./MeetingPlaceMaps";
 import CoursePreparation from "./CoursePreparation";
 import CoursePreview, { CourseSummary } from "./CoursePreview";
@@ -90,7 +90,6 @@ export default function MeetingForm({
   focusCoursePreparation?: boolean;
 }) {
   const { t: journeyText } = useTranslation("clubMeeting");
-  const [fullEditor, setFullEditor] = useState(false);
   const existing = state.meetings.some((meeting) => meeting.id === initial.id);
   const scope = draftNamespace
     ? `${draftNamespace}.${draftScope(initial, existing)}`
@@ -117,6 +116,9 @@ export default function MeetingForm({
         }
       : initial,
   ));
+  const needsCourseStartPlace = reopen && missingCourseStartLocation(draft);
+  const [fullEditor, setFullEditor] = useState(() => reopen &&
+    (!draft.venue || (draft.venue === "outdoor" && (!draft.place.trim() || needsCourseStartPlace))));
   const [stopText, setStopText] = useState(
     (reopenDraft ?? recovery.meeting ?? initial).courseStops?.join("\n") ?? "",
   );
@@ -368,11 +370,21 @@ export default function MeetingForm({
     failWithFix(mt(START_NOT_FUTURE_MESSAGE), "date");
     return true;
   };
+  const missingReopenPlace = reopen && draft.venue === "outdoor" &&
+    (!draft.place.trim() || needsCourseStartPlace);
+  const requirePlace = () => {
+    failWithFix(needsCourseStartPlace ? journeyText("journey.courseStartNeedsPlace") : mt("집결 장소를 입력해주세요."), "place");
+    goFix("place");
+  };
   const submit = async () => {
     if (savingRef.current || (requiresOutdoorConfirmation && !outdoorChangesConfirmed)) return;
     if (startNotFuture()) return;
     if (!draft.venue) {
       failWithFix(mt("실내 모임인지 실외 모임인지 선택해주세요."), "venue");
+      return;
+    }
+    if (missingReopenPlace) {
+      requirePlace();
       return;
     }
     const courseIssue = meetingCourseIssue(draft, state.meetings.find((meeting) => meeting.id === initial.id));
@@ -475,9 +487,8 @@ export default function MeetingForm({
       for (let node = field.closest("details"); node; node = node.parentElement?.closest("details") ?? null) node.open = true;
     });
     // 집결 장소는 필수다. 빈칸만 넣은 값은 브라우저 필수 검사를 통과하므로 먼저 본다.
-    if (draft.venue === "outdoor" && !draft.place.trim()) {
-      failWithFix(mt("집결 장소를 입력해주세요."), "place");
-      goFix("place");
+    if (missingReopenPlace || (draft.venue === "outdoor" && !draft.place.trim())) {
+      requirePlace();
       return;
     }
     if (!formRef.current?.reportValidity()) return;
@@ -527,7 +538,7 @@ export default function MeetingForm({
   const patch = (next: Partial<Meeting>) =>
     setDraft((value) => ({ ...value, ...next }));
   const quickReopen = reopen && !fullEditor && draft.venue && draft.title.trim() &&
-    (indoor || draft.place.trim()) && !meetingCourseIssue(draft) && !recovery.error;
+    !missingReopenPlace && !meetingCourseIssue(draft) && !recovery.error;
   if (quickReopen) return (
     <section className="cp-form-panel">
       <h2>{draft.title}</h2>

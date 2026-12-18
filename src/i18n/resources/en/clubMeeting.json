@@ -9,6 +9,7 @@
     "newMeeting": "Open a new meeting",
     "courseRetry": "Could not verify the course",
     "skipCourse": "Continue without the course",
+    "courseStartNeedsPlace": "The previous course start location is unavailable. Enter a meeting place to reopen the meeting.",
     "courseRemoved": "The previous course was removed because it is unavailable. For an indoor meeting, choose an indoor course from the app.",
     "reopen": "Reopen this meeting",
     "openNext": "Open the next meeting",
