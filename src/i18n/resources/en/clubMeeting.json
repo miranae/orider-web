@@ -655,6 +655,7 @@
     "only_this_meeting_s_host_can": "Only this meeting’s host can edit it.",
     "back_to_club": "Back to club",
     "an_active_club_membership_is_required": "An active club membership is required.",
+    "created_but_not_opened": "The meeting was created, but its details could not be opened.",
     "could_not_verify_club_membership": "Could not verify club membership.",
     "sign_in": "Sign in",
     "sign_in_to_use_club_meetings": "Sign in to use club meetings.",

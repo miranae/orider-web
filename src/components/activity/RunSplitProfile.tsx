@@ -8,6 +8,10 @@ import { Card, IconButton, Text } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import { MetricExplainerTrigger } from "../common/MetricExplainer";
 
+export function isDisplayableRunSplit(split: SplitRow) {
+  return Number.isFinite(split.km) && split.km > 0 && Number.isFinite(split.paceSec) && split.paceSec > 0;
+}
+
 /** 서버 km 스플릿을 탐색한다. 막대는 관측된 페이스 범위 안에서 상대 비교하며 기록 페이스를 다시 계산하지 않는다. */
 export default function RunSplitProfile({ splits, splitTimeStatus, distanceKm, suppressCadence, cadenceLabel, formatCadence, onSelectSplit, onViewSplitLocation, canViewSplitLocation = false }: {
   splits: SplitRow[];
@@ -22,7 +26,7 @@ export default function RunSplitProfile({ splits, splitTimeStatus, distanceKm, s
 }) {
   const { t } = useTranslation("activity");
   const { units } = useLocale();
-  const valid = (splitTimeStatus === "native_timer_mismatch" ? [] : splits).filter(split => Number.isFinite(split.km) && split.km > 0 && Number.isFinite(split.paceSec) && split.paceSec > 0);
+  const valid = (splitTimeStatus === "native_timer_mismatch" ? [] : splits).filter(isDisplayableRunSplit);
   const [selectedKm, setSelectedKm] = useState(valid[0]?.km);
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   const selected = valid.find(split => split.km === selectedKm) ?? valid[0];

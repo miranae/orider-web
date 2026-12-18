@@ -15,6 +15,8 @@ import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useRetainedPageVisible } from "../../contexts/RetainedPageContext";
 import { useAuth } from "../../contexts/AuthContext";
+import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
+import { logClientError } from "../../services/errorLogger";
 import { useGroup, useGroupMemberRole } from "../../hooks/useGroup";
 import { useLocalizedNavigate } from "../../hooks/useLocalizedNavigate";
 import { LocalizedLink as Link } from "../../components/LocalizedLink";
@@ -63,6 +65,7 @@ function ClubMeetingContent({
   mode = "detail", embeddedInvite,
 }: ClubMeetingPageProps) {
   const { createClubMeeting, updateClubMeeting } = useClubMeetingsApi();
+  const services = useFirebaseServices();
   const { groupId, meetingId } = useParams();
   const [search] = useSearchParams();
   const { user, loading: authLoading, signIn } = useAuth();
@@ -97,6 +100,7 @@ function ClubMeetingContent({
     };
   }, []);
   const [refreshing, setRefreshing] = useState(false);
+  const [unopenedMeetingId, setUnopenedMeetingId] = useState<string | null>(null);
   const snapshot = useClubMeeting(
     sourceId,
     role ? uid : undefined,
@@ -142,6 +146,25 @@ function ClubMeetingContent({
         actions={[
           { label: clubText("clubMeetingPageCopy.back_to_club"), href: `/club/${groupId}` },
         ]}
+      />
+    );
+  // 생성이 확정된 뒤에는 이동 실패가 폼의 저장 잠금을 풀지 않게 한다.
+  const openCreatedMeeting = (eventId: string) => {
+    if (!mounted.current || currentAuthoringScope.current !== authoringScope) return;
+    try {
+      navigate(`/club/${group.id}/meetings/${eventId}`);
+    } catch (error) {
+      setUnopenedMeetingId(eventId);
+      // 브라우저 오류 원문에는 이동하려던 주소가 포함될 수 있다.
+      const code = error instanceof DOMException ? error.name : "unknown";
+      logClientError("ClubMeetingPage.openCreatedMeeting", new Error("Could not open created meeting"), { code }, services);
+    }
+  };
+  if (mode === "new" && unopenedMeetingId)
+    return (
+      <ErrorState
+        title={clubText("clubMeetingPageCopy.created_but_not_opened")}
+        onRetry={() => openCreatedMeeting(unopenedMeetingId)}
       />
     );
   if (sourceId && snapshot.loading)
@@ -273,11 +296,7 @@ function ClubMeetingContent({
                   meetingRequestId(user.uid, scope),
                 );
                 clearMeetingRequestId(user.uid, scope);
-                if (
-                  mounted.current &&
-                  currentAuthoringScope.current === authoringScope
-                )
-                  navigate(`/club/${group.id}/meetings/${result.eventId}`);
+                openCreatedMeeting(result.eventId);
               }
             } catch (error) {
               throw new Error(meetingErrorMessage(error, en));

@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
-test('find a friend once, return, and switch cameras without losing them', async ({page}) => {
+test('find a friend once, return, and switch cameras without losing them', async ({page}, testInfo) => {
   await page.route('https://api.mapbox.com/styles/**', route => route.fulfill({json: {version: 8, sources: {}, layers: [{id: 'background', type: 'background', paint: {'background-color': '#e6f0ea'}}]}}));
-  await page.goto('/e2e/fixtures/club-spectator.html');
+  const venue = testInfo.project.name === 'desktop' ? 'outdoor' : 'indoor';
+  await page.goto(`/e2e/fixtures/club-spectator.html?venue=${venue}`);
   const table = page.getByRole('table');
   const map = page.locator('.club-live-map');
   const friend = table.getByRole('button', {name: '나래', exact: true});
@@ -73,6 +74,8 @@ test('keeps three clustered nicknames visible and individually selectable', asyn
   await expect.poll(async () => (await center()).x).toBeGreaterThan(30);
   await expect.poll(labelsFit).toBe(true);
 
+  // Wait out the initial course fit before measuring the drag distance.
+  await page.waitForTimeout(650);
   // Pan the same cluster to the corner, where the original four slots collapse.
   const bounds = (await canvas.boundingBox())!;
   const dot = await center();
@@ -80,13 +83,86 @@ test('keeps three clustered nicknames visible and individually selectable', asyn
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + 12 - dot.x, y + 12 - dot.y);
-  await page.waitForTimeout(200); // let Mapbox's drag inertia expire before mouseup
+  const corner = {x: expect.closeTo(12, -1), y: expect.closeTo(12, -1)};
+  await expect.poll(center).toEqual(corner);
+  await page.waitForTimeout(200); // Let inertia expire after Mapbox has rendered the drag.
   await page.mouse.up();
-  await expect.poll(center).toEqual({x: expect.closeTo(12, -1), y: expect.closeTo(12, -1)});
+  await expect.poll(center).toEqual(corner);
   await expect.poll(labelsFit).toBe(true);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({path: testInfo.outputPath('clustered-nicknames.png')});
 
   await map.getByRole('button', {name}).click();
   await expect(page.getByRole('table').getByRole('button', {name, exact: true})).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('frames the first outdoor riders once, then preserves manual camera and rider tracking', async ({page}, testInfo) => {
+  test.skip(testInfo.project.name === 'tablet', 'The viewport regression is covered at 390px and 1280px.');
+  if (testInfo.project.name === 'desktop') await page.setViewportSize({width: 1280, height: 900});
+  await page.route('https://api.mapbox.com/styles/**', route => route.fulfill({json: {version: 8, sources: {}, layers: [{id: 'background', type: 'background', paint: {'background-color': '#e6f0ea'}}]}}));
+  await page.goto('/e2e/fixtures/club-spectator.html?state=free-ride&venue=outdoor');
+  const table = page.getByRole('table');
+  const map = page.locator('.mapboxgl-map');
+  const marker = (name: string) => map.getByRole('button', {name, exact: true});
+  const point = (name: string) => marker(name).evaluate(label => {
+    const dot = label.closest('.mapboxgl-marker')!.getBoundingClientRect();
+    const bounds = label.closest('.mapboxgl-map')!.getBoundingClientRect();
+    return {x: dot.x + dot.width / 2 - bounds.x - bounds.width / 2,
+      y: dot.y + dot.height / 2 - bounds.y - bounds.height / 2, width: bounds.width, height: bounds.height};
+  });
+  const inView = async () => {
+    const positions = await Promise.all(['나래', '솔바람', '여울'].map(point));
+    return positions.every(({x, y, width, height}) => Math.abs(x) < width / 2 && Math.abs(y) < height / 2);
+  };
+  await expect(map).toHaveCount(0);
+  await page.getByRole('button', {name: 'Send first positions'}).click();
+  const sentAt = Date.now();
+  await expect.poll(inView).toBe(true);
+  await expect(page.getByTestId('rendered-riders')).toHaveText('rider-one,rider-three,rider-two');
+  await expect(table.getByRole('rowheader')).toHaveText(['나래', '새벽', '솔바람', '여울']);
+  await page.waitForTimeout(Math.max(0, 3800 - (Date.now() - sentAt)));
+  expect(await inView()).toBe(true);
+  await page.screenshot({
+    path: testInfo.outputPath('first-outdoor-positions.png'),
+    style: '[data-testid="position-fixture-controls"] { display: none; }',
+  });
+
+  const beforeDrag = await point('솔바람');
+  const bounds = (await map.boundingBox())!;
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width / 2 + 55, bounds.y + bounds.height / 2 + 30);
+  await expect.poll(async () => (await point('솔바람')).x - beforeDrag.x).toBeGreaterThan(40);
+  await page.waitForTimeout(200);
+  await page.mouse.up();
+  const separation = async () => Math.abs((await point('솔바람')).x - (await point('나래')).x);
+  const beforeZoom = await separation();
+  await page.mouse.wheel(0, -200);
+  await expect.poll(separation).toBeGreaterThan(beforeZoom + 1);
+  await page.waitForTimeout(500); // Let Mapbox wheel easing finish before measuring.
+  const manual = await point('솔바람');
+  const beforeUpdate = await point('나래');
+  const update = page.getByRole('button', {name: 'Send updated positions'});
+  await update.click();
+  await expect.poll(async () => (await point('나래')).x).toBeGreaterThan(beforeUpdate.x + 1);
+  const switchSource = page.getByRole('button', {name: 'Switch location source'});
+  await switchSource.click();
+  await switchSource.click();
+  const afterSourceChange = await point('나래');
+  await update.click();
+  await expect.poll(async () => (await point('나래')).x).toBeGreaterThan(afterSourceChange.x + 1);
+  expect(await point('솔바람')).toEqual(manual);
+
+  const centerDistance = async (name: string) => {
+    const {x, y} = await point(name);
+    return Math.hypot(x, y);
+  };
+  await table.getByRole('button', {name: '나래', exact: true}).click();
+  await expect.poll(() => centerDistance('나래')).toBeLessThan(3);
+  const beforeFollowUpdate = await point('솔바람');
+  await update.click();
+  await expect.poll(async () => Math.abs((await point('솔바람')).x - beforeFollowUpdate.x)).toBeGreaterThan(5);
+  await expect.poll(() => centerDistance('나래')).toBeLessThan(3);
+  await marker('솔바람').click();
+  await expect.poll(() => centerDistance('솔바람')).toBeLessThan(3);
 });

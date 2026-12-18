@@ -243,7 +243,13 @@ export default function ClubCourseMap({
               reserveLaneGutter
               markers={markers}
               onHoverIndex={(index) =>
-                setHover(index === null ? null : { id: active.id, index })
+                // Chart.js가 갱신 때 마지막 터치를 재생한다. 같은 지점을 다시 저장하면
+                // 렌더가 반복되어 모집 시작 후 상세 경로 전환도 끝나지 않는다(#2362).
+                setHover(previous => {
+                  if (index === null) return null;
+                  if (previous?.id === active.id && previous.index === index) return previous;
+                  return { id: active.id, index };
+                })
               }
             />
             {checkpointProfile.length > 0 && (

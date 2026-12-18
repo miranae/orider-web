@@ -636,6 +636,7 @@
     "only_this_meeting_s_host_can": "只有此聚會的主辦人可以編輯。",
     "back_to_club": "返回俱樂部",
     "an_active_club_membership_is_required": "僅限目前活躍的俱樂部成員使用。",
+    "created_but_not_opened": "已建立聚會，但無法開啟詳細資料。",
     "could_not_verify_club_membership": "無法確認俱樂部成員資格。",
     "sign_in": "登入",
     "sign_in_to_use_club_meetings": "請登入以使用俱樂部聚會。",

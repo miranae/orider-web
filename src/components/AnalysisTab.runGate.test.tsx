@@ -126,7 +126,8 @@ describe("러닝 분석 게이트", () => {
     const metrics = gpsOnlyRunMetrics().metrics!;
     const splits = [{ km: 1, paceSec: 300 }, { km: 2, paceSec: 310 }, { km: 2.5, paceSec: 320 }, { km: 3, paceSec: NaN }];
     const onSelectSplit = vi.fn();
-    const { rerender } = render(<RunAnalysisPanel metrics={{ ...metrics, splits, distanceKm: 2.5 }} onSelectSplit={onSelectSplit} />);
+    const { container, rerender } = render(<RunAnalysisPanel metrics={{ ...metrics, splits, distanceKm: 2.5 }} onSelectSplit={onSelectSplit} />);
+    expect(container.querySelector('[data-analysis-section="splits"]')).toBeNull();
     expect(onSelectSplit).toHaveBeenLastCalledWith(splits[0]);
     const rows = within(screen.getByRole("group", { name: "km별 페이스 탐색" })).getAllByRole("button");
     fireEvent.keyDown(rows[0]!, { key: "ArrowDown" });
@@ -530,5 +531,27 @@ it("embedded canonical running keeps pace zones and split anchors on the real ea
     streams={{ time: [], distance: [] } as unknown as ActivityStreams} />);
   expect(screen.getByTestId("K22-2")).toContainElement(screen.getByTestId("run-efforts"));
   expect(screen.getByTestId("K22-3")).toHaveAttribute("data-analysis-section", "zones");
-  expect(screen.getByTestId("K22-4")).toBeInTheDocument();
+  const target = screen.getByTestId("K22-4");
+  expect(target).toBeInTheDocument();
+  expect(target).toContainElement(screen.getByTestId("run-split-profile"));
+  expect([...screen.getByTestId("run-analysis").querySelectorAll('[data-analysis-section="splits"]')]).toEqual([target]);
+});
+
+it("표시 가능한 부분 구간은 이동 대상으로 삼고 결측·무효·타이머 불일치 안내는 수동 탐색만 유지한다", () => {
+  const metrics = gpsOnlyRunMetrics().metrics!;
+  const partial = { km: 0.5, paceSec: 305 };
+  const { rerender } = render(<RunAnalysisPanel embeddedSections metrics={{ ...metrics, splits: [partial] }} />);
+  const target = screen.getByTestId("K22-4");
+  expect(target).toHaveAttribute("data-analysis-section", "splits");
+  expect(within(target).getByTestId("run-split-profile")).toBeVisible();
+  for (const splits of [[], [{ km: 0, paceSec: 300 }, { km: 1, paceSec: NaN }]]) {
+    rerender(<RunAnalysisPanel embeddedSections metrics={{ ...metrics, splits }} />);
+    expect(target).not.toHaveAttribute("data-analysis-section");
+    expect(within(target).getByText("analysis.run.splitsUnavailable")).toBeVisible();
+  }
+  rerender(<RunAnalysisPanel embeddedSections metrics={{ ...metrics,
+    runMetrics: { ...metrics.runMetrics!, splitTimeStatus: "native_timer_mismatch" },
+  }} />);
+  expect(target).not.toHaveAttribute("data-analysis-section");
+  expect(within(target).getByText("analysis.run.splitTimerMismatch")).toBeVisible();
 });

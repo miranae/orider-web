@@ -13,7 +13,7 @@ import type { InterpretationContext, MetricKey } from "../../utils/metricInterpr
 import { runningCadenceSpm } from "../../utils/runningCadence";
 import RunningPaceZonesPanel from "./RunningPaceZonesPanel";
 import RunEffortsPanel from "./RunEffortsPanel";
-import RunSplitProfile from "./RunSplitProfile";
+import RunSplitProfile, { isDisplayableRunSplit } from "./RunSplitProfile";
 import ZoneDistributionChart from "../ZoneDistributionChart";
 import { hrZoneDistribution } from "../../features/activity/detail/metricsPresentation";
 
@@ -50,7 +50,8 @@ export default function RunAnalysisPanel({ metrics, summary, suppressCadence = f
   const cadence = (value: number | null | undefined) => value != null && Number.isFinite(value) && value > 0
     ? number(runningCadenceSpm(value, cadenceUnit) ?? value, cadenceUnit === "spm" || cadenceUnit === "strides_per_minute" ? "spm" : t("analysis.run.cadenceUnit")) : "—";
   const cadenceLabel = t(cadenceUnit === "spm" || cadenceUnit === "strides_per_minute" ? "stat.cadence" : "analysis.run.recordedCadence");
-  const section = (id: string, child: ReactNode) => embeddedSections ? <section data-testid={id}>{child}</section> : child;
+  const section = (id: string, child: ReactNode, analysisSection?: string) => embeddedSections
+    ? <section data-testid={id} data-analysis-section={analysisSection}>{child}</section> : child;
   const zones = hrZoneDistribution(metrics);
   const splitTimerMismatch = metrics.runMetrics?.splitTimeStatus === "native_timer_mismatch";
   const splits = splitTimerMismatch ? [] : metrics.splits ?? [];
@@ -72,7 +73,12 @@ export default function RunAnalysisPanel({ metrics, summary, suppressCadence = f
         <div className="space-y-2">{recap.slice(1).map((line, index) => line.metric ? <MetricExplainerTrigger key={index} metric={line.metric} context={context} sport="run"><Text as="p" variant="bodySmall" tone="secondary">{line.text}</Text></MetricExplainerTrigger> : <Text as="p" key={index} variant="bodySmall" tone="secondary">{line.text}</Text>)}</div>
       </details>}
     </Card>}
-    {section("K22-4", <RunSplitProfile splits={splits} splitTimeStatus={metrics.runMetrics?.splitTimeStatus} distanceKm={distanceKm} suppressCadence={suppressCadence} cadenceLabel={cadenceLabel} formatCadence={cadence} onSelectSplit={onSelectSplit} onViewSplitLocation={onViewSplitLocation} canViewSplitLocation={canViewSplitLocation} />)}
+    {section("K22-4",
+      <RunSplitProfile splits={splits} splitTimeStatus={metrics.runMetrics?.splitTimeStatus} distanceKm={distanceKm}
+        suppressCadence={suppressCadence} cadenceLabel={cadenceLabel} formatCadence={cadence}
+        onSelectSplit={onSelectSplit} onViewSplitLocation={onViewSplitLocation} canViewSplitLocation={canViewSplitLocation} />,
+      embeddedSections && splits.some(isDisplayableRunSplit) ? "splits" : undefined,
+    )}
     {metrics.runMetrics?.paceZoneAnalysis && <Card padding="compact"><RunningPaceZonesPanel analysis={metrics.runMetrics.paceZoneAnalysis} /></Card>}
     {section("K22-2", <RunEffortsPanel metrics={metrics} ready={effortsReady} previousAnalysis={previousAnalysis} facts={effortFacts} onSelectEffort={onSelectEffort} />)}
     {(metrics.avgHr != null || metrics.maxHr != null || zones != null) && <div>
