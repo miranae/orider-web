@@ -1,11 +1,13 @@
 # Production feed monitoring
 
-The checker reads anonymous Korean and English home pages in separate Chromium
-contexts. It does not write production data or deploy code. A visible activity
+The checker reads anonymous Korean and English home feeds in separate Chromium
+contexts. Both the browser and the HTTP entry preflight use the locale home
+with a `monitor` query parameter. A bare first visit intentionally redirects to
+the introduction. The check reads production without writing data or deploying code. A visible activity
 link is required for a populated feed. A normal empty state requires both the
 explicit empty UI and a successful, exhausted discovery response matching the
 empty contract. A shell, HTTP 200, malformed/error response, loading timeout,
-main-application console API error, page exception or failed script cannot count as success.
+main-application console API error, page exception or failed application script cannot count as success.
 The legacy Firestore transport does not have a verified empty contract here;
 an empty legacy feed fails closed as `unverified_empty`, rather than concealing
 an outage. The local fixture check proves valid empty versus HTTP-200 error
@@ -17,14 +19,20 @@ handling; it does not assert production currently has no activities.
 console/network summaries, and masked failure screenshots under
 `production-monitor-results/`. `latest.json` is atomically replaced after a real
 run. Set `MONITOR_RESULT_DIR` to keep this path stable outside a checkout.
-Each result includes observed times, live entry asset and SHA-256, locale/card
-counts and classified status. These are observations of the served artifact,
-not the monitor checkout SHA. External reCAPTCHA-frame console diagnostics are retained
-but do not by themselves prove a feed API failure; actual App Check HTTP failures
-are retained in `dependencyErrors` and `dependencyStatus=degraded`. They do not
-replace the observed feed state: a cloud bot can receive an App Check 403 while
-the anonymous public feed renders real cards. A blocked feed still fails via its
-request, error UI, invalid contract or timeout. `runnerError` identifies monitor infrastructure
+Each result includes Chromium version, live entry asset and SHA-256, locale/card
+counts and classified status. The workflow checkout log identifies the checker
+commit. Per-locale `observation` records main-frame URLs, DOM readiness, first
+visible root/card/empty/error UI, wait timeouts and the final DOM and ending
+stages. Timings are elapsed milliseconds since browser navigation started.
+The HTTP entry preflight lives in `live`, and browser responses and failures
+appear in `network` in the order observed. The final DOM snapshot determines
+the render verdict even if a card appeared briefly.
+
+reCAPTCHA and other external script failures, along with App Check request
+failures, are retained in `dependencyErrors` and set `dependencyStatus=degraded`.
+Script failures on the application origin and chunk console errors of unknown
+origin remain in `chunkErrors`. A blocked feed still fails via its request,
+error UI, invalid contract or timeout. `runnerError` identifies monitor infrastructure
 failure rather than asserting a site outage. `MONITOR_RESOLVE_HOSTING=true` optionally reads the
 Hosting release/version using the operator's existing gcloud identity; it creates
 no credential and persists no token. CI has no new cloud permission and identifies
