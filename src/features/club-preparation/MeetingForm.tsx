@@ -520,7 +520,23 @@ export default function MeetingForm({
   const [reading, setReading] = useState(false);
   const patch = (next: Partial<Meeting>) =>
     setDraft((value) => ({ ...value, ...next }));
-  if (preview)
+  if (preview) {
+    const dateConfirmation = `${meetingDateTimeLabel(draft.date, draft.time, locale)}${english ? " " : ""}${mt("에 개최하는 모임이 맞습니다.")}`;
+    const previewActions = (
+      <div onPointerDown={preserveActionPosition} className="cp-form-actions cp-form-actions--bottom cp-form-actions--bar mobile-form-actions">
+        <Button disabled={saving} onClick={() => setPreview(false)}>
+          {mt("더 수정하기")}
+        </Button>
+        <Button
+          variant="primary"
+          disabled={saving || (!existing && !dateConfirmed) || (requiresOutdoorConfirmation && !outdoorChangesConfirmed)}
+          loading={saving}
+          onClick={() => void submit()}
+        >
+          {existing ? mt("변경 내용 저장") : mt("모집 시작")}
+        </Button>
+      </div>
+    );
     return (
       <section className="cp-form-panel cp-form-preview">
         <div className="cp-section-heading">
@@ -596,22 +612,6 @@ export default function MeetingForm({
               <Resolvable resolve={fixResolve()}>{saveError}</Resolvable>
             </div>
           )}
-          {/* 날짜 확인은 「모집 시작」 바로 위에 둔다 — 체크 전에는 버튼이 꺼져 있어, 떨어져 있으면 이유를 찾지 못한다. */}
-          {!existing && (
-            <Stack direction="row" align="center" className="cp-date-check">
-              <Checkbox
-                id={dateCheckId}
-                aria-label={`${meetingDateTimeLabel(draft.date, draft.time, locale)}${mt("에 개최하는 모임이 맞습니다.")}`}
-                disabled={saving}
-                checked={dateConfirmed}
-                onChange={(event) => setDateConfirmed(event.target.checked)}
-              />
-              <label htmlFor={dateCheckId}>
-                {meetingDateTimeLabel(draft.date, draft.time, locale)}
-                {mt("에 개최하는 모임이 맞습니다.")}
-              </label>
-            </Stack>
-          )}
           {requiresOutdoorConfirmation && (
             <Stack direction="row" align="center" className="cp-date-check">
               <Checkbox
@@ -626,22 +626,27 @@ export default function MeetingForm({
               </label>
             </Stack>
           )}
-          <div onPointerDown={preserveActionPosition} className="cp-form-actions cp-form-actions--bottom cp-form-actions--bar mobile-form-actions">
-            <Button disabled={saving} onClick={() => setPreview(false)}>
-              {mt("더 수정하기")}
-            </Button>
-            <Button
-              variant="primary"
-              disabled={saving || (!existing && !dateConfirmed) || (requiresOutdoorConfirmation && !outdoorChangesConfirmed)}
-              loading={saving}
-              onClick={() => void submit()}
-            >
-              {existing ? mt("변경 내용 저장") : mt("모집 시작")}
-            </Button>
-          </div>
+          {existing ? previewActions : (
+            <div className="cp-preview-actions mobile-form-actions">
+              <Stack direction="row" align="center" className="cp-date-check">
+                <Checkbox
+                  id={dateCheckId}
+                  aria-label={dateConfirmation}
+                  disabled={saving}
+                  checked={dateConfirmed}
+                  onChange={(event) => setDateConfirmed(event.target.checked)}
+                />
+                <label htmlFor={dateCheckId}>
+                  {dateConfirmation}
+                </label>
+              </Stack>
+              {previewActions}
+            </div>
+          )}
         </div>
       </section>
     );
+  }
   return (
     <section className="cp-form-panel">
       <h2 className="cp-form-title">{mt("모임 준비하기")}</h2>
