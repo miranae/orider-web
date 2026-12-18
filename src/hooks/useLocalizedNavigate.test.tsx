@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { EmbeddedNavigationContext } from "../embedded/EmbeddedNavigationContext";
+import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { useLocalizedPath, useLocalizedNavigate } from './useLocalizedNavigate';
@@ -43,10 +44,10 @@ describe('useLocalizedPath', () => {
   });
 });
 
-function NavigateFlow({ to }: { to: string }) {
+function NavigateFlow({ to, replace }: { to: string; replace?: boolean }) {
   const navigate = useLocalizedNavigate();
   const location = useLocation();
-  return <><button onClick={() => navigate(to)}>Continue</button><output data-testid="flow-path">{location.pathname}</output><output data-testid="flow-state">{JSON.stringify(location.state)}</output></>;
+  return <><button onClick={() => navigate(to, { replace })}>Continue</button><output data-testid="flow-path">{location.pathname}</output><output data-testid="flow-state">{JSON.stringify(location.state)}</output></>;
 }
 describe("localized nested detail navigation", () => {
   it.each(["/event/e1/register", "/event/e1/results", "/event/e1/host/edit", "/activity/a1/edit"])("preserves entry context when navigating to %s", target => {
@@ -84,4 +85,17 @@ it("keeps callback identity while using the latest language and entry hub", () =
   expect(screen.getByTestId("stable-path")).toHaveTextContent("/ko/activity/a2");
   expect(JSON.parse(screen.getByTestId("stable-state").textContent!)).toEqual({ fromHub: "club" });
   expect(new Set(callbacks).size).toBe(1);
+});
+
+it.each([false, true])("sends the public meeting path once from a club embed with replace=%s", replace => {
+  const host = vi.fn();
+  const current = "/en/embed/clubs/club-1/meetings/new";
+  render(<MemoryRouter initialEntries={[current]}>
+    <EmbeddedNavigationContext.Provider value={host}>
+      <Routes><Route path="/:lang/*" element={<NavigateFlow to="/embed/clubs/club-1/meetings/m-2/" replace={replace} />} /></Routes>
+    </EmbeddedNavigationContext.Provider>
+  </MemoryRouter>);
+  fireEvent.click(screen.getByText("Continue"));
+  expect(host).toHaveBeenCalledExactlyOnceWith("/en/club/club-1/meetings/m-2");
+  expect(screen.getByTestId("flow-path")).toHaveTextContent(current);
 });

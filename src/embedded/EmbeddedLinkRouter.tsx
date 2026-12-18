@@ -2,7 +2,7 @@ import { useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from "re
 import { UNSAFE_NavigationContext, createPath, useLocation, useNavigate } from "react-router-dom";
 import { EmbeddedPreviousPathContext } from "./EmbeddedNavigationContext";
 import { embeddedNavigationDepth } from "./navigationDepth";
-import { embeddedInternalDestination } from "./hubNavigation";
+import { embeddedClubDetailDestination, embeddedInternalDestination } from "./hubNavigation";
 
 /** Map internal Link targets at the router boundary so Link owns replace, state and click handling. */
 export function EmbeddedLinkRouter({ children }: { children: ReactNode }) {
@@ -13,7 +13,8 @@ export function EmbeddedLinkRouter({ children }: { children: ReactNode }) {
   const depth = embeddedNavigationDepth(window.history);
   useLayoutEffect(() => { visited.current.set(depth, pathname); }, [depth, key, pathname]);
   const backTo = (to: string) => {
-    const destination = embeddedInternalDestination(pathname, to, search);
+    const destination = embeddedInternalDestination(pathname, to, search)
+      ?? embeddedClubDetailDestination(pathname, to, true);
     if (depth === 0 || !destination || visited.current.get(depth - 1) !== destination.split(/[?#]/)[0]) return false;
     navigate(-1);
     return true;

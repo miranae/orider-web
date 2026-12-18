@@ -13,6 +13,7 @@ import {
   embeddedExplorePage,
   embeddedHubDestination,
   embeddedInternalDestination,
+  embeddedNativeMeetingDestination,
   EXPLORE_PAGES,
   searchResultForDestination,
 } from "./hubNavigation";
@@ -137,6 +138,24 @@ describe("club detail embed destinations", () => {
     expect(embeddedInternalDestination(current, "/club/club-1/events")).toBe(`/${lang}/embed/clubs/club-1/events`);
   });
 
+  it.each(["ko", "en"])("hands ordinary %s meeting details to native navigation", lang => {
+    const club = `/${lang}/embed/clubs/club-1`;
+    for (const id of ["m-1", "m-2"]) {
+      const target = `/club/club-1/meetings/${id}`;
+      expect(embeddedInternalDestination(club, target)).toBeNull();
+      expect(embeddedNativeMeetingDestination(club, target)).toBe(`/${lang}${target}`);
+      expect(embeddedNativeMeetingDestination(club, `${club}/meetings/${id}/`)).toBe(`/${lang}${target}`);
+      expect(embeddedNativeMeetingDestination(`/${lang}/embed/clubs`, target)).toBe(`/${lang}${target}`);
+    }
+    for (const section of ["new", "m-1/edit?focus=course", "m-1/live", "m-1#meeting-results", "m-1?invite=CODE"]) {
+      const target = `/club/club-1/meetings/${section}`;
+      expect(embeddedInternalDestination(club, target)).toBe(`${club}/meetings/${section}`);
+      expect(embeddedNativeMeetingDestination(club, target)).toBeNull();
+    }
+    expect(embeddedInternalDestination(`${club}/meetings/m-1/live`, "/club/club-1/meetings/m-1")).toBe(`${club}/meetings/m-1`);
+    expect(embeddedNativeMeetingDestination(club, "https://other.invalid/club/club-1/meetings/m-1")).toBeNull();
+  });
+
   it("leaves other clubs, unknown club pages, other routes and non-detail embeds to the app", () => {
     const current = "/ko/embed/clubs/club-1";
     expect(embeddedClubDetailDestination(current, "/ko/club/club-2")).toBeNull();
@@ -210,6 +229,14 @@ describe("이벤트 상세 임베드 이동", () => {
       expect(embeddedInternalDestination(current, path)).toBeNull();
     }
   });
+});
+
+it("keeps the exact meeting's edit and detail in the native EventDetail WebView", () => {
+  const detail = "/en/embed/event/m-1/meeting/club-1/m-1";
+  expect(embeddedInternalDestination(detail, "/club/club-1/meetings/m-1/edit?focus=course-ready")).toBe(detail + "/edit?focus=course-ready");
+  expect(embeddedInternalDestination(detail + "/edit", "/club/club-1/meetings/m-1")).toBe(detail);
+  expect(embeddedInternalDestination(detail, "/club/club-2/meetings/m-1/edit")).toBeNull();
+  expect(embeddedInternalDestination(detail, "/club/club-1/meetings/m-2/edit")).toBeNull();
 });
 
 describe("선수 프로필 임베드 이동", () => {

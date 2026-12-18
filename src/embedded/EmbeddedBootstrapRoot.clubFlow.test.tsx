@@ -1,8 +1,8 @@
 import { ThemeProvider } from "../contexts/ThemeContext";
 import { OriderThemeProvider } from "../theme";
+import type { ClubMeetingListItem } from "../services/clubMeetings";
 import type { Meeting } from "../features/club-preparation/domain";
 import { newClubMeeting } from "../features/club-preparation/meetingCopy";
-import { Suspense, use } from "react";
 import { readDraft } from "../features/club-preparation/meetingDrafts";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
@@ -48,13 +48,15 @@ vi.mock("../features/club-preparation/courseCatalog", async importOriginal => {
   return { ...catalog, loadCourseCatalogPage: async () => ({ items: [course], hasMore: false, cursor: null }), loadSavedCourse: async () => course };
 });
 
-async function openClub(detailReady?: Promise<void>) {
+async function openClub({ meetings = [], dedicated = false, startPath }: {
+  meetings?: ClubMeetingListItem[]; dedicated?: boolean; startPath?: string;
+} = {}) {
   simulateLogin({ uid: "owner-1" });
   isolated.auth.currentUser = { uid: "owner-1" };
   setDocData("groups/club-lara", { name: "One coherent club", creatorId: "another-host", memberCount: 3, description: "Club introduction", sports: ["bike"], visibility: "public" });
   setDocData("groups/club-lara/members/owner-1", { role: "member", status: "active" });
   setCallableImplementation("listVisibleEventEnvelopes", () => ({ data: { rows: [], nextCursor: null } }));
-  setCallableImplementation("listClubMeetings", () => ({ data: { meetings: [], nextCursor: null } }));
+  setCallableImplementation("listClubMeetings", () => ({ data: { meetings, nextCursor: null } }));
   setCallableImplementation("getClubCafeSchedule", () => ({ data: { schedule: { source: "naver-cafe", cafeUrl: "https://cafe.naver.com/clublara", syncedAt: Date.now(), undatedCount: 0, truncated: false, entries: [{ id: "fixture-cafe", title: "Isolated cafe schedule", dates: ["2099-11-15"], boardId: 4, boardName: "번개", author: "Fixture author", commentCount: 0, url: "https://cafe.naver.com/clublara/123", closed: false, cancelled: false }] } } }));
   setCallableImplementation("listMyGroupSummaries", () => ({ data: { groups: [] } }));
   const listeners = new Set<(message: HostBridgeEnvelope) => void>();
@@ -67,13 +69,14 @@ async function openClub(detailReady?: Promise<void>) {
   function HistoryAction() {
     const { pathname } = useLocation();
     const action = useNavigationType();
-    if (detailReady && pathname.includes("/meetings/created-")) use(detailReady);
     return <output data-testid="history-action" data-path={pathname}>{action}</output>;
   }
-  window.history.replaceState({ idx: 0 }, "", "/ko/embed/clubs/club-lara");
-  const view = render(<ThemeProvider><OriderThemeProvider><BrowserRouter><Suspense fallback={null}><HistoryAction /><Routes>
-    <Route path="/:lang/embed/clubs/:groupId/*" element={<EmbeddedBootstrapRoot bridgeFactory={factory} surfaceKind="club-detail" />} />
-  </Routes></Suspense></BrowserRouter></OriderThemeProvider></ThemeProvider>);
+  window.history.replaceState({ idx: 0 }, "", startPath ?? "/ko/embed/clubs/club-lara");
+  const view = render(<ThemeProvider><OriderThemeProvider><BrowserRouter><HistoryAction /><Routes>
+    {dedicated
+      ? <Route path="/:lang/embed/event/:eventId/*" element={<EmbeddedBootstrapRoot bridgeFactory={factory} surfaceKind="event-detail" />} />
+      : <Route path="/:lang/embed/clubs/:groupId/*" element={<EmbeddedBootstrapRoot bridgeFactory={factory} surfaceKind="club-detail" />} />}
+  </Routes></BrowserRouter></OriderThemeProvider></ThemeProvider>);
   await waitFor(() => expect(send.mock.calls.some(([type]) => type === "bootstrap.ready")).toBe(true));
   await emit("host.authorize", { expectedUid: "owner-1", contractVersion: 1 });
   await waitFor(() => expect(send).toHaveBeenCalledWith("auth.state", { uid: "owner-1" }, undefined));
@@ -140,8 +143,8 @@ describe("embedded meeting creation", () => {
     return { ready, release };
   }
 
-  async function preview(venue: "indoor" | "outdoor", detailReady?: Promise<void>) {
-    const { send, factory } = await openClub(detailReady);
+  async function preview(venue: "indoor" | "outdoor") {
+    const { send, factory } = await openClub();
     const eventId = "created-" + venue;
     const title = "테스트 라이딩 " + venue;
     let meeting: Meeting;
@@ -173,77 +176,69 @@ describe("embedded meeting creation", () => {
     return { send, factory, publish, create, read, eventId, title };
   }
 
-  it.each(["outdoor", "indoor"] as const)("publishes an %s ride once and renders the returned meeting", async venue => {
-    const transition = deferred();
-    const { send, factory, publish, create, read, eventId, title } = await preview(venue, transition.ready);
+  it.each(["outdoor", "indoor"] as const)("publishes an %s ride once and opens the returned meeting", async venue => {
+    const { send, factory, publish, create, read, eventId } = await preview(venue);
     const response = deferred();
     const save = create.getMockImplementation()!;
     create.mockImplementationOnce(async request => { await response.ready; return save(request); });
+    const atOpen: Array<{ action: string | null; formVisible: boolean }> = [];
+    send.mockImplementation(type => {
+      if (type === "navigation.openNative") atOpen.push({
+        action: screen.getByTestId("history-action").textContent,
+        formVisible: !!screen.queryByRole("button", { name: "모집 시작" }),
+      });
+    });
     fireEvent.click(publish);
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
     expect(publish).toBeDisabled();
     fireEvent.click(publish);
     await act(async () => response.release());
-    expect(window.location.pathname).toBe(base + eventId);
-    expect(screen.getByTestId("history-action")).toHaveAttribute("data-path", base + "new");
-    expect(publish).toBeInTheDocument();
-    expect(publish).toBeDisabled();
-    fireEvent.click(publish);
-    expect(create).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("모임을 만들었어요.")).toBeVisible();
+    const nativeCall = ["navigation.openNative", { path: `/ko/club/club-lara/meetings/${eventId}` }];
+    const openCalls = () => send.mock.calls.filter(([type]) => type === "navigation.openNative");
+    expect(openCalls()).toEqual([nativeCall]);
+    expect(atOpen).toEqual([{ action: "REPLACE", formVisible: false }]);
+    expect(window.location.pathname).toBe(base + "new");
+    expect(window.history.state.idx).toBe(1);
     expect(read).not.toHaveBeenCalled();
-    await act(async () => transition.release());
-    await waitFor(() => expect(screen.getByTestId("history-action")).toHaveAttribute("data-path", base + eventId));
-    await waitFor(() => expect(read).toHaveBeenCalledWith({ eventId }));
-    expect(await screen.findByRole("heading", { name: title, level: 1 })).toBeVisible();
-    expect(screen.getByText("모집 중")).toBeVisible();
-    expect(screen.queryByText("게시 전 미리보기")).toBeNull();
-    expect(publish).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "클럽으로" }));
+    await screen.findByRole("link", { name: "모임 만들기" });
+    expect(window.history.state.idx).toBe(0);
+    window.history.forward();
+    fireEvent.click(await screen.findByRole("button", { name: "모임 다시 열기" }));
+    expect(openCalls()).toEqual([nativeCall, nativeCall]);
     expect(create).toHaveBeenCalledTimes(1);
     expect(factory).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls.some(([type]) => type === "navigation.openNative" || type === "navigation.openExternal")).toBe(false);
   }, 15000);
 
-  it("reuses the draft and request ID after a failed write, and retries a failed read separately", async () => {
+  it("reuses the draft and request ID after a failed write and retries a failed bridge send separately", async () => {
     const { send, create, read, publish, title, eventId } = await preview("outdoor");
     create.mockRejectedValueOnce(new Error("offline"));
-    read.mockRejectedValueOnce(Object.assign(new Error("denied"), { code: "permission-denied" }));
+    let failOpen = true;
+    send.mockImplementation(type => {
+      if (type === "navigation.openNative" && failOpen) {
+        failOpen = false;
+        throw new DOMException("bridge unavailable", "InvalidStateError");
+      }
+    });
     fireEvent.click(publish);
     await screen.findByRole("alert");
     expect(readDraft(draft).meeting?.title).toBe(title);
     expect(publish).toBeEnabled();
     fireEvent.click(publish);
-    // 임베드가 상세 조회 실패를 받아 별도 재시도 화면을 표시할 때까지 기다린다.
-    await waitFor(() => expect(send).toHaveBeenCalledWith("surface.error", expect.objectContaining({ reason: "denied" }), undefined));
-    const retry = await screen.findByRole("button", { name: "다시 시도" });
-    expect(retry).toBeVisible();
+    expect(await screen.findByText("모임을 만들었지만 상세 화면을 열지 못했어요.")).toBeVisible();
     expect(create.mock.calls[0]![0].requestId).toBeTruthy();
     expect(create.mock.calls[1]![0]).toEqual(create.mock.calls[0]![0]);
     expect(readDraft(draft).meeting).toBeUndefined();
     expect(publish).not.toBeInTheDocument();
-    fireEvent.click(retry);
-    expect(await screen.findByRole("heading", { name: title, level: 1 })).toBeVisible();
-    expect(read).toHaveBeenLastCalledWith({ eventId });
+    expect(logClientError).toHaveBeenCalledWith("ClubMeetingPage.openSavedMeeting", expect.any(Error),
+      { code: "InvalidStateError" }, expect.objectContaining({ functions: isolated.functions }));
+    fireEvent.click(screen.getByRole("button", { name: "모임 다시 열기" }));
+    expect(send.mock.calls.filter(([type]) => type === "navigation.openNative")).toEqual(
+      Array.from({ length: 2 }, () => ["navigation.openNative", { path: `/ko/club/club-lara/meetings/${eventId}` }]),
+    );
+    expect(read).not.toHaveBeenCalled();
     expect(create).toHaveBeenCalledTimes(2);
-  }, 15000);
-
-  it("retries only navigation if history rejects the transition after creation", async () => {
-    const { create, publish, title, eventId } = await preview("outdoor");
-    const push = vi.spyOn(window.history, "pushState").mockImplementationOnce(() => {
-      throw new DOMException("history unavailable", "DataCloneError");
-    });
-    try {
-      fireEvent.click(publish);
-      await screen.findByRole("alert");
-      expect(publish).not.toBeInTheDocument();
-      expect(logClientError).toHaveBeenCalledWith("ClubMeetingPage.openCreatedMeeting", expect.any(Error),
-        { code: "DataCloneError" }, expect.objectContaining({ functions: isolated.functions }));
-      fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
-      expect(await screen.findByRole("heading", { name: title, level: 1 })).toBeVisible();
-      expect(window.location.pathname).toBe(base + eventId);
-      expect(create).toHaveBeenCalledTimes(1);
-    } finally {
-      push.mockRestore();
-    }
   }, 15000);
 
   it("ignores the result when the author returns to the club during creation", async () => {
@@ -257,6 +252,99 @@ describe("embedded meeting creation", () => {
     await act(async () => response.release());
     expect(window.location.pathname).toBe("/ko/embed/clubs/club-lara");
     expect(read).not.toHaveBeenCalled();
+  }, 15000);
+});
+
+describe("meeting detail and edit navigation", () => {
+  function meetingItem(eventId: string): ClubMeetingListItem {
+    return {
+      eventId, groupId: "club-lara", revision: 1, isHost: true, rideStatus: "OPEN", members: [],
+      participantCount: 0, waitingCount: 0,
+      meeting: { ...newClubMeeting(), id: eventId, date: "2099-11-15", time: "10:00", venue: "outdoor",
+        title: `Weekend ride ${eventId}`, place: "Plaza", hostId: "owner-1",
+        courseTrack: { fileName: "test.gpx", distanceKm: 2, points: [{ lat: 37, lon: 127 }, { lat: 37.01, lon: 127.01 }] } },
+    };
+  }
+
+  function stubMeetingWrites(initial: ClubMeetingListItem) {
+    let snapshot = initial;
+    const update = vi.fn(request => {
+      snapshot = { ...snapshot, revision: 2, meeting: { ...snapshot.meeting, ...request.meeting } };
+      return { data: { revision: 2 } };
+    });
+    setCallableImplementation("getClubMeetingSnapshot", () => ({ data: snapshot }));
+    setCallableImplementation("updateClubMeeting", update);
+    return update;
+  }
+
+  async function saveEdit() {
+    const name = await screen.findByLabelText("모임 이름", {}, { timeout: 10000 });
+    fireEvent.change(name, { target: { value: "Updated weekend ride" } });
+    fireEvent.click(screen.getByRole("button", { name: "모집글 미리보기" }));
+    fireEvent.click(screen.getByRole("button", { name: "변경 내용 저장" }));
+  }
+
+  afterEach(() => {
+    localStorage.clear();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("sends the schedule link and an embedded anchor to native exactly once each", async () => {
+    const { send } = await openClub({ meetings: [meetingItem("first"), meetingItem("second")] });
+    fireEvent.click(await screen.findByRole("link", { name: "Weekend ride first" }));
+    const anchor = document.createElement("a");
+    anchor.href = "/ko/embed/clubs/club-lara/meetings/second/";
+    const root = screen.getByTestId("embedded-bootstrap-root");
+    root.append(anchor);
+    try {
+      fireEvent.click(anchor);
+      expect(send.mock.calls.filter(([type]) => type === "navigation.openNative")).toEqual([
+        ["navigation.openNative", { path: "/ko/club/club-lara/meetings/first" }, undefined],
+        ["navigation.openNative", { path: "/ko/club/club-lara/meetings/second" }, undefined],
+      ]);
+      expect(window.location.pathname).toBe("/ko/embed/clubs/club-lara");
+      expect(window.history.state.idx).toBe(0);
+    } finally {
+      anchor.remove();
+    }
+  }, 15000);
+
+  it("keeps a saved schedule edit complete when native open fails and retries just that ID", async () => {
+    const item = meetingItem("first");
+    const update = stubMeetingWrites(item);
+    const { send } = await openClub({ meetings: [item] });
+    let firstOpen = true;
+    send.mockImplementation(type => {
+      if (type === "navigation.openNative" && firstOpen) {
+        firstOpen = false;
+        throw new Error("Bridge unavailable");
+      }
+    });
+    fireEvent.click(await screen.findByTestId("club-meeting-edit"));
+    await saveEdit();
+    expect(await screen.findByText("모임을 수정했지만 상세 화면을 열지 못했어요.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "모임 다시 열기" }));
+    expect(send.mock.calls.filter(([type]) => type === "navigation.openNative")).toEqual(
+      Array.from({ length: 2 }, () => ["navigation.openNative", { path: "/ko/club/club-lara/meetings/first" }]),
+    );
+    expect(screen.queryByLabelText("모임 이름")).not.toBeInTheDocument();
+    expect(update).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ eventId: "first", expectedRevision: 1 }));
+  }, 15000);
+
+  it("returns a dedicated edit to the existing detail after closing or saving", async () => {
+    const detail = "/ko/embed/event/first/meeting/club-lara/first";
+    const update = stubMeetingWrites(meetingItem("first"));
+    const { send } = await openClub({ dedicated: true, startPath: detail });
+    const edit = () => screen.findByRole("button", { name: "모임 수정" }, { timeout: 10000 });
+    fireEvent.click(await edit());
+    fireEvent.click(await screen.findByRole("button", { name: "닫고 나중에 계속" }));
+    fireEvent.click(await edit());
+    await saveEdit();
+    expect(await screen.findByRole("heading", { name: "Updated weekend ride", level: 1 })).toBeVisible();
+    expect(window.location.pathname).toBe(detail);
+    expect(window.history.state.idx).toBe(0);
+    expect(send.mock.calls.filter(([type]) => type === "navigation.openNative")).toEqual([]);
+    expect(update).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ eventId: "first", expectedRevision: 1 }));
   }, 15000);
 });
 

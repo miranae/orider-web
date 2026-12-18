@@ -205,6 +205,7 @@ describe("meeting link access", () => {
     expect(!!button).toBe(visible);
     if (button) {
       fireEvent.click(button);
+      fireEvent.click(button);
       expect(host).toHaveBeenCalledExactlyOnceWith("/club/club/meetings/event/ride");
     }
   });
