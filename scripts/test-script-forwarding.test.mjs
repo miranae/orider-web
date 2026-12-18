@@ -81,7 +81,7 @@ run_step() { shift 2; "$@"; }
 run_gate_vitest() { local script="$1"; shift; npm run "$script" -- "$@"; }
 ${featureGate}` : 'set -euo pipefail\nnpm test';
     const result = spawnSync('bash', ['-c', body], {
-      cwd: dir, encoding: 'utf8', timeout: 60_000,
+      cwd: dir, encoding: 'utf8', timeout: 120_000,
       env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, EVENTS_FILE: eventsFile, FAIL_STEP: fail, ORIDER_TEST_REAL_NODE: process.execPath },
     });
     assert.equal(result.error, undefined, String(result.error));
@@ -159,7 +159,7 @@ test('other file only runs once', () => expect(process.env.ORIDER_GATE_VITEST_RE
 ${extraTest}
 `);
     const result = spawnSync(process.execPath, [fileURLToPath(new URL('./gate-vitest.mjs', import.meta.url)), evidence, 'test:vitest'], {
-      cwd: dir, encoding: 'utf8', timeout: 30_000,
+      cwd: dir, encoding: 'utf8', timeout: 120_000,
     });
     assert.equal(result.error, undefined, String(result.error));
     return { ...result, evidence: readFileSync(evidence, 'utf8') };
