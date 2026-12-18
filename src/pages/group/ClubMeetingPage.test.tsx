@@ -7,6 +7,7 @@ import { Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import ClubMeetingPage from "./ClubMeetingPage";
+import { loadSavedCourse } from "../../features/club-preparation/courseCatalog";
 import { newClubMeeting } from "../../features/club-preparation/meetingCopy";
 import {
   cancelClubMeeting,
@@ -53,6 +54,10 @@ vi.mock("../../features/club-preparation/useClubMeeting", () => ({
     loadOlderNotices: control.loadOlderNotices,
   }),
 }));
+vi.mock("../../features/club-preparation/courseCatalog", async original => ({
+  ...await original<typeof import("../../features/club-preparation/courseCatalog")>(),
+  loadSavedCourse: vi.fn(),
+}));
 vi.mock("../../features/club-preparation/MeetingForm", () => ({
   default: (props: NonNullable<typeof control.form>) => {
     control.form = props;
@@ -77,6 +82,7 @@ vi.mock("../../features/activity/share/activityShareCard", () => ({
 vi.mock("../../components/group/GroupSubNav", () => ({ default: () => null }));
 vi.mock("../../services/clubMeetings", async original => { const api = {
   getClubMeetingRecap: control.getRecap,
+  listClubMeetings: vi.fn(async () => ({ meetings: [], nextCursor: null })),
   getClubMeetingDiscord: vi.fn(async () => ({available:false})),
   createClubMeeting: vi.fn(async () => ({ eventId: "created" })),
   updateClubMeeting: vi.fn(async () => ({ revision: 4 })),
@@ -537,6 +543,57 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(screen.getByText(/내 기록 · 결과 확인 대기/)).toBeInTheDocument();
     expect(screen.queryByText(/결과 확인 완료/)).not.toBeInTheDocument();
   });
+  it("drops a saved course that is no longer accessible when reopening", async () => {
+    fixture(false, true);
+    const source = control.data!.meeting;
+    source.venue = "outdoor";
+    source.title = "지난 강변 모임";
+    source.place = "강변공원";
+    source.courseSource = { kind: "saved-course", id: "old-route", name: "Old route" };
+    vi.mocked(loadSavedCourse).mockResolvedValueOnce(null);
+    show("new", "/ko/club/club/meetings/new?from=event");
+    await screen.findByRole("button", { name: "서버 저장" });
+    expect(control.form?.initial).toMatchObject({ title: source.title, date: "", place: source.place, courseReady: false });
+    expect(control.form?.initial.courseSource).toBeUndefined();
+    expect(source.courseSource.id).toBe("old-route");
+  });
+
+  it("retries a temporary saved course error before allowing a reopened draft", async () => {
+    fixture(false, true);
+    const source = control.data!.meeting;
+    source.venue = "outdoor";
+    source.courseSource = { kind: "saved-course", id: "retry-route", name: "Route" };
+    vi.mocked(loadSavedCourse).mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce(null);
+    show("new", "/ko/club/club/meetings/new?from=event");
+    const error = await screen.findByRole("alert");
+    expect(screen.queryByRole("button", { name: "서버 저장" })).not.toBeInTheDocument();
+    fireEvent.click(within(error).getByRole("button"));
+    await screen.findByRole("button", { name: "서버 저장" });
+    expect(loadSavedCourse).toHaveBeenCalledTimes(2);
+  });
+
+  it("links each public recording once, using the group ride ID", async () => {
+    fixture(true, true);
+    control.getRecap.mockResolvedValue({
+      state: "ready",
+      publicRiders: [{ groupRideId: "r1" }, { groupRideId: "r1" }, { groupRideId: "r2" }, {}],
+    });
+    show("detail");
+    const links = await screen.findAllByRole("link", { name: /공동 기록 \d 보기/ });
+    expect(links.map(link => link.getAttribute("href"))).toEqual([
+      "/ko/club/club/rides/r1?from=meeting", "/ko/club/club/rides/r2?from=meeting",
+    ]);
+    expect(control.getRecap).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers an individual calendar file for confirmed attendance", async () => {
+    fixture(false);
+    const meeting = control.data!.meeting;
+    meeting.date = "2099-01-15";
+    show("detail");
+    expect(await screen.findByRole("button", { name: "캘린더에 추가" })).toBeInTheDocument();
+  });
+
   it.each(["processing", "unavailable"])("hides the crew card while recap is %s", async state => {
     fixture(false, true);
     if (state === "unavailable") control.getRecap.mockRejectedValue(new Error("callable unavailable"));

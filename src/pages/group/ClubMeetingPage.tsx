@@ -1,4 +1,5 @@
-import MeetingRecapShare from "../../features/club-preparation/share/MeetingRecapShare";
+import { MeetingContinuation, MeetingRecordings } from "../../features/club-preparation/MeetingAftercare";
+import MeetingCalendar from "../../features/club-preparation/MeetingCalendar";
 import ClubMeetingAccess from "./ClubMeetingAccess";
 import type { EmbeddedMeetingInvite } from "../../features/group/meetingInviteEntry";
 import { useMeetingClubJoin } from "../../features/group/useMeetingClubJoin";
@@ -30,6 +31,9 @@ import { Field, Input, Select, Textarea } from "../../theme/components/Input";
 import GroupSubNav from "../../components/group/GroupSubNav";
 import InfoTip from "../../components/InfoTip";
 import { canManageGroup } from "../../features/group/groupPermissions";
+import { trackClubJourney } from "../../features/group/trackClubJourney";
+import { hasCourse } from "../../features/club-preparation/domain";
+import ReopenMeetingForm from "../../features/club-preparation/ReopenMeetingForm";
 import MeetingForm from "../../features/club-preparation/MeetingForm";
 import MeetingPeople from "../../features/club-preparation/MeetingPeople";
 import MeetingTeams from "../../features/club-preparation/MeetingTeams";
@@ -40,9 +44,11 @@ import CoursePreview, {
 } from "../../features/club-preparation/CoursePreview";
 import { useClubMeeting } from "../../features/club-preparation/useClubMeeting";
 import {
+  canReopenMeeting,
   clearMeetingRequestId,
   meetingRequestId,
   newClubMeeting,
+  resetMeetingDraft,
 } from "../../features/club-preparation/meetingCopy";
 import { meetingErrorMessage } from "../../features/club-preparation/meetingMessages";
 import type { State } from "../../features/club-preparation/domain";
@@ -58,7 +64,9 @@ type ClubMeetingPageProps = { mode?: "new" | "detail" | "edit"; embeddedInvite?:
 export default function ClubMeetingPage({ mode = "detail", embeddedInvite }: ClubMeetingPageProps) {
   const { groupId, meetingId } = useParams();
   const { user } = useAuth();
-  return <ClubMeetingContent key={JSON.stringify([groupId, meetingId, user?.uid, user?.isAnonymous])} mode={mode} embeddedInvite={embeddedInvite} />;
+  const [query] = useSearchParams();
+  const from = mode === "new" ? query.get("from") : null;
+  return <ClubMeetingContent key={JSON.stringify([groupId, meetingId, mode, from, user?.uid, user?.isAnonymous])} mode={mode} embeddedInvite={embeddedInvite} />;
 }
 
 function ClubMeetingContent({
@@ -88,7 +96,7 @@ function ClubMeetingContent({
     error: groupError,
     retry: retryGroup,
   } = useGroup(uid ? groupId : undefined, `${uid ?? ""}:${role ?? ""}`);
-  const sourceId = mode === "new" ? undefined : meetingId;
+  const sourceId = mode === "new" ? search.get("from") || undefined : meetingId;
   const authoringScope = `${user?.uid ?? ""}/${groupId ?? ""}/${mode}/${sourceId ?? ""}`;
   const currentAuthoringScope = useRef(authoringScope);
   currentAuthoringScope.current = authoringScope;
@@ -100,6 +108,7 @@ function ClubMeetingContent({
     };
   }, []);
   const [refreshing, setRefreshing] = useState(false);
+  const [createConflict, setCreateConflict] = useState(false);
   const [unopenedMeetingId, setUnopenedMeetingId] = useState<string | null>(null);
   const snapshot = useClubMeeting(
     sourceId,
@@ -169,14 +178,30 @@ function ClubMeetingContent({
     );
   if (sourceId && snapshot.loading)
     return <LoadingSkeleton kind="list" count={3} />;
-  if (sourceId && !snapshot.data)
+  if (sourceId && (!snapshot.data || (mode === "new" && snapshot.error)))
     return (
-      <ErrorState
-        title={meetingErrorMessage(snapshot.error, en)}
-        onRetry={() => void snapshot.reload().catch(() => {})}
-      />
+      <Stack>
+        <ErrorState title={meetingErrorMessage(snapshot.error, en)}
+          onRetry={() => void snapshot.reload().catch(() => {})} />
+        {mode === "new" && <Link to={`/club/${group.id}/meetings/new`}>{clubText("journey.newMeeting")}</Link>}
+      </Stack>
     );
   const data = snapshot.data;
+  const reopening = mode === "new" && !!sourceId;
+  if (reopening && (!data || data.groupId !== group.id || !canReopenMeeting(
+    data.meeting.status === "cancelled" ? "CANCELLED" : data.rideStatus,
+  ))) return <EmptyState title={clubText("journey.sourceUnavailable")}
+    actions={[{ label: clubText("journey.newMeeting"), href: `/club/${group.id}/meetings/new` }]} />;
+  const draftNamespace = `${encodeURIComponent(user.uid)}.${encodeURIComponent(group.id)}.${reopening ? `reopen.${encodeURIComponent(sourceId)}` : mode}`;
+  const requestScope = reopening ? `${group.id}/reopen/${sourceId}` : `${group.id}/new`;
+  if (createConflict) return <Stack>
+    <ErrorState title={clubText("journey.createConflict")} description="" />
+    <Link to={`/club/${group.id}/events`}>{clubText("clubMeetingPageCopy.meetings")}</Link>
+    <Button variant="secondary" onClick={() => {
+      resetMeetingDraft(user.uid, requestScope, draftNamespace);
+      setCreateConflict(false);
+    }}>{clubText("journey.newMeeting")}</Button>
+  </Stack>;
   if (mode === "edit" && !data?.isHost)
     return (
       <EmptyState
@@ -257,13 +282,13 @@ function ClubMeetingContent({
           }
         />
       ) : (
-        <MeetingForm
-          key={`${user.uid}/${group.id}/${mode}/${sourceId ?? "new"}`}
+        <MeetingAuthoring
+          source={reopening ? data?.meeting : undefined}
           state={state}
           initial={
             mode === "edit" && data ? data.meeting : newClubMeeting()
           }
-          draftNamespace={`${encodeURIComponent(user.uid)}.${encodeURIComponent(group.id)}.${mode === "new" ? "new" : "edit"}`}
+          draftNamespace={draftNamespace}
           choicesUid={user.uid}
           initialRevision={mode === "edit" ? data?.revision : undefined}
           english={en}
@@ -289,16 +314,20 @@ function ClubMeetingContent({
                 )
                   navigate(`/club/${group.id}/meetings/${data.eventId}`);
               } else {
-                const scope = `${group.id}/${sourceId ?? "new"}`;
                 const result = await createClubMeeting(
                   group.id,
                   meeting,
-                  meetingRequestId(user.uid, scope),
+                  meetingRequestId(user.uid, requestScope),
                 );
-                clearMeetingRequestId(user.uid, scope);
+                clearMeetingRequestId(user.uid, requestScope);
+                trackClubJourney(services, "club_meeting_create_success", {
+                  has_course: hasCourse(meeting), is_reopen: reopening, venue: meeting.venue,
+                });
                 openCreatedMeeting(result.eventId);
               }
             } catch (error) {
+              if (mode === "new" && error instanceof Error &&
+                error.message.includes("같은 저장 요청으로 다른 모임을 만들 수 없습니다")) setCreateConflict(true);
               throw new Error(meetingErrorMessage(error, en));
             }
           }}
@@ -306,6 +335,11 @@ function ClubMeetingContent({
       )}
     </div>
   );
+}
+
+function MeetingAuthoring({ source, ...props }: React.ComponentProps<typeof MeetingForm> & { source?: State["meetings"][number] }) {
+  if (source && props.draftNamespace) return <ReopenMeetingForm {...props} draftNamespace={props.draftNamespace} source={source} />;
+  return <MeetingForm {...props} />;
 }
 
 /** 접힌 칸(모임 관리 등) 안의 자리로 가는 링크는 먼저 펼친다. 펼친 것이 있으면 true. */
@@ -346,6 +380,7 @@ function ServerMeetingDetail({
   publicClub: boolean;
 }) {
   const { setClubMeetingRecruitment, cancelClubMeeting, clubMeetingAttendance, publishClubMeetingNotice, confirmClubMeetingNotice, saveClubMeetingTeams, finishClubMeeting } = useClubMeetingsApi();
+  const services = useFirebaseServices();
   const { t: clubText } = useTranslation("clubMeeting");
   const hostNavigate = useEmbeddedNavigation();
   const hostCapabilities = useEmbeddedHostCapabilities();
@@ -417,6 +452,12 @@ function ServerMeetingDetail({
   const visible = useRetainedPageVisible();
   const resultsRef = useRef<HTMLDivElement>(null);
   const hasResults = completed && Boolean(data.completion);
+  const viewedResults = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!visible || !hasResults || viewedResults.current === locationKey) return;
+    viewedResults.current = locationKey;
+    trackClubJourney(services, "club_meeting_result_view");
+  }, [visible, hasResults, locationKey, services]);
   useEffect(() => {
     if (hasResults && (hash === "#results" || hash === "#meeting-results")) {
       resultsRef.current?.scrollIntoView?.({ block: "start" });
@@ -652,6 +693,8 @@ function ServerMeetingDetail({
                 )}
               </div>
             )}
+            {live && data.rideStatus !== "LIVE" && current?.status === "joined" &&
+              <MeetingCalendar groupId={data.groupId} eventId={data.eventId} meeting={meeting} />}
             {current?.status === "joined" && live && (
               <Disclosure title={clubText("clubMeetingPageCopy.meeting_point_and_travel")}>
                 <div className="cp-stack">
@@ -718,6 +761,11 @@ function ServerMeetingDetail({
           </div>}
         </aside>
         <div className="cp-meeting-main">
+          {(completed || cancelled) && <MeetingContinuation groupId={data.groupId} eventId={data.eventId}
+            completed={completed} leader={data.isHost || Boolean(inviteManagerUid)} />}
+          {completed && <MeetingRecordings key={JSON.stringify([locationKey, data.completion?.state, data.snapshotSignalVersion])}
+            groupId={data.groupId} eventId={data.eventId} uid={uid} allowShare={visible && !busy}
+            publicClubUrl={publicClub ? `${window.location.origin}/${en ? "en" : "ko"}/club/${encodeURIComponent(data.groupId)}` : undefined} />}
           {completed && data.completion && (
             <Card id="results" ref={resultsRef}>
               {/* 결과 새로고침은 카드 하단 버튼 대신 제목 옆 아이콘으로 두고, 다시 읽는 동안 스피너를 보여준다. */}
@@ -733,14 +781,6 @@ function ServerMeetingDetail({
                   onClick={() => void run(async () => {})}
                 />
               </div>
-              {visible && !busy && (
-                <MeetingRecapShare
-                  key={JSON.stringify([locationKey, data.completion.state, data.snapshotSignalVersion])}
-                  eventId={data.eventId}
-                  uid={uid}
-                  publicClubUrl={publicClub ? `${window.location.origin}/${en ? "en" : "ko"}/club/${encodeURIComponent(data.groupId)}` : undefined}
-                />
-              )}
               <div aria-live="polite">
                 {data.completion.summary ? <p>{clubText("clubMeetingPageCopy.finished_pending_dnf_total", { value1: data.completion.summary.finishedCount, value2: data.completion.summary.pendingCount, value3: data.completion.summary.dnfCount, value4: data.completion.summary.totalParticipants })}</p> : <p>{clubText("clubMeetingPageCopy.the_meeting_summary_is_processing_individual")}</p>}
                 {data.completion.own && <p>{clubText("clubMeetingPageCopy.my_recording")} · {data.completion.own.verified

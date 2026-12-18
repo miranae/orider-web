@@ -1,3 +1,4 @@
+import { canReopenMeeting, reopenMeetingPath } from "../club-preparation/meetingCopy";
 import { useTranslation } from "react-i18next";
 import type { ClubMeetingListItem } from "../../services/clubMeetings";
 import { LocalizedLink as Link } from "../../components/LocalizedLink";
@@ -28,7 +29,7 @@ export function UnifiedClubEventList({groupId, meetings, events, timeWindow, loa
   groupId: string; meetings: ClubMeetingListItem[]; events: ClubEvent[]; timeWindow: ClubEventWindow;
   loading: boolean; error: boolean; hasMore: boolean; onRetry: () => void; nowMs?: number;
 }) {
-  const {t, i18n} = useTranslation(["group", "event"]);
+  const {t, i18n} = useTranslation(["group", "event", "clubMeeting"]);
   const rows = [
     ...meetings.map(item => ({kind:"meeting" as const, id:item.eventId, status:meetingEventStatus(item), at:meetingStartMs(item), end:null, item})),
     ...events.map(event => ({kind:"event" as const, id:event.id, status:event.status, at:event.startTime, end:event.endTime, autoFinished:event.autoFinished, event})),
@@ -71,6 +72,8 @@ export function UnifiedClubEventList({groupId, meetings, events, timeWindow, loa
               {!["CANCELLED", "FINISHED"].includes(row.shown) && <div className="flex flex-wrap" style={{ gap: "var(--space-2)" }}>
                 <Link className={buttonClass({ variant: "secondary", size: "sm", touchHeight: true })} to={`/club/${groupId}/meetings/${item.eventId}/live`}>{/* 실내 모임만 가상주행 관전이다(#1954). */}{item.meeting.venue === "indoor" ? (i18n.language.startsWith("en") ? "Watch virtual ride" : "가상주행 관전") : (i18n.language.startsWith("en") ? "Watch ride" : "관전")}</Link>
               </div>}
+              {canReopenMeeting(row.status) && <Link className={buttonClass({ variant: "secondary", size: "sm", touchHeight: true })}
+                to={reopenMeetingPath(groupId, item.eventId)}>{t("clubMeeting:journey.reopen")}</Link>}
               <p>
                 {item.meeting.date} {item.meeting.time} · {item.meeting.place}
               </p>

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { preserveActionPosition } from "../../utils/preserveActionPosition";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { logClientError } from "../../services/errorLogger";
@@ -12,7 +13,7 @@ import { Stack } from "../../theme/components/Stack";
 import { Field, Input, Select, Textarea } from "../../theme/components/Input";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import type { CourseSource, Meeting, MeetingVenue, State } from "./domain";
-import { courseFitsVenue, meetingCourseIssue } from "./domain";
+import { courseFitsVenue, hasCourse, meetingCourseIssue } from "./domain";
 import { clearCourse, courseStartPoint } from "./meetingCoursePlan";
 import { COURSE_START_PLACE, courseStartPlaceText, kakaoMapUrl, meetingPlaceTarget, placeAtCourseStart } from "./meetingPlaceMap";
 import MeetingPlaceMaps from "./MeetingPlaceMaps";
@@ -66,6 +67,8 @@ export default function MeetingForm({
   draftNamespace,
   choicesUid,
   initialRevision,
+  reopen = false,
+  reopenDraft,
   english = false,
   focusCourseReady = false,
   focusCoursePreparation = false,
@@ -78,12 +81,16 @@ export default function MeetingForm({
   /** 마지막으로 누른 선택을 기억할 회원. 없으면 기억하지 않는다. */
   choicesUid?: string;
   initialRevision?: number;
+  reopen?: boolean;
+  reopenDraft?: Meeting;
   english?: boolean;
   /** 「최종 코스 준비 중」 칩에서 들어왔을 때 접힌 코스 섹션을 펼치고 확정 칸에 초점을 둔다. */
   focusCourseReady?: boolean;
   /** 「주행 경로를 준비해주세요」에서 들어왔을 때 코스 준비 칸(가져오기 방식)에 초점을 둔다. */
   focusCoursePreparation?: boolean;
 }) {
+  const { t: journeyText } = useTranslation("clubMeeting");
+  const [fullEditor, setFullEditor] = useState(false);
   const existing = state.meetings.some((meeting) => meeting.id === initial.id);
   const scope = draftNamespace
     ? `${draftNamespace}.${draftScope(initial, existing)}`
@@ -93,25 +100,25 @@ export default function MeetingForm({
   const [choices] = useState(() => readMeetingChoices(choicesUid));
   /** 새 모임은 지난번에 누른 실내·실외와 모임 종류를 골라 둔 채로 연다. */
   const withChoices = (meeting: Meeting): Meeting => {
-    if (existing || meeting.venue) return meeting;
+    if (existing || reopen || meeting.venue) return meeting;
     const kindId = !recovery.meeting && state.kinds.some((kind) => kind.active && kind.id === choices.kindId)
       ? choices.kindId! : meeting.kindId;
-    if (!choices.venue) return { ...meeting, kindId };
-    const time = !meeting.date && meeting.time === DEFAULT_TIME.outdoor ? DEFAULT_TIME[choices.venue] : meeting.time;
-    return { ...meeting, kindId, venue: choices.venue, time,
+    const venue = choices.venue ?? "outdoor";
+    const time = !meeting.date && meeting.time === DEFAULT_TIME.outdoor ? DEFAULT_TIME[venue] : meeting.time;
+    return { ...meeting, kindId, venue, time,
       joins: meeting.joins.map((join, index) => ({ ...join, time: index ? shiftMeetingTime(join.time, meeting.time, time) : time })) };
   };
   const [draft, setDraft] = useState<Meeting>(() => withChoices(
     recovery.meeting
       ? {
-          ...recovery.meeting,
+          ...(reopenDraft ?? recovery.meeting),
           registrations: initial.registrations,
           notices: initial.notices,
         }
       : initial,
   ));
   const [stopText, setStopText] = useState(
-    (recovery.meeting ?? initial).courseStops?.join("\n") ?? "",
+    (reopenDraft ?? recovery.meeting ?? initial).courseStops?.join("\n") ?? "",
   );
   const [saveError, setSaveError] = useState(recovery.error ?? "");
   const [preview, setPreview] = useState(false);
@@ -254,7 +261,7 @@ export default function MeetingForm({
    */
   const meetingToSave = (): Meeting => {
     const meeting = completeDraft();
-    if (!indoor) return meeting;
+    if (!indoor) return { ...meeting, courseReady: hasCourse(meeting) && meeting.courseReady };
     const place = mt(INDOOR_PLACE);
     // 원래 실내였거나 구분 전에 만든 모임: 빈 집결 장소만 채우고 나머지 안내는 손대지 않는다.
     if (existing && initial.venue !== "outdoor") {
@@ -368,7 +375,6 @@ export default function MeetingForm({
       failWithFix(mt("실내 모임인지 실외 모임인지 선택해주세요."), "venue");
       return;
     }
-    // 실내·실외 모두 코스가 있어야 열 수 있다 — 저장 전에 막는다.
     const courseIssue = meetingCourseIssue(draft, state.meetings.find((meeting) => meeting.id === initial.id));
     if (courseIssue) {
       failWithFix(mt(courseIssue), "course");
@@ -520,6 +526,37 @@ export default function MeetingForm({
   const [reading, setReading] = useState(false);
   const patch = (next: Partial<Meeting>) =>
     setDraft((value) => ({ ...value, ...next }));
+  const quickReopen = reopen && !fullEditor && draft.venue && draft.title.trim() &&
+    (indoor || draft.place.trim()) && !meetingCourseIssue(draft) && !recovery.error;
+  if (quickReopen) return (
+    <section className="cp-form-panel">
+      <h2>{draft.title}</h2>
+      <p>{[meetingVenueLabel(draft.venue), kindLabel(draft), draft.place, `${draft.capacity}${mt("명")}`, draft.courseSource?.name].filter(Boolean).join(" · ")}</p>
+      <MeetingDateTimePicker
+        id="reopen-date"
+        label={startLabel}
+        date={draft.date}
+        time={draft.time}
+        onChange={({ date = "", time }) => {
+          setDateConfirmed(Boolean(date));
+          patch({ date, time, joins: draft.joins.map((join, index) => ({
+            ...join,
+            time: index ? shiftMeetingTime(join.time, draft.time, time) : time,
+          })) });
+        }}
+      />
+      {draft.date && <p>{meetingDateTimeLabel(draft.date, draft.time, locale)}</p>}
+      {saveError && <p role="alert">{saveError}</p>}
+      <div className="cp-actions">
+        <Button variant="primary" loading={saving} disabled={!dateConfirmed} onClick={() => void submit()}>
+          {journeyText("journey.publish")}
+        </Button>
+        <Button disabled={saving} onClick={() => { setDateConfirmed(false); setFullEditor(true); }}>
+          {journeyText("journey.editDetails")}
+        </Button>
+      </div>
+    </section>
+  );
   if (preview)
     return (
       <section className="cp-form-panel cp-form-preview">
@@ -540,9 +577,9 @@ export default function MeetingForm({
             {meetingVenueLabel(draft.venue)} · {meetingDateTimeLabel(draft.date, draft.time, locale)}
             {indoor ? "" : ` · ${draft.place}`}
           </p>
-          <CourseSummary meeting={completeDraft()} />
           <CoursePreview
             meeting={completeDraft()}
+            summary={<CourseSummary meeting={completeDraft()} />}
             onConfirmCourse={saving ? undefined : requestCourseReadyFocus}
             onPrepareCourse={saving ? undefined : () => goFix("course")}
           />
@@ -801,7 +838,7 @@ export default function MeetingForm({
           />
         </Field>
         <section className="cp-course-section">
-          <h3 className="ds-field__label">{mt("코스")}</h3>
+          <h3 className="ds-field__label">{draft.venue === "outdoor" ? journeyText("journey.optionalCourse") : mt("코스")}</h3>
         <CoursePreparation
           meeting={completeDraft()}
           onChange={(next) => {
@@ -960,7 +997,7 @@ export default function MeetingForm({
                 onChange={(e) => setStopText(e.target.value)}
               />
             </Field>
-            <Field label={mt("코스 준비")} htmlFor="meeting-course">
+            {hasCourse(draft) && <Field label={mt("코스 준비")} htmlFor="meeting-course">
               <Select
                 ref={courseReadyRef}
                 id="meeting-course"
@@ -972,7 +1009,7 @@ export default function MeetingForm({
                 <option value="false">{mt("준비 중 · 모집 먼저 시작")}</option>
                 <option value="true">{mt("코스 확정")}</option>
               </Select>
-            </Field>
+            </Field>}
         </Disclosure>
         {!indoor && <Disclosure title={mt("합류·이동 안내")}>
             <Field label={mt("우천 시 판단 안내")} htmlFor="meeting-weather">

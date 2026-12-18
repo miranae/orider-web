@@ -1,3 +1,4 @@
+import FirstClubMeeting from "../../features/group/FirstClubMeeting";
 import { useEmbeddedContent } from "../../embedded/surfaceLoading";
 import { useMyClubSeen } from "../../hooks/useMyClubHome";
 import FirebaseSessionBoundary from "../../contexts/FirebaseSessionBoundary";
@@ -10,7 +11,7 @@ import {
 import { isActiveEventRegistration } from "../../features/event/activeRegistration";
 import { isEventHost } from "../../features/event/eventHost";
 import { useEffect, useState, useRef } from "react";
-import { Navigate, useParams } from "react-router-dom";
+import { Navigate, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { doc, getDoc } from "firebase/firestore";
 import { getVisibleEventPage } from "../../services/eventDiscovery";
@@ -45,6 +46,7 @@ function GroupEventsContent() {
   const mobile = useMobile();
   const { t, i18n } = useTranslation(["group", "event"]);
   const { groupId } = useParams();
+  const { state } = useLocation();
   const clubHomePath = useLocalizedPath(`/club/${groupId ?? ""}`);
   const { user, loading: authLoading } = useAuth();
   const {
@@ -232,6 +234,9 @@ function GroupEventsContent() {
   if (!group) return <EmptyState title={t("empty.groupNotFound")} />;
   const manager = canManageGroup(group, user?.uid, role);
   if (!role) return <Navigate to={clubHomePath} replace />;
+  const showOnboarding = state?.createdClubId === group.id ||
+    (eventWindow === "upcoming" && loadedMeetingScope === meetingScope && !meetingLoading &&
+      !meetingError && !visibleMeetings.length && !nextCursor);
   const calendarUrl = groupCalendarUrl(group);
   const meetingTools = (calendarUrl || user?.uid === group.creatorId) && <Disclosure className="club-meeting-tools" title={t("meetings.tools")}>
           <div className="club-meeting-tool-actions">
@@ -251,6 +256,7 @@ function GroupEventsContent() {
         </div>}
         {!mobile && meetingTools}
       </header>
+      {showOnboarding && <FirstClubMeeting key={group.id} groupId={group.id} inviteManagerUid={manager ? user?.uid : undefined} />}
       <ClubCafeSchedulePanel groupId={group.id} language={i18n.language} />
       <div className="flex flex-wrap gap-2">
         {(["upcoming", "past"] as const).map((value) => (

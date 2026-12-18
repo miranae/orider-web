@@ -9,7 +9,6 @@ import { logClientError } from "../../services/errorLogger";
 import { useAuth } from "../../contexts/AuthContext";
 import { useDialog } from "../../contexts/DialogContext";
 import Modal from "../Modal";
-import { getGroupInviteCode } from "../../features/group/groupInviteAdmin";
 import type { GroupKind, GroupApproval } from "@shared/types";
 import { Button, Card, Text, Input, Textarea } from "../../theme/components";
 
@@ -152,15 +151,6 @@ export default function CreateGroupModal({ open, onClose, onCreated }: CreateGro
       });
       await batch.commit();
 
-      // 그룹 생성 성공은 초대 코드 발급 실패와 분리한다. 상세에서 발급을 재시도할 수 있다.
-      try {
-        await getGroupInviteCode(groupId, services);
-      } catch (err) {
-        logClientError("CreateGroupModal.inviteCode", err, { groupId });
-        if (auth.currentUser?.uid === user.uid) {
-          void dialog.alert(t("invite.createdNotReady"));
-        }
-      }
       if (auth.currentUser?.uid !== user.uid) return;
       const createdName = name.trim();
       reset();

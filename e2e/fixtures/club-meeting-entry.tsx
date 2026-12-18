@@ -28,8 +28,10 @@ const lang = english ? "en" : "ko";
 await i18next.init({ lng: lang, resources: { ko: { group: ko, event: koEvent, common: koCommon, clubMeeting: koMeeting }, en: { group: en, event: enEvent, common: enCommon, clubMeeting: enMeeting } }, interpolation: { escapeValue: false } });
 function Position() { const l = useLocation(); return <output data-testid="flow-location" hidden>{l.pathname}</output>; }
 function Clubs() { return <><h1>{english ? "My clubs" : "내 클럽"}</h1><GroupCard group={group} showMyRole /></>; }
-const embedded = new URLSearchParams(location.search).has("embed");
-history.replaceState({ idx: 0 }, "", embedded ? `/${lang}/embed/clubs/fixture/meetings/new` : `/${lang}/clubs`);
+const params = new URLSearchParams(location.search);
+const rootPath = params.has("embed") ? `/${lang}/embed/clubs/fixture` : `/${lang}/club/fixture`;
+const entryPath = params.has("past") ? `${rootPath}/meetings/past` : params.has("embed") ? `${rootPath}/meetings/new` : `/${lang}/clubs`;
+history.replaceState({ idx: 0 }, "", entryPath);
 createRoot(document.getElementById("root")!).render(
   <ThemeProvider><OriderThemeProvider><FirebaseServicesProvider services={services as unknown as FirebaseServices}>
     <I18nextProvider i18n={i18next}><BrowserRouter><div className="site-shell site-shell--padded"><Position /><Routes>

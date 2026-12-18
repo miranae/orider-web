@@ -1,3 +1,5 @@
+import { trackClubJourney } from "../../features/group/trackClubJourney";
+import { useRetainedPageVisible } from "../../contexts/RetainedPageContext";
 import FirebaseSessionBoundary from "../../contexts/FirebaseSessionBoundary";
 import { usePublicActivityMaps } from "../../hooks/usePublicActivityMaps";
 import type { PublicActivityMap } from "../../services/publicActivityMaps";
@@ -7,7 +9,7 @@ import { X, LocateFixed, RefreshCw } from "lucide-react";
 import { groupRideMapRange } from "./groupRideMapRange";
 import SportIcon from "../../components/common/SportIcon";
 import { useState, useEffect, useMemo, useRef, useCallback, useId } from "react";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { localeTag } from "../../utils/localeDate";
 import { getDiscipline } from "../../utils/disciplineFilter";
@@ -427,6 +429,17 @@ function GroupRideContent() {
 
   const rangeContext = averageViewport ? chartAxis === "time" ? t("ridePage.range.clockContext", { start: formatChartRange(averageViewport.start), end: formatChartRange(averageViewport.end), duration: formatElapsedBoundary(Math.round((averageViewport.end - averageViewport.start) * 600) / 10), timezone: clockZone }) : t("ridePage.range.distanceContext", { start: averageViewport.start.toFixed(2), end: averageViewport.end.toFixed(2), width: (averageViewport.end - averageViewport.start).toFixed(2) }) : "";
   const hasVisibleStreamErrors = visibleActivities.some(activity => streamErrors.has(activity.id));
+
+  const location = useLocation();
+  const pageVisible = useRetainedPageVisible();
+  const viewedRide = useRef<string | undefined>(undefined);
+  const viewKey = JSON.stringify([location.key, groupId, rideId, user?.uid]);
+  const hasVisibleRide = !loading && activities.length > 0;
+  useEffect(() => {
+    if (!pageVisible || !hasVisibleRide || viewedRide.current === viewKey) return;
+    viewedRide.current = viewKey;
+    trackClubJourney(services, "club_group_ride_view", { source: new URLSearchParams(location.search).get("from") === "meeting" ? "meeting" : "club" });
+  }, [pageVisible, hasVisibleRide, viewKey, location.search, services]);
 
   if (loading) {
     return (

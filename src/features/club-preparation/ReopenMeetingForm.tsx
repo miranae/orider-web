@@ -1,0 +1,85 @@
+import { useEffect, useState, type ComponentProps } from "react";
+import { useTranslation } from "react-i18next";
+import { ErrorState, LoadingSkeleton } from "../../components/redesign";
+import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
+import { Alert, Button } from "../../theme/components";
+import { isPermissionDeniedError } from "../../utils/firebaseErrors";
+import { BUILTIN_COURSES, loadBuiltinCoursePlan } from "./builtinCourseCatalog";
+import { loadSavedCourse, toCoursePlan } from "./courseCatalog";
+import { parseMeetingDraft, type Meeting } from "./domain";
+import { copyClubMeeting } from "./meetingCopy";
+import { applyCoursePlan, clearCourse, type CoursePlan } from "./meetingCoursePlan";
+import { draftScope, readDraft } from "./meetingDrafts";
+import MeetingForm from "./MeetingForm";
+
+async function checkCourse(meeting: Meeting, services: ReturnType<typeof useFirebaseServices>) {
+  const { courseSource: source } = meeting;
+  let plan: CoursePlan | undefined;
+  if (source?.kind === "saved-course" && source.id && /^[A-Za-z0-9_-]{1,128}$/.test(source.id)) {
+    const course = await loadSavedCourse(source.id, services).catch(error => {
+      if (isPermissionDeniedError(error) || (error instanceof Error && error.message === "코스 메타데이터 조회 실패 (403)")) return null;
+      throw error;
+    });
+    if (course) plan = toCoursePlan(course);
+  } else if (source?.kind === "builtin") {
+    const builtin = BUILTIN_COURSES.find(course => course.id === source.id);
+    if (builtin) plan = await loadBuiltinCoursePlan(builtin);
+  } else if (source?.kind === "gpx" && meeting.venue === "outdoor" && (meeting.courseTrack?.points.length ?? 0) >= 2) {
+    return validateEmbeddedCourse(meeting);
+  } else if (source?.kind === "segments" && meeting.venue === "outdoor" && meeting.segments?.length) {
+    return validateEmbeddedCourse(meeting);
+  } else if (!source && !meeting.courseTrack && !meeting.segments?.length) {
+    return meeting;
+  }
+  if (plan && (meeting.venue === "indoor" ? source?.kind === "builtin" : source?.kind === "saved-course")) {
+    return { ...applyCoursePlan(meeting, { ...plan, source: { ...plan.source, importedAt: source?.importedAt } }), courseReady: false };
+  }
+  return clearCourse(meeting);
+}
+
+function validateEmbeddedCourse(meeting: Meeting): Meeting {
+  try {
+    return parseMeetingDraft(meeting);
+  } catch {
+    return clearCourse(meeting);
+  }
+}
+
+type Props = Omit<ComponentProps<typeof MeetingForm>, "initial" | "reopen" | "reopenDraft"> & {
+  source: Meeting;
+  draftNamespace: string;
+};
+
+export default function ReopenMeetingForm({ source, draftNamespace, ...props }: Props) {
+  const { t } = useTranslation("clubMeeting");
+  const services = useFirebaseServices();
+  const [seed] = useState(() => {
+    const initial = copyClubMeeting(source);
+    const recovered = readDraft(`${draftNamespace}.${draftScope(initial, false)}`).meeting;
+    return { initial, recovered, candidate: recovered ?? initial };
+  });
+  const [result, setResult] = useState<{ meeting: Meeting; removed: boolean } | "error">();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let current = true;
+    void checkCourse(seed.candidate, services).then(meeting => {
+      if (current) setResult({ meeting, removed: !!seed.candidate.courseSource && !meeting.courseSource });
+    }, () => { if (current) setResult("error"); });
+    return () => { current = false; };
+  }, [seed, services, attempt]);
+
+  if (!result) return <LoadingSkeleton kind="list" count={3} />;
+  if (result === "error") return <>
+    <ErrorState title={t("journey.courseRetry")} onRetry={() => { setResult(undefined); setAttempt(n => n + 1); }} />
+    <Button onClick={() => setResult({ meeting: clearCourse(seed.candidate), removed: true })}>
+      {t("journey.skipCourse")}
+    </Button>
+  </>;
+
+  return <>
+    {result.removed && <Alert variant="info">{t("journey.courseRemoved")}</Alert>}
+    <MeetingForm {...props} draftNamespace={draftNamespace} reopen
+      initial={seed.recovered ? seed.initial : result.meeting}
+      reopenDraft={seed.recovered ? result.meeting : undefined} />
+  </>;
+}

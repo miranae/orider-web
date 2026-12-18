@@ -1,3 +1,4 @@
+import { trackClubJourney } from "../../group/trackClubJourney";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Download, Image as ImageIcon, ImagePlus, Palette, Share2 } from "lucide-react";
@@ -195,6 +196,7 @@ export default function MeetingRecapShareDialog({ recap, uid, ownActivityId, pub
         const result = await shareEventImage(file, recap.meeting.title, {
           text: publicClubUrl ?? preferredStoreText(language),
         });
+        if (result === "shared") trackClubJourney(services, "club_meeting_crew_card_share", { surface: "web" });
         debugLog("MeetingRecapShareDialog.shared", { ratio, background: backgroundId, result });
       }
     } catch (reason) {

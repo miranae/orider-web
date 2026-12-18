@@ -1,3 +1,4 @@
+import { newClubMeeting } from "../../src/features/club-preparation/meetingCopy";
 import type { Meeting } from "../../src/features/club-preparation/domain";
 // Synthetic data for the production club entry/list/form. No production reads or writes.
 const params = new URLSearchParams(location.search);
@@ -25,9 +26,16 @@ export const listPublicCourses = async () => ({ rows: [{ id: "river", data: cour
 export const loadCourseSource = async () => course;
 export const doc = () => ({});
 export const onSnapshot = () => () => {};
+const past: Meeting = {
+  ...newClubMeeting(), id: "past", venue: "outdoor", date: "2030-10-01",
+  title: "지난 강변 모임", place: "강변공원", capacity: 25,
+};
 let created: Meeting | undefined;
 const api = {
-  listClubMeetings: async () => ({ meetings: [], nextCursor: null }),
+  listClubMeetings: async () => ({ meetings: params.has("past") ? [{
+    eventId: past.id, meeting: past, rideStatus: "FINISHED", participantCount: 0, waitingCount: 0, isHost: true,
+  }] : [], nextCursor: null }),
+  getClubMeetingRecap: async () => ({ state: "ready", publicRiders: [], nameOnlyRiders: [] }),
   getClubMeetingDiscord: async () => ({ available: false }),
   createClubMeeting: async (groupId: string, meeting: Meeting) => {
     if (groupId !== group.id || created) throw new Error("unexpected creation");
@@ -37,8 +45,15 @@ const api = {
 };
 export const useClubMeetingsApi = () => api;
 export const getVisibleEventPage = async () => ({ docs: [], nextCursor: null });
-export const useClubMeeting = (id?: string) => ({
-  data: id && created?.id === id
-    ? { eventId: id, groupId: group.id, meeting: created, revision: 1, isHost: true, members: [{ id: user.uid, name: user.displayName }] } : null,
-  loading: false, error: null, reload: async () => {}, loadOlderNotices: async () => {},
-});
+export const useClubMeeting = (id?: string) => {
+  const finished = id === past.id && params.has("past");
+  const meeting = finished ? past : created?.id === id ? created : undefined;
+  return {
+    data: meeting ? {
+      eventId: id, groupId: group.id, meeting, revision: 1, isHost: true,
+      rideStatus: finished ? "FINISHED" : "OPEN",
+      members: [{ id: user.uid, name: user.displayName }],
+    } : null,
+    loading: false, error: null, reload: async () => {}, loadOlderNotices: async () => {},
+  };
+};
