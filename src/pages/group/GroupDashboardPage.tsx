@@ -11,6 +11,7 @@ import Modal from "../../components/Modal";
 import InfoTip from "../../components/InfoTip";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { isPublicProfileAppCheckError } from "../../services/publicProfiles";
 import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { LocalizedLink as Link } from "../../components/LocalizedLink";
 import { collection, doc, getDoc, query, where, limit, onSnapshot } from "firebase/firestore";
@@ -77,6 +78,10 @@ export default function GroupDashboardPage() {
   useMyClubSeen(!authLoading && currentMemberRole && !roleLoading ? user?.uid : undefined,
     !groupLoading && group?.id === groupId ? groupId : undefined, "posts");
   const { members, loading: membersLoading, error: membersError, retry: retryMembers } = useGroupMembers(user && currentMemberRole && !mobile ? groupId : undefined, 8, accessKey);
+  const profileError = isPublicProfileAppCheckError(membersError) ? membersError : null;
+  const memberErrorTitle = profileError
+    ? t(profileError.retryable ? "common:profileVerification.temporary" : "common:profileVerification.unavailable")
+    : t("error.membersLoadFailed");
 
   const { rides, aggregate, aggregationStatus, loading: ridesLoading, error: ridesError, retry: retryRides } = useGroupRideStats(user && currentMemberRole ? groupId : undefined, accessKey);
   const canReadPosts = !authLoading && !!user && !roleLoading && !!currentMemberRole
@@ -629,7 +634,8 @@ export default function GroupDashboardPage() {
               <h2 className="club-card-title" style={{ color: "var(--ink-1)" }}>{t("dashboard.memberPreview")}</h2>
               <Link to={`/club/${groupId}/members`} className="text-[length:var(--ft-body-size)]" style={{ color: "var(--lime)" }}>{t("dashboard.moreMembers")}</Link>
             </div>
-            {membersError ? <ErrorState title={t("error.membersLoadFailed")} onRetry={retryMembers} compact /> : membersLoading ? (
+            {Boolean(membersError) && <ErrorState title={memberErrorTitle} onRetry={retryMembers} compact />}
+            {membersError && !profileError ? null : membersLoading ? (
               <div className="flex gap-3">
                 {[1, 2, 3, 4].map((i) => (
                   <div key={i} className="w-10 h-10 rounded-full animate-pulse" style={{ background: "var(--bg-2)" }} />

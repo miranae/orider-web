@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { doc, getDoc, type Firestore } from "firebase/firestore";
 import { getPublicUserProfiles } from "./publicProfiles";
+import { captureError } from "./sentry";
+import { logClientError } from "./errorLogger";
+
+vi.mock("./sentry", () => ({ captureError: vi.fn() }));
+vi.mock("./errorLogger", () => ({ logClientError: vi.fn() }));
 
 describe("getPublicUserProfiles", () => {
   beforeEach(() => {
@@ -42,14 +47,15 @@ it("uses one injected callable for a profile batch and never falls back on backe
   const { setCallableResult, setCallableImplementation, mockCallableInvocations } = await import("../__tests__/mocks/firebase");
   const { httpsCallable } = await import("firebase/functions");
   const database = {} as Firestore;
-  const services = { firestore: database, functions: {}, auth: { currentUser: { uid: "member" } }, ensureAppCheckReady: vi.fn() } as unknown as import("../contexts/FirebaseServicesContext").FirebaseServices;
+  const services = { firestore: database, functions: {}, auth: { currentUser: { uid: "member" } }, ensurePublicProfileAppCheckReady: vi.fn() } as unknown as import("../contexts/FirebaseServicesContext").FirebaseServices;
   vi.mocked(getDoc).mockClear();
   setCallableResult("getPublicUserProfiles", { data: { profiles: [{ id: "a", nickname: "A" }, { id: "b", nickname: "B" }] } });
   expect((await getPublicUserProfiles(["a", "a", "b"], database, services)).size).toBe(2);
   expect(mockCallableInvocations.at(-1)).toEqual({ name: "getPublicUserProfiles", data: { ids: ["a", "b"] } });
   expect(httpsCallable).toHaveBeenLastCalledWith(services.functions, "getPublicUserProfiles");
+  expect(services.ensurePublicProfileAppCheckReady).toHaveBeenCalledOnce();
   expect(getDoc).not.toHaveBeenCalled();
-  const failure = Object.assign(new Error("backend failed"), { code: "functions/unavailable" });
+  const failure = Object.assign(new Error("backend failed"), { code: "functions/unauthenticated" });
   setCallableImplementation("getPublicUserProfiles", () => { throw failure; });
   await expect(getPublicUserProfiles(["a"], database, services)).rejects.toBe(failure);
   expect(getDoc).not.toHaveBeenCalled();
@@ -59,13 +65,13 @@ it("세션 승인이 App Check 대기 중·요청 중 철회되면 프로필 배
   const { setCallableResult, setCallableImplementation, mockCallableInvocations } = await import("../__tests__/mocks/firebase");
   const database = {} as Firestore;
   let approved = true;
-  const services = { firestore: database, functions: {}, auth: { currentUser: { uid: "member" } }, isSessionApproved: () => approved, ensureAppCheckReady: vi.fn(async () => { approved = false; }) } as unknown as import("../contexts/FirebaseServicesContext").FirebaseServices;
+  const services = { firestore: database, functions: {}, auth: { currentUser: { uid: "member" } }, isSessionApproved: () => approved, ensurePublicProfileAppCheckReady: vi.fn(async () => { approved = false; }) } as unknown as import("../contexts/FirebaseServicesContext").FirebaseServices;
   setCallableResult("getPublicUserProfiles", { data: { profiles: [{ id: "a", nickname: "A" }] } });
   const before = mockCallableInvocations.length;
   await expect(getPublicUserProfiles(["a"], database, services)).rejects.toThrow("account_changed");
   expect(mockCallableInvocations.length).toBe(before);
   approved = true;
-  vi.mocked(services.ensureAppCheckReady).mockImplementation(async () => {});
+  vi.mocked(services.ensurePublicProfileAppCheckReady).mockImplementation(async () => {});
   setCallableImplementation("getPublicUserProfiles", () => { approved = false; return { data: { profiles: [{ id: "a", nickname: "A" }] } }; });
   await expect(getPublicUserProfiles(["a"], database, services)).rejects.toThrow("account_changed");
 });
@@ -85,7 +91,7 @@ it.each(["functions/not-found", "functions/unimplemented"])("skips Firestore whe
   const { setCallableImplementation } = await import("../__tests__/mocks/firebase");
   const database = {} as Firestore;
   let approved = true;
-  const services = { firestore: database, functions: {}, auth: { currentUser: { uid: "member" } }, isSessionApproved: () => approved, ensureAppCheckReady: vi.fn() } as unknown as import("../contexts/FirebaseServicesContext").FirebaseServices;
+  const services = { firestore: database, functions: {}, auth: { currentUser: { uid: "member" } }, isSessionApproved: () => approved, ensurePublicProfileAppCheckReady: vi.fn() } as unknown as import("../contexts/FirebaseServicesContext").FirebaseServices;
   vi.mocked(getDoc).mockClear();
   setCallableImplementation("getPublicUserProfiles", () => {
     approved = false;
@@ -100,7 +106,7 @@ it("checks approval before using the cached Firestore fallback and after its rea
   const { setCallableImplementation, mockCallableInvocations } = await import("../__tests__/mocks/firebase");
   const database = {} as Firestore;
   let approved = true;
-  const services = { firestore: database, functions: {}, auth: { currentUser: { uid: "member" } }, isSessionApproved: () => approved, ensureAppCheckReady: vi.fn() } as unknown as import("../contexts/FirebaseServicesContext").FirebaseServices;
+  const services = { firestore: database, functions: {}, auth: { currentUser: { uid: "member" } }, isSessionApproved: () => approved, ensurePublicProfileAppCheckReady: vi.fn() } as unknown as import("../contexts/FirebaseServicesContext").FirebaseServices;
   const profile = { exists: () => true, id: "a", data: () => ({ nickname: "A" }) } as Awaited<ReturnType<typeof getDoc>>;
   setCallableImplementation("getPublicUserProfiles", () => {
     throw Object.assign(new Error("batch missing"), { code: "functions/not-found" });
@@ -119,4 +125,58 @@ it("checks approval before using the cached Firestore fallback and after its rea
   await expect(getPublicUserProfiles(["a"], database, services)).rejects.toThrow("account_changed");
   expect(getDoc).toHaveBeenCalledTimes(1);
   expect(mockCallableInvocations).toHaveLength(batchCalls);
+});
+
+it("stops at the first unverified chunk and retries the entire lookup after recovery", async () => {
+  const { setCallableImplementation, mockCallableInvocations } = await import("../__tests__/mocks/firebase");
+  const database = {} as Firestore;
+  const verify = vi.fn(async () => {});
+  const services = { firestore: database, functions: {}, auth: { currentUser: {} },
+    ensurePublicProfileAppCheckReady: verify } as unknown as import("../contexts/FirebaseServicesContext").FirebaseServices;
+  const ids = Array.from({ length: 51 }, (_, index) => `rider-${index}`);
+  const failure = Object.assign(new Error("synthetic-token and synthetic-account"), { code: "appCheck/fetch-network-error" });
+  setCallableImplementation("getPublicUserProfiles", ({ ids: chunk }: { ids: string[] }) =>
+    ({ data: { profiles: chunk.map(id => ({ id, nickname: id })) } }));
+  verify.mockResolvedValueOnce(undefined).mockRejectedValueOnce(failure);
+  vi.mocked(getDoc).mockClear();
+  vi.mocked(captureError).mockClear();
+  vi.mocked(logClientError).mockClear();
+  const priorCalls = mockCallableInvocations.length;
+
+  await expect(getPublicUserProfiles(ids, database, services)).rejects.toMatchObject({
+    code: "public-profile/app-check", reason: "network", retryable: true,
+  });
+  expect(mockCallableInvocations).toHaveLength(priorCalls + 1);
+  expect(getDoc).not.toHaveBeenCalled();
+  expect(logClientError).not.toHaveBeenCalled();
+  expect(captureError).toHaveBeenCalledOnce();
+  const [reported, context] = vi.mocked(captureError).mock.calls[0]!;
+  expect(reported).toBeInstanceOf(Error);
+  expect((reported as Error).stack).not.toContain("synthetic-");
+  expect(reported).not.toHaveProperty("cause");
+  expect(context).toEqual({ tags: { source: "publicProfiles.appCheck", reason: "network", retryable: "true", surface: "web" } });
+
+  await expect(getPublicUserProfiles(ids, database, services)).resolves.toHaveProperty("size", 51);
+  expect(mockCallableInvocations).toHaveLength(priorCalls + 3);
+  expect(verify).toHaveBeenCalledTimes(4);
+});
+
+it.each(["switch", "logout", "revoke"])("prioritizes a session %s over a token failure", async change => {
+  const { mockCallableInvocations } = await import("../__tests__/mocks/firebase");
+  const database = {} as Firestore;
+  const auth: { currentUser: object | null } = { currentUser: {} };
+  let approved = true;
+  const verify = async () => {
+    if (change === "switch") auth.currentUser = {};
+    if (change === "logout") auth.currentUser = null;
+    if (change === "revoke") approved = false;
+    throw new Error("provider unavailable");
+  };
+  const services = { firestore: database, functions: {}, auth, isSessionApproved: () => approved,
+    ensurePublicProfileAppCheckReady: verify } as unknown as import("../contexts/FirebaseServicesContext").FirebaseServices;
+  const before = mockCallableInvocations.length;
+  vi.mocked(captureError).mockClear();
+  await expect(getPublicUserProfiles(["rider"], database, services)).rejects.toThrow("account_changed");
+  expect(mockCallableInvocations).toHaveLength(before);
+  expect(captureError).not.toHaveBeenCalled();
 });

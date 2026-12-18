@@ -9,6 +9,7 @@ import type { Functions } from "firebase/functions";
 import {
   auth,
   ensureAppCheckReady,
+  ensurePublicProfileAppCheckReady,
   getAppCheckToken,
   firestore,
   functions,
@@ -23,6 +24,7 @@ export interface FirebaseServices {
   firestore: Firestore;
   functions: Functions;
   ensureAppCheckReady: (forceRefresh?: boolean) => Promise<void>;
+  ensurePublicProfileAppCheckReady: () => Promise<void>;
   getAppCheckToken: (forceRefresh?: boolean) => Promise<string | null>;
 }
 
@@ -46,7 +48,10 @@ function liveSingletonServices(): FirebaseServices {
     || singletonServices.firestore !== firestore
     || singletonServices.functions !== functions
   ) {
-    singletonServices = { auth, firestore, functions, ensureAppCheckReady, getAppCheckToken };
+    singletonServices = {
+      auth, firestore, functions, ensureAppCheckReady, getAppCheckToken,
+      ensurePublicProfileAppCheckReady: () => ensurePublicProfileAppCheckReady(),
+    };
   }
   return singletonServices;
 }

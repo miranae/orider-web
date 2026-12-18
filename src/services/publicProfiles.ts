@@ -7,6 +7,65 @@ import type { UserStats } from "@shared/types";
 import { firestore } from "./firebase";
 import { isPermissionDeniedError } from "../utils/firebaseErrors";
 import { logClientError } from "./errorLogger";
+import { captureError } from "./sentry";
+
+type AppCheckReason = "timeout" | "network" | "provider" | "throttled" | "configuration" | "empty-token" | "unknown";
+
+export class PublicProfileAppCheckError extends Error {
+  readonly code = "public-profile/app-check";
+  readonly retryable: boolean;
+
+  constructor(readonly reason: AppCheckReason) {
+    super("Public profile App Check verification failed");
+    this.name = "PublicProfileAppCheckError";
+    this.retryable = reason === "timeout" || reason === "network" || reason === "provider" || reason === "throttled";
+  }
+}
+
+export function isPublicProfileAppCheckError(error: unknown): error is PublicProfileAppCheckError {
+  return error instanceof PublicProfileAppCheckError;
+}
+
+function classifyAppCheckError(error: unknown): AppCheckReason {
+  const message = error instanceof Error ? error.message : "";
+  if (["app-check/token-timeout", "embedded-app-check/token-timeout"].includes(message)) return "timeout";
+  if (["app-check/empty-token", "embedded-app-check/empty-token"].includes(message)) return "empty-token";
+  if (["app-check/firebase-not-initialized", "app-check/not-initialized", "app-check/missing-site-key",
+    "app-check/invalid-local-debug-token", "embedded-app-check/not-initialized"].includes(message)) return "configuration";
+  const { code, customData } = (error ?? {}) as { code?: string; customData?: { httpStatus?: number } };
+  switch (code) {
+    case "appCheck/fetch-network-error": return "network";
+    case "appCheck/recaptcha-error": return "provider";
+    case "appCheck/initial-throttle":
+    case "appCheck/throttled":
+    case "appCheck/fetch-status-error": {
+      const status = customData?.httpStatus;
+      if (status === 429 || (typeof status === "number" && status >= 500 && status < 600)) return "throttled";
+      return "configuration";
+    }
+    default: return "unknown";
+  }
+}
+
+async function verifyPublicProfileAppCheck(services: FirebaseServices, assertCurrent: () => void) {
+  assertCurrent();
+  try {
+    await services.ensurePublicProfileAppCheckReady();
+  } catch (error) {
+    assertCurrent();
+    const failure = new PublicProfileAppCheckError(classifyAppCheckError(error));
+    captureError(failure, {
+      tags: {
+        source: "publicProfiles.appCheck",
+        reason: failure.reason,
+        retryable: String(failure.retryable),
+        surface: services.scope ?? "web",
+      },
+    });
+    throw failure;
+  }
+  assertCurrent();
+}
 
 export interface PublicUserProfile {
   id: string;
@@ -66,12 +125,12 @@ export async function getPublicUserProfiles(userIds: readonly string[], database
   };
   assertCurrent();
   if (services && services.firestore === database && (batchUnavailableUntil.get(services.functions) ?? 0) <= Date.now()) {
-    await services.ensureAppCheckReady();
-    assertCurrent();
     try {
       const profiles = new Map<string, PublicUserProfile>();
       for (let offset = 0; offset < ids.length; offset += 50) {
         const chunk = ids.slice(offset, offset + 50);
+        await verifyPublicProfileAppCheck(services, assertCurrent);
+        assertCurrent();
         const response = (await httpsCallable<{ ids: string[] }, { profiles: Array<DocumentData & { id: string }> }>(services.functions, "getPublicUserProfiles")({ ids: chunk })).data;
         assertCurrent();
         if (!Array.isArray(response.profiles)) throw new Error("Invalid public profile batch response");
@@ -80,6 +139,7 @@ export async function getPublicUserProfiles(userIds: readonly string[], database
       return profiles;
     } catch (error) {
       assertCurrent();
+      if (isPublicProfileAppCheckError(error)) throw error;
       logClientError("getPublicUserProfiles.batch", error, { count: ids.length }, services);
       if (!["functions/not-found", "functions/unimplemented"].includes((error as { code?: string })?.code ?? "")) throw error;
       batchUnavailableUntil.set(services.functions, Date.now() + 60_000);

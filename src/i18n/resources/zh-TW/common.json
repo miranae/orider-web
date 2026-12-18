@@ -531,6 +531,10 @@
   "discipline.compact.run": "跑步",
   "discipline.compact.swim": "游泳",
   "discipline.compact.soon": "即將推出",
+  "profileVerification": {
+    "temporary": "暫時無法驗證個人資料。請稍後再試。",
+    "unavailable": "無法驗證個人資料。"
+  },
   "profileSocial": {
     "followers": "粉絲",
     "following": "追蹤中",
