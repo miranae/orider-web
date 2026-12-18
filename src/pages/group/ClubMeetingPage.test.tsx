@@ -595,6 +595,27 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     });
   });
 
+  it.each([true, false])("keeps manual course edits in a recovered draft only while its course is accessible (%s)", async accessible => {
+    fixture(false, true);
+    const track = { fileName: "route.gpx", distanceKm: 1, points: [{ lat: 37, lon: 127 }, { lat: 37.01, lon: 127 }] };
+    const edited = {
+      distanceKm: 42, elevationGainM: 500, courseStops: ["직접 적은 경유지"], courseReady: true,
+      courseCheckpoints: [{ name: "쉼터", note: "직접 적은 메모", lat: 37, lon: 127, distanceKm: 0.5, source: "course" as const }],
+    };
+    writeDraft("test-uid.club.reopen.event.new-new", {
+      ...newClubMeeting(), venue: "outdoor", title: "Recovered", place: "강변공원", courseInfoVersion: 1,
+      courseSource: { kind: "saved-course", id: "route", name: "Route" }, courseTrack: track, ...edited,
+    });
+    vi.mocked(loadSavedCourse).mockResolvedValueOnce(accessible ? {
+      id: "route", name: "Route", distanceKm: 1, elevationGainM: 10, track,
+      checkpoints: [{ name: "원본", lat: 37, lon: 127, source: "course" }],
+    } : null);
+    show("new", "/ko/club/club/meetings/new?from=event");
+    await screen.findByRole("button", { name: "서버 저장" });
+    expect(control.form?.reopenDraft).toMatchObject(accessible
+      ? edited : { title: "Recovered", courseCheckpoints: [], courseStops: [] });
+  });
+
   it("retries a temporary saved course error before allowing a reopened draft", async () => {
     fixture(false, true);
     const source = control.data!.meeting;

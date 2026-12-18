@@ -13,7 +13,7 @@ import { draftScope, readDraft } from "./meetingDrafts";
 import { missingCourseStartLocation } from "./meetingPlaceMap";
 import MeetingForm from "./MeetingForm";
 
-async function checkCourse(meeting: Meeting, services: ReturnType<typeof useFirebaseServices>) {
+async function checkCourse(meeting: Meeting, recovered: boolean, services: ReturnType<typeof useFirebaseServices>) {
   const { courseSource: source } = meeting;
   let plan: CoursePlan | undefined;
   if (source?.kind === "saved-course" && source.id && /^[A-Za-z0-9_-]{1,128}$/.test(source.id)) {
@@ -33,6 +33,8 @@ async function checkCourse(meeting: Meeting, services: ReturnType<typeof useFire
     return meeting;
   }
   if (plan && (meeting.venue === "indoor" ? source?.kind === "builtin" : source?.kind === "saved-course")) {
+    // 복구한 초안은 코스를 아직 쓸 수 있는지만 확인한다. 원본을 다시 적용하면 직접 고친 체크포인트·메모·거리가 사라진다.
+    if (recovered) return meeting;
     return { ...applyCoursePlan(meeting, { ...plan, source: { ...plan.source, importedAt: source?.importedAt } }), courseReady: false };
   }
   return clearCourse(meeting);
@@ -63,7 +65,7 @@ export default function ReopenMeetingForm({ source, draftNamespace, ...props }: 
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let current = true;
-    void checkCourse(seed.candidate, services).then(meeting => {
+    void checkCourse(seed.candidate, !!seed.recovered, services).then(meeting => {
       if (current) setResult({ meeting, removed: !!seed.candidate.courseSource && !meeting.courseSource });
     }, () => { if (current) setResult("error"); });
     return () => { current = false; };

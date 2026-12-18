@@ -52,13 +52,17 @@ export default function GroupRidePage() {
 
 const EMPTY_PUBLIC_MAPS = new globalThis.Map<string, PublicActivityMap | null>();
 
-function GroupRidePublicMapObserver({ activityId, onMapChange }: {
+function GroupRidePublicMapObserver({ activityId, onMapChange, onDenied }: {
   activityId: string; onMapChange: (id: string, map: PublicActivityMap | null | undefined) => void;
+  onDenied: (id: string) => void;
 }) {
-  const { maps } = usePublicActivityMaps([activityId]);
+  const { maps, deniedIds } = usePublicActivityMaps([activityId]);
   const map = maps[activityId];
+  const denied = deniedIds?.includes(activityId) ?? false;
   useEffect(() => { onMapChange(activityId, map); }, [activityId, map, onMapChange]);
   useEffect(() => () => onMapChange(activityId, undefined), [activityId, onMapChange]);
+  // 활동을 목록에서 빼면 이름·스트림·사진도 함께 사라진다.
+  useEffect(() => { if (denied) onDenied(activityId); }, [activityId, denied, onDenied]);
   return null;
 }
 
@@ -75,7 +79,7 @@ function GroupRideContent() {
   const { variant, theme } = useOriderTheme();
   const darkMapCasing = variant === theme.scheme.dark;
   const riderColors = getPersonSeriesColors(darkMapCasing ? "dark" : "light");
-  const { context: loadedActivityContext, activities: loadedActivities, loading, loadingMore, error: loadError, hasMore, limited, loadMore, refresh } = useGroupRideActivities(rideId, user);
+  const { context: loadedActivityContext, activities: loadedActivities, loading, loadingMore, error: loadError, hasMore, limited, loadMore, removeActivity, refresh } = useGroupRideActivities(rideId, user);
   const { streams, riderNames, pendingStreams, streamErrors, retryStreams } = useGroupRideReadResources(loadedActivities, loadedActivityContext, services);
   const activities = useMemo(() => loadedActivities.map((activity, index) => ({
     ...activity,
@@ -508,7 +512,7 @@ function GroupRideContent() {
   return (
     <div className="club-surface club-ride-detail">
       {activities.filter(activity => activity.userId !== user?.uid).map(activity =>
-        <GroupRidePublicMapObserver key={activity.id} activityId={activity.id} onMapChange={setPublicMap} />)}
+        <GroupRidePublicMapObserver key={activity.id} activityId={activity.id} onMapChange={setPublicMap} onDenied={removeActivity} />)}
       <Link to={`/club/${groupId}/rides`} className="text-[length:var(--ft-body-medium-size)] mb-4 inline-block" style={{ color: "var(--lime)" }}>{t("ridePage.back")}</Link>
       {group?.name && <p className="club-ride-context">{group.name}</p>}
       {/* 활동 새로 조회는 제목 아래 한 줄 버튼 대신 제목 옆 작은 아이콘으로 둔다. */}

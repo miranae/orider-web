@@ -144,6 +144,7 @@ it("clears a Firestore-loaded map without repeating the map request when the fir
     act(() => socket.onopen());
     act(() => socket.onmessage({ data: JSON.stringify({ v: 1, type: "activity_map_signal", deniedActivityIds: ["a"] }) }));
     await waitFor(() => expect(view.result.current.maps).toEqual({ a: null }));
+    expect(view.result.current.deniedIds).toEqual(["a"]);
     expect(m.load).not.toHaveBeenCalled();
   } finally { view.unmount(); }
 });
@@ -153,7 +154,15 @@ it("drops the cached map on Firestore denial without fetching it again", async (
   await waitFor(() => expect(view.result.current.maps.a).toEqual(map));
   act(() => m.listeners[0]!.error(Object.assign(new Error("denied"), { code: "permission-denied" })));
   expect(view.result.current.maps.a).toBeNull();
+  expect(view.result.current.deniedIds).toEqual(["a"]);
   expect(m.load).toHaveBeenCalledOnce();
+});
+it("does not report a missing map as an access denial", async () => {
+  m.load.mockResolvedValue(null);
+  const { result } = renderHook(() => usePublicActivityMaps(["a"]));
+  signal("a", 1);
+  await waitFor(() => expect(result.current.maps).toEqual({ a: null }));
+  expect(result.current.deniedIds).toBeUndefined();
 });
 
 it("loads once every signal has a baseline and never polls", async () => {
