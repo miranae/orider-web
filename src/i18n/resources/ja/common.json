@@ -531,6 +531,10 @@
   "discipline.compact.run": "ラン",
   "discipline.compact.swim": "水泳",
   "discipline.compact.soon": "準備中",
+  "profileVerification": {
+    "temporary": "プロフィールを一時的に確認できません。しばらくしてからもう一度お試しください。",
+    "unavailable": "プロフィールを確認できませんでした。"
+  },
   "profileSocial": {
     "followers": "フォロワー",
     "following": "フォロー中",
