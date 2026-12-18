@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react';
 import { useEmbeddedNavigation } from '../embedded/EmbeddedNavigationContext';
-import { embeddedInternalDestination } from '../embedded/hubNavigation';
+import { embeddedInternalDestination, embeddedNativeMeetingDestination } from '../embedded/hubNavigation';
 import { useNavigate, useParams, useLocation, type NavigateOptions } from 'react-router-dom';
 import { isDetailRoute, resolveDetailHub } from "../config/navHubs";
 import { detectLangFromPath, stripLangPrefix, SUPPORTED_LANGS } from '../i18n/detector';
@@ -50,6 +50,8 @@ export function useLocalizedNavigate() {
       const embedded = embeddedInternalDestination(location.pathname, to, location.search);
       if (embedded) { navigate(embedded, opts); return; }
       const norm = to.startsWith('/') ? to : '/' + to;
+      const nativeMeeting = hostNavigate && embeddedNativeMeetingDestination(location.pathname, norm);
+      if (hostNavigate && nativeMeeting) { hostNavigate(nativeMeeting); return; }
       const target = hasLangPrefix(norm) ? norm : `/${lang ?? 'ko'}${norm}`;
       if (hostNavigate && target.split(/[?#]/)[0] !== location.pathname) { hostNavigate(target); return; }
       const hub = resolveDetailHub(stripLangPrefix(location.pathname), location.state);
