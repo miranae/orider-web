@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { IsolationError, reviewProviderBatches, claudeJsonSchema, claudeModelArgs, reviewerOrder, parseReview, reviewBinding, reviewWithFallback, runChild, validateSelfReview } from "./merge-review.mjs";
+import { reviewPrompt } from "./review-policy.mjs";
 
 function fixture(t) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "merge-review-")));
@@ -157,6 +158,8 @@ test("Claude schema drops only the draft 2020-12 declaration the CLI rejects", (
 });
 
 test("the finding severity controls Codex, Claude and self review verdicts", async t => {
+  const noBlocker = "BLOCKER: none found in the supplied diff and dependency context.";
+  const observedReport = noBlocker + " Checked: in the embed, trackClubJourney picks trackEmbedded(services.functions.app) from the injected services.scope, so it does not touch the regular Firebase singleton. The reopen draft keys and request scopes include the uid (P4). The ClubMeetingPage key includes the uid and from, and the async effects use current flags, so late responses after an account switch are discarded. MeetingContinuation reads one list page once and does not fetch further pages automatically (P15).";
   const cases = [
     ["MAJOR src/page.ts:1 undefined Firebase", "BLOCK", "PASS"],
     ["- **MAJOR** src/page.ts:1 pagination fails", "BLOCK", "PASS"],
@@ -172,6 +175,23 @@ test("the finding severity controls Codex, Claude and self review verdicts", asy
     ["MAJOR: src/page.ts:7 pagination fails\rBLOCKER: src/auth.ts:42 permission bypass", "BLOCK", "BLOCK"],
     ["__BLOCKER__ src/auth.ts:42 permission bypass", "PASS", "BLOCK"],
     ["BLOCKER는 없습니다.", "PASS", "PASS"],
+    ["BLOCKER: none found", "PASS", "PASS"],
+    ["  - [x] **blocker**: NONE FOUND.  ", "BLOCK", "PASS"],
+    ["BLOCKER: 없음", "BLOCK", "PASS"],
+    ["BLOCKER — 없음", "BLOCK", "PASS"],
+    ["1. [BLOCKER] 미발견.", "BLOCK", "PASS"],
+    ["MAJOR: src/page.ts:1 broken\r\n" + noBlocker + " Checked: diff, dependency context, call sites.", "BLOCK", "PASS"],
+    [observedReport, "BLOCK", "PASS"],
+    [observedReport + " However, one call leaks account data.", "PASS", "BLOCK"],
+    ["BLOCKER: none of the callers check auth", "PASS", "BLOCK"],
+    ["BLOCKER: none found, but auth is bypassed", "PASS", "BLOCK"],
+    ["BLOCKER: 없음. 단, 인증 우회 가능", "PASS", "BLOCK"],
+    ["BLOCKER:", "PASS", "BLOCK"],
+    [noBlocker + " Checked: diff, BLOCKER: account data exposed.", "PASS", "BLOCK"],
+    [noBlocker + " Checked: diff, call sites lack authorization.", "PASS", "BLOCK"],
+    [noBlocker + "\u2028- [x] BLOCKER: src/auth.ts:42 permission bypass", "PASS", "BLOCK"],
+    ["__BLOCKER__ src/auth.ts:42 permission bypass\r" + noBlocker, "PASS", "BLOCK"],
+    [noBlocker + "\nAdditional context", "BLOCK", "BLOCK"],
   ];
   for (const [findings, verdict, expected] of cases) {
     const response = { verdict, findings };
@@ -185,6 +205,19 @@ test("the finding severity controls Codex, Claude and self review verdicts", asy
     ] });
     assert.equal(result.state, expected);
   }
+});
+
+test("both review scopes reserve BLOCKER lines for actual findings", () => {
+  for (const scope of ["blockers-only", "all-findings"]) {
+    const prompt = reviewPrompt(scope);
+    assert.match(prompt, /실제 BLOCKER 지적이 없으면 BLOCKER:로 시작하는 줄을 작성하지 마라/);
+    assert.match(prompt, /제공된 diff와 의존성 문맥에서 BLOCKER 미발견/);
+  }
+});
+
+test("a Claude error cannot pass with a no-blocker report", () => {
+  const response = { is_error: true, structured_output: { verdict: "BLOCK", findings: "BLOCKER: none found" } };
+  assert.equal(parseReview(JSON.stringify(response), "claude"), null);
 });
 
 test("review evidence binds dependency context and prompt policy as well as the diff", t => {
@@ -224,6 +257,16 @@ test("an unavailable batch cannot turn partial PASS into a complete PASS", async
   const actual = await reviewWithFallback({ ...f, providers });
   assert.equal(actual.state, "needs-self-review");
   assert.equal(actual.attempts.length, 2);
+});
+
+test("a no-blocker batch passes without masking another batch's result", async () => {
+  const noBlocker = { code: 0, stdout: JSON.stringify({ verdict: "BLOCK", findings: "BLOCKER: none found" }) };
+  const advisory = { code: 0, stdout: JSON.stringify({ verdict: "PASS", findings: "MAJOR: src/page.ts:1 broken" }) };
+  for (const [other, expected] of [[advisory, "PASS"], [result("BLOCK"), "BLOCK"], [unavailable(), "batch_unavailable"]]) {
+    const actual = await reviewProviderBatches(["a", "b"], "codex", async (_input, index) => index ? other : noBlocker);
+    assert.equal(actual.batches[0].state, "PASS");
+    assert.equal(actual.reason ?? parseReview(actual.stdout).verdict, expected);
+  }
 });
 
 test("batch isolation failures are fatal and stop scheduling additional inputs", async () => {
