@@ -123,6 +123,7 @@ export default function MeetingForm({
   const placeStartCheckId = useId();
   const placeFixedId = useId();
   const formRef = useRef<HTMLFormElement>(null);
+  const previewErrorRef = useRef<HTMLDivElement>(null);
   const autoPlace = useRef<string | null>(recovery.autoPlace ?? null);
   // 「코스 출발 지점에서 모여요」를 켜기 전에 주최자가 적어 둔 집결 장소 — 다시 끄면 돌려준다.
   const customPlace = useRef("");
@@ -353,6 +354,11 @@ export default function MeetingForm({
   }, [draft, stopText, scope, recovery.error, baseRevision, firebaseServices]);
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    // 모바일에서는 긴 미리보기 첫 화면에서도 게시할 수 있어 본문 끝의 오류를 직접 보여 준다.
+    if (existing || !preview || saving || !saveError || !window.matchMedia("(width < 64rem)").matches) return;
+    previewErrorRef.current?.scrollIntoView({ block: "center" });
+  }, [existing, preview, saveError, saving]);
   /** 생성·일정 변경 모두 서버와 같은 경계(현재 시각 이하 거부)로 막는다. */
   const startNotFuture = () => {
     const scheduleChanged = draft.date !== initial.date || draft.time !== initial.time;
@@ -608,7 +614,7 @@ export default function MeetingForm({
             )}
           </section>
           {saveError && (
-            <div className="cp-error" role="alert">
+            <div ref={previewErrorRef} className="cp-error" role="alert">
               <Resolvable resolve={fixResolve()}>{saveError}</Resolvable>
             </div>
           )}

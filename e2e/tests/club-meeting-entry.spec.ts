@@ -194,7 +194,9 @@ test.describe("Mobile date confirmation", () => {
     test(`mobile: long meeting preview keeps date confirmation beside publish (${name})`, async ({ page }, info) => {
       test.skip(info.project.name !== "mobile", "Mobile preview layout");
       await page.setViewportSize({ width, height });
-      await page.goto(`/e2e/fixtures/club-meeting-entry.html?lang=${lang}&role=leader&${embedded ? "embed" : "mobile-shell"}`);
+      const shell = embedded ? "embed" : "mobile-shell";
+      const failure = name === "web" ? "&fail-first-create" : "";
+      await page.goto(`/e2e/fixtures/club-meeting-entry.html?lang=${lang}&role=leader&${shell}${failure}`);
       const ko = lang === "ko";
       const button = (name: string) => page.getByRole("button", { name, exact: true });
       if (!embedded) {
@@ -267,6 +269,18 @@ test.describe("Mobile date confirmation", () => {
         await changedCheck.focus();
         await page.keyboard.press("Space");
         await expect(publish).toBeEnabled();
+
+        // Submit while the end of the long preview is outside the scrollport.
+        await scroller.evaluate(node => node.scrollTo(0, 0));
+        await publish.tap();
+        const error = page.getByRole("alert").filter({ hasText: "저장 또는 최신 상태 확인에 실패했어요." });
+        await expect(error).toBeInViewport({ ratio: 1 });
+        const errorBox = (await error.boundingBox())!;
+        expect(errorBox.y + errorBox.height).toBeLessThanOrEqual((await label.boundingBox())!.y);
+        await expect(changedCheck).toBeChecked();
+        await expect(publish).toBeEnabled();
+        await publish.tap();
+        await expect(page).toHaveURL("/ko/club/fixture/meetings/created");
       }
     });
   }
