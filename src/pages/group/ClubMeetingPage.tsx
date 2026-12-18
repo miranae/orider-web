@@ -113,6 +113,11 @@ function ClubMeetingContent({
   const meetingPath = (eventId: string) => `/club/${groupId}/meetings/${eventId}`;
   const editDetail = mode === "edit" && meetingId ? meetingPath(meetingId) : null;
   const dedicatedEdit = embedded && !!editDetail && !!embeddedEventDetailDestination(location.pathname, editDetail);
+  const reportOpenFailure = useCallback((error: unknown) => {
+    setOpenFailed(true);
+    const code = error instanceof DOMException ? error.name : "unknown";
+    logClientError("ClubMeetingPage.openSavedMeeting", new Error("Could not open saved meeting"), { code }, services);
+  }, [services]);
   const openSavedMeeting = useCallback((eventId: string) => {
     const path = `/club/${groupId}/meetings/${eventId}`;
     try {
@@ -120,11 +125,21 @@ function ClubMeetingContent({
       navigate(path, embedded ? { replace: true } : undefined);
       setOpenFailed(false);
     } catch (error) {
-      setOpenFailed(true);
-      const code = error instanceof DOMException ? error.name : "unknown";
-      logClientError("ClubMeetingPage.openSavedMeeting", new Error("Could not open saved meeting"), { code }, services);
+      reportOpenFailure(error);
     }
-  }, [backTo, embedded, groupId, mode, navigate, services]);
+  }, [backTo, embedded, groupId, mode, navigate, reportOpenFailure]);
+  const commitCompletion = (completion: MeetingSave) => {
+    // Commit the completed history entry before opening the native surface or returning to detail.
+    pendingOpen.current = completion;
+    try {
+      navigateInternal(location.pathname + location.search + location.hash, {
+        replace: true, state: { ...location.state, meetingSave: completion },
+      });
+    } catch (error) {
+      pendingOpen.current = null;
+      reportOpenFailure(error);
+    }
+  };
   useEffect(() => {
     const pending = pendingOpen.current;
     if (!pending || completedSave?.scope !== pending.scope || completedSave.eventId !== pending.eventId) return;
@@ -193,7 +208,10 @@ function ClubMeetingContent({
           ? "clubMeetingPageCopy.created_but_not_opened"
           : "clubMeetingPageCopy.updated_but_not_opened") : undefined}
         actions={[
-          { label: clubText("clubMeetingPageCopy.reopen_meeting"), variant: "primary", onClick: () => openSavedMeeting(completion.eventId) },
+          { label: clubText("clubMeetingPageCopy.reopen_meeting"), variant: "primary", onClick: () => {
+            if (embedded && !completedSave) commitCompletion(completion);
+            else openSavedMeeting(completion.eventId);
+          } },
           { label: clubText("clubMeetingPageCopy.back_to_club"), onClick: () => {
             if (!backTo(clubPath)) navigate(clubPath, { replace: true });
           } },
@@ -334,15 +352,8 @@ function ClubMeetingContent({
             if (!mounted.current || currentAuthoringScope.current !== authoringScope) return;
             const completion = { scope: authoringScope, eventId };
             saved.current = completion;
-            if (embedded) {
-              // Commit the completed history entry before opening the native surface or returning to detail.
-              pendingOpen.current = completion;
-              navigateInternal(location.pathname + location.search + location.hash, {
-                replace: true, state: { ...location.state, meetingSave: completion },
-              });
-            } else {
-              openSavedMeeting(eventId);
-            }
+            if (embedded) commitCompletion(completion);
+            else openSavedMeeting(eventId);
           }}
         />
       )}
@@ -389,6 +400,7 @@ function ServerMeetingDetail({
 }) {
   const { setClubMeetingRecruitment, cancelClubMeeting, clubMeetingAttendance, publishClubMeetingNotice, confirmClubMeetingNotice, saveClubMeetingTeams, finishClubMeeting } = useClubMeetingsApi();
   const { t: clubText } = useTranslation("clubMeeting");
+  const services = useFirebaseServices();
   const hostNavigate = useEmbeddedNavigation();
   const hostCapabilities = useEmbeddedHostCapabilities();
   const meeting = data.meeting;
@@ -606,9 +618,11 @@ function ServerMeetingDetail({
             setFailure("");
             try {
               hostNavigate(meetingRidePath(data.groupId, data.eventId));
-            } catch {
+            } catch (error) {
               rideRequestUntil.current = 0;
               setFailure(clubText("clubMeetingPageCopy.could_not_open_ride_preparation"));
+              const code = error instanceof DOMException ? error.name : "unknown";
+              logClientError("ClubMeetingPage.openRidePreparation", new Error("Could not open ride preparation"), { code }, services);
             }
           }}>
           {clubText("meetingAccess.ride")}

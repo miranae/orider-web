@@ -241,8 +241,31 @@ describe("embedded meeting creation", () => {
     expect(create).toHaveBeenCalledTimes(2);
   }, 15000);
 
+  it("retries completion and opening after history rejects replacement without saving again", async () => {
+    const { send, create, publish, eventId } = await preview("outdoor");
+    const replace = vi.spyOn(window.history, "replaceState").mockImplementationOnce(() => {
+      throw new DOMException("history unavailable", "SecurityError");
+    });
+    try {
+      fireEvent.click(publish);
+      expect(await screen.findByText("모임을 만들었지만 상세 화면을 열지 못했어요.")).toBeVisible();
+    } finally {
+      replace.mockRestore();
+    }
+    expect(publish).not.toBeInTheDocument();
+    expect(send.mock.calls.filter(([type]) => type === "navigation.openNative")).toEqual([]);
+    expect(logClientError).toHaveBeenCalledWith("ClubMeetingPage.openSavedMeeting", expect.any(Error),
+      { code: "SecurityError" }, expect.objectContaining({ functions: isolated.functions }));
+    fireEvent.click(screen.getByRole("button", { name: "모임 다시 열기" }));
+    await waitFor(() => expect(send.mock.calls.filter(([type]) => type === "navigation.openNative")).toEqual([
+      ["navigation.openNative", { path: `/ko/club/club-lara/meetings/${eventId}` }],
+    ]));
+    expect(screen.getByTestId("history-action")).toHaveTextContent("REPLACE");
+    expect(create).toHaveBeenCalledTimes(1);
+  }, 15000);
+
   it("ignores the result when the author returns to the club during creation", async () => {
-    const { create, read, publish, eventId } = await preview("outdoor");
+    const { send, create, read, publish, eventId } = await preview("outdoor");
     const response = deferred();
     create.mockImplementationOnce(async () => { await response.ready; return { data: { eventId } }; });
     fireEvent.click(publish);
@@ -252,6 +275,7 @@ describe("embedded meeting creation", () => {
     await act(async () => response.release());
     expect(window.location.pathname).toBe("/ko/embed/clubs/club-lara");
     expect(read).not.toHaveBeenCalled();
+    expect(send.mock.calls.filter(([type]) => type === "navigation.openNative")).toEqual([]);
   }, 15000);
 });
 
@@ -332,7 +356,7 @@ describe("meeting detail and edit navigation", () => {
   }, 15000);
 
   it("returns a dedicated edit to the existing detail after closing or saving", async () => {
-    const detail = "/ko/embed/event/first/meeting/club-lara/first";
+    const detail = "/ko/embed/event/first/meeting/club-lara/first/";
     const update = stubMeetingWrites(meetingItem("first"));
     const { send } = await openClub({ dedicated: true, startPath: detail });
     const edit = () => screen.findByRole("button", { name: "모임 수정" }, { timeout: 10000 });

@@ -15,7 +15,9 @@ export function EmbeddedLinkRouter({ children }: { children: ReactNode }) {
   const backTo = (to: string) => {
     const destination = embeddedInternalDestination(pathname, to, search)
       ?? embeddedClubDetailDestination(pathname, to, true);
-    if (depth === 0 || !destination || visited.current.get(depth - 1) !== destination.split(/[?#]/)[0]) return false;
+    const previousPath = visited.current.get(depth - 1);
+    const destinationPath = destination?.split(/[?#]/)[0];
+    if (!previousPath || !destinationPath || previousPath.replace(/\/$/, "") !== destinationPath.replace(/\/$/, "")) return false;
     navigate(-1);
     return true;
   };
