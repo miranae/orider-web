@@ -80,6 +80,19 @@ export function isAppCheckUrl(value) {
   catch { return false; }
 }
 
+export function resourceKind(value, base, type) {
+  if (isAppCheckUrl(value)) return 'app_check';
+  if (type !== 'script') return isFeedApiUrl(value) ? 'feed_api' : null;
+  try {
+    const url = new URL(value);
+    if (!['http:', 'https:'].includes(url.protocol)) return 'unknown_script';
+    if (url.origin === new URL(base).origin) return 'application_script';
+    if ((url.hostname === 'www.google.com' && url.pathname === '/recaptcha/enterprise.js')
+      || (url.hostname === 'www.gstatic.com' && /^\/recaptcha\/releases\/[^/]+\/recaptcha__[\w-]+\.js$/.test(url.pathname))) return 'recaptcha';
+    return 'external_script';
+  } catch { return 'unknown_script'; }
+}
+
 export function isCompletedListenerCancellation(value, failure) {
   try {
     const url = new URL(value);
