@@ -487,16 +487,23 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
 
   // #2306: 앱이 백그라운드에서 돌아오면 WebView 의 지도 캔버스가 검게 찍혀 정본으로 올라갔다.
   type Rgba = [number, number, number, number];
-  function mockSampledPixels(pixel: (x: number, y: number, width: number) => Rgba, webglContextLost = false) {
+  /**
+   * 모든 행이 같은 원본 해상도 화소. 한 행만 만들어 복사한다 — 화소마다(234만 번) 배열을 만들면
+   * 부하가 걸린 실행에서 이 동기 작업만으로 waitFor 제한 시간을 넘긴다.
+   */
+  function repeatedRowPixels(pixel: (x: number, width: number) => Rgba, width: number, height: number) {
+    const row = new Uint8ClampedArray(width * 4);
+    for (let x = 0; x < width; x++) row.set(pixel(x, width), x * 4);
+    const data = new Uint8ClampedArray(row.length * height);
+    for (let y = 0; y < height; y++) data.set(row, y * row.length);
+    return data;
+  }
+  function mockSampledPixels(pixel: (x: number, width: number) => Rgba, webglContextLost = false) {
     // 전역 setup 의 2D 문맥 모의를 그대로 쓰고, 업로드 캔버스 원본 해상도의 화소만 바꾼다.
     const base = document.createElement("canvas").getContext("2d") as unknown as Record<string, unknown>;
     const context = {
       ...base,
-      getImageData: (_x: number, _y: number, width: number, height: number) => {
-        const data = new Uint8ClampedArray(width * height * 4);
-        for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) data.set(pixel(x, y, width), (y * width + x) * 4);
-        return { data };
-      },
+      getImageData: (_x: number, _y: number, width: number, height: number) => ({ data: repeatedRowPixels(pixel, width, height) }),
     };
     return vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(((kind: string) =>
       kind.startsWith("webgl") ? { isContextLost: () => webglContextLost } : context) as unknown as typeof HTMLCanvasElement.prototype.getContext);
@@ -504,16 +511,12 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
   const mapBackground: Rgba = [232, 236, 228, 255];
   const routeColour: Rgba = [252, 76, 2, 255];
   /** 단색 지도 바탕 위에 1px 남북 경로 하나만 지나가는 원본 화소. */
-  const thinNorthSouthRoute = (x: number, _y: number, width: number): Rgba => x === Math.floor(width / 2) ? routeColour : mapBackground;
+  const thinNorthSouthRoute = (x: number, width: number): Rgba => x === Math.floor(width / 2) ? routeColour : mapBackground;
 
   it("judges blank pixels at full resolution so a thin route on a 2560x914 canvas is kept", () => {
     const width = 2560, height = 914;
-    const pixels = (pixel: (x: number) => Rgba) => {
-      const data = new Uint8ClampedArray(width * height * 4);
-      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) data.set(pixel(x), (y * width + x) * 4);
-      return data;
-    };
-    expect(isUniformPixelData(pixels(x => thinNorthSouthRoute(x, 0, width)))).toBe(false);
+    const pixels = (pixel: (x: number, width: number) => Rgba) => repeatedRowPixels(pixel, width, height);
+    expect(isUniformPixelData(pixels(thinNorthSouthRoute))).toBe(false);
     expect(isUniformPixelData(pixels(() => mapBackground))).toBe(true);
     expect(isUniformPixelData(pixels(() => [0, 0, 0, 255]))).toBe(true);
     expect(isUniformPixelData(pixels(() => [0, 0, 0, 0]))).toBe(true);
@@ -583,7 +586,8 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
       };
       renderWithProviders(<PublicActivityRouteThumbnail {...baseProps} captureOnly onSettled={onSettled} />,
         { authenticated: true, user: { uid: baseProps.userId } });
-      await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+      // 빈 캡처 판정은 원본 해상도(234만 화소)를 끝까지 동기로 훑어, 부하가 걸리면 기본 5초를 넘길 수 있다.
+      await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1), { timeout: 15_000 });
       await waitFor(() => expect(thumbnailAnalytics.track).toHaveBeenCalledWith("activity_map_thumbnail",
         expect.objectContaining({ reason: "capture_blank" })));
       expect(mockCallableInvocations.some(({ name }) => name === "finalizeActivityMapThumbnailUpload")).toBe(false);
@@ -591,7 +595,7 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
       canvas.mockRestore();
       resetRuntimeConfigForTests();
     }
-  });
+  }, 30_000);
 
   it("uploads a capture whose only detail is a thin north-south route", async () => {
     installSuccessfulCoordinator();
