@@ -132,8 +132,8 @@ esac`);
   const mergeCall = join(dir, "merge-call");
   const accept = ["--accept-review-blockers", "7,8"];
   const run = (flags, { expected = head, failure = "", mergeState = "CLEAN" } = {}) => {
-    // 게이트 전체를 실제 bash·git·node 프로세스로 돌린다. 봇 기기에서 리뷰·다른 게이트와 겹치면
-    // 정상 실행도 20초를 넘겨 ETIMEDOUT 이 났다. 이 제한은 속도 기준이 아니라 멈춤 방지용이다.
+    // Each run executes the whole gate script and spawns many git/node processes. With several gates running
+    // on one machine that exceeds 20s without hanging, so this limit only guards against a real hang.
     const { status, stdout, stderr, error } = spawnSync("bash", ["scripts/merge-pr.sh", "1", ...flags], {
       cwd: repo, encoding: "utf8", timeout: 120_000,
       env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}`, MERGE_PR_EXPECTED_HEAD_SHA: expected,
