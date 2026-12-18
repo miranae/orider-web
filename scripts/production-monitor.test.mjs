@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, delimiter } from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classify, delayUntil, deploymentObservation, sourceAttemptPaths, isFeedApiUrl, isAppCheckUrl, isCompletedListenerCancellation, assertDeploymentCheckpoint } from './production-monitor-lib.mjs';
+import { classify, delayUntil, deploymentObservation, sourceAttemptPaths, isFeedApiUrl, isAppCheckUrl, resourceKind, isCompletedListenerCancellation, assertDeploymentCheckpoint } from './production-monitor-lib.mjs';
 const healthy = { httpStatus: 200, rootVisible: true, cards: 3, cardContentVisible: true };
 test('rendered shell and HTTP 200 do not prove a feed', () => {
   assert.equal(classify({ ...healthy, cards: 0 }), 'feed_timeout');
@@ -21,6 +21,27 @@ test('API, boot and chunk failures win over stale cards', () => {
   assert.equal(classify({ ...healthy, chunkErrors: ['404'] }), 'boot_or_chunk_error');
   assert.equal(classify({ ...healthy, pageErrors: ['boot'] }), 'boot_or_chunk_error');
   assert.equal(classify({ ...healthy, rootVisible: false }), 'boot_error');
+});
+test('script attribution distinguishes the app, observed dependencies and unknown console sources', () => {
+  const base = 'https://orider.co.kr';
+  const kind = url => resourceKind(url, base, 'script');
+  assert.equal(kind(`${base}/assets/index.js`), 'application_script');
+  assert.equal(kind('https://www.google.com/recaptcha/enterprise.js?render=fixture'), 'recaptcha');
+  assert.equal(kind('https://www.gstatic.com/recaptcha/releases/version/recaptcha__en.js'), 'recaptcha');
+  assert.equal(kind('https://www.google.com/other.js'), 'external_script');
+  assert.equal(kind('https://www.google.com.example.test/recaptcha/enterprise.js'), 'external_script');
+  assert.equal(kind(''), 'unknown_script');
+  assert.equal(kind('blob:null/id'), 'unknown_script');
+  assert.equal(resourceKind('https://content-firebaseappcheck.googleapis.com/fixture', base, 'fetch'), 'app_check');
+  assert.equal(resourceKind('https://firestore.googleapis.com/fixture', base, 'fetch'), 'feed_api');
+});
+test('external failures preserve the distinction between missing root, missing feed and rendered cards', () => {
+  const degraded = { ...healthy, dependencyErrors: [{ classification: 'external_script', status: 404 }] };
+  assert.equal(classify(degraded), 'healthy_cards');
+  assert.equal(classify({ ...degraded, rootVisible: false, cards: 0 }), 'boot_error');
+  assert.equal(classify({ ...degraded, cards: 0 }), 'feed_timeout');
+  assert.equal(classify({ ...degraded, cards: 0, apiErrors: ['fetch failed'] }), 'api_error');
+  assert.equal(classify({ ...degraded, chunkErrors: ['unknown console source'] }), 'boot_or_chunk_error');
 });
 test('five minutes are measured from success, not checkout or dev merge', () => {
   const at = '2026-10-27T03:00:00Z'; const now = Date.parse(at);
