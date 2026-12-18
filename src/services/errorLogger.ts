@@ -1,4 +1,5 @@
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
+import { sanitizeYearReadContext } from "./yearReadDiagnostics";
 import { captureError } from "./sentry";
 import { getRuntimeConfig } from "./runtimeConfig";
 import { approvedCallableEndpoint, postApprovedCallable } from "../embedded/approvedCallableGateway";
@@ -128,10 +129,12 @@ export function logClientError(
 ) {
   // These lifecycle diagnostics contain no account data. App Check allows recording
   // failures before host approval or during revocation without borrowing a user's token.
-  const anonymousMessage = services?.isSessionApproved ? EMBEDDED_ANONYMOUS_FAILURES.get(source) : undefined;
+  const yearRead = source === "useYearActivities.calendar" || source === "useYearActivities.load";
+  const anonymousMessage = yearRead ? "year-read-failed"
+    : services?.isSessionApproved ? EMBEDDED_ANONYMOUS_FAILURES.get(source) : undefined;
   const anonymousDiagnostic = anonymousMessage !== undefined;
   const diagnosticError = anonymousMessage === undefined ? error : new Error(anonymousMessage);
-  const diagnosticContext = anonymousDiagnostic ? anonymousEmbeddedContext(source, context) : context;
+  const diagnosticContext = yearRead ? sanitizeYearReadContext(context) : anonymousDiagnostic ? anonymousEmbeddedContext(source, context) : context;
   const message = diagnosticError instanceof Error ? diagnosticError.message : String(diagnosticError);
   const sessionAuth = services ? services.auth : auth;
   const user = anonymousDiagnostic ? null : requestViewer === undefined ? sessionAuth?.currentUser : requestViewer;
@@ -140,11 +143,12 @@ export function logClientError(
     && (user?.metadata?.lastSignInTime ?? "") === signedInAt
     && services?.isSessionApproved?.(user ?? null) !== false && isRequestCurrent?.() !== false);
   const requestState = requestIsCurrent() ? "current" : "expired";
-  const sourceId = typeof context?.sourceId === "string" ? context.sourceId : "";
+  const sourceId = !anonymousDiagnostic && typeof context?.sourceId === "string" ? context.sourceId : "";
   if (shouldSuppressClientError(recentErrorsFor(services, user), source, message, `${signedInAt}:${requestState}:${dedupeScope}:${sourceId}`)) return;
 
   // Sentry 에 전송 (lazy-loaded, init 전이면 큐에 저장 → load 시 flush)
-  captureError(
+  // Year reads use the App Check-only POST to avoid ambient Sentry user, breadcrumbs and replay.
+  if (!yearRead) captureError(
     diagnosticError instanceof Error ? diagnosticError : new Error(message),
     { tags: { source }, extra: diagnosticContext }
   );
@@ -169,7 +173,7 @@ export function logClientError(
     let dispatched = false;
     try {
       // 토큰 읽기를 주입하지 않은 services 는 SDK callable 로 보낸다.
-      if (services?.isSessionApproved || (config.useEmulators !== true && (!services || services.getAppCheckToken))) {
+      if (anonymousDiagnostic || services?.isSessionApproved || (config.useEmulators !== true && (!services || services.getAppCheckToken))) {
         // SDK callable은 전송 직전에 토큰을 다시 읽고 실패하면 헤더를 생략한다. 확인한 토큰을 그대로 전송한다.
         const endpoint = approvedCallableEndpoint(config, endpointScope, config.firebaseFunctionsRegion || "us-central1", "logClientError");
         if (!endpoint) throw new Error("embedded-error-backup-endpoint-unavailable");
@@ -218,7 +222,7 @@ export function logClientError(
           code === "functions/unauthenticated" || code === "functions/permission-denied") {
         budget.retryAt = Date.now() + BACKUP_MINUTE_MS;
       }
-      const backupFailure = services?.isSessionApproved ? { source, phase: backupPhase, status: backupStatus } : undefined;
+      const backupFailure = !yearRead && services?.isSessionApproved ? { source, phase: backupPhase, status: backupStatus } : undefined;
       if (backupFailure) {
         captureError(new Error("embedded-error-backup-failed"), { tags: { source: "errorLogger.embeddedBackup" }, extra: backupFailure });
       }
