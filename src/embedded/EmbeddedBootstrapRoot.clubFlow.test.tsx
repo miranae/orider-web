@@ -14,6 +14,12 @@ import { clearDepartedMeetingInvite, stashMeetingInvite } from "../features/grou
 import { resetRuntimeConfigForTests } from "../services/runtimeConfig";
 import type { EmbeddedBridge, HostBridgeEnvelope } from "./bridge";
 import EmbeddedBootstrapRoot from "./EmbeddedBootstrapRoot";
+// 표면과 이 흐름이 lazy 로 여는 실제 페이지를 수집 단계에서 미리 변환해 둔다. 게이트 부하에서는 첫 테스트가 세 페이지의
+// 변환·로드를 차례로 기다리다 제한 시간을 넘겼다. lazy()·Suspense 경로는 그대로 타고, 캐시된 모듈로 풀린다.
+import "./surfaces/ClubDetailSurface";
+import "../pages/group/ClubHomePage";
+import "../pages/group/ClubMeetingPage";
+import "../pages/group/GroupDashboardPage";
 
 const isolated = vi.hoisted(() => ({
   auth: { currentUser: null as { uid: string; getIdToken?: () => Promise<string> } | null, authStateReady: vi.fn().mockResolvedValue(undefined) },
@@ -81,7 +87,8 @@ async function openClub(detailReady?: Promise<void>) {
   return { view, send, factory, emit, dispose };
 }
 
-// 앱 전체를 띄우는 통합 테스트라 단독으로도 3초 안팎 걸린다 — 게이트처럼 부하가 높을 때 기본 5초에 걸리지 않게 여유를 준다.
+// 앱 전체를 띄워 화면 셋을 오가는 통합 테스트다. 안쪽 대기(최대 10초 + 5초씩 여러 번)의 합이 15초를 넘으므로,
+// 게이트 부하에서 개별 대기보다 전체 제한이 먼저 끝나지 않게 이 테스트에만 30초를 준다.
 it("opens the real meeting form, pops back to its parent, and replaces the news tab without reopening the session", async () => {
   const { view, send, factory, emit, dispose } = await openClub();
   const create = await screen.findByRole("link", { name: "모임 만들기" });
@@ -89,8 +96,7 @@ it("opens the real meeting form, pops back to its parent, and replaces the news 
   expect(screen.getAllByRole("link", { name: "모임 만들기" })).toHaveLength(1);
   expect(screen.getByRole("link", { name: "모임", exact: true })).toHaveAttribute("aria-current", "page");
   fireEvent.click(create);
-  // 파일의 첫 테스트라 lazy ClubMeetingPage 모듈을 여기서 처음 변환·로드한다. 라우터 전환은 로드가 끝날 때까지
-  // 이전 화면(POP)을 유지하므로, 게이트 부하에서는 기본 1초 대기를 넘길 수 있다 — 첫 로드 대기에만 여유를 준다.
+  // 라우터 전환은 새 화면이 준비될 때까지 이전 화면(POP)을 유지한다 — 게이트 부하에서 무거운 첫 렌더에 여유를 준다.
   await screen.findByRole("heading", { name: "모임 준비하기" }, { timeout: 10000 });
   expect(screen.getByTestId("history-action")).toHaveTextContent("PUSH");
   expect(screen.queryByRole("link", { name: "모임 만들기" })).not.toBeInTheDocument();
@@ -118,7 +124,7 @@ it("opens the real meeting form, pops back to its parent, and replaces the news 
   view.unmount();
   window.history.replaceState(null, "", "/");
   expect(dispose).toHaveBeenCalledTimes(1);
-}, 15000);
+}, 30000);
 
 
 describe("embedded meeting creation", () => {
