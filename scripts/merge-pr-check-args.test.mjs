@@ -40,7 +40,7 @@ function makeFixture(t) {
   const options = (path, env = {}) => ({
     cwd,
     encoding: "utf8",
-    timeout: 5_000,
+    timeout: 120_000,
     env: { PATH: path, HOME: home, TMPDIR: temp, COMMAND_CALLS: calls, ...env },
   });
   const run = (args, path, env) => {

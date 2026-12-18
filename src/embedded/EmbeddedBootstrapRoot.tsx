@@ -810,6 +810,12 @@ export default function EmbeddedBootstrapRoot({
         ...controlServices, firestore, scope: "embedded",
         isSessionApproved: isSurfaceSessionApproved,
         // 공유 웹 서비스가 App Check를 기다리는 동안에도 호스트는 표면 승인을 철회할 수 있다.
+        ensurePublicProfileAppCheckReady: async () => {
+          const viewer = controlServices.auth.currentUser;
+          if (!isSurfaceSessionApproved(viewer)) throw new Error("account_changed");
+          await controlServices.getAppCheckToken(false);
+          if (!isSurfaceSessionApproved(viewer)) throw new Error("account_changed");
+        },
         ensureAppCheckReady: async forceRefresh => {
           const viewer = controlServices.auth.currentUser;
           if (!isSurfaceSessionApproved(viewer)) throw new Error("account_changed");

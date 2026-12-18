@@ -10,7 +10,7 @@ export const group = {
 };
 export const user = { uid: role === "leader" ? "fixture-host" : "fixture-member", isAnonymous: false, displayName: "Fixture rider" };
 // 미리보기의 코스 지도(RouteMap)가 로그인 변화를 구독한다 — 가짜 auth 도 구독 해제 함수를 돌려줘야 화면이 죽지 않는다.
-export const services = { auth: { currentUser: user, onIdTokenChanged: () => () => {} }, firestore: {}, functions: {}, scope: "web", ensureAppCheckReady: async () => {} };
+export const services = { auth: { currentUser: user, onIdTokenChanged: () => () => {} }, firestore: {}, functions: {}, scope: "web", ensureAppCheckReady: async () => {}, ensurePublicProfileAppCheckReady: async () => {} };
 export const useAuth = () => ({ user, loading: false, signIn: async () => {} });
 export const useGroup = () => ({ group, loading: false, error: null, retry: () => {} });
 export const useGroupMemberRole = () => ({ role, loading: false, error: null, retry: () => {} });
@@ -26,11 +26,16 @@ export const loadCourseSource = async () => course;
 export const doc = () => ({});
 export const onSnapshot = () => () => {};
 let created: Meeting | undefined;
+let failNextCreation = params.has("fail-first-create");
 const api = {
   listClubMeetings: async () => ({ meetings: [], nextCursor: null }),
   getClubMeetingDiscord: async () => ({ available: false }),
   createClubMeeting: async (groupId: string, meeting: Meeting) => {
     if (groupId !== group.id || created) throw new Error("unexpected creation");
+    if (failNextCreation) {
+      failNextCreation = false;
+      throw new Error("Fixture network failure");
+    }
     created = { ...meeting, hostId: user.uid, id: "created" };
     return { eventId: created.id };
   },
