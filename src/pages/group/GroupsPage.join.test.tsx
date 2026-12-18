@@ -229,21 +229,40 @@ describe("GroupsPage join results", () => {
   });
 
   it.each(["appCheck/initial-throttle", "appCheck/throttled"])("honors provider cooldown without sending or automatically retrying a join (%s)", async code => {
-    vi.mocked(ensureAppCheckReady).mockRejectedValue(Object.assign(new Error("provider private detail"), {
-      code, customData: { time: "00m:01s" },
-    }));
-    renderPage();
-    fireEvent.change(screen.getByPlaceholderText("초대 코드 입력"), { target: { value: "ABCD1234" } });
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "가입" })); });
-    expect(screen.getByRole("alert")).toHaveTextContent("가입 신청을 보내지 못했습니다");
-    expect(screen.queryByText("provider private detail")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "가입" })).toBeDisabled();
-    expect(screen.getByPlaceholderText("초대 코드 입력")).toHaveValue("ABCD1234");
-    fireEvent.click(screen.getByRole("button", { name: "가입" }));
-    const callsAfterClick = vi.mocked(ensureAppCheckReady).mock.calls.length;
-    await waitFor(() => expect(screen.getByRole("button", { name: "가입" })).toBeEnabled(), { timeout: 2000 });
-    expect(vi.mocked(ensureAppCheckReady).mock.calls.length).toBe(callsAfterClick);
-    expect(httpsCallable).not.toHaveBeenCalledWith(expect.anything(), "joinGroupByCode");
+    vi.useFakeTimers();
+    let unmount: (() => void) | undefined;
+    try {
+      await act(async () => { ({ unmount } = renderPage()); });
+      fireEvent.change(screen.getByPlaceholderText("초대 코드 입력"), { target: { value: "ABCD1234" } });
+      // Exclude verification by providers during page setup from the join assertions.
+      vi.mocked(ensureAppCheckReady).mockClear().mockRejectedValue(Object.assign(new Error("provider private detail"), {
+        code, customData: { time: "00m:01s" },
+      }));
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "가입" })); });
+      expect(ensureAppCheckReady).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("alert")).toHaveTextContent("가입 신청을 보내지 못했습니다");
+      expect(screen.queryByText("provider private detail")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "가입" })).toBeDisabled();
+      expect(screen.getByPlaceholderText("초대 코드 입력")).toHaveValue("ABCD1234");
+      expect(httpsCallable).not.toHaveBeenCalledWith(expect.anything(), "joinGroupByCode");
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(999); });
+      expect(screen.getByRole("button", { name: "가입" })).toBeDisabled();
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "가입" })); });
+      expect(ensureAppCheckReady).toHaveBeenCalledTimes(1);
+      expect(httpsCallable).not.toHaveBeenCalledWith(expect.anything(), "joinGroupByCode");
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      expect(screen.getByRole("button", { name: "가입" })).toBeEnabled();
+      expect(ensureAppCheckReady).toHaveBeenCalledTimes(1);
+      expect(httpsCallable).not.toHaveBeenCalledWith(expect.anything(), "joinGroupByCode");
+    } finally {
+      try {
+        unmount?.();
+      } finally {
+        vi.useRealTimers();
+      }
+    }
   });
 
   it("explains failed verification without treating it as an invalid invite or sending a join", async () => {

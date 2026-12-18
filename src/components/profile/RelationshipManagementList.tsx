@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { readOwnSubscriptionPage, readOwnBlockedPage, setActivitySubscription, unblockActivitySubscriptionTarget,
   isSubscriptionsNotDeployed, type ActivitySubscriptionRelation, type SubscriptionKind } from "../../services/activitySubscriptions";
+import { isPublicProfileAppCheckError } from "../../services/publicProfiles";
 import { logClientError } from "../../services/errorLogger";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { LocalizedLink as Link } from "../LocalizedLink";
@@ -17,7 +18,7 @@ export default function RelationshipManagementList({ uid, view }: { uid: string;
   const [page, setPage] = useState<{ items: ActivitySubscriptionRelation[]; cursor: string | null; hasMore: boolean }>({ items: [], cursor: null, hasMore: false });
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [failure, setFailure] = useState<"notDeployed" | "unavailable" | null>(null);
+  const [failure, setFailure] = useState<"notDeployed" | "unavailable" | "profileTemporary" | "profileUnavailable" | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const [actionFailed, setActionFailed] = useState(false);
@@ -31,11 +32,21 @@ export default function RelationshipManagementList({ uid, view }: { uid: string;
       if (active) setPage(previous => ({ ...next, items: cursor ? [...previous.items, ...next.items] : next.items }));
     }).catch(error => {
       if (!active) return;
+      if (isPublicProfileAppCheckError(error)) {
+        setFailure(error.retryable ? "profileTemporary" : "profileUnavailable");
+        return;
+      }
       if (!isSubscriptionsNotDeployed(error)) logClientError("friends.relationshipList", error, {}, services);
       setFailure(isSubscriptionsNotDeployed(error) ? "notDeployed" : "unavailable");
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [uid, view, cursor, attempt, services]);
+  const failureMessage = {
+    notDeployed: "activitySubscriptions.managementNotReady",
+    unavailable: "activitySubscriptions.unavailable",
+    profileTemporary: "profileVerification.temporary",
+    profileUnavailable: "profileVerification.unavailable",
+  } as const;
   const remove = async (targetUid: string) => {
     if (pending.has(targetUid)) return;
     setPending(previous => new Set(previous).add(targetUid)); setActionFailed(false);
@@ -62,7 +73,7 @@ export default function RelationshipManagementList({ uid, view }: { uid: string;
       </Button>}
     </div>)}
     {loading && <Text as="p" variant="bodySmall" role="status">{t("label.loadingHint")}</Text>}
-    {failure ? <div className="profile-social-error"><Text as="p" variant="bodySmall">{t(failure === "notDeployed" ? "activitySubscriptions.managementNotReady" : "activitySubscriptions.unavailable")}</Text>
+    {failure ? <div className="profile-social-error"><Text as="p" variant="bodySmall">{t(failureMessage[failure])}</Text>
       {failure !== "notDeployed" && <Stack direction="row" wrap><Button size="sm" variant="secondary" onClick={() => setAttempt(value => value + 1)}>{t("profileSocial.retry")}</Button></Stack>}</div>
       // 내가 구독한 사람이 없다는 문구를 누르면 사람 찾기로.
       : !loading && !page.items.length && <Text as="p" variant="bodySmall" tone="secondary"><Resolvable resolve={view === "subscriptions" ? { to: "/explore/athletes" } : undefined}>{t("profileSocial.empty")}</Resolvable></Text>}

@@ -7,7 +7,7 @@ import {
 // 임베드는 별도 Firebase app 을 쓴다 — 싱글턴 대신 주입된 인스턴스(#847).
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { logClientError } from "../services/errorLogger";
-import { getPublicUserProfiles, type PublicUserProfile } from "../services/publicProfiles";
+import { getPublicUserProfiles, isPublicProfileAppCheckError, type PublicProfileAppCheckError, type PublicUserProfile } from "../services/publicProfiles";
 import type { Group, GroupMember, GroupMemberRole } from "@shared/types";
 
 export interface GroupMemberWithProfile extends GroupMember {
@@ -155,54 +155,83 @@ export function useGroupMembers(groupId: string | undefined, maxCount?: number, 
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   const snapshotEpochRef = useRef(0);
-  const uid = auth.currentUser?.uid;
-  const scope = `${groupId ?? ""}:${accessKey ?? ""}:${uid ?? ""}`;
-  const scopeRef = useRef(scope);
+  const viewer = auth.currentUser;
+  const scope = JSON.stringify([groupId, accessKey]);
+  const profileCache = useRef<{
+    scope: string;
+    services: typeof services;
+    viewer: typeof viewer;
+    profiles: Map<string, { profile: PublicUserProfile; expires: number }>;
+  } | null>(null);
   useEffect(() => {
-    if (scopeRef.current !== scope || !groupId) { setMembers([]); scopeRef.current = scope; }
+    const previous = profileCache.current;
+    if (!previous || previous.scope !== scope || previous.services !== services || previous.viewer !== viewer) {
+      profileCache.current = { scope, services, viewer, profiles: new Map() };
+      setMembers([]);
+    }
     setError(null);
     if (!groupId) { setLoading(false); return; }
     setLoading(true);
     let cancelled = false;
-    const profiles = new Map<string, { profile: PublicUserProfile | null; expires: number }>();
+    const profiles = profileCache.current!.profiles;
+    const isCurrent = () => !cancelled && auth.currentUser === viewer && services.isSessionApproved?.(viewer) !== false;
     let pending: { key: string; promise: ReturnType<typeof getPublicUserProfiles> } | null = null;
+    let verificationError: PublicProfileAppCheckError | null = null;
     const q = maxCount
       ? query(collection(firestore, "groups", groupId, "members"), firestoreLimit(maxCount))
       : query(collection(firestore, "groups", groupId, "members"));
     const unsub = onSnapshot(q, { includeMetadataChanges: true }, async snap => {
+      if (!isCurrent()) return;
       const epoch = ++snapshotEpochRef.current;
       if (snap.metadata?.fromCache === true && snap.docs.length === 0) {
         if (!cancelled) { setError(new Error("Club members could not be confirmed with the server")); setLoading(false); }
         return;
       }
       const currentIds = new Set(snap.docs.map(doc => doc.id));
-      for (const id of profiles.keys()) if (!currentIds.has(id)) profiles.delete(id);
-      const missing = [...currentIds].filter(id => !profiles.has(id) || profiles.get(id)!.expires <= Date.now()).sort();
+      const now = Date.now();
+      for (const [id, entry] of profiles) {
+        if (!currentIds.has(id) || entry.expires <= now) profiles.delete(id);
+      }
+      const missing = [...currentIds].filter(id => !profiles.has(id)).sort();
       let fetched: Map<string, PublicUserProfile> | null = null;
-      if (missing.length) {
+      let profileError = missing.length ? verificationError : null;
+      if (missing.length && !profileError) {
         const key = JSON.stringify(missing);
         if (pending?.key !== key) pending = { key, promise: getPublicUserProfiles(missing, firestore, services, { onReadError: (userId, reason) => logClientError("useGroupMembers.profile", reason, { groupId, userId }, services) }) };
-        try { fetched = await pending.promise; }
-        catch (reason) { logClientError("useGroupMembers.profiles", reason, { groupId, count: missing.length }, services); }
-        if (pending?.key === key) pending = null;
+        const request = pending;
+        try { fetched = await request.promise; }
+        catch (reason) {
+          if (isPublicProfileAppCheckError(reason)) profileError = reason;
+          else if (isCurrent() && epoch === snapshotEpochRef.current) {
+            logClientError("useGroupMembers.profiles", reason, { groupId, count: missing.length }, services);
+          }
+        } finally {
+          if (pending === request) pending = null;
+        }
       }
-      if (cancelled || epoch !== snapshotEpochRef.current) return;
-      for (const id of missing) {
-        if (fetched?.has(id)) profiles.set(id, { profile: fetched.get(id)!, expires: Date.now() + 60_000 });
-        else profiles.delete(id);
+      if (!isCurrent() || epoch !== snapshotEpochRef.current) return;
+      if (profileError) {
+        // Firestore metadata updates can arrive before the user retries.
+        verificationError = profileError;
+      } else {
+        for (const id of missing) {
+          const profile = fetched?.get(id);
+          if (profile) profiles.set(id, { profile, expires: Date.now() + 60_000 });
+          else profiles.delete(id);
+        }
       }
       const rows = snap.docs.map(memberDoc => ({ id: memberDoc.id, ...memberDoc.data(), profile: profiles.get(memberDoc.id)?.profile ?? null } as GroupMemberWithProfile));
       setMembers(rows);
-      setError(snap.metadata?.fromCache === true ? new Error("Club members could not be confirmed with the server") : null);
+      setError(snap.metadata?.fromCache === true ? new Error("Club members could not be confirmed with the server") : profileError);
       setLoading(false);
     }, reason => {
-      if (cancelled) return;
+      if (!isCurrent()) return;
       snapshotEpochRef.current += 1;
       logClientError("useGroupMembers.snapshot", reason, {groupId});
       setError(reason); setLoading(false);
     });
     return () => { cancelled = true; unsub(); };
-  }, [services, firestore, groupId, maxCount, accessKey, uid, scope, attempt]);
+  }, [services, auth, firestore, groupId, maxCount, viewer, scope, attempt]);
   return { members, loading, error, retry: () => setAttempt(value => value + 1) };
 }
 
