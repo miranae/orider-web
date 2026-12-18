@@ -4,13 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { listPublicClubs } from "../services/publicClubs";
 import type { PublicUserProfile } from "../services/publicProfiles";
 import { setCollectionDocs, setDocData, setCallableResult, setCallableImplementation } from "../__tests__/mocks/firebase";
-import { getPublicUserProfile, getPublicUserProfiles } from "../services/publicProfiles";
+import { getPublicUserProfile, getPublicUserProfiles, PublicProfileAppCheckError } from "../services/publicProfiles";
 import * as errorLogger from "../services/errorLogger";
 import { useGroup, useGroupMemberRole, useGroupMembers, useMyGroups, usePublicGroups } from "./useGroup";
 
 vi.mock("../services/publicClubs", () => ({ listPublicClubs: vi.fn(async () => ({ items: [], cursor: null, hasMore: false })) }));
 
-vi.mock("../services/publicProfiles", () => ({
+vi.mock("../services/publicProfiles", async importOriginal => ({
+  ...await importOriginal<typeof import("../services/publicProfiles")>(),
   getPublicUserProfile: vi.fn(),
   getPublicUserProfiles: vi.fn(async (ids: string[]) => new Map(await Promise.all(ids.map(async id => [id, await getPublicUserProfile(id)] as const)))),
 }));
@@ -92,6 +93,32 @@ describe("member directory failures",()=>{
     });
     const {result}=renderHook(()=>useGroupMembers("uncached-club"));
     await waitFor(()=>expect(result.current.loading).toBe(false));expect(result.current.error).toBeInstanceOf(Error);
+  });
+  it("keeps the roster and known profiles across verification failure and retry", async () => {
+    vi.mocked(getPublicUserProfile).mockImplementation(async id => profile(id));
+    const group = "groups/profile-retry/members";
+    setCollectionDocs(group, [{ id: "known", role: "member" }]);
+    const { result } = renderHook(() => useGroupMembers("profile-retry"));
+    await waitFor(() => expect(result.current.members[0]?.profile?.id).toBe("known"));
+
+    const failure = new PublicProfileAppCheckError("network");
+    vi.mocked(getPublicUserProfiles).mockRejectedValueOnce(failure).mockRejectedValueOnce(failure);
+    act(() => setCollectionDocs(group, [{ id: "known", role: "member" }, { id: "new", role: "member" }]));
+    await waitFor(() => expect(result.current.error).toBe(failure));
+    expect(result.current.members.map(member => member.profile?.id)).toEqual(["known", undefined]);
+
+    const reads = vi.mocked(getPublicUserProfiles).mock.calls.length;
+    act(() => setCollectionDocs(group, [{ id: "known", role: "member" }, { id: "new", role: "approved" }]));
+    await waitFor(() => expect(result.current.members[1]?.role).toBe("approved"));
+    expect(getPublicUserProfiles).toHaveBeenCalledTimes(reads);
+
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.error).toBe(failure));
+    expect(result.current.members.map(member => member.profile?.id)).toEqual(["known", undefined]);
+
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.members.map(member => member.profile?.id)).toEqual(["known", "new"]));
+    expect(result.current.error).toBeNull();
   });
   it("still shows the roster when one optional public profile fails",async()=>{
     vi.mocked(getPublicUserProfile).mockRejectedValueOnce(new Error("profile offline"));

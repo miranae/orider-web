@@ -13,6 +13,10 @@
  */
 import { getRuntimeConfig } from "./runtimeConfig";
 
+import type { ErrorEvent } from "@sentry/react";
+
+const PUBLIC_PROFILE_APP_CHECK_SOURCE = "publicProfiles.appCheck";
+
 type SentryModule = typeof import("@sentry/react");
 
 let sentry: SentryModule | null = null;
@@ -65,15 +69,32 @@ function getInitOptions(Sentry: SentryModule) {
     dsn: config.sentryDsn,
     integrations: [
       Sentry.browserTracingIntegration(),
-      Sentry.replayIntegration(),
+      Sentry.replayIntegration({
+        beforeErrorSampling: event => event.tags?.source !== PUBLIC_PROFILE_APP_CHECK_SOURCE,
+      }),
     ],
     tracesSampleRate: 0.1,
     replaysSessionSampleRate: 0,
     replaysOnErrorSampleRate: 1.0,
     environment: config.appEnvironment,
     enabled: !!config.sentryDsn,
-    beforeSend<T extends ScrubbableEvent>(event: T): T {
-      return scrubEventUrls(event);
+    beforeSend(event: ErrorEvent): ErrorEvent {
+      if (event.tags?.source !== PUBLIC_PROFILE_APP_CHECK_SOURCE) return scrubEventUrls(event);
+      // This diagnostic needs no session context, replay, request URL or stack.
+      return {
+        type: event.type,
+        event_id: event.event_id,
+        timestamp: event.timestamp,
+        environment: event.environment,
+        platform: event.platform,
+        exception: { values: [{ type: "PublicProfileAppCheckError", value: "Public profile App Check verification failed" }] },
+        tags: {
+          source: PUBLIC_PROFILE_APP_CHECK_SOURCE,
+          reason: event.tags.reason,
+          retryable: event.tags.retryable,
+          surface: event.tags.surface,
+        },
+      };
     },
     // transaction 은 beforeSend 를 타지 않는다 — browserTracing 이 pageload/navigation
     // transaction 이름과 span 에 URL 을 그대로 싣기 때문에 별도로 정화한다.

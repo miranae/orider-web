@@ -536,6 +536,10 @@
   "discipline.compact.run": "러닝",
   "discipline.compact.swim": "수영",
   "discipline.compact.soon": "준비 중",
+  "profileVerification": {
+    "temporary": "프로필을 일시적으로 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.",
+    "unavailable": "프로필을 확인할 수 없습니다."
+  },
   "profileSocial": {
     "followers": "팔로워",
     "following": "팔로잉",
