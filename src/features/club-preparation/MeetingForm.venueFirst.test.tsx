@@ -284,7 +284,7 @@ describe("실내·실외를 먼저 고르는 모임 작성 (#1779)", () => {
     expect(screen.getByRole("checkbox", { name: "코스 출발 지점에서 모여요" })).toHaveAccessibleDescription("강변공원 북문");
   });
 
-  it("새 모임 요약은 적은 항목만 싣고 모임 종류·비용을 보이며 날짜 확인은 버튼 바로 위에 둔다", () => {
+  it("새 모임 요약은 적은 항목만 싣고 모임 종류·비용을 보이며 게시 전에 날짜를 직접 확인한다", () => {
     const outdoor: Meeting = { ...fresh, title: "남산 번개", venue: "outdoor", place: "반포 한강공원", fee: 12000, courseSource: gpx,
       joins: [{ id: "main", place: "반포 한강공원", time: "08:00" }] };
     render(<MeetingForm state={state([])} initial={outdoor} draftNamespace="vf.review" onSave={vi.fn()} onClose={vi.fn()} />);
@@ -293,11 +293,15 @@ describe("실내·실외를 먼저 고르는 모임 작성 (#1779)", () => {
     expect(terms).toEqual(["모임 이름", "실내 / 실외", "모임 종류", "일시", "집결 장소", "정원", "비용", "합류 지점"]);
     expect(document.querySelector(".cp-review-summary")!.textContent).toContain("12,000원");
     expect(screen.queryByText("안내 없음")).toBeNull();
-    const check = screen.getByRole("checkbox").closest(".cp-date-check")!;
-    expect(check.textContent).toContain("2030-10-25 (금) 08:00에 개최하는 모임이 맞습니다.");
+    const check = screen.getByRole("checkbox", { name: /2030-10-25 .*08:00/ });
+    const publish = screen.getByRole("button", { name: "모집 시작" });
+    expect(check).not.toBeChecked();
+    expect(publish).toBeDisabled();
     fireEvent.click(screen.getByText(/에 개최하는 모임이 맞습니다/));
-    expect(screen.getByRole("checkbox")).toHaveProperty("checked", true);
-    expect(check.nextElementSibling).toBe(screen.getByRole("button", { name: "모집 시작" }).parentElement);
+    expect(check).toBeChecked();
+    expect(publish).toBeEnabled();
+    fireEvent.click(check);
+    expect(publish).toBeDisabled();
   });
 
   it("새 모임은 마지막으로 누른 실내·실외와 모임 종류로 열고, 다른 회원이나 저장된 모임에는 쓰지 않는다", () => {
