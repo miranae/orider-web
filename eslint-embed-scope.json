@@ -583,6 +583,8 @@
   "src/features/group/groupJoinResult.ts",
   "src/features/group/groupLeadership.ts",
   "src/features/group/groupPermissions.ts",
+  "src/features/group/meetingInviteAnalytics.ts",
+  "src/features/group/meetingInviteApi.ts",
   "src/features/group/meetingInviteEntry.ts",
   "src/features/group/trackClubJourney.ts",
   "src/features/group/useMeetingClubJoin.ts",

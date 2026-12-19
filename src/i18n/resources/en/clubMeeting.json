@@ -717,5 +717,31 @@
   "자세한 설정": "More settings",
   "코스를 골라주세요.": "Choose a course.",
   "집결 장소를 입력해주세요.": "Enter a meeting place.",
-  "필수 · 모이는 곳": "Required · Where to meet"
+  "필수 · 모이는 곳": "Required · Where to meet",
+  "inviteLanding": {
+    "attend": "Attend",
+    "indoor": "Indoor",
+    "outdoor": "Outdoor",
+    "distance": "Distance {{value}} km",
+    "elevation": "Elevation gain {{value}} m",
+    "pending_approval": "Once approved, your attendance will be registered automatically.",
+    "attending": "Your attendance is confirmed.",
+    "waiting": "You're on the waitlist.",
+    "offered": "A spot is available. Accept it in the meeting details.",
+    "deleted": "This meeting was deleted.",
+    "cancelled": "This meeting was cancelled.",
+    "finished": "This meeting has ended.",
+    "live": "This meeting has already started.",
+    "unavailable": "This invitation or meeting is unavailable.",
+    "capacity": "The request limit has been reached.",
+    "conflict": "Check your existing membership or request.",
+    "retry": "Couldn't submit your attendance. Try again.",
+    "summaryError": "Couldn't load the meeting details.",
+    "refresh": "Refresh club membership",
+    "onboarding": "Continue setup",
+    "shareText": "Use the link to attend.",
+    "shareError": "Couldn't create an invite link. Try again.",
+    "iosInstall": "After installing the app, return to this screen and tap “Open in app.”",
+    "appStore": "Install from the App Store"
+  }
 }

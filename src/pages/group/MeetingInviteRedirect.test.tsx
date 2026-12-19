@@ -28,7 +28,7 @@ it("scrubs the web credential before router, onboarding and analytics observe th
   expect(buildOnboardingRedirectTarget(window.location.pathname, window.location.search, window.location.hash)).not.toMatch(/ABCD2345|LANG4321|invite/);
   expect(window.history.state).toEqual({ marker: true });
   expect(sessionStorage.getItem("orider:focus-club")).toBeNull();
-  expect(readMeetingInvite("club", "event")).toBe("ABCD-2345");
+  expect(readMeetingInvite("club", "event")).toBeNull();
   expect(readMeetingInvite("club", "wrong-event")).toBeNull();
 });
 
@@ -59,4 +59,17 @@ it("reopens the compact invite in a fresh same-origin browser without sending it
   expect(window.location.search).toBe("");
   expect(readMeetingInvite("club", "event")).toBe("ABCD-2345");
   expect(sessionStorage.getItem("orider:focus-club")).toBeNull();
+});
+
+
+it("preserves the original token through an authentication callback and clears it when leaving", () => {
+  const token = "A_-b" + "c".repeat(39);
+  window.history.replaceState(null, "", `/ja/m/club/event#invite=${token}`);
+  stashMeetingInvite();
+  expect(window.location.hash).toBe("");
+  clearDepartedMeetingInvite("/ja/auth/social/callback");
+  clearDepartedMeetingInvite("/ja/club/club/meetings/event");
+  expect(readMeetingInvite("club", "event")).toBe(token);
+  clearDepartedMeetingInvite("/ja/clubs");
+  expect(readMeetingInvite("club", "event")).toBeNull();
 });

@@ -1,5 +1,5 @@
 import { clearFocusedClub, isFocusedClubPath, readFocusedClub } from "./features/group/focusedClub";
-import { clearDepartedMeetingInvite, meetingInviteUrlToClean, stashMeetingInvite } from "./features/group/meetingInviteEntry";
+import { clearDepartedMeetingInvite, isMeetingInviteAuthReturn, meetingInviteUrlToClean, stashMeetingInvite } from "./features/group/meetingInviteEntry";
 import MeetingInviteRedirect from "./pages/group/MeetingInviteRedirect";
 import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useRef, Suspense } from "react";
@@ -442,7 +442,7 @@ export default function App() {
     }
     clearDepartedMeetingInvite(pathname);
     const focus = readFocusedClub();
-    if (focus && !isFocusedClubPath(pathname, focus)) clearFocusedClub();
+    if (focus && !isFocusedClubPath(pathname, focus) && !isMeetingInviteAuthReturn(pathname)) clearFocusedClub();
   }, [pathname, search, hash, state, needsInviteCleanup, navigate]);
 
   // An in-app router navigation can enter these routes without reloading the document.

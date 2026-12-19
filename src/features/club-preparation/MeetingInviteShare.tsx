@@ -1,21 +1,13 @@
 import { useTranslation } from "react-i18next";
-import InfoTip from "../../components/InfoTip";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Copy, Share2 } from "lucide-react";
-import { Button, Disclosure } from "../../theme/components";
-import { useGroupInviteCode } from "../../hooks/useGroupInviteCode";
-import { meetingInviteQueryCode } from "../group/meetingInviteEntry";
+import { Button, Disclosure, Input } from "../../theme/components";
+import { parseMeetingToken } from "../group/meetingInviteEntry";
+import { callMeetingInvite } from "../group/meetingInviteApi";
+import { meetingInviteEvent } from "../group/meetingInviteAnalytics";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
-import { logClientError } from "../../services/errorLogger";
 import { isShareCancellation, sharePayloadForClipboard } from "../share/oriderShareText";
-
-export function meetingInviteUrl(
-  origin: string, groupId: string, eventId: string, en: boolean, issuedCode = "",
-): string {
-  const code = meetingInviteQueryCode(issuedCode);
-  return `${origin.replace(/\/$/, "")}/${en ? "en" : "ko"}/m/${encodeURIComponent(groupId)}/${encodeURIComponent(eventId)}${code ? `?invite=${encodeURIComponent(code)}` : ""}`;
-}
 
 type Props = {
   groupId: string;
@@ -23,68 +15,80 @@ type Props = {
   title: string;
   date: string;
   time: string;
-  place: string;
-  en: boolean;
-  inviteManagerUid?: string;
+  uid: string;
+  role: string;
 };
 
-export default function MeetingInviteShare({ groupId, eventId, title, date, time, place, en, inviteManagerUid }: Props) {
+export default function MeetingInviteShare({ groupId, eventId, title, date, time, uid, role }: Props) {
   const services = useFirebaseServices();
+  const { t, i18n } = useTranslation("clubMeeting");
   const [status, setStatus] = useState("");
-  const { t: clubText } = useTranslation("clubMeeting");
-  const { code, status: codeStatus } = useGroupInviteCode(inviteManagerUid ? groupId : undefined, inviteManagerUid);
-  const loadingCode = !!inviteManagerUid && codeStatus === "loading";
-  const url = meetingInviteUrl(window.location.origin, groupId, eventId, en, code);
-  const recordFailure = (action: string, error: unknown) => {
-    logClientError("MeetingInviteShare", error, { action, groupId, eventId }, services);
-  };
-  const copy = async (value: string, invitation = false) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setStatus(invitation
-        ? clubText("meetingInviteShareCopy.invitation_copied_paste_it_into_kakaotalk")
-        : clubText("meetingInviteShareCopy.invitation_link_copied"));
-    } catch (error) {
-      recordFailure("copy", error);
-      setStatus(clubText("meetingInviteShareCopy.select_or_press_and_hold_the"));
-    }
-  };
-  const share = async () => {
-    const payload = {
-      title,
-      text: `${clubText("meetingInviteShareCopy.join_our_ride")}\n${title}\n${date} ${time} · ${place}\n${clubText("meetingInviteShareCopy.sign_in_join_the_club_and")}`,
-      url,
-    };
+  const [manualLink, setManualLink] = useState("");
+  const [busy, setBusy] = useState(false);
+  const processing = useRef(false);
+  const issued = useRef<{ token: string; expiresAtMs: number } | null>(null);
+
+  const share = async (method: "share" | "copy") => {
+    if (processing.current) return;
+    const viewer = services.auth.currentUser;
+    if (!viewer || viewer.uid !== uid || viewer.isAnonymous || services.isSessionApproved?.(viewer) === false) return;
+    const current = () => services.auth.currentUser === viewer && services.isSessionApproved?.(viewer) !== false;
+    processing.current = true;
+    setBusy(true);
     setStatus("");
-    if (typeof navigator.share !== "function") {
-      await copy(sharePayloadForClipboard(payload), true);
-      return;
-    }
+    setManualLink("");
+    meetingInviteEvent(services, "share_click", { role, method });
     try {
-      await navigator.share(payload);
-    } catch (error) {
-      if (isShareCancellation(error)) return;
-      recordFailure("share", error);
-      setStatus(clubText("meetingInviteShareCopy.could_not_share_use_copy_invite"));
+      if (!issued.current || issued.current.expiresAtMs <= Date.now()) {
+        const invitation = await callMeetingInvite(services, "createClubMeetingInvite", { groupId, meetingId: eventId });
+        if (!current()) return;
+        if (!parseMeetingToken(invitation.token) || !Number.isFinite(invitation.expiresAtMs) || invitation.expiresAtMs <= Date.now()) {
+          throw new Error("invalid_invitation");
+        }
+        issued.current = invitation;
+      }
+      const lang = i18n.resolvedLanguage ?? i18n.language ?? "ko";
+      const url = new URL(`/${lang}/m/${encodeURIComponent(groupId)}/${encodeURIComponent(eventId)}`, window.location.origin);
+      url.searchParams.set("invite", issued.current.token);
+      const payload = { title, text: `${title}\n${date} ${time}\n${t("inviteLanding.shareText")}`, url: url.href };
+      if (method === "share" && typeof navigator.share === "function") {
+        try {
+          await navigator.share(payload);
+          return;
+        } catch (error) {
+          if (isShareCancellation(error) || !current()) return;
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(method === "share" ? sharePayloadForClipboard(payload) : url.href);
+        if (current()) setStatus(t(method === "share"
+          ? "meetingInviteShareCopy.invitation_copied_paste_it_into_kakaotalk"
+          : "meetingInviteShareCopy.invitation_link_copied"));
+      } catch {
+        if (!current()) return;
+        setManualLink(url.href);
+        setStatus(t("meetingInviteShareCopy.select_or_press_and_hold_the"));
+      }
+    } catch {
+      if (current()) setStatus(t("inviteLanding.shareError"));
+    } finally {
+      processing.current = false;
+      setBusy(false);
     }
   };
-  return (
-    <section className="cp-meeting-invite" aria-label={clubText("meetingInviteShareCopy.invite_to_meeting")}>
-      <div className="cp-actions">
-        <Button variant="outline" leadingIcon={<Copy size={ICON_SIZE.sm} />}
-          loading={loadingCode} onClick={() => void copy(url)}>
-          {clubText("meetingInviteShareCopy.copy_invite_link")}
-        </Button>
-        <Button variant="outline" leadingIcon={<Share2 size={ICON_SIZE.sm} />}
-          loading={loadingCode} onClick={() => void share()}>
-          {clubText("meetingInviteShareCopy.share")}
-        </Button>
-        <InfoTip label={clubText("meetingInviteShareCopy.invitation_help")} title={clubText("meetingInviteShareCopy.invite_to_meeting")} content={clubText("meetingInviteShareCopy.share_via_kakaotalk_or_messages_sign")}>{clubText("meetingInviteShareCopy.invitation_help")}</InfoTip>
-      </div>
-      {!loadingCode && <Disclosure title={clubText("meetingInviteShareCopy.invitation_link")}>
-        <a href={url}>{url}</a>
-      </Disclosure>}
-      <p role="status">{status}</p>
-    </section>
-  );
+
+  return <section className="cp-meeting-invite" aria-label={t("meetingInviteShareCopy.invite_to_meeting")}>
+    <div className="cp-actions">
+      <Button variant="outline" leadingIcon={<Copy size={ICON_SIZE.sm} />} loading={busy} onClick={() => void share("copy")}>
+        {t("meetingInviteShareCopy.copy_invite_link")}
+      </Button>
+      <Button variant="outline" leadingIcon={<Share2 size={ICON_SIZE.sm} />} loading={busy} onClick={() => void share("share")}>
+        {t("meetingInviteShareCopy.share")}
+      </Button>
+    </div>
+    {manualLink && <Disclosure title={t("meetingInviteShareCopy.invitation_link")} open>
+      <Input aria-label={t("meetingInviteShareCopy.invitation_link")} readOnly value={manualLink} onFocus={event => event.currentTarget.select()} />
+    </Disclosure>}
+    <p role="status">{status}</p>
+  </section>;
 }

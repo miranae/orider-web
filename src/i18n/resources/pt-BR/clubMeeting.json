@@ -717,5 +717,31 @@
   "자세한 설정": "Mais configurações",
   "코스를 골라주세요.": "Escolha um percurso.",
   "집결 장소를 입력해주세요.": "Informe o ponto de encontro.",
-  "필수 · 모이는 곳": "Obrigatório · Onde se encontrar"
+  "필수 · 모이는 곳": "Obrigatório · Onde se encontrar",
+  "inviteLanding": {
+    "attend": "Participar",
+    "indoor": "Ambiente interno",
+    "outdoor": "Ao ar livre",
+    "distance": "Distância {{value}} km",
+    "elevation": "Ganho de elevação {{value}} m",
+    "pending_approval": "Assim que seu pedido for aprovado, sua presença será registrada automaticamente.",
+    "attending": "Sua presença está confirmada.",
+    "waiting": "Você está na lista de espera.",
+    "offered": "Há uma vaga disponível. Aceite-a nos detalhes do encontro.",
+    "deleted": "Este encontro foi excluído.",
+    "cancelled": "Este encontro foi cancelado.",
+    "finished": "Este encontro terminou.",
+    "live": "Este encontro já começou.",
+    "unavailable": "Este convite ou encontro está indisponível.",
+    "capacity": "O limite de solicitações foi atingido.",
+    "conflict": "Verifique sua inscrição no clube ou seu pedido atual.",
+    "retry": "Não foi possível registrar sua presença. Tente novamente.",
+    "summaryError": "Não foi possível carregar os detalhes do encontro.",
+    "refresh": "Atualizar inscrição no clube",
+    "onboarding": "Continuar a configuração",
+    "shareText": "Use o link para participar.",
+    "shareError": "Não foi possível criar o link de convite. Tente novamente.",
+    "iosInstall": "Após instalar o app, volte para esta tela e toque em “Abrir no app”.",
+    "appStore": "Instalar pela App Store"
+  }
 }

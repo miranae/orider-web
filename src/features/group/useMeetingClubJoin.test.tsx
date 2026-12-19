@@ -20,26 +20,28 @@ it("checks embedded approval after token acquisition and allows retry after inte
     getAppCheckToken: async () => "test-app-check",
     isSessionApproved: () => approved,
   } as unknown as FirebaseServices;
-  const fetch = vi.fn(async () => Response.json({ result: { groupId: "club", status: "pending" } }));
+  const fetch = vi.fn(async () => Response.json({ result: { membership: "pending", attendance: "pending_approval", joinRequestId: "pending" } }));
   vi.stubGlobal("fetch", fetch);
   const wrapper = ({ children }: { children: ReactNode }) => <FirebaseServicesProvider services={services}>{children}</FirebaseServicesProvider>;
   const { result } = renderHook(() => useMeetingClubJoin({
-    groupId: "club", meetingId: "event", uid: viewer.uid, canAutoJoin: true, isMember: false, retryRole: vi.fn(),
+    groupId: "club", meetingId: "event", uid: viewer.uid, ready: true, isMember: false, retryRole: vi.fn(),
     embeddedInvite: { pathname: "/ko/embed/event/event/meeting/club/event", code: "ABCD-2345", clear },
   }), { wrapper });
 
+  expect(viewer.getIdToken).not.toHaveBeenCalled();
+  act(() => result.current.begin());
   await waitFor(() => expect(viewer.getIdToken).toHaveBeenCalledOnce());
   approved = false;
   await act(async () => issueToken("test-viewer-token"));
   expect(fetch).not.toHaveBeenCalled();
   expect(clear).not.toHaveBeenCalled();
-  expect(result.current.state).toBe("inviteFailed");
+  expect(result.current.state).toBe("retry");
 
   approved = true;
-  await act(async () => result.current.retryInvite());
-  await waitFor(() => expect(result.current.state).toBe("pending"));
+  await act(async () => result.current.retry());
+  await waitFor(() => expect(result.current.result?.attendance).toBe("pending_approval"));
   expect(clear).toHaveBeenCalledOnce();
-  expect(fetch).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/\/joinGroupByCode$/), expect.objectContaining({
-    body: JSON.stringify({ data: { inviteCode: "ABCD-2345", expectedGroupId: "club" } }),
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/\/joinGroupAndAttendMeeting$/), expect.objectContaining({
+    body: expect.stringMatching(/"route":"invite_code","code":"ABCD-2345"/),
   }));
 });

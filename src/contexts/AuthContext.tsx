@@ -33,7 +33,7 @@ import { getRuntimeConfig } from "../services/runtimeConfig";
 import { logClientError } from "../services/errorLogger";
 import type { UserProfile } from "@shared/types";
 import { SignInDialog } from "../components/auth/SignInDialog";
-import { hasWebMeetingInvite } from "../features/group/meetingInviteEntry";
+import { hasWebMeetingInvite, saveMeetingSession } from "../features/group/meetingInviteEntry";
 import { signInCancelledError } from "../utils/signInCancelled";
 
 /**
@@ -233,6 +233,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await signOut(auth);
+    saveMeetingSession(null);
     // 기기에 저장한 기간 분석 응답은 로그아웃하면 지운다(공용 기기).
     void clearPeriodRequestCache();
     setProfile(null);

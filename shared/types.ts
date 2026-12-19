@@ -191,7 +191,9 @@ export interface Comment {
 
 export interface Notification {
   id: string;
-  type: 'unavailable' | 'kudos' | 'comment' | 'follow' | 'friend_request' | 'friend_accept' | 'group_invite' | 'kom' | 'segment_approved' | 'segment_rejected' | 'pr' | 'group_request_approved' | 'group_request_rejected' | 'event_alert' | 'coach_prescription';
+  type: 'unavailable' | 'kudos' | 'comment' | 'follow' | 'friend_request' | 'friend_accept' | 'group_invite' | 'kom' | 'segment_approved' | 'segment_rejected' | 'pr' | 'group_request_approved' | 'group_request_rejected' | 'event_alert' | 'coach_prescription'
+    | 'club_meeting_created' | 'club_meeting_reminder_evening' | 'club_meeting_reminder_today' | 'club_meeting_notice' | 'club_meeting_recap_ready';
+  destination?: "meeting_detail" | "meeting_result" | null;
   fromUserId: string;
   fromNickname: string;
   fromProfileImage: string | null;

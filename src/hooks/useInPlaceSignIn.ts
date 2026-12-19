@@ -10,18 +10,20 @@ export function useInPlaceSignIn() {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const login = async () => {
-    if (busy.current) return;
+    if (busy.current) return false;
     busy.current = true;
     setPending(true);
     setFailed(false);
     try {
       await signIn();
+      return true;
     } catch (error) {
       // A user-cancelled dialog is expected; every other failure must reach operations logging.
       if (!isSignInCancelled(error)) {
         setFailed(true);
         logClientError("useInPlaceSignIn.signIn", error);
       }
+      return false;
     } finally {
       busy.current = false;
       setPending(false);

@@ -60,6 +60,17 @@ it("removes callback credentials before the queue can outlive the callback URL",
   ]);
 });
 
+it("redacts invitation parameters from landing and referrer URLs", async () => {
+  const origin = location.origin;
+  const { track, initAnalytics } = await import("./analytics");
+  history.replaceState(null, "", "/ko/m/club/event?invite=fixture-invite");
+  track("meeting_invite_view", { page_referrer: origin + "/ko/m/club/event#invite=fixture-referrer" });
+  initAnalytics();
+  expect(logEvent).toHaveBeenCalledExactlyOnceWith(expect.anything(), "meeting_invite_view", {
+    page_location: origin, page_referrer: origin,
+  });
+});
+
 it("captures the safe embedded address before asynchronous initialization", async () => {
   history.replaceState(null, "", "/ko/embed/explore?q=private-nickname");
   const { trackEmbedded } = await import("./analytics");

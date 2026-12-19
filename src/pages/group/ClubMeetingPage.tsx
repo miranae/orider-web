@@ -1,6 +1,6 @@
 import { MeetingContinuation, MeetingRecordings } from "../../features/club-preparation/MeetingAftercare";
 import MeetingCalendar from "../../features/club-preparation/MeetingCalendar";
-import ClubMeetingAccess from "./ClubMeetingAccess";
+import ClubMeetingAccess, { MeetingInviteResult } from "./ClubMeetingAccess";
 import type { EmbeddedMeetingInvite } from "../../features/group/meetingInviteEntry";
 import { useMeetingClubJoin } from "../../features/group/useMeetingClubJoin";
 import { embeddedEventDetailDestination } from "../../embedded/hubNavigation";
@@ -79,7 +79,7 @@ function ClubMeetingContent({
   const services = useFirebaseServices();
   const { groupId, meetingId } = useParams();
   const [search] = useSearchParams();
-  const { user, loading: authLoading, signIn } = useAuth();
+  const { user, profile, loading: authLoading, signIn } = useAuth();
   const uid = user && !user.isAnonymous ? user.uid : undefined;
   const { i18n } = useTranslation();
   const en = i18n.language.startsWith("en");
@@ -164,18 +164,21 @@ function ClubMeetingContent({
   const privateRead = isPermissionDeniedError(groupError);
   const accessError = roleError || (groupError && (role || !privateRead) ? groupError : null);
   const join = useMeetingClubJoin({
-    groupId, meetingId: access ? meetingId : undefined, uid, groupName: group?.name, retryRole,
+    groupId, meetingId: access ? meetingId : undefined, uid, retryRole,
     isMember: !!role, embeddedInvite,
-    canAutoJoin: access && !!uid && !authLoading && !roleLoading && !groupLoading && !role && !accessError,
+    ready: access && !authLoading && !roleLoading && !roleError,
   });
   useEmbeddedContent("club_meeting", {
     loading: authLoading || roleLoading || groupLoading || (!!role && !!sourceId && !completedSave && snapshot.loading),
     error: accessError || (role && sourceId && !completedSave && !snapshot.data ? snapshot.error : null),
   });
-  if (authLoading || roleLoading || groupLoading)
+  const onOnboard = !embedded && profile?.onboardingStep && profile.onboardingStep !== "done"
+    ? () => navigate(`/onboarding?returnTo=${encodeURIComponent(meetingPath(meetingId ?? ""))}`)
+    : undefined;
+  if (authLoading || roleLoading || (groupLoading && (!access || !!role)))
     return <LoadingSkeleton kind="list" count={3} />;
-  if (access && (!uid || !role) && !accessError) {
-    return <ClubMeetingAccess groupId={groupId} uid={uid} join={join} />;
+  if (access && (!uid || !role || join.active || join.state === "unavailable") && (!roleError || join.result)) {
+    return <ClubMeetingAccess groupId={groupId} meetingId={meetingId} uid={uid} join={join} onOnboard={onOnboard} retryRole={retryRole} />;
   }
   if (!user || !uid)
     return (
@@ -313,6 +316,7 @@ function ClubMeetingContent({
           />
         )}
       </div>
+      {mode === "detail" && join.result && join.result.membership === "active" && <MeetingInviteResult result={join.result} onOnboard={onOnboard} />}
       {mode === "detail" && data ? (
         <ServerMeetingDetail
           key={`${user.uid}/${data.eventId}`}
@@ -320,6 +324,7 @@ function ClubMeetingContent({
           uid={user.uid}
           en={en}
           publicClub={group.visibility === "public"}
+          inviteRole={role}
           inviteManagerUid={canManageGroup(group, uid, role) ? uid : undefined}
           error={snapshot.error}
           reload={snapshot.reload}
@@ -422,6 +427,7 @@ function ServerMeetingDetail({
   onConfirmCourse,
   onPrepareCourse,
   inviteManagerUid,
+  inviteRole,
   publicClub,
 }: {
   data: ClubMeetingSnapshot;
@@ -434,6 +440,7 @@ function ServerMeetingDetail({
   onConfirmCourse: () => void;
   onPrepareCourse: () => void;
   inviteManagerUid?: string;
+  inviteRole: string;
   publicClub: boolean;
 }) {
   const { setClubMeetingRecruitment, cancelClubMeeting, clubMeetingAttendance, publishClubMeetingNotice, confirmClubMeetingNotice, saveClubMeetingTeams, finishClubMeeting } = useClubMeetingsApi();
@@ -830,7 +837,7 @@ function ServerMeetingDetail({
             )}
           </Card>
           {!cancelled && <div className="cp-meeting-links">
-            {live && <MeetingInviteShare key={`${data.groupId}/${data.eventId}`} groupId={data.groupId} eventId={data.eventId} title={meeting.title} date={meeting.date} time={meeting.time} place={meeting.place} en={en} inviteManagerUid={inviteManagerUid} />}
+            {live && <MeetingInviteShare key={`${data.groupId}/${data.eventId}`} groupId={data.groupId} eventId={data.eventId} title={meeting.title} date={meeting.date} time={meeting.time} uid={uid} role={inviteRole} />}
             <div className="cp-actions"><Link className={buttonClass({variant: "secondary"})} to={`/club/${data.groupId}/meetings/${data.eventId}/live`}>{/* 실내 모임만 가상주행이다. 야외(구분 전 모임 포함)는 그냥 관전이다(#1954). */}{clubText(completed ? "clubMeetingPageCopy.spectator_results" : meeting.venue !== "indoor" ? "clubMeetingPageCopy.spectator_outdoor" : meeting.courseTrack ? "clubMeetingPageCopy.spectator_watch" : "clubMeetingPageCopy.spectator_lobby")}</Link></div>
           </div>}
         </aside>

@@ -27,7 +27,7 @@ import { getFirebaseApp } from "./firebase";
 import { isEmulatorRuntime } from "./runtimeConfig";
 
 let analytics: Analytics | null = null;
-const privateUrlParams = new Set(["q", "code", "state", "token", "access_token", "id_token", "refresh_token", "handoff", "impersonatetoken"]);
+const privateUrlParams = new Set(["invite", "referrer", "q", "code", "state", "token", "access_token", "id_token", "refresh_token", "handoff", "impersonatetoken"]);
 
 function originContext() {
   const origin = window.location.origin;

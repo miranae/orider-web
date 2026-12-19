@@ -10,7 +10,70 @@ export interface EmbeddedMeetingInvite {
 }
 
 type MeetingIdentity = { groupId: string; meetingId: string };
-let stashedInvite: (MeetingIdentity & { code: string }) | null = null;
+const TOKEN = /^[A-Za-z0-9_-]{43}$/;
+const KEY = "orider:meeting-invite:v1";
+const TTL = 60 * 60_000;
+type InviteSession = MeetingIdentity & {
+  code?: string;
+  invalid?: boolean;
+  at: number;
+  uid?: string;
+  requestId?: string;
+  loginPending?: boolean;
+  viewed?: boolean;
+  wasMember?: boolean;
+  result?: import("./meetingInviteApi").MeetingJoinResult;
+};
+let memory: InviteSession | null | undefined;
+let capturedWebEntry: MeetingIdentity | null = null;
+
+export function readMeetingSession(): InviteSession | null {
+  if (memory === undefined) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as InviteSession | null;
+      memory = saved && CLUB_LINK_ID.test(saved.groupId) && CLUB_LINK_ID.test(saved.meetingId)
+        && (!saved.code || parseMeetingInvite(saved.code))
+        && (saved.uid === undefined || typeof saved.uid === "string")
+        && (saved.requestId === undefined || CLUB_LINK_ID.test(saved.requestId))
+        ? saved : null;
+    } catch { memory = null; }
+  }
+  if (memory && (!Number.isFinite(memory.at) || memory.at > Date.now() || Date.now() - memory.at >= TTL)) saveMeetingSession(null);
+  return memory ?? null;
+}
+
+export function saveMeetingSession(session: InviteSession | null) {
+  memory = session;
+  try {
+    if (session) sessionStorage.setItem(KEY, JSON.stringify(session));
+    else sessionStorage.removeItem(KEY);
+  } catch { /* Same-document sign-in still works with the in-memory session. */ }
+}
+
+export function meetingSession(groupId: string, meetingId: string) {
+  const session = readMeetingSession();
+  return session?.groupId === groupId && session.meetingId === meetingId ? session : null;
+}
+
+export function enterMeetingLink(groupId: string, meetingId: string) {
+  const captured = capturedWebEntry;
+  capturedWebEntry = null;
+  if (captured?.groupId !== groupId || captured.meetingId !== meetingId || !meetingSession(groupId, meetingId)) {
+    saveMeetingSession({ groupId, meetingId, at: Date.now() });
+  }
+}
+
+export function beginMeetingVisit(groupId: string, meetingId: string) {
+  if (!meetingSession(groupId, meetingId)) saveMeetingSession({ groupId, meetingId, at: Date.now() });
+}
+
+export function parseMeetingToken(value: unknown): string | null {
+  return typeof value === "string" && TOKEN.test(value) ? value : null;
+}
+
+export function parseMeetingInvite(value: unknown): string | null {
+  return parseMeetingToken(value) ?? parseMeetingInviteCode(value);
+}
 let embeddedUrlInvite: { path: string; code: string; uid?: string } | null = null;
 
 export function parseMeetingInviteCode(value: unknown): string | null {
@@ -63,16 +126,15 @@ export function meetingInviteUrlToClean(pathname: string, search: string, hash =
 export function stashMeetingInvite(url = new URL(window.location.href)): void {
   if (!meetingInviteUrlToClean(url.pathname, url.search, url.hash)) return;
   const path = inviteEntryPath(url.pathname);
-  const queryCode = url.searchParams.get("invite");
+  const values = [...url.searchParams.getAll("invite"), ...new URLSearchParams(url.hash.slice(1)).getAll("invite")];
+  const code = values.length === 1 ? parseMeetingInvite(values[0]) : null;
   const meeting = entryMeeting(url.pathname);
   if (meeting) {
-    const code = parseMeetingInviteCode(queryCode ?? new URLSearchParams(url.hash.slice(1)).get("invite"));
-    stashedInvite = code ? { ...meeting, code } : null;
+    capturedWebEntry = meeting;
+    saveMeetingSession({ ...meeting, code: code ?? undefined, invalid: !code, at: Date.now() });
   }
-  if (isEmbeddedMeetingInvitePath(path)) {
-    const code = parseMeetingInviteCode(queryCode);
-    embeddedUrlInvite = code ? { path, code } : null;
-  }
+  else if (path.startsWith("/m/")) saveMeetingSession(null);
+  if (isEmbeddedMeetingInvitePath(path)) embeddedUrlInvite = code ? { path, code } : null;
   url.searchParams.delete("invite");
   const cleanedHash = withoutInviteFragment(url.hash);
   if (cleanedHash !== url.hash) url.hash = cleanedHash;
@@ -85,7 +147,8 @@ export function stashMeetingInvite(url = new URL(window.location.href)): void {
 /** Reopen the same compact meeting link in a fresh browser context. */
 export function appendMeetingInviteForExternalBrowser(destination: URL): URL {
   const identity = entryMeeting(destination.pathname);
-  if (destination.origin === window.location.origin && identity && stashedInvite &&
+  const stashedInvite = readMeetingSession();
+  if (destination.origin === window.location.origin && identity && stashedInvite?.code &&
     identity.groupId === stashedInvite.groupId && identity.meetingId === stashedInvite.meetingId) {
     destination.searchParams.delete("invite");
     const hash = withoutInviteFragment(destination.hash);
@@ -95,8 +158,8 @@ export function appendMeetingInviteForExternalBrowser(destination: URL): URL {
 }
 
 export function readMeetingInvite(groupId: string, meetingId: string): string | null {
-  if (stashedInvite?.groupId !== groupId || stashedInvite.meetingId !== meetingId) return null;
-  return formatMeetingInviteCode(stashedInvite.code);
+  const code = meetingSession(groupId, meetingId)?.code;
+  return code ? parseMeetingToken(code) ?? formatMeetingInviteCode(code) : null;
 }
 
 export function readEmbeddedUrlInvite(pathname: string, uid: string): string | null {
@@ -113,8 +176,15 @@ export function clearEmbeddedUrlInvite(pathname: string): void {
   if (embeddedUrlInvite?.path === inviteEntryPath(pathname)) embeddedUrlInvite = null;
 }
 
-/** Redirect login replaces this document and would discard the invitation. */
+/** OAuth callbacks can temporarily take the tab away from the bound meeting. */
+export function isMeetingInviteAuthReturn(pathname: string): boolean {
+  const path = stripLangPrefix(pathname).replace(/\/$/, "");
+  return path === "/strava/callback" || path === "/auth/social/callback";
+}
+
+/** Keep invite sign-in in place so blocked storage does not lose the request. */
 export function hasWebMeetingInvite(pathname: string): boolean {
+  const stashedInvite = readMeetingSession();
   if (!stashedInvite) return false;
   const { groupId, meetingId } = stashedInvite;
   return stripLangPrefix(pathname).replace(/\/$/, "") === `/club/${groupId}/meetings/${meetingId}`;
@@ -122,22 +192,20 @@ export function hasWebMeetingInvite(pathname: string): boolean {
 
 export function clearDepartedMeetingInvite(pathname: string): void {
   if (embeddedUrlInvite && embeddedUrlInvite.path !== inviteEntryPath(pathname)) embeddedUrlInvite = null;
+  const stashedInvite = readMeetingSession();
   if (!stashedInvite) return;
   const { groupId, meetingId } = stashedInvite;
   const entry = entryMeeting(pathname);
   if (entry?.groupId === groupId && entry.meetingId === meetingId) return;
   const path = stripLangPrefix(pathname).replace(/\/$/, "");
-  if (path === "/onboarding" || path === `/club/${groupId}/meetings/${meetingId}`) return;
-  stashedInvite = null;
+  if (path === "/onboarding" || isMeetingInviteAuthReturn(path)
+    || path === `/club/${groupId}/meetings/${meetingId}`) return;
+  saveMeetingSession(null);
 }
 
 export function clearMeetingInvite(groupId: string, meetingId?: string): void {
+  const stashedInvite = readMeetingSession();
   if (stashedInvite?.groupId === groupId && (!meetingId || stashedInvite.meetingId === meetingId)) {
-    stashedInvite = null;
+    saveMeetingSession(null);
   }
-}
-
-export function meetingInviteQueryCode(issued: string): string {
-  const compact = issued.replace("-", "");
-  return parseMeetingInviteCode(compact) ?? "";
 }

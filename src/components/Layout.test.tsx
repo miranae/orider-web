@@ -64,6 +64,12 @@ describe("Layout", () => {
     [{ type: "group_invite" }, "/clubs"],
     [{ type: "group_request_approved", groupId: "g 1" }, "/club/g%201"],
     [{ type: "group_request_rejected", groupId: "g1" }, "/clubs"],
+    ...(["club_meeting_created", "club_meeting_reminder_evening", "club_meeting_reminder_today", "club_meeting_notice"] as const)
+      .map(type => [{ type, groupId: "g1", eventId: "e1", destination: "meeting_detail" }, "/club/g1/meetings/e1"] as const),
+    [{ type: "club_meeting_recap_ready", groupId: "g1", eventId: "e1", destination: "meeting_result" }, "/club/g1/meetings/e1#meeting-results"],
+    [{ type: "club_meeting_notice", eventId: "e1", destination: "meeting_detail" }, null],
+    [{ type: "club_meeting_notice", groupId: "g1", eventId: "e1" }, null],
+    [{ type: "club_meeting_notice", groupId: "g1", eventId: "e1", destination: "meeting_detail", access: "unavailable" }, null],
     [{ type: "event_alert", eventId: "e1" }, "/event/e1"],
     [{ type: "coach_prescription", threadId: "t1" }, "/coach/chat/t1"],
     [{ type: "comment", activityId: "a1" }, "/activity/a1"],

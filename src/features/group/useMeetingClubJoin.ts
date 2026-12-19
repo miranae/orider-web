@@ -1,103 +1,134 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { httpsCallable } from "firebase/functions";
-import { useTranslation } from "react-i18next";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
-import { useToast } from "../../contexts/ToastContext";
-import { callApprovedEmbeddedMutation } from "../../embedded/callApprovedActivityRead";
-import { logClientError } from "../../services/errorLogger";
-import { clearMeetingInvite, readMeetingInvite, type EmbeddedMeetingInvite } from "./meetingInviteEntry";
-import type { JoinGroupByCodeResult, JoinGroupPublicResult } from "./groupJoinResult";
+import {
+  beginMeetingVisit, meetingSession, saveMeetingSession, type EmbeddedMeetingInvite,
+} from "./meetingInviteEntry";
+import { callMeetingInvite, meetingCredential, meetingInviteErrorCode, type MeetingJoinResult } from "./meetingInviteApi";
+import { meetingInviteEvent } from "./meetingInviteAnalytics";
 
-type JoinState = "idle" | "joining" | "pending" | "joined" | "publicFailed" | "inviteFailed" | "inviteUnavailable";
+type Failure = "unavailable" | "capacity" | "conflict" | "retry";
+type State = "idle" | "joining" | Failure;
 
 export function useMeetingClubJoin({
-  groupId, meetingId, uid, groupName, canAutoJoin, isMember, retryRole, embeddedInvite,
+  groupId, meetingId, uid, ready, isMember, retryRole, embeddedInvite,
 }: {
   groupId?: string;
   meetingId?: string;
   uid?: string;
-  groupName?: string;
-  canAutoJoin: boolean;
+  ready: boolean;
   isMember: boolean;
   retryRole: () => void;
   embeddedInvite?: EmbeddedMeetingInvite;
 }) {
   const services = useFirebaseServices();
-  const { t } = useTranslation("clubMeeting");
-  const { showToast } = useToast();
-  const [state, setState] = useState<JoinState>("idle");
+  const embedded = services.scope === "embedded";
+  const [, update] = useReducer(count => count + 1, 0);
+  const [state, setState] = useState<State>("idle");
+  const [embeddedRequest, setEmbeddedRequest] = useState<string>();
+  const [embeddedResult, setEmbeddedResult] = useState<MeetingJoinResult>();
   const busy = useRef(false);
-  const mounted = useRef(false);
+  const viewed = useRef(false);
+  const alive = useRef(false);
   useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
+    alive.current = true;
+    return () => { alive.current = false; };
   }, []);
 
-  const embedded = services.scope === "embedded";
-  const clearInvite = useCallback(() => {
-    if (embedded) embeddedInvite?.clear();
-    else if (groupId && meetingId) clearMeetingInvite(groupId, meetingId);
-  }, [embedded, embeddedInvite, groupId, meetingId]);
+  const session = !embedded && groupId && meetingId ? meetingSession(groupId, meetingId) : null;
+  const requestId = embedded ? embeddedRequest : session?.requestId;
+  const result = embedded ? embeddedResult : session?.uid === uid ? session?.result : undefined;
+  const validViewer = !session?.uid || session.uid === uid;
 
-  const join = useCallback(async (inviteCode?: string) => {
+  useEffect(() => {
+    if (!ready || !groupId || !meetingId) return;
+    if (session?.uid && session.uid !== uid) {
+      saveMeetingSession(null);
+      update();
+      return;
+    }
+    if ((!session && !embedded) || session?.viewed || viewed.current) return;
+    viewed.current = true;
+    if (session) saveMeetingSession({ ...session, viewed: true, uid });
+    meetingInviteEvent(services, "view", { membership: isMember ? "member" : uid ? "nonmember" : "signed_out" });
+  }, [embedded, groupId, isMember, meetingId, ready, services, session, uid]);
+
+  const begin = () => {
+    if (!groupId || !meetingId || busy.current || requestId || session?.invalid) return;
+    const id = crypto.randomUUID();
+    if (embedded) setEmbeddedRequest(id);
+    else {
+      beginMeetingVisit(groupId, meetingId);
+      const entry = meetingSession(groupId, meetingId);
+      if (!entry) return;
+      saveMeetingSession({ ...entry, requestId: id, uid, loginPending: !uid });
+      update();
+    }
+    meetingInviteEvent(services, "attend_click");
+  };
+
+  const cancelLogin = () => {
+    if (!groupId || !meetingId || services.auth.currentUser && !services.auth.currentUser.isAnonymous) return;
+    const entry = meetingSession(groupId, meetingId);
+    if (entry?.loginPending) {
+      saveMeetingSession({ ...entry, requestId: undefined, loginPending: undefined });
+      update();
+    }
+  };
+
+  useEffect(() => {
     const viewer = services.auth.currentUser;
-    if (!groupId || !meetingId || !viewer || viewer.uid !== uid || viewer.isAnonymous || busy.current) return;
-    const current = () => mounted.current && services.auth.currentUser === viewer && services.isSessionApproved?.(viewer) !== false;
+    if (!ready || !groupId || !meetingId || !requestId || !validViewer || result || state !== "idle"
+      || busy.current || !uid || !viewer || viewer.isAnonymous || viewer.uid !== uid) return;
+    const current = () => alive.current && services.auth.currentUser === viewer
+      && (!embedded ? meetingSession(groupId, meetingId)?.requestId === requestId
+        : services.isSessionApproved?.(viewer) === true);
     if (!current()) return;
     busy.current = true;
+    const credential = meetingCredential(embedded ? embeddedInvite?.code : session?.code);
+    const wasMember = session?.wasMember ?? isMember;
+    if (session) saveMeetingSession({ ...session, uid, loginPending: false, wasMember });
+    if (session?.loginPending) meetingInviteEvent(services, "login_complete");
+    void callMeetingInvite(services, "joinGroupAndAttendMeeting", { groupId, meetingId, requestId, ...credential })
+      .then(outcome => {
+        if (!current()) return;
+        const entry = !embedded && meetingSession(groupId, meetingId);
+        if (entry) saveMeetingSession({ ...entry, code: undefined, result: outcome });
+        else setEmbeddedResult(outcome);
+        setState("idle");
+        embeddedInvite?.clear();
+        if (outcome.membership === "active") {
+          if (!wasMember) meetingInviteEvent(services, "join_complete", { route: credential.route });
+          if (outcome.attendance === "attending") meetingInviteEvent(services, "attendance_complete");
+          retryRole();
+        }
+      }).catch(error => {
+        if (!current()) return;
+        const code = meetingInviteErrorCode(error);
+        const failure = code === "functions/not-found" || code === "functions/invalid-argument" || code === "functions/permission-denied"
+          ? "unavailable" : code === "functions/resource-exhausted" ? "capacity"
+          : code === "functions/already-exists" || code === "functions/failed-precondition" ? "conflict" : "retry";
+        if (failure !== "retry") {
+          const entry = !embedded && meetingSession(groupId, meetingId);
+          if (entry) saveMeetingSession({ ...entry, requestId: undefined,
+            ...(failure === "unavailable" ? { code: undefined, invalid: true } : {}),
+          });
+          if (failure === "unavailable") embeddedInvite?.clear();
+        }
+        if (failure === "conflict") retryRole();
+        setState(failure);
+      }).finally(() => {
+        busy.current = false;
+        if (alive.current) setState(previous => previous === "joining" ? "retry" : previous);
+      });
     setState("joining");
-    const failed = inviteCode ? "inviteFailed" : "publicFailed";
-    const call = async <Result, Request>(route: "joinGroupByCode" | "joinGroupPublic", request: Request) => {
-      if (services.scope === "embedded") return callApprovedEmbeddedMutation<Result>(services, viewer, route, request);
-      await services.ensureAppCheckReady();
-      if (!current()) throw new Error("account_changed");
-      const { data } = await httpsCallable<Request, Result>(services.functions, route)(request);
-      return data;
-    };
-    try {
-      const outcome = inviteCode
-        ? await call<JoinGroupByCodeResult, { inviteCode: string; expectedGroupId: string }>(
-            "joinGroupByCode", { inviteCode, expectedGroupId: groupId },
-          ).then(data => data.groupId === groupId ? data.status : null)
-        : await call<JoinGroupPublicResult, { groupId: string }>(
-            "joinGroupPublic", { groupId },
-          ).then(data => data.success ? data.status : null);
-      if (!current()) return;
-      if (outcome !== "active" && outcome !== "pending") throw new Error("Invalid meeting club join response");
-      clearInvite();
-      setState(outcome === "pending" ? "pending" : "joined");
-      if (outcome === "active") {
-        showToast(t(groupName ? "meetingAccess.joinedNamed" : "meetingAccess.joined", { name: groupName }), "success");
-        retryRole();
-      }
-    } catch (error) {
-      if (!current()) return;
-      const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
-      if (inviteCode && (code === "functions/not-found" || code === "functions/invalid-argument" || code === "functions/failed-precondition")) {
-        clearInvite();
-        setState("inviteUnavailable");
-      } else {
-        // Log only the callable error type. The credential and request payload stay in memory.
-        logClientError("MeetingClubJoin", new Error(typeof code === "string" ? code : "Club join failed"), { groupId }, services);
-        setState(failed);
-      }
-    } finally {
-      busy.current = false;
-      // Suspension or a revoked approval can suppress the result without unmounting the page.
-      if (mounted.current) setState(value => value === "joining" ? failed : value);
-    }
-  }, [clearInvite, groupId, meetingId, uid, groupName, retryRole, services, showToast, t]);
-
-  const code = embedded ? embeddedInvite?.code : groupId && meetingId ? readMeetingInvite(groupId, meetingId) : null;
-  useEffect(() => {
-    if (canAutoJoin && state === "idle" && code) void join(code);
-    if (isMember && !busy.current) clearInvite();
-  }, [canAutoJoin, clearInvite, code, isMember, join, state]);
+  }, [embedded, embeddedInvite, groupId, isMember, meetingId, ready, requestId, result, retryRole, services, session, state, uid, validViewer]);
 
   return {
-    state,
-    willJoinByCode: canAutoJoin && state === "idle" && !!code,
-    joinPublic: () => void join(),
-    retryInvite: () => { if (code) void join(code); },
+    state: session?.invalid ? "unavailable" : state,
+    active: validViewer && !!requestId && !result && ["idle", "joining", "retry"].includes(state),
+    result,
+    begin,
+    cancelLogin,
+    retry: () => setState("idle"),
   };
 }

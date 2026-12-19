@@ -398,9 +398,9 @@ describe("embedded meeting invitation", () => {
     simulateLogin({ uid: "owner-1" });
     isolated.auth.currentUser = { uid: "owner-1", getIdToken: async () => "test-id-token" };
     setDocData("groups/club", { name: "Invitation club" });
-    const fetch = vi.fn<(url: string | URL, init?: RequestInit) => Promise<Response>>(async url => String(url).endsWith("/joinGroupByCode")
-      ? Response.json({ result: { groupId: "club", status: "pending" } })
-      : Response.json({ club: { id: "club", name: "Invitation club", description: "", approval: "auto" } }));
+    const fetch = vi.fn<(url: string | URL, init?: RequestInit) => Promise<Response>>(async url => String(url).endsWith("/joinGroupAndAttendMeeting")
+      ? Response.json({ result: { membership: "pending", attendance: "pending_approval", joinRequestId: "pending" } })
+      : Response.json({ result: { status: "open", title: "Invitation ride", clubName: "Invitation club", startTimeMs: 1893560400000 } }));
     vi.stubGlobal("fetch", fetch);
     const listeners = new Set<(message: HostBridgeEnvelope) => void>();
     const send = vi.fn();
@@ -428,21 +428,30 @@ describe("embedded meeting invitation", () => {
     return { fetch, send, emit, authorize };
   }
 
+  const token = "a_B-" + "x".repeat(39);
+  const legacyCredential = { route: "invite_code", code: "ABCD-2345" };
   it.each([
-    ["the bridge code bound to the current approval", "?invite=ZZZZ9999", boundInvite("authorize-1", "owner-1")],
-    ["the URL code on a legacy host", "?invite=aBcd2345", session],
-  ])("joins a non-member using %s and displays the approval request", async (_, search, payload) => {
+    ["the bridge token bound to the current approval", "?invite=ZZZZ9999", boundInvite("authorize-1", "owner-1", token),
+      { route: "meeting_link", token }],
+    ["a legacy bridge code", "", boundInvite("authorize-1", "owner-1"), legacyCredential],
+    ["the URL code on a legacy host", "?invite=aBcd2345", session, legacyCredential],
+  ] as const)("joins a non-member using %s and displays the approval request", async (_, search, payload, credential) => {
     const { fetch, send, emit } = await openMeeting(search);
     await emit("host.sessionAccepted", payload, "session-trace");
 
-    expect(await screen.findByText(/가입 요청을 보냈어요/)).toBeInTheDocument();
-    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/joinGroupByCode"))).toEqual([
-      [expect.stringMatching(/\/joinGroupByCode$/), expect.objectContaining({
-        body: JSON.stringify({ data: { inviteCode: "ABCD-2345", expectedGroupId: "club" } }),
-      })],
-    ]);
+    const attend = await screen.findByRole("button", { name: "참석하기" });
+    expect(screen.getByText("Invitation ride")).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/joinGroupAndAttendMeeting"))).toBe(false);
+    fireEvent.click(attend);
+    expect(await screen.findByText("승인되면 자동으로 참석 처리돼요.")).toBeInTheDocument();
+    const requests = fetch.mock.calls.filter(([url]) => String(url).endsWith("/joinGroupAndAttendMeeting"));
+    expect(requests.map(([, init]) => JSON.parse(String(init?.body)).data)).toEqual([{
+      groupId: "club", meetingId: "event", requestId: expect.any(String), ...credential,
+    }]);
     expect(window.location.href).toBe(window.location.origin + meetingPath);
-    expect(JSON.stringify([window.history.state, { ...sessionStorage }, send.mock.calls])).not.toMatch(/abcd-?2345|zzzz-?9999/i);
+    const observed = JSON.stringify([window.history.state, { ...sessionStorage }, send.mock.calls]);
+    expect(observed).not.toMatch(/abcd-?2345|zzzz-?9999/i);
+    expect(observed).not.toContain(token);
   }, 15000);
 
   it.each([
@@ -459,8 +468,8 @@ describe("embedded meeting invitation", () => {
 
     await emit("host.sessionAccepted", boundInvite(requestId, uid), "session-trace");
 
-    expect(await screen.findByRole("button", { name: "클럽 가입" })).toBeInTheDocument();
-    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/joinGroupByCode"))).toBe(false);
+    expect(await screen.findByRole("button", { name: "참석하기" })).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/joinGroupAndAttendMeeting"))).toBe(false);
     expect(logClientError).toHaveBeenCalledWith("embedded.meetingInvite", new Error("embedded-bridge/meeting-invite-binding-mismatch"),
       undefined, expect.any(Object));
     expect(JSON.stringify(vi.mocked(logClientError).mock.calls)).not.toMatch(/abcd-?2345/i);
@@ -473,20 +482,21 @@ describe("embedded meeting invitation", () => {
     await authorize("owner-2", "authorize-2");
     await emit("host.sessionAccepted", session);
 
-    expect(await screen.findByRole("button", { name: "클럽 가입" })).toBeInTheDocument();
-    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/joinGroupByCode"))).toBe(false);
+    expect(await screen.findByRole("button", { name: "참석하기" })).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/joinGroupAndAttendMeeting"))).toBe(false);
     expect(window.location.href).toBe(window.location.origin + meetingPath);
   }, 15000);
 
   it("does not retry an unconsumed legacy URL invite under a second account after session rejection", async () => {
     const { fetch, emit, authorize } = await openMeeting("?invite=ABCD2345");
     const fetchFixture = fetch.getMockImplementation()!;
-    fetch.mockImplementation((url, init) => String(url).endsWith("/joinGroupByCode")
+    fetch.mockImplementation((url, init) => String(url).endsWith("/joinGroupAndAttendMeeting")
       ? Promise.reject(new Error("offline"))
       : fetchFixture(url, init));
     await emit("host.sessionAccepted", session);
+    fireEvent.click(await screen.findByRole("button", { name: "참석하기" }));
     await screen.findByRole("button", { name: "다시 시도" });
-    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/joinGroupByCode"))).toHaveLength(1);
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/joinGroupAndAttendMeeting"))).toHaveLength(1);
 
     await emit("host.sessionRejected", { reason: "native_session_closed" });
     const uid = "owner-2";
@@ -495,8 +505,8 @@ describe("embedded meeting invitation", () => {
     await authorize(uid, "authorize-2");
     await emit("host.sessionAccepted", session);
 
-    expect(await screen.findByRole("button", { name: "클럽 가입" })).toBeInTheDocument();
-    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/joinGroupByCode"))).toHaveLength(1);
+    expect(await screen.findByRole("button", { name: "참석하기" })).toBeInTheDocument();
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/joinGroupAndAttendMeeting"))).toHaveLength(1);
   }, 15000);
 
   it.each([
@@ -508,8 +518,8 @@ describe("embedded meeting invitation", () => {
     const { fetch, send, emit } = await openMeeting(search);
     vi.mocked(logClientError).mockClear();
     await emit("host.sessionAccepted", payload);
-    expect(await screen.findByRole("button", { name: "클럽 가입" })).toBeInTheDocument();
-    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/joinGroupByCode"))).toBe(false);
+    expect(await screen.findByRole("button", { name: "참석하기" })).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/joinGroupAndAttendMeeting"))).toBe(false);
     expect(window.location.search).toBe("");
     expect(JSON.stringify(send.mock.calls)).not.toContain("test.invalid-code");
     if ("invite" in payload) {
