@@ -71,6 +71,23 @@ describe("SocialAuthCallbackPage", () => {
     expect(mocks.complete).not.toHaveBeenCalled();
   });
 
+  it("returns a cancelled invite login to the original meeting with the credential available for retry", async () => {
+    const returnTo = "/club/fixture/meetings/ride";
+    mocks.params = new URLSearchParams("error=access_denied&state=opaque-state");
+    saveMeetingSession({ groupId: "fixture", meetingId: "ride", at: Date.now(), requestId: "request",
+      loginPending: true, code: "ABCD2345" });
+    bindMeetingInviteSocialState("request", "opaque-state", returnTo);
+    try {
+      render(<SocialAuthCallbackPage />);
+      fireEvent.click(await screen.findByRole("button", { name: "socialCallback.error.cancelled" }));
+      expect(mocks.navigate).toHaveBeenCalledWith(returnTo, { replace: true });
+      expect(meetingSession("fixture", "ride")?.code).toBe("ABCD2345");
+      expect(meetingSession("fixture", "ride")?.requestId).toBeUndefined();
+    } finally {
+      saveMeetingSession(null);
+    }
+  });
+
   it("waits for the restored session and exchanges only once in StrictMode", async () => {
     mocks.loading = true;
     mocks.complete.mockResolvedValue({ mode: "login", provider: "naver", token: "custom-token", isNewUser: true, returnTo: "/activity/a?tab=analysis#laps" });

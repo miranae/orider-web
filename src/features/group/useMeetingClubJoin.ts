@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { doc, getDocFromServer } from "firebase/firestore";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
+import { logClientError } from "../../services/errorLogger";
 import {
   beginMeetingVisit, meetingSession, readMeetingSession, saveMeetingSession, subscribeMeetingSession, type EmbeddedMeetingInvite,
 } from "./meetingInviteEntry";
@@ -39,6 +41,40 @@ export function useMeetingClubJoin({
   const requestId = embedded ? embeddedRequest : session?.requestId;
   const result = embedded ? embeddedResult : session?.uid === uid ? session?.result : undefined;
   const validViewer = !session?.uid || session.uid === uid;
+  const pendingId = !embedded && !isMember && result?.membership === "pending" ? result.joinRequestId : undefined;
+
+  useEffect(() => {
+    if (!uid || !groupId || !meetingId || !pendingId) return;
+    const viewer = services.auth.currentUser;
+    if (viewer?.uid !== uid || viewer.isAnonymous) return;
+    const ref = doc(services.firestore, "users", uid, "group_requests", pendingId);
+    let active = true;
+    let reading = false;
+    const refresh = async () => {
+      if (reading || document.visibilityState === "hidden") return;
+      reading = true;
+      try {
+        const request = (await getDocFromServer(ref)).data();
+        if (!active || services.auth.currentUser !== viewer || request?.groupId !== groupId
+          || (request.status !== "rejected" && request.status !== "cancelled")) return;
+        const entry = meetingSession(groupId, meetingId);
+        if (entry?.uid !== uid || entry.result?.membership !== "pending" || entry.result.joinRequestId !== pendingId) return;
+        const publicJoin = entry.publicJoin ?? request.source === "public";
+        saveMeetingSession({ ...entry, requestId: undefined, result: undefined, invalid: !publicJoin });
+      } catch (error) {
+        if (active) logClientError("MeetingInvite.readJoinRequest", error, undefined, services, viewer);
+      } finally {
+        reading = false;
+      }
+    };
+    const refreshVisible = () => { void refresh(); };
+    refreshVisible();
+    document.addEventListener("visibilitychange", refreshVisible);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", refreshVisible);
+    };
+  }, [groupId, meetingId, pendingId, services, uid]);
 
   useEffect(() => {
     if (!ready || !groupId || !meetingId) return;
@@ -59,7 +95,7 @@ export function useMeetingClubJoin({
     else {
       beginMeetingVisit(groupId, meetingId);
       const entry = meetingSession(groupId, meetingId);
-      if (!entry) return;
+      if (!entry || entry.invalid) return;
       saveMeetingSession({ ...entry, requestId: id, uid, loginPending: !uid, socialState: undefined });
     }
     meetingInviteEvent(services, "attend_click");
@@ -91,7 +127,7 @@ export function useMeetingClubJoin({
       .then(outcome => {
         if (!current()) return;
         const entry = !embedded && meetingSession(groupId, meetingId);
-        if (entry) saveMeetingSession({ ...entry, code: undefined, result: outcome });
+        if (entry) saveMeetingSession({ ...entry, code: undefined, result: outcome, publicJoin: credential.route === "public" });
         else setEmbeddedResult(outcome);
         setState("idle");
         embeddedInvite?.clear();

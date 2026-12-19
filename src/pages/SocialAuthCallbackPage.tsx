@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { signInWithCustomToken } from "firebase/auth";
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
-import { completeMeetingInviteSocialLogin } from "../features/group/meetingInviteEntry";
+import { cancelMeetingInviteSocialLogin, completeMeetingInviteSocialLogin } from "../features/group/meetingInviteEntry";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
 import { auth } from "../services/firebase";
@@ -98,6 +98,11 @@ export default function SocialAuthCallbackPage() {
 
   const resolution = socialAuthErrorResolution(errorKey);
   const retry = async () => {
+    const meeting = cancelMeetingInviteSocialLogin(callbackParams.get("state"));
+    if (meeting) {
+      navigate(meeting, { replace: true });
+      return;
+    }
     // 로그인한 사람은 계정 연결을 다시 시작할 수 있는 로그인 방법 카드로, 아니면 로그인 창을 다시 연다.
     if (auth.currentUser && !auth.currentUser.isAnonymous) {
       navigate(SOCIAL_LINKS_PATH, { replace: true });
