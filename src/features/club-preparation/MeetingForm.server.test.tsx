@@ -263,6 +263,28 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
     });
   });
 });
+it.each(["outdoor", undefined] as const)(
+  "다시 열 때 실외 집결 장소를 확인한 뒤에만 게시한다 (기존 종류: %s)",
+  async venue => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const meeting: Meeting = { ...initial, venue, place: "Course start" };
+    render(<MeetingForm state={{ ...state, meetings: [] }} initial={meeting} reopen
+      draftNamespace="reopen.place" onSave={save} onClose={vi.fn()} />);
+    if (!venue) fireEvent.click(screen.getByRole("radio", { name: /실외/ }));
+    const preview = () => fireEvent.click(screen.getAllByRole("button", { name: "모집글 미리보기" })[0]!);
+    preview();
+    expect(screen.queryByRole("button", { name: "모집 시작" })).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("집결 장소"), { target: { value: "강변공원 북문" } });
+    preview();
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "모집 시작" }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(save.mock.calls[0]![0]).toMatchObject({ place: "강변공원 북문", joins: [{ place: "강변공원 북문" }] });
+  },
+);
+
 describe("실내 / 실외 선택", () => {
   const legacy = { ...initial, venue: undefined };
   it("새 모임은 선택하기 전에는 미리보기로 넘어가지 않고 고른 값을 저장한다", async () => {

@@ -58,6 +58,9 @@ async function apiFetch<T>(authInstance: Auth, path: string, init?: RequestInit)
   if (authInstance.currentUser?.uid !== requestUid) throw new Error("account_changed");
   if (!response.ok) {
     const message = payload?.error?.message || payload?.message || `HTTP ${response.status}`;
+    if (response.status === 403 && payload?.error?.code === "PERMISSION_DENIED") {
+      throw Object.assign(new Error(message), { code: "permission-denied" });
+    }
     throw new Error(message);
   }
   return payload as T;

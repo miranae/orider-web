@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { User } from "firebase/auth";
 import type { Activity } from "@shared/types";
 import { useFirebaseServices, type FirebaseServices } from "../contexts/FirebaseServicesContext";
@@ -67,6 +67,14 @@ export function useGroupRideActivities(rideId: string | undefined, user: User | 
     }).finally(() => { if (active.current === context) { pending.current = false; setBusy(false); } });
     return () => { if (active.current === context) active.current = null; };
   }, [rideId, user, services, revision]);
+  /** 접근이 거부된 활동을 목록에서 뺀다. 이어서 읽는 페이지에서도 다시 넣지 않고, 새로고침하면 서버가 다시 판단한다. */
+  const removeActivity = useCallback((activityId: string) => {
+    setState(previous => previous && {
+      ...previous,
+      activities: previous.activities.filter(activity => activity.id !== activityId),
+      hiddenIds: new Set([...(previous.hiddenIds ?? []), activityId]),
+    });
+  }, []);
   const loadMore = async () => {
     if (!current?.cursor || current.pages >= MAX_PAGES || pending.current || active.current !== current.context) return;
     const context = current.context;
@@ -92,5 +100,5 @@ export function useGroupRideActivities(rideId: string | undefined, user: User | 
   };
   return { context: current?.context ?? null, activities: current?.activities ?? EMPTY, loading: busy && !current, loadingMore: busy && !!current, error,
     hasMore: !!current?.cursor && current.pages < MAX_PAGES, limited: !!current?.cursor && current.pages >= MAX_PAGES,
-    loadMore, refresh: () => setRevision(value => value + 1) };
+    loadMore, removeActivity, refresh: () => setRevision(value => value + 1) };
 }

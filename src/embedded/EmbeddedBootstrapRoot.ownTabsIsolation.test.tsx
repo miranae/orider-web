@@ -11,6 +11,14 @@ import { readFileSync } from "node:fs";
 import { ThemeProvider } from "../contexts/ThemeContext";
 import { OriderThemeProvider } from "../theme";
 import { track, trackEmbedded } from "../services/analytics";
+// 표면과 탭이 lazy 로 여는 실제 페이지를 수집 단계에서 미리 변환해 둔다. 게이트 부하에서는 첫 테스트의 findBy(8초)가
+// 선수 페이지를 변환하는 중에 끝났다. lazy()·Suspense 경로는 그대로 타고, 캐시된 모듈로 풀린다.
+import "./surfaces/AthleteProfileSurface";
+import "../pages/AthletePage";
+import "../pages/TrainingLogPage";
+import "../pages/YearRecapPage";
+import "../pages/FriendsPage";
+import "../components/settings/PaneEquipment";
 
 const isolated = vi.hoisted(() => ({
   auth: { currentUser: null as { uid: string; isAnonymous: boolean; getIdToken?: () => Promise<string> } | null, authStateReady: vi.fn().mockResolvedValue(undefined) },

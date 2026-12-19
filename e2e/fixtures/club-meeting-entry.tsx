@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { EmbeddedLinkRouter } from "../../src/embedded/EmbeddedLinkRouter";
 import { EmbeddedNavigationContext } from "../../src/embedded/EmbeddedNavigationContext";
 import ClubDetailSurface from "../../src/embedded/surfaces/ClubDetailSurface";
-import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import i18next from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { OriderThemeProvider } from "../../src/theme";
@@ -31,6 +31,17 @@ const lang = english ? "en" : "ko";
 await i18next.init({ lng: lang, resources: { ko: { group: ko, event: koEvent, common: koCommon, clubMeeting: koMeeting }, en: { group: en, event: enEvent, common: enCommon, clubMeeting: enMeeting } }, interpolation: { escapeValue: false } });
 function Position() { const l = useLocation(); return <output data-testid="flow-location" hidden>{l.pathname}</output>; }
 function Clubs() { return <><h1>{english ? "My clubs" : "내 클럽"}</h1><GroupCard group={group} showMyRole /></>; }
+function EmbeddedClubFixture() {
+  const navigate = useNavigate();
+  return <EmbeddedNavigationContext.Provider value={path => {
+    const meeting = /^\/(ko|en)\/club\/fixture\/meetings\/(created)$/.exec(path);
+    if (!meeting) throw new Error(`Unexpected host navigation: ${path}`);
+    // The app opens the meeting's dedicated event surface after receiving the web path.
+    navigate(`/${meeting[1]}/embed/event/meeting/fixture/${meeting[2]}`);
+  }}>
+    <EmbeddedLinkRouter><ClubDetailSurface retryKey={0} onReady={() => {}} onError={code => { throw new Error(code); }} /></EmbeddedLinkRouter>
+  </EmbeddedNavigationContext.Provider>;
+}
 const options = new URLSearchParams(location.search);
 const embedded = options.has("embed");
 
@@ -56,7 +67,9 @@ function FixtureShell({ children }: { children: ReactNode }) {
     </div>
   );
 }
-history.replaceState({ idx: 0 }, "", embedded ? `/${lang}/embed/clubs/fixture/meetings/new` : `/${lang}/clubs`);
+const rootPath = embedded ? `/${lang}/embed/clubs/fixture` : `/${lang}/club/fixture`;
+const entryPath = options.has("past") ? `${rootPath}/meetings/past` : embedded ? `${rootPath}/meetings/new` : `/${lang}/clubs`;
+history.replaceState({ idx: 0 }, "", entryPath);
 createRoot(document.getElementById("root")!).render(
   <ThemeProvider><OriderThemeProvider><FirebaseServicesProvider services={services as unknown as FirebaseServices}>
     <I18nextProvider i18n={i18next}><BrowserRouter><FixtureShell><Position /><Routes>
@@ -64,11 +77,8 @@ createRoot(document.getElementById("root")!).render(
       <Route path="/:lang/club/:groupId" element={<ClubHomePage />} />
       <Route path="/:lang/club/:groupId/meetings/new" element={<ClubMeetingPage mode="new" />} />
       <Route path="/:lang/club/:groupId/meetings/:meetingId" element={<ClubMeetingPage />} />
-      <Route path="/:lang/embed/clubs/:groupId/*" element={
-        <EmbeddedNavigationContext.Provider value={() => { throw new Error("Unexpected host navigation"); }}>
-          <EmbeddedLinkRouter><ClubDetailSurface retryKey={0} onReady={() => {}} onError={code => { throw new Error(code); }} /></EmbeddedLinkRouter>
-        </EmbeddedNavigationContext.Provider>
-      } />
+      <Route path="/:lang/embed/clubs/:groupId/*" element={<EmbeddedClubFixture />} />
+      <Route path="/:lang/embed/event/meeting/:groupId/:meetingId" element={<ClubMeetingPage />} />
     </Routes></FixtureShell></BrowserRouter></I18nextProvider>
   </FirebaseServicesProvider></OriderThemeProvider></ThemeProvider>,
 );

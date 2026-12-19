@@ -1,11 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
 
 // 날짜는 오늘부터 한 주를 보여주므로 시각을 고정한다.
 test.beforeEach(async ({ page }) => { await page.clock.setFixedTime("2030-10-20T09:00:00+09:00"); });
 
-async function pickMeetingDay(page: Page, day: string) {
-  await page.locator("#meeting-date").click();
+async function pickMeetingDay(page: Page, day: string, picker = "#meeting-date") {
+  await page.locator(picker).click();
   const sheet = page.getByRole("dialog");
   await sheet.getByRole("button", { name: day, exact: true }).click();
   await sheet.getByRole("button", { name: "정하기", exact: true }).click();
@@ -47,9 +46,7 @@ for (const lang of ["ko", "en"]) {
     await expect(create).toBeInViewport();
     await expect(page.getByRole("link", { name: lang === "ko" ? "모임" : "Meetings", exact: true })).toHaveAttribute("aria-current", "page");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    const dir = "docs/reviews/2026-11-14-club-meeting-entry";
-    await mkdir(dir, { recursive: true });
-    await page.screenshot({ path: `${dir}/${info.project.name}-${lang}-meetings.png`, fullPage: true, animations: "disabled" });
+    await page.screenshot({ path: info.outputPath(`${lang}-meetings.png`), fullPage: true, animations: "disabled" });
     await create.click();
     await expect(page.getByTestId("flow-location")).toHaveText(`/${lang}/club/fixture/meetings/new`);
     await expect(page.locator(".cp-form-panel form")).toBeVisible();
@@ -68,8 +65,9 @@ test("ko: 실내·실외를 먼저 고르고 그에 맞는 코스만 고른다 (
   await page.getByRole("link", { name: "모임 만들기", exact: true }).click();
   const shot = (name: string) => page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: true, animations: "disabled" });
   const tabs = page.getByRole("tab");
-  // 고르기 전에는 코스 준비 방법을 열지 않는다.
-  await expect(tabs).toHaveCount(0);
+  // 신규 모임은 실외를 기본 선택한다.
+  await expect(page.getByRole("radio", { name: /실외/ })).toBeChecked();
+  await expect(tabs).toHaveText(["기존 코스 가져오기", "GPX로 준비하기", "세그먼트로 준비하기"]);
   await shot("01-venue-first");
 
   await page.getByRole("radio", { name: /실내/ }).check();
@@ -136,6 +134,7 @@ test("ko: 실외 GPX의 실제 출발 장소를 집결 장소와 미리보기에
   await expect(courseStart).toBeChecked();
   await expect(courseStart).toHaveAccessibleDescription("강변공원 북문");
   await expect(page.locator(".cp-place-fixed").getByText("강변공원 북문", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "카카오맵", exact: true })).toHaveAttribute("href", /37\.5,127$/);
   await pickMeetingDay(page, "10월 25일 (금)");
   await page.getByRole("button", { name: "모집글 미리보기", exact: true }).click();
   await expect(page.locator(".cp-review-summary")).toContainText("강변공원 북문");
@@ -171,7 +170,7 @@ test("실외 모임의 고도표를 터치한 뒤 생성한 모임 상세를 연
   await page.getByRole("checkbox").check();
   await page.screenshot({ path: info.outputPath("preview.png") });
   await page.getByRole("button", { name: "모집 시작", exact: true }).click();
-  const detail = embedded ? "/ko/embed/clubs/fixture/meetings/created" : "/ko/club/fixture/meetings/created";
+  const detail = embedded ? "/ko/embed/event/meeting/fixture/created" : "/ko/club/fixture/meetings/created";
   await expect(page).toHaveURL(detail);
   await expect(page.getByTestId("flow-location")).toHaveText(detail);
   await expect(page.getByRole("heading", { level: 1, name: "테스트 라이딩" })).toBeVisible();
@@ -181,6 +180,26 @@ test("실외 모임의 고도표를 터치한 뒤 생성한 모임 상세를 연
   expect(errors).toEqual([]);
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: info.outputPath("detail.png"), animations: "disabled" });
+});
+
+test("끝난 실외 모임을 코스 없이 새 날짜로 다시 연다", async ({ page }, info) => {
+  const embedded = info.project.name === "mobile";
+  await page.goto("/e2e/fixtures/club-meeting-entry.html?lang=ko&role=leader&past" + (embedded ? "&embed" : ""));
+  await expect(page.getByText("표시할 공동 기록이 없어요.")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("closed-meeting.png"), fullPage: true });
+  await page.getByRole("link", { name: "다음 모임 열기", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "지난 강변 모임" })).toBeVisible();
+  const publish = page.getByRole("button", { name: "모집 시작" });
+  await expect(publish).toBeDisabled();
+  await pickMeetingDay(page, "10월 25일 (금)", "#reopen-date");
+  await expect(page.getByText("2030-10-25 (금) 06:45", { exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("reopen.png"), fullPage: true });
+  await publish.click();
+  await expect(page).toHaveURL(embedded ? "/ko/embed/event/meeting/fixture/created" : "/ko/club/fixture/meetings/created");
+  await expect(page.getByRole("heading", { level: 1, name: "지난 강변 모임" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "등록된 코스가 없어요" })).toBeVisible();
+  await expect(page.getByText("최종 코스 준비 중")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("outdoor-without-course.png"), fullPage: true });
 });
 
 test.describe("Mobile date confirmation", () => {
