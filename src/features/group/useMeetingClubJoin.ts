@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { doc, onSnapshot } from "firebase/firestore";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import {
   beginMeetingVisit, meetingSession, readMeetingSession, saveMeetingSession, subscribeMeetingSession, type EmbeddedMeetingInvite,
@@ -39,6 +40,19 @@ export function useMeetingClubJoin({
   const requestId = embedded ? embeddedRequest : session?.requestId;
   const result = embedded ? embeddedResult : session?.uid === uid ? session?.result : undefined;
   const validViewer = !session?.uid || session.uid === uid;
+  const pendingId = !embedded && !isMember && result?.membership === "pending" ? result.joinRequestId : undefined;
+
+  useEffect(() => {
+    if (!uid || !groupId || !meetingId || !pendingId) return;
+    return onSnapshot(doc(services.firestore, "users", uid, "group_requests", pendingId), snapshot => {
+      const request = snapshot.data();
+      if (request?.groupId !== groupId || (request.status !== "rejected" && request.status !== "cancelled")) return;
+      const entry = meetingSession(groupId, meetingId);
+      if (entry?.uid !== uid || entry.result?.membership !== "pending" || entry.result.joinRequestId !== pendingId) return;
+      // A consumed invite must be replaced by a fresh link before reapplying.
+      saveMeetingSession({ ...entry, requestId: undefined, result: undefined, invalid: !entry.publicJoin });
+    }, error => reportMeetingInviteFailure("join", error, services));
+  }, [groupId, meetingId, pendingId, services, uid]);
 
   useEffect(() => {
     if (!ready || !groupId || !meetingId) return;
@@ -59,7 +73,7 @@ export function useMeetingClubJoin({
     else {
       beginMeetingVisit(groupId, meetingId);
       const entry = meetingSession(groupId, meetingId);
-      if (!entry) return;
+      if (!entry || entry.invalid) return;
       saveMeetingSession({ ...entry, requestId: id, uid, loginPending: !uid, socialState: undefined });
     }
     meetingInviteEvent(services, "attend_click");
@@ -91,7 +105,7 @@ export function useMeetingClubJoin({
       .then(outcome => {
         if (!current()) return;
         const entry = !embedded && meetingSession(groupId, meetingId);
-        if (entry) saveMeetingSession({ ...entry, code: undefined, result: outcome });
+        if (entry) saveMeetingSession({ ...entry, code: undefined, result: outcome, publicJoin: credential.route === "public" });
         else setEmbeddedResult(outcome);
         setState("idle");
         embeddedInvite?.clear();

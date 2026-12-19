@@ -247,6 +247,63 @@ describe("meeting link access", () => {
     expect(screen.queryByText("승인되면 자동으로 참석 처리돼요.")).toBeNull();
   });
 
+  it("ceases to show a pending approval when the current request is rejected", async () => {
+    control.role = null;
+    const requestPath = "users/test-uid/group_requests/pending";
+    setDocData(requestPath, { groupId: "club", status: "pending" });
+    saveMeetingSession({ groupId: "club", meetingId: "event", at: Date.now(), uid: "test-uid", requestId: "applied",
+      result: { membership: "pending", attendance: "pending_approval", joinRequestId: "pending" },
+    });
+    show("detail");
+    expect(await screen.findByText("승인되면 자동으로 참석 처리돼요.")).toBeInTheDocument();
+    act(() => setDocData(requestPath, { groupId: "club", status: "rejected" }));
+    expect(screen.queryByText("승인되면 자동으로 참석 처리돼요.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "참석하기" })).toBeNull();
+    expect(mockCallableInvocations.some(call => call.name === "joinGroupAndAttendMeeting")).toBe(false);
+  });
+
+  it("allows a signed-out member to log in for a meeting already in progress without submitting attendance", async () => {
+    control.role = null;
+    invite();
+    setCallableResult("getClubMeetingInviteSummary", { data: {
+      status: "live", title: "Weekend ride", clubName: "Club", startTimeMs: Date.now(),
+    } });
+    show("detail", undefined, { authenticated: false });
+    fireEvent.click(await screen.findByRole("button", { name: "로그인", exact: true }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(mockCallableInvocations.some(call => call.name === "joinGroupAndAttendMeeting")).toBe(false);
+  });
+
+  it("does not fall back to public joining when the saved invite expires", async () => {
+    control.role = null;
+    saveMeetingSession({ groupId: "club", meetingId: "event", at: Date.now() - 3_600_001, code: "ABCD2345" });
+    show("detail");
+    expect(await screen.findByText("Weekend ride")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "참석하기" })).toBeNull();
+    expect(JSON.stringify({ ...sessionStorage })).not.toContain("ABCD2345");
+    expect(mockCallableInvocations.some(call => call.name === "joinGroupAndAttendMeeting")).toBe(false);
+  });
+
+  it("retries a lost response with the original invite credential and request ID", async () => {
+    control.role = null;
+    invite();
+    setCallableImplementation("joinGroupAndAttendMeeting", () => {
+      throw Object.assign(new Error("timeout"), { code: "functions/deadline-exceeded" });
+    });
+    show("detail");
+    fireEvent.click(await screen.findByRole("button", { name: "참석하기" }));
+    const retry = await screen.findByRole("button", { name: "다시 시도" });
+    setCallableImplementation("joinGroupAndAttendMeeting", () => ({
+      data: { membership: "active", attendance: "attending" },
+    }));
+    fireEvent.click(retry);
+    expect(await screen.findByText("참석이 확정됐어요.")).toBeInTheDocument();
+    const calls = mockCallableInvocations.filter(call => call.name === "joinGroupAndAttendMeeting");
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.data).toEqual(calls[0]?.data);
+    expect(calls[1]?.data).toMatchObject({ route: "invite_code", code: "ABCD-2345" });
+  });
+
   it("opens the member detail even when an old invitation contains an invalid credential", async () => {
     window.history.replaceState(null, "", "/ko/m/club/event?invite=malformed-token");
     stashMeetingInvite();

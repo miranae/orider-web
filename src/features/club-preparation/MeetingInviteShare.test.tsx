@@ -65,3 +65,29 @@ it("does not copy a link when the viewer leaves the meeting during issuance", as
   await act(async () => complete({ token, expiresAtMs: Date.now() + 60_000, useLimit: 20 }));
   expect(writeText).not.toHaveBeenCalled();
 });
+
+it("issues a fresh invite when the previously shared token expires", async () => {
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  const nextToken = "bC_-" + "b".repeat(39);
+  vi.mocked(callMeetingInvite)
+    .mockResolvedValueOnce({ token, expiresAtMs: now + 60_000, useLimit: 20 })
+    .mockResolvedValueOnce({ token: nextToken, expiresAtMs: now + 120_000, useLimit: 20 });
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  try {
+    render(<MeetingInviteShare {...props} />);
+    const copy = screen.getByRole("button", { name: "초대 링크 복사" });
+    fireEvent.click(copy);
+    await waitFor(() => expect(writeText).toHaveBeenCalledOnce());
+    clock.mockReturnValue(now + 60_000);
+    await waitFor(() => expect(copy).toBeEnabled());
+    fireEvent.click(copy);
+    await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(
+      `${window.location.origin}/ko/m/club/event?invite=${nextToken}`,
+    ));
+    expect(callMeetingInvite).toHaveBeenCalledTimes(2);
+  } finally {
+    clock.mockRestore();
+  }
+});
