@@ -86,7 +86,7 @@ import {
   RUN_START_SCHEDULED_CAPABILITY,
   type RunStartChannel,
 } from "./runStartBridge";
-import { createEmbeddedShareImage, EmbeddedShareImageContext, HOST_SHARE_IMAGE_CAPABILITY } from "./shareImage";
+import { createEmbeddedShareImage, EmbeddedShareImageContext, HOST_SHARE_IMAGE_CAPABILITY, HOST_SHARE_IMAGE_CONTEXT_CAPABILITY } from "./shareImage";
 import { HOST_SIGN_IN_REQUEST_CAPABILITY, requestEmbeddedSignIn } from "./signInRequest";
 import {
   clearTrainingSurfaceCache,
@@ -1500,6 +1500,7 @@ export default function EmbeddedBootstrapRoot({
           APP_MENU_EMBED_CAPABILITY,
           HOST_SIGN_IN_REQUEST_CAPABILITY,
           HOST_SHARE_IMAGE_CAPABILITY,
+          HOST_SHARE_IMAGE_CONTEXT_CAPABILITY,
           ...(persists ? [EMBEDDED_PERSISTENT_AUTH_CAPABILITY] : []),
           "host.lifecycle",
           "host.themeChanged",

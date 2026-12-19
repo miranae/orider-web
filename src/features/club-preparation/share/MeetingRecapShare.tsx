@@ -22,7 +22,7 @@ export default function MeetingRecapShare({ eventId, uid, publicClubUrl }: Props
   const { getClubMeetingRecap } = useClubMeetingsApi();
   const [available, setAvailable] = useState(true);
   const [opening, setOpening] = useState(false);
-  const [preview, setPreview] = useState<{ recap: ClubMeetingRecap; ownActivityId?: string } | null>(null);
+  const [preview, setPreview] = useState<{ recap: ClubMeetingRecap; ownActivityId?: string; eventId: string } | null>(null);
 
   async function openPreview() {
     const viewer = services.auth.currentUser;
@@ -42,7 +42,7 @@ export default function MeetingRecapShare({ eventId, uid, publicClubUrl }: Props
           return undefined;
         });
       }
-      if (canRead()) setPreview({ recap, ownActivityId });
+      if (canRead()) setPreview({ recap, ownActivityId, eventId });
     } catch (reason) {
       logClientError("MeetingRecapShare.open", new Error("Crew card recap lookup failed"),
         { code: firebaseDiagnosticCode(reason) }, services, viewer);
