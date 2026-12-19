@@ -625,6 +625,8 @@
     "finished_pending_dnf_total": "完走 {{value1}}人 · 確認待ち {{value2}}人 · 途中終了 {{value3}}人 / 全体 {{value4}}人",
     "refresh_results": "結果を更新",
     "meeting_results": "ミーティングの結果",
+    "meeting_results_waiting_for_finish": "ミーティングはまだ進行中です。終了すると、ここで結果を確認できます。",
+    "meeting_results_waiting_for_aggregation": "ミーティングは終了しました。結果を集計しています。しばらくしてから再読み込みしてください。",
     "save_travel_plan": "移動計画を保存",
     "not_decided": "まだ未定",
     "meeting_point": "合流地点",

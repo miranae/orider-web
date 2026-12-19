@@ -640,6 +640,8 @@
     "finished_pending_dnf_total": "완료 {{value1}}명 · 확인 대기 {{value2}}명 · 중도 종료 {{value3}}명 / 전체 {{value4}}명",
     "refresh_results": "결과 새로고침",
     "meeting_results": "모임 결과",
+    "meeting_results_waiting_for_finish": "아직 모임이 진행 중이에요. 모임이 끝나면 이곳에서 결과를 확인할 수 있어요.",
+    "meeting_results_waiting_for_aggregation": "모임이 끝났어요. 결과를 집계하고 있으니 잠시 후 새로고침해 주세요.",
     "save_travel_plan": "이동 계획 저장",
     "not_decided": "아직 미정",
     "meeting_point": "합류 지점",

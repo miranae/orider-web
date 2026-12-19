@@ -625,6 +625,8 @@
     "finished_pending_dnf_total": "Terminados {{value1}} · Pendientes {{value2}} · DNF {{value3}} / Total {{value4}}",
     "refresh_results": "Actualizar resultados",
     "meeting_results": "Resultados de la salida",
+    "meeting_results_waiting_for_finish": "La salida sigue en curso. Cuando termine, podrás consultar los resultados aquí.",
+    "meeting_results_waiting_for_aggregation": "La salida ha terminado. Estamos recopilando los resultados. Actualiza en unos momentos.",
     "save_travel_plan": "Guardar plan de desplazamiento",
     "not_decided": "Sin decidir",
     "meeting_point": "Punto de encuentro",
