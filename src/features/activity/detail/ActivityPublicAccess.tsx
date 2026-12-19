@@ -72,5 +72,11 @@ function ActivityPublicAccessSession({ children, ...options }: PublicActivitySes
  if (session.removed?.scope === session.safetyScope) return <div className="site-shell"><Text role="status" tabIndex={-1} ref={node => node?.focus()}>{t(`publicSafety.${session.removed.action}Done`)}</Text><LocalizedLink to="/">{t("publicSafety.home")}</LocalizedLink></div>;
  if (session.loading) return <ActivityDetailLoading />;
  if (session.failed || !detail) return <EmbeddedSurfaceState title={t("publicDetail.title")} message={session.accessDenied ? t("publicDetail.accessDenied") : undefined} resolve={accessDeniedResolve} onRetry={session.retry} />;
- return <RevalidationBoundary fresh={session.mapFresh} fallback={<EmbeddedSurfaceState title={t("publicDetail.title")} message={t(session.mapCheckNeeded ? "publicDetail.accessCheckNeeded" : "publicDetail.mapLoading")} onRetry={session.retry} />}>{children({ session, model, routeParts })}{session.user && !session.user.isAnonymous && session.user.uid !== detail.activity.userId && <section className="site-shell" aria-label={t("publicSafety.actions")}><PublicActivitySafety activityId={detail.activity.id} authorId={detail.activity.userId} client={session.client} onRemoved={session.remove} onAccessRevoked={session.revokeAccess} /></section>}</RevalidationBoundary>;
+ const fallback = <EmbeddedSurfaceState
+   title={t("publicDetail.title")}
+   loading={!session.mapCheckNeeded}
+   message={t(session.mapCheckNeeded ? "publicDetail.accessCheckNeeded" : "publicDetail.mapLoading")}
+   onRetry={session.mapCheckNeeded ? session.retry : undefined}
+ />;
+ return <RevalidationBoundary fresh={session.mapFresh} fallback={fallback}>{children({ session, model, routeParts })}{session.user && !session.user.isAnonymous && session.user.uid !== detail.activity.userId && <section className="site-shell" aria-label={t("publicSafety.actions")}><PublicActivitySafety activityId={detail.activity.id} authorId={detail.activity.userId} client={session.client} onRemoved={session.remove} onAccessRevoked={session.revokeAccess} /></section>}</RevalidationBoundary>;
 }
