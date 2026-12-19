@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import { collection } from "firebase/firestore";
+import { collection, getDocs } from "firebase/firestore";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { auth, firestore, functions, initFirebase } from "../services/firebase";
-import { setDocData, simulateLogin } from "../__tests__/mocks/firebase";
-import { createMockProfile } from "../__tests__/fixtures/mockData";
+import { setCollectionDocs, setDocData, simulateLogin } from "../__tests__/mocks/firebase";
+import { createMockActivity, createMockProfile } from "../__tests__/fixtures/mockData";
 import type { EmbeddedBridge, HostBridgeEnvelope } from "./bridge";
 import EmbeddedBootstrapRoot from "./EmbeddedBootstrapRoot";
 
@@ -34,7 +34,32 @@ vi.mock("../pages/TrainingLogPage", () => ({ default: () => <div data-testid="tr
 vi.mock("../pages/FriendsPage", () => ({ default: () => <div data-testid="friends-page" /> }));
 vi.mock("../services/appHandoff", () => ({ consumeAppHandoffCode: vi.fn().mockResolvedValue(undefined) }));
 
-it("renders the real year recap inside my profile embed with only the isolated Firebase app", async () => {
+// jsdom has no image decoder or canvas encoder. Keep the actual dialog and its preview lifecycle.
+vi.mock("../features/activity/share/activityShareCard", async original => ({
+  ...await original<object>(), loadShareCardImage: async () => null,
+}));
+vi.mock("../components/recap/recapBackgrounds", async original => ({
+  ...await original<object>(), loadRecapBackground: async () => null,
+}));
+vi.mock("../components/recap/recapShareCanvas", async original => ({
+  ...await original<object>(), loadRecapShareFonts: async () => undefined,
+  drawRecapShareCard: vi.fn(), canvasToPngBlob: async () => new Blob(["synthetic"], { type: "image/png" }),
+}));
+
+it.each([false, true])("renders the real year recap using the isolated Firebase app (with activities=%s)", async (withActivities) => {
+  if (withActivities) {
+    const startTime = new Date(2026, 6, 2, 12).getTime();
+    setCollectionDocs("activities", [{ ...createMockActivity({ userId: "owner-1", startTime, endTime: startTime + 3600_000 }), deletedAt: null }]);
+    const firestoreRead = vi.mocked(getDocs).getMockImplementation()!;
+    vi.mocked(getDocs).mockImplementationOnce(failActivityRead);
+    async function failActivityRead(request: Parameters<typeof getDocs>[0]) {
+      if ((request as unknown as { path: string }).path === "activities") {
+        throw Object.assign(new Error("synthetic read failure"), { code: "unavailable" });
+      }
+      vi.mocked(getDocs).mockImplementationOnce(failActivityRead);
+      return firestoreRead(request);
+    }
+  }
   simulateLogin({ uid: "owner-1" });
   setDocData("users/owner-1", { ...createMockProfile(), nickname: "owner" });
   const listeners = new Set<(message: HostBridgeEnvelope) => void>();
@@ -55,6 +80,25 @@ it("renders the real year recap inside my profile embed with only the isolated F
   await emit("host.sessionAccepted", { theme: { mode: "light" }, locale: "ko", safeInsets: { top: 0, bottom: 0 } });
   expect(await screen.findByTestId("P2-4-1", {}, { timeout: 5000 })).toBeInTheDocument();
   await waitFor(() => expect(vi.mocked(collection).mock.calls.slice(collectionCalls).some(([, path]) => path === "activities")).toBe(true));
+  if (withActivities) {
+    fireEvent.click(await screen.findByRole("button", { name: "다시 시도" }));
+    const share = await screen.findByRole("button", { name: "공유 카드 만들기" });
+    // jsdom does not supply Blob URL methods.
+    const blobUrl = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:synthetic-preview");
+    const revokeUrl = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    try {
+      fireEvent.click(share);
+      expect(await screen.findByRole("img", { name: /2026.*공유 카드 미리보기/ })).toBeInTheDocument();
+      fireEvent.keyDown(document, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    } finally {
+      blobUrl.mockRestore();
+      revokeUrl.mockRestore();
+    }
+  } else {
+    expect(await screen.findByTestId("P2.emptyYear")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "다시 시도" })).toBeNull();
+  }
   const reads = vi.mocked(collection).mock.calls.slice(collectionCalls);
   for (const [instance, ...segments] of reads) expect(instance, segments.join("/")).toBe(isolated.firestore);
   expect(auth).toBeUndefined(); expect(firestore).toBeUndefined(); expect(functions).toBeUndefined();

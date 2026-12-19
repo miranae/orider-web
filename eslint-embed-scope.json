@@ -960,6 +960,7 @@
   "src/services/userSearch.ts",
   "src/services/visibleViewport.ts",
   "src/services/webNotifications.ts",
+  "src/services/yearReadDiagnostics.ts",
   "src/theme/OriderThemeProvider.tsx",
   "src/theme/appearancePolicy.ts",
   "src/theme/charts/chartPresentation.ts",

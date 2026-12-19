@@ -213,9 +213,23 @@ describe("meeting link access", () => {
     expect(!!button).toBe(visible);
     if (button) {
       fireEvent.click(button);
+      fireEvent.click(button);
       expect(host).toHaveBeenCalledExactlyOnceWith("/club/club/meetings/event/ride");
     }
   });
+  it("allows the same ride request to be retried immediately after a bridge exception", async () => {
+    const host = vi.fn().mockImplementationOnce(() => { throw new DOMException("bridge unavailable", "InvalidStateError"); });
+    control.data = { eventId: "event", groupId: "club", revision: 1, isHost: false, rideStatus: "OPEN",
+      meeting: { ...newClubMeeting(), venue: "indoor", registrations: [registration] }, members: [] };
+    show("detail", undefined, { host, capabilities: ["host.meetingRide.v1"] });
+    const ride = await screen.findByRole("button", { name: "이 모임으로 주행" });
+    fireEvent.click(ride);
+    expect(screen.getByRole("alert")).toBeVisible();
+    fireEvent.click(ride);
+    expect(host.mock.calls).toEqual(Array.from({ length: 2 }, () => ["/club/club/meetings/event/ride"]));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
 });
 
 describe("실제 인증 회원의 클럽 모임 동선", () => {
