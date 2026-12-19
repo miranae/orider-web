@@ -255,7 +255,10 @@ describe("meeting link access", () => {
       result: { membership: "pending", attendance: "pending_approval", joinRequestId: "pending" },
     });
     show("detail");
-    expect(await screen.findByText("승인되면 자동으로 참석 처리돼요.")).toBeInTheDocument();
+    // The pending result is drawn alone while the summary loads and is remounted inside the summary card
+    // once it arrives, so wait for the card before holding on to the result node.
+    expect(await screen.findByText("Weekend ride")).toBeInTheDocument();
+    expect(screen.getByText("승인되면 자동으로 참석 처리돼요.")).toBeInTheDocument();
     await act(async () => {
       setDocData(requestPath, { groupId: "club", status: "rejected", source });
       document.dispatchEvent(new Event("visibilitychange"));
