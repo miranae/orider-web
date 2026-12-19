@@ -134,7 +134,7 @@ describe('코스부터 준비하는 모집 작성',()=>{
     function Capture(){const[meeting,setMeeting]=useState<Meeting>(initial);applied=meeting;return <CoursePreparation meeting={meeting} onChange={setMeeting} onBusyChange={vi.fn()}/>;}
     render(<Capture/>);
     fireEvent.click(screen.getByRole('tab',{name:'앱 실내 코스'}));
-    expect(screen.getAllByRole('button',{name:'이 코스 가져오기'})).toHaveLength(10);
+    expect(screen.getAllByRole('button',{name:'이 코스 가져오기'})).toHaveLength(11);
     const row=screen.getByText('새만금 방조제').closest('li')!;
     fireEvent.click(row.querySelector('button')!);
     await waitFor(()=>expect(applied?.courseSource).toEqual({kind:'builtin',id:'builtin_saemangeum',name:'새만금 방조제'}));
@@ -156,7 +156,7 @@ describe('코스부터 준비하는 모집 작성',()=>{
     view.unmount();
     const indoor=render(<Harness initial={{...blank,venue:'indoor'}}/>);
     expect(names()).toEqual(['앱 실내 코스']);
-    expect(screen.getAllByRole('button',{name:'이 코스 가져오기'})).toHaveLength(10);
+    expect(screen.getAllByRole('button',{name:'이 코스 가져오기'})).toHaveLength(11);
     indoor.unmount();
     render(<Harness initial={{...blank,venue:'outdoor'}}/>);
     expect(names()).toEqual(['기존 코스 가져오기','GPX로 준비하기','세그먼트로 준비하기']);
