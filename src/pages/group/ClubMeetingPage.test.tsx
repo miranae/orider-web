@@ -111,7 +111,7 @@ function show(mode: "new" | "detail" | "edit", route?: string, options: {
   host?: (path: string) => void;
   capabilities?: string[];
 } = {}) {
-  return renderWithProviders(
+  const page = () => (
     <EmbeddedNavigationContext.Provider value={options.host ?? null}>
     <EmbeddedHostCapabilitiesContext.Provider value={options.capabilities ?? []}>
     <Routes>
@@ -120,12 +120,18 @@ function show(mode: "new" | "detail" | "edit", route?: string, options: {
         element={<ClubMeetingPage mode={mode} />}
       />
       <Route
+        path="/:lang/embed/clubs/:groupId/meetings/:meetingId"
+        element={<ClubMeetingPage mode="detail" />}
+      />
+      <Route
         path="/:lang/club/:groupId/meetings/created"
         element={<p>생성 완료</p>}
       />
     </Routes>
     </EmbeddedHostCapabilitiesContext.Provider>
-    </EmbeddedNavigationContext.Provider>,
+    </EmbeddedNavigationContext.Provider>
+  );
+  const view = renderWithProviders(page(),
     {
       route:
         route ??
@@ -133,6 +139,7 @@ function show(mode: "new" | "detail" | "edit", route?: string, options: {
       authenticated: options.authenticated ?? true,
     },
   );
+  return { ...view, rerenderPage: () => view.rerender(page()) };
 }
 beforeEach(() => {
   localStorage.clear();
@@ -575,13 +582,19 @@ describe("클럽 모임 마무리와 개인 결과", () => {
   function fixture(isHost: boolean, completed = false) {
     control.data = {eventId:"event",groupId:"club",revision:7,isHost,rideStatus:completed?"FINISHED":"OPEN",meeting:{...newClubMeeting(),id:"event",hostId:isHost?"test-uid":"host",registrations:[registration]},members:[{id:"test-uid",name:"테스트 회원"}],...(completed?{completion:{state:"ready" as const,summary:{totalParticipants:6,finishedCount:5,pendingCount:1,dnfCount:0},own:{status:"FINISHED",verified:true,durationMs:125000}}}:{})};
   }
-  it("scrolls a result deep link to the results card when the meeting renders", async () => {
-    fixture(false, true);
+  const embeddedResults = "/ko/embed/clubs/club/meetings/event#meeting-results";
+
+  it.each([
+    ["/ko/club/club/meetings/event#results", true],
+    [embeddedResults, false],
+  ])("scrolls %s to the results card when the meeting renders", async (route, completed) => {
+    fixture(false, completed);
+    if (!completed) control.data!.rideStatus = "LIVE";
     const original = HTMLElement.prototype.scrollIntoView;
     const scrollIntoView = vi.fn();
     HTMLElement.prototype.scrollIntoView = scrollIntoView;
     try {
-      show("detail", "/ko/club/club/meetings/event#results");
+      show("detail", route);
       await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
       expect(scrollIntoView.mock.instances).toContain(
         (await screen.findByRole("heading", { name: "모임 결과" })).closest("#results"),
@@ -590,6 +603,87 @@ describe("클럽 모임 마무리와 개인 결과", () => {
       HTMLElement.prototype.scrollIntoView = original;
     }
   });
+  it("refreshes the embedded results from a live ride through aggregation to the completed results", async () => {
+    fixture(false, true);
+    const completed = control.data!;
+    control.data = {
+      ...completed,
+      rideStatus: "LIVE",
+      completion: undefined,
+      meeting: {
+        ...completed.meeting,
+        registrations: [registration, { ...registration, memberId: "other-rider", order: 2 }],
+      },
+    };
+    control.getRecap.mockResolvedValue({
+      state: "ready", resultRevision: 1, club: { name: "Club", logo: null },
+      meeting: { title: "Weekend ride", date: "2026-12-06" }, verifiedCount: 1,
+      publicRiders: [], nameOnlyRiders: [], hiddenCount: 1,
+    });
+    const { rerenderPage } = show("detail", embeddedResults);
+    control.reload
+      .mockRejectedValueOnce(new Error("temporarily unavailable"))
+      .mockImplementationOnce(async () => {
+        control.data = { ...control.data!, rideStatus: "FINISHED" };
+        rerenderPage();
+      })
+      .mockImplementationOnce(async () => {
+        control.data = completed;
+        rerenderPage();
+      });
+
+    const heading = await screen.findByRole("heading", { name: "모임 결과" });
+    expect(heading).toHaveAttribute("id", "meeting-results");
+    const results = within(heading.closest("#results")! as HTMLElement);
+    const liveNotice = results.getByText(/아직 모임이 진행 중/);
+    expect(liveNotice).toBeVisible();
+    expect(control.getRecap).not.toHaveBeenCalled();
+
+    const refresh = results.getByRole("button", { name: "결과 새로고침" });
+    fireEvent.click(refresh);
+    await screen.findByText(/최신 상태 확인에 실패/);
+    expect(liveNotice).toBeVisible();
+
+    fireEvent.click(refresh);
+    const aggregating = await results.findByText(/결과를 집계하고 있으니/);
+    expect(liveNotice).not.toBeInTheDocument();
+    expect(results.queryByText(/내 기록/)).not.toBeInTheDocument();
+    expect(vi.mocked(track).mock.calls.some(([event]) => event === "club_meeting_result_view")).toBe(false);
+
+    fireEvent.click(refresh);
+    expect(await results.findByText(/완료 5명 · 확인 대기 1명/)).toBeVisible();
+    expect(results.getByText(/내 기록 · 결과 확인 완료 · 2:05/)).toBeVisible();
+    expect(await screen.findByRole("button", { name: "크루 카드 공유" })).toBeVisible();
+    expect(aggregating).not.toBeInTheDocument();
+    expect(vi.mocked(track).mock.calls.filter(([event]) => event === "club_meeting_result_view")).toHaveLength(1);
+  });
+
+  it.each([
+    ["LIVE", ""],
+    ["LIVE", "#meeting-notices"],
+    ["LIVE", "#results"],
+    ["FINISHED", ""],
+    ["OPEN", "#meeting-results"],
+    ["CANCELLED", "#meeting-results"],
+  ] as const)("does not offer preparing results for %s with hash %s", async (status, hash) => {
+    fixture(false);
+    control.data!.rideStatus = status;
+    show("detail", `/ko/club/club/meetings/event${hash}`);
+    expect(await screen.findByRole("heading", { name: "내 참석" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "모임 결과" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the embedded result anchor behind the active membership check", async () => {
+    fixture(false);
+    control.data!.rideStatus = "LIVE";
+    control.role = null;
+
+    show("detail", embeddedResults);
+
+    expect(await screen.findByText("Weekend ride")).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "모임 결과" })).not.toBeInTheDocument();
+  });
+
   it("주최자가 아닌 회원이 수정 화면에 오면 안내 문구를 눌러 모임으로 돌아간다", async () => {
     fixture(false);
     show("edit");

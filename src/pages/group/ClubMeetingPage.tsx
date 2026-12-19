@@ -526,7 +526,12 @@ function ServerMeetingDetail({
     rideRequestUntil.current = 0;
   }, [locationKey, visible]);
   const resultsRef = useRef<HTMLDivElement>(null);
-  const hasResults = completed && Boolean(data.completion);
+  const completion = completed ? data.completion : undefined;
+  const hasResults = Boolean(completion);
+  const resultsRequested = hash === "#meeting-results";
+  const waitingForFinish = resultsRequested && !cancelled && data.rideStatus === "LIVE";
+  const waitingForAggregation = resultsRequested && completed && !hasResults;
+  const showResultsCard = hasResults || waitingForFinish || waitingForAggregation;
   const viewedResults = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!visible || !hasResults || viewedResults.current === locationKey) return;
@@ -534,10 +539,10 @@ function ServerMeetingDetail({
     trackClubJourney(services, "club_meeting_result_view");
   }, [visible, hasResults, locationKey, services]);
   useEffect(() => {
-    if (hasResults && (hash === "#results" || hash === "#meeting-results")) {
+    if (showResultsCard && (hash === "#results" || hash === "#meeting-results")) {
       resultsRef.current?.scrollIntoView?.({ block: "start" });
     }
-  }, [hash, hasResults, locationKey]);
+  }, [hash, showResultsCard, locationKey]);
   useEffect(() => {
     if (!hash.startsWith("#meeting-")) return;
     if (revealSection(hash.slice(1))) document.getElementById(hash.slice(1))?.scrollIntoView?.({ block: "start" });
@@ -854,7 +859,7 @@ function ServerMeetingDetail({
           {completed && <MeetingRecordings key={JSON.stringify([locationKey, data.completion?.state, data.snapshotSignalVersion])}
             groupId={data.groupId} eventId={data.eventId} uid={uid} allowShare={visible && !busy}
             publicClubUrl={publicClub ? `${window.location.origin}/${en ? "en" : "ko"}/club/${encodeURIComponent(data.groupId)}` : undefined} />}
-          {completed && data.completion && (
+          {showResultsCard && (
             <Card id="results" ref={resultsRef}>
               {/* 결과 새로고침은 카드 하단 버튼 대신 제목 옆 아이콘으로 두고, 다시 읽는 동안 스피너를 보여준다. */}
               <div className="cp-heading-with-edit">
@@ -870,15 +875,17 @@ function ServerMeetingDetail({
                 />
               </div>
               <div aria-live="polite">
-                {data.completion.summary ? <p>{clubText("clubMeetingPageCopy.finished_pending_dnf_total", { value1: data.completion.summary.finishedCount, value2: data.completion.summary.pendingCount, value3: data.completion.summary.dnfCount, value4: data.completion.summary.totalParticipants })}</p> : <p>{clubText("clubMeetingPageCopy.the_meeting_summary_is_processing_individual")}</p>}
-                {data.completion.own && <p>{clubText("clubMeetingPageCopy.my_recording")} · {data.completion.own.verified
+                {waitingForFinish && <p>{clubText("clubMeetingPageCopy.meeting_results_waiting_for_finish")}</p>}
+                {waitingForAggregation && <p>{clubText("clubMeetingPageCopy.meeting_results_waiting_for_aggregation")}</p>}
+                {completion && (completion.summary ? <p>{clubText("clubMeetingPageCopy.finished_pending_dnf_total", { value1: completion.summary.finishedCount, value2: completion.summary.pendingCount, value3: completion.summary.dnfCount, value4: completion.summary.totalParticipants })}</p> : <p>{clubText("clubMeetingPageCopy.the_meeting_summary_is_processing_individual")}</p>)}
+                {completion?.own && <p>{clubText("clubMeetingPageCopy.my_recording")} · {completion.own.verified
                   ? clubText("clubMeetingPageCopy.result_verified")
-                  : ["REGISTERED", "CHECKED_IN", "PAID"].includes(data.completion.own.status) ? clubText("clubMeetingPageCopy.no_recording") : clubText("clubMeetingPageCopy.result_pending")}
-                  {data.completion.own.verified && data.completion.own.durationMs != null && <> · {Math.floor(data.completion.own.durationMs / 60000)}:{String(Math.floor(data.completion.own.durationMs / 1000) % 60).padStart(2, "0")}</>}
+                  : ["REGISTERED", "CHECKED_IN", "PAID"].includes(completion.own.status) ? clubText("clubMeetingPageCopy.no_recording") : clubText("clubMeetingPageCopy.result_pending")}
+                  {completion.own.verified && completion.own.durationMs != null && <> · {Math.floor(completion.own.durationMs / 60000)}:{String(Math.floor(completion.own.durationMs / 1000) % 60).padStart(2, "0")}</>}
                 </p>}
               </div>
-              {data.completion.riders && <ul aria-label={clubText("clubMeetingPageCopy.this_meeting_s_rider_results")}>
-                {data.completion.riders.map(rider => <li key={rider.uid}>
+              {completion?.riders && <ul aria-label={clubText("clubMeetingPageCopy.this_meeting_s_rider_results")}>
+                {completion.riders.map(rider => <li key={rider.uid}>
                   <strong>{rider.displayName}</strong>{" · "}{clubText(rider.status === "FINISHED" ? "clubMeetingPageCopy.verified" : rider.status === "DNF" ? "clubMeetingPageCopy.did_not_finish" : rider.status === "NO_RECORDING" ? "clubMeetingPageCopy.no_recording" : "clubMeetingPageCopy.rider_result_pending")}
                   {rider.status === "FINISHED" && rider.durationMs != null && <> · {Math.floor(rider.durationMs / 60000)}:{String(Math.floor(rider.durationMs / 1000) % 60).padStart(2, "0")}</>}
                 </li>)}

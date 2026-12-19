@@ -625,6 +625,8 @@
     "finished_pending_dnf_total": "完成 {{value1}} 人 · 等待確認 {{value2}} 人 · 中途結束 {{value3}} 人 / 共 {{value4}} 人",
     "refresh_results": "重新整理結果",
     "meeting_results": "聚會結果",
+    "meeting_results_waiting_for_finish": "聚會仍在進行中。聚會結束後，就能在這裡查看結果。",
+    "meeting_results_waiting_for_aggregation": "聚會已結束，正在統計結果。請稍後重新整理。",
     "save_travel_plan": "儲存移動計畫",
     "not_decided": "尚未決定",
     "meeting_point": "會合點",

@@ -644,6 +644,8 @@
     "finished_pending_dnf_total": "Finished {{value1}} · Pending {{value2}} · DNF {{value3}} / Total {{value4}}",
     "refresh_results": "Refresh results",
     "meeting_results": "Meeting results",
+    "meeting_results_waiting_for_finish": "The meeting is still in progress. Check back here for results after it ends.",
+    "meeting_results_waiting_for_aggregation": "The meeting has ended. We're compiling the results. Refresh in a moment.",
     "save_travel_plan": "Save travel plan",
     "not_decided": "Not decided",
     "meeting_point": "Meeting point",
