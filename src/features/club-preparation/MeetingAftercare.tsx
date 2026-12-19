@@ -2,14 +2,17 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LocalizedLink as Link } from "../../components/LocalizedLink";
 import NextEventContinuation from "../../components/group/NextEventContinuation";
+import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import type { ClubMeetingListItem, ClubMeetingRecap } from "../../services/clubMeetings";
+import { logClientError } from "../../services/errorLogger";
 import { Button, Card, Stack, buttonClass } from "../../theme/components";
+import { firebaseDiagnosticCode } from "../../utils/firebaseErrors";
 import { meetingEventStatus, meetingStartMs } from "../group/UnifiedClubEventList";
 import { reopenMeetingPath } from "./meetingCopy";
 import MeetingRecapShare from "./share/MeetingRecapShare";
 import { useClubMeetingsApi } from "./useClubMeetingsApi";
 
-const MAX_NEXT_MEETING_PAGES = 10;
+const MAX_NEXT_MEETING_PAGES = 5;
 
 function nextClubMeeting(items: ClubMeetingListItem[], eventId: string, now: number) {
   return items.filter(item => item.eventId !== eventId && meetingEventStatus(item) === "OPEN" && meetingStartMs(item) > now)
@@ -20,11 +23,13 @@ export function MeetingContinuation({ groupId, eventId, leader, completed }: {
   groupId: string; eventId: string; leader: boolean; completed: boolean;
 }) {
   const { t } = useTranslation("clubMeeting");
+  const services = useFirebaseServices();
   const { listClubMeetings } = useClubMeetingsApi();
   const [next, setNext] = useState<ClubMeetingListItem>();
   useEffect(() => {
     if (leader || !completed) return;
     let current = true;
+    const viewer = services.auth.currentUser;
     setNext(undefined);
     async function findNext() {
       const now = Date.now();
@@ -48,9 +53,12 @@ export function MeetingContinuation({ groupId, eventId, leader, completed }: {
       }
     }
     // Keep the upcoming-list link if the scan fails or reaches its request limit.
-    void findNext().catch(() => {});
+    void findNext().catch(error => {
+      if (current) logClientError("MeetingContinuation.nextMeeting", new Error("Next meeting lookup failed"),
+        { code: firebaseDiagnosticCode(error) }, services, viewer);
+    });
     return () => { current = false; };
-  }, [groupId, eventId, leader, completed, listClubMeetings]);
+  }, [groupId, eventId, leader, completed, listClubMeetings, services]);
   return <Card>
     <Stack>
       {(leader || !completed) && <Link className={buttonClass({ variant: "secondary" })} to={reopenMeetingPath(groupId, eventId)}>
@@ -71,16 +79,23 @@ export function MeetingRecordings({ groupId, eventId, uid, publicClubUrl, allowS
   groupId: string; eventId: string; uid: string; publicClubUrl?: string; allowShare: boolean;
 }) {
   const { t } = useTranslation("clubMeeting");
+  const services = useFirebaseServices();
   const { getClubMeetingRecap } = useClubMeetingsApi();
   const [attempt, setAttempt] = useState(0);
   const [recap, setRecap] = useState<ClubMeetingRecap | "error">();
   useEffect(() => {
     let current = true;
+    const viewer = services.auth.currentUser;
     void getClubMeetingRecap(eventId).then(result => {
       if (current) setRecap(result);
-    }, () => { if (current) setRecap("error"); });
+    }, error => {
+      if (!current) return;
+      setRecap("error");
+      logClientError("MeetingRecordings.recap", new Error("Meeting recap lookup failed"),
+        { code: firebaseDiagnosticCode(error) }, services, viewer);
+    });
     return () => { current = false; };
-  }, [eventId, attempt, getClubMeetingRecap]);
+  }, [eventId, attempt, getClubMeetingRecap, services]);
   const rideIds = recap && recap !== "error" && recap.state === "ready"
     ? [...new Set(recap.publicRiders.flatMap(rider => rider.groupRideId ? [rider.groupRideId] : []))]
     : [];

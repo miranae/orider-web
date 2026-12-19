@@ -2,8 +2,9 @@ import { useEffect, useState, type ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import { ErrorState, LoadingSkeleton } from "../../components/redesign";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
+import { logClientError } from "../../services/errorLogger";
 import { Alert, Button } from "../../theme/components";
-import { isPermissionDeniedError } from "../../utils/firebaseErrors";
+import { firebaseDiagnosticCode, isPermissionDeniedError } from "../../utils/firebaseErrors";
 import { BUILTIN_COURSES, loadBuiltinCoursePlan } from "./builtinCourseCatalog";
 import { loadSavedCourse, toCoursePlan } from "./courseCatalog";
 import { parseMeetingDraft, type Meeting } from "./domain";
@@ -65,9 +66,15 @@ export default function ReopenMeetingForm({ source, draftNamespace, ...props }: 
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let current = true;
+    const viewer = services.auth.currentUser;
     void checkCourse(seed.candidate, !!seed.recovered, services).then(meeting => {
       if (current) setResult({ meeting, removed: !!seed.candidate.courseSource && !meeting.courseSource });
-    }, () => { if (current) setResult("error"); });
+    }, error => {
+      if (!current) return;
+      setResult("error");
+      logClientError("ReopenMeetingForm.checkCourse", new Error("Meeting course lookup failed"),
+        { code: firebaseDiagnosticCode(error) }, services, viewer);
+    });
     return () => { current = false; };
   }, [seed, services, attempt]);
 

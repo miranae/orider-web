@@ -624,6 +624,22 @@ it("removes a rider's record and streams when World denies access after they loa
   expect(screen.getByRole("button", { name: "retained 숨기기" })).toBeInTheDocument();
 });
 
+it("removes a fellow rider's record on explicit stream denial without a map signal", async () => {
+  setCollectionDocs("activities", [
+    { ...activity("revoked", null, null), source: "orider" },
+    activity("retained", null, null),
+  ]);
+  let denyStream!: (error: Error) => void;
+  streamsApi.mockReturnValue(new Promise((_, reject) => { denyStream = reject; }));
+  renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, {
+    route: "/ko/club/club/rides/ride?from=meeting", authenticated: true,
+  });
+  expect(await screen.findByRole("button", { name: "revoked 숨기기" })).toBeInTheDocument();
+  await act(async () => denyStream(Object.assign(new Error("denied"), { code: "permission-denied" })));
+  expect(screen.queryByText(/revoked/)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "retained 숨기기" })).toBeInTheDocument();
+});
+
 it("renders the existing safe route-line fallback when the map provider fails", async () => {
   setCollectionDocs("activities", [{ ...activity("preview", null, null), source: "strava", thumbnailTrack: "37,127;37,127.002;37,127.004" }]);
   renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });

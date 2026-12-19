@@ -45,7 +45,12 @@ async function readRiderStream(activity: Activity, services: FirebaseServices, i
 }
 
 /** Read only the missing resources of the currently authorized ride, including pending reads. */
-export function useGroupRideReadResources(activities: readonly Activity[], context: object | null, services: FirebaseServices) {
+export function useGroupRideReadResources(
+  activities: readonly Activity[],
+  context: object | null,
+  services: FirebaseServices,
+  onActivityDenied: (id: string) => void,
+) {
   const viewer = services.auth.currentUser;
   const signedInAt = viewer?.metadata?.lastSignInTime;
   const approved = services.isSessionApproved?.(viewer) !== false;
@@ -106,13 +111,17 @@ export function useGroupRideReadResources(activities: readonly Activity[], conte
         redraw();
       }).catch(error => {
         if (!isCurrent()) return;
+        if (activity.userId !== viewer?.uid && isPermissionDeniedError(error)) {
+          onActivityDenied(activity.id);
+          return;
+        }
         logClientError("GroupRidePage.loadStream", error, { activityId: activity.id });
         read.state = "failed";
         redraw();
       });
     }
     if (started) redraw();
-  }, [activities, retry, scope, services]);
+  }, [activities, onActivityDenied, retry, scope, services, viewer]);
 
   const { streams, riderNames, pendingStreams, streamErrors } = useMemo(() => {
     const streams: Record<string, ActivityStreams> = Object.create(null);

@@ -80,7 +80,7 @@ function GroupRideContent() {
   const darkMapCasing = variant === theme.scheme.dark;
   const riderColors = getPersonSeriesColors(darkMapCasing ? "dark" : "light");
   const { context: loadedActivityContext, activities: loadedActivities, loading, loadingMore, error: loadError, hasMore, limited, loadMore, removeActivity, refresh } = useGroupRideActivities(rideId, user);
-  const { streams, riderNames, pendingStreams, streamErrors, retryStreams } = useGroupRideReadResources(loadedActivities, loadedActivityContext, services);
+  const { streams, riderNames, pendingStreams, streamErrors, retryStreams } = useGroupRideReadResources(loadedActivities, loadedActivityContext, services, removeActivity);
   const activities = useMemo(() => loadedActivities.map((activity, index) => ({
     ...activity,
     nickname: activity.nickname?.trim() || riderNames.get(activity.userId)?.trim() || t("rides.riderFallback", { number: index + 1 }),
