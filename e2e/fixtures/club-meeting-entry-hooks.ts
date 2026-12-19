@@ -27,7 +27,7 @@ export const loadCourseSource = async () => course;
 export const doc = () => ({});
 export const onSnapshot = () => () => {};
 const past: Meeting = {
-  ...newClubMeeting(), id: "past", venue: "outdoor", date: "2030-10-01",
+  ...newClubMeeting(), id: "past", venue: "outdoor", date: "2030-10-01", time: "06:45",
   title: "지난 강변 모임", place: "강변공원", capacity: 25,
 };
 let created: Meeting | undefined;

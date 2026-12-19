@@ -15,6 +15,7 @@ import {
   clubMeetingAttendance,
   finishClubMeeting,
   createClubMeeting,
+  listClubMeetings,
   updateClubMeeting,
   type ClubMeetingSnapshot,
 } from "../../services/clubMeetings";
@@ -140,6 +141,7 @@ beforeEach(() => {
   control.data = null;
   control.form = null;
   vi.clearAllMocks();
+  vi.mocked(listClubMeetings).mockReset().mockResolvedValue({ meetings: [], nextCursor: null });
   control.getRecap.mockReset().mockResolvedValue({ state: "processing" });
   vi.mocked(getPublicClub).mockReset().mockResolvedValue({ id: "club", name: "Public club", description: "", approval: "auto" });
 });
@@ -530,6 +532,27 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(refresh).toHaveClass("ds-btn--icon-only");
     expect(refresh).toHaveAttribute("title","결과 새로고침");
     expect(refresh.closest(".cp-heading-with-edit")?.querySelector("h2")?.textContent).toBe("모임 결과");
+  });
+  it("회원에게 여러 페이지 중 가장 가까운 모집 중 모임으로 연결한다", async () => {
+    fixture(false, true);
+    const item = (eventId: string, date: string, rideStatus: ClubMeetingSnapshot["rideStatus"] = "OPEN") => ({
+      ...control.data!, eventId, rideStatus,
+      meeting: { ...control.data!.meeting, id: eventId, title: eventId, date },
+      participantCount: 0, waitingCount: 0,
+    });
+    vi.mocked(listClubMeetings)
+      .mockResolvedValueOnce({ meetings: [item("far", "2099-10-03")], nextCursor: "first" })
+      .mockResolvedValueOnce({ meetings: [], nextCursor: "empty" })
+      .mockResolvedValueOnce({
+        meetings: [item("near", "2099-10-02"), item("cancelled", "2099-10-01", "CANCELLED"), item("past", "2020-10-01")],
+        nextCursor: "past",
+      });
+    show("detail");
+    expect(await screen.findByRole("link", { name: /다음 예정 모임 · near/ }))
+      .toHaveAttribute("href", "/ko/club/club/meetings/near");
+    expect(vi.mocked(listClubMeetings).mock.calls).toEqual([
+      ["club", undefined], ["club", "first"], ["club", "empty"],
+    ]);
   });
   it.each(["none", "waiting", "offered", "cancelled"] as const)(
     "마무리된 모임에서 참석하지 않은 회원(%s)에게 개인 결과를 안내하지 않는다",

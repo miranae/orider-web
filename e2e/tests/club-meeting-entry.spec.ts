@@ -170,7 +170,7 @@ test("실외 모임의 고도표를 터치한 뒤 생성한 모임 상세를 연
   await page.getByRole("checkbox").check();
   await page.screenshot({ path: info.outputPath("preview.png") });
   await page.getByRole("button", { name: "모집 시작", exact: true }).click();
-  const detail = embedded ? "/ko/embed/clubs/fixture/meetings/created" : "/ko/club/fixture/meetings/created";
+  const detail = embedded ? "/ko/embed/event/meeting/fixture/created" : "/ko/club/fixture/meetings/created";
   await expect(page).toHaveURL(detail);
   await expect(page.getByTestId("flow-location")).toHaveText(detail);
   await expect(page.getByRole("heading", { level: 1, name: "테스트 라이딩" })).toBeVisible();
@@ -192,9 +192,10 @@ test("끝난 실외 모임을 코스 없이 새 날짜로 다시 연다", async 
   const publish = page.getByRole("button", { name: "모집 시작" });
   await expect(publish).toBeDisabled();
   await pickMeetingDay(page, "10월 25일 (금)", "#reopen-date");
+  await expect(page.getByText("2030-10-25 (금) 06:45", { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("reopen.png"), fullPage: true });
   await publish.click();
-  await expect(page).toHaveURL(/meetings\/created$/);
+  await expect(page).toHaveURL(embedded ? "/ko/embed/event/meeting/fixture/created" : "/ko/club/fixture/meetings/created");
   await expect(page.getByRole("heading", { level: 1, name: "지난 강변 모임" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "등록된 코스가 없어요" })).toBeVisible();
   await expect(page.getByText("최종 코스 준비 중")).toHaveCount(0);

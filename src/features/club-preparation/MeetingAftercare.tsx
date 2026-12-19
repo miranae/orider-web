@@ -9,7 +9,9 @@ import { reopenMeetingPath } from "./meetingCopy";
 import MeetingRecapShare from "./share/MeetingRecapShare";
 import { useClubMeetingsApi } from "./useClubMeetingsApi";
 
-export function nextClubMeeting(items: ClubMeetingListItem[], eventId: string, now = Date.now()) {
+const MAX_NEXT_MEETING_PAGES = 10;
+
+function nextClubMeeting(items: ClubMeetingListItem[], eventId: string, now: number) {
   return items.filter(item => item.eventId !== eventId && meetingEventStatus(item) === "OPEN" && meetingStartMs(item) > now)
     .sort((a, b) => meetingStartMs(a) - meetingStartMs(b))[0];
 }
@@ -19,16 +21,36 @@ export function MeetingContinuation({ groupId, eventId, leader, completed }: {
 }) {
   const { t } = useTranslation("clubMeeting");
   const { listClubMeetings } = useClubMeetingsApi();
-  const [page, setPage] = useState<Awaited<ReturnType<typeof listClubMeetings>> | null>(null);
+  const [next, setNext] = useState<ClubMeetingListItem>();
   useEffect(() => {
     if (leader || !completed) return;
     let current = true;
-    void listClubMeetings(groupId).then(result => {
-      if (current) setPage(result);
-    }, () => { if (current) setPage(null); });
+    setNext(undefined);
+    async function findNext() {
+      const now = Date.now();
+      let cursor: string | undefined;
+      let nearest: ClubMeetingListItem | undefined;
+      for (let page = 0; current && page < MAX_NEXT_MEETING_PAGES; page++) {
+        const { meetings, nextCursor } = await listClubMeetings(groupId, cursor);
+        if (!current) return;
+        const candidate = nextClubMeeting(meetings, eventId, now);
+        if (candidate && (!nearest || meetingStartMs(candidate) < meetingStartMs(nearest))) nearest = candidate;
+        // The server pages by descending start time. Once we reach past meetings,
+        // later pages cannot contain a closer future meeting.
+        if (!nextCursor || meetings.some(item => {
+          const start = meetingStartMs(item);
+          return start > 0 && start <= now;
+        })) {
+          if (nearest && meetingStartMs(nearest) > Date.now()) setNext(nearest);
+          return;
+        }
+        cursor = nextCursor;
+      }
+    }
+    // Keep the upcoming-list link if the scan fails or reaches its request limit.
+    void findNext().catch(() => {});
     return () => { current = false; };
-  }, [groupId, leader, completed, listClubMeetings]);
-  const next = page && !page.nextCursor ? nextClubMeeting(page.meetings, eventId) : undefined;
+  }, [groupId, eventId, leader, completed, listClubMeetings]);
   return <Card>
     <Stack>
       {(leader || !completed) && <Link className={buttonClass({ variant: "secondary" })} to={reopenMeetingPath(groupId, eventId)}>

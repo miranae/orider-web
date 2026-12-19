@@ -439,7 +439,6 @@ function ServerMeetingDetail({
   const { setClubMeetingRecruitment, cancelClubMeeting, clubMeetingAttendance, publishClubMeetingNotice, confirmClubMeetingNotice, saveClubMeetingTeams, finishClubMeeting } = useClubMeetingsApi();
   const services = useFirebaseServices();
   const { t: clubText } = useTranslation("clubMeeting");
-  const services = useFirebaseServices();
   const hostNavigate = useEmbeddedNavigation();
   const hostCapabilities = useEmbeddedHostCapabilities();
   const meeting = data.meeting;

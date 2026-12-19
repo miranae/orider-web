@@ -53,9 +53,9 @@ describe("copyClubMeeting", () => {
     const draft = copyClubMeeting(source);
     expect(draft).toMatchObject({
       id: "new", title: source.title, kindId: "custom", kindName: "Training", venue: "indoor",
-      date: "", time: "20:00", capacity: 35, place: source.place,
+      date: "", time: "17:30", capacity: 35, place: source.place,
       registrations: [], notices: [], status: "open", fee: 0, weather: "", courseReady: false,
-      joins: [{ id: "main", place: source.place, time: "20:00" }],
+      joins: [{ id: "main", place: source.place, time: "17:30" }],
     });
     expect(draft.hostId).toBeUndefined();
     expect(draft.teams).toBeUndefined();
@@ -63,4 +63,13 @@ describe("copyClubMeeting", () => {
     expect(draft.courseTrack).not.toBe(source.courseTrack);
     expect(source.status).toBe("cancelled");
   });
+
+  it.each([["indoor", "20:00"], ["outdoor", "08:00"]] as const)(
+    "falls back to the %s default when the original time is invalid",
+    (venue, time) => {
+      const draft = copyClubMeeting({ ...newClubMeeting(), venue, time: "25:00" });
+      expect(draft.time).toBe(time);
+      expect(draft.joins[0].time).toBe(time);
+    },
+  );
 });

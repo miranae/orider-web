@@ -46,13 +46,15 @@ export function reopenMeetingPath(groupId: string, eventId: string): string {
 
 export function copyClubMeeting(source: Meeting): Meeting {
   const copy = duplicateMeeting(source, "new");
-  const time = copy.venue === "indoor" ? "20:00" : "08:00";
+  const venue = copy.venue ?? "outdoor";
+  const time = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(copy.time) ? copy.time
+    : venue === "indoor" ? "20:00" : "08:00";
   return {
     ...newClubMeeting(),
     title: source.title,
     place: copy.place,
     time,
-    venue: copy.venue,
+    venue,
     capacity: copy.capacity,
     kindId: copy.kindId,
     kindName: copy.kindName,
