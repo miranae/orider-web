@@ -5,6 +5,8 @@ import type { Activity, ActivityStreams } from "@shared/types";
 import type { FirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { debugLog, logClientError } from "../../services/errorLogger";
 import { getActivityStreamsWithAuth } from "../../services/personalDataApi";
+import { revokeCachedNativeActivityPhoto } from "../../services/nativeActivityPhotoCache";
+import { forgetPublicActivityDetail } from "../../services/publicActivityDetailCache";
 import { getPublicUserProfiles } from "../../services/publicProfiles";
 import { isPermissionDeniedError } from "../../utils/firebaseErrors";
 
@@ -112,6 +114,9 @@ export function useGroupRideReadResources(
       }).catch(error => {
         if (!isCurrent()) return;
         if (activity.userId !== viewer?.uid && isPermissionDeniedError(error)) {
+          // 서버가 거부한 활동은 상세·사진 캐시의 이전 승인 응답으로 다시 열리지 않게 함께 무효화한다.
+          forgetPublicActivityDetail(services, activity.id, true);
+          revokeCachedNativeActivityPhoto(services, activity.id);
           onActivityDenied(activity.id);
           return;
         }
