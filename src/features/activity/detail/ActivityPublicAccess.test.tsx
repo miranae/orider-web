@@ -83,7 +83,10 @@ it("hides existing analysis during current-permission revalidation and removes i
   await waitFor(() => expect(screen.queryByText(/health_connect/)).not.toBeInTheDocument());
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 it("preserves the authorized layout but blocks stale content during refresh, then restores it", async () => {
   const activityRegistration = vi.spyOn(window, "addEventListener");
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ height: 2400 } as DOMRect);
@@ -126,42 +129,109 @@ it("removes map geometry from the model while preserving only layout during reva
   expect(screen.getByTestId("map-model")).not.toBeVisible();
 });
 
-it("reuses verified detail on focus and a brief tab return", async () => {
+function tabClock() {
+  const verifiedAt = 100_000;
+  const now = vi.spyOn(Date, "now").mockReturnValue(verifiedAt);
   const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
-  render(<Probe />);
-  const body = await screen.findByText(/health_connect/);
+  return {
+    advance: (age: number) => now.mockReturnValue(verifiedAt + age),
+    show: (state: DocumentVisibilityState) => {
+      visibility.mockReturnValue(state);
+      fireEvent(document, new Event("visibilitychange"));
+    },
+  };
+}
+
+it("reuses verified detail on focus and a return just before expiry", async () => {
+  const tab = tabClock();
+  await act(async () => { render(<Probe />); });
+  const body = screen.getByText(/health_connect/);
   fireEvent.focus(window);
-  visibility.mockReturnValue("hidden");
-  // 검증 후 visibilitychange 구독은 본문이 보인 뒤의 effect 에서 붙는다. 부하에서는 그보다 먼저 이벤트가 나갈 수 있어,
-  // 숨김 이벤트(반복해도 같은 결과)를 구독이 붙어 반영될 때까지 다시 보낸다.
-  await waitFor(() => {
-    fireEvent(document, new Event("visibilitychange"));
-    expect(body).not.toBeVisible();
-  });
-  visibility.mockReturnValue("visible");
-  fireEvent(document, new Event("visibilitychange"));
-  fireEvent.focus(window);
+  tab.show("hidden");
+  expect(body).not.toBeVisible();
+  tab.advance(PUBLIC_ACCESS_VERIFIED_TTL_MS - 1);
+  tab.show("visible");
   expect(body).toBeVisible();
   expect(state.load).toHaveBeenCalledTimes(1);
 });
 
-it("keeps expired tab content hidden until an explicit retry", async () => {
-  const now = vi.spyOn(Date, "now").mockReturnValue(100_000);
-  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
-  render(<Probe />);
-  const body = await screen.findByText(/health_connect/);
-  visibility.mockReturnValue("hidden");
-  await waitFor(() => {
-    fireEvent(document, new Event("visibilitychange"));
-    expect(body).not.toBeVisible();
+it.each([0, 60_000])("rechecks once at TTL plus %i ms and restores updated detail", async offset => {
+  const tab = tabClock();
+  const initial = { ...detail, mapPreview: { encodedPolyline: "old-track", imageUrl: null } };
+  const fresh = { ...detail, activity: { ...detail.activity, description: "갱신된 상세" },
+    mapPreview: { encodedPolyline: "new-track", imageUrl: null } };
+  let resolve!: (value: PublicActivityDetail) => void;
+  state.load.mockResolvedValueOnce(initial).mockReturnValueOnce(new Promise(yes => { resolve = yes; }));
+  await act(async () => {
+    render(<MemoryRouter><ActivityPublicAccess {...options}>{({ model }) =>
+      <div>{model.activity?.description}<span>{model.activity?.thumbnailTrack}</span></div>
+    }</ActivityPublicAccess></MemoryRouter>);
   });
-  now.mockReturnValue(100_000 + PUBLIC_ACCESS_VERIFIED_TTL_MS + 1);
-  visibility.mockReturnValue("visible");
-  fireEvent(document, new Event("visibilitychange"));
-  expect(body).not.toBeVisible();
+  const body = screen.getByText("기존 상세");
+  expect(screen.getByText("old-track")).toBeVisible();
+
+  tab.advance(PUBLIC_ACCESS_VERIFIED_TTL_MS + offset);
+  fireEvent.focus(window);
   expect(state.load).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
-  expect(await screen.findByText(/health_connect/)).toBeVisible();
+  tab.show("hidden");
+  tab.show("visible");
+  expect(body).not.toBeVisible();
+  expect(screen.queryByText("old-track")).not.toBeInTheDocument();
+  expect(screen.getByRole("status")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
+
+  tab.show("visible");
+  fireEvent.focus(window);
+  tab.show("hidden");
+  expect(state.load).toHaveBeenCalledTimes(2);
+  await act(async () => resolve(fresh));
+  expect(screen.getByText("갱신된 상세")).not.toBeVisible();
+  tab.show("visible");
+  expect(screen.getByText("갱신된 상세")).toBeVisible();
+  expect(screen.getByText("new-track")).toBeVisible();
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  expect(state.load).toHaveBeenCalledTimes(2);
+});
+
+it.each(["network error", "timeout"])("offers manual retry after a recheck %s", async failure => {
+  const tab = tabClock();
+  await act(async () => { render(<Probe />); });
+  const body = screen.getByText(/health_connect/);
+  if (failure === "timeout") {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    state.load.mockReturnValueOnce(new Promise(() => {}));
+  } else {
+    state.load.mockRejectedValueOnce(new Error("network unavailable"));
+  }
+  tab.show("hidden");
+  tab.advance(PUBLIC_ACCESS_VERIFIED_TTL_MS);
+  await act(async () => { tab.show("visible"); });
+  if (failure === "timeout") {
+    act(() => { vi.advanceTimersByTime(9_999); });
+    expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
+    await act(async () => { vi.advanceTimersByTime(1); });
+    vi.useRealTimers();
+  }
+  const retry = screen.getByRole("button", { name: "다시 시도" });
+  expect(screen.getByRole("alert")).toBeVisible();
+  expect(body).not.toBeVisible();
+  tab.show("hidden");
+  tab.show("visible");
+  expect(state.load).toHaveBeenCalledTimes(2);
+  await act(async () => { fireEvent.click(retry); });
+  expect(screen.getByText(/health_connect/)).toBeVisible();
+  expect(state.load).toHaveBeenCalledTimes(3);
+});
+
+it("removes the old detail when the expired tab recheck is denied", async () => {
+  const tab = tabClock();
+  state.load.mockResolvedValueOnce(detail).mockRejectedValueOnce({ code: "functions/permission-denied" });
+  await act(async () => { render(<Probe />); });
+  tab.show("hidden");
+  tab.advance(PUBLIC_ACCESS_VERIFIED_TTL_MS);
+  await act(async () => { tab.show("visible"); });
+  expect(screen.getByRole("alert")).toHaveTextContent(/활동을 볼 수 없습니다/);
+  expect(screen.queryByText(/health_connect/)).not.toBeInTheDocument();
   expect(state.load).toHaveBeenCalledTimes(2);
 });
 
@@ -182,12 +252,15 @@ it("starts one revalidation for a changed remote revision and no read for the in
   expect(state.load).toHaveBeenCalledTimes(2);
 });
 
-it("does not reveal the previous account from a pending invalidation response", async () => {
+it("does not reveal the previous account from a pending expired tab recheck", async () => {
+ const tab = tabClock();
  const view = render(<Probe />); await screen.findByText(/health_connect/);
  await waitFor(() => expect(state.snapshots).toHaveBeenCalled());
  let old!: (value: PublicActivityDetail) => void;
  state.load.mockReturnValueOnce(new Promise(yes => { old = yes; })).mockReturnValue(new Promise(() => {}));
- changeActivity();
+ tab.show("hidden");
+ tab.advance(PUBLIC_ACCESS_VERIFIED_TTL_MS);
+ tab.show("visible");
  expect(state.load).toHaveBeenCalledTimes(2);
  state.user = { uid: "another-viewer" }; view.rerender(<Probe />);
  expect(screen.queryByText(/health_connect/)).not.toBeInTheDocument();

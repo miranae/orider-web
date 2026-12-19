@@ -11,7 +11,7 @@ export interface PublicActivitySessionOptions {
  detailMeasurement?: (outcome: JourneyOutcome) => void; onDetailRetry?: () => void;
  onReady: () => void; onError: (code: "activity_load_failed") => void;
 }
-/** 캐시된 상세를 다시 표시할 수 있는 검증 유효 시간. 만료 시 사용자가 다시 시도한다. */
+/** 캐시된 상세를 다시 표시할 수 있는 검증 유효 시간. 만료 후 탭에 복귀하면 서버에서 다시 확인한다. */
 export { PUBLIC_ACCESS_VERIFIED_TTL_MS } from "../services/publicActivityDetailCache";
 function sameJson(a: unknown, b: unknown): boolean {
   try { return JSON.stringify(a) === JSON.stringify(b); } catch { return false; }
@@ -134,6 +134,7 @@ export function usePublicActivitySession({ activityId, retryKey, embedded = fals
         verifiedAt.current = checkedAt;
         setVerifiedMap(current => current?.client === client && current.activityId === activityId && sameJson(current.value, fresh.mapPreview)
           ? current : { client, activityId, value: fresh.mapPreview });
+        setMapCheckNeeded(false);
         setMapFresh(visible());
       } catch (reason) {
         if (!alive || request !== sequence || ownerGeneration !== generation.current || invalidated) return;
@@ -157,17 +158,29 @@ export function usePublicActivitySession({ activityId, retryKey, embedded = fals
       void refresh();
     };
 
-    // 같은 세션의 검증 결과는 화면 이동만으로 다시 읽지 않는다.
+    // 유효한 검증 결과는 재사용하고, 만료된 결과는 탭에 복귀할 때 다시 확인한다.
     const visibility = () => {
       if (!visible()) { setMapFresh(false); return; }
+      if (refreshing) return;
       if (invalidated) { void refresh(); return; }
-      const age = verifiedAt.current === null ? Infinity : Date.now() - verifiedAt.current;
-      const canReuse = age >= 0 && age < PUBLIC_ACCESS_VERIFIED_TTL_MS
-        && acceptedSession.current === session && services.auth.currentUser === session.viewer
+
+      const sameSession = acceptedSession.current === session && services.auth.currentUser === session.viewer
         && session.viewer?.metadata?.lastSignInTime === session.signedInAt
         && services.isSessionApproved?.(session.viewer) !== false;
-      setMapCheckNeeded(!refreshing && !canReuse);
-      setMapFresh(!refreshing && canReuse);
+      const checkedAt = verifiedAt.current;
+      if (!sameSession || checkedAt === null) {
+        setMapCheckNeeded(true);
+        setMapFresh(false);
+        return;
+      }
+
+      const age = Date.now() - checkedAt;
+      if (age < 0 || age >= PUBLIC_ACCESS_VERIFIED_TTL_MS) {
+        invalidate();
+        return;
+      }
+      setMapCheckNeeded(false);
+      setMapFresh(true);
     };
     const stop = subscribePublicActivityDetailChanges(services, activityId, invalidate, contextUid);
     document.addEventListener("visibilitychange", visibility);
