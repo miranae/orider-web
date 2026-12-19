@@ -18,7 +18,7 @@ vi.mock("../services/webNotifications", () => ({ createWebNotificationClient: ()
   },
   markRead: async (ids: string[]) => { await notificationApi.mark(ids); return { ids }; },
 }) }));
-function LocationProbe() { const location = useLocation(); return <output data-testid="destination">{location.pathname}{location.search}</output>; }
+function LocationProbe() { const location = useLocation(); return <output data-testid="destination">{location.pathname}{location.search}{location.hash}</output>; }
 
 // Mock icon.svg import
 vi.mock("../assets/icon.svg", () => ({ default: "/icon.svg" }));
@@ -224,6 +224,21 @@ describe("Layout", () => {
     await waitFor(() => {
       expect(notificationApi.mark).toHaveBeenCalledWith(["n1"]);
     });
+  });
+
+  it.each(["meeting_detail", "meeting_result"] as const)("opens the club meeting from the notification sheet for %s", async destination => {
+    const user = userEvent.setup();
+    renderWithProviders(<><Layout /><LocationProbe /></>, { authenticated: true, user: { uid: "uid-1" } });
+    setCollectionDocs("notifications/uid-1/items", [{
+      ...createMockNotification({ type: destination === "meeting_result" ? "club_meeting_recap_ready" : "club_meeting_notice",
+        groupId: "club", eventId: "meeting", destination, message: "모임 안내", read: false }),
+      id: "meeting-notification",
+    }]);
+    await user.click((await screen.findAllByRole("button", { name: "알림" }))[0]!);
+    await user.click(await screen.findByText("모임 안내"));
+    expect(screen.getByTestId("destination")).toHaveTextContent(
+      destination === "meeting_result" ? "/ko/club/club/meetings/meeting#meeting-results" : /^\/ko\/club\/club\/meetings\/meeting$/,
+    );
   });
 
   it("moves bulk-read notifications to history and keeps previously read items there", async () => {

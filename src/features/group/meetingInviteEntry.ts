@@ -23,6 +23,7 @@ type InviteSession = MeetingIdentity & {
   socialState?: string;
   viewed?: boolean;
   wasMember?: boolean;
+  publicJoin?: boolean;
   result?: import("./meetingInviteApi").MeetingJoinResult;
 };
 let memory: InviteSession | null | undefined;
@@ -60,8 +61,12 @@ export function readMeetingSession(): InviteSession | null {
   }
   if (memory && (!Number.isFinite(memory.at) || memory.at > Date.now() || Date.now() - memory.at >= TTL)) {
     const expired = memory;
-    queueMicrotask(() => { if (memory === expired) saveMeetingSession(null); });
-    return null;
+    // Preserve the fact that this link required a credential after erasing it.
+    memory = expired.code || expired.invalid
+      ? { groupId: expired.groupId, meetingId: expired.meetingId, invalid: true, at: Date.now(), viewed: expired.viewed }
+      : null;
+    const replacement = memory;
+    queueMicrotask(() => { if (memory === replacement) saveMeetingSession(replacement); });
   }
   return memory ?? null;
 }
@@ -91,7 +96,7 @@ export function completeMeetingInviteLogin(requestId: string, uid: string) {
 
 export function bindMeetingInviteSocialState(requestId: string, state: string, returnTo: string) {
   const session = readMeetingSession();
-  if (!session?.loginPending || session.uid || session.requestId !== requestId || !hasWebMeetingInvite(new URL(returnTo, window.location.origin).pathname)) return true;
+  if (!session?.loginPending || session.uid || session.requestId !== requestId || !hasWebMeetingInvite(new URL(returnTo, window.location.origin).pathname)) return false;
   return saveMeetingSession({ ...session, socialState: state });
 }
 
@@ -99,6 +104,13 @@ export function completeMeetingInviteSocialLogin(state: string, uid: string, ret
   const session = readMeetingSession();
   if (!session?.requestId || session.socialState !== state || !hasWebMeetingInvite(new URL(returnTo, window.location.origin).pathname)) return false;
   return completeMeetingInviteLogin(session.requestId, uid);
+}
+
+export function cancelMeetingInviteSocialLogin(state: string | null): string | undefined {
+  const session = readMeetingSession();
+  if (!state || session?.socialState !== state || !session.loginPending || session.uid) return;
+  saveMeetingSession({ ...session, requestId: undefined, loginPending: undefined, socialState: undefined });
+  return `/club/${session.groupId}/meetings/${session.meetingId}`;
 }
 
 export function meetingSession(groupId: string, meetingId: string) {

@@ -44,6 +44,7 @@ export default function ClubMeetingAccess({ groupId, meetingId, uid, join, onOnb
   }, [groupId, meetingId, retry, services, uid]);
 
   const result = join.result && <MeetingInviteResult result={join.result} onOnboard={onOnboard} />;
+  const signIn = !uid && <Button variant="secondary" loading={pending} onClick={() => void login()}>{t("focusedClub.signIn")}</Button>;
   if (!summary) return result || <LoadingSkeleton kind="list" count={2} />;
   if (summary === "error") return result || <ErrorState title={t("inviteLanding.summaryError")} onRetry={() => {
     setSummary(undefined);
@@ -52,6 +53,8 @@ export default function ClubMeetingAccess({ groupId, meetingId, uid, join, onOnb
   if (summary === "unavailable" || !("title" in summary)) {
     return <Stack align="start">
       <EmptyState title={t(`inviteLanding.${summary === "unavailable" ? summary : summary.status}`)} />
+      {signIn}
+      {failed && <Alert variant="warning">{t("common:auth.loginFailed")}</Alert>}
       {join.result && onOnboard && <MeetingInviteResult onOnboard={onOnboard} />}
     </Stack>;
   }
@@ -71,6 +74,7 @@ export default function ClubMeetingAccess({ groupId, meetingId, uid, join, onOnb
         <Alert variant="warning">{t(`inviteLanding.${join.state}`)}</Alert>}
       {failed && <Alert variant="warning">{t("common:auth.loginFailed")}</Alert>}
       {!result && summary.status === "live" && <Alert variant="info">{t("inviteLanding.live")}</Alert>}
+      {(summary.status === "live" || join.state === "unavailable") && signIn}
       {!result && summary.status === "open" && (join.state === "idle" || join.state === "joining") &&
         <Button variant="primary" loading={pending || join.state === "joining"} disabled={join.active && !!uid} onClick={async () => {
           const id = join.begin();
