@@ -236,6 +236,27 @@ describe("meeting link access", () => {
     expect(screen.queryByText("참석이 확정됐어요.")).toBeNull();
   });
 
+  it("uses the cancelled meeting state over a saved pending approval result", async () => {
+    control.role = null;
+    saveMeetingSession({ groupId: "club", meetingId: "event", at: Date.now(), uid: "test-uid", requestId: "applied",
+      result: { membership: "pending", attendance: "pending_approval", joinRequestId: "pending" },
+    });
+    setCallableResult("getClubMeetingInviteSummary", { data: { status: "cancelled" } });
+    show("detail");
+    expect(await screen.findByText("취소된 모임이에요.")).toBeInTheDocument();
+    expect(screen.queryByText("승인되면 자동으로 참석 처리돼요.")).toBeNull();
+  });
+
+  it("opens the member detail even when an old invitation contains an invalid credential", async () => {
+    window.history.replaceState(null, "", "/ko/m/club/event?invite=malformed-token");
+    stashMeetingInvite();
+    const meeting = { ...newClubMeeting(), title: "Member meeting detail" };
+    control.data = { eventId: "event", groupId: "club", revision: 1, isHost: false, meeting, members: [] };
+    show("detail");
+    expect(await screen.findByRole("heading", { name: meeting.title })).toBeInTheDocument();
+    expect(mockCallableInvocations.filter(call => call.name === "joinGroupAndAttendMeeting")).toEqual([]);
+  });
+
   it("discards an expired credential without falling back to public joining", async () => {
     control.role = null;
     invite();

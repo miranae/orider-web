@@ -47,6 +47,7 @@ export function meetingAppLink(groupId: string, meetingId: string, userAgent: st
   const target = `meeting/${groupId}/${meetingId}${token ? `?invite=${token}` : ""}`;
   if (/android/i.test(userAgent)) {
     const store = new URL(ORIDER_PLAY_STORE_URL);
+    // #2380 and the native #5214 install contract forward the meeting token only on this user-initiated Play handoff.
     store.searchParams.set("referrer", `m=${groupId}/${meetingId}${token ? `&invite=${token}` : ""}`);
     return { href: `intent://${target}#Intent;scheme=orider;package=com.miranae.orider;S.browser_fallback_url=${encodeURIComponent(store.href)};end` };
   }

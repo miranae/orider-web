@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Copy, Share2 } from "lucide-react";
 import { Button, Disclosure, Input } from "../../theme/components";
 import { parseMeetingToken } from "../group/meetingInviteEntry";
@@ -26,13 +26,18 @@ export default function MeetingInviteShare({ groupId, eventId, title, date, time
   const [manualLink, setManualLink] = useState("");
   const [busy, setBusy] = useState(false);
   const processing = useRef(false);
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const issued = useRef<{ token: string; expiresAtMs: number } | null>(null);
 
   const share = async (method: "share" | "copy") => {
     if (processing.current) return;
     const viewer = services.auth.currentUser;
     if (!viewer || viewer.uid !== uid || viewer.isAnonymous || services.isSessionApproved?.(viewer) === false) return;
-    const current = () => services.auth.currentUser === viewer && services.isSessionApproved?.(viewer) !== false;
+    const current = () => mounted.current && services.auth.currentUser === viewer && services.isSessionApproved?.(viewer) !== false;
     processing.current = true;
     setBusy(true);
     setStatus("");
@@ -78,7 +83,7 @@ export default function MeetingInviteShare({ groupId, eventId, title, date, time
       }
     } finally {
       processing.current = false;
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   };
 

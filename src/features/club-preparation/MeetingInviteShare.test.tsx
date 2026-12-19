@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { callMeetingInvite, reportMeetingInviteFailure } from "../group/meetingInviteApi";
 import MeetingInviteShare from "./MeetingInviteShare";
@@ -50,4 +50,18 @@ it("offers a selectable link when neither sharing nor copying is permitted", asy
   expect(await screen.findByRole("textbox")).toHaveValue(`${window.location.origin}/ko/m/club/event?invite=${token}`);
   expect(reportMeetingInviteFailure).toHaveBeenCalledWith("share", expect.any(DOMException), services);
   expect(reportMeetingInviteFailure).toHaveBeenCalledWith("copy", expect.any(DOMException), services);
+});
+
+
+it("does not copy a link when the viewer leaves the meeting during issuance", async () => {
+  let complete!: (value: { token: string; expiresAtMs: number; useLimit: number }) => void;
+  vi.mocked(callMeetingInvite).mockImplementation(() => new Promise(resolve => { complete = resolve; }));
+  const writeText = vi.fn();
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  const { unmount } = render(<MeetingInviteShare {...props} />);
+  fireEvent.click(screen.getByRole("button", { name: "초대 링크 복사" }));
+  expect(callMeetingInvite).toHaveBeenCalledOnce();
+  unmount();
+  await act(async () => complete({ token, expiresAtMs: Date.now() + 60_000, useLimit: 20 }));
+  expect(writeText).not.toHaveBeenCalled();
 });

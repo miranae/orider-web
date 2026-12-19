@@ -177,7 +177,7 @@ function ClubMeetingContent({
     : undefined;
   if (authLoading || roleLoading || (groupLoading && (!access || !!role)))
     return <LoadingSkeleton kind="list" count={3} />;
-  if (access && (!uid || !role || join.active || join.state === "unavailable") && (!roleError || join.result)) {
+  if (access && (!uid || !role || join.active) && (!roleError || join.result)) {
     return <ClubMeetingAccess groupId={groupId} meetingId={meetingId} uid={uid} join={join} onOnboard={onOnboard} retryRole={retryRole} />;
   }
   if (!user || !uid)

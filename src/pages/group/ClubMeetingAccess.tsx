@@ -50,7 +50,10 @@ export default function ClubMeetingAccess({ groupId, meetingId, uid, join, onOnb
     setRetry(retry + 1);
   }} />;
   if (summary === "unavailable" || !("title" in summary)) {
-    return result || <EmptyState title={t(`inviteLanding.${summary === "unavailable" ? summary : summary.status}`)} />;
+    return <Stack align="start">
+      <EmptyState title={t(`inviteLanding.${summary === "unavailable" ? summary : summary.status}`)} />
+      {join.result && onOnboard && <MeetingInviteResult onOnboard={onOnboard} />}
+    </Stack>;
   }
   const { course } = summary;
   const locale = i18n.resolvedLanguage ?? i18n.language;
