@@ -1,6 +1,6 @@
 import { ORIDER_APP_STORE_URL, ORIDER_PLAY_STORE_URL } from "../../constants/appStoreLinks";
 import { stripLangPrefix } from "../../i18n/detector";
-import { clearMeetingInvite, CLUB_LINK_ID } from "./meetingInviteEntry";
+import { clearMeetingInvite, CLUB_LINK_ID, parseMeetingToken } from "./meetingInviteEntry";
 
 const FOCUS_KEY = "orider:focus-club";
 export type FocusedClub = { groupId: string; meetingId?: string; at: number };
@@ -41,11 +41,15 @@ export function isFocusedClubPath(pathname: string, focus: FocusedClub): boolean
     path === `/m/${focus.groupId}/${focus.meetingId}`;
 }
 
-export function meetingAppLink(groupId: string, meetingId: string, userAgent: string) {
+export function meetingAppLink(groupId: string, meetingId: string, userAgent: string, invite?: string) {
   if (!CLUB_LINK_ID.test(groupId) || !CLUB_LINK_ID.test(meetingId)) return null;
-  const target = `meeting/${encodeURIComponent(groupId)}/${encodeURIComponent(meetingId)}`;
+  const token = parseMeetingToken(invite);
+  const target = `meeting/${groupId}/${meetingId}${token ? `?invite=${token}` : ""}`;
   if (/android/i.test(userAgent)) {
-    return { href: `intent://${target}#Intent;scheme=orider;package=com.miranae.orider;S.browser_fallback_url=${encodeURIComponent(ORIDER_PLAY_STORE_URL)};end` };
+    const store = new URL(ORIDER_PLAY_STORE_URL);
+    // #2380 and the native #5214 install contract forward the meeting token only on this user-initiated Play handoff.
+    store.searchParams.set("referrer", `m=${groupId}/${meetingId}${token ? `&invite=${token}` : ""}`);
+    return { href: `intent://${target}#Intent;scheme=orider;package=com.miranae.orider;S.browser_fallback_url=${encodeURIComponent(store.href)};end` };
   }
   if (/iphone|ipad|ipod/i.test(userAgent)) return { href: `orider://${target}`, fallback: ORIDER_APP_STORE_URL };
   return null;

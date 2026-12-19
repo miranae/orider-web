@@ -13,9 +13,8 @@ import { ToastProvider, useToast } from "../contexts/ToastContext";
 import { EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "./EmbeddedNavigationContext";
 import {
   clearEmbeddedUrlInvite,
-  formatMeetingInviteCode,
   isEmbeddedMeetingInvitePath,
-  parseMeetingInviteCode,
+  parseMeetingInvite,
   readEmbeddedUrlInvite,
   type EmbeddedMeetingInvite,
 } from "../features/group/meetingInviteEntry";
@@ -1150,7 +1149,7 @@ export default function EmbeddedBootstrapRoot({
             && binding.authorizeRequestId === inviteAuthorization.requestId
             && binding.approvedUid === currentUid
           ) {
-            code = parseMeetingInviteCode(payload.invite);
+            code = parseMeetingInvite(payload.invite);
             if (!code) logClientError("embedded.meetingInvite", new Error("embedded-bridge/invalid-meeting-invite"),
               undefined, hostDiagnosticServices);
           } else {
@@ -1163,7 +1162,7 @@ export default function EmbeddedBootstrapRoot({
         if (code && surfaceKind === "event-detail" && isEmbeddedMeetingInvitePath(pathname)) {
           const invite: EmbeddedMeetingInvite = {
             pathname,
-            code: formatMeetingInviteCode(code),
+            code,
             clear: () => {
               clearEmbeddedUrlInvite(pathname);
               setSession(current => current?.meetingInvite === invite

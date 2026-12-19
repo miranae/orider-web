@@ -1,7 +1,7 @@
 import { EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "../../embedded/EmbeddedNavigationContext";
-import { mockCallableInvocations, setCallableImplementation, setCallableResult, setDocData, simulateLogin } from "../../__tests__/mocks/firebase";
-import { clearMeetingInvite, stashMeetingInvite } from "../../features/group/meetingInviteEntry";
-import { getPublicClub, PublicClubUnavailable } from "../../services/publicClubs";
+import { getCurrentUser, mockSignInWithPopup, mockCallableInvocations, setCallableImplementation, setCallableResult, setDocData, simulateLogin } from "../../__tests__/mocks/firebase";
+import { track } from "../../services/analytics";
+import { clearMeetingInvite, saveMeetingSession, stashMeetingInvite } from "../../features/group/meetingInviteEntry";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -36,6 +36,9 @@ const control = vi.hoisted(() => ({
     ) => Promise<void>;
   },
 }));
+vi.mock("../../services/analytics", async original => ({
+  ...await original<typeof import("../../services/analytics")>(), track: vi.fn(),
+}));
 vi.mock("../../hooks/useGroup", () => ({
   useGroup: () => ({
     group: { id: "club", name: "Club", creatorId: "owner" },
@@ -43,10 +46,6 @@ vi.mock("../../hooks/useGroup", () => ({
   }),
   useGroupMemberRole: () => ({ role: control.role, loading: false, retry: control.retryRole }),
   usePendingGroupRequestIds: () => new Set<string>(),
-}));
-vi.mock("../../services/publicClubs", async original => ({
-  ...await original<typeof import("../../services/publicClubs")>(),
-  getPublicClub: vi.fn(),
 }));
 vi.mock("../../features/club-preparation/useClubMeeting", () => ({
   useClubMeeting: () => ({
@@ -143,7 +142,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(listClubMeetings).mockReset().mockResolvedValue({ meetings: [], nextCursor: null });
   control.getRecap.mockReset().mockResolvedValue({ state: "processing" });
-  vi.mocked(getPublicClub).mockReset().mockResolvedValue({ id: "club", name: "Public club", description: "", approval: "auto" });
+  setCallableResult("getClubMeetingInviteSummary", { data: {
+    status: "open", title: "Weekend ride", clubName: "Private club", startTimeMs: 1893560400000,
+    course: { venue: "outdoor", distanceKm: 0, elevationGainM: 200 },
+  } });
 });
 afterEach(() => {
   clearMeetingInvite("club");
@@ -156,45 +158,116 @@ describe("meeting link access", () => {
     stashMeetingInvite();
   }
 
-  it("keeps a signed-out guest on a club-only preview and joins by code after login", async () => {
+  it("shows a private meeting summary and submits once after an explicit click and login", async () => {
     control.role = null;
     invite();
-    setCallableResult("joinGroupByCode", { data: { groupId: "club", status: "pending" } });
+    setCallableResult("joinGroupAndAttendMeeting", { data: { membership: "pending", attendance: "pending_approval", joinRequestId: "pending" } });
+    control.data = { eventId: "event", groupId: "club", revision: 1, isHost: false,
+      meeting: { ...newClubMeeting(), place: "Private meeting point", title: "Members-only details" }, members: [] };
     show("detail", undefined, { authenticated: false });
-    expect(await screen.findByRole("button", { name: "로그인하고 클럽 참여하기" })).toBeInTheDocument();
-    expect(screen.getByText("클럽에 가입하면 이 모임을 볼 수 있어요.")).toBeInTheDocument();
+    const attend = await screen.findByRole("button", { name: "참석하기" });
+    expect(screen.getByText("Weekend ride")).toBeInTheDocument();
+    expect(screen.getByText("거리 0 km")).toBeInTheDocument();
+    expect(screen.queryByText("Private meeting point")).toBeNull();
     expect(mockCallableInvocations.filter(call => call.name.startsWith("joinGroup"))).toEqual([]);
-    act(() => simulateLogin({ uid: "test-uid", isAnonymous: false }));
-    expect(await screen.findByText(/가입 요청을 보냈어요/)).toBeInTheDocument();
-    expect(mockCallableInvocations).toContainEqual({
-      name: "joinGroupByCode",
-      data: { inviteCode: "ABCD-2345", expectedGroupId: "club" },
+    fireEvent.click(attend);
+    mockSignInWithPopup.mockImplementationOnce(async () => {
+      simulateLogin({ uid: "test-uid", isAnonymous: false });
+      return { user: getCurrentUser() };
     });
+    fireEvent.click(await screen.findByRole("button", { name: "Google로 계속하기" }));
+    expect(await screen.findByText("승인되면 자동으로 참석 처리돼요.")).toBeInTheDocument();
+    expect(mockCallableInvocations.filter(call => call.name === "joinGroupAndAttendMeeting")).toEqual([{
+      name: "joinGroupAndAttendMeeting",
+      data: { groupId: "club", meetingId: "event", requestId: expect.any(String), route: "invite_code", code: "ABCD-2345" },
+    }]);
+    expect(vi.mocked(track).mock.calls.filter(([event]) => event.startsWith("meeting_invite_"))).toEqual([
+      ["meeting_invite_view", { membership: "signed_out" }],
+      ["meeting_invite_attend_click", undefined],
+      ["meeting_invite_login_complete", undefined],
+    ]);
   });
 
-  it("falls back to public joining when the invitation has expired", async () => {
+  it("does not submit under a tab-wide auth change without the invite login completing", async () => {
     control.role = null;
     invite();
-    setCallableImplementation("joinGroupByCode", () => {
+    show("detail", undefined, { authenticated: false });
+    fireEvent.click(await screen.findByRole("button", { name: "참석하기" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    act(() => simulateLogin({ uid: "other-account", isAnonymous: false }));
+    expect(await screen.findByRole("button", { name: "참석하기" })).toBeEnabled();
+    expect(mockCallableInvocations.filter(call => call.name === "joinGroupAndAttendMeeting")).toEqual([]);
+  });
+
+  it("records confirmed conversions and refreshes membership after an ordinary member's token is used", async () => {
+    control.role = null;
+    const token = "A_-b" + "x".repeat(39);
+    window.history.replaceState(null, "", `/ko/m/club/event?invite=${token}`);
+    stashMeetingInvite();
+    setCallableResult("joinGroupAndAttendMeeting", { data: { membership: "active", attendance: "attending" } });
+    show("detail");
+    fireEvent.click(await screen.findByRole("button", { name: "참석하기" }));
+    expect(await screen.findByText("참석이 확정됐어요.")).toBeInTheDocument();
+    expect(mockCallableInvocations).toContainEqual({ name: "joinGroupAndAttendMeeting",
+      data: { groupId: "club", meetingId: "event", requestId: expect.any(String), route: "meeting_link", token } });
+    expect(control.retryRole).toHaveBeenCalled();
+    expect(vi.mocked(track).mock.calls.filter(([event]) => event.startsWith("meeting_invite_"))).toEqual([
+      ["meeting_invite_view", { membership: "nonmember" }],
+      ["meeting_invite_attend_click", undefined],
+      ["meeting_invite_join_complete", { route: "meeting_link" }],
+      ["meeting_invite_attendance_complete", undefined],
+    ]);
+    expect(JSON.stringify({ ...sessionStorage })).not.toContain(token);
+  });
+
+  it("uses the current attendance record instead of the saved invite outcome after cancellation", async () => {
+    saveMeetingSession({ groupId: "club", meetingId: "event", at: Date.now(), uid: "test-uid", requestId: "applied",
+      result: { membership: "active", attendance: "attending" },
+    });
+    const meeting = { ...newClubMeeting(), title: "Ride with a cancelled attendance" };
+    control.data = { eventId: "event", groupId: "club", revision: 1, isHost: false,
+      meeting: { ...meeting, registrations: [registration] }, members: [] };
+    const first = show("detail");
+    expect(await screen.findByText("참석이 확정됐어요.")).toBeInTheDocument();
+    first.unmount();
+    control.data = { ...control.data, meeting: { ...meeting, registrations: [] } };
+    show("detail");
+    expect(await screen.findByRole("heading", { name: meeting.title })).toBeInTheDocument();
+    expect(screen.queryByText("참석이 확정됐어요.")).toBeNull();
+  });
+
+  it("uses the cancelled meeting state over a saved pending approval result", async () => {
+    control.role = null;
+    saveMeetingSession({ groupId: "club", meetingId: "event", at: Date.now(), uid: "test-uid", requestId: "applied",
+      result: { membership: "pending", attendance: "pending_approval", joinRequestId: "pending" },
+    });
+    setCallableResult("getClubMeetingInviteSummary", { data: { status: "cancelled" } });
+    show("detail");
+    expect(await screen.findByText("취소된 모임이에요.")).toBeInTheDocument();
+    expect(screen.queryByText("승인되면 자동으로 참석 처리돼요.")).toBeNull();
+  });
+
+  it("opens the member detail even when an old invitation contains an invalid credential", async () => {
+    window.history.replaceState(null, "", "/ko/m/club/event?invite=malformed-token");
+    stashMeetingInvite();
+    const meeting = { ...newClubMeeting(), title: "Member meeting detail" };
+    control.data = { eventId: "event", groupId: "club", revision: 1, isHost: false, meeting, members: [] };
+    show("detail");
+    expect(await screen.findByRole("heading", { name: meeting.title })).toBeInTheDocument();
+    expect(mockCallableInvocations.filter(call => call.name === "joinGroupAndAttendMeeting")).toEqual([]);
+  });
+
+  it("discards an expired credential without falling back to public joining", async () => {
+    control.role = null;
+    invite();
+    setCallableImplementation("joinGroupAndAttendMeeting", () => {
       throw Object.assign(new Error("expired"), { code: "functions/not-found" });
     });
-    setCallableResult("joinGroupPublic", { data: { success: true, status: "active" } });
     show("detail");
-    fireEvent.click(await screen.findByRole("button", { name: "클럽 가입" }));
-    expect(await screen.findByText("Club 클럽에 가입했어요.")).toBeInTheDocument();
-    expect(mockCallableInvocations).toContainEqual({ name: "joinGroupPublic", data: { groupId: "club" } });
-    expect(control.retryRole).toHaveBeenCalled();
-  });
-
-  it("asks a non-member of a private club to contact its managers", async () => {
-    control.role = null;
-    vi.mocked(getPublicClub).mockRejectedValue(new PublicClubUnavailable());
-    control.data = { eventId: "event", groupId: "club", revision: 1, isHost: false,
-      meeting: { ...newClubMeeting(), title: "Members-only ride" }, members: [] };
-    show("detail");
-    expect(await screen.findByText("클럽 운영진에게 초대 링크를 받아 주세요.")).toBeInTheDocument();
-    expect(screen.queryByText("Members-only ride")).toBeNull();
-    expect(mockCallableInvocations.filter(call => call.name.startsWith("joinGroup"))).toEqual([]);
+    fireEvent.click(await screen.findByRole("button", { name: "참석하기" }));
+    expect(await screen.findByText("이 초대 또는 모임을 이용할 수 없어요.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "참석하기" })).toBeNull();
+    expect(mockCallableInvocations.filter(call => call.name.startsWith("joinGroup"))).toHaveLength(1);
   });
 
   it.each([

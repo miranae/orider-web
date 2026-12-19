@@ -719,5 +719,31 @@
   "자세한 설정": "更多設定",
   "코스를 골라주세요.": "請選擇路線。",
   "집결 장소를 입력해주세요.": "請輸入集合地點。",
-  "필수 · 모이는 곳": "必填 · 集合地點"
+  "필수 · 모이는 곳": "必填 · 集合地點",
+  "inviteLanding": {
+    "attend": "參加",
+    "indoor": "室內",
+    "outdoor": "戶外",
+    "distance": "距離 {{value}} 公里",
+    "elevation": "累計爬升 {{value}} 公尺",
+    "pending_approval": "審核通過後，系統會自動登記參加。",
+    "attending": "已確認參加。",
+    "waiting": "已加入候補名單。",
+    "offered": "目前有空位，請在聚會詳情中接受。",
+    "deleted": "此聚會已刪除。",
+    "cancelled": "此聚會已取消。",
+    "finished": "此聚會已結束。",
+    "live": "此聚會已開始。",
+    "unavailable": "此邀請或聚會目前無法使用。",
+    "capacity": "已達申請上限。",
+    "conflict": "請確認目前的俱樂部會籍或申請狀態。",
+    "retry": "無法送出參加申請，請再試一次。",
+    "summaryError": "無法載入聚會資訊。",
+    "refresh": "重新整理俱樂部會籍",
+    "onboarding": "繼續初始設定",
+    "shareText": "使用連結即可參加。",
+    "shareError": "無法建立邀請連結，請再試一次。",
+    "iosInstall": "安裝應用程式後，請回到此畫面並點選「在應用程式中開啟」。",
+    "appStore": "從 App Store 安裝"
+  }
 }

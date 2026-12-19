@@ -24,6 +24,11 @@ describe("meeting link navigation", () => {
     const play = new URL(decodeURIComponent(android.href.split("S.browser_fallback_url=")[1]!.split(";")[0]!));
     expect(play.origin).toBe("https://play.google.com");
     expect(play.searchParams.get("id")).toBe("com.miranae.orider");
+    expect(play.searchParams.get("referrer")).toBe("m=club-1/event_2");
+    const token = "aB_-" + "a".repeat(39);
+    const withToken = meetingAppLink("club-1", "event_2", "Android", token)!;
+    const install = new URL(decodeURIComponent(withToken.href.split("S.browser_fallback_url=")[1]!.split(";")[0]!));
+    expect(install.searchParams.get("referrer")).toBe(`m=club-1/event_2&invite=${token}`);
     const ios = meetingAppLink("club-1", "event_2", "iPhone")!;
     expect(ios.href).toBe("orider://meeting/club-1/event_2");
     expect(new URL(ios.fallback!).origin).toBe("https://apps.apple.com");
