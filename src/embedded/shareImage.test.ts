@@ -3,7 +3,7 @@ import type { Auth } from "firebase/auth";
 import type { FirebaseStorage } from "firebase/storage";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { logClientError } from "../services/errorLogger";
-import { createEmbeddedShareImage, HOST_SHARE_IMAGE_CAPABILITY } from "./shareImage";
+import { createEmbeddedShareImage, HOST_SHARE_IMAGE_CAPABILITY, HOST_SHARE_IMAGE_CONTEXT_CAPABILITY } from "./shareImage";
 
 const storage = vi.hoisted(() => ({ ref: vi.fn(), uploadBytes: vi.fn(), deleteObject: vi.fn() }));
 vi.mock("firebase/storage", () => storage);
@@ -27,8 +27,8 @@ beforeEach(() => {
   storage.deleteObject.mockResolvedValue(undefined);
 });
 
-it("does not offer a Storage transfer without a negotiated host capability", () => {
-  const { share, getStorage, send } = fixture([]);
+it.each([[], [HOST_SHARE_IMAGE_CONTEXT_CAPABILITY]].map(capabilities => ({ capabilities })))("requires the base share capability with $capabilities", ({ capabilities }) => {
+  const { share, getStorage, send } = fixture(capabilities);
   expect(share).toBeNull();
   expect(getStorage).not.toHaveBeenCalled();
   expect(send).not.toHaveBeenCalled();
@@ -44,6 +44,45 @@ it("uploads a PNG to the authenticated rider’s private path before sending onl
   expect(storage.uploadBytes).toHaveBeenCalledWith({ fullPath: path }, png, { contentType: "image/png" });
   expect(send).toHaveBeenCalledExactlyOnceWith("share.image", { storagePath: path });
   expect(storage.uploadBytes.mock.invocationCallOrder[0]).toBeLessThan(send.mock.invocationCallOrder[0]!);
+});
+
+const contextCapabilities = [HOST_SHARE_IMAGE_CAPABILITY, HOST_SHARE_IMAGE_CONTEXT_CAPABILITY];
+const crew = { cardKind: "crew", eventId: "meeting-b" } as const;
+const png = new Blob(["demo"], { type: "image/png" });
+
+it.each([
+  { name: "accepted crew", capabilities: contextCapabilities, context: crew, fields: crew },
+  { name: "legacy crew", capabilities: [HOST_SHARE_IMAGE_CAPABILITY], context: crew, fields: {} },
+  { name: "ordinary card", capabilities: contextCapabilities, context: undefined, fields: {} },
+  { name: "blank event ID", capabilities: contextCapabilities, context: { ...crew, eventId: " " }, fields: {} },
+])("sends the exact payload for $name", async ({ capabilities, context, fields }) => {
+  const { share, send } = fixture(capabilities);
+  await share!(png, "rider", () => true, context);
+  expect(send).toHaveBeenCalledExactlyOnceWith("share.image", { storagePath: storage.ref.mock.calls[0]?.[1], ...fields });
+});
+
+it("discards the upload if the card becomes stale before handoff", async () => {
+  const { share, send } = fixture(contextCapabilities);
+  const isCurrent = vi.fn(() => true);
+  storage.uploadBytes.mockImplementationOnce(async () => { isCurrent.mockReturnValue(false); });
+  await expect(share!(png, "rider", isCurrent, crew)).rejects.toThrow("share-image/session");
+  expect(storage.deleteObject).toHaveBeenCalledExactlyOnceWith(storage.uploadBytes.mock.calls[0]?.[0]);
+  expect(send).not.toHaveBeenCalled();
+});
+
+it("only sends again on an explicit retry, using a fresh path", async () => {
+  const { share, send } = fixture(contextCapabilities);
+  send.mockImplementationOnce(() => { throw new Error("Bridge unavailable"); });
+  await expect(share!(png, "rider", () => true, crew)).rejects.toThrow("Bridge unavailable");
+  const firstPath: unknown = storage.ref.mock.calls[0]?.[1];
+  expect(send).toHaveBeenCalledExactlyOnceWith("share.image", { storagePath: firstPath, ...crew });
+  expect(storage.deleteObject).toHaveBeenCalledExactlyOnceWith(storage.uploadBytes.mock.calls[0]?.[0]);
+
+  await share!(png, "rider", () => true, crew);
+  const retryPath: unknown = storage.ref.mock.calls[1]?.[1];
+  expect(retryPath).not.toEqual(firstPath);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(send).toHaveBeenLastCalledWith("share.image", { storagePath: retryPath, ...crew });
 });
 
 it("cleans up an uploaded image when host approval is revoked before handoff", async () => {

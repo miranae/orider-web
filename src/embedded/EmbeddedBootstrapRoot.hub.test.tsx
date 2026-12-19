@@ -1,3 +1,4 @@
+import { ref } from "firebase/storage";
 import { onSnapshot } from "firebase/firestore";
 import { useState } from "react";
 import { useEmbeddedContent, EMBEDDED_CONTENT_DEADLINE_MS } from "./surfaceLoading";
@@ -13,6 +14,7 @@ import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { setDocData, simulateLogin, simulateLogout, simulateTokenChange } from "../__tests__/mocks/firebase";
 import { resolveMyGroupSummaries } from "../services/groupSummaries";
 import type { EmbeddedBridge, HostBridgeEnvelope, WebMessageType } from "./bridge";
+import { useEmbeddedShareImage } from "./shareImage";
 import { ensureEmbeddedAppCheckReady } from "./embeddedFirebase";
 
 const mocks = vi.hoisted(() => {
@@ -38,6 +40,7 @@ vi.mock("./embeddedFirebase", () => ({
   embeddedAccountReady: () => true,
   embeddedAuthPersistsSession: () => false,
   embeddedFirestoreOwnerUid: () => null,
+  getEmbeddedStorage: () => ({}),
   getEmbeddedFirestore: () => mocks.firestore,
   isolateEmbeddedAccount: (uid: string | null) => mocks.isolate(uid),
 }));
@@ -47,6 +50,7 @@ function hubSurfaceMock(testId: string) {
   return {
     default: function HubFixture({ onReady }: { onReady: () => void }) {
       const services = useFirebaseServices();
+      const hostShare = useEmbeddedShareImage();
       const { search, state } = useLocation();
       const action = useNavigationType();
       const { user, signIn } = useAuth();
@@ -56,6 +60,8 @@ function hubSurfaceMock(testId: string) {
       return <div data-testid={testId} data-embedded-scroll-container data-viewer={user?.uid ?? "guest"}>
         <button type="button" onClick={() => void signIn()}>sign in</button>
         <button type="button" onClick={onReady}>ready</button>
+        {hostShare && user && <button type="button" onClick={() => void hostShare(new Blob(["card"], { type: "image/png" }),
+          user.uid, () => true, { cardKind: "crew", eventId: "meeting-b" })}>share crew card</button>}
         <button type="button" onClick={() => setStatus({ loading: false })}>finish request</button>
         <button type="button" onClick={() => setStatus({ loading: false, error: Object.assign(new Error(), { code: "permission-denied" }) })}>deny request</button>
         {!status.loading && !status.error && <p>empty result</p>}
@@ -223,6 +229,39 @@ describe("app tab hub embeds", () => {
     simulateLogin({ uid: "owner-1" });
     mocks.isolate.mockClear();
     mocks.consumeHandoff.mockClear();
+  });
+
+  it("negotiates crew-card context for each accepted session", async () => {
+    const bridge = createFakeBridge();
+    const requests = () => bridge.sent.filter(message => message.type === "share.image");
+    const authorizeShareSession = async (uid: string) => {
+      await authorize(bridge, { expectedUid: uid, contractVersion: 1 });
+      expect(screen.queryByRole("button", { name: "share crew card" })).not.toBeInTheDocument();
+      expect(requests()).toHaveLength(0);
+    };
+    renderHub(bridge, "clubs");
+    await authorizeShareSession("owner-1");
+    act(() => bridge.emit(message("host.sessionAccepted", {
+      ...accepted, capabilities: ["host.shareImage.v1", "host.shareImageContext.v1"],
+    })));
+    fireEvent.click(await screen.findByRole("button", { name: "share crew card" }));
+    await waitFor(() => expect(requests().map(message => message.payload)).toEqual([
+      { storagePath: vi.mocked(ref).mock.lastCall?.[1], cardKind: "crew", eventId: "meeting-b" },
+    ]));
+
+    await act(async () => bridge.emit(message("host.logout", {})));
+    await waitFor(() => expect(screen.queryByTestId("clubs-surface")).not.toBeInTheDocument());
+    bridge.sent.length = 0;
+    mocks.state.currentUser = { uid: "owner-2" };
+    simulateLogin({ uid: "owner-2" });
+    await authorizeShareSession("owner-2");
+    act(() => bridge.emit(message("host.sessionAccepted", {
+      ...accepted, capabilities: ["host.shareImage.v1"],
+    })));
+    fireEvent.click(await screen.findByRole("button", { name: "share crew card" }));
+    await waitFor(() => expect(requests().map(message => message.payload)).toEqual([
+      { storagePath: vi.mocked(ref).mock.lastCall?.[1] },
+    ]));
   });
 
   it("routes the hub embeds and club detail outside the standard web shell", () => {

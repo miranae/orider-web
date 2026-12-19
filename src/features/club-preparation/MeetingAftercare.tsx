@@ -112,7 +112,7 @@ export function MeetingRecordings({ groupId, eventId, uid, publicClubUrl, allowS
         {rideIds.length === 1 ? t("journey.viewRecording") : t("journey.viewRecordingNumber", { number: index + 1 })}
       </Link>)}
       {allowShare && recap && recap !== "error" && recap.state === "ready" &&
-        <MeetingRecapShare eventId={eventId} uid={uid} publicClubUrl={publicClubUrl} />}
+        <MeetingRecapShare key={eventId} eventId={eventId} uid={uid} publicClubUrl={publicClubUrl} />}
     </Stack>
   </Card>;
 }
