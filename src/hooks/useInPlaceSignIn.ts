@@ -5,17 +5,18 @@ import { logClientError } from "../services/errorLogger";
 
 /** Keep the current destination while the existing authentication dialog completes. */
 export function useInPlaceSignIn() {
-  const { signIn } = useAuth();
+  const { signIn, signInForMeeting } = useAuth();
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
-  const login = async () => {
+  const login = async (meetingRequestId?: string) => {
     if (busy.current) return false;
     busy.current = true;
     setPending(true);
     setFailed(false);
     try {
-      await signIn();
+      if (meetingRequestId && signInForMeeting) await signInForMeeting(meetingRequestId);
+      else await signIn();
       return true;
     } catch (error) {
       // A user-cancelled dialog is expected; every other failure must reach operations logging.

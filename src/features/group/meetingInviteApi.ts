@@ -1,6 +1,7 @@
 import { httpsCallable } from "firebase/functions";
 import type { FirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { callApprovedEmbeddedMutation } from "../../embedded/callApprovedActivityRead";
+import { logClientError } from "../../services/errorLogger";
 import { formatMeetingInviteCode, parseMeetingToken } from "./meetingInviteEntry";
 
 type Meeting = { groupId: string; meetingId: string };
@@ -50,4 +51,20 @@ export async function callMeetingInvite<K extends keyof Contract>(
 
 export function meetingInviteErrorCode(error: unknown) {
   return error && typeof error === "object" && "code" in error ? error.code : undefined;
+}
+
+
+const reportedCallableCodes = new Set([
+  "functions/internal", "functions/unavailable", "functions/deadline-exceeded", "functions/unauthenticated",
+  "functions/not-found", "functions/permission-denied", "functions/invalid-argument", "functions/resource-exhausted",
+  "functions/network-request-failed", "functions/aborted", "functions/failed-precondition",
+]);
+
+export function reportMeetingInviteFailure(
+  phase: "summary" | "join" | "issue" | "share" | "copy", error: unknown, services: FirebaseServices,
+) {
+  const code = meetingInviteErrorCode(error);
+  const detail = typeof code === "string" && reportedCallableCodes.has(code) ? code
+    : error instanceof DOMException && error.name === "NotAllowedError" ? "not-allowed" : "unexpected";
+  logClientError("MeetingInvite", new Error(`meeting-invite-${phase}-${detail}`), { phase }, services);
 }

@@ -242,6 +242,11 @@ function ClubMeetingContent({
       </Stack>
     );
   const data = snapshot.data;
+  const registration = data?.meeting.registrations.find(item => item.memberId === uid);
+  const resultAttendance = join.result?.attendance;
+  const showInviteResult = resultAttendance === "attending" && registration?.status === "joined"
+    || resultAttendance === "waiting" && registration?.status === "waiting"
+    || resultAttendance === "offered" && registration?.status === "offered";
   const reopening = mode === "new" && !!sourceId;
   if (reopening && (!data || data.groupId !== group.id || !canReopenMeeting(
     data.meeting.status === "cancelled" ? "CANCELLED" : data.rideStatus,
@@ -316,7 +321,8 @@ function ClubMeetingContent({
           />
         )}
       </div>
-      {mode === "detail" && join.result && join.result.membership === "active" && <MeetingInviteResult result={join.result} onOnboard={onOnboard} />}
+      {mode === "detail" && join.result && (showInviteResult || onOnboard)
+        && <MeetingInviteResult result={showInviteResult ? join.result : undefined} onOnboard={onOnboard} />}
       {mode === "detail" && data ? (
         <ServerMeetingDetail
           key={`${user.uid}/${data.eventId}`}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EmptyState, ErrorState, LoadingSkeleton } from "../../components/redesign";
-import { callMeetingInvite, meetingInviteErrorCode, type MeetingInviteSummary } from "../../features/group/meetingInviteApi";
+import { callMeetingInvite, meetingInviteErrorCode, reportMeetingInviteFailure, type MeetingInviteSummary } from "../../features/group/meetingInviteApi";
 import type { useMeetingClubJoin } from "../../features/group/useMeetingClubJoin";
 import { useInPlaceSignIn } from "../../hooks/useInPlaceSignIn";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
@@ -9,10 +9,10 @@ import { Alert, Button, Card, Stack, Text } from "../../theme/components";
 
 type Join = ReturnType<typeof useMeetingClubJoin>;
 
-export function MeetingInviteResult({ result, onOnboard }: { result: NonNullable<Join["result"]>; onOnboard?: () => void }) {
+export function MeetingInviteResult({ result, onOnboard }: { result?: NonNullable<Join["result"]>; onOnboard?: () => void }) {
   const { t } = useTranslation("clubMeeting");
   return <Stack align="start">
-    <Alert variant={result.attendance === "attending" ? "success" : "info"}>{t(`inviteLanding.${result.attendance}`)}</Alert>
+    {result && <Alert variant={result.attendance === "attending" ? "success" : "info"}>{t(`inviteLanding.${result.attendance}`)}</Alert>}
     {onOnboard && <Button variant="secondary" onClick={onOnboard}>{t("inviteLanding.onboarding")}</Button>}
   </Stack>;
 }
@@ -35,7 +35,10 @@ export default function ClubMeetingAccess({ groupId, meetingId, uid, join, onOnb
     void callMeetingInvite(services, "getClubMeetingInviteSummary", { groupId, meetingId }).then(value => {
       if (current) setSummary(value);
     }).catch(error => {
-      if (current) setSummary(meetingInviteErrorCode(error) === "functions/not-found" ? "unavailable" : "error");
+      if (!current) return;
+      const unavailable = meetingInviteErrorCode(error) === "functions/not-found";
+      if (!unavailable && services.scope !== "embedded") reportMeetingInviteFailure("summary", error, services);
+      setSummary(unavailable ? "unavailable" : "error");
     });
     return () => { current = false; };
   }, [groupId, meetingId, retry, services, uid]);
@@ -67,8 +70,8 @@ export default function ClubMeetingAccess({ groupId, meetingId, uid, join, onOnb
       {!result && summary.status === "live" && <Alert variant="info">{t("inviteLanding.live")}</Alert>}
       {!result && summary.status === "open" && (join.state === "idle" || join.state === "joining") &&
         <Button variant="primary" loading={pending || join.state === "joining"} disabled={join.active && !!uid} onClick={async () => {
-          join.begin();
-          if (!uid && !await login()) join.cancelLogin();
+          const id = join.begin();
+          if (!uid && id && !await login(id)) join.cancelLogin(id);
         }}>{t("inviteLanding.attend")}</Button>}
     </Stack>
   </Card>;

@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { Copy, Share2 } from "lucide-react";
 import { Button, Disclosure, Input } from "../../theme/components";
 import { parseMeetingToken } from "../group/meetingInviteEntry";
-import { callMeetingInvite } from "../group/meetingInviteApi";
+import { callMeetingInvite, reportMeetingInviteFailure } from "../group/meetingInviteApi";
 import { meetingInviteEvent } from "../group/meetingInviteAnalytics";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
@@ -57,6 +57,7 @@ export default function MeetingInviteShare({ groupId, eventId, title, date, time
           return;
         } catch (error) {
           if (isShareCancellation(error) || !current()) return;
+          reportMeetingInviteFailure("share", error, services);
         }
       }
       try {
@@ -64,13 +65,17 @@ export default function MeetingInviteShare({ groupId, eventId, title, date, time
         if (current()) setStatus(t(method === "share"
           ? "meetingInviteShareCopy.invitation_copied_paste_it_into_kakaotalk"
           : "meetingInviteShareCopy.invitation_link_copied"));
-      } catch {
+      } catch (error) {
         if (!current()) return;
+        reportMeetingInviteFailure("copy", error, services);
         setManualLink(url.href);
         setStatus(t("meetingInviteShareCopy.select_or_press_and_hold_the"));
       }
-    } catch {
-      if (current()) setStatus(t("inviteLanding.shareError"));
+    } catch (error) {
+      if (current()) {
+        reportMeetingInviteFailure("issue", error, services);
+        setStatus(t("inviteLanding.shareError"));
+      }
     } finally {
       processing.current = false;
       setBusy(false);

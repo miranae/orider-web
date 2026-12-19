@@ -33,7 +33,7 @@ import { getRuntimeConfig } from "../services/runtimeConfig";
 import { logClientError } from "../services/errorLogger";
 import type { UserProfile } from "@shared/types";
 import { SignInDialog } from "../components/auth/SignInDialog";
-import { hasWebMeetingInvite, saveMeetingSession } from "../features/group/meetingInviteEntry";
+import { completeMeetingInviteLogin, hasWebMeetingInvite, readMeetingSession, saveMeetingSession } from "../features/group/meetingInviteEntry";
 import { signInCancelledError } from "../utils/signInCancelled";
 
 /**
@@ -57,6 +57,7 @@ export interface AuthContextValue {
   loading: boolean;
   /** 로그인 방식 선택 창(Google·네이버·카카오·Strava)을 연다. Google 로 로그인되면 resolve, 창을 닫으면 reject. */
   signIn: () => Promise<void>;
+  signInForMeeting?: (requestId: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -87,7 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [signInOpen, setSignInOpen] = useState(false);
   const profileOwnerRef = useRef<string | null>(null);
-  const pendingSignInRef = useRef<{ resolve: () => void; reject: (err: unknown) => void } | null>(null);
+  const pendingSignInRef = useRef<{ resolve: () => void; reject: (err: unknown) => void; meetingRequestId?: string } | null>(null);
 
   // Listen to auth state
   useEffect(() => {
@@ -111,6 +112,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const generation = ++authGeneration;
       const isCurrent = () => !cancelled && generation === authGeneration;
       const nextUid = firebaseUser?.uid ?? null;
+      const invite = readMeetingSession();
+      if (invite?.uid && (invite.uid !== nextUid || firebaseUser?.isAnonymous)) saveMeetingSession(null);
       if (profileOwnerRef.current !== nextUid) setProfile(null);
       profileOwnerRef.current = nextUid;
       setUser(firebaseUser);
@@ -187,6 +190,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const result = await signInWithPopup(auth, googleProvider);
       emitAuthEvent(result, "google");
+      return result.user;
     } catch (err: any) {
       if (err.code === 'auth/popup-blocked' && !hasWebMeetingInvite(window.location.pathname)) {
         // redirect 흐름 — result 는 다음 page load 에서 getRedirectResult 가 회수.
@@ -197,10 +201,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const signIn = useCallback(() => {
+  const requestSignIn = useCallback((meetingRequestId?: string) => {
     const pending = new Promise<void>((resolve, reject) => {
       pendingSignInRef.current?.reject(signInCancelledError());
-      pendingSignInRef.current = { resolve, reject };
+      pendingSignInRef.current = { resolve, reject, meetingRequestId };
       setSignInOpen(true);
     });
     // 버튼의 fire-and-forget 호출도 정상 취소를 미처리 rejection 으로 보고하지 않는다.
@@ -209,10 +213,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return pending;
   }, []);
 
+  const signIn = useCallback(() => requestSignIn(), [requestSignIn]);
+
   const handleDialogGoogle = useCallback(async () => {
-    await signInWithGoogle();
+    const attempt = pendingSignInRef.current;
+    const authenticatedUser = await signInWithGoogle();
+    if (pendingSignInRef.current !== attempt) return;
+    if (attempt?.meetingRequestId && authenticatedUser && !authenticatedUser.isAnonymous
+      && auth.currentUser?.uid === authenticatedUser.uid) {
+      completeMeetingInviteLogin(attempt.meetingRequestId, authenticatedUser.uid);
+    }
     setSignInOpen(false);
-    pendingSignInRef.current?.resolve();
+    attempt?.resolve();
     pendingSignInRef.current = null;
   }, [signInWithGoogle]);
 
@@ -241,14 +253,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, profile, profileLoading, loading, signIn, logout }),
-    [user, profile, profileLoading, loading, signIn, logout],
+    () => ({ user, profile, profileLoading, loading, signIn, signInForMeeting: requestSignIn, logout }),
+    [user, profile, profileLoading, loading, signIn, requestSignIn, logout],
   );
 
   return (
     <AuthContext.Provider value={value}>
       {children}
-      <SignInDialog open={signInOpen} onClose={handleDialogClose} onGoogle={handleDialogGoogle} />
+      <SignInDialog open={signInOpen} onClose={handleDialogClose} onGoogle={handleDialogGoogle} getMeetingRequestId={() => pendingSignInRef.current?.meetingRequestId} />
     </AuthContext.Provider>
   );
 }

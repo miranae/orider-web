@@ -13,6 +13,7 @@ interface SignInDialogProps {
   onClose: () => void;
   /** Google 팝업 로그인. 성공하면 호출부가 창을 닫는다. */
   onGoogle: () => Promise<void>;
+  getMeetingRequestId?: () => string | undefined;
 }
 
 export function GoogleLogo() {
@@ -45,7 +46,7 @@ export function KakaoLogo() {
 const BUTTON_CLASS = "w-full h-12 flex items-center justify-center gap-2 px-4 py-3 rounded-[var(--r-lg)] font-medium transition-opacity disabled:opacity-60";
 
 /** 로그인 방식 선택 — Google 은 팝업, 다른 제공자는 동의 화면으로 이동한다. */
-export function SignInDialog({ open, onClose, onGoogle }: SignInDialogProps) {
+export function SignInDialog({ open, onClose, onGoogle, getMeetingRequestId }: SignInDialogProps) {
   const { t } = useTranslation("auth");
   const [pending, setPending] = useState<Provider | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -69,7 +70,9 @@ export function SignInDialog({ open, onClose, onGoogle }: SignInDialogProps) {
     setPending(provider);
     setError(null);
     try {
-      await startSocialAuth(provider, "login");
+      const meetingRequestId = getMeetingRequestId?.();
+      if (meetingRequestId) await startSocialAuth(provider, "login", undefined, false, meetingRequestId);
+      else await startSocialAuth(provider, "login");
       // 페이지 이동 중 — pending 유지
     } catch (err) {
       const error = err as { code?: string; details?: { reason?: string } } | null;

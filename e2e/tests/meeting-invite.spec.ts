@@ -38,6 +38,10 @@ test("restores a private meeting request after reload and offers onboarding afte
   await expect(attend).toBeVisible();
   await page.waitForFunction(() => typeof Reflect.get(window, "__e2eSignIn") === "function");
   await page.evaluate(({ email, password }) => Reflect.get(window, "__e2eSignIn")(email, password), { email, password });
+  // An auth state change unrelated to the original dialog cannot authorize attendance.
+  await expect(attend).toBeEnabled();
+  expect(requests).toHaveLength(0);
+  await attend.click();
   await expect(page.getByText("승인되면 자동으로 참석 처리돼요.")).toBeVisible();
   expect(requests).toEqual([{ groupId: "invite-club", meetingId: "invite-meeting",
     requestId: expect.any(String), route: "meeting_link", token: invite }]);

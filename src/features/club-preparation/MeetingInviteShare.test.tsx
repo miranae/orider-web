@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { callMeetingInvite } from "../group/meetingInviteApi";
+import { callMeetingInvite, reportMeetingInviteFailure } from "../group/meetingInviteApi";
 import MeetingInviteShare from "./MeetingInviteShare";
 
 const services = vi.hoisted(() => ({ auth: { currentUser: { uid: "member" } } }));
 vi.mock("../../contexts/FirebaseServicesContext", () => ({ useFirebaseServices: () => services }));
-vi.mock("../group/meetingInviteApi", () => ({ callMeetingInvite: vi.fn() }));
+vi.mock("../group/meetingInviteApi", () => ({ callMeetingInvite: vi.fn(), reportMeetingInviteFailure: vi.fn() }));
 
 const token = "aB_-" + "a".repeat(39);
 const props = { groupId: "club", eventId: "event", title: "주말 라이딩", date: "2026-11-22", time: "09:00", uid: "member", role: "member" };
@@ -38,6 +38,7 @@ it("does not copy a tokenless link when issuance fails", async () => {
   fireEvent.click(screen.getByRole("button", { name: "초대 링크 복사" }));
   await screen.findByText("초대 링크를 발급하지 못했어요. 다시 시도해 주세요.");
   expect(writeText).not.toHaveBeenCalled();
+  expect(reportMeetingInviteFailure).toHaveBeenCalledWith("issue", expect.any(Error), services);
 });
 
 it("offers a selectable link when neither sharing nor copying is permitted", async () => {
@@ -47,4 +48,6 @@ it("offers a selectable link when neither sharing nor copying is permitted", asy
   render(<MeetingInviteShare {...props} />);
   fireEvent.click(screen.getByRole("button", { name: "공유" }));
   expect(await screen.findByRole("textbox")).toHaveValue(`${window.location.origin}/ko/m/club/event?invite=${token}`);
+  expect(reportMeetingInviteFailure).toHaveBeenCalledWith("share", expect.any(DOMException), services);
+  expect(reportMeetingInviteFailure).toHaveBeenCalledWith("copy", expect.any(DOMException), services);
 });

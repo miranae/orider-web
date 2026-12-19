@@ -1,7 +1,7 @@
 import { EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "../../embedded/EmbeddedNavigationContext";
-import { mockCallableInvocations, setCallableImplementation, setCallableResult, setDocData, simulateLogin } from "../../__tests__/mocks/firebase";
+import { getCurrentUser, mockSignInWithPopup, mockCallableInvocations, setCallableImplementation, setCallableResult, setDocData, simulateLogin } from "../../__tests__/mocks/firebase";
 import { track } from "../../services/analytics";
-import { clearMeetingInvite, stashMeetingInvite } from "../../features/group/meetingInviteEntry";
+import { clearMeetingInvite, saveMeetingSession, stashMeetingInvite } from "../../features/group/meetingInviteEntry";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -171,7 +171,11 @@ describe("meeting link access", () => {
     expect(screen.queryByText("Private meeting point")).toBeNull();
     expect(mockCallableInvocations.filter(call => call.name.startsWith("joinGroup"))).toEqual([]);
     fireEvent.click(attend);
-    act(() => simulateLogin({ uid: "test-uid", isAnonymous: false }));
+    mockSignInWithPopup.mockImplementationOnce(async () => {
+      simulateLogin({ uid: "test-uid", isAnonymous: false });
+      return { user: getCurrentUser() };
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Google로 계속하기" }));
     expect(await screen.findByText("승인되면 자동으로 참석 처리돼요.")).toBeInTheDocument();
     expect(mockCallableInvocations.filter(call => call.name === "joinGroupAndAttendMeeting")).toEqual([{
       name: "joinGroupAndAttendMeeting",
@@ -182,6 +186,17 @@ describe("meeting link access", () => {
       ["meeting_invite_attend_click", undefined],
       ["meeting_invite_login_complete", undefined],
     ]);
+  });
+
+  it("does not submit under a tab-wide auth change without the invite login completing", async () => {
+    control.role = null;
+    invite();
+    show("detail", undefined, { authenticated: false });
+    fireEvent.click(await screen.findByRole("button", { name: "참석하기" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    act(() => simulateLogin({ uid: "other-account", isAnonymous: false }));
+    expect(await screen.findByRole("button", { name: "참석하기" })).toBeEnabled();
+    expect(mockCallableInvocations.filter(call => call.name === "joinGroupAndAttendMeeting")).toEqual([]);
   });
 
   it("records confirmed conversions and refreshes membership after an ordinary member's token is used", async () => {
@@ -203,6 +218,22 @@ describe("meeting link access", () => {
       ["meeting_invite_attendance_complete", undefined],
     ]);
     expect(JSON.stringify({ ...sessionStorage })).not.toContain(token);
+  });
+
+  it("uses the current attendance record instead of the saved invite outcome after cancellation", async () => {
+    saveMeetingSession({ groupId: "club", meetingId: "event", at: Date.now(), uid: "test-uid", requestId: "applied",
+      result: { membership: "active", attendance: "attending" },
+    });
+    const meeting = { ...newClubMeeting(), title: "Ride with a cancelled attendance" };
+    control.data = { eventId: "event", groupId: "club", revision: 1, isHost: false,
+      meeting: { ...meeting, registrations: [registration] }, members: [] };
+    const first = show("detail");
+    expect(await screen.findByText("참석이 확정됐어요.")).toBeInTheDocument();
+    first.unmount();
+    control.data = { ...control.data, meeting: { ...meeting, registrations: [] } };
+    show("detail");
+    expect(await screen.findByRole("heading", { name: meeting.title })).toBeInTheDocument();
+    expect(screen.queryByText("참석이 확정됐어요.")).toBeNull();
   });
 
   it("discards an expired credential without falling back to public joining", async () => {

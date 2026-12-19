@@ -20,34 +20,85 @@ type InviteSession = MeetingIdentity & {
   uid?: string;
   requestId?: string;
   loginPending?: boolean;
+  socialState?: string;
   viewed?: boolean;
   wasMember?: boolean;
   result?: import("./meetingInviteApi").MeetingJoinResult;
 };
 let memory: InviteSession | null | undefined;
 let capturedWebEntry: MeetingIdentity | null = null;
+const listeners = new Set<() => void>();
+const reportedStorageFailures = new Set<string>();
+
+function reportStorageFailure(operation: "read" | "write" | "remove") {
+  if (reportedStorageFailures.has(operation)) return;
+  reportedStorageFailures.add(operation);
+  void import("../../services/errorLogger").then(({ logClientError }) => {
+    logClientError("MeetingInviteSession", new Error(`meeting-invite-storage-${operation}`));
+  }).catch(() => {});
+}
+
+export function subscribeMeetingSession(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
 
 export function readMeetingSession(): InviteSession | null {
   if (memory === undefined) {
     try {
       const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as InviteSession | null;
-      memory = saved && CLUB_LINK_ID.test(saved.groupId) && CLUB_LINK_ID.test(saved.meetingId)
+      memory = saved && typeof saved.groupId === "string" && CLUB_LINK_ID.test(saved.groupId)
+        && typeof saved.meetingId === "string" && CLUB_LINK_ID.test(saved.meetingId)
         && (!saved.code || parseMeetingInvite(saved.code))
         && (saved.uid === undefined || typeof saved.uid === "string")
         && (saved.requestId === undefined || CLUB_LINK_ID.test(saved.requestId))
         ? saved : null;
-    } catch { memory = null; }
+    } catch {
+      memory = null;
+      reportStorageFailure("read");
+    }
   }
-  if (memory && (!Number.isFinite(memory.at) || memory.at > Date.now() || Date.now() - memory.at >= TTL)) saveMeetingSession(null);
+  if (memory && (!Number.isFinite(memory.at) || memory.at > Date.now() || Date.now() - memory.at >= TTL)) {
+    const expired = memory;
+    queueMicrotask(() => { if (memory === expired) saveMeetingSession(null); });
+    return null;
+  }
   return memory ?? null;
 }
 
 export function saveMeetingSession(session: InviteSession | null) {
   memory = session;
+  let persisted = true;
   try {
     if (session) sessionStorage.setItem(KEY, JSON.stringify(session));
     else sessionStorage.removeItem(KEY);
-  } catch { /* Same-document sign-in still works with the in-memory session. */ }
+  } catch {
+    // Same-document sign-in still works with the in-memory session.
+    persisted = false;
+    reportStorageFailure(session ? "write" : "remove");
+  }
+  listeners.forEach(listener => listener());
+  return persisted;
+}
+
+/** Bind only a successful login started for this exact attendance request. */
+export function completeMeetingInviteLogin(requestId: string, uid: string) {
+  const session = readMeetingSession();
+  if (!session?.loginPending || session.uid || session.requestId !== requestId) return false;
+  saveMeetingSession({ ...session, uid, socialState: undefined });
+  return true;
+}
+
+export function bindMeetingInviteSocialState(requestId: string, state: string, returnTo: string) {
+  const session = readMeetingSession();
+  if (!session?.loginPending || session.uid || session.requestId !== requestId || !hasWebMeetingInvite(new URL(returnTo, window.location.origin).pathname)) return true;
+  return saveMeetingSession({ ...session, socialState: state });
+}
+
+export function completeMeetingInviteSocialLogin(state: string, uid: string, returnTo: string) {
+  const session = readMeetingSession();
+  if (!session?.requestId || session.socialState !== state || !hasWebMeetingInvite(new URL(returnTo, window.location.origin).pathname)) return false;
+  return completeMeetingInviteLogin(session.requestId, uid);
 }
 
 export function meetingSession(groupId: string, meetingId: string) {
