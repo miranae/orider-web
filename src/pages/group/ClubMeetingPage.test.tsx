@@ -247,7 +247,7 @@ describe("meeting link access", () => {
     expect(screen.queryByText("승인되면 자동으로 참석 처리돼요.")).toBeNull();
   });
 
-  it("ceases to show a pending approval when the current request is rejected", async () => {
+  it.each(["meeting_link", "public"])("refreshes a rejected %s request when returning to the tab", async source => {
     control.role = null;
     const requestPath = "users/test-uid/group_requests/pending";
     setDocData(requestPath, { groupId: "club", status: "pending" });
@@ -256,9 +256,14 @@ describe("meeting link access", () => {
     });
     show("detail");
     expect(await screen.findByText("승인되면 자동으로 참석 처리돼요.")).toBeInTheDocument();
-    act(() => setDocData(requestPath, { groupId: "club", status: "rejected" }));
-    expect(screen.queryByText("승인되면 자동으로 참석 처리돼요.")).toBeNull();
-    expect(screen.queryByRole("button", { name: "참석하기" })).toBeNull();
+    await act(async () => {
+      setDocData(requestPath, { groupId: "club", status: "rejected", source });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitFor(() => expect(screen.queryByText("승인되면 자동으로 참석 처리돼요.")).toBeNull());
+    const attend = screen.queryByRole("button", { name: "참석하기" });
+    if (source === "public") expect(attend).toBeEnabled();
+    else expect(attend).toBeNull();
     expect(mockCallableInvocations.some(call => call.name === "joinGroupAndAttendMeeting")).toBe(false);
   });
 
@@ -270,7 +275,15 @@ describe("meeting link access", () => {
     } });
     show("detail", undefined, { authenticated: false });
     fireEvent.click(await screen.findByRole("button", { name: "로그인", exact: true }));
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    mockSignInWithPopup.mockImplementationOnce(async () => {
+      control.role = "member";
+      control.data = { eventId: "event", groupId: "club", revision: 1, isHost: false, rideStatus: "LIVE",
+        meeting: { ...newClubMeeting(), title: "Member meeting detail" }, members: [] };
+      simulateLogin({ uid: "test-uid", isAnonymous: false });
+      return { user: getCurrentUser() };
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Google로 계속하기" }));
+    expect(await screen.findByRole("heading", { name: "Member meeting detail" })).toBeInTheDocument();
     expect(mockCallableInvocations.some(call => call.name === "joinGroupAndAttendMeeting")).toBe(false);
   });
 
