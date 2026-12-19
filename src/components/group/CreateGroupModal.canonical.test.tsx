@@ -37,12 +37,11 @@ describe("canonical invite creation stages", () => {
     fireEvent.keyDown(radios[1]!,{key:"End"});expect(radios[3]).toHaveAttribute("aria-checked","true");
   });
 
-  it("releases creation busy state without navigating an old account after issuance settles", async () => {
+  it("releases creation busy state without navigating an old account after the group write settles", async () => {
     const set = vi.fn();
-    const commit = vi.fn().mockResolvedValue(undefined);
+    let finish!: () => void;
+    const commit = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
     mockWriteBatch.mockReturnValue({ set, commit, update: vi.fn() } as ReturnType<typeof mockWriteBatch>);
-    let finish!: (value: { inviteCode: string; expiresAt: number; useLimit: number; useCount: number }) => void;
-    vi.mocked(getGroupInviteCode).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
     const onCreated = vi.fn();
     const props = { open: true, onClose: vi.fn(), onCreated };
     const { rerender } = render(<CreateGroupModal {...props} />);
@@ -50,20 +49,19 @@ describe("canonical invite creation stages", () => {
     fireEvent.click(screen.getByRole("button", { name: groupStrings["create.next"] }));
     fireEvent.click(screen.getByRole("button", { name: groupStrings["create.next"] }));
     fireEvent.click(screen.getByRole("button", { name: groupStrings["create.submit"] }));
-    await waitFor(() => expect(getGroupInviteCode).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
     simulateLogin({ uid: "next-account" });
     rerender(<CreateGroupModal {...props} />);
-    await act(async () => finish({ inviteCode: "ABCD-2345", expiresAt: Date.now() + 60_000, useLimit: 100, useCount: 0 }));
+    await act(async () => finish());
     expect(onCreated).not.toHaveBeenCalled();
     expect(commit).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: groupStrings["create.submit"] })).toBeEnabled();
   });
 
-  it("preserves atomic group creation and navigates even when lazy invite issuance fails", async () => {
+  it("navigates to the new club after the atomic write and defers invite issuance", async () => {
     const set = vi.fn();
     const commit = vi.fn().mockResolvedValue(undefined);
     mockWriteBatch.mockReturnValue({ set, commit, update: vi.fn() } as ReturnType<typeof mockWriteBatch>);
-    vi.mocked(getGroupInviteCode).mockRejectedValue(new Error("일시적인 통신 오류"));
     const onCreated = vi.fn();
     render(<CreateGroupModal open onClose={vi.fn()} onCreated={onCreated} />);
     fireEvent.change(screen.getByPlaceholderText(groupStrings["create.namePlaceholder"]), { target: { value: "QA Group" } });
@@ -75,7 +73,7 @@ describe("canonical invite creation stages", () => {
     expect(set).toHaveBeenCalledTimes(3);
     expect(set.mock.calls[0][1]).not.toHaveProperty("inviteCode");
     expect(set.mock.calls[1][1]).toMatchObject({ userId: "creator", role: "leader" });
-    expect(getGroupInviteCode).toHaveBeenCalledWith(onCreated.mock.calls[0][0], expect.anything());
-    expect(alert).toHaveBeenCalledWith(groupStrings["invite.createdNotReady"]);
+    expect(getGroupInviteCode).not.toHaveBeenCalled();
+    expect(alert).not.toHaveBeenCalled();
   });
 });

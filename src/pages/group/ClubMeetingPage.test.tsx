@@ -7,12 +7,15 @@ import { Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import ClubMeetingPage from "./ClubMeetingPage";
+import { loadSavedCourse } from "../../features/club-preparation/courseCatalog";
+import { writeDraft } from "../../features/club-preparation/meetingDrafts";
 import { newClubMeeting } from "../../features/club-preparation/meetingCopy";
 import {
   cancelClubMeeting,
   clubMeetingAttendance,
   finishClubMeeting,
   createClubMeeting,
+  listClubMeetings,
   updateClubMeeting,
   type ClubMeetingSnapshot,
 } from "../../services/clubMeetings";
@@ -25,6 +28,7 @@ const control = vi.hoisted(() => ({
   loadOlderNotices: vi.fn(),
   form: null as null | {
     initial: ReturnType<typeof newClubMeeting>;
+    reopenDraft?: ReturnType<typeof newClubMeeting>;
     initialRevision?: number;
     onSave: (
       meeting: ReturnType<typeof newClubMeeting>,
@@ -53,6 +57,10 @@ vi.mock("../../features/club-preparation/useClubMeeting", () => ({
     loadOlderNotices: control.loadOlderNotices,
   }),
 }));
+vi.mock("../../features/club-preparation/courseCatalog", async original => ({
+  ...await original<typeof import("../../features/club-preparation/courseCatalog")>(),
+  loadSavedCourse: vi.fn(),
+}));
 vi.mock("../../features/club-preparation/MeetingForm", () => ({
   default: (props: NonNullable<typeof control.form>) => {
     control.form = props;
@@ -77,6 +85,7 @@ vi.mock("../../features/activity/share/activityShareCard", () => ({
 vi.mock("../../components/group/GroupSubNav", () => ({ default: () => null }));
 vi.mock("../../services/clubMeetings", async original => { const api = {
   getClubMeetingRecap: control.getRecap,
+  listClubMeetings: vi.fn(async () => ({ meetings: [], nextCursor: null })),
   getClubMeetingDiscord: vi.fn(async () => ({available:false})),
   createClubMeeting: vi.fn(async () => ({ eventId: "created" })),
   updateClubMeeting: vi.fn(async () => ({ revision: 4 })),
@@ -132,6 +141,7 @@ beforeEach(() => {
   control.data = null;
   control.form = null;
   vi.clearAllMocks();
+  vi.mocked(listClubMeetings).mockReset().mockResolvedValue({ meetings: [], nextCursor: null });
   control.getRecap.mockReset().mockResolvedValue({ state: "processing" });
   vi.mocked(getPublicClub).mockReset().mockResolvedValue({ id: "club", name: "Public club", description: "", approval: "auto" });
 });
@@ -205,9 +215,23 @@ describe("meeting link access", () => {
     expect(!!button).toBe(visible);
     if (button) {
       fireEvent.click(button);
+      fireEvent.click(button);
       expect(host).toHaveBeenCalledExactlyOnceWith("/club/club/meetings/event/ride");
     }
   });
+  it("allows the same ride request to be retried immediately after a bridge exception", async () => {
+    const host = vi.fn().mockImplementationOnce(() => { throw new DOMException("bridge unavailable", "InvalidStateError"); });
+    control.data = { eventId: "event", groupId: "club", revision: 1, isHost: false, rideStatus: "OPEN",
+      meeting: { ...newClubMeeting(), venue: "indoor", registrations: [registration] }, members: [] };
+    show("detail", undefined, { host, capabilities: ["host.meetingRide.v1"] });
+    const ride = await screen.findByRole("button", { name: "이 모임으로 주행" });
+    fireEvent.click(ride);
+    expect(screen.getByRole("alert")).toBeVisible();
+    fireEvent.click(ride);
+    expect(host.mock.calls).toEqual(Array.from({ length: 2 }, () => ["/club/club/meetings/event/ride"]));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
 });
 
 describe("실제 인증 회원의 클럽 모임 동선", () => {
@@ -509,6 +533,27 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(refresh).toHaveAttribute("title","결과 새로고침");
     expect(refresh.closest(".cp-heading-with-edit")?.querySelector("h2")?.textContent).toBe("모임 결과");
   });
+  it("회원에게 여러 페이지 중 가장 가까운 모집 중 모임으로 연결한다", async () => {
+    fixture(false, true);
+    const item = (eventId: string, date: string, rideStatus: ClubMeetingSnapshot["rideStatus"] = "OPEN") => ({
+      ...control.data!, eventId, rideStatus,
+      meeting: { ...control.data!.meeting, id: eventId, title: eventId, date },
+      participantCount: 0, waitingCount: 0,
+    });
+    vi.mocked(listClubMeetings)
+      .mockResolvedValueOnce({ meetings: [item("far", "2099-10-03")], nextCursor: "first" })
+      .mockResolvedValueOnce({ meetings: [], nextCursor: "empty" })
+      .mockResolvedValueOnce({
+        meetings: [item("near", "2099-10-02"), item("cancelled", "2099-10-01", "CANCELLED"), item("past", "2020-10-01")],
+        nextCursor: "past",
+      });
+    show("detail");
+    expect(await screen.findByRole("link", { name: /다음 예정 모임 · near/ }))
+      .toHaveAttribute("href", "/ko/club/club/meetings/near");
+    expect(vi.mocked(listClubMeetings).mock.calls).toEqual([
+      ["club", undefined], ["club", "first"], ["club", "empty"],
+    ]);
+  });
   it.each(["none", "waiting", "offered", "cancelled"] as const)(
     "마무리된 모임에서 참석하지 않은 회원(%s)에게 개인 결과를 안내하지 않는다",
     async status => {
@@ -537,6 +582,118 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(screen.getByText(/내 기록 · 결과 확인 대기/)).toBeInTheDocument();
     expect(screen.queryByText(/결과 확인 완료/)).not.toBeInTheDocument();
   });
+  it("drops a saved course that is no longer accessible when reopening", async () => {
+    fixture(false, true);
+    const source = control.data!.meeting;
+    source.venue = "outdoor";
+    source.title = "지난 강변 모임";
+    source.place = "강변공원";
+    source.courseSource = { kind: "saved-course", id: "old-route", name: "Old route" };
+    vi.mocked(loadSavedCourse).mockResolvedValueOnce(null);
+    show("new", "/ko/club/club/meetings/new?from=event");
+    await screen.findByRole("button", { name: "서버 저장" });
+    expect(control.form?.initial).toMatchObject({ title: source.title, date: "", place: source.place, courseReady: false });
+    expect(control.form?.initial.courseSource).toBeUndefined();
+    expect(source.courseSource.id).toBe("old-route");
+  });
+
+  it.each(["unavailable", "skip", "no course", "invalid GPX"])(
+    "clears an unlocated course start when reopening with %s",
+    async scenario => {
+      fixture(false, true);
+      const source = control.data!.meeting;
+      source.venue = "outdoor";
+      source.place = "Course start";
+      if (scenario === "invalid GPX") {
+        source.courseSource = { kind: "gpx", name: "Broken route" };
+        source.courseTrack = { fileName: "broken.gpx", distanceKm: 1, points: [{ lat: 100, lon: 0 }, { lat: 101, lon: 0 }] };
+      } else if (scenario !== "no course") {
+        source.courseSource = { kind: "saved-course", id: "old-route", name: "Old route" };
+      }
+      if (scenario === "skip") vi.mocked(loadSavedCourse).mockRejectedValueOnce(new Error("network"));
+      if (scenario === "unavailable") vi.mocked(loadSavedCourse).mockResolvedValueOnce(null);
+      show("new", "/ko/club/club/meetings/new?from=event");
+      if (scenario === "skip") fireEvent.click(await screen.findByRole("button", { name: /코스 없이 계속/ }));
+      await screen.findByRole("button", { name: "서버 저장" });
+      expect(control.form?.initial).toMatchObject({ place: "", joins: [{ place: "" }] });
+      expect(source.place).toBe("Course start");
+    },
+  );
+
+  it("clears an unlocated course start in a recovered draft", async () => {
+    fixture(false, true);
+    const draft = { ...newClubMeeting(), venue: "outdoor" as const, title: "Recovered", place: "Course start" };
+    draft.joins = [{ ...draft.joins[0]!, place: draft.place }, { id: "next", place: "River park", time: "09:00" }];
+    writeDraft("test-uid.club.reopen.event.new-new", draft);
+    show("new", "/ko/club/club/meetings/new?from=event");
+    await screen.findByRole("button", { name: "서버 저장" });
+    expect(control.form?.reopenDraft).toMatchObject({
+      title: draft.title, place: "", joins: [{ place: "" }, { place: "River park" }],
+    });
+  });
+
+  it.each([true, false])("keeps manual course edits in a recovered draft only while its course is accessible (%s)", async accessible => {
+    fixture(false, true);
+    const track = { fileName: "route.gpx", distanceKm: 1, points: [{ lat: 37, lon: 127 }, { lat: 37.01, lon: 127 }] };
+    const edited = {
+      distanceKm: 42, elevationGainM: 500, courseStops: ["직접 적은 경유지"], courseReady: true,
+      courseCheckpoints: [{ name: "쉼터", note: "직접 적은 메모", lat: 37, lon: 127, distanceKm: 0.5, source: "course" as const }],
+    };
+    writeDraft("test-uid.club.reopen.event.new-new", {
+      ...newClubMeeting(), venue: "outdoor", title: "Recovered", place: "강변공원", courseInfoVersion: 1,
+      courseSource: { kind: "saved-course", id: "route", name: "Route" }, courseTrack: track, ...edited,
+    });
+    vi.mocked(loadSavedCourse).mockResolvedValueOnce(accessible ? {
+      id: "route", name: "Route", distanceKm: 1, elevationGainM: 10, track,
+      checkpoints: [{ name: "원본", lat: 37, lon: 127, source: "course" }],
+    } : null);
+    show("new", "/ko/club/club/meetings/new?from=event");
+    await screen.findByRole("button", { name: "서버 저장" });
+    expect(control.form?.reopenDraft).toMatchObject(accessible
+      ? edited : { title: "Recovered", courseCheckpoints: [], courseStops: [] });
+  });
+
+  it("retries a temporary saved course error before allowing a reopened draft", async () => {
+    fixture(false, true);
+    const source = control.data!.meeting;
+    source.venue = "outdoor";
+    source.courseSource = { kind: "saved-course", id: "retry-route", name: "Route" };
+    source.place = "Course start";
+    const track = { fileName: "route.gpx", distanceKm: 1, points: [{ lat: 37, lon: 127 }, { lat: 37.01, lon: 127 }] };
+    vi.mocked(loadSavedCourse).mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce({
+      id: "retry-route", name: "Route", checkpoints: [], track,
+    });
+    show("new", "/ko/club/club/meetings/new?from=event");
+    const error = await screen.findByRole("alert");
+    expect(screen.queryByRole("button", { name: "서버 저장" })).not.toBeInTheDocument();
+    fireEvent.click(within(error).getByRole("button"));
+    await screen.findByRole("button", { name: "서버 저장" });
+    expect(loadSavedCourse).toHaveBeenCalledTimes(2);
+    expect(control.form?.initial).toMatchObject({ place: source.place, courseTrack: track });
+  });
+
+  it("links each public recording once, using the group ride ID", async () => {
+    fixture(true, true);
+    control.getRecap.mockResolvedValue({
+      state: "ready",
+      publicRiders: [{ groupRideId: "r1" }, { groupRideId: "r1" }, { groupRideId: "r2" }, {}],
+    });
+    show("detail");
+    const links = await screen.findAllByRole("link", { name: /공동 기록 \d 보기/ });
+    expect(links.map(link => link.getAttribute("href"))).toEqual([
+      "/ko/club/club/rides/r1?from=meeting", "/ko/club/club/rides/r2?from=meeting",
+    ]);
+    expect(control.getRecap).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers an individual calendar file for confirmed attendance", async () => {
+    fixture(false);
+    const meeting = control.data!.meeting;
+    meeting.date = "2099-01-15";
+    show("detail");
+    expect(await screen.findByRole("button", { name: "캘린더에 추가" })).toBeInTheDocument();
+  });
+
   it.each(["processing", "unavailable"])("hides the crew card while recap is %s", async state => {
     fixture(false, true);
     if (state === "unavailable") control.getRecap.mockRejectedValue(new Error("callable unavailable"));

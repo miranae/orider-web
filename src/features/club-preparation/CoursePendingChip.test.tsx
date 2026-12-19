@@ -17,6 +17,7 @@ const meeting: Meeting = {
   place: "새만금",
   venue: "outdoor",
   courseReady: false,
+  courseSource: { kind: "saved-course", id: "saemangeum-route", name: "새만금 코스" },
   joins: [{ id: "main", place: "새만금", time: "21:00" }],
 };
 const state: State = {
@@ -33,6 +34,14 @@ afterEach(() => {
 });
 
 describe("「최종 코스 준비 중」 칩은 눌러서 해결·확인으로 이어진다", () => {
+  it("코스 없이 열린 실외 모임은 준비 경고 대신 코스를 추가할 수 있다", () => {
+    const onPrepareCourse = vi.fn();
+    render(<CoursePreview meeting={{ ...meeting, courseSource: undefined }} onPrepareCourse={onPrepareCourse} />);
+    expect(screen.queryByRole("button", { name: /최종 코스 준비 중/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "코스 추가" }));
+    expect(onPrepareCourse).toHaveBeenCalledOnce();
+  });
+
   it("주최자에게는 칩이 버튼이고, 누르면 코스 확정으로 데려간다", () => {
     const onConfirmCourse = vi.fn();
     render(<CoursePreview meeting={meeting} onConfirmCourse={onConfirmCourse} />);

@@ -531,6 +531,10 @@
   "discipline.compact.run": "Carrera",
   "discipline.compact.swim": "Natación",
   "discipline.compact.soon": "Próx.",
+  "profileVerification": {
+    "temporary": "La verificación de perfiles no está disponible temporalmente. Inténtalo de nuevo en unos momentos.",
+    "unavailable": "No se pudieron verificar los perfiles."
+  },
   "profileSocial": {
     "followers": "Seguidores",
     "following": "Siguiendo",

@@ -212,3 +212,11 @@ export async function getAppCheckToken(forceRefresh = false): Promise<string | n
   if (hasStageQaAppCheckGrant()) await getStageQaAppCheckSession(_auth).validate();
   return tokenResult.token;
 }
+
+export async function ensurePublicProfileAppCheckReady(): Promise<void> {
+  if (isApprovedQaAppCheckUser(_auth?.currentUser, app?.options.projectId)) {
+    await ensureAppCheckReady();
+    return;
+  }
+  await getAppCheckToken(false);
+}

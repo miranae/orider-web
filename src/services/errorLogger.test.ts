@@ -354,3 +354,39 @@ it.each([
     expect(lateViewer.getIdToken).not.toHaveBeenCalled();
   } finally { post.mockRestore(); }
 });
+
+it.each([false, true])("posts only anonymous year-read data (embedded=%s)", async (embedded) => {
+  __resetClientErrorDedupeForTests();
+  vi.mocked(captureError).mockClear();
+  const runtime = vi.spyOn(runtimeConfig, "getRuntimeConfig").mockReturnValue({ appEnvironment: "production" });
+  const post = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ result: { success: true } }));
+  const getIdToken = vi.fn();
+  const services = {
+    auth: { currentUser: { uid: "synthetic-owner", getIdToken } },
+    functions: { app: { options: { projectId: "production-project" } } },
+    isSessionApproved: embedded ? () => true : undefined,
+    getAppCheckToken: async () => "app-check-fixture",
+  } as unknown as FirebaseServices;
+  const report = (attempt: string) => logClientError("useYearActivities.load", Error("private query message"), {
+    uid: "synthetic-owner", docId: "synthetic-doc", activity: "synthetic-activity", location: "range",
+    outcome: "firestore", code: "failed-precondition", elapsedMs: 5, completed: 0, requests: 1,
+    documents: "0", runtime: embedded ? "embed" : "web", authMatches: true, attempt,
+  }, services, undefined, attempt);
+  try {
+    report("initial");
+    report("initial");
+    report("retry");
+    await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    const request = post.mock.calls[1]?.[1];
+    expect(request?.headers).toEqual({ "Content-Type": "application/json", "X-Firebase-AppCheck": "app-check-fixture" });
+    expect(request?.credentials).toBe("omit");
+    expect(JSON.parse(String(request?.body))).toEqual({ data: {
+      source: "useYearActivities.load", message: "year-read-failed", context: {
+        location: "range", outcome: "firestore", code: "failed-precondition", elapsedMs: 5, completed: 0,
+        requests: 1, documents: "0", runtime: embedded ? "embed" : "web", attempt: "retry", authMatches: true,
+      },
+    } });
+    expect(getIdToken).not.toHaveBeenCalled();
+    expect(captureError).not.toHaveBeenCalled();
+  } finally { post.mockRestore(); runtime.mockRestore(); }
+});

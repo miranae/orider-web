@@ -51,6 +51,17 @@ describe("personalDataApi", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("preserves explicit stream permission denials from the REST API", async () => {
+    fetchMock.mockResolvedValue(responseJson(
+      { error: { code: "PERMISSION_DENIED", message: "Activity is not available" } },
+      { ok: false, status: 403 },
+    ));
+    await expect(getActivityStreams("activity-1")).rejects.toMatchObject({
+      code: "permission-denied",
+      message: "Activity is not available",
+    });
+  });
+
   it("normalizes an empty key-list response to an empty array", async () => {
     fetchMock.mockResolvedValueOnce(responseJson({}));
 

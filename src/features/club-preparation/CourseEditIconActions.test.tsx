@@ -13,7 +13,10 @@ afterEach(cleanup);
 describe("코스·구간 수정은 제목 옆 연필 아이콘으로 둔다", () => {
   it("코스 카드 제목 옆 아이콘 버튼이 코스 수정을 연다", () => {
     const onEdit = vi.fn();
-    render(<CoursePreview meeting={newClubMeeting()} onEdit={onEdit} />);
+    render(<CoursePreview meeting={{
+      ...newClubMeeting(),
+      courseSource: { kind: "saved-course", id: "river-route", name: "강변 코스" },
+    }} onEdit={onEdit} />);
     const button = screen.getByRole("button", { name: "코스 소개·GPX 수정" });
     // 큰 행 버튼이 아니라 아이콘 전용 버튼이고, 카드 제목과 같은 줄에 있다.
     expect(button.className).toContain("ds-btn--icon-only");

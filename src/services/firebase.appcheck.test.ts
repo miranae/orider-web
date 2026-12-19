@@ -260,6 +260,46 @@ describe("ensureAppCheckReady", () => {
     expect(mocks.initializeAppCheck).not.toHaveBeenCalled();
   });
 
+  it("rechecks the current token after previously successful initialization and recovers in the same session", async () => {
+    const firebase = await loadFirebase();
+    const failure = Object.assign(new Error("network unavailable"), { code: "appCheck/fetch-network-error" });
+    mocks.getToken.mockResolvedValue({ token: "synthetic-token" });
+
+    await firebase.ensurePublicProfileAppCheckReady();
+    mocks.getToken.mockRejectedValueOnce(failure);
+    await expect(firebase.ensureAppCheckReady()).resolves.toBeUndefined();
+    await expect(firebase.ensurePublicProfileAppCheckReady()).rejects.toBe(failure);
+    await expect(firebase.ensurePublicProfileAppCheckReady()).resolves.toBeUndefined();
+    expect(mocks.initializeAppCheck).toHaveBeenCalledOnce();
+    expect(mocks.getToken.mock.calls.map(([, forceRefresh]) => forceRefresh)).toEqual([false, false, false, false]);
+  });
+
+  it("preserves the approved web QA exception for public profiles", async () => {
+    mocks.runtimeConfig.firebaseProjectId = "miranae-orider-g1";
+    mocks.auth.currentUser = { uid: "qa_beta_m4_20261024_a", isAnonymous: false };
+    const firebase = await loadFirebase();
+    await expect(firebase.ensurePublicProfileAppCheckReady()).resolves.toBeUndefined();
+    expect(mocks.getToken).not.toHaveBeenCalled();
+  });
+
+  it("preserves the emulator no-token contract for public profiles", async () => {
+    mocks.emulatorRuntime = true;
+    const firebase = await loadFirebase();
+    await expect(firebase.ensurePublicProfileAppCheckReady()).resolves.toBeUndefined();
+    expect(mocks.getToken).not.toHaveBeenCalled();
+  });
+
+  it("preserves Stage QA validation and its initial refresh for public profiles", async () => {
+    mocks.qaRequested = true;
+    mocks.getToken.mockResolvedValue({ token: "synthetic-token" });
+    const firebase = await loadFirebase();
+    await firebase.ensurePublicProfileAppCheckReady();
+    expect(mocks.getToken.mock.calls.map(([, forceRefresh]) => forceRefresh)).toEqual([true, false]);
+    mocks.qaValidate.mockRejectedValueOnce(new Error("stage-qa/session-denied"));
+    await expect(firebase.ensurePublicProfileAppCheckReady()).rejects.toThrow("stage-qa/session-denied");
+    expect(mocks.getToken).toHaveBeenCalledTimes(2);
+  });
+
   it("obtains an explicit token for a QA session after an attestation failure", async () => {
     mocks.runtimeConfig.firebaseProjectId = "miranae-orider-g1";
     mocks.auth.currentUser = { uid: "qa_beta_m4_20261024_a", isAnonymous: false };

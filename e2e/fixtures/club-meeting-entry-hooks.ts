@@ -1,3 +1,4 @@
+import { newClubMeeting } from "../../src/features/club-preparation/meetingCopy";
 import type { Meeting } from "../../src/features/club-preparation/domain";
 // Synthetic data for the production club entry/list/form. No production reads or writes.
 const params = new URLSearchParams(location.search);
@@ -10,7 +11,7 @@ export const group = {
 };
 export const user = { uid: role === "leader" ? "fixture-host" : "fixture-member", isAnonymous: false, displayName: "Fixture rider" };
 // 미리보기의 코스 지도(RouteMap)가 로그인 변화를 구독한다 — 가짜 auth 도 구독 해제 함수를 돌려줘야 화면이 죽지 않는다.
-export const services = { auth: { currentUser: user, onIdTokenChanged: () => () => {} }, firestore: {}, functions: {}, scope: "web", ensureAppCheckReady: async () => {} };
+export const services = { auth: { currentUser: user, onIdTokenChanged: () => () => {} }, firestore: {}, functions: {}, scope: "web", ensureAppCheckReady: async () => {}, ensurePublicProfileAppCheckReady: async () => {} };
 export const useAuth = () => ({ user, loading: false, signIn: async () => {} });
 export const useGroup = () => ({ group, loading: false, error: null, retry: () => {} });
 export const useGroupMemberRole = () => ({ role, loading: false, error: null, retry: () => {} });
@@ -25,20 +26,39 @@ export const listPublicCourses = async () => ({ rows: [{ id: "river", data: cour
 export const loadCourseSource = async () => course;
 export const doc = () => ({});
 export const onSnapshot = () => () => {};
+const past: Meeting = {
+  ...newClubMeeting(), id: "past", venue: "outdoor", date: "2030-10-01", time: "06:45",
+  title: "지난 강변 모임", place: "강변공원", capacity: 25,
+};
 let created: Meeting | undefined;
+let failNextCreation = params.has("fail-first-create");
 const api = {
-  listClubMeetings: async () => ({ meetings: [], nextCursor: null }),
+  listClubMeetings: async () => ({ meetings: params.has("past") ? [{
+    eventId: past.id, meeting: past, rideStatus: "FINISHED", participantCount: 0, waitingCount: 0, isHost: true,
+  }] : [], nextCursor: null }),
+  getClubMeetingRecap: async () => ({ state: "ready", publicRiders: [], nameOnlyRiders: [] }),
   getClubMeetingDiscord: async () => ({ available: false }),
   createClubMeeting: async (groupId: string, meeting: Meeting) => {
     if (groupId !== group.id || created) throw new Error("unexpected creation");
+    if (failNextCreation) {
+      failNextCreation = false;
+      throw new Error("Fixture network failure");
+    }
     created = { ...meeting, hostId: user.uid, id: "created" };
     return { eventId: created.id };
   },
 };
 export const useClubMeetingsApi = () => api;
 export const getVisibleEventPage = async () => ({ docs: [], nextCursor: null });
-export const useClubMeeting = (id?: string) => ({
-  data: id && created?.id === id
-    ? { eventId: id, groupId: group.id, meeting: created, revision: 1, isHost: true, members: [{ id: user.uid, name: user.displayName }] } : null,
-  loading: false, error: null, reload: async () => {}, loadOlderNotices: async () => {},
-});
+export const useClubMeeting = (id?: string) => {
+  const finished = id === past.id && params.has("past");
+  const meeting = finished ? past : created?.id === id ? created : undefined;
+  return {
+    data: meeting ? {
+      eventId: id, groupId: group.id, meeting, revision: 1, isHost: true,
+      rideStatus: finished ? "FINISHED" : "OPEN",
+      members: [{ id: user.uid, name: user.displayName }],
+    } : null,
+    loading: false, error: null, reload: async () => {}, loadOlderNotices: async () => {},
+  };
+};

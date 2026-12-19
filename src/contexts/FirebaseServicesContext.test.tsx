@@ -15,6 +15,7 @@ vi.mock("../services/firebase", () => ({
   get firestore() { return live.firestore; },
   get functions() { return live.functions; },
   ensureAppCheckReady: async () => {},
+  ensurePublicProfileAppCheckReady: async () => {},
   getAppCheckToken: async () => "context-app-check",
 }));
 
@@ -57,7 +58,8 @@ describe("useFirebaseServices", () => {
       firestore: { name: "embed-firestore" },
       functions: { name: "embed-functions" },
       ensureAppCheckReady: async () => {},
-  getAppCheckToken: async () => "context-app-check",
+      ensurePublicProfileAppCheckReady: async () => {},
+      getAppCheckToken: async () => "context-app-check",
     } as unknown as FirebaseServices;
 
     const { result } = renderHook(() => useFirebaseServices(), {

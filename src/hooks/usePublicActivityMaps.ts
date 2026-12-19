@@ -9,7 +9,9 @@ import { logClientError } from "../services/errorLogger";
 import { activityMapWorldEndpoint, subscribeActivityMapSignals } from "../features/ride-world/activityMapSignalPool";
 const RETRY_DELAYS_MS = [5_000, 20_000, 60_000];
 const WORLD_BASELINE_WAIT_MS = 250;
-const EMPTY = { maps: {} as Record<string, PublicActivityMap | null>, failed: false };
+/** deniedIds: 신호가 접근을 명시적으로 거부한 활동. 지도가 없을 뿐인 null 과 구분한다. */
+type MapState = { maps: Record<string, PublicActivityMap | null>; failed: boolean; deniedIds?: readonly string[] };
+const EMPTY: MapState = { maps: {}, failed: false };
 /**
  * 공개 지도는 신호가 바뀔 때만 다시 조회한다.
  * - activity_map_signals/{activityId}: 활동 공개 상태 변경
@@ -17,7 +19,7 @@ const EMPTY = { maps: {} as Record<string, PublicActivityMap | null>, failed: fa
  * 신호 구독이 모두 기준값을 받은 뒤 첫 조회를 해서, 그 사이의 변경을 놓치지 않는다.
  * enabled 동안 데이터와 구독을 유지하고 비활성화되면 대기 중인 조회를 취소한다.
  */
-export function usePublicActivityMaps(activityIds: string[], enabled = true, holdDuringRefresh = true) {
+export function usePublicActivityMaps(activityIds: string[], enabled = true, holdDuringRefresh = true): MapState {
   const { user } = useAuth(), services = useFirebaseServices();
   // 화면 밖에서 유지한 지도는 변경 신호를 받는 즉시 비워, 재조회 응답 전에 다시 보이지 않게 한다.
   const hold = useRef(holdDuringRefresh); hold.current = holdDuringRefresh;
@@ -27,7 +29,7 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, hol
   const key = [...new Set(activityIds)].sort().join("|");
   const context = useMemo(() => ({ user, sdkUser, signedInAt, services, key }), [user, sdkUser, signedInAt, services, key]);
   const generation = useRef(0);
-  const [state, setState] = useState<{ context: typeof context; maps: Record<string, PublicActivityMap | null>; failed: boolean } | null>(null);
+  const [state, setState] = useState<(MapState & { context: typeof context }) | null>(null);
   useEffect(() => {
     if (!active || !key) { generation.current++; setState(null); return; }
     let stopped = false;
@@ -110,6 +112,7 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, hol
             context,
             maps: { ...(previous?.context === context ? previous.maps : {}), ...Object.fromEntries(denied.map(id => [id, null])) },
             failed: false,
+            deniedIds: [...firestoreDenied],
           }));
         }
         if (!seen.has(signal.key)) observe(signal.key, -1);
@@ -130,7 +133,7 @@ export function usePublicActivityMaps(activityIds: string[], enabled = true, hol
             if (denied) {
               ids.forEach(id => revokeCachedNativeActivityPhoto(services, id));
               clearTimeout(baselineTimer);
-              setState({ context, maps: Object.fromEntries(ids.map(id => [id, null])), failed: false });
+              setState({ context, maps: Object.fromEntries(ids.map(id => [id, null])), failed: false, deniedIds: ids });
             } else {
               setState({ context, maps: {}, failed: false });
               refreshNow();

@@ -14,7 +14,8 @@ const { mockConfirm, mockGetPublicUserProfiles, mockMembers, mockStatsRequests, 
   mockMembers: [] as Array<Record<string, unknown>>,
 }));
 
-vi.mock("../../services/publicProfiles", () => ({
+vi.mock("../../services/publicProfiles", async importOriginal => ({
+  ...await importOriginal<typeof import("../../services/publicProfiles")>(),
   getPublicUserProfiles: mockGetPublicUserProfiles,
 }));
 

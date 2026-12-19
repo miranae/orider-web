@@ -5,6 +5,8 @@ import type { Activity, ActivityStreams } from "@shared/types";
 import type { FirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { debugLog, logClientError } from "../../services/errorLogger";
 import { getActivityStreamsWithAuth } from "../../services/personalDataApi";
+import { revokeCachedNativeActivityPhoto } from "../../services/nativeActivityPhotoCache";
+import { forgetPublicActivityDetail } from "../../services/publicActivityDetailCache";
 import { getPublicUserProfiles } from "../../services/publicProfiles";
 import { isPermissionDeniedError } from "../../utils/firebaseErrors";
 
@@ -45,7 +47,12 @@ async function readRiderStream(activity: Activity, services: FirebaseServices, i
 }
 
 /** Read only the missing resources of the currently authorized ride, including pending reads. */
-export function useGroupRideReadResources(activities: readonly Activity[], context: object | null, services: FirebaseServices) {
+export function useGroupRideReadResources(
+  activities: readonly Activity[],
+  context: object | null,
+  services: FirebaseServices,
+  onActivityDenied: (id: string) => void,
+) {
   const viewer = services.auth.currentUser;
   const signedInAt = viewer?.metadata?.lastSignInTime;
   const approved = services.isSessionApproved?.(viewer) !== false;
@@ -106,13 +113,20 @@ export function useGroupRideReadResources(activities: readonly Activity[], conte
         redraw();
       }).catch(error => {
         if (!isCurrent()) return;
+        if (activity.userId !== viewer?.uid && isPermissionDeniedError(error)) {
+          // 서버가 거부한 활동은 상세·사진 캐시의 이전 승인 응답으로 다시 열리지 않게 함께 무효화한다.
+          forgetPublicActivityDetail(services, activity.id, true);
+          revokeCachedNativeActivityPhoto(services, activity.id);
+          onActivityDenied(activity.id);
+          return;
+        }
         logClientError("GroupRidePage.loadStream", error, { activityId: activity.id });
         read.state = "failed";
         redraw();
       });
     }
     if (started) redraw();
-  }, [activities, retry, scope, services]);
+  }, [activities, onActivityDenied, retry, scope, services, viewer]);
 
   const { streams, riderNames, pendingStreams, streamErrors } = useMemo(() => {
     const streams: Record<string, ActivityStreams> = Object.create(null);

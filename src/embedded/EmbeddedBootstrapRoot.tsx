@@ -23,7 +23,7 @@ import { MEETING_RIDE_CAPABILITY } from "./meetingRideBridge";
 import { COURSE_RIDE_CAPABILITY } from "./courseRideBridge";
 import { EmbeddedCoachNavigation } from "./EmbeddedCoachNavigation";
 import { embeddedCoachPage } from "./coachNavigation";
-import { CLUB_DETAIL_EMBED_CAPABILITY, COURSE_DETAIL_EMBED_CAPABILITY, EMBEDDED_PERSISTENT_AUTH_CAPABILITY, SEGMENT_DETAIL_EMBED_CAPABILITY, ATHLETE_PROFILE_EMBED_CAPABILITY, RECORDS_STUDIO_EMBED_CAPABILITY, embeddedInternalDestination } from "./hubNavigation";
+import { CLUB_DETAIL_EMBED_CAPABILITY, COURSE_DETAIL_EMBED_CAPABILITY, EMBEDDED_PERSISTENT_AUTH_CAPABILITY, SEGMENT_DETAIL_EMBED_CAPABILITY, ATHLETE_PROFILE_EMBED_CAPABILITY, RECORDS_STUDIO_EMBED_CAPABILITY, embeddedInternalDestination, embeddedNativeMeetingDestination } from "./hubNavigation";
 import { embeddedCommentId } from "./commentTarget";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { doc, onSnapshot } from "firebase/firestore";
@@ -810,6 +810,12 @@ export default function EmbeddedBootstrapRoot({
         ...controlServices, firestore, scope: "embedded",
         isSessionApproved: isSurfaceSessionApproved,
         // 공유 웹 서비스가 App Check를 기다리는 동안에도 호스트는 표면 승인을 철회할 수 있다.
+        ensurePublicProfileAppCheckReady: async () => {
+          const viewer = controlServices.auth.currentUser;
+          if (!isSurfaceSessionApproved(viewer)) throw new Error("account_changed");
+          await controlServices.getAppCheckToken(false);
+          if (!isSurfaceSessionApproved(viewer)) throw new Error("account_changed");
+        },
         ensureAppCheckReady: async forceRefresh => {
           const viewer = controlServices.auth.currentUser;
           if (!isSurfaceSessionApproved(viewer)) throw new Error("account_changed");
@@ -1003,7 +1009,8 @@ export default function EmbeddedBootstrapRoot({
     if (destination.origin === window.location.origin && !isManualPath(destination.pathname)) {
       const path = `${destination.pathname}${destination.search}${destination.hash}`;
       const internal = embeddedInternalDestination(location.pathname, path, location.search);
-      if (internal || destination.pathname === location.pathname) {
+      const nativeMeeting = !internal && embeddedNativeMeetingDestination(location.pathname, path);
+      if (!nativeMeeting && (internal || destination.pathname === location.pathname)) {
         // Router links get their own click first, retaining replace and state. Plain anchors use the fallback.
         if (event.eventPhase === Event.CAPTURING_PHASE) return;
         event.preventDefault();
@@ -1021,7 +1028,7 @@ export default function EmbeddedBootstrapRoot({
         return;
       }
       event.preventDefault();
-      safeSend("navigation.openNative", { path });
+      safeSend("navigation.openNative", { path: nativeMeeting || path });
     } else {
       event.preventDefault();
       if (destination.protocol === "https:" || destination.protocol === "http:") {

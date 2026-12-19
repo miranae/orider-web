@@ -28,6 +28,10 @@ const savedCourseStartPhrases = new Set([
 
 const isCourseStartPhrase = (place: string) => savedCourseStartPhrases.has(place) || place === mt(COURSE_START_PLACE);
 
+export function missingCourseStartLocation(meeting: Meeting): boolean {
+  return meeting.venue !== 'indoor' && isCourseStartPhrase(meeting.place.trim()) && !courseStartPoint(meeting);
+}
+
 /** 「코스 출발 지점에서 모여요」를 고르면 집결 장소에 넣는 글 — 출발 지점에 붙은 이름, 없으면 고정 문구. 위치를 모르는 코스는 빈 값. */
 export function courseStartPlaceText(meeting: Meeting): string {
   return courseStartPoint(meeting) ? courseStartPlace(meeting) || mt(COURSE_START_PLACE) : '';
