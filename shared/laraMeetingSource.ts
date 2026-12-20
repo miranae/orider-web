@@ -8,9 +8,14 @@ export function laraArticleId(value: string): string | undefined {
 }
 
 export function laraArticleFromUrl(value: string): string | undefined {
-  if (/[\\\s]/.test(value)) return;
-  const url = URL.canParse(value) ? new URL(value) : null;
-  if (!url || url.origin !== CAFE_ORIGIN || url.username || url.password || url.hash) return;
+  if (typeof value !== "string" || /[\\\s]/.test(value)) return;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return;
+  }
+  if (url.origin !== CAFE_ORIGIN || url.username || url.password || url.hash) return;
   const match = /^\/clublara\/(\d+)$/.exec(url.pathname)
     ?? new RegExp(`^/f-e/cafes/${LARA_CAFE_ID}/articles/(\\d+)$`).exec(url.pathname);
   return match?.[1] ? laraArticleId(match[1]) : undefined;

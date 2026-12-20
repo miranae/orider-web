@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { LARA_CAFE_ID, laraArticleUrl } from "@shared/laraMeetingSource";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { useLocalizedNavigate } from "../../hooks/useLocalizedNavigate";
+import { logClientError } from "../../services/errorLogger";
+import { firebaseDiagnosticCode } from "../../utils/firebaseErrors";
 import { getClubMeetingSourceDraft, type MeetingSourceResponse } from "../../services/clubMeetingSource";
 import { ErrorState, LoadingSkeleton } from "../../components/redesign";
 import { Button, Stack, Text } from "../../theme/components";
@@ -29,10 +31,17 @@ export default function MeetingSourceAuthoring({ groupId, uid, articleId, select
 
   useEffect(() => {
     let active = true;
+    const viewer = services.auth.currentUser;
     void getClubMeetingSourceDraft({ groupId, url }, services).then(response => {
       if (active) setResolved({ attempt, response });
-    }).catch(() => {
-      if (active) setFailure(attempt);
+    }).catch((error: unknown) => {
+      if (!active || services.auth.currentUser !== viewer) return;
+      setFailure(attempt);
+      if (error instanceof Error && error.message === "account_changed") return;
+      const code = error instanceof Error && error.message === "meeting_source_mismatch"
+        ? "source-mismatch" : error instanceof Error && error.name === "ZodError"
+          ? "invalid-response" : firebaseDiagnosticCode(error);
+      logClientError("MeetingSourceAuthoring.load", new Error("Meeting source lookup failed"), { groupId, code }, services, viewer);
     });
     return () => { active = false; };
   }, [attempt, groupId, services, url]);

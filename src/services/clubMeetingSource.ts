@@ -13,8 +13,12 @@ const lara = z.object({ kind: z.literal("lara"), cafeId: z.literal(LARA_CAFE_ID)
 const tourProduct = z.object({
   kind: z.literal("tour08"), goodsNum: id,
   url: z.string().refine(value => {
-    if (!URL.canParse(value)) return false;
-    const url = new URL(value);
+    let url: URL;
+    try {
+      url = new URL(value);
+    } catch {
+      return false;
+    }
     return url.origin === "https://www.tour08.co.kr" && !url.username && !url.password &&
       url.pathname === "/home/goods_view/index.asp";
   }),
