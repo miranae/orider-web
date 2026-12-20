@@ -1,3 +1,5 @@
+import type { MeetingSourceDraft } from "../../services/clubMeetingSource";
+import { MeetingSourceFields, MeetingSourceReview } from "./MeetingSourceReview";
 import { useTranslation } from "react-i18next";
 import { preserveActionPosition } from "../../utils/preserveActionPosition";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
@@ -72,6 +74,7 @@ export default function MeetingForm({
   english = false,
   focusCourseReady = false,
   focusCoursePreparation = false,
+  conversion,
 }: {
   state: State;
   initial: Meeting;
@@ -88,6 +91,7 @@ export default function MeetingForm({
   focusCourseReady?: boolean;
   /** 「주행 경로를 준비해주세요」에서 들어왔을 때 코스 준비 칸(가져오기 방식)에 초점을 둔다. */
   focusCoursePreparation?: boolean;
+  conversion?: { source: MeetingSourceDraft; selectedDate?: string };
 }) {
   const { t: journeyText } = useTranslation("clubMeeting");
   const existing = state.meetings.some((meeting) => meeting.id === initial.id);
@@ -95,11 +99,13 @@ export default function MeetingForm({
     ? `${draftNamespace}.${draftScope(initial, existing)}`
     : draftScope(initial, existing);
   const [recovery] = useState(() => readDraft(scope));
+  const isConversion = !!conversion;
+  const [sourceDirect, setSourceDirect] = useState(recovery.sourceDirect ?? false);
   const [baseRevision] = useState(recovery.baseRevision ?? initialRevision);
   const [choices] = useState(() => readMeetingChoices(choicesUid));
   /** 새 모임은 지난번에 누른 실내·실외와 모임 종류를 골라 둔 채로 연다. */
   const withChoices = (meeting: Meeting): Meeting => {
-    if (existing || reopen || meeting.venue) return meeting;
+    if (existing || reopen || conversion || meeting.venue) return meeting;
     const kindId = !recovery.meeting && state.kinds.some((kind) => kind.active && kind.id === choices.kindId)
       ? choices.kindId! : meeting.kindId;
     const venue = choices.venue ?? "outdoor";
@@ -348,6 +354,7 @@ export default function MeetingForm({
         },
         baseRevision,
         autoPlace.current ?? undefined,
+        isConversion ? sourceDirect : undefined,
       );
       setSaveError("");
     } catch (failure) {
@@ -360,7 +367,7 @@ export default function MeetingForm({
         ),
       );
     }
-  }, [draft, stopText, scope, recovery.error, baseRevision, firebaseServices]);
+  }, [draft, stopText, scope, recovery.error, baseRevision, firebaseServices, isConversion, sourceDirect]);
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
@@ -383,7 +390,7 @@ export default function MeetingForm({
     goFix("place");
   };
   const submit = async () => {
-    if (savingRef.current || (requiresOutdoorConfirmation && !outdoorChangesConfirmed)) return;
+    if (conversion || savingRef.current || (requiresOutdoorConfirmation && !outdoorChangesConfirmed)) return;
     if (startNotFuture()) return;
     if (!draft.venue) {
       failWithFix(mt("실내 모임인지 실외 모임인지 선택해주세요."), "venue");
@@ -448,7 +455,7 @@ export default function MeetingForm({
     {
       label: mt("정원"),
       before: `${initial.capacity}${mt("명")}`,
-      after: `${draft.capacity}${mt("명")}`,
+      after: conversion && !draft.capacity ? "" : `${draft.capacity}${mt("명")}`,
     },
     { label: mt("속도·운영 강도"), before: initial.pace, after: draft.pace },
     { label: mt("비용"), before: feeLabel(initial.fee), after: feeLabel(draft.fee) },
@@ -493,12 +500,12 @@ export default function MeetingForm({
       for (let node = field.closest("details"); node; node = node.parentElement?.closest("details") ?? null) node.open = true;
     });
     // 집결 장소는 필수다. 빈칸만 넣은 값은 브라우저 필수 검사를 통과하므로 먼저 본다.
-    if (missingReopenPlace || (draft.venue === "outdoor" && !draft.place.trim())) {
+    if (missingReopenPlace || (!conversion && draft.venue === "outdoor" && !draft.place.trim())) {
       requirePlace();
       return;
     }
     if (!formRef.current?.reportValidity()) return;
-    if (!draft.date || !draft.time || startNotFuture()) {
+    if (!conversion && (!draft.date || !draft.time || startNotFuture())) {
       if (!draft.date || !draft.time) failWithFix(mt("날짜와 시각을 선택해주세요."), "date");
       goFix("date");
       return;
@@ -583,11 +590,11 @@ export default function MeetingForm({
         </Button>
         <Button
           variant="primary"
-          disabled={saving || (!existing && !dateConfirmed) || (requiresOutdoorConfirmation && !outdoorChangesConfirmed)}
+          disabled={!!conversion || saving || (!existing && !dateConfirmed) || (requiresOutdoorConfirmation && !outdoorChangesConfirmed)}
           loading={saving}
           onClick={() => void submit()}
         >
-          {existing ? mt("변경 내용 저장") : mt("모집 시작")}
+          {conversion ? (english ? "Create meeting" : "모임 만들기") : existing ? mt("변경 내용 저장") : mt("모집 시작")}
         </Button>
       </div>
     );
@@ -605,6 +612,8 @@ export default function MeetingForm({
           </Button>
         </div>
         <div className="cp-stack">
+          {conversion && <MeetingSourceReview source={conversion.source} english={english}
+            direct={sourceDirect} onDirectChange={setSourceDirect} draft={draft} />}
           <p>{draft.description}</p>
           <p>
             {meetingVenueLabel(draft.venue)} · {meetingDateTimeLabel(draft.date, draft.time, locale)}
@@ -743,6 +752,15 @@ export default function MeetingForm({
           openPreview();
         }}
       >
+        {conversion && <MeetingSourceFields source={conversion.source} selectedDate={conversion.selectedDate}
+          english={english} draft={draft} apply={change => {
+            if (change.date || change.time) setDateConfirmed(false);
+            if (change.place) {
+              setEditingCustomPlace(true);
+              autoPlace.current = null;
+            }
+            patch(change);
+          }} />}
         <fieldset className="cp-venue-choice" aria-describedby="meeting-venue-hint">
           <legend className="sr-only">{mt("실내 / 실외")}</legend>
           <div className="cp-venue-options">
@@ -837,9 +855,9 @@ export default function MeetingForm({
               <Input
                 id="meeting-place"
                 maxLength={300}
-                required
+                required={!conversion}
                 invalid={fixTarget === "place"}
-                placeholder={mt("필수 · 모이는 곳")}
+                placeholder={conversion ? undefined : mt("필수 · 모이는 곳")}
                 value={draft.place}
                 onChange={(e) => {
                   setEditingCustomPlace(true);
@@ -901,6 +919,7 @@ export default function MeetingForm({
                 patch({ kindId: e.target.value });
               }}
             >
+              {conversion && <option value="">{english ? "Unconfirmed" : "미확인"}</option>}
               {state.kinds
                 .filter((kind) => kind.active || kind.id === draft.kindId)
                 .map((kind) => (
@@ -928,9 +947,9 @@ export default function MeetingForm({
               id="meeting-capacity"
               max={200}
               type="number"
-              required
+              required={!conversion || sourceDirect}
               min="1"
-              value={draft.capacity}
+              value={conversion && !draft.capacity ? "" : draft.capacity}
               onChange={(e) => patch({ capacity: Number(e.target.value) })}
             />
           </Field>
