@@ -1,3 +1,5 @@
+import { laraArticleId } from "@shared/laraMeetingSource";
+import MeetingSourceAuthoring from "../../features/club-preparation/MeetingSourceAuthoring";
 import { MeetingContinuation, MeetingRecordings } from "../../features/club-preparation/MeetingAftercare";
 import MeetingCalendar from "../../features/club-preparation/MeetingCalendar";
 import ClubMeetingAccess, { MeetingInviteResult } from "./ClubMeetingAccess";
@@ -73,7 +75,8 @@ export default function ClubMeetingPage({ mode = "detail", embeddedInvite, readI
   const [query] = useSearchParams();
   const from = mode === "new" ? query.get("from") : null;
   const purpose = mode === "new" ? query.get("purpose") : null;
-  return <ClubMeetingContent key={JSON.stringify([groupId, meetingId, mode, from, purpose, user?.uid, user?.isAnonymous])}
+  const source = mode === "new" ? query.get("laraArticle") : null;
+  return <ClubMeetingContent key={JSON.stringify([groupId, meetingId, mode, from, purpose, source, user?.uid, user?.isAnonymous])}
     mode={mode} embeddedInvite={embeddedInvite} readIndoorConversion={readIndoorConversion} />;
 }
 
@@ -106,9 +109,11 @@ function ClubMeetingContent({
     error: groupError,
     retry: retryGroup,
   } = useGroup(uid ? groupId : undefined, `${uid ?? ""}:${role ?? ""}`);
-  const sourceId = mode === "new" ? search.get("from") || undefined : meetingId;
+  const converting = mode === "new" && search.has("laraArticle");
+  const articleId = converting ? laraArticleId(search.get("laraArticle") ?? "") : undefined;
+  const sourceId = mode === "new" ? (!converting ? search.get("from") || undefined : undefined) : meetingId;
   const indoorFollowUp = mode === "new" && search.get("purpose") === "indoor";
-  const authoringScope = `${user?.uid ?? ""}/${groupId ?? ""}/${mode}/${sourceId ?? ""}${indoorFollowUp ? "/indoor" : ""}`;
+  const authoringScope = `${user?.uid ?? ""}/${groupId ?? ""}/${mode}/${converting ? `lara:${articleId ?? ""}` : sourceId ?? ""}${indoorFollowUp ? "/indoor" : ""}`;
   const currentAuthoringScope = useRef(authoringScope);
   currentAuthoringScope.current = authoringScope;
   const mounted = useRef(true);
@@ -212,7 +217,15 @@ function ClubMeetingContent({
       />
     );
   const clubPath = `/club/${group.id}`;
+  const returnPath = location.state?.cafeReturn;
+  const cafeReturn = converting && typeof returnPath === "string" &&
+    /^\/[a-z-]+\/(?:club\/club-lara(?:\/events)?|embed\/clubs\/club-lara)(?:[?#]|$)/.test(returnPath)
+    ? returnPath : undefined;
   const closeForm = () => {
+    if (cafeReturn) {
+      if (!backTo(cafeReturn)) navigateInternal(cafeReturn, { replace: true });
+      return;
+    }
     if (embedded && editDetail && backTo(editDetail)) return;
     const to = dedicatedEdit && editDetail ? editDetail : clubPath;
     if (!backTo(to)) navigate(to, embedded ? { replace: true } : undefined);
@@ -305,9 +318,9 @@ function ClubMeetingContent({
       {/* 작성 화면은 입력에만 집중하게 클럽 머리말을 두지 않는다 — 아래 「모임」 링크로 돌아간다. */}
       {mode === "detail" && <GroupSubNav group={group} isCreator={canManageGroup(group, user.uid, role)} compact />}
       <div className="cp-product-header">
-        <Link to={dedicatedEdit && editDetail ? editDetail : clubPath} replace={embedded || undefined}
+        <Link to={cafeReturn ?? (dedicatedEdit && editDetail ? editDetail : clubPath)} replace={embedded || undefined}
           onClick={event => {
-            if (mode === "edit" && embedded) {
+            if (converting || (mode === "edit" && embedded)) {
               event.preventDefault();
               closeForm();
             } else if (backTo(clubPath)) event.preventDefault();
@@ -366,6 +379,13 @@ function ClubMeetingContent({
         <IndoorFollowUpForm uid={uid} groupId={group.id} eventId={sourceId} source={indoorSource}
           readConversion={readIndoorConversion} state={state}
           english={en} onClose={closeForm} onOpen={openSavedMeeting} />
+      ) : converting ? (
+        articleId && group.id === groupId && group.id === "club-lara" && !search.has("from") && search.getAll("laraArticle").length === 1
+          ? <MeetingSourceAuthoring groupId={group.id} uid={uid} articleId={articleId}
+              selectedDate={search.get("sourceDate") ?? undefined}
+              kindId={kinds.find(kind => kind.id === search.get("sourceKind"))?.id ?? ""}
+              state={state} english={en} onClose={closeForm} />
+          : <EmptyState title={en ? "Check the meeting source link." : "변환할 원문 링크를 확인해주세요."} />
       ) : (
         <MeetingAuthoring
           source={reopening ? data?.meeting : undefined}

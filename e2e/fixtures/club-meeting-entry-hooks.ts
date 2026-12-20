@@ -1,11 +1,13 @@
 import { newClubMeeting } from "../../src/features/club-preparation/meetingCopy";
+import type { ClubCafeSchedule } from "../../shared/clubCafeSchedule";
+import type { MeetingSourceResponse } from "../../src/services/clubMeetingSource";
 import type { Meeting, Registration } from "../../src/features/club-preparation/domain";
 // Synthetic data for the production club entry/list/form. No production reads or writes.
 const params = new URLSearchParams(location.search);
 export const english = params.get("lang") === "en";
 export const role = params.get("role") === "leader" ? "leader" : "member";
 export const group = {
-  id: "fixture", creatorId: "fixture-host", memberCount: 5, sports: ["bike"],
+  id: params.has("lara") ? "club-lara" : "fixture", creatorId: "fixture-host", memberCount: 5, sports: ["bike"],
   name: params.has("long") ? (english ? "Weekend Riverside Riders and Friends Cycling Club" : "주말마다 한강을 함께 달리는 라이더와 친구들의 클럽") : (english ? "Weekend riders" : "주말 라이더스"),
   description: (english ? "A welcoming club for riding together. " : "함께 모여 즐겁게 달리는 클럽입니다. ").repeat(20),
 };
@@ -116,5 +118,29 @@ export const useClubMeeting = (id?: string) => {
       ],
     } : null,
     loading: false, error: null, reload: async () => {}, loadOlderNotices: async () => {},
+  };
+};
+
+const articleId = "31371";
+const cafeUrl = "https://cafe.naver.com/clublara";
+const articleUrl = `${cafeUrl}/${articleId}`;
+const title = "강변 투어";
+const dates = ["2030-10-25", "2030-10-26"];
+export const getClubCafeSchedule = async (): Promise<ClubCafeSchedule> => ({
+  source: "naver-cafe", cafeUrl, syncedAt: Date.now(), undatedCount: 0, truncated: false,
+  entries: [{
+    id: articleId, title, dates, boardId: 10, boardName: "투어", author: "Fixture author", commentCount: 24,
+    url: params.has("modern") ? `https://cafe.naver.com/f-e/cafes/30162577/articles/${articleId}?menuid=47` : articleUrl,
+    closed: true, cancelled: params.has("cancelled"),
+  }],
+});
+export const getClubMeetingSourceDraft = async ({ groupId, url }: { groupId: string; url: string }): Promise<MeetingSourceResponse> => {
+  if (groupId !== "club-lara" || url !== articleUrl) throw new Error("Wrong article lookup");
+  return {
+    result: "draft", source: { kind: "lara", cafeId: "30162577", articleId, url },
+    snapshot: { schemaVersion: 1, checkedAt: new Date().toISOString(), fields: {
+      title, dates, reservationStatus: "closed", ...(params.has("cancelled") ? { scheduleStatus: "cancellation_reported" } : {}),
+    } },
+    freshness: "fresh", warnings: ["LIST_ONLY"],
   };
 };

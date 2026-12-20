@@ -10,6 +10,7 @@ export function readDraft(scope: string): {
   autoPlace?: string;
   indoorMinutes?: string;
   originalIndoorCourseId?: string;
+  sourceDirect?: boolean;
   error?: string;
   errorName?: string;
 } {
@@ -20,6 +21,7 @@ export function readDraft(scope: string): {
     const meeting = parseDraft(data);
     return {
       meeting,
+      sourceDirect: scope.startsWith("source:") && typeof data === "object" && data !== null && "draftSourceDirect" in data ? data.draftSourceDirect === true : undefined,
       autoPlace: data && typeof data === "object" && "draftAutoPlace" in data
         && typeof data.draftAutoPlace === "string" && data.draftAutoPlace === meeting.place
         ? data.draftAutoPlace : undefined,
@@ -50,6 +52,7 @@ export function writeDraft(
   autoPlace?: string,
   indoorMinutes?: string,
   originalIndoorCourseId?: string,
+  sourceDirect?: boolean,
 ): void {
   const clean = parseDraft({ ...meeting, registrations: [], notices: [] });
   localStorage.setItem(
@@ -58,13 +61,14 @@ export function writeDraft(
       ...clean,
       ...(originalIndoorCourseId ? { originalIndoorCourseId } : {}),
       ...(indoorMinutes === undefined ? {} : { indoorMinutes }),
+      ...(sourceDirect === undefined ? {} : { draftSourceDirect: sourceDirect }),
       ...(baseRevision === undefined
         ? {}
         : { draftBaseRevision: baseRevision }),
       ...(autoPlace && autoPlace === clean.place ? { draftAutoPlace: autoPlace } : {}),
     }),
   );
-  localStorage.setItem(LATEST, scope);
+  if (!scope.startsWith("source:")) localStorage.setItem(LATEST, scope);
 }
 export function clearDraft(scope: string): void {
   localStorage.removeItem(PREFIX + scope);

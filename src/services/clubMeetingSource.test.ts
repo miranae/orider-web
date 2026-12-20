@@ -1,0 +1,99 @@
+import { describe, expect, it, vi } from "vitest";
+import { laraArticleFromUrl } from "@shared/laraMeetingSource";
+import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
+import { getClubMeetingSourceDraft, parseMeetingSourceResponse } from "./clubMeetingSource";
+
+const call = vi.hoisted(() => vi.fn());
+vi.mock("firebase/functions", () => ({
+  getFunctions: vi.fn(() => ({})),
+  httpsCallable: vi.fn(() => call),
+  connectFunctionsEmulator: vi.fn(),
+}));
+
+const checkedAt = "2030-10-20T00:00:00.000Z";
+const laraDraft = {
+  result: "draft",
+  source: {
+    kind: "lara", cafeId: "30162577", articleId: "31371",
+    url: "https://cafe.naver.com/clublara/31371",
+  },
+  snapshot: {
+    schemaVersion: 1, checkedAt,
+    fields: { title: "투어", dates: ["2030-10-25", "2030-10-26"], reservationStatus: "unknown" },
+  },
+  freshness: "stale",
+  warnings: ["LIST_ONLY", "STALE_CACHE"],
+};
+
+describe("meeting source response", () => {
+  it("keeps every date candidate of a list-only draft and the last confirmed timestamp", () => {
+    expect(parseMeetingSourceResponse(laraDraft)).toEqual(laraDraft);
+  });
+
+  it("returns an existing meeting even when cancelled", () => {
+    const result = { result: "existing", eventId: "meetingA", status: "CANCELLED" };
+    expect(parseMeetingSourceResponse(result)).toEqual(result);
+  });
+
+  it("preserves the Tour08 departure selector data", () => {
+    const result = {
+      result: "selection_required",
+      source: {
+        kind: "tour08", goodsNum: "6654",
+        url: "https://www.tour08.co.kr/home/goods_view/index.asp?ts=goods_day&goodsNum=6654",
+      },
+      title: "자전거 여행", checkedAt,
+      departures: [{ selNum: "265727", date: "2030-10-25", reservationStatus: "closed" }],
+    };
+    expect(parseMeetingSourceResponse(result)).toEqual(result);
+  });
+
+  it("rejects a source URL that does not match the returned identity and an invalid detail destination", () => {
+    expect(() => parseMeetingSourceResponse({
+      ...laraDraft, source: { ...laraDraft.source, url: "https://cafe.naver.com/clublara/42" },
+    })).toThrow();
+    expect(() => parseMeetingSourceResponse({ result: "existing", status: "OPEN", eventId: "../settings" })).toThrow();
+  });
+});
+
+describe("Lara article identity", () => {
+  it("recognizes the short and modern URL as the same article", () => {
+    expect(laraArticleFromUrl(laraDraft.source.url)).toBe("31371");
+    expect(laraArticleFromUrl("https://cafe.naver.com/f-e/cafes/30162577/articles/31371?menuid=47")).toBe("31371");
+  });
+
+  it("rejects foreign clubs, lookalike hosts, and unsafe article numbers", () => {
+    for (const url of [
+      "https://cafe.naver.com/f-e/cafes/30162578/articles/31371",
+      "https://cafe.naver.com.example.test/clublara/31371",
+      "https://cafe.naver.com/clublara/9007199254740992",
+    ]) expect(laraArticleFromUrl(url)).toBeUndefined();
+  });
+});
+
+describe("member source lookup", () => {
+  const request = { groupId: "club-lara", url: laraDraft.source.url };
+
+  it("does not start a lookup after the viewer changes during App Check", async () => {
+    call.mockClear();
+    const auth = { currentUser: { uid: "member-a", isAnonymous: false } };
+    const services = {
+      auth, functions: {},
+      ensureAppCheckReady: async () => { auth.currentUser = { uid: "member-b", isAnonymous: false }; },
+    } as unknown as FirebaseServices;
+    await expect(getClubMeetingSourceDraft(request, services)).rejects.toThrow("account_changed");
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it("rejects a late result from a previous viewer", async () => {
+    const auth = { currentUser: { uid: "member-a", isAnonymous: false } };
+    const services = {
+      auth, functions: {}, ensureAppCheckReady: async () => {},
+    } as unknown as FirebaseServices;
+    call.mockImplementationOnce(async () => {
+      auth.currentUser = { uid: "member-b", isAnonymous: false };
+      return { data: laraDraft };
+    });
+    await expect(getClubMeetingSourceDraft(request, services)).rejects.toThrow("account_changed");
+  });
+});
