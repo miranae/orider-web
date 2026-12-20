@@ -394,3 +394,18 @@ test("Lara list and calendar open the same recovery draft", async ({ page }, inf
   await newMeeting.click();
   await expect(name).toHaveValue("기존 일반 초안");
 });
+
+test("Lara embedded conversion returns to the selected schedule without leaving the club surface", async ({ page }) => {
+  await page.goto("/e2e/fixtures/club-meeting-entry.html?lang=ko&lara&embed&cancelled");
+  const calendar = page.getByRole("button", { name: "달력", exact: true });
+  const selectedDay = page.getByRole("button", { name: /10월 25일.*1개 일정/ });
+  await calendar.click();
+  await selectedDay.click();
+  await expect(selectedDay).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "오라이더 모임으로 만들기", exact: true }).click();
+  await expect(page).toHaveURL(/\/embed\/clubs\/club-lara\/meetings\/new\?laraArticle=31371/);
+  await expect(page.getByRole("status").filter({ hasText: "원문에 취소로 표시된 모임" })).toBeVisible();
+  await page.getByRole("button", { name: "닫고 나중에 계속", exact: true }).click();
+  await expect(page).toHaveURL(/\/embed\/clubs\/club-lara\?[^/]*cafeDate=2030-10-25/);
+  await expect(selectedDay).toHaveAttribute("aria-pressed", "true");
+});
