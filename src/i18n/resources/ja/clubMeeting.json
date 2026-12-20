@@ -1,4 +1,17 @@
 {
+  "departureSummary": {
+    "my_join": "自分の合流",
+    "common_point": "共通の集合時刻・場所",
+    "my_team": "自分の班",
+    "i_am_leader": "自分が班長",
+    "team_leader": "班長：{{name}}",
+    "no_leader": "未指定",
+    "teams_pending": "編成前",
+    "change_join": "合流地点を変更",
+    "view_team": "自分の班を見る",
+    "join_removed": "選択した合流地点が削除されました。選び直してください。",
+    "common_label": "共通の集合"
+  },
   "journey": {
     "publish": "募集を開始",
     "editDetails": "集合情報を編集",
@@ -426,6 +439,8 @@
     "rank": "{{rank}}位"
   },
   "hostPreparationChecklistCopy": {
+    "page_unconfirmed_notices": "このページの未確認のお知らせ",
+    "pending_place_offers": "参加枠の提案に回答待ち",
     "notice_follow_up_text_to_copy": "コピー用のお知らせ未確認者リスト",
     "copy_is_unavailable_select_and_copy": "コピーできないため、下に名簿を開きました。選択して手動でコピーしてください。",
     "list_copied": "名簿をコピーしました。",

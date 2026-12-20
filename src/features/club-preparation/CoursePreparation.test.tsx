@@ -126,6 +126,8 @@ describe('코스부터 준비하는 모집 작성',()=>{
     expect(screen.queryByRole('link',{name:'출발 지점 카카오맵에서 보기'})).toBeNull();
     rerender(<CoursePreview meeting={{...base,place:'편의점 앞'}}/>);
     expect(screen.getByRole('link',{name:'출발 지점 카카오맵에서 보기'})).toHaveAttribute('href',`https://map.kakao.com/link/map/${encodeURIComponent('강변공원 북문')},37,127`);
+    rerender(<CoursePreview meeting={{...base,place:'편의점 앞'}} showDirections={false}/>);
+    expect(screen.queryByRole('link',{name:'출발 지점 카카오맵에서 보기'})).not.toBeInTheDocument();
   });
   it('앱 내장 실내 코스를 고르면 번들 GPX 경로와 내장 코스 출처를 적용한다',async()=>{
     // 실내 모임 코스로 앱 내장 코스(새만금 등)를 고를 수 없어 출발이 보류됐다(orider-g1-web#3677).

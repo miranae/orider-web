@@ -1,4 +1,17 @@
 {
+  "departureSummary": {
+    "my_join": "내 합류",
+    "common_point": "공통 집결 일시·장소",
+    "my_team": "내 조",
+    "i_am_leader": "내가 조장",
+    "team_leader": "조장 {{name}}",
+    "no_leader": "미지정",
+    "teams_pending": "편성 전",
+    "change_join": "합류 변경",
+    "view_team": "내 조 보기",
+    "join_removed": "선택한 합류 지점이 삭제됐습니다. 다시 선택해 주세요.",
+    "common_label": "공통 집결"
+  },
   "journey": {
     "publish": "모집 시작",
     "editDetails": "모임 정보 수정",
@@ -441,6 +454,8 @@
     "rank": "{{rank}}위"
   },
   "hostPreparationChecklistCopy": {
+    "page_unconfirmed_notices": "현재 페이지 공지 미확인",
+    "pending_place_offers": "자리 제안 응답 대기",
     "notice_follow_up_text_to_copy": "복사용 공지 미확인 명단",
     "copy_is_unavailable_select_and_copy": "복사할 수 없어 아래에 명단을 열었어요. 직접 선택해 복사해주세요.",
     "list_copied": "명단을 복사했어요.",

@@ -1,4 +1,17 @@
 {
+  "departureSummary": {
+    "my_join": "My meetup",
+    "common_point": "Main meeting time and place",
+    "my_team": "My group",
+    "i_am_leader": "I’m the group leader",
+    "team_leader": "Group leader: {{name}}",
+    "no_leader": "not assigned",
+    "teams_pending": "Groups pending",
+    "change_join": "Change meetup",
+    "view_team": "View my group",
+    "join_removed": "Your meetup point was removed. Choose another point.",
+    "common_label": "Main meetup"
+  },
   "journey": {
     "publish": "Start sign-ups",
     "editDetails": "Edit meeting details",
@@ -445,6 +458,8 @@
     "rank": "#{{rank}}"
   },
   "hostPreparationChecklistCopy": {
+    "page_unconfirmed_notices": "Unconfirmed notices on this page",
+    "pending_place_offers": "Awaiting place offer replies",
     "notice_follow_up_text_to_copy": "Notice follow-up text to copy",
     "copy_is_unavailable_select_and_copy": "Copy is unavailable. Select and copy the text below.",
     "list_copied": "List copied.",

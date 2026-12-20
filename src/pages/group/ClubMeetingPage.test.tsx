@@ -147,6 +147,7 @@ beforeEach(() => {
   control.data = null;
   control.form = null;
   vi.clearAllMocks();
+  control.reload.mockReset().mockResolvedValue(undefined);
   vi.mocked(listClubMeetings).mockReset().mockResolvedValue({ meetings: [], nextCursor: null });
   control.getRecap.mockReset().mockResolvedValue({ state: "processing" });
   setCallableResult("getClubMeetingInviteSummary", { data: {
@@ -559,8 +560,63 @@ describe("모임 상세의 읽는 순서", () => {
     show("detail");
     const manage = (await screen.findByText("모임 관리")).closest("details")!;
     expect(manage).not.toHaveAttribute("open");
-    expect(manage.querySelector("summary")).toHaveTextContent("공지 미확인 1");
+    const followUp = screen.getAllByRole("link", { name: "공지 미확인 1" }).find(link => !manage.contains(link));
+    expect(followUp).toBeVisible();
+    expect(manage.querySelector("summary")).not.toContainElement(followUp);
     expect(manage).toContainElement(document.getElementById("meeting-followups"));
+  });
+  it("편집 초안과 저장된 합류를 구분하고 변경된 조와 삭제된 합류지를 반영한다", async () => {
+    const main = { id: "main", time: "08:00", place: "집결광장" };
+    const bridge = { id: "bridge", time: "08:30", place: "방아교" };
+    detail(false, {
+      place: main.place, time: main.time, joins: [main, bridge],
+      registrations: [{ ...registration, joinId: bridge.id }],
+      teams: [{ id: "one", name: "1조", memberIds: [registration.memberId], leaderId: registration.memberId }],
+    });
+    const view = show("detail");
+    const change = await screen.findByRole("link", { name: "합류 변경" });
+    expect(screen.getByText("내 합류 · 08:30 · 방아교")).toBeVisible();
+    expect(screen.getByText("내 조 · 1조 · 내가 조장")).toBeVisible();
+    fireEvent.click(change);
+    const select = screen.getByRole("combobox", { name: "합류 지점" });
+    expect(select).toHaveFocus();
+    fireEvent.change(select, { target: { value: main.id } });
+    expect(screen.getByText("내 합류 · 08:30 · 방아교")).toBeVisible();
+
+    control.data = { ...control.data!, meeting: {
+      ...control.data!.meeting, joins: [bridge],
+      teams: [{ id: "two", name: "2조", memberIds: [registration.memberId] }],
+    } };
+    view.rerenderPage();
+    expect(screen.getByText("내 조 · 2조 · 조장 미지정")).toBeVisible();
+    expect(screen.queryByText("내 조 · 1조 · 내가 조장")).not.toBeInTheDocument();
+    expect(select).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("button", { name: "이동 계획 저장" })).toBeDisabled();
+  });
+  it.each(["cancelled", "closed", "FINISHED"] as const)("%s에서는 집결 장소 지도 링크를 유지한다", async condition => {
+    detail(false, {
+      venue: "outdoor", place: "강변공원",
+      recruitment: condition === "closed" ? "closed" : "open",
+      registrations: [{ ...registration, status: condition === "cancelled" ? "cancelled" : "joined" }],
+    });
+    if (condition === "FINISHED") control.data!.rideStatus = condition;
+    show("detail");
+    expect(await screen.findByRole("link", { name: "카카오맵" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "네이버 지도" })).toBeVisible();
+  });
+  it("계정이 바뀌면 이전 계정의 저장 합류와 주최자 조치를 지운다", async () => {
+    detail(true, {
+      joins: [{ id: "main", time: "08:00", place: "이전 계정 합류지" }],
+    });
+    show("detail");
+    const summary = await screen.findByText("내 합류 · 08:00 · 이전 계정 합류지");
+    expect(summary).toBeVisible();
+    expect(screen.getByText("모임 관리")).toBeVisible();
+    control.data = { ...control.data!, isHost: false };
+    act(() => simulateLogin({ uid: "other-account", isAnonymous: false }));
+    await waitFor(() => expect(summary).not.toBeInTheDocument());
+    expect(screen.queryByText("모임 관리")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "합류 변경" })).not.toBeInTheDocument();
   });
   it("모임 관리 안을 가리키는 주소로 오면 펼친다", async () => {
     detail(true);
@@ -736,6 +792,30 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     fireEvent.click(confirm);
     await waitFor(()=>expect(cancelClubMeeting).toHaveBeenCalledWith("event","우천"));
   });
+  it("취소 성공 뒤 재조회에 실패하면 길찾기를 최신 상태 확인까지 숨긴다", async () => {
+    fixture(true);
+    control.data!.meeting = { ...control.data!.meeting, venue: "outdoor", place: "강변공원" };
+    control.reload.mockRejectedValueOnce(new Error("snapshot unavailable"));
+    const view = show("detail");
+    expect(await screen.findByRole("link", { name: "카카오맵" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "모임 전체 취소" }));
+    fireEvent.change(screen.getByLabelText("취소 사유"), { target: { value: "우천" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "전체 취소 확정" }));
+    });
+    expect(cancelClubMeeting).toHaveBeenCalledWith("event", "우천");
+    expect(control.reload).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("link", { name: "카카오맵" })).not.toBeInTheDocument();
+
+    const retry = screen.getByRole("button", { name: "최신 상태 다시 확인" });
+    control.reload.mockImplementationOnce(async () => {
+      control.data = { ...control.data!, rideStatus: "CANCELLED" };
+      view.rerenderPage();
+    });
+    await act(async () => { fireEvent.click(retry); });
+    expect(screen.getByRole("heading", { name: "취소 당시 신청 인원" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "카카오맵" })).not.toBeInTheDocument();
+  });
   it("참가자에게는 모임 전체 취소를 제공하지 않는다", async () => {
     fixture(false);show("detail");
     await screen.findByRole("button",{name:"참석 취소"});
@@ -748,14 +828,20 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(await screen.findByRole("region", { name: "모임 초대" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "누가 함께 오나요?" })).toBeVisible();
   });
-  it.each(["meeting", "ride"] as const)("취소된 모임(%s)은 초대를 숨기고 취소 당시 명단을 표시한다", async cancelledBy => {
+  it.each(["meeting", "ride", "both"] as const)("취소된 모임(%s)은 초대를 숨기고 취소 당시 명단을 표시한다", async cancelledBy => {
     fixture(false);
-    if (cancelledBy === "meeting") control.data!.meeting = { ...control.data!.meeting, status: "cancelled" };
-    else control.data!.rideStatus = "CANCELLED";
+    control.data!.meeting = {
+      ...control.data!.meeting, place: "강변공원", venue: "outdoor",
+      status: cancelledBy === "ride" ? control.data!.meeting.status : "cancelled",
+    };
+    if (cancelledBy !== "meeting") control.data!.rideStatus = "CANCELLED";
     show("detail");
     expect(await screen.findByRole("heading", { name: "취소 당시 신청 인원" })).toBeVisible();
     expect(screen.queryByRole("region", { name: "모임 초대" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "크루 카드 공유" })).not.toBeInTheDocument();
+    expect(screen.getByText("강변공원")).toBeVisible();
+    expect(screen.queryByRole("link", { name: /카카오맵|네이버 지도/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /캘린더에 추가|참석 취소/ })).not.toBeInTheDocument();
   });
   it("참가자에게 마무리 조작을 제공하지 않고 자기 결과와 대기 수를 구분한다", async () => {
     fixture(false,true);show("detail");
