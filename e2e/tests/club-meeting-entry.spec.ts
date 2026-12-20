@@ -348,3 +348,64 @@ test("cancelled departure retains the notice and place without directions", asyn
   await expect(page.getByRole("heading", { name: "우천으로 전체 취소" })).toBeVisible();
   await page.screenshot({ path: info.outputPath("departure-cancelled.png"), animations: "disabled" });
 });
+
+test("Lara list and calendar open the same recovery draft", async ({ page }, info) => {
+  const modern = info.project.name === "mobile";
+  await page.goto(`/e2e/fixtures/club-meeting-entry.html?lang=ko&lara${modern ? "&modern" : ""}`);
+  const newMeeting = page.getByRole("link", { name: "모임 만들기", exact: true });
+  await newMeeting.click();
+  await page.getByRole("textbox", { name: "모임 이름", exact: true }).fill("기존 일반 초안");
+  await page.getByRole("button", { name: "닫고 나중에 계속", exact: true }).click();
+  const title = page.getByRole("link", { name: "강변 투어", exact: true }).first();
+  await expect(title).toHaveAttribute("href", modern
+    ? "https://cafe.naver.com/f-e/cafes/30162577/articles/31371?menuid=47"
+    : "https://cafe.naver.com/clublara/31371");
+  const convert = page.getByRole("button", { name: "오라이더 모임으로 만들기", exact: true });
+  await convert.first().click();
+  await expect(page).toHaveURL(/laraArticle=31371/);
+  const name = page.getByRole("textbox", { name: "모임 이름", exact: true });
+  await expect(name).toHaveValue("강변 투어");
+  await name.fill("작성 중인 투어");
+  const pasted = "집결 시간: 오전 7:10\n집결 장소: 잠수교 북단\n거리: 75 km\n평속: 27 km/h\n정원: 17명\n전문 비저장 확인";
+  await page.getByRole("textbox", { name: "원문 본문 붙여넣기" }).fill(pasted);
+  await page.getByRole("button", { name: "2030-10-25", exact: true }).click();
+  await page.getByRole("button", { name: "07:10", exact: true }).click();
+  await page.getByRole("button", { name: "잠수교 북단", exact: true }).click();
+  await page.getByRole("button", { name: "17", exact: true }).click();
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("전문 비저장 확인");
+  await page.getByRole("button", { name: "모집글 미리보기", exact: true }).click();
+  await expect(page.getByRole("button", { name: "모임 만들기", exact: true })).toBeDisabled();
+  await expect(page.getByLabel("참가 신청 방식")).toHaveValue("external");
+  await expect(page.getByText("외부 모집 마감", { exact: true })).not.toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("lara-preview.png"), fullPage: true, animations: "disabled" });
+  await page.getByRole("link", { name: "← 모임 목록", exact: true }).click();
+  await page.getByRole("button", { name: "달력", exact: true }).click();
+  const selectedDay = page.getByRole("button", { name: /10월 26일.*1개 일정/ });
+  await selectedDay.click();
+  await expect(selectedDay).toHaveAttribute("aria-pressed", "true");
+  await expect(convert).toHaveCount(1);
+  await convert.click();
+  await expect(page).toHaveURL(/sourceDate=2030-10-26/);
+  await expect(name).toHaveValue("작성 중인 투어");
+  await expect(page.getByRole("textbox", { name: "원문 본문 붙여넣기" })).toHaveValue("");
+  await page.getByRole("link", { name: "← 모임 목록", exact: true }).click();
+  await expect(page.getByRole("button", { name: "달력", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /10월 26일.*1개 일정/ })).toHaveAttribute("aria-pressed", "true");
+  await newMeeting.click();
+  await expect(name).toHaveValue("기존 일반 초안");
+});
+
+test("Lara embedded conversion returns to the selected schedule without leaving the club surface", async ({ page }) => {
+  await page.goto("/e2e/fixtures/club-meeting-entry.html?lang=ko&lara&embed&cancelled");
+  const calendar = page.getByRole("button", { name: "달력", exact: true });
+  const selectedDay = page.getByRole("button", { name: /10월 25일.*1개 일정/ });
+  await calendar.click();
+  await selectedDay.click();
+  await expect(selectedDay).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "오라이더 모임으로 만들기", exact: true }).click();
+  await expect(page).toHaveURL(/\/embed\/clubs\/club-lara\/meetings\/new\?laraArticle=31371/);
+  await expect(page.getByRole("status").filter({ hasText: "원문에 취소로 표시된 모임" })).toBeVisible();
+  await page.getByRole("button", { name: "닫고 나중에 계속", exact: true }).click();
+  await expect(page).toHaveURL(/\/embed\/clubs\/club-lara\?[^/]*cafeDate=2030-10-25/);
+  await expect(selectedDay).toHaveAttribute("aria-pressed", "true");
+});
