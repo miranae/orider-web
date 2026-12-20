@@ -18,6 +18,15 @@ describe("public club HTTP boundary", () => {
     await expect(getPublicCafeSchedule("club-lara")).rejects.toThrow("Invalid public club identity");
     expect(await getPublicCafeSchedule("other")).toBeNull();
   });
+  it("returns both supported article URLs in the public read-only schedule", async () => {
+    const entries = [
+      { id: "11", url: "https://cafe.naver.com/clublara/11", dates: ["2030-10-25"] },
+      { id: "12", url: "https://cafe.naver.com/f-e/cafes/30162577/articles/12?menuid=47", dates: ["2030-10-26"] },
+    ];
+    const schedule = { source: "naver-cafe", cafeUrl: "https://cafe.naver.com/clublara", syncedAt: 1, entries };
+    request.mockResolvedValueOnce(new Response(JSON.stringify({ club: { ...club, id: "club-lara" }, schedule })));
+    expect((await getPublicCafeSchedule("club-lara"))?.entries).toEqual(entries);
+  });
   it("loads the LARA introduction and schedule in one request", async () => {
     request.mockResolvedValueOnce(new Response(JSON.stringify({ club: { ...club, id: "club-lara" }, schedule: null })));
     expect(await getPublicClubPage("club-lara")).toMatchObject({ club: { id: "club-lara" }, schedule: null });

@@ -9,6 +9,6 @@ export default mergeConfig(base, defineConfig({
     if (!importer?.includes("/src/")) return;
     if (importer.endsWith("/club-preparation/courseCatalog.ts") && ["../../services/publicCourses", "../courses/courseDetailAsset"].includes(source)) return hooks;
     if (importer.endsWith("/MeetingDiscord.tsx") && source === "firebase/firestore") return hooks;
-    if (["../../contexts/AuthContext", "../../hooks/useGroup", "../../features/club-preparation/useClubMeetingsApi", "./useClubMeetingsApi", "../../services/eventDiscovery", "../../features/club-preparation/useClubMeeting"].includes(source)) return hooks;
+    if (["../../contexts/AuthContext", "../../hooks/useGroup", "../../features/club-preparation/useClubMeetingsApi", "./useClubMeetingsApi", "../../services/eventDiscovery", "../../services/clubMeetingSource", "../../services/clubCafeSchedule", "../../features/club-preparation/useClubMeeting"].includes(source)) return hooks;
   } }],
 }));
