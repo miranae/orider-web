@@ -6,6 +6,7 @@
   "shared/analysis/activitySpeed.ts",
   "shared/analysis/importedSensorObservations.ts",
   "shared/analysis/stravaRecord.ts",
+  "shared/clubCafeSchedule.ts",
   "shared/laraMeetingSource.ts",
   "shared/observed-route-comparison.ts",
   "shared/profileAvatar.ts",
