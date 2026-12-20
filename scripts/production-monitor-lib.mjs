@@ -3,16 +3,38 @@ export function delayUntil(successAt, now = Date.now()) {
   if (!Number.isFinite(at) || at > now) throw Error('invalid successful deployment timestamp');
   return Math.max(0, at + 300000 - now);
 }
-export function classify({ httpStatus, rootVisible, cards, cardContentVisible, emptyVisible, verifiedEmpty, pageErrors = [], apiErrors = [], chunkErrors = [], dependencyErrors = [], feedAlert = false }) {
+export function classify({ destinationMatches = true, httpStatus, rootVisible, cards, cardContentVisible, emptyVisible, verifiedEmpty, pageErrors = [], apiErrors = [], chunkErrors = [], dependencyErrors = [], feedAlert = false }) {
   if (pageErrors.length || chunkErrors.length) return 'boot_or_chunk_error';
   if (httpStatus === 200 && rootVisible && !apiErrors.length && dependencyErrors.some(error => error && typeof error === "object"
       && [401, 403].includes(error.status) && isAppCheckUrl(error.url)) && cards === 0 && feedAlert) return 'app_check_blocked';
   if (apiErrors.length || feedAlert) return 'api_error';
-  if (httpStatus !== 200 || !rootVisible) return 'boot_error';
+  if (!destinationMatches || httpStatus !== 200 || !rootVisible) return 'boot_error';
   if (cards > 0 && cardContentVisible === true) return 'healthy_cards';
   if (emptyVisible && verifiedEmpty) return 'healthy_empty';
   return emptyVisible ? 'unverified_empty' : 'feed_timeout';
 }
+export function classifyLanding({ locale, destinationMatches, navigationTimedOut, httpStatus, documentLanguage, headingVisible, homeLinkVisible, pageErrors = [], chunkErrors = [] }) {
+  if (pageErrors.length || chunkErrors.length) return 'boot_or_chunk_error';
+  if (!destinationMatches) return navigationTimedOut ? 'landing_timeout' : 'landing_wrong_destination';
+  if (httpStatus !== 200) return 'landing_http_error';
+  if (documentLanguage !== locale || !headingVisible || !homeLinkVisible) return 'landing_content_error';
+  return 'healthy_landing';
+}
+
+export function combinedState(landingState, feedState) {
+  if (feedState !== 'healthy_cards' && feedState !== 'healthy_empty') return feedState;
+  return landingState === 'healthy_landing' ? feedState : landingState;
+}
+
+export function isVerifiedEmptyDiscovery(body, now = Date.now()) {
+  const data = body?.result ?? body?.data;
+  return Boolean(!body?.error && data && Array.isArray(data.items) && data.items.length === 0
+    && data.exhausted === true && data.nextCursor === null && data.totalCount === null
+    && data.consistency === 'current_authorized_seek_pages' && data.order === 'startTime_desc'
+    && data.includesUndated === false && Number.isFinite(data.expiresAt) && data.expiresAt > now
+    && Number.isInteger(data.scannedCount) && data.scannedCount >= 0 && data.scannedCount <= 50);
+}
+
 const terminalConclusions = ['success', 'failure', 'cancelled', 'timed_out'];
 function productionLane(run, repo) {
   if (repo === 'miranae/orider-web' && run.path === '.github/workflows/deploy.yml' && run.event === 'push' && /^v/.test(run.head_branch)) {

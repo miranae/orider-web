@@ -3,7 +3,7 @@ import { mkdir, writeFile, rename, readFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { classify, isFeedApiUrl, isAppCheckUrl, resourceKind, isCompletedListenerCancellation, assertDeploymentCheckpoint } from './production-monitor-lib.mjs';
+import { classify, classifyLanding, combinedState, isVerifiedEmptyDiscovery, isFeedApiUrl, isAppCheckUrl, resourceKind, isCompletedListenerCancellation, assertDeploymentCheckpoint } from './production-monitor-lib.mjs';
 const appCheckDebugToken = process.env.MONITOR_APP_CHECK_DEBUG_TOKEN;
 delete process.env.MONITOR_APP_CHECK_DEBUG_TOKEN;
 const base = process.env.PROD_SMOKE_BASE_URL || 'https://orider.co.kr';
@@ -62,25 +62,17 @@ async function enableMonitorAppCheck(page, onExchangeFailure) {
     if (self === top && location.origin === origin) self.FIREBASE_APPCHECK_DEBUG_TOKEN = marker;
   }, { origin: productionOrigin, marker: debugMarker });
 }
-let browser;
-let phase = 'configuration';
-try {
-  if (appCheckDebugToken && (base !== productionOrigin || result.simulation)) {
-    throw new Error('Monitor App Check credentials require the live production check');
-  }
-  if (process.env.MONITOR_SOURCE_EVIDENCE) {
-    phase = 'deployment-checkpoint';
-    result.deploymentSource = assertDeploymentCheckpoint(JSON.parse(await readFile(process.env.MONITOR_SOURCE_EVIDENCE, 'utf8')));
-  }
-  phase = 'browser-launch';
-  browser = await chromium.launch({ headless: true, ...(process.env.MONITOR_CHROMIUM_PATH ? { executablePath: process.env.MONITOR_CHROMIUM_PATH } : {}) });
-  result.chromiumVersion = browser.version();
-  phase = 'browser-checks';
-  for (const locale of ['ko', 'en']) {
-    const context = await browser.newContext({ viewport: { width: 393, height: 851 }, locale, serviceWorkers: 'block' });
+async function inspectPage(browser, locale, landing) {
+  const context = await browser.newContext({ viewport: { width: 393, height: 851 }, locale, serviceWorkers: 'block' });
+  try {
     const page = await context.newPage();
-    const check = { locale, at: new Date().toISOString(), httpStatus: null, rootVisible: false, cards: 0, cardContentVisible: false, emptyVisible: false, verifiedEmpty: false, pageErrors: [], apiErrors: [], dependencyErrors: [], chunkErrors: [], console: [], network: [], feedAlert: false };
-    result.checks.push(check);
+    const check = { locale, at: new Date().toISOString(), httpStatus: null, pageErrors: [], apiErrors: [], dependencyErrors: [], chunkErrors: [], console: [], network: [] };
+    if (!landing) Object.assign(check, { rootVisible: false, cards: 0, cardContentVisible: false, emptyVisible: false, verifiedEmpty: false, feedAlert: false });
+    const url = new URL(`/${locale}/`, base);
+    if (!landing) url.searchParams.set('monitor', runId);
+    const destination = new URL(landing ? 'about/' : '', url);
+    const matchesDestination = actual => actual.origin === destination.origin && actual.pathname === destination.pathname;
+    const documentResponses = new Map();
     const pending = [];
     let collecting = true;
     let navigationStarted;
@@ -97,33 +89,53 @@ try {
       if (collecting && navigationStarted !== undefined && frame === page.mainFrame()
           && ['root', 'card', 'empty', 'feed_alert'].includes(kind)) observation.firstVisible[kind] ??= elapsedMs();
     });
-    await page.addInitScript(({ cardSelector, emptyText, alertPattern }) => {
+    await page.addInitScript(({ cardSelector, emptyText, alertPattern, locale, landing }) => {
       if (self !== top) return;
-      const observed = new Set();
-      const visible = element => element?.checkVisibility({ visibilityProperty: true })
-        && element.getBoundingClientRect().width > 0 && element.getBoundingClientRect().height > 0;
-      const record = (kind, matches) => {
-        if (observed.has(kind) || !matches()) return;
-        observed.add(kind);
-        window.reportMonitorVisibility(kind).catch(() => {});
+      const visible = element => {
+        if (!element?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
+        const rect = element.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
       };
       const alert = new RegExp(alertPattern, 'i');
+      window.readMonitorContent = () => {
+        if (landing) return {
+          documentLanguage: document.documentElement?.lang,
+          headingVisible: [...document.querySelectorAll('h1')].some(el => el.textContent.trim() && visible(el)),
+          homeLinkVisible: [...document.querySelectorAll('a[href]')].some(el =>
+            el.origin === location.origin && el.pathname === `/${locale}/` && visible(el)),
+        };
+        const root = document.querySelector('#root');
+        const inApp = el => !el.closest('#app-loading-shell') && visible(el);
+        const loadingShell = root?.querySelector('#app-loading-shell');
+        const cards = [...(root?.querySelectorAll(cardSelector) || [])].filter(link => {
+          const card = link.closest('article');
+          return inApp(link) && visible(card) && card.textContent.trim().length > 20;
+        }).length;
+        const empty = document.evaluate(`//*[@id="root"]//*[normalize-space()="${emptyText}" and not(*[normalize-space()="${emptyText}"])]`,
+          document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE);
+        return {
+          rootVisible: [...(root?.querySelectorAll('*:not(script, style, template, link, meta)') || [])].some(el => !el.contains(loadingShell) && inApp(el)),
+          cards,
+          cardContentVisible: cards > 0,
+          emptyVisible: Array.from({ length: empty.snapshotLength }, (_, index) => empty.snapshotItem(index)).some(inApp),
+          feedAlert: [...document.querySelectorAll('[role="alert"]')].some(el => alert.test(el.textContent) && inApp(el)),
+        };
+      };
+      if (landing) return;
+      const observed = new Set();
       const sample = () => {
-        const root = document.querySelector('#root > *');
-        record('root', () => visible(root));
-        record('card', () => {
-          const link = document.querySelector(cardSelector);
-          const card = link?.closest('article');
-          return visible(link) && (card?.textContent?.trim().length || 0) > 20 && card.getBoundingClientRect().height > 0;
-        });
-        record('empty', () => root?.parentElement.textContent.includes(emptyText)
-          && visible(document.evaluate(`//*[normalize-space()="${emptyText}" and not(*[normalize-space()="${emptyText}"])]`,
-            document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue));
-        record('feed_alert', () => [...document.querySelectorAll('[role="alert"]')].some(el => alert.test(el.textContent) && visible(el)));
+        const content = window.readMonitorContent();
+        for (const [kind, shown] of Object.entries({
+          root: content.rootVisible, card: content.cardContentVisible, empty: content.emptyVisible, feed_alert: content.feedAlert,
+        })) {
+          if (!shown || observed.has(kind)) continue;
+          observed.add(kind);
+          window.reportMonitorVisibility(kind).catch(() => {});
+        }
         if (observed.size < 4) requestAnimationFrame(sample);
       };
       requestAnimationFrame(sample);
-    }, { cardSelector, emptyText, alertPattern: feedAlertPattern.source });
+    }, { cardSelector, emptyText, alertPattern: feedAlertPattern.source, locale, landing });
     page.on('domcontentloaded', () => {
       if (collecting) observation.domContentLoadedMs ??= elapsedMs();
     });
@@ -148,7 +160,8 @@ try {
         digest: createHash('sha256').update(message).digest('hex'), elapsedMs: elapsedMs() };
       check.console.push(item);
       if (kind === 'chunk') {
-        const classification = resourceKind(url, base, 'script');
+        const importUrl = message.match(/dynamically imported module:\s*(https?:\/\/[^\s]+)/i)?.[1];
+        const classification = resourceKind(importUrl ?? url, base, 'script');
         recordFailure(classification, { ...item, classification });
       } else if (kind === 'api' && (isAppCheckUrl(url) || /appcheck|recaptcha/i.test(message))) {
         check.dependencyErrors.push({ ...item, classification: 'app_check_console' });
@@ -175,12 +188,14 @@ try {
       const classification = resourceKind(url, base, type);
       const item = { url: safeUrl(url), status, type, classification, elapsedMs: elapsedMs() };
       if (classification || type === 'document' || status >= 400) check.network.push(item);
+      if (type === 'document' && response.frame() === page.mainFrame()) {
+        documentResponses.set(url, status);
+        observation.documents.push({ ...item, event: 'response' });
+      }
       if (status >= 400) recordFailure(classification, item);
-      if (/getActivityDiscovery/.test(url) && response.ok()) pending.push(response.json().then(body => {
+      if (!landing && new URL(url).pathname.endsWith('/getActivityDiscovery') && response.ok()) pending.push(response.json().then(body => {
         if (!collecting) return;
-        const d = body.result ?? body.data;
-        // Explicit successful empty discovery contract; HTTP 200 or an error envelope is insufficient.
-        if (d && Array.isArray(d.items) && d.items.length === 0 && d.exhausted === true && d.nextCursor === null && d.totalCount === null && d.consistency === 'current_authorized_seek_pages' && d.order === 'startTime_desc' && d.includesUndated === false && Number.isFinite(d.expiresAt) && d.expiresAt > Date.now() && Number.isInteger(d.scannedCount) && d.scannedCount >= 0 && d.scannedCount <= 50) check.verifiedEmpty = true;
+        check.verifiedEmpty ||= isVerifiedEmptyDiscovery(body);
         if (body.error) check.apiErrors.push({ url: safeUrl(url), error: 'callable error envelope', elapsedMs: elapsedMs() });
       }).catch(() => {
         if (collecting) check.apiErrors.push({ url: safeUrl(url), error: 'invalid JSON', elapsedMs: elapsedMs() });
@@ -189,39 +204,47 @@ try {
     try {
       if (result.simulation === 'chunk') await page.route('**/*.js', route => route.abort('failed'));
       if (result.simulation === 'api') await page.route(url => isFeedApiUrl(url.href), route => route.abort('failed'));
-      // The bare home intentionally sends first-time anonymous visitors to the introduction.
-      // Use the same explicit feed URL for browser navigation and HTTP entry preflight.
-      const feedUrl = `${base}/${locale}/?monitor=${runId}`;
-      const html = await context.request.get(feedUrl, { headers: { 'Cache-Control': 'no-cache' } });
-      const entry = (await html.text()).match(/(?:src=["']\/?)(assets\/index-[^"']+\.js)/)?.[1];
-      if (entry) { const asset = await context.request.get(`${base}/${entry}`); if (!asset.ok()) check.chunkErrors.push('live entry HTTP failure'); result.live.push({ locale, entry, status: asset.status(), sha256: createHash('sha256').update(await asset.body()).digest('hex'), observedAt: new Date().toISOString() }); }
-      else check.chunkErrors.push('missing live entry');
+      if (!landing) {
+        const html = await context.request.get(url.href, { headers: { 'Cache-Control': 'no-cache' } });
+        const entry = (await html.text()).match(/(?:src=["']\/?)(assets\/index-[^"']+\.js)/)?.[1];
+        if (entry) {
+          const asset = await context.request.get(new URL(entry, base).href);
+          if (!asset.ok()) check.chunkErrors.push('live entry HTTP failure');
+          result.live.push({ locale, entry, status: asset.status(), sha256: createHash('sha256').update(await asset.body()).digest('hex'), observedAt: new Date().toISOString() });
+        } else check.chunkErrors.push('missing live entry');
+      }
+      const timedOut = promise => promise.then(() => false, error => {
+        if (error.name !== 'TimeoutError') throw error;
+        return true;
+      });
       stage = 'navigation';
       observation.navigationStartedAt = new Date().toISOString();
       navigationStarted = performance.now();
-      const response = await page.goto(feedUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
-      check.httpStatus = response?.status();
-      stage = 'root_wait';
-      const root = page.locator('#root > *').first();
-      const empty = page.getByText(emptyText, { exact: true });
-      const cards = page.locator(cardSelector);
-      observation.rootWaitTimedOut = await root.waitFor({ state: 'visible', timeout: 15000 }).then(() => false, error => {
-        if (error.name !== 'TimeoutError') throw error;
-        return true;
-      });
-      stage = 'feed_wait';
-      observation.feedWaitTimedOut = await cards.or(page.locator('[role="alert"]')).or(empty).first().waitFor({ state: 'visible', timeout: 25000 }).then(() => false, error => {
-        if (error.name !== 'TimeoutError') throw error;
-        return true;
-      });
+      await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      if (landing) {
+        stage = 'landing_navigation';
+        check.navigationTimedOut = await timedOut(page.waitForURL(matchesDestination, { waitUntil: 'domcontentloaded', timeout: 15000 }));
+      } else {
+        stage = 'root_wait';
+        observation.rootWaitTimedOut = await timedOut(page.waitForFunction(() => window.readMonitorContent?.().rootVisible, null, { timeout: 15000 }));
+        stage = 'feed_wait';
+        observation.feedWaitTimedOut = await timedOut(page.waitForFunction(() => {
+          const content = window.readMonitorContent?.();
+          return content && (content.cardContentVisible || content.emptyVisible || content.feedAlert);
+        }, null, { timeout: 25000 }));
+        await page.waitForTimeout(2000);
+      }
       stage = 'final_dom';
-      await page.waitForTimeout(2000);
-      check.rootVisible = await root.isVisible();
-      check.cards = await cards.count();
-      if (check.cards && !await cards.first().isVisible()) check.cards = 0;
-      if (check.cards) check.cardContentVisible = await cards.first().evaluate(a => { const card = a.closest('article'); return !!card && (card.textContent?.trim().length || 0) > 20 && card.getBoundingClientRect().height > 0; });
-      check.emptyVisible = await empty.isVisible().catch(() => false);
-      check.feedAlert = await page.locator('[role="alert"]').filter({ hasText: feedAlertPattern }).count() > 0;
+      const snapshot = await page.evaluate(() => ({
+        url: location.href,
+        content: window.readMonitorContent?.(),
+      }));
+      const finalUrl = new URL(snapshot.url);
+      finalUrl.hash = '';
+      check.finalUrl = safeUrl(finalUrl.href);
+      check.destinationMatches = matchesDestination(finalUrl);
+      check.httpStatus = documentResponses.get(finalUrl.href) ?? null;
+      Object.assign(check, snapshot.content);
       observation.finalDomMs = elapsedMs();
       stage = 'response_evidence';
       await Promise.allSettled(pending);
@@ -232,16 +255,40 @@ try {
     observation.endedAtStage = stage;
     observation.endedMs = elapsedMs();
     collecting = false; // Closing this isolated context must not change the completed observation.
-    check.state = classify(check);
+    check.state = landing ? classifyLanding(check) : classify(check);
     // Mask rider cards before evidence capture. No private account is used.
-    if (!check.state.startsWith('healthy')) await page.screenshot({ path: join(dir, `${locale}.png`), mask: [page.locator('.mobile-activity-card, .activity-card, article')], timeout: 10000 }).catch(() => {});
-    await writeFile(join(dir, `${locale}.json`), JSON.stringify(check, null, 2));
+    if (!check.state.startsWith('healthy')) await page.screenshot({ path: join(dir, `${locale}${landing ? '-landing' : ''}.png`), mask: [page.locator('.mobile-activity-card, .activity-card, article')], timeout: 10000 }).catch(() => {});
+    return check;
+  } finally {
     await context.close();
+  }
+}
+
+let browser;
+let phase = 'configuration';
+try {
+  if (appCheckDebugToken && (base !== productionOrigin || result.simulation)) {
+    throw new Error('Monitor App Check credentials require the live production check');
+  }
+  if (process.env.MONITOR_SOURCE_EVIDENCE) {
+    phase = 'deployment-checkpoint';
+    result.deploymentSource = assertDeploymentCheckpoint(JSON.parse(await readFile(process.env.MONITOR_SOURCE_EVIDENCE, 'utf8')));
+  }
+  phase = 'browser-launch';
+  browser = await chromium.launch({ headless: true, ...(process.env.MONITOR_CHROMIUM_PATH ? { executablePath: process.env.MONITOR_CHROMIUM_PATH } : {}) });
+  result.chromiumVersion = browser.version();
+  phase = 'browser-checks';
+  for (const locale of ['ko', 'en']) {
+    const landing = await inspectPage(browser, locale, true);
+    const feed = await inspectPage(browser, locale, false);
+    const check = { ...feed, landing, feedState: feed.state, state: combinedState(landing.state, feed.state) };
+    result.checks.push(check);
+    await writeFile(join(dir, `${locale}.json`), JSON.stringify(check, null, 2));
   }
 } catch (error) { result.runnerError = { name: error.name, phase, message: 'Monitor infrastructure failure' }; console.error('Monitor infrastructure failure:', phase, error.name); }
 finally { await browser?.close(); }
 if (new Set(result.live.map(v => v.sha256)).size > 1) result.runnerError = { name: 'LiveVersionChanged', message: 'Live bundle changed during the two-locale check; rerun to obtain one consistent version' };
-result.dependencyStatus = result.checks.some(c => c.dependencyErrors.length) ? 'degraded' : 'healthy';
+result.dependencyStatus = result.checks.some(c => c.dependencyErrors.length || c.landing.dependencyErrors.length) ? 'degraded' : 'healthy';
 result.completedAt = new Date().toISOString();
 result.status = result.checks.length === 2 && result.checks.every(c => c.state?.startsWith('healthy')) && !result.runnerError ? 'healthy' : 'failed';
 await writeFile(join(dir, 'result.json'), JSON.stringify(result, null, 2));
