@@ -12,6 +12,7 @@ import { ThemeProvider } from "../../src/contexts/ThemeContext";
 import { FirebaseServicesProvider, type FirebaseServices } from "../../src/contexts/FirebaseServicesContext";
 import ClubHomePage from "../../src/pages/group/ClubHomePage";
 import ClubMeetingPage from "../../src/pages/group/ClubMeetingPage";
+import type { ReadIndoorConversionAccess } from "../../src/features/club-preparation/indoorFollowUp";
 import GroupCard from "../../src/components/group/GroupCard";
 import { english, group, services } from "./club-meeting-entry-hooks";
 import ko from "../../src/i18n/resources/ko/group.json";
@@ -44,6 +45,13 @@ function EmbeddedClubFixture() {
 }
 const options = new URLSearchParams(location.search);
 const embedded = options.has("embed");
+const converted = options.get("converted");
+const readIndoorConversion: ReadIndoorConversionAccess | undefined = converted
+  ? snapshot => snapshot.eventId === "departure" ? {
+    provider: converted === "lara" ? "club-lara" : "travel-workshop",
+    ...(options.has("mapped-course") ? { builtinCourseId: "builtin_hangang" } : {}),
+  } : undefined
+  : undefined;
 
 function FixtureShell({ children }: { children: ReactNode }) {
   const shell = <div className="site-shell site-shell--padded">{children}</div>;
@@ -68,15 +76,15 @@ function FixtureShell({ children }: { children: ReactNode }) {
   );
 }
 const rootPath = embedded ? `/${lang}/embed/clubs/fixture` : `/${lang}/club/fixture`;
-const entryPath = options.has("departure") ? `/${lang}/club/fixture/meetings/departure${location.hash}` : options.has("past") ? `${rootPath}/meetings/past` : embedded ? `${rootPath}/meetings/new` : `/${lang}/clubs`;
+const entryPath = options.has("departure") ? (`/${lang}/club/fixture/meetings/` + (options.has("follow-up") ? "new?from=departure&purpose=indoor" : `departure${location.hash}`)) : options.has("past") ? `${rootPath}/meetings/past` : embedded ? `${rootPath}/meetings/new` : `/${lang}/clubs`;
 history.replaceState({ idx: 0 }, "", entryPath);
 createRoot(document.getElementById("root")!).render(
   <ThemeProvider><OriderThemeProvider><FirebaseServicesProvider services={services as unknown as FirebaseServices}>
     <I18nextProvider i18n={i18next}><BrowserRouter><FixtureShell><Position /><Routes>
       <Route path="/:lang/clubs" element={<Clubs />} />
       <Route path="/:lang/club/:groupId" element={<ClubHomePage />} />
-      <Route path="/:lang/club/:groupId/meetings/new" element={<ClubMeetingPage mode="new" />} />
-      <Route path="/:lang/club/:groupId/meetings/:meetingId" element={<ClubMeetingPage />} />
+      <Route path="/:lang/club/:groupId/meetings/new" element={<ClubMeetingPage mode="new" readIndoorConversion={readIndoorConversion} />} />
+      <Route path="/:lang/club/:groupId/meetings/:meetingId" element={<ClubMeetingPage readIndoorConversion={readIndoorConversion} />}  />
       <Route path="/:lang/embed/clubs/:groupId/*" element={<EmbeddedClubFixture />} />
       <Route path="/:lang/embed/event/meeting/:groupId/:meetingId" element={<ClubMeetingPage />} />
     </Routes></FixtureShell></BrowserRouter></I18nextProvider>

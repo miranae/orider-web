@@ -35,6 +35,8 @@ import { canManageGroup } from "../../features/group/groupPermissions";
 import { trackClubJourney } from "../../features/group/trackClubJourney";
 import { hasCourse } from "../../features/club-preparation/domain";
 import ReopenMeetingForm from "../../features/club-preparation/ReopenMeetingForm";
+import IndoorFollowUpForm from "../../features/club-preparation/IndoorFollowUpForm";
+import { indoorFollowUpSource, type ReadIndoorConversionAccess } from "../../features/club-preparation/indoorFollowUp";
 import MeetingForm from "../../features/club-preparation/MeetingForm";
 import MeetingPeople from "../../features/club-preparation/MeetingPeople";
 import MeetingTeams from "../../features/club-preparation/MeetingTeams";
@@ -63,18 +65,20 @@ import { ICON_SIZE } from "../../theme/tokens/icon";
 
 type MeetingSave = { scope: string; eventId: string };
 
-type ClubMeetingPageProps = { mode?: "new" | "detail" | "edit"; embeddedInvite?: EmbeddedMeetingInvite };
+type ClubMeetingPageProps = { mode?: "new" | "detail" | "edit"; embeddedInvite?: EmbeddedMeetingInvite; readIndoorConversion?: ReadIndoorConversionAccess };
 
-export default function ClubMeetingPage({ mode = "detail", embeddedInvite }: ClubMeetingPageProps) {
+export default function ClubMeetingPage({ mode = "detail", embeddedInvite, readIndoorConversion }: ClubMeetingPageProps) {
   const { groupId, meetingId } = useParams();
   const { user } = useAuth();
   const [query] = useSearchParams();
   const from = mode === "new" ? query.get("from") : null;
-  return <ClubMeetingContent key={JSON.stringify([groupId, meetingId, mode, from, user?.uid, user?.isAnonymous])} mode={mode} embeddedInvite={embeddedInvite} />;
+  const purpose = mode === "new" ? query.get("purpose") : null;
+  return <ClubMeetingContent key={JSON.stringify([groupId, meetingId, mode, from, purpose, user?.uid, user?.isAnonymous])}
+    mode={mode} embeddedInvite={embeddedInvite} readIndoorConversion={readIndoorConversion} />;
 }
 
 function ClubMeetingContent({
-  mode = "detail", embeddedInvite,
+  mode = "detail", embeddedInvite, readIndoorConversion,
 }: ClubMeetingPageProps) {
   const { createClubMeeting, updateClubMeeting } = useClubMeetingsApi();
   const services = useFirebaseServices();
@@ -103,7 +107,8 @@ function ClubMeetingContent({
     retry: retryGroup,
   } = useGroup(uid ? groupId : undefined, `${uid ?? ""}:${role ?? ""}`);
   const sourceId = mode === "new" ? search.get("from") || undefined : meetingId;
-  const authoringScope = `${user?.uid ?? ""}/${groupId ?? ""}/${mode}/${sourceId ?? ""}`;
+  const indoorFollowUp = mode === "new" && search.get("purpose") === "indoor";
+  const authoringScope = `${user?.uid ?? ""}/${groupId ?? ""}/${mode}/${sourceId ?? ""}${indoorFollowUp ? "/indoor" : ""}`;
   const currentAuthoringScope = useRef(authoringScope);
   currentAuthoringScope.current = authoringScope;
   const mounted = useRef(true);
@@ -249,7 +254,12 @@ function ClubMeetingContent({
     resultAttendance === "attending" && registration?.status === "joined"
     || resultAttendance === "waiting" && registration?.status === "waiting"
     || resultAttendance === "offered" && registration?.status === "offered");
-  const reopening = mode === "new" && !!sourceId;
+  const indoorSource = indoorFollowUpSource(data, group.id, sourceId, group.isActive !== false && !snapshot.error, readIndoorConversion);
+  if (indoorFollowUp && (!indoorSource || !readIndoorConversion || !sourceId)) {
+    return <EmptyState title={clubText("indoorFollowUp.unavailable")}
+      actions={[{ label: clubText("clubMeetingPageCopy.back_to_club"), href: clubPath }]} />;
+  }
+  const reopening = mode === "new" && !!sourceId && !indoorFollowUp;
   if (reopening && (!data || data.groupId !== group.id || !canReopenMeeting(
     data.meeting.status === "cancelled" ? "CANCELLED" : data.rideStatus,
   ))) return <EmptyState title={clubText("journey.sourceUnavailable")}
@@ -275,7 +285,7 @@ function ClubMeetingContent({
     { id: "flash", name: clubText("clubMeetingPageCopy.spontaneous_ride"), active: true },
     { id: "tour", name: clubText("clubMeetingPageCopy.tour"), active: true },
   ];
-  if (data && !kinds.some((kind) => kind.id === data.meeting.kindId))
+  if (!indoorFollowUp && data && !kinds.some((kind) => kind.id === data.meeting.kindId))
     kinds.push({
       id: data.meeting.kindId,
       name: data.meeting.kindName ?? data.meeting.kindId,
@@ -285,7 +295,7 @@ function ClubMeetingContent({
     version: 1,
     now: Date.now(),
     kinds,
-    members: data?.members ?? [
+    members: (!indoorFollowUp ? data?.members : undefined) ?? [
       { id: user.uid, name: user.displayName ?? clubText("clubMeetingPageCopy.me") },
     ],
     meetings: mode === "edit" && data ? [data.meeting] : [],
@@ -329,6 +339,7 @@ function ClubMeetingContent({
         <ServerMeetingDetail
           key={`${user.uid}/${data.eventId}`}
           data={data}
+          indoorFollowUpPath={indoorSource ? `/club/${group.id}/meetings/new?from=${encodeURIComponent(data.eventId)}&purpose=indoor` : undefined}
           uid={user.uid}
           en={en}
           publicClub={group.visibility === "public"}
@@ -351,6 +362,10 @@ function ClubMeetingContent({
             )
           }
         />
+      ) : indoorFollowUp && indoorSource && readIndoorConversion && sourceId ? (
+        <IndoorFollowUpForm uid={uid} groupId={group.id} eventId={sourceId} source={indoorSource}
+          readConversion={readIndoorConversion} state={state}
+          english={en} onClose={closeForm} onOpen={openSavedMeeting} />
       ) : (
         <MeetingAuthoring
           source={reopening ? data?.meeting : undefined}
@@ -436,8 +451,10 @@ function ServerMeetingDetail({
   inviteManagerUid,
   inviteRole,
   publicClub,
+  indoorFollowUpPath,
 }: {
   data: ClubMeetingSnapshot;
+  indoorFollowUpPath?: string;
   uid: string;
   en: boolean;
   error: unknown;
@@ -681,13 +698,16 @@ function ServerMeetingDetail({
             <MapPin size={ICON_SIZE.md} aria-hidden="true" />
             {extraJoins && <span>{clubText("departureSummary.common_label")} ·</span>}
             <span className="cp-meeting-place">{meeting.place}</span>
-            {departureAllowed && <MeetingPlaceMaps meeting={meeting} />}
+            {departureAllowed && meeting.venue !== "indoor" && <MeetingPlaceMaps meeting={meeting} />}
           </span>
           <span>
             <Users size={ICON_SIZE.md} aria-hidden="true" />
             {clubText("clubMeetingPageCopy.attending_waiting", { value1: joined.length, value2: meeting.capacity, value3: waiting.length })}
           </span>
         </div>
+        {indoorFollowUpPath && <Link className={buttonClass({ variant: "secondary" })} to={indoorFollowUpPath}>
+          {clubText("indoorFollowUp.action")}
+        </Link>}
         {canRide && <Button variant="primary" disabled={busy}
           onClick={() => {
             if (performance.now() < rideRequestUntil.current) return;
@@ -801,12 +821,12 @@ function ServerMeetingDetail({
                 )}
               </div>
             )}
-            {current?.status === "joined" && attendanceOpen && (
+            {meeting.venue !== "indoor" && current?.status === "joined" && attendanceOpen && (
               <MyMeetingPreparation meeting={meeting} uid={uid} members={data.members} isHost={data.isHost} />
             )}
             {attendanceOpen && data.rideStatus !== "LIVE" && current?.status === "joined" &&
               <MeetingCalendar groupId={data.groupId} eventId={data.eventId} meeting={meeting} />}
-            {current?.status === "joined" && attendanceOpen && (
+            {meeting.venue !== "indoor" && current?.status === "joined" && attendanceOpen && (
               <Disclosure title={clubText("clubMeetingPageCopy.meeting_point_and_travel")}>
                 <div className="cp-stack">
                   <Field
@@ -1031,7 +1051,7 @@ function ServerMeetingDetail({
             summary={<CourseSummary meeting={meeting} />}
             meeting={meeting}
             descriptionMode="course-only"
-            showDirections={departureAllowed}
+            showDirections={departureAllowed && meeting.venue !== "indoor"}
             onEdit={data.isHost && live ? onEdit : undefined}
             onConfirmCourse={data.isHost && live ? onConfirmCourse : undefined}
             onPrepareCourse={data.isHost && live ? onPrepareCourse : undefined}

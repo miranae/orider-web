@@ -1,4 +1,28 @@
 {
+  "indoorFollowUp": {
+    "action": "Create a virtual ride",
+    "title": "{{title}} · Virtual ride",
+    "unavailable": "A virtual ride cannot be created from this meeting.",
+    "independent": "Recruit interested riders in a separate indoor meeting. The outdoor meeting, attendance and reservations stay as they are.",
+    "chooseCourse": "The original course is unavailable indoors. Pick a built-in indoor course.",
+    "courseChanged": "The course has changed or can no longer be reused. Return to the form and select a built-in indoor course.",
+    "duration": "Estimated ride duration (minutes)",
+    "durationInvalid": "Enter a positive whole number of minutes.",
+    "durationText": "Estimated ride duration: {{count}} min (host estimate)",
+    "sharing": "Once you start riding, club members who can spectate this meeting can see your progress on the virtual course. Creating or opening the meeting leaves ride tracking and location sharing off. You can share an invitation after creating the meeting.",
+    "pending": "Send the same creation request again to check the result.",
+    "retrySave": "Check save result",
+    "storage": "The browser could not keep the creation request. Check browser storage and try again.",
+    "conflict": "Another tab saved its request first. Reload this page to check the result.",
+    "open": "Open the new meeting",
+    "next": "Create another indoor meeting",
+    "status": {
+      "OPEN": "Scheduled",
+      "LIVE": "In progress",
+      "FINISHED": "Finished",
+      "CANCELLED": "Cancelled"
+    }
+  },
   "departureSummary": {
     "my_join": "My meetup",
     "common_point": "Main meeting time and place",

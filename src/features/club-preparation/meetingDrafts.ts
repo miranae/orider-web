@@ -8,6 +8,8 @@ export function readDraft(scope: string): {
   meeting?: Meeting;
   baseRevision?: number;
   autoPlace?: string;
+  indoorMinutes?: string;
+  originalIndoorCourseId?: string;
   error?: string;
   errorName?: string;
 } {
@@ -21,6 +23,10 @@ export function readDraft(scope: string): {
       autoPlace: data && typeof data === "object" && "draftAutoPlace" in data
         && typeof data.draftAutoPlace === "string" && data.draftAutoPlace === meeting.place
         ? data.draftAutoPlace : undefined,
+      indoorMinutes: typeof data === "object" && data !== null && "indoorMinutes" in data &&
+        typeof data.indoorMinutes === "string" ? data.indoorMinutes : undefined,
+      originalIndoorCourseId: typeof data === "object" && data !== null && "originalIndoorCourseId" in data &&
+        typeof data.originalIndoorCourseId === "string" ? data.originalIndoorCourseId : undefined,
       baseRevision:
         typeof data === "object" &&
         data !== null &&
@@ -42,12 +48,16 @@ export function writeDraft(
   meeting: Meeting,
   baseRevision?: number,
   autoPlace?: string,
+  indoorMinutes?: string,
+  originalIndoorCourseId?: string,
 ): void {
   const clean = parseDraft({ ...meeting, registrations: [], notices: [] });
   localStorage.setItem(
     PREFIX + scope,
     JSON.stringify({
       ...clean,
+      ...(originalIndoorCourseId ? { originalIndoorCourseId } : {}),
+      ...(indoorMinutes === undefined ? {} : { indoorMinutes }),
       ...(baseRevision === undefined
         ? {}
         : { draftBaseRevision: baseRevision }),
