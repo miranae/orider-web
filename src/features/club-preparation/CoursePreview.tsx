@@ -55,6 +55,7 @@ export default function CoursePreview({
   onConfirmCourse,
   onPrepareCourse,
   descriptionMode = "full",
+  showDirections = true,
   summary,
 }: {
   meeting: Meeting;
@@ -64,6 +65,7 @@ export default function CoursePreview({
   /** 코스 확정 권한이 있을 때 「최종 코스 준비 중」 칩을 누르면 확정 칸으로 데려간다. */
   onConfirmCourse?: () => void;
   descriptionMode?: "full" | "course-only";
+  showDirections?: boolean;
   /** 카드 맨 위에 놓는 거리·획득고도 요약. */
   summary?: ReactNode;
 }) {
@@ -127,7 +129,7 @@ export default function CoursePreview({
       {(!noCourse || meeting.distanceKm !== undefined || meeting.elevationGainM !== undefined || meeting.pace) && summary}
       {(highlights || (showEmpty && !noCourse)) && <p>{highlights || mt("함께 달릴 코스의 특징과 보급 장소를 준비하고 있어요.")}</p>}
       {/* 주최자가 코스 출발 지점과 다른 곳을 집결 장소로 적었으면 코스가 시작하는 자리를 따로 알려 준다. */}
-      {!noCourse && !meetingPlaceTarget(meeting)?.point && <CourseStartLink meeting={meeting} />}
+      {showDirections && !noCourse && !meetingPlaceTarget(meeting)?.point && <CourseStartLink meeting={meeting} />}
       {!noCourse && <ClubCourseMap meeting={meeting} onPrepareCourse={onPrepareCourse} hideWhenEmpty={!showEmpty} />}
       {meeting.courseSource && (
         <p className="cp-muted">

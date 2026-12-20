@@ -1,4 +1,17 @@
 {
+  "departureSummary": {
+    "my_join": "我的會合地點",
+    "common_point": "共同集合時間與地點",
+    "my_team": "我的分組",
+    "i_am_leader": "我是組長",
+    "team_leader": "組長：{{name}}",
+    "no_leader": "未指定",
+    "teams_pending": "尚未分組",
+    "change_join": "變更會合地點",
+    "view_team": "查看我的分組",
+    "join_removed": "選取的會合地點已刪除，請重新選擇。",
+    "common_label": "共同集合"
+  },
   "journey": {
     "publish": "開始招募",
     "editDetails": "編輯聚會資料",
@@ -426,6 +439,8 @@
     "rank": "第 {{rank}} 名"
   },
   "hostPreparationChecklistCopy": {
+    "page_unconfirmed_notices": "本頁未確認的公告",
+    "pending_place_offers": "等候回覆候補名額邀請",
     "notice_follow_up_text_to_copy": "供複製的公告未讀名單",
     "copy_is_unavailable_select_and_copy": "無法複製，已在下方展開名單，請自行選取並複製。",
     "list_copied": "已複製名單。",

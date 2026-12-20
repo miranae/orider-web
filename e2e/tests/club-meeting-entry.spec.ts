@@ -304,3 +304,47 @@ test.describe("Mobile date confirmation", () => {
     });
   }
 });
+
+test("departure details keep attendance visible and link to the saved meetup editor", async ({ page }, info) => {
+  await page.goto("/e2e/fixtures/club-meeting-entry.html?departure");
+  await expect(page.getByText("강변공원 광장", { exact: true })).toBeInViewport();
+  await expect(page.getByText("2030-10-26", { exact: false })).toBeInViewport();
+  await expect(page.getByRole("button", { name: "참석 취소" })).toBeInViewport();
+  await expect(page.getByText("내 합류 · 08:30 · 방아교")).toBeVisible();
+  await expect(page.getByText("내 조 · 1조 · 내가 조장")).toBeVisible();
+  await expect(page.getByText("자리 제안 응답 대기")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.screenshot({ path: info.outputPath("departure-summary.png"), animations: "disabled" });
+
+  const change = page.getByRole("link", { name: "합류 변경" });
+  await change.press("Enter");
+  const select = page.getByRole("combobox", { name: "합류 지점" });
+  await expect(select).toBeFocused();
+  await expect(select).toHaveValue("bridge");
+  await change.press("Enter");
+  await expect(select).toBeFocused();
+});
+
+test("host can open pending offers by keyboard and sees them expire", async ({ page }) => {
+  await page.clock.install({ time: "2030-10-20T09:00:00+09:00" });
+  await page.goto("/e2e/fixtures/club-meeting-entry.html?departure&role=leader");
+  const manage = page.locator("#meeting-host-tools");
+  await expect(manage).toHaveJSProperty("open", false);
+  await expect(page.getByRole("link", { name: "현재 페이지 공지 미확인 1" })).toBeVisible();
+  await page.getByRole("link", { name: "자리 제안 응답 대기 1" }).press("Enter");
+  await expect(manage).toHaveJSProperty("open", true);
+  await expect(page.locator("#meeting-offers")).toBeFocused();
+  await expect(page.locator("#meeting-offers").getByText(/제안받은 회원/)).toBeVisible();
+  await page.clock.fastForward(60_000);
+  await expect(page.locator("#meeting-offers")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "자리 제안 응답 대기 1" })).toHaveCount(0);
+});
+
+test("cancelled departure retains the notice and place without directions", async ({ page }, info) => {
+  await page.goto("/e2e/fixtures/club-meeting-entry.html?departure&cancelled");
+  await expect(page.getByText("강변공원 광장", { exact: true })).toBeInViewport();
+  await expect(page.getByRole("link", { name: /카카오맵|네이버 지도/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /참석 취소|캘린더에 추가/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "우천으로 전체 취소" })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("departure-cancelled.png"), animations: "disabled" });
+});

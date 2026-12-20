@@ -1,4 +1,17 @@
 {
+  "departureSummary": {
+    "my_join": "Meu ponto de encontro",
+    "common_point": "Horário e local do encontro principal",
+    "my_team": "Meu grupo",
+    "i_am_leader": "Sou líder do grupo",
+    "team_leader": "Líder do grupo: {{name}}",
+    "no_leader": "não definido",
+    "teams_pending": "Grupos a definir",
+    "change_join": "Alterar ponto de encontro",
+    "view_team": "Ver meu grupo",
+    "join_removed": "Seu ponto de encontro foi removido. Escolha outro.",
+    "common_label": "Encontro principal"
+  },
   "journey": {
     "publish": "Abrir inscrições",
     "editDetails": "Editar dados do encontro",
@@ -426,6 +439,8 @@
     "rank": "#{{rank}}"
   },
   "hostPreparationChecklistCopy": {
+    "page_unconfirmed_notices": "Avisos não confirmados nesta página",
+    "pending_place_offers": "Ofertas de vaga aguardando resposta",
     "notice_follow_up_text_to_copy": "Texto de acompanhamento dos avisos para copiar",
     "copy_is_unavailable_select_and_copy": "Não é possível copiar. Selecione e copie o texto abaixo.",
     "list_copied": "Lista copiada.",

@@ -1,4 +1,17 @@
 {
+  "departureSummary": {
+    "my_join": "Mi punto de encuentro",
+    "common_point": "Hora y lugar de encuentro general",
+    "my_team": "Mi grupo",
+    "i_am_leader": "Soy quien lidera el grupo",
+    "team_leader": "Líder del grupo: {{name}}",
+    "no_leader": "sin asignar",
+    "teams_pending": "Grupos por formar",
+    "change_join": "Cambiar punto de encuentro",
+    "view_team": "Ver mi grupo",
+    "join_removed": "Se eliminó tu punto de encuentro. Elige otro.",
+    "common_label": "Encuentro general"
+  },
   "journey": {
     "publish": "Abrir las inscripciones",
     "editDetails": "Editar los datos de la quedada",
@@ -426,6 +439,8 @@
     "rank": "#{{rank}}"
   },
   "hostPreparationChecklistCopy": {
+    "page_unconfirmed_notices": "Avisos sin confirmar en esta página",
+    "pending_place_offers": "Ofertas de plaza pendientes de respuesta",
     "notice_follow_up_text_to_copy": "Texto de seguimiento de avisos para copiar",
     "copy_is_unavailable_select_and_copy": "No se puede copiar. Selecciona y copia el texto de abajo.",
     "list_copied": "Lista copiada.",

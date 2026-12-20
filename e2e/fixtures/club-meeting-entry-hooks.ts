@@ -1,5 +1,5 @@
 import { newClubMeeting } from "../../src/features/club-preparation/meetingCopy";
-import type { Meeting } from "../../src/features/club-preparation/domain";
+import type { Meeting, Registration } from "../../src/features/club-preparation/domain";
 // Synthetic data for the production club entry/list/form. No production reads or writes.
 const params = new URLSearchParams(location.search);
 export const english = params.get("lang") === "en";
@@ -30,6 +30,32 @@ const past: Meeting = {
   ...newClubMeeting(), id: "past", venue: "outdoor", date: "2030-10-01", time: "06:45",
   title: "지난 강변 모임", place: "강변공원", capacity: 25,
 };
+const departureRider = (memberId: string, order: number, joinId?: string): Registration => ({
+  memberId, order, joinId, status: "joined", payment: "unpaid", refundDue: 0, refunded: 0,
+  outbound: "", inbound: "",
+});
+const joinedRiders = [user.uid, ...Array.from({ length: 9 }, (_, index) => `rider-${index}`)];
+const departure: Meeting = {
+  ...past, id: "departure", title: "주말 강변 라이딩", date: "2030-10-26",
+  time: "08:00", place: "강변공원 광장", capacity: 12,
+  description: "함께 여유롭게 달리는 라이딩입니다. ".repeat(20),
+  status: params.has("cancelled") ? "cancelled" : "open",
+  joins: [
+    { id: "main", time: "08:00", place: "강변공원 광장" },
+    { id: "bridge", time: "08:30", place: "방아교" },
+  ],
+  registrations: [
+    ...joinedRiders.map((id, index) => departureRider(id, index + 1, index === 0 ? "bridge" : index === 9 ? undefined : "main")),
+    { ...departureRider("offered", 11), status: "offered", offerUntil: Date.parse("2030-10-20T09:01:00+09:00") },
+  ],
+  teams: [0, 1, 2].map(index => ({
+    id: `team-${index}`, name: `${index + 1}조`,
+    leaderId: joinedRiders[index * 3],
+    memberIds: joinedRiders.slice(index * 3, index * 3 + 3),
+  })),
+  notices: [{ id: "departure-notice", title: params.has("cancelled") ? "우천으로 전체 취소" : "출발 안내",
+    body: "모임 공지를 확인해 주세요.", targets: [user.uid], confirmed: [], at: 1 }],
+};
 let created: Meeting | undefined;
 let failNextCreation = params.has("fail-first-create");
 const api = {
@@ -52,12 +78,17 @@ export const useClubMeetingsApi = () => api;
 export const getVisibleEventPage = async () => ({ docs: [], nextCursor: null });
 export const useClubMeeting = (id?: string) => {
   const finished = id === past.id && params.has("past");
-  const meeting = finished ? past : created?.id === id ? created : undefined;
+  const showingDeparture = id === departure.id && params.has("departure");
+  const meeting = showingDeparture ? departure : finished ? past : created?.id === id ? created : undefined;
   return {
     data: meeting ? {
-      eventId: id, groupId: group.id, meeting, revision: 1, isHost: true,
-      rideStatus: finished ? "FINISHED" : "OPEN",
-      members: [{ id: user.uid, name: user.displayName }],
+      eventId: id, groupId: group.id, meeting, revision: 1, isHost: !showingDeparture || role === "leader",
+      rideStatus: meeting.status === "cancelled" ? "CANCELLED" : finished ? "FINISHED" : "OPEN",
+      noticeNextCursor: showingDeparture && role === "leader" ? "older" : undefined,
+      members: [
+        { id: user.uid, name: user.displayName },
+        ...(showingDeparture ? [{ id: "offered", name: "제안받은 회원" }] : []),
+      ],
     } : null,
     loading: false, error: null, reload: async () => {}, loadOlderNotices: async () => {},
   };

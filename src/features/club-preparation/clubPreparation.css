@@ -221,3 +221,5 @@
 .cp-meeting-invite { display:grid; gap:var(--space-2); min-width:0; }
 .cp-meeting-invite p { color:var(--ink-2); font-size:var(--fs-sm); }
 .cp-meeting-invite a { overflow-wrap:anywhere; }
+
+.cp-meeting-place { overflow-wrap: anywhere; min-width: 0; }
