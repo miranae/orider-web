@@ -284,6 +284,11 @@ export default function CoachHistoryPage() {
       const response = await continueCoachThread(pending.threadId, pending.body);
       if (!current(pending.generation, pending.uid, pending.threadId, pending.routeGeneration)) return;
       setQuota((current) => current ? { ...current, remaining: response.quota.remaining, resetAt: response.quota.resetAt } : current);
+      const needsNewRequest = response.retry?.mode === "new_request_required";
+      if (needsNewRequest) {
+        pendingBodyRef.current = null;
+        setSubmitError("rejected");
+      }
       let canonical: Awaited<ReturnType<typeof getCoachThread>>;
       try {
         canonical = await getCoachThread(pending.threadId, PAGE_SIZE);
@@ -297,6 +302,7 @@ export default function CoachHistoryPage() {
       setThreads((items) => items.map((item) => item.threadId === canonical.thread.threadId
         ? { ...item, updatedAt: canonical.thread.updatedAt, turnCount: canonical.thread.turnCount,
           revision: canonical.thread.revision, title: canonical.thread.title } : item));
+      if (needsNewRequest) return; // Keep the draft so submitting again uses a fresh ID and the current session revision.
       const persisted = canonical.thread.turns.find((turn) => turn.requestId === pending.body.requestId
         && turn.response.requestId === pending.body.requestId && turn.question === pending.body.question
         && turn.sessionRevision > pending.body.expectedSessionRevision!
