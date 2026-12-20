@@ -15,7 +15,9 @@ export function preparationFollowUps(meeting: Meeting, now = Date.now()) {
   const joined = meeting.registrations.filter(person => person.status === 'joined');
   const active = new Set(meeting.registrations.filter(person => person.status !== 'cancelled').map(person => person.memberId));
   const unconfirmed = [...new Set(meeting.notices.flatMap(notice => notice.targets.filter(id => active.has(id) && !notice.confirmed.includes(id))))];
-  const unsetTravel = joined.filter(person => !meeting.joins.some(join => join.id === person.joinId)).map(person => person.memberId);
+  const unsetTravel = meeting.venue === 'indoor' ? [] : joined
+    .filter(person => !meeting.joins.some(join => join.id === person.joinId))
+    .map(person => person.memberId);
   const unassignedCount = meeting.teams?.length
     ? unassignedMembers(meeting.teams, meeting.registrations).length
     : undefined;

@@ -46,6 +46,7 @@ const departure: Meeting = {
     { id: "main", time: "08:00", place: "강변공원 광장" },
     { id: "bridge", time: "08:30", place: "방아교" },
   ],
+  ...(params.has("converted") ? { courseSource: { kind: "gpx", name: "Outdoor fixture GPX" } } : {}),
   registrations: [
     ...joinedRiders.map((id, index) => departureRider(id, index + 1, index === 0 ? "bridge" : index === 9 ? undefined : "main")),
     { ...departureRider("offered", 11), status: "offered", offerUntil: Date.parse("2030-10-20T09:01:00+09:00") },
@@ -60,13 +61,35 @@ const departure: Meeting = {
 };
 let created: Meeting | undefined;
 let failNextCreation = params.has("fail-first-create");
+let rejectNextCreation = params.has("reject-first-create");
 const api = {
   listClubMeetings: async () => ({ meetings: params.has("past") ? [{
     eventId: past.id, meeting: past, rideStatus: "FINISHED", participantCount: 0, waitingCount: 0, isHost: true,
   }] : [], nextCursor: null }),
   getClubMeetingRecap: async () => ({ state: "ready", publicRiders: [], nameOnlyRiders: [] }),
   getClubMeetingDiscord: async () => ({ available: false }),
-  createClubMeeting: async (groupId: string, meeting: Meeting) => {
+  getClubMeetingSnapshot: async (id: string) => {
+    const { data } = useClubMeeting(id);
+    if (!data) throw new Error("Fixture meeting unavailable");
+    return data;
+  },
+  createClubMeeting: async (groupId: string, meeting: Meeting, requestId?: string) => {
+    if (params.has("converted") && groupId === group.id) {
+      if (!requestId || meeting.venue !== "indoor" || meeting.registrations.length || meeting.notices.length ||
+        meeting.teams || meeting.joins.length !== 1 || meeting.joins[0].place !== meeting.place ||
+        meeting.place === departure.place || meeting.weather || meeting.parking) throw new Error("Outdoor data in indoor creation");
+      if (rejectNextCreation) {
+        rejectNextCreation = false;
+        throw Object.assign(new Error("미래의 출발 시각을 선택해주세요."), { code: "functions/invalid-argument" });
+      }
+      const key = "fixture.indoor.created";
+      const previous = localStorage.getItem(key);
+      if (previous && previous !== JSON.stringify({ requestId, meeting })) throw new Error("Duplicate or different indoor creation");
+      localStorage.setItem(key, JSON.stringify({ requestId, meeting }));
+      created = { ...meeting, hostId: user.uid, id: "created" };
+      if (!previous && params.has("fail-first-create")) throw new Error("Fixture lost response after creation");
+      return { eventId: created.id };
+    }
     if (groupId !== group.id || created) throw new Error("unexpected creation");
     if (failNextCreation) {
       failNextCreation = false;
@@ -81,11 +104,13 @@ export const getVisibleEventPage = async () => ({ docs: [], nextCursor: null });
 export const useClubMeeting = (id?: string) => {
   const finished = id === past.id && params.has("past");
   const showingDeparture = id === departure.id && params.has("departure");
-  const meeting = showingDeparture ? departure : finished ? past : created?.id === id ? created : undefined;
+  const stored = params.has("converted") && id === "created" && localStorage.getItem("fixture.indoor.created");
+  const meeting = showingDeparture ? departure : finished ? past : created?.id === id ? created : stored
+    ? { ...JSON.parse(stored).meeting as Meeting, id: "created", hostId: "fixture-member" } : undefined;
   return {
     data: meeting ? {
       eventId: id, groupId: group.id, meeting, revision: 1, isHost: !showingDeparture || role === "leader",
-      rideStatus: meeting.status === "cancelled" ? "CANCELLED" : finished ? "FINISHED" : "OPEN",
+      rideStatus: meeting.status === "cancelled" ? "CANCELLED" : (finished || (showingDeparture && params.has("finished"))) ? "FINISHED" : "OPEN",
       noticeNextCursor: showingDeparture && role === "leader" ? "older" : undefined,
       members: [
         { id: user.uid, name: user.displayName },

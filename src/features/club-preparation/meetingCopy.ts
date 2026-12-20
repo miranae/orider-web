@@ -72,3 +72,14 @@ export function resetMeetingDraft(uid: string, requestScope: string, draftNamesp
   clearDraft(`${draftNamespace}.${draftScope(newClubMeeting(), false)}`);
   clearMeetingRequestId(uid, requestScope);
 }
+
+export function newIndoorFollowUp(title: string): Meeting {
+  const time = "20:00";
+  return {
+    ...newClubMeeting(),
+    title,
+    venue: "indoor",
+    time,
+    joins: [{ id: "main", place: "", time }],
+  };
+}
