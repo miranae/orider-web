@@ -4,11 +4,13 @@ import { useTranslation } from "react-i18next";
 import { preserveActionPosition } from "../../utils/preserveActionPosition";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { logClientError } from "../../services/errorLogger";
+import { IndoorFollowUpCourseChanged, normalizeIndoorFollowUp } from "./indoorFollowUp";
 import { mt } from "./meetingText";
 import { twoDecimals } from "./checkpointPresentation";
 import { useEffect, useId, useRef, useState } from "react";
 import { ExternalLink, MapPin } from "lucide-react";
 import { Button, buttonClass } from "../../theme/components/Button";
+import { Alert } from "../../theme/components/Alert";
 import { Checkbox } from "../../theme/components/Checkbox";
 import { Disclosure } from "../../theme/components/Disclosure";
 import { Stack } from "../../theme/components/Stack";
@@ -71,6 +73,8 @@ export default function MeetingForm({
   initialRevision,
   reopen = false,
   reopenDraft,
+  indoorFollowUp = false,
+  initialOriginalCourseId,
   english = false,
   focusCourseReady = false,
   focusCoursePreparation = false,
@@ -78,7 +82,7 @@ export default function MeetingForm({
 }: {
   state: State;
   initial: Meeting;
-  onSave: (m: Meeting, baseRevision?: number) => void | Promise<void>;
+  onSave: (m: Meeting, baseRevision?: number, originalCourseId?: string) => void | Promise<void>;
   onClose: () => void;
   draftNamespace?: string;
   /** 마지막으로 누른 선택을 기억할 회원. 없으면 기억하지 않는다. */
@@ -86,6 +90,8 @@ export default function MeetingForm({
   initialRevision?: number;
   reopen?: boolean;
   reopenDraft?: Meeting;
+  indoorFollowUp?: boolean;
+  initialOriginalCourseId?: string;
   english?: boolean;
   /** 「최종 코스 준비 중」 칩에서 들어왔을 때 접힌 코스 섹션을 펼치고 확정 칸에 초점을 둔다. */
   focusCourseReady?: boolean;
@@ -113,7 +119,7 @@ export default function MeetingForm({
     return { ...meeting, kindId, venue, time,
       joins: meeting.joins.map((join, index) => ({ ...join, time: index ? shiftMeetingTime(join.time, meeting.time, time) : time })) };
   };
-  const [draft, setDraft] = useState<Meeting>(() => withChoices(
+  const [draft, setDraft] = useState<Meeting>(() => indoorFollowUp ? initial : withChoices(
     recovery.meeting
       ? {
           ...(reopenDraft ?? recovery.meeting),
@@ -126,8 +132,13 @@ export default function MeetingForm({
   const [fullEditor, setFullEditor] = useState(() => reopen &&
     (!draft.venue || (draft.venue === "outdoor" && (!draft.place.trim() || needsCourseStartPlace))));
   const [stopText, setStopText] = useState(
-    (reopenDraft ?? recovery.meeting ?? initial).courseStops?.join("\n") ?? "",
+    (indoorFollowUp ? initial : reopenDraft ?? recovery.meeting ?? initial).courseStops?.join("\n") ?? "",
   );
+  const [originalCourseId, setOriginalCourseId] = useState(initialOriginalCourseId);
+  const [indoorMinutes, setIndoorMinutes] = useState(recovery.indoorMinutes ?? "");
+  const validMinutes = /^\d+$/.test(indoorMinutes) && Number.isSafeInteger(Number(indoorMinutes)) && Number(indoorMinutes) > 0;
+  const durationText = journeyText("indoorFollowUp.durationText", { count: Number(indoorMinutes) });
+  const changedCourseMessage = journeyText("indoorFollowUp.courseChanged");
   const [saveError, setSaveError] = useState(recovery.error ?? "");
   const [preview, setPreview] = useState(false);
   const [dateConfirmed, setDateConfirmed] = useState(false);
@@ -272,6 +283,10 @@ export default function MeetingForm({
     const meeting = completeDraft();
     if (!indoor) return { ...meeting, courseReady: hasCourse(meeting) && meeting.courseReady };
     const place = mt(INDOOR_PLACE);
+    if (indoorFollowUp) return normalizeIndoorFollowUp({
+      ...meeting,
+      description: [durationText, meeting.description].filter(Boolean).join("\n\n"),
+    }, place);
     // 원래 실내였거나 구분 전에 만든 모임: 빈 집결 장소만 채우고 나머지 안내는 손대지 않는다.
     if (existing && initial.venue !== "outdoor") {
       if (meeting.place.trim()) return meeting;
@@ -354,9 +369,11 @@ export default function MeetingForm({
         },
         baseRevision,
         autoPlace.current ?? undefined,
+        indoorFollowUp ? indoorMinutes : undefined,
+        originalCourseId,
         isConversion ? sourceDirect : undefined,
       );
-      setSaveError("");
+      setSaveError(current => indoorFollowUp && current === changedCourseMessage ? current : "");
     } catch (failure) {
       logClientError("MeetingForm.writeDraft", new Error("Browser draft storage write failed"), {
         errorName: failure instanceof Error || failure instanceof DOMException ? failure.name : undefined,
@@ -367,7 +384,7 @@ export default function MeetingForm({
         ),
       );
     }
-  }, [draft, stopText, scope, recovery.error, baseRevision, firebaseServices, isConversion, sourceDirect]);
+  }, [draft, stopText, scope, recovery.error, baseRevision, firebaseServices, indoorFollowUp, indoorMinutes, originalCourseId, changedCourseMessage, isConversion, sourceDirect]);
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
@@ -391,7 +408,7 @@ export default function MeetingForm({
   };
   const submit = async () => {
     if (conversion || savingRef.current || (requiresOutdoorConfirmation && !outdoorChangesConfirmed)) return;
-    if (startNotFuture()) return;
+    if (startNotFuture() || (indoorFollowUp && !validMinutes)) return;
     if (!draft.venue) {
       failWithFix(mt("실내 모임인지 실외 모임인지 선택해주세요."), "venue");
       return;
@@ -414,10 +431,18 @@ export default function MeetingForm({
     // 성공하면 다시 켜지 않는다 — 상세로 넘어가지 못하고 이 화면에 남아도 같은 모임을 또 만들지 않게(#2362).
     let saved = false;
     try {
-      await onSave(meetingToSave(), baseRevision);
+      if (indoorFollowUp) await onSave(meetingToSave(), baseRevision, originalCourseId);
+      else await onSave(meetingToSave(), baseRevision);
       saved = true;
       clearDraft(scope);
     } catch (error) {
+      if (indoorFollowUp && error instanceof IndoorFollowUpCourseChanged) {
+        setDraft(current => clearCourse(current));
+        setOriginalCourseId(undefined);
+        setStopText("");
+        setDateConfirmed(false);
+        goFix("course");
+      }
       setSaveError(
         error instanceof Error
           ? error.message
@@ -505,6 +530,11 @@ export default function MeetingForm({
       return;
     }
     if (!formRef.current?.reportValidity()) return;
+    if (indoorFollowUp && !validMinutes) {
+      setSaveError(journeyText("indoorFollowUp.durationInvalid"));
+      document.getElementById("indoor-follow-up-minutes")?.focus();
+      return;
+    }
     if (!conversion && (!draft.date || !draft.time || startNotFuture())) {
       if (!draft.date || !draft.time) failWithFix(mt("날짜와 시각을 선택해주세요."), "date");
       goFix("date");
@@ -615,6 +645,11 @@ export default function MeetingForm({
           {conversion && <MeetingSourceReview source={conversion.source} english={english}
             direct={sourceDirect} onDirectChange={setSourceDirect} draft={draft} />}
           <p>{draft.description}</p>
+          {indoorFollowUp && <>
+            <p>{durationText}</p>
+            <p>{journeyText("clubMeetingPageCopy.select_this_meeting_on_the_app")}</p>
+            <p>{journeyText("indoorFollowUp.sharing")}</p>
+          </>}
           <p>
             {meetingVenueLabel(draft.venue)} · {meetingDateTimeLabel(draft.date, draft.time, locale)}
             {indoor ? "" : ` · ${draft.place}`}
@@ -622,6 +657,7 @@ export default function MeetingForm({
           <CoursePreview
             meeting={completeDraft()}
             summary={<CourseSummary meeting={completeDraft()} />}
+            showDirections={!indoor}
             onConfirmCourse={saving ? undefined : requestCourseReadyFocus}
             onPrepareCourse={saving ? undefined : () => goFix("course")}
           />
@@ -761,7 +797,7 @@ export default function MeetingForm({
             }
             patch(change);
           }} />}
-        <fieldset className="cp-venue-choice" aria-describedby="meeting-venue-hint">
+        {!indoorFollowUp && <fieldset className="cp-venue-choice" aria-describedby="meeting-venue-hint">
           <legend className="sr-only">{mt("실내 / 실외")}</legend>
           <div className="cp-venue-options">
             {MEETING_VENUE_OPTIONS.map((option) => (
@@ -786,7 +822,7 @@ export default function MeetingForm({
               ? mt("이 모임은 아직 실내·실외가 정해지지 않았어요. 저장하려면 선택해주세요.")
               : mt(MEETING_VENUE_OPTIONS.find((option) => option.value === draft.venue)?.hint ?? "실내 모임만 앱 실내 라이딩의 신청한 모임에 나타납니다.")}
           </p>
-        </fieldset>
+        </fieldset>}
         {pendingVenue && (
           <section className="cp-import-confirm" role="region" aria-label={mt("실내·실외 변경 확인")}>
             <h3>{mt("고른 코스를 비울까요?")}</h3>
@@ -879,6 +915,7 @@ export default function MeetingForm({
         </Field>
         <section className="cp-course-section">
           <h3 className="ds-field__label">{draft.venue === "outdoor" ? journeyText("journey.optionalCourse") : mt("코스")}</h3>
+          {indoorFollowUp && !draft.courseSource && <Alert variant="info">{journeyText("indoorFollowUp.chooseCourse")}</Alert>}
         <CoursePreparation
           meeting={completeDraft()}
           onChange={(next) => {
@@ -887,6 +924,10 @@ export default function MeetingForm({
             const title = courseTitle(next.courseSource);
             const untouched = !next.title.trim() || next.title === courseTitle(draft.courseSource);
             const newCourse = !sameCourseSource(next.courseSource, draft.courseSource);
+            if (newCourse && indoorFollowUp) {
+              setOriginalCourseId(undefined);
+              setSaveError("");
+            }
             const updated = title && untouched && newCourse ? { ...next, title } : next;
             // 집결 장소가 비었거나, 자동으로 채운 그대로거나, 코스 출발 지점이면 새 코스의 출발 지점을 따른다.
             // 위치를 모르는 코스로 바꾸면 비워서 주최자가 적게 한다. 주최자가 직접 적은 장소는 건드리지 않는다.
@@ -907,6 +948,10 @@ export default function MeetingForm({
           onModeChoose={(courseMode) => rememberMeetingChoice(choicesUid, { courseMode })}
         />
         </section>
+        {indoorFollowUp && <Field label={journeyText("indoorFollowUp.duration")} htmlFor="indoor-follow-up-minutes">
+          <Input id="indoor-follow-up-minutes" type="number" min={1} step={1} required
+            value={indoorMinutes} onChange={event => setIndoorMinutes(event.target.value)} />
+        </Field>}
         <Disclosure title={mt("자세한 설정")}>
         <div className="cp-form-grid cp-form-grid--pair">
           <Field label={mt("모임 종류")} htmlFor="meeting-kind">
@@ -966,7 +1011,7 @@ export default function MeetingForm({
         <Field label={mt("모집 소개")} htmlFor="meeting-description">
           <Textarea
             id="meeting-description"
-            maxLength={12000}
+            maxLength={indoorFollowUp ? 11800 : 12000}
             rows={3}
             value={draft.description}
             onChange={(e) => patch({ description: e.target.value })}

@@ -349,6 +349,79 @@ test("cancelled departure retains the notice and place without directions", asyn
   await page.screenshot({ path: info.outputPath("departure-cancelled.png"), animations: "disabled" });
 });
 
+test("an outdoor conversion creates a separate indoor meeting and recovers the same saved request from another tab", async ({ page, context }, info) => {
+  const entry = "/e2e/fixtures/club-meeting-entry.html?lang=ko&departure=1&converted=lara&cancelled=1&fail-first-create=1";
+  await page.goto(entry);
+  await expect(page.getByText("우천으로 전체 취소")).toBeVisible();
+  await page.getByRole("link", { name: "가상라이딩 새로 만들기" }).click();
+  await expect(page.getByRole("radio", { name: /실외/ })).toHaveCount(0);
+  await expect(page.getByRole("tab")).toHaveText(["앱 실내 코스"]);
+  await page.getByRole("listitem").filter({ hasText: "남산 순환로" })
+    .getByRole("button", { name: "이 코스 가져오기" }).click();
+  await expect(page.locator(".cp-imported-summary")).toContainText("남산 순환로");
+  await page.getByRole("spinbutton", { name: "예상 주행 시간(분)" }).fill("45");
+  await pickMeetingDay(page, "10월 25일 (금)");
+  await page.getByRole("button", { name: "모집글 미리보기" }).click();
+  await expect(page.getByText(/예상 주행 시간 45분/)).toBeVisible();
+  await expect(page.getByText(/실내 자전거와 트레이너를 연결/)).toBeVisible();
+  await expect(page.getByText(/강변공원 광장|방아교/)).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("indoor-follow-up-preview.png"), fullPage: true });
+  await page.getByRole("checkbox", { name: /개최하는 모임이 맞습니다/ }).check();
+  await page.getByRole("button", { name: "모집 시작" }).click();
+  await expect(page.getByRole("button", { name: "저장 결과 확인" })).toBeVisible();
+
+  const other = await context.newPage();
+  await other.clock.setFixedTime("2030-10-20T09:00:00+09:00");
+  await other.goto(entry + "&follow-up=1");
+  await other.getByRole("button", { name: "저장 결과 확인" }).click();
+  await expect(other.getByTestId("flow-location")).toHaveText("/ko/club/fixture/meetings/created");
+  await expect(other.getByRole("heading", { name: "주말 강변 라이딩 · 가상라이딩" })).toBeVisible();
+  await expect(other.getByText(/예상 주행 시간 45분/)).toBeVisible();
+  await expect(other.getByText(/강변공원 광장|방아교/)).toHaveCount(0);
+  await page.bringToFront();
+  await page.getByRole("button", { name: "저장 결과 확인" }).click();
+  await expect(page.getByTestId("flow-location")).toHaveText("/ko/club/fixture/meetings/created");
+  await page.goto(entry);
+  await expect(page.getByText("우천으로 전체 취소")).toBeVisible();
+  await expect(page.getByText("강변공원 광장", { exact: true }).first()).toBeVisible();
+});
+
+test("the converted-source action is offered to members for open and finished outdoor meetings only with provenance", async ({ page }) => {
+  const entry = "/e2e/fixtures/club-meeting-entry.html?lang=ko&departure=1";
+  await page.goto(entry);
+  await expect(page.getByRole("link", { name: "가상라이딩 새로 만들기" })).toHaveCount(0);
+  await page.goto(entry + "&follow-up=1");
+  await expect(page.getByText("이 모임에서 가상라이딩을 개설할 수 없어요.")).toBeVisible();
+  await page.goto(entry + "&converted=workshop");
+  await page.getByRole("link", { name: "가상라이딩 새로 만들기" }).click();
+  await expect(page.getByText(/진행 예정/)).toBeVisible();
+  const otherAccount = entry + "&converted=workshop&finished=1&mapped-course=1&role=leader";
+  await page.goto(otherAccount);
+  await page.getByRole("link", { name: "가상라이딩 새로 만들기" }).click();
+  await expect(page.getByText(/· 종료/)).toBeVisible();
+  await expect(page.locator(".cp-imported-summary")).toContainText("한강 자전거길");
+});
+
+test("a definitive indoor creation rejection restores an editable draft", async ({ page }) => {
+  await page.goto("/e2e/fixtures/club-meeting-entry.html?lang=ko&departure=1&converted=lara&mapped-course=1&reject-first-create=1");
+  await page.getByRole("link", { name: "가상라이딩 새로 만들기" }).click();
+  await expect(page.locator(".cp-imported-summary")).toContainText("한강 자전거길");
+  await page.getByRole("textbox", { name: "모임 이름" }).fill("우천 대체 실내 모임");
+  await page.getByRole("spinbutton", { name: "예상 주행 시간(분)" }).fill("45");
+  await pickMeetingDay(page, "10월 25일 (금)");
+  await page.getByRole("button", { name: "모집글 미리보기" }).click();
+  await page.getByRole("checkbox", { name: /개최하는 모임이 맞습니다/ }).check();
+  await page.getByRole("button", { name: "모집 시작" }).click();
+  await expect(page.getByRole("textbox", { name: "모임 이름" })).toHaveValue("우천 대체 실내 모임");
+  await expect(page.getByRole("spinbutton", { name: "예상 주행 시간(분)" })).toHaveValue("45");
+  await expect(page.getByRole("button", { name: "저장 결과 확인" })).toHaveCount(0);
+  await pickMeetingDay(page, "10월 26일 (토)");
+  await page.getByRole("button", { name: "모집글 미리보기" }).click();
+  await page.getByRole("checkbox", { name: /개최하는 모임이 맞습니다/ }).check();
+  await page.getByRole("button", { name: "모집 시작" }).click();
+  await expect(page.getByTestId("flow-location")).toHaveText("/ko/club/fixture/meetings/created");
+});
+
 test("Lara list and calendar open the same recovery draft", async ({ page }, info) => {
   const modern = info.project.name === "mobile";
   await page.goto(`/e2e/fixtures/club-meeting-entry.html?lang=ko&lara${modern ? "&modern" : ""}`);

@@ -47,7 +47,7 @@ describe("source draft defaults and storage", () => {
     const regular = "first.club-lara.new.new-new";
     const conversion = "source:first.club-lara.lara:30162577:1.new-new";
     writeDraft(regular, { ...newClubMeeting(), title: "일반 모임" });
-    writeDraft(conversion, { ...meetingFromSource(source, "tour"), title: "변환 초안" }, undefined, undefined, true);
+    writeDraft(conversion, { ...meetingFromSource(source, "tour"), title: "변환 초안" }, undefined, undefined, undefined, undefined, true);
     expect(latestDraft().meeting?.title).toBe("일반 모임");
     expect(readDraft(conversion)).toMatchObject({ meeting: { title: "변환 초안", capacity: 0 }, sourceDirect: true });
     expect(readDraft(conversion.replace("first", "second"))).toEqual({});
