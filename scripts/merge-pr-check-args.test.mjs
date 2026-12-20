@@ -82,6 +82,7 @@ const validCases = [
   [["--self-review-file", "relative.json", "123", check]],
   [[check, "123", "--review-since", "HEAD~1"]],
   [[check, "123", "--test-file", "one.test.ts", "--test-file", "two.test.ts"]],
+  [[check, "123", "--no-merge", "--keep-worktree", "--prebuild"]],
 ];
 
 const invalidCases = [
@@ -102,6 +103,8 @@ const invalidCases = [
     [[], [""], ["--no-merge"]].map((values) => [[check, "123", option, ...values], /값이 필요|경로가 필요/])),
   [["123", "--self-review-file", check], /경로가 필요/],
   [["123", "--review-since", check], /REF 값이 필요/],
+  [[check, "123", "--prebuild"], /--no-merge 와 함께/],
+  [[check, "123", "--no-merge", "--prebuild", accept, "456"], /--no-merge 와 함께/, pinned],
 ];
 
 for (const pathKind of ["emptyPath", "stubPath"]) {
@@ -150,5 +153,14 @@ test("regular invocations reach repository setup with existing argument behavior
     const result = fixture.run(args, fixture.stubPath);
     assert.equal(result.status, 87, result.stderr);
     assert.equal(readFileSync(fixture.calls, "utf8"), precedingCalls + "git rev-parse --show-toplevel\n");
+  }
+});
+
+test("pre-check runs only ESLint and typecheck; tests move to the merge round", () => {
+  const source = readFileSync(new URL("./merge-pr.sh", import.meta.url), "utf8");
+  const pattern = new RegExp(source.match(/^PREBUILD_STEPS='(.+)'$/m)?.[1] ?? "^$");
+  for (const step of ["ESLint budget", "TypeScript typecheck"]) assert.ok(pattern.test(step), step);
+  for (const step of ["embedded Firebase isolation", "targeted Vitest", "test:contracts", "full Vitest", "build", "e2e"]) {
+    assert.ok(!pattern.test(step), step);
   }
 });
