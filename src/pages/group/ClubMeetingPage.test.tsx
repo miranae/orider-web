@@ -2,10 +2,12 @@ import { EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "../.
 import { getCurrentUser, mockSignInWithPopup, mockCallableInvocations, setCallableImplementation, setCallableResult, setDocData, simulateLogin } from "../../__tests__/mocks/firebase";
 import { track } from "../../services/analytics";
 import { clearMeetingInvite, saveMeetingSession, stashMeetingInvite } from "../../features/group/meetingInviteEntry";
+import type { MeetingInviteSummary } from "../../features/group/meetingInviteApi";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { Route, Routes } from "react-router-dom";
+import { Link, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
+import { FirebaseServicesProvider, useFirebaseServices, type FirebaseServices } from "../../contexts/FirebaseServicesContext";
 import ClubMeetingPage from "./ClubMeetingPage";
 import { loadSavedCourse } from "../../features/club-preparation/courseCatalog";
 import { writeDraft } from "../../features/club-preparation/meetingDrafts";
@@ -110,10 +112,13 @@ function show(mode: "new" | "detail" | "edit", route?: string, options: {
   authenticated?: boolean;
   host?: (path: string) => void;
   capabilities?: string[];
+  nextRoute?: string;
+  services?: FirebaseServices;
 } = {}) {
   const page = () => (
     <EmbeddedNavigationContext.Provider value={options.host ?? null}>
     <EmbeddedHostCapabilitiesContext.Provider value={options.capabilities ?? []}>
+    {options.nextRoute && <Link to={options.nextRoute}>다른 모임 열기</Link>}
     <Routes>
       <Route
         path={`/:lang/club/:groupId/meetings/${mode === "new" ? "new" : ":meetingId" + (mode === "edit" ? "/edit" : "")}`}
@@ -131,7 +136,10 @@ function show(mode: "new" | "detail" | "edit", route?: string, options: {
     </EmbeddedHostCapabilitiesContext.Provider>
     </EmbeddedNavigationContext.Provider>
   );
-  const view = renderWithProviders(page(),
+  const content = () => options.services
+    ? <FirebaseServicesProvider services={options.services}>{page()}</FirebaseServicesProvider>
+    : page();
+  const view = renderWithProviders(content(),
     {
       route:
         route ??
@@ -139,7 +147,7 @@ function show(mode: "new" | "detail" | "edit", route?: string, options: {
       authenticated: options.authenticated ?? true,
     },
   );
-  return { ...view, rerenderPage: () => view.rerender(page()) };
+  return { ...view, rerenderPage: () => view.rerender(content()) };
 }
 beforeEach(() => {
   localStorage.clear();
@@ -160,10 +168,253 @@ afterEach(() => {
 });
 
 describe("meeting link access", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   function invite() {
     window.history.replaceState(null, "", "/ko/m/club/event?invite=ABCD2345");
     stashMeetingInvite();
   }
+
+  function visibility(state: "hidden" | "visible") {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+    document.dispatchEvent(new Event("visibilitychange"));
+  }
+
+  function summaryCalls() {
+    return mockCallableInvocations.filter(call => call.name === "getClubMeetingInviteSummary");
+  }
+
+  function pendingSummary() {
+    let resolve!: (value: { data: MeetingInviteSummary }) => void;
+    let reject!: (reason: Error) => void;
+    const response = new Promise<{ data: MeetingInviteSummary }>((onResolve, onReject) => {
+      resolve = onResolve;
+      reject = onReject;
+    });
+    setCallableImplementation("getClubMeetingInviteSummary", () => response);
+    return { resolve, reject };
+  }
+
+  function resumeTab() {
+    act(() => visibility("hidden"));
+    return act(async () => visibility("visible"));
+  }
+
+  it("refreshes a cancelled invitation once when the tab and page resume", async () => {
+    control.role = null;
+    show("detail", undefined, { authenticated: false });
+    expect(await screen.findByRole("button", { name: "참석하기" })).toBeEnabled();
+    expect(summaryCalls()).toHaveLength(1);
+
+    setCallableResult("getClubMeetingInviteSummary", { data: { status: "cancelled" } });
+    act(() => visibility("hidden"));
+    expect(screen.queryByText("Weekend ride")).toBeNull();
+    expect(screen.queryByRole("button", { name: "참석하기" })).toBeNull();
+    await act(async () => {
+      visibility("visible");
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      window.dispatchEvent(new Event("focus"));
+    });
+    expect(await screen.findByText("취소된 모임이에요.")).toBeVisible();
+    expect(screen.queryByText("Weekend ride")).toBeNull();
+    expect(screen.queryByRole("button", { name: "참석하기" })).toBeNull();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
+    expect(summaryCalls()).toEqual(Array.from({ length: 2 }, () => ({
+      name: "getClubMeetingInviteSummary", data: { groupId: "club", meetingId: "event" },
+    })));
+  });
+
+  it("ignores focus and normal pageshow, then checks once on a persisted pageshow alone", async () => {
+    control.role = null;
+    const view = show("detail", undefined, { authenticated: false });
+    await screen.findByText("Weekend ride");
+    await act(async () => {
+      window.dispatchEvent(new PageTransitionEvent("pageshow"));
+      window.dispatchEvent(new Event("focus"));
+      visibility("visible");
+    });
+    expect(summaryCalls()).toHaveLength(1);
+
+    setCallableResult("getClubMeetingInviteSummary", { data: { status: "deleted" } });
+    await act(async () => {
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    });
+    expect(await screen.findByText("삭제된 모임이에요.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "참석하기" })).toBeNull();
+    expect(summaryCalls()).toHaveLength(2);
+    view.unmount();
+    await resumeTab();
+    expect(summaryCalls()).toHaveLength(2);
+  });
+
+  it("waits for visibility after a hidden cache restore and displays the new departure time", async () => {
+    control.role = null;
+    show("detail", undefined, { authenticated: false });
+    const format = new Intl.DateTimeFormat("ko", { dateStyle: "long", timeStyle: "short" });
+    const oldTime = format.format(1893560400000);
+    const newTime = format.format(1893646800000);
+    expect(await screen.findByText(oldTime)).toBeVisible();
+    act(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+    expect(screen.queryByText(oldTime)).toBeNull();
+
+    await act(async () => {
+      visibility("hidden");
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    });
+    expect(summaryCalls()).toHaveLength(1);
+    const latest = pendingSummary();
+    await act(async () => visibility("visible"));
+    expect(summaryCalls()).toHaveLength(2);
+    expect(screen.queryByText("거리 0 km")).toBeNull();
+    expect(screen.queryByRole("button", { name: "참석하기" })).toBeNull();
+
+    await act(async () => latest.resolve({ data: {
+      status: "open", title: "Weekend ride", clubName: "Private club", startTimeMs: 1893646800000,
+    } }));
+    expect(screen.getByText(newTime)).toBeVisible();
+    expect(screen.queryByText(oldTime)).toBeNull();
+    expect(screen.queryByText("거리 0 km")).toBeNull();
+    expect(screen.getByRole("button", { name: "참석하기" })).toBeEnabled();
+  });
+
+  it.each([
+    ["finished", "종료된 모임이에요."],
+    ["not-found", "이 초대 또는 모임을 이용할 수 없어요."],
+  ] as const)("shows the latest %s state after returning", async (status, notice) => {
+    control.role = null;
+    show("detail", undefined, { authenticated: false });
+    await screen.findByRole("button", { name: "참석하기" });
+    setCallableImplementation("getClubMeetingInviteSummary", () => {
+      if (status === "not-found") throw Object.assign(new Error("gone"), { code: "functions/not-found" });
+      return { data: { status } };
+    });
+    await resumeTab();
+    expect(screen.getByText(notice)).toBeVisible();
+    expect(screen.queryByText("Weekend ride")).toBeNull();
+    expect(screen.queryByRole("button", { name: "참석하기" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "다시 시도" })).toBeNull();
+  });
+
+  it.each(["success", "failure"] as const)("discards an earlier %s after another return", async outcome => {
+    control.role = null;
+    show("detail");
+    await screen.findByText("Weekend ride");
+    const old = pendingSummary();
+    await resumeTab();
+    expect(summaryCalls()).toHaveLength(2);
+    setCallableImplementation("getClubMeetingInviteSummary", () => ({ data: { status: "cancelled" } }));
+    await resumeTab();
+    expect(summaryCalls()).toHaveLength(3);
+    await act(async () => {
+      if (outcome === "success") old.resolve({ data: {
+        status: "open", title: "Expired departure", clubName: "Club", startTimeMs: 1893560400000,
+      } });
+      else old.reject(new Error("old request failed"));
+    });
+    expect(screen.getByText("취소된 모임이에요.")).toBeVisible();
+    expect(screen.queryByText("Expired departure")).toBeNull();
+    expect(screen.queryByRole("button", { name: "다시 시도" })).toBeNull();
+  });
+
+  it("checks a new meeting independently of a pending summary for the previous link", async () => {
+    control.role = null;
+    const previous = pendingSummary();
+    show("detail", undefined, { authenticated: false, nextRoute: "/ko/club/next-club/meetings/next-event" });
+    await waitFor(() => expect(summaryCalls()).toHaveLength(1));
+    setCallableImplementation("getClubMeetingInviteSummary", () => ({ data: {
+      status: "open", title: "Next club ride", clubName: "Next club", startTimeMs: 1893560400000,
+    } }));
+    fireEvent.click(screen.getByRole("link", { name: "다른 모임 열기" }));
+    expect(await screen.findByText("Next club ride")).toBeVisible();
+    await act(async () => previous.resolve({ data: { status: "cancelled" } }));
+    expect(screen.getByText("Next club ride")).toBeVisible();
+    expect(screen.queryByText("취소된 모임이에요.")).toBeNull();
+    expect(summaryCalls().map(call => call.data)).toEqual([
+      { groupId: "club", meetingId: "event" },
+      { groupId: "next-club", meetingId: "next-event" },
+    ]);
+  });
+
+  it("loads only after a hidden mount becomes visible and discards a response from replaced services", async () => {
+    control.role = null;
+    visibility("hidden");
+    const old = pendingSummary();
+    // Keep the provider mounted when changing the service instance for the same link.
+    let services!: FirebaseServices;
+    function CaptureServices() {
+      services = useFirebaseServices();
+      return null;
+    }
+    const probe = renderWithProviders(<CaptureServices />);
+    probe.unmount();
+    const options = { authenticated: false, services };
+    const view = show("detail", undefined, options);
+    expect(summaryCalls()).toHaveLength(0);
+    await act(async () => visibility("visible"));
+    expect(summaryCalls()).toHaveLength(1);
+
+    setCallableImplementation("getClubMeetingInviteSummary", () => ({ data: { status: "finished" } }));
+    options.services = { ...services };
+    view.rerenderPage();
+    expect(await screen.findByText("종료된 모임이에요.")).toBeVisible();
+    await act(async () => old.reject(new Error("old services failed")));
+    expect(screen.getByText("종료된 모임이에요.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "다시 시도" })).toBeNull();
+    expect(summaryCalls()).toHaveLength(2);
+  });
+
+  it("shows a summary error and allows retry while preserving the approval result", async () => {
+    control.role = null;
+    setDocData("users/test-uid/group_requests/pending", { groupId: "club", status: "pending" });
+    saveMeetingSession({ groupId: "club", meetingId: "event", at: Date.now(), uid: "test-uid", requestId: "applied",
+      result: { membership: "pending", attendance: "pending_approval", joinRequestId: "pending" },
+    });
+    show("detail");
+    const approval = "승인되면 자동으로 참석 처리돼요.";
+    expect(await screen.findByText(approval)).toBeVisible();
+    setCallableImplementation("getClubMeetingInviteSummary", () => {
+      throw Object.assign(new Error("offline"), { code: "functions/unavailable" });
+    });
+    await resumeTab();
+    expect(screen.getByText("모임 정보를 불러오지 못했어요.")).toBeVisible();
+    expect(screen.queryByText("Weekend ride")).toBeNull();
+    expect(screen.queryByRole("button", { name: "참석하기" })).toBeNull();
+
+    const latest = pendingSummary();
+    const retry = screen.getByRole("button", { name: "다시 시도" });
+    await act(async () => {
+      fireEvent.click(retry);
+      fireEvent.click(retry);
+    });
+    expect(summaryCalls()).toHaveLength(3);
+    expect(screen.queryByText(approval)).toBeNull();
+    await act(async () => latest.resolve({ data: {
+      status: "live", title: "Weekend ride", clubName: "Club", startTimeMs: 1893560400000,
+    } }));
+    expect(screen.getByText("이미 시작한 모임이에요.")).toBeVisible();
+    expect(screen.getByText(approval)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "참석하기" })).toBeNull();
+    expect(mockCallableInvocations.some(call => call.name === "joinGroupAndAttendMeeting")).toBe(false);
+  });
+
+  it("keeps an invite login pending during refresh and permits a new attempt after cancellation", async () => {
+    control.role = null;
+    invite();
+    show("detail", undefined, { authenticated: false });
+    fireEvent.click(await screen.findByRole("button", { name: "참석하기" }));
+    expect(await screen.findByRole("dialog")).toBeVisible();
+    await resumeTab();
+    expect(summaryCalls()).toHaveLength(2);
+    expect(screen.getByRole("dialog")).toBeVisible();
+    expect(screen.getByRole("button", { name: "참석하기", hidden: true })).toBeDisabled();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "닫기" }));
+    const attend = await screen.findByRole("button", { name: "참석하기" });
+    await waitFor(() => expect(attend).toBeEnabled());
+    fireEvent.click(attend);
+    expect(await screen.findByRole("dialog")).toBeVisible();
+    expect(mockCallableInvocations.some(call => call.name === "joinGroupAndAttendMeeting")).toBe(false);
+  });
 
   it("shows a private meeting summary and submits once after an explicit click and login", async () => {
     control.role = null;
@@ -201,8 +452,16 @@ describe("meeting link access", () => {
     show("detail", undefined, { authenticated: false });
     fireEvent.click(await screen.findByRole("button", { name: "참석하기" }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    const signedOut = pendingSummary();
+    await resumeTab();
+    expect(summaryCalls()).toHaveLength(2);
+    setCallableImplementation("getClubMeetingInviteSummary", () => ({ data: {
+      status: "open", title: "New account's ride", clubName: "Club", startTimeMs: 1893560400000,
+    } }));
     act(() => simulateLogin({ uid: "other-account", isAnonymous: false }));
     expect(await screen.findByRole("button", { name: "참석하기" })).toBeEnabled();
+    await act(async () => signedOut.resolve({ data: { status: "cancelled" } }));
+    expect(screen.getByText("New account's ride")).toBeVisible();
     expect(mockCallableInvocations.filter(call => call.name === "joinGroupAndAttendMeeting")).toEqual([]);
   });
 
@@ -248,8 +507,10 @@ describe("meeting link access", () => {
     saveMeetingSession({ groupId: "club", meetingId: "event", at: Date.now(), uid: "test-uid", requestId: "applied",
       result: { membership: "pending", attendance: "pending_approval", joinRequestId: "pending" },
     });
-    setCallableResult("getClubMeetingInviteSummary", { data: { status: "cancelled" } });
     show("detail");
+    expect(await screen.findByText("승인되면 자동으로 참석 처리돼요.")).toBeVisible();
+    setCallableResult("getClubMeetingInviteSummary", { data: { status: "cancelled" } });
+    await resumeTab();
     expect(await screen.findByText("취소된 모임이에요.")).toBeInTheDocument();
     expect(screen.queryByText("승인되면 자동으로 참석 처리돼요.")).toBeNull();
   });
@@ -262,8 +523,6 @@ describe("meeting link access", () => {
       result: { membership: "pending", attendance: "pending_approval", joinRequestId: "pending" },
     });
     show("detail");
-    // The pending result is drawn alone while the summary loads and is remounted inside the summary card
-    // once it arrives, so wait for the card before holding on to the result node.
     expect(await screen.findByText("Weekend ride")).toBeInTheDocument();
     expect(screen.getByText("승인되면 자동으로 참석 처리돼요.")).toBeInTheDocument();
     await act(async () => {
@@ -315,7 +574,19 @@ describe("meeting link access", () => {
     });
     show("detail");
     fireEvent.click(await screen.findByRole("button", { name: "참석하기" }));
-    const retry = await screen.findByRole("button", { name: "다시 시도" });
+    await screen.findByRole("button", { name: "다시 시도" });
+    setCallableResult("getClubMeetingInviteSummary", { data: {
+      status: "live", title: "Weekend ride", clubName: "Club", startTimeMs: 1893560400000,
+    } });
+    await resumeTab();
+    expect(screen.getByText("이미 시작한 모임이에요.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "다시 시도" })).toBeNull();
+    expect(mockCallableInvocations.filter(call => call.name === "joinGroupAndAttendMeeting")).toHaveLength(1);
+    setCallableResult("getClubMeetingInviteSummary", { data: {
+      status: "open", title: "Weekend ride", clubName: "Club", startTimeMs: 1893560400000,
+    } });
+    await resumeTab();
+    const retry = screen.getByRole("button", { name: "다시 시도" });
     setCallableImplementation("joinGroupAndAttendMeeting", () => ({
       data: { membership: "active", attendance: "attending" },
     }));
