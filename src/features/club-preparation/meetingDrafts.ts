@@ -78,6 +78,20 @@ export function latestDraft(): {
   }
 }
 
+function tour08DraftKey(uid: string, groupId: string): string {
+  return "orider.tour08-source.v1:" + JSON.stringify([uid, groupId]);
+}
+
+export function readTour08Draft(uid: string, groupId: string): string | null {
+  if (!uid || !groupId) return null;
+  return localStorage.getItem(tour08DraftKey(uid, groupId));
+}
+
+export function writeTour08Draft(uid: string, groupId: string, value: string): void {
+  if (!uid || !groupId) return;
+  localStorage.setItem(tour08DraftKey(uid, groupId), value);
+}
+
 function parseDraft(value: unknown): Meeting {
   if (!value || typeof value !== "object")
     throw new Error("초안 형식이 올바르지 않습니다.");

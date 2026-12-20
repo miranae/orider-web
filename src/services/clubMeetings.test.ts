@@ -126,6 +126,22 @@ it("uses the injected meeting transport for reads and writes without default rea
   for (const name of ["listClubMeetings", "getClubMeetingSnapshot", "clubMeetingAttendance"]) expect(httpsCallable).toHaveBeenCalledWith(services.functions, name);
 });
 
+it("looks up a source with the injected callable and passes the departure separately", async () => {
+  const services = {
+    auth: { currentUser: { uid: "member" } },
+    functions: {},
+    ensureAppCheckReady: vi.fn(),
+  } as unknown as FirebaseServices;
+  const response = { result: "existing", eventId: "meeting", status: "FINISHED" };
+  api.call.mockResolvedValueOnce({ data: response });
+  const request = { groupId: "club", url: "https://www.tour08.co.kr/home/goods_view/index.asp", selNum: "265727" };
+
+  await expect(createClubMeetingsApi(services).getClubMeetingSourceDraft(request)).resolves.toEqual(response);
+  expect(services.ensureAppCheckReady).toHaveBeenCalledOnce();
+  expect(httpsCallable).toHaveBeenLastCalledWith(services.functions, "getClubMeetingSourceDraft");
+  expect(api.call).toHaveBeenLastCalledWith(request);
+});
+
 it("does not send a meeting write after the embedded session changes during attestation", async () => {
   const services = { auth: { currentUser: { uid: "first" } }, functions: {}, ensureAppCheckReady: vi.fn(async () => { (services.auth as unknown as { currentUser: unknown }).currentUser = { uid: "second" }; }) } as unknown as FirebaseServices;
   const before = api.call.mock.calls.length;
