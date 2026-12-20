@@ -4,6 +4,8 @@ import { httpsCallable } from "firebase/functions";
 import { ensureAppCheckReady, functions } from "./firebase";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import type { Meeting, MeetingTeam } from "../features/club-preparation/domain";
+import type { GetClubMeetingSourceDraft } from "./clubMeetingSourceContract";
+
 export interface MeetingDiscordView {
   available: boolean;
   isHost: boolean;
@@ -170,6 +172,8 @@ export function createClubMeetingsApi(services?: MeetingServices) {
     if (!current()) throw new Error("account_changed");
     return response.data;
   }
+  const getClubMeetingSourceDraft: GetClubMeetingSourceDraft = (request) =>
+    call("getClubMeetingSourceDraft", request);
 const createClubMeeting = (
   groupId: string,
   meeting: ClubMeeting,
@@ -259,7 +263,7 @@ const finishClubMeeting = (eventId: string, expectedRevision: number) =>
 const getClubMeetingDiscord = (eventId: string) => call<{eventId: string}, MeetingDiscordView>("getClubMeetingDiscord", {eventId});
 const openClubMeetingDiscord = (eventId: string) => call<{eventId: string}, MeetingDiscordView>("openClubMeetingDiscord", {eventId});
 const closeClubMeetingDiscord = (eventId: string) => call<{eventId: string}, MeetingDiscordView>("closeClubMeetingDiscord", {eventId});
-return { getClubMeetingDiscord, openClubMeetingDiscord, closeClubMeetingDiscord, createClubMeeting, updateClubMeeting, getClubMeetingSnapshot, getClubMeetingRecap, listClubMeetings, setClubMeetingRecruitment, cancelClubMeeting, clubMeetingAttendance, publishClubMeetingNotice, confirmClubMeetingNotice, saveClubMeetingTeams, finishClubMeeting };
+return { getClubMeetingSourceDraft, getClubMeetingDiscord, openClubMeetingDiscord, closeClubMeetingDiscord, createClubMeeting, updateClubMeeting, getClubMeetingSnapshot, getClubMeetingRecap, listClubMeetings, setClubMeetingRecruitment, cancelClubMeeting, clubMeetingAttendance, publishClubMeetingNotice, confirmClubMeetingNotice, saveClubMeetingTeams, finishClubMeeting };
 }
 
 // Resolve live default bindings when a request starts, after Firebase initialization.
