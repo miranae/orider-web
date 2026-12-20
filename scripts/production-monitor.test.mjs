@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, delimiter } from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classify, delayUntil, deploymentObservation, sourceAttemptPaths, isFeedApiUrl, isAppCheckUrl, resourceKind, isCompletedListenerCancellation, assertDeploymentCheckpoint } from './production-monitor-lib.mjs';
+import { classify, classifyLanding, combinedState, isVerifiedEmptyDiscovery, delayUntil, deploymentObservation, sourceAttemptPaths, isFeedApiUrl, isAppCheckUrl, resourceKind, isCompletedListenerCancellation, assertDeploymentCheckpoint } from './production-monitor-lib.mjs';
 const healthy = { httpStatus: 200, rootVisible: true, cards: 3, cardContentVisible: true };
 test('rendered shell and HTTP 200 do not prove a feed', () => {
   assert.equal(classify({ ...healthy, cards: 0 }), 'feed_timeout');
@@ -172,4 +172,45 @@ test('console and network diagnostics alone do not prove App Check rejection', (
     {url: 'https://content-firebaseappcheck.googleapis.com.evil.test/x', status: 403}]) {
     assert.equal(classify({...failed, dependencyErrors: [evidence]}), 'api_error');
   }
+});
+
+
+test('landing requires the correct final document and visible localized content', () => {
+  const landing = { locale: 'ko', destinationMatches: true, httpStatus: 200, documentLanguage: 'ko', headingVisible: true, homeLinkVisible: true };
+  assert.equal(classifyLanding(landing), 'healthy_landing');
+  assert.equal(classifyLanding({ ...landing, destinationMatches: false }), 'landing_wrong_destination');
+  assert.equal(classifyLanding({ ...landing, destinationMatches: false, navigationTimedOut: true }), 'landing_timeout');
+  assert.equal(classifyLanding({ ...landing, httpStatus: 404 }), 'landing_http_error');
+  for (const patch of [{ documentLanguage: 'en' }, { headingVisible: false }, { homeLinkVisible: false }]) {
+    assert.equal(classifyLanding({ ...landing, ...patch }), 'landing_content_error');
+  }
+  const base = 'https://orider.co.kr';
+  const aborted = { failure: 'net::ERR_ABORTED', classification: resourceKind('https://www.google.com/recaptcha/enterprise.js', base, 'script') };
+  assert.equal(aborted.classification, 'recaptcha');
+  assert.equal(classifyLanding({ ...landing, dependencyErrors: [aborted] }), 'healthy_landing');
+  assert.equal(classifyLanding({ ...landing, dependencyErrors: [aborted], chunkErrors: ['first-party script failed'] }), 'boot_or_chunk_error');
+});
+
+test('a locale succeeds only when its landing and public feed both succeed', () => {
+  for (const feed of ['healthy_cards', 'healthy_empty']) {
+    assert.equal(combinedState('healthy_landing', feed), feed);
+    assert.equal(combinedState('landing_content_error', feed), 'landing_content_error');
+  }
+  assert.equal(combinedState('healthy_landing', 'feed_timeout'), 'feed_timeout');
+  assert.equal(combinedState('landing_timeout', 'api_error'), 'api_error');
+  assert.equal(classify({ ...healthy, destinationMatches: false }), 'boot_error');
+});
+
+test('empty discovery proof rejects invalid, expired and error responses', () => {
+  const now = Date.now();
+  const result = { items: [], exhausted: true, nextCursor: null, totalCount: null,
+    consistency: 'current_authorized_seek_pages', order: 'startTime_desc', includesUndated: false, expiresAt: now + 1, scannedCount: 50 };
+  assert.equal(isVerifiedEmptyDiscovery({ result }, now), true);
+  assert.equal(isVerifiedEmptyDiscovery({ data: result }, now), true);
+  for (const patch of [{ items: [{}] }, { exhausted: false }, { nextCursor: 'next' }, { totalCount: 0 },
+    { consistency: 'invalid' }, { order: 'invalid' }, { includesUndated: true }, { expiresAt: now }, { scannedCount: 51 }]) {
+    assert.equal(isVerifiedEmptyDiscovery({ result: { ...result, ...patch } }, now), false);
+  }
+  assert.equal(isVerifiedEmptyDiscovery(null, now), false);
+  assert.equal(isVerifiedEmptyDiscovery({ result, error: { status: 'UNAVAILABLE' } }, now), false);
 });

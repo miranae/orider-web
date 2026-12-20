@@ -1,13 +1,20 @@
-# Production feed monitoring
+# Production landing and feed monitoring
 
-The checker reads anonymous Korean and English home feeds in separate Chromium
-contexts. Both the browser and the HTTP entry preflight use the locale home
-with a `monitor` query parameter. A bare first visit intentionally redirects to
-the introduction. The check reads production without writing data or deploying code. A visible activity
-link is required for a populated feed. A normal empty state requires both the
-explicit empty UI and a successful, exhausted discovery response matching the
-empty contract. A shell, HTTP 200, malformed/error response, loading timeout,
-main-application console API error, page exception or failed application script cannot count as success.
+The checker reads the anonymous Korean and English landing and public feed,
+using a fresh Chromium context for each visit. A bare locale home
+(`/ko/` or `/en/`) must navigate to its same-origin `/{locale}/about/` document.
+The final document must return HTTP 200 and show a heading and locale home link
+in the expected document language. The static introduction can pass without a
+React root or any feed data.
+
+The browser and HTTP entry preflight use the same `/{locale}/?monitor=<runId>`
+URL for the public feed. The browser must stay on the expected locale home and
+show rendered app content within `#root`. The loading shell and its contents
+do not count. A populated feed needs a visible activity link with substantive
+card content. An empty feed needs explicit empty UI and a successful, exhausted
+discovery response matching the empty contract. Page exceptions and failed
+application scripts fail either visit.
+
 The legacy Firestore transport does not have a verified empty contract here;
 an empty legacy feed fails closed as `unverified_empty`, rather than concealing
 an outage. The local fixture check proves valid empty versus HTTP-200 error
@@ -20,7 +27,13 @@ console/network summaries, and masked failure screenshots under
 `production-monitor-results/`. `latest.json` is atomically replaced after a real
 run. Set `MONITOR_RESULT_DIR` to keep this path stable outside a checkout.
 Each result includes Chromium version, live entry asset and SHA-256, locale/card
-counts and classified status. The workflow checkout log identifies the checker
+counts and classified status. Schema version 1 retains two locale checks.
+Each check has the existing feed diagnostics, a `feedState`, and a nested
+`landing` result with its own network and observation records. The locale
+`state` keeps the feed failure when both visits fail, and otherwise reflects the
+failed visit or the original `healthy_cards`/`healthy_empty` value. Landing
+success is `healthy_landing`. Both visits must pass in both languages for
+overall success. Landing failure screenshots use `{locale}-landing.png`. The workflow checkout log identifies the checker
 commit. Per-locale `observation` records main-frame URLs, DOM readiness, first
 visible root/card/empty/error UI, wait timeouts and the final DOM and ending
 stages. Timings are elapsed milliseconds since browser navigation started.
@@ -38,19 +51,11 @@ Hosting release/version using the operator's existing gcloud identity; it create
 no credential and persists no token. CI has no new cloud permission and identifies
 the actual live bundle by its asset and digest; `hostingVersion` can be null.
 
-On M4 the parent task reads:
-
-```
-cat /Users/kyoungnam/Documents/Codex/2026-10-27/task/production-monitor-results/latest.json
-```
-
-A fresh M4 read-only check (use the installed isolated Chromium; no app/server restart):
+The installed M4 supervisor writes its latest result under the application
+support directory:
 
 ```sh
-MONITOR_RESULT_DIR=/Users/kyoungnam/Documents/Codex/2026-10-27/task/production-monitor-results \
-MONITOR_RESOLVE_HOSTING=true \
-MONITOR_CHROMIUM_PATH=/Users/kyoungnam/Library/Caches/ms-playwright/chromium_headless_shell-1223/chrome-headless-shell-mac-arm64/chrome-headless-shell \
-node /Users/kyoungnam/work/moon/_worktrees/orider-production-monitor-20261027/scripts/production-monitor.mjs
+cat "$HOME/Library/Application Support/ORider/ProductionMonitor/results/latest.json"
 ```
 
 The existing parent hourly automation owns user delivery and suppresses repeated
@@ -78,10 +83,9 @@ local `latest.json` synchronizes CI artifacts automatically.
 
 ## Hourly and deployment triggers
 
-`prod-smoke.yml` schedules one read every hour at minute 17 UTC. GitHub scheduled
-runs are best effort and can be delayed. The schedule becomes active only when
-the workflow is on the default branch and Actions is enabled; a draft/dev merge
-alone is not activation and does not deploy Hosting.
+`prod-smoke.yml` runs after a terminal Hosting deployment and supports manual
+dispatch on `main`. The local launchd supervisor runs at minutes 10 and 40.
+Merging to `dev` alone does not activate the updated GitHub workflow.
 
 A terminal production Hosting attempt can trigger the same checker. The reusable
 workflow resolves the exact terminal attempt's **deploy job** `completed_at` through GitHub,
@@ -105,10 +109,28 @@ pinned inside that workflow. It verifies the exact `Build & Deploy to Firebase` 
 attempt and qualifying step, then waits from that job's immutable completion. It reads the live site in the same
 repository job without a cross-repository dispatch credential. These checks can
 include backend changes beyond the home feed; there are no dev-merge triggers.
-Both PRs must be merged/promoted for their automatic triggers to exist. No live
-release was performed to test this wiring; existing real success records plus
-clock/negative regressions validate the selector and deadline. First automatic
-post-deployment execution remains to be observed after activation.
+Pin the checker checkout to the reviewed code commit in the frontend PR.
+After promotion, confirm that `prod-smoke.yml` on `main` resolves that checkout.
+Update the backend caller in its own repository to the reviewed reusable
+workflow commit after the frontend change lands.
+
+If deployment-triggered runs are missing, review the backend workflow registration
+and state on its default branch, and compare its `workflow_run` and manual
+history with the two source deployment workflows. Release tags alone do not
+prove their deployment workflow ran. If the source completed but no monitor
+run was created, check Actions configuration and event delivery. If the monitor
+run exists, inspect `source-deployment.json` for `shouldCheck`, `outcome`, source
+attempt and SHA. For queued or failed runs, check the `g1-web` runner, reusable
+workflow access and checkout, and the App Check secret configuration. Validate
+the updated backend pin with a manual monitor run and confirm automatic
+execution on the next actual production deployment.
+
+For the local supervisor, wait until the current run releases `run.lock`.
+Update the checker and library together in
+`~/Library/Application Support/ORider/ProductionMonitor` and update their commit
+and file hashes in `source-manifest.json` before the next scheduled execution.
+Run once via the existing supervisor and verify a fresh `latest.json`, exit
+code 0, both `healthy_landing` states, and healthy feed states in both locales.
 
 ## Validation and safe failure drills
 
@@ -118,8 +140,9 @@ node scripts/production-monitor-fixture-check.mjs
 ```
 
 The second command starts its own ephemeral loopback server and runs the actual
-checker against valid empty and error-envelope fixtures in both locales. It
-never changes the live feed. On M4 set `MONITOR_CHROMIUM_PATH` as above.
+checker against landing redirects, populated and empty feeds, and failure fixtures in both locales. It
+never changes the live feed. Playwright uses its installed Chromium by default.
+Set `MONITOR_CHROMIUM_PATH` to use an existing browser executable.
 `MONITOR_SIMULATE=api` or `chunk` aborts requests only inside the new checker
 browser. Store drills in a separate `MONITOR_RESULT_DIR`. Simulation runs write
 `latest-simulation.json`, never the real `latest.json`, and must never notify the
