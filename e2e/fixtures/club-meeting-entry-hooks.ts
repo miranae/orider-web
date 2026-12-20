@@ -59,6 +59,7 @@ const departure: Meeting = {
 };
 let created: Meeting | undefined;
 let failNextCreation = params.has("fail-first-create");
+let rejectNextCreation = params.has("reject-first-create");
 const api = {
   listClubMeetings: async () => ({ meetings: params.has("past") ? [{
     eventId: past.id, meeting: past, rideStatus: "FINISHED", participantCount: 0, waitingCount: 0, isHost: true,
@@ -75,6 +76,10 @@ const api = {
       if (!requestId || meeting.venue !== "indoor" || meeting.registrations.length || meeting.notices.length ||
         meeting.teams || meeting.joins.length !== 1 || meeting.joins[0].place !== meeting.place ||
         meeting.place === departure.place || meeting.weather || meeting.parking) throw new Error("Outdoor data in indoor creation");
+      if (rejectNextCreation) {
+        rejectNextCreation = false;
+        throw Object.assign(new Error("미래의 출발 시각을 선택해주세요."), { code: "functions/invalid-argument" });
+      }
       const key = "fixture.indoor.created";
       const previous = localStorage.getItem(key);
       if (previous && previous !== JSON.stringify({ requestId, meeting })) throw new Error("Duplicate or different indoor creation");

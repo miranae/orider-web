@@ -401,3 +401,23 @@ test("the converted-source action is offered to members for open and finished ou
   await expect(page.getByText(/· 종료/)).toBeVisible();
   await expect(page.locator(".cp-imported-summary")).toContainText("한강 자전거길");
 });
+
+test("a definitive indoor creation rejection restores an editable draft", async ({ page }) => {
+  await page.goto("/e2e/fixtures/club-meeting-entry.html?lang=ko&departure=1&converted=lara&mapped-course=1&reject-first-create=1");
+  await page.getByRole("link", { name: "가상라이딩 새로 만들기" }).click();
+  await expect(page.locator(".cp-imported-summary")).toContainText("한강 자전거길");
+  await page.getByRole("textbox", { name: "모임 이름" }).fill("우천 대체 실내 모임");
+  await page.getByRole("spinbutton", { name: "예상 주행 시간(분)" }).fill("45");
+  await pickMeetingDay(page, "10월 25일 (금)");
+  await page.getByRole("button", { name: "모집글 미리보기" }).click();
+  await page.getByRole("checkbox", { name: /개최하는 모임이 맞습니다/ }).check();
+  await page.getByRole("button", { name: "모집 시작" }).click();
+  await expect(page.getByRole("textbox", { name: "모임 이름" })).toHaveValue("우천 대체 실내 모임");
+  await expect(page.getByRole("spinbutton", { name: "예상 주행 시간(분)" })).toHaveValue("45");
+  await expect(page.getByRole("button", { name: "저장 결과 확인" })).toHaveCount(0);
+  await pickMeetingDay(page, "10월 26일 (토)");
+  await page.getByRole("button", { name: "모집글 미리보기" }).click();
+  await page.getByRole("checkbox", { name: /개최하는 모임이 맞습니다/ }).check();
+  await page.getByRole("button", { name: "모집 시작" }).click();
+  await expect(page.getByTestId("flow-location")).toHaveText("/ko/club/fixture/meetings/created");
+});

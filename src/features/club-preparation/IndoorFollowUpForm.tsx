@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
+import { LocalizedLink } from "../../components/LocalizedLink";
+import { clubMeetingAuthoring } from "../../services/clubMeetings";
+import { logClientError } from "../../services/errorLogger";
+import { firebaseDiagnosticCode } from "../../utils/firebaseErrors";
 import { ErrorState, LoadingSkeleton } from "../../components/redesign";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { Alert, Button, Stack } from "../../theme/components";
@@ -10,10 +14,10 @@ import {
 } from "./indoorFollowUpRequest";
 import MeetingForm from "./MeetingForm";
 import { newIndoorFollowUp } from "./meetingCopy";
-import { draftScope, readDraft } from "./meetingDrafts";
+import { draftScope, readDraft, writeDraft } from "./meetingDrafts";
 import { clearCourse } from "./meetingCoursePlan";
 import { meetingErrorMessage } from "./meetingMessages";
-import { meetingDateTimeLabel } from "./meetingSchedule";
+import { isMeetingStartNotFuture, meetingDateTimeLabel, SERVER_START_NOT_FUTURE_MESSAGE } from "./meetingSchedule";
 import type { Meeting } from "./domain";
 
 type Props = Pick<ComponentProps<typeof MeetingForm>, "state" | "onClose" | "english"> & {
@@ -28,7 +32,8 @@ type Props = Pick<ComponentProps<typeof MeetingForm>, "state" | "onClose" | "eng
 export default function IndoorFollowUpForm({ uid, groupId, eventId, source, readConversion, onOpen, ...form }: Props) {
   const { t, i18n } = useTranslation("clubMeeting");
   const { createClubMeeting, getClubMeetingSnapshot } = useClubMeetingsApi();
-  const { auth } = useFirebaseServices();
+  const services = useFirebaseServices();
+  const { auth } = services;
   const scope = [uid, groupId, eventId, "indoor"].map(encodeURIComponent).join(".");
   const [request, setRequest] = useState<IndoorFollowUpRequest>();
   const [attempt, retry] = useState(0);
@@ -43,12 +48,18 @@ export default function IndoorFollowUpForm({ uid, groupId, eventId, source, read
 
   useEffect(() => {
     let current = true;
+    const viewer = services.auth.currentUser;
     void updateIndoorFollowUpRequest(scope, existing => existing ?? newIndoorFollowUpRequest()).then(
       value => { if (current) setRequest(value); },
-      () => { if (current) setError(t("indoorFollowUp.storage")); },
+      failure => {
+        if (!current) return;
+        logClientError("IndoorFollowUpForm.restoreRequest", new Error("Indoor request recovery failed"),
+          { code: firebaseDiagnosticCode(failure) }, services, viewer);
+        setError(t("indoorFollowUp.storage"));
+      },
     );
     return () => { current = false; };
-  }, [scope, attempt, t]);
+  }, [scope, attempt, t, services]);
 
   const perform = async (action: () => Promise<void>) => {
     if (running.current) return;
@@ -79,8 +90,10 @@ export default function IndoorFollowUpForm({ uid, groupId, eventId, source, read
           return update(existing);
         });
       } catch (failure) {
-        throw new Error(failure instanceof Error && failure.message === t("indoorFollowUp.conflict")
-          ? failure.message : t("indoorFollowUp.storage"));
+        if (failure instanceof Error && failure.message === t("indoorFollowUp.conflict")) throw failure;
+        logClientError("IndoorFollowUpForm.persist", new Error("Indoor request storage failed"),
+          { code: firebaseDiagnosticCode(failure) }, services, viewer);
+        throw new Error(t("indoorFollowUp.storage"));
       }
     };
 
@@ -88,6 +101,9 @@ export default function IndoorFollowUpForm({ uid, groupId, eventId, source, read
     const latest = await persist(existing => existing);
     checkViewer();
     if (latest.eventId) {
+      if (candidate && JSON.stringify(latest.meeting) !== JSON.stringify(candidate)) {
+        throw new Error(t("indoorFollowUp.conflict"));
+      }
       setRequest(latest);
       onOpen(latest.eventId);
       return;
@@ -97,6 +113,8 @@ export default function IndoorFollowUpForm({ uid, groupId, eventId, source, read
     try {
       fresh = await getClubMeetingSnapshot(eventId);
     } catch (failure) {
+      logClientError("IndoorFollowUpForm.checkSource", new Error("Indoor source lookup failed"),
+        { code: firebaseDiagnosticCode(failure) }, services, viewer);
       throw new Error(meetingErrorMessage(failure, Boolean(form.english)));
     }
     checkViewer();
@@ -113,20 +131,34 @@ export default function IndoorFollowUpForm({ uid, groupId, eventId, source, read
     let checked: Meeting;
     try {
       checked = await validateFollowUpCourse(meeting, id);
-    } catch {
+    } catch (failure) {
+      logClientError("IndoorFollowUpForm.checkCourse", new Error("Indoor course lookup failed"),
+        { code: firebaseDiagnosticCode(failure) }, services, viewer);
       throw new Error(t("journey.courseRetry"));
     }
     if (!checked.courseSource || checked.courseTrack !== meeting.courseTrack) {
       throw new IndoorFollowUpCourseChanged(t("indoorFollowUp.courseChanged"));
     }
+    if (candidate) {
+      try {
+        // Validate locally before reserving an immutable payload in IndexedDB.
+        clubMeetingAuthoring(checked);
+        if (isMeetingStartNotFuture(checked.date, checked.time)) {
+          throw Object.assign(new Error(SERVER_START_NOT_FUTURE_MESSAGE), { code: "functions/invalid-argument" });
+        }
+      } catch (failure) {
+        throw new Error(meetingErrorMessage(failure, Boolean(form.english)));
+      }
+    }
     checkViewer();
 
     const submission = await persist(existing => {
-      if (existing.eventId) return existing;
       if (existing.meeting && candidate && JSON.stringify(existing.meeting) !== JSON.stringify(checked)) {
         throw new Error(t("indoorFollowUp.conflict"));
       }
-      return existing.meeting ? existing : { id: current.id, meeting: checked, originalCourseId };
+      if (existing.eventId) return existing;
+      return { ...existing, meeting: existing.meeting ?? checked, originalCourseId: originalId,
+        attempts: (existing.attempts ?? 0) + 1 };
     });
     checkViewer();
     if (submission.eventId) {
@@ -135,14 +167,33 @@ export default function IndoorFollowUpForm({ uid, groupId, eventId, source, read
       return;
     }
 
+    setError("");
     setRequest(submission);
     let result: { eventId: string };
     try {
       result = await createClubMeeting(groupId, submission.meeting ?? checked, submission.id);
     } catch (failure) {
-      throw new Error(meetingErrorMessage(failure, Boolean(form.english)));
+      const code = firebaseDiagnosticCode(failure);
+      logClientError("IndoorFollowUpForm.create", new Error("Indoor meeting creation failed"), { code }, services, viewer);
+      const message = meetingErrorMessage(failure, Boolean(form.english));
+      if (active.current && auth.currentUser === viewer) setError(message);
+      if ((code === "invalid-argument" || code === "functions/invalid-argument") && submission.attempts === 1) {
+        const next = await persist(existing => {
+          // A prior or concurrent send may already have created the meeting.
+          if (existing.eventId || existing.attempts !== 1) return existing;
+          const reset = newIndoorFollowUpRequest();
+          const suffix = draftScope(newIndoorFollowUp(""), false);
+          const prior = readDraft(`${scope}.${existing.id}.${suffix}`);
+          if (!prior.meeting) return existing;
+          writeDraft(`${scope}.${reset.id}.${suffix}`, prior.meeting, undefined, undefined,
+            prior.indoorMinutes, prior.originalIndoorCourseId);
+          return reset;
+        });
+        if (active.current && auth.currentUser === viewer) setRequest(next);
+      }
+      throw new Error(message);
     }
-    const complete = await persist(existing => ({ id: existing.id, eventId: result.eventId }));
+    const complete = await persist(existing => ({ ...existing, eventId: result.eventId }));
     if (active.current && auth.currentUser === viewer) {
       setRequest(complete);
       onOpen(result.eventId);
@@ -168,6 +219,7 @@ export default function IndoorFollowUpForm({ uid, groupId, eventId, source, read
     <h2>{request.meeting.title}</h2>
     <p>{meetingDateTimeLabel(request.meeting.date, request.meeting.time, i18n.language)} · {request.meeting.courseSource?.name}</p>
     <p>{t("indoorFollowUp.pending")}</p>
+    <LocalizedLink to={`/club/${groupId}/events`}>{t("clubMeetingPageCopy.meetings")}</LocalizedLink>
     {error && <Alert variant="danger">{error}</Alert>}
     <Button variant="primary" loading={busy} onClick={() => void perform(() => prepareSave(request))}>
       {t("indoorFollowUp.retrySave")}
@@ -179,18 +231,12 @@ export default function IndoorFollowUpForm({ uid, groupId, eventId, source, read
       {source.title} · {meetingDateTimeLabel(source.date, source.time, i18n.language)} · {t(`indoorFollowUp.status.${source.status}`)}
       <br />{t("indoorFollowUp.independent")}
     </Alert>
+    {error && <Alert variant="danger">{error}</Alert>}
     <IndoorCourseDraft key={request.id} {...form}
       title={t("indoorFollowUp.title", { title: source.title }).slice(0, 300)}
       builtinCourseId={source.builtinCourseId}
       draftNamespace={`${scope}.${request.id}`}
-      onSave={async (meeting, _revision, originalCourseId) => {
-        try {
-          await prepareSave(request, meeting, originalCourseId);
-        } catch (failure) {
-          if (active.current) setError(failure instanceof Error ? failure.message : t("indoorFollowUp.storage"));
-          throw failure;
-        }
-      }} />
+      onSave={(meeting, _revision, originalCourseId) => prepareSave(request, meeting, originalCourseId)} />
   </Stack>;
 }
 
@@ -198,6 +244,7 @@ function IndoorCourseDraft({ title, builtinCourseId, draftNamespace, ...form }: 
   ComponentProps<typeof MeetingForm>, "state" | "english" | "onClose" | "onSave"
 > & { title: string; builtinCourseId?: string; draftNamespace: string }) {
   const { t } = useTranslation("clubMeeting");
+  const services = useFirebaseServices();
   const [seed] = useState(() => {
     const initial = newIndoorFollowUp(title);
     const recovered = readDraft(`${draftNamespace}.${draftScope(initial, false)}`);
@@ -214,12 +261,18 @@ function IndoorCourseDraft({ title, builtinCourseId, draftNamespace, ...form }: 
   const [attempt, retry] = useState(0);
   useEffect(() => {
     let current = true;
+    const viewer = services.auth.currentUser;
     void validateFollowUpCourse(seed.meeting, seed.id).then(
       value => { if (current) setInitial(value); },
-      () => { if (current) setFailed(true); },
+      failure => {
+        if (!current) return;
+        logClientError("IndoorCourseDraft.load", new Error("Indoor course lookup failed"),
+          { code: firebaseDiagnosticCode(failure) }, services, viewer);
+        setFailed(true);
+      },
     );
     return () => { current = false; };
-  }, [seed, attempt]);
+  }, [seed, attempt, services]);
   if (!initial) return failed ? <Stack>
     <ErrorState title={t("journey.courseRetry")} onRetry={() => { setFailed(false); retry(value => value + 1); }} />
     <Button onClick={() => setInitial(clearCourse(seed.meeting))}>{t("journey.skipCourse")}</Button>

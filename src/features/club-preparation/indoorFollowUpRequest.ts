@@ -1,6 +1,6 @@
 import type { Meeting } from "./domain";
 
-export type IndoorFollowUpRequest = { id: string; meeting?: Meeting; originalCourseId?: string; eventId?: string };
+export type IndoorFollowUpRequest = { id: string; meeting?: Meeting; originalCourseId?: string; attempts?: number; eventId?: string };
 
 type UpdateRequest = (current: IndoorFollowUpRequest | undefined) => IndoorFollowUpRequest;
 
