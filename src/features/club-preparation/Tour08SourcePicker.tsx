@@ -1,5 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
+import { logClientError } from "../../services/errorLogger";
 import type {
   ClubMeetingSourceResult, ExistingClubMeetingSource, GetClubMeetingSourceDraft,
 } from "../../services/clubMeetingSourceContract";
@@ -48,9 +50,10 @@ export function Tour08SourcePicker(props: Tour08SourcePickerProps) {
 function Picker({ userId, groupId, getSourceDraft, onReview, onExisting, onCancel }: Tour08SourcePickerProps) {
   const { t, i18n } = useTranslation("clubMeeting", { keyPrefix: "tour08" });
   const id = useId();
+  const services = useFirebaseServices();
   const [initial] = useState(() => readTour08Recovery(userId, groupId));
   const [recovery, setRecovery] = useState(initial.recovery);
-  const [storageFailed, setStorageFailed] = useState(initial.storageFailed);
+  const [storageFailed, setStorageFailed] = useState(!!initial.readError);
   const [departures, setDepartures] = useState<DepartureList>();
   const [draft, setDraft] = useState<Tour08Draft>();
   const [issue, setIssue] = useState<LookupIssue>();
@@ -60,13 +63,22 @@ function Picker({ userId, groupId, getSourceDraft, onReview, onExisting, onCance
   const request = useRef(0);
   useLayoutEffect(() => () => { request.current++; }, []);
   useEffect(() => {
+    if (initial.readError) {
+      logClientError("Tour08SourcePicker.readDraft", new Error("Tour08 draft storage read failed"),
+        { errorName: initial.readError }, services);
+    }
+  }, [initial.readError, services]);
+  useEffect(() => {
+    if (initial.readError && recovery === initial.recovery) return;
     try {
       writeTour08Recovery(userId, groupId, recovery);
       setStorageFailed(false);
-    } catch {
+    } catch (failure) {
+      logClientError("Tour08SourcePicker.writeDraft", new Error("Tour08 draft storage write failed"),
+        { errorName: failure instanceof Error ? failure.name : "UnknownError" }, services);
       setStorageFailed(true);
     }
-  }, [recovery, userId, groupId]);
+  }, [recovery, initial, userId, groupId, services]);
 
   const product = parseTour08Source(recovery.url);
   const selected = product?.selNum ?? recovery.selected;
@@ -96,6 +108,7 @@ function Picker({ userId, groupId, getSourceDraft, onReview, onExisting, onCance
       return;
     }
     const current = ++request.current;
+    const viewer = services.auth?.currentUser;
     setLoading(true);
     setIssue(undefined);
     setDraft(undefined);
@@ -107,6 +120,8 @@ function Picker({ userId, groupId, getSourceDraft, onReview, onExisting, onCance
     } catch (error) {
       if (request.current === current) {
         const next = lookupIssue(error);
+        logClientError("Tour08SourcePicker.lookup", new Error("Tour08 source lookup failed"),
+          { reason: next.message }, services, viewer);
         setIssue(next);
         if (!next.manual) setManual(false);
         setLoading(false);
@@ -116,6 +131,8 @@ function Picker({ userId, groupId, getSourceDraft, onReview, onExisting, onCance
     if (request.current !== current) return;
     setLoading(false);
     if (result.result === "unavailable") {
+      logClientError("Tour08SourcePicker.lookup", new Error("Tour08 source unavailable"),
+        { reason: result.reason }, services, viewer);
       setIssue({ message: `unavailable.${result.reason}`, retry: result.retryable, manual: result.manualCompletion });
       if (!result.manualCompletion) setManual(false);
       return;
@@ -141,6 +158,8 @@ function Picker({ userId, groupId, getSourceDraft, onReview, onExisting, onCance
       setManual(false);
       return;
     }
+    logClientError("Tour08SourcePicker.lookup", new Error("Tour08 source response did not match the selection"),
+      undefined, services, viewer);
     setIssue({ message: "invalidSelection", retry: true, manual: true });
   }
 

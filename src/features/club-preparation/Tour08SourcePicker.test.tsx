@@ -1,8 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ClubMeetingSourceResult, GetClubMeetingSourceDraft } from "../../services/clubMeetingSourceContract";
+import { logClientError } from "../../services/errorLogger";
 import { Tour08SourcePicker } from "./Tour08SourcePicker";
 import { parseTour08Source } from "./tour08Source";
+
+vi.mock("../../services/errorLogger", () => ({ logClientError: vi.fn() }));
 
 const product = "https://www.tour08.co.kr/home/goods_view/index.asp?ts=goods_day&strApart=E&strBpart=1&strCpart=1&goodsNum=6654";
 const departureLink = "https://www.tour08.co.kr/home/goods_view/Day_ifrm_schedule.asp?strApart=E&strBpart=1&strCpart=1&goodsNum=6654&selNum=265727";
@@ -191,6 +194,33 @@ describe("Tour08 source review", () => {
     await act(async () => resolve({ result: "existing", eventId: "old", status: "OPEN" }));
     expect(picker.onExisting).not.toHaveBeenCalled();
     expect(screen.getByLabelText("여행공방 상품 또는 회차 URL")).toHaveValue(product.replace("6654", "8687"));
+  });
+
+  it("reports unexpected lookup failures without sending the URL or the upstream message", async () => {
+    const { getSourceDraft } = setup();
+    getSourceDraft.mockRejectedValueOnce(new Error(departureLink));
+    paste(departureLink);
+    click("여행공방 조회");
+    expect(await screen.findByRole("button", { name: "다시 조회" })).toBeVisible();
+    expect(vi.mocked(logClientError).mock.lastCall?.slice(0, 3)).toEqual([
+      "Tour08SourcePicker.lookup", new Error("Tour08 source lookup failed"), { reason: "lookupFailed" },
+    ]);
+  });
+
+  it("reports and displays a storage read failure while allowing a new entry", () => {
+    const read = vi.spyOn(Storage.prototype, "getItem").mockImplementationOnce(() => "{");
+    try {
+      setup();
+      expect(screen.getByRole("alert")).toBeVisible();
+      expect(vi.mocked(logClientError).mock.lastCall?.slice(0, 3)).toEqual([
+        "Tour08SourcePicker.readDraft", new Error("Tour08 draft storage read failed"), { errorName: "SyntaxError" },
+      ]);
+      paste(product);
+      expect(screen.getByLabelText("여행공방 상품 또는 회차 URL")).toHaveValue(product);
+      expect(screen.queryByRole("alert")).toBeNull();
+    } finally {
+      read.mockRestore();
+    }
   });
 
   it("does not hand off a draft for a different departure", async () => {
