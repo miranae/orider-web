@@ -14,6 +14,7 @@ interface ImportMetaEnv {
   readonly VITE_APPCHECK_DEBUG_TOKEN?: string;
   readonly VITE_ORIDER_AI_API_BASE?: string;
   readonly VITE_EXTERNAL_MEETING_NOTICES_ENABLED?: string;
+  readonly VITE_EXTERNAL_NOTICE_DEPARTURE_ENABLED?: string;
   readonly VITE_CLUB_MEETING_DEPARTURE_DECISION_ENABLED?: string;
   readonly VITE_ACTIVITY_ANALYSIS_EXPANSION_ENABLED?: string;
   readonly VITE_COACH_PMC_INSIGHT_ENABLED?: string;

@@ -102,9 +102,10 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
     };
   }, [clearShare]);
 
-  const reload = useCallback(async (id: string, keepDraft = false) => {
+  const reload = useCallback(async (id: string, keepDraft = false, expectedMinimumVersion = 0) => {
     if (lock.current) return;
     lock.current = true;
+    minimumVersion.current = Math.max(minimumVersion.current, expectedMinimumVersion);
     setBusy(true);
     retryConflict.current = keepDraft;
     clearShare();

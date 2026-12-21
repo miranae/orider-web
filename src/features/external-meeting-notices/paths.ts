@@ -1,4 +1,6 @@
 export const externalNoticesEnabled = () => import.meta.env.VITE_EXTERNAL_MEETING_NOTICES_ENABLED === "true";
+export const externalNoticeDepartureEnabled = () => externalNoticesEnabled() &&
+  import.meta.env.VITE_EXTERNAL_NOTICE_DEPARTURE_ENABLED === "true";
 
 export const myNoticesPath = (groupId: string) => `/club/${groupId}/external-notices`;
 export const publicNoticePath = (lang: string, noticeId: string) => `/${lang === "en" ? "en" : "ko"}/external-notices/${noticeId}`;

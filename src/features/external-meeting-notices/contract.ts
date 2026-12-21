@@ -58,3 +58,38 @@ export type NoticeDetail = z.output<typeof detailSchema>;
 export type NoticeList = z.output<typeof noticeListSchema>;
 export type NoticeCursor = z.output<typeof cursor>;
 export type NoticeReceipt = z.output<typeof receiptSchema>;
+
+const departureVersion = z.number().int().nonnegative();
+const departureAction = z.enum(["proceed", "pending", "cancel", "setDelegate", "clearDelegate"]);
+export const departureReasonSchema = plainText(300);
+export const departureReceiptSchema = z.strictObject({
+  ...receiptSchema.shape,
+  lifecycle: z.enum(["published", "cancelled", "revoked"]),
+  decisionVersion: departureVersion,
+  delegationVersion: departureVersion,
+  decision: z.enum(["proceed", "pending", "postponed", "cancelled", "revoked"]),
+  nextDecisionAtMs: timestamp.nullable(),
+});
+export const departureDetailSchema = departureReceiptSchema.extend({
+  groupId: groupIdSchema,
+  title: plainText(100).optional(),
+  startsAtMs: timestamp.nullable(),
+  allowedActions: z.array(departureAction),
+  delegation: z.union([
+    z.strictObject({ delegateUid: groupIdSchema, allowCancel: z.boolean(), expiresAtMs: timestamp }),
+    z.strictObject({ assignedToMe: z.literal(true), expiresAtMs: timestamp }),
+  ]).nullable(),
+});
+const departureCursorSchema = z.strictObject({ startsAtMs: timestamp, noticeId: noticeIdSchema });
+export const departureListSchema = z.strictObject({
+  notices: z.array(departureDetailSchema),
+  nextCursor: departureCursorSchema.nullable(),
+});
+
+export type DepartureDetail = z.output<typeof departureDetailSchema>;
+export type DepartureCursor = z.output<typeof departureCursorSchema>;
+export type DepartureReceipt = z.output<typeof departureReceiptSchema>;
+export type DepartureDecisionInput =
+  | { decision: "proceed" }
+  | { decision: "pending"; nextDecisionAtMs: number }
+  | { decision: "cancelled"; reason: string };

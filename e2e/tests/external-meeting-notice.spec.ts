@@ -44,6 +44,9 @@ async function setupContract(author: BrowserContext, participant: BrowserContext
         return fail(404, "NOT_FOUND");
       }
       if (isParticipant) return fail(401, "UNAUTHENTICATED");
+      if (method === "getExternalNoticeDeparture" || method === "listMyDelegatedExternalNotices") {
+        return fail(400, "FAILED_PRECONDITION");
+      }
       if (method === "updateMyClubHome" || method === "logClientError") return success({});
       if (method === "getMyExternalNotice") {
         if (failConflictRead) {
@@ -217,7 +220,7 @@ test("one link serves the latest saved notice through retries, conflict, cancell
 
   await page.getByRole("button", { name: "Cancel meeting" }).click();
   await page.getByRole("button", { name: "Cancel meeting" }).click();
-  await page.getByRole("button", { name: "Copy correction for a text message" }).click();
+  await page.getByRole("button", { name: "Copy latest public correction" }).click();
   const manual = page.getByLabel("Text to copy manually");
   await expect(manual).toHaveValue(/Meeting cancelled[\s\S]+external-notices/);
   await expect(manual).not.toHaveValue(/New gate|Departure|cafe\.naver/);
@@ -244,4 +247,156 @@ test("one link serves the latest saved notice through retries, conflict, cancell
   expect(contract.publicActions.length).toBeGreaterThan(0);
   expect([...new Set(contract.publicActions)]).toEqual(["getPublicExternalNotice"]);
   await visitor.close();
+});
+
+test("an assigned rider can hold and cancel without seeing the editor or leaking private details", async ({ page, context, browser }, info) => {
+  const viewport = page.viewportSize() ?? undefined;
+  const isMobile = info.project.name !== "desktop";
+  const delegateContext = await browser.newContext({ viewport, isMobile });
+  const visitorContext = await browser.newContext({ viewport, isMobile });
+  const delegate = await delegateContext.newPage();
+  const visitor = await visitorContext.newPage();
+  const departurePath = `${club}/external-notices/${noticeId}/departure`;
+  const startsAtMs = Date.parse("2030-11-20T00:00:00Z");
+  const nextDecisionAtMs = Date.parse("2030-11-19T23:30:00Z");
+  const cancelledAtMs = startsAtMs - 1_000;
+  const content: NoticeContent = {
+    title: "Fixture departure", startsAtMs, placeText: "Old route gate", registration: "open", decision: "proceed",
+  };
+  let version = 1, decisionVersion = 0, delegationVersion = 0;
+  let assignment: { delegateUid: string; allowCancel: boolean; expiresAtMs: number } | null = null;
+  let cancelled = false;
+  let lost = false;
+  let cancellationInput: unknown;
+  const writes: string[] = [];
+  const receipt = () => ({
+    noticeId, lifecycle: cancelled ? "cancelled" : "published", version, decisionVersion, delegationVersion,
+    decision: cancelled ? "cancelled" : content.decision, nextDecisionAtMs: cancelled ? null : content.nextDecisionAtMs ?? null,
+  });
+
+  for (const [session, actor] of [[context, "owner"], [delegateContext, "delegate"], [visitorContext, "visitor"]] as const) {
+    await session.route("**/notice-contract/*", async route => {
+      const method = new URL(route.request().url()).pathname.split("/").at(-1);
+      const { data } = route.request().postDataJSON();
+      const success = (result: unknown) => route.fulfill({ json: { result } });
+      const denied = () => route.fulfill({ status: 404, json: { error: { status: "NOT_FOUND", message: "Unavailable" } } });
+      const owner = actor === "owner";
+      const assigned = actor === "delegate" && !!assignment;
+      const detail = () => ({
+        ...receipt(), groupId: "fixture", startsAtMs: cancelled ? null : startsAtMs,
+        ...(cancelled ? {} : { title: content.title }),
+        delegation: owner ? assignment : assignment && { assignedToMe: true, expiresAtMs: assignment.expiresAtMs },
+        allowedActions: cancelled ? [] : ["proceed", "pending",
+          ...(owner || assignment?.allowCancel ? ["cancel"] : []),
+          ...(owner ? ["setDelegate", ...(assignment ? ["clearDelegate"] : [])] : [])],
+      });
+      if (method === "getPublicExternalNotice") return success(cancelled
+        ? { decision: "cancelled", cancelledAtMs }
+        : { ...content, updatedAtMs: startsAtMs - 10_000 + version });
+      if (method === "getMyExternalNotice" && owner) return success({
+        noticeId, groupId: "fixture", version, createdAtMs: startsAtMs - 10_000,
+        updatedAtMs: startsAtMs - 10_000 + version, editable: !cancelled,
+        lifecycle: cancelled ? "cancelled" : "published",
+        ...(cancelled ? { cancelledAtMs } : { title: content.title, content }),
+      });
+      if (method === "listMyExternalNotices") return success({ notices: [], nextCursor: null });
+      if (method === "listMyDelegatedExternalNotices") return success({ notices: assigned ? [detail()] : [], nextCursor: null });
+      if (method === "getExternalNoticeDeparture") return owner || assigned ? success(detail()) : denied();
+      if (method === "logClientError") return success({});
+      if (method === "decideExternalNoticeDeparture" && lost && data.decision === "cancelled") {
+        expect(data).toEqual(cancellationInput);
+        return success(receipt());
+      }
+      if (!owner && !assigned) return denied();
+      expect(data).toMatchObject({
+        noticeId, expectedVersion: version, expectedDecisionVersion: decisionVersion, expectedDelegationVersion: delegationVersion,
+      });
+      decisionVersion += 1;
+      if (method === "setExternalNoticeDelegate" && owner) {
+        writes.push(`set:${data.allowCancel}`);
+        assignment = { delegateUid: data.delegateUid, allowCancel: data.allowCancel, expiresAtMs: startsAtMs };
+        delegationVersion += 1;
+      } else if (method === "clearExternalNoticeDelegate" && owner) {
+        writes.push("clear");
+        assignment = null;
+        delegationVersion += 1;
+      } else if (method === "decideExternalNoticeDeparture") {
+        writes.push(data.decision);
+        version += 1;
+        if (data.decision === "pending") {
+          expect(data.nextDecisionAtMs).toBe(nextDecisionAtMs);
+          content.decision = "pending";
+          content.nextDecisionAtMs = nextDecisionAtMs;
+        } else {
+          expect(data.reason).toBe("Rain");
+          expect(assignment?.allowCancel).toBe(true);
+          cancelled = true;
+          assignment = null;
+          delegationVersion += 1;
+          cancellationInput = data;
+          lost = true;
+          return route.abort("failed");
+        }
+      } else throw new Error(`Unexpected callable ${method}`);
+      return success(receipt());
+    });
+  }
+  await delegateContext.addInitScript(() => Object.defineProperty(navigator, "clipboard", {
+    configurable: true, value: { writeText: async () => { throw new Error("Clipboard unavailable"); } },
+  }));
+  await page.goto(`${editPath}?role=leader&decision`);
+  await delegate.goto(departurePath);
+  await expect(delegate.getByRole("button", { name: "Proceed", exact: true })).toHaveCount(0);
+
+  async function assign(allowCancel: boolean) {
+    await page.getByLabel("Select an active club member").selectOption("fixture-member");
+    await expect(page.getByLabel("Allow cancellation of the entire departure")).not.toBeChecked();
+    if (allowCancel) await page.getByLabel("Allow cancellation of the entire departure").check();
+    await page.getByRole("button", { name: /^(Assign|Replace) delegate$/ }).click();
+    await page.getByRole("button", { name: "Save changes", exact: true }).click();
+    await expect(page.getByText(/Assigned delegate/)).toBeVisible();
+  }
+
+  await assign(false);
+  await delegate.goto(`${club}/external-notices`);
+  await delegate.getByRole("link", { name: content.title }).click();
+  await expect(delegate.getByRole("button", { name: "Cancel meeting", exact: true })).toHaveCount(0);
+  await expect(delegate.getByLabel("Select an active club member")).toHaveCount(0);
+  await delegate.getByRole("button", { name: "Decision pending", exact: true }).click();
+  await delegate.getByLabel("Next decision", { exact: true }).fill("2030-11-20T08:30");
+  await delegate.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(delegate.getByText(/Next decision ·/)).toBeVisible();
+  await restore(page);
+  await expect(page.getByText(/Next decision · Nov 20/)).toBeVisible();
+  await assign(true);
+
+  await restore(delegate);
+  await delegate.getByRole("button", { name: "Cancel meeting", exact: true }).click();
+  await delegate.getByLabel("Cancellation reason").fill("Rain");
+  await page.getByRole("button", { name: "Remove delegate" }).click();
+  await expect(page.getByRole("button", { name: "Assign delegate", exact: true })).toBeVisible();
+  await delegate.getByRole("button", { name: "Cancel meeting", exact: true }).click();
+  await expect(delegate.getByText("This notice is unavailable.").first()).toBeVisible();
+  await expect(delegate.getByRole("button", { name: "Copy latest public correction" })).toHaveCount(0);
+
+  await assign(true);
+  await restore(delegate);
+  await delegate.getByRole("button", { name: "Cancel meeting", exact: true }).click();
+  await delegate.getByLabel("Cancellation reason").fill("Rain");
+  await delegate.screenshot({ path: info.outputPath("delegate-confirmation.png") });
+  await delegate.getByRole("button", { name: "Cancel meeting", exact: true }).click();
+  await delegate.getByRole("button", { name: "Retry the same request", exact: true }).click();
+  await delegate.getByRole("button", { name: "Copy latest public correction" }).click();
+  await expect(delegate.getByLabel("Text to copy manually")).toHaveValue(/cancelled/i);
+  await expect(delegate.getByLabel("Text to copy manually")).not.toHaveValue(/Rain|Old route gate|fixture-member/i);
+
+  await restore(page);
+  await expect(page.getByText("Old route gate", { exact: true })).toHaveCount(0);
+  await visitor.goto(publicPath);
+  await expect(visitor.getByRole("heading", { name: /cancelled/i })).toBeVisible();
+  await expect(visitor.getByText(/Rain|Old route gate|fixture-member/i)).toHaveCount(0);
+  await expect(visitor.getByRole("link", { name: /map/i })).toHaveCount(0);
+  expect(writes).toEqual(["set:false", "pending", "set:true", "clear", "set:true", "cancelled"]);
+  await delegateContext.close();
+  await visitorContext.close();
 });

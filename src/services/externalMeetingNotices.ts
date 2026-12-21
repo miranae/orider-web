@@ -4,16 +4,29 @@ import type { z } from "zod";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import {
   detailSchema, groupIdSchema, noticeIdSchema, noticeListSchema, publicNoticeSchema, receiptSchema,
-  type NoticeContent, type NoticeCursor,
+  departureDetailSchema, departureListSchema, departureReceiptSchema,
+  type DepartureCursor, type DepartureDecisionInput, type NoticeContent, type NoticeCursor,
 } from "../features/external-meeting-notices/contract";
-import { externalNoticesEnabled } from "../features/external-meeting-notices/paths";
+import { externalNoticeDepartureEnabled, externalNoticesEnabled } from "../features/external-meeting-notices/paths";
 
 type NoticeId = { noticeId: string };
 type Write = { requestId: string };
 type VersionedWrite = Write & NoticeId & { expectedVersion: number };
 type Confirmed = { publishConfirmed: true };
 
-type Requests = {
+type DepartureWrite = VersionedWrite & { expectedDecisionVersion: number; expectedDelegationVersion: number };
+type DepartureWrites = {
+  setExternalNoticeDelegate: DepartureWrite & { delegateUid: string; allowCancel: boolean };
+  clearExternalNoticeDelegate: DepartureWrite;
+  decideExternalNoticeDeparture: DepartureWrite & DepartureDecisionInput;
+};
+export type DepartureRequest = {
+  [K in keyof DepartureWrites]: { route: K; input: DepartureWrites[K] };
+}[keyof DepartureWrites];
+
+type Requests = DepartureWrites & {
+  getExternalNoticeDeparture: NoticeId;
+  listMyDelegatedExternalNotices: { groupId: string; cursor?: DepartureCursor };
   publishExternalNotice: Write & Confirmed & { groupId: string; content: NoticeContent };
   updateExternalNotice: VersionedWrite & Confirmed & { content: NoticeContent | { decision: "cancelled" } };
   revokeExternalNotice: VersionedWrite;
@@ -23,6 +36,11 @@ type Requests = {
 };
 
 const responses = {
+  getExternalNoticeDeparture: departureDetailSchema,
+  listMyDelegatedExternalNotices: departureListSchema,
+  setExternalNoticeDelegate: departureReceiptSchema,
+  clearExternalNoticeDelegate: departureReceiptSchema,
+  decideExternalNoticeDeparture: departureReceiptSchema,
   publishExternalNotice: receiptSchema,
   updateExternalNotice: receiptSchema,
   revokeExternalNotice: receiptSchema,
@@ -35,6 +53,10 @@ export async function callExternalNotice<K extends keyof Requests>(
   services: FirebaseServices, route: K, input: Requests[K],
 ): Promise<z.output<(typeof responses)[K]>> {
   if (!externalNoticesEnabled() || services.scope === "embedded") throw new Error("notice_disabled");
+  if (["getExternalNoticeDeparture", "listMyDelegatedExternalNotices", "setExternalNoticeDelegate",
+    "clearExternalNoticeDelegate", "decideExternalNoticeDeparture"].includes(route) && !externalNoticeDepartureEnabled()) {
+    throw new Error("notice_departure_disabled");
+  }
   if ("noticeId" in input) noticeIdSchema.parse(input.noticeId);
   if ("groupId" in input) groupIdSchema.parse(input.groupId);
   const viewer = services.auth.currentUser;

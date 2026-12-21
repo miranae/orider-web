@@ -28,3 +28,13 @@ it("permits anonymous public lookup while blocking management and invalid IDs", 
   expect(httpsCallable).toHaveBeenCalledExactlyOnceWith(notices.functions, "getPublicExternalNotice", { timeout: 15000 });
   expect(request).toHaveBeenCalledExactlyOnceWith({ noticeId });
 });
+
+it("keeps departure calls off while the existing external notice feature is enabled", async () => {
+  vi.stubEnv("VITE_EXTERNAL_MEETING_NOTICES_ENABLED", "true");
+  vi.stubEnv("VITE_EXTERNAL_NOTICE_DEPARTURE_ENABLED", "");
+  const author = { ...notices, auth: { currentUser: { uid: "author", isAnonymous: false } },
+    ensureAppCheckReady: vi.fn() } as unknown as FirebaseServices;
+  await expect(callExternalNotice(author, "getExternalNoticeDeparture", { noticeId })).rejects.toThrow();
+  await expect(callExternalNotice(author, "listMyDelegatedExternalNotices", { groupId: "club" })).rejects.toThrow();
+  expect(httpsCallable).not.toHaveBeenCalled();
+});
