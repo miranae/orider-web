@@ -4,6 +4,7 @@ import type { RecruitmentTransition } from "../../src/services/clubMeetings";
 import { newClubMeeting } from "../../src/features/club-preparation/meetingCopy";
 import type { ClubCafeSchedule } from "../../shared/clubCafeSchedule";
 import type { CreateMeetingFromSourceRequest, MeetingSourceResponse } from "../../src/services/clubMeetingSource";
+import { sourceApplyResult, sourceComparison, type SourceApplyRequest, type SourceReviewTarget } from "../../src/services/clubMeetingSourceReview";
 import type { Meeting, Registration } from "../../src/features/club-preparation/domain";
 // Synthetic data for the production club entry/list/form. No production reads or writes.
 const params = new URLSearchParams(location.search);
@@ -257,6 +258,9 @@ function fixtureSnapshot(id?: string) {
   }
   return meeting ? {
       ...(sourceReceipt ? sourceProjection() : {}),
+      ...(showingDeparture && params.has("source-review") ? {
+        sourceKey: `lara:30162577:${articleId}`, canManageSource: role === "leader" && !params.has("finished"),
+      } : {}),
       ...(showingDeparture && params.has("converted") ? {
         registrationMode: "external" as const,
         canManageSource: false,
@@ -302,7 +306,7 @@ export function useClubMeeting(id?: string) {
         }];
         pendingCancellationReason = undefined;
       }
-      if (replacementScenario || decisionScenario || cancellationOutcome) refresh();
+      if (replacementScenario || decisionScenario || cancellationOutcome || params.has("source-review")) refresh();
       return fixtureSnapshot(id) ?? undefined;
     },
     refreshCurrentPage: refresh,
@@ -348,3 +352,25 @@ export const getClubMeetingSourceDraft = async ({ groupId, url, selNum }: { grou
     freshness: "fresh", warnings: ["LIST_ONLY"],
   };
 };
+
+async function sourceReviewFixture(operation: "compare" | "apply", request: SourceReviewTarget) {
+  const response = await fetch(`/e2e/source-review/${operation}`, {
+    method: "POST", body: JSON.stringify(request),
+  });
+  const payload = await response.json();
+  if (!response.ok) throw Object.assign(new Error("Source review fixture error"), payload);
+  return payload;
+}
+
+export async function compareClubMeetingSource(request: SourceReviewTarget) {
+  return sourceComparison.parse(await sourceReviewFixture("compare", request));
+}
+
+export async function applyClubMeetingSource(request: SourceApplyRequest) {
+  const result = sourceApplyResult.parse(await sourceReviewFixture("apply", request));
+  departureRevision = result.revision;
+  for (const change of result.changes) {
+    if (change.field === "meetingPlace") departure.place = change.after;
+  }
+  return result;
+}

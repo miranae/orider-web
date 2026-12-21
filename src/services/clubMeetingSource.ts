@@ -5,6 +5,8 @@ import { LARA_CAFE_ID, laraArticleFromUrl } from "@shared/laraMeetingSource";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { getRuntimeConfig, isEmulatorRuntime, isFunctionsGatewayRuntime } from "./runtimeConfig";
 
+import { sourceApplyResult, sourceComparison, type SourceApplyRequest, type SourceReviewTarget } from "./clubMeetingSourceReview";
+
 const id = z.string().regex(/^[1-9]\d{0,15}$/);
 const date = z.string().date();
 const instant = z.string().datetime({ offset: true });
@@ -144,4 +146,12 @@ export async function getClubMeetingSourceDraft(request: SourceRequest, services
     if (!matches) throw new Error("meeting_source_mismatch");
   }
   return result;
+}
+
+export async function compareClubMeetingSource(request: SourceReviewTarget, services: SourceServices) {
+  return sourceComparison.parse(await callSource("compareClubMeetingSource", request, services));
+}
+
+export async function applyClubMeetingSource(request: SourceApplyRequest, services: SourceServices) {
+  return sourceApplyResult.parse(await callSource("applyClubMeetingSource", request, services));
 }

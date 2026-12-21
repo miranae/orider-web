@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { reviewFields, type SourceApplyRequest } from "../../src/services/clubMeetingSourceReview";
+
 
 // 날짜는 오늘부터 한 주를 보여주므로 시각을 고정한다.
 test.beforeEach(async ({ page }) => { await page.clock.setFixedTime("2030-10-20T09:00:00+09:00"); });
@@ -787,4 +789,134 @@ test("a delegated rider can defer and cancel only after the host permits cancell
   await page.goto(host, { waitUntil: "domcontentloaded" });
   await expect(page.getByText("출발 취소", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /길찾기|지도/ })).toHaveCount(0);
+});
+
+test("source review selects a single field and recovers a lost response across reload", async ({ page, browser }, info) => {
+  const otherContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const other = await otherContext.newPage();
+    const entry = "/e2e/fixtures/club-meeting-entry.html?lang=ko&role=leader&departure&source-review#meeting-host-tools";
+    const checkedAt = "2030-10-20T00:00:00.000Z";
+    const publicNotice = { linked: false, noticeId: null };
+    const observations = {
+      time: ["09:00", "09:00", "08:00"],
+      meetingPlace: ["강변공원", "강변공원 광장", "잠실대교 북단"],
+      scheduleStatus: [null, null, "cancellation_reported"],
+    } as Record<string, Array<string | null>>;
+    let compares = 0;
+    let writes = 0;
+    let committed: SourceApplyRequest | undefined;
+    let lost = false;
+    const result = {
+      revision: 2, linkRevision: 2, baselineOnly: [],
+      changes: [{ field: "meetingPlace", before: "강변공원 광장", after: "잠실대교 북단" }],
+      schedule: { startChanged: false, returnChanged: false, scheduleRevision: 1 },
+      departure: { decisionReset: false, delegateCleared: false }, publicNotice,
+    };
+    for (const client of [page, other]) {
+      await client.clock.setFixedTime("2030-10-20T09:00:00+09:00");
+      await client.route("**/e2e/source-review/compare", async route => {
+        compares++;
+        expect(route.request().postDataJSON()).toMatchObject({ contractVersion: 2, sourceKey: "lara:30162577:31371" });
+        const items = Object.fromEntries(reviewFields.map(field => {
+          const [baseline, current, candidate] = observations[field] ?? [null, null, null];
+          return [field, {
+            current, baseline: baseline ? { value: baseline, origin: "source", checkedAt } : null,
+            candidate: { value: candidate, origin: "source", observedAt: candidate ? checkedAt : null, confirmed: !!candidate },
+            changed: !!candidate, allowedActions: !candidate ? [] : field === "scheduleStatus" ? ["keep"] : ["apply", "keep"],
+            manualAllowed: false,
+          }];
+        }));
+        await route.fulfill({ json: {
+          items, meetingRevision: 1, linkRevision: 1, comparisonToken: "a".repeat(64),
+          publicNotice, manual: { allowed: false, reason: "FULL" },
+        } });
+      });
+      await client.route("**/e2e/source-review/apply", async route => {
+        const request = route.request().postDataJSON() as SourceApplyRequest;
+        if (committed?.requestId === request.requestId) {
+          expect(request).toEqual(committed);
+          await route.fulfill({ json: result });
+        } else if (committed) {
+          await route.fulfill({ status: 409, json: { code: "functions/aborted" } });
+        } else {
+          expect(request).toMatchObject({ meetingRevision: 1, linkRevision: 1, selections: [
+            { field: "meetingPlace", action: "apply", origin: "source" },
+          ] });
+          committed = request;
+          writes++;
+          lost = true;
+          await route.fulfill({ status: 504, json: { code: "functions/deadline-exceeded" } });
+        }
+      });
+      await client.goto(entry, { waitUntil: "domcontentloaded" });
+      await expect(client.getByRole("button", { name: "원문 변경 확인" })).toBeVisible();
+    }
+    expect(compares).toBe(0);
+    for (const client of [page, other]) {
+      await client.getByRole("button", { name: "원문 변경 확인" }).click();
+      await expect(client.getByRole("button", { name: "선택한 항목 저장" })).toBeDisabled();
+      await expect(client.getByText("오라이더 값과 원문이 모두 변경되었습니다.")).toBeVisible();
+      await client.getByRole("combobox", { name: "집결지 처리 방법" }).selectOption("apply");
+    }
+    await page.getByRole("combobox", { name: "집결지 처리 방법" }).scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath("source-review.png"), animations: "disabled" });
+    await page.getByRole("button", { name: "선택한 항목 저장" }).click();
+    await expect(page.getByRole("button", { name: "저장 결과 확인" })).toBeVisible();
+    expect(lost).toBe(true);
+    await other.getByRole("button", { name: "선택한 항목 저장" }).click();
+    await expect(other.getByRole("alert").filter({ hasText: /다시 비교하고/ })).toBeVisible();
+    await expect(other.getByRole("textbox", { name: "모임 변경 정정문" })).toHaveCount(0);
+    await page.goto(entry.replace("#", "&finished#"), { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "저장 결과 확인" }).click();
+    const correction = page.getByRole("textbox", { name: "모임 변경 정정문" });
+    await expect(correction).toHaveValue("모임 변경 정정문\n집결지 · 강변공원 광장 → 잠실대교 북단");
+    expect(writes).toBe(1);
+    expect(compares).toBe(2);
+
+    await other.getByRole("button", { name: "원문 변경 확인" }).click();
+    await other.getByRole("button", { name: "모임 취소 검토" }).click();
+    await expect(other.locator("#cancel-reason")).toBeFocused();
+    expect(writes).toBe(1);
+  } finally {
+    await otherContext.close();
+  }
+});
+
+test("source review keeps the meeting open when only pasted candidates can be checked", async ({ page }) => {
+  const publicNotice = { linked: false, noticeId: null };
+  await page.route("**/e2e/source-review/compare", route => route.fulfill({ json: {
+    meetingRevision: 1, linkRevision: 4, comparisonToken: "b".repeat(64),
+    items: Object.fromEntries(reviewFields.map(field => [field, {
+      current: field === "meetingPlace" ? "강변공원 광장" : null,
+      baseline: null, candidate: { value: null, origin: "source", observedAt: null, confirmed: false },
+      changed: false, allowedActions: [], manualAllowed: field === "meetingPlace",
+    }])),
+    snapshot: null, manual: { allowed: true, reason: "UPSTREAM_FAILURE" }, publicNotice,
+  } }));
+  await page.route("**/e2e/source-review/apply", async route => {
+    expect(route.request().postDataJSON()).toMatchObject({
+      manualSource: { kind: "lara", cafeId: "30162577", articleId: "31371" },
+      selections: [{ field: "meetingPlace", action: "keep", origin: "manual", value: "잠실대교 북단" }],
+    });
+    expect(route.request().postData()).not.toContain("우천 취소");
+    await route.fulfill({ json: {
+      revision: 1, linkRevision: 5, changes: [], baselineOnly: ["meetingPlace"],
+      schedule: { startChanged: false, returnChanged: false, scheduleRevision: 1 },
+      departure: { decisionReset: false, delegateCleared: false }, publicNotice,
+    } });
+  });
+  await page.goto("/e2e/fixtures/club-meeting-entry.html?lang=ko&role=leader&departure&source-review#meeting-host-tools");
+  await page.getByRole("button", { name: "원문 변경 확인" }).click();
+  await page.getByRole("textbox", { name: "같은 글 또는 출발 회차의 본문 붙여넣기" })
+    .fill("집결 장소: 잠실대교 북단\n우천 취소");
+  await expect(page.getByRole("button", { name: "선택한 항목 저장" })).toBeDisabled();
+  await page.getByRole("checkbox", { name: "연결된 글 또는 출발 회차의 본문을 확인했습니다." }).check();
+  await page.getByRole("combobox", { name: "본문에서 찾은 후보" }).selectOption("잠실대교 북단");
+  await page.getByRole("combobox", { name: "집결지 처리 방법" }).selectOption("keep");
+  await expect(page.getByRole("button", { name: "모임 취소 검토" })).toHaveCount(0);
+  await page.getByRole("button", { name: "선택한 항목 저장" }).click();
+  await expect(page.getByText("원문 확인 기준을 저장했습니다.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "모임 변경 정정문" })).toHaveCount(0);
 });
