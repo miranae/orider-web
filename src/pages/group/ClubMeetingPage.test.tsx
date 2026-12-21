@@ -1128,6 +1128,85 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     fireEvent.click(confirm);
     await waitFor(()=>expect(cancelClubMeeting).toHaveBeenCalledWith("event","우천"));
   });
+  function openCancellation() {
+    fireEvent.click(screen.getByRole("button", { name: "모임 전체 취소" }));
+    const reason = screen.getByLabelText("취소 사유");
+    fireEvent.change(reason, { target: { value: "우천" } });
+    return { reason, confirm: screen.getByRole("button", { name: "전체 취소 확정" }) };
+  }
+
+  it("취소 요청이 거부되면 재조회 없이 출발 동작을 복구하고 같은 사유로 재시도할 수 있다", async () => {
+    fixture(true);
+    control.data!.meeting = { ...control.data!.meeting, date: "2099-01-15", venue: "outdoor", place: "강변공원" };
+    let rejectCancellation!: (error: Error) => void;
+    vi.mocked(cancelClubMeeting).mockImplementationOnce(() => new Promise((_, reject) => {
+      rejectCancellation = reject;
+    }));
+    const view = show("detail", undefined, { host: vi.fn(), capabilities: ["host.meetingRide.v1"] });
+    const links = { name: /카카오맵|네이버 지도/ };
+    const departure = { name: /참석 취소|이 모임으로 주행|캘린더에 추가/ };
+    expect(await screen.findAllByRole("link", links)).toHaveLength(2);
+    expect(screen.getAllByRole("button", departure)).toHaveLength(3);
+
+    const { reason, confirm } = openCancellation();
+    fireEvent.click(confirm);
+    expect(confirm).toBeDisabled();
+    fireEvent.click(confirm);
+    expect(cancelClubMeeting).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("link", links)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", departure)).not.toBeInTheDocument();
+
+    await act(async () => rejectCancellation(new Error("Cancellation unavailable")));
+    expect(screen.getByRole("alert")).toBeVisible();
+    expect(control.reload).not.toHaveBeenCalled();
+    expect(reason).toHaveValue("우천");
+    expect(screen.getAllByRole("link", links)).toHaveLength(2);
+    expect(screen.getAllByRole("button", departure)).toHaveLength(3);
+
+    control.reload.mockImplementationOnce(async () => {
+      control.data = { ...control.data!, rideStatus: "CANCELLED" };
+      view.rerenderPage();
+    });
+    fireEvent.click(confirm);
+    expect(await screen.findByRole("heading", { name: "취소 당시 신청 인원" })).toBeVisible();
+    expect(cancelClubMeeting).toHaveBeenNthCalledWith(2, "event", "우천");
+    expect(control.reload).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("link", links)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", departure)).not.toBeInTheDocument();
+  });
+
+  it.each(["cancelled", "next meeting"] as const)("ignores stale departure state after a rejected cancellation (%s)", async transition => {
+    fixture(true);
+    control.data!.meeting = { ...control.data!.meeting, venue: "outdoor", place: "강변공원" };
+    let rejectCancellation!: (error: Error) => void;
+    vi.mocked(cancelClubMeeting).mockImplementationOnce(() => new Promise((_, reject) => {
+      rejectCancellation = reject;
+    }));
+    const view = show("detail", undefined, { nextRoute: "/ko/club/club/meetings/next-event" });
+    await screen.findByRole("link", { name: "카카오맵" });
+    fireEvent.click(openCancellation().confirm);
+    if (transition === "cancelled") {
+      control.data = { ...control.data!, rideStatus: "CANCELLED" };
+      view.rerenderPage();
+    } else {
+      control.data = {
+        ...control.data!, eventId: "next-event",
+        meeting: { ...control.data!.meeting, id: "next-event", title: "다음 모임" },
+      };
+      fireEvent.click(screen.getByRole("link", { name: "다른 모임 열기" }));
+      await screen.findByRole("heading", { name: "다음 모임" });
+    }
+    await act(async () => rejectCancellation(new Error("Cancellation unavailable")));
+    if (transition === "cancelled") {
+      expect(screen.getByRole("heading", { name: "취소 당시 신청 인원" })).toBeVisible();
+      expect(screen.queryByRole("link", { name: /카카오맵|네이버 지도/ })).not.toBeInTheDocument();
+    } else {
+      expect(screen.getByRole("link", { name: "카카오맵" })).toBeVisible();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("취소 사유")).not.toBeInTheDocument();
+    }
+  });
+
   it("취소 성공 뒤 재조회에 실패하면 길찾기를 최신 상태 확인까지 숨긴다", async () => {
     fixture(true);
     control.data!.meeting = { ...control.data!.meeting, venue: "outdoor", place: "강변공원" };
@@ -1149,6 +1228,7 @@ describe("클럽 모임 마무리와 개인 결과", () => {
       view.rerenderPage();
     });
     await act(async () => { fireEvent.click(retry); });
+    expect(cancelClubMeeting).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("heading", { name: "취소 당시 신청 인원" })).toBeVisible();
     expect(screen.queryByRole("link", { name: "카카오맵" })).not.toBeInTheDocument();
   });

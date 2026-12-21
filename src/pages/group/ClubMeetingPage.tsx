@@ -1311,7 +1311,12 @@ function ServerMeetingDetail({
                   onClick={() =>
                     void run(async () => {
                       setCancellationSnapshot(data);
-                      await cancelClubMeeting(data.eventId, cancelReason);
+                      try {
+                        await cancelClubMeeting(data.eventId, cancelReason);
+                      } catch (reason) {
+                        setCancellationSnapshot(snapshot => snapshot === data ? undefined : snapshot);
+                        throw reason;
+                      }
                       setCancelling(false);
                       await refreshDeparture();
                     }, false)
