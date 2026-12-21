@@ -87,11 +87,11 @@ local `latest.json` synchronizes CI artifacts automatically.
 dispatch on `main`. The local launchd supervisor runs at minutes 10 and 40.
 Merging to `dev` alone does not activate the updated GitHub workflow.
 
-A terminal production Hosting attempt can trigger the same checker. The reusable
+A terminal production deployment attempt can trigger the same checker. The reusable
 workflow resolves the exact terminal attempt's **deploy job** `completed_at` through GitHub,
 then waits until that timestamp plus 300 seconds, including setup time already
 elapsed. A late runner starts immediately and its actual observation time remains
-in the result. Only known production tag/fast-deploy sources qualify. The event run ID,
+in the result. Known production tag, fast-deploy and shared Functions image sources qualify. The event run ID,
 run_attempt, SHA and terminal conclusion must match the attempt-specific run and
 job records; latest-attempt endpoints are never used. A dev merge or stage run is
 rejected. A successful attempt with an entered apply step is checked. A failed,
@@ -111,12 +111,25 @@ repository job without a cross-repository dispatch credential. These checks can
 include backend changes beyond the home feed; there are no dev-merge triggers.
 Pin the checker checkout to the reviewed code commit in the frontend PR.
 After promotion, confirm that `prod-smoke.yml` on `main` resolves that checkout.
-Update the backend caller in its own repository to the reviewed reusable
-workflow commit after the frontend change lands.
+The checker recognizes server `deploy-functions-shared-images.yml` dispatches.
+For `promote` and `migrate`, it uses the job
+`Verify or promote the same bundled topology without rebuilding` and the apply
+step `Verify or promote the exact development service topology`. For `recover`,
+it uses `Finish the original pending promotion without rebuilding` and
+`Recover only the private approved checkpoint`. It selects the production job
+that ran and measures the five-minute wait from that job's completion.
+`prepare` only prepares development validation and records
+`shouldCheck=false`. Failure, cancellation and timeout are checked if the
+production apply step was entered.
+
+After the frontend change lands, update the backend caller in its own repository
+to subscribe to completion of the shared image workflow and pin the caller to
+the reviewed reusable workflow commit. Both updates are required for automatic
+monitoring after shared image deployments.
 
 If deployment-triggered runs are missing, review the backend workflow registration
 and state on its default branch, and compare its `workflow_run` and manual
-history with the two source deployment workflows. Release tags alone do not
+history with the source deployment workflows. Release tags alone do not
 prove their deployment workflow ran. If the source completed but no monitor
 run was created, check Actions configuration and event delivery. If the monitor
 run exists, inspect `source-deployment.json` for `shouldCheck`, `outcome`, source

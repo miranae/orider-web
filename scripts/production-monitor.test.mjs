@@ -214,3 +214,99 @@ test('empty discovery proof rejects invalid, expired and error responses', () =>
   assert.equal(isVerifiedEmptyDiscovery(null, now), false);
   assert.equal(isVerifiedEmptyDiscovery({ result, error: { status: 'UNAVAILABLE' } }, now), false);
 });
+
+const sharedImagesRepo = 'miranae/orider-g1-web';
+const sharedImagesRun = { ...sourceRun, path: '.github/workflows/deploy-functions-shared-images.yml', event: 'workflow_dispatch', head_branch: 'main' };
+const promoteJob = {
+  ...sourceJob,
+  name: 'Verify or promote the same bundled topology without rebuilding',
+  steps: [{ ...applyStep, name: 'Verify or promote the exact development service topology' }],
+};
+const recoverJob = {
+  ...sourceJob,
+  id: 457,
+  name: 'Finish the original pending promotion without rebuilding',
+  completed_at: '2026-10-27T02:02:00Z',
+  steps: [{ ...applyStep, name: 'Recover only the private approved checkpoint' }],
+};
+const prepareJob = { ...sourceJob, id: 458, name: 'Build once and prepare development validation (no production rollout)', steps: [] };
+const skippedJob = job => ({ ...job, conclusion: 'skipped', steps: [] });
+const observeSharedImages = (jobs, conclusion = 'success') =>
+  observe({ ...sharedImagesRun, conclusion }, jobs, { ...event, conclusion }, sharedImagesRepo);
+
+// GitHub job evidence for promote and migrate uses the same job and apply step.
+for (const [phase, job, jobs] of [
+  ['promote', promoteJob, [promoteJob, skippedJob(recoverJob)]],
+  ['migrate', promoteJob, [skippedJob(recoverJob), promoteJob]],
+  ['recover', recoverJob, [skippedJob(promoteJob), recoverJob]],
+]) {
+  test(`shared images ${phase} checks the executed job and its apply step`, () => {
+    const authReplica = { ...sourceJob, id: 459, name: 'auth-replica / Deploy auth replica Cloud Run if its inputs changed' };
+    const result = observeSharedImages([...jobs, authReplica]);
+    assert.equal(result.shouldCheck, true);
+    assert.equal(result.outcome, 'succeeded');
+    assert.equal(result.deploymentJobId, job.id);
+    assert.equal(result.attemptedApplySteps[0].name, job.steps[0].name);
+    assert.equal(Date.parse(result.completedAt), Date.parse(job.completed_at));
+    assert.equal(Date.parse(result.dueAt) - Date.parse(result.completedAt), 300000);
+  });
+}
+
+test('shared images prepare and runs with both production jobs skipped skip browser checks', () => {
+  const skipped = [skippedJob(promoteJob), skippedJob(recoverJob)];
+  for (const jobs of [[prepareJob, ...skipped], skipped]) {
+    const result = observeSharedImages(jobs);
+    assert.equal(result.shouldCheck, false);
+    assert.equal(result.outcome, 'deploy_job_not_run');
+    assert.equal(result.deploymentJobId, null);
+  }
+});
+
+for (const conclusion of ['failure', 'cancelled', 'timed_out']) {
+  test(`shared images ${conclusion} during apply still checks production`, () => {
+    const job = { ...recoverJob, conclusion, steps: [{ ...recoverJob.steps[0], conclusion }] };
+    const result = observeSharedImages([skippedJob(promoteJob), job], conclusion);
+    assert.equal(result.shouldCheck, true);
+    assert.equal(result.outcome, 'unsuccessful_after_apply');
+    assert.equal(result.attemptedApplySteps[0].conclusion, conclusion);
+  });
+
+  test(`shared images ${conclusion} before apply skips browser checks`, () => {
+    const job = { ...promoteJob, conclusion, steps: [{ ...promoteJob.steps[0], conclusion: 'skipped' }] };
+    const result = observeSharedImages([job, skippedJob(recoverJob)], conclusion);
+    assert.equal(result.shouldCheck, false);
+    assert.equal(result.outcome, 'pre_apply_failure');
+  });
+}
+
+test('shared images apply evidence survives failure in a later job', () => {
+  const result = observeSharedImages([promoteJob, skippedJob(recoverJob)], 'failure');
+  assert.equal(result.shouldCheck, true);
+  assert.equal(result.outcome, 'unsuccessful_after_apply');
+  assert.equal(result.deploymentJobConclusion, 'success');
+  assert.equal(Date.parse(result.completedAt), Date.parse(promoteJob.completed_at));
+});
+
+test('shared images only accepts the apply step belonging to the selected job', () => {
+  const result = observeSharedImages([{ ...promoteJob, steps: recoverJob.steps }, skippedJob(recoverJob)]);
+  assert.equal(result.shouldCheck, false);
+  assert.equal(result.outcome, 'no_apply_attempt');
+});
+
+test('shared images rejects ambiguous production jobs, nonterminal jobs and mixed attempts', () => {
+  assert.throws(() => observeSharedImages([promoteJob, recoverJob]), /multiple production deployment jobs/);
+  assert.throws(() => observeSharedImages([{ ...promoteJob, status: 'in_progress' }]), /deployment job is not terminal/);
+  assert.throws(() => observeSharedImages([promoteJob, { ...skippedJob(recoverJob), run_attempt: 2 }]), /job attempt mismatch/);
+});
+
+test('shared images workflow is only recognized for server dispatches', () => {
+  assert.throws(() => observe(sharedImagesRun, [promoteJob]), /not a production deployment source/);
+  assert.throws(() => observe({ ...sharedImagesRun, event: 'push' }, [promoteJob], event, sharedImagesRepo), /not a production deployment source/);
+});
+
+test('single-job lanes preserve the skipped deployment job ID', () => {
+  const result = observe(sourceRun, [skippedJob(sourceJob)]);
+  assert.equal(result.shouldCheck, false);
+  assert.equal(result.outcome, 'deploy_job_not_run');
+  assert.equal(result.deploymentJobId, sourceJob.id);
+});
