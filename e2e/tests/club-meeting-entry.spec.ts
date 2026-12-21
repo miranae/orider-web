@@ -372,6 +372,9 @@ test("an outdoor conversion creates a separate indoor meeting and recovers the s
 
   const other = await context.newPage();
   await other.clock.setFixedTime("2030-10-20T09:00:00+09:00");
+  await other.goto(entry + "&follow-up=1&role=leader");
+  await expect(other.getByRole("textbox", { name: "모임 이름" })).toBeVisible();
+  await expect(other.getByRole("button", { name: "저장 결과 확인" })).toHaveCount(0);
   await other.goto(entry + "&follow-up=1");
   await other.getByRole("button", { name: "저장 결과 확인" }).click();
   await expect(other.getByTestId("flow-location")).toHaveText("/ko/club/fixture/meetings/created");
@@ -400,6 +403,30 @@ test("the converted-source action is offered to members for open and finished ou
   await page.getByRole("link", { name: "가상라이딩 새로 만들기" }).click();
   await expect(page.getByText(/· 종료/)).toBeVisible();
   await expect(page.locator(".cp-imported-summary")).toContainText("한강 자전거길");
+});
+
+test("converted follow-ups stay in the club and event embeds and open the new native detail", async ({ page }, info) => {
+  const inEvent = info.project.name === "desktop";
+  const entry = "/e2e/fixtures/club-meeting-entry.html?lang=ko&embed&departure&converted=workshop&mapped-course";
+  await page.goto(inEvent ? entry + "&event-embed" : entry);
+  const originalPath = inEvent ? "/ko/embed/event/departure/meeting/fixture/departure" : "/ko/embed/clubs/fixture/meetings/departure";
+  await expect(page.getByTestId("flow-location")).toHaveText(originalPath);
+  await page.getByRole("link", { name: "가상라이딩 새로 만들기" }).click();
+  const draft = new URL(page.url());
+  expect(draft.pathname).toBe(inEvent ? originalPath + "/indoor" : "/ko/embed/clubs/fixture/meetings/new");
+  expect([...draft.searchParams]).toEqual([["from", "departure"], ["purpose", "indoor"]]);
+  await expect(page.locator(".cp-imported-summary")).toContainText("한강 자전거길");
+  await page.goBack();
+  await expect(page.getByTestId("flow-location")).toHaveText(originalPath);
+  await page.getByRole("link", { name: "가상라이딩 새로 만들기" }).click();
+  await page.getByRole("spinbutton", { name: "예상 주행 시간(분)" }).fill("45");
+  await pickMeetingDay(page, "10월 25일 (금)");
+  await page.getByRole("button", { name: "모집글 미리보기" }).click();
+  await page.getByRole("checkbox", { name: /개최하는 모임이 맞습니다/ }).check();
+  await page.screenshot({ path: info.outputPath("converted-indoor-embed.png"), fullPage: true });
+  await page.getByRole("button", { name: "모집 시작" }).click();
+  await expect(page).toHaveURL(/\/embed\/event\/(?:created\/)?meeting\/fixture\/created$/, { timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "주말 강변 라이딩 · 가상라이딩" })).toBeVisible();
 });
 
 test("a definitive indoor creation rejection restores an editable draft", async ({ page }) => {

@@ -50,7 +50,11 @@ const departure: Meeting = {
     { id: "main", time: "08:00", place: "강변공원 광장" },
     { id: "bridge", time: "08:30", place: "방아교" },
   ],
-  ...(params.has("converted") ? { courseSource: { kind: "gpx", name: "Outdoor fixture GPX" } } : {}),
+  ...(params.has("converted") ? {
+    courseSource: params.has("mapped-course")
+      ? { kind: "builtin", id: "builtin_hangang", name: "한강 자전거길" }
+      : { kind: "gpx", name: "Outdoor fixture GPX" },
+  } : {}),
   registrations: [
     ...joinedRiders.map((id, index) => departureRider(id, index + 1, index === 0 ? "bridge" : index === 9 ? undefined : "main")),
     { ...departureRider("offered", 11), status: "offered", offerUntil: Date.parse("2030-10-20T09:01:00+09:00") },
@@ -243,6 +247,14 @@ function fixtureSnapshot(id?: string) {
   }
   return meeting ? {
       ...(sourceReceipt ? sourceProjection() : {}),
+      ...(showingDeparture && params.has("converted") ? {
+        registrationMode: "external" as const,
+        canManageSource: false,
+        canUseInternalRegistration: false,
+        ...(params.get("converted") === "lara"
+          ? { sourceKey: `lara:30162577:${articleId}`, source: { url: articleUrl } }
+          : { sourceKey: "tour08:6654:265727", source: { url: tour08Url, selNum: "265727" } }),
+      } : {}),
       eventId: id, groupId: group.id, meeting: structuredClone(meeting), revision: showingDeparture ? departureRevision : 1, isHost: !showingDeparture || role === "leader",
       rideStatus: meeting.status === "cancelled" ? "CANCELLED" : (finished || (showingDeparture && params.has("finished"))) ? "FINISHED" : "OPEN",
       noticeNextCursor: showingDeparture && role === "leader" ? "older" : undefined,

@@ -16,7 +16,7 @@ import { useMeetingClubJoin } from "../../features/group/useMeetingClubJoin";
 import { embeddedEventDetailDestination } from "../../embedded/hubNavigation";
 import { MEETING_RIDE_CAPABILITY, meetingRidePath } from "../../embedded/meetingRideBridge";
 import { useEmbeddedContent } from "../../embedded/surfaceLoading";
-import { isPermissionDeniedError } from "../../utils/firebaseErrors";
+import { firebaseDiagnosticCode, isPermissionDeniedError } from "../../utils/firebaseErrors";
 import { useEmbeddedBackTo, useEmbeddedHostCapabilities, useEmbeddedMode, useEmbeddedNavigation } from "../../embedded/EmbeddedNavigationContext";
 import MeetingInviteShare from "../../features/club-preparation/MeetingInviteShare";
 import MeetingDiscord from "../../features/club-preparation/MeetingDiscord";
@@ -46,7 +46,7 @@ import { trackClubJourney } from "../../features/group/trackClubJourney";
 import { hasCourse } from "../../features/club-preparation/domain";
 import ReopenMeetingForm from "../../features/club-preparation/ReopenMeetingForm";
 import IndoorFollowUpForm from "../../features/club-preparation/IndoorFollowUpForm";
-import { indoorFollowUpSource, type ReadIndoorConversionAccess } from "../../features/club-preparation/indoorFollowUp";
+import { indoorFollowUpSource, readIndoorConversionAccess } from "../../features/club-preparation/indoorFollowUp";
 import MeetingForm from "../../features/club-preparation/MeetingForm";
 import MeetingPeople from "../../features/club-preparation/MeetingPeople";
 import MeetingTeams from "../../features/club-preparation/MeetingTeams";
@@ -77,9 +77,9 @@ import { ICON_SIZE } from "../../theme/tokens/icon";
 
 type MeetingSave = { scope: string; eventId: string };
 
-type ClubMeetingPageProps = { mode?: "new" | "detail" | "edit"; embeddedInvite?: EmbeddedMeetingInvite; readIndoorConversion?: ReadIndoorConversionAccess };
+type ClubMeetingPageProps = { mode?: "new" | "detail" | "edit"; embeddedInvite?: EmbeddedMeetingInvite };
 
-export default function ClubMeetingPage({ mode = "detail", embeddedInvite, readIndoorConversion }: ClubMeetingPageProps) {
+export default function ClubMeetingPage({ mode = "detail", embeddedInvite }: ClubMeetingPageProps) {
   const { groupId, meetingId } = useParams();
   const { user } = useAuth();
   const [query] = useSearchParams();
@@ -87,11 +87,11 @@ export default function ClubMeetingPage({ mode = "detail", embeddedInvite, readI
   const purpose = mode === "new" ? query.get("purpose") : null;
   const source = mode === "new" ? [query.getAll("laraArticle"), query.getAll("source")] : null;
   return <FirebaseSessionBoundary><ClubMeetingContent key={JSON.stringify([groupId, meetingId, mode, from, purpose, source, user?.uid, user?.isAnonymous])}
-    mode={mode} embeddedInvite={embeddedInvite} readIndoorConversion={readIndoorConversion} /></FirebaseSessionBoundary>;
+    mode={mode} embeddedInvite={embeddedInvite} /></FirebaseSessionBoundary>;
 }
 
 function ClubMeetingContent({
-  mode = "detail", embeddedInvite, readIndoorConversion,
+  mode = "detail", embeddedInvite,
 }: ClubMeetingPageProps) {
   const { createClubMeeting, updateClubMeeting } = useClubMeetingsApi();
   const services = useFirebaseServices();
@@ -123,7 +123,10 @@ function ClubMeetingContent({
   const converting = mode === "new" && search.has("laraArticle");
   const articleId = converting ? laraArticleId(search.get("laraArticle") ?? "") : undefined;
   const sourceId = mode === "new" ? (!converting && !tour08 ? search.get("from") || undefined : undefined) : meetingId;
-  const indoorFollowUp = mode === "new" && !tour08 && search.get("purpose") === "indoor";
+  const indoorFollowUp = mode === "new" && (search.getAll("purpose").includes("indoor") || !!meetingId);
+  const validIndoorRoute = indoorFollowUp && sourceId && (!meetingId || sourceId === meetingId) &&
+    search.getAll("purpose").length === 1 && search.get("purpose") === "indoor" &&
+    search.getAll("from").length === 1 && !["source", "laraArticle", "sourceDate", "sourceKind"].some(key => search.has(key));
   const authoringScope = `${user?.uid ?? ""}/${groupId ?? ""}/${mode}/${tour08 ? "tour08" : converting ? `lara:${articleId ?? ""}:${search.get("sourceDate") ?? ""}` : sourceId ?? ""}${indoorFollowUp ? "/indoor" : ""}`;
   const currentAuthoringScope = useRef(authoringScope);
   currentAuthoringScope.current = authoringScope;
@@ -178,7 +181,7 @@ function ClubMeetingContent({
     openSavedMeeting(pending.eventId);
   }, [completedSave, openSavedMeeting]);
   const snapshot = useClubMeeting(
-    completedSave ? undefined : sourceId,
+    completedSave || (indoorFollowUp && !validIndoorRoute) ? undefined : sourceId,
     role ? uid : undefined,
     groupId,
     departureDecisionEnabled(),
@@ -239,7 +242,7 @@ function ClubMeetingContent({
       return;
     }
     if (embedded && editDetail && backTo(editDetail)) return;
-    const to = dedicatedEdit && editDetail ? editDetail : clubPath;
+    const to = indoorFollowUp && validIndoorRoute ? meetingPath(sourceId) : dedicatedEdit && editDetail ? editDetail : clubPath;
     if (!backTo(to)) navigate(to, embedded ? { replace: true } : undefined);
   };
   const completion = completedSave ?? (openFailed ? saved.current : null);
@@ -262,16 +265,23 @@ function ClubMeetingContent({
       />
     );
   }
+  if (indoorFollowUp && !validIndoorRoute) {
+    return <EmptyState title={clubText("indoorFollowUp.unavailable")}
+      actions={[{ label: clubText("clubMeetingPageCopy.back_to_club"), href: clubPath }]} />;
+  }
   if (sourceId && snapshot.loading)
     return <LoadingSkeleton kind="list" count={3} />;
-  if (sourceId && (!snapshot.data || (mode === "new" && snapshot.error)))
+  if (sourceId && (!snapshot.data || (mode === "new" && snapshot.error))) {
+    const terminalIndoorError = indoorFollowUp && (isPermissionDeniedError(snapshot.error) ||
+      ["not-found", "functions/not-found"].includes(firebaseDiagnosticCode(snapshot.error)));
     return (
       <Stack>
         <ErrorState title={meetingErrorMessage(snapshot.error, en)}
-          onRetry={() => void snapshot.reload().catch(() => {})} />
-        {mode === "new" && <Link to={`/club/${group.id}/meetings/new`}>{clubText("journey.newMeeting")}</Link>}
+          onRetry={terminalIndoorError ? undefined : () => void snapshot.reload().catch(() => {})} />
+        {mode === "new" && !indoorFollowUp && <Link to={`/club/${group.id}/meetings/new`}>{clubText("journey.newMeeting")}</Link>}
       </Stack>
     );
+  }
   const data = snapshot.data;
   const registration = data?.meeting.registrations.find(item => item.memberId === uid);
   const resultAttendance = join.result?.attendance;
@@ -280,8 +290,8 @@ function ClubMeetingContent({
     || resultAttendance === "waiting" && registration?.status === "waiting"
     || resultAttendance === "offered" && data && data.rideStatus !== "LIVE" &&
       placeOfferDeadline(data.meeting, registration) > Date.now());
-  const indoorSource = indoorFollowUpSource(data, group.id, sourceId, group.isActive !== false && !snapshot.error, readIndoorConversion);
-  if (indoorFollowUp && (!indoorSource || !readIndoorConversion || !sourceId)) {
+  const indoorSource = indoorFollowUpSource(data, group.id, sourceId, group.isActive !== false && !snapshot.error, readIndoorConversionAccess);
+  if (indoorFollowUp && (!indoorSource || !sourceId)) {
     return <EmptyState title={clubText("indoorFollowUp.unavailable")}
       actions={[{ label: clubText("clubMeetingPageCopy.back_to_club"), href: clubPath }]} />;
   }
@@ -392,9 +402,9 @@ function ClubMeetingContent({
             )
           }
         />
-      ) : indoorFollowUp && indoorSource && readIndoorConversion && sourceId ? (
+      ) : indoorFollowUp && indoorSource && sourceId ? (
         <IndoorFollowUpForm uid={uid} groupId={group.id} eventId={sourceId} source={indoorSource}
-          readConversion={readIndoorConversion} state={state}
+          readConversion={readIndoorConversionAccess} state={state}
           english={en} onClose={closeForm} onOpen={openSavedMeeting} />
       ) : tour08 ? (
         search.get("source") === "tour08" && search.getAll("source").length === 1 &&

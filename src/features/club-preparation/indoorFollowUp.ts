@@ -1,6 +1,7 @@
 import type { ClubMeetingSnapshot } from "../../services/clubMeetings";
 import { BUILTIN_COURSES, loadBuiltinCoursePlan } from "./builtinCourseCatalog";
 import { indoorCourseIssue, type Meeting } from "./domain";
+import { validatedMeetingSource } from "./meetingRegistration";
 import { newIndoorFollowUp } from "./meetingCopy";
 import { applyCoursePlan, clearCourse } from "./meetingCoursePlan";
 
@@ -11,10 +12,18 @@ export type IndoorConversionAccess = {
   builtinCourseId?: string;
 };
 
-// Supply this adapter only once the conversion snapshot exposes trusted provenance
-// and a course reuse decision for the current viewer.
 export type ReadIndoorConversionAccess =
   (snapshot: ClubMeetingSnapshot) => IndoorConversionAccess | undefined;
+
+export const readIndoorConversionAccess: ReadIndoorConversionAccess = snapshot => {
+  const source = validatedMeetingSource(snapshot);
+  if (!source) return;
+  const course = snapshot.meeting.courseSource;
+  if (course?.kind === "builtin" && BUILTIN_COURSES.some(entry => entry.id === course.id)) {
+    return { provider: source.provider, builtinCourseId: course.id };
+  }
+  return { provider: source.provider };
+};
 
 export function indoorFollowUpSource(
   snapshot: ClubMeetingSnapshot | null | undefined,
