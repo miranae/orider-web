@@ -2,17 +2,19 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useYearActivities } from "./useYearActivities";
 import { readRecapYears, readYearActivities } from "./yearActivitiesRead";
+import { logClientError } from "../services/errorLogger";
 import { auth } from "../services/firebase";
 import { createMockActivity } from "../__tests__/fixtures/mockData";
 
 vi.mock("./yearActivitiesRead", async original => ({ ...(await original()), readRecapYears: vi.fn(), readYearActivities: vi.fn() }));
-vi.mock("../services/errorLogger", () => ({ logClientError: vi.fn() }));
+vi.mock("../services/errorLogger", () => ({ logClientError: vi.fn(), debugLog: vi.fn() }));
 function deferred() {
   let resolve!: (value: ReturnType<typeof createMockActivity>[]) => void;
   const promise = new Promise<ReturnType<typeof createMockActivity>[]>((done) => { resolve = done; });
   return { promise, resolve };
 }
 beforeEach(() => {
+  vi.mocked(logClientError).mockClear();
   vi.mocked(readRecapYears).mockReset().mockResolvedValue([2026, 2025, 2024]);
   vi.mocked(readYearActivities).mockReset().mockResolvedValue([createMockActivity({ id: "ride" })]);
 });
@@ -23,10 +25,10 @@ describe("selected annual activity loading", () => {
     const h = renderHook(({ year }: { year?: number }) => useYearActivities("owner", year), { initialProps: {} });
     await waitFor(() => expect(h.result.current.loading).toBe(false));
     expect(h.result.current.year).toBe(2026);
-    expect(readYearActivities).toHaveBeenCalledWith("owner", 2026, expect.any(Function), undefined, expect.objectContaining({ uid: "owner" }));
+    expect(readYearActivities).toHaveBeenCalledWith("owner", 2026, expect.any(Function), undefined, expect.objectContaining({ uid: "owner" }), expect.any(Function));
     h.rerender({ year: 2024 });
     await waitFor(() => expect(h.result.current.loading).toBe(false));
-    expect(readYearActivities).toHaveBeenLastCalledWith("owner", 2024, expect.any(Function), undefined, expect.objectContaining({ uid: "owner" }));
+    expect(readYearActivities).toHaveBeenLastCalledWith("owner", 2024, expect.any(Function), undefined, expect.objectContaining({ uid: "owner" }), expect.any(Function));
     expect(readRecapYears).toHaveBeenCalledTimes(1);
   });
 
@@ -40,6 +42,8 @@ describe("selected annual activity loading", () => {
     await act(async () => vi.advanceTimersByTimeAsync(12_000));
     expect(h.result.current.error).toBe(true);
     expect(cancelled()).toBe(true);
+    expect(logClientError).toHaveBeenCalledWith("useYearActivities.load", new Error("year-read-failed"),
+      expect.objectContaining({ outcome: "timeout", attempt: "initial" }), expect.anything(), undefined, expect.any(String));
     await act(async () => h.result.current.retry());
     expect(h.result.current.activities[0]?.id).toBe("retry");
     await act(async () => old.resolve([createMockActivity({ id: "stale" })]));
@@ -81,7 +85,7 @@ describe("selected annual activity loading", () => {
     h.rerender({ uid: "new-owner" });
     expect(h.result.current.activities).toEqual([]);
     await waitFor(() => expect(h.result.current.loading).toBe(false));
-    expect(readYearActivities).toHaveBeenLastCalledWith("new-owner", 2026, expect.any(Function), undefined, expect.objectContaining({ uid: "new-owner" }));
+    expect(readYearActivities).toHaveBeenLastCalledWith("new-owner", 2026, expect.any(Function), undefined, expect.objectContaining({ uid: "new-owner" }), expect.any(Function));
     h.rerender({ uid: undefined });
     expect(h.result.current.activities).toEqual([]);
     expect(h.result.current.loading).toBe(false);
@@ -102,4 +106,55 @@ it("replaces all cache proof and masks data after same-UID SDK replacement", asy
   await act(async () => { next.resolve([createMockActivity({ id: "new-session" })]); });
   await waitFor(() => expect(h.result.current.activities[0]?.id).toBe("new-session"));
   expect(readRecapYears).toHaveBeenCalledTimes(2);
+});
+
+it.each(["calendar", "load"] as const)("distinguishes the %s SDK deadline from its read timer", async (phase) => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  const error = Object.assign(new Error("synthetic private query detail"), { code: "deadline-exceeded" });
+  const reject = () => new Promise<never>((_, fail) => setTimeout(() => fail(error), 250));
+  if (phase === "calendar") {
+    vi.mocked(readRecapYears).mockImplementationOnce((_uid, _cancelled, _session, endpoint, observe) => {
+      observe?.("earliest", "request");
+      observe?.("earliest", "complete", 1);
+      observe?.("latest", "request");
+      return reject().catch(error => { endpoint?.("latest", error); throw error; });
+    });
+  } else {
+    vi.mocked(readYearActivities).mockImplementationOnce((_uid, _year, _cancelled, _budget, _session, observe) => {
+      observe?.("range", "request");
+      observe?.("range", "complete", 250);
+      observe?.("identity", "request");
+      return reject();
+    });
+  }
+  const h = renderHook(() => useYearActivities("owner"));
+  await act(async () => {});
+  await act(async () => vi.advanceTimersByTimeAsync(250));
+  expect(h.result.current.error).toBe(true);
+  expect(logClientError).toHaveBeenCalledWith(`useYearActivities.${phase}`, new Error("year-read-failed"),
+    expect.objectContaining({ outcome: "firestore", code: "deadline-exceeded", elapsedMs: 250, requests: 2,
+      completed: 1, location: phase === "calendar" ? "latest" : "identity" }), expect.anything(), undefined, expect.any(String));
+  await act(async () => h.result.current.retry());
+  expect(h.result.current.activities[0]?.id).toBe("ride");
+});
+
+it("times out calendar discovery and prevents late resolution from starting an activity read", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  let resolve!: (years: number[]) => void;
+  vi.mocked(readRecapYears).mockImplementationOnce((_uid, _cancelled, _session, _endpoint, observe) => {
+    observe?.("earliest", "request");
+    return new Promise(done => { resolve = done; });
+  });
+  const h = renderHook(() => useYearActivities("owner"));
+  await act(async () => vi.advanceTimersByTimeAsync(12_000));
+  expect(h.result.current.error).toBe(true);
+  expect(readYearActivities).not.toHaveBeenCalled();
+  expect(logClientError).toHaveBeenCalledWith("useYearActivities.calendar", new Error("year-read-failed"),
+    expect.objectContaining({ outcome: "timeout", elapsedMs: 12_000, location: "earliest", completed: 0 }),
+    expect.anything(), undefined, expect.any(String));
+  await act(async () => h.result.current.retry());
+  await act(async () => resolve([2024]));
+  expect(h.result.current.year).toBe(2026);
+  expect(readYearActivities).toHaveBeenCalledOnce();
+  expect(logClientError).toHaveBeenCalledOnce();
 });

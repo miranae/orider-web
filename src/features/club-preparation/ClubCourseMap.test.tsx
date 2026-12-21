@@ -14,7 +14,8 @@ describe('모임 코스 지도와 고도표',()=>{
     fireEvent.click(screen.getByRole('button',{name:'고도 위치 가리키기'}));expect(captured.map.markerPosition).toEqual([37.01,127]);
     fireEvent.click(screen.getByRole('button',{name:'주행 경로 2'}));expect(captured.chart.data).toEqual([expect.objectContaining({distance:0,elevation:900}),expect.objectContaining({elevation:950})]);expect(captured.map.markerPosition).toBeNull();
     fireEvent.click(screen.getByRole('button',{name:/정상.*거리 미정/}));expect(captured.map.flyToPosition).toEqual([37.01,127]);
-  });
+  // 파일의 첫 렌더와 역할 조회가 몰려 게이트 부하에서 14.5초까지 걸렸다(제한 15초) — 이 테스트에만 여유를 준다.
+  },30000);
   it('가까운 동일 유형 경유지를 각 레인에 두고 거리 위치와 전체 이름을 유지한다',()=>{
     const meeting={...createSeed().meetings[2]!,courseTrack:{fileName:'ride',distanceKm:100,points:[{lat:37,lon:127},{lat:37.01,lon:127}],elevationProfile:[{distance:0,elevation:0},{distance:100000,elevation:100}]},courseCheckpoints:[{name:'첫 보급소',type:'FOOD',lat:37,lon:127,distanceKm:26.83,source:'course' as const},{name:'다음 보급소',type:'FOOD',lat:37.01,lon:127,distanceKm:27,source:'course' as const}]};
     render(<ClubCourseMap meeting={meeting}/>);const first=screen.getByRole('button',{name:'첫 보급소 · 26.83km 지도에서 경유지 보기'});const second=screen.getByRole('button',{name:'다음 보급소 · 27km 지도에서 경유지 보기'});

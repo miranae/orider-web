@@ -536,6 +536,10 @@
   "discipline.compact.run": "Run",
   "discipline.compact.swim": "Swim",
   "discipline.compact.soon": "Soon",
+  "profileVerification": {
+    "temporary": "Profile verification is temporarily unavailable. Try again in a moment.",
+    "unavailable": "Profiles could not be verified."
+  },
   "profileSocial": {
     "followers": "Followers",
     "following": "Following",

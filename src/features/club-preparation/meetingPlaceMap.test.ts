@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createSeed, type Meeting } from './domain';
-import { COURSE_START_PLACE, courseStartPlaceText, kakaoMapUrl, meetingPlaceTarget, naverMapUrl, placeAtCourseStart, placeSearchText } from './meetingPlaceMap';
+import { COURSE_START_PLACE, courseStartPlaceText, kakaoMapUrl, meetingPlaceTarget, missingCourseStartLocation, naverMapUrl, placeAtCourseStart, placeSearchText } from './meetingPlaceMap';
 
 const PIN = '모임 집결 장소';
 const withCourse: Meeting = {
@@ -45,6 +45,8 @@ describe('집결 장소 지도 링크', () => {
     '다른 작성 언어로 저장된 출발점 “%s”도 같은 좌표에서 연다',
     (place) => {
       expect(meetingPlaceTarget({ ...withCourse, place })).toEqual({ point: { lat: 37.5117, lon: 126.9946 } });
+      expect(missingCourseStartLocation({ ...withCourse, place })).toBe(false);
+      expect(missingCourseStartLocation({ ...withCourse, place: ` ${place} `, courseTrack: undefined })).toBe(true);
     },
   );
 

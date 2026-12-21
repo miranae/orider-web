@@ -4,7 +4,9 @@ import { getDoc } from "firebase/firestore";
 import { renderWithProviders } from "../../../__tests__/utils/renderWithProviders";
 import { setDocData } from "../../../__tests__/mocks/firebase";
 import { EmbeddedNavigationContext } from "../../../embedded/EmbeddedNavigationContext";
-import { EmbeddedShareImageContext } from "../../../embedded/shareImage";
+import { getStorage, ref } from "firebase/storage";
+import { createEmbeddedShareImage, EmbeddedShareImageContext } from "../../../embedded/shareImage";
+import { useFirebaseServices } from "../../../contexts/FirebaseServicesContext";
 import EventShareCardDialog from "./EventShareCardDialog";
 import type { EventShareCard } from "./eventShareCard";
 
@@ -26,17 +28,25 @@ const card: EventShareCard = {
 };
 const presetImage = { width: 10, height: 10 } as unknown as HTMLImageElement;
 
-type HostShare = (blob: Blob, uid: string, isCurrent: () => boolean) => Promise<void>;
-function show(options: { hostShare?: HostShare | null; embedded?: boolean; courseId?: string; value?: EventShareCard } = {}) {
-  const { hostShare = null, embedded = hostShare !== null, courseId, value = card } = options;
-  return renderWithProviders(
-    <EmbeddedNavigationContext.Provider value={embedded ? () => undefined : null}>
-      <EmbeddedShareImageContext.Provider value={hostShare}>
-        <EventShareCardDialog card={value} courseId={courseId} uid="test-uid" eventId="ev" onClose={() => undefined} />
-      </EmbeddedShareImageContext.Provider>
-    </EmbeddedNavigationContext.Provider>,
-    { authenticated: true },
-  );
+function show(options: { send?: ReturnType<typeof vi.fn>; courseId?: string } = {}) {
+  const { send, courseId } = options;
+  function Dialog() {
+    const services = useFirebaseServices();
+    const hostShare = send ? createEmbeddedShareImage(
+      ["host.shareImage.v1", "host.shareImageContext.v1"],
+      { ...services, isSessionApproved: () => true },
+      () => getStorage(),
+      { send },
+    ) : null;
+    return (
+      <EmbeddedNavigationContext.Provider value={send ? () => undefined : null}>
+        <EmbeddedShareImageContext.Provider value={hostShare}>
+          <EventShareCardDialog card={card} courseId={courseId} uid="test-uid" eventId="ev" onClose={() => undefined} />
+        </EmbeddedShareImageContext.Provider>
+      </EmbeddedNavigationContext.Provider>
+    );
+  }
+  return renderWithProviders(<Dialog />, { authenticated: true });
 }
 
 beforeEach(() => {
@@ -75,13 +85,15 @@ describe("EventShareCardDialog (#2166)", () => {
   });
 
   it("sends the card through the app share sheet inside the app and hides saving", async () => {
-    const hostShare = vi.fn(async () => undefined);
-    show({ hostShare });
+    const send = vi.fn();
+    show({ send });
     const share = await screen.findByRole("button", { name: "공유하기" });
     await waitFor(() => expect(share).toBeEnabled());
     expect(screen.queryByRole("button", { name: "이미지 저장" })).not.toBeInTheDocument();
     fireEvent.click(share);
-    await waitFor(() => expect(hostShare).toHaveBeenCalledWith(expect.any(Blob), "test-uid", expect.any(Function)));
+    await waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith("share.image", {
+      storagePath: vi.mocked(ref).mock.lastCall?.[1],
+    }));
     expect(mocks.shareEventImage).not.toHaveBeenCalled();
   });
 

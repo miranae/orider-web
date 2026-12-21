@@ -1,3 +1,8 @@
+import { DelegatedMeetingsEntry } from "../../features/club-preparation/DelegatedMeetings";
+import { departureDecisionEnabled } from "../../features/club-preparation/departureDecision";
+import NoticeEntryLinks from "../../features/external-meeting-notices/NoticeEntryLinks";
+import { externalNoticesEnabled } from "../../features/external-meeting-notices/paths";
+import FirstClubMeeting from "../../features/group/FirstClubMeeting";
 import { useEmbeddedContent } from "../../embedded/surfaceLoading";
 import { useMyClubSeen } from "../../hooks/useMyClubHome";
 import FirebaseSessionBoundary from "../../contexts/FirebaseSessionBoundary";
@@ -10,7 +15,7 @@ import {
 import { isActiveEventRegistration } from "../../features/event/activeRegistration";
 import { isEventHost } from "../../features/event/eventHost";
 import { useEffect, useState, useRef } from "react";
-import { Navigate, useParams } from "react-router-dom";
+import { Navigate, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { doc, getDoc } from "firebase/firestore";
 import { getVisibleEventPage } from "../../services/eventDiscovery";
@@ -45,6 +50,7 @@ function GroupEventsContent() {
   const mobile = useMobile();
   const { t, i18n } = useTranslation(["group", "event"]);
   const { groupId } = useParams();
+  const { state } = useLocation();
   const clubHomePath = useLocalizedPath(`/club/${groupId ?? ""}`);
   const { user, loading: authLoading } = useAuth();
   const {
@@ -232,6 +238,9 @@ function GroupEventsContent() {
   if (!group) return <EmptyState title={t("empty.groupNotFound")} />;
   const manager = canManageGroup(group, user?.uid, role);
   if (!role) return <Navigate to={clubHomePath} replace />;
+  const showOnboarding = state?.createdClubId === group.id ||
+    (eventWindow === "upcoming" && loadedMeetingScope === meetingScope && !meetingLoading &&
+      !meetingError && !visibleMeetings.length && !nextCursor);
   const calendarUrl = groupCalendarUrl(group);
   const meetingTools = (calendarUrl || user?.uid === group.creatorId) && <Disclosure className="club-meeting-tools" title={t("meetings.tools")}>
           <div className="club-meeting-tool-actions">
@@ -247,11 +256,16 @@ function GroupEventsContent() {
         {/* 휴대폰은 탭 이름(모임)이 제목이다 — 제목·설명 문장을 두지 않고 「모임 만들기」를 목록 아래 넓은 버튼으로 둔다. */}
         {!mobile && <div className="club-meetings-heading">
           <div><h2>{t("meetings.title")}</h2><p>{t("meetings.description")}</p></div>
+          <div className="flex flex-wrap gap-2">
           <Link className={buttonClass({ variant: "primary" })} to={`/club/${group.id}/meetings/new`}>{t("meetings.create")}</Link>
+            {externalNoticesEnabled() && <NoticeEntryLinks groupId={group.id} />}
+            {departureDecisionEnabled() && user && !user.isAnonymous && <DelegatedMeetingsEntry />}
+          </div>
         </div>}
         {!mobile && meetingTools}
       </header>
-      <ClubCafeSchedulePanel groupId={group.id} language={i18n.language} />
+      {showOnboarding && <FirstClubMeeting key={group.id} groupId={group.id} inviteManagerUid={manager ? user?.uid : undefined} />}
+      <ClubCafeSchedulePanel meetings={visibleMeetings} key={meetingScope} groupId={group.id} language={i18n.language} uid={user?.isAnonymous ? undefined : user?.uid} />
       <div className="flex flex-wrap gap-2">
         {(["upcoming", "past"] as const).map((value) => (
           <Button
@@ -275,6 +289,8 @@ function GroupEventsContent() {
         </Button>
       )}
       {mobile && <Link data-testid="C3-0-3" className={`${buttonClass({ variant: "primary" })} club-meetings-create`} to={`/club/${group.id}/meetings/new`}>{t("meetings.create")}</Link>}
+      {mobile && departureDecisionEnabled() && user && !user.isAnonymous && <DelegatedMeetingsEntry />}
+      {mobile && externalNoticesEnabled() && <div className="flex flex-wrap gap-2"><NoticeEntryLinks groupId={group.id} /></div>}
       {mobile && meetingTools}
       {!loading && !error && (eventNextCursor || eventCursor) && <div>
         <p role="status">{t("event:discovery.partial")}</p>

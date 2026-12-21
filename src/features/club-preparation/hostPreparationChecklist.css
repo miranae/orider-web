@@ -4,3 +4,7 @@
 .cp-followup-links a:hover { background: var(--bg-2); }
 .cp-followup-links strong { font-size: var(--fs-xl); }
 .cp-followups textarea { width: 100%; min-height: calc(var(--space-8) * 3); margin-top: var(--space-3); }
+.cp-followup-links a,.cp-my-preparation { overflow-wrap: anywhere; }
+.cp-followup-links a { flex-basis: max-content; }
+.cp-manage + .cp-followup-links { margin-block: 0; }
+.cp-manage[open] + .cp-followup-links { display: none; }

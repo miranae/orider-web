@@ -1,3 +1,4 @@
+import { trackClubJourney } from "../../features/group/trackClubJourney";
 import { useQuietSearchInput, useSearchResultsAnalytics } from "../../hooks/useSearchResultsAnalytics";
 import { surfaceFailureReason, useEmbeddedContent } from "../../embedded/surfaceLoading";
 import { appCheckFailureRecovery } from "../../services/appCheckFailureRecovery";
@@ -50,7 +51,8 @@ export default function GroupsPage() {
   }, [uid]);
   const { showToast } = useToast();
   // 임베드(앱 클럽 탭)는 별도 Firebase app 을 쓴다 — 싱글턴 대신 주입된 인스턴스(#847).
-  const { auth, ensureAppCheckReady, functions } = useFirebaseServices();
+  const services = useFirebaseServices();
+  const { auth, ensureAppCheckReady, functions } = services;
   const { groups: loadedMyGroups, loading: myLoading, error: myGroupsError, incomplete: myGroupsIncomplete, retry: retryMyGroups } = useMyGroups(user?.uid);
   // 이 화면에서 방금 가입한 클럽 — 서버 목록을 다시 읽기 전에도 곧바로 '내가 속한 클럽'으로 옮긴다(#1558).
   const [joinedHere, setJoinedHere] = useState<Group[]>([]);
@@ -460,7 +462,11 @@ export default function GroupsPage() {
   const createModal = <CreateGroupModal
         open={showCreate}
         onClose={() => setShowCreate(false)}
-        onCreated={(groupId) => { setShowCreate(false); navigate(`/club/${groupId}`); }}
+        onCreated={(groupId) => {
+          trackClubJourney(services, "club_create_success");
+          setShowCreate(false);
+          navigate(`/club/${groupId}`, { state: { createdClubId: groupId } });
+        }}
       />;
 
   if (compactList) {

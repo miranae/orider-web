@@ -1,5 +1,5 @@
 import { clearFocusedClub, isFocusedClubPath, readFocusedClub } from "./features/group/focusedClub";
-import { clearDepartedMeetingInvite, meetingInviteUrlToClean, stashMeetingInvite } from "./features/group/meetingInviteEntry";
+import { clearDepartedMeetingInvite, isMeetingInviteAuthReturn, meetingInviteUrlToClean, stashMeetingInvite } from "./features/group/meetingInviteEntry";
 import MeetingInviteRedirect from "./pages/group/MeetingInviteRedirect";
 import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useRef, Suspense } from "react";
@@ -44,6 +44,9 @@ const GroupMembersPage = lazyTimed("GroupMembersPage", () => import("./pages/gro
 const GroupInvitePage = lazyTimed("GroupInvitePage", () => import("./pages/group/GroupInvitePage"));
 const GroupWeekPage = lazyTimed("GroupWeekPage", () => import("./pages/group/GroupWeekPage"));
 const ClubMeetingLivePage = lazyTimed("ClubMeetingLivePage", () => import("./pages/group/ClubMeetingLivePage"));
+const PublicExternalNoticePage = lazyTimed("PublicExternalNoticePage", () => import("./pages/group/PublicExternalNoticePage"));
+const MyExternalNoticesPage = lazyTimed("MyExternalNoticesPage", () => import("./pages/group/MyExternalNoticesPage"));
+const DelegatedMeetingsPage = lazyTimed("DelegatedMeetingsPage", () => import("./pages/group/DelegatedMeetingsPage"));
 const ClubMeetingPage = lazyTimed("ClubMeetingPage", () => import("./pages/group/ClubMeetingPage"));
 const PublicGroupEventsEntry = lazyTimed("PublicGroupEventsEntry", () => import("./pages/group/PublicGroupEventsEntry"));
 const GroupSettingsPage = lazyTimed("GroupSettingsPage", () => import("./pages/group/GroupSettingsPage"));
@@ -115,6 +118,7 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/:lang" element={<LocaleRoot />}>
+        <Route path="external-notices/:noticeId" element={<PublicExternalNoticePage />} />
         <Route path="m/:groupId/:meetingId" element={<MeetingInviteRedirect />} />
         <Route path="live/:eventId" element={<EventLivePage />} />
         <Route path="onboarding" element={<OnboardingPage />} />
@@ -186,10 +190,15 @@ export function AppRoutes() {
           <Route path="club/:groupId/rides" element={<GroupRidesPage />} />
           <Route path="club/:groupId/rides/:rideId" element={<GroupRidePage />} />
           <Route path="club/:groupId/week" element={<GroupWeekPage />} />
+          <Route path="meetings/delegated/:meetingId?" element={<DelegatedMeetingsPage />} />
           <Route path="club/:groupId/meetings/new" element={<ClubMeetingPage mode="new" />} />
           <Route path="club/:groupId/meetings/:meetingId/edit" element={<ClubMeetingPage mode="edit" />} />
           <Route path="club/:groupId/meetings/:meetingId/live" element={<ClubMeetingLivePage />} />
           <Route path="club/:groupId/meetings/:meetingId" element={<ClubMeetingPage />} />
+          <Route path="club/:groupId/external-notices" element={<MyExternalNoticesPage mode="list" />} />
+          <Route path="club/:groupId/external-notices/new" element={<MyExternalNoticesPage mode="new" />} />
+          <Route path="club/:groupId/external-notices/:noticeId/edit" element={<MyExternalNoticesPage mode="edit" />} />
+          <Route path="club/:groupId/external-notices/:noticeId/departure" element={<MyExternalNoticesPage mode="departure" />} />
           <Route path="club/:groupId/events" element={<PublicGroupEventsEntry />} />
           <Route path="club/:groupId/leaderboard" element={<LegacyRedirect to="/club/:groupId/week" />} />
           <Route path="club/:groupId/members" element={<GroupMembersPage />} />
@@ -442,7 +451,7 @@ export default function App() {
     }
     clearDepartedMeetingInvite(pathname);
     const focus = readFocusedClub();
-    if (focus && !isFocusedClubPath(pathname, focus)) clearFocusedClub();
+    if (focus && !isFocusedClubPath(pathname, focus) && !isMeetingInviteAuthReturn(pathname)) clearFocusedClub();
   }, [pathname, search, hash, state, needsInviteCleanup, navigate]);
 
   // An in-app router navigation can enter these routes without reloading the document.

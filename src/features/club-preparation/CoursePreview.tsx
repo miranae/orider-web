@@ -2,8 +2,8 @@ import { mt } from "./meetingText";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Mountain, Pencil, Route } from "lucide-react";
-import { Card, Chip, Disclosure, IconButton } from "../../theme/components";
-import type { Meeting } from "./domain";
+import { Button, Card, Chip, Disclosure, IconButton } from "../../theme/components";
+import { hasCourse, type Meeting } from "./domain";
 import ClubCourseMap from "./ClubCourseMap";
 import CourseStartLink from "./CourseStartLink";
 import { meetingPlaceTarget } from "./meetingPlaceMap";
@@ -55,6 +55,7 @@ export default function CoursePreview({
   onConfirmCourse,
   onPrepareCourse,
   descriptionMode = "full",
+  showDirections = true,
   summary,
 }: {
   meeting: Meeting;
@@ -64,11 +65,12 @@ export default function CoursePreview({
   /** 코스 확정 권한이 있을 때 「최종 코스 준비 중」 칩을 누르면 확정 칸으로 데려간다. */
   onConfirmCourse?: () => void;
   descriptionMode?: "full" | "course-only";
+  showDirections?: boolean;
   /** 카드 맨 위에 놓는 거리·획득고도 요약. */
   summary?: ReactNode;
 }) {
   const [pendingNoteOpen, setPendingNoteOpen] = useState(false);
-  const { i18n } = useTranslation();
+  const { i18n, t } = useTranslation("clubMeeting");
   const english = i18n.language.startsWith("en");
   const checkpoints = [...(meeting.courseCheckpoints ?? [])].sort(
     (a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity),
@@ -79,11 +81,12 @@ export default function CoursePreview({
   const highlights = meeting.courseHighlights || (descriptionMode === "full" ? meeting.description : "");
   // 모임 상세의 참가자에게는 아직 준비되지 않은 칸의 빈 안내를 되풀이하지 않는다.
   const showEmpty = descriptionMode === "full" || !!onEdit;
+  const noCourse = meeting.venue !== "indoor" && !hasCourse(meeting);
   return (
     <Card className="cp-course-preview" aria-label={mt("코스 소개와 코스맵")}>
       <div className="cp-section-heading">
         <div className="cp-heading-with-edit">
-          <h2>{mt("이런 길을 함께 달려요")}</h2>
+          <h2>{noCourse ? t("journey.noCourse") : mt("이런 길을 함께 달려요")}</h2>
           {/* 코스 수정은 카드 하단 행 버튼 대신 제목 옆 연필 아이콘으로 둔다. */}
           {onEdit && (
             <IconButton
@@ -96,7 +99,9 @@ export default function CoursePreview({
             />
           )}
         </div>
-        {meeting.courseReady ? (
+        {noCourse ? onPrepareCourse && <Button variant="secondary" onClick={onPrepareCourse}>
+          {t("journey.addCourse")}
+        </Button> : meeting.courseReady ? (
           <Chip variant="success">{mt("코스 안내")}</Chip>
         ) : (
           // 경고 칩은 눌러서 해결(주최자: 확정 칸으로 이동)하거나 확인(참가자: 안내 펼침)할 수 있어야 한다.
@@ -114,18 +119,18 @@ export default function CoursePreview({
           </Chip>
         )}
       </div>
-      {!meeting.courseReady && !onConfirmCourse && pendingNoteOpen && (
+      {!noCourse && !meeting.courseReady && !onConfirmCourse && pendingNoteOpen && (
         <p id="cp-course-pending-note" className="cp-muted" role="status">
           {mt(
             "주최자가 아직 최종 코스를 확정하지 않았어요. 확정되면 모임 안내로 알려드려요.",
           )}
         </p>
       )}
-      {summary}
-      {(highlights || showEmpty) && <p>{highlights || mt("함께 달릴 코스의 특징과 보급 장소를 준비하고 있어요.")}</p>}
+      {(!noCourse || meeting.distanceKm !== undefined || meeting.elevationGainM !== undefined || meeting.pace) && summary}
+      {(highlights || (showEmpty && !noCourse)) && <p>{highlights || mt("함께 달릴 코스의 특징과 보급 장소를 준비하고 있어요.")}</p>}
       {/* 주최자가 코스 출발 지점과 다른 곳을 집결 장소로 적었으면 코스가 시작하는 자리를 따로 알려 준다. */}
-      {!meetingPlaceTarget(meeting)?.point && <CourseStartLink meeting={meeting} />}
-      <ClubCourseMap meeting={meeting} onPrepareCourse={onPrepareCourse} hideWhenEmpty={!showEmpty} />
+      {showDirections && !noCourse && !meetingPlaceTarget(meeting)?.point && <CourseStartLink meeting={meeting} />}
+      {!noCourse && <ClubCourseMap meeting={meeting} onPrepareCourse={onPrepareCourse} hideWhenEmpty={!showEmpty} />}
       {meeting.courseSource && (
         <p className="cp-muted">
           {mt("코스 출처 ·")}
@@ -170,7 +175,7 @@ export default function CoursePreview({
           </Disclosure>
         </section>
       )}
-      {checkpoints.length === 0 && (showEmpty || !!meeting.courseStops?.length) && (
+      {checkpoints.length === 0 && ((showEmpty && !noCourse) || !!meeting.courseStops?.length) && (
         <ol className="cp-course-stops">
           {stops.map((stop, index) => (
             <li key={`${index}-${stop}`}>
@@ -180,7 +185,7 @@ export default function CoursePreview({
           ))}
         </ol>
       )}
-      {(showEmpty || !!meeting.segments?.length) && <MeetingSegmentCards segments={meeting.segments} onEdit={onEdit} />}
+      {((showEmpty && !noCourse) || !!meeting.segments?.length) && <MeetingSegmentCards segments={meeting.segments} onEdit={onEdit} />}
     </Card>
   );
 }

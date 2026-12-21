@@ -38,7 +38,7 @@ jobs:
         with:
           repository: miranae/orider-web
           path: production-monitor-${{ github.run_id }}-${{ github.run_attempt }}
-          ref: 428f835e76f7bd16381b1bac1f557f319a1eafd5 # reviewed checker code; caller cannot select executable code
+          ref: bba11fb35744bba7ebf191e032cedf04eb3ac785 # reviewed checker code; caller cannot select executable code
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -61,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/production-monitor-source.mjs | tee source-deployment.json
-      - name: Read anonymous Korean and English live feeds
+      - name: Read anonymous Korean and English landing pages and live feeds
         if: inputs.source_run == '' || steps.source.outputs.should_check == 'true'
         env:
           MONITOR_APP_CHECK_DEBUG_TOKEN: ${{ secrets.PRODUCTION_MONITOR_APP_CHECK_DEBUG_TOKEN }}

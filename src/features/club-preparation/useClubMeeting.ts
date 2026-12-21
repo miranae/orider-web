@@ -13,6 +13,7 @@ export function useClubMeeting(
   eventId: string | undefined,
   uid: string | undefined,
   groupId: string | undefined,
+  watchDepartureDecision = false,
 ) {
   const { getClubMeetingSnapshot } = useClubMeetingsApi();
   const services = useFirebaseServices();
@@ -30,14 +31,16 @@ export function useClubMeeting(
     disconnected: code => worldDisconnect.current(code),
     phaseChanged: phase => worldPhase.current(phase),
   }, undefined, false, true);
-  const controller = useRef<((cursor?: string) => Promise<void>) | null>(null);
+  const refreshInPlace = useRef<(() => void) | null>(null);
+  const refreshCurrentPage = useCallback(() => refreshInPlace.current?.(), []);
+  const controller = useRef<((cursor?: string) => Promise<ClubMeetingSnapshot | undefined>) | null>(null);
   const [state, setState] = useState<{
     scope: string;
     data: ClubMeetingSnapshot | null;
     loading: boolean;
     error: unknown;
   }>({ scope, data: null, loading: true, error: null });
-  const reload = useCallback(async () => { await controller.current?.(); }, []);
+  const reload = useCallback(async () => controller.current?.(), []);
   const loadOlderNotices = useCallback(async () => {
     if (state.scope === scope && state.data?.noticeNextCursor) await controller.current?.(state.data.noticeNextCursor);
   }, [scope, state]);
@@ -45,6 +48,7 @@ export function useClubMeeting(
   useEffect(() => {
     let disposed = false;
     let inFlight = false;
+    let refreshAfterRequest = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let wakeTimer: ReturnType<typeof setTimeout> | undefined;
     let completionExpiry: ReturnType<typeof setTimeout> | undefined;
@@ -76,15 +80,23 @@ export function useClubMeeting(
     const hasNewerSignal = () => newerSignal(signalVersion, consumedSignalVersion);
     const completionProcessing = () => data?.rideStatus === "FINISHED" && data.completion?.state === "processing";
     const stopCompletionRecovery = () => { clearTimeout(completionExpiry); completionRecoveryUntil = null; };
-    const automatic = () => !document.hidden && !denied && data?.runtimeWindow !== null &&
-      data?.rideStatus !== "CANCELLED" && (completionProcessing() && completionRecoveryUntil !== null && Date.now() < completionRecoveryUntil || !data?.runtimeWindow ||
-        Date.now() >= data.runtimeWindow.opensAtMs && Date.now() < data.runtimeWindow.closesAtMs);
+    // Decision changes can arrive before the ride's snapshot refresh window opens.
+    const watchesDeparture = () => watchDepartureDecision && data?.departureDecision !== undefined && data.rideStatus === "OPEN";
+    const automatic = () => {
+      if (document.hidden || denied || data?.rideStatus === "CANCELLED") return false;
+      if (watchesDeparture()) return true;
+      const window = data?.runtimeWindow;
+      if (window === null) return false;
+      const now = Date.now();
+      return !window || (completionProcessing() && completionRecoveryUntil !== null && now < completionRecoveryUntil)
+        || (now >= window.opensAtMs && now < window.closesAtMs);
+    };
     const identity = current.current;
     const valid = () => !disposed && current.current === identity;
     const clearTimer = () => { clearTimeout(timer); };
     const schedule = () => {
       clearTimer();
-      if (valid() && !document.hidden && !denied && !inFlight && data?.runtimeWindow &&
+      if (!watchesDeparture() && valid() && !document.hidden && !denied && !inFlight && data?.runtimeWindow &&
         Date.now() < data.runtimeWindow.opensAtMs && data.rideStatus !== "CANCELLED") {
         timer = setTimeout(() => {
           dirty = true;
@@ -138,6 +150,7 @@ export function useClubMeeting(
         if (newerSignal(next.snapshotSignalVersion, consumedSignalVersion)) consumedSignalVersion = next.snapshotSignalVersion;
         if (hasNewerSignal()) dirty = true;
         setState({ scope, data, loading: false, error: null });
+        return next;
       } catch (error) {
         if (valid() && generation === identity.generation) {
           const code = String((error as { code?: unknown })?.code ?? "");
@@ -156,16 +169,30 @@ export function useClubMeeting(
       } finally {
         if (valid() && generation === identity.generation) {
           inFlight = false;
-          schedule();
+          if (refreshAfterRequest) {
+            refreshAfterRequest = false;
+            refreshVisiblePage();
+          } else schedule();
         }
       }
     };
     setState({ scope, data: null, loading: Boolean(uid && groupId && eventId), error: null });
     if (!uid || !groupId || !eventId) return;
     controller.current = async cursor => {
-      await request(true, cursor);
+      const next = await request(true, cursor);
       if (!stops.length) { signalFailures = 0; subscribe(); }
+      return next;
     };
+    function refreshVisiblePage() {
+      if (!valid() || document.hidden || denied) return;
+      if (inFlight) {
+        refreshAfterRequest = true;
+        return;
+      }
+      // Read the currently visible notice page. request() records a sanitized read failure.
+      void request(false, data?.noticePageCursor ?? undefined).catch(() => {});
+    }
+    refreshInPlace.current = refreshVisiblePage;
     const changed = () => {
       if (!valid()) return;
       dirty = true;
@@ -325,14 +352,16 @@ export function useClubMeeting(
         lastWakeAt = Date.now();
         signalFailures = 0;
         subscribe();
-        void request(false).catch(error => {
-          // request() logs the sanitized failure before rejecting.
-          if (valid()) setState({ scope, data, loading: false, error });
-        });
+        refreshVisiblePage();
       }, 0);
+    };
+    const reconnect = () => {
+      lastWakeAt = -Infinity;
+      wake();
     };
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("focus", wake);
+    window.addEventListener("online", reconnect);
     return () => {
       disposed = true;
       worldChange.current = () => {};
@@ -340,6 +369,7 @@ export function useClubMeeting(
       worldPhase.current = () => {};
       stopSignal();
       controller.current = null;
+      refreshInPlace.current = null;
       clearTimer();
       clearTimeout(wakeTimer);
       clearTimeout(retrySignalTimer);
@@ -347,13 +377,15 @@ export function useClubMeeting(
       stops.forEach(stop => stop());
       document.removeEventListener("visibilitychange", wake);
       window.removeEventListener("focus", wake);
+      window.removeEventListener("online", reconnect);
     };
-  }, [scope, uid, groupId, eventId, getClubMeetingSnapshot, services]);
+  }, [scope, uid, groupId, eventId, getClubMeetingSnapshot, services, watchDepartureDecision]);
   return {
     data: state.scope === scope ? state.data : null,
     loading: state.scope !== scope || state.loading,
     error: state.scope === scope ? state.error : null,
     reload,
+    refreshCurrentPage,
     loadOlderNotices,
   };
 }

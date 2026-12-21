@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MeetingForm from "./MeetingForm";
 import { newClubMeeting } from "./meetingCopy";
@@ -74,15 +74,18 @@ describe("모임 저장 검증 오류 문구를 누르면 고칠 칸으로 간�
     expect(document.activeElement).toBe(screen.getByRole("tab", { name: "GPX로 준비하기" }));
   });
 
-  it("새 실외 모임도 코스가 없으면 미리보기 전에 코스 준비 방식으로 데려간다", () => {
-    render(<MeetingForm state={state([])} initial={base} draftNamespace="user.club" onSave={vi.fn()} onClose={vi.fn()} />);
+  it("새 실외 모임을 장소와 일시만으로 게시한다", async () => {
+    const onSave = vi.fn();
+    render(<MeetingForm state={state([])} initial={{ ...base, venue: undefined }} draftNamespace="user.club" onSave={onSave} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "모집글 미리보기" }));
-    expect(screen.queryByRole("button", { name: "모집 시작" })).toBeNull();
-    expect(screen.getByRole("alert").textContent).toContain("코스를 골라주세요.");
-    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "GPX로 준비하기" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /에 개최하는 모임이 맞습니다/ }));
+    fireEvent.click(screen.getByRole("button", { name: "모집 시작" }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(onSave.mock.calls[0]?.[0]).toMatchObject({ venue: "outdoor", courseReady: false, place: base.place, date: base.date });
+    expect(onSave.mock.calls[0]?.[0].courseTrack).toBeUndefined();
   });
 
-  it("코스 없이 저장된 예전 실외 모임은 고칠 수 있고, 실내에서 바꾼 모임은 코스를 골라야 한다", () => {
+  it("코스 없이 저장된 실외 모임과 실내에서 실외로 전환한 모임을 수정할 수 있다", () => {
     const edit = (saved: Meeting) => {
       render(<MeetingForm state={state([saved])} initial={saved} draftNamespace={`user.club.${saved.id}`} initialRevision={2}
         onSave={vi.fn()} onClose={vi.fn()} />);
@@ -94,8 +97,7 @@ describe("모임 저장 검증 오류 문구를 누르면 고칠 칸으로 간�
     edit({ ...base, id: "indoor", venue: "indoor" });
     fireEvent.click(screen.getByRole("radio", { name: /실외/ }));
     fireEvent.click(screen.getByRole("button", { name: "모집글 미리보기" }));
-    expect(screen.queryByRole("button", { name: "변경 내용 저장" })).toBeNull();
-    expect(screen.getByRole("alert").textContent).toContain("코스를 골라주세요.");
+    expect(screen.getByRole("button", { name: "변경 내용 저장" })).toBeTruthy();
   });
 
   it("오류 문구가 바뀌면(초안 저장 실패 등) 문구는 눌리지 않는다", () => {

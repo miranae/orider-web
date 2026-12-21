@@ -5,10 +5,12 @@ import { Chip } from '../../theme/components/Chip';
 import { Disclosure } from '../../theme/components/Disclosure';
 import { meetingHostId, memberName, type Meeting, type State } from './domain';
 import { ICON_SIZE } from '../../theme/tokens/icon';
+import { pendingPlaceOffers } from "./meetingPreparation";
 import InfoTip from '../../components/InfoTip';
 
-export default function MeetingPeople({ state, meeting, actor, phase }: {
+export default function MeetingPeople({ state, meeting, actor, phase, now }: {
   state: State;
+  now?: number;
   meeting: Meeting;
   actor: string;
   phase: "active" | "completed" | "cancelled";
@@ -19,7 +21,8 @@ export default function MeetingPeople({ state, meeting, actor, phase }: {
     .filter(person => person.status === 'waiting' || person.status === 'offered')
     .sort((a, b) => a.order - b.order);
   const cancelled = meeting.registrations.filter(person => person.status === 'cancelled');
-  const reserved = waiting.filter(person => person.status === 'offered').length;
+  const offers = new Set(phase === "active" ? pendingPlaceOffers(meeting, now ?? state.now).map(offer => offer.memberId) : []);
+  const reserved = offers.size;
   const isCancelled = phase === "cancelled";
 
   return (
@@ -35,7 +38,7 @@ export default function MeetingPeople({ state, meeting, actor, phase }: {
       <p className="cp-muted">
         {isCancelled
           ? clubText("meetingPeopleCopy.this_is_the_roster_at_cancellation")
-          : (reserved ? clubText("meetingPeopleCopy.capacity_with_reservations", { capacity: meeting.capacity, reserved }) : clubText("meetingPeopleCopy.capacity_count", { count: meeting.capacity }))}
+          : (reserved ? clubText("meetingPeopleCopy.capacity_with_reservations", { capacity: meeting.capacity, reserved }) : clubText("meetingPeopleCopy.capacity_count", { count: meeting.capacity ?? undefined }))}
       </p>
       <div className="cp-roster-grid">
         <section aria-label={clubText("meetingPeopleCopy.attendees")}>
@@ -64,7 +67,7 @@ export default function MeetingPeople({ state, meeting, actor, phase }: {
                 <span className="cp-wait-number">{index + 1}</span>
                 <strong>{memberName(state, person.memberId)}</strong>
                 {person.memberId === actor && <Chip variant="accent">{clubText("meetingPeopleCopy.you")}</Chip>}
-                {person.status === 'offered' && <Chip variant="warning">{clubText("meetingPeopleCopy.place_offered")}</Chip>}
+                {offers.has(person.memberId) && <Chip variant="warning">{clubText("meetingPeopleCopy.place_offered")}</Chip>}
               </li>
             ))}
           </ol>

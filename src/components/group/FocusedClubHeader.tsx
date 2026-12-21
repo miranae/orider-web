@@ -3,7 +3,8 @@ import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../contexts/AuthContext";
 import { clearFocusedClub, meetingAppLink, type FocusedClub } from "../../features/group/focusedClub";
-import { appendMeetingInviteForExternalBrowser } from "../../features/group/meetingInviteEntry";
+import { appendMeetingInviteForExternalBrowser, readMeetingInvite } from "../../features/group/meetingInviteEntry";
+import { meetingInviteEvent } from "../../features/group/meetingInviteAnalytics";
 import { useGroup } from "../../hooks/useGroup";
 import { useInPlaceSignIn } from "../../hooks/useInPlaceSignIn";
 import { logClientError } from "../../services/errorLogger";
@@ -20,10 +21,11 @@ export default function FocusedClubHeader({ focus }: { focus: FocusedClub }) {
   const uid = user?.isAnonymous ? undefined : user?.uid;
   const { group } = useGroup(uid ? groupId : undefined);
   const [publicName, setPublicName] = useState<string>();
+  const [showInstall, setShowInstall] = useState(false);
   const agent = navigator.userAgent;
   const clubPath = `/club/${encodeURIComponent(groupId)}`;
   const meetingPath = meetingId ? `${clubPath}/meetings/${encodeURIComponent(meetingId)}` : null;
-  const browserPath = meetingId ? `/${lang === "en" ? "en" : "ko"}/m/${encodeURIComponent(groupId)}/${encodeURIComponent(meetingId)}` : `/${lang ?? "ko"}${clubPath}`;
+  const browserPath = meetingId ? `/${lang ?? "ko"}/m/${encodeURIComponent(groupId)}/${encodeURIComponent(meetingId)}` : `/${lang ?? "ko"}${clubPath}`;
   const appLink = meetingId ? meetingAppLink(groupId, meetingId, agent) : null;
 
   useEffect(() => {
@@ -45,23 +47,12 @@ export default function FocusedClubHeader({ focus }: { focus: FocusedClub }) {
   };
 
   const openApp = () => {
-    if (!appLink) return;
-    const fallback = appLink.fallback;
-    if (fallback) {
-      const stop = () => {
-        window.clearTimeout(timer);
-        document.removeEventListener("visibilitychange", onVisibilityChange);
-        window.removeEventListener("pagehide", stop);
-      };
-      const onVisibilityChange = () => { if (document.hidden) stop(); };
-      const timer = window.setTimeout(() => {
-        stop();
-        if (!document.hidden) window.location.assign(fallback);
-      }, 1800);
-      document.addEventListener("visibilitychange", onVisibilityChange);
-      window.addEventListener("pagehide", stop, { once: true });
-    }
-    window.location.assign(appLink.href);
+    if (!meetingId) return;
+    const target = meetingAppLink(groupId, meetingId, agent, readMeetingInvite(groupId, meetingId) ?? undefined);
+    if (!target) return;
+    meetingInviteEvent(null, "app_open", { platform: target.fallback ? "ios" : "android" });
+    if (target.fallback) setShowInstall(true);
+    window.location.assign(target.href);
   };
 
   return (
@@ -78,9 +69,13 @@ export default function FocusedClubHeader({ focus }: { focus: FocusedClub }) {
               {t("focusedClub.openBrowser")}
             </Button>
           )}
-          {!loading && !uid && <Button variant="secondary" size="sm" touchHeight loading={pending} onClick={() => void login()}>{t("focusedClub.signIn")}</Button>}
+          {!meetingId && !loading && !uid && <Button variant="secondary" size="sm" touchHeight loading={pending} onClick={() => void login()}>{t("focusedClub.signIn")}</Button>}
           <LocalizedLink to="/" onClick={clearFocusedClub} className={buttonClass({ variant: "ghost", size: "sm", touchHeight: true })}>{t("focusedClub.fullSite")}</LocalizedLink>
         </nav>
+        {showInstall && appLink?.fallback && <Text role="status">
+          {t("inviteLanding.iosInstall")}{" "}
+          <Button variant="secondary" size="sm" onClick={() => appLink.fallback && window.location.assign(appLink.fallback)}>{t("inviteLanding.appStore")}</Button>
+        </Text>}
         {failed && <Text role="alert">{t("common:auth.loginFailed")}</Text>}
       </div>
     </header>

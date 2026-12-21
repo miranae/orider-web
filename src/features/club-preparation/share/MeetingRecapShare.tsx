@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Share2 } from "lucide-react";
 import { useFirebaseServices } from "../../../contexts/FirebaseServicesContext";
@@ -20,22 +20,9 @@ export default function MeetingRecapShare({ eventId, uid, publicClubUrl }: Props
   const { t } = useTranslation("clubMeeting");
   const services = useFirebaseServices();
   const { getClubMeetingRecap } = useClubMeetingsApi();
-  const [available, setAvailable] = useState(false);
+  const [available, setAvailable] = useState(true);
   const [opening, setOpening] = useState(false);
-  const [preview, setPreview] = useState<{ recap: ClubMeetingRecap; ownActivityId?: string } | null>(null);
-
-  useEffect(() => {
-    let current = true;
-    const viewer = services.auth.currentUser;
-    void getClubMeetingRecap(eventId)
-      .then(recap => { if (current) setAvailable(recap.state === "ready"); })
-      .catch(reason => {
-        logClientError("MeetingRecapShare.availability", new Error("Crew card availability check failed"),
-          { code: firebaseDiagnosticCode(reason) }, services, viewer);
-        if (current) setAvailable(false);
-      });
-    return () => { current = false; };
-  }, [eventId, getClubMeetingRecap, services]);
+  const [preview, setPreview] = useState<{ recap: ClubMeetingRecap; ownActivityId?: string; eventId: string } | null>(null);
 
   async function openPreview() {
     const viewer = services.auth.currentUser;
@@ -55,7 +42,7 @@ export default function MeetingRecapShare({ eventId, uid, publicClubUrl }: Props
           return undefined;
         });
       }
-      if (canRead()) setPreview({ recap, ownActivityId });
+      if (canRead()) setPreview({ recap, ownActivityId, eventId });
     } catch (reason) {
       logClientError("MeetingRecapShare.open", new Error("Crew card recap lookup failed"),
         { code: firebaseDiagnosticCode(reason) }, services, viewer);

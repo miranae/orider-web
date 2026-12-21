@@ -1,6 +1,7 @@
 import { ActivityListMemoryContext, useActivityListSession } from "../contexts/ActivityListMemory";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import FocusedClubHeader from "./group/FocusedClubHeader";
+import { CLUB_LINK_ID, hasWebMeetingInvite } from "../features/group/meetingInviteEntry";
 import { isFocusedClubPath, readFocusedClub } from "../features/group/focusedClub";
 import { useNotificationInbox } from "../hooks/useNotificationInbox";
 import { NotificationInboxControls, NotificationInboxMore, NotificationInboxStatus } from "./notifications/NotificationInboxStatus";
@@ -40,6 +41,8 @@ const NotifSheet = lazy(() => import("./mobile/NotifSheet"));
 export function shouldBypassOnboardingRedirect(path: string): boolean {
   return (
     path === "/onboarding" ||
+    /^\/m\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\/?$/.test(path) ||
+    hasWebMeetingInvite(path) ||
     path === "/settings" ||
     path.startsWith("/settings/") ||
     path === "/strava/callback" ||
@@ -65,6 +68,14 @@ export function buildOnboardingRedirectTarget(pathname: string, search = "", has
 
 export function notificationTarget(notification: Notification): string | null {
   if (notification.access === "unavailable" || notification.type === "unavailable") return null;
+  if (notification.type === "club_meeting_created" || notification.type === "club_meeting_reminder_evening"
+    || notification.type === "club_meeting_reminder_today" || notification.type === "club_meeting_notice"
+    || notification.type === "club_meeting_recap_ready") {
+    const { groupId, eventId, destination } = notification;
+    if (!groupId || !eventId || !CLUB_LINK_ID.test(groupId) || !CLUB_LINK_ID.test(eventId)
+      || (destination !== "meeting_detail" && destination !== "meeting_result")) return null;
+    return `/club/${groupId}/meetings/${eventId}${destination === "meeting_result" ? "#meeting-results" : ""}`;
+  }
   if (notification.activityId) return `/activity/${encodeURIComponent(notification.activityId)}${notification.type === "comment" && notification.commentId ? `?comment=${encodeURIComponent(notification.commentId)}` : ""}`;
   if (notification.segmentId) return `/segment/${encodeURIComponent(notification.segmentId)}`;
   if (notification.type === "friend_request") return "/athlete/me/friends?tab=requests";

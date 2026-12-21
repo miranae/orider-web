@@ -13,6 +13,7 @@ export const BUILTIN_COURSES: readonly BuiltinCourse[] = [
   { id: 'builtin_hangang', file: 'hangang', name: '한강 자전거길', description: '잠실→반포 평지 왕복' },
   { id: 'builtin_namsan', file: 'namsan', name: '남산 순환로', description: '언덕 회전 코스' },
   { id: 'builtin_bukak', file: 'bukak', name: '북악 스카이웨이', description: '창의문→팔각정 업힐' },
+  { id: 'builtin_bukak_haneulgil', file: 'bukak_haneulgil', name: '북악 하늘길', description: '창의문→팔각정→성북동, 실주행 고도 보정' },
   { id: 'builtin_haogogae', file: 'haogogae', name: '하오고개', description: '서판교→하오고개→청계 업힐 왕복' },
   { id: 'builtin_otgeori', file: 'otgeori', name: '옷걸이 코스', description: '반포↔잠실철교 한강 남·북단 순환' },
   { id: 'builtin_paldang', file: 'paldang', name: '팔당 라이딩', description: '뚝섬→구리→팔당역 한강 평지 왕복' },
@@ -22,7 +23,7 @@ export const BUILTIN_COURSES: readonly BuiltinCourse[] = [
   { id: 'builtin_dongbu5', file: 'dongbu5', name: '동부 5고개', description: '양수역 출발 벗·서후·명달리·다락재·유명산 순환' },
 ];
 
-// 고른 코스의 GPX 만 따로 받는다 — 10개(약 470KB)를 작성 화면 청크에 싣지 않는다.
+// 고른 코스의 GPX 만 따로 받는다 — 11개(약 530KB)를 작성 화면 청크에 싣지 않는다.
 const gpxFiles = import.meta.glob<string>('./builtinCourses/*.gpx', { query: '?raw', import: 'default' });
 
 /**

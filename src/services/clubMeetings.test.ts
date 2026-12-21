@@ -126,6 +126,22 @@ it("uses the injected meeting transport for reads and writes without default rea
   for (const name of ["listClubMeetings", "getClubMeetingSnapshot", "clubMeetingAttendance"]) expect(httpsCallable).toHaveBeenCalledWith(services.functions, name);
 });
 
+it("looks up a source with the injected callable and passes the departure separately", async () => {
+  const services = {
+    auth: { currentUser: { uid: "member" } },
+    functions: {},
+    ensureAppCheckReady: vi.fn(),
+  } as unknown as FirebaseServices;
+  const response = { result: "existing", eventId: "meeting", status: "FINISHED" };
+  api.call.mockResolvedValueOnce({ data: response });
+  const request = { groupId: "club", url: "https://www.tour08.co.kr/home/goods_view/index.asp", selNum: "265727" };
+
+  await expect(createClubMeetingsApi(services).getClubMeetingSourceDraft(request)).resolves.toEqual(response);
+  expect(services.ensureAppCheckReady).toHaveBeenCalledOnce();
+  expect(httpsCallable).toHaveBeenLastCalledWith(services.functions, "getClubMeetingSourceDraft");
+  expect(api.call).toHaveBeenLastCalledWith(request);
+});
+
 it("does not send a meeting write after the embedded session changes during attestation", async () => {
   const services = { auth: { currentUser: { uid: "first" } }, functions: {}, ensureAppCheckReady: vi.fn(async () => { (services.auth as unknown as { currentUser: unknown }).currentUser = { uid: "second" }; }) } as unknown as FirebaseServices;
   const before = api.call.mock.calls.length;
@@ -146,4 +162,49 @@ it("uses the current scoped transport for Discord reads, opening and closing", a
   expect(services.ensureAppCheckReady).toHaveBeenCalledTimes(3);
   for(const name of ["getClubMeetingDiscord","openClubMeetingDiscord","closeClubMeetingDiscord"])expect(httpsCallable).toHaveBeenCalledWith(services.functions,name);
   expect(api.call).toHaveBeenLastCalledWith({eventId:"meeting"});
+});
+
+describe("충원 상태 전환", () => {
+  it.each([
+    ["pause-replacements", "closed", true],
+    ["resume-replacements", "closed", false],
+    ["reopen-recruitment", "open", false],
+  ] as const)("명시적 전환 %s는 기존 mode를 생략한다", async (action, recruitment, replacementPaused) => {
+    const response = { recruitment, replacementPaused, revision: 9, offeredCount: 0, changed: true };
+    api.call.mockResolvedValueOnce({ data: response });
+    const request = { action, requestId: "request-1", expectedRevision: 8 };
+    await expect(createClubMeetingsApi().setClubMeetingRecruitment("meeting", request)).resolves.toEqual(response);
+    expect(api.call).toHaveBeenLastCalledWith({ eventId: "meeting", ...request });
+  });
+
+  it("기존 마감 요청을 유지하고 전환 응답이 불완전하면 저장을 확정하지 않는다", async () => {
+    const apiClient = createClubMeetingsApi();
+    api.call.mockResolvedValue({ data: { success: true } });
+    await apiClient.setClubMeetingRecruitment("meeting", "closed");
+    expect(api.call).toHaveBeenLastCalledWith({ eventId: "meeting", mode: "closed" });
+    await expect(apiClient.setClubMeetingRecruitment("meeting", {
+      action: "pause-replacements", requestId: "request-2", expectedRevision: 8,
+    })).rejects.toThrow();
+  });
+});
+
+it("preserves legacy cancellation and sends version zero for a versioned meeting", async () => {
+  api.call.mockResolvedValue({ data: {} });
+  const meetingApi = createClubMeetingsApi();
+  await meetingApi.cancelClubMeeting("meeting", "Weather");
+  expect(api.call).toHaveBeenLastCalledWith({ eventId: "meeting", reason: "Weather" });
+  await meetingApi.cancelClubMeeting("meeting", "Weather", 0);
+  expect(api.call).toHaveBeenLastCalledWith({ eventId: "meeting", reason: "Weather", expectedVersion: 0 });
+});
+
+it("sends the opaque delegated meeting cursor and the versioned delegation request", async () => {
+  const meetingApi = createClubMeetingsApi();
+  const cursor = { eventId: "previous", expiresAtMs: 12345 };
+  await meetingApi.listMyDelegatedClubMeetings(cursor);
+  expect(httpsCallable).toHaveBeenLastCalledWith(expect.anything(), "listMyDelegatedClubMeetings");
+  expect(api.call).toHaveBeenLastCalledWith({ cursor });
+  const request = { eventId: "meeting", requestId: "request", expectedVersion: 0, action: "set" as const, delegateUid: "rider", allowCancel: false };
+  await meetingApi.setClubMeetingDelegate(request);
+  expect(httpsCallable).toHaveBeenLastCalledWith(expect.anything(), "setClubMeetingDelegate");
+  expect(api.call).toHaveBeenLastCalledWith(request);
 });

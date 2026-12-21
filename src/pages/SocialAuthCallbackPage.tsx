@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { signInWithCustomToken } from "firebase/auth";
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
+import { cancelMeetingInviteSocialLogin, completeMeetingInviteSocialLogin } from "../features/group/meetingInviteEntry";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
 import { auth } from "../services/firebase";
@@ -97,6 +98,11 @@ export default function SocialAuthCallbackPage() {
 
   const resolution = socialAuthErrorResolution(errorKey);
   const retry = async () => {
+    const meeting = cancelMeetingInviteSocialLogin(callbackParams.get("state"));
+    if (meeting) {
+      navigate(meeting, { replace: true });
+      return;
+    }
     // 로그인한 사람은 계정 연결을 다시 시작할 수 있는 로그인 방법 카드로, 아니면 로그인 창을 다시 연다.
     if (auth.currentUser && !auth.currentUser.isAnonymous) {
       navigate(SOCIAL_LINKS_PATH, { replace: true });
@@ -131,8 +137,14 @@ export default function SocialAuthCallbackPage() {
     void (async () => {
       try {
         const result = await completeSocialAuth(code, state);
+        const returnTo = socialAuthReturnTo(result.returnTo);
+        let meetingLogin = false;
         if (result.mode === "login") {
-          await signInWithCustomToken(auth, result.token);
+          const credential = await signInWithCustomToken(auth, result.token);
+          const user = credential?.user;
+          if (user && !user.isAnonymous && auth.currentUser?.uid === user.uid) {
+            meetingLogin = completeMeetingInviteSocialLogin(state, user.uid, returnTo);
+          }
           track(result.isNewUser ? "sign_up" : "login", { method: result.provider });
         } else {
           track("social_link", { provider: result.provider });
@@ -142,8 +154,7 @@ export default function SocialAuthCallbackPage() {
           // 원래 화면으로 돌아가도 알림 문구를 누르면 Strava 연결 화면으로 간다.
           showToast(t("socialCallback.stravaSyncReauth"), "info", { resolve: { to: "/settings/connections" } });
         }
-        const returnTo = socialAuthReturnTo(result.returnTo);
-        const target = result.mode === "login" && result.provider === "strava" && result.isNewUser
+        const target = !meetingLogin && result.mode === "login" && result.provider === "strava" && result.isNewUser
           ? `/onboarding?${new URLSearchParams({ stravaSignup: "1", returnTo: stravaSignupGuidancePath(returnTo) })}`
           : returnTo;
         navigate(target, { replace: true });

@@ -1,6 +1,8 @@
 import { ensureAppCheckReady } from "./firebase";
 import { authCallable } from "./authCallables";
 import { logClientError } from "./errorLogger";
+import { stripLangPrefix } from "../i18n/detector";
+import { bindMeetingInviteSocialState } from "../features/group/meetingInviteEntry";
 import { socialAuthReturnTo } from "../utils/socialAuthReturnTo";
 
 /**
@@ -41,12 +43,12 @@ export function socialRedirectUri(): string {
 /** /ko/activity/1 → /activity/1. 서버는 언어 접두 없는 경로를 받고, 콜백이 현재 언어로 붙인다. */
 export function currentReturnTo(): string {
   const { pathname, search, hash } = window.location;
-  const stripped = pathname.replace(/^\/(ko|en)(?=\/|$)/, "") || "/";
+  const stripped = stripLangPrefix(pathname) || "/";
   return socialAuthReturnTo(`${stripped}${search}${hash}`);
 }
 
 /** 동의 화면으로 이동. 성공 시 페이지를 떠나므로 resolve 되지 않는다. */
-export async function startSocialAuth(provider: SocialProvider, mode: SocialMode, returnTo = currentReturnTo(), connectExisting = false): Promise<void> {
+export async function startSocialAuth(provider: SocialProvider, mode: SocialMode, returnTo = currentReturnTo(), connectExisting = false, meetingRequestId?: string): Promise<void> {
   try {
     await ensureAppCheckReady();
     const start = authCallable<
@@ -58,6 +60,9 @@ export async function startSocialAuth(provider: SocialProvider, mode: SocialMode
     if (!state) throw new Error("social-auth/missing-state");
     // 저장소를 사용할 수 없으면 이동하지 않는다. 콜백에서 브라우저 일치를 확인할 수 없기 때문이다.
     sessionStorage.setItem(pendingStateKey, state);
+    if (mode === "login" && meetingRequestId && !bindMeetingInviteSocialState(meetingRequestId, state, returnTo)) {
+      throw new Error("social-auth/meeting-context-unavailable");
+    }
     window.location.assign(data.authorizeUrl);
   } catch (err) {
     logClientError("socialAuth.start", err, { provider, mode });

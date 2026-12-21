@@ -6,10 +6,12 @@ import { firebaseDiagnosticCode } from "../utils/firebaseErrors";
 import type { EmbeddedBridge } from "./bridge";
 
 export const HOST_SHARE_IMAGE_CAPABILITY = "host.shareImage.v1";
+export const HOST_SHARE_IMAGE_CONTEXT_CAPABILITY = "host.shareImageContext.v1";
 // Storage 규칙(g1-web share_cards)·Android 수신 상한과 같은 값. 사진 배경 스토리 카드가 2MB 를 넘는다.
 export const MAX_SHARE_IMAGE_BYTES = 6 * 1024 * 1024;
 
-type ShareImage = (file: Blob, uid: string, isCurrent: () => boolean) => Promise<void>;
+type ShareImageContext = { cardKind: "crew"; eventId: string };
+type ShareImage = (file: Blob, uid: string, isCurrent: () => boolean, context?: ShareImageContext) => Promise<void>;
 export const EmbeddedShareImageContext = createContext<ShareImage | null>(null);
 export const useEmbeddedShareImage = () => useContext(EmbeddedShareImageContext);
 
@@ -20,7 +22,8 @@ export function createEmbeddedShareImage(
   bridge: Pick<EmbeddedBridge, "send">,
 ): ShareImage | null {
   if (!capabilities.includes(HOST_SHARE_IMAGE_CAPABILITY)) return null;
-  return async (file, uid, isCurrent) => {
+  const supportsContext = capabilities.includes(HOST_SHARE_IMAGE_CONTEXT_CAPABILITY);
+  return async (file, uid, isCurrent, context) => {
     const viewer = services.auth.currentUser;
     const allowed = () => isCurrent() && viewer?.uid === uid && !viewer.isAnonymous
       && services.auth.currentUser === viewer && services.isSessionApproved?.(viewer) === true;
@@ -33,7 +36,10 @@ export function createEmbeddedShareImage(
     await uploadBytes(object, file, { contentType: "image/png" });
     try {
       if (!allowed()) throw new Error("share-image/session");
-      bridge.send("share.image", { storagePath });
+      const payload = supportsContext && context?.cardKind === "crew" && context.eventId.trim()
+        ? { storagePath, cardKind: context.cardKind, eventId: context.eventId }
+        : { storagePath };
+      bridge.send("share.image", payload);
     } catch (error) {
       if (services.auth.currentUser === viewer) {
         await deleteObject(object).catch(reason => {

@@ -171,6 +171,40 @@
 }
 /* 앱 임베드에는 웹 하단 탭이 없다 — 화면 맨 아래에 붙이고 앱이 알려준 아래 안전 영역만큼 띄운다. */
 .orider-embedded-root .cp-product .cp-form-actions.cp-form-actions--bar { bottom:0; padding-bottom:calc(var(--space-3) + var(--orider-host-safe-bottom, 0px)); }
+.cp-preview-actions { display: contents; }
+@media (width < 64rem) {
+  /* Keep the date control and buttons in one sticky box that reserves its own space. */
+  .cp-product .cp-preview-actions {
+    display: grid;
+    gap: var(--space-2);
+    z-index: 5;
+    margin-inline: calc(var(--cp-form-panel-pad, 0px) * -1);
+    padding: var(--space-3) var(--cp-form-panel-pad, var(--space-4));
+    background: var(--bg-1);
+    border-top: var(--dim-divider-thickness) solid var(--line-soft);
+    box-shadow: 0 calc(var(--space-1) * -1) var(--space-3) color-mix(in srgb, var(--ink-0) 6%, transparent);
+  }
+  .orider-embedded-root .cp-product .cp-preview-actions {
+    padding-bottom: calc(var(--space-3) + var(--orider-host-safe-bottom, 0px));
+  }
+  .cp-product .cp-preview-actions > .cp-form-actions.cp-form-actions--bar {
+    position: static;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+  .cp-preview-actions .cp-date-check > label[for] { overflow-wrap: anywhere; }
+  /* The button row latches the editing layout during a pointer gesture. */
+  .cp-preview-actions:has(> [data-editing-action]) { position: static; }
+}
+@media (width <= 36rem) {
+  .cp-product .cp-preview-actions { background: var(--bg-0); }
+}
+@media (width < 64rem) and (height < 24rem) {
+  .cp-preview-actions { position: static; }
+}
 /* 모임에서는 클럽의 맥락을 짧게 유지하고 모집 내용을 먼저 읽는다. */
 .cp-product>.club-subnav { margin-bottom:0; }
 .cp-product>.club-subnav>nav { margin-bottom:var(--space-2); }
@@ -187,3 +221,5 @@
 .cp-meeting-invite { display:grid; gap:var(--space-2); min-width:0; }
 .cp-meeting-invite p { color:var(--ink-2); font-size:var(--fs-sm); }
 .cp-meeting-invite a { overflow-wrap:anywhere; }
+
+.cp-meeting-place { overflow-wrap: anywhere; min-width: 0; }

@@ -30,6 +30,8 @@
 #   --e2e                     Run Playwright E2E.
 #   --no-wait                 Do not wait for GitHub checks.
 #   --keep-worktree           Do not remove the current worktree/branch after merge.
+#   --prebuild                Pre-check for feature→dev with --no-merge: review, ESLint, typecheck only.
+#                             Tests run in the merge round on the head merged with the latest dev.
 #   MERGE_PR_EXPECTED_HEAD_SHA=<sha>  Require this exact PR head and disable automatic base updates.
 #
 # 속도 설계 (2026-07-10):
@@ -58,6 +60,7 @@ REQUIRE_VISUAL_CHECK=1
 REQUIRE_GITHUB_REVIEW=0
 DO_BUILD=1
 RUN_E2E=0
+PREBUILD=0  # MERGE_PR_PREBUILD: 봇이 이 표식으로 --prebuild 지원을 확인한다.
 WAIT_CHECKS=1
 KEEP_WORKTREE=0
 CHECK_ARGS=0
@@ -123,6 +126,7 @@ while [[ $# -gt 0 ]]; do
     --e2e) RUN_E2E=1 ;;
     --no-wait) WAIT_CHECKS=0 ;;
     --keep-worktree) KEEP_WORKTREE=1 ;;
+    --prebuild) PREBUILD=1 ;;
     [0-9]*)
       if [[ "$CHECK_ARGS" == 1 ]]; then
         [[ "$1" =~ ^[1-9][0-9]*$ ]] || arg_error "잘못된 PR 번호: $1"
@@ -133,6 +137,10 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
+
+if [[ "$PREBUILD" == 1 && ( "$DO_MERGE" != 0 || -n "$ACCEPT_REVIEW_BLOCKERS" ) ]]; then
+  arg_error "--prebuild 는 --no-merge 와 함께, 리뷰 BLOCK 수락 없이만 쓸 수 있습니다."
+fi
 
 if [[ "$CHECK_ARGS" == 1 ]]; then
   [[ -n "$PR_NUM" ]] || arg_error "PR 번호가 필요합니다."
@@ -155,9 +163,15 @@ log() { printf '\n\033[1;36m▶ %s\033[0m\n' "$*"; }
 warn() { printf '  \033[1;33m⚠ %s\033[0m\n' "$*"; }
 die() { printf '\n\033[1;31m✗ %s\033[0m\n' "$*" >&2; exit 1; }
 
+# 사전 검사(--prebuild)는 린트와 타입체크만 돈다. 테스트는 머지 회차가 검증한다.
+PREBUILD_STEPS='^(ESLint budget|TypeScript typecheck)$'
 run_step() {
   local desc="$1" pat="$2"; shift 2
   local logf rc
+  if [[ "$PREBUILD" == 1 ]] && ! grep -qE "$PREBUILD_STEPS" <<<"$desc"; then
+    printf '  ⏭ 사전 검사 생략: %s (머지 회차에서 실행)\n' "$desc"
+    return 0
+  fi
   logf="$(mktemp -t orider-merge-gate)"
   rc=0
   "$@" >"$logf" 2>&1 || rc=$?
@@ -499,6 +513,7 @@ if [[ "$BASE" == "dev" && "$HEADREF" != "dev" ]]; then
 else
   GATE_TIER="full"
 fi
+[[ "$PREBUILD" == 0 || "$GATE_TIER" == "feature" ]] || die "--prebuild 는 feature→dev PR에만 씁니다."
 
 # 명시적 선택은 좁은 JSX 삭제에만 허용한다. 승격/full은 전체 검증을 유지한다.
 if [[ ${#TEST_FILES[@]} -gt 0 ]]; then
@@ -796,6 +811,7 @@ if [[ -n "$INVARIANTS_CHANGED" ]]; then
 fi
 
 if [[ "$DO_MERGE" == 0 ]]; then
+  [[ "$PREBUILD" == 0 ]] || log "[사전 검사] 리뷰·린트·타입체크 통과 — 테스트는 머지 회차에서 실행"
   log "--no-merge: 모든 게이트 통과. 머지는 수행하지 않음."
   exit 0
 fi

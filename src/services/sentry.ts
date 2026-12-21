@@ -1,3 +1,4 @@
+import { redactExternalNoticeId } from "../features/external-meeting-notices/paths";
 /**
  * Sentry 래퍼 — `@sentry/react` 를 동적 import 로 분리.
  *
@@ -12,6 +13,10 @@
  *   - 어디서든 captureError(err) 호출 — 타이밍 무관
  */
 import { getRuntimeConfig } from "./runtimeConfig";
+
+import type { ErrorEvent } from "@sentry/react";
+
+const PUBLIC_PROFILE_APP_CHECK_SOURCE = "publicProfiles.appCheck";
 
 type SentryModule = typeof import("@sentry/react");
 
@@ -28,7 +33,7 @@ const LOAD_RETRY_DELAY_MS = 30_000;
  * URL 에서 제거되지만 그 사이에 발생한 이벤트는 값을 물고 있다.
  */
 export function scrubUrlCredentials(value: string): string {
-  return value.replace(
+  return redactExternalNoticeId(value).replace(
     /([?&#](?:impersonateToken|handoff|token|access_token|id_token|refresh_token|code|state)=)[^&#\s]+/gi,
     "$1[redacted]",
   );
@@ -37,6 +42,7 @@ export function scrubUrlCredentials(value: string): string {
 interface ScrubbableEvent {
   transaction?: string;
   request?: { url?: string };
+  extra?: Record<string, unknown>;
   breadcrumbs?: Array<{ data?: Record<string, unknown> }>;
   spans?: Array<{ description?: string; data?: Record<string, unknown> }>;
 }
@@ -45,6 +51,7 @@ interface ScrubbableEvent {
 function scrubEventUrls<T extends ScrubbableEvent>(event: T): T {
   if (event.transaction) event.transaction = scrubUrlCredentials(event.transaction);
   if (event.request?.url) event.request.url = scrubUrlCredentials(event.request.url);
+  if (typeof event.extra?.pathname === "string") event.extra.pathname = scrubUrlCredentials(event.extra.pathname);
   for (const crumb of event.breadcrumbs ?? []) {
     const url = crumb.data?.url;
     if (typeof url === "string") crumb.data!.url = scrubUrlCredentials(url);
@@ -65,15 +72,32 @@ function getInitOptions(Sentry: SentryModule) {
     dsn: config.sentryDsn,
     integrations: [
       Sentry.browserTracingIntegration(),
-      Sentry.replayIntegration(),
+      Sentry.replayIntegration({
+        beforeErrorSampling: event => event.tags?.source !== PUBLIC_PROFILE_APP_CHECK_SOURCE && event.tags?.source !== "externalNotice",
+      }),
     ],
     tracesSampleRate: 0.1,
     replaysSessionSampleRate: 0,
     replaysOnErrorSampleRate: 1.0,
     environment: config.appEnvironment,
     enabled: !!config.sentryDsn,
-    beforeSend<T extends ScrubbableEvent>(event: T): T {
-      return scrubEventUrls(event);
+    beforeSend(event: ErrorEvent): ErrorEvent {
+      if (event.tags?.source !== PUBLIC_PROFILE_APP_CHECK_SOURCE) return scrubEventUrls(event);
+      // This diagnostic needs no session context, replay, request URL or stack.
+      return {
+        type: event.type,
+        event_id: event.event_id,
+        timestamp: event.timestamp,
+        environment: event.environment,
+        platform: event.platform,
+        exception: { values: [{ type: "PublicProfileAppCheckError", value: "Public profile App Check verification failed" }] },
+        tags: {
+          source: PUBLIC_PROFILE_APP_CHECK_SOURCE,
+          reason: event.tags.reason,
+          retryable: event.tags.retryable,
+          surface: event.tags.surface,
+        },
+      };
     },
     // transaction 은 beforeSend 를 타지 않는다 — browserTracing 이 pageload/navigation
     // transaction 이름과 span 에 URL 을 그대로 싣기 때문에 별도로 정화한다.

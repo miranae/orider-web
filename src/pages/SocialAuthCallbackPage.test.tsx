@@ -15,6 +15,7 @@ vi.mock("../services/firebase", () => ({ auth: { name: "auth", get currentUser()
 vi.mock("../services/socialAuth", () => ({ startSocialAuth: mocks.start, completeSocialAuth: mocks.complete, consumeSocialAuthState: mocks.consumeState }));
 vi.mock("../services/analytics", () => ({ track: mocks.track }));
 vi.mock("../services/errorLogger", () => ({ logClientError: vi.fn() }));
+import { bindMeetingInviteSocialState, meetingSession, saveMeetingSession } from "../features/group/meetingInviteEntry";
 import SocialAuthCallbackPage, { socialAuthErrorKey, socialAuthErrorResolution } from "./SocialAuthCallbackPage";
 
 describe("socialAuthErrorKey", () => {
@@ -45,12 +46,46 @@ describe("SocialAuthCallbackPage", () => {
     mocks.track.mockReset();
   });
 
+  it("binds a verified Strava callback to this tab's exact invite and defers onboarding", async () => {
+    const returnTo = "/club/fixture/meetings/ride";
+    saveMeetingSession({ groupId: "fixture", meetingId: "ride", at: Date.now(), requestId: "request", loginPending: true });
+    bindMeetingInviteSocialState("request", "opaque-state", returnTo);
+    mocks.ownerUid = "target";
+    mocks.signIn.mockResolvedValue({ user: { uid: "target", isAnonymous: false } });
+    mocks.complete.mockResolvedValue({ mode: "login", provider: "strava", token: "custom-token", isNewUser: true, returnTo });
+    try {
+      render(<SocialAuthCallbackPage />);
+      await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith(returnTo, { replace: true }));
+      expect(meetingSession("fixture", "ride")).toMatchObject({ uid: "target", requestId: "request" });
+      expect(meetingSession("fixture", "ride")?.socialState).toBeUndefined();
+    } finally {
+      saveMeetingSession(null);
+    }
+  });
+
   it("removes callback credentials immediately while auth is still restoring", () => {
     mocks.loading = true;
     window.history.replaceState(null, "", "/auth/social/callback?code=provider-code&state=opaque-state");
     render(<SocialAuthCallbackPage />);
     expect(window.location.search).toBe("");
     expect(mocks.complete).not.toHaveBeenCalled();
+  });
+
+  it("returns a cancelled invite login to the original meeting with the credential available for retry", async () => {
+    const returnTo = "/club/fixture/meetings/ride";
+    mocks.params = new URLSearchParams("error=access_denied&state=opaque-state");
+    saveMeetingSession({ groupId: "fixture", meetingId: "ride", at: Date.now(), requestId: "request",
+      loginPending: true, code: "ABCD2345" });
+    bindMeetingInviteSocialState("request", "opaque-state", returnTo);
+    try {
+      render(<SocialAuthCallbackPage />);
+      fireEvent.click(await screen.findByRole("button", { name: "socialCallback.error.cancelled" }));
+      expect(mocks.navigate).toHaveBeenCalledWith(returnTo, { replace: true });
+      expect(meetingSession("fixture", "ride")?.code).toBe("ABCD2345");
+      expect(meetingSession("fixture", "ride")?.requestId).toBeUndefined();
+    } finally {
+      saveMeetingSession(null);
+    }
   });
 
   it("waits for the restored session and exchanges only once in StrictMode", async () => {

@@ -1,3 +1,4 @@
+import { redactExternalNoticeId } from "../features/external-meeting-notices/paths";
 /**
  * Analytics helper — Firebase Analytics 의 logEvent / setUserId / setUserProperties 래퍼.
  *
@@ -27,7 +28,7 @@ import { getFirebaseApp } from "./firebase";
 import { isEmulatorRuntime } from "./runtimeConfig";
 
 let analytics: Analytics | null = null;
-const privateUrlParams = new Set(["q", "code", "state", "token", "access_token", "id_token", "refresh_token", "handoff", "impersonatetoken"]);
+const privateUrlParams = new Set(["invite", "referrer", "q", "code", "state", "token", "access_token", "id_token", "refresh_token", "handoff", "impersonatetoken"]);
 
 function originContext() {
   const origin = window.location.origin;
@@ -40,7 +41,7 @@ function analyticsUrl(value: unknown, fallback: string): string {
     const url = new URL(value, window.location.origin);
     // Analytics can flush after a callback has already removed its credentials from the browser URL.
     const keys = [...url.searchParams.keys(), ...new URLSearchParams(url.hash.slice(1)).keys()];
-    return keys.some(key => privateUrlParams.has(key.toLowerCase())) ? url.origin : value;
+    return keys.some(key => privateUrlParams.has(key.toLowerCase())) ? url.origin : redactExternalNoticeId(value);
   } catch {
     return fallback;
   }
@@ -51,6 +52,7 @@ function analyticsParams(params?: Record<string, unknown>): Record<string, unkno
   const current = analyticsUrl(window.location.href, page_location);
   return {
     ...params,
+    ...(typeof params?.page_path === "string" ? { page_path: redactExternalNoticeId(params.page_path) } : {}),
     page_location: current === page_location ? current : analyticsUrl(params?.page_location, current),
     page_referrer: analyticsUrl(params?.page_referrer ?? document.referrer, page_referrer),
   };

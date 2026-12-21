@@ -132,8 +132,10 @@ esac`);
   const mergeCall = join(dir, "merge-call");
   const accept = ["--accept-review-blockers", "7,8"];
   const run = (flags, { expected = head, failure = "", mergeState = "CLEAN" } = {}) => {
+    // Each run executes the whole gate script and spawns many git/node processes. With several gates running
+    // on one machine that exceeds 20s without hanging, so this limit only guards against a real hang.
     const { status, stdout, stderr, error } = spawnSync("bash", ["scripts/merge-pr.sh", "1", ...flags], {
-      cwd: repo, encoding: "utf8", timeout: 20_000,
+      cwd: repo, encoding: "utf8", timeout: 120_000,
       env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}`, MERGE_PR_EXPECTED_HEAD_SHA: expected,
         TEST_HEAD: head, TEST_OTHER: other, TEST_FAILURE: failure, TEST_MERGE_STATE: mergeState,
         TEST_REPORT: report, TEST_MERGE_CALL: mergeCall, TEST_TMP: dir },

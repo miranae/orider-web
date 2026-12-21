@@ -83,6 +83,19 @@ it("removes only the hidden rider and discards it from an overlapping continuati
   expect(result.current.activities.map(activity => activity.id)).toEqual(["retain", "appended"]);
   expect(loadActivityDiscovery).toHaveBeenCalledTimes(2);
 });
+it("keeps an access-denied activity out of an overlapping continuation", async () => {
+  let resolve!: (value: ReturnType<typeof page>) => void;
+  vi.mocked(loadActivityDiscovery).mockResolvedValueOnce(page(["denied", "retain"], "next"))
+    .mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+  const { result } = renderHook(() => useGroupRideActivities("ride", owner));
+  await waitFor(() => expect(result.current.hasMore).toBe(true));
+  let pending!: Promise<void>;
+  act(() => { pending = result.current.loadMore(); });
+  act(() => result.current.removeActivity("denied"));
+  expect(result.current.activities.map(activity => activity.id)).toEqual(["retain"]);
+  await act(async () => { resolve(page(["denied", "appended"])); await pending; });
+  expect(result.current.activities.map(activity => activity.id)).toEqual(["retain", "appended"]);
+});
 it("stops after the view budget without reporting a complete participant count", async () => {
   vi.mocked(loadActivityDiscovery).mockResolvedValue(page([], "next"));
   const { result } = renderHook(() => useGroupRideActivities("ride", owner));

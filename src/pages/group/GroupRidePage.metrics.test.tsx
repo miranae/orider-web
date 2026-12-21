@@ -24,6 +24,15 @@ vi.mock("../../services/publicActivityMaps", () => ({ loadPublicActivityMap: vi.
   return { activityId: id, revision: "safe-fixture", mapPreview: { encodedPolyline, imageUrl: null } };
 }) }));
 vi.mock("../../services/publicProfiles", () => ({ getPublicUserProfiles: publicProfiles }));
+type WorldListener = (ready: boolean, failed: boolean, denied?: boolean, changed?: boolean) => void;
+const world = vi.hoisted(() => ({ endpoint: undefined as string | undefined, listeners: new Map<string, WorldListener>() }));
+vi.mock("../../features/ride-world/activityMapSignalPool", () => ({
+  activityMapWorldEndpoint: () => world.endpoint,
+  subscribeActivityMapSignals: (_services: unknown, _user: unknown, _endpoint: string, ids: string[], listener: WorldListener) => {
+    world.listeners.set(ids[0]!, listener);
+    return () => { world.listeners.delete(ids[0]!); };
+  },
+}));
 const apiStreamFixtures = new Map<string, unknown>();
 function setRideStream(id: string, data: Record<string, unknown>) {
   setDocData(`activity_streams/${id}`, data);
@@ -33,6 +42,8 @@ function setRideStream(id: string, data: Record<string, unknown>) {
 beforeEach(() => {
   publicProfiles.mockReset().mockResolvedValue(new Map());
   apiStreamFixtures.clear();
+  world.endpoint = undefined;
+  world.listeners.clear();
   streamsApi.mockReset().mockImplementation(async (_auth, id: string) => apiStreamFixtures.get(id));
   vi.mocked(ensureAppCheckReady).mockReset().mockResolvedValue(undefined);
 });
@@ -596,6 +607,38 @@ it("renders a safe preview independently of unrelated same-length sensor clocks"
 });
 
 vi.mock("../../components/RouteMap", async importOriginal => ({ ...await importOriginal<typeof import("../../components/RouteMap")>(), supportsWebGL: () => true }));
+
+it("removes a rider's record and streams when World denies access after they loaded", async () => {
+  elevation.mockClear();
+  world.endpoint = "ws://world.test/activity-map-signals";
+  setCollectionDocs("activities", ["revoked", "retained"].map(id => ({ ...activity(id, null, null), source: "orider" })));
+  ["revoked", "retained"].forEach(id => setRideStream(id, { distance: [0, 1000], altitude: [10, 20], heartrate: [120, 130] }));
+  renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, { route: "/ko/club/club/rides/ride", authenticated: true });
+  const plotted = () => JSON.stringify(elevation.mock.lastCall?.[0]);
+  await waitFor(() => { expect(plotted()).toContain("hr:revoked"); expect(plotted()).toContain("hr:retained"); });
+  await waitFor(() => expect(world.listeners.has("revoked")).toBe(true));
+  act(() => world.listeners.get("revoked")!(false, false, true));
+  await waitFor(() => expect(screen.queryByText(/revoked/)).not.toBeInTheDocument());
+  expect(plotted()).not.toContain("revoked");
+  expect(plotted()).toContain("hr:retained");
+  expect(screen.getByRole("button", { name: "retained 숨기기" })).toBeInTheDocument();
+});
+
+it("removes a fellow rider's record on explicit stream denial without a map signal", async () => {
+  setCollectionDocs("activities", [
+    { ...activity("revoked", null, null), source: "orider" },
+    activity("retained", null, null),
+  ]);
+  let denyStream!: (error: Error) => void;
+  streamsApi.mockReturnValue(new Promise((_, reject) => { denyStream = reject; }));
+  renderWithProviders(<Routes><Route path="/:lang/club/:groupId/rides/:rideId" element={<GroupRidePage />} /></Routes>, {
+    route: "/ko/club/club/rides/ride?from=meeting", authenticated: true,
+  });
+  expect(await screen.findByRole("button", { name: "revoked 숨기기" })).toBeInTheDocument();
+  await act(async () => denyStream(Object.assign(new Error("denied"), { code: "permission-denied" })));
+  expect(screen.queryByText(/revoked/)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "retained 숨기기" })).toBeInTheDocument();
+});
 
 it("renders the existing safe route-line fallback when the map provider fails", async () => {
   setCollectionDocs("activities", [{ ...activity("preview", null, null), source: "strava", thumbnailTrack: "37,127;37,127.002;37,127.004" }]);

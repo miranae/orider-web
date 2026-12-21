@@ -48,6 +48,7 @@ vi.mock("../../services/firebase", () => ({
   analytics: null,
   initFirebase: vi.fn().mockResolvedValue(undefined),
   ensureAppCheckReady: vi.fn().mockResolvedValue(undefined),
+  ensurePublicProfileAppCheckReady: vi.fn().mockResolvedValue(undefined),
   getAppCheckToken: vi.fn().mockResolvedValue("test-app-check-token"),
 }));
 

@@ -75,7 +75,7 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
     render(
       <MeetingForm
         state={state}
-        initial={{ ...initial, title: "새 서버 내용" }}
+        initial={{ ...initial, place: "새 집결 장소" }}
         initialRevision={9}
         draftNamespace="user.club"
         onSave={retry}
@@ -88,13 +88,32 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
     fireEvent.click(
       screen.getAllByRole("button", { name: "모집글 미리보기" })[0]!,
     );
+    expect(screen.getByRole("button", { name: "변경 내용 저장" })).toBeDisabled();
+    expect(readDraft("user.club.edit-event").baseRevision).toBe(4);
+    expect(retry).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "최신 버전으로 변경 내용 검토" }));
+    expect(screen.getByLabelText("모임 이름")).toHaveValue("수정하던 모임");
+    expect(screen.getByLabelText("집결 장소")).toHaveValue("새 집결 장소");
+    fireEvent.click(screen.getAllByRole("button", { name: "모집글 미리보기" })[0]!);
     fireEvent.click(screen.getByRole("button", { name: "변경 내용 저장" }));
     await waitFor(() => expect(retry).toHaveBeenCalled());
-    expect(retry.mock.calls[0]![1]).toBe(4);
+    expect(retry.mock.calls[0]![1]).toBe(9);
     await waitFor(() =>
       expect(readDraft("user.club.edit-event").meeting).toBeUndefined(),
     );
   });
+  it("기준본이 없는 이전 초안은 최신 revision으로 덮어쓸 수 없다", () => {
+    writeDraft("user.club.edit-event", { ...initial, title: "이전 초안" }, 4);
+    const save = vi.fn();
+    render(<MeetingForm state={state} initial={{ ...initial, place: "새 집결 장소" }}
+      initialRevision={9} draftNamespace="user.club" onSave={save} onClose={vi.fn()} />);
+    fireEvent.click(screen.getAllByRole("button", { name: "모집글 미리보기" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "최신 버전으로 변경 내용 검토" }));
+    expect(screen.getByRole("button", { name: "변경 내용 저장" })).toBeDisabled();
+    expect(readDraft("user.club.edit-event")).toMatchObject({ baseRevision: 4, meeting: { title: "이전 초안" } });
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it("영어 작성 화면도 같은 작성 데이터 계약을 사용한다", async () => {
     await i18n.changeLanguage("en");
     try {
@@ -199,13 +218,23 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
       expect(save).toHaveBeenCalledTimes(1);
     });
     it("게시에 실패하면 「모집 시작」을 다시 눌러 재시도할 수 있다", async () => {
-      const save = renderForm(false, "10:31", vi.fn().mockRejectedValueOnce(new Error("일시적 오류")).mockResolvedValue(undefined));
+      let reject!: (error: Error) => void;
+      const pending = new Promise<void>((_resolve, failure) => { reject = failure; });
+      const save = renderForm(false, "10:31", vi.fn().mockReturnValueOnce(pending).mockResolvedValue(undefined));
       preview();
-      fireEvent.click(screen.getByRole("checkbox"));
-      fireEvent.click(screen.getByRole("button", { name: "모집 시작" }));
-      expect(await screen.findByText("일시적 오류")).toBeTruthy();
-      const publish = screen.getByRole("button", { name: "모집 시작" }) as HTMLButtonElement;
-      await waitFor(() => expect(publish.disabled).toBe(false));
+      const check = screen.getByRole("checkbox");
+      fireEvent.click(check);
+      const publish = screen.getByRole("button", { name: "모집 시작" });
+      fireEvent.click(publish);
+      expect(check).toBeDisabled();
+      expect(publish).toBeDisabled();
+      fireEvent.click(publish);
+      expect(save).toHaveBeenCalledTimes(1);
+      await act(async () => reject(new Error("일시적 오류")));
+      expect(screen.getByRole("alert")).toHaveTextContent("일시적 오류");
+      expect(check).toBeChecked();
+      expect(check).toBeEnabled();
+      expect(publish).toBeEnabled();
       fireEvent.click(publish);
       await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
     });
@@ -253,6 +282,28 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
     });
   });
 });
+it.each(["outdoor", undefined] as const)(
+  "다시 열 때 실외 집결 장소를 확인한 뒤에만 게시한다 (기존 종류: %s)",
+  async venue => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const meeting: Meeting = { ...initial, venue, place: "Course start" };
+    render(<MeetingForm state={{ ...state, meetings: [] }} initial={meeting} reopen
+      draftNamespace="reopen.place" onSave={save} onClose={vi.fn()} />);
+    if (!venue) fireEvent.click(screen.getByRole("radio", { name: /실외/ }));
+    const preview = () => fireEvent.click(screen.getAllByRole("button", { name: "모집글 미리보기" })[0]!);
+    preview();
+    expect(screen.queryByRole("button", { name: "모집 시작" })).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("집결 장소"), { target: { value: "강변공원 북문" } });
+    preview();
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "모집 시작" }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(save.mock.calls[0]![0]).toMatchObject({ place: "강변공원 북문", joins: [{ place: "강변공원 북문" }] });
+  },
+);
+
 describe("실내 / 실외 선택", () => {
   const legacy = { ...initial, venue: undefined };
   it("새 모임은 선택하기 전에는 미리보기로 넘어가지 않고 고른 값을 저장한다", async () => {

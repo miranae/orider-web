@@ -3,6 +3,7 @@ import type { Activity } from "@shared/types";
 import { physicalRideMovingSeconds } from "@shared/training/physicalRideEvidence";
 import { isStatsCountable } from "@shared/training/activityStatsEligibility";
 import { disciplineOfType } from "@shared/sport/discipline";
+import type { YearReadLocation, YearReadObserver } from "../services/yearReadDiagnostics";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 // 기본값일 뿐이다. 임베드에 닿는 호출처(AthletePage·useYearActivities·useLifetimeRecapActivities)는 항상
 // 주입한 서비스로 createYearReadSession(uid, services) 를 만들어 넘기므로 이 기본값은 임베드에서 쓰이지 않는다.
@@ -53,18 +54,19 @@ function afterTimestamp(time: number) {
   buffer.setBigUint64(0, buffer.getBigUint64(0) + (time >= 0 ? 1n : -1n));
   return time === 0 ? Number.MIN_VALUE : buffer.getFloat64(0);
 }
-function reader(uid: string, cancelled: () => boolean, budget = YEAR_READ_BUDGET, session = createYearReadSession(uid)) {
+function reader(uid: string, cancelled: () => boolean, budget = YEAR_READ_BUDGET, session = createYearReadSession(uid), observe?: YearReadObserver) {
   let charged = 0;
   let requests = 0;
   const current = () => {
     if (cancelled() || !session.valid || session.uid !== uid || session.owner !== session.auth.currentUser) throw new Error("year-read-cancelled");
   };
-  const read = async (constraints: QueryConstraint[], size: number) => {
+  const read = async (constraints: QueryConstraint[], size: number, location: YearReadLocation) => {
     current();
     const remaining = budget.documents - charged;
     if (requests >= budget.requests || remaining <= 0) throw new Error("year-read-budget-exceeded");
     const count = Math.min(size, remaining);
     requests++;
+    observe?.(location, "request");
     const snapshot = await getDocs(query(collection(session.firestore, "activities"),
       where("userId", "==", uid), where("deletedAt", "==", null), ...constraints, limit(count)));
     current();
@@ -79,14 +81,15 @@ function reader(uid: string, cancelled: () => boolean, budget = YEAR_READ_BUDGET
       }
       session.docs.set(doc.id, doc);
     }
+    observe?.(location, "complete", snapshot.docs.length);
     return { docs: snapshot.docs, count };
   };
-  const all = async (key: string, constraints: QueryConstraint[]) => {
+  const all = async (key: string, constraints: QueryConstraint[], location: YearReadLocation) => {
     current();
     let state = session.queries.get(key);
     if (!state) { state = { docs: [], complete: false }; session.queries.set(key, state); }
     while (!state.complete) {
-      const page = await read([...constraints, ...(state.cursor ? [startAfter(state.cursor)] : [])], budget.pageSize);
+      const page = await read([...constraints, ...(state.cursor ? [startAfter(state.cursor)] : [])], budget.pageSize, location);
       state.docs.push(...page.docs);
       if (page.docs.length < page.count) state.complete = true;
       else {
@@ -98,16 +101,16 @@ function reader(uid: string, cancelled: () => boolean, budget = YEAR_READ_BUDGET
     return state.docs;
   };
   return { session, current, read, all,
-    point: async (key: string, constraints: QueryConstraint[]) => {
+    point: async (key: string, constraints: QueryConstraint[], location: YearReadLocation) => {
       current();
-      if (!session.queries.has(key)) session.queries.set(key, { docs: (await read(constraints, 1)).docs, complete: true });
+      if (!session.queries.has(key)) session.queries.set(key, { docs: (await read(constraints, 1, location)).docs, complete: true });
       return session.queries.get(key)!.docs[0];
     },
-    range: async (requested: Interval) => {
+    range: async (requested: Interval, location: "range" | "crossing" = "range") => {
       for (const gap of missing(session.coverage, requested)) {
         const bounds = [...(Number.isFinite(gap.start) ? [where("startTime", ">=", gap.start)] : []),
           ...(Number.isFinite(gap.end) ? [where("startTime", "<", gap.end)] : [])];
-        await all(`range:${gap.start}:${gap.end}`, [...bounds, orderBy("startTime", "asc"), orderBy("__name__", "asc")]);
+        await all(`range:${gap.start}:${gap.end}`, [...bounds, orderBy("startTime", "asc"), orderBy("__name__", "asc")], location);
         cover(session, gap);
       }
     },
@@ -116,8 +119,8 @@ function reader(uid: string, cancelled: () => boolean, budget = YEAR_READ_BUDGET
 
 /** 전체 원본을 버리지 않고 달력 endpoint와 조회한 외곽 구간의 증거로 보관한다. */
 export async function readRecapYears(uid: string, cancelled: () => boolean, session = createYearReadSession(uid),
-  onEndpointError?: (endpoint: "earliest" | "latest", error: unknown) => void): Promise<number[]> {
-  const read = reader(uid, cancelled, { documents: 3, requests: 2, pageSize: 2 }, session);
+  onEndpointError?: (endpoint: "earliest" | "latest", error: unknown) => void, observe?: YearReadObserver): Promise<number[]> {
+  const read = reader(uid, cancelled, { documents: 3, requests: 2, pageSize: 2 }, session, observe);
   read.current();
   if (session.years) return session.years;
   const reportFailure = (endpoint: "earliest" | "latest", error: unknown): never => {
@@ -125,9 +128,9 @@ export async function readRecapYears(uid: string, cancelled: () => boolean, sess
     throw error;
   };
   // Pin the earliest endpoint first so an import during that read is visible to the latest endpoint.
-  const first = await read.point("calendar:first", [orderBy("startTime", "asc"), orderBy("__name__", "asc")])
+  const first = await read.point("calendar:first", [orderBy("startTime", "asc"), orderBy("__name__", "asc")], "earliest")
     .catch(error => reportFailure("earliest", error));
-  const tail = await read.read([orderBy("startTime", "desc"), orderBy("__name__", "desc")], 2)
+  const tail = await read.read([orderBy("startTime", "desc"), orderBy("__name__", "desc")], 2, "latest")
     .catch(error => reportFailure("latest", error));
   if ([...(first ? [first] : []), ...tail.docs].some(doc => !Number.isFinite(doc.data().startTime))) throw new Error("year-read-invalid-calendar");
   const currentYear = new Date().getFullYear();
@@ -159,14 +162,14 @@ function accepted(session: YearReadSession, profile = false) {
     .filter(activity => !activity.deletedAt && !activity.invalidSummary && (profile || activity.summary != null && isStatsCountable(activity)))
     .sort((a, b) => a.startTime - b.startTime || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
-export async function readYearActivities(uid: string, year: number, cancelled: () => boolean, budget = YEAR_READ_BUDGET, session = createYearReadSession(uid)): Promise<Activity[]> {
-  return readActivityTimeWindow(uid, localYearBounds(year), cancelled, budget, session);
+export async function readYearActivities(uid: string, year: number, cancelled: () => boolean, budget = YEAR_READ_BUDGET, session = createYearReadSession(uid), observe?: YearReadObserver): Promise<Activity[]> {
+  return readActivityTimeWindow(uid, localYearBounds(year), cancelled, budget, session, false, observe);
 }
 
 /** 선택 기간과 실제 연결된 구간만 읽으며 원격 identity 사이의 공백은 읽지 않는다. */
-export async function readActivityTimeWindow(uid: string, requested: Interval, cancelled: () => boolean, budget = YEAR_READ_BUDGET, session = createYearReadSession(uid), profile = false): Promise<Activity[]> {
+export async function readActivityTimeWindow(uid: string, requested: Interval, cancelled: () => boolean, budget = YEAR_READ_BUDGET, session = createYearReadSession(uid), profile = false, observe?: YearReadObserver): Promise<Activity[]> {
   if (!Number.isFinite(requested.start) || !Number.isFinite(requested.end) || requested.end <= requested.start) throw new Error("year-read-invalid-window");
-  const read = reader(uid, cancelled, budget, session);
+  const read = reader(uid, cancelled, budget, session, observe);
   await read.range(requested);
   let items = accepted(session, profile);
   if (!items.some(activity => activity.startTime >= requested.start && activity.startTime < requested.end)) return items;
@@ -174,7 +177,7 @@ export async function readActivityTimeWindow(uid: string, requested: Interval, c
   if (session.duration === null) {
     let duration = 0;
     for (const [field, multiplier] of [["movingTimeSec", 1000], ["movingTimeMillis", 1], ["ridingTimeMillis", 1], ["elapsedTimeMillis", 1]] as const) {
-      const doc = await read.point(`duration:${field}`, [where(`summary.${field}`, ">", 0), orderBy(`summary.${field}`, "desc"), orderBy("__name__", "desc")]);
+      const doc = await read.point(`duration:${field}`, [where(`summary.${field}`, ">", 0), orderBy(`summary.${field}`, "desc"), orderBy("__name__", "desc")], "duration");
       if (!doc) continue;
       const value = doc.data().summary?.[field];
       if (typeof value !== "number" || !Number.isFinite(value * multiplier)) throw new Error("year-read-invalid-duration-bound");
@@ -206,7 +209,7 @@ export async function readActivityTimeWindow(uid: string, requested: Interval, c
     // 실제로 겹치는 구간만 합쳐 빈 응답의 query 최소 과금을 줄인다.
     const union = { coverage: [] as Interval[] } as YearReadSession;
     for (const interval of intervals) cover(union, interval);
-    for (const interval of union.coverage) await read.range(interval);
+    for (const interval of union.coverage) await read.range(interval, "crossing");
     if (!missing(session.coverage, { start: -Infinity, end: Infinity }).length) return accepted(session, profile);
     const gaps = missing(session.coverage, { start: -Infinity, end: Infinity });
     const pendingKeys = new Map<string, (string | number)[]>();
@@ -228,19 +231,19 @@ export async function readActivityTimeWindow(uid: string, requested: Interval, c
           ...(Number.isFinite(gap.start) ? [where("startTime", ">=", gap.start)] : []),
           ...(Number.isFinite(gap.end) ? [where("startTime", "<", gap.end)] : []),
           where("endTime", ">=", before), orderBy("endTime", "asc"), orderBy("startTime", "asc"), orderBy("__name__", "asc"),
-        ]);
+        ], "crossing");
         session.crossings.set(crossingKey, before);
       }
       for (const [target, values] of pendingKeys) for (let offset = 0; offset < values.length; offset += 30) {
         const batch = values.slice(offset, offset + 30).sort();
         await read.all(`identity:${target}:${JSON.stringify(batch)}:${gap.start}:${gap.end}`, [where(target, "in", batch),
           ...(Number.isFinite(gap.start) ? [where("startTime", ">=", gap.start)] : []),
-          ...(Number.isFinite(gap.end) ? [where("startTime", "<", gap.end)] : []), orderBy("startTime", "asc"), orderBy("__name__", "asc")]);
+          ...(Number.isFinite(gap.end) ? [where("startTime", "<", gap.end)] : []), orderBy("startTime", "asc"), orderBy("__name__", "asc")], "identity");
       }
     }
   }
 }
 export async function readLifetimeActivities(uid: string, cancelled: () => boolean, budget = YEAR_READ_BUDGET, session = createYearReadSession(uid)): Promise<Activity[]> {
-  const docs = await reader(uid, cancelled, budget, session).all("manual-lifetime", [orderBy("createdAt", "desc"), orderBy("__name__", "desc")]);
+  const docs = await reader(uid, cancelled, budget, session).all("manual-lifetime", [orderBy("createdAt", "desc"), orderBy("__name__", "desc")], "range");
   return docs.map(doc => ({ ...doc.data(), id: doc.id }) as Activity).filter(activity => activity.summary != null);
 }

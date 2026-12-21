@@ -1,3 +1,4 @@
+import { externalNoticesEnabled, isExternalNoticePath } from "../features/external-meeting-notices/paths";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import EmbeddedSurfaceState from "./surfaces/EmbeddedSurfaceState";
 import { createSurfaceLoading, SurfaceLoadingContext, surfaceFailureReason, type SurfaceFailureReason } from "./surfaceLoading";
@@ -13,9 +14,8 @@ import { ToastProvider, useToast } from "../contexts/ToastContext";
 import { EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "./EmbeddedNavigationContext";
 import {
   clearEmbeddedUrlInvite,
-  formatMeetingInviteCode,
   isEmbeddedMeetingInvitePath,
-  parseMeetingInviteCode,
+  parseMeetingInvite,
   readEmbeddedUrlInvite,
   type EmbeddedMeetingInvite,
 } from "../features/group/meetingInviteEntry";
@@ -23,7 +23,7 @@ import { MEETING_RIDE_CAPABILITY } from "./meetingRideBridge";
 import { COURSE_RIDE_CAPABILITY } from "./courseRideBridge";
 import { EmbeddedCoachNavigation } from "./EmbeddedCoachNavigation";
 import { embeddedCoachPage } from "./coachNavigation";
-import { CLUB_DETAIL_EMBED_CAPABILITY, COURSE_DETAIL_EMBED_CAPABILITY, EMBEDDED_PERSISTENT_AUTH_CAPABILITY, SEGMENT_DETAIL_EMBED_CAPABILITY, ATHLETE_PROFILE_EMBED_CAPABILITY, RECORDS_STUDIO_EMBED_CAPABILITY, embeddedInternalDestination } from "./hubNavigation";
+import { CLUB_DETAIL_EMBED_CAPABILITY, COURSE_DETAIL_EMBED_CAPABILITY, EMBEDDED_PERSISTENT_AUTH_CAPABILITY, SEGMENT_DETAIL_EMBED_CAPABILITY, ATHLETE_PROFILE_EMBED_CAPABILITY, RECORDS_STUDIO_EMBED_CAPABILITY, embeddedInternalDestination, embeddedNativeMeetingDestination } from "./hubNavigation";
 import { embeddedCommentId } from "./commentTarget";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { doc, onSnapshot } from "firebase/firestore";
@@ -87,7 +87,7 @@ import {
   RUN_START_SCHEDULED_CAPABILITY,
   type RunStartChannel,
 } from "./runStartBridge";
-import { createEmbeddedShareImage, EmbeddedShareImageContext, HOST_SHARE_IMAGE_CAPABILITY } from "./shareImage";
+import { createEmbeddedShareImage, EmbeddedShareImageContext, HOST_SHARE_IMAGE_CAPABILITY, HOST_SHARE_IMAGE_CONTEXT_CAPABILITY } from "./shareImage";
 import { HOST_SIGN_IN_REQUEST_CAPABILITY, requestEmbeddedSignIn } from "./signInRequest";
 import {
   clearTrainingSurfaceCache,
@@ -596,7 +596,7 @@ function AuthorizedSurface({
     : sendSafely("surface.error", { code });
   const navigateWithHost = (destination: string) => {
     const url = new URL(destination, window.location.origin);
-    if (url.origin === window.location.origin && !isManualPath(url.pathname)) bridge.send("navigation.openNative", { path: `${url.pathname}${url.search}${url.hash}` });
+    if (url.origin === window.location.origin && !isManualPath(url.pathname) && !(externalNoticesEnabled() && isExternalNoticePath(url.pathname))) bridge.send("navigation.openNative", { path: `${url.pathname}${url.search}${url.hash}` });
     else if (url.protocol === "https:" || url.protocol === "http:") bridge.send("navigation.openExternal", { url: url.toString() });
   };
   const surface = (
@@ -810,6 +810,12 @@ export default function EmbeddedBootstrapRoot({
         ...controlServices, firestore, scope: "embedded",
         isSessionApproved: isSurfaceSessionApproved,
         // 공유 웹 서비스가 App Check를 기다리는 동안에도 호스트는 표면 승인을 철회할 수 있다.
+        ensurePublicProfileAppCheckReady: async () => {
+          const viewer = controlServices.auth.currentUser;
+          if (!isSurfaceSessionApproved(viewer)) throw new Error("account_changed");
+          await controlServices.getAppCheckToken(false);
+          if (!isSurfaceSessionApproved(viewer)) throw new Error("account_changed");
+        },
         ensureAppCheckReady: async forceRefresh => {
           const viewer = controlServices.auth.currentUser;
           if (!isSurfaceSessionApproved(viewer)) throw new Error("account_changed");
@@ -1000,10 +1006,11 @@ export default function EmbeddedBootstrapRoot({
       event.preventDefault();
       return;
     }
-    if (destination.origin === window.location.origin && !isManualPath(destination.pathname)) {
+    if (destination.origin === window.location.origin && !isManualPath(destination.pathname) && !(externalNoticesEnabled() && isExternalNoticePath(destination.pathname))) {
       const path = `${destination.pathname}${destination.search}${destination.hash}`;
       const internal = embeddedInternalDestination(location.pathname, path, location.search);
-      if (internal || destination.pathname === location.pathname) {
+      const nativeMeeting = !internal && embeddedNativeMeetingDestination(location.pathname, path);
+      if (!nativeMeeting && (internal || destination.pathname === location.pathname)) {
         // Router links get their own click first, retaining replace and state. Plain anchors use the fallback.
         if (event.eventPhase === Event.CAPTURING_PHASE) return;
         event.preventDefault();
@@ -1021,7 +1028,7 @@ export default function EmbeddedBootstrapRoot({
         return;
       }
       event.preventDefault();
-      safeSend("navigation.openNative", { path });
+      safeSend("navigation.openNative", { path: nativeMeeting || path });
     } else {
       event.preventDefault();
       if (destination.protocol === "https:" || destination.protocol === "http:") {
@@ -1143,7 +1150,7 @@ export default function EmbeddedBootstrapRoot({
             && binding.authorizeRequestId === inviteAuthorization.requestId
             && binding.approvedUid === currentUid
           ) {
-            code = parseMeetingInviteCode(payload.invite);
+            code = parseMeetingInvite(payload.invite);
             if (!code) logClientError("embedded.meetingInvite", new Error("embedded-bridge/invalid-meeting-invite"),
               undefined, hostDiagnosticServices);
           } else {
@@ -1156,7 +1163,7 @@ export default function EmbeddedBootstrapRoot({
         if (code && surfaceKind === "event-detail" && isEmbeddedMeetingInvitePath(pathname)) {
           const invite: EmbeddedMeetingInvite = {
             pathname,
-            code: formatMeetingInviteCode(code),
+            code,
             clear: () => {
               clearEmbeddedUrlInvite(pathname);
               setSession(current => current?.meetingInvite === invite
@@ -1494,6 +1501,7 @@ export default function EmbeddedBootstrapRoot({
           APP_MENU_EMBED_CAPABILITY,
           HOST_SIGN_IN_REQUEST_CAPABILITY,
           HOST_SHARE_IMAGE_CAPABILITY,
+          HOST_SHARE_IMAGE_CONTEXT_CAPABILITY,
           ...(persists ? [EMBEDDED_PERSISTENT_AUTH_CAPABILITY] : []),
           "host.lifecycle",
           "host.themeChanged",

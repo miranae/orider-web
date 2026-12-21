@@ -141,13 +141,27 @@ export function isEmbeddableAthleteId(userId: string | undefined): userId is str
 /** 클럽 상세 임베드가 자기 안에서 그리는 하위 경로(App.tsx `club/:groupId/...` 와 같은 이름). */
 const CLUB_DETAIL_SECTION = /^(?:\/(?:news|rides(?:\/[^/]+)?|week|leaderboard|events|members|settings|meetings\/(?:new|[^/]+(?:\/(?:edit|live))?)))?\/?$/;
 
+const CLUB_EMBED = /^\/(ko|en)\/embed\/clubs(?:\/([^/]+)(?:\/.*)?)?\/?$/;
+const CLUB_MEETING = /^\/(?:(ko|en)\/)?(?:club|embed\/clubs)\/([A-Za-z0-9_-]{1,128})\/meetings\/([A-Za-z0-9_-]{1,128})(?:\/(edit|live))?\/?$/;
+
+/** Ordinary club meeting details use the existing native EventDetail route. */
+export function embeddedNativeMeetingDestination(currentPath: string, destination: string): string | null {
+  const current = CLUB_EMBED.exec(currentPath);
+  if (!current) return null;
+  const target = new URL(destination, "https://embedded.invalid");
+  if (target.origin !== "https://embedded.invalid" || target.search || target.hash) return null;
+  const meeting = CLUB_MEETING.exec(target.pathname);
+  if (!meeting || meeting[3] === "new" || meeting[4]) return null;
+  return `/${meeting[1] ?? current[1]}/club/${meeting[2]}/meetings/${meeting[3]}`;
+}
+
 /**
  * 클럽 상세 임베드(`/{lang}/embed/clubs/{groupId}`) 안에서 **같은 클럽**의 상세·하위 화면으로
  * 가는 링크(`/club/{groupId}/...`, 이미 임베드 경로로 바뀐 `/embed/clubs/{groupId}/...`)를
  * 임베드 URL 로 바꾼다. 다른 클럽·상세 밖 경로는 null — `navigation.openNative` 로 앱에 넘긴다.
  */
-export function embeddedClubDetailDestination(currentPath: string, destination: string): string | null {
-  const current = /^\/(ko|en)\/embed\/clubs\/([^/]+)(?:\/.*)?$/.exec(currentPath);
+export function embeddedClubDetailDestination(currentPath: string, destination: string, forBack = false): string | null {
+  const current = CLUB_EMBED.exec(currentPath);
   if (!current) return null;
   const target = new URL(destination, "https://embedded.invalid");
   if (target.origin !== "https://embedded.invalid") return null;
@@ -155,6 +169,11 @@ export function embeddedClubDetailDestination(currentPath: string, destination: 
   const club = /^\/(?:club|embed\/clubs)\/([^/]+)(.*)$/.exec(path);
   const section = club?.[2] ?? "";
   if (!club || club[1] !== current[2] || !CLUB_DETAIL_SECTION.test(section)) return null;
+  const nativeMeeting = embeddedNativeMeetingDestination(currentPath, destination);
+  const detailSection = section.replace(/\/$/, "");
+  const returningFromLive = currentPath.replace(/\/$/, "") ===
+    `/${current[1]}/embed/clubs/${current[2]}${detailSection}/live`;
+  if (nativeMeeting && !forBack && !returningFromLive) return null;
   return `/${current[1]}/embed/clubs/${current[2]}${section.replace(/\/$/, "")}${target.search}${target.hash}`;
 }
 
@@ -251,18 +270,32 @@ export function embeddedAthleteOwnPageDestination(currentPath: string, destinati
 
 /** 같은 이벤트의 상세·등록·결과·관리 화면은 앱을 벗어나지 않는다. */
 export function embeddedEventDetailDestination(currentPath: string, destination: string): string | null {
-  const current = /^\/(ko|en)\/embed\/event\/([A-Za-z0-9_-]{1,128})(?:\/.*)?$/.exec(currentPath);
+  const current = /^\/(ko|en)\/embed\/event\/([A-Za-z0-9_-]{1,128})(\/.*)?$/.exec(currentPath);
   if (!current) return null;
   const target = new URL(destination, "https://embedded.invalid");
   if (target.origin !== "https://embedded.invalid") return null;
   const path = target.pathname.replace(/^\/(ko|en)(?=\/)/, "");
-  const meeting = /^\/club\/([A-Za-z0-9_-]{1,128})\/meetings\/([A-Za-z0-9_-]{1,128})(\/live)?$/.exec(path);
-  if (meeting && meeting[2] === current[2]) return `/${current[1]}/embed/event/${current[2]}/meeting/${meeting[1]}/${meeting[2]}${meeting[3] ?? ""}${target.search}${target.hash}`;
+  const currentMeeting = /^\/meeting\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})(?:\/(?:edit|live|indoor))?\/?$/.exec(current[3] ?? "");
+  const meeting = CLUB_MEETING.exec(target.pathname);
+  const indoorSection = currentMeeting && currentMeeting[2] === current[2] &&
+    `/meeting/${currentMeeting[1]}/${current[2]}/indoor`;
+  const indoorPath = indoorSection && `/${current[1]}/embed/event/${current[2]}${indoorSection}`;
+  if (indoorPath && ((meeting?.[3] === "new" && !meeting[4] && path.startsWith("/club/") &&
+      currentMeeting?.[1] === meeting[2]) || target.pathname === indoorPath) &&
+      target.searchParams.get("from") === current[2] && target.searchParams.get("purpose") === "indoor" &&
+      [...target.searchParams].length === 2) {
+    return indoorPath + target.search;
+  }
+  if (meeting && path.startsWith("/club/") && meeting[3] === current[2] &&
+      (!currentMeeting || meeting[2] === currentMeeting[1]) && (meeting[4] !== "edit" || currentMeeting?.[2] === current[2])) {
+    return `/${current[1]}/embed/event/${current[2]}/meeting/${meeting[2]}/${meeting[3]}${meeting[4] ? `/${meeting[4]}` : ""}${target.search}${target.hash}`;
+  }
   const event = /^\/(?:event|embed\/event)\/([^/]+)(.*)$/.exec(path);
   const section = event?.[2] ?? "";
-  const meetingSection = /^\/meeting\/[A-Za-z0-9_-]{1,128}\/([A-Za-z0-9_-]{1,128})(?:\/live)?$/.exec(section);
+  const meetingSection = /^\/meeting\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})(?:\/(live|edit))?\/?$/.exec(section);
   const knownSection = /^(?:\/(?:register|results|host(?:\/(?:edit|participants))?))?\/?$/.test(section)
-    || meetingSection?.[1] === current[2];
+    || (meetingSection !== null && meetingSection[2] === current[2] && (!currentMeeting || meetingSection[1] === currentMeeting[1])
+      && (meetingSection[3] !== "edit" || currentMeeting?.[2] === current[2]));
   if (!event || event[1] !== current[2] || !knownSection) return null;
   return `/${current[1]}/embed/event/${current[2]}${section.replace(/\/$/, "")}${target.search}${target.hash}`;
 }

@@ -16,7 +16,7 @@ export type Recruitment = 'open' | 'waitlist' | 'closed';
 export type MeetingTeam = { id: string; name: string; capacity?: number; leaderId?: string; memberIds: string[] };
 /** 실내: 앱 실내 라이딩으로 함께 출발(가상 코스·출발 대기). 실외: 야외 집결. 기존 모임은 값이 없을 수 있다. */
 export type MeetingVenue = 'indoor' | 'outdoor';
-export type Meeting = { teams?: MeetingTeam[]; id: string; kindName?: string; venue?: MeetingVenue; hostId?: string; courseSource?: CourseSource; courseCheckpoints?: CourseCheckpoint[]; kindId: string; title: string; date: string; time: string; place: string; capacity: number; pace: string; description: string; courseReady: boolean; fee: number; joins: { id: string; place: string; time: string }[]; parking: string; weather: string; status: 'open' | 'cancelled'; recruitment?: Recruitment; registrations: Registration[]; notices: Notice[]; courseInfoVersion?: 1; distanceKm?: number; elevationGainM?: number; courseHighlights?: string; courseStops?: string[]; courseTrack?: CourseTrack; segments?: MeetingSegment[] };
+export type Meeting = { teams?: MeetingTeam[]; id: string; kindName?: string; venue?: MeetingVenue; hostId?: string; courseSource?: CourseSource; courseCheckpoints?: CourseCheckpoint[]; kindId: string; title: string; date: string; time: string; place: string; capacity: number | null; pace: string; description: string; courseReady: boolean; fee: number; joins: { id: string; place: string; time: string }[]; parking: string; weather: string; status: 'open' | 'cancelled'; recruitment?: Recruitment; replacementPaused?: boolean; registrations: Registration[]; notices: Notice[]; courseInfoVersion?: 1; distanceKm?: number; elevationGainM?: number; courseHighlights?: string; courseStops?: string[]; courseTrack?: CourseTrack; segments?: MeetingSegment[] };
 export type State = { version: 1; clubManagerIds?: string[]; kinds: Kind[]; members: Member[]; meetings: Meeting[]; now: number };
 export type Action = { type: 'recruitment' | 'join' | 'cancel' | 'accept' | 'report' | 'confirmPayment' | 'rejectPayment' | 'refund' | 'offer' | 'cancelMeeting' | 'notice' | 'ack' | 'travel'; meetingId: string; actor: string; target?: string; text?: string; title?: string; joinId?: string; outbound?: string; inbound?: string; noticeId?: string };
 export const meetingHostId = (m: Meeting): string => m.hostId ?? 'host';
@@ -54,7 +54,7 @@ export function transition(source: State, a: Action): State {
     if (recruitmentState(m) === 'closed') throw new Error('신규 접수가 마감된 모임입니다.');
     if (r && r.status !== 'cancelled') throw new Error('이미 신청한 모임입니다.');
     if (r) throw new Error('취소 이력을 보존하기 위해 이 예시에서는 같은 모임에 재신청할 수 없습니다.');
-    const registration: Registration = { memberId: a.actor, status: recruitmentState(m) === 'open' && occupied(m) < m.capacity && !m.registrations.some(p => p.status === 'waiting') ? 'joined' : 'waiting', order: Math.max(...m.registrations.map(r => r.order), 0) + 1, payment: 'unpaid', refundDue: 0, refunded: 0, outbound: '미정', inbound: '미정' };
+    const registration: Registration = { memberId: a.actor, status: recruitmentState(m) === 'open' && occupied(m) < (m.capacity ?? 0) && !m.registrations.some(p => p.status === 'waiting') ? 'joined' : 'waiting', order: Math.max(...m.registrations.map(r => r.order), 0) + 1, payment: 'unpaid', refundDue: 0, refunded: 0, outbound: '미정', inbound: '미정' };
     if (r) Object.assign(r, registration); else m.registrations.push(registration);
   } else if (a.type === 'cancelMeeting') {
     if (!a.text?.trim()) throw new Error('취소 사유를 입력해주세요.');
@@ -73,7 +73,7 @@ export function transition(source: State, a: Action): State {
     if (!host && r.memberId !== a.actor) throw new Error('본인의 신청만 변경할 수 있습니다.');
     if (a.type === 'cancel') { if (r.status === 'cancelled') throw new Error('이미 취소한 신청입니다.'); r.status = 'cancelled'; r.offerUntil = undefined; r.joinId = undefined; if (r.payment === 'confirmed') r.refundDue = m.fee; }
     if (a.type === 'offer') {
-      if (r.status !== 'waiting' || occupied(m) >= m.capacity) throw new Error('제안할 빈자리가 없습니다.');
+      if (r.status !== 'waiting' || occupied(m) >= (m.capacity ?? 0)) throw new Error('제안할 빈자리가 없습니다.');
       const first = m.registrations.filter(r => r.status === 'waiting').sort((a, b) => a.order - b.order)[0];
       if (first !== r) throw new Error('먼저 기다린 회원에게 제안해주세요.');
       r.status = 'offered'; r.offerUntil = Math.min(state.now + 30 * 60_000, Date.parse(`${m.date}T${m.time}:00+09:00`));
@@ -87,7 +87,7 @@ export function transition(source: State, a: Action): State {
   }
   return state;
 }
-export function duplicateMeeting(m: Meeting, id: string): Meeting { return { ...structuredClone(m), id, hostId: undefined, title: `${m.title} (복사)`, status: 'open', registrations: [], notices: [], recruitment: 'open', weather: '', courseReady: false }; }
+export function duplicateMeeting(m: Meeting, id: string): Meeting { return { ...structuredClone(m), id, hostId: undefined, title: `${m.title} (복사)`, status: 'open', registrations: [], notices: [], recruitment: 'open', replacementPaused: undefined, weather: '', courseReady: false }; }
 /**
  * 실내 모임 코스 조건 — 앱이 출발 때 이 경로 하나로 가상 코스를 만든다(서버 `meetingVirtualCourse`).
  * 경로가 없거나 끊어진(구간이 둘 이상) 트랙이면 서버가 거부해 출발 시각에 시작하지 못한다(2026-11-14 COURSE_INVALID).
@@ -104,13 +104,9 @@ export function indoorCourseIssue(m: Pick<Meeting, 'venue' | 'courseTrack' | 'co
   if (trackChanged && m.courseSource?.kind !== 'builtin') return '실내 모임은 앱 실내 코스만 쓸 수 있어요. 앱 실내 코스를 골라주세요.';
   return null;
 }
-/** 코스가 있어야 모임을 열 수 있다(실내·실외 모두). 코스 없이 이미 저장된 실외 모임의 제목·설명 수정은 막지 않는다. */
-export function meetingCourseIssue(m: Meeting, previous?: Meeting): string | null {
-  if (m.venue !== 'outdoor') return indoorCourseIssue(m, previous);
-  if (hasCourse(m) || (previous && previous.venue !== 'indoor' && !hasCourse(previous))) return null;
-  return '코스를 골라주세요.';
-}
-const hasCourse = (m: Meeting) => Boolean(m.courseTrack || m.segments?.length || (m.courseSource && m.courseSource.kind !== 'segments'));
+export const meetingCourseIssue = indoorCourseIssue;
+export const hasCourse = (meeting: Meeting) =>
+  Boolean(meeting.courseTrack?.points.length || meeting.segments?.length || meeting.courseSource?.kind === 'saved-course');
 /** 고른 코스가 실내·실외 선택에 맞는지 — 실내는 앱 내장 코스만, 실외는 내장 코스를 쓰지 않는다. 코스가 없으면 맞는 것으로 본다. */
 export function courseFitsVenue(m: Pick<Meeting, 'courseSource'>, venue: MeetingVenue): boolean {
   if (!m.courseSource) return true;
@@ -122,7 +118,7 @@ export function saveMeeting(s: State, actor: string, m: Meeting): State {
   if (current && !isMeetingHost(current, actor)) throw new Error('이 모임의 주최자만 수정할 수 있습니다.');
   if (current && m.hostId !== undefined && m.hostId !== meetingHostId(current)) throw new Error('모임 주최자는 변경할 수 없습니다.');
   m = { ...m, hostId: current ? meetingHostId(current) : actor, status: current?.status ?? 'open' };
-  if (!m.title.trim() || !m.place.trim() || !m.date || !m.time || !Number.isInteger(m.capacity) || m.capacity < 1 || !Number.isFinite(m.fee) || m.fee < 0) throw new Error('제목, 일시, 장소와 올바른 정원·비용을 입력해주세요.');
+  if (!m.title.trim() || !m.place.trim() || !m.date || !m.time || m.capacity === null || !Number.isInteger(m.capacity) || m.capacity < 1 || !Number.isFinite(m.fee) || m.fee < 0) throw new Error('제목, 일시, 장소와 올바른 정원·비용을 입력해주세요.');
   if (!s.kinds.some(k => k.id === m.kindId && (k.active || s.meetings.some(x => x.id === m.id && x.kindId === k.id)) )) throw new Error('사용 중인 모임 종류를 선택해주세요.');
   const departure = Date.parse(`${m.date}T${m.time}:00+09:00`);
   if (!Number.isFinite(departure) || ((!current || current.date !== m.date || current.time !== m.time) && departure <= s.now)) throw new Error('출발 일시를 현재 시각 이후로 설정해주세요.');
@@ -150,7 +146,7 @@ export function saveMeeting(s: State, actor: string, m: Meeting): State {
     change('모임 종류', kindName(s, current.kindId), kindName(s, m.kindId));
     change('출발 일시', `${current.date} ${current.time}`, `${m.date} ${m.time}`);
     change('집결 장소', current.place, m.place);
-    change('정원', current.capacity, m.capacity);
+    change('정원', current.capacity ?? undefined, m.capacity ?? undefined);
     change('운용속도·진행 방식', current.pace, m.pace);
     change('상세 안내', current.description, m.description);
     change('코스 소개', current.courseHighlights, m.courseHighlights);

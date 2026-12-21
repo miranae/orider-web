@@ -15,7 +15,7 @@ import { useDialog } from "../../contexts/DialogContext";
 import { useToast } from "../../contexts/ToastContext";
 import { useGroup, useGroupMembers } from "../../hooks/useGroup";
 import { useGroupRideStats } from "../../hooks/useGroupRides";
-import { getPublicUserProfiles, type PublicUserProfile } from "../../services/publicProfiles";
+import { getPublicUserProfiles, isPublicProfileAppCheckError, type PublicUserProfile } from "../../services/publicProfiles";
 import GroupSubNav from "../../components/group/GroupSubNav";
 import Avatar from "../../components/Avatar";
 import InviteMemberModal from "../../components/group/InviteMemberModal";
@@ -64,6 +64,10 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
   const navigate = useLocalizedNavigate();
   const { group, loading: groupLoading, error: groupError, retry: retryGroup } = useGroup(groupId);
   const { members, loading: membersLoading, error: membersError, retry: retryMembers } = useGroupMembers(groupId);
+  const profileError = isPublicProfileAppCheckError(membersError) ? membersError : null;
+  const memberErrorTitle = profileError
+    ? t(profileError.retryable ? "common:profileVerification.temporary" : "common:profileVerification.unavailable")
+    : t("error.membersLoadFailed");
   const isOwner = !!user && !!group && user.uid === group.creatorId;
   const activeMembership = members.find(member => member.id === user?.uid && ["active", "approved"].includes(member.status));
   const currentRole = activeMembership?.role ?? null;
@@ -543,7 +547,7 @@ function GroupMembersContent({ management = false }: { management?: boolean }) {
             <Button variant="secondary" size="sm" touchHeight disabled={memberPage === 0} onClick={() => setMemberPage(page => page - 1)}>{t("members.previousPage")}</Button>
             <Button variant="secondary" size="sm" touchHeight disabled={(memberPage + 1) * 50 >= filteredMembers.length} onClick={() => setMemberPage(page => page + 1)}>{t("members.nextPage")}</Button>
           </div>}
-          {Boolean(membersError) && <ErrorState title={t("error.membersLoadFailed")} onRetry={retryMembers} compact />}
+          {Boolean(membersError) && <ErrorState title={memberErrorTitle} onRetry={retryMembers} compact />}
           {membersLoading ? (
             <LoadingSkeleton kind="list" count={5} />
           ) : membersError && members.length === 0 ? null : filteredMembers.length === 0 ? (

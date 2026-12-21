@@ -443,6 +443,43 @@ describe("CoachHistoryPage", () => {
     expect(mocks.more.mock.calls[1]?.[1]).toEqual(mocks.more.mock.calls[0]?.[1]);
   });
 
+  it("resubmits a terminal Coach failure with a fresh request ID and the latest thread revision", async () => {
+    const failedId = "323e4567-e89b-42d3-a456-426614174002";
+    const newId = "423e4567-e89b-42d3-a456-426614174003";
+    const question = "지난주와 비교해줘";
+    vi.spyOn(crypto, "randomUUID").mockReturnValueOnce(failedId).mockReturnValueOnce(newId);
+    const failed = { ...response, requestId: failedId, outcome: "failed",
+      retry: { mode: "new_request_required" },
+      error: { code: "coach_agent_continuation_oversize", retryable: false, fallbackAvailable: false } };
+    const originalPage = { thread: { ...summary, turns: [] }, nextCursor: null };
+    const failedPage = { thread: { ...summary, turnCount: 3, revision: 3, turns: [{
+      turnId: failedId, requestId: failedId, question, response: failed, sessionRevision: 3,
+      createdAt: "2026-07-19T03:00:00Z",
+    }] }, nextCursor: null };
+    const answer = { ...response, requestId: newId, outcome: "answer" };
+    const answeredPage = { thread: { ...summary, turnCount: 4, revision: 4, turns: [...failedPage.thread.turns, {
+      turnId: newId, requestId: newId, question, response: answer, sessionRevision: 4,
+      createdAt: "2026-07-19T03:01:00Z",
+    }] }, nextCursor: null };
+    mocks.detail.mockReset().mockResolvedValueOnce(originalPage).mockResolvedValueOnce(failedPage).mockResolvedValue(answeredPage);
+    mocks.more.mockReset().mockResolvedValueOnce({ ...failed, httpOk: false, httpStatus: 409 })
+      .mockResolvedValueOnce({ ...answer, httpOk: true, httpStatus: 200 });
+
+    setup(`/ko/coach/chat/${threadId}`);
+    const composer = await screen.findByLabelText("이 대화에서 이어 묻기");
+    await waitFor(() => expect(composer).toBeEnabled());
+    await userEvent.type(composer, question);
+    await userEvent.click(screen.getByRole("button", { name: "이어 묻기" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "이어 묻기" })).toBeEnabled());
+    expect(composer).toHaveValue(question);
+    expect(screen.queryByRole("button", { name: "같은 요청 결과 다시 확인" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "이어 묻기" }));
+
+    expect(await screen.findByText(`answer ${newId}`)).toBeInTheDocument();
+    expect(mocks.more).toHaveBeenNthCalledWith(1, threadId, expect.objectContaining({ requestId: failedId, expectedSessionRevision: 2 }));
+    expect(mocks.more).toHaveBeenNthCalledWith(2, threadId, expect.objectContaining({ requestId: newId, expectedSessionRevision: 3, question }));
+  });
+
   it("treats a stored terminal follow-up as confirmed instead of offering a transport retry", async () => {
     const followUpId = "323e4567-e89b-42d3-a456-426614174002";
     vi.spyOn(crypto, "randomUUID").mockReturnValue(followUpId);

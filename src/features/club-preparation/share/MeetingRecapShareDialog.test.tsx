@@ -1,18 +1,25 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getStorage, ref } from "firebase/storage";
 import { renderWithProviders } from "../../../__tests__/utils/renderWithProviders";
 import { EmbeddedNavigationContext } from "../../../embedded/EmbeddedNavigationContext";
-import { EmbeddedShareImageContext } from "../../../embedded/shareImage";
+import { createEmbeddedShareImage, EmbeddedShareImageContext } from "../../../embedded/shareImage";
+import { useFirebaseServices } from "../../../contexts/FirebaseServicesContext";
+import { MeetingRecordings } from "../MeetingAftercare";
 import type { ClubMeetingRecap } from "../../../services/clubMeetings";
 import MeetingRecapShareDialog from "./MeetingRecapShareDialog";
 
 const mocks = vi.hoisted(() => ({
   draw: vi.fn(),
+  getClubMeetingRecap: vi.fn(),
   loadBackground: vi.fn(),
   shareEventImage: vi.fn(),
   download: vi.fn(),
 }));
 
+vi.mock("../useClubMeetingsApi", () => ({
+  useClubMeetingsApi: () => ({ getClubMeetingRecap: mocks.getClubMeetingRecap }),
+}));
 vi.mock("./meetingRecapCard", () => ({ drawMeetingRecapCard: mocks.draw }));
 vi.mock("../../activity/share/activityShareCard", () => ({
   canvasToPng: vi.fn(async () => new Blob(["card"], { type: "image/png" })),
@@ -37,7 +44,7 @@ function show(hostShare: HostShare | null = null, embedded = hostShare !== null)
   return renderWithProviders(
     <EmbeddedNavigationContext.Provider value={embedded ? () => undefined : null}>
       <EmbeddedShareImageContext.Provider value={hostShare}>
-        <MeetingRecapShareDialog recap={recap} uid="test-uid" onClose={() => undefined} />
+        <MeetingRecapShareDialog eventId="meeting-b" recap={recap} uid="test-uid" onClose={() => undefined} />
       </EmbeddedShareImageContext.Provider>
     </EmbeddedNavigationContext.Provider>,
     { authenticated: true },
@@ -80,7 +87,46 @@ describe("MeetingRecapShareDialog", () => {
     const share = await screen.findByRole("button", { name: "공유하기" });
     await waitFor(() => expect(share).toBeEnabled());
     fireEvent.click(share);
-    await waitFor(() => expect(hostShare).toHaveBeenCalledWith(expect.any(Blob), "test-uid", expect.any(Function)));
+    await waitFor(() => expect(hostShare).toHaveBeenCalledExactlyOnceWith(expect.any(Blob), "test-uid", expect.any(Function), { cardKind: "crew", eventId: "meeting-b" }));
+  });
+
+  it("shares B once when A's preview lookup finishes after moving within the club", async () => {
+    const meetingB = { ...recap, meeting: { ...recap.meeting, title: "Meeting B" } };
+    const latePreview = Promise.withResolvers<ClubMeetingRecap>();
+    mocks.getClubMeetingRecap.mockReset()
+      .mockResolvedValueOnce(recap)
+      .mockReturnValueOnce(latePreview.promise)
+      .mockResolvedValue(meetingB);
+    const send = vi.fn();
+    function Recordings({ eventId }: { eventId: string }) {
+      const services = useFirebaseServices();
+      const share = createEmbeddedShareImage(
+        ["host.shareImage.v1", "host.shareImageContext.v1"],
+        { ...services, isSessionApproved: () => true },
+        () => getStorage(),
+        { send },
+      );
+      return <EmbeddedNavigationContext.Provider value={() => undefined}>
+        <EmbeddedShareImageContext.Provider value={share}>
+          <MeetingRecordings groupId="same-club" eventId={eventId} uid="test-uid" allowShare />
+        </EmbeddedShareImageContext.Provider>
+      </EmbeddedNavigationContext.Provider>;
+    }
+
+    const { rerender } = renderWithProviders(<Recordings eventId="meeting-a" />, { authenticated: true });
+    fireEvent.click(await screen.findByRole("button", { name: "크루 카드 공유" }));
+    expect(mocks.getClubMeetingRecap).toHaveBeenNthCalledWith(2, "meeting-a");
+    rerender(<Recordings eventId="meeting-b" />);
+    fireEvent.click(screen.getByRole("button", { name: "크루 카드 공유" }));
+    const share = await screen.findByRole("button", { name: "공유하기" });
+    await act(async () => latePreview.resolve(recap));
+    await waitFor(() => expect(share).toBeEnabled());
+    expect(mocks.draw).toHaveBeenLastCalledWith(meetingB, expect.anything(), "square", presetImage, expect.anything());
+
+    fireEvent.click(share);
+    await waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith("share.image", {
+      storagePath: vi.mocked(ref).mock.lastCall?.[1], cardKind: "crew", eventId: "meeting-b",
+    }));
   });
 
   it("앱 안에서는 기기 사진 카드도 앱 공유 창으로 보내고, 동작하지 않는 이미지 저장은 숨긴다", async () => {

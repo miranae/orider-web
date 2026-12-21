@@ -1,3 +1,4 @@
+import { trackClubJourney } from "../../group/trackClubJourney";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Download, Image as ImageIcon, ImagePlus, Palette, Share2 } from "lucide-react";
@@ -38,6 +39,7 @@ function canShareFile(blob: Blob) {
 
 interface Props {
   recap: ClubMeetingRecap;
+  eventId: string;
   uid: string;
   ownActivityId?: string;
   publicClubUrl?: string;
@@ -53,7 +55,7 @@ interface Preview {
   backgroundMissing: boolean;
 }
 
-export default function MeetingRecapShareDialog({ recap, uid, ownActivityId, publicClubUrl, onClose }: Props) {
+export default function MeetingRecapShareDialog({ recap, eventId, uid, ownActivityId, publicClubUrl, onClose }: Props) {
   const { t, i18n } = useTranslation("clubMeeting");
   const { t: recapText } = useTranslation("recap");
   const services = useFirebaseServices();
@@ -182,7 +184,7 @@ export default function MeetingRecapShareDialog({ recap, uid, ownActivityId, pub
     try {
       if (hostShare) {
         try {
-          await hostShare(currentPreview.blob, uid, canExport);
+          await hostShare(currentPreview.blob, uid, canExport, { cardKind: "crew", eventId });
           debugLog("MeetingRecapShareDialog.hostShared", { ratio, background: backgroundId, bytes: currentPreview.blob.size });
         } catch (reason) {
           logClientError("MeetingRecapShareDialog.hostShare", new Error("App crew card share failed"),
@@ -195,6 +197,7 @@ export default function MeetingRecapShareDialog({ recap, uid, ownActivityId, pub
         const result = await shareEventImage(file, recap.meeting.title, {
           text: publicClubUrl ?? preferredStoreText(language),
         });
+        if (result === "shared") trackClubJourney(services, "club_meeting_crew_card_share", { surface: "web" });
         debugLog("MeetingRecapShareDialog.shared", { ratio, background: backgroundId, result });
       }
     } catch (reason) {

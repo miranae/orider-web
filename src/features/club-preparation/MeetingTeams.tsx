@@ -456,7 +456,7 @@ export default function MeetingTeams({
   // 회원에게 보여줄 조가 없으면 그리지 않는다. 편집 중에 권한이 바뀐 주최자는 작성 내용을 그대로 본다.
   if (!isHost && !editing && !teams.length) return null;
   return (
-    <Card id="meeting-teams" className="cp-teams">
+    <Card id="meeting-teams" tabIndex={-1} className="cp-teams">
       {drag.ghost &&
         drag.draggedId &&
         createPortal(
