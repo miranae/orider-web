@@ -2,7 +2,7 @@ import { useReducer } from "react";
 import type { RecruitmentTransition } from "../../src/services/clubMeetings";
 import { newClubMeeting } from "../../src/features/club-preparation/meetingCopy";
 import type { ClubCafeSchedule } from "../../shared/clubCafeSchedule";
-import type { MeetingSourceResponse } from "../../src/services/clubMeetingSource";
+import type { CreateMeetingFromSourceRequest, MeetingSourceResponse } from "../../src/services/clubMeetingSource";
 import type { Meeting, Registration } from "../../src/features/club-preparation/domain";
 // Synthetic data for the production club entry/list/form. No production reads or writes.
 const params = new URLSearchParams(location.search);
@@ -77,8 +77,37 @@ if (replacementScenario) {
 let created: Meeting | undefined;
 let failNextCreation = params.has("fail-first-create");
 let rejectNextCreation = params.has("reject-first-create");
+const sourceMeetingId = "lara-created";
+const sourceReceiptKey = "fixture.lara.created";
+const sourceProjection = () => ({
+  registrationMode: "external" as const,
+  canUseInternalRegistration: false,
+  sourceKey: `lara:30162577:${articleId}`,
+  source: { url: articleUrl },
+  externalRegistration: { status: "open" as const, checkedAt: new Date().toISOString(), capacity: null, participantCount: null },
+});
 const api = {
-  listClubMeetings: async () => ({ meetings: params.has("past") ? [{
+  createClubMeetingFromSource: async (request: CreateMeetingFromSourceRequest) => {
+    const previous = localStorage.getItem(sourceReceiptKey);
+    if (request.groupId !== group.id || request.sourceKey !== sourceProjection().sourceKey ||
+        request.url !== articleUrl || !request.requestId || request.registrationMode !== "external" ||
+        "capacity" in request.meeting || !("date" in request.meeting) || request.meeting.date !== request.selectedDate)
+      throw new Error("Unexpected source request");
+    const calls = Number(localStorage.getItem("fixture.lara.calls") ?? "0");
+    localStorage.setItem("fixture.lara.calls", String(calls + 1));
+    if (params.has("denied-before-save")) throw Object.assign(new Error("Membership ended"), { code: "functions/permission-denied" });
+    if (params.has("cancel-before-save")) throw Object.assign(new Error("Cancelled source"), {
+      code: "functions/failed-precondition", details: { reason: "SOURCE_SCHEDULE_CANCELLED" },
+    });
+    if (previous && previous !== JSON.stringify(request)) throw new Error("Retry must keep the same request");
+    localStorage.setItem(sourceReceiptKey, JSON.stringify(request));
+    if (!previous && params.has("lose-source-response")) throw Object.assign(new Error("Lost response"), { code: "functions/deadline-exceeded" });
+    return previous ? { result: "existing", eventId: sourceMeetingId, status: "OPEN" } :
+      { result: "created", eventId: sourceMeetingId };
+  },
+  listClubMeetings: async () => ({ meetings: localStorage.getItem(sourceReceiptKey) && params.has("lara") ? [{
+    ...fixtureSnapshot(sourceMeetingId), participantCount: null, waitingCount: null,
+  }] : params.has("past") ? [{
     eventId: past.id, meeting: past, rideStatus: "FINISHED", participantCount: 0, waitingCount: 0, isHost: true,
   }] : [], nextCursor: null }),
   getClubMeetingRecap: async () => ({ state: "ready", publicRiders: [], nameOnlyRiders: [] }),
@@ -100,7 +129,7 @@ const api = {
     departure.replacementPaused = selection.action === "pause-replacements";
     const waiting = departure.registrations.filter(person => person.status === "waiting");
     const occupied = departure.registrations.filter(person => person.status === "joined" || person.status === "offered").length;
-    const offered = departure.replacementPaused ? [] : waiting.slice(0, departure.capacity - occupied);
+    const offered = departure.replacementPaused ? [] : waiting.slice(0, (departure.capacity ?? 0) - occupied);
     offered.forEach(person => {
       person.status = "offered";
       person.offerUntil = Date.now() + 30 * 60_000;
@@ -146,10 +175,15 @@ export const getVisibleEventPage = async () => ({ docs: [], nextCursor: null });
 function fixtureSnapshot(id?: string) {
   const finished = id === past.id && params.has("past");
   const showingDeparture = id === departure.id && params.has("departure");
+  const sourceReceipt = id === sourceMeetingId && localStorage.getItem(sourceReceiptKey);
   const stored = params.has("converted") && id === "created" && localStorage.getItem("fixture.indoor.created");
-  const meeting = showingDeparture ? departure : finished ? past : created?.id === id ? created : stored
+  const meeting = sourceReceipt ? {
+    ...newClubMeeting(), ...JSON.parse(sourceReceipt).meeting as Meeting, id: sourceMeetingId, hostId: user.uid,
+    capacity: null, status: params.has("cancelled-detail") ? "cancelled" : "open",
+  } as Meeting : showingDeparture ? departure : finished ? past : created?.id === id ? created : stored
     ? { ...JSON.parse(stored).meeting as Meeting, id: "created", hostId: "fixture-member" } : undefined;
   return meeting ? {
+      ...(sourceReceipt ? sourceProjection() : {}),
       eventId: id, groupId: group.id, meeting: structuredClone(meeting), revision: showingDeparture ? departureRevision : 1, isHost: !showingDeparture || role === "leader",
       rideStatus: meeting.status === "cancelled" ? "CANCELLED" : (finished || (showingDeparture && params.has("finished"))) ? "FINISHED" : "OPEN",
       noticeNextCursor: showingDeparture && role === "leader" ? "older" : undefined,

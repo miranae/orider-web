@@ -43,9 +43,14 @@ const sourceDraft = z.object({
   freshness: z.enum(["fresh", "stale"]),
   warnings: z.array(z.string()),
 });
+const eventId = z.string().regex(/^[\w-]{1,128}$/);
+const eventStatus = z.enum(["OPEN", "LIVE", "CANCELLED", "FINISHED"]);
+const existing = z.object({ result: z.literal("existing"), eventId, status: eventStatus });
+const saved = z.discriminatedUnion("result", [existing, z.object({ result: z.literal("created"), eventId })]);
+
 const response = z.discriminatedUnion("result", [
   sourceDraft,
-  z.object({ result: z.literal("existing"), eventId: z.string().regex(/^[\w-]{1,128}$/), status: z.enum(["OPEN", "LIVE", "CANCELLED", "FINISHED"]) }),
+  existing,
   z.object({
     result: z.literal("selection_required"),
     source: tourProduct,
@@ -67,14 +72,13 @@ const emulatorClients = new WeakSet<Functions>();
 
 type SourceRequest = { groupId: string; url: string; selNum?: string };
 
-export async function getClubMeetingSourceDraft(
-  request: SourceRequest,
-  services: Pick<FirebaseServices, "auth" | "functions" | "ensureAppCheckReady">,
-): Promise<MeetingSourceResponse> {
+type SourceServices = Pick<FirebaseServices, "auth" | "functions" | "ensureAppCheckReady" | "isSessionApproved">;
+
+async function callSource<Request>(name: string, request: Request, services: SourceServices): Promise<unknown> {
   const viewer = services.auth.currentUser;
-  if (!viewer || viewer.isAnonymous) throw new Error("membership_required");
+  if (!viewer || viewer.isAnonymous || services.isSessionApproved?.(viewer) === false) throw new Error("membership_required");
   const assertViewer = () => {
-    if (services.auth.currentUser !== viewer) throw new Error("account_changed");
+    if (services.auth.currentUser !== viewer || services.isSessionApproved?.(viewer) === false) throw new Error("account_changed");
   };
   await services.ensureAppCheckReady();
   assertViewer();
@@ -84,11 +88,42 @@ export async function getClubMeetingSourceDraft(
     connectFunctionsEmulator(functions, "localhost", Number(import.meta.env.VITE_FUNCTIONS_EMULATOR_PORT || 5001));
     emulatorClients.add(functions);
   }
-  const { data } = await httpsCallable<SourceRequest, unknown>(
-    functions, "getClubMeetingSourceDraft", { timeout: 125_000 },
-  )(request);
-  assertViewer();
-  const result = parseMeetingSourceResponse(data);
+  try {
+    const { data } = await httpsCallable<Request, unknown>(functions, name, { timeout: 125_000 })(request);
+    assertViewer();
+    return data;
+  } catch (error) {
+    assertViewer();
+    throw error;
+  }
+}
+
+export type CreateMeetingFromSourceRequest = SourceRequest & {
+  requestId: string;
+  sourceKey: string;
+  selectedDate: string;
+  meeting: { date: string; capacity?: number | null };
+} & ({ registrationMode: "external" } | {
+  registrationMode: "direct";
+  confirmNoExternalRegistration: true;
+});
+
+export async function createClubMeetingFromSource(request: CreateMeetingFromSourceRequest, services: SourceServices) {
+  const laraId = laraArticleFromUrl(request.url);
+  const selected = date.safeParse(request.selectedDate);
+  const modeValid = request.registrationMode === "direct"
+    ? request.confirmNoExternalRegistration === true && Number.isInteger(request.meeting.capacity) &&
+      (request.meeting.capacity ?? 0) >= 1 && (request.meeting.capacity ?? 0) <= 200
+    : request.registrationMode === "external" && !("capacity" in request.meeting);
+  if (!selected.success || request.selectedDate !== request.meeting.date || !modeValid ||
+      (laraId && (request.sourceKey !== `lara:${LARA_CAFE_ID}:${laraId}` || request.selNum !== undefined))) {
+    throw Object.assign(new Error("meeting_source_invalid_request"), { code: "invalid-argument" });
+  }
+  return saved.parse(await callSource("createClubMeetingFromSource", request, services));
+}
+
+export async function getClubMeetingSourceDraft(request: SourceRequest, services: SourceServices): Promise<MeetingSourceResponse> {
+  const result = parseMeetingSourceResponse(await callSource("getClubMeetingSourceDraft", request, services));
   if (result.result === "draft" || result.result === "selection_required") {
     const { source } = result;
     const requested = new URL(request.url);

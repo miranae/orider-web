@@ -38,7 +38,7 @@ export default function MeetingPeople({ state, meeting, actor, phase, now }: {
       <p className="cp-muted">
         {isCancelled
           ? clubText("meetingPeopleCopy.this_is_the_roster_at_cancellation")
-          : (reserved ? clubText("meetingPeopleCopy.capacity_with_reservations", { capacity: meeting.capacity, reserved }) : clubText("meetingPeopleCopy.capacity_count", { count: meeting.capacity }))}
+          : (reserved ? clubText("meetingPeopleCopy.capacity_with_reservations", { capacity: meeting.capacity, reserved }) : clubText("meetingPeopleCopy.capacity_count", { count: meeting.capacity ?? undefined }))}
       </p>
       <div className="cp-roster-grid">
         <section aria-label={clubText("meetingPeopleCopy.attendees")}>

@@ -4,6 +4,7 @@ import { httpsCallable } from "firebase/functions";
 import { ensureAppCheckReady, functions } from "./firebase";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
 import type { Meeting, MeetingTeam } from "../features/club-preparation/domain";
+import { createClubMeetingFromSource as saveFromSource, type CreateMeetingFromSourceRequest } from "./clubMeetingSource";
 import type { GetClubMeetingSourceDraft } from "./clubMeetingSourceContract";
 
 export interface MeetingDiscordView {
@@ -31,6 +32,12 @@ export interface ClubMeetingSnapshot {
     summary: {totalParticipants: number; finishedCount: number; pendingCount: number; dnfCount: number} | null;
     own?: {status: string; verified: boolean; durationMs: number | null};
   };
+  registrationMode?: "direct" | "external" | null;
+  sourceKey?: string;
+  source?: { url: string; selNum?: string } | null;
+  externalRegistration?: { status: "open" | "closed" | "unknown"; checkedAt: string; participantCount: number | null; capacity: number | null } | null;
+  canUseInternalRegistration?: boolean;
+  canManageSource?: boolean;
   revision: number;
   isHost: boolean;
   meeting: ClubMeeting;
@@ -72,13 +79,13 @@ export async function getOwnClubMeetingRecapActivityId(services: FirebaseService
 }
 
 export type ClubMeetingListItem = ClubMeetingSnapshot & {
-  participantCount: number;
-  waitingCount: number;
+  participantCount: number | null;
+  waitingCount: number | null;
 };
 export type MeetingAttendanceAction =
   "join" | "cancel" | "leave-waitlist" | "accept-offer" | "travel";
 /** 참가자·권한·현재 모집 상태는 서버가 결정한다. 작성 필드만 보낸다. */
-export function clubMeetingAuthoring(meeting: ClubMeeting) {
+export function clubMeetingAuthoring(meeting: ClubMeeting, external = false) {
   const {
     kindId,
     kindName,
@@ -115,7 +122,7 @@ export function clubMeetingAuthoring(meeting: ClubMeeting) {
       date,
       time,
       place,
-      capacity,
+      ...(external ? {} : { capacity }),
       pace,
       description,
       courseReady,
@@ -183,7 +190,7 @@ type RecruitmentResult = {
   changed: boolean;
 };
 
-type MeetingServices = Pick<FirebaseServices, "auth" | "functions" | "ensureAppCheckReady">;
+type MeetingServices = Pick<FirebaseServices, "auth" | "functions" | "ensureAppCheckReady" | "isSessionApproved">;
 export function createClubMeetingsApi(services?: MeetingServices) {
   async function call<Request, Response>(name: string, request: Request): Promise<Response> {
     const provider = services ?? { functions, ensureAppCheckReady };
@@ -197,6 +204,10 @@ export function createClubMeetingsApi(services?: MeetingServices) {
   }
   const getClubMeetingSourceDraft: GetClubMeetingSourceDraft = (request) =>
     call("getClubMeetingSourceDraft", request);
+const createClubMeetingFromSource = (request: CreateMeetingFromSourceRequest) => {
+  if (!services) throw new Error("meeting_source_services_required");
+  return saveFromSource(request, services);
+};
 const createClubMeeting = (
   groupId: string,
   meeting: ClubMeeting,
@@ -218,6 +229,7 @@ const updateClubMeeting = (
   eventId: string,
   meeting: ClubMeeting,
   expectedRevision: number,
+  external = false,
 ) =>
   call<
     {
@@ -228,7 +240,7 @@ const updateClubMeeting = (
     { revision: number }
   >("updateClubMeeting", {
     eventId,
-    meeting: clubMeetingAuthoring(meeting),
+    meeting: clubMeetingAuthoring(meeting, external),
     expectedRevision,
   });
 const getClubMeetingSnapshot = (eventId: string, noticeCursor?: string) =>
@@ -304,7 +316,7 @@ const finishClubMeeting = (eventId: string, expectedRevision: number) =>
 const getClubMeetingDiscord = (eventId: string) => call<{eventId: string}, MeetingDiscordView>("getClubMeetingDiscord", {eventId});
 const openClubMeetingDiscord = (eventId: string) => call<{eventId: string}, MeetingDiscordView>("openClubMeetingDiscord", {eventId});
 const closeClubMeetingDiscord = (eventId: string) => call<{eventId: string}, MeetingDiscordView>("closeClubMeetingDiscord", {eventId});
-return { getClubMeetingSourceDraft, getClubMeetingDiscord, openClubMeetingDiscord, closeClubMeetingDiscord, createClubMeeting, updateClubMeeting, getClubMeetingSnapshot, getClubMeetingRecap, listClubMeetings, setClubMeetingRecruitment, cancelClubMeeting, clubMeetingAttendance, publishClubMeetingNotice, confirmClubMeetingNotice, saveClubMeetingTeams, finishClubMeeting };
+return { getClubMeetingSourceDraft, createClubMeetingFromSource, getClubMeetingDiscord, openClubMeetingDiscord, closeClubMeetingDiscord, createClubMeeting, updateClubMeeting, getClubMeetingSnapshot, getClubMeetingRecap, listClubMeetings, setClubMeetingRecruitment, cancelClubMeeting, clubMeetingAttendance, publishClubMeetingNotice, confirmClubMeetingNotice, saveClubMeetingTeams, finishClubMeeting };
 }
 
 // Resolve live default bindings when a request starts, after Firebase initialization.

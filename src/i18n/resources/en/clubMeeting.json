@@ -880,5 +880,15 @@
     "editOverlap": "The draft has no saved base or changes fields that also changed on the server. Your draft is preserved. Review your inputs before restarting from the latest meeting.",
     "discardStaleDraft": "Discard draft and edit the latest version",
     "editOffline": "Reconnect and check the latest meeting details."
+  },
+  "sourceRegistration": {
+    "external": "External registration",
+    "open": "External registration open",
+    "closed": "External registration closed",
+    "unknown": "External registration status unconfirmed",
+    "checked": "Source checked · {{date}} KST",
+    "apply": "External registration link",
+    "source": "View source",
+    "existing": "Opened the linked meeting. Your new edits were not applied."
   }
 }

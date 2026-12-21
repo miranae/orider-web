@@ -1,3 +1,5 @@
+import MeetingExternalRegistration from "../../features/club-preparation/MeetingExternalRegistration";
+import { meetingSourceLink, showsInternalRegistration } from "../../features/club-preparation/meetingRegistration";
 import { laraArticleId } from "@shared/laraMeetingSource";
 import MeetingSourceAuthoring from "../../features/club-preparation/MeetingSourceAuthoring";
 import { MeetingContinuation, MeetingRecordings } from "../../features/club-preparation/MeetingAftercare";
@@ -115,7 +117,7 @@ function ClubMeetingContent({
   const articleId = converting ? laraArticleId(search.get("laraArticle") ?? "") : undefined;
   const sourceId = mode === "new" ? (!converting ? search.get("from") || undefined : undefined) : meetingId;
   const indoorFollowUp = mode === "new" && search.get("purpose") === "indoor";
-  const authoringScope = `${user?.uid ?? ""}/${groupId ?? ""}/${mode}/${converting ? `lara:${articleId ?? ""}` : sourceId ?? ""}${indoorFollowUp ? "/indoor" : ""}`;
+  const authoringScope = `${user?.uid ?? ""}/${groupId ?? ""}/${mode}/${converting ? `lara:${articleId ?? ""}:${search.get("sourceDate") ?? ""}` : sourceId ?? ""}${indoorFollowUp ? "/indoor" : ""}`;
   const currentAuthoringScope = useRef(authoringScope);
   currentAuthoringScope.current = authoringScope;
   const mounted = useRef(true);
@@ -220,7 +222,7 @@ function ClubMeetingContent({
     );
   const clubPath = `/club/${group.id}`;
   const returnPath = location.state?.cafeReturn;
-  const cafeReturn = converting && typeof returnPath === "string" &&
+  const cafeReturn = group.id === "club-lara" && (converting || mode === "detail") && typeof returnPath === "string" &&
     /^\/[a-z-]+\/(?:club\/club-lara(?:\/events)?|embed\/clubs\/club-lara)(?:[?#]|$)/.test(returnPath)
     ? returnPath : undefined;
   const closeForm = () => {
@@ -276,7 +278,7 @@ function ClubMeetingContent({
       actions={[{ label: clubText("clubMeetingPageCopy.back_to_club"), href: clubPath }]} />;
   }
   const reopening = mode === "new" && !!sourceId && !indoorFollowUp;
-  if (reopening && (!data || data.groupId !== group.id || !canReopenMeeting(
+  if (reopening && (!data || data.groupId !== group.id || !showsInternalRegistration(data) || !canReopenMeeting(
     data.meeting.status === "cancelled" ? "CANCELLED" : data.rideStatus,
   ))) return <EmptyState title={clubText("journey.sourceUnavailable")}
     actions={[{ label: clubText("journey.newMeeting"), href: `/club/${group.id}/meetings/new` }]} />;
@@ -323,7 +325,7 @@ function ClubMeetingContent({
       <div className="cp-product-header">
         <Link to={cafeReturn ?? (dedicatedEdit && editDetail ? editDetail : clubPath)} replace={embedded || undefined}
           onClick={event => {
-            if (converting || (mode === "edit" && embedded)) {
+            if (cafeReturn || converting || (mode === "edit" && embedded)) {
               event.preventDefault();
               closeForm();
             } else if (backTo(clubPath)) event.preventDefault();
@@ -385,7 +387,7 @@ function ClubMeetingContent({
           english={en} onClose={closeForm} onOpen={openSavedMeeting} />
       ) : converting ? (
         articleId && group.id === groupId && group.id === "club-lara" && !search.has("from") && search.getAll("laraArticle").length === 1
-          ? <MeetingSourceAuthoring groupId={group.id} uid={uid} articleId={articleId}
+          ? <MeetingSourceAuthoring key={authoringScope} groupId={group.id} uid={uid} articleId={articleId}
               selectedDate={search.get("sourceDate") ?? undefined}
               kindId={kinds.find(kind => kind.id === search.get("sourceKind"))?.id ?? ""}
               state={state} english={en} onClose={closeForm} />
@@ -399,6 +401,7 @@ function ClubMeetingContent({
           }
           draftNamespace={draftNamespace}
           choicesUid={user.uid}
+          externalEdit={mode === "edit" && data?.registrationMode === "external"}
           initialRevision={mode === "edit" ? data?.revision : undefined}
           english={en}
           focusCourseReady={
@@ -416,14 +419,16 @@ function ClubMeetingContent({
                 if (baseRevision === undefined)
                   throw new Error("Missing edit revision");
                 if (navigator.onLine === false) throw Object.assign(new Error("Offline"), { code: "club-meeting/offline" });
-                if (meeting.capacity !== data.meeting.capacity) {
+                const external = data.registrationMode === "external";
+                if (!external && meeting.capacity !== data.meeting.capacity) {
                   const latest = await snapshot.reload();
                   if (!latest?.isHost || latest.revision !== baseRevision ||
                       recruitmentReviewKey(data, Date.now()) !== recruitmentReviewKey(latest, Date.now())) {
                     throw Object.assign(new Error("Capacity review is stale"), { code: "club-meeting/stale-preview" });
                   }
                 }
-                await updateClubMeeting(data.eventId, meeting, baseRevision);
+                if (external) await updateClubMeeting(data.eventId, meeting, baseRevision, true);
+                else await updateClubMeeting(data.eventId, meeting, baseRevision);
                 eventId = data.eventId;
               } else {
                 const result = await createClubMeeting(
@@ -605,7 +610,7 @@ function ServerMeetingDetail({
     .join("");
   const cancelled = meeting.status === "cancelled" || data.rideStatus === "CANCELLED";
   const completed = !cancelled && data.rideStatus === "FINISHED";
-  const { hash, search, key: locationKey } = useLocation();
+  const { hash, search, state: locationState, key: locationKey } = useLocation();
   const visible = useRetainedPageVisible();
   useLayoutEffect(() => {
     rideRequestUntil.current = 0;
@@ -634,7 +639,10 @@ function ServerMeetingDetail({
   }, [hash, locationKey]);
   const live = !cancelled && !completed;
   const departureAllowed = !cancelled && !cancellationSnapshot;
-  const attendanceOpen = live && departureAllowed;
+  const internal = showsInternalRegistration(data);
+  const external = data.registrationMode === "external";
+  const sourceLink = external ? undefined : meetingSourceLink(data);
+  const attendanceOpen = live && departureAllowed && internal && data.canUseInternalRegistration !== false;
   const navigate = useNavigate();
   const busy = pending || !!error;
   const canRide = !!hostNavigate && hostCapabilities.includes(MEETING_RIDE_CAPABILITY) &&
@@ -668,14 +676,14 @@ function ServerMeetingDetail({
   );
   // 첫 합류 지점은 모임의 집결 장소와 같다 — 다른 합류 지점이 있을 때만 따로 알린다.
   const extraJoins = meeting.joins.length > 1;
-  const hostPreparation = data.isHost && live ? meeting : undefined;
+  const hostPreparation = internal && data.isHost && live ? meeting : undefined;
   const now = usePlaceOfferClock(live ? meeting : undefined);
   const { reserved } = meetingSeatCounts(meeting, now);
   const occupied = joined.length + (data.rideStatus === "LIVE" ? 0 : reserved);
   const deadline = placeOfferDeadline(meeting, current);
   const canAccept = data.rideStatus !== "LIVE" && deadline > now;
   const beforeStart = data.rideStatus !== "LIVE" && meetingStartMs(meeting.date, meeting.time) > now;
-  const recruitmentAvailable = live && recruitmentBeforeDeparture(data, now);
+  const recruitmentAvailable = attendanceOpen && recruitmentBeforeDeparture(data, now);
   const reviewKey = recruitmentReviewKey(data, now);
   const expiredOffers = live ? JSON.stringify(meeting.registrations
     .filter(person => person.status === "offered" &&
@@ -753,6 +761,7 @@ function ServerMeetingDetail({
           </Button>
         </div>
       )}
+      {locationState?.sourceMeetingExisting && <p role="status">{clubText("sourceRegistration.existing")}</p>}
       <section className="cp-hero cp-meeting-hero">
         <div className="cp-actions">
           {cancelled && <Chip variant="danger">{clubText("clubMeetingPageCopy.cancelled")}</Chip>}
@@ -764,7 +773,7 @@ function ServerMeetingDetail({
                 : clubText("clubMeetingPageCopy.outdoor_meeting")}
             </Chip>
           )}
-          {!cancelled && <Chip>
+          {!cancelled && (completed || internal) && <Chip>
             {completed ? clubText("clubMeetingPageCopy.meeting_completed") : meeting.recruitment === "closed"
                 ? clubText("clubMeetingPageCopy.registration_closed")
                 : meeting.recruitment === "waitlist"
@@ -798,11 +807,12 @@ function ServerMeetingDetail({
             <span className="cp-meeting-place">{meeting.place}</span>
             {departureAllowed && meeting.venue !== "indoor" && <MeetingPlaceMaps meeting={meeting} />}
           </span>
-          <span>
+          {internal && <span>
             <Users size={ICON_SIZE.md} aria-hidden="true" />
             {clubText("clubMeetingPageCopy.attending_waiting", { value1: joined.length, value2: meeting.capacity, value3: waiting.length })}
-          </span>
+          </span>}
         </div>
+        {sourceLink && <a href={sourceLink} target="_blank" rel="noopener noreferrer">{clubText("sourceRegistration.source")}</a>}
         {indoorFollowUpPath && <Link className={buttonClass({ variant: "secondary" })} to={indoorFollowUpPath}>
           {clubText("indoorFollowUp.action")}
         </Link>}
@@ -838,7 +848,8 @@ function ServerMeetingDetail({
       {/* 휴대폰은 이 순서 그대로 한 줄, 넓은 화면은 참석·명단이 오른쪽에 온다. */}
       <div className="cp-meeting-columns">
         <aside className="cp-meeting-attend">
-          <Card className="cp-attendance-panel">
+          {external && <MeetingExternalRegistration item={data} allowSignup={live && departureAllowed && beforeStart} />}
+          {internal && <Card className="cp-attendance-panel">
             <h2>{clubText("clubMeetingPageCopy.my_attendance")}</h2>
             <p>
               {completed
@@ -871,7 +882,7 @@ function ServerMeetingDetail({
                       }
                     >
                       {meeting.recruitment === "waitlist" ||
-                      occupied >= meeting.capacity ||
+                      occupied >= (meeting.capacity ?? 0) ||
                       waiting.length
                         ? clubText("clubMeetingPageCopy.join_waitlist")
                         : clubText("clubMeetingPageCopy.join_meeting")}
@@ -995,14 +1006,14 @@ function ServerMeetingDetail({
                 </div>
               </Disclosure>
             )}
-          </Card>
-          {departureAllowed && <div className="cp-meeting-links">
-            {live && <MeetingInviteShare key={`${data.groupId}/${data.eventId}`} groupId={data.groupId} eventId={data.eventId} title={meeting.title} date={meeting.date} time={meeting.time} uid={uid} role={inviteRole} />}
+          </Card>}
+          {internal && departureAllowed && <div className="cp-meeting-links">
+            {attendanceOpen && <MeetingInviteShare key={`${data.groupId}/${data.eventId}`} groupId={data.groupId} eventId={data.eventId} title={meeting.title} date={meeting.date} time={meeting.time} uid={uid} role={inviteRole} />}
             <div className="cp-actions"><Link className={buttonClass({variant: "secondary"})} to={`/club/${data.groupId}/meetings/${data.eventId}/live`}>{/* 실내 모임만 가상주행이다. 야외(구분 전 모임 포함)는 그냥 관전이다(#1954). */}{clubText(completed ? "clubMeetingPageCopy.spectator_results" : meeting.venue !== "indoor" ? "clubMeetingPageCopy.spectator_outdoor" : meeting.courseTrack ? "clubMeetingPageCopy.spectator_watch" : "clubMeetingPageCopy.spectator_lobby")}</Link></div>
           </div>}
         </aside>
         <div className="cp-meeting-main">
-          {(completed || cancelled) && <MeetingContinuation groupId={data.groupId} eventId={data.eventId}
+          {internal && (completed || cancelled) && <MeetingContinuation groupId={data.groupId} eventId={data.eventId}
             completed={completed} leader={data.isHost || Boolean(inviteManagerUid)} />}
           {longIntroduction ? (
             <div className="cp-hero-introduction">
@@ -1161,11 +1172,11 @@ function ServerMeetingDetail({
             onPrepareCourse={data.isHost && live ? onPrepareCourse : undefined}
           />
         </div>
-        <aside className="cp-meeting-sidebar">
+        {internal && <aside className="cp-meeting-sidebar">
           <MeetingPeople state={state} now={rosterNow} meeting={meeting} actor={uid} phase={cancelled ? "cancelled" : completed ? "completed" : "active"} />
           {/* 주최자의 조 편성은 아래 「모임 관리」에서 한다. */}
           {!data.isHost && teamBoard}
-        </aside>
+        </aside>}
       </div>
       {data.isHost && (
         <>
@@ -1190,9 +1201,9 @@ function ServerMeetingDetail({
             <HostPreparationChecklist meeting={meeting} members={data.members}
               followUps={followUps} noticePageLimited={noticePageLimited} />
           )}
-          {live && meeting.teams?.length ? <a href="#meeting-teams">{clubText("replacement.inspectTeams")}</a> : null}
-          {teamBoard}
-          <Card>
+          {internal && live && meeting.teams?.length ? <a href="#meeting-teams">{clubText("replacement.inspectTeams")}</a> : null}
+          {internal && teamBoard}
+          {internal && <Card>
             <Disclosure id="meeting-travel" tabIndex={-1} title={clubText("clubMeetingPageCopy.meeting_points_and_travel_plans")}>
               {[
                 ...meeting.joins,
@@ -1232,7 +1243,7 @@ function ServerMeetingDetail({
                 </section>
               ))}
             </Disclosure>
-          </Card>
+          </Card>}
         {live && (
           <Card>
             <Disclosure title={clubText("clubMeetingPageCopy.publish_a_notice")}>
