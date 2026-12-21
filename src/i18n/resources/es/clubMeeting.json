@@ -878,6 +878,7 @@
     "capacityUnknown": "No se puede comprobar el estado de cobertura de plazas. Revisa las ofertas en los datos más recientes de la quedada.",
     "capacityTeams": "Los grupos actuales se mantienen. Tras guardar, revisa en la formación de grupos las personas sin asignar y los grupos sin responsable.",
     "inspectTeams": "Revisar grupos",
+    "capacityChanged": "Las ofertas de plaza válidas o las plazas disponibles han cambiado. Se han conservado tus cambios. Revisa la vista previa actualizada del aforo antes de volver a guardar.",
     "editConflict": "Hay otro cambio. Se han conservado tus datos. Compara la vista previa con la quedada más reciente.",
     "reviewLatest": "Revisar los cambios con la última versión",
     "editOverlap": "No se puede comprobar la versión base del borrador, o se han modificado campos que también cambiaron en la última versión. Se ha conservado el borrador. Revisa tus datos y vuelve a empezar desde la última versión.",

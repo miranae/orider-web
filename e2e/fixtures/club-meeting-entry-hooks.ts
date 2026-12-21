@@ -209,6 +209,7 @@ const api = {
   },
   updateClubMeeting: async (eventId: string, meeting: Meeting, expectedRevision: number) => {
     if (!replacementScenario || eventId !== departure.id || expectedRevision !== departureRevision) throw new Error("Unexpected edit");
+    if (params.has("delay-capacity-read")) sessionStorage.setItem("fixture.capacity.saved", String(meeting.capacity));
     departure.capacity = meeting.capacity;
     return { revision: ++departureRevision };
   },
@@ -279,6 +280,17 @@ export function useClubMeeting(id?: string) {
   return {
     data: fixtureSnapshot(id), loading: false, error: null,
     reload: async () => {
+      if (params.has("delay-capacity-read") && departure.capacity === 10 &&
+          !sessionStorage.getItem("fixture.capacity.read")) {
+        await new Promise<void>(resolve => {
+          window.addEventListener("fixture:release-capacity-read", () => resolve(), { once: true });
+          sessionStorage.setItem("fixture.capacity.read", "pending");
+        });
+        if (params.has("concurrent-capacity-edit")) {
+          departure.capacity = 12;
+          departureRevision++;
+        }
+      }
       if (failCancellationRead) {
         failCancellationRead = false;
         throw new Error("Fixture snapshot unavailable");
