@@ -1,14 +1,24 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LARA_CAFE_ID, laraArticleUrl } from "@shared/laraMeetingSource";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
+import { useLocation } from "react-router-dom";
+import { rememberLaraMeeting } from "./meetingRegistration";
 import { useLocalizedNavigate } from "../../hooks/useLocalizedNavigate";
 import { logClientError } from "../../services/errorLogger";
 import { firebaseDiagnosticCode } from "../../utils/firebaseErrors";
-import { getClubMeetingSourceDraft, type MeetingSourceResponse } from "../../services/clubMeetingSource";
+import { getClubMeetingSourceDraft, type CreateMeetingFromSourceRequest, type MeetingSourceResponse } from "../../services/clubMeetingSource";
 import { ErrorState, LoadingSkeleton } from "../../components/redesign";
 import { Button, Stack, Text } from "../../theme/components";
 import type { State } from "./domain";
 import MeetingForm from "./MeetingForm";
+import { useClubMeetingsApi } from "./useClubMeetingsApi";
+import { clubMeetingAuthoring } from "../../services/clubMeetings";
+import {
+  draftScope, draftVersion, finishSourceSubmission, preserveSourceSubmission, readSourceCancellation,
+  readSourceSubmission, recoverySourceDraftNamespace, rememberSourceCancellation, sourceMeetingDraftNamespace,
+} from "./meetingDrafts";
+import { sourceSubmissionFailure, type SourceSubmission } from "./meetingSourceSubmission";
+import { newClubMeeting } from "./meetingCopy";
 import { meetingFromSource } from "./meetingSourceCandidates";
 
 export default function MeetingSourceAuthoring({ groupId, uid, articleId, selectedDate, kindId, state, english, onClose }: {
@@ -23,17 +33,41 @@ export default function MeetingSourceAuthoring({ groupId, uid, articleId, select
 }) {
   const services = useFirebaseServices();
   const navigate = useLocalizedNavigate();
+  const cafeReturn = useLocation().state?.cafeReturn;
   const [attempt, setAttempt] = useState(0);
   const [resolved, setResolved] = useState<{ attempt: number; response: MeetingSourceResponse }>();
   const [failure, setFailure] = useState<number>();
   const refresh = () => setAttempt(value => value + 1);
   const url = laraArticleUrl(articleId);
 
+  const { createClubMeetingFromSource } = useClubMeetingsApi();
+  const baseNamespace = `source:${encodeURIComponent(uid)}.${encodeURIComponent(groupId)}.lara:${LARA_CAFE_ID}:${articleId}`;
+  const formScope = draftScope(newClubMeeting(), false);
+  const [pending, setPending] = useState<SourceSubmission | undefined>(() => {
+    try {
+      const record = readSourceSubmission(baseNamespace);
+      if (record?.request.groupId === groupId && record.request.url === url &&
+          record.scope === `${sourceMeetingDraftNamespace(baseNamespace, record.request.selectedDate)}.${formScope}` &&
+          record.request.sourceKey === `lara:${LARA_CAFE_ID}:${articleId}` &&
+          /^[\w-]{1,128}$/.test(record.request.requestId)) return record;
+    } catch { /* A new submission still requires writable storage. */ }
+  });
+  const [cancelledDate, setCancelledDate] = useState(() => {
+    try { return readSourceCancellation(baseNamespace); } catch { return undefined; }
+  });
+  const [denied, setDenied] = useState(false);
+  const [sending, setSending] = useState(false);
+  const inFlight = useRef(false);
+  const active = useRef(false);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
   useEffect(() => {
     let active = true;
     const viewer = services.auth.currentUser;
     void getClubMeetingSourceDraft({ groupId, url }, services).then(response => {
-      if (active) setResolved({ attempt, response });
+      if (active && services.auth.currentUser === viewer && viewer?.uid === uid) setResolved({ attempt, response });
     }).catch((error: unknown) => {
       if (!active || services.auth.currentUser !== viewer) return;
       setFailure(attempt);
@@ -44,22 +78,76 @@ export default function MeetingSourceAuthoring({ groupId, uid, articleId, select
       logClientError("MeetingSourceAuthoring.load", new Error("Meeting source lookup failed"), { groupId, code }, services, viewer);
     });
     return () => { active = false; };
-  }, [attempt, groupId, services, url]);
+  }, [attempt, groupId, services, uid, url]);
 
   const response = resolved?.response;
   const existingId = response?.result === "existing" ? response.eventId : undefined;
   useEffect(() => {
-    if (existingId) navigate(`/club/${groupId}/meetings/${existingId}`, { replace: true });
-  }, [existingId, groupId, navigate]);
+    const viewer = services.auth.currentUser;
+    if (!existingId || viewer?.uid !== uid || services.isSessionApproved?.(viewer) === false) return;
+    rememberLaraMeeting(uid, groupId, articleId, existingId);
+    try {
+      if (pending) finishSourceSubmission(baseNamespace, pending, true);
+    } catch { /* Existing links do not require local storage. */ }
+    navigate(`/club/${groupId}/meetings/${existingId}`, { replace: true, state: { cafeReturn } });
+  }, [articleId, baseNamespace, cafeReturn, existingId, groupId, navigate, pending, services, uid]);
 
   const label = (ko: string, en: string) => english ? en : ko;
+  const [draftNamespace] = useState(() => recoverySourceDraftNamespace(baseNamespace, formScope, selectedDate));
+
+  const transmit = async (submission: SourceSubmission) => {
+    if (inFlight.current) return;
+    const viewer = services.auth.currentUser;
+    if (viewer?.uid !== uid || viewer.isAnonymous) throw new Error("account_changed");
+    const current = () => active.current && services.auth.currentUser === viewer && services.isSessionApproved?.(viewer) !== false;
+    inFlight.current = true;
+    setSending(true);
+    try {
+      const result = await createClubMeetingFromSource(submission.request);
+      if (!current()) return;
+      try {
+        finishSourceSubmission(baseNamespace, submission, true);
+      } catch { /* The receipt still resolves to the same meeting on retry. */ }
+      rememberLaraMeeting(uid, groupId, articleId, result.eventId);
+      navigate(`/club/${groupId}/meetings/${result.eventId}`, {
+        replace: true,
+        state: { cafeReturn, sourceMeetingExisting: result.result === "existing" },
+      });
+    } catch (error) {
+      if (!current()) return;
+      const failure = sourceSubmissionFailure(error);
+      if (failure === "uncertain") {
+        setPending(submission);
+        return;
+      }
+      if (failure === "cancelled") setCancelledDate(submission.request.selectedDate);
+      if (failure === "denied") setDenied(true);
+      setPending(undefined);
+      try {
+        if (failure === "cancelled") rememberSourceCancellation(baseNamespace, submission.request.selectedDate);
+        finishSourceSubmission(baseNamespace, submission, false);
+      } catch { /* Keep the current screen blocked if local storage is unavailable. */ }
+      if (failure === "cancelled") throw new Error(label("원문에 취소가 표시되었습니다.", "The source was marked cancelled."));
+      if (failure === "rejected") throw new Error(label(
+        "원문과 입력값 또는 외부 접수 상태가 바뀌었습니다. 확인 후 다시 저장해주세요.",
+        "Check the source, registration status and meeting details before saving again.",
+      ));
+    } finally {
+      inFlight.current = false;
+      if (current()) setSending(false);
+    }
+  };
+  if (denied || response?.result === "unavailable" && response.reason === "ACCESS_DENIED") return <ErrorState title={label("모임을 만들 권한을 확인할 수 없어요.", "Meeting creation access could not be verified.")} />;
+  if (pending && !existingId) return <Stack>
+    <Text as="p" role="status">{label("저장 결과를 확인하지 못했어요. 같은 요청으로 결과를 다시 확인할 수 있어요.", "The save result is unknown. Retry the same request to check the result.")}</Text>
+    <Button loading={sending} disabled={sending} onClick={() => void transmit(pending).catch(() => refresh())}>{label("저장 결과 확인", "Check save result")}</Button>
+    <Button disabled={sending} variant="secondary" onClick={onClose}>{label("닫고 나중에 계속", "Close and continue later")}</Button>
+  </Stack>;
   if (failure === attempt || response?.result === "unavailable" || response?.result === "selection_required") {
-    const title = response?.result === "unavailable" && response.reason === "ACCESS_DENIED"
-      ? label("활성 클럽 회원만 원문을 확인할 수 있어요.", "Only active club members can check the source.")
-      : label("변환할 원문을 확인하지 못했어요.", "Could not verify the source");
+    const title = label("변환할 원문을 확인하지 못했어요.", "Could not verify the source");
     return <ErrorState title={title} onRetry={refresh} />;
   }
-  if (existingId) return <Button onClick={() => navigate(`/club/${groupId}/meetings/${existingId}`, { replace: true })}>
+  if (existingId) return <Button onClick={() => navigate(`/club/${groupId}/meetings/${existingId}`, { replace: true, state: { cafeReturn } })}>
     {label("모임 보기", "View meeting")}
   </Button>;
   if (response?.result !== "draft") return <LoadingSkeleton kind="list" count={2} />;
@@ -69,7 +157,7 @@ export default function MeetingSourceAuthoring({ groupId, uid, articleId, select
   const checked = new Intl.DateTimeFormat(english ? "en" : "ko", {
     dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Seoul",
   }).format(new Date(checkedAt));
-  const draftNamespace = `source:${encodeURIComponent(uid)}.${encodeURIComponent(groupId)}.lara:${LARA_CAFE_ID}:${articleId}`;
+  const initial = meetingFromSource(response, kindId);
   return <Stack>
     <Stack>
       <a href={response.source.url} target="_blank" rel="noopener noreferrer">{label("카페 원문 열기", "Open cafe post")}</a>
@@ -85,10 +173,32 @@ export default function MeetingSourceAuthoring({ groupId, uid, articleId, select
         {label("원문 다시 확인", "Check source again")}
       </Button>
     </Stack>
-    <MeetingForm state={state} initial={meetingFromSource(response, kindId)}
+    {cancelledDate && <Text as="p" role="alert">{cancelledDate} · {label("저장 전에 원문에 취소가 표시되어 모임을 만들 수 없어요.", "The source was marked cancelled before saving. The meeting was not created.")}</Text>}
+    <MeetingForm state={state} initial={initial}
       draftNamespace={draftNamespace} english={english} onClose={onClose}
-      conversion={{ source: response, selectedDate }}
-      onSave={() => { throw new Error("Source conversion saving is unavailable"); }}
+      conversion={{ source: response, selectedDate, articleNamespace: baseNamespace, cancelledDate, blocked: stale || resolved?.attempt !== attempt, save: async (meeting, direct) => {
+        if (response.source.kind !== "lara" || services.auth.currentUser?.uid !== uid) return;
+        const scope = `${sourceMeetingDraftNamespace(baseNamespace, meeting.date)}.${formScope}`;
+        const request: CreateMeetingFromSourceRequest = {
+          groupId, url: response.source.url, sourceKey: `lara:${LARA_CAFE_ID}:${articleId}`,
+          requestId: crypto.randomUUID(), selectedDate: meeting.date,
+          meeting: clubMeetingAuthoring(meeting, !direct),
+          ...(direct ? { registrationMode: "direct", confirmNoExternalRegistration: true } : { registrationMode: "external" }),
+        };
+        let submission: SourceSubmission;
+        try {
+          submission = { request, draftVersion: draftVersion(scope), scope };
+          const existing = preserveSourceSubmission(baseNamespace, submission);
+          if (existing) {
+            setPending(existing);
+            return;
+          }
+        } catch {
+          throw new Error(label("초안 저장 공간을 확인한 뒤 다시 시도해주세요.", "Check browser storage and try again."));
+        }
+        await transmit(submission);
+      } }}
+      onSave={async () => { throw new Error("meeting_source_required"); }}
     />
   </Stack>;
 }

@@ -5,9 +5,9 @@ import { recruitmentModeLabels } from "./MeetingRecruitmentControls";
 import type { Meeting } from "./domain";
 import { usePlaceOfferClock, meetingSeatCounts } from "./meetingPreparation";
 
-export function useMeetingCapacityImpact(meeting: Meeting, capacity: number, enabled: boolean) {
+export function useMeetingCapacityImpact(meeting: Meeting, capacity: number | null, enabled: boolean) {
   const now = usePlaceOfferClock(enabled ? meeting : undefined);
-  if (!enabled) return;
+  if (!enabled || capacity === null || meeting.capacity === null) return;
   const counts = meetingSeatCounts(meeting, now);
   const occupied = counts.joined + counts.reserved;
   return { counts, before: Math.max(0, meeting.capacity - occupied), after: Math.max(0, capacity - occupied),
