@@ -49,6 +49,29 @@ it("상세는 살려 두지 않고, 상세를 보는 동안 허브 화면은 숨
   expect(screen.queryByRole("region", { name: "detail" })).not.toBeInTheDocument();
 });
 
+it("외부 안내 작성과 목록은 다시 방문할 때 이전 화면을 복원하지 않는다", () => {
+  const list = "/club/club-1/external-notices";
+  function NoticeShell() {
+    const { pathname } = useLocation();
+    const navigate = useNavigate();
+    return <>
+      <button onClick={() => navigate(list)}>Notices</button>
+      <button onClick={() => navigate(`${list}/new`)}>New notice</button>
+      <RetainedHubPages path={pathname} hub="club" owner="u1">
+        <Page key={pathname} name={pathname === list ? "list" : "editor"} />
+      </RetainedHubPages>
+    </>;
+  }
+  render(<MemoryRouter initialEntries={[list]}><NoticeShell /></MemoryRouter>);
+  fireEvent.click(screen.getByText("list:0"));
+  fireEvent.click(screen.getByText("New notice"));
+  fireEvent.click(screen.getByText("editor:0"));
+  fireEvent.click(screen.getByText("Notices"));
+  expect(screen.getByText("list:0")).toBeVisible();
+  fireEvent.click(screen.getByText("New notice"));
+  expect(screen.getByText("editor:0")).toBeVisible();
+});
+
 it("계정이 바뀌면 이전 계정의 화면을 버린다", () => {
   const view = render(<MemoryRouter initialEntries={["/"]}><Shell owner="u1" /></MemoryRouter>);
   fireEvent.click(screen.getByText("home:0"));

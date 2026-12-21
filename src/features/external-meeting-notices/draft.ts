@@ -62,7 +62,7 @@ export function extractNoticeCandidates(raw: string) {
     // Offer only complete dates and explicit clock times on the same line.
     if (!/복귀|도착|마감|판단|return|deadline|decision/iu.test(line)) {
       const dates = [...line.matchAll(/\b(\d{4})\s*(?:[-./]|년)\s*(\d{1,2})\s*(?:[-./]|월)\s*(\d{1,2})(?!\d)/gu)];
-      const times = [...line.matchAll(/(오전\s*|오후\s*)?\b(\d{1,2}):(\d{2})\b/gu)];
+      const times = [...line.matchAll(/(오전\s*|오후\s*)?\b(\d{1,2}):(\d{2})\b(?:\s*(AM|PM)\b)?/giu)];
       for (const [index, date] of dates.entries()) {
         const [, year = "", month = "", day = ""] = date;
         const endOfDate = (date.index ?? 0) + date[0].length;
@@ -70,10 +70,12 @@ export function extractNoticeCandidates(raw: string) {
         for (const match of times) {
           const timeIndex = match.index ?? 0;
           if (timeIndex < endOfDate || timeIndex >= nextDate) continue;
-          const [, period, hours = "", minutes = ""] = match;
+          const [, koreanPeriod, hours = "", minutes = "", englishPeriod] = match;
+          if (koreanPeriod && englishPeriod) continue;
+          const period = koreanPeriod?.trim() ?? englishPeriod?.toUpperCase();
           const hour = Number(hours);
           if (period ? hour < 1 || hour > 12 : hour < 13 && hour !== 0 && hours.length !== 2) continue;
-          const clock = period ? hour % 12 + (period.startsWith("오후") ? 12 : 0) : hour;
+          const clock = period ? hour % 12 + (period === "오후" || period === "PM" ? 12 : 0) : hour;
           const value = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}T${String(clock).padStart(2, "0")}:${minutes}`;
           if (Number.isFinite(parseKoreaDateTime(value))) dateTimes.add(value);
         }

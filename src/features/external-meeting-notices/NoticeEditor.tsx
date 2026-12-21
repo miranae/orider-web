@@ -1,4 +1,6 @@
 import { useId, useState } from "react";
+import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
+import { logClientError } from "../../services/errorLogger";
 import { Alert, Button, buttonClass, Card, Checkbox, Field, Textarea } from "../../theme/components";
 import { buildNoticeContent } from "./draft";
 import NoticeDraftForm from "./NoticeDraftForm";
@@ -12,6 +14,7 @@ type CopyKind = "link" | "cafe" | "sms";
 
 export default function NoticeEditor({ groupId, id }: { groupId: string; id?: string }) {
   const { text, lang } = useNoticeText();
+  const services = useFirebaseServices();
   const confirmationId = useId();
   const manualId = useId();
   const editor = useNoticeEditor(groupId, id);
@@ -53,8 +56,12 @@ export default function NoticeEditor({ groupId, id }: { groupId: string; id?: st
         if (!navigator.clipboard?.writeText) throw new Error("clipboard_unavailable");
         await navigator.clipboard.writeText(value);
         if (isCurrent()) setCopyResult({ copied: true });
-      } catch {
-        if (isCurrent()) setCopyResult({ manual: value });
+      } catch (error) {
+        if (!isCurrent()) return;
+        const reason = !navigator.clipboard?.writeText ? "unavailable"
+          : error instanceof DOMException && error.name === "NotAllowedError" ? "denied" : "failed";
+        logClientError("externalNotice", new Error(`clipboard/${reason}`), { kind, reason }, services);
+        setCopyResult({ manual: value });
       }
     });
   }
@@ -64,7 +71,7 @@ export default function NoticeEditor({ groupId, id }: { groupId: string; id?: st
     {busy && <p role="status">{text.loading}</p>}
     {pending && <Button disabled={busy} onClick={() => void editor.save(pending)}>{text.retryWrite}</Button>}
     {blocked && noticeId && editor.message !== "unavailable" && (
-      <Button disabled={busy} onClick={() => void editor.reload(noticeId)}>{text.retry}</Button>
+      <Button disabled={busy} onClick={editor.retryRead}>{text.retry}</Button>
     )}
     {!blocked && !pending && editable && (
       <Card>

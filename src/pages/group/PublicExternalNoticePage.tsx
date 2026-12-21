@@ -27,10 +27,13 @@ export default function PublicExternalNoticePage() {
 function PublicNoticeContent({ noticeId }: { noticeId: string }) {
   const { text, lang } = useNoticeText();
   const { state, retry } = usePublicNotice(noticeId);
-  if (state.status === "available") return <PublicNoticeFields notice={state.notice} text={text} lang={lang} />;
+  if (state.status === "available") return <>
+    <PublicNoticeFields notice={state.notice} text={text} lang={lang} />
+    <Button onClick={retry} variant="ghost">{text.retry}</Button>
+  </>;
   if (state.status === "loading") return <p role="status">{text.loading}</p>;
   return <>
     <Alert variant={state.status === "unavailable" ? "info" : "warning"}>{text[state.status]}</Alert>
-    {state.status === "error" && <Button onClick={retry}>{text.retry}</Button>}
+    {(state.status === "error" || state.status === "rate") && <Button onClick={retry}>{text.retry}</Button>}
   </>;
 }

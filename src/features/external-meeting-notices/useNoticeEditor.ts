@@ -50,6 +50,7 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
   const mounted = useRef(false);
   const shareEpoch = useRef(0);
   const receiptVersion = useRef(0);
+  const retryConflict = useRef(false);
 
   const clearShare = useCallback(() => {
     shareEpoch.current += 1;
@@ -74,6 +75,7 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
 
   const adopt = useCallback((result: NoticeDetail) => {
     setDetail(result);
+    setPrevious(undefined);
     setDraft(draftFromContent(result.lifecycle === "published" ? result.content : undefined));
     setDirty(false);
     setShareBlocked(false);
@@ -102,6 +104,7 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
+    retryConflict.current = keepDraft;
     clearShare();
     const epoch = shareEpoch.current;
     try {
@@ -109,6 +112,7 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
       if (!mounted.current) return;
       if (keepDraft) {
         setDetail(result);
+        setPrevious(undefined);
         setConfirmed(false);
         setBlocked(false);
       } else {
@@ -121,7 +125,7 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
         const publication = await verifyPublic(result);
         if (mounted.current && shareEpoch.current === epoch) setTrusted(publication);
       } catch {
-        if (mounted.current) setMessage("savedUnverified");
+        if (mounted.current) setMessage("error");
       }
     } catch (error) {
       if (!mounted.current) return;
@@ -148,6 +152,7 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
     setShareBlocked(true);
     setMessage(undefined);
     const epoch = shareEpoch.current;
+    retryConflict.current = false;
     const before = detail?.lifecycle === "published" ? detail.content : undefined;
     let refresh: { id: string; keepDraft: boolean } | undefined;
     try {
@@ -247,7 +252,7 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
     } catch (error) {
       if (!isCurrent()) return;
       if (denied(noticeErrorCode(error))) accessLost();
-      else setMessage("savedUnverified");
+      else setMessage("error");
     } finally {
       lock.current = false;
       if (mounted.current) setBusy(false);
@@ -257,6 +262,9 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
   return {
     detail, draft, confirmed, previous, noticeId, pending, trusted, busy, message, blocked, dirty, shareBlocked,
     save, reload, setConfirmed, withLatestPublication,
+    retryRead() {
+      if (noticeId) void reload(noticeId, retryConflict.current);
+    },
     changeDraft(value: typeof draft) {
       clearShare();
       setDraft(value);

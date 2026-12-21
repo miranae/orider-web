@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { callExternalNotice, noticeErrorCode } from "../../services/externalMeetingNotices";
@@ -13,11 +13,11 @@ export function usePublicNotice(noticeId: string) {
   const services = useFirebaseServices();
   const [state, setState] = useState<Result>({ status: "loading" });
   const [revision, setRevision] = useState(0);
+  const limitedUntil = useRef(0);
 
   useEffect(() => {
     let generation = 0;
     let scheduled: ReturnType<typeof setTimeout>;
-    let limitedUntil = 0;
     const clear = (): Result => ({ status: navigator.onLine ? "loading" : "offline" });
     function invalidate() {
       generation += 1;
@@ -30,7 +30,7 @@ export function usePublicNotice(noticeId: string) {
       clearTimeout(scheduled);
       setState(clear());
       if (document.hidden || !navigator.onLine) return;
-      if (Date.now() < limitedUntil) {
+      if (Date.now() < limitedUntil.current) {
         setState({ status: "rate" });
         return;
       }
@@ -42,7 +42,7 @@ export function usePublicNotice(noticeId: string) {
         } catch (error) {
           if (request !== generation) return;
           const code = noticeErrorCode(error);
-          if (code === "functions/resource-exhausted") limitedUntil = Date.now() + 60_000;
+          if (code === "functions/resource-exhausted") limitedUntil.current = Date.now() + 60_000;
           setState({ status: code === "functions/not-found" ? "unavailable"
             : code === "functions/resource-exhausted" ? "rate" : "error" });
         }
@@ -50,12 +50,8 @@ export function usePublicNotice(noticeId: string) {
     }
     refresh();
     const stop = observeNoticeLifecycle(invalidate, refresh);
-    const poll = window.setInterval(() => {
-      if (!document.hidden && navigator.onLine) refresh();
-    }, 60_000);
     return () => {
       stop();
-      window.clearInterval(poll);
       clearTimeout(scheduled);
       generation += 1;
     };

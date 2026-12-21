@@ -1,3 +1,4 @@
+import { redactExternalNoticeId } from "../features/external-meeting-notices/paths";
 import { stripLangPrefix } from "../i18n/detector";
 import { track } from "./analytics";
 
@@ -22,7 +23,7 @@ export function resetRouteLoopTelemetryForTest(): void {
 }
 
 export function normalizeRouteForTelemetry(path: string): string {
-  return stripLangPrefix(path)
+  return redactExternalNoticeId(stripLangPrefix(path))
     .replace(/\/activity\/[^/?#]+/g, "/activity/:id")
     .replace(/\/segment\/[^/?#]+/g, "/segment/:id")
     .replace(/\/course\/[^/?#]+/g, "/course/:id")

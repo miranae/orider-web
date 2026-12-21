@@ -1,3 +1,4 @@
+import { redactExternalNoticeId } from "../features/external-meeting-notices/paths";
 /**
  * Sentry 래퍼 — `@sentry/react` 를 동적 import 로 분리.
  *
@@ -32,7 +33,7 @@ const LOAD_RETRY_DELAY_MS = 30_000;
  * URL 에서 제거되지만 그 사이에 발생한 이벤트는 값을 물고 있다.
  */
 export function scrubUrlCredentials(value: string): string {
-  return value.replace(
+  return redactExternalNoticeId(value).replace(
     /([?&#](?:impersonateToken|handoff|token|access_token|id_token|refresh_token|code|state)=)[^&#\s]+/gi,
     "$1[redacted]",
   );
@@ -70,7 +71,7 @@ function getInitOptions(Sentry: SentryModule) {
     integrations: [
       Sentry.browserTracingIntegration(),
       Sentry.replayIntegration({
-        beforeErrorSampling: event => event.tags?.source !== PUBLIC_PROFILE_APP_CHECK_SOURCE,
+        beforeErrorSampling: event => event.tags?.source !== PUBLIC_PROFILE_APP_CHECK_SOURCE && event.tags?.source !== "externalNotice",
       }),
     ],
     tracesSampleRate: 0.1,

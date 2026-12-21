@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import urls from "../../__tests__/fixtures/external-notice-source-urls.json";
 import { publicNoticeSchema } from "./contract";
 import { buildNoticeContent, draftFromContent, extractNoticeCandidates } from "./draft";
+import { redactExternalNoticeId } from "./paths";
 import { normalizeExternalNoticeUrl } from "./sourceUrl";
 
 describe("external notice contract", () => {
@@ -13,11 +14,11 @@ describe("external notice contract", () => {
   it("offers explicit choices without treating phone numbers or URLs as venues", () => {
     const raw = [
       "2030년 1월 1일 오전 8:30", "2030-02-01 15:45 / 2030-02-02 16:45", "내일 8:00", "2030-03-01 8:00",
-      "복귀 2030-02-01 16:30", "집결지: 북문", "장소: 남문",
+      "2030-10-26 08:00 PM", "복귀 2030-02-01 16:30", "집결지: 북문", "장소: 남문",
       "집결지: https://example.com", "장소: 안내 010-1234-5678",
     ].join("\n");
     expect(extractNoticeCandidates(raw)).toEqual({
-      dateTimes: ["2030-01-01T08:30", "2030-02-01T15:45", "2030-02-02T16:45"], places: ["북문", "남문"],
+      dateTimes: ["2030-01-01T08:30", "2030-02-01T15:45", "2030-02-02T16:45", "2030-10-26T20:00"], places: ["북문", "남문"],
     });
   });
 
@@ -34,6 +35,13 @@ describe("external notice contract", () => {
     expect(buildNoticeContent({ ...draft, startsAt: "2030-02-30T08:00" }).content).toBeNull();
     expect(buildNoticeContent({ ...draft, includeReturn: true, returnAt: draft.startsAt }).content).toBeNull();
     expect(buildNoticeContent({ ...draft, decision: "pending" }, Date.parse("2030-01-01")).content).toBeNull();
+  });
+
+  it("redacts notice IDs in public and management routes sent to diagnostics", () => {
+    const id = "a".repeat(43);
+    expect(redactExternalNoticeId(`https://example.test/en/external-notices/${id}`)).toBe("https://example.test/en/external-notices/[redacted]");
+    expect(redactExternalNoticeId(`/ko/club/test/external-notices/${id}/edit`)).toBe("/ko/club/test/external-notices/[redacted]/edit");
+    expect(redactExternalNoticeId("/ko/club/test/external-notices/new")).toBe("/ko/club/test/external-notices/new");
   });
 
   it("rejects public cancellation payloads that include historical details", () => {

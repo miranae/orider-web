@@ -6,3 +6,7 @@ export const publicNoticePath = (lang: string, noticeId: string) => `/${lang ===
 export function isExternalNoticePath(path: string) {
   return /^\/(?:ko\/|en\/)?(?:external-notices\/|club\/[\w-]+\/external-notices(?:\/|$))/.test(path);
 }
+
+export function redactExternalNoticeId(value: string) {
+  return value.replace(/(\/external-notices\/)[A-Za-z0-9_-]{43}(?=\/|[?#\s]|$)/gu, "$1[redacted]");
+}

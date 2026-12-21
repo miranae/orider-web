@@ -13,6 +13,7 @@ async function setupContract(author: BrowserContext, participant: BrowserContext
   let lifecycle: "published" | "cancelled" | "revoked" | undefined;
   let version = 0;
   let lost = false;
+  let failConflictRead = false;
   let content: NoticeContent;
   let cancelledAtMs = 0;
   const createdAtMs = 1800000000000;
@@ -38,8 +39,12 @@ async function setupContract(author: BrowserContext, participant: BrowserContext
         return fail(404, "NOT_FOUND");
       }
       if (isParticipant) return fail(401, "UNAUTHENTICATED");
-      if (method === "updateMyClubHome") return success({});
+      if (method === "updateMyClubHome" || method === "logClientError") return success({});
       if (method === "getMyExternalNotice") {
+        if (failConflictRead) {
+          failConflictRead = false;
+          return fail(503, "UNAVAILABLE");
+        }
         if (!lifecycle) return fail(404, "NOT_FOUND");
         return success({ ...summary(), ...(lifecycle === "published" ? { content } : {}) });
       }
@@ -54,7 +59,10 @@ async function setupContract(author: BrowserContext, participant: BrowserContext
         lifecycle = "published";
         content = data.content;
       } else if (["updateExternalNotice", "revokeExternalNotice"].includes(method)) {
-        if (data.expectedVersion !== version) return fail(409, "ABORTED");
+        if (data.expectedVersion !== version) {
+          failConflictRead = true;
+          return fail(409, "ABORTED");
+        }
         if (method === "revokeExternalNotice") lifecycle = "revoked";
         else if (data.content.decision === "cancelled") {
           expect(data.content).toEqual({ decision: "cancelled" });
@@ -122,6 +130,10 @@ test("one link serves the latest saved notice through retries, conflict, cancell
   expect(contract.version).toBe(1);
   expect(JSON.stringify(contract.publishInputs)).not.toMatch(/private notes|sourceUrl/);
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain(secret);
+  await page.getByRole("link", { name: "My external notices", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Demo ride", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "External registration only", exact: true }).click();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("");
 
   await publicPage.goto(publicPath);
   await expect(publicPage.getByRole("heading", { name: "Demo ride" })).toBeVisible();
@@ -148,6 +160,8 @@ test("one link serves the latest saved notice through retries, conflict, cancell
 
   await otherAuthor.getByRole("textbox", { name: "Meeting place", exact: true }).fill("Conflicting gate");
   await previewAndSave(otherAuthor, "Save changes");
+  await expect(otherAuthor.getByText("Could not verify the latest notice.")).toBeVisible();
+  await otherAuthor.getByRole("button", { name: "Check again" }).click();
   await expect(otherAuthor.getByText(/Another edit was saved first/)).toBeVisible();
   await expect(otherAuthor.getByRole("cell", { name: "New gate" })).toBeVisible();
   await expect(otherAuthor.getByRole("cell", { name: "Conflicting gate" })).toBeVisible();

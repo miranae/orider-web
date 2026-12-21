@@ -29,7 +29,7 @@ export default function NoticeDraftForm({ draft, onChange, invalid, allowPaste, 
     {allowPaste && <Disclosure title={text.paste}>
       <div className="space-y-2">
         <Field label={text.raw} hint={text.pasteHint} htmlFor={id + "raw"}>
-          <Textarea id={id + "raw"} maxLength={20000} value={raw} rows={4} onChange={event => setRaw(event.target.value)} />
+          <Textarea data-sentry-block id={id + "raw"} maxLength={20000} value={raw} rows={4} onChange={event => setRaw(event.target.value)} />
         </Field>
         <NoticeActions>
           <Button type="button" variant="secondary" disabled={!raw.trim()} onClick={() => {
