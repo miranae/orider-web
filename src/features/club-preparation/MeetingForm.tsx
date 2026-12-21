@@ -103,6 +103,7 @@ export default function MeetingForm({
   focusCourseReady = false,
   focusCoursePreparation = false,
   conversion,
+  warnDepartureReset = false,
   externalEdit = false,
 }: {
   state: State;
@@ -122,6 +123,7 @@ export default function MeetingForm({
   focusCourseReady?: boolean;
   /** 「주행 경로를 준비해주세요」에서 들어왔을 때 코스 준비 칸(가져오기 방식)에 초점을 둔다. */
   focusCoursePreparation?: boolean;
+  warnDepartureReset?: boolean;
   externalEdit?: boolean;
   conversion?: { source: MeetingSourceDraft; selectedDate?: string; articleNamespace: string; blocked?: boolean; cancelledDate?: string; scheduleNote?: string; returnAt?: string; save: (meeting: Meeting, direct: boolean) => Promise<void> };
 }) {
@@ -977,6 +979,8 @@ export default function MeetingForm({
             }}
           />
         </Field>
+        {warnDepartureReset && (draft.date !== initial.date || draft.time !== initial.time) &&
+          <p role="status">{journeyText("departure.scheduleReset")}</p>}
         {!indoor && (
           <Field
             label={mt("집결 장소")}

@@ -893,5 +893,55 @@
     "apply": "Enlace de inscripción externa",
     "source": "Ver fuente",
     "existing": "Se abrió el encuentro vinculado. Los cambios nuevos no se aplicaron."
+  },
+  "departure": {
+    "title": "Decisión de salida",
+    "status": {
+      "undecided": "Por decidir",
+      "pending": "Decisión aplazada",
+      "proceed": "Salida confirmada",
+      "cancelled": "Salida cancelada"
+    },
+    "nextAt": "Próxima decisión · {{time}}",
+    "recheck": "Pasó la hora de decidir. Vuelve a comprobar si se realizará la salida.",
+    "reload": "Actualizar estado",
+    "retryRequest": "Reenviar la misma solicitud",
+    "error": {
+      "readFailed": "No se pudo confirmar la decisión más reciente.",
+      "savedRefreshFailed": "Cambio guardado. Actualiza para ver el estado actual.",
+      "conflict": "La decisión o los permisos cambiaron en otro dispositivo.",
+      "invalid": "Comprueba los datos introducidos.",
+      "uncertain": "Resultado desconocido. Actualiza el estado o reenvía la misma solicitud.",
+      "accessChanged": "Cambió el estado de la salida o tus permisos."
+    },
+    "action": {
+      "proceed": "Seguir adelante",
+      "pending": "Aplazar",
+      "rescheduleDecision": "Cambiar hora de decisión",
+      "cancel": "Cancelar toda la salida"
+    },
+    "proceedReview": "Registra la decisión de salir a la hora prevista.",
+    "nextInput": "Fecha y hora de la próxima decisión (Corea)",
+    "timeRange": "Elige una hora entre ahora y la salida prevista.",
+    "cancelImpact": "Cancela «{{title}}» (salida {{time}}) para todos. Los participantes reciben el motivo y se ocultan las indicaciones de salida.",
+    "confirm": "Confirmar",
+    "delegateTitle": "Delegación de la salida",
+    "assigned": "{{name}} · vence el {{time}}",
+    "expires": "El acceso vence el {{time}}",
+    "cancelAllowed": "Puede cancelar toda la salida",
+    "cancelDisallowed": "Sin permiso para cancelar toda la salida",
+    "clear": "Quitar delegado",
+    "scope": "Delega la decisión de salir o aplazar esta salida. Si cambias la hora de salida, vuelve a designar a alguien.",
+    "selectMember": "Elegir miembro del club",
+    "allowCancel": "Permitir cancelar toda la salida",
+    "assign": "Designar delegado",
+    "replace": "Cambiar delegado",
+    "reloadMembers": "Volver a cargar miembros",
+    "myMeetings": "Salidas que me han delegado · Todos los clubes",
+    "more": "Cargar más",
+    "noMeetings": "No tienes salidas delegadas activas.",
+    "loading": "Consultando la información más reciente.",
+    "unavailable": "No se pudo confirmar tu delegación para esta salida.",
+    "scheduleReset": "Cambiar la hora de salida reinicia la decisión y la delegación. Vuelve a designar a alguien después de guardar si hace falta."
   }
 }

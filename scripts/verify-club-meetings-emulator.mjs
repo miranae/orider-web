@@ -28,6 +28,6 @@ snap=await call('club-host','getClubMeetingSnapshot',{eventId});
 assert(snap.meeting.notices.some(notice=>notice.body.includes('준비 중 → 확정')));
 assert(!snap.meeting.notices.some(notice=>/true|false/.test(notice.body)));
 const privateResponse=await fetch(`http://127.0.0.1:8189/v1/projects/${project}/databases/(default)/documents/events/${eventId}/club_meeting/details`);assert.equal(privateResponse.status,403);
-await call('club-host','cancelClubMeeting',{eventId,reason:'로컬 HTTP 검증 완료'});
+await call('club-host','cancelClubMeeting',{eventId,reason:'로컬 HTTP 검증 완료',...(snap.departureDecision ? {expectedVersion:snap.departureDecision.version} : {})});
 snap=await call('club-host','getClubMeetingSnapshot',{eventId});assert.equal(snap.meeting.status,'cancelled');assert(snap.meeting.notices.some(n=>n.body.includes('로컬 HTTP 검증 완료')));
 console.log(JSON.stringify({passed:true,eventId,checks:['authenticated creator','idempotent create','nonmember denied','concurrent last seat','FIFO offer','offer accepted','safe roster','private details deny','readable change notice','cancellation notice']}));

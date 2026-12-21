@@ -13,6 +13,7 @@ export function useClubMeeting(
   eventId: string | undefined,
   uid: string | undefined,
   groupId: string | undefined,
+  watchDepartureDecision = false,
 ) {
   const { getClubMeetingSnapshot } = useClubMeetingsApi();
   const services = useFirebaseServices();
@@ -79,15 +80,23 @@ export function useClubMeeting(
     const hasNewerSignal = () => newerSignal(signalVersion, consumedSignalVersion);
     const completionProcessing = () => data?.rideStatus === "FINISHED" && data.completion?.state === "processing";
     const stopCompletionRecovery = () => { clearTimeout(completionExpiry); completionRecoveryUntil = null; };
-    const automatic = () => !document.hidden && !denied && data?.runtimeWindow !== null &&
-      data?.rideStatus !== "CANCELLED" && (completionProcessing() && completionRecoveryUntil !== null && Date.now() < completionRecoveryUntil || !data?.runtimeWindow ||
-        Date.now() >= data.runtimeWindow.opensAtMs && Date.now() < data.runtimeWindow.closesAtMs);
+    // Decision changes can arrive before the ride's snapshot refresh window opens.
+    const watchesDeparture = () => watchDepartureDecision && data?.departureDecision !== undefined && data.rideStatus === "OPEN";
+    const automatic = () => {
+      if (document.hidden || denied || data?.rideStatus === "CANCELLED") return false;
+      if (watchesDeparture()) return true;
+      const window = data?.runtimeWindow;
+      if (window === null) return false;
+      const now = Date.now();
+      return !window || (completionProcessing() && completionRecoveryUntil !== null && now < completionRecoveryUntil)
+        || (now >= window.opensAtMs && now < window.closesAtMs);
+    };
     const identity = current.current;
     const valid = () => !disposed && current.current === identity;
     const clearTimer = () => { clearTimeout(timer); };
     const schedule = () => {
       clearTimer();
-      if (valid() && !document.hidden && !denied && !inFlight && data?.runtimeWindow &&
+      if (!watchesDeparture() && valid() && !document.hidden && !denied && !inFlight && data?.runtimeWindow &&
         Date.now() < data.runtimeWindow.opensAtMs && data.rideStatus !== "CANCELLED") {
         timer = setTimeout(() => {
           dirty = true;
@@ -370,7 +379,7 @@ export function useClubMeeting(
       window.removeEventListener("focus", wake);
       window.removeEventListener("online", reconnect);
     };
-  }, [scope, uid, groupId, eventId, getClubMeetingSnapshot, services]);
+  }, [scope, uid, groupId, eventId, getClubMeetingSnapshot, services, watchDepartureDecision]);
   return {
     data: state.scope === scope ? state.data : null,
     loading: state.scope !== scope || state.loading,

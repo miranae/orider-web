@@ -109,12 +109,12 @@ it("binds the meeting polling hook to the injected embedded services", async () 
 
 
 describe("변경 신호 기반 스냅샷 비용", () => {
-  const setup = (value = snapshot(1), hidden = false) => {
+  const setup = (value = snapshot(1), hidden = false, watchDeparture = false) => {
     vi.useFakeTimers();
     vi.setSystemTime(0);
     vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
     vi.mocked(getClubMeetingSnapshot).mockResolvedValue(value);
-    return renderHook(() => useClubMeeting("event", "user", "club"));
+    return renderHook(() => useClubMeeting("event", "user", "club", watchDeparture));
   };
   const tick = async (ms = 0) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
   const emit = (path: string, data: unknown, fromCache = false) => {
@@ -207,6 +207,22 @@ describe("변경 신호 기반 스냅샷 비용", () => {
     expect(result.current.data).toBeNull();
     await tick();
     expect(result.current.error).toEqual({ code: "functions/permission-denied" });
+  });
+
+  it("updates delegate permissions from a signal before the ride window opens", async () => {
+    const initial: ClubMeetingSnapshot = {
+      ...snapshot(1), rideStatus: "OPEN", runtimeWindow: { opensAtMs: 60_000, closesAtMs: 120_000 },
+      departureDecision: {
+        version: 1, decision: "undecided", nextDecisionAtMs: null, needsRecheck: false, allowedActions: ["proceed"],
+      },
+    };
+    const { result } = setup(initial, false, true);
+    await tick();
+    const revoked = { ...initial, departureDecision: { ...initial.departureDecision!, version: 2, allowedActions: [] } };
+    vi.mocked(getClubMeetingSnapshot).mockResolvedValue(revoked);
+    signal(2);
+    await tick();
+    expect(result.current.data?.departureDecision).toEqual(revoked.departureDecision);
   });
 
   it("변경 없는 화면은 수백 분을 열어도 최초 스냅샷만 읽는다", async () => {
