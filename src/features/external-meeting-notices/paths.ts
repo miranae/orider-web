@@ -1,0 +1,8 @@
+export const externalNoticesEnabled = () => import.meta.env.VITE_EXTERNAL_MEETING_NOTICES_ENABLED === "true";
+
+export const myNoticesPath = (groupId: string) => `/club/${groupId}/external-notices`;
+export const publicNoticePath = (lang: string, noticeId: string) => `/${lang === "en" ? "en" : "ko"}/external-notices/${noticeId}`;
+
+export function isExternalNoticePath(path: string) {
+  return /^\/(?:ko\/|en\/)?(?:external-notices\/|club\/[\w-]+\/external-notices(?:\/|$))/.test(path);
+}

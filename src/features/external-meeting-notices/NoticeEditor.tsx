@@ -1,0 +1,128 @@
+import { useId, useState } from "react";
+import { Alert, Button, buttonClass, Card, Checkbox, Field, Textarea } from "../../theme/components";
+import { buildNoticeContent } from "./draft";
+import NoticeDraftForm from "./NoticeDraftForm";
+import { NoticeActions, NoticePreview, PublicNoticeFields, noticeCorrection } from "./NoticeFields";
+import { publicNoticePath } from "./paths";
+import { useNoticeText } from "./text";
+import { useNoticeEditor } from "./useNoticeEditor";
+
+type Confirmation = "cancel" | "revoke";
+type CopyKind = "link" | "cafe" | "sms";
+
+export default function NoticeEditor({ groupId, id }: { groupId: string; id?: string }) {
+  const { text, lang } = useNoticeText();
+  const confirmationId = useId();
+  const manualId = useId();
+  const editor = useNoticeEditor(groupId, id);
+  const { detail, draft, busy, pending, noticeId, trusted, dirty, blocked, shareBlocked } = editor;
+  const [preview, setPreview] = useState(false);
+  const [confirmation, setConfirmation] = useState<Confirmation>();
+  const [copyResult, setCopyResult] = useState<{ manual?: string; copied?: boolean }>();
+  const { content, invalid } = buildNoticeContent(draft);
+  const editable = !noticeId || detail?.editable;
+  const reviewing = !blocked && editable && !pending && (preview || editor.message === "conflict");
+  const version = detail?.version;
+  const url = noticeId && new URL(publicNoticePath(lang, noticeId), window.location.origin).href;
+
+  function save() {
+    if (!editor.confirmed || !content) return;
+    setPreview(false);
+    setCopyResult(undefined);
+    const requestId = crypto.randomUUID();
+    if (!noticeId) void editor.save({ kind: "publish", groupId, requestId, content });
+    else if (version !== undefined) void editor.save({ kind: "update", noticeId, expectedVersion: version, requestId, content });
+  }
+
+  function resolveConfirmation() {
+    if (!noticeId || version === undefined || !confirmation) return;
+    setCopyResult(undefined);
+    setPreview(false);
+    const keys = { noticeId, expectedVersion: version, requestId: crypto.randomUUID() };
+    if (confirmation === "cancel") void editor.save({ kind: "update", ...keys, content: { decision: "cancelled" } });
+    else void editor.save({ kind: "revoke", ...keys });
+    setConfirmation(undefined);
+  }
+
+  function copy(kind: CopyKind) {
+    if (!url) return;
+    setCopyResult(undefined);
+    void editor.withLatestPublication(async (publication, isCurrent) => {
+      const value = kind === "link" ? url : noticeCorrection(publication, editor.previous, kind, url, text, lang);
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error("clipboard_unavailable");
+        await navigator.clipboard.writeText(value);
+        if (isCurrent()) setCopyResult({ copied: true });
+      } catch {
+        if (isCurrent()) setCopyResult({ manual: value });
+      }
+    });
+  }
+
+  return <div className="space-y-4">
+    {editor.message && <Alert variant={editor.message === "saved" ? "success" : "info"}>{text[editor.message]}</Alert>}
+    {busy && <p role="status">{text.loading}</p>}
+    {pending && <Button disabled={busy} onClick={() => void editor.save(pending)}>{text.retryWrite}</Button>}
+    {blocked && noticeId && editor.message !== "unavailable" && (
+      <Button disabled={busy} onClick={() => void editor.reload(noticeId)}>{text.retry}</Button>
+    )}
+    {!blocked && !pending && editable && (
+      <Card>
+        <fieldset disabled={busy || !!confirmation} className="space-y-3">
+          <NoticeDraftForm draft={draft} allowPaste={!noticeId} invalid={reviewing ? invalid : []} text={text}
+            onChange={value => {
+              setPreview(false);
+              setCopyResult(undefined);
+              editor.changeDraft(value);
+            }} />
+          <Button variant="secondary" onClick={() => { setPreview(true); editor.setConfirmed(false); }}>{text.preview}</Button>
+          {reviewing && !content && <Alert variant="warning">{invalid.includes("times") ? text.times : text.invalid}</Alert>}
+          {reviewing && content && <>
+            <NoticePreview before={detail?.lifecycle === "published" ? detail.content : undefined} after={content} text={text} lang={lang} />
+            <div className="flex items-center gap-2">
+              <Checkbox id={confirmationId} aria-label={text.confirm} checked={editor.confirmed} onChange={event => editor.setConfirmed(event.target.checked)} />
+              <label htmlFor={confirmationId}>{text.confirm}</label>
+            </div>
+            <Button disabled={!editor.confirmed} onClick={save}>{noticeId ? text.save : text.publish}</Button>
+          </>}
+        </fieldset>
+      </Card>
+    )}
+    {!blocked && detail?.lifecycle === "published" && !detail.editable && <Alert>{text.restricted}</Alert>}
+    {!blocked && detail?.lifecycle === "revoked" && <Alert>{text.revoked}</Alert>}
+    {!blocked && !pending && detail && detail.lifecycle !== "revoked" && <>
+      {confirmation ? <Card className="space-y-3">
+        <Alert variant="warning">{confirmation === "cancel" ? text.cancelGuide : text.revokeGuide}</Alert>
+        <NoticeActions>
+          <Button disabled={busy} variant="danger" onClick={resolveConfirmation}>{text[confirmation]}</Button>
+          <Button variant="secondary" onClick={() => setConfirmation(undefined)}>{text.keep}</Button>
+        </NoticeActions>
+      </Card> : <NoticeActions>
+        {detail.editable && <Button disabled={busy} variant="ghost" onClick={() => setConfirmation("cancel")}>{text.cancel}</Button>}
+        <Button disabled={busy} variant="ghost" onClick={() => setConfirmation("revoke")}>{text.revoke}</Button>
+        {(dirty || shareBlocked) && <Button disabled={busy} variant="secondary" wrap onClick={() => {
+          setPreview(false);
+          setCopyResult(undefined);
+          void editor.reload(detail.noticeId);
+        }}>{text.refreshDraft}</Button>}
+      </NoticeActions>}
+      {url && !dirty && !shareBlocked && !confirmation && <Card className="space-y-3">
+        {trusted && <PublicNoticeFields notice={trusted} text={text} lang={lang} />}
+        {!trusted && !busy && <Button variant="secondary" onClick={() => {
+          setCopyResult(undefined);
+          void editor.reload(detail.noticeId);
+        }}>{text.retry}</Button>}
+        {trusted && <NoticeActions>
+          <a className={buttonClass({ variant: "secondary" })} href={url} target="_blank" rel="noreferrer">{text.openNotice}</a>
+          <Button disabled={busy} variant="secondary" onClick={() => copy("link")}>{text.copyLink}</Button>
+          <Button disabled={busy} variant="secondary" onClick={() => copy("cafe")}>{text.copyCafe}</Button>
+          <Button disabled={busy} variant="secondary" onClick={() => copy("sms")}>{text.copySms}</Button>
+        </NoticeActions>}
+        {trusted && copyResult?.copied && <p role="status">{text.copied}</p>}
+        {trusted && copyResult?.manual && <Field label={text.manual} htmlFor={manualId} hint={text.manualHint}>
+          <Textarea id={manualId} readOnly rows={6} value={copyResult.manual} onFocus={event => event.target.select()} />
+        </Field>}
+      </Card>}
+    </>}
+  </div>;
+}

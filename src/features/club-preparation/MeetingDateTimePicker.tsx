@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { DateTimePicker, type DateTimeValue } from "../../theme/components";
+import { DateTimePicker, Field, Input, type DateTimeValue } from "../../theme/components";
 import { mt } from "./meetingText";
 import {
   addMeetingDays,
@@ -20,18 +20,30 @@ const firstOpenDate = (time: string) => {
  * 여기서는 한국 날짜 기준 「오늘」, 지난 시각 검사, 문구만 정한다.
  * `date` 를 주면(빈 문자열 포함) 날짜와 시각을 함께, 주지 않으면 시각만 고른다.
  */
-export default function MeetingDateTimePicker({ id, label, date, time, error, onChange }: {
+export default function MeetingDateTimePicker({ id, label, date, time, error, direct, onChange }: {
   id: string;
   label: string;
   date?: string;
   time: string;
   error?: string;
+  /** Direct date-and-time entry for forms whose contract permits past dates. */
+  direct?: boolean;
   onChange: (value: DateTimeValue) => void;
 }) {
   const { t, i18n } = useTranslation("common");
   const locale = i18n.language || "ko";
   const am = t("time.am");
   const pm = t("time.pm");
+  if (direct) return (
+    <Field htmlFor={id} label={label} error={error}>
+      <Input id={id} type="datetime-local" invalid={!!error}
+        value={date && time ? `${date}T${time}` : ""}
+        onChange={event => {
+          const [nextDate = "", nextTime = ""] = event.target.value.split("T");
+          onChange({ date: nextDate, time: nextTime });
+        }} />
+    </Field>
+  );
   return (
     <DateTimePicker
       id={id}

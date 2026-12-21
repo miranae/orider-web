@@ -1,3 +1,5 @@
+import NoticeEntryLinks from "../../features/external-meeting-notices/NoticeEntryLinks";
+import { externalNoticesEnabled } from "../../features/external-meeting-notices/paths";
 import FirstClubMeeting from "../../features/group/FirstClubMeeting";
 import { useEmbeddedContent } from "../../embedded/surfaceLoading";
 import { useMyClubSeen } from "../../hooks/useMyClubHome";
@@ -252,7 +254,10 @@ function GroupEventsContent() {
         {/* 휴대폰은 탭 이름(모임)이 제목이다 — 제목·설명 문장을 두지 않고 「모임 만들기」를 목록 아래 넓은 버튼으로 둔다. */}
         {!mobile && <div className="club-meetings-heading">
           <div><h2>{t("meetings.title")}</h2><p>{t("meetings.description")}</p></div>
+          <div className="flex flex-wrap gap-2">
           <Link className={buttonClass({ variant: "primary" })} to={`/club/${group.id}/meetings/new`}>{t("meetings.create")}</Link>
+            {externalNoticesEnabled() && <NoticeEntryLinks groupId={group.id} />}
+          </div>
         </div>}
         {!mobile && meetingTools}
       </header>
@@ -281,6 +286,7 @@ function GroupEventsContent() {
         </Button>
       )}
       {mobile && <Link data-testid="C3-0-3" className={`${buttonClass({ variant: "primary" })} club-meetings-create`} to={`/club/${group.id}/meetings/new`}>{t("meetings.create")}</Link>}
+      {mobile && externalNoticesEnabled() && <div className="flex flex-wrap gap-2"><NoticeEntryLinks groupId={group.id} /></div>}
       {mobile && meetingTools}
       {!loading && !error && (eventNextCursor || eventCursor) && <div>
         <p role="status">{t("event:discovery.partial")}</p>

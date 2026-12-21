@@ -1,0 +1,30 @@
+{
+  "allowed": [
+    ["https://cafe.naver.com/f-e/cafes/123/articles/456", "https://cafe.naver.com/f-e/cafes/123/articles/456"],
+    ["https://cafe.naver.com:443/f-e/cafes/123/articles/456?menuid=7", "https://cafe.naver.com/f-e/cafes/123/articles/456?menuid=7"],
+    ["https://www.tour08.co.kr/home/goods_view/index.asp?ts=goods_day&goodsNum=8618", "https://www.tour08.co.kr/home/goods_view/index.asp?goodsNum=8618&ts=goods_day"],
+    ["https://www.tour08.co.kr/home/goods_view/index.asp?goodsNum=8556&strApart=C&strBpart=2&strCpart=2&ts=goods_day", "https://www.tour08.co.kr/home/goods_view/index.asp?goodsNum=8556&strApart=C&strBpart=2&strCpart=2&ts=goods_day"],
+    ["https://www.tour08.co.kr/home/goods_view/index.asp?goodsNum=8618&strApart=&ts=goods_day", "https://www.tour08.co.kr/home/goods_view/index.asp?goodsNum=8618&strApart=&ts=goods_day"]
+  ],
+  "rejected": [
+    "http://cafe.naver.com/f-e/cafes/123/articles/456",
+    "https://cafe.naver.com.example.org/f-e/cafes/123/articles/456",
+    "https://user@cafe.naver.com/f-e/cafes/123/articles/456",
+    "https://@cafe.naver.com/f-e/cafes/123/articles/456",
+    "https://cafe.naver.com:444/f-e/cafes/123/articles/456",
+    "https://cafe.naver.com/f-e/cafes/123/articles/456#",
+    "https://cafe.naver.com/f-e/cafes/123/articles/456?",
+    "https://cafe.naver.com/f-e/cafes/123/articles/456?menuid=7&%6Denuid=8",
+    "https://cafe.naver.com/f-e/cafes/123/articles/456?menuid=",
+    "https://cafe.naver.com/f-e/cafes/123/articles/456?&menuid=7",
+    "https://cafe.naver.com/f-e/cafes/123/articles/456?menuid=7&invite=x",
+    "https://cafe.naver.com/stray/../f-e/cafes/123/articles/456",
+    "https://cafe.naver.com/f-e/cafes/123/articles/%34%35%36",
+    "https://cafe.naver.com\\f-e/cafes/123/articles/456",
+    "https://www.tour08.co.kr/home/goods_view/index.asp?ts=goods_day",
+    "https://www.tour08.co.kr/home/goods_view/index.asp?ts=goods_day&goodsNum=",
+    "https://www.tour08.co.kr/home/goods_view/index.asp?ts=reserve&goodsNum=8618",
+    "https://www.tour08.co.kr/home/goods_view/index.asp?ts=goods_day&goodsNum=8618&strDpart=",
+    "https://www.tour08.co.kr/home/goods_view/index.asp?ts=goods_day&goodsNum=8618&strApart=%0A"
+  ]
+}
