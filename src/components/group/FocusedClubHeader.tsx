@@ -27,6 +27,7 @@ export default function FocusedClubHeader({ focus }: { focus: FocusedClub }) {
   const meetingPath = meetingId ? `${clubPath}/meetings/${encodeURIComponent(meetingId)}` : null;
   const browserPath = meetingId ? `/${lang ?? "ko"}/m/${encodeURIComponent(groupId)}/${encodeURIComponent(meetingId)}` : `/${lang ?? "ko"}${clubPath}`;
   const appLink = meetingId ? meetingAppLink(groupId, meetingId, agent) : null;
+  const showAndroidInstall = appLink !== null && /android/i.test(agent);
 
   useEffect(() => {
     if (uid) return;
@@ -72,6 +73,11 @@ export default function FocusedClubHeader({ focus }: { focus: FocusedClub }) {
           {!meetingId && !loading && !uid && <Button variant="secondary" size="sm" touchHeight loading={pending} onClick={() => void login()}>{t("focusedClub.signIn")}</Button>}
           <LocalizedLink to="/" onClick={clearFocusedClub} className={buttonClass({ variant: "ghost", size: "sm", touchHeight: true })}>{t("focusedClub.fullSite")}</LocalizedLink>
         </nav>
+        {showAndroidInstall && (
+          <Text as="p" variant="bodySmall" tone="secondary" className="w-full">
+            {t("inviteLanding.androidInstall")}
+          </Text>
+        )}
         {showInstall && appLink?.fallback && <Text role="status">
           {t("inviteLanding.iosInstall")}{" "}
           <Button variant="secondary" size="sm" onClick={() => appLink.fallback && window.location.assign(appLink.fallback)}>{t("inviteLanding.appStore")}</Button>

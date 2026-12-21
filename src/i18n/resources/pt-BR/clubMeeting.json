@@ -784,6 +784,7 @@
     "onboarding": "Continuar a configuração",
     "shareText": "Use o link para participar.",
     "shareError": "Não foi possível criar o link de convite. Tente novamente.",
+    "androidInstall": "Se o encontro não abrir automaticamente após instalar o app e fazer login, abra novamente o link original do encontro.",
     "iosInstall": "Após instalar o app, volte para esta tela e toque em “Abrir no app”.",
     "appStore": "Instalar pela App Store"
   },

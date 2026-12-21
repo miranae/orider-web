@@ -784,6 +784,7 @@
     "onboarding": "Continue setup",
     "shareText": "Use the link to attend.",
     "shareError": "Couldn't create an invite link. Try again.",
+    "androidInstall": "If the meeting doesn’t open automatically after you install the app and sign in, reopen the original meeting link.",
     "iosInstall": "After installing the app, return to this screen and tap “Open in app.”",
     "appStore": "Install from the App Store"
   },
