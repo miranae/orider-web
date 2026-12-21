@@ -38,7 +38,7 @@ jobs:
         with:
           repository: miranae/orider-web
           path: production-monitor-${{ github.run_id }}-${{ github.run_attempt }}
-          ref: a9474df35f561a8005bcb13f1cfd437b6530fb15 # reviewed checker code; caller cannot select executable code
+          ref: bba11fb35744bba7ebf191e032cedf04eb3ac785 # reviewed checker code; caller cannot select executable code
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
