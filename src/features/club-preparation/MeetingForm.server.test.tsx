@@ -75,7 +75,7 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
     render(
       <MeetingForm
         state={state}
-        initial={{ ...initial, title: "새 서버 내용" }}
+        initial={{ ...initial, place: "새 집결 장소" }}
         initialRevision={9}
         draftNamespace="user.club"
         onSave={retry}
@@ -93,6 +93,7 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
     expect(retry).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "최신 버전으로 변경 내용 검토" }));
     expect(screen.getByLabelText("모임 이름")).toHaveValue("수정하던 모임");
+    expect(screen.getByLabelText("집결 장소")).toHaveValue("새 집결 장소");
     fireEvent.click(screen.getAllByRole("button", { name: "모집글 미리보기" })[0]!);
     fireEvent.click(screen.getByRole("button", { name: "변경 내용 저장" }));
     await waitFor(() => expect(retry).toHaveBeenCalled());
@@ -101,6 +102,18 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
       expect(readDraft("user.club.edit-event").meeting).toBeUndefined(),
     );
   });
+  it("기준본이 없는 이전 초안은 최신 revision으로 덮어쓸 수 없다", () => {
+    writeDraft("user.club.edit-event", { ...initial, title: "이전 초안" }, 4);
+    const save = vi.fn();
+    render(<MeetingForm state={state} initial={{ ...initial, place: "새 집결 장소" }}
+      initialRevision={9} draftNamespace="user.club" onSave={save} onClose={vi.fn()} />);
+    fireEvent.click(screen.getAllByRole("button", { name: "모집글 미리보기" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "최신 버전으로 변경 내용 검토" }));
+    expect(screen.getByRole("button", { name: "변경 내용 저장" })).toBeDisabled();
+    expect(readDraft("user.club.edit-event")).toMatchObject({ baseRevision: 4, meeting: { title: "이전 초안" } });
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it("영어 작성 화면도 같은 작성 데이터 계약을 사용한다", async () => {
     await i18n.changeLanguage("en");
     try {

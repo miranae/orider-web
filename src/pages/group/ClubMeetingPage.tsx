@@ -363,6 +363,7 @@ function ClubMeetingContent({
           inviteManagerUid={canManageGroup(group, uid, role) ? uid : undefined}
           error={snapshot.error}
           reload={snapshot.reload}
+          refreshCurrentPage={snapshot.refreshCurrentPage}
           loadOlderNotices={snapshot.loadOlderNotices}
           onEdit={() =>
             navigate(`/club/${group.id}/meetings/${data.eventId}/edit`)
@@ -437,7 +438,7 @@ function ClubMeetingContent({
                 eventId = result.eventId;
               }
             } catch (error) {
-              if (mode === "edit") await snapshot.reload().catch(() => {});
+              if (mode === "edit") snapshot.refreshCurrentPage();
               if (mode === "new" && error instanceof Error &&
                 error.message.includes("같은 저장 요청으로 다른 모임을 만들 수 없습니다")) setCreateConflict(true);
               const code = (error as { code?: string })?.code;
@@ -479,6 +480,7 @@ function ServerMeetingDetail({
   en,
   error,
   reload,
+  refreshCurrentPage,
   loadOlderNotices,
   onEdit,
   onConfirmCourse,
@@ -494,6 +496,7 @@ function ServerMeetingDetail({
   en: boolean;
   error: unknown;
   reload: () => Promise<ClubMeetingSnapshot | undefined>;
+  refreshCurrentPage: () => void;
   loadOlderNotices: () => Promise<void>;
   onEdit: () => void;
   onConfirmCourse: () => void;
@@ -679,8 +682,8 @@ function ServerMeetingDetail({
       (data.rideStatus === "LIVE" || !(placeOfferDeadline(meeting, person) > now)))
     .map(person => [person.memberId, person.offerUntil])) : "[]";
   useEffect(() => {
-    if (expiredOffers !== "[]") void reload().catch(() => {});
-  }, [expiredOffers, reload]);
+    if (expiredOffers !== "[]") refreshCurrentPage();
+  }, [expiredOffers, refreshCurrentPage]);
   useEffect(() => {
     if (!recruitmentReview || (recruitmentAvailable && supportsReplacementControls(data) &&
         recruitmentReview.key === reviewKey)) return;
@@ -713,8 +716,12 @@ function ServerMeetingDetail({
           count: result.offeredCount,
         }) : clubText("replacement.saved"));
       } catch (reason) {
-        const code = (reason as { code?: string })?.code;
-        setRecruitmentMessage(clubText(code === "aborted" || code === "functions/aborted"
+        const rawCode = (reason as { code?: unknown })?.code;
+        const code = typeof rawCode === "string" && /^(functions\/)?(?:aborted|permission-denied|unavailable|deadline-exceeded|failed-precondition|unauthenticated|not-found|invalid-argument|internal)$/.test(rawCode)
+          ? rawCode.replace(/^functions\//, "") : "unknown";
+        logClientError("ClubMeetingDetail.recruitment", new Error("Recruitment change could not be verified"),
+          { code, choice }, services);
+        setRecruitmentMessage(clubText(code === "aborted"
           ? "replacement.reviewAgain" : "replacement.uncertain"));
       } finally {
         setRecruitmentReview(undefined);
@@ -887,7 +894,7 @@ function ServerMeetingDetail({
                         void run(async () => {
                           try { await clubMeetingAttendance(data.eventId, "accept-offer"); }
                           catch (error) {
-                            await reload().catch(() => {});
+                            refreshCurrentPage();
                             throw error;
                           }
                         });

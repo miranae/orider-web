@@ -167,6 +167,7 @@ export function useClubMeeting(id?: string) {
       if (replacementScenario) refresh();
       return fixtureSnapshot(id) ?? undefined;
     },
+    refreshCurrentPage: refresh,
     loadOlderNotices: async () => {},
   };
 }

@@ -7,6 +7,7 @@ export function draftScope(meeting: Meeting, existing: boolean): string {
 export function readDraft(scope: string): {
   meeting?: Meeting;
   baseRevision?: number;
+  editBase?: Meeting;
   autoPlace?: string;
   indoorMinutes?: string;
   originalIndoorCourseId?: string;
@@ -21,6 +22,8 @@ export function readDraft(scope: string): {
     const meeting = parseDraft(data);
     return {
       meeting,
+      editBase: typeof data === "object" && data !== null && "draftEditBase" in data
+        ? parseDraft(data.draftEditBase) : undefined,
       sourceDirect: scope.startsWith("source:") && typeof data === "object" && data !== null && "draftSourceDirect" in data ? data.draftSourceDirect === true : undefined,
       autoPlace: data && typeof data === "object" && "draftAutoPlace" in data
         && typeof data.draftAutoPlace === "string" && data.draftAutoPlace === meeting.place
@@ -53,12 +56,14 @@ export function writeDraft(
   indoorMinutes?: string,
   originalIndoorCourseId?: string,
   sourceDirect?: boolean,
+  editBase?: Meeting,
 ): void {
   const clean = parseDraft({ ...meeting, registrations: [], notices: [] });
   localStorage.setItem(
     PREFIX + scope,
     JSON.stringify({
       ...clean,
+      ...(editBase && { draftEditBase: parseDraft({ ...editBase, registrations: [], notices: [] }) }),
       ...(originalIndoorCourseId ? { originalIndoorCourseId } : {}),
       ...(indoorMinutes === undefined ? {} : { indoorMinutes }),
       ...(sourceDirect === undefined ? {} : { draftSourceDirect: sourceDirect }),

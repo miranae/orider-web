@@ -30,6 +30,8 @@ export function useClubMeeting(
     disconnected: code => worldDisconnect.current(code),
     phaseChanged: phase => worldPhase.current(phase),
   }, undefined, false, true);
+  const refreshInPlace = useRef<(() => void) | null>(null);
+  const refreshCurrentPage = useCallback(() => refreshInPlace.current?.(), []);
   const controller = useRef<((cursor?: string) => Promise<ClubMeetingSnapshot | undefined>) | null>(null);
   const [state, setState] = useState<{
     scope: string;
@@ -45,6 +47,7 @@ export function useClubMeeting(
   useEffect(() => {
     let disposed = false;
     let inFlight = false;
+    let refreshAfterRequest = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let wakeTimer: ReturnType<typeof setTimeout> | undefined;
     let completionExpiry: ReturnType<typeof setTimeout> | undefined;
@@ -157,7 +160,10 @@ export function useClubMeeting(
       } finally {
         if (valid() && generation === identity.generation) {
           inFlight = false;
-          schedule();
+          if (refreshAfterRequest) {
+            refreshAfterRequest = false;
+            refreshVisiblePage();
+          } else schedule();
         }
       }
     };
@@ -168,6 +174,16 @@ export function useClubMeeting(
       if (!stops.length) { signalFailures = 0; subscribe(); }
       return next;
     };
+    function refreshVisiblePage() {
+      if (!valid() || document.hidden || denied) return;
+      if (inFlight) {
+        refreshAfterRequest = true;
+        return;
+      }
+      // Read the currently visible notice page. request() records a sanitized read failure.
+      void request(false, data?.noticePageCursor ?? undefined).catch(() => {});
+    }
+    refreshInPlace.current = refreshVisiblePage;
     const changed = () => {
       if (!valid()) return;
       dirty = true;
@@ -327,10 +343,7 @@ export function useClubMeeting(
         lastWakeAt = Date.now();
         signalFailures = 0;
         subscribe();
-        void request(false).catch(error => {
-          // request() logs the sanitized failure before rejecting.
-          if (valid()) setState({ scope, data, loading: false, error });
-        });
+        refreshVisiblePage();
       }, 0);
     };
     const reconnect = () => {
@@ -347,6 +360,7 @@ export function useClubMeeting(
       worldPhase.current = () => {};
       stopSignal();
       controller.current = null;
+      refreshInPlace.current = null;
       clearTimer();
       clearTimeout(wakeTimer);
       clearTimeout(retrySignalTimer);
@@ -362,6 +376,7 @@ export function useClubMeeting(
     loading: state.scope !== scope || state.loading,
     error: state.scope === scope ? state.error : null,
     reload,
+    refreshCurrentPage,
     loadOlderNotices,
   };
 }

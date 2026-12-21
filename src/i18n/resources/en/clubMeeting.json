@@ -877,6 +877,8 @@
     "inspectTeams": "Review teams",
     "editConflict": "The meeting changed elsewhere. Your draft is preserved. Compare the preview with the latest meeting.",
     "reviewLatest": "Review changes against the latest version",
+    "editOverlap": "The draft has no saved base or changes fields that also changed on the server. Your draft is preserved. Review your inputs before restarting from the latest meeting.",
+    "discardStaleDraft": "Discard draft and edit the latest version",
     "editOffline": "Reconnect and check the latest meeting details."
   }
 }

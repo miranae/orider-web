@@ -56,6 +56,7 @@ vi.mock("../../features/club-preparation/useClubMeeting", () => ({
     loading: false,
     error: null,
     reload: control.reload,
+    refreshCurrentPage: control.reload,
     loadOlderNotices: control.loadOlderNotices,
   }),
 }));
