@@ -65,7 +65,7 @@ describe("서버 모임 읽기 상태", () => {
     await waitFor(() =>
       expect(getClubMeetingSnapshot).toHaveBeenCalledTimes(1),
     );
-    let refresh!: Promise<void>;
+    let refresh!: ReturnType<typeof result.current.reload>;
     act(() => {
       refresh = result.current.reload();
     });
@@ -127,6 +127,18 @@ describe("변경 신호 기반 스냅샷 비용", () => {
     act(() => { document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("focus")); });
     await tick();
   };
+
+  it("네트워크 복구 시 최신 모집 스냅샷을 읽는다", async () => {
+    const { result } = setup({ ...snapshot(1), runtimeWindow: null });
+    await tick();
+    vi.mocked(getClubMeetingSnapshot).mockResolvedValue({
+      ...snapshot(2), meeting: { ...newClubMeeting(), recruitment: "closed", replacementPaused: true },
+    });
+    act(() => window.dispatchEvent(new Event("online")));
+    await tick();
+    expect(result.current.data?.revision).toBe(2);
+    expect(result.current.data?.meeting.replacementPaused).toBe(true);
+  });
 
   it("월드 신호로 준비 화면을 갱신하고 신호 문서도 계속 들어 발행 실패로 대신 쓴 신호를 받는다(g1-web#4214)", async () => {
     const { result } = setup({ ...snapshot(1), snapshotSignalVersion: "1:0" });
@@ -267,7 +279,7 @@ describe("변경 신호 기반 스냅샷 비용", () => {
     const {result} = setup();
     await tick();
     vi.mocked(getClubMeetingSnapshot).mockImplementationOnce(() => new Promise(r => {resolve = r;}));
-    let pending!: Promise<void>;
+    let pending!: ReturnType<typeof result.current.reload>;
     act(() => {pending = result.current.reload();});
     signal(2);
     await act(async () => {resolve({...snapshot(2), snapshotSignalVersion: "2:0"}); await pending;});
@@ -477,7 +489,7 @@ describe("변경 신호 기반 스냅샷 비용", () => {
     const {result} = setup(); await tick();
     let resolve!: (value: ClubMeetingSnapshot) => void;
     vi.mocked(getClubMeetingSnapshot).mockImplementationOnce(() => new Promise(r => {resolve = r;}));
-    let pending!: Promise<void>;
+    let pending!: ReturnType<typeof result.current.reload>;
     act(() => {pending = result.current.reload();});
     act(() => signals.listeners[0]!.error({code: "permission-denied", message: "private roster"}));
     await act(async () => {resolve(snapshot(2)); await pending;});
@@ -550,7 +562,7 @@ describe("변경 신호 기반 스냅샷 비용", () => {
     emit("events/event", {info});
     let resolve!: (value: ClubMeetingSnapshot) => void;
     vi.mocked(getClubMeetingSnapshot).mockImplementationOnce(() => new Promise(r => {resolve = r;}));
-    let pending!: Promise<void>;
+    let pending!: ReturnType<typeof result.current.reload>;
     act(() => {pending = result.current.reload();});
     const next = {...original, revision: 2, isHost: false, meeting: {...original.meeting, hostId: "other"}};
     if (field === "creatorId") vi.mocked(getClubMeetingSnapshot).mockResolvedValueOnce(next);

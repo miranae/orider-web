@@ -1,3 +1,4 @@
+import MeetingCapacityPreview, { useMeetingCapacityImpact } from "./MeetingCapacityPreview";
 import type { MeetingSourceDraft } from "../../services/clubMeetingSource";
 import { MeetingSourceFields, MeetingSourceReview } from "./MeetingSourceReview";
 import { useTranslation } from "react-i18next";
@@ -107,7 +108,9 @@ export default function MeetingForm({
   const [recovery] = useState(() => readDraft(scope));
   const isConversion = !!conversion;
   const [sourceDirect, setSourceDirect] = useState(recovery.sourceDirect ?? false);
-  const [baseRevision] = useState(recovery.baseRevision ?? initialRevision);
+  const [baseRevision, setBaseRevision] = useState(recovery.baseRevision ?? initialRevision);
+  const [editBaseline, setEditBaseline] = useState(() => baseRevision === initialRevision ? initial : undefined);
+  const stale = existing && initialRevision !== undefined && baseRevision !== initialRevision;
   const [choices] = useState(() => readMeetingChoices(choicesUid));
   /** 새 모임은 지난번에 누른 실내·실외와 모임 종류를 골라 둔 채로 연다. */
   const withChoices = (meeting: Meeting): Meeting => {
@@ -129,6 +132,8 @@ export default function MeetingForm({
       : initial,
   ));
   const needsCourseStartPlace = reopen && missingCourseStartLocation(draft);
+  const capacityImpact = useMeetingCapacityImpact(initial, draft.capacity,
+    existing && !conversion && initialRevision !== undefined && draft.capacity !== initial.capacity);
   const [fullEditor, setFullEditor] = useState(() => reopen &&
     (!draft.venue || (draft.venue === "outdoor" && (!draft.place.trim() || needsCourseStartPlace))));
   const [stopText, setStopText] = useState(
@@ -407,7 +412,7 @@ export default function MeetingForm({
     goFix("place");
   };
   const submit = async () => {
-    if (conversion || savingRef.current || (requiresOutdoorConfirmation && !outdoorChangesConfirmed)) return;
+    if (conversion || savingRef.current || stale || capacityImpact?.shortfall || (requiresOutdoorConfirmation && !outdoorChangesConfirmed)) return;
     if (startNotFuture() || (indoorFollowUp && !validMinutes)) return;
     if (!draft.venue) {
       failWithFix(mt("실내 모임인지 실외 모임인지 선택해주세요."), "venue");
@@ -620,7 +625,7 @@ export default function MeetingForm({
         </Button>
         <Button
           variant="primary"
-          disabled={!!conversion || saving || (!existing && !dateConfirmed) || (requiresOutdoorConfirmation && !outdoorChangesConfirmed)}
+          disabled={!!conversion || saving || stale || !!capacityImpact?.shortfall || (!existing && !dateConfirmed) || (requiresOutdoorConfirmation && !outdoorChangesConfirmed)}
           loading={saving}
           onClick={() => void submit()}
         >
@@ -706,6 +711,26 @@ export default function MeetingForm({
               </p>
             )}
           </section>
+          {capacityImpact && <MeetingCapacityPreview impact={capacityImpact} meeting={initial} />}
+          {stale && <div>
+            <p role="alert">{journeyText("replacement.editConflict")}</p>
+            <Button disabled={saving} onClick={() => {
+              if (editBaseline) {
+                const currentDraft = { ...draft, courseStops: stopText.split("\n").map(line => line.trim()).filter(Boolean) };
+                const baselineStops = editBaseline.courseStops ?? [];
+                const changed = Object.entries(currentDraft).filter(([key, value]) =>
+                  key === "courseStops" ? JSON.stringify(value) !== JSON.stringify(baselineStops)
+                    : JSON.stringify(value) !== JSON.stringify(editBaseline[key as keyof Meeting]));
+                const nextDraft = { ...initial, ...Object.fromEntries(changed) };
+                setDraft(nextDraft);
+                setStopText(nextDraft.courseStops?.join("\n") ?? "");
+              }
+              setEditBaseline(initial);
+              setBaseRevision(initialRevision);
+              setSaveError("");
+              setPreview(false);
+            }}>{journeyText("replacement.reviewLatest")}</Button>
+          </div>}
           {saveError && (
             <div ref={previewErrorRef} className="cp-error" role="alert">
               <Resolvable resolve={fixResolve()}>{saveError}</Resolvable>

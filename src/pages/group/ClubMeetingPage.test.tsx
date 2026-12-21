@@ -16,6 +16,7 @@ import {
   cancelClubMeeting,
   clubMeetingAttendance,
   finishClubMeeting,
+  setClubMeetingRecruitment,
   createClubMeeting,
   listClubMeetings,
   updateClubMeeting,
@@ -818,6 +819,69 @@ describe("모임 상세의 읽는 순서", () => {
         notices: [{ id: "n", title: "출발 안내", body: "7시 출발", targets: ["test-uid"], confirmed: [] }], ...over } as never,
       members: [{ id: "test-uid", name: "실제 회원" }] };
   }
+  it.each([
+    [false, "최종 마감", "pause-replacements"],
+    [true, "기존 대기자 충원만 재개", "resume-replacements"],
+    [true, "신규 접수도 재개", "reopen-recruitment"],
+  ] as const)("충원 설정 %s에서 %s를 확인한 뒤 한 번 전송한다", async (paused, label, action) => {
+    detail(true, { date: "2090-01-01", recruitment: "closed", replacementPaused: paused });
+    control.reload.mockImplementation(async () => control.data);
+    show("detail", "/ko/club/club/meetings/event#meeting-host-tools");
+    fireEvent.click(await screen.findByRole("button", { name: label }));
+    expect(setClubMeetingRecruitment).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "변경 취소" }));
+    expect(setClubMeetingRecruitment).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: label }));
+    const save = screen.getByRole("button", { name: "모집 변경 저장" });
+    fireEvent.click(save);
+    fireEvent.click(save);
+    await waitFor(() => expect(setClubMeetingRecruitment).toHaveBeenCalledTimes(1));
+    expect(setClubMeetingRecruitment).toHaveBeenCalledWith("event", {
+      action, expectedRevision: 1, requestId: expect.any(String),
+    });
+  });
+
+  it("다른 기기의 수정이 저장 전 조회에서 발견되면 전환을 보내지 않는다", async () => {
+    detail(true, { date: "2090-01-01", recruitment: "closed", replacementPaused: false });
+    control.reload.mockResolvedValue({ ...control.data, revision: 2 });
+    show("detail", "/ko/club/club/meetings/event#meeting-host-tools");
+    fireEvent.click(await screen.findByRole("button", { name: "최종 마감" }));
+    fireEvent.click(screen.getByRole("button", { name: "모집 변경 저장" }));
+    await screen.findByText(/최신 정보를 확인한 뒤/);
+    expect(setClubMeetingRecruitment).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [true, undefined, "2090-01-01"],
+    [false, false, "2090-01-01"],
+    [true, false, "2000-01-01"],
+  ] as const)("미지원·일반 회원·출발 이후에는 최종 마감 제어가 없다", async (host, paused, date) => {
+    detail(host, { date, recruitment: "closed", replacementPaused: paused });
+    show("detail", "/ko/club/club/meetings/event#meeting-host-tools");
+    await screen.findByRole("heading", { name: "내 참석" });
+    expect(screen.queryByRole("button", { name: "최종 마감" })).not.toBeInTheDocument();
+  });
+
+  it("최종 마감 중 받은 제안은 출발 전에 수락하거나 철회할 수 있다", async () => {
+    detail(false, { date: "2090-01-01", recruitment: "closed", replacementPaused: true,
+      registrations: [{ ...registration, status: "offered", offerUntil: Date.now() + 60_000 }] });
+    show("detail");
+    const accept = await screen.findByRole("button", { name: /수락/ });
+    expect(screen.getByRole("button", { name: /대기.*취소|대기.*철회/ })).toBeVisible();
+    fireEvent.click(accept);
+    await waitFor(() => expect(clubMeetingAttendance).toHaveBeenCalledWith("event", "accept-offer"));
+  });
+
+  it("출발 시각이 지난 제안은 서버 기한이 남아도 수락하거나 기한을 표시하지 않는다", async () => {
+    detail(false, { date: "2000-01-01", recruitment: "closed", replacementPaused: true,
+      registrations: [{ ...registration, status: "offered", offerUntil: Date.now() + 60_000 }] });
+    show("detail");
+    await screen.findByText("자리 제안 수락이 종료됐습니다.");
+    expect(screen.queryByRole("button", { name: /수락/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/수락 기한/)).not.toBeInTheDocument();
+    expect(control.reload).toHaveBeenCalledOnce();
+  });
+
   it.each([true, false])("참석 → 집결·공지 → 참석자 순서로 읽는다 (주최자 %s)", async (isHost) => {
     detail(isHost);
     show("detail");

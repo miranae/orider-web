@@ -16,7 +16,7 @@ export type Recruitment = 'open' | 'waitlist' | 'closed';
 export type MeetingTeam = { id: string; name: string; capacity?: number; leaderId?: string; memberIds: string[] };
 /** 실내: 앱 실내 라이딩으로 함께 출발(가상 코스·출발 대기). 실외: 야외 집결. 기존 모임은 값이 없을 수 있다. */
 export type MeetingVenue = 'indoor' | 'outdoor';
-export type Meeting = { teams?: MeetingTeam[]; id: string; kindName?: string; venue?: MeetingVenue; hostId?: string; courseSource?: CourseSource; courseCheckpoints?: CourseCheckpoint[]; kindId: string; title: string; date: string; time: string; place: string; capacity: number; pace: string; description: string; courseReady: boolean; fee: number; joins: { id: string; place: string; time: string }[]; parking: string; weather: string; status: 'open' | 'cancelled'; recruitment?: Recruitment; registrations: Registration[]; notices: Notice[]; courseInfoVersion?: 1; distanceKm?: number; elevationGainM?: number; courseHighlights?: string; courseStops?: string[]; courseTrack?: CourseTrack; segments?: MeetingSegment[] };
+export type Meeting = { teams?: MeetingTeam[]; id: string; kindName?: string; venue?: MeetingVenue; hostId?: string; courseSource?: CourseSource; courseCheckpoints?: CourseCheckpoint[]; kindId: string; title: string; date: string; time: string; place: string; capacity: number; pace: string; description: string; courseReady: boolean; fee: number; joins: { id: string; place: string; time: string }[]; parking: string; weather: string; status: 'open' | 'cancelled'; recruitment?: Recruitment; replacementPaused?: boolean; registrations: Registration[]; notices: Notice[]; courseInfoVersion?: 1; distanceKm?: number; elevationGainM?: number; courseHighlights?: string; courseStops?: string[]; courseTrack?: CourseTrack; segments?: MeetingSegment[] };
 export type State = { version: 1; clubManagerIds?: string[]; kinds: Kind[]; members: Member[]; meetings: Meeting[]; now: number };
 export type Action = { type: 'recruitment' | 'join' | 'cancel' | 'accept' | 'report' | 'confirmPayment' | 'rejectPayment' | 'refund' | 'offer' | 'cancelMeeting' | 'notice' | 'ack' | 'travel'; meetingId: string; actor: string; target?: string; text?: string; title?: string; joinId?: string; outbound?: string; inbound?: string; noticeId?: string };
 export const meetingHostId = (m: Meeting): string => m.hostId ?? 'host';
@@ -87,7 +87,7 @@ export function transition(source: State, a: Action): State {
   }
   return state;
 }
-export function duplicateMeeting(m: Meeting, id: string): Meeting { return { ...structuredClone(m), id, hostId: undefined, title: `${m.title} (복사)`, status: 'open', registrations: [], notices: [], recruitment: 'open', weather: '', courseReady: false }; }
+export function duplicateMeeting(m: Meeting, id: string): Meeting { return { ...structuredClone(m), id, hostId: undefined, title: `${m.title} (복사)`, status: 'open', registrations: [], notices: [], recruitment: 'open', replacementPaused: undefined, weather: '', courseReady: false }; }
 /**
  * 실내 모임 코스 조건 — 앱이 출발 때 이 경로 하나로 가상 코스를 만든다(서버 `meetingVirtualCourse`).
  * 경로가 없거나 끊어진(구간이 둘 이상) 트랙이면 서버가 거부해 출발 시각에 시작하지 못한다(2026-11-14 COURSE_INVALID).

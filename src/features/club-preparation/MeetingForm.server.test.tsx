@@ -88,9 +88,15 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
     fireEvent.click(
       screen.getAllByRole("button", { name: "모집글 미리보기" })[0]!,
     );
+    expect(screen.getByRole("button", { name: "변경 내용 저장" })).toBeDisabled();
+    expect(readDraft("user.club.edit-event").baseRevision).toBe(4);
+    expect(retry).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "최신 버전으로 변경 내용 검토" }));
+    expect(screen.getByLabelText("모임 이름")).toHaveValue("수정하던 모임");
+    fireEvent.click(screen.getAllByRole("button", { name: "모집글 미리보기" })[0]!);
     fireEvent.click(screen.getByRole("button", { name: "변경 내용 저장" }));
     await waitFor(() => expect(retry).toHaveBeenCalled());
-    expect(retry.mock.calls[0]![1]).toBe(4);
+    expect(retry.mock.calls[0]![1]).toBe(9);
     await waitFor(() =>
       expect(readDraft("user.club.edit-event").meeting).toBeUndefined(),
     );

@@ -30,14 +30,14 @@ export function useClubMeeting(
     disconnected: code => worldDisconnect.current(code),
     phaseChanged: phase => worldPhase.current(phase),
   }, undefined, false, true);
-  const controller = useRef<((cursor?: string) => Promise<void>) | null>(null);
+  const controller = useRef<((cursor?: string) => Promise<ClubMeetingSnapshot | undefined>) | null>(null);
   const [state, setState] = useState<{
     scope: string;
     data: ClubMeetingSnapshot | null;
     loading: boolean;
     error: unknown;
   }>({ scope, data: null, loading: true, error: null });
-  const reload = useCallback(async () => { await controller.current?.(); }, []);
+  const reload = useCallback(async () => controller.current?.(), []);
   const loadOlderNotices = useCallback(async () => {
     if (state.scope === scope && state.data?.noticeNextCursor) await controller.current?.(state.data.noticeNextCursor);
   }, [scope, state]);
@@ -138,6 +138,7 @@ export function useClubMeeting(
         if (newerSignal(next.snapshotSignalVersion, consumedSignalVersion)) consumedSignalVersion = next.snapshotSignalVersion;
         if (hasNewerSignal()) dirty = true;
         setState({ scope, data, loading: false, error: null });
+        return next;
       } catch (error) {
         if (valid() && generation === identity.generation) {
           const code = String((error as { code?: unknown })?.code ?? "");
@@ -163,8 +164,9 @@ export function useClubMeeting(
     setState({ scope, data: null, loading: Boolean(uid && groupId && eventId), error: null });
     if (!uid || !groupId || !eventId) return;
     controller.current = async cursor => {
-      await request(true, cursor);
+      const next = await request(true, cursor);
       if (!stops.length) { signalFailures = 0; subscribe(); }
+      return next;
     };
     const changed = () => {
       if (!valid()) return;
@@ -331,8 +333,13 @@ export function useClubMeeting(
         });
       }, 0);
     };
+    const reconnect = () => {
+      lastWakeAt = -Infinity;
+      wake();
+    };
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("focus", wake);
+    window.addEventListener("online", reconnect);
     return () => {
       disposed = true;
       worldChange.current = () => {};
@@ -347,6 +354,7 @@ export function useClubMeeting(
       stops.forEach(stop => stop());
       document.removeEventListener("visibilitychange", wake);
       window.removeEventListener("focus", wake);
+      window.removeEventListener("online", reconnect);
     };
   }, [scope, uid, groupId, eventId, getClubMeetingSnapshot, services]);
   return {
