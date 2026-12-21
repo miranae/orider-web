@@ -1,3 +1,5 @@
+import { useReducer } from "react";
+import type { RecruitmentTransition } from "../../src/services/clubMeetings";
 import { newClubMeeting } from "../../src/features/club-preparation/meetingCopy";
 import type { ClubCafeSchedule } from "../../shared/clubCafeSchedule";
 import type { MeetingSourceResponse } from "../../src/services/clubMeetingSource";
@@ -59,6 +61,19 @@ const departure: Meeting = {
   notices: [{ id: "departure-notice", title: params.has("cancelled") ? "우천으로 전체 취소" : "출발 안내",
     body: "모임 공지를 확인해 주세요.", targets: [user.uid], confirmed: [], at: 1 }],
 };
+const replacementScenario = params.has("replacement");
+let departureRevision = 1;
+if (replacementScenario) {
+  departure.recruitment = "open";
+  departure.replacementPaused = false;
+  departure.capacity = 10;
+  departure.registrations.splice(10, 1, ...Array.from({ length: 7 }, (_, index): Registration => ({
+    ...departureRider(`wait-${index}`, index + 11), status: "waiting",
+  })));
+  departure.registrations[9]!.status = "cancelled";
+  departure.registrations[10]!.status = "offered";
+  departure.registrations[10]!.offerUntil = Date.now() + 30 * 60_000;
+}
 let created: Meeting | undefined;
 let failNextCreation = params.has("fail-first-create");
 let rejectNextCreation = params.has("reject-first-create");
@@ -69,9 +84,36 @@ const api = {
   getClubMeetingRecap: async () => ({ state: "ready", publicRiders: [], nameOnlyRiders: [] }),
   getClubMeetingDiscord: async () => ({ available: false }),
   getClubMeetingSnapshot: async (id: string) => {
-    const { data } = useClubMeeting(id);
+    const data = fixtureSnapshot(id);
     if (!data) throw new Error("Fixture meeting unavailable");
     return data;
+  },
+  setClubMeetingRecruitment: async (eventId: string, selection: NonNullable<Meeting["recruitment"]> | RecruitmentTransition) => {
+    if (!replacementScenario || eventId !== departure.id) throw new Error("Unexpected recruitment change");
+    if (typeof selection === "string") {
+      departure.recruitment = selection;
+      departureRevision++;
+      return;
+    }
+    if (selection.expectedRevision !== departureRevision) throw Object.assign(new Error("Stale version"), { code: "aborted" });
+    departure.recruitment = selection.action === "reopen-recruitment" ? "open" : "closed";
+    departure.replacementPaused = selection.action === "pause-replacements";
+    const waiting = departure.registrations.filter(person => person.status === "waiting");
+    const occupied = departure.registrations.filter(person => person.status === "joined" || person.status === "offered").length;
+    const offered = departure.replacementPaused ? [] : waiting.slice(0, departure.capacity - occupied);
+    offered.forEach(person => {
+      person.status = "offered";
+      person.offerUntil = Date.now() + 30 * 60_000;
+    });
+    const accepted = offered[0];
+    if (accepted) accepted.status = "joined"; // Another rider accepts before the next fixture read.
+    return { recruitment: departure.recruitment, replacementPaused: departure.replacementPaused,
+      revision: ++departureRevision, offeredCount: offered.length, changed: true };
+  },
+  updateClubMeeting: async (eventId: string, meeting: Meeting, expectedRevision: number) => {
+    if (!replacementScenario || eventId !== departure.id || expectedRevision !== departureRevision) throw new Error("Unexpected edit");
+    departure.capacity = meeting.capacity;
+    return { revision: ++departureRevision };
   },
   createClubMeeting: async (groupId: string, meeting: Meeting, requestId?: string) => {
     if (params.has("converted") && groupId === group.id) {
@@ -101,25 +143,34 @@ const api = {
 };
 export const useClubMeetingsApi = () => api;
 export const getVisibleEventPage = async () => ({ docs: [], nextCursor: null });
-export const useClubMeeting = (id?: string) => {
+function fixtureSnapshot(id?: string) {
   const finished = id === past.id && params.has("past");
   const showingDeparture = id === departure.id && params.has("departure");
   const stored = params.has("converted") && id === "created" && localStorage.getItem("fixture.indoor.created");
   const meeting = showingDeparture ? departure : finished ? past : created?.id === id ? created : stored
     ? { ...JSON.parse(stored).meeting as Meeting, id: "created", hostId: "fixture-member" } : undefined;
-  return {
-    data: meeting ? {
-      eventId: id, groupId: group.id, meeting, revision: 1, isHost: !showingDeparture || role === "leader",
+  return meeting ? {
+      eventId: id, groupId: group.id, meeting: structuredClone(meeting), revision: showingDeparture ? departureRevision : 1, isHost: !showingDeparture || role === "leader",
       rideStatus: meeting.status === "cancelled" ? "CANCELLED" : (finished || (showingDeparture && params.has("finished"))) ? "FINISHED" : "OPEN",
       noticeNextCursor: showingDeparture && role === "leader" ? "older" : undefined,
       members: [
         { id: user.uid, name: user.displayName },
         ...(showingDeparture ? [{ id: "offered", name: "제안받은 회원" }] : []),
       ],
-    } : null,
-    loading: false, error: null, reload: async () => {}, loadOlderNotices: async () => {},
+    } : null;
+}
+export function useClubMeeting(id?: string) {
+  const [, refresh] = useReducer((count: number) => count + 1, 0);
+  return {
+    data: fixtureSnapshot(id), loading: false, error: null,
+    reload: async () => {
+      if (replacementScenario) refresh();
+      return fixtureSnapshot(id) ?? undefined;
+    },
+    refreshCurrentPage: refresh,
+    loadOlderNotices: async () => {},
   };
-};
+}
 
 const articleId = "31371";
 const cafeUrl = "https://cafe.naver.com/clublara";

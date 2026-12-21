@@ -44,7 +44,7 @@ import MeetingPeople from "../../features/club-preparation/MeetingPeople";
 import MeetingTeams from "../../features/club-preparation/MeetingTeams";
 import HostPreparationChecklist, { PreparationLinks, preparationFollowUps } from "../../features/club-preparation/HostPreparationChecklist";
 import MyMeetingPreparation from "../../features/club-preparation/MyMeetingPreparation";
-import { usePlaceOfferClock } from "../../features/club-preparation/meetingPreparation";
+import { meetingSeatCounts, placeOfferDeadline, usePlaceOfferClock } from "../../features/club-preparation/meetingPreparation";
 import CoursePreview, {
   CourseSummary,
 } from "../../features/club-preparation/CoursePreview";
@@ -58,8 +58,10 @@ import {
 } from "../../features/club-preparation/meetingCopy";
 import { meetingErrorMessage } from "../../features/club-preparation/meetingMessages";
 import type { State } from "../../features/club-preparation/domain";
+import { meetingStartMs } from "../../features/club-preparation/meetingSchedule";
+import MeetingRecruitmentControls, { recruitmentBeforeDeparture, recruitmentReviewKey, supportsReplacementControls, type RecruitmentChoice } from "../../features/club-preparation/MeetingRecruitmentControls";
 import {
-  type ClubMeetingSnapshot,
+  isRecruitmentMode, type ClubMeetingSnapshot,
 } from "../../services/clubMeetings";
 import { useClubMeetingsApi } from "../../features/club-preparation/useClubMeetingsApi";
 import "../../features/club-preparation/clubPreparation.css";
@@ -266,7 +268,8 @@ function ClubMeetingContent({
   const showInviteResult = data?.meeting.status !== "cancelled" && data?.rideStatus !== "CANCELLED" && data?.rideStatus !== "FINISHED" && (
     resultAttendance === "attending" && registration?.status === "joined"
     || resultAttendance === "waiting" && registration?.status === "waiting"
-    || resultAttendance === "offered" && registration?.status === "offered");
+    || resultAttendance === "offered" && data && data.rideStatus !== "LIVE" &&
+      placeOfferDeadline(data.meeting, registration) > Date.now());
   const indoorSource = indoorFollowUpSource(data, group.id, sourceId, group.isActive !== false && !snapshot.error, readIndoorConversion);
   if (indoorFollowUp && (!indoorSource || !readIndoorConversion || !sourceId)) {
     return <EmptyState title={clubText("indoorFollowUp.unavailable")}
@@ -360,6 +363,7 @@ function ClubMeetingContent({
           inviteManagerUid={canManageGroup(group, uid, role) ? uid : undefined}
           error={snapshot.error}
           reload={snapshot.reload}
+          refreshCurrentPage={snapshot.refreshCurrentPage}
           loadOlderNotices={snapshot.loadOlderNotices}
           onEdit={() =>
             navigate(`/club/${group.id}/meetings/${data.eventId}/edit`)
@@ -411,6 +415,14 @@ function ClubMeetingContent({
               if (mode === "edit" && data) {
                 if (baseRevision === undefined)
                   throw new Error("Missing edit revision");
+                if (navigator.onLine === false) throw Object.assign(new Error("Offline"), { code: "club-meeting/offline" });
+                if (meeting.capacity !== data.meeting.capacity) {
+                  const latest = await snapshot.reload();
+                  if (!latest?.isHost || latest.revision !== baseRevision ||
+                      recruitmentReviewKey(data, Date.now()) !== recruitmentReviewKey(latest, Date.now())) {
+                    throw Object.assign(new Error("Capacity review is stale"), { code: "club-meeting/stale-preview" });
+                  }
+                }
                 await updateClubMeeting(data.eventId, meeting, baseRevision);
                 eventId = data.eventId;
               } else {
@@ -426,9 +438,13 @@ function ClubMeetingContent({
                 eventId = result.eventId;
               }
             } catch (error) {
+              if (mode === "edit") snapshot.refreshCurrentPage();
               if (mode === "new" && error instanceof Error &&
                 error.message.includes("같은 저장 요청으로 다른 모임을 만들 수 없습니다")) setCreateConflict(true);
-              throw new Error(meetingErrorMessage(error, en));
+              const code = (error as { code?: string })?.code;
+              throw new Error(code === "club-meeting/stale-preview" ? clubText("replacement.editConflict")
+                : code === "club-meeting/offline" ? clubText("replacement.editOffline")
+                : meetingErrorMessage(error, en));
             }
             if (!mounted.current || currentAuthoringScope.current !== authoringScope) return;
             const completion = { scope: authoringScope, eventId };
@@ -464,6 +480,7 @@ function ServerMeetingDetail({
   en,
   error,
   reload,
+  refreshCurrentPage,
   loadOlderNotices,
   onEdit,
   onConfirmCourse,
@@ -478,7 +495,8 @@ function ServerMeetingDetail({
   uid: string;
   en: boolean;
   error: unknown;
-  reload: () => Promise<void>;
+  reload: () => Promise<ClubMeetingSnapshot | undefined>;
+  refreshCurrentPage: () => void;
   loadOlderNotices: () => Promise<void>;
   onEdit: () => void;
   onConfirmCourse: () => void;
@@ -512,6 +530,8 @@ function ServerMeetingDetail({
       setCancellationSnapshot(undefined);
     }
   }, [cancellationSnapshot, data, pending, error]);
+  const [recruitmentReview, setRecruitmentReview] = useState<{ choice: RecruitmentChoice; key: string }>();
+  const [recruitmentMessage, setRecruitmentMessage] = useState("");
   const travelSaveAwaitingSnapshot = useRef(false);
   const travelScope = current?.status === "joined"
     ? JSON.stringify([current.attendanceGeneration, current.order])
@@ -625,9 +645,7 @@ function ServerMeetingDetail({
   const waiting = meeting.registrations
     .filter((item) => item.status === "waiting" || item.status === "offered")
     .sort((a, b) => a.order - b.order);
-  const occupied =
-    joined.length +
-    meeting.registrations.filter((item) => item.status === "offered").length;
+
   const teamBoard = (
       <MeetingTeams
         meeting={meeting}
@@ -637,7 +655,7 @@ function ServerMeetingDetail({
         revision={data.revision}
         disabled={busy || !live}
         english={en}
-        onReload={reload}
+        onReload={async () => { await reload(); }}
         onSave={async (teams, expectedRevision) => {
           await saveClubMeetingTeams({
             eventId: data.eventId,
@@ -651,8 +669,68 @@ function ServerMeetingDetail({
   // 첫 합류 지점은 모임의 집결 장소와 같다 — 다른 합류 지점이 있을 때만 따로 알린다.
   const extraJoins = meeting.joins.length > 1;
   const hostPreparation = data.isHost && live ? meeting : undefined;
-  const now = usePlaceOfferClock(hostPreparation);
-  const followUps = hostPreparation ? preparationFollowUps(hostPreparation, now) : undefined;
+  const now = usePlaceOfferClock(live ? meeting : undefined);
+  const { reserved } = meetingSeatCounts(meeting, now);
+  const occupied = joined.length + (data.rideStatus === "LIVE" ? 0 : reserved);
+  const deadline = placeOfferDeadline(meeting, current);
+  const canAccept = data.rideStatus !== "LIVE" && deadline > now;
+  const beforeStart = data.rideStatus !== "LIVE" && meetingStartMs(meeting.date, meeting.time) > now;
+  const recruitmentAvailable = live && recruitmentBeforeDeparture(data, now);
+  const reviewKey = recruitmentReviewKey(data, now);
+  const expiredOffers = live ? JSON.stringify(meeting.registrations
+    .filter(person => person.status === "offered" &&
+      (data.rideStatus === "LIVE" || !(placeOfferDeadline(meeting, person) > now)))
+    .map(person => [person.memberId, person.offerUntil])) : "[]";
+  useEffect(() => {
+    if (expiredOffers !== "[]") refreshCurrentPage();
+  }, [expiredOffers, refreshCurrentPage]);
+  useEffect(() => {
+    if (!recruitmentReview || (recruitmentAvailable && supportsReplacementControls(data) &&
+        recruitmentReview.key === reviewKey)) return;
+    setRecruitmentReview(undefined);
+    setRecruitmentMessage(clubText("replacement.reviewAgain"));
+  }, [data, reviewKey, recruitmentAvailable, recruitmentReview, clubText]);
+
+  const confirmRecruitment = (choice: RecruitmentChoice) => {
+    if (navigator.onLine === false || !recruitmentBeforeDeparture(data, Date.now())) return;
+    if (!recruitmentReview && isRecruitmentMode(choice) && meeting.replacementPaused === undefined) {
+      void run(() => setClubMeetingRecruitment(data.eventId, choice));
+      return;
+    }
+    if (recruitmentReview?.choice !== choice) return;
+    void run(async () => {
+      setRecruitmentMessage("");
+      try {
+        const latest = await reload();
+        if (!latest || !supportsReplacementControls(latest) ||
+            !recruitmentBeforeDeparture(latest, Date.now()) ||
+            recruitmentReview.key !== recruitmentReviewKey(latest, Date.now())) {
+          setRecruitmentMessage(clubText("replacement.reviewAgain"));
+          return;
+        }
+        if (navigator.onLine === false) return;
+        const result = await setClubMeetingRecruitment(latest.eventId, isRecruitmentMode(choice) ? choice : {
+          action: choice, requestId: crypto.randomUUID(), expectedRevision: latest.revision,
+        });
+        setRecruitmentMessage(result ? clubText(result.changed ? "replacement.applied" : "replacement.same", {
+          count: result.offeredCount,
+        }) : clubText("replacement.saved"));
+      } catch (reason) {
+        const rawCode = (reason as { code?: unknown })?.code;
+        const code = typeof rawCode === "string" && /^(functions\/)?(?:aborted|permission-denied|unavailable|deadline-exceeded|failed-precondition|unauthenticated|not-found|invalid-argument|internal)$/.test(rawCode)
+          ? rawCode.replace(/^functions\//, "") : "unknown";
+        logClientError("ClubMeetingDetail.recruitment", new Error("Recruitment change could not be verified"),
+          { code, choice }, services);
+        setRecruitmentMessage(clubText(code === "aborted"
+          ? "replacement.reviewAgain" : "replacement.uncertain"));
+      } finally {
+        setRecruitmentReview(undefined);
+        await reload();
+      }
+    }, false);
+  };
+  const rosterNow = data.rideStatus === "LIVE" ? Infinity : now;
+  const followUps = hostPreparation ? preparationFollowUps(hostPreparation, rosterNow) : undefined;
   const noticePageLimited = Boolean(data.noticeNextCursor || data.noticePageCursor);
   return (
     <div
@@ -774,12 +852,14 @@ function ServerMeetingDetail({
                     : current?.status === "waiting"
                       ? clubText("clubMeetingPageCopy.waitlist_position", { value1: waiting.findIndex((item) => item.memberId === uid) + 1 })
                       : current?.status === "offered"
-                        ? clubText("clubMeetingPageCopy.a_place_has_been_offered_to")
+                        ? clubText(canAccept ? "clubMeetingPageCopy.a_place_has_been_offered_to" : beforeStart ? "replacement.checkingOffer" : "replacement.offerEnded")
                         : clubText("clubMeetingPageCopy.ready_to_ride_together")}
             </p>
+            {attendanceOpen && current?.status === "waiting" && meeting.replacementPaused === true &&
+              <p>{clubText("replacement.paused")}</p>}
             {attendanceOpen && (
               <div className="cp-actions">
-                {(!current || current.status === "cancelled") &&
+                {beforeStart && (!current || current.status === "cancelled") &&
                   meeting.recruitment !== "closed" && (
                     <Button
                       variant="primary"
@@ -797,24 +877,28 @@ function ServerMeetingDetail({
                         : clubText("clubMeetingPageCopy.join_meeting")}
                     </Button>
                   )}
-                {current?.status === "offered" && (
+                {canAccept && (
                   <>
                     <span>
                       {clubText("clubMeetingPageCopy.accept_by")}{" "}
-                      {current.offerUntil
-                        ? new Date(current.offerUntil).toLocaleTimeString(
-                            en ? "en-US" : "ko-KR",
-                          )
-                        : clubText("clubMeetingPageCopy.checking")}
+                      {new Date(deadline).toLocaleTimeString(en ? "en-US" : "ko-KR", { timeZone: "Asia/Seoul" })}
                     </span>
                     <Button
                       variant="primary"
                       disabled={busy}
-                      onClick={() =>
-                        void run(() =>
-                          clubMeetingAttendance(data.eventId, "accept-offer"),
-                        )
-                      }
+                      onClick={() => {
+                        if (deadline <= Date.now()) {
+                          void run(reload, false);
+                          return;
+                        }
+                        void run(async () => {
+                          try { await clubMeetingAttendance(data.eventId, "accept-offer"); }
+                          catch (error) {
+                            refreshCurrentPage();
+                            throw error;
+                          }
+                        });
+                      }}
                     >
                       {clubText("clubMeetingPageCopy.accept_place")}
                     </Button>
@@ -1078,7 +1162,7 @@ function ServerMeetingDetail({
           />
         </div>
         <aside className="cp-meeting-sidebar">
-          <MeetingPeople state={state} meeting={meeting} actor={uid} phase={cancelled ? "cancelled" : completed ? "completed" : "active"} />
+          <MeetingPeople state={state} now={rosterNow} meeting={meeting} actor={uid} phase={cancelled ? "cancelled" : completed ? "completed" : "active"} />
           {/* 주최자의 조 편성은 아래 「모임 관리」에서 한다. */}
           {!data.isHost && teamBoard}
         </aside>
@@ -1091,40 +1175,22 @@ function ServerMeetingDetail({
           variant="panel"
           title={<span role="heading" aria-level={2}>{clubText("clubMeetingPageCopy.manage_meeting")}</span>}
         >
-          {live && <Card>
-            <Field
-              label={clubText("clubMeetingPageCopy.registration")}
-              htmlFor="meeting-recruitment"
-            >
-              <Select
-                id="meeting-recruitment"
-                disabled={busy}
-                value={meeting.recruitment ?? "open"}
-                onChange={(event) =>
-                  void run(() =>
-                    setClubMeetingRecruitment(
-                      data.eventId,
-                      event.target.value as "open" | "waitlist" | "closed",
-                    ),
-                  )
-                }
-              >
-                <option value="open">
-                  {clubText("clubMeetingPageCopy.attendance_and_waitlist")}
-                </option>
-                <option value="waitlist">
-                  {clubText("clubMeetingPageCopy.waitlist_only")}
-                </option>
-                <option value="closed">
-                  {clubText("clubMeetingPageCopy.close_new_registrations")}
-                </option>
-              </Select>
-            </Field>
-          </Card>}
+          {recruitmentAvailable && <MeetingRecruitmentControls
+            data={data} now={now} busy={busy || navigator.onLine === false}
+            choice={recruitmentReview?.key === reviewKey ? recruitmentReview.choice : undefined}
+            message={recruitmentMessage}
+            onChoose={choice => {
+              setRecruitmentMessage("");
+              setRecruitmentReview(choice ? { choice, key: reviewKey } : undefined);
+            }}
+            onConfirm={confirmRecruitment}
+            onReload={() => void run(reload, false)}
+          />}
           {followUps && (
             <HostPreparationChecklist meeting={meeting} members={data.members}
               followUps={followUps} noticePageLimited={noticePageLimited} />
           )}
+          {live && meeting.teams?.length ? <a href="#meeting-teams">{clubText("replacement.inspectTeams")}</a> : null}
           {teamBoard}
           <Card>
             <Disclosure id="meeting-travel" tabIndex={-1} title={clubText("clubMeetingPageCopy.meeting_points_and_travel_plans")}>

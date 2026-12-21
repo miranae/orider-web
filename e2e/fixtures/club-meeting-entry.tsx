@@ -84,6 +84,7 @@ createRoot(document.getElementById("root")!).render(
       <Route path="/:lang/clubs" element={<Clubs />} />
       <Route path="/:lang/club/:groupId" element={<ClubHomePage />} />
       <Route path="/:lang/club/:groupId/meetings/new" element={<ClubMeetingPage mode="new" readIndoorConversion={readIndoorConversion} />} />
+      <Route path="/:lang/club/:groupId/meetings/:meetingId/edit" element={<ClubMeetingPage mode="edit" />} />
       <Route path="/:lang/club/:groupId/meetings/:meetingId" element={<ClubMeetingPage readIndoorConversion={readIndoorConversion} />}  />
       <Route path="/:lang/embed/clubs/:groupId/*" element={<EmbeddedClubFixture />} />
       <Route path="/:lang/embed/event/meeting/:groupId/:meetingId" element={<ClubMeetingPage />} />
