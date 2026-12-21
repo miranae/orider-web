@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { getClubMeetingSourceDraft } from "../../services/clubMeetingSource";
-import { Stack } from "../../theme";
+import { Alert, Stack } from "../../theme";
 import type { State } from "./domain";
 import { recoverSourceSubmission, ResolvedMeetingSource, sourceDraftNamespace } from "./MeetingSourceAuthoring";
 import { finishSourceSubmission } from "./meetingDrafts";
@@ -32,6 +32,7 @@ export default function Tour08MeetingAuthoring({ uid, groupId, state, english, o
       return { url: product.url, selNum, sourceKey };
     }
   });
+  const [saveRejected, setSaveRejected] = useState(false);
   const [lookupVersion, setLookupVersion] = useState(0);
   const open = (eventId: string) => {
     const viewer = services.auth.currentUser;
@@ -43,27 +44,32 @@ export default function Tour08MeetingAuthoring({ uid, groupId, state, english, o
   const place = schedule?.rideStartPlace.trim() ?? "";
   const time = schedule?.rideStart.slice(11) ?? "";
   const date = schedule?.rideStart.slice(0, 10);
-  const note = schedule && [
+  const note = schedule && [[
     schedule.trainDeparture && t("trainDeparture") + " · " + schedule.trainDeparture.replace("T", " "),
     schedule.trainArrival && t("trainArrival") + " · " + schedule.trainArrival.replace("T", " "),
     t("rideReturn") + " · " + schedule.rideReturn.replace("T", " ") + " KST",
     t("regroupPlace") + " · " + schedule.regroupPlace.trim(),
     schedule.returnTrain && t("returnTrain") + " · " + schedule.returnTrain.replace("T", " "),
     schedule.courseCandidate && t("courseCandidate") + " · " + schedule.courseCandidate.trim(),
-  ].filter(Boolean).join("\n");
+  ].filter(Boolean).join("\n"), schedule.timetable.trim()].filter(Boolean).join("\n\n");
 
   const refresh = () => {
     setPendingSource(undefined);
     setReview(undefined);
     setLookupVersion(value => value + 1);
   };
+  const onRejected = () => {
+    setSaveRejected(true);
+    refresh();
+  };
   if (pendingSource) return <ResolvedMeetingSource {...pendingSource} uid={uid} groupId={groupId}
-    state={state} english={english} onClose={onClose} onComplete={open} refresh={refresh} />;
+    state={state} english={english} onClose={onClose} onComplete={open} refresh={refresh} onRejected={onRejected} />;
   return <Stack>
     <div hidden={!!review}>
+      {saveRejected && <Alert variant="warning">{t("saveRejected")}</Alert>}
       <Tour08SourcePicker key={lookupVersion} userId={uid} groupId={groupId}
         getSourceDraft={request => getClubMeetingSourceDraft(request, services)}
-        onReview={setReview} onCancel={onClose}
+        onReview={next => { setSaveRejected(false); setReview(next); }} onCancel={onClose}
         onExisting={(meeting, selection) => {
           const key = `tour08:${selection.goodsNum}:${selection.selNum}`;
           const namespace = sourceDraftNamespace(uid, groupId, key);
@@ -83,7 +89,7 @@ export default function Tour08MeetingAuthoring({ uid, groupId, state, english, o
         joins: [{ id: "main", place, time }] }}
       returnAt={schedule.returnsAt} scheduleNote={note}
       onClose={() => setReview(undefined)}
-      refresh={refresh}
+      refresh={refresh} onRejected={onRejected}
       onComplete={open} />}
   </Stack>;
 }

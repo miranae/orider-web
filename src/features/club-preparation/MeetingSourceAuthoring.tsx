@@ -87,7 +87,7 @@ export function recoverSourceSubmission(uid: string, groupId: string, url: strin
 
 export function ResolvedMeetingSource({
   groupId, uid, state, english, onClose, onComplete, refresh, response, selectedDate, url,
-  sourceKey, selNum, loading, failed, initial, scheduleNote, returnAt,
+  sourceKey, selNum, loading, failed, initial, scheduleNote, returnAt, onRejected,
 }: {
   groupId: string;
   uid: string;
@@ -106,6 +106,7 @@ export function ResolvedMeetingSource({
   initial?: Meeting;
   scheduleNote?: string;
   returnAt?: string;
+  onRejected?: () => void;
 }) {
   const services = useFirebaseServices();
   const baseNamespace = sourceDraftNamespace(uid, groupId, sourceKey);
@@ -165,8 +166,11 @@ export function ResolvedMeetingSource({
         finishSourceSubmission(baseNamespace, submission, false);
       } catch { /* Keep the current screen blocked if local storage is unavailable. */ }
       if (failure === "cancelled") throw new Error(label("원문에 취소가 표시되었습니다.", "The source was marked cancelled."));
-      if (failure === "rejected" && selNum) {
-        refresh();
+      if (failure === "rejected" && onRejected) {
+        logClientError("MeetingSourceAuthoring.save", new Error("Meeting source submission rejected"), {
+          code: firebaseDiagnosticCode(error),
+        }, services, viewer);
+        onRejected();
         return;
       }
       if (failure === "rejected") throw new Error(label(

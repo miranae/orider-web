@@ -788,6 +788,7 @@
     "appStore": "Instalar desde App Store"
   },
   "tour08": {
+    "saveRejected": "Cambió la fuente o el contenido de la quedada. Se conservó el borrador. Vuelve a consultar la salida.",
     "entry": "Crear desde un viaje de Tour08",
     "descriptionTooLong": "Limita la descripción y los detalles de regreso a 12.000 caracteres.",
     "url": "URL del producto o de la salida de Tour08",

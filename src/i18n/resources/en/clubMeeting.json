@@ -788,6 +788,7 @@
     "appStore": "Install from the App Store"
   },
   "tour08": {
+    "saveRejected": "The source or meeting details changed. Your draft is saved. Check the departure again before saving.",
     "entry": "Create from a Tour08 trip",
     "descriptionTooLong": "Keep the meeting description and return details within 12,000 characters.",
     "url": "Tour08 product or departure URL",

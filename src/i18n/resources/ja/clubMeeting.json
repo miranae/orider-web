@@ -788,6 +788,7 @@
     "appStore": "App Storeからインストール"
   },
   "tour08": {
+    "saveRejected": "元の情報や入力内容が変更されました。下書きを確認し、出発回を再検索してください。",
     "entry": "Tour08の商品から作成",
     "descriptionTooLong": "復帰案内を含めて紹介文を12,000文字以内にしてください。",
     "url": "Tour08の商品または出発回のURL",

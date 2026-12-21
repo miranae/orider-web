@@ -99,6 +99,9 @@ const api = {
       throw new Error("Unexpected source request");
     const calls = Number(localStorage.getItem("fixture.lara.calls") ?? "0");
     localStorage.setItem("fixture.lara.calls", String(calls + 1));
+    if (tour08 && params.has("reject-first-source-save") && calls === 0) throw Object.assign(new Error("Verify the latest source"), {
+      code: "functions/failed-precondition", details: { reason: "SOURCE_REFRESH_REQUIRED" },
+    });
     if (params.has("denied-before-save")) throw Object.assign(new Error("Membership ended"), { code: "functions/permission-denied" });
     if (params.has("cancel-before-save")) throw Object.assign(new Error("Cancelled source"), {
       code: "functions/failed-precondition", details: { reason: "SOURCE_SCHEDULE_CANCELLED" },
