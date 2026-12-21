@@ -3,6 +3,8 @@ import {
   isDepartureDecision, isDepartureVersion,
   type DepartureChange, type DepartureDecision, type DepartureRequest,
 } from "../../services/clubMeetingDecision";
+import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
+import { logClientError } from "../../services/errorLogger";
 import type { ClubMeetingSnapshot } from "../../services/clubMeetings";
 import { useClubMeetingsApi } from "./useClubMeetingsApi";
 import { decisionErrorCode } from "./departureDecision";
@@ -17,6 +19,7 @@ export function useDepartureDecision(
   reloadSnapshot: () => Promise<ClubMeetingSnapshot | undefined>,
 ) {
   const api = useClubMeetingsApi();
+  const services = useFirebaseServices();
   const [read, setRead] = useState<Read>();
   const [reading, setReading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -52,14 +55,16 @@ export function useDepartureDecision(
       savedSinceRead.current = false;
       setProblem(previous => previous === "readFailed" ||
         (previous === "savedRefreshFailed" && snapshot.departureDecision!.version >= next.version) ? undefined : previous);
-    }).catch(() => {
+    }).catch(error => {
       if (!current) return;
+      logClientError("DepartureDecision.read", new Error("Departure decision read failed"),
+        { code: decisionErrorCode(error) }, services);
       setRead(undefined);
       const failure = savedSinceRead.current ? "savedRefreshFailed" : "readFailed";
       setProblem(previous => previous ?? failure);
     }).finally(() => { if (current) setReading(false); });
     return () => { current = false; };
-  }, [api, active, snapshot, refresh]);
+  }, [api, active, snapshot, refresh, services]);
 
   const nextDecisionAt = decision?.nextDecisionAtMs;
   const delegateExpiry = decision?.delegate?.expiresAtMs;
@@ -69,19 +74,20 @@ export function useDepartureDecision(
       setRead(undefined);
       setRefresh(value => value + 1);
     };
-    const wake = () => { if (!document.hidden) refreshDecision(); };
+    // The existing snapshot hook refreshes on resume and on change signals.
+    // This one-shot check reflects a scheduled decision boundary while the page stays open.
     const now = Date.now();
     const future = [start, nextDecisionAt ?? 0, delegateExpiry ?? 0].filter(time => time > now);
-    const timer = future.length
-      ? window.setTimeout(refreshDecision, Math.min(2_147_483_647, Math.min(...future) - now))
-      : undefined;
-    window.addEventListener("focus", wake);
-    document.addEventListener("visibilitychange", wake);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("focus", wake);
-      document.removeEventListener("visibilitychange", wake);
+    if (!future.length) return;
+    const deadline = Math.min(...future);
+    let timer: number;
+    const waitForBoundary = () => {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) refreshDecision();
+      else timer = window.setTimeout(waitForBoundary, Math.min(2_147_483_647, remaining));
     };
+    timer = window.setTimeout(waitForBoundary, Math.min(2_147_483_647, deadline - now));
+    return () => window.clearTimeout(timer);
   }, [active, start, nextDecisionAt, delegateExpiry]);
 
   const refreshLatest = async (saved = false, discardUncertain = false) => {
@@ -96,8 +102,12 @@ export function useDepartureDecision(
         setCancelVersion(undefined);
         setProblem(undefined);
       }
-    } catch {
-      if (mounted.current) setProblem(previous => saved ? "savedRefreshFailed" : previous ?? "readFailed");
+    } catch (error) {
+      if (mounted.current) {
+        logClientError("DepartureDecision.refresh", new Error("Departure snapshot refresh failed"),
+          { code: decisionErrorCode(error), saved }, services);
+        setProblem(previous => saved ? "savedRefreshFailed" : previous ?? "readFailed");
+      }
     } finally {
       if (mounted.current) setRefresh(value => value + 1);
     }
@@ -124,6 +134,8 @@ export function useDepartureDecision(
     } catch (error) {
       if (!mounted.current) return;
       const code = decisionErrorCode(error);
+      logClientError("DepartureDecision.write", new Error("Departure decision change failed"),
+        { code, action: request.action }, services);
       if (request.action === "cancel" && ["aborted", "permission-denied", "unauthenticated", "not-found", "failed-precondition", "invalid-argument"].includes(code)) {
         setCancelVersion(undefined);
       }

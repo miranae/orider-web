@@ -1,4 +1,4 @@
-import { act, fireEvent, renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { DepartureDecision } from "../../services/clubMeetingDecision";
 import type { ClubMeetingSnapshot } from "../../services/clubMeetings";
@@ -67,9 +67,6 @@ it("drops the old authority on a refreshed snapshot and discards a delayed respo
 it("refreshes after a conflict and requires a new decision", async () => {
   api.decideClubMeetingDeparture.mockRejectedValue({ code: "functions/aborted" });
   const { result } = renderHook(() => useDepartureDecision(snapshot, true, start, reload));
-  await waitFor(() => expect(result.current.decision).toEqual(open));
-  fireEvent.focus(window);
-  expect(result.current.decision).toBeUndefined();
   await waitFor(() => expect(result.current.decision).toEqual(open));
   act(() => result.current.submit({ action: "proceed" }));
   await waitFor(() => expect(result.current.problem).toBe("conflict"));

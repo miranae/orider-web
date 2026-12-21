@@ -1355,7 +1355,10 @@ function ServerMeetingDetail({
                             setUnconfirmedCancelVersion(snapshotDecision.version);
                           }
                           setCancellationReview(undefined);
-                          await reload().catch(() => {});
+                          await reload().catch(() => {
+                            setFailure(clubText("departure.error.readFailed"));
+                          });
+                          logClientError("ClubMeetingPage.cancel", new Error("Meeting cancellation failed"), { code }, services);
                         }
                         throw reason;
                       }
