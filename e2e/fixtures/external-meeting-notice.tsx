@@ -31,6 +31,7 @@ createRoot(document.getElementById("root")!).render(
       <Route path="/:lang/club/:groupId/external-notices" element={<MyExternalNoticesPage mode="list" />} />
       <Route path="/:lang/club/:groupId/external-notices/new" element={<MyExternalNoticesPage mode="new" />} />
       <Route path="/:lang/club/:groupId/external-notices/:noticeId/edit" element={<MyExternalNoticesPage mode="edit" />} />
+      <Route path="/:lang/club/:groupId/external-notices/:noticeId/departure" element={<MyExternalNoticesPage mode="departure" />} />
       <Route path="/:lang/external-notices/:noticeId" element={<PublicExternalNoticePage />} />
     </Routes></div></BrowserRouter></I18nextProvider>
   </FirebaseServicesProvider></OriderThemeProvider></ThemeProvider>,

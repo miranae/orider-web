@@ -1,12 +1,14 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { logClientError } from "../../services/errorLogger";
 import { Alert, Button, buttonClass, Card, Checkbox, Field, Textarea } from "../../theme/components";
 import { buildNoticeContent } from "./draft";
 import NoticeDraftForm from "./NoticeDraftForm";
 import { NoticeActions, NoticePreview, PublicNoticeFields, noticeCorrection } from "./NoticeFields";
-import { publicNoticePath } from "./paths";
+import { externalNoticeDepartureEnabled, publicNoticePath } from "./paths";
 import { useNoticeText } from "./text";
+import { DepartureControls } from "./DepartureControls";
+import { useExternalNoticeDeparture } from "./useExternalNoticeDeparture";
 import { useNoticeEditor } from "./useNoticeEditor";
 
 type Confirmation = "cancel" | "revoke";
@@ -15,10 +17,13 @@ type CopyKind = "link" | "cafe" | "sms";
 export default function NoticeEditor({ groupId, id }: { groupId: string; id?: string }) {
   const { text, lang } = useNoticeText();
   const services = useFirebaseServices();
+  const user = services.auth.currentUser;
   const confirmationId = useId();
   const manualId = useId();
   const editor = useNoticeEditor(groupId, id);
-  const { detail, draft, busy, pending, noticeId, trusted, dirty, blocked, shareBlocked } = editor;
+  const { detail, draft, busy, pending, noticeId, trusted, dirty, blocked, shareBlocked, reload } = editor;
+  const departureId = externalNoticeDepartureEnabled() && detail?.editable ? noticeId : undefined;
+  const departure = useExternalNoticeDeparture(groupId, departureId, false, detail?.version);
   const [preview, setPreview] = useState(false);
   const [confirmation, setConfirmation] = useState<Confirmation>();
   const [copyResult, setCopyResult] = useState<{ manual?: string; copied?: boolean }>();
@@ -28,8 +33,20 @@ export default function NoticeEditor({ groupId, id }: { groupId: string; id?: st
   const version = detail?.version;
   const url = noticeId && new URL(publicNoticePath(lang, noticeId), window.location.origin).href;
 
+  const departureVersion = Math.max(departure.detail?.version ?? 0, departure.receipt?.version ?? 0);
+  const departureAvailable = !!departureId && departure.readError !== "precondition";
+  const departureBusy = departure.writing || !!departure.pending;
+  const updatedDeparture = version !== undefined && departureVersion > version;
+  useEffect(() => {
+    if (!noticeId || !updatedDeparture || busy || pending || blocked || dirty) return;
+    setCopyResult(undefined);
+    setConfirmation(undefined);
+    setPreview(false);
+    void reload(noticeId, false, departureVersion);
+  }, [blocked, busy, departureVersion, dirty, noticeId, pending, reload, updatedDeparture]);
+
   function save() {
-    if (!editor.confirmed || !content) return;
+    if (!editor.confirmed || !content || departureBusy || updatedDeparture) return;
     setPreview(false);
     setCopyResult(undefined);
     const requestId = crypto.randomUUID();
@@ -38,7 +55,7 @@ export default function NoticeEditor({ groupId, id }: { groupId: string; id?: st
   }
 
   function resolveConfirmation() {
-    if (!noticeId || version === undefined || !confirmation) return;
+    if (!noticeId || version === undefined || !confirmation || departureBusy || updatedDeparture) return;
     setCopyResult(undefined);
     setPreview(false);
     const keys = { noticeId, expectedVersion: version, requestId: crypto.randomUUID() };
@@ -48,7 +65,7 @@ export default function NoticeEditor({ groupId, id }: { groupId: string; id?: st
   }
 
   function copy(kind: CopyKind) {
-    if (!url) return;
+    if (!url || departureBusy || updatedDeparture) return;
     setCopyResult(undefined);
     void editor.withLatestPublication(async (publication, isCurrent) => {
       const value = kind === "link" ? url : noticeCorrection(publication, editor.previous, kind, url, text, lang);
@@ -73,9 +90,13 @@ export default function NoticeEditor({ groupId, id }: { groupId: string; id?: st
     {blocked && noticeId && editor.message !== "unavailable" && (
       <Button disabled={busy} onClick={editor.retryRead}>{text.retry}</Button>
     )}
-    {!blocked && !pending && editable && (
+    {departureAvailable && user && <DepartureControls controller={departure} owner={user}
+      registration={detail?.lifecycle === "published" ? detail.content.registration : undefined}
+      disabled={busy || !!pending || dirty || !!confirmation || updatedDeparture} />}
+    {departureAvailable && dirty && <Alert>{text.departureDirty}</Alert>}
+    {!blocked && !pending && editable && !updatedDeparture && (
       <Card>
-        <fieldset disabled={busy || !!confirmation} className="space-y-3">
+        <fieldset disabled={busy || departureBusy || !!confirmation} className="space-y-3">
           <NoticeDraftForm draft={draft} allowPaste={!noticeId} invalid={reviewing ? invalid : []} text={text}
             onChange={value => {
               setPreview(false);
@@ -101,25 +122,28 @@ export default function NoticeEditor({ groupId, id }: { groupId: string; id?: st
       {confirmation ? <Card className="space-y-3">
         <Alert variant="warning">{confirmation === "cancel" ? text.cancelGuide : text.revokeGuide}</Alert>
         <NoticeActions>
-          <Button disabled={busy} variant="danger" onClick={resolveConfirmation}>{text[confirmation]}</Button>
+          <Button disabled={busy || departureBusy || updatedDeparture} variant="danger" onClick={resolveConfirmation}>{text[confirmation]}</Button>
           <Button variant="secondary" onClick={() => setConfirmation(undefined)}>{text.keep}</Button>
         </NoticeActions>
       </Card> : <NoticeActions>
-        {detail.editable && <Button disabled={busy} variant="ghost" onClick={() => setConfirmation("cancel")}>{text.cancel}</Button>}
-        <Button disabled={busy} variant="ghost" onClick={() => setConfirmation("revoke")}>{text.revoke}</Button>
-        {(dirty || shareBlocked) && <Button disabled={busy} variant="secondary" wrap onClick={() => {
+        {detail.editable && (!departureAvailable || (departure.detail && !departure.detail.allowedActions.includes("cancel"))) &&
+          <Button disabled={busy || departureBusy || updatedDeparture} variant="ghost" onClick={() => setConfirmation("cancel")}>{text.cancel}</Button>}
+        <Button disabled={busy || departureBusy || updatedDeparture} variant="ghost" onClick={() => setConfirmation("revoke")}>{text.revoke}</Button>
+        {(dirty || shareBlocked || updatedDeparture) && <Button disabled={busy} variant="secondary" wrap onClick={() => {
           setPreview(false);
           setCopyResult(undefined);
-          void editor.reload(detail.noticeId);
+          void editor.reload(detail.noticeId, false, departureVersion);
         }}>{text.refreshDraft}</Button>}
       </NoticeActions>}
-      {url && !dirty && !shareBlocked && !confirmation && <Card className="space-y-3">
+      {url && !dirty && !shareBlocked && !confirmation && !departureBusy && !updatedDeparture && <Card className="space-y-3">
         {trusted && <PublicNoticeFields notice={trusted} text={text} lang={lang} />}
         {!trusted && !busy && <Button variant="secondary" onClick={() => {
           setCopyResult(undefined);
           void editor.reload(detail.noticeId);
         }}>{text.retry}</Button>}
-        {trusted && <NoticeActions>
+        {trusted?.decision === "cancelled" && externalNoticeDepartureEnabled()
+          ? <Button disabled={busy} variant="secondary" onClick={() => copy("cafe")}>{text.departureCopy}</Button>
+          : trusted && <NoticeActions>
           <a className={buttonClass({ variant: "secondary" })} href={url} target="_blank" rel="noreferrer">{text.openNotice}</a>
           <Button disabled={busy} variant="secondary" onClick={() => copy("link")}>{text.copyLink}</Button>
           <Button disabled={busy} variant="secondary" onClick={() => copy("cafe")}>{text.copyCafe}</Button>

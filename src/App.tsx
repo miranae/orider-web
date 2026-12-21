@@ -198,6 +198,7 @@ export function AppRoutes() {
           <Route path="club/:groupId/external-notices" element={<MyExternalNoticesPage mode="list" />} />
           <Route path="club/:groupId/external-notices/new" element={<MyExternalNoticesPage mode="new" />} />
           <Route path="club/:groupId/external-notices/:noticeId/edit" element={<MyExternalNoticesPage mode="edit" />} />
+          <Route path="club/:groupId/external-notices/:noticeId/departure" element={<MyExternalNoticesPage mode="departure" />} />
           <Route path="club/:groupId/events" element={<PublicGroupEventsEntry />} />
           <Route path="club/:groupId/leaderboard" element={<LegacyRedirect to="/club/:groupId/week" />} />
           <Route path="club/:groupId/members" element={<GroupMembersPage />} />

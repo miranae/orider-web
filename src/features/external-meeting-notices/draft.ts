@@ -6,7 +6,7 @@ export function koreaDateTime(ms: number) {
   return new Date(ms + 9 * 60 * 60 * 1000).toISOString().slice(0, 16);
 }
 
-function parseKoreaDateTime(value: string) {
+export function parseKoreaDateTime(value: string) {
   const [date, time] = value.split("T");
   const ms = meetingStartMs(date ?? "", time ?? "");
   return Number.isFinite(ms) && koreaDateTime(ms) === value ? ms : NaN;

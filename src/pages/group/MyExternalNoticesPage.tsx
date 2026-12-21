@@ -7,18 +7,20 @@ import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { Alert, Button, buttonClass, Card, Chip, Text } from "../../theme/components";
 import { callExternalNotice, noticeErrorCode } from "../../services/externalMeetingNotices";
 import { groupIdSchema, noticeIdSchema, type NoticeList } from "../../features/external-meeting-notices/contract";
+import { DelegatedExternalNotice, DelegatedExternalNotices } from "../../features/external-meeting-notices/DelegatedExternalNotices";
 import NoticeEditor from "../../features/external-meeting-notices/NoticeEditor";
 import { NoticeActions } from "../../features/external-meeting-notices/NoticeFields";
-import { externalNoticesEnabled, myNoticesPath } from "../../features/external-meeting-notices/paths";
+import { externalNoticeDepartureEnabled, externalNoticesEnabled, myNoticesPath } from "../../features/external-meeting-notices/paths";
 import { noticeDate, useNoticeText } from "../../features/external-meeting-notices/text";
 
-type Mode = "list" | "new" | "edit";
+type Mode = "list" | "new" | "edit" | "departure";
 
 export default function MyExternalNoticesPage({ mode }: { mode: Mode }) {
   const { groupId, noticeId } = useParams();
   const { text } = useNoticeText();
   if (!externalNoticesEnabled() || !groupId || !groupIdSchema.safeParse(groupId).success ||
-      (mode === "edit" && !noticeIdSchema.safeParse(noticeId).success)) return <Alert>{text.unavailable}</Alert>;
+      ((mode === "edit" || mode === "departure") && !noticeIdSchema.safeParse(noticeId).success) ||
+      (mode === "departure" && !externalNoticeDepartureEnabled())) return <Alert>{text.unavailable}</Alert>;
   return <FirebaseSessionBoundary>
     <MyNoticeContent key={`${mode}:${groupId}:${noticeId ?? ""}`} groupId={groupId} noticeId={noticeId} mode={mode} />
   </FirebaseSessionBoundary>;
@@ -41,7 +43,12 @@ function MyNoticeContent({ groupId, noticeId, mode }: { groupId: string; noticeI
       {loginError && <Alert variant="danger">{text.error}</Alert>}
       <Button onClick={() => void signIn().catch(() => setLoginError(true))}>{text.login}</Button>
     </> : services.scope === "embedded" ? <Alert>{text.unavailable}</Alert> : mode === "list"
-      ? <NoticesList groupId={groupId} /> : <NoticeEditor groupId={groupId} id={noticeId} />}
+      ? <div className="space-y-4" key={user.uid}>
+        <NoticesList groupId={groupId} />
+        {externalNoticeDepartureEnabled() && <DelegatedExternalNotices groupId={groupId} />}
+      </div>
+      : mode === "departure" && noticeId ? <DelegatedExternalNotice key={user.uid} groupId={groupId} noticeId={noticeId} />
+        : <NoticeEditor key={user.uid} groupId={groupId} id={noticeId} />}
   </section>;
 }
 
