@@ -86,7 +86,7 @@ export function noticeCorrection(
   const previous = before && noticeRows(before, text, lang);
   const keys = ["startsAtMs", "placeText", "nextDecisionAtMs", "returnAtMs", "sourceUrl"] as const;
   const changed = keys.filter(key => previous && previous[key] !== rows[key]);
-  const visible = kind === "cafe" ? keys : changed.length ? changed : keys.slice(0, 3);
+  const visible = kind === "sms" && changed.length ? changed : keys;
   return [
     `[${rows.decision}] ${rows.title}`, rows.registration,
     ...visible.flatMap(key => {

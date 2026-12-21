@@ -4,9 +4,9 @@ export const myNoticesPath = (groupId: string) => `/club/${groupId}/external-not
 export const publicNoticePath = (lang: string, noticeId: string) => `/${lang === "en" ? "en" : "ko"}/external-notices/${noticeId}`;
 
 export function isExternalNoticePath(path: string) {
-  return /^\/(?:ko\/|en\/)?(?:external-notices\/|club\/[\w-]+\/external-notices(?:\/|$))/.test(path);
+  return /^\/(?:ko\/|en\/)?(?:external-notices\/|club\/[\w-]+\/external-notices(?:\/|$))/i.test(path);
 }
 
 export function redactExternalNoticeId(value: string) {
-  return value.replace(/(\/external-notices\/)[A-Za-z0-9_-]{43}(?=\/|[?#\s]|$)/gu, "$1[redacted]");
+  return value.replace(/((?:\/|%2f)external-notices(?:\/|%2f))[A-Za-z0-9_-]{43}(?=\/|[?#&\s]|%2f|%3f|%23|$)/giu, "$1[redacted]");
 }

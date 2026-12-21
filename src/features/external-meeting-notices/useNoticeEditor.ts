@@ -37,7 +37,7 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
   const [detail, setDetail] = useState<NoticeDetail>();
   const [draft, setDraft] = useState(draftFromContent);
   const [confirmed, setConfirmed] = useState(false);
-  const [previous, setPrevious] = useState<NoticeContent>();
+  const [comparison, setComparison] = useState<{ noticeId: string; version: number; content: NoticeContent }>();
   const [noticeId, setNoticeId] = useState(routeId);
   const [pending, setPending] = useState<NoticeWrite>();
   const [trusted, setTrusted] = useState<PublicNotice>();
@@ -61,7 +61,7 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
     clearShare();
     setDetail(undefined);
     setDraft(draftFromContent());
-    setPrevious(undefined);
+    setComparison(undefined);
     setPending(undefined);
     setBlocked(true);
     setMessage("unavailable");
@@ -75,7 +75,7 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
 
   const adopt = useCallback((result: NoticeDetail) => {
     setDetail(result);
-    setPrevious(undefined);
+    setComparison(current => current?.noticeId === result.noticeId && current.version === result.version ? current : undefined);
     setDraft(draftFromContent(result.lifecycle === "published" ? result.content : undefined));
     setDirty(false);
     setShareBlocked(false);
@@ -112,7 +112,7 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
       if (!mounted.current) return;
       if (keepDraft) {
         setDetail(result);
-        setPrevious(undefined);
+        setComparison(undefined);
         setConfirmed(false);
         setBlocked(false);
       } else {
@@ -182,7 +182,7 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
         return;
       }
       adopt(notice);
-      setPrevious(notice.version === receipt.version ? before : undefined);
+      setComparison(notice.version === receipt.version && before ? { noticeId: notice.noticeId, version: notice.version, content: before } : undefined);
       try {
         const publication = await verifyPublic(notice);
         if (!mounted.current) return;
@@ -240,7 +240,7 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
       if (!isCurrent()) return;
       if (latest.version !== detail.version) {
         adopt(latest);
-        setPrevious(undefined);
+        setComparison(undefined);
         setTrusted(publication);
         setMessage("latestChanged");
       } else if (publication) {
@@ -260,7 +260,7 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
   }
 
   return {
-    detail, draft, confirmed, previous, noticeId, pending, trusted, busy, message, blocked, dirty, shareBlocked,
+    detail, draft, confirmed, previous: comparison?.content, noticeId, pending, trusted, busy, message, blocked, dirty, shareBlocked,
     save, reload, setConfirmed, withLatestPublication,
     retryRead() {
       if (noticeId) void reload(noticeId, retryConflict.current);

@@ -118,6 +118,9 @@ test("one link serves the latest saved notice through retries, conflict, cancell
   await page.getByLabel("Meeting place", { exact: true }).filter({ visible: true }).first().selectOption("Demo gate");
   await page.getByLabel("Title", { exact: true }).fill("Demo ride");
   await page.getByLabel("Meeting decision").selectOption("proceed");
+  const includeReturn = { name: "Publish the expected return" };
+  await page.getByRole("checkbox", includeReturn).check();
+  await page.getByLabel(/Expected return · Korea Standard Time/).fill("2030-10-26T13:00");
   await page.getByRole("checkbox", { name: "Publish the external registration link" }).check();
   await page.getByLabel("External registration link", { exact: true }).fill("https://cafe.naver.com/f-e/cafes/123/articles/456");
   await page.getByRole("checkbox", { name: "Publish the external registration link" }).uncheck();
@@ -150,10 +153,15 @@ test("one link serves the latest saved notice through retries, conflict, cancell
   await expect(otherAuthor.getByRole("button", { name: "Copy public link" })).toBeVisible();
   await page.getByRole("textbox", { name: "Meeting place", exact: true }).fill("New gate");
   await page.getByLabel("Registration", { exact: true }).selectOption("open");
+  await page.getByRole("checkbox", includeReturn).uncheck();
   await page.getByRole("checkbox", { name: "Publish the external registration link" }).check();
   await page.getByLabel("External registration link", { exact: true }).fill("https://cafe.naver.com/f-e/cafes/123/articles/456");
   await previewAndSave(page, "Save changes");
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await restore(page);
+  await page.getByRole("button", { name: "Check again" }).click();
+  await page.getByRole("button", { name: "Copy correction for a text message" }).click();
+  await expect(page.getByLabel("Text to copy manually")).toHaveValue(/Expected return · Removed/);
   await restore(publicPage);
   await expect(publicPage.getByText("New gate")).toBeVisible();
   await expect(publicPage.getByRole("link", open)).toBeVisible();

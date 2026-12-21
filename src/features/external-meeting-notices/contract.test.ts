@@ -41,6 +41,7 @@ describe("external notice contract", () => {
     const id = "a".repeat(43);
     expect(redactExternalNoticeId(`https://example.test/en/external-notices/${id}`)).toBe("https://example.test/en/external-notices/[redacted]");
     expect(redactExternalNoticeId(`/ko/club/test/external-notices/${id}/edit`)).toBe("/ko/club/test/external-notices/[redacted]/edit");
+    expect(redactExternalNoticeId(`/en/onboarding?returnTo=%2Fen%2FExternal-Notices%2F${id}%2Fedit`)).toBe("/en/onboarding?returnTo=%2Fen%2FExternal-Notices%2F[redacted]%2Fedit");
     expect(redactExternalNoticeId("/ko/club/test/external-notices/new")).toBe("/ko/club/test/external-notices/new");
   });
 
