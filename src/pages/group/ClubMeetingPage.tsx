@@ -1,3 +1,4 @@
+import Tour08MeetingAuthoring from "../../features/club-preparation/Tour08MeetingAuthoring";
 import FirebaseSessionBoundary from "../../contexts/FirebaseSessionBoundary";
 import { DepartureDecisionActions, DepartureDecisionFeedback, DepartureDecisionSummary, MeetingDelegateControls } from "../../features/club-preparation/DepartureDecisionControls";
 import { decisionErrorCode, departureDecisionEnabled, departureTimeLabel } from "../../features/club-preparation/departureDecision";
@@ -84,7 +85,7 @@ export default function ClubMeetingPage({ mode = "detail", embeddedInvite, readI
   const [query] = useSearchParams();
   const from = mode === "new" ? query.get("from") : null;
   const purpose = mode === "new" ? query.get("purpose") : null;
-  const source = mode === "new" ? query.get("laraArticle") : null;
+  const source = mode === "new" ? [query.getAll("laraArticle"), query.getAll("source")] : null;
   return <FirebaseSessionBoundary><ClubMeetingContent key={JSON.stringify([groupId, meetingId, mode, from, purpose, source, user?.uid, user?.isAnonymous])}
     mode={mode} embeddedInvite={embeddedInvite} readIndoorConversion={readIndoorConversion} /></FirebaseSessionBoundary>;
 }
@@ -118,11 +119,12 @@ function ClubMeetingContent({
     error: groupError,
     retry: retryGroup,
   } = useGroup(uid ? groupId : undefined, `${uid ?? ""}:${role ?? ""}`);
+  const tour08 = mode === "new" && search.has("source");
   const converting = mode === "new" && search.has("laraArticle");
   const articleId = converting ? laraArticleId(search.get("laraArticle") ?? "") : undefined;
-  const sourceId = mode === "new" ? (!converting ? search.get("from") || undefined : undefined) : meetingId;
-  const indoorFollowUp = mode === "new" && search.get("purpose") === "indoor";
-  const authoringScope = `${user?.uid ?? ""}/${groupId ?? ""}/${mode}/${converting ? `lara:${articleId ?? ""}:${search.get("sourceDate") ?? ""}` : sourceId ?? ""}${indoorFollowUp ? "/indoor" : ""}`;
+  const sourceId = mode === "new" ? (!converting && !tour08 ? search.get("from") || undefined : undefined) : meetingId;
+  const indoorFollowUp = mode === "new" && !tour08 && search.get("purpose") === "indoor";
+  const authoringScope = `${user?.uid ?? ""}/${groupId ?? ""}/${mode}/${tour08 ? "tour08" : converting ? `lara:${articleId ?? ""}:${search.get("sourceDate") ?? ""}` : sourceId ?? ""}${indoorFollowUp ? "/indoor" : ""}`;
   const currentAuthoringScope = useRef(authoringScope);
   currentAuthoringScope.current = authoringScope;
   const mounted = useRef(true);
@@ -357,6 +359,9 @@ function ClubMeetingContent({
           />
         )}
       </div>
+      {mode === "new" && !tour08 && !converting && !sourceId && !indoorFollowUp &&
+        group.isActive !== false && canManageGroup(group, uid, role) &&
+        <Link to={`/club/${group.id}/meetings/new?source=tour08`}>{clubText("tour08.entry")}</Link>}
       {mode === "detail" && join.result && (showInviteResult || onOnboard)
         && <MeetingInviteResult result={showInviteResult ? join.result : undefined} onOnboard={onOnboard} />}
       {mode === "detail" && data ? (
@@ -391,6 +396,15 @@ function ClubMeetingContent({
         <IndoorFollowUpForm uid={uid} groupId={group.id} eventId={sourceId} source={indoorSource}
           readConversion={readIndoorConversion} state={state}
           english={en} onClose={closeForm} onOpen={openSavedMeeting} />
+      ) : tour08 ? (
+        search.get("source") === "tour08" && search.getAll("source").length === 1 &&
+          !["from", "purpose", "laraArticle", "sourceDate", "sourceKind"].some(key => search.has(key)) &&
+          group.isActive !== false && canManageGroup(group, uid, role)
+          ? <Tour08MeetingAuthoring key={authoringScope} groupId={group.id} uid={uid} state={state}
+              english={en} onClose={() => navigate(`/club/${group.id}/meetings/new`, { replace: true })}
+              onOpen={openSavedMeeting} />
+          : <EmptyState title={clubText("journey.sourceUnavailable")}
+              actions={[{ label: clubText("journey.newMeeting"), href: `/club/${group.id}/meetings/new` }]} />
       ) : converting ? (
         articleId && group.id === groupId && group.id === "club-lara" && !search.has("from") && search.getAll("laraArticle").length === 1
           ? <MeetingSourceAuthoring key={authoringScope} groupId={group.id} uid={uid} articleId={articleId}
@@ -618,6 +632,7 @@ function ServerMeetingDetail({
     meetings: [meeting],
   };
   const introduction = meeting.description.trim();
+  const introductionStyle = data.sourceKey?.startsWith("tour08:") ? { whiteSpace: "pre-line" as const } : undefined;
   const longIntroduction =
     introduction.length > 240 ||
     introduction.split(/\n\s*\n/).filter(Boolean).length >= 3 ||
@@ -1047,11 +1062,11 @@ function ServerMeetingDetail({
                 {introduction.length > introductionLead.length ? "…" : ""}
               </p>}
               <Disclosure title={clubText("clubMeetingPageCopy.read_full_introduction")} onToggle={(event) => setIntroductionExpanded(event.currentTarget.open)}>
-                <p>{meeting.description}</p>
+                <p style={introductionStyle}>{meeting.description}</p>
               </Disclosure>
             </div>
           ) : (
-            <p>{meeting.description}</p>
+            <p style={introductionStyle}>{meeting.description}</p>
           )}
           {completed && <MeetingRecordings key={JSON.stringify([locationKey, data.completion?.state, data.snapshotSignalVersion])}
             groupId={data.groupId} eventId={data.eventId} uid={uid} allowShare={visible && !busy}

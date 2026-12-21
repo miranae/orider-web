@@ -1,4 +1,5 @@
 import { connectFunctionsEmulator, getFunctions, httpsCallable, type Functions } from "firebase/functions";
+import { parseTour08Source } from "@shared/tour08MeetingSource";
 import { z } from "zod";
 import { LARA_CAFE_ID, laraArticleFromUrl } from "@shared/laraMeetingSource";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
@@ -58,7 +59,7 @@ const response = z.discriminatedUnion("result", [
     checkedAt: instant,
     departures: z.array(z.object({ selNum: id, date, reservationStatus })),
   }),
-  z.object({ result: z.literal("unavailable"), reason: z.string(), retryable: z.boolean(), manualCompletion: z.boolean() }),
+  z.object({ result: z.literal("unavailable"), reason: z.enum(["ACCESS_DENIED", "SOURCE_MISSING", "FORMAT_CHANGED", "UPSTREAM_FAILURE", "RESPONSE_TOO_LARGE", "SELECTION_UNVERIFIED"]), retryable: z.boolean(), manualCompletion: z.boolean() }),
 ]);
 
 export type MeetingSourceDraft = z.infer<typeof sourceDraft>;
@@ -110,13 +111,20 @@ export type CreateMeetingFromSourceRequest = SourceRequest & {
 
 export async function createClubMeetingFromSource(request: CreateMeetingFromSourceRequest, services: SourceServices) {
   const laraId = laraArticleFromUrl(request.url);
+  const tour = parseTour08Source(request.url);
+  const tourValid = tour && request.url === tour.url && request.selNum && id.safeParse(request.selNum).success &&
+    request.sourceKey === `tour08:${tour.goodsNum}:${request.selNum}` && request.registrationMode === "external" &&
+    !("confirmNoExternalRegistration" in request);
+  const sourceValid = laraId
+    ? request.sourceKey === `lara:${LARA_CAFE_ID}:${laraId}` && request.selNum === undefined
+    : tourValid;
   const selected = date.safeParse(request.selectedDate);
   const modeValid = request.registrationMode === "direct"
     ? request.confirmNoExternalRegistration === true && Number.isInteger(request.meeting.capacity) &&
       (request.meeting.capacity ?? 0) >= 1 && (request.meeting.capacity ?? 0) <= 200
     : request.registrationMode === "external" && !("capacity" in request.meeting);
   if (!selected.success || request.selectedDate !== request.meeting.date || !modeValid ||
-      (laraId && (request.sourceKey !== `lara:${LARA_CAFE_ID}:${laraId}` || request.selNum !== undefined))) {
+      !sourceValid) {
     throw Object.assign(new Error("meeting_source_invalid_request"), { code: "invalid-argument" });
   }
   return saved.parse(await callSource("createClubMeetingFromSource", request, services));
