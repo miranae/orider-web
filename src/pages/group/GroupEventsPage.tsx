@@ -1,3 +1,5 @@
+import { DelegatedMeetingsEntry } from "../../features/club-preparation/DelegatedMeetings";
+import { departureDecisionEnabled } from "../../features/club-preparation/departureDecision";
 import NoticeEntryLinks from "../../features/external-meeting-notices/NoticeEntryLinks";
 import { externalNoticesEnabled } from "../../features/external-meeting-notices/paths";
 import FirstClubMeeting from "../../features/group/FirstClubMeeting";
@@ -257,6 +259,7 @@ function GroupEventsContent() {
           <div className="flex flex-wrap gap-2">
           <Link className={buttonClass({ variant: "primary" })} to={`/club/${group.id}/meetings/new`}>{t("meetings.create")}</Link>
             {externalNoticesEnabled() && <NoticeEntryLinks groupId={group.id} />}
+            {departureDecisionEnabled() && user && !user.isAnonymous && <DelegatedMeetingsEntry />}
           </div>
         </div>}
         {!mobile && meetingTools}
@@ -286,6 +289,7 @@ function GroupEventsContent() {
         </Button>
       )}
       {mobile && <Link data-testid="C3-0-3" className={`${buttonClass({ variant: "primary" })} club-meetings-create`} to={`/club/${group.id}/meetings/new`}>{t("meetings.create")}</Link>}
+      {mobile && departureDecisionEnabled() && user && !user.isAnonymous && <DelegatedMeetingsEntry />}
       {mobile && externalNoticesEnabled() && <div className="flex flex-wrap gap-2"><NoticeEntryLinks groupId={group.id} /></div>}
       {mobile && meetingTools}
       {!loading && !error && (eventNextCursor || eventCursor) && <div>

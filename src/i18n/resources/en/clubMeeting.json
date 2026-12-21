@@ -890,5 +890,55 @@
     "apply": "External registration link",
     "source": "View source",
     "existing": "Opened the linked meeting. Your new edits were not applied."
+  },
+  "departure": {
+    "title": "Departure decision",
+    "status": {
+      "undecided": "Decision pending",
+      "pending": "Decision deferred",
+      "proceed": "Departure confirmed",
+      "cancelled": "Departure cancelled"
+    },
+    "nextAt": "Next decision · {{time}}",
+    "recheck": "The next decision time has passed. Check the departure decision again.",
+    "reload": "Refresh status",
+    "retryRequest": "Retry the same request",
+    "error": {
+      "readFailed": "Unable to confirm the latest departure decision.",
+      "savedRefreshFailed": "The change was saved. Refresh to see the latest status.",
+      "conflict": "The decision or permissions changed on another device. Check the latest status.",
+      "invalid": "Check your input and try again.",
+      "uncertain": "The request outcome is unknown. Refresh or retry the same request.",
+      "accessChanged": "The meeting status or your permissions changed."
+    },
+    "action": {
+      "proceed": "Proceed",
+      "pending": "Defer",
+      "rescheduleDecision": "Change decision time",
+      "cancel": "Cancel the meeting"
+    },
+    "proceedReview": "Record the decision to proceed with the scheduled departure.",
+    "nextInput": "Next decision date and time (Korea time)",
+    "timeRange": "Choose a time after now and before the scheduled departure.",
+    "cancelImpact": "Cancel “{{title}}” (departure {{time}}) for everyone. Participants receive the reason and departure directions are hidden.",
+    "confirm": "Confirm",
+    "delegateTitle": "Meeting delegation",
+    "assigned": "{{name}} · expires {{time}}",
+    "expires": "Access expires · {{time}}",
+    "cancelAllowed": "May cancel the meeting",
+    "cancelDisallowed": "No permission to cancel the meeting",
+    "clear": "Remove delegate",
+    "scope": "Delegate this meeting’s departure decision and deferral. Assign a delegate again if departure is rescheduled.",
+    "selectMember": "Select a club member",
+    "allowCancel": "Allow cancellation of the entire meeting",
+    "assign": "Assign delegate",
+    "replace": "Replace delegate",
+    "reloadMembers": "Reload club members",
+    "myMeetings": "Meetings I’m delegated to lead · All clubs",
+    "more": "Load more",
+    "noMeetings": "You have no active delegated meetings.",
+    "loading": "Checking the latest information.",
+    "unavailable": "Your delegation for this meeting could not be confirmed.",
+    "scheduleReset": "Changing departure time resets the departure decision and delegation. Assign a delegate again after saving."
   }
 }

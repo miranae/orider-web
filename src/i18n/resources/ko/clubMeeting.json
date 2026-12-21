@@ -886,5 +886,55 @@
     "apply": "외부 신청처",
     "source": "원문 보기",
     "existing": "이미 연결된 모임을 열었습니다. 이번 입력은 반영되지 않았습니다."
+  },
+  "departure": {
+    "title": "출발 판단",
+    "status": {
+      "undecided": "출발 판단 전",
+      "pending": "출발 판단 보류",
+      "proceed": "출발 진행 확정",
+      "cancelled": "출발 취소"
+    },
+    "nextAt": "다음 판단 시각 · {{time}}",
+    "recheck": "다음 판단 시각이 지났습니다. 출발 여부를 다시 확인해 주세요.",
+    "reload": "최신 상태 확인",
+    "retryRequest": "같은 요청 다시 보내기",
+    "error": {
+      "readFailed": "최신 출발 판단을 확인할 수 없습니다.",
+      "savedRefreshFailed": "요청이 저장됐습니다. 최신 상태를 다시 불러와 주세요.",
+      "conflict": "다른 기기에서 판단 또는 권한이 변경됐습니다. 최신 상태를 확인해 주세요.",
+      "invalid": "입력값을 다시 확인해 주세요.",
+      "uncertain": "요청 결과를 확인할 수 없습니다. 최신 상태를 확인하거나 같은 요청을 다시 보내세요.",
+      "accessChanged": "회차 상태 또는 권한이 변경됐습니다."
+    },
+    "action": {
+      "proceed": "진행",
+      "pending": "보류",
+      "rescheduleDecision": "보류 시각 변경",
+      "cancel": "모임 전체 취소"
+    },
+    "proceedReview": "예정대로 진행하겠다는 판단을 기록합니다.",
+    "nextInput": "다음 판단 일시 (한국 시각)",
+    "timeRange": "현재 이후이며 예정 출발 전인 일시를 선택해 주세요.",
+    "cancelImpact": "“{{title}}” ({{time}} 출발)을 전체 취소합니다. 참가자에게 취소 사유가 전달되고 출발 안내가 숨겨집니다.",
+    "confirm": "확정",
+    "delegateTitle": "회차 대리 진행",
+    "assigned": "{{name}} · {{time}} 만료",
+    "expires": "권한 만료 · {{time}}",
+    "cancelAllowed": "모임 전체 취소 허용",
+    "cancelDisallowed": "모임 전체 취소 권한 없음",
+    "clear": "대리 해제",
+    "scope": "이 회차의 출발 진행·보류를 맡깁니다. 출발 시각을 변경하면 대리를 다시 지정해야 합니다.",
+    "selectMember": "클럽 회원 선택",
+    "allowCancel": "모임 전체 취소 허용",
+    "assign": "대리 지정",
+    "replace": "대리 교체",
+    "reloadMembers": "회원 목록 다시 불러오기",
+    "myMeetings": "내가 대리 진행하는 모임 · 모든 클럽",
+    "more": "더 보기",
+    "noMeetings": "현재 대리 진행을 맡은 회차가 없습니다.",
+    "loading": "최신 정보를 확인하고 있습니다.",
+    "unavailable": "현재 이 회차의 대리 진행 권한을 확인할 수 없습니다.",
+    "scheduleReset": "출발 시각을 변경하면 출발 판단과 대리 지정이 초기화됩니다. 저장 후 필요한 경우 다시 지정해 주세요."
   }
 }

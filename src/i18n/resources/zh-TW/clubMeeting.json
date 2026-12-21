@@ -890,5 +890,55 @@
     "apply": "外部報名連結",
     "source": "查看原文",
     "existing": "已開啟連結的活動。這次輸入的內容未套用。"
+  },
+  "departure": {
+    "title": "出發決定",
+    "status": {
+      "undecided": "尚未決定",
+      "pending": "延後決定",
+      "proceed": "已確認出發",
+      "cancelled": "已取消出發"
+    },
+    "nextAt": "下次決定 · {{time}}",
+    "recheck": "已過下次決定時間，請重新確認是否出發。",
+    "reload": "重新確認狀態",
+    "retryRequest": "重送相同請求",
+    "error": {
+      "readFailed": "無法確認最新出發決定。",
+      "savedRefreshFailed": "變更已儲存，請重新載入最新狀態。",
+      "conflict": "另一部裝置已變更決定或權限。",
+      "invalid": "請檢查輸入內容。",
+      "uncertain": "無法確認請求結果，請查看最新狀態或重送相同請求。",
+      "accessChanged": "活動狀態或權限已變更。"
+    },
+    "action": {
+      "proceed": "照常出發",
+      "pending": "延後決定",
+      "rescheduleDecision": "變更決定時間",
+      "cancel": "取消整場活動"
+    },
+    "proceedReview": "記錄照原定時間出發的決定。",
+    "nextInput": "下次決定日期與時間（韓國時間）",
+    "timeRange": "請選擇現在之後、預定出發之前的時間。",
+    "cancelImpact": "取消所有人參加的「{{title}}」（{{time}} 出發）。參加者會收到原因，出發指引將隱藏。",
+    "confirm": "確認",
+    "delegateTitle": "單場活動代理",
+    "assigned": "{{name}} · {{time}} 到期",
+    "expires": "權限到期 · {{time}}",
+    "cancelAllowed": "可取消整場活動",
+    "cancelDisallowed": "無權取消整場活動",
+    "clear": "解除代理",
+    "scope": "委託這場活動的出發與延後決定。若更改出發時間，請重新指定代理人。",
+    "selectMember": "選擇俱樂部會員",
+    "allowCancel": "允許取消整場活動",
+    "assign": "指定代理",
+    "replace": "更換代理",
+    "reloadMembers": "重新載入會員清單",
+    "myMeetings": "我代理的活動 · 所有俱樂部",
+    "more": "顯示更多",
+    "noMeetings": "目前沒有代理中的活動。",
+    "loading": "正在確認最新資訊。",
+    "unavailable": "無法確認您在這場活動的代理權限。",
+    "scheduleReset": "更改出發時間會重設出發決定和代理人。儲存後可視需要重新指定。"
   }
 }

@@ -890,5 +890,55 @@
     "apply": "外部申込先",
     "source": "原文を見る",
     "existing": "連携済みのミーティングを開きました。今回の入力は反映されていません。"
+  },
+  "departure": {
+    "title": "出発判断",
+    "status": {
+      "undecided": "未決定",
+      "pending": "判断を保留中",
+      "proceed": "出発を確定",
+      "cancelled": "出発を中止"
+    },
+    "nextAt": "次の判断 · {{time}}",
+    "recheck": "判断予定時刻を過ぎました。出発するか再確認してください。",
+    "reload": "最新状態を確認",
+    "retryRequest": "同じリクエストを再送",
+    "error": {
+      "readFailed": "最新の出発判断を確認できません。",
+      "savedRefreshFailed": "変更を保存しました。最新状態を読み込んでください。",
+      "conflict": "別の端末で判断または権限が変更されました。",
+      "invalid": "入力内容を確認してください。",
+      "uncertain": "リクエストの結果が不明です。最新状態を確認するか、同じリクエストを再送してください。",
+      "accessChanged": "開催状況または権限が変更されました。"
+    },
+    "action": {
+      "proceed": "出発する",
+      "pending": "保留する",
+      "rescheduleDecision": "判断時刻を変更",
+      "cancel": "イベント全体を中止"
+    },
+    "proceedReview": "予定どおり出発する判断を記録します。",
+    "nextInput": "次の判断日時（韓国時間）",
+    "timeRange": "現在より後で、出発予定より前の時刻を選択してください。",
+    "cancelImpact": "「{{title}}」（{{time}} 出発）を全員分中止します。参加者へ理由を伝え、出発案内を非表示にします。",
+    "confirm": "確定",
+    "delegateTitle": "イベントの代理担当",
+    "assigned": "{{name}} · 有効期限 {{time}}",
+    "expires": "権限の有効期限 · {{time}}",
+    "cancelAllowed": "イベント全体を中止できます",
+    "cancelDisallowed": "イベント全体の中止権限なし",
+    "clear": "代理担当を解除",
+    "scope": "このイベントの出発判断と保留を委任します。出発時刻を変更した場合は再指定してください。",
+    "selectMember": "クラブ会員を選択",
+    "allowCancel": "イベント全体の中止を許可",
+    "assign": "代理担当を指定",
+    "replace": "代理担当を交代",
+    "reloadMembers": "会員一覧を再読み込み",
+    "myMeetings": "代理担当のイベント · 全クラブ",
+    "more": "さらに表示",
+    "noMeetings": "現在担当するイベントはありません。",
+    "loading": "最新情報を確認しています。",
+    "unavailable": "このイベントの代理権限を確認できません。",
+    "scheduleReset": "出発時刻を変更すると出発判断と代理担当がリセットされます。保存後、必要に応じて再指定してください。"
   }
 }

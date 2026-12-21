@@ -187,3 +187,24 @@ describe("충원 상태 전환", () => {
     })).rejects.toThrow();
   });
 });
+
+it("preserves legacy cancellation and sends version zero for a versioned meeting", async () => {
+  api.call.mockResolvedValue({ data: {} });
+  const meetingApi = createClubMeetingsApi();
+  await meetingApi.cancelClubMeeting("meeting", "Weather");
+  expect(api.call).toHaveBeenLastCalledWith({ eventId: "meeting", reason: "Weather" });
+  await meetingApi.cancelClubMeeting("meeting", "Weather", 0);
+  expect(api.call).toHaveBeenLastCalledWith({ eventId: "meeting", reason: "Weather", expectedVersion: 0 });
+});
+
+it("sends the opaque delegated meeting cursor and the versioned delegation request", async () => {
+  const meetingApi = createClubMeetingsApi();
+  const cursor = { eventId: "previous", expiresAtMs: 12345 };
+  await meetingApi.listMyDelegatedClubMeetings(cursor);
+  expect(httpsCallable).toHaveBeenLastCalledWith(expect.anything(), "listMyDelegatedClubMeetings");
+  expect(api.call).toHaveBeenLastCalledWith({ cursor });
+  const request = { eventId: "meeting", requestId: "request", expectedVersion: 0, action: "set" as const, delegateUid: "rider", allowCancel: false };
+  await meetingApi.setClubMeetingDelegate(request);
+  expect(httpsCallable).toHaveBeenLastCalledWith(expect.anything(), "setClubMeetingDelegate");
+  expect(api.call).toHaveBeenLastCalledWith(request);
+});
