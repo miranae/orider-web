@@ -482,3 +482,36 @@ test("Lara embedded conversion returns to the selected schedule without leaving 
   await expect(page).toHaveURL(/\/embed\/clubs\/club-lara\?[^/]*cafeDate=2030-10-25/);
   await expect(selectedDay).toHaveAttribute("aria-pressed", "true");
 });
+
+test("마감 후 기존 제안을 보존하고 증원과 재개 후 기존 조를 검토한다", async ({ page }, info) => {
+  await page.goto("/e2e/fixtures/club-meeting-entry.html?lang=ko&role=leader&departure&replacement#meeting-host-tools");
+  const tools = page.locator("#meeting-host-tools");
+  const recruitment = tools.locator("#meeting-recruitment");
+  await recruitment.selectOption("closed");
+  await tools.getByRole("button", { name: "모집 변경 저장" }).click();
+  await expect(recruitment).toHaveValue("closed");
+  await tools.getByRole("button", { name: "최종 마감", exact: true }).click();
+  await expect(tools.getByText(/유효 제안 1건/)).toBeVisible();
+  await tools.screenshot({ path: info.outputPath("final-close-review.png"), animations: "disabled" });
+  await tools.getByRole("button", { name: "모집 변경 저장" }).click();
+  await expect(tools.getByRole("button", { name: "기존 대기자 충원만 재개" })).toBeVisible();
+
+  await page.getByRole("button", { name: "모임 수정", exact: true }).click();
+  await page.getByText("자세한 설정", { exact: true }).click();
+  await page.getByRole("spinbutton", { name: "정원", exact: true }).fill("16");
+  await page.getByRole("button", { name: /미리보기/ }).click();
+  const capacity = page.getByRole("region", { name: "정원 변경 영향 미리보기" });
+  await expect(capacity.getByText(/확정 참석 9명 · 유효 제안 1건 · 제안 전 대기 6명/)).toBeVisible();
+  await expect(capacity.getByText("잔여석 0석 → 6석")).toBeVisible();
+  await capacity.screenshot({ path: info.outputPath("capacity-review.png") });
+  await page.getByRole("button", { name: "변경 내용 저장" }).click();
+
+  await page.getByText("모임 관리", { exact: true }).click();
+  await tools.getByRole("button", { name: "기존 대기자 충원만 재개" }).click();
+  await tools.getByRole("button", { name: "모집 변경 저장" }).click();
+  await expect(tools.getByRole("status").filter({ hasText: /자리 제안 6건/ })).toBeVisible();
+  await tools.getByRole("link", { name: "조 편성 검토" }).click();
+  const teams = page.locator("#meeting-teams");
+  await expect(teams.getByRole("heading", { name: "3조", exact: true })).toBeVisible();
+  await expect(teams.getByText(/미배정/).first()).toBeVisible();
+});

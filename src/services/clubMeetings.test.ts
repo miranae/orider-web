@@ -163,3 +163,27 @@ it("uses the current scoped transport for Discord reads, opening and closing", a
   for(const name of ["getClubMeetingDiscord","openClubMeetingDiscord","closeClubMeetingDiscord"])expect(httpsCallable).toHaveBeenCalledWith(services.functions,name);
   expect(api.call).toHaveBeenLastCalledWith({eventId:"meeting"});
 });
+
+describe("충원 상태 전환", () => {
+  it.each([
+    ["pause-replacements", "closed", true],
+    ["resume-replacements", "closed", false],
+    ["reopen-recruitment", "open", false],
+  ] as const)("명시적 전환 %s는 기존 mode를 생략한다", async (action, recruitment, replacementPaused) => {
+    const response = { recruitment, replacementPaused, revision: 9, offeredCount: 0, changed: true };
+    api.call.mockResolvedValueOnce({ data: response });
+    const request = { action, requestId: "request-1", expectedRevision: 8 };
+    await expect(createClubMeetingsApi().setClubMeetingRecruitment("meeting", request)).resolves.toEqual(response);
+    expect(api.call).toHaveBeenLastCalledWith({ eventId: "meeting", ...request });
+  });
+
+  it("기존 마감 요청을 유지하고 전환 응답이 불완전하면 저장을 확정하지 않는다", async () => {
+    const apiClient = createClubMeetingsApi();
+    api.call.mockResolvedValue({ data: { success: true } });
+    await apiClient.setClubMeetingRecruitment("meeting", "closed");
+    expect(api.call).toHaveBeenLastCalledWith({ eventId: "meeting", mode: "closed" });
+    await expect(apiClient.setClubMeetingRecruitment("meeting", {
+      action: "pause-replacements", requestId: "request-2", expectedRevision: 8,
+    })).rejects.toThrow();
+  });
+});

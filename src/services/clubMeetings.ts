@@ -140,6 +140,7 @@ export function clubMeetingAuthoring(meeting: ClubMeeting) {
     | "registrations"
     | "notices"
     | "status"
+    | "replacementPaused"
     | "recruitment"
     | "teams"
   >;
@@ -160,6 +161,28 @@ export function clubMeetingAuthoring(meeting: ClubMeeting) {
     throw new Error("club-meeting/payload-limit");
   return authoring;
 }
+export type RecruitmentTransition = {
+  action: "pause-replacements" | "resume-replacements" | "reopen-recruitment";
+  requestId: string;
+  expectedRevision: number;
+};
+
+export function isRecruitmentMode(mode: unknown): mode is "open" | "waitlist" | "closed" {
+  return mode === "open" || mode === "waitlist" || mode === "closed";
+}
+
+export function isMeetingRevision(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
+type RecruitmentResult = {
+  recruitment: "open" | "waitlist" | "closed";
+  replacementPaused: boolean;
+  revision: number;
+  offeredCount: number;
+  changed: boolean;
+};
+
 type MeetingServices = Pick<FirebaseServices, "auth" | "functions" | "ensureAppCheckReady">;
 export function createClubMeetingsApi(services?: MeetingServices) {
   async function call<Request, Response>(name: string, request: Request): Promise<Response> {
@@ -228,8 +251,26 @@ const listClubMeetings = (groupId: string, cursor?: string) =>
   );
 const setClubMeetingRecruitment = (
   eventId: string,
-  mode: "open" | "waitlist" | "closed",
-) => call("setClubMeetingRecruitment", { eventId, mode });
+  selection: "open" | "waitlist" | "closed" | RecruitmentTransition,
+): Promise<RecruitmentResult | undefined> => {
+  if (typeof selection === "string") {
+    return call("setClubMeetingRecruitment", { eventId, mode: selection }).then(() => undefined);
+  }
+  return call<{ eventId: string } & RecruitmentTransition, RecruitmentResult>(
+    "setClubMeetingRecruitment",
+    { eventId, ...selection },
+  ).then(result => {
+    const paused = selection.action === "pause-replacements";
+    if (result?.recruitment !== (selection.action === "reopen-recruitment" ? "open" : "closed") ||
+        result.replacementPaused !== paused || !isMeetingRevision(result.revision) ||
+        !Number.isSafeInteger(result.offeredCount) || result.offeredCount < 0 ||
+        typeof result.changed !== "boolean" ||
+        result.revision !== selection.expectedRevision + Number(result.changed)) {
+      throw new Error("Invalid recruitment transition response");
+    }
+    return result;
+  });
+};
 const cancelClubMeeting = (eventId: string, reason: string) =>
   call("cancelClubMeeting", { eventId, reason });
 const clubMeetingAttendance = (

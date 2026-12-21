@@ -1,3 +1,4 @@
+import MeetingCapacityPreview, { useMeetingCapacityImpact } from "./MeetingCapacityPreview";
 import type { MeetingSourceDraft } from "../../services/clubMeetingSource";
 import { MeetingSourceFields, MeetingSourceReview } from "./MeetingSourceReview";
 import { useTranslation } from "react-i18next";
@@ -29,6 +30,28 @@ import MeetingDateTimePicker from "./MeetingDateTimePicker";
 import { isMeetingStartNotFuture, meetingDateTimeLabel, shiftMeetingTime } from "./meetingSchedule";
 import { revealFocusTarget } from "../../services/focusTarget";
 import { Resolvable } from "../../components/redesign";
+
+// Related fields must keep a consistent schedule and course when rebasing an edit.
+const EDIT_FIELDS = [
+  ["kindId", "kindName"], ["title"], ["capacity"], ["pace"], ["description"], ["fee"],
+  ["date", "time", "place", "joins", "venue", "parking", "weather", "courseReady", "courseSource", "courseTrack",
+    "segments", "distanceKm", "elevationGainM", "courseHighlights", "courseStops", "courseCheckpoints"],
+] as const satisfies readonly (readonly (keyof Meeting)[])[];
+
+function mergeMeetingEdit(base: Meeting, latest: Meeting, draft: Meeting): Meeting | undefined {
+  const merged = { ...latest };
+  for (const fields of EDIT_FIELDS) {
+    const values = (meeting: Meeting) => JSON.stringify(fields.map(field => field === "courseStops"
+      ? meeting.courseStops ?? [] : meeting[field]));
+    const before = values(base);
+    const edited = values(draft);
+    if (before === edited) continue;
+    const current = values(latest);
+    if (current !== before && current !== edited) return;
+    Object.assign(merged, Object.fromEntries(fields.map(field => [field, draft[field]])));
+  }
+  return merged;
+}
 
 const START_NOT_FUTURE_MESSAGE =
   "집결 시각이 이미 지났어요. 미래의 날짜와 시각을 선택해주세요.";
@@ -107,7 +130,9 @@ export default function MeetingForm({
   const [recovery] = useState(() => readDraft(scope));
   const isConversion = !!conversion;
   const [sourceDirect, setSourceDirect] = useState(recovery.sourceDirect ?? false);
-  const [baseRevision] = useState(recovery.baseRevision ?? initialRevision);
+  const [baseRevision, setBaseRevision] = useState(recovery.baseRevision ?? initialRevision);
+  const [editBaseline, setEditBaseline] = useState(() => recovery.editBase ?? (baseRevision === initialRevision ? initial : undefined));
+  const stale = existing && initialRevision !== undefined && baseRevision !== initialRevision;
   const [choices] = useState(() => readMeetingChoices(choicesUid));
   /** 새 모임은 지난번에 누른 실내·실외와 모임 종류를 골라 둔 채로 연다. */
   const withChoices = (meeting: Meeting): Meeting => {
@@ -129,6 +154,8 @@ export default function MeetingForm({
       : initial,
   ));
   const needsCourseStartPlace = reopen && missingCourseStartLocation(draft);
+  const capacityImpact = useMeetingCapacityImpact(initial, draft.capacity,
+    existing && !conversion && initialRevision !== undefined && draft.capacity !== initial.capacity);
   const [fullEditor, setFullEditor] = useState(() => reopen &&
     (!draft.venue || (draft.venue === "outdoor" && (!draft.place.trim() || needsCourseStartPlace))));
   const [stopText, setStopText] = useState(
@@ -372,6 +399,7 @@ export default function MeetingForm({
         indoorFollowUp ? indoorMinutes : undefined,
         originalCourseId,
         isConversion ? sourceDirect : undefined,
+        existing && baseRevision !== undefined ? editBaseline : undefined,
       );
       setSaveError(current => indoorFollowUp && current === changedCourseMessage ? current : "");
     } catch (failure) {
@@ -384,7 +412,7 @@ export default function MeetingForm({
         ),
       );
     }
-  }, [draft, stopText, scope, recovery.error, baseRevision, firebaseServices, indoorFollowUp, indoorMinutes, originalCourseId, changedCourseMessage, isConversion, sourceDirect]);
+  }, [draft, stopText, scope, recovery.error, baseRevision, editBaseline, existing, firebaseServices, indoorFollowUp, indoorMinutes, originalCourseId, changedCourseMessage, isConversion, sourceDirect]);
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
@@ -407,7 +435,7 @@ export default function MeetingForm({
     goFix("place");
   };
   const submit = async () => {
-    if (conversion || savingRef.current || (requiresOutdoorConfirmation && !outdoorChangesConfirmed)) return;
+    if (conversion || savingRef.current || stale || capacityImpact?.shortfall || (requiresOutdoorConfirmation && !outdoorChangesConfirmed)) return;
     if (startNotFuture() || (indoorFollowUp && !validMinutes)) return;
     if (!draft.venue) {
       failWithFix(mt("실내 모임인지 실외 모임인지 선택해주세요."), "venue");
@@ -620,7 +648,7 @@ export default function MeetingForm({
         </Button>
         <Button
           variant="primary"
-          disabled={!!conversion || saving || (!existing && !dateConfirmed) || (requiresOutdoorConfirmation && !outdoorChangesConfirmed)}
+          disabled={!!conversion || saving || stale || !!capacityImpact?.shortfall || (!existing && !dateConfirmed) || (requiresOutdoorConfirmation && !outdoorChangesConfirmed)}
           loading={saving}
           onClick={() => void submit()}
         >
@@ -706,6 +734,34 @@ export default function MeetingForm({
               </p>
             )}
           </section>
+          {capacityImpact && <MeetingCapacityPreview impact={capacityImpact} meeting={initial} />}
+          {stale && <div>
+            <p role="alert">{journeyText("replacement.editConflict")}</p>
+            <div className="cp-actions">
+              <Button disabled={saving} onClick={() => {
+                const courseStops = stopText.split("\n").map(line => line.trim()).filter(Boolean);
+                const merged = editBaseline && mergeMeetingEdit(editBaseline, initial, { ...draft, courseStops });
+                if (!merged) {
+                  setSaveError(journeyText("replacement.editOverlap"));
+                  return;
+                }
+                setDraft(merged);
+                setStopText(merged.courseStops?.join("\n") ?? "");
+                setEditBaseline(initial);
+                setBaseRevision(initialRevision);
+                setSaveError("");
+                setPreview(false);
+              }}>{journeyText("replacement.reviewLatest")}</Button>
+              <Button disabled={saving} onClick={() => {
+                setDraft(initial);
+                setStopText(initial.courseStops?.join("\n") ?? "");
+                setEditBaseline(initial);
+                setBaseRevision(initialRevision);
+                setSaveError("");
+                setPreview(false);
+              }}>{journeyText("replacement.discardStaleDraft")}</Button>
+            </div>
+          </div>}
           {saveError && (
             <div ref={previewErrorRef} className="cp-error" role="alert">
               <Resolvable resolve={fixResolve()}>{saveError}</Resolvable>
