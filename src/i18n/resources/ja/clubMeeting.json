@@ -923,6 +923,7 @@
     "proceedReview": "予定どおり出発する判断を記録します。",
     "nextInput": "次の判断日時（韓国時間）",
     "timeRange": "現在より後で、出発予定より前の時刻を選択してください。",
+    "cancelConfirmationRequired": "全体中止の結果を確認できませんでした。最新の状態を確認するまで、出発に関する操作は利用できません。",
     "cancelImpact": "「{{title}}」（{{time}} 出発）を全員分中止します。参加者へ理由を伝え、出発案内を非表示にします。",
     "confirm": "確定",
     "delegateTitle": "イベントの代理担当",

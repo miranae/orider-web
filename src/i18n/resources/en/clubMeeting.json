@@ -923,6 +923,7 @@
     "proceedReview": "Record the decision to proceed with the scheduled departure.",
     "nextInput": "Next decision date and time (Korea time)",
     "timeRange": "Choose a time after now and before the scheduled departure.",
+    "cancelConfirmationRequired": "The cancellation result could not be confirmed. Departure actions are unavailable until you check the latest status.",
     "cancelImpact": "Cancel “{{title}}” (departure {{time}}) for everyone. Participants receive the reason and departure directions are hidden.",
     "confirm": "Confirm",
     "delegateTitle": "Meeting delegation",

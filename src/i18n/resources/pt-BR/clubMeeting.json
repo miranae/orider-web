@@ -923,6 +923,7 @@
     "proceedReview": "Registra a decisão de sair no horário previsto.",
     "nextInput": "Data e hora da próxima decisão (Coreia)",
     "timeRange": "Escolha um horário entre agora e a partida prevista.",
+    "cancelConfirmationRequired": "Não foi possível confirmar o resultado do cancelamento. As ações de saída ficam indisponíveis até verificar o status mais recente.",
     "cancelImpact": "Cancela “{{title}}” (partida {{time}}) para todos. Os participantes recebem o motivo e as instruções de partida são ocultadas.",
     "confirm": "Confirmar",
     "delegateTitle": "Delegação do encontro",

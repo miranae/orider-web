@@ -923,6 +923,7 @@
     "proceedReview": "記錄照原定時間出發的決定。",
     "nextInput": "下次決定日期與時間（韓國時間）",
     "timeRange": "請選擇現在之後、預定出發之前的時間。",
+    "cancelConfirmationRequired": "無法確認全體取消的結果。確認最新狀態前，無法使用出發相關操作。",
     "cancelImpact": "取消所有人參加的「{{title}}」（{{time}} 出發）。參加者會收到原因，出發指引將隱藏。",
     "confirm": "確認",
     "delegateTitle": "單場活動代理",

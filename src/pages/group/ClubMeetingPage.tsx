@@ -510,6 +510,20 @@ function revealSection(id: string) {
   target.scrollIntoView?.({ block: "start" });
 }
 
+type CancellationAttempt = {
+  status: "submitting" | "uncertain" | "accepted";
+  expectedVersion: number | undefined;
+};
+
+const cancellationRejectionCodes = new Set([
+  "aborted", "permission-denied", "unauthenticated", "not-found", "invalid-argument", "failed-precondition",
+]);
+
+function isMeetingCancelled(snapshot: ClubMeetingSnapshot) {
+  return snapshot.meeting.status === "cancelled" || snapshot.rideStatus === "CANCELLED"
+    || (isDepartureDecision(snapshot.departureDecision) && snapshot.departureDecision.decision === "cancelled");
+}
+
 function ServerMeetingDetail({
   data,
   uid,
@@ -567,13 +581,12 @@ function ServerMeetingDetail({
   const [introductionExpanded, setIntroductionExpanded] = useState(false);
   // Clear the old confirmation before the new meeting can receive a click.
   useLayoutEffect(() => setConfirmingFinish(false), [uid, data.eventId]);
-  const [unconfirmedCancelVersion, setUnconfirmedCancelVersion] = useState<number>();
-  const [cancellationSnapshot, setCancellationSnapshot] = useState<ClubMeetingSnapshot>();
+  const [cancellation, setCancellation] = useState<CancellationAttempt>();
+  const detailActive = useRef(false);
   useLayoutEffect(() => {
-    if (cancellationSnapshot && cancellationSnapshot !== data && !pending && !error) {
-      setCancellationSnapshot(undefined);
-    }
-  }, [cancellationSnapshot, data, pending, error]);
+    detailActive.current = true;
+    return () => { detailActive.current = false; };
+  }, []);
   const [recruitmentReview, setRecruitmentReview] = useState<{ choice: RecruitmentChoice; key: string }>();
   const [recruitmentMessage, setRecruitmentMessage] = useState("");
   const travelSaveAwaitingSnapshot = useRef(false);
@@ -597,16 +610,26 @@ function ServerMeetingDetail({
   const setTravel = (values: typeof travel) => setTravelDraft({ scope: travelScope, values });
   const refreshDeparture = async () => {
     const latest = await reload();
-    if (latest) {
-      setCancellationSnapshot(undefined);
-      if (unconfirmedCancelVersion !== undefined && isDepartureDecision(latest.departureDecision) &&
-          latest.departureDecision.version >= unconfirmedCancelVersion) setUnconfirmedCancelVersion(undefined);
-    }
     if (travelSaveAwaitingSnapshot.current) {
       travelSaveAwaitingSnapshot.current = false;
       setTravelDraft(undefined);
     }
+    return latest;
   };
+  const refreshCancellation = async (attempt: CancellationAttempt) => {
+    const latest = await refreshDeparture();
+    if (!latest || latest.eventId !== data.eventId || latest.groupId !== data.groupId) return;
+    const decision = latest.departureDecision;
+    const hasCurrentDecision = isDepartureDecision(decision)
+      ? attempt.expectedVersion === undefined || decision.version >= attempt.expectedVersion
+      : decision === undefined && attempt.expectedVersion === undefined;
+    const stillOpen = latest.meeting.status === "open"
+      && (latest.rideStatus === undefined || latest.rideStatus === "OPEN" || latest.rideStatus === "LIVE");
+    if (isMeetingCancelled(latest) || (attempt.status === "uncertain" && stillOpen && hasCurrentDecision)) {
+      setCancellation(current => current === attempt ? undefined : current);
+    }
+  };
+
   const run = async (action: () => Promise<unknown>, refresh = true) => {
     if (pendingRef.current) return;
     pendingRef.current = true;
@@ -652,8 +675,7 @@ function ServerMeetingDetail({
   )
     .slice(0, 180)
     .join("");
-  const cancelled = meeting.status === "cancelled" || data.rideStatus === "CANCELLED"
-    || snapshotDecision?.decision === "cancelled" || decisionView?.decision === "cancelled";
+  const cancelled = isMeetingCancelled(data) || decisionView?.decision === "cancelled";
   const completed = !cancelled && data.rideStatus === "FINISHED";
   const { hash, search, state: locationState, key: locationKey } = useLocation();
   const visible = useRetainedPageVisible();
@@ -683,9 +705,9 @@ function ServerMeetingDetail({
     if (hash !== "#meeting-results") revealSection(hash.slice(1));
   }, [hash, locationKey]);
   const live = !cancelled && !completed;
-  const awaitingCancellation = unconfirmedCancelVersion !== undefined &&
-    (!snapshotDecision || snapshotDecision.version <= unconfirmedCancelVersion);
-  const departureAllowed = !cancelled && !cancellationSnapshot && !departure.cancelUnconfirmed && !awaitingCancellation
+  const awaitingCancellation = !!cancellation;
+  const checkingCancellation = live && cancellation && cancellation.status !== "submitting";
+  const departureAllowed = !cancelled && !departure.cancelUnconfirmed && !awaitingCancellation
     && !(departureDecisionEnabled() && data.departureDecision !== undefined && error);
   const internal = showsInternalRegistration(data);
   const external = data.registrationMode === "external";
@@ -801,10 +823,12 @@ function ServerMeetingDetail({
         else void navigate({ search, hash: targetHash }, { preventScrollReset: true });
       }}
     >
-      {!!(failure || error) && (
+      {!!(checkingCancellation || failure || error) && (
         <div className="cp-error" role="alert">
-          {failure || meetingErrorMessage(error, en)}{" "}
-          <Button onClick={() => void run(refreshDeparture, false)}>
+          {checkingCancellation ? clubText("departure.cancelConfirmationRequired") : failure || meetingErrorMessage(error, en)}{" "}
+          <Button disabled={pending} onClick={() => void run(
+            () => cancellation ? refreshCancellation(cancellation) : refreshDeparture(), false,
+          )}>
             {clubText("clubMeetingPageCopy.reload_latest_information")}
           </Button>
         </div>
@@ -1379,27 +1403,38 @@ function ServerMeetingDetail({
                   disabled={busy || cancellationVersionInvalid || awaitingCancellation || !cancelReason.trim()}
                   onClick={() =>
                     void run(async () => {
-                      setCancellationSnapshot(data);
+                      const submitting: CancellationAttempt = { status: "submitting", expectedVersion: snapshotDecision?.version };
+                      setCancellation(submitting);
+                      let result: CancellationAttempt = { ...submitting, status: "accepted" };
                       try {
                         if (snapshotDecision) await cancelClubMeeting(data.eventId, cancelReason.trim(), snapshotDecision.version);
                         else await cancelClubMeeting(data.eventId, cancelReason);
                       } catch (reason) {
-                        setCancellationSnapshot(snapshot => snapshot === data ? undefined : snapshot);
+                        if (!detailActive.current) return;
+                        const code = decisionErrorCode(reason);
                         if (snapshotDecision) {
-                          const code = decisionErrorCode(reason);
-                          if (!["aborted", "permission-denied", "unauthenticated", "not-found", "invalid-argument", "failed-precondition"].includes(code)) {
-                            setUnconfirmedCancelVersion(snapshotDecision.version);
-                          }
-                          setCancellationReview(undefined);
-                          await reload().catch(() => {
-                            setFailure(clubText("departure.error.readFailed"));
-                          });
                           logClientError("ClubMeetingPage.cancel", new Error("Meeting cancellation failed"), { code }, services);
                         }
-                        throw reason;
+                        if (cancellationRejectionCodes.has(code)) {
+                          setCancellation(current => current === submitting ? undefined : current);
+                          if (snapshotDecision) {
+                            setCancellationReview(undefined);
+                            try {
+                              await reload();
+                            } catch {
+                              // The snapshot hook records read failures with its diagnostic code.
+                              setFailure(clubText("departure.error.readFailed"));
+                              return;
+                            }
+                          }
+                          throw reason;
+                        }
+                        result = { ...submitting, status: "uncertain" };
                       }
+                      if (!detailActive.current) return;
                       setCancellationReview(undefined);
-                      await refreshDeparture();
+                      setCancellation(current => current === submitting ? result : current);
+                      await refreshCancellation(result);
                     }, false)
                   }
                 >

@@ -340,6 +340,38 @@ test("host can open pending offers by keyboard and sees them expire", async ({ p
   await expect(page.getByRole("link", { name: "자리 제안 응답 대기 1" })).toHaveCount(0);
 });
 
+for (const outcome of ["open", "cancelled"]) {
+  test(`lost cancellation response keeps departure hidden until a fresh ${outcome} detail`, async ({ page }, info) => {
+    await page.goto(`/e2e/fixtures/club-meeting-entry.html?departure&role=leader&lost-cancellation-response=${outcome}#meeting-host-tools`);
+    const maps = page.getByRole("link", { name: /카카오맵|네이버 지도/ });
+    const actions = page.getByRole("button", { name: /참석 취소|캘린더에 추가/ });
+    await expect(maps).toHaveCount(2);
+    await expect(actions).toHaveCount(2);
+
+    const cancel = page.getByRole("button", { name: "모임 전체 취소", exact: true });
+    await cancel.press("Enter");
+    await page.getByLabel("취소 사유").fill("우천");
+    await page.getByRole("button", { name: "전체 취소 확정" }).press("Enter");
+
+    const retry = page.getByRole("alert").getByRole("button", { name: "최신 상태 다시 확인" });
+    await expect(retry).toBeEnabled();
+    await expect(cancel).toBeDisabled();
+    await expect(maps).toHaveCount(0);
+    await expect(actions).toHaveCount(0);
+    await retry.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath("cancellation-unconfirmed.png"), animations: "disabled" });
+
+    await retry.press("Enter");
+    await expect(retry).toHaveCount(0);
+    await expect(maps).toHaveCount(outcome === "open" ? 2 : 0);
+    await expect(actions).toHaveCount(outcome === "open" ? 2 : 0);
+    if (outcome === "cancelled") {
+      await expect(page.getByRole("heading", { name: "취소 당시 신청 인원" })).toBeVisible();
+      await expect(page.getByText("우천", { exact: true })).toBeVisible();
+    }
+  });
+}
+
 test("cancelled departure retains the notice and place without directions", async ({ page }, info) => {
   await page.goto("/e2e/fixtures/club-meeting-entry.html?departure&cancelled");
   await expect(page.getByText("강변공원 광장", { exact: true })).toBeInViewport();

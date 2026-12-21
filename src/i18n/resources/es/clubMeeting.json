@@ -923,6 +923,7 @@
     "proceedReview": "Registra la decisión de salir a la hora prevista.",
     "nextInput": "Fecha y hora de la próxima decisión (Corea)",
     "timeRange": "Elige una hora entre ahora y la salida prevista.",
+    "cancelConfirmationRequired": "No se pudo confirmar el resultado de la cancelación. Las acciones de salida no están disponibles hasta comprobar el estado más reciente.",
     "cancelImpact": "Cancela «{{title}}» (salida {{time}}) para todos. Los participantes reciben el motivo y se ocultan las indicaciones de salida.",
     "confirm": "Confirmar",
     "delegateTitle": "Delegación de la salida",
