@@ -1,3 +1,4 @@
+import type { DelegatedMeetingCursor, DelegatedMeetingPage, DepartureDecision, DepartureReceipt, DepartureRequest } from "./clubMeetingDecision";
 import { doc, getDocFromServer } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 // eslint-disable-next-line design-system/no-firebase-singleton-in-embed -- 일반 웹 convenience exports 기본값. 임베드는 createClubMeetingsApi(services)를 사용한다.
@@ -18,6 +19,7 @@ export interface MeetingDiscordView {
 }
 export type ClubMeeting = Meeting & { kindName?: string };
 export interface ClubMeetingSnapshot {
+  departureDecision?: DepartureDecision;
   noticeNextCursor?: string | null;
   noticePageCursor?: string | null;
   snapshotSignalVersion?: string | null;
@@ -271,8 +273,16 @@ const setClubMeetingRecruitment = (
     return result;
   });
 };
-const cancelClubMeeting = (eventId: string, reason: string) =>
-  call("cancelClubMeeting", { eventId, reason });
+const cancelClubMeeting = (eventId: string, reason: string, expectedVersion?: number) =>
+  call("cancelClubMeeting", { eventId, reason, ...(expectedVersion === undefined ? {} : { expectedVersion }) });
+const getClubMeetingDecision = (eventId: string) =>
+  call<{ eventId: string }, DepartureDecision>("getClubMeetingDecision", { eventId });
+const setClubMeetingDelegate = (request: DepartureRequest) =>
+  call<DepartureRequest, DepartureReceipt>("setClubMeetingDelegate", request);
+const decideClubMeetingDeparture = (request: DepartureRequest) =>
+  call<DepartureRequest, DepartureReceipt>("decideClubMeetingDeparture", request);
+const listMyDelegatedClubMeetings = (cursor?: DelegatedMeetingCursor) =>
+  call<{ cursor?: DelegatedMeetingCursor }, DelegatedMeetingPage>("listMyDelegatedClubMeetings", cursor ? { cursor } : {});
 const clubMeetingAttendance = (
   eventId: string,
   action: MeetingAttendanceAction,
@@ -304,7 +314,7 @@ const finishClubMeeting = (eventId: string, expectedRevision: number) =>
 const getClubMeetingDiscord = (eventId: string) => call<{eventId: string}, MeetingDiscordView>("getClubMeetingDiscord", {eventId});
 const openClubMeetingDiscord = (eventId: string) => call<{eventId: string}, MeetingDiscordView>("openClubMeetingDiscord", {eventId});
 const closeClubMeetingDiscord = (eventId: string) => call<{eventId: string}, MeetingDiscordView>("closeClubMeetingDiscord", {eventId});
-return { getClubMeetingSourceDraft, getClubMeetingDiscord, openClubMeetingDiscord, closeClubMeetingDiscord, createClubMeeting, updateClubMeeting, getClubMeetingSnapshot, getClubMeetingRecap, listClubMeetings, setClubMeetingRecruitment, cancelClubMeeting, clubMeetingAttendance, publishClubMeetingNotice, confirmClubMeetingNotice, saveClubMeetingTeams, finishClubMeeting };
+return { getClubMeetingDecision, setClubMeetingDelegate, decideClubMeetingDeparture, listMyDelegatedClubMeetings, getClubMeetingSourceDraft, getClubMeetingDiscord, openClubMeetingDiscord, closeClubMeetingDiscord, createClubMeeting, updateClubMeeting, getClubMeetingSnapshot, getClubMeetingRecap, listClubMeetings, setClubMeetingRecruitment, cancelClubMeeting, clubMeetingAttendance, publishClubMeetingNotice, confirmClubMeetingNotice, saveClubMeetingTeams, finishClubMeeting };
 }
 
 // Resolve live default bindings when a request starts, after Firebase initialization.

@@ -515,3 +515,46 @@ test("마감 후 기존 제안을 보존하고 증원과 재개 후 기존 조�
   await expect(teams.getByRole("heading", { name: "3조", exact: true })).toBeVisible();
   await expect(teams.getByText(/미배정/).first()).toBeVisible();
 });
+
+test("a delegated rider can defer and cancel only after the host permits cancellation", async ({ page }, info) => {
+  const host = "/e2e/fixtures/club-meeting-entry.html?role=leader&departure&decision";
+  const delegate = "/e2e/fixtures/club-meeting-entry.html?delegate-list&departure&decision";
+  const openManagement = async () => {
+    await page.goto(host, { waitUntil: "domcontentloaded" });
+    await page.getByRole("heading", { name: "모임 관리", exact: true }).click();
+  };
+  const openDelegated = async () => {
+    await page.goto(delegate, { waitUntil: "domcontentloaded" });
+    await page.getByRole("link", { name: "주말 강변 라이딩" }).click();
+    await expect(page.getByRole("button", { name: "보류", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "모임 관리", exact: true })).toHaveCount(0);
+  };
+
+  await openManagement();
+  await page.getByLabel("클럽 회원 선택").selectOption("fixture-member");
+  await expect(page.getByRole("checkbox", { name: "모임 전체 취소 허용" })).not.toBeChecked();
+  await page.getByRole("button", { name: "대리 지정" }).click();
+  await expect(page.getByText(/대리 라이더 ·/)).toBeVisible();
+  await openDelegated();
+  await expect(page.getByRole("button", { name: "모임 전체 취소", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "보류", exact: true }).click();
+  await page.getByLabel(/다음 판단 일시/).fill("2030-10-26T06:00");
+  await page.getByRole("button", { name: "확정", exact: true }).click();
+  await expect(page.getByText("출발 판단 보류")).toBeVisible();
+
+  await openManagement();
+  await page.getByLabel("클럽 회원 선택").selectOption("fixture-member");
+  await page.getByRole("checkbox", { name: "모임 전체 취소 허용" }).check();
+  await page.getByRole("button", { name: "대리 교체" }).click();
+  await expect(page.getByText("모임 전체 취소 허용", { exact: true }).first()).toBeVisible();
+  await openDelegated();
+  await page.getByRole("button", { name: "모임 전체 취소", exact: true }).click();
+  await page.getByRole("textbox", { name: "취소 사유" }).fill("우천으로 취소합니다.");
+  await page.screenshot({ path: info.outputPath("delegate-cancellation.png"), fullPage: true });
+  await page.getByRole("button", { name: "확정", exact: true }).click();
+  await expect(page.getByText("출발 취소", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "진행", exact: true })).toHaveCount(0);
+  await page.goto(host, { waitUntil: "domcontentloaded" });
+  await expect(page.getByText("출발 취소", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: /길찾기|지도/ })).toHaveCount(0);
+});

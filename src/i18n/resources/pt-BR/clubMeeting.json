@@ -880,5 +880,55 @@
     "editOverlap": "Não foi possível verificar a versão base do rascunho, ou itens iguais aos mais recentes foram alterados. O rascunho foi guardado. Confira suas entradas e recomece a partir da versão mais recente.",
     "discardStaleDraft": "Descartar o rascunho e editar a versão mais recente",
     "editOffline": "Restabeleça a conexão e confira o encontro mais recente."
+  },
+  "departure": {
+    "title": "Decisão de partida",
+    "status": {
+      "undecided": "A decidir",
+      "pending": "Decisão adiada",
+      "proceed": "Partida confirmada",
+      "cancelled": "Partida cancelada"
+    },
+    "nextAt": "Próxima decisão · {{time}}",
+    "recheck": "O horário da decisão passou. Verifique novamente se a partida será realizada.",
+    "reload": "Atualizar estado",
+    "retryRequest": "Reenviar a mesma solicitação",
+    "error": {
+      "readFailed": "Não foi possível confirmar a decisão mais recente.",
+      "savedRefreshFailed": "Alteração salva. Atualize para ver o estado atual.",
+      "conflict": "A decisão ou as permissões mudaram em outro dispositivo.",
+      "invalid": "Confira os dados informados.",
+      "uncertain": "Resultado desconhecido. Atualize o estado ou reenvie a mesma solicitação.",
+      "accessChanged": "O estado do encontro ou suas permissões mudaram."
+    },
+    "action": {
+      "proceed": "Prosseguir",
+      "pending": "Adiar",
+      "rescheduleDecision": "Alterar horário da decisão",
+      "cancel": "Cancelar todo o encontro"
+    },
+    "proceedReview": "Registra a decisão de sair no horário previsto.",
+    "nextInput": "Data e hora da próxima decisão (Coreia)",
+    "timeRange": "Escolha um horário entre agora e a partida prevista.",
+    "cancelImpact": "Cancela “{{title}}” (partida {{time}}) para todos. Os participantes recebem o motivo e as instruções de partida são ocultadas.",
+    "confirm": "Confirmar",
+    "delegateTitle": "Delegação do encontro",
+    "assigned": "{{name}} · expira em {{time}}",
+    "expires": "Acesso expira em {{time}}",
+    "cancelAllowed": "Pode cancelar todo o encontro",
+    "cancelDisallowed": "Sem permissão para cancelar todo o encontro",
+    "clear": "Remover delegado",
+    "scope": "Delegue a decisão de partida ou adiamento deste encontro. Se mudar a partida, designe novamente.",
+    "selectMember": "Selecionar membro do clube",
+    "allowCancel": "Permitir cancelar todo o encontro",
+    "assign": "Designar delegado",
+    "replace": "Trocar delegado",
+    "reloadMembers": "Recarregar membros",
+    "myMeetings": "Encontros que me foram delegados · Todos os clubes",
+    "more": "Carregar mais",
+    "noMeetings": "Você não tem encontros delegados ativos.",
+    "loading": "Buscando as informações mais recentes.",
+    "unavailable": "Não foi possível confirmar sua delegação para este encontro.",
+    "scheduleReset": "Mudar o horário de partida redefine a decisão e a delegação. Designe novamente após salvar, se necessário."
   }
 }

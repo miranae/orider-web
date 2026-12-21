@@ -1,3 +1,4 @@
+import type { DepartureAction, DepartureDecision, DepartureRequest } from "../../src/services/clubMeetingDecision";
 import { useReducer } from "react";
 import type { RecruitmentTransition } from "../../src/services/clubMeetings";
 import { newClubMeeting } from "../../src/features/club-preparation/meetingCopy";
@@ -20,7 +21,8 @@ export const useAuth = () => ({ user, loading: false, signIn: async () => {} });
 export const useGroup = () => ({ group, loading: false, error: null, retry: () => {} });
 export const useGroupMemberRole = () => ({ role, loading: false, error: null, retry: () => {} });
 export const usePendingGroupRequestIds = () => new Set<string>();
-export const useGroupMembers = () => ({ members: [], loading: false, error: null, retry: () => {} });
+export const useGroupMembers = () => ({ members: params.has("decision")
+  ? [{ id: "fixture-member", status: "active", profile: { nickname: "대리 라이더" } }] : [], loading: false, error: null, retry: () => {} });
 const course = {
   name: "강변 한 바퀴", distance: 15000,
   trackPoints: Array.from({ length: 1000 }, (_, i) => ({ lat: 37 + i / 10000, lon: 127 + i / 10000, alt: 50 + 20 * Math.sin(i / 100) })),
@@ -61,6 +63,44 @@ const departure: Meeting = {
   notices: [{ id: "departure-notice", title: params.has("cancelled") ? "우천으로 전체 취소" : "출발 안내",
     body: "모임 공지를 확인해 주세요.", targets: [user.uid], confirmed: [], at: 1 }],
 };
+const decisionScenario = params.has("decision");
+const departureStarts = Date.parse("2030-10-26T08:00:00+09:00");
+const decisionStorage = "fixture.departure.decision";
+type DecisionState = Omit<DepartureDecision, "allowedActions" | "needsRecheck">;
+const readDecision = (): DecisionState => JSON.parse(localStorage.getItem(decisionStorage) ?? "null")
+  ?? { version: 0, decision: "undecided", nextDecisionAtMs: null, delegate: null };
+function decisionView(includeDelegate: boolean): DepartureDecision {
+  const { delegate, ...state } = readDecision();
+  const allowedActions: DepartureAction[] = [];
+  if (state.decision !== "cancelled") {
+    if (role === "leader" || delegate?.uid === user.uid) {
+      allowedActions.push("proceed", "pending");
+      if (state.decision === "pending") allowedActions.push("rescheduleDecision");
+      if (role === "leader" || delegate?.allowCancel) allowedActions.push("cancel");
+    }
+    if (role === "leader") allowedActions.push("set", "clear");
+  }
+  return { ...state, allowedActions, needsRecheck: false, ...(includeDelegate && role === "leader" ? { delegate } : {}) };
+}
+async function changeDecision(request: DepartureRequest) {
+  const state = readDecision();
+  if (state.version !== request.expectedVersion) throw Object.assign(new Error("Fixture conflict"), { code: "functions/aborted" });
+  if (!decisionView(false).allowedActions.includes(request.action)) throw new Error("Unexpected action");
+  switch (request.action) {
+    case "set": state.delegate = { uid: request.delegateUid, expiresAtMs: departureStarts, allowCancel: request.allowCancel }; break;
+    case "clear": state.delegate = null; break;
+    case "proceed": state.decision = "proceed"; state.nextDecisionAtMs = null; break;
+    case "pending":
+    case "rescheduleDecision": state.decision = "pending"; state.nextDecisionAtMs = request.nextDecisionAtMs; break;
+    case "cancel":
+      state.decision = "cancelled"; state.delegate = null; state.nextDecisionAtMs = null;
+      localStorage.setItem("fixture.departure.reason", request.reason);
+      break;
+  }
+  state.version++;
+  localStorage.setItem(decisionStorage, JSON.stringify(state));
+  return { eventId: request.eventId, version: state.version };
+}
 const replacementScenario = params.has("replacement");
 let departureRevision = 1;
 if (replacementScenario) {
@@ -78,6 +118,14 @@ let created: Meeting | undefined;
 let failNextCreation = params.has("fail-first-create");
 let rejectNextCreation = params.has("reject-first-create");
 const api = {
+  getClubMeetingDecision: async () => decisionView(true),
+  decideClubMeetingDeparture: changeDecision,
+  setClubMeetingDelegate: changeDecision,
+  listMyDelegatedClubMeetings: async () => ({
+    meetings: decisionScenario && readDecision().delegate?.uid === user.uid
+      ? [{ eventId: departure.id, title: departure.title, expiresAtMs: departureStarts }] : [],
+    nextCursor: null,
+  }),
   listClubMeetings: async () => ({ meetings: params.has("past") ? [{
     eventId: past.id, meeting: past, rideStatus: "FINISHED", participantCount: 0, waitingCount: 0, isHost: true,
   }] : [], nextCursor: null }),
@@ -149,10 +197,15 @@ function fixtureSnapshot(id?: string) {
   const stored = params.has("converted") && id === "created" && localStorage.getItem("fixture.indoor.created");
   const meeting = showingDeparture ? departure : finished ? past : created?.id === id ? created : stored
     ? { ...JSON.parse(stored).meeting as Meeting, id: "created", hostId: "fixture-member" } : undefined;
+  if (showingDeparture && decisionScenario && readDecision().decision === "cancelled") {
+    departure.status = "cancelled";
+    departure.notices = [{ id: "fixture-cancel", title: "모임 취소", body: localStorage.getItem("fixture.departure.reason") ?? "", targets: [user.uid], confirmed: [], at: Date.now() }];
+  }
   return meeting ? {
       eventId: id, groupId: group.id, meeting: structuredClone(meeting), revision: showingDeparture ? departureRevision : 1, isHost: !showingDeparture || role === "leader",
       rideStatus: meeting.status === "cancelled" ? "CANCELLED" : (finished || (showingDeparture && params.has("finished"))) ? "FINISHED" : "OPEN",
       noticeNextCursor: showingDeparture && role === "leader" ? "older" : undefined,
+      ...(showingDeparture && decisionScenario ? { departureDecision: decisionView(false) } : {}),
       members: [
         { id: user.uid, name: user.displayName },
         ...(showingDeparture ? [{ id: "offered", name: "제안받은 회원" }] : []),
@@ -164,7 +217,7 @@ export function useClubMeeting(id?: string) {
   return {
     data: fixtureSnapshot(id), loading: false, error: null,
     reload: async () => {
-      if (replacementScenario) refresh();
+      if (replacementScenario || decisionScenario) refresh();
       return fixtureSnapshot(id) ?? undefined;
     },
     refreshCurrentPage: refresh,

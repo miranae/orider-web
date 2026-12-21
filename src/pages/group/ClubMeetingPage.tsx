@@ -1,3 +1,8 @@
+import FirebaseSessionBoundary from "../../contexts/FirebaseSessionBoundary";
+import { DepartureDecisionActions, DepartureDecisionFeedback, DepartureDecisionSummary, MeetingDelegateControls } from "../../features/club-preparation/DepartureDecisionControls";
+import { decisionErrorCode, departureDecisionEnabled, departureTimeLabel } from "../../features/club-preparation/departureDecision";
+import { useDepartureDecision } from "../../features/club-preparation/useDepartureDecision";
+import { isDepartureDecision } from "../../services/clubMeetingDecision";
 import { laraArticleId } from "@shared/laraMeetingSource";
 import MeetingSourceAuthoring from "../../features/club-preparation/MeetingSourceAuthoring";
 import { MeetingContinuation, MeetingRecordings } from "../../features/club-preparation/MeetingAftercare";
@@ -78,8 +83,8 @@ export default function ClubMeetingPage({ mode = "detail", embeddedInvite, readI
   const from = mode === "new" ? query.get("from") : null;
   const purpose = mode === "new" ? query.get("purpose") : null;
   const source = mode === "new" ? query.get("laraArticle") : null;
-  return <ClubMeetingContent key={JSON.stringify([groupId, meetingId, mode, from, purpose, source, user?.uid, user?.isAnonymous])}
-    mode={mode} embeddedInvite={embeddedInvite} readIndoorConversion={readIndoorConversion} />;
+  return <FirebaseSessionBoundary><ClubMeetingContent key={JSON.stringify([groupId, meetingId, mode, from, purpose, source, user?.uid, user?.isAnonymous])}
+    mode={mode} embeddedInvite={embeddedInvite} readIndoorConversion={readIndoorConversion} /></FirebaseSessionBoundary>;
 }
 
 function ClubMeetingContent({
@@ -172,6 +177,7 @@ function ClubMeetingContent({
     completedSave ? undefined : sourceId,
     role ? uid : undefined,
     groupId,
+    departureDecisionEnabled(),
   );
   const access = mode === "detail" && !!groupId && !!meetingId;
   const privateRead = isPermissionDeniedError(groupError);
@@ -399,6 +405,7 @@ function ClubMeetingContent({
           }
           draftNamespace={draftNamespace}
           choicesUid={user.uid}
+          warnDepartureReset={mode === "edit" && departureDecisionEnabled() && isDepartureDecision(data?.departureDecision)}
           initialRevision={mode === "edit" ? data?.revision : undefined}
           english={en}
           focusCourseReady={
@@ -511,6 +518,11 @@ function ServerMeetingDetail({
   const hostNavigate = useEmbeddedNavigation();
   const hostCapabilities = useEmbeddedHostCapabilities();
   const meeting = data.meeting;
+  const start = meetingStartMs(meeting.date, meeting.time);
+  const departure = useDepartureDecision(data, departureDecisionEnabled() && !error, start, reload);
+  const decisionView = departure.decision;
+  const snapshotDecision = isDepartureDecision(data.departureDecision) ? data.departureDecision : undefined;
+  const cancellationVersionInvalid = data.departureDecision !== undefined && !snapshotDecision;
   const current = meeting.registrations.find((item) => item.memberId === uid);
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
@@ -519,11 +531,14 @@ function ServerMeetingDetail({
   const [notice, setNotice] = useState("");
   const [noticeTitle, setNoticeTitle] = useState("");
   const [cancelReason, setCancelReason] = useState("");
-  const [cancelling, setCancelling] = useState(false);
+  const [cancellationReview, setCancellationReview] = useState<{ version: number | undefined }>();
+  const cancelling = cancellationReview && cancellationReview.version === snapshotDecision?.version &&
+    (!decisionView || cancellationReview.version === decisionView.version);
   const [confirmingFinish, setConfirmingFinish] = useState(false);
   const [introductionExpanded, setIntroductionExpanded] = useState(false);
   // Clear the old confirmation before the new meeting can receive a click.
   useLayoutEffect(() => setConfirmingFinish(false), [uid, data.eventId]);
+  const [unconfirmedCancelVersion, setUnconfirmedCancelVersion] = useState<number>();
   const [cancellationSnapshot, setCancellationSnapshot] = useState<ClubMeetingSnapshot>();
   useLayoutEffect(() => {
     if (cancellationSnapshot && cancellationSnapshot !== data && !pending && !error) {
@@ -552,8 +567,12 @@ function ServerMeetingDetail({
   const travelInvalid = !!travel.joinId && !meeting.joins.some(point => point.id === travel.joinId);
   const setTravel = (values: typeof travel) => setTravelDraft({ scope: travelScope, values });
   const refreshDeparture = async () => {
-    await reload();
-    setCancellationSnapshot(undefined);
+    const latest = await reload();
+    if (latest) {
+      setCancellationSnapshot(undefined);
+      if (unconfirmedCancelVersion !== undefined && isDepartureDecision(latest.departureDecision) &&
+          latest.departureDecision.version >= unconfirmedCancelVersion) setUnconfirmedCancelVersion(undefined);
+    }
     if (travelSaveAwaitingSnapshot.current) {
       travelSaveAwaitingSnapshot.current = false;
       setTravelDraft(undefined);
@@ -603,7 +622,8 @@ function ServerMeetingDetail({
   )
     .slice(0, 180)
     .join("");
-  const cancelled = meeting.status === "cancelled" || data.rideStatus === "CANCELLED";
+  const cancelled = meeting.status === "cancelled" || data.rideStatus === "CANCELLED"
+    || snapshotDecision?.decision === "cancelled" || decisionView?.decision === "cancelled";
   const completed = !cancelled && data.rideStatus === "FINISHED";
   const { hash, search, key: locationKey } = useLocation();
   const visible = useRetainedPageVisible();
@@ -633,7 +653,10 @@ function ServerMeetingDetail({
     if (hash !== "#meeting-results") revealSection(hash.slice(1));
   }, [hash, locationKey]);
   const live = !cancelled && !completed;
-  const departureAllowed = !cancelled && !cancellationSnapshot;
+  const awaitingCancellation = unconfirmedCancelVersion !== undefined &&
+    (!snapshotDecision || snapshotDecision.version <= unconfirmedCancelVersion);
+  const departureAllowed = !cancelled && !cancellationSnapshot && !departure.cancelUnconfirmed && !awaitingCancellation
+    && !(departureDecisionEnabled() && data.departureDecision !== undefined && error);
   const attendanceOpen = live && departureAllowed;
   const navigate = useNavigate();
   const busy = pending || !!error;
@@ -835,6 +858,8 @@ function ServerMeetingDetail({
           </p>
         )}
       </section>
+      {decisionView && <DepartureDecisionSummary decision={decisionView} />}
+      <DepartureDecisionFeedback control={departure} />
       {/* 휴대폰은 이 순서 그대로 한 줄, 넓은 화면은 참석·명단이 오른쪽에 온다. */}
       <div className="cp-meeting-columns">
         <aside className="cp-meeting-attend">
@@ -1175,6 +1200,12 @@ function ServerMeetingDetail({
           variant="panel"
           title={<span role="heading" aria-level={2}>{clubText("clubMeetingPageCopy.manage_meeting")}</span>}
         >
+          {decisionView && !cancelled && <>
+            <DepartureDecisionActions key={`decision-${decisionView.version}`} decision={decisionView} control={departure}
+              start={start} host title={meeting.title} disabled={busy || !live || !departureAllowed} />
+            <MeetingDelegateControls key={`delegate-${decisionView.version}`} decision={decisionView} control={departure}
+              start={start} groupId={data.groupId} uid={uid} disabled={busy || !live || !departureAllowed} />
+          </>}
           {recruitmentAvailable && <MeetingRecruitmentControls
             data={data} now={now} busy={busy || navigator.onLine === false}
             choice={recruitmentReview?.key === reviewKey ? recruitmentReview.choice : undefined}
@@ -1281,7 +1312,7 @@ function ServerMeetingDetail({
             <div className="cp-actions">
               <Button disabled={busy} onClick={() => setConfirmingFinish(true)}>{clubText("clubMeetingPageCopy.finish_meeting")}</Button>
               {/* 모임 전체 취소는 공지 카드에서 떼어 모임 관리 맨 끝의 위험 동작으로 둔다(파괴적 동작이라 글자 버튼 유지, 확정 단계 그대로). */}
-              <Button variant="danger" disabled={busy} onClick={() => setCancelling(true)}>{clubText("clubMeetingPageCopy.cancel_the_meeting")}</Button>
+              <Button variant="danger" disabled={busy || cancellationVersionInvalid || awaitingCancellation} onClick={() => setCancellationReview({ version: snapshotDecision?.version })}>{clubText("clubMeetingPageCopy.cancel_the_meeting")}</Button>
             </div>
             {confirmingFinish && <div role="group" aria-label={clubText("clubMeetingPageCopy.confirm_meeting_completion")}>
               <p>{clubText("clubMeetingPageCopy.finishing_closes_new_participation_and_location")}</p>
@@ -1291,7 +1322,9 @@ function ServerMeetingDetail({
             {cancelling && (
               <div className="cp-notice">
                 <p>
-                  {clubText("clubMeetingPageCopy.a_cancellation_notice_will_be_recorded")}
+                  {snapshotDecision && Number.isFinite(start)
+                    ? clubText("departure.cancelImpact", { title: meeting.title, time: departureTimeLabel(start, en ? "en" : "ko") })
+                    : clubText("clubMeetingPageCopy.a_cancellation_notice_will_be_recorded")}
                 </p>
                 <Field
                   label={clubText("clubMeetingPageCopy.cancellation_reason")}
@@ -1307,24 +1340,33 @@ function ServerMeetingDetail({
                 <Stack direction="row" wrap>
                 <Button
                   variant="danger"
-                  disabled={busy || !cancelReason.trim()}
+                  disabled={busy || cancellationVersionInvalid || awaitingCancellation || !cancelReason.trim()}
                   onClick={() =>
                     void run(async () => {
                       setCancellationSnapshot(data);
                       try {
-                        await cancelClubMeeting(data.eventId, cancelReason);
+                        if (snapshotDecision) await cancelClubMeeting(data.eventId, cancelReason.trim(), snapshotDecision.version);
+                        else await cancelClubMeeting(data.eventId, cancelReason);
                       } catch (reason) {
                         setCancellationSnapshot(snapshot => snapshot === data ? undefined : snapshot);
+                        if (snapshotDecision) {
+                          const code = decisionErrorCode(reason);
+                          if (!["aborted", "permission-denied", "unauthenticated", "not-found", "invalid-argument", "failed-precondition"].includes(code)) {
+                            setUnconfirmedCancelVersion(snapshotDecision.version);
+                          }
+                          setCancellationReview(undefined);
+                          await reload().catch(() => {});
+                        }
                         throw reason;
                       }
-                      setCancelling(false);
+                      setCancellationReview(undefined);
                       await refreshDeparture();
                     }, false)
                   }
                 >
                   {clubText("clubMeetingPageCopy.confirm_cancellation")}
                 </Button>
-                <Button disabled={pending} onClick={() => setCancelling(false)}>
+                <Button disabled={pending} onClick={() => setCancellationReview(undefined)}>
                   {clubText("clubMeetingPageCopy.go_back")}
                 </Button>
                 </Stack>

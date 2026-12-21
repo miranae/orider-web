@@ -46,6 +46,7 @@ const GroupWeekPage = lazyTimed("GroupWeekPage", () => import("./pages/group/Gro
 const ClubMeetingLivePage = lazyTimed("ClubMeetingLivePage", () => import("./pages/group/ClubMeetingLivePage"));
 const PublicExternalNoticePage = lazyTimed("PublicExternalNoticePage", () => import("./pages/group/PublicExternalNoticePage"));
 const MyExternalNoticesPage = lazyTimed("MyExternalNoticesPage", () => import("./pages/group/MyExternalNoticesPage"));
+const DelegatedMeetingsPage = lazyTimed("DelegatedMeetingsPage", () => import("./pages/group/DelegatedMeetingsPage"));
 const ClubMeetingPage = lazyTimed("ClubMeetingPage", () => import("./pages/group/ClubMeetingPage"));
 const PublicGroupEventsEntry = lazyTimed("PublicGroupEventsEntry", () => import("./pages/group/PublicGroupEventsEntry"));
 const GroupSettingsPage = lazyTimed("GroupSettingsPage", () => import("./pages/group/GroupSettingsPage"));
@@ -189,6 +190,7 @@ export function AppRoutes() {
           <Route path="club/:groupId/rides" element={<GroupRidesPage />} />
           <Route path="club/:groupId/rides/:rideId" element={<GroupRidePage />} />
           <Route path="club/:groupId/week" element={<GroupWeekPage />} />
+          <Route path="meetings/delegated/:meetingId?" element={<DelegatedMeetingsPage />} />
           <Route path="club/:groupId/meetings/new" element={<ClubMeetingPage mode="new" />} />
           <Route path="club/:groupId/meetings/:meetingId/edit" element={<ClubMeetingPage mode="edit" />} />
           <Route path="club/:groupId/meetings/:meetingId/live" element={<ClubMeetingLivePage />} />
