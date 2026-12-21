@@ -16,6 +16,8 @@ async function setupContract(author: BrowserContext, participant: BrowserContext
   let failConflictRead = false;
   let content: NoticeContent;
   let cancelledAtMs = 0;
+  let previousPublication: { content: NoticeContent; updatedAtMs: number; version: number } | undefined;
+  let returnPreviousPublication = false;
   const createdAtMs = 1800000000000;
   const updated = () => createdAtMs + version * 1000;
   const receipts = new Map<string, { body: unknown; version: number }>();
@@ -34,6 +36,9 @@ async function setupContract(author: BrowserContext, participant: BrowserContext
         ...(lifecycle === "published" ? { title: content.title } : lifecycle === "cancelled" ? { cancelledAtMs } : { revokedAtMs: updated() }),
       });
       if (method === "getPublicExternalNotice") {
+        if (!isParticipant && returnPreviousPublication && previousPublication) {
+          return success({ ...previousPublication.content, updatedAtMs: previousPublication.updatedAtMs });
+        }
         if (lifecycle === "published") return success({ ...content, updatedAtMs: updated() });
         if (lifecycle === "cancelled") return success({ decision: "cancelled", cancelledAtMs });
         return fail(404, "NOT_FOUND");
@@ -44,6 +49,12 @@ async function setupContract(author: BrowserContext, participant: BrowserContext
         if (failConflictRead) {
           failConflictRead = false;
           return fail(503, "UNAVAILABLE");
+        }
+        if (returnPreviousPublication && previousPublication) {
+          return success({
+            ...summary(), version: previousPublication.version, updatedAtMs: previousPublication.updatedAtMs,
+            content: previousPublication.content,
+          });
         }
         if (!lifecycle) return fail(404, "NOT_FOUND");
         return success({ ...summary(), ...(lifecycle === "published" ? { content } : {}) });
@@ -68,7 +79,10 @@ async function setupContract(author: BrowserContext, participant: BrowserContext
           expect(data.content).toEqual({ decision: "cancelled" });
           lifecycle = "cancelled";
           cancelledAtMs = updated() + 1000;
-        } else content = data.content;
+        } else {
+          previousPublication = { content, updatedAtMs: updated(), version };
+          content = data.content;
+        }
       } else {
         throw new Error(`Unexpected callable ${method}`);
       }
@@ -81,7 +95,11 @@ async function setupContract(author: BrowserContext, participant: BrowserContext
       return success({ noticeId, version });
     });
   }
-  return { publishInputs, publicActions, get version() { return version; } };
+  return {
+    publishInputs, publicActions,
+    get version() { return version; },
+    usePreviousPublication(value: boolean) { returnPreviousPublication = value; },
+  };
 }
 
 async function previewAndSave(page: Page, button: string) {
@@ -102,7 +120,12 @@ test("one link serves the latest saved notice through retries, conflict, cancell
   page, context, browser,
 }, info) => {
   await context.addInitScript(() => Object.defineProperty(navigator, "clipboard", {
-    configurable: true, value: { writeText: () => Promise.reject(new DOMException("Denied", "NotAllowedError")) },
+    configurable: true, value: {
+      writeText: (value: string) => {
+        sessionStorage.setItem("clipboardAttempt", value);
+        return Promise.reject(new DOMException("Denied", "NotAllowedError"));
+      },
+    },
   }));
   const visitor = await browser.newContext({ viewport: page.viewportSize() ?? undefined, isMobile: info.project.name === "mobile" });
   const publicPage = await visitor.newPage();
@@ -162,6 +185,21 @@ test("one link serves the latest saved notice through retries, conflict, cancell
   await page.getByRole("button", { name: "Check again" }).click();
   await page.getByRole("button", { name: "Copy correction for a text message" }).click();
   await expect(page.getByLabel("Text to copy manually")).toHaveValue(/Expected return · Removed/);
+  const copyCorrection = page.getByRole("button", { name: "Copy correction for a text message" });
+  await page.evaluate(() => sessionStorage.removeItem("clipboardAttempt"));
+  contract.usePreviousPublication(true);
+  await copyCorrection.click();
+  const retry = page.getByRole("button", { name: "Check again" });
+  await expect(retry).toBeVisible();
+  await expect(copyCorrection).toHaveCount(0);
+  await expect(page.getByLabel("Text to copy manually")).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem("clipboardAttempt"))).toBeNull();
+  await page.screenshot({ path: info.outputPath("stale-correction-blocked.png"), fullPage: true });
+  contract.usePreviousPublication(false);
+  await retry.click();
+  await copyCorrection.click();
+  await expect(page.getByLabel("Text to copy manually")).toHaveValue(/New gate/);
+  await expect(page.getByLabel("Text to copy manually")).not.toHaveValue(/Demo gate/);
   await restore(publicPage);
   await expect(publicPage.getByText("New gate")).toBeVisible();
   await expect(publicPage.getByRole("link", open)).toBeVisible();
