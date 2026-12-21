@@ -881,6 +881,16 @@
     "discardStaleDraft": "捨棄草稿，改以最新版本重新編輯",
     "editOffline": "恢復連線後，請確認最新的聚會資訊。"
   },
+  "sourceRegistration": {
+    "external": "外部報名",
+    "open": "外部報名開放中",
+    "closed": "外部報名已截止",
+    "unknown": "外部報名狀態未確認",
+    "checked": "原文確認 · {{date}} KST",
+    "apply": "外部報名連結",
+    "source": "查看原文",
+    "existing": "已開啟連結的活動。這次輸入的內容未套用。"
+  },
   "departure": {
     "title": "出發決定",
     "status": {

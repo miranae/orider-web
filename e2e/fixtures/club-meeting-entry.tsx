@@ -78,7 +78,8 @@ function FixtureShell({ children }: { children: ReactNode }) {
 }
 const rootPath = embedded ? `/${lang}/embed/clubs/${group.id}` : `/${lang}/club/${group.id}`;
 const entryPath = options.has("delegate-list") ? `/${lang}/meetings/delegated` : options.has("lara") ? rootPath : options.has("departure") ? (`/${lang}/club/fixture/meetings/` + (options.has("follow-up") ? "new?from=departure&purpose=indoor" : `departure${location.hash}`)) : options.has("past") ? `${rootPath}/meetings/past` : embedded ? `${rootPath}/meetings/new` : `/${lang}/clubs`;
-history.replaceState({ idx: 0 }, "", entryPath);
+const resume = options.get("resume");
+history.replaceState({ idx: 0 }, "", resume?.startsWith(rootPath + "/meetings/") ? resume : entryPath);
 createRoot(document.getElementById("root")!).render(
   <ThemeProvider><OriderThemeProvider><FirebaseServicesProvider services={services as unknown as FirebaseServices}>
     <I18nextProvider i18n={i18next}><BrowserRouter><FixtureShell><Position /><Routes>

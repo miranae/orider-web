@@ -881,6 +881,16 @@
     "discardStaleDraft": "Descartar el borrador y editar la última versión",
     "editOffline": "Recupera la conexión y comprueba la quedada más reciente."
   },
+  "sourceRegistration": {
+    "external": "Inscripción externa",
+    "open": "Inscripción externa abierta",
+    "closed": "Inscripción externa cerrada",
+    "unknown": "Estado de inscripción sin confirmar",
+    "checked": "Fuente verificada · {{date}} KST",
+    "apply": "Enlace de inscripción externa",
+    "source": "Ver fuente",
+    "existing": "Se abrió el encuentro vinculado. Los cambios nuevos no se aplicaron."
+  },
   "departure": {
     "title": "Decisión de salida",
     "status": {

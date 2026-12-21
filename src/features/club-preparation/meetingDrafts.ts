@@ -1,3 +1,4 @@
+import type { SourceSubmission } from "./meetingSourceSubmission";
 import { parseMeetingDraft, type Meeting } from "./domain";
 const PREFIX = "orider.club-preparation.draft.v1.";
 const LATEST = `${PREFIX}latest`;
@@ -115,9 +116,10 @@ function parseDraft(value: unknown): Meeting {
   if (!value || typeof value !== "object")
     throw new Error("초안 형식이 올바르지 않습니다.");
   const input = value as Record<string, unknown>;
-  if (typeof input.capacity !== "number" || typeof input.fee !== "number")
+  if ((input.capacity !== null && typeof input.capacity !== "number") || typeof input.fee !== "number")
     throw new Error("초안 수치를 확인해주세요.");
   for (const key of ["capacity", "fee", "distanceKm", "elevationGainM"]) {
+    if (key === "capacity" && input[key] === null) continue;
     if (
       input[key] !== undefined &&
       (typeof input[key] !== "number" || !Number.isFinite(input[key]))
@@ -133,9 +135,68 @@ function parseDraft(value: unknown): Meeting {
   });
   return {
     ...validated,
-    capacity: input.capacity as number,
+    capacity: input.capacity as number | null,
     fee: input.fee as number,
     distanceKm: input.distanceKm as number | undefined,
     elevationGainM: input.elevationGainM as number | undefined,
   };
+}
+
+export function draftVersion(scope: string): string | null {
+  return localStorage.getItem(PREFIX + scope);
+}
+
+function clearDraftVersion(scope: string, version: string | null): void {
+  if (version !== null && draftVersion(scope) === version) clearDraft(scope);
+}
+
+export function sourceMeetingDraftNamespace(articleNamespace: string, date: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${articleNamespace}.${date}` : articleNamespace;
+}
+
+export function recoverySourceDraftNamespace(articleNamespace: string, formScope: string, date?: string): string {
+  try {
+    const latest = localStorage.getItem(`${PREFIX}${articleNamespace}.latest`) ?? "";
+    for (const candidate of [date, latest]) {
+      if (!candidate) continue;
+      const namespace = sourceMeetingDraftNamespace(articleNamespace, candidate);
+      if (draftVersion(`${namespace}.${formScope}`) !== null) return namespace;
+    }
+  } catch { /* The legacy scope reports storage errors in the form. */ }
+  return articleNamespace;
+}
+
+export function rememberSourceDraftDate(articleNamespace: string, date: string): void {
+  localStorage.setItem(`${PREFIX}${articleNamespace}.latest`, date);
+}
+
+function sourceSubmissionKey(articleNamespace: string): string {
+  return `${PREFIX}${articleNamespace}.submission`;
+}
+
+export function readSourceSubmission(articleNamespace: string): SourceSubmission | undefined {
+  const raw = localStorage.getItem(sourceSubmissionKey(articleNamespace));
+  if (raw) return JSON.parse(raw) as SourceSubmission;
+}
+
+/** One pending request per representative Lara article, including its selected date. */
+export function preserveSourceSubmission(articleNamespace: string, submission: SourceSubmission): SourceSubmission | undefined {
+  const pending = readSourceSubmission(articleNamespace);
+  if (pending) return pending;
+  localStorage.setItem(sourceSubmissionKey(articleNamespace), JSON.stringify(submission));
+}
+
+export function finishSourceSubmission(articleNamespace: string, submission: SourceSubmission, saved: boolean): void {
+  const key = sourceSubmissionKey(articleNamespace);
+  if (localStorage.getItem(key) !== JSON.stringify(submission)) return;
+  localStorage.removeItem(key);
+  if (saved) clearDraftVersion(submission.scope, submission.draftVersion);
+}
+
+export function readSourceCancellation(articleNamespace: string): string | undefined {
+  return localStorage.getItem(`${PREFIX}${articleNamespace}.cancelled`) ?? undefined;
+}
+
+export function rememberSourceCancellation(articleNamespace: string, date: string): void {
+  localStorage.setItem(`${PREFIX}${articleNamespace}.cancelled`, date);
 }

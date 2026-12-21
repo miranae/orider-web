@@ -881,6 +881,16 @@
     "discardStaleDraft": "下書きを破棄して最新版で編集し直す",
     "editOffline": "接続が回復したら、最新のミーティングを確認してください。"
   },
+  "sourceRegistration": {
+    "external": "外部募集",
+    "open": "外部募集中",
+    "closed": "外部募集終了",
+    "unknown": "外部募集状況は未確認",
+    "checked": "原文確認 · {{date}} KST",
+    "apply": "外部申込先",
+    "source": "原文を見る",
+    "existing": "連携済みのミーティングを開きました。今回の入力は反映されていません。"
+  },
   "departure": {
     "title": "出発判断",
     "status": {

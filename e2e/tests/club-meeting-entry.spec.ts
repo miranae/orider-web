@@ -468,6 +468,53 @@ test("Lara list and calendar open the same recovery draft", async ({ page }, inf
   await expect(name).toHaveValue("기존 일반 초안");
 });
 
+for (const scenario of ["save", "lose-source-response", "cancel-before-save", "denied-before-save"] as const) {
+  test(`Lara source conversion: ${scenario}`, async ({ page }, info) => {
+    await page.goto(`/e2e/fixtures/club-meeting-entry.html?lang=ko&lara&modern&${scenario}`);
+    await page.getByRole("button", { name: "오라이더 모임으로 만들기", exact: true }).first().click();
+    await page.getByRole("textbox", { name: "원문 본문 붙여넣기" }).fill("집결 시간: 07:10\n집결 장소: 잠수교 북단");
+    await page.getByRole("button", { name: "2030-10-25", exact: true }).click();
+    await page.getByRole("button", { name: "07:10", exact: true }).click();
+    await page.getByRole("button", { name: "잠수교 북단", exact: true }).click();
+    await page.getByRole("button", { name: "모집글 미리보기", exact: true }).click();
+    await page.getByRole("checkbox", { name: /개최하는 모임이 맞습니다/ }).check();
+    const submit = page.getByRole("button", { name: "모임 만들기", exact: true });
+    await expect(submit).toBeEnabled();
+    await submit.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
+    if (scenario === "denied-before-save") {
+      await expect(page.getByText("모임을 만들 권한을 확인할 수 없어요.", { exact: true })).toBeVisible();
+      await expect(submit).toHaveCount(0);
+      await expect(page).toHaveURL(/meetings\/new/);
+      expect(await page.evaluate(() => localStorage.getItem("fixture.lara.created"))).toBeNull();
+      expect(await page.evaluate(() => JSON.stringify(localStorage))).toContain("잠수교 북단");
+      return;
+    }
+    if (scenario === "cancel-before-save") {
+      await expect(page.getByRole("alert").filter({ hasText: "저장 전에 원문에 취소" })).toBeVisible();
+      await expect(submit).toBeDisabled();
+      await expect(page).toHaveURL(/meetings\/new/);
+      expect(await page.evaluate(() => localStorage.getItem("fixture.lara.created"))).toBeNull();
+      return;
+    }
+    if (scenario === "lose-source-response") {
+      const retry = page.getByRole("button", { name: "저장 결과 확인" });
+      await expect(retry).toBeVisible();
+      const location = new URL(page.url());
+      location.searchParams.set("sourceDate", "2030-10-26");
+      await page.goto(`/e2e/fixtures/club-meeting-entry.html?lang=ko&lara&modern&${scenario}&resume=${encodeURIComponent(location.pathname + location.search)}`);
+      await retry.click();
+      await expect(page.getByRole("status").filter({ hasText: "이미 연결된 모임" })).toBeVisible();
+    }
+    await expect(page.getByRole("heading", { name: "강변 투어", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "외부 신청처" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "내 참석" })).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("fixture.lara.calls"))).toBe(scenario === "save" ? "1" : "2");
+    await page.screenshot({ path: info.outputPath("lara-external-detail.png"), fullPage: true, animations: "disabled" });
+    await page.getByRole("link", { name: "← 모임 목록", exact: true }).click();
+    await expect(page.getByRole("button", { name: "모임 보기", exact: true }).first()).toBeVisible();
+  });
+}
+
 test("Lara embedded conversion returns to the selected schedule without leaving the club surface", async ({ page }) => {
   await page.goto("/e2e/fixtures/club-meeting-entry.html?lang=ko&lara&embed&cancelled");
   const calendar = page.getByRole("button", { name: "달력", exact: true });

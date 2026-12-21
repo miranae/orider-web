@@ -265,7 +265,7 @@ function GroupEventsContent() {
         {!mobile && meetingTools}
       </header>
       {showOnboarding && <FirstClubMeeting key={group.id} groupId={group.id} inviteManagerUid={manager ? user?.uid : undefined} />}
-      <ClubCafeSchedulePanel key={meetingScope} groupId={group.id} language={i18n.language} uid={user?.isAnonymous ? undefined : user?.uid} />
+      <ClubCafeSchedulePanel meetings={visibleMeetings} key={meetingScope} groupId={group.id} language={i18n.language} uid={user?.isAnonymous ? undefined : user?.uid} />
       <div className="flex flex-wrap gap-2">
         {(["upcoming", "past"] as const).map((value) => (
           <Button

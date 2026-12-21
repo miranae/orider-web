@@ -1244,6 +1244,25 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(await screen.findByRole("region", { name: "모임 초대" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "누가 함께 오나요?" })).toBeVisible();
   });
+  it.each(["OPEN", "CANCELLED"] as const)("shows the source and restricts external registration actions in %s", async rideStatus => {
+    fixture(true);
+    control.data = {
+      ...control.data!, rideStatus, registrationMode: "external", canUseInternalRegistration: false,
+      sourceKey: "lara:30162577:31371", source: { url: "https://cafe.naver.com/clublara/31371" },
+      externalRegistration: { status: "open", checkedAt: "2030-10-20T00:00:00Z", participantCount: null, capacity: null },
+      meeting: { ...control.data!.meeting, capacity: null, place: "강변공원", venue: "outdoor", date: "2099-10-25" },
+    };
+    show("detail");
+    expect(await screen.findByRole("heading", { name: "외부 모집" })).toBeVisible();
+    const sourceLabel = rideStatus === "OPEN" ? "외부 신청처" : "원문 보기";
+    expect(screen.getByRole("link", { name: sourceLabel, exact: true })).toHaveAttribute("href", "https://cafe.naver.com/clublara/31371");
+    expect(screen.queryByRole("heading", { name: "내 참석" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "모임 초대" })).not.toBeInTheDocument();
+    if (rideStatus === "CANCELLED") {
+      expect(screen.queryByRole("link", { name: "외부 신청처" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /카카오맵|네이버 지도/ })).not.toBeInTheDocument();
+    }
+  });
   it.each(["meeting", "ride", "both"] as const)("취소된 모임(%s)은 초대를 숨기고 취소 당시 명단을 표시한다", async cancelledBy => {
     fixture(false);
     control.data!.meeting = {

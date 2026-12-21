@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { Button, Checkbox, Field, Select, Stack, Text, Textarea } from "../../theme/components";
+import { Button, Checkbox, Field, Input, Select, Stack, Text, Textarea } from "../../theme/components";
 import type { MeetingSourceDraft } from "../../services/clubMeetingSource";
 import { isMeetingStartNotFuture } from "./meetingSchedule";
 import type { Meeting } from "./domain";
@@ -55,10 +55,13 @@ export function MeetingSourceFields({ source, selectedDate, english, draft, appl
   </Stack>;
 }
 
-export function MeetingSourceReview({ source, english, direct, onDirectChange, draft }: {
+export function MeetingSourceReview({ source, english, direct, onDirectChange, confirmed, onConfirm, onCapacity, draft }: {
   source: MeetingSourceDraft;
   english: boolean;
   direct: boolean;
+  confirmed: boolean;
+  onConfirm: (checked: boolean) => void;
+  onCapacity: (capacity: number) => void;
   onDirectChange: (direct: boolean) => void;
   draft: Meeting;
 }) {
@@ -66,23 +69,22 @@ export function MeetingSourceReview({ source, english, direct, onDirectChange, d
   const modeId = useId();
   const checkId = useId();
   const directConfirmation = label("같은 회차에 외부 접수를 받지 않는 것을 확인했습니다.", "I confirmed this departure is not accepting external registrations.");
-  const [confirmed, setConfirmed] = useState(false);
+  const capacityId = useId();
   const { reservationStatus, scheduleStatus } = source.snapshot.fields;
   const past = isMeetingStartNotFuture(draft.date, draft.time);
   return <Stack>
     <Field htmlFor={modeId} label={label("참가 신청 방식", "Registration method")}>
-      <Select id={modeId} value={direct ? "direct" : "external"} onChange={event => {
-        setConfirmed(false);
-        onDirectChange(event.target.value === "direct");
-      }}>
+      <Select id={modeId} value={direct ? "direct" : "external"} onChange={event => onDirectChange(event.target.value === "direct")}>
         <option value="external">{label("외부 모집 유지", "Keep external registration")}</option>
-        <option value="direct">{label("오라이더에서 직접 모집", "Register in Orider")}</option>
+        <option value="direct" disabled={reservationStatus === "open"}>{label("오라이더에서 직접 모집", "Register in Orider")}</option>
       </Select>
     </Field>
-    {direct && <label htmlFor={checkId}><Checkbox id={checkId} aria-label={directConfirmation} checked={confirmed}
-      onChange={event => setConfirmed(event.target.checked)} />{" "}
+    {direct && <><Field htmlFor={capacityId} label={label("정원", "Capacity")}>
+      <Input id={capacityId} type="number" min={1} max={200} value={draft.capacity || ""} onChange={event => onCapacity(Number(event.target.value))} />
+    </Field><label htmlFor={checkId}><Checkbox id={checkId} aria-label={directConfirmation} checked={confirmed}
+      onChange={event => onConfirm(event.target.checked)} />{" "}
       {directConfirmation}
-    </label>}
+    </label></>}
     {scheduleStatus === "cancellation_reported" && <Text as="p">{label("원문에 취소가 표시돼 있어요.", "The source reports this meeting as cancelled.")}</Text>}
     {reservationStatus === "closed" && <Text as="p">{label("외부 모집 마감", "External registration closed")}</Text>}
     {reservationStatus === "unknown" && <Text as="p">{label("외부 모집 상태 미확인", "External registration status unconfirmed")}</Text>}
@@ -91,8 +93,8 @@ export function MeetingSourceReview({ source, english, direct, onDirectChange, d
       <a href={source.source.url} target="_blank" rel="noopener noreferrer">{label("외부 신청처", "External registration")}</a>}
     <a href={source.source.url} target="_blank" rel="noopener noreferrer">{label("원문 보기", "View source")}</a>
     <Text as="p" variant="bodySmall">{label("공개 범위 · 클럽 회원", "Visibility · Club members")}</Text>
-    {(!draft.place || !draft.time || !draft.date || !draft.capacity) &&
+    {(!draft.place || !draft.time || !draft.date || (direct && !draft.capacity)) &&
       <Text as="p" variant="bodySmall" tone="secondary">{label("미정 항목을 확인해주세요.", "Check any unconfirmed fields.")}</Text>}
-    <Text as="p" role="status">{label("변환 저장은 서버 연동 후 사용할 수 있어요. 작성한 초안은 이 기기에 보관됩니다.", "Saving will be available after the server integration. Your draft stays on this device.")}</Text>
+
   </Stack>;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { laraArticleFromUrl } from "@shared/laraMeetingSource";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
-import { getClubMeetingSourceDraft, parseMeetingSourceResponse } from "./clubMeetingSource";
+import { createClubMeetingFromSource, getClubMeetingSourceDraft, parseMeetingSourceResponse } from "./clubMeetingSource";
 
 const call = vi.hoisted(() => vi.fn());
 vi.mock("firebase/functions", () => ({
@@ -95,5 +95,65 @@ describe("member source lookup", () => {
       return { data: laraDraft };
     });
     await expect(getClubMeetingSourceDraft(request, services)).rejects.toThrow("account_changed");
+  });
+});
+
+describe("source meeting creation", () => {
+  const services = {
+    auth: { currentUser: { uid: "member" } },
+    functions: {},
+    ensureAppCheckReady: async () => {},
+  } as unknown as FirebaseServices;
+  const date = "2030-10-25";
+  const request = {
+    groupId: "club-lara",
+    requestId: "stable-request",
+    url: laraDraft.source.url,
+    sourceKey: "lara:30162577:31371",
+    selectedDate: date,
+    registrationMode: "external" as const,
+    meeting: { date },
+  };
+
+  it("accepts created and existing receipts and rejects invalid detail destinations", async () => {
+    const created = { result: "created", eventId: "meeting" };
+    const existing = { result: "existing", eventId: "meeting", status: "CANCELLED" };
+    call.mockResolvedValueOnce({ data: created }).mockResolvedValueOnce({ data: existing })
+      .mockResolvedValueOnce({ data: { ...created, eventId: "../settings" } });
+    await expect(createClubMeetingFromSource(request, services)).resolves.toEqual(created);
+    await expect(createClubMeetingFromSource(request, services)).resolves.toEqual(existing);
+    await expect(createClubMeetingFromSource(request, services)).rejects.toThrow();
+    expect(call).toHaveBeenLastCalledWith(request);
+  });
+
+  it("requires matching dates and source, and only a direct request carries capacity", async () => {
+    call.mockClear();
+    for (const invalid of [
+      { ...request, selectedDate: "2030-10-26" },
+      { ...request, sourceKey: "lara:30162577:42" },
+      { ...request, meeting: { date, capacity: null } },
+    ]) await expect(createClubMeetingFromSource(invalid, services)).rejects.toMatchObject({ code: "invalid-argument" });
+    expect(call).not.toHaveBeenCalled();
+
+    const direct = { ...request, registrationMode: "direct" as const, confirmNoExternalRegistration: true as const, meeting: { date, capacity: 12 } };
+    call.mockResolvedValueOnce({ data: { result: "created", eventId: "meeting" } });
+    await createClubMeetingFromSource(direct, services);
+    expect(call).toHaveBeenLastCalledWith(direct);
+  });
+
+  it("ignores a saved receipt from an account that changed during the request", async () => {
+    const auth = { currentUser: { uid: "first" } };
+    const scoped = { ...services, auth } as FirebaseServices;
+    call.mockImplementationOnce(async () => {
+      auth.currentUser = { uid: "second" };
+      return { data: { result: "created", eventId: "meeting" } };
+    });
+    await expect(createClubMeetingFromSource(request, scoped)).rejects.toThrow("account_changed");
+  });
+
+  it("preserves the server cancellation code and reason", async () => {
+    const cancelled = { code: "functions/failed-precondition", details: { reason: "SOURCE_SCHEDULE_CANCELLED" } };
+    call.mockRejectedValueOnce(cancelled);
+    await expect(createClubMeetingFromSource(request, services)).rejects.toBe(cancelled);
   });
 });
