@@ -11,6 +11,7 @@ import { FirebaseServicesProvider, useFirebaseServices, type FirebaseServices } 
 import ClubMeetingPage from "./ClubMeetingPage";
 import { loadSavedCourse } from "../../features/club-preparation/courseCatalog";
 import { writeDraft } from "../../features/club-preparation/meetingDrafts";
+import { meetingCapacityImpact, type MeetingCapacityImpact } from "../../features/club-preparation/MeetingCapacityPreview";
 import { newClubMeeting } from "../../features/club-preparation/meetingCopy";
 import {
   cancelClubMeeting,
@@ -36,6 +37,8 @@ const control = vi.hoisted(() => ({
     onSave: (
       meeting: ReturnType<typeof newClubMeeting>,
       revision?: number,
+      originalCourseId?: string,
+      capacityReview?: MeetingCapacityImpact,
     ) => Promise<void>;
   },
 }));
@@ -713,6 +716,33 @@ describe("실제 인증 회원의 클럽 모임 동선", () => {
       ),
     );
   });
+  it.each(["unchanged", "revision-changed", "write-conflict"] as const)(
+    "checks revision before saving a reviewed capacity change (%s)",
+    async scenario => {
+      const now = Date.now();
+      const meeting = { ...newClubMeeting(), id: "event", capacity: 10, hostId: "test-uid" };
+      const original = { eventId: "event", groupId: "club", revision: 7, isHost: true, meeting, members: [] };
+      control.data = original;
+      const latest = scenario === "revision-changed" ? { ...original, revision: 8 } : original;
+      control.reload.mockResolvedValue(latest);
+      if (scenario === "write-conflict") {
+        vi.mocked(updateClubMeeting).mockRejectedValueOnce(Object.assign(new Error("Conflict"), { code: "functions/aborted" }));
+      }
+      show("edit");
+      await screen.findByRole("button", { name: "서버 저장" });
+      const form = control.form!;
+      const draft = { ...form.initial, capacity: 16, title: "Edited title" };
+      const review = meetingCapacityImpact(form.initial, 16, now);
+      expect(review).toBeDefined();
+      await act(async () => {
+        const save = form.onSave(draft, 7, undefined, review);
+        if (scenario === "unchanged") await save;
+        else await expect(save).rejects.toThrow();
+      });
+      if (scenario === "revision-changed") expect(updateClubMeeting).not.toHaveBeenCalled();
+      else expect(updateClubMeeting).toHaveBeenCalledExactlyOnceWith("event", draft, 7);
+    },
+  );
   it("주최 권한과 자신의 참석 취소를 독립적으로 처리하고 합류 계획은 주최자에게만 보여준다", async () => {
     control.data = {
       eventId: "event",

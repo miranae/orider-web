@@ -622,6 +622,48 @@ test("마감 후 기존 제안을 보존하고 증원과 재개 후 기존 조�
   await expect(teams.getByText(/미배정/).first()).toBeVisible();
 });
 
+for (const concurrent of [false, true]) {
+  test(concurrent ? "동시 정원 변경을 감지하고 편집 초안을 보존한다"
+    : "같은 revision의 상세 재조회 도중 제안이 만료되면 증원을 다시 확인한다", async ({ page }, info) => {
+    const now = new Date("2030-10-19T00:00:00Z");
+    await page.clock.setFixedTime(now);
+    await page.goto("/e2e/fixtures/club-meeting-entry.html?lang=ko&role=leader&departure&replacement&delay-capacity-read"
+      + (concurrent ? "&concurrent-capacity-edit" : ""));
+    await page.getByRole("button", { name: "모임 수정", exact: true }).click();
+    await page.getByRole("textbox", { name: "모임 이름", exact: true }).fill("증원 검토용 모임");
+    await page.getByText("자세한 설정", { exact: true }).click();
+    await page.getByRole("spinbutton", { name: "정원", exact: true }).fill("16");
+    await page.getByRole("button", { name: /미리보기/ }).click();
+    const capacity = page.getByRole("region", { name: "정원 변경 영향 미리보기" });
+    await expect(capacity.getByText("잔여석 0석 → 6석")).toBeVisible();
+    const save = page.getByRole("button", { name: "변경 내용 저장" });
+    await save.click();
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("fixture.capacity.read"))).toBe("pending");
+    await expect(save).toBeDisabled();
+    await page.clock.setFixedTime(new Date(+now + 30 * 60_000));
+    await page.evaluate(() => window.dispatchEvent(new Event("fixture:release-capacity-read")));
+
+    if (concurrent) {
+      await expect(save).toBeDisabled();
+      await page.getByRole("button", { name: "최신 버전으로 변경 내용 검토" }).click();
+      await expect(page.getByRole("alert").filter({ hasText: /같은 항목이 변경/ })).toBeVisible();
+      await expect(capacity.getByText("잔여석 3석 → 7석")).toBeVisible();
+      await expect(page.getByText("증원 검토용 모임").first()).toBeVisible();
+      expect(await page.evaluate(() => sessionStorage.getItem("fixture.capacity.saved"))).toBeNull();
+      return;
+    }
+    const warning = page.getByRole("alert").filter({ hasText: /최신 정원 미리보기를 확인/ });
+    await expect(warning).toBeVisible();
+    await expect(capacity.getByText(/유효 제안 0건/)).toBeVisible();
+    await expect(capacity.getByText("잔여석 1석 → 7석")).toBeVisible();
+    expect(await page.evaluate(() => sessionStorage.getItem("fixture.capacity.saved"))).toBeNull();
+    await expect(page.getByText("증원 검토용 모임").first()).toBeVisible();
+    await page.screenshot({ path: info.outputPath("capacity-expiry.png") });
+    await save.click();
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("fixture.capacity.saved"))).toBe("16");
+  });
+}
+
 for (const historical of [true, false]) {
   test(`Tour08 departure ${historical ? "historical preview" : "save recovery and detail"}`, async ({ page }, info) => {
     // The clock makes the fixed sample historical while keeping the synthetic departure in the future.

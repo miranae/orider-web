@@ -5,17 +5,33 @@ import { recruitmentModeLabels } from "./MeetingRecruitmentControls";
 import type { Meeting } from "./domain";
 import { usePlaceOfferClock, meetingSeatCounts } from "./meetingPreparation";
 
-export function useMeetingCapacityImpact(meeting: Meeting, capacity: number | null, enabled: boolean) {
-  const now = usePlaceOfferClock(enabled ? meeting : undefined);
-  if (!enabled || capacity === null || meeting.capacity === null) return;
+export function meetingCapacityImpact(meeting: Meeting, capacity: number | null, now: number) {
+  if (capacity === null || meeting.capacity === null) return;
   const counts = meetingSeatCounts(meeting, now);
   const occupied = counts.joined + counts.reserved;
-  return { counts, before: Math.max(0, meeting.capacity - occupied), after: Math.max(0, capacity - occupied),
+  return {
+    previousCapacity: meeting.capacity, capacity,
+    recruitment: meeting.recruitment, replacementPaused: meeting.replacementPaused,
+    counts, before: Math.max(0, meeting.capacity - occupied), after: Math.max(0, capacity - occupied),
     shortfall: Math.max(0, occupied - capacity) };
 }
 
+export type MeetingCapacityImpact = NonNullable<ReturnType<typeof meetingCapacityImpact>>;
+
+export function capacityReviewKey(impact: MeetingCapacityImpact) {
+  const { counts } = impact;
+  return JSON.stringify([impact.previousCapacity, impact.capacity, impact.recruitment,
+    impact.replacementPaused, counts.joined, counts.reserved, counts.waiting,
+    impact.before, impact.after, impact.shortfall]);
+}
+
+export function useMeetingCapacityImpact(meeting: Meeting, capacity: number | null, enabled: boolean) {
+  const now = usePlaceOfferClock(enabled ? meeting : undefined);
+  return enabled ? meetingCapacityImpact(meeting, capacity, now) : undefined;
+}
+
 export default function MeetingCapacityPreview({ impact, meeting }: {
-  impact: NonNullable<ReturnType<typeof useMeetingCapacityImpact>>;
+  impact: MeetingCapacityImpact;
   meeting: Meeting;
 }) {
   const { t } = useTranslation("clubMeeting");

@@ -1,4 +1,4 @@
-import MeetingCapacityPreview, { useMeetingCapacityImpact } from "./MeetingCapacityPreview";
+import MeetingCapacityPreview, { useMeetingCapacityImpact, type MeetingCapacityImpact } from "./MeetingCapacityPreview";
 import type { MeetingSourceDraft } from "../../services/clubMeetingSource";
 import { sourceMeetingIssue } from "./meetingSourceSubmission";
 import { MeetingSourceFields, MeetingSourceReview } from "./MeetingSourceReview";
@@ -108,7 +108,7 @@ export default function MeetingForm({
 }: {
   state: State;
   initial: Meeting;
-  onSave: (m: Meeting, baseRevision?: number, originalCourseId?: string) => void | Promise<void>;
+  onSave: (m: Meeting, baseRevision?: number, originalCourseId?: string, capacityReview?: MeetingCapacityImpact) => void | Promise<void>;
   onClose: () => void;
   draftNamespace?: string;
   /** 마지막으로 누른 선택을 기억할 회원. 없으면 기억하지 않는다. */
@@ -441,11 +441,13 @@ export default function MeetingForm({
   }, [draft, stopText, saveScope, sourceNamespace, recovery.error, baseRevision, editBaseline, existing, firebaseServices, indoorFollowUp, indoorMinutes, originalCourseId, changedCourseMessage, isConversion, sourceDirect, externalOnly, reviewedDate, reviewedTime, reviewedPlace]);
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
+  const hasCapacityPreview = capacityImpact !== undefined;
   useEffect(() => {
     // 모바일에서는 긴 미리보기 첫 화면에서도 게시할 수 있어 본문 끝의 오류를 직접 보여 준다.
-    if (existing || !preview || saving || !saveError || !window.matchMedia("(width < 64rem)").matches) return;
+    if (!preview || saving || !saveError) return;
+    if (!hasCapacityPreview && (existing || !window.matchMedia("(width < 64rem)").matches)) return;
     previewErrorRef.current?.scrollIntoView({ block: "center" });
-  }, [existing, preview, saveError, saving]);
+  }, [existing, hasCapacityPreview, preview, saveError, saving]);
   /** 생성·일정 변경 모두 서버와 같은 경계(현재 시각 이하 거부)로 막는다. */
   const startNotFuture = () => {
     const scheduleChanged = draft.date !== initial.date || draft.time !== initial.time;
@@ -508,6 +510,7 @@ export default function MeetingForm({
     try {
       if (conversion) await conversion.save(conversion.scheduleNote ? { ...meetingToSave(), description } : meetingToSave(), sourceDirect);
       else if (indoorFollowUp) await onSave(meetingToSave(), baseRevision, originalCourseId);
+      else if (capacityImpact) await onSave(meetingToSave(), baseRevision, undefined, capacityImpact);
       else await onSave(meetingToSave(), baseRevision);
       saved = true;
       if (!conversion) clearDraft(scope);

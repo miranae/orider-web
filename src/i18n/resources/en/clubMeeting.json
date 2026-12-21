@@ -878,6 +878,7 @@
     "capacityUnknown": "The replacement setting is unavailable. Refresh the meeting details to check offers.",
     "capacityTeams": "Existing teams stay in place. After saving, review unassigned riders and teams without a leader.",
     "inspectTeams": "Review teams",
+    "capacityChanged": "Valid place offers or available seats have changed. Your edits are preserved. Review the latest capacity preview before saving again.",
     "editConflict": "The meeting changed elsewhere. Your draft is preserved. Compare the preview with the latest meeting.",
     "reviewLatest": "Review changes against the latest version",
     "editOverlap": "The draft has no saved base or changes fields that also changed on the server. Your draft is preserved. Review your inputs before restarting from the latest meeting.",

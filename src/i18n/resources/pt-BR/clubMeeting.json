@@ -878,6 +878,7 @@
     "capacityUnknown": "Não foi possível verificar o estado da reposição. Confira as ofertas de vaga nas informações mais recentes do encontro.",
     "capacityTeams": "Os grupos atuais são mantidos. Após salvar, você pode conferir os participantes sem grupo e os grupos sem líder na formação de grupos.",
     "inspectTeams": "Revisar grupos",
+    "capacityChanged": "As ofertas de vaga válidas ou as vagas disponíveis mudaram. Suas alterações foram preservadas. Confira a prévia atualizada da capacidade antes de salvar novamente.",
     "editConflict": "Houve outra alteração. Suas entradas foram preservadas. Compare a prévia com o encontro mais recente.",
     "reviewLatest": "Revisar mudanças na versão mais recente",
     "editOverlap": "Não foi possível verificar a versão base do rascunho, ou itens iguais aos mais recentes foram alterados. O rascunho foi guardado. Confira suas entradas e recomece a partir da versão mais recente.",

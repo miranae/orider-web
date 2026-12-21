@@ -67,6 +67,7 @@ import {
 import { meetingErrorMessage } from "../../features/club-preparation/meetingMessages";
 import type { State } from "../../features/club-preparation/domain";
 import { meetingStartMs } from "../../features/club-preparation/meetingSchedule";
+import { capacityReviewKey, meetingCapacityImpact } from "../../features/club-preparation/MeetingCapacityPreview";
 import MeetingRecruitmentControls, { recruitmentBeforeDeparture, recruitmentReviewKey, supportsReplacementControls, type RecruitmentChoice } from "../../features/club-preparation/MeetingRecruitmentControls";
 import {
   isRecruitmentMode, type ClubMeetingSnapshot,
@@ -442,7 +443,7 @@ function ClubMeetingContent({
             mode === "edit" && search.get("focus") === "course"
           }
           onClose={closeForm}
-          onSave={async (meeting, baseRevision) => {
+          onSave={async (meeting, baseRevision, _originalCourseId, capacityReview) => {
             if (saved.current || completedSave) return;
             let eventId: string;
             try {
@@ -451,11 +452,22 @@ function ClubMeetingContent({
                   throw new Error("Missing edit revision");
                 if (navigator.onLine === false) throw Object.assign(new Error("Offline"), { code: "club-meeting/offline" });
                 const external = data.registrationMode === "external";
-                if (!external && meeting.capacity !== data.meeting.capacity) {
+                if (!external && (capacityReview || meeting.capacity !== data.meeting.capacity)) {
                   const latest = await snapshot.reload();
-                  if (!latest?.isHost || latest.revision !== baseRevision ||
-                      recruitmentReviewKey(data, Date.now()) !== recruitmentReviewKey(latest, Date.now())) {
-                    throw Object.assign(new Error("Capacity review is stale"), { code: "club-meeting/stale-preview" });
+                  if (!latest?.isHost || latest.eventId !== data.eventId ||
+                      latest.registrationMode === "external" || latest.revision !== baseRevision) {
+                    throw Object.assign(new Error("Edit revision is stale"), { code: "club-meeting/stale-preview" });
+                  }
+                  const now = Date.now();
+                  const latestImpact = meetingCapacityImpact(latest.meeting, meeting.capacity, now);
+                  if (latestImpact || capacityReview) {
+                    if (!capacityReview || !latestImpact || latestImpact.shortfall ||
+                        capacityReviewKey(capacityReview) !== capacityReviewKey(latestImpact)) {
+                      throw Object.assign(new Error("Capacity review changed"), { code: "club-meeting/capacity-changed" });
+                    }
+                  } else if (recruitmentReviewKey(data, now) !== recruitmentReviewKey(latest, now)) {
+                    // Legacy meetings without a numeric capacity have no seat preview.
+                    throw Object.assign(new Error("Edit revision is stale"), { code: "club-meeting/stale-preview" });
                   }
                 }
                 if (external) await updateClubMeeting(data.eventId, meeting, baseRevision, true);
@@ -479,6 +491,7 @@ function ClubMeetingContent({
                 error.message.includes("같은 저장 요청으로 다른 모임을 만들 수 없습니다")) setCreateConflict(true);
               const code = (error as { code?: string })?.code;
               throw new Error(code === "club-meeting/stale-preview" ? clubText("replacement.editConflict")
+                : code === "club-meeting/capacity-changed" ? clubText("replacement.capacityChanged")
                 : code === "club-meeting/offline" ? clubText("replacement.editOffline")
                 : meetingErrorMessage(error, en));
             }
