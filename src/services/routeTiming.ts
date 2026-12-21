@@ -1,3 +1,4 @@
+import { redactExternalNoticeId } from "../features/external-meeting-notices/paths";
 /**
  * SPA 라우트 로드 타이밍 RUM 계측.
  *
@@ -70,7 +71,7 @@ export function beginNavigation(path: string, navKey?: string): void {
   if (navKey != null && navKey === lastNavKey) return;
   lastNavKey = navKey ?? null;
   navId++;
-  navPath = path;
+  navPath = redactExternalNoticeId(path);
   navType = navId === 1 ? "initial" : "navigation";
   navStart = navId === 1 ? 0 : performance.now();
   pending = true;

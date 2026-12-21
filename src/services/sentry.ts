@@ -1,3 +1,4 @@
+import { redactExternalNoticeId } from "../features/external-meeting-notices/paths";
 /**
  * Sentry 래퍼 — `@sentry/react` 를 동적 import 로 분리.
  *
@@ -32,7 +33,7 @@ const LOAD_RETRY_DELAY_MS = 30_000;
  * URL 에서 제거되지만 그 사이에 발생한 이벤트는 값을 물고 있다.
  */
 export function scrubUrlCredentials(value: string): string {
-  return value.replace(
+  return redactExternalNoticeId(value).replace(
     /([?&#](?:impersonateToken|handoff|token|access_token|id_token|refresh_token|code|state)=)[^&#\s]+/gi,
     "$1[redacted]",
   );
@@ -41,6 +42,7 @@ export function scrubUrlCredentials(value: string): string {
 interface ScrubbableEvent {
   transaction?: string;
   request?: { url?: string };
+  extra?: Record<string, unknown>;
   breadcrumbs?: Array<{ data?: Record<string, unknown> }>;
   spans?: Array<{ description?: string; data?: Record<string, unknown> }>;
 }
@@ -49,6 +51,7 @@ interface ScrubbableEvent {
 function scrubEventUrls<T extends ScrubbableEvent>(event: T): T {
   if (event.transaction) event.transaction = scrubUrlCredentials(event.transaction);
   if (event.request?.url) event.request.url = scrubUrlCredentials(event.request.url);
+  if (typeof event.extra?.pathname === "string") event.extra.pathname = scrubUrlCredentials(event.extra.pathname);
   for (const crumb of event.breadcrumbs ?? []) {
     const url = crumb.data?.url;
     if (typeof url === "string") crumb.data!.url = scrubUrlCredentials(url);
@@ -70,7 +73,7 @@ function getInitOptions(Sentry: SentryModule) {
     integrations: [
       Sentry.browserTracingIntegration(),
       Sentry.replayIntegration({
-        beforeErrorSampling: event => event.tags?.source !== PUBLIC_PROFILE_APP_CHECK_SOURCE,
+        beforeErrorSampling: event => event.tags?.source !== PUBLIC_PROFILE_APP_CHECK_SOURCE && event.tags?.source !== "externalNotice",
       }),
     ],
     tracesSampleRate: 0.1,

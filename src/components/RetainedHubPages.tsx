@@ -1,3 +1,4 @@
+import { isExternalNoticePath } from "../features/external-meeting-notices/paths";
 import { useContext, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { UNSAFE_LocationContext as LocationContext, UNSAFE_NavigationContext as NavigationContext, useLocation, useNavigationType, type Location } from "react-router-dom";
 import { isDetailRoute, PRIMARY_HUBS, type HubKey } from "../config/navHubs";
@@ -56,7 +57,7 @@ export function RetainedHubPages({ path, hub, owner, children }: {
     pages.current.clear();
     pagesOwner.current = owner;
   }
-  const retained = !isDetailRoute(path) && PRIMARY_HUBS.some(primary => primary.key === hub);
+  const retained = !isExternalNoticePath(path) && !isDetailRoute(path) && PRIMARY_HUBS.some(primary => primary.key === hub);
   const current = retainedScreenKey(path);
   if (retained) {
     // 탭으로 같은 화면에 돌아온 이동은 새 방문이 아니다 — 새 location(key)을 주면 피드처럼 location.key 로

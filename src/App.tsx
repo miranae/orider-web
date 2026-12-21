@@ -44,6 +44,8 @@ const GroupMembersPage = lazyTimed("GroupMembersPage", () => import("./pages/gro
 const GroupInvitePage = lazyTimed("GroupInvitePage", () => import("./pages/group/GroupInvitePage"));
 const GroupWeekPage = lazyTimed("GroupWeekPage", () => import("./pages/group/GroupWeekPage"));
 const ClubMeetingLivePage = lazyTimed("ClubMeetingLivePage", () => import("./pages/group/ClubMeetingLivePage"));
+const PublicExternalNoticePage = lazyTimed("PublicExternalNoticePage", () => import("./pages/group/PublicExternalNoticePage"));
+const MyExternalNoticesPage = lazyTimed("MyExternalNoticesPage", () => import("./pages/group/MyExternalNoticesPage"));
 const ClubMeetingPage = lazyTimed("ClubMeetingPage", () => import("./pages/group/ClubMeetingPage"));
 const PublicGroupEventsEntry = lazyTimed("PublicGroupEventsEntry", () => import("./pages/group/PublicGroupEventsEntry"));
 const GroupSettingsPage = lazyTimed("GroupSettingsPage", () => import("./pages/group/GroupSettingsPage"));
@@ -115,6 +117,7 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/:lang" element={<LocaleRoot />}>
+        <Route path="external-notices/:noticeId" element={<PublicExternalNoticePage />} />
         <Route path="m/:groupId/:meetingId" element={<MeetingInviteRedirect />} />
         <Route path="live/:eventId" element={<EventLivePage />} />
         <Route path="onboarding" element={<OnboardingPage />} />
@@ -190,6 +193,9 @@ export function AppRoutes() {
           <Route path="club/:groupId/meetings/:meetingId/edit" element={<ClubMeetingPage mode="edit" />} />
           <Route path="club/:groupId/meetings/:meetingId/live" element={<ClubMeetingLivePage />} />
           <Route path="club/:groupId/meetings/:meetingId" element={<ClubMeetingPage />} />
+          <Route path="club/:groupId/external-notices" element={<MyExternalNoticesPage mode="list" />} />
+          <Route path="club/:groupId/external-notices/new" element={<MyExternalNoticesPage mode="new" />} />
+          <Route path="club/:groupId/external-notices/:noticeId/edit" element={<MyExternalNoticesPage mode="edit" />} />
           <Route path="club/:groupId/events" element={<PublicGroupEventsEntry />} />
           <Route path="club/:groupId/leaderboard" element={<LegacyRedirect to="/club/:groupId/week" />} />
           <Route path="club/:groupId/members" element={<GroupMembersPage />} />

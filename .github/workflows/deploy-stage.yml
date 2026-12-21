@@ -34,6 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: stage
     env:
+      VITE_EXTERNAL_MEETING_NOTICES_ENABLED: ${{ vars.VITE_EXTERNAL_MEETING_NOTICES_ENABLED || 'false' }}
       VITE_MODE: production
       STAGE_FIREBASE_PROJECT_ID: orider-dev
       ORIDER_STAGE_HOSTING_SERIALIZED_WRITES: ${{ vars.ORIDER_STAGE_HOSTING_SERIALIZED_WRITES }}

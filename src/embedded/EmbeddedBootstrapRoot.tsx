@@ -1,3 +1,4 @@
+import { externalNoticesEnabled, isExternalNoticePath } from "../features/external-meeting-notices/paths";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import EmbeddedSurfaceState from "./surfaces/EmbeddedSurfaceState";
 import { createSurfaceLoading, SurfaceLoadingContext, surfaceFailureReason, type SurfaceFailureReason } from "./surfaceLoading";
@@ -595,7 +596,7 @@ function AuthorizedSurface({
     : sendSafely("surface.error", { code });
   const navigateWithHost = (destination: string) => {
     const url = new URL(destination, window.location.origin);
-    if (url.origin === window.location.origin && !isManualPath(url.pathname)) bridge.send("navigation.openNative", { path: `${url.pathname}${url.search}${url.hash}` });
+    if (url.origin === window.location.origin && !isManualPath(url.pathname) && !(externalNoticesEnabled() && isExternalNoticePath(url.pathname))) bridge.send("navigation.openNative", { path: `${url.pathname}${url.search}${url.hash}` });
     else if (url.protocol === "https:" || url.protocol === "http:") bridge.send("navigation.openExternal", { url: url.toString() });
   };
   const surface = (
@@ -1005,7 +1006,7 @@ export default function EmbeddedBootstrapRoot({
       event.preventDefault();
       return;
     }
-    if (destination.origin === window.location.origin && !isManualPath(destination.pathname)) {
+    if (destination.origin === window.location.origin && !isManualPath(destination.pathname) && !(externalNoticesEnabled() && isExternalNoticePath(destination.pathname))) {
       const path = `${destination.pathname}${destination.search}${destination.hash}`;
       const internal = embeddedInternalDestination(location.pathname, path, location.search);
       const nativeMeeting = !internal && embeddedNativeMeetingDestination(location.pathname, path);

@@ -28,3 +28,15 @@ it("restricts the profile verification event and excludes it from error replay s
   expect(JSON.stringify(recorded)).not.toContain("fixture-");
   expect(replay.mock.calls[0]![0].beforeErrorSampling(event)).toBe(false);
 });
+
+it("redacts external notice IDs from global error path metadata", async () => {
+  await loadSentry();
+  const options = init.mock.calls[0]![0] as BrowserOptions;
+  const id = "a".repeat(43);
+  const event: ErrorEvent = {
+    type: undefined,
+    request: { url: `https://example.invalid/en/External-Notices/${id}` },
+    extra: { pathname: `/en/External-Notices/${id}` },
+  };
+  expect(JSON.stringify(options.beforeSend!(event, {}))).not.toContain(id);
+});
