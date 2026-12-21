@@ -4,6 +4,7 @@ import MobileTabBar from "../../src/components/mobile/MobileTabBar";
 import { createRoot } from "react-dom/client";
 import { EmbeddedLinkRouter } from "../../src/embedded/EmbeddedLinkRouter";
 import { EmbeddedNavigationContext } from "../../src/embedded/EmbeddedNavigationContext";
+import EventDetailSurface from "../../src/embedded/surfaces/EventDetailSurface";
 import ClubDetailSurface from "../../src/embedded/surfaces/ClubDetailSurface";
 import { BrowserRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import i18next from "i18next";
@@ -13,7 +14,6 @@ import { ThemeProvider } from "../../src/contexts/ThemeContext";
 import { FirebaseServicesProvider, type FirebaseServices } from "../../src/contexts/FirebaseServicesContext";
 import ClubHomePage from "../../src/pages/group/ClubHomePage";
 import ClubMeetingPage from "../../src/pages/group/ClubMeetingPage";
-import type { ReadIndoorConversionAccess } from "../../src/features/club-preparation/indoorFollowUp";
 import GroupCard from "../../src/components/group/GroupCard";
 import { english, group, services } from "./club-meeting-entry-hooks";
 import ko from "../../src/i18n/resources/ko/group.json";
@@ -44,16 +44,18 @@ function EmbeddedClubFixture() {
     <EmbeddedLinkRouter><ClubDetailSurface retryKey={0} onReady={() => {}} onError={code => { throw new Error(code); }} /></EmbeddedLinkRouter>
   </EmbeddedNavigationContext.Provider>;
 }
+function EmbeddedEventFixture() {
+  const navigate = useNavigate();
+  return <EmbeddedNavigationContext.Provider value={path => {
+    const meeting = /^\/(ko|en)\/club\/fixture\/meetings\/(created)$/.exec(path);
+    if (!meeting) throw new Error(`Unexpected event host navigation: ${path}`);
+    navigate(`/${meeting[1]}/embed/event/${meeting[2]}/meeting/fixture/${meeting[2]}`);
+  }}>
+    <EmbeddedLinkRouter><EventDetailSurface retryKey={0} onReady={() => {}} onError={code => { throw new Error(code); }} /></EmbeddedLinkRouter>
+  </EmbeddedNavigationContext.Provider>;
+}
 const options = new URLSearchParams(location.search);
 const embedded = options.has("embed");
-const converted = options.get("converted");
-const readIndoorConversion: ReadIndoorConversionAccess | undefined = converted
-  ? snapshot => snapshot.eventId === "departure" ? {
-    provider: converted === "lara" ? "club-lara" : "travel-workshop",
-    ...(options.has("mapped-course") ? { builtinCourseId: "builtin_hangang" } : {}),
-  } : undefined
-  : undefined;
-
 function FixtureShell({ children }: { children: ReactNode }) {
   const shell = <div className="site-shell site-shell--padded">{children}</div>;
   if (embedded) {
@@ -77,7 +79,10 @@ function FixtureShell({ children }: { children: ReactNode }) {
   );
 }
 const rootPath = embedded ? `/${lang}/embed/clubs/${group.id}` : `/${lang}/club/${group.id}`;
-const entryPath = options.has("delegate-list") ? `/${lang}/meetings/delegated` : options.has("lara") ? rootPath : options.has("departure") ? (`/${lang}/club/fixture/meetings/` + (options.has("follow-up") ? "new?from=departure&purpose=indoor" : `departure${location.hash}`)) : options.has("past") ? `${rootPath}/meetings/past` : embedded ? `${rootPath}/meetings/new` : `/${lang}/clubs`;
+const convertedEmbedPath = options.has("converted") && embedded
+  ? (options.has("event-embed") ? `/${lang}/embed/event/departure/meeting/fixture/departure` : `${rootPath}/meetings/departure`)
+  : undefined;
+const entryPath = convertedEmbedPath ?? (options.has("delegate-list") ? `/${lang}/meetings/delegated` : options.has("lara") ? rootPath : options.has("departure") ? (`/${lang}/club/fixture/meetings/` + (options.has("follow-up") ? "new?from=departure&purpose=indoor" : `departure${location.hash}`)) : options.has("past") ? `${rootPath}/meetings/past` : embedded ? `${rootPath}/meetings/new` : `/${lang}/clubs`);
 const resume = options.get("resume");
 history.replaceState({ idx: 0 }, "", resume?.startsWith(rootPath + "/meetings/") ? resume : entryPath);
 createRoot(document.getElementById("root")!).render(
@@ -86,10 +91,11 @@ createRoot(document.getElementById("root")!).render(
       <Route path="/:lang/meetings/delegated/:meetingId?" element={<DelegatedMeetingsPage />} />
       <Route path="/:lang/clubs" element={<Clubs />} />
       <Route path="/:lang/club/:groupId" element={<ClubHomePage />} />
-      <Route path="/:lang/club/:groupId/meetings/new" element={<ClubMeetingPage mode="new" readIndoorConversion={readIndoorConversion} />} />
+      <Route path="/:lang/club/:groupId/meetings/new" element={<ClubMeetingPage mode="new" />} />
       <Route path="/:lang/club/:groupId/meetings/:meetingId/edit" element={<ClubMeetingPage mode="edit" />} />
-      <Route path="/:lang/club/:groupId/meetings/:meetingId" element={<ClubMeetingPage readIndoorConversion={readIndoorConversion} />}  />
+      <Route path="/:lang/club/:groupId/meetings/:meetingId" element={<ClubMeetingPage />}  />
       <Route path="/:lang/embed/clubs/:groupId/*" element={<EmbeddedClubFixture />} />
+      <Route path="/:lang/embed/event/:eventId/*" element={<EmbeddedEventFixture />} />
       <Route path="/:lang/embed/event/meeting/:groupId/:meetingId" element={<ClubMeetingPage />} />
     </Routes></FixtureShell></BrowserRouter></I18nextProvider>
   </FirebaseServicesProvider></OriderThemeProvider></ThemeProvider>,

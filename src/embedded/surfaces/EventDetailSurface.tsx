@@ -30,6 +30,7 @@ export default function EventDetailSurface({ meetingInvite, ...props }: HubSurfa
       <GlossaryProvider>
         <Routes>
           <Route index element={<EventDetailPage />} />
+          <Route path="meeting/:groupId/:meetingId/indoor" element={<ClubMeetingPage mode="new" />} />
           <Route path="meeting/:groupId/:meetingId/edit" element={<ClubMeetingPage mode="edit" />} />
           <Route path="meeting/:groupId/:meetingId/live" element={<ClubMeetingLivePage />} />
           <Route path="meeting/:groupId/:meetingId" element={
