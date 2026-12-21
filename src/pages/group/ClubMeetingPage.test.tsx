@@ -1176,7 +1176,7 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(screen.queryByRole("button", departure)).not.toBeInTheDocument();
   });
 
-  it("refreshes after a versioned rejection and requires review of the latest version", async () => {
+  it("requires review of the latest version when the first read after a versioned rejection fails", async () => {
     fixture(true);
     const decision = { version: 2, decision: "undecided" as const, nextDecisionAtMs: null, needsRecheck: false, allowedActions: [] };
     control.data!.departureDecision = decision;
@@ -1184,7 +1184,7 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     vi.mocked(cancelClubMeeting).mockRejectedValueOnce({ code: "functions/aborted" });
     const view = show("detail");
     await screen.findByRole("link", { name: "카카오맵" });
-    control.reload.mockImplementationOnce(async () => {
+    control.reload.mockRejectedValueOnce(new Error("Snapshot unavailable")).mockImplementationOnce(async () => {
       control.data = { ...control.data!, departureDecision: { ...decision, version: 3 } };
       view.rerenderPage();
       return control.data;
@@ -1196,6 +1196,10 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(control.reload).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("link", { name: "카카오맵" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "전체 취소 확정" })).not.toBeInTheDocument();
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("최신 출발 판단을 확인할 수 없습니다.");
+    await act(async () => fireEvent.click(within(alert).getByRole("button", { name: "최신 상태 다시 확인" })));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "모임 전체 취소" }));
     expect(screen.getByLabelText("취소 사유")).toHaveValue("우천");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "전체 취소 확정" })));

@@ -1419,7 +1419,13 @@ function ServerMeetingDetail({
                           setCancellation(current => current === submitting ? undefined : current);
                           if (snapshotDecision) {
                             setCancellationReview(undefined);
-                            await reload().catch(() => undefined);
+                            try {
+                              await reload();
+                            } catch {
+                              // The snapshot hook records read failures with its diagnostic code.
+                              setFailure(clubText("departure.error.readFailed"));
+                              return;
+                            }
                           }
                           throw reason;
                         }
