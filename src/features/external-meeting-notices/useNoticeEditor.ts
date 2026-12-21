@@ -49,7 +49,7 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
   const lock = useRef(false);
   const mounted = useRef(false);
   const shareEpoch = useRef(0);
-  const receiptVersion = useRef(0);
+  const minimumVersion = useRef(0);
   const retryConflict = useRef(false);
 
   const clearShare = useCallback(() => {
@@ -70,10 +70,12 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
   const readDetail = useCallback(async (id: string) => {
     const result = await callExternalNotice(services, "getMyExternalNotice", { noticeId: id });
     if (result.groupId !== groupId || result.noticeId !== id) throw { code: "functions/not-found" };
+    if (result.version < minimumVersion.current) throw new Error("stale_notice_detail");
     return result;
   }, [groupId, services]);
 
   const adopt = useCallback((result: NoticeDetail) => {
+    minimumVersion.current = result.version;
     setDetail(result);
     setComparison(current => current?.noticeId === result.noticeId && current.version === result.version ? current : undefined);
     setDraft(draftFromContent(result.lifecycle === "published" ? result.content : undefined));
@@ -111,6 +113,7 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
       const result = await readDetail(id);
       if (!mounted.current) return;
       if (keepDraft) {
+        minimumVersion.current = result.version;
         setDetail(result);
         setComparison(undefined);
         setConfirmed(false);
@@ -121,7 +124,6 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
       setMessage(keepDraft ? "conflict" : undefined);
       if (keepDraft) return;
       try {
-        if (result.version < receiptVersion.current) throw new Error("older_than_receipt");
         const publication = await verifyPublic(result);
         if (mounted.current && shareEpoch.current === epoch) setTrusted(publication);
       } catch {
@@ -132,7 +134,7 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
       if (denied(noticeErrorCode(error))) accessLost();
       else {
         setBlocked(true);
-        setMessage("error");
+        setMessage(current => current === "savedUnverified" ? current : "error");
       }
     } finally {
       lock.current = false;
@@ -161,7 +163,7 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
       if (request.kind !== "publish" && receipt.noticeId !== request.noticeId) throw new Error("unexpected_notice_id");
       setPending(undefined);
       setNoticeId(receipt.noticeId);
-      receiptVersion.current = receipt.version;
+      minimumVersion.current = Math.max(minimumVersion.current, receipt.version);
       setConfirmed(false);
       let notice: NoticeDetail;
       try {
@@ -176,11 +178,6 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
         return;
       }
       if (!mounted.current) return;
-      if (notice.version < receipt.version) {
-        setBlocked(true);
-        setMessage("savedUnverified");
-        return;
-      }
       adopt(notice);
       setComparison(notice.version === receipt.version && before ? { noticeId: notice.noticeId, version: notice.version, content: before } : undefined);
       try {
@@ -236,9 +233,10 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
     try {
       const latest = await readDetail(noticeId);
       if (!isCurrent()) return;
+      minimumVersion.current = latest.version;
       const publication = await verifyPublic(latest);
       if (!isCurrent()) return;
-      if (latest.version !== detail.version) {
+      if (latest.version > detail.version) {
         adopt(latest);
         setComparison(undefined);
         setTrusted(publication);
