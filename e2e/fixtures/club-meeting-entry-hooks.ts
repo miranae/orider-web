@@ -105,6 +105,9 @@ async function changeDecision(request: DepartureRequest) {
   localStorage.setItem(decisionStorage, JSON.stringify(state));
   return { eventId: request.eventId, version: state.version };
 }
+const cancellationOutcome = params.get("lost-cancellation-response");
+let failCancellationRead = false;
+let pendingCancellationReason: string | undefined;
 const replacementScenario = params.has("replacement");
 let departureRevision = 1;
 if (replacementScenario) {
@@ -175,6 +178,12 @@ const api = {
     const data = fixtureSnapshot(id);
     if (!data) throw new Error("Fixture meeting unavailable");
     return data;
+  },
+  cancelClubMeeting: async (eventId: string, reason: string) => {
+    if (!cancellationOutcome || eventId !== departure.id || role !== "leader") throw new Error("Unexpected cancellation");
+    failCancellationRead = true;
+    if (cancellationOutcome === "cancelled") pendingCancellationReason = reason;
+    throw Object.assign(new Error("Lost cancellation response"), { code: "functions/deadline-exceeded" });
   },
   setClubMeetingRecruitment: async (eventId: string, selection: NonNullable<Meeting["recruitment"]> | RecruitmentTransition) => {
     if (!replacementScenario || eventId !== departure.id) throw new Error("Unexpected recruitment change");
@@ -270,7 +279,18 @@ export function useClubMeeting(id?: string) {
   return {
     data: fixtureSnapshot(id), loading: false, error: null,
     reload: async () => {
-      if (replacementScenario || decisionScenario) refresh();
+      if (failCancellationRead) {
+        failCancellationRead = false;
+        throw new Error("Fixture snapshot unavailable");
+      }
+      if (pendingCancellationReason !== undefined) {
+        departure.status = "cancelled";
+        departure.notices = [{
+          id: "fixture-cancel", title: "모임 취소", body: pendingCancellationReason, targets: [user.uid], confirmed: [], at: Date.now(),
+        }];
+        pendingCancellationReason = undefined;
+      }
+      if (replacementScenario || decisionScenario || cancellationOutcome) refresh();
       return fixtureSnapshot(id) ?? undefined;
     },
     refreshCurrentPage: refresh,
