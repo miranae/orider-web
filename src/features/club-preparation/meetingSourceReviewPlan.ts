@@ -58,6 +58,7 @@ export function reviewPlan(comparison: SourceComparison, choices: ReviewChoices,
   const before = `${currentDate}T${currentTime}:00+09:00`;
   const after = `${applied.date ?? currentDate}T${applied.time ?? currentTime}:00+09:00`;
   const returnAt = applied.returnAt ?? comparison.items.returnAt.current;
+  // The server checks both the effective return and any return confirmed as a new baseline.
   const invalidReturn = (before !== after || checkedReturn !== undefined) &&
     [returnAt, checkedReturn].some(value => value && Date.parse(value) <= Date.parse(after));
   return { selections, applied, before, after, returnAt, invalidReturn, invalid };

@@ -63,6 +63,8 @@ describe("source review", () => {
         ],
       });
     expect(manualReviewValue("returnAt", "2030-02-30T01:00")).toBeUndefined();
+    expect(reviewPlan(review, { returnAt: "keep" }, { returnAt: "2030-10-26T08:00" }, "").invalidReturn)
+      .toBe(true);
   });
 
   it("confirms reported cancellation without applying it and separates registration", () => {
