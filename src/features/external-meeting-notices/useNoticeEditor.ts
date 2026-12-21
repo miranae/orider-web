@@ -233,6 +233,7 @@ export function useNoticeEditor(groupId: string, routeId?: string) {
     try {
       const latest = await readDetail(noticeId);
       if (!isCurrent()) return;
+      minimumVersion.current = latest.version;
       const publication = await verifyPublic(latest);
       if (!isCurrent()) return;
       if (latest.version > detail.version) {

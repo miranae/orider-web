@@ -107,6 +107,27 @@ it("rejects an older detail even when its public copy agrees, then requires conf
   expect(copy).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ placeText: "Gate 3" }), expect.any(Function));
 });
 
+it("keeps an observed newer version as the floor if its publication cannot be verified", async () => {
+  const { result, respondWith, readPublic } = fixture();
+  await waitFor(() => expect(result.current.trusted).toBeDefined());
+  const copy = vi.fn();
+  respondWith(2, 1);
+  await act(() => result.current.withLatestPublication(copy));
+  expect(result.current.trusted).toBeUndefined();
+  expect(copy).not.toHaveBeenCalled();
+
+  readPublic.mockClear();
+  respondWith(1);
+  await act(() => result.current.reload(noticeId));
+  expect(result.current.trusted).toBeUndefined();
+  expect(readPublic).not.toHaveBeenCalled();
+
+  respondWith(2);
+  await act(() => result.current.reload(noticeId));
+  await act(() => result.current.withLatestPublication(copy));
+  expect(copy).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ placeText: "Gate 2" }), expect.any(Function));
+});
+
 it("preserves the draft and version when a conflict refresh returns an older detail", async () => {
   const { result, write, respondWith, update, receiptVersion } = fixture();
   await waitFor(() => expect(result.current.trusted).toBeDefined());
