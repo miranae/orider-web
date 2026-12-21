@@ -788,6 +788,8 @@
     "appStore": "Instalar pela App Store"
   },
   "tour08": {
+    "entry": "Criar a partir de uma viagem da Tour08",
+    "descriptionTooLong": "Limite a descrição e os detalhes de retorno a 12.000 caracteres.",
     "url": "URL do produto ou da saída da Tour08",
     "departure": "Saída",
     "departureOption": "{{date}} · Saída {{number}} · {{status}}",

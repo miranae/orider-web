@@ -788,6 +788,8 @@
     "appStore": "App Storeからインストール"
   },
   "tour08": {
+    "entry": "Tour08の商品から作成",
+    "descriptionTooLong": "復帰案内を含めて紹介文を12,000文字以内にしてください。",
     "url": "Tour08の商品または出発回のURL",
     "departure": "出発回",
     "departureOption": "{{date}} · 出発回 {{number}} · {{status}}",

@@ -788,6 +788,8 @@
     "appStore": "Install from the App Store"
   },
   "tour08": {
+    "entry": "Create from a Tour08 trip",
+    "descriptionTooLong": "Keep the meeting description and return details within 12,000 characters.",
     "url": "Tour08 product or departure URL",
     "departure": "Departure",
     "departureOption": "{{date}} · Departure {{number}} · {{status}}",

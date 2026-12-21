@@ -562,3 +562,61 @@ test("마감 후 기존 제안을 보존하고 증원과 재개 후 기존 조�
   await expect(teams.getByRole("heading", { name: "3조", exact: true })).toBeVisible();
   await expect(teams.getByText(/미배정/).first()).toBeVisible();
 });
+
+for (const historical of [true, false]) {
+  test(`Tour08 departure ${historical ? "historical preview" : "save recovery and detail"}`, async ({ page }, info) => {
+    // The clock makes the fixed sample historical while keeping the synthetic departure in the future.
+    await page.clock.setFixedTime(new Date("2030-10-20T00:00:00Z"));
+    const date = historical ? "2026-12-27" : "2099-12-27";
+    const base = "/e2e/fixtures/club-meeting-entry.html?lang=ko&role=leader&tour08&lose-source-response" + (historical ? "&historical" : "");
+    const create = "/ko/club/fixture/meetings/new";
+    const open = (path: string) => page.goto(base + "&resume=" + encodeURIComponent(path));
+    await open(create);
+    await page.getByRole("link", { name: "여행공방 상품에서 만들기" }).click();
+    const url = "https://www.tour08.co.kr/home/goods_view/index.asp?ts=goods_day&strApart=E&strBpart=1&strCpart=1&goodsNum=6654";
+    const sourceUrl = page.getByLabel("여행공방 상품 또는 회차 URL");
+    await sourceUrl.fill(url);
+    await page.goBack();
+    await page.getByRole("link", { name: "여행공방 상품에서 만들기" }).click();
+    await expect(sourceUrl).toHaveValue(url);
+    await page.getByRole("button", { name: "여행공방 조회" }).click();
+    await expect(page.getByRole("button", { name: "선택 회차 확인" })).toBeDisabled();
+    await page.getByLabel("출발 회차", { exact: true }).selectOption("265727");
+    await page.getByRole("button", { name: "선택 회차 확인" }).click();
+    await page.getByLabel("가는 열차 도착").fill(date + "T15:34");
+    await page.getByLabel("라이딩 시작", { exact: true }).fill(date + "T15:40");
+    await page.getByLabel("라이딩 출발 장소").fill("영주역 광장");
+    await page.getByLabel("라이딩 복귀").fill(date + "T18:10");
+    await page.getByLabel("재집결 장소").fill("영주역 자전거 승차장");
+    await page.getByLabel("귀경 열차 출발").fill(date + "T18:38");
+    await page.getByRole("button", { name: "공통 미리보기로" }).click();
+    await page.getByRole("button", { name: "닫고 나중에 계속" }).click();
+    await expect(page.getByLabel("라이딩 시작", { exact: true })).toHaveValue(date + "T15:40");
+    await page.getByRole("button", { name: "공통 미리보기로" }).click();
+    await page.getByRole("button", { name: "모집글 미리보기" }).click();
+    await expect(page.getByText(/열차 도착.*15:34/)).toBeVisible();
+    await expect(page.getByText(/라이딩 복귀.*18:10/)).toBeVisible();
+    await expect(page.getByText(/귀경 열차.*18:38/)).toBeVisible();
+    await expect(page.getByText(/추천 코스 후보.*22 km.*170 m/)).toBeVisible();
+    await expect(page.getByText("외부 모집 유지")).toBeVisible();
+    const save = page.getByRole("button", { name: "모임 만들기", exact: true });
+    if (historical) {
+      await expect(save).toBeDisabled();
+      await expect(page.getByText("출발 시각이 지난 모임입니다.")).toBeVisible();
+      await page.screenshot({ path: info.outputPath("tour08-preview.png"), fullPage: true, animations: "disabled" });
+      return;
+    }
+    await page.getByRole("checkbox", { name: /개최하는 모임이 맞습니다/ }).check();
+    await save.click();
+    await expect(page.getByRole("button", { name: "저장 결과 확인" })).toBeVisible();
+    await open(create + "?source=tour08");
+    await page.getByRole("button", { name: "저장 결과 확인" }).click();
+    await expect(page).toHaveURL(/tour08-created$/);
+    await open(create.replace(/new$/, "tour08-created"));
+    await page.getByText("모집 소개 전체보기", { exact: true }).click();
+    await expect(page.getByText(/라이딩 복귀.*18:10/)).toBeVisible();
+    await expect(page.getByText(/재집결 장소.*영주역 자전거 승차장/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "내 참석" })).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath("tour08-detail.png"), fullPage: true, animations: "disabled" });
+  });
+}

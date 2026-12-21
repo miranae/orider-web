@@ -788,6 +788,8 @@
     "appStore": "從 App Store 安裝"
   },
   "tour08": {
+    "entry": "從 Tour08 旅遊商品建立",
+    "descriptionTooLong": "請將簡介與回程資訊限制在 12,000 字元內。",
     "url": "Tour08 商品或出發梯次網址",
     "departure": "出發梯次",
     "departureOption": "{{date}} · 梯次 {{number}} · {{status}}",

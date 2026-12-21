@@ -77,20 +77,24 @@ if (replacementScenario) {
 let created: Meeting | undefined;
 let failNextCreation = params.has("fail-first-create");
 let rejectNextCreation = params.has("reject-first-create");
-const sourceMeetingId = "lara-created";
-const sourceReceiptKey = "fixture.lara.created";
+const tour08 = params.has("tour08");
+export const tour08Url = "https://www.tour08.co.kr/home/goods_view/index.asp?ts=goods_day&strApart=E&strBpart=1&strCpart=1&goodsNum=6654";
+const tour08Date = params.has("historical") ? "2026-12-27" : "2099-12-27";
+const tour08Title = "백두대간 환상선 자전거투어";
+const sourceMeetingId = tour08 ? "tour08-created" : "lara-created";
+const sourceReceiptKey = tour08 ? "fixture.tour08.created" : "fixture.lara.created";
 const sourceProjection = () => ({
   registrationMode: "external" as const,
   canUseInternalRegistration: false,
-  sourceKey: `lara:30162577:${articleId}`,
-  source: { url: articleUrl },
-  externalRegistration: { status: "open" as const, checkedAt: new Date().toISOString(), capacity: null, participantCount: null },
+  sourceKey: tour08 ? "tour08:6654:265727" : `lara:30162577:${articleId}`,
+  source: tour08 ? { url: tour08Url, selNum: "265727" } : { url: articleUrl },
+  externalRegistration: { status: tour08 ? "closed" as const : "open" as const, checkedAt: new Date().toISOString(), capacity: null, participantCount: null },
 });
 const api = {
   createClubMeetingFromSource: async (request: CreateMeetingFromSourceRequest) => {
     const previous = localStorage.getItem(sourceReceiptKey);
     if (request.groupId !== group.id || request.sourceKey !== sourceProjection().sourceKey ||
-        request.url !== articleUrl || !request.requestId || request.registrationMode !== "external" ||
+        request.url !== (tour08 ? tour08Url : articleUrl) || (tour08 && request.selNum !== "265727") || !request.requestId || request.registrationMode !== "external" ||
         "capacity" in request.meeting || !("date" in request.meeting) || request.meeting.date !== request.selectedDate)
       throw new Error("Unexpected source request");
     const calls = Number(localStorage.getItem("fixture.lara.calls") ?? "0");
@@ -105,7 +109,7 @@ const api = {
     return previous ? { result: "existing", eventId: sourceMeetingId, status: "OPEN" } :
       { result: "created", eventId: sourceMeetingId };
   },
-  listClubMeetings: async () => ({ meetings: localStorage.getItem(sourceReceiptKey) && params.has("lara") ? [{
+  listClubMeetings: async () => ({ meetings: localStorage.getItem(sourceReceiptKey) && (params.has("lara") || tour08) ? [{
     ...fixtureSnapshot(sourceMeetingId), participantCount: null, waitingCount: null,
   }] : params.has("past") ? [{
     eventId: past.id, meeting: past, rideStatus: "FINISHED", participantCount: 0, waitingCount: 0, isHost: true,
@@ -219,7 +223,22 @@ export const getClubCafeSchedule = async (): Promise<ClubCafeSchedule> => ({
     closed: true, cancelled: params.has("cancelled"),
   }],
 });
-export const getClubMeetingSourceDraft = async ({ groupId, url }: { groupId: string; url: string }): Promise<MeetingSourceResponse> => {
+export const getClubMeetingSourceDraft = async ({ groupId, url, selNum }: { groupId: string; url: string; selNum?: string }): Promise<MeetingSourceResponse> => {
+  if (tour08 && groupId === group.id && url === tour08Url) {
+    const source = { kind: "tour08", goodsNum: "6654", url } as const;
+    const checkedAt = new Date().toISOString();
+    if (!selNum) return { result: "selection_required", source, checkedAt, title: tour08Title,
+      departures: [
+        { selNum: "265726", date: tour08Date.replace(/27$/, "26"), reservationStatus: "open" },
+        { selNum: "265727", date: tour08Date, reservationStatus: "closed" },
+      ] };
+    if (selNum !== "265727") throw new Error("Unexpected departure");
+    if (localStorage.getItem(sourceReceiptKey)) return { result: "existing", eventId: sourceMeetingId, status: "OPEN" };
+    return { result: "draft", source: { ...source, selNum }, freshness: "fresh", warnings: [],
+      snapshot: { schemaVersion: 1, checkedAt, fields: {
+        title: tour08Title, dates: [tour08Date], reservationStatus: "closed", courseSummary: "22 km · 170 m",
+      } } };
+  }
   if (groupId !== "club-lara" || url !== articleUrl) throw new Error("Wrong article lookup");
   return {
     result: "draft", source: { kind: "lara", cafeId: "30162577", articleId, url },
