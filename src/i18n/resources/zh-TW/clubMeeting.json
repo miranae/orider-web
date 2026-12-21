@@ -784,6 +784,7 @@
     "onboarding": "繼續初始設定",
     "shareText": "使用連結即可參加。",
     "shareError": "無法建立邀請連結，請再試一次。",
+    "androidInstall": "安裝應用程式並登入後，如果聚會沒有自動開啟，請重新開啟最初收到的聚會連結。",
     "iosInstall": "安裝應用程式後，請回到此畫面並點選「在應用程式中開啟」。",
     "appStore": "從 App Store 安裝"
   },

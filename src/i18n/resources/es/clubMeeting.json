@@ -784,6 +784,7 @@
     "onboarding": "Continuar la configuración",
     "shareText": "Abre el enlace para asistir.",
     "shareError": "No se pudo crear el enlace de invitación. Inténtalo de nuevo.",
+    "androidInstall": "Si la salida no se abre automáticamente después de instalar la aplicación e iniciar sesión, vuelve a abrir el enlace original de la salida.",
     "iosInstall": "Tras instalar la aplicación, vuelve a esta pantalla y pulsa «Abrir en la aplicación».",
     "appStore": "Instalar desde App Store"
   },
