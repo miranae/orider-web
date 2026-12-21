@@ -37,7 +37,7 @@ import {
   ErrorState,
   LoadingSkeleton,
 } from "../../components/redesign";
-import { Button, Card, Chip, Disclosure, IconButton, buttonClass, Stack } from "../../theme/components";
+import { Alert, Button, Card, Chip, Disclosure, IconButton, buttonClass, Stack } from "../../theme/components";
 import { Field, Input, Select, Textarea } from "../../theme/components/Input";
 import GroupSubNav from "../../components/group/GroupSubNav";
 import InfoTip from "../../components/InfoTip";
@@ -72,6 +72,8 @@ import MeetingRecruitmentControls, { recruitmentBeforeDeparture, recruitmentRevi
 import {
   isRecruitmentMode, type ClubMeetingSnapshot,
 } from "../../services/clubMeetings";
+import { MeetingSourceChangeReview } from "../../features/club-preparation/MeetingSourceChangeReview";
+import { sourceReviewTarget } from "../../services/clubMeetingSourceReview";
 import { useClubMeetingsApi } from "../../features/club-preparation/useClubMeetingsApi";
 import "../../features/club-preparation/clubPreparation.css";
 import { ICON_SIZE } from "../../theme/tokens/icon";
@@ -581,6 +583,7 @@ function ServerMeetingDetail({
   const cancellationVersionInvalid = data.departureDecision !== undefined && !snapshotDecision;
   const current = meeting.registrations.find((item) => item.memberId === uid);
   const [pending, setPending] = useState(false);
+  const [sourceBusy, setSourceBusy] = useState(false);
   const pendingRef = useRef(false);
   const rideRequestUntil = useRef(0);
   const [failure, setFailure] = useState("");
@@ -727,7 +730,20 @@ function ServerMeetingDetail({
   const sourceLink = external ? undefined : meetingSourceLink(data);
   const attendanceOpen = live && departureAllowed && internal && data.canUseInternalRegistration !== false;
   const navigate = useNavigate();
-  const busy = pending || !!error;
+  const busy = pending || sourceBusy || !!error;
+  const sourceTarget = data.isHost && data.sourceKey
+    ? sourceReviewTarget(data.groupId, data.eventId, data.sourceKey) : undefined;
+  const canReviewSource = data.canManageSource === true && live && (data.rideStatus === undefined || data.rideStatus === "OPEN");
+  const reviewSourceCancellation = () => void run(async () => {
+    const latest = await refreshDeparture();
+    if (!detailActive.current || !latest?.isHost || !latest.canManageSource || latest.eventId !== data.eventId ||
+        latest.groupId !== data.groupId || isMeetingCancelled(latest) ||
+        latest.rideStatus === "FINISHED" || latest.meeting.status !== "open") return;
+    const latestDecision = latest.departureDecision;
+    if (latestDecision !== undefined && !isDepartureDecision(latestDecision)) return;
+    setCancellationReview({ version: latestDecision?.version });
+    requestAnimationFrame(() => document.getElementById("cancel-reason")?.focus());
+  }, false);
   const canRide = !!hostNavigate && hostCapabilities.includes(MEETING_RIDE_CAPABILITY) &&
     attendanceOpen && (data.rideStatus === "OPEN" || data.rideStatus === "LIVE") && current?.status === "joined";
   const joined = meeting.registrations.filter(
@@ -1273,6 +1289,16 @@ function ServerMeetingDetail({
           variant="panel"
           title={<span role="heading" aria-level={2}>{clubText("clubMeetingPageCopy.manage_meeting")}</span>}
         >
+          {sourceTarget && <MeetingSourceChangeReview
+            key={JSON.stringify([uid, data.groupId, data.eventId, data.sourceKey])}
+            target={sourceTarget} uid={uid} revision={data.revision} canReview={canReviewSource}
+            disabled={pending || !!error || awaitingCancellation || !!cancelling || departure.saving || departure.awaitingResolution || !departureAllowed}
+            onBusy={setSourceBusy} reload={refreshDeparture}
+            departureStatus={decisionView ? clubText(`departure.status.${decisionView.decision}`) : undefined}
+            onCancel={cancellationVersionInvalid ? undefined : reviewSourceCancellation}
+          />}
+          {data.canManageSource && data.sourceKey && !sourceTarget && canReviewSource &&
+            <Alert variant="warning">{clubText("sourceReview.accessLost")}</Alert>}
           {decisionView && !cancelled && <>
             <DepartureDecisionActions key={`decision-${decisionView.version}`} decision={decisionView} control={departure}
               start={start} host title={meeting.title} disabled={busy || !live || !departureAllowed} />

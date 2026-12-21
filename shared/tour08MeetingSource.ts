@@ -12,6 +12,12 @@ function sourceNumber(value: string | null): string | undefined {
   return number > 0 && Number.isSafeInteger(number) ? String(number) : undefined;
 }
 
+export function tour08ProductUrl(goodsNum: string): string | undefined {
+  if (sourceNumber(goodsNum) !== goodsNum) return;
+  const query = new URLSearchParams({ ts: "goods_day", ...domestic, goodsNum });
+  return origin + productPath + "?" + query;
+}
+
 export function parseTour08Source(input: string): Tour08Selection | undefined {
   const value = input.trim();
   if (value.length > 2048 || /[\\\s#]/.test(value)) return;
@@ -35,6 +41,7 @@ export function parseTour08Source(input: string): Tour08Selection | undefined {
   const selNum = sourceNumber(url.searchParams.get("selNum"));
   if (!goodsNum || (!selNum && (!product || url.searchParams.has("selNum")))) return;
 
-  const query = new URLSearchParams({ ts: "goods_day", ...domestic, goodsNum });
-  return { goodsNum, url: origin + productPath + "?" + query, ...(selNum ? { selNum } : {}) };
+  const canonical = tour08ProductUrl(goodsNum);
+  if (!canonical) return;
+  return { goodsNum, url: canonical, ...(selNum ? { selNum } : {}) };
 }
