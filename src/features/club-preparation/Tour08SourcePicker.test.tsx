@@ -121,7 +121,7 @@ describe("Tour08 source review", () => {
     getSourceDraft.mockResolvedValue(existing);
     paste(departureLink);
     click("여행공방 조회");
-    await waitFor(() => expect(onExisting).toHaveBeenCalledExactlyOnceWith(existing));
+    await waitFor(() => expect(onExisting).toHaveBeenCalledExactlyOnceWith(existing, { ...parseTour08Source(product), selNum: "265727" }));
     expect(getSourceDraft).toHaveBeenCalledExactlyOnceWith({ groupId: "club", url: product, selNum: "265727" });
     expect(onReview).not.toHaveBeenCalled();
   });

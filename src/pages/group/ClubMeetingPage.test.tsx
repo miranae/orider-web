@@ -11,6 +11,7 @@ import { FirebaseServicesProvider, useFirebaseServices, type FirebaseServices } 
 import ClubMeetingPage from "./ClubMeetingPage";
 import { loadSavedCourse } from "../../features/club-preparation/courseCatalog";
 import { writeDraft } from "../../features/club-preparation/meetingDrafts";
+import { meetingCapacityImpact, type MeetingCapacityImpact } from "../../features/club-preparation/MeetingCapacityPreview";
 import { newClubMeeting } from "../../features/club-preparation/meetingCopy";
 import {
   cancelClubMeeting,
@@ -36,6 +37,8 @@ const control = vi.hoisted(() => ({
     onSave: (
       meeting: ReturnType<typeof newClubMeeting>,
       revision?: number,
+      originalCourseId?: string,
+      capacityReview?: MeetingCapacityImpact,
     ) => Promise<void>;
   },
 }));
@@ -713,6 +716,33 @@ describe("실제 인증 회원의 클럽 모임 동선", () => {
       ),
     );
   });
+  it.each(["unchanged", "revision-changed", "write-conflict"] as const)(
+    "checks revision before saving a reviewed capacity change (%s)",
+    async scenario => {
+      const now = Date.now();
+      const meeting = { ...newClubMeeting(), id: "event", capacity: 10, hostId: "test-uid" };
+      const original = { eventId: "event", groupId: "club", revision: 7, isHost: true, meeting, members: [] };
+      control.data = original;
+      const latest = scenario === "revision-changed" ? { ...original, revision: 8 } : original;
+      control.reload.mockResolvedValue(latest);
+      if (scenario === "write-conflict") {
+        vi.mocked(updateClubMeeting).mockRejectedValueOnce(Object.assign(new Error("Conflict"), { code: "functions/aborted" }));
+      }
+      show("edit");
+      await screen.findByRole("button", { name: "서버 저장" });
+      const form = control.form!;
+      const draft = { ...form.initial, capacity: 16, title: "Edited title" };
+      const review = meetingCapacityImpact(form.initial, 16, now);
+      expect(review).toBeDefined();
+      await act(async () => {
+        const save = form.onSave(draft, 7, undefined, review);
+        if (scenario === "unchanged") await save;
+        else await expect(save).rejects.toThrow();
+      });
+      if (scenario === "revision-changed") expect(updateClubMeeting).not.toHaveBeenCalled();
+      else expect(updateClubMeeting).toHaveBeenCalledExactlyOnceWith("event", draft, 7);
+    },
+  );
   it("주최 권한과 자신의 참석 취소를 독립적으로 처리하고 합류 계획은 주최자에게만 보여준다", async () => {
     control.data = {
       eventId: "event",
@@ -1156,7 +1186,7 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(screen.queryByRole("link", links)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", departure)).not.toBeInTheDocument();
 
-    await act(async () => rejectCancellation(new Error("Cancellation unavailable")));
+    await act(async () => rejectCancellation(Object.assign(new Error("Cancellation rejected"), { code: "functions/invalid-argument" })));
     expect(screen.getByRole("alert")).toBeVisible();
     expect(control.reload).not.toHaveBeenCalled();
     expect(reason).toHaveValue("우천");
@@ -1166,6 +1196,7 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     control.reload.mockImplementationOnce(async () => {
       control.data = { ...control.data!, rideStatus: "CANCELLED" };
       view.rerenderPage();
+      return control.data;
     });
     fireEvent.click(confirm);
     expect(await screen.findByRole("heading", { name: "취소 당시 신청 인원" })).toBeVisible();
@@ -1175,7 +1206,101 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(screen.queryByRole("button", departure)).not.toBeInTheDocument();
   });
 
-  it.each(["cancelled", "next meeting"] as const)("ignores stale departure state after a rejected cancellation (%s)", async transition => {
+  it("requires review of the latest version when the first read after a versioned rejection fails", async () => {
+    fixture(true);
+    const decision = { version: 2, decision: "undecided" as const, nextDecisionAtMs: null, needsRecheck: false, allowedActions: [] };
+    control.data!.departureDecision = decision;
+    control.data!.meeting = { ...control.data!.meeting, venue: "outdoor", place: "강변공원" };
+    vi.mocked(cancelClubMeeting).mockRejectedValueOnce({ code: "functions/aborted" });
+    const view = show("detail");
+    await screen.findByRole("link", { name: "카카오맵" });
+    control.reload.mockRejectedValueOnce(new Error("Snapshot unavailable")).mockImplementationOnce(async () => {
+      control.data = { ...control.data!, departureDecision: { ...decision, version: 3 } };
+      view.rerenderPage();
+      return control.data;
+    });
+
+    const { confirm } = openCancellation();
+    await act(async () => fireEvent.click(confirm));
+    expect(cancelClubMeeting).toHaveBeenCalledWith("event", "우천", 2);
+    expect(control.reload).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("link", { name: "카카오맵" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "전체 취소 확정" })).not.toBeInTheDocument();
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("최신 출발 판단을 확인할 수 없습니다.");
+    await act(async () => fireEvent.click(within(alert).getByRole("button", { name: "최신 상태 다시 확인" })));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "모임 전체 취소" }));
+    expect(screen.getByLabelText("취소 사유")).toHaveValue("우천");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "전체 취소 확정" })));
+    expect(cancelClubMeeting).toHaveBeenNthCalledWith(2, "event", "우천", 3);
+  });
+
+  it.each([
+    ["OPEN", false],
+    ["CANCELLED", false],
+    ["OPEN", true],
+  ] as const)("blocks departure after a lost response until a fresh %s snapshot (versioned: %s)", async (rideStatus, versioned) => {
+    fixture(true);
+    control.data!.meeting = { ...control.data!.meeting, date: "2099-01-15", venue: "outdoor", place: "강변공원" };
+    const decision = { version: 2, decision: "undecided" as const, nextDecisionAtMs: null, needsRecheck: false, allowedActions: [] };
+    if (versioned) control.data!.departureDecision = decision;
+    vi.mocked(cancelClubMeeting).mockRejectedValueOnce(rideStatus === "OPEN"
+      ? new Error("Response lost")
+      : { code: "functions/deadline-exceeded" });
+    control.reload.mockRejectedValueOnce(new Error("Snapshot unavailable")).mockResolvedValueOnce(undefined);
+    const view = show("detail", undefined, { host: vi.fn(), capabilities: ["host.meetingRide.v1"] });
+    const maps = { name: /카카오맵|네이버 지도/ };
+    const actions = { name: /참석 취소|이 모임으로 주행|캘린더에 추가/ };
+    const retry = { name: "최신 상태 다시 확인" };
+    expect(await screen.findAllByRole("link", maps)).toHaveLength(2);
+    expect(screen.getAllByRole("button", actions)).toHaveLength(3);
+    const { confirm } = openCancellation();
+    await act(async () => fireEvent.click(confirm));
+    expect(control.reload).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "모임 전체 취소" })).toBeDisabled();
+    expect(screen.queryAllByRole("link", maps)).toHaveLength(0);
+    expect(screen.queryAllByRole("button", actions)).toHaveLength(0);
+
+    control.data = { ...control.data!, revision: 8 };
+    view.rerenderPage();
+    await act(async () => fireEvent.click(screen.getByRole("button", retry)));
+    expect(screen.queryAllByRole("link", maps)).toHaveLength(0);
+    expect(screen.queryAllByRole("button", actions)).toHaveLength(0);
+
+    if (versioned) {
+      for (const departureDecision of [{ ...decision, version: 1 }, undefined]) {
+        control.reload.mockImplementationOnce(async () => {
+          control.data = { ...control.data!, departureDecision };
+          view.rerenderPage();
+          return control.data;
+        });
+        await act(async () => fireEvent.click(screen.getByRole("button", retry)));
+        expect(screen.queryAllByRole("link", maps)).toHaveLength(0);
+        expect(screen.queryAllByRole("button", actions)).toHaveLength(0);
+      }
+    }
+    control.reload.mockImplementationOnce(async () => {
+      control.data = { ...control.data!, rideStatus, departureDecision: versioned ? decision : undefined };
+      view.rerenderPage();
+      return control.data;
+    });
+    await act(async () => fireEvent.click(screen.getByRole("button", retry)));
+    expect(cancelClubMeeting).toHaveBeenCalledTimes(1);
+    expect(cancelClubMeeting).toHaveBeenCalledWith("event", "우천", ...(versioned ? [2] : []));
+    if (rideStatus === "OPEN") {
+      expect(screen.getAllByRole("link", maps)).toHaveLength(2);
+      expect(screen.getAllByRole("button", actions)).toHaveLength(3);
+      fireEvent.click(screen.getByRole("button", { name: "모임 전체 취소" }));
+      expect(screen.getByLabelText("취소 사유")).toHaveValue("우천");
+    } else {
+      expect(screen.getByRole("heading", { name: "취소 당시 신청 인원" })).toBeVisible();
+      expect(screen.queryAllByRole("link", maps)).toHaveLength(0);
+      expect(screen.queryAllByRole("button", actions)).toHaveLength(0);
+    }
+  });
+
+  it.each(["cancelled", "next meeting", "next account"] as const)("ignores stale departure state after a rejected cancellation (%s)", async transition => {
     fixture(true);
     control.data!.meeting = { ...control.data!.meeting, venue: "outdoor", place: "강변공원" };
     let rejectCancellation!: (error: Error) => void;
@@ -1188,15 +1313,22 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     if (transition === "cancelled") {
       control.data = { ...control.data!, rideStatus: "CANCELLED" };
       view.rerenderPage();
-    } else {
+    } else if (transition === "next meeting") {
       control.data = {
         ...control.data!, eventId: "next-event",
         meeting: { ...control.data!.meeting, id: "next-event", title: "다음 모임" },
       };
       fireEvent.click(screen.getByRole("link", { name: "다른 모임 열기" }));
       await screen.findByRole("heading", { name: "다음 모임" });
+    } else {
+      await act(async () => simulateLogin({ uid: "next-uid", email: "next@example.test" }));
+      expect(screen.getByRole("link", { name: "카카오맵" })).toBeVisible();
     }
-    await act(async () => rejectCancellation(new Error("Cancellation unavailable")));
+    const error = transition === "cancelled"
+      ? Object.assign(new Error("Cancellation rejected"), { code: "functions/invalid-argument" })
+      : new Error("Response lost");
+    await act(async () => rejectCancellation(error));
+    expect(control.reload).not.toHaveBeenCalled();
     if (transition === "cancelled") {
       expect(screen.getByRole("heading", { name: "취소 당시 신청 인원" })).toBeVisible();
       expect(screen.queryByRole("link", { name: /카카오맵|네이버 지도/ })).not.toBeInTheDocument();
@@ -1223,9 +1355,14 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(screen.queryByRole("link", { name: "카카오맵" })).not.toBeInTheDocument();
 
     const retry = screen.getByRole("button", { name: "최신 상태 다시 확인" });
+    control.reload.mockResolvedValueOnce(control.data);
+    await act(async () => { fireEvent.click(retry); });
+    expect(screen.queryByRole("link", { name: "카카오맵" })).not.toBeInTheDocument();
+    expect(retry).toBeEnabled();
     control.reload.mockImplementationOnce(async () => {
       control.data = { ...control.data!, rideStatus: "CANCELLED" };
       view.rerenderPage();
+      return control.data;
     });
     await act(async () => { fireEvent.click(retry); });
     expect(cancelClubMeeting).toHaveBeenCalledTimes(1);

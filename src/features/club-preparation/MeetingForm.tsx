@@ -1,4 +1,4 @@
-import MeetingCapacityPreview, { useMeetingCapacityImpact } from "./MeetingCapacityPreview";
+import MeetingCapacityPreview, { useMeetingCapacityImpact, type MeetingCapacityImpact } from "./MeetingCapacityPreview";
 import type { MeetingSourceDraft } from "../../services/clubMeetingSource";
 import { sourceMeetingIssue } from "./meetingSourceSubmission";
 import { MeetingSourceFields, MeetingSourceReview } from "./MeetingSourceReview";
@@ -28,7 +28,7 @@ import CoursePreview, { CourseSummary } from "./CoursePreview";
 import { readMeetingChoices, rememberMeetingChoice } from "./meetingChoices";
 import { clearDraft, draftScope, readDraft, rememberSourceDraftDate, sourceMeetingDraftNamespace, writeDraft } from "./meetingDrafts";
 import MeetingDateTimePicker from "./MeetingDateTimePicker";
-import { isMeetingStartNotFuture, meetingDateTimeLabel, shiftMeetingTime } from "./meetingSchedule";
+import { isMeetingStartNotFuture, meetingStartMs, meetingDateTimeLabel, shiftMeetingTime } from "./meetingSchedule";
 import { revealFocusTarget } from "../../services/focusTarget";
 import { Resolvable } from "../../components/redesign";
 
@@ -108,7 +108,7 @@ export default function MeetingForm({
 }: {
   state: State;
   initial: Meeting;
-  onSave: (m: Meeting, baseRevision?: number, originalCourseId?: string) => void | Promise<void>;
+  onSave: (m: Meeting, baseRevision?: number, originalCourseId?: string, capacityReview?: MeetingCapacityImpact) => void | Promise<void>;
   onClose: () => void;
   draftNamespace?: string;
   /** 마지막으로 누른 선택을 기억할 회원. 없으면 기억하지 않는다. */
@@ -125,7 +125,7 @@ export default function MeetingForm({
   focusCoursePreparation?: boolean;
   warnDepartureReset?: boolean;
   externalEdit?: boolean;
-  conversion?: { source: MeetingSourceDraft; selectedDate?: string; articleNamespace: string; blocked?: boolean; cancelledDate?: string; save: (meeting: Meeting, direct: boolean) => Promise<void> };
+  conversion?: { source: MeetingSourceDraft; selectedDate?: string; articleNamespace: string; blocked?: boolean; cancelledDate?: string; scheduleNote?: string; returnAt?: string; save: (meeting: Meeting, direct: boolean) => Promise<void> };
 }) {
   const { t: journeyText } = useTranslation("clubMeeting");
   const existing = state.meetings.some((meeting) => meeting.id === initial.id);
@@ -134,7 +134,9 @@ export default function MeetingForm({
     : draftScope(initial, existing);
   const [recovery] = useState(() => readDraft(scope));
   const isConversion = !!conversion;
-  const [sourceDirect, setSourceDirect] = useState(recovery.sourceDirect ?? false);
+  const externalOnly = conversion?.source.source.kind === "tour08";
+  const [directChoice, setSourceDirect] = useState(recovery.sourceDirect ?? false);
+  const sourceDirect = !externalOnly && directChoice;
   const [confirmedSource, setConfirmedSource] = useState<string>();
   const sourceConfirmationKey = conversion ? JSON.stringify([conversion.source.snapshot.checkedAt, draftNamespace]) : "";
   const [baseRevision, setBaseRevision] = useState(recovery.baseRevision ?? initialRevision);
@@ -151,15 +153,26 @@ export default function MeetingForm({
     return { ...meeting, kindId, venue, time,
       joins: meeting.joins.map((join, index) => ({ ...join, time: index ? shiftMeetingTime(join.time, meeting.time, time) : time })) };
   };
-  const [draft, setDraft] = useState<Meeting>(() => indoorFollowUp ? initial : withChoices(
-    recovery.meeting
-      ? {
-          ...(reopenDraft ?? recovery.meeting),
-          registrations: initial.registrations,
-          notices: initial.notices,
-        }
-      : initial,
-  ));
+  const { date: reviewedDate, time: reviewedTime, place: reviewedPlace } = initial;
+  const reviewedStart = recovery.reviewedStart;
+  const reviewedPlaceChanged = externalOnly && !!reviewedStart && reviewedStart.place !== reviewedPlace;
+  const [draft, setDraft] = useState<Meeting>(() => {
+    if (indoorFollowUp) return initial;
+    if (!recovery.meeting) return withChoices(initial);
+    const recovered = {
+      ...(reopenDraft ?? recovery.meeting),
+      registrations: initial.registrations,
+      notices: initial.notices,
+    };
+    if (!externalOnly) return withChoices(recovered);
+    const date = reviewedStart && reviewedStart.date !== reviewedDate ? reviewedDate : recovered.date;
+    const time = reviewedStart && reviewedStart.time !== reviewedTime ? reviewedTime : recovered.time;
+    const place = reviewedPlaceChanged ? reviewedPlace : recovered.place;
+    return { ...recovered, venue: "outdoor", date, time, place,
+      joins: recovered.joins.map((join, index) => index
+        ? { ...join, time: shiftMeetingTime(join.time, recovered.time, time) }
+        : { ...join, place, time }) };
+  });
   const needsCourseStartPlace = reopen && missingCourseStartLocation(draft);
   const capacityImpact = useMeetingCapacityImpact(initial, draft.capacity,
     existing && !externalEdit && !conversion && initialRevision !== undefined && draft.capacity !== initial.capacity);
@@ -177,14 +190,14 @@ export default function MeetingForm({
   const [preview, setPreview] = useState(false);
   const [dateConfirmed, setDateConfirmed] = useState(false);
   const [outdoorChangesConfirmed, setOutdoorChangesConfirmed] = useState(false);
-  const [editingCustomPlace, setEditingCustomPlace] = useState(false);
+  const [editingCustomPlace, setEditingCustomPlace] = useState(!!reviewedPlaceChanged);
   const dateCheckId = useId();
   const outdoorCheckId = useId();
   const placeStartCheckId = useId();
   const placeFixedId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const previewErrorRef = useRef<HTMLDivElement>(null);
-  const autoPlace = useRef<string | null>(recovery.autoPlace ?? null);
+  const autoPlace = useRef<string | null>(reviewedPlaceChanged ? null : recovery.autoPlace ?? null);
   // 「코스 출발 지점에서 모여요」를 켜기 전에 주최자가 적어 둔 집결 장소 — 다시 끄면 돌려준다.
   const customPlace = useRef("");
   const courseReadyRef = useRef<HTMLSelectElement>(null);
@@ -411,6 +424,7 @@ export default function MeetingForm({
         originalCourseId,
         isConversion ? sourceDirect : undefined,
         existing && baseRevision !== undefined ? editBaseline : undefined,
+        externalOnly ? { date: reviewedDate, time: reviewedTime, place: reviewedPlace } : undefined,
       );
       if (sourceNamespace && draft.date) rememberSourceDraftDate(sourceNamespace, draft.date);
       setSaveError(current => indoorFollowUp && current === changedCourseMessage ? current : "");
@@ -424,14 +438,16 @@ export default function MeetingForm({
         ),
       );
     }
-  }, [draft, stopText, saveScope, sourceNamespace, recovery.error, baseRevision, editBaseline, existing, firebaseServices, indoorFollowUp, indoorMinutes, originalCourseId, changedCourseMessage, isConversion, sourceDirect]);
+  }, [draft, stopText, saveScope, sourceNamespace, recovery.error, baseRevision, editBaseline, existing, firebaseServices, indoorFollowUp, indoorMinutes, originalCourseId, changedCourseMessage, isConversion, sourceDirect, externalOnly, reviewedDate, reviewedTime, reviewedPlace]);
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
+  const hasCapacityPreview = capacityImpact !== undefined;
   useEffect(() => {
     // 모바일에서는 긴 미리보기 첫 화면에서도 게시할 수 있어 본문 끝의 오류를 직접 보여 준다.
-    if (existing || !preview || saving || !saveError || !window.matchMedia("(width < 64rem)").matches) return;
+    if (!preview || saving || !saveError) return;
+    if (!hasCapacityPreview && (existing || !window.matchMedia("(width < 64rem)").matches)) return;
     previewErrorRef.current?.scrollIntoView({ block: "center" });
-  }, [existing, preview, saveError, saving]);
+  }, [existing, hasCapacityPreview, preview, saveError, saving]);
   /** 생성·일정 변경 모두 서버와 같은 경계(현재 시각 이하 거부)로 막는다. */
   const startNotFuture = () => {
     const scheduleChanged = draft.date !== initial.date || draft.time !== initial.time;
@@ -453,6 +469,10 @@ export default function MeetingForm({
       !Number.isInteger(draft.capacity) || (draft.capacity ?? 0) < 1 || (draft.capacity ?? 0) > 200)));
   const checkSourceFields = () => {
     if (!conversion) return true;
+    if (conversion.returnAt && Date.parse(conversion.returnAt) <= meetingStartMs(draft.date, draft.time)) {
+      failWithFix(journeyText("tour08.returnOrder"), "date");
+      return false;
+    }
     const issue = needsCourseStartPlace && !indoor ? "place" : sourceMeetingIssue(conversion.source, draft);
     if (!issue) return true;
     const key = issue === "place" ? "place" : "date";
@@ -462,9 +482,10 @@ export default function MeetingForm({
     goFix(key);
     return false;
   };
+  const description = [draft.description, conversion?.scheduleNote].filter(Boolean).join("\n\n");
   const submit = async () => {
     if (sourceBlocked || savingRef.current || stale || capacityImpact?.shortfall || (requiresOutdoorConfirmation && !outdoorChangesConfirmed)) return;
-    if (!checkSourceFields() || startNotFuture() || (indoorFollowUp && !validMinutes)) return;
+    if ((conversion?.scheduleNote && description.length > 12000) || !checkSourceFields() || startNotFuture() || (indoorFollowUp && !validMinutes)) return;
     if (!draft.venue) {
       failWithFix(mt("실내 모임인지 실외 모임인지 선택해주세요."), "venue");
       return;
@@ -487,8 +508,9 @@ export default function MeetingForm({
     // 성공하면 다시 켜지 않는다 — 상세로 넘어가지 못하고 이 화면에 남아도 같은 모임을 또 만들지 않게(#2362).
     let saved = false;
     try {
-      if (conversion) await conversion.save(meetingToSave(), sourceDirect);
+      if (conversion) await conversion.save(conversion.scheduleNote ? { ...meetingToSave(), description } : meetingToSave(), sourceDirect);
       else if (indoorFollowUp) await onSave(meetingToSave(), baseRevision, originalCourseId);
+      else if (capacityImpact) await onSave(meetingToSave(), baseRevision, undefined, capacityImpact);
       else await onSave(meetingToSave(), baseRevision);
       saved = true;
       if (!conversion) clearDraft(scope);
@@ -594,8 +616,12 @@ export default function MeetingForm({
       document.getElementById("indoor-follow-up-minutes")?.focus();
       return;
     }
+    if (conversion?.scheduleNote && description.length > 12000) {
+      setSaveError(journeyText("tour08.descriptionTooLong"));
+      return;
+    }
     if (!checkSourceFields()) return;
-    if (!draft.date || !draft.time || startNotFuture()) {
+    if (!draft.date || !draft.time || (!externalOnly && startNotFuture())) {
       if (!draft.date || !draft.time) failWithFix(mt("날짜와 시각을 선택해주세요."), "date");
       goFix("date");
       return;
@@ -682,7 +708,7 @@ export default function MeetingForm({
         </Button>
         <Button
           variant="primary"
-          disabled={!!sourceBlocked || saving || stale || !!capacityImpact?.shortfall || (!existing && !dateConfirmed) || (requiresOutdoorConfirmation && !outdoorChangesConfirmed)}
+          disabled={!!sourceBlocked || (externalOnly && isMeetingStartNotFuture(draft.date, draft.time)) || saving || stale || !!capacityImpact?.shortfall || (!existing && !dateConfirmed) || (requiresOutdoorConfirmation && !outdoorChangesConfirmed)}
           loading={saving}
           onClick={() => void submit()}
         >
@@ -709,6 +735,7 @@ export default function MeetingForm({
             confirmed={confirmedDirect} onConfirm={checked => setConfirmedSource(checked ? JSON.stringify([sourceConfirmationKey, draft.date]) : undefined)}
             onCapacity={capacity => patch({ capacity })} draft={draft} />}
           <p>{draft.description}</p>
+          {conversion?.scheduleNote?.split(/\n\s*\n/).map((paragraph, index) => <p key={index} style={{ whiteSpace: "pre-line" }}>{paragraph}</p>)}
           {indoorFollowUp && <>
             <p>{durationText}</p>
             <p>{journeyText("clubMeetingPageCopy.select_this_meeting_on_the_app")}</p>
@@ -880,7 +907,7 @@ export default function MeetingForm({
           openPreview();
         }}
       >
-        {conversion && <MeetingSourceFields source={conversion.source} selectedDate={conversion.selectedDate}
+        {conversion && !externalOnly && <MeetingSourceFields source={conversion.source} selectedDate={conversion.selectedDate}
           english={english} draft={draft} apply={change => {
             if (change.date || change.time) setDateConfirmed(false);
             if (change.place) {
@@ -889,7 +916,7 @@ export default function MeetingForm({
             }
             patch(change);
           }} />}
-        {!indoorFollowUp && <fieldset className="cp-venue-choice" aria-describedby="meeting-venue-hint">
+        {!indoorFollowUp && !externalOnly && <fieldset className="cp-venue-choice" aria-describedby="meeting-venue-hint">
           <legend className="sr-only">{mt("실내 / 실외")}</legend>
           <div className="cp-venue-options">
             {MEETING_VENUE_OPTIONS.map((option) => (
@@ -1081,7 +1108,7 @@ export default function MeetingForm({
               />
             </Field>
           )}
-          {!externalEdit && <Field label={mt("정원")} htmlFor="meeting-capacity">
+          {!externalEdit && !externalOnly && <Field label={mt("정원")} htmlFor="meeting-capacity">
             <Input
               id="meeting-capacity"
               max={200}
@@ -1102,10 +1129,11 @@ export default function MeetingForm({
             placeholder={indoor ? mt("예: 2.5–3.0W/kg · 그룹 유지") : mt("예: 28–33km/h · 로테 없음")}
           />
         </Field>
+        {conversion?.scheduleNote?.split(/\n\s*\n/).map((paragraph, index) => <p key={index} style={{ whiteSpace: "pre-line" }}>{paragraph}</p>)}
         <Field label={mt("모집 소개")} htmlFor="meeting-description">
           <Textarea
             id="meeting-description"
-            maxLength={indoorFollowUp ? 11800 : 12000}
+            maxLength={conversion?.scheduleNote ? 12000 - conversion.scheduleNote.length - 2 : indoorFollowUp ? 11800 : 12000}
             rows={3}
             value={draft.description}
             onChange={(e) => patch({ description: e.target.value })}

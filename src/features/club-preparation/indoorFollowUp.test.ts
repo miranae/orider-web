@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clubMeetingAuthoring, type ClubMeetingSnapshot } from "../../services/clubMeetings";
-import { indoorFollowUpSource, normalizeIndoorFollowUp, validateFollowUpCourse } from "./indoorFollowUp";
+import { indoorFollowUpSource, normalizeIndoorFollowUp, readIndoorConversionAccess, validateFollowUpCourse } from "./indoorFollowUp";
 import { newClubMeeting, newIndoorFollowUp } from "./meetingCopy";
 
 function source(rideStatus: ClubMeetingSnapshot["rideStatus"] = "OPEN"): ClubMeetingSnapshot {
@@ -30,6 +30,26 @@ describe("separate indoor follow-up", () => {
     expect(indoorFollowUpSource(converted, "club", "outdoor", false, read)).toBeUndefined();
     converted.meeting.venue = "indoor";
     expect(indoorFollowUpSource(converted, "club", "outdoor", true, read)).toBeUndefined();
+  });
+
+  it("recognizes the source for a non-host and only suggests an available builtin course", () => {
+    const snapshot = { ...source(), sourceKey: "lara:30162577:31371",
+      source: { url: "https://cafe.naver.com/clublara/31371" }, canManageSource: false };
+    snapshot.meeting.courseSource = { kind: "builtin", id: "builtin_hangang", name: "Riverside" };
+    expect(readIndoorConversionAccess(snapshot)).toEqual({ provider: "club-lara", builtinCourseId: "builtin_hangang" });
+    snapshot.meeting.courseSource.id = "removed-id";
+    expect(readIndoorConversionAccess(snapshot)).toEqual({ provider: "club-lara" });
+    expect(readIndoorConversionAccess({ ...snapshot, sourceKey: "lara:30162577:123" })).toBeUndefined();
+  });
+
+  it("requires the official Tour08 product and departure to match the source key", () => {
+    const url = "https://www.tour08.co.kr/home/goods_view/index.asp?goodsNum=6654";
+    const snapshot = { ...source(), sourceKey: "tour08:6654:265727", source: { url, selNum: "265727" } };
+    snapshot.meeting.courseSource = { kind: "gpx", name: "Outdoor course" };
+    expect(readIndoorConversionAccess(snapshot)).toEqual({ provider: "travel-workshop" });
+    expect(readIndoorConversionAccess({ ...snapshot, source: { url } })).toBeUndefined();
+    expect(readIndoorConversionAccess({ ...snapshot, source: { url, selNum: "265728" } })).toBeUndefined();
+    expect(readIndoorConversionAccess({ ...snapshot, source: { url: url.replace("www.tour08.co.kr", "fixture.invalid"), selNum: "265727" } })).toBeUndefined();
   });
 
   it("starts with new scheduling and removes outdoor operational fields from recovered authoring", () => {

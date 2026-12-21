@@ -7,11 +7,11 @@ export function showsInternalRegistration(item: ClubMeetingSnapshot): boolean {
   return item.canUseInternalRegistration === undefined || item.canUseInternalRegistration === true || (ended && item.registrationMode === "direct");
 }
 
-export function meetingSourceLink(item: ClubMeetingSnapshot): string | undefined {
+export function validatedMeetingSource(item: ClubMeetingSnapshot) {
   const raw = item.source?.url;
   if (!raw) return;
   const article = laraArticleFromUrl(raw);
-  if (article && item.sourceKey === `lara:${LARA_CAFE_ID}:${article}`) return laraArticleUrl(article);
+  if (article && item.sourceKey === `lara:${LARA_CAFE_ID}:${article}`) return { provider: "club-lara" as const, url: laraArticleUrl(article) };
   try {
     const url = new URL(raw);
     const goods = url.searchParams.get("goodsNum");
@@ -19,8 +19,12 @@ export function meetingSourceLink(item: ClubMeetingSnapshot): string | undefined
     const id = /^[1-9]\d{0,15}$/;
     if (url.origin === "https://www.tour08.co.kr" && !url.username && !url.password &&
       url.pathname === "/home/goods_view/index.asp" && goods && departure && id.test(goods) && id.test(departure) &&
-      item.sourceKey === `tour08:${goods}:${departure}`) return `${url.origin}${url.pathname}?ts=goods_day&strApart=E&strBpart=1&strCpart=1&goodsNum=${goods}`;
+      item.sourceKey === `tour08:${goods}:${departure}`) return { provider: "travel-workshop" as const, url: `${url.origin}${url.pathname}?ts=goods_day&strApart=E&strBpart=1&strCpart=1&goodsNum=${goods}` };
   } catch { /* Ignore invalid source links. */ }
+}
+
+export function meetingSourceLink(item: ClubMeetingSnapshot): string | undefined {
+  return validatedMeetingSource(item)?.url;
 }
 
 function laraLinkKey(uid: string, groupId: string, articleId: string) {

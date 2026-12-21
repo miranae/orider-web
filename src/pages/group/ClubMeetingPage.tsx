@@ -1,3 +1,4 @@
+import Tour08MeetingAuthoring from "../../features/club-preparation/Tour08MeetingAuthoring";
 import FirebaseSessionBoundary from "../../contexts/FirebaseSessionBoundary";
 import { DepartureDecisionActions, DepartureDecisionFeedback, DepartureDecisionSummary, MeetingDelegateControls } from "../../features/club-preparation/DepartureDecisionControls";
 import { decisionErrorCode, departureDecisionEnabled, departureTimeLabel } from "../../features/club-preparation/departureDecision";
@@ -15,7 +16,7 @@ import { useMeetingClubJoin } from "../../features/group/useMeetingClubJoin";
 import { embeddedEventDetailDestination } from "../../embedded/hubNavigation";
 import { MEETING_RIDE_CAPABILITY, meetingRidePath } from "../../embedded/meetingRideBridge";
 import { useEmbeddedContent } from "../../embedded/surfaceLoading";
-import { isPermissionDeniedError } from "../../utils/firebaseErrors";
+import { firebaseDiagnosticCode, isPermissionDeniedError } from "../../utils/firebaseErrors";
 import { useEmbeddedBackTo, useEmbeddedHostCapabilities, useEmbeddedMode, useEmbeddedNavigation } from "../../embedded/EmbeddedNavigationContext";
 import MeetingInviteShare from "../../features/club-preparation/MeetingInviteShare";
 import MeetingDiscord from "../../features/club-preparation/MeetingDiscord";
@@ -36,7 +37,7 @@ import {
   ErrorState,
   LoadingSkeleton,
 } from "../../components/redesign";
-import { Button, Card, Chip, Disclosure, IconButton, buttonClass, Stack } from "../../theme/components";
+import { Alert, Button, Card, Chip, Disclosure, IconButton, buttonClass, Stack } from "../../theme/components";
 import { Field, Input, Select, Textarea } from "../../theme/components/Input";
 import GroupSubNav from "../../components/group/GroupSubNav";
 import InfoTip from "../../components/InfoTip";
@@ -45,7 +46,7 @@ import { trackClubJourney } from "../../features/group/trackClubJourney";
 import { hasCourse } from "../../features/club-preparation/domain";
 import ReopenMeetingForm from "../../features/club-preparation/ReopenMeetingForm";
 import IndoorFollowUpForm from "../../features/club-preparation/IndoorFollowUpForm";
-import { indoorFollowUpSource, type ReadIndoorConversionAccess } from "../../features/club-preparation/indoorFollowUp";
+import { indoorFollowUpSource, readIndoorConversionAccess } from "../../features/club-preparation/indoorFollowUp";
 import MeetingForm from "../../features/club-preparation/MeetingForm";
 import MeetingPeople from "../../features/club-preparation/MeetingPeople";
 import MeetingTeams from "../../features/club-preparation/MeetingTeams";
@@ -66,31 +67,34 @@ import {
 import { meetingErrorMessage } from "../../features/club-preparation/meetingMessages";
 import type { State } from "../../features/club-preparation/domain";
 import { meetingStartMs } from "../../features/club-preparation/meetingSchedule";
+import { capacityReviewKey, meetingCapacityImpact } from "../../features/club-preparation/MeetingCapacityPreview";
 import MeetingRecruitmentControls, { recruitmentBeforeDeparture, recruitmentReviewKey, supportsReplacementControls, type RecruitmentChoice } from "../../features/club-preparation/MeetingRecruitmentControls";
 import {
   isRecruitmentMode, type ClubMeetingSnapshot,
 } from "../../services/clubMeetings";
+import { MeetingSourceChangeReview } from "../../features/club-preparation/MeetingSourceChangeReview";
+import { sourceReviewTarget } from "../../services/clubMeetingSourceReview";
 import { useClubMeetingsApi } from "../../features/club-preparation/useClubMeetingsApi";
 import "../../features/club-preparation/clubPreparation.css";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 
 type MeetingSave = { scope: string; eventId: string };
 
-type ClubMeetingPageProps = { mode?: "new" | "detail" | "edit"; embeddedInvite?: EmbeddedMeetingInvite; readIndoorConversion?: ReadIndoorConversionAccess };
+type ClubMeetingPageProps = { mode?: "new" | "detail" | "edit"; embeddedInvite?: EmbeddedMeetingInvite };
 
-export default function ClubMeetingPage({ mode = "detail", embeddedInvite, readIndoorConversion }: ClubMeetingPageProps) {
+export default function ClubMeetingPage({ mode = "detail", embeddedInvite }: ClubMeetingPageProps) {
   const { groupId, meetingId } = useParams();
   const { user } = useAuth();
   const [query] = useSearchParams();
   const from = mode === "new" ? query.get("from") : null;
   const purpose = mode === "new" ? query.get("purpose") : null;
-  const source = mode === "new" ? query.get("laraArticle") : null;
+  const source = mode === "new" ? [query.getAll("laraArticle"), query.getAll("source")] : null;
   return <FirebaseSessionBoundary><ClubMeetingContent key={JSON.stringify([groupId, meetingId, mode, from, purpose, source, user?.uid, user?.isAnonymous])}
-    mode={mode} embeddedInvite={embeddedInvite} readIndoorConversion={readIndoorConversion} /></FirebaseSessionBoundary>;
+    mode={mode} embeddedInvite={embeddedInvite} /></FirebaseSessionBoundary>;
 }
 
 function ClubMeetingContent({
-  mode = "detail", embeddedInvite, readIndoorConversion,
+  mode = "detail", embeddedInvite,
 }: ClubMeetingPageProps) {
   const { createClubMeeting, updateClubMeeting } = useClubMeetingsApi();
   const services = useFirebaseServices();
@@ -118,11 +122,15 @@ function ClubMeetingContent({
     error: groupError,
     retry: retryGroup,
   } = useGroup(uid ? groupId : undefined, `${uid ?? ""}:${role ?? ""}`);
+  const tour08 = mode === "new" && search.has("source");
   const converting = mode === "new" && search.has("laraArticle");
   const articleId = converting ? laraArticleId(search.get("laraArticle") ?? "") : undefined;
-  const sourceId = mode === "new" ? (!converting ? search.get("from") || undefined : undefined) : meetingId;
-  const indoorFollowUp = mode === "new" && search.get("purpose") === "indoor";
-  const authoringScope = `${user?.uid ?? ""}/${groupId ?? ""}/${mode}/${converting ? `lara:${articleId ?? ""}:${search.get("sourceDate") ?? ""}` : sourceId ?? ""}${indoorFollowUp ? "/indoor" : ""}`;
+  const sourceId = mode === "new" ? (!converting && !tour08 ? search.get("from") || undefined : undefined) : meetingId;
+  const indoorFollowUp = mode === "new" && (search.getAll("purpose").includes("indoor") || !!meetingId);
+  const validIndoorRoute = indoorFollowUp && sourceId && (!meetingId || sourceId === meetingId) &&
+    search.getAll("purpose").length === 1 && search.get("purpose") === "indoor" &&
+    search.getAll("from").length === 1 && !["source", "laraArticle", "sourceDate", "sourceKind"].some(key => search.has(key));
+  const authoringScope = `${user?.uid ?? ""}/${groupId ?? ""}/${mode}/${tour08 ? "tour08" : converting ? `lara:${articleId ?? ""}:${search.get("sourceDate") ?? ""}` : sourceId ?? ""}${indoorFollowUp ? "/indoor" : ""}`;
   const currentAuthoringScope = useRef(authoringScope);
   currentAuthoringScope.current = authoringScope;
   const mounted = useRef(true);
@@ -176,7 +184,7 @@ function ClubMeetingContent({
     openSavedMeeting(pending.eventId);
   }, [completedSave, openSavedMeeting]);
   const snapshot = useClubMeeting(
-    completedSave ? undefined : sourceId,
+    completedSave || (indoorFollowUp && !validIndoorRoute) ? undefined : sourceId,
     role ? uid : undefined,
     groupId,
     departureDecisionEnabled(),
@@ -237,7 +245,7 @@ function ClubMeetingContent({
       return;
     }
     if (embedded && editDetail && backTo(editDetail)) return;
-    const to = dedicatedEdit && editDetail ? editDetail : clubPath;
+    const to = indoorFollowUp && validIndoorRoute ? meetingPath(sourceId) : dedicatedEdit && editDetail ? editDetail : clubPath;
     if (!backTo(to)) navigate(to, embedded ? { replace: true } : undefined);
   };
   const completion = completedSave ?? (openFailed ? saved.current : null);
@@ -260,16 +268,23 @@ function ClubMeetingContent({
       />
     );
   }
+  if (indoorFollowUp && !validIndoorRoute) {
+    return <EmptyState title={clubText("indoorFollowUp.unavailable")}
+      actions={[{ label: clubText("clubMeetingPageCopy.back_to_club"), href: clubPath }]} />;
+  }
   if (sourceId && snapshot.loading)
     return <LoadingSkeleton kind="list" count={3} />;
-  if (sourceId && (!snapshot.data || (mode === "new" && snapshot.error)))
+  if (sourceId && (!snapshot.data || (mode === "new" && snapshot.error))) {
+    const terminalIndoorError = indoorFollowUp && (isPermissionDeniedError(snapshot.error) ||
+      ["not-found", "functions/not-found"].includes(firebaseDiagnosticCode(snapshot.error)));
     return (
       <Stack>
         <ErrorState title={meetingErrorMessage(snapshot.error, en)}
-          onRetry={() => void snapshot.reload().catch(() => {})} />
-        {mode === "new" && <Link to={`/club/${group.id}/meetings/new`}>{clubText("journey.newMeeting")}</Link>}
+          onRetry={terminalIndoorError ? undefined : () => void snapshot.reload().catch(() => {})} />
+        {mode === "new" && !indoorFollowUp && <Link to={`/club/${group.id}/meetings/new`}>{clubText("journey.newMeeting")}</Link>}
       </Stack>
     );
+  }
   const data = snapshot.data;
   const registration = data?.meeting.registrations.find(item => item.memberId === uid);
   const resultAttendance = join.result?.attendance;
@@ -278,8 +293,8 @@ function ClubMeetingContent({
     || resultAttendance === "waiting" && registration?.status === "waiting"
     || resultAttendance === "offered" && data && data.rideStatus !== "LIVE" &&
       placeOfferDeadline(data.meeting, registration) > Date.now());
-  const indoorSource = indoorFollowUpSource(data, group.id, sourceId, group.isActive !== false && !snapshot.error, readIndoorConversion);
-  if (indoorFollowUp && (!indoorSource || !readIndoorConversion || !sourceId)) {
+  const indoorSource = indoorFollowUpSource(data, group.id, sourceId, group.isActive !== false && !snapshot.error, readIndoorConversionAccess);
+  if (indoorFollowUp && (!indoorSource || !sourceId)) {
     return <EmptyState title={clubText("indoorFollowUp.unavailable")}
       actions={[{ label: clubText("clubMeetingPageCopy.back_to_club"), href: clubPath }]} />;
   }
@@ -357,6 +372,9 @@ function ClubMeetingContent({
           />
         )}
       </div>
+      {mode === "new" && !tour08 && !converting && !sourceId && !indoorFollowUp &&
+        group.isActive !== false && canManageGroup(group, uid, role) &&
+        <Link to={`/club/${group.id}/meetings/new?source=tour08`}>{clubText("tour08.entry")}</Link>}
       {mode === "detail" && join.result && (showInviteResult || onOnboard)
         && <MeetingInviteResult result={showInviteResult ? join.result : undefined} onOnboard={onOnboard} />}
       {mode === "detail" && data ? (
@@ -387,10 +405,19 @@ function ClubMeetingContent({
             )
           }
         />
-      ) : indoorFollowUp && indoorSource && readIndoorConversion && sourceId ? (
+      ) : indoorFollowUp && indoorSource && sourceId ? (
         <IndoorFollowUpForm uid={uid} groupId={group.id} eventId={sourceId} source={indoorSource}
-          readConversion={readIndoorConversion} state={state}
+          readConversion={readIndoorConversionAccess} state={state}
           english={en} onClose={closeForm} onOpen={openSavedMeeting} />
+      ) : tour08 ? (
+        search.get("source") === "tour08" && search.getAll("source").length === 1 &&
+          !["from", "purpose", "laraArticle", "sourceDate", "sourceKind"].some(key => search.has(key)) &&
+          group.isActive !== false && canManageGroup(group, uid, role)
+          ? <Tour08MeetingAuthoring key={authoringScope} groupId={group.id} uid={uid} state={state}
+              english={en} onClose={() => navigate(`/club/${group.id}/meetings/new`, { replace: true })}
+              onOpen={openSavedMeeting} />
+          : <EmptyState title={clubText("journey.sourceUnavailable")}
+              actions={[{ label: clubText("journey.newMeeting"), href: `/club/${group.id}/meetings/new` }]} />
       ) : converting ? (
         articleId && group.id === groupId && group.id === "club-lara" && !search.has("from") && search.getAll("laraArticle").length === 1
           ? <MeetingSourceAuthoring key={authoringScope} groupId={group.id} uid={uid} articleId={articleId}
@@ -418,7 +445,7 @@ function ClubMeetingContent({
             mode === "edit" && search.get("focus") === "course"
           }
           onClose={closeForm}
-          onSave={async (meeting, baseRevision) => {
+          onSave={async (meeting, baseRevision, _originalCourseId, capacityReview) => {
             if (saved.current || completedSave) return;
             let eventId: string;
             try {
@@ -427,11 +454,22 @@ function ClubMeetingContent({
                   throw new Error("Missing edit revision");
                 if (navigator.onLine === false) throw Object.assign(new Error("Offline"), { code: "club-meeting/offline" });
                 const external = data.registrationMode === "external";
-                if (!external && meeting.capacity !== data.meeting.capacity) {
+                if (!external && (capacityReview || meeting.capacity !== data.meeting.capacity)) {
                   const latest = await snapshot.reload();
-                  if (!latest?.isHost || latest.revision !== baseRevision ||
-                      recruitmentReviewKey(data, Date.now()) !== recruitmentReviewKey(latest, Date.now())) {
-                    throw Object.assign(new Error("Capacity review is stale"), { code: "club-meeting/stale-preview" });
+                  if (!latest?.isHost || latest.eventId !== data.eventId ||
+                      latest.registrationMode === "external" || latest.revision !== baseRevision) {
+                    throw Object.assign(new Error("Edit revision is stale"), { code: "club-meeting/stale-preview" });
+                  }
+                  const now = Date.now();
+                  const latestImpact = meetingCapacityImpact(latest.meeting, meeting.capacity, now);
+                  if (latestImpact || capacityReview) {
+                    if (!capacityReview || !latestImpact || latestImpact.shortfall ||
+                        capacityReviewKey(capacityReview) !== capacityReviewKey(latestImpact)) {
+                      throw Object.assign(new Error("Capacity review changed"), { code: "club-meeting/capacity-changed" });
+                    }
+                  } else if (recruitmentReviewKey(data, now) !== recruitmentReviewKey(latest, now)) {
+                    // Legacy meetings without a numeric capacity have no seat preview.
+                    throw Object.assign(new Error("Edit revision is stale"), { code: "club-meeting/stale-preview" });
                   }
                 }
                 if (external) await updateClubMeeting(data.eventId, meeting, baseRevision, true);
@@ -455,6 +493,7 @@ function ClubMeetingContent({
                 error.message.includes("같은 저장 요청으로 다른 모임을 만들 수 없습니다")) setCreateConflict(true);
               const code = (error as { code?: string })?.code;
               throw new Error(code === "club-meeting/stale-preview" ? clubText("replacement.editConflict")
+                : code === "club-meeting/capacity-changed" ? clubText("replacement.capacityChanged")
                 : code === "club-meeting/offline" ? clubText("replacement.editOffline")
                 : meetingErrorMessage(error, en));
             }
@@ -484,6 +523,20 @@ function revealSection(id: string) {
   }
   target.focus({ preventScroll: true });
   target.scrollIntoView?.({ block: "start" });
+}
+
+type CancellationAttempt = {
+  status: "submitting" | "uncertain" | "accepted";
+  expectedVersion: number | undefined;
+};
+
+const cancellationRejectionCodes = new Set([
+  "aborted", "permission-denied", "unauthenticated", "not-found", "invalid-argument", "failed-precondition",
+]);
+
+function isMeetingCancelled(snapshot: ClubMeetingSnapshot) {
+  return snapshot.meeting.status === "cancelled" || snapshot.rideStatus === "CANCELLED"
+    || (isDepartureDecision(snapshot.departureDecision) && snapshot.departureDecision.decision === "cancelled");
 }
 
 function ServerMeetingDetail({
@@ -530,6 +583,7 @@ function ServerMeetingDetail({
   const cancellationVersionInvalid = data.departureDecision !== undefined && !snapshotDecision;
   const current = meeting.registrations.find((item) => item.memberId === uid);
   const [pending, setPending] = useState(false);
+  const [sourceBusy, setSourceBusy] = useState(false);
   const pendingRef = useRef(false);
   const rideRequestUntil = useRef(0);
   const [failure, setFailure] = useState("");
@@ -543,13 +597,12 @@ function ServerMeetingDetail({
   const [introductionExpanded, setIntroductionExpanded] = useState(false);
   // Clear the old confirmation before the new meeting can receive a click.
   useLayoutEffect(() => setConfirmingFinish(false), [uid, data.eventId]);
-  const [unconfirmedCancelVersion, setUnconfirmedCancelVersion] = useState<number>();
-  const [cancellationSnapshot, setCancellationSnapshot] = useState<ClubMeetingSnapshot>();
+  const [cancellation, setCancellation] = useState<CancellationAttempt>();
+  const detailActive = useRef(false);
   useLayoutEffect(() => {
-    if (cancellationSnapshot && cancellationSnapshot !== data && !pending && !error) {
-      setCancellationSnapshot(undefined);
-    }
-  }, [cancellationSnapshot, data, pending, error]);
+    detailActive.current = true;
+    return () => { detailActive.current = false; };
+  }, []);
   const [recruitmentReview, setRecruitmentReview] = useState<{ choice: RecruitmentChoice; key: string }>();
   const [recruitmentMessage, setRecruitmentMessage] = useState("");
   const travelSaveAwaitingSnapshot = useRef(false);
@@ -573,16 +626,26 @@ function ServerMeetingDetail({
   const setTravel = (values: typeof travel) => setTravelDraft({ scope: travelScope, values });
   const refreshDeparture = async () => {
     const latest = await reload();
-    if (latest) {
-      setCancellationSnapshot(undefined);
-      if (unconfirmedCancelVersion !== undefined && isDepartureDecision(latest.departureDecision) &&
-          latest.departureDecision.version >= unconfirmedCancelVersion) setUnconfirmedCancelVersion(undefined);
-    }
     if (travelSaveAwaitingSnapshot.current) {
       travelSaveAwaitingSnapshot.current = false;
       setTravelDraft(undefined);
     }
+    return latest;
   };
+  const refreshCancellation = async (attempt: CancellationAttempt) => {
+    const latest = await refreshDeparture();
+    if (!latest || latest.eventId !== data.eventId || latest.groupId !== data.groupId) return;
+    const decision = latest.departureDecision;
+    const hasCurrentDecision = isDepartureDecision(decision)
+      ? attempt.expectedVersion === undefined || decision.version >= attempt.expectedVersion
+      : decision === undefined && attempt.expectedVersion === undefined;
+    const stillOpen = latest.meeting.status === "open"
+      && (latest.rideStatus === undefined || latest.rideStatus === "OPEN" || latest.rideStatus === "LIVE");
+    if (isMeetingCancelled(latest) || (attempt.status === "uncertain" && stillOpen && hasCurrentDecision)) {
+      setCancellation(current => current === attempt ? undefined : current);
+    }
+  };
+
   const run = async (action: () => Promise<unknown>, refresh = true) => {
     if (pendingRef.current) return;
     pendingRef.current = true;
@@ -618,6 +681,7 @@ function ServerMeetingDetail({
     meetings: [meeting],
   };
   const introduction = meeting.description.trim();
+  const introductionStyle = data.sourceKey?.startsWith("tour08:") ? { whiteSpace: "pre-line" as const } : undefined;
   const longIntroduction =
     introduction.length > 240 ||
     introduction.split(/\n\s*\n/).filter(Boolean).length >= 3 ||
@@ -627,8 +691,7 @@ function ServerMeetingDetail({
   )
     .slice(0, 180)
     .join("");
-  const cancelled = meeting.status === "cancelled" || data.rideStatus === "CANCELLED"
-    || snapshotDecision?.decision === "cancelled" || decisionView?.decision === "cancelled";
+  const cancelled = isMeetingCancelled(data) || decisionView?.decision === "cancelled";
   const completed = !cancelled && data.rideStatus === "FINISHED";
   const { hash, search, state: locationState, key: locationKey } = useLocation();
   const visible = useRetainedPageVisible();
@@ -658,16 +721,29 @@ function ServerMeetingDetail({
     if (hash !== "#meeting-results") revealSection(hash.slice(1));
   }, [hash, locationKey]);
   const live = !cancelled && !completed;
-  const awaitingCancellation = unconfirmedCancelVersion !== undefined &&
-    (!snapshotDecision || snapshotDecision.version <= unconfirmedCancelVersion);
-  const departureAllowed = !cancelled && !cancellationSnapshot && !departure.cancelUnconfirmed && !awaitingCancellation
+  const awaitingCancellation = !!cancellation;
+  const checkingCancellation = live && cancellation && cancellation.status !== "submitting";
+  const departureAllowed = !cancelled && !departure.cancelUnconfirmed && !awaitingCancellation
     && !(departureDecisionEnabled() && data.departureDecision !== undefined && error);
   const internal = showsInternalRegistration(data);
   const external = data.registrationMode === "external";
   const sourceLink = external ? undefined : meetingSourceLink(data);
   const attendanceOpen = live && departureAllowed && internal && data.canUseInternalRegistration !== false;
   const navigate = useNavigate();
-  const busy = pending || !!error;
+  const busy = pending || sourceBusy || !!error;
+  const sourceTarget = data.isHost && data.sourceKey
+    ? sourceReviewTarget(data.groupId, data.eventId, data.sourceKey) : undefined;
+  const canReviewSource = data.canManageSource === true && live && (data.rideStatus === undefined || data.rideStatus === "OPEN");
+  const reviewSourceCancellation = () => void run(async () => {
+    const latest = await refreshDeparture();
+    if (!detailActive.current || !latest?.isHost || !latest.canManageSource || latest.eventId !== data.eventId ||
+        latest.groupId !== data.groupId || isMeetingCancelled(latest) ||
+        latest.rideStatus === "FINISHED" || latest.meeting.status !== "open") return;
+    const latestDecision = latest.departureDecision;
+    if (latestDecision !== undefined && !isDepartureDecision(latestDecision)) return;
+    setCancellationReview({ version: latestDecision?.version });
+    requestAnimationFrame(() => document.getElementById("cancel-reason")?.focus());
+  }, false);
   const canRide = !!hostNavigate && hostCapabilities.includes(MEETING_RIDE_CAPABILITY) &&
     attendanceOpen && (data.rideStatus === "OPEN" || data.rideStatus === "LIVE") && current?.status === "joined";
   const joined = meeting.registrations.filter(
@@ -776,10 +852,12 @@ function ServerMeetingDetail({
         else void navigate({ search, hash: targetHash }, { preventScrollReset: true });
       }}
     >
-      {!!(failure || error) && (
+      {!!(checkingCancellation || failure || error) && (
         <div className="cp-error" role="alert">
-          {failure || meetingErrorMessage(error, en)}{" "}
-          <Button onClick={() => void run(refreshDeparture, false)}>
+          {checkingCancellation ? clubText("departure.cancelConfirmationRequired") : failure || meetingErrorMessage(error, en)}{" "}
+          <Button disabled={pending} onClick={() => void run(
+            () => cancellation ? refreshCancellation(cancellation) : refreshDeparture(), false,
+          )}>
             {clubText("clubMeetingPageCopy.reload_latest_information")}
           </Button>
         </div>
@@ -1047,11 +1125,11 @@ function ServerMeetingDetail({
                 {introduction.length > introductionLead.length ? "…" : ""}
               </p>}
               <Disclosure title={clubText("clubMeetingPageCopy.read_full_introduction")} onToggle={(event) => setIntroductionExpanded(event.currentTarget.open)}>
-                <p>{meeting.description}</p>
+                <p style={introductionStyle}>{meeting.description}</p>
               </Disclosure>
             </div>
           ) : (
-            <p>{meeting.description}</p>
+            <p style={introductionStyle}>{meeting.description}</p>
           )}
           {completed && <MeetingRecordings key={JSON.stringify([locationKey, data.completion?.state, data.snapshotSignalVersion])}
             groupId={data.groupId} eventId={data.eventId} uid={uid} allowShare={visible && !busy}
@@ -1211,6 +1289,16 @@ function ServerMeetingDetail({
           variant="panel"
           title={<span role="heading" aria-level={2}>{clubText("clubMeetingPageCopy.manage_meeting")}</span>}
         >
+          {sourceTarget && <MeetingSourceChangeReview
+            key={JSON.stringify([uid, data.groupId, data.eventId, data.sourceKey])}
+            target={sourceTarget} uid={uid} revision={data.revision} canReview={canReviewSource}
+            disabled={pending || !!error || awaitingCancellation || !!cancelling || departure.saving || departure.awaitingResolution || !departureAllowed}
+            onBusy={setSourceBusy} reload={refreshDeparture}
+            departureStatus={decisionView ? clubText(`departure.status.${decisionView.decision}`) : undefined}
+            onCancel={cancellationVersionInvalid ? undefined : reviewSourceCancellation}
+          />}
+          {data.canManageSource && data.sourceKey && !sourceTarget && canReviewSource &&
+            <Alert variant="warning">{clubText("sourceReview.accessLost")}</Alert>}
           {decisionView && !cancelled && <>
             <DepartureDecisionActions key={`decision-${decisionView.version}`} decision={decisionView} control={departure}
               start={start} host title={meeting.title} disabled={busy || !live || !departureAllowed} />
@@ -1354,27 +1442,38 @@ function ServerMeetingDetail({
                   disabled={busy || cancellationVersionInvalid || awaitingCancellation || !cancelReason.trim()}
                   onClick={() =>
                     void run(async () => {
-                      setCancellationSnapshot(data);
+                      const submitting: CancellationAttempt = { status: "submitting", expectedVersion: snapshotDecision?.version };
+                      setCancellation(submitting);
+                      let result: CancellationAttempt = { ...submitting, status: "accepted" };
                       try {
                         if (snapshotDecision) await cancelClubMeeting(data.eventId, cancelReason.trim(), snapshotDecision.version);
                         else await cancelClubMeeting(data.eventId, cancelReason);
                       } catch (reason) {
-                        setCancellationSnapshot(snapshot => snapshot === data ? undefined : snapshot);
+                        if (!detailActive.current) return;
+                        const code = decisionErrorCode(reason);
                         if (snapshotDecision) {
-                          const code = decisionErrorCode(reason);
-                          if (!["aborted", "permission-denied", "unauthenticated", "not-found", "invalid-argument", "failed-precondition"].includes(code)) {
-                            setUnconfirmedCancelVersion(snapshotDecision.version);
-                          }
-                          setCancellationReview(undefined);
-                          await reload().catch(() => {
-                            setFailure(clubText("departure.error.readFailed"));
-                          });
                           logClientError("ClubMeetingPage.cancel", new Error("Meeting cancellation failed"), { code }, services);
                         }
-                        throw reason;
+                        if (cancellationRejectionCodes.has(code)) {
+                          setCancellation(current => current === submitting ? undefined : current);
+                          if (snapshotDecision) {
+                            setCancellationReview(undefined);
+                            try {
+                              await reload();
+                            } catch {
+                              // The snapshot hook records read failures with its diagnostic code.
+                              setFailure(clubText("departure.error.readFailed"));
+                              return;
+                            }
+                          }
+                          throw reason;
+                        }
+                        result = { ...submitting, status: "uncertain" };
                       }
+                      if (!detailActive.current) return;
                       setCancellationReview(undefined);
-                      await refreshDeparture();
+                      setCancellation(current => current === submitting ? result : current);
+                      await refreshCancellation(result);
                     }, false)
                   }
                 >

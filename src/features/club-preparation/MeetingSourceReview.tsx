@@ -73,12 +73,13 @@ export function MeetingSourceReview({ source, english, direct, onDirectChange, c
   const { reservationStatus, scheduleStatus } = source.snapshot.fields;
   const past = isMeetingStartNotFuture(draft.date, draft.time);
   return <Stack>
+    {source.source.kind === "tour08" ? <Text as="p">{label("외부 모집 유지", "Keep external registration")}</Text> :
     <Field htmlFor={modeId} label={label("참가 신청 방식", "Registration method")}>
       <Select id={modeId} value={direct ? "direct" : "external"} onChange={event => onDirectChange(event.target.value === "direct")}>
         <option value="external">{label("외부 모집 유지", "Keep external registration")}</option>
         <option value="direct" disabled={reservationStatus === "open"}>{label("오라이더에서 직접 모집", "Register in Orider")}</option>
       </Select>
-    </Field>
+    </Field>}
     {direct && <><Field htmlFor={capacityId} label={label("정원", "Capacity")}>
       <Input id={capacityId} type="number" min={1} max={200} value={draft.capacity || ""} onChange={event => onCapacity(Number(event.target.value))} />
     </Field><label htmlFor={checkId}><Checkbox id={checkId} aria-label={directConfirmation} checked={confirmed}

@@ -2,6 +2,15 @@ import type { SourceSubmission } from "./meetingSourceSubmission";
 import { parseMeetingDraft, type Meeting } from "./domain";
 const PREFIX = "orider.club-preparation.draft.v1.";
 const LATEST = `${PREFIX}latest`;
+type ReviewedStart = Pick<Meeting, "date" | "time" | "place">;
+
+function readReviewedStart(data: unknown): ReviewedStart | undefined {
+  if (!data || typeof data !== "object") return;
+  const { date, time, place } = data as Partial<ReviewedStart>;
+  if (typeof date === "string" && typeof time === "string" && typeof place === "string") {
+    return { date, time, place };
+  }
+}
 export function draftScope(meeting: Meeting, existing: boolean): string {
   return `${existing ? "edit" : "new"}-${meeting.id}`;
 }
@@ -13,6 +22,7 @@ export function readDraft(scope: string): {
   indoorMinutes?: string;
   originalIndoorCourseId?: string;
   sourceDirect?: boolean;
+  reviewedStart?: ReviewedStart;
   error?: string;
   errorName?: string;
 } {
@@ -26,6 +36,8 @@ export function readDraft(scope: string): {
       editBase: typeof data === "object" && data !== null && "draftEditBase" in data
         ? parseDraft(data.draftEditBase) : undefined,
       sourceDirect: scope.startsWith("source:") && typeof data === "object" && data !== null && "draftSourceDirect" in data ? data.draftSourceDirect === true : undefined,
+      reviewedStart: data && typeof data === "object" && "draftReviewedStart" in data
+        ? readReviewedStart(data.draftReviewedStart) : undefined,
       autoPlace: data && typeof data === "object" && "draftAutoPlace" in data
         && typeof data.draftAutoPlace === "string" && data.draftAutoPlace === meeting.place
         ? data.draftAutoPlace : undefined,
@@ -58,6 +70,7 @@ export function writeDraft(
   originalIndoorCourseId?: string,
   sourceDirect?: boolean,
   editBase?: Meeting,
+  reviewedStart?: ReviewedStart,
 ): void {
   const clean = parseDraft({ ...meeting, registrations: [], notices: [] });
   localStorage.setItem(
@@ -67,6 +80,7 @@ export function writeDraft(
       ...(editBase && { draftEditBase: parseDraft({ ...editBase, registrations: [], notices: [] }) }),
       ...(originalIndoorCourseId ? { originalIndoorCourseId } : {}),
       ...(indoorMinutes === undefined ? {} : { indoorMinutes }),
+      ...(reviewedStart && { draftReviewedStart: reviewedStart }),
       ...(sourceDirect === undefined ? {} : { draftSourceDirect: sourceDirect }),
       ...(baseRevision === undefined
         ? {}

@@ -38,20 +38,28 @@ export function isVerifiedEmptyDiscovery(body, now = Date.now()) {
 const terminalConclusions = ['success', 'failure', 'cancelled', 'timed_out'];
 function productionLane(run, repo) {
   if (repo === 'miranae/orider-web' && run.path === '.github/workflows/deploy.yml' && run.event === 'push' && /^v/.test(run.head_branch)) {
-    return { job: 'deploy', apply: ['Deploy Hosting only'] };
+    return [{ job: 'deploy', apply: ['Deploy Hosting only'] }];
   }
   if (repo === 'miranae/orider-g1-web' && run.path === '.github/workflows/deploy.yml' && run.event === 'push' && /^v/.test(run.head_branch)) {
-    return { job: 'Build & Deploy to Firebase', apply: [
+    return [{ job: 'Build & Deploy to Firebase', apply: [
       // Recovery alone can be a pre-apply no-op; its armed path requires this close step.
       'Close session-execution cohort immediately before apply',
       'Deploy functions to Firebase (batched)', 'Deploy AI API to Cloud Run',
       'Bind and verify session-execution runtime secret before canary',
       'Verify both execution surfaces while cohort is closed, then open last',
       'Retire removed production functions after activation success',
-    ] };
+    ] }];
   }
   if (repo === 'miranae/orider-g1-web' && run.path === '.github/workflows/hotfix-fast-deploy.yml' && run.event === 'workflow_dispatch') {
-    return { job: 'Execute bounded production plan', apply: ['Execute plan with reverse rollback and exact readback'] };
+    return [{ job: 'Execute bounded production plan', apply: ['Execute plan with reverse rollback and exact readback'] }];
+  }
+  if (repo === 'miranae/orider-g1-web' && run.path === '.github/workflows/deploy-functions-shared-images.yml' && run.event === 'workflow_dispatch') {
+    return [
+      { job: 'Verify or promote the same bundled topology without rebuilding',
+        apply: ['Verify or promote the exact development service topology'] },
+      { job: 'Finish the original pending promotion without rebuilding',
+        apply: ['Recover only the private approved checkpoint'] },
+    ];
   }
   throw Error('not a production deployment source');
 }
@@ -67,13 +75,19 @@ export function deploymentObservation(run, jobs, repo, expected) {
       || !/^[a-f0-9]{40}$/.test(expected.sha || '') || run.head_sha !== expected.sha
       || run.conclusion !== expected.conclusion) throw Error('source event identity mismatch');
   if (run.status !== 'completed' || !terminalConclusions.includes(run.conclusion)) throw Error('source attempt is not terminal');
-  const lane = productionLane(run, repo);
+  const candidates = productionLane(run, repo);
   if (jobs.some(job => job.run_id !== run.id || job.run_attempt !== run.run_attempt)) throw Error('job attempt mismatch');
-  const job = jobs.find(entry => entry.name === lane.job);
+  const matches = candidates.map(candidate => ({
+    candidate,
+    job: jobs.find(entry => entry.name === candidate.job
+      && (candidates.length === 1 || entry.conclusion !== 'skipped')),
+  })).filter(match => match.job);
+  if (matches.length > 1) throw Error('multiple production deployment jobs ran');
+  const { candidate, job } = matches[0] ?? {};
   const base = { sourceSha: run.head_sha, sourceConclusion: run.conclusion, deploymentJobId: job?.id ?? null };
   if (!job || job.conclusion === 'skipped') return { ...base, shouldCheck: false, outcome: 'deploy_job_not_run' };
   if (job.status !== 'completed' || !terminalConclusions.includes(job.conclusion)) throw Error('deployment job is not terminal');
-  const applied = (job.steps || []).filter(step => lane.apply.includes(step.name)
+  const applied = (job.steps || []).filter(step => candidate.apply.includes(step.name)
     && step.status === 'completed' && terminalConclusions.includes(step.conclusion)
     && Number.isFinite(Date.parse(step.started_at)));
   if (!applied.length) return { ...base, shouldCheck: false, outcome: run.conclusion === 'success' ? 'no_apply_attempt' : 'pre_apply_failure' };

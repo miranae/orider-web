@@ -233,6 +233,14 @@ describe("이벤트 상세 임베드 이동", () => {
 
 it("keeps the exact meeting's edit and detail in the native EventDetail WebView", () => {
   const detail = "/en/embed/event/m-1/meeting/club-1/m-1";
+  const indoor = "/club/club-1/meetings/new?from=m-1&purpose=indoor";
+  expect(embeddedInternalDestination(detail, indoor)).toBe(detail + "/indoor?from=m-1&purpose=indoor");
+  expect(embeddedInternalDestination(detail, detail + "/indoor?from=m-1&purpose=indoor")).toBe(detail + "/indoor?from=m-1&purpose=indoor");
+  expect(embeddedInternalDestination(detail + "/indoor", "/club/club-1/meetings/m-1")).toBe(detail);
+  expect(embeddedInternalDestination(detail + "/indoor", "/club/club-1/meetings/new-indoor")).toBeNull();
+  expect(embeddedInternalDestination(detail, indoor.replace("club-1", "club-2"))).toBeNull();
+  expect(embeddedInternalDestination(detail, indoor.replace("from=m-1", "from=other"))).toBeNull();
+  expect(embeddedInternalDestination(detail, indoor + "&invite=outdoor-token")).toBeNull();
   expect(embeddedInternalDestination(detail, "/club/club-1/meetings/m-1/edit?focus=course-ready")).toBe(detail + "/edit?focus=course-ready");
   expect(embeddedInternalDestination(detail + "/edit", "/club/club-1/meetings/m-1")).toBe(detail);
   expect(embeddedInternalDestination(detail, "/club/club-2/meetings/m-1/edit")).toBeNull();

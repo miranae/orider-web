@@ -788,6 +788,9 @@
     "appStore": "Instalar pela App Store"
   },
   "tour08": {
+    "saveRejected": "A fonte ou os detalhes do encontro mudaram. O rascunho foi mantido. Consulte a saída novamente.",
+    "entry": "Criar a partir de uma viagem da Tour08",
+    "descriptionTooLong": "Limite a descrição e os detalhes de retorno a 12.000 caracteres.",
     "url": "URL do produto ou da saída da Tour08",
     "departure": "Saída",
     "departureOption": "{{date}} · Saída {{number}} · {{status}}",
@@ -875,6 +878,7 @@
     "capacityUnknown": "Não foi possível verificar o estado da reposição. Confira as ofertas de vaga nas informações mais recentes do encontro.",
     "capacityTeams": "Os grupos atuais são mantidos. Após salvar, você pode conferir os participantes sem grupo e os grupos sem líder na formação de grupos.",
     "inspectTeams": "Revisar grupos",
+    "capacityChanged": "As ofertas de vaga válidas ou as vagas disponíveis mudaram. Suas alterações foram preservadas. Confira a prévia atualizada da capacidade antes de salvar novamente.",
     "editConflict": "Houve outra alteração. Suas entradas foram preservadas. Compare a prévia com o encontro mais recente.",
     "reviewLatest": "Revisar mudanças na versão mais recente",
     "editOverlap": "Não foi possível verificar a versão base do rascunho, ou itens iguais aos mais recentes foram alterados. O rascunho foi guardado. Confira suas entradas e recomece a partir da versão mais recente.",
@@ -920,6 +924,7 @@
     "proceedReview": "Registra a decisão de sair no horário previsto.",
     "nextInput": "Data e hora da próxima decisão (Coreia)",
     "timeRange": "Escolha um horário entre agora e a partida prevista.",
+    "cancelConfirmationRequired": "Não foi possível confirmar o resultado do cancelamento. As ações de saída ficam indisponíveis até verificar o status mais recente.",
     "cancelImpact": "Cancela “{{title}}” (partida {{time}}) para todos. Os participantes recebem o motivo e as instruções de partida são ocultadas.",
     "confirm": "Confirmar",
     "delegateTitle": "Delegação do encontro",

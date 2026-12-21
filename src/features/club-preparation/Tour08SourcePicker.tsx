@@ -18,7 +18,7 @@ interface Tour08SourcePickerProps {
   groupId: string;
   getSourceDraft: GetClubMeetingSourceDraft;
   onReview: (review: Tour08Review) => void;
-  onExisting: (meeting: ExistingClubMeetingSource) => void;
+  onExisting: (meeting: ExistingClubMeetingSource, selection: Tour08Selection) => void;
   onCancel: () => void;
 }
 
@@ -150,7 +150,7 @@ function Picker({ userId, groupId, getSourceDraft, onReview, onExisting, onCance
     }
     if (result.result === "existing" && target.selNum && result.eventId) {
       setManual(false);
-      onExisting(result);
+      onExisting(result, target);
       return;
     }
     if (result.result === "draft" && matchesTour08Draft(result, target)) {

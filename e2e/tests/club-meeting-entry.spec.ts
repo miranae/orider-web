@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { reviewFields, type SourceApplyRequest } from "../../src/services/clubMeetingSourceReview";
+
 
 // 날짜는 오늘부터 한 주를 보여주므로 시각을 고정한다.
 test.beforeEach(async ({ page }) => { await page.clock.setFixedTime("2030-10-20T09:00:00+09:00"); });
@@ -340,6 +342,38 @@ test("host can open pending offers by keyboard and sees them expire", async ({ p
   await expect(page.getByRole("link", { name: "자리 제안 응답 대기 1" })).toHaveCount(0);
 });
 
+for (const outcome of ["open", "cancelled"]) {
+  test(`lost cancellation response keeps departure hidden until a fresh ${outcome} detail`, async ({ page }, info) => {
+    await page.goto(`/e2e/fixtures/club-meeting-entry.html?departure&role=leader&lost-cancellation-response=${outcome}#meeting-host-tools`);
+    const maps = page.getByRole("link", { name: /카카오맵|네이버 지도/ });
+    const actions = page.getByRole("button", { name: /참석 취소|캘린더에 추가/ });
+    await expect(maps).toHaveCount(2);
+    await expect(actions).toHaveCount(2);
+
+    const cancel = page.getByRole("button", { name: "모임 전체 취소", exact: true });
+    await cancel.press("Enter");
+    await page.getByLabel("취소 사유").fill("우천");
+    await page.getByRole("button", { name: "전체 취소 확정" }).press("Enter");
+
+    const retry = page.getByRole("alert").getByRole("button", { name: "최신 상태 다시 확인" });
+    await expect(retry).toBeEnabled();
+    await expect(cancel).toBeDisabled();
+    await expect(maps).toHaveCount(0);
+    await expect(actions).toHaveCount(0);
+    await retry.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath("cancellation-unconfirmed.png"), animations: "disabled" });
+
+    await retry.press("Enter");
+    await expect(retry).toHaveCount(0);
+    await expect(maps).toHaveCount(outcome === "open" ? 2 : 0);
+    await expect(actions).toHaveCount(outcome === "open" ? 2 : 0);
+    if (outcome === "cancelled") {
+      await expect(page.getByRole("heading", { name: "취소 당시 신청 인원" })).toBeVisible();
+      await expect(page.getByText("우천", { exact: true })).toBeVisible();
+    }
+  });
+}
+
 test("cancelled departure retains the notice and place without directions", async ({ page }, info) => {
   await page.goto("/e2e/fixtures/club-meeting-entry.html?departure&cancelled");
   await expect(page.getByText("강변공원 광장", { exact: true })).toBeInViewport();
@@ -372,6 +406,9 @@ test("an outdoor conversion creates a separate indoor meeting and recovers the s
 
   const other = await context.newPage();
   await other.clock.setFixedTime("2030-10-20T09:00:00+09:00");
+  await other.goto(entry + "&follow-up=1&role=leader");
+  await expect(other.getByRole("textbox", { name: "모임 이름" })).toBeVisible();
+  await expect(other.getByRole("button", { name: "저장 결과 확인" })).toHaveCount(0);
   await other.goto(entry + "&follow-up=1");
   await other.getByRole("button", { name: "저장 결과 확인" }).click();
   await expect(other.getByTestId("flow-location")).toHaveText("/ko/club/fixture/meetings/created");
@@ -400,6 +437,30 @@ test("the converted-source action is offered to members for open and finished ou
   await page.getByRole("link", { name: "가상라이딩 새로 만들기" }).click();
   await expect(page.getByText(/· 종료/)).toBeVisible();
   await expect(page.locator(".cp-imported-summary")).toContainText("한강 자전거길");
+});
+
+test("converted follow-ups stay in the club and event embeds and open the new native detail", async ({ page }, info) => {
+  const inEvent = info.project.name === "desktop";
+  const entry = "/e2e/fixtures/club-meeting-entry.html?lang=ko&embed&departure&converted=workshop&mapped-course";
+  await page.goto(inEvent ? entry + "&event-embed" : entry);
+  const originalPath = inEvent ? "/ko/embed/event/departure/meeting/fixture/departure" : "/ko/embed/clubs/fixture/meetings/departure";
+  await expect(page.getByTestId("flow-location")).toHaveText(originalPath);
+  await page.getByRole("link", { name: "가상라이딩 새로 만들기" }).click();
+  const draft = new URL(page.url());
+  expect(draft.pathname).toBe(inEvent ? originalPath + "/indoor" : "/ko/embed/clubs/fixture/meetings/new");
+  expect([...draft.searchParams]).toEqual([["from", "departure"], ["purpose", "indoor"]]);
+  await expect(page.locator(".cp-imported-summary")).toContainText("한강 자전거길");
+  await page.goBack();
+  await expect(page.getByTestId("flow-location")).toHaveText(originalPath);
+  await page.getByRole("link", { name: "가상라이딩 새로 만들기" }).click();
+  await page.getByRole("spinbutton", { name: "예상 주행 시간(분)" }).fill("45");
+  await pickMeetingDay(page, "10월 25일 (금)");
+  await page.getByRole("button", { name: "모집글 미리보기" }).click();
+  await page.getByRole("checkbox", { name: /개최하는 모임이 맞습니다/ }).check();
+  await page.screenshot({ path: info.outputPath("converted-indoor-embed.png"), fullPage: true });
+  await page.getByRole("button", { name: "모집 시작" }).click();
+  await expect(page).toHaveURL(/\/embed\/event\/(?:created\/)?meeting\/fixture\/created$/, { timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "주말 강변 라이딩 · 가상라이딩" })).toBeVisible();
 });
 
 test("a definitive indoor creation rejection restores an editable draft", async ({ page }) => {
@@ -563,6 +624,130 @@ test("마감 후 기존 제안을 보존하고 증원과 재개 후 기존 조�
   await expect(teams.getByText(/미배정/).first()).toBeVisible();
 });
 
+for (const concurrent of [false, true]) {
+  test(concurrent ? "동시 정원 변경을 감지하고 편집 초안을 보존한다"
+    : "같은 revision의 상세 재조회 도중 제안이 만료되면 증원을 다시 확인한다", async ({ page }, info) => {
+    const now = new Date("2030-10-19T00:00:00Z");
+    await page.clock.setFixedTime(now);
+    await page.goto("/e2e/fixtures/club-meeting-entry.html?lang=ko&role=leader&departure&replacement&delay-capacity-read"
+      + (concurrent ? "&concurrent-capacity-edit" : ""));
+    await page.getByRole("button", { name: "모임 수정", exact: true }).click();
+    await page.getByRole("textbox", { name: "모임 이름", exact: true }).fill("증원 검토용 모임");
+    await page.getByText("자세한 설정", { exact: true }).click();
+    await page.getByRole("spinbutton", { name: "정원", exact: true }).fill("16");
+    await page.getByRole("button", { name: /미리보기/ }).click();
+    const capacity = page.getByRole("region", { name: "정원 변경 영향 미리보기" });
+    await expect(capacity.getByText("잔여석 0석 → 6석")).toBeVisible();
+    const save = page.getByRole("button", { name: "변경 내용 저장" });
+    await save.click();
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("fixture.capacity.read"))).toBe("pending");
+    await expect(save).toBeDisabled();
+    await page.clock.setFixedTime(new Date(+now + 30 * 60_000));
+    await page.evaluate(() => window.dispatchEvent(new Event("fixture:release-capacity-read")));
+
+    if (concurrent) {
+      await expect(save).toBeDisabled();
+      await page.getByRole("button", { name: "최신 버전으로 변경 내용 검토" }).click();
+      await expect(page.getByRole("alert").filter({ hasText: /같은 항목이 변경/ })).toBeVisible();
+      await expect(capacity.getByText("잔여석 3석 → 7석")).toBeVisible();
+      await expect(page.getByText("증원 검토용 모임").first()).toBeVisible();
+      expect(await page.evaluate(() => sessionStorage.getItem("fixture.capacity.saved"))).toBeNull();
+      return;
+    }
+    const warning = page.getByRole("alert").filter({ hasText: /최신 정원 미리보기를 확인/ });
+    await expect(warning).toBeVisible();
+    await expect(capacity.getByText(/유효 제안 0건/)).toBeVisible();
+    await expect(capacity.getByText("잔여석 1석 → 7석")).toBeVisible();
+    expect(await page.evaluate(() => sessionStorage.getItem("fixture.capacity.saved"))).toBeNull();
+    await expect(page.getByText("증원 검토용 모임").first()).toBeVisible();
+    await page.screenshot({ path: info.outputPath("capacity-expiry.png") });
+    await save.click();
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("fixture.capacity.saved"))).toBe("16");
+  });
+}
+
+for (const historical of [true, false]) {
+  test(`Tour08 departure ${historical ? "historical preview" : "save recovery and detail"}`, async ({ page }, info) => {
+    // The clock makes the fixed sample historical while keeping the synthetic departure in the future.
+    await page.clock.setFixedTime(new Date("2030-10-20T00:00:00Z"));
+    const date = historical ? "2026-12-27" : "2099-12-27";
+    const base = "/e2e/fixtures/club-meeting-entry.html?lang=ko&role=leader&tour08&lose-source-response" + (historical ? "&historical" : "&reject-first-source-save");
+    const create = "/ko/club/fixture/meetings/new";
+    const open = (path: string) => page.goto(base + "&resume=" + encodeURIComponent(path));
+    await open(create);
+    await page.getByRole("link", { name: "여행공방 상품에서 만들기" }).click();
+    const url = "https://www.tour08.co.kr/home/goods_view/index.asp?ts=goods_day&strApart=E&strBpart=1&strCpart=1&goodsNum=6654";
+    const sourceUrl = page.getByLabel("여행공방 상품 또는 회차 URL");
+    await sourceUrl.fill(url);
+    await page.goBack();
+    await page.getByRole("link", { name: "여행공방 상품에서 만들기" }).click();
+    await expect(sourceUrl).toHaveValue(url);
+    await page.getByRole("button", { name: "여행공방 조회" }).click();
+    await expect(page.getByRole("button", { name: "선택 회차 확인" })).toBeDisabled();
+    await page.getByLabel("출발 회차", { exact: true }).selectOption("265727");
+    await page.getByRole("button", { name: "선택 회차 확인" }).click();
+    await page.getByLabel("확인한 일정표").fill("영주역 광장에서 자전거를 인수합니다.");
+    await page.getByLabel("가는 열차 도착").fill(date + "T15:34");
+    await page.getByLabel("라이딩 시작", { exact: true }).fill(date + "T15:40");
+    await page.getByLabel("라이딩 출발 장소").fill("영주역 광장");
+    await page.getByLabel("라이딩 복귀").fill(date + "T18:10");
+    await page.getByLabel("재집결 장소").fill("영주역 자전거 승차장");
+    await page.getByLabel("귀경 열차 출발").fill(date + "T18:38");
+    await page.getByRole("button", { name: "공통 미리보기로" }).click();
+    const introduction = page.getByLabel("모집 소개", { exact: true });
+    const introText = "안내 데스크에서 출발 전에 모입니다.";
+    await page.getByText("자세한 설정", { exact: true }).click();
+    await introduction.fill(introText);
+    await page.getByRole("button", { name: "닫고 나중에 계속" }).click();
+    await expect(page.getByLabel("라이딩 시작", { exact: true })).toHaveValue(date + "T15:40");
+    if (!historical) {
+      await page.getByLabel("라이딩 시작", { exact: true }).fill(date + "T15:43");
+      await page.getByLabel("라이딩 출발 장소").fill("영주역 동쪽 광장");
+    }
+    await page.getByRole("button", { name: "공통 미리보기로" }).click();
+    await expect(introduction).toHaveValue(introText);
+    const preview = page.getByRole("button", { name: "모집글 미리보기" });
+    await preview.click();
+    await expect(page.getByRole("paragraph").filter({ hasText: "영주역 광장에서 자전거를 인수합니다." })).toBeVisible();
+    await expect(page.getByText(/열차 도착.*15:34/)).toBeVisible();
+    await expect(page.getByText(/라이딩 복귀.*18:10/)).toBeVisible();
+    await expect(page.getByText(/귀경 열차.*18:38/)).toBeVisible();
+    await expect(page.getByText(/추천 코스 후보.*22 km.*170 m/)).toBeVisible();
+    await expect(page.getByText("외부 모집 유지")).toBeVisible();
+    const save = page.getByRole("button", { name: "모임 만들기", exact: true });
+    if (historical) {
+      await page.getByRole("checkbox", { name: /15:40/ }).check();
+      await expect(save).toBeDisabled();
+      await expect(page.getByText("출발 시각이 지난 모임입니다.")).toBeVisible();
+      await page.screenshot({ path: info.outputPath("tour08-preview.png"), fullPage: true, animations: "disabled" });
+      return;
+    }
+    await page.getByRole("checkbox", { name: /개최하는 모임이 맞습니다/ }).check();
+    await expect(page.getByRole("checkbox", { name: /15:43/ })).toBeChecked();
+    await save.click();
+    await expect(page.getByText(/원문이나 입력값이 바뀌어 저장하지 못했어요/)).toBeVisible();
+    await page.getByRole("button", { name: "여행공방 조회" }).click();
+    await page.getByRole("button", { name: "공통 미리보기로" }).click();
+    await expect(introduction).toHaveValue(introText);
+    await preview.click();
+    await page.getByRole("checkbox", { name: /15:43/ }).check();
+    await save.click();
+    await expect(page.getByRole("button", { name: "저장 결과 확인" })).toBeVisible();
+    await open(create + "?source=tour08");
+    await page.getByRole("button", { name: "저장 결과 확인" }).click();
+    await expect(page).toHaveURL(/tour08-created$/);
+    await open(create.replace(/new$/, "tour08-created"));
+    await page.getByText("모집 소개 전체보기", { exact: true }).click();
+    await expect(page.getByText(/라이딩 복귀.*18:10/)).toBeVisible();
+    await expect(page.getByText(/재집결 장소.*영주역 자전거 승차장/)).toBeVisible();
+    await expect(page.getByText(/영주역 광장에서 자전거를 인수합니다/)).toBeVisible();
+    await expect(page.getByText("영주역 동쪽 광장", { exact: true })).toBeVisible();
+    await expect(page.getByText("15:43", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "내 참석" })).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath("tour08-detail.png"), fullPage: true, animations: "disabled" });
+  });
+}
+
 test("a delegated rider can defer and cancel only after the host permits cancellation", async ({ page }, info) => {
   const host = "/e2e/fixtures/club-meeting-entry.html?role=leader&departure&decision";
   const delegate = "/e2e/fixtures/club-meeting-entry.html?delegate-list&departure&decision";
@@ -604,4 +789,134 @@ test("a delegated rider can defer and cancel only after the host permits cancell
   await page.goto(host, { waitUntil: "domcontentloaded" });
   await expect(page.getByText("출발 취소", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /길찾기|지도/ })).toHaveCount(0);
+});
+
+test("source review selects a single field and recovers a lost response across reload", async ({ page, browser }, info) => {
+  const otherContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const other = await otherContext.newPage();
+    const entry = "/e2e/fixtures/club-meeting-entry.html?lang=ko&role=leader&departure&source-review#meeting-host-tools";
+    const checkedAt = "2030-10-20T00:00:00.000Z";
+    const publicNotice = { linked: false, noticeId: null };
+    const observations = {
+      time: ["09:00", "09:00", "08:00"],
+      meetingPlace: ["강변공원", "강변공원 광장", "잠실대교 북단"],
+      scheduleStatus: [null, null, "cancellation_reported"],
+    } as Record<string, Array<string | null>>;
+    let compares = 0;
+    let writes = 0;
+    let committed: SourceApplyRequest | undefined;
+    let lost = false;
+    const result = {
+      revision: 2, linkRevision: 2, baselineOnly: [],
+      changes: [{ field: "meetingPlace", before: "강변공원 광장", after: "잠실대교 북단" }],
+      schedule: { startChanged: false, returnChanged: false, scheduleRevision: 1 },
+      departure: { decisionReset: false, delegateCleared: false }, publicNotice,
+    };
+    for (const client of [page, other]) {
+      await client.clock.setFixedTime("2030-10-20T09:00:00+09:00");
+      await client.route("**/e2e/source-review/compare", async route => {
+        compares++;
+        expect(route.request().postDataJSON()).toMatchObject({ contractVersion: 2, sourceKey: "lara:30162577:31371" });
+        const items = Object.fromEntries(reviewFields.map(field => {
+          const [baseline, current, candidate] = observations[field] ?? [null, null, null];
+          return [field, {
+            current, baseline: baseline ? { value: baseline, origin: "source", checkedAt } : null,
+            candidate: { value: candidate, origin: "source", observedAt: candidate ? checkedAt : null, confirmed: !!candidate },
+            changed: !!candidate, allowedActions: !candidate ? [] : field === "scheduleStatus" ? ["keep"] : ["apply", "keep"],
+            manualAllowed: false,
+          }];
+        }));
+        await route.fulfill({ json: {
+          items, meetingRevision: 1, linkRevision: 1, comparisonToken: "a".repeat(64),
+          publicNotice, manual: { allowed: false, reason: "FULL" },
+        } });
+      });
+      await client.route("**/e2e/source-review/apply", async route => {
+        const request = route.request().postDataJSON() as SourceApplyRequest;
+        if (committed?.requestId === request.requestId) {
+          expect(request).toEqual(committed);
+          await route.fulfill({ json: result });
+        } else if (committed) {
+          await route.fulfill({ status: 409, json: { code: "functions/aborted" } });
+        } else {
+          expect(request).toMatchObject({ meetingRevision: 1, linkRevision: 1, selections: [
+            { field: "meetingPlace", action: "apply", origin: "source" },
+          ] });
+          committed = request;
+          writes++;
+          lost = true;
+          await route.fulfill({ status: 504, json: { code: "functions/deadline-exceeded" } });
+        }
+      });
+      await client.goto(entry, { waitUntil: "domcontentloaded" });
+      await expect(client.getByRole("button", { name: "원문 변경 확인" })).toBeVisible();
+    }
+    expect(compares).toBe(0);
+    for (const client of [page, other]) {
+      await client.getByRole("button", { name: "원문 변경 확인" }).click();
+      await expect(client.getByRole("button", { name: "선택한 항목 저장" })).toBeDisabled();
+      await expect(client.getByText("오라이더 값과 원문이 모두 변경되었습니다.")).toBeVisible();
+      await client.getByRole("combobox", { name: "집결지 처리 방법" }).selectOption("apply");
+    }
+    await page.getByRole("combobox", { name: "집결지 처리 방법" }).scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath("source-review.png"), animations: "disabled" });
+    await page.getByRole("button", { name: "선택한 항목 저장" }).click();
+    await expect(page.getByRole("button", { name: "저장 결과 확인" })).toBeVisible();
+    expect(lost).toBe(true);
+    await other.getByRole("button", { name: "선택한 항목 저장" }).click();
+    await expect(other.getByRole("alert").filter({ hasText: /다시 비교하고/ })).toBeVisible();
+    await expect(other.getByRole("textbox", { name: "모임 변경 정정문" })).toHaveCount(0);
+    await page.goto(entry.replace("#", "&finished#"), { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "저장 결과 확인" }).click();
+    const correction = page.getByRole("textbox", { name: "모임 변경 정정문" });
+    await expect(correction).toHaveValue("모임 변경 정정문\n집결지 · 강변공원 광장 → 잠실대교 북단");
+    expect(writes).toBe(1);
+    expect(compares).toBe(2);
+
+    await other.getByRole("button", { name: "원문 변경 확인" }).click();
+    await other.getByRole("button", { name: "모임 취소 검토" }).click();
+    await expect(other.locator("#cancel-reason")).toBeFocused();
+    expect(writes).toBe(1);
+  } finally {
+    await otherContext.close();
+  }
+});
+
+test("source review keeps the meeting open when only pasted candidates can be checked", async ({ page }) => {
+  const publicNotice = { linked: false, noticeId: null };
+  await page.route("**/e2e/source-review/compare", route => route.fulfill({ json: {
+    meetingRevision: 1, linkRevision: 4, comparisonToken: "b".repeat(64),
+    items: Object.fromEntries(reviewFields.map(field => [field, {
+      current: field === "meetingPlace" ? "강변공원 광장" : null,
+      baseline: null, candidate: { value: null, origin: "source", observedAt: null, confirmed: false },
+      changed: false, allowedActions: [], manualAllowed: field === "meetingPlace",
+    }])),
+    snapshot: null, manual: { allowed: true, reason: "UPSTREAM_FAILURE" }, publicNotice,
+  } }));
+  await page.route("**/e2e/source-review/apply", async route => {
+    expect(route.request().postDataJSON()).toMatchObject({
+      manualSource: { kind: "lara", cafeId: "30162577", articleId: "31371" },
+      selections: [{ field: "meetingPlace", action: "keep", origin: "manual", value: "잠실대교 북단" }],
+    });
+    expect(route.request().postData()).not.toContain("우천 취소");
+    await route.fulfill({ json: {
+      revision: 1, linkRevision: 5, changes: [], baselineOnly: ["meetingPlace"],
+      schedule: { startChanged: false, returnChanged: false, scheduleRevision: 1 },
+      departure: { decisionReset: false, delegateCleared: false }, publicNotice,
+    } });
+  });
+  await page.goto("/e2e/fixtures/club-meeting-entry.html?lang=ko&role=leader&departure&source-review#meeting-host-tools");
+  await page.getByRole("button", { name: "원문 변경 확인" }).click();
+  await page.getByRole("textbox", { name: "같은 글 또는 출발 회차의 본문 붙여넣기" })
+    .fill("집결 장소: 잠실대교 북단\n우천 취소");
+  await expect(page.getByRole("button", { name: "선택한 항목 저장" })).toBeDisabled();
+  await page.getByRole("checkbox", { name: "연결된 글 또는 출발 회차의 본문을 확인했습니다." }).check();
+  await page.getByRole("combobox", { name: "본문에서 찾은 후보" }).selectOption("잠실대교 북단");
+  await page.getByRole("combobox", { name: "집결지 처리 방법" }).selectOption("keep");
+  await expect(page.getByRole("button", { name: "모임 취소 검토" })).toHaveCount(0);
+  await page.getByRole("button", { name: "선택한 항목 저장" }).click();
+  await expect(page.getByText("원문 확인 기준을 저장했습니다.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "모임 변경 정정문" })).toHaveCount(0);
 });

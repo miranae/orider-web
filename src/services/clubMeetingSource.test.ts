@@ -126,6 +126,19 @@ describe("source meeting creation", () => {
     expect(call).toHaveBeenLastCalledWith(request);
   });
 
+  it("accepts only the verified Tour08 departure with external registration", async () => {
+    const tour = { ...request, url: "https://www.tour08.co.kr/home/goods_view/index.asp?ts=goods_day&strApart=E&strBpart=1&strCpart=1&goodsNum=6654",
+      sourceKey: "tour08:6654:265727", selNum: "265727" };
+    call.mockClear().mockResolvedValueOnce({ data: { result: "created", eventId: "tour08-meeting" } });
+    for (const invalid of [
+      { ...tour, selNum: undefined }, { ...tour, selNum: "265728" },
+      { ...tour, url: tour.url.replace("6654", "6655") },
+      { ...tour, registrationMode: "direct" as const, confirmNoExternalRegistration: true as const, meeting: { date, capacity: 10 } },
+    ]) await expect(createClubMeetingFromSource(invalid, services)).rejects.toMatchObject({ code: "invalid-argument" });
+    expect(call).not.toHaveBeenCalled();
+    await expect(createClubMeetingFromSource(tour, services)).resolves.toMatchObject({ result: "created" });
+  });
+
   it("requires matching dates and source, and only a direct request carries capacity", async () => {
     call.mockClear();
     for (const invalid of [
