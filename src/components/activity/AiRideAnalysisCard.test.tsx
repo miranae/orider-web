@@ -243,7 +243,7 @@ describe("AiRideAnalysisCard", () => {
     await waitFor(() => {
       expect(screen.getByText("전반적으로 안정적인 페이스의 라이딩이었습니다.")).toBeInTheDocument();
     });
-    expect(screen.queryByText("분석시작")).not.toBeInTheDocument();
+    expect(screen.queryByText("분석 시작")).not.toBeInTheDocument();
     expect(screen.getByText(/생성 당시의 분석/)).toBeInTheDocument();
   });
 
@@ -289,7 +289,7 @@ describe("AiRideAnalysisCard", () => {
       { authenticated: true },
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "분석시작" }));
+    fireEvent.click(await screen.findByRole("button", { name: "분석 시작" }));
 
     await waitFor(() => {
       expect(screen.getByText(/분석 서비스를 다시 연결/)).toBeInTheDocument();

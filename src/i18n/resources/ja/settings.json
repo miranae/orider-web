@@ -24,12 +24,12 @@
     "localeUnits": "言語と単位"
   },
   "theme": {
-    "label": "テーマ",
+    "label": "画面モード",
     "labelDesc": "画面のカラーモード。「システム」はOSの設定に従います。",
     "system": "システム",
     "light": "ライト",
     "dark": "ダーク",
-    "changed": "テーマを「{{label}}」に変更しました"
+    "changed": "画面モードを「{{label}}」に変更しました"
   },
   "profile": {
     "bodyInfo": "身体情報",
@@ -438,8 +438,8 @@
       "timezoneReset": "デフォルトに戻す",
       "timezoneSaved": "タイムゾーンを保存しました",
       "timezoneSaveFailed": "タイムゾーンを保存できませんでした。しばらくしてからもう一度お試しください。",
-      "cardDesignTheme": "デザインテーマ",
-      "fieldTheme": "テーマ",
+      "cardDesignTheme": "デザイン",
+      "fieldTheme": "デザイン",
       "fieldThemeHint": "色・角丸・フォントを一括で切り替えます。すぐに反映されます。",
       "cardExport": "データのエクスポート",
       "exportFormatLabel": "デフォルトの形式",

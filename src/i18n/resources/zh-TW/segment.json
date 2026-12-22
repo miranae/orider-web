@@ -114,7 +114,7 @@
   "activityPicker.loading": "正在載入您的活動…",
   "activityPicker.emptyTitle": "沒有可用來建立路段的活動",
   "activityPicker.emptyDescription": "上傳 FIT、GPX、TCX 檔案或匯入 Strava 活動後，即可建立路段。",
-  "activityPicker.uploadAction": "上傳活動",
+  "activityPicker.uploadAction": "匯入活動",
   "error.notFound": "找不到路段。",
   "error.loginRequired": "需要登入",
   "createAuth.title": "登入後即可建立路段",

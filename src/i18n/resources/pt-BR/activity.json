@@ -1377,8 +1377,8 @@
   },
   "mobileLog": {
     "headerTitle": "Diário de atividades",
-    "importBtn": "Enviar",
-    "importAria": "Enviar atividade",
+    "importBtn": "Importar",
+    "importAria": "Importar atividade",
     "tabMonth": "Mensal",
     "tabActivity": "Atividades",
     "recentActivity": "Atividades recentes",
@@ -1434,13 +1434,13 @@
     "searchPlaceholder": "Buscar atividades"
   },
   "import": {
-    "modalTitle": "Enviar atividade",
+    "modalTitle": "Importar atividade",
     "fileSection": "Selecionar arquivo",
     "fileHint": "Selecione um arquivo FIT, GPX, TCX ou ZIP",
     "fileFormatNote": "FIT · GPX · TCX até 10 MB / ZIP até 100 MB",
     "nameSection": "Nome da atividade",
     "namePlaceholder": "Atividade enviada",
-    "submit": "Enviar",
+    "submit": "Importar",
     "submitBatch": "Enviando arquivos…",
     "submitSingle": "Enviando arquivo…",
     "errSizeOver": "O arquivo é maior que {{limit}}",

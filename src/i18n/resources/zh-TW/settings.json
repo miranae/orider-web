@@ -24,12 +24,12 @@
     "localeUnits": "語言與單位"
   },
   "theme": {
-    "label": "主題",
+    "label": "顯示模式",
     "labelDesc": "畫面色彩模式。「系統」會依照作業系統設定。",
     "system": "系統",
     "light": "淺色",
     "dark": "深色",
-    "changed": "主題已變更為「{{label}}」"
+    "changed": "顯示模式已變更為「{{label}}」"
   },
   "profile": {
     "bodyInfo": "身體資料",
@@ -438,8 +438,8 @@
       "timezoneReset": "恢復預設值",
       "timezoneSaved": "已儲存時區",
       "timezoneSaveFailed": "無法儲存時區，請稍後再試。",
-      "cardDesignTheme": "設計主題",
-      "fieldTheme": "主題",
+      "cardDesignTheme": "設計",
+      "fieldTheme": "設計",
       "fieldThemeHint": "一次更換色彩、圓角與字體，立即生效。",
       "cardExport": "匯出資料",
       "exportFormatLabel": "預設格式",
