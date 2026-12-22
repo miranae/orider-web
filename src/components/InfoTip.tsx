@@ -22,11 +22,11 @@ interface InfoTipProps {
   className?: string;
   style?: CSSProperties;
   /**
-   * `inherit` (text triggers only): surrounding ink + dotted underline, no 24px minimum width so a short term
-   * stays attached to the symbol after it ("Z4+"). The default keeps the accent trigger used elsewhere.
+   * Text triggers only. `inherit` (default): surrounding ink + dotted underline, so a term does not read as a link;
+   * no 24px minimum width so a short term stays attached to the symbol after it ("Z4+").
+   * `accent`: accent text without an underline, keeping the 24px minimum box (graphic triggers such as chart bars).
    */
-  /** `accent`: theme-aware semantic accent text, without an underline. */
-  tone?: "default" | "inherit" | "accent";
+  tone?: "inherit" | "accent";
   /** Compatibility for callers explicitly requesting the shared click behavior. */
   activation?: "click";
 }
@@ -35,7 +35,7 @@ const TIP_WIDTH = 232;
 const VIEWPORT_MARGIN = 8;
 
 /** Explicit click, tap, Enter or Space opens a description. The portal escapes clipped card/chart containers. */
-export default function InfoTip({ content, title, label, termId, children, className, style, tone = "default" }: InfoTipProps) {
+export default function InfoTip({ content, title, label, termId, children, className, style, tone = "inherit" }: InfoTipProps) {
   const { t } = useTranslation("common");
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ left: VIEWPORT_MARGIN, top: VIEWPORT_MARGIN });
@@ -190,7 +190,7 @@ export default function InfoTip({ content, title, label, termId, children, class
           border: "none",
           borderRadius: "var(--r-sm)",
           background: "transparent",
-          color: textTrigger ? tone === "inherit" ? "inherit" : tone === "accent" ? "var(--accent-text)" : "var(--color-primary-dark)" : "var(--ink-3)",
+          color: textTrigger ? tone === "inherit" ? "inherit" : "var(--accent-text)" : "var(--ink-3)",
           ...(textTrigger && tone === "inherit" ? { textDecoration: "underline dotted", textUnderlineOffset: "0.2em" } : {}),
           cursor: "help",
           font: "inherit",

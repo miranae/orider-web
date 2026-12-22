@@ -30,6 +30,8 @@ interface TriFitnessViewProps {
   breakdown: TriFitnessBreakdown;
   timeline: TriFitnessTimelinePoint[];
   combinedLoad: CombinedLoadStatus | null;
+  /** 전 종목에 부하 기록이 없다고 확정된 상태. 종목별 CTL 의 0.0 을 측정값처럼 보이지 않는다. */
+  noLoadRecord?: boolean;
   loadFocus: LoadFocusResult | null;
   historySlot?: ReactNode;
   thresholdsSlot?: ReactNode;
@@ -444,7 +446,7 @@ const LEGEND_ITEM_KEYS = [
 // ─────────────────────────────────────────────────────────────────────────────
 // TriFitnessView
 // ─────────────────────────────────────────────────────────────────────────────
-export default function TriFitnessView({ condition = false, evidenceOnly = false, range, selectedHistoryRange = range, breakdown: triBreakdown, timeline, combinedLoad, loadFocus, historySlot, thresholdsSlot, hasThresholdSettings = Boolean(thresholdsSlot), loading = false }: TriFitnessViewProps) {
+export default function TriFitnessView({ condition = false, evidenceOnly = false, range, selectedHistoryRange = range, breakdown: triBreakdown, timeline, combinedLoad, loadFocus, historySlot, thresholdsSlot, hasThresholdSettings = Boolean(thresholdsSlot), loading = false, noLoadRecord = false }: TriFitnessViewProps) {
   const { t } = useTranslation("fitness");
   const { t: trainingT } = useTranslation("training");
 
@@ -479,6 +481,8 @@ export default function TriFitnessView({ condition = false, evidenceOnly = false
   ])) as Record<"bike" | "run" | "swim", string[]>;
 
   // 종목별 CTL 근거가 없으면 숫자와 차트를 미확인 상태로 표시한다.
+
+  const sportCtl = (values: number[]) => noLoadRecord ? [] : values;
 
   // ── 일별 부하 차트 데이터 (최근 42일) ────────────────────────────────────
   const dailyLoadData = useMemo((): DailyBarEntry[] => {
@@ -643,9 +647,9 @@ export default function TriFitnessView({ condition = false, evidenceOnly = false
           <h3 style={{ margin: 0, fontSize: "var(--fs-sm)", fontWeight: 600, color: "var(--ink-0)" }}>{t("discipline.summary.title")}</h3>
         </div>
         <div className="tri-fitness__sport-cards">
-          <PerDisciplineCard label={t("triView.cycling")} color={DISCIPLINE_CHART_COLORS.bike} ctl={bikeSpark} dates={sparkDates.bike} delta={bikeSpark.length >= 2 ? bikeSpark[bikeSpark.length - 1]! - bikeSpark[bikeSpark.length - 2]! : null} tss={weeklyEvidence.bike.display} dist="—" unit="km" lastSess={bikeSpark.length > 0 ? t("triView.liveData") : t("daily.empty")} href="/coach/condition?sport=bike" />
-          <PerDisciplineCard label={t("discipline.run")} color={DISCIPLINE_CHART_COLORS.run} ctl={runSpark} dates={sparkDates.run} delta={runSpark.length >= 2 ? runSpark[runSpark.length - 1]! - runSpark[runSpark.length - 2]! : null} tss={weeklyEvidence.run.display} dist="—" unit="km" lastSess={runSpark.length > 0 ? t("triView.liveData") : t("daily.empty")} href="/coach/condition?sport=run" />
-          {isSportUiEnabled("swim") && <PerDisciplineCard disabled label={t("discipline.swim")} color={DISCIPLINE_CHART_COLORS.swim} ctl={swimSpark} dates={sparkDates.swim} delta={swimSpark.length >= 2 ? swimSpark[swimSpark.length - 1]! - swimSpark[swimSpark.length - 2]! : null} tss={weeklyEvidence.swim.display} dist="—" unit="km" lastSess={swimSpark.length > 0 ? t("triView.liveData") : t("daily.empty")} href="/coach/condition?sport=swim" />}
+          <PerDisciplineCard label={t("triView.cycling")} color={DISCIPLINE_CHART_COLORS.bike} ctl={sportCtl(bikeSpark)} dates={sparkDates.bike} delta={!noLoadRecord && bikeSpark.length >= 2 ? bikeSpark[bikeSpark.length - 1]! - bikeSpark[bikeSpark.length - 2]! : null} tss={weeklyEvidence.bike.display} dist="—" unit="km" lastSess={sportCtl(bikeSpark).length > 0 ? t("triView.liveData") : t("daily.empty")} href="/coach/condition?sport=bike" />
+          <PerDisciplineCard label={t("discipline.run")} color={DISCIPLINE_CHART_COLORS.run} ctl={sportCtl(runSpark)} dates={sparkDates.run} delta={!noLoadRecord && runSpark.length >= 2 ? runSpark[runSpark.length - 1]! - runSpark[runSpark.length - 2]! : null} tss={weeklyEvidence.run.display} dist="—" unit="km" lastSess={sportCtl(runSpark).length > 0 ? t("triView.liveData") : t("daily.empty")} href="/coach/condition?sport=run" />
+          {isSportUiEnabled("swim") && <PerDisciplineCard disabled label={t("discipline.swim")} color={DISCIPLINE_CHART_COLORS.swim} ctl={sportCtl(swimSpark)} dates={sparkDates.swim} delta={!noLoadRecord && swimSpark.length >= 2 ? swimSpark[swimSpark.length - 1]! - swimSpark[swimSpark.length - 2]! : null} tss={weeklyEvidence.swim.display} dist="—" unit="km" lastSess={sportCtl(swimSpark).length > 0 ? t("triView.liveData") : t("daily.empty")} href="/coach/condition?sport=swim" />}
         </div>
       </div>
       {!evidenceOnly && thresholdsSlot}

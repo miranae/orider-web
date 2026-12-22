@@ -84,7 +84,7 @@ describe("GlossaryText", () => {
     expect(screen.getAllByRole("button", { name: "FTP 설명" })[0]).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "임계 페이스 설명" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "FTP 설명" })[0]).toHaveTextContent("FTP");
-    expect(screen.getAllByRole("button", { name: "FTP 설명" })[0]).toHaveStyle({ color: "var(--color-primary-dark)", font: "inherit" });
+    expect(screen.getAllByRole("button", { name: "FTP 설명" })[0]).toHaveStyle({ textDecoration: "underline dotted", font: "inherit" });
     expect(container.querySelector("svg")).toBeNull();
   });
 

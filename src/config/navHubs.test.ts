@@ -69,13 +69,13 @@ describe("navHubs", () => {
 
   describe("isHubSubRoute", () => {
     it("허브 서브 목적지(목록/루트)에선 true", () => {
-      for (const p of ["/coach/condition", "/coach/today", "/coach/plan", "/coach/goals", "/coach/analysis", "/coach/chat", "/athlete/me/activities", "/explore/challenges", "/explore/segments", "/explore/courses", "/explore/events", "/athlete/me", "/settings/account"]) {
+      for (const p of ["/coach/condition", "/coach/today", "/coach/plan", "/coach/goals", "/coach/analysis", "/coach/chat", "/athlete/me/activities", "/explore/challenges", "/explore/segments", "/explore/courses", "/explore/events"]) {
         expect(isHubSubRoute(p)).toBe(true);
       }
     });
 
     it("상세·흐름·홈 경로에선 false (서브탭바 미노출)", () => {
-      for (const p of ["/", "/community/board/123", "/club/g1", "/segment/s1", "/segment/create", "/course/c1", "/event/e1", "/goal/climb", "/goal-setup", "/activity/xyz", "/clubs", "/athlete/me/records", "/explore/segments/leaderboard", "/athlete/me/friends", "/about"]) {
+      for (const p of ["/", "/community/board/123", "/club/g1", "/segment/s1", "/segment/create", "/course/c1", "/event/e1", "/goal/climb", "/goal-setup", "/activity/xyz", "/clubs", "/athlete/me/records", "/explore/segments/leaderboard", "/athlete/me/friends", "/about", "/athlete/me", "/settings/account"]) {
         expect(isHubSubRoute(p)).toBe(false);
       }
     });
@@ -85,7 +85,7 @@ describe("navHubs", () => {
     expect(getHub("coach").subs.map((s) => s.to)).toEqual(["/coach/condition", "/coach/plan", "/coach/goals", "/coach/analysis", "/coach/chat"]);
     expect(getHub("explore").subs.map((s) => s.to)).toEqual(["/explore/courses", "/explore/segments", "/explore/events", "/explore/challenges", "/explore/athletes"]);
     expect(getHub("community").subs).toHaveLength(0);
-    expect(getHub("settings").subs.map((s) => s.to)).toEqual(["/athlete/me", "/settings/account"]);
+    expect(getHub("settings").subs).toHaveLength(0);
     expect(getHub("home").subs).toHaveLength(0);
     expect(getHub("club").subs).toHaveLength(0);
   });

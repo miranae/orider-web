@@ -10,6 +10,7 @@ import { LARA_CAFE_ID, laraArticleFromUrl } from "@shared/laraMeetingSource";
 import { Button } from "../../theme/components";
 import { useLocalizedNavigate } from "../../hooks/useLocalizedNavigate";
 import { readLaraMeeting } from "../club-preparation/meetingRegistration";
+import { hasCafeSchedule } from "./cafeScheduleClub";
 import MeetingSchedule, { readScheduleView } from "./MeetingSchedule";
 export default function ClubCafeSchedulePanel({groupId, language, uid, meetings = []}: {groupId: string; language: string; uid?: string; meetings?: ClubMeetingListItem[]}) {
   const services = useFirebaseServices();
@@ -20,14 +21,14 @@ export default function ClubCafeSchedulePanel({groupId, language, uid, meetings 
     let cancelled = false;
     setFailed(false);
     setResult(null);
-    if (groupId !== "club-lara") { setResult({ groupId, uid, services, schedule: null }); return; }
+    if (!hasCafeSchedule(groupId)) { setResult({ groupId, uid, services, schedule: null }); return; }
     getClubCafeSchedule(groupId, services).then(schedule => { if (!cancelled) setResult({groupId, uid, services, schedule}); }).catch(error => {
       logClientError("ClubCafeSchedule.load", error, {groupId}, services);
       if (!cancelled) setFailed(true);
     });
     return () => {cancelled = true;};
   }, [groupId, uid, attempt, services]);
-  if (groupId !== "club-lara") return null;
+  if (!hasCafeSchedule(groupId)) return null;
   if (failed) return <ErrorState title={language.startsWith("en") ? "Could not load cafe schedules" : "카페 일정을 불러오지 못했어요."} onRetry={() => setAttempt(a => a + 1)} />;
   if (result?.groupId !== groupId || result.uid !== uid || result.services !== services) return <LoadingSkeleton kind="list" count={2} />;
   if (!result.schedule) return null;

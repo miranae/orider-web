@@ -88,7 +88,7 @@ function SelectedCoursePanel({ course, onOpenCourse }: SelectedCoursePanelProps)
   return (
     <Card className="course-selected-panel" padding="none" style={{ padding: 0, overflow: "hidden", borderRadius: "var(--r-md)", marginBottom: "var(--space-3)" }}>
       <div style={{ padding: "var(--space-3) var(--space-4)", borderBottom: "1px solid var(--line-soft)" }}>
-        <div style={{ ...COURSE_LIST_INLINE_STYLE, marginBottom: "var(--space-1)" }}>
+        <div className="course-chip-row" style={{ ...COURSE_LIST_INLINE_STYLE, marginBottom: "var(--space-1)" }}>
           {course.curated && <OfficialCourseChip />}
           {course.regions.map((r) => (
             <Chip key={r} variant="accent" style={COURSE_LIST_CHIP_STYLE}>{r}</Chip>
