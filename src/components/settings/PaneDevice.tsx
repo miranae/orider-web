@@ -981,10 +981,19 @@ function AccountDeviceSettings({ uid }: { uid: string | null }) {
         </div>
       </Card>
 
-      <div style={{ fontSize: "var(--fs-xs)", color: "var(--ink-3)", padding: "0 4px 12px" }}>
-        {t("device.deviceIntroHint")} {" "}
-        <ScopeBadge scope="user" /> {t("device.broadcastAll")},{" "}
-        <ScopeBadge scope="device" />
+      <div style={{ fontSize: "var(--fs-xs)", color: "var(--ink-3)", padding: "0 var(--space-1) var(--space-3)" }}>
+        <p style={{ margin: "0 0 var(--space-2)" }}>{t("device.deviceIntroHint")}</p>
+        <ul style={{ display: "grid", gap: "var(--space-1-5)", listStyle: "none", margin: 0, padding: 0 }}>
+          {([
+            ["user", "device.scopeUserTitle"],
+            ["device", "device.scopeDeviceTitle"],
+            ["mixed", "device.scopeMixedTitle"],
+          ] as const).map(([scope, description]) => (
+            <li key={scope} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--space-2)" }}>
+              <ScopeBadge scope={scope} /> <span>{t(description)}</span>
+            </li>
+          ))}
+        </ul>
       </div>
 
       {ftpDevices}
