@@ -51,7 +51,7 @@ export default function CommunityGuidelinesPage() {
         {sections.map((section) => (
           <Section key={section.title} title={section.title}>
             {section.intro && <p className="mb-2">{section.intro}</p>}
-            <ul className="list-disc list-inside space-y-1.5">
+            <ul className="list-disc list-outside pl-5 space-y-1.5">
               {section.items.map((item) => (
                 <li key={item}>{item}</li>
               ))}
