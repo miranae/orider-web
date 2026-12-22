@@ -252,11 +252,12 @@ const getClubMeetingSnapshot = (eventId: string, noticeCursor?: string) =>
   });
 const getClubMeetingRecap = (eventId: string) =>
   call<{ eventId: string }, ClubMeetingRecap>("getClubMeetingRecap", { eventId });
-const listClubMeetings = (groupId: string, cursor?: string) =>
+/** `upcoming` 은 서버가 표시할 예정 모임만 골라 주는 조회다. 커서는 그 조회 전용이다. */
+const listClubMeetings = (groupId: string, cursor?: string, upcoming?: boolean) =>
   call<
-    { groupId: string; cursor?: string },
+    { groupId: string; cursor?: string; upcoming?: true },
     { meetings: ClubMeetingListItem[]; nextCursor: string | null }
-  >("listClubMeetings", { groupId, ...(cursor ? { cursor } : {}) }).then(
+  >("listClubMeetings", { groupId, ...(upcoming ? { upcoming: true as const } : {}), ...(cursor ? { cursor } : {}) }).then(
     (result) => {
       if (!Array.isArray(result?.meetings))
         throw new Error("Invalid club meeting list");
