@@ -672,7 +672,7 @@ export default function MobileFitnessPage({
   powerCurvePeriodsOwnerUid,
   powerCurvePeriodsEnabled = false,
   pmcHistoryPoints,
-  pmcHistoryCanonical = false,
+  pmcHistoryCanonical = false, noLoadRecord,
   fitnessDateKeyBasis,
   coachSlot = null,
   thresholdsSlot = null,
@@ -711,6 +711,7 @@ export default function MobileFitnessPage({
   /** 표시 범위를 확장해도 활동 상세 조회는 늘리지 않는 전체 일별 이력. */
   pmcHistoryPoints?: readonly PmcHistoryPoint[];
   pmcHistoryCanonical?: boolean;
+  noLoadRecord?: boolean;
   /** 정본 loadSnapshot.dateKeyBasis — PMC 이력의 오늘 키. 없으면 UTC. */
   fitnessDateKeyBasis?: FitnessDateKeyBasis;
   /** 단일 종목에서 활동 영향과 오늘 선택을 먼저 보여주는 공용 코치 브리핑. */
@@ -1065,8 +1066,8 @@ export default function MobileFitnessPage({
                 {pmcHistoryPoints && (
                   <div className="mobile-fitness-pmc" hidden={part === "condition" && !mobileCondition && chartView === "activities"}>
                     {mobileCondition
-                      ? <PmcHistoryPanel suppressMethodNotes quietSource hideLoadFacts controlledMode="trend" hideModeControls key={data.discipline} points={pmcHistoryPoints} today={fitnessTodayKey(Date.now(), fitnessDateKeyBasis)} canonical={pmcHistoryCanonical} ctlColor={pmcCtlColor} variant="embedded" rangeChoices={[42, 365]} controlledRange={conditionRange} onControlledRangeChange={setConditionRange} />
-                      : <PmcHistoryPanel suppressMethodNotes={part === "condition"} quietSource={part === "condition"} hideLoadFacts={part === "condition"} controlledMode={part === "condition" ? chartView === "years" ? "years" : "trend" : undefined} hideModeControls={part === "condition"} key={data.discipline} points={pmcHistoryPoints} today={fitnessTodayKey(Date.now(), fitnessDateKeyBasis)} canonical={pmcHistoryCanonical} ctlColor={pmcCtlColor} variant="embedded" rangeChoices={data.discipline === "tri" ? [42, 90, 180, 365, "3y", "all"] : [30, 90, 180, 365, "3y", "all"]} />}
+                      ? <PmcHistoryPanel noLoadRecord={noLoadRecord} suppressMethodNotes quietSource hideLoadFacts controlledMode="trend" hideModeControls key={data.discipline} points={pmcHistoryPoints} today={fitnessTodayKey(Date.now(), fitnessDateKeyBasis)} canonical={pmcHistoryCanonical} ctlColor={pmcCtlColor} variant="embedded" rangeChoices={[42, 365]} controlledRange={conditionRange} onControlledRangeChange={setConditionRange} />
+                      : <PmcHistoryPanel noLoadRecord={noLoadRecord} suppressMethodNotes={part === "condition"} quietSource={part === "condition"} hideLoadFacts={part === "condition"} controlledMode={part === "condition" ? chartView === "years" ? "years" : "trend" : undefined} hideModeControls={part === "condition"} key={data.discipline} points={pmcHistoryPoints} today={fitnessTodayKey(Date.now(), fitnessDateKeyBasis)} canonical={pmcHistoryCanonical} ctlColor={pmcCtlColor} variant="embedded" rangeChoices={data.discipline === "tri" ? [42, 90, 180, 365, "3y", "all"] : [30, 90, 180, 365, "3y", "all"]} />}
                   </div>
                 )}
                 {!(mobileCondition && pmcHistoryPoints) && <div className="mobile-fitness-daily-details" hidden={part === "condition" && Boolean(pmcHistoryPoints) && chartView !== "activities"}>

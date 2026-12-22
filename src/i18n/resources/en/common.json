@@ -639,5 +639,8 @@
     "active": "Delegated session — signed in as <account>{{name}}</account> (issued by {{issuedBy}})",
     "exit": "Exit",
     "exitFailed": "Could not end the delegated session. You are still signed in to the delegated account. Try again."
-  }
+  },
+  "courseSearch.searching": "Searching…",
+  "courseSearch.failed": "Search failed. Showing only the courses already loaded.",
+  "courseSearch.empty": "No results for \"{{query}}\""
 }

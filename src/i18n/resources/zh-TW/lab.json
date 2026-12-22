@@ -41,5 +41,13 @@
   "result.avgSpeed": "平均速度",
   "result.power": "功率",
   "result.requiredPower": "所需功率",
-  "result.disclaimer": "僅為估計值，不保證實際成績。"
+  "result.disclaimer": "僅為估計值，不保證實際成績。",
+  "params.blankUsesDefault": "留空時使用預設值 {{value}}",
+  "mode.powerExample": "例如：220",
+  "mode.targetTimeExample": "例如：1:05:00",
+  "result.pickCourse": "選擇路線後即可看到預估成績。",
+  "result.loadingCourse": "正在載入路線…",
+  "result.courseUnavailable": "無法查看此路線，可能已刪除或設為非公開。",
+  "result.pickAnother": "請選擇其他路線。",
+  "result.needInput": "填寫上方欄位後即可看到預估成績。"
 }

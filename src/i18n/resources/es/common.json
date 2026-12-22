@@ -640,5 +640,8 @@
     "posts": "Publicaciones"
   },
   "notif.delete": "Eliminar notificación",
-  "notif.deleteFailed": "No se pudo eliminar la notificación. Inténtalo de nuevo en unos momentos."
+  "notif.deleteFailed": "No se pudo eliminar la notificación. Inténtalo de nuevo en unos momentos.",
+  "courseSearch.searching": "Buscando…",
+  "courseSearch.failed": "No se pudo buscar. Solo se muestran las rutas ya cargadas.",
+  "courseSearch.empty": "No hay resultados para \"{{query}}\""
 }

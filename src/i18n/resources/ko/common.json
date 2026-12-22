@@ -639,5 +639,8 @@
     "active": "위임 세션 — <account>{{name}}</account> 으로 로그인 중 (발급: {{issuedBy}})",
     "exit": "종료",
     "exitFailed": "위임 세션 종료에 실패했습니다. 아직 위임 계정으로 로그인된 상태이니 다시 시도해 주세요."
-  }
+  },
+  "courseSearch.searching": "검색 중…",
+  "courseSearch.failed": "검색하지 못했어요. 불러온 코스만 보여 드립니다.",
+  "courseSearch.empty": "\"{{query}}\" 검색 결과가 없습니다"
 }

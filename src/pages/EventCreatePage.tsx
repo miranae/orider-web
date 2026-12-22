@@ -20,6 +20,8 @@ import { logClientError } from "../services/errorLogger";
 import { useAuth } from "../contexts/AuthContext";
 import { DateField, TimeField, EmptyState, PermissionGate } from "../components/redesign";
 import { useCourses } from "../hooks/useCourses";
+import { useCourseSearch, type CourseOption } from "../features/courses/useCourseSearch";
+import CourseSearchStatus from "../features/courses/CourseSearchStatus";
 import { Button, Card, Text, Input, Textarea, DropdownSelect } from "../theme/components";
 import { Field, SegmentedPicker, StepBar, Toggle, fieldStyle } from "../features/event/form/eventFormControls";
 import { createEventSeriesId, joinDtLocal, newCategory, shiftDtLocalByWeeks, splitDtLocal, type CategoryRow } from "../features/event/form/eventFormUtils";
@@ -182,8 +184,11 @@ export default function EventCreatePage() {
 
 
   // 코스
-  const { courses: availableCourses, loading: loadingCourses, hasMore: hasMoreCourses, loadingMore: loadingMoreCourses, loadMore: loadMoreCourses } = useCourses();
+  const { courses: availableCourses, loading: loadingCourses, hasMore: hasMoreCourses, loadingMore: loadingMoreCourses, loadMore: loadMoreCourses, search: searchLoadedCourses } = useCourses();
   const [courseSearch, setCourseSearch] = useState("");
+  const foundCourses = useCourseSearch(courseSearch, searchLoadedCourses);
+  // 서버 검색으로 고른 코스는 불러온 목록에 없으므로 고른 값을 따로 기억한다.
+  const [pickedCourses, setPickedCourses] = useState<CourseOption[]>([]);
   const [showCoursePicker, setShowCoursePicker] = useState(true);
 
   // 그룹
@@ -233,8 +238,8 @@ export default function EventCreatePage() {
 
   // 선택 코스
   const selectedCourses = useMemo(
-    () => data.courseIds.map((id) => availableCourses.find((c) => c.id === id)).filter(Boolean) as Array<{ id: string; name: string; distance: number; elevationGain: number; regions?: string[] }>,
-    [data.courseIds, availableCourses]
+    () => data.courseIds.map((id) => availableCourses.find((c) => c.id === id) ?? pickedCourses.find((c) => c.id === id)).filter(Boolean) as CourseOption[],
+    [data.courseIds, availableCourses, pickedCourses]
   );
 
   // 검증
@@ -752,19 +757,14 @@ export default function EventCreatePage() {
                             padding: "var(--space-0-5)",
                           }}
                         >
-                          {availableCourses
+                          {foundCourses.results
                             .filter((c) => !data.courseIds.includes(c.id))
-                            .filter((c) => {
-                              const q = courseSearch.trim().toLowerCase();
-                              if (!q) return true;
-                              const text = `${c.name} ${c.regions?.join(" ") ?? ""}`.toLowerCase();
-                              return text.includes(q);
-                            })
                             .map((c) => (
                               <Button
                                 key={c.id}
                                 type="button"
                                 onClick={() => {
+                                  setPickedCourses((previous) => [...previous.filter((picked) => picked.id !== c.id), c]);
                                   patch({ courseIds: [...data.courseIds, c.id] });
                                   setShowCoursePicker(false);
                                 }}
@@ -805,7 +805,8 @@ export default function EventCreatePage() {
                                 </div>
                               </Button>
                             ))}
-                          {hasMoreCourses && <Button size="sm" variant="secondary" disabled={loadingMoreCourses} onClick={loadMoreCourses} style={{ flexShrink: 0 }}>{t("common:button.more")}</Button>}
+                          <CourseSearchStatus search={foundCourses} query={courseSearch} />
+                          {(foundCourses.active ? foundCourses.hasMore : hasMoreCourses) && <Button size="sm" variant="secondary" disabled={foundCourses.active ? foundCourses.loadingMore : loadingMoreCourses} onClick={() => void (foundCourses.active ? foundCourses.loadMore : loadMoreCourses)()} style={{ flexShrink: 0 }}>{t("common:button.more")}</Button>}
                         </div>
                       </>
                     )}

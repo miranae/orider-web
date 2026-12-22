@@ -3,7 +3,8 @@ import "./VirtualPowerToolPage.css";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Zap } from "lucide-react";
-import { Card, Text } from "../../theme/components";
+import { Alert, Card, Text } from "../../theme/components";
+import { useAuth } from "../../contexts/AuthContext";
 import { calculateVirtualPowerTool } from "../../utils/virtualPowerTool";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 
@@ -14,6 +15,9 @@ function numberValue(value: string, fallback: number): number {
 
 export default function VirtualPowerToolPage() {
   const { i18n } = useTranslation();
+  const { user, loading: authLoading } = useAuth();
+  // "로그인 없이" 안내는 비로그인이 확정된 뒤에만 맞는 말이다.
+  const isGuest = !authLoading && (!user || user.isAnonymous);
   const [speedKmh, setSpeedKmh] = useState("28");
   const [gradePercent, setGradePercent] = useState("3");
   const [durationMin, setDurationMin] = useState("40");
@@ -36,7 +40,7 @@ export default function VirtualPowerToolPage() {
   const labels = {
     eyebrow: standaloneText(i18n.language, "virtual_power_eyebrow"),
     title: standaloneText(i18n.language, "virtual_power_title"),
-    desc: standaloneText(i18n.language, "virtual_power_desc"),
+    desc: standaloneText(i18n.language, isGuest ? "virtual_power_desc" : "virtual_power_descNeutral"),
     speed: standaloneText(i18n.language, "virtual_power_speed"),
     grade: standaloneText(i18n.language, "virtual_power_grade"),
     duration: standaloneText(i18n.language, "virtual_power_duration"),
@@ -47,12 +51,13 @@ export default function VirtualPowerToolPage() {
     tss: standaloneText(i18n.language, "virtual_power_tss"),
     ftpEstimate: standaloneText(i18n.language, "virtual_power_ftpEstimate"),
     distance: standaloneText(i18n.language, "virtual_power_distance"),
+    minutes: standaloneText(i18n.language, "virtual_power_minutes"),
   };
 
   const fields = [
     { label: labels.speed, value: speedKmh, setValue: setSpeedKmh, unit: "km/h" },
     { label: labels.grade, value: gradePercent, setValue: setGradePercent, unit: "%" },
-    { label: labels.duration, value: durationMin, setValue: setDurationMin, unit: "min" },
+    { label: labels.duration, value: durationMin, setValue: setDurationMin, unit: labels.minutes },
     { label: labels.rider, value: riderWeightKg, setValue: setRiderWeightKg, unit: "kg" },
     { label: labels.bike, value: bikeWeightKg, setValue: setBikeWeightKg, unit: "kg" },
     { label: labels.ftp, value: ftp, setValue: setFtp, unit: "W" },
@@ -93,17 +98,26 @@ export default function VirtualPowerToolPage() {
 
         <Card padding="none" style={{ padding: "var(--space-5)", display: "grid", gap: "var(--space-4)" }}>
           {[
-            { label: labels.watts, value: result.averageWatts, unit: "W", color: "var(--lime)" },
-            { label: labels.tss, value: result.estimatedTss ?? "-", unit: "", color: "var(--rose)" },
-            { label: labels.ftpEstimate, value: result.ftpEstimate, unit: "W", color: "var(--amber)" },
-            { label: labels.distance, value: result.distanceKm, unit: "km", color: "var(--aqua)" },
+            { label: labels.watts, value: result.averageWatts, unit: "W" },
+            { label: labels.tss, value: result.estimatedTss ?? "-", unit: "" },
+            { label: labels.ftpEstimate, value: result.ftpEstimate, unit: "W" },
+            { label: labels.distance, value: result.distanceKm, unit: "km" },
           ].map((item) => (
             <div key={item.label} style={{ borderBottom: "1px solid var(--line-soft)", paddingBottom: "var(--space-3)" }}>
               <Text as="div" variant="eyebrow" style={{ marginBottom: "var(--space-1)" }}>{item.label}</Text>
-              <Text variant="dataLarge" style={{ color: item.color }}>{item.value}</Text>
-              {item.unit && <Text variant="unit" style={{ marginLeft: "var(--space-1)" }}>{item.unit}</Text>}
+              {item.value == null ? (
+                <Text as="p" variant="bodySmall" tone="secondary">{standaloneText(i18n.language, "virtual_power_ftpEstimateOnly20")}</Text>
+              ) : (
+                <>
+                  <Text variant="dataLarge">{item.value}</Text>
+                  {item.unit && <Text variant="unit" style={{ marginLeft: "var(--space-1)" }}>{item.unit}</Text>}
+                </>
+              )}
             </div>
           ))}
+          {result.exceedsSustainablePower && (
+            <Alert variant="warning">{standaloneText(i18n.language, "virtual_power_hardToSustain")}</Alert>
+          )}
         </Card>
       </div>
     </div>
