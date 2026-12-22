@@ -64,8 +64,8 @@ export function PaneApp({ part }: { part: "display" | "data" }) {
         <FieldGrid cols={2}>
           <Field group label={t("pane.app.fieldLang")} hint={t("pane.app.fieldLangHint")}>
             <div
+              className="settings-language-options"
               style={{
-                display: "flex",
                 gap: 'var(--space-1)',
                 padding: "var(--space-0-5)",
                 background: "var(--bg-2)",
@@ -80,7 +80,7 @@ export function PaneApp({ part }: { part: "display" | "data" }) {
                   aria-pressed={locale === lang}
                   onClick={() => void setLocale(lang)}
                   style={{
-                    flex: 1,
+                    whiteSpace: "nowrap",
                     padding: "7px 10px",
                     fontSize: "var(--fs-xs)",
                     fontWeight: 500,
