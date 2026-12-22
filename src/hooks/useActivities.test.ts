@@ -205,6 +205,17 @@ describe("useWeeklyStats", () => {
     expect(result.current.recent7DayCount).toBe(3);
     expect(result.current.recent7DayDistances).toMatchObject({ bike: 25000, run: 12000 });
   });
+  it("sums the last seven days when a ride with an implausible speed is mixed in", async () => {
+    const now = new Date(2026, 6, 14, 12);
+    simulateLogin({ uid: "user-1" });
+    setCollectionDocs("activities", [
+      { id: "ok", ...createMockActivity({ id: "ok", userId: "user-1", type: "Ride", startTime: now.getTime() - 3600000, summary: createMockSummary({ distance: 20000, ridingTimeMillis: 3600000, elevationGain: 100, averageSpeed: 20, maxSpeed: 40 }) }) },
+      { id: "car", ...createMockActivity({ id: "car", userId: "user-1", type: "Ride", startTime: now.getTime() - 86400000, summary: createMockSummary({ distance: 90000, ridingTimeMillis: 1800000, elevationGain: 500, averageSpeed: 180, maxSpeed: 200 }) }) },
+    ]);
+    const { result } = renderHook(() => useWeeklyStats({ now }), { wrapper });
+    await waitFor(() => expect(result.current.coverage).toBe("ready"));
+    expect(result.current.thisWeek).toMatchObject({ rides: 2, distance: 110000, time: 5400000, elevation: 600 });
+  });
   it("places run-week activity at the Monday 00:00 KST boundary", async () => {
     const now = new Date("2026-07-12T15:30:00Z");
     simulateLogin({ uid: "user-1" });

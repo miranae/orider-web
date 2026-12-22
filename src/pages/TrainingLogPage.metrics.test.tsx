@@ -479,3 +479,20 @@ it("TC-1-11: changing the records month replaces the embedded calendar entry", a
   expect(screen.getByTestId("record-url")).toHaveTextContent("date=2026-08-01");
   expect(screen.getByTestId("record-history-action")).toHaveTextContent("REPLACE");
 });
+
+it.each([false, true])("월 합계: 정상 기록과 데이터 이상 기록이 섞인 달 (mobile=%s)", async (mobile) => {
+  state.mobile = mobile;
+  const docs = [
+    {id: "ok", data: () => ({userId: "rider", startTime, type: "Ride", description: "정상 기록",
+      summary: {distance: 20000, ridingTimeMillis: 3600000, elevationGain: 100, averageSpeed: 20}})},
+    {id: "fast", data: () => ({userId: "rider", startTime: startTime + 7200000, type: "Ride", description: "차량 이동",
+      summary: {distance: 90000, ridingTimeMillis: 1800000, elevationGain: 500, averageSpeed: 180}})},
+    {id: "swim", data: () => ({userId: "rider", startTime: startTime + 14400000, type: "Swim", description: "거리 없는 수영",
+      summary: {distance: 0, ridingTimeMillis: 1667000, elevationGain: 0, averageSpeed: 0}})},
+  ];
+  vi.mocked(getDocs).mockReset().mockResolvedValue({docs: [], empty: true} as never)
+    .mockResolvedValueOnce({docs, empty: false} as never);
+  render(<MemoryRouter><TrainingLogPage /></MemoryRouter>);
+  await waitFor(() => expectMetric(mobile ? "활동횟수" : "전체 활동수", "3"));
+  expectMetric("이동거리", mobile ? "110.0km" : "110.0");
+});
