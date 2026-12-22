@@ -183,6 +183,16 @@ describe("calendar load reaches actual fitness screens",()=>{
   fireEvent.pointerEnter(chart.firstElementChild!.firstElementChild!);
   expect(chart).toHaveTextContent("100 TSS");expect(h.result.current.currentPoint?.ctl).toBe(40);
  });
+ it("canonical API tri without any load record publishes no integrated zero",async()=>{
+  const zero={...point,ctl:0,atl:0,tsb:0,dailyLoad:0};
+  enableCanonical(timeseries([zero]));
+  const docs=(mocks.envelope as {data:{timeseries:Record<string,FitnessTimeseriesDoc|null>}}).data.timeseries;
+  docs.run={...timeseries([zero]),discipline:"run"};docs.swim={...timeseries([zero]),discipline:"swim"};
+  seed([]);
+  const h=renderHook(()=>useFitnessModel("tri",options));await waitFor(()=>expect(h.result.current.canonicalFitness.values).not.toBeNull());
+  expect(h.result.current.noLoadRecord).toBe(true);
+  expect(h.result.current.combinedLoad).toBeNull();
+ });
  it.each([false,true])("real tri daily chart preserves known100 when another activity is unknown (%s)",async unknown=>{
   const known={...activity(null),type:"Run"};seed(unknown?[known,{...activity(null,"unknown"),type:"Run",serverDerivedLoad:undefined}]:[known]);
   const h=renderHook(()=>useFitnessModel("tri",options));await waitFor(()=>expect(h.result.current.derivedMetricsSettled).toBe(true));

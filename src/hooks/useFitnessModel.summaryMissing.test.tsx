@@ -161,6 +161,24 @@ describe("retained activity without raw summary",()=>{
     expect(combined.result.current.combinedLoad).toMatchObject({ ctl: 120, atl: 135, tsb: -15 });
     expect(bike.result.current.currentPoint).toMatchObject({ ctl: 40, atl: 45, tsb: -5 });
   });
+  it.each([
+    { history: "none", dailyLoad: 0, hasRecord: false },
+    { history: "decayed to zero", dailyLoad: 80, hasRecord: true },
+  ])("tri condition tells a missing load record apart from a zero value (history: $history)", ({ dailyLoad, hasRecord }) => {
+    mocks.multisport = true;
+    const zero = { ...point, ctl: 0, atl: 0, tsb: 0, dailyLoad: 0 };
+    const points = [{ ...zero, date: "2025-01-01", dailyLoad }, zero];
+    mocks.timeseries = { discipline: "bike", schemaVersion: 1, computedAt: Date.now(), startDate: "2025-01-01", endDate: point.date, pointCount: 2, points };
+    seed([]);
+    function Desktop() { return <FitnessView part="condition" model={useFitnessModel("tri", options)} />; }
+    function Mobile() { return <MobileFitnessPage {...useFitnessModel("tri", options).mobilePageProps} part="condition" />; }
+    for (const Screen of [Desktop, Mobile]) {
+      const view = render(<MemoryRouter><Screen /></MemoryRouter>);
+      expect(view.queryAllByText("0.0").length > 0).toBe(hasRecord);
+      expect(view.queryByText("아직 계산할 훈련 부하가 없습니다") === null).toBe(hasRecord);
+      view.unmount();
+    }
+  });
   it("tri retains healthy explicit zero backed by a valid canonical timeline",()=>{
     mocks.timeseries={discipline:"bike",schemaVersion:1,computedAt:Date.now(),startDate:point.date,endDate:point.date,pointCount:1,points:[{...point,ctl:0,atl:0,tsb:0,dailyLoad:0}]};
     seed([]);
