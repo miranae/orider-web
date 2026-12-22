@@ -1372,6 +1372,11 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
       {isOwnProfile && !ownTabs && !chartLimited && recentSummary}
 
       </div>
+      {/* 화면을 이동하는 탭은 프로필 머리 바로 아래에 둔다(#2516). 임베드는 ownTabs.nav 가 같은 자리를 쓴다. */}
+      {isOwnProfile && !ownTabs && <div data-testid="P0-3" className="athlete-route-tabs"><RouteTabNav revealActive tabs={[
+        { to: "/athlete/me", label: t("self.overview"), end: true },
+        ...(["activities", "records", "friends", "gear"] as const).map((target) => ({to: `/athlete/me/${target}`, label: t(`self.${target}`), specId: "P0-3-1"})),
+      ]} /></div>}
       {ownTabs?.nav}
       {/* 제자리 탭(#2076): 「프로필」이 아니면 프로필 내용을 상태째 숨기고 그 자리에 탭 내용을 그린다. */}
       {ownTabs && ownTabActive !== "profile" && <div className="athlete-own-tab-panel" data-testid="P0-3-panel" data-tab={ownTabActive}>{ownTabs.content}</div>}
@@ -1470,7 +1475,7 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
         </aside>
         <div data-testid="P0-2" className="athlete-profile-main">
           <nav aria-label={t("profile.sections")}>
-            <TabNav tabs={(["overview", "activities", "photos", "achievements", "segments"] as const).map(id => ({ id, label: t(`profile.tabs.${id}`) }))} activeTab={profileTab} onChange={id => setProfileTab(id as typeof profileTab)} />
+            <TabNav appearance={isOwnProfile && !ownTabs ? "segmented" : "underline"} tabs={(["overview", "activities", "photos", "achievements", "segments"] as const).map(id => ({ id, label: t(`profile.tabs.${id}`) }))} activeTab={profileTab} onChange={id => setProfileTab(id as typeof profileTab)} />
           </nav>
           {(profileTab === "overview" || profileTab === "photos") && <section className="athlete-profile-section"><h2>{t("profile.recentPhotos")}</h2>{recentPhotos.length === 0 && (isOwnProfile || chartLoading) ? (isOwnProfile ? null : <p role="status">{t("profile.mediaLoading")}</p>) : <AthletePhotoGallery photos={isOwnProfile && profileTab === "overview" ? recentPhotos.slice(0, 6) : recentPhotos} />}{isOwnProfile && <>{mediaNotice("photos", recentPhotos.length)}{profileTab !== "overview" && mediaCurrent && (photosBuffered || photoCursor) && <Button size="sm" disabled={mediaLoading.photos} onClick={() => loadOlderPreview("photos")}>{t("profile.morePhotos")}</Button>}</>}</section>}
           {(profileTab === "overview" || profileTab === "achievements") && <section className="athlete-profile-section"><h2>{t("profile.highlights")}</h2>{highlights.length ? <ul className="athlete-highlights">{(isOwnProfile && profileTab === "overview" ? highlights.slice(0, 4) : highlights).map((item, index) => <li key={`${item.activityId}-${item.segmentId}-${index}`}><Link to={`/activity/${item.activityId}?tab=segments`}>{item.segmentName} <strong>{item.type}</strong> <span>({item.time})</span></Link></li>)}</ul> : !isOwnProfile ? <p role={chartLoading ? "status" : undefined}>{t(chartLoading ? "profile.mediaLoading" : "profile.publicHighlightsUnavailable")}</p> : null}{isOwnProfile && <>{mediaNotice("highlights", highlights.length)}{profileTab !== "overview" && mediaCurrent && (highlightsBuffered || highlightCursor) && <Button size="sm" disabled={mediaLoading.highlights} onClick={() => loadOlderPreview("highlights")}>{t("profile.moreHighlights")}</Button>}</>}</section>}
@@ -1491,11 +1496,6 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
           {/* 종목 선택은 운동일지·코치와 같은 종목 탭으로 그린다(드롭다운 X). */}
           <div className="athlete-section-heading"><SportFilterTabs value={sport} onChange={setSport} /></div>
           {!isOwnProfile ? <AthletePublicPeriodExplorer key={userId} targetUid={userId!} accessRevision={accessRevision} enabled={profileReadReady && activityAccessAllowed} reuseAuthorized={trustedSignals} /> : chartLoading ? <p role="status">{t("monthly.loading")}</p> : chartError ? <div role="alert"><p><Resolvable resolve={chartLimited ? undefined : { onClick: retryChart }}>{t(chartLimited ? "publicDiscoveryLimit" : "monthly.error")}</Resolvable></p></div> : <AthleteActivityChart selectedYear={chartYear} availableYears={athleteProfileYears(chartSession, chartYear)} onYearChange={setChartYear} loadActivities={sport === "all" ? acceptedLoadActivities : acceptedLoadActivities.filter(activity => getDiscipline(activity.type) === sport)} activities={sport === "all" ? acceptedChartActivities : acceptedChartActivities.filter(activity => getDiscipline(activity.type) === sport)} selected={selectedPeriod} onSelect={setSelectedPeriod} />}
-
-      {isOwnProfile && !ownTabs && <div data-testid="P0-3"><RouteTabNav revealActive tabs={[
-        { to: "/athlete/me", label: t("self.overview"), end: true },
-        ...(["activities", "records", "friends", "gear"] as const).map((target) => ({to: `/athlete/me/${target}`, label: t(`self.${target}`), specId: "P0-3-1"})),
-      ]} /></div>}
 
 
           <div data-testid="P0-2-1" className="pb-3 border-b border-[var(--line-soft)] space-y-3">

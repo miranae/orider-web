@@ -84,10 +84,8 @@ export const HUBS: Hub[] = [
     labelKey: "nav.settings",
     icon: Settings,
     to: "/athlete/me",
-    subs: [
-      { labelKey: "nav.profile", to: "/athlete/me" },
-      { labelKey: "nav.account", to: "/settings/account" },
-    ],
+    // 하위탭 없음(#2516) — 프로필 화면에 자체 이동 탭이 있고, 계정은 프로필 편집(연필)에서 연다.
+    subs: [],
     match: (p) =>
       p === "/settings" || p.startsWith("/settings/") ||
       p.startsWith("/athlete/") || p.startsWith("/friend/") || p === "/about" ||
