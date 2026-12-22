@@ -305,8 +305,9 @@ React 없는 표시 알고리즘은 순수 정본을 직접 import한다.
 
 ### 툴팁과 고정 비교 영역
 
-용어 설명은 홈 화면과 같은 `InfoTip`을 사용한다. 트리거는 accent 색만 쓰며 밑줄·점선으로
-장식하지 않는다. `ChartTooltip placement="start|center|end"`는 호출자가 전달한 좌표에 대한 가로 정렬을 선택한다. 생략하면 기존 정렬을 유지한다. 공통 툴팁은 화면 너비 안에서 줄바꿈하며, 경계 판단과 좌표는 기능 계층이 소유한다. `ChartTooltip`은 기존 `pointer-events: none`인 임시 비대화형 설명 용도다.
+용어 설명은 홈 화면과 같은 `InfoTip`을 사용한다. 글자 트리거는 주변 글자색과 점선 밑줄을
+기본으로 하며 링크·활성 탭과 같은 accent 색을 쓰지 않는다. 막대처럼 글자가 아닌 트리거만
+`tone="accent"`로 기존 24px 상자를 유지한다. `ChartTooltip placement="start|center|end"`는 호출자가 전달한 좌표에 대한 가로 정렬을 선택한다. 생략하면 기존 정렬을 유지한다. 공통 툴팁은 화면 너비 안에서 줄바꿈하며, 경계 판단과 좌표는 기능 계층이 소유한다. `ChartTooltip`은 기존 `pointer-events: none`인 임시 비대화형 설명 용도다.
 스크롤·클릭하거나 계속 읽어야 하는 수치 비교에는 사용하지 않는다. 선택 수치는 고정 표 안의
 `ChartValue`로 유지하고, pointerleave만으로 비교 영역을 unmount하지 않는다.
 
@@ -434,7 +435,7 @@ row 순서를 실제로 변경하고 해당 열의 `sortDirection`(`ascending`/`
 
 세 primitive는 표현과 generic geometry만 소유한다. 권한·서비스 상태·원본 표본·단위 변환·
 IF/FTP·fitness·zone 계산은 feature adapter에 남긴다. 메타데이터는 기존 Card/Chip/Text/Stack을
-조합하며 도움말은 홈 기준 InfoTip의 accent 색만 사용하는 규칙을 유지한다.
+조합하며 도움말은 InfoTip의 기본 모양(주변 글자색 + 점선 밑줄)을 사용한다.
 
 
 ### 은은한 컨트롤 표면
