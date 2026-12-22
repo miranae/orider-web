@@ -1,3 +1,4 @@
+import { activitySummaryTitle, formatActivityDistance, formatActivityDuration, formatActivityElevation } from "../utils/activitySummaryFormat";
 import { activityVisibilityKeys, isActivityVisibility } from "../utils/activityVisibility";
 import ActivityVisibilityBadge from "../components/activity/ActivityVisibilityBadge";
 import { capDecimals } from "../utils/numberDisplay";
@@ -139,7 +140,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
   const { user, profile, loading: authLoading, signIn } = useAuth();
   const signInResolve = useSignInResolve();
   const { units, locale } = useLocale();
-  const { distVal, distUnit, speedVal, speedUnit, elevVal, elevUnit } = useActivityUnitFormatters(units);
+  const { speedVal, speedUnit, elevVal, elevUnit } = useActivityUnitFormatters(units);
   const { showToast } = useToast();
   const dialog = useDialog();
   const [explorationMounted, setExplorationMounted] = useState(false);
@@ -579,12 +580,11 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     return () => { active = false; unsubscribe(); };
   }, [activityId, uploadedPhotoIdentity]);
 
-  // Save description
   const handleSaveDescription = async () => {
     if (!activityId || !activity) return;
     const trimmed = descriptionText.trim();
     if (!trimmed) {
-      setDescriptionText(activity.description || tCommon(getSportLabelKey(activity.type)));
+      setDescriptionText(activity.description || "");
       setEditingDescription(false);
       return;
     }
@@ -1134,8 +1134,6 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         avgSpeedImplausible={avgSpeedImplausible}
         maxSpeedImplausible={maxSpeedImplausible}
         showElevation={showElevation}
-        distVal={m => distVal(m, providerRecord ? 2 : 1)}
-        distUnit={distUnit}
         speedVal={speedVal}
         speedUnit={speedUnit}
         elevVal={elevVal}
@@ -1244,11 +1242,11 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
             ) : isActivityOwner ? (
               <button type="button" className="group block max-w-full text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lime)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-0)]"
                 onClick={() => { setDescriptionText(activity.description || ""); setEditingDescription(true); }} aria-label={t("page.editTitleAria")}>
-                <Text as="h1" variant="title">{activity.description || tCommon(getSportLabelKey(activity.type))}
+                <Text as="h1" variant="title">{activitySummaryTitle(activity, tCommon)}
                   <svg className="inline-block w-4 h-4 ml-1.5 text-[var(--ink-3)] group-hover:text-[var(--lime)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
                 </Text>
               </button>
-            ) : <Text data-testid="D1-0" as="h1" variant="title">{activity.description || tCommon(getSportLabelKey(activity.type))}</Text>}
+            ) : <Text data-testid="D1-0" as="h1" variant="title">{activitySummaryTitle(activity, tCommon)}</Text>}
             <div className="flex flex-col items-start gap-2 mt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
               <span className="text-[length:var(--fs-sm)]" style={{ color: 'var(--ink-2)', wordBreak: "keep-all", lineHeight: 1.5 }}>{formatFullDate(activity.startTime)}</span>
             </div>
@@ -1275,13 +1273,13 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
             <ActivityShareButton
               menuItem
               card={{
-                title: activity.description || tCommon(getSportLabelKey(activity.type)),
+                title: activitySummaryTitle(activity, tCommon),
                 athlete: activityNickname,
                 sport: tCommon(getSportLabelKey(activity.type)),
                 date: formatFullDate(activity.startTime),
-                distance: stripStats.distanceM.value != null ? `${distVal(stripStats.distanceM.value, providerRecord ? 2 : 1)} ${distUnit}` : "—",
-                duration: Number.isFinite(speedDur.displayMs) ? formatDuration(speedDur.displayMs) : "—",
-                elevation: stripStats.elevationGainM.value != null ? `${elevVal(stripStats.elevationGainM.value)} ${elevUnit}` : "—",
+                distance: formatActivityDistance(stripStats.distanceM.value)?.text ?? "—",
+                duration: formatActivityDuration((speedDur.displayMs ?? NaN) / 1000) ?? "—",
+                elevation: formatActivityElevation(stripStats.elevationGainM.value)?.text ?? "—",
                 distanceLabel: t("stat.distance"),
                 durationLabel: t(speedDur.usingMoving ? "stat.movingTime" : "stat.elapsedTime"),
                 elevationLabel: t("stat.elev"),
@@ -1388,8 +1386,8 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
         serverMetrics={powerPreview ? undefined : serverMetrics}
         averageHeartRate={suppressServerHeartRateMetrics ? null : storedAnalysisSummary ? storedAnalysisSummary.averageHeartRate : providerRecord ? providerRecord.average_heartrate : s.averageHeartRate}
         averageCadence={suppressServerCadenceMetrics ? null : storedAnalysisSummary ? storedAnalysisSummary.averageCadence : providerRecord ? providerRecord.average_cadence : s.averageCadence}
-        averageSpeed={storedAverageSpeed != null && Number.isFinite(storedAverageSpeed) && !isImplausibleAvgSpeed(storedAverageSpeed, discipline) ? speedVal(storedAverageSpeed) : undefined} speedUnit={speedUnit}
-        distance={analysisPresentation?.session.distanceKm != null ? distVal(analysisPresentation.session.distanceKm * 1000) : undefined} distanceUnit={distUnit}
+        averageSpeedKph={storedAverageSpeed != null && !isImplausibleAvgSpeed(storedAverageSpeed, discipline)
+          ? storedAverageSpeed : undefined}
         workKj={activePowerOverride || suppressServerPowerMetrics ? null : latestMetrics?.workKj}
       />}
       {activeTab === "analysis" && sport === "ride" && <div className="activity-analysis-exploration-toggle" data-testid="K22-8">

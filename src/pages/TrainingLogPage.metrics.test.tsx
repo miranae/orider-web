@@ -188,10 +188,10 @@ it("개별 미확인 거리·시간은 실제 영 기록과 구분한다", async
   fireEvent.click(screen.getByRole("tab", {name: "목록"}));
   const zero = screen.getByText("실제 영 기록").closest("button")!;
   const missing = screen.getByText("미확인 기록").closest("button")!;
-  expect(zero).toHaveTextContent("0.0km");
+  expect(zero).toHaveTextContent("0.00 km");
   expect(zero).toHaveTextContent("0:00");
   expect(missing).toHaveTextContent("—");
-  expect(missing).not.toHaveTextContent("0.0km");
+  expect(missing).not.toHaveTextContent("0.00 km");
   expect(missing).not.toHaveTextContent("0:00");
 });
 

@@ -12,14 +12,13 @@ import { visiblePeakEfforts, resolvePeakEffortLocation, twentyMinuteEffort } fro
 import type { RidePeakEffort } from "@shared/types/activity-metrics";
 import { useTranslation } from "react-i18next";
 import Avatar from "../../components/Avatar";
-import { useActivityUnitFormatters, useFormatFullDate } from "../../features/activity/detail/activityDisplay";
-import { getSportLabelKey } from "../../utils/sportType";
+import { useFormatFullDate } from "../../features/activity/detail/activityDisplay";
+import { activitySummaryTitle } from "../../utils/activitySummaryFormat";
 import { useAuth } from "../../contexts/AuthContext";
 import AnalysisTab from "../../components/AnalysisTab";
 import ActivityAnalysisBody from "../../features/activity/detail/ActivityAnalysisBody";
 import { ActivityAnalysisSummary } from "../../features/activity/detail/ActivityAnalysisSummary";
 import { analysisReadiness } from "../../features/activity/detail/ActivityAnalysisReadiness";
-import { useLocale } from "../../contexts/LocaleContext";
 import { isImplausibleAvgSpeed } from "../../utils/activitySanity";
 import "../../pages/activity/activity-detail-page.css";
 import ActivityOverviewEvidence from "../../features/activity/detail/ActivityOverviewEvidence";
@@ -101,8 +100,6 @@ function ActivityAnalysisContent({
   const serverMetrics = useMemo(() => withCorrectedCyclingAverages(model.serverMetrics, correctedAverages, powerPreview),
     [model.serverMetrics, correctedAverages, powerPreview]);
   const formatFullDate = useFormatFullDate();
-  const { units } = useLocale();
-  const { distVal, distUnit, speedVal, speedUnit } = useActivityUnitFormatters(units);
   useEffect(() => { setPeakSelection({ activityId, peak: null }); }, [activityId, user?.uid, model.isActivityOwner, model.serverMetrics?.metrics?.computedAt, model.activePowerOverride]);
   const selectedPeak = !showingSaved && peakSelection.activityId === activityId
     && visiblePeakEfforts(model.serverMetrics?.metrics ?? null, model.activePowerOverride != null || model.analysisTabProps?.suppressServerPowerMetrics === true)
@@ -333,7 +330,7 @@ function ActivityAnalysisContent({
           <Avatar name={model.activity.nickname} imageUrl={model.activity.profileImage} size="md" />
           <div className="orider-embedded-author__text">
             <div className="orider-embedded-author__name">{model.activity.nickname || tCommon("label.rider")}</div>
-            <div className="orider-embedded-author__title">{model.activity.description || tCommon(getSportLabelKey(model.activity.type))}</div>
+            <div className="orider-embedded-author__title">{activitySummaryTitle(model.activity, tCommon)}</div>
             <div className="orider-embedded-author__date">{formatFullDate(model.activity.startTime)}</div>
           </div>
         </header>
@@ -348,9 +345,8 @@ function ActivityAnalysisContent({
       {ride ? <ActivityAnalysisSummary presentation={presentation} isOwner={model.isActivityOwner}
         serverMetrics={powerPreview ? undefined : serverMetrics}
         averageHeartRate={sensorStats.averageHeartRate} averageCadence={sensorStats.averageCadence}
-        averageSpeed={storedSpeed != null && Number.isFinite(storedSpeed) && !isImplausibleAvgSpeed(storedSpeed, "bike") ? speedVal(storedSpeed) : undefined}
-        speedUnit={speedUnit} distance={presentation?.session.distanceKm != null ? distVal(presentation.session.distanceKm * 1000) : undefined}
-        distanceUnit={distUnit} workKj={invalidatedPower ? null : metrics?.workKj} />
+        averageSpeedKph={storedSpeed != null && !isImplausibleAvgSpeed(storedSpeed, "bike") ? storedSpeed : undefined}
+        workKj={invalidatedPower ? null : metrics?.workKj} />
         : !showingSaved && <ActivityOverviewEvidence isOwner={model.isActivityOwner} overview={model.overview} preview={powerPreview} />}
       {ride && ai}
       {ride ? charts && <div data-testid="K22-8">{charts}</div> : charts}

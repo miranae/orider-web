@@ -492,7 +492,7 @@ describe("AthletePage", () => {
       { id: "timed", ...createMockActivity({ deletedAt: null, userId: "athlete-1", summary: createMockSummary({ ridingTimeMillis: 3600000 }) }) },
     ]);
     renderWithProviders(<AthletePage />);
-    await waitFor(() => expect(screen.getAllByText("1h 0m").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("1:00:00").length).toBeGreaterThan(0));
     expect(screen.queryByText("NaNm")).not.toBeInTheDocument();
   });
 

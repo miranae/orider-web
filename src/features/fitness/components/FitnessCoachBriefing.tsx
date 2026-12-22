@@ -1,3 +1,4 @@
+import { activitySummaryTitle, formatActivityDistance, formatActivityDuration } from "../../../utils/activitySummaryFormat";
 import GlossaryText from "../../../components/common/GlossaryText";
 import { LocalizedLink } from "../../../components/LocalizedLink";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -53,37 +54,22 @@ function signed(value: number): string {
   return value > 0 ? `+${rounded}` : rounded;
 }
 
-function activityTypeLabel(type: string, t: (key: string) => string): string {
-  if (/ride|cycl/i.test(type)) return t("discipline.bike");
-  if (/run/i.test(type)) return t("discipline.run");
-  if (/swim/i.test(type)) return t("discipline.swim");
-  return type;
+function activityLabel(activity: Activity, date: string, t: (key: string) => string): string {
+  return [date, activitySummaryTitle(activity, t), formatActivityDistance(activity.summary?.distance)?.text].filter(Boolean).join(" · ");
 }
 
-function activityLabel(entry: ActivityImpactEntry, locale: string, t: (key: string) => string): string {
+function impactActivityLabel(entry: ActivityImpactEntry, locale: string, t: (key: string) => string): string {
   const date = new Date(`${entry.date}T00:00:00.000Z`).toLocaleDateString(locale, { month: "short", day: "numeric", timeZone: "UTC" });
-  const distance = entry.activity.summary?.distance;
-  const distanceKm = typeof distance === "number" && Number.isFinite(distance) && distance > 0 ? distance / 1000 : null;
-  return `${date} · ${activityTypeLabel(entry.activity.type, t)}${distanceKm != null ? ` · ${distanceKm.toFixed(1)} km` : ""}`;
+  return activityLabel(entry.activity, date, t);
 }
 
 function pendingActivityLabel(activity: Activity, locale: string, t: (key: string) => string): string {
   const date = new Date(activity.startTime).toLocaleDateString(locale, { month: "short", day: "numeric" });
-  const distance = activity.summary?.distance;
-  const distanceKm = typeof distance === "number" && Number.isFinite(distance) && distance > 0 ? distance / 1000 : null;
-  return `${date} · ${activityTypeLabel(activity.type, t)}${distanceKm != null ? ` · ${distanceKm.toFixed(1)} km` : ""}`;
+  return activityLabel(activity, date, t);
 }
 
 function previousUtcDay(date: string): string {
   return new Date(Date.parse(`${date}T00:00:00.000Z`) - 86_400_000).toISOString().slice(0, 10);
-}
-
-function formatDuration(seconds: number, locale: string): string {
-  const minutes = Math.round(seconds / 60);
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
-  if (hours === 0) return locale.startsWith("ko") ? `${minutes}분` : `${minutes} min`;
-  return locale.startsWith("ko") ? `${hours}시간 ${remainingMinutes}분` : `${hours}h ${remainingMinutes}m`;
 }
 
 function MetricDelta({ label, value, color }: { label: string; value: number | null; color: string }) {
@@ -118,6 +104,7 @@ export default function FitnessCoachBriefing({ part = "all", impacts, selectedAc
   const conclusion = coachConclusion(current.tsb);
   const delta = selected ? mode === "marginal" ? selected.marginalImpact : selected.actualDayChange : null;
   const stimulus = selectedActivity ? deriveActivityStimulus(selectedActivity, metricsMap?.get(selectedActivity.id)) : null;
+  const stimulusDuration = formatActivityDuration(stimulus?.durationSec);
   useEffect(() => {
     setTrainingChoice(part === "today" && !canonicalAvailable ? "rest" : initialTrainingChoice(current.tsb));
     setShowRestNotice(false);
@@ -146,7 +133,7 @@ export default function FitnessCoachBriefing({ part = "all", impacts, selectedAc
           const selectedEntry = entry.activity.id === selected?.activity.id;
           return (
             <Card key={entry.activity.id} variant={selectedEntry ? "inset" : "flat"} padding="compact" onClick={() => onSelectActivity(entry.activity.id)} aria-pressed={selectedEntry} className="fitness-coach__recent" data-selected={selectedEntry || undefined}>
-              <Text as="div" variant="bodyMedium">{activityLabel(entry, locale, t)}</Text>
+              <Text as="div" variant="bodyMedium">{impactActivityLabel(entry, locale, t)}</Text>
               <div className="fitness-coach__recent-impact">
                 <Text as="div" variant="num">CTL {signed(entry.marginalImpact.ctl)}</Text>
                 <Text as="div" variant="num">ATL {signed(entry.marginalImpact.atl)}</Text>
@@ -168,7 +155,7 @@ export default function FitnessCoachBriefing({ part = "all", impacts, selectedAc
           <div>
             {part !== "condition" && <Text as="div" variant="eyebrow">{t("coach.impact.eyebrow")}</Text>}
             <Text as="h3" variant="subtitle" style={{ margin: "var(--space-2) 0 var(--space-1)" }}>
-              {selected ? activityLabel(selected, locale, t) : selectedPending ? pendingActivityLabel(selectedPending, locale, t) : canonicalAvailable ? t("coach.impact.empty") : t("coach.impact.unavailable")}
+              {selected ? impactActivityLabel(selected, locale, t) : selectedPending ? pendingActivityLabel(selectedPending, locale, t) : canonicalAvailable ? t("coach.impact.empty") : t("coach.impact.unavailable")}
             </Text>
             {selected && <LocalizedLink className={buttonClass({ variant: "ghost", size: "sm" })} to={`/activity/${encodeURIComponent(selected.activity.id)}?tab=analysis`}>{t("pedaling.openAnalysis")} →</LocalizedLink>}
             {selected && <Text variant="caption" tone="tertiary">{t(selected.confidence === "activity-tss" ? "coach.impact.activityTssLoad" : "coach.impact.load", { load: selected.attributedLoad.toFixed(0) })}</Text>}
@@ -196,7 +183,7 @@ export default function FitnessCoachBriefing({ part = "all", impacts, selectedAc
               <Chip>{t(`coach.stimulus.source.${stimulus.source}`)}</Chip>
               <Chip>{stimulus.confidence == null ? t("coach.stimulus.confidenceUnavailable") : t("coach.stimulus.confidence", { pct: Math.round(stimulus.confidence * 100) })}</Chip>
               {stimulus.intensityFactor != null && <Chip>IF {stimulus.intensityFactor.toFixed(2)}</Chip>}
-              {stimulus.durationSec != null && <Chip>{formatDuration(stimulus.durationSec, locale)}</Chip>}
+              {stimulusDuration && <Chip>{stimulusDuration}</Chip>}
               <Chip>{t(stimulus.heartRateRecorded ? "coach.stimulus.hrRecorded" : "coach.stimulus.hrMissing")}</Chip>
               {stimulus.ftp != null && <Chip>FTP {stimulus.ftp.toFixed(0)} W</Chip>}
               {stimulus.decouplingPct != null && <Chip>{t("coach.stimulus.decoupling", { value: stimulus.decouplingPct.toFixed(1) })}</Chip>}

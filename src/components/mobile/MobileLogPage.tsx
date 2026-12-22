@@ -1,3 +1,4 @@
+import { activitySummaryTitle, formatActivityDistance, formatActivityDuration } from "../../utils/activitySummaryFormat";
 import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import CoachDetailSection from "../../features/fitness/components/CoachDetailSection";
 import PlanRecordEvidence, { type PlanRecordEntry } from "../../features/training/plan/PlanRecordEvidence";
@@ -13,7 +14,7 @@ import { useLocalizedNavigate as useNavigate } from "../../hooks/useLocalizedNav
 import type { Activity } from "@shared/types";
 import ImportActivityModal from "./ImportActivityModal";
 import SportFilterTabs from "./SportFilterTabs";
-import { getDiscipline, getDisciplineColor, getDisciplineLabelKey } from "../../utils/disciplineFilter";
+import { getDiscipline, getDisciplineColor } from "../../utils/disciplineFilter";
 import { isIndoorActivity } from "../../utils/indoorActivity";
 import { planDayKey, planCalendarDate } from "@shared/training/planDate";
 import { acceptedPhysicalActivities, estimateActivityTss } from "../../utils/estimateTSS";
@@ -51,13 +52,6 @@ interface MobileLogPageProps {
   loading?: boolean;
   monthError?: ReactNode;
   aggregateUnavailable?: boolean;
-}
-
-function formatRecordedDuration(value: number): string {
-  if (!Number.isFinite(value)) return "—";
-  const hours = Math.floor(value / 3600000);
-  const minutes = Math.floor((value % 3600000) / 60000);
-  return `${hours}:${String(minutes).padStart(2, "0")}`;
 }
 
 function MobileLogSkeleton() {
@@ -215,18 +209,18 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
     const d = planCalendarDate(a.startTime);
     const discipline = getDiscipline(a.type);
     const dateStr = t("mobileLog.dateMonthDay", { month: d.getUTCMonth() + 1, day: d.getUTCDate() });
-    const km = Number.isFinite(a.summary.distance) ? (a.summary.distance / 1000).toFixed(1) : null;
-    const tmStr = formatRecordedDuration(a.summary.ridingTimeMillis);
+    const distance = formatActivityDistance(a.summary.distance);
+    const tmStr = formatActivityDuration((a.summary.ridingTimeMillis ?? NaN) / 1000);
     const pwVal = a.summary.averagePower ?? a.avgPower ?? null;
     const pw = pwVal ? `${Math.round(pwVal)}W` : "";
     return (
       <button key={a.id} type="button" className="mobile-log__activity" onClick={() => navigate(`/activity/${a.id}`)}>
         <span className="mobile-log__activity-head">
-          <span className="mobile-log__activity-title"><span className="mobile-log__activity-dot" style={{ background: getDisciplineColor(discipline) }} aria-hidden="true" /><span className="mobile-log__activity-title-text">{a.description || (discipline ? t(getDisciplineLabelKey(discipline)) : t("mobileLog.defaultActivity"))}</span></span>
-          <strong className="mobile-log__activity-distance">{km ?? "—"}{km !== null && <small>km</small>}</strong>
+          <span className="mobile-log__activity-title"><span className="mobile-log__activity-dot" style={{ background: getDisciplineColor(discipline) }} aria-hidden="true" /><span className="mobile-log__activity-title-text">{activitySummaryTitle(a, t)}</span></span>
+          <strong className="mobile-log__activity-distance">{distance ? <>{distance.value} <small>{distance.unit}</small></> : "—"}</strong>
         </span>
         <span className="mobile-log__activity-meta">
-          <span>{dateStr}</span><span aria-hidden="true">·</span><span>{tmStr}</span>
+          <span>{dateStr}</span><span aria-hidden="true">·</span><span>{tmStr ?? "—"}</span>
           {isIndoorActivity(a) && <><span aria-hidden="true">·</span><span>{t("common:sport.indoor")}</span></>}
           {pw && <span className="mobile-log__activity-power">{pw}</span>}
         </span>
@@ -405,8 +399,8 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
                 // 삼항 else 가 미지 종목을 자전거로 떨어뜨렸다 — 중립 아이콘까지 다루는 헬퍼로 대체.
                 const icon = disc ? <SportIcon sport={disc} size={ICON_SIZE.lg} /> : <ActivityIcon size={ICON_SIZE.lg} aria-hidden="true" />;
                 const color = getDisciplineColor(disc);
-                const km = Number.isFinite(a.summary.distance) ? (a.summary.distance / 1000).toFixed(1) : null;
-                const tmStr = formatRecordedDuration(a.summary.ridingTimeMillis);
+                const distance = formatActivityDistance(a.summary.distance);
+                const tmStr = formatActivityDuration((a.summary.ridingTimeMillis ?? NaN) / 1000);
                 const { value: tss, estimated: tssEstimated } = estimateActivityTss(a, ftp);
                 return (
                   <button type="button"
@@ -427,10 +421,10 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
                     }}>{icon}</div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: "var(--fs-sm)", fontWeight: 600, color: "var(--ink-0)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {a.description || t("mobileLog.defaultActivity")}
+                        {activitySummaryTitle(a, t)}
                       </div>
                       <div style={{ fontSize: "var(--fs-xs)", color: "var(--ink-3)", fontFamily: "var(--font-mono)", marginTop: "var(--space-0-5)" }}>
-                        {km !== null ? `${km}km` : "—"} · {tmStr}{tss == null ? "" : ` · ${Math.round(tss)} TSS${tssEstimated ? ` ${t("training:page.tssEstimated")}` : ""}`}
+                        {[distance?.text, tmStr, tss == null ? null : `${Math.round(tss)} TSS${tssEstimated ? ` ${t("training:page.tssEstimated")}` : ""}`].filter(Boolean).join(" · ")}
                       </div>
                       {typeof location.state?.periodEvidence?.uid === "string" && location.state.periodEvidence.uid === a.userId && location.state.periodEvidence.date === selectedDay && !aggregateUnavailable && <Text as="p" variant="caption" tone="secondary">{t(location.state.periodEvidence.activityIds?.includes(a.id) ? "training:loadComparison.representativeIncluded" : "training:loadComparison.representativeOriginal")}</Text>}
                     </div>

@@ -1,3 +1,4 @@
+import { formatActivityDistance, formatActivityDuration, formatActivityElevation, formatActivityPace, formatActivitySpeed } from "../../../utils/activitySummaryFormat";
 import type { StravaSummaryV1 } from "@shared/analysis/stravaRecord";
 import type { TFunction } from "i18next";
 import type React from "react";
@@ -6,7 +7,7 @@ import { Text } from "../../../theme/components";
 import { resolveDuration } from "../../../utils/activityTime";
 import { MetricExplainerTrigger } from "../../../components/common/MetricExplainer";
 import type { InterpretationContext, MetricKey } from "../../../utils/metricInterpretation";
-import { formatDuration, formatPace, formatSwimPace, type SportCategory } from "./activityDetailUtils";
+import { formatPace, formatSwimPace, type SportCategory } from "./activityDetailUtils";
 import type { StripStat, SummaryStripStats } from "./summaryStripStats";
 
 type ActivityStatsGridProps = {
@@ -33,8 +34,6 @@ type ActivityStatsGridProps = {
   avgSpeedImplausible: boolean;
   maxSpeedImplausible: boolean;
   showElevation: boolean;
-  distVal: (meters: number) => React.ReactNode;
-  distUnit: string;
   speedVal: (kph: number) => React.ReactNode;
   speedUnit: string;
   elevVal: (meters: number) => React.ReactNode;
@@ -131,6 +130,11 @@ function Unit({ children }: { children: React.ReactNode }) {
   return <Text variant="unit">{children}</Text>;
 }
 
+function SummaryValue({ metric }: { metric: ReturnType<typeof formatActivityDistance> }) {
+  if (!metric) return <Value>--</Value>;
+  return <Value>{metric.value}{metric.separator}<Unit>{metric.unit}</Unit></Value>;
+}
+
 export function ActivityStatsGrid({
   section = "all",
   summary: s,
@@ -147,8 +151,6 @@ export function ActivityStatsGrid({
   avgSpeedImplausible,
   maxSpeedImplausible,
   showElevation,
-  distVal,
-  distUnit,
   speedVal,
   speedUnit,
   elevVal,
@@ -197,18 +199,13 @@ export function ActivityStatsGrid({
         {section !== "secondary" && <>
         {sport !== "other" && (
           <MetricCell label={t("stat.distance")} provisionalLabel={provisional(stats.distanceM)}>
-            {stats.distanceM.value == null ? (
-              <Value>--</Value>
-            ) : sport === "swim" ? (
+            {sport === "swim" && stats.distanceM.value != null ? (
               <>
                 <Value>{Math.round(stats.distanceM.value)}</Value>
                 <Unit>m</Unit>
               </>
             ) : (
-              <>
-                <Value>{distVal(stats.distanceM.value)}</Value>
-                <Unit>{distUnit}</Unit>
-              </>
+              <SummaryValue metric={formatActivityDistance(stats.distanceM.value)} />
             )}
           </MetricCell>
         )}
@@ -216,7 +213,7 @@ export function ActivityStatsGrid({
         <MetricCell
           label={duration.usingMoving ? t("stat.movingTime") : t("stat.elapsedTime")}
         >
-          <Value>{Number.isFinite(duration.displayMs) ? formatDuration(duration.displayMs) : "--"}</Value>
+          <Value>{formatActivityDuration((duration.displayMs ?? NaN) / 1000) ?? "--"}</Value>
         </MetricCell>
 
         {sport === "ride" && (
@@ -227,14 +224,7 @@ export function ActivityStatsGrid({
               : (!stravaRecord && duration.usingMoving && Number.isFinite(s.averageSpeed) ? t("stat.movingAvgTotal", { total: s.averageSpeed.toFixed(1) }) : undefined)}
             provisionalLabel={provisional(stats.avgSpeedKph)}
           >
-            {displayAvgImplausible || stats.avgSpeedKph.value == null ? (
-              <Value>--</Value>
-            ) : (
-              <>
-                <Value>{speedVal(stats.avgSpeedKph.value)}</Value>
-                <Unit>{speedUnit}</Unit>
-              </>
-            )}
+            <SummaryValue metric={displayAvgImplausible ? null : formatActivitySpeed(stats.avgSpeedKph.value)} />
           </MetricCell>
         )}
 
@@ -245,14 +235,8 @@ export function ActivityStatsGrid({
             provisionalLabel={provisional(stats.avgSpeedKph)}
             explain={explainFor("pace")}
           >
-            {avgSpeedImplausible || !stats.avgSpeedKph.value ? (
-              <Value>--</Value>
-            ) : (
-              <>
-                <Value>{formatPace(stats.avgSpeedKph.value)}</Value>
-                <Unit>/km</Unit>
-              </>
-            )}
+            <SummaryValue metric={!avgSpeedImplausible && stats.avgSpeedKph.value
+              ? formatActivityPace(3600 / stats.avgSpeedKph.value) : null} />
           </MetricCell>
         )}
 
@@ -337,14 +321,7 @@ export function ActivityStatsGrid({
               : undefined}
             provisionalLabel={provisional(stats.elevationGainM)}
           >
-            {stats.elevationGainM.value != null ? (
-              <>
-                <Value>{elevVal(stats.elevationGainM.value)}</Value>
-                <Unit>{elevUnit}</Unit>
-              </>
-            ) : (
-              <Value>--</Value>
-            )}
+            <SummaryValue metric={formatActivityElevation(stats.elevationGainM.value)} />
           </MetricCell>
         )}
 

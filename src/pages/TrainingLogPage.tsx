@@ -1,3 +1,4 @@
+import { activitySummaryTitle, formatActivityDistance } from "../utils/activitySummaryFormat";
 import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
 import PlanPeriodReturn from "../features/training/plan/PlanPeriodReturn";
 import { LocalizedLink } from "../components/LocalizedLink";
@@ -76,14 +77,6 @@ function sportColor(type?: string): string {
   if (t.includes("swim")) return "var(--lime)";
   if (t.includes("run") || t.includes("walk") || t.includes("hike")) return "var(--amber)";
   return "var(--aqua)"; // bike + default
-}
-
-/** 수영은 m 단위, 그 외는 km */
-function formatActivityDist(a: Activity): string {
-  if (!Number.isFinite(a.summary.distance)) return "—";
-  const km = a.summary.distance / 1000;
-  if ((a.type || "").toLowerCase().includes("swim")) return `${Math.round(km * 1000)}m`;
-  return `${km.toFixed(1)}km`;
 }
 
 // ── 월 캘린더 생성 ────────────────────────────────────────────────────
@@ -251,12 +244,13 @@ export function LogDayCell({ activities, plans, isToday, isCurrentMonth, dayNum,
       })}
       {visible.map((a) => {
         const color = sportColor(a.type);
+        const distance = formatActivityDistance(a.summary.distance)?.text ?? "—";
         const { value: tss, estimated: tssEstimated } = estimateActivityTss(a, ftp);
         return (
           <button
             key={a.id}
             type="button"
-            aria-label={`${a.description || a.type || formatActivityDist(a)} · ${fmtTime(a.startTime)} · ${formatActivityDist(a)}${tss == null ? "" : ` · ${tss} TSS${tssEstimated ? ` ${t("page.tssEstimated")}` : ""}`}`}
+            aria-label={`${activitySummaryTitle(a, t)} · ${fmtTime(a.startTime)} · ${distance}${tss == null ? "" : ` · ${tss} TSS${tssEstimated ? ` ${t("page.tssEstimated")}` : ""}`}`}
             onClick={(e) => {
               e.stopPropagation();
               navigate(`/activity/${a.id}`);
@@ -284,7 +278,7 @@ export function LogDayCell({ activities, plans, isToday, isCurrentMonth, dayNum,
           >
             <span aria-hidden="true" style={{ width: "var(--space-1-5)", height: "var(--space-1-5)", borderRadius: "50%", background: color, flexShrink: 0 }} />
             <span style={{ fontSize: "var(--fs-sm)", fontFamily: "var(--font-mono)", color: "var(--ink-0)", lineHeight: 1.2 }}>
-              {formatActivityDist(a)}
+              {distance}
             </span>
             {/* 모르면 대시 — 0 을 "부하 없음" 확정값처럼 보여주지 않는다 (#2237). */}
             <span className="training-log-day-load" style={{ fontSize: "var(--fs-xs)", fontFamily: "var(--font-mono)", color: "var(--ink-3)" }}>
