@@ -1,6 +1,6 @@
 import { Pencil } from "lucide-react";
-import { useState, type ReactNode } from "react";
-import { useProfileAvatarLoadError, useProfileAvatarDisplayUrl } from "../../hooks/useProfileAvatarDisplayUrl";
+import type { ReactNode } from "react";
+import Avatar from "../Avatar";
 import { useTranslation } from "react-i18next";
 import { Card, IconButton, Spinner, Text } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
@@ -37,45 +37,7 @@ export function ProfileHero({
   friendCodeAction,
 }: ProfileHeroProps) {
   const { t } = useTranslation("settings");
-  const photoSrc = useProfileAvatarDisplayUrl(photoURL);
-  const reportProfileAvatarLoadError = useProfileAvatarLoadError();
-  const [failedPhoto, setFailedPhoto] = useState<string>();
-  const initial = (nickname || "?").slice(0, 1).toUpperCase();
-  const size = 72;
-  const avatar = photoSrc && photoSrc !== failedPhoto ? (
-    <img
-      src={photoSrc}
-      onError={() => {
-        reportProfileAvatarLoadError(photoURL);
-        setFailedPhoto(photoSrc);
-      }}
-      alt={nickname}
-      style={{
-        width: size,
-        height: size,
-        borderRadius: "50%",
-        objectFit: "cover",
-        border: "1px solid var(--line-soft)",
-      }}
-    />
-  ) : (
-    <div
-      style={{
-        width: size,
-        height: size,
-        borderRadius: "50%",
-        display: "grid",
-        placeItems: "center",
-        // 앱과 같은 이니셜 — accent 로 채운 원 + onAccent 글자(주 버튼·카메라 배지와 같은 토큰)
-        background: "var(--control-primary-fill)",
-        color: "var(--primary-fg)",
-        fontSize: size * 0.42,
-        fontWeight: 600,
-      }}
-    >
-      {initial}
-    </div>
-  );
+  const avatar = <Avatar name={nickname} imageUrl={photoURL} size={72} />;
   return (
     <Card padding="none" className="settings-profile-hero"
       style={{

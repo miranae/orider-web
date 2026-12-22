@@ -26,6 +26,7 @@ vi.mock("firebase/firestore", () => ({
   onSnapshot: subscribe,
 }));
 vi.mock("../../components/event/EventMap", () => ({ default: () => null }));
+vi.mock("../../hooks/useProfileAvatarDisplayUrl", () => ({ useProfileAvatarDisplayUrl: () => null, useProfileAvatarLoadError: () => () => {} }));
 
 import type { WorldEventFrame } from "../../features/ride-world/useWorldEvent";
 const presence = vi.hoisted(() => ({ enabled: false, frame: null as WorldEventFrame | null }));

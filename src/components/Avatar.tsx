@@ -2,15 +2,15 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useProfileAvatarLoadError, useProfileAvatarDisplayUrl } from "../hooks/useProfileAvatarDisplayUrl";
 import { LocalizedLink as Link } from "./LocalizedLink";
-// 다크 테마용 아바타 배경색 (채도 낮은 다크 팔레트)
+// 옅은 색 바탕 + 본문 글자색 — 토큰이 테마를 따라가 밝은·어두운 화면에서 모두 읽힌다(#2493).
 const COLORS = [
-  "bg-lime-900/40 text-lime-300",
-  "bg-aqua-900/40 text-cyan-300",
-  "bg-violet-900/40 text-violet-300",
-  "bg-rose-900/40 text-rose-300",
-  "bg-amber-900/40 text-amber-300",
-  "bg-teal-900/40 text-teal-300",
-  "bg-indigo-900/40 text-indigo-300",
+  "bg-[color-mix(in_oklch,var(--lime)_24%,var(--bg-1))] text-[var(--ink-0)]",
+  "bg-[color-mix(in_oklch,var(--aqua)_24%,var(--bg-1))] text-[var(--ink-0)]",
+  "bg-[color-mix(in_oklch,var(--violet)_24%,var(--bg-1))] text-[var(--ink-0)]",
+  "bg-[color-mix(in_oklch,var(--rose)_24%,var(--bg-1))] text-[var(--ink-0)]",
+  "bg-[color-mix(in_oklch,var(--amber)_24%,var(--bg-1))] text-[var(--ink-0)]",
+  "bg-[color-mix(in_oklch,var(--color-success)_24%,var(--bg-1))] text-[var(--ink-0)]",
+  "bg-[color-mix(in_oklch,color-mix(in_oklch,var(--violet),var(--aqua))_24%,var(--bg-1))] text-[var(--ink-0)]",
 ];
 
 function colorFor(name: string) {
@@ -22,7 +22,7 @@ function colorFor(name: string) {
 interface AvatarProps {
   name?: string | null;
   imageUrl?: string | null;
-  size?: "sm" | "md" | "lg" | "xl" | 40;
+  size?: "sm" | "md" | "lg" | "xl" | 40 | 72;
   userId?: string;
   className?: string;
   /** 44px 터치 타깃 확장 — 아바타가 겹쳐 쌓이는 스택에서는 false 로 꺼서 이웃 타깃 가림 방지 */
@@ -31,6 +31,7 @@ interface AvatarProps {
 
 const SIZES = {
   40: "w-10 h-10 text-[length:var(--fs-sm)]",
+  72: "w-[4.5rem] h-[4.5rem] text-[length:var(--fs-2xl)]",
   sm: "w-7 h-7 text-[length:var(--fs-xs)]",
   md: "w-9 h-9 text-[length:var(--fs-sm)]",
   lg: "w-12 h-12 text-[length:var(--fs-md)]",
@@ -67,7 +68,7 @@ export default function Avatar({
     <div
       className={`${sizeClass} rounded-full flex items-center justify-center font-semibold ${colorFor(displayName)} ${className}`}
     >
-      {displayName.charAt(0)}
+      {displayName.trim().charAt(0).toUpperCase()}
     </div>
   );
 

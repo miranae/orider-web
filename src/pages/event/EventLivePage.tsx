@@ -1,3 +1,4 @@
+import Avatar from "../../components/Avatar";
 import { useEmbeddedBackTo, useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import { isLocalWorldEventEnabled, useWorldEvent, type WorldViewport } from "../../features/ride-world/useWorldEvent";
 import "../EventControls.css";
@@ -169,7 +170,6 @@ function RiderCard({
   const { t } = useTranslation("event");
   const distKm = loc.distance == null ? null : loc.distance / 1000;
   const pct = totalDistKm > 0 && distKm != null ? Math.min(100, (distKm / totalDistKm) * 100) : 0;
-  const initial = loc.displayName?.charAt(0) ?? "?";
   const statusText =
     loc.status === "FINISHED" ? t("liveView.resultPending") :
     loc.status === "DNF" ? "DNF" :
@@ -180,23 +180,7 @@ function RiderCard({
       style={{ padding: 'var(--space-5)', borderLeft: `3px solid ${color}` }}
     >
       <div className="flex items-center" style={{ gap: 'var(--space-3)', marginBottom: 'var(--space-4)' }}>
-        <div
-          aria-hidden="true"
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: "50%",
-            background: "var(--bg-3)",
-            display: "grid",
-            placeItems: "center",
-            fontSize: "var(--ft-body-size)",
-            fontWeight: 600,
-            color: "var(--ink-0)",
-            flexShrink: 0,
-          }}
-        >
-          {initial}
-        </div>
+        <span aria-hidden="true" className="flex-shrink-0"><Avatar name={loc.displayName} size="lg" /></span>
         <div className="flex-1 min-w-0">
           <div className="text-[length:var(--ft-body-size)] font-semibold truncate" style={{ color: "var(--ink-0)", fontSize: "var(--ft-body-size)" }}>
             {loc.displayName}
@@ -1052,7 +1036,6 @@ export default function EventLivePage() {
           ) : (
             <ul role="list" style={{ listStyle: "none", margin: 0, padding: 0 }}>
               {highlights.map((h, i) => {
-                const initial = h.name?.charAt(0) ?? "?";
                 return (
                   <li
                     key={h.key}
@@ -1063,24 +1046,7 @@ export default function EventLivePage() {
                       borderTop: i === 0 ? "none" : "1px solid var(--line-soft)",
                     }}
                   >
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: "50%",
-                        background: "var(--bg-3)",
-                        display: "grid",
-                        placeItems: "center",
-                        fontSize: "var(--ft-body-size)",
-                        fontWeight: 600,
-                        color: "var(--ink-0)",
-                        borderLeft: `3px solid ${h.color}`,
-                        flexShrink: 0,
-                      }}
-                    >
-                      {initial}
-                    </div>
+                    <span aria-hidden="true" className="inline-flex self-start rounded-full flex-shrink-0" style={{ borderLeft: `3px solid ${h.color}` }}><Avatar name={h.name} size="md" /></span>
                     <div className="flex-1 min-w-0">
                       <div style={{ fontSize: "var(--ft-body-size)", color: "var(--ink-0)", marginBottom: "var(--space-0-5)" }}>
                         {h.message}
