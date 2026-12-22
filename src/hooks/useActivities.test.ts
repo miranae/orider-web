@@ -220,6 +220,16 @@ describe("useWeeklyStats", () => {
     expect(result.current.thisWeek).toMatchObject({ rides: 1, distance: 20000, time: 3600000, elevation: 100 });
     expect(result.current.recent7DayExcludedCount).toBe(1);
   });
+  it("scopes the last seven days to bikes for a user who only ran", async () => {
+    const now = new Date(2026, 6, 14, 12);
+    simulateLogin({ uid: "user-1" });
+    setCollectionDocs("activities", [
+      { id: "run", ...createMockActivity({ id: "run", userId: "user-1", type: "Run", startTime: now.getTime() - 3600000, summary: createMockSummary({ distance: 8000, ridingTimeMillis: 2700000 }) }) },
+    ]);
+    const { result } = renderHook(() => useWeeklyStats({ now, recent7DayDiscipline: "bike" }), { wrapper });
+    await waitFor(() => expect(result.current.recent7DayCoverage).toBe("ready"));
+    expect(result.current.thisWeek).toMatchObject({ rides: 0, distance: 0 });
+  });
   it("places run-week activity at the Monday 00:00 KST boundary", async () => {
     const now = new Date("2026-07-12T15:30:00Z");
     simulateLogin({ uid: "user-1" });
