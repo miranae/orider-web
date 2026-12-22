@@ -57,6 +57,8 @@
   "history.unit.month": "Médias mensais",
   "history.calculation": "Resume as métricas diárias existentes sem recalcular o CTL ou o ATL.",
   "history.empty": "Não há cálculos de PMC para exibir neste período.",
+  "history.noLoad.title": "Ainda não há carga de treino para calcular",
+  "history.noLoad.body": "Nenhuma atividade tem carga de treino (TSS), por isso CTL, ATL e TSB não são exibidos. Registre ou importe atividades com potência ou frequência cardíaca para calculá-los.",
   "history.selectYear": "Selecione um ano para comparar.",
   "history.chart.load": "Gráfico de condicionamento e fadiga. Use as setas para a esquerda e para a direita para selecionar um período",
   "history.chart.title": "Tendências de condição",

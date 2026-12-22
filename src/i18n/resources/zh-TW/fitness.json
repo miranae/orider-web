@@ -57,6 +57,8 @@
   "history.unit.month": "每月平均",
   "history.calculation": "彙整現有的每日指標，不重新計算 CTL 或 ATL。",
   "history.empty": "此期間沒有可顯示的 PMC 計算結果。",
+  "history.noLoad.title": "尚無可計算的訓練負荷",
+  "history.noLoad.body": "目前沒有任何活動算出訓練負荷（TSS），因此不顯示 CTL、ATL、TSB。記錄或匯入含功率或心率的活動後即可計算。",
   "history.selectYear": "請選擇要比較的年度。",
   "history.chart.load": "體能與疲勞圖表。使用左右方向鍵選擇期間",
   "history.chart.title": "狀態變化",

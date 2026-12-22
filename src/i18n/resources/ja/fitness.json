@@ -57,6 +57,8 @@
   "history.unit.month": "月平均",
   "history.calculation": "CTLやATLを再計算せず、既存の日別指標を集計します。",
   "history.empty": "この期間に表示できるPMC計算はありません。",
+  "history.noLoad.title": "計算できるトレーニング負荷がまだありません",
+  "history.noLoad.body": "負荷(TSS)が算出されたアクティビティがないため、CTL・ATL・TSBは表示しません。パワーや心拍を含むアクティビティを記録または取り込むと計算されます。",
   "history.selectYear": "比較する年を選択してください。",
   "history.chart.load": "フィットネスと疲労のグラフ。左右の矢印キーで期間を選択できます",
   "history.chart.title": "コンディションの推移",

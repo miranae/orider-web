@@ -57,6 +57,8 @@
   "history.unit.month": "Monthly means",
   "history.calculation": "Summarizes existing daily metrics without recalculating CTL or ATL.",
   "history.empty": "No PMC calculations to display in this period.",
+  "history.noLoad.title": "No training load to calculate yet",
+  "history.noLoad.body": "No activity has a training load (TSS) yet, so CTL, ATL and TSB aren't shown. Record or import activities with power or heart rate to calculate them.",
   "history.selectYear": "Select a year to compare.",
   "history.chart.load": "Fitness and fatigue chart. Use left and right arrows to select a period",
   "history.chart.title": "Condition trends",
