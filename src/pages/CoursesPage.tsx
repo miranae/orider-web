@@ -15,6 +15,7 @@ import type { LngLatBounds } from "mapbox-gl";
 import { logClientError } from "../services/errorLogger";
 import { useAuth } from "../contexts/AuthContext";
 import { useDefaultSport, useStatedSport } from "../hooks/useDefaultSport";
+import { useMediaQuery } from "../hooks/useMobile";
 import { getMapboxToken } from "../utils/mapbox";
 import { isEnterSubmit } from "../utils/isEnterSubmit";
 import { ChevronDown } from "lucide-react";
@@ -133,6 +134,7 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
   const [locationRetryKm, setLocationRetryKm] = useState<number | null>(null);
   const [mobileMapOpen, setMobileMapOpen] = useState(false);
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const isDesktop = useMediaQuery("(min-width: 64rem)"); // Tailwind lg — 지도·목록이 나란히 놓이는 폭
   const searchPolylineCache = useRef<Map<string, LatLngTuple[]>>(new Map());
   const searchPolylineValueCache = useRef<Map<string, string>>(new Map());
   const mapUnavailable = !mapboxToken || mapFailed;
@@ -327,27 +329,33 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
   });
   if (!hasRendered) return null;
 
+  // 데스크톱은 검색 줄만 고정하고 제목·설명은 목록과 함께 스크롤한다(#2490). 목록이 없는 로딩·오류 때는 위에 둔다.
+  const headInList = isDesktop && !activeLoading && !activeLoadError;
+  const catalogHead = (
+    <div className="course-catalog-head">
+      <div className="min-w-0">
+        <Text data-testid="E1-0" as="h1" variant="pageTitle" className="explore-page-title">{t("title")}</Text>
+        <p className="course-catalog-subtitle text-[length:var(--fs-sm)]" style={{ color: "var(--ink-3)", marginTop: "var(--space-1)" }}>
+          {t("subtitle")}
+        </p>
+      </div>
+      {user ? (
+        <span data-testid="E1-5" className="course-create-head"><Link data-testid="E1-5-1" to="/course/create" className={`${buttonClass({ variant: 'primary', className: 'whitespace-nowrap' })}`}>
+          {t("button.create")}
+        </Link></span>
+      ) : (
+        <Button data-testid="E1-5-2" variant="secondary" className="whitespace-nowrap" onClick={() => { void signIn(); }}>
+          {t("guest.signInCta")}
+        </Button>
+      )}
+    </div>
+  );
+
   return (
     <div className="course-catalog flex flex-col -mx-4 -my-6" style={{ height: "calc(100dvh - 56px)" }}>
       {/* 컨트롤 바 */}
-      <div className="flex-shrink-0" style={COURSES_CONTROL_STACK_STYLE}>
-        <div className="course-catalog-head">
-          <div className="min-w-0">
-            <Text data-testid="E1-0" as="h1" variant="pageTitle" className="explore-page-title">{t("title")}</Text>
-            <p className="course-catalog-subtitle text-[length:var(--fs-sm)]" style={{ color: "var(--ink-3)", marginTop: "var(--space-1)" }}>
-              {t("subtitle")}
-            </p>
-          </div>
-          {user ? (
-            <span data-testid="E1-5" className="course-create-head"><Link data-testid="E1-5-1" to="/course/create" className={`${buttonClass({ variant: 'primary', className: 'whitespace-nowrap' })}`}>
-              {t("button.create")}
-            </Link></span>
-          ) : (
-            <Button data-testid="E1-5-2" variant="secondary" className="whitespace-nowrap" onClick={() => { void signIn(); }}>
-              {t("guest.signInCta")}
-            </Button>
-          )}
-        </div>
+      <div className="flex-shrink-0" style={headInList ? { ...COURSES_CONTROL_STACK_STYLE, paddingTop: "var(--space-3)", paddingBottom: "var(--space-3)" } : COURSES_CONTROL_STACK_STYLE}>
+        {!headInList && catalogHead}
 
         <div className="course-catalog-search flex flex-col sm:flex-row" style={{ gap: "var(--space-3)" }}>
           <div data-testid="E1-1" className="relative flex-1">
@@ -625,6 +633,7 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
           )}
 
           <div data-testid="course-results" data-embedded-scroll-container={embedded || undefined} className={`course-catalog-list flex-1 overflow-y-auto${mapUnavailable ? "" : " lg:flex-[1] lg:max-w-md"}`} style={{ borderTop: "1px solid var(--line-soft)", background: "var(--bg-0)" }}>
+            {headInList && <div className="course-catalog-list-head">{catalogHead}</div>}
             {searchQuery ? <CourseSegmentSearch query={searchQuery} /> : !mineOnly && <details className="course-popular p-3"><summary>{t("recommendations")}</summary><ChallengeFeed part="courses" /></details>}
             {hiddenOtherSportCount > 0 && (
               <p data-testid="course-sport-filter" className="course-sport-filter">

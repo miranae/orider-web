@@ -8,6 +8,12 @@
 /* 종류 칩은 한 줄 가로 스크롤 — 줄바꿈·잘림 없이 끝까지 밀어 볼 수 있다 (B3). */
 .board-list-tabs { display: flex; flex-wrap: nowrap; gap: var(--space-2); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: var(--space-0-5); margin: calc(var(--space-0-5) * -1); }
 .board-list-tabs::-webkit-scrollbar { display: none; }
+/* 넓은 화면의 고정 줄은 검색과 분류를 한 줄에 둔다(#2490). */
+@media (min-width: 48rem) {
+  .board-list-top--web .board-list-controls { display: flex; align-items: center; }
+  .board-list-top--web .board-list-search { min-width: 12rem; }
+  .board-list-top--web .board-list-tabs { flex: 0 1 auto; min-width: 0; }
+}
 /* 태그 제외 펼침 — 최소 44, 본문 17, 왼쪽 화살표 (B4·G15). */
 .board-tag-disclosure { display: flex; align-items: center; gap: var(--space-1-5); min-height: var(--dim-button-height); font-size: var(--fs-md); color: var(--ink-1); }
 .board-tag-disclosure:hover { color: var(--ink-0); }
