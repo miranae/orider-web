@@ -446,6 +446,8 @@ function CreateSegmentContent() {
     // 생성에 성공했으면 잃을 입력이 없다 — 그 화면에는 이탈 확인창도 없다.
     if (createdSegmentId || event.metaKey || event.ctrlKey || event.shiftKey) return;
     event.preventDefault();
+    // 제출 중에는 취소 버튼처럼 막는다 — 가드가 꺼진 사이 떠나면 실패를 확인할 수 없다.
+    if (submitting) return;
     requestLeave(() => navigate("/explore/segments"));
   }} />;
 
@@ -596,6 +598,8 @@ function CreateSegmentContent() {
             </Button>
           </div>
         )}
+        {/* 뒤로가기로 목록에 돌아와도 입력이 남아 있으면 상위 링크가 확인창을 띄운다. */}
+        {guardDialog}
       </div>
     );
   }

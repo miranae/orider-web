@@ -54,7 +54,8 @@ export default function ClimbGoalSetupPage({ embedded = false }: { embedded?: bo
   };
 
   return <div style={{ maxWidth: 640, margin: '0 auto', padding: embedded ? 'var(--space-4) 0' : 'var(--space-6)' }}>
-    {!embedded && <ParentLink to="/coach/goals" label={t("common:nav.goals")} />}
+    {/* 생성 요청 중에는 취소 버튼처럼 상위 링크도 막는다 — 떠난 뒤 늦은 응답이 화면을 바꾸지 않게. */}
+    {!embedded && <ParentLink to="/coach/goals" label={t("common:nav.goals")} onClick={(event) => { if (submitting) event.preventDefault(); }} />}
     <Text as={embedded ? "h2" : "h1"} variant={embedded ? "title" : "pageTitle"}>{t('climbGoal.title')}</Text>
     <Text as="p" variant="body" style={{ color: 'var(--ink-3)', marginTop: 'var(--space-2)' }}>{t('climbGoal.description')}</Text>
     <Card data-testid="K3-4-1" style={{ marginTop: 'var(--space-5)', display: 'grid', gap: 'var(--space-4)' }}>

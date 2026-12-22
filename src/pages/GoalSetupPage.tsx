@@ -6,7 +6,7 @@ import { GoalInputNotice } from "../components/training/GoalInputNotice";
 import GoalHub from "./GoalHub";
 import { normalizePlanSport } from "../hooks/usePlanModel";
 import { goalCreatedPath } from "../utils/internalReturnPath";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
@@ -475,6 +475,7 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
     weeklySessions: 4,
   });
   const [submitting, setSubmitting] = useState(false);
+  const [runSubmitting, setRunSubmitting] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const notifyGoalChanged = usePlanGoalChangeNotifier();
 
@@ -529,7 +530,13 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
     step === 2 && goalDetails.eventDate === "" ? t('setupHint.selectDate') :
     null;
   const canNext = nextHint === null;
-  const cancel = embedded ? undefined : () => navigate("/coach/goals", { replace: true });
+  // 복귀 경로는 현재 종목을 유지한다 — 빠지면 GoalHub 가 기본 종목(사이클)을 보여 준다.
+  const goalsPath = `/coach/goals?sport=${discipline}`;
+  const cancel = embedded ? undefined : () => navigate(goalsPath, { replace: true });
+  // 생성 요청 중에는 취소 버튼처럼 상위 링크도 막는다 — 떠난 뒤 늦은 응답이 화면을 바꾸지 않게.
+  const blockParentLink = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (submitting || runSubmitting) event.preventDefault();
+  };
 
   if (authLoading) {
     return (
@@ -592,7 +599,7 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
     <div style={{ maxWidth: 1080, margin: "0 auto", padding: embedded ? "var(--space-4) 0 var(--space-6)" : "0 0 var(--space-12)" }}>
       {/* 공통 헤더 */}
       <div style={{ marginBottom: 'var(--space-4)', paddingTop: 28 }}>
-        {!embedded && <ParentLink to="/coach/goals" label={tCommon('nav.goals')} />}
+        {!embedded && <ParentLink to={goalsPath} label={tCommon('nav.goals')} onClick={blockParentLink} />}
         <div style={{ display: "flex", alignItems: "center", gap: 'var(--space-3)', marginBottom: "var(--space-1-5)", flexWrap: "wrap" }}>
           <Text as="div" variant="eyebrow">{eyebrowLabel}</Text>
           {!embedded && <DisciplineTabs disabledKeys={["swim"]} />}
@@ -606,7 +613,7 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
       </div>
 
       {/* Wizard (discipline에 따라 교체) */}
-      {discipline === 'run' && <RunGoalSetupWizard key="run" Stepper={Stepper} onCancel={cancel} />}
+      {discipline === 'run' && <RunGoalSetupWizard key="run" Stepper={Stepper} onCancel={cancel} onSubmittingChange={setRunSubmitting} />}
       {discipline === 'swim' && <Text as="p" role="status" variant="body">{t('add.swimUnavailable')}</Text>}
       {discipline === 'bike' && (
         <>

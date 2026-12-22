@@ -4,7 +4,7 @@ import { useGoalFitnessInputs } from "../../hooks/useGoalFitnessInputs";
 import { GoalInputNotice } from "./GoalInputNotice";
 import { useSearchParams } from "react-router-dom";
 import { goalCreatedPath } from "../../utils/internalReturnPath";
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocalizedNavigate as useNavigate } from "../../hooks/useLocalizedNavigate";
 import { httpsCallable } from 'firebase/functions';
@@ -69,9 +69,11 @@ function calcRunFeasibility(
 interface RunGoalSetupWizardProps {
   Stepper: React.ComponentType<{ current: number; steps: string[] }>;
   onCancel?: () => void;
+  /** 생성 요청 중 여부 — 화면 위 상위 링크도 취소 버튼처럼 막는다. */
+  onSubmittingChange?: (submitting: boolean) => void;
 }
 
-export default function RunGoalSetupWizard({ Stepper, onCancel }: RunGoalSetupWizardProps) {
+export default function RunGoalSetupWizard({ Stepper, onCancel, onSubmittingChange }: RunGoalSetupWizardProps) {
   const { functions } = useFirebaseServices();
   const { t } = useTranslation('training');
   const notifyGoalChanged = usePlanGoalChangeNotifier();
@@ -89,6 +91,11 @@ export default function RunGoalSetupWizard({ Stepper, onCancel }: RunGoalSetupWi
   const [weeklySessions, setWeeklySessions] = useState<1 | 2 | 3 | 4 | 5 | 6>(4);
   const [submitting, setSubmitting] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  useEffect(() => {
+    onSubmittingChange?.(submitting);
+    // 종목 탭으로 마법사가 사라지면 막힘을 풀어 준다.
+    return () => onSubmittingChange?.(false);
+  }, [submitting, onSubmittingChange]);
 
   const inputs = useGoalFitnessInputs();
   const lthrPaceSec = inputs.thresholdPace;
