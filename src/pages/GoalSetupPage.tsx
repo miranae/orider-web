@@ -1,3 +1,4 @@
+import ParentLink from "../components/ParentLink";
 import { preserveActionPosition } from "../utils/preserveActionPosition";
 import { isSportUiEnabled } from "../config/sportFeatures";
 import { useGoalFitnessInputs } from "../hooks/useGoalFitnessInputs";
@@ -395,15 +396,21 @@ function CourseSelectStep({ selectedId, selected, onSelect }: CourseSelectStepPr
 interface WizardFooterProps {
   step: number;
   canNext: boolean;
+  /** 비활성 "다음" 의 남은 조건 한 줄. */
+  nextHint: string | null;
   submitting: boolean;
+  onCancel?: () => void;
   onPrev: () => void;
   onNext: () => void;
   onStart: () => void;
 }
 
-function WizardFooter({ step, canNext, submitting, onPrev, onNext, onStart }: WizardFooterProps) {
+function WizardFooter({ step, canNext, nextHint, submitting, onCancel, onPrev, onNext, onStart }: WizardFooterProps) {
   const { t } = useTranslation('training');
+  const hintId = useId();
   return (
+    <>
+    {nextHint && <Text id={hintId} as="p" variant="caption" tone="secondary" style={{ marginTop: 'var(--space-4)', textAlign: 'end' }}>{nextHint}</Text>}
     <div onPointerDown={preserveActionPosition} className="mobile-form-actions"
       style={{
         display: "flex",
@@ -415,6 +422,7 @@ function WizardFooter({ step, canNext, submitting, onPrev, onNext, onStart }: Wi
         zIndex: 5,
       }}
     >
+      {onCancel && <Button variant="ghost" disabled={submitting} onClick={onCancel}>{t('common:button.cancel')}</Button>}
       <Button variant="ghost"
         onClick={onPrev}
         disabled={step === 1}
@@ -428,7 +436,7 @@ function WizardFooter({ step, canNext, submitting, onPrev, onNext, onStart }: Wi
         <Button variant="primary"
           onClick={onNext}
           disabled={!canNext}
-          style={{ opacity: canNext ? 1 : 0.4, cursor: canNext ? "pointer" : "not-allowed" }}
+          aria-describedby={nextHint ? hintId : undefined}
         >
           {t('footerButtons.next')}
         </Button>
@@ -438,6 +446,7 @@ function WizardFooter({ step, canNext, submitting, onPrev, onNext, onStart }: Wi
         </Button>
       )}
     </div>
+    </>
   );
 }
 
@@ -515,10 +524,12 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
     ? calcFeasibility(selectedCourse.dist, selectedCourse.elev, selectedCourse.climbs, goalDetails, userFtp, userWeightKg, userTsb)
     : null;
 
-  const canNext =
-    step === 1 ? selectedCourseId !== null :
-    step === 2 ? goalDetails.eventDate !== "" :
-    true;
+  const nextHint =
+    step === 1 && selectedCourseId === null ? t('setupHint.selectCourse') :
+    step === 2 && goalDetails.eventDate === "" ? t('setupHint.selectDate') :
+    null;
+  const canNext = nextHint === null;
+  const cancel = embedded ? undefined : () => navigate("/coach/goals", { replace: true });
 
   if (authLoading) {
     return (
@@ -581,6 +592,7 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
     <div style={{ maxWidth: 1080, margin: "0 auto", padding: embedded ? "var(--space-4) 0 var(--space-6)" : "0 0 var(--space-12)" }}>
       {/* 공통 헤더 */}
       <div style={{ marginBottom: 'var(--space-4)', paddingTop: 28 }}>
+        {!embedded && <ParentLink to="/coach/goals" label={tCommon('nav.goals')} />}
         <div style={{ display: "flex", alignItems: "center", gap: 'var(--space-3)', marginBottom: "var(--space-1-5)", flexWrap: "wrap" }}>
           <Text as="div" variant="eyebrow">{eyebrowLabel}</Text>
           {!embedded && <DisciplineTabs disabledKeys={["swim"]} />}
@@ -594,7 +606,7 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
       </div>
 
       {/* Wizard (discipline에 따라 교체) */}
-      {discipline === 'run' && <RunGoalSetupWizard key="run" Stepper={Stepper} />}
+      {discipline === 'run' && <RunGoalSetupWizard key="run" Stepper={Stepper} onCancel={cancel} />}
       {discipline === 'swim' && <Text as="p" role="status" variant="body">{t('add.swimUnavailable')}</Text>}
       {discipline === 'bike' && (
         <>
@@ -659,6 +671,8 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
           <WizardFooter
             step={step}
             canNext={canNext}
+            nextHint={nextHint}
+            onCancel={cancel}
             submitting={submitting}
             onPrev={handlePrev}
             onNext={handleNext}

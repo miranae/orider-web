@@ -4,7 +4,7 @@ import { useGoalFitnessInputs } from "../../hooks/useGoalFitnessInputs";
 import { GoalInputNotice } from "./GoalInputNotice";
 import { useSearchParams } from "react-router-dom";
 import { goalCreatedPath } from "../../utils/internalReturnPath";
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocalizedNavigate as useNavigate } from "../../hooks/useLocalizedNavigate";
 import { httpsCallable } from 'firebase/functions';
@@ -68,9 +68,10 @@ function calcRunFeasibility(
 // ── 컴포넌트 ────────────────────────────────────────────────────────────────
 interface RunGoalSetupWizardProps {
   Stepper: React.ComponentType<{ current: number; steps: string[] }>;
+  onCancel?: () => void;
 }
 
-export default function RunGoalSetupWizard({ Stepper }: RunGoalSetupWizardProps) {
+export default function RunGoalSetupWizard({ Stepper, onCancel }: RunGoalSetupWizardProps) {
   const { functions } = useFirebaseServices();
   const { t } = useTranslation('training');
   const notifyGoalChanged = usePlanGoalChangeNotifier();
@@ -108,7 +109,12 @@ export default function RunGoalSetupWizard({ Stepper }: RunGoalSetupWizardProps)
   const minDate = new Date(today.getTime() + 4 * 7 * 24 * 60 * 60 * 1000);
   const minDateStr = minDate.toISOString().slice(0, 10);
 
-  const canNext = step === 1 ? true : step === 2 ? eventDate >= minDateStr && (goalType === 'completion' || Number.isFinite(targetTotalSec) && targetTotalSec > 0) : true;
+  const nextHint = step !== 2 ? null
+    : !(eventDate >= minDateStr) ? t('setupHint.runDate')
+    : goalType !== 'completion' && !(Number.isFinite(targetTotalSec) && targetTotalSec > 0) ? t('setupHint.runTime')
+    : null;
+  const canNext = nextHint === null;
+  const hintId = useId();
 
   const handleNext = () => setStep(s => Math.min(3, s + 1));
   const handlePrev = () => setStep(s => Math.max(1, s - 1));
@@ -345,6 +351,8 @@ export default function RunGoalSetupWizard({ Stepper }: RunGoalSetupWizardProps)
         </div>
       )}
 
+      {nextHint && <Text id={hintId} as="p" variant="caption" tone="secondary" style={{ marginTop: 'var(--space-4)', textAlign: 'end' }}>{nextHint}</Text>}
+
       {/* Footer — sticky bottom 으로 첫 화면에서도 다음 버튼이 늘 보이게 (UX). */}
       <div onPointerDown={preserveActionPosition} className="mobile-form-actions"
         style={{
@@ -357,12 +365,13 @@ export default function RunGoalSetupWizard({ Stepper }: RunGoalSetupWizardProps)
           zIndex: 5,
         }}
       >
+        {onCancel && <Button variant="ghost" disabled={submitting} onClick={onCancel}>{t('common:button.cancel')}</Button>}
         <Button variant="ghost" disabled={step === 1 || submitting} onClick={handlePrev} style={{ opacity: step === 1 ? 0 : 1, pointerEvents: step === 1 ? 'none' : 'auto' }}>
           {t('footerButtons.prev')}
         </Button>
         <div style={{ flex: 1 }} />
         {step < 3 ? (
-          <Button variant="primary" onClick={handleNext} disabled={!canNext} style={{ opacity: canNext ? 1 : 0.4, cursor: canNext ? 'pointer' : 'not-allowed' }}>
+          <Button variant="primary" onClick={handleNext} disabled={!canNext} aria-describedby={nextHint ? hintId : undefined}>
             {t('footerButtons.next')}
           </Button>
         ) : (

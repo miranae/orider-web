@@ -1,6 +1,7 @@
 import { CalendarDays } from "lucide-react";
 import { DateField } from "../components/redesign";
 import GlossaryText from "../components/common/GlossaryText";
+import ParentLink from "../components/ParentLink";
 import { LocalizedLink } from "../components/LocalizedLink";
 import { useSearchParams } from "react-router-dom";
 import { goalCreatedPath } from "../utils/internalReturnPath";
@@ -13,7 +14,7 @@ import { useLocalizedNavigate as useNavigate } from '../hooks/useLocalizedNaviga
 import PermissionGate from '../components/redesign/states/PermissionGate';
 import { Button, Card, Field, Input, Text } from '../theme/components';
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
-import { buildClimbGoalRequest, climbGoalDateBounds } from '../features/training/climbGoal';
+import { buildClimbGoalRequest, climbGoalDateBounds, climbGoalInputIssue } from '../features/training/climbGoal';
 import { ICON_SIZE } from '../theme/tokens/icon';
 
 export default function ClimbGoalSetupPage({ embedded = false }: { embedded?: boolean }) {
@@ -36,13 +37,16 @@ export default function ClimbGoalSetupPage({ embedded = false }: { embedded?: bo
   if (authLoading && !user) return <Text as="div" variant="body" style={{ padding: embedded ? 'var(--space-4) 0' : 'var(--space-6)', color: 'var(--ink-3)' }}>{t('climbGoal.loading')}</Text>;
   if (!user || user.isAnonymous) return <PermissionGate title={t('climbGoal.loginTitle')} description={t('climbGoal.loginDescription')} actionLabel={t('climbGoal.loginAction')} onAction={() => { void signIn(); }} />;
 
+  const input = {
+    climbName: name, climbDurationMin: Number(duration), targetWkg: wkg ? Number(wkg) : undefined,
+    targetDate: date, weeklySessions: Number(sessions) as 1 | 2 | 3 | 4 | 5 | 6,
+  };
+  const issue = climbGoalInputIssue(input);
+
   const submit = async () => {
     try {
       setSubmitting(true); setError(false);
-      const payload = buildClimbGoalRequest({
-        climbName: name, climbDurationMin: Number(duration), targetWkg: wkg ? Number(wkg) : undefined,
-        targetDate: date, weeklySessions: Number(sessions) as 1 | 2 | 3 | 4 | 5 | 6,
-      });
+      const payload = buildClimbGoalRequest(input);
       const result = await httpsCallable(functions, 'createGoal')(payload);
       notifyGoalChanged('bike');
       navigate(goalCreatedPath(searchParams, "bike", (result.data as { goalId: string }).goalId));
@@ -50,6 +54,7 @@ export default function ClimbGoalSetupPage({ embedded = false }: { embedded?: bo
   };
 
   return <div style={{ maxWidth: 640, margin: '0 auto', padding: embedded ? 'var(--space-4) 0' : 'var(--space-6)' }}>
+    {!embedded && <ParentLink to="/coach/goals" label={t("common:nav.goals")} />}
     <Text as={embedded ? "h2" : "h1"} variant={embedded ? "title" : "pageTitle"}>{t('climbGoal.title')}</Text>
     <Text as="p" variant="body" style={{ color: 'var(--ink-3)', marginTop: 'var(--space-2)' }}>{t('climbGoal.description')}</Text>
     <Card data-testid="K3-4-1" style={{ marginTop: 'var(--space-5)', display: 'grid', gap: 'var(--space-4)' }}>
@@ -60,7 +65,10 @@ export default function ClimbGoalSetupPage({ embedded = false }: { embedded?: bo
       <Field label={t('climbGoal.sessions')} htmlFor={`${fieldId}-sessions`}><Input id={`${fieldId}-sessions`} style={{ height: 'var(--dim-button-height)' }} type="number" min={1} max={6} value={sessions} onChange={(e) => setSessions(e.target.value)} /></Field>
       <LocalizedLink data-testid="K3-4-3" to="/explore/segments">{t("goalHub.pickSegment")}</LocalizedLink>
       {error && <Text role="alert" variant="caption" style={{ color: 'var(--rose)' }}>{t('climbGoal.error')}</Text>}
-      <Button data-testid="K3-4-2" onClick={() => { void submit(); }} disabled={submitting}>{t('climbGoal.submit')}</Button>
+      {issue && !submitting && <Text id={`${fieldId}-hint`} variant="caption" tone="secondary">{t(`setupHint.${issue}`)}</Text>}
+      <Button data-testid="K3-4-2" variant="primary" aria-describedby={issue && !submitting ? `${fieldId}-hint` : undefined}
+        onClick={() => { void submit(); }} disabled={submitting || issue !== null}>{t('climbGoal.submit')}</Button>
+      {!embedded && <Button variant="ghost" disabled={submitting} onClick={() => navigate('/coach/goals', { replace: true })}>{t('common:button.cancel')}</Button>}
     </Card>
   </div>;
 }

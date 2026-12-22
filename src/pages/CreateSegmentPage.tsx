@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { localeTag } from "../utils/localeDate";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
+import ParentLink from "../components/ParentLink";
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, startAfter, where, type DocumentData, type QueryDocumentSnapshot } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { firestore, functions } from "../services/firebase";
@@ -440,7 +441,13 @@ function CreateSegmentContent() {
     stayLabel: t("unsaved.stay"),
     leaveLabel: t("unsaved.leave"),
   });
-  const leavePage = () => requestLeave(() => navigate(-1));
+  const leavePage = () => requestLeave(() => navigate("/explore/segments", { replace: true }));
+  const parentLink = <ParentLink to="/explore/segments" label={tCommon("nav.segments")} onClick={(event) => {
+    // 생성에 성공했으면 잃을 입력이 없다 — 그 화면에는 이탈 확인창도 없다.
+    if (createdSegmentId || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    requestLeave(() => navigate("/explore/segments"));
+  }} />;
 
   const startKm = streams?.distance ? (streams.distance[rangeStart] ?? 0) / 1000 : 0;
   const endKm = streams?.distance ? (streams.distance[rangeEnd] ?? 0) / 1000 : 0;
@@ -506,6 +513,7 @@ function CreateSegmentContent() {
   if (!activityId) {
     return (
       <div className="space-y-4">
+        {parentLink}
         <div>
           <h1 className="text-[length:var(--fs-2xl)] font-bold">{t("createTitle")}</h1>
           <p className="text-[length:var(--ft-body-size)] mt-1" style={{ color: "var(--ink-3)" }}>
@@ -533,9 +541,6 @@ function CreateSegmentContent() {
             <div className="flex flex-wrap justify-center mt-5" style={{ gap: "var(--space-2)" }}>
               <Link to="/athlete/me/activities" className={buttonClass({ variant: "primary", size: "sm" })}>
                 {t("activityPicker.uploadAction")}
-              </Link>
-              <Link to="/explore/segments" className={buttonClass({ variant: "secondary", size: "sm" })}>
-                {t("button.goBack")}
               </Link>
             </div>
           </Card>
@@ -599,6 +604,7 @@ function CreateSegmentContent() {
   if (createdSegmentId) {
     return (
       <div className="space-y-6">
+        {parentLink}
         <Card padding="none" className="p-8 text-center">
           <div className="relative inline-flex items-center justify-center mb-6">
             <span className="absolute w-16 h-16 rounded-full bg-[var(--color-success)]/30 animate-ping" />
@@ -618,12 +624,6 @@ function CreateSegmentContent() {
             >
               {t("button.viewSegment")}
             </Link>
-            <button
-              onClick={() => navigate("/athlete/me")}
-              className={buttonClass({ variant: "ghost", className: "px-6 py-2.5 bg-[var(--bg-2)] text-[var(--ink-1)] font-medium rounded-[var(--r-lg)] hover:bg-[var(--bg-3)] transition-colors" })}
-            >
-              {t("button.goBack")}
-            </button>
           </div>
         </Card>
       </div>
@@ -633,6 +633,7 @@ function CreateSegmentContent() {
   // ── Main Render ──
   return (
     <div className="space-y-4">
+      {parentLink}
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -645,6 +646,7 @@ function CreateSegmentContent() {
         </div>
         <button
           onClick={leavePage}
+          disabled={submitting}
           className={buttonClass({ variant: "ghost", className: "text-[length:var(--ft-body-size)] text-[var(--ink-2)] hover:text-[var(--ink-0)] transition-colors" })}
         >
           {t("button.cancel")}
@@ -663,12 +665,6 @@ function CreateSegmentContent() {
       {!loadingStreams && streamError && (
         <div className="space-y-4">
           <Alert variant="danger"><Resolvable resolve={streamRetryable && activityId ? { onClick: () => { void loadActivityStreams(activityId); } } : undefined}>{streamError}</Resolvable></Alert>
-          <button
-            onClick={leavePage}
-            className={buttonClass({ variant: "ghost", className: "px-4 py-2 text-[length:var(--ft-body-size)] text-[var(--ink-2)] hover:text-[var(--ink-0)] transition-colors" })}
-          >
-            &larr; {t("button.goBack")}
-          </button>
         </div>
       )}
 
@@ -871,15 +867,6 @@ function CreateSegmentContent() {
             )}
           </div>
 
-          {/* Bottom nav */}
-          <div className="flex items-center">
-            <button
-              onClick={leavePage}
-              className={buttonClass({ variant: "ghost", className: "px-4 py-2 text-[length:var(--ft-body-size)] text-[var(--ink-2)] hover:text-[var(--ink-0)] transition-colors" })}
-            >
-              &larr; {t("button.goBack")}
-            </button>
-          </div>
         </>
       )}
       {guardDialog}

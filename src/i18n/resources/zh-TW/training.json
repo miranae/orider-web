@@ -116,7 +116,7 @@
     "prevMonth": "← 上個月",
     "nextMonth": "下個月 →",
     "currentMonth": "本月",
-    "import": "上傳",
+    "import": "匯入",
     "monthlyBarTitle": "本月每日距離（km）",
     "weekNavigate": "每週 TSS",
     "weekTSSLabel": "TSS",
@@ -550,7 +550,6 @@
     "minutesUnit": "分鐘",
     "timeLabel": "訓練時間",
     "sessions": "訓練次數",
-    "weeklyPlan": "每週計畫",
     "showPastDays": "顯示過去 {{count}} 天",
     "hidePastDays": "收合過去的日程",
     "edit": "編輯",
@@ -1355,5 +1354,17 @@
     "expired": "已過目標日 · 距目標日剩餘 0 週",
     "remaining": "距目標日剩餘 {{count}} 週",
     "expiredBadge": "已過目標日"
+  },
+  "setupHint": {
+    "selectCourse": "選擇路線後即可進入下一步。",
+    "selectDate": "設定目標日期後即可進入下一步。",
+    "runDate": "請設定今天起 4 週以後的目標日期。",
+    "runTime": "請輸入目標完賽時間。",
+    "invalid-climb-name": "請輸入爬坡名稱。",
+    "invalid-duration": "請輸入 3～240 分鐘的預計爬坡時間。",
+    "invalid-date": "請設定目標日期。",
+    "invalid-date-range": "目標日期請設定在 4 至 24 週之後。",
+    "invalid-wkg": "目標 W/kg 請輸入 1～8，或留空。",
+    "invalid-sessions": "每週訓練次數請輸入 1～6 次。"
   }
 }

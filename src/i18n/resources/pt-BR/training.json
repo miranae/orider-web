@@ -116,7 +116,7 @@
     "prevMonth": "← Mês anterior",
     "nextMonth": "Próximo mês →",
     "currentMonth": "Este mês",
-    "import": "Enviar",
+    "import": "Importar",
     "monthlyBarTitle": "Distância diária mensal (km)",
     "weekNavigate": "TSS semanal",
     "weekTSSLabel": "TSS",
@@ -550,7 +550,6 @@
     "minutesUnit": "min",
     "timeLabel": "Tempo de treino",
     "sessions": "Sessões de treino",
-    "weeklyPlan": "Plano semanal",
     "showPastDays": "Mostrar {{count}} dias anteriores",
     "hidePastDays": "Ocultar dias anteriores",
     "edit": "Editar",
@@ -1355,5 +1354,17 @@
     "expired": "Data da meta passou · faltam 0 semanas para a data da meta",
     "remaining": "Faltam {{count}} semanas para a data da meta",
     "expiredBadge": "Data da meta passou"
+  },
+  "setupHint": {
+    "selectCourse": "Selecione um percurso para continuar.",
+    "selectDate": "Defina uma data-alvo para continuar.",
+    "runDate": "Escolha uma data-alvo a partir de 4 semanas de hoje.",
+    "runTime": "Informe o tempo-alvo.",
+    "invalid-climb-name": "Informe o nome da subida.",
+    "invalid-duration": "Informe um tempo de subida de 3 a 240 minutos.",
+    "invalid-date": "Defina uma data-alvo.",
+    "invalid-date-range": "Escolha uma data entre 4 e 24 semanas a partir de hoje.",
+    "invalid-wkg": "Informe um W/kg alvo de 1 a 8 ou deixe em branco.",
+    "invalid-sessions": "Informe de 1 a 6 treinos por semana."
   }
 }

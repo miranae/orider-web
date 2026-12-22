@@ -1,5 +1,6 @@
 import { useAuth } from "../contexts/AuthContext";
 import "./ExploreReview.css";
+import ParentLink from "../components/ParentLink";
 import { useTranslation } from "react-i18next";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { Card, Text, buttonClass } from "../theme/components";
@@ -10,6 +11,7 @@ export default function EventOrganizerPage() {
   const { t } = useTranslation("event");
   const { user, signIn } = useAuth();
   return <main data-testid="E3-5-2" className="explore-editor-surface" style={{ maxWidth: 1040, margin: "0 auto", padding: "var(--space-7) 24px" }}>
+    <ParentLink to="/explore/events" label={t("common:nav.events")} />
     <Text as="div" variant="eyebrow">{t("organizerLanding.eyebrow")}</Text>
     <Text as="h1" variant="pageTitle" style={{ marginTop: "var(--space-2)", maxWidth: 720 }}>{t("organizerLanding.title")}</Text>
     <p style={{ color: "var(--ink-2)", marginTop: "var(--space-3)", maxWidth: 680 }}>{t("organizerLanding.description")}</p>
