@@ -86,10 +86,13 @@ describe("cycling analysis summary", () => {
   });
 
   it("shows distance and speed for time-only load without power metrics", () => {
-    const ride = presentation("not_applicable", "unavailable", { load: 27, loadSource: "time" });
-    renderWithProviders(<ActivityAnalysisSummary presentation={ride} isOwner={false} averageHeartRate={132} distance="12.5" distanceUnit="km" averageSpeed="18.2" speedUnit="km/h" />);
-    expect(screen.getByText("12.5")).toBeVisible();
+    const ride = presentation("not_applicable", "unavailable", { load: 27, loadSource: "time", distanceKm: 12.5 });
+    renderWithProviders(<ActivityAnalysisSummary presentation={ride} isOwner={false} averageHeartRate={132} averageSpeedKph={18.2} />);
+    expect(screen.getByText("12.50")).toBeVisible();
+    expect(screen.getByText("km", { exact: true })).toBeVisible();
+    expect(screen.getByText("20:00")).toBeVisible();
     expect(screen.getByText("18.2")).toBeVisible();
+    expect(screen.getByText("km/h", { exact: true })).toBeVisible();
     expect(screen.queryByText("132")).not.toBeInTheDocument();
     expect(screen.getByTestId("K22-14")).toHaveTextContent(/이동 시간/);
     expect(screen.queryByLabelText(/IF/)).not.toBeInTheDocument();
