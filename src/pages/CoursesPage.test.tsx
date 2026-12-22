@@ -274,6 +274,28 @@ describe("CoursesPage mobile layout", () => {
     expect(screen.getByRole("button", { name: "지도 접기" })).toHaveAttribute("aria-expanded", "true");
   });
 
+  it("jumps to the map when opened and returns to the reading position when folded", async () => {
+    const scrolled = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrolled;
+    try {
+      renderWithProviders(<CoursesPage />, { route: "/explore/courses" });
+      const list = screen.getByTestId("course-results");
+      list.scrollTop = 400;
+      await userEvent.click(screen.getByRole("button", { name: "지도 보기" }));
+      expect(scrolled).toHaveBeenCalledWith({ block: "start" });
+      list.scrollTop = 0;
+      await userEvent.click(screen.getByRole("button", { name: "지도 접기" }));
+      expect(list.scrollTop).toBe(400);
+
+      // 지도를 연 채 조건을 바꾸면 목록 처음을 보인다.
+      await userEvent.click(screen.getByRole("button", { name: "지도 보기" }));
+      await userEvent.click(screen.getByRole("button", { name: "인기순" }));
+      await userEvent.click(screen.getByRole("button", { name: "지도 접기" }));
+      expect(list.scrollTop).toBe(0);
+    } finally { Element.prototype.scrollIntoView = original; }
+  });
+
   it("logs a fatal map failure and lets the user retry without leaving the page", async () => {
     renderWithProviders(<CoursesPage />, { route: "/explore/courses" });
 

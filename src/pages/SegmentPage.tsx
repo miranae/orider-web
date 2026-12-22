@@ -12,6 +12,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useParams, useSearchParams, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { formatSegmentRegion } from "../utils/regionName";
 import { localeTag } from "../utils/localeDate";
 import TabNav from "../components/TabNav";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
@@ -229,7 +230,7 @@ function SegmentDetailContent() {
   const [detailParams, setDetailParams] = useSearchParams();
   const requestedTab = detailParams.get("tab") ?? (detailParams.has("currentActivityId") || detailParams.has("cachedComparison") ? "mine" : "overview");
   const setDetailTab = (tab: string) => { const next = new URLSearchParams(detailParams); if (tab === "overview") next.delete("tab"); else next.set("tab", tab); setDetailParams(next, { replace: true, state: detailLocation.state }); };
-  const { t } = useTranslation("segment");
+  const { t, i18n } = useTranslation("segment");
   const { segmentId } = useParams<{ segmentId: string }>();
   const [searchParams] = useSearchParams();
   const cachedGapEntry = getRuntimeConfig().appEnvironment === "stage" && searchParams.get("cachedComparison") === "1";
@@ -495,7 +496,7 @@ function SegmentDetailContent() {
         </div>
         {(segment.city || segment.state) && (
           <p className="text-[length:var(--ft-body-size)]" style={{ color: "var(--ink-2)", marginTop: "var(--space-1)" }}>
-            {[segment.city, segment.state].filter(Boolean).join(", ")}
+            {formatSegmentRegion(segment.city, segment.state, i18n.language)}
           </p>
         )}
 

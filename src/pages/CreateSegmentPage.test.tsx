@@ -88,4 +88,27 @@ describe("CreateSegmentPage", () => {
     const noGps = await screen.findByText("이 활동에 GPS 데이터가 없습니다");
     expect(noGps.closest("button")).toBeNull();
   });
+
+  it("disables activities without distance or route and still reaches older ones", async () => {
+    const row = (id: string, over: Record<string, unknown> = {}) => ({ id, data: () => ({ description: id, startTime: 1700000000000, type: "ride", summary: { distance: 1000, elevationGain: 0 }, thumbnailTrack: "abc", ...over }) });
+    const firstPage = Array.from({ length: 20 }, (_, i) => i % 2
+      ? row(`거리없음-${i}`, { summary: { distance: 0 } })
+      : row(`실내-${i}`, { type: "VirtualRide", thumbnailTrack: "" }));
+    vi.mocked(getDocs)
+      .mockResolvedValueOnce({ docs: firstPage } as never)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ docs: [row("남산 라이딩")] } as never);
+    renderWithProviders(<CreateSegmentPage />, { authenticated: true, route: "/segment/create" });
+
+    expect((await screen.findByText("거리없음-1")).closest("a")).toBeNull();
+    expect(screen.getByText("실내-0").closest("a")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "이전 활동 더 보기" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("이전 활동을 불러오지 못했습니다");
+    expect(screen.getByText("거리없음-1")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "이전 활동 더 보기" }));
+    expect((await screen.findByText("남산 라이딩")).closest("a")).toHaveAttribute("href", "/ko/segment/create?activityId=%EB%82%A8%EC%82%B0%20%EB%9D%BC%EC%9D%B4%EB%94%A9");
+    expect(screen.queryByRole("button", { name: "이전 활동 더 보기" })).toBeNull();
+  });
 });

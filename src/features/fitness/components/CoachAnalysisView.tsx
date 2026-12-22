@@ -88,6 +88,16 @@ export default function CoachAnalysisView({ discipline, powerPeriodsEnabled, fal
   const periodPace = discipline === "run" ? summary.pace : null;
   const fixedPace = !periodPace && !!runPaceCurve && (runPaceCurve.recent28.length > 0 || runPaceCurve.prev28.length > 0) ? runPaceCurve : null;
 
+  // 계획을 물어볼 근거는 이 화면이 실제로 그리는 값으로 판정한다. 조회 중·실패는 "기록 없음"이 아니다.
+  const hasRecords = summary.rows.length > 0 || (summary.insufficient?.powerActivityCount ?? 0) > 0
+    || summary.recentZones.length > 0 || summary.previousZones.length > 0
+    || (summary.recentHours?.hours ?? 0) > 0 || (summary.previousHours?.hours ?? 0) > 0
+    || !!summary.pace || !!fixedPace;
+  const sources = [...(isBike && powerPeriodsEnabled ? [power] : []), ...(trainingAvailable ? [training] : [])];
+  const planAction = loading ? null : hasRecords ? "ask" : failed ? null
+    : sources.length > 0 && sources.every(source => source.state === "ready") ? "record" : "ask";
+  const ftpReview = isBike && ftpReviewAvailable;
+
   return <div className="coach-analysis" data-testid="coach-analysis">
     <ToggleControls variant="axis" flushTouch className="coach-analysis__period" aria-label={t("analysis.concise.period")} data-testid="K5-0-3">
       {ANALYSIS_WINDOW_CHOICES.map(choice => <ToggleButton key={choice} selected={windowDays === choice} onClick={() => setWindowDays(choice)}>{t(`range.${choice}`)}</ToggleButton>)}
@@ -124,11 +134,15 @@ export default function CoachAnalysisView({ discipline, powerPeriodsEnabled, fal
     {(summary.recentZones.length > 0 || summary.previousZones.length > 0 || summary.recentHours || summary.previousHours)
       && <CompositionCard recent={summary.recentZones} previous={summary.previousZones} mixed={summary.zoneBasis === "mixed"} recentHours={summary.recentHours} previousHours={summary.previousHours} />}
 
-    {ownerUid && <Card title={t("analysis.concise.nextTitle")} data-testid="coach-analysis-next">
+    {ownerUid && (planAction || ftpReview) && <Card title={t("analysis.concise.nextTitle")} data-testid="coach-analysis-next">
       <div className="coach-analysis__next">
-        <CoachQuestionLauncher user={user} discipline={discipline} onSignIn={() => void signIn()} triggerBlock triggerVariant="primary" triggerTestId="coach-analysis-apply"
-          triggerLabel={t("analysis.concise.applyPlan")} presetQuestion={planQuestion} />
-        {isBike && ftpReviewAvailable && <FtpReviewLink label={t("analysis.concise.ftpReview")} />}
+        {planAction === "ask" && <CoachQuestionLauncher user={user} discipline={discipline} onSignIn={() => void signIn()} triggerBlock triggerVariant="primary" triggerTestId="coach-analysis-apply"
+          triggerLabel={t("analysis.concise.askPlan")} presetQuestion={planQuestion} />}
+        {planAction === "record" && <>
+          <Text as="p" variant="bodySmall" tone="secondary">{t("analysis.concise.noRecords")}</Text>
+          {webScope && <LocalizedLink className="coach-analysis__link" to="/settings/connections">{t("empty.connectStrava")} ›</LocalizedLink>}
+        </>}
+        {ftpReview && <FtpReviewLink label={t("analysis.concise.ftpReview")} />}
       </div>
     </Card>}
     {ftpSection}

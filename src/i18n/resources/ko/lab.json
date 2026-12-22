@@ -41,5 +41,13 @@
   "result.avgSpeed": "평균 속도",
   "result.power": "파워",
   "result.requiredPower": "필요 파워",
-  "result.disclaimer": "추정치이며 실제 기록을 보장하지 않습니다."
+  "result.disclaimer": "추정치이며 실제 기록을 보장하지 않습니다.",
+  "params.blankUsesDefault": "비우면 기본값 {{value}} 사용",
+  "mode.powerExample": "예: 220",
+  "mode.targetTimeExample": "예: 1:05:00",
+  "result.pickCourse": "코스를 고르면 예상 기록이 나옵니다.",
+  "result.loadingCourse": "코스를 불러오는 중입니다…",
+  "result.courseUnavailable": "이 코스를 볼 수 없습니다. 삭제되었거나 비공개일 수 있습니다.",
+  "result.pickAnother": "다른 코스를 골라 주세요.",
+  "result.needInput": "위 입력 칸을 채우면 예상 기록이 나옵니다."
 }

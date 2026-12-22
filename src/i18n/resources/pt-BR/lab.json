@@ -41,5 +41,13 @@
   "result.avgSpeed": "Velocidade média",
   "result.power": "Potência",
   "result.requiredPower": "Potência necessária",
-  "result.disclaimer": "Apenas uma estimativa; não garante resultados reais."
+  "result.disclaimer": "Apenas uma estimativa; não garante resultados reais.",
+  "params.blankUsesDefault": "Se deixado em branco, o valor padrão {{value}} é usado",
+  "mode.powerExample": "ex.: 220",
+  "mode.targetTimeExample": "ex.: 1:05:00",
+  "result.pickCourse": "Escolha um percurso para ver o resultado previsto.",
+  "result.loadingCourse": "Carregando o percurso…",
+  "result.courseUnavailable": "Este percurso não está disponível. Ele pode ter sido excluído ou tornado privado.",
+  "result.pickAnother": "Escolha outro percurso.",
+  "result.needInput": "Preencha o campo acima para ver o resultado previsto."
 }

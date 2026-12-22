@@ -160,7 +160,8 @@ function FitnessViewContent({ embedded = false, part = "all", model, thresholdsS
     fitnessData,
     dailyData,
     rangeData,
-    currentPoint,
+    currentPoint: latestPoint,
+    noLoadRecord,
     rangeStartPoint,
     powerCurveProgressions,
     weeklyStats,
@@ -173,6 +174,8 @@ function FitnessViewContent({ embedded = false, part = "all", model, thresholdsS
     runPaceCurve,
     swimCssCurve,
   } = model;
+  // 부하 기록이 하나도 없으면 최신 점의 0 은 측정값이 아니다 — 요약 지표를 그리지 않는다.
+  const currentPoint = noLoadRecord ? null : latestPoint;
   const { t: trainingT } = useTranslation("training");
   const [historyRangeOverride, setHistoryRangeOverride] = useState<{ discipline: string; range: PmcRange } | null>(null);
   const historyRange = historyRangeOverride?.discipline === discipline ? historyRangeOverride.range : range;
@@ -471,7 +474,7 @@ function FitnessViewContent({ embedded = false, part = "all", model, thresholdsS
           loadFocus={integratedLoadFocus}
           thresholdsSlot={thresholdsSlot}
           hasThresholdSettings={hasThresholdSettings}
-          historySlot={<PmcHistoryPanel key={`${user.uid}-${discipline}`} points={model.pmcHistoryPoints} today={fitnessTodayKey(Date.now(), model.fitnessDateKeyBasis)} canonical={model.hasCanonicalHistory} controlledRange={historyRange} onControlledRangeChange={changeHistoryRange} rangeChoices={[42, 90, 180, 365, "3y", "all"]} suppressMethodNotes={part === "condition"} quietSource={part === "condition"} hideLoadFacts={part === "condition"} />}
+          historySlot={<PmcHistoryPanel noLoadRecord={noLoadRecord} key={`${user.uid}-${discipline}`} points={model.pmcHistoryPoints} today={fitnessTodayKey(Date.now(), model.fitnessDateKeyBasis)} canonical={model.hasCanonicalHistory} controlledRange={historyRange} onControlledRangeChange={changeHistoryRange} rangeChoices={[42, 90, 180, 365, "3y", "all"]} suppressMethodNotes={part === "condition"} quietSource={part === "condition"} hideLoadFacts={part === "condition"} />}
         />
       </div>
     );
@@ -1114,7 +1117,7 @@ function FitnessViewContent({ embedded = false, part = "all", model, thresholdsS
               <ToggleControls variant="axis" aria-label={t("condition.chart.view")}>
                 {(["trend", "years", "activities"] as const).map(view => <ToggleButton key={view} selected={chartView === view} onClick={() => setChartView(view)}>{t(view === "activities" ? "condition.chart.activities" : `history.mode.${view}`)}</ToggleButton>)}
               </ToggleControls>
-              <div hidden={chartView === "activities"}><PmcHistoryPanel suppressMethodNotes quietSource={part === "condition"} hideLoadFacts={part === "condition"}
+              <div hidden={chartView === "activities"}><PmcHistoryPanel noLoadRecord={noLoadRecord} suppressMethodNotes quietSource={part === "condition"} hideLoadFacts={part === "condition"}
               controlledMode={chartView === "years" ? "years" : "trend"} hideModeControls
               key={`${user.uid}-${discipline}`}
               points={model.pmcHistoryPoints}
@@ -1126,7 +1129,7 @@ function FitnessViewContent({ embedded = false, part = "all", model, thresholdsS
               ctlColor={getDisciplineColor(discipline)}
             /></div>
               <div data-testid="K1-2-5" hidden={chartView !== "activities"}>{activityPlanChart}</div>
-            </section> : <PmcHistoryPanel
+            </section> : <PmcHistoryPanel noLoadRecord={noLoadRecord}
               key={`${user.uid}-${discipline}`}
               points={model.pmcHistoryPoints}
               today={fitnessTodayKey(Date.now(), model.fitnessDateKeyBasis)}
@@ -1143,7 +1146,7 @@ function FitnessViewContent({ embedded = false, part = "all", model, thresholdsS
           // 부하가 잡힌 날이 없다고 owner 가 판정했으면 빈 차트 대신 무엇이 필요한지 보인다.
           loadSufficiency && needsSufficiencyCard(loadSufficiency, loadTrendBlock)
             ? <SufficiencyCard set={loadSufficiency} block={loadTrendBlock} testId="K1-2-sufficiency" />
-            : <PmcHistoryPanel
+            : <PmcHistoryPanel noLoadRecord={noLoadRecord}
               key={`${user.uid}-${discipline}`}
               points={model.pmcHistoryPoints}
               today={fitnessTodayKey(Date.now(), model.fitnessDateKeyBasis)}

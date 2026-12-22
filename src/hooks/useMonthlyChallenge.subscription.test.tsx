@@ -71,3 +71,20 @@ it("정상 확정 0은 보존하고 월·계정 전환 후 이전 결과를 재�
   rerender({uid: "other", time: now});
   expect(result.current.progress).toBeNull();
 });
+
+it("참가 전에도 참가 후 진행률과 같은 거리를 주고, 확인 전에는 null 이다", () => {
+  const {result} = renderHook(() => useMonthlyChallenge("rider", now));
+  expect(result.current.distanceKm).toBeNull();
+  emit("users/rider/monthly_challenge_participation/2026-10", undefined);
+  emit("users/rider", readyOwner);
+  emit("users/rider/stats_rollup/m_2026-10", {schemaVersion: 1, distance: 5000});
+  expect(result.current.participation).toBeNull();
+  expect(result.current.distanceKm).toBe(5);
+  emit("users/rider/monthly_challenge_participation/2026-10", {tierKm: 300, joinedAt: now});
+  expect(result.current.progress?.distanceKm).toBe(result.current.distanceKm);
+});
+
+it.each([["2026-09-30T15:00:00Z", 31], ["2026-10-31T14:59:59Z", 1]])("남은 날수는 KST 월 경계를 따른다 %s", (time, days) => {
+  const {result} = renderHook(() => useMonthlyChallenge("rider", Date.parse(time)));
+  expect(result.current.daysLeft).toBe(days);
+});

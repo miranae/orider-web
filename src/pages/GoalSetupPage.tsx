@@ -17,6 +17,8 @@ import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { logClientError } from "../services/errorLogger";
 import { useAuth } from "../contexts/AuthContext";
 import { useCourses } from "../hooks/useCourses";
+import { useCourseSearch } from "../features/courses/useCourseSearch";
+import CourseSearchStatus from "../features/courses/CourseSearchStatus";
 import { GoalDetailsStep, PlanPreviewStep, RunGoalSetupWizard } from "../components/training";
 import DisciplineTabs from "../components/redesign/DisciplineTabs";
 import PermissionGate from "../components/redesign/states/PermissionGate";
@@ -190,10 +192,11 @@ function Stepper({ current, steps }: StepperProps) {
 
 interface CourseSelectStepProps {
   selectedId: string | null;
+  selected: { name: string; dist: number; elev: number; climbs?: Array<{ gain: number; dist: number; cat: number }> } | null;
   onSelect: (id: string, course: { name: string; dist: number; elev: number; climbs?: Array<{ gain: number; dist: number; cat: number }> }) => void;
 }
 
-function CourseSelectStep({ selectedId, onSelect }: CourseSelectStepProps) {
+function CourseSelectStep({ selectedId, selected, onSelect }: CourseSelectStepProps) {
   const { t } = useTranslation('training');
   const { t: tCommon } = useTranslation('common');
   const difficultyLabels = {
@@ -205,6 +208,7 @@ function CourseSelectStep({ selectedId, onSelect }: CourseSelectStepProps) {
   const { courses, loading, error, retry, search, hasMore, loadingMore, loadMore } = useCourses();
   const [searchQuery, setSearchQuery] = useState("");
   const searchId = useId();
+  const found = useCourseSearch(searchQuery, search);
 
   if (loading) {
     return (
@@ -248,7 +252,13 @@ function CourseSelectStep({ selectedId, onSelect }: CourseSelectStepProps) {
     );
   }
 
-  const filtered = search(searchQuery);
+  // 서버 검색으로 고른 코스는 불러온 목록에 없다 — 검색어를 지워도 선택이 보이게 맨 앞에 둔다.
+  const filtered = !found.active && selectedId && selected && !found.results.some((c) => c.id === selectedId)
+    ? [{ id: selectedId, name: selected.name, distance: selected.dist * 1000, elevationGain: selected.elev, climbs: selected.climbs, regions: [] }, ...found.results]
+    : found.results;
+  const more = found.active
+    ? { visible: found.hasMore, loading: found.loadingMore, load: found.loadMore }
+    : { visible: hasMore, loading: loadingMore, load: loadMore };
 
   return (
     <Card padding="none" style={{ padding: "var(--space-4)" }}>
@@ -264,7 +274,7 @@ function CourseSelectStep({ selectedId, onSelect }: CourseSelectStepProps) {
             </div>
           </div>
           <label htmlFor={searchId} style={{ display: 'grid', gap: 'var(--space-1)', width: 'min(100%, 20rem)', minWidth: 0 }}>
-            <Text variant="bodySmall">{t('goals.courseSearchPlaceholder')}</Text>
+            <Text variant="bodySmall">{t('goals.courseSearchLabel')}</Text>
             <Input id={searchId} type="search" placeholder={t('goals.courseSearchPlaceholder')}
               value={searchQuery} onChange={event => setSearchQuery(event.target.value)}
               style={{ minHeight: 'var(--dim-button-height)' }} />
@@ -272,15 +282,8 @@ function CourseSelectStep({ selectedId, onSelect }: CourseSelectStepProps) {
         </div>
       </div>
 
-      {hasMore && <Button size="sm" variant="secondary" disabled={loadingMore} onClick={loadMore}>{t("common:button.more")}</Button>}
-
       {/* Course grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2" style={{ gap: "var(--space-2)", maxHeight: 400, overflowY: "auto", paddingRight: 'var(--space-1)' }}>
-        {filtered.length === 0 && searchQuery && (
-          <div style={{ gridColumn: "1 / -1", padding: 'var(--space-5)', textAlign: "center", color: "var(--ink-3)", fontSize: "var(--fs-sm)" }}>
-            {t('goals.courseSearchEmpty', { query: searchQuery })}
-          </div>
-        )}
         {filtered.map((c) => {
           const sel = c.id === selectedId;
           const distKm = (c.distance / 1000).toFixed(1);
@@ -351,6 +354,10 @@ function CourseSelectStep({ selectedId, onSelect }: CourseSelectStepProps) {
             </button>
           );
         })}
+        <div style={{ gridColumn: "1 / -1", textAlign: "center" }}>
+          <CourseSearchStatus search={found} query={searchQuery} />
+          {more.visible && <Button size="sm" variant="secondary" disabled={more.loading} onClick={() => void more.load()}>{t("common:button.more")}</Button>}
+        </div>
       </div>
 
       {/* 새 코스 만들기 */}
@@ -598,6 +605,7 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
           {step === 1 && (
             <div data-testid="K3-3-2"><CourseSelectStep
               selectedId={selectedCourseId}
+              selected={selectedCourse}
               onSelect={(id, course) => { setSelectedCourseId(id); setSelectedCourse(course); }}
             /></div>
           )}
