@@ -3,11 +3,12 @@ import SegmentSurface from "../features/segments/SegmentSurface";
 import SegmentClimbCategory from "../features/segments/SegmentClimbCategory";
 import GlossaryText from "../components/common/GlossaryText";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { localeTag } from "../utils/localeDate";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
+import ParentLink from "../components/ParentLink";
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, startAfter, where, type DocumentData, type QueryDocumentSnapshot } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { firestore, functions } from "../services/firebase";
@@ -175,6 +176,7 @@ function CreateSegmentContent() {
   const { t: tCommon } = useTranslation("common");
   const { user, loading: authLoading, signIn } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const activityId = searchParams.get("activityId");
   const climbPromotionRange = useMemo(() => readClimbPromotionRange(searchParams), [searchParams]);
@@ -440,7 +442,19 @@ function CreateSegmentContent() {
     stayLabel: t("unsaved.stay"),
     leaveLabel: t("unsaved.leave"),
   });
-  const leavePage = () => requestLeave(() => navigate(-1));
+  // 취소는 들어온 화면(예: 활동 상세)으로 돌아간다. 앱 안의 이전 기록이 없을 때(주소로 직접 진입)만 목록으로 간다.
+  const leavePage = () => requestLeave(() => {
+    if (location.key === "default") navigate("/explore/segments", { replace: true });
+    else navigate(-1);
+  });
+  const parentLink = <ParentLink to="/explore/segments" label={tCommon("nav.segments")} onClick={(event) => {
+    // 생성에 성공했으면 잃을 입력이 없다 — 그 화면에는 이탈 확인창도 없다.
+    if (createdSegmentId || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    // 제출 중에는 취소 버튼처럼 막는다 — 가드가 꺼진 사이 떠나면 실패를 확인할 수 없다.
+    if (submitting) return;
+    requestLeave(() => navigate("/explore/segments"));
+  }} />;
 
   const startKm = streams?.distance ? (streams.distance[rangeStart] ?? 0) / 1000 : 0;
   const endKm = streams?.distance ? (streams.distance[rangeEnd] ?? 0) / 1000 : 0;
@@ -506,6 +520,7 @@ function CreateSegmentContent() {
   if (!activityId) {
     return (
       <div className="space-y-4">
+        {parentLink}
         <div>
           <h1 className="text-[length:var(--fs-2xl)] font-bold">{t("createTitle")}</h1>
           <p className="text-[length:var(--ft-body-size)] mt-1" style={{ color: "var(--ink-3)" }}>
@@ -533,9 +548,6 @@ function CreateSegmentContent() {
             <div className="flex flex-wrap justify-center mt-5" style={{ gap: "var(--space-2)" }}>
               <Link to="/athlete/me/activities" className={buttonClass({ variant: "primary", size: "sm" })}>
                 {t("activityPicker.uploadAction")}
-              </Link>
-              <Link to="/explore/segments" className={buttonClass({ variant: "secondary", size: "sm" })}>
-                {t("button.goBack")}
               </Link>
             </div>
           </Card>
@@ -591,6 +603,8 @@ function CreateSegmentContent() {
             </Button>
           </div>
         )}
+        {/* 뒤로가기로 목록에 돌아와도 입력이 남아 있으면 상위 링크가 확인창을 띄운다. */}
+        {guardDialog}
       </div>
     );
   }
@@ -599,6 +613,7 @@ function CreateSegmentContent() {
   if (createdSegmentId) {
     return (
       <div className="space-y-6">
+        {parentLink}
         <Card padding="none" className="p-8 text-center">
           <div className="relative inline-flex items-center justify-center mb-6">
             <span className="absolute w-16 h-16 rounded-full bg-[var(--color-success)]/30 animate-ping" />
@@ -618,12 +633,6 @@ function CreateSegmentContent() {
             >
               {t("button.viewSegment")}
             </Link>
-            <button
-              onClick={() => navigate("/athlete/me")}
-              className={buttonClass({ variant: "ghost", className: "px-6 py-2.5 bg-[var(--bg-2)] text-[var(--ink-1)] font-medium rounded-[var(--r-lg)] hover:bg-[var(--bg-3)] transition-colors" })}
-            >
-              {t("button.goBack")}
-            </button>
           </div>
         </Card>
       </div>
@@ -633,6 +642,7 @@ function CreateSegmentContent() {
   // ── Main Render ──
   return (
     <div className="space-y-4">
+      {parentLink}
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -645,6 +655,7 @@ function CreateSegmentContent() {
         </div>
         <button
           onClick={leavePage}
+          disabled={submitting}
           className={buttonClass({ variant: "ghost", className: "text-[length:var(--ft-body-size)] text-[var(--ink-2)] hover:text-[var(--ink-0)] transition-colors" })}
         >
           {t("button.cancel")}
@@ -663,12 +674,6 @@ function CreateSegmentContent() {
       {!loadingStreams && streamError && (
         <div className="space-y-4">
           <Alert variant="danger"><Resolvable resolve={streamRetryable && activityId ? { onClick: () => { void loadActivityStreams(activityId); } } : undefined}>{streamError}</Resolvable></Alert>
-          <button
-            onClick={leavePage}
-            className={buttonClass({ variant: "ghost", className: "px-4 py-2 text-[length:var(--ft-body-size)] text-[var(--ink-2)] hover:text-[var(--ink-0)] transition-colors" })}
-          >
-            &larr; {t("button.goBack")}
-          </button>
         </div>
       )}
 
@@ -871,15 +876,6 @@ function CreateSegmentContent() {
             )}
           </div>
 
-          {/* Bottom nav */}
-          <div className="flex items-center">
-            <button
-              onClick={leavePage}
-              className={buttonClass({ variant: "ghost", className: "px-4 py-2 text-[length:var(--ft-body-size)] text-[var(--ink-2)] hover:text-[var(--ink-0)] transition-colors" })}
-            >
-              &larr; {t("button.goBack")}
-            </button>
-          </div>
         </>
       )}
       {guardDialog}

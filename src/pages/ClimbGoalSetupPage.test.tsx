@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import ClimbGoalSetupPage from "./ClimbGoalSetupPage";
@@ -33,5 +33,29 @@ describe("ClimbGoalSetupPage authentication readiness", () => {
     expect(screen.getByRole("button", { name: "climbGoal.loginAction" })).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(mocks.callable).not.toHaveBeenCalled();
+  });
+});
+
+describe("ClimbGoalSetupPage missing-input hint", () => {
+  const hint = "setupHint.invalid-climb-name";
+  beforeEach(() => { mocks.auth = { user: { isAnonymous: false }, loading: false }; });
+
+  it("stays hidden on the untouched form", () => {
+    view();
+    const submit = screen.getByRole("button", { name: "climbGoal.submit" });
+    expect(submit).toBeDisabled();
+    expect(submit).not.toHaveAccessibleDescription();
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["editing a field", () => fireEvent.change(screen.getByRole("spinbutton", { name: "climbGoal.duration" }), { target: { value: "30" } })],
+    ["leaving a field", () => fireEvent.blur(screen.getByRole("textbox", { name: "climbGoal.name" }))],
+    ["approaching the button", () => fireEvent.pointerEnter(screen.getByRole("button", { name: "climbGoal.submit" }).parentElement!)],
+  ])("appears after %s", (_action, act) => {
+    view();
+    act();
+    expect(screen.getByText(hint)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "climbGoal.submit" })).toHaveAccessibleDescription(hint);
   });
 });

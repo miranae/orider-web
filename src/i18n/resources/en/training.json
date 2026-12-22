@@ -116,7 +116,7 @@
     "prevMonth": "← Previous Month",
     "nextMonth": "Next Month →",
     "currentMonth": "This Month",
-    "import": "Upload",
+    "import": "Import",
     "monthlyBarTitle": "Monthly Daily Distance (km)",
     "weekNavigate": "Weekly TSS",
     "weekTSSLabel": "TSS",
@@ -550,7 +550,6 @@
     "minutesUnit": "min",
     "timeLabel": "Training time",
     "sessions": "Training sessions",
-    "weeklyPlan": "Weekly Plan",
     "showPastDays": "Show past {{count}} days",
     "hidePastDays": "Hide past days",
     "edit": "Edit",
@@ -1355,5 +1354,17 @@
     "expired": "Goal date passed · 0 weeks remaining to the goal date",
     "remaining": "{{count}} weeks remaining to the goal date",
     "expiredBadge": "Goal date passed"
+  },
+  "setupHint": {
+    "selectCourse": "Select a course to continue.",
+    "selectDate": "Set a target date to continue.",
+    "runDate": "Set a target date at least 4 weeks from today.",
+    "runTime": "Enter a target finish time.",
+    "invalid-climb-name": "Enter the climb name.",
+    "invalid-duration": "Enter an expected climb time of 3–240 minutes.",
+    "invalid-date": "Set a target date.",
+    "invalid-date-range": "Choose a target date 4 to 24 weeks from now.",
+    "invalid-wkg": "Enter a target W/kg from 1 to 8, or leave it blank.",
+    "invalid-sessions": "Enter 1–6 sessions per week."
   }
 }

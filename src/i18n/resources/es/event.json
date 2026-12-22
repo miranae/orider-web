@@ -872,5 +872,6 @@
   "race.going.hidden": "Otros: {{count}}",
   "race.going.note": "\"Voy\" solo se muestra en Orider. Inscríbete en la página oficial.",
   "race.going.mineEnded": "Fuiste",
-  "race.going.mineEndedWith": "Fuiste · {{distance}}"
+  "race.going.mineEndedWith": "Fuiste · {{distance}}",
+  "resultCount": "Eventos {{shown}} / {{total}}"
 }

@@ -1377,8 +1377,8 @@
   },
   "mobileLog": {
     "headerTitle": "運動紀錄",
-    "importBtn": "上傳",
-    "importAria": "上傳活動",
+    "importBtn": "匯入",
+    "importAria": "匯入活動",
     "tabMonth": "每月",
     "tabActivity": "活動",
     "recentActivity": "近期活動",
@@ -1434,13 +1434,13 @@
     "searchPlaceholder": "搜尋活動"
   },
   "import": {
-    "modalTitle": "上傳活動",
+    "modalTitle": "匯入活動",
     "fileSection": "選擇檔案",
     "fileHint": "選擇 FIT、GPX、TCX 或 ZIP 檔案",
     "fileFormatNote": "FIT · GPX · TCX 最大 10 MB／ZIP 最大 100 MB",
     "nameSection": "活動名稱",
     "namePlaceholder": "已上傳的活動",
-    "submit": "上傳",
+    "submit": "匯入",
     "submitBatch": "正在上傳多個檔案…",
     "submitSingle": "正在上傳檔案…",
     "errSizeOver": "檔案大小超過 {{limit}}",

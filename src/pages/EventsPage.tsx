@@ -687,9 +687,9 @@ export default function EventsPage() {
           <div className="event-advanced-filters__body">{advancedFilters}</div>
         </details>
 
-        <div className="event-result-count">
-          {filtered.length} / {events.length}
-        </div>
+        {events.length > 0 && <div className="event-result-count">
+          {t("resultCount", { shown: filtered.length, total: events.length })}
+        </div>}
       </div>
 
       <div className="flex items-center justify-between flex-wrap" style={{ gap: "var(--space-2)" }}>
@@ -700,7 +700,7 @@ export default function EventsPage() {
             </Chip>
           ))}
         </div>
-        <span data-testid="E3-1-2" className="event-view-count">{filtered.length} / {events.length}</span>
+        {events.length > 0 && <span data-testid="E3-1-2" className="event-view-count">{t("resultCount", { shown: filtered.length, total: events.length })}</span>}
         {view === "CALENDAR" && (
           <div className="flex items-center" style={{ gap: "var(--space-2)" }}>
             <Button data-testid="E3-3-1" size="sm" dense aria-label={t("view.previousMonth")} onClick={() => setCalendarMonth((month) => new Date(month.getFullYear(), month.getMonth() - 1, 1))}>←</Button>

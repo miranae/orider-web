@@ -1,3 +1,4 @@
+import ParentLink from "../components/ParentLink";
 import { preserveActionPosition } from "../utils/preserveActionPosition";
 import { isSportUiEnabled } from "../config/sportFeatures";
 import { useGoalFitnessInputs } from "../hooks/useGoalFitnessInputs";
@@ -5,7 +6,7 @@ import { GoalInputNotice } from "../components/training/GoalInputNotice";
 import GoalHub from "./GoalHub";
 import { normalizePlanSport } from "../hooks/usePlanModel";
 import { goalCreatedPath } from "../utils/internalReturnPath";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
@@ -395,15 +396,21 @@ function CourseSelectStep({ selectedId, selected, onSelect }: CourseSelectStepPr
 interface WizardFooterProps {
   step: number;
   canNext: boolean;
+  /** 비활성 "다음" 의 남은 조건 한 줄. */
+  nextHint: string | null;
   submitting: boolean;
+  onCancel?: () => void;
   onPrev: () => void;
   onNext: () => void;
   onStart: () => void;
 }
 
-function WizardFooter({ step, canNext, submitting, onPrev, onNext, onStart }: WizardFooterProps) {
+function WizardFooter({ step, canNext, nextHint, submitting, onCancel, onPrev, onNext, onStart }: WizardFooterProps) {
   const { t } = useTranslation('training');
+  const hintId = useId();
   return (
+    <>
+    {nextHint && <Text id={hintId} as="p" variant="caption" tone="secondary" style={{ marginTop: 'var(--space-4)', textAlign: 'end' }}>{nextHint}</Text>}
     <div onPointerDown={preserveActionPosition} className="mobile-form-actions"
       style={{
         display: "flex",
@@ -415,6 +422,7 @@ function WizardFooter({ step, canNext, submitting, onPrev, onNext, onStart }: Wi
         zIndex: 5,
       }}
     >
+      {onCancel && <Button variant="ghost" disabled={submitting} onClick={onCancel}>{t('common:button.cancel')}</Button>}
       <Button variant="ghost"
         onClick={onPrev}
         disabled={step === 1}
@@ -428,7 +436,7 @@ function WizardFooter({ step, canNext, submitting, onPrev, onNext, onStart }: Wi
         <Button variant="primary"
           onClick={onNext}
           disabled={!canNext}
-          style={{ opacity: canNext ? 1 : 0.4, cursor: canNext ? "pointer" : "not-allowed" }}
+          aria-describedby={nextHint ? hintId : undefined}
         >
           {t('footerButtons.next')}
         </Button>
@@ -438,6 +446,7 @@ function WizardFooter({ step, canNext, submitting, onPrev, onNext, onStart }: Wi
         </Button>
       )}
     </div>
+    </>
   );
 }
 
@@ -466,6 +475,7 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
     weeklySessions: 4,
   });
   const [submitting, setSubmitting] = useState(false);
+  const [runSubmitting, setRunSubmitting] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const notifyGoalChanged = usePlanGoalChangeNotifier();
 
@@ -515,10 +525,18 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
     ? calcFeasibility(selectedCourse.dist, selectedCourse.elev, selectedCourse.climbs, goalDetails, userFtp, userWeightKg, userTsb)
     : null;
 
-  const canNext =
-    step === 1 ? selectedCourseId !== null :
-    step === 2 ? goalDetails.eventDate !== "" :
-    true;
+  const nextHint =
+    step === 1 && selectedCourseId === null ? t('setupHint.selectCourse') :
+    step === 2 && goalDetails.eventDate === "" ? t('setupHint.selectDate') :
+    null;
+  const canNext = nextHint === null;
+  // 복귀 경로는 현재 종목을 유지한다 — 빠지면 GoalHub 가 기본 종목(사이클)을 보여 준다.
+  const goalsPath = `/coach/goals?sport=${discipline}`;
+  const cancel = embedded ? undefined : () => navigate(goalsPath, { replace: true });
+  // 생성 요청 중에는 취소 버튼처럼 상위 링크도 막는다 — 떠난 뒤 늦은 응답이 화면을 바꾸지 않게.
+  const blockParentLink = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (submitting || runSubmitting) event.preventDefault();
+  };
 
   if (authLoading) {
     return (
@@ -581,6 +599,7 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
     <div style={{ maxWidth: 1080, margin: "0 auto", padding: embedded ? "var(--space-4) 0 var(--space-6)" : "0 0 var(--space-12)" }}>
       {/* 공통 헤더 */}
       <div style={{ marginBottom: 'var(--space-4)', paddingTop: 28 }}>
+        {!embedded && <ParentLink to={goalsPath} label={tCommon('nav.goals')} onClick={blockParentLink} />}
         <div style={{ display: "flex", alignItems: "center", gap: 'var(--space-3)', marginBottom: "var(--space-1-5)", flexWrap: "wrap" }}>
           <Text as="div" variant="eyebrow">{eyebrowLabel}</Text>
           {!embedded && <DisciplineTabs disabledKeys={["swim"]} />}
@@ -594,7 +613,7 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
       </div>
 
       {/* Wizard (discipline에 따라 교체) */}
-      {discipline === 'run' && <RunGoalSetupWizard key="run" Stepper={Stepper} />}
+      {discipline === 'run' && <RunGoalSetupWizard key="run" Stepper={Stepper} onCancel={cancel} onSubmittingChange={setRunSubmitting} />}
       {discipline === 'swim' && <Text as="p" role="status" variant="body">{t('add.swimUnavailable')}</Text>}
       {discipline === 'bike' && (
         <>
@@ -659,6 +678,8 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
           <WizardFooter
             step={step}
             canNext={canNext}
+            nextHint={nextHint}
+            onCancel={cancel}
             submitting={submitting}
             onPrev={handlePrev}
             onNext={handleNext}

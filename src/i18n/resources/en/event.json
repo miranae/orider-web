@@ -872,5 +872,6 @@
   "race.going.hidden": "Others: {{count}}",
   "race.going.note": "\"I'm going\" is shown only in Orider. Register on the official page.",
   "race.going.mineEnded": "You went",
-  "race.going.mineEndedWith": "You went · {{distance}}"
+  "race.going.mineEndedWith": "You went · {{distance}}",
+  "resultCount": "Events {{shown}} / {{total}}"
 }

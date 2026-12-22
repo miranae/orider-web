@@ -24,12 +24,12 @@
     "localeUnits": "Idioma y unidades"
   },
   "theme": {
-    "label": "Tema",
+    "label": "Modo de pantalla",
     "labelDesc": "Modo de color de la pantalla. Sistema sigue la configuración de tu sistema operativo.",
     "system": "Sistema",
     "light": "Claro",
     "dark": "Oscuro",
-    "changed": "Tema cambiado a «{{label}}»"
+    "changed": "Modo de pantalla cambiado a «{{label}}»"
   },
   "profile": {
     "bodyInfo": "Medidas corporales",
@@ -438,8 +438,8 @@
       "timezoneReset": "Restablecer valor predeterminado",
       "timezoneSaved": "Zona horaria guardada",
       "timezoneSaveFailed": "No se pudo guardar la zona horaria. Inténtalo de nuevo en un momento.",
-      "cardDesignTheme": "Tema de diseño",
-      "fieldTheme": "Tema",
+      "cardDesignTheme": "Diseño",
+      "fieldTheme": "Diseño",
       "fieldThemeHint": "Cambia colores, esquinas y tipografía de una vez. Se aplica al instante.",
       "cardExport": "Exportar datos",
       "exportFormatLabel": "Formato predeterminado",

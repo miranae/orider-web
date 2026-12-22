@@ -9,6 +9,7 @@ import { collection, getCountFromServer, query, where } from "firebase/firestore
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { lazyTimed, beginNavigation } from "./services/routeTiming";
 import { useRouteVisitTelemetry } from "./hooks/useRouteVisitTelemetry";
+import { usePageView } from "./hooks/usePageView";
 import OfflineBanner from "./components/OfflineBanner";
 import { AppErrorFallback } from "./components/AppErrorFallback";
 
@@ -20,7 +21,7 @@ const queryClient = new QueryClient({
     },
   },
 });
-import { track, setAnalyticsUserId, setAnalyticsUserProperties } from "./services/analytics";
+import { setAnalyticsUserId, setAnalyticsUserProperties } from "./services/analytics";
 import { isoWeek, activityCountBucket30d } from "./utils/cohort";
 import Layout from "./components/Layout";
 import { LocaleProvider } from "./contexts/LocaleContext";
@@ -330,12 +331,7 @@ function StandardApp() {
 
   useRouteVisitTelemetry();
 
-  useEffect(() => {
-    track("page_view", {
-      page_path: location.pathname,
-      page_title: document.title,
-    });
-  }, [location]);
+  usePageView(location);
 
   // userId 동기화 (로그아웃 시 null로 초기화 → 동일 디바이스 새 유저로 카운트)
   useEffect(() => {

@@ -114,7 +114,7 @@
   "activityPicker.loading": "Carregando suas atividades...",
   "activityPicker.emptyTitle": "Nenhuma atividade disponível para criar segmento",
   "activityPicker.emptyDescription": "Envie um arquivo FIT, GPX ou TCX, ou importe atividades do Strava para criar um segmento.",
-  "activityPicker.uploadAction": "Enviar atividade",
+  "activityPicker.uploadAction": "Importar atividade",
   "error.notFound": "Segmento não encontrado.",
   "error.loginRequired": "É preciso entrar",
   "createAuth.title": "Entre para criar um segmento",

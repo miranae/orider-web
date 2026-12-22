@@ -80,7 +80,7 @@ it("submits the chosen file and privacy through the unchanged endpoint, then pre
   const file = new File(["mock-fit"], "run.fit", {type: "application/octet-stream"});
   fireEvent.change(screen.getByTestId("P1-3-1"), {target: {files: [file]}});
   fireEvent.click(screen.getByRole("radio", {name: "비공개"}));
-  fireEvent.click(screen.getByRole("button", {name: "업로드"}));
+  fireEvent.click(screen.getByRole("button", {name: "가져오기"}));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
   const [endpoint, request] = fetchMock.mock.calls[0]!;
   expect(endpoint).toBe("/api/v1/import/activity");
@@ -105,7 +105,7 @@ it("completion coach navigation clears the form without referencing an uninitial
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ok: true, json: async () => ({data: {activityId: "result-2"}})}));
   render(<MemoryRouter><ImportActivityModal open onClose={close} /></MemoryRouter>);
   fireEvent.change(screen.getByTestId("P1-3-1"), {target: {files: [new File(["sample"], "run.fit")]}});
-  fireEvent.click(screen.getByRole("button", {name: "업로드"}));
+  fireEvent.click(screen.getByRole("button", {name: "가져오기"}));
   await waitFor(() => expect(screen.getByRole("dialog")).toHaveAccessibleName("처리 완료"));
   const coachLink = screen.getByRole("link", {name: /코치에서 보기/});
   expect(coachLink).toHaveAttribute("href", "/ko/coach/condition");
@@ -119,7 +119,7 @@ it.each([["run.fit", "activity"], ["activities.zip", "batch"]])("uploads %s to t
   vi.stubGlobal("fetch", fetchMock);
   render(<MemoryRouter><ImportActivityModal open onClose={vi.fn()} /></MemoryRouter>);
   fireEvent.change(screen.getByTestId("P1-3-1"), { target: { files: [new File(["synthetic"], filename)] } });
-  fireEvent.click(screen.getByRole("button", { name: "업로드" }));
+  fireEvent.click(screen.getByRole("button", { name: "가져오기" }));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
   expect(fetchMock).toHaveBeenCalledWith(`https://orider.co.kr/api/v1/import/${route}`, expect.objectContaining({ method: "POST", headers: { Authorization: "Bearer test-only-token" } }));
   await waitFor(() => expect(screen.getByRole("dialog")).toHaveAccessibleName("처리 완료"));
@@ -133,7 +133,7 @@ it.each(["ride.fit", "rides.zip"])("imports %s privately by default in the app",
   vi.stubGlobal("fetch", fetchMock);
   render(<MemoryRouter><ImportActivityModal open onClose={vi.fn()} /></MemoryRouter>);
   fireEvent.change(screen.getByTestId("P1-3-1"), { target: { files: [new File(["synthetic"], filename)] } });
-  fireEvent.click(screen.getByRole("button", { name: "업로드" }));
+  fireEvent.click(screen.getByRole("button", { name: "가져오기" }));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
   expect((fetchMock.mock.calls[0]![1].body as FormData).get("visibility")).toBe("private");
 });
@@ -163,7 +163,7 @@ it("locks only while open and restores the previous body styles and scroll posit
 
 function selectFileAndUpload() {
   fireEvent.change(screen.getByTestId("P1-3-1"), { target: { files: [new File(["synthetic"], "ride.fit")] } });
-  fireEvent.click(screen.getByRole("button", { name: "업로드" }));
+  fireEvent.click(screen.getByRole("button", { name: "가져오기" }));
 }
 
 it.each(["different-user", "same-user-new-session", "app", "close", "host-approval"])("prevents dispatch after token wait when %s changes", async change => {
@@ -218,7 +218,7 @@ it.each(["success", "failure", "json"])("drops late %s and aborts transport on a
   expect(screen.queryByRole("button", { name: "가져온 기록 보기" })).not.toBeInTheDocument();
   expect(mocks.toast).not.toHaveBeenCalled();
   expect(mocks.navigate).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "업로드" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "가져오기" })).toBeEnabled();
 });
 
 it("clears the form and aborts immediately on SDK logout before context rerenders", async () => {
@@ -265,7 +265,7 @@ it("preserves the chosen file for a real network failure and retries in the same
   selectFileAndUpload();
   await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("network failure"));
   expect(screen.getByText("ride.fit")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "업로드" }));
+  fireEvent.click(screen.getByRole("button", { name: "가져오기" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "가져온 기록 보기" })).toBeInTheDocument());
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });

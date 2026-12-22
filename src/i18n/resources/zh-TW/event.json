@@ -872,5 +872,6 @@
   "race.going.hidden": "其他 {{count}} 人",
   "race.going.note": "「我要參加」只在 Orider 內顯示。請到官方頁面報名。",
   "race.going.mineEnded": "我參加了",
-  "race.going.mineEndedWith": "我參加了 {{distance}}"
+  "race.going.mineEndedWith": "我參加了 {{distance}}",
+  "resultCount": "活動 {{shown}} / {{total}}"
 }

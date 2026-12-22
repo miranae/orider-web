@@ -1377,8 +1377,8 @@
   },
   "mobileLog": {
     "headerTitle": "Activity Log",
-    "importBtn": "Upload",
-    "importAria": "Upload activity",
+    "importBtn": "Import",
+    "importAria": "Import activity",
     "tabMonth": "Monthly",
     "tabActivity": "Activities",
     "recentActivity": "Recent activities",
@@ -1434,13 +1434,13 @@
     "searchPlaceholder": "Search activities"
   },
   "import": {
-    "modalTitle": "Upload activity",
+    "modalTitle": "Import activity",
     "fileSection": "Select file",
     "fileHint": "Select a FIT, GPX, TCX, or ZIP file",
     "fileFormatNote": "FIT · GPX · TCX up to 10 MB / ZIP up to 100 MB",
     "nameSection": "Activity name",
     "namePlaceholder": "Uploaded activity",
-    "submit": "Upload",
+    "submit": "Import",
     "submitBatch": "Uploading files…",
     "submitSingle": "Uploading file…",
     "errSizeOver": "File size exceeds {{limit}}",

@@ -24,12 +24,12 @@
     "localeUnits": "Idioma e unidades"
   },
   "theme": {
-    "label": "Tema",
+    "label": "Modo de tela",
     "labelDesc": "Modo de cor da tela. \"Sistema\" segue a configuração do seu sistema operacional.",
     "system": "Sistema",
     "light": "Claro",
     "dark": "Escuro",
-    "changed": "Tema alterado para '{{label}}'"
+    "changed": "Modo de tela alterado para '{{label}}'"
   },
   "profile": {
     "bodyInfo": "Medidas corporais",
@@ -438,8 +438,8 @@
       "timezoneReset": "Restaurar padrão",
       "timezoneSaved": "Fuso horário salvo",
       "timezoneSaveFailed": "Não foi possível salvar o fuso horário. Tente novamente em instantes.",
-      "cardDesignTheme": "Tema de design",
-      "fieldTheme": "Tema",
+      "cardDesignTheme": "Design",
+      "fieldTheme": "Design",
       "fieldThemeHint": "Troque cores, cantos e tipografia de uma só vez. O efeito é imediato.",
       "cardExport": "Exportar dados",
       "exportFormatLabel": "Formato padrão",

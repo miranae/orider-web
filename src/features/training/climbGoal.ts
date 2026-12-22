@@ -28,14 +28,25 @@ export function climbGoalDateBounds(nowMs: number = Date.now()) {
   };
 }
 
-export function buildClimbGoalRequest(input: ClimbGoalInput, nowMs: number = Date.now()) {
+export type ClimbGoalIssue =
+  | 'invalid-climb-name' | 'invalid-duration' | 'invalid-date' | 'invalid-date-range'
+  | 'invalid-wkg' | 'invalid-sessions';
+
+/** 남은 입력 조건 중 첫 번째. 버튼 활성 여부·안내 문구·요청 생성이 같은 판정을 쓴다. */
+export function climbGoalInputIssue(input: ClimbGoalInput, nowMs: number = Date.now()): ClimbGoalIssue | null {
   const climbName = input.climbName.trim();
-  if (!climbName || climbName.length > 80) throw new Error('invalid-climb-name');
-  if (!Number.isFinite(input.climbDurationMin) || input.climbDurationMin < 3 || input.climbDurationMin > 240) throw new Error('invalid-duration');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.targetDate)) throw new Error('invalid-date');
+  if (!climbName || climbName.length > 80) return 'invalid-climb-name';
+  if (!Number.isFinite(input.climbDurationMin) || input.climbDurationMin < 3 || input.climbDurationMin > 240) return 'invalid-duration';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.targetDate)) return 'invalid-date';
   const targetMs = new Date(`${input.targetDate}T00:00:00+09:00`).getTime();
-  if (targetMs < nowMs + 4 * WEEK_MS || targetMs > nowMs + 24 * WEEK_MS) throw new Error('invalid-date-range');
-  if (input.targetWkg != null && (!Number.isFinite(input.targetWkg) || input.targetWkg < 1 || input.targetWkg > 8)) throw new Error('invalid-wkg');
-  if (!Number.isInteger(input.weeklySessions) || input.weeklySessions < 1 || input.weeklySessions > 6) throw new Error('invalid-sessions');
-  return { goalType: 'climb' as const, ...input, climbName };
+  if (targetMs < nowMs + 4 * WEEK_MS || targetMs > nowMs + 24 * WEEK_MS) return 'invalid-date-range';
+  if (input.targetWkg != null && (!Number.isFinite(input.targetWkg) || input.targetWkg < 1 || input.targetWkg > 8)) return 'invalid-wkg';
+  if (!Number.isInteger(input.weeklySessions) || input.weeklySessions < 1 || input.weeklySessions > 6) return 'invalid-sessions';
+  return null;
+}
+
+export function buildClimbGoalRequest(input: ClimbGoalInput, nowMs: number = Date.now()) {
+  const issue = climbGoalInputIssue(input, nowMs);
+  if (issue) throw new Error(issue);
+  return { goalType: 'climb' as const, ...input, climbName: input.climbName.trim() };
 }

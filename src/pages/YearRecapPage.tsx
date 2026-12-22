@@ -1,3 +1,4 @@
+import ParentLink from "../components/ParentLink";
 import SignInRequired from "../components/SignInRequired";
 import { isSportUiEnabled } from "../config/sportFeatures";
 import { useMemo, useState } from "react";
@@ -102,6 +103,7 @@ export default function YearRecapPage() {
 
   return (
     <div data-testid="P2-4-1" className="recap-page">
+      <ParentLink to="/athlete/me" label={t("common:nav.profile")} />
       {/* 헤더 + 연도 선택 */}
       <div data-testid="P2-0" className="recap-header">
         <div>

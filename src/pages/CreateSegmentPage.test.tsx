@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { getDocs } from "firebase/firestore";
+import { Link, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mockSignInWithPopup, resetAllMocks, setCallableImplementation, setCollectionDocs, setDocData } from "../__tests__/mocks/firebase";
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
@@ -87,6 +88,35 @@ describe("CreateSegmentPage", () => {
     await waitFor(() => expect(calls).toBe(2));
     const noGps = await screen.findByText("이 활동에 GPS 데이터가 없습니다");
     expect(noGps.closest("button")).toBeNull();
+  });
+
+  describe("cancel returns to where the user came from", () => {
+    const routes = (
+      <Routes>
+        <Route path="/:lang/activity/:id" element={<Link to="/ko/segment/create?activityId=ride-1">세그먼트 만들기</Link>} />
+        <Route path="/:lang/segment/create" element={<CreateSegmentPage />} />
+        <Route path="/:lang/explore/segments" element={<p>세그먼트 목록 화면</p>} />
+      </Routes>
+    );
+    beforeEach(() => {
+      setDocData("activities/ride-1", { userId: "test-uid", description: "스트림 활동", startTime: 1700000000000 });
+      setCallableImplementation("getActivityStreamsForSegment", () => ({ data: { latlng: [] } }));
+    });
+
+    it("goes back to the activity detail it was opened from", async () => {
+      renderWithProviders(routes, { authenticated: true, route: "/ko/activity/ride-1" });
+      fireEvent.click(screen.getByRole("link", { name: "세그먼트 만들기" }));
+      fireEvent.click(await screen.findByRole("button", { name: "취소" }));
+      expect(await screen.findByRole("link", { name: "세그먼트 만들기" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "취소" })).toBeNull();
+      expect(screen.queryByText("세그먼트 목록 화면")).toBeNull();
+    });
+
+    it("falls back to the segment list when opened directly by address", async () => {
+      renderWithProviders(routes, { authenticated: true, route: "/ko/segment/create?activityId=ride-1" });
+      fireEvent.click(await screen.findByRole("button", { name: "취소" }));
+      expect(await screen.findByText("세그먼트 목록 화면")).toBeInTheDocument();
+    });
   });
 
   it("disables activities without distance or route and still reaches older ones", async () => {

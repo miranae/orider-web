@@ -1377,8 +1377,8 @@
   },
   "mobileLog": {
     "headerTitle": "Registro de actividades",
-    "importBtn": "Subir",
-    "importAria": "Subir actividad",
+    "importBtn": "Importar",
+    "importAria": "Importar actividad",
     "tabMonth": "Mensual",
     "tabActivity": "Actividades",
     "recentActivity": "Actividades recientes",
@@ -1434,13 +1434,13 @@
     "searchPlaceholder": "Buscar actividades"
   },
   "import": {
-    "modalTitle": "Subir actividad",
+    "modalTitle": "Importar actividad",
     "fileSection": "Seleccionar archivo",
     "fileHint": "Selecciona un archivo FIT, GPX, TCX o ZIP",
     "fileFormatNote": "FIT · GPX · TCX hasta 10 MB / ZIP hasta 100 MB",
     "nameSection": "Nombre de la actividad",
     "namePlaceholder": "Actividad subida",
-    "submit": "Subir",
+    "submit": "Importar",
     "submitBatch": "Subiendo archivos…",
     "submitSingle": "Subiendo archivo…",
     "errSizeOver": "El archivo supera {{limit}}",

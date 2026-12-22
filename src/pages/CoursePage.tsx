@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { buildOriderSharePayload, shareOrCopy } from "../features/share/oriderShareText";
 import { localeTag } from "../utils/localeDate";
 import TabNav from "../components/TabNav";
+import ParentLink from "../components/ParentLink";
 const LabPage = lazy(() => import("./LabPage"));
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
@@ -963,25 +964,29 @@ function CoursePageContent() {
     loading: waitingForCourse, error: courseError,
     reason: courseError ? undefined : !course || course.deletedAt ? "not_found" : courseUnavailable ? "denied" : undefined,
   });
+  // 호스트가 뒤로가기를 맡지 않는 임베드에서는 웹 링크가 유일한 복귀 수단이다.
+  const parentLink = !hostBack && <ParentLink to="/explore/courses" label={t("common:nav.courses")} showInEmbed />;
+
   if (waitingForCourse) {
     return (
       <div className="site-shell" style={{ ...COURSE_PAGE_STACK_STYLE, gap: "var(--space-4)", paddingBlock: "var(--space-4)" }}>
+        {parentLink}
         <LoadingSkeleton kind="chart" />
         <LoadingSkeleton kind="list" count={3} />
       </div>
     );
   }
 
-  if (courseError) return <ErrorState title={t("error.loadFailed")} onRetry={retryCourse} />;
+  if (courseError) return <div className="site-shell">{parentLink}<ErrorState title={t("error.loadFailed")} onRetry={retryCourse} /></div>;
 
   if (courseUnavailable) {
     return (
       <div className="max-w-xl mx-auto py-16">
+        {parentLink}
         <EmptyState
           icon={<MapPinned size={ICON_SIZE.lg} />}
           title={t("error.notFound")}
           description={course?.deletedAt || course?.hidden ? t("error.deleted") : undefined}
-          actions={hostBack ? undefined : [{ label: t("button.courseList"), variant: "primary", href: "/explore/courses" }]}
         />
       </div>
     );
@@ -1123,6 +1128,7 @@ function CoursePageContent() {
   return (
 <GlossaryProvider scopeKey={`${courseId}:${detailTab}`}>
     <div className="site-shell course-detail-surface" style={COURSE_PAGE_STACK_STYLE}>
+      {parentLink}
       {/* Toast (portal to body to avoid Leaflet stacking context) */}
       {toast && createPortal(
         <div className="fixed top-4 left-1/2 -translate-x-1/2 text-[length:var(--fs-sm)] rounded-[var(--r-lg)]" style={COURSE_TOAST_STYLE}>
@@ -1562,16 +1568,6 @@ function CoursePageContent() {
       {canPrepare && detailTab === "prepare" && <CourseRidePlanSection courseId={courseId ?? course.id} isOwner={isOwner} user={user}
         onSignIn={() => { void signIn(); }} />}
 
-      {/* Back */}
-      {!hostBack && <div className="flex items-center">
-        <Link
-          to="/explore/courses"
-          className="text-[length:var(--fs-sm)] transition-colors hover:underline"
-          style={{ color: "var(--ink-3)", padding: "var(--space-2) var(--space-4)" }}
-        >
-          &larr; {t("button.courseList")}
-        </Link>
-      </div>}
     </div></GlossaryProvider>
   );
 }

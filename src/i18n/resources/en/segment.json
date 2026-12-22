@@ -114,7 +114,7 @@
   "activityPicker.loading": "Loading your activities...",
   "activityPicker.emptyTitle": "No activities available for segment creation",
   "activityPicker.emptyDescription": "Upload a FIT, GPX, or TCX file, or import Strava activities to create a segment.",
-  "activityPicker.uploadAction": "Upload activity",
+  "activityPicker.uploadAction": "Import activity",
   "error.notFound": "Segment not found.",
   "error.loginRequired": "Sign in required",
   "createAuth.title": "Sign in to create a segment",

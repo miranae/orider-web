@@ -1,3 +1,4 @@
+import ParentLink from "../components/ParentLink";
 /**
  * LabPage ('실험실') — 코스/세그먼트 시뮬레이터 (#287).
  *
@@ -349,6 +350,7 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
 <GlossaryProvider scopeKey={`course-calculator:${selectedId}:${mode}`}>
     <div className={embedded ? "course-prepare-embedded" : undefined} data-testid={embedded ? "course-prepare-calculator" : undefined} style={{ maxWidth: embedded ? "100%" : 760, margin: "0 auto", padding: embedded ? 0 : "var(--space-4)" }}>
       <Stack gap="var(--space-4)">
+        {!embedded && <ParentLink to="/explore/courses" label={t("common:nav.courses")} />}
         {!embedded && <div>
           <Text as="h1" variant="title">
             {t("title")}

@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { formatSegmentRegion } from "../utils/regionName";
 import { localeTag } from "../utils/localeDate";
 import TabNav from "../components/TabNav";
+import ParentLink from "../components/ParentLink";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { collection, query, orderBy, where, getDocs, limit, addDoc, onSnapshot } from "firebase/firestore";
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
@@ -420,6 +421,7 @@ function SegmentDetailContent() {
   if (segLoading) {
     return (
       <div className="site-shell" style={SEGMENT_PAGE_STACK_STYLE}>
+        <ParentLink to="/explore/segments" label={t("common:nav.segments")} />
         <div className="h-[28rem] rounded-[var(--r-lg)] animate-pulse" style={{ background: "var(--bg-3)" }} />
         <Card>
           <div className="h-8 rounded-[var(--r-sm)] w-1/3 animate-pulse" style={{ background: "var(--bg-3)" }} />
@@ -442,13 +444,13 @@ function SegmentDetailContent() {
   }
 
   // 불러오기 실패를 「찾을 수 없음」으로 보이지 않는다 — 오류 문구를 누르면 다시 불러온다.
-  if (!segment && segError) return <ErrorState resolve={{ onClick: retrySegment }} />;
+  if (!segment && segError) return <div className="site-shell"><ParentLink to="/explore/segments" label={t("common:nav.segments")} /><ErrorState resolve={{ onClick: retrySegment }} /></div>;
 
   if (!segment) {
     return (
       <div className="text-center" style={{ color: "var(--ink-3)", paddingBlock: "var(--space-8)" }}>
+        <ParentLink to="/explore/segments" label={t("common:nav.segments")} />
         <p className="text-[length:var(--fs-lg)]">{t("error.notFound")}</p>
-        <Link to="/" className="text-[length:var(--ft-body-size)] inline-block hover:underline" style={{ color: "var(--lime)", marginTop: "var(--space-2)" }}>{t("button.goBack")}</Link>
       </div>
     );
   }
@@ -463,6 +465,8 @@ function SegmentDetailContent() {
         </div>,
         document.body,
       )}
+
+      <ParentLink to="/explore/segments" label={t("common:nav.segments")} />
 
       {/* Header */}
       <Card data-testid="D3-0">

@@ -19,7 +19,14 @@
 }
 .ds-btn:hover:not(:disabled) { background: var(--bg-3); }
 .ds-btn:active:not(:disabled) { transform: translateY(var(--dim-divider-thickness)); filter: brightness(.96); }
-.ds-btn:disabled { opacity: .45; cursor: not-allowed; }
+.ds-btn:disabled { cursor: not-allowed; }
+/* 비활성은 variant 와 무관한 중립 바탕·글자 — 흐린 primary 가 secondary 와 헷갈리지 않게 한다(#2466).
+ * 뒤에 선언된 variant 조합(.ds-btn--compact.ds-btn--ghost 등)보다 앞서도록 :disabled 를 겹쳐 쓴다.
+ * 로딩 중인 외부 계정 버튼은 제공자 색을 유지한다. */
+.ds-btn:disabled:disabled:not(.ds-btn--discord.ds-btn--loading) { background: var(--bg-3); color: var(--ink-3); border-color: var(--line-soft); }
+/* 바탕이 없는 variant 는 비활성에서도 바탕을 채우지 않는다 — 활성일 때보다 눈에 띄지 않게. */
+.ds-btn.ds-btn--ghost:disabled:disabled:not(.ds-btn--compact) { background: transparent; border-color: transparent; }
+.ds-btn.ds-btn--outline:disabled:disabled:disabled { background: transparent; }
 .ds-btn:focus-visible { outline: var(--space-0-5) solid var(--accent); outline-offset: var(--space-0-5); }
 .ds-btn--primary { background: var(--control-primary-fill); color: var(--primary-fg); font-weight: var(--ft-subtitle-weight); }
 .ds-btn--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--control-primary-fill) 92%, var(--ink-0)); }
@@ -725,7 +732,8 @@ select.ds-select--filter[aria-invalid="true"] { border-color: var(--color-error)
 .ds-toggle-controls--axis .ds-btn__label { min-width: 0; }
 /* HIG 세그먼트 컨트롤: 32 높이(안쪽 28), 13, 항목 모서리 7, 한 줄. 터치 영역은 .ds-btn::after 가 44 로 확장. */
 .ds-toggle-controls--axis .ds-toggle-button { height: 28px; min-height: 28px; min-width: 0; padding: 0 var(--space-3); border-radius: 7px; font-size: var(--fs-xs); font-weight: var(--ft-body-weight); line-height: 1.2; color: var(--ink-2); background: transparent; border-color: transparent; white-space: nowrap; }
-.ds-toggle-controls--axis .ds-toggle-button:disabled { color: var(--ink-4); opacity: 1; }
+/* .ds-btn 까지 붙여 공통 비활성 규칙(0,5,0)과 명시도를 맞추고, 뒤에 선언돼 이긴다. */
+.ds-toggle-controls--axis .ds-btn.ds-toggle-button:disabled:disabled { background: transparent; border-color: transparent; color: var(--ink-4); }
 /* 선택은 칩·주요 버튼과 같은 청록 채움 — 흰 칸은 트랙(--control-fill)과 대비가 약 1.26:1 이라 다크에서는 사라졌다.
    .ds-btn 까지 붙여 호버 규칙(.ds-btn.ds-toggle-button:hover)보다 뒤에서 이기게 한다. */
 .ds-toggle-controls--axis .ds-btn.ds-toggle-button:is([aria-pressed="true"], [aria-selected="true"]) { background: var(--control-primary-fill); color: var(--primary-fg); box-shadow: none; font-weight: var(--ft-subtitle-weight); }

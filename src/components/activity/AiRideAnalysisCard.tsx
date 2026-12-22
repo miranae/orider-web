@@ -257,7 +257,7 @@ export default function AiRideAnalysisCard({ activityId, enabled, sport = "ride"
   const narrativeEnabled = enabled && getRuntimeConfig().appEnvironment !== "stage";
   const canGenerate = isActivityOwner && !!user && !user.isAnonymous;
   const peek = useActivityNarrativePeek(activityId, narrativeEnabled, lang);
-  // 2단계: 사용자가 "분석시작"을 눌렀을 때만 full 생성 호출.
+  // 2단계: 사용자가 "분석 시작"을 눌렀을 때만 full 생성 호출.
   //   인증된 소유자의 명시적 조작만 생성 요청으로 이어진다.
   const scope = `${activityId}:${lang}:${user?.uid ?? "anonymous"}:${captureActivityNarrativeSession(narrativeServices).key}`;
   const [triggerScope, setTriggerScope] = useState<string | null>(null);
@@ -321,7 +321,7 @@ export default function AiRideAnalysisCard({ activityId, enabled, sport = "ride"
     );
   }
 
-  // peek miss: 아직 분석 없음 → "분석시작" 버튼 또는 생성 중 스피너.
+  // peek miss: 아직 분석 없음 → "분석 시작" 버튼 또는 생성 중 스피너.
   // 소유자의 캐시가 없을 때만 명시적 생성 또는 기존 소유자 요약을 표시한다.
   if (peek.cacheMiss && !triggerFull && !data) {
     if (previewSummary) {

@@ -872,5 +872,6 @@
   "race.going.hidden": "ほか {{count}}人",
   "race.going.note": "「参加します」はOrider内だけの表示です。大会の申し込みは公式ページで行ってください。",
   "race.going.mineEnded": "参加しました",
-  "race.going.mineEndedWith": "{{distance}}で参加しました"
+  "race.going.mineEndedWith": "{{distance}}で参加しました",
+  "resultCount": "イベント {{shown}} / {{total}}"
 }

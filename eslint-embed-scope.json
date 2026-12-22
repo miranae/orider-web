@@ -70,6 +70,7 @@
   "src/components/LocalizedLink.tsx",
   "src/components/MetabolismCard.tsx",
   "src/components/Modal.tsx",
+  "src/components/ParentLink.tsx",
   "src/components/PowerCurveChart.tsx",
   "src/components/RouteMap.tsx",
   "src/components/SafeImage.tsx",

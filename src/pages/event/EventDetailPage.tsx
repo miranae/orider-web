@@ -1,3 +1,4 @@
+import Avatar from "../../components/Avatar";
 import { useEmbeddedContent } from "../../embedded/surfaceLoading";
 import { lazyWithRetry as lazy } from "../../utils/lazyWithRetry";
 import { publicEventUrl } from "../../features/event/share/publicEventUrl";
@@ -1219,21 +1220,7 @@ export default function EventDetailPage() {
               <div className="flex flex-col" style={{ gap: "var(--space-2)" }}>
                 {recentParticipants.map((p) => (
                   <div key={p.uid} className="flex items-center" style={{ gap: "var(--space-2)" }}>
-                    <div
-                      style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: "50%",
-                        background: "var(--bg-3)",
-                        display: "grid",
-                        placeItems: "center",
-                        fontSize: "var(--fs-xs)",
-                        color: "var(--ink-2)",
-                        fontWeight: 500,
-                      }}
-                    >
-                      {p.nickname.charAt(0)}
-                    </div>
+                    <Avatar name={p.nickname} size="sm" />
                     <div className="flex-1 min-w-0">
                       <div className="text-[length:var(--fs-xs)] truncate" style={{ color: "var(--ink-1)" }}>{p.nickname}</div>
                       {p.category && <div style={{ color: "var(--ink-3)", fontSize: "var(--fs-xs)" }}>{p.category}</div>}

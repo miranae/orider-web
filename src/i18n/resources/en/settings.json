@@ -24,12 +24,12 @@
     "localeUnits": "Language & Units"
   },
   "theme": {
-    "label": "Theme",
+    "label": "Appearance",
     "labelDesc": "Display color mode. System follows your OS setting.",
     "system": "System",
     "light": "Light",
     "dark": "Dark",
-    "changed": "Theme changed to '{{label}}'"
+    "changed": "Appearance changed to '{{label}}'"
   },
   "profile": {
     "bodyInfo": "Body measurements",
@@ -438,8 +438,8 @@
       "timezoneReset": "Reset to default",
       "timezoneSaved": "Time zone saved",
       "timezoneSaveFailed": "Could not save the time zone. Please try again in a moment.",
-      "cardDesignTheme": "Design theme",
-      "fieldTheme": "Theme",
+      "cardDesignTheme": "Design",
+      "fieldTheme": "Design",
       "fieldThemeHint": "Swap colors, corners and type in one go. Takes effect immediately.",
       "cardExport": "Export data",
       "exportFormatLabel": "Default format",
