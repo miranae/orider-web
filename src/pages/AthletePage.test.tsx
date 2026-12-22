@@ -583,6 +583,28 @@ describe("AthletePage", () => {
     expect(share.parentElement).toBe(edit.parentElement);
   });
 
+  it("keeps the own-profile route tabs above the content tabs on every content tab", async () => {
+    renderWithProviders(<AthletePage />, { authenticated: true, user: { uid: "athlete-1" } });
+    const photos = await screen.findByRole("tab", { name: "활동 사진", exact: true });
+    const routeTab = screen.getByRole("link", { name: "프로필", exact: true });
+    expect(routeTab.compareDocumentPosition(photos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(photos);
+    expect(screen.getByRole("link", { name: "장비", exact: true })).toBeInTheDocument();
+  });
+
+  it("does not show the own-profile route tabs on another athlete's profile", async () => {
+    setDocData("users_public/athlete-1", { ...createMockProfile(), nickname: "Public profile", profilePublic: true });
+    renderWithProviders(<AthletePage />, { authenticated: true, user: { uid: "viewer" } });
+    await screen.findByRole("tab", { name: "활동 사진", exact: true });
+    expect(screen.queryByRole("link", { name: "장비", exact: true })).not.toBeInTheDocument();
+  });
+
+  it("leaves the own-profile route tabs to the embedding app when it supplies its own", async () => {
+    renderWithProviders(<AthletePage ownTabs={{ active: "profile", nav: <nav aria-label="app tabs" />, content: null }} />, { authenticated: true, user: { uid: "athlete-1" } });
+    expect(await screen.findByRole("navigation", { name: "app tabs" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "장비", exact: true })).not.toBeInTheDocument();
+  });
+
   it("does not show friend action for own profile", async () => {
     renderWithProviders(<AthletePage />, {
       authenticated: true,

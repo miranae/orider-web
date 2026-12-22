@@ -23,7 +23,7 @@ const PaneApp = lazy(() => import("../components/settings/PaneApp").then(module 
 const PaneDeveloper = lazy(() => import("../components/settings/PaneDeveloper").then(module => ({ default: module.PaneDeveloper })));
 import { LocalizedLink } from "../components/LocalizedLink";
 import { LegacySettingsRedirect } from "../components/routing/LegacyRedirect";
-import { Text } from "../theme/components";
+import { buttonClass, Text } from "../theme/components";
 import { NAV_GROUPS, settingsTabPath, type SectionId } from "../components/settings/settingsNavigation";
 import { ICON_SIZE } from "../theme/tokens/icon";
 
@@ -132,6 +132,8 @@ export default function SettingsPage({ tab }: { tab?: SectionId }) {
 
       <main className="settings-main">
         <div className="settings-content-header">
+          {/* 프로필의 연필로 들어오는 화면이라 돌아가는 길을 둔다(#2516). 직접 진입해도 동작하게 고정 경로로 잇는다. */}
+          {section === "account" && <LocalizedLink to="/athlete/me" className={`${buttonClass({ variant: "ghost", size: "sm" })} self-start`}><ChevronLeft size={ICON_SIZE.sm} aria-hidden="true" />{t("nav.backToProfile")}</LocalizedLink>}
           {currentGroup && <Text as="div" variant="eyebrow">{t(currentGroup.titleKey)}</Text>}
           <h2>{current && t(current.labelKey)}</h2>
           <p>{current && t(current.hintKey)}</p>
