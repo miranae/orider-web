@@ -5,7 +5,7 @@ import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { SEARCH_PAGE_SIZE, usePagedSearch } from "../hooks/usePagedSearch";
 import "../features/courses/course-review.css";
-import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { stripLangPrefix } from "../i18n/detector";
 import { useTranslation } from "react-i18next";
@@ -135,6 +135,10 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
   const [mobileMapOpen, setMobileMapOpen] = useState(false);
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const isDesktop = useMediaQuery("(min-width: 64rem)"); // Tailwind lg — 지도·목록이 나란히 놓이는 폭
+  const resultsAreaRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  // 지도를 열기 직전의 스크롤 위치. 화면 구성에 따라 스크롤하는 요소가 달라 목록과 그 조상을 모두 기억한다.
+  const savedScrollRef = useRef<Array<[Element, number]>>([]);
   const searchPolylineCache = useRef<Map<string, LatLngTuple[]>>(new Map());
   const searchPolylineValueCache = useRef<Map<string, string>>(new Map());
   const mapUnavailable = !mapboxToken || mapFailed;
@@ -145,6 +149,15 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
     setSelectedId(null);
     setHoveredId(null);
   }, [queryParam]);
+  // 지도를 연 채 조건을 바꾸면 예전 위치는 뜻이 없다 — 접을 때 목록 처음을 보인다.
+  useEffect(() => {
+    savedScrollRef.current = savedScrollRef.current.map(([element]) => [element, 0]);
+  }, [searchQuery, mineOnly, sortMode, sportFilter, surfaceFilter, difficultyFilter, distanceMinKm, distanceMaxKm, elevationMinM, elevationMaxM, regionFilter, radiusKm]);
+  // 지도는 목록 맨 위에 열리므로 그리기 전에 그 자리로 옮기고, 접으면 보던 위치로 돌아온다(#2487).
+  useLayoutEffect(() => {
+    if (mobileMapOpen) resultsAreaRef.current?.scrollIntoView?.({ block: "start" });
+    else for (const [element, top] of savedScrollRef.current) element.scrollTop = top;
+  }, [mobileMapOpen]);
   useEffect(() => {
     setSurfaceFilter(["paved", "gravel", "mixed"].includes(surfaceParam) ? surfaceParam as SurfaceFilter : "");
   }, [surfaceParam]);
@@ -327,6 +340,14 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
     category: "course", query: searchQuery, ready: hasRendered && !activeLoading && !activeLoadError,
     count: listCourses.length, hasMore: serverSearch.hasMore,
   });
+  const toggleMobileMap = () => {
+    if (!mobileMapOpen) {
+      const positions: Array<[Element, number]> = [];
+      for (let element: Element | null = listRef.current; element; element = element.parentElement) positions.push([element, element.scrollTop]);
+      savedScrollRef.current = positions;
+    }
+    setMobileMapOpen(!mobileMapOpen);
+  };
   if (!hasRendered) return null;
 
   // 데스크톱은 검색 줄만 고정하고 제목·설명은 목록과 함께 스크롤한다(#2490). 목록이 없는 로딩·오류 때는 위에 둔다.
@@ -592,7 +613,7 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
             <Button data-testid="E1-4-1"
               type="button"
               variant="secondary"
-              onClick={() => setMobileMapOpen((open) => !open)}
+              onClick={toggleMobileMap}
               aria-expanded={mobileMapOpen}
             >
               {mobileMapOpen ? t("map.hideMobileMap") : t("map.showMobileMap")}
@@ -612,7 +633,7 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
           <LoadingSkeleton kind="list" />
         </div>
       ) : (
-        <div data-testid="E1-4" className={mapUnavailable ? "flex-1 flex flex-col min-h-0" : "flex-1 flex flex-col lg:flex-row min-h-0"} style={{ background: "var(--bg-0)" }}>
+        <div ref={resultsAreaRef} data-testid="E1-4" className={mapUnavailable ? "flex-1 flex flex-col min-h-0" : "flex-1 flex flex-col lg:flex-row min-h-0"} style={{ background: "var(--bg-0)" }}>
           {!mapUnavailable && (
             <CoursesMap
               allCourses={activeCourses}
@@ -632,7 +653,7 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
             />
           )}
 
-          <div data-testid="course-results" data-embedded-scroll-container={embedded || undefined} className={`course-catalog-list flex-1 overflow-y-auto${mapUnavailable ? "" : " lg:flex-[1] lg:max-w-md"}`} style={{ borderTop: "1px solid var(--line-soft)", background: "var(--bg-0)" }}>
+          <div ref={listRef} data-testid="course-results" data-embedded-scroll-container={embedded || undefined} className={`course-catalog-list flex-1 overflow-y-auto${mapUnavailable ? "" : " lg:flex-[1] lg:max-w-md"}`} style={{ borderTop: "1px solid var(--line-soft)", background: "var(--bg-0)" }}>
             {headInList && <div className="course-catalog-list-head">{catalogHead}</div>}
             {searchQuery ? <CourseSegmentSearch query={searchQuery} /> : !mineOnly && <details className="course-popular p-3"><summary>{t("recommendations")}</summary><ChallengeFeed part="courses" /></details>}
             {hiddenOtherSportCount > 0 && (
