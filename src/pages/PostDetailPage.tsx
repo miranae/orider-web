@@ -28,6 +28,7 @@ import { normalizeUserContentUrl } from "../utils/userContentUrl";
 import { ReportContentModal } from "../features/board/ReportContentModal";
 import { buildBoardReportPayload, type BoardReportReason } from "../features/board/reportPayload";
 import { useBoardPostView } from "./useBoardPostView";
+import { formatBoardDateTime, formatPostDateTime, isExternalSummary, postAuthorName } from "../features/board/externalPost";
 
 import { SUPPORTED_LANGS } from "../i18n/detector";
 import "./BoardDetail.css";
@@ -139,10 +140,10 @@ const PostDetailPage: React.FC = () => {
 
   const handleBlockAuthor = async () => {
     if (!user || !post || user.uid === post.userId) return;
-    if (!(await dialog.confirm(t("block.confirm", { nickname: post.nickname }), { destructive: true }))) return;
+    if (!(await dialog.confirm(t("block.confirm", { nickname: postAuthorName(post) }), { destructive: true }))) return;
     try {
       await setBoardAuthorBlocked(post.userId, true, firebaseServices);
-      showToast(t("block.done", { nickname: post.nickname }));
+      showToast(t("block.done", { nickname: postAuthorName(post) }));
       navigate(boardReturnTo, { replace: true });
     } catch {
       showToast(t("block.failed"), "error");
@@ -228,8 +229,9 @@ const PostDetailPage: React.FC = () => {
             <span className="bg-[var(--lime)]/10 text-[var(--lime)] px-2 py-0.5 rounded-[var(--r-sm)] text-[length:var(--fs-xs)] font-bold uppercase">
               {t(`label.boardTypes.${post.boardType}`)}
             </span>
+            {isExternalSummary(post) && <Chip variant="warning">{t('label.externalSummary')}</Chip>}
             <span className="text-[length:var(--fs-xs)] text-[var(--ink-3)]">
-              {new Date(post.createdAt).toLocaleString(i18n.language)}
+              {formatPostDateTime(post, i18n.language)}
             </span>
             <span className="board-post-actions">
               {t('label.views')} {post.viewCount}
@@ -269,12 +271,18 @@ const PostDetailPage: React.FC = () => {
           </div>
           <h1 data-testid="M2-P" className="board-post-title">{post.title}</h1>
           <div className="flex items-center gap-2">
-            {post.profileImage ? (
-              <SafeImage src={post.profileImage} alt={post.nickname} fallbackLabel={post.nickname} className="w-8 h-8 rounded-full object-cover" loading="lazy" decoding="async" />
+            {isExternalSummary(post) ? (
+              <span className="text-[length:var(--fs-sm)] font-medium text-[var(--ink-1)]">{t('label.source')} {post.sourceSite}</span>
             ) : (
-              <div className="w-8 h-8 rounded-full bg-[var(--bg-3)]" />
+              <>
+                {post.profileImage ? (
+                  <SafeImage src={post.profileImage} alt={post.nickname} fallbackLabel={post.nickname} className="w-8 h-8 rounded-full object-cover" loading="lazy" decoding="async" />
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-[var(--bg-3)]" />
+                )}
+                <span className="text-[length:var(--fs-sm)] font-medium text-[var(--ink-1)]">{post.nickname}</span>
+              </>
             )}
-            <span className="text-[length:var(--fs-sm)] font-medium text-[var(--ink-1)]">{post.nickname}</span>
           </div>
         </header>
 
@@ -434,7 +442,7 @@ const PostDetailPage: React.FC = () => {
                   <div className="w-5 h-5 rounded-full bg-[var(--bg-3)]" />
                 )}
                 <span className="font-bold text-[length:var(--fs-sm)] text-[var(--ink-1)]">{comment.nickname}</span>
-                <span className="text-[length:var(--fs-xs)] text-[var(--ink-3)]">{new Date(comment.createdAt).toLocaleString(i18n.language)}</span>
+                <span className="text-[length:var(--fs-xs)] text-[var(--ink-3)]">{formatBoardDateTime(comment.createdAt, i18n.language)}</span>
                 {/* 댓글 삭제·신고는 작은 아이콘으로 — 삭제 확인·권한 조건은 그대로 둔다. */}
                 {user && user.uid === comment.userId && (
                   <IconButton variant="ghost" size="sm" icon={<Trash2 size={ICON_SIZE.sm} />}

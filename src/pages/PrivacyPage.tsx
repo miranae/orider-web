@@ -43,7 +43,7 @@ export default function PrivacyPage() {
               <p key={`p${j}`} className="mb-2">{p}</p>
             ))}
             {s.list && (
-              <ul className="list-disc list-inside space-y-1.5">
+              <ul className="list-disc list-outside pl-5 space-y-1.5">
                 {s.list.map((item, j) => (
                   <li key={`l${j}`}>{item}</li>
                 ))}
@@ -52,7 +52,7 @@ export default function PrivacyPage() {
             {s.groups?.map((g, j) => (
               <div key={`g${j}`}>
                 <p className="font-medium text-[var(--ink-1)] mt-3 mb-1">{g.heading}</p>
-                <ul className="list-disc list-inside space-y-1 ml-2">
+                <ul className="list-disc list-outside pl-5 space-y-1">
                   {g.list.map((item, k) => (
                     <li key={k}>{item}</li>
                   ))}

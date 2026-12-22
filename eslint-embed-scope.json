@@ -409,6 +409,7 @@
   "src/features/board/BoardImage.tsx",
   "src/features/board/countCache.ts",
   "src/features/board/editor/serializePostEditorContent.ts",
+  "src/features/board/externalPost.ts",
   "src/features/board/pageCursorCache.ts",
   "src/features/board/postDraft.ts",
   "src/features/board/useBoard.ts",
