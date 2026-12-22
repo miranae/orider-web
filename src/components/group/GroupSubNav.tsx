@@ -7,6 +7,8 @@ import { useMobile } from "../../hooks/useMobile";
 import { IconButton, Text } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import { useToast } from "../../contexts/ToastContext";
+import { useAuth } from "../../contexts/AuthContext";
+import { useGroupMemberRole } from "../../hooks/useGroup";
 import { logClientError } from "../../services/errorLogger";
 import { useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -37,6 +39,8 @@ export default function GroupSubNav({ group, isCreator, compact = false }: Group
   const cycling = (group.sports ?? [group.discipline ?? "bike"]).includes("bike");
   const share = async () => { try { await navigator.clipboard.writeText(`${window.location.origin}/${lang ?? "ko"}${base}`); showToast(t("invite.copied")); } catch (error) { logClientError("GroupSubNav.share", error, { groupId }); showToast(t("dashboard.posts.actionFailed"), "error"); } };
 
+  const memberCount = <MemberCount group={group} to={destination(`${base}/members${sharedSearch}`)} />;
+
   if (mobile) {
     // 휴대폰: 탭은 모임 | 소식 | 활동 셋. 활동은 이번 주(모든 종목) + 공동 기록(자전거 클럽)을 한 화면에 둔다.
     // 자전거 클럽의 활동 탭은 기존 공동 기록 주소(/rides)로, 그 밖은 이번 주 주소(/week)로 간다 — 두 주소 모두 같은 활동 화면이다.
@@ -46,6 +50,9 @@ export default function GroupSubNav({ group, isCreator, compact = false }: Group
       { to: `${base}/news`, label: t("subNav.news") },
       { to: cycling ? `${base}/rides` : `${base}/week`, label: t("subNav.activity"), activePaths: [`${base}/rides`, `${base}/week`, `${base}/leaderboard`] },
     ];
+    // 멤버·운영은 탭에 없으므로 화면 제목으로 현재 위치를 알린다.
+    const page = pathname.replace(/\/+$/, "").split("/").pop();
+    const pageTitle = page === "members" ? t("members") : page === "settings" ? t("subNav.settings") : null;
     return (
       <div data-testid="C1-0" className="club-surface club-subnav mb-4">
         {!hostBack && <nav
@@ -65,14 +72,13 @@ export default function GroupSubNav({ group, isCreator, compact = false }: Group
               { id: "C1-0-4", label: t("button.share"), onSelect: () => { void share(); } },
             ]} />
           </div>
-          <Text as="p" variant="body" tone="secondary" className="mt-1">
-            {t("dashboard.memberCount", { count: group.memberCount })}
-          </Text>
+          {memberCount}
           {!compact && group.description && (
             <Text as="p" variant="body" tone="secondary" className="mt-1">{group.description}</Text>
           )}
         </div>
         <RouteTabNav replace={embedded || undefined} tabs={mobileTabs.map(tab => ({ ...tab, specId: "C1-0-2", to: destination(`${tab.to}${sharedSearch}`), activePaths: tab.activePaths?.map(destination) }))} />
+        {pageTitle && <Text as="h2" variant="subtitle" className="mt-3">{pageTitle}</Text>}
       </div>
     );
   }
@@ -105,13 +111,26 @@ export default function GroupSubNav({ group, isCreator, compact = false }: Group
         {!compact && group.description && (
           <Text as="p" variant="body" tone="secondary" className="mt-1">{group.description}</Text>
         )}
-        <Text as="p" variant="body" tone="secondary" className="mt-1">
-          {t("dashboard.memberCount", { count: group.memberCount })}
-        </Text>
+        {memberCount}
       </div>
       <RouteTabNav replace={embedded || undefined} tabs={tabs.map(tab => ({ ...tab, specId: "C1-0-2", to: destination(`${tab.to}${sharedSearch}`), activePaths: tab.activePaths?.map(destination) }))} />
 
     </div>
+  );
+}
+
+/** 「멤버 N명」 — 멤버 목록을 읽을 수 있는 사람(개설자·활성 회원, Firestore 규칙과 같다)에게만 링크가 된다. */
+function MemberCount({ group, to }: { group: Group; to: string }) {
+  const { t } = useTranslation("group");
+  const { user } = useAuth();
+  const embedded = useEmbeddedMode();
+  const { role } = useGroupMemberRole(user ? group.id : undefined, user?.uid);
+  const label = t("dashboard.memberCount", { count: group.memberCount });
+  const canView = !!user && (group.creatorId === user.uid || role !== null);
+  return (
+    <Text as="p" variant="body" tone="secondary" className="mt-1">
+      {canView ? <Link to={to} replace={embedded || undefined} className="underline underline-offset-4">{label}</Link> : label}
+    </Text>
   );
 }
 

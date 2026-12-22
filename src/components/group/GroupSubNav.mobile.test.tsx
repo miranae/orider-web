@@ -1,11 +1,14 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import GroupSubNav from "./GroupSubNav";
 import type { Group } from "@shared/types";
 
 vi.mock("../../hooks/useMobile", () => ({ useMobile: () => true }));
+const session = vi.hoisted(() => ({ uid: null as string | null, role: null as string | null }));
+vi.mock("../../contexts/AuthContext", async (original) => ({ ...(await original()), useAuth: () => ({ user: session.uid ? { uid: session.uid } : null }) }));
+vi.mock("../../hooks/useGroup", () => ({ useGroupMemberRole: () => ({ role: session.role }) }));
 
 const bikeClub = { id: "group-1", name: "미라내 라이딩", description: "주말 라이딩", creatorId: "leader-1", memberCount: 42 } as Group;
 const runClub = { ...bikeClub, sports: ["run"], discipline: "run" } as Group;
@@ -13,6 +16,35 @@ const runClub = { ...bikeClub, sports: ["run"], discipline: "run" } as Group;
 function show(group: Group, path: string, isCreator = false, pattern = "/:lang/club/:groupId/*") {
   return renderWithProviders(<Routes><Route path={pattern} element={<GroupSubNav group={group} isCreator={isCreator} compact />} /></Routes>, { route: path });
 }
+
+beforeEach(() => { session.uid = null; session.role = null; });
+
+describe("GroupSubNav phone location", () => {
+  it.each([["/members", "멤버"], ["/settings/", "운영"]])("titles %s without selecting a tab", (page, title) => {
+    show(bikeClub, `/ko/club/group-1${page}`, true);
+    expect(screen.getByRole("heading", { level: 2, name: title })).toBeInTheDocument();
+    expect(screen.getAllByRole("link").filter((link) => ["모임", "소식", "활동"].includes(link.textContent ?? ""))).toHaveLength(3);
+    expect(screen.queryByRole("link", { current: "page" })).not.toBeInTheDocument();
+  });
+
+  it("adds no title on a tab screen", () => {
+    show(bikeClub, "/ko/club/group-1/news");
+    expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
+  });
+
+  it.each([["member-1", "member"], ["leader-1", null]])("links the member count for %s", (uid, role) => {
+    session.uid = uid; session.role = role;
+    show(bikeClub, "/ko/club/group-1");
+    expect(screen.getByRole("link", { name: "멤버 42명" })).toHaveAttribute("href", "/ko/club/group-1/members");
+  });
+
+  it.each([null, "outsider"])("keeps the member count as text for %s", (uid) => {
+    session.uid = uid;
+    show(bikeClub, "/ko/club/group-1");
+    expect(screen.getByText("멤버 42명")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "멤버 42명" })).not.toBeInTheDocument();
+  });
+});
 
 describe("GroupSubNav phone tabs", () => {
   it("shows three tabs and moves members, settings and share into the header menu", () => {
