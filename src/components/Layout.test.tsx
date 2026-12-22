@@ -330,7 +330,8 @@ describe("Layout", () => {
     renderWithProviders(<Layout />, { route: "/ko/settings/account", authenticated: true, user: { uid: "viewer" } });
     const settingsTabBar = await screen.findByRole("navigation", { name: "메인 내비게이션" });
     expect(within(settingsTabBar).getAllByRole("link").every((link) => !link.hasAttribute("aria-current"))).toBe(true);
-    expect(screen.getByRole("link", { name: "계정" })).toHaveAttribute("aria-current", "page");
+    // 계정 화면에는 「프로필·계정」 하위탭을 두지 않는다(#2516).
+    expect(screen.queryByRole("link", { name: "계정" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "프로필" }));
     expect(screen.getAllByRole("link", { name: "설정" }).every(link => link.getAttribute("href") === "/ko/settings/account")).toBe(true);
     expect(screen.getByRole("button", { name: "프로필" })).toHaveAttribute("aria-current", "page");
