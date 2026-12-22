@@ -94,7 +94,7 @@ describe("FitnessCoachBriefing", () => {
     expect(within(result).getByText("+2.0")).toBeVisible();
     expect(within(result).queryByText("+4.7")).not.toBeInTheDocument();
     expect(within(selector).getByRole("button", { name: /8월 28일/ })).toHaveAttribute("aria-pressed", "true");
-    expect(selector.compareDocumentPosition(within(result).getByRole("heading", { name: /42.0 km/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(selector.compareDocumentPosition(within(result).getByRole("heading", { name: /42\.00 km/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(result).not.toContainElement(screen.getByText("period change evidence"));
     expect(screen.getAllByTestId("K1-3-1")).toHaveLength(1);
     expect(screen.queryByText("계획·안전 근거 확인")).not.toBeInTheDocument();
@@ -245,6 +245,7 @@ describe("FitnessCoachBriefing", () => {
     const pending = {
       id: "new-ride",
       type: "Ride",
+      description: "제목을 바꾼 라이딩",
       startTime: Date.UTC(2026, 7, 30, 8),
       summary: { distance: 100_000, ridingTimeMillis: 10_000_000, normalizedPower: 190 },
     } as Activity;
@@ -255,7 +256,7 @@ describe("FitnessCoachBriefing", () => {
       pendingActivity: pending,
     });
 
-    expect(screen.getByRole("heading", { name: /100.0 km/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /제목을 바꾼 라이딩 · 100\.00 km/ })).toBeInTheDocument();
     expect(screen.getAllByText("일일 부하 반영을 기다리는 중").length).toBeGreaterThan(0);
     expect(screen.getByText("판단할 근거가 부족해요")).toBeInTheDocument();
     expect(screen.getByText("분류 근거 부족")).toBeInTheDocument();

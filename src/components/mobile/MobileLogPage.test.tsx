@@ -86,8 +86,10 @@ describe("MobileLogPage", () => {
     expect(within(glance).getByText("2h 0m")).toBeInTheDocument();
     expect(glance).not.toHaveTextContent("120");
     expect(glance.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(list).getByRole("button", { name: /Ride b/ })).toHaveTextContent("20.0km");
-    expect(within(list).getByRole("button", { name: /사이클/ })).toBeInTheDocument();
+    const ride = within(list).getByRole("button", { name: /Ride b/ });
+    expect(ride).toHaveTextContent("20.00 km");
+    expect(ride).toHaveTextContent("1:00:00");
+    expect(within(list).getByRole("button", { name: /라이딩/ })).toBeInTheDocument();
     fireEvent.click(within(list).getByRole("button", { name: /Ride b/ }));
     expect(navigate).toHaveBeenCalledWith("/activity/b");
     expect(view.container.querySelectorAll(".mobile-log__activity")).toHaveLength(2);
@@ -105,7 +107,9 @@ describe("MobileLogPage", () => {
     fireEvent.keyDown(day, { key: "Enter" });
     fireEvent.click(day);
     const sheet = screen.getByRole("dialog", { name: "2026-09-03 계획과 기록" });
-    expect(within(sheet).getByRole("button", { name: /Ride a/ })).toBeVisible();
+    const ride = within(sheet).getByRole("button", { name: /Ride a/ });
+    expect(ride).toBeVisible();
+    expect(ride).toHaveTextContent("20.00 km · 1:00:00");
     const close = within(sheet).getByRole("button", { name: "← 뒤로" });
     expect(sheet.parentElement?.parentElement).toBe(document.body);
     expect(document.body.style.overflow).toBe("hidden");

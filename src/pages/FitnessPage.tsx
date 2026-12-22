@@ -1,3 +1,4 @@
+import { activitySummaryTitle } from "../utils/activitySummaryFormat";
 import CoachDetailRouteNotice from "../features/fitness/components/CoachDetailRouteNotice";
 import { isSportUiEnabled } from "../config/sportFeatures";
 import { qualifiedRunRecords } from "../features/fitness/runAnalysisReadiness";
@@ -80,7 +81,7 @@ import { fitnessTodayKey } from "@shared/training/dateKey";
 import TriFitnessView from "./fitness/TriFitnessView";
 import { formatPlanGoalTitle } from "../features/training/plan/planDisplay";
 import { readCachedTodayPlan, todayPlanLabel, type CachedTodayPlan } from "../features/fitness/cachedTodayPlan";
-import { storedActivityLoad, storedActivityName } from "../features/fitness/storedActivityLoad";
+import { storedActivityLoad } from "../features/fitness/storedActivityLoad";
 import LoadQualityEvidence from "../features/sufficiency/LoadQualityEvidence";
 import { SufficiencyCard, SufficiencyInline, SufficiencyGroup, isSufficiencyGrouped, findSufficiencyBlock, needsSufficiencyCard } from "../features/sufficiency/SufficiencyBlock";
 
@@ -490,7 +491,7 @@ function FitnessViewContent({ embedded = false, part = "all", model, thresholdsS
       const startedAt = new Date(activity.startTime);
       const date = dayKey === todayKey ? t("condition.phone.today") : dayKey === yesterdayKey ? t("condition.phone.yesterday")
         : `${startedAt.getMonth() + 1}/${startedAt.getDate()}`;
-      const name = storedActivityName(activity) ?? t(/run/i.test(activity.type) ? "discipline.run" : /swim/i.test(activity.type) ? "discipline.swim" : "discipline.bike");
+      const name = activitySummaryTitle(activity, t);
       return { id: activity.id, label: `${date} · ${name}`, load: storedActivityLoad(activity, metricsMap.get(activity.id)) };
     });
     // 최근 활동 날짜가 서버 일별 부하에 아직 없으면 집계 대기 칩 하나만 둔다.

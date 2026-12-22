@@ -1,3 +1,4 @@
+import { formatActivityDistance, formatActivityDuration } from "../../../utils/activitySummaryFormat";
 import GlossaryProvider from "../../../components/common/GlossaryProvider";
 import GlossaryText from "../../../components/common/GlossaryText";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -75,6 +76,8 @@ export function ActivityOverviewSummaryContent({ presentation: p, isOwner = true
   const thresholdMissing = p.thresholdBasis === "none";
   // 주인에게는 이 활동 종목의 기준값 칸으로 바로 데려간다.
   const thresholdHref = activityThresholdHref(p.session.discipline);
+  const sessionTime = formatActivityDuration(p.session.movingSec);
+  const sessionDistance = p.session.distanceKm != null ? formatActivityDistance(p.session.distanceKm * 1000) : null;
   const duration = (value: number) => formatSpan(value, { hour: copy("hour"), minute: copy("minute"), second: copy("second") });
   const powerVisible = p.session.discipline === "bike";
   const powerEstimated = p.session.discipline === "bike" && p.availability?.power === "estimated";
@@ -132,8 +135,8 @@ export function ActivityOverviewSummaryContent({ presentation: p, isOwner = true
     ? highZone!.baselinePercentages!.slice(3).reduce((sum, value) => sum + value, 0) : undefined;
   // 게이지가 없는 활동(심박·러닝)은 왼쪽 칸에 서버가 준 이동 시간·거리를 함께 둔다.
   const sessionFacts = [
-    p.session.movingSec != null && <Stat key="moving" compact label={copy("movingTime")} value={<MixedValue value={duration(p.session.movingSec)} />} />,
-    p.session.distanceKm != null && <Stat key="distance" compact label={copy("distance")} value={number(p.session.distanceKm)} unit="km" />,
+    sessionTime && <Stat key="moving" compact label={copy("movingTime")} value={sessionTime} />,
+    sessionDistance && <Stat key="distance" compact label={copy("distance")} value={sessionDistance.value} unit={sessionDistance.unit} />,
   ].filter(Boolean);
   const recoveryTitle = copy(fuel ? "recovery" : "recoveryOnly");
   const recoveryEmpty = !fuel && !(!p.recoveryGuidance && p.recovery);

@@ -1,6 +1,7 @@
+import { activitySummaryTitle } from "../../utils/activitySummaryFormat";
 import { describe, expect, it } from "vitest";
 import type { Activity } from "@shared/types";
-import { storedActivityLoad, storedActivityName } from "./storedActivityLoad";
+import { storedActivityLoad } from "./storedActivityLoad";
 
 const base = { id: "a", userId: "u", type: "Ride", startTime: 0, endTime: 0, summary: { distance: 40000, ridingTimeMillis: 7200000, averagePower: 200, tss: null } } as unknown as Activity;
 
@@ -14,9 +15,10 @@ describe("storedActivityLoad", () => {
     expect(storedActivityLoad(base)).toBeNull();
     expect(storedActivityLoad({ ...base, source: "strava", summary: { ...base.summary, tss: 70 } })).toBeNull();
   });
-  it("uses the stored name, then the description", () => {
-    expect(storedActivityName({ ...base, name: " 남산 업힐 ", description: "메모" } as unknown as Activity)).toBe("남산 업힐");
-    expect(storedActivityName({ ...base, description: "한강 Z2" } as Activity)).toBe("한강 Z2");
-    expect(storedActivityName(base)).toBeNull();
+  it("prefers the edited description and supports older stored names", () => {
+    const translate = (key: string) => key;
+    expect(activitySummaryTitle({ ...base, name: " 남산 업힐 ", description: "메모" } as Activity, translate)).toBe("메모");
+    expect(activitySummaryTitle({ ...base, name: " 한강 Z2 " } as Activity, translate)).toBe("한강 Z2");
+    expect(activitySummaryTitle(base, translate)).toBe("common:sport.ride");
   });
 });
