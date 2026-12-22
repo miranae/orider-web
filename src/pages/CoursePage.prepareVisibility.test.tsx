@@ -145,6 +145,17 @@ describe("course preparation climb predictions", () => {
     for (const name of ["신고", "삭제", "숨기기"]) expect(footer).toContainElement(screen.getByRole("button", { name }));
     expect(icons).not.toContainElement(screen.getByRole("button", { name: "신고" }));
   });
+  it("puts the actions once, above the detail tabs, in the single-column layout", async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ ...original(query), matches: query === "(max-width: 64rem)" })) as typeof window.matchMedia;
+    try {
+      render(<MemoryRouter initialEntries={["/ko/course/course-climb"]}><CoursePage /></MemoryRouter>);
+      await screen.findByText("Climbing course");
+      expect(screen.getAllByTestId("course-actions")).toHaveLength(1);
+      const tab = screen.getByText("개요");
+      expect(screen.getByTestId("course-actions").compareDocumentPosition(tab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    } finally { window.matchMedia = original; }
+  });
   it("keeps report choices above the dialog and changes a reason without submitting", async () => {
     render(<MemoryRouter initialEntries={["/ko/course/course-climb"]}><CoursePage /></MemoryRouter>);
     await screen.findByText("Climbing course");
