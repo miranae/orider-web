@@ -323,17 +323,26 @@ export function PaneThresholds({ discipline = "bike" }: { discipline?: "bike" | 
             />
           </Field>
   );
+  // 저장값도 입력값도 없을 때만 표시한다 — 예시 글자를 설정된 값으로 읽지 않게. 불러오기 전·실패 때는 알 수 없다.
+  const unsetId = (field: "thresholdPace" | "css", value: string) =>
+    loaded && !baseline.current[field] && !value ? `${fieldId}-${field}-unset` : undefined;
+  const unsetNote = (id: string | undefined) =>
+    id && <Text as="div" id={id} variant="caption" tone="secondary">{t("training.valueUnset")}</Text>;
+  const paceUnsetId = unsetId("thresholdPace", thresholdPace);
+  const cssUnsetId = unsetId("css", css);
   const paceField = (
           <Field label={t("training.fieldThresholdPace")} hint={t("training.fieldThresholdPaceHint")}>
             <div style={{ display: "flex", alignItems: "center", gap: "var(--space-1)" }}>
               <Input mono id={`${fieldId}-threshold-pace`} style={{ minWidth: 0 }} {...focusTargetProps(FOCUS_TARGETS.thresholdPace)} aria-label={t("training.fieldThresholdPace")}
                 value={thresholdPace}
                 onChange={(e) => setThresholdPace(e.target.value)}
-                placeholder="4:35"
+                placeholder={t("training.examplePlaceholder", { value: "4:35" })}
+                aria-describedby={paceUnsetId}
               />
               {!confirmedThresholds.thresholdPace && mmssToSecs(thresholdPace) === 275 && <IconButton variant="ghost" icon={<Check size={ICON_SIZE.xs} />} onClick={() => { void handleSave("thresholdPace"); }} disabled={saving}
                 aria-label={t("training.confirmThreshold")} title={t("training.confirmThreshold")} />}
             </div>
+            {unsetNote(paceUnsetId)}
           </Field>
   );
   const cssField = (
@@ -342,11 +351,13 @@ export function PaneThresholds({ discipline = "bike" }: { discipline?: "bike" | 
               <Input mono id={`${fieldId}-css`} style={{ minWidth: 0 }} {...focusTargetProps(FOCUS_TARGETS.css)} aria-label={"CSS"}
                 value={css}
                 onChange={(e) => setCss(e.target.value)}
-                placeholder="1:45"
+                placeholder={t("training.examplePlaceholder", { value: "1:45" })}
+                aria-describedby={cssUnsetId}
               />
               {!confirmedThresholds.css && mmssToSecs(css) === 108 && <IconButton variant="ghost" icon={<Check size={ICON_SIZE.xs} />} onClick={() => { void handleSave("css"); }} disabled={saving}
                 aria-label={t("training.confirmThreshold")} title={t("training.confirmThreshold")} />}
             </div>
+            {unsetNote(cssUnsetId)}
           </Field>
   );
 
@@ -376,7 +387,7 @@ export function PaneThresholds({ discipline = "bike" }: { discipline?: "bike" | 
             <Input mono id={`${fieldId}-ftp-test`} {...focusTargetProps(FOCUS_TARGETS.ftpTest)} aria-label={t(`training.ftpTest.input.${ftpTestProtocol}`)}
               value={ftpTestInput}
               onChange={(e) => setFtpTestInput(e.target.value.replace(/[^0-9]/g, ""))}
-              placeholder="300"
+              placeholder={t("training.examplePlaceholder", { value: "300" })}
 
             />
           </Field>

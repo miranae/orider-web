@@ -143,6 +143,8 @@
     "phoneRequired": "使用緊急聯絡人時，姓名與電話皆為必填"
   },
   "training": {
+    "examplePlaceholder": "例如：{{value}}",
+    "valueUnset": "尚未設定",
     "otherSports": "其他運動項目的閾值",
     "settingsSport": {
       "bike": "自行車",

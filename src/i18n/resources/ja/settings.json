@@ -143,6 +143,8 @@
     "phoneRequired": "緊急連絡先を使用するには、名前と電話番号の両方が必要です"
   },
   "training": {
+    "examplePlaceholder": "例: {{value}}",
+    "valueUnset": "未設定",
     "otherSports": "他の種目の基準",
     "settingsSport": {
       "bike": "サイクリング",

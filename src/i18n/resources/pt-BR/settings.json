@@ -143,6 +143,8 @@
     "phoneRequired": "Nome e celular são obrigatórios para usar um contato de emergência"
   },
   "training": {
+    "examplePlaceholder": "Ex.: {{value}}",
+    "valueUnset": "Não definido",
     "otherSports": "Limiares de outros esportes",
     "settingsSport": {
       "bike": "Ciclismo",

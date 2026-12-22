@@ -143,6 +143,8 @@
     "phoneRequired": "비상연락처를 사용하려면 이름과 전화번호가 모두 필요합니다"
   },
   "training": {
+    "examplePlaceholder": "예: {{value}}",
+    "valueUnset": "설정 안 됨",
     "otherSports": "다른 종목 기준",
     "settingsSport": {
       "bike": "사이클",

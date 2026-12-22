@@ -143,6 +143,8 @@
     "phoneRequired": "Both name and phone are required to use an emergency contact"
   },
   "training": {
+    "examplePlaceholder": "e.g. {{value}}",
+    "valueUnset": "Not set",
     "otherSports": "Other sport thresholds",
     "settingsSport": {
       "bike": "Cycling",
