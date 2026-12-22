@@ -55,7 +55,7 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
         onClose={vi.fn()}
       />,
     );
-    fireEvent.change(screen.getByLabelText("모임 이름"), {
+    fireEvent.change(screen.getByLabelText("모임 이름 (필수)"), {
       target: { value: "수정하던 모임" },
     });
     fireEvent.click(
@@ -82,7 +82,7 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
         onClose={vi.fn()}
       />,
     );
-    expect((screen.getByLabelText("모임 이름") as HTMLInputElement).value).toBe(
+    expect((screen.getByLabelText("모임 이름 (필수)") as HTMLInputElement).value).toBe(
       "수정하던 모임",
     );
     fireEvent.click(
@@ -92,8 +92,8 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
     expect(readDraft("user.club.edit-event").baseRevision).toBe(4);
     expect(retry).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "최신 버전으로 변경 내용 검토" }));
-    expect(screen.getByLabelText("모임 이름")).toHaveValue("수정하던 모임");
-    expect(screen.getByLabelText("집결 장소")).toHaveValue("새 집결 장소");
+    expect(screen.getByLabelText("모임 이름 (필수)")).toHaveValue("수정하던 모임");
+    expect(screen.getByLabelText("집결 장소 (필수)")).toHaveValue("새 집결 장소");
     fireEvent.click(screen.getAllByRole("button", { name: "모집글 미리보기" })[0]!);
     fireEvent.click(screen.getByRole("button", { name: "변경 내용 저장" }));
     await waitFor(() => expect(retry).toHaveBeenCalled());
@@ -126,7 +126,7 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
           onClose={vi.fn()}
         />,
       );
-      expect(screen.getByLabelText("Meeting title")).toHaveValue("원래 모임");
+      expect(screen.getByLabelText("Meeting title (required)")).toHaveValue("원래 모임");
       expect(
         screen.getAllByRole("button", { name: "Preview invitation" }),
       ).toHaveLength(1);
@@ -144,7 +144,7 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
         onClose={vi.fn()}
       />,
     );
-    fireEvent.change(screen.getByLabelText("모임 이름"), {
+    fireEvent.change(screen.getByLabelText("모임 이름 (필수)"), {
       target: { value: "개인 초안" },
     });
     view.unmount();
@@ -157,7 +157,7 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
         onClose={vi.fn()}
       />,
     );
-    expect((screen.getByLabelText("모임 이름") as HTMLInputElement).value).toBe(
+    expect((screen.getByLabelText("모임 이름 (필수)") as HTMLInputElement).value).toBe(
       "원래 모임",
     );
   });
@@ -255,7 +255,7 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
       const save = vi.fn().mockResolvedValue(undefined);
       render(<MeetingForm state={{ ...state, meetings: [old] }} initial={old} initialRevision={4}
         draftNamespace="past-metadata" onSave={save} onClose={vi.fn()} />);
-      fireEvent.change(screen.getByLabelText("모임 이름"), { target: { value: "설명 변경 모임" } });
+      fireEvent.change(screen.getByLabelText("모임 이름 (필수)"), { target: { value: "설명 변경 모임" } });
       preview();
       fireEvent.click(screen.getByRole("button", { name: "변경 내용 저장" }));
       await waitFor(() => expect(save).toHaveBeenCalledOnce());
@@ -295,7 +295,7 @@ it.each(["outdoor", undefined] as const)(
     expect(screen.queryByRole("button", { name: "모집 시작" })).toBeNull();
     expect(save).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText("집결 장소"), { target: { value: "강변공원 북문" } });
+    fireEvent.change(screen.getByLabelText("집결 장소 (필수)"), { target: { value: "강변공원 북문" } });
     preview();
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "모집 시작" }));
@@ -327,7 +327,7 @@ describe("실내 / 실외 선택", () => {
     // 실내 모임은 모이는 곳이 없다 — 집결 장소·합류 안내를 묻지 않는다(#1779).
     expect(document.getElementById("meeting-place")).toBeNull();
     expect(screen.queryByText("합류·이동 안내")).toBeNull();
-    expect(screen.getByLabelText("출발 일시")).toBeTruthy();
+    expect(screen.getByLabelText("출발 일시 (필수)")).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: "모집글 미리보기" })[0]!);
     // 요일을 함께 보여 날짜 착오를 확인할 수 있다. 2030-10-25 는 금요일.
     expect(screen.getByText(/실내 · 2030-10-25 \(금\) 08:00$/)).toBeTruthy();

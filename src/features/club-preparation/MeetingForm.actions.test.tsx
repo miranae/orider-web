@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MeetingForm from "./MeetingForm";
+import { DialogProvider } from "../../contexts/DialogContext";
+import { draftVersion, writeDraft } from "./meetingDrafts";
 import { newClubMeeting } from "./meetingCopy";
 import type { Meeting, State } from "./domain";
 vi.mock("./CoursePreparation", () => ({ default: () => null }));
@@ -117,5 +119,60 @@ describe("모임 준비하기 하단 막대", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "모집글 미리보기" }));
     expect(barButtons()).toEqual(["더 수정하기", "변경 내용 저장"]);
+  });
+});
+
+describe("초안 버리고 나가기", () => {
+  const scope = `user.club.new-${filled.id}`;
+  const show = () => {
+    const onClose = vi.fn();
+    writeDraft(scope, filled);
+    render(
+      <DialogProvider>
+        <MeetingForm state={state([])} initial={filled} draftNamespace="user.club" onSave={vi.fn()} onClose={onClose} />
+      </DialogProvider>,
+    );
+    return onClose;
+  };
+  const discard = () => screen.getByRole("button", { name: "초안 버리고 나가기" });
+
+  it.each(["취소 버튼", "Esc"])("%s 로 확인을 닫으면 초안과 화면을 그대로 둔다", async (how) => {
+    const onClose = show();
+    fireEvent.click(discard());
+    const dialog = await screen.findByRole("dialog");
+    if (how === "Esc") fireEvent.keyDown(dialog, { key: "Escape" });
+    else fireEvent.click(within(dialog).getByRole("button", { name: "취소" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(draftVersion(scope)).not.toBeNull();
+    expect(screen.getByLabelText("모임 이름 (필수)")).toHaveValue(filled.title);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("연속으로 눌러도 한 번만 묻고, 확인하면 초안을 지우고 한 번만 나간다", async () => {
+    const onClose = show();
+    fireEvent.click(discard());
+    fireEvent.click(discard());
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "초안 지우고 나가기" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(draftVersion(scope)).toBeNull();
+  });
+
+  it("지우지 못하면 화면에 남아 알리고 다시 시도할 수 있다", async () => {
+    const onClose = show();
+    const remove = vi.spyOn(Storage.prototype, "removeItem").mockImplementationOnce(() => {
+      throw new Error("blocked");
+    });
+    const confirm = async () => {
+      fireEvent.click(discard());
+      fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "초안 지우고 나가기" }));
+    };
+    await confirm();
+    expect((await screen.findAllByText("초안을 지우지 못했어요. 다시 시도해주세요.")).length).toBeGreaterThan(0);
+    expect(onClose).not.toHaveBeenCalled();
+    await confirm();
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(remove).toHaveBeenCalled();
+    expect(draftVersion(scope)).toBeNull();
   });
 });
