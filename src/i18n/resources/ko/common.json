@@ -470,6 +470,8 @@
       "monthlyDescription": "내 활동 거리로 300·500·1,000km 목표에 도전하세요.",
       "monthlyProgressLabel": "이번 달 거리 챌린지 진행률",
       "monthlyRemaining": "{{distance}}km 남음",
+      "monthlySoFar": "이번 달 {{distance}}km",
+      "monthlyDaysLeft": "{{days}}일 남음",
       "monthlyCompleted": "이번 달 목표 달성",
       "joinTier": "{{tier}}km 참가",
       "joined": "참가 중",

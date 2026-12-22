@@ -465,6 +465,8 @@
       "monthlyDescription": "アクティビティの距離で300・500・1,000kmの目標に挑戦しましょう。",
       "monthlyProgressLabel": "今月の距離チャレンジの進捗",
       "monthlyRemaining": "残り{{distance}}km",
+      "monthlySoFar": "今月{{distance}}km",
+      "monthlyDaysLeft": "残り{{days}}日",
       "monthlyCompleted": "今月の目標達成",
       "joinTier": "{{tier}}kmに参加",
       "joined": "参加中",

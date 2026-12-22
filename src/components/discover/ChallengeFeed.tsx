@@ -17,6 +17,7 @@ import { Button, Card, Chip, Text } from "../../theme/components";
 import { fetchStaticJson } from "../../utils/staticJson";
 import { segmentTileUrl } from "../../utils/segmentTiles";
 import { formatSegmentRegion } from "../../utils/regionName";
+import { localeTag } from "../../utils/localeDate";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 
 interface OverviewSeg {
@@ -30,6 +31,11 @@ interface OverviewSeg {
 }
 
 const km = (m: number) => (m / 1000).toFixed(1);
+// "2026-12" 를 Date 문자열로 넘기면 UTC 로 읽혀 음수 시간대에서 전달이 된다 — 숫자로 나눠 UTC 로 형식화한다.
+const monthName = (monthKey: string) => {
+  const [year, month] = monthKey.split("-").map(Number);
+  return new Intl.DateTimeFormat(localeTag(), { month: "long", timeZone: "UTC" }).format(Date.UTC(year!, month! - 1, 1));
+};
 const catLabel = (c: number) => (c >= 5 ? "HC" : c >= 1 ? `Cat ${c}` : "");
 
 export default function ChallengeFeed({ part = "all" }: { part?: "all" | "monthly" | "courses" }) {
@@ -70,7 +76,7 @@ export default function ChallengeFeed({ part = "all" }: { part?: "all" | "monthl
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 id="personal-monthly-challenge-title" className="font-semibold" style={{ color: "var(--ink-0)" }}>
-                  {t("discover.challenge.monthlyHeading", { month: monthly.monthKey })}
+                  {t("discover.challenge.monthlyHeading", { month: monthName(monthly.monthKey) })}
                 </h3>
                 <Text as="p" variant="body" tone="tertiary">{t("discover.challenge.monthlyDescription")}</Text>
               </div>
@@ -104,6 +110,13 @@ export default function ChallengeFeed({ part = "all" }: { part?: "all" | "monthl
                 </Text>
               </div>
             ) : (
+              <>
+              <Text as="p" variant="body" data-testid="monthly-preview" style={{ marginTop: "var(--space-3)" }}>
+                {[
+                  monthly.distanceKm === null ? null : t("discover.challenge.monthlySoFar", { distance: monthly.distanceKm.toLocaleString(undefined, { maximumFractionDigits: 1 }) }),
+                  t("discover.challenge.monthlyDaysLeft", { days: monthly.daysLeft }),
+                ].filter(Boolean).join(" · ")}
+              </Text>
               <div className="flex flex-wrap gap-2 mt-4">
                 {MONTHLY_CHALLENGE_TIERS.map((tier) => (
                   <Button data-testid="E4-1-1"
@@ -124,6 +137,7 @@ export default function ChallengeFeed({ part = "all" }: { part?: "all" | "monthl
                   </Button>
                 ))}
               </div>
+              </>
             )}
           </Card>
         </section>
