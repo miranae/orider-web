@@ -453,7 +453,7 @@
     "viewAll": "すべて見る",
     "entrySegmentsDesc": "地図で周辺のセグメントを見る",
     "entryLeaderboardDesc": "KOM・ライドランキングを見る",
-    "entryCoursesDesc": "ライドコースを探す",
+    "entryCoursesDesc": "コースを探す",
     "challenge": {
       "beatPr": "自己ベストを更新",
       "strength": "自分の強みに挑戦",
@@ -465,6 +465,8 @@
       "monthlyDescription": "アクティビティの距離で300・500・1,000kmの目標に挑戦しましょう。",
       "monthlyProgressLabel": "今月の距離チャレンジの進捗",
       "monthlyRemaining": "残り{{distance}}km",
+      "monthlySoFar": "今月{{distance}}km",
+      "monthlyDaysLeft": "残り{{days}}日",
       "monthlyCompleted": "今月の目標達成",
       "joinTier": "{{tier}}kmに参加",
       "joined": "参加中",
@@ -638,5 +640,8 @@
     "posts": "投稿"
   },
   "notif.delete": "通知を削除",
-  "notif.deleteFailed": "通知を削除できませんでした。しばらくしてからもう一度お試しください。"
+  "notif.deleteFailed": "通知を削除できませんでした。しばらくしてからもう一度お試しください。",
+  "courseSearch.searching": "検索中…",
+  "courseSearch.failed": "検索できませんでした。読み込み済みのコースのみ表示します。",
+  "courseSearch.empty": "「{{query}}」の検索結果はありません"
 }

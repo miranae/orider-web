@@ -75,7 +75,7 @@ test("ko: 실내·실외를 먼저 고르고 그에 맞는 코스만 고른다 (
   await page.getByRole("radio", { name: /실내/ }).check();
   await expect(tabs).toHaveText(["앱 실내 코스"]);
   await expect(page.getByRole("textbox", { name: "집결 장소", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "출발 일시", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "출발 일시 (필수)", exact: true })).toBeVisible();
   await page.getByRole("listitem").filter({ hasText: "한강 자전거길" }).getByRole("button", { name: "이 코스 가져오기" }).click();
   await expect(page.locator(".cp-imported-summary")).toContainText("한강 자전거길");
   // 빈 모임 이름은 코스 이름으로 채운다.
@@ -156,8 +156,8 @@ test("실외 모임의 고도표를 터치한 뒤 생성한 모임 상세를 연
   }
   await page.getByRole("radio", { name: /실외/ }).check();
   await pickMeetingDay(page, "10월 25일 (금)");
-  await page.getByLabel("집결 장소", { exact: true }).fill("광장");
-  await page.getByLabel("모임 이름", { exact: true }).fill("테스트 라이딩");
+  await page.getByRole("textbox", { name: "집결 장소", exact: true }).fill("광장");
+  await page.getByRole("textbox", { name: "모임 이름", exact: true }).fill("테스트 라이딩");
   await page.getByRole("button", { name: "이 코스 가져오기" }).click();
   await expect(page.locator(".cp-imported-summary")).toContainText("강변 한 바퀴");
   await page.getByRole("button", { name: "모집글 미리보기", exact: true }).click();
