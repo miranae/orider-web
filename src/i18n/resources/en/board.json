@@ -91,6 +91,7 @@
   "label.commentReaction": "Comment Reaction",
   "label.source": "Source:",
   "label.sourceView": "View Original",
+  "label.externalSummary": "External post summary",
   "label.tags": "Tags",
   "label.imageCount": "Attached Images",
   "label.editor": "Post body",

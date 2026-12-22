@@ -91,6 +91,7 @@
   "label.commentReaction": "댓글 반응",
   "label.source": "출처:",
   "label.sourceView": "원문 보기",
+  "label.externalSummary": "외부 글 요약",
   "label.tags": "태그",
   "label.imageCount": "첨부 이미지",
   "label.editor": "게시글 본문",
