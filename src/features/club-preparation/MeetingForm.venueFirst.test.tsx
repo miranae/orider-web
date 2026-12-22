@@ -270,7 +270,7 @@ describe("실내·실외를 먼저 고르는 모임 작성 (#1779)", () => {
     fireEvent.click(radio(/실내/));
     fireEvent.click(screen.getByRole("button", { name: "실내로 바꾸고 코스 비우기" }));
     fireEvent.click(radio(/실외/));
-    expect((screen.getByLabelText("집결 장소") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("집결 장소 (필수)") as HTMLInputElement).value).toBe("");
   });
 
   it("복구한 초안의 자동 집결 장소도 코스 교체를 따라간다", () => {
