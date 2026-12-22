@@ -40,6 +40,8 @@
   "kpi": {
     "weekGroup": "直近7日間のアクティビティ",
     "runWeekGroup": "直近7日間の自分のランニング・ウォーキング・ハイキング",
+    "bikeWeekGroup": "直近7日間のライド",
+    "otherSports": "他の種目 {{count}}回",
     "trainingGroup": "トレーニング状態",
     "weekDistance": "移動距離",
     "activities": "アクティビティ数",

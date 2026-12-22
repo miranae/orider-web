@@ -382,6 +382,12 @@ function DashboardContent() {
     : weekPresentation.sub;
   const weekChip = sportSpecificWeek ? null : weekPresentation.chip;
 
+  // 제목·횟수 이름은 실제 집계 범위를 따른다. 서버 정본 합계는 전 종목이다.
+  const weekScope = canonicalHome.enabled || discipline === "tri" ? "all" : discipline === "run" ? "run" : "bike";
+  const weekTitleKey = weekScope === "all" ? "kpi.weekGroup" : weekScope === "run" ? "kpi.runWeekGroup" : "kpi.bikeWeekGroup";
+  const weekCountKey = weekScope === "all" ? "kpi.activities" : weekScope === "run" ? "kpi.runs" : "kpi.rides";
+  const clientWeek = !canonicalHome.enabled && runStats.recent7DayCoverage === "ready";
+
   // KPI에선 숫자만 별도, 단위 별도로 표시
   const M_PER_MI = 1609.344;
   const thisWeekDistValue = units === 'imperial'
@@ -454,7 +460,7 @@ function DashboardContent() {
 
   const KPI = [
     weekKpi(t("kpi.weekDistance"), thisWeekDistValue, distUnit),
-    weekKpi(t(canonicalHome.enabled ? "kpi.activities" : isRunTab ? "kpi.runs" : "kpi.rides"), String(weekTotals.rides), null),
+    weekKpi(t(weekCountKey), String(weekTotals.rides), null),
     weekKpi(t("kpi.movingTime"), t("weeklySummary.durationHourMin", { h: Math.floor(weekTotals.time / 3600000), m: Math.floor(weekTotals.time / 60000) % 60 }), null),
     weekKpi(
       t("kpi.elevation"),
@@ -631,13 +637,17 @@ function DashboardContent() {
         {/* 왼쪽 칸은 긴 기간에서 짧은 기간 순 — 이번 달 → 주간 이동거리 → 최근 7일. 오른쪽 칸은 오늘 판단(컨디션·오늘 운동·내 클럽)에 집중한다. */}
         {todayStrip({ part: "insights" })}
         {user && <Card className="desktop-dashboard-week">
-          <SectionHeader title={t(canonicalHome.enabled ? "kpi.weekGroup" : isRunTab ? "kpi.runWeekGroup" : "kpi.weekGroup")} />
+          <SectionHeader title={t(weekTitleKey)} />
           <dl className="dashboard-kpi-week">{KPI.map(stat => <div key={stat.label}>
             <dt><Text variant="caption" tone="tertiary"><GlossaryText>{stat.label}</GlossaryText></Text></dt>
             <dd><Text variant="dataSmall" weight={600}>{stat.value}</Text>{stat.unit && <Text variant="caption" tone="secondary"> {stat.unit}</Text>}</dd>
           </div>)}</dl>
           {!showWeekNumbers && <Text as="p" variant="caption" tone="secondary" className="mt-3">{weekSub}</Text>}
           {weekChip && <Chip>{weekChip}</Chip>}
+          {clientWeek && weekScope !== "all" && weekTotals.rides === 0 && runStats.recent7DayOtherCount > 0
+            && <Text as="p" variant="caption" tone="secondary" className="mt-3">{t("kpi.otherSports", { count: runStats.recent7DayOtherCount })}</Text>}
+          {clientWeek && runStats.recent7DayExcludedCount > 0
+            && <Text as="p" variant="caption" tone="secondary" className="mt-3">{t("activity:stat.excludedFromTotals", { count: runStats.recent7DayExcludedCount })}</Text>}
         </Card>}
         {runningJourney}
       </aside>

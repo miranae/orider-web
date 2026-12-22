@@ -229,6 +229,7 @@ describe("useWeeklyStats", () => {
     const { result } = renderHook(() => useWeeklyStats({ now, recent7DayDiscipline: "bike" }), { wrapper });
     await waitFor(() => expect(result.current.recent7DayCoverage).toBe("ready"));
     expect(result.current.thisWeek).toMatchObject({ rides: 0, distance: 0 });
+    expect(result.current.recent7DayOtherCount).toBe(1);
   });
   it("places run-week activity at the Monday 00:00 KST boundary", async () => {
     const now = new Date("2026-07-12T15:30:00Z");

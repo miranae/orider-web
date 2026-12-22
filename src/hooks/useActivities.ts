@@ -704,6 +704,7 @@ export function useWeeklyStats(nowOrOptions: Date | WeeklyStatsOptions = new Dat
       recent7DayDistances: emptyRecent7DayDistances,
       recent7DayCount: 0,
       recent7DayExcludedCount: 0,
+      recent7DayOtherCount: 0,
       monthlyActivityDistance: 0,
       monthlyFlowPercent: null,
       coverage: "unavailable" as const,
@@ -778,6 +779,8 @@ export function useWeeklyStats(nowOrOptions: Date | WeeklyStatsOptions = new Dat
   const thisWeekActivities = countableRecent7Day.filter(inRecent7DayScope);
   /** 선택한 범위에서 데이터 이상으로 합계에 넣지 않은 건수. */
   const recent7DayExcludedCount = allRecent7DayActivities.filter(inRecent7DayScope).length - thisWeekActivities.length;
+  /** 선택한 종목 밖의 기록 수 — 선택 종목이 0건이어도 운동을 안 한 것처럼 보이지 않게 알린다. */
+  const recent7DayOtherCount = countableRecent7Day.length - thisWeekActivities.length;
   const recent7DayDistances = countableRecent7Day.reduce(
     (distances, activity) => {
       const discipline = getDiscipline(activity.type);
@@ -800,6 +803,7 @@ export function useWeeklyStats(nowOrOptions: Date | WeeklyStatsOptions = new Dat
     recent7DayDistances,
     recent7DayCount: allRecent7DayActivities.length,
     recent7DayExcludedCount,
+    recent7DayOtherCount,
     monthlyActivityDistance,
     monthlyFlowPercent: coverageStatus === "ready" && weeks.length && weeks.some(week => week.distance > 0)
       ? Math.round((monthlyActivityDistance / 1000) / (weeks.reduce((sum, week) => sum + week.distance, 0) / weeks.length * 4.3) * 100) : null,

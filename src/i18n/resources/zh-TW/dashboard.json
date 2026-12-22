@@ -40,6 +40,8 @@
   "kpi": {
     "weekGroup": "最近 7 天",
     "runWeekGroup": "我的跑步、健走與健行・最近 7 天",
+    "bikeWeekGroup": "最近 7 天騎乘",
+    "otherSports": "其他運動 {{count}} 次",
     "trainingGroup": "訓練狀態",
     "weekDistance": "移動距離",
     "activities": "活動次數",
