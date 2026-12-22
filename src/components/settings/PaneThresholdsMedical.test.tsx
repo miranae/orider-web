@@ -416,3 +416,23 @@ it("running thresholds appear before cycling while retaining all fields and run 
   expect(screen.queryByLabelText(/^CSS/)).not.toBeInTheDocument();
   expect(screen.getByText("training.cardHrZones · training.settingsSport.run")).toBeInTheDocument();
 });
+
+describe("training profile unset thresholds", () => {
+  it("says a threshold is unset only after loading and only while nothing is entered", async () => {
+    render(<PaneThresholds />);
+    const pace = screen.getByRole("textbox", { name: "training.fieldThresholdPace" });
+    expect(screen.queryByText("training.valueUnset")).toBeNull();
+    await waitFor(() => expect(pace).toHaveAccessibleDescription("training.valueUnset"));
+    fireEvent.change(pace, { target: { value: "4:10" } });
+    expect(pace).not.toHaveAccessibleDescription();
+    fireEvent.change(pace, { target: { value: "" } });
+    expect(pace).toHaveAccessibleDescription("training.valueUnset");
+  });
+
+  it("does not claim a value is unset when loading failed", async () => {
+    mocks.getDoc.mockRejectedValue(new Error("offline"));
+    render(<PaneThresholds />);
+    await screen.findByRole("alert");
+    expect(screen.queryByText("training.valueUnset")).toBeNull();
+  });
+});

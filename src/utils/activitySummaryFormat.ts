@@ -1,3 +1,4 @@
+import type { SportDiscipline } from "@shared/sport/discipline";
 import { getDiscipline } from "./disciplineFilter";
 import { getSportLabelKey } from "./sportType";
 
@@ -16,8 +17,11 @@ function decimal(value: number, digits: number): string {
   return (Math.round(value * factor) / factor).toFixed(digits);
 }
 
-export function formatActivityDistance(meters: number | null | undefined): Measurement | null {
-  return valid(meters) ? measurement((Math.round(meters / 10) / 100).toFixed(2), "km") : null;
+/** 개별 기록의 거리. 수영은 m, 그 밖에는 km 다. 여러 종목을 합친 합계에는 종목을 넘기지 않는다. */
+export function formatActivityDistance(meters: number | null | undefined, discipline?: SportDiscipline | null): Measurement | null {
+  if (!valid(meters)) return null;
+  if (discipline === "swim") return measurement(decimal(meters, 0), "m");
+  return measurement((Math.round(meters / 10) / 100).toFixed(2), "km");
 }
 
 function clock(seconds: number): string {
@@ -39,6 +43,13 @@ export function formatActivityPace(secondsPerKm: number | null | undefined): Mea
   return valid(secondsPerKm) && secondsPerKm > 0
     ? measurement(clock(Math.round(secondsPerKm)), "/km", "")
     : null;
+}
+
+/** 수영 평균 페이스(/100m). 거리나 시간이 없거나 0 이면 null. */
+export function formatSwimPace(meters: number | null | undefined, seconds: number | null | undefined): Measurement | null {
+  if (!valid(meters) || !valid(seconds) || meters === 0 || seconds === 0) return null;
+  // 초를 먼저 반올림해야 "1:60" 이 나오지 않는다.
+  return measurement(clock(Math.round(seconds / meters * 100)), "/100m", "");
 }
 
 export function formatActivityElevation(meters: number | null | undefined): Measurement | null {

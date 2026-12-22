@@ -40,6 +40,8 @@
   "kpi": {
     "weekGroup": "최근 7일 활동",
     "runWeekGroup": "최근 7일 내 러닝·걷기·하이킹",
+    "bikeWeekGroup": "최근 7일 라이딩",
+    "otherSports": "다른 종목 {{count}}회",
     "trainingGroup": "훈련 상태",
     "weekDistance": "이동거리",
     "activities": "활동횟수",

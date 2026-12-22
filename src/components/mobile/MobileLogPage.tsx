@@ -16,6 +16,7 @@ import ImportActivityModal from "./ImportActivityModal";
 import SportFilterTabs from "./SportFilterTabs";
 import { getDiscipline, getDisciplineColor } from "../../utils/disciplineFilter";
 import { isIndoorActivity } from "../../utils/indoorActivity";
+import { countableActivities, isAbnormalActivity } from "../../utils/activitySanity";
 import { planDayKey, planCalendarDate } from "@shared/training/planDate";
 import { acceptedPhysicalActivities, estimateActivityTss } from "../../utils/estimateTSS";
 import { TrainingLogSearchField, TrainingLogSearchResults } from "../../features/training/log/TrainingLogSearch";
@@ -167,12 +168,15 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
     return date.getUTCFullYear() === year && date.getUTCMonth() === month
       && (sportFilter === "all" || getDiscipline(activity.type) === sportFilter);
   }), [representativeCandidates, ftp, year, month, sportFilter]);
-  const activeDays = new Set(monthRepresentatives.map(a => planCalendarDate(a.startTime).getUTCDate())).size;
+  // 데이터 이상 기록은 합계에서 빼고 목록·달력에는 남긴다.
+  const monthCountable = countableActivities(monthRepresentatives);
+  const excludedCount = monthRepresentatives.length - monthCountable.length;
+  const activeDays = new Set(monthCountable.map(a => planCalendarDate(a.startTime).getUTCDate())).size;
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const monthTotals = {
-    distanceKm: monthRepresentatives.reduce((sum, a) => sum + (Number.isFinite(a.summary.distance) && a.summary.distance > 0 ? a.summary.distance : 0), 0) / 1000,
-    timeMs: monthRepresentatives.reduce((sum, a) => sum + (Number.isFinite(a.summary.ridingTimeMillis) ? a.summary.ridingTimeMillis : 0), 0),
-    elevationM: Math.round(monthRepresentatives.reduce((sum, a) => sum + (Number.isFinite(a.summary.elevationGain) ? a.summary.elevationGain : 0), 0)),
+    distanceKm: monthCountable.reduce((sum, a) => sum + (Number.isFinite(a.summary.distance) && a.summary.distance > 0 ? a.summary.distance : 0), 0) / 1000,
+    timeMs: monthCountable.reduce((sum, a) => sum + (Number.isFinite(a.summary.ridingTimeMillis) ? a.summary.ridingTimeMillis : 0), 0),
+    elevationM: Math.round(monthCountable.reduce((sum, a) => sum + (Number.isFinite(a.summary.elevationGain) ? a.summary.elevationGain : 0), 0)),
   };
 
   const monthLabel = t("mobileLog.monthLabel", { year, month: month + 1 });
@@ -209,7 +213,7 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
     const d = planCalendarDate(a.startTime);
     const discipline = getDiscipline(a.type);
     const dateStr = t("mobileLog.dateMonthDay", { month: d.getUTCMonth() + 1, day: d.getUTCDate() });
-    const distance = formatActivityDistance(a.summary.distance);
+    const distance = formatActivityDistance(a.summary.distance, getDiscipline(a.type));
     const tmStr = formatActivityDuration((a.summary.ridingTimeMillis ?? NaN) / 1000);
     const pwVal = a.summary.averagePower ?? a.avgPower ?? null;
     const pw = pwVal ? `${Math.round(pwVal)}W` : "";
@@ -222,6 +226,7 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
         <span className="mobile-log__activity-meta">
           <span>{dateStr}</span><span aria-hidden="true">·</span><span>{tmStr ?? "—"}</span>
           {isIndoorActivity(a) && <><span aria-hidden="true">·</span><span>{t("common:sport.indoor")}</span></>}
+          {isAbnormalActivity(a) && <span>{t("stat.dataWarning")}</span>}
           {pw && <span className="mobile-log__activity-power">{pw}</span>}
         </span>
       </button>
@@ -240,7 +245,7 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
         <div className="mobile-log__month-glance" aria-label={t("mobileLog.monthAtGlance")}>
           <div className="mobile-log__glance-metric">
             <span>{t("mobileLog.glanceSessions")}</span>
-            <strong>{aggregateUnavailable ? "–" : monthRepresentatives.length}</strong>
+            <strong>{aggregateUnavailable ? "–" : monthCountable.length}</strong>
           </div>
           <div className="mobile-log__glance-metric">
             <span>{t("mobileLog.glanceDistance")}</span>
@@ -252,6 +257,10 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
           </div>
         </div>
       )}
+
+      {!loading && !monthError && !aggregateUnavailable && excludedCount > 0 && <div style={{ padding: "0 var(--space-4)" }}>
+        <Text as="p" variant="caption" tone="secondary" role="status">{t("stat.excludedFromTotals", { count: excludedCount })}</Text>
+      </div>}
 
       {/* 목록 | 달력 + 가져오기 */}
       <div className="mobile-log__view-row">
@@ -354,7 +363,7 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
               { icon: <SportIcon sport="run" size={ICON_SIZE.lg} />, label: t("mobileLog.sportRun"), color: getDisciplineColor("run"), filter: (a: Activity) => getDiscipline(a.type) === "run", unit: "km", divisor: 1000 },
               { icon: <SportIcon sport="swim" size={ICON_SIZE.lg} />, label: t("mobileLog.sportSwim"), color: getDisciplineColor("swim"), filter: (a: Activity) => getDiscipline(a.type) === "swim", unit: "m", divisor: 1 },
             ].filter(sport => isSportUiEnabled("swim") || sport.unit !== "m").map(sport => {
-              const acts = monthRepresentatives.filter(sport.filter);
+              const acts = monthCountable.filter(sport.filter);
               if (acts.length === 0) return null;
               const dist = acts.reduce((s, a) => s + (Number.isFinite(a.summary.distance) ? a.summary.distance : 0) / sport.divisor, 0);
               return (
@@ -399,7 +408,7 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
                 // 삼항 else 가 미지 종목을 자전거로 떨어뜨렸다 — 중립 아이콘까지 다루는 헬퍼로 대체.
                 const icon = disc ? <SportIcon sport={disc} size={ICON_SIZE.lg} /> : <ActivityIcon size={ICON_SIZE.lg} aria-hidden="true" />;
                 const color = getDisciplineColor(disc);
-                const distance = formatActivityDistance(a.summary.distance);
+                const distance = formatActivityDistance(a.summary.distance, getDiscipline(a.type));
                 const tmStr = formatActivityDuration((a.summary.ridingTimeMillis ?? NaN) / 1000);
                 const { value: tss, estimated: tssEstimated } = estimateActivityTss(a, ftp);
                 return (
@@ -424,7 +433,7 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
                         {activitySummaryTitle(a, t)}
                       </div>
                       <div style={{ fontSize: "var(--fs-xs)", color: "var(--ink-3)", fontFamily: "var(--font-mono)", marginTop: "var(--space-0-5)" }}>
-                        {[distance?.text, tmStr, tss == null ? null : `${Math.round(tss)} TSS${tssEstimated ? ` ${t("training:page.tssEstimated")}` : ""}`].filter(Boolean).join(" · ")}
+                        {[distance?.text, tmStr, tss == null ? null : `${Math.round(tss)} TSS${tssEstimated ? ` ${t("training:page.tssEstimated")}` : ""}`, isAbnormalActivity(a) ? t("stat.dataWarning") : null].filter(Boolean).join(" · ")}
                       </div>
                       {typeof location.state?.periodEvidence?.uid === "string" && location.state.periodEvidence.uid === a.userId && location.state.periodEvidence.date === selectedDay && !aggregateUnavailable && <Text as="p" variant="caption" tone="secondary">{t(location.state.periodEvidence.activityIds?.includes(a.id) ? "training:loadComparison.representativeIncluded" : "training:loadComparison.representativeOriginal")}</Text>}
                     </div>

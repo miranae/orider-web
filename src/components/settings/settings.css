@@ -295,6 +295,9 @@
   .settings-inline-control:has(> .settings-brightness-options) { width: 100%; justify-self: stretch; }
 }
 
+/* 언어 6개: 칸 폭보다 좁아지면 글자를 쪼개지 않고 다음 줄로 넘긴다. */
+.settings-language-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr)); }
+
 .settings-future-connections { margin-top: var(--space-4); color: var(--ink-2); font-size: var(--fs-sm); }
 .settings-future-connections > summary { min-height: var(--dim-button-height); align-content: center; cursor: pointer; }
 .settings-service-copy { min-width: 0; }

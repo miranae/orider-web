@@ -6,7 +6,7 @@ import { track } from "../services/analytics";
 import BoardPage from './BoardPage';
 
 vi.mock("../services/analytics", () => ({ track: vi.fn(), trackEmbedded: vi.fn().mockResolvedValue(undefined) }));
-const board = vi.hoisted(() => ({ list: vi.fn(), refresh: vi.fn(), goToPage: vi.fn(), mobile: false, emptyFirstPage: false }));
+const board = vi.hoisted(() => ({ list: vi.fn(), refresh: vi.fn(), goToPage: vi.fn(), mobile: false, emptyFirstPage: false, sourceSite: null as string | null }));
 vi.mock('../hooks/useMobile', () => ({ useMobile: () => board.mobile }));
 vi.mock('../features/board/useBoard', () => ({
   useBoardPosts: (...args: unknown[]) => {
@@ -16,7 +16,7 @@ vi.mock('../features/board/useBoard', () => ({
       pagedSearch: true, searchHasMore: true, refresh: board.refresh, goToPage: board.goToPage,
     };
     return {
-      posts: [{ id: 'post-1', boardType: 'free', title: '라이딩 이야기', content: '본문 미리보기\n![private-photo](gs://test-orider/board_images/owner/post/photo.png)\n![public-photo](https://example.com/photo.png)', createdAt: 1720000000000, tags: ['road'], nickname: 'Rider', viewCount: 1200, likeCount: 4, commentCount: 2, userId: 'other', imageUrls: ['https://example.com/board-image.jpg'] }],
+      posts: [{ id: 'post-1', boardType: 'free', title: '라이딩 이야기', content: '본문 미리보기\n![private-photo](gs://test-orider/board_images/owner/post/photo.png)\n![public-photo](https://example.com/photo.png)', createdAt: 1720000000000, tags: ['road'], nickname: 'Rider', sourceSite: board.sourceSite, viewCount: 1200, likeCount: 4, commentCount: 2, userId: 'other', imageUrls: ['https://example.com/board-image.jpg'] }],
       total: 80, totalPages: 4, page: args[5], loading: false, error: null,
       refresh: board.refresh, goToPage: board.goToPage,
     };
@@ -41,7 +41,7 @@ function renderBoard(route = '/ko/community/board') {
   return render(<MemoryRouter initialEntries={[route]}><Surface /></MemoryRouter>);
 }
 
-beforeEach(() => { vi.mocked(track).mockClear(); board.mobile = false; board.list.mockClear(); board.refresh.mockClear(); board.goToPage.mockClear(); });
+beforeEach(() => { vi.mocked(track).mockClear(); board.mobile = false; board.sourceSite = null; board.list.mockClear(); board.refresh.mockClear(); board.goToPage.mockClear(); });
 
 describe('board navigation and independent controls', () => {
   it('keeps image alt text and storage paths out of post excerpts', () => {
@@ -84,13 +84,30 @@ describe('board navigation and independent controls', () => {
 
   it('lets tag controls filter without opening the post and identifies exclusion state', () => {
     renderBoard();
-    fireEvent.click(screen.getByRole('button', { name: '태그 제외 (2)' }));
+    fireEvent.click(screen.getByRole('button', { name: '태그 제외' }));
     const exclude = screen.getByRole('button', { name: 'AI 태그 제외' });
     expect(exclude).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(exclude);
     expect(exclude).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('url')).toHaveTextContent('/ko/community/board?exclude=AI');
     expect(screen.getByRole('link', { name: '라이딩 이야기' })).toHaveAttribute('href', '/ko/community/board/post-1');
+  });
+
+  it('counts only the excluded tags that filter the list, including ones outside the panel', () => {
+    renderBoard('/ko/community/board?exclude=gravel&exclude=gravel');
+    fireEvent.click(screen.getByRole('button', { name: '태그 제외 1개' }));
+    fireEvent.click(screen.getByRole('button', { name: 'AI 태그 제외' }));
+    expect(screen.getByRole('button', { name: '태그 제외 2개' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '필터 초기화' }));
+    expect(screen.getByRole('button', { name: '태그 제외' })).toBeInTheDocument();
+  });
+
+  it('marks a crawled post as a summary and names its source instead of a rider', () => {
+    board.sourceSite = 'clien';
+    renderBoard();
+    expect(screen.getByText('외부 글 요약')).toBeInTheDocument();
+    expect(screen.getByText('출처: clien')).toBeInTheDocument();
+    expect(screen.queryByText('Rider')).not.toBeInTheDocument();
   });
 
   it('keeps mobile metadata and title full width and groups only the preview with the thumbnail', () => {
@@ -179,7 +196,7 @@ it('TC-1-11: board chip, tag, mine, search and page each replace the embedded en
   const changes = [
     () => fireEvent.click(screen.getByRole('button', { name: '이맘쯤 우리는' })),
     () => {
-      fireEvent.click(screen.getByRole('button', { name: '태그 제외 (2)' }));
+      fireEvent.click(screen.getByRole('button', { name: '태그 제외' }));
       fireEvent.click(screen.getByRole('button', { name: 'AI 태그 제외' }));
     },
     () => {

@@ -143,6 +143,8 @@
     "phoneRequired": "使用緊急聯絡人時，姓名與電話皆為必填"
   },
   "training": {
+    "examplePlaceholder": "例如：{{value}}",
+    "valueUnset": "尚未設定",
     "otherSports": "其他運動項目的閾值",
     "settingsSport": {
       "bike": "自行車",
@@ -713,12 +715,12 @@
   "healthSources": {
     "title": "健康資料來源",
     "desc": "將外部手錶與 App 的運動、睡眠與 HRV 資料整合到 Orider。\n連結的來源越多，恢復分數與趨勢分析就越準確。",
-    "stravaHint": "已透過 OAuth 連結。Strava 本身的連結／中斷連結請在「連結服務」區塊管理。",
+    "stravaHint": "Strava 的連結／中斷連結請在上方的「活動 App 連結」管理。",
     "appleHealthHint": "需在 iOS App 中授予權限才能連結。自動同步手錶與 iPhone 的運動、睡眠、HRV 與體重。",
     "healthConnectHint": "需在 Android App 中授予權限才能連結。支援 Galaxy Watch / Wear OS / Mi Band 等。",
     "lastSync": "上次同步 {{time}}",
     "appPermissionRequired": "請在 App 中授予權限。",
-    "scopesTitle": "已允許的範圍（{{count}}）",
+    "scopesTitle": "已允許的權限（{{count}}）",
     "scopesMore": "…等另外 {{count}} 項",
     "statusActive": "使用中",
     "statusReauthRequired": "需要重新驗證",
@@ -746,6 +748,9 @@
     "loading": "載入中…"
   },
   "device": {
+    "riderSource": "這是所選裝置上儲存的數值。FTP 與最大心率請在運動檔案變更，體重請在帳號的身體資料變更，變更後會套用到所有裝置。",
+    "editInTraining": "在運動檔案變更 FTP 與最大心率",
+    "editInBodyInfo": "在身體資料變更體重",
     "mobileSync": "行動裝置同步",
     "loginRequired": "登入後即可查看行動裝置設定。",
     "loading": "正在載入行動裝置設定…",
@@ -792,12 +797,8 @@
     "cardDisplaySound": "螢幕 / 音效",
     "cardBatteryGps": "電池 / GPS",
     "cardNetwork": "網路",
-    "fieldFtp": "FTP",
-    "fieldFtpHint": "W（50–2000）",
     "fieldMaxHr": "最大心率",
-    "fieldMaxHrHint": "bpm（50–250）",
     "fieldWeight": "體重",
-    "fieldWeightHint": "kg（20–300）",
     "fieldAutoPauseSpeed": "自動暫停速度閾值",
     "fieldAutoPauseSpeedHint": "km/h",
     "fieldAutoPauseDelay": "自動暫停等待時間",
@@ -905,7 +906,6 @@
     "legacyImportFailed": "無法匯入，請再試一次。",
     "legacyImportBlocked": "無法讀取目標自行車已儲存的配置，已暫停匯入。",
     "legacyImportNoBikes": "沒有可匯入的自行車，請先建立自行車。",
-    "thresholdSource": "正式閾值請在「教練 > 狀態」中管理 →",
     "selectDevice": "要設定的裝置",
     "ftpRegistrations": "FTP 同步裝置",
     "ftpList": "查看已註冊裝置",
