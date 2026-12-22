@@ -478,7 +478,7 @@ export function PaneThresholds({ discipline = "bike" }: { discipline?: "bike" | 
         return <SettingsCard key={sport} data-testid={sport === (discipline === "run" ? "run" : "bike") ? "K1-5-4" : undefined}
           title={`${t("training.cardHrZones")} · ${t(`training.settingsSport.${sport}`)}`}
           action={<Text variant="eyebrow">{t(`training.hrZonesSource.${preview.source}`, { bpm: preview.referenceBpm })}</Text>}>
-          <ZoneBar refValue={preview.referenceBpm} zones={preview.zones} compactLegend />
+          <ZoneBar refValue={preview.referenceBpm} zones={preview.zones} />
           <Text as="p" variant="caption" tone="tertiary">{t(`training.hrZonesNote.${preview.source}`)}</Text>
         </SettingsCard>;
       })}
