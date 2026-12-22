@@ -22,8 +22,9 @@ export default function NoticeEditor({ groupId, id }: { groupId: string; id?: st
   const manualId = useId();
   const editor = useNoticeEditor(groupId, id);
   const { detail, draft, busy, pending, noticeId, trusted, dirty, blocked, shareBlocked, reload } = editor;
-  const departureId = externalNoticeDepartureEnabled() && detail?.editable ? noticeId : undefined;
-  const departure = useExternalNoticeDeparture(groupId, departureId, false, detail?.version);
+  const departureId = externalNoticeDepartureEnabled() ? noticeId : undefined;
+  const departure = useExternalNoticeDeparture(groupId, departureId, false, detail?.version,
+    minimumVersion => departureId ? reload(departureId, false, minimumVersion) : Promise.resolve());
   const [preview, setPreview] = useState(false);
   const [confirmation, setConfirmation] = useState<Confirmation>();
   const [copyResult, setCopyResult] = useState<{ manual?: string; copied?: boolean }>();
@@ -34,7 +35,8 @@ export default function NoticeEditor({ groupId, id }: { groupId: string; id?: st
   const url = noticeId && new URL(publicNoticePath(lang, noticeId), window.location.origin).href;
 
   const departureVersion = Math.max(departure.detail?.version ?? 0, departure.receipt?.version ?? 0);
-  const departureAvailable = !!departureId && departure.readError !== "precondition";
+  const departureAvailable = !!departureId && !!detail?.editable && departure.readError !== "precondition";
+  const departureRecovering = !!departure.pending;
   const departureBusy = departure.writing || !!departure.pending;
   const updatedDeparture = version !== undefined && departureVersion > version;
   useEffect(() => {
@@ -90,9 +92,10 @@ export default function NoticeEditor({ groupId, id }: { groupId: string; id?: st
     {blocked && noticeId && editor.message !== "unavailable" && (
       <Button disabled={busy} onClick={editor.retryRead}>{text.retry}</Button>
     )}
-    {departureAvailable && user && <DepartureControls controller={departure} owner={user}
+    {(departureAvailable || departureRecovering) && user && <DepartureControls controller={departure} owner={user}
       registration={detail?.lifecycle === "published" ? detail.content.registration : undefined}
-      disabled={busy || !!pending || dirty || !!confirmation || updatedDeparture} />}
+      disabled={busy || !!pending || dirty || !!confirmation}
+      recoveryOnly={!departureAvailable || updatedDeparture} />}
     {departureAvailable && dirty && <Alert>{text.departureDirty}</Alert>}
     {!blocked && !pending && editable && !updatedDeparture && (
       <Card>

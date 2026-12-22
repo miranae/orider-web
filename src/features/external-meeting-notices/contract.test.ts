@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import urls from "../../__tests__/fixtures/external-notice-source-urls.json";
 import { publicNoticeSchema } from "./contract";
 import { buildNoticeContent, draftFromContent, extractNoticeCandidates } from "./draft";
-import { redactExternalNoticeId } from "./paths";
+import { isExternalNoticePath, publicNoticePath, redactExternalNoticeId } from "./paths";
 import { normalizeExternalNoticeUrl } from "./sourceUrl";
 
 describe("external notice contract", () => {
@@ -35,6 +35,21 @@ describe("external notice contract", () => {
     expect(buildNoticeContent({ ...draft, startsAt: "2030-02-30T08:00" }).content).toBeNull();
     expect(buildNoticeContent({ ...draft, includeReturn: true, returnAt: draft.startsAt }).content).toBeNull();
     expect(buildNoticeContent({ ...draft, decision: "pending" }, Date.parse("2030-01-01")).content).toBeNull();
+  });
+
+  it.each(["ko", "en", "ja", "zh-TW", "pt-BR", "es"])("recognizes %s notice routes", lang => {
+    const id = "a".repeat(43);
+    const publicPath = publicNoticePath(lang, id);
+    expect(publicPath).toBe(`/${lang}/external-notices/${id}`);
+    expect(isExternalNoticePath(publicPath)).toBe(true);
+    expect(isExternalNoticePath(`/${lang}/club/test/external-notices/${id}/edit`)).toBe(true);
+    expect(redactExternalNoticeId(publicPath)).toBe(`/${lang}/external-notices/[redacted]`);
+  });
+
+  it("recognizes unprefixed notice routes and rejects unrelated routes", () => {
+    expect(isExternalNoticePath("/external-notices/fixture")).toBe(true);
+    expect(isExternalNoticePath("/club/test/external-notices")).toBe(true);
+    expect(isExternalNoticePath("/ja/club/test/meetings")).toBe(false);
   });
 
   it("redacts notice IDs in public and management routes sent to diagnostics", () => {

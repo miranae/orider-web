@@ -35,8 +35,6 @@ export function sourceSaveError(error: unknown): ReviewMessage {
     case "invalid-argument": return "invalidSave";
     case "failed-precondition":
       switch (details?.reason) {
-        case "SOURCE_REQUEST_ID_CONFLICT":
-          return "recovery";
         case "SOURCE_LINK_CONFLICT":
           return "accessLost";
         default:

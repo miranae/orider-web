@@ -1,5 +1,5 @@
 import { readTour08Draft, writeTour08Draft } from "./meetingDrafts";
-import { emptyTour08Schedule, type Tour08Schedule } from "./tour08Source";
+import { emptyTour08Schedule, parseTour08Source, type Tour08Schedule } from "./tour08Source";
 
 type Tour08Edits = Partial<Tour08Schedule>;
 export type Tour08Recovery = {
@@ -30,4 +30,20 @@ export function readTour08Recovery(uid: string, groupId: string): { recovery: To
 
 export function writeTour08Recovery(uid: string, groupId: string, recovery: Tour08Recovery) {
   writeTour08Draft(uid, groupId, JSON.stringify(recovery));
+}
+
+export function selectTour08Departure(previous: Tour08Recovery, url: string, selected: string): Tour08Recovery {
+  const oldProduct = parseTour08Source(previous.url);
+  const product = parseTour08Source(url);
+  const departure = product?.selNum ?? selected;
+  const next = { ...previous, url, selected };
+  if (!product || oldProduct?.goodsNum !== product.goodsNum || oldProduct.selNum || previous.selected || !departure) {
+    return next;
+  }
+
+  const draftKey = `${product.goodsNum}:`;
+  const departureKey = `${draftKey}${departure}`;
+  const { [draftKey]: manual, ...edits } = previous.edits;
+  if (!manual || previous.edits[departureKey]) return next;
+  return { ...next, edits: { ...edits, [departureKey]: manual } };
 }
