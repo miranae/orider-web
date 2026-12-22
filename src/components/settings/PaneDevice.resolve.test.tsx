@@ -65,9 +65,9 @@ describe("PaneDevice 경고·알림 → 해결", () => {
 
   async function failedToastTarget() {
     const view = renderPane();
-    const rider = screen.getByTestId("S6-2-1");
-    fireEvent.click(within(rider).getByRole("button", { name: /편집|edit/i }));
-    fireEvent.click(within(rider).getByRole("button", { name: "저장" }));
+    const card = screen.getByTestId("S6-1-1");
+    fireEvent.click(within(card).getByRole("button", { name: /편집|edit/i }));
+    fireEvent.click(within(card).getByRole("button", { name: "저장" }));
     await waitFor(() => expect(mocks.toastCalls.some(([, type]) => type === "error")).toBe(true));
     const [, , options] = mocks.toastCalls.find(([, type]) => type === "error")!;
     view.unmount();
@@ -98,15 +98,15 @@ describe("PaneDevice 경고·알림 → 해결", () => {
         <Routes><Route path="*" element={<><PaneDevice /><Resolvable resolve={{ to }}>반영 실패</Resolvable><SearchProbe /></>} /></Routes>
       </MemoryRouter>,
     );
-    fireEvent.click(within(screen.getByTestId("S6-2-1")).getByRole("button", { name: /편집|edit/i }));
-    expect(within(screen.getByTestId("S6-2-1")).getByRole("button", { name: "저장" })).toBeTruthy();
+    fireEvent.click(within(screen.getByTestId("S6-1-1")).getByRole("button", { name: /편집|edit/i }));
+    expect(within(screen.getByTestId("S6-1-1")).getByRole("button", { name: "저장" })).toBeTruthy();
     expect(within(screen.getByTestId("S6-0-1")).getByText("폰 A")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("link", { name: "반영 실패" }));
     await waitFor(() => expect(within(screen.getByTestId("S6-0-1")).getByText("폰 B")).toBeTruthy());
-    const riderAfter = screen.getByTestId("S6-2-1");
-    expect(within(riderAfter).queryByRole("button", { name: "저장" })).toBeNull();
-    expect(within(riderAfter).getByRole("button", { name: /편집|edit/i })).toBeTruthy();
+    const cardAfter = screen.getByTestId("S6-1-1");
+    expect(within(cardAfter).queryByRole("button", { name: "저장" })).toBeNull();
+    expect(within(cardAfter).getByRole("button", { name: /편집|edit/i })).toBeTruthy();
   });
 
   it("현재 계정 목록에 없는 기기 ID 는 무시하고 주소에서 지운다", async () => {
@@ -147,16 +147,24 @@ describe("PaneDevice 경고·알림 → 해결", () => {
 
   it("계정 전환 시 같은 기기 ID가 있어도 이전 계정의 편집 상태를 버린다", () => {
     const view = renderPane();
-    fireEvent.click(within(screen.getByTestId("S6-2-1")).getByRole("button", { name: "편집" }));
-    expect(within(screen.getByTestId("S6-2-1")).getByRole("button", { name: "저장" })).toBeTruthy();
+    fireEvent.click(within(screen.getByTestId("S6-1-1")).getByRole("button", { name: "편집" }));
+    expect(within(screen.getByTestId("S6-1-1")).getByRole("button", { name: "저장" })).toBeTruthy();
     mocks.user = { uid: "uid-b" };
     view.rerender(<MemoryRouter><PaneDevice /></MemoryRouter>);
-    expect(within(screen.getByTestId("S6-2-1")).queryByRole("button", { name: "저장" })).toBeNull();
+    expect(within(screen.getByTestId("S6-1-1")).queryByRole("button", { name: "저장" })).toBeNull();
+  });
+
+  it("라이더 임계값은 읽기 전용이고 값을 바꾸는 화면으로 연결한다", () => {
+    renderPane();
+    const rider = within(screen.getByTestId("S6-2-1"));
+    expect(rider.queryByRole("button", { name: "편집" })).toBeNull();
+    expect(rider.getByRole("link", { name: /운동 프로필/ })).toHaveAttribute("href", "/ko/settings/training");
+    expect(rider.getByRole("link", { name: /신체 정보/ })).toHaveAttribute("href", "/ko/settings/account#body-info");
   });
 
   it("설정 카드의 편집은 글자 없는 연필 아이콘 버튼이다", () => {
     renderPane();
-    const edit = within(screen.getByTestId("S6-2-1")).getByRole("button", { name: "편집" });
+    const edit = within(screen.getByTestId("S6-1-1")).getByRole("button", { name: "편집" });
     expect(edit).toHaveClass("ds-btn--icon-only");
     expect(edit).toHaveAttribute("title", "편집");
     expect(edit.textContent).toBe("");
