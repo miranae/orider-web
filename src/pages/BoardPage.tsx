@@ -18,6 +18,7 @@ import { ChevronRight, Plus, Search } from "lucide-react";
 import { useMobile } from "../hooks/useMobile";
 import SafeImage from "../components/SafeImage";
 import { useBoardBlocks } from "../features/board/useBoardBlocks";
+import { formatPostDate, isExternalSummary, postAuthorName } from "../features/board/externalPost";
 import { BoardImage } from "../features/board/BoardImage";
 import { LocalizedLink } from "../components/LocalizedLink";
 import "./BoardList.css";
@@ -150,6 +151,10 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
   const { posts: myInquiryPosts, loading: myInquiryLoading, error: myInquiryError, refresh: refreshMyInquiries } = useMyInquiryPosts(100);
   const { blockedUsers, loading: blocksLoading, error: blocksError, retry: retryBlocks, unblock, pending: unblockPending } = useBoardBlocks();
   const blockedIds = new Set(blockedUsers.map(item => item.targetUid));
+  const blockedName = (uid: string) => {
+    const post = posts.find(candidate => candidate.userId === uid);
+    return post ? postAuthorName(post) : uid;
+  };
   const listPosts = (isMyInquiryView ? myInquiryPosts : posts).filter(post => !blockedIds.has(post.userId));
   const listLoading = blocksLoading || (isMyInquiryView ? myInquiryLoading : loading);
   const listError = blocksError || (isMyInquiryView ? myInquiryError : error);
@@ -310,7 +315,7 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
           className="board-tag-disclosure"
         >
           <ChevronRight size={ICON_SIZE.md} aria-hidden="true" className={`transition-transform ${tagsExpanded ? 'rotate-90' : ''}`} />
-          {t("label.tagFilterCount", { count: panelTags.length })}
+          {clientExcluded.size > 0 ? t("label.tagFilterCount", { count: clientExcluded.size }) : t("label.tagFilterTitle")}
         </button>
         {/* 접혀있을 때도 activeTag 칩은 표시 */}
         {!tagsExpanded && activeTag && (
@@ -320,9 +325,6 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
             #{activeTag}
             <span className="font-bold">✕</span>
           </Button>
-        )}
-        {!tagsExpanded && uncheckedTags.size > 0 && (
-          <span className="text-[length:var(--fs-xs)] text-[var(--ink-3)]">{t("label.excluded", { count: uncheckedTags.size })}</span>
         )}
       </div>
       {tagsExpanded && (
@@ -370,7 +372,7 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
     <div className={community ? "board-list board-list--community space-y-6" : "board-list space-y-6"}>
       {blockedUsers.length > 0 && <Card className="p-3 flex flex-wrap gap-2 items-center">
         <span>{t('block.listHint', { count: blockedUsers.length })}</span>
-        {blockedUsers.map(item => <Button key={item.id} size="sm" disabled={unblockPending} onClick={() => { void unblock(item.targetUid).catch(() => { showToast(t('block.failed'), 'error'); }); }}>{t('block.unblock')} ({posts.find(post => post.userId === item.targetUid)?.nickname || item.targetUid})</Button>)}
+        {blockedUsers.map(item => <Button key={item.id} size="sm" disabled={unblockPending} onClick={() => { void unblock(item.targetUid).catch(() => { showToast(t('block.failed'), 'error'); }); }}>{t('block.unblock')} ({blockedName(item.targetUid)})</Button>)}
       </Card>}
       {community ? (
         <div className="board-list-top--community z-20 bg-[var(--bg-0)] pb-2 mb-1 border-b border-[var(--line-soft)]">
@@ -519,6 +521,7 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
                   <Chip variant={BOARD_TYPE_CHIP[post.boardType] ?? 'default'}>
                     {t(`label.boardTypes.${post.boardType}`)}
                   </Chip>
+                  {isExternalSummary(post) && <Chip variant="warning">{t("label.externalSummary")}</Chip>}
                   {post.feedbackType && (() => {
 
                     const label = t(`label.feedbackTypes.${post.feedbackType}`);
@@ -532,11 +535,8 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
                   {isMyInquiryView && post.inquiryStatus && (
                     <Chip variant="accent">{t(`inquiry.status.${post.inquiryStatus}` as any)}</Chip>
                   )}
-                  <span className="text-[length:var(--fs-sm)] text-[var(--ink-2)]">{new Date(post.createdAt).toLocaleDateString(i18n.language)}</span>
+                  <span className="text-[length:var(--fs-sm)] text-[var(--ink-2)]">{formatPostDate(post, i18n.language)}</span>
                   <div className="ml-auto flex items-center gap-1">
-                    {post.sourceSite && (
-                      <span className="text-[length:var(--fs-sm)] text-[var(--ink-2)]">{post.sourceSite}</span>
-                    )}
                     {user && user.uid === post.userId && (
                       <div className="relative -my-3 -mr-2">
                         <button
@@ -610,12 +610,18 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
 
                 <div className="board-list-footer text-[length:var(--fs-sm)] text-[var(--ink-2)]">
                   <div className="flex items-center gap-2">
-                    {post.profileImage ? (
-                      <SafeImage src={post.profileImage} alt={post.nickname} fallbackLabel={post.nickname} className="w-6 h-6 rounded-full object-cover" loading="lazy" decoding="async" />
+                    {isExternalSummary(post) ? (
+                      <span>{t("label.source")} {post.sourceSite}</span>
                     ) : (
-                      <div className="w-6 h-6 rounded-full bg-[var(--bg-3)]" />
+                      <>
+                        {post.profileImage ? (
+                          <SafeImage src={post.profileImage} alt={post.nickname} fallbackLabel={post.nickname} className="w-6 h-6 rounded-full object-cover" loading="lazy" decoding="async" />
+                        ) : (
+                          <div className="w-6 h-6 rounded-full bg-[var(--bg-3)]" />
+                        )}
+                        <span>{post.nickname}</span>
+                      </>
                     )}
-                    <span>{post.nickname}</span>
                   </div>
                   <div className="board-list-counts">
                     <span>{t("label.viewCount")} {post.viewCount.toLocaleString(i18n.language)}</span>

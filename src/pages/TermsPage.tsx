@@ -32,14 +32,14 @@ export default function TermsPage() {
               <p key={`p${j}`} className={s.list || s.list2 ? "mb-2" : ""}>{p}</p>
             ))}
             {s.list && (
-              <ul className="list-disc list-inside space-y-1.5">
+              <ul className="list-disc list-outside pl-5 space-y-1.5">
                 {s.list.map((item, j) => (
                   <li key={`l${j}`}>{item}</li>
                 ))}
               </ul>
             )}
             {s.list2 && (
-              <ul className="list-disc list-inside space-y-1.5 mt-3">
+              <ul className="list-disc list-outside pl-5 space-y-1.5 mt-3">
                 {s.list2.map((item, j) => (
                   <li key={`l2${j}`}>{item}</li>
                 ))}

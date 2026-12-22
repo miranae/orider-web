@@ -763,7 +763,15 @@ export function useFitnessModel(
       source(timeseries, "bike"), source(triRunTimeseries, "run"), source(triSwimTimeseries, "swim"),
     ] : [source(timeseries, discipline)], Math.max(pmcHistoryTick, Date.now()));
   }, [canonicalActive, fitnessData, discipline, timeseries, triRunTimeseries, triSwimTimeseries, pmcHistoryTick]);
-  const noLoadRecord = useMemo(() => hasNoLoadRecord(pmcHistoryPoints, hasCanonicalHistory), [pmcHistoryPoints, hasCanonicalHistory]);
+  const noLoadRecord = useMemo(() => {
+    if (!canonicalActive || discipline !== "tri") return hasNoLoadRecord(pmcHistoryPoints, hasCanonicalHistory);
+    // canonical ON 의 통합은 합산 이력이 없다. 세 종목의 정본 이력이 모두 "기록 없음"일 때만 확정한다.
+    return (["bike", "run", "swim"] as const).every((sport) => {
+      const doc = apiTimeseries?.[sport] ?? null;
+      return doc !== null && isCanonicalTimeseries(doc, sport)
+        && hasNoLoadRecord(describePmcHistory(doc.points, [doc], Math.max(pmcHistoryTick, Date.now())), true);
+    });
+  }, [apiTimeseries, canonicalActive, discipline, hasCanonicalHistory, pmcHistoryPoints, pmcHistoryTick]);
   const rangeData = useMemo(() => {
     return { fitness: fitnessData.slice(-range), daily: dailyData.slice(-range) };
   }, [dailyData, fitnessData, range]);
@@ -928,6 +936,8 @@ export function useFitnessModel(
     return total === 0 ? null : counts.map((count) => Math.round((count / total) * 100));
   }, [zoneActivities, fitnessClock, metricsMap]);
   const combinedLoad = useMemo(() => {
+    // 통합 부하 기록이 하나도 없으면 0 은 측정값이 아니다 — 통합 카드를 만들지 않는다.
+    if (discipline === "tri" && noLoadRecord) return null;
     if (canonicalActive) {
       const current = canonicalFitness.values;
       if (!current) return null;
@@ -957,7 +967,7 @@ export function useFitnessModel(
       };
     }
     return authoritativeCombinedLoad(userFitness, fitnessClock);
-  }, [canonicalActive, canonicalFitness.values, discipline, fitnessClock, triFitnessTimeline, userFitness]);
+  }, [canonicalActive, canonicalFitness.values, discipline, fitnessClock, noLoadRecord, triFitnessTimeline, userFitness]);
   const integratedLoadFocus = useMemo(
     () => canonicalActive || !completeActivityWindow ? null : computeWindowLoadFocus(windowEntries, fitnessClock),
     [canonicalActive, completeActivityWindow, fitnessClock, windowEntries],
