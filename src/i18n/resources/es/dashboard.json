@@ -40,6 +40,8 @@
   "kpi": {
     "weekGroup": "Últimos 7 días",
     "runWeekGroup": "Mis carreras, caminatas y rutas de senderismo · últimos 7 días",
+    "bikeWeekGroup": "Rutas en bici · últimos 7 días",
+    "otherSports": "Otros deportes: {{count}}",
     "trainingGroup": "Estado de entrenamiento",
     "weekDistance": "Distancia recorrida",
     "activities": "Número de actividades",

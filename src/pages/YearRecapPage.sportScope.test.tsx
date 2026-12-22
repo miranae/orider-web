@@ -33,8 +33,8 @@ function show(query = "", services?: FirebaseServices, hostShare: ContextType<ty
   mocks.draw.mockClear();
   mocks.activities = [
     createMockActivity({ type: "Ride", startTime: Date.UTC(2025, 1, 1), summary: createMockSummary({ distance: 10000 }) }),
-    createMockActivity({ type: "Run", startTime: Date.UTC(2025, 1, 2), summary: createMockSummary({ distance: 5000 }) }),
-    createMockActivity({ type: "Swim", startTime: Date.UTC(2025, 1, 3), summary: createMockSummary({ distance: 1000 }) }),
+    createMockActivity({ type: "Run", startTime: Date.UTC(2025, 1, 2), summary: createMockSummary({ distance: 5000, averageSpeed: 10, maxSpeed: 15 }) }),
+    createMockActivity({ type: "Swim", startTime: Date.UTC(2025, 1, 3), summary: createMockSummary({ distance: 1000, averageSpeed: 3, maxSpeed: 4 }) }),
   ];
   const page = <YearRecapPage />;
   const surface = services ? (

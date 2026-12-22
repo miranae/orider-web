@@ -7,6 +7,7 @@ import { ChartTooltip } from "../../theme/components/Chart";
 import type { Activity } from "@shared/types";
 import { resolveDuration } from "../../utils/activityTime";
 import { getDiscipline } from "../../utils/disciplineFilter";
+import { countableActivities } from "../../utils/activitySanity";
 import { Resolvable } from "../redesign/states/Resolvable";
 
 export function recentAthleteDays(activities: Activity[], now = new Date()) {
@@ -26,8 +27,11 @@ export default function AthleteRecentSummary({ activities, loading, error, onRet
   const [activeWeek, setActiveWeek] = useState<number | null>(null);
   const tooltipId = useId();
   const days = useMemo(() => recentAthleteDays(activities), [activities]);
-  const items = days.flatMap(day => day.items);
-  const weeks = Array.from({ length: 4 }, (_, index) => days.slice(index * 7, index * 7 + 7).flatMap(day => day.items));
+  // 달력에는 모든 기록을 남기고, 횟수·시간 합계에서만 데이터 이상 기록을 뺀다.
+  const allItems = days.flatMap(day => day.items);
+  const items = countableActivities(allItems);
+  const excludedCount = allItems.length - items.length;
+  const weeks = Array.from({ length: 4 }, (_, index) => countableActivities(days.slice(index * 7, index * 7 + 7).flatMap(day => day.items)));
   const sports = ["bike", "run", "swim", "other"] as const;
   const totals = weeks.map(week => sports.map(sport => week.reduce((sum, activity) => {
     if ((getDiscipline(activity.type) ?? "other") !== sport) return sum;
@@ -40,6 +44,7 @@ export default function AthleteRecentSummary({ activities, loading, error, onRet
     <h2>{t("profile.last28Days")}</h2>
     {loading || error ? <p role="status">{error ? <Resolvable resolve={onRetry ? { onClick: onRetry } : undefined}>{t("monthly.error")}</Resolvable> : t("monthly.loading")}</p> : <>
       <p className="athlete-recent-summary-count"><strong>{items.length}</strong> {t("profile.activities")}</p>
+      {excludedCount > 0 && <p role="status">{t("activity:stat.excludedFromTotals", { count: excludedCount })}</p>}
       <div className="athlete-recent-visuals">
         <div className="athlete-calendar" style={{ position: "relative" }} aria-label={t("profile.activityCalendar")}>
           {Array.from({ length: 7 }, (_, index) => <span key={`label-${index}`} className="athlete-calendar-label">{new Intl.DateTimeFormat(i18n.language, { weekday: "narrow", timeZone: "Asia/Seoul" }).format(new Date(Date.UTC(2026, 9, 19 + index)))}</span>)}

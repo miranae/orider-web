@@ -578,6 +578,7 @@
     "speed": "速度",
     "dataWarning": "⚠ データ異常",
     "dataWarningTooltip": "GPSのノイズまたは短いアクティビティのため、平均・最高速度が現実的ではありません。一部の統計は「—」と表示されます。",
+    "excludedFromTotals": "データ異常の記録{{count}}件は合計から除外",
     "movingTimeTotalSimple": "移動時間 · 合計 {{elapsed}}",
     "movingAvgTotal": "移動平均 · 全体 {{total}} km/h",
     "dataWarningRaw": "データ異常 — 元の値 {{value}} km/h",

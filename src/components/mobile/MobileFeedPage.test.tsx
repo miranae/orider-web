@@ -70,6 +70,16 @@ describe("MobileFeedPage", () => {
     expect(distance).toHaveTextContent("—");
     expect(view.container).not.toHaveTextContent(/0\.0\s*km\/h/);
   });
+  it("uses metres and pace per 100m for swims in the compact card", () => {
+    const activity = createMockActivity({ type: "Swim" });
+    activity.summary = { ...activity.summary, distance: 615, ridingTimeMillis: 900_000, averageSpeed: 2.46, maxSpeed: 4, elevationGain: 0 };
+    activity.endTime = activity.startTime + 900_000;
+    const view = renderWithProviders(<CompactActivityCard activity={activity} />);
+    expect(screen.getByTestId("swim-card-primary")).toHaveTextContent("615 m");
+    expect(screen.getByTestId("swim-card-primary")).toHaveTextContent("2:26/100m");
+    expect(view.container.textContent).not.toMatch(/km\/h|획득고도/);
+  });
+
   it("preserves measured zero distance and elevation and zero speed over a known duration", () => {
     const activity = createMockActivity({ source: "orider", summary: createMockSummary({ distance: 0, elevationGain: 0, ridingTimeMillis: 60000 }) });
     Object.assign(activity, { endTime: undefined });
