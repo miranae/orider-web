@@ -3,7 +3,7 @@ import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import { SEARCH_PAGE_SIZE } from "../constants/pagination";
 import InfoTip from "../components/InfoTip";
 import { segmentMetric } from "../features/segments/segmentMetric";
-import { Map as MapIcon, Mountain, MoveRight } from "lucide-react";
+import { Check, Map as MapIcon, Mountain, MoveRight } from "lucide-react";
 import SegmentSurface from "../features/segments/SegmentSurface";
 import SegmentClimbCategory from "../features/segments/SegmentClimbCategory";
 import GlossaryText from "../components/common/GlossaryText";
@@ -736,11 +736,11 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
     // 순위/기록을 못 보던 문제 해결. 데스크톱(lg)만 풀 높이 분할 화면 유지.
     <div className="flex flex-col -mb-6 lg:h-[calc(100dvh-56px)]">
       {/* 컨트롤 바 */}
-      <div className="flex-shrink-0 pb-4 space-y-4 border-b border-[var(--line-soft)]">
+      <div className="segment-explore-controls flex-shrink-0 pb-4 space-y-4 border-b border-[var(--line-soft)]">
         <div className="flex items-center justify-between">
           <div className="min-w-0">
             <Text as="h1" variant="pageTitle" className="explore-page-title">{t("title")}</Text>
-            <p className="text-[var(--ink-2)] text-[length:var(--ft-body-size)] mt-1">
+            <p className="segment-explore-subtitle text-[var(--ink-2)] text-[length:var(--ft-body-size)] mt-1">
               <GlossaryText>{t("subtitle")}</GlossaryText>
             </p>
           </div>
@@ -774,7 +774,7 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
               className="segment-search-input w-full"
             />
           </div>
-          <div className="flex flex-wrap gap-1">
+          <div className="segment-explore-categories flex flex-wrap gap-1">
             {CATEGORIES.map((cat) => (
               <button
                 key={cat.id}
@@ -801,23 +801,19 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
       ) : (
         <div className="flex-1 flex flex-col lg:flex-row min-h-0">
           {/* 지도 — 모바일은 짧게(목록에 공간 양보), 데스크톱은 좌측 분할 영역 채움 */}
-          <div data-testid="E2-1" className="h-[55vh] lg:h-auto lg:flex-[2] relative">
+          <div data-testid="E2-1" className={`h-[55vh] lg:h-auto lg:flex-[2] relative${mapboxToken && !mapFailed && !(needsOverview && overviewError) ? " segment-explore-map" : ""}`}>
             {/* 히트맵 토글 (#493) */}
             <div className="segment-map-tools absolute top-2 right-2 z-10 flex flex-col items-end gap-1">
-              {/* 선택지가 "끄기" 하나뿐인 비로그인 상태에서는 선택 UI 를 숨긴다 */}
+              {/* 개인 히트맵은 로그인 사용자만 켤 수 있다 */}
               {user && (
-              <div className="segment-heatmap-options flex gap-1">
-              {(["off", "mine"] as const).map((m) => (
                 <button data-testid="E2-1-2"
-                  key={m}
-                  onClick={() => setHeatMode(m)}
-                  aria-pressed={heatMode === m}
-                  className={buttonClass({ variant: "ghost", className: "segment-map-option px-2 py-1 text-[length:var(--ft-body-size)] rounded-[var(--r-sm)] font-medium transition-colors" })}
+                  onClick={() => setHeatMode((prev) => (prev === "mine" ? "off" : "mine"))}
+                  aria-pressed={heatMode === "mine"}
+                  className={buttonClass({ variant: "ghost", className: "segment-map-option inline-flex items-center gap-1 px-2 py-1 text-[length:var(--ft-body-size)] rounded-[var(--r-sm)] font-medium transition-colors" })}
                 >
-                  {t(`heat.${m}`)}
+                  {heatMode === "mine" && <Check size={ICON_SIZE.sm} aria-hidden="true" />}
+                  {t("heat.toggle")}
                 </button>
-              ))}
-              </div>
               )}
               {heatMode === "mine" && user && (
                 <div className="segment-map-note max-w-64 rounded-[var(--r-sm)] px-2 py-1 text-right text-[length:var(--ft-body-size)]">
@@ -860,7 +856,16 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
               mapboxAccessToken={mapboxToken}
               mapStyle={MAP_STYLE}
               initialViewState={initialView}
-              onLoad={(e) => { applyKoreaCyclingStyle(e.target); handleMoveEnd(e); }}
+              onLoad={(e) => {
+                applyKoreaCyclingStyle(e.target);
+                // 낮춘 모바일 지도에서도 기본 화면의 "이 영역" 목록이 줄지 않게, 55vh 지도와 같은 남북 범위로 줌을 낮춘다.
+                const height = e.target.getContainer?.().clientHeight ?? 0;
+                const fullHeight = window.innerHeight * 0.55;
+                if (initialView === DEFAULT_VIEW && height > 0 && height < fullHeight - 1) {
+                  e.target.setZoom((DEFAULT_VIEW.zoom ?? 7) + Math.log2(height / fullHeight));
+                }
+                handleMoveEnd(e);
+              }}
               onError={(event) => { logClientError("ExplorePage.map", event.error); setMapFailed(true); }}
               onMoveEnd={handleMoveEnd}
               onClick={handleMapClick}
@@ -937,8 +942,8 @@ function ExploreSegmentsContent({ embedded }: { embedded: boolean }) {
           <div data-testid="E2-2" data-embedded-scroll-container={embedded || undefined} className="flex-1 lg:flex-[1] lg:max-w-md overflow-y-auto max-lg:overscroll-y-auto! border-t lg:border-t-0 lg:border-l border-[var(--line-soft)] bg-[var(--bg-0)]">
             {/* 목록이 지도 아래로 쌓이는 lg 미만은 좌우 패딩 없이 페이지 정렬선(이벤트·챌린지와 같은 폭)에 맞춘다.
                 lg 옆 칸은 구분선과만 띄우고 오른쪽 끝은 정렬선에 붙인다. */}
-            <div data-testid={listTab === "bounds" ? undefined : "E2-3"} className="py-3 lg:pl-3">
-              <div className="flex flex-wrap gap-2 mb-3">{(["bounds", "notable", "challenged"] as const).map((tab) => <Button key={tab} variant={listTab === tab ? "primary" : "secondary"} size="sm" className={listTab === tab ? "font-bold" : undefined} aria-pressed={listTab === tab} onClick={() => setListTab(tab)}>{t(`explore.listTab.${tab}`)}</Button>)}</div>
+            <div data-testid={listTab === "bounds" ? undefined : "E2-3"} className="segment-explore-list py-3 lg:pl-3">
+              <div className="segment-explore-list-tabs flex flex-wrap gap-2 mb-3">{(["bounds", "notable", "challenged"] as const).map((tab) => <Button key={tab} variant={listTab === tab ? "primary" : "secondary"} size="sm" className={listTab === tab ? "font-bold" : undefined} aria-pressed={listTab === tab} onClick={() => setListTab(tab)}>{t(`explore.listTab.${tab}`)}</Button>)}</div>
               {listTab === "challenged" ? <LeaderboardPage search={searchQuery} discipline={discipline} category={category} settledQuery={settledQuery} seenQueries={trackedSegmentQueries.current} /> : <>
               {/* 선택된 세그먼트 상세 패널 */}
               {selectedId && (!searchQuery || searchSegments.some(s => s.id === selectedId)) && (() => {

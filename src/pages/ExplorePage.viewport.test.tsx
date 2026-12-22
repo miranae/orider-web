@@ -97,14 +97,20 @@ it("retains a newer search draft when an older query is saved to the URL",async(
  } finally {vi.useRealTimers();}
 });
 
-it("hides the heatmap selector when signed out because only off would remain",async()=>{
+it("hides the heatmap selector when signed out because it needs a personal history",async()=>{
  renderWithProviders(<ExplorePage/>,{route:"/explore/segments"});
  await screen.findByText("Global climb");
  expect(screen.queryByTestId("E2-1-2")).not.toBeInTheDocument();
 });
 
-it("offers only off and my heatmap, without global or last-30-days options",async()=>{
+it("keeps one heatmap toggle whose name stays fixed while its pressed state changes",async()=>{
  renderWithProviders(<ExplorePage/>,{route:"/explore/segments",authenticated:true});
- const options = await screen.findAllByTestId("E2-1-2");
- expect(options.map(o=>o.textContent)).toEqual(["히트맵 끄기","내 히트맵"]);
+ const toggle = await screen.findByRole("button",{name:"히트맵"});
+ expect(toggle).toHaveAttribute("aria-pressed","false");
+ fireEvent.click(toggle);
+ expect(toggle).toHaveAttribute("aria-pressed","true");
+ expect(toggle).toHaveAccessibleName("히트맵");
+ fireEvent.click(toggle);
+ expect(toggle).toHaveAttribute("aria-pressed","false");
 });
+
