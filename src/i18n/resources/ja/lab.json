@@ -41,5 +41,13 @@
   "result.avgSpeed": "平均速度",
   "result.power": "パワー",
   "result.requiredPower": "必要パワー",
-  "result.disclaimer": "推定値であり、実際の記録を保証するものではありません。"
+  "result.disclaimer": "推定値であり、実際の記録を保証するものではありません。",
+  "params.blankUsesDefault": "空欄の場合は既定値 {{value}} を使用",
+  "mode.powerExample": "例: 220",
+  "mode.targetTimeExample": "例: 1:05:00",
+  "result.pickCourse": "コースを選ぶと予想記録が表示されます。",
+  "result.loadingCourse": "コースを読み込み中…",
+  "result.courseUnavailable": "このコースは表示できません。削除されたか非公開の可能性があります。",
+  "result.pickAnother": "別のコースを選んでください。",
+  "result.needInput": "上の入力欄を埋めると予想記録が表示されます。"
 }
