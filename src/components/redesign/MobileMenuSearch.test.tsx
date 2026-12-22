@@ -217,3 +217,11 @@ it.each([false, true])("does not persist activity filters for guest or anonymous
   await userEvent.click(screen.getByRole("button", { name: "검색 조건 초기화" }));
   expect(Object.keys(localStorage).filter(key => key.startsWith("orider.dashboardPreferences.v1."))).toEqual([]);
 });
+
+it("opens app search on courses, and keeps activities selectable", async () => {
+  renderWithProviders(<MobileMenuSearch onNavigate={vi.fn()} />, { route: "/ko/embed/search" });
+  expect(screen.getByLabelText("검색 대상")).toHaveValue("courses");
+  expect(screen.queryByLabelText("기간")).not.toBeInTheDocument();
+  await userEvent.selectOptions(screen.getByLabelText("검색 대상"), "activities");
+  expect(screen.getByLabelText("기간")).toBeInTheDocument();
+});

@@ -849,3 +849,42 @@ it("retains canonical participant names in the table and open drawer when a late
     expect(screen.getByRole("dialog", { name: "Canonical participant" })).toHaveTextContent("Optional nickname");
   } finally { vi.mocked(getDoc).mockImplementation(realGetDoc); vi.mocked(getDocs).mockImplementation(realGetDocs); }
 });
+
+describe("group ride event detail", () => {
+  const set = (info: Record<string, unknown>, counters: Record<string, unknown>) => mockDocData.set("events/ev", {
+    info: { name: "Club ride", type: "GROUP_RIDE", status: "OPEN", creatorId: "host", startTime: Date.now() + 86400000, ...info }, counters,
+  });
+
+  it("omits empty competition fields and the participant section it cannot provide", async () => {
+    set({}, {});
+    show(<EventDetailPage />);
+    expect(await screen.findByRole("heading", { name: "Club ride" })).toBeInTheDocument();
+    expect(screen.queryByTestId("D4-summary")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: eventStrings["label.recruitmentStatus"] })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: eventStrings["label.recentParticipants"] })).not.toBeInTheDocument();
+    expect(screen.queryByText("—")).not.toBeInTheDocument();
+    expect(getEventPublicParticipantPreview).not.toHaveBeenCalled();
+  });
+
+  it("keeps known values, including zero, without a fill rate when there is no capacity", async () => {
+    set({ entryFee: 0 }, { totalRegistered: 0 });
+    show(<EventDetailPage />);
+    const summary = await screen.findByTestId("D4-summary");
+    expect(within(summary).getByText(eventStrings["detail.metric.participants"])).toBeInTheDocument();
+    expect(within(summary).queryByText(eventStrings["detail.metric.distance"])).not.toBeInTheDocument();
+    expect(within(summary).queryByText(eventStrings["detail.metric.fillRate"])).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: eventStrings["label.recruitmentStatus"] })).toBeInTheDocument();
+    expect(screen.getByText(eventStrings["label.entryFee"]).parentElement).toHaveTextContent("₩ 0");
+    expect(screen.queryByText(eventStrings["label.categories"])).not.toBeInTheDocument();
+  });
+
+  it("leaves a hosted event's empty cells and participant section in place", async () => {
+    set({ type: "GRANFONDO" }, {});
+    show(<EventDetailPage />);
+    const summary = await screen.findByTestId("D4-summary");
+    expect(within(summary).getByText(eventStrings["detail.metric.distance"])).toBeInTheDocument();
+    expect(within(summary).getByText(eventStrings["detail.metric.fillRate"])).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: eventStrings["label.recentParticipants"] })).toBeInTheDocument();
+    expect(screen.getByText(eventStrings["label.categories"])).toBeInTheDocument();
+  });
+});

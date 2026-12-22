@@ -94,15 +94,18 @@
 .course-hero-title { overflow-wrap: anywhere; max-width: 100%; }
 .course-catalog .ds-text--page-title { overflow-wrap: anywhere; }
 .course-catalog-filter-toolbar { display: none; }
+.course-catalog-list-head { padding: var(--space-4) var(--space-4) 0; }
 .course-catalog-filters button,
 .course-catalog-filters .tabular-nums { font-size: var(--ft-body-size); }
 .course-catalog-filters label > span:first-child { font-size: var(--fs-xs); }
 .course-edit-label { font-family: var(--font-sans); font-size: var(--ft-body-size); letter-spacing: normal; text-transform: none; }
 .course-detail-surface .ds-btn { gap: var(--space-2); }
-@media (max-width: 36rem) {
+@media (max-width: 36rem), (min-width: 64rem) {
   .course-catalog-filter-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .course-catalog-filters[data-collapsed="true"] { display: none !important; }
   .course-filter-reset-desktop { display: none; }
+}
+@media (max-width: 36rem) {
   /* 좁은 화면은 첫 코스가 화면 아래쪽에서 시작했다 — 부제를 접고 "지도 보기"를 목록 위에 띄운다 */
   .course-catalog-subtitle { display: none; }
   .course-catalog { padding-block-end: calc(var(--dim-button-height) + var(--space-8)); }
