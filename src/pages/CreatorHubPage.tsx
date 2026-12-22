@@ -1286,7 +1286,7 @@ export default function CreatorHubPage({ section: sectionOverride, mode = "rider
                 <div key={week.week} className="flex h-full min-w-0 flex-col justify-end gap-2"
                   >
                   <div className="flex min-h-0 flex-1 items-end justify-center">
-                    <InfoTip className="creator-week-tip" title={`${week.week} · ${copy.weekly.distance}`} content={tooltipText} label={`${week.week} ${copy.weekly.distance} ${week.distance.toFixed(1)} km`} style={{ display: "flex", alignItems: "flex-end", width: "100%", justifyContent: "center" }}>
+                    <InfoTip tone="accent" className="creator-week-tip" title={`${week.week} · ${copy.weekly.distance}`} content={tooltipText} label={`${week.week} ${copy.weekly.distance} ${week.distance.toFixed(1)} km`} style={{ display: "flex", alignItems: "flex-end", width: "100%", justifyContent: "center" }}>
                     <span
                       className="w-full max-w-10 rounded-t-[var(--r-sm)]"
                       data-testid="creator-distance-bar"
