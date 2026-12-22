@@ -465,6 +465,8 @@
       "monthlyDescription": "用你的活動距離挑戰 300、500 或 1,000km 目標。",
       "monthlyProgressLabel": "本月距離挑戰進度",
       "monthlyRemaining": "還剩 {{distance}}km",
+      "monthlySoFar": "本月 {{distance}} 公里",
+      "monthlyDaysLeft": "剩餘 {{days}} 天",
       "monthlyCompleted": "已達成本月目標",
       "joinTier": "參加 {{tier}}km",
       "joined": "已參加",

@@ -470,6 +470,8 @@
       "monthlyDescription": "Use your activity distance to pursue a 300, 500, or 1,000 km goal.",
       "monthlyProgressLabel": "Monthly distance challenge progress",
       "monthlyRemaining": "{{distance}} km remaining",
+      "monthlySoFar": "{{distance}} km this month",
+      "monthlyDaysLeft": "Days left: {{days}}",
       "monthlyCompleted": "Monthly goal complete",
       "joinTier": "Join {{tier}} km",
       "joined": "Joined",

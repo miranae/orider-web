@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { localeTag } from "../utils/localeDate";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
-import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, limit, orderBy, query, startAfter, where, type DocumentData, type QueryDocumentSnapshot } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { firestore, functions } from "../services/firebase";
 import { logClientError } from "../services/errorLogger";
@@ -18,11 +18,13 @@ import RouteMap from "../components/RouteMap";
 import SegmentElevationInspector from "../features/segments/SegmentElevationInspector";
 import PermissionGate from "../components/redesign/states/PermissionGate";
 import { Resolvable } from "../components/redesign/states/Resolvable";
-import { Alert, Card, buttonClass, Input, Textarea } from "../theme/components";
+import { Alert, Button, Card, buttonClass, Input, Textarea } from "../theme/components";
 import { deriveSegmentCategory, type SegmentCategory } from "../features/segmentCreation/category";
 import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
 import { readClimbPromotionRange, resolveClimbPromotionIndices } from "../features/segmentCreation/climbPromotion";
 import { ICON_SIZE } from "../theme/tokens/icon";
+import { isIndoorActivity } from "../utils/indoorActivity";
+import { getSportLabelKey } from "../utils/sportType";
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -36,6 +38,9 @@ interface ActivityItem {
     elevationGain: number;
   };
   thumbnailTrack: string;
+  mapImageUrl: string | null;
+  type: string;
+  trainer: boolean;
 }
 
 interface StreamData {
@@ -51,6 +56,8 @@ const RANGE_STEP_CONTROLS: { point: "start" | "end"; labelKey: "creation.startPo
 ];
 
 type Category = SegmentCategory;
+
+const ACTIVITY_CHOICES_PAGE_SIZE = 20;
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
@@ -97,6 +104,28 @@ function computeStats(
     avgGrade: Math.round(avgGrade * 10) / 10,
     maxGrade: Math.round(maxGrade * 10) / 10,
     climbCategory,
+  };
+}
+
+// 목록 데이터만으로 확실한 것만 거른다. 썸네일이 없다는 사실만으로는 경로 없음을 단정하지 않고,
+// 그런 활동은 골랐을 때 스트림을 읽어 확인한다.
+function sourceProblem(activity: ActivityItem, checkedNoRoute: ReadonlySet<string>): "noDistance" | "noRoute" | null {
+  if (!(activity.summary.distance > 0)) return "noDistance";
+  if (checkedNoRoute.has(activity.id)) return "noRoute";
+  if (!activity.thumbnailTrack && !activity.mapImageUrl && isIndoorActivity(activity)) return "noRoute";
+  return null;
+}
+
+function toActivityItem(id: string, d: DocumentData, untitled: string): ActivityItem {
+  return {
+    id,
+    description: typeof d.description === "string" && d.description.trim() ? d.description.trim() : untitled,
+    startTime: d.startTime ?? d.createdAt ?? Date.now(),
+    summary: d.summary ?? { distance: 0, ridingTimeMillis: 0, elevationGain: 0 },
+    thumbnailTrack: d.thumbnailTrack ?? "",
+    mapImageUrl: d.mapImageUrl ?? null,
+    type: d.type ?? "",
+    trainer: d.trainer === true,
   };
 }
 
@@ -165,6 +194,12 @@ function CreateSegmentContent() {
   const [activityChoiceError, setActivityChoiceError] = useState<string | null>(null);
   // 활동 목록 불러오기 실패 문구를 누르면 다시 읽는다.
   const [activityChoiceAttempt, setActivityChoiceAttempt] = useState(0);
+  const [nextChoicesAfter, setNextChoicesAfter] = useState<QueryDocumentSnapshot | null>(null);
+  const [loadingMoreChoices, setLoadingMoreChoices] = useState(false);
+  const [moreChoicesFailed, setMoreChoicesFailed] = useState(false);
+  const choicesGenRef = useRef(0);
+  // 골라 봤더니 경로가 없던 활동 — 목록으로 돌아오면 다시 고를 수 없게 표시한다.
+  const [checkedNoRoute, setCheckedNoRoute] = useState<ReadonlySet<string>>(() => new Set());
 
   // Streams
   const [streams, setStreams] = useState<StreamData | null>(null);
@@ -227,13 +262,7 @@ function CreateSegmentContent() {
       if (!isCurrent()) return;
       if (actDoc.exists()) {
         const d = actDoc.data();
-        setSelectedActivity({
-          id: actDoc.id,
-          description: typeof d.description === "string" && d.description.trim() ? d.description.trim() : t("activityPicker.untitled"),
-          startTime: d.startTime ?? d.createdAt ?? Date.now(),
-          summary: d.summary ?? { distance: 0, ridingTimeMillis: 0, elevationGain: 0 },
-          thumbnailTrack: d.thumbnailTrack ?? "",
-        });
+        setSelectedActivity(toActivityItem(actDoc.id, d, t("activityPicker.untitled")));
       }
 
       let data: StreamData | null = null;
@@ -254,6 +283,7 @@ function CreateSegmentContent() {
       if (!isCurrent()) return;
       if (!data?.latlng || data.latlng.length === 0) {
         setStreamError(t("error.noStreamData"));
+        setCheckedNoRoute((prev) => new Set(prev).add(aid));
         return;
       }
 
@@ -286,42 +316,65 @@ function CreateSegmentContent() {
     loadActivityStreams(activityId);
   }, [user, activityId, loadActivityStreams]);
 
+  const fetchActivityChoices = useCallback(async (uid: string, after: QueryDocumentSnapshot | null) => {
+    const snap = await getDocs(
+      query(
+        collection(firestore, "activities"),
+        where("userId", "==", uid),
+        where("deletedAt", "==", null),
+        orderBy("startTime", "desc"),
+        ...(after ? [startAfter(after)] : []),
+        limit(ACTIVITY_CHOICES_PAGE_SIZE),
+      ),
+    );
+    return {
+      items: snap.docs.map((activityDoc) => toActivityItem(activityDoc.id, activityDoc.data(), t("activityPicker.untitled"))),
+      next: snap.docs.length === ACTIVITY_CHOICES_PAGE_SIZE ? snap.docs[snap.docs.length - 1]! : null,
+    };
+  }, [t]);
+
   useEffect(() => {
     if (!user || activityId) return;
-    let cancelled = false;
+    const gen = ++choicesGenRef.current;
     setLoadingActivityChoices(true);
     setActivityChoiceError(null);
+    setNextChoicesAfter(null);
+    setLoadingMoreChoices(false);
+    setMoreChoicesFailed(false);
     (async () => {
       try {
-        const snap = await getDocs(
-          query(
-            collection(firestore, "activities"),
-            where("userId", "==", user.uid),
-            where("deletedAt", "==", null),
-            orderBy("startTime", "desc"),
-            limit(20),
-          ),
-        );
-        if (cancelled) return;
-        setActivityChoices(snap.docs.map((activityDoc) => {
-          const d = activityDoc.data();
-          return {
-            id: activityDoc.id,
-            description: typeof d.description === "string" && d.description.trim() ? d.description.trim() : t("activityPicker.untitled"),
-            startTime: d.startTime ?? d.createdAt ?? Date.now(),
-            summary: d.summary ?? { distance: 0, ridingTimeMillis: 0, elevationGain: 0 },
-            thumbnailTrack: d.thumbnailTrack ?? "",
-          } as ActivityItem;
-        }));
+        const page = await fetchActivityChoices(user.uid, null);
+        if (gen !== choicesGenRef.current) return;
+        setActivityChoices(page.items);
+        setNextChoicesAfter(page.next);
       } catch (err) {
         logClientError("CreateSegmentPage.loadActivityChoices", err, { userId: user.uid });
-        if (!cancelled) setActivityChoiceError(t("error.activityChoicesFailed"));
+        if (gen === choicesGenRef.current) setActivityChoiceError(t("error.activityChoicesFailed"));
       } finally {
-        if (!cancelled) setLoadingActivityChoices(false);
+        if (gen === choicesGenRef.current) setLoadingActivityChoices(false);
       }
     })();
-    return () => { cancelled = true; };
-  }, [activityId, t, user, activityChoiceAttempt]);
+    return () => { choicesGenRef.current += 1; };
+  }, [activityId, t, user, activityChoiceAttempt, fetchActivityChoices]);
+
+  // 실패하면 읽은 목록과 커서를 그대로 둬서 같은 버튼으로 다시 시도한다.
+  const loadMoreActivityChoices = async () => {
+    if (!user || !nextChoicesAfter || loadingMoreChoices) return;
+    const gen = choicesGenRef.current;
+    setLoadingMoreChoices(true);
+    setMoreChoicesFailed(false);
+    try {
+      const page = await fetchActivityChoices(user.uid, nextChoicesAfter);
+      if (gen !== choicesGenRef.current) return;
+      setActivityChoices((prev) => [...prev, ...page.items]);
+      setNextChoicesAfter(page.next);
+    } catch (err) {
+      logClientError("CreateSegmentPage.loadMoreActivityChoices", err, { userId: user.uid });
+      if (gen === choicesGenRef.current) setMoreChoicesFailed(true);
+    } finally {
+      if (gen === choicesGenRef.current) setLoadingMoreChoices(false);
+    }
+  };
 
   // ── Computed ──
   const lowIdx = Math.min(rangeStart, rangeEnd);
@@ -491,24 +544,52 @@ function CreateSegmentContent() {
         {!loadingActivityChoices && !activityChoiceError && activityChoices.length > 0 && (
           <Card padding="none" style={{ padding: 0 }}>
             <ul role="list" style={{ listStyle: "none", margin: 0, padding: 0 }}>
-              {activityChoices.map((activity) => (
-                <li key={activity.id} style={{ borderBottom: "1px solid var(--line-soft)" }}>
-                  <Link
-                    to={`/segment/create?activityId=${encodeURIComponent(activity.id)}`}
-                    className="block"
-                    style={{ padding: "var(--space-4)", color: "inherit" }}
-                  >
-                    <div className="text-[length:var(--ft-body-size)] font-semibold" style={{ color: "var(--ink-0)" }}>
+              {activityChoices.map((activity) => {
+                const problem = sourceProblem(activity, checkedNoRoute);
+                const content = (
+                  <>
+                    <div className="text-[length:var(--ft-body-size)] font-semibold" style={{ color: problem ? "var(--ink-3)" : "var(--ink-0)" }}>
                       {activity.description}
                     </div>
                     <div className="text-[length:var(--ft-body-size)] mt-1" style={{ color: "var(--ink-3)" }}>
-                      {formatActivityMeta(activity)}
+                      {[tCommon(getSportLabelKey(activity.type) as "sport.ride"), formatActivityMeta(activity)].join(" · ")}
                     </div>
-                  </Link>
-                </li>
-              ))}
+                    {problem && (
+                      <div className="text-[length:var(--fs-sm)] mt-1" style={{ color: "var(--ink-3)" }}>
+                        {t(`activityPicker.${problem}`)}
+                      </div>
+                    )}
+                  </>
+                );
+                return (
+                  <li key={activity.id} style={{ borderBottom: "1px solid var(--line-soft)" }}>
+                    {problem ? (
+                      <div aria-disabled="true" style={{ padding: "var(--space-4)" }}>{content}</div>
+                    ) : (
+                      <Link
+                        to={`/segment/create?activityId=${encodeURIComponent(activity.id)}`}
+                        className="block"
+                        style={{ padding: "var(--space-4)", color: "inherit" }}
+                      >
+                        {content}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </Card>
+        )}
+
+        {!loadingActivityChoices && !activityChoiceError && nextChoicesAfter && (
+          <div className="flex flex-col items-center" style={{ gap: "var(--space-2)" }}>
+            {moreChoicesFailed && (
+              <p role="alert" className="text-[length:var(--ft-body-size)]" style={{ color: "var(--rose)" }}>{t("activityPicker.loadMoreFailed")}</p>
+            )}
+            <Button variant="secondary" size="sm" disabled={loadingMoreChoices} onClick={() => { void loadMoreActivityChoices(); }}>
+              {loadingMoreChoices ? t("activityPicker.loading") : t("activityPicker.loadMore")}
+            </Button>
+          </div>
         )}
       </div>
     );
