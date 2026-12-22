@@ -3,6 +3,11 @@ import { detectLangFromPath, stripLangPrefix } from "../i18n/detector";
 
 export const DEFAULT_PAGE_TITLE = "오라이더 Orider";
 
+/** 화면 제목 뒤에 붙는 브랜드. 화면 제목에는 브랜드를 넣지 않는다. */
+export function pageTitleBrand(lang: string): string {
+  return lang === "ko" ? "오라이더" : "Orider";
+}
+
 /**
  * 고유 제목을 갖는 화면. 경로만 보고 정한다 — 활동·클럽 이름 같은 데이터는 받지 않으므로
  * 비공개 이름이 탭 제목을 거쳐 사용 통계(page_title)로 나가지 않는다.
@@ -14,7 +19,7 @@ const TITLE_KEYS: Record<string, string> = {
   "/account-deletion": "pageTitle.accountDeletion",
   "/policies/ai-coach": "pageTitle.aiCoachPolicy",
   "/policies/community": "pageTitle.communityGuidelines",
-  "/partnership": "partnership.title",
+  "/partnership": "pageTitle.partnership",
   "/partnership/build": "partnership.build.title",
   "/partnership/collaborate": "partnership.collaborate.title",
   "/partnership/investment": "partnership.investment.title",
@@ -34,5 +39,5 @@ export function resolvePageTitle(pathname: string): string {
   const lang = detectLangFromPath(pathname);
   const key = titleKey(pathname);
   if (!lang || !key || !i18n.exists(key, { lng: lang, ns: "common" })) return DEFAULT_PAGE_TITLE;
-  return `${i18n.getFixedT(lang, "common")(key)} · ${DEFAULT_PAGE_TITLE}`;
+  return `${i18n.getFixedT(lang, "common")(key)} · ${pageTitleBrand(lang)}`;
 }

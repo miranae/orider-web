@@ -24,6 +24,9 @@
  * 뒤에 선언된 variant 조합(.ds-btn--compact.ds-btn--ghost 등)보다 앞서도록 :disabled 를 겹쳐 쓴다.
  * 로딩 중인 외부 계정 버튼은 제공자 색을 유지한다. */
 .ds-btn:disabled:disabled:not(.ds-btn--discord.ds-btn--loading) { background: var(--bg-3); color: var(--ink-3); border-color: var(--line-soft); }
+/* 바탕이 없는 variant 는 비활성에서도 바탕을 채우지 않는다 — 활성일 때보다 눈에 띄지 않게. */
+.ds-btn.ds-btn--ghost:disabled:disabled:not(.ds-btn--compact) { background: transparent; border-color: transparent; }
+.ds-btn.ds-btn--outline:disabled:disabled:disabled { background: transparent; }
 .ds-btn:focus-visible { outline: var(--space-0-5) solid var(--accent); outline-offset: var(--space-0-5); }
 .ds-btn--primary { background: var(--control-primary-fill); color: var(--primary-fg); font-weight: var(--ft-subtitle-weight); }
 .ds-btn--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--control-primary-fill) 92%, var(--ink-0)); }

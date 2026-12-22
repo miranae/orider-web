@@ -643,11 +643,12 @@
   "courseSearch.failed": "검색하지 못했어요. 불러온 코스만 보여 드립니다.",
   "courseSearch.empty": "\"{{query}}\" 검색 결과가 없습니다",
   "pageTitle": {
-    "terms": "오라이더 서비스 이용약관",
-    "privacy": "오라이더 개인정보처리방침",
-    "communityGuidelines": "오라이더 커뮤니티 가이드라인",
+    "terms": "서비스 이용약관",
+    "privacy": "개인정보처리방침",
+    "communityGuidelines": "커뮤니티 가이드라인",
     "stravaTerms": "Strava 데이터 마이그레이션 및 연동 특약",
     "accountDeletion": "계정 및 데이터 삭제",
-    "aiCoachPolicy": "AI 코치 데이터 이용 정책"
+    "aiCoachPolicy": "AI 코치 데이터 이용 정책",
+    "partnership": "함께하기"
   }
 }

@@ -644,11 +644,12 @@
   "courseSearch.failed": "搜尋失敗，僅顯示已載入的路線。",
   "courseSearch.empty": "找不到「{{query}}」的結果",
   "pageTitle": {
-    "terms": "Orider 服務條款",
-    "privacy": "Orider 隱私權政策",
-    "communityGuidelines": "Orider 社群守則",
+    "terms": "服務條款",
+    "privacy": "隱私權政策",
+    "communityGuidelines": "社群守則",
     "stravaTerms": "Strava 資料移轉與串接特別條款",
     "accountDeletion": "刪除帳號及資料",
-    "aiCoachPolicy": "AI 教練資料使用政策"
+    "aiCoachPolicy": "AI 教練資料使用政策",
+    "partnership": "一起合作"
   }
 }

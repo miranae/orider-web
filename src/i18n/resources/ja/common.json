@@ -644,11 +644,12 @@
   "courseSearch.failed": "検索できませんでした。読み込み済みのコースのみ表示します。",
   "courseSearch.empty": "「{{query}}」の検索結果はありません",
   "pageTitle": {
-    "terms": "Orider 利用規約",
-    "privacy": "Orider プライバシーポリシー",
-    "communityGuidelines": "Orider コミュニティガイドライン",
+    "terms": "利用規約",
+    "privacy": "プライバシーポリシー",
+    "communityGuidelines": "コミュニティガイドライン",
     "stravaTerms": "Stravaデータの移行および連携に関する追加規約",
     "accountDeletion": "アカウントとデータの削除",
-    "aiCoachPolicy": "AIコーチのデータ利用ポリシー"
+    "aiCoachPolicy": "AIコーチのデータ利用ポリシー",
+    "partnership": "一緒に取り組む"
   }
 }
