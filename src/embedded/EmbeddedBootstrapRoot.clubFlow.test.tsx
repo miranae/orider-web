@@ -172,8 +172,8 @@ describe("embedded meeting creation", () => {
     const sheet = within(screen.getByRole("dialog"));
     fireEvent.click(sheet.getByRole("button", { name: "10월 25일 (금)" }));
     fireEvent.click(sheet.getByRole("button", { name: "정하기" }));
-    fireEvent.change(screen.getByLabelText("모임 이름"), { target: { value: title } });
-    if (venue === "outdoor") fireEvent.change(screen.getByLabelText("집결 장소"), { target: { value: "광장" } });
+    fireEvent.change(screen.getByLabelText("모임 이름 (필수)"), { target: { value: title } });
+    if (venue === "outdoor") fireEvent.change(screen.getByLabelText("집결 장소 (필수)"), { target: { value: "광장" } });
     fireEvent.click((await screen.findAllByRole("button", { name: "이 코스 가져오기" }))[0]!);
     await waitFor(() => expect(screen.getAllByRole("status").some(node => node.textContent?.includes(venue === "outdoor" ? "테스트 능선" : "앱 실내 코스"))).toBe(true));
     fireEvent.click(screen.getByRole("button", { name: "모집글 미리보기" }));
@@ -308,7 +308,7 @@ describe("meeting detail and edit navigation", () => {
   }
 
   async function saveEdit() {
-    const name = await screen.findByLabelText("모임 이름", {}, { timeout: 10000 });
+    const name = await screen.findByLabelText("모임 이름 (필수)", {}, { timeout: 10000 });
     fireEvent.change(name, { target: { value: "Updated weekend ride" } });
     fireEvent.click(screen.getByRole("button", { name: "모집글 미리보기" }));
     fireEvent.click(screen.getByRole("button", { name: "변경 내용 저장" }));
@@ -357,7 +357,7 @@ describe("meeting detail and edit navigation", () => {
     expect(send.mock.calls.filter(([type]) => type === "navigation.openNative")).toEqual(
       Array.from({ length: 2 }, () => ["navigation.openNative", { path: "/ko/club/club-lara/meetings/first" }]),
     );
-    expect(screen.queryByLabelText("모임 이름")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("모임 이름 (필수)")).not.toBeInTheDocument();
     expect(update).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ eventId: "first", expectedRevision: 1 }));
   }, 15000);
 

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { BrowserRouter, MemoryRouter, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -194,7 +194,7 @@ describe("records studio embed", () => {
     expect(page).toHaveAttribute("data-section", "share");
     expect(page).toHaveAttribute("data-activity", "act-1");
     expect(screen.getByTestId("embedded-records-studio")).toBeInTheDocument();
-    expect(props.onReady).toHaveBeenCalled();
+    await waitFor(() => expect(props.onReady).toHaveBeenCalled());
   });
 
   it("falls back to the overview for developer or unknown sections and drops unsafe activity ids", async () => {

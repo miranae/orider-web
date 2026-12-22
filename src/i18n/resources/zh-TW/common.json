@@ -465,6 +465,8 @@
       "monthlyDescription": "用你的活動距離挑戰 300、500 或 1,000km 目標。",
       "monthlyProgressLabel": "本月距離挑戰進度",
       "monthlyRemaining": "還剩 {{distance}}km",
+      "monthlySoFar": "本月 {{distance}} 公里",
+      "monthlyDaysLeft": "剩餘 {{days}} 天",
       "monthlyCompleted": "已達成本月目標",
       "joinTier": "參加 {{tier}}km",
       "joined": "已參加",
@@ -638,5 +640,8 @@
     "posts": "貼文"
   },
   "notif.delete": "刪除通知",
-  "notif.deleteFailed": "無法刪除通知，請稍後再試。"
+  "notif.deleteFailed": "無法刪除通知，請稍後再試。",
+  "courseSearch.searching": "搜尋中…",
+  "courseSearch.failed": "搜尋失敗，僅顯示已載入的路線。",
+  "courseSearch.empty": "找不到「{{query}}」的結果"
 }

@@ -105,6 +105,10 @@ function parseDuration(str: string): number {
   return NaN;
 }
 
+/** 칸을 비웠을 때 계산에 들어가는 값. */
+const DEFAULT_RIDER_KG = 70;
+const DEFAULT_BIKE_KG = 8;
+
 /** PR 예측에 필요한 PDC(CP/W') 가 없다는 문구를 누르면 파워 기록을 들여오는 연결 화면으로 간다. */
 const PR_MISSING_FIX = { to: "/settings/connections" };
 
@@ -125,6 +129,7 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
   const [selectedId, setSelectedId] = useState<string>("");
   const [failedCourseId, setFailedCourseId] = useState<string | null>(null);
   const [courseRetry, setCourseRetry] = useState(0);
+  const [missingCourseId, setMissingCourseId] = useState<string | null>(null);
   const appliedUrlCourseIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -168,9 +173,12 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
     const viewer = services.auth.currentUser;
     const isCurrent = () => !cancelled && services.auth.currentUser === viewer;
     getDoc(doc(firestore, "courses", urlCourseId)).then((snap) => {
-      if (!isCurrent() || !snap.exists()) return;
+      if (!isCurrent()) return;
       const data = snap.data();
-      if (!isVisibleCourseDocData(data)) return;
+      if (!data || !isVisibleCourseDocData(data)) {
+        setMissingCourseId(urlCourseId);
+        return;
+      }
       setFailedCourseId(null);
       if (appliedUrlCourseIdRef.current !== urlCourseId) {
         appliedUrlCourseIdRef.current = urlCourseId;
@@ -254,8 +262,9 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
   }, [defaultBike, cda, crr, eta]);
 
   // 수치 파싱 (빈 값/오타는 기본값).
-  const riderMass = Number(riderKg) || profile?.weightKg || 70;
-  const bikeMass = defaultBike?.weightKg ?? 8; // 장비 무게 기본 8kg
+  const riderFallback = profile?.weightKg || DEFAULT_RIDER_KG;
+  const riderMass = Number(riderKg) || riderFallback;
+  const bikeMass = defaultBike?.weightKg ?? DEFAULT_BIKE_KG;
   const massKg = riderMass + bikeMass;
   const cdaNum = Number(cda) || DEFAULT_CDA;
   const crrNum = Number(crr) || DEFAULT_CRR;
@@ -303,6 +312,29 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
     };
   }, [segments, mode, powerW, targetTime, cp, wPrime, physParams]);
 
+  // 프로필·기본 장비 값이 있는 칸은 비워도 그 값이 다시 채워지므로 기본값 안내를 두지 않는다.
+  const fieldHint = (id: string, text: string, fallback: number | null) => (
+    <span id={id}>
+      {text}
+      {fallback != null && <span className="block">{t("params.blankUsesDefault", { value: fallback })}</span>}
+    </span>
+  );
+
+  const urlCourseFailed = !!urlCourseId && failedCourseId === urlCourseId;
+  const urlCourseMissing = !!urlCourseId && missingCourseId === urlCourseId;
+  const urlCourseLoading = !!urlCourseId && !urlCourseFailed && !urlCourseMissing
+    && !courses.some((course) => course.id === urlCourseId);
+  // 결과가 아직 없을 때, 그 자리에 이유와 다음 행동을 둔다. 읽기 실패는 위의 ErrorState 가 알린다.
+  const pendingResult = !selectedCourse
+    ? urlCourseLoading
+      ? t("result.loadingCourse")
+      : urlCourseMissing
+        ? t("result.courseUnavailable")
+        : urlCourseFailed && embedded ? null : t("result.pickCourse")
+    : segments.length === 0
+      ? `${t("course.noProfile")}${embedded ? "" : ` ${t("result.pickAnother")}`}`
+      : result ? null : t("result.needInput");
+
   if (!uid) {
     return (
       <div style={{ maxWidth: 720, margin: "0 auto", padding: "var(--space-4)" }}>
@@ -335,7 +367,6 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
             setCourseRetry(attempt => attempt + 1);
           }} />
         )}
-        {embedded && selectedCourse && segments.length === 0 && <Alert variant="info">{t("course.noProfile")}</Alert>}
 
         {/* 코스 선택 */}
         {!embedded && <Card title={t("course.title")}>
@@ -384,11 +415,6 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
               <Stat label={t("course.segments")} value={segments.length} />
             </div>
           )}
-          {selectedCourse && segments.length === 0 && (
-            <Text as="p" tone="secondary" style={{ marginTop: "var(--space-2)" }}>
-              {t("course.noProfile")}
-            </Text>
-          )}
         </Card>}
 
         {/* 파라미터 */}
@@ -403,13 +429,13 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
                 gap: "var(--space-3)",
               }}
             >
-              <Field htmlFor={`${fieldPrefix}-rider`} label={t("params.riderKg")} hint={<span id={`${fieldPrefix}-rider-hint`}>{t("params.riderKgHint")}</span>}>
+              <Field htmlFor={`${fieldPrefix}-rider`} label={t("params.riderKg")} hint={fieldHint(`${fieldPrefix}-rider-hint`, t("params.riderKgHint"), profile?.weightKg ? null : DEFAULT_RIDER_KG)}>
                 <Input id={`${fieldPrefix}-rider`} aria-describedby={`${fieldPrefix}-rider-hint`}
                   type="number"
                   mono
                   value={riderKg}
                   onChange={(e) => setRiderKg(e.target.value)}
-                  placeholder="70"
+                  placeholder={String(riderFallback)}
                 />
               </Field>
               <Field htmlFor={`${fieldPrefix}-bike`}
@@ -420,7 +446,7 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
               >
                 <Input id={`${fieldPrefix}-bike`} aria-describedby={`${fieldPrefix}-bike-hint`} type="number" mono value={String(bikeMass)} disabled />
               </Field>
-              <Field htmlFor={`${fieldPrefix}-cda`} label={embedded ? <InfoTip title={courseT("prepare.cdaTitle")} content={t("params.cdaHint")}>{t("params.cda")}</InfoTip> : t("params.cda")} hint={<span id={`${fieldPrefix}-cda-hint`}>{t("params.cdaHint")}</span>}>
+              <Field htmlFor={`${fieldPrefix}-cda`} label={embedded ? <InfoTip title={courseT("prepare.cdaTitle")} content={t("params.cdaHint")}>{t("params.cda")}</InfoTip> : t("params.cda")} hint={fieldHint(`${fieldPrefix}-cda-hint`, t("params.cdaHint"), defaultBike?.cda != null ? null : DEFAULT_CDA)}>
                 <Input id={`${fieldPrefix}-cda`} aria-label={t("params.cda")} aria-describedby={`${fieldPrefix}-cda-hint`}
                   type="number"
                   step="0.01"
@@ -430,7 +456,7 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
                   placeholder={String(DEFAULT_CDA)}
                 />
               </Field>
-              <Field htmlFor={`${fieldPrefix}-crr`} label={embedded ? <InfoTip title={courseT("prepare.crrTitle")} content={t("params.crrHint")}>{t("params.crr")}</InfoTip> : t("params.crr")} hint={<span id={`${fieldPrefix}-crr-hint`}>{t("params.crrHint")}</span>}>
+              <Field htmlFor={`${fieldPrefix}-crr`} label={embedded ? <InfoTip title={courseT("prepare.crrTitle")} content={t("params.crrHint")}>{t("params.crr")}</InfoTip> : t("params.crr")} hint={fieldHint(`${fieldPrefix}-crr-hint`, t("params.crrHint"), defaultBike?.crr != null ? null : DEFAULT_CRR)}>
                 <Input id={`${fieldPrefix}-crr`} aria-label={t("params.crr")} aria-describedby={`${fieldPrefix}-crr-hint`}
                   type="number"
                   step="0.001"
@@ -440,7 +466,7 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
                   placeholder={String(DEFAULT_CRR)}
                 />
               </Field>
-              <Field htmlFor={`${fieldPrefix}-eta`} label={embedded ? <InfoTip title={courseT("prepare.etaTitle")} content={t("params.etaHint")}>{t("params.eta")}</InfoTip> : t("params.eta")} hint={<span id={`${fieldPrefix}-eta-hint`}>{t("params.etaHint")}</span>}>
+              <Field htmlFor={`${fieldPrefix}-eta`} label={embedded ? <InfoTip title={courseT("prepare.etaTitle")} content={t("params.etaHint")}>{t("params.eta")}</InfoTip> : t("params.eta")} hint={fieldHint(`${fieldPrefix}-eta-hint`, t("params.etaHint"), defaultBike?.drivetrainEfficiency != null ? null : DEFAULT_ETA)}>
                 <Input id={`${fieldPrefix}-eta`} aria-label={t("params.eta")} aria-describedby={`${fieldPrefix}-eta-hint`}
                   type="number"
                   step="0.01"
@@ -477,7 +503,7 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
                   mono
                   value={powerW}
                   onChange={(e) => setPowerW(e.target.value)}
-                  placeholder="220"
+                  placeholder={t("mode.powerExample")}
                 />
               </Field>
             )}
@@ -492,7 +518,7 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
                   mono
                   value={targetTime}
                   onChange={(e) => setTargetTime(e.target.value)}
-                  placeholder="1:05:00"
+                  placeholder={t("mode.targetTimeExample")}
                 />
               </Field>
             )}
@@ -506,8 +532,9 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
         </Card>
 
         {/* 결과 */}
-        {selectedCourse && segments.length > 0 && result && (
+        {(pendingResult || (selectedCourse && segments.length > 0 && result)) && (
           <Card className={embedded ? "course-simulation-result" : undefined} title={embedded ? courseT("prepare.result") : t("result.title")}>
+            {pendingResult || !result ? <Text as="p" role="status" tone="secondary">{pendingResult}</Text> : <>
             {embedded && <Text as="p" variant="body" style={{ marginBottom: "var(--space-3)" }}>{courseT("prepare.assumptions", { rider: riderMass, bike: bikeMass })}{!defaultBike ? ` · ${courseT("prepare.defaultEquipment")}` : ""}</Text>}
             {result.kind === "pr-missing" ? (
               <Alert variant="info">{embedded ? <><GlossaryText>{t("mode.prMissing")}</GlossaryText><Link to="/coach/condition?sport=bike#thresholds" className="block mt-2 underline">{courseT("prepare.trainingSettings")}</Link></> : <Resolvable resolve={PR_MISSING_FIX}>{t("mode.prMissing")}</Resolvable>}</Alert>
@@ -542,6 +569,7 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
             {!embedded && <Text as="p" variant="bodySmall" tone="secondary" style={{ marginTop: "var(--space-3)" }}>
               {t("result.disclaimer")}
             </Text>}
+            </>}
           </Card>
         )}
       </Stack>

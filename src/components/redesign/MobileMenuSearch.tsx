@@ -75,9 +75,11 @@ export default function MobileMenuSearch({ onNavigate }: { onNavigate: () => voi
   const navigate = useLocalizedNavigate();
   const location = useLocation();
   const storageKey = `orider.menuSearch.v1.${user?.uid ?? "guest"}`;
-  const currentCategory = /\/embed\/search\/?$/.test(location.pathname) && new URLSearchParams(location.search).get("result") === "events"
+  const isEmbeddedSearch = /\/embed\/search\/?$/.test(location.pathname);
+  const currentCategory = isEmbeddedSearch && new URLSearchParams(location.search).get("result") === "events"
     ? "events" : routeCategory(location.pathname);
-  const [category, setCategory] = useState<SearchCategory>(() => currentCategory ?? "activities");
+  // 앱 메뉴는 검색을 "코스·세그먼트·클럽·선수 찾기"로 안내하므로 앱 검색만 코스로 연다(#2472).
+  const [category, setCategory] = useState<SearchCategory>(() => currentCategory ?? (isEmbeddedSearch ? "courses" : "activities"));
   const [drafts, setDrafts] = useState<Record<SearchCategory, Record<string, string>>>(() => {
     let restored = defaults;
     let restoredRoute: string | undefined;
