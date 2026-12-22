@@ -6,6 +6,7 @@ import { useRetainedPageVisible } from "../contexts/RetainedPageContext";
 import { useActivitySafety } from "./useActivitySafety";
 import { ACTIVITY_SUBSCRIPTIONS_ENABLED } from "../config/activitySubscriptions";
 import { SEARCH_PAGE_SIZE } from "../constants/pagination";
+import { countableActivities } from "../utils/activitySanity";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
   collection,
@@ -639,7 +640,7 @@ export function useWeeklyStats(nowOrOptions: Date | WeeklyStatsOptions = new Dat
         if (snap.docs.length < 200) {
           // 현재 달은 12주 창 안에 있으므로 상한에 닿지 않은 응답은 월간 거리에도 완전하다.
           // 대시보드의 별도 월간 쿼리를 없애고 같은 문서로 정확히 집계한다.
-          setMonthlyDistanceState({ key: requestStatsKey, distance: acceptedStatsActivities(loadedActivities.filter((activity) => activity.userId === uid)).reduce((sum, activity) => (
+          setMonthlyDistanceState({ key: requestStatsKey, distance: countableActivities(acceptedStatsActivities(loadedActivities.filter((activity) => activity.userId === uid))).reduce((sum, activity) => (
             activity.userId === uid &&
             activity.startTime >= monthStart &&
             activity.startTime < monthEnd
@@ -666,7 +667,7 @@ export function useWeeklyStats(nowOrOptions: Date | WeeklyStatsOptions = new Dat
         // 월 쿼리와 주간 입력을 합쳐 경계 쌍둥이도 같은 대표를 고른 뒤 월로 배분한다.
         const monthlyInputs = new Map(loadedActivities.map((activity) => [activity.id, activity]));
         for (const doc of monthlySnap.docs) monthlyInputs.set(doc.id, { ...doc.data(), id: doc.id } as Activity);
-        const representatives = acceptedStatsActivities([...monthlyInputs.values()].filter((activity) => activity.userId === uid));
+        const representatives = countableActivities(acceptedStatsActivities([...monthlyInputs.values()].filter((activity) => activity.userId === uid)));
         setMonthlyDistanceState({ key: requestStatsKey, distance: representatives.reduce((sum, activity) => (
           activity.startTime >= monthStart && activity.startTime < monthEnd
             && (!discipline || discipline === "tri" || getDiscipline(activity.type) === discipline)
@@ -702,6 +703,7 @@ export function useWeeklyStats(nowOrOptions: Date | WeeklyStatsOptions = new Dat
       thisWeek: emptyThisWeek,
       recent7DayDistances: emptyRecent7DayDistances,
       recent7DayCount: 0,
+      recent7DayExcludedCount: 0,
       monthlyActivityDistance: 0,
       monthlyFlowPercent: null,
       coverage: "unavailable" as const,
@@ -746,12 +748,14 @@ export function useWeeklyStats(nowOrOptions: Date | WeeklyStatsOptions = new Dat
     const weekActivities = all.filter(
       (a) => a.startTime >= weekStartMs && a.startTime < weekEndMs,
     );
+    // rides 는 부하와 함께 보이는 원본 기록 수라 그대로 두고, 측정 합계에서만 데이터 이상 기록을 뺀다.
+    const weekMeasured = countableActivities(weekActivities);
 
     weeks.push({
       week: discipline === "run" ? `${labelDate.getUTCMonth() + 1}/${labelDate.getUTCDate()}` : `${labelDate.getMonth() + 1}/${labelDate.getDate()}`,
-      distance: Math.round(weekActivities.reduce((s, a) => s + activityDistance(a), 0) / 1000),
-      time: Math.round(weekActivities.reduce((s, a) => s + activityDurationMillis(a), 0) / 3600000 * 10) / 10,
-      elevation: Math.round(weekActivities.reduce((s, a) => s + activityElevation(a), 0)),
+      distance: Math.round(weekMeasured.reduce((s, a) => s + activityDistance(a), 0) / 1000),
+      time: Math.round(weekMeasured.reduce((s, a) => s + activityDurationMillis(a), 0) / 3600000 * 10) / 10,
+      elevation: Math.round(weekMeasured.reduce((s, a) => s + activityElevation(a), 0)),
       rides: weekActivities.length,
       ...(() => {
         const loadEvidence = buildWeeklyLoadEvidence(rawScopedActivities, { periodStartMs: weekStartMs, periodEndMs: weekEndMs,
@@ -766,14 +770,15 @@ export function useWeeklyStats(nowOrOptions: Date | WeeklyStatsOptions = new Dat
 
   // 이번 주 = 오늘부터 7일 전
   const sevenDaysAgo = now.getTime() - 7 * 86400000;
-  const thisWeekActivities = allOwned.filter(
-    (a) => a.startTime >= sevenDaysAgo && a.startTime <= now.getTime()
-      && (!recent7DayDiscipline || recent7DayDiscipline === "tri" || getDiscipline(a.type) === recent7DayDiscipline),
-  );
+  const inRecent7DayScope = (a: Activity) => !recent7DayDiscipline || recent7DayDiscipline === "tri" || getDiscipline(a.type) === recent7DayDiscipline;
   const allRecent7DayActivities = allOwned.filter(
     (a) => a.startTime >= sevenDaysAgo && a.startTime <= now.getTime(),
   );
-  const recent7DayDistances = allRecent7DayActivities.reduce(
+  const countableRecent7Day = countableActivities(allRecent7DayActivities);
+  const thisWeekActivities = countableRecent7Day.filter(inRecent7DayScope);
+  /** 선택한 범위에서 데이터 이상으로 합계에 넣지 않은 건수. */
+  const recent7DayExcludedCount = allRecent7DayActivities.filter(inRecent7DayScope).length - thisWeekActivities.length;
+  const recent7DayDistances = countableRecent7Day.reduce(
     (distances, activity) => {
       const discipline = getDiscipline(activity.type);
       if (discipline === "bike" || discipline === "run" || discipline === "swim") {
@@ -794,6 +799,7 @@ export function useWeeklyStats(nowOrOptions: Date | WeeklyStatsOptions = new Dat
     },
     recent7DayDistances,
     recent7DayCount: allRecent7DayActivities.length,
+    recent7DayExcludedCount,
     monthlyActivityDistance,
     monthlyFlowPercent: coverageStatus === "ready" && weeks.length && weeks.some(week => week.distance > 0)
       ? Math.round((monthlyActivityDistance / 1000) / (weeks.reduce((sum, week) => sum + week.distance, 0) / weeks.length * 4.3) * 100) : null,

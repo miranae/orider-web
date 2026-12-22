@@ -20,6 +20,9 @@ import {
 // 과거 날짜 fixture가 실행 시각까지 이어지는 잘못된 구간을 만들지 않게 고정한다.
 const createMockActivity: typeof baseMockActivity = (overrides) => {
   const activity = baseMockActivity(overrides);
+  // 공용 fixture 의 속도는 자전거 값이다. 러닝·수영에 그대로 두면 "데이터 이상"으로 합계에서 빠진다.
+  const speeds = { Run: [10, 15], Walk: [5, 7], Swim: [3, 4] }[activity.type as "Run" | "Walk" | "Swim"];
+  if (speeds && activity.summary) activity.summary = { ...activity.summary, averageSpeed: speeds[0]!, maxSpeed: speeds[1]! };
   if (overrides?.startTime !== undefined && overrides.endTime === undefined) {
     const duration = activity.summary?.ridingTimeMillis;
     activity.endTime = activity.startTime + (Number.isFinite(duration) && duration > 0 ? duration : 1800000);
@@ -214,7 +217,8 @@ describe("useWeeklyStats", () => {
     ]);
     const { result } = renderHook(() => useWeeklyStats({ now }), { wrapper });
     await waitFor(() => expect(result.current.coverage).toBe("ready"));
-    expect(result.current.thisWeek).toMatchObject({ rides: 2, distance: 110000, time: 5400000, elevation: 600 });
+    expect(result.current.thisWeek).toMatchObject({ rides: 1, distance: 20000, time: 3600000, elevation: 100 });
+    expect(result.current.recent7DayExcludedCount).toBe(1);
   });
   it("places run-week activity at the Monday 00:00 KST boundary", async () => {
     const now = new Date("2026-07-12T15:30:00Z");
@@ -251,7 +255,8 @@ describe("useWeeklyStats", () => {
     await waitFor(() => expect(result.current.weeklyStats.at(-1)?.rides).toBe(2));
     expect(result.current.weeklyStats.at(-1)).toMatchObject({ tss: 100, tssEstimated: false, tssUnknownCount: 1,
       distance: 20, time: 1, elevation: 100 });
-    expect(result.current.thisWeek).toEqual({ rides: 2, distance: 20000, time: 3600000, elevation: 100 });
+    expect(result.current.thisWeek).toEqual({ rides: 1, distance: 20000, time: 3600000, elevation: 100 });
+    expect(result.current.recent7DayExcludedCount).toBe(1);
     expect(result.current.monthlyActivityDistance).toBe(20000);
   });
   it.each([
@@ -580,18 +585,18 @@ describe("useWeeklyStats", () => {
 
     const { result } = renderHook(() => useWeeklyStats(now), { wrapper });
 
-    await waitFor(() => expect(result.current.thisWeek.rides).toBe(2));
+    await waitFor(() => expect(result.current.recent7DayExcludedCount).toBe(1));
     expect(result.current.thisWeek).toEqual({
-      rides: 2,
+      rides: 1,
       distance: 20_000,
-      time: 5_400_000,
+      time: 3_600_000,
       elevation: 250,
     });
     expect(result.current.recent7DayDistances.bike).toBe(20_000);
     expect(result.current.weeklyStats.at(-1)).toEqual(expect.objectContaining({
       rides: 2,
       distance: 20,
-      time: 1.5,
+      time: 1,
       elevation: 250,
     }));
   });

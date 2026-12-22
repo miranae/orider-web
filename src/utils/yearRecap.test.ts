@@ -24,8 +24,8 @@ function act(opts: {
     type: opts.type ?? "Ride",
     startTime,
     summary: {
-      distance: (opts.distanceKm ?? 0) * 1000,
-      ridingTimeMillis: (opts.minutes ?? 0) * 60000,
+      distance: (opts.distanceKm ?? 10) * 1000,
+      ridingTimeMillis: (opts.minutes ?? 30) * 60000,
       movingTimeSec: opts.movingMinutes != null ? opts.movingMinutes * 60 : undefined,
       elevationGain: opts.elevation ?? 0,
       calories: opts.calories ?? null,

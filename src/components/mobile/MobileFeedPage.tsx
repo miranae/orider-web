@@ -36,7 +36,7 @@ import { Button, Text, buttonClass } from "../../theme/components";
 import { useAuth } from "../../contexts/AuthContext";
 import { isTrivialActivity } from "../../utils/activityFilter";
 import { resolveDuration, resolveAvgSpeedKph, durationLabelBasis } from "../../utils/activityTime";
-import { isImplausibleAvgSpeed, isImplausibleActivity } from "../../utils/activitySanity";
+import { isImplausibleAvgSpeed, isAbnormalActivity } from "../../utils/activitySanity";
 import { useSearchResultsAnalytics } from "../../hooks/useSearchResultsAnalytics";
 import type { ActivityFeedScope, useActivitySearch } from "../../hooks/useActivities";
 import ActivityRouteThumbnail from "../activity/ActivityRouteThumbnail";
@@ -286,13 +286,7 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
   const hasHr = heartRate != null && heartRate > 0 && !isImplausibleActivityHeartRate(heartRate);
   const runningPower = power;
   const hasRunningPower = runningPower != null && Number.isFinite(runningPower) && runningPower > 0;
-  const showDataWarning = isImplausibleActivity({
-    distanceM: s.distance,
-    durationMs: s.ridingTimeMillis,
-    avgKph: spdNum,
-    maxKph: s.maxSpeed,
-    discipline: discipline ?? undefined,
-  });
+  const showDataWarning = isAbnormalActivity(rawActivity);
 
   return (
     <article ref={cardRef} hidden={hidden} data-scroll-anchor={hidden ? undefined : activity.id} data-testid="H1-2-1" className="mobile-feed-card">

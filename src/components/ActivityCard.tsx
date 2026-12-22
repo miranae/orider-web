@@ -24,7 +24,7 @@ import { isIndoorActivity } from "../utils/indoorActivity";
 import DisciplineBadge from "./redesign/DisciplineBadge";
 import { getDiscipline } from "../utils/disciplineFilter";
 import {
-  isImplausibleActivity,
+  isAbnormalActivity,
   isImplausibleActivityHeartRate,
   isImplausibleAvgSpeed,
 } from "../utils/activitySanity";
@@ -338,15 +338,7 @@ export default function ActivityCard({
           )}
           {/* Title & Badges — 가운데 정렬 */}
           <div className="mt-2 flex items-center justify-center gap-2 flex-wrap">
-            {isImplausibleActivity({
-              distanceM: s.distance,
-              durationMs: s.ridingTimeMillis,
-              avgKph: s.averageSpeed,
-              maxKph: s.maxSpeed,
-              averageHeartRate: sourceHr,
-              // 타당성 임계값은 종목별이다 — 미지 종목이면 종목 기준 없이 판정한다.
-              discipline: getDiscipline(activity.type) ?? undefined,
-            }) && (
+            {isAbnormalActivity(rawActivity) && (
               <span
                 className="inline-flex items-center px-1.5 py-0.5 rounded-[var(--r-sm)] text-[length:var(--fs-xs)] font-semibold border"
                 style={{ background: 'var(--bg-3)', color: 'var(--ink-1)', borderColor: 'var(--amber)' }}

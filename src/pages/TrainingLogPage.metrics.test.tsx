@@ -78,8 +78,8 @@ describe("운동 기록의 부분 요약", () => {
   });
   it("desktop calendar honors sport queries and subsequent navigation", async () => {
     const docs = [
-      { id: "bike", data: () => ({ userId: "rider", startTime, type: "Ride", summary: { distance: 20000, tss: 30 } }) },
-      { id: "run", data: () => ({ userId: "rider", startTime: startTime + 7200000, type: "Run", summary: { distance: 5000, tss: 20 } }) },
+      { id: "bike", data: () => ({ userId: "rider", startTime, type: "Ride", summary: { distance: 20000, ridingTimeMillis: 3600000, tss: 30 } }) },
+      { id: "run", data: () => ({ userId: "rider", startTime: startTime + 7200000, type: "Run", summary: { distance: 5000, ridingTimeMillis: 1800000, tss: 20 } }) },
     ];
     vi.mocked(getDocs).mockReset();
     vi.mocked(getDocs).mockResolvedValue({ docs: [], empty: true } as never).mockResolvedValueOnce({ docs, empty: false } as never);
@@ -93,7 +93,9 @@ describe("운동 기록의 부분 요약", () => {
 
   it("데스크톱 합계와 캘린더에서 누락·비유한 측정값만 제외하고 활동 수와 TSS는 보존한다", async () => {
     const { container } = render(<MemoryRouter><TrainingLogPage /></MemoryRouter>);
-    await waitFor(() => expectMetric("전체 활동수", "7"));
+    // 거리·시간이 비어 있는 세 건은 "데이터 이상"이라 합계에서 빠지고 목록·부하에는 남는다.
+    await waitFor(() => expectMetric("전체 활동수", "4"));
+    expect(screen.getByText("데이터 이상 3건은 합계에서 제외")).toBeInTheDocument();
     expectMetric("이동거리", "15.0");
     expectMetric("운동시간", "1h 30m");
     expectMetric("상승고도", "150");
@@ -110,7 +112,7 @@ describe("운동 기록의 부분 요약", () => {
   it("모바일 월 요약·종목 거리·활동 목록도 같은 안전한 측정값을 사용한다", async () => {
     state.mobile = true;
     const { container } = render(<MemoryRouter><TrainingLogPage /></MemoryRouter>);
-    await waitFor(() => expectMetric("활동횟수", "7"));
+    await waitFor(() => expectMetric("활동횟수", "4"));
     const glance = screen.getByLabelText("이번 달 운동 요약");
     expect(glance).toHaveTextContent("1h 30m");
     expect(glance).toHaveTextContent("15.0km");
@@ -184,7 +186,8 @@ it("개별 미확인 거리·시간은 실제 영 기록과 구분한다", async
   vi.mocked(getDocs).mockReset().mockResolvedValue({docs: [], empty: true} as never)
     .mockResolvedValueOnce({docs, empty: false} as never);
   render(<MemoryRouter><TrainingLogPage /></MemoryRouter>);
-  await waitFor(() => expectMetric("활동횟수", "2"));
+  await waitFor(() => expectMetric("활동횟수", "0"));
+  expect(screen.getByText("데이터 이상 2건은 합계에서 제외")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("tab", {name: "목록"}));
   const zero = screen.getByText("실제 영 기록").closest("button")!;
   const missing = screen.getByText("미확인 기록").closest("button")!;
@@ -493,6 +496,10 @@ it.each([false, true])("월 합계: 정상 기록과 데이터 이상 기록이 
   vi.mocked(getDocs).mockReset().mockResolvedValue({docs: [], empty: true} as never)
     .mockResolvedValueOnce({docs, empty: false} as never);
   render(<MemoryRouter><TrainingLogPage /></MemoryRouter>);
-  await waitFor(() => expectMetric(mobile ? "활동횟수" : "전체 활동수", "3"));
-  expectMetric("이동거리", mobile ? "110.0km" : "110.0");
+  await waitFor(() => expectMetric(mobile ? "활동횟수" : "전체 활동수", "1"));
+  expectMetric("이동거리", mobile ? "20.0km" : "20.0");
+  expect(screen.getByText("데이터 이상 2건은 합계에서 제외")).toBeInTheDocument();
+  // 합계에서 빠진 기록도 목록·달력에는 표시와 함께 남는다.
+  if (mobile) expect(screen.getByText("차량 이동").closest("button")).toHaveTextContent("데이터 이상");
+  else expect(screen.getByRole("button", {name: /차량 이동.*데이터 이상/})).toBeInTheDocument();
 });
