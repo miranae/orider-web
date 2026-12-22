@@ -28,6 +28,7 @@ import MobileLogPage from "../components/mobile/MobileLogPage";
 import SportFilterTabs from "../components/mobile/SportFilterTabs";
 import ImportActivityModal from "../components/mobile/ImportActivityModal";
 import { getDiscipline } from "../utils/disciplineFilter";
+import { countableActivities, isAbnormalActivity } from "../utils/activitySanity";
 import { acceptedPhysicalActivities, estimateActivityTss, sumAcceptedActivityTss } from "../utils/estimateTSS";
 import { planDayKey, planCalendarDate, planMonthBounds } from "@shared/training/planDate";
 import { buttonClass, Button, Card, Text } from "../theme/components";
@@ -244,13 +245,14 @@ export function LogDayCell({ activities, plans, isToday, isCurrentMonth, dayNum,
       })}
       {visible.map((a) => {
         const color = sportColor(a.type);
-        const distance = formatActivityDistance(a.summary.distance)?.text ?? "—";
+        const distance = formatActivityDistance(a.summary.distance, getDiscipline(a.type))?.text ?? "—";
         const { value: tss, estimated: tssEstimated } = estimateActivityTss(a, ftp);
+        const abnormal = isAbnormalActivity(a) ? t("activity:stat.dataWarning") : null;
         return (
           <button
             key={a.id}
             type="button"
-            aria-label={`${activitySummaryTitle(a, t)} · ${fmtTime(a.startTime)} · ${distance}${tss == null ? "" : ` · ${tss} TSS${tssEstimated ? ` ${t("page.tssEstimated")}` : ""}`}`}
+            aria-label={`${activitySummaryTitle(a, t)} · ${fmtTime(a.startTime)} · ${distance}${tss == null ? "" : ` · ${tss} TSS${tssEstimated ? ` ${t("page.tssEstimated")}` : ""}`}${abnormal ? ` · ${abnormal}` : ""}`}
             onClick={(e) => {
               e.stopPropagation();
               navigate(`/activity/${a.id}`);
@@ -279,6 +281,7 @@ export function LogDayCell({ activities, plans, isToday, isCurrentMonth, dayNum,
             <span aria-hidden="true" style={{ width: "var(--space-1-5)", height: "var(--space-1-5)", borderRadius: "50%", background: color, flexShrink: 0 }} />
             <span style={{ fontSize: "var(--fs-sm)", fontFamily: "var(--font-mono)", color: "var(--ink-0)", lineHeight: 1.2 }}>
               {distance}
+              {abnormal && <span title={abnormal} style={{ marginLeft: "var(--space-0-5)", color: "var(--amber)" }}>⚠</span>}
             </span>
             {/* 모르면 대시 — 0 을 "부하 없음" 확정값처럼 보여주지 않는다 (#2237). */}
             <span className="training-log-day-load" style={{ fontSize: "var(--fs-xs)", fontFamily: "var(--font-mono)", color: "var(--ink-3)" }}>
@@ -599,21 +602,24 @@ export default function TrainingLogPage({ recordsOnly = false }: { recordsOnly?:
   );
 
   // KPI
+  // 데이터 이상 기록은 거리·시간·고도·횟수에서 뺀다. 부하(TSS)와 목록·달력은 그대로다.
+  const monthCountable = useMemo(() => countableActivities(monthLoadActivities), [monthLoadActivities]);
+  const excludedCount = monthLoadActivities.length - monthCountable.length;
   const kpi = useMemo(() => {
-    const totalDist = monthLoadActivities.reduce((s, a) => s + finiteMetric(a.summary.distance), 0);
-    const totalTime = monthLoadActivities.reduce((s, a) => s + finiteMetric(a.summary.ridingTimeMillis), 0);
-    const totalElev = monthLoadActivities.reduce((s, a) => s + finiteMetric(a.summary.elevationGain), 0);
+    const totalDist = monthCountable.reduce((s, a) => s + finiteMetric(a.summary.distance), 0);
+    const totalTime = monthCountable.reduce((s, a) => s + finiteMetric(a.summary.ridingTimeMillis), 0);
+    const totalElev = monthCountable.reduce((s, a) => s + finiteMetric(a.summary.elevationGain), 0);
     const totalLoad = sumAcceptedActivityTss(monthLoadActivities, ftp);
     return {
       dist: totalDist / 1000,
       time: totalTime,
       elev: Math.round(totalElev),
-      count: monthLoadActivities.length,
+      count: monthCountable.length,
       tss: totalLoad.value,
       tssEstimated: totalLoad.estimated,
       tssUnknownCount: totalLoad.unknownCount,
     };
-  }, [monthLoadActivities, ftp]);
+  }, [monthLoadActivities, monthCountable, ftp]);
 
   // 월간 일별 바 차트 데이터 (1일~말일)
   const daysInMonth = new Date(Date.UTC(selectedMonth.year, selectedMonth.month + 1, 0)).getUTCDate();
@@ -622,7 +628,7 @@ export default function TrainingLogPage({ recordsOnly = false }: { recordsOnly?:
       Array.from({ length: daysInMonth }, (_, i) => {
         const key = dateToKey(new Date(Date.UTC(selectedMonth.year, selectedMonth.month, i + 1)));
         const acts = loadByDay.get(key) ?? [];
-        return acts.reduce((s, a) => s + finiteMetric(a.summary.distance) / 1000, 0);
+        return countableActivities(acts).reduce((s, a) => s + finiteMetric(a.summary.distance) / 1000, 0);
       }),
     [loadByDay, daysInMonth, selectedMonth],
   );
@@ -738,6 +744,7 @@ export default function TrainingLogPage({ recordsOnly = false }: { recordsOnly?:
           <TrainingLogSearchField search={desktopSearch} />
         </div>
         <div className="training-log-notes">
+          {!loading && !loadError && excludedCount > 0 && <Text as="p" variant="caption" tone="secondary" role="status">{t("activity:stat.excludedFromTotals", { count: excludedCount })}</Text>}
           {kpi.tssEstimated && <Text as="p" variant="caption" tone="secondary">{t("log.estimateBasis")}</Text>}
         </div>
         <div data-testid="P1-1-1" className="training-log-metrics">
@@ -805,7 +812,7 @@ export default function TrainingLogPage({ recordsOnly = false }: { recordsOnly?:
           {loading ? <Text role="status">{tCommon("button.loading")}</Text> : loadError ? <ErrorState title={tCommon("error.title")} onRetry={retryMonth} compact /> : <>
             {(byDay.get(requestedDate) ?? []).map(activity => {
               const load = estimateActivityTss(activity, ftp);
-              return <div key={activity.id}><LocalizedLink to={`/activity/${encodeURIComponent(activity.id)}`} className={buttonClass({ variant: "ghost", size: "sm" })}>{t("today.viewActivity")} · {new Date(activity.startTime).toLocaleTimeString(i18n.language)} · {load.value == null ? "—" : load.value.toLocaleString(i18n.language, { maximumFractionDigits: 1 })} TSS{load.estimated ? ` · ${t("page.tssEstimated")}` : ""}</LocalizedLink>{typeof comparisonState?.periodEvidence?.uid === "string" && comparisonState.periodEvidence.uid === user?.uid && comparisonState.periodEvidence.date === requestedDate && <Text as="p" variant="caption" tone="secondary">{t(comparisonState.periodEvidence.activityIds?.includes(activity.id) ? "loadComparison.representativeIncluded" : "loadComparison.representativeOriginal")}</Text>}</div>;
+              return <div key={activity.id}><LocalizedLink to={`/activity/${encodeURIComponent(activity.id)}`} className={buttonClass({ variant: "ghost", size: "sm" })}>{t("today.viewActivity")} · {new Date(activity.startTime).toLocaleTimeString(i18n.language)} · {load.value == null ? "—" : load.value.toLocaleString(i18n.language, { maximumFractionDigits: 1 })} TSS{load.estimated ? ` · ${t("page.tssEstimated")}` : ""}{isAbnormalActivity(activity) ? ` · ${t("activity:stat.dataWarning")}` : ""}</LocalizedLink>{typeof comparisonState?.periodEvidence?.uid === "string" && comparisonState.periodEvidence.uid === user?.uid && comparisonState.periodEvidence.date === requestedDate && <Text as="p" variant="caption" tone="secondary">{t(comparisonState.periodEvidence.activityIds?.includes(activity.id) ? "loadComparison.representativeIncluded" : "loadComparison.representativeOriginal")}</Text>}</div>;
             })}
             {!byDay.get(requestedDate)?.length && <Text as="p">{t("planRecords.noActivity")}</Text>}
           </>}

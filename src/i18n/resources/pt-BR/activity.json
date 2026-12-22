@@ -578,6 +578,7 @@
     "speed": "Velocidade",
     "dataWarning": "⚠ Anomalia nos dados",
     "dataWarningTooltip": "Ruído de GPS ou atividade curta — a velocidade média/máx. não é realista. Algumas estatísticas mostram '—'.",
+    "excludedFromTotals": "Registros com dados anômalos fora dos totais: {{count}}",
     "movingTimeTotalSimple": "Tempo em movimento · total {{elapsed}}",
     "movingAvgTotal": "Média em movimento · total {{total}} km/h",
     "dataWarningRaw": "Anomalia nos dados — valor bruto {{value}} km/h",

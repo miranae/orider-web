@@ -13,6 +13,8 @@ import { useToast } from "../../contexts/ToastContext";
 import { useDialog } from "../../contexts/DialogContext";
 import { DateField, TimeField, EmptyState, ErrorState, LoadingSkeleton, PageHeader, PermissionGate } from "../../components/redesign";
 import { getSportLabelKey } from "../../utils/sportType";
+import { localeTag } from "../../utils/localeDate";
+import { preserveActionPosition } from "../../utils/preserveActionPosition";
 import { Button, Card, Input, Textarea, Text } from "../../theme/components";
 import ActivityVisibilityPicker from "../../components/activity/ActivityVisibilityPicker";
 import { isActivityVisibility } from "../../utils/activityVisibility";
@@ -301,7 +303,7 @@ export default function ActivityEditPage() {
       <PageHeader
         eyebrow={t("edit.eyebrow")}
         title={name || data.name || t("edit.noName")}
-        subtitle={`${tCommon(getSportLabelKey(data.type))} · ${data.startTime ? new Date(data.startTime).toLocaleDateString("ko-KR") : "-"}`}
+        subtitle={`${tCommon(getSportLabelKey(data.type))} · ${data.startTime ? new Date(data.startTime).toLocaleDateString(localeTag()) : "-"}`}
       />
 
       {/* 기본 정보 */}
@@ -428,8 +430,26 @@ export default function ActivityEditPage() {
         </div>
       </Card>
 
-      {/* 저장/취소/삭제 */}
-      <div className="flex items-center justify-between flex-wrap" style={{ gap: 'var(--space-2)' }}>
+      {/* 저장/취소 — 화면 아래에 붙어 스크롤 없이 누를 수 있다(입력 중에는 mobileKeyboard.css 가 흐름으로 돌린다). */}
+      <div onPointerDown={preserveActionPosition} className="activity-edit-actions mobile-form-actions">
+        <Button
+          type="button"
+          onClick={() => navigate(`/activity/${activityId}`)}
+          disabled={saving} variant="secondary"
+        >
+          {t("edit.cancelBtn")}
+        </Button>
+        <Button
+          type="button"
+          onClick={handleSave}
+          disabled={saving} variant="primary"
+        >
+          {saving ? t("edit.savingBtn") : t("edit.saveBtn")}
+        </Button>
+      </div>
+
+      {/* 삭제는 저장·취소와 떨어진 별도 구역에 둔다. */}
+      <div className="activity-edit-danger">
         <Button
           type="button"
           onClick={handleDelete}
@@ -438,22 +458,6 @@ export default function ActivityEditPage() {
         >
           <Trash2 size={ICON_SIZE.md} aria-hidden="true" /> {t("edit.deleteBtn")}
         </Button>
-        <div className="flex items-center" style={{ gap: 'var(--space-2)' }}>
-          <Button
-            type="button"
-            onClick={() => navigate(`/activity/${activityId}`)}
-            disabled={saving} variant="secondary"
-          >
-            {t("edit.cancelBtn")}
-          </Button>
-          <Button
-            type="button"
-            onClick={handleSave}
-            disabled={saving} variant="primary"
-          >
-            {saving ? t("edit.savingBtn") : t("edit.saveBtn")}
-          </Button>
-        </div>
       </div>
     </div>
   );

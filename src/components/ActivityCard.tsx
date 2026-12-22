@@ -7,6 +7,7 @@ import { localeTag } from "../utils/localeDate";
 import "./ActivityCard.css";
 import GlossaryText from "./common/GlossaryText";
 import { useState, useEffect, type ReactNode } from "react";
+import { formatActivityDistance, formatSwimPace } from "../utils/activitySummaryFormat";
 import { useTranslation } from "react-i18next";
 import { LocalizedLink as Link } from "./LocalizedLink";
 import { logClientError } from "../services/errorLogger";
@@ -24,7 +25,7 @@ import { isIndoorActivity } from "../utils/indoorActivity";
 import DisciplineBadge from "./redesign/DisciplineBadge";
 import { getDiscipline } from "../utils/disciplineFilter";
 import {
-  isImplausibleActivity,
+  isAbnormalActivity,
   isImplausibleActivityHeartRate,
   isImplausibleAvgSpeed,
 } from "../utils/activitySanity";
@@ -247,7 +248,8 @@ export default function ActivityCard({
   const elevationM = sourceRecord ? sourceRecord.total_elevation_gain : s.elevationGain;
   const sourcePower = sourceRecord ? sourceRecord.average_watts : s.averagePower ?? activity.avgPower;
   const sourceHr = sourceRecord ? sourceRecord.average_heartrate : s.averageHeartRate;
-  const isRun = getDiscipline(activity.type) === "run";
+  const discipline = getDiscipline(activity.type);
+  const isRun = discipline === "run";
   // 작성자는 프로필(users_public)이 정본이다 — 활동 문서의 nickname 은 업로드 시점 복제본이라
   // 앱 업로드분엔 아예 없고(#2444) 개명 후엔 옛 이름으로 남는다.
   const author = useActivityAuthor(activity);
@@ -338,15 +340,7 @@ export default function ActivityCard({
           )}
           {/* Title & Badges — 가운데 정렬 */}
           <div className="mt-2 flex items-center justify-center gap-2 flex-wrap">
-            {isImplausibleActivity({
-              distanceM: s.distance,
-              durationMs: s.ridingTimeMillis,
-              avgKph: s.averageSpeed,
-              maxKph: s.maxSpeed,
-              averageHeartRate: sourceHr,
-              // 타당성 임계값은 종목별이다 — 미지 종목이면 종목 기준 없이 판정한다.
-              discipline: getDiscipline(activity.type) ?? undefined,
-            }) && (
+            {isAbnormalActivity(rawActivity) && (
               <span
                 className="inline-flex items-center px-1.5 py-0.5 rounded-[var(--r-sm)] text-[length:var(--fs-xs)] font-semibold border"
                 style={{ background: 'var(--bg-3)', color: 'var(--ink-1)', borderColor: 'var(--amber)' }}
@@ -402,6 +396,20 @@ export default function ActivityCard({
                 <span><GlossaryText>{t("stat.elevShort")}</GlossaryText> · {elevationM == null ? "—" : formatElev(elevationM, units)}</span>
                 {power != null && power > 0 && <span><GlossaryText>{t("stat.runningPower")}</GlossaryText> · {Math.round(power)} <GlossaryText>{"W"}</GlossaryText></span>}
               </div>
+            </>;
+          })() : discipline === "swim" ? (() => {
+            const duration = resolveDuration({ ...s, stravaRecord: sourceRecord, startTime: activity.startTime, endTime: activity.endTime });
+            const pace = formatSwimPace(distanceM, duration.displayMs / 1000);
+            const implausible = isImplausibleAvgSpeed(resolveAvgSpeedKph(s.distance, duration, s.averageSpeed, sourceRecord), "swim");
+            return <>
+              <div className="grid grid-cols-3 gap-3" data-testid="swim-card-primary">
+                <StatBlock label={t(homeLabels ? "dashboard:homeMetrics.distance" : "stat.distance")} value={formatActivityDistance(distanceM, "swim")?.text ?? "—"} />
+                <StatBlock label={t("stat.avgPace")} value={implausible ? "—" : pace?.text ?? "—"} prominent />
+                <StatBlock label={t(homeLabels ? `dashboard:homeMetrics.${durationLabelBasis({ ...s, startTime: activity.startTime, endTime: activity.endTime }, duration.usingMoving)}` : "stat.time")} value={Number.isFinite(duration.displayMs) ? formatDuration(duration.displayMs) : "—"} />
+              </div>
+              {sourceHr != null && sourceHr > 0 && !isImplausibleActivityHeartRate(sourceHr) && <div className="mt-3 text-[length:var(--fs-xs)]" style={{ color: 'var(--ink-2)' }}>
+                {t(homeLabels ? "dashboard:homeMetrics.avgHeartRate" : "stat.avgHrShort")} · {Math.round(sourceHr)} <GlossaryText>{"bpm"}</GlossaryText>
+              </div>}
             </>;
           })() : (
           <div

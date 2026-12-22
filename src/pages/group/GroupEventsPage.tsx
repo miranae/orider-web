@@ -9,12 +9,11 @@ import FirebaseSessionBoundary from "../../contexts/FirebaseSessionBoundary";
 import { useLocalizedPath } from "../../hooks/useLocalizedNavigate";
 import { useClubMeetingsApi } from "../../features/club-preparation/useClubMeetingsApi";
 import ClubCafeSchedulePanel from "../../features/group/ClubCafeSchedulePanel";
-import {
-  type ClubMeetingListItem,
-} from "../../services/clubMeetings";
+import { readUpcomingClubMeetings, useClubMeetingPages } from "../../features/group/useClubMeetingPages";
+import { hasCafeSchedule } from "../../features/group/cafeScheduleClub";
 import { isActiveEventRegistration } from "../../features/event/activeRegistration";
 import { isEventHost } from "../../features/event/eventHost";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Navigate, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { doc, getDoc } from "firebase/firestore";
@@ -69,15 +68,6 @@ function GroupEventsContent() {
   useMyClubSeen(!authLoading && role && !roleLoading ? user?.uid : undefined,
     !groupLoading && group?.id === groupId ? groupId : undefined, "meetings");
   const meetingScope = `${user?.uid ?? ""}:${groupId ?? ""}:${role ?? ""}`;
-  const currentMeetingScope = useRef(meetingScope);
-  currentMeetingScope.current = meetingScope;
-  const [loadedMeetingScope, setLoadedMeetingScope] = useState("");
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const loadingMoreRef = useRef(false);
-  const [meetings, setMeetings] = useState<ClubMeetingListItem[]>([]);
-  const [meetingError, setMeetingError] = useState(false);
-  const [meetingLoading, setMeetingLoading] = useState(true);
   const [loadedEventScope, setLoadedEventScope] = useState("");
   const [events, setEvents] = useState<ClubEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -167,60 +157,19 @@ function GroupEventsContent() {
       cancelled = true;
     };
   }, [groupId, accessKey, role, retry, eventWindow, eventCursor, services, eventScope, viewer]);
-  useEffect(() => {
-    let cancelled = false;
-    setMeetings([]);
-    setNextCursor(null);
-    setLoadedMeetingScope("");
-    setMeetingError(false);
-    setMeetingLoading(true);
-    if (!groupId || !user || !role) {
-      setMeetingLoading(false);
-      return;
-    }
-    listClubMeetings(groupId)
-      .then((result) => {
-        if (!cancelled) {
-          setMeetings(result.meetings);
-          setNextCursor(result.nextCursor);
-          setLoadedMeetingScope(meetingScope);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setMeetingError(true);
-      })
-      .finally(() => {
-        if (!cancelled) setMeetingLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [groupId, user, role, retry, meetingScope, listClubMeetings]);
-  const loadMoreMeetings = async () => {
-    if (!groupId || !nextCursor || loadingMoreRef.current) return;
-    loadingMoreRef.current = true;
-    setLoadingMore(true);
-    const scope = meetingScope;
-    try {
-      const result = await listClubMeetings(groupId, nextCursor);
-      if (currentMeetingScope.current === scope) {
-        setMeetings((old) => [
-          ...old,
-          ...result.meetings.filter(
-            (item) =>
-              !old.some((existing) => existing.eventId === item.eventId),
-          ),
-        ]);
-        setNextCursor(result.nextCursor);
-      }
-    } catch {
-      if (currentMeetingScope.current === scope) setMeetingError(true);
-    } finally {
-      loadingMoreRef.current = false;
-      setLoadingMore(false);
-    }
-  };
-  const visibleMeetings = loadedMeetingScope === meetingScope ? meetings : [];
+  // 모임은 탭마다 조회와 커서가 다르다 — 예정은 새 조회(준비 전이면 기존 조회), 지난은 기존 조회.
+  const meetingGeneration = useMemo(() => ({ meetingScope, retry, listClubMeetings }), [meetingScope, retry, listClubMeetings]);
+  const meetingAccess = !!(groupId && user && role);
+  const upcomingMeetings = useClubMeetingPages(meetingGeneration, meetingAccess, "upcoming",
+    (from, isCurrent) => readUpcomingClubMeetings(listClubMeetings, groupId!, from, isCurrent));
+  // 예정만 받은 화면에서는 지난 모임을 모른다. 첫 모임 안내와 카페 일정의 모임 연결에 필요할 때만 함께 읽는다.
+  const needsHistory = upcomingMeetings.loaded && upcomingMeetings.source === "upcoming" &&
+    (hasCafeSchedule(groupId) || (!upcomingMeetings.meetings.length && !upcomingMeetings.cursor));
+  const pastMeetings = useClubMeetingPages(meetingGeneration, meetingAccess && (eventWindow === "past" || needsHistory), "legacy",
+    async ({ cursor, source }) => ({ ...await listClubMeetings(groupId!, cursor), source }));
+  const tabMeetings = eventWindow === "past" ? pastMeetings : upcomingMeetings;
+  const knownMeetings = [...upcomingMeetings.meetings, ...pastMeetings.meetings.filter(item =>
+    !upcomingMeetings.meetings.some(seen => seen.eventId === item.eventId))];
   useEmbeddedContent("club_events", {
     loading: roleLoading || groupLoading,
     error: roleError || groupError,
@@ -239,8 +188,9 @@ function GroupEventsContent() {
   const manager = canManageGroup(group, user?.uid, role);
   if (!role) return <Navigate to={clubHomePath} replace />;
   const showOnboarding = state?.createdClubId === group.id ||
-    (eventWindow === "upcoming" && loadedMeetingScope === meetingScope && !meetingLoading &&
-      !meetingError && !visibleMeetings.length && !nextCursor);
+    (eventWindow === "upcoming" && upcomingMeetings.loaded && !upcomingMeetings.failed &&
+      !upcomingMeetings.meetings.length && !upcomingMeetings.cursor &&
+      (upcomingMeetings.source === "legacy" || (pastMeetings.loaded && !pastMeetings.meetings.length)));
   const calendarUrl = groupCalendarUrl(group);
   const meetingTools = (calendarUrl || user?.uid === group.creatorId) && <Disclosure className="club-meeting-tools" title={t("meetings.tools")}>
           <div className="club-meeting-tool-actions">
@@ -265,7 +215,7 @@ function GroupEventsContent() {
         {!mobile && meetingTools}
       </header>
       {showOnboarding && <FirstClubMeeting key={group.id} groupId={group.id} inviteManagerUid={manager ? user?.uid : undefined} />}
-      <ClubCafeSchedulePanel meetings={visibleMeetings} key={meetingScope} groupId={group.id} language={i18n.language} uid={user?.isAnonymous ? undefined : user?.uid} />
+      <ClubCafeSchedulePanel meetings={knownMeetings} key={meetingScope} groupId={group.id} language={i18n.language} uid={user?.isAnonymous ? undefined : user?.uid} />
       <div className="flex flex-wrap gap-2">
         {(["upcoming", "past"] as const).map((value) => (
           <Button
@@ -280,11 +230,11 @@ function GroupEventsContent() {
           </Button>
         ))}
       </div>
-      <UnifiedClubEventList groupId={group.id} meetings={visibleMeetings} events={loadedEventScope === eventScope ? events : []} timeWindow={eventWindow}
-        loading={loading || meetingLoading} error={error || meetingError}
-        hasMore={!!(eventNextCursor || eventCursor || nextCursor)} onRetry={() => { setEventPage({ scope: eventScope }); setRetry(value => value + 1); }} />
-      {loadedMeetingScope === meetingScope && nextCursor && !meetingError && (
-        <Button loading={loadingMore} disabled={loadingMore} onClick={() => void loadMoreMeetings()}>
+      <UnifiedClubEventList groupId={group.id} meetings={tabMeetings.meetings} events={loadedEventScope === eventScope ? events : []} timeWindow={eventWindow}
+        loading={loading || tabMeetings.loading} error={error || !!tabMeetings.failed}
+        hasMore={!!(eventNextCursor || eventCursor || tabMeetings.cursor)} onRetry={() => { setEventPage({ scope: eventScope }); setRetry(value => value + 1); }} />
+      {tabMeetings.cursor && (
+        <Button loading={tabMeetings.loadingMore} disabled={tabMeetings.loadingMore} onClick={() => void tabMeetings.loadMore()}>
           {i18n.language.startsWith("en") ? "Load more meetings" : "모임 더 보기"}
         </Button>
       )}
