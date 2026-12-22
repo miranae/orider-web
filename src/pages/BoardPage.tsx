@@ -332,7 +332,7 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
                 className="board-tag-disclosure"
               >
                 <ChevronRight size={ICON_SIZE.md} aria-hidden="true" className={`transition-transform ${tagsExpanded ? 'rotate-90' : ''}`} />
-                {t("label.tagFilterCount", { count: panelTags.length })}
+                {clientExcluded.size > 0 ? t("label.tagFilterCount", { count: clientExcluded.size }) : t("label.tagFilterTitle")}
               </button>
               {/* 접혀있을 때도 activeTag 칩은 표시 */}
               {!tagsExpanded && activeTag && (
@@ -342,9 +342,6 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
                   #{activeTag}
                   <span className="font-bold">✕</span>
                 </Button>
-              )}
-              {!tagsExpanded && uncheckedTags.size > 0 && (
-                <span className="text-[length:var(--fs-xs)] text-[var(--ink-3)]">{t("label.excluded", { count: uncheckedTags.size })}</span>
               )}
             </div>
             {tagsExpanded && (

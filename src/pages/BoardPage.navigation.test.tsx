@@ -84,13 +84,22 @@ describe('board navigation and independent controls', () => {
 
   it('lets tag controls filter without opening the post and identifies exclusion state', () => {
     renderBoard();
-    fireEvent.click(screen.getByRole('button', { name: '태그 제외 (2)' }));
+    fireEvent.click(screen.getByRole('button', { name: '태그 제외' }));
     const exclude = screen.getByRole('button', { name: 'AI 태그 제외' });
     expect(exclude).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(exclude);
     expect(exclude).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('url')).toHaveTextContent('/ko/community/board?exclude=AI');
     expect(screen.getByRole('link', { name: '라이딩 이야기' })).toHaveAttribute('href', '/ko/community/board/post-1');
+  });
+
+  it('counts only the excluded tags that filter the list, including ones outside the panel', () => {
+    renderBoard('/ko/community/board?exclude=gravel&exclude=gravel');
+    fireEvent.click(screen.getByRole('button', { name: '태그 제외 1개' }));
+    fireEvent.click(screen.getByRole('button', { name: 'AI 태그 제외' }));
+    expect(screen.getByRole('button', { name: '태그 제외 2개' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '필터 초기화' }));
+    expect(screen.getByRole('button', { name: '태그 제외' })).toBeInTheDocument();
   });
 
   it('keeps mobile metadata and title full width and groups only the preview with the thumbnail', () => {
@@ -179,7 +188,7 @@ it('TC-1-11: board chip, tag, mine, search and page each replace the embedded en
   const changes = [
     () => fireEvent.click(screen.getByRole('button', { name: '이맘쯤 우리는' })),
     () => {
-      fireEvent.click(screen.getByRole('button', { name: '태그 제외 (2)' }));
+      fireEvent.click(screen.getByRole('button', { name: '태그 제외' }));
       fireEvent.click(screen.getByRole('button', { name: 'AI 태그 제외' }));
     },
     () => {
