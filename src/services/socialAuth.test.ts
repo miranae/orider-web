@@ -61,8 +61,10 @@ describe("socialAuth callable readiness", () => {
 
 describe("OAuth browser state binding", () => {
   const stateKey = "orider.social-auth.state.v1";
+  const contextKey = "orider.social-auth.context.v1";
   afterEach(() => {
     sessionStorage.removeItem(stateKey);
+    sessionStorage.removeItem(contextKey);
     vi.unstubAllGlobals();
   });
 
@@ -72,10 +74,12 @@ describe("OAuth browser state binding", () => {
     mocks.ready.mockResolvedValue(undefined);
     mocks.callable.mockReturnValue(mocks.invoke);
     mocks.invoke.mockResolvedValue({ data: { authorizeUrl: "https://nid.naver.com/oauth2.0/authorize?state=expected-state" } });
-    await startSocialAuth("naver", "login", "/settings/account");
+    await startSocialAuth("naver", "login", "/settings/account?tab=login#naver");
     expect(assign).toHaveBeenCalledOnce();
-    expect(consumeSocialAuthState("expected-state")).toBe(true);
-    expect(consumeSocialAuthState("expected-state")).toBe(false);
+    expect(consumeSocialAuthState("expected-state")).toEqual({
+      context: { provider: "naver", mode: "login", returnTo: "/settings/account?tab=login#naver" },
+    });
+    expect(consumeSocialAuthState("expected-state")).toBeNull();
   });
 
   it.each(["login", "link", "reauth"] as const)("replaces explicit callback destinations before starting %s", async mode => {
@@ -97,18 +101,67 @@ describe("OAuth browser state binding", () => {
     vi.stubGlobal("window", { location: { origin: "https://orider.co.kr", assign } });
     mocks.invoke.mockResolvedValue({ data: { authorizeUrl: "https://www.strava.com/oauth/authorize?state=https%3A%2F%2Forider.co.kr%7Ccanonical-state&scope=read", state: "canonical-state" } });
     await startSocialAuth("strava", "login", "/");
-    expect(consumeSocialAuthState("https://orider.co.kr|canonical-state")).toBe(false);
-    expect(consumeSocialAuthState("canonical-state")).toBe(true);
+    expect(consumeSocialAuthState("https://orider.co.kr|canonical-state")).toBeNull();
+    expect(consumeSocialAuthState("canonical-state")).toEqual({ context: { provider: "strava", mode: "login", returnTo: "/" } });
     expect(mocks.invoke).toHaveBeenCalledWith({ provider: "strava", mode: "login", redirectUri: "https://orider.co.kr/auth/social/callback", returnTo: "/" });
   });
 
   it("rejects unsolicited, missing, or another tab's state without consuming the valid request", () => {
-    expect(consumeSocialAuthState("other-tab-state")).toBe(false);
+    expect(consumeSocialAuthState("other-tab-state")).toBeNull();
     sessionStorage.setItem(stateKey, "expected-state");
-    expect(consumeSocialAuthState(null)).toBe(false);
-    expect(consumeSocialAuthState("attacker-state")).toBe(false);
+    expect(consumeSocialAuthState(null)).toBeNull();
+    expect(consumeSocialAuthState("attacker-state")).toBeNull();
     expect(sessionStorage.getItem(stateKey)).toBe("expected-state");
-    expect(consumeSocialAuthState("expected-state")).toBe(true);
+    expect(consumeSocialAuthState("expected-state")).toEqual({ context: null });
+  });
+
+  it.each(["{", '{"state":"other","provider":"strava","mode":"login"}', '{"state":"expected-state","provider":"google","mode":"login"}', '{"state":"expected-state","provider":"strava","mode":"other"}'])("consumes valid state even if stored context is unusable: %s", raw => {
+    sessionStorage.setItem(stateKey, "expected-state");
+    sessionStorage.setItem(contextKey, raw);
+    expect(consumeSocialAuthState("expected-state")).toEqual({ context: null });
+    expect(consumeSocialAuthState("expected-state")).toBeNull();
+    expect(sessionStorage.getItem(contextKey)).toBeNull();
+  });
+
+  it("replaces a cancelled request with a new provider and normalized return path", async () => {
+    vi.stubGlobal("window", { location: { origin: "https://orider.co.kr", assign: vi.fn() } });
+    mocks.invoke
+      .mockResolvedValueOnce({ data: { authorizeUrl: "https://provider.invalid", state: "strava-state" } })
+      .mockResolvedValueOnce({ data: { authorizeUrl: "https://provider.invalid", state: "kakao-state" } });
+    await startSocialAuth("strava", "login", "/activity/a");
+    expect(consumeSocialAuthState("strava-state")?.context?.provider).toBe("strava");
+    await startSocialAuth("kakao", "login", "https://external.invalid");
+    expect(consumeSocialAuthState("strava-state")).toBeNull();
+    expect(consumeSocialAuthState("kakao-state")).toEqual({ context: { provider: "kakao", mode: "login", returnTo: "/" } });
+  });
+
+  it("does not leave usable state when writing the context fails", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("window", { location: { origin: "https://orider.co.kr", assign } });
+    mocks.invoke.mockResolvedValue({ data: { authorizeUrl: "https://provider.invalid", state: "expected-state" } });
+    const setItem = Storage.prototype.setItem;
+    const storage = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+      if (key === contextKey) throw new Error("storage full");
+      setItem.call(this, key, value);
+    });
+    try {
+      await expect(startSocialAuth("strava", "login", "/")).rejects.toThrow("storage full");
+      expect(assign).not.toHaveBeenCalled();
+      expect(consumeSocialAuthState("expected-state")).toBeNull();
+    } finally {
+      storage.mockRestore();
+    }
+  });
+
+  it("discards the request when it cannot bind a meeting invite", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("window", { location: { origin: "https://orider.co.kr", assign } });
+    mocks.invoke.mockResolvedValue({ data: { authorizeUrl: "https://provider.invalid", state: "expected-state" } });
+    await expect(startSocialAuth("kakao", "login", "/club/fixture/meetings/ride", false, "unknown"))
+      .rejects.toThrow("social-auth/meeting-context-unavailable");
+    expect(assign).not.toHaveBeenCalled();
+    expect(consumeSocialAuthState("expected-state")).toBeNull();
+    expect(sessionStorage.getItem(contextKey)).toBeNull();
   });
 
   it("does not navigate if the provider URL omits state", async () => {
