@@ -243,151 +243,163 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
     }
   };
 
+  // 검색·분류 줄. 앱 커뮤니티와 웹이 감싸는 방식만 다르다.
+  const listControls = (
+    <div className="board-list-controls">
+      {!community && <div className="board-list-search">
+        <div data-testid="M2-1" className="relative flex-1">
+          <Button
+            type="button"
+            className="board-search-icon"
+            variant="ghost"
+            iconOnly
+            aria-label={t("button.search")}
+            onClick={handleSearch}
+            disabled={isMyPosts || isMyInquiryView}
+          >
+            <Search size={ICON_SIZE.md} aria-hidden="true" />
+          </Button>
+          <Input data-testid="M2-1-1"
+            type="search"
+            enterKeyHint="search"
+            aria-label={t("placeholder.search")}
+            disabled={isMyPosts || isMyInquiryView}
+            placeholder={t("placeholder.search")}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => { if (isEnterSubmit(e.nativeEvent)) handleSearch(); }}
+            className="board-search-input w-full"
+          />
+        </div>
+
+        {submittedQuery && (
+          <button
+            onClick={() => { setSearchQuery(''); updateFilters({ q: undefined }); }}
+            className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--ink-3)] hover:text-[var(--ink-1)] rounded-[var(--r-lg)] hover:bg-[var(--bg-2)] transition-colors"
+            title={t("button.searchReset")}
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        )}
+
+      </div>}
+      <div ref={chipRowRef} className="board-list-tabs">
+        {user && <Chip data-testid="M2-1-2" selectable selected={isMyPosts} onClick={() => updateFilters({ view: isMyPosts ? undefined : "mine", type: undefined, q: undefined, tag: undefined }, new Set())}>{t("tab.mine")}</Chip>}
+        {(isMyPosts ? [] : ['all', 'devlog', 'inquiry', 'archive'] as const).map((type) => (
+          <Chip data-testid="M2-0-1"
+            key={type}
+            selectable
+            selected={selectedBoard === type}
+            onClick={() => selectBoard(type)}
+          >
+            {type === 'all' ? t("tab.all") : type === 'devlog' ? t("tab.devlog") : type === 'inquiry' ? t("tab.inquiry") : t("tab.archive")}
+          </Chip>
+        ))}
+      </div>
+    </div>
+  );
+  const tagFilters = !isMyPosts && !isMyInquiryView && panelTags.length > 0 && (
+    <div>
+      <div className="flex items-center gap-2 mb-1.5">
+        <button
+          aria-expanded={tagsExpanded}
+          aria-controls="board-tag-exclusions"
+          onClick={() => setTagsExpanded(!tagsExpanded)}
+          className="board-tag-disclosure"
+        >
+          <ChevronRight size={ICON_SIZE.md} aria-hidden="true" className={`transition-transform ${tagsExpanded ? 'rotate-90' : ''}`} />
+          {t("label.tagFilterCount", { count: panelTags.length })}
+        </button>
+        {/* 접혀있을 때도 activeTag 칩은 표시 */}
+        {!tagsExpanded && activeTag && (
+          <Button
+            onClick={() => setActiveTag(undefined)} variant="secondary" className="flex items-center gap-1 text-[length:var(--fs-xs)] px-2.5 py-1 rounded-full"
+          >
+            #{activeTag}
+            <span className="font-bold">✕</span>
+          </Button>
+        )}
+        {!tagsExpanded && uncheckedTags.size > 0 && (
+          <span className="text-[length:var(--fs-xs)] text-[var(--ink-3)]">{t("label.excluded", { count: uncheckedTags.size })}</span>
+        )}
+      </div>
+      {tagsExpanded && (
+        <div id="board-tag-exclusions" className="flex flex-wrap gap-1.5 items-center">
+          <p className="board-list-filter-hint">{t("label.tagExclusionHint")}</p>
+          {/* 게시글 카드에서 선택한 태그 표시 */}
+          {activeTag && (
+            <Button
+              onClick={() => setActiveTag(undefined)} variant="secondary" className="flex items-center gap-1 text-[length:var(--fs-xs)] px-2.5 py-1 rounded-full"
+            >
+              #{activeTag}
+              <span className="font-bold">✕</span>
+            </Button>
+          )}
+          {panelTags.map(({ name }) => {
+            if (name === activeTag) return null; // 상단 칩에서 이미 표시
+            const isUnchecked = uncheckedTags.has(name);
+            return (
+              <Chip
+                key={name}
+                selectable
+                aria-pressed={isUnchecked}
+                aria-label={t("label.excludeTag", { tag: name })}
+                onClick={() => toggleTag(name)}
+                className={isUnchecked ? 'opacity-40 line-through' : undefined}
+              >
+                #{name}
+              </Chip>
+            );
+          })}
+          {(uncheckedTags.size > 0 || activeTag) && (
+            <button
+              onClick={() => updateFilters({ tag: undefined }, new Set())}
+              className="text-[length:var(--fs-xs)] px-2.5 py-1 rounded-full border border-[var(--lime)] text-[var(--lime)] hover:bg-[var(--lime)]/10 transition-colors"
+            >
+              {t("label.filterReset")}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className={community ? "board-list board-list--community space-y-6" : "board-list space-y-6"}>
       {blockedUsers.length > 0 && <Card className="p-3 flex flex-wrap gap-2 items-center">
         <span>{t('block.listHint', { count: blockedUsers.length })}</span>
         {blockedUsers.map(item => <Button key={item.id} size="sm" disabled={unblockPending} onClick={() => { void unblock(item.targetUid).catch(() => { showToast(t('block.failed'), 'error'); }); }}>{t('block.unblock')} ({posts.find(post => post.userId === item.targetUid)?.nickname || item.targetUid})</Button>)}
       </Card>}
-      <div className={community ? "board-list-top--community z-20 bg-[var(--bg-0)] pb-2 mb-1 border-b border-[var(--line-soft)]" : "md:sticky md:top-0 z-20 bg-[var(--bg-0)] pb-2 md:pb-4 mb-1 md:mb-2 space-y-2 md:space-y-4 border-b border-[var(--line-soft)]"}>
-        {/* 제목과 주요 동작은 모든 화면에서 같은 순서로 표시한다. */}
-        {!community && <div className="board-list-header">
-          <div>
-            <Text as="h1" variant="pageTitle" data-testid="M2-0" className="explore-page-title">{t("page.communityTitle")}</Text>
-            <p className="text-[var(--ink-2)] text-[length:var(--fs-sm)] mt-1">
-              {t("page.communitySubtitle")}
-            </p>
-          </div>
-          {canWrite && (
-            <Button data-testid="M2-0-2" onClick={openWrite} variant="primary">
-              {writeLabel}
-            </Button>
-          )}
-        </div>}
-
-        {/* Search + Tabs */}
-        <div className="board-list-controls">
-          {!community && <div className="board-list-search">
-            <div data-testid="M2-1" className="relative flex-1">
-              <Button
-                type="button"
-                className="board-search-icon"
-                variant="ghost"
-                iconOnly
-                aria-label={t("button.search")}
-                onClick={handleSearch}
-                disabled={isMyPosts || isMyInquiryView}
-              >
-                <Search size={ICON_SIZE.md} aria-hidden="true" />
-              </Button>
-              <Input data-testid="M2-1-1"
-                type="search"
-                enterKeyHint="search"
-                aria-label={t("placeholder.search")}
-                disabled={isMyPosts || isMyInquiryView}
-                placeholder={t("placeholder.search")}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => { if (isEnterSubmit(e.nativeEvent)) handleSearch(); }}
-                className="board-search-input w-full"
-              />
-            </div>
-
-            {submittedQuery && (
-              <button
-                onClick={() => { setSearchQuery(''); updateFilters({ q: undefined }); }}
-                className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--ink-3)] hover:text-[var(--ink-1)] rounded-[var(--r-lg)] hover:bg-[var(--bg-2)] transition-colors"
-                title={t("button.searchReset")}
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            )}
-
-          </div>}
-          <div ref={chipRowRef} className="board-list-tabs">
-            {user && <Chip data-testid="M2-1-2" selectable selected={isMyPosts} onClick={() => updateFilters({ view: isMyPosts ? undefined : "mine", type: undefined, q: undefined, tag: undefined }, new Set())}>{t("tab.mine")}</Chip>}
-            {(isMyPosts ? [] : ['all', 'devlog', 'inquiry', 'archive'] as const).map((type) => (
-              <Chip data-testid="M2-0-1"
-                key={type}
-                selectable
-                selected={selectedBoard === type}
-                onClick={() => selectBoard(type)}
-              >
-                {type === 'all' ? t("tab.all") : type === 'devlog' ? t("tab.devlog") : type === 'inquiry' ? t("tab.inquiry") : t("tab.archive")}
-              </Chip>
-            ))}
-          </div>
+      {community ? (
+        <div className="board-list-top--community z-20 bg-[var(--bg-0)] pb-2 mb-1 border-b border-[var(--line-soft)]">
+          {listControls}
+          {tagFilters}
         </div>
-
-        {/* 태그 필터 패널 */}
-        {!isMyPosts && !isMyInquiryView && panelTags.length > 0 && (
-          <div>
-            <div className="flex items-center gap-2 mb-1.5">
-              <button
-                aria-expanded={tagsExpanded}
-                aria-controls="board-tag-exclusions"
-                onClick={() => setTagsExpanded(!tagsExpanded)}
-                className="board-tag-disclosure"
-              >
-                <ChevronRight size={ICON_SIZE.md} aria-hidden="true" className={`transition-transform ${tagsExpanded ? 'rotate-90' : ''}`} />
-                {t("label.tagFilterCount", { count: panelTags.length })}
-              </button>
-              {/* 접혀있을 때도 activeTag 칩은 표시 */}
-              {!tagsExpanded && activeTag && (
-                <Button
-                  onClick={() => setActiveTag(undefined)} variant="secondary" className="flex items-center gap-1 text-[length:var(--fs-xs)] px-2.5 py-1 rounded-full"
-                >
-                  #{activeTag}
-                  <span className="font-bold">✕</span>
-                </Button>
-              )}
-              {!tagsExpanded && uncheckedTags.size > 0 && (
-                <span className="text-[length:var(--fs-xs)] text-[var(--ink-3)]">{t("label.excluded", { count: uncheckedTags.size })}</span>
-              )}
+      ) : (
+        <>
+          {/* 검색·분류 한 줄만 고정하고 제목·태그 줄은 글과 함께 스크롤한다(#2490). sticky 는 목록 컨테이너의 직계여야 끝까지 붙는다. */}
+          {/* 제목과 주요 동작은 모든 화면에서 같은 순서로 표시한다. */}
+          <div className="board-list-header">
+            <div>
+              <Text as="h1" variant="pageTitle" data-testid="M2-0" className="explore-page-title">{t("page.communityTitle")}</Text>
+              <p className="text-[var(--ink-2)] text-[length:var(--fs-sm)] mt-1">
+                {t("page.communitySubtitle")}
+              </p>
             </div>
-            {tagsExpanded && (
-              <div id="board-tag-exclusions" className="flex flex-wrap gap-1.5 items-center">
-                <p className="board-list-filter-hint">{t("label.tagExclusionHint")}</p>
-                {/* 게시글 카드에서 선택한 태그 표시 */}
-                {activeTag && (
-                  <Button
-                    onClick={() => setActiveTag(undefined)} variant="secondary" className="flex items-center gap-1 text-[length:var(--fs-xs)] px-2.5 py-1 rounded-full"
-                  >
-                    #{activeTag}
-                    <span className="font-bold">✕</span>
-                  </Button>
-                )}
-                {panelTags.map(({ name }) => {
-                  if (name === activeTag) return null; // 상단 칩에서 이미 표시
-                  const isUnchecked = uncheckedTags.has(name);
-                  return (
-                    <Chip
-                      key={name}
-                      selectable
-                      aria-pressed={isUnchecked}
-                      aria-label={t("label.excludeTag", { tag: name })}
-                      onClick={() => toggleTag(name)}
-                      className={isUnchecked ? 'opacity-40 line-through' : undefined}
-                    >
-                      #{name}
-                    </Chip>
-                  );
-                })}
-                {(uncheckedTags.size > 0 || activeTag) && (
-                  <button
-                    onClick={() => updateFilters({ tag: undefined }, new Set())}
-                    className="text-[length:var(--fs-xs)] px-2.5 py-1 rounded-full border border-[var(--lime)] text-[var(--lime)] hover:bg-[var(--lime)]/10 transition-colors"
-                  >
-                    {t("label.filterReset")}
-                  </button>
-                )}
-              </div>
+            {canWrite && (
+              <Button data-testid="M2-0-2" onClick={openWrite} variant="primary">
+                {writeLabel}
+              </Button>
             )}
           </div>
-        )}
-      </div>
+          <div className="board-list-top--web md:sticky md:top-0 z-20 bg-[var(--bg-0)] py-2 border-b border-[var(--line-soft)]">
+            {listControls}
+          </div>
+          {tagFilters}
+        </>
+      )}
 
       {/* Posts List — 공통 셸 너비를 채우고 xl 에서 인기 태그 사이드바와 2열 구성 */}
       <div className="relative z-0 xl:flex xl:gap-6">

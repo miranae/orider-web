@@ -9,6 +9,8 @@ import FitnessChart, { type FitnessChartPoint } from "../../../components/Fitnes
 import { ToggleControls, ToggleButton, ChartValue, ChartAxisLine, ChartFrame, ChartGridLine, ChartHeader, ChartLegend, ChartTooltip } from "../../../theme/components";
 import { PMC_LINE_PALETTE } from "../chartPalette";
 import { buildPmcHistory, buildPmcYearComparison, type PmcBucket, type PmcRange, type PmcHistoryPoint } from "../pmcHistory";
+import { useEmbeddedMode } from "../../../embedded/EmbeddedNavigationContext";
+import { EmptyState } from "../../../components/redesign";
 import "./PmcHistoryPanel.css";
 
 interface PmcHistoryPanelProps {
@@ -30,6 +32,8 @@ interface PmcHistoryPanelProps {
   quietSource?: boolean;
   /** 선택 구간의 훈련 부하·운동부하 반영·PMC 계산·계산 일수 표를 숨긴다. */
   hideLoadFacts?: boolean;
+  /** 전체 이력에 부하 기록이 없다고 확정된 상태(`hasNoLoadRecord`). 차트와 0.0 값 대신 빈 상태를 보인다. */
+  noLoadRecord?: boolean;
 }
 
 type YearSeries = { label: string; buckets: PmcBucket[]; dash?: string };
@@ -215,7 +219,8 @@ export function PmcHistoryMethodNotes({ canonical }: { canonical: boolean }) {
   );
 }
 
-export default function PmcHistoryPanel({ points, today, canonical, controlledRange, onControlledRangeChange, rangeChoices = RANGES, ctlColor = PMC_LINE_PALETTE.ctl.color, sourceLabel, variant = "card", controlledMode, onControlledModeChange, hideModeControls = false, suppressMethodNotes = false, quietSource = false, hideLoadFacts = false }: PmcHistoryPanelProps) {
+export default function PmcHistoryPanel({ points, today, canonical, controlledRange, onControlledRangeChange, rangeChoices = RANGES, ctlColor = PMC_LINE_PALETTE.ctl.color, sourceLabel, variant = "card", controlledMode, onControlledModeChange, hideModeControls = false, suppressMethodNotes = false, quietSource = false, hideLoadFacts = false, noLoadRecord = false }: PmcHistoryPanelProps) {
+  const embeddedApp = useEmbeddedMode();
   const { t, i18n } = useTranslation("fitness");
   const headingId = useId();
   const [localRange, setLocalRange] = useState<PmcRange>(90);
@@ -276,6 +281,14 @@ export default function PmcHistoryPanel({ points, today, canonical, controlledRa
     setTooltipPosition({ width, left: Math.max(12, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - 12)), top: Math.max(12, Math.min(rect.top + 24, window.innerHeight - height - 12)) });
   }, [hoverBucket]);
   const legendItems = yearSeries.map((line) => ({ label: line.label, color: ctlColor, dasharray: line.dash, seriesId: `${line.label}-ctl`, strokeWidth: PMC_LINE_PALETTE.ctl.strokeWidth, strokeLinecap: PMC_LINE_PALETTE.ctl.linecap }));
+
+  // 앱 임베드에서는 웹 연결 화면이 열리지 않으므로 안내 글만 둔다.
+  if (noLoadRecord) return <section data-testid="K1-2" aria-label={t("history.chart.title")}>
+    <EmptyState icon="📈" title={t("history.noLoad.title")} description={t("history.noLoad.body")} actions={embeddedApp ? undefined : [
+      { label: t("empty.connectStrava"), variant: "primary", href: "/settings/connections" },
+      { label: t("empty.importHistory"), variant: "secondary", href: "/athlete/me/activities?import=1" },
+    ]} />
+  </section>;
 
   return <ChartFrame data-testid="K1-2" as="section" variant={variant} className="fitness-analysis-controls pmc-history" aria-labelledby={headingId} header={<ChartHeader title={<h2 id={headingId}>{t(mode === "years" ? "history.mode.years" : "history.chart.title")}</h2>} actions={quietSource && !sourceState ? undefined : <span role={sourceState ? "status" : undefined} aria-live={sourceState ? "polite" : undefined} className={`pmc-history__source${sourceTone ? ` pmc-history__source--${sourceTone}` : ""}`} data-testid="K1-2-8" data-source-state={sourceState ?? "default"}>{sourceLabel ?? t(sourceKey)}</span>} />}>
     {(!hideModeControls || mode === "years") && <div className="pmc-history__controls">{!hideModeControls && <ToggleControls variant="axis" data-testid="K1-2-2" aria-label={t("history.mode")}>{(["trend", "years"] as const).map((value) => <ToggleButton key={value} selected={mode === value} onClick={() => setMode(value)}>{t(`history.mode.${value}`)}</ToggleButton>)}</ToggleControls>}{mode === "years" && <ToggleControls variant="metric" aria-label={t("history.years")}>{history.availableYears.map((year) => <ToggleButton showCheck key={year} selected={years.includes(year)} onClick={() => setYearChoice(years.includes(year) ? years.filter((value) => value !== year) : [...years, year].sort((a, b) => b - a))}>{year}</ToggleButton>)}</ToggleControls>}</div>}

@@ -2,22 +2,25 @@ import { useState, useEffect } from "react";
 
 const MOBILE_BREAKPOINT = 768;
 
-function matchesMobile(query: string): boolean {
+function matchesQuery(query: string): boolean {
   if (typeof window === "undefined") return false;
   return window.matchMedia(query).matches;
 }
 
-export function useMobile(breakpoint = MOBILE_BREAKPOINT): boolean {
-  const query = `(max-width: ${breakpoint - 1}px), (pointer: coarse)`;
-  const [isMobile, setIsMobile] = useState(() => matchesMobile(query));
+export function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(() => matchesQuery(query));
 
   useEffect(() => {
     const mq = window.matchMedia(query);
-    const handler = () => setIsMobile(mq.matches);
+    const handler = () => setMatches(mq.matches);
     mq.addEventListener("change", handler);
-    setIsMobile(mq.matches);
+    setMatches(mq.matches);
     return () => mq.removeEventListener("change", handler);
   }, [query]);
 
-  return isMobile;
+  return matches;
+}
+
+export function useMobile(breakpoint = MOBILE_BREAKPOINT): boolean {
+  return useMediaQuery(`(max-width: ${breakpoint - 1}px), (pointer: coarse)`);
 }

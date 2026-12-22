@@ -144,10 +144,16 @@ export function useMonthlyChallenge(uid: string | null | undefined, now = Date.n
     }
   }, [firestore, joining, uid, window.monthKey]);
 
+  // 참가 전 누적 거리와 참가 후 진행률은 같은 조건의 같은 값이다. 확인되지 않으면 0 이 아니라 null.
+  const verifiedMeters = ownerReady === owner && !activityError ? distanceMeters : null;
+
   return {
     monthKey: window.monthKey,
+    // 오늘을 포함해 남은 날수. 월 경계는 집계와 같은 KST 다.
+    daysLeft: Math.ceil((window.endMs - now) / 86_400_000),
+    distanceKm: verifiedMeters === null ? null : verifiedMeters / 1000,
     participation,
-    progress: participation && distanceMeters !== null && ownerReady === owner && !activityError ? monthlyChallengeProgress(distanceMeters, participation.tierKm) : null,
+    progress: participation && verifiedMeters !== null ? monthlyChallengeProgress(verifiedMeters, participation.tierKm) : null,
     loading,
     error: activityError || (!loading && (ownerReady !== owner || distanceMeters === null)),
     joining,

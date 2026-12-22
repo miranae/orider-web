@@ -41,5 +41,13 @@
   "result.avgSpeed": "Avg speed",
   "result.power": "Power",
   "result.requiredPower": "Required power",
-  "result.disclaimer": "Estimate only; does not guarantee actual results."
+  "result.disclaimer": "Estimate only; does not guarantee actual results.",
+  "params.blankUsesDefault": "Left blank, the default {{value}} is used",
+  "mode.powerExample": "e.g. 220",
+  "mode.targetTimeExample": "e.g. 1:05:00",
+  "result.pickCourse": "Choose a course to see your predicted result.",
+  "result.loadingCourse": "Loading the course…",
+  "result.courseUnavailable": "This course isn't available. It may have been deleted or made private.",
+  "result.pickAnother": "Choose another course.",
+  "result.needInput": "Fill in the field above to see your predicted result."
 }

@@ -2,7 +2,7 @@ import { calendarLoadDays } from "../features/trainingHub/trainingHubInsights";
 import { aggregateWindowPowerCurve } from "../features/fitness/fitnessPageUtils";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { describePmcHistory, hasFitnessLoadLifecycle, isFitnessInputInvalidated, pmcHistoryDeadline } from "../features/fitness/pmcHistory";
+import { describePmcHistory, hasFitnessLoadLifecycle, hasNoLoadRecord, isFitnessInputInvalidated, pmcHistoryDeadline } from "../features/fitness/pmcHistory";
 import {
   FITNESS_TIMESERIES_SCHEMA_VERSION,
   type FitnessTimeseriesDoc,
@@ -763,6 +763,7 @@ export function useFitnessModel(
       source(timeseries, "bike"), source(triRunTimeseries, "run"), source(triSwimTimeseries, "swim"),
     ] : [source(timeseries, discipline)], Math.max(pmcHistoryTick, Date.now()));
   }, [canonicalActive, fitnessData, discipline, timeseries, triRunTimeseries, triSwimTimeseries, pmcHistoryTick]);
+  const noLoadRecord = useMemo(() => hasNoLoadRecord(pmcHistoryPoints, hasCanonicalHistory), [pmcHistoryPoints, hasCanonicalHistory]);
   const rangeData = useMemo(() => {
     return { fitness: fitnessData.slice(-range), daily: dailyData.slice(-range) };
   }, [dailyData, fitnessData, range]);
@@ -987,7 +988,7 @@ export function useFitnessModel(
 
   const mobilePageData = useMemo<MobileFitnessData>(() => {
     const ftp = canonicalFtpW ?? 0;
-    const pmcHistory = rangeData.fitness.map((point) => ({
+    const pmcHistory = (noLoadRecord ? [] : rangeData.fitness).map((point) => ({
       ctl: point.ctl,
       atl: point.atl,
       tsb: point.tsb,
@@ -1068,7 +1069,7 @@ export function useFitnessModel(
       threshold,
       ftp,
       weightKg: profile?.weightKg,
-      hasLoadData: currentPoint != null,
+      hasLoadData: currentPoint != null && !noLoadRecord,
       combinedLoad: discipline === "tri" ? combinedLoad : null,
       loadFocus: integratedLoadFocus,
       cyclingAbility,
@@ -1105,7 +1106,7 @@ export function useFitnessModel(
       thresholdDecision,
       discipline,
     };
-  }, [
+  }, [noLoadRecord, 
     canonicalFtpW, canonicalRiderView, combinedLoad, currentPoint, cyclingAbility, hasCanonicalTimeseries,
     discipline, zoneActivities, fitnessClock, fitnessDateKeyBasis, ftpHistory, ftpHistoryControls, integratedLoadFocus, mayUsePersistedPdcFallback,
     metricsMap, mobileZoneDistribution, zoneEvidence, ownerRiderBlock, pdc, powerCurveProgressions, profile, projection,
@@ -1168,6 +1169,7 @@ export function useFitnessModel(
     fitnessDateKeyBasis,
     periodTimeseries: discipline === "tri" ? null : canonicalActive ? selectedApiTimeseries : timeseries,
     pmcHistoryPoints,
+    noLoadRecord,
     fitnessData,
     dailyData,
     rangeData,
@@ -1192,6 +1194,7 @@ export function useFitnessModel(
       data: mobilePageData,
       pmcHistoryPoints,
       pmcHistoryCanonical: hasCanonicalHistory,
+      noLoadRecord,
       fitnessDateKeyBasis,
       consistencyStreak,
       ftpDecision: bikeFtpDecision,
