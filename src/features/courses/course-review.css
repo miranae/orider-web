@@ -76,7 +76,13 @@
   .course-catalog-filters label { flex: 1 1 100%; }
   .course-catalog-filters input[type="range"] { flex: 1; width: auto; min-width: 3rem; }
   .course-catalog-search > div { min-width: 0; }
-  .course-list-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* 지표 3개는 좁은 화면에서도 한 줄 — 긴 번역·값은 잘라내지 않고 칸 안에서 줄바꿈한다. */
+  .course-list-metrics { gap: var(--space-2); }
+  .course-list-metrics dt, .course-list-metrics dd { font-size: var(--fs-xs); overflow-wrap: anywhere; }
+  .course-list-metrics dt button { text-align: start; }
+  /* 지역 칩이 많아도 한 줄 — 넘치는 칩은 가로로 밀어 본다. */
+  .course-chip-row { flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden; }
+  .course-chip-row > * { flex-shrink: 0; white-space: nowrap; }
   .course-detail-surface .course-hero-content { padding: var(--space-3); }
   .course-detail-surface .course-statstrip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
