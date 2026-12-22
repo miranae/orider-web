@@ -152,7 +152,7 @@ describe("course preparation climb predictions", () => {
       render(<MemoryRouter initialEntries={["/ko/course/course-climb"]}><CoursePage /></MemoryRouter>);
       await screen.findByText("Climbing course");
       expect(screen.getAllByTestId("course-actions")).toHaveLength(1);
-      const tab = screen.getByText("개요");
+      const tab = screen.getByRole("tab", { name: "개요·지형" });
       expect(screen.getByTestId("course-actions").compareDocumentPosition(tab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     } finally { window.matchMedia = original; }
   });
