@@ -578,6 +578,7 @@
     "speed": "速度",
     "dataWarning": "⚠ 資料異常",
     "dataWarningTooltip": "GPS 雜訊或活動過短——平均／最高速度不合理。部分統計顯示為「—」。",
+    "excludedFromTotals": "合計不含 {{count}} 筆資料異常的紀錄",
     "movingTimeTotalSimple": "移動時間 · 總計 {{elapsed}}",
     "movingAvgTotal": "移動平均 · 總計 {{total}} km/h",
     "dataWarningRaw": "資料異常——原始值 {{value}} km/h",

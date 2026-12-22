@@ -1,3 +1,4 @@
+import { countableActivities } from "../../utils/activitySanity";
 import { planCalendarDate, planDayKey, planMonthBounds } from "@shared/training/planDate";
 import { seoulWeekStartMs, WEEK_MS } from "../../utils/seoulWeek";
 import type { Activity } from "@shared/types";
@@ -23,7 +24,7 @@ export function athleteProfilePeriods(activities: Activity[], year: number, mode
     periods.set(key, { range: { start: Math.max(yearStart, start), end: Math.min(yearEnd, end), label: key }, stat: { week: key, distance: 0, time: 0, elevation: 0, rides: 0, tss: null, tssEstimated: false } });
     cursor = end;
   }
-  for (const activity of activities) {
+  for (const activity of countableActivities(activities)) {
     if (!Number.isFinite(activity.startTime) || activity.startTime < yearStart || activity.startTime >= yearEnd) continue;
     const period = periods.get(bounds(activity.startTime).key)!;
     period.stat.distance += Number.isFinite(activity.summary?.distance) ? activity.summary.distance / 1000 : 0;

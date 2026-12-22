@@ -8,6 +8,10 @@
  * 광고 유입 사용자의 첫인상에서 즉시 신뢰가 깨지지 않도록, 표시 단계에서 비현실 값을 가린다.
  * 본 모듈은 원본 데이터를 변형하지 않고 "표시 가능 여부" 판단만 제공한다.
  */
+import type { Activity } from "@shared/types";
+import { withActivityPresentation } from "@shared/analysis/activityPresentation";
+import { stravaRecordOf } from "@shared/analysis/stravaRecord";
+import { getDiscipline } from "./disciplineFilter";
 
 /** disciplineFilter.Discipline 와 호환 ("tri" 는 bike 로 처리). */
 export type Discipline = "bike" | "run" | "swim" | "tri";
@@ -132,4 +136,28 @@ export function isImplausibleActivity(args: {
     isImplausibleActivityHeartRate(args.averageHeartRate) ||
     isMicroActivity(args.distanceM, args.durationMs)
   );
+}
+
+/**
+ * 활동 한 건의 "데이터 이상" 판정. 카드의 표시와 거리·시간·고도·횟수 합계 제외가 같은 결과를 쓴다(#2501).
+ * 합계에서만 빼고 목록·달력에는 남긴다.
+ */
+export function isAbnormalActivity(activity: Activity): boolean {
+  const shown = withActivityPresentation(activity);
+  const summary: Partial<Activity["summary"]> = shown.summary ?? {};
+  const record = stravaRecordOf(shown);
+  return isImplausibleActivity({
+    distanceM: summary.distance,
+    durationMs: summary.ridingTimeMillis,
+    avgKph: summary.averageSpeed,
+    maxKph: summary.maxSpeed,
+    averageHeartRate: record ? record.average_heartrate : summary.averageHeartRate,
+    // 타당성 임계값은 종목별이다 — 미지 종목이면 종목 기준 없이 판정한다.
+    discipline: getDiscipline(shown.type) ?? undefined,
+  });
+}
+
+/** 합계에 넣을 기록만 남긴다. */
+export function countableActivities(activities: readonly Activity[]): Activity[] {
+  return activities.filter((activity) => !isAbnormalActivity(activity));
 }

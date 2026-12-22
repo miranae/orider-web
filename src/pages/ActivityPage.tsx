@@ -32,7 +32,7 @@ import { canEditActivityMemo } from "../components/activity/activityMemoEditable
 import { stravaRecordOf } from "@shared/analysis/stravaRecord";
 import { useActivityAuthor } from "../hooks/useActivityAuthor";
 import { useMobile } from "../hooks/useMobile";
-import { ChevronDown, Menu, RefreshCw, Trophy } from "lucide-react";
+import { ChevronDown, MoreHorizontal, RefreshCw, Trophy } from "lucide-react";
 import SportIcon from "../components/common/SportIcon";
 import { getRuntimeConfig } from "../services/runtimeConfig";
 import { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef } from "react";
@@ -1260,7 +1260,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
           aria-haspopup="dialog"
           aria-expanded={openManagementScope === managementScope}
           onClick={() => setOpenManagementScope(managementScope)}
-          icon={<Menu size={ICON_SIZE.lg} aria-hidden="true" />}
+          icon={<MoreHorizontal size={ICON_SIZE.lg} aria-hidden="true" />}
         />
       </Card>
 

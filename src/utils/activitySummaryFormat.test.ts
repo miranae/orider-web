@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import fixture from "../../shared/contracts/activity-summary-format.v3.6.json";
-import { activitySummaryTitle, formatActivityDistance, formatActivityDuration, formatActivityElevation, formatActivityPace, formatActivitySpeed } from "./activitySummaryFormat";
+import { activitySummaryTitle, formatActivityDistance, formatActivityDuration, formatActivityElevation, formatActivityPace, formatActivitySpeed, formatSwimPace } from "./activitySummaryFormat";
 
 type Cases = readonly (readonly [number | null, string | null])[];
 const contract: Record<Exclude<keyof typeof fixture, "version">, Cases> = fixture as typeof fixture & Record<Exclude<keyof typeof fixture, "version">, Cases>;
@@ -21,6 +21,15 @@ describe("FU.14 activity summary formatting", () => {
   it.each([undefined, NaN, Infinity, -1])("preserves missing or invalid values (%s)", input => {
     for (const format of [formatActivityDistance, formatActivityDuration, formatActivitySpeed, formatActivityPace, formatActivityElevation]) {
       expect(format(input)).toBeNull();
+    }
+  });
+
+  it("shows swim distance in metres and pace per 100m without rolling to 60 seconds", () => {
+    expect(formatActivityDistance(615, "swim")?.text).toBe("615 m");
+    expect(formatActivityDistance(615, "run")?.text).toBe("0.62 km");
+    expect(formatSwimPace(100, 119.6)?.text).toBe("2:00/100m");
+    for (const [meters, seconds] of [[0, 60], [615, 0], [null, 60], [615, NaN]] as const) {
+      expect(formatSwimPace(meters, seconds)).toBeNull();
     }
   });
 

@@ -1,3 +1,4 @@
+import { getDiscipline } from "../../../utils/disciplineFilter";
 import { activitySummaryTitle, formatActivityDistance, formatActivityDuration } from "../../../utils/activitySummaryFormat";
 import GlossaryText from "../../../components/common/GlossaryText";
 import { LocalizedLink } from "../../../components/LocalizedLink";
@@ -55,7 +56,7 @@ function signed(value: number): string {
 }
 
 function activityLabel(activity: Activity, date: string, t: (key: string) => string): string {
-  return [date, activitySummaryTitle(activity, t), formatActivityDistance(activity.summary?.distance)?.text].filter(Boolean).join(" · ");
+  return [date, activitySummaryTitle(activity, t), formatActivityDistance(activity.summary?.distance, getDiscipline(activity.type))?.text].filter(Boolean).join(" · ");
 }
 
 function impactActivityLabel(entry: ActivityImpactEntry, locale: string, t: (key: string) => string): string {
