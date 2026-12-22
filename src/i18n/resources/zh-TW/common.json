@@ -638,5 +638,8 @@
     "posts": "貼文"
   },
   "notif.delete": "刪除通知",
-  "notif.deleteFailed": "無法刪除通知，請稍後再試。"
+  "notif.deleteFailed": "無法刪除通知，請稍後再試。",
+  "courseSearch.searching": "搜尋中…",
+  "courseSearch.failed": "搜尋失敗，僅顯示已載入的路線。",
+  "courseSearch.empty": "找不到「{{query}}」的結果"
 }
