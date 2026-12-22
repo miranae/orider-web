@@ -1055,6 +1055,7 @@
   "src/utils/activityFeedOrder.ts",
   "src/utils/activityFilter.ts",
   "src/utils/activitySanity.ts",
+  "src/utils/activitySummaryFormat.ts",
   "src/utils/activityTime.ts",
   "src/utils/activityVisibility.ts",
   "src/utils/chunkReload.ts",
