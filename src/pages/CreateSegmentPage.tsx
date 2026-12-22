@@ -3,7 +3,7 @@ import SegmentSurface from "../features/segments/SegmentSurface";
 import SegmentClimbCategory from "../features/segments/SegmentClimbCategory";
 import GlossaryText from "../components/common/GlossaryText";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { localeTag } from "../utils/localeDate";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
@@ -176,6 +176,7 @@ function CreateSegmentContent() {
   const { t: tCommon } = useTranslation("common");
   const { user, loading: authLoading, signIn } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const activityId = searchParams.get("activityId");
   const climbPromotionRange = useMemo(() => readClimbPromotionRange(searchParams), [searchParams]);
@@ -441,7 +442,11 @@ function CreateSegmentContent() {
     stayLabel: t("unsaved.stay"),
     leaveLabel: t("unsaved.leave"),
   });
-  const leavePage = () => requestLeave(() => navigate("/explore/segments", { replace: true }));
+  // 취소는 들어온 화면(예: 활동 상세)으로 돌아간다. 앱 안의 이전 기록이 없을 때(주소로 직접 진입)만 목록으로 간다.
+  const leavePage = () => requestLeave(() => {
+    if (location.key === "default") navigate("/explore/segments", { replace: true });
+    else navigate(-1);
+  });
   const parentLink = <ParentLink to="/explore/segments" label={tCommon("nav.segments")} onClick={(event) => {
     // 생성에 성공했으면 잃을 입력이 없다 — 그 화면에는 이탈 확인창도 없다.
     if (createdSegmentId || event.metaKey || event.ctrlKey || event.shiftKey) return;
