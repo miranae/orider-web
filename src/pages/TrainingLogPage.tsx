@@ -245,7 +245,7 @@ export function LogDayCell({ activities, plans, isToday, isCurrentMonth, dayNum,
       })}
       {visible.map((a) => {
         const color = sportColor(a.type);
-        const distance = formatActivityDistance(a.summary.distance)?.text ?? "—";
+        const distance = formatActivityDistance(a.summary.distance, getDiscipline(a.type))?.text ?? "—";
         const { value: tss, estimated: tssEstimated } = estimateActivityTss(a, ftp);
         const abnormal = isAbnormalActivity(a) ? t("activity:stat.dataWarning") : null;
         return (

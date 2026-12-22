@@ -213,7 +213,7 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
     const d = planCalendarDate(a.startTime);
     const discipline = getDiscipline(a.type);
     const dateStr = t("mobileLog.dateMonthDay", { month: d.getUTCMonth() + 1, day: d.getUTCDate() });
-    const distance = formatActivityDistance(a.summary.distance);
+    const distance = formatActivityDistance(a.summary.distance, getDiscipline(a.type));
     const tmStr = formatActivityDuration((a.summary.ridingTimeMillis ?? NaN) / 1000);
     const pwVal = a.summary.averagePower ?? a.avgPower ?? null;
     const pw = pwVal ? `${Math.round(pwVal)}W` : "";
@@ -408,7 +408,7 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
                 // 삼항 else 가 미지 종목을 자전거로 떨어뜨렸다 — 중립 아이콘까지 다루는 헬퍼로 대체.
                 const icon = disc ? <SportIcon sport={disc} size={ICON_SIZE.lg} /> : <ActivityIcon size={ICON_SIZE.lg} aria-hidden="true" />;
                 const color = getDisciplineColor(disc);
-                const distance = formatActivityDistance(a.summary.distance);
+                const distance = formatActivityDistance(a.summary.distance, getDiscipline(a.type));
                 const tmStr = formatActivityDuration((a.summary.ridingTimeMillis ?? NaN) / 1000);
                 const { value: tss, estimated: tssEstimated } = estimateActivityTss(a, ftp);
                 return (

@@ -1,4 +1,4 @@
-import { activitySummaryTitle, formatActivityDistance, formatActivityDuration, formatActivityElevation, formatActivityPace, formatActivitySpeed } from "../../utils/activitySummaryFormat";
+import { activitySummaryTitle, formatActivityDistance, formatActivityDuration, formatActivityElevation, formatActivityPace, formatActivitySpeed, formatSwimPace } from "../../utils/activitySummaryFormat";
 import ActivityVisibilityBadge from "../activity/ActivityVisibilityBadge";
 import { activityVisibilityKeys } from "../../utils/activityVisibility";
 import type { DiscoveryActivity } from "../../services/activityDiscovery";
@@ -253,7 +253,8 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
 
   const distanceM = sourceRecord ? sourceRecord.distance : s.distance;
   const knownDistance = Number.isFinite(distanceM) && distanceM != null && distanceM >= 0;
-  const distance = formatActivityDistance(distanceM);
+  const discipline = getDiscipline(activity.type);
+  const distance = formatActivityDistance(distanceM, discipline);
   // #236: 정지 큰 활동은 이동시간 우선 (상세·데스크톱 카드와 동일 정책 — resolveDuration 공유).
   const sd = resolveDuration({ ...s, stravaRecord: sourceRecord, startTime: activity.startTime, endTime: activity.endTime });
   const knownDuration = Number.isFinite(sd.displayMs) && sd.displayMs >= 0;
@@ -269,7 +270,6 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
     : Number.NaN;
   const author = useActivityAuthor(activity, authorNickname === undefined);
   const nickname = authorNickname?.trim() || author.nickname || t("mobileFeed.defaultRider");
-  const discipline = getDiscipline(activity.type);
   const activitySport = getHomeActivitySport(activity);
   const achievements = activity.topAchievements?.slice(0, 3) ?? [];
   const activitySportLabel = activitySport === "mtb" ? t("common:sport.mtb")
@@ -279,7 +279,11 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
   // 비현실 속도(GPS noise/오등록) 가드 — 광고 유입자 첫인상 신뢰성 보호.
   const spdImplausible = isImplausibleAvgSpeed(spdNum, discipline ?? undefined);
   const spd = spdImplausible ? null : formatActivitySpeed(spdNum);
-  const pace = !spdImplausible && spdNum > 0 ? formatActivityPace(3600 / spdNum) : null;
+  const pace = spdImplausible ? null
+    : discipline === "swim" ? formatSwimPace(distanceM, sd.displayMs / 1000)
+    : spdNum > 0 ? formatActivityPace(3600 / spdNum) : null;
+  // 러닝·수영은 속도 대신 페이스를 주 지표로 보인다.
+  const paceFirst = discipline === "run" || discipline === "swim";
   const title = activitySummaryTitle(activity, t);
   const heartRate = sourceRecord ? sourceRecord.average_heartrate : s.averageHeartRate;
   const power = sourceRecord ? sourceRecord.average_watts : s.averagePower ?? activity.avgPower;
@@ -333,10 +337,10 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
       {memo && <ActivityMemo key={activity.id} memo={memo} memoTruncated={resolvedMemo?.truncated} generated={resolvedMemo?.authored === false} activityId={activity.id} />}
 
       {/* 핵심 세 지표는 가로로, 추가 측정값은 보조 행에 표시한다. */}
-      <div className={`mobile-feed-stats${discipline === "run" ? " mobile-feed-stats--run" : ""}`} data-testid={discipline === "run" ? "run-card-primary" : undefined}>
+      <div className={`mobile-feed-stats${paceFirst ? " mobile-feed-stats--run" : ""}`} data-testid={paceFirst ? `${discipline}-card-primary` : undefined}>
         {[
           { metric: distance, label: t("mobileFeed.statDistance") },
-          ...(discipline === "run" ? [{ metric: pace, label: tActivity("stat.avgPace") }] : elev ? [{ metric: elev, label: t("mobileFeed.statElev") }] : []),
+          ...(paceFirst ? [{ metric: pace, label: tActivity("stat.avgPace") }] : elev ? [{ metric: elev, label: t("mobileFeed.statElev") }] : []),
         ].map(({ metric, label }) => <div key={label} className="mobile-feed-stat">
           <div className="mobile-feed-stat-label"><GlossaryText>{label}</GlossaryText></div>
           <div className="mobile-feed-stat-value">{metric ? <>{metric.value}{metric.separator}<span className="mobile-feed-stat-unit">{metric.unit}</span></> : "—"}</div>
@@ -355,7 +359,7 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
 
       <div className="mobile-feed-secondary-stats" data-testid={discipline === "run" ? "run-card-secondary" : undefined}>
         {[
-          ...(discipline !== "run" && spd ? [{ label: t("mobileFeed.statSpeed"), value: spd.value, unit: spd.unit }] : []),
+          ...(!paceFirst && spd ? [{ label: t("mobileFeed.statSpeed"), value: spd.value, unit: spd.unit }] : []),
           ...(hasHr ? [{ label: t("homeMetrics.avgHeartRate"), value: Math.round(heartRate), unit: "bpm" }] : []),
           ...(discipline === "run" && elev ? [{ label: t("mobileFeed.statElev"), value: elev.value, unit: elev.unit }] : []),
           ...(discipline === "run" && hasRunningPower
