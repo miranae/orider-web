@@ -715,7 +715,7 @@
   "healthSources": {
     "title": "헬스 데이터 소스",
     "desc": "외부 워치·앱의 운동·수면·HRV 데이터를 오라이더로 통합합니다.\n연결된 소스가 많을수록 회복 점수·트렌드 분석이 정확해집니다.",
-    "stravaHint": "연결됨. Strava 연결·해제는 '설정 > 연결 앱'에서 관리합니다.",
+    "stravaHint": "Strava 연결·해제는 위의 '활동 앱 연결'에서 관리합니다.",
     "appleHealthHint": "iOS 앱에서 권한을 부여해야 연결됩니다. 워치 + 폰의 운동·수면·HRV·체중 자동 동기화.",
     "healthConnectHint": "Android 앱에서 권한을 부여해야 연결됩니다. Galaxy Watch / Wear OS / Mi Band 등.",
     "lastSync": "마지막 동기화 {{time}}",
@@ -748,6 +748,9 @@
     "loading": "불러오는 중…"
   },
   "device": {
+    "riderSource": "선택한 기기에 저장된 값입니다. FTP·최대 심박은 운동 프로필에서, 체중은 계정의 신체 정보에서 바꾸면 모든 기기에 반영됩니다.",
+    "editInTraining": "운동 프로필에서 FTP·최대 심박 변경",
+    "editInBodyInfo": "신체 정보에서 체중 변경",
     "ftpRegistrations": "FTP 동기화 기기",
     "ftpList": "등록 기기 보기",
     "ftpRetire": "등록 해제",
@@ -801,12 +804,8 @@
     "cardDisplaySound": "화면 / 사운드",
     "cardBatteryGps": "배터리 / GPS",
     "cardNetwork": "네트워크",
-    "fieldFtp": "FTP",
-    "fieldFtpHint": "W (50–2000)",
     "fieldMaxHr": "최대 심박",
-    "fieldMaxHrHint": "bpm (50–250)",
     "fieldWeight": "체중",
-    "fieldWeightHint": "kg (20–300)",
     "fieldAutoPauseSpeed": "자동 일시정지 임계 속도",
     "fieldAutoPauseSpeedHint": "km/h",
     "fieldAutoPauseDelay": "자동 일시정지 대기",
@@ -914,7 +913,6 @@
     "legacyImportFailed": "가져오지 못했어요. 다시 시도해 주세요.",
     "legacyImportBlocked": "대상 자전거의 저장된 구성을 읽지 못해 가져오기를 막았어요.",
     "legacyImportNoBikes": "가져갈 자전거가 없어요. 자전거를 먼저 만들어 주세요.",
-    "thresholdSource": "정본 기준값은 코치 > 컨디션에서 관리하세요 →",
     "selectDevice": "설정할 기기"
   },
   "layout": {
