@@ -642,5 +642,13 @@
   },
   "courseSearch.searching": "Searching…",
   "courseSearch.failed": "Search failed. Showing only the courses already loaded.",
-  "courseSearch.empty": "No results for \"{{query}}\""
+  "courseSearch.empty": "No results for \"{{query}}\"",
+  "pageTitle": {
+    "terms": "Orider Terms of Service",
+    "privacy": "Orider Privacy Policy",
+    "communityGuidelines": "Orider Community Guidelines",
+    "stravaTerms": "Strava Data Migration & Integration Addendum",
+    "accountDeletion": "Account and data deletion",
+    "aiCoachPolicy": "AI Coach Data Policy"
+  }
 }

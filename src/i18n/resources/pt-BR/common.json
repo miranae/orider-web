@@ -643,5 +643,13 @@
   "notif.deleteFailed": "Não foi possível excluir a notificação. Tente novamente em instantes.",
   "courseSearch.searching": "Pesquisando…",
   "courseSearch.failed": "Não foi possível pesquisar. Mostrando apenas os percursos já carregados.",
-  "courseSearch.empty": "Nenhum resultado para \"{{query}}\""
+  "courseSearch.empty": "Nenhum resultado para \"{{query}}\"",
+  "pageTitle": {
+    "terms": "Termos de Serviço da Orider",
+    "privacy": "Política de Privacidade da Orider",
+    "communityGuidelines": "Diretrizes da Comunidade Orider",
+    "stravaTerms": "Adendo de Migração e Integração de Dados do Strava",
+    "accountDeletion": "Excluir conta e dados",
+    "aiCoachPolicy": "Política de dados do treinador IA"
+  }
 }

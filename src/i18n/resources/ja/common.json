@@ -643,5 +643,13 @@
   "notif.deleteFailed": "通知を削除できませんでした。しばらくしてからもう一度お試しください。",
   "courseSearch.searching": "検索中…",
   "courseSearch.failed": "検索できませんでした。読み込み済みのコースのみ表示します。",
-  "courseSearch.empty": "「{{query}}」の検索結果はありません"
+  "courseSearch.empty": "「{{query}}」の検索結果はありません",
+  "pageTitle": {
+    "terms": "Orider 利用規約",
+    "privacy": "Orider プライバシーポリシー",
+    "communityGuidelines": "Orider コミュニティガイドライン",
+    "stravaTerms": "Stravaデータの移行および連携に関する追加規約",
+    "accountDeletion": "アカウントとデータの削除",
+    "aiCoachPolicy": "AIコーチのデータ利用ポリシー"
+  }
 }
