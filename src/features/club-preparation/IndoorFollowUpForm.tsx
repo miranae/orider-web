@@ -176,20 +176,35 @@ export default function IndoorFollowUpForm({ uid, groupId, eventId, source, read
       const code = firebaseDiagnosticCode(failure);
       logClientError("IndoorFollowUpForm.create", new Error("Indoor meeting creation failed"), { code }, services, viewer);
       const message = meetingErrorMessage(failure, Boolean(form.english));
-      if (active.current && auth.currentUser === viewer) setError(message);
-      if ((code === "invalid-argument" || code === "functions/invalid-argument") && submission.attempts === 1) {
+      const submittedMeeting = submission.meeting ?? checked;
+      // The server checks the start time before looking up an existing request.
+      const possiblyCreated = submission.attempts !== 1 && (
+        (failure as { message?: string } | null)?.message === SERVER_START_NOT_FUTURE_MESSAGE ||
+        isMeetingStartNotFuture(submittedMeeting.date, submittedMeeting.time)
+      );
+      if ((code === "invalid-argument" || code === "functions/invalid-argument") && !possiblyCreated) {
         const next = await persist(existing => {
           // A prior or concurrent send may already have created the meeting.
-          if (existing.eventId || existing.attempts !== 1) return existing;
+          if (existing.eventId || existing.attempts !== submission.attempts) return existing;
           const reset = newIndoorFollowUpRequest();
           const suffix = draftScope(newIndoorFollowUp(""), false);
           const prior = readDraft(`${scope}.${existing.id}.${suffix}`);
-          if (!prior.meeting) return existing;
-          writeDraft(`${scope}.${reset.id}.${suffix}`, prior.meeting, undefined, undefined,
-            prior.indoorMinutes, prior.originalIndoorCourseId);
+          const [duration, ...description] = submittedMeeting.description.split("\n\n");
+          const minutes = duration?.match(/\d+/)?.[0];
+          const hasDuration = minutes && duration === t("indoorFollowUp.durationText", { count: Number(minutes) });
+          const fallback = hasDuration ? { ...submittedMeeting, description: description.join("\n\n") } : submittedMeeting;
+          writeDraft(`${scope}.${reset.id}.${suffix}`, prior.meeting ?? fallback, undefined, undefined,
+            prior.meeting ? prior.indoorMinutes : hasDuration ? minutes : undefined,
+            prior.meeting ? prior.originalIndoorCourseId : existing.originalCourseId);
           return reset;
         });
-        if (active.current && auth.currentUser === viewer) setRequest(next);
+        if (active.current && auth.currentUser === viewer) {
+          setRequest(next);
+          if (next.eventId) {
+            onOpen(next.eventId);
+            return;
+          }
+        }
       }
       throw new Error(message);
     }

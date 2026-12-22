@@ -34,12 +34,15 @@ export function pickFallbackLang(): Lang {
     // localStorage unavailable
   }
   const navLang = typeof navigator !== 'undefined' ? navigator.language : 'ko';
-  const exact = SUPPORTED_LANGS.find((language) => language.toLowerCase() === navLang.toLowerCase());
+  return normalizeLang(navLang);
+}
+
+export function normalizeLang(language: string | undefined): Lang {
+  const code = language?.toLowerCase();
+  const exact = SUPPORTED_LANGS.find(lang => lang.toLowerCase() === code);
   if (exact) return exact;
-  if (/^zh-Hant(?:-|$)/i.test(navLang)) return 'zh-TW';
-  const nav = navLang.split('-')[0] ?? 'ko';
-  if ((SUPPORTED_LANGS as readonly string[]).includes(nav)) return nav as Lang;
-  return 'ko';
+  if (code && /^zh-hant(?:-|$)/.test(code)) return 'zh-TW';
+  return SUPPORTED_LANGS.find(lang => lang === code?.split('-')[0]) ?? 'ko';
 }
 
 export const pathDetector: CustomDetector = {

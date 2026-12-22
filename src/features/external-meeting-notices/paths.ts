@@ -1,12 +1,14 @@
+import { normalizeLang, stripLangPrefix } from "../../i18n/detector";
+
 export const externalNoticesEnabled = () => import.meta.env.VITE_EXTERNAL_MEETING_NOTICES_ENABLED === "true";
 export const externalNoticeDepartureEnabled = () => externalNoticesEnabled() &&
   import.meta.env.VITE_EXTERNAL_NOTICE_DEPARTURE_ENABLED === "true";
 
 export const myNoticesPath = (groupId: string) => `/club/${groupId}/external-notices`;
-export const publicNoticePath = (lang: string, noticeId: string) => `/${lang === "en" ? "en" : "ko"}/external-notices/${noticeId}`;
+export const publicNoticePath = (lang: string, noticeId: string) => `/${normalizeLang(lang)}/external-notices/${noticeId}`;
 
 export function isExternalNoticePath(path: string) {
-  return /^\/(?:ko\/|en\/)?(?:external-notices\/|club\/[\w-]+\/external-notices(?:\/|$))/i.test(path);
+  return /^\/(?:external-notices\/|club\/[\w-]+\/external-notices(?:\/|$))/i.test(stripLangPrefix(path));
 }
 
 export function redactExternalNoticeId(value: string) {

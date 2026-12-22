@@ -7,7 +7,7 @@ import type {
 } from "../../services/clubMeetingSourceContract";
 import { Alert, Button, Field, Input, Select, Stack } from "../../theme";
 import { Tour08ScheduleReview } from "./Tour08ScheduleReview";
-import { readTour08Recovery, writeTour08Recovery } from "./tour08Recovery";
+import { readTour08Recovery, selectTour08Departure, writeTour08Recovery } from "./tour08Recovery";
 import {
   emptyTour08Schedule, matchesTour08Draft, parseTour08Source, reviewTour08Schedule,
   type Tour08Draft, type Tour08Review, type Tour08Selection,
@@ -107,6 +107,12 @@ function Picker({ userId, groupId, getSourceDraft, onReview, onExisting, onCance
       setIssue({ message: "invalidUrl", retry: false, manual: false });
       return;
     }
+    if (product?.selNum) {
+      // Commit edits when the explicit URL is submitted, after its departure number is complete.
+      setRecovery(previous => selectTour08Departure(
+        { ...previous, url: target.url }, previous.url, previous.selected,
+      ));
+    }
     const current = ++request.current;
     const viewer = services.auth?.currentUser;
     setLoading(true);
@@ -180,7 +186,8 @@ function Picker({ userId, groupId, getSourceDraft, onReview, onExisting, onCance
           invalid={issue?.message === "invalidUrl"} onChange={(event) => {
             resetReview();
             setDepartures(undefined);
-            setRecovery({ ...recovery, url: event.target.value, selected: "" });
+            const url = event.target.value;
+            setRecovery(previous => ({ ...previous, url, selected: "" }));
           }} />
       </Field>
       {!draft && !manual && departures && (
@@ -190,7 +197,8 @@ function Picker({ userId, groupId, getSourceDraft, onReview, onExisting, onCance
           <Field label={t("departure")} htmlFor={id + "-departure"}>
             <Select id={id + "-departure"} value={selected} onChange={(event) => {
               resetReview();
-              setRecovery({ ...recovery, selected: event.target.value });
+              const departure = event.target.value;
+              setRecovery(previous => selectTour08Departure(previous, previous.url, departure));
             }}>
               <option value="">{t("selectDeparture")}</option>
               {departures.departures.map((departure) => (
