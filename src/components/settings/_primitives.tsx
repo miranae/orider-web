@@ -183,10 +183,11 @@ export const RD_HR_ZONES: DisplayZone[] = [
   { name: "Z5", label: "vo2", minPct: 90, maxPct: 100, color: "oklch(0.72 0.16 30)" },
 ];
 
-export function ZoneBar({ refValue, zones, compactLegend = false }: { refValue: number; zones: DisplayZone[]; compactLegend?: boolean }) {
+/** 막대는 구간 비율만 보여 주고, 존 번호·범위·이름은 아래 세로 범례에만 둔다. */
+export function ZoneBar({ refValue, zones }: { refValue: number; zones: DisplayZone[] }) {
   const { t } = useTranslation("settings");
   return (
-    <div className={compactLegend ? "threshold-zone-bar--compact" : undefined}>
+    <div>
       <div
         style={{
           display: "flex",
@@ -203,31 +204,18 @@ export function ZoneBar({ refValue, zones, compactLegend = false }: { refValue: 
           return (
             <div
               key={z.name}
-              style={{
-                flex: w,
-                background: z.color,
-                display: "grid",
-                placeItems: "center",
-                color: "white",
-                fontSize: "var(--fs-xs)",
-                fontWeight: 600,
-                fontFamily: "var(--font-mono)",
-                letterSpacing: "0.04em",
-              }}
+              style={{ flex: w, background: z.color }}
               title={`${z.name} ${label}`}
-            >
-              <span className={compactLegend ? "threshold-zone-bar__segment-label" : undefined}>{z.name}</span>
-            </div>
+            />
           );
         })}
       </div>
       <div
-        className={compactLegend ? "threshold-zone-bar__legend" : undefined}
+        className="threshold-zone-bar__legend"
         style={{
           display: "grid",
-          gridTemplateColumns: `repeat(${zones.length}, 1fr)`,
-          marginTop: "var(--space-1-5)",
-          gap: 'var(--space-1)',
+          marginTop: "var(--space-2)",
+          gap: "var(--space-2)",
         }}
       >
         {zones.map((z) => {
@@ -240,14 +228,15 @@ export function ZoneBar({ refValue, zones, compactLegend = false }: { refValue: 
           return (
             <div
               key={z.name}
-              style={{ fontSize: "var(--fs-xs)", color: "var(--ink-3)", textAlign: "center" }}
+              style={{ display: "flex", alignItems: "baseline", gap: "var(--space-2)", fontSize: "var(--fs-xs)", color: "var(--ink-3)" }}
             >
-              {compactLegend && <div className="threshold-zone-bar__zone" style={{ color: z.color, fontFamily: "var(--font-mono)", fontWeight: 600 }}>{z.name}</div>}
+              <div style={{ color: z.color, fontFamily: "var(--font-mono)", fontWeight: 600 }}>{z.name}</div>
               <div
                 style={{
                   color: "var(--ink-1)",
                   fontFamily: "var(--font-mono)",
                   fontSize: "var(--fs-xs)",
+                  whiteSpace: "nowrap",
                 }}
               >
                 {hi === null ? `${lo}+` : z.minPct === 0 ? `≤${hi}` : `${lo}–${hi}`}
