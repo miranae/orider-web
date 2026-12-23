@@ -441,6 +441,9 @@
     "retry_room_setup": "Retry room setup"
   },
   "meetingSpectatorViewCopy": {
+    "guide_consented_only": "Guide view. Only riders who agreed to share their location appear. “Waiting for position” means no position has arrived yet.",
+    "guide_no_consented": "No rider has agreed to share their location yet.",
+    "guide_access_ended": "Guide access has ended, so rider positions are no longer available.",
     "s_ago": "s ago",
     "position_sample": "Position sample",
     "power": "Power",

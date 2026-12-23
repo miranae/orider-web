@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import EventMap, { type LocationData, type RenderedPositionSample } from "../../components/event/EventMap";
 import { LocalizedLink as Link } from "../../components/LocalizedLink";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
@@ -14,7 +14,7 @@ import type { MeetingSpectatorSnapshot } from "./types";
 import type { SpectatorLocationSource } from "./useMeetingSpectator";
 import "./spectator.css";
 
-export default function MeetingSpectatorView({snapshot, now, receivedAt, en, preferences, onPreferencesChange, locationSource = "normal", onParticipantSamplesRendered, participantSamplesConnection}: {preferences?: SpectatorPreferences; onPreferencesChange?: (patch: Partial<SpectatorPreferences>) => void; snapshot: MeetingSpectatorSnapshot; now: number; receivedAt: number; en: boolean; locationSource?: SpectatorLocationSource; onParticipantSamplesRendered?: (samples: RenderedPositionSample[]) => void; participantSamplesConnection?: object}) {
+export default function MeetingSpectatorView({snapshot, now, receivedAt, en, preferences, onPreferencesChange, locationSource = "normal", onParticipantSamplesRendered, participantSamplesConnection, guideAccessEnded = false}: {guideAccessEnded?: boolean; preferences?: SpectatorPreferences; onPreferencesChange?: (patch: Partial<SpectatorPreferences>) => void; snapshot: MeetingSpectatorSnapshot; now: number; receivedAt: number; en: boolean; locationSource?: SpectatorLocationSource; onParticipantSamplesRendered?: (samples: RenderedPositionSample[]) => void; participantSamplesConnection?: object}) {
   const services = useFirebaseServices();
   const user = services.auth?.currentUser ?? null;
   const { t: clubText } = useTranslation("clubMeeting");
@@ -51,6 +51,16 @@ export default function MeetingSpectatorView({snapshot, now, receivedAt, en, pre
   const courseLatlngs = useMemo(() => snapshot.course ? [snapshot.course.points.map(p => [p.lat, p.lon] as [number, number])] : [], [snapshot.course]);
   const mapTarget = prefs.mapMode === "rider" && reference && !staleRider(reference, now) &&
     (reference.status === "RIDING" || reference.status === "STOPPED") ? reference.uid : null;
+  // 가이드 보기에서 지도가 따라가던 사람의 위치가 빠지면 지도를 새로 맞춰 이전 위치에 머물지 않게 한다. 선택은 유지한다.
+  const cameraUid = useRef<string | null>(null);
+  const cameraTargetGone = !mapTarget && cameraUid.current !== null && !riders.some(r => r.uid === cameraUid.current);
+  useEffect(() => {
+    if (mapTarget) cameraUid.current = mapTarget;
+    else if (cameraTargetGone) {
+      cameraUid.current = null;
+      if (snapshot.guideView) setMapRevision(v => v + 1);
+    }
+  }, [mapTarget, cameraTargetGone, snapshot.guideView]);
   const locations: LocationData[] = riders.filter(r => r.uid === mapTarget || visible.some(p => p.uid === r.uid)).map(r => ({uid: r.uid, lat: r.lat, lng: r.lng, displayName: r.displayName,
     sampledAtMs: onParticipantSamplesRendered ? r.sampledAtMs : undefined,
     speedAvailable: r.speedMps !== null, distanceAvailable: r.progressM !== null,
@@ -68,7 +78,8 @@ export default function MeetingSpectatorView({snapshot, now, receivedAt, en, pre
       : locationSource === "outage"
         ? {variant: "info" as const, label: clubText("meetingSpectatorViewCopy.positions_via_fallback")}
         : null;
-  const emptyRiders = !snapshot.participants || people.length ? snapshot.status === "OPEN"
+  const emptyRiders = snapshot.guideView && !people.length ? clubText("meetingSpectatorViewCopy.guide_no_consented")
+    : !snapshot.participants || people.length ? snapshot.status === "OPEN"
     ? clubText("meetingSpectatorViewCopy.rider_positions_after_start")
     : clubText("meetingSpectatorViewCopy.waiting_for_riding_positions")
     : clubText("meetingSpectatorViewCopy.no_attendees_yet");
@@ -111,6 +122,8 @@ export default function MeetingSpectatorView({snapshot, now, receivedAt, en, pre
     </header>
     {/* 위치 출처가 정상이 아닐 때만 한 줄로 알린다(#1952). 정상이면 숨긴다. */}
     {sourceNotice && <Alert variant={sourceNotice.variant} role="status">{sourceNotice.label}</Alert>}
+    {guideAccessEnded && <Alert variant="warning" role="status">{clubText("meetingSpectatorViewCopy.guide_access_ended")}</Alert>}
+    {snapshot.guideView && !finished && <Alert variant="info">{clubText("meetingSpectatorViewCopy.guide_consented_only")}</Alert>}
     <p className="club-live-muted">{clubText("meetingSpectatorViewCopy.last_response")} · {new Date(receivedAt).toLocaleTimeString(en ? "en-US" : "ko-KR")} · {clubText("meetingSpectatorViewCopy.positions")} {riders.length} {snapshot.participants && <> · {clubText("meetingSpectatorViewCopy.attendees")} {people.length}</>}</p>
     {snapshot.status === "CANCELLED" ? <Card><h2>{clubText("meetingSpectatorViewCopy.this_meeting_was_cancelled")}</h2><Link to={`/club/${snapshot.groupId}/meetings/${snapshot.eventId}`}>{clubText("meetingSpectatorViewCopy.view_meeting_details")}</Link></Card> : finished ? <Card><h2>{clubText("meetingSpectatorViewCopy.this_meeting_has_ended")}</h2><p>{clubText("meetingSpectatorViewCopy.record_uploads_and_results_may_take")}</p>
       <Link to={`/club/${snapshot.groupId}/meetings/${snapshot.eventId}#meeting-results`}>{clubText("meetingSpectatorViewCopy.view_meeting_results")}</Link>{" · "}<Link to={`/club/${snapshot.groupId}/rides`}>{clubText("meetingSpectatorViewCopy.group_ride_recordings")}</Link></Card> : <div className="club-live-workspace">

@@ -422,6 +422,9 @@
     "retry_room_setup": "チャンネルの準備を再試行"
   },
   "meetingSpectatorViewCopy": {
+    "guide_consented_only": "ガイド用の位置表示です。位置の共有に同意した参加者のみ表示され、位置待ちはまだ位置を受信していない状態です。",
+    "guide_no_consented": "位置の共有に同意した参加者はまだいません。",
+    "guide_access_ended": "ガイドの位置表示が解除されたため、参加者の位置は表示できません。",
     "s_ago": "秒前",
     "position_sample": "位置の受信",
     "power": "パワー",
