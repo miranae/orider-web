@@ -717,3 +717,95 @@ it.each([4003, 4004])("위치 소켓 %s 후 API가 LIVE여도 직접 재시도�
   expect(location()[0]).toBe("meeting");
   expect(control.request).toHaveBeenCalledTimes(3);
 });
+
+describe("가이드 전용 위치 보기", () => {
+  const rider = (uid: string, status = "RIDING") => ({uid, displayName: uid, status});
+  /** 서버 가이드 응답: 동의자만 담은 명단, 정상 조회의 좌표는 비어 있다(g1-web#4685). */
+  const guideData = (uids = ["rider-two"]) => ({...data(), guideView: true, participants: uids.map(uid => rider(uid)), locations: [] as ReturnType<typeof data>["locations"]});
+  const frame = (uids: string[], revision = 1, lost: string[] = [], capturedAt = Date.now()) => ({...worldFrame(uids.length, capturedAt), revision,
+    roster: [...uids.map(uid => ({uid, state: "riding"})), ...lost.map(uid => ({uid, state: "lost_signal"}))],
+    markers: uids.map(uid => ({id: uid, uid, kind: "virtual" as const, lat: 37.525, lon: 126.98, status: "riding" as const, capturedAt}))});
+
+  async function renderGuide(initial: ReturnType<typeof frame> | null, response: object = guideData(["rider-one", "rider-two"])) {
+    world.production = true;
+    control.request.mockResolvedValue({data: response});
+    const live = {frame: initial};
+    world.subscribe.mockImplementation((event, _u, _t, _v, signal) => event && !signal ? live.frame : null);
+    const hook = renderHook(({uid, meeting}) => useMeetingSpectator("club", meeting, uid),
+      {initialProps: {uid: "member" as string | undefined, meeting: "meeting"}});
+    await waitFor(() => expect(hook.result.current.data).toBeTruthy());
+    const push = (next: ReturnType<typeof frame> | null) => { live.frame = next; hook.rerender({uid: "member", meeting: "meeting"}); };
+    const shownUids = () => hook.result.current.data?.locations.map(row => row.uid) ?? [];
+    return {...hook, push, shownUids};
+  }
+
+  it("마지막 동의자가 철회하면 콜러블을 기다리지 않고 좌표를 지우며 늦은 응답이 되살리지 않는다", async () => {
+    const view = await renderGuide(frame(["rider-two"]), guideData());
+    await waitFor(() => expect(view.shownUids()).toEqual(["rider-two"]));
+    view.push(frame([], 2));
+    expect(view.shownUids()).toEqual([]);
+    expect(view.result.current.data?.participants).toHaveLength(1);
+    vi.useFakeTimers();
+    act(() => window.dispatchEvent(new Event("focus")));
+    await act(async () => { await vi.advanceTimersByTimeAsync(5001); });
+    expect(view.shownUids()).toEqual([]);
+  });
+
+  it("여러 명 중 빠진 사람만 지우고, 수신이 끊긴 동의자는 마커 없이 지연으로 표시한다", async () => {
+    const view = await renderGuide(frame(["rider-one", "rider-two"]));
+    await waitFor(() => expect(view.shownUids()).toEqual(["rider-one", "rider-two"]));
+    view.push(frame(["rider-one"], 2, ["rider-two"]));
+    expect(view.shownUids()).toEqual(["rider-one"]);
+    expect(view.result.current.data?.participants?.find(p => p.uid === "rider-two")).toMatchObject({signalDelayed: true});
+  });
+
+  it("연결이 끊기면 장애 회차 응답의 위치만 쓰고 그것도 없으면 비운다", async () => {
+    const view = await renderGuide(frame(["rider-one", "rider-two"]));
+    await waitFor(() => expect(view.shownUids()).toHaveLength(2));
+    view.push(null);
+    expect(view.shownUids()).toEqual([]);
+    const fallback = guideData(["rider-one", "rider-two"]);
+    fallback.locations = data().locations.slice(0, 1);
+    outage.value = {data: fallback, receivedAt: Date.now()};
+    view.push(null);
+    expect(view.shownUids()).toEqual(["rider-one"]);
+  });
+
+  it("종료된 참가자의 마커는 주행 중이 아니라 종료 상태로 보인다", async () => {
+    const view = await renderGuide(frame(["rider-two"]), {...guideData(), participants: [rider("rider-two", "DNF")]});
+    await waitFor(() => expect(view.result.current.data?.locations[0]?.status).toBe("DNF"));
+  });
+
+  it("일시 오류에도 이전 위치와 명단을 남기지 않는다", async () => {
+    const view = await renderGuide(frame(["rider-two"]), guideData());
+    await waitFor(() => expect(view.shownUids()).toHaveLength(1));
+    control.request.mockRejectedValue({code: "functions/unavailable"});
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    await waitFor(() => expect(view.result.current.error).toBeTruthy());
+    expect(view.result.current.data).toBeNull();
+  });
+
+  it("모임 전환과 로그아웃 뒤에는 이전 좌표를 적용하지 않는다", async () => {
+    const view = await renderGuide(frame(["rider-two"]), guideData());
+    await waitFor(() => expect(view.shownUids()).toHaveLength(1));
+    control.request.mockImplementation(() => new Promise(() => {}));
+    view.rerender({uid: "member", meeting: "next"});
+    expect(view.result.current.data).toBeNull();
+    control.services.auth.currentUser = null;
+    view.rerender({uid: undefined, meeting: "meeting"});
+    expect(view.result.current.data).toBeNull();
+  });
+
+  it("지정이 해제되면 그 사실을 알리고 좌표를 남기지 않는다", async () => {
+    const view = await renderGuide(frame(["rider-two"]), guideData());
+    await waitFor(() => expect(view.shownUids()).toHaveLength(1));
+    const revoked = {...data(), locations: []};
+    control.request.mockResolvedValue({data: revoked});
+    view.push(frame([], 2));
+    vi.useFakeTimers();
+    act(() => window.dispatchEvent(new Event("focus")));
+    await act(async () => { await vi.advanceTimersByTimeAsync(5001); });
+    expect(view.result.current.guideAccessEnded).toBe(true);
+    expect(view.shownUids()).toEqual([]);
+  });
+});

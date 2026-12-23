@@ -422,6 +422,9 @@
     "retry_room_setup": "重試頻道準備"
   },
   "meetingSpectatorViewCopy": {
+    "guide_consented_only": "這是領隊的位置檢視。只會顯示同意分享位置的參加者，「等待位置」表示尚未收到位置。",
+    "guide_no_consented": "目前還沒有同意分享位置的參加者。",
+    "guide_access_ended": "領隊位置檢視已解除，無法再查看參加者位置。",
     "s_ago": "秒前",
     "position_sample": "位置接收",
     "power": "功率",

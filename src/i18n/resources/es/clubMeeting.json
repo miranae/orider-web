@@ -422,6 +422,9 @@
     "retry_room_setup": "Reintentar la configuración de la sala"
   },
   "meetingSpectatorViewCopy": {
+    "guide_consented_only": "Vista de guía. Solo aparecen quienes aceptaron compartir su ubicación; la espera de posición indica que aún no se ha recibido.",
+    "guide_no_consented": "Todavía nadie ha aceptado compartir su ubicación.",
+    "guide_access_ended": "Se retiró tu acceso de guía y ya no puedes ver las posiciones.",
     "s_ago": "s atrás",
     "position_sample": "Muestra de posición",
     "power": "Potencia",
