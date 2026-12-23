@@ -27,6 +27,13 @@ describe("GroupSubNav phone location", () => {
     expect(screen.queryByRole("link", { current: "page" })).not.toBeInTheDocument();
   });
 
+  it.each([[false, 1], [true, 0]])("shows the club list link unless the screen has its own back link (%s)", (hasOwnBackLink, count) => {
+    renderWithProviders(<Routes><Route path="/:lang/club/:groupId/*" element={<GroupSubNav group={bikeClub} isCreator={false} compact hasOwnBackLink={hasOwnBackLink} />} /></Routes>, { route: "/ko/club/group-1/meetings/meeting-1" });
+    expect(screen.queryAllByRole("link", { name: "← 클럽 목록" })).toHaveLength(count);
+    expect(screen.getByRole("heading", { level: 1, name: "미라내 라이딩" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "모임" })).toBeInTheDocument();
+  });
+
   it("adds no title on a tab screen", () => {
     show(bikeClub, "/ko/club/group-1/news");
     expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
