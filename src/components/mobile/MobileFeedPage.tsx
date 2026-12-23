@@ -1,3 +1,4 @@
+import { activitySummaryTitle, formatActivityDistance, formatActivityDuration, formatActivityElevation, formatActivityPace, formatActivitySpeed, formatSwimPace } from "../../utils/activitySummaryFormat";
 import ActivityVisibilityBadge from "../activity/ActivityVisibilityBadge";
 import { activityVisibilityKeys } from "../../utils/activityVisibility";
 import type { DiscoveryActivity } from "../../services/activityDiscovery";
@@ -35,13 +36,11 @@ import { Button, Text, buttonClass } from "../../theme/components";
 import { useAuth } from "../../contexts/AuthContext";
 import { isTrivialActivity } from "../../utils/activityFilter";
 import { resolveDuration, resolveAvgSpeedKph, durationLabelBasis } from "../../utils/activityTime";
-import { isImplausibleAvgSpeed, isImplausibleActivity } from "../../utils/activitySanity";
+import { isImplausibleAvgSpeed, isAbnormalActivity } from "../../utils/activitySanity";
 import { useSearchResultsAnalytics } from "../../hooks/useSearchResultsAnalytics";
 import type { ActivityFeedScope, useActivitySearch } from "../../hooks/useActivities";
 import ActivityRouteThumbnail from "../activity/ActivityRouteThumbnail";
 import type { DashboardDatePreset, DashboardSportFilter } from "../../hooks/useDashboardPreferences";
-import { useLocale } from "../../contexts/LocaleContext";
-import { formatDistance, formatElev, formatPace, formatSpeed } from "../../utils/units";
 import { isImplausibleActivityHeartRate } from "../../utils/activitySanity";
 import "./MobileFeedPage.css";
 import { ICON_SIZE } from "../../theme/tokens/icon";
@@ -71,12 +70,6 @@ interface MobileFeedPageProps {
   datePreset?: DashboardDatePreset;
   /** 필터 결과가 비었을 때 필터 없이도 활동이 있는지(useActivities 의 확인 결과). false 일 때만 "아직 활동 없음". */
   hasUnfilteredActivity?: boolean | null;
-}
-
-function formatDur(ms: number): string {
-  const h = Math.floor(ms / 3600000);
-  const m = Math.floor((ms % 3600000) / 60000);
-  return h > 0 ? `${h}h\u00a0${m}m` : `${m}m`;
 }
 
 function MobileFeedSkeleton() {
@@ -251,7 +244,6 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
   const region = activity.regionName?.trim();
   const s = activity.summary;
   const sourceRecord = stravaRecordOf(activity);
-  const { units } = useLocale();
   const { t: tActivity } = useTranslation("activity");
   const previewError = localFailure?.viewerId === (user?.uid ?? null) && localFailure.sourceRevision === sourceRevision
     ? <div className="mobile-feed-content-error" role="alert">
@@ -261,13 +253,14 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
 
   const distanceM = sourceRecord ? sourceRecord.distance : s.distance;
   const knownDistance = Number.isFinite(distanceM) && distanceM != null && distanceM >= 0;
-  const distance = knownDistance ? formatDistance(distanceM!, units, sourceRecord ? 2 : 1) : "—";
+  const discipline = getDiscipline(activity.type);
+  const distance = formatActivityDistance(distanceM, discipline);
   // #236: 정지 큰 활동은 이동시간 우선 (상세·데스크톱 카드와 동일 정책 — resolveDuration 공유).
   const sd = resolveDuration({ ...s, stravaRecord: sourceRecord, startTime: activity.startTime, endTime: activity.endTime });
   const knownDuration = Number.isFinite(sd.displayMs) && sd.displayMs >= 0;
-  const dur = knownDuration ? formatDur(sd.displayMs) : "—";
+  const dur = formatActivityDuration((sd.displayMs ?? NaN) / 1000);
   const elevationM = sourceRecord ? sourceRecord.total_elevation_gain : s.elevationGain;
-  const elev = elevationM != null && Number.isFinite(elevationM) && elevationM >= 0 ? formatElev(elevationM, units) : "—";
+  const elev = formatActivityElevation(elevationM);
   // 평균 속도도 시간 기준과 일치 — 전환 시 거리/이동시간, 아니면 거리/경과 (#236 후속).
   const elapsedSpd = knownDistance && Number.isFinite(s.ridingTimeMillis) && s.ridingTimeMillis > 0
     ? (s.distance / 1000) / (s.ridingTimeMillis / 3600000)
@@ -277,7 +270,6 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
     : Number.NaN;
   const author = useActivityAuthor(activity, authorNickname === undefined);
   const nickname = authorNickname?.trim() || author.nickname || t("mobileFeed.defaultRider");
-  const discipline = getDiscipline(activity.type);
   const activitySport = getHomeActivitySport(activity);
   const achievements = activity.topAchievements?.slice(0, 3) ?? [];
   const activitySportLabel = activitySport === "mtb" ? t("common:sport.mtb")
@@ -286,26 +278,25 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
     : t(getDisciplineLabelKey(discipline));
   // 비현실 속도(GPS noise/오등록) 가드 — 광고 유입자 첫인상 신뢰성 보호.
   const spdImplausible = isImplausibleAvgSpeed(spdNum, discipline ?? undefined);
-  const spd = Number.isFinite(spdNum) && spdNum >= 0 && !spdImplausible ? formatSpeed(spdNum / 3.6, units, "bike") : "—";
-  const pace = spdNum > 0 && !spdImplausible ? formatPace(3600 / spdNum, units) : "—";
+  const spd = spdImplausible ? null : formatActivitySpeed(spdNum);
+  const pace = spdImplausible ? null
+    : discipline === "swim" ? formatSwimPace(distanceM, sd.displayMs / 1000)
+    : spdNum > 0 ? formatActivityPace(3600 / spdNum) : null;
+  // 러닝·수영은 속도 대신 페이스를 주 지표로 보인다.
+  const paceFirst = discipline === "run" || discipline === "swim";
+  const title = activitySummaryTitle(activity, t);
   const heartRate = sourceRecord ? sourceRecord.average_heartrate : s.averageHeartRate;
   const power = sourceRecord ? sourceRecord.average_watts : s.averagePower ?? activity.avgPower;
   const hasHr = heartRate != null && heartRate > 0 && !isImplausibleActivityHeartRate(heartRate);
   const runningPower = power;
   const hasRunningPower = runningPower != null && Number.isFinite(runningPower) && runningPower > 0;
-  const showDataWarning = isImplausibleActivity({
-    distanceM: s.distance,
-    durationMs: s.ridingTimeMillis,
-    avgKph: spdNum,
-    maxKph: s.maxSpeed,
-    discipline: discipline ?? undefined,
-  });
+  const showDataWarning = isAbnormalActivity(rawActivity);
 
   return (
     <article ref={cardRef} hidden={hidden} data-scroll-anchor={hidden ? undefined : activity.id} data-testid="H1-2-1" className="mobile-feed-card">
       <Link
         to={`/activity/${activity.id}`}
-        aria-label={activity.description || t("mobileFeed.defaultActivity")}
+        aria-label={title}
         title={visibilityLabel}
         className="absolute inset-0 rounded-[var(--r-md)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--lime)]"
         style={{ zIndex: 1 }}
@@ -326,7 +317,7 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
           {activitySport ? <HomeActivitySportIcon sport={activitySport} size={ICON_SIZE.lg} /> : getDisciplineIcon(null)}
         </span>
         <Text as="h3" variant="title" weight={700} tone="primary" className="mobile-feed-activity-title">
-          {activity.description || t("mobileFeed.defaultActivity")}
+          {title}
         </Text>
         {showDataWarning && (
           <span
@@ -346,22 +337,18 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
       {memo && <ActivityMemo key={activity.id} memo={memo} memoTruncated={resolvedMemo?.truncated} generated={resolvedMemo?.authored === false} activityId={activity.id} />}
 
       {/* 핵심 세 지표는 가로로, 추가 측정값은 보조 행에 표시한다. */}
-      <div className={`mobile-feed-stats${discipline === "run" ? " mobile-feed-stats--run" : ""}`} data-testid={discipline === "run" ? "run-card-primary" : undefined}>
-        {(discipline === "run" ? [
-          { v: distance, u: "", l: t("mobileFeed.statDistance") },
-          { v: pace, u: "", l: tActivity("stat.avgPace") },
-          { v: dur, u: "", time: true, l: t(`homeMetrics.${durationLabelBasis({ ...s, startTime: activity.startTime, endTime: activity.endTime }, sd.usingMoving)}`) },
-        ] : [
-          { v: distance, u: "", l: t("mobileFeed.statDistance") },
-          { v: elev, u: "", l: t("mobileFeed.statElev") },
-          { v: dur, u: "", time: true, l: t(`homeMetrics.${durationLabelBasis({ ...s, startTime: activity.startTime, endTime: activity.endTime }, sd.usingMoving)}`) },
-        ]).map(stat => {
-          const measurement = !stat.time && /^(.*?)(\/km|\/mi|km\/h|mph|km|mi|ft|m)$/.exec(stat.v);
-          return <div key={stat.l} className="mobile-feed-stat">
-            <div className="mobile-feed-stat-label"><GlossaryText>{stat.l}</GlossaryText></div>
-            <div className="mobile-feed-stat-value">{measurement ? <>{measurement[1]}{"\u00a0"}<span className="mobile-feed-stat-unit">{measurement[2]}</span></> : stat.v}</div>
-          </div>;
-        })}
+      <div className={`mobile-feed-stats${paceFirst ? " mobile-feed-stats--run" : ""}`} data-testid={paceFirst ? `${discipline}-card-primary` : undefined}>
+        {[
+          { metric: distance, label: t("mobileFeed.statDistance") },
+          ...(paceFirst ? [{ metric: pace, label: tActivity("stat.avgPace") }] : elev ? [{ metric: elev, label: t("mobileFeed.statElev") }] : []),
+        ].map(({ metric, label }) => <div key={label} className="mobile-feed-stat">
+          <div className="mobile-feed-stat-label"><GlossaryText>{label}</GlossaryText></div>
+          <div className="mobile-feed-stat-value">{metric ? <>{metric.value}{metric.separator}<span className="mobile-feed-stat-unit">{metric.unit}</span></> : "—"}</div>
+        </div>)}
+        <div className="mobile-feed-stat">
+          <div className="mobile-feed-stat-label"><GlossaryText>{t(`homeMetrics.${durationLabelBasis({ ...s, startTime: activity.startTime, endTime: activity.endTime }, sd.usingMoving)}`)}</GlossaryText></div>
+          <div className="mobile-feed-stat-value">{dur ?? "—"}</div>
+        </div>
         {achievements.length > 0 && <Link to={`/activity/${activity.id}?tab=segments`} className="mobile-feed-achievement-count" aria-label={tActivity("card.achievementHighlights", { count: achievements.length })}>
           <span className="mobile-feed-achievement-label">{tActivity("card.achievementHighlightsLabel")}</span>
           <span className="mobile-feed-achievement-number"><Medal size={ICON_SIZE.md} aria-hidden="true" /><span>{achievements.length}</span></span>
@@ -372,20 +359,17 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
 
       <div className="mobile-feed-secondary-stats" data-testid={discipline === "run" ? "run-card-secondary" : undefined}>
         {[
-          ...(discipline !== "run" ? [{ label: t("mobileFeed.statSpeed"), value: spd }] : []),
-          ...(hasHr ? [{ label: t("homeMetrics.avgHeartRate"), value: `${Math.round(heartRate)}bpm` }] : []),
-          ...(discipline === "run" ? [{ label: t("mobileFeed.statElev"), value: elev }] : []),
+          ...(!paceFirst && spd ? [{ label: t("mobileFeed.statSpeed"), value: spd.value, unit: spd.unit }] : []),
+          ...(hasHr ? [{ label: t("homeMetrics.avgHeartRate"), value: Math.round(heartRate), unit: "bpm" }] : []),
+          ...(discipline === "run" && elev ? [{ label: t("mobileFeed.statElev"), value: elev.value, unit: elev.unit }] : []),
           ...(discipline === "run" && hasRunningPower
-            ? [{ label: tActivity("stat.runningPower"), value: `${Math.round(runningPower!)}W` }] : []),
-        ].map(stat => {
-          const measurement = /^(.*?)(km\/h|mph|bpm|ft|m|W)$/.exec(stat.value);
-          return <span key={stat.label} className="mobile-feed-secondary-stat">
-            <span className="mobile-feed-secondary-label"><GlossaryText>{stat.label}</GlossaryText></span>
-            <span aria-hidden="true">·</span>
-            <span className="mobile-feed-secondary-value">{measurement ? measurement[1] : stat.value}</span>
-            {measurement && <> <span className="mobile-feed-secondary-unit"><GlossaryText>{measurement[2]}</GlossaryText></span></>}
-          </span>;
-        })}
+            ? [{ label: tActivity("stat.runningPower"), value: Math.round(runningPower!), unit: "W" }] : []),
+        ].map(stat => <span key={stat.label} className="mobile-feed-secondary-stat">
+          <span className="mobile-feed-secondary-label"><GlossaryText>{stat.label}</GlossaryText></span>
+          <span aria-hidden="true">·</span>
+          <span className="mobile-feed-secondary-value">{stat.value}</span>{" "}
+          <span className="mobile-feed-secondary-unit"><GlossaryText>{stat.unit}</GlossaryText></span>
+        </span>)}
       </div>
 
       {achievements.length > 0 && <div className="mobile-feed-achievements">

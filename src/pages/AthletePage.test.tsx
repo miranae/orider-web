@@ -492,7 +492,7 @@ describe("AthletePage", () => {
       { id: "timed", ...createMockActivity({ deletedAt: null, userId: "athlete-1", summary: createMockSummary({ ridingTimeMillis: 3600000 }) }) },
     ]);
     renderWithProviders(<AthletePage />);
-    await waitFor(() => expect(screen.getAllByText("1h 0m").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("1:00:00").length).toBeGreaterThan(0));
     expect(screen.queryByText("NaNm")).not.toBeInTheDocument();
   });
 
@@ -581,6 +581,28 @@ describe("AthletePage", () => {
     expect(share).toHaveAttribute("title", "공유");
     expect(share).toHaveTextContent("");
     expect(share.parentElement).toBe(edit.parentElement);
+  });
+
+  it("keeps the own-profile route tabs above the content tabs on every content tab", async () => {
+    renderWithProviders(<AthletePage />, { authenticated: true, user: { uid: "athlete-1" } });
+    const photos = await screen.findByRole("tab", { name: "활동 사진", exact: true });
+    const routeTab = screen.getByRole("link", { name: "프로필", exact: true });
+    expect(routeTab.compareDocumentPosition(photos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(photos);
+    expect(screen.getByRole("link", { name: "장비", exact: true })).toBeInTheDocument();
+  });
+
+  it("does not show the own-profile route tabs on another athlete's profile", async () => {
+    setDocData("users_public/athlete-1", { ...createMockProfile(), nickname: "Public profile", profilePublic: true });
+    renderWithProviders(<AthletePage />, { authenticated: true, user: { uid: "viewer" } });
+    await screen.findByRole("tab", { name: "활동 사진", exact: true });
+    expect(screen.queryByRole("link", { name: "장비", exact: true })).not.toBeInTheDocument();
+  });
+
+  it("leaves the own-profile route tabs to the embedding app when it supplies its own", async () => {
+    renderWithProviders(<AthletePage ownTabs={{ active: "profile", nav: <nav aria-label="app tabs" />, content: null }} />, { authenticated: true, user: { uid: "athlete-1" } });
+    expect(await screen.findByRole("navigation", { name: "app tabs" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "장비", exact: true })).not.toBeInTheDocument();
   });
 
   it("does not show friend action for own profile", async () => {
@@ -1003,6 +1025,25 @@ it("re-sends only the failed media request when its failure text is pressed", as
   expect(highlights).toBe(2);
   expect(screen.queryByText("미디어 기록을 불러오지 못했습니다.")).not.toBeInTheDocument();
   expect(mockCallableInvocations.filter(call => call.name === "getAthleteProfilePreview" && (call.data as { kind?: string })?.kind === "photos")).toHaveLength(1);
+});
+it.each([
+  ["loading", "미디어 기록을 불러오는 중…"],
+  ["failed", "미디어 기록을 불러오지 못했습니다."],
+  ["empty", "아직 표시할 항목이 없습니다."],
+])("shows only one message per media section while %s", async (outcome, message) => {
+  setCallableImplementation("getAthleteProfilePreview", () => {
+    if (outcome === "loading") return new Promise<never>(() => {});
+    if (outcome === "failed") throw new Error("offline");
+    return { data: { items: [], scope: "recent", complete: true, nextCursor: null } };
+  });
+  await act(async () => {
+    renderWithProviders(<AthletePage />, { authenticated: true, user: { uid: "athlete-1" } });
+  });
+  for (const name of ["활동 사진", "주요 성과"]) {
+    const section = (await screen.findByRole("heading", { name })).closest("section")!;
+    await waitFor(() => expect(section).toHaveTextContent(message));
+    expect(section.querySelectorAll("p")).toHaveLength(1);
+  }
 });
 it("sends the owner's empty activity text to the import window", async () => {
   setCollectionDocs("activities", []);

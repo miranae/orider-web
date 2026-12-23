@@ -15,7 +15,7 @@ export default function DailyTSSChart({ data }: { data: DailyLoad[] }) {
       const label = `${unknown ? "–" : Math.round(value)} TSS`;
       const color = unknown ? "var(--ink-3)" : value === 0 ? "var(--bg-3)" :
         value < 100 ? "var(--aqua-dim)" : value < 200 ? "var(--lime-dim)" : value < 300 ? "var(--amber)" : "var(--rose)";
-      return <InfoTip key={day.date} title={day.date} label={`${day.date} · ${label}${day.unknownCount ? ` · ${t("log.loadPartial", { count: day.unknownCount })}` : ""}`}
+      return <InfoTip key={day.date} tone="accent" title={day.date} label={`${day.date} · ${label}${day.unknownCount ? ` · ${t("log.loadPartial", { count: day.unknownCount })}` : ""}`}
         content={`${label}${day.unknownCount ? ` · ${t("log.loadPartial", { count: day.unknownCount })}` : ""}\n${t("chartDetail.load", { ns: "fitness" })}\n${t("chartDetail.activityCount", { ns: "fitness", count: day.activities.length })}${day.activities.length ? `\n${t("chartDetail.sources", { ns: "fitness", sources: [...new Set(day.activities.map(activity => activity.source === "tss" ? "TSS" : activity.source === "trimp" ? "TRIMP" : t("chartDetail.sourceTime", { ns: "fitness" })))].join(", ") })}` : ""}`}
         className="daily-load-chart__target">
         <span aria-hidden="true" className={unknown ? "daily-load-chart__bar daily-load-chart__bar--unknown" : "daily-load-chart__bar"}

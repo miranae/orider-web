@@ -20,8 +20,8 @@ export function DepartureSummary({ detail }: { detail: DepartureDetail }) {
   </>;
 }
 
-export function DepartureControls({ controller, disabled, owner, registration }: {
-  controller: DepartureController; disabled?: boolean; owner?: { uid: string }; registration?: "open" | "closed";
+export function DepartureControls({ controller, disabled, owner, registration, recoveryOnly }: {
+  controller: DepartureController; disabled?: boolean; recoveryOnly?: boolean; owner?: { uid: string }; registration?: "open" | "closed";
 }) {
   const { text } = useNoticeText();
   const { detail, message, readError, reading, pending, writing } = controller;
@@ -37,7 +37,7 @@ export function DepartureControls({ controller, disabled, owner, registration }:
       {detail.title && <p>{detail.title}</p>}
       {registration && detail.lifecycle === "published" && <p>{text.registration} · {text[registration]}</p>}
       <DepartureSummary detail={detail} />
-      {!disabled && !pending && <>
+      {!disabled && !recoveryOnly && !pending && <>
         <DecisionForm detail={detail} submit={controller.submit} />
         {owner && <DelegationForm detail={detail} uid={owner.uid} submit={controller.submit} />}
       </>}

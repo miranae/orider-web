@@ -1,3 +1,4 @@
+import ParentLink from "../components/ParentLink";
 import { preserveActionPosition } from "../utils/preserveActionPosition";
 import { isSportUiEnabled } from "../config/sportFeatures";
 import { useGoalFitnessInputs } from "../hooks/useGoalFitnessInputs";
@@ -5,7 +6,7 @@ import { GoalInputNotice } from "../components/training/GoalInputNotice";
 import GoalHub from "./GoalHub";
 import { normalizePlanSport } from "../hooks/usePlanModel";
 import { goalCreatedPath } from "../utils/internalReturnPath";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
@@ -17,6 +18,8 @@ import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { logClientError } from "../services/errorLogger";
 import { useAuth } from "../contexts/AuthContext";
 import { useCourses } from "../hooks/useCourses";
+import { useCourseSearch } from "../features/courses/useCourseSearch";
+import CourseSearchStatus from "../features/courses/CourseSearchStatus";
 import { GoalDetailsStep, PlanPreviewStep, RunGoalSetupWizard } from "../components/training";
 import DisciplineTabs from "../components/redesign/DisciplineTabs";
 import PermissionGate from "../components/redesign/states/PermissionGate";
@@ -190,10 +193,11 @@ function Stepper({ current, steps }: StepperProps) {
 
 interface CourseSelectStepProps {
   selectedId: string | null;
+  selected: { name: string; dist: number; elev: number; climbs?: Array<{ gain: number; dist: number; cat: number }> } | null;
   onSelect: (id: string, course: { name: string; dist: number; elev: number; climbs?: Array<{ gain: number; dist: number; cat: number }> }) => void;
 }
 
-function CourseSelectStep({ selectedId, onSelect }: CourseSelectStepProps) {
+function CourseSelectStep({ selectedId, selected, onSelect }: CourseSelectStepProps) {
   const { t } = useTranslation('training');
   const { t: tCommon } = useTranslation('common');
   const difficultyLabels = {
@@ -205,6 +209,7 @@ function CourseSelectStep({ selectedId, onSelect }: CourseSelectStepProps) {
   const { courses, loading, error, retry, search, hasMore, loadingMore, loadMore } = useCourses();
   const [searchQuery, setSearchQuery] = useState("");
   const searchId = useId();
+  const found = useCourseSearch(searchQuery, search);
 
   if (loading) {
     return (
@@ -248,7 +253,13 @@ function CourseSelectStep({ selectedId, onSelect }: CourseSelectStepProps) {
     );
   }
 
-  const filtered = search(searchQuery);
+  // 서버 검색으로 고른 코스는 불러온 목록에 없다 — 검색어를 지워도 선택이 보이게 맨 앞에 둔다.
+  const filtered = !found.active && selectedId && selected && !found.results.some((c) => c.id === selectedId)
+    ? [{ id: selectedId, name: selected.name, distance: selected.dist * 1000, elevationGain: selected.elev, climbs: selected.climbs, regions: [] }, ...found.results]
+    : found.results;
+  const more = found.active
+    ? { visible: found.hasMore, loading: found.loadingMore, load: found.loadMore }
+    : { visible: hasMore, loading: loadingMore, load: loadMore };
 
   return (
     <Card padding="none" style={{ padding: "var(--space-4)" }}>
@@ -264,7 +275,7 @@ function CourseSelectStep({ selectedId, onSelect }: CourseSelectStepProps) {
             </div>
           </div>
           <label htmlFor={searchId} style={{ display: 'grid', gap: 'var(--space-1)', width: 'min(100%, 20rem)', minWidth: 0 }}>
-            <Text variant="bodySmall">{t('goals.courseSearchPlaceholder')}</Text>
+            <Text variant="bodySmall">{t('goals.courseSearchLabel')}</Text>
             <Input id={searchId} type="search" placeholder={t('goals.courseSearchPlaceholder')}
               value={searchQuery} onChange={event => setSearchQuery(event.target.value)}
               style={{ minHeight: 'var(--dim-button-height)' }} />
@@ -272,15 +283,8 @@ function CourseSelectStep({ selectedId, onSelect }: CourseSelectStepProps) {
         </div>
       </div>
 
-      {hasMore && <Button size="sm" variant="secondary" disabled={loadingMore} onClick={loadMore}>{t("common:button.more")}</Button>}
-
       {/* Course grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2" style={{ gap: "var(--space-2)", maxHeight: 400, overflowY: "auto", paddingRight: 'var(--space-1)' }}>
-        {filtered.length === 0 && searchQuery && (
-          <div style={{ gridColumn: "1 / -1", padding: 'var(--space-5)', textAlign: "center", color: "var(--ink-3)", fontSize: "var(--fs-sm)" }}>
-            {t('goals.courseSearchEmpty', { query: searchQuery })}
-          </div>
-        )}
         {filtered.map((c) => {
           const sel = c.id === selectedId;
           const distKm = (c.distance / 1000).toFixed(1);
@@ -351,6 +355,10 @@ function CourseSelectStep({ selectedId, onSelect }: CourseSelectStepProps) {
             </button>
           );
         })}
+        <div style={{ gridColumn: "1 / -1", textAlign: "center" }}>
+          <CourseSearchStatus search={found} query={searchQuery} />
+          {more.visible && <Button size="sm" variant="secondary" disabled={more.loading} onClick={() => void more.load()}>{t("common:button.more")}</Button>}
+        </div>
       </div>
 
       {/* 새 코스 만들기 */}
@@ -388,15 +396,21 @@ function CourseSelectStep({ selectedId, onSelect }: CourseSelectStepProps) {
 interface WizardFooterProps {
   step: number;
   canNext: boolean;
+  /** 비활성 "다음" 의 남은 조건 한 줄. */
+  nextHint: string | null;
   submitting: boolean;
+  onCancel?: () => void;
   onPrev: () => void;
   onNext: () => void;
   onStart: () => void;
 }
 
-function WizardFooter({ step, canNext, submitting, onPrev, onNext, onStart }: WizardFooterProps) {
+function WizardFooter({ step, canNext, nextHint, submitting, onCancel, onPrev, onNext, onStart }: WizardFooterProps) {
   const { t } = useTranslation('training');
+  const hintId = useId();
   return (
+    <>
+    {nextHint && <Text id={hintId} as="p" variant="caption" tone="secondary" style={{ marginTop: 'var(--space-4)', textAlign: 'end' }}>{nextHint}</Text>}
     <div onPointerDown={preserveActionPosition} className="mobile-form-actions"
       style={{
         display: "flex",
@@ -408,6 +422,7 @@ function WizardFooter({ step, canNext, submitting, onPrev, onNext, onStart }: Wi
         zIndex: 5,
       }}
     >
+      {onCancel && <Button variant="ghost" disabled={submitting} onClick={onCancel}>{t('common:button.cancel')}</Button>}
       <Button variant="ghost"
         onClick={onPrev}
         disabled={step === 1}
@@ -421,7 +436,7 @@ function WizardFooter({ step, canNext, submitting, onPrev, onNext, onStart }: Wi
         <Button variant="primary"
           onClick={onNext}
           disabled={!canNext}
-          style={{ opacity: canNext ? 1 : 0.4, cursor: canNext ? "pointer" : "not-allowed" }}
+          aria-describedby={nextHint ? hintId : undefined}
         >
           {t('footerButtons.next')}
         </Button>
@@ -431,6 +446,7 @@ function WizardFooter({ step, canNext, submitting, onPrev, onNext, onStart }: Wi
         </Button>
       )}
     </div>
+    </>
   );
 }
 
@@ -459,6 +475,7 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
     weeklySessions: 4,
   });
   const [submitting, setSubmitting] = useState(false);
+  const [runSubmitting, setRunSubmitting] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const notifyGoalChanged = usePlanGoalChangeNotifier();
 
@@ -508,10 +525,18 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
     ? calcFeasibility(selectedCourse.dist, selectedCourse.elev, selectedCourse.climbs, goalDetails, userFtp, userWeightKg, userTsb)
     : null;
 
-  const canNext =
-    step === 1 ? selectedCourseId !== null :
-    step === 2 ? goalDetails.eventDate !== "" :
-    true;
+  const nextHint =
+    step === 1 && selectedCourseId === null ? t('setupHint.selectCourse') :
+    step === 2 && goalDetails.eventDate === "" ? t('setupHint.selectDate') :
+    null;
+  const canNext = nextHint === null;
+  // 복귀 경로는 현재 종목을 유지한다 — 빠지면 GoalHub 가 기본 종목(사이클)을 보여 준다.
+  const goalsPath = `/coach/goals?sport=${discipline}`;
+  const cancel = embedded ? undefined : () => navigate(goalsPath, { replace: true });
+  // 생성 요청 중에는 취소 버튼처럼 상위 링크도 막는다 — 떠난 뒤 늦은 응답이 화면을 바꾸지 않게.
+  const blockParentLink = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (submitting || runSubmitting) event.preventDefault();
+  };
 
   if (authLoading) {
     return (
@@ -574,6 +599,7 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
     <div style={{ maxWidth: 1080, margin: "0 auto", padding: embedded ? "var(--space-4) 0 var(--space-6)" : "0 0 var(--space-12)" }}>
       {/* 공통 헤더 */}
       <div style={{ marginBottom: 'var(--space-4)', paddingTop: 28 }}>
+        {!embedded && <ParentLink to={goalsPath} label={tCommon('nav.goals')} onClick={blockParentLink} />}
         <div style={{ display: "flex", alignItems: "center", gap: 'var(--space-3)', marginBottom: "var(--space-1-5)", flexWrap: "wrap" }}>
           <Text as="div" variant="eyebrow">{eyebrowLabel}</Text>
           {!embedded && <DisciplineTabs disabledKeys={["swim"]} />}
@@ -587,7 +613,7 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
       </div>
 
       {/* Wizard (discipline에 따라 교체) */}
-      {discipline === 'run' && <RunGoalSetupWizard key="run" Stepper={Stepper} />}
+      {discipline === 'run' && <RunGoalSetupWizard key="run" Stepper={Stepper} onCancel={cancel} onSubmittingChange={setRunSubmitting} />}
       {discipline === 'swim' && <Text as="p" role="status" variant="body">{t('add.swimUnavailable')}</Text>}
       {discipline === 'bike' && (
         <>
@@ -598,6 +624,7 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
           {step === 1 && (
             <div data-testid="K3-3-2"><CourseSelectStep
               selectedId={selectedCourseId}
+              selected={selectedCourse}
               onSelect={(id, course) => { setSelectedCourseId(id); setSelectedCourse(course); }}
             /></div>
           )}
@@ -651,6 +678,8 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
           <WizardFooter
             step={step}
             canNext={canNext}
+            nextHint={nextHint}
+            onCancel={cancel}
             submitting={submitting}
             onPrev={handlePrev}
             onNext={handleNext}

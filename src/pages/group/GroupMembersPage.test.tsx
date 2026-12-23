@@ -24,6 +24,7 @@ vi.mock("../../contexts/DialogContext", () => ({
 }));
 
 vi.mock("../../hooks/useGroup", () => ({
+  useGroupMemberRole: () => ({ role: null }),
   useGroup: () => ({
     group: {
       id: "group-1",

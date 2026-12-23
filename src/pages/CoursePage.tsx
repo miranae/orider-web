@@ -2,6 +2,7 @@ import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import FirebaseSessionBoundary from "../contexts/FirebaseSessionBoundary";
 import { loadSegmentMetadata } from "../services/segmentMetadata";
 import { useDefaultSport } from "../hooks/useDefaultSport";
+import { useMediaQuery } from "../hooks/useMobile";
 import { Banana, Download, Eye, EyeOff, Flag, FlaskConical, MapPinned, Mountain, Pencil, Share2, Timer, Trash2 } from "lucide-react";
 import { lazyWithRetry as lazy } from "../utils/lazyWithRetry";
 import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense } from "react";
@@ -11,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { buildOriderSharePayload, shareOrCopy } from "../features/share/oriderShareText";
 import { localeTag } from "../utils/localeDate";
 import TabNav from "../components/TabNav";
+import ParentLink from "../components/ParentLink";
 const LabPage = lazy(() => import("./LabPage"));
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
@@ -386,6 +388,7 @@ function CoursePageContent() {
   const hostNavigate = useEmbeddedNavigation();
   const hostCapabilities = useEmbeddedHostCapabilities();
   const rideInApp = hostNavigate !== null && hostCapabilities.includes(COURSE_RIDE_CAPABILITY);
+  const singleColumn = useMediaQuery("(max-width: 64rem)"); // course-detail.css 의 .course-body 한 열 기준
   // 코스 상세 임베드(#3235)는 별도 Firebase app 을 쓴다 — 싱글턴 대신 주입된 인스턴스(#847).
   const firebaseServices = useFirebaseServices();
   const { firestore, functions } = firebaseServices;
@@ -961,25 +964,29 @@ function CoursePageContent() {
     loading: waitingForCourse, error: courseError,
     reason: courseError ? undefined : !course || course.deletedAt ? "not_found" : courseUnavailable ? "denied" : undefined,
   });
+  // 호스트가 뒤로가기를 맡지 않는 임베드에서는 웹 링크가 유일한 복귀 수단이다.
+  const parentLink = !hostBack && <ParentLink to="/explore/courses" label={t("common:nav.courses")} showInEmbed />;
+
   if (waitingForCourse) {
     return (
       <div className="site-shell" style={{ ...COURSE_PAGE_STACK_STYLE, gap: "var(--space-4)", paddingBlock: "var(--space-4)" }}>
+        {parentLink}
         <LoadingSkeleton kind="chart" />
         <LoadingSkeleton kind="list" count={3} />
       </div>
     );
   }
 
-  if (courseError) return <ErrorState title={t("error.loadFailed")} onRetry={retryCourse} />;
+  if (courseError) return <div className="site-shell">{parentLink}<ErrorState title={t("error.loadFailed")} onRetry={retryCourse} /></div>;
 
   if (courseUnavailable) {
     return (
       <div className="max-w-xl mx-auto py-16">
+        {parentLink}
         <EmptyState
           icon={<MapPinned size={ICON_SIZE.lg} />}
           title={t("error.notFound")}
           description={course?.deletedAt || course?.hidden ? t("error.deleted") : undefined}
-          actions={hostBack ? undefined : [{ label: t("button.courseList"), variant: "primary", href: "/explore/courses" }]}
         />
       </div>
     );
@@ -1027,9 +1034,101 @@ function CoursePageContent() {
     )
   );
 
+  /* Actions — 좁은 오른쪽 칸에서도 깔끔하게: 1줄 앱으로 보내기(주 동작, 칸 전체 폭),
+            2줄 좋아요·시뮬레이터·GPX·공유·신고 아이콘, 3줄 조회수와 관리(삭제·숨기기) 아이콘을 한 줄 양끝에 둔다.
+            관리 아이콘이 혼자 한 줄을 차지하지 않도록 조회수 줄 끝에 붙인다. */
+  // 한 열 배치(모바일)에서는 오른쪽 칸이 본문 맨 끝으로 밀리므로 제목·수치 바로 아래에 둔다(#2488).
+  const courseActions = (
+        <div data-testid="course-actions" style={{ ...COURSE_ACTION_STACK_STYLE, ...(singleColumn ? { paddingTop: 0, borderTop: "none" } : { marginTop: "var(--space-4)" }) }}>
+          {rideInApp && courseId ? (
+            <>
+              {/* 앱 안: 이 코스로 바로 주행(주 동작), 내 코스에 저장(보조) */}
+              <Button onClick={() => hostNavigate(courseRidePath(courseId))} variant="primary" block>
+                {t("button.rideCourse")}
+              </Button>
+              <Button onClick={() => hostNavigate(courseImportPath(courseId))} variant="secondary" block>
+                {t("button.saveToMyCourses")}
+              </Button>
+            </>
+          ) : (
+            /* 앱으로 보내기 */
+            <Button onClick={handleSendToApp} variant="primary" block>
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 18V6M12 6l-5 5M12 6l5 5"/>
+                <rect x="3" y="14" width="18" height="7" rx="2"/>
+              </svg>
+              {t("button.sendToApp")}
+            </Button>
+          )}
+
+          <div data-testid="course-action-icons" style={COURSE_INLINE_WRAP_STYLE}>
+            {/* Like */}
+            {user && (
+              <Button
+                onClick={handleToggleLike}
+                disabled={likeLoading} variant="secondary"
+                aria-pressed={liked} aria-label={t("button.likeCount", { count: course.likeCount })}
+                style={liked ? { color: "var(--lime)", borderColor: "var(--lime)" } : undefined}
+              >
+                <svg className="w-4 h-4" fill={liked ? "currentColor" : "none"} viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                </svg>
+                {t("button.likeCount", { count: course.likeCount })}
+              </Button>
+            )}
+
+            {/* 보조 동작(시뮬레이터·GPX·공유·신고)은 작은 아이콘으로 — 좋아요와 앱으로 보내기만 글자 버튼으로 둔다. */}
+            {/* 계산기는 준비 탭에 있다. 옛 /lab 주소는 계속 지원한다. */}
+            {detailTab !== "prepare" && <IconButton variant="secondary" disabled={!canPrepare} onClick={() => setDetailTab("prepare")}
+              aria-label={t("button.simulate")} title={t("button.simulate")} icon={<FlaskConical size={ICON_SIZE.md} />} />}
+
+            {/* GPX Export */}
+            <IconButton onClick={handleExportGpx} disabled={course.trackLoadState === "loading" || course.trackLoadState === "error"} variant="secondary" aria-label={t("button.export")} title={t("button.export")}
+              icon={<Download size={ICON_SIZE.md} />} />
+
+            {/* Share */}
+            <IconButton onClick={handleShare} variant="secondary" aria-label={t("button.share")} title={t("button.share")}
+              icon={<Share2 size={ICON_SIZE.md} />} />
+          </div>
+
+          {/* 조회수(작은 글씨) + 신고·관리 아이콘(작성자 삭제·관리자 숨기기)을 같은 줄 양끝에. 좁은 칸에서 신고가 혼자 줄바꿈되지 않게 여기 둔다. */}
+          <div data-testid="course-action-footer" style={COURSE_ACTION_FOOTER_STYLE}>
+            <span data-testid="course-view-count" className="text-[length:var(--fs-xs)] flex items-center" style={{ color: "var(--ink-4)", gap: "var(--space-1)" }}>
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+              {course.viewCount}
+            </span>
+
+            {(user || isOwner || isAdmin) && (
+              <div data-testid="course-action-manage" className="flex items-center" style={{ gap: "var(--space-2)" }}>
+                {user && (
+                  <IconButton onClick={() => setReportOpen(true)} variant="ghost" size="sm" aria-label={t("report.button")} title={t("report.button")}
+                    icon={<Flag size={ICON_SIZE.sm} />} />
+                )}
+                {isOwner && (
+                  <IconButton onClick={handleDelete} loading={deleting} variant="danger" size="sm"
+                    aria-label={t("button.delete")} title={t("button.delete")} icon={<Trash2 size={ICON_SIZE.sm} />} />
+                )}
+                {isAdmin && (
+                  <IconButton data-testid="O2-1" ref={unhideButtonRef}
+                    onClick={() => handleToggleHidden(course.hidden !== true)}
+                    loading={moderating} variant="secondary" size="sm"
+                    style={{ color: course.hidden === true ? "var(--lime)" : "var(--rose)", borderColor: course.hidden === true ? "var(--lime)" : "var(--rose)" }}
+                    aria-label={course.hidden === true ? t("admin.unhide") : t("admin.hide")} title={course.hidden === true ? t("admin.unhide") : t("admin.hide")}
+                    icon={course.hidden === true ? <Eye size={ICON_SIZE.sm} /> : <EyeOff size={ICON_SIZE.sm} />} />
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+  );
+
   return (
 <GlossaryProvider scopeKey={`${courseId}:${detailTab}`}>
     <div className="site-shell course-detail-surface" style={COURSE_PAGE_STACK_STYLE}>
+      {parentLink}
       {/* Toast (portal to body to avoid Leaflet stacking context) */}
       {toast && createPortal(
         <div className="fixed top-4 left-1/2 -translate-x-1/2 text-[length:var(--fs-sm)] rounded-[var(--r-lg)]" style={COURSE_TOAST_STYLE}>
@@ -1143,6 +1242,8 @@ function CoursePageContent() {
         ))}
       </div>
       </div>
+
+      {singleColumn && <Card>{courseActions}</Card>}
 
       <TabNav tabs={[{ id: "overview", label: t("detailTabs.overview"), specId: "D2-T" }, ...(canPrepare ? [{ id: "prepare", label: t("detailTabs.prepare"), specId: "D2-T" }] : []), ...(canEdit ? [{ id: "edit", label: t("button.edit"), specId: "D2-T" }] : [])]} activeTab={detailTab === "edit" && !canEdit ? "overview" : detailTab} onChange={(tab) => { setDetailTab(tab); if (tab === "edit" && canEdit) startEditing(); else setEditing(false); }} />
       {canPrepare && detailTab === "prepare" && climbSection && <Card data-testid="D2-2">{climbSection}</Card>}
@@ -1459,93 +1560,7 @@ function CoursePageContent() {
           </div>
         )}
 
-        {/* Actions — 좁은 오른쪽 칸에서도 깔끔하게: 1줄 앱으로 보내기(주 동작, 칸 전체 폭),
-            2줄 좋아요·시뮬레이터·GPX·공유·신고 아이콘, 3줄 조회수와 관리(삭제·숨기기) 아이콘을 한 줄 양끝에 둔다.
-            관리 아이콘이 혼자 한 줄을 차지하지 않도록 조회수 줄 끝에 붙인다. */}
-        <div data-testid="course-actions" style={{ ...COURSE_ACTION_STACK_STYLE, marginTop: "var(--space-4)" }}>
-          {rideInApp && courseId ? (
-            <>
-              {/* 앱 안: 이 코스로 바로 주행(주 동작), 내 코스에 저장(보조) */}
-              <Button onClick={() => hostNavigate(courseRidePath(courseId))} variant="primary" block>
-                {t("button.rideCourse")}
-              </Button>
-              <Button onClick={() => hostNavigate(courseImportPath(courseId))} variant="secondary" block>
-                {t("button.saveToMyCourses")}
-              </Button>
-            </>
-          ) : (
-            /* 앱으로 보내기 */
-            <Button onClick={handleSendToApp} variant="primary" block>
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 18V6M12 6l-5 5M12 6l5 5"/>
-                <rect x="3" y="14" width="18" height="7" rx="2"/>
-              </svg>
-              {t("button.sendToApp")}
-            </Button>
-          )}
-
-          <div data-testid="course-action-icons" style={COURSE_INLINE_WRAP_STYLE}>
-            {/* Like */}
-            {user && (
-              <Button
-                onClick={handleToggleLike}
-                disabled={likeLoading} variant="secondary"
-                aria-pressed={liked} aria-label={t("button.likeCount", { count: course.likeCount })}
-                style={liked ? { color: "var(--lime)", borderColor: "var(--lime)" } : undefined}
-              >
-                <svg className="w-4 h-4" fill={liked ? "currentColor" : "none"} viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                </svg>
-                {t("button.likeCount", { count: course.likeCount })}
-              </Button>
-            )}
-
-            {/* 보조 동작(시뮬레이터·GPX·공유·신고)은 작은 아이콘으로 — 좋아요와 앱으로 보내기만 글자 버튼으로 둔다. */}
-            {/* 계산기는 준비 탭에 있다. 옛 /lab 주소는 계속 지원한다. */}
-            {detailTab !== "prepare" && <IconButton variant="secondary" disabled={!canPrepare} onClick={() => setDetailTab("prepare")}
-              aria-label={t("button.simulate")} title={t("button.simulate")} icon={<FlaskConical size={ICON_SIZE.md} />} />}
-
-            {/* GPX Export */}
-            <IconButton onClick={handleExportGpx} disabled={course.trackLoadState === "loading" || course.trackLoadState === "error"} variant="secondary" aria-label={t("button.export")} title={t("button.export")}
-              icon={<Download size={ICON_SIZE.md} />} />
-
-            {/* Share */}
-            <IconButton onClick={handleShare} variant="secondary" aria-label={t("button.share")} title={t("button.share")}
-              icon={<Share2 size={ICON_SIZE.md} />} />
-          </div>
-
-          {/* 조회수(작은 글씨) + 신고·관리 아이콘(작성자 삭제·관리자 숨기기)을 같은 줄 양끝에. 좁은 칸에서 신고가 혼자 줄바꿈되지 않게 여기 둔다. */}
-          <div data-testid="course-action-footer" style={COURSE_ACTION_FOOTER_STYLE}>
-            <span data-testid="course-view-count" className="text-[length:var(--fs-xs)] flex items-center" style={{ color: "var(--ink-4)", gap: "var(--space-1)" }}>
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-              </svg>
-              {course.viewCount}
-            </span>
-
-            {(user || isOwner || isAdmin) && (
-              <div data-testid="course-action-manage" className="flex items-center" style={{ gap: "var(--space-2)" }}>
-                {user && (
-                  <IconButton onClick={() => setReportOpen(true)} variant="ghost" size="sm" aria-label={t("report.button")} title={t("report.button")}
-                    icon={<Flag size={ICON_SIZE.sm} />} />
-                )}
-                {isOwner && (
-                  <IconButton onClick={handleDelete} loading={deleting} variant="danger" size="sm"
-                    aria-label={t("button.delete")} title={t("button.delete")} icon={<Trash2 size={ICON_SIZE.sm} />} />
-                )}
-                {isAdmin && (
-                  <IconButton data-testid="O2-1" ref={unhideButtonRef}
-                    onClick={() => handleToggleHidden(course.hidden !== true)}
-                    loading={moderating} variant="secondary" size="sm"
-                    style={{ color: course.hidden === true ? "var(--lime)" : "var(--rose)", borderColor: course.hidden === true ? "var(--lime)" : "var(--rose)" }}
-                    aria-label={course.hidden === true ? t("admin.unhide") : t("admin.hide")} title={course.hidden === true ? t("admin.unhide") : t("admin.hide")}
-                    icon={course.hidden === true ? <Eye size={ICON_SIZE.sm} /> : <EyeOff size={ICON_SIZE.sm} />} />
-                )}
-              </div>
-            )}
-          </div>
-        </div>
+        {!singleColumn && courseActions}
       </Card>
         </aside>
       </div>
@@ -1553,16 +1568,6 @@ function CoursePageContent() {
       {canPrepare && detailTab === "prepare" && <CourseRidePlanSection courseId={courseId ?? course.id} isOwner={isOwner} user={user}
         onSignIn={() => { void signIn(); }} />}
 
-      {/* Back */}
-      {!hostBack && <div className="flex items-center">
-        <Link
-          to="/explore/courses"
-          className="text-[length:var(--fs-sm)] transition-colors hover:underline"
-          style={{ color: "var(--ink-3)", padding: "var(--space-2) var(--space-4)" }}
-        >
-          &larr; {t("button.courseList")}
-        </Link>
-      </div>}
     </div></GlossaryProvider>
   );
 }

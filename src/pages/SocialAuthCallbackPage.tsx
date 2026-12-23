@@ -9,7 +9,7 @@ import { useToast } from "../contexts/ToastContext";
 import { auth } from "../services/firebase";
 import { track } from "../services/analytics";
 import { logClientError } from "../services/errorLogger";
-import { completeSocialAuth, consumeSocialAuthState, startSocialAuth, type SocialProvider } from "../services/socialAuth";
+import { completeSocialAuth, consumeSocialAuthState, startSocialAuth, type SocialAuthContext, type SocialProvider } from "../services/socialAuth";
 import { Button } from "../theme/components";
 import { stravaSignupGuidancePath } from "../utils/stravaSignup";
 import { socialAuthReturnTo } from "../utils/socialAuthReturnTo";
@@ -21,6 +21,13 @@ type Step = "working" | "error" | "confirm-link";
 
 const SOCIAL_LINKS_PATH = withFocus("/settings/account", FOCUS_TARGETS.socialLinks);
 const INQUIRY_PATH = "/community/board?type=inquiry";
+
+function isProviderLoginCancellation(context: SocialAuthContext, params: URLSearchParams): boolean {
+  if (context.mode !== "login" || params.has("code") || params.getAll("state").length !== 1
+    || params.getAll("error").length !== 1 || params.get("error") !== "access_denied") return false;
+  return context.provider === "strava" || (context.provider === "kakao"
+    && params.getAll("error_description").length === 1 && params.get("error_description") === "User denied access");
+}
 
 /** 실패 문구를 누르면 갈 곳 — 화면 이동 경로가 있으면 그 경로, 없으면 다시 시도. */
 export function socialAuthErrorResolution(errorKey: string): { to: string } | "retry" | null {
@@ -123,12 +130,18 @@ export default function SocialAuthCallbackPage() {
 
     const code = callbackParams.get("code");
     const state = callbackParams.get("state");
-    if (!consumeSocialAuthState(state)) {
+    const request = consumeSocialAuthState(state);
+    if (!request || !state) {
       setErrorKey("socialCallback.error.denied");
       setStep("error");
       return;
     }
-    if (callbackParams.get("error") || !code || !state) {
+    if (request.context && isProviderLoginCancellation(request.context, callbackParams)) {
+      const target = cancelMeetingInviteSocialLogin(state) ?? socialAuthReturnTo(request.context.returnTo ?? "/");
+      navigate(target, { replace: true });
+      return;
+    }
+    if (callbackParams.get("error") || !code) {
       setErrorKey(callbackParams.get("error") ? "socialCallback.error.cancelled" : "socialCallback.error.generic");
       setStep("error");
       return;

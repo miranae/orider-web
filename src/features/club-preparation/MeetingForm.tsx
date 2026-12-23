@@ -5,6 +5,7 @@ import { MeetingSourceFields, MeetingSourceReview } from "./MeetingSourceReview"
 import { useTranslation } from "react-i18next";
 import { preserveActionPosition } from "../../utils/preserveActionPosition";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
+import { useDialog } from "../../contexts/DialogContext";
 import { logClientError } from "../../services/errorLogger";
 import { IndoorFollowUpCourseChanged, normalizeIndoorFollowUp } from "./indoorFollowUp";
 import { mt } from "./meetingText";
@@ -24,6 +25,8 @@ import { clearCourse, courseStartPoint } from "./meetingCoursePlan";
 import { COURSE_START_PLACE, courseStartPlaceText, kakaoMapUrl, meetingPlaceTarget, missingCourseStartLocation, placeAtCourseStart } from "./meetingPlaceMap";
 import MeetingPlaceMaps from "./MeetingPlaceMaps";
 import CoursePreparation from "./CoursePreparation";
+import { applyCourseRoute, type IndoorRouteChoice } from "./indoorCourseCatalog";
+import IndoorRouteNotice from "./IndoorRouteNotice";
 import CoursePreview, { CourseSummary } from "./CoursePreview";
 import { readMeetingChoices, rememberMeetingChoice } from "./meetingChoices";
 import { clearDraft, draftScope, readDraft, rememberSourceDraftDate, sourceMeetingDraftNamespace, writeDraft } from "./meetingDrafts";
@@ -99,6 +102,8 @@ export default function MeetingForm({
   reopenDraft,
   indoorFollowUp = false,
   initialOriginalCourseId,
+  routeChoice,
+  routeCompareFailed,
   english = false,
   focusCourseReady = false,
   focusCoursePreparation = false,
@@ -118,6 +123,9 @@ export default function MeetingForm({
   reopenDraft?: Meeting;
   indoorFollowUp?: boolean;
   initialOriginalCourseId?: string;
+  /** 후속 모임·다시 열기에서 이전 경로가 공식 경로와 다를 때. */
+  routeChoice?: IndoorRouteChoice;
+  routeCompareFailed?: boolean;
   english?: boolean;
   /** 「최종 코스 준비 중」 칩에서 들어왔을 때 접힌 코스 섹션을 펼치고 확정 칸에 초점을 둔다. */
   focusCourseReady?: boolean;
@@ -257,6 +265,9 @@ export default function MeetingForm({
   });
   const indoor = draft.venue === "indoor";
   const startLabel = indoor ? mt("출발 일시") : mt("집결 일시");
+  const requiredName = (name: string) => `${name} ${mt("(필수)")}`;
+  // 필수 항목은 모두 같은 표기를 쓴다. 입력은 required 로 따로 알리므로 화면 낭독기에는 감춘다.
+  const requiredMark = <span className="ds-field__hint" aria-hidden="true"> {mt("(필수)")}</span>;
   // 집결 장소. 위치를 아는 실외 코스를 고르면 「코스 출발 지점에서 모여요」로 출발 지점 그 자리를 집결 장소로 둔다 —
   // 집결 장소 글은 출발 지점 이름(없으면 고정 문구)이 되고, 모임 화면 카카오맵 버튼은 그 위치에 바로 핀을 꽂는다.
   // 끄면 직접 적은 이름으로 찾으므로 출발 지점 주변 지도를 열어 모일 곳의 이름을 찾게 한다
@@ -405,8 +416,37 @@ export default function MeetingForm({
   const saveScope = sourceNamespace && draft.date
     ? `${sourceMeetingDraftNamespace(sourceNamespace, draft.date)}.${draftScope(initial, false)}`
     : scope;
+  const dialog = useDialog();
+  // 버린 초안은 화면이 닫히기 전의 자동 저장으로 되살아나지 않는다.
+  const discardedRef = useRef(false);
+  const discardRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => discardRequest.current?.abort(), []);
+  const discardDraft = async () => {
+    if (discardRequest.current) return;
+    const request = new AbortController();
+    discardRequest.current = request;
+    const confirmed = await dialog.confirm(mt("작성하던 초안을 지우면 되돌릴 수 없어요. 지우고 나갈까요?"), {
+      confirmLabel: mt("초안 지우고 나가기"), destructive: true, signal: request.signal,
+    });
+    if (confirmed && !request.signal.aborted) {
+      try {
+        // 원문 모임은 날짜를 바꾸면 저장 위치가 달라진다 — 읽어 온 곳과 지금 저장하는 곳을 모두 지운다.
+        clearDraft(scope);
+        if (saveScope !== scope) clearDraft(saveScope);
+        discardedRef.current = true;
+        onClose();
+        return;
+      } catch (failure) {
+        logClientError("MeetingForm.clearDraft", new Error("Browser draft storage delete failed"), {
+          errorName: failure instanceof Error || failure instanceof DOMException ? failure.name : undefined,
+        }, firebaseServices);
+        setSaveError(mt("초안을 지우지 못했어요. 다시 시도해주세요."));
+      }
+    }
+    discardRequest.current = null;
+  };
   useEffect(() => {
-    if (recovery.error) return;
+    if (recovery.error || discardedRef.current) return;
     try {
       writeDraft(
         saveScope,
@@ -668,6 +708,14 @@ export default function MeetingForm({
     if (next.date !== undefined && next.date !== draft.date) setConfirmedSource(undefined);
     setDraft((value) => ({ ...value, ...next }));
   };
+  const routeNotice = (
+    <IndoorRouteNotice meeting={draft} choice={routeChoice} compareFailed={routeCompareFailed} disabled={saving}
+      onChoose={(from) => {
+        const next = applyCourseRoute(draft, from);
+        setDraft(next);
+        setStopText(next.courseStops?.join("\n") ?? "");
+      }} />
+  );
   const quickReopen = reopen && !fullEditor && draft.venue && draft.title.trim() &&
     !missingReopenPlace && !meetingCourseIssue(draft) && !recovery.error;
   if (quickReopen) return (
@@ -676,7 +724,7 @@ export default function MeetingForm({
       <p>{[meetingVenueLabel(draft.venue), kindLabel(draft), draft.place, `${draft.capacity}${mt("명")}`, draft.courseSource?.name].filter(Boolean).join(" · ")}</p>
       <MeetingDateTimePicker
         id="reopen-date"
-        label={startLabel}
+        label={requiredName(startLabel)}
         date={draft.date}
         time={draft.time}
         onChange={({ date = "", time }) => {
@@ -688,6 +736,7 @@ export default function MeetingForm({
         }}
       />
       {draft.date && <p>{meetingDateTimeLabel(draft.date, draft.time, locale)}</p>}
+      {routeNotice}
       {saveError && <p role="alert">{saveError}</p>}
       <div className="cp-actions">
         <Button variant="primary" loading={saving} disabled={!dateConfirmed} onClick={() => void submit()}>
@@ -869,20 +918,18 @@ export default function MeetingForm({
     <section className="cp-form-panel">
       <h2 className="cp-form-title">{mt("모임 준비하기")}</h2>
       {recovery.meeting && (
-        <p className="cp-feedback" role="status">
-          {mt(
-            "작성하던 초안을 복구했어요. 게시된 모임 내용은 아직 바뀌지 않았습니다.",
-          )}{" "}
-          <Button
-            variant="ghost"
-            onClick={() => {
-              clearDraft(scope);
-              onClose();
-            }}
-          >
-            {mt("초안 버리고 나가기")}
-          </Button>
-        </p>
+        <Stack className="mb-4">
+          <p className="cp-feedback" role="status">
+            {mt(
+              "작성하던 초안을 복구했어요. 게시된 모임 내용은 아직 바뀌지 않았습니다.",
+            )}
+          </p>
+          <Stack direction="row" justify="end">
+            <Button type="button" variant="ghost" onClick={() => void discardDraft()}>
+              {mt("초안 버리고 나가기")}
+            </Button>
+          </Stack>
+        </Stack>
       )}
       {saveError && (
         <div className="cp-error" role="alert">
@@ -917,7 +964,7 @@ export default function MeetingForm({
             patch(change);
           }} />}
         {!indoorFollowUp && !externalOnly && <fieldset className="cp-venue-choice" aria-describedby="meeting-venue-hint">
-          <legend className="sr-only">{mt("실내 / 실외")}</legend>
+          <legend className="ds-field__label">{mt("실내 / 실외")}{requiredMark}</legend>
           <div className="cp-venue-options">
             {MEETING_VENUE_OPTIONS.map((option) => (
               <label key={option.value} className="cp-venue-option">
@@ -939,7 +986,7 @@ export default function MeetingForm({
           <p id="meeting-venue-hint" className="cp-muted">
             {existing && !initial.venue && !draft.venue
               ? mt("이 모임은 아직 실내·실외가 정해지지 않았어요. 저장하려면 선택해주세요.")
-              : mt(MEETING_VENUE_OPTIONS.find((option) => option.value === draft.venue)?.hint ?? "실내 모임만 앱 실내 라이딩의 신청한 모임에 나타납니다.")}
+              : mt(MEETING_VENUE_OPTIONS.find((option) => option.value === draft.venue)?.hint ?? "실내 모임으로 만들면, 신청한 사람의 앱 실내 라이딩에 이 모임이 표시돼요.")}
           </p>
         </fieldset>}
         {pendingVenue && (
@@ -962,10 +1009,10 @@ export default function MeetingForm({
             </div>
           </section>
         )}
-        <Field label={startLabel} htmlFor="meeting-date">
+        <Field label={requiredName(startLabel)} htmlFor="meeting-date">
           <MeetingDateTimePicker
             id="meeting-date"
-            label={startLabel}
+            label={requiredName(startLabel)}
             date={draft.date}
             time={draft.time}
             error={fixTarget === "date" ? saveError : undefined}
@@ -986,7 +1033,7 @@ export default function MeetingForm({
           <p role="status">{journeyText("departure.scheduleReset")}</p>}
         {!indoor && (
           <Field
-            label={mt("집결 장소")}
+            label={<>{mt("집결 장소")}{!conversion && requiredMark}</>}
             htmlFor={atCourseStart ? undefined : "meeting-place"}
             hint={placeHint}
             error={fixTarget === "place" ? saveError : undefined}
@@ -1014,7 +1061,7 @@ export default function MeetingForm({
                 maxLength={300}
                 required={!conversion}
                 invalid={fixTarget === "place"}
-                placeholder={conversion ? undefined : mt("필수 · 모이는 곳")}
+                placeholder={conversion ? undefined : mt("모이는 곳")}
                 value={draft.place}
                 onChange={(e) => {
                   setEditingCustomPlace(true);
@@ -1025,7 +1072,7 @@ export default function MeetingForm({
             )}
           </Field>
         )}
-        <Field label={mt("모임 이름")} htmlFor="meeting-title">
+        <Field label={<>{mt("모임 이름")}{requiredMark}</>} htmlFor="meeting-title">
           <Input
             id="meeting-title"
             maxLength={300}
@@ -1035,7 +1082,7 @@ export default function MeetingForm({
           />
         </Field>
         <section className="cp-course-section">
-          <h3 className="ds-field__label">{draft.venue === "outdoor" ? journeyText("journey.optionalCourse") : mt("코스")}</h3>
+          <h3 className="ds-field__label">{draft.venue === "outdoor" ? journeyText("journey.optionalCourse") : <>{mt("코스")}{indoor && requiredMark}</>}</h3>
           {indoorFollowUp && !draft.courseSource && <Alert variant="info">{journeyText("indoorFollowUp.chooseCourse")}</Alert>}
         <CoursePreparation
           meeting={completeDraft()}
@@ -1068,8 +1115,9 @@ export default function MeetingForm({
           initialMode={existing ? undefined : choices.courseMode}
           onModeChoose={(courseMode) => rememberMeetingChoice(choicesUid, { courseMode })}
         />
+          {routeNotice}
         </section>
-        {indoorFollowUp && <Field label={journeyText("indoorFollowUp.duration")} htmlFor="indoor-follow-up-minutes">
+        {indoorFollowUp && <Field label={<>{journeyText("indoorFollowUp.duration")}{requiredMark}</>} htmlFor="indoor-follow-up-minutes">
           <Input id="indoor-follow-up-minutes" type="number" min={1} step={1} required
             value={indoorMinutes} onChange={event => setIndoorMinutes(event.target.value)} />
         </Field>}
@@ -1098,7 +1146,7 @@ export default function MeetingForm({
             </Select>
           </Field>
           {draft.kindId === "custom" && (
-            <Field label={mt("모임 종류 이름")} htmlFor="meeting-kind-name">
+            <Field label={<>{mt("모임 종류 이름")}{requiredMark}</>} htmlFor="meeting-kind-name">
               <Input
                 id="meeting-kind-name"
                 required
@@ -1108,7 +1156,7 @@ export default function MeetingForm({
               />
             </Field>
           )}
-          {!externalEdit && !externalOnly && <Field label={mt("정원")} htmlFor="meeting-capacity">
+          {!externalEdit && !externalOnly && <Field label={<>{mt("정원")}{(!conversion || sourceDirect) && requiredMark}</>} htmlFor="meeting-capacity">
             <Input
               id="meeting-capacity"
               max={200}
@@ -1239,7 +1287,7 @@ export default function MeetingForm({
             </Field>
             {draft.joins.slice(1).map((join) => (
               <div className="cp-form-grid" key={join.id}>
-                <Field label={mt("합류 장소")} htmlFor={`place-${join.id}`}>
+                <Field label={<>{mt("합류 장소")}{requiredMark}</>} htmlFor={`place-${join.id}`}>
                   <Input
                     id={`place-${join.id}`}
                     maxLength={300}
@@ -1256,10 +1304,10 @@ export default function MeetingForm({
                     }
                   />
                 </Field>
-                <Field label={mt("합류 시각")} htmlFor={`time-${join.id}`}>
+                <Field label={requiredName(mt("합류 시각"))} htmlFor={`time-${join.id}`}>
                   <MeetingDateTimePicker
                     id={`time-${join.id}`}
-                    label={mt("합류 시각")}
+                    label={requiredName(mt("합류 시각"))}
                     time={join.time}
                     error={join.time && join.time < draft.time ? mt("집결 시각보다 일러요.") : undefined}
                     onChange={({ time }) =>

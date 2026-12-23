@@ -115,6 +115,17 @@ export function describePmcHistory(
   })
 }
 
+/**
+ * 전체 이력에 훈련 부하 기록이 하나도 없다고 확정할 수 있는지.
+ * 휴식으로 0 에 가까워진 계정은 과거의 일 부하나 남은 CTL·ATL 이 있어 여기에 해당하지 않는다.
+ * 첫 활동부터의 서버 정본(`canonical`)이 아니거나 계산이 끝나지 않은 날이 있으면 "없음"으로 보지 않는다.
+ * `points` 는 반드시 전체 이력이어야 한다 — 기간만 잘라 넘기지 않는다.
+ */
+export function hasNoLoadRecord(points: readonly PmcHistoryPoint[], canonical: boolean): boolean {
+  return canonical && points.length > 0 && points.every(point => point.dailyLoad === 0 && !point.ctl && !point.atl
+    && (point.calculationStatus === 'server' || point.calculationStatus === 'derived'))
+}
+
 export interface PmcBucket {
   key: string
   startDate: string

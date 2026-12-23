@@ -26,7 +26,17 @@
 
 @media (max-width: 36rem) {
   .segment-surface .segment-map-tools { left: var(--space-2); right: var(--space-2); min-width: 0; }
-  .segment-surface .segment-heatmap-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; min-width: 0; }
+  /* 첫 화면에 목록 첫 행이 보이도록 부제를 접고 간격과 지도 높이를 줄인다(#2518). */
+  .segment-surface .segment-explore-subtitle { display: none; }
+  .segment-surface .segment-explore-controls { padding-bottom: var(--space-2); }
+  .segment-surface .segment-explore-controls > * + * { margin-block-start: var(--space-2); margin-block-end: 0; }
+  .segment-surface .segment-explore-map { height: clamp(7.5rem, calc(100dvh - 39.5rem - env(safe-area-inset-bottom, 0px)), 40vh); }
+  .segment-surface :is(.segment-explore-categories, .segment-explore-list-tabs) { flex-wrap: nowrap; overflow-x: auto; }
+  .segment-surface :is(.segment-explore-categories, .segment-explore-list-tabs) > * { flex-shrink: 0; }
+  .segment-surface .segment-list-metrics { font-size: var(--fs-xs); }
+  .segment-surface .segment-explore-list { padding-top: var(--space-2); }
+  /* 낮아진 지도에서 설명 상자가 목록을 덮지 않게 도구 영역 안에서 스크롤한다. */
+  .segment-surface .segment-map-tools { max-height: calc(100% - var(--space-4)); overflow-y: auto; }
   .segment-surface .segment-map-tools .segment-map-option { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
   .segment-surface .segment-map-tools .segment-map-note { max-width: 100%; box-sizing: border-box; }
 }

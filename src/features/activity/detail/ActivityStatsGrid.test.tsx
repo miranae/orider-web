@@ -93,8 +93,6 @@ function renderGrid(state: UseActivityMetricsState, extra?: { showElevation?: bo
       avgSpeedImplausible={false}
       maxSpeedImplausible={false}
       showElevation={extra?.showElevation ?? true}
-      distVal={(meters) => (meters / 1_000).toFixed(1)}
-      distUnit="km"
       speedVal={(kph) => kph.toFixed(1)}
       speedUnit="km/h"
       elevVal={(meters) => Math.round(meters)}
@@ -113,11 +111,11 @@ describe("ActivityStatsGrid", () => {
     renderGrid(missingState);
 
     expect(cellTexts()).toEqual([
-      "거리18.4km기기 요약",
-      "이동 시간1h 51m",
-      "평균 페이스5'00\"/km기기 요약",
+      "거리18.40 km기기 요약",
+      "이동 시간1:51:00",
+      "평균 페이스5:00/km기기 요약",
       "최고 페이스3'20\"/km기기 요약",
-      "획득 고도240m기기 요약",
+      "획득 고도240 m기기 요약",
       "평균 심박수158bpm최대 181기기 요약",
       "러닝 파워310W기기 요약",
       "케이던스178spm기기 요약",
@@ -129,11 +127,11 @@ describe("ActivityStatsGrid", () => {
     renderGrid(readyState({}));
 
     expect(cellTexts()).toEqual([
-      "거리20.0km",
-      "이동 시간1h 51m",
-      "평균 페이스6'00\"/km",
+      "거리20.00 km",
+      "이동 시간1:51:00",
+      "평균 페이스6:00/km",
       "최고 페이스4'00\"/km",
-      "획득 고도300m하강 280m",
+      "획득 고도300 m하강 280m",
       "평균 심박수150bpm최대 175",
       "러닝 파워300W",
       "케이던스170spm",

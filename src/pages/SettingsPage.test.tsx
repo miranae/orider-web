@@ -127,6 +127,7 @@ describe("SettingsPage", () => {
       { authenticated: true, route: "/ko/settings/account" },
     );
     expect(await screen.findByText("계정 관리")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "프로필로 돌아가기" })).toHaveAttribute("href", "/ko/athlete/me");
     await user.click(screen.getByRole("button", { name: "계정 삭제 안내 및 요청" }));
     expect(await screen.findByRole("heading", { name: "계정 삭제 요청 페이지" })).toBeInTheDocument();
   });

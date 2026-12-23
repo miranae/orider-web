@@ -5,7 +5,6 @@
 .cp-app h2 { font-size: var(--ft-title-size); font-weight: 700; line-height: 1.45; letter-spacing: -.025em; }
 .cp-app h3 { font-size: var(--fs-md); font-weight: 650; }
 .cp-app p { line-height: 1.65; }
-.cp-avatar { display:grid; place-items:center; border-radius:50%; background:var(--bg-2); color:var(--ink-2); font-weight:600; width:calc(var(--space-7) + var(--space-1)); height:calc(var(--space-7) + var(--space-1)); flex-shrink:0; }
 .cp-section-heading { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); }
 .cp-heading-with-edit { display:flex; align-items:center; gap:var(--space-1); min-width:0; }
 .cp-muted { color:var(--ink-2); font-size:var(--fs-sm); }
@@ -22,7 +21,6 @@
 .cp-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-4); }
 .cp-announcement { padding-block:var(--space-4); border-bottom:1px solid var(--line-soft); display:grid; gap:var(--space-2); font-size:var(--fs-sm); }
 .cp-announcement:last-child { border-bottom:0; }
-.cp-avatar { width:var(--space-8); height:var(--space-8); font-size:var(--fs-xs); }
 .cp-eyebrow { font-size:var(--fs-xs); font-weight:650; color:var(--color-primary-dark); letter-spacing:.04em; }
 .cp-form-panel { max-width:48rem; margin:auto; background:var(--bg-1); padding:var(--space-6); border-radius:var(--r-md); }
 .cp-form-panel>.cp-section-heading { margin-bottom:var(--space-6); }
@@ -39,7 +37,7 @@
 .cp-roster .ds-chip { font-size:var(--fs-xs); }
 .cp-roster--waiting { grid-template-columns:minmax(0,1fr); }
 .cp-wait-number { width:var(--space-6); height:var(--space-6); border-radius:50%; display:grid; place-items:center; background:var(--bg-2); color:var(--ink-2); }
-@media(max-width:36rem) { .cp-roster-grid { grid-template-columns:minmax(0,1fr); } .cp-roster .cp-avatar { display:none; } .cp-roster { column-gap:var(--space-3); } .cp-roster li { align-content:center; } }
+@media(max-width:36rem) { .cp-roster-grid { grid-template-columns:minmax(0,1fr); } .cp-roster .cp-avatar-slot { display:none; } .cp-roster { column-gap:var(--space-3); } .cp-roster li { align-content:center; } }
 
 /* 소개와 참석을 함께 보고, 작은 화면에서는 모집 안내부터 순서대로 읽는다. */
 .cp-form-actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--space-3); background:var(--bg-1); padding-block:var(--space-3); z-index:5; }
@@ -111,7 +109,6 @@
 .cp-meeting-sidebar .cp-roster-grid>section+section { padding-top:var(--space-4); border-top:1px solid var(--line-soft); }
 .cp-product .cp-roster { gap:var(--space-1) var(--space-3); }
 .cp-product .cp-roster li { font-size:var(--ft-body-size); padding-block:var(--space-2); overflow-wrap:anywhere; }
-.cp-product .cp-roster .cp-avatar { width:var(--space-7); height:var(--space-7); font-size:var(--fs-xs); color:var(--color-primary-dark); }
 .cp-product .cp-roster-grid h3 { margin-bottom:var(--space-2); }
 .cp-product .cp-meeting-main>.ds-card,.cp-product .cp-manage .ds-card { display:grid; gap:var(--space-3); }
 .cp-product .cp-meeting-detail [id^="meeting-"] { scroll-margin-top:var(--space-8); }

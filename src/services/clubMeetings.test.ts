@@ -208,3 +208,13 @@ it("sends the opaque delegated meeting cursor and the versioned delegation reque
   expect(httpsCallable).toHaveBeenLastCalledWith(expect.anything(), "setClubMeetingDelegate");
   expect(api.call).toHaveBeenLastCalledWith(request);
 });
+
+it("예정 조회만 upcoming 을 보내고 기존 조회에는 필드를 넣지 않는다", async () => {
+  api.call.mockResolvedValue({ data: { meetings: [], nextCursor: null } });
+  const services = { auth: { currentUser: { uid: "member" } }, functions: {}, ensureAppCheckReady: vi.fn() } as unknown as FirebaseServices;
+  const { listClubMeetings } = createClubMeetingsApi(services);
+  await listClubMeetings("club", "signed", true);
+  expect(api.call).toHaveBeenLastCalledWith({ groupId: "club", upcoming: true, cursor: "signed" });
+  await listClubMeetings("club", "legacy-id");
+  expect(api.call.mock.lastCall![0]).toStrictEqual({ groupId: "club", cursor: "legacy-id" });
+});

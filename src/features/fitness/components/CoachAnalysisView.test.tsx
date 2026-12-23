@@ -141,4 +141,24 @@ describe("CoachAnalysisView", () => {
     expect(screen.getByText("28일 커브")).toBeInTheDocument();
     expect(screen.queryByTestId("coach-analysis-insufficient")).not.toBeInTheDocument();
   });
+
+  it("offers the coach question only when there are records, and says how to make them otherwise", () => {
+    const rendered = view();
+    expect(screen.getByRole("button", { name: "analysis.concise.askPlan" })).toBeInTheDocument();
+    rendered.unmount();
+
+    mocks.power.mockReturnValue(ready({ periods: [powerPeriod({}, 0), powerPeriod({}, 0)] }));
+    mocks.training.mockReturnValue(ready({ periods: [trainingPeriod([0, 0, 0, 0, 0], 0), trainingPeriod([0, 0, 0, 0, 0], 0)] }));
+    view();
+    expect(screen.queryByRole("button", { name: "analysis.concise.askPlan" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("coach-analysis-next")).toHaveTextContent("analysis.concise.noRecords");
+  });
+
+  it.each(["loading", "error"])("does not call a %s request an empty history", (state) => {
+    mocks.power.mockReturnValue({ state, response: null, retry: vi.fn() });
+    mocks.training.mockReturnValue({ state, response: null, retry: vi.fn() });
+    view();
+    expect(screen.queryByRole("button", { name: "analysis.concise.askPlan" })).not.toBeInTheDocument();
+    expect(screen.queryByText("analysis.concise.noRecords")).not.toBeInTheDocument();
+  });
 });

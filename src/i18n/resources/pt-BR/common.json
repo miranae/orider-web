@@ -233,7 +233,6 @@
     "friendRequests": "{{count}} solicitações de amizade recebidas",
     "aboutOrider": "Sobre o Orider",
     "profile": "Perfil",
-    "account": "Conta",
     "mainNavAria": "Navegação principal",
     "clubs": "Clubes",
     "goals": "Metas",
@@ -465,6 +464,8 @@
       "monthlyDescription": "Use a distância das suas atividades para buscar uma meta de 300, 500 ou 1.000 km.",
       "monthlyProgressLabel": "Progresso do desafio mensal de distância",
       "monthlyRemaining": "Faltam {{distance}} km",
+      "monthlySoFar": "{{distance}} km neste mês",
+      "monthlyDaysLeft": "Dias restantes: {{days}}",
       "monthlyCompleted": "Meta mensal concluída",
       "joinTier": "Participar de {{tier}} km",
       "joined": "Participando",
@@ -638,5 +639,17 @@
     "posts": "Posts"
   },
   "notif.delete": "Excluir notificação",
-  "notif.deleteFailed": "Não foi possível excluir a notificação. Tente novamente em instantes."
+  "notif.deleteFailed": "Não foi possível excluir a notificação. Tente novamente em instantes.",
+  "courseSearch.searching": "Pesquisando…",
+  "courseSearch.failed": "Não foi possível pesquisar. Mostrando apenas os percursos já carregados.",
+  "courseSearch.empty": "Nenhum resultado para \"{{query}}\"",
+  "pageTitle": {
+    "terms": "Termos de Serviço",
+    "privacy": "Política de Privacidade",
+    "communityGuidelines": "Diretrizes da Comunidade",
+    "stravaTerms": "Adendo de Migração e Integração de Dados do Strava",
+    "accountDeletion": "Excluir conta e dados",
+    "aiCoachPolicy": "Política de dados do treinador IA",
+    "partnership": "Participe"
+  }
 }

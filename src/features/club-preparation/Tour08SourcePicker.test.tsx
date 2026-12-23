@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ClubMeetingSourceResult, GetClubMeetingSourceDraft } from "../../services/clubMeetingSourceContract";
 import { logClientError } from "../../services/errorLogger";
 import { Tour08SourcePicker } from "./Tour08SourcePicker";
+import { selectTour08Departure } from "./tour08Recovery";
 import { parseTour08Source } from "./tour08Source";
 
 vi.mock("../../services/errorLogger", () => ({ logClientError: vi.fn() }));
@@ -72,6 +73,18 @@ describe("Tour08 URL", () => {
   });
 });
 
+it("keeps saved departure edits and separates drafts by product", () => {
+  const edits = { "6654:": { timetable: "" }, "6654:265727": { timetable: "Saved departure" } };
+  const recovery = { url: product, selected: "", edits };
+
+  expect(selectTour08Departure(recovery, departureLink, "").edits).toEqual(edits);
+  expect(selectTour08Departure(recovery, departureLink.replace("6654", "8687"), "").edits).toEqual(edits);
+  expect(selectTour08Departure(recovery, product, "265726").edits).toEqual({
+    "6654:265726": { timetable: "" },
+    "6654:265727": { timetable: "Saved departure" },
+  });
+});
+
 describe("Tour08 source review", () => {
   it("sends only an explicit selection and hands the past sample's distinct schedule to common preview", async () => {
     const { getSourceDraft, onReview } = setup();
@@ -113,6 +126,50 @@ describe("Tour08 source review", () => {
         courseCandidate: draft.snapshot.fields.courseSummary,
       }),
     });
+  });
+
+  it.each(["list", "link"])("carries manual edits into a departure selected by %s", async route => {
+    const picker = setup();
+    picker.getSourceDraft.mockResolvedValueOnce({
+      result: "unavailable", reason: "SELECTION_UNVERIFIED", retryable: true, manualCompletion: true,
+    });
+    paste(product);
+    click("여행공방 조회");
+    fireEvent.click(await screen.findByRole("button", { name: "일정 직접 입력" }));
+    fill("상품 출발일", "2026-12-26");
+    fill("확인한 일정표", "직접 작성한 일정");
+    fill("추천 코스 후보", "북쪽 코스");
+    fill("라이딩 시작", "2026-12-27T15:40");
+    fill("라이딩 출발 장소", "영주역");
+    fill("라이딩 복귀", "2026-12-27T18:10");
+    fill("재집결 장소", "영주역");
+
+    if (route === "list") {
+      picker.getSourceDraft.mockResolvedValueOnce(list);
+      click("다시 조회");
+      await screen.findByRole("combobox");
+      fill("출발 회차", "265727");
+    } else {
+      paste(departureLink.replace("265727", "2"));
+      paste(departureLink);
+    }
+    picker.unmount();
+    render(<Tour08SourcePicker {...picker.props} />);
+    picker.getSourceDraft.mockResolvedValueOnce(draft);
+    click("여행공방 조회");
+    expect(await screen.findByLabelText("확인한 일정표")).toHaveValue("직접 작성한 일정");
+    click("공통 미리보기로");
+    expect(picker.onReview).toHaveBeenCalledWith({
+      draft,
+      schedule: expect.objectContaining({ departureDate: "2026-12-27", courseCandidate: "북쪽 코스", regroupPlace: "영주역" }),
+    });
+
+    paste(departureLink.replace("265727", "265726"));
+    picker.getSourceDraft.mockResolvedValueOnce({
+      ...draft, source: { ...draft.source, selNum: "265726" },
+    });
+    click("여행공방 조회");
+    expect(await screen.findByLabelText("확인한 일정표")).toHaveValue("");
   });
 
   it("opens an already linked terminal meeting for the same normalized departure", async () => {

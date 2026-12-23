@@ -21,12 +21,3 @@ export function storedActivityLoad(activity: Activity, metrics?: Pick<ActivityMe
   const value = candidates.find(candidate => candidate === 0 || isSaneTss(candidate));
   return value == null ? null : Math.round(value);
 }
-
-/** 활동 이름 — 저장된 제목·설명만 쓰고, 없으면 null. */
-export function storedActivityName(activity: Activity): string | null {
-  const record = activity as Activity & { name?: unknown };
-  const name = typeof record.name === "string" ? record.name.trim() : "";
-  if (name) return name;
-  const description = typeof activity.description === "string" ? activity.description.trim() : "";
-  return description || null;
-}

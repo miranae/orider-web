@@ -1,3 +1,4 @@
+import Avatar from "../../components/Avatar";
 import { useEmbeddedContent } from "../../embedded/surfaceLoading";
 import { lazyWithRetry as lazy } from "../../utils/lazyWithRetry";
 import { publicEventUrl } from "../../features/event/share/publicEventUrl";
@@ -142,7 +143,7 @@ export default function EventDetailPage() {
   const pendingSend = useRef<object | null>(null);
   const [showStartConfirm, setShowStartConfirm] = useState(false);
   const [recentParticipants, setRecentParticipants] = useState<RecentParticipant[]>([]);
-  const [recentParticipantsStatus, setRecentParticipantsStatus] = useState<"loading" | "ready" | "pending" | "error" | "unavailable">("loading");
+  const [recentParticipantsStatus, setRecentParticipantsStatus] = useState<"loading" | "ready" | "pending" | "error">("loading");
   const [previewAttempt, setPreviewAttempt] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [followingEvent, setFollowingEvent] = useState(false);
@@ -481,7 +482,8 @@ export default function EventDetailPage() {
     setRecentParticipants([]);
     setRecentParticipantsStatus("loading");
     if (!eventId || !event?.type || event.id !== eventId) return;
-    if (event.type === "GROUP_RIDE") { setRecentParticipantsStatus("unavailable"); return; }
+    // 그룹 라이딩은 공개 참가자 정보를 제공하지 않아 구역 자체를 그리지 않는다.
+    if (event.type === "GROUP_RIDE") return;
     let cancelled = false;
     const owner = auth.currentUser;
     const deadline = Date.now() + 12_000;
@@ -673,7 +675,7 @@ export default function EventDetailPage() {
     }
   })();
 
-  const fillPct = event.maxParticipants && participantCount != null
+  const fillPct = event.maxParticipants && event.maxParticipants > 0 && participantCount != null
     ? Math.min(100, Math.round((participantCount / event.maxParticipants) * 100))
     : null;
   const activeGroupId = shouldShowHostGroupCard(groupId, group?.id, groupLoading, groupInactive, !!groupError) ? groupId : undefined;
@@ -691,13 +693,24 @@ export default function EventDetailPage() {
     ...(distanceM == null ? [] : [{ label: t("shareCard.metric.distance"), value: `${(distanceM / 1000).toFixed(1)} km` }]),
     ...(gainM == null ? [] : [{ label: t("shareCard.metric.elevation"), value: `${Math.round(gainM).toLocaleString()} m` }]),
   ];
+  // 그룹 라이딩은 대회용 항목을 채우지 않는다 — 값이 없는 칸은 빼고, 대회 화면은 「—」 칸을 그대로 둔다. 0 은 값이다.
+  const groupRide = event.type === "GROUP_RIDE";
+  const hasHighM = typeof highM === "number" && Number.isFinite(highM);
+  const hasEntryFee = event.entryFee != null && Number.isFinite(event.entryFee);
   const metrics = [
     { label: t("detail.metric.distance"), value: distanceM == null ? "—" : (distanceM / 1000).toFixed(1), unit: "km", explanation: t(courseData ? "detail.metric.distanceGpx" : "detail.metric.distanceLinked") },
     { label: t("detail.metric.elevationGain"), value: gainM == null ? "—" : Math.round(gainM).toString(), unit: "m", explanation: t("detail.metric.elevationGainHelp") },
-    { label: t("detail.metric.maxElevation"), value: typeof highM === "number" && Number.isFinite(highM) ? Math.round(highM).toString() : "—", unit: "m", explanation: t("detail.metric.maxElevationHelp") },
+    { label: t("detail.metric.maxElevation"), value: hasHighM ? Math.round(highM).toString() : "—", unit: "m", explanation: t("detail.metric.maxElevationHelp") },
     { label: t("detail.metric.participants"), value: participantCount == null ? "—" : event.maxParticipants ? `${participantCount}/${event.maxParticipants}` : `${participantCount} / ${t("capacity.unlimited")}`, unit: t("detail.unit.person") },
     { label: t("detail.metric.fillRate"), value: fillPct == null ? "—" : fillPct.toString(), unit: "%" },
-  ];
+  ].filter(metric => !groupRide || metric.value !== "—");
+  const registrationRows = [
+    { key: "categories", label: t("label.categories"), value: event.categories?.length ? event.categories.map((c) => c.name).filter(Boolean).join(" / ") : "" },
+    { key: "entryFee", label: t("label.entryFee"), value: hasEntryFee ? `₩ ${event.entryFee!.toLocaleString(localeTag())}` : "" },
+    { key: "cutoff", label: <InfoTip title={t("label.cutoff")} content={t("detail.cutoffHelp")} label={t("label.cutoff")}>{t("label.cutoff")}</InfoTip>, value: event.cutoffMs ? t("detail.cutoffHours", { count: Math.round(event.cutoffMs / 3_600_000) }) : "" },
+    { key: "bib", label: t("label.bibDistribution"), value: event.bibStartTime ?? "" },
+  ].filter(row => !groupRide || row.value !== "");
+  const showRecruitmentCount = !groupRide || participantCount != null;
   const hasDetailedBody = courses.length > 1 || (courseData != null && elevationData.length > 0)
     || waypointRows.length > 0 || Boolean(event.description);
   const canOperate = eventPermissions(user?.uid, event, participantRole && participantRole.uid === user?.uid && participantRole.eventId === eventId ? participantRole.role : null).canEnter;
@@ -845,7 +858,7 @@ export default function EventDetailPage() {
               </div>
             </div>
 
-            <div className="event-detail-metrics" data-testid="D4-summary">
+            {metrics.length > 0 && <div className="event-detail-metrics" data-testid="D4-summary">
               {metrics.map(metric => (
                 <div key={metric.label} className="event-detail-metric">
                   <Text as="div" variant="caption" tone="tertiary">
@@ -857,7 +870,7 @@ export default function EventDetailPage() {
                   </div>
                 </div>
               ))}
-            </div>
+            </div>}
           </div>
         </Card>
         <EventDetailNavigation eventId={eventId!} live={event.status === "LIVE"} results={event.status === "LIVE" || event.status === "FINISHED"} />
@@ -1143,65 +1156,49 @@ export default function EventDetailPage() {
             </Card>
           )}
           {/* 참가 현황 */}
-          <Card padding="none" style={{ padding: "var(--space-4)" }}>
+          {(showRecruitmentCount || registrationRows.length > 0) && <Card padding="none" style={{ padding: "var(--space-4)" }}>
             <h2 className="text-[length:var(--fs-sm)] font-semibold mb-2" style={{ color: "var(--ink-1)" }}>{t("label.recruitmentStatus")}</h2>
-            <div className="flex items-baseline" style={{ gap: "var(--space-1-5)" }}>
-              <span style={{ fontSize: "var(--fs-3xl)", fontWeight: 600, color: "var(--ink-0)" }}>{participantCount ?? "—"}</span>
-              {event.maxParticipants ? (
-                <Text variant="unit" style={{ color: "var(--ink-3)" }}>/ {event.maxParticipants}{t("detail.unit.person")}</Text>
-              ) : (
-                <Text variant="unit" style={{ color: "var(--ink-3)" }}>{t("detail.unit.person")} / {t("capacity.unlimited")}</Text>
+            {showRecruitmentCount && <>
+              <div className="flex items-baseline" style={{ gap: "var(--space-1-5)" }}>
+                <span style={{ fontSize: "var(--fs-3xl)", fontWeight: 600, color: "var(--ink-0)" }}>{participantCount ?? "—"}</span>
+                {event.maxParticipants ? (
+                  <Text variant="unit" style={{ color: "var(--ink-3)" }}>/ {event.maxParticipants}{t("detail.unit.person")}</Text>
+                ) : (
+                  <Text variant="unit" style={{ color: "var(--ink-3)" }}>{t("detail.unit.person")} / {t("capacity.unlimited")}</Text>
+                )}
+              </div>
+              {fillPct != null && event.maxParticipants && (
+                <>
+                  <div style={{ marginTop: "var(--space-2)", height: 4, background: "var(--bg-3)", borderRadius: "var(--r-sm)", overflow: "hidden" }}>
+                    <div
+                      style={{
+                        width: `${fillPct}%`,
+                        height: "100%",
+                        background: fillPct > 80 ? "var(--amber)" : "var(--lime)",
+                      }}
+                    />
+                  </div>
+                  <div className="text-[length:var(--fs-xs)]" style={{ color: "var(--ink-3)", marginTop: "var(--space-1-5)", fontFamily: "var(--font-mono)" }}>
+                    {t("label.fillRate")} {fillPct}% · {t("label.remaining")} {Math.max(0, event.maxParticipants - (participantCount ?? 0))}{t("detail.unit.person")}
+                  </div>
+                </>
               )}
-            </div>
-            {fillPct != null && event.maxParticipants && (
-              <>
-                <div style={{ marginTop: "var(--space-2)", height: 4, background: "var(--bg-3)", borderRadius: "var(--r-sm)", overflow: "hidden" }}>
-                  <div
-                    style={{
-                      width: `${fillPct}%`,
-                      height: "100%",
-                      background: fillPct > 80 ? "var(--amber)" : "var(--lime)",
-                    }}
-                  />
-                </div>
-                <div className="text-[length:var(--fs-xs)]" style={{ color: "var(--ink-3)", marginTop: "var(--space-1-5)", fontFamily: "var(--font-mono)" }}>
-                  {t("label.fillRate")} {fillPct}% · {t("label.remaining")} {Math.max(0, event.maxParticipants - (participantCount ?? 0))}{t("detail.unit.person")}
-                </div>
-              </>
-            )}
-            <div
+            </>}
+            {registrationRows.length > 0 && <div
               className="flex flex-col"
-              style={{ borderTop: "1px solid var(--line-soft)", marginTop: "var(--space-3)", paddingTop: 14, gap: 'var(--space-2)', fontSize: "var(--fs-xs)" }}
+              style={showRecruitmentCount ? { borderTop: "1px solid var(--line-soft)", marginTop: "var(--space-3)", paddingTop: 14, gap: 'var(--space-2)', fontSize: "var(--fs-xs)" } : { gap: 'var(--space-2)', fontSize: "var(--fs-xs)" }}
             >
-              <div className="flex justify-between">
-                <span style={{ color: "var(--ink-3)" }}>{t("label.categories")}</span>
-                <span style={{ color: "var(--ink-1)", fontFamily: "var(--font-mono)" }}>
-                  {event.categories && event.categories.length > 0
-                    ? event.categories.map((c) => c.name).join(" / ")
-                    : "—"}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span style={{ color: "var(--ink-3)" }}>{t("label.entryFee")}</span>
-                <span style={{ color: "var(--ink-1)", fontFamily: "var(--font-mono)" }}>
-                  {event.entryFee != null ? `₩ ${event.entryFee.toLocaleString(localeTag())}` : "—"}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span style={{ color: "var(--ink-3)" }}><InfoTip title={t("label.cutoff")} content={t("detail.cutoffHelp")} label={t("label.cutoff")}>{t("label.cutoff")}</InfoTip></span>
-                <span style={{ color: "var(--ink-1)", fontFamily: "var(--font-mono)" }}>
-                  {event.cutoffMs ? t("detail.cutoffHours", { count: Math.round(event.cutoffMs / 3_600_000) }) : "—"}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span style={{ color: "var(--ink-3)" }}>{t("label.bibDistribution")}</span>
-                <span style={{ color: "var(--ink-1)", fontFamily: "var(--font-mono)" }}>{event.bibStartTime ?? "—"}</span>
-              </div>
-            </div>
-          </Card>
+              {registrationRows.map(row => (
+                <div key={row.key} className="flex justify-between">
+                  <span style={{ color: "var(--ink-3)" }}>{row.label}</span>
+                  <span style={{ color: "var(--ink-1)", fontFamily: "var(--font-mono)" }}>{row.value || "—"}</span>
+                </div>
+              ))}
+            </div>}
+          </Card>}
 
           {/* 최근 참가자 */}
-          <Card padding="none" style={{ padding: "var(--space-4)" }}>
+          {!groupRide && <Card padding="none" style={{ padding: "var(--space-4)" }}>
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-[length:var(--fs-sm)] font-semibold" style={{ color: "var(--ink-1)" }}>{t("label.recentParticipants")}</h2>
               <Button
@@ -1223,21 +1220,7 @@ export default function EventDetailPage() {
               <div className="flex flex-col" style={{ gap: "var(--space-2)" }}>
                 {recentParticipants.map((p) => (
                   <div key={p.uid} className="flex items-center" style={{ gap: "var(--space-2)" }}>
-                    <div
-                      style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: "50%",
-                        background: "var(--bg-3)",
-                        display: "grid",
-                        placeItems: "center",
-                        fontSize: "var(--fs-xs)",
-                        color: "var(--ink-2)",
-                        fontWeight: 500,
-                      }}
-                    >
-                      {p.nickname.charAt(0)}
-                    </div>
+                    <Avatar name={p.nickname} size="sm" />
                     <div className="flex-1 min-w-0">
                       <div className="text-[length:var(--fs-xs)] truncate" style={{ color: "var(--ink-1)" }}>{p.nickname}</div>
                       {p.category && <div style={{ color: "var(--ink-3)", fontSize: "var(--fs-xs)" }}>{p.category}</div>}
@@ -1246,7 +1229,7 @@ export default function EventDetailPage() {
                 ))}
               </div>
             )}
-          </Card>
+          </Card>}
 
           {/* Host menu */}
           {isHost && (

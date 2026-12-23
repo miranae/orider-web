@@ -1,4 +1,11 @@
 {
+  "indoorRoute": {
+    "differs": "O percurso do encontro anterior foi mantido. Ele é diferente do percurso oficial atual.",
+    "usingOfficial": "Alterado para o percurso oficial. Antes de salvar, você pode voltar ao anterior.",
+    "keep": "Manter percurso anterior",
+    "useOfficial": "Usar percurso oficial",
+    "compareFailed": "Não foi possível verificar o percurso oficial, então o anterior foi mantido."
+  },
   "indoorFollowUp": {
     "action": "Criar novo pedal virtual",
     "title": "{{title}} · Pedal virtual",
@@ -271,6 +278,10 @@
   "체크포인트 확인·수정 (": "Revisar ou editar pontos de controle (",
   "체크포인트는 100개까지 보관할 수 있어요. 직접 추가한 지점 유지 여부를 확인해주세요.": "É possível salvar até 100 pontos de controle. Decida se quer manter os pontos adicionados manualmente.",
   "초안 버리고 나가기": "Descartar rascunho e sair",
+  "(필수)": "(obrigatório)",
+  "작성하던 초안을 지우면 되돌릴 수 없어요. 지우고 나갈까요?": "Não é possível desfazer a exclusão do rascunho. Excluir e sair?",
+  "초안 지우고 나가기": "Excluir rascunho e sair",
+  "초안을 지우지 못했어요. 다시 시도해주세요.": "Não foi possível excluir o rascunho. Tente novamente.",
   "초안을 저장하지 못했어요. 입력값과 브라우저 저장 공간을 확인해주세요.": "Não foi possível guardar o rascunho. Verifique os dados digitados e o armazenamento do navegador.",
   "코스 확정하러 가기": "Ir para a confirmação da rota",
   "주최자가 아직 최종 코스를 확정하지 않았어요. 확정되면 모임 안내로 알려드려요.": "O organizador ainda não confirmou a rota final. Avisaremos você por um comunicado do encontro assim que for confirmada.",
@@ -342,7 +353,7 @@
   "실내 / 실외": "Indoor / ao ar livre",
   "앱 실내 라이딩으로 함께 출발합니다(가상 코스·출발 대기)": "Larguem juntos no pedal indoor do aplicativo (rota virtual e espera para a largada)",
   "야외에서 모여 실외 라이딩으로 기록합니다": "Encontrem-se ao ar livre e registrem como pedal ao ar livre",
-  "실내 모임만 앱 실내 라이딩의 신청한 모임에 나타납니다.": "Só encontros indoor aparecem em encontros inscritos no pedal indoor do aplicativo.",
+  "실내 모임으로 만들면, 신청한 사람의 앱 실내 라이딩에 이 모임이 표시돼요.": "Se for um encontro indoor, ele aparece no pedal indoor do aplicativo para quem se inscrever.",
   "이 모임은 아직 실내·실외가 정해지지 않았어요. 저장하려면 선택해주세요.": "Este encontro ainda não está marcado como indoor ou ao ar livre. Escolha uma opção para salvar.",
   "실내 모임인지 실외 모임인지 선택해주세요.": "Escolha se este é um encontro indoor ou ao ar livre.",
   "집결 시각이 이미 지났어요. 미래의 날짜와 시각을 선택해주세요.": "O horário de encontro já passou. Escolha uma data e um horário futuros.",
@@ -411,6 +422,9 @@
     "retry_room_setup": "Tentar configurar a sala novamente"
   },
   "meetingSpectatorViewCopy": {
+    "guide_consented_only": "Visão de guia. Só aparecem participantes que aceitaram compartilhar a localização; aguardando posição significa que ela ainda não chegou.",
+    "guide_no_consented": "Nenhum participante aceitou compartilhar a localização ainda.",
+    "guide_access_ended": "Seu acesso de guia foi encerrado e as posições não estão mais disponíveis.",
     "s_ago": "s atrás",
     "position_sample": "Amostra de posição",
     "power": "Potência",
@@ -760,7 +774,7 @@
   "자세한 설정": "Mais configurações",
   "코스를 골라주세요.": "Escolha um percurso.",
   "집결 장소를 입력해주세요.": "Informe o ponto de encontro.",
-  "필수 · 모이는 곳": "Obrigatório · Onde se encontrar",
+  "모이는 곳": "Onde se encontrar",
   "inviteLanding": {
     "attend": "Participar",
     "indoor": "Ambiente interno",
@@ -784,6 +798,7 @@
     "onboarding": "Continuar a configuração",
     "shareText": "Use o link para participar.",
     "shareError": "Não foi possível criar o link de convite. Tente novamente.",
+    "androidInstall": "Se o encontro não abrir automaticamente após instalar o app e fazer login, abra novamente o link original do encontro.",
     "iosInstall": "Após instalar o app, volte para esta tela e toque em “Abrir no app”.",
     "appStore": "Instalar pela App Store"
   },

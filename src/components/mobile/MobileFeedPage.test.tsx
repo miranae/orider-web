@@ -58,7 +58,7 @@ describe("MobileFeedPage", () => {
     Object.assign(activity.summary, { elevationGain });
     const view = renderWithProviders(<CompactActivityCard activity={activity} />);
     expect(view.container).not.toHaveTextContent("NaN");
-    expect(view.container).toHaveTextContent("—");
+    expect(screen.queryByText("획득고도")).not.toBeInTheDocument();
   });
   it.each([undefined, null, NaN, Infinity, -1])("does not invent distance, duration or speed for invalid metric inputs (%s)", missing => {
     const activity = createMockActivity({ source: "orider", summary: createMockSummary() });
@@ -70,11 +70,21 @@ describe("MobileFeedPage", () => {
     expect(distance).toHaveTextContent("—");
     expect(view.container).not.toHaveTextContent(/0\.0\s*km\/h/);
   });
+  it("uses metres and pace per 100m for swims in the compact card", () => {
+    const activity = createMockActivity({ type: "Swim" });
+    activity.summary = { ...activity.summary, distance: 615, ridingTimeMillis: 900_000, averageSpeed: 2.46, maxSpeed: 4, elevationGain: 0 };
+    activity.endTime = activity.startTime + 900_000;
+    const view = renderWithProviders(<CompactActivityCard activity={activity} />);
+    expect(screen.getByTestId("swim-card-primary")).toHaveTextContent("615 m");
+    expect(screen.getByTestId("swim-card-primary")).toHaveTextContent("2:26/100m");
+    expect(view.container.textContent).not.toMatch(/km\/h|획득고도/);
+  });
+
   it("preserves measured zero distance and elevation and zero speed over a known duration", () => {
     const activity = createMockActivity({ source: "orider", summary: createMockSummary({ distance: 0, elevationGain: 0, ridingTimeMillis: 60000 }) });
     Object.assign(activity, { endTime: undefined });
     const view = renderWithProviders(<CompactActivityCard activity={activity} />);
-    expect(screen.getByText("이동거리").parentElement!).toHaveTextContent(/0\s*m/);
+    expect(screen.getByText("이동거리").parentElement!).toHaveTextContent(/0\.00 km/);
     expect(view.container).toHaveTextContent(/0\.0\s*km\/h/);
     expect(view.container).not.toHaveTextContent("NaN");
   });
@@ -853,9 +863,16 @@ it("keeps indoor cycling accessible without a separate visible indoor label", ()
 });
 
 it("gives mobile running distance, pace and time primary positions with sensors secondary", () => {
- const base = createMockActivity();
- renderWithProviders(<CompactActivityCard activity={createMockActivity({ type: "Run", summary: { ...base.summary, averagePower: 264, averageHeartRate: 150 } })} />);
- expect(screen.getByTestId("run-card-primary").children).toHaveLength(3);
+ const activity = createMockActivity({ type: "Run", description: "", startTime: 0, endTime: 0,
+   summary: createMockSummary({ distance: 2140, ridingTimeMillis: 732_000, averagePower: 264, averageHeartRate: 150 }) });
+ renderWithProviders(<CompactActivityCard activity={activity} />);
+ const primary = screen.getByTestId("run-card-primary");
+ expect(primary.children).toHaveLength(3);
+ expect(primary).toHaveTextContent("2.14 km");
+ expect(primary).toHaveTextContent("5:42/km");
+ expect(primary).toHaveTextContent("12:12");
+ expect(primary).not.toHaveTextContent("km/h");
+ expect(screen.getByRole("link", { name: "러닝" })).toBeInTheDocument();
  expect(screen.getByTestId("run-card-primary")).not.toHaveTextContent("264 W");
  expect(screen.getByTestId("run-card-secondary")).toHaveTextContent("264 W");
  expect(screen.getByTestId("run-card-secondary")).toHaveTextContent("150 bpm");

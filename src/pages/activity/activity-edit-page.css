@@ -2,6 +2,20 @@
   font-size: var(--ft-title-size);
   font-weight: var(--ft-title-weight);
 }
+/* 위치는 공용 .mobile-form-actions 가 정한다. 여기서는 본문을 덮는 배경과 여백만 둔다. */
+.activity-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  background: var(--bg-0);
+  border-top: var(--dim-divider-thickness) solid var(--line-soft);
+}
+.activity-edit-danger {
+  margin-top: var(--space-7);
+  padding-top: var(--space-4);
+  border-top: var(--dim-divider-thickness) solid var(--line-soft);
+}
 .activity-edit-datetime {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

@@ -116,7 +116,7 @@
     "prevMonth": "← 前月",
     "nextMonth": "翌月 →",
     "currentMonth": "今月",
-    "import": "アップロード",
+    "import": "インポート",
     "monthlyBarTitle": "月間の日別距離(km)",
     "weekNavigate": "週間TSS",
     "weekTSSLabel": "TSS",
@@ -298,8 +298,8 @@
     "courseRetry": "コースを再読み込み",
     "courseEmpty": "登録されたコースはありません",
     "courseEmptyDesc": "先にコースを作成するか、GPXをアップロードしてください",
-    "courseSearchPlaceholder": "コースを検索...",
-    "courseSearchEmpty": "「{{query}}」の検索結果はありません",
+    "courseSearchLabel": "コース検索",
+    "courseSearchPlaceholder": "例: 南山",
     "courseCreateAction": "コースを作成",
     "courseCreateLink": "希望のコースがありませんか?新しいコースを作成(GPXアップロード / アクティビティから作成)",
     "courseSelectInstructions": "目標とするコースを選択してください",
@@ -550,7 +550,6 @@
     "minutesUnit": "分",
     "timeLabel": "トレーニング時間",
     "sessions": "トレーニング回数",
-    "weeklyPlan": "週間プラン",
     "showPastDays": "過去{{count}}日間を表示",
     "hidePastDays": "過去の予定を閉じる",
     "edit": "編集",
@@ -1355,5 +1354,17 @@
     "expired": "目標日経過 · 目標日までの残り期間 0週",
     "remaining": "目標日までの残り期間 {{count}}週",
     "expiredBadge": "目標日経過"
+  },
+  "setupHint": {
+    "selectCourse": "コースを選ぶと次に進めます。",
+    "selectDate": "目標日を決めると次に進めます。",
+    "runDate": "今日から4週間以降の目標日を指定してください。",
+    "runTime": "目標タイムを入力してください。",
+    "invalid-climb-name": "クライム名を入力してください。",
+    "invalid-duration": "予想登坂時間を3〜240分で入力してください。",
+    "invalid-date": "目標日を指定してください。",
+    "invalid-date-range": "目標日は4〜24週間後の範囲で指定してください。",
+    "invalid-wkg": "目標W/kgは1〜8で入力するか、空欄にしてください。",
+    "invalid-sessions": "週の回数は1〜6回で入力してください。"
   }
 }

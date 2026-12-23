@@ -24,12 +24,12 @@
     "localeUnits": "Language & Units"
   },
   "theme": {
-    "label": "Theme",
+    "label": "Appearance",
     "labelDesc": "Display color mode. System follows your OS setting.",
     "system": "System",
     "light": "Light",
     "dark": "Dark",
-    "changed": "Theme changed to '{{label}}'"
+    "changed": "Appearance changed to '{{label}}'"
   },
   "profile": {
     "bodyInfo": "Body measurements",
@@ -143,6 +143,8 @@
     "phoneRequired": "Both name and phone are required to use an emergency contact"
   },
   "training": {
+    "examplePlaceholder": "e.g. {{value}}",
+    "valueUnset": "Not set",
     "otherSports": "Other sport thresholds",
     "settingsSport": {
       "bike": "Cycling",
@@ -436,8 +438,8 @@
       "timezoneReset": "Reset to default",
       "timezoneSaved": "Time zone saved",
       "timezoneSaveFailed": "Could not save the time zone. Please try again in a moment.",
-      "cardDesignTheme": "Design theme",
-      "fieldTheme": "Theme",
+      "cardDesignTheme": "Design",
+      "fieldTheme": "Design",
       "fieldThemeHint": "Swap colors, corners and type in one go. Takes effect immediately.",
       "cardExport": "Export data",
       "exportFormatLabel": "Default format",
@@ -713,12 +715,12 @@
   "healthSources": {
     "title": "Health data sources",
     "desc": "Integrate workouts, sleep and HRV data from external watches and apps into Orider.\nMore connected sources means more accurate recovery scores and trend analysis.",
-    "stravaHint": "Connected via OAuth. Connect/disconnect Strava in the 'Integrations' section.",
+    "stravaHint": "Connect or disconnect Strava in 'Activity app connections' above.",
     "appleHealthHint": "Requires permission in the iOS app. Auto-syncs workouts, sleep, HRV and weight from Watch + iPhone.",
     "healthConnectHint": "Requires permission in the Android app. Galaxy Watch / Wear OS / Mi Band etc.",
     "lastSync": "Last sync {{time}}",
     "appPermissionRequired": "Grant permission in the app.",
-    "scopesTitle": "Allowed scopes ({{count}})",
+    "scopesTitle": "Allowed permissions ({{count}})",
     "scopesMore": "…and {{count}} more",
     "statusActive": "Active",
     "statusReauthRequired": "Re-auth required",
@@ -746,6 +748,9 @@
     "loading": "Loading…"
   },
   "device": {
+    "riderSource": "These are the values stored on the selected device. Change FTP and max HR in your training profile, and weight under Account > Body measurements; changes apply to all devices.",
+    "editInTraining": "Change FTP and max HR in training profile",
+    "editInBodyInfo": "Change weight in body measurements",
     "ftpRegistrations": "FTP sync devices",
     "ftpList": "Show registered devices",
     "ftpRetire": "Unregister",
@@ -799,12 +804,8 @@
     "cardDisplaySound": "Display / Sound",
     "cardBatteryGps": "Battery / GPS",
     "cardNetwork": "Network",
-    "fieldFtp": "FTP",
-    "fieldFtpHint": "W (50–2000)",
     "fieldMaxHr": "Max HR",
-    "fieldMaxHrHint": "bpm (50–250)",
     "fieldWeight": "Weight",
-    "fieldWeightHint": "kg (20–300)",
     "fieldAutoPauseSpeed": "Auto-pause threshold speed",
     "fieldAutoPauseSpeedHint": "km/h",
     "fieldAutoPauseDelay": "Auto-pause delay",
@@ -912,7 +913,6 @@
     "legacyImportFailed": "Couldn't import. Please try again.",
     "legacyImportBlocked": "Import is paused because the target bike's saved layout couldn't be read.",
     "legacyImportNoBikes": "No bikes to import into. Create a bike first.",
-    "thresholdSource": "Manage canonical thresholds in Coach > Condition →",
     "selectDevice": "Device to configure"
   },
   "layout": {

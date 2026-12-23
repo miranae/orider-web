@@ -7,6 +7,7 @@ import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import GroupMembersPage from "./GroupMembersPage";
 const state = vi.hoisted(() => ({ role: "member", status: "active", invite: vi.fn(), codeStatus: "ready", retry: vi.fn() }));
 vi.mock("../../hooks/useGroup", () => ({
+  useGroupMemberRole: () => ({ role: null }),
   useGroup: () => ({ group: { id: "club", name: "Club", creatorId: "owner", memberCount: 1 }, loading: false }),
   useGroupMembers: () => ({ members: [{ id: "test-uid", role: state.role, status: state.status, joinedAt: 1, profile: { nickname: "Me" } }], loading: false }),
 }));

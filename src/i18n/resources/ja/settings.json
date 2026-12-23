@@ -24,12 +24,12 @@
     "localeUnits": "言語と単位"
   },
   "theme": {
-    "label": "テーマ",
+    "label": "画面モード",
     "labelDesc": "画面のカラーモード。「システム」はOSの設定に従います。",
     "system": "システム",
     "light": "ライト",
     "dark": "ダーク",
-    "changed": "テーマを「{{label}}」に変更しました"
+    "changed": "画面モードを「{{label}}」に変更しました"
   },
   "profile": {
     "bodyInfo": "身体情報",
@@ -143,6 +143,8 @@
     "phoneRequired": "緊急連絡先を使用するには、名前と電話番号の両方が必要です"
   },
   "training": {
+    "examplePlaceholder": "例: {{value}}",
+    "valueUnset": "未設定",
     "otherSports": "他の種目の基準",
     "settingsSport": {
       "bike": "サイクリング",
@@ -436,8 +438,8 @@
       "timezoneReset": "デフォルトに戻す",
       "timezoneSaved": "タイムゾーンを保存しました",
       "timezoneSaveFailed": "タイムゾーンを保存できませんでした。しばらくしてからもう一度お試しください。",
-      "cardDesignTheme": "デザインテーマ",
-      "fieldTheme": "テーマ",
+      "cardDesignTheme": "デザイン",
+      "fieldTheme": "デザイン",
       "fieldThemeHint": "色・角丸・フォントを一括で切り替えます。すぐに反映されます。",
       "cardExport": "データのエクスポート",
       "exportFormatLabel": "デフォルトの形式",
@@ -713,12 +715,12 @@
   "healthSources": {
     "title": "ヘルスデータソース",
     "desc": "外部のウォッチやアプリのトレーニング・睡眠・HRVデータをOriderに統合します。\n連携するソースが多いほど、回復スコアやトレンド分析が正確になります。",
-    "stravaHint": "OAuthで連携済み。Strava自体の連携/解除は「連携」セクションで管理します。",
+    "stravaHint": "Stravaの連携・解除は上の「アクティビティアプリの連携」で管理します。",
     "appleHealthHint": "iOSアプリで権限を付与すると連携されます。Watch + iPhoneのトレーニング・睡眠・HRV・体重を自動同期します。",
     "healthConnectHint": "Androidアプリで権限を付与すると連携されます。Galaxy Watch / Wear OS / Mi Bandなど。",
     "lastSync": "最終同期 {{time}}",
     "appPermissionRequired": "アプリで権限を付与してください。",
-    "scopesTitle": "許可されたスコープ({{count}})",
+    "scopesTitle": "許可した権限({{count}})",
     "scopesMore": "…他{{count}}件",
     "statusActive": "アクティブ",
     "statusReauthRequired": "再認証が必要",
@@ -746,6 +748,9 @@
     "loading": "読み込み中…"
   },
   "device": {
+    "riderSource": "選択したデバイスに保存されている値です。FTP・最大心拍はトレーニングプロフィール、体重はアカウントの身体情報で変更すると、すべてのデバイスに反映されます。",
+    "editInTraining": "トレーニングプロフィールでFTP・最大心拍を変更",
+    "editInBodyInfo": "身体情報で体重を変更",
     "mobileSync": "モバイル同期",
     "loginRequired": "ログインするとモバイルデバイスの設定を確認できます。",
     "loading": "モバイルデバイスの設定を読み込み中…",
@@ -792,12 +797,8 @@
     "cardDisplaySound": "画面 / サウンド",
     "cardBatteryGps": "バッテリー / GPS",
     "cardNetwork": "ネットワーク",
-    "fieldFtp": "FTP",
-    "fieldFtpHint": "W(50–2000)",
     "fieldMaxHr": "最大心拍",
-    "fieldMaxHrHint": "bpm(50–250)",
     "fieldWeight": "体重",
-    "fieldWeightHint": "kg(20–300)",
     "fieldAutoPauseSpeed": "オートポーズの閾値速度",
     "fieldAutoPauseSpeedHint": "km/h",
     "fieldAutoPauseDelay": "オートポーズの待機時間",
@@ -905,7 +906,6 @@
     "legacyImportFailed": "インポートできませんでした。もう一度お試しください。",
     "legacyImportBlocked": "対象の自転車の保存済みレイアウトを読み込めないため、インポートを停止しました。",
     "legacyImportNoBikes": "インポート先の自転車がありません。先に自転車を作成してください。",
-    "thresholdSource": "正式な基準値はコーチ > コンディションで管理してください →",
     "selectDevice": "設定するデバイス",
     "ftpRegistrations": "FTP 同期デバイス",
     "ftpList": "登録デバイスを表示",

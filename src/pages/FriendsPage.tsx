@@ -1,3 +1,4 @@
+import ParentLink from "../components/ParentLink";
 import SignInRequired from "../components/SignInRequired";
 import { ACTIVITY_SUBSCRIPTIONS_ENABLED } from "../config/activitySubscriptions";
 import RelationshipManagementList, { type RelationshipView } from "../components/profile/RelationshipManagementList";
@@ -160,6 +161,7 @@ export default function FriendsPage({ hideTitle = false }: { hideTitle?: boolean
 
   return (
     <div data-testid="P3-0" className="max-w-2xl mx-auto space-y-4">
+      <ParentLink to="/athlete/me" label={t("common:nav.profile")} />
       <div className={`flex items-center gap-3 ${hideTitle ? "justify-end" : "justify-between"}`}>
         {!hideTitle && <h1 className="text-[length:var(--fs-3xl)] font-bold text-[var(--ink-0)]">{t("title")}</h1>}
         {view === "friends" && <div className="flex gap-2">

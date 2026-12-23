@@ -537,52 +537,12 @@ function NetworkEdit({ draft, setDraft }: CardEditProps<NetworkDraft>) {
 // ── Main ──────────────────────────────────────────────────────────────
 
 type EditingCard =
-  | "rider"
   | "auto"
   | "alert"
   | "displaySound"
   | "batteryGps"
   | "network"
   | null;
-
-interface RiderDraft {
-  ftpWatts: number;
-  maxHeartRate: number;
-  riderWeightKg: number;
-}
-
-function RiderEdit({ draft, setDraft }: CardEditProps<RiderDraft>) {
-  const { t } = useTranslation("settings");
-  return (
-    <FieldGrid cols={3}>
-      <Field explain label={t("device.fieldFtp")} hint={t("device.fieldFtpHint")}>
-        <input
-          type="number"
-          value={draft.ftpWatts}
-          onChange={(e) => setDraft({ ...draft, ftpWatts: Number(e.target.value) })}
-          style={monoInputStyle}
-        />
-      </Field>
-      <Field label={t("device.fieldMaxHr")} hint={t("device.fieldMaxHrHint")}>
-        <input
-          type="number"
-          value={draft.maxHeartRate}
-          onChange={(e) => setDraft({ ...draft, maxHeartRate: Number(e.target.value) })}
-          style={monoInputStyle}
-        />
-      </Field>
-      <Field label={t("device.fieldWeight")} hint={t("device.fieldWeightHint")}>
-        <input
-          type="number"
-          step="0.1"
-          value={draft.riderWeightKg}
-          onChange={(e) => setDraft({ ...draft, riderWeightKg: Number(e.target.value) })}
-          style={monoInputStyle}
-        />
-      </Field>
-    </FieldGrid>
-  );
-}
 
 export function PaneDevice() {
   const { user } = useAuth();
@@ -617,7 +577,6 @@ function AccountDeviceSettings({ uid }: { uid: string | null }) {
   const [editingCard, setEditingCard] = useState<EditingCard>(null);
   const [saving, setSaving] = useState(false);
 
-  const [riderDraft, setRiderDraft] = useState<RiderDraft | null>(null);
   const [autoDraft, setAutoDraft] = useState<AutoDraft | null>(null);
   const [alertDraft, setAlertDraft] = useState<AlertSettings | null>(null);
   const [dsDraft, setDsDraft] = useState<DisplaySoundDraft | null>(null);
@@ -632,7 +591,6 @@ function AccountDeviceSettings({ uid }: { uid: string | null }) {
     if (!requestedDeviceId || loading) return;
     if (records.some((r) => r.deviceId === requestedDeviceId)) {
       setEditingCard(null);
-      setRiderDraft(null);
       setAutoDraft(null);
       setAlertDraft(null);
       setDsDraft(null);
@@ -650,13 +608,6 @@ function AccountDeviceSettings({ uid }: { uid: string | null }) {
   useEffect(() => {
     if (!record) return;
     const s = record.settings;
-    if (editingCard === "rider" && !riderDraft) {
-      setRiderDraft({
-        ftpWatts: s.ftpWatts,
-        maxHeartRate: s.maxHeartRate,
-        riderWeightKg: s.riderWeightKg,
-      });
-    }
     if (editingCard === "auto" && !autoDraft) {
       setAutoDraft({
         autoPauseSpeedThreshold: s.autoPauseSpeedThreshold,
@@ -689,7 +640,7 @@ function AccountDeviceSettings({ uid }: { uid: string | null }) {
         stravaUploadNetworkMode: s.stravaUploadNetworkMode,
       });
     }
-  }, [editingCard, record, riderDraft, autoDraft, alertDraft, dsDraft, bgDraft, netDraft]);
+  }, [editingCard, record, autoDraft, alertDraft, dsDraft, bgDraft, netDraft]);
 
   // Translated label helpers (called at render, not in module scope)
   const gpsModeLabel = (m: GpsMode): string => {
@@ -800,7 +751,6 @@ function AccountDeviceSettings({ uid }: { uid: string | null }) {
   const s: AppSettings = record.settings;
 
   function startEdit(card: NonNullable<EditingCard>) {
-    setRiderDraft(null);
     setAutoDraft(null);
     setAlertDraft(null);
     setDsDraft(null);
@@ -810,7 +760,6 @@ function AccountDeviceSettings({ uid }: { uid: string | null }) {
   }
   function cancelEdit() {
     setEditingCard(null);
-    setRiderDraft(null);
     setAutoDraft(null);
     setAlertDraft(null);
     setDsDraft(null);
@@ -981,54 +930,45 @@ function AccountDeviceSettings({ uid }: { uid: string | null }) {
         </div>
       </Card>
 
-      <div style={{ fontSize: "var(--fs-xs)", color: "var(--ink-3)", padding: "0 4px 12px" }}>
-        {t("device.deviceIntroHint")} {" "}
-        <ScopeBadge scope="user" /> {t("device.broadcastAll")},{" "}
-        <ScopeBadge scope="device" />
+      <div style={{ fontSize: "var(--fs-xs)", color: "var(--ink-3)", padding: "0 var(--space-1) var(--space-3)" }}>
+        <p style={{ margin: "0 0 var(--space-2)" }}>{t("device.deviceIntroHint")}</p>
+        <ul style={{ display: "grid", gap: "var(--space-1-5)", listStyle: "none", margin: 0, padding: 0 }}>
+          {([
+            ["user", "device.scopeUserTitle"],
+            ["device", "device.scopeDeviceTitle"],
+            ["mixed", "device.scopeMixedTitle"],
+          ] as const).map(([scope, description]) => (
+            <li key={scope} style={{ display: "flex", alignItems: "flex-start", gap: "var(--space-2)" }}>
+              <span style={{ flexShrink: 0, whiteSpace: "nowrap" }}><ScopeBadge scope={scope} /></span>
+              <span style={{ minWidth: 0 }}>{t(description)}</span>
+            </li>
+          ))}
+        </ul>
       </div>
 
       {ftpDevices}
-      <LocalizedLink to="/coach/condition#thresholds" className="ds-tap-target">{t("device.thresholdSource")}</LocalizedLink>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr",
-          gap: "var(--space-3)",
-          marginBottom: "var(--space-3)",
-        }}
+      {/* 라이더 임계값은 모든 기기가 같은 값을 쓴다. 여기서는 선택한 기기의 값을 보여 주고 편집은 한 곳에서만 한다. */}
+      <SettingsCard data-testid="S6-2-1" dense
+        title={
+          <span style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: "var(--space-2)" }}>
+            <GlossaryText>{t("device.cardRider")}</GlossaryText>
+            <ScopeBadge scope="user" />
+          </span>
+        }
       >
-        <EditableCard
-          specId="S6-2-1" title={t("device.cardRider")}
-          scope="user"
-          showBroadcastToggle={records.length > 1}
-          isEditing={editingCard === "rider"}
-          saving={saving}
-          onEdit={() => startEdit("rider")}
-          onCancel={cancelEdit}
-          onSave={({ broadcast }) =>
-            riderDraft
-              ? commit(
-                  {
-                    ftpWatts: riderDraft.ftpWatts,
-                    maxHeartRate: riderDraft.maxHeartRate,
-                    riderWeightKg: riderDraft.riderWeightKg,
-                  },
-                  { broadcast },
-                )
-              : Promise.resolve()
-          }
-          read={
-            <KVList
-              rows={[
-                { k: "FTP", v: `${s.ftpWatts} W` },
-                { k: t("device.fieldMaxHr"), v: `${s.maxHeartRate} bpm` },
-                { k: t("device.fieldWeight"), v: `${capDecimals(s.riderWeightKg)} kg` },
-              ]}
-            />
-          }
-          edit={riderDraft && <RiderEdit draft={riderDraft} setDraft={setRiderDraft} />}
+        <KVList
+          rows={[
+            { k: "FTP", v: `${s.ftpWatts} W` },
+            { k: t("device.fieldMaxHr"), v: `${s.maxHeartRate} bpm` },
+            { k: t("device.fieldWeight"), v: `${capDecimals(s.riderWeightKg)} kg` },
+          ]}
         />
-      </div>
+        <p style={{ fontSize: "var(--fs-xs)", color: "var(--ink-3)", margin: "var(--space-2) 0" }}>{t("device.riderSource")}</p>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-3)" }}>
+          <LocalizedLink to="/settings/training" className={buttonClass({ variant: "secondary", size: "sm" })}>{t("device.editInTraining")}</LocalizedLink>
+          <LocalizedLink to="/settings/account#body-info" className={buttonClass({ variant: "secondary", size: "sm" })}>{t("device.editInBodyInfo")}</LocalizedLink>
+        </div>
+      </SettingsCard>
 
       <div className="settings-device-cards" style={{ display: "grid", gap: 'var(--space-3)' }}>
         <EditableCard

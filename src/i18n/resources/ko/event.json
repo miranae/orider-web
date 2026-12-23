@@ -868,5 +868,6 @@
   "race.going.hidden": "그 밖에 {{count}}명",
   "race.going.note": "'저도 달려요'는 Orider 안에서만 보이는 표시입니다. 대회 접수는 공식 페이지에서 해 주세요.",
   "race.going.mineEnded": "달렸어요",
-  "race.going.mineEndedWith": "{{distance}} 달렸어요"
+  "race.going.mineEndedWith": "{{distance}} 달렸어요",
+  "resultCount": "이벤트 {{shown}} / {{total}}"
 }

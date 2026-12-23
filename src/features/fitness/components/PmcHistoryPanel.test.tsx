@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../__tests__/utils/renderWithProviders";
 import type { FitnessPoint } from "../../../utils/fitnessMetrics";
 import PmcHistoryPanel from "./PmcHistoryPanel";
-import type { PmcHistoryPoint } from "../pmcHistory";
+import { hasNoLoadRecord, type PmcHistoryPoint } from "../pmcHistory";
 
 // 선택 구간은 그래프(slider)로만 고른다 — 키보드 Home/→ 로 index 를 맞추고 aria-valuenow(1부터)로 읽는다.
 const sliderIndex = (slider: Element) => Number(slider.getAttribute("aria-valuenow")) - 1;
@@ -17,6 +17,29 @@ const points = [point("2023-09-06"), point("2025-09-06", 30), point("2026-09-05"
 const renderPanel = (data = points) => renderWithProviders(<PmcHistoryPanel points={data} today="2026-09-06" canonical />);
 
 describe("PmcHistoryPanel", () => {
+  const rest = (date: string, over: Partial<PmcHistoryPoint> = {}): PmcHistoryPoint => ({ date, dailyLoad: 0, ctl: 0, atl: 0, tsb: 0, calculationStatus: "server", ...over });
+
+  it("confirms no load record only from a finished full history with no load at all", () => {
+    const none = [rest("2026-09-05"), rest("2026-09-06")];
+    expect(hasNoLoadRecord(none, true)).toBe(true);
+    // 과거에만 기록이 있고 쉬어서 0 에 가까운 계정, 감쇠한 CTL 만 남은 계정은 기록이 있다.
+    expect(hasNoLoadRecord([rest("2023-01-01", { dailyLoad: 80 }), ...none], true)).toBe(false);
+    expect(hasNoLoadRecord([rest("2026-09-05", { ctl: 0.04 }), rest("2026-09-06")], true)).toBe(false);
+    expect(hasNoLoadRecord(none, false)).toBe(false);
+    expect(hasNoLoadRecord([], true)).toBe(false);
+    for (const calculationStatus of ["pending", "stale", "failed", "missing", "estimated"] as const) {
+      expect(hasNoLoadRecord([rest("2026-09-06", { calculationStatus })], true)).toBe(false);
+    }
+  });
+
+  it.each(["trend", "years"] as const)("replaces the %s chart and 0.0 values with a next step when nothing has load", (controlledMode) => {
+    const { container } = renderWithProviders(<PmcHistoryPanel points={[rest("2026-09-06")]} today="2026-09-06" canonical noLoadRecord controlledMode={controlledMode} />);
+    expect(screen.getByText("아직 계산할 훈련 부하가 없습니다")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Strava 연결" })).toBeInTheDocument();
+    expect(container).not.toHaveTextContent("0.0");
+    expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+  });
+
   it("keeps final zero load distinct from missing PMC in the source and selected readout", () => {
     const data: PmcHistoryPoint[] = [{ date: "2026-09-06", dailyLoad: 0, ctl: null, atl: null, tsb: null, loadStatus: "final", calculationStatus: "missing" }];
     renderWithProviders(<PmcHistoryPanel points={data} today="2026-09-06" canonical controlledRange="all" controlledMode="trend" />);

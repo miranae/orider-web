@@ -12,6 +12,7 @@ import { IndoorFollowUpCourseChanged, indoorFollowUpSource, normalizeIndoorFollo
 import {
   newIndoorFollowUpRequest, updateIndoorFollowUpRequest, type IndoorFollowUpRequest,
 } from "./indoorFollowUpRequest";
+import { applyCourseRoute, type OfficialRouteCheck } from "./indoorCourseCatalog";
 import MeetingForm from "./MeetingForm";
 import { newIndoorFollowUp } from "./meetingCopy";
 import { draftScope, readDraft, writeDraft } from "./meetingDrafts";
@@ -130,7 +131,7 @@ export default function IndoorFollowUpForm({ uid, groupId, eventId, source, read
     }
     let checked: Meeting;
     try {
-      checked = await validateFollowUpCourse(meeting, id);
+      checked = (await validateFollowUpCourse(meeting, id, services)).meeting;
     } catch (failure) {
       logClientError("IndoorFollowUpForm.checkCourse", new Error("Indoor course lookup failed"),
         { code: firebaseDiagnosticCode(failure) }, services, viewer);
@@ -176,20 +177,35 @@ export default function IndoorFollowUpForm({ uid, groupId, eventId, source, read
       const code = firebaseDiagnosticCode(failure);
       logClientError("IndoorFollowUpForm.create", new Error("Indoor meeting creation failed"), { code }, services, viewer);
       const message = meetingErrorMessage(failure, Boolean(form.english));
-      if (active.current && auth.currentUser === viewer) setError(message);
-      if ((code === "invalid-argument" || code === "functions/invalid-argument") && submission.attempts === 1) {
+      const submittedMeeting = submission.meeting ?? checked;
+      // The server checks the start time before looking up an existing request.
+      const possiblyCreated = submission.attempts !== 1 && (
+        (failure as { message?: string } | null)?.message === SERVER_START_NOT_FUTURE_MESSAGE ||
+        isMeetingStartNotFuture(submittedMeeting.date, submittedMeeting.time)
+      );
+      if ((code === "invalid-argument" || code === "functions/invalid-argument") && !possiblyCreated) {
         const next = await persist(existing => {
           // A prior or concurrent send may already have created the meeting.
-          if (existing.eventId || existing.attempts !== 1) return existing;
+          if (existing.eventId || existing.attempts !== submission.attempts) return existing;
           const reset = newIndoorFollowUpRequest();
           const suffix = draftScope(newIndoorFollowUp(""), false);
           const prior = readDraft(`${scope}.${existing.id}.${suffix}`);
-          if (!prior.meeting) return existing;
-          writeDraft(`${scope}.${reset.id}.${suffix}`, prior.meeting, undefined, undefined,
-            prior.indoorMinutes, prior.originalIndoorCourseId);
+          const [duration, ...description] = submittedMeeting.description.split("\n\n");
+          const minutes = duration?.match(/\d+/)?.[0];
+          const hasDuration = minutes && duration === t("indoorFollowUp.durationText", { count: Number(minutes) });
+          const fallback = hasDuration ? { ...submittedMeeting, description: description.join("\n\n") } : submittedMeeting;
+          writeDraft(`${scope}.${reset.id}.${suffix}`, prior.meeting ?? fallback, undefined, undefined,
+            prior.meeting ? prior.indoorMinutes : hasDuration ? minutes : undefined,
+            prior.meeting ? prior.originalIndoorCourseId : existing.originalCourseId);
           return reset;
         });
-        if (active.current && auth.currentUser === viewer) setRequest(next);
+        if (active.current && auth.currentUser === viewer) {
+          setRequest(next);
+          if (next.eventId) {
+            onOpen(next.eventId);
+            return;
+          }
+        }
       }
       throw new Error(message);
     }
@@ -235,35 +251,38 @@ export default function IndoorFollowUpForm({ uid, groupId, eventId, source, read
     <IndoorCourseDraft key={request.id} {...form}
       title={t("indoorFollowUp.title", { title: source.title }).slice(0, 300)}
       builtinCourseId={source.builtinCourseId}
+      previousCourse={source.previousCourse}
       draftNamespace={`${scope}.${request.id}`}
       onSave={(meeting, _revision, originalCourseId) => prepareSave(request, meeting, originalCourseId)} />
   </Stack>;
 }
 
-function IndoorCourseDraft({ title, builtinCourseId, draftNamespace, ...form }: Pick<
+function IndoorCourseDraft({ title, builtinCourseId, previousCourse, draftNamespace, ...form }: Pick<
   ComponentProps<typeof MeetingForm>, "state" | "english" | "onClose" | "onSave"
-> & { title: string; builtinCourseId?: string; draftNamespace: string }) {
+> & { title: string; builtinCourseId?: string; previousCourse?: Meeting; draftNamespace: string }) {
   const { t } = useTranslation("clubMeeting");
   const services = useFirebaseServices();
   const [seed] = useState(() => {
     const initial = newIndoorFollowUp(title);
     const recovered = readDraft(`${draftNamespace}.${draftScope(initial, false)}`);
-    const meeting = recovered.meeting ? normalizeIndoorFollowUp(recovered.meeting) : initial;
+    const previous = previousCourse?.courseSource?.id === builtinCourseId && previousCourse
+      ? { ...applyCourseRoute(initial, previousCourse), courseReady: true } : undefined;
+    const meeting = recovered.meeting ? normalizeIndoorFollowUp(recovered.meeting) : previous ?? initial;
     const originalId = recovered.meeting ? recovered.originalIndoorCourseId : builtinCourseId;
     const selectedId = meeting.courseSource?.kind === "builtin" ? meeting.courseSource.id : undefined;
     const id = originalId
       ? (originalId === builtinCourseId ? originalId : undefined)
       : selectedId;
-    return { meeting, id, originalId };
+    return { meeting, id, originalId, previous };
   });
-  const [initial, setInitial] = useState<Meeting>();
+  const [checked, setChecked] = useState<OfficialRouteCheck>();
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
   useEffect(() => {
     let current = true;
     const viewer = services.auth.currentUser;
-    void validateFollowUpCourse(seed.meeting, seed.id).then(
-      value => { if (current) setInitial(value); },
+    void validateFollowUpCourse(seed.meeting, seed.id, services, seed.previous).then(
+      value => { if (current) setChecked(value); },
       failure => {
         if (!current) return;
         logClientError("IndoorCourseDraft.load", new Error("Indoor course lookup failed"),
@@ -273,10 +292,11 @@ function IndoorCourseDraft({ title, builtinCourseId, draftNamespace, ...form }: 
     );
     return () => { current = false; };
   }, [seed, attempt, services]);
-  if (!initial) return failed ? <Stack>
+  if (!checked) return failed ? <Stack>
     <ErrorState title={t("journey.courseRetry")} onRetry={() => { setFailed(false); retry(value => value + 1); }} />
-    <Button onClick={() => setInitial(clearCourse(seed.meeting))}>{t("journey.skipCourse")}</Button>
+    <Button onClick={() => setChecked({ meeting: clearCourse(seed.meeting) })}>{t("journey.skipCourse")}</Button>
   </Stack> : <LoadingSkeleton kind="list" count={3} />;
-  return <MeetingForm {...form} initial={initial} draftNamespace={draftNamespace} indoorFollowUp
-    initialOriginalCourseId={initial.courseSource?.id === seed.originalId ? seed.originalId : undefined} />;
+  return <MeetingForm {...form} initial={checked.meeting} draftNamespace={draftNamespace} indoorFollowUp
+    routeChoice={checked.choice} routeCompareFailed={checked.compareFailed}
+    initialOriginalCourseId={checked.meeting.courseSource?.id === seed.originalId ? seed.originalId : undefined} />;
 }

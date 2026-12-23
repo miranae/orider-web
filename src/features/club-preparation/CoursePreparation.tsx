@@ -21,7 +21,8 @@ import {
   readSegmentCoursePlan,
   type CoursePlan,
 } from "./meetingCoursePlan";
-import { BUILTIN_COURSES, loadBuiltinCoursePlan, type BuiltinCourse } from "./builtinCourseCatalog";
+import { indoorCourseText, loadIndoorCatalog, loadIndoorCoursePlan, type IndoorCatalog, type IndoorCourse } from "./indoorCourseCatalog";
+import { useTranslation } from "react-i18next";
 import MeetingSegmentPicker from "./MeetingSegments";
 import CourseStartLink from "./CourseStartLink";
 import type { MeetingSegment } from "./segmentCatalog";
@@ -67,6 +68,7 @@ export default function CoursePreparation(props: CoursePreparationProps) {
 
 function CoursePreparationContent({ meeting, onChange, onBusyChange, initialMode, onModeChoose }: CoursePreparationProps) {
   const firebaseServices = useFirebaseServices();
+  const { i18n } = useTranslation();
   const [mode, setMode] = useState<Mode>(
     meeting.courseSource?.kind ?? initialMode ?? "saved-course",
   );
@@ -77,6 +79,8 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange, initialMode
     meeting.courseSource?.kind !== "saved-course",
   );
   const [courses, setCourses] = useState<SavedCourseChoice[] | null>(null);
+  // 한 번 확정한 목록은 이 작성 화면에서 바꾸지 않는다.
+  const [indoorCatalog, setIndoorCatalog] = useState<IndoorCatalog | null>(null);
   const [query, setQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const courseCursor = useRef<Awaited<ReturnType<typeof loadCourseCatalogPage>>["cursor"]>(null);
@@ -236,6 +240,13 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange, initialMode
   useEffect(() => {
     if (needsCourses) void loadCourses.current();
   }, [needsCourses]);
+  const needsIndoorCourses = activeMode === "builtin" && indoorCatalog === null;
+  useEffect(() => {
+    if (!needsIndoorCourses) return;
+    let current = true;
+    void loadIndoorCatalog(firebaseServices).then(value => { if (current) setIndoorCatalog(value); });
+    return () => { current = false; };
+  }, [needsIndoorCourses, firebaseServices]);
   // 목록에는 경로가 없다 — 고른 코스 하나의 경로를 받은 뒤 가져온다(#1545).
   const importCourse = async (course: SavedCourseChoice) => {
     const version = ++readVersion.current;
@@ -261,14 +272,15 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange, initialMode
       }
     }
   };
-  // 앱 내장 실내 코스 — 고른 코스의 GPX 만 받아 GPX 업로드와 같은 경로로 만든다(orider-g1-web#3677).
-  const importBuiltin = async (course: BuiltinCourse) => {
+  // 공식 실내 코스 — 고른 코스의 경로만 받아 GPX 업로드와 같은 경로로 만든다(orider-g1-web#3677, #2528).
+  // 실패하면 다른 경로로 대신하지 않는다. 같은 버튼으로 다시 시도한다.
+  const importBuiltin = async (course: IndoorCourse) => {
     const version = ++readVersion.current;
     setError("");
     setImportingCourse(course.id);
     onBusyChange(true);
     try {
-      const plan = await loadBuiltinCoursePlan(course);
+      const plan = await loadIndoorCoursePlan(course, firebaseServices);
       if (version !== readVersion.current) return;
       request(plan);
     } catch (failure) {
@@ -508,25 +520,28 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange, initialMode
           <p className="cp-muted">
             {mt("앱에 들어 있는 실내 코스예요. 실내 모임은 참석자 모두 이 코스 위를 함께 달립니다.")}
           </p>
-          <ul className="cp-saved-courses">
-            {BUILTIN_COURSES.map((course) => (
-              <li key={course.id}>
-                <div>
-                  <strong>{mt(course.name)}</strong>
-                  <p className="cp-muted">{mt(course.description)}</p>
-                </div>
-                <Button
-                  size="sm"
-                  touchHeight
-                  loading={importingCourse === course.id}
-                  disabled={importingCourse !== null}
-                  onClick={() => void importBuiltin(course)}
-                >
-                  {mt("이 코스 가져오기")}
-                </Button>
-              </li>
-            ))}
-          </ul>
+          {!indoorCatalog ? <p role="status">{mt("코스를 불러오고 있어요.")}</p> : <ul className="cp-saved-courses">
+            {indoorCatalog.courses.map((course) => {
+              const text = indoorCourseText(course, i18n.language, mt);
+              return (
+                <li key={course.id}>
+                  <div>
+                    <strong>{text.name}</strong>
+                    <p className="cp-muted">{text.description}</p>
+                  </div>
+                  <Button
+                    size="sm"
+                    touchHeight
+                    loading={importingCourse === course.id}
+                    disabled={importingCourse !== null}
+                    onClick={() => void importBuiltin(course)}
+                  >
+                    {mt("이 코스 가져오기")}
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>}
         </div>
       )}
       {error && !pending && (

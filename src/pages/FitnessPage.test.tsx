@@ -695,7 +695,7 @@ describe("FitnessPage", () => {
     expect(await screen.findByRole("heading", { name: /회복을 흡수하는 날/ })).toBeInTheDocument();
     await waitFor(() => expect(container.querySelector('[data-activity-marker="ride-new"] circle')).toHaveAttribute("r", "5"));
 
-    fireEvent.click(screen.getByRole("button", { name: /42.0 km/ }));
+    fireEvent.click(screen.getByRole("button", { name: /42\.00 km/ }));
     await waitFor(() => {
       expect(container.querySelector('[data-activity-marker="ride-old"] circle')).toHaveAttribute("r", "5");
       expect(container.querySelector('[data-activity-marker="ride-new"] circle')).toHaveAttribute("r", "3.5");
@@ -710,6 +710,7 @@ describe("FitnessPage", () => {
       oriderMovingSec: 11_735.672,
       stravaStart: 1_787_994_466_000,
       stravaDistance: 70_416.6,
+      expectedDistance: "70.42 km",
       stravaMovingSec: 9_385,
     },
     {
@@ -719,6 +720,7 @@ describe("FitnessPage", () => {
       oriderMovingSec: 8_900,
       stravaStart: Date.parse("2026-08-29T08:00:00.000Z"),
       stravaDistance: 70_400,
+      expectedDistance: "70.40 km",
       stravaMovingSec: 8_700,
     },
   ])("does not show a physical duplicate as pending: $caseName", async ({
@@ -727,6 +729,7 @@ describe("FitnessPage", () => {
     oriderMovingSec,
     stravaStart,
     stravaDistance,
+    expectedDistance,
     stravaMovingSec,
   }) => {
     viewport.isMobile = false;
@@ -769,7 +772,7 @@ describe("FitnessPage", () => {
     renderWithProviders(<FitnessPage />, { authenticated: true, route: "/fitness?sport=bike" });
 
     expect(await screen.findByText("반영 부하 102 TSS")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /70\.4 km/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: name => name.includes(expectedDistance) })).toBeInTheDocument();
     expect(screen.queryByText("일일 부하 반영을 기다리는 중")).not.toBeInTheDocument();
   });
 
@@ -790,7 +793,7 @@ describe("FitnessPage", () => {
     expect(screen.getByText("+1.5")).toBeInTheDocument();
     expect(screen.getByText("+9.0")).toBeInTheDocument();
     expect(screen.getByText("-7.5")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /16.0 km/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /16\.00 km/ })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "오늘의 운동 선택" })).not.toBeDisabled();
     expect(screen.getByText(/실제 일일 합계에 이 활동이 반영되었음을 확인한 결과는 아닙니다/)).toBeInTheDocument();
     expect(screen.queryByText(/개별 활동의 기여도는 정보 부족/)).not.toBeInTheDocument();
@@ -847,7 +850,7 @@ describe("FitnessPage", () => {
     renderWithProviders(<FitnessPage />, { authenticated: true, route: "/fitness?sport=bike" });
 
     expect(await screen.findByText("반영 부하 107 TSS")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /39\.6 km/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /39\.60 km/ })).toBeInTheDocument();
     expect(screen.queryByText("일일 부하 반영을 기다리는 중")).not.toBeInTheDocument();
   });
 
@@ -875,7 +878,7 @@ describe("FitnessPage", () => {
     renderWithProviders(<FitnessPage />, { authenticated: true, route: "/fitness?sport=bike" });
 
     expect(await screen.findAllByText("일일 부하 반영을 기다리는 중")).toHaveLength(2);
-    expect(screen.getByRole("button", { name: /25\.0 km.*일일 부하 반영을 기다리는 중/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /25\.00 km.*일일 부하 반영을 기다리는 중/ })).toBeInTheDocument();
   });
 
   it("does not pass integrated detail to a single-sport mobile tab", async () => {

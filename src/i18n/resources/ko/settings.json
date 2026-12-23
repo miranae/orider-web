@@ -24,12 +24,12 @@
     "localeUnits": "언어 및 단위"
   },
   "theme": {
-    "label": "테마",
+    "label": "화면 모드",
     "labelDesc": "화면 색상 모드. 시스템은 OS 설정을 따릅니다.",
     "system": "시스템",
     "light": "밝게",
     "dark": "어둡게",
-    "changed": "테마가 '{{label}}'(으)로 변경되었습니다"
+    "changed": "화면 모드가 '{{label}}'(으)로 변경되었습니다"
   },
   "profile": {
     "bodyInfo": "신체 정보",
@@ -143,6 +143,8 @@
     "phoneRequired": "비상연락처를 사용하려면 이름과 전화번호가 모두 필요합니다"
   },
   "training": {
+    "examplePlaceholder": "예: {{value}}",
+    "valueUnset": "설정 안 됨",
     "otherSports": "다른 종목 기준",
     "settingsSport": {
       "bike": "사이클",
@@ -436,8 +438,8 @@
       "timezoneReset": "기본으로 되돌리기",
       "timezoneSaved": "시간대를 저장했어요",
       "timezoneSaveFailed": "시간대를 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.",
-      "cardDesignTheme": "디자인 테마",
-      "fieldTheme": "테마",
+      "cardDesignTheme": "디자인",
+      "fieldTheme": "디자인",
       "fieldThemeHint": "색상 · 모서리 · 타이포 한 번에 교체. 즉시 반영.",
       "cardExport": "데이터 내보내기",
       "exportFormatLabel": "기본 형식",
@@ -712,13 +714,13 @@
   },
   "healthSources": {
     "title": "헬스 데이터 소스",
-    "desc": "외부 워치·앱의 운동·수면·HRV 데이터를 오라이더 로 통합합니다.\n연결된 소스가 많을수록 회복 점수·트렌드 분석이 정확해집니다.",
-    "stravaHint": "OAuth 로 연결됨. Strava 자체 연결/해제는 '계정 연동' 섹션에서 관리합니다.",
+    "desc": "외부 워치·앱의 운동·수면·HRV 데이터를 오라이더로 통합합니다.\n연결된 소스가 많을수록 회복 점수·트렌드 분석이 정확해집니다.",
+    "stravaHint": "Strava 연결·해제는 위의 '활동 앱 연결'에서 관리합니다.",
     "appleHealthHint": "iOS 앱에서 권한을 부여해야 연결됩니다. 워치 + 폰의 운동·수면·HRV·체중 자동 동기화.",
     "healthConnectHint": "Android 앱에서 권한을 부여해야 연결됩니다. Galaxy Watch / Wear OS / Mi Band 등.",
     "lastSync": "마지막 동기화 {{time}}",
     "appPermissionRequired": "앱에서 권한을 부여하세요.",
-    "scopesTitle": "허용된 스코프 ({{count}})",
+    "scopesTitle": "허용한 권한 ({{count}})",
     "scopesMore": "…외 {{count}}개",
     "statusActive": "활성",
     "statusReauthRequired": "재인증 필요",
@@ -736,7 +738,7 @@
     "primarySourceAutoChanged": "{{sport}} 주 소스 자동으로 설정",
     "primarySourceSaveFailed": "저장 실패. 잠시 후 다시 시도해주세요.",
     "retentionTitle": "데이터 보존",
-    "retentionDesc": "기본: 원본 건강 데이터 365일 보관 후 자동 삭제 (일별 집계는 영구).\n영구 보존 켜면 원본도 무기한 유지.",
+    "retentionDesc": "기본: 원본 건강 데이터 365일 보관 후 자동 삭제 (일별 집계는 영구).\n영구 보존을 켜면 원본도 무기한 유지.",
     "retainForever": "원본 헬스 데이터 영구 보존",
     "retainForeverConfirm": "원본 헬스 데이터를 365일 후 자동 삭제하지 않고 영구 보존합니다. 계속하시겠습니까?",
     "retainForeverOn": "영구 보존 활성화됨",
@@ -746,6 +748,9 @@
     "loading": "불러오는 중…"
   },
   "device": {
+    "riderSource": "선택한 기기에 저장된 값입니다. FTP·최대 심박은 운동 프로필에서, 체중은 계정의 신체 정보에서 바꾸면 모든 기기에 반영됩니다.",
+    "editInTraining": "운동 프로필에서 FTP·최대 심박 변경",
+    "editInBodyInfo": "신체 정보에서 체중 변경",
     "ftpRegistrations": "FTP 동기화 기기",
     "ftpList": "등록 기기 보기",
     "ftpRetire": "등록 해제",
@@ -799,12 +804,8 @@
     "cardDisplaySound": "화면 / 사운드",
     "cardBatteryGps": "배터리 / GPS",
     "cardNetwork": "네트워크",
-    "fieldFtp": "FTP",
-    "fieldFtpHint": "W (50–2000)",
     "fieldMaxHr": "최대 심박",
-    "fieldMaxHrHint": "bpm (50–250)",
     "fieldWeight": "체중",
-    "fieldWeightHint": "kg (20–300)",
     "fieldAutoPauseSpeed": "자동 일시정지 임계 속도",
     "fieldAutoPauseSpeedHint": "km/h",
     "fieldAutoPauseDelay": "자동 일시정지 대기",
@@ -912,7 +913,6 @@
     "legacyImportFailed": "가져오지 못했어요. 다시 시도해 주세요.",
     "legacyImportBlocked": "대상 자전거의 저장된 구성을 읽지 못해 가져오기를 막았어요.",
     "legacyImportNoBikes": "가져갈 자전거가 없어요. 자전거를 먼저 만들어 주세요.",
-    "thresholdSource": "정본 기준값은 코치 > 컨디션에서 관리하세요 →",
     "selectDevice": "설정할 기기"
   },
   "layout": {

@@ -153,6 +153,7 @@
   "src/utils/acceptedPhysicalActivities.test.ts",
   "src/utils/activitySanity.test.ts",
   "src/utils/activityTime.test.ts",
+  "src/utils/activitySummaryFormat.test.ts",
   "src/utils/activityVisibility.test.ts",
   "src/utils/climbMetrics.test.ts",
   "src/utils/coachRoute.test.ts",

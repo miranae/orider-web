@@ -1,3 +1,4 @@
+import { countableActivities } from "./activitySanity";
 import { acceptedStatsActivities } from "./estimateTSS";
 /**
  * 주간 러닝 리캡 (설계 문서 §3.4c).
@@ -65,8 +66,9 @@ export function computeRunWeeklyRecap(runs: Activity[], nowMs: number): RunWeekl
   const prevRange = seoulWeekRange(nowMs, 2);
 
   const representatives = acceptedStatsActivities(runs);
-  const lastWeek = aggregate(representatives.filter((a) => isWithin(a.startTime, lastRange)));
-  const prevWeek = aggregate(representatives.filter((a) => isWithin(a.startTime, prevRange)));
+  const countable = countableActivities(representatives);
+  const lastWeek = aggregate(countable.filter((a) => isWithin(a.startTime, lastRange)));
+  const prevWeek = aggregate(countable.filter((a) => isWithin(a.startTime, prevRange)));
 
   if (lastWeek.avgPaceSecPerKm == null || prevWeek.avgPaceSecPerKm == null) {
     return { lastWeek, prevWeek, paceDeltaSec: null, trend: "unknown" };

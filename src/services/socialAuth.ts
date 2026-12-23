@@ -2,7 +2,7 @@ import { ensureAppCheckReady } from "./firebase";
 import { authCallable } from "./authCallables";
 import { logClientError } from "./errorLogger";
 import { stripLangPrefix } from "../i18n/detector";
-import { bindMeetingInviteSocialState } from "../features/group/meetingInviteEntry";
+import { bindMeetingInviteSocialState, cancelMeetingInviteSocialLogin } from "../features/group/meetingInviteEntry";
 import { socialAuthReturnTo } from "../utils/socialAuthReturnTo";
 
 /**
@@ -19,17 +19,39 @@ export const SOCIAL_PROVIDERS: readonly SocialProvider[] = ["naver", "kakao", "s
 /** 언어 접두 없는 경로 — LocaleRedirect 가 쿼리를 보존해 /:lang/auth/social/callback 으로 보낸다. */
 export const SOCIAL_CALLBACK_PATH = "/auth/social/callback";
 const pendingStateKey = "orider.social-auth.state.v1";
+const pendingContextKey = "orider.social-auth.context.v1";
+
+export type SocialAuthContext = {
+  provider: SocialProvider;
+  mode: SocialMode;
+  returnTo: string | null;
+};
+
+function consumeSocialAuthContext(state: string): SocialAuthContext | null {
+  try {
+    const raw = sessionStorage.getItem(pendingContextKey);
+    if (!raw) return null;
+    sessionStorage.removeItem(pendingContextKey);
+    const context = JSON.parse(raw) as { state?: unknown; provider?: SocialProvider; mode?: unknown; returnTo?: unknown } | null;
+    if (context?.state !== state || !context.provider || !SOCIAL_PROVIDERS.includes(context.provider)) return null;
+    const { provider, mode, returnTo } = context;
+    if (mode !== "login" && mode !== "link" && mode !== "reauth") return null;
+    return { provider, mode, returnTo: typeof returnTo === "string" ? returnTo : null };
+  } catch {
+    return null;
+  }
+}
 
 /** 이 탭에서 시작한 OAuth 요청만 허용한다. 다른 브라우저가 발급받은 콜백의 세션 주입을 막는다. */
-export function consumeSocialAuthState(state: string | null): boolean {
-  if (!state) return false;
+export function consumeSocialAuthState(state: string | null): { context: SocialAuthContext | null } | null {
+  if (!state) return null;
   try {
-    if (sessionStorage.getItem(pendingStateKey) !== state) return false;
+    if (sessionStorage.getItem(pendingStateKey) !== state) return null;
     sessionStorage.removeItem(pendingStateKey);
-    return true;
   } catch {
-    return false;
+    return null;
   }
+  return { context: consumeSocialAuthContext(state) };
 }
 
 export type SocialCompleteResult =
@@ -49,22 +71,27 @@ export function currentReturnTo(): string {
 
 /** 동의 화면으로 이동. 성공 시 페이지를 떠나므로 resolve 되지 않는다. */
 export async function startSocialAuth(provider: SocialProvider, mode: SocialMode, returnTo = currentReturnTo(), connectExisting = false, meetingRequestId?: string): Promise<void> {
+  let state: string | null = null;
   try {
     await ensureAppCheckReady();
     const start = authCallable<
       { provider: SocialProvider; mode: SocialMode; redirectUri: string; returnTo: string; connectExisting?: true },
       { authorizeUrl: string; state?: string }
     >("socialAuthStart");
-    const { data } = await start({ provider, mode, redirectUri: socialRedirectUri(), returnTo: socialAuthReturnTo(returnTo), ...(connectExisting ? { connectExisting: true as const } : {}) });
-    const state = data.state ?? new URL(data.authorizeUrl).searchParams.get("state");
+    const safeReturnTo = socialAuthReturnTo(returnTo);
+    const { data } = await start({ provider, mode, redirectUri: socialRedirectUri(), returnTo: safeReturnTo, ...(connectExisting ? { connectExisting: true as const } : {}) });
+    state = data.state ?? new URL(data.authorizeUrl).searchParams.get("state");
     if (!state) throw new Error("social-auth/missing-state");
     // 저장소를 사용할 수 없으면 이동하지 않는다. 콜백에서 브라우저 일치를 확인할 수 없기 때문이다.
     sessionStorage.setItem(pendingStateKey, state);
-    if (mode === "login" && meetingRequestId && !bindMeetingInviteSocialState(meetingRequestId, state, returnTo)) {
+    sessionStorage.setItem(pendingContextKey, JSON.stringify({ state, provider, mode, returnTo: safeReturnTo }));
+    if (mode === "login" && meetingRequestId && !bindMeetingInviteSocialState(meetingRequestId, state, safeReturnTo)) {
       throw new Error("social-auth/meeting-context-unavailable");
     }
     window.location.assign(data.authorizeUrl);
   } catch (err) {
+    consumeSocialAuthState(state);
+    if (mode === "login" && meetingRequestId && state) cancelMeetingInviteSocialLogin(state);
     logClientError("socialAuth.start", err, { provider, mode });
     throw err;
   }

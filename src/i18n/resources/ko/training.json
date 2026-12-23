@@ -116,7 +116,7 @@
     "prevMonth": "← 이전 달",
     "nextMonth": "다음 달 →",
     "currentMonth": "이번 달",
-    "import": "업로드",
+    "import": "가져오기",
     "monthlyBarTitle": "월간 일별 거리 (km)",
     "weekNavigate": "주간 TSS",
     "weekTSSLabel": "TSS",
@@ -298,8 +298,8 @@
     "courseRetry": "코스 다시 불러오기",
     "courseEmpty": "등록된 코스가 없습니다",
     "courseEmptyDesc": "코스를 먼저 만들거나 GPX를 업로드하세요",
-    "courseSearchPlaceholder": "코스 검색...",
-    "courseSearchEmpty": "\"{{query}}\" 검색 결과가 없습니다",
+    "courseSearchLabel": "코스 검색",
+    "courseSearchPlaceholder": "예: 남산",
     "courseCreateAction": "코스 만들기",
     "courseCreateLink": "원하는 코스가 없나요? 새 코스 만들기 (GPX 업로드 / 활동에서 생성)",
     "courseSelectInstructions": "목표로 삼을 코스를 선택하세요",
@@ -524,7 +524,7 @@
       "taper": "테이퍼",
       "recovery": "리커버리"
     },
-    "analyzeStart": "분석시작",
+    "analyzeStart": "분석 시작",
     "analyzeWaiting": "분석 대기 — 데이터 수집 완료",
     "analysisRetry": "다시 시도",
     "analysisUnavailable": "AI 연결을 준비하지 못했습니다. 잠시 후 다시 시도해 주세요.",
@@ -550,7 +550,6 @@
     "minutesUnit": "분",
     "timeLabel": "훈련시간",
     "sessions": "훈련횟수",
-    "weeklyPlan": "주간 플랜",
     "showPastDays": "지난 {{count}}일 보기",
     "hidePastDays": "지난 일정 접기",
     "edit": "편집",
@@ -1355,5 +1354,17 @@
     "expired": "목표일 경과 · 목표일까지 남은 기간 0주",
     "remaining": "목표일까지 남은 기간 {{count}}주",
     "expiredBadge": "목표일 경과"
+  },
+  "setupHint": {
+    "selectCourse": "코스를 선택하면 다음으로 갈 수 있어요.",
+    "selectDate": "목표일을 정하면 다음으로 갈 수 있어요.",
+    "runDate": "오늘부터 4주 이후의 목표일을 정해 주세요.",
+    "runTime": "목표 완주 시간을 입력해 주세요.",
+    "invalid-climb-name": "클라임 이름을 입력해 주세요.",
+    "invalid-duration": "예상 등반 시간을 3~240분으로 입력해 주세요.",
+    "invalid-date": "목표일을 정해 주세요.",
+    "invalid-date-range": "목표일은 4주에서 24주 사이로 정해 주세요.",
+    "invalid-wkg": "목표 W/kg 는 1~8 사이로 입력하거나 비워 주세요.",
+    "invalid-sessions": "주당 훈련 횟수는 1~6회로 입력해 주세요."
   }
 }

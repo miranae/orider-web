@@ -1077,6 +1077,18 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
   const ownerHighlightItems = mediaCurrent ? ownerHighlights : [];
   const photosBuffered = isOwnProfile && ownerPhotoItems.length > mediaVisible.photos;
   const highlightsBuffered = isOwnProfile && ownerHighlightItems.length > mediaVisible.highlights;
+  const retryTotals = () => { totalsRetry.current = { identity: readIdentity, epoch: ownerTotals?.epoch, attempt: totalsAttempt + 1 }; setTotalsAttempt(totalsAttempt + 1); };
+  // 사진·주요 성과는 한 번에 한 상태만 말한다: 오류 → 불러오는 중(시작 전 포함) → 처리 대기 → 0건.
+  const mediaNotice = (kind: MediaKind, count: number) => {
+    if (!isOwnProfile) return null;
+    // 누적 통계가 실패해 epoch 가 없으면 조회를 시작할 수 없다 — 통계부터 다시 읽는다.
+    const blocked = !mediaCurrent && !ownerTotals?.epoch && (!!totalsError || ownerTotals?.state === "failed");
+    if (mediaErrors[kind] || blocked) return <p role="alert"><Resolvable resolve={{ onClick: blocked ? retryTotals : () => retryPreview(kind) }}>{t("profile.mediaError")}</Resolvable></p>;
+    if (mediaLoading[kind] || !mediaCurrent) return <p role="status">{t("profile.mediaLoading")}</p>;
+    // 처리 대기 문구는 하이라이트 전용이라, 사진은 확인이 끝나지 않은 동안 "불러오는 중"으로 둔다.
+    if (mediaPending[kind] > 0) return <p role="status">{kind === "highlights" ? t("profile.mediaPending", { count: mediaPending[kind] }) : t("profile.mediaLoading")}</p>;
+    return count === 0 ? <p>{t("profile.noMediaInPages")}</p> : null;
+  };
   const profilePhotos = useMemo(() => {
     const seen = new Set<string>();
     if (isOwnProfile) return ownerPhotoItems;
@@ -1206,7 +1218,7 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
             { label: t("stats.elevation"), value: statsReady && summaryTotals?.unknownElevationCount === 0 ? <span>{Math.round(stats.elevation).toLocaleString(i18n.language)} <small>m</small></span> : "—", Icon: Mountain },
           ].map(({label, value, Icon}) => <div key={label} className="athlete-stat"><span className="athlete-stat__label"><Icon size={ICON_SIZE.md} aria-hidden="true" />{label}</span><strong className="athlete-stat__value">{value}</strong></div>)}
         </div>
-        {isOwnProfile && !statsReady && <p role="status">{t(totalsError || ownerTotals?.state === "failed" ? "profile.totalsFailed" : "profile.totalsPending")}<Text as="span" variant="caption">{t(ownerTotals?.integrityFailed ? "profile.totalsRestartScope" : "profile.totalsContinueScope")}</Text><Button size="sm" onClick={() => { totalsRetry.current = { identity: readIdentity, epoch: ownerTotals?.epoch, attempt: totalsAttempt + 1 }; setTotalsAttempt(totalsAttempt + 1); }}>{t(ownerTotals?.integrityFailed ? "profile.restartTotals" : "profile.continueTotals")}</Button></p>}
+        {isOwnProfile && !statsReady && <p role="status">{t(totalsError || ownerTotals?.state === "failed" ? "profile.totalsFailed" : "profile.totalsPending")}<Text as="span" variant="caption">{t(ownerTotals?.integrityFailed ? "profile.totalsRestartScope" : "profile.totalsContinueScope")}</Text><Button size="sm" onClick={retryTotals}>{t(ownerTotals?.integrityFailed ? "profile.restartTotals" : "profile.continueTotals")}</Button></p>}
         {!isOwnProfile && !statsReady && <p role="status">{t(!networkOnline ? "profile.totalsOffline" : summaryError || summaryTotals?.state === "failed" ? "profile.totalsFailed" : publicTotalsExpired ? "profile.totalsExpired" : "profile.totalsPending")}{networkOnline && <Button size="sm" onClick={retryPublicTotals}>{t("profile.reloadTotals")}</Button>}</p>}
         <Text as="p" variant="caption" tone="secondary" className="mt-2">{t(isOwnProfile ? "stats.scopeOwn" : "stats.scopePublic")}</Text>
         {!isOwnProfile && currentPublicTotals && <Text as="p" variant="caption" tone="secondary">{t("profile.totalsAsOf", { time: new Intl.DateTimeFormat(i18n.language, { dateStyle: "short", timeStyle: "medium" }).format(currentPublicTotals.readAt) })}</Text>}
@@ -1360,6 +1372,11 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
       {isOwnProfile && !ownTabs && !chartLimited && recentSummary}
 
       </div>
+      {/* 화면을 이동하는 탭은 프로필 머리 바로 아래에 둔다(#2516). 임베드는 ownTabs.nav 가 같은 자리를 쓴다. */}
+      {isOwnProfile && !ownTabs && <div data-testid="P0-3" className="athlete-route-tabs"><RouteTabNav revealActive tabs={[
+        { to: "/athlete/me", label: t("self.overview"), end: true },
+        ...(["activities", "records", "friends", "gear"] as const).map((target) => ({to: `/athlete/me/${target}`, label: t(`self.${target}`), specId: "P0-3-1"})),
+      ]} /></div>}
       {ownTabs?.nav}
       {/* 제자리 탭(#2076): 「프로필」이 아니면 프로필 내용을 상태째 숨기고 그 자리에 탭 내용을 그린다. */}
       {ownTabs && ownTabActive !== "profile" && <div className="athlete-own-tab-panel" data-testid="P0-3-panel" data-tab={ownTabActive}>{ownTabs.content}</div>}
@@ -1458,10 +1475,10 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
         </aside>
         <div data-testid="P0-2" className="athlete-profile-main">
           <nav aria-label={t("profile.sections")}>
-            <TabNav tabs={(["overview", "activities", "photos", "achievements", "segments"] as const).map(id => ({ id, label: t(`profile.tabs.${id}`) }))} activeTab={profileTab} onChange={id => setProfileTab(id as typeof profileTab)} />
+            <TabNav appearance={isOwnProfile && !ownTabs ? "segmented" : "underline"} tabs={(["overview", "activities", "photos", "achievements", "segments"] as const).map(id => ({ id, label: t(`profile.tabs.${id}`) }))} activeTab={profileTab} onChange={id => setProfileTab(id as typeof profileTab)} />
           </nav>
-          {(profileTab === "overview" || profileTab === "photos") && <section className="athlete-profile-section"><h2>{t("profile.recentPhotos")}</h2>{isOwnProfile && recentPhotos.length === 0 ? <p>{t("profile.noMediaInPages")}</p> : <AthletePhotoGallery photos={isOwnProfile && profileTab === "overview" ? recentPhotos.slice(0, 6) : recentPhotos} />}{isOwnProfile && <>{mediaLoading.photos && <p role="status">{t("profile.mediaLoading")}</p>}{mediaErrors.photos && <p role="alert"><Resolvable resolve={{ onClick: () => retryPreview("photos") }}>{t("profile.mediaError")}</Resolvable></p>}{profileTab !== "overview" && mediaCurrent && (photosBuffered || photoCursor) && <Button size="sm" disabled={mediaLoading.photos} onClick={() => loadOlderPreview("photos")}>{t("profile.morePhotos")}</Button>}</>}</section>}
-          {(profileTab === "overview" || profileTab === "achievements") && <section className="athlete-profile-section"><h2>{t("profile.highlights")}</h2>{highlights.length ? <ul className="athlete-highlights">{(isOwnProfile && profileTab === "overview" ? highlights.slice(0, 4) : highlights).map((item, index) => <li key={`${item.activityId}-${item.segmentId}-${index}`}><Link to={`/activity/${item.activityId}?tab=segments`}>{item.segmentName} <strong>{item.type}</strong> <span>({item.time})</span></Link></li>)}</ul> : <p>{t(isOwnProfile ? "profile.noMediaInPages" : "profile.publicHighlightsUnavailable")}</p>}{isOwnProfile && <>{mediaLoading.highlights && <p role="status">{t("profile.mediaLoading")}</p>}{mediaPending.highlights > 0 && <p role="status">{t("profile.mediaPending", { count: mediaPending.highlights })}</p>}{mediaErrors.highlights && <p role="alert"><Resolvable resolve={{ onClick: () => retryPreview("highlights") }}>{t("profile.mediaError")}</Resolvable></p>}{profileTab !== "overview" && mediaCurrent && (highlightsBuffered || highlightCursor) && <Button size="sm" disabled={mediaLoading.highlights} onClick={() => loadOlderPreview("highlights")}>{t("profile.moreHighlights")}</Button>}</>}</section>}
+          {(profileTab === "overview" || profileTab === "photos") && <section className="athlete-profile-section"><h2>{t("profile.recentPhotos")}</h2>{recentPhotos.length === 0 && (isOwnProfile || chartLoading) ? (isOwnProfile ? null : <p role="status">{t("profile.mediaLoading")}</p>) : <AthletePhotoGallery photos={isOwnProfile && profileTab === "overview" ? recentPhotos.slice(0, 6) : recentPhotos} />}{isOwnProfile && <>{mediaNotice("photos", recentPhotos.length)}{profileTab !== "overview" && mediaCurrent && (photosBuffered || photoCursor) && <Button size="sm" disabled={mediaLoading.photos} onClick={() => loadOlderPreview("photos")}>{t("profile.morePhotos")}</Button>}</>}</section>}
+          {(profileTab === "overview" || profileTab === "achievements") && <section className="athlete-profile-section"><h2>{t("profile.highlights")}</h2>{highlights.length ? <ul className="athlete-highlights">{(isOwnProfile && profileTab === "overview" ? highlights.slice(0, 4) : highlights).map((item, index) => <li key={`${item.activityId}-${item.segmentId}-${index}`}><Link to={`/activity/${item.activityId}?tab=segments`}>{item.segmentName} <strong>{item.type}</strong> <span>({item.time})</span></Link></li>)}</ul> : !isOwnProfile ? <p role={chartLoading ? "status" : undefined}>{t(chartLoading ? "profile.mediaLoading" : "profile.publicHighlightsUnavailable")}</p> : null}{isOwnProfile && <>{mediaNotice("highlights", highlights.length)}{profileTab !== "overview" && mediaCurrent && (highlightsBuffered || highlightCursor) && <Button size="sm" disabled={mediaLoading.highlights} onClick={() => loadOlderPreview("highlights")}>{t("profile.moreHighlights")}</Button>}</>}</section>}
           {!isOwnProfile && (profileTab === "overview" || profileTab === "photos") && (publicPhotosBuffered || publicGlobal.status !== "complete") &&
             <div className="athlete-query-status">
               {publicGlobal.status !== "partial" && publicGlobal.status !== "complete" && <Text as="p" role="status">
@@ -1479,11 +1496,6 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
           {/* 종목 선택은 운동일지·코치와 같은 종목 탭으로 그린다(드롭다운 X). */}
           <div className="athlete-section-heading"><SportFilterTabs value={sport} onChange={setSport} /></div>
           {!isOwnProfile ? <AthletePublicPeriodExplorer key={userId} targetUid={userId!} accessRevision={accessRevision} enabled={profileReadReady && activityAccessAllowed} reuseAuthorized={trustedSignals} /> : chartLoading ? <p role="status">{t("monthly.loading")}</p> : chartError ? <div role="alert"><p><Resolvable resolve={chartLimited ? undefined : { onClick: retryChart }}>{t(chartLimited ? "publicDiscoveryLimit" : "monthly.error")}</Resolvable></p></div> : <AthleteActivityChart selectedYear={chartYear} availableYears={athleteProfileYears(chartSession, chartYear)} onYearChange={setChartYear} loadActivities={sport === "all" ? acceptedLoadActivities : acceptedLoadActivities.filter(activity => getDiscipline(activity.type) === sport)} activities={sport === "all" ? acceptedChartActivities : acceptedChartActivities.filter(activity => getDiscipline(activity.type) === sport)} selected={selectedPeriod} onSelect={setSelectedPeriod} />}
-
-      {isOwnProfile && !ownTabs && <div data-testid="P0-3"><RouteTabNav revealActive tabs={[
-        { to: "/athlete/me", label: t("self.overview"), end: true },
-        ...(["activities", "records", "friends", "gear"] as const).map((target) => ({to: `/athlete/me/${target}`, label: t(`self.${target}`), specId: "P0-3-1"})),
-      ]} /></div>}
 
 
           <div data-testid="P0-2-1" className="pb-3 border-b border-[var(--line-soft)] space-y-3">

@@ -233,7 +233,6 @@
     "friendRequests": "받은 친구 요청 {{count}}건",
     "aboutOrider": "오라이더 소개",
     "profile": "프로필",
-    "account": "계정",
     "mainNavAria": "메인 내비게이션",
     "clubs": "클럽",
     "goals": "목표",
@@ -458,7 +457,7 @@
     "viewAll": "전체 보기",
     "entrySegmentsDesc": "지도에서 주변 세그먼트 둘러보기",
     "entryLeaderboardDesc": "KOM·라이딩 순위 보기",
-    "entryCoursesDesc": "라이딩 코스 찾기",
+    "entryCoursesDesc": "코스 찾기",
     "challenge": {
       "beatPr": "내 기록 깨기",
       "strength": "내 강점 도전",
@@ -470,6 +469,8 @@
       "monthlyDescription": "내 활동 거리로 300·500·1,000km 목표에 도전하세요.",
       "monthlyProgressLabel": "이번 달 거리 챌린지 진행률",
       "monthlyRemaining": "{{distance}}km 남음",
+      "monthlySoFar": "이번 달 {{distance}}km",
+      "monthlyDaysLeft": "{{days}}일 남음",
       "monthlyCompleted": "이번 달 목표 달성",
       "joinTier": "{{tier}}km 참가",
       "joined": "참가 중",
@@ -637,5 +638,17 @@
     "active": "위임 세션 — <account>{{name}}</account> 으로 로그인 중 (발급: {{issuedBy}})",
     "exit": "종료",
     "exitFailed": "위임 세션 종료에 실패했습니다. 아직 위임 계정으로 로그인된 상태이니 다시 시도해 주세요."
+  },
+  "courseSearch.searching": "검색 중…",
+  "courseSearch.failed": "검색하지 못했어요. 불러온 코스만 보여 드립니다.",
+  "courseSearch.empty": "\"{{query}}\" 검색 결과가 없습니다",
+  "pageTitle": {
+    "terms": "서비스 이용약관",
+    "privacy": "개인정보처리방침",
+    "communityGuidelines": "커뮤니티 가이드라인",
+    "stravaTerms": "Strava 데이터 마이그레이션 및 연동 특약",
+    "accountDeletion": "계정 및 데이터 삭제",
+    "aiCoachPolicy": "AI 코치 데이터 이용 정책",
+    "partnership": "함께하기"
   }
 }

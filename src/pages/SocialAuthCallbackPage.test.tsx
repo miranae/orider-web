@@ -37,9 +37,11 @@ describe("socialAuthErrorKey", () => {
 describe("SocialAuthCallbackPage", () => {
   beforeEach(() => {
     mocks.loading = false;
+    mocks.ownerUid = null;
+    mocks.appSignIn.mockClear();
     mocks.params = new URLSearchParams("code=provider-code&state=opaque-state");
     mocks.complete.mockReset(); mocks.start.mockReset().mockResolvedValue(undefined);
-    mocks.consumeState.mockReset().mockReturnValue(true);
+    mocks.consumeState.mockReset().mockReturnValue({ context: null });
     mocks.signIn.mockReset().mockResolvedValue(undefined);
     mocks.navigate.mockReset();
     mocks.toast.mockReset();
@@ -74,15 +76,18 @@ describe("SocialAuthCallbackPage", () => {
   it("returns a cancelled invite login to the original meeting with the credential available for retry", async () => {
     const returnTo = "/club/fixture/meetings/ride";
     mocks.params = new URLSearchParams("error=access_denied&state=opaque-state");
+    mocks.consumeState.mockReturnValue({ context: { provider: "strava", mode: "login", returnTo: "/" } });
     saveMeetingSession({ groupId: "fixture", meetingId: "ride", at: Date.now(), requestId: "request",
       loginPending: true, code: "ABCD2345" });
     bindMeetingInviteSocialState("request", "opaque-state", returnTo);
     try {
       render(<SocialAuthCallbackPage />);
-      fireEvent.click(await screen.findByRole("button", { name: "socialCallback.error.cancelled" }));
-      expect(mocks.navigate).toHaveBeenCalledWith(returnTo, { replace: true });
+      await waitFor(() => expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith(returnTo, { replace: true }));
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       expect(meetingSession("fixture", "ride")?.code).toBe("ABCD2345");
       expect(meetingSession("fixture", "ride")?.requestId).toBeUndefined();
+      expect(meetingSession("fixture", "ride")?.loginPending).toBeUndefined();
+      expect(meetingSession("fixture", "ride")?.socialState).toBeUndefined();
     } finally {
       saveMeetingSession(null);
     }
@@ -125,8 +130,84 @@ describe("SocialAuthCallbackPage", () => {
     expect(mocks.signIn).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["strava", "error=access_denied"],
+    ["kakao", "error=access_denied&error_description=User+denied+access"],
+  ])("quietly returns after a confirmed %s login cancellation", (provider, query) => {
+    const returnTo = "/activity/a?tab=analysis#laps";
+    mocks.params = new URLSearchParams(query + "&state=opaque-state");
+    mocks.consumeState.mockReturnValue({ context: { provider, mode: "login", returnTo } });
+    mocks.loading = true;
+    const { rerender } = render(<StrictMode><SocialAuthCallbackPage /></StrictMode>);
+    expect(mocks.consumeState).not.toHaveBeenCalled();
+    mocks.loading = false;
+    rerender(<StrictMode><SocialAuthCallbackPage /></StrictMode>);
+    expect(mocks.consumeState).toHaveBeenCalledExactlyOnceWith("opaque-state");
+    expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith(returnTo, { replace: true });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    for (const action of [mocks.complete, mocks.signIn, mocks.appSignIn, mocks.toast, mocks.track]) {
+      expect(action).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each([
+    ["kakao", "login", "access_denied"],
+    ["kakao", "login", "access_denied&error_description=Age+restriction&provider=strava"],
+    ["kakao", "login", "access_denied&error_description=User+denied+access+to+age+data"],
+    ["kakao", "login", "access_denied&error_description=User+denied+access&error_description=other"],
+    ["strava", "login", "temporarily_unavailable"],
+    ["strava", "login", "access_denied&code=provider-code"],
+    ["strava", "login", "access_denied&error=access_denied"],
+    ["naver", "login", "access_denied"],
+    ["discord", "login", "access_denied"],
+    ["strava", "link", "access_denied"],
+    ["strava", "reauth", "access_denied"],
+  ])("keeps the %s %s error UI for %s", (provider, mode, error) => {
+    mocks.params = new URLSearchParams("state=opaque-state&error=" + error);
+    mocks.consumeState.mockReturnValue({ context: { provider, mode, returnTo: "/" } });
+    render(<SocialAuthCallbackPage />);
+    expect(within(screen.getByRole("alert")).getByRole("button", { name: "socialCallback.error.cancelled" })).toBeInTheDocument();
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(mocks.complete).not.toHaveBeenCalled();
+    expect(mocks.signIn).not.toHaveBeenCalled();
+  });
+
+  it.each([null, "//external.invalid", "https://external.invalid", "/ko/auth/social/callback"])("returns to home after confirmed cancellation when the start path is %s", returnTo => {
+    mocks.params = new URLSearchParams("state=opaque-state&error=access_denied");
+    mocks.consumeState.mockReturnValue({ context: { provider: "strava", mode: "login", returnTo } });
+    render(<SocialAuthCallbackPage />);
+    expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith("/", { replace: true });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps the denied error for an unverified cancellation", () => {
+    mocks.params = new URLSearchParams("state=opaque-state&error=access_denied");
+    mocks.consumeState.mockReturnValue(null);
+    render(<SocialAuthCallbackPage />);
+    expect(screen.getByRole("alert")).toHaveTextContent("socialCallback.error.denied");
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(mocks.complete).not.toHaveBeenCalled();
+  });
+
+  it("signs in with a new callback after returning from cancellation", async () => {
+    const returnTo = "/activity/a?tab=analysis#laps";
+    mocks.params = new URLSearchParams("state=cancelled-state&error=access_denied");
+    mocks.consumeState.mockReturnValueOnce({ context: { provider: "strava", mode: "login", returnTo } });
+    const { unmount } = render(<SocialAuthCallbackPage />);
+    expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith(returnTo, { replace: true });
+    expect(mocks.complete).not.toHaveBeenCalled();
+    unmount();
+
+    mocks.params = new URLSearchParams("state=new-state&code=new-code");
+    mocks.complete.mockResolvedValue({ mode: "login", provider: "strava", token: "custom-token", isNewUser: false, returnTo });
+    render(<SocialAuthCallbackPage />);
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledTimes(2));
+    expect(mocks.complete).toHaveBeenCalledExactlyOnceWith("new-code", "new-state");
+    expect(mocks.signIn).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: "auth" }), "custom-token");
+  });
+
   it("rejects an unsolicited callback before exchanging the code", async () => {
-    mocks.consumeState.mockReturnValue(false);
+    mocks.consumeState.mockReturnValue(null);
     render(<SocialAuthCallbackPage />);
     expect(await screen.findByRole("alert")).toHaveTextContent("socialCallback.error.denied");
     expect(mocks.complete).not.toHaveBeenCalled();
@@ -217,7 +298,7 @@ describe("SocialAuthCallbackPage", () => {
 describe("existing social account confirmation", () => {
   beforeEach(() => {
     mocks.ownerUid = "target"; mocks.loading = false; mocks.params = new URLSearchParams("code=code&state=state");
-    mocks.consumeState.mockReturnValue(true); mocks.start.mockReset().mockResolvedValue(undefined);
+    mocks.consumeState.mockReturnValue({ context: null }); mocks.start.mockReset().mockResolvedValue(undefined);
     mocks.navigate.mockReset(); mocks.signIn.mockReset();
     mocks.complete.mockRejectedValue({ code: "functions/already-exists", details: { reason: "social-account-connect-confirmation", provider: "naver", returnTo: "/settings/account" } });
   });
@@ -250,7 +331,7 @@ describe("existing social account confirmation", () => {
 
 it("does not move a login method if the active account changes on the confirmation screen", async () => {
   mocks.loading = false; mocks.ownerUid = "target"; mocks.params = new URLSearchParams("code=code&state=state");
-  mocks.consumeState.mockReturnValue(true); mocks.start.mockReset();
+  mocks.consumeState.mockReturnValue({ context: null }); mocks.start.mockReset();
   mocks.complete.mockRejectedValue({ code: "functions/already-exists", details: { reason: "social-account-connect-confirmation", provider: "naver" } });
   render(<SocialAuthCallbackPage />);
   const button = await screen.findByRole("button", { name: "socialCallback.connectExisting.confirm" });
@@ -262,7 +343,7 @@ it("does not move a login method if the active account changes on the confirmati
 describe("social sign-in failure resolutions", () => {
   beforeEach(() => {
     mocks.loading = false; mocks.ownerUid = "target"; mocks.params = new URLSearchParams("code=code&state=state");
-    mocks.consumeState.mockReset().mockReturnValue(true); mocks.navigate.mockReset(); mocks.appSignIn.mockReset().mockResolvedValue(undefined);
+    mocks.consumeState.mockReset().mockReturnValue({ context: null }); mocks.navigate.mockReset(); mocks.appSignIn.mockReset().mockResolvedValue(undefined);
   });
   it("maps every shown failure to a resolution", () => {
     expect(socialAuthErrorResolution("socialCallback.error.existingStravaAccount")).toEqual({ to: "/settings/account?focus=social-links" });

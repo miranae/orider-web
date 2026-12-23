@@ -1,3 +1,4 @@
+import { activitySummaryTitle } from "../utils/activitySummaryFormat";
 import CoachDetailRouteNotice from "../features/fitness/components/CoachDetailRouteNotice";
 import { isSportUiEnabled } from "../config/sportFeatures";
 import { qualifiedRunRecords } from "../features/fitness/runAnalysisReadiness";
@@ -80,7 +81,7 @@ import { fitnessTodayKey } from "@shared/training/dateKey";
 import TriFitnessView from "./fitness/TriFitnessView";
 import { formatPlanGoalTitle } from "../features/training/plan/planDisplay";
 import { readCachedTodayPlan, todayPlanLabel, type CachedTodayPlan } from "../features/fitness/cachedTodayPlan";
-import { storedActivityLoad, storedActivityName } from "../features/fitness/storedActivityLoad";
+import { storedActivityLoad } from "../features/fitness/storedActivityLoad";
 import LoadQualityEvidence from "../features/sufficiency/LoadQualityEvidence";
 import { SufficiencyCard, SufficiencyInline, SufficiencyGroup, isSufficiencyGrouped, findSufficiencyBlock, needsSufficiencyCard } from "../features/sufficiency/SufficiencyBlock";
 
@@ -159,7 +160,8 @@ function FitnessViewContent({ embedded = false, part = "all", model, thresholdsS
     fitnessData,
     dailyData,
     rangeData,
-    currentPoint,
+    currentPoint: latestPoint,
+    noLoadRecord,
     rangeStartPoint,
     powerCurveProgressions,
     weeklyStats,
@@ -172,6 +174,8 @@ function FitnessViewContent({ embedded = false, part = "all", model, thresholdsS
     runPaceCurve,
     swimCssCurve,
   } = model;
+  // 부하 기록이 하나도 없으면 최신 점의 0 은 측정값이 아니다 — 요약 지표를 그리지 않는다.
+  const currentPoint = noLoadRecord ? null : latestPoint;
   const { t: trainingT } = useTranslation("training");
   const [historyRangeOverride, setHistoryRangeOverride] = useState<{ discipline: string; range: PmcRange } | null>(null);
   const historyRange = historyRangeOverride?.discipline === discipline ? historyRangeOverride.range : range;
@@ -467,10 +471,11 @@ function FitnessViewContent({ embedded = false, part = "all", model, thresholdsS
           breakdown={triFitnessBreakdown}
           timeline={triFitnessTimeline}
           combinedLoad={combinedLoad}
+          noLoadRecord={noLoadRecord}
           loadFocus={integratedLoadFocus}
           thresholdsSlot={thresholdsSlot}
           hasThresholdSettings={hasThresholdSettings}
-          historySlot={<PmcHistoryPanel key={`${user.uid}-${discipline}`} points={model.pmcHistoryPoints} today={fitnessTodayKey(Date.now(), model.fitnessDateKeyBasis)} canonical={model.hasCanonicalHistory} controlledRange={historyRange} onControlledRangeChange={changeHistoryRange} rangeChoices={[42, 90, 180, 365, "3y", "all"]} suppressMethodNotes={part === "condition"} quietSource={part === "condition"} hideLoadFacts={part === "condition"} />}
+          historySlot={<PmcHistoryPanel noLoadRecord={noLoadRecord} key={`${user.uid}-${discipline}`} points={model.pmcHistoryPoints} today={fitnessTodayKey(Date.now(), model.fitnessDateKeyBasis)} canonical={model.hasCanonicalHistory} controlledRange={historyRange} onControlledRangeChange={changeHistoryRange} rangeChoices={[42, 90, 180, 365, "3y", "all"]} suppressMethodNotes={part === "condition"} quietSource={part === "condition"} hideLoadFacts={part === "condition"} />}
         />
       </div>
     );
@@ -490,7 +495,7 @@ function FitnessViewContent({ embedded = false, part = "all", model, thresholdsS
       const startedAt = new Date(activity.startTime);
       const date = dayKey === todayKey ? t("condition.phone.today") : dayKey === yesterdayKey ? t("condition.phone.yesterday")
         : `${startedAt.getMonth() + 1}/${startedAt.getDate()}`;
-      const name = storedActivityName(activity) ?? t(/run/i.test(activity.type) ? "discipline.run" : /swim/i.test(activity.type) ? "discipline.swim" : "discipline.bike");
+      const name = activitySummaryTitle(activity, t);
       return { id: activity.id, label: `${date} · ${name}`, load: storedActivityLoad(activity, metricsMap.get(activity.id)) };
     });
     // 최근 활동 날짜가 서버 일별 부하에 아직 없으면 집계 대기 칩 하나만 둔다.
@@ -540,7 +545,7 @@ function FitnessViewContent({ embedded = false, part = "all", model, thresholdsS
               derived: !model.derivedMetricsSettled ? "loading" : model.derivedMetricsError ? "error" : "ready",
             }}
             nativePowerActivities={disciplineActivities.filter(activity => activity.userId === user.uid && activity.source === "orider").map(activity => ({ activityId: activity.id, title: new Date(activity.startTime).toLocaleDateString(i18n.language), headBinding: JSON.stringify([activity.id, activity.startTime, activity.endTime, activity.contentRevision, activity.contentSelectedRevision]) }))}
-            triEvidenceSlot={part === "condition" && discipline === "tri" ? <TriFitnessView evidenceOnly condition range={range} selectedHistoryRange={historyRange} onRangeChange={changePageRange} breakdown={triFitnessBreakdown} timeline={triFitnessTimeline} combinedLoad={combinedLoad} loadFocus={integratedLoadFocus} /> : null}
+            triEvidenceSlot={part === "condition" && discipline === "tri" ? <TriFitnessView evidenceOnly condition range={range} selectedHistoryRange={historyRange} onRangeChange={changePageRange} breakdown={triFitnessBreakdown} timeline={triFitnessTimeline} combinedLoad={combinedLoad} noLoadRecord={noLoadRecord} loadFocus={integratedLoadFocus} /> : null}
             powerCurveEvidenceSlot={part === "condition" && discipline === "bike" ? <BikePowerCurveEvidence compact={!embedded} current={currentPowerCurve?.points ?? []} previous={prevPowerCurve?.points ?? []} expected={expectedCurvePoints} /> : null}
             runPaceCurve={runPaceCurve}
             runningRecordsSlot={part === "condition" && discipline === "run" ? <><RunRecordsBoard run={runRecords} title={t("condition.metrics.runSourcesTitle")} additionalUnverified={!!model.runEvidence.unverifiedRecords?.length} footer={qualifiedRunRecords(model.runEvidence).length === 0 && !needsRunAnalysisReadiness(model.runEvidence, !!model.mobilePageProps.data.threshold, model.mobilePageProps.data.zones.length > 0) ? <RunRecordsSummary evidence={model.runEvidence} sourceBoard /> : undefined} /><MilestonesGrid achieved={milestones} /></> : null}
@@ -1113,7 +1118,7 @@ function FitnessViewContent({ embedded = false, part = "all", model, thresholdsS
               <ToggleControls variant="axis" aria-label={t("condition.chart.view")}>
                 {(["trend", "years", "activities"] as const).map(view => <ToggleButton key={view} selected={chartView === view} onClick={() => setChartView(view)}>{t(view === "activities" ? "condition.chart.activities" : `history.mode.${view}`)}</ToggleButton>)}
               </ToggleControls>
-              <div hidden={chartView === "activities"}><PmcHistoryPanel suppressMethodNotes quietSource={part === "condition"} hideLoadFacts={part === "condition"}
+              <div hidden={chartView === "activities"}><PmcHistoryPanel noLoadRecord={noLoadRecord} suppressMethodNotes quietSource={part === "condition"} hideLoadFacts={part === "condition"}
               controlledMode={chartView === "years" ? "years" : "trend"} hideModeControls
               key={`${user.uid}-${discipline}`}
               points={model.pmcHistoryPoints}
@@ -1125,7 +1130,7 @@ function FitnessViewContent({ embedded = false, part = "all", model, thresholdsS
               ctlColor={getDisciplineColor(discipline)}
             /></div>
               <div data-testid="K1-2-5" hidden={chartView !== "activities"}>{activityPlanChart}</div>
-            </section> : <PmcHistoryPanel
+            </section> : <PmcHistoryPanel noLoadRecord={noLoadRecord}
               key={`${user.uid}-${discipline}`}
               points={model.pmcHistoryPoints}
               today={fitnessTodayKey(Date.now(), model.fitnessDateKeyBasis)}
@@ -1142,7 +1147,7 @@ function FitnessViewContent({ embedded = false, part = "all", model, thresholdsS
           // 부하가 잡힌 날이 없다고 owner 가 판정했으면 빈 차트 대신 무엇이 필요한지 보인다.
           loadSufficiency && needsSufficiencyCard(loadSufficiency, loadTrendBlock)
             ? <SufficiencyCard set={loadSufficiency} block={loadTrendBlock} testId="K1-2-sufficiency" />
-            : <PmcHistoryPanel
+            : <PmcHistoryPanel noLoadRecord={noLoadRecord}
               key={`${user.uid}-${discipline}`}
               points={model.pmcHistoryPoints}
               today={fitnessTodayKey(Date.now(), model.fitnessDateKeyBasis)}

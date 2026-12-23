@@ -116,7 +116,7 @@
     "prevMonth": "← Mes anterior",
     "nextMonth": "Mes siguiente →",
     "currentMonth": "Este mes",
-    "import": "Subir",
+    "import": "Importar",
     "monthlyBarTitle": "Distancia diaria del mes (km)",
     "weekNavigate": "TSS semanal",
     "weekTSSLabel": "TSS",
@@ -298,8 +298,8 @@
     "courseRetry": "Volver a cargar rutas",
     "courseEmpty": "No hay rutas registradas",
     "courseEmptyDesc": "Crea primero una ruta o sube un archivo GPX",
-    "courseSearchPlaceholder": "Buscar rutas...",
-    "courseSearchEmpty": "No se encontraron resultados para «{{query}}»",
+    "courseSearchLabel": "Buscar rutas",
+    "courseSearchPlaceholder": "p. ej., Namsan",
     "courseCreateAction": "Crear una ruta",
     "courseCreateLink": "¿No encuentras la ruta que buscas? Crea una nueva (subiendo un GPX o desde una actividad)",
     "courseSelectInstructions": "Selecciona una ruta para tu objetivo",
@@ -550,7 +550,6 @@
     "minutesUnit": "min",
     "timeLabel": "Tiempo de entrenamiento",
     "sessions": "Sesiones de entrenamiento",
-    "weeklyPlan": "Plan semanal",
     "showPastDays": "Mostrar los últimos {{count}} días",
     "hidePastDays": "Ocultar días anteriores",
     "edit": "Editar",
@@ -1355,5 +1354,17 @@
     "expired": "Fecha del objetivo pasada · quedan 0 semanas",
     "remaining": "Quedan {{count}} semanas hasta la fecha del objetivo",
     "expiredBadge": "Fecha del objetivo pasada"
+  },
+  "setupHint": {
+    "selectCourse": "Selecciona un recorrido para continuar.",
+    "selectDate": "Fija una fecha objetivo para continuar.",
+    "runDate": "Elige una fecha objetivo a partir de 4 semanas desde hoy.",
+    "runTime": "Introduce el tiempo objetivo.",
+    "invalid-climb-name": "Introduce el nombre de la subida.",
+    "invalid-duration": "Introduce un tiempo de subida de 3 a 240 minutos.",
+    "invalid-date": "Fija una fecha objetivo.",
+    "invalid-date-range": "Elige una fecha entre 4 y 24 semanas a partir de hoy.",
+    "invalid-wkg": "Introduce un W/kg objetivo de 1 a 8 o déjalo vacío.",
+    "invalid-sessions": "Introduce de 1 a 6 sesiones por semana."
   }
 }

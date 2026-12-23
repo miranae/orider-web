@@ -111,6 +111,16 @@ describe("ActivityCard", () => {
     expect(screen.queryByText(/실내/)).not.toBeInTheDocument();
   });
 
+  it("shows swim distance in metres and pace per 100m, without elevation or km/h", () => {
+    const activity = createMockActivity({ type: "Swim" });
+    activity.summary = { ...activity.summary, distance: 615, ridingTimeMillis: 900_000, averageSpeed: 2.46, maxSpeed: 4, elevationGain: 0, averagePower: null };
+    activity.endTime = activity.startTime + 900_000;
+    const { container } = renderWithProviders(<ActivityCard activity={activity} showMap={false} />);
+    expect(screen.getByTestId("swim-card-primary")).toHaveTextContent("615 m");
+    expect(screen.getByTestId("swim-card-primary")).toHaveTextContent("2:26/100m");
+    expect(container.textContent).not.toMatch(/km\/h|획득고도/);
+  });
+
   it("renders distance, elevation, and time", () => {
     const activity = createMockActivity({
       startTime: 1_000_000,

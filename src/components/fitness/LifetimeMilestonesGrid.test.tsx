@@ -21,7 +21,7 @@ function achieved(...ids: MilestoneId[]): Map<MilestoneId, Milestone> {
 }
 
 function activity(id: string, type: string, distanceMeters: number, startTime: number): Activity {
-  return { id, type, startTime, summary: { distance: distanceMeters } } as unknown as Activity;
+  return { id, type, startTime, summary: { distance: distanceMeters, ridingTimeMillis: 3600000 } } as unknown as Activity;
 }
 
 /** 누적 640km(자전거) — 100/500km 는 넘고 1000km 는 아직. */

@@ -32,6 +32,13 @@ test("restores a private meeting request after reload and offers onboarding afte
   await page.goto(`/ko/m/invite-club/invite-meeting?invite=${invite}`);
   await expect(page).toHaveURL(new RegExp(meetingPath + "$"));
   await expect(page.getByRole("heading", { name: summary.title })).toBeVisible({ timeout: 15_000 });
+  const installHint = page.getByText(/처음 공유받은 모임 링크/);
+  if (info.project.name === "mobile") {
+    await expect(page.getByRole("button", { name: "앱에서 열기" })).toBeVisible();
+    await expect(installHint).toBeVisible();
+  } else {
+    await expect(installHint).toHaveCount(0);
+  }
   expect(requests).toHaveLength(0);
   await page.screenshot({ path: info.outputPath("meeting-invite.png"), animations: "disabled" });
   const attend = page.getByRole("button", { name: "참석하기", exact: true });
@@ -43,6 +50,7 @@ test("restores a private meeting request after reload and offers onboarding afte
   await page.evaluate(({ email, password }) => Reflect.get(window, "__e2eSignIn")(email, password), { email, password });
   // An auth state change unrelated to the original dialog cannot authorize attendance.
   await expect(attend).toBeEnabled();
+  if (info.project.name === "mobile") await expect(installHint).toBeVisible();
   expect(requests).toHaveLength(0);
   await attend.click();
   await expect(page.getByText("승인되면 자동으로 참석 처리돼요.")).toBeVisible();

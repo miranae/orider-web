@@ -90,6 +90,24 @@ export function enterWorldMode(snapshot: MeetingSpectatorSnapshot): MeetingSpect
   return changed ? {...snapshot, locations} : snapshot;
 }
 
+/**
+ * 가이드 전용 보기(g1-web#4685)의 화면 값. 동의 철회·권한 회수는 마커가 빠지는 것으로만 알 수 있으므로 좌표를
+ * 누적하지 않고, 주행 중 모임의 현재 월드 프레임(빈 마커 포함)에서 매번 새로 만든다. 프레임이 없으면 장애 회차 좌표만 쓴다.
+ * 월드 명단에 `lost_signal` 로 남은 사람은 동의가 유효한 수신 지연이고, 철회한 사람은 명단에서도 빠진다.
+ */
+export function guideSnapshot(snapshot: MeetingSpectatorSnapshot, frame: WorldEventFrame | null, fallback: SpectatorRider[] | null, now: number): MeetingSpectatorSnapshot {
+  const base = {...snapshot, locations: []};
+  if (snapshot.status !== "LIVE") return base;
+  if (!frame || frame.eventId !== snapshot.eventId) return {...base, locations: fallback ?? []};
+  const delayed = new Set(frame.roster.filter(row => row.state === "lost_signal").map(row => row.uid));
+  const ended = new Map(snapshot.participants?.flatMap(p => p.status === "FINISHED" || p.status === "DNF" ? [[p.uid, p.status] as const] : []));
+  return {...base,
+    participants: snapshot.participants?.map(p => delayed.has(p.uid) ? {...p, signalDelayed: true} : p),
+    // 빈 행에서 만든 마커는 주행 중이 되므로 명단의 종료 상태를 덮는다.
+    locations: applyWorldFrame(base, frame, now).locations.map(row => ({...row, status: ended.get(row.uid) ?? row.status})),
+  };
+}
+
 /** 선택 기준은 상대 격차에만 적용한다. 위치는 같은 모임의 주행자 마커가 있으면 사용할 수 있다. */
 export function worldFrameCoversRiders(snapshot: MeetingSpectatorSnapshot | null, frame: WorldEventFrame | null): boolean {
   if (!snapshot || !frame || frame.eventId !== snapshot.eventId) return false;

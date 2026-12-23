@@ -36,13 +36,19 @@ export function isMyDelegation(detail: DepartureDetail) {
   return !!detail.delegation && "assignedToMe" in detail.delegation;
 }
 
-export function useExternalNoticeDeparture(groupId: string, noticeId: string | undefined, delegated: boolean, revision?: number) {
+export function useExternalNoticeDeparture(
+  groupId: string, noticeId: string | undefined, delegated: boolean, revision?: number,
+  onRetrySettled?: (version?: number) => Promise<void>,
+) {
   const services = useFirebaseServices();
   const [detail, setDetail] = useState<DepartureDetail>();
   const [receipt, setReceipt] = useState<DepartureReceipt>();
   const [readError, setReadError] = useState<keyof NoticeText>();
   const [message, setMessage] = useState<keyof NoticeText>();
-  const [pending, setPending] = useState<DepartureRequest>();
+  const [recovery, setRecovery] = useState<{
+    request: DepartureRequest;
+    viewer: typeof services.auth.currentUser;
+  }>();
   const [writing, setWriting] = useState(false);
   const [reading, setReading] = useState(true);
   const mounted = useRef(false);
@@ -51,6 +57,8 @@ export function useExternalNoticeDeparture(groupId: string, noticeId: string | u
   const current = useRef<DepartureDetail | undefined>(undefined);
   const minimum = useRef<DepartureReceipt | undefined>(undefined);
   const viewer = services.auth.currentUser;
+  const pending = recovery && recovery.viewer === viewer && recovery.request.input.noticeId === noticeId
+    ? recovery.request : undefined;
 
   const invalidate = useCallback(() => {
     generation.current += 1;
@@ -109,30 +117,39 @@ export function useExternalNoticeDeparture(groupId: string, noticeId: string | u
     return () => window.clearTimeout(id);
   }, [detail, refresh]);
 
-  async function write(request: DepartureRequest) {
+  async function write(request: DepartureRequest, retrying = false) {
     if (writeLock.current || !mounted.current || viewer !== services.auth.currentUser || document.hidden || !navigator.onLine) return;
     writeLock.current = true;
     invalidate();
     setWriting(true);
     setMessage(undefined);
+    let settled = false;
     try {
       const result = await callExternalNotice(services, request.route, request.input);
       if (result.noticeId !== noticeId) throw new Error("unexpected_notice_id");
       if (!mounted.current || viewer !== services.auth.currentUser) return;
       if (!minimum.current || result.decisionVersion >= minimum.current.decisionVersion) minimum.current = result;
       setReceipt(result);
-      setPending(undefined);
+      setRecovery(undefined);
+      settled = true;
       setMessage("saved");
     } catch (error) {
       if (!mounted.current || viewer !== services.auth.currentUser) return;
       const message = errors.get(noticeErrorCode(error));
-      setPending(message ? undefined : request);
+      setRecovery(message ? undefined : { request, viewer });
+      settled = !!message;
       setMessage(message ?? "uncertain");
     } finally {
-      writeLock.current = false;
-      if (mounted.current && viewer === services.auth.currentUser) {
-        setWriting(false);
-        void refresh();
+      try {
+        if (retrying && settled && mounted.current && viewer === services.auth.currentUser) {
+          await onRetrySettled?.(minimum.current?.version);
+        }
+      } finally {
+        writeLock.current = false;
+        if (mounted.current && viewer === services.auth.currentUser) {
+          setWriting(false);
+          void refresh();
+        }
       }
     }
   }
@@ -150,7 +167,7 @@ export function useExternalNoticeDeparture(groupId: string, noticeId: string | u
   }
 
   return { detail, receipt, reading, writing, pending, message, readError, refresh, submit,
-    retry() { if (pending) void write(pending); },
+    retry() { if (pending) void write(pending, true); },
   };
 }
 

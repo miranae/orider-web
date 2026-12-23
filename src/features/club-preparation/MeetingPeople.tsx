@@ -1,3 +1,4 @@
+import Avatar from "../../components/Avatar";
 import { Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '../../theme/components/Card';
@@ -46,7 +47,7 @@ export default function MeetingPeople({ state, meeting, actor, phase, now }: {
           <ul className="cp-roster">
             {joined.map(person => (
               <li key={person.memberId}>
-                <span className="cp-avatar" aria-hidden>{memberName(state, person.memberId).slice(0, 1)}</span>
+                <span className="cp-avatar-slot" aria-hidden><Avatar name={memberName(state, person.memberId)} size="sm" /></span>
                 <strong>{memberName(state, person.memberId)}</strong>
                 {person.memberId === actor && <Chip variant="accent">{clubText("meetingPeopleCopy.you")}</Chip>}
                 {person.memberId === meetingHostId(meeting) && <Chip>{clubText("meetingPeopleCopy.host")}</Chip>}

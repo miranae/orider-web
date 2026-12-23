@@ -2,7 +2,7 @@ import { ActivityListMemoryContext, createActivityListMemory } from "../contexts
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import i18n from "i18next";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { mockCallableInvocations, setCallableResult, simulateLogin } from "../__tests__/mocks/firebase";
+import { mockCallableInvocations, setCallableResult, simulateLogin, setCollectionDocs } from "../__tests__/mocks/firebase";
 import enDashboard from "../i18n/resources/en/dashboard.json";
 import { MemoryRouter, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -75,6 +75,15 @@ it("keeps the club card off the mobile home and does not read it there", () => {
   expect(screen.getByTestId("mobile-journey-slot")).toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "내 클럽" })).toBeNull();
   expect(mockCallableInvocations.some(call => call.name === "getMyClubHome")).toBe(false);
+});
+
+it("names the desktop week card after its bike scope and reports runs instead of showing zero alone", async () => {
+  state.mobile = false;
+  setCollectionDocs("activities", [{ id: "run", userId: "owner", type: "Run", deletedAt: null, startTime: Date.now() - 3600000,
+    summary: { distance: 8000, ridingTimeMillis: 2700000, averageSpeed: 10.7, maxSpeed: 14 } }]);
+  show("/ko");
+  expect(screen.getByRole("heading", { name: "최근 7일 라이딩" })).toBeInTheDocument();
+  expect(await screen.findByText("다른 종목 1회")).toBeInTheDocument();
 });
 
 it("places the club card in the desktop right rail, outside the activity feed", async () => {

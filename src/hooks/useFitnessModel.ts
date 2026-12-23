@@ -2,7 +2,7 @@ import { calendarLoadDays } from "../features/trainingHub/trainingHubInsights";
 import { aggregateWindowPowerCurve } from "../features/fitness/fitnessPageUtils";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { describePmcHistory, hasFitnessLoadLifecycle, isFitnessInputInvalidated, pmcHistoryDeadline } from "../features/fitness/pmcHistory";
+import { describePmcHistory, hasFitnessLoadLifecycle, hasNoLoadRecord, isFitnessInputInvalidated, pmcHistoryDeadline } from "../features/fitness/pmcHistory";
 import {
   FITNESS_TIMESERIES_SCHEMA_VERSION,
   type FitnessTimeseriesDoc,
@@ -763,6 +763,15 @@ export function useFitnessModel(
       source(timeseries, "bike"), source(triRunTimeseries, "run"), source(triSwimTimeseries, "swim"),
     ] : [source(timeseries, discipline)], Math.max(pmcHistoryTick, Date.now()));
   }, [canonicalActive, fitnessData, discipline, timeseries, triRunTimeseries, triSwimTimeseries, pmcHistoryTick]);
+  const noLoadRecord = useMemo(() => {
+    if (!canonicalActive || discipline !== "tri") return hasNoLoadRecord(pmcHistoryPoints, hasCanonicalHistory);
+    // canonical ON 의 통합은 합산 이력이 없다. 세 종목의 정본 이력이 모두 "기록 없음"일 때만 확정한다.
+    return (["bike", "run", "swim"] as const).every((sport) => {
+      const doc = apiTimeseries?.[sport] ?? null;
+      return doc !== null && isCanonicalTimeseries(doc, sport)
+        && hasNoLoadRecord(describePmcHistory(doc.points, [doc], Math.max(pmcHistoryTick, Date.now())), true);
+    });
+  }, [apiTimeseries, canonicalActive, discipline, hasCanonicalHistory, pmcHistoryPoints, pmcHistoryTick]);
   const rangeData = useMemo(() => {
     return { fitness: fitnessData.slice(-range), daily: dailyData.slice(-range) };
   }, [dailyData, fitnessData, range]);
@@ -927,6 +936,8 @@ export function useFitnessModel(
     return total === 0 ? null : counts.map((count) => Math.round((count / total) * 100));
   }, [zoneActivities, fitnessClock, metricsMap]);
   const combinedLoad = useMemo(() => {
+    // 통합 부하 기록이 하나도 없으면 0 은 측정값이 아니다 — 통합 카드를 만들지 않는다.
+    if (discipline === "tri" && noLoadRecord) return null;
     if (canonicalActive) {
       const current = canonicalFitness.values;
       if (!current) return null;
@@ -956,7 +967,7 @@ export function useFitnessModel(
       };
     }
     return authoritativeCombinedLoad(userFitness, fitnessClock);
-  }, [canonicalActive, canonicalFitness.values, discipline, fitnessClock, triFitnessTimeline, userFitness]);
+  }, [canonicalActive, canonicalFitness.values, discipline, fitnessClock, noLoadRecord, triFitnessTimeline, userFitness]);
   const integratedLoadFocus = useMemo(
     () => canonicalActive || !completeActivityWindow ? null : computeWindowLoadFocus(windowEntries, fitnessClock),
     [canonicalActive, completeActivityWindow, fitnessClock, windowEntries],
@@ -987,7 +998,7 @@ export function useFitnessModel(
 
   const mobilePageData = useMemo<MobileFitnessData>(() => {
     const ftp = canonicalFtpW ?? 0;
-    const pmcHistory = rangeData.fitness.map((point) => ({
+    const pmcHistory = (noLoadRecord ? [] : rangeData.fitness).map((point) => ({
       ctl: point.ctl,
       atl: point.atl,
       tsb: point.tsb,
@@ -1068,7 +1079,7 @@ export function useFitnessModel(
       threshold,
       ftp,
       weightKg: profile?.weightKg,
-      hasLoadData: currentPoint != null,
+      hasLoadData: currentPoint != null && !noLoadRecord,
       combinedLoad: discipline === "tri" ? combinedLoad : null,
       loadFocus: integratedLoadFocus,
       cyclingAbility,
@@ -1105,7 +1116,7 @@ export function useFitnessModel(
       thresholdDecision,
       discipline,
     };
-  }, [
+  }, [noLoadRecord, 
     canonicalFtpW, canonicalRiderView, combinedLoad, currentPoint, cyclingAbility, hasCanonicalTimeseries,
     discipline, zoneActivities, fitnessClock, fitnessDateKeyBasis, ftpHistory, ftpHistoryControls, integratedLoadFocus, mayUsePersistedPdcFallback,
     metricsMap, mobileZoneDistribution, zoneEvidence, ownerRiderBlock, pdc, powerCurveProgressions, profile, projection,
@@ -1168,6 +1179,7 @@ export function useFitnessModel(
     fitnessDateKeyBasis,
     periodTimeseries: discipline === "tri" ? null : canonicalActive ? selectedApiTimeseries : timeseries,
     pmcHistoryPoints,
+    noLoadRecord,
     fitnessData,
     dailyData,
     rangeData,
@@ -1192,6 +1204,7 @@ export function useFitnessModel(
       data: mobilePageData,
       pmcHistoryPoints,
       pmcHistoryCanonical: hasCanonicalHistory,
+      noLoadRecord,
       fitnessDateKeyBasis,
       consistencyStreak,
       ftpDecision: bikeFtpDecision,

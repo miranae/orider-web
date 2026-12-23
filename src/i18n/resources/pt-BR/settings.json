@@ -24,12 +24,12 @@
     "localeUnits": "Idioma e unidades"
   },
   "theme": {
-    "label": "Tema",
+    "label": "Modo de tela",
     "labelDesc": "Modo de cor da tela. \"Sistema\" segue a configuração do seu sistema operacional.",
     "system": "Sistema",
     "light": "Claro",
     "dark": "Escuro",
-    "changed": "Tema alterado para '{{label}}'"
+    "changed": "Modo de tela alterado para '{{label}}'"
   },
   "profile": {
     "bodyInfo": "Medidas corporais",
@@ -143,6 +143,8 @@
     "phoneRequired": "Nome e celular são obrigatórios para usar um contato de emergência"
   },
   "training": {
+    "examplePlaceholder": "Ex.: {{value}}",
+    "valueUnset": "Não definido",
     "otherSports": "Limiares de outros esportes",
     "settingsSport": {
       "bike": "Ciclismo",
@@ -436,8 +438,8 @@
       "timezoneReset": "Restaurar padrão",
       "timezoneSaved": "Fuso horário salvo",
       "timezoneSaveFailed": "Não foi possível salvar o fuso horário. Tente novamente em instantes.",
-      "cardDesignTheme": "Tema de design",
-      "fieldTheme": "Tema",
+      "cardDesignTheme": "Design",
+      "fieldTheme": "Design",
       "fieldThemeHint": "Troque cores, cantos e tipografia de uma só vez. O efeito é imediato.",
       "cardExport": "Exportar dados",
       "exportFormatLabel": "Formato padrão",
@@ -713,12 +715,12 @@
   "healthSources": {
     "title": "Fontes de dados de saúde",
     "desc": "Integre ao Orider treinos, sono e dados de HRV de relógios e aplicativos externos.\nQuanto mais fontes conectadas, mais precisos ficam os índices de recuperação e as análises de tendência.",
-    "stravaHint": "Conectado via OAuth. Conecte/desconecte o Strava na seção \"Integrações\".",
+    "stravaHint": "Conecte ou desconecte o Strava em \"Conexões com aplicativos de atividades\", acima.",
     "appleHealthHint": "Requer permissão no aplicativo iOS. Sincroniza automaticamente treinos, sono, HRV e peso do Watch + iPhone.",
     "healthConnectHint": "Requer permissão no aplicativo Android. Galaxy Watch / Wear OS / Mi Band etc.",
     "lastSync": "Última sincronização {{time}}",
     "appPermissionRequired": "Conceda a permissão no aplicativo.",
-    "scopesTitle": "Escopos permitidos ({{count}})",
+    "scopesTitle": "Permissões concedidas ({{count}})",
     "scopesMore": "…e mais {{count}}",
     "statusActive": "Ativo",
     "statusReauthRequired": "Nova autenticação necessária",
@@ -746,6 +748,9 @@
     "loading": "Carregando…"
   },
   "device": {
+    "riderSource": "Estes são os valores salvos no dispositivo selecionado. Altere o FTP e a FC máxima no perfil de treino, e o peso em Conta > Medidas corporais; as alterações valem para todos os dispositivos.",
+    "editInTraining": "Alterar FTP e FC máxima no perfil de treino",
+    "editInBodyInfo": "Alterar o peso nas medidas corporais",
     "mobileSync": "Sincronização com o celular",
     "loginRequired": "Entre para ver as configurações do celular.",
     "loading": "Carregando configurações do celular…",
@@ -792,12 +797,8 @@
     "cardDisplaySound": "Tela / Som",
     "cardBatteryGps": "Bateria / GPS",
     "cardNetwork": "Rede",
-    "fieldFtp": "FTP",
-    "fieldFtpHint": "W (50–2000)",
     "fieldMaxHr": "HR máx.",
-    "fieldMaxHrHint": "bpm (50–250)",
     "fieldWeight": "Peso",
-    "fieldWeightHint": "kg (20–300)",
     "fieldAutoPauseSpeed": "Velocidade limite da pausa automática",
     "fieldAutoPauseSpeedHint": "km/h",
     "fieldAutoPauseDelay": "Atraso da pausa automática",
@@ -905,7 +906,6 @@
     "legacyImportFailed": "Não foi possível importar. Tente novamente.",
     "legacyImportBlocked": "A importação está pausada porque não foi possível ler o layout salvo da bicicleta de destino.",
     "legacyImportNoBikes": "Não há bicicletas para importar. Crie uma bicicleta primeiro.",
-    "thresholdSource": "Gerencie os limiares de referência em Treinador > Condição →",
     "selectDevice": "Dispositivo para configurar",
     "ftpRegistrations": "Dispositivos de sincronização de FTP",
     "ftpList": "Ver dispositivos registrados",
