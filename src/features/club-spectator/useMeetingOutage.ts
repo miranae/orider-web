@@ -64,11 +64,12 @@ export interface MeetingOutageView { scope: string; episode: string; data: Meeti
  * - 공개 핸드셰이크가 계속 실패할 때만 getMeetingWorldAvailability 를 4초 간격으로 확인한다.
  * - 서버가 회차를 확정한 동안에만 그 회차로 getClubMeetingSpectator 를 4초 이상 간격, 한 번에 하나만 조회한다.
  * - 복구(available·핸드셰이크 성공·회차 만료·월드 프레임 복귀)되면 즉시 멈추고 값을 지운다.
+ * - accessEpoch(가이드 권한·동의 명단 회차)가 바뀌면 값을 바로 숨기고, 그 전에 시작한 요청의 응답은 버린다(#2536).
  */
 export function useMeetingOutage(active: boolean, groupId: string | undefined, eventId: string | undefined, viewer: User | null,
-  selectedUid: string | null, probe = ingress): MeetingOutageView | null {
+  selectedUid: string | null, probe = ingress, accessEpoch = 0): MeetingOutageView | null {
   const services = useFirebaseServices();
-  const scope = `${viewer?.uid ?? ""}/${groupId ?? ""}/${eventId ?? ""}`;
+  const scope = `${viewer?.uid ?? ""}/${groupId ?? ""}/${eventId ?? ""}/${accessEpoch}`;
   const selectedRef = useRef(selectedUid);
   selectedRef.current = selectedUid;
   const [view, setView] = useState<MeetingOutageView | null>(null);
