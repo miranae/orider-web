@@ -25,7 +25,7 @@ import { LocalizedLink as Link } from "../LocalizedLink";
 import type { Activity } from "@shared/types";
 import type { ActivityFeedContent, ActivityFeedContentProjection } from "@shared/types/activity-feed-content";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
-import { activityFeedContentPreviewUrl, activityFeedSourceRevision, boundedFeedContent, resolveActivityMemo, loadLocalActivityFeedContent, loadActivityFeedComments } from "../../services/activityFeedContent";
+import { activityFeedContentPreviewUrl, activityFeedSourceRevision, boundedFeedContent, generatedMemoLead, resolveActivityMemo, loadLocalActivityFeedContent, loadActivityFeedComments } from "../../services/activityFeedContent";
 import { logClientError } from "../../services/errorLogger";
 import Avatar from "../Avatar";
 import ActivityFeedVideo from "../activity/ActivityFeedVideo";
@@ -163,10 +163,13 @@ function ActivityMemo({ memo, memoTruncated = false, activityId, generated = fal
     return () => observer.disconnect();
   }, [expanded, memo]);
   if (!memo.trim()) return null;
+  // 자동 분석문은 접힌 동안 머리글 대신 첫 내용 줄만 보인다. 직접 쓴 메모는 그대로 둔다.
+  const lead = generated ? generatedMemoLead(memo) : null;
+  const expandable = overflowing || (lead !== null && lead !== memo.trim());
   return <div className="mobile-feed-memo">
-    <p ref={paragraphRef} className={[!expanded && "mobile-feed-memo-collapsed", generated && "mobile-feed-memo-generated"].filter(Boolean).join(" ") || undefined}>{memo}</p>
+    <p ref={paragraphRef} className={[!expanded && "mobile-feed-memo-collapsed", generated && "mobile-feed-memo-generated"].filter(Boolean).join(" ") || undefined}>{expanded ? memo : lead ?? memo}</p>
     {/* "더 보기"는 본문과 같은 17 Regular 청록 글자 링크로 읽힌다. */}
-    {overflowing && <button type="button" className="mobile-feed-memo-more" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{t(expanded ? "card.memoLess" : "card.memoMore")}</button>}
+    {expandable && <button type="button" className="mobile-feed-memo-more" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{t(expanded ? "card.memoLess" : "card.memoMore")}</button>}
     {memoTruncated && <Link to={`/activity/${activityId}`} className="mobile-feed-memo-more">{t("card.memoMore")}</Link>}
   </div>;
 }

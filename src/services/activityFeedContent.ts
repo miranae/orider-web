@@ -29,6 +29,11 @@ export function resolveActivityMemo(activity: Activity, lang: "ko" | "en", conte
     ? { memo, authored: false, truncated: false } : null;
 }
 
+/** 서버 공유문의 묶음 머리글("▰ …", "◾️ … ◾️")·빈 줄·활동 링크를 건너뛴 첫 내용 줄. 내용이 없으면 null. */
+export function generatedMemoLead(memo: string): string | null {
+  return memo.split("\n").map(line => line.trim()).find(line => line && !/^(?:▰|◾|https?:\/\/)/u.test(line)) ?? null;
+}
+
 const loopback = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 export function localActivityFeedContentUrl(dev: boolean, hostname: string, configured?: string): string | null {
   return dev && loopback.has(hostname) && configured === "/api/local/activity-feed-content" ? configured : null;
