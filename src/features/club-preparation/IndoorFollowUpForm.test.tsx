@@ -23,7 +23,7 @@ vi.mock("./indoorFollowUpRequest", async importOriginal => ({
 }));
 vi.mock("./indoorFollowUp", async importOriginal => ({
   ...await importOriginal<typeof import("./indoorFollowUp")>(),
-  validateFollowUpCourse: vi.fn(async (meeting: import("./domain").Meeting) => meeting),
+  validateFollowUpCourse: vi.fn(async (meeting: import("./domain").Meeting) => ({ meeting })),
 }));
 vi.mock("./MeetingForm", () => ({
   default: ({ initial, draftNamespace, onSave }: React.ComponentProps<typeof import("./MeetingForm").default>) => {

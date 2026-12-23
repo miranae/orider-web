@@ -1,4 +1,11 @@
 {
+  "indoorRoute": {
+    "differs": "Keeping the route from the previous meeting. It differs from the current official course.",
+    "usingOfficial": "Switched to the official route. You can go back to the previous route before saving.",
+    "keep": "Keep previous route",
+    "useOfficial": "Use official route",
+    "compareFailed": "The official route could not be checked, so the previous route is kept."
+  },
   "indoorFollowUp": {
     "action": "Create a virtual ride",
     "title": "{{title}} · Virtual ride",
