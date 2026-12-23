@@ -20,9 +20,14 @@ vi.mock("firebase/firestore", () => ({doc: (_db: unknown, path: string) => path,
 vi.mock("firebase/functions", () => ({httpsCallable: vi.fn(() => control.request)}));
 vi.mock("../../contexts/FirebaseServicesContext", () => ({useFirebaseServices: () => control.services}));
 vi.mock("../../services/errorLogger", () => ({debugLog: vi.fn(), logClientError: vi.fn()}));
-const outage = vi.hoisted(() => ({value: null as unknown, active: [] as boolean[]}));
-vi.mock("./useMeetingOutage", () => ({useMeetingOutage: (active: boolean) => { outage.active.push(active); return outage.value; }}));
-beforeEach(() => { vi.clearAllMocks(); outage.value = null; outage.active = []; world.production = false; world.subscribe.mockReturnValue(null); control.signals = []; control.services.auth.currentUser = {uid: "member"}; Object.defineProperty(document, "hidden", {configurable: true, value: false}); });
+const outage = vi.hoisted(() => ({value: null as unknown, active: [] as boolean[], seen: null as unknown, epoch: 0}));
+// 실제 훅처럼 접근 회차가 바뀌면 그 전에 받은 응답을 돌려주지 않는다. 새로 넣은 값은 현재 회차의 응답이다.
+vi.mock("./useMeetingOutage", () => ({useMeetingOutage: (active: boolean, _g: unknown, _e: unknown, _v: unknown, _s: unknown, _p: unknown, accessEpoch: number) => {
+  outage.active.push(active);
+  if (outage.seen !== outage.value) { outage.seen = outage.value; outage.epoch = accessEpoch; }
+  return outage.epoch === accessEpoch ? outage.value : null;
+}}));
+beforeEach(() => { vi.clearAllMocks(); outage.value = null; outage.seen = null; outage.active = []; world.production = false; world.subscribe.mockReturnValue(null); control.signals = []; control.services.auth.currentUser = {uid: "member"}; Object.defineProperty(document, "hidden", {configurable: true, value: false}); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 beforeEach(() => { world.spectatorSignals = false; });
 const data = () => ({...spectatorFixture(Date.now()), groupId: "club", eventId: "meeting"});
@@ -729,14 +734,20 @@ describe("가이드 전용 위치 보기", () => {
   async function renderGuide(initial: ReturnType<typeof frame> | null, response: object = guideData(["rider-one", "rider-two"])) {
     world.production = true;
     control.request.mockResolvedValue({data: response});
-    const live = {frame: initial};
-    world.subscribe.mockImplementation((event, _u, _t, _v, signal) => event && !signal ? live.frame : null);
+    // 위치 구독을 닫으면 실제 훅처럼 받은 프레임을 버린다. closed 는 닫힌 횟수다.
+    const live = {frame: initial, open: false, closed: 0};
+    world.subscribe.mockImplementation((event, _u, _t, _v, signal) => {
+      if (signal) return null;
+      if (!event && live.open) { live.frame = null; live.closed++; }
+      live.open = !!event;
+      return event ? live.frame : null;
+    });
     const hook = renderHook(({uid, meeting}) => useMeetingSpectator("club", meeting, uid),
       {initialProps: {uid: "member" as string | undefined, meeting: "meeting"}});
     await waitFor(() => expect(hook.result.current.data).toBeTruthy());
     const push = (next: ReturnType<typeof frame> | null) => { live.frame = next; hook.rerender({uid: "member", meeting: "meeting"}); };
     const shownUids = () => hook.result.current.data?.locations.map(row => row.uid) ?? [];
-    return {...hook, push, shownUids};
+    return {...hook, push, shownUids, live};
   }
 
   it("마지막 동의자가 철회하면 콜러블을 기다리지 않고 좌표를 지우며 늦은 응답이 되살리지 않는다", async () => {
@@ -806,6 +817,82 @@ describe("가이드 전용 위치 보기", () => {
     act(() => window.dispatchEvent(new Event("focus")));
     await act(async () => { await vi.advanceTimersByTimeAsync(5001); });
     expect(view.result.current.guideAccessEnded).toBe(true);
+    expect(view.shownUids()).toEqual([]);
+  });
+
+  const revoked = () => ({...data(), locations: [] as ReturnType<typeof data>["locations"]});
+  const fallback = (response: ReturnType<typeof guideData>, uids: string[]) =>
+    ({data: {...response, locations: data().locations.filter(row => uids.includes(row.uid))}, receivedAt: Date.now()});
+  const reread = async () => { await act(async () => { window.dispatchEvent(new Event("focus")); }); };
+
+  it("빈 프레임보다 해제 응답이 먼저 와도 이전 프레임을 다시 적용하지 않고 새 구독의 마커만 표시한다 (#2536)", async () => {
+    const view = await renderGuide(frame(["rider-two"]), guideData());
+    await waitFor(() => expect(view.shownUids()).toEqual(["rider-two"]));
+    control.request.mockResolvedValue({data: revoked()});
+    await reread();
+    expect(view.result.current.guideAccessEnded).toBe(true);
+    expect(view.shownUids()).toEqual([]);
+    expect(view.live.closed).toBe(1);
+    expect(fullWorld(world.subscribe.mock.calls).at(-1)?.[0]).toBe("meeting");
+    view.push(frame([], 1));
+    expect(view.shownUids()).toEqual([]);
+    view.push(frame(["rider-one"], 2));
+    expect(view.shownUids()).toEqual(["rider-one"]);
+  });
+
+  it("장애 중 지정이 해제되면 이전 장애 좌표를 바로 지운다 (#2536)", async () => {
+    const view = await renderGuide(null, guideData());
+    outage.value = fallback(guideData(), ["rider-two"]);
+    view.push(null);
+    expect(view.shownUids()).toEqual(["rider-two"]);
+    control.request.mockResolvedValue({data: revoked()});
+    await reread();
+    expect(view.result.current.guideAccessEnded).toBe(true);
+    expect(view.shownUids()).toEqual([]);
+  });
+
+  it("권한 신호로 화면을 비운 뒤 확인된 해제에도 이전 장애 좌표를 쓰지 않는다 (#2536)", async () => {
+    const view = await renderGuide(null, guideData());
+    outage.value = fallback(guideData(), ["rider-two"]);
+    view.push(null);
+    expect(view.shownUids()).toEqual(["rider-two"]);
+    control.request.mockResolvedValue({data: revoked()});
+    vi.useFakeTimers();
+    act(() => control.signals.find(s => s.path === "events/meeting")!.next());
+    expect(view.result.current.data).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(5001); });
+    expect(view.result.current.guideAccessEnded).toBe(true);
+    expect(view.shownUids()).toEqual([]);
+  });
+
+  it("장애 중 동의를 철회한 선택 참가자는 목록과 좌표에서 빠지고 이후 응답만 적용한다 (#2536)", async () => {
+    const both = guideData(["rider-one", "rider-two"]);
+    const view = await renderGuide(null, both);
+    outage.value = fallback(both, ["rider-one", "rider-two"]);
+    view.push(null);
+    expect(view.shownUids()).toEqual(["rider-one", "rider-two"]);
+    const remaining = guideData(["rider-one"]);
+    control.request.mockResolvedValue({data: remaining});
+    await reread();
+    expect(view.result.current.data?.participants?.map(p => p.uid)).toEqual(["rider-one"]);
+    expect(view.shownUids()).toEqual([]);
+    outage.value = fallback(remaining, ["rider-one"]);
+    view.push(null);
+    expect(view.shownUids()).toEqual(["rider-one"]);
+  });
+
+  it("장애 응답의 권한이 화면과 다르면 좌표를 쓰지 않고 일반 조회로 한 번 확인한다 (#2536)", async () => {
+    const view = await renderGuide(null, guideData());
+    vi.useFakeTimers();
+    outage.value = {data: data(), receivedAt: Date.now()};
+    view.push(null);
+    expect(view.shownUids()).toEqual([]);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5001); });
+    expect(control.request).toHaveBeenCalledTimes(2);
+    outage.value = {data: data(), receivedAt: Date.now()};
+    view.push(null);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5001); });
+    expect(control.request).toHaveBeenCalledTimes(2);
     expect(view.shownUids()).toEqual([]);
   });
 });
