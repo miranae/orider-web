@@ -1,4 +1,11 @@
 {
+  "indoorRoute": {
+    "differs": "O percurso do encontro anterior foi mantido. Ele é diferente do percurso oficial atual.",
+    "usingOfficial": "Alterado para o percurso oficial. Antes de salvar, você pode voltar ao anterior.",
+    "keep": "Manter percurso anterior",
+    "useOfficial": "Usar percurso oficial",
+    "compareFailed": "Não foi possível verificar o percurso oficial, então o anterior foi mantido."
+  },
   "indoorFollowUp": {
     "action": "Criar novo pedal virtual",
     "title": "{{title}} · Pedal virtual",

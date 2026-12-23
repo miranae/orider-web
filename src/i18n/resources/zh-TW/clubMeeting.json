@@ -1,4 +1,11 @@
 {
+  "indoorRoute": {
+    "differs": "目前保留上一次聚會的路線，與現行官方路線不同。",
+    "usingOfficial": "已改用官方路線。儲存前可以改回先前的路線。",
+    "keep": "保留先前路線",
+    "useOfficial": "改用官方路線",
+    "compareFailed": "無法確認官方路線，因此保留先前路線。"
+  },
   "indoorFollowUp": {
     "action": "新增虛擬騎乘",
     "title": "{{title}} · 虛擬騎乘",

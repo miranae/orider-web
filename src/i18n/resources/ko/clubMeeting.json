@@ -1,4 +1,11 @@
 {
+  "indoorRoute": {
+    "differs": "이전 모임의 경로를 유지하고 있어요. 지금 공식 코스의 경로와 달라요.",
+    "usingOfficial": "공식 코스 경로로 바꿨어요. 저장 전에는 이전 경로로 되돌릴 수 있어요.",
+    "keep": "이전 경로 유지",
+    "useOfficial": "공식 경로로 바꾸기",
+    "compareFailed": "공식 경로를 확인하지 못해 이전 경로를 유지해요."
+  },
   "indoorFollowUp": {
     "action": "가상라이딩 새로 만들기",
     "title": "{{title}} · 가상라이딩",
