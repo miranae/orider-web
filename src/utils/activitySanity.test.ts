@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type { Activity } from "@shared/types";
 import {
+  countableActivities,
+  isAbnormalActivity,
   isImplausibleAvgSpeed,
   isImplausibleMaxSpeed,
   isMicroActivity,
@@ -87,6 +90,26 @@ describe("activitySanity", () => {
         maxKph: 40,
         averageHeartRate: 5,
       })).toBe(true);
+    });
+  });
+
+  describe("isAbnormalActivity — 거리를 재지 않는 종목 (#2524)", () => {
+    const record = (type: string | undefined, distance: number | null, ridingTimeMillis: number, averageSpeed = 0) =>
+      ({ id: `${type}-${distance}`, type, startTime: 1, summary: { distance, ridingTimeMillis, averageSpeed } }) as unknown as Activity;
+
+    it.each(["WeightTraining", "Yoga", "Workout"])("거리 없는 1시간 %s 는 이상이 아니다", (type) => {
+      expect(isAbnormalActivity(record(type, 0, 3_600_000))).toBe(false);
+      expect(isAbnormalActivity(record(type, null, 3_600_000))).toBe(false);
+    });
+    it("거리 없는 종목도 1분 미만이면 이상이다", () => {
+      expect(isAbnormalActivity(record("WeightTraining", 0, 30_000))).toBe(true);
+    });
+    it.each(["Ride", "Run", "Swim", undefined])("%s 는 100m 미만이면 계속 이상이다", (type) => {
+      expect(isAbnormalActivity(record(type, 50, 3_600_000))).toBe(true);
+    });
+    it("평균속도 상한을 넘는 라이딩은 합계에서 빠지고 근력은 남는다", () => {
+      const strength = record("WeightTraining", 0, 3_600_000);
+      expect(countableActivities([record("Ride", 4000, 94_000, 154.2), strength])).toEqual([strength]);
     });
   });
 
