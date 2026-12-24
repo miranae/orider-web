@@ -1,5 +1,7 @@
 # Stage compute와 공유 운영 데이터
 
+> 현재 개발 Hosting 배포는 이 구성을 쓰지 않는다. `deploy-stage.yml`은 `STAGE_VITE_*` 값을 읽지 않으며, 현재 절차는 [Stage Environment](stage-environment.md)를 따른다. 아래는 코드에 남아 있는 `appEnvironment=stage` 분석 실험 구성의 기록이다.
+
 Stage 웹·Functions 배포 프로젝트는 `orider-dev`, 실제 Auth·Firestore·Storage·App Check 데이터 원본은 `miranae-orider-g1`이다. 사용자가 승인한 공유 데이터 구성으로 운영 활동과 같은 계정을 stage에서 분석한다. 테스트 데이터나 복제 fixture로 분석 결과를 대신하지 않는다. Stage 주소는 https://orider-dev.web.app 이다.
 
 ## 명시적 배포 경계

@@ -64,7 +64,7 @@ GitHub 체크는 PR 대상에 따라 다릅니다.
 | `CI / check` | `main` 대상 PR | `lint:budget`, `quality:budget`, `check:i18n`, `check:deploy-config`, `npm test`, placeholder 설정 build |
 | `Require dev or hotfix head` | `main` 대상 PR | head가 `dev`, `promote/snapshot-*`, `hotfix/*` 중 하나 |
 
-`dev` 대상 PR의 lint/quality/test/build는 GitHub CI 대신 maintainer가 머지 게이트(`scripts/merge-pr.sh`)에서 확인하고, 누적 변경 전체에 대한 CI는 승격 PR에서 실행됩니다.
+`dev` 대상 PR은 GitHub CI 대신 maintainer가 머지 게이트(`scripts/merge-pr.sh`)에서 `lint:budget`, 임베드 격리 테스트, 변경 영향 Vitest, `test:contracts`, 타입 검사를 확인합니다. `quality:budget`, 전체 테스트, build는 누적 변경 전체를 대상으로 승격 PR에서 실행됩니다.
 
 리뷰에서 함께 보는 것:
 
@@ -83,7 +83,7 @@ maintainer는 직접 `gh pr merge`를 호출하지 않고 로컬 머지 게이�
 scripts/merge-pr.sh <PR번호>
 ```
 
-이 스크립트는 로컬 lint/quality/test/build, 로컬 AI 코드리뷰, GitHub checks, GitHub reviewDecision을 확인한 뒤 squash merge를 수행합니다. `--no-review`로 중복 리뷰를 생략할 때는 아래 승격 시간 정책의 근거 기록과 재사용 조건을 따릅니다.
+이 스크립트는 PR 대상에 맞는 로컬 검사(위 PR gate 참고. `main` 대상은 lint/quality/전체 테스트/build), 로컬 AI 코드리뷰, GitHub checks, GitHub reviewDecision을 확인한 뒤 squash merge를 수행합니다. `--no-review`로 중복 리뷰를 생략할 때는 아래 승격 시간 정책의 근거 기록과 재사용 조건을 따릅니다.
 
 ```bash
 scripts/merge-pr.sh <PR번호> --no-merge
@@ -108,8 +108,10 @@ scripts/merge-pr.sh <PR번호> --require-github-review
 
 `main`에 머지하는 것과 production 배포는 동일하지 않을 수 있습니다. release tag가 배포를 트리거하는 경우 tag 생성, release note, environment approval을 별도로 관리합니다.
 
-production 태그는 `scripts/release-tag.sh`로 만듭니다. 이 스크립트는 마지막 태그 이후 `origin/main`에 쌓인 커밋 전체(release diff)를 보여주고 확인을 받은 뒤에만 태그를 push합니다 — 다른 목적의 배포에 검토되지 않은 변경이 편승하는 것을 막기 위한 절차입니다. 배포 성공 후에는 `prod-smoke.yml`이 모바일 뷰포트 스모크(고정 요소 과점유·렌더 실패 감지)를 자동 실행합니다.
+production 태그는 `scripts/release-tag.sh`로 만듭니다. 이 스크립트는 마지막 태그 이후 `origin/main`에 쌓인 커밋 전체(release diff)를 보여주고 확인을 받은 뒤에만 태그를 push합니다 — 다른 목적의 배포에 검토되지 않은 변경이 편승하는 것을 막기 위한 절차입니다. 배포 workflow가 끝나면 성공·실패와 관계없이 `prod-smoke.yml`이 비로그인 랜딩·공개 피드 확인과 모바일 뷰포트 스모크(고정 요소 과점유·렌더 실패 감지)를 자동 실행합니다.
+
+태그 배포와 별도로 `promote-hosting.yml`은 개발 Hosting에서 검증한 산출물을 다시 빌드하지 않고 production에 올리는 수동 workflow입니다. `main`에서만 실행되며 같은 `production` environment를 거칩니다.
 
 ### CodeQL 머지 정책
 
-CodeQL 스캔은 유지하지만 `scripts/merge-pr.sh`의 필수 머지 검사에서는 제외합니다. GitHub 공식 앱과 같은 head·check suite의 CodeQL workflow로 확인된 검사만 비차단으로 취급합니다. 다른 검사의 실패·미확인 상태, 충돌, 보호 규칙 및 head 변경은 계속 머지를 막습니다. 기본 실행은 일반 검사를 기다리고, `--no-wait`도 대기 중인 일반 검사를 통과시키지 않습니다.
+CodeQL 스캔은 유지하지만 `scripts/merge-pr.sh`의 필수 머지 검사에서는 제외합니다(`DCO`도 비차단). GitHub 공식 앱과 같은 head·check suite의 CodeQL workflow로 확인된 검사만 비차단으로 취급합니다. 다른 검사의 실패·미확인 상태, 충돌, 보호 규칙 및 head 변경은 계속 머지를 막습니다. 기본 실행은 일반 검사를 기다리고, `--no-wait`도 대기 중인 일반 검사를 통과시키지 않습니다.

@@ -1,5 +1,7 @@
 # 개발 Hosting과 운영 버전 기준 검증
 
+> 이 문서는 `production-parity-stage` 프로필의 수동 준비 절차 기록이다. 현재 `deploy-stage.yml`은 활성 상태이며 기본 경로는 `bundled-development`다. 현재 절차는 [Stage Environment](stage-environment.md)를 따른다.
+
 개발 웹은 운영 Auth·Firestore·Storage를 공유한다. 개발에서 수정·삭제한 데이터는 운영 데이터이며,
 운영 Firestore 트리거가 처리할 수 있다. callable·REST·공개 클럽 API·AI 실행은 `orider-dev`로 분리한다.
 운영 데이터에 연결된 개발 Eventarc/Scheduler 복제는 이 절차의 범위가 아니다.
@@ -64,7 +66,7 @@ Hosting predeploy는 현재 운영 릴리스/설정도 다시 조회해 오래�
 로그인·활동 조회·분석·차트·지도와 허용된 테스트 데이터의 쓰기/복구를 별도로 검증한다.
 공개 HTTP 200 또는 인증 없는 callable 오류는 전체 기능 검증 통과로 기록하지 않는다.
 
-기존 `deploy-stage.yml`은 별도 정비 전까지 비활성 상태를 유지한다. 이 문서는 활성화 승인이 아니다.
+작성 당시 `deploy-stage.yml`은 별도 정비 전까지 비활성 상태였다. 이 문서는 활성화 승인이 아니다.
 문제 시 사전에 보존한 `orider-dev` Hosting 버전을 다시 release하고, 운영 Hosting은 변경하지 않는다.
 
 개발 Hosting의 `firebaseapp.com` 별칭은 초기화와 일반 Auth를 허용한다. 기존 Strava 프록시는

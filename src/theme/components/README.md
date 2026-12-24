@@ -25,6 +25,11 @@ src/theme/
     ├── Spinner.tsx            끝을 모르는 진행 표시 sm 12 / lg 36 (장식, 이름은 호출자)
     ├── Toast.tsx              결과 알림 띠 + ToastViewport(화면 아래 가운데 고정)
     ├── Chart.tsx              ChartFrame / Header / Legend / Tooltip / Grid·Axis
+    ├── ComboChart · ComparisonChart · DistributionStrip · AnalysisPresentation   비교·분포·구간 표현
+    ├── ChartRangeControls · ControlToolbar · ToggleControls · MapControls        차트·지도 조작부
+    ├── Section · List · DataTable · Disclosure                                   내용 구조
+    ├── Checkbox · RadioGroup · DropdownSelect · DateTimePicker · ImageChoiceGrid  선택 입력
+    ├── IconButton · Text · TooltipContent · MediaViewer                          아이콘 버튼·글자·설명·미디어
     └── components.css         모든 ds-* 스타일 (외부 import 금지)
 ```
 
@@ -60,6 +65,7 @@ import { Button, Card, Stat, Stack, Chip, Text } from '@/theme';
 | `ghost` | 낮은 위계의 도구·탐색 행동 |
 | `outline` | 외곽선으로 구분·강조할 행동 |
 | `danger` | 삭제처럼 파괴적인 행동 |
+| `discord` | Discord 연결·로그인 행동 |
 
 ### 버튼 크기·위치 기준
 
@@ -174,14 +180,15 @@ import { buttonClass } from '@/theme';
 
 ```bash
 npm run lint          # warn 만 있어도 통과
+npm run lint:budget   # warn 0건이어야 통과 (CI·머지 게이트)
 npm run lint:report   # 카운트 확인용
 ```
 
-**승격 일정**: 2026-06-22 (4주 후) `warn` → `error` 승격, CI fail. 그 전까지 잔존 사용처 PR 단위로 정리.
+규칙 수준은 `warn`이지만 `lint:budget`이 경고를 0건까지만 허용하므로 새 위반은 CI와 머지 게이트에서 실패한다. `no-numeric-icon-size`는 `error`다.
 
-### 잔존 lint warn (≈63건)
+### 마이그레이션 당시 잔존 lint warn (≈63건, 현재 기준은 0건)
 
-전면 codemod 후 남은 카테고리:
+전면 codemod 직후 남았던 카테고리:
 
 | 카테고리 | 건수 | 사유 |
 |---|---:|---|
@@ -331,7 +338,7 @@ DS 밖 CSS에서 `.ds-btn`, `.ds-chart*`, `.ds-toolbar*`, `.ds-map*`, `.ds-toggl
 인라인 스타일, 간접 선택자 등 모든 우회를 자동으로 보장하는 검사는 아니므로 코드 검수에서도
 공통 프리미티브의 표현 소유권을 확인한다.
 
-기존 타 화면의 126개 규칙은 [동결 baseline](../../../scripts/design-system-ownership-baseline.json)에
+기존 타 화면의 100개 규칙은 [동결 baseline](../../../scripts/design-system-ownership-baseline.json)에
 기록된 기존 예외다. 이는 새 페이지 스타일을 허용하는 목록이 아니며, 검사 실패를 통과시키려고
 규칙을 추가하거나 baseline을 확장하지 않는다. 새 표현은 DS의 의미 있는 prop·variant와 실물
 카탈로그에 반영하고 소비자는 해당 API를 사용한다.
