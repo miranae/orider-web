@@ -20,9 +20,11 @@ interface GroupSubNavProps {
   group: Group;
   isCreator: boolean;
   compact?: boolean;
+  /** 화면이 자체 뒤로 링크를 가지면(모임 상세) 휴대폰에서 「클럽 목록」을 겹쳐 두지 않는다. */
+  hasOwnBackLink?: boolean;
 }
 
-export default function GroupSubNav({ group, isCreator, compact = false }: GroupSubNavProps) {
+export default function GroupSubNav({ group, isCreator, compact = false, hasOwnBackLink = false }: GroupSubNavProps) {
   const { showToast } = useToast();
   const { t } = useTranslation("group");
   const { groupId, lang } = useParams();
@@ -55,7 +57,7 @@ export default function GroupSubNav({ group, isCreator, compact = false }: Group
     const pageTitle = page === "members" ? t("members") : page === "settings" ? t("subNav.settings") : null;
     return (
       <div data-testid="C1-0" className="club-surface club-subnav mb-4">
-        {!hostBack && <nav
+        {!hostBack && !hasOwnBackLink && <nav
           aria-label={t("subNav.contextLabel")}
           className="flex flex-wrap items-center mb-3 text-[length:var(--ft-body-size)]"
           style={{ gap: "var(--space-3)", color: "var(--ink-3)" }}
