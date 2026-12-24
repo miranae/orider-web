@@ -17,7 +17,7 @@ export default function StravaTermsPage() {
         </Section>
 
         <Section title={t("stravaTerms.article2.title")}>
-          <ul className="list-disc list-inside space-y-1.5">
+          <ul className="list-disc list-outside pl-5 space-y-1.5">
             <li>{t("stravaTerms.article2.item1")}</li>
             <li>{t("stravaTerms.article2.item2")}</li>
           </ul>
@@ -25,7 +25,7 @@ export default function StravaTermsPage() {
 
         <Section title={t("stravaTerms.article3.title")}>
           <p className="mb-2">{t("stravaTerms.article3.intro")}</p>
-          <ul className="list-disc list-inside space-y-1.5">
+          <ul className="list-disc list-outside pl-5 space-y-1.5">
             <li>{t("stravaTerms.article3.item1")}</li>
             <li>{t("stravaTerms.article3.item2")}</li>
             <li>{t("stravaTerms.article3.item3")}</li>
@@ -35,7 +35,7 @@ export default function StravaTermsPage() {
         </Section>
 
         <Section title={t("stravaTerms.article4.title")}>
-          <ul className="list-disc list-inside space-y-1.5">
+          <ul className="list-disc list-outside pl-5 space-y-1.5">
             <li>{t("stravaTerms.article4.item1")}</li>
             <li>{t("stravaTerms.article4.item2")}</li>
             <li>{t("stravaTerms.article4.item3")}</li>
@@ -43,7 +43,7 @@ export default function StravaTermsPage() {
         </Section>
 
         <Section title={t("stravaTerms.article5.title")}>
-          <ul className="list-disc list-inside space-y-1.5">
+          <ul className="list-disc list-outside pl-5 space-y-1.5">
             <li>{t("stravaTerms.article5.item1")}</li>
             <li>{t("stravaTerms.article5.item2")}</li>
             <li>{t("stravaTerms.article5.item3")}</li>
