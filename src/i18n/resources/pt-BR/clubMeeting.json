@@ -1,4 +1,11 @@
 {
+  "indoorRoute": {
+    "differs": "O percurso do encontro anterior foi mantido. Ele é diferente do percurso oficial atual.",
+    "usingOfficial": "Alterado para o percurso oficial. Antes de salvar, você pode voltar ao anterior.",
+    "keep": "Manter percurso anterior",
+    "useOfficial": "Usar percurso oficial",
+    "compareFailed": "Não foi possível verificar o percurso oficial, então o anterior foi mantido."
+  },
   "indoorFollowUp": {
     "action": "Criar novo pedal virtual",
     "title": "{{title}} · Pedal virtual",
@@ -414,6 +421,9 @@
     "retry_room_setup": "Tentar configurar a sala novamente"
   },
   "meetingSpectatorViewCopy": {
+    "guide_consented_only": "Visão de guia. Só aparecem participantes que aceitaram compartilhar a localização; aguardando posição significa que ela ainda não chegou.",
+    "guide_no_consented": "Nenhum participante aceitou compartilhar a localização ainda.",
+    "guide_access_ended": "Seu acesso de guia foi encerrado e as posições não estão mais disponíveis.",
     "s_ago": "s atrás",
     "position_sample": "Amostra de posição",
     "power": "Potência",

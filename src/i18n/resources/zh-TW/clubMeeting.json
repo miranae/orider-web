@@ -1,4 +1,11 @@
 {
+  "indoorRoute": {
+    "differs": "目前保留上一次聚會的路線，與現行官方路線不同。",
+    "usingOfficial": "已改用官方路線。儲存前可以改回先前的路線。",
+    "keep": "保留先前路線",
+    "useOfficial": "改用官方路線",
+    "compareFailed": "無法確認官方路線，因此保留先前路線。"
+  },
   "indoorFollowUp": {
     "action": "新增虛擬騎乘",
     "title": "{{title}} · 虛擬騎乘",
@@ -414,6 +421,9 @@
     "retry_room_setup": "重試頻道準備"
   },
   "meetingSpectatorViewCopy": {
+    "guide_consented_only": "這是領隊的位置檢視。只會顯示同意分享位置的參加者，「等待位置」表示尚未收到位置。",
+    "guide_no_consented": "目前還沒有同意分享位置的參加者。",
+    "guide_access_ended": "領隊位置檢視已解除，無法再查看參加者位置。",
     "s_ago": "秒前",
     "position_sample": "位置接收",
     "power": "功率",

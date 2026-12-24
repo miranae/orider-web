@@ -136,7 +136,7 @@ describe('코스부터 준비하는 모집 작성',()=>{
     function Capture(){const[meeting,setMeeting]=useState<Meeting>(initial);applied=meeting;return <CoursePreparation meeting={meeting} onChange={setMeeting} onBusyChange={vi.fn()}/>;}
     render(<Capture/>);
     fireEvent.click(screen.getByRole('tab',{name:'앱 실내 코스'}));
-    expect(screen.getAllByRole('button',{name:'이 코스 가져오기'})).toHaveLength(11);
+    expect(await screen.findAllByRole('button',{name:'이 코스 가져오기'})).toHaveLength(11);
     const row=screen.getByText('새만금 방조제').closest('li')!;
     fireEvent.click(row.querySelector('button')!);
     await waitFor(()=>expect(applied?.courseSource).toEqual({kind:'builtin',id:'builtin_saemangeum',name:'새만금 방조제'}));
@@ -148,7 +148,7 @@ describe('코스부터 준비하는 모집 작성',()=>{
     // 경로가 있는 코스를 가져오면 접힌 칸에서 따로 확정하지 않아도 코스가 확정된다(#1779).
     expect(applied!.courseReady).toBe(true);
   });
-  it('실내·실외에 맞는 코스 준비 방법만 보이고 고르기 전에는 열지 않는다',()=>{
+  it('실내·실외에 맞는 코스 준비 방법만 보이고 고르기 전에는 열지 않는다',async()=>{
     // 코스를 먼저 고르면 실내에 못 쓰는 코스를 고른 뒤 「모집 시작」에서야 오류가 났다(#1779).
     const blank={...createSeed().meetings[2]!,courseSource:undefined,courseTrack:undefined};
     const names=()=>screen.queryAllByRole('tab').map(tab=>tab.textContent);
@@ -158,7 +158,7 @@ describe('코스부터 준비하는 모집 작성',()=>{
     view.unmount();
     const indoor=render(<Harness initial={{...blank,venue:'indoor'}}/>);
     expect(names()).toEqual(['앱 실내 코스']);
-    expect(screen.getAllByRole('button',{name:'이 코스 가져오기'})).toHaveLength(11);
+    expect(await screen.findAllByRole('button',{name:'이 코스 가져오기'})).toHaveLength(11);
     indoor.unmount();
     render(<Harness initial={{...blank,venue:'outdoor'}}/>);
     expect(names()).toEqual(['기존 코스 가져오기','GPX로 준비하기','세그먼트로 준비하기']);

@@ -26,13 +26,18 @@ cp .env.example .env
 npm run dev
 ```
 
-빌드만 확인할 때는 placeholder Firebase 값으로 충분합니다.
+빌드만 확인할 때는 placeholder 값으로 충분합니다.
 
 ```bash
 VITE_FIREBASE_API_KEY=dummy \
 VITE_FIREBASE_AUTH_DOMAIN=dummy.firebaseapp.com \
 VITE_FIREBASE_PROJECT_ID=dummy \
 VITE_FIREBASE_APP_ID=dummy \
+VITE_STRAVA_CLIENT_ID=dummy \
+VITE_STRAVA_REDIRECT_URI=https://example.com/strava/callback \
+VITE_APPCHECK_RECAPTCHA_SITE_KEY=dummy \
+VITE_MAPBOX_TOKEN=dummy \
+VITE_ORIDER_AI_API_BASE=https://coach.example.run.app \
 npm run build
 ```
 
@@ -89,7 +94,7 @@ App Check debug token은 commit하지 마세요. 테스트 전용 우회 자격�
 | `shared/sim/courseSim.ts` | power, mass, CdA, Crr, grade 기반 course simulation |
 | `src/utils/export*.ts` | GPX, TCX, FIT, CSV, calendar export 참고 구현 |
 | `src/components/`, `src/pages/` | sports analytics UI, map fallback, chart state, mobile workflow |
-| `src/i18n/resources/` | 한국어/영어 cycling, training, event, settings 용어 |
+| `src/i18n/resources/` | 6개 언어(ko, en, ja, zh-TW, pt-BR, es)의 cycling, training, event, settings 용어 |
 | `.github/workflows/` | Firebase Hosting frontend CI/deploy 패턴 |
 
 ## 안정성 기대치

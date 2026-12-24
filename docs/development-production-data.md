@@ -1,5 +1,7 @@
 # 개발 Hosting의 운영 데이터 일치 / Development Hosting production-data parity
 
+> 이 문서의 CORS 확인과 운영 실행 경로는 `deploy-stage.yml`에서 `transport=legacy`를 선택했을 때만 적용됩니다. 기본값은 `bundled-development`입니다. 현재 절차는 [Stage Environment](stage-environment.md)를 참고하세요. / The CORS checks and production execution path below apply only when `transport=legacy` is selected; the default is `bundled-development`.
+
 `orider-dev.web.app`은 개발 브랜치 코드를 제공하며, 기본 데이터 조회·쓰기와 기능 설정은 현재 `orider.co.kr`의 운영 설정을 사용합니다. 사용자 권한, Firebase Auth와 App Check 검증은 운영과 같습니다.
 
 `deploy-stage.yml`은 현재 운영의 공개 `runtime-config.json`을 한 번 내려받아 Firebase identity와 서비스 origin을 검증합니다. 같은 snapshot을 빌드 환경, 산출물 runtime 설정, Hosting predeploy에 사용합니다. 운영의 상대 `/api/v1` 경로는 `https://orider.co.kr`로 해석하며, 개발 Hosting에 운영 Functions rewrite를 추가하지 않습니다. CSP는 운영의 API·영상 CDN 등 기존 자원 정책을 유지합니다. 활동 파일·ZIP 가져오기도 이 API base를 사용합니다.

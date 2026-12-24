@@ -7,19 +7,21 @@ Project stewardship is documented in [../MISSION.md](../MISSION-en.md), [../GOVE
 ## Deployment Model
 
 ```text
-contributor PR -> CI(lint/test/build) -> review -> main -> tag vX.Y.Z
-                                            |                 |
-                                            v                 v
-                         deploy-stage.yml builds+verifies   deploy.yml builds with
-                         and deploys stage                   production configuration
-                                            |                 |
-                                            v                 v
-                         Firebase Hosting stage              Firebase Hosting production
+contributor PR -> merge gate/review -> dev -> promotion PR (CI) -> main -> tag vX.Y.Z
+                                                                             |
+                                                                             v
+                                                              deploy.yml builds with
+                                                              production configuration
+                                                                             |
+                                                                             v
+                                                              Firebase Hosting production
                                                               + GitHub Release notes
+
+selected main/dev commit -> deploy-stage.yml (manual) -> Firebase Hosting orider-dev
 ```
 
-- Pull requests run `ci.yml`: lint, unit tests, and build with placeholder public config. No production secrets are exposed to PRs.
-- Merging to `main` builds, verifies, and deploys the stage Hosting site.
+- Feature pull requests target `dev`. `ci.yml` runs on pull requests to `main` (promotions and hotfixes): lint and quality budgets, i18n and deploy-config checks, tests, and build with placeholder public config. No production secrets are exposed to PRs.
+- Merging to `dev` or `main` deploys nothing. The development Hosting site is deployed only by manually dispatching `deploy-stage.yml`; see [Stage Environment](stage-environment.md).
 - Pushing a version tag such as `v2026.07.01` or `v1.2.3` runs `deploy.yml`: verify that the tagged commit is contained in `main`, install dependencies and build with production configuration, write production `runtime-config.json`, keyless Google auth through Workload Identity Federation, Hosting-only deploy, live verification, and generated GitHub Release notes.
 - Production deploys are independent of the stage workflow and build their own hashed JS/CSS assets after production-environment approval.
 - After live entry-bundle and immutable-cache verification succeeds, `deploy.yml` uploads the privacy-safe `production-hosting-evidence-<commit-sha>-<workflow-run-attempt>` artifact. It contains only release provenance, Firebase project/site, entry asset names, SHA-256 values, cache-control, and generation time—never user data, credentials, or runtime configuration. A backend verifier with an Actions token that has `actions:read` on this repository resolves the successful run attempt, then downloads that exact artifact.
@@ -28,11 +30,10 @@ contributor PR -> CI(lint/test/build) -> review -> main -> tag vX.Y.Z
 Maintainer release flow:
 
 ```bash
-git checkout main
-git pull public main
-git tag v2026.07.01
-git push public v2026.07.01
+scripts/release-tag.sh
 ```
+
+The script tags the latest `origin/main`, prints the release diff since the last tag, and pushes the tag only after confirmation.
 
 ## Backend Boundary
 
@@ -74,12 +75,12 @@ These routes are useful when working with placeholder config, emulator data, or 
 | Route | Review focus | Local expectation |
 |---|---|---|
 | `/` | App shell, navigation, dashboard cards, loading/empty states | Signed-in production data is not available. |
-| `/fitness` | Fitness tabs, chart containers, training copy, responsive layout | Full charts need seeded or mocked activity data. |
-| `/courses` | Course list, empty states, route card layout | Production course data may be absent. |
-| `/explore` | Map fallback, segment discovery, filter UI | Mapbox/WebGL may degrade in local/test environments. |
-| `/events` | Event cards, registration entry points, organizer-oriented UI | Production event data may be absent. |
-| `/settings` | Integration panels, training/device settings, form layouts | Auth-dependent panes need emulator or maintainer config. |
-| `/board` | Community feed layout, post states, copy | Firestore-backed content needs emulator or mock data. |
+| `/coach/condition` (`/fitness` redirects here) | Fitness tabs, chart containers, training copy, responsive layout | Full charts need seeded or mocked activity data. |
+| `/explore/courses` | Course list, empty states, route card layout | Production course data may be absent. |
+| `/explore/segments` | Map fallback, segment discovery, filter UI | Mapbox/WebGL may degrade in local/test environments. |
+| `/explore/events` | Event cards, registration entry points, organizer-oriented UI | Production event data may be absent. |
+| `/settings/*` | Integration panels, training/device settings, form layouts | Auth-dependent panes need emulator or maintainer config. |
+| `/community/board` | Community feed layout, post states, copy | Firestore-backed content needs emulator or mock data. |
 
 For component-level work, prefer isolated states, tests, or seeded fixtures over production data assumptions.
 
@@ -93,7 +94,7 @@ npm run build
 npm run e2e
 ```
 
-`npm run build` runs environment validation, manual generation, TypeScript, and Vite build.
+`npm run build` runs environment validation, the design-token check, manual generation, TypeScript, and Vite build.
 
 ## Environment Variables
 
@@ -132,11 +133,11 @@ Keep repository metadata aligned with the public project:
 
 Required protections:
 
-- Branch protection for `main`: PR review required, `PR metadata`, `DCO`, and `CI / check` required, direct pushes disabled.
+- Branch protection for `main`: PR review required, `PR metadata` and `CI / check` required, direct pushes disabled.
 - GitHub Environment `production`: required reviewers enabled.
 - Version tags matching `v*` trigger production deploys and release notes.
 - CODEOWNERS for sensitive paths once maintainer roster is final.
-- DCO sign-off required through `.github/workflows/dco.yml`; make the `DCO` check required in branch protection.
+- `.github/workflows/dco.yml` checks DCO sign-off as a recommended check; it does not block merging.
 
 Required Actions secrets:
 
@@ -162,6 +163,8 @@ Required Actions variables:
 | `VITE_FIREBASE_FUNCTIONS_REGION` | Functions region |
 | `VITE_STRAVA_REDIRECT_URI` | Strava OAuth callback URI |
 | `VITE_SEGMENT_TILES_BASE` | Static segment tile base URL |
+| `VITE_ORIDER_AI_API_BASE` | Orider AI API base URL (required by `scripts/check-env.mjs`) |
+| `VITE_PUBLIC_CLUB_API_URL` | Public club API URL |
 
 Deployment auth uses Workload Identity Federation in `.github/workflows/deploy.yml`, not a long-lived service-account JSON. Public browser config and infrastructure resource names are managed as Actions variables so they are not repeated inline in the workflow.
 

@@ -1,15 +1,17 @@
 import type { ClubMeetingSnapshot } from "../../services/clubMeetings";
-import { BUILTIN_COURSES, loadBuiltinCoursePlan } from "./builtinCourseCatalog";
-import { indoorCourseIssue, type Meeting } from "./domain";
+import type { FirebaseServices } from "../../contexts/FirebaseServicesContext";
+import type { Meeting } from "./domain";
+import { checkOfficialRoute } from "./indoorCourseCatalog";
 import { validatedMeetingSource } from "./meetingRegistration";
 import { newIndoorFollowUp } from "./meetingCopy";
-import { applyCoursePlan, clearCourse } from "./meetingCoursePlan";
 
 export class IndoorFollowUpCourseChanged extends Error {}
 
 export type IndoorConversionAccess = {
   provider: "club-lara" | "travel-workshop";
   builtinCourseId?: string;
+  /** 원래 모임에 저장된 코스. 후속 모임은 이 경로를 기본으로 쓴다. */
+  previousCourse?: Meeting;
 };
 
 export type ReadIndoorConversionAccess =
@@ -19,8 +21,9 @@ export const readIndoorConversionAccess: ReadIndoorConversionAccess = snapshot =
   const source = validatedMeetingSource(snapshot);
   if (!source) return;
   const course = snapshot.meeting.courseSource;
-  if (course?.kind === "builtin" && BUILTIN_COURSES.some(entry => entry.id === course.id)) {
-    return { provider: source.provider, builtinCourseId: course.id };
+  if (course?.kind === "builtin" && course.id && /^builtin_[a-z0-9][a-z0-9_]{0,47}$/.test(course.id)) {
+    return { provider: source.provider, builtinCourseId: course.id,
+      ...(snapshot.meeting.courseTrack && { previousCourse: snapshot.meeting }) };
   }
   return { provider: source.provider };
 };
@@ -67,16 +70,8 @@ export function normalizeIndoorFollowUp(meeting: Meeting, place = ""): Meeting {
   };
 }
 
-function trackGeometry(track: Meeting["courseTrack"]) {
-  return track && [track.points.map(point => [point.lat, point.lon, point.ele]), track.segmentStarts ?? []];
-}
-
-export async function validateFollowUpCourse(meeting: Meeting, id?: string) {
-  const builtin = BUILTIN_COURSES.find(course => course.id === id);
-  if (!builtin) return clearCourse(meeting);
-  const canonical = applyCoursePlan(clearCourse(meeting), await loadBuiltinCoursePlan(builtin));
-  if (indoorCourseIssue(canonical)) return clearCourse(meeting);
-  if (meeting.courseSource?.kind === "builtin" &&
-      JSON.stringify(trackGeometry(meeting.courseTrack)) === JSON.stringify(trackGeometry(canonical.courseTrack))) return meeting;
-  return canonical;
+export function validateFollowUpCourse(
+  meeting: Meeting, id: string | undefined, services: FirebaseServices, previous?: Meeting,
+) {
+  return checkOfficialRoute(meeting, id, services, previous);
 }

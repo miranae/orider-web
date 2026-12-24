@@ -53,6 +53,11 @@ VITE_FIREBASE_API_KEY=dummy \
 VITE_FIREBASE_AUTH_DOMAIN=dummy.firebaseapp.com \
 VITE_FIREBASE_PROJECT_ID=dummy \
 VITE_FIREBASE_APP_ID=dummy \
+VITE_STRAVA_CLIENT_ID=dummy \
+VITE_STRAVA_REDIRECT_URI=https://example.com/strava/callback \
+VITE_APPCHECK_RECAPTCHA_SITE_KEY=dummy \
+VITE_MAPBOX_TOKEN=dummy \
+VITE_ORIDER_AI_API_BASE=https://coach.example.run.app \
 npm run build
 ```
 
@@ -128,7 +133,7 @@ The most reusable parts of this repository are frontend and pure TypeScript surf
 | `shared/sim/courseSim.ts` | Pure course/segment simulation based on power, mass, CdA, Crr, and grade segments. |
 | `src/utils/export*.ts` | GPX, TCX, FIT, CSV, and calendar export behavior. |
 | `src/components/` and `src/pages/` | Sports analytics UI, map fallback patterns, chart states, and mobile workflows. |
-| `src/i18n/resources/` | Korean/English cycling, training, event, and settings terminology. |
+| `src/i18n/resources/` | Cycling, training, event, and settings terminology in six languages (ko, en, ja, zh-TW, pt-BR, es). |
 | `.github/workflows/` | CI/deploy pattern for a Firebase Hosting frontend without exposing production secrets to PRs. |
 
 ## Practical Recipes

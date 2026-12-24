@@ -15,6 +15,9 @@ function source(rideStatus: ClubMeetingSnapshot["rideStatus"] = "OPEN"): ClubMee
   };
 }
 
+// 서버 목록을 확인하지 못하면 저장소 코스를 쓴다.
+const offline = { auth: { currentUser: null }, ensureAppCheckReady: async () => { throw new Error("offline"); } } as never;
+
 describe("separate indoor follow-up", () => {
   it.each(["OPEN", "LIVE", "FINISHED", "CANCELLED"] as const)("permits an active member to create from a %s conversion", status => {
     expect(indoorFollowUpSource(source(status), "club", "outdoor", true, () => ({ provider: "club-lara" })))
@@ -70,12 +73,12 @@ describe("separate indoor follow-up", () => {
 
   it("keeps only supported course IDs and reloads the canonical track", async () => {
     const unsupported = { ...newIndoorFollowUp("New"), courseSource: { kind: "gpx" as const, name: "Unmapped" }, distanceKm: 50 };
-    expect(await validateFollowUpCourse(unsupported, "removed-id")).not.toHaveProperty("courseSource");
-    const valid = await validateFollowUpCourse(unsupported, "builtin_hangang");
+    expect((await validateFollowUpCourse(unsupported, "removed-id", offline)).meeting).not.toHaveProperty("courseSource");
+    const valid = (await validateFollowUpCourse(unsupported, "builtin_hangang", offline)).meeting;
     expect(valid.courseSource).toMatchObject({ id: "builtin_hangang", kind: "builtin" });
     expect(valid.courseTrack?.points.length).toBeGreaterThan(1);
     const disconnected = { ...valid, courseTrack: { ...valid.courseTrack!, segmentStarts: [0, 1] } };
-    const repaired = await validateFollowUpCourse(disconnected, "builtin_hangang");
+    const repaired = (await validateFollowUpCourse(disconnected, "builtin_hangang", offline)).meeting;
     expect(repaired.courseTrack).toEqual(valid.courseTrack);
   });
 });

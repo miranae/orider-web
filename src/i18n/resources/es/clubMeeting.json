@@ -1,4 +1,11 @@
 {
+  "indoorRoute": {
+    "differs": "Se mantiene la ruta de la quedada anterior. Es distinta de la ruta oficial actual.",
+    "usingOfficial": "Has cambiado a la ruta oficial. Antes de guardar puedes volver a la anterior.",
+    "keep": "Mantener la ruta anterior",
+    "useOfficial": "Usar la ruta oficial",
+    "compareFailed": "No se pudo comprobar la ruta oficial, así que se mantiene la anterior."
+  },
   "indoorFollowUp": {
     "action": "Crear nueva ruta virtual",
     "title": "{{title}} · Ruta virtual",
@@ -414,6 +421,9 @@
     "retry_room_setup": "Reintentar la configuración de la sala"
   },
   "meetingSpectatorViewCopy": {
+    "guide_consented_only": "Vista de guía. Solo aparecen quienes aceptaron compartir su ubicación; la espera de posición indica que aún no se ha recibido.",
+    "guide_no_consented": "Todavía nadie ha aceptado compartir su ubicación.",
+    "guide_access_ended": "Se retiró tu acceso de guía y ya no puedes ver las posiciones.",
     "s_ago": "s atrás",
     "position_sample": "Muestra de posición",
     "power": "Potencia",

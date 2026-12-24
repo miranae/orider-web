@@ -43,6 +43,12 @@ if (freeRide) {
   snapshot.course = null;
   snapshot.locations = [];
 }
+// 가이드 전용 보기: 서버처럼 동의자만 명단과 위치에 두고, 버튼으로 철회를 전환한다.
+const guide = params.get("state") === "guide";
+if (guide) {
+  snapshot.guideView = true;
+  snapshot.participants = snapshot.participants!.filter(person => person.uid !== "rider-four");
+}
 const diagnostics = params.get("diagnostics") === "1";
 function Journey() {
   const [clock, setClock] = useState(now);
@@ -61,6 +67,8 @@ function Journey() {
       <button type="button" onClick={() => setChangedSource(value => !value)}>Switch location source</button>
       <output data-testid="rendered-riders">{renderedUids.join(",")}</output>
     </div>}
+    {guide && <button type="button" onClick={() => setCurrentSnapshot(old => ({...old,
+      locations: old.locations.filter(rider => rider.uid !== "rider-two")}))}>Withdraw test rider</button>}
     {diagnostics && <><button type="button" onClick={() => setCurrentSnapshot(old => ({...old, locations: old.locations.map(rider =>
       rider.uid === "rider-two" ? {...rider, lng: 126.96, sampledAtMs: now} : rider)}))}>Move test rider</button>
       <output data-testid="rendered-rider-sample">{renderedSample}</output></>}
