@@ -391,6 +391,8 @@ export function useWorldEvent(
       clearTimeout(trackRetry);
       if (socket) stopDiagnostics(true);
       if (socket && socket.readyState < WebSocket.CLOSING) socket.close();
+      // 해제한 구독의 프레임은 버린다. 남기면 같은 범위로 다시 구독할 때 이전 위치가 새 프레임처럼 돌아온다.
+      setState(null);
     };
   }, [eventId, scope, signalOnly, signalTopic, user, allowGuest, services, production, spectatorVisit]);
   useEffect(() => { subscribeCurrent.current?.(); }, [track, viewport?.lat, viewport?.lon, trackBib]);

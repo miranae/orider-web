@@ -25,9 +25,19 @@
 - `/club/:groupId/meetings/new`: 개설, `?copyFrom=eventId`: 복사
 - `/club/:groupId/meetings/:meetingId`: 상세·참석·운영
 - `/club/:groupId/meetings/:meetingId/edit`: 수정
+- `/club/:groupId/meetings/:meetingId/live`: 라이브 관전
+- `/m/:groupId/:meetingId`: 초대 링크, 모임 상세로 이동
+- `/meetings/delegated/:meetingId?`: 위임받은 모임의 출발 결정
 - 기존 `/event/:eventId`는 클럽 모임이면 전용 상세로 연결
 
-서버 API는 `createClubMeeting`, `updateClubMeeting`, `getClubMeetingSnapshot`, `listClubMeetings`, `clubMeetingAttendance`, `setClubMeetingRecruitment`, `cancelClubMeeting`, `publishClubMeetingNotice`, `confirmClubMeetingNotice`, `saveClubMeetingTeams`입니다. 상세 계약과 작성 필드 allowlist는 `src/services/clubMeetings.ts`와 서버의 `functions/src/event/club-meetings.ts`에 있습니다.
+서버 API는 `createClubMeeting`, `updateClubMeeting`, `getClubMeetingSnapshot`, `listClubMeetings`, `clubMeetingAttendance`, `setClubMeetingRecruitment`, `cancelClubMeeting`, `publishClubMeetingNotice`, `confirmClubMeetingNotice`, `saveClubMeetingTeams`와 다음 기능별 callable입니다.
+
+- 다른 모임 불러오기: `createClubMeetingFromSource`, `getClubMeetingSourceDraft`, `compareClubMeetingSource`, `applyClubMeetingSource`
+- 종료와 요약: `finishClubMeeting`, `getClubMeetingRecap`
+- Discord 모임방: `openClubMeetingDiscord`, `closeClubMeetingDiscord`, `getClubMeetingDiscord`
+- 출발 판단과 대리 진행: `getClubMeetingDecision`, `decideClubMeetingDeparture`, `setClubMeetingDelegate`, `listMyDelegatedClubMeetings`(`VITE_CLUB_MEETING_DEPARTURE_DECISION_ENABLED`가 `true`일 때)
+
+상세 계약과 작성 필드 allowlist는 `src/services/clubMeetings.ts`, `src/services/clubMeetingSource.ts`와 서버의 `functions/src/event/club-meetings.ts`에 있습니다.
 
 ## 로컬 검증 환경
 
@@ -55,3 +65,5 @@ Active club members can create a meeting without selecting a role. The server as
 Attendance, cancellation, FIFO waitlists, place offers, member-visible rosters, editable drafts, copying, change notices and host travel summaries are supported. Costs are optional information only. Authoritative participation stays in the existing event engine. Detailed content requires membership-checked callables, while the existing public event envelope remains public. No production deployment is included in this local development work.
 
 Hosts can arrange riding groups during recruitment, drag members between groups or reorder members within a group, select members for batch moves and swaps, and use keyboard ordering controls. Group limits are optional; initial splitting does not impose a fixed capacity. Saved ordering is shared with members. Attendance generations prevent cancelled and rejoined members from inheriting stale draft assignments. Final visual and real-device interaction acceptance remains pending because the browser connection was unavailable.
+
+Later additions cover live spectating, invite links, creating or updating a meeting from another source, finish and recap, Discord rooms, and departure decisions with a delegate (behind `VITE_CLUB_MEETING_DEPARTURE_DECISION_ENABLED`). Routes and callables are listed in the Korean section above.

@@ -1,4 +1,11 @@
 {
+  "indoorRoute": {
+    "differs": "前のミーティングのルートを維持しています。現在の公式コースのルートとは異なります。",
+    "usingOfficial": "公式コースのルートに変更しました。保存前なら前のルートに戻せます。",
+    "keep": "前のルートを維持",
+    "useOfficial": "公式ルートに変更",
+    "compareFailed": "公式ルートを確認できないため、前のルートを維持します。"
+  },
   "indoorFollowUp": {
     "action": "バーチャルライドを新規作成",
     "title": "{{title}} · バーチャルライド",
@@ -415,6 +422,9 @@
     "retry_room_setup": "チャンネルの準備を再試行"
   },
   "meetingSpectatorViewCopy": {
+    "guide_consented_only": "ガイド用の位置表示です。位置の共有に同意した参加者のみ表示され、位置待ちはまだ位置を受信していない状態です。",
+    "guide_no_consented": "位置の共有に同意した参加者はまだいません。",
+    "guide_access_ended": "ガイドの位置表示が解除されたため、参加者の位置は表示できません。",
     "s_ago": "秒前",
     "position_sample": "位置の受信",
     "power": "パワー",

@@ -166,3 +166,19 @@ test('frames the first outdoor riders once, then preserves manual camera and rid
   await marker('솔바람').click();
   await expect.poll(() => centerDistance('솔바람')).toBeLessThan(3);
 });
+
+test('removes a withdrawn rider from the guide map and reframes it', async ({page}) => {
+  await page.route('https://api.mapbox.com/styles/**', route => route.fulfill({json: {version: 8, sources: {}, layers: [{id: 'background', type: 'background', paint: {'background-color': '#e6f0ea'}}]}}));
+  await page.goto('/e2e/fixtures/club-spectator.html?state=guide');
+  const friend = page.getByRole('table').getByRole('button', {name: '나래', exact: true});
+  const map = page.locator('.club-live-map');
+  const marker = map.getByRole('button', {name: '나래', exact: true});
+  await friend.click();
+  await expect(marker).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', {name: 'Withdraw test rider'}).click();
+  await expect(marker).toHaveCount(0);
+  await expect(map.getByRole('button', {name: '솔바람', exact: true})).toBeInViewport();
+  await expect(friend).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('선택한 참가자의 위치를 기다리고 있어요.')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

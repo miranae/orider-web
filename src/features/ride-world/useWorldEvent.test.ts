@@ -402,3 +402,16 @@ it.each([4003, 4004])("위치 소켓은 권한 거부 %s만 전달하고 정상 
   act(() => FakeSocket.instances[1]!.close(code));
   expect(onDenied).toHaveBeenCalledExactlyOnceWith(code);
 });
+
+it("구독을 해제하면 이전 프레임을 버려 같은 범위로 재구독해도 새 프레임 전까지 비어 있다", async () => {
+  resetRuntimeConfigForTests({ firebaseProjectId: "miranae-orider-g1", worldEventViewsEnabled: true });
+  const {result, rerender} = renderHook(({eventId}) => useWorldEvent(eventId, user, null, undefined, undefined, undefined, false, true),
+    {initialProps: {eventId: "meeting" as string | undefined}});
+  await waitFor(() => expect(FakeSocket.instances).toHaveLength(1));
+  act(() => FakeSocket.instances[0]!.open());
+  act(() => FakeSocket.instances[0]!.receive(snapshot));
+  expect(result.current).not.toBeNull();
+  rerender({eventId: undefined});
+  rerender({eventId: "meeting"});
+  expect(result.current).toBeNull();
+});

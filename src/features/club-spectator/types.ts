@@ -30,7 +30,10 @@ export interface MeetingSpectatorSnapshot {
   status: "OPEN" | "LIVE" | "FINISHED" | "CANCELLED";
   serverNowMs: number;
   selectedUid: string | null;
-  participants?: {uid: string; displayName: string; status: string}[];
+  /** 지정 회차에서 비참가 가이드에게만 서버가 붙인다(g1-web#4685). 명단은 동의자만 담긴다. */
+  guideView?: boolean;
+  /** `signalDelayed` 는 가이드 보기에서 월드 명단이 수신 끊김으로 알린 동의자다. 화면이 파생하며 서버 응답에는 없다. */
+  participants?: {uid: string; displayName: string; status: string; signalDelayed?: boolean}[];
   course: SpectatorCourse | null;
   locations: SpectatorRider[];
 }

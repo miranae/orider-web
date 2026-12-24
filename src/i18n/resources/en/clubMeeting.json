@@ -1,4 +1,11 @@
 {
+  "indoorRoute": {
+    "differs": "Keeping the route from the previous meeting. It differs from the current official course.",
+    "usingOfficial": "Switched to the official route. You can go back to the previous route before saving.",
+    "keep": "Keep previous route",
+    "useOfficial": "Use official route",
+    "compareFailed": "The official route could not be checked, so the previous route is kept."
+  },
   "indoorFollowUp": {
     "action": "Create a virtual ride",
     "title": "{{title}} · Virtual ride",
@@ -434,6 +441,9 @@
     "retry_room_setup": "Retry room setup"
   },
   "meetingSpectatorViewCopy": {
+    "guide_consented_only": "Guide view. Only riders who agreed to share their location appear. “Waiting for position” means no position has arrived yet.",
+    "guide_no_consented": "No rider has agreed to share their location yet.",
+    "guide_access_ended": "Guide access has ended, so rider positions are no longer available.",
     "s_ago": "s ago",
     "position_sample": "Position sample",
     "power": "Power",

@@ -25,6 +25,8 @@ import { clearCourse, courseStartPoint } from "./meetingCoursePlan";
 import { COURSE_START_PLACE, courseStartPlaceText, kakaoMapUrl, meetingPlaceTarget, missingCourseStartLocation, placeAtCourseStart } from "./meetingPlaceMap";
 import MeetingPlaceMaps from "./MeetingPlaceMaps";
 import CoursePreparation from "./CoursePreparation";
+import { applyCourseRoute, type IndoorRouteChoice } from "./indoorCourseCatalog";
+import IndoorRouteNotice from "./IndoorRouteNotice";
 import CoursePreview, { CourseSummary } from "./CoursePreview";
 import { readMeetingChoices, rememberMeetingChoice } from "./meetingChoices";
 import { clearDraft, draftScope, readDraft, rememberSourceDraftDate, sourceMeetingDraftNamespace, writeDraft } from "./meetingDrafts";
@@ -100,6 +102,8 @@ export default function MeetingForm({
   reopenDraft,
   indoorFollowUp = false,
   initialOriginalCourseId,
+  routeChoice,
+  routeCompareFailed,
   english = false,
   focusCourseReady = false,
   focusCoursePreparation = false,
@@ -119,6 +123,9 @@ export default function MeetingForm({
   reopenDraft?: Meeting;
   indoorFollowUp?: boolean;
   initialOriginalCourseId?: string;
+  /** 후속 모임·다시 열기에서 이전 경로가 공식 경로와 다를 때. */
+  routeChoice?: IndoorRouteChoice;
+  routeCompareFailed?: boolean;
   english?: boolean;
   /** 「최종 코스 준비 중」 칩에서 들어왔을 때 접힌 코스 섹션을 펼치고 확정 칸에 초점을 둔다. */
   focusCourseReady?: boolean;
@@ -701,6 +708,14 @@ export default function MeetingForm({
     if (next.date !== undefined && next.date !== draft.date) setConfirmedSource(undefined);
     setDraft((value) => ({ ...value, ...next }));
   };
+  const routeNotice = (
+    <IndoorRouteNotice meeting={draft} choice={routeChoice} compareFailed={routeCompareFailed} disabled={saving}
+      onChoose={(from) => {
+        const next = applyCourseRoute(draft, from);
+        setDraft(next);
+        setStopText(next.courseStops?.join("\n") ?? "");
+      }} />
+  );
   const quickReopen = reopen && !fullEditor && draft.venue && draft.title.trim() &&
     !missingReopenPlace && !meetingCourseIssue(draft) && !recovery.error;
   if (quickReopen) return (
@@ -721,6 +736,7 @@ export default function MeetingForm({
         }}
       />
       {draft.date && <p>{meetingDateTimeLabel(draft.date, draft.time, locale)}</p>}
+      {routeNotice}
       {saveError && <p role="alert">{saveError}</p>}
       <div className="cp-actions">
         <Button variant="primary" loading={saving} disabled={!dateConfirmed} onClick={() => void submit()}>
@@ -1099,6 +1115,7 @@ export default function MeetingForm({
           initialMode={existing ? undefined : choices.courseMode}
           onModeChoose={(courseMode) => rememberMeetingChoice(choicesUid, { courseMode })}
         />
+          {routeNotice}
         </section>
         {indoorFollowUp && <Field label={<>{journeyText("indoorFollowUp.duration")}{requiredMark}</>} htmlFor="indoor-follow-up-minutes">
           <Input id="indoor-follow-up-minutes" type="number" min={1} step={1} required

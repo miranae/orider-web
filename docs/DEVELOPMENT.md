@@ -20,13 +20,18 @@ npm run dev
 
 ## 빌드 확인
 
-placeholder Firebase 값으로 compile-only build를 확인할 수 있습니다.
+placeholder 값으로 compile-only build를 확인할 수 있습니다.
 
 ```bash
 VITE_FIREBASE_API_KEY=dummy \
 VITE_FIREBASE_AUTH_DOMAIN=dummy.firebaseapp.com \
 VITE_FIREBASE_PROJECT_ID=dummy \
 VITE_FIREBASE_APP_ID=dummy \
+VITE_STRAVA_CLIENT_ID=dummy \
+VITE_STRAVA_REDIRECT_URI=https://example.com/strava/callback \
+VITE_APPCHECK_RECAPTCHA_SITE_KEY=dummy \
+VITE_MAPBOX_TOKEN=dummy \
+VITE_ORIDER_AI_API_BASE=https://coach.example.run.app \
 npm run build
 ```
 
@@ -39,7 +44,7 @@ npm run build
 | 명령 | 설명 |
 |---|---|
 | `npm run dev` | 로컬 개발 서버 |
-| `npm test` | Vitest test |
+| `npm test` | Vitest와 `scripts/`의 Node 계약 테스트 |
 | `npm run lint:budget` | lint budget 검사 |
 | `npm run quality:budget` | 품질 budget 검사 |
 | `npm run build` | production build |
@@ -61,6 +66,7 @@ npm run build
 - `VITE_MAPBOX_TOKEN`
 - `VITE_STRAVA_CLIENT_ID`
 - `VITE_STRAVA_REDIRECT_URI`
+- `VITE_ORIDER_AI_API_BASE`
 
 secret, service account, private key, production export는 `.env`나 git에 넣지 않습니다.
 
@@ -84,7 +90,7 @@ App Check debug token은 maintainer-only 테스트에서만 사용하고, 사용
 
 ## 배포
 
-배포는 GitHub Actions와 Firebase Hosting workflow가 관리합니다. `main` merge가 곧바로 production 배포를 의미하지 않을 수 있습니다. 현재 repository의 release/tag 정책과 environment approval을 확인하세요.
+배포는 GitHub Actions와 Firebase Hosting workflow가 관리합니다. `dev`나 `main`에 merge해도 배포되지 않습니다. production은 `main`에 포함된 커밋의 `v*` 태그(`scripts/release-tag.sh`)로 `deploy.yml`이 배포하고, 개발 Hosting은 `deploy-stage.yml`을 수동 실행해 배포합니다. 현재 repository의 release/tag 정책과 environment approval을 확인하세요.
 
 배포 관련 변경은 다음을 함께 확인합니다.
 
