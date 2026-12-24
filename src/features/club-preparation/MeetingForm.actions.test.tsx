@@ -150,9 +150,10 @@ describe("초안 버리고 나가기", () => {
 
   it("연속으로 눌러도 한 번만 묻고, 확인하면 초안을 지우고 한 번만 나간다", async () => {
     const onClose = show();
-    fireEvent.click(discard());
-    fireEvent.click(discard());
-    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "초안 지우고 나가기" }));
+    const button = discard();
+    fireEvent.click(button);
+    fireEvent.click(button);
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "초안 버리고 나가기" }));
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(draftVersion(scope)).toBeNull();
@@ -165,7 +166,7 @@ describe("초안 버리고 나가기", () => {
     });
     const confirm = async () => {
       fireEvent.click(discard());
-      fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "초안 지우고 나가기" }));
+      fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "초안 버리고 나가기" }));
     };
     await confirm();
     expect((await screen.findAllByText("초안을 지우지 못했어요. 다시 시도해주세요.")).length).toBeGreaterThan(0);
