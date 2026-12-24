@@ -73,14 +73,15 @@ export function isImplausibleActivityHeartRate(
 const MICRO_MIN_DISTANCE_M = 100;
 const MICRO_MIN_DURATION_MS = 60_000;
 
-/** 활동 자체가 비정상으로 짧은가 (1분 미만 또는 100m 미만). */
+/** 활동 자체가 비정상으로 짧은가 (1분 미만 또는 100m 미만). 거리를 재지 않는 종목은 시간만 본다. */
 export function isMicroActivity(
   distanceM: number | null | undefined,
   durationMs: number | null | undefined,
+  measuresDistance = true,
 ): boolean {
   const d = typeof distanceM === "number" ? distanceM : 0;
   const t = typeof durationMs === "number" ? durationMs : 0;
-  return d < MICRO_MIN_DISTANCE_M || t < MICRO_MIN_DURATION_MS;
+  return (measuresDistance && d < MICRO_MIN_DISTANCE_M) || t < MICRO_MIN_DURATION_MS;
 }
 
 /**
@@ -128,13 +129,15 @@ export function isImplausibleActivity(args: {
   maxKph?: number | null;
   averageHeartRate?: number | null;
   discipline?: Discipline;
+  /** 근력·요가처럼 원래 거리가 없는 종목이면 false. */
+  measuresDistance?: boolean;
 }): boolean {
   const disc = args.discipline ?? "bike";
   return (
     isImplausibleAvgSpeed(args.avgKph, disc) ||
     isImplausibleMaxSpeed(args.maxKph, disc) ||
     isImplausibleActivityHeartRate(args.averageHeartRate) ||
-    isMicroActivity(args.distanceM, args.durationMs)
+    isMicroActivity(args.distanceM, args.durationMs, args.measuresDistance)
   );
 }
 
@@ -146,6 +149,7 @@ export function isAbnormalActivity(activity: Activity): boolean {
   const shown = withActivityPresentation(activity);
   const summary: Partial<Activity["summary"]> = shown.summary ?? {};
   const record = stravaRecordOf(shown);
+  const discipline = getDiscipline(shown.type);
   return isImplausibleActivity({
     distanceM: summary.distance,
     durationMs: summary.ridingTimeMillis,
@@ -153,7 +157,9 @@ export function isAbnormalActivity(activity: Activity): boolean {
     maxKph: summary.maxSpeed,
     averageHeartRate: record ? record.average_heartrate : summary.averageHeartRate,
     // 타당성 임계값은 종목별이다 — 미지 종목이면 종목 기준 없이 판정한다.
-    discipline: getDiscipline(shown.type) ?? undefined,
+    discipline: discipline ?? undefined,
+    // 자전거·러닝·수영이 아닌 종목은 거리가 없어도 정상이다(#2524). 종목이 비어 있으면 거리 기준을 유지한다.
+    measuresDistance: discipline !== null || !shown.type,
   });
 }
 
