@@ -35,7 +35,7 @@ npm run dev
 
 - `DCO`: `dev`와 `main` 대상 PR 모두(권장, 머지를 막지 않음)
 - `PR metadata`, `CI / check`: `main` 대상 PR(승격, hotfix)
-- `dev` 대상 PR의 lint/quality/test/build: maintainer가 머지 게이트(`scripts/merge-pr.sh`)에서 확인
+- `dev` 대상 PR의 lint, 임베드 격리·변경 영향 테스트, 스크립트 계약 테스트, 타입 검사: maintainer가 머지 게이트(`scripts/merge-pr.sh`)에서 확인(quality budget, 전체 테스트, build는 `main` 승격에서 실행)
 
 PR 제목은 Conventional Commit 스타일을 사용합니다. 예: `fix: handle mobile tab overflow`, `docs: simplify README`.
 

@@ -10,8 +10,11 @@
 |---|---|
 | `src/pages/` | route 단위 화면 조립 |
 | `src/components/` | 재사용 UI와 domain component |
+| `src/features/` | 기능(domain) 단위 query, mutation, type, component |
 | `src/hooks/` | data loading, subscription, UI state hook |
 | `src/services/` | Firebase, API, analytics, provider wrapper |
+| `src/embedded/` | 모바일 앱 안에 표시되는 `/embed/*` 화면의 bootstrap과 bridge |
+| `src/theme/` | 디자인 토큰과 공통 UI 컴포넌트 |
 | `src/utils/` | browser-side utility와 export helper |
 | `shared/` | frontend/backend 양쪽에서 재사용 가능한 pure TypeScript |
 | `docs/` | contribution, API, recipe, release 문서 |
@@ -19,6 +22,7 @@
 ## 변경 위치 선택
 
 - route 전체 흐름은 `src/pages/`에 둡니다.
+- 새 기능의 query, mutation, type, utility는 `src/features/<domain>/`에 둡니다.
 - 여러 화면에서 쓰는 UI는 `src/components/`로 분리합니다.
 - Firestore나 API 호출은 component에 직접 흩뿌리지 말고 `src/services/`나 hook에 둡니다.
 - 계산 로직은 가능하면 pure function으로 두고 테스트를 붙입니다.
