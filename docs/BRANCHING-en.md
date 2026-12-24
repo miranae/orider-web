@@ -62,7 +62,7 @@ Which GitHub checks run depends on the PR target:
 | `CI / check` | PRs to `main` | `lint:budget`, `quality:budget`, `check:i18n`, `check:deploy-config`, `npm test`, and production build with placeholder public config. Docs-only PRs skip npm work but still report success. |
 | `Require dev or hotfix head` | PRs to `main` | The head is `dev`, `promote/snapshot-*`, or `hotfix/*`. |
 
-For PRs to `dev`, maintainers verify lint/quality/test/build in the merge gate (`scripts/merge-pr.sh`) instead of GitHub CI; CI over the accumulated changes runs on the promotion PR.
+For PRs to `dev`, maintainers verify `lint:budget`, embed isolation tests, Vitest suites affected by the change, `test:contracts`, and type checking in the merge gate (`scripts/merge-pr.sh`) instead of GitHub CI. `quality:budget`, full tests, and the build run over the accumulated changes on the promotion PR.
 
 These gates are intentionally fork-safe: they do not use repository secrets, deploy, or run privileged `pull_request_target` code.
 
@@ -74,7 +74,7 @@ Maintainers should use the local merge gate instead of calling `gh pr merge` dir
 scripts/merge-pr.sh <PR_NUMBER>
 ```
 
-The script runs local lint/quality/test/build checks, local AI code review, GitHub checks, and GitHub `reviewDecision` inspection before squash merging. When using `--no-review` to avoid duplicate review, follow the evidence and reuse requirements in the promotion timing policy below.
+The script runs the local checks for the PR target (see PR Gates above; PRs to `main` get lint/quality/full tests/build), local AI code review, GitHub checks, and GitHub `reviewDecision` inspection before squash merging. When using `--no-review` to avoid duplicate review, follow the evidence and reuse requirements in the promotion timing policy below.
 
 ```bash
 scripts/merge-pr.sh <PR_NUMBER> --no-merge
@@ -117,7 +117,7 @@ Use a merge commit only when the branch is large enough that preserving an integ
 
 ## Releases and Hotfixes
 
-Production deploys come from version tags on `main`; there are no separate release branches for routine web releases. Create tags with `scripts/release-tag.sh` — it prints the full release diff (every commit since the last tag) and requires confirmation before pushing, so unreviewed changes cannot ride along with an unrelated deploy. After a successful deploy, `prod-smoke.yml` runs a mobile-viewport smoke check against production. Urgent production fixes still use a PR and a follow-up tag:
+Production deploys come from version tags on `main`; there are no separate release branches for routine web releases. Create tags with `scripts/release-tag.sh` — it prints the full release diff (every commit since the last tag) and requires confirmation before pushing, so unreviewed changes cannot ride along with an unrelated deploy. When the deploy workflow finishes, whether it succeeded or failed, `prod-smoke.yml` checks the anonymous landing pages and public feed and runs a mobile-viewport smoke check against production. Separately from tag deploys, `promote-hosting.yml` is a manual workflow that publishes an artifact already verified on development Hosting without rebuilding it; it runs only from `main` and uses the same `production` environment. Urgent production fixes still use a PR and a follow-up tag:
 
 ```text
 hotfix/production-issue -> PR -> required checks -> main -> tag v* -> deploy
@@ -131,4 +131,4 @@ Use `security/` only for coordinated fixes that should not expose vulnerability 
 
 ### CodeQL merge policy
 
-CodeQL scanning stays enabled but is non-blocking in `scripts/merge-pr.sh`. Only checks identified through GitHub’s official app and a matching head/check-suite CodeQL workflow are excluded. Other failed or unknown checks, conflicts, protection rules, and head changes still block merging. The default waits for ordinary checks; `--no-wait` still rejects pending ordinary checks.
+CodeQL scanning stays enabled but is non-blocking in `scripts/merge-pr.sh` (as is `DCO`). Only checks identified through GitHub’s official app and a matching head/check-suite CodeQL workflow are excluded. Other failed or unknown checks, conflicts, protection rules, and head changes still block merging. The default waits for ordinary checks; `--no-wait` still rejects pending ordinary checks.

@@ -17,11 +17,11 @@ Policy and design decisions live in `docs/adr/` (one file per decision, named `Y
 - `npm run lint`: run ESLint over `src/`.
 - `npm run lint:budget`: run ESLint with zero warnings allowed.
 - `npm run quality:budget`: check repository quality budgets.
-- `npm test`: run Vitest once.
+- `npm test`: run Vitest once, then the Node contract tests under `scripts/` (`test:contracts`).
 - `npm run build`: validate env, generate manuals, type-check, and build with Vite.
 - `npm run e2e`: run Playwright against Firebase Auth/Firestore emulators.
 - `scripts/start-work.sh <slug> [--issue N] [--base BRANCH]`: start new work — claims the issue (`scripts/claim-issue.sh`, `wip:sess-N` label) and creates a fresh worktree from `origin/<base>` (**default `dev`**, not `main`) under the monorepo root `_worktrees/`, with `.env`/`node_modules` symlinked. Always start work through this helper.
-- `scripts/merge-pr.sh [PR]`: PR merge gate — run it from the PR worktree instead of `gh pr merge`; it runs lint/test/build, local AI review, merges, releases issue claims, and cleans up the worktree.
+- `scripts/merge-pr.sh [PR]`: PR merge gate — run it from the PR worktree instead of `gh pr merge`; it runs the checks for the PR target (`dev`: lint, embed isolation, affected tests, contract tests, typecheck; `main`: lint, quality budget, full tests, build), local AI review, merges, releases issue claims, and cleans up the worktree.
 
 ## Coding Style & Naming Conventions
 

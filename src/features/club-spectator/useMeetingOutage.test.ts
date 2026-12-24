@@ -81,6 +81,36 @@ describe("월드 전체 장애 관전 폴백 (#4215)", () => {
     expect(control.availability).toHaveBeenCalledTimes(calls);
   });
 
+  it("접근 회차가 바뀌면 바로 숨기고 그 전에 시작한 늦은 응답은 버린 뒤 새 응답만 표시한다 (#2536)", async () => {
+    const probe = fakeProbe(true);
+    control.availability.mockResolvedValue(outage());
+    control.spectator.mockResolvedValue(snapshot("ep-1"));
+    const renders: {epoch: number; shown: boolean}[] = [];
+    const {result, rerender} = renderHook(({epoch}) => {
+      const view = useMeetingOutage(true, "club", "meeting", viewer, null, probe, epoch);
+      renders.push({epoch, shown: view !== null});
+      return view;
+    }, {initialProps: {epoch: 0}});
+    await flush();
+    const first = result.current;
+    expect(first).not.toBeNull();
+    rerender({epoch: 0});
+    expect(result.current).toBe(first);
+
+    let late!: (response: unknown) => void;
+    control.spectator.mockImplementationOnce(() => new Promise(resolve => { late = resolve; })).mockImplementation(() => new Promise(() => {}));
+    await flush(OUTAGE_POLL_MS);
+    rerender({epoch: 1});
+    await flush();
+    await act(async () => late(snapshot("ep-1")));
+    expect(result.current).toBeNull();
+    expect(renders.filter(row => row.epoch === 1).some(row => row.shown)).toBe(false);
+    control.spectator.mockResolvedValue(snapshot("ep-1"));
+    rerender({epoch: 2});
+    await flush();
+    expect(result.current?.episode).toBe("ep-1");
+  });
+
   it("회차가 없거나 유효기간이 비정상이면 스냅샷을 조회하지 않는다", async () => {
     const probe = fakeProbe(true);
     control.availability.mockResolvedValueOnce({data: {status: "unknown", episode: null, expiresAtMs: 8_000, serverNowMs: 8_000}})

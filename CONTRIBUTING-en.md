@@ -4,7 +4,7 @@ Thanks for contributing to Orider Web. This repository is the production fronten
 
 ## Good First Areas
 
-- Korean/English translation and product copy in `src/i18n/resources/`
+- Translation (ko, en, ja, zh-TW, pt-BR, es) and product copy in `src/i18n/resources/`
 - Accessibility labels, keyboard flow, focus order, semantic markup, and contrast
 - Mobile web layout, empty states, loading states, and error states
 - Chart readability, map fallbacks, and focused tests
@@ -33,7 +33,7 @@ Branch naming and PR gates are documented in [docs/BRANCHING.md](docs/BRANCHING-
 
 - `DCO`: PRs to both `dev` and `main` (recommended, does not block merging)
 - `PR metadata`, `CI / check`: PRs to `main` (promotions and hotfixes)
-- lint/quality/test/build for PRs to `dev`: verified by maintainers in the merge gate (`scripts/merge-pr.sh`)
+- lint, embed isolation tests, affected tests, script contract tests, and type checking for PRs to `dev`: verified by maintainers in the merge gate (`scripts/merge-pr.sh`); the quality budget, full tests, and build run at promotion to `main`
 
 Use Conventional Commit-style PR titles such as `fix: handle mobile tab overflow` or `docs: simplify README`.
 
@@ -87,7 +87,7 @@ git commit -s
 
 Contributions use the [Developer Certificate of Origin](DCO-en.md), not broad copyright assignment. By contributing, you agree that your contribution is provided under [AGPL-3.0](LICENSE).
 
-For shared branches, the original author may explicitly add a signed follow-up [individual remediation commit](https://github.com/dcoapp/app#individual-remediation-commit-support) without rewriting history. The author name/email and sign-off must match the original author exactly. Include the full 40-character SHA in this exact line: `I, Author <author@example.com>, hereby add my Signed-off-by to this commit: FULL_40_CHARACTER_COMMIT_SHA`. The signed remediation must descend from the original and be reachable in the PR history. Third-party and blanket exemptions are not supported; the required DCO check remains enabled. Verify locally with `node scripts/check-dco.mjs origin/dev HEAD` (use `origin/main` for PRs to `main`).
+For shared branches, the original author may explicitly add a signed follow-up [individual remediation commit](https://github.com/dcoapp/app#individual-remediation-commit-support) without rewriting history. The author name/email and sign-off must match the original author exactly. Include the full 40-character SHA in this exact line: `I, Author <author@example.com>, hereby add my Signed-off-by to this commit: FULL_40_CHARACTER_COMMIT_SHA`. The signed remediation must descend from the original and be reachable in the PR history. Third-party and blanket exemptions are not supported; the DCO check keeps running as a recommended check. Verify locally with `node scripts/check-dco.mjs origin/dev HEAD` (use `origin/main` for PRs to `main`).
 
 ## Security
 

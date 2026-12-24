@@ -1,4 +1,11 @@
 {
+  "indoorRoute": {
+    "differs": "이전 모임의 경로를 유지하고 있어요. 지금 공식 코스의 경로와 달라요.",
+    "usingOfficial": "공식 코스 경로로 바꿨어요. 저장 전에는 이전 경로로 되돌릴 수 있어요.",
+    "keep": "이전 경로 유지",
+    "useOfficial": "공식 경로로 바꾸기",
+    "compareFailed": "공식 경로를 확인하지 못해 이전 경로를 유지해요."
+  },
   "indoorFollowUp": {
     "action": "가상라이딩 새로 만들기",
     "title": "{{title}} · 가상라이딩",
@@ -430,6 +437,9 @@
     "retry_room_setup": "채널 준비 다시 시도"
   },
   "meetingSpectatorViewCopy": {
+    "guide_consented_only": "가이드 위치 보기예요. 위치 공유에 동의한 참가자만 보이고, 「위치 대기」는 아직 위치를 받지 못한 상태예요.",
+    "guide_no_consented": "위치 공유에 동의한 참가자가 아직 없어요.",
+    "guide_access_ended": "가이드 위치 보기가 해제되어 참가자 위치를 볼 수 없어요.",
     "s_ago": "초 전",
     "position_sample": "위치 수신",
     "power": "파워",

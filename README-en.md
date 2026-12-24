@@ -48,7 +48,7 @@ src/
   services/       Firebase, analytics, API clients
   embedded/       bootstrap and bridge for the `/embed/*` screens shown inside the mobile app
   utils/          pure utilities
-  i18n/           Korean and English resources
+  i18n/           resources for six languages (ko, en, ja, zh-TW, pt-BR, es)
   theme/          design tokens and UI primitives
 shared/
   training/       training, fitness, recovery, load calculations
@@ -67,8 +67,8 @@ For new features or larger changes, prefer moving queries, mutations, types, and
 
 - **Ride analysis**: activity detail, maps, power/zone/lap/segment analysis, GPX/TCX/FIT/CSV exports
 - **Fitness and training**: bike/run/swim/triathlon views, plans, logs, today's workout, pure training calculations, yearly records (`/athlete/me/records`)
-- **AI coach**: questions and answers grounded in your own workout records at `/coach`, with condition, analysis, training plan, and goals views
-- **Routes and discovery**: `/explore/*` (courses, segments, clubs, events, challenges, athletes), course creation/editing, segments, leaderboards, personal heatmap/tile integration, course prediction lab (`/lab`)
+- **AI coach**: questions and answers grounded in your own workout records under `/coach/*`, with condition, analysis, training plan, and goals views
+- **Routes and discovery**: `/explore/*` (courses, segments, events, challenges, athletes), course creation/editing, segments, leaderboards, personal heatmap/tile integration, course prediction lab (`/lab`)
 - **Community and Creator Hub**: board, friends, athlete profiles, personal-data recipes and share cards (`/records/studio`), developer API guide (`/settings/developer`)
 - **Clubs and events**: club dashboards (`/clubs`; legacy `/group/*` paths redirect to `/club/*`), members/rides/weekly ranking, club meeting preparation and live spectating, event registration, live views, results, organizer screens
 - **In-app embeds**: `/embed/*` routes that let the mobile app reuse the same screens
@@ -77,7 +77,7 @@ For new features or larger changes, prefer moving queries, mutations, types, and
 
 Good first contribution areas:
 
-- Korean/English translation and product copy
+- Translation (Korean, English, Japanese, Traditional Chinese, Brazilian Portuguese, Spanish) and product copy
 - Accessibility labels, keyboard flow, focus order, semantic markup
 - Mobile web layout and empty/loading/error states
 - Chart readability, map fallbacks, test coverage
@@ -106,7 +106,7 @@ maintainer/topic ───┘
 
 Detailed rules and examples live in [Branching Model](docs/BRANCHING-en.md).
 
-The `DCO` check runs on PRs to both `dev` and `main` as a recommended check that does not block merging. `PR metadata` and `CI / check` run on PRs to `main` (promotions and hotfixes); for PRs to `dev`, maintainers verify lint/quality/test/build in the merge gate. These workflows run without secrets, and docs-only PRs skip heavy npm work while still reporting success.
+The `DCO` check runs on PRs to both `dev` and `main` as a recommended check that does not block merging. `PR metadata` and `CI / check` run on PRs to `main` (promotions and hotfixes); for PRs to `dev`, maintainers verify lint, embed isolation tests, tests affected by the change, script contract tests, and type checking in the merge gate. The quality budget, full tests, and build run at promotion to `main`. These workflows run without secrets, and docs-only PRs skip heavy npm work while still reporting success.
 
 ## Personal Data and API
 

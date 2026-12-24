@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, symlinkSync, mkdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, symlinkSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -139,10 +139,19 @@ test("evidence symlinks cannot overwrite external files or redirect the evidence
   await assert.rejects(reviewWithFallback({ ...f, providers: [] }), IsolationError);
 });
 
-test("timeout kills the provider process group and its child", async () => {
-  // Report the child PID before the deadline without waiting for a Node startup.
-  const source = 'sleep 60 & printf "%s\\n" "$!"; wait';
-  const actual = await runChild("/bin/sh", ["-c", source], { timeoutMs: 200 });
+test("timeout kills the provider process group and its child", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "merge-review-timeout-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const ready = join(dir, "ready");
+  // 부하에서는 셸이 늦게 뜨므로, PID 를 출력한 것을 확인한 뒤에 타임아웃 시계를 돌린다.
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const source = 'sleep 60 & printf "%s\\n" "$!"; : > "$1"; wait';
+  const running = runChild("/bin/sh", ["-c", source, "sh", ready], { timeoutMs: 200 });
+  const deadline = Date.now() + 30_000;
+  while (!existsSync(ready) && Date.now() < deadline) await new Promise(setImmediate);
+  t.mock.timers.tick(200);
+  const actual = await running;
+  t.mock.timers.reset();
   assert.equal(actual.reason, "timeout"); assert.notEqual(actual.code, 0);
   const pid = Number(actual.stdout.trim()); assert.ok(pid > 0);
   // 종료된 자식도 OS가 회수할 때까지 잠시 zombie 상태로 보일 수 있다.

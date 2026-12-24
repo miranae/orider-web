@@ -9,9 +9,9 @@ export function spectatorPeople(snapshot: MeetingSpectatorSnapshot, now: number,
   const riders = liveRiders(snapshot, now);
   const byId = new Map(riders.map(r => [r.uid, r]));
   // 구 서버에서도 위치 수신 인원만 표시한다. 신청 인원을 추측하지 않는다.
-  const participants = snapshot.participants ?? riders.map(r => ({uid: r.uid, displayName: r.displayName, status: r.status}));
+  const participants: NonNullable<MeetingSpectatorSnapshot["participants"]> = snapshot.participants ?? riders.map(r => ({uid: r.uid, displayName: r.displayName, status: r.status}));
   const people = participants.map(p => ({...p, rider: byId.get(p.uid), rank: null as number | null,
-    state: byId.get(p.uid)?.status ?? (["REGISTERED", "PAID", "CHECKED_IN"].includes(p.status) ? "WAITING" : ["FINISHED", "DNF"].includes(p.status) ? p.status : "LOCATION_PENDING")}));
+    state: byId.get(p.uid)?.status ?? (p.signalDelayed && p.status === "RIDING" ? "LOST_SIGNAL" : ["REGISTERED", "PAID", "CHECKED_IN"].includes(p.status) ? "WAITING" : ["FINISHED", "DNF"].includes(p.status) ? p.status : "LOCATION_PENDING")}));
   // 코스 있는 모임은 서버 진행값(P6, 다시 계산하지 않음) 순으로 세우고 순위를 붙인다. 진행값이 없으면 받은 순서대로 뒤에 둔다.
   // 야외 모임은 이름순으로 표시하고, 동명이인은 응답 순서와 무관하게 UID로 정렬한다.
   if (!hasCourseComparison(snapshot)) return people.sort((a, b) =>
