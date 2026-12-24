@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import type { User } from "firebase/auth";
 import type { Activity } from "@shared/types";
 import { AuthContextProvider } from "../../contexts/AuthContext";
@@ -51,6 +51,19 @@ describe("stored mobile feed default memo", () => {
     expect(screen.getByText("내가 작성한 메모")).toBeVisible();
     expect(screen.queryByText(/저장된 활동 요약/)).not.toBeInTheDocument();
     expect(mocks.load).not.toHaveBeenCalled();
+  });
+  it("leads a generated summary with its first content line and expands to the stored text", () => {
+    const text = "▰ Orider 분석\n◾️ 12월 21일 훈련 상태 ◾️\n🟢 훈련 부하가 적정 범위인 상태\n🌳 체력 50 (+0.5)";
+    const activity = withStoredSummary({ ...native(), source: "strava" }, text);
+    const view = renderWithProviders(card(activity));
+    const lead = screen.getByText("🟢 훈련 부하가 적정 범위인 상태");
+    expect(lead.textContent).toBe("🟢 훈련 부하가 적정 범위인 상태");
+    fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
+    expect(lead.textContent).toBe(text);
+    fireEvent.click(screen.getByRole("button", { name: "접기" }));
+    expect(lead.textContent).toBe("🟢 훈련 부하가 적정 범위인 상태");
+    view.rerender(card(withMemo(activity, "▰ 내가 쓴 제목\n본문")));
+    expect(screen.getByText(/내가 쓴 제목/).textContent).toBe("▰ 내가 쓴 제목\n본문");
   });
   it("uses stored text for whitespace, replaces it with a manual memo, and restores it after clearing", () => {
     const activity = withStoredSummary(native());
