@@ -34,6 +34,15 @@ function act(opts: {
 }
 
 describe("computeYearRecap — 합계", () => {
+  it("거리 없는 근력·요가의 횟수·시간·활동일을 남기고 거리는 바꾸지 않는다 (#2524)", () => {
+    const r = computeYearRecap([
+      act({ id: "ride", start: "2026-03-01T01:00:00Z", distanceKm: 30, minutes: 60 }),
+      act({ id: "strength", type: "WeightTraining", start: "2026-03-02T01:00:00Z", distanceKm: 0, minutes: 60 }),
+      act({ id: "yoga", type: "Yoga", start: "2026-03-03T01:00:00Z", distanceKm: 0, minutes: 60 }),
+    ], 2026);
+    expect(r).toMatchObject({ totalCount: 3, activeDays: 3, totalDistanceMeters: 30_000, totalDurationMillis: 3 * 3_600_000 });
+  });
+
   it("연도 필터링 후 총 거리/시간/고도/칼로리/활동수를 합산한다", () => {
     const acts = [
       act({ id: "1", start: "2026-01-10T08:00:00", distanceKm: 30, minutes: 60, elevation: 200, calories: 500 }),
