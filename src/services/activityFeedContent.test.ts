@@ -1,6 +1,6 @@
 import { getDocs, limit } from "firebase/firestore";
 import type { FirebaseServices } from "../contexts/FirebaseServicesContext";
-import { activityFeedSourceRevision, boundedFeedContent, localActivityFeedContentUrl, loadLocalActivityFeedContent, loadActivityFeedComments, resolveActivityMemo } from "./activityFeedContent";
+import { activityFeedSourceRevision, boundedFeedContent, generatedMemoLead, localActivityFeedContentUrl, loadLocalActivityFeedContent, loadActivityFeedComments, resolveActivityMemo } from "./activityFeedContent";
 import { createMockActivity } from "../__tests__/fixtures/mockData";
 import { withStoredSummary } from "../__tests__/fixtures/activityDefaultSummary";
 
@@ -81,6 +81,16 @@ it("preserves ordered video metadata and falls back to a photo when video metada
   }
 });
 
+
+describe("generated memo lead", () => {
+  it.each([
+    ["▰ Orider 분석\n◾️ 12월 21일 훈련 상태 ◾️\n🟢 훈련 부하가 적정 범위인 상태\n🌳 체력 50 (+0.5)", "🟢 훈련 부하가 적정 범위인 상태"],
+    ["▰ Ride summary\nDistance 30km\n\nhttps://orider.co.kr/en/activity/a", "Distance 30km"],
+    ["https://orider.co.kr/ko/activity/a", null],
+  ])("skips headings, blanks and the activity link (%#)", (memo, lead) => {
+    expect(generatedMemoLead(memo)).toBe(lead);
+  });
+});
 
 describe("stored summary wire validation", () => {
   it("chooses the requested stored language and accepts later formatter versions without a frontend rollout", () => {
