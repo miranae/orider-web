@@ -3,7 +3,10 @@
 (function () {
   var open = document.querySelector("[data-app-open]");
   if (!open) return;
-  var course = open.getAttribute("data-app-open");
+  // 이동 주소에는 여기 적힌 값만 쓴다.
+  var PLAY_STORE = "https://play.google.com/store/apps/details?id=com.miranae.orider";
+  var course = ["otgeori"].find(function (slug) { return slug === open.getAttribute("data-app-open"); });
+  if (!course) return;
 
   // utm 값은 허용 문자·길이를 벗어나면 버린다.
   var params = new URLSearchParams(window.location.search);
@@ -13,11 +16,10 @@
     if (value && /^[A-Za-z0-9._-]{1,64}$/.test(value)) referrer += "&" + key + "=" + value;
   });
 
-  var playUrl = "";
+  var store = new URL(PLAY_STORE);
+  store.searchParams.set("referrer", referrer);
+  var playUrl = store.href;
   document.querySelectorAll("[data-play-store]").forEach(function (link) {
-    var store = new URL(link.getAttribute("href"));
-    store.searchParams.set("referrer", referrer);
-    playUrl = store.href;
     link.setAttribute("href", playUrl);
   });
 

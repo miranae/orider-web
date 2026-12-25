@@ -42,6 +42,7 @@ describe("course link pages", () => {
   it("Android opens the app through an intent with the Play referrer as fallback", () => {
     const { button, play } = open(ANDROID, "?utm_source=cafe&utm_medium=post&utm_campaign=otgeori-1&other=1");
     expect(button.hidden).toBe(false);
+    expect(play.startsWith(ORIDER_PLAY_STORE_URL)).toBe(true);
     expect(referrerOf(play)).toBe("indoor=otgeori&utm_source=cafe&utm_medium=post&utm_campaign=otgeori-1");
     expect(button.getAttribute("href")).toBe(
       `intent://indoor/otgeori#Intent;scheme=orider;package=com.miranae.orider;S.browser_fallback_url=${encodeURIComponent(play)};end`,
