@@ -1,0 +1,30 @@
+/* 코스 광고 페이지 전용. campaign.css 위에 필요한 것만 더한다. */
+.campaign-page [hidden] { display: none; }
+.campaign-page .campaign-hero > .wrap.course-hero-wrap { display: block; min-height: 0; padding-bottom: 72px; }
+.campaign-page .course-hero { display: grid; grid-template-columns: 1fr 1.1fr; gap: 56px; align-items: center; padding-top: 56px; }
+.campaign-page .course-hero img { width: 100%; border-radius: 8px; }
+.campaign-page .course-hero figcaption { color: #a5afbd; font-size: 12px; margin-top: 12px; }
+.campaign-page .course-soon { color: #d6dce5; font-size: 13px; margin-top: 20px; }
+.campaign-page .course-soon .soon { margin: 0 8px 0 0; border-color: var(--campaign-bright); color: var(--campaign-bright); }
+.campaign-page .course-hint { color: #d6dce5; font-size: 14px; margin-top: 16px; }
+.campaign-page .course-hint a { color: var(--campaign-bright); text-decoration: underline; text-underline-offset: 3px; }
+.campaign-page .course-hero .install-links { margin-top: 12px; }
+.campaign-page .course-hero .store-button { background: transparent; color: #e5ebef; border-color: #596575; }
+.campaign-page .course-hero .store-button:hover { background: #16292b; }
+.campaign-page .course-section { padding-block: 88px; }
+.campaign-page .course-section + .course-section { border-top: 1px solid var(--campaign-line); }
+.campaign-page .course-section .section-lead { max-width: 780px; }
+.campaign-page .course-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin: 40px 0 0; padding: 0; list-style: none; }
+.campaign-page .course-steps li { border-top: 3px solid var(--campaign-brand); background: var(--campaign-wash); padding: 24px; font-size: 15px; color: var(--campaign-copy); word-break: keep-all; }
+.campaign-page .course-steps strong { display: block; color: var(--campaign-ink); font-size: 18px; margin-bottom: 8px; }
+@media (max-width: 760px) {
+  .campaign-page .campaign-hero > .wrap.course-hero-wrap { padding-bottom: 48px; }
+  .campaign-page .course-hero { grid-template-columns: 1fr; gap: 32px; padding-top: 36px; }
+  .campaign-page .course-section { padding-block: 56px; }
+  .campaign-page .course-steps { grid-template-columns: 1fr; gap: 16px; margin-top: 28px; }
+  .campaign-page .course-soon .soon { display: inline-block; margin: 0 8px 0 0; }
+}
+/* campaign.css 는 좁은 화면에서 첫 nav 링크를 숨기는데, 여기서는 언어 링크 하나뿐이라 보여야 한다. */
+@media (max-width: 400px) {
+  .campaign-page .course-hero-wrap .nav-links a:first-child { display: inline; }
+}
