@@ -1790,3 +1790,13 @@ it("never reads a late SDK account's private profile or credentials in an approv
   expect(lateUser.getIdToken).not.toHaveBeenCalled();
   expect(vi.mocked(onSnapshot).mock.calls.some(([ref]) => (ref as { path?: string }).path === "users/late-account")).toBe(false);
 });
+it("내 프로필 카드는 저장 지표만 그리고 지표가 없으면 원본 요약값을 쓰지 않는다 (#2458)", async () => {
+  setCollectionDocs("activities", ["stored", "waiting"].map((id, index) => createMockActivity({ deletedAt: null, id, userId: "athlete-1", description: id,
+    startTime: Date.UTC(2026, 0, 2 - index), summary: createMockSummary({ distance: 9990 }) })));
+  setDocData("activity_metrics/stored", { distanceKm: 12.345, durationSec: 772 });
+  renderWithProviders(<AthletePage />, { authenticated: true, user: { uid: "athlete-1" } });
+  const card = (name: string) => screen.getByRole("link", { name }).closest("article")!;
+  await waitFor(() => expect(card("stored")).toHaveTextContent("12.35 km"));
+  expect(card("stored")).toHaveTextContent("12:52");
+  expect(card("waiting")).not.toHaveTextContent("9.99");
+});

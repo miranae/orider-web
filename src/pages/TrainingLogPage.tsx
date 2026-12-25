@@ -1,4 +1,5 @@
 import { activitySummaryTitle, formatActivityDistance } from "../utils/activitySummaryFormat";
+import { useStoredActivitySummaries } from "../hooks/useStoredActivitySummaries";
 import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
 import PlanPeriodReturn from "../features/training/plan/PlanPeriodReturn";
 import { LocalizedLink } from "../components/LocalizedLink";
@@ -156,6 +157,7 @@ export function LogDayCell({ activities, plans, isToday, isCurrentMonth, dayNum,
   const page = Math.min(Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1, pages);
   const visible = expanded ? sorted.slice((page - 1) * pageSize, page * pageSize) : sorted.slice(0, 2);
   const hiddenCount = sorted.length - 2;
+  const storedSummary = useStoredActivitySummaries(visible);
 
   const fmtTime = (ts: number) => {
     if (!ts) return "";
@@ -245,7 +247,7 @@ export function LogDayCell({ activities, plans, isToday, isCurrentMonth, dayNum,
       })}
       {visible.map((a) => {
         const color = sportColor(a.type);
-        const distance = formatActivityDistance(a.summary.distance, getDiscipline(a.type))?.text ?? "—";
+        const distance = formatActivityDistance(storedSummary(a).distance, getDiscipline(a.type))?.text ?? "—";
         const { value: tss, estimated: tssEstimated } = estimateActivityTss(a, ftp);
         const abnormal = isAbnormalActivity(a) ? t("activity:stat.dataWarning") : null;
         return (
