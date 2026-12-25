@@ -10,6 +10,7 @@ import type { SegmentMedalLayer } from "./useSegmentMapMedals";
 import { pinMedalsToDisplayedRoute } from "./segmentMapPlacements";
 import { Button, Card, MapResizeControls, Stack, Text } from "../../../theme/components";
 import { formatDuration, type SegmentEffortData, type SportCategory } from "./activityDetailUtils";
+import { formatActivityDuration } from "../../../utils/activitySummaryFormat";
 import type { UploadedPhoto } from "./activityDisplay";
 import { isIndoorActivity } from "../../../utils/indoorActivity";
 import { isRoutePosition, routeTrackSlots } from "../../../utils/routeGeometry";
@@ -249,7 +250,7 @@ export function ActivityMediaPanel({
           </div>
         )}
         <div className="text-[length:var(--fs-xs)] mt-2" style={{ color: "var(--ink-3)" }}>
-          {t("page.swim.totalSummary", { distance: Number.isFinite(summary.distance) ? Math.round(summary.distance).toLocaleString() : "—", time: Number.isFinite(summary.ridingTimeMillis) ? formatDuration(summary.ridingTimeMillis) : "—" })}
+          {t("page.swim.totalSummary", { distance: Number.isFinite(summary.distance) ? Math.round(summary.distance).toLocaleString() : "—", time: formatActivityDuration((summary.ridingTimeMillis ?? NaN) / 1000) ?? "—" })}
         </div>
       </Card>
     );

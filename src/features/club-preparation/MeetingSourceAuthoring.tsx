@@ -14,7 +14,7 @@ import MeetingForm from "./MeetingForm";
 import { useClubMeetingsApi } from "./useClubMeetingsApi";
 import { clubMeetingAuthoring } from "../../services/clubMeetings";
 import {
-  draftScope, draftVersion, finishSourceSubmission, preserveSourceSubmission, readSourceCancellation,
+  draftScope, draftVersion, finishSourceSubmission, forgetSourceCancellation, preserveSourceSubmission, readSourceCancellation,
   readSourceSubmission, recoverySourceDraftNamespace, rememberSourceCancellation, sourceMeetingDraftNamespace,
 } from "./meetingDrafts";
 import { sourceSubmissionFailure, type SourceSubmission } from "./meetingSourceSubmission";
@@ -124,6 +124,15 @@ export function ResolvedMeetingSource({
     active.current = true;
     return () => { active.current = false; };
   }, []);
+  // 취소 차단은 그 뒤 새로 받은 최신 원문에 취소 표시가 없을 때만 푼다. 거부 당시의 원문은 다시 판단하지 않는다(#2437).
+  useEffect(() => {
+    if (response?.result !== "draft" || response.freshness !== "fresh" || response.warnings.includes("STALE_CACHE") ||
+      response.snapshot.fields.scheduleStatus) return;
+    setCancelledDate(undefined);
+    try {
+      forgetSourceCancellation(baseNamespace);
+    } catch { /* The current screen follows the latest source even without storage. */ }
+  }, [baseNamespace, response]);
   const existingId = response?.result === "existing" ? response.eventId : undefined;
   useEffect(() => {
     const viewer = services.auth.currentUser;

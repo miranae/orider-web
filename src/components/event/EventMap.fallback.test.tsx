@@ -227,6 +227,13 @@ describe("EventMap 처음 주행자 위치 맞춤", () => {
     vi.unstubAllGlobals();
   });
 
+  it("날짜변경선 양쪽의 참가자는 짧은 경도 범위에 맞춘다", () => {
+    const {camera} = setupCamera();
+    map.current = camera;
+    render(element([rider("east", 10, 179), rider("west", 11, -179)]));
+    expect(camera.fitBounds).toHaveBeenCalledExactlyOnceWith([[179, 10], [181, 11]], expect.anything());
+  });
+
   it("유효한 첫 위치만 사용하고 후속 프레임이나 선택 해제로 다시 맞추지 않는다", () => {
     const {camera, listeners} = setupCamera();
     map.current = camera;

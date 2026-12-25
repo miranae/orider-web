@@ -60,8 +60,6 @@
   "share_open_app": "Abra ou instale o aplicativo Orider: {{links}}",
   "share_app_stores": "Aplicativo Orider: {{links}}",
   "story_photo_upload_limit": "Você pode enviar até {{count}} fotos por atividade.",
-  "story_photo_duration_minutes": "{{minutes}} min",
-  "story_photo_duration_hours": "{{hours}} h {{minutes}} min",
   "virtual_power_eyebrow": "Calculadora pública",
   "virtual_power_title": "Estimador de potência virtual e FTP",
   "virtual_power_desc": "Experimente a estimativa de potência virtual validada do Orider a partir da velocidade, inclinação e peso. Não é preciso entrar para ver watts, TSS e uma estimativa de FTP de 20 minutos.",
