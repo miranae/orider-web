@@ -5,6 +5,7 @@ import { useLocale } from "../../../contexts/LocaleContext";
 import LoadingSkeleton from "../../../components/redesign/states/LoadingSkeleton";
 import { Stack, Stat, Text } from "../../../theme/components";
 import { formatDistance } from "../../../utils/units";
+import { formatActivityDuration } from "../../../utils/activitySummaryFormat";
 import { PUBLIC_ACCESS_VERIFIED_TTL_MS } from "../../../hooks/usePublicActivitySession";
 
 /** Only a current, ACL-authorized projection may appear before the full detail module. */
@@ -23,7 +24,7 @@ export default function ActivityDetailLoading({ activity: preview, verifiedAt }:
   const metrics = activity?.effectiveFacts?.metrics;
   const distanceKm = metrics?.distanceKm;
   const durationSec = metrics?.durationSec;
-  const seconds = typeof durationSec === "number" ? Math.floor(durationSec) : NaN;
+  const duration = formatActivityDuration(durationSec);
   return <div className="site-shell activity-detail" aria-busy="true">
     <Stack gap="var(--dim-section-gap)">
       {activity ? <header>
@@ -32,8 +33,7 @@ export default function ActivityDetailLoading({ activity: preview, verifiedAt }:
         <Stack direction="row" wrap gap="var(--dim-section-gap)">
           {typeof distanceKm === "number" && Number.isFinite(distanceKm) && distanceKm >= 0
             && <Stat label={t("publicDetail.distance")} value={formatDistance(distanceKm * 1000, units)} />}
-          {Number.isFinite(seconds) && seconds >= 0 && <Stat label={t("publicDetail.duration")}
-            value={[Math.floor(seconds / 3600), Math.floor(seconds % 3600 / 60), seconds % 60].map(value => String(value).padStart(2, "0")).join(":")} />}
+          {duration != null && <Stat label={t("publicDetail.duration")} value={duration} />}
         </Stack>
       </header> : <LoadingSkeleton kind="card" />}
       <LoadingSkeleton kind="chart" />
