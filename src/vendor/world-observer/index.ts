@@ -10,7 +10,10 @@ export {
 } from "./playback";
 export { direct, directorRiders, type DirectorRider, type Shot } from "./director";
 export { createNoticeTracker, type NoticeRider, type RaceNotice } from "./notices";
-export { placeLabels, type Box, type Placement } from "./labels";
+export {
+  createLabelPlacer, placeLabels,
+  type Box, type LabelPlacer, type LabelRequest, type PlacedLabel, type PlaceArea, type Placement, type Spot,
+} from "./labels";
 export {
   cacheStorageCache, loadObserverPacks, pendingPackBytes, planObserverPacks, resetObserverPacks,
   type ObserverPackEnv, type ObserverPackRequest, type ObserverPlan, type PackCache, type PlannedFile,

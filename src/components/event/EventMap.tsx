@@ -1,6 +1,7 @@
 import { Chip } from "../../theme/components";
 import "./event-map-label.css";
 import { positionEventMapNicknames } from "./positionEventMapNicknames";
+import BroadcastRiders from "./eventMapRiders";
 import { logClientError } from "../../services/errorLogger";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { useEffect, useRef, useCallback, useMemo } from "react";
@@ -386,14 +387,15 @@ export default function EventMap({
   const [mapInstance, setMapInstance] = useState<MapRef | null>(null);
   const broadcasting = !!broadcast;
   useEffect(() => {
-    if (participantDisplay !== "nickname" || !mapInstance) return;
+    // 중계 화면의 이름표는 BroadcastRiders 가 놓는다.
+    if (participantDisplay !== "nickname" || !mapInstance || broadcasting) return;
     let frame: number | null = null;
     const updateLabels = () => {
       if (frame !== null) return;
       // Measure after Mapbox has updated the marker transforms for this move.
       frame = requestAnimationFrame(() => {
         frame = null;
-        positionEventMapNicknames(mapInstance.getContainer(), broadcasting);
+        positionEventMapNicknames(mapInstance.getContainer());
       });
     };
     updateLabels();
@@ -683,7 +685,8 @@ export default function EventMap({
       </Source>
 
       {/* Clickable Marker overlay (invisible, for click handling) */}
-      {locations.map((loc) => (
+      {broadcast && <BroadcastRiders locations={locations} selectedUid={selectedUid} view={broadcast} onPick={handleMarkerClick} />}
+      {!broadcast && locations.map((loc) => (
         <Marker
           key={loc.uid}
           longitude={loc.lng}
@@ -711,7 +714,7 @@ export default function EventMap({
               background: "transparent",
             }}
           >
-            {broadcast ? broadcast.renderRider(loc, selectedUid === loc.uid) : participantDisplay === "nickname" ? <div className="event-map-nickname">
+            {participantDisplay === "nickname" ? <div className="event-map-nickname">
               <Chip selectable selected={selectedUid === loc.uid} wrap onClick={event => {
                 event.stopPropagation();
                 handleMarkerClick(loc);

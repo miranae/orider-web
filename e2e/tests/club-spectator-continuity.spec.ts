@@ -13,7 +13,7 @@ test('find a friend once, return, and switch cameras without losing them', async
   await friend.click();
   await expect(marker).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => marker.evaluate(label => {
-    const dot = label.closest('.mapboxgl-marker')!.getBoundingClientRect();
+    const dot = label.closest('.observer-map-rider, .mapboxgl-marker')!.getBoundingClientRect();
     const canvas = label.closest('.mapboxgl-map')!.getBoundingClientRect();
     return Math.hypot(dot.x + dot.width / 2 - (canvas.x + canvas.width / 2),
       dot.y + dot.height / 2 - (canvas.y + canvas.height / 2));
@@ -57,7 +57,7 @@ test('keeps three clustered nicknames visible and individually selectable', asyn
   const name = '여울'.repeat(5);
   const labels = map.getByRole('button');
   await expect(labels).toHaveCount(3);
-  const dots = map.locator('.mapboxgl-marker');
+  const dots = map.locator('.observer-map-rider');
   const canvas = map.locator('.mapboxgl-map');
   const center = async () => {
     const [dot, bounds] = await Promise.all([dots.first().boundingBox(), canvas.boundingBox()]);
@@ -66,7 +66,7 @@ test('keeps three clustered nicknames visible and individually selectable', asyn
   const labelsFit = () => labels.evaluateAll(nodes => {
     const bounds = nodes[0].closest('.mapboxgl-map')!.getBoundingClientRect();
     const boxes = nodes.map(node => node.getBoundingClientRect());
-    return boxes.every((box, index) =>
+    return nodes.every(node => getComputedStyle(node).visibility === 'visible') && boxes.every((box, index) =>
       box.left >= bounds.left && box.right <= bounds.right && box.top >= bounds.top && box.bottom <= bounds.bottom &&
       boxes.slice(index + 1).every(other =>
         box.right <= other.left || other.right <= box.left || box.bottom <= other.top || other.bottom <= box.top));
@@ -85,11 +85,12 @@ test('keeps three clustered nicknames visible and individually selectable', asyn
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + 12 - dot.x, y + 12 - dot.y);
-  const corner = {x: expect.closeTo(12, -1), y: expect.closeTo(12, -1)};
-  await expect.poll(center).toEqual(corner);
+  // 지형이 있으면 끈 거리와 점이 옮겨지는 거리가 몇 px 다르다. 모서리에 닿았는지만 본다.
+  const fromCorner = async () => { const at = await center(); return Math.max(Math.abs(at.x - 12), Math.abs(at.y - 12)); };
+  await expect.poll(fromCorner).toBeLessThan(10);
   await page.waitForTimeout(200); // Let inertia expire after Mapbox has rendered the drag.
   await page.mouse.up();
-  await expect.poll(center).toEqual(corner);
+  await expect.poll(fromCorner).toBeLessThan(10);
   await expect.poll(labelsFit).toBe(true);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({path: testInfo.outputPath('clustered-nicknames.png')});
@@ -107,7 +108,7 @@ test('frames the first outdoor riders once, then preserves manual camera and rid
   const map = page.locator('.mapboxgl-map');
   const marker = (name: string) => map.getByRole('button', {name, exact: true});
   const point = (name: string) => marker(name).evaluate(label => {
-    const dot = label.closest('.mapboxgl-marker')!.getBoundingClientRect();
+    const dot = label.closest('.observer-map-rider, .mapboxgl-marker')!.getBoundingClientRect();
     const bounds = label.closest('.mapboxgl-map')!.getBoundingClientRect();
     return {x: dot.x + dot.width / 2 - bounds.x - bounds.width / 2,
       y: dot.y + dot.height / 2 - bounds.y - bounds.height / 2, width: bounds.width, height: bounds.height};

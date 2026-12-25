@@ -7,14 +7,20 @@
 .observer-canvas { position: absolute; inset: 0; }
 
 .observer-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.observer-labels > span { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: auto; white-space: nowrap; border-radius: var(--r-sm); background: color-mix(in srgb, var(--bg-1) 78%, transparent); font-size: var(--fs-2xs); }
+.observer-labels > span { position: absolute; left: 0; top: 0; visibility: hidden; opacity: 0; transition: opacity 0.2s, visibility 0s 0.2s; pointer-events: auto; white-space: nowrap; border-radius: var(--r-sm); background: color-mix(in srgb, var(--bg-1) 78%, transparent); font-size: var(--fs-2xs); }
 .observer-labels button { height: auto; padding: 0 var(--space-1-5); color: var(--ink-0); }
 .observer-labels button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); }
 .observer-labels > span[data-pointer]::after { content: ""; position: absolute; left: 50%; top: 100%; border: 4px solid transparent; border-top-color: color-mix(in srgb, var(--bg-1) 78%, transparent); transform: translateX(-50%); }
 .observer-labels > span:not([data-pointer])::before { content: ""; position: absolute; left: var(--lead-left, 50%); top: var(--lead-top, 100%); width: var(--lead-length, 0); height: 2px; background: var(--lead-color, var(--ink-0)); transform: rotate(var(--lead-angle, 0rad)); transform-origin: 0 0; pointer-events: none; }
-.observer-labels > span[data-far] { opacity: 0.8; }
+.observer-labels > span[data-shown] { visibility: visible; opacity: 1; transition: opacity 0.2s; }
+.observer-labels > span[data-shown][data-far] { opacity: 0.8; }
 
 /* 지도 위 주행자: 저지 색 점과 3D 와 같은 이름표. */
+.observer-map-rider { position: absolute; left: 0; top: 0; width: 20px; height: 20px; cursor: pointer; }
+.observer-map-rider[data-selected="true"] { z-index: 1; }
+.observer-map-rider .observer-tag { visibility: hidden; opacity: 0; transition: opacity 0.2s, visibility 0s 0.2s; }
+.observer-map-rider .observer-tag[data-shown] { visibility: visible; opacity: 1; transition: opacity 0.2s; }
+@media (prefers-reduced-motion: reduce) { .observer-map-rider .observer-tag, .observer-map-rider .observer-tag[data-shown] { transition: none; } }
 .observer-pin { position: relative; width: 100%; height: 100%; pointer-events: none; color: var(--ink-0); }
 .observer-pin > i { position: absolute; inset: 0; margin: auto; width: var(--space-3); height: var(--space-3); border-radius: 50%; border: 2px solid var(--ink-0); box-sizing: content-box; }
 .observer-pin > i.is-watched { width: var(--space-4); height: var(--space-4); box-shadow: 0 0 0 3px var(--accent); }
@@ -24,6 +30,9 @@
 .observer-ranks li[data-alert="SOS"] { background: color-mix(in srgb, var(--color-error) 40%, transparent); }
 .observer-ranks li[data-alert="OFF_COURSE"] { background: color-mix(in srgb, var(--color-warning) 28%, transparent); }
 .observer-tag { pointer-events: auto; white-space: nowrap; border-radius: var(--r-sm); background: color-mix(in srgb, var(--bg-1) 78%, transparent); }
+/* 붙어 달릴 때 이름과 점의 짝을 색으로 알아본다. */
+.observer-tag .observer-label { display: inline-flex; align-items: center; gap: var(--space-1); }
+.observer-tag .observer-label > i { flex: none; width: var(--space-2); height: var(--space-2); border-radius: 50%; }
 .observer-tag button { height: auto; padding: 0 var(--space-1-5); color: var(--ink-0); }
 .observer-tag button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); }
 .observer-tag[data-place="above"]::after { content: ""; position: absolute; left: 50%; top: 100%; border: 4px solid transparent; border-top-color: color-mix(in srgb, var(--bg-1) 78%, transparent); transform: translateX(-50%); }
@@ -102,6 +111,7 @@
 .observer-fade { transition: opacity 0.2s; }
 .observer-stage.is-idle .observer-fade:not(:focus-within) { opacity: 0; }
 .observer-stage.is-idle .observer-fade:not(:focus-within) * { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .observer-labels > span, .observer-labels > span[data-shown] { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .observer-rider-info, .observer-auto.is-on::before { animation: none; } }
 
 /* 좁거나 낮은 무대: 순위는 띠로, 알림은 그 아래 줄에 둔다. */

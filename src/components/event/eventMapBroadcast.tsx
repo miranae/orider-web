@@ -4,6 +4,7 @@ import { useMap } from "react-map-gl/mapbox";
 import { applyKoreaCyclingStyle } from "../../utils/mapbox";
 import { resolveMapboxColor } from "../../utils/cssColor";
 import { DEFAULT_THEME } from "../../theme/themes";
+import type { LabelPlacer } from "../../vendor/world-observer/labels";
 import type { LocationData } from "./EventMap";
 
 export const BROADCAST_STYLE = "mapbox://styles/mapbox/satellite-streets-v12";
@@ -19,6 +20,10 @@ export interface BroadcastView {
   renderRider: (location: LocationData, selected: boolean) => ReactNode;
   /** 코스에서 지나온 비율(0..1). */
   progress: number | null;
+  /** 지금 주행자 자리. 프레임마다 읽는다. 없는 사람은 받은 자리에 둔다. */
+  sample: () => ReadonlyMap<string, { lat: number; lng: number }>;
+  /** 이름표 자리 기억 */
+  placer: LabelPlacer;
 }
 
 /** 진행 방향을 따라가는 기울인 카메라. 있으면 선택 위치로 날아가는 동작을 대신한다. */

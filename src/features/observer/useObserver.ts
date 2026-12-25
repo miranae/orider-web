@@ -4,6 +4,7 @@ import {
   type MountObserverScene, type ObserverAssets, type ObserverPlan, type ObserverViewMode, type Playback, type PlaybackInput, type Shot,
 } from "../../vendor/world-observer";
 import type { ObserverCourse, ObserverPackHost, ObserverPreferences, ObserverRider, PositionSource } from "./props";
+import { frameNow } from "./frameNow";
 
 /** 지금 쓰는 라이더·자전거 팩 */
 const RIDER = {packId: "rider-male-block", file: "rider-male-lod1.glb"};
@@ -62,7 +63,7 @@ export function useObserver({enabled, live, course, samples, serverNowMs, positi
       const candidates = directorRiders(
         shown.map(r => ({uid: r.uid, rank: r.rank, gapToLeaderM: r.gapToLeaderM, courseM: courseM.get(r.uid) ?? null,
           sampledAtMs: 0, lat: 0, lng: 0, speedMps: null, status: "RIDING" as const})),
-        playback.sample(Date.now()).filter(p => known.has(p.uid)), line);
+        playback.sample(frameNow()).filter(p => known.has(p.uid)), line);
       setShot(previous => direct(previous, candidates, Date.now()));
     };
     tick();

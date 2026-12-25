@@ -3,9 +3,10 @@ import { Box as BoxIcon, LocateFixed, Map as MapIcon, Maximize, Minimize } from 
 import { Button, IconButton, Progress } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import {
-  createNoticeTracker, jerseyCss, placeLabels, posesFrom, ObserverSceneError,
+  createLabelPlacer, createNoticeTracker, jerseyCss, placeLabels, posesFrom, ObserverSceneError,
   type Box, type ObserverLabel, type ObserverRoad, type ObserverScene, type ObserverViewMode, type PlaybackRider, type RaceNotice,
 } from "../../vendor/world-observer";
+import { frameNow } from "./frameNow";
 import { ElevationStrip, RouteMap } from "./Minimap";
 import type { ObserverCourse, ObserverRider, ObserverText } from "./props";
 import RankBoard from "./RankBoard";
@@ -52,7 +53,7 @@ export default function ObserverStage({observer, riders, course, compare, showPo
   const [sceneReady, setReady] = useState(false);
   const ready = sceneReady && !!observer.assets;
   const {playback, view, auto} = observer;
-  const [frame, setFrame] = useState<PlaybackRider[]>(() => playback.sample(Date.now()));
+  const [frame, setFrame] = useState<PlaybackRider[]>(() => playback.sample(frameNow()));
   const [stageSize, setStageSize] = useState({width: 0, height: 0});
   const [fullCredit, setFullCredit] = useState(false);
   const [idle, setIdle] = useState(false);
@@ -69,7 +70,7 @@ export default function ObserverStage({observer, riders, course, compare, showPo
     if (!enabled) return;
     const timer = setInterval(() => {
       const now = Date.now();
-      const sampled = playback.sample(now);
+      const sampled = playback.sample(frameNow());
       setFrame(sampled);
       const {riders: current, connected: live} = latest.current;
       queue.current.push(...tracker.current.update(current, now, live && sampled.some(r => !r.delayed))
@@ -254,12 +255,13 @@ function SceneLayer({observer, riders, distanceM, canvasLabel, onWatch, ready, s
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<ObserverScene | null>(null);
   const labels = useRef(new Map<string, HTMLSpanElement>());
-  const latest = useRef({observer, watchedUid, fullscreen});
-  latest.current = {observer, watchedUid, fullscreen};
+  const latest = useRef({observer, riders, watchedUid, fullscreen});
+  latest.current = {observer, riders, watchedUid, fullscreen};
   const {assets, playback, view} = observer;
 
   // 오버레이 자리는 가끔만 잰다. 이름표는 그 아래에 두지 않는다.
   const panels = useRef<{at: number; boxes: Box[]}>({at: 0, boxes: []});
+  const [placer] = useState(() => createLabelPlacer({reducedMotion: () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches}));
   const place = useCallback((list: readonly ObserverLabel[]) => {
     const element = host.current;
     const stageElement = element?.closest("[data-observer-stage]");
@@ -272,24 +274,27 @@ function SceneLayer({observer, riders, distanceM, canvasLabel, onWatch, ready, s
         return {left: r.left - origin.left, right: r.right - origin.left, top: r.top - origin.top, bottom: r.bottom - origin.top};
       }).filter(box => box.right > box.left && box.bottom > box.top)};
     }
-    const spots = placeLabels(list, uid => {
-      const label = labels.current.get(uid);
-      return label ? {width: label.offsetWidth, height: label.offsetHeight} : null;
-    }, {width: element.clientWidth, height: element.clientHeight}, panels.current.boxes, latest.current.watchedUid);
+    const sizes = new Map<string, {width: number; height: number}>();
+    for (const [uid, label] of labels.current) sizes.set(uid, {width: label.offsetWidth, height: label.offsetHeight});
+    // 순위는 서버 값 순서대로 받는다. 거리로 자리를 다투지 않는다.
+    const order = new Map(latest.current.riders.map((p, index) => [p.uid, index]));
+    const spots = placeLabels(placer, list, uid => sizes.get(uid) ?? null, {width: element.clientWidth, height: element.clientHeight},
+      panels.current.boxes, latest.current.watchedUid, now, uid => order.get(uid) ?? order.size);
     const anchors = new Map(list.map(item => [item.uid, item]));
     for (const [uid, label] of labels.current) {
       const spot = spots.get(uid);
-      label.style.visibility = spot ? "visible" : "hidden";
+      label.toggleAttribute("data-shown", !!spot?.shown);
       if (!spot) continue;
-      label.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y)}px)`;
+      label.style.transform = `translate(${spot.x}px, ${spot.y}px)`;
       label.toggleAttribute("data-far", spot.far);
       label.toggleAttribute("data-pointer", spot.pointer);
       const anchor = anchors.get(uid);
       label.style.setProperty("--lead-color", jerseyCss(uid));
       if (spot.pointer || !anchor) continue;
       // 옆으로 비켜난 이름표는 누구 것인지 선으로 잇는다.
-      const left = Math.min(Math.max(anchor.x - spot.x, 0), label.offsetWidth);
-      const top = Math.min(Math.max(anchor.y - spot.y, 0), label.offsetHeight);
+      const size = sizes.get(uid)!;
+      const left = Math.min(Math.max(anchor.x - spot.x, 0), size.width);
+      const top = Math.min(Math.max(anchor.y - spot.y, 0), size.height);
       const dx = anchor.x - spot.x - left;
       // 머리 위 기준점보다 조금 아래, 몸통을 가리킨다.
       const dy = anchor.y + element.clientHeight * 0.4 / Math.max(1, anchor.distanceM) - spot.y - top;
@@ -309,7 +314,7 @@ function SceneLayer({observer, riders, distanceM, canvasLabel, onWatch, ready, s
     void observer.loadScene()
       .then(mount => disposed ? null : mount(element, {
         assets, courseDistanceM: distanceM, canvasLabel,
-        sample: () => posesFrom(playback.sample(Date.now())),
+        sample: () => posesFrom(playback.sample(frameNow())),
         signal: abort.signal, captureWheel: latest.current.fullscreen,
         onLabels: place,
         onPick: uid => onWatchRef.current(uid),
