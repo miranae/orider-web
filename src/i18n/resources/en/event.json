@@ -868,5 +868,6 @@
   "resultCount": "Events {{shown}} / {{total}}",
   "observer.open": "Broadcast view",
   "observer.close": "Map view",
+  "observer.partlyLive": "Live: {{live}} · others as of {{time}}",
   "observer.finished": "Pending"
 }

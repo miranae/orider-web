@@ -864,5 +864,6 @@
   "resultCount": "이벤트 {{shown}} / {{total}}",
   "observer.open": "중계 보기",
   "observer.close": "지도로 보기",
+  "observer.partlyLive": "실시간 {{live}}명 · 나머지는 {{time}} 위치",
   "observer.finished": "결과 대기"
 }
