@@ -265,6 +265,7 @@
   "src/embedded/runStartBridge.ts",
   "src/embedded/shareImage.ts",
   "src/embedded/signInRequest.ts",
+  "src/embedded/sportHeader.ts",
   "src/embedded/surfaceLoading.ts",
   "src/embedded/surfaceSelection.ts",
   "src/embedded/surfaces/AboutDocumentSurface.tsx",

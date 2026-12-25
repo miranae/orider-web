@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { collection, query, where, getDocs, orderBy, limit, startAfter, type QueryDocumentSnapshot, type DocumentData, type Firestore } from "firebase/firestore";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { useAuth } from "../contexts/AuthContext";
+import { logClientError } from "../services/errorLogger";
 import { isVisibleCourseDocData } from "../features/courses/courseVisibility";
+import { replaceCourseSnapshotDocs, type LatLngTuple } from "../features/courses/courseSnapshot";
 import { indexedCourseQueries } from "../features/courses/catalogQueryMode";
 import { SEARCH_PAGE_SIZE, usePagedSearch } from "./usePagedSearch";
 import type { Course } from "@shared/types";
@@ -55,26 +57,24 @@ export function useCourses(options: UseCoursesOptions = {}) {
   return { ...page, error: !!page.error, courses: page.items, search };
 }
 
-/**
- * 내 코스(비공개 포함) 전체에서 찾는다. 서버 검색은 공개 코스만 돌려주므로 내 코스는 직접 읽는다.
- * 처음 검색할 때부터 상한까지 이어서 읽고, 검색어가 바뀌어도 다시 읽지 않는다.
- */
-export function useMyCourseSearch(active: boolean) {
+/** 내 코스를 상한까지 이어서 읽는다. 껐다 켜면 처음부터 다시 읽는다. */
+function useMyCoursePages(enabled: boolean, maxCount: number) {
   const services = useFirebaseServices();
   const { firestore } = services;
   const { user } = useAuth();
   const uid = user?.uid ?? null;
-  const [wanted, setWanted] = useState(active);
-  if (active && !wanted) setWanted(true);
-  const page = usePagedSearch(wanted && uid ? JSON.stringify([uid, cacheVersion]) : null, async (cursor: QueryDocumentSnapshot<DocumentData> | null) => {
-    const snap = await getCoursePage(firestore, await indexedCourseQueries(firestore, services), uid, cursor);
+  const page = usePagedSearch(enabled && uid ? JSON.stringify([uid, cacheVersion]) : null, async (cursor: QueryDocumentSnapshot<DocumentData> | null) => {
+    const snap = await getCoursePage(firestore, await indexedCourseQueries(firestore, services), uid, cursor).catch((error: unknown) => {
+      logClientError("useMyCourseSearch.page", error, {});
+      throw error;
+    });
     return {
       items: snap.docs.filter(doc => isVisibleCourseDocData(doc.data())).map(doc => ({ id: doc.id, ...doc.data() } as Course)),
       cursor: snap.docs[snap.docs.length - 1] ?? null,
       hasMore: snap.docs.length === SEARCH_PAGE_SIZE,
     };
   });
-  const more = page.hasMore && !page.error && page.items.length < MY_COURSE_SEARCH_LIMIT;
+  const more = page.hasMore && !page.error && page.items.length < maxCount;
   const { loading, loadingMore, loadMore } = page;
   useEffect(() => {
     if (more && !loading && !loadingMore) void loadMore();
@@ -83,8 +83,37 @@ export function useMyCourseSearch(active: boolean) {
     loading: loading || more,
     error: !!page.error,
     retry: page.retry,
-    search: (text: string) => page.items.filter(course => matchesNameOrRegion(course, text)),
+    courses: page.items,
   };
+}
+
+/**
+ * 내 코스(비공개 포함) 전체에서 찾는다. 서버 검색은 공개 코스만 돌려주므로 내 코스는 직접 읽는다.
+ * 처음 검색할 때부터 상한까지 이어서 읽고, 검색어가 바뀌어도 다시 읽지 않는다.
+ */
+export function useMyCourseSearch(active: boolean) {
+  const [wanted, setWanted] = useState(active);
+  if (active && !wanted) setWanted(true);
+  const result = useMyCoursePages(wanted, MY_COURSE_SEARCH_LIMIT);
+  return {
+    ...result,
+    search: (text: string) => result.courses.filter(course => matchesNameOrRegion(course, text)),
+  };
+}
+
+/**
+ * '내 코스' 목록 — 비공개 코스까지 직접 읽는다(공개 목록 서버는 비공개를 거른다).
+ * 거르기·정렬·검색을 화면이 하므로 끝까지 읽는다. 켤 때마다 다시 읽는다.
+ */
+export function useMyCourseCatalog(active: boolean) {
+  const { loading, error, retry, courses } = useMyCoursePages(active, Number.POSITIVE_INFINITY);
+  const polylineCache = useRef<Map<string, LatLngTuple[]>>(new Map());
+  const polylineValueCache = useRef<Map<string, string>>(new Map());
+  const catalog = useMemo(() => replaceCourseSnapshotDocs(
+    active ? courses.map(course => ({ id: course.id, data: { ...course } })) : [],
+    polylineCache.current, polylineValueCache.current,
+  ), [active, courses]);
+  return { courses: catalog, loading: active && loading, error: active && error, retry, polylineCache };
 }
 
 export function invalidateCoursesCache() { cacheVersion += 1; }
