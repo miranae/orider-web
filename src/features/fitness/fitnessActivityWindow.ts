@@ -17,6 +17,8 @@ export interface FitnessActivityWindowEntry {
     allocations: number[];
     hasAnaerobicBikeDetail: boolean;
   };
+  /** 나뉜 활동만. loadFocus.load 는 이 값들의 합이고, 28일 부하 구성은 조각 시각으로 센다. */
+  loadPieces?: Array<{ startTime: number; load: number }>;
   mmp: Record<string, number>;
   swolf: number | null;
   distancePerStroke: number | null;
@@ -54,6 +56,10 @@ export function parseFitnessActivityWindow(value: unknown): FitnessActivityWindo
       || (entry.swolf !== null && !Number.isFinite(entry.swolf)) || (entry.distancePerStroke !== null && !Number.isFinite(entry.distancePerStroke))) {
       throw new Error("Invalid fitness entry");
     }
+    if (entry.loadPieces !== undefined && (!Array.isArray(entry.loadPieces)
+      || !entry.loadPieces.every(piece => Number.isFinite(piece?.startTime) && nonnegative(piece.load)))) {
+      throw new Error("Invalid fitness load pieces");
+    }
     for (const [zones, length] of [[entry.hrZoneSec, 5], [entry.powerZoneSec, 7]] as const) {
       if (zones !== null && (!Array.isArray(zones) || zones.length !== length || !zones.every(nonnegative))) throw new Error("Invalid fitness zones");
     }
@@ -82,9 +88,17 @@ export function computeWindowLoadFocus(entries: readonly FitnessActivityWindowEn
   const disciplineLoad = { bike: 0, run: 0, swim: 0, other: 0 };
   let activityCount = 0;
   let hasAnaerobicBikeDetail = false;
+  const inWindow = (startTime: number) => startTime >= now - 28 * DAY_MS && startTime <= now;
   for (const entry of entries) {
-    if (entry.startTime < now - 28 * DAY_MS || entry.startTime > now || !positive(entry.loadFocus.load)) continue;
-    const { load, source, allocations } = entry.loadFocus;
+    if (!positive(entry.loadFocus.load)) continue;
+    const load = entry.loadPieces
+      ? entry.loadPieces.reduce((sum, piece) => sum + (inWindow(piece.startTime) ? piece.load : 0), 0)
+      : inWindow(entry.startTime) ? entry.loadFocus.load : 0;
+    if (!positive(load)) continue;
+    const { source } = entry.loadFocus;
+    // 창에 든 조각 몫만큼 존 배분도 줄인다.
+    const share = load / entry.loadFocus.load;
+    const allocations = entry.loadFocus.allocations.map(value => value * share);
     activityCount++;
     disciplineLoad[entry.discipline] += load;
     sourceLoad[source] += load;
