@@ -4,6 +4,7 @@ import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { SEARCH_PAGE_SIZE, usePagedSearch } from "../hooks/usePagedSearch";
+import { useMyCourseCatalog } from "../hooks/useCourses";
 import "../features/courses/course-review.css";
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
@@ -93,16 +94,9 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
   const mineOnly = !!user && searchParams.get("mine") === "1";
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>("latest");
-  const {
-    courses: allCourses,
-    loading,
-    loadingMore,
-    error: loadError,
-    hasMore,
-    loadMore,
-    retry,
-    polylineCache,
-  } = useCourseCatalog(sortMode, mineOnly ? user?.uid : undefined, SEARCH_PAGE_SIZE, !queryParam);
+  const publicCatalog = useCourseCatalog(sortMode, undefined, SEARCH_PAGE_SIZE, !queryParam && !mineOnly);
+  const myCatalog = useMyCourseCatalog(mineOnly);
+  const { loadingMore, loadMore } = publicCatalog;
   const [surfaceFilter, setSurfaceFilter] = useState<SurfaceFilter>("");
   const [difficultyFilter, setDifficultyFilter] = useState<number | null>(null);
   const [distanceMinKm, setDistanceMinKm] = useState(0);
@@ -172,14 +166,18 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
   };
 
   const serverSearch = usePagedSearch(
-    searchQuery.trim() ? JSON.stringify([searchQuery.trim(), mineOnly, user?.uid]) : null,
+    searchQuery.trim() && !mineOnly ? JSON.stringify([searchQuery.trim(), user?.uid]) : null,
     (cursor: string | null) =>
-      searchVisibleCoursesPage(services, searchQuery, SEARCH_PAGE_SIZE, searchPolylineCache.current, searchPolylineValueCache.current, mineOnly ? user?.uid : undefined, cursor),
+      searchVisibleCoursesPage(services, searchQuery, SEARCH_PAGE_SIZE, searchPolylineCache.current, searchPolylineValueCache.current, undefined, cursor),
   );
   const { items: serverSearchCourses, loading: serverSearchLoading, error: serverSearchError } = serverSearch;
 
-  const activeCourses = searchQuery ? serverSearchCourses : allCourses;
-  const activePolylineCache = searchQuery ? searchPolylineCache : polylineCache;
+  // 내 코스는 검색어가 있어도 직접 읽은 목록을 화면에서 거른다.
+  const searchingPublic = !!searchQuery && !mineOnly;
+  const catalog = mineOnly ? myCatalog : publicCatalog;
+  const activeCourses = searchingPublic ? serverSearchCourses : catalog.courses;
+  const activePolylineCache = searchingPublic ? searchPolylineCache : catalog.polylineCache;
+  const hasMore = mineOnly ? false : searchQuery ? serverSearch.hasMore : publicCatalog.hasMore;
 
   const matchedCourses = useMemo(() => {
     return filterAndSortCourses(activeCourses, {
@@ -332,13 +330,13 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
     () => activeCourses.find((course) => course.id === selectedId) ?? null,
     [activeCourses, selectedId],
   );
-  const activeLoadError = searchQuery ? serverSearchError : loadError;
-  const activeLoading = searchQuery ? serverSearchLoading : loading;
+  const activeLoadError = searchingPublic ? serverSearchError : catalog.error;
+  const activeLoading = searchingPublic ? serverSearchLoading : catalog.loading;
 
   useEmbeddedContent("courses", { loading: !hasRendered || activeLoading, error: activeLoadError });
   useSearchResultsAnalytics({
     category: "course", query: searchQuery, ready: hasRendered && !activeLoading && !activeLoadError,
-    count: listCourses.length, hasMore: serverSearch.hasMore,
+    count: listCourses.length, hasMore: searchingPublic && serverSearch.hasMore,
   });
   const toggleMobileMap = () => {
     if (!mobileMapOpen) {
@@ -625,7 +623,7 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
       {/* 메인: 지도 + 목록 */}
       {activeLoadError ? (
         <div className="flex-1 flex items-center justify-center" style={{ background: "var(--bg-0)", padding: "var(--space-6)" }}>
-          <ErrorState title={t("error.loadFailed")} onRetry={searchQuery ? serverSearch.retry : retry} />
+          <ErrorState title={t("error.loadFailed")} onRetry={searchingPublic ? serverSearch.retry : catalog.retry} />
         </div>
       ) : activeLoading ? (
         // 스피너만 있는 빈 화면 대신 목록 모양 스켈레톤(E4)
@@ -677,7 +675,7 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
               onSelectCourse={handleSelectCourse}
               onOpenCourse={handleOpenCourse}
             />
-            {(searchQuery ? serverSearch.hasMore : hasMore) && (
+            {hasMore && (
               <div style={{ padding: "0 var(--space-4) var(--space-4)" }}>
                 <Button size="sm" data-testid="E1-4-3"
                   type="button"
