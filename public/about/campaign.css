@@ -202,8 +202,9 @@
 .campaign-page .final-actions { align-items: center; }
 .campaign-page .final-cta p.install-caption { font-size: 12px; color: #a5afbd; margin-top: 42px; }
 .campaign-page .final-cta .install-links { margin-top: 16px; }
-.campaign-page .final-cta .store-button { background: transparent; color: #e5ebef; border-color: #596575; }
-.campaign-page .final-cta .store-button:hover { background: #16292b; }
+/* 어두운 배경의 외곽선 버튼. 마지막 설치 영역과 .outline 을 붙인 버튼이 함께 쓴다. */
+.campaign-page .final-cta .store-button, .campaign-page .store-button.outline { background: transparent; color: #e5ebef; border-color: #596575; }
+.campaign-page .final-cta .store-button:hover, .campaign-page .store-button.outline:hover { background: #16292b; }
 @media (max-width: 1000px) {
 }
 @media (max-width: 760px) {
@@ -229,6 +230,11 @@
 .campaign-page .hero-toggle { padding: 9px 16px; border: 1px solid #ffffff66; border-radius: 6px; background: #101418b3; color: #ffffff; font: inherit; font-size: 12px; cursor: pointer; }
 .campaign-page .hero-toggle[hidden] { display: none; }
 .campaign-page .hero-toggle:focus-visible { outline: 3px solid var(--campaign-bright); outline-offset: 4px; }
+/* 아이콘 단추: 누르는 영역은 44px, 보이는 것은 28px 원형 아이콘. */
+.campaign-page .hero-toggle[data-icon] { position: relative; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; }
+.campaign-page .hero-toggle[data-icon]::before { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: #10141899; }
+.campaign-page .hero-toggle[data-icon]::after { content: ''; position: absolute; top: 17px; left: 18px; width: 8px; height: 10px; border-inline: 3px solid #ffffff; box-sizing: border-box; }
+.campaign-page .hero-toggle[data-icon][data-state="paused"]::after { left: 19px; width: 0; height: 0; border-block: 6px solid transparent; border-inline: 9px solid transparent; border-left-color: #ffffff; border-right-width: 0; }
 @media (max-width: 760px) {
   .campaign-page .campaign-hero > .wrap { min-height: 0; }
   .campaign-page .hero-film { bottom: auto; height: 400px; }

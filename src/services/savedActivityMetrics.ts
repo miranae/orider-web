@@ -49,7 +49,7 @@ export function savedActivitySummary(metrics: ActivityMetricsDoc): ActivitySumma
   const scaled = (value: unknown, factor: number) => { const n = finite(value); return n === null ? null : n * factor; };
   // Legacy ActivitySummary types require some numbers; missing historical observations remain null at runtime.
   return {
-    distance: metrics.distanceSource === null ? null : scaled(metrics.distanceKm, 1000),
+    distance: metrics.distanceSource === null ? null : finite(metrics.distanceM) ?? scaled(metrics.distanceKm, 1000),
     ridingTimeMillis: scaled(metrics.durationSec, 1000), elapsedTimeMillis: scaled(metrics.durationSec, 1000),
     movingTimeSec: finite(metrics.movingTimeSec), pauseTimeSec: finite(metrics.pauseTimeSec),
     averageSpeed: finite(metrics.avgSpeedKph), maxSpeed: finite(metrics.maxSpeedKph),

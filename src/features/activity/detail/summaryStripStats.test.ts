@@ -111,6 +111,8 @@ it.each([
   [{ distanceKm: 8, distanceSource: null, version: 33 }, null],
   [{ distanceKm: 8, version: 33 }, null],
   [{ distanceKm: 8, version: 32 }, 8000],
+  [{ distanceM: 1525, distanceKm: 1.53 }, 1525],
+  [{ distanceM: 1525, distanceKm: 1.53, distanceSource: null }, null],
 ])("거리 출처 계약을 분석 패널과 동일하게 적용한다: %j", (metrics, expected) => {
   expect(resolveSummaryStripStats(ready(metrics as Partial<ActivityMetricsDoc>), inputs).distanceM)
     .toEqual({ value: expected, provisional: false });

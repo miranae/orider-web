@@ -23,6 +23,11 @@ describe("O-Rider share payload", () => {
     expect(once.split(ORIDER_APP_STORE_URL)).toHaveLength(2);
   });
 
+  it("does not append the brand again after the Korean brand name", () => {
+    const text = buildOriderShareText({ body: "러닝 기록 · 오라이더.", language: "ko", userAgent: "iPhone" });
+    expect(text).not.toContain("O-Rider");
+  });
+
   it("adds only the missing store on unknown desktop partial-store text", () => {
     const text = buildOriderShareText({ body: `Install: ${ORIDER_APP_STORE_URL}`, language: "en", userAgent: "Desktop" });
     expect(text.split(ORIDER_APP_STORE_URL)).toHaveLength(2);

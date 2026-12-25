@@ -90,8 +90,10 @@ export function resolveSummaryStripStats(
   });
 
   const observedDistanceKm = m ? resolveObservedDistanceKm(m, summary.distance) : null;
+  // 관측 거리로 인정되면 반올림 전 distanceM 을 먼저 쓴다(목록 화면과 같은 값).
+  const observedDistanceM = observedDistanceKm == null ? null : num(m?.distanceM) ?? observedDistanceKm * 1000;
   const result: SummaryStripStats = {
-    distanceM: pick(observedDistanceKm == null ? null : observedDistanceKm * 1000, summary.distance),
+    distanceM: pick(observedDistanceM, summary.distance),
     avgSpeedKph: pick(m?.avgSpeedKph, avgSpeedFallbackKph ?? summary.averageSpeed),
     maxSpeedKph: pick(m?.maxSpeedKph, summary.maxSpeed),
     elevationGainM: pick(m?.elevationGainM, summary.elevationGain),
