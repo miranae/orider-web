@@ -43,7 +43,8 @@ export default function AboutDocumentSurface(props: Pick<HubSurfaceProps, "onRea
       if (!parsed.querySelector("h1") || !cssUrls.length || cssUrls.some(url => url.origin !== window.location.origin || !stylesheets.has(url.pathname))) throw new Error("about_document_invalid");
       const css = await Promise.all(cssUrls.map(url => read(url.pathname + url.search)));
       const source = parsed.body;
-      source.querySelectorAll("nav,footer,script").forEach(node => node.remove());
+      // 앱 웹뷰는 인라인 재생을 허용하지 않고 정지 버튼 스크립트도 빠지므로, 영상은 빼고 정지 사진만 보여 준다.
+      source.querySelectorAll("nav,footer,script,.hero-film video").forEach(node => node.remove());
       for (const node of source.querySelectorAll<HTMLElement>("[href],[src]")) {
         for (const attr of ["href", "src"]) {
           const value = node.getAttribute(attr);
