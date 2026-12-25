@@ -366,6 +366,8 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
     ? (samples: RenderedPositionSample[]) => {
       if (spectatorVisit.mapRendered === participantSamplesConnection) participantSamplesConnection(shownWorldFrame, samples);
     } : undefined;
-  return { ...shown, guideAccessEnded, locationSource, onParticipantSamplesRendered, participantSamplesConnection,
+  // locationSource 의 "normal" 은 멈춘 월드 프레임도 포함하므로 실제로 화면을 덮는 프레임으로 판단한다.
+  const positionSource: "world" | "fallback" = worldCovers && !outage ? "world" : "fallback";
+  return { ...shown, guideAccessEnded, locationSource, positionSource, onParticipantSamplesRendered, participantSamplesConnection,
     reload: () => { setDeniedScope(null); setRetry(v => v + 1); } };
 }

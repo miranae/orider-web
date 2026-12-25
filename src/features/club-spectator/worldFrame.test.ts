@@ -179,3 +179,12 @@ describe("월드 서버 진행·격차 (g1-web#4005)", () => {
     expect(next.locations.find(r => r.uid === "rider-two")).toMatchObject({gapToLeaderM: 40, gapToSelectedM: null});
   });
 });
+
+it("월드 마커의 진행 방향을 주행자에게 옮긴다", () => {
+  const now = Date.now();
+  const snapshot = spectatorFixture(now);
+  const prior = snapshot.locations[0]!;
+  const next = applyWorldFrame(snapshot, {eventId: snapshot.eventId, roster: [], markers: [{uid: prior.uid, lat: prior.lat, lon: prior.lng,
+    capturedAt: prior.sampledAtMs + 1000, status: "riding", heading: 90}]} as unknown as Parameters<typeof applyWorldFrame>[1], now + 1000);
+  expect(next.locations.find(r => r.uid === prior.uid)!.heading).toBe(90);
+});

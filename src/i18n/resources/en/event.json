@@ -865,5 +865,8 @@
   "race.going.note": "\"I'm going\" is shown only in O-Rider. Register on the official page.",
   "race.going.mineEnded": "You went",
   "race.going.mineEndedWith": "You went · {{distance}}",
-  "resultCount": "Events {{shown}} / {{total}}"
+  "resultCount": "Events {{shown}} / {{total}}",
+  "observer.open": "Broadcast view",
+  "observer.close": "Map view",
+  "observer.finished": "Pending"
 }

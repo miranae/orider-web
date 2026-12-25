@@ -11,6 +11,9 @@ import { getMapboxToken, MAP_STYLE, DEFAULT_VIEW, applyKoreaCyclingStyle } from 
 import { decodePolyline } from "../../utils/polyline";
 import { routeBounds } from "../../utils/routeGeometry";
 import { resolveMapboxColor } from "../../utils/cssColor";
+import { BroadcastStyle, ChaseCameraControl, broadcastRoute, BROADCAST_STYLE, type BroadcastView, type ChaseCamera } from "./eventMapBroadcast";
+
+export type { BroadcastView, ChaseCamera };
 
 export interface LocationData {
   rideKind?: "outdoor" | "virtual";
@@ -51,6 +54,8 @@ export interface CourseWaypoint {
   lane: WaypointLane;
 }
 
+/** 따라가는 카메라가 월드 구독 범위를 바꾸는 최소 간격 */
+export const FOLLOW_VIEWPORT_MS = 3000;
 const LANE_STYLE: Record<WaypointLane, { color: string; emoji: string }> = {
   KOM: { color: "#c6f432", emoji: "⛰️" },
   AID: { color: "#06b6d4", emoji: "🍌" },
@@ -59,6 +64,8 @@ const LANE_STYLE: Record<WaypointLane, { color: string; emoji: string }> = {
 };
 
 interface EventMapProps {
+  chaseCamera?: ChaseCamera;
+  broadcast?: BroadcastView;
   followSelected?: boolean;
   selectedFocusRequest?: number;
   /** Closing a popup keeps the watched rider and camera selected. */
@@ -351,14 +358,33 @@ export default function EventMap({
   onLogError = logClientError,
   onParticipantSamplesRendered,
   participantSamplesConnection,
+  chaseCamera,
+  broadcast,
 }: EventMapProps) {
   const mapboxToken = getMapboxToken();
   const { t } = useTranslation("event");
   const [popupInfo, setPopupInfo] = useState<LocationData | null>(null);
   const fatalErrorLogged = useRef(false);
+  const reportedViewport = useRef("");
+  const reportedAt = useRef(0);
+  const pendingViewport = useRef<{ lat: number; lon: number } | null>(null);
+  const viewportTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reportViewport = useRef(onWorldViewport);
+  reportViewport.current = onWorldViewport;
+  const flushViewport = useCallback(() => {
+    viewportTimer.current = null;
+    const next = pendingViewport.current;
+    // 반올림한 자리가 바뀔 때만 알린다. 따라가는 카메라는 매 프레임 moveend 를 낸다.
+    if (!next || `${next.lat},${next.lon}` === reportedViewport.current) return;
+    reportedViewport.current = `${next.lat},${next.lon}`;
+    reportedAt.current = Date.now();
+    reportViewport.current?.(next);
+  }, []);
+  useEffect(() => () => { if (viewportTimer.current) clearTimeout(viewportTimer.current); }, []);
   const loadedRef = useRef(false);
   const loadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [mapInstance, setMapInstance] = useState<MapRef | null>(null);
+  const broadcasting = !!broadcast;
   useEffect(() => {
     if (participantDisplay !== "nickname" || !mapInstance) return;
     let frame: number | null = null;
@@ -367,7 +393,7 @@ export default function EventMap({
       // Measure after Mapbox has updated the marker transforms for this move.
       frame = requestAnimationFrame(() => {
         frame = null;
-        positionEventMapNicknames(mapInstance.getContainer());
+        positionEventMapNicknames(mapInstance.getContainer(), broadcasting);
       });
     };
     updateLabels();
@@ -378,7 +404,7 @@ export default function EventMap({
       mapInstance.off("resize", updateLabels);
       if (frame !== null) cancelAnimationFrame(frame);
     };
-  }, [mapInstance, participantDisplay, locations]);
+  }, [mapInstance, participantDisplay, locations, broadcasting, selectedUid]);
   const failFatal = useCallback((kind: FatalMapKind, status: number | null) => {
     if (!fatalErrorLogged.current) {
       fatalErrorLogged.current = true;
@@ -469,6 +495,7 @@ export default function EventMap({
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style", "class"] });
     return () => observer.disconnect();
   }, []);
+  const route = useMemo(() => broadcasting ? broadcastRoute() : null, [broadcasting]);
   const routeCasingColor = useMemo(() => resolveMapboxColor("var(--primary-fg)"), [themeTick]);
 
   const handleMarkerClick = useCallback(
@@ -492,7 +519,7 @@ export default function EventMap({
     <Map
       ref={setMapInstance}
       mapboxAccessToken={mapboxToken}
-      mapStyle={MAP_STYLE}
+      mapStyle={broadcast ? BROADCAST_STYLE : MAP_STYLE}
       initialViewState={DEFAULT_VIEW}
       onLoad={(e) => {
         loadedRef.current = true;
@@ -524,24 +551,27 @@ export default function EventMap({
         checked.key = renderSampleKey;
         onParticipantSamplesRendered([...seen].map(([uid, sampledAtMs]) => ({ uid, sampledAtMs })));
       } : undefined}
-      onMoveEnd={onWorldViewport ? ({ viewState }) => onWorldViewport({
-        lat: Math.round(viewState.latitude * 200) / 200,
-        lon: Math.round(viewState.longitude * 200) / 200,
-      }) : undefined}
+      onMoveEnd={onWorldViewport ? ({ viewState }) => {
+        pendingViewport.current = { lat: Math.round(viewState.latitude * 200) / 200, lon: Math.round(viewState.longitude * 200) / 200 };
+        // 따라가는 카메라는 반올림 경계를 오갈 수 있어 최소 간격을 둔다. 마지막 자리는 간격 뒤에 알린다.
+        const wait = chaseCamera ? reportedAt.current + FOLLOW_VIEWPORT_MS - Date.now() : 0;
+        if (wait <= 0) flushViewport();
+        else viewportTimer.current ??= setTimeout(flushViewport, wait);
+      } : undefined}
       dragRotate={false}
       attributionControl={false}
       style={{ width: "100%", height: "100%" }}
     >
       {/* Course route polylines */}
       {hasCourse && (
-        <Source id="event-course-route" type="geojson" data={routeGeojson}>
+        <Source key={broadcast ? "broadcast" : "plain"} id="event-course-route" type="geojson" data={routeGeojson} lineMetrics={broadcasting}>
           {/* outline */}
           <Layer
             id="event-course-route-casing"
             type="line"
             paint={{
-              "line-color": routeCasingColor,
-              "line-width": 7,
+              "line-color": route ? route.casing : routeCasingColor,
+              "line-width": broadcast ? 10 : 7,
               "line-opacity": 0.85,
             }}
             layout={{ "line-cap": "round", "line-join": "round" }}
@@ -550,7 +580,12 @@ export default function EventMap({
           <Layer
             id="event-course-route-line"
             type="line"
-            paint={{
+            paint={broadcast && route ? {
+              "line-width": 6,
+              // 지나온 구간은 흐리게 둔다.
+              "line-gradient": ["step", ["line-progress"], route.travelled,
+                Math.min(1, Math.max(0.000001, broadcast.progress ?? 0)), route.line],
+            } : {
               "line-color": "#c6f432",
               "line-width": 4,
               "line-opacity": 1,
@@ -627,8 +662,8 @@ export default function EventMap({
             "circle-color": "transparent",
             "circle-stroke-width": 3,
             "circle-stroke-color": "#1565C0",
-            "circle-opacity": ["case", ["==", ["get", "selected"], true], 1, 0],
-            "circle-stroke-opacity": ["case", ["==", ["get", "selected"], true], 1, 0],
+            "circle-opacity": ["case", ["==", ["get", "selected"], true], broadcast ? 0 : 1, 0],
+            "circle-stroke-opacity": ["case", ["==", ["get", "selected"], true], broadcast ? 0 : 1, 0],
           }}
         />
         {/* Main dot */}
@@ -640,6 +675,9 @@ export default function EventMap({
             "circle-color": ["get", "color"],
             "circle-stroke-width": 2,
             "circle-stroke-color": "#ffffff",
+            // 중계 화면은 점을 마커가 그린다. 층은 표본 확인용으로 남긴다.
+            "circle-opacity": broadcast ? 0 : 1,
+            "circle-stroke-opacity": broadcast ? 0 : 1,
           }}
         />
       </Source>
@@ -673,7 +711,7 @@ export default function EventMap({
               background: "transparent",
             }}
           >
-            {participantDisplay === "nickname" ? <div className="event-map-nickname">
+            {broadcast ? broadcast.renderRider(loc, selectedUid === loc.uid) : participantDisplay === "nickname" ? <div className="event-map-nickname">
               <Chip selectable selected={selectedUid === loc.uid} wrap onClick={event => {
                 event.stopPropagation();
                 handleMarkerClick(loc);
@@ -719,7 +757,9 @@ export default function EventMap({
         </Popup>
       )}
 
-      <FlyToSelected locations={locations} selectedUid={selectedUid} followSelected={followSelected} selectedFocusRequest={selectedFocusRequest} />
+      {broadcast && <BroadcastStyle />}
+      {chaseCamera ? <ChaseCameraControl camera={chaseCamera} />
+        : <FlyToSelected locations={locations} selectedUid={selectedUid} followSelected={followSelected} selectedFocusRequest={selectedFocusRequest} />}
     </Map>
   );
 }

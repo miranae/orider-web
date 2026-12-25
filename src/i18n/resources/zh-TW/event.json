@@ -865,5 +865,8 @@
   "race.going.note": "「我要參加」只在 O-Rider 內顯示。請到官方頁面報名。",
   "race.going.mineEnded": "我參加了",
   "race.going.mineEndedWith": "我參加了 {{distance}}",
-  "resultCount": "活動 {{shown}} / {{total}}"
+  "resultCount": "活動 {{shown}} / {{total}}",
+  "observer.open": "轉播畫面",
+  "observer.close": "地圖畫面",
+  "observer.finished": "待確認"
 }

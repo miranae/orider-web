@@ -87,6 +87,9 @@ function parseGpxString(xml: string, idPrefix: string): { latlngs: Array<[number
 import { EmptyState, ErrorState, LoadingSkeleton, PermissionGate, Resolvable } from "../../components/redesign";
 import { Button, Chip, IconButton, Text } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
+import EventObserverMap from "../../features/event/observer/EventObserverMap";
+import ObserverSwitch from "../../features/event/observer/ObserverSwitch";
+import { toObserverCourse } from "../../features/event/observer/eventObserver";
 
 interface EventInfo {
   name: string;
@@ -358,6 +361,7 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
   const eventStatus = eventInfo?.status;
   const trackingEnded = eventStatus === "FINISHED" || eventStatus === "CANCELLED";
   const [viewport, setViewport] = useState<WorldViewport>();
+  const [observing, setObserving] = useState(false);
   const worldFrame = useWorldEvent(!trackingEnded && eventStatus ? eventId : undefined, user, selectedUid, viewport);
   const snapshot = savedSnapshot;
   const mapLocations = savedSnapshot?.locations ?? [];
@@ -718,6 +722,11 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
     return out.length > 0 ? out : undefined;
   }, [coursePolylines, courseLatlngs]);
 
+  // 코스가 여러 갈래면 한 줄로 잇지 못하므로 위치를 코스에 맞추지 않는다.
+  const observerCourse = useMemo(() => {
+    const tracks = [...coursePolylines.filter(Boolean), ...courseLatlngs.filter(track => track.length > 1)];
+    return tracks.length === 1 ? toObserverCourse(`${eventId}:${combinedRoute?.length ?? 0}`, eventInfo?.name ?? "", tracks[0]!) : null;
+  }, [coursePolylines, courseLatlngs, combinedRoute, eventId, eventInfo?.name]);
   const filteredLocations = useMemo(() => {
     if (!snapshot) return [] as SnapshotLocation[];
     if (categoryFilter === "ALL") return snapshot.locations;
@@ -750,6 +759,9 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
       }))}
     />
   );
+
+  // 지도가 마커 지도일 때만 중계 보기를 연다. 지도 대체·종료 상태는 그대로다.
+  const broadcasting = observing && markerMap && !trackingEnded && snapshot !== null;
 
   if (authLoading) {
     return (
@@ -827,7 +839,8 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
             {!trackingEnded && <span style={{ fontSize: "var(--ft-body-size)", color: "var(--ink-3)" }}>· {worldReconnecting && `${t("dashboard.worldReconnecting")} · `}{t("dashboard.lastUpdated", { time: timeAgo(snapshot?.timestamp, t) })}</span>}
           </div>
         </div>
-        <div data-testid="O1-0" className="flex items-center" style={{ gap: 'var(--space-2)', marginLeft: "auto" }}>
+        <div data-testid="O1-0" className="flex items-center flex-wrap" style={{ gap: 'var(--space-2)', marginLeft: "auto" }}>
+          {markerMap && !trackingEnded && snapshot && <ObserverSwitch on={observing} onChange={setObserving} />}
           {!trackingEnded && <Chip aria-live="polite"><Eye size={ICON_SIZE.sm} aria-hidden="true" /> {t("viewer.count", { count: viewerCount })}</Chip>}
           {/* 관전자 뷰는 보조 동작이라 작은 아이콘으로 둔다. */}
           {!trackingEnded && <IconButton variant="ghost" size="sm" aria-label={t("action.spectatorView")} title={t("action.spectatorView")}
@@ -979,10 +992,25 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
 
         {/* Center: map + table */}
         <section style={{ display: "flex", flexDirection: "column", overflow: "hidden", minWidth: 0 }}>
-          <div style={{ flex: 1, minHeight: 300, position: "relative" }}>
+          <div className={broadcasting ? "event-dashboard-observer" : undefined} style={{ flex: 1, minHeight: 300, position: "relative" }}>
             {markerMap ? (
               <ErrorBoundary fallback={() => routeMap} onError={error => { logClientError("EventDashboard.markerMap", error, { eventId }, services, user); setMarkerMapFailed(true); }}>
-                <EventMap
+                {broadcasting ? <EventObserverMap
+                  fill
+                  operator
+                  locations={mapLocations}
+                  takenAtMs={snapshot.timestamp}
+                  worldFrame={worldFrame}
+                  selectedUid={selectedUid}
+                  onSelectParticipant={setSelectedUid}
+                  course={observerCourse}
+                  courseLatlngs={combinedRoute ? [combinedRoute] : undefined}
+                  waypoints={courseWaypoints.map((point, index) => ({ ...point, id: String(index) }))}
+                  live={eventStatus === "LIVE"}
+                  onWorldViewport={worldFrame ? setViewport : undefined}
+                  onFatalMapError={() => setMarkerMapFailed(true)}
+                  onLogError={(source, error, context) => logClientError(source, error, context, services, user)}
+                /> : <EventMap
                   locations={mapLocations}
                   selectedUid={selectedUid}
                   onSelectParticipant={setSelectedUid}
@@ -993,10 +1021,10 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
                   pendingFinish
                   onFatalMapError={() => setMarkerMapFailed(true)}
                   onLogError={(source, error, context) => logClientError(source, error, context, services, user)}
-                />
+                />}
               </ErrorBoundary>
             ) : routeMap}
-            {!trackingEnded && <div
+            {!trackingEnded && !broadcasting && <div
               style={{
                 position: "absolute",
                 top: 12,
@@ -1016,7 +1044,7 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
               {!trackingEnded && <span style={{ width: 6, height: 6, background: "var(--lime)", borderRadius: "50%", animation: "rd-pulse 1s infinite" }} />}
               {`LIVE · ${t("live")}`}
             </div>}
-            {!trackingEnded && <div
+            {!trackingEnded && !broadcasting && <div
               style={{
                 position: "absolute",
                 top: 12,
@@ -1033,7 +1061,7 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
               {t("dashboard.lastUpdated", { time: snapshot?.timestamp ? new Date(snapshot.timestamp).toLocaleTimeString(localeTag(), { hour12: false }) : "--:--:--" })}
             </div>}
           </div>
-          {(!trackingEnded || snapshot) && <div style={{ height: 300, borderTop: "1px solid var(--line-soft)", flexShrink: 0, overflow: "hidden" }}>
+          {(!trackingEnded || snapshot) && <div style={{ height: broadcasting ? 200 : 300, borderTop: "1px solid var(--line-soft)", flexShrink: 0, overflow: "hidden" }}>
             {!snapshot ? (
               <div className="flex items-center justify-center h-full">
                 <EmptyState icon={<Radio size={ICON_SIZE.lg} style={{ marginInline: "auto" }} />} title={t(trackingEnded ? "dashboard.trackingEnded"
@@ -1110,10 +1138,14 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
             overflow: visible !important;
           }
           .event-dashboard-shell { height: auto !important; }
+          .event-dashboard-observer { min-height: min(74vh, 38rem) !important; }
           .event-dashboard-body > section {
             order: -1;
             min-height: 60vh;
           }
+        }
+        @media (max-width: 1100px) and (max-height: 32rem) {
+          .event-dashboard-observer { min-height: calc(100vh - var(--space-4)) !important; }
         }
       `}</style>
     </div>

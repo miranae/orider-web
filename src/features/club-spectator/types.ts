@@ -10,6 +10,8 @@ export interface SpectatorRider {
   lat: number;
   lng: number;
   sampledAtMs: number;
+  /** 월드 마커의 진행 방향(도). 없을 수 있다. */
+  heading?: number | null;
   /** 코스 없는 야외 모임은 null(서버 spectatorLocation 과 같다). */
   courseId: string | null;
   progressM: number | null;

@@ -40,6 +40,7 @@ const contracts = [
   'scripts/prepare-bundled-stage.test.mjs',
   'scripts/prepare-bundled-production.test.mjs',
   'scripts/promote-bundled-client.test.mjs',
+  'scripts/check-world-observer-vendor.test.mjs',
 ];
 
 function runGate({ feature = false, fail = '' } = {}) {

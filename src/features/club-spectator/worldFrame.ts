@@ -68,6 +68,7 @@ export function applyWorldFrame(snapshot: MeetingSpectatorSnapshot, frame: World
       gapToLeaderM: prior?.gapToLeaderM ?? null, leaderGapExpiresAtMs: prior?.leaderGapExpiresAtMs ?? null,
       gapToSelectedM: prior?.gapToSelectedM ?? null, selectedGapExpiresAtMs: prior?.selectedGapExpiresAtMs ?? null,
       status,
+      ...(typeof marker.heading === "number" && Number.isFinite(marker.heading) ? {heading: marker.heading} : {}),
     };
     if (server) row = withProgress(row, server, selectedMatches);
     if (prior && row.sampledAtMs === prior.sampledAtMs && row.status === prior.status && sameProgress(prior, row)) continue;
@@ -142,7 +143,7 @@ export function retainWorldPositions(previous: MeetingSpectatorSnapshot | null, 
     // 월드 정상 중 새로 들어온 참가자도 진행·격차는 월드 값만 쓴다(마커가 오기 전까지 비워 둔다, 출처 단일화).
     if (!prior) return {...r, rank: null, progressM: null, gapToLeaderM: null, leaderGapExpiresAtMs: null, gapToSelectedM: null, selectedGapExpiresAtMs: null};
     // 나머지는 월드의 위치·진행·격차를 유지하고 명단(displayName)만 콜러블에서 가져온다.
-    return {...r, lat: prior.lat, lng: prior.lng, sampledAtMs: prior.sampledAtMs, speedMps: prior.speedMps,
+    return {...r, lat: prior.lat, lng: prior.lng, heading: prior.heading, sampledAtMs: prior.sampledAtMs, speedMps: prior.speedMps,
       powerWatts: prior.powerWatts, powerExpiresAtMs: prior.powerExpiresAtMs, status: prior.status,
       rank: prior.rank, progressM: prior.progressM, gapToLeaderM: prior.gapToLeaderM, leaderGapExpiresAtMs: prior.leaderGapExpiresAtMs,
       gapToSelectedM: previous.selectedUid === next.selectedUid ? prior.gapToSelectedM : null,

@@ -865,5 +865,8 @@
   "race.going.note": "「参加します」はO-Rider内だけの表示です。大会の申し込みは公式ページで行ってください。",
   "race.going.mineEnded": "参加しました",
   "race.going.mineEndedWith": "{{distance}}で参加しました",
-  "resultCount": "イベント {{shown}} / {{total}}"
+  "resultCount": "イベント {{shown}} / {{total}}",
+  "observer.open": "中継で見る",
+  "observer.close": "地図で見る",
+  "observer.finished": "結果待ち"
 }
