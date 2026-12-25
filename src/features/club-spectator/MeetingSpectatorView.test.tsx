@@ -17,12 +17,15 @@ vi.mock("../../components/event/EventMap", () => ({default: function EventMapStu
 }}));
 describe("클럽 가상 관전", () => {
   it("배번 없이 검색·선택·팔로우하고 코스 전체 보기에서도 친구 선택을 유지한다", () => {
-    renderWithProviders(<MeetingSpectatorView snapshot={spectatorFixture(100000)} now={100000} receivedAt={100000} en={false} />);
+    const fixture = spectatorFixture(100000);
+    const ranked = {...fixture, locations: fixture.locations.map(r => ({...r, rank: r.uid === "rider-one" ? 1 : 2}))};
+    renderWithProviders(<MeetingSpectatorView snapshot={ranked} now={100000} receivedAt={100000} en={false} />);
     const table = within(screen.getByRole("table"));
     const [header, leader, second] = table.getAllByRole("row");
     expect(within(leader).getByRole("rowheader")).toHaveTextContent("솔바람");
     expect(within(second).getByRole("rowheader")).toHaveTextContent("나래");
-    expect(within(header).getByRole("columnheader", {name: "코스 위치"})).toHaveAttribute("aria-sort", "descending");
+    expect(within(header).getByRole("columnheader", {name: "순위"})).toHaveAttribute("aria-sort", "ascending");
+    expect(within(second).getAllByRole("cell")[0]).toHaveTextContent("2");
     expect(within(header).getByRole("columnheader", {name: "선두 격차"})).toBeInTheDocument();
     expect(within(second).getByText("+120 m")).toBeInTheDocument();
     expect(within(second).getByText("0 W")).toBeInTheDocument();

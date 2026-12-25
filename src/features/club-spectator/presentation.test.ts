@@ -29,13 +29,20 @@ it("역순 위치를 되돌리지 않고 현재 응답에서 빠진 탈퇴 멤�
 });
 
 
-it("실내 모임은 서버 진행값 순으로 세우고 순위를 붙이며, 진행값이 없으면 뒤에 둔다 (#1957)", () => {
+it("실내 모임은 서버 순위순으로 세워 공동 순위를 그대로 두고, 순위 없는 사람은 뒤에 둔다 (#2562)", () => {
   const snapshot = spectatorFixture(100000);
-  // 서버가 준 순서를 일부러 뒤집는다.
-  snapshot.participants = [...snapshot.participants!].reverse();
-  snapshot.locations = snapshot.locations.map(r => r.uid === "rider-two" ? {...r, progressM: 2600} : r);
+  // 진행거리 순서와 달라도 서버 순위를 따른다.
+  snapshot.locations = snapshot.locations.map(r => ({...r, rank: r.uid === "rider-one" ? 3 : 1}));
   expect(spectatorPeople(snapshot, 100000, "ko").map(p => [p.uid, p.rank])).toEqual([
-    ["rider-two", 1], ["rider-one", 2], ["rider-four", null], ["rider-three", null]]);
+    ["rider-two", 1], ["rider-one", 3], ["rider-three", null], ["rider-four", null]]);
+});
+
+it("선두의 위치가 끊겨도 뒷사람 순위를 올리지 않고, 서버가 순위를 주지 않으면 계산하지 않는다 (#2562)", () => {
+  const snapshot = spectatorFixture(100000);
+  expect(spectatorPeople(snapshot, 100000, "ko").every(p => p.rank === null)).toBe(true);
+  snapshot.locations = snapshot.locations.map(r => r.uid === "rider-one" ? {...r, rank: 1, sampledAtMs: 60000} : {...r, rank: 2});
+  expect(spectatorPeople(snapshot, 100000, "ko").map(p => [p.uid, p.rank]).slice(0, 2)).toEqual([
+    ["rider-two", 2], ["rider-one", null]]);
 });
 
 it("야외 모임은 순위 없이 닉네임순으로 세우고 응답 순서가 바뀌어도 동명이인의 순서를 유지한다", () => {
