@@ -27,6 +27,18 @@
       {
         "source": "**/*.@(js|css|woff2|woff|ttf|otf|png|jpg|jpeg|gif|svg|webp|avif|ico)",
         "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+      },
+      {
+        "source": "/*/external-notices/*",
+        "headers": [{ "key": "Cache-Control", "value": "private, no-store" }]
+      },
+      {
+        "source": "/*/club/*",
+        "headers": [{ "key": "Cache-Control", "value": "private, no-store" }]
+      },
+      {
+        "source": "/*/m/*/*",
+        "headers": [{ "key": "Cache-Control", "value": "private, no-store" }]
       }
     ],
     "redirects": [
