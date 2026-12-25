@@ -10,11 +10,7 @@
 /* about 첫 화면의 .hero-film(배경 영상)을 여기서는 본문 그림 자리로 쓴다. */
 .campaign-page .course-media .hero-film { position: relative; inset: auto; z-index: 0; height: auto; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 8px; }
 .campaign-page .course-media .hero-film::after { content: none; }
-/* 누르는 영역은 44px, 보이는 것은 28px 원형 아이콘. */
-.campaign-page .course-media .hero-toggle { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; }
-.campaign-page .course-media .hero-toggle::before { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: #10141899; }
-.campaign-page .course-media .hero-toggle::after { content: ''; position: absolute; top: 17px; left: 18px; width: 8px; height: 10px; border-inline: 3px solid #ffffff; box-sizing: border-box; }
-.campaign-page .course-media .hero-toggle[data-state="paused"]::after { left: 19px; width: 0; height: 0; border-block: 6px solid transparent; border-inline: 9px solid transparent; border-left-color: #ffffff; border-right-width: 0; }
+.campaign-page .course-media .hero-toggle { position: absolute; top: 4px; right: 4px; }
 .campaign-page h1 { font-size: clamp(34px, 3.8vw, 52px); }
 .campaign-page h1 span { display: block; }
 .campaign-page .course-soon { color: #a5afbd; font-size: 12px; margin-top: 8px; }
@@ -29,9 +25,8 @@
 .campaign-page .course-qr p { color: #e5ebef; font-size: 16px; font-weight: 700; }
 .campaign-page .course-qr small { display: block; margin-top: 8px; color: #a5afbd; font-size: 13px; font-weight: 400; overflow-wrap: anywhere; }
 .campaign-page .course-stores { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-.campaign-page .course-store { display: flex; flex: 1 1 200px; align-items: center; justify-content: center; min-height: 48px; padding: 10px 16px; border: 1px solid #798597; border-radius: 8px; color: #e5ebef; font-size: 15px; font-weight: 700; text-align: center; }
-.campaign-page .course-store:hover { background: #16292b; }
-.campaign-page .course-external { margin-top: 12px; border-color: var(--campaign-bright); }
+.campaign-page .course-store { flex: 1 1 200px; align-items: center; justify-content: center; min-height: 48px; text-align: center; }
+.campaign-page .course-external { margin-top: 12px; }
 .campaign-page .course-need { color: #d6dce5; font-size: 14px; margin-top: 16px; }
 .campaign-page .course-need a { display: inline-flex; align-items: center; min-height: 44px; color: var(--campaign-bright); text-decoration: underline; text-underline-offset: 3px; }
 .campaign-page .course-fine { color: #a5afbd; font-size: 13px; margin-top: 4px; }
