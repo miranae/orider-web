@@ -1,0 +1,46 @@
+import { useLayoutEffect } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { isSportUiEnabled } from "../config/sportFeatures";
+import { embeddedCoachPage } from "./coachNavigation";
+
+/**
+ * 앱 헤더가 종목을 정한다(orider-g1-app#5341).
+ * 협상: 웹은 `bootstrap.ready.capabilities` 에 넣고, 앱은 헤더 아래에 여는 화면에서만
+ * `host.sessionAccepted.capabilities` 로 되돌린다.
+ */
+export const HOST_SPORT_HEADER_CAPABILITY = "host.sportHeader.v1";
+
+export type HeaderSport = "bike" | "run" | "swim";
+
+/** 앱이 화면을 연 `sport=`. 없거나 모르는 값이면 자전거(화면 기본값과 같다). */
+export function headerSportFromSearch(search: string): HeaderSport {
+  const sport = new URLSearchParams(search).get("sport");
+  return (sport === "run" || sport === "swim") && isSportUiEnabled(sport) ? sport : "bike";
+}
+
+/**
+ * 링크·딥링크가 헤더와 다른 종목을 싣고 와도 헤더 종목으로 되돌린 query.
+ * 활동 기록(`page=records`)의 종목은 목록 필터라 두고, 통합은 컨디션 화면에서만 남긴다.
+ */
+export function headerSportSearch(search: string, surface: "fitness" | "plan", header: HeaderSport): string {
+  const params = new URLSearchParams(search);
+  const page = params.get("page");
+  const sport = params.get("sport");
+  if (page === "records" || sport === header || (sport === null && header === "bike")) return search;
+  // 호스트가 고른 표면이 아니라 실제로 그려지는 화면으로 판단한다(계획 표면에서도 컨디션 탭을 연다).
+  const shown = embeddedCoachPage(page) ?? (surface === "fitness" ? "condition" : "plan");
+  if (sport === "tri" && shown === "condition") return search;
+  params.set("sport", header);
+  return `?${params}`;
+}
+
+/** 지금 주소의 종목이 헤더와 어긋나면 그리기 전에 되돌린다. */
+export function useHeaderSportGuard(header: HeaderSport | null, surface: string | null) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  useLayoutEffect(() => {
+    if (!header || (surface !== "fitness" && surface !== "plan")) return;
+    const search = headerSportSearch(location.search, surface, header);
+    if (search !== location.search) navigate({ search, hash: location.hash }, { replace: true, state: location.state });
+  }, [header, surface, location, navigate]);
+}

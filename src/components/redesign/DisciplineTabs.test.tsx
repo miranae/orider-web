@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter, useSearchParams } from "react-router-dom";
+import { useLocation, MemoryRouter, useSearchParams } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import DisciplineTabs from "./DisciplineTabs";
+import { EmbeddedHeaderSportContext } from "../../embedded/EmbeddedNavigationContext";
 
 function Query() { const [params] = useSearchParams(); return <output>{params.toString()}</output>; }
 
@@ -39,4 +40,27 @@ it("keeps the first visible sport reachable when the all-sports selection has no
   expect(screen.getByRole("tab", { name: "러닝" })).toHaveAttribute("tabindex", "-1");
   fireEvent.keyDown(bike, { key: "ArrowRight" });
   expect(onChange).toHaveBeenCalledWith("run");
+});
+
+describe("DisciplineTabs under an app header sport (#2559)", () => {
+  function Query() { return <output data-testid="query">{useLocation().search}</output>; }
+  const renderWithHeader = (includeTri: boolean) => render(<MemoryRouter initialEntries={["/?sport=run"]}>
+    <EmbeddedHeaderSportContext.Provider value="run"><DisciplineTabs includeTri={includeTri} /><Query /></EmbeddedHeaderSportContext.Provider>
+  </MemoryRouter>);
+
+  it("leaves only the integrated button, which returns to the header sport when closed", () => {
+    renderWithHeader(true);
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button"));
+    expect(screen.getByTestId("query")).toHaveTextContent("?sport=tri");
+    expect(screen.getByRole("button")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button"));
+    expect(screen.getByTestId("query")).toHaveTextContent("?sport=run");
+  });
+
+  it("renders no control where there is no integrated view", () => {
+    renderWithHeader(false);
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
 });
