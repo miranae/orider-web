@@ -52,13 +52,14 @@ export default function MeetingSpectatorView({snapshot, now, receivedAt, en, pre
   const mapTarget = prefs.mapMode === "rider" && reference && !staleRider(reference, now) &&
     (reference.status === "RIDING" || reference.status === "STOPPED") ? reference.uid : null;
   // 가이드 보기에서 지도가 따라가던 사람의 위치가 빠지면 지도를 새로 맞춰 이전 위치에 머물지 않게 한다. 선택은 유지한다.
-  const cameraUid = useRef<string | null>(null);
-  const cameraTargetGone = !mapTarget && cameraUid.current !== null && !riders.some(r => r.uid === cameraUid.current);
+  // 가이드 때 따라가던 사람은 일반 보기로 바뀌며 빠져도 같게 처리한다(#2536).
+  const camera = useRef<{uid: string; guide: boolean} | null>(null);
+  const cameraTargetGone = !mapTarget && camera.current !== null && !riders.some(r => r.uid === camera.current?.uid);
   useEffect(() => {
-    if (mapTarget) cameraUid.current = mapTarget;
+    if (mapTarget) camera.current = {uid: mapTarget, guide: !!snapshot.guideView};
     else if (cameraTargetGone) {
-      cameraUid.current = null;
-      if (snapshot.guideView) setMapRevision(v => v + 1);
+      if (camera.current?.guide || snapshot.guideView) setMapRevision(v => v + 1);
+      camera.current = null;
     }
   }, [mapTarget, cameraTargetGone, snapshot.guideView]);
   const locations: LocationData[] = riders.filter(r => r.uid === mapTarget || visible.some(p => p.uid === r.uid)).map(r => ({uid: r.uid, lat: r.lat, lng: r.lng, displayName: r.displayName,

@@ -425,8 +425,8 @@ export default function MeetingForm({
     if (discardRequest.current) return;
     const request = new AbortController();
     discardRequest.current = request;
-    const confirmed = await dialog.confirm(mt("작성하던 초안을 지우면 되돌릴 수 없어요. 지우고 나갈까요?"), {
-      confirmLabel: mt("초안 지우고 나가기"), destructive: true, signal: request.signal,
+    const confirmed = await dialog.confirm(mt("작성하던 초안을 버리면 되돌릴 수 없어요. 버리고 나갈까요?"), {
+      confirmLabel: mt("초안 버리고 나가기"), destructive: true, signal: request.signal,
     });
     if (confirmed && !request.signal.aborted) {
       try {

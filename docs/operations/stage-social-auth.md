@@ -1,5 +1,7 @@
 # Stage social sign-in routing / Stage 소셜 로그인 경로
 
+> `deploy-stage.yml` no longer reads `STAGE_VITE_SOCIAL_AUTH_FUNCTIONS_BASE`; the default `bundled-development` transport sends auth callables to the selected gateway. The opt-in below describes the earlier isolated-stage profile. / 현재 `deploy-stage.yml`은 이 변수를 읽지 않으며, 기본 `bundled-development`에서는 인증 callable도 선택한 gateway로 갑니다.
+
 Normal Stage intentionally shares Firebase Auth/Firestore with `miranae-orider-g1` while analysis callables use `orider-dev`. This change preserves that profile. `socialAuthFunctionsBase` is optional and unset by default; production and local emulator routing keep their existing defaults.
 
 The reviewed opt-in is `STAGE_VITE_SOCIAL_AUTH_FUNCTIONS_BASE=https://asia-northeast3-miranae-orider-g1.cloudfunctions.net`. The writer emits it into served runtime config; there is no compiled client fallback. To disable it, regenerate and redeploy runtime config without the field; the next page load then uses the default route. Removing a GitHub variable alone does not change the already-served config. It is accepted only at `https://orider-dev.web.app` with the existing shared Firebase identity. The typed client accessor permits only `socialAuthStart`, `socialAuthComplete`, `socialAuthListLinks`, `socialAuthUnlink` and `ensureUserProfile`. Analysis callables keep the Stage endpoint. Stage profile provisioning remains skipped unless this opt-in is explicitly configured.

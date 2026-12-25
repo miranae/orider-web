@@ -189,6 +189,17 @@ it.each([true, false])("가이드가 따라가던 참가자가 철회하면 선�
   expect(renderEventMap.mock.lastCall![0].selectedUid).toBe("rider-two");
 });
 
+it("가이드 때 따라가던 참가자가 일반 보기 전환과 함께 빠지면 지도를 새로 맞춘다 (#2536)", () => {
+  const fixture = spectatorFixture(100000);
+  const element = (snapshot: typeof fixture & {guideView?: boolean}) => <MeetingSpectatorView snapshot={snapshot} now={100000} receivedAt={100000} en={false} />;
+  const view = renderWithProviders(element({...fixture, guideView: true}));
+  fireEvent.click(screen.getByRole("button", {name: "나래", exact: true}));
+  const mounted = mapMounts.count;
+  view.rerender(element({...fixture, locations: []}));
+  expect(mapMounts.count).toBe(mounted + 1);
+  expect(renderEventMap.mock.lastCall![0].locations).toEqual([]);
+});
+
 it("가이드가 따라가던 참가자의 신호가 늦어지면 마커를 두고 지도를 다시 만들지 않는다", () => {
   const snapshot = {...spectatorFixture(100000), guideView: true};
   const view = renderWithProviders(<MeetingSpectatorView snapshot={snapshot} now={100000} receivedAt={100000} en={false} />);

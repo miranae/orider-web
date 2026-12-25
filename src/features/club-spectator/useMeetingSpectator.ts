@@ -40,7 +40,15 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
   // 같은 화면에서 위치 소켓과 재조회가 반복되지 않도록 명시적 재시도까지 대체 경로를 쓴다.
   const [deniedScope, setDeniedScope] = useState<string | null>(null);
   useEffect(() => setDeniedScope(null), [scope]);
-  const world = useWorldEvent(activeState.data?.status === "LIVE" && deniedScope !== scope ? eventId : undefined,
+  // 가이드 권한·동의 명단이 바뀌면 그 전의 장애 응답(accessEpoch)을 버리고, 가이드 보기가 끝나면 그 전의 월드 구독(worldEpoch)도
+  // 닫았다가 다시 연다(#2536). delta는 이전 마커를 이어받으므로 프레임 비교로는 철회 전 좌표를 거를 수 없다.
+  // 마지막으로 수락한 응답과 비교한다 — 신호·오류로 화면 데이터를 지운 뒤에도 변화를 놓치지 않는다.
+  const acceptedAccess = useRef<{scope: string; key: string | null} | null>(null);
+  const [accessEpoch, setAccessEpoch] = useState(0);
+  const [worldEpoch, setWorldEpoch] = useState(0);
+  const [openedEpoch, setOpenedEpoch] = useState(0);
+  useEffect(() => setOpenedEpoch(worldEpoch), [worldEpoch]);
+  const world = useWorldEvent(activeState.data?.status === "LIVE" && deniedScope !== scope && openedEpoch === worldEpoch ? eventId : undefined,
     uid === services.auth.currentUser?.uid ? services.auth.currentUser : null, selectedUid, undefined, undefined, undefined, false, worldViews, spectatorVisit,
     code => { setDeniedScope(scope); spectatorSignal.current(code); });
   const worldActive = world !== null;
@@ -140,6 +148,11 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
         snapshotStatus = data.status;
         if (readForLive) debugLog("ClubMeetingSpectator.liveRefresh", {eventId, stage: "read-completed", status: data.status});
         if (readySubscriptions.size === (locationSignalOff() ? 3 : 4)) recoveryAttempts = 0;
+        const accessKey = data.guideView ? JSON.stringify((data.participants?.map(p => p.uid) ?? []).sort()) : null;
+        const accepted = acceptedAccess.current?.scope === scope ? acceptedAccess.current : null;
+        acceptedAccess.current = {scope, key: accessKey};
+        if (accepted && accepted.key !== accessKey) setAccessEpoch(v => v + 1);
+        if (accepted && accepted.key !== null && accessKey === null) { setWorldEpoch(v => v + 1); coveredWorld.current = null; }
         // 커버 중에는 주행 참가자의 월드 진행·격차를 남기고, 폴백 중에는 콜러블 값을 쓴다.
         const frame = data.status === "LIVE" && worldFrameCoversRiders(data, coveredWorld.current) ? coveredWorld.current : null;
         const receivedAt = Date.now();
@@ -313,7 +326,11 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
     });
   }, [world, worldViews, worldCovers, scope]);
   // 월드 전체 장애(#4203) 동안에는 서버가 확정한 장애 회차의 좌표로 위치만 덮는다(#4215). 월드 프레임이 돌아오면 바로 빠진다.
-  const outage = useMeetingOutage(worldViews && world === null && activeState.data?.status === "LIVE", groupId, eventId, viewer, selectedUid);
+  const outageResponse = useMeetingOutage(worldViews && world === null && activeState.data?.status === "LIVE", groupId, eventId, viewer, selectedUid, undefined, accessEpoch);
+  // 장애 응답의 권한이 화면과 다르면 좌표를 쓰지 않고 일반 조회로 먼저 확인한다(#2536).
+  const outage = outageResponse && !!outageResponse.data.guideView === !!activeState.data?.guideView ? outageResponse : null;
+  const outageAccessChanged = outageResponse !== null && outage === null;
+  useEffect(() => { if (outageAccessChanged) rosterSignal.current(); }, [outageAccessChanged]);
   // 위치 출처 상태: 운영 월드 관전이 켜진 주행 중 모임만 판정한다. 월드 프레임이 있으면 정상, 서버가 장애 회차를 확정했으면
   // 대체 경로, 프레임이 아직 없으면 유예 시간 동안 연결 중·그 뒤로 연결 실패다. 프레임이 돌아오면 바로 정상으로 돌아간다.
   const awaitingWorld = worldViews && activeState.data?.status === "LIVE" && world === null;

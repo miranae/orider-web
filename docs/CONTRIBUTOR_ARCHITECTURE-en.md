@@ -8,15 +8,18 @@ The app already has useful layers:
 
 - `src/services/`: Firebase, analytics, error logging, API clients.
 - `src/hooks/`: reusable data loading and derived state.
-- `src/features/board/`: the first feature-slice example.
-- `src/shared/`: cross-platform types and calculation logic.
+- `src/features/<domain>/`: feature slices, for example `board`, `activity`, `coach`, and `courses`.
+- `src/embedded/`: bootstrap and bridge for the `/embed/*` screens shown inside the mobile app.
+- `shared/`: cross-platform types and calculation logic.
 - `src/theme/`: design-system primitives and tokens.
 
 The main limitation is that older domains still keep too much logic in large pages and components. Treat the large files below as refactor targets, not examples to copy:
 
 - `src/pages/ActivityPage.tsx`
 - `src/pages/FitnessPage.tsx`
-- `src/components/training/TodaysWorkoutCard.tsx`
+- `src/embedded/EmbeddedBootstrapRoot.tsx`
+- `src/pages/CoursePage.tsx`
+- `src/pages/AthletePage.tsx`
 - `src/pages/event/EventDetailPage.tsx`
 - `src/pages/event/EventEditPage.tsx`
 - `src/pages/CreatePostPage.tsx`
@@ -93,7 +96,7 @@ try {
 
 ## Lint Warning Budget
 
-The repository currently has legacy lint warnings, mostly design-system and direct-console warnings. CI uses `npm run lint:budget`, which keeps a small buffer above the current baseline so minor unrelated edits do not fail unexpectedly.
+CI and the merge gate use `npm run lint:budget`, which allows zero ESLint warnings, so any new design-system or direct-console warning fails the check.
 
 CI also runs `npm run quality:budget`, which blocks new growth in:
 
@@ -108,7 +111,7 @@ For contributors:
 - Prefer reducing nearby warnings when touching a file.
 - Keep `npm run lint:budget` passing before opening a PR.
 
-When a baseline improves, lower the matching budget in `package.json` or `scripts/check-quality-budget.mjs` in a dedicated cleanup PR.
+When a baseline improves, lower the matching budget in `scripts/check-quality-budget.mjs` in a dedicated cleanup PR.
 
 ## Large File Refactor Strategy
 

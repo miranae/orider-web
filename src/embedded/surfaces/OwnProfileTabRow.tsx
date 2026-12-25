@@ -62,7 +62,8 @@ export default function OwnProfileTabRow({ userId, active }: { userId: string; a
   return <>
     <div ref={marker} aria-hidden="true" className="athlete-own-tabs__marker" />
     <div ref={row} data-testid="P0-3" className="athlete-own-tabs" data-active-tab={active}>
-      <RouteTabNav tabs={[
+      {/* 탭은 같은 화면의 옆 이동이라 이력을 쌓지 않는다 — 쌓으면 앱이 깊이를 보고 왼쪽 위 ✕ 를 「뒤로」로 바꾼다. */}
+      <RouteTabNav replace tabs={[
         { to: base, label: t("self.overview"), end: true },
         ...OWN_PROFILE_TABS.map(target => ({ to: `${base}/${target}`, label: t(`self.${target}`), specId: "P0-3-1" })),
       ]} />
