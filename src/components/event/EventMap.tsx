@@ -9,6 +9,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getMapboxToken, MAP_STYLE, DEFAULT_VIEW, applyKoreaCyclingStyle } from "../../utils/mapbox";
 import { decodePolyline } from "../../utils/polyline";
+import { routeBounds } from "../../utils/routeGeometry";
 import { resolveMapboxColor } from "../../utils/cssColor";
 
 export interface LocationData {
@@ -253,11 +254,9 @@ function FitToBounds({
         for (const [lat, lng] of track) visit(lat, lng);
       }
     } else {
-      for (const { lat, lng } of initialParticipants ?? []) {
-        if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
-          visit(lat, lng);
-        }
-      }
+      // 참가자가 날짜변경선 양쪽에 있어도 세계 전체로 축소되지 않게 짧은 쪽 경도 범위를 쓴다.
+      const fit = routeBounds((initialParticipants ?? []).map(({ lat, lng }) => [lat, lng]), true);
+      if (fit) [[minLng, minLat], [maxLng, maxLat]] = fit;
     }
 
     const bounds: [[number, number], [number, number]] | null = minLat === Infinity ? null : [
