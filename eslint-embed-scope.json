@@ -423,6 +423,7 @@
   "src/features/club-preparation/DelegatedMeetings.tsx",
   "src/features/club-preparation/DepartureDecisionControls.tsx",
   "src/features/club-preparation/HostPreparationChecklist.tsx",
+  "src/features/club-preparation/IndoorCourseCard.tsx",
   "src/features/club-preparation/IndoorFollowUpForm.tsx",
   "src/features/club-preparation/IndoorRouteNotice.tsx",
   "src/features/club-preparation/MeetingAftercare.tsx",
