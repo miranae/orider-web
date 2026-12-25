@@ -14,7 +14,7 @@ import { logClientError } from "../services/errorLogger";
 import { useLocale } from "../contexts/LocaleContext";
 import { useStrava } from "../hooks/useStrava";
 import { formatDistance, formatSpeed, formatElev, formatPace } from "../utils/units";
-import { resolveDuration, resolveAvgSpeedKph, durationLabelBasis } from "../utils/activityTime";
+import { resolveDuration, resolveAvgSpeedKph, durationLabelBasis, hasSavedMetrics } from "../utils/activityTime";
 import { getStravaActivityId } from "../utils/stravaActivity";
 import type { Activity } from "@shared/types";
 import type { PdcDoc } from "@shared/types/pdc";
@@ -241,6 +241,8 @@ export default function ActivityCard({
   const elevationM = sourceRecord ? sourceRecord.total_elevation_gain : s.elevationGain;
   const sourcePower = sourceRecord ? sourceRecord.average_watts : s.averagePower ?? activity.avgPower;
   const sourceHr = sourceRecord ? sourceRecord.average_heartrate : s.averageHeartRate;
+  // 저장 지표가 있으면 상세처럼 그 평균 속도를 쓴다.
+  const savedSpeed = !sourceRecord && hasSavedMetrics(activity);
   const discipline = getDiscipline(activity.type);
   const isRun = discipline === "run";
   // 작성자는 프로필(users_public)이 정본이다 — 활동 문서의 nickname 은 업로드 시점 복제본이라
@@ -376,7 +378,7 @@ export default function ActivityCard({
         <div className="activity-feed-card__stats min-w-0" style={{ borderColor: 'var(--line-soft)' }}>
           {isRun ? (() => {
             const duration = resolveDuration({ ...s, stravaRecord: sourceRecord, startTime: activity.startTime, endTime: activity.endTime });
-            const speed = resolveAvgSpeedKph(s.distance, duration, s.averageSpeed, sourceRecord);
+            const speed = resolveAvgSpeedKph(s.distance, duration, s.averageSpeed, sourceRecord, savedSpeed);
             const power = sourcePower;
             return <>
               <div className="grid grid-cols-3 gap-3" data-testid="run-card-primary">
@@ -392,8 +394,8 @@ export default function ActivityCard({
             </>;
           })() : discipline === "swim" ? (() => {
             const duration = resolveDuration({ ...s, stravaRecord: sourceRecord, startTime: activity.startTime, endTime: activity.endTime });
-            const pace = formatSwimPace(distanceM, duration.displayMs / 1000);
-            const implausible = isImplausibleAvgSpeed(resolveAvgSpeedKph(s.distance, duration, s.averageSpeed, sourceRecord), "swim");
+            const pace = savedSpeed ? formatSwimPace(s.averageSpeed * 1000, 3600) : formatSwimPace(distanceM, duration.displayMs / 1000);
+            const implausible = isImplausibleAvgSpeed(resolveAvgSpeedKph(s.distance, duration, s.averageSpeed, sourceRecord, savedSpeed), "swim");
             return <>
               <div className="grid grid-cols-3 gap-3" data-testid="swim-card-primary">
                 <StatBlock label={t(homeLabels ? "dashboard:homeMetrics.distance" : "stat.distance")} value={formatActivityDistance(distanceM, "swim")?.text ?? "—"} />
@@ -426,7 +428,7 @@ export default function ActivityCard({
               // #236 후속: 이동시간으로 전환된 활동은 평균 속도도 거리/이동시간 기준 (시간 표시와 일관).
               //  전환 시 경과 기준 원본값은 hover title 로 부연.
               const sd = resolveDuration({ ...s, stravaRecord: sourceRecord, startTime: activity.startTime, endTime: activity.endTime });
-              const avgKph = resolveAvgSpeedKph(s.distance, sd, s.averageSpeed, sourceRecord);
+              const avgKph = resolveAvgSpeedKph(s.distance, sd, s.averageSpeed, sourceRecord, savedSpeed);
               const implausible = isImplausibleAvgSpeed(avgKph, getDiscipline(activity.type) ?? undefined);
               return (
                 <StatBlock
@@ -434,7 +436,7 @@ export default function ActivityCard({
                   value={!Number.isFinite(avgKph) || implausible || avgKph <= 0 ? "—" : isRun ? formatPace(3600 / avgKph, units) : formatSpeed(avgKph / 3.6, units, 'bike')}
                   title={implausible
                     ? t("stat.dataWarningRaw", { value: avgKph.toFixed(1) })
-                    : (!sourceRecord && sd.usingMoving ? t("stat.movingAvgTotal", { total: s.averageSpeed.toFixed(1) }) : undefined)}
+                    : (!sourceRecord && !savedSpeed && sd.usingMoving ? t("stat.movingAvgTotal", { total: s.averageSpeed.toFixed(1) }) : undefined)}
                 />
               );
             })()}

@@ -35,7 +35,7 @@ import { getDiscipline, getDisciplineIcon, getDisciplineLabelKey } from "../../u
 import { Button, Text, buttonClass } from "../../theme/components";
 import { useAuth } from "../../contexts/AuthContext";
 import { isTrivialActivity } from "../../utils/activityFilter";
-import { resolveDuration, resolveAvgSpeedKph, durationLabelBasis } from "../../utils/activityTime";
+import { resolveDuration, resolveAvgSpeedKph, durationLabelBasis, hasSavedMetrics } from "../../utils/activityTime";
 import { isImplausibleAvgSpeed, isAbnormalActivity } from "../../utils/activitySanity";
 import { useSearchResultsAnalytics } from "../../hooks/useSearchResultsAnalytics";
 import type { ActivityFeedScope, useActivitySearch } from "../../hooks/useActivities";
@@ -272,9 +272,12 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
   const elapsedSpd = knownDistance && Number.isFinite(s.ridingTimeMillis) && s.ridingTimeMillis > 0
     ? (s.distance / 1000) / (s.ridingTimeMillis / 3600000)
     : Number.NaN;
-  const spdNum = knownDistance && knownDuration
-    ? distanceM === 0 && sd.displayMs > 0 ? 0 : resolveAvgSpeedKph(distanceM!, sd, elapsedSpd, sourceRecord)
-    : Number.NaN;
+  // 저장 지표가 있으면 상세처럼 그 평균 속도를 쓴다.
+  const savedSpeed = !sourceRecord && (storedSummary != null || hasSavedMetrics(activity));
+  const spdNum = savedSpeed ? s.averageSpeed ?? Number.NaN
+    : knownDistance && knownDuration
+      ? distanceM === 0 && sd.displayMs > 0 ? 0 : resolveAvgSpeedKph(distanceM!, sd, elapsedSpd, sourceRecord)
+      : Number.NaN;
   const author = useActivityAuthor(activity, authorNickname === undefined);
   const nickname = authorNickname?.trim() || author.nickname || t("mobileFeed.defaultRider");
   const activitySport = getHomeActivitySport(activity);
@@ -287,7 +290,7 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
   const spdImplausible = isImplausibleAvgSpeed(spdNum, discipline ?? undefined);
   const spd = spdImplausible ? null : formatActivitySpeed(spdNum);
   const pace = spdImplausible ? null
-    : discipline === "swim" ? formatSwimPace(distanceM, sd.displayMs / 1000)
+    : discipline === "swim" ? savedSpeed ? formatSwimPace(spdNum * 1000, 3600) : formatSwimPace(distanceM, sd.displayMs / 1000)
     : spdNum > 0 ? formatActivityPace(3600 / spdNum) : null;
   // 러닝·수영은 속도 대신 페이스를 주 지표로 보인다.
   const paceFirst = discipline === "run" || discipline === "swim";
