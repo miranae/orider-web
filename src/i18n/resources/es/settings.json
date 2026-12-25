@@ -66,8 +66,8 @@
     "reissue": "Regenerar",
     "copied": "Copiado",
     "inviteCopied": "Mensaje de invitación copiado",
-    "inviteTitle": "Invitación de amistad de Orider",
-    "inviteText": "¡Rodemos juntos en Orider!\nMi código de amigo es [{{code}}].\n{{url}}",
+    "inviteTitle": "Invitación de amistad de O-Rider",
+    "inviteText": "¡Rodemos juntos en O-Rider!\nMi código de amigo es [{{code}}].\n{{url}}",
     "bio": "Biografía",
     "bioDesc": "Se muestra en la parte inferior de tu página de perfil.",
     "bioPlaceholder": "Escribe una breve biografía.",
@@ -417,8 +417,8 @@
       "googleAlreadyLinked": "Ya hay vinculada otra cuenta de Google.",
       "googleConnectDataConflict": "La otra cuenta creada con esta cuenta de Google tiene registros o servicios conectados, así que no se puede conectar automáticamente. Sigue usando tu método de inicio de sesión actual y contacta con soporte para fusionar las cuentas.",
       "googleConnectExisting": {
-        "title": "¿Conectar con tu cuenta de Orider existente?",
-        "description": "Esta cuenta de Google tiene una cuenta de Orider aparte. Conéctala a tu cuenta actual para usar el mismo perfil y tus actividades al iniciar sesión con Google; la otra cuenta se cerrará. La conexión automática no está disponible si la otra cuenta tiene registros o servicios conectados.",
+        "title": "¿Conectar con tu cuenta de O-Rider existente?",
+        "description": "Esta cuenta de Google tiene una cuenta de O-Rider aparte. Conéctala a tu cuenta actual para usar el mismo perfil y tus actividades al iniciar sesión con Google; la otra cuenta se cerrará. La conexión automática no está disponible si la otra cuenta tiene registros o servicios conectados.",
         "confirm": "Conectar con la cuenta actual"
       }
     },
@@ -490,7 +490,7 @@
     },
     "developer": {
       "cardCreate": "Crear una clave de la API de datos personales",
-      "intro": "Una clave de API de solo lectura para usar tus propios datos de Orider en gráficos, alertas, informes y automatizaciones personales.",
+      "intro": "Una clave de API de solo lectura para usar tus propios datos de O-Rider en gráficos, alertas, informes y automatizaciones personales.",
       "keyName": "Nombre de la clave",
       "keyNameHint": "p. ej., informe semanal en Notion, panel personal",
       "defaultName": "Panel personal",
@@ -714,7 +714,7 @@
   },
   "healthSources": {
     "title": "Fuentes de datos de salud",
-    "desc": "Integra en Orider los entrenamientos, el sueño y los datos de HRV de relojes y apps externos.\nCuantas más fuentes conectes, más precisas serán las puntuaciones de recuperación y el análisis de tendencias.",
+    "desc": "Integra en O-Rider los entrenamientos, el sueño y los datos de HRV de relojes y apps externos.\nCuantas más fuentes conectes, más precisas serán las puntuaciones de recuperación y el análisis de tendencias.",
     "stravaHint": "Conecta o desconecta Strava en «Conexiones de apps de actividad», más arriba.",
     "appleHealthHint": "Requiere permiso en la app de iOS. Sincroniza automáticamente entrenamientos, sueño, HRV y peso desde el Watch y el iPhone.",
     "healthConnectHint": "Requiere permiso en la app de Android. Galaxy Watch / Wear OS / Mi Band, etc.",

@@ -298,7 +298,7 @@ describe("CoachQuestionLauncher", () => {
     </DialogProvider></MemoryRouter>);
     resolveStatus({ status: "available", quota: { ...quota, consumed: 1, remaining: 2 } });
     await act(async () => { await Promise.resolve(); });
-    expect(screen.queryByRole("dialog", { name: "O·RIDER Coach" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "오라이더 코치" })).not.toBeInTheDocument();
     expect(mocks.analytics.complete).toHaveBeenCalledOnce();
     expect(mocks.analytics.limitSeen).not.toHaveBeenCalled();
   });
@@ -740,7 +740,7 @@ describe("CoachQuestionLauncher", () => {
     await userEvent.click(screen.getByRole("button", { name: "질문하기" }));
     act(() => { simulateLogout(); simulateLogin({ uid: user.uid }); });
     await act(async () => { if (outcome === "response") resolve(answer); else reject(new CoachClientError("transport", "NETWORK_ERROR")); });
-    expect(screen.queryByRole("dialog", { name: "O·RIDER Coach" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "오라이더 코치" })).toBeNull();
     expect(mocks.analytics.complete).not.toHaveBeenCalled();
     expect(settled).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "AI 코치에게 물어보기" }));
@@ -758,7 +758,7 @@ describe("CoachQuestionLauncher", () => {
     await waitFor(() => expect(finish).toBeDefined());
     act(() => { simulateLogout(); simulateLogin({ uid: user.uid }); });
     await act(async () => finish({ status: "available", quota: { ...quota, remaining: 0 } }));
-    expect(screen.queryByRole("dialog", { name: "O·RIDER Coach" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "오라이더 코치" })).toBeNull();
     expect(mocks.analytics.limitSeen).not.toHaveBeenCalled();
   });
 
@@ -1003,28 +1003,28 @@ describe("CoachQuestionLauncher", () => {
     await screen.findByText("오늘 3회 남음");
     fireEvent.change(screen.getByLabelText("내 운동에 대한 질문"), { target: { value: "민감한 질문 원문" } });
     act(() => window.dispatchEvent(new CustomEvent("orider:coach-consent-revoked")));
-    expect(screen.queryByRole("dialog", { name: "O·RIDER Coach" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "오라이더 코치" })).not.toBeInTheDocument();
     expect(document.body.textContent).not.toContain("민감한 질문 원문");
   });
 
   it("traps focus and restores it to the home CTA", async () => {
     setup(); const trigger = screen.getByRole("button", { name: "AI 코치에게 물어보기" });
     trigger.focus(); await userEvent.click(trigger); await screen.findByText("오늘 3회 남음");
-    expect(screen.getByRole("heading", { name: "O·RIDER Coach" })).toHaveFocus();
+    expect(screen.getByRole("heading", { name: "오라이더 코치" })).toHaveFocus();
     const backdrop = document.querySelector<HTMLButtonElement>(".coach-sheet__backdrop");
     expect(backdrop).toHaveAttribute("tabindex", "-1");
     expect(backdrop).toHaveAttribute("aria-hidden", "true");
     fireEvent.mouseDown(backdrop!);
-    expect(screen.getByRole("heading", { name: "O·RIDER Coach" })).toHaveFocus();
+    expect(screen.getByRole("heading", { name: "오라이더 코치" })).toHaveFocus();
     await userEvent.click(backdrop!);
     await userEvent.click(trigger); // Re-open after backdrop close.
     await screen.findByText("오늘 3회 남음");
-    const heading = screen.getByRole("heading", { name: "O·RIDER Coach" });
+    const heading = screen.getByRole("heading", { name: "오라이더 코치" });
     heading.focus(); await userEvent.tab({ shift: true });
     expect(screen.getByRole("button", { name: /최근 한 달 운동 기록을 확인하고 체력·피로·회복 상태/ })).toHaveFocus();
     const outside = document.createElement("button"); document.body.appendChild(outside); outside.focus();
     await userEvent.tab();
-    expect(within(screen.getByRole("dialog", { name: "O·RIDER Coach" })).getByRole("button", { name: "대화 내역" })).toHaveFocus();
+    expect(within(screen.getByRole("dialog", { name: "오라이더 코치" })).getByRole("button", { name: "대화 내역" })).toHaveFocus();
     outside.remove();
     await userEvent.keyboard("{Escape}");
     expect(trigger).toHaveFocus();
@@ -1035,7 +1035,7 @@ describe("CoachQuestionLauncher", () => {
     mocks.ask.mockReturnValue(new Promise((done) => { resolve = done; }));
     setup(); await userEvent.click(screen.getByRole("button", { name: "AI 코치에게 물어보기" })); await screen.findByText("오늘 3회 남음");
     await userEvent.click(screen.getByRole("button", { name: /FTP 3\.5 W\/kg을 만들고 싶어\./ })); await userEvent.click(screen.getByRole("button", { name: "질문하기" }));
-    expect(screen.getByRole("dialog", { name: "O·RIDER Coach" })).toHaveFocus();
+    expect(screen.getByRole("dialog", { name: "오라이더 코치" })).toHaveFocus();
     expect(document.querySelector(".coach-sheet__backdrop")).toBeDisabled();
     resolve(answer); await screen.findByText("이번 주 훈련량이 높았습니다.");
   });
@@ -1055,7 +1055,7 @@ describe("CoachQuestionLauncher", () => {
     const view = setup(user, "bike"); await userEvent.click(screen.getByRole("button", { name: "AI 코치에게 물어보기" })); await screen.findByText("오늘 3회 남음");
     fireEvent.change(screen.getByLabelText("내 운동에 대한 질문"), { target: { value: "자전거 전용 초안" } });
     view.rerender(<MemoryRouter initialEntries={["/ko/"]}><DialogProvider><CoachQuestionLauncher user={user} discipline="run" onSignIn={vi.fn()} /></DialogProvider></MemoryRouter>);
-    expect(screen.queryByRole("dialog", { name: "O·RIDER Coach" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "오라이더 코치" })).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent("자전거 전용 초안");
     await userEvent.click(screen.getByRole("button", { name: "AI 코치에게 물어보기" })); await screen.findByText("오늘 3회 남음");
     await userEvent.click(screen.getByRole("button", { name: /10km 50분을 달성하고 싶어/ })); mocks.ask.mockResolvedValue(answer);
@@ -1073,10 +1073,10 @@ describe("CoachQuestionLauncher", () => {
     await userEvent.click(screen.getByRole("button", { name: /FTP 3\.5 W\/kg을 만들고 싶어\./ })); await userEvent.click(screen.getByRole("button", { name: "질문하기" }));
     expect(screen.getByText("운동 기록을 확인하고 답변을 준비하고 있습니다…")).toBeInTheDocument();
     view.rerender(<MemoryRouter initialEntries={["/ko/"]}><DialogProvider><CoachQuestionLauncher user={user} discipline="run" onSignIn={vi.fn()} onRequestSettled={settled} /></DialogProvider></MemoryRouter>);
-    expect(screen.queryByRole("dialog", { name: "O·RIDER Coach" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "오라이더 코치" })).not.toBeInTheDocument();
     resolve(answer);
     await act(async () => { await Promise.resolve(); });
-    expect(screen.queryByRole("dialog", { name: "O·RIDER Coach" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "오라이더 코치" })).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent("이번 주 훈련량이 높았습니다.");
     expect(mocks.analytics.complete).not.toHaveBeenCalled();
     expect(settled).not.toHaveBeenCalled();
@@ -1089,10 +1089,10 @@ describe("CoachQuestionLauncher", () => {
     await userEvent.click(screen.getByRole("button", { name: "AI 코치에게 물어보기" })); await screen.findByText("오늘 3회 남음");
     await userEvent.click(screen.getByRole("button", { name: /FTP 3\.5 W\/kg을 만들고 싶어\./ })); await userEvent.click(screen.getByRole("button", { name: "질문하기" }));
     act(() => window.dispatchEvent(new CustomEvent("orider:coach-consent-revoked")));
-    expect(screen.queryByRole("dialog", { name: "O·RIDER Coach" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "오라이더 코치" })).not.toBeInTheDocument();
     reject(new CoachClientError("transport", "NETWORK_ERROR"));
     await act(async () => { await Promise.resolve(); });
-    expect(screen.queryByRole("dialog", { name: "O·RIDER Coach" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "오라이더 코치" })).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent("답변을 확인하지 못했습니다");
   });
 

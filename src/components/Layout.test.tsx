@@ -34,7 +34,7 @@ describe("Layout", () => {
       expect(await screen.findByRole("link", { name: "모임으로" })).toHaveAttribute("href", "/ko/club/public-club/meetings/event");
       expect(screen.queryByRole("contentinfo")).toBeNull();
       expect(screen.queryByTestId("X1-1")).toBeNull();
-      await userEvent.click(screen.getByRole("link", { name: "Orider 전체 보기" }));
+      await userEvent.click(screen.getByRole("link", { name: "오라이더 전체 보기" }));
       expect(screen.getByTestId("destination")).toHaveTextContent(/^\/ko\/$/);
       expect(readFocusedClub()).toBeNull();
       expect(screen.getByRole("contentinfo")).toBeInTheDocument();
@@ -312,7 +312,7 @@ describe("Layout", () => {
   it("keeps legal policy destinations in the main-screen footer", async () => {
     renderWithProviders(<Layout />, { route: "/" });
     await waitFor(() => {
-      expect(screen.getByAltText("Orider")).toBeInTheDocument();
+      expect(screen.getByAltText("O-Rider")).toBeInTheDocument();
     });
     const footer = screen.getByRole("contentinfo");
     await userEvent.setup().click(within(footer).getByRole("button", { name: "약관·정책" }));

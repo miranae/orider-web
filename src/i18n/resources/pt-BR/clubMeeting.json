@@ -747,7 +747,7 @@
     "openApp": "Abrir no app",
     "openBrowser": "Abrir no navegador externo",
     "signIn": "Entrar",
-    "fullSite": "Ver todo o Orider"
+    "fullSite": "Ver todo o O-Rider"
   },
   "meetingAccess": {
     "hint": "Entre no clube para ver este encontro.",
@@ -976,7 +976,7 @@
     "listOnly": "Só foi possível ler a lista da LARA. Abra a publicação vinculada para conferir o texto e o status.",
     "partial": "Parte da fonte não pôde ser lida ou verificada. Confira a publicação vinculada e a saída.",
     "baseline": "Última fonte confirmada",
-    "current": "Valor atual no Orider",
+    "current": "Valor atual no O-Rider",
     "candidate": "Novo valor da fonte",
     "firstCheck": "Sem confirmação anterior",
     "empty": "Sem valor",
@@ -984,8 +984,8 @@
     "unverified": "Não verificado",
     "source": "Fonte externa",
     "manual": "Valor manual",
-    "conflict": "O valor no Orider e a fonte mudaram.",
-    "currentChanged": "Alterado no Orider",
+    "conflict": "O valor no O-Rider e a fonte mudaram.",
+    "currentChanged": "Alterado no O-Rider",
     "sourceChanged": "Alterado na fonte",
     "sameValue": "Os valores são iguais. Salvar atualiza apenas a referência.",
     "paste": "Cole o texto da mesma publicação ou saída",

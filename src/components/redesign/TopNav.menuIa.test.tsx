@@ -34,7 +34,7 @@ describe("menu IA v2", () => {
     try {
       renderWithProviders(<TopNav active="home" />, { route });
       expect(screen.getByRole("link", { name: "홈" })).toHaveAttribute("href", "/ko/?sport=run");
-      expect(screen.getByRole("link", { name: /Orider/ })).toHaveAttribute("href", "/ko/?sport=run");
+      expect(screen.getByRole("link", { name: /O-Rider/ })).toHaveAttribute("href", "/ko/?sport=run");
     } finally { resetHubLocationsForTest(); }
   });
   it("shares the five ordered destinations across desktop and mobile", () => {

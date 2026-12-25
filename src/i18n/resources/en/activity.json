@@ -328,7 +328,7 @@
     "fitnessDefinition": "Fitness, fatigue and form combine recorded cycling, running and swimming loads. They do not measure physical fitness or sport-specific readiness.",
     "sportHistory": "Sport-specific training history",
     "recoveryGuidance": "Check sleep, fatigue and soreness. High combined load does not establish muscle or joint readiness for this sport.",
-    "overviewTitle": "ORider activity overview",
+    "overviewTitle": "O-Rider activity overview",
     "overviewSource": "See your session's character and how it compares with your own history.",
     "hrContextMissing": "No maximum heart rate was saved for this activity’s analysis.",
     "peakMoment": "Best moment",
@@ -2008,7 +2008,7 @@
       "unavailable": "Elevation evidence is unavailable for this selection.",
       "sourceActivity": "View the source activity",
       "sources": {
-        "orider": "ORider",
+        "orider": "O-Rider",
         "strava": "Strava",
         "apple_health": "Apple Health",
         "health_connect": "Health Connect",
@@ -2062,7 +2062,7 @@
     "source": {
       "strava_api": "Strava",
       "direct_file": "imported file",
-      "orider_native": "ORider recording"
+      "orider_native": "O-Rider recording"
     },
     "reason": {
       "virtual_power": "Measured power windows are unavailable for virtual power.",
@@ -2525,7 +2525,7 @@
   "runningPaceZones": {
     "title": "GAP pace zones",
     "periodTitle": "GAP pace zones by period",
-    "policy": "Six zones follow the ORider GAP policy. Z1 is slower and Z6 is faster.",
+    "policy": "Six zones follow the O-Rider GAP policy. Z1 is slower and Z6 is faster.",
     "snapshot": "Uses the threshold stored when this analysis was calculated. It may differ from the activity-time threshold.",
     "threshold": "Threshold {{pace}} · {{source}}",
     "trainingSource": "Training settings",
@@ -2886,8 +2886,8 @@
   },
   "detail.keyRecords": "Key records",
   "sourceMetrics": {
-    "sourceNotice": "Strava record · Orider calculations are identified in Analysis.",
-    "orider": "Orider analysis",
+    "sourceNotice": "Strava record · O-Rider calculations are identified in Analysis.",
+    "orider": "O-Rider analysis",
     "sensorSummary": "Strava source sensor summary"
   },
   "trainingPeriods.populationBasis": "Distance, time and training zones scan up to 200 records per period and count one representative of explicitly linked copies. Their activity counts and eligible records may differ from power curves.",

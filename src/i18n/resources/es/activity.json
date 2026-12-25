@@ -328,7 +328,7 @@
     "fitnessDefinition": "La forma física, la fatiga y el estado de forma combinan las cargas registradas de ciclismo, carrera y natación. No miden tu condición física ni tu preparación para un deporte concreto.",
     "sportHistory": "Historial de entrenamiento por deporte",
     "recoveryGuidance": "Ten en cuenta el sueño, la fatiga y las molestias. Una carga combinada alta no garantiza que tus músculos o articulaciones estén preparados para este deporte.",
-    "overviewTitle": "Resumen de actividad de Orider",
+    "overviewTitle": "Resumen de actividad de O-Rider",
     "overviewSource": "Consulta el tipo de sesión y cómo se compara con tu propio historial.",
     "hrContextMissing": "No hay referencia de frecuencia cardíaca del momento de la actividad.",
     "peakMoment": "Mejor momento",
@@ -1700,13 +1700,13 @@
     "more": "Y en {{count}} distancia(s) más",
     "share": {
       "button": "Compartir",
-      "appName": "Orider",
+      "appName": "O-Rider",
       "copied": "Marca copiada",
       "failed": "No se pudo compartir ni copiar la marca",
-      "improved": "Mejor marca en {{dist}}: {{time}}, ¡{{sec}}s más rápido que antes! Analizado en Orider.",
-      "improvedTiny": "Mejor marca en {{dist}}: {{time}}, ¡nueva mejor marca personal! Analizado en Orider.",
-      "first": "¡Primera marca en {{dist}}: {{time}}! Analizado en Orider.",
-      "stored": "Mi mejor marca guardada actual en {{dist}}: {{time}}. Basado en las mejores marcas guardadas · Orider."
+      "improved": "Mejor marca en {{dist}}: {{time}}, ¡{{sec}}s más rápido que antes! Analizado en O-Rider.",
+      "improvedTiny": "Mejor marca en {{dist}}: {{time}}, ¡nueva mejor marca personal! Analizado en O-Rider.",
+      "first": "¡Primera marca en {{dist}}: {{time}}! Analizado en O-Rider.",
+      "stored": "Mi mejor marca guardada actual en {{dist}}: {{time}}. Basado en las mejores marcas guardadas · O-Rider."
     },
     "storedTitle": "Mejor marca guardada actual en {{dist}} · {{time}}",
     "storedTieTitle": "Mejor marca guardada actual (empatada) en {{dist}} · {{time}}",
@@ -1717,7 +1717,7 @@
   "stravaSummary": {
     "legacy": {
       "title": "Publicar resumen en Strava",
-      "disclosure": "Publica este resumen, con forma física, fatiga y estado de forma, en la descripción de tu actividad de Strava. Tu descripción actual se conserva; solo se actualiza el resumen de Orider.",
+      "disclosure": "Publica este resumen, con forma física, fatiga y estado de forma, en la descripción de tu actividad de Strava. Tu descripción actual se conserva; solo se actualiza el resumen de O-Rider.",
       "publish": "Publicar / actualizar en Strava",
       "targetHelp": "¿No tienes una actividad de Strava vinculada?"
     },
@@ -2008,7 +2008,7 @@
       "unavailable": "No hay datos de altitud disponibles para esta selección.",
       "sourceActivity": "Ver la actividad de origen",
       "sources": {
-        "orider": "Orider",
+        "orider": "O-Rider",
         "strava": "Strava",
         "apple_health": "Apple Health",
         "health_connect": "Health Connect",
@@ -2062,7 +2062,7 @@
     "source": {
       "strava_api": "Strava",
       "direct_file": "archivo importado",
-      "orider_native": "grabación de Orider"
+      "orider_native": "grabación de O-Rider"
     },
     "reason": {
       "virtual_power": "Las ventanas de potencia medida no están disponibles con potencia virtual.",
@@ -2268,7 +2268,7 @@
     },
     "provenance": "Fuente declarada: {{source}} · La alineación con el reloj original no está verificada.",
     "declaredSources": {
-      "orider": "Orider",
+      "orider": "O-Rider",
       "strava": "Strava",
       "apple_health": "Apple Health",
       "health_connect": "Health Connect",
@@ -2525,7 +2525,7 @@
   "runningPaceZones": {
     "title": "Zonas de ritmo GAP",
     "periodTitle": "Zonas de ritmo GAP por periodo",
-    "policy": "Seis zonas según la política GAP de Orider. Z1 es la más lenta y Z6 la más rápida.",
+    "policy": "Seis zonas según la política GAP de O-Rider. Z1 es la más lenta y Z6 la más rápida.",
     "snapshot": "Usa el umbral guardado cuando se calculó este análisis. Puede diferir del umbral vigente en la fecha de la actividad.",
     "threshold": "Umbral {{pace}} · {{source}}",
     "trainingSource": "Ajustes de entrenamiento",
@@ -2886,8 +2886,8 @@
   },
   "detail.keyRecords": "Registros clave",
   "sourceMetrics": {
-    "sourceNotice": "Registro de Strava · Los cálculos de Orider se identifican en Análisis.",
-    "orider": "Análisis de Orider",
+    "sourceNotice": "Registro de Strava · Los cálculos de O-Rider se identifican en Análisis.",
+    "orider": "Análisis de O-Rider",
     "sensorSummary": "Resumen de sensores de Strava"
   },
   "trainingPeriods.populationBasis": "Distancia, tiempo y zonas de entrenamiento revisan hasta 200 registros por periodo y cuentan un solo representante de las copias vinculadas explícitamente. El número de actividades y los registros válidos pueden diferir de los de las curvas de potencia.",

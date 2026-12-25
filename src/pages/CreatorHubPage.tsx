@@ -347,7 +347,7 @@ function buildCopy(language: string) {
         goal: standaloneText(language, "creator_hub_generate_an_html_report_and_notion"),
         prepare: ko
           ? ["공개 저장소의 docs/recipes/weekly-load-report.md와 docs/recipes/report-template.md를 먼저 읽습니다.", "오라이더 설정 → Developer API에서 activities:read, fitness:read scope만 포함한 key를 만듭니다.", "n8n, GitHub Actions, 개인 서버 중 하나를 월요일 오전에 실행되도록 준비합니다."]
-          : ["Read docs/recipes/weekly-load-report-en.md and docs/recipes/report-template-en.md first.", "Create an Orider Developer API key with only activities:read and fitness:read scopes.", "Prepare n8n, GitHub Actions, or your own server to run on Monday morning."],
+          : ["Read docs/recipes/weekly-load-report-en.md and docs/recipes/report-template-en.md first.", "Create an O-Rider Developer API key with only activities:read and fitness:read scopes.", "Prepare n8n, GitHub Actions, or your own server to run on Monday morning."],
         steps: ko
           ? ["예제 스크립트 examples/recipes/weekly-load-report/weekly-load-report.mjs로 HTML/JSON/TXT 산출물을 만듭니다.", "최근 7일과 직전 7일의 거리, 시간, 상승고도, 부하를 비교합니다.", "HTML에는 KPI 카드와 일별 부하 막대 차트를 넣고, Notion에는 public-safe 집계 요약만 저장합니다.", "지도/경로 썸네일은 streams:read를 켠 private HTML에서 Swagger/OpenAPI에 문서화된 endpoint로만 선택적으로 사용합니다."]
           : ["Run examples/recipes/weekly-load-report/weekly-load-report.mjs to create HTML/JSON/TXT outputs.", "Compare distance, duration, elevation, and load for the last 7 days versus the previous 7 days.", "Put KPI cards and a daily load bar chart in HTML; store only public-safe aggregates in Notion.", "Use map/route thumbnails only in private HTML through the endpoint documented in Swagger/OpenAPI when streams:read is explicitly enabled."],
@@ -361,7 +361,7 @@ function buildCopy(language: string) {
         goal: standaloneText(language, "creator_hub_send_yourself_a_recovery_nudge_before"),
         prepare: ko
           ? ["Slack Incoming Webhook 또는 개인 DM bot token을 준비합니다.", "오라이더 API key는 activities:read만 허용합니다.", "알림 기준을 정합니다. 예: 3일 중 2일 이상 고강도, 또는 7일 부하가 평소보다 30% 이상 증가."]
-          : ["Prepare a Slack Incoming Webhook or a private DM bot token.", "Allow only activities:read on the Orider API key.", "Define the alert rule, such as two hard days in three days or 30% higher weekly load."],
+          : ["Prepare a Slack Incoming Webhook or a private DM bot token.", "Allow only activities:read on the O-Rider API key.", "Define the alert rule, such as two hard days in three days or 30% higher weekly load."],
         steps: ko
           ? ["매일 오전 최근 7일 활동 시간, 강도, 부하만 읽습니다.", "정한 기준을 넘으면 개인 DM으로 '오늘은 Z1/Z2 회복주 권장' 메시지를 보냅니다.", "메시지에는 이유를 한 줄로 씁니다. 예: '최근 3일 중 2일이 고강도였습니다.'", "팀 채널에 보내야 한다면 총 시간, 총 거리 같은 집계값만 따로 선택합니다."]
           : ["Every morning, read only the last 7 days of duration, intensity, and load.", "When the rule matches, send a private DM recommending a Z1/Z2 recovery ride.", "Include one short reason, such as '2 of the last 3 days were hard.'", "If posting to a team channel, choose only aggregate duration or distance."],
@@ -375,7 +375,7 @@ function buildCopy(language: string) {
         goal: standaloneText(language, "creator_hub_create_a_monthly_badge_and_email"),
         prepare: ko
           ? ["n8n에 Cron, HTTP Request, Set, Email 노드를 만듭니다.", "오라이더 API key는 activities:read만 허용합니다.", "공개할 항목을 미리 정합니다. 추천: 총 거리, 상승고도, 활동 수, 최장 라이딩 거리."]
-          : ["Create Cron, HTTP Request, Set, and Email nodes in n8n.", "Allow only activities:read on the Orider API key.", "Pick public fields first: total distance, elevation, activity count, and longest ride."],
+          : ["Create Cron, HTTP Request, Set, and Email nodes in n8n.", "Allow only activities:read on the O-Rider API key.", "Pick public fields first: total distance, elevation, activity count, and longest ride."],
         steps: ko
           ? ["Cron을 매월 1일 오전 9시로 설정합니다.", "HTTP Request 노드가 지난달 활동 집계를 가져옵니다.", "Set 노드에서 공개 문구를 만듭니다. 예: '6월 18회 · 642km · 7,820m 상승'.", "Email 노드로 본인에게 먼저 보내고, 확인 후 블로그나 프로필에 붙입니다."]
           : ["Set Cron to 9 AM on the first day of each month.", "Use HTTP Request to fetch last month's aggregate activity data.", "Use Set to create public copy, such as 'June: 18 rides · 642 km · 7,820 m climbed.'", "Email it to yourself first, then paste it into a blog or profile after review."],
@@ -389,10 +389,10 @@ function buildCopy(language: string) {
         goal: standaloneText(language, "creator_hub_add_a_current_ride_status_badge"),
         prepare: ko
           ? ["개인 사이트에서 읽을 수 있는 작은 JSON 파일 또는 API endpoint를 준비합니다.", "오라이더 API key는 월간 집계만 읽도록 제한합니다.", "방문자에게 보여줄 항목을 3~4개로 제한합니다."]
-          : ["Prepare a small JSON file or endpoint that your personal site can read.", "Limit the Orider API key to monthly aggregates.", "Limit public fields to three or four items."],
+          : ["Prepare a small JSON file or endpoint that your personal site can read.", "Limit the O-Rider API key to monthly aggregates.", "Limit public fields to three or four items."],
         steps: ko
           ? ["하루 1회 또는 월 1회 집계 데이터를 읽습니다.", "JSON에는 month, distanceKm, elevationM, rideCount, updatedAt만 남깁니다.", "사이트에서는 이 JSON을 읽어 '이번 달 642km 라이딩' 같은 작은 배지로 보여줍니다.", "API key가 노출되지 않도록 브라우저가 오라이더 API를 직접 호출하지 않게 합니다."]
-          : ["Read aggregate data daily or monthly.", "Keep only month, distanceKm, elevationM, rideCount, and updatedAt in the JSON.", "Render a small badge such as '642 km ridden this month.'", "Do not let the browser call the Orider API directly with your API key."],
+          : ["Read aggregate data daily or monthly.", "Keep only month, distanceKm, elevationM, rideCount, and updatedAt in the JSON.", "Render a small badge such as '642 km ridden this month.'", "Do not let the browser call the O-Rider API directly with your API key."],
         result: standaloneText(language, "creator_hub_your_profile_shows_rider_identity_without"),
         safety: standaloneText(language, "creator_hub_keep_api_keys_on_a_server"),
         aiPrompt: standaloneText(language, "creator_hub_you_are_the_web_automation_implementer"),

@@ -328,7 +328,7 @@
     "fitnessDefinition": "フィットネス、疲労、フォームは、記録されたサイクリング・ランニング・スイミングの負荷を合算したものです。体力や種目ごとの準備状態を測定するものではありません。",
     "sportHistory": "種目別のトレーニング履歴",
     "recoveryGuidance": "睡眠、疲労、筋肉痛を確認しましょう。総合負荷が高くても、この種目に対する筋肉や関節の準備ができているとは限りません。",
-    "overviewTitle": "Orider アクティビティ概要",
+    "overviewTitle": "O-Rider アクティビティ概要",
     "overviewSource": "セッションの特徴と、自分の履歴との比較を確認できます。",
     "hrContextMissing": "アクティビティ時点の心拍数の基準はありません。",
     "peakMoment": "ベストの瞬間",
@@ -1700,13 +1700,13 @@
     "more": "ほかに{{count}}つの距離でも",
     "share": {
       "button": "共有",
-      "appName": "Orider",
+      "appName": "O-Rider",
       "copied": "記録をコピーしました",
       "failed": "記録を共有・コピーできませんでした",
-      "improved": "{{dist}} ベスト {{time}} — 以前より{{sec}}秒速くなりました！Oriderで分析。",
-      "improvedTiny": "{{dist}} ベスト {{time}} — 自己ベスト更新！Oriderで分析。",
-      "first": "初めての{{dist}}の記録：{{time}}！Oriderで分析。",
-      "stored": "現在保存されている{{dist}}のベスト：{{time}}。保存された上位記録にもとづく · Orider"
+      "improved": "{{dist}} ベスト {{time}} — 以前より{{sec}}秒速くなりました！O-Riderで分析。",
+      "improvedTiny": "{{dist}} ベスト {{time}} — 自己ベスト更新！O-Riderで分析。",
+      "first": "初めての{{dist}}の記録：{{time}}！O-Riderで分析。",
+      "stored": "現在保存されている{{dist}}のベスト：{{time}}。保存された上位記録にもとづく · O-Rider"
     },
     "storedTitle": "現在保存されている{{dist}}のベスト · {{time}}",
     "storedTieTitle": "現在保存されている{{dist}}のベスト（タイ）· {{time}}",
@@ -1717,7 +1717,7 @@
   "stravaSummary": {
     "legacy": {
       "title": "サマリーをStravaに公開",
-      "disclosure": "フィットネス、疲労、フォームを含むこのサマリーを、Stravaのアクティビティの説明に公開します。既存の説明は保持され、Oriderのサマリー部分だけが更新されます。",
+      "disclosure": "フィットネス、疲労、フォームを含むこのサマリーを、Stravaのアクティビティの説明に公開します。既存の説明は保持され、O-Riderのサマリー部分だけが更新されます。",
       "publish": "Stravaに公開・更新",
       "targetHelp": "リンクされたStravaアクティビティがない場合"
     },
@@ -2008,7 +2008,7 @@
       "unavailable": "この選択範囲には標高の根拠がありません。",
       "sourceActivity": "元のアクティビティを見る",
       "sources": {
-        "orider": "Orider",
+        "orider": "O-Rider",
         "strava": "Strava",
         "apple_health": "Apple Health",
         "health_connect": "ヘルスコネクト",
@@ -2062,7 +2062,7 @@
     "source": {
       "strava_api": "Strava",
       "direct_file": "取り込んだファイル",
-      "orider_native": "Oriderの記録"
+      "orider_native": "O-Riderの記録"
     },
     "reason": {
       "virtual_power": "バーチャルパワーでは実測パワーの区間を利用できません。",
@@ -2268,7 +2268,7 @@
     },
     "provenance": "記録元：{{source}} · 元の時計の整合性は確認されていません。",
     "declaredSources": {
-      "orider": "Orider",
+      "orider": "O-Rider",
       "strava": "Strava",
       "apple_health": "Apple Health",
       "health_connect": "ヘルスコネクト",
@@ -2525,7 +2525,7 @@
   "runningPaceZones": {
     "title": "GAPペースゾーン",
     "periodTitle": "期間別のGAPペースゾーン",
-    "policy": "OriderのGAP基準による6つのゾーンです。Z1が遅く、Z6が速いゾーンです。",
+    "policy": "O-RiderのGAP基準による6つのゾーンです。Z1が遅く、Z6が速いゾーンです。",
     "snapshot": "この分析の計算時に保存されていた閾値を使用します。アクティビティ時点の閾値とは異なる場合があります。",
     "threshold": "閾値 {{pace}} · {{source}}",
     "trainingSource": "トレーニング設定",
@@ -2886,8 +2886,8 @@
   },
   "detail.keyRecords": "主な記録",
   "sourceMetrics": {
-    "sourceNotice": "Stravaの記録 · Oriderによる計算は［分析］で区別して表示します。",
-    "orider": "Oriderの分析",
+    "sourceNotice": "Stravaの記録 · O-Riderによる計算は［分析］で区別して表示します。",
+    "orider": "O-Riderの分析",
     "sensorSummary": "Stravaの元データのセンサー概要"
   },
   "trainingPeriods.populationBasis": "距離・時間・トレーニングゾーンは期間ごとに最大200件の記録をスキャンし、明示的にリンクされたコピーは1件として数えます。アクティビティ数や対象の記録はパワーカーブと異なる場合があります。",

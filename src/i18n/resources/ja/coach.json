@@ -1,7 +1,7 @@
 {
   "open": "AIコーチに質問する",
   "close": "AIコーチを閉じる",
-  "title": "O·RIDER Coach",
+  "title": "O-Rider Coach",
   "subtitle": "あなたのトレーニング記録に基づいて回答します。",
   "independentNote": "新しい質問は新しい会話として保存されます。",
   "latestActivityReviewLinked": "最新のトレーニングのコーチングモード",
@@ -62,7 +62,7 @@
   },
   "rider": {
     "title": "Rider Insight",
-    "subtitle": "O·RIDERのパワー・デュレーションの正式な結果",
+    "subtitle": "O-Riderのパワー・デュレーションの正式な結果",
     "loading": "ライダーの特性を確認しています…",
     "unavailable": "現在Rider Insightを読み込めません。既存のフィットネスのPDC結果は引き続きご利用いただけます。",
     "accessibleStatus": "ライダー分析の状態 {{status}}、正式なアクティビティ {{count}}件",
@@ -83,7 +83,7 @@
     "strength": "強み",
     "improve": "伸ばしどころ",
     "asOf": "{{value}}時点",
-    "sourceNote": "O·RIDERの実測パワーによる正式なPDCを使用し、アクティビティID・日付・記録履歴はAIへのリクエストに含めません。",
+    "sourceNote": "O-Riderの実測パワーによる正式なPDCを使用し、アクティビティID・日付・記録履歴はAIへのリクエストに含めません。",
     "questionsLabel": "現在のRider Insightについての質問例",
     "questions": {
       "RIDER_TYPE_STRENGTHS": "自分のライダータイプと強み・伸ばしどころを説明して。",
@@ -159,7 +159,7 @@
     "turnCount": "質問 {{count}}件",
     "turnNumber": "会話 {{count}}",
     "you": "自分",
-    "coachName": "O·RIDERコーチ",
+    "coachName": "O-Riderコーチ",
     "loadMore": "会話をもっと見る",
     "loadEarlierTurns": "以前の会話をもっと見る",
     "loadingThread": "選択した会話を読み込んでいます…",

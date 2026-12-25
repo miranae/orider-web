@@ -42,7 +42,7 @@
     "unknownTime": "시간 미확인",
     "choice": "선택 {{count}}",
     "sources": {
-      "orider": "ORider",
+      "orider": "O-Rider",
       "strava": "Strava",
       "apple_health": "Apple Health",
       "health_connect": "Health Connect"

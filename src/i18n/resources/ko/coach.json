@@ -1,7 +1,7 @@
 {
   "open": "AI 코치에게 물어보기",
   "close": "AI 코치 닫기",
-  "title": "O·RIDER Coach",
+  "title": "오라이더 코치",
   "subtitle": "내 운동 기록을 근거로 답합니다.",
   "independentNote": "새 질문은 새 대화로 저장됩니다.",
   "latestActivityReviewLinked": "마지막 운동 코칭 모드",
@@ -44,7 +44,7 @@
   },
   "rider": {
     "title": "Rider Insight",
-    "subtitle": "O·RIDER 파워-지속시간 정본 결과",
+    "subtitle": "오라이더 파워-지속시간 정본 결과",
     "loading": "라이더 특성을 확인하고 있습니다…",
     "unavailable": "Rider Insight를 지금 불러올 수 없습니다. 기존 피트니스 PDC 결과는 그대로 이용할 수 있습니다.",
     "accessibleStatus": "라이더 분석 상태 {{status}}, 정본 활동 {{count}}개",
@@ -60,7 +60,7 @@
     "strength": "강점",
     "improve": "보완",
     "asOf": "기준 {{value}}",
-    "sourceNote": "O·RIDER 실측 파워 PDC 정본을 사용하며, 활동 ID·날짜·기록 이력은 AI 요청에 전달하지 않습니다.",
+    "sourceNote": "오라이더 실측 파워 PDC 정본을 사용하며, 활동 ID·날짜·기록 이력은 AI 요청에 전달하지 않습니다.",
     "questionsLabel": "현재 Rider Insight에 대해 물어볼 예시 질문",
     "questions": {
       "RIDER_TYPE_STRENGTHS": "내 라이더 유형과 강점·보완점을 설명해줘.",
@@ -132,7 +132,7 @@
     "turnCount": "질문 {{count}}개",
     "turnNumber": "대화 {{count}}",
     "you": "나",
-    "coachName": "O·RIDER 코치",
+    "coachName": "오라이더 코치",
     "loadMore": "대화 더 보기",
     "loadEarlierTurns": "이전 대화 더 보기",
     "loadingThread": "선택한 대화를 불러오고 있습니다…",

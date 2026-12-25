@@ -20,7 +20,7 @@ describe("resolvePageTitle", () => {
     const titles = TITLED.map((path) => resolvePageTitle(`/${lang}/${path}`));
     for (const title of titles) {
       expect(title.endsWith(` · ${pageTitleBrand(lang)}`)).toBe(true);
-      expect(title.match(/오라이더|Orider/g)).toHaveLength(1);
+      expect(title.match(/오라이더|O-Rider/g)).toHaveLength(1);
       expect(title).not.toMatch(/pageTitle\.|partnership\./);
     }
     expect(new Set(titles).size).toBe(TITLED.length);
@@ -28,7 +28,7 @@ describe("resolvePageTitle", () => {
 
   it("shows the brand once, in the language of the screen", () => {
     expect(resolvePageTitle("/ko/terms")).toBe("서비스 이용약관 · 오라이더");
-    expect(resolvePageTitle("/en/terms")).toBe("Terms of Service · Orider");
+    expect(resolvePageTitle("/en/terms")).toBe("Terms of Service · O-Rider");
   });
 
   it.each(["/ko/activity/abc", "/ko/club/abc", "/ko/course/abc", "/ko", "/ko/unknown", "/terms"])(
