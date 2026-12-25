@@ -5,6 +5,7 @@ import { callApprovedEmbeddedMutation } from '../../embedded/callApprovedActivit
 import { logClientError } from '../../services/errorLogger';
 import { getRuntimeConfig, isEmulatorRuntime, isFunctionsGatewayRuntime } from '../../services/runtimeConfig';
 import { firebaseDiagnosticCode } from '../../utils/firebaseErrors';
+import { cumulativeDistances } from '../courseEngine/geo';
 import { BUILTIN_COURSES, loadBuiltinCoursePlan, type BuiltinCourse } from './builtinCourseCatalog';
 import { indoorCourseIssue, type CourseTrack, type Meeting } from './domain';
 import { applyCoursePlan, clearCourse, readGpxCoursePlan, type CoursePlan } from './meetingCoursePlan';
@@ -21,6 +22,10 @@ export type ServerIndoorCourse = {
   name: string;
   names: Localized;
   descriptions: Localized;
+  /** 소개의 한 줄. 없으면 설명을 보인다. */
+  headlines?: Localized;
+  distanceKm?: number;
+  coverUrl?: string;
 };
 export type IndoorCourse = BuiltinCourse | ServerIndoorCourse;
 export type IndoorCatalog = {
@@ -35,6 +40,16 @@ const CATALOG_TIMEOUT_MS = 5_000;
 const CONTENT_TIMEOUT_MS = 15_000;
 
 const localized = z.object({ ko: z.string().min(1), en: z.string().min(1) }).catchall(z.string());
+const image = z.object({ sha256: z.string().regex(/^[0-9a-f]{64}$/) });
+// 소개는 보기에만 쓴다. 형식이 어긋난 항목은 버리고 코스는 고를 수 있게 둔다.
+const listIntro = z.object({ headline: localized, cover: image.optional().catch(undefined) }).optional().catch(undefined);
+const spotSchema = z.object({
+  atMeters: z.number().nonnegative(), name: localized,
+  text: localized.optional().catch(undefined), photo: image.optional().catch(undefined),
+});
+const packIntro = z.object({
+  story: localized.optional().catch(undefined), spots: z.array(spotSchema).optional().catch(undefined),
+}).optional().catch(undefined);
 const entrySchema = z.object({
   id: z.string().regex(/^[a-z0-9][a-z0-9_]{0,47}$/),
   courseId: z.string().regex(/^builtin_[a-z0-9][a-z0-9_]{0,47}$/),
@@ -42,6 +57,8 @@ const entrySchema = z.object({
   descriptions: localized,
   listed: z.boolean(),
   order: z.number().int(),
+  distanceMeters: z.number().positive().optional().catch(undefined),
+  intro: listIntro,
 });
 const catalogSchema = z.union([
   z.object({ unchanged: z.literal(true), digest: z.string() }),
@@ -55,6 +72,7 @@ const packSchema = z.object({
     longitude: z.number().finite(),
     elevationM: z.number().finite().nullish(),
   })).min(2),
+  intro: packIntro,
 });
 
 type Entry = z.infer<typeof entrySchema>;
@@ -95,6 +113,14 @@ async function readEntries(services: FirebaseServices): Promise<Entry[]> {
   return reply.courses;
 }
 
+/** 소개 사진은 공개 읽기라 토큰 없이 주소로 받는다(orider-g1-web#4806). */
+function courseImageUrl(services: FirebaseServices, photo: { sha256: string } | undefined): string | undefined {
+  const bucket = services.functions?.app.options?.storageBucket;
+  if (!photo || !bucket) return undefined;
+  const origin = isEmulatorRuntime() ? `http://localhost:${import.meta.env.VITE_STORAGE_EMULATOR_PORT || 9199}` : 'https://firebasestorage.googleapis.com';
+  return `${origin}/v0/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(`indoor-course-images/${photo.sha256}.webp`)}?alt=media`;
+}
+
 /** 실패해도 던지지 않는다 — 저장소 목록으로 모임을 만들 수 있어야 한다. */
 export async function loadIndoorCatalog(services: FirebaseServices): Promise<IndoorCatalog> {
   let entries: Entry[];
@@ -106,7 +132,12 @@ export async function loadIndoorCatalog(services: FirebaseServices): Promise<Ind
     return { courses: BUILTIN_COURSES, unlisted: new Set(), reachable: false };
   }
   const listed = entries.filter(entry => entry.listed).sort((a, b) => a.order - b.order)
-    .map(entry => ({ id: entry.courseId, contentId: entry.id, name: entry.names.ko, names: entry.names, descriptions: entry.descriptions }));
+    .map(entry => ({
+      id: entry.courseId, contentId: entry.id, name: entry.names.ko, names: entry.names, descriptions: entry.descriptions,
+      headlines: entry.intro?.headline,
+      distanceKm: entry.distanceMeters === undefined ? undefined : entry.distanceMeters / 1000,
+      coverUrl: courseImageUrl(services, entry.intro?.cover),
+    }));
   return {
     courses: listed.length ? listed : BUILTIN_COURSES,
     unlisted: new Set(entries.filter(entry => !entry.listed).map(entry => entry.courseId)),
@@ -126,21 +157,55 @@ export function officialIndoorCourse(catalog: IndoorCatalog, id: string): Indoor
   return BUILTIN_COURSES.find(course => course.id === id) ?? (catalog.reachable ? 'unavailable' : 'unknown');
 }
 
+const pick = (values: Localized, language: string) => values[language] || values[language.split('-')[0]!] || values.en!;
+
+/** `description` 은 목록의 한 줄이다. 소개의 `headline` 이 있으면 그것을 쓴다. */
 export function indoorCourseText(course: IndoorCourse, language: string, bundled: (key: string) => string): { name: string; description: string } {
   if (!('contentId' in course)) return { name: bundled(course.name), description: bundled(course.description) };
-  const pick = (values: Localized) => values[language] || values[language.split('-')[0]!] || values.en!;
-  return { name: pick(course.names), description: pick(course.descriptions) };
+  return { name: pick(course.names, language), description: pick(course.headlines ?? course.descriptions, language) };
 }
 
-export async function loadIndoorCoursePlan(course: IndoorCourse, services: FirebaseServices): Promise<CoursePlan> {
-  if (!('contentId' in course)) return loadBuiltinCoursePlan(course);
+async function readCourseContent(course: ServerIndoorCourse, services: FirebaseServices) {
   const reply = contentSchema.parse(await within(CONTENT_TIMEOUT_MS, call(services, 'getIndoorContent', { id: course.contentId })));
   const pack = packSchema.parse(JSON.parse(reply.packJson));
   if (pack.courseId !== course.id) throw new Error('indoor-course/content-mismatch');
   // GPX 업로드·저장소 코스와 같은 파싱·간소화를 거쳐야 저장된 경로와 비교할 수 있다.
   const points = pack.points.map(point => `<trkpt lat="${point.latitude}" lon="${point.longitude}">${
     point.elevationM === null || point.elevationM === undefined ? '' : `<ele>${point.elevationM}</ele>`}</trkpt>`).join('');
-  const plan = readGpxCoursePlan(`<gpx><trk><trkseg>${points}</trkseg></trk></gpx>`, `${course.contentId}.gpx`);
+  return { intro: pack.intro, plan: readGpxCoursePlan(`<gpx><trk><trkseg>${points}</trkseg></trk></gpx>`, `${course.contentId}.gpx`) };
+}
+
+export type IndoorCourseDetail = {
+  distanceKm: number;
+  elevationGainM?: number;
+  /** 거리·고도(m). 고도가 빠진 점이 있으면 비운다. */
+  profile: { distance: number; elevation: number }[];
+  story?: string;
+  spots: { atMeters: number; name: string; text?: string; photoUrl?: string }[];
+};
+
+/** 펼친 코스의 본문. 거리·고도는 가져올 때와 같은 파싱 결과를 쓴다. */
+export async function loadIndoorCourseDetail(course: ServerIndoorCourse, services: FirebaseServices, language: string): Promise<IndoorCourseDetail> {
+  const { intro, plan } = await readCourseContent(course, services);
+  const track = plan.track!;
+  const distances = cumulativeDistances(track.points);
+  const profile = track.elevationProfile ?? (track.points.every(point => point.ele !== undefined)
+    ? track.points.map((point, index) => ({ distance: distances[index]!, elevation: point.ele! })) : []);
+  return {
+    distanceKm: track.distanceKm,
+    elevationGainM: plan.elevationGainM,
+    profile,
+    story: intro?.story && pick(intro.story, language),
+    spots: (intro?.spots ?? []).map(spot => ({
+      atMeters: spot.atMeters, name: pick(spot.name, language),
+      text: spot.text && pick(spot.text, language), photoUrl: courseImageUrl(services, spot.photo),
+    })),
+  };
+}
+
+export async function loadIndoorCoursePlan(course: IndoorCourse, services: FirebaseServices): Promise<CoursePlan> {
+  if (!('contentId' in course)) return loadBuiltinCoursePlan(course);
+  const { plan } = await readCourseContent(course, services);
   const segments = plan.segments.map(segment => ({ ...segment, name: segment.name.replace(`${course.contentId} · `, `${course.name} · `) }));
   return { ...plan, segments, source: { kind: 'builtin', id: course.id, name: course.name } };
 }

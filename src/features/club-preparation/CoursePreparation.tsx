@@ -21,7 +21,8 @@ import {
   readSegmentCoursePlan,
   type CoursePlan,
 } from "./meetingCoursePlan";
-import { indoorCourseText, loadIndoorCatalog, loadIndoorCoursePlan, type IndoorCatalog, type IndoorCourse } from "./indoorCourseCatalog";
+import IndoorCourseCard from "./IndoorCourseCard";
+import { loadIndoorCatalog, loadIndoorCoursePlan, type IndoorCatalog, type IndoorCourse } from "./indoorCourseCatalog";
 import { useTranslation } from "react-i18next";
 import MeetingSegmentPicker from "./MeetingSegments";
 import CourseStartLink from "./CourseStartLink";
@@ -520,27 +521,17 @@ function CoursePreparationContent({ meeting, onChange, onBusyChange, initialMode
           <p className="cp-muted">
             {mt("앱에 들어 있는 실내 코스예요. 실내 모임은 참석자 모두 이 코스 위를 함께 달립니다.")}
           </p>
-          {!indoorCatalog ? <p role="status">{mt("코스를 불러오고 있어요.")}</p> : <ul className="cp-saved-courses">
-            {indoorCatalog.courses.map((course) => {
-              const text = indoorCourseText(course, i18n.language, mt);
-              return (
-                <li key={course.id}>
-                  <div>
-                    <strong>{text.name}</strong>
-                    <p className="cp-muted">{text.description}</p>
-                  </div>
-                  <Button
-                    size="sm"
-                    touchHeight
-                    loading={importingCourse === course.id}
-                    disabled={importingCourse !== null}
-                    onClick={() => void importBuiltin(course)}
-                  >
-                    {mt("이 코스 가져오기")}
-                  </Button>
-                </li>
-              );
-            })}
+          {!indoorCatalog ? <p role="status">{mt("코스를 불러오고 있어요.")}</p> : <ul className="cp-saved-courses cp-indoor-courses">
+            {indoorCatalog.courses.map((course) => (
+              <IndoorCourseCard
+                key={course.id}
+                course={course}
+                language={i18n.language}
+                loading={importingCourse === course.id}
+                disabled={importingCourse !== null}
+                onImport={() => void importBuiltin(course)}
+              />
+            ))}
           </ul>}
         </div>
       )}

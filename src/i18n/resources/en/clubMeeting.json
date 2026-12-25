@@ -1033,5 +1033,14 @@
       "reservationStatus": "Registration status",
       "scheduleStatus": "Departure status"
     }
-  }
+  },
+  "코스 자세히 보기": "Course details",
+  "상승고도": "Elevation gain",
+  "지형": "Terrain",
+  "평지": "Flat",
+  "구릉": "Rolling",
+  "볼거리": "Highlights",
+  "코스 소개를 불러오지 못했어요.": "Couldn't load the course details.",
+  "코스 소개 다시 불러오기": "Retry course details",
+  "코스 소개를 불러오고 있어요.": "Loading course details."
 }
