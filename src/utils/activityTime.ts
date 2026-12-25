@@ -11,13 +11,20 @@ export { resolveDuration, type ResolvedDuration } from "@shared/analysis/activit
  * @param distanceM 거리(m)
  * @param resolved resolveDuration 결과
  * @param fallbackKph 전환 안 했을 때 쓸 기존 평균 속도(km/h)
+ * @param saved fallbackKph 가 저장 지표의 평균 속도면 true — 상세와 같은 값이 되도록 다시 계산하지 않는다.
  */
-export function resolveAvgSpeedKph(distanceM: number, resolved: ResolvedDuration, fallbackKph: number, stravaRecord?: StravaSummaryV1 | null): number {
+export function resolveAvgSpeedKph(distanceM: number, resolved: ResolvedDuration, fallbackKph: number, stravaRecord?: StravaSummaryV1 | null, saved = false): number {
   if (stravaRecord) return stravaRecord.average_speed == null ? NaN : stravaRecord.average_speed * 3.6;
+  if (saved) return fallbackKph;
   if (resolved.displayMs > 0 && distanceM > 0) {
     return (distanceM / 1000) / (resolved.displayMs / 3_600_000);
   }
   return fallbackKph;
+}
+
+/** 피드 응답의 summary 가 저장 지표(`activity_metrics`)로 만들어졌는지. */
+export function hasSavedMetrics(activity: unknown): boolean {
+  return !!(activity as { discoveryFacts?: { metrics?: unknown } }).discoveryFacts?.metrics;
 }
 
 /** 표시 시간의 출처만 구분하며 시간 계산은 변경하지 않는다. */
