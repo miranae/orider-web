@@ -1016,6 +1016,12 @@ export default function EmbeddedBootstrapRoot({
       event.preventDefault();
       return;
     }
+    // 앱이 할 수 없는 동작(파일 저장 등)은 같은 origin 이어도 외부 브라우저로 넘긴다.
+    if (anchor.hasAttribute("data-embedded-open-external")) {
+      event.preventDefault();
+      safeSend("navigation.openExternal", { url: destination.toString() });
+      return;
+    }
     if (destination.origin === window.location.origin && !isManualPath(destination.pathname) && !(externalNoticesEnabled() && isExternalNoticePath(destination.pathname))) {
       const path = `${destination.pathname}${destination.search}${destination.hash}`;
       const internal = embeddedInternalDestination(location.pathname, path, location.search);

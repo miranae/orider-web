@@ -68,6 +68,7 @@
     "retry": "다시 확인",
     "addCalendar": "캘린더에 추가",
     "calendarHelp": "예상 일정은 4시간입니다. 이후 변경이나 취소는 캘린더에 자동 반영되지 않아요.",
+    "calendarBrowserHelp": "앱에서는 일정 파일을 저장할 수 없어요. 브라우저에서 로그인한 뒤 ‘캘린더에 추가’를 눌러 주세요.",
     "calendarError": "일정 파일을 내려받지 못했어요.",
     "openBrowser": "외부 브라우저에서 열기",
     "firstMeeting": "첫 모임 열기",

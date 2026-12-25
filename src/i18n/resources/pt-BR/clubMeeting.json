@@ -68,6 +68,7 @@
     "retry": "Verificar novamente",
     "addCalendar": "Adicionar ao calendário",
     "calendarHelp": "A duração estimada é de quatro horas. Alterações e cancelamentos não atualizam seu calendário automaticamente.",
+    "calendarBrowserHelp": "O app não consegue salvar arquivos de calendário. Entre pelo navegador e toque em “Adicionar ao calendário”.",
     "calendarError": "Não foi possível baixar o arquivo de calendário.",
     "openBrowser": "Abrir no navegador externo",
     "firstMeeting": "Abrir o primeiro encontro",

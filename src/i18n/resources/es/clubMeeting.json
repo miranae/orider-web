@@ -68,6 +68,7 @@
     "retry": "Volver a comprobar",
     "addCalendar": "Añadir al calendario",
     "calendarHelp": "La duración estimada es de cuatro horas. Los cambios y las cancelaciones no se actualizan automáticamente en el calendario.",
+    "calendarBrowserHelp": "La app no puede guardar archivos de calendario. Inicia sesión en el navegador y pulsa «Añadir al calendario».",
     "calendarError": "No se pudo descargar el archivo de calendario.",
     "openBrowser": "Abrir en un navegador externo",
     "firstMeeting": "Abrir la primera quedada",

@@ -68,6 +68,7 @@
     "retry": "Check again",
     "addCalendar": "Add to calendar",
     "calendarHelp": "The event is set to an estimated four hours. Changes and cancellations will not update your calendar automatically.",
+    "calendarBrowserHelp": "The app can't save calendar files. Sign in from your browser, then tap “Add to calendar”.",
     "calendarError": "Could not download the calendar file.",
     "openBrowser": "Open in external browser",
     "firstMeeting": "Open your first meeting",
