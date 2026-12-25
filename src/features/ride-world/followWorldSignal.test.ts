@@ -61,3 +61,51 @@ it("한동안 유지된 연결이 닫히면 재연결 간격을 처음으로 되
   expect(FakeSocket.all).toHaveLength(4);
   stop();
 });
+
+it("연결이 성립한 뒤 토큰 만료(4001)로 닫히면 보고하지 않고 다시 연결한다", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("WebSocket", FakeSocket);
+  const disconnected = vi.fn();
+  const report = vi.fn();
+  const stop = followWorldSignal("wss://world.test/notification-signals", async () => ({}), () => true, disconnected, report);
+  await vi.advanceTimersByTimeAsync(0);
+  FakeSocket.all[0]!.emit("open");
+  FakeSocket.all[0]!.emit("message", { data: "{}" });
+  FakeSocket.all[0]!.emit("close", { code: 4001 });
+  expect(report).not.toHaveBeenCalled();
+  expect(disconnected).toHaveBeenCalledExactlyOnceWith(4001);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(FakeSocket.all).toHaveLength(2);
+  stop();
+});
+
+it("첫 신호 전에 4001 로 닫히면 보고한다", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("WebSocket", FakeSocket);
+  const report = vi.fn();
+  const stop = followWorldSignal("wss://world.test/notification-signals", async () => ({}), () => true, () => {}, report);
+  await vi.advanceTimersByTimeAsync(0);
+  FakeSocket.all[0]!.emit("open");
+  FakeSocket.all[0]!.emit("close", { code: 4001 });
+  expect(report).toHaveBeenCalledExactlyOnceWith("RideWorld.signalClosed", expect.any(Error),
+    expect.objectContaining({ code: 4001, connectedMs: null }));
+  stop();
+});
+
+it("비정상 종료(1006) 보고에 탭 표시 상태·네트워크 상태·연결 유지 시간을 담는다", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("WebSocket", FakeSocket);
+  vi.stubGlobal("document", { visibilityState: "hidden" });
+  vi.stubGlobal("navigator", { onLine: false });
+  const report = vi.fn();
+  const stop = followWorldSignal("wss://world.test/notification-signals", async () => ({}), () => true, () => {}, report);
+  await vi.advanceTimersByTimeAsync(0);
+  FakeSocket.all[0]!.emit("open");
+  FakeSocket.all[0]!.emit("message", { data: "{}" });
+  await vi.advanceTimersByTimeAsync(1500);
+  FakeSocket.all[0]!.emit("close", { code: 1006 });
+  expect(report).toHaveBeenCalledExactlyOnceWith("RideWorld.signalClosed", expect.any(Error), {
+    endpoint: "wss://world.test/notification-signals", code: 1006, visibility: "hidden", online: false, connectedMs: 1500,
+  });
+  stop();
+});
