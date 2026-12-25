@@ -68,6 +68,7 @@
     "retry": "再次確認",
     "addCalendar": "加入行事曆",
     "calendarHelp": "預計時間為四小時。後續變更或取消不會自動更新至行事曆。",
+    "calendarBrowserHelp": "應用程式無法儲存行事曆檔案。請在瀏覽器登入後點選「加入行事曆」。",
     "calendarError": "無法下載行事曆檔案。",
     "openBrowser": "在外部瀏覽器開啟",
     "firstMeeting": "開第一場聚會",

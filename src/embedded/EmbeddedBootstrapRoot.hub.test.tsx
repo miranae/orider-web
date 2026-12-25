@@ -71,6 +71,8 @@ function hubSurfaceMock(testId: string) {
         <output data-testid="hub-history">{action} {search} {state?.marker}</output>
         <a href="https://example.com/rules">external</a>
         <a href="/web-manual/ja/ch06-advanced.html#s6-3">localized manual</a>
+        {testId === "explore-surface" && <MeetingCalendar groupId="club-1" eventId="meeting-1"
+          meeting={{ ...newClubMeeting(), title: "모임", date: "2099-11-15", time: "09:00" }} />}
       </div>;
     },
   };
@@ -161,6 +163,8 @@ vi.mock("../components/settings/PaneEquipment", () => ({
   PaneEquipment: () => <div data-testid="pane-equipment" />,
 }));
 
+import MeetingCalendar from "../features/club-preparation/MeetingCalendar";
+import { newClubMeeting } from "../features/club-preparation/meetingCopy";
 import EmbeddedBootstrapRoot, { type EmbeddedSurfaceKind } from "./EmbeddedBootstrapRoot";
 import { isEmbeddedRoutePath } from "../App";
 
@@ -925,5 +929,14 @@ describe("app tab hub embeds", () => {
       payload: { url: window.location.origin + "/web-manual/ja/ch06-advanced.html#s6-3" },
       requestId: undefined,
     });
+
+    // 앱은 일정 파일을 저장하지 못하므로 같은 origin 모임 주소를 외부 브라우저로 넘긴다.
+    const meetingStart = bridge.sent.length;
+    fireEvent.click(screen.getByRole("link", { name: /브라우저|browser/i }));
+    expect(bridge.sent.slice(meetingStart).filter(item => item.type.startsWith("navigation.open"))).toEqual([{
+      type: "navigation.openExternal",
+      payload: { url: expect.stringMatching(new RegExp(`^${window.location.origin}/(ko|en)/club/club-1/meetings/meeting-1$`)) },
+      requestId: undefined,
+    }]);
   });
 });

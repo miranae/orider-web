@@ -25,12 +25,16 @@ export default function MeetingCalendar({ groupId, eventId, meeting }: {
       setFailed(true);
     }
   };
+  // 앱 웹뷰는 일정 파일을 저장하지 못한다. 브라우저에서 같은 모임을 열어 저장한다.
+  if (embedded) return <Stack>
+    <a className={buttonClass({ variant: "secondary" })} href={url} data-embedded-open-external>
+      {t("journey.openBrowser")}
+    </a>
+    <p>{t("journey.calendarBrowserHelp")}</p>
+  </Stack>;
   return <Stack>
     <Button variant="secondary" onClick={save}>{t("journey.addCalendar")}</Button>
     <p>{t("journey.calendarHelp")}</p>
     {failed && <p role="alert">{t("journey.calendarError")}</p>}
-    {embedded && <a className={buttonClass({ variant: "ghost" })} href={url} data-embedded-public-browser target="_blank" rel="noreferrer">
-      {t("journey.openBrowser")}
-    </a>}
   </Stack>;
 }
