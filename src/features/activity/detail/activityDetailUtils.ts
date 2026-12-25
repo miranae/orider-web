@@ -13,22 +13,6 @@ export function getSportCategory(type?: string | null): SportCategory {
   return "other";
 }
 
-export function formatPace(kmh: number): string {
-  if (kmh <= 0) return "-";
-  const minPerKm = 60 / kmh;
-  const mins = Math.floor(minPerKm);
-  const secs = Math.round((minPerKm - mins) * 60);
-  return `${mins}'${secs.toString().padStart(2, "0")}"`;
-}
-
-export function formatSwimPace(kmh: number): string {
-  if (kmh <= 0) return "-";
-  const minPer100m = 60 / kmh / 10;
-  const mins = Math.floor(minPer100m);
-  const secs = Math.round((minPer100m - mins) * 60);
-  return `${mins}'${secs.toString().padStart(2, "0")}"`;
-}
-
 export function formatDuration(ms: number): string {
   const hours = Math.floor(ms / 3600000);
   const minutes = Math.floor((ms % 3600000) / 60000);

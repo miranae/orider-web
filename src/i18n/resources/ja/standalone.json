@@ -60,8 +60,6 @@
   "share_open_app": "Oriderアプリで開く・インストール: {{links}}",
   "share_app_stores": "Oriderアプリ: {{links}}",
   "story_photo_upload_limit": "1つのアクティビティにつき写真は最大{{count}}枚までアップロードできます。",
-  "story_photo_duration_minutes": "{{minutes}}分",
-  "story_photo_duration_hours": "{{hours}}時間{{minutes}}分",
   "virtual_power_eyebrow": "公開計算機",
   "virtual_power_title": "バーチャルパワー · FTP推定ツール",
   "virtual_power_desc": "速度・勾配・体重だけで、検証済みのOriderのバーチャルパワー計算を体験できます。ログインなしで予想ワット数、TSS、20分FTP推定値を確認できます。",

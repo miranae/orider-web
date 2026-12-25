@@ -23,6 +23,7 @@ import { useActivityMetrics, type ActivityMetricsDoc, type UseActivityMetricsSta
 import { ActivityAnalysisSignInCard } from "../features/activity/detail/ActivityDetailStates";
 import RunAnalysisPanel from "./activity/RunAnalysisPanel";
 import ServerMetricsBanner from "./activity/ServerMetricsBanner";
+import { formatActivityDuration } from "../utils/activitySummaryFormat";
 import { buildCyclingDynamicsCards, type CyclingDynamicsCardDescriptor } from "../features/activity/detail/cyclingDynamicsPresentation";
 import { LocalizedLink as Link } from "./LocalizedLink";
 import { FOCUS_TARGETS, thresholdSettingsHref, withFocus } from "../services/focusTarget";
@@ -138,14 +139,6 @@ function formatDuration(sec: number): string {
   const s = Math.floor(sec % 60);
   if (h > 0) return `${h}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
   return `${m}:${s.toString().padStart(2, "0")}`;
-}
-
-/** 시:분:초 (시간이 0이어도 0:mm:ss로 강제) */
-function formatHms(sec: number): string {
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = Math.floor(sec % 60);
-  return `${h}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
 }
 
 function formatPace(secPerKm: number): string {
@@ -669,7 +662,7 @@ export default function AnalysisTab({
           {sm?.sufferScore != null && (
             <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="rose" label={t("analysis.metric.sufferScore")} value={Math.round(sm.sufferScore).toString()} description={t("analysis.metric.sufferScoreDesc")} tooltip={t("analysis.glossary.sufferScore")} />
           )}
-          <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="aqua" label={t("analysis.metric.duration")} value={durationSec > 0 ? formatHms(durationSec) : null} description={t("analysis.metric.durationDesc")} tooltip={t("analysis.glossary.duration")} />
+          <MetricCard hideUnavailable={!!integratedPresentation || !!renderSections} color="aqua" label={t("analysis.metric.duration")} value={durationSec > 0 ? formatActivityDuration(durationSec) : null} description={t("analysis.metric.durationDesc")} tooltip={t("analysis.glossary.duration")} />
         </div>
       </div>
 

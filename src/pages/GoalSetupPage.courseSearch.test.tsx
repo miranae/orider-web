@@ -38,4 +38,16 @@ describe("GoalSetupPage course search", () => {
 
     expect(await screen.findByRole("button", { name: /남산 업힐/ })).toBeInTheDocument();
   });
+
+  it("finds my private course by the middle of a word even when it is not loaded", async () => {
+    setCollectionDocs("courses", [{ id: "loaded", ...course }]);
+    setCallableImplementation("listPublicCourses", async () => ({ data: { rows: [], nextCursor: null } }));
+    renderWithProviders(<GoalSetupPage />, { authenticated: true, route: "/ko/goal-setup?sport=bike" });
+    const input = await screen.findByRole("searchbox");
+    setCollectionDocs("courses", [{ id: "private", ...course, name: "우리동네순환길", creatorId: "test-uid", visibility: "private" }]);
+
+    fireEvent.change(input, { target: { value: "순환" } });
+
+    expect(await screen.findByRole("button", { name: /우리동네순환길/ })).toBeInTheDocument();
+  });
 });

@@ -29,7 +29,7 @@ import { applyCourseRoute, type IndoorRouteChoice } from "./indoorCourseCatalog"
 import IndoorRouteNotice from "./IndoorRouteNotice";
 import CoursePreview, { CourseSummary } from "./CoursePreview";
 import { readMeetingChoices, rememberMeetingChoice } from "./meetingChoices";
-import { clearDraft, draftScope, readDraft, rememberSourceDraftDate, sourceMeetingDraftNamespace, writeDraft } from "./meetingDrafts";
+import { clearDraft, draftScope, draftVersion, readDraft, rememberSourceDraftDate, sourceMeetingDraftNamespace, writeDraft } from "./meetingDrafts";
 import MeetingDateTimePicker from "./MeetingDateTimePicker";
 import { isMeetingStartNotFuture, meetingStartMs, meetingDateTimeLabel, shiftMeetingTime } from "./meetingSchedule";
 import { revealFocusTarget } from "../../services/focusTarget";
@@ -420,6 +420,12 @@ export default function MeetingForm({
   // 버린 초안은 화면이 닫히기 전의 자동 저장으로 되살아나지 않는다.
   const discardedRef = useRef(false);
   const discardRequest = useRef<AbortController | null>(null);
+  // 저장 응답을 기다리는 중 이 화면을 떠났는지 구분한다.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   useEffect(() => () => discardRequest.current?.abort(), []);
   const discardDraft = async () => {
     if (discardRequest.current) return;
@@ -548,12 +554,14 @@ export default function MeetingForm({
     // 성공하면 다시 켜지 않는다 — 상세로 넘어가지 못하고 이 화면에 남아도 같은 모임을 또 만들지 않게(#2362).
     let saved = false;
     try {
+      const submittedDraft = conversion ? null : draftVersion(scope);
       if (conversion) await conversion.save(conversion.scheduleNote ? { ...meetingToSave(), description } : meetingToSave(), sourceDirect);
       else if (indoorFollowUp) await onSave(meetingToSave(), baseRevision, originalCourseId);
       else if (capacityImpact) await onSave(meetingToSave(), baseRevision, undefined, capacityImpact);
       else await onSave(meetingToSave(), baseRevision);
       saved = true;
-      if (!conversion) clearDraft(scope);
+      // 화면을 떠난 뒤 온 응답은 다시 들어와 새로 쓴 초안을 지우지 않는다.
+      if (!conversion && (mountedRef.current || draftVersion(scope) === submittedDraft)) clearDraft(scope);
     } catch (error) {
       if (indoorFollowUp && error instanceof IndoorFollowUpCourseChanged) {
         setDraft(current => clearCourse(current));

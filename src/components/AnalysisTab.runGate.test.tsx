@@ -386,7 +386,7 @@ it.each(["ko", "en"] as const)("긴 분석 숫자와 단위를 중간에서 나�
   state.metrics = gpsOnlyRunMetrics();
   Object.assign(state.metrics.metrics!, { discipline: "bike", durationSec: 2405, avgPower: 140, np: 160, contextSnapshot: { weightKg: 80 }, powerZoneSec: [], hrZoneSec: [], runMetrics: null, splits: [] });
   render(<ThemeProvider><OriderThemeProvider><AnalysisTab sport="ride" isOwner streams={{ time: [], distance: [] } as unknown as ActivityStreams} /></OriderThemeProvider></ThemeProvider>);
-  for (const text of ["0:40:05", "1.75"]) {
+  for (const text of ["40:05", "1.75"]) {
     const value = screen.getByText(text);
     expect(value).toHaveStyle({ whiteSpace: "nowrap", flexShrink: 0 });
     expect(value.parentElement).toHaveStyle({ flexWrap: "wrap" });
