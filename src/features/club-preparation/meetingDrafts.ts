@@ -211,6 +211,10 @@ export function readSourceCancellation(articleNamespace: string): string | undef
   return localStorage.getItem(`${PREFIX}${articleNamespace}.cancelled`) ?? undefined;
 }
 
+export function forgetSourceCancellation(articleNamespace: string): void {
+  localStorage.removeItem(`${PREFIX}${articleNamespace}.cancelled`);
+}
+
 export function rememberSourceCancellation(articleNamespace: string, date: string): void {
   localStorage.setItem(`${PREFIX}${articleNamespace}.cancelled`, date);
 }

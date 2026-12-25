@@ -23,12 +23,7 @@ import { fmtIsoLocal, isClosed, isRegistrationTimeOpen, normalizeStartTime } fro
 import { localeTag } from "../../utils/localeDate";
 import { Button, Card, Chip, Text, Input } from "../../theme/components";
 import {
-  ABO_TYPES,
   SHIRT_SIZES,
-  composeBloodType,
-  parseBloodType,
-  type BloodComponents,
-  type BloodType,
   type Gender,
   type ShirtSize,
 } from "../../features/event/register/eventRegistrationUtils";
@@ -64,13 +59,11 @@ interface FormData {
   name: string;
   birth: string;
   gender: Gender;
-  bloodType: BloodType;
   phone: string;
   shirtSize: ShirtSize;
   emName: string;
   emRel: string;
   emPhone: string;
-  medical: string;
   agreements: {
     terms: boolean;
     privacy: boolean;
@@ -86,13 +79,11 @@ function emptyRegistrationForm(): FormData {
     name: "",
     birth: "",
     gender: "",
-    bloodType: "",
     phone: "",
     shirtSize: "M",
     emName: "",
     emRel: "",
     emPhone: "",
-    medical: "",
     agreements: { terms: false, privacy: false, liability: false, marketing: false },
     payMethod: "card",
   };
@@ -395,8 +386,6 @@ export default function EventRegisterPage() {
           gender: data.gender || undefined,
           phone: data.phone.trim() || undefined,
           shirtSize: data.shirtSize || undefined,
-          medical: data.medical.trim() || undefined,
-          bloodType: data.bloodType.trim() || undefined,
         },
         emergencyContact: {
           name: data.emName.trim() || undefined,
@@ -789,120 +778,6 @@ export default function EventRegisterPage() {
                 </Field>
               </div>
 
-              <Field label={t("register.fieldBloodType")} sub={t("register.bloodTypeSub")}>
-                {(() => {
-                  const parts = parseBloodType(data.bloodType);
-                  const isCustom = !!parts.custom;
-                  const setParts = (next: BloodComponents) =>
-                    setData({ ...data, bloodType: composeBloodType(next) });
-                  return (
-                    <div className="flex flex-col" style={{ gap: 'var(--space-2)' }}>
-                      {/* ABO 4형 */}
-                      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "var(--space-1-5)" }}>
-                        {ABO_TYPES.map((abo) => {
-                          const active = parts.abo === abo;
-                          return (
-                            <Button
-                              key={abo}
-                              type="button"
-                              onClick={() => setParts({ abo: active ? "" : abo, rh: active ? "" : parts.rh, custom: "" })}
-                              aria-pressed={active}
-                              disabled={isCustom}
-                              style={{
-                                padding: "9px 10px",
-                                fontSize: "var(--fs-xs)",
-                                borderRadius: "var(--r-sm)",
-                                fontFamily: "var(--font-mono)",
-                                background: active ? "var(--bg-3)" : "var(--bg-2)",
-                                color: active ? "var(--ink-0)" : "var(--ink-3)",
-                                border: `1px solid ${active ? "var(--ink-3)" : "var(--line-soft)"}`,
-                                cursor: isCustom ? "not-allowed" : "pointer",
-                                opacity: isCustom ? 0.4 : 1,
-                              }}
-                            >
-                              {abo}
-                            </Button>
-                          );
-                        })}
-                      </div>
-                      {/* Rh +/- (ABO 선택 후만 활성) */}
-                      <div className="flex items-center" style={{ gap: "var(--space-1-5)" }}>
-                        <span style={{ fontSize: "var(--fs-xs)", color: "var(--ink-3)", minWidth: 28 }}>Rh</span>
-                        {(["+", "-"] as const).map((rh) => {
-                          const active = parts.rh === rh;
-                          const enabled = !!parts.abo && !isCustom;
-                          return (
-                            <Button
-                              key={rh}
-                              type="button"
-                              onClick={() => enabled && setParts({ ...parts, rh: active ? "" : rh })}
-                              aria-pressed={active}
-                              disabled={!enabled}
-                              style={{
-                                padding: "7px 18px",
-                                fontSize: "var(--fs-xs)",
-                                borderRadius: "var(--r-sm)",
-                                fontFamily: "var(--font-mono)",
-                                background: active ? "var(--bg-3)" : "var(--bg-2)",
-                                color: active ? "var(--ink-0)" : "var(--ink-3)",
-                                border: `1px solid ${active ? "var(--ink-3)" : "var(--line-soft)"}`,
-                                cursor: enabled ? "pointer" : "not-allowed",
-                                opacity: enabled ? 1 : 0.4,
-                              }}
-                            >
-                              {rh}
-                            </Button>
-                          );
-                        })}
-                        {parts.abo && parts.rh && (
-                          <span
-                            style={{
-                              marginLeft: "auto",
-                              fontSize: "var(--fs-xs)",
-                              color: "var(--ink-3)",
-                              fontFamily: "var(--font-mono)",
-                            }}
-                          >
-                            {t("register.bloodSelected")}: <span style={{ color: "var(--ink-0)" }}>{parts.abo}{parts.rh}</span>
-                          </span>
-                        )}
-                      </div>
-                      {/* 특이 혈액형 */}
-                      <div className="flex items-center" style={{ gap: "var(--space-1-5)" }}>
-                        <Button
-                          type="button"
-                          onClick={() => setParts({ abo: "", rh: "", custom: isCustom ? "" : (parts.custom || " ") })}
-                          aria-pressed={isCustom}
-                          style={{
-                            padding: "9px 14px",
-                            fontSize: "var(--fs-xs)",
-                            borderRadius: "var(--r-sm)",
-                            background: isCustom ? "var(--bg-3)" : "var(--bg-2)",
-                            color: isCustom ? "var(--ink-0)" : "var(--ink-3)",
-                            border: `1px solid ${isCustom ? "var(--ink-3)" : "var(--line-soft)"}`,
-                            cursor: "pointer",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {t("register.bloodRare")}
-                        </Button>
-                        {isCustom && (
-                          <Input
-                            type="text"
-                            value={parts.custom.trim()}
-                            onChange={(e) => setParts({ abo: "", rh: "", custom: e.target.value.slice(0, 32) })}
-                            placeholder={t("register.bloodRarePh")}
-                            maxLength={32}
-                            style={{ ...fieldStyle, flex: 1 }}
-                            autoFocus
-                          />
-                        )}
-                      </div>
-                    </div>
-                  );
-                })()}
-              </Field>
-
               <Field label={t("register.fieldShirtSize")}>
                 <div className="flex" style={{ gap: "var(--space-1-5)" }}>
                   {SHIRT_SIZES.map((s) => {
@@ -970,16 +845,6 @@ export default function EventRegisterPage() {
                   />
                 </div>
               </div>
-
-              <Field label={t("register.fieldMedical")} sub={t("register.medicalSub")}>
-                <Input
-                  type="text"
-                  value={data.medical}
-                  onChange={(e) => setData({ ...data, medical: e.target.value })}
-                  placeholder={t("register.phMedical")}
-                  style={fieldStyle}
-                />
-              </Field>
             </div>
           )}
 

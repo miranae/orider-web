@@ -209,3 +209,15 @@ it("가이드가 따라가던 참가자의 신호가 늦어지면 마커를 두�
   expect(mapMounts.count).toBe(mounted);
   expect(renderEventMap.mock.lastCall![0].locations.map((row: {uid: string}) => row.uid)).toContain("rider-two");
 });
+
+it("코스 없는 관전에서 위치가 잠시 비어도 지도를 다시 만들지 않는다", () => {
+  const fixture = spectatorFixture(100000);
+  const free = {...fixture, course: null, locations: fixture.locations.map(rider => ({...rider, courseId: null}))};
+  const element = (snapshot: typeof free) => <MeetingSpectatorView snapshot={snapshot} now={100000} receivedAt={100000} en={false} />;
+  const view = renderWithProviders(element(free));
+  const mounted = mapMounts.count;
+  view.rerender(element({...free, locations: []}));
+  expect(screen.getByRole("button", {name: /^지도 선택/})).toBeInTheDocument();
+  view.rerender(element(free));
+  expect(mapMounts.count).toBe(mounted);
+});

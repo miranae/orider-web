@@ -62,6 +62,10 @@ export default function MeetingSpectatorView({snapshot, now, receivedAt, en, pre
       camera.current = null;
     }
   }, [mapTarget, cameraTargetGone, snapshot.guideView]);
+  // 코스 없는 관전은 위치가 잠시 비어도 지도를 유지해 사용자가 옮긴 화면을 지킨다. 가이드 보기는 이전 위치에 머물지 않게 그대로 내린다.
+  const [keepMap, setKeepMap] = useState(false);
+  const nextKeepMap = !snapshot.guideView && (keepMap || riders.length > 0);
+  if (nextKeepMap !== keepMap) setKeepMap(nextKeepMap);
   const locations: LocationData[] = riders.filter(r => r.uid === mapTarget || visible.some(p => p.uid === r.uid)).map(r => ({uid: r.uid, lat: r.lat, lng: r.lng, displayName: r.displayName,
     sampledAtMs: onParticipantSamplesRendered ? r.sampledAtMs : undefined,
     speedAvailable: r.speedMps !== null, distanceAvailable: r.progressM !== null,
@@ -129,7 +133,7 @@ export default function MeetingSpectatorView({snapshot, now, receivedAt, en, pre
     {snapshot.status === "CANCELLED" ? <Card><h2>{clubText("meetingSpectatorViewCopy.this_meeting_was_cancelled")}</h2><Link to={`/club/${snapshot.groupId}/meetings/${snapshot.eventId}`}>{clubText("meetingSpectatorViewCopy.view_meeting_details")}</Link></Card> : finished ? <Card><h2>{clubText("meetingSpectatorViewCopy.this_meeting_has_ended")}</h2><p>{clubText("meetingSpectatorViewCopy.record_uploads_and_results_may_take")}</p>
       <Link to={`/club/${snapshot.groupId}/meetings/${snapshot.eventId}#meeting-results`}>{clubText("meetingSpectatorViewCopy.view_meeting_results")}</Link>{" · "}<Link to={`/club/${snapshot.groupId}/rides`}>{clubText("meetingSpectatorViewCopy.group_ride_recordings")}</Link></Card> : <div className="club-live-workspace">
       {/* 코스 없는 야외 모임도 위치가 오면 지도를 보여 준다(#4215). */}
-      <div className="club-live-stage" ref={liveStage}>{(snapshot.course || riders.length > 0) && <Card><div className="club-live-heading">{snapshot.course ? <div><div className="club-live-title-action"><h2>{snapshot.course.name}</h2>
+      <div className="club-live-stage" ref={liveStage}>{(snapshot.course || riders.length > 0 || nextKeepMap) && <Card><div className="club-live-heading">{snapshot.course ? <div><div className="club-live-title-action"><h2>{snapshot.course.name}</h2>
           {/* 코스 전체 보기는 글자 버튼 대신 코스 이름 옆 작은 맞춤 아이콘으로 둔다(코스맵의 전체 경로 보기와 같은 모양). */}
           <IconButton size="sm" variant="ghost" aria-label={clubText("meetingSpectatorViewCopy.show_entire_course")} title={clubText("meetingSpectatorViewCopy.show_entire_course")} icon={<LocateFixed size={ICON_SIZE.sm} />} onClick={() => { update({mapMode: "course"}); setMapRevision(v => v + 1); }} /></div>
           <p>{(snapshot.course.distanceM / 1000).toFixed(1)} km</p></div> : <h2>{clubText("meetingSpectatorViewCopy.rider_positions_on_map")}</h2>}</div>

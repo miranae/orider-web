@@ -60,8 +60,6 @@
   "share_open_app": "在 Orider App 開啟或安裝：{{links}}",
   "share_app_stores": "Orider App：{{links}}",
   "story_photo_upload_limit": "每筆活動最多可上傳 {{count}} 張相片。",
-  "story_photo_duration_minutes": "{{minutes}} 分鐘",
-  "story_photo_duration_hours": "{{hours}} 小時 {{minutes}} 分鐘",
   "virtual_power_eyebrow": "公共計算機",
   "virtual_power_title": "虛擬功率・FTP 估算器",
   "virtual_power_desc": "只需速度、坡度與體重，即可體驗經過驗證的 Orider 虛擬功率計算。無需登入即可查看預估瓦數、TSS 與 20 分鐘 FTP 估算值。",

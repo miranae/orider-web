@@ -8,7 +8,7 @@ import GlossaryText from "../common/GlossaryText";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { Card, Text } from "../../theme/components";
-import { formatPaceSec } from "../../utils/workoutPace";
+import { formatActivityPace } from "../../utils/activitySummaryFormat";
 import type { RunWeeklyRecap } from "../../utils/runWeeklyRecap";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 
@@ -45,7 +45,7 @@ export default function WeeklyRecapCard({ recap }: WeeklyRecapCardProps) {
         <Stat label={t("runRecap.distance")} value={String(lastWeek.distanceKm)} unit="km" />
         <Stat
           label={t("runRecap.avgPace")}
-          value={lastWeek.avgPaceSecPerKm != null ? formatPaceSec(lastWeek.avgPaceSecPerKm) : "—"}
+          value={formatActivityPace(lastWeek.avgPaceSecPerKm)?.value ?? "—"}
           unit="/km"
           delta={
             trend === "faster" || trend === "slower"

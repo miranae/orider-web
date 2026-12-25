@@ -141,6 +141,17 @@ export function isImplausibleActivity(args: {
   );
 }
 
+/** 자전거·러닝·수영이 아닌 종목은 거리가 없어도 정상이다(#2524). 종목이 비어 있으면 거리 기준을 유지한다. */
+function measuresDistance(type: string | undefined): boolean {
+  return !type || getDiscipline(type) !== null;
+}
+
+/** 목록에서 숨길 만큼 짧은 기록인가. 합계 판정과 같은 종목 기준을 쓴다(#2546). */
+export function isMicroRecord(activity: Activity): boolean {
+  const shown = withActivityPresentation(activity);
+  return isMicroActivity(shown.summary?.distance, shown.summary?.ridingTimeMillis, measuresDistance(shown.type));
+}
+
 /**
  * 활동 한 건의 "데이터 이상" 판정. 카드의 표시와 거리·시간·고도·횟수 합계 제외가 같은 결과를 쓴다(#2501).
  * 합계에서만 빼고 목록·달력에는 남긴다.
@@ -158,8 +169,7 @@ export function isAbnormalActivity(activity: Activity): boolean {
     averageHeartRate: record ? record.average_heartrate : summary.averageHeartRate,
     // 타당성 임계값은 종목별이다 — 미지 종목이면 종목 기준 없이 판정한다.
     discipline: discipline ?? undefined,
-    // 자전거·러닝·수영이 아닌 종목은 거리가 없어도 정상이다(#2524). 종목이 비어 있으면 거리 기준을 유지한다.
-    measuresDistance: discipline !== null || !shown.type,
+    measuresDistance: measuresDistance(shown.type),
   });
 }
 
