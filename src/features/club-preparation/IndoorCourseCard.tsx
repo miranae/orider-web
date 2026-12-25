@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
+import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { logClientError } from "../../services/errorLogger";
 import { Button, Disclosure, Stack } from "../../theme/components";
@@ -70,11 +71,13 @@ function CourseDetail({ course, language }: { course: ServerIndoorCourse; langua
         </dl>
       )}
       {profile.length >= 2 && (
-        <div role="img" aria-label={`${mt("고도표")} ${Math.round(Math.min(...profile.map(point => point.elevation)))}m – ${Math.round(Math.max(...profile.map(point => point.elevation)))}m`}>
-          <Suspense fallback={null}>
-            <ElevationChart data={profile} height={160} colorByGrade />
-          </Suspense>
-        </div>
+        <ErrorBoundary fallback={() => null}>
+          <div role="img" aria-label={`${mt("고도표")} ${Math.round(Math.min(...profile.map(point => point.elevation)))}m – ${Math.round(Math.max(...profile.map(point => point.elevation)))}m`}>
+            <Suspense fallback={null}>
+              <ElevationChart data={profile} height={160} colorByGrade />
+            </Suspense>
+          </div>
+        </ErrorBoundary>
       )}
       {detail.story && <p>{detail.story}</p>}
       {detail.spots.length > 0 && (

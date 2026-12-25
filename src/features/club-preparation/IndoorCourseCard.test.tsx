@@ -5,6 +5,7 @@ import { FirebaseServicesProvider, type FirebaseServices } from "../../contexts/
 import IndoorCourseCard from "./IndoorCourseCard";
 import { loadIndoorCatalog } from "./indoorCourseCatalog";
 
+const chart = vi.hoisted(() => ({ fails: false }));
 const callables = vi.hoisted(() => ({ getIndoorCourseCatalog: vi.fn(), getIndoorContent: vi.fn() }));
 vi.mock("firebase/functions", async importOriginal => ({
   ...await importOriginal<typeof import("firebase/functions")>(),
@@ -12,7 +13,10 @@ vi.mock("firebase/functions", async importOriginal => ({
   httpsCallable: (_: unknown, name: keyof typeof callables) => async (data: unknown) => ({ data: await callables[name](data) }),
 }));
 vi.mock("../../services/errorLogger", () => ({ logClientError: vi.fn() }));
-vi.mock("../../components/ElevationChart", () => ({ default: () => <canvas /> }));
+vi.mock("../../components/ElevationChart", () => ({ default: () => {
+  if (chart.fails) throw new Error("chunk load failed");
+  return <canvas />;
+} }));
 
 const services = {
   auth: { currentUser: { uid: "owner" } }, functions: { app: { options: { storageBucket: "bucket" } } }, ensureAppCheckReady: async () => {},
@@ -41,7 +45,7 @@ const open = (container: HTMLElement) => {
   fireEvent(details, new Event("toggle"));
 };
 
-afterEach(() => { cleanup(); vi.resetAllMocks(); });
+afterEach(() => { cleanup(); vi.resetAllMocks(); chart.fails = false; });
 
 describe("실내 코스 카드", () => {
   it("reads the course body only when expanded, once", async () => {
@@ -73,5 +77,16 @@ describe("실내 코스 카드", () => {
     open(container);
     fireEvent.click(await screen.findByRole("button", { name: "코스 소개 다시 불러오기" }));
     await waitFor(() => expect(screen.getByText("오르막")).toBeTruthy());
+  });
+
+  it("keeps the intro and import button when the elevation chart fails", async () => {
+    chart.fails = true;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { container, onImport } = await show({ headline: two("한 줄 소개"), story: two("긴 소개") });
+    open(container);
+    expect(await screen.findByText("긴 소개")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("img", { name: /고도표/ })).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "이 코스 가져오기" }));
+    expect(onImport).toHaveBeenCalled();
   });
 });
