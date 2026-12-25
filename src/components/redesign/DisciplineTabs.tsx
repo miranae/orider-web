@@ -1,7 +1,7 @@
-import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
+import { useEmbeddedHeaderSport, useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import { isSportUiEnabled } from "../../config/sportFeatures";
 import "./DisciplineTabs.css";
-import { ToggleControls, ToggleButton } from "../../theme/components";
+import { Chip, ToggleControls, ToggleButton } from "../../theme/components";
 import { useEffect, useMemo, useRef, type KeyboardEvent } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -26,6 +26,7 @@ interface DisciplineTabsProps {
  */
 export default function DisciplineTabs({ value, onChange, includeTri, disabledKeys = [] }: DisciplineTabsProps) {
   const embedded = useEmbeddedMode();
+  const headerSport = useEmbeddedHeaderSport();
   const { state } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { t } = useTranslation("common");
@@ -91,6 +92,17 @@ export default function DisciplineTabs({ value, onChange, includeTri, disabledKe
       tabRefs.current[nextIdx]?.focus();
     }
   };
+
+  // 앱 헤더가 종목을 정하면 토글은 숨기고 통합을 열고 닫는 버튼만 둔다. 닫으면 헤더 종목으로 돌아간다.
+  if (headerSport) {
+    if (!tabs.some(tab => tab.key === "tri") || disabledKeys.includes("tri")) return null;
+    const integrated = active === "tri";
+    return (
+      <Chip selectable selected={integrated} onClick={() => handleClick(integrated ? headerSport : "tri")}>
+        {t(getDisciplineLabelKey("tri"))}
+      </Chip>
+    );
+  }
 
   return (
     <ToggleControls variant="axis"

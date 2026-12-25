@@ -43,10 +43,11 @@ jobs:
       - name: 신뢰된 버전으로 프로젝트 갱신
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
-          PROJECT_SYNC_REF: 84dcbc7dfa9522a8f7f5734d708a4e0517a8b74e
+          ORIDER_PROJECT_SYNC_ACTIONS: "1"
+          PROJECT_SYNC_REF: 6ad47803bed040e0c0bbb790fab22018e25cd69b
         run: |
           set -euo pipefail
           gh api -H 'Accept: application/vnd.github.raw+json' \
-            "repos/miranae/orider-tools/contents/bots/projects/sync.py?ref=$PROJECT_SYNC_REF" \
+            "repos/miranae/orider-tools/contents/projects/sync.py?ref=$PROJECT_SYNC_REF" \
             > "$RUNNER_TEMP/orider-project-sync.py"
           python3 "$RUNNER_TEMP/orider-project-sync.py"
