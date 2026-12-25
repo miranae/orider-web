@@ -14,7 +14,7 @@ interface Props {
 /** 중계 하단 자막 띠(OB-2). */
 export default function RiderBar({rider, onStep, text}: Props) {
   return <div className="observer-rider" data-observer-id="OB-1-3" data-observer-panel>
-    <IconButton size="sm" data-observer-id="OB-1-4" aria-label={text.prev} title={text.prev} icon={<ChevronLeft size={ICON_SIZE.md} />} onClick={() => onStep(-1)} />
+    <IconButton size="sm" onMedia data-observer-id="OB-1-4" aria-label={text.prev} title={text.prev} icon={<ChevronLeft size={ICON_SIZE.md} />} onClick={() => onStep(-1)} />
     {rider ? <div key={rider.uid} className="observer-rider-info">
       {rider.rank !== undefined && <b className="observer-rider-rank">{rider.rank ?? "—"}</b>}
       <i style={{background: jerseyCss(rider.uid)}} aria-hidden="true" />
@@ -29,6 +29,6 @@ export default function RiderBar({rider, onStep, text}: Props) {
         {rider.power !== null && <div className="observer-rider-power"><dt>{text.power}</dt><dd>{rider.power} W</dd></div>}
       </dl>
     </div> : <div className="observer-rider-info"><small>{text.noSelection}</small></div>}
-    <IconButton size="sm" data-observer-id="OB-1-4" aria-label={text.next} title={text.next} icon={<ChevronRight size={ICON_SIZE.md} />} onClick={() => onStep(1)} />
+    <IconButton size="sm" onMedia data-observer-id="OB-1-4" aria-label={text.next} title={text.next} icon={<ChevronRight size={ICON_SIZE.md} />} onClick={() => onStep(1)} />
   </div>;
 }

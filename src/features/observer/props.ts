@@ -25,6 +25,8 @@ export interface ObserverRider {
   speedMps: number | null;
   gapToLeaderM: number | null;
   powerWatts: number | null;
+  /** 마지막 위치 표본의 시각. 그려진 표본을 진단하는 화면만 넘긴다. */
+  sampledAtMs?: number;
 }
 
 export interface ObserverPreferences {

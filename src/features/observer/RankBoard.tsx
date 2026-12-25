@@ -45,7 +45,7 @@ export default function RankBoard({rows, watchedUid, title, label, onWatch, narr
   const strip = narrow && !open ? rows.slice(Math.max(0, Math.min(at - 1, rows.length - 3)), Math.max(0, Math.min(at - 1, rows.length - 3)) + 3) : null;
 
   const row = (r: RankRow) => <li key={r.uid} data-alert={r.alert}>
-    <Button size="sm" variant="ghost" dense={!narrow} touchHeight={coarse} aria-pressed={watchedUid === r.uid} onClick={() => onWatch(r.uid)}>
+    <Button size="sm" variant="ghost" onMedia row="item" dense={!narrow} touchHeight={coarse} aria-pressed={watchedUid === r.uid} onClick={() => onWatch(r.uid)}>
       <span className="observer-rank-row">
         <b>{r.rank ?? "—"}</b>
         <i style={{background: jerseyCss(r.uid)}} aria-hidden="true" />
@@ -58,10 +58,10 @@ export default function RankBoard({rows, watchedUid, title, label, onWatch, narr
   return <div className={`observer-ranks${strip ? " is-strip" : ""}`} data-observer-id="OB-1-2" data-observer-panel>
     {strip ? <div className="observer-rank-head">
       <ol>{strip.map(row)}</ol>
-      <IconButton size="sm" aria-label={label} title={label} aria-expanded={false}
+      <IconButton size="sm" onMedia aria-label={label} title={label} aria-expanded={false}
         icon={<ChevronDown size={ICON_SIZE.sm} />} onClick={() => setChoice(true)} />
     </div> : <>
-      <Button size="sm" variant="ghost" aria-expanded={open} aria-label={label} title={label}
+      <Button size="sm" variant="ghost" row="head" aria-expanded={open} aria-label={label} title={label}
         trailingIcon={open ? <ChevronUp size={ICON_SIZE.sm} /> : <ChevronDown size={ICON_SIZE.sm} />} onClick={() => setChoice(!open)}>
         <span className="observer-name">{title}</span>
       </Button>

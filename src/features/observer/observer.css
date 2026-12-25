@@ -8,8 +8,6 @@
 
 .observer-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .observer-labels > span { position: absolute; left: 0; top: 0; visibility: hidden; opacity: 0; transition: opacity 0.2s, visibility 0s 0.2s; pointer-events: auto; white-space: nowrap; border-radius: var(--r-sm); background: color-mix(in srgb, var(--bg-1) 78%, transparent); font-size: var(--fs-2xs); }
-.observer-labels button { height: auto; padding: 0 var(--space-1-5); color: var(--ink-0); }
-.observer-labels button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); }
 .observer-labels > span[data-pointer]::after { content: ""; position: absolute; left: 50%; top: 100%; border: 4px solid transparent; border-top-color: color-mix(in srgb, var(--bg-1) 78%, transparent); transform: translateX(-50%); }
 .observer-labels > span:not([data-pointer])::before { content: ""; position: absolute; left: var(--lead-left, 50%); top: var(--lead-top, 100%); width: var(--lead-length, 0); height: 2px; background: var(--lead-color, var(--ink-0)); transform: rotate(var(--lead-angle, 0rad)); transform-origin: 0 0; pointer-events: none; }
 .observer-labels > span[data-shown] { visibility: visible; opacity: 1; transition: opacity 0.2s; }
@@ -33,23 +31,16 @@
 /* 붙어 달릴 때 이름과 점의 짝을 색으로 알아본다. */
 .observer-tag .observer-label { display: inline-flex; align-items: center; gap: var(--space-1); }
 .observer-tag .observer-label > i { flex: none; width: var(--space-2); height: var(--space-2); border-radius: 50%; }
-.observer-tag button { height: auto; padding: 0 var(--space-1-5); color: var(--ink-0); }
-.observer-tag button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); }
 .observer-tag[data-place="above"]::after { content: ""; position: absolute; left: 50%; top: 100%; border: 4px solid transparent; border-top-color: color-mix(in srgb, var(--bg-1) 78%, transparent); transform: translateX(-50%); }
 
 .observer-hud { position: absolute; inset: 0; display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-2) 0; pointer-events: none; color: var(--ink-0); font-variant-numeric: tabular-nums; }
 .observer-pill, .observer-controls, .observer-ranks, .observer-rider { pointer-events: auto; border-radius: var(--r-sm); background: color-mix(in srgb, var(--bg-1) 72%, transparent); backdrop-filter: blur(8px); }
-.observer-hud button { color: var(--ink-0); }
 
 .observer-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ranks center controls"; align-items: start; gap: var(--space-2); flex: 1; min-height: 0; }
 
 .observer-ranks { grid-area: ranks; width: 15rem; overflow: hidden; }
-.observer-ranks > button { display: flex; width: 100%; justify-content: space-between; font-size: var(--fs-2xs); color: var(--ink-1); }
 .observer-ranks ol { margin: 0; padding: 0; list-style: none; max-height: calc(var(--observer-rows) * var(--observer-row)); overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; }
 .observer-ranks li { display: flex; height: var(--observer-row, 30px); scroll-snap-align: start; }
-.observer-ranks li > button { width: 100%; height: 100%; min-height: 0; padding: 0 var(--space-2); border-radius: 0; }
-.observer-ranks li > button > span { flex: 1; min-width: 0; }
-.observer-ranks li > button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 32%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
 .observer-rank-row { display: grid; flex: 1; width: 100%; grid-template-columns: 1.25rem var(--space-1) minmax(0, 1fr) 4.25rem; align-items: center; gap: var(--space-2); text-align: left; font-size: var(--fs-xs); }
 .observer-rank-row > i { width: var(--space-1); height: var(--space-4); border-radius: 1px; }
 .observer-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -63,20 +54,13 @@
 .observer-alert[data-alert="OFF_COURSE"] { background: color-mix(in srgb, var(--color-warning) 40%, var(--bg-1)); }
 
 .observer-controls { grid-area: controls; display: flex; align-items: center; gap: var(--space-1); padding: var(--space-0-5); }
-.observer-segments { display: flex; border-radius: var(--r-sm); background: color-mix(in srgb, var(--bg-3) 70%, transparent); }
-.observer-controls button { white-space: nowrap; font-size: var(--fs-xs); }
-.observer-segments button { padding-inline: var(--space-2); }
-.observer-segments button[aria-pressed="true"] { background: var(--ink-0); color: var(--bg-1); }
 .observer-auto { display: flex; align-items: center; padding-left: var(--space-2); }
 .observer-auto::before { content: ""; width: var(--space-2); height: var(--space-2); border-radius: 50%; border: 1px solid var(--ink-2); }
 .observer-auto.is-on::before { border-color: var(--color-error); background: var(--color-error); animation: observer-live 1.6s ease-in-out infinite; }
-.observer-auto:not(.is-on) button { color: var(--ink-2); }
-.observer-auto button { padding-inline: var(--space-1-5); }
 @keyframes observer-live { 50% { opacity: 0.35; } }
 
 .observer-bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr); grid-template-areas: "attribution rider minimap"; align-items: end; gap: var(--space-2); }
 .observer-attribution { grid-area: attribution; min-width: 0; pointer-events: auto; font-size: var(--fs-2xs); text-shadow: 0 0 3px var(--bg-0); }
-.observer-attribution button { height: auto; min-height: 0; padding: 0; text-align: left; font-size: var(--fs-2xs); }
 .observer-rider { grid-area: rider; display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1); }
 .observer-rider-info { display: flex; align-items: center; gap: var(--space-3); min-width: 24rem; justify-content: center; animation: observer-in 0.25s ease-out; }
 @keyframes observer-in { from { opacity: 0; transform: translateY(var(--space-1)); } }
@@ -130,7 +114,6 @@
   .observer-hud { padding: var(--space-1) var(--space-1) 0; }
   .observer-hud.is-compact .observer-top { grid-template-columns: minmax(0, 1fr); grid-template-areas: "controls" "ranks" "center"; grid-template-rows: auto auto 1fr; gap: var(--space-1); }
   .observer-controls { justify-self: end; max-width: 100%; }
-  .observer-controls button { padding-inline: var(--space-1-5); }
   .observer-auto { padding-left: var(--space-1-5); }
   .observer-bottom { grid-template-columns: minmax(0, 1fr); grid-template-areas: "attribution" "rider"; gap: var(--space-0-5); }
   .observer-rider { min-width: 0; padding: 0 var(--space-1); }

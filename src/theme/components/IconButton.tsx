@@ -17,13 +17,15 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   indicator?: boolean;
   /** 그림 크기. 'large' 는 HIG 막대 아이콘(22px, ICON_SIZE.lg) — 터치 영역은 그대로 둔다. */
   iconSize?: 'default' | 'large';
+  /** 영상·지도 위에 놓인 버튼의 글자색(--ink-0). */
+  onMedia?: boolean;
   icon: ReactNode;
   loading?: boolean;
   type?: 'button' | 'submit' | 'reset';
 }
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { variant = 'ghost', size = 'md', icon, indicator, iconSize = 'default', loading, disabled, type = 'button', className, ...rest },
+  { variant = 'ghost', size = 'md', icon, indicator, iconSize = 'default', onMedia, loading, disabled, type = 'button', className, ...rest },
   ref,
 ) {
   return (
@@ -33,7 +35,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       disabled={disabled || loading}
       data-loading={loading || undefined}
       aria-busy={loading || undefined}
-      className={cn('ds-btn', `ds-btn--${variant}`, `ds-btn--${size}`, 'ds-btn--icon-only', iconSize === 'large' && 'ds-btn--icon-large', loading && 'ds-btn--loading', className)}
+      className={cn('ds-btn', `ds-btn--${variant}`, `ds-btn--${size}`, 'ds-btn--icon-only', iconSize === 'large' && 'ds-btn--icon-large', onMedia && 'ds-btn--on-media', loading && 'ds-btn--loading', className)}
       {...rest}
     >
       {loading ? <span className="ds-btn__spinner" aria-hidden /> : <span className="ds-btn__icon" aria-hidden>{icon}</span>}

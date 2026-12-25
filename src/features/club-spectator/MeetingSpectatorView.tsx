@@ -59,6 +59,7 @@ export default function MeetingSpectatorView({snapshot, now, receivedAt, en, pre
     uid: p.uid, name: p.displayName, rank: p.rank, status: p.state,
     position: p.rider ? {lat: p.rider.lat, lng: p.rider.lng} : null,
     speedMps: p.rider?.speedMps ?? null, gapToLeaderM: p.rider?.gapToLeaderM ?? null, powerWatts: p.rider?.powerWatts ?? null,
+    sampledAtMs: onParticipantSamplesRendered ? p.rider?.sampledAtMs : undefined,
   });
   const observerText = useObserverText();
   const packs = useMemo(() => observerDeps?.env !== undefined ? observerDeps.env
@@ -126,7 +127,7 @@ export default function MeetingSpectatorView({snapshot, now, receivedAt, en, pre
   const responseLine = <p className="club-live-muted">{clubText("meetingSpectatorViewCopy.last_response")} · {new Date(receivedAt).toLocaleTimeString(en ? "en-US" : "ko-KR")} · {clubText("meetingSpectatorViewCopy.positions")} {riders.length} {snapshot.participants && <> · {clubText("meetingSpectatorViewCopy.attendees")} {people.length}</>}</p>;
   const stageNode = <ObserverStage observer={observer} riders={people.map(toObserverRider)} course={snapshot.course} compare={comparesCourse}
     showPower={comparesCourse && showPower} phase={snapshot.status === "OPEN" ? "before" : "live"} text={observerText} mapClassName="club-live-map"
-    onWatch={uid => followOnMap(uid)} connected={locationSource === "normal"} connection={participantSamplesConnection}
+    onWatch={uid => followOnMap(uid)} connected={locationSource === "normal"} connection={participantSamplesConnection} onParticipantSamplesRendered={onParticipantSamplesRendered}
     following={mapTarget !== null && !observer.paused} onShowCourse={showCourse}>
     <ObserverMap observer={observer} courseDistanceM={snapshot.course?.distanceM ?? null} key={`${snapshot.course?.courseId ?? "free-ride"}/${mapRevision}`} locations={locations} selectedUid={mapTarget} selectedFocusRequest={followRequest} onSelectParticipant={selectMarker} courseLatlngs={courseLatlngs} fitToInitialParticipants={snapshot.course === null && snapshot.venue !== "indoor"} participantDisplay="nickname" followSelected onLogError={(source, error, context) => logClientError(source, error, context, services, user)} onParticipantSamplesRendered={onParticipantSamplesRendered} participantSamplesConnection={participantSamplesConnection} />
   </ObserverStage>;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Box as BoxIcon, LocateFixed, Map as MapIcon, Maximize, Minimize } from "lucide-react";
-import { Button, IconButton, Progress } from "../../theme/components";
+import type { RenderedPositionSample } from "../../components/event/EventMap";
+import { Button, IconButton, Progress, ToggleButton, ToggleControls } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import {
   createLabelPlacer, createNoticeTracker, jerseyCss, placeLabels, posesFrom, ObserverSceneError,
@@ -32,6 +33,8 @@ interface Props {
   onWatch: (uid: string) => void;
   connected: boolean;
   connection?: object;
+  /** 3D 장면에 실제로 그려진 위치 표본을 알린다(지도는 EventMap 이 알린다). */
+  onParticipantSamplesRendered?: (samples: RenderedPositionSample[]) => void;
   /** 지도가 누군가를 따라가고 있다. */
   following: boolean;
   onShowCourse: () => void;
@@ -46,7 +49,7 @@ interface Props {
 }
 
 /** 옵저버 화면. enabled 가 아니면 지도만 그대로 담는다. 지도의 트리 위치는 두 경우가 같아 다시 만들지 않는다. */
-export default function ObserverStage({observer, riders, course, compare, showPower, phase, onWatch, connected, connection, following, onShowCourse, text, mapClassName = "", announceFinish = true, showAlerts = false, children}: Props) {
+export default function ObserverStage({observer, riders, course, compare, showPower, phase, onWatch, connected, connection, onParticipantSamplesRendered, following, onShowCourse, text, mapClassName = "", announceFinish = true, showAlerts = false, children}: Props) {
   const {enabled, watchedUid} = observer;
   const root = useRef<HTMLDivElement>(null);
   const [road, setRoad] = useState<ObserverRoad | null>(null);
@@ -174,7 +177,7 @@ export default function ObserverStage({observer, riders, course, compare, showPo
     {/* 3D 를 받고 여는 동안에는 지도를 보여 준다. */}
     {!ready && <div className={`observer-layer ${mapClassName}`}>{children}</div>}
     {enabled && observer.assets && <SceneLayer fullscreen={fullscreen} observer={observer} riders={riders} distanceM={course?.distanceM ?? 0} canvasLabel={text.canvas} onWatch={onWatch}
-      ready={ready} setReady={setReady} setRoad={setRoad} />}
+      ready={ready} setReady={setReady} setRoad={setRoad} connection={connection} onRendered={onParticipantSamplesRendered} />}
 
     {enabled && <h2 className="sr-only">{course?.name ?? title}</h2>}
     {enabled && <div className={`observer-hud${compact ? " is-compact" : ""}`} style={STAGE_THEME}>
@@ -184,11 +187,11 @@ export default function ObserverStage({observer, riders, course, compare, showPo
 
         <div className="observer-center">
           <div aria-live="polite" data-observer-id="OB-1-8">
-            {noticeText && <span className="observer-pill" data-observer-panel><Button size="sm" variant="ghost" wrap onClick={() => onWatch(notice!.uid)}>{noticeText}</Button></span>}
+            {noticeText && <span className="observer-pill" data-observer-panel><Button size="sm" variant="ghost" onMedia wrap onClick={() => onWatch(notice!.uid)}>{noticeText}</Button></span>}
           </div>
           {showAlerts && compact && riders.filter(p => p.status === "SOS" || p.status === "OFF_COURSE").slice(0, 3).map(p =>
             <span key={p.uid} className="observer-pill observer-alert" data-alert={p.status} data-observer-panel>
-              <Button size="sm" variant="ghost" onClick={() => onWatch(p.uid)}>{`${text.status(p.status)} · ${p.name}`}</Button>
+              <Button size="sm" variant="ghost" onMedia onClick={() => onWatch(p.uid)}>{`${text.status(p.status)} · ${p.name}`}</Button>
             </span>)}
           {banner && <p className="observer-pill" data-observer-panel role="status">{banner}</p>}
           {observer.progress !== null && <div className="observer-pill" data-observer-panel role="status">
@@ -200,19 +203,21 @@ export default function ObserverStage({observer, riders, course, compare, showPo
 
         <div className="observer-controls observer-fade" data-observer-panel>
           <span data-observer-id="OB-1-6" className={`observer-auto${auto ? " is-on" : ""}`}>
-            <Button size="sm" variant="ghost" aria-pressed={auto} title={`${text.auto} (A)`} onClick={toggleAuto}>{text.auto}</Button>
+            <Button size="sm" variant="ghost" onMedia={auto} aria-pressed={auto} title={`${text.auto} (A)`} onClick={toggleAuto}>{text.auto}</Button>
           </span>
-          <span className="observer-segments" role="group" aria-label={text.views} data-observer-id="OB-1-5">
-            {views.map((mode, index) => <Button key={mode} size="sm" variant="ghost" title={`${text.viewName[mode]} (${index + 1})`}
-              aria-pressed={view === mode && (ready || following)} onClick={() => chooseView(mode)}>{text.viewName[mode]}</Button>)}
+          <span data-observer-id="OB-1-5">
+            <ToggleControls variant="axis" density="compact" aria-label={text.views}>
+              {views.map((mode, index) => <ToggleButton key={mode} title={`${text.viewName[mode]} (${index + 1})`}
+                selected={view === mode && (ready || following)} onClick={() => chooseView(mode)}>{text.viewName[mode]}</ToggleButton>)}
+            </ToggleControls>
           </span>
           {observer.offered && <span data-observer-id="OB-1-11">
-            <Button size="sm" variant="ghost" aria-label={`${stageLabel}${size && !observer.wants3d ? ` (${size.trim()})` : ""}`} title={`${stageLabel} (M)`}
+            <Button size="sm" variant="ghost" onMedia aria-label={`${stageLabel}${size && !observer.wants3d ? ` (${size.trim()})` : ""}`} title={`${stageLabel} (M)`}
               leadingIcon={observer.wants3d ? <MapIcon size={ICON_SIZE.sm} /> : <BoxIcon size={ICON_SIZE.sm} />} onClick={observer.toggleStage}>
               {observer.wants3d ? null : `3D${size}`}</Button></span>}
-          {!ready && course && <IconButton size="sm" aria-label={text.showCourse} title={text.showCourse}
+          {!ready && course && <IconButton size="sm" onMedia aria-label={text.showCourse} title={text.showCourse}
             icon={<LocateFixed size={ICON_SIZE.sm} />} onClick={onShowCourse} />}
-          {document.fullscreenEnabled && <span data-observer-id="OB-1-12"><IconButton size="sm"
+          {document.fullscreenEnabled && <span data-observer-id="OB-1-12"><IconButton size="sm" onMedia
             aria-label={fullscreen ? text.exitFullscreen : text.fullscreen}
             title={`${fullscreen ? text.exitFullscreen : text.fullscreen} (F)`}
             icon={fullscreen ? <Minimize size={ICON_SIZE.sm} /> : <Maximize size={ICON_SIZE.sm} />} onClick={toggleFullscreen} /></span>}
@@ -221,7 +226,7 @@ export default function ObserverStage({observer, riders, course, compare, showPo
 
       <div className="observer-bottom">
         <div className="observer-attribution">
-          {ready && observer.attribution && (observer.attribution.length > 40 ? <Button size="sm" variant="ghost" wrap dense aria-expanded={fullCredit} onClick={() => setFullCredit(open => !open)}>
+          {ready && observer.attribution && (observer.attribution.length > 40 ? <Button size="sm" variant="ghost" onMedia fit="caption" wrap dense aria-expanded={fullCredit} onClick={() => setFullCredit(open => !open)}>
             {fullCredit ? observer.attribution : observer.attribution.includes("OpenStreetMap") ? text.creditOsm : `${observer.attribution.slice(0, 24)}…`}
           </Button> : <small>{observer.attribution}</small>)}
         </div>
@@ -247,16 +252,18 @@ type SceneProps = Pick<Props, "observer" | "riders" | "onWatch"> & {
   setRoad: (road: ObserverRoad) => void;
   /** 전체 화면이면 휠과 세로 끌기를 장면이 받는다. */
   fullscreen: boolean;
+  connection?: object;
+  onRendered?: (samples: RenderedPositionSample[]) => void;
 };
 
 /** 3D 장면(OB-1-1)과 이름표(OB-1-9). 이름표는 React 렌더 없이 옮긴다. */
-function SceneLayer({observer, riders, distanceM, canvasLabel, onWatch, ready, setReady, setRoad, fullscreen}: SceneProps) {
+function SceneLayer({observer, riders, distanceM, canvasLabel, onWatch, ready, setReady, setRoad, fullscreen, connection, onRendered}: SceneProps) {
   const {watchedUid} = observer;
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<ObserverScene | null>(null);
   const labels = useRef(new Map<string, HTMLSpanElement>());
-  const latest = useRef({observer, riders, watchedUid, fullscreen});
-  latest.current = {observer, riders, watchedUid, fullscreen};
+  const latest = useRef({observer, riders, watchedUid, fullscreen, ready, connection, onRendered});
+  latest.current = {observer, riders, watchedUid, fullscreen, ready, connection, onRendered};
   const {assets, playback, view} = observer;
 
   // 오버레이 자리는 가끔만 잰다. 이름표는 그 아래에 두지 않는다.
@@ -305,6 +312,31 @@ function SceneLayer({observer, riders, distanceM, canvasLabel, onWatch, ready, s
     }
   }, []);
 
+  // 그려진 표본의 진단. EventMap 처럼 같은 표본 묶음은 한 번만, 100ms 이상 간격으로 알린다.
+  const report = useRef<{connection?: object; key: string; retryAt: number; pending: {key: string; samples: RenderedPositionSample[]} | null}>(
+    {key: "", retryAt: 0, pending: null});
+  /** onLabels 는 그리기 직전에 불린다. 앞 호출에서 잡아 둔 표본은 그 사이에 그려졌으므로 지금 알린다. */
+  const reportDrawn = useCallback((list: readonly ObserverLabel[]) => {
+    const {ready: shown, riders: current, connection: socket, onRendered: notify} = latest.current;
+    if (report.current.connection !== socket) report.current = {connection: socket, key: "", retryAt: 0, pending: null};
+    const state = report.current;
+    const previous = state.pending;
+    state.pending = null;
+    if (!shown || !notify) return;
+    const now = performance.now();
+    if (previous && previous.key !== state.key && now >= state.retryAt) {
+      state.key = previous.key;
+      state.retryAt = now + 100;
+      notify(previous.samples);
+    }
+    const sampled = current.flatMap(p => p.sampledAtMs === undefined ? [] : [{uid: p.uid, sampledAtMs: p.sampledAtMs}]);
+    const key = JSON.stringify(sampled);
+    if (key === state.key) return;
+    const drawn = new Set(list.map(item => item.uid));
+    const samples = sampled.filter(sample => drawn.has(sample.uid));
+    if (samples.length) state.pending = {key, samples};
+  }, []);
+
   useEffect(() => {
     if (!assets || !host.current) return;
     let disposed = false;
@@ -316,7 +348,7 @@ function SceneLayer({observer, riders, distanceM, canvasLabel, onWatch, ready, s
         assets, courseDistanceM: distanceM, canvasLabel,
         sample: () => posesFrom(playback.sample(frameNow())),
         signal: abort.signal, captureWheel: latest.current.fullscreen,
-        onLabels: place,
+        onLabels: list => { place(list); reportDrawn(list); },
         onPick: uid => onWatchRef.current(uid),
         onUserCamera: () => latest.current.observer.userCamera(),
         onLost: reason => latest.current.observer.sceneFailed(`observer-3d/${reason}`),
@@ -353,7 +385,7 @@ function SceneLayer({observer, riders, distanceM, canvasLabel, onWatch, ready, s
     <div ref={host} className="observer-canvas" />
     <div className="observer-labels" data-observer-id="OB-1-9" style={STAGE_THEME}>
       {riders.map(p => <span key={p.uid} ref={element => { if (element) labels.current.set(p.uid, element); else labels.current.delete(p.uid); }}>
-        <Button size="sm" variant="ghost" dense aria-pressed={p.uid === watchedUid} onClick={() => onWatch(p.uid)}>
+        <Button size="sm" variant="ghost" onMedia fit="tag" dense aria-pressed={p.uid === watchedUid} onClick={() => onWatch(p.uid)}>
           <span className="observer-label"><i style={{background: jerseyCss(p.uid)}} aria-hidden="true" />{p.name}</span>
         </Button>
       </span>)}

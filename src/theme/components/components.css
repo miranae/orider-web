@@ -1090,3 +1090,14 @@ select.ds-select--filter[aria-invalid="true"] { border-color: var(--color-error)
 .ds-list-row__meta { font-size: var(--ft-caption-size); line-height: var(--ft-caption-line-height); color: var(--ink-2); }
 .ds-list-row__trailing, .ds-list-row__chevron { flex: none; }
 .ds-list-row__chevron { color: var(--ink-3); }
+
+/* 영상·지도 위 버튼(중계 화면). 색 토큰은 감싸는 오버레이의 어두운 팔레트를 따른다. */
+.ds-btn.ds-btn--on-media { color: var(--ink-0); }
+.ds-btn.ds-btn--tag { height: auto; padding: 0 var(--space-1-5); }
+.ds-btn.ds-btn--tag[aria-pressed="true"] { box-shadow: 0 0 0 var(--space-0-5) var(--accent); }
+.ds-btn.ds-btn--caption { height: auto; min-height: 0; padding: 0; font-size: var(--fs-2xs); text-align: start; }
+.ds-btn.ds-btn--row-head { display: flex; width: 100%; justify-content: space-between; font-size: var(--fs-2xs); color: var(--ink-1); }
+.ds-btn--row-head .ds-btn__label { min-width: 0; }
+.ds-btn.ds-btn--row-item { width: 100%; height: 100%; min-height: 0; padding: 0 var(--space-2); border-radius: 0; }
+.ds-btn--row-item .ds-btn__label { flex: 1; min-width: 0; }
+.ds-btn.ds-btn--row-item[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 32%, transparent); box-shadow: inset 3px 0 0 var(--accent); }

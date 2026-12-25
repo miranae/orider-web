@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import { spectatorFixture } from "./fixtures";
 import MeetingSpectatorView from "./MeetingSpectatorView";
 import type { ObserverPackHost } from "../observer/props";
+import type { MountObserverScene, ObserverSceneOptions } from "../../vendor/world-observer";
 
 const map = vi.hoisted(() => ({props: vi.fn()}));
 vi.mock("../../components/event/EventMap", () => ({default: (props: {locations: unknown[]}) => { map.props(props); return <div data-testid="map" />; }}));
@@ -59,4 +60,39 @@ it("가이드 보기는 옵저버 조작 없이 지도와 표만 보인다", () 
   expect(screen.getByTestId("map").closest(".club-live-map")).not.toBeNull();
   expect(map.props.mock.lastCall![0].chaseCamera).toBeUndefined();
   expect(map.props.mock.lastCall![0].broadcast).toBeUndefined();
+});
+
+it("3D 에서는 장면에 실제로 그려진 표본만 한 번 알리고, 연결이 바뀌면 다시 알린다", async () => {
+  let clock = 1000;
+  const performanceNow = vi.spyOn(performance, "now").mockImplementation(() => clock);
+  let options: ObserverSceneOptions | undefined;
+  const mount = vi.fn<MountObserverScene>(async (_host, next) => {
+    options = next;
+    return {road: {lengthM: 1, loop: false, samples: []}, setTarget() {}, setView() {}, setCaptureWheel() {}, resetCamera() {}, dispose() {}};
+  });
+  const now = Date.now();
+  const snapshot = {...spectatorFixture(now), venue: "indoor" as const};
+  const deps = {env: {env: {}, userKey: "u", backdropAssetId: async () => "b"} as unknown as ObserverPackHost, loadScene: async () => mount};
+  const element = (report: (samples: unknown) => void, connection: object) => <MeetingSpectatorView snapshot={snapshot} now={now} receivedAt={now}
+    en={false} observerDeps={deps} onParticipantSamplesRendered={report} participantSamplesConnection={connection} />;
+  // 장면이 한 번 그릴 때마다 부르는 콜백. 앞 호출의 표본은 다음 호출에서 알린다.
+  const draw = () => act(() => { clock += 200; options!.onLabels([{uid: "rider-two", x: 1, y: 1, distanceM: 10}]); });
+  const first = vi.fn();
+  const {rerender} = renderWithProviders(element(first, first));
+  await waitFor(() => expect(screen.queryByTestId("map")).not.toBeInTheDocument());
+
+  draw();
+  expect(first).not.toHaveBeenCalled();
+  draw();
+  draw();
+  expect(first.mock.calls).toEqual([[[{uid: "rider-two", sampledAtMs: snapshot.locations[1]!.sampledAtMs}]]]);
+
+  const second = vi.fn();
+  rerender(element(second, second));
+  draw();
+  draw();
+  expect(second.mock.calls).toEqual(first.mock.calls);
+  expect(first).toHaveBeenCalledTimes(1);
+  expect(mount).toHaveBeenCalledTimes(1);
+  performanceNow.mockRestore();
 });

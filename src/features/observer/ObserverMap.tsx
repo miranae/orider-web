@@ -63,7 +63,7 @@ export default function ObserverMap({observer, courseDistanceM, ...props}: Omit<
     renderRider: (location, selected) => <div className="observer-pin" style={STAGE_THEME} data-status={location.status} data-lane={laneFor(location.uid)}>
       <i className={selected ? "is-watched" : undefined} style={{background: jerseyCss(location.uid)}} aria-hidden="true" />
       <div className="event-map-nickname observer-tag" data-selected={selected}>
-        <Button size="sm" variant="ghost" dense aria-pressed={selected} onClick={event => {
+        <Button size="sm" variant="ghost" onMedia fit="tag" dense aria-pressed={selected} onClick={event => {
           event.stopPropagation();
           props.onSelectParticipant(location.uid);
         }}><span className="observer-label"><i style={{background: jerseyCss(location.uid)}} aria-hidden="true" />{location.displayName}</span></Button>
