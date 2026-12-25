@@ -8,7 +8,7 @@ import * as authContext from "../contexts/AuthContext";
 import { AuthProvider } from "../contexts/AuthContext";
 import { ToastProvider } from "../contexts/ToastContext";
 import { simulateLogin, setCollectionDocs } from "../__tests__/mocks/firebase";
-import { invalidateCoursesCache, useCourses } from "./useCourses";
+import { invalidateCoursesCache, useCourses, useMyCourseCatalog } from "./useCourses";
 
 function wrapper({ children }: { children: React.ReactNode }) {
   return React.createElement(
@@ -102,4 +102,17 @@ describe("useCourses", () => {
     } finally { view.unmount(); spy.mockRestore(); }
   });
 
+  it("reads my courses again each time the '내 코스' list is turned on", async () => {
+    simulateLogin({ uid: "user-mine" });
+    setCollectionDocs("courses", [course("deleted-later", "user-mine")]);
+    const view = renderHook(({ active }) => useMyCourseCatalog(active), { wrapper, initialProps: { active: true } });
+    await waitFor(() => expect(view.result.current.courses.map((c) => c.id)).toEqual(["deleted-later"]));
+
+    view.rerender({ active: false });
+    expect(view.result.current.courses).toEqual([]);
+    setCollectionDocs("courses", [course("created-later", "user-mine")]);
+    view.rerender({ active: true });
+
+    await waitFor(() => expect(view.result.current.courses.map((c) => c.id)).toEqual(["created-later"]));
+  });
 });

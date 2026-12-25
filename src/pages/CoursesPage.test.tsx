@@ -90,6 +90,18 @@ vi.mock("../features/courses/useCourseCatalog", () => ({
   }),
 }));
 
+// 실제 훅처럼 같은 목록 참조를 돌려준다. 공개 목록 코스에 내 비공개 코스 하나를 더한다.
+let myCourses: CourseData[] | null = null;
+vi.mock("../hooks/useCourses", () => ({
+  useMyCourseCatalog: () => ({
+    courses: (myCourses ??= [...mockCourses, { ...mockCourses[1]!, id: "mine-private", name: "내 비공개 코스", visibility: "private" }]),
+    loading: false,
+    error: false,
+    retry: vi.fn(),
+    polylineCache: { current: new Map() },
+  }),
+}));
+
 vi.mock("../features/courses/CoursesMap", () => ({
   isCourseInBounds: (course: { id: string }) => mockInBounds(course),
   CoursesMap: ({ className, onMapFailed, onBoundsChange, onSelectCourse }: {
@@ -344,6 +356,14 @@ describe("CoursesPage running viewer (#2201)", () => {
     expect(filters.getByRole("slider", { name: "최대 이동거리" })).toHaveAttribute("max", "200");
     expect(filters.queryByRole("group", { name: courseKo["filter.runDistancePresets"] })).not.toBeInTheDocument();
   });
+});
+
+it("my courses lists and searches the viewer's own private course without the public search (#2554)", async () => {
+  vi.mocked(searchVisibleCoursesPage).mockClear();
+  renderWithProviders(<CoursesPage />, { authenticated: true, route: "/explore/courses?mine=1&q=비공개" });
+  expect(await screen.findByRole("heading", { name: "내 비공개 코스" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "남한강 자전거길" })).not.toBeInTheDocument();
+  expect(searchVisibleCoursesPage).not.toHaveBeenCalled();
 });
 
 it("TC-1-11: the embedded my courses chip replaces the current list entry", () => {
