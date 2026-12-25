@@ -868,5 +868,6 @@
   "resultCount": "イベント {{shown}} / {{total}}",
   "observer.open": "中継で見る",
   "observer.close": "地図で見る",
+  "observer.partlyLive": "リアルタイム {{live}}人 · その他は{{time}}時点の位置",
   "observer.finished": "結果待ち"
 }

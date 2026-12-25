@@ -33,6 +33,7 @@ import {
 } from "../../utils/firestoreSessionRecovery";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import EventObserverMap from "../../features/event/observer/EventObserverMap";
+import { useEventWorldAccess } from "../../features/event/observer/useEventWorldAccess";
 import ObserverSwitch from "../../features/event/observer/ObserverSwitch";
 import { toObserverCourse } from "../../features/event/observer/eventObserver";
 
@@ -343,12 +344,17 @@ export default function EventLivePage() {
     setFollowBibs(eventId ? loadFollowedBibs(trackingScope) : []);
   }, [trackingScope, eventId]);
   const trackingBib = !sameTrackingScope ? undefined : /^\d{1,6}$/.test(searchBib.trim()) ? Number(searchBib.trim()) : followBibs[followBibs.length - 1];
-  const worldFrame = useWorldEvent(!trackingEnded && eventStatus ? eventId : undefined, user, selectedUid, viewport, undefined, trackingBib, !authLoading);
+  // 공개 관전은 서버가 track 대신 배번을 따르므로, 고른 사람의 배번을 먼저 보낸다.
+  const selectedBib = savedSnapshot?.locations.find(l => l.uid === selectedUid)?.bib ?? undefined;
+  const worldAccess = useEventWorldAccess(observing && savedSnapshot !== null, eventId, user?.uid);
+  const worldFrame = useWorldEvent(!trackingEnded && eventStatus ? eventId : undefined, user, selectedUid, viewport, undefined,
+    sameTrackingScope ? selectedBib ?? trackingBib : undefined, !authLoading, worldAccess.production, undefined, worldAccess.onDenied);
   const guestWorldActive = !user && worldFrame !== null;
   const snapshot = savedSnapshot;
   const mapLocations = savedSnapshot?.locations ?? [];
-  const hasWorldPresence = worldFrame !== null;
   const worldPresenceEnabled = isLocalWorldEventEnabled();
+  // 운영 월드 접속은 viewer_summary 에 세지 않으므로, 운영에서는 heartbeat 와 요약 구독을 계속 둔다.
+  const hasWorldPresence = worldPresenceEnabled && worldFrame !== null;
   const [presenceFallbackEvent, setPresenceFallbackEvent] = useState<string | null>(null);
   const liveReadsEnabled = !!eventStatus && !trackingEnded;
   const liveEventRef = useRef<string | null>(null);
