@@ -45,6 +45,16 @@ describe("fitness activity window", () => {
     expect(computeWindowLoadFocus([entry({ powerZoneSec: zones, loadFocus: { load: 100, source: "power", allocations, hasAnaerobicBikeDetail: true } })], now))
       .toEqual(computeIntegratedLoadFocus([activity], new Map([["bike", metrics]]), now));
   });
+  it("나뉜 활동은 28일 창에 든 조각 부하만 세고 존 배분도 같은 비율로 줄인다", () => {
+    const split = entry({ startTime: now - 29 * day,
+      loadPieces: [{ startTime: now - 29 * day, load: 75 }, { startTime: now - 28 * day, load: 25 }] });
+    const parsed = parseFitnessActivityWindow(document([split]));
+    expect(computeWindowLoadFocus(parsed.entries, now)).toMatchObject({ totalLoad: 25, activityCount: 1,
+      buckets: { baseAerobic: 5, highAerobic: 10, highIntensity: 10, unclassified: 0 },
+      sourceLoad: { power: 25 }, disciplineLoad: { bike: 25 } });
+    expect(computeWindowLoadFocus(parsed.entries, now + 1)).toMatchObject({ totalLoad: 0, activityCount: 0 });
+    expect(() => parseFitnessActivityWindow(document([entry({ loadPieces: [{ startTime: now, load: -1 }] })]))).toThrow();
+  });
   it("유효하지 않은 0 SWOLF는 독립적으로 제외하고 다른 활동 근거를 보존한다", () => {
     const parsed = parseFitnessActivityWindow(document([entry({ activityId: "zero", discipline: "swim", swolf: 0, distancePerStroke: 0 }),
       entry({ activityId: "valid", discipline: "swim", swolf: 40, distancePerStroke: 2 })]));

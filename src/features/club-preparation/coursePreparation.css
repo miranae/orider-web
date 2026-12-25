@@ -5,6 +5,15 @@
 .cp-saved-courses { list-style:none; padding:0; margin:0; display:grid; gap:var(--space-3); max-height:28rem; overflow:auto; }
 .cp-saved-courses li { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); border:1px solid var(--line-soft); padding:var(--space-3); border-radius:var(--r-md); }
 .cp-saved-courses li>div { min-width:0; overflow-wrap:anywhere; }
+/* 실내 코스 카드는 이름·버튼 아래에 사진과 펼침이 온 폭으로 온다. */
+.cp-indoor-courses { max-height:min(40rem,70vh); }
+.cp-saved-courses.cp-indoor-courses li { flex-wrap:wrap; }
+.cp-indoor-courses li>.cp-indoor-course-text { flex:1 1 12rem; }
+.cp-indoor-courses li>.cp-indoor-course-photo,.cp-indoor-courses li>.cp-indoor-course-more { flex:1 0 100%; }
+.cp-indoor-course-photo { display:block; width:100%; max-width:32rem; height:auto; aspect-ratio:16/9; object-fit:cover; border-radius:var(--r-md); }
+.cp-indoor-courses li>.cp-indoor-course-photo { order:-1; }
+.cp-indoor-course-spots { list-style:none; padding:0; margin:0; display:grid; gap:var(--space-4); }
+.cp-saved-courses ul.cp-indoor-course-spots li { display:grid; gap:var(--space-1); padding:0; border:0; }
 .cp-imported-summary,.cp-import-confirm { display:grid; gap:var(--space-3); background:var(--bg-2); border-radius:var(--r-md); padding:var(--space-4); }
 .cp-import-confirm { border:1px solid var(--color-primary-dark); }
 .cp-checkpoint-editor { display:grid; gap:var(--space-3); padding-block:var(--space-3); border-bottom:1px solid var(--line-soft); }
