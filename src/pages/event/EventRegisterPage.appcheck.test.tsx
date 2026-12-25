@@ -68,6 +68,9 @@ describe.each([
     await waitFor(() => expect(registrations()).toHaveLength(1));
     expect(constructedRegistrations()).toHaveLength(1);
     expect(registrations()[0].data).toMatchObject({ eventId: "qa-new-event", profile: { name: "QA Rider" } });
+    const { profile } = registrations()[0].data as { profile: Record<string, unknown> };
+    expect(profile).not.toHaveProperty("medical");
+    expect(profile).not.toHaveProperty("bloodType");
     expect(await screen.findByText("QA-NEW-001")).toBeInTheDocument();
   });
 
