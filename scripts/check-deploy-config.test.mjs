@@ -55,6 +55,16 @@ test("rejects removing production SEO rewrites", () => {
   assert.equal(result.status, 1);
   for (const source of detailSources) assert.ok(result.stderr.includes(`must route ${source} to seoPrerender`));
 });
+test("rejects no-cache overriding the private function responses", () => {
+  for (const mutate of [
+    ({ production }) => { production.hosting.headers = production.hosting.headers.filter(rule => rule.source !== "/*/external-notices/*"); },
+    ({ production }) => production.hosting.headers.push({ source: "**", headers: [{ key: "Cache-Control", value: "no-cache" }] }),
+  ]) {
+    const result = run(mutate);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /private, no-store for \/\*\/external-notices\/\*/);
+  }
+});
 test("rejects stage fallback ordering and assets being rewritten to HTML", () => {
   for (const mutate of [
     ({ stage }) => stage.hosting.rewrites.unshift(stage.hosting.rewrites.pop()),
