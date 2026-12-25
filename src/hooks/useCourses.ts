@@ -1,4 +1,5 @@
-import { collection, query, where, getDocs, orderBy, limit, startAfter, type QueryDocumentSnapshot, type DocumentData } from "firebase/firestore";
+import { useEffect, useState } from "react";
+import { collection, query, where, getDocs, orderBy, limit, startAfter, type QueryDocumentSnapshot, type DocumentData, type Firestore } from "firebase/firestore";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { useAuth } from "../contexts/AuthContext";
 import { isVisibleCourseDocData } from "../features/courses/courseVisibility";
@@ -7,8 +8,25 @@ import { SEARCH_PAGE_SIZE, usePagedSearch } from "./usePagedSearch";
 import type { Course } from "@shared/types";
 
 let cacheVersion = 0;
+/** 코스 검색에서 내 코스를 끝까지 읽을 때의 상한. */
+const MY_COURSE_SEARCH_LIMIT = 200;
 export interface UseCoursesOptions { enabled?: boolean }
 type Cursor = Array<{ last: QueryDocumentSnapshot<DocumentData> | null; exhausted: boolean }>;
+
+/** ownerId 가 있으면 그 사람의 코스(비공개 포함), 없으면 인기순 목록의 한 페이지. */
+function getCoursePage(firestore: Firestore, indexed: boolean, ownerId: string | null, last?: QueryDocumentSnapshot<DocumentData> | null) {
+  return getDocs(query(collection(firestore, "courses"),
+    where("deletedAt", "==", null),
+    ...(indexed ? [where("hidden", "==", false)] : []),
+    ...(ownerId ? [where("creatorId", "==", ownerId), orderBy("createdAt", "desc")] : [orderBy("likeCount", "desc")]),
+    ...(last ? [startAfter(last)] : []), limit(SEARCH_PAGE_SIZE),
+  ));
+}
+
+function matchesNameOrRegion(course: Course, text: string) {
+  const tokens = text.toLowerCase().split(/[^\p{L}\p{N}]+/gu).filter(Boolean);
+  return tokens.every(token => `${course.name} ${course.regions?.join(" ") ?? ""}`.toLowerCase().includes(token));
+}
 
 export function useCourses(options: UseCoursesOptions = {}) {
   const services = useFirebaseServices();
@@ -22,12 +40,7 @@ export function useCourses(options: UseCoursesOptions = {}) {
     const pages = await Promise.all(sources.map(async (source, index) => {
       const previous = cursor?.[index];
       if (previous?.exhausted) return { previous, docs: [] };
-      const snap = await getDocs(query(collection(firestore, "courses"),
-        where("deletedAt", "==", null),
-        ...(indexed ? [where("hidden", "==", false)] : []),
-        ...(source === "mine" ? [where("creatorId", "==", uid), orderBy("createdAt", "desc")] : [orderBy("likeCount", "desc")]),
-        ...(previous?.last ? [startAfter(previous.last)] : []), limit(SEARCH_PAGE_SIZE),
-      ));
+      const snap = await getCoursePage(firestore, indexed, source === "mine" ? uid : null, previous?.last);
       return { previous, docs: snap.docs };
     }));
     const cursors: Cursor = pages.map(({ previous, docs }) => {
@@ -38,11 +51,40 @@ export function useCourses(options: UseCoursesOptions = {}) {
     });
     return { items: [...items.values()], cursor: cursors, hasMore: cursors.some(source => !source.exhausted) };
   });
-  const search = (text: string) => {
-    const tokens = text.toLowerCase().split(/[^\p{L}\p{N}]+/gu).filter(Boolean);
-    return page.items.filter(course => tokens.every(token => `${course.name} ${course.regions?.join(" ") ?? ""}`.toLowerCase().includes(token)));
-  };
+  const search = (text: string) => page.items.filter(course => matchesNameOrRegion(course, text));
   return { ...page, error: !!page.error, courses: page.items, search };
+}
+
+/**
+ * 내 코스(비공개 포함) 전체에서 찾는다. 서버 검색은 공개 코스만 돌려주므로 내 코스는 직접 읽는다.
+ * 처음 검색할 때부터 상한까지 이어서 읽고, 검색어가 바뀌어도 다시 읽지 않는다.
+ */
+export function useMyCourseSearch(active: boolean) {
+  const services = useFirebaseServices();
+  const { firestore } = services;
+  const { user } = useAuth();
+  const uid = user?.uid ?? null;
+  const [wanted, setWanted] = useState(active);
+  if (active && !wanted) setWanted(true);
+  const page = usePagedSearch(wanted && uid ? JSON.stringify([uid, cacheVersion]) : null, async (cursor: QueryDocumentSnapshot<DocumentData> | null) => {
+    const snap = await getCoursePage(firestore, await indexedCourseQueries(firestore, services), uid, cursor);
+    return {
+      items: snap.docs.filter(doc => isVisibleCourseDocData(doc.data())).map(doc => ({ id: doc.id, ...doc.data() } as Course)),
+      cursor: snap.docs[snap.docs.length - 1] ?? null,
+      hasMore: snap.docs.length === SEARCH_PAGE_SIZE,
+    };
+  });
+  const more = page.hasMore && !page.error && page.items.length < MY_COURSE_SEARCH_LIMIT;
+  const { loading, loadingMore, loadMore } = page;
+  useEffect(() => {
+    if (more && !loading && !loadingMore) void loadMore();
+  });
+  return {
+    loading: loading || more,
+    error: !!page.error,
+    retry: page.retry,
+    search: (text: string) => page.items.filter(course => matchesNameOrRegion(course, text)),
+  };
 }
 
 export function invalidateCoursesCache() { cacheVersion += 1; }
