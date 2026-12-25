@@ -39,9 +39,9 @@ export default function AboutDocumentSurface(props: Pick<HubSurfaceProps, "onRea
     root.addEventListener("click", click);
     void (async () => {
       const parsed = new DOMParser().parseFromString(await read(path), "text/html");
-      const cssPaths = [...parsed.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].map(link => new URL(link.getAttribute("href")!, window.location.origin).pathname);
-      if (!parsed.querySelector("h1") || !cssPaths.length || cssPaths.some(css => !stylesheets.has(css))) throw new Error("about_document_invalid");
-      const css = await Promise.all(cssPaths.map(read));
+      const cssUrls = [...parsed.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].map(link => new URL(link.getAttribute("href")!, window.location.origin));
+      if (!parsed.querySelector("h1") || !cssUrls.length || cssUrls.some(url => url.origin !== window.location.origin || !stylesheets.has(url.pathname))) throw new Error("about_document_invalid");
+      const css = await Promise.all(cssUrls.map(url => read(url.pathname + url.search)));
       const source = parsed.body;
       source.querySelectorAll("nav,footer,script").forEach(node => node.remove());
       for (const node of source.querySelectorAll<HTMLElement>("[href],[src]")) {
