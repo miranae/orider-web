@@ -53,6 +53,8 @@ export default defineConfig(({ mode }) => {
             if (id.includes("node_modules")) {
               // Keep the playback-only decoder out of the initial shared vendor payload.
               if (id.includes("/hls.js/")) return "vendor-hls";
+              // 3D 관전에서만 쓴다. 첫 화면 vendor 에 넣지 않는다.
+              if (id.includes("/node_modules/three/")) return "vendor-three";
               if (id.includes("firebase")) return "vendor-firebase";
               if (id.includes("mapbox-gl") || id.includes("react-map-gl")) return "vendor-mapbox";
               if (id.includes("chart.js") || id.includes("react-chartjs-2")) return "vendor-charts";

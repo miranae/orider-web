@@ -90,6 +90,7 @@ import EventDashboardPage from "./EventDashboardPage";
 describe("EventDashboardPage read failures", () => {
   beforeEach(() => {
     navigate.mockClear();
+    localStorage.clear();
     listeners.failEvent = false; listeners.status = "LIVE";
     listeners.creatorId = "host-1"; listeners.role = "LEADER"; listeners.privateSubscriptions = 0;
     listeners.deferredPage = false;
@@ -266,10 +267,28 @@ describe("EventDashboardPage read failures", () => {
       await waitFor(() => expect(listeners.pageResolve).not.toBeNull());
       act(() => {
         listeners.pageResolve?.({ snapshot: { timestamp: 1, checkpoints: [], locations: [] },
-          locations: [{ uid: "rider-1", displayName: "Rider", status: "FINISHED", overallRank: 1 }] });
+          locations: [{ uid: "rider-1", displayName: "Rider", status: "FINISHED", overallRank: 1, lat: 37.5, lng: 127 }] });
       });
       await screen.findByText("Rider");
     };
+
+    it("opens the broadcast view as an extra view and keeps the flat map as default", async () => {
+      listeners.operatorWorld = true;
+      await showRider();
+      expect(screen.queryByRole("region", { name: "spectatorObserver.stage" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "observer.open" }));
+      expect(screen.getByRole("region", { name: "spectatorObserver.stage" })).toBeInTheDocument();
+      // 지도에는 같은 참가자가 그대로 그려지고, 확정 전 완주자는 순위가 없다.
+      expect(screen.getByTestId("event-map")).toHaveTextContent("rider-1");
+      expect(screen.getByRole("region", { name: "spectatorObserver.stage" }).querySelector(".observer-rank-row b, .observer-rider-rank")?.textContent).toBe("—");
+      fireEvent.click(screen.getByRole("button", { name: "observer.close" }));
+      expect(screen.queryByRole("region", { name: "spectatorObserver.stage" })).toBeNull();
+    });
+
+    it("offers no broadcast switch on the fallback course map", async () => {
+      await showRider();
+      expect(screen.queryByRole("button", { name: "observer.open" })).toBeNull();
+    });
 
     it("draws participant markers with the table's pending-finish rank rule in operator world mode", async () => {
       listeners.operatorWorld = true;

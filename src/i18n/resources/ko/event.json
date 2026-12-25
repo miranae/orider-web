@@ -861,5 +861,8 @@
   "race.going.note": "'저도 달려요'는 오라이더 안에서만 보이는 표시입니다. 대회 접수는 공식 페이지에서 해 주세요.",
   "race.going.mineEnded": "달렸어요",
   "race.going.mineEndedWith": "{{distance}} 달렸어요",
-  "resultCount": "이벤트 {{shown}} / {{total}}"
+  "resultCount": "이벤트 {{shown}} / {{total}}",
+  "observer.open": "중계 보기",
+  "observer.close": "지도로 보기",
+  "observer.finished": "결과 대기"
 }

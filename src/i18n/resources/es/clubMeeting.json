@@ -1033,5 +1033,44 @@
       "reservationStatus": "Estado de inscripción",
       "scheduleStatus": "Decisión de salida"
     }
+  },
+  "spectatorObserver": {
+    "stage": "Modo observador",
+    "rank_board": "Clasificación",
+    "leader": "Líder",
+    "prev": "Participante anterior",
+    "next": "Siguiente participante",
+    "views": "Cámara",
+    "view_drone": "Dron",
+    "view_chase": "Persecución",
+    "view_first": "Primera persona",
+    "auto": "Retransmisión automática",
+    "to_map": "Ver en el mapa",
+    "to_3d": "Ver en 3D",
+    "fullscreen": "Pantalla completa",
+    "exit_fullscreen": "Salir de pantalla completa",
+    "minimap": "Minimapa del recorrido",
+    "elevation": "Altitud",
+    "notice_lead": "{{name}} se pone en cabeza",
+    "notice_pass": "{{name}} adelanta a {{other}}",
+    "notice_finish": "{{name}} ha terminado",
+    "before_start": "Aún no ha empezado.",
+    "loading_3d": "Cargando la vista 3D {{percent}}%",
+    "loading_label": "Cargando la vista 3D",
+    "failed_3d": "No se pudo abrir la vista 3D. Mostramos el mapa.",
+    "no_riders": "Aún no hay posiciones de participantes.",
+    "credit_osm": "© OpenStreetMap y otros",
+    "lost": "Se perdió la señal de posición",
+    "no_selection": "Elige a quién seguir",
+    "canvas": "Retransmisión 3D de la quedada",
+    "status": {
+      "WAITING": "Esperando la salida",
+      "LOCATION_PENDING": "Esperando posición",
+      "RIDING": "Rodando",
+      "STOPPED": "Parado",
+      "LOST_SIGNAL": "Señal con retraso",
+      "FINISHED": "Terminado",
+      "DNF": "No terminó"
+    }
   }
 }

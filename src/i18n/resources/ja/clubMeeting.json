@@ -1033,5 +1033,44 @@
       "reservationStatus": "受付状況",
       "scheduleStatus": "出発判断"
     }
+  },
+  "spectatorObserver": {
+    "stage": "観戦画面",
+    "rank_board": "順位",
+    "leader": "先頭",
+    "prev": "前の参加者",
+    "next": "次の参加者",
+    "views": "視点",
+    "view_drone": "ドローン",
+    "view_chase": "追走",
+    "view_first": "一人称",
+    "auto": "自動中継",
+    "to_map": "地図で見る",
+    "to_3d": "3Dで見る",
+    "fullscreen": "全画面",
+    "exit_fullscreen": "全画面を終了",
+    "minimap": "コースミニマップ",
+    "elevation": "標高",
+    "notice_lead": "{{name}}さんが先頭に立ちました",
+    "notice_pass": "{{name}}さんが{{other}}さんを抜きました",
+    "notice_finish": "{{name}}さんが完走しました",
+    "before_start": "スタート前です。",
+    "loading_3d": "3D画面を読み込んでいます {{percent}}%",
+    "loading_label": "3D画面の読み込み",
+    "failed_3d": "3D画面を開けないため地図を表示します。",
+    "no_riders": "位置を受信した参加者はまだいません。",
+    "credit_osm": "© OpenStreetMap ほか",
+    "lost": "位置の信号が途切れました",
+    "no_selection": "見る参加者を選んでください",
+    "canvas": "ミーティングの3D中継画面",
+    "status": {
+      "WAITING": "スタート待ち",
+      "LOCATION_PENDING": "位置待ち",
+      "RIDING": "走行中",
+      "STOPPED": "停止",
+      "LOST_SIGNAL": "受信遅延",
+      "FINISHED": "完走",
+      "DNF": "途中終了"
+    }
   }
 }

@@ -32,6 +32,9 @@ import {
   shouldAbortForFirestoreRecovery,
 } from "../../utils/firestoreSessionRecovery";
 import { ICON_SIZE } from "../../theme/tokens/icon";
+import EventObserverMap from "../../features/event/observer/EventObserverMap";
+import ObserverSwitch from "../../features/event/observer/ObserverSwitch";
+import { toObserverCourse } from "../../features/event/observer/eventObserver";
 
 const WORLD_PRESENCE_GRACE_MS = 3_000;
 
@@ -308,6 +311,9 @@ export default function EventLivePage() {
   const [eventName, setEventName] = useState<string>("");
   const [eventStartTime, setEventStartTime] = useState<number | null>(null);
   const [totalDistanceKm, setTotalDistanceKm] = useState<number>(0);
+  // 거리를 읽는 코스 문서의 선을 중계 보기에서 함께 쓴다.
+  const [courseTrack, setCourseTrack] = useState<{ eventId: string; courseId: string; polyline: string; distanceM: number } | null>(null);
+  const [observing, setObserving] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [savedSnapshot, setSnapshot] = useState<SnapshotData | null>(null);
   const snapshotRef = useRef<SnapshotData | null>(null);
@@ -492,6 +498,8 @@ export default function EventLivePage() {
               if (active && cs.exists()) {
                 const d = typeof cs.data().distance === "number" ? cs.data().distance : 0;
                 setTotalDistanceKm(d / 1000);
+                const polyline = cs.data().polyline;
+                if (typeof polyline === "string" && polyline) setCourseTrack({ eventId, courseId: courseIds[0], polyline, distanceM: d });
               }
             } catch {
               // ignore
@@ -660,6 +668,10 @@ export default function EventLivePage() {
     [followBibs]
   );
 
+  const observerCourse = useMemo(() => courseTrack && courseTrack.eventId === eventId
+    ? toObserverCourse(courseTrack.courseId, eventName, courseTrack.polyline, courseTrack.distanceM) : null, [courseTrack, eventId, eventName]);
+  const observerCourseLine = useMemo(() => observerCourse
+    ? [observerCourse.points.map(point => [point.lat, point.lon] as [number, number])] : undefined, [observerCourse]);
   const searchedParticipant = snapshot?.locations.find((l) => l.bib != null && String(l.bib) === searchBib.trim());
 
   useEffect(() => {
@@ -985,6 +997,7 @@ export default function EventLivePage() {
                 {followedParticipants.length > 0 ? t("liveView.followingLiveLocation") : t("liveView.allLiveLocation")}
               </div>
             </div>
+            <ObserverSwitch on={observing} onChange={setObserving} />
             {followedParticipants.length > 0 && (
               <div className="flex flex-wrap" style={{ gap: 'var(--space-3)', fontSize: "var(--ft-body-size)" }}>
                 {followedParticipants.map((p) => (
@@ -1005,15 +1018,31 @@ export default function EventLivePage() {
               </div>
             )}
           </div>
-          <div style={{ height: 340 }}>
-            <EventMap
+          {observing ? (
+            <EventObserverMap
+              byBib
               locations={followedParticipants.length > 0 ? followedParticipants : mapLocations}
+              takenAtMs={snapshot.timestamp}
+              worldFrame={worldFrame}
               selectedUid={selectedUid}
               onSelectParticipant={setSelectedUid}
+              course={observerCourse}
+              courseLatlngs={observerCourseLine}
+              live={eventStatus === "LIVE"}
               onWorldViewport={worldFrame ? setViewport : undefined}
               onLogError={(source, error, context) => logClientError(source, error, context)}
             />
-          </div>
+          ) : (
+            <div style={{ height: 340 }}>
+              <EventMap
+                locations={followedParticipants.length > 0 ? followedParticipants : mapLocations}
+                selectedUid={selectedUid}
+                onSelectParticipant={setSelectedUid}
+                onWorldViewport={worldFrame ? setViewport : undefined}
+                onLogError={(source, error, context) => logClientError(source, error, context)}
+              />
+            </div>
+          )}
         </Card>
 
         {/* 최근 하이라이트 */}

@@ -19,7 +19,8 @@ vi.mock("react-map-gl/mapbox", async () => {
 
   return {
     default: forwardRef(function Map(
-      { children, onLoad, onError, onRender }: {
+      { children, onLoad, onError, onRender, onMoveEnd }: {
+        onMoveEnd?: (e: { viewState: { latitude: number; longitude: number } }) => void;
         children?: React.ReactNode;
         onLoad?: (e: { target: unknown }) => void;
         onError?: (e: Record<string, unknown>) => void;
@@ -35,6 +36,8 @@ vi.mock("react-map-gl/mapbox", async () => {
       const latestOnLoad = useRef(onLoad);
       const latestOnError = useRef(onError);
       const latestOnRender = useRef(onRender);
+      const latestOnMoveEnd = useRef(onMoveEnd);
+      useEffect(() => { latestOnMoveEnd.current = onMoveEnd; });
       useEffect(() => { latestOnLoad.current = onLoad; latestOnError.current = onError; latestOnRender.current = onRender; });
 
       useImperativeHandle(ref, () => ({ getCanvas: () => canvasRef.current }), []);
@@ -52,10 +55,13 @@ vi.mock("react-map-gl/mapbox", async () => {
         };
         const handleRender = (e: Event) => latestOnRender.current?.({ target: (e as CustomEvent).detail });
 
+        const handleMove = (e: Event) => latestOnMoveEnd.current?.({ viewState: (e as CustomEvent).detail });
+        container.addEventListener("test:mapmove", handleMove);
         container.addEventListener("test:maperror", handleError);
         container.addEventListener("test:mapload", handleLoad);
         container.addEventListener("test:maprender", handleRender);
         return () => {
+          container.removeEventListener("test:mapmove", handleMove);
           container.removeEventListener("test:maperror", handleError);
           container.removeEventListener("test:mapload", handleLoad);
           container.removeEventListener("test:maprender", handleRender);
@@ -360,5 +366,37 @@ describe("Fix 4 (P12): applyKoreaCyclingStyle 내부 오류 — 주입 로거 �
 
     // 기본값(logClientError)이 사용되어야 한다
     expect(logClientError).toHaveBeenCalledWith("Mapbox.paint", internalError);
+  });
+});
+
+describe("EventMap 화면 범위 알림", () => {
+  it("따라가는 카메라의 잦은 moveend 는 반올림한 자리가 바뀔 때만 알린다(월드 재구독 방지)", () => {
+    const onWorldViewport = vi.fn();
+    render(<EventMap locations={[]} selectedUid={null} onSelectParticipant={() => {}} onWorldViewport={onWorldViewport} />);
+    const move = (latitude: number) => act(() => {
+      screen.getByTestId("map-stub").dispatchEvent(new CustomEvent("test:mapmove", { detail: { latitude, longitude: 127 } }));
+    });
+    move(37.5); move(37.5001); move(37.5002); move(37.51);
+    expect(onWorldViewport.mock.calls).toEqual([[{ lat: 37.5, lon: 127 }], [{ lat: 37.51, lon: 127 }]]);
+  });
+});
+
+describe("EventMap 따라가는 카메라의 범위 알림", () => {
+  it("반올림 경계를 오가도 최소 간격 안에서는 다시 알리지 않고, 마지막 자리는 간격 뒤에 알린다", () => {
+    vi.useFakeTimers();
+    try {
+      const onWorldViewport = vi.fn();
+      render(<EventMap locations={[]} selectedUid={null} onSelectParticipant={() => {}} onWorldViewport={onWorldViewport}
+        chaseCamera={{ view: "chase", sample: () => null }} />);
+      const move = (latitude: number) => act(() => {
+        screen.getByTestId("map-stub").dispatchEvent(new CustomEvent("test:mapmove", { detail: { latitude, longitude: 127 } }));
+      });
+      move(37.5); move(37.505); move(37.5); move(37.505);
+      expect(onWorldViewport).toHaveBeenCalledTimes(1);
+      act(() => { vi.advanceTimersByTime(3000); });
+      expect(onWorldViewport.mock.calls.map(c => c[0].lat)).toEqual([37.5, 37.505]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

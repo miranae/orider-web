@@ -59,6 +59,8 @@ const entrySchema = z.object({
   order: z.number().int(),
   distanceMeters: z.number().positive().optional().catch(undefined),
   intro: listIntro,
+  // 3D 관전 배경. 없거나 모양이 달라도 코스 목록은 그대로 쓴다.
+  backdrop: z.object({ assetId: z.string().min(1), format: z.unknown() }).optional().catch(undefined),
 });
 const catalogSchema = z.union([
   z.object({ unchanged: z.literal(true), digest: z.string() }),
@@ -119,6 +121,11 @@ function courseImageUrl(services: FirebaseServices, photo: { sha256: string } | 
   if (!photo || !bucket) return undefined;
   const origin = isEmulatorRuntime() ? `http://localhost:${import.meta.env.VITE_STORAGE_EMULATOR_PORT || 9199}` : 'https://firebasestorage.googleapis.com';
   return `${origin}/v0/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(`indoor-course-images/${photo.sha256}.webp`)}?alt=media`;
+}
+
+/** 코스에 게시된 3D 배경 에셋 id. 없으면 null. 조회 실패는 던진다. */
+export async function loadIndoorCourseBackdrop(services: FirebaseServices, courseId: string): Promise<string | null> {
+  return (await readEntries(services)).find(entry => entry.courseId === courseId)?.backdrop?.assetId ?? null;
 }
 
 /** 실패해도 던지지 않는다 — 저장소 목록으로 모임을 만들 수 있어야 한다. */

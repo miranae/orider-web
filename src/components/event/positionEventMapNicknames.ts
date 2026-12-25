@@ -25,12 +25,10 @@ export function positionEventMapNicknames(container: HTMLElement) {
       return {left, top, right: left + width, bottom: top + height};
     };
     const right = place(anchor.right + LABEL_GAP, centerY - height / 2);
-    const candidates = [
-      right,
-      place(anchor.left - width - LABEL_GAP, centerY - height / 2),
-      place(centerX - width / 2, anchor.top - height - LABEL_GAP),
-      place(centerX - width / 2, anchor.bottom + LABEL_GAP),
-    ];
+    const above = place(centerX - width / 2, anchor.top - height - LABEL_GAP);
+    const left = place(anchor.left - width - LABEL_GAP, centerY - height / 2);
+    const below = place(centerX - width / 2, anchor.bottom + LABEL_GAP);
+    const candidates = [right, left, above, below];
     const isFree = (box: LabelBox) => !occupied.some(other => overlaps(box, other));
     let position = candidates.find(isFree);
     if (!position) {

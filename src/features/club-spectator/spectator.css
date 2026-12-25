@@ -14,3 +14,14 @@
   .club-live-workspace { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
   .club-live-stage .club-live-map { height: 48vh; min-height: 18rem; }
 }
+
+/* 옵저버 화면은 전체 폭을 쓰고 표를 아래에 둔다. 가이드 보기는 위의 두 열 배치 그대로다. */
+.club-live-workspace--observer { grid-template-columns: minmax(0, 1fr); }
+.club-live-workspace--observer .club-live-stage { position: static; }
+@media (min-width: 64rem) {
+  .club-live-workspace--observer { grid-template-columns: minmax(0, 1fr); }
+}
+.club-live-heading--compact > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--space-3); }
+.club-live-heading--compact .club-live-muted { margin: 0; font-size: var(--fs-xs); }
+.club-live-heading--compact h1 { font-size: var(--fs-md); }
+.club-live-heading--compact strong { font-size: var(--fs-xs); color: var(--ink-2); }

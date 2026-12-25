@@ -1,0 +1,156 @@
+/* 중계 화면. 색 토큰은 stageTheme 의 어두운 팔레트를 오버레이에 넣는다. */
+.observer-stage { position: relative; height: clamp(26rem, 68vh, 52rem); overflow: hidden; border-radius: var(--r-md); }
+.observer-stage:fullscreen { height: 100vh; border-radius: 0; }
+.observer-stage:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.observer-stage > .observer-layer.observer-layer { position: absolute; inset: 0; margin: 0; height: 100%; min-height: 0; border-radius: 0; }
+.observer-scene.is-pending { visibility: hidden; }
+.observer-canvas { position: absolute; inset: 0; }
+
+.observer-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.observer-labels > span { position: absolute; left: 0; top: 0; visibility: hidden; opacity: 0; transition: opacity 0.2s, visibility 0s 0.2s; pointer-events: auto; white-space: nowrap; border-radius: var(--r-sm); background: color-mix(in srgb, var(--bg-1) 78%, transparent); font-size: var(--fs-2xs); }
+.observer-labels > span[data-pointer]::after { content: ""; position: absolute; left: 50%; top: 100%; border: 4px solid transparent; border-top-color: color-mix(in srgb, var(--bg-1) 78%, transparent); transform: translateX(-50%); }
+.observer-labels > span:not([data-pointer])::before { content: ""; position: absolute; left: var(--lead-left, 50%); top: var(--lead-top, 100%); width: var(--lead-length, 0); height: 2px; background: var(--lead-color, var(--ink-0)); transform: rotate(var(--lead-angle, 0rad)); transform-origin: 0 0; pointer-events: none; }
+.observer-labels > span[data-shown] { visibility: visible; opacity: 1; transition: opacity 0.2s; }
+.observer-labels > span[data-shown][data-far] { opacity: 0.8; }
+
+/* 지도 위 주행자: 저지 색 점과 3D 와 같은 이름표. */
+.observer-map-rider { position: absolute; left: 0; top: 0; width: 20px; height: 20px; cursor: pointer; }
+.observer-map-rider[data-selected="true"] { z-index: 1; }
+.observer-map-rider .observer-tag { visibility: hidden; opacity: 0; transition: opacity 0.2s, visibility 0s 0.2s; }
+.observer-map-rider .observer-tag[data-shown] { visibility: visible; opacity: 1; transition: opacity 0.2s; }
+@media (prefers-reduced-motion: reduce) { .observer-map-rider .observer-tag, .observer-map-rider .observer-tag[data-shown] { transition: none; } }
+.observer-pin { position: relative; width: 100%; height: 100%; pointer-events: none; color: var(--ink-0); }
+.observer-pin > i { position: absolute; inset: 0; margin: auto; width: var(--space-3); height: var(--space-3); border-radius: 50%; border: 2px solid var(--ink-0); box-sizing: content-box; }
+.observer-pin > i.is-watched { width: var(--space-4); height: var(--space-4); box-shadow: 0 0 0 3px var(--accent); }
+/* SOS·코스 이탈은 점과 순위 행을 따로 두른다. */
+.observer-pin[data-status="SOS"] > i { border-color: var(--color-error); box-shadow: 0 0 0 4px var(--color-error); }
+.observer-pin[data-status="OFF_COURSE"] > i { border-color: var(--color-warning); box-shadow: 0 0 0 4px var(--color-warning); }
+.observer-ranks li[data-alert="SOS"] { background: color-mix(in srgb, var(--color-error) 40%, transparent); }
+.observer-ranks li[data-alert="OFF_COURSE"] { background: color-mix(in srgb, var(--color-warning) 28%, transparent); }
+.observer-tag { pointer-events: auto; white-space: nowrap; border-radius: var(--r-sm); background: color-mix(in srgb, var(--bg-1) 78%, transparent); }
+/* 붙어 달릴 때 이름과 점의 짝을 색으로 알아본다. */
+.observer-tag .observer-label { display: inline-flex; align-items: center; gap: var(--space-1); }
+.observer-tag .observer-label > i { flex: none; width: var(--space-2); height: var(--space-2); border-radius: 50%; }
+.observer-tag[data-place="above"]::after { content: ""; position: absolute; left: 50%; top: 100%; border: 4px solid transparent; border-top-color: color-mix(in srgb, var(--bg-1) 78%, transparent); transform: translateX(-50%); }
+
+.observer-hud { position: absolute; inset: 0; display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-2) 0; pointer-events: none; color: var(--ink-0); font-variant-numeric: tabular-nums; }
+.observer-pill, .observer-controls, .observer-ranks, .observer-rider { pointer-events: auto; border-radius: var(--r-sm); background: color-mix(in srgb, var(--bg-1) 72%, transparent); backdrop-filter: blur(8px); }
+
+.observer-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ranks center controls"; align-items: start; gap: var(--space-2); flex: 1; min-height: 0; }
+
+.observer-ranks { grid-area: ranks; width: 15rem; overflow: hidden; }
+.observer-ranks ol { margin: 0; padding: 0; list-style: none; max-height: calc(var(--observer-rows) * var(--observer-row)); overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; }
+.observer-ranks li { display: flex; height: var(--observer-row, 30px); scroll-snap-align: start; }
+.observer-rank-row { display: grid; flex: 1; width: 100%; grid-template-columns: 1.25rem var(--space-1) minmax(0, 1fr) 4.25rem; align-items: center; gap: var(--space-2); text-align: left; font-size: var(--fs-xs); }
+.observer-rank-row > i { width: var(--space-1); height: var(--space-4); border-radius: 1px; }
+.observer-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.observer-gap { text-align: right; color: var(--ink-1); }
+.observer-gap small { color: var(--color-warning); white-space: nowrap; }
+
+.observer-center { grid-area: center; display: flex; flex-direction: column; align-items: center; gap: var(--space-1); text-align: center; font-size: var(--fs-xs); }
+.observer-center p.observer-pill, .observer-center div.observer-pill { margin: 0; padding: var(--space-1) var(--space-3); }
+
+.observer-alert[data-alert="SOS"] { background: color-mix(in srgb, var(--color-error) 75%, var(--bg-1)); }
+.observer-alert[data-alert="OFF_COURSE"] { background: color-mix(in srgb, var(--color-warning) 40%, var(--bg-1)); }
+
+.observer-controls { grid-area: controls; display: flex; align-items: center; gap: var(--space-1); padding: var(--space-0-5); }
+.observer-auto { display: flex; align-items: center; padding-left: var(--space-2); }
+.observer-auto::before { content: ""; width: var(--space-2); height: var(--space-2); border-radius: 50%; border: 1px solid var(--ink-2); }
+.observer-auto.is-on::before { border-color: var(--color-error); background: var(--color-error); animation: observer-live 1.6s ease-in-out infinite; }
+@keyframes observer-live { 50% { opacity: 0.35; } }
+
+.observer-bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr); grid-template-areas: "attribution rider minimap"; align-items: end; gap: var(--space-2); }
+.observer-attribution { grid-area: attribution; min-width: 0; pointer-events: auto; font-size: var(--fs-2xs); text-shadow: 0 0 3px var(--bg-0); }
+.observer-rider { grid-area: rider; display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1); }
+.observer-rider-info { display: flex; align-items: center; gap: var(--space-3); min-width: 24rem; justify-content: center; animation: observer-in 0.25s ease-out; }
+@keyframes observer-in { from { opacity: 0; transform: translateY(var(--space-1)); } }
+.observer-rider-rank { font-size: var(--fs-xl); }
+.observer-rider-info > i { width: var(--space-1-5); align-self: stretch; border-radius: 1px; }
+.observer-rider-name { display: flex; flex-direction: column; min-width: 0; }
+.observer-rider-name strong { font-size: var(--fs-lg); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.observer-rider-name small { color: var(--color-warning); font-size: var(--fs-2xs); }
+.observer-rider dl { display: grid; grid-auto-flow: column; grid-template-rows: auto auto; column-gap: var(--space-3); margin: 0; }
+.observer-rider dl > div { display: grid; grid-row: span 2; grid-template-rows: subgrid; align-items: baseline; }
+.observer-rider dt { font-size: var(--fs-2xs); color: var(--ink-2); line-height: 1.2; }
+.observer-rider dd { margin: 0; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.observer-rider .observer-speed dd { font-size: var(--fs-2xl); font-weight: 700; }
+.observer-speed dd small { font-size: var(--fs-2xs); font-weight: 400; color: var(--ink-2); }
+
+.observer-minimap { grid-area: minimap; justify-self: end; width: 12rem; }
+.observer-minimap:empty { display: none; }
+.observer-map-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.observer-map-svg polyline { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.observer-route-halo { stroke: color-mix(in srgb, var(--bg-0) 55%, transparent); stroke-width: 3.5; }
+.observer-route { stroke: var(--ink-0); stroke-width: 1.4; }
+.observer-map-svg circle { stroke: var(--bg-0); stroke-width: 1; }
+.observer-map-svg circle.is-watched { stroke: var(--ink-0); stroke-width: 2; }
+
+.observer-strip { position: relative; flex: none; height: 1.75rem; margin: 0 calc(var(--space-2) * -1); background: color-mix(in srgb, var(--bg-0) 78%, transparent); }
+.observer-strip svg { display: block; width: 100%; height: 100%; }
+.observer-strip polygon { fill: color-mix(in srgb, var(--accent) 45%, transparent); stroke: var(--ink-0); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.observer-strip line { stroke: color-mix(in srgb, var(--ink-0) 55%, transparent); stroke-width: 2; }
+.observer-strip > i { position: absolute; width: var(--space-2); height: var(--space-2); border-radius: 50%; transform: translate(-50%, -50%); }
+.observer-strip > i.is-watched { width: var(--space-3); height: var(--space-3); box-shadow: 0 0 0 2px var(--ink-0); }
+
+.observer-fade { transition: opacity 0.2s; }
+.observer-stage.is-idle .observer-fade:not(:focus-within) { opacity: 0; }
+.observer-stage.is-idle .observer-fade:not(:focus-within) * { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .observer-labels > span, .observer-labels > span[data-shown] { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .observer-rider-info, .observer-auto.is-on::before { animation: none; } }
+
+/* 좁거나 낮은 무대: 순위는 띠로, 알림은 그 아래 줄에 둔다. */
+.observer-hud.is-compact .observer-ranks { justify-self: start; max-width: 100%; }
+.observer-hud.is-compact .observer-ranks:not(.is-strip) { width: 14rem; }
+.observer-hud.is-compact .observer-ranks.is-strip { width: auto; }
+.observer-hud.is-compact .observer-top { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "ranks controls" "center center"; grid-template-rows: auto 1fr; }
+.observer-hud.is-compact .observer-controls { justify-self: end; }
+.observer-rank-head { display: flex; align-items: center; }
+.observer-rank-head ol { display: flex; max-height: none; min-width: 0; }
+.observer-rank-head li { height: auto; min-width: 0; }
+.observer-ranks .observer-rank-head .observer-rank-row { grid-template-columns: auto var(--space-1) minmax(0, 4rem); gap: var(--space-1); }
+
+@media (max-width: 47.99rem) {
+  .observer-stage { height: clamp(28rem, 74vh, 40rem); }
+  .observer-hud { padding: var(--space-1) var(--space-1) 0; }
+  .observer-hud.is-compact .observer-top { grid-template-columns: minmax(0, 1fr); grid-template-areas: "controls" "ranks" "center"; grid-template-rows: auto auto 1fr; gap: var(--space-1); }
+  .observer-controls { justify-self: end; max-width: 100%; }
+  .observer-auto { padding-left: var(--space-1-5); }
+  .observer-bottom { grid-template-columns: minmax(0, 1fr); grid-template-areas: "attribution" "rider"; gap: var(--space-0-5); }
+  .observer-rider { min-width: 0; padding: 0 var(--space-1); }
+  /* 두 줄: 순위·이름 / 격차·파워, 오른쪽에 큰 속도 */
+  .observer-rider-info { display: grid; flex: 1; min-width: 0; grid-template-columns: auto auto auto auto minmax(0, 1fr); grid-template-areas: "rank chip name name speed" "rank chip gap power speed"; justify-content: stretch; gap: 0 var(--space-2); }
+  .observer-rider-rank { grid-area: rank; }
+  .observer-rider-info > i { grid-area: chip; }
+  .observer-rider-name { grid-area: name; flex-direction: row; align-items: baseline; gap: var(--space-1); }
+  .observer-rider-name strong { font-size: var(--fs-md); }
+  .observer-rider dl { display: contents; }
+  .observer-rider dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .observer-rider dd { font-size: var(--fs-xs); }
+  .observer-rider-gap { grid-area: gap; }
+  .observer-rider-power { grid-area: power; }
+  .observer-rider .observer-speed { grid-area: speed; justify-self: end; align-self: center; }
+  .observer-rider .observer-speed dd { font-size: var(--fs-2xl); }
+  .observer-strip { height: 1.25rem; margin-inline: calc(var(--space-1) * -1); }
+}
+/* 가로로 눕힌 휴대폰 */
+@media (max-height: 32rem) {
+  .observer-stage { height: calc(100vh - var(--space-4)); min-height: 18rem; }
+  .observer-rider { padding: 0 var(--space-1); }
+  .observer-rider-info { min-width: 0; gap: var(--space-2); }
+  .observer-rider dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .observer-rider .observer-speed dd { font-size: var(--fs-xl); }
+  .observer-minimap { width: 7rem; }
+  .observer-strip { height: 0.875rem; }
+}
+/* 운영 화면처럼 자리 높이가 정해진 곳은 그 높이를 채운다. */
+.observer-fill, .observer-fill > .observer-stage { height: 100%; }
+/* 가운데 열이라 좁다. 순위표와 주행자 띠를 줄인다. */
+.observer-fill .observer-ranks { width: 11rem; }
+.observer-fill .observer-rider-info { min-width: 14rem; }
+.observer-fill .observer-hud.is-compact .observer-ranks.is-strip { width: auto; }
+.observer-fill > .observer-stage:not(:fullscreen) { min-height: 0; border-radius: 0; }
+
+/* 행사 중계: 위치를 받은 시각 한 줄을 두고 남은 높이를 장면이 채운다. */
+.event-observer-fill { display: flex; flex-direction: column; }
+.event-observer-fill > .observer-stage { flex: 1 1 0; min-height: 0; }
+.event-observer-note { padding: var(--space-1) var(--space-2); }

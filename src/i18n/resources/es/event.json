@@ -865,5 +865,8 @@
   "race.going.note": "\"Voy\" solo se muestra en O-Rider. Inscríbete en la página oficial.",
   "race.going.mineEnded": "Fuiste",
   "race.going.mineEndedWith": "Fuiste · {{distance}}",
-  "resultCount": "Eventos {{shown}} / {{total}}"
+  "resultCount": "Eventos {{shown}} / {{total}}",
+  "observer.open": "Ver transmisión",
+  "observer.close": "Ver mapa",
+  "observer.finished": "Pendiente"
 }
