@@ -363,7 +363,9 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
   const trackingEnded = eventStatus === "FINISHED" || eventStatus === "CANCELLED";
   const [viewport, setViewport] = useState<WorldViewport>();
   const [observing, setObserving] = useState(false);
-  const worldAccess = useEventWorldAccess(observing, eventId, user?.uid);
+  const [markerMapFailed, setMarkerMapFailed] = useState(false);
+  // 중계 화면이 사라지는 동안(지도 실패·스냅샷 없음)에는 연결도 닫는다.
+  const worldAccess = useEventWorldAccess(observing && savedSnapshot !== null && !markerMapFailed, eventId, user?.uid);
   const worldFrame = useWorldEvent(!trackingEnded && eventStatus ? eventId : undefined, user, selectedUid, viewport, undefined,
     undefined, false, worldAccess.production, undefined, worldAccess.onDenied);
   const snapshot = savedSnapshot;
@@ -371,7 +373,6 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
   // 운영자 월드 모드(#4078)에서는 스냅샷 출처(월드·Firestore 폴백)와 관계없이 같은 지도(EventMap)에 참가자 마커를 그린다.
   // WebGL 미지원·Mapbox 토큰 없음·렌더 실패면 기존 코스 지도(RouteMap, 자체 폴백)로 돌아간다.
   const [webglSupported] = useState(supportsWebGL);
-  const [markerMapFailed, setMarkerMapFailed] = useState(false);
   const markerMap = (Boolean(worldFrame) || operatorWorldMode() !== null) && webglSupported && Boolean(getMapboxToken()) && !markerMapFailed;
 
   const prevStatusRef = useRef<Map<string, string>>(new Map());

@@ -291,6 +291,16 @@ describe("EventDashboardPage read failures", () => {
       expect(worldProduction).toHaveBeenLastCalledWith(false);
     });
 
+    it("closes the production connection when the map fails while broadcasting", async () => {
+      listeners.operatorWorld = true;
+      await showRider();
+      fireEvent.click(screen.getByRole("button", { name: "observer.open" }));
+      expect(worldProduction).toHaveBeenLastCalledWith(true);
+      act(() => { listeners.onFatalMapError?.(); });
+      expect(await screen.findByTestId("route-map")).toBeInTheDocument();
+      expect(worldProduction).toHaveBeenLastCalledWith(false);
+    });
+
     it("offers no broadcast switch on the fallback course map", async () => {
       await showRider();
       expect(screen.queryByRole("button", { name: "observer.open" })).toBeNull();
