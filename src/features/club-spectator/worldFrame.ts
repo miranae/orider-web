@@ -37,6 +37,7 @@ const sameProgress = (a: SpectatorRider, b: SpectatorRider) => progressKeys.ever
  * 위치·속도·파워는 더 최신 표본일 때만 옮긴다. 화면 위치보다 오래된 표본은 위치도 진행도 되돌리지 않는다.
  * 진행·격차는 P6(다시 계산하지 않음): 명단의 주행(RIDING) 참가자 마커에 서버 진행 필드가 있으면 그대로 쓴다.
  * 코스 없는 야외 모임은 위치·속도·파워·상태만 옮기고 진행·격차는 없음(null)으로 둔다(#4215).
+ * 순위는 표본 시각과 무관하게 현재 프레임의 서버 값만 쓴다. 마커나 값이 없으면 비운다.
  * 월드가 정상일 때만 호출한다(장애·정지·미연결 시 호출하지 않음).
  */
 export function applyWorldFrame(snapshot: MeetingSpectatorSnapshot, frame: WorldEventFrame, now: number): MeetingSpectatorSnapshot {
@@ -73,19 +74,26 @@ export function applyWorldFrame(snapshot: MeetingSpectatorSnapshot, frame: World
     rows.set(uid, row);
     changed = true;
   }
+  const ranks = new Map(frame.markers.map(m => [m.uid, m.rank]));
+  for (const [uid, row] of rows) {
+    const rank = course && riding.has(uid) ? ranks.get(uid) ?? null : null;
+    if ((row.rank ?? null) === rank) continue;
+    rows.set(uid, {...row, rank});
+    changed = true;
+  }
   return changed ? {...snapshot, locations: [...rows.values()]} : snapshot;
 }
 
 /**
  * 콜러블→월드 전환 순간에 호출한다. 출처 단일화: 월드 정상 중 진행·격차는 월드 값만 쓰므로
- * 콜러블에서 받은 진행·격차를 지우고 이후 월드 프레임이 채우게 한다. 완주·DNF는 콜러블이 최종 권한이라 둔다.
+ * 콜러블에서 받은 순위·진행·격차를 지우고 이후 월드 프레임이 채우게 한다. 완주·DNF는 콜러블이 최종 권한이라 둔다.
  */
 export function enterWorldMode(snapshot: MeetingSpectatorSnapshot): MeetingSpectatorSnapshot {
   let changed = false;
   const locations = snapshot.locations.map(row => {
-    if (row.status === "FINISHED" || row.status === "DNF" || progressKeys.every(key => row[key] === null)) return row;
+    if (row.status === "FINISHED" || row.status === "DNF" || row.rank == null && progressKeys.every(key => row[key] === null)) return row;
     changed = true;
-    return {...row, progressM: null, gapToLeaderM: null, leaderGapExpiresAtMs: null, gapToSelectedM: null, selectedGapExpiresAtMs: null};
+    return {...row, rank: null, progressM: null, gapToLeaderM: null, leaderGapExpiresAtMs: null, gapToSelectedM: null, selectedGapExpiresAtMs: null};
   });
   return changed ? {...snapshot, locations} : snapshot;
 }
@@ -132,11 +140,11 @@ export function retainWorldPositions(previous: MeetingSpectatorSnapshot | null, 
     // 완주·DNF는 콜러블이 최종 권한이다.
     if (r.status === "FINISHED" || r.status === "DNF") return r;
     // 월드 정상 중 새로 들어온 참가자도 진행·격차는 월드 값만 쓴다(마커가 오기 전까지 비워 둔다, 출처 단일화).
-    if (!prior) return {...r, progressM: null, gapToLeaderM: null, leaderGapExpiresAtMs: null, gapToSelectedM: null, selectedGapExpiresAtMs: null};
+    if (!prior) return {...r, rank: null, progressM: null, gapToLeaderM: null, leaderGapExpiresAtMs: null, gapToSelectedM: null, selectedGapExpiresAtMs: null};
     // 나머지는 월드의 위치·진행·격차를 유지하고 명단(displayName)만 콜러블에서 가져온다.
     return {...r, lat: prior.lat, lng: prior.lng, sampledAtMs: prior.sampledAtMs, speedMps: prior.speedMps,
       powerWatts: prior.powerWatts, powerExpiresAtMs: prior.powerExpiresAtMs, status: prior.status,
-      progressM: prior.progressM, gapToLeaderM: prior.gapToLeaderM, leaderGapExpiresAtMs: prior.leaderGapExpiresAtMs,
+      rank: prior.rank, progressM: prior.progressM, gapToLeaderM: prior.gapToLeaderM, leaderGapExpiresAtMs: prior.leaderGapExpiresAtMs,
       gapToSelectedM: previous.selectedUid === next.selectedUid ? prior.gapToSelectedM : null,
       selectedGapExpiresAtMs: previous.selectedUid === next.selectedUid ? prior.selectedGapExpiresAtMs : null};
   })};

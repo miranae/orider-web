@@ -94,14 +94,14 @@ export default function MeetingSpectatorView({snapshot, now, receivedAt, en, pre
   type RiderColumn = DataTableColumn<typeof people[number]>;
   const columns: RiderColumn[] = [
     ...(comparesCourse ? [
-      {id: "rank", header: eventText("rank"), align: "end", cell: r => r.rank ?? "—"},
+      {id: "rank", header: eventText("rank"), align: "end", sortDirection: "ascending", cell: r => r.rank ?? "—"},
     ] satisfies RiderColumn[] : []),
     {id: "nickname", header: eventText("nickname"), rowHeader: true, cell: r =>
       <Button size="sm" variant="ghost" wrap align="start" aria-pressed={selected === r.uid} onClick={() => followOnMap(r.uid)}>{r.displayName}</Button>,
       sortDirection: comparesCourse ? undefined : "ascending"},
     {id: "status", header: eventText("liveView.statusLabel"), cell: r => spectatorStatus(r.state, en)},
     ...(comparesCourse ? [
-      {id: "progress", header: clubText("meetingSpectatorViewCopy.course_position"), align: "end", sortDirection: "descending",
+      {id: "progress", header: clubText("meetingSpectatorViewCopy.course_position"), align: "end",
         cell: r => r.rider?.progressM == null ? "—" : `${(r.rider.progressM / 1000).toFixed(2)} km`},
       {id: "gap", header: clubText("meetingSpectatorViewCopy.gap_to_front"), align: "end", cell: r => gap(r.rider?.gapToLeaderM ?? null)},
     ] satisfies RiderColumn[] : []),

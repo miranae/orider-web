@@ -13,6 +13,8 @@ export interface SpectatorRider {
   /** 코스 없는 야외 모임은 null(서버 spectatorLocation 과 같다). */
   courseId: string | null;
   progressM: number | null;
+  /** 서버가 정한 순위(공동 순위 1·1·3). 화면에서 계산하지 않으며 구 서버는 보내지 않는다. */
+  rank?: number | null;
   speedMps: number | null;
   powerWatts: number | null;
   powerExpiresAtMs: number | null;
