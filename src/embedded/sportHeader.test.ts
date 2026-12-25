@@ -22,11 +22,17 @@ describe("app header sport (#2559)", () => {
     expect(headerSportSearch("?sport=tri", "plan", "run")).toBe("?sport=run");
     expect(headerSportSearch("?sport=all&page=records", "fitness", "run")).toBe("?sport=all&page=records");
   });
+
+  it("decides the integrated view by the page shown, not the surface the host picked", () => {
+    expect(headerSportSearch("?page=condition&sport=tri", "plan", "run")).toBe("?page=condition&sport=tri");
+    expect(headerSportSearch("?page=plan&sport=tri", "fitness", "run")).toBe("?page=plan&sport=run");
+    expect(headerSportSearch("?page=analysis&sport=tri", "plan", "run")).toBe("?page=analysis&sport=run");
+  });
 });
 
 describe("useHeaderSportGuard", () => {
-  const render = (header: HeaderSport | null) => renderHook(() => {
-    useHeaderSportGuard(header, "fitness");
+  const render = (header: HeaderSport | null, surface = "fitness") => renderHook(() => {
+    useHeaderSportGuard(header, surface);
     return { search: useLocation().search, navigate: useNavigate() };
   }, { wrapper: ({ children }: { children: ReactNode }) => createElement(MemoryRouter, { initialEntries: ["/?sport=run"] }, children) });
 
@@ -37,5 +43,11 @@ describe("useHeaderSportGuard", () => {
     const free = render(null);
     act(() => { void free.result.current.navigate("?sport=bike"); });
     expect(free.result.current.search).toBe("?sport=bike");
+  });
+
+  it("keeps the integrated view on the condition tab of a plan surface", () => {
+    const view = render("run", "plan");
+    act(() => { void view.result.current.navigate("?page=condition&sport=tri"); });
+    expect(view.result.current.search).toBe("?page=condition&sport=tri");
   });
 });

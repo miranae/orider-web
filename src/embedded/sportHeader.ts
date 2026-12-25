@@ -1,6 +1,7 @@
 import { useLayoutEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { isSportUiEnabled } from "../config/sportFeatures";
+import { embeddedCoachPage } from "./coachNavigation";
 
 /**
  * 앱 헤더가 종목을 정한다(orider-g1-app#5341).
@@ -26,7 +27,9 @@ export function headerSportSearch(search: string, surface: "fitness" | "plan", h
   const page = params.get("page");
   const sport = params.get("sport");
   if (page === "records" || sport === header || (sport === null && header === "bike")) return search;
-  if (sport === "tri" && surface === "fitness" && (page === null || page === "condition")) return search;
+  // 호스트가 고른 표면이 아니라 실제로 그려지는 화면으로 판단한다(계획 표면에서도 컨디션 탭을 연다).
+  const shown = embeddedCoachPage(page) ?? (surface === "fitness" ? "condition" : "plan");
+  if (sport === "tri" && shown === "condition") return search;
   params.set("sport", header);
   return `?${params}`;
 }

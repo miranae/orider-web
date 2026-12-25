@@ -57,18 +57,13 @@ export function useCourses(options: UseCoursesOptions = {}) {
   return { ...page, error: !!page.error, courses: page.items, search };
 }
 
-/**
- * 내 코스(비공개 포함) 전체에서 찾는다. 서버 검색은 공개 코스만 돌려주므로 내 코스는 직접 읽는다.
- * 처음 검색할 때부터 상한까지 이어서 읽고, 검색어가 바뀌어도 다시 읽지 않는다.
- */
-export function useMyCourseSearch(active: boolean, maxCount = MY_COURSE_SEARCH_LIMIT) {
+/** 내 코스를 상한까지 이어서 읽는다. 껐다 켜면 처음부터 다시 읽는다. */
+function useMyCoursePages(enabled: boolean, maxCount: number) {
   const services = useFirebaseServices();
   const { firestore } = services;
   const { user } = useAuth();
   const uid = user?.uid ?? null;
-  const [wanted, setWanted] = useState(active);
-  if (active && !wanted) setWanted(true);
-  const page = usePagedSearch(wanted && uid ? JSON.stringify([uid, cacheVersion]) : null, async (cursor: QueryDocumentSnapshot<DocumentData> | null) => {
+  const page = usePagedSearch(enabled && uid ? JSON.stringify([uid, cacheVersion]) : null, async (cursor: QueryDocumentSnapshot<DocumentData> | null) => {
     const snap = await getCoursePage(firestore, await indexedCourseQueries(firestore, services), uid, cursor).catch((error: unknown) => {
       logClientError("useMyCourseSearch.page", error, {});
       throw error;
@@ -89,16 +84,29 @@ export function useMyCourseSearch(active: boolean, maxCount = MY_COURSE_SEARCH_L
     error: !!page.error,
     retry: page.retry,
     courses: page.items,
-    search: (text: string) => page.items.filter(course => matchesNameOrRegion(course, text)),
+  };
+}
+
+/**
+ * 내 코스(비공개 포함) 전체에서 찾는다. 서버 검색은 공개 코스만 돌려주므로 내 코스는 직접 읽는다.
+ * 처음 검색할 때부터 상한까지 이어서 읽고, 검색어가 바뀌어도 다시 읽지 않는다.
+ */
+export function useMyCourseSearch(active: boolean) {
+  const [wanted, setWanted] = useState(active);
+  if (active && !wanted) setWanted(true);
+  const result = useMyCoursePages(wanted, MY_COURSE_SEARCH_LIMIT);
+  return {
+    ...result,
+    search: (text: string) => result.courses.filter(course => matchesNameOrRegion(course, text)),
   };
 }
 
 /**
  * '내 코스' 목록 — 비공개 코스까지 직접 읽는다(공개 목록 서버는 비공개를 거른다).
- * 거르기·정렬·검색을 화면이 하므로 끝까지 읽는다.
+ * 거르기·정렬·검색을 화면이 하므로 끝까지 읽는다. 켤 때마다 다시 읽는다.
  */
 export function useMyCourseCatalog(active: boolean) {
-  const { loading, error, retry, courses } = useMyCourseSearch(active, Number.POSITIVE_INFINITY);
+  const { loading, error, retry, courses } = useMyCoursePages(active, Number.POSITIVE_INFINITY);
   const polylineCache = useRef<Map<string, LatLngTuple[]>>(new Map());
   const polylineValueCache = useRef<Map<string, string>>(new Map());
   const catalog = useMemo(() => replaceCourseSnapshotDocs(
