@@ -545,6 +545,7 @@
   "src/features/event/observer/EventObserverMap.tsx",
   "src/features/event/observer/ObserverSwitch.tsx",
   "src/features/event/observer/eventObserver.ts",
+  "src/features/event/observer/useEventWorldAccess.ts",
   "src/features/event/observer/worldSamples.ts",
   "src/features/event/register/eventRegistrationUtils.ts",
   "src/features/event/resultVerification.ts",

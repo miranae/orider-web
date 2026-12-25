@@ -868,5 +868,6 @@
   "resultCount": "活動 {{shown}} / {{total}}",
   "observer.open": "轉播畫面",
   "observer.close": "地圖畫面",
+  "observer.partlyLive": "即時 {{live}} 人 · 其他為 {{time}} 的位置",
   "observer.finished": "待確認"
 }

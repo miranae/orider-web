@@ -72,6 +72,7 @@ export default function EventObserverMap({ locations, takenAtMs, worldFrame = nu
     const now = worldFrame.updatedAt + Math.max(0, Date.now() - received.current!.at);
     return { samples: mergeWorldSamples(snapshot, memory.current, now), serverNowMs: worldFrame.updatedAt, worldSamples: new Map(memory.current) };
   }, [source, takenAtMs, byBib, worldFrame, tick]);
+  const liveIds = new Set(samples.filter(s => "world" in s).map(s => s.uid));
   const moving = new Set(samples.filter(s => "world" in s && (s.speedMps ?? 0) > 0.5).map(s => s.uid));
   // SOS·이탈·수신 끊김은 운영 화면에서만 마커 값을 더한다.
   const statusOf = (id: string, status: string) => {
@@ -79,7 +80,10 @@ export default function EventObserverMap({ locations, takenAtMs, worldFrame = nu
     return flagged ? flagged.toUpperCase() : status;
   };
   const riders = toObserverRiders(source, byBib).map(r => ({ ...r, status: statusOf(r.uid, r.status),
-    speedMps: moving.has(r.uid) ? samples.find(s => s.uid === r.uid)!.speedMps : r.speedMps }));
+    // 월드를 받는 동안 실시간이 아닌 사람의 지난 속도는 보이지 않는다(실시간과 헷갈리지 않게).
+    speedMps: moving.has(r.uid) ? samples.find(s => s.uid === r.uid)!.speedMps : worldFrame && !liveIds.has(r.uid) ? null : r.speedMps }));
+  const time = new Date(takenAtMs).toLocaleTimeString(localeTag(), { hour12: false });
+  const stillCount = worldFrame ? riders.filter(r => !liveIds.has(r.uid) && r.status !== "FINISHED" && r.status !== "DNF").length : 0;
   const realUid = (id: string | null) => source.find(l => observerId(l, byBib) === id)?.uid ?? null;
   const update = (patch: Partial<ObserverPreferences>) => {
     current.current = { ...current.current, ...patch };
@@ -103,8 +107,8 @@ export default function EventObserverMap({ locations, takenAtMs, worldFrame = nu
   };
   return <div className={fill ? "observer-fill event-observer-fill" : undefined}>
     {/* 움직임이 실시간이 아니면 언제 받은 위치인지 알린다. */}
-    {!worldFrame && <Text as="div" variant="caption" className="event-observer-note">
-      {t("dashboard.lastUpdated", { time: new Date(takenAtMs).toLocaleTimeString(localeTag(), { hour12: false }) })}
+    {(!worldFrame || stillCount > 0) && <Text as="div" variant="caption" className="event-observer-note">
+      {worldFrame ? t("observer.partlyLive", { live: liveIds.size, time }) : t("dashboard.lastUpdated", { time })}
     </Text>}
     <ObserverStage observer={observer} riders={riders} course={course} compare={false} showPower={false} announceFinish={false} showAlerts={operator}
       phase={live ? "live" : "before"} text={text} onWatch={watch} connected following={target !== null && !observer.paused}

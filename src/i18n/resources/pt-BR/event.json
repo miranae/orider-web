@@ -868,5 +868,6 @@
   "resultCount": "Eventos {{shown}} / {{total}}",
   "observer.open": "Ver transmissão",
   "observer.close": "Ver mapa",
+  "observer.partlyLive": "Ao vivo: {{live}} · os demais, às {{time}}",
   "observer.finished": "Pendente"
 }

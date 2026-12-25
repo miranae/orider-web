@@ -61,10 +61,12 @@ vi.mock("../../components/event/EventMap", () => ({ default: ({ locations, pendi
   return <div data-testid="event-map" data-pending-finish={String(pendingFinish)}>{locations.map(location => location.uid).join(",")}</div>;
 } }));
 vi.mock("../../utils/mapbox", () => ({ getMapboxToken: () => listeners.mapboxToken }));
-vi.mock("../../features/ride-world/useWorldEvent", async importOriginal => ({
-  ...await importOriginal<typeof import("../../features/ride-world/useWorldEvent")>(),
-  isProductionWorldEventEnabled: () => listeners.operatorWorld,
-}));
+const worldProduction = vi.hoisted(() => vi.fn());
+vi.mock("../../features/ride-world/useWorldEvent", async importOriginal => {
+  const actual = await importOriginal<typeof import("../../features/ride-world/useWorldEvent")>();
+  return { ...actual, isProductionWorldEventEnabled: () => listeners.operatorWorld,
+    useWorldEvent: (...args: Parameters<typeof actual.useWorldEvent>) => { worldProduction(args[7]); return actual.useWorldEvent(...args); } };
+});
 vi.mock("../../services/runtimeConfig", async importOriginal => {
   const actual = await importOriginal<typeof import("../../services/runtimeConfig")>();
   return { ...actual, getRuntimeConfig: () => ({ ...actual.getRuntimeConfig(), operatorWorldSnapshotsEnabled: listeners.operatorWorld }) };
@@ -276,13 +278,27 @@ describe("EventDashboardPage read failures", () => {
       listeners.operatorWorld = true;
       await showRider();
       expect(screen.queryByRole("region", { name: "spectatorObserver.stage" })).toBeNull();
+      expect(worldProduction).toHaveBeenLastCalledWith(false);
       fireEvent.click(screen.getByRole("button", { name: "observer.open" }));
+      // 운영 월드는 중계 보기를 켠 동안에만 연다(#2577).
+      expect(worldProduction).toHaveBeenLastCalledWith(true);
       expect(screen.getByRole("region", { name: "spectatorObserver.stage" })).toBeInTheDocument();
       // 지도에는 같은 참가자가 그대로 그려지고, 확정 전 완주자는 순위가 없다.
       expect(screen.getByTestId("event-map")).toHaveTextContent("rider-1");
       expect(screen.getByRole("region", { name: "spectatorObserver.stage" }).querySelector(".observer-rank-row b, .observer-rider-rank")?.textContent).toBe("—");
       fireEvent.click(screen.getByRole("button", { name: "observer.close" }));
       expect(screen.queryByRole("region", { name: "spectatorObserver.stage" })).toBeNull();
+      expect(worldProduction).toHaveBeenLastCalledWith(false);
+    });
+
+    it("closes the production connection when the map fails while broadcasting", async () => {
+      listeners.operatorWorld = true;
+      await showRider();
+      fireEvent.click(screen.getByRole("button", { name: "observer.open" }));
+      expect(worldProduction).toHaveBeenLastCalledWith(true);
+      act(() => { listeners.onFatalMapError?.(); });
+      expect(await screen.findByTestId("route-map")).toBeInTheDocument();
+      expect(worldProduction).toHaveBeenLastCalledWith(false);
     });
 
     it("offers no broadcast switch on the fallback course map", async () => {
