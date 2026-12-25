@@ -61,7 +61,9 @@ const lengthParam = Number(params.get("length") ?? 0);
 const backdropId = params.get("backdrop");
 const routes = import.meta.glob<string>("../../src/features/club-preparation/builtinCourses/*.gpx", {query: "?raw", import: "default"});
 const route = params.get("route") ?? "hangang";
-const gpx = await routes[`../../src/features/club-preparation/builtinCourses/${route}.gpx`]!();
+const loadRoute = Object.entries(routes).find(([file]) => file.endsWith(`/${route}.gpx`))?.[1];
+if (!loadRoute) throw new Error("모르는 코스입니다");
+const gpx = await loadRoute();
 const track = [...new DOMParser().parseFromString(gpx, "text/xml").getElementsByTagName("trkpt")]
   .map(p => ({lat: Number(p.getAttribute("lat")), lon: Number(p.getAttribute("lon"))}));
 const along = [0];
