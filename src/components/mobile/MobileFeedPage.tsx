@@ -22,7 +22,7 @@ import { Camera, Medal } from "lucide-react";
 import { useActivityAuthor } from "../../hooks/useActivityAuthor";
 import { useTranslation } from "react-i18next";
 import { LocalizedLink as Link } from "../LocalizedLink";
-import type { Activity } from "@shared/types";
+import type { Activity, ActivitySummary } from "@shared/types";
 import type { ActivityFeedContent, ActivityFeedContentProjection } from "@shared/types/activity-feed-content";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { activityFeedContentPreviewUrl, activityFeedSourceRevision, boundedFeedContent, generatedMemoLead, resolveActivityMemo, loadLocalActivityFeedContent, loadActivityFeedComments } from "../../services/activityFeedContent";
@@ -175,8 +175,10 @@ function ActivityMemo({ memo, memoTruncated = false, activityId, generated = fal
 }
 
 /** 시안과 일치하는 컴팩트 모바일 활동 카드 */
-export function CompactActivityCard({ activity: rawActivity, priority = false, hidden = false, authorNickname }: {
+export function CompactActivityCard({ activity: rawActivity, priority = false, hidden = false, authorNickname, storedSummary }: {
   activity: Activity; priority?: boolean; hidden?: boolean; authorNickname?: string | null;
+  /** 정본 지표 요약(#2458). 주면 지표 칸은 이 값만 쓰고 활동 문서·제공자 원본을 섞지 않는다. */
+  storedSummary?: ActivitySummary;
 }) {
   const activity = withActivityPresentation(rawActivity);
   const { t, i18n } = useTranslation("dashboard");
@@ -245,8 +247,10 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
   const occurredAt = timestamp ? timestamp.day === "date" ? `${timestamp.date} ${timestamp.time}` : t(`mobileFeed.occurred.${timestamp.day}`, { time: timestamp.time }) : t("mobileFeed.occurred.unknown");
   const device = activity.sourceMeta?.deviceModel?.trim();
   const region = activity.regionName?.trim();
-  const s = activity.summary;
-  const sourceRecord = stravaRecordOf(activity);
+  const s = storedSummary ?? activity.summary;
+  const sourceRecord = storedSummary ? null : stravaRecordOf(activity);
+  // 저장 지표에는 시작·종료 시각으로 시간을 메우지 않는다.
+  const span = storedSummary ? {} : { startTime: activity.startTime, endTime: activity.endTime };
   const { t: tActivity } = useTranslation("activity");
   const previewError = localFailure?.viewerId === (user?.uid ?? null) && localFailure.sourceRevision === sourceRevision
     ? <div className="mobile-feed-content-error" role="alert">
@@ -259,7 +263,7 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
   const discipline = getDiscipline(activity.type);
   const distance = formatActivityDistance(distanceM, discipline);
   // #236: 정지 큰 활동은 이동시간 우선 (상세·데스크톱 카드와 동일 정책 — resolveDuration 공유).
-  const sd = resolveDuration({ ...s, stravaRecord: sourceRecord, startTime: activity.startTime, endTime: activity.endTime });
+  const sd = resolveDuration({ ...s, stravaRecord: sourceRecord, ...span });
   const knownDuration = Number.isFinite(sd.displayMs) && sd.displayMs >= 0;
   const dur = formatActivityDuration((sd.displayMs ?? NaN) / 1000);
   const elevationM = sourceRecord ? sourceRecord.total_elevation_gain : s.elevationGain;
@@ -289,7 +293,7 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
   const paceFirst = discipline === "run" || discipline === "swim";
   const title = activitySummaryTitle(activity, t);
   const heartRate = sourceRecord ? sourceRecord.average_heartrate : s.averageHeartRate;
-  const power = sourceRecord ? sourceRecord.average_watts : s.averagePower ?? activity.avgPower;
+  const power = sourceRecord ? sourceRecord.average_watts : s.averagePower ?? (storedSummary ? null : activity.avgPower);
   const hasHr = heartRate != null && heartRate > 0 && !isImplausibleActivityHeartRate(heartRate);
   const runningPower = power;
   const hasRunningPower = runningPower != null && Number.isFinite(runningPower) && runningPower > 0;
@@ -349,7 +353,7 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
           <div className="mobile-feed-stat-value">{metric ? <>{metric.value}{metric.separator}<span className="mobile-feed-stat-unit">{metric.unit}</span></> : "—"}</div>
         </div>)}
         <div className="mobile-feed-stat">
-          <div className="mobile-feed-stat-label"><GlossaryText>{t(`homeMetrics.${durationLabelBasis({ ...s, startTime: activity.startTime, endTime: activity.endTime }, sd.usingMoving)}`)}</GlossaryText></div>
+          <div className="mobile-feed-stat-label"><GlossaryText>{t(`homeMetrics.${durationLabelBasis({ ...s, ...span }, sd.usingMoving)}`)}</GlossaryText></div>
           <div className="mobile-feed-stat-value">{dur ?? "—"}</div>
         </div>
         {achievements.length > 0 && <Link to={`/activity/${activity.id}?tab=segments`} className="mobile-feed-achievement-count" aria-label={tActivity("card.achievementHighlights", { count: achievements.length })}>
