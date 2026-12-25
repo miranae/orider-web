@@ -60,8 +60,6 @@
   "share_open_app": "O-Rider 앱에서 열기·설치: {{links}}",
   "share_app_stores": "O-Rider 앱: {{links}}",
   "story_photo_upload_limit": "활동당 사진은 최대 {{count}}장까지 업로드할 수 있습니다.",
-  "story_photo_duration_minutes": "{{minutes}}분",
-  "story_photo_duration_hours": "{{hours}}시간 {{minutes}}분",
   "virtual_power_eyebrow": "공개 계산기",
   "virtual_power_title": "가상 파워 · FTP 추정기",
   "virtual_power_desc": "속도, 경사, 체중만으로 검증된 Orider 가상 파워 계산을 체험합니다. 로그인 없이 예상 와트, TSS, 20분 FTP 추정치를 확인할 수 있습니다.",

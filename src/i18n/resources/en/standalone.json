@@ -60,8 +60,6 @@
   "share_open_app": "Open or install the O-Rider app: {{links}}",
   "share_app_stores": "O-Rider app: {{links}}",
   "story_photo_upload_limit": "You can upload up to {{count}} photos per activity.",
-  "story_photo_duration_minutes": "{{minutes}} min",
-  "story_photo_duration_hours": "{{hours}} h {{minutes}} min",
   "virtual_power_eyebrow": "Public calculator",
   "virtual_power_title": "Virtual power and FTP estimator",
   "virtual_power_desc": "Try Orider's validated virtual power estimate from speed, grade, and weight. No sign-in is required for watts, TSS, and a 20-minute FTP estimate.",
