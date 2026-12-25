@@ -42,7 +42,7 @@
     "unknownTime": "時間不明",
     "choice": "選択 {{count}}",
     "sources": {
-      "orider": "Orider",
+      "orider": "O-Rider",
       "strava": "Strava",
       "apple_health": "Apple Health",
       "health_connect": "Health Connect"
@@ -313,7 +313,7 @@
   "exploration.squareTitle": "最大スクエア",
   "exploration.squareExplanation": "訪問したタイルで隙間なく埋まった最大の正方形です。4×4は横4マス・縦4マスを意味します。直近12か月に読み込んだアクティビティのルートで計算します。",
   "nativeBoard.title": "独自記録 · 速い順",
-  "nativeBoard.policy": "Orider独自記録のうち、公開されている屋外の自転車アクティビティです。屋内・E-バイク・重複・削除・異常な速度の記録は除外します。現在閲覧できる記録のみを比較しており、全体のKOMや全参加者の順位ではありません。速い順に表示し、同じライダーの2件目以降の記録は除外します。対象メンバー数は参加者数とは異なります。",
+  "nativeBoard.policy": "O-Rider独自記録のうち、公開されている屋外の自転車アクティビティです。屋内・E-バイク・重複・削除・異常な速度の記録は除外します。現在閲覧できる記録のみを比較しており、全体のKOMや全参加者の順位ではありません。速い順に表示し、同じライダーの2件目以降の記録は除外します。対象メンバー数は参加者数とは異なります。",
   "nativeBoard.scope": "比較対象",
   "nativeBoard.all": "すべての公開ライダー",
   "nativeBoard.following": "フォロー中",
@@ -332,7 +332,7 @@
   "nativeBoard.limit": "1,000人の表示上限に達しました。期間やクラブを絞り込んで最初から表示してください。",
   "nativeBoard.end": "現在の条件での最後のページです。記録や公開範囲が変わった場合は最初から更新してください。",
   "nativeBoard.legendPreparing": "区間の最多完走者は、公開範囲と削除状態を検証する集計の準備ができたら提供します。",
-  "nativeBoard.intro": "公開されているOrider独自の屋外ライド記録を比較します。",
+  "nativeBoard.intro": "公開されているO-Rider独自の屋外ライド記録を比較します。",
   "nativeBoard.criteria": "比較基準と表示範囲",
   "safeLegend.title": "ローカルレジェンド",
   "safeLegend.intro": "今週を含む13週間の、公開されている独自記録の完走数を比較します。",

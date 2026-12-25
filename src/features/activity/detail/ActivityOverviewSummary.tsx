@@ -291,7 +291,7 @@ export default function ActivityOverviewSummary({ overview, preview = false, isO
   // 남의 활동에서는 보여줄 개요가 있을 때만 카드를 낸다 — 진단 문구·재시도는 소유자의 것이다.
   if (!isOwner && overview.response?.status !== "available") return null;
   return <Card data-testid="activity-overview-summary" className="activity-overview-card"><Stack gap="var(--dim-section-gap)">
-    <Stack direction="row" wrap justify="space-between" align="baseline"><Text as="h2" variant="subtitle" weight={600}><GlossaryText>{t("overviewSummary.title")}</GlossaryText></Text><Text variant="eyebrow" tone="accent">O-RIDER</Text></Stack>
+    <Stack direction="row" wrap justify="space-between" align="baseline"><Text as="h2" variant="subtitle" weight={600}><GlossaryText>{t("overviewSummary.title")}</GlossaryText></Text><Text variant="eyebrow" tone="accent">O-Rider</Text></Stack>
     {preview && <Text as="p" variant="caption"><GlossaryText>{t("overviewEvidence.preview")}</GlossaryText></Text>}
     {overview.loading ? <Text as="p" variant="body" role="status"><GlossaryText>{t("overviewEvidence.loading")}</GlossaryText></Text> : overview.response?.status === "available" ? <>
       <ActivityOverviewSummaryContent presentation={overview.response.presentation} isOwner={isOwner} ftpW={ftpW} integrated={integrated} />

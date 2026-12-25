@@ -1,11 +1,11 @@
 import i18n from "../i18n";
 import { detectLangFromPath, stripLangPrefix } from "../i18n/detector";
 
-export const DEFAULT_PAGE_TITLE = "오라이더 Orider";
+export const DEFAULT_PAGE_TITLE = "오라이더 O-Rider";
 
 /** 화면 제목 뒤에 붙는 브랜드. 화면 제목에는 브랜드를 넣지 않는다. */
 export function pageTitleBrand(lang: string): string {
-  return lang === "ko" ? "오라이더" : "Orider";
+  return lang === "ko" ? "오라이더" : "O-Rider";
 }
 
 /**

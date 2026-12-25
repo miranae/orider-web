@@ -260,7 +260,7 @@ function ControlsCatalog() {
   return <div className="controls-catalog" style={previewTokens(mode)} data-preview-theme={mode}>
     <a className="catalog-skip" href="#catalog-content">본문으로 이동</a>
     <header className="catalog-topbar">
-      <a href="#adoption" className="catalog-brand">ORider <span>Design</span></a>
+      <a href="#adoption" className="catalog-brand">O-Rider <span>Design</span></a>
       <ToggleControls variant="axis" aria-label="미리보기 테마">
         {(['light', 'dark'] as const).map(value => <ToggleButton key={value} selected={mode === value} onClick={() => setMode(value)}>{value === 'light' ? '라이트' : '다크'}</ToggleButton>)}
       </ToggleControls>
@@ -274,7 +274,7 @@ function ControlsCatalog() {
         <section id="adoption" className="catalog-section catalog-introduction">
           <Text as="p" variant="eyebrow" tone="tertiary">웹 디자인 시스템 · 실물 정본</Text>
           <Text as="h1" variant="pageTitle">일관된 컨트롤, 자연스러운 탐색.</Text>
-          <Text as="p" variant="bodyLarge">Apple의 명확한 위계와 익숙한 조작을 바탕으로, ORider의 브랜드 색을 더합니다.</Text>
+          <Text as="p" variant="bodyLarge">Apple의 명확한 위계와 익숙한 조작을 바탕으로, 오라이더의 브랜드 색을 더합니다.</Text>
           <Text as="p" variant="body" tone="tertiary">제품과 같은 React 컴포넌트입니다. 아래 지도와 기록은 생성한 예시이며, 로그인·서버 요청·실제 데이터 변경이 없습니다.</Text>
           <div className="catalog-adoption-grid">
             <div><Text as="h2" variant="subtitle">실행 · 선택 · 탐색을 구분합니다.</Text><Text as="p" variant="bodySmall">실행은 Button, 여러 지표 선택은 체크 토글, 하나의 기준 선택은 분절 컨트롤을 씁니다. 지도의 영역 크기와 카메라 배율은 분리합니다.</Text></div>
@@ -501,7 +501,7 @@ function ControlsCatalog() {
           <Text as="h2" variant="title">전체 화면 미디어 뷰어</Text>
           <Text as="p" variant="bodySmall">확대·이동, 기본 배율 좌우 스와이프, 키보드 탐색과 포커스 복귀. 사진 목록과 권한은 호출 화면이 관리합니다.</Text>
           <Button variant="neutral" onClick={() => setMediaOpen(true)}>예시 이미지 열기</Button>
-          <MediaViewer open={mediaOpen} item={{ id: `example-${mediaIndex}`, url: '/favicon.svg', alt: 'ORider 예시 아이콘' }} label="예시 미디어" position={`${mediaIndex + 1} / 2`}
+          <MediaViewer open={mediaOpen} item={{ id: `example-${mediaIndex}`, url: '/favicon.svg', alt: '오라이더 예시 아이콘' }} label="예시 미디어" position={`${mediaIndex + 1} / 2`}
             labels={{ previous: '이전 사진', next: '다음 사진', zoomIn: '확대', zoomOut: '축소', close: '닫기' }}
             onClose={() => setMediaOpen(false)} onPrevious={() => setMediaIndex(index => 1 - index)} onNext={() => setMediaIndex(index => 1 - index)} />
         </section>
@@ -545,7 +545,7 @@ function ControlsCatalog() {
             <div className="catalog-state-example"><Text as="h3" variant="subtitle">키보드 포커스</Text><Text as="p" variant="bodySmall">Tab으로 이동하고 Enter·Space로 실행합니다. 차트 탐색 영역에서는 ←·→, Home·End로 선택 지점을 이동합니다. 포커스 테두리는 색 테마와 무관하게 유지됩니다.</Text></div>
           </div>
         </section>
-        <footer className="catalog-footer"><Text variant="bodySmall" tone="tertiary">Apple Human Interface Guidelines를 바탕으로 한 ORider 웹 컨트롤. 예시 상태는 이 페이지에서만 유지됩니다.</Text><a href="#adoption">맨 위로</a></footer>
+        <footer className="catalog-footer"><Text variant="bodySmall" tone="tertiary">Apple Human Interface Guidelines를 바탕으로 한 오라이더 웹 컨트롤. 예시 상태는 이 페이지에서만 유지됩니다.</Text><a href="#adoption">맨 위로</a></footer>
       </main>
     </div>
   </div>;

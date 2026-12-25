@@ -66,7 +66,7 @@ describe("Run30ProgramView today block", () => {
     expect(within(card).getByText("1단계 걷기·달리기")).toBeInTheDocument();
     expect(within(card).getByText("총 운동시간")).toBeInTheDocument();
     expect(within(card).getByText("32분")).toBeInTheDocument();
-    expect(within(card).getByText("러닝 시작은 O-Rider 앱에서 할 수 있어요.")).toBeInTheDocument();
+    expect(within(card).getByText("러닝 시작은 오라이더 앱에서 할 수 있어요.")).toBeInTheDocument();
     expect(within(card).queryByRole("button", { name: "1단계 시작" })).not.toBeInTheDocument();
   });
 

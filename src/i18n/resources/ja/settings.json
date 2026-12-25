@@ -66,8 +66,8 @@
     "reissue": "再発行",
     "copied": "コピーしました",
     "inviteCopied": "招待メッセージをコピーしました",
-    "inviteTitle": "Orider 友達招待",
-    "inviteText": "Oriderで一緒にライドしましょう!\n私のフレンドコードは[{{code}}]です。\n{{url}}",
+    "inviteTitle": "O-Rider 友達招待",
+    "inviteText": "O-Riderで一緒にライドしましょう!\n私のフレンドコードは[{{code}}]です。\n{{url}}",
     "bio": "自己紹介",
     "bioDesc": "プロフィールページの下部に表示されます。",
     "bioPlaceholder": "自己紹介を入力してください。",
@@ -285,7 +285,7 @@
     "disconnectFailed": "Stravaの連携を解除できませんでした。しばらくしてからもう一度お試しください。",
     "disconnected": "連携を解除しました",
     "autoSync": "自動同期",
-    "autoSyncDesc": "Stravaにアップロードされた新しいアクティビティをOriderに自動で反映します。",
+    "autoSyncDesc": "Stravaにアップロードされた新しいアクティビティをO-Riderに自動で反映します。",
     "autoSyncOn": "自動同期を有効にしました",
     "autoSyncOff": "自動同期を無効にしました",
     "settingChangeFailed": "設定の変更に失敗しました",
@@ -417,8 +417,8 @@
       "googleAlreadyLinked": "すでに別のGoogleアカウントが連携されています。",
       "googleConnectDataConflict": "このGoogleアカウントで作成された別のアカウントに記録や連携済みサービスがあるため、自動で連携できませんでした。既存のログイン方法でご利用いただき、アカウントの統合はサポートにお問い合わせください。",
       "googleConnectExisting": {
-        "title": "既存のOriderアカウントに連携しますか?",
-        "description": "このGoogleアカウントでは別のOriderアカウントが作成されています。現在のアカウントに連携すると、次回からGoogleでログインしても同じプロフィールと既存のアクティビティを使用でき、別のアカウントは閉鎖されます。別のアカウントに記録や連携済みサービスがある場合は自動連携できません。",
+        "title": "既存のO-Riderアカウントに連携しますか?",
+        "description": "このGoogleアカウントでは別のO-Riderアカウントが作成されています。現在のアカウントに連携すると、次回からGoogleでログインしても同じプロフィールと既存のアクティビティを使用でき、別のアカウントは閉鎖されます。別のアカウントに記録や連携済みサービスがある場合は自動連携できません。",
         "confirm": "現在のアカウントに連携"
       }
     },
@@ -490,7 +490,7 @@
     },
     "developer": {
       "cardCreate": "個人データAPIキーを作成",
-      "intro": "自分のOriderデータを個人用のチャート、通知、レポート、自動化に使える読み取り専用のAPIキーです。",
+      "intro": "自分のO-Riderデータを個人用のチャート、通知、レポート、自動化に使える読み取り専用のAPIキーです。",
       "keyName": "キーの名前",
       "keyNameHint": "例: Notion週間レポート、個人ダッシュボード",
       "defaultName": "個人ダッシュボード",
@@ -714,7 +714,7 @@
   },
   "healthSources": {
     "title": "ヘルスデータソース",
-    "desc": "外部のウォッチやアプリのトレーニング・睡眠・HRVデータをOriderに統合します。\n連携するソースが多いほど、回復スコアやトレンド分析が正確になります。",
+    "desc": "外部のウォッチやアプリのトレーニング・睡眠・HRVデータをO-Riderに統合します。\n連携するソースが多いほど、回復スコアやトレンド分析が正確になります。",
     "stravaHint": "Stravaの連携・解除は上の「アクティビティアプリの連携」で管理します。",
     "appleHealthHint": "iOSアプリで権限を付与すると連携されます。Watch + iPhoneのトレーニング・睡眠・HRV・体重を自動同期します。",
     "healthConnectHint": "Androidアプリで権限を付与すると連携されます。Galaxy Watch / Wear OS / Mi Bandなど。",

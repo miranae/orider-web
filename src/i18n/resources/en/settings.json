@@ -74,8 +74,8 @@
     "reissue": "Regenerate",
     "copied": "Copied",
     "inviteCopied": "Invite message copied",
-    "inviteTitle": "Orider friend invite",
-    "inviteText": "Let's ride together on Orider!\nMy friend code is [{{code}}].\n{{url}}",
+    "inviteTitle": "O-Rider friend invite",
+    "inviteText": "Let's ride together on O-Rider!\nMy friend code is [{{code}}].\n{{url}}",
     "bio": "Bio",
     "bioDesc": "Shown at the bottom of your profile page.",
     "bioPlaceholder": "Write a short bio.",
@@ -490,7 +490,7 @@
     },
     "developer": {
       "cardCreate": "Create a Personal Data API key",
-      "intro": "A read-only API key for using your own Orider data in personal charts, alerts, reports, and automation.",
+      "intro": "A read-only API key for using your own O-Rider data in personal charts, alerts, reports, and automation.",
       "keyName": "Key name",
       "keyNameHint": "e.g. Notion weekly report, personal dashboard",
       "defaultName": "Personal dashboard",
@@ -714,7 +714,7 @@
   },
   "healthSources": {
     "title": "Health data sources",
-    "desc": "Integrate workouts, sleep and HRV data from external watches and apps into Orider.\nMore connected sources means more accurate recovery scores and trend analysis.",
+    "desc": "Integrate workouts, sleep and HRV data from external watches and apps into O-Rider.\nMore connected sources means more accurate recovery scores and trend analysis.",
     "stravaHint": "Connect or disconnect Strava in 'Activity app connections' above.",
     "appleHealthHint": "Requires permission in the iOS app. Auto-syncs workouts, sleep, HRV and weight from Watch + iPhone.",
     "healthConnectHint": "Requires permission in the Android app. Galaxy Watch / Wear OS / Mi Band etc.",

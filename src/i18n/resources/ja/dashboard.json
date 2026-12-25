@@ -213,7 +213,7 @@
     "hero": {
       "title": "韓国のライダーの記録を安全に",
       "descLoggedIn": "Stravaを連携すると、ライドの記録を自動でインポートします。",
-      "descAnon": "大切なライドの記録をOriderに保管し、韓国のサイクリングコミュニティに参加しましょう。",
+      "descAnon": "大切なライドの記録をO-Riderに保管し、韓国のサイクリングコミュニティに参加しましょう。",
       "statsActivities": "アクティビティ",
       "statsSegments": "セグメント",
       "statsCourses": "コース",
@@ -268,7 +268,7 @@
       "weeklyDistance": "週間距離(直近12週間)"
     },
     "sidebarAnon": {
-      "welcome": "Oriderへようこそ",
+      "welcome": "O-Riderへようこそ",
       "welcomeDesc": "ログインしてStravaを連携すると、自分のライド記録を管理できます。",
       "signInGoogle": "ログイン"
     }
@@ -574,7 +574,7 @@
       "bike": {
         "title": "サイクリング能力の根拠",
         "basis": "直近90日間の実測PDCに基づく3つの独立した軸 · アクティビティ{{count}}件 · 個人のパワープロフィールを100点満点で要約",
-        "notGarmin": "Garminとは計算方法が異なります。GarminはEPOC・Training Effectなどの独自指標を使用し、Oriderは公開しているPDCの根拠で個人の能力を説明します。",
+        "notGarmin": "Garminとは計算方法が異なります。GarminはEPOC・Training Effectなどの独自指標を使用し、O-Riderは公開しているPDCの根拠で個人の能力を説明します。",
         "manualLink": "PDCと3軸の算出根拠を見る",
         "strongestAxis": "現在最も際立っている能力は{{axis}}です。",
         "axis": {
@@ -623,7 +623,7 @@
       "vo2PdcSource": "直近90日間のPDCのCP/5分パワーと体重に基づく推定 · アクティビティ{{count}}件 · 実験室での測定値ではありません",
       "vo2FormulaSource": "プロフィールのFTPと体重に基づく簡易的な近似 · 実験室での測定値ではありません",
       "estimateOnly": "推定値 · 実験室での測定値ではありません",
-      "load": "Oriderのトレーニング負荷",
+      "load": "O-Riderのトレーニング負荷",
       "loadSource": "CTL 42日EMA · ATL 7日EMA · TSB=CTL-ATL。Garminの急性負荷とは異なるモデル",
       "insufficient": "データ不足 · 評価なし",
       "bandAria": "{{metric}}の位置: {{status}}"

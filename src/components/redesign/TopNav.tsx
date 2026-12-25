@@ -243,7 +243,7 @@ export default function TopNav({ active, notifications = [], unreadCount = 0, fr
           className={`flex items-center gap-2 rounded-[var(--r-sm)] ds-tap-target ${navFocusClass}`}
           style={{ textDecoration: 'none', flexShrink: 0 }}
         >
-          <img src={iconSvg} alt="Orider" style={{ width: 24, height: 24, flexShrink: 0 }} />
+          <img src={iconSvg} alt="O-Rider" style={{ width: 24, height: 24, flexShrink: 0 }} />
           <span
             aria-hidden="true"
             style={{
@@ -609,7 +609,7 @@ export default function TopNav({ active, notifications = [], unreadCount = 0, fr
               <Link to="/policies/community" onClick={closeMobileMenuForNavigation} style={{ fontSize: "var(--fs-xs)", color: 'var(--ink-3)', textDecoration: 'none' }}>{t('footer.community')}</Link>
               <Link to="/feedback" onClick={closeMobileMenuForNavigation} style={{ fontSize: "var(--fs-xs)", color: 'var(--ink-3)', textDecoration: 'none' }}>{t('footer.feedback')}</Link>
               <Link to="/community/board?type=inquiry" onClick={closeMobileMenuForNavigation} style={{ fontSize: "var(--fs-xs)", color: 'var(--ink-3)', textDecoration: 'none' }}>{t('footer.contact')}</Link>
-              <span style={{ fontSize: "var(--fs-xs)", color: 'var(--ink-4)', width: '100%', marginTop: 'var(--space-1)' }}>&copy; 2026 Orider</span>
+              <span style={{ fontSize: "var(--fs-xs)", color: 'var(--ink-4)', width: '100%', marginTop: 'var(--space-1)' }}>&copy; 2026 O-Rider</span>
             </div>
         </div>
       )}
