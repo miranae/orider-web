@@ -74,6 +74,25 @@ function checkCrawlerRewrites(hosting, label, crawlerRewrites = CRAWLER_REWRITES
   }
 }
 
+/**
+ * `**` 의 no-cache 가 함수가 보낸 `private, no-store` 를 덮어쓴다. 이 경로들은 Hosting 에서도
+ * 다시 선언하고, Hosting 은 뒤 규칙이 이기므로 Cache-Control 규칙 중 마지막에 둔다.
+ */
+const NO_STORE_SOURCES = ["/*/external-notices/*", "/*/club/*", "/*/m/*/*"];
+
+function checkNoStoreHeaders(hosting, label) {
+  const cacheRules = (hosting.headers ?? []).flatMap((rule) => rule.headers
+    .filter((header) => header.key.toLowerCase() === "cache-control")
+    .map((header) => ({ source: rule.source, value: header.value })));
+  const lastBroadIndex = cacheRules.findLastIndex((rule) => rule.source.startsWith("**"));
+  for (const source of NO_STORE_SOURCES) {
+    const index = cacheRules.findLastIndex((rule) => rule.source === source);
+    if (index <= lastBroadIndex || cacheRules[index]?.value !== "private, no-store") {
+      fail(`${label} hosting.headers must set private, no-store for ${source} after the ** rules`);
+    }
+  }
+}
+
 function checkHostingConfig(hosting, label, aiApiOrigin, stage = false) {
   if (!hosting) {
     fail(`${label} must contain hosting config`);
@@ -86,6 +105,7 @@ function checkHostingConfig(hosting, label, aiApiOrigin, stage = false) {
   requireIncludes(predeploy, "scripts/write-runtime-config.mjs", `${label} hosting.predeploy`);
 
   checkCrawlerRewrites(hosting, label, stage ? [] : CRAWLER_REWRITES);
+  if (!stage) checkNoStoreHeaders(hosting, label);
   if (stage) {
     if ((hosting.rewrites ?? []).some(rule => rule.function || rule.run)) fail(`${label} isolated stage must have no server rewrites`);
     // seoPrerender는 운영 번들 URL을 담은 HTML을 반환하므로 stage 상세 URL은 로컬 SPA로 진입한다.
