@@ -65,8 +65,12 @@ export function followWorldSignal(
       });
       connection.addEventListener("close", ({ code }) => {
         if (socket !== connection) return;
-        if (code !== 1000 || !accepted) {
-          report("RideWorld.signalClosed", new Error("World signal socket closed"), { endpoint: url, code });
+        // 4001 은 토큰 만료 뒤 다시 구독하라는 정상 신호다. 백그라운드 탭은 갱신 타이머를 놓칠 수 있어 연결이 성립했던 경우는 보고하지 않는다.
+        if (!accepted || (code !== 1000 && code !== 4001)) {
+          report("RideWorld.signalClosed", new Error("World signal socket closed"), {
+            endpoint: url, code, visibility: document.visibilityState, online: navigator.onLine,
+            connectedMs: accepted ? Date.now() - acceptedAt : null,
+          });
         }
         // Background tabs can miss the renewal timer before the server expires the session.
         const expired = accepted && code === 4003 && expiration !== undefined && Date.now() >= expiration;
