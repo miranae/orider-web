@@ -1,7 +1,7 @@
 {
   "open": "Ask AI Coach",
   "close": "Close AI Coach",
-  "title": "O·RIDER Coach",
+  "title": "O-Rider Coach",
   "subtitle": "Answers based on your training records.",
   "independentNote": "A new question is saved as a new conversation.",
   "latestActivityReviewLinked": "Latest workout coaching mode",
@@ -44,7 +44,7 @@
   },
   "rider": {
     "title": "Rider Insight",
-    "subtitle": "Canonical O·RIDER power-duration result",
+    "subtitle": "Canonical O-Rider power-duration result",
     "loading": "Checking your rider characteristics…",
     "unavailable": "Rider Insight is unavailable right now. Your existing Fitness PDC result remains available.",
     "accessibleStatus": "Rider analysis status {{status}}, {{count}} canonical activities",
@@ -60,7 +60,7 @@
     "strength": "Strength",
     "improve": "Improve",
     "asOf": "As of {{value}}",
-    "sourceNote": "Uses the canonical O·RIDER measured-power PDC. Activity IDs, dates, and history are not sent with AI requests.",
+    "sourceNote": "Uses the canonical O-Rider measured-power PDC. Activity IDs, dates, and history are not sent with AI requests.",
     "questionsLabel": "Example questions about your current Rider Insight",
     "questions": {
       "RIDER_TYPE_STRENGTHS": "Explain my rider type, strengths, and areas to improve.",
@@ -132,7 +132,7 @@
     "turnCount": "{{count}} questions",
     "turnNumber": "Turn {{count}}",
     "you": "You",
-    "coachName": "O·RIDER Coach",
+    "coachName": "O-Rider Coach",
     "loadMore": "Load more conversations",
     "loadEarlierTurns": "Load earlier messages",
     "loadingThread": "Loading the selected conversation…",

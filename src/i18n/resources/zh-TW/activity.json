@@ -328,7 +328,7 @@
     "fitnessDefinition": "體能、疲勞與狀態綜合了已記錄的自行車、跑步與游泳負荷。這些並非測量身體體能或特定項目的準備狀態。",
     "sportHistory": "各項目訓練紀錄",
     "recoveryGuidance": "請確認睡眠、疲勞與痠痛狀況。綜合負荷高並不代表肌肉或關節已準備好進行此項運動。",
-    "overviewTitle": "Orider 活動概覽",
+    "overviewTitle": "O-Rider 活動概覽",
     "overviewSource": "查看本次訓練的性質，以及與你自身紀錄的比較。",
     "hrContextMissing": "無法取得活動當時的心率基準。",
     "peakMoment": "最佳時刻",
@@ -1700,13 +1700,13 @@
     "more": "另有 {{count}} 個距離也創下紀錄",
     "share": {
       "button": "分享",
-      "appName": "Orider",
+      "appName": "O-Rider",
       "copied": "已複製紀錄",
       "failed": "無法分享或複製紀錄",
-      "improved": "{{dist}} 最佳 {{time}}——比之前快 {{sec}} 秒！由 Orider 分析。",
-      "improvedTiny": "{{dist}} 最佳 {{time}}——新的個人最佳！由 Orider 分析。",
-      "first": "創下我的首次 {{dist}} 紀錄：{{time}}！由 Orider 分析。",
-      "stored": "我目前儲存的 {{dist}} 最佳：{{time}}。依已儲存的最佳紀錄 · Orider。"
+      "improved": "{{dist}} 最佳 {{time}}——比之前快 {{sec}} 秒！由 O-Rider 分析。",
+      "improvedTiny": "{{dist}} 最佳 {{time}}——新的個人最佳！由 O-Rider 分析。",
+      "first": "創下我的首次 {{dist}} 紀錄：{{time}}！由 O-Rider 分析。",
+      "stored": "我目前儲存的 {{dist}} 最佳：{{time}}。依已儲存的最佳紀錄 · O-Rider。"
     },
     "storedTitle": "目前儲存的 {{dist}} 最佳 · {{time}}",
     "storedTieTitle": "目前儲存的 {{dist}} 並列最佳 · {{time}}",
@@ -1717,7 +1717,7 @@
   "stravaSummary": {
     "legacy": {
       "title": "發布摘要至 Strava",
-      "disclosure": "將此摘要（包括體能、疲勞與狀態）發布至你的 Strava 活動說明。既有說明會保留，只會更新 Orider 摘要。",
+      "disclosure": "將此摘要（包括體能、疲勞與狀態）發布至你的 Strava 活動說明。既有說明會保留，只會更新 O-Rider 摘要。",
       "publish": "在 Strava 上發布／更新",
       "targetHelp": "沒有連結的 Strava 活動？"
     },
@@ -2008,7 +2008,7 @@
       "unavailable": "此選取範圍無法提供海拔依據。",
       "sourceActivity": "查看來源活動",
       "sources": {
-        "orider": "Orider",
+        "orider": "O-Rider",
         "strava": "Strava",
         "apple_health": "Apple 健康",
         "health_connect": "Health Connect",
@@ -2062,7 +2062,7 @@
     "source": {
       "strava_api": "Strava",
       "direct_file": "匯入的檔案",
-      "orider_native": "Orider 紀錄"
+      "orider_native": "O-Rider 紀錄"
     },
     "reason": {
       "virtual_power": "虛擬功率無法提供實測功率區段。",
@@ -2268,7 +2268,7 @@
     },
     "provenance": "宣告來源：{{source}} · 原始時鐘對齊未經驗證。",
     "declaredSources": {
-      "orider": "Orider",
+      "orider": "O-Rider",
       "strava": "Strava",
       "apple_health": "Apple 健康",
       "health_connect": "Health Connect",
@@ -2525,7 +2525,7 @@
   "runningPaceZones": {
     "title": "GAP 配速區間",
     "periodTitle": "各期間 GAP 配速區間",
-    "policy": "六個區間依 Orider GAP 規則劃分。Z1 較慢，Z6 較快。",
+    "policy": "六個區間依 O-Rider GAP 規則劃分。Z1 較慢，Z6 較快。",
     "snapshot": "使用計算此分析時儲存的閾值，可能與活動當時的閾值不同。",
     "threshold": "閾值 {{pace}} · {{source}}",
     "trainingSource": "訓練設定",
@@ -2886,8 +2886,8 @@
   },
   "detail.keyRecords": "關鍵紀錄",
   "sourceMetrics": {
-    "sourceNotice": "Strava 紀錄 · Orider 的計算會在「分析」中標示。",
-    "orider": "Orider 分析",
+    "sourceNotice": "Strava 紀錄 · O-Rider 的計算會在「分析」中標示。",
+    "orider": "O-Rider 分析",
     "sensorSummary": "Strava 來源感測器摘要"
   },
   "trainingPeriods.populationBasis": "距離、時間與訓練區間在每個期間最多查詢 200 筆紀錄，明確連結的副本只計算一筆代表紀錄。其活動數與符合條件的紀錄可能與功率曲線不同。",

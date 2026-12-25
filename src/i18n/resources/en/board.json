@@ -61,7 +61,7 @@
       "- Example: last 7 days of distance, duration, elevation, and training load",
       "",
       "Where the result should go",
-      "- Example: inside Orider, Notion, Slack DM, n8n, email, personal website",
+      "- Example: inside O-Rider, Notion, Slack DM, n8n, email, personal website",
       "",
       "Information that must stay private",
       "- Example: home-area starts, detailed routes, detailed heart-rate values",

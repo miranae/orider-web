@@ -101,7 +101,7 @@
     "openApp": "Open in app",
     "openBrowser": "Open in external browser",
     "signIn": "Sign in",
-    "fullSite": "View all of Orider"
+    "fullSite": "View all of O-Rider"
   },
   "meetingAccess": {
     "hint": "Join the club to see this meeting.",
@@ -976,7 +976,7 @@
     "listOnly": "Only the LARA list entry was available. Open the linked post to check its body and status.",
     "partial": "Some source fields could not be read or verified. Check the linked post and departure.",
     "baseline": "Last confirmed source",
-    "current": "Current Orider value",
+    "current": "Current O-Rider value",
     "candidate": "New source candidate",
     "firstCheck": "No previous confirmation",
     "empty": "No value",
@@ -984,8 +984,8 @@
     "unverified": "Unverified",
     "source": "External source",
     "manual": "Manual candidate",
-    "conflict": "Both the Orider value and the source have changed.",
-    "currentChanged": "Changed in Orider",
+    "conflict": "Both the O-Rider value and the source have changed.",
+    "currentChanged": "Changed in O-Rider",
     "sourceChanged": "Changed in source",
     "sameValue": "The values match. Saving updates the baseline.",
     "paste": "Paste the body of the same post or departure",

@@ -747,7 +747,7 @@
     "openApp": "在 App 中開啟",
     "openBrowser": "在外部瀏覽器開啟",
     "signIn": "登入",
-    "fullSite": "查看完整 Orider"
+    "fullSite": "查看完整 O-Rider"
   },
   "meetingAccess": {
     "hint": "加入車隊後即可查看這場聚會。",
@@ -976,7 +976,7 @@
     "listOnly": "僅讀取到 LARA 列表資訊。請在已連結的文章中確認內文與刊登狀態。",
     "partial": "部分原文無法讀取，或無法確認最新狀態。請確認已連結的文章與出發梯次。",
     "baseline": "上次確認的原文",
-    "current": "目前的 Orider 值",
+    "current": "目前的 O-Rider 值",
     "candidate": "新的原文候選值",
     "firstCheck": "首次確認的項目",
     "empty": "無值",
@@ -984,8 +984,8 @@
     "unverified": "無法確認",
     "source": "外部原文",
     "manual": "手動候選值",
-    "conflict": "Orider 的值與原文均已變更。",
-    "currentChanged": "已在 Orider 變更",
+    "conflict": "O-Rider 的值與原文均已變更。",
+    "currentChanged": "已在 O-Rider 變更",
     "sourceChanged": "原文已變更",
     "sameValue": "與目前的值相同，僅會更新基準。",
     "paste": "貼上同一文章或出發梯次的內文",

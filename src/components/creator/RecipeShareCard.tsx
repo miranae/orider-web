@@ -62,7 +62,7 @@ export function RecipeShareCard({ card, language, ready, onError }: {
   const titleLines = wrapCardText(title, 15);
   const contentFits = lines.length <= 7 && titleLines.length <= 2;
   const metricText = draft.metrics?.map((metric) => `${metric.label}: ${metric.value}`).join(" · ");
-  const text = `${title}\n\n${metricText ? `${metricText}\n\n` : ""}${body}\n\n${draft.footer}\nORIDER · orider.co.kr`;
+  const text = `${title}\n\n${metricText ? `${metricText}\n\n` : ""}${body}\n\n${draft.footer}\nO-Rider · orider.co.kr`;
   const valid = ready && Boolean(title && body) && contentFits;
   const copy = async () => {
     try {
@@ -122,7 +122,7 @@ export function RecipeShareCard({ card, language, ready, onError }: {
       <rect x="42" y="42" width="636" height={artworkHeight - 84} rx="8" fill="var(--bg-2)" stroke="var(--line)" />
       {hasPhoto && <image href={draft.imageDataUrl} x="42" y="146" width="636" height="350" preserveAspectRatio="xMidYMid slice" aria-label={draft.imageAlt ?? (standaloneText(language, "recipe_share_selected_ride_photo"))} />}
       <path d={`M80 146h560M80 ${748 + artworkOffset}h560`} stroke="var(--line)" />
-      <text x="80" y="110" fill="var(--lime)" fontSize="25" fontWeight="800" letterSpacing="6">ORIDER</text>
+      <text x="80" y="110" fill="var(--lime)" fontSize="25" fontWeight="800" letterSpacing="6">O-Rider</text>
       <text x="640" y="108" textAnchor="end" fill="var(--ink-3)" fontSize="13" letterSpacing="2">RIDE / REFLECT / REPEAT</text>
       <text x="80" y={190 + artworkOffset} fill="var(--ink-3)" fontSize="14" letterSpacing="3">{ready ? (draft.kicker ?? "MY RIDE HIGHLIGHT") : "DESIGN PREVIEW"}</text>
       {titleLines.slice(0, 2).map((line, index) => <text key={index} x="80" y={250 + artworkOffset + index * (titleFontSize + 8)} fill="var(--ink-0)" fontSize={titleFontSize} fontWeight="700">{line}</text>)}

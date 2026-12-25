@@ -26,7 +26,7 @@ describe("creatorRecipes", () => {
     expect(recipe?.ko.deployMode).toContain("직접 요청하면");
     expect(recipe?.ko.deployMode).toContain("답변은 저장하지 않으며");
     expect(recipe?.ko.deployMode).toContain("Personal Data API key가 필요하지 않고");
-    expect(recipe?.en.deployMode).toContain("Request it inside Orider");
+    expect(recipe?.en.deployMode).toContain("Request it inside O-Rider");
     expect(recipe?.en.deployMode).toContain("answers are not stored");
     expect(recipe?.en.deployMode).toContain("requires no Personal Data API key");
     expect(recipe?.ko.detail).toContain("현재 제공하지 않습니다");

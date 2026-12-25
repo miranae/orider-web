@@ -42,7 +42,7 @@
     "unknownTime": "Time unknown",
     "choice": "Choice {{count}}",
     "sources": {
-      "orider": "ORider",
+      "orider": "O-Rider",
       "strava": "Strava",
       "apple_health": "Apple Health",
       "health_connect": "Health Connect"
@@ -313,7 +313,7 @@
   "exploration.squareTitle": "Max square",
   "exploration.squareExplanation": "The largest square completely filled with visited tiles. A 4×4 square is four cells wide and four cells tall. Calculated from loaded activity routes in the last 12 months.",
   "nativeBoard.title": "Native records · fastest first",
-  "nativeBoard.policy": "Public outdoor cycling recorded by ORider. Indoor, e-bike, duplicate, deleted and implausible efforts are excluded. Only currently accessible records are compared; this is not a global KOM or a global participant ranking. Records are fastest first, excluding subsequent records by the same rider. Scope members are not a participant count.",
+  "nativeBoard.policy": "Public outdoor cycling recorded by O-Rider. Indoor, e-bike, duplicate, deleted and implausible efforts are excluded. Only currently accessible records are compared; this is not a global KOM or a global participant ranking. Records are fastest first, excluding subsequent records by the same rider. Scope members are not a participant count.",
   "nativeBoard.scope": "Compare with",
   "nativeBoard.all": "All public riders",
   "nativeBoard.following": "Following",
@@ -332,7 +332,7 @@
   "nativeBoard.limit": "Reached 1,000 riders. Narrow the dates or club and start over.",
   "nativeBoard.end": "Last page for these conditions. Refresh from the start when records or access change.",
   "nativeBoard.legendPreparing": "Most frequent rider will return when its aggregation can verify activity access and deletion status.",
-  "nativeBoard.intro": "Compare public outdoor rides recorded by ORider.",
+  "nativeBoard.intro": "Compare public outdoor rides recorded by O-Rider.",
   "nativeBoard.criteria": "Comparison criteria and coverage",
   "safeLegend.title": "Local Legend",
   "safeLegend.intro": "Compare completions from public native rides over 13 weeks including this week.",

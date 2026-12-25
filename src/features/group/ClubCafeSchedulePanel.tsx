@@ -70,7 +70,7 @@ function MemberSchedule({ groupId, schedule, language, meetings, uid }: {
         navigate(`/club/${groupId}/meetings/new?${query}`, {
           state: { cafeReturn },
         });
-      }}>{language.startsWith("en") ? "Create an Orider meeting" : "오라이더 모임으로 만들기"}</Button>;
+      }}>{language.startsWith("en") ? "Create an O-Rider meeting" : "오라이더 모임으로 만들기"}</Button>;
     }}
   />;
 }

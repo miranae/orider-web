@@ -66,8 +66,8 @@
     "reissue": "重新產生",
     "copied": "已複製",
     "inviteCopied": "已複製邀請訊息",
-    "inviteTitle": "Orider 好友邀請",
-    "inviteText": "一起在 Orider 騎車吧！\n我的好友代碼是 [{{code}}]。\n{{url}}",
+    "inviteTitle": "O-Rider 好友邀請",
+    "inviteText": "一起在 O-Rider 騎車吧！\n我的好友代碼是 [{{code}}]。\n{{url}}",
     "bio": "自我介紹",
     "bioDesc": "顯示在個人檔案頁面底部。",
     "bioPlaceholder": "請輸入自我介紹。",
@@ -285,7 +285,7 @@
     "disconnectFailed": "無法中斷 Strava 連結，請稍後再試。",
     "disconnected": "已中斷連結",
     "autoSync": "自動同步",
-    "autoSyncDesc": "自動將上傳到 Strava 的新活動同步到 Orider。",
+    "autoSyncDesc": "自動將上傳到 Strava 的新活動同步到 O-Rider。",
     "autoSyncOn": "已啟用自動同步",
     "autoSyncOff": "已停用自動同步",
     "settingChangeFailed": "設定變更失敗",
@@ -417,8 +417,8 @@
       "googleAlreadyLinked": "已連結其他 Google 帳號。",
       "googleConnectDataConflict": "以此 Google 帳號建立的另一個帳號已有紀錄或連結的服務，因此無法自動連結。請繼續使用原本的登入方式，若要合併帳號，請聯絡客服。",
       "googleConnectExisting": {
-        "title": "要連結到現有的 Orider 帳號嗎？",
-        "description": "此 Google 帳號已建立另一個 Orider 帳號。連結到目前的帳號後，之後用 Google 登入也能使用相同的個人檔案與既有活動，另一個帳號則會關閉。若另一個帳號已有紀錄或連結的服務，將不會自動連結。",
+        "title": "要連結到現有的 O-Rider 帳號嗎？",
+        "description": "此 Google 帳號已建立另一個 O-Rider 帳號。連結到目前的帳號後，之後用 Google 登入也能使用相同的個人檔案與既有活動，另一個帳號則會關閉。若另一個帳號已有紀錄或連結的服務，將不會自動連結。",
         "confirm": "連結到目前的帳號"
       }
     },
@@ -490,7 +490,7 @@
     },
     "developer": {
       "cardCreate": "建立個人資料 API 金鑰",
-      "intro": "唯讀 API 金鑰，可將你自己的 Orider 資料用於個人圖表、通知、報告與自動化。",
+      "intro": "唯讀 API 金鑰，可將你自己的 O-Rider 資料用於個人圖表、通知、報告與自動化。",
       "keyName": "金鑰名稱",
       "keyNameHint": "例：Notion 每週報告、個人儀表板",
       "defaultName": "個人儀表板",
@@ -714,7 +714,7 @@
   },
   "healthSources": {
     "title": "健康資料來源",
-    "desc": "將外部手錶與 App 的運動、睡眠與 HRV 資料整合到 Orider。\n連結的來源越多，恢復分數與趨勢分析就越準確。",
+    "desc": "將外部手錶與 App 的運動、睡眠與 HRV 資料整合到 O-Rider。\n連結的來源越多，恢復分數與趨勢分析就越準確。",
     "stravaHint": "Strava 的連結／中斷連結請在上方的「活動 App 連結」管理。",
     "appleHealthHint": "需在 iOS App 中授予權限才能連結。自動同步手錶與 iPhone 的運動、睡眠、HRV 與體重。",
     "healthConnectHint": "需在 Android App 中授予權限才能連結。支援 Galaxy Watch / Wear OS / Mi Band 等。",

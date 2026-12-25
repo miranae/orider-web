@@ -1,7 +1,7 @@
 {
   "open": "詢問 AI 教練",
   "close": "關閉 AI 教練",
-  "title": "O·RIDER 教練",
+  "title": "O-Rider 教練",
   "subtitle": "依據您的運動紀錄回答。",
   "independentNote": "新問題會儲存為新的對話。",
   "latestActivityReviewLinked": "最近一次運動教練模式",
@@ -62,7 +62,7 @@
   },
   "rider": {
     "title": "Rider Insight",
-    "subtitle": "O·RIDER 功率-時長正式結果",
+    "subtitle": "O-Rider 功率-時長正式結果",
     "loading": "正在確認您的騎士特性…",
     "unavailable": "目前無法載入 Rider Insight，您仍可使用原有的體能 PDC 結果。",
     "accessibleStatus": "騎士分析狀態 {{status}}，正式活動 {{count}} 筆",
@@ -83,7 +83,7 @@
     "strength": "強項",
     "improve": "待加強",
     "asOf": "截至 {{value}}",
-    "sourceNote": "使用 O·RIDER 實測功率 PDC 正式資料，活動 ID、日期與紀錄歷程不會傳送給 AI。",
+    "sourceNote": "使用 O-Rider 實測功率 PDC 正式資料，活動 ID、日期與紀錄歷程不會傳送給 AI。",
     "questionsLabel": "關於目前 Rider Insight 的範例問題",
     "questions": {
       "RIDER_TYPE_STRENGTHS": "請說明我的騎士類型、強項與待加強之處。",
@@ -159,7 +159,7 @@
     "turnCount": "{{count}} 個問題",
     "turnNumber": "對話 {{count}}",
     "you": "我",
-    "coachName": "O·RIDER 教練",
+    "coachName": "O-Rider 教練",
     "loadMore": "載入更多對話",
     "loadEarlierTurns": "載入較早的對話",
     "loadingThread": "正在載入所選對話…",
