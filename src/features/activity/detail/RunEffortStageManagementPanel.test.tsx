@@ -121,7 +121,7 @@ it("adds the current owned Run alias to applied options without selecting or fet
   const currentActivity = { id: "native-alias", userId: "test-uid", type: "Run", source: "orider", startTime: response.periods[0]!.fromInclusive } as NonNullable<Parameters<typeof RunEffortStageManagementPanel>[0]["currentActivity"]>;
   const view = renderWithProviders(<RunEffortStageManagementPanel ownerUid="test-uid" appliedResponse={response} currentActivity={currentActivity} />);
   const picker = screen.getByRole("combobox", { name: "저장 거리 데이터로 확인할 활동", hidden: true });
-  expect(within(picker).getByRole("option", { name: /현재 활동.*ORider/, hidden: true })).toHaveValue("native-alias");
+  expect(within(picker).getByRole("option", { name: /현재 활동.*O-Rider/, hidden: true })).toHaveValue("native-alias");
   expect(picker).toHaveValue(""); expect(mocks.hook.mock.lastCall?.[2]).toBeNull();
   fireEvent.change(picker, { target: { value: "native-alias" } });
   expect(mocks.hook.mock.lastCall?.[2]).toBe("native-alias"); expect(mocks.refresh).not.toHaveBeenCalled();

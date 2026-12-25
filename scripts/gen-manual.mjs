@@ -235,15 +235,15 @@ function sidebar(currentFile) {
     nav += `      </div>\n`;
   }
   return `    <aside class="gb-sidebar" id="sidebar">
-      <a class="gb-brand" href="index.html">O·RIDER <span>웹 설명서</span></a>
+      <a class="gb-brand" href="index.html">O-Rider <span>웹 설명서</span></a>
       <div class="gb-search"><input id="q" type="search" placeholder="검색…" autocomplete="off"><div id="results" class="gb-results"></div></div>
       <nav class="gb-nav">
 ${nav}      </nav>
     </aside>`;
 }
 
-const storeLinks = `<div class="manual-store-links" aria-label="Orider 앱 설치">
-        <span>자전거·러닝 기록은 Orider 앱에서 시작합니다.</span>
+const storeLinks = `<div class="manual-store-links" aria-label="오라이더 앱 설치">
+        <span>자전거·러닝 기록은 오라이더 앱에서 시작합니다.</span>
         <a href="https://apps.apple.com/kr/app/o-rider/id6775696052" target="_blank" rel="noopener">App Store</a>
         <a href="https://play.google.com/store/apps/details?id=com.miranae.orider" target="_blank" rel="noopener">Google Play</a>
       </div>`;

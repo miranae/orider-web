@@ -19,7 +19,7 @@ const publicCardsInput = await fs.readFile(path.join(input, 'public-cards.json')
 const allCards = JSON.parse(publicCardsInput);
 const cards = allCards.filter(item => item.card);
 const encode = card => Buffer.from(JSON.stringify(card)).toString('base64url');
-const caption = card => `${card.title.trim()}\n\n${card.metrics?.length ? `${card.metrics.map(m => `${m.label}: ${m.value}`).join(' · ')}\n\n` : ''}${card.body.trim()}\n\n${card.footer}\nORIDER · orider.co.kr`;
+const caption = card => `${card.title.trim()}\n\n${card.metrics?.length ? `${card.metrics.map(m => `${m.label}: ${m.value}`).join(' · ')}\n\n` : ''}${card.body.trim()}\n\n${card.footer}\nO-Rider · orider.co.kr`;
 const evidence = { source: input, publicCardsSha256: sha256(publicCardsInput), inputRows: allCards.length, privateOnlyRows: allCards.filter(item => !item.card).length, assertions: [], reports: [], cards: [], downloads: [], productionRequests: [] };
 const server = await createServer({ root, server: { host: '127.0.0.1', port: Number(process.env.RECIPE_QA_PORT ?? 5188), strictPort: true, open: false, hmr: false }, plugins: [{ name: 'synthetic-recipe-reports', configureServer(instance) {
   instance.middlewares.use('/__recipe_reports', async (req, res, next) => {

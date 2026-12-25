@@ -277,7 +277,7 @@
       "swim": "Monte seu plano de natação em 3 etapas"
     },
     "wizardSubtitle": {
-      "bike": "Defina a rota e o tempo-alvo da sua meta, e o Orider distribuirá automaticamente seus treinos semanais com base nas semanas restantes.",
+      "bike": "Defina a rota e o tempo-alvo da sua meta, e o O-Rider distribuirá automaticamente seus treinos semanais com base nas semanas restantes.",
       "run": "Revise sua meta de prova ou distância e a referência de treino. Confira a estrutura semanal real depois que o plano for gerado.",
       "swim": "Meta de distância, triatlo ou águas abertas — calculamos a distribuição dos treinos com base no seu CSS e no seu PB de 1500m."
     },
@@ -307,7 +307,7 @@
     "stepLabel": "ETAPA",
     "distanceLabel": "Distância",
     "loginRequiredTitle": "Entre para criar uma meta de treino",
-    "loginRequiredDescription": "Entre antes de informar a rota e o tempo-alvo. Depois de entrar, o Orider pode salvar a meta e gerar seu plano semanal."
+    "loginRequiredDescription": "Entre antes de informar a rota e o tempo-alvo. Depois de entrar, o O-Rider pode salvar a meta e gerar seu plano semanal."
   },
   "feasibility": {
     "label": "Viabilidade da meta"
@@ -1154,7 +1154,7 @@
       "pending": "Verificando se você pode começar…",
       "accepted": "Abrindo a tela de corrida.",
       "hostUnsupported": "Inicie a corrida de hoje pela tela inicial do aplicativo.",
-      "webOnly": "As corridas são iniciadas no aplicativo Orider.",
+      "webOnly": "As corridas são iniciadas no aplicativo O-Rider.",
       "errors": {
         "not-today": "Esta etapa não está agendada para hoje. Atualize e verifique novamente.",
         "hold": "O próximo treino está em espera por segurança.",

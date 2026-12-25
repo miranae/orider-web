@@ -158,7 +158,7 @@ it.each([true, false])("separates observed and saved ride statistics (web chart:
       sport="ride" recordedRunCadenceUnit={null} metrics={state.metrics} />;
   };
   const view = render(chart());
-  const table = screen.getByRole("table", { name: "저장된 O-Rider 분석값" });
+  const table = screen.getByRole("table", { name: "저장된 오라이더 분석값" });
   expect(within(table).getByText("151 bpm")).toBeInTheDocument();
   expect(within(table).queryByText("139 bpm")).not.toBeInTheDocument();
   expect(within(table).getByText("221 W")).toBeInTheDocument();

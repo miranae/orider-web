@@ -42,7 +42,7 @@
     "unknownTime": "Tempo desconhecido",
     "choice": "Opção {{count}}",
     "sources": {
-      "orider": "Orider",
+      "orider": "O-Rider",
       "strava": "Strava",
       "apple_health": "Apple Health",
       "health_connect": "Health Connect"
@@ -313,7 +313,7 @@
   "exploration.squareTitle": "Maior quadrado",
   "exploration.squareExplanation": "O maior quadrado totalmente preenchido por quadrados visitados. Um quadrado 4×4 tem quatro células de largura e quatro de altura. Calculado a partir dos trajetos de atividades carregados nos últimos 12 meses.",
   "nativeBoard.title": "Registros nativos · mais rápidos primeiro",
-  "nativeBoard.policy": "Ciclismo ao ar livre público registrado pelo Orider. Esforços indoor, de e-bike, duplicados, excluídos e implausíveis ficam de fora. Só os registros acessíveis no momento são comparados; isto não é um KOM global nem uma classificação global de participantes. Os registros aparecem do mais rápido para o mais lento, excluindo registros posteriores do mesmo ciclista. Os membros do escopo não representam o número de participantes.",
+  "nativeBoard.policy": "Ciclismo ao ar livre público registrado pelo O-Rider. Esforços indoor, de e-bike, duplicados, excluídos e implausíveis ficam de fora. Só os registros acessíveis no momento são comparados; isto não é um KOM global nem uma classificação global de participantes. Os registros aparecem do mais rápido para o mais lento, excluindo registros posteriores do mesmo ciclista. Os membros do escopo não representam o número de participantes.",
   "nativeBoard.scope": "Comparar com",
   "nativeBoard.all": "Todos os ciclistas públicos",
   "nativeBoard.following": "Seguindo",
@@ -332,7 +332,7 @@
   "nativeBoard.limit": "Limite de 1.000 ciclistas atingido. Restrinja as datas ou o clube e recomece.",
   "nativeBoard.end": "Última página para estas condições. Atualize desde o início quando os registros ou o acesso mudarem.",
   "nativeBoard.legendPreparing": "O ciclista mais frequente voltará quando a agregação puder verificar o acesso às atividades e o status de exclusão.",
-  "nativeBoard.intro": "Compare pedais públicos ao ar livre registrados pelo Orider.",
+  "nativeBoard.intro": "Compare pedais públicos ao ar livre registrados pelo O-Rider.",
   "nativeBoard.criteria": "Critérios de comparação e cobertura",
   "safeLegend.title": "Lenda Local",
   "safeLegend.intro": "Compare conclusões de pedais nativos públicos em 13 semanas, incluindo esta.",

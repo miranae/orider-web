@@ -118,12 +118,12 @@
   },
   "partnership": {
     "eyebrow": "OUR RIDER. OPEN RIDER.",
-    "title": "Get involved with Orider",
+    "title": "Get involved with O-Rider",
     "intro": "Help build it, connect with it or explore how it can last. Choose the conversation you would like to start.",
     "choicesLabel": "Ways to get involved",
     "back": "All ways to get involved",
     "aboutContext": "Built by a rider, shaped by the people who use it.",
-    "aboutLink": "How Orider began",
+    "aboutLink": "How O-Rider began",
     "jumpToContact": "Start a conversation by email",
     "contactTitle": "Tell us your story by email",
     "contactDescription": "You do not need a formal proposal. Share as much or as little of the following as you like.",
@@ -134,7 +134,7 @@
     "build": {
       "title": "Build with us",
       "summary": "Product planning, design, joining the team and open-source contributions",
-      "intro": "Orider is an early-stage product that began with frustrations on real rides. Help shape a platform that riders and runners improve and use together.",
+      "intro": "O-Rider is an early-stage product that began with frustrations on real rides. Help shape a platform that riders and runners improve and use together.",
       "sections": [
         {
           "title": "Product planning and design are our biggest needs",
@@ -146,7 +146,7 @@
         },
         {
           "title": "Start small with open source",
-          "description": "Explore the code and documentation in the public web repository, suggest improvements or contribute. Something you notice while using Orider is a good place to start."
+          "description": "Explore the code and documentation in the public web repository, suggest improvements or contribute. Something you notice while using O-Rider is a good place to start."
         }
       ],
       "repository": "View the public web repository on GitHub",
@@ -160,7 +160,7 @@
     "collaborate": {
       "title": "Partnerships & advertising",
       "summary": "Device integrations, brand collaborations, direct advertising, sponsorships and local events",
-      "intro": "We are looking for connections that help people stay active. Tell us about partnerships, direct advertising or sponsorships that could extend the Orider experience.",
+      "intro": "We are looking for connections that help people stay active. Tell us about partnerships, direct advertising or sponsorships that could extend the O-Rider experience.",
       "sections": [
         {
           "title": "Devices & service integrations",
@@ -189,11 +189,11 @@
     "investment": {
       "title": "Investment inquiries",
       "summary": "The direction of an open sports platform and a sustainable business",
-      "intro": "We want to build trust rather than ownership. We would like to meet investors who share the direction of an open sports platform and want to explore a lasting business for Orider.",
+      "intro": "We want to build trust rather than ownership. We would like to meet investors who share the direction of an open sports platform and want to explore a lasting business for O-Rider.",
       "sections": [
         {
           "title": "Start with where we are today",
-          "description": "Orider is at an early stage, refining the product through real use. We are exploring how lasting value for people who use it can support a sustainable business."
+          "description": "O-Rider is at an early stage, refining the product through real use. We are exploring how lasting value for people who use it can support a sustainable business."
         },
         {
           "title": "Bring your product and business questions",
@@ -231,7 +231,7 @@
     "recordsStudio": "Make from your rides",
     "friends": "Friends",
     "friendRequests": "{{count}} incoming friend requests",
-    "aboutOrider": "About Orider",
+    "aboutOrider": "About O-Rider",
     "profile": "Profile",
     "mainNavAria": "Main navigation",
     "clubs": "Clubs",
@@ -246,8 +246,8 @@
   },
   "about": {
     "title": "Ride records that lead to the next choice",
-    "subtitle": "Orider connects activity history, course discovery, groups, and events in one riding platform.",
-    "pointsAria": "About Orider",
+    "subtitle": "O-Rider connects activity history, course discovery, groups, and events in one riding platform.",
+    "pointsAria": "About O-Rider",
     "points": [
       "Use your activity data to read training flow and recovery signals.",
       "Find the next challenge through courses, segments, and leaderboards.",
@@ -330,7 +330,7 @@
     "language": "Language",
     "mobileNavigation": "Mobile navigation",
     "menuSearch": {
-      "label": "Search ORider",
+      "label": "Search O-Rider",
       "category": "Search category",
       "keyword": "Search term",
       "placeholder": "Search",

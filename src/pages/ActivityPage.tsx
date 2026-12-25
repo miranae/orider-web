@@ -959,8 +959,8 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
     : serverMetrics.metrics?.np ?? (providerRecord ? null : normalizedPowerValue);
 
   const sharePerformanceMetrics = [
-    shareMetric(`${activity.source === "strava" ? "Orider " : ""}${t(sport === "run" ? "analysis.run.hrLoad" : "page.share.tss")}`, activityTss),
-    shareMetric(`${activity.source === "strava" ? "Orider " : ""}${t(activityNp != null ? "page.share.normalizedPower" : sport === "run" ? "stat.runningPower" : "stat.avgPower")}`, activityNp ?? (!powerNeedsPreview && (providerRecord || correctedAverages) ? latestMetrics?.avgPower : avgPowerValue), "W"),
+    shareMetric(`${activity.source === "strava" ? "O-Rider " : ""}${t(sport === "run" ? "analysis.run.hrLoad" : "page.share.tss")}`, activityTss),
+    shareMetric(`${activity.source === "strava" ? "O-Rider " : ""}${t(activityNp != null ? "page.share.normalizedPower" : sport === "run" ? "stat.runningPower" : "stat.avgPower")}`, activityNp ?? (!powerNeedsPreview && (providerRecord || correctedAverages) ? latestMetrics?.avgPower : avgPowerValue), "W"),
     shareMetric("CTL", fitnessAtActivity?.ctl),
     shareMetric("ATL", fitnessAtActivity?.atl),
     shareMetric("TSB", fitnessAtActivity?.tsb, undefined, true),
@@ -1207,7 +1207,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
                   <path d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066m-7.008-5.599l2.836 5.598h4.172L10.463 0l-7 13.828h4.169" />
                 </svg>
               ) : (
-                <img src="/favicon.svg?v=20261215" alt="Orider" className="w-4 h-4" />
+                <img src="/favicon.svg?v=20261215" alt="O-Rider" className="w-4 h-4" />
               )}
               <span
                 className="inline-flex items-center gap-1 text-[length:var(--fs-sm)] px-1.5 py-0.5 rounded-[var(--r-sm)] font-medium"

@@ -574,7 +574,7 @@
       "bike": {
         "title": "사이클링 능력 근거",
         "basis": "최근 90일 실측 PDC의 세 개 독립 축 · 활동 {{count}}개 · 개인 파워 프로파일을 100점 기준으로 요약",
-        "notGarmin": "Garmin과 계산 방식은 다릅니다. Garmin은 EPOC·Training Effect 같은 독점 지표를 사용하고, O-Rider는 공개한 PDC 근거로 개인 역량을 설명합니다.",
+        "notGarmin": "Garmin과 계산 방식은 다릅니다. Garmin은 EPOC·Training Effect 같은 독점 지표를 사용하고, 오라이더는 공개한 PDC 근거로 개인 역량을 설명합니다.",
         "manualLink": "PDC와 3축 산출 근거 보기",
         "strongestAxis": "현재 가장 두드러진 능력은 {{axis}}입니다.",
         "axis": {
@@ -623,7 +623,7 @@
       "vo2PdcSource": "최근 90일 PDC의 CP/5분 파워와 체중 기반 추정 · 활동 {{count}}개 · 실험실 측정치 아님",
       "vo2FormulaSource": "프로필 FTP와 체중 기반 단순 근사 · 실험실 측정치 아님",
       "estimateOnly": "추정치 · 실험실 측정치 아님",
-      "load": "O-Rider 훈련 부하",
+      "load": "오라이더 훈련 부하",
       "loadSource": "CTL 42일 EMA · ATL 7일 EMA · TSB=CTL-ATL. Garmin 급성 부하와 다른 모델",
       "insufficient": "데이터 부족 · 평가하지 않음",
       "bandAria": "{{metric}} 위치 표시: {{status}}"

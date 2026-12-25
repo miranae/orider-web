@@ -118,12 +118,12 @@
   },
   "partnership": {
     "eyebrow": "OUR RIDER. OPEN RIDER.",
-    "title": "Participe do Orider",
+    "title": "Participe do O-Rider",
     "intro": "Ajude a construir, conecte-se ou explore como ele pode durar. Escolha a conversa que você gostaria de começar.",
     "choicesLabel": "Maneiras de se envolver",
     "back": "Todas as formas de se envolver",
     "aboutContext": "Criado por um ciclista, moldado pelas pessoas que o usam.",
-    "aboutLink": "Como o Orider começou",
+    "aboutLink": "Como o O-Rider começou",
     "jumpToContact": "Comece uma conversa por e-mail",
     "contactTitle": "Conte sua história por e-mail",
     "contactDescription": "Você não precisa de uma proposta formal. Compartilhe o quanto quiser dos itens abaixo.",
@@ -134,7 +134,7 @@
     "build": {
       "title": "Construa com a gente",
       "summary": "Planejamento de produto, design, entrada na equipe e contribuições de código aberto",
-      "intro": "O Orider é um produto em estágio inicial que nasceu de frustrações em pedais reais. Ajude a moldar uma plataforma que ciclistas e corredores melhoram e usam juntos.",
+      "intro": "O O-Rider é um produto em estágio inicial que nasceu de frustrações em pedais reais. Ajude a moldar uma plataforma que ciclistas e corredores melhoram e usam juntos.",
       "sections": [
         {
           "title": "Planejamento de produto e design são nossas maiores necessidades",
@@ -146,7 +146,7 @@
         },
         {
           "title": "Comece pequeno com código aberto",
-          "description": "Explore o código e a documentação no repositório web público, sugira melhorias ou contribua. Algo que você notar ao usar o Orider é um bom ponto de partida."
+          "description": "Explore o código e a documentação no repositório web público, sugira melhorias ou contribua. Algo que você notar ao usar o O-Rider é um bom ponto de partida."
         }
       ],
       "repository": "Ver o repositório público da web no GitHub",
@@ -160,7 +160,7 @@
     "collaborate": {
       "title": "Parcerias e publicidade",
       "summary": "Integrações de dispositivos, colaborações de marca, publicidade direta, patrocínios e eventos locais",
-      "intro": "Buscamos conexões que ajudem as pessoas a se manterem ativas. Conte sobre parcerias, publicidade direta ou patrocínios que possam ampliar a experiência do Orider.",
+      "intro": "Buscamos conexões que ajudem as pessoas a se manterem ativas. Conte sobre parcerias, publicidade direta ou patrocínios que possam ampliar a experiência do O-Rider.",
       "sections": [
         {
           "title": "Integrações de dispositivos e serviços",
@@ -189,11 +189,11 @@
     "investment": {
       "title": "Contato sobre investimento",
       "summary": "A direção de uma plataforma esportiva aberta e de um negócio sustentável",
-      "intro": "Queremos construir confiança, não posse. Gostaríamos de conhecer investidores que compartilhem a direção de uma plataforma esportiva aberta e queiram explorar um negócio duradouro para o Orider.",
+      "intro": "Queremos construir confiança, não posse. Gostaríamos de conhecer investidores que compartilhem a direção de uma plataforma esportiva aberta e queiram explorar um negócio duradouro para o O-Rider.",
       "sections": [
         {
           "title": "Comece por onde estamos hoje",
-          "description": "O Orider está em estágio inicial, refinando o produto com uso real. Estamos explorando como um valor duradouro para quem o usa pode sustentar um negócio sustentável."
+          "description": "O O-Rider está em estágio inicial, refinando o produto com uso real. Estamos explorando como um valor duradouro para quem o usa pode sustentar um negócio sustentável."
         },
         {
           "title": "Traga suas perguntas sobre produto e negócio",
@@ -231,7 +231,7 @@
     "creator": "Ferramentas de pedal",
     "friends": "Amigos",
     "friendRequests": "{{count}} solicitações de amizade recebidas",
-    "aboutOrider": "Sobre o Orider",
+    "aboutOrider": "Sobre o O-Rider",
     "profile": "Perfil",
     "mainNavAria": "Navegação principal",
     "clubs": "Clubes",
@@ -247,8 +247,8 @@
   },
   "about": {
     "title": "Registros de pedal que levam à próxima escolha",
-    "subtitle": "O Orider reúne histórico de atividades, descoberta de rotas, grupos e eventos em uma única plataforma de pedal.",
-    "pointsAria": "Sobre o Orider",
+    "subtitle": "O O-Rider reúne histórico de atividades, descoberta de rotas, grupos e eventos em uma única plataforma de pedal.",
+    "pointsAria": "Sobre o O-Rider",
     "points": [
       "Use seus dados de atividade para entender o ritmo do treino e os sinais de recuperação.",
       "Encontre o próximo desafio em rotas, segmentos e classificações.",
@@ -325,7 +325,7 @@
     "language": "Idioma",
     "mobileNavigation": "Navegação móvel",
     "menuSearch": {
-      "label": "Buscar no Orider",
+      "label": "Buscar no O-Rider",
       "category": "Categoria de busca",
       "keyword": "Termo de busca",
       "placeholder": "Buscar",

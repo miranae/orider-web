@@ -810,7 +810,7 @@
   "detail.participantsPending": "The participant preview is being prepared. Please retry shortly.",
   "race.kindLabel": "Event type",
   "race.kind.all": "All",
-  "race.kind.events": "Orider events",
+  "race.kind.events": "O-Rider events",
   "race.kind.races": "Races",
   "race.external": "External race",
   "race.officialLink": "Official page",
@@ -862,7 +862,7 @@
   "race.going.relation.friend": "Friend",
   "race.going.relation.club": "Club",
   "race.going.hidden": "Others: {{count}}",
-  "race.going.note": "\"I'm going\" is shown only in Orider. Register on the official page.",
+  "race.going.note": "\"I'm going\" is shown only in O-Rider. Register on the official page.",
   "race.going.mineEnded": "You went",
   "race.going.mineEndedWith": "You went · {{distance}}",
   "resultCount": "Events {{shown}} / {{total}}"
