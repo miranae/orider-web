@@ -101,7 +101,7 @@ import { logClientError } from "../services/errorLogger";
 import { Button, Card, IconButton, Text, ToggleButton, ToggleControls, buttonClass } from "../theme/components";
 import { ActivityRouteReadiness } from "../features/activity/detail/ActivityAnalysisReadiness";
 import { ErrorState } from "../components/redesign";
-import { formatDuration, formatTime, type SegmentEffortData } from "../features/activity/detail/activityDetailUtils";
+import { formatTime, type SegmentEffortData } from "../features/activity/detail/activityDetailUtils";
 import { ActivityStatsGrid, hasSecondaryActivityStats } from "../features/activity/detail/ActivityStatsGrid";
 import { resolveSummaryStripStats } from "../features/activity/detail/summaryStripStats";
 import { useRunActivityDetail, RunActivityIntro } from "../features/activity/detail/runActivityDetail";
@@ -1787,7 +1787,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
                   </div>
                 </div>
                 <div className="text-[length:var(--fs-xs)]" style={{ color: 'var(--ink-3)' }}>
-                  {formatDuration(r.summary.ridingTimeMillis)}
+                  {formatActivityDuration((r.summary.ridingTimeMillis ?? NaN) / 1000) ?? "—"}
                 </div>
               </Link>
             ))}

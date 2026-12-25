@@ -145,7 +145,7 @@ describe("ActivityCard", () => {
     renderWithProviders(<ActivityCard activity={activity} showMap={false} />);
     expect(screen.getByText("42.0km")).toBeInTheDocument();
     expect(screen.getByText("320m")).toBeInTheDocument();
-    expect(screen.getByText("1h 30m")).toBeInTheDocument();
+    expect(screen.getByText("1:30:00")).toBeInTheDocument();
   });
 
   it("hides corrupt average heart rate and shows the data warning", () => {

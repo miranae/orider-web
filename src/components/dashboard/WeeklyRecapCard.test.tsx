@@ -60,6 +60,6 @@ describe("WeeklyRecapCard", () => {
 
   it("평균 페이스를 M'SS\" 로 표기", () => {
     render(<WeeklyRecapCard recap={base} />);
-    expect(screen.getByText(`5'48"`)).toBeInTheDocument();
+    expect(screen.getByText("5:48")).toBeInTheDocument();
   });
 });

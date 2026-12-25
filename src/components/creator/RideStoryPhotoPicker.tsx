@@ -19,6 +19,7 @@ import { decodeTrack } from "../../utils/polyline";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import { Resolvable } from "../redesign/states/Resolvable";
 import { logClientError } from "../../services/errorLogger";
+import { formatActivityDuration } from "../../utils/activitySummaryFormat";
 
 interface RideStoryPhotoOption {
   id: string;
@@ -32,7 +33,7 @@ interface RideStoryActivityOption {
   date: string;
   type: string;
   distanceKm: number;
-  durationMin: number;
+  durationSec: number;
   elevationGainM: number;
   startTime: number;
   mapImageUrl: string | null;
@@ -100,19 +101,11 @@ function activityDateLabel(startTime: number, language: string) {
   return new Date(startTime).toLocaleDateString(language, { year: "numeric", month: "short", day: "numeric" });
 }
 
-function activityDurationMin(data: Record<string, unknown>) {
+function activityDurationSec(data: Record<string, unknown>) {
   const summary = (data.summary ?? {}) as Record<string, unknown>;
   const ms = safeNumber(summary.ridingTimeMillis) || safeNumber(summary.movingTimeMillis) || safeNumber(summary.elapsedTimeMillis);
   const sec = safeNumber(summary.movingTimeSec) || (ms > 0 ? ms / 1000 : 0);
-  return Math.round(sec / 60);
-}
-
-function formatDuration(minutes: number, language: string) {
-  if (minutes <= 0) return "-";
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h <= 0) return standaloneText(language, "story_photo_duration_minutes", { minutes: String(m) });
-  return standaloneText(language, "story_photo_duration_hours", { hours: String(h), minutes: String(m) });
+  return sec;
 }
 
 async function loadOptions(firestore: Firestore, userId: string, language: string, sportLabel: (type: string) => string, preferredActivityId: string | null = null): Promise<RideStoryActivityOption[]> {
@@ -163,7 +156,7 @@ async function loadOptions(firestore: Firestore, userId: string, language: strin
       date,
       type,
       distanceKm: Math.round((safeNumber(summary.distance) || safeNumber(data.distance)) / 100) / 10,
-      durationMin: activityDurationMin(data),
+      durationSec: activityDurationSec(data),
       elevationGainM: Math.round(safeNumber(summary.elevationGain) || safeNumber(data.elevationGain)),
       startTime: safeNumber(data.startTime),
       mapImageUrl: safeString(data.mapImageUrl) || null,
@@ -379,7 +372,7 @@ function RideStoryActivityRow({
           <p className="mt-1 text-[length:var(--ft-body-size)] leading-5" style={{ color: "var(--ink-3)" }}>
             {activity.name !== [activity.date, activity.type].filter(Boolean).join(" · ") && <>{activity.date} · {activity.type}<br /></>}
             <span className="ride-story-metric">{standaloneText(copy.language, "story_photo_distance")} <span>{activity.distanceKm.toFixed(1)} km</span></span>{" · "}
-            <span className="ride-story-metric">{standaloneText(copy.language, "story_photo_activity_time")} <span>{formatDuration(activity.durationMin, copy.language)}</span></span>{" · "}
+            <span className="ride-story-metric">{standaloneText(copy.language, "story_photo_activity_time")} <span>{activity.durationSec > 0 ? formatActivityDuration(activity.durationSec) : "-"}</span></span>{" · "}
             <span className="ride-story-metric">{standaloneText(copy.language, "story_photo_elevation_gain")} <span>{activity.elevationGainM} m</span></span>
           </p>
         </div>
