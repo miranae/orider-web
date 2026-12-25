@@ -4,7 +4,15 @@
   var button = document.querySelector(".hero-toggle");
   if (!film || !button || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   function sync() {
-    button.textContent = film.paused ? "영상 재생" : "영상 멈춤";
+    // 한국어가 아닌 화면은 단추의 data-play-label · data-pause-label 로 문구를 넘긴다.
+    var label = film.paused ? button.getAttribute("data-play-label") || "영상 재생" : button.getAttribute("data-pause-label") || "영상 멈춤";
+    // data-icon 단추는 모양을 CSS 가 그리고 문구는 aria-label 로만 둔다.
+    if (button.hasAttribute("data-icon")) {
+      button.setAttribute("aria-label", label);
+      button.setAttribute("data-state", film.paused ? "paused" : "playing");
+    } else {
+      button.textContent = label;
+    }
   }
   button.addEventListener("click", function () {
     if (!film.paused) {
