@@ -257,9 +257,23 @@
   .campaign-page .club-primary { transition: none; }
   .campaign-page .club-primary:hover { transform: none; }
 }
-/* 실내 라이딩 구역: 기존 proof-row 를 쓰고 바깥 여백과 링크 없는 이미지 테두리만 더합니다. */
-.campaign-page .indoor-section { padding-block: 104px 28px; }
-.campaign-page .indoor-section .proof-row { border-bottom: 0; }
-.campaign-page .indoor-section .proof-copy h3 { margin-top: 0; }
-.campaign-page .indoor-section .screen-frame img { border: 1px solid var(--campaign-line); border-radius: 8px; }
-@media (max-width: 760px) { .campaign-page .indoor-section { padding-block: 72px 24px; } }
+/* 실내 라이딩 구역: 큰 영상, 시점 두 장, 기능 여섯 칸 */
+.campaign-page .indoor-section { padding-block: 104px; }
+.campaign-page .indoor-section video, .campaign-page .indoor-section img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.campaign-page .indoor-section figcaption { font-size: 13px; line-height: 1.7; color: var(--campaign-muted); margin-top: 12px; }
+.campaign-page .indoor-section figcaption strong { color: var(--campaign-ink); margin-right: 6px; }
+.campaign-page .indoor-film { margin-top: 48px; }
+.campaign-page .indoor-views { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 32px; }
+.campaign-page .soon { display: inline-block; margin-left: 8px; padding: 1px 8px; border: 1px solid var(--campaign-brand); border-radius: 4px; color: var(--campaign-brand); font-size: 11px; font-weight: 700; letter-spacing: 0; white-space: nowrap; vertical-align: middle; }
+.campaign-page .indoor-features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 36px; margin-top: 56px; }
+.campaign-page .indoor-features > div { border-top: 1px solid var(--campaign-line); padding-top: 24px; }
+.campaign-page .indoor-features h3 { font-size: 19px; line-height: 1.5; letter-spacing: -.02em; }
+.campaign-page .indoor-features p { font-size: 14px; color: var(--campaign-copy); margin-top: 12px; }
+.campaign-page .indoor-note { font-size: 12px; color: var(--campaign-muted); margin-top: 40px; }
+@media (max-width: 1000px) { .campaign-page .indoor-features { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 760px) {
+  .campaign-page .indoor-section { padding-block: 72px; }
+  .campaign-page .indoor-film { margin-top: 32px; }
+  .campaign-page .indoor-views, .campaign-page .indoor-features { grid-template-columns: 1fr; gap: 28px; }
+  .campaign-page .indoor-features { margin-top: 40px; }
+}
