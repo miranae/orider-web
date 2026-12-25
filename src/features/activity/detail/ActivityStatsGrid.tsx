@@ -1,4 +1,4 @@
-import { formatActivityDistance, formatActivityDuration, formatActivityElevation, formatActivityPace, formatActivitySpeed } from "../../../utils/activitySummaryFormat";
+import { formatActivityDistance, formatActivityDuration, formatActivityElevation, formatActivityPace, formatActivitySpeed, formatSwimPace } from "../../../utils/activitySummaryFormat";
 import type { StravaSummaryV1 } from "@shared/analysis/stravaRecord";
 import type { TFunction } from "i18next";
 import type React from "react";
@@ -7,7 +7,7 @@ import { Text } from "../../../theme/components";
 import { resolveDuration } from "../../../utils/activityTime";
 import { MetricExplainerTrigger } from "../../../components/common/MetricExplainer";
 import type { InterpretationContext, MetricKey } from "../../../utils/metricInterpretation";
-import { formatPace, formatSwimPace, type SportCategory } from "./activityDetailUtils";
+import type { SportCategory } from "./activityDetailUtils";
 import type { StripStat, SummaryStripStats } from "./summaryStripStats";
 
 type ActivityStatsGridProps = {
@@ -250,7 +250,7 @@ export function ActivityStatsGrid({
               <Value>--</Value>
             ) : (
               <>
-                <Value>{formatSwimPace(stats.avgSpeedKph.value)}</Value>
+                <Value>{formatSwimPace(stats.avgSpeedKph.value * 1000, 3600)?.value ?? "--"}</Value>
                 <Unit>/100m</Unit>
               </>
             )}
@@ -286,7 +286,7 @@ export function ActivityStatsGrid({
               <Value>--</Value>
             ) : (
               <>
-                <Value>{formatPace(stats.maxSpeedKph.value)}</Value>
+                <Value>{formatActivityPace(3600 / stats.maxSpeedKph.value)?.value ?? "--"}</Value>
                 <Unit>/km</Unit>
               </>
             )}
@@ -303,7 +303,7 @@ export function ActivityStatsGrid({
               <Value>--</Value>
             ) : (
               <>
-                <Value>{formatSwimPace(stats.maxSpeedKph.value)}</Value>
+                <Value>{formatSwimPace(stats.maxSpeedKph.value * 1000, 3600)?.value ?? "--"}</Value>
                 <Unit>/100m</Unit>
               </>
             )}

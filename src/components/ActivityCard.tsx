@@ -7,7 +7,7 @@ import { localeTag } from "../utils/localeDate";
 import "./ActivityCard.css";
 import GlossaryText from "./common/GlossaryText";
 import { useState, useEffect, type ReactNode } from "react";
-import { formatActivityDistance, formatSwimPace } from "../utils/activitySummaryFormat";
+import { formatActivityDistance, formatActivityDuration, formatSwimPace } from "../utils/activitySummaryFormat";
 import { useTranslation } from "react-i18next";
 import { LocalizedLink as Link } from "./LocalizedLink";
 import { logClientError } from "../services/errorLogger";
@@ -68,13 +68,6 @@ const EMPTY_ACTIVITY_SUMMARY: Activity["summary"] = {
   tss: null,
   swolf: null,
 };
-
-function formatDuration(ms: number): string {
-  const hours = Math.floor(ms / 3600000);
-  const minutes = Math.floor((ms % 3600000) / 60000);
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  return `${minutes}m`;
-}
 
 function useTimeAgo() {
   const { t, i18n } = useTranslation("activity");
@@ -389,7 +382,7 @@ export default function ActivityCard({
               <div className="grid grid-cols-3 gap-3" data-testid="run-card-primary">
                 <StatBlock label={t(homeLabels ? "dashboard:homeMetrics.distance" : "stat.distance")} value={distanceM == null ? "—" : formatDistance(distanceM, units, sourceRecord ? 2 : 1)} />
                 <StatBlock label={t("stat.avgPace")} value={speed > 0 && !isImplausibleAvgSpeed(speed, "run") ? formatPace(3600 / speed, units) : "—"} prominent />
-                <StatBlock label={t(homeLabels ? `dashboard:homeMetrics.${durationLabelBasis({ ...s, startTime: activity.startTime, endTime: activity.endTime }, duration.usingMoving)}` : "stat.time")} value={Number.isFinite(duration.displayMs) ? formatDuration(duration.displayMs) : "—"} />
+                <StatBlock label={t(homeLabels ? `dashboard:homeMetrics.${durationLabelBasis({ ...s, startTime: activity.startTime, endTime: activity.endTime }, duration.usingMoving)}` : "stat.time")} value={formatActivityDuration(duration.displayMs / 1000) ?? "—"} />
               </div>
               <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[length:var(--fs-xs)]" style={{ color: 'var(--ink-2)' }} data-testid="run-card-secondary">
                 {sourceHr != null && sourceHr > 0 && !isImplausibleActivityHeartRate(sourceHr) && <span>{t(homeLabels ? "dashboard:homeMetrics.avgHeartRate" : "stat.avgHrShort")} · {Math.round(sourceHr)} <GlossaryText>{"bpm"}</GlossaryText></span>}
@@ -405,7 +398,7 @@ export default function ActivityCard({
               <div className="grid grid-cols-3 gap-3" data-testid="swim-card-primary">
                 <StatBlock label={t(homeLabels ? "dashboard:homeMetrics.distance" : "stat.distance")} value={formatActivityDistance(distanceM, "swim")?.text ?? "—"} />
                 <StatBlock label={t("stat.avgPace")} value={implausible ? "—" : pace?.text ?? "—"} prominent />
-                <StatBlock label={t(homeLabels ? `dashboard:homeMetrics.${durationLabelBasis({ ...s, startTime: activity.startTime, endTime: activity.endTime }, duration.usingMoving)}` : "stat.time")} value={Number.isFinite(duration.displayMs) ? formatDuration(duration.displayMs) : "—"} />
+                <StatBlock label={t(homeLabels ? `dashboard:homeMetrics.${durationLabelBasis({ ...s, startTime: activity.startTime, endTime: activity.endTime }, duration.usingMoving)}` : "stat.time")} value={formatActivityDuration(duration.displayMs / 1000) ?? "—"} />
               </div>
               {sourceHr != null && sourceHr > 0 && !isImplausibleActivityHeartRate(sourceHr) && <div className="mt-3 text-[length:var(--fs-xs)]" style={{ color: 'var(--ink-2)' }}>
                 {t(homeLabels ? "dashboard:homeMetrics.avgHeartRate" : "stat.avgHrShort")} · {Math.round(sourceHr)} <GlossaryText>{"bpm"}</GlossaryText>
@@ -424,8 +417,8 @@ export default function ActivityCard({
               return (
                 <StatBlock
                   label={t(homeLabels ? `dashboard:homeMetrics.${durationLabelBasis({ ...s, startTime: activity.startTime, endTime: activity.endTime }, d.usingMoving)}` : "stat.time")}
-                  value={Number.isFinite(d.displayMs) ? formatDuration(d.displayMs) : "—"}
-                  title={d.usingMoving && Number.isFinite(d.elapsedMs) ? t("stat.movingTimeTotalSimple", { elapsed: formatDuration(d.elapsedMs) }) : undefined}
+                  value={formatActivityDuration(d.displayMs / 1000) ?? "—"}
+                  title={d.usingMoving && Number.isFinite(d.elapsedMs) ? t("stat.movingTimeTotalSimple", { elapsed: formatActivityDuration(d.elapsedMs / 1000) }) : undefined}
                 />
               );
             })()}

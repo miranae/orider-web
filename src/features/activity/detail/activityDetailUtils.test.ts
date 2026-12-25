@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   formatDuration,
-  formatPace,
-  formatSwimPace,
   formatTime,
   getSportCategory,
   isStreamNotCachedError,
@@ -18,12 +16,10 @@ describe("activityDetailUtils", () => {
     expect(getSportCategory("Yoga")).toBe("other");
   });
 
-  it("formats duration, elapsed time, and pace", () => {
+  it("formats duration and elapsed time", () => {
     expect(formatDuration(3_900_000)).toBe("1h 5m");
     expect(formatDuration(65_000)).toBe("1m 5s");
     expect(formatTime(185_000)).toBe("3:05");
-    expect(formatPace(12)).toBe("5'00\"");
-    expect(formatSwimPace(3)).toBe("2'00\"");
   });
 
   it("detects stream-not-cached errors without masking generic not-found errors", () => {
