@@ -257,3 +257,9 @@
   .campaign-page .club-primary { transition: none; }
   .campaign-page .club-primary:hover { transform: none; }
 }
+/* 실내 라이딩 구역: 기존 proof-row 를 쓰고 바깥 여백과 링크 없는 이미지 테두리만 더합니다. */
+.campaign-page .indoor-section { padding-block: 104px 28px; }
+.campaign-page .indoor-section .proof-row { border-bottom: 0; }
+.campaign-page .indoor-section .proof-copy h3 { margin-top: 0; }
+.campaign-page .indoor-section .screen-frame img { border: 1px solid var(--campaign-line); border-radius: 8px; }
+@media (max-width: 760px) { .campaign-page .indoor-section { padding-block: 72px 24px; } }
