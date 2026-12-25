@@ -36,7 +36,6 @@
 .campaign-page .nav-links { display: flex; align-items: center; gap: 32px; color: #d6dce5; font-size: 13px; }
 .campaign-page .nav-links a { padding-block: 8px; }
 .campaign-page .nav-links a:hover { color: #4fd5d1; }
-.campaign-page .hero-layout { display: grid; grid-template-columns: 1.22fr 1fr; align-items: center; gap: 40px; padding-block: 68px 56px; }
 .campaign-page .campaign-hero .eyebrow, .campaign-page .final-cta .eyebrow { color: #4fd5d1; }
 .campaign-page h1 { font-size: clamp(38px, 4.5vw, 62px); line-height: 1.18; letter-spacing: -.05em; font-weight: 850; }
 .campaign-page h1 span { color: #4fd5d1; }
@@ -46,10 +45,7 @@
 .campaign-page .store-button:hover { transform: translateY(-3px); background: #81ede8; }
 .campaign-page .store-platform { font-size: 11px; letter-spacing: .04em; font-weight: 600; }
 .campaign-page .hero-secondary { display: inline-flex; padding-block: 12px; gap: 24px; margin-top: 10px; font-size: 14px; color: #e5ebef; text-decoration: underline; text-underline-offset: 5px; }
-.campaign-page .hero-note { margin-top: 22px; color: #a5afbd; font-size: 12px; }
-.campaign-page .hero-flow { display: flex; justify-content: space-between; gap: 20px; padding-block: 28px; border-top: 1px solid #303c42; font-size: 14px; color: #d6dce5; }
-.campaign-page .hero-flow b { color: #4fd5d1; font-size: 12px; margin-right: 14px; }
-.campaign-page .hero-flow i { font-style: normal; color: #829297; }
+.campaign-page .hero-note { color: #d6dce5; font-size: 12px; }
 .campaign-page .sports-section { padding-block: 112px; }
 .campaign-page .sport-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 48px; }
 .campaign-page .sport-card { background: var(--campaign-wash); border-top: 3px solid var(--campaign-brand); padding: 40px; }
@@ -129,7 +125,6 @@
 }
 @media (max-width: 1000px) {
   .campaign-page .wrap { width: calc(100% - 64px); }
-  .campaign-page .hero-layout { gap: 24px; grid-template-columns: 1.3fr 1fr; }
   .campaign-page h1 { font-size: 46px; }
   .campaign-page .proof-row, .campaign-page .proof-row.reverse { gap: 32px; grid-template-columns: 1fr 1fr; }
   .campaign-page .sport-card { padding: 32px; }
@@ -143,12 +138,8 @@
   .campaign-page .top-nav { padding-block: 20px; }
   .campaign-page .wordmark { font-size: 20px; }
   .campaign-page .nav-links { gap: 18px; font-size: 11px; }
-  .campaign-page .hero-layout { grid-template-columns: 1fr; padding-block: 46px 30px; gap: 42px; }
   .campaign-page h1 { font-size: clamp(34px, 7.8vw, 52px); }
   .campaign-page .hero-description { font-size: 15px; max-width: 450px; }
-  .campaign-page .hero-flow { gap: 12px; font-size: 12px; padding-block: 24px; }
-  .campaign-page .hero-flow b { display: block; margin: 0 0 4px; font-size: 10px; }
-  .campaign-page .hero-flow i { align-self: center; }
   .campaign-page .sports-section, .campaign-page .run-section, .campaign-page .faq-section { padding-block: 72px; }
   .campaign-page .experience-section { padding-block: 72px; }
   .campaign-page .section-lead { font-size: 15px; }
@@ -180,8 +171,6 @@
   .campaign-page .hero-description br { display: none; }
   .campaign-page .install-links { gap: 10px; }
   .campaign-page .store-button { flex: 1 1 100%; min-width: 0; padding: 12px 18px; }
-  .campaign-page .hero-flow { font-size: 11px; gap: 8px; }
-  .campaign-page .hero-flow i { font-size: 11px; }
   .campaign-page .eyebrow { font-size: 10px; }
   .campaign-page .sport-card { padding: 24px; }
   .campaign-page .coach-panel { padding: 24px; }
@@ -196,19 +185,6 @@
 .campaign-page .club-actions { display: flex; flex-direction: column; align-items: flex-start; margin-top: 32px; }
 .campaign-page .club-primary { display: inline-flex; align-items: center; justify-content: space-between; gap: 32px; min-height: 56px; padding: 14px 24px; color: #101418; background: #4fd5d1; border-radius: 6px; font-size: 16px; font-weight: 800; transition: background .2s, transform .2s; }
 .campaign-page .club-primary:hover { background: #81ede8; transform: translateY(-2px); }
-.campaign-page .club-visual { position: relative; min-height: 400px; color: #fff; }
-.campaign-page .club-orbit { position: absolute; inset: 20px 15px 30px; border: 1px solid #335453; border-radius: 50%; transform: rotate(-25deg); }
-.campaign-page .club-orbit::before, .campaign-page .club-orbit::after { content: ''; position: absolute; inset: 24px; border: 1px solid #29464a; border-radius: 50%; }
-.campaign-page .club-orbit::after { inset: 50px; }
-.campaign-page .club-visual-title { position: absolute; top: 108px; left: 60px; font-size: 58px; line-height: 1; letter-spacing: -.06em; font-weight: 900; color: #e5ebef; }
-.campaign-page .club-visual-title span { color: #4fd5d1; }
-.campaign-page .club-marker { position: absolute; min-width: 164px; padding: 16px 20px; border: 1px solid #335453; border-radius: 6px; background: #16292b; box-shadow: 0 12px 30px #0002; }
-.campaign-page .club-marker span { display: block; font-size: 9px; color: #4fd5d1; letter-spacing: .08em; font-weight: 700; }
-.campaign-page .club-marker strong { display: block; font-size: 17px; margin-top: 6px; }
-.campaign-page .club-marker small { display: block; font-size: 11px; color: #c1cdd3; margin-top: 6px; }
-.campaign-page .marker-one { top: 0; right: 14px; }
-.campaign-page .marker-two { bottom: 20px; right: -4px; }
-.campaign-page .marker-three { bottom: 0; left: 4px; }
 .campaign-page .club-section { background: var(--campaign-dark); color: #fff; padding-block: 88px; }
 .campaign-page .club-section .eyebrow, .campaign-page .club-section .step-label, .campaign-page .club-section .text-link { color: #4fd5d1; }
 .campaign-page .club-section .section-lead { color: #d6dce5; }
@@ -229,51 +205,61 @@
 .campaign-page .final-cta .store-button { background: transparent; color: #e5ebef; border-color: #596575; }
 .campaign-page .final-cta .store-button:hover { background: #16292b; }
 @media (max-width: 1000px) {
-  .campaign-page .club-visual-title { font-size: 48px; left: 32px; }
-  .campaign-page .club-marker { min-width: 144px; padding: 14px 16px; }
-  .campaign-page .club-marker strong { font-size: 15px; }
-  .campaign-page .marker-two { bottom: 50px; }
 }
 @media (max-width: 760px) {
-  .campaign-page .club-visual { min-height: 350px; width: 100%; max-width: 440px; margin-inline: auto; }
-  .campaign-page .club-visual-title { top: 108px; left: 32px; font-size: 52px; }
-  .campaign-page .club-marker { min-width: 142px; padding: 12px 16px; }
-  .campaign-page .marker-one { right: 4px; }
-  .campaign-page .marker-two { bottom: 18px; right: 0; }
-  .campaign-page .marker-three { bottom: 0; left: 0; }
   .campaign-page .club-section { padding-block: 64px; }
   .campaign-page .club-grid { grid-template-columns: 1fr; gap: 30px; margin-top: 32px; }
   .campaign-page .club-footnote { flex-direction: column; align-items: flex-start; gap: 10px; }
-  .campaign-page .hero-flow { font-size: 11px; }
 }
 @media (max-width: 400px) {
-  .campaign-page .club-visual-title { font-size: 44px; left: 20px; }
-  .campaign-page .club-marker { min-width: 125px; padding: 12px; }
-  .campaign-page .club-marker small { font-size: 10px; }
-  .campaign-page .club-marker strong { font-size: 14px; }
-  .campaign-page .hero-flow { font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .campaign-page .club-primary { transition: none; }
   .campaign-page .club-primary:hover { transform: none; }
 }
-/* 실내 라이딩 구역: 큰 영상, 시점 두 장, 기능 여섯 칸 */
+/* 첫 화면: 달리는 영상을 배경으로 깔고 글은 어두운 쪽에 둔다. 움직임을 줄인 설정에서는 정지 사진만 보인다. */
+.campaign-page .campaign-hero { position: relative; isolation: isolate; }
+.campaign-page .campaign-hero > .wrap { display: flex; flex-direction: column; min-height: clamp(620px, 56vw, 820px); }
+.campaign-page .campaign-hero .top-nav { border-bottom-color: #ffffff2e; }
+.campaign-page .hero-film { position: absolute; inset: 0; z-index: -1; }
+.campaign-page .hero-film img, .campaign-page .hero-film video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 100%; }
+.campaign-page .hero-film::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #101418cc 0, #10141800 160px), linear-gradient(90deg, #101418eb 0, #101418d6 22%, #101418a6 38%, #10141852 52%, #10141814 64%, #10141800 72%); }
+.campaign-page .hero-text { margin-block: auto; padding-block: 48px; }
+.campaign-page .hero-foot { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 40px; margin-bottom: 24px; }
+.campaign-page .hero-toggle { padding: 9px 16px; border: 1px solid #ffffff66; border-radius: 6px; background: #101418b3; color: #ffffff; font: inherit; font-size: 12px; cursor: pointer; }
+.campaign-page .hero-toggle[hidden] { display: none; }
+.campaign-page .hero-toggle:focus-visible { outline: 3px solid var(--campaign-bright); outline-offset: 4px; }
+@media (max-width: 760px) {
+  .campaign-page .campaign-hero > .wrap { min-height: 0; }
+  .campaign-page .hero-film { bottom: auto; height: 400px; }
+  .campaign-page .hero-film::after { background: linear-gradient(180deg, #101418f2 0, #101418d9 60px, #10141800 150px, #10141800 310px, #101418 100%); }
+  .campaign-page .hero-text { padding-block: 424px 20px; }
+  .campaign-page .campaign-hero .top-nav + .hero-text { padding-top: 344px; }
+}
+@media (prefers-reduced-motion: reduce) { .campaign-page .hero-film video { display: none; } }
+/* 실내 라이딩: 큰 코스 한 장, 작은 코스 세 장, 시점 세 장, 지금 쓸 수 있는 기능 */
 .campaign-page .indoor-section { padding-block: 104px; }
-.campaign-page .indoor-section video, .campaign-page .indoor-section img { display: block; width: 100%; height: auto; border-radius: 8px; }
-.campaign-page .indoor-section figcaption { font-size: 13px; line-height: 1.7; color: var(--campaign-muted); margin-top: 12px; }
-.campaign-page .indoor-section figcaption strong { color: var(--campaign-ink); margin-right: 6px; }
-.campaign-page .indoor-film { margin-top: 48px; }
-.campaign-page .indoor-views { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 32px; }
-.campaign-page .soon { display: inline-block; margin-left: 8px; padding: 1px 8px; border: 1px solid var(--campaign-brand); border-radius: 4px; color: var(--campaign-brand); font-size: 11px; font-weight: 700; letter-spacing: 0; white-space: nowrap; vertical-align: middle; }
-.campaign-page .indoor-features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 36px; margin-top: 56px; }
-.campaign-page .indoor-features > div { border-top: 1px solid var(--campaign-line); padding-top: 24px; }
-.campaign-page .indoor-features h3 { font-size: 19px; line-height: 1.5; letter-spacing: -.02em; }
-.campaign-page .indoor-features p { font-size: 14px; color: var(--campaign-copy); margin-top: 12px; }
-.campaign-page .indoor-note { font-size: 12px; color: var(--campaign-muted); margin-top: 40px; }
-@media (max-width: 1000px) { .campaign-page .indoor-features { grid-template-columns: 1fr 1fr; } }
+.campaign-page .indoor-section img { width: 100%; border-radius: 8px; }
+.campaign-page .indoor-section figcaption { font-size: 14px; line-height: 1.6; color: var(--campaign-muted); margin-top: 12px; }
+.campaign-page .indoor-section figcaption strong { color: var(--campaign-ink); margin-right: 8px; }
+.campaign-page .soon { display: inline-block; margin-left: 12px; padding: 2px 10px; border: 1px solid var(--campaign-brand); border-radius: 4px; color: var(--campaign-brand); font-size: 12px; line-height: 1.6; font-weight: 700; white-space: nowrap; }
+.campaign-page .indoor-courses, .campaign-page .indoor-views { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px 24px; }
+.campaign-page .indoor-courses { margin-top: 48px; }
+.campaign-page .indoor-lead { grid-column: 1 / -1; }
+.campaign-page .indoor-section .indoor-lead figcaption { font-size: 16px; }
+.campaign-page .indoor-subtitle, .campaign-page .indoor-now h3 { font-size: 28px; line-height: 1.35; letter-spacing: -.035em; }
+.campaign-page .indoor-subtitle { margin-block: 80px 28px; }
+.campaign-page .indoor-now { margin-top: 80px; padding: 40px; border-radius: 8px; background: var(--campaign-wash); }
+.campaign-page .indoor-now ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; margin: 24px 0 0; padding: 0; list-style: none; }
+.campaign-page .indoor-now li { padding-block: 16px; border-top: 1px solid var(--campaign-line); color: var(--campaign-copy); font-size: 15px; word-break: keep-all; }
+.campaign-page .indoor-now li strong { display: block; color: var(--campaign-ink); font-size: 17px; }
 @media (max-width: 760px) {
   .campaign-page .indoor-section { padding-block: 72px; }
-  .campaign-page .indoor-film { margin-top: 32px; }
-  .campaign-page .indoor-views, .campaign-page .indoor-features { grid-template-columns: 1fr; gap: 28px; }
-  .campaign-page .indoor-features { margin-top: 40px; }
+  .campaign-page .indoor-courses { margin-top: 32px; }
+  .campaign-page .soon { display: table; margin: 12px 0 0; }
+  .campaign-page .indoor-courses, .campaign-page .indoor-views { grid-template-columns: 1fr; gap: 24px; }
+  .campaign-page .indoor-subtitle { margin-block: 56px 20px; }
+  .campaign-page .indoor-subtitle, .campaign-page .indoor-now h3 { font-size: 24px; }
+  .campaign-page .indoor-now { margin-top: 56px; padding: 24px; }
+  .campaign-page .indoor-now ul { grid-template-columns: 1fr; }
 }
