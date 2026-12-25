@@ -23,6 +23,7 @@ const contracts = [
   'scripts/merge-pr-review-range.test.mjs',
   'scripts/merge-pr-check-args.test.mjs',
   'scripts/promotion-review-reuse.test.mjs',
+  'scripts/start-promotion-snapshot.test.mjs',
   'scripts/script-tests-wired.test.mjs',
   'scripts/quality-alert-count.test.mjs',
   'scripts/check-canonical-contract.mjs',
