@@ -77,6 +77,7 @@ import { sourceReviewTarget } from "../../services/clubMeetingSourceReview";
 import { useClubMeetingsApi } from "../../features/club-preparation/useClubMeetingsApi";
 import "../../features/club-preparation/clubPreparation.css";
 import { ICON_SIZE } from "../../theme/tokens/icon";
+import { formatActivityDuration } from "../../utils/activitySummaryFormat";
 
 type MeetingSave = { scope: string; eventId: string };
 
@@ -1156,13 +1157,13 @@ function ServerMeetingDetail({
                 {completion?.own && <p>{clubText("clubMeetingPageCopy.my_recording")} · {completion.own.verified
                   ? clubText("clubMeetingPageCopy.result_verified")
                   : ["REGISTERED", "CHECKED_IN", "PAID"].includes(completion.own.status) ? clubText("clubMeetingPageCopy.no_recording") : clubText("clubMeetingPageCopy.result_pending")}
-                  {completion.own.verified && completion.own.durationMs != null && <> · {Math.floor(completion.own.durationMs / 60000)}:{String(Math.floor(completion.own.durationMs / 1000) % 60).padStart(2, "0")}</>}
+                  {completion.own.verified && completion.own.durationMs != null && <> · {formatActivityDuration(completion.own.durationMs / 1000)}</>}
                 </p>}
               </div>
               {completion?.riders && <ul aria-label={clubText("clubMeetingPageCopy.this_meeting_s_rider_results")}>
                 {completion.riders.map(rider => <li key={rider.uid}>
                   <strong>{rider.displayName}</strong>{" · "}{clubText(rider.status === "FINISHED" ? "clubMeetingPageCopy.verified" : rider.status === "DNF" ? "clubMeetingPageCopy.did_not_finish" : rider.status === "NO_RECORDING" ? "clubMeetingPageCopy.no_recording" : "clubMeetingPageCopy.rider_result_pending")}
-                  {rider.status === "FINISHED" && rider.durationMs != null && <> · {Math.floor(rider.durationMs / 60000)}:{String(Math.floor(rider.durationMs / 1000) % 60).padStart(2, "0")}</>}
+                  {rider.status === "FINISHED" && rider.durationMs != null && <> · {formatActivityDuration(rider.durationMs / 1000)}</>}
                 </li>)}
               </ul>}
             </Card>
