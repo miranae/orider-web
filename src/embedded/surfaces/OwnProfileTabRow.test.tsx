@@ -1,5 +1,5 @@
-import { act, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import OwnProfileTabRow from "./OwnProfileTabRow";
 import type { OwnProfileTab } from "../hubNavigation";
 
@@ -88,5 +88,17 @@ describe("내 프로필 제자리 탭 줄 스크롤", () => {
     expect(hrefs).toEqual(["/ko/embed/athlete/owner-1", "/ko/embed/athlete/owner-1/activities", "/ko/embed/athlete/owner-1/records",
       "/ko/embed/athlete/owner-1/friends", "/ko/embed/athlete/owner-1/gear"]);
     expect(screen.getByTestId("P0-3")).toHaveAttribute("data-active-tab", "records");
+  });
+
+  it("탭을 바꿔도 이력을 쌓지 않는다 — 쌓으면 앱이 깊이를 보고 왼쪽 위를 「뒤로」로 바꾼다", () => {
+    function Probe() {
+      const { pathname } = useLocation();
+      return <output data-testid="nav">{`${useNavigationType()} ${pathname}`}</output>;
+    }
+    render(<MemoryRouter initialEntries={["/ko/embed/athlete/owner-1"]}><Routes><Route path="/:lang/*" element={<>
+      <OwnProfileTabRow userId="owner-1" active="profile" /><Probe />
+    </>} /></Routes></MemoryRouter>);
+    fireEvent.click(screen.getAllByRole("link")[1]);
+    expect(screen.getByTestId("nav")).toHaveTextContent("REPLACE /ko/embed/athlete/owner-1/activities");
   });
 });
