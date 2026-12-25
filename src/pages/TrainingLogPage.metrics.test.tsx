@@ -1,12 +1,13 @@
 import { useLayoutEffect } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useNavigate, useLocation, useNavigationType } from "react-router-dom";
-import { getDocs, onSnapshot, where } from "firebase/firestore";
+import { getDoc, getDocs, onSnapshot, where } from "firebase/firestore";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EmbeddedNavigationContext } from "../embedded/EmbeddedNavigationContext";
 import TrainingLogPage, {LogDayCell} from "./TrainingLogPage";
 import * as planOverlay from "../features/training/plan/usePlanRecordOverlay";
 import type {Activity} from "@shared/types";
+import { clearStoredActivitySummaryReads } from "../hooks/useStoredActivitySummaries";
 import { planCalendarDate, planMonthBounds } from "@shared/training/planDate";
 
 const state = vi.hoisted(() => ({ mobile: false, user: { uid: "rider" } as { uid: string; isAnonymous?: boolean } | null }));
@@ -31,7 +32,16 @@ const summaries = [
   { distance: Infinity, ridingTimeMillis: NaN, elevationGain: NaN, tss: 0 },
 ];
 
+/** 정본 `activity_metrics/{id}` 를 흉내 낸다. 없는 id 는 지표 미생성이다. */
+function storeMetrics(byId: Record<string, Record<string, number>>) {
+  vi.mocked(getDoc).mockImplementation((async (ref: { id: string }) => ({
+    exists: () => ref.id in byId, data: () => byId[ref.id],
+  })) as never);
+}
+
 beforeEach(() => {
+  clearStoredActivitySummaryReads();
+  storeMetrics({ "ride-0": { distanceKm: 12, durationSec: 3600 }, "ride-1": { distanceKm: 3, durationSec: 1800 } });
   state.mobile = false;
   state.user = { uid: "rider" };
   const docs = [...summaries, null].map((summary, index) => ({
@@ -121,7 +131,7 @@ describe("운동 기록의 부분 요약", () => {
     expect(container.textContent).not.toMatch(/NaN|Infinity/);
     fireEvent.click(screen.getByRole("tab", { name: "목록" }));
     expect(screen.getByText("Ride 2")).toBeInTheDocument();
-    expect([...container.querySelectorAll(".mobile-log__activity-distance")].filter((item) => item.textContent === "—")).toHaveLength(5);
+    await waitFor(() => expect([...container.querySelectorAll(".mobile-log__activity-distance")].filter((item) => item.textContent === "—")).toHaveLength(5));
     expect(container.textContent).not.toMatch(/NaN|Infinity/);
   });
 });
@@ -185,13 +195,14 @@ it("개별 미확인 거리·시간은 실제 영 기록과 구분한다", async
   ];
   vi.mocked(getDocs).mockReset().mockResolvedValue({docs: [], empty: true} as never)
     .mockResolvedValueOnce({docs, empty: false} as never);
+  storeMetrics({ zero: { distanceKm: 0, durationSec: 0 } });
   render(<MemoryRouter><TrainingLogPage /></MemoryRouter>);
   await waitFor(() => expectMetric("활동횟수", "0"));
   expect(screen.getByText("데이터 이상 2건은 합계에서 제외")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("tab", {name: "목록"}));
   const zero = screen.getByText("실제 영 기록").closest("button")!;
   const missing = screen.getByText("미확인 기록").closest("button")!;
-  expect(zero).toHaveTextContent("0.00 km");
+  await waitFor(() => expect(zero).toHaveTextContent("0.00 km"));
   expect(zero).toHaveTextContent("0:00");
   expect(missing).toHaveTextContent("—");
   expect(missing).not.toHaveTextContent("0.00 km");
@@ -502,4 +513,24 @@ it.each([false, true])("월 합계: 정상 기록과 데이터 이상 기록이 
   // 합계에서 빠진 기록도 목록·달력에는 표시와 함께 남는다.
   if (mobile) expect(screen.getByText("차량 이동").closest("button")).toHaveTextContent("데이터 이상");
   else expect(screen.getByRole("button", {name: /차량 이동.*데이터 이상/})).toBeInTheDocument();
+});
+
+it("기록 목록은 저장 지표만 그리고 원본 요약값으로 메우지 않으며, 행 수가 월 횟수와 같다 (#2458)", async () => {
+  state.mobile = true;
+  const docs = ["stored", "waiting"].map((id, index) => ({ id, data: () => ({ userId: "rider", startTime: startTime + index * 7200000,
+    type: "Ride", description: id, summary: { distance: 9990, ridingTimeMillis: 999000, averagePower: 999 } }) }));
+  vi.mocked(getDocs).mockReset().mockResolvedValue({ docs: [], empty: true } as never).mockResolvedValueOnce({ docs, empty: false } as never);
+  storeMetrics({ stored: { distanceKm: 12.345, durationSec: 772, avgPower: 201 } });
+  vi.mocked(getDoc).mockClear();
+  const view = render(<MemoryRouter><TrainingLogPage /></MemoryRouter>);
+  await waitFor(() => expect(screen.getByText("stored").closest("button")).toHaveTextContent("12.35 km"));
+  expect(screen.getByText("stored").closest("button")).toHaveTextContent("12:52");
+  expect(screen.getByText("stored").closest("button")).toHaveTextContent("201W");
+  expect(screen.getByText("waiting").closest("button")).not.toHaveTextContent(/9\.99|16:39|999W/);
+  expect(view.container.querySelectorAll(".mobile-log__activity")).toHaveLength(2);
+  expectMetric("활동횟수", "2");
+  // 화면에 보이는 활동만 한 번씩 읽고, 달력에 다녀와도 다시 읽지 않는다.
+  fireEvent.click(screen.getByRole("tab", { name: "달력" }));
+  fireEvent.click(screen.getByRole("tab", { name: "목록" }));
+  expect(vi.mocked(getDoc).mock.calls.filter(([ref]) => (ref as unknown as { path: string }).path.startsWith("activity_metrics/"))).toHaveLength(2);
 });
