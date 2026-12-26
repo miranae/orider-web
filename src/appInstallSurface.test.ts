@@ -61,6 +61,13 @@ describe("app install and deep link surfaces", () => {
         "/en/course/*",
         "/en/friend/*",
         "/en/group/join/*",
+        "/indoor/*",
+        "/ko/indoor/*",
+        "/en/indoor/*",
+        "/ja/indoor/*",
+        "/zh-TW/indoor/*",
+        "/pt-BR/indoor/*",
+        "/es/indoor/*",
       ],
     });
   });

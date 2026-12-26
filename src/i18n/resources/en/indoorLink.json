@@ -1,0 +1,40 @@
+{
+  "title": "Indoor courses",
+  "lead": "Ride it indoors with the Orider app.",
+  "pick": "Pick one of the courses below.",
+  "open": "Open this course in the app",
+  "appStore": "Get it on the App Store",
+  "playStore": "Get it on Google Play",
+  "iosNote": "After installing, come back here and tap “Open this course in the app”.",
+  "androidNote": "After installing, open the app to continue to this course.",
+  "openHelp": "If the button does nothing, open this page in Chrome or Safari and update the app to the latest version.",
+  "need": "You need a smart trainer, a power meter, or rollers with a speed sensor.",
+  "others": "Other courses",
+  "home": "Orider home",
+  "courses": {
+    "otgeori": {
+      "name": "Tanhap Otgeori (hanger) loop",
+      "description": "Clockwise Han River loop: Tancheon, Jamsu Bridge, Seoul Forest, Jamsil Railway Bridge, 25.0 km"
+    },
+    "jamsil-yangsu": {
+      "name": "Jamsil to Yangsu",
+      "description": "Han River path from Jamsil Bridge over Paldang Bridge to Yangsu Station, 31.9 km"
+    },
+    "namsan": {
+      "name": "Namsan Uphill",
+      "description": "National Theater to Namsan summit 2.1 km pure climb, ~150 m gain"
+    },
+    "bukak": {
+      "name": "Bukak Skyway",
+      "description": "Changuimun to Palgakjeong and Seongbuk-dong, 7.3 km"
+    },
+    "haogogae": {
+      "name": "Haogogae uphill",
+      "description": "Academy of Korean Studies to the Haogogae summit, 2.3 km"
+    },
+    "velodrome": {
+      "name": "Incheon International Velodrome",
+      "description": "Outdoor 333 m track, flat, ridden lap after lap"
+    }
+  }
+}
