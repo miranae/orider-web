@@ -151,6 +151,9 @@ function ClubMeetingContent({
   const meetingPath = (eventId: string) => `/club/${groupId}/meetings/${eventId}`;
   const editDetail = mode === "edit" && meetingId ? meetingPath(meetingId) : null;
   const dedicatedEdit = embedded && !!editDetail && !!embeddedEventDetailDestination(location.pathname, editDetail);
+  // 모임 상세 임베드에서 연 다시 열기 작성 화면은 클럽이 아니라 원본 모임 상세로 돌아간다.
+  const reopenSourceDetail = embedded && mode === "new" && !indoorFollowUp && sourceId &&
+    embeddedEventDetailDestination(location.pathname, meetingPath(sourceId)) ? meetingPath(sourceId) : null;
   const reportOpenFailure = useCallback((error: unknown) => {
     setOpenFailed(true);
     const code = error instanceof DOMException ? error.name : "unknown";
@@ -246,7 +249,8 @@ function ClubMeetingContent({
       return;
     }
     if (embedded && editDetail && backTo(editDetail)) return;
-    const to = indoorFollowUp && validIndoorRoute ? meetingPath(sourceId) : dedicatedEdit && editDetail ? editDetail : clubPath;
+    const to = indoorFollowUp && validIndoorRoute ? meetingPath(sourceId) : dedicatedEdit && editDetail ? editDetail
+      : reopenSourceDetail ?? clubPath;
     if (!backTo(to)) navigate(to, embedded ? { replace: true } : undefined);
   };
   const completion = completedSave ?? (openFailed ? saved.current : null);
@@ -345,14 +349,14 @@ function ClubMeetingContent({
       {/* 작성 화면은 입력에만 집중하게 클럽 머리말을 두지 않는다 — 아래 「모임」 링크로 돌아간다. */}
       {mode === "detail" && <GroupSubNav group={group} isCreator={canManageGroup(group, user.uid, role)} compact hasOwnBackLink />}
       <div className="cp-product-header">
-        <Link to={cafeReturn ?? (dedicatedEdit && editDetail ? editDetail : clubPath)} replace={embedded || undefined}
+        <Link to={cafeReturn ?? (dedicatedEdit && editDetail ? editDetail : reopenSourceDetail ?? clubPath)} replace={embedded || undefined}
           onClick={event => {
-            if (cafeReturn || converting || (mode === "edit" && embedded)) {
+            if (cafeReturn || converting || reopenSourceDetail || (mode === "edit" && embedded)) {
               event.preventDefault();
               closeForm();
             } else if (backTo(clubPath)) event.preventDefault();
           }}>
-          ← {clubText(dedicatedEdit ? "clubMeetingPageCopy.back_to_meeting" : "clubMeetingPageCopy.meetings")}
+          ← {clubText(dedicatedEdit || reopenSourceDetail ? "clubMeetingPageCopy.back_to_meeting" : "clubMeetingPageCopy.meetings")}
         </Link>
         {mode === "detail" && (
           // 새로고침은 화면 상단 작은 아이콘으로 두고, 다시 읽는 동안 스피너를 보여준다.

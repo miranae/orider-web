@@ -20,6 +20,10 @@ describe("이벤트 상세 웹뷰", () => {
     ["", "상세"], ["/register", "등록"], ["/results", "결과"],
     ["/host", "관리"], ["/host/edit", "수정"], ["/host/participants", "참가자"],
     ["/meeting/group-1/event-1", "모임 group-1 event-1"],
+    // 다시 열기는 meetingId 를 넘기지 않는다 — 넘기면 실내 후속 개설로 읽힌다.
+    ["/meeting/group-1/event-1/reopen?from=event-1", "모임 group-1"],
+    ["/meeting/group-1/event-1/reopen?from=other", "상세"],
+    ["/meeting/group-1/event-1/reopen?from=event-1&purpose=indoor", "상세"],
   ])("%s 화면을 공통 임베드 안에 표시한다", async (section, text) => {
     const ready = vi.fn();
     render(<MemoryRouter initialEntries={[`/ko/embed/event/event-1${section}`]}>

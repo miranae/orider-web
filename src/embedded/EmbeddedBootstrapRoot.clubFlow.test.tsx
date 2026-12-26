@@ -230,6 +230,37 @@ describe("embedded meeting creation", () => {
     expect(factory).toHaveBeenCalledTimes(1);
   }, 15000);
 
+  it("reopens a finished meeting inside the event detail and opens only the new meeting natively", async () => {
+    const detail = "/ko/embed/event/first/meeting/club-lara/first";
+    const source: Meeting = { ...newClubMeeting(), id: "first", title: "지난 라이딩", date: "2030-10-13", venue: "outdoor", place: "광장", hostId: "owner-1" };
+    setCallableImplementation("getClubMeetingSnapshot", () => ({ data: {
+      eventId: "first", groupId: "club-lara", meeting: source, members: [], revision: 1, isHost: true, rideStatus: "FINISHED",
+    } }));
+    setCallableImplementation("getClubMeetingRecap", () => ({ data: { state: "pending" } }));
+    const create = vi.fn(() => ({ data: { eventId: "next" } }));
+    setCallableImplementation("createClubMeeting", create);
+    const { send } = await openClub({ dedicated: true, startPath: detail });
+    const openNext = () => screen.findByRole("link", { name: "다음 모임 열기" }, { timeout: 10000 });
+    fireEvent.click(await openNext());
+    fireEvent.click(await screen.findByRole("link", { name: "← 모임 상세" }, { timeout: 10000 }));
+    await openNext();
+    expect(window.location.pathname).toBe(detail);
+    expect(window.history.state.idx).toBe(0);
+    fireEvent.click(await openNext());
+    await screen.findByRole("button", { name: "모집 시작" }, { timeout: 10000 });
+    expect(window.location.pathname + window.location.search).toBe(detail + "/reopen?from=first");
+    fireEvent.click(document.getElementById("reopen-date")!);
+    const sheet = within(screen.getByRole("dialog"));
+    fireEvent.click(sheet.getByRole("button", { name: "10월 25일 (금)" }));
+    fireEvent.click(sheet.getByRole("button", { name: "정하기" }));
+    fireEvent.click(screen.getByRole("button", { name: "모집 시작" }));
+    expect(await screen.findByText("모임을 만들었어요.")).toBeVisible();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls.filter(([type]) => type === "navigation.openNative")).toEqual([
+      ["navigation.openNative", { path: "/ko/club/club-lara/meetings/next" }],
+    ]);
+  }, 30000);
+
   it("reuses the draft and request ID after a failed write and retries a failed bridge send separately", async () => {
     const { send, create, read, publish, title, eventId } = await preview("outdoor");
     create.mockRejectedValueOnce(new Error("offline"));
