@@ -4,6 +4,7 @@ import { Link, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mockSignInWithPopup, resetAllMocks, setCallableImplementation, setCollectionDocs, setDocData } from "../__tests__/mocks/firebase";
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
+import { LocaleRoot } from "../components/i18n/LocaleRoot";
 import CreateSegmentPage from "./CreateSegmentPage";
 
 describe("CreateSegmentPage", () => {
@@ -116,6 +117,35 @@ describe("CreateSegmentPage", () => {
       renderWithProviders(routes, { authenticated: true, route: "/ko/segment/create?activityId=ride-1" });
       fireEvent.click(await screen.findByRole("button", { name: "취소" }));
       expect(await screen.findByText("세그먼트 목록 화면")).toBeInTheDocument();
+    });
+
+    // App.tsx 처럼 LocaleRoot 를 거쳐야 접두어 없는 주소의 replace 리다이렉트가 재현된다.
+    const localizedRoutes = (
+      <Routes>
+        <Route path="/:lang" element={<LocaleRoot />}>
+          <Route path="activity/:id" element={<Link to="/ko/segment/create?activityId=ride-1">세그먼트 만들기</Link>} />
+          <Route path="segment/create" element={<CreateSegmentPage />} />
+          <Route path="explore/segments" element={<p>세그먼트 목록 화면</p>} />
+          <Route path="*" element={null} />
+        </Route>
+      </Routes>
+    );
+
+    it.each(["/segment/create?activityId=ride-1", "/ko/segment/create?activityId=ride-1"])(
+      "falls back to the segment list after entering by address %s",
+      async route => {
+        renderWithProviders(localizedRoutes, { authenticated: true, router: "browser", route });
+        fireEvent.click(await screen.findByRole("button", { name: "취소" }));
+        expect(await screen.findByText("세그먼트 목록 화면")).toBeInTheDocument();
+      },
+    );
+
+    it("goes back to the in-app screen with browser history", async () => {
+      renderWithProviders(localizedRoutes, { authenticated: true, router: "browser", route: "/activity/ride-1" });
+      fireEvent.click(await screen.findByRole("link", { name: "세그먼트 만들기" }));
+      fireEvent.click(await screen.findByRole("button", { name: "취소" }));
+      expect(await screen.findByRole("link", { name: "세그먼트 만들기" })).toBeInTheDocument();
+      expect(screen.queryByText("세그먼트 목록 화면")).toBeNull();
     });
   });
 
