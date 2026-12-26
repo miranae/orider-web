@@ -58,6 +58,9 @@ test("rejects removing production SEO rewrites", () => {
 test("rejects no-cache overriding the private function responses", () => {
   for (const mutate of [
     ({ production }) => { production.hosting.headers = production.hosting.headers.filter(rule => rule.source !== "/*/external-notices/*"); },
+    ({ production }) => {
+      production.hosting.headers.find(rule => rule.headers.some(header => header.value === "no-cache")).source = "**";
+    },
     ({ production }) => production.hosting.headers.push({ source: "**", headers: [{ key: "Cache-Control", value: "no-cache" }] }),
   ]) {
     const result = run(mutate);

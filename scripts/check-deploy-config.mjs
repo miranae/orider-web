@@ -11,6 +11,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import { matchesGlob } from "node:path";
 
 function fail(message) {
   console.error(`[check-deploy-config] ${message}`);
@@ -74,21 +75,28 @@ function checkCrawlerRewrites(hosting, label, crawlerRewrites = CRAWLER_REWRITES
   }
 }
 
-/**
- * `**` 의 no-cache 가 함수가 보낸 `private, no-store` 를 덮어쓴다. 이 경로들은 Hosting 에서도
- * 다시 선언하고, Hosting 은 뒤 규칙이 이기므로 Cache-Control 규칙 중 마지막에 둔다.
- */
+// 운영에서 뒤에 선언한 헤더가 적용되지 않아 순서와 무관하게 중복을 막는다.
 const NO_STORE_SOURCES = ["/*/external-notices/*", "/*/club/*", "/*/m/*/*"];
 
 function checkNoStoreHeaders(hosting, label) {
   const cacheRules = (hosting.headers ?? []).flatMap((rule) => rule.headers
     .filter((header) => header.key.toLowerCase() === "cache-control")
     .map((header) => ({ source: rule.source, value: header.value })));
-  const lastBroadIndex = cacheRules.findLastIndex((rule) => rule.source.startsWith("**"));
+  const matches = (path, source) => source.startsWith("!")
+    ? !matchesGlob(path, source.slice(1))
+    : matchesGlob(path, source);
   for (const source of NO_STORE_SOURCES) {
-    const index = cacheRules.findLastIndex((rule) => rule.source === source);
-    if (index <= lastBroadIndex || cacheRules[index]?.value !== "private, no-store") {
-      fail(`${label} hosting.headers must set private, no-store for ${source} after the ** rules`);
+    for (const lang of ["ko", "en"]) {
+      const path = source.replace("*", lang).replaceAll("*", "qa199synthetic000001");
+      const rules = cacheRules.filter(rule => matches(path, rule.source));
+      if (rules.length !== 1 || rules[0].source !== source || rules[0].value !== "private, no-store") {
+        fail(`${label} hosting.headers must set only private, no-store for ${source} (${path})`);
+      }
+    }
+  }
+  for (const path of ["/", "/index.html", "/ko/activity/example", "/en/club/example/posts"]) {
+    if (!cacheRules.some(rule => rule.value === "no-cache" && matches(path, rule.source))) {
+      fail(`${label} hosting.headers must retain no-cache for ${path}`);
     }
   }
 }
