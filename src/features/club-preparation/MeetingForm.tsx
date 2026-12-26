@@ -922,6 +922,46 @@ export default function MeetingForm({
       </section>
     );
   }
+  // 원문에서 종류를 알 수 없으면 서버가 저장을 거절한다. 접힌 설정 밖에서 고르게 한다.
+  const chooseKind = isConversion && !initial.kindId;
+  const kindFields = (
+        <>
+          <Field label={<>{mt("모임 종류")}{chooseKind && requiredMark}</>} htmlFor="meeting-kind">
+            <Select
+              id="meeting-kind"
+              required={chooseKind}
+              value={draft.kindId}
+              onChange={(e) => {
+                // 「다른 종류」는 이름을 새로 적어야 해서 기억하지 않는다.
+                if (e.target.value !== "custom") rememberMeetingChoice(choicesUid, { kindId: e.target.value });
+                patch({ kindId: e.target.value });
+              }}
+            >
+              {conversion && <option value="">{english ? "Unconfirmed" : "미확인"}</option>}
+              {state.kinds
+                .filter((kind) => kind.active || kind.id === draft.kindId)
+                .map((kind) => (
+                  <option key={kind.id} value={kind.id}>
+                    {kind.name}
+                    {!kind.active ? mt(" (사용 중지)") : ""}
+                  </option>
+                ))}
+              <option value="custom">{mt("다른 종류")}</option>
+            </Select>
+          </Field>
+          {draft.kindId === "custom" && (
+            <Field label={<>{mt("모임 종류 이름")}{requiredMark}</>} htmlFor="meeting-kind-name">
+              <Input
+                id="meeting-kind-name"
+                required
+                maxLength={80}
+                value={draft.kindName ?? ""}
+                onChange={(event) => patch({ kindName: event.target.value })}
+              />
+            </Field>
+          )}
+        </>
+  );
   return (
     <section className="cp-form-panel">
       <h2 className="cp-form-title">{mt("모임 준비하기")}</h2>
@@ -1129,41 +1169,10 @@ export default function MeetingForm({
           <Input id="indoor-follow-up-minutes" type="number" min={1} step={1} required
             value={indoorMinutes} onChange={event => setIndoorMinutes(event.target.value)} />
         </Field>}
+        {chooseKind && kindFields}
         <Disclosure title={mt("자세한 설정")}>
         <div className="cp-form-grid cp-form-grid--pair">
-          <Field label={mt("모임 종류")} htmlFor="meeting-kind">
-            <Select
-              id="meeting-kind"
-              value={draft.kindId}
-              onChange={(e) => {
-                // 「다른 종류」는 이름을 새로 적어야 해서 기억하지 않는다.
-                if (e.target.value !== "custom") rememberMeetingChoice(choicesUid, { kindId: e.target.value });
-                patch({ kindId: e.target.value });
-              }}
-            >
-              {conversion && <option value="">{english ? "Unconfirmed" : "미확인"}</option>}
-              {state.kinds
-                .filter((kind) => kind.active || kind.id === draft.kindId)
-                .map((kind) => (
-                  <option key={kind.id} value={kind.id}>
-                    {kind.name}
-                    {!kind.active ? mt(" (사용 중지)") : ""}
-                  </option>
-                ))}
-              <option value="custom">{mt("다른 종류")}</option>
-            </Select>
-          </Field>
-          {draft.kindId === "custom" && (
-            <Field label={<>{mt("모임 종류 이름")}{requiredMark}</>} htmlFor="meeting-kind-name">
-              <Input
-                id="meeting-kind-name"
-                required
-                maxLength={80}
-                value={draft.kindName ?? ""}
-                onChange={(event) => patch({ kindName: event.target.value })}
-              />
-            </Field>
-          )}
+          {!chooseKind && kindFields}
           {!externalEdit && !externalOnly && <Field label={<>{mt("정원")}{(!conversion || sourceDirect) && requiredMark}</>} htmlFor="meeting-capacity">
             <Input
               id="meeting-capacity"

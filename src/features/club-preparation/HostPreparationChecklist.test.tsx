@@ -31,8 +31,10 @@ describe('주최자가 챙길 현재 회원', () => {
       person('missing', 'offered'),
       { ...person('waiting', 'waiting'), offerUntil: 101 },
     ];
-    expect(preparationFollowUps(meeting, 100).offers).toEqual([{ memberId: 'active', until: 101 }]);
-    expect(preparationFollowUps(meeting, 101).offers).toEqual([]);
+    // 서버는 남의 제안 기한을 주지 않는다. 기한이 없는 제안은 출발 전까지 유효 제안으로 센다.
+    expect(preparationFollowUps(meeting, 100).offers).toEqual([{ memberId: 'active', until: 101 }, { memberId: 'missing' }]);
+    expect(preparationFollowUps(meeting, 101).offers).toEqual([{ memberId: 'missing' }]);
+    expect(preparationFollowUps(meeting, Date.parse('2030-01-02T00:00:00+09:00')).offers).toEqual([]);
   });
   it('최종 마감 상태의 기존 제안은 출발 시각까지만 예약한다', () => {
     const meeting = { ...newClubMeeting(), date: '2030-01-01', time: '08:00', replacementPaused: true };

@@ -388,6 +388,7 @@
   "detail.button.sendToParticipants": "傳送路線",
   "detail.button.eventList": "活動列表",
   "detail.button.addToCalendar": "加入行事曆",
+  "detail.button.addToCalendarInBrowser": "在瀏覽器加入行事曆",
   "detail.notFound.description": "活動可能已被刪除，或你沒有存取權限。",
   "detail.hostedBy": "主辦：{{name}}",
   "detail.defaultNickname": "騎士",

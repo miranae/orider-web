@@ -41,3 +41,22 @@ it("받는 동안 코스가 바뀌면 옛 배경을 올리지 않는다", async 
   expect(result.current.assets).toBeNull();
   await waitFor(() => expect(packs.load).toHaveBeenCalledTimes(2));
 });
+
+it("3D 준비가 일시 오류로 실패하면 간격을 두고 다시 시도하고 오류는 한 번만 알린다", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("WebGL2RenderingContext", class {});
+  vi.stubGlobal("innerWidth", 320);
+  try {
+    const backdropAssetId = vi.fn().mockRejectedValueOnce(new Error("cold")).mockRejectedValueOnce(new Error("cold")).mockResolvedValue("b");
+    const options = {...base(), packs: {env: {}, userKey: "u", backdropAssetId} as unknown as ObserverPackHost};
+    const {result} = renderHook(() => useObserver(options));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.offered).toBe(false);
+    await act(() => vi.advanceTimersByTimeAsync(13_000));
+    expect(result.current.offered).toBe(true);
+    expect(backdropAssetId).toHaveBeenCalledTimes(3);
+    expect(options.onError).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});

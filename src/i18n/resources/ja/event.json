@@ -388,6 +388,7 @@
   "detail.button.sendToParticipants": "コースを送信",
   "detail.button.eventList": "イベント一覧",
   "detail.button.addToCalendar": "カレンダーに追加",
+  "detail.button.addToCalendarInBrowser": "ブラウザーでカレンダーに追加",
   "detail.notFound.description": "イベントが削除されたか、アクセス権限がない可能性があります。",
   "detail.hostedBy": "主催 · {{name}}",
   "detail.defaultNickname": "ライダー",

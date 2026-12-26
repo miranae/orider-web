@@ -11,6 +11,8 @@ const RIDER = {packId: "rider-male-block", file: "rider-male-lod1.glb"};
 const BIKE = {packId: "road-bike-block", file: "road-bike-lod1.glb"};
 const NARROW_PX = 640;
 const preferMap = () => Boolean((navigator as Navigator & {connection?: {saveData?: boolean}}).connection?.saveData) || window.innerWidth < NARROW_PX;
+/** 3D 준비가 일시 오류로 실패했을 때 다시 시도하는 간격 */
+const PLAN_RETRY_MS = [3_000, 10_000, 30_000, 60_000];
 const SAFE_CODE = /^observer-[a-z0-9]+\/[a-z0-9-]+$/;
 
 interface Options {
@@ -109,15 +111,21 @@ export function useObserver({enabled, live, course, samples, serverNowMs, positi
     setFailed(false);
     if (!env || !eligible) return;
     let current = true;
-    void (async () => {
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const prepare = (attempt: number) => void (async () => {
       const backdropAssetId = await env.backdropAssetId();
       if (!backdropAssetId) return;
       const found = await planObserverPacks(env.env, {userKey: env.userKey, backdropAssetId, rider: RIDER, bike: BIKE});
       if (!found) return;
       const pending = await pendingPackBytes(env.env, found);
       if (current) setPlan({courseKey, plan: found, pending});
-    })().catch(error => { if (current) report("observer-3d/plan", error); });
-    return () => { current = false; };
+    })().catch(error => {
+      if (!current) return;
+      if (attempt === 0) report("observer-3d/plan", error);
+      if (attempt < PLAN_RETRY_MS.length) retry = setTimeout(() => prepare(attempt + 1), PLAN_RETRY_MS[attempt]);
+    });
+    prepare(0);
+    return () => { current = false; clearTimeout(retry); };
   }, [env, eligible, courseKey, report]);
 
   const active = plan?.courseKey === courseKey ? plan : null;
