@@ -5,6 +5,7 @@ import type { FirebaseServices } from '../contexts/FirebaseServicesContext';
 import { callApprovedActivityRead, reportApprovedActivityReadFailure } from '../embedded/callApprovedActivityRead';
 import { isFunctionsGatewayRuntime, getRuntimeConfig, isEmulatorRuntime } from './runtimeConfig';
 import { activityFeedSourceRevision } from './activityFeedContent';
+import { stravaRecordOf } from '@shared/analysis/stravaRecord';
 import { decodePublicMapPolylineParts } from "./publicActivityMaps";
 import { logClientError } from './errorLogger';
 /**
@@ -48,6 +49,8 @@ export function mapDiscoveryActivity(item: ActivityDiscoveryItem): DiscoveryActi
  else {const elapsed=finite(s.elapsedTimeMillis),moving=finite(s.movingTimeSec),pause=finite(s.pauseTimeSec);if(elapsed!==null)summary.elapsedTimeMillis=elapsed;if(moving!==null)summary.movingTimeSec=moving;if(pause!==null)summary.pauseTimeSec=pause;}
  const activity:DiscoveryActivity={id:a.id,userId:a.userId,nickname:a.nickname,profileImage:a.profileImage,type:a.type,createdAt:a.createdAt,startTime:a.startTime,endTime:a.endTime,
   description:a.description,visibility:a.visibility as Activity['visibility'],source:a.source==='orider'||a.source==='strava'?a.source:undefined,summary,
+  // 피드 응답에는 stravaSummaryV1 이 없다. 위 summary 는 저장 지표라서, 상세와 같은 제공자 원본은 recorded summary 로 만든다.
+  ...(a.source==='strava'?{stravaSummaryV1:stravaRecordOf({source:a.source,summary:s,startTime:a.startTime,endTime:a.endTime})!}:{}),
   thumbnailTrack:item.mapPreview.encodedPolyline??'',mapImageUrl:item.mapPreview.imageUrl,squareMapImageUrl:item.mapPreview.squareImageUrl??null,groupId:null,groupRideId:null,gpxPath:null,deletedAt:null,
   viewerHasKudos:item.viewerHasKudos,segmentEffortCount:finite(a.segmentEffortCount)??0,photoCount:a.photoCount,kudosCount:a.kudosCount,commentCount:a.commentCount,activityRevision:item.presentationRevision,discoveryFacts:a.effectiveFacts};
  if (item.mapPreview.encodedPolylineParts !== undefined) {

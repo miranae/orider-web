@@ -11,7 +11,8 @@ import { APP_MENU_EMBED_CAPABILITY, isMenuPage, isPublicMenuPage, type EmbeddedM
 import { useNavigate, useLocation } from "react-router-dom";
 import { DialogProvider } from "../contexts/DialogContext";
 import { ToastProvider, useToast } from "../contexts/ToastContext";
-import { EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "./EmbeddedNavigationContext";
+import { EmbeddedHeaderSportContext, EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "./EmbeddedNavigationContext";
+import { HOST_SPORT_HEADER_CAPABILITY, headerSportFromSearch, headerSportSearch, useHeaderSportGuard, type HeaderSport } from "./sportHeader";
 import {
   clearEmbeddedUrlInvite,
   isEmbeddedMeetingInvitePath,
@@ -732,6 +733,10 @@ export default function EmbeddedBootstrapRoot({
       window.dispatchEvent(new CustomEvent("orider:themechange", { detail: { resolved } }));
     }
   }, [session, liveDark]);
+  // 앱은 헤더 종목을 바꾸면 새 `sport=` 로 화면을 다시 연다 — 처음 연 값이 헤더 종목이다.
+  const [openedSport] = useState<HeaderSport>(() => headerSportFromSearch(location.search));
+  const headerSport = (surfaceKind === "fitness" || surfaceKind === "plan")
+    && session?.hostCapabilities.includes(HOST_SPORT_HEADER_CAPABILITY) ? openedSport : null;
   const [retryKey, setRetryKey] = useState(0);
   const [hostForeground, setHostForeground] = useState(true);
   const initialTrainingSurface = surfaceKind === "fitness" || surfaceKind === "plan"
@@ -959,7 +964,9 @@ export default function EmbeddedBootstrapRoot({
     const next = new URLSearchParams();
     const sport = current.get("sport");
     if (sport) next.set("sport", sport);
-    const search = sport ? `?${next}` : "";
+    const kept = sport ? `?${next}` : "";
+    // 아래 종목 되돌리기와 서로 고쳐 쓰지 않게 목적지부터 헤더 종목에 맞춘다.
+    const search = headerSport ? headerSportSearch(kept, surface, headerSport) : kept;
     const page = embeddedCoachPage(current.get("page"));
     const depth = embeddedNavigationDepth(window.history);
     const refresh = depth > 0 || (page !== null && page !== (surface === "fitness" ? "condition" : "plan"));
@@ -992,6 +999,9 @@ export default function EmbeddedBootstrapRoot({
     reset.finish();
   }, [location, navigate, sendNavigationDepth]);
 
+  const shownSurface = surfaceSelection.surface ?? surfaceSelection.mounted;
+  useHeaderSportGuard(headerSport, shownSurface);
+
   const handleNavigation = useCallback((event: MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented) return;
     const target = event.target;
@@ -1004,6 +1014,12 @@ export default function EmbeddedBootstrapRoot({
       destination = new URL(anchor.href, window.location.href);
     } catch {
       event.preventDefault();
+      return;
+    }
+    // 앱이 할 수 없는 동작(파일 저장 등)은 같은 origin 이어도 외부 브라우저로 넘긴다.
+    if (anchor.hasAttribute("data-embedded-open-external")) {
+      event.preventDefault();
+      safeSend("navigation.openExternal", { url: destination.toString() });
       return;
     }
     if (destination.origin === window.location.origin && !isManualPath(destination.pathname) && !(externalNoticesEnabled() && isExternalNoticePath(destination.pathname))) {
@@ -1502,6 +1518,7 @@ export default function EmbeddedBootstrapRoot({
           HOST_SIGN_IN_REQUEST_CAPABILITY,
           HOST_SHARE_IMAGE_CAPABILITY,
           HOST_SHARE_IMAGE_CONTEXT_CAPABILITY,
+          HOST_SPORT_HEADER_CAPABILITY,
           ...(persists ? [EMBEDDED_PERSISTENT_AUTH_CAPABILITY] : []),
           "host.lifecycle",
           "host.themeChanged",
@@ -1581,6 +1598,7 @@ export default function EmbeddedBootstrapRoot({
 
   const authorizedSurface = session && (
     <EmbeddedLinkRouter>
+    <EmbeddedHeaderSportContext.Provider value={headerSport}>
     <AuthorizedSurface
       key={sdkViewer?.uid ?? "signed-out"}
       surfaceLoading={surfaceLoading}
@@ -1600,6 +1618,7 @@ export default function EmbeddedBootstrapRoot({
       surfaceKind={surfaceKind}
       trainingSurfaceVisible={selectedTrainingSurface !== null}
     />
+    </EmbeddedHeaderSportContext.Provider>
     </EmbeddedLinkRouter>
   );
   return (

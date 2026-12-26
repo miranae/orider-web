@@ -24,6 +24,7 @@ describe("similar route history presentation", () => {
     expect(similarRouteMetricValue(row, "movingTime", "imperial")).toBe(120);
     expect(formatSimilarRouteValue(row.pauseTime, "pauseTime")).toBe("0:00");
     for (const missing of [null, NaN, -1, Infinity]) expect(formatSimilarRouteValue(missing, "movingTime")).toBe("—");
-    expect(formatSimilarRouteValue(3599.6, "movingTime")).toBe("60:00");
+    expect(formatSimilarRouteValue(3599.6, "movingTime")).toBe("59:59");
+    expect(formatSimilarRouteValue(5400, "movingTime")).toBe("1:30:00");
   });
 });

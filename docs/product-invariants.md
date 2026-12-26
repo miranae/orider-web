@@ -70,7 +70,12 @@ This file lists product decisions that a single PR can silently break. The merge
 
 ### P6. 지표는 서버 정본 하나만 쓴다
 파생 지표(TSS·NP·존·체력 등)는 서버(metrics 또는 presentation)가 한 곳에서 계산합니다. 화면은 읽기만 합니다. 값이 없으면 화면에서 추정하거나 다시 계산하지 말고 비워 둡니다.
-*Derived metrics are computed once on the server; the UI only reads them and leaves gaps empty.*
+
+**예외 — 실내 동료 실시간 지표:** 실내 모임 동료 실시간 지표(원래 파워, 사용자가 입력한 체중, 기기 데이터 필드의 파워존·심박존, 심박, 케이던스)는 보내는 기기가 계산한 값을 서버가 그대로 전달합니다. **실시간 공유·표시 전용**이며 기록·순위·분석에 저장하거나 쓰지 않습니다. 저장되는 파생 지표는 계속 서버가 계산합니다.
+*Derived metrics are computed once on the server; the UI only reads them and leaves gaps empty. Exception: live indoor-meeting peer metrics (raw power, user-entered weight, the device data-field power and HR zones, HR and cadence) are computed on the sender's device and relayed by the server as-is; they are for live sharing and display only and are never stored or used for records, rankings or analysis. Stored derived metrics remain server-computed.*
+
+**예외 — 본인 주행 중 파워 지표:** 본인 화면의 주행 중 표시(주행 데이터필드, 실내 일시정지 요약 카드)에 한해 기기에서 계산한 NP·IF·TSS를 보여 줄 수 있습니다(2026-12-25 관리자 결정). 값이 없으면 뺍니다. 저장 후 분석과 기록은 계속 서버 정본만 씁니다.
+*Exception: the rider's own in-ride display (ride data fields and the indoor pause summary card) may show NP, IF and TSS computed on the device (admin decision, 2026-12-25). Missing values are left out. Post-ride analysis and records keep using only the server values.*
 
 ### P7. 분석 결과는 스냅샷이다
 AI 분석 등 저장된 분석 결과는 데이터나 분석기 판이 바뀌어도 가리거나 지우지 않습니다. 「다시 분석할 수 있음」 안내만 붙입니다. 다시 분석해도 이전 결과의 이력은 남깁니다.

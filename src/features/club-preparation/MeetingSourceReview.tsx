@@ -77,7 +77,7 @@ export function MeetingSourceReview({ source, english, direct, onDirectChange, c
     <Field htmlFor={modeId} label={label("참가 신청 방식", "Registration method")}>
       <Select id={modeId} value={direct ? "direct" : "external"} onChange={event => onDirectChange(event.target.value === "direct")}>
         <option value="external">{label("외부 모집 유지", "Keep external registration")}</option>
-        <option value="direct" disabled={reservationStatus === "open"}>{label("오라이더에서 직접 모집", "Register in Orider")}</option>
+        <option value="direct" disabled={reservationStatus === "open"}>{label("오라이더에서 직접 모집", "Register in O-Rider")}</option>
       </Select>
     </Field>}
     {direct && <><Field htmlFor={capacityId} label={label("정원", "Capacity")}>

@@ -87,6 +87,8 @@ import { Button, Card, Stat, Stack, Chip, Text } from '@/theme';
 
 `floating`은 `iconOnly` 버튼을 원형으로 만들고 떠 있는 그림자를 줍니다(글쓰기 같은 화면 위 주 동작). 고정 위치(`position: fixed`, 안전 영역 여백)는 감싸는 기능 CSS가 정하고, 모양을 위해 페이지에서 `border-radius`·`box-shadow`를 덮어쓰지 않습니다.
 
+영상·지도 위에 겹친 화면(중계)의 버튼은 `onMedia`로 밝은 글자색을 씁니다(`Button`·`IconButton`). 어두운 팔레트 토큰은 감싸는 오버레이가 줍니다. 이름표처럼 글 높이만큼 낮은 버튼은 `fit="tag"`(선택하면 테두리), 지도 출처 같은 작은 글은 `fit="caption"`입니다. 반투명 목록판의 머리는 `row="head"`, 높이가 정해진 줄은 `row="item"`(`aria-pressed`면 바탕·왼쪽 띠)입니다. 카탈로그의 「영상·지도 위 버튼」에서 확인할 수 있습니다. 화면 CSS는 위치·격자·폭만 정합니다.
+
 `discord`는 디스코드 로그인용 Blurple 버튼입니다. `leadingIcon={<DiscordLogo />}`와 함께 사용하며, `loading`·`disabled`·포커스는 공통 버튼 상태를 따릅니다.
 
 선택된 지표·축 상태는 `ToggleButton selected`로 표현한다. 연속된 도구 묶음은

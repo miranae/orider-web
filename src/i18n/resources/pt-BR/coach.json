@@ -1,7 +1,7 @@
 {
   "open": "Perguntar ao Treinador IA",
   "close": "Fechar Treinador IA",
-  "title": "O·RIDER Coach",
+  "title": "O-Rider Coach",
   "subtitle": "Respostas com base nos seus registros de treino.",
   "independentNote": "Cada nova pergunta é salva como uma nova conversa.",
   "latestActivityReviewLinked": "Modo de coaching do último treino",
@@ -62,7 +62,7 @@
   },
   "rider": {
     "title": "Rider Insight",
-    "subtitle": "Resultado canônico de potência-duração do O·RIDER",
+    "subtitle": "Resultado canônico de potência-duração do O-Rider",
     "loading": "Verificando suas características de ciclista…",
     "unavailable": "O Rider Insight não está disponível no momento. O resultado de PDC atual em Fitness continua disponível.",
     "accessibleStatus": "Status da análise de ciclista {{status}}, {{count}} atividades canônicas",
@@ -83,7 +83,7 @@
     "strength": "Ponto forte",
     "improve": "A melhorar",
     "asOf": "Em {{value}}",
-    "sourceNote": "Usa a PDC canônica de potência medida do O·RIDER. IDs de atividade, datas e histórico não são enviados nas solicitações de IA.",
+    "sourceNote": "Usa a PDC canônica de potência medida do O-Rider. IDs de atividade, datas e histórico não são enviados nas solicitações de IA.",
     "questionsLabel": "Exemplos de perguntas sobre seu Rider Insight atual",
     "questions": {
       "RIDER_TYPE_STRENGTHS": "Explique meu tipo de ciclista, meus pontos fortes e o que posso melhorar.",
@@ -159,7 +159,7 @@
     "turnCount": "{{count}} perguntas",
     "turnNumber": "Pergunta {{count}}",
     "you": "Você",
-    "coachName": "O·RIDER Coach",
+    "coachName": "O-Rider Coach",
     "loadMore": "Carregar mais conversas",
     "loadEarlierTurns": "Carregar mensagens anteriores",
     "loadingThread": "Carregando a conversa selecionada…",

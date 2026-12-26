@@ -86,7 +86,7 @@ it.each(["ready", "denied"])("keeps the authorized owner overview display-only u
     renderWithProviders(<ActivityPage initialOwnerActivity={initialOwnerActivity} />, { authenticated: true });
     expect(await screen.findByText("먼저 표시된 개요")).toBeInTheDocument();
     expect(screen.getByText("40.0km")).toBeInTheDocument();
-    expect(screen.getByText("00:58:20")).toBeInTheDocument();
+    expect(screen.getByText("58:20")).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "분석" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     if (outcome === "ready") {

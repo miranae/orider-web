@@ -5,12 +5,14 @@ import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import { EmbeddedNavigationContext } from "../../embedded/EmbeddedNavigationContext";
 import ClubMeetingLivePage from "./ClubMeetingLivePage";
 const live = vi.hoisted(() => ({value: {data: null, loading: false, error: null as unknown, receivedAt: 0, locationSource: "normal", reload: () => {}}}));
-vi.mock("../../contexts/AuthContext", () => ({useAuth: () => ({user: {uid: "viewer"}, loading: false, signIn: vi.fn()}), AuthProvider: ({children}: {children: React.ReactNode}) => children}));
+const auth = vi.hoisted(() => ({user: {uid: "viewer"} as {uid: string} | null, reset: vi.fn()}));
+vi.mock("../../vendor/world-observer", async importOriginal => ({...await importOriginal<object>(), resetObserverPacks: auth.reset}));
+vi.mock("../../contexts/AuthContext", () => ({useAuth: () => ({user: auth.user, loading: false, signIn: vi.fn()}), AuthProvider: ({children}: {children: React.ReactNode}) => children}));
 vi.mock("../../features/club-spectator/useMeetingSpectator", () => ({useMeetingSpectator: () => live.value}));
 vi.mock("../../features/club-spectator/preferences", () => ({useSpectatorPreferences: () => ({value: {selectedUid: null}, update: vi.fn()})}));
 vi.mock("../../features/club-preparation/MeetingDiscord", () => ({default: () => null}));
 const show = () => renderWithProviders(<Routes><Route path="/club/:groupId/meetings/:meetingId/live" element={<ClubMeetingLivePage />} /></Routes>, {route: "/club/club-1/meetings/m-1/live"});
-beforeEach(() => { live.value = {...live.value, data: null, error: null}; });
+beforeEach(() => { live.value = {...live.value, data: null, error: null}; auth.user = {uid: "viewer"}; auth.reset.mockClear(); });
 
 it("권한 없음은 회원 전용 안내로, 일시 오류는 다시 시도 안내로 나눈다 (#1955)", () => {
   live.value = {...live.value, error: Object.assign(new Error("denied"), {code: "functions/permission-denied"})};
@@ -34,4 +36,14 @@ it("TC-1-11: returning from the embedded live meeting replaces the live entry", 
   </EmbeddedNavigationContext.Provider>, { route: "/ko/embed/clubs/club-1/meetings/m-1/live" });
   fireEvent.click(screen.getByRole("link", { name: "← 모임 상세" }));
   expect(screen.getByTestId("meeting-history")).toHaveTextContent("REPLACE");
+});
+
+it("로그아웃하면 메모리에 둔 3D 팩을 버린다", () => {
+  const tree = () => <Routes><Route path="/club/:groupId/meetings/:meetingId/live" element={<ClubMeetingLivePage />} /></Routes>;
+  const view = renderWithProviders(tree(), {route: "/club/club-1/meetings/m-1/live"});
+  expect(auth.reset).not.toHaveBeenCalled();
+  auth.user = null;
+  view.rerender(tree());
+  expect(screen.getByText("로그인하고 클럽 모임을 관전하세요.")).toBeInTheDocument();
+  expect(auth.reset).toHaveBeenCalledTimes(1);
 });

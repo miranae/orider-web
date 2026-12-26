@@ -28,8 +28,14 @@ export function getMyMeetingPreparation(meeting: Meeting, uid: string) {
   return { join, team, leader };
 }
 
-export function pendingPlaceOffers(meeting: Meeting, now: number) {
+/** 서버는 제안 기한을 본인에게만 준다. 남의 제안은 기한(until) 없이 유효 제안으로 센다 — 서버 정원 계산과 같다. */
+export function pendingPlaceOffers(meeting: Meeting, now: number): { memberId: string; until?: number }[] {
   return meeting.registrations.flatMap(person => {
+    if (person.status === "offered" && person.offerUntil === undefined) {
+      return meeting.status === "open" && meetingStartMs(meeting.date, meeting.time) > now
+        ? [{ memberId: person.memberId }]
+        : [];
+    }
     const until = placeOfferDeadline(meeting, person);
     return until > now
       ? [{ memberId: person.memberId, until }]
@@ -43,7 +49,7 @@ export function usePlaceOfferClock(meeting: Meeting | undefined) {
   const now = Date.now();
   const start = meeting ? meetingStartMs(meeting.date, meeting.time) : NaN;
   const next = (meeting ? pendingPlaceOffers(meeting, now) : []).reduce(
-    (earliest, offer) => Math.min(earliest, offer.until), start > now ? start : Infinity,
+    (earliest, offer) => Math.min(earliest, offer.until ?? earliest), start > now ? start : Infinity,
   );
   useEffect(() => {
     if (!meeting) return;

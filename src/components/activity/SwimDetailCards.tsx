@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { ActivitySummary } from "@shared/types";
 import type { ActivityStreams, LapData } from "@shared/types";
 import { Card, Text } from "../../theme/components";
+import { formatSwimPace } from "../../utils/activitySummaryFormat";
 
 // ── 세트 타입 분류 헬퍼 ──────────────────────────────────────────────────────
 
@@ -255,13 +256,9 @@ function CssUpdateCard({ summary }: { summary: ActivitySummary }) {
   const { t } = useTranslation("activity");
   const distM = summary.distance ?? 0;
   const timeSec = (summary.ridingTimeMillis ?? 0) / 1000;
-  const pace100 = distM > 0 && timeSec > 0 ? (timeSec / distM) * 100 : null;
+  const paceStr = formatSwimPace(distM, timeSec)?.value;
 
-  if (pace100 == null) return null;
-
-  const paceMin = Math.floor(pace100 / 60);
-  const paceSec = Math.round(pace100 % 60);
-  const paceStr = `${paceMin}:${String(paceSec).padStart(2, '0')}`;
+  if (paceStr == null) return null;
 
   return (
     <Card padding="none"

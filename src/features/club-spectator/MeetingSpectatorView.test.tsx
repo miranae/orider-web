@@ -17,12 +17,15 @@ vi.mock("../../components/event/EventMap", () => ({default: function EventMapStu
 }}));
 describe("클럽 가상 관전", () => {
   it("배번 없이 검색·선택·팔로우하고 코스 전체 보기에서도 친구 선택을 유지한다", () => {
-    renderWithProviders(<MeetingSpectatorView snapshot={spectatorFixture(100000)} now={100000} receivedAt={100000} en={false} />);
+    const fixture = spectatorFixture(100000);
+    const ranked = {...fixture, locations: fixture.locations.map(r => ({...r, rank: r.uid === "rider-one" ? 1 : 2}))};
+    renderWithProviders(<MeetingSpectatorView snapshot={ranked} now={100000} receivedAt={100000} en={false} />);
     const table = within(screen.getByRole("table"));
     const [header, leader, second] = table.getAllByRole("row");
     expect(within(leader).getByRole("rowheader")).toHaveTextContent("솔바람");
     expect(within(second).getByRole("rowheader")).toHaveTextContent("나래");
-    expect(within(header).getByRole("columnheader", {name: "코스 위치"})).toHaveAttribute("aria-sort", "descending");
+    expect(within(header).getByRole("columnheader", {name: "순위"})).toHaveAttribute("aria-sort", "ascending");
+    expect(within(second).getAllByRole("cell")[0]).toHaveTextContent("2");
     expect(within(header).getByRole("columnheader", {name: "선두 격차"})).toBeInTheDocument();
     expect(within(second).getByText("+120 m")).toBeInTheDocument();
     expect(within(second).getByText("0 W")).toBeInTheDocument();
@@ -208,4 +211,16 @@ it("가이드가 따라가던 참가자의 신호가 늦어지면 마커를 두�
   view.rerender(<MeetingSpectatorView snapshot={snapshot} now={140000} receivedAt={100000} en={false} />);
   expect(mapMounts.count).toBe(mounted);
   expect(renderEventMap.mock.lastCall![0].locations.map((row: {uid: string}) => row.uid)).toContain("rider-two");
+});
+
+it("코스 없는 관전에서 위치가 잠시 비어도 지도를 다시 만들지 않는다", () => {
+  const fixture = spectatorFixture(100000);
+  const free = {...fixture, course: null, locations: fixture.locations.map(rider => ({...rider, courseId: null}))};
+  const element = (snapshot: typeof free) => <MeetingSpectatorView snapshot={snapshot} now={100000} receivedAt={100000} en={false} />;
+  const view = renderWithProviders(element(free));
+  const mounted = mapMounts.count;
+  view.rerender(element({...free, locations: []}));
+  expect(screen.getByRole("button", {name: /^지도 선택/})).toBeInTheDocument();
+  view.rerender(element(free));
+  expect(mapMounts.count).toBe(mounted);
 });

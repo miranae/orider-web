@@ -9,6 +9,7 @@
 import { useTranslation } from "react-i18next";
 import { Card, Chip, Stack, Text } from "../../theme/components";
 import type { UseActivityMetricsState } from "../../hooks/useActivityMetrics";
+import { formatActivityDuration } from "../../utils/activitySummaryFormat";
 
 interface ServerMetricsBannerProps {
   state: UseActivityMetricsState;
@@ -19,14 +20,6 @@ interface ServerMetricsBannerProps {
 
 /** 신뢰도 임계 — 이 아래면 type label de-emphasize + hint hide. */
 const LOW_CONFIDENCE = 0.5;
-
-function fmtSec(sec: number): string {
-  const rounded = Math.round(sec);
-  const h = Math.floor(rounded / 3600);
-  const m = Math.floor((rounded % 3600) / 60);
-  const s = rounded % 60;
-  return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
 
 /** peakHr 1/5/20m 중 존재하는 것을 묶어 한 줄에 표시. */
 function peakHrSummary(p: { "1m"?: number; "5m"?: number; "20m"?: number } | undefined): string | null {
@@ -102,7 +95,7 @@ export default function ServerMetricsBanner({
   const peakHrSum = peakHrSummary(m.peakHr);
   if (!suppressHeartRateMetrics && peakHrSum) items.push({ label: "peakHR bpm", value: peakHrSum });
   if (m.movingTimeSec != null && m.pauseTimeSec != null && m.pauseTimeSec >= 30) {
-    items.push({ label: t("serverMetrics.movingTimeLabel"), value: fmtSec(m.movingTimeSec), hint: t("serverMetrics.pauseHint", { time: fmtSec(m.pauseTimeSec) }) });
+    items.push({ label: t("serverMetrics.movingTimeLabel"), value: formatActivityDuration(m.movingTimeSec) ?? "—", hint: t("serverMetrics.pauseHint", { time: formatActivityDuration(m.pauseTimeSec) }) });
   }
 
   if (items.length === 0 && (!showStatusWithoutMetrics || (!isStale && !m.inputPending && m.inputCoverage !== "partial_terminal"))) return null;

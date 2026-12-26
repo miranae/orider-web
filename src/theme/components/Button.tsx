@@ -38,6 +38,12 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   flush?: ButtonFlush;
   /** 원형 + 떠 있는 그림자 — 화면 위에 띄우는 주 동작(FAB). 위치는 감싸는 기능 CSS 가 정한다. */
   floating?: boolean;
+  /** 영상·지도 위에 놓인 버튼의 글자색(--ink-0). 어두운 팔레트는 감싸는 오버레이가 준다. */
+  onMedia?: boolean;
+  /** 글 높이만큼 낮은 버튼. 'tag' 는 이름표(선택하면 테두리), 'caption' 은 출처 표시 같은 작은 글. */
+  fit?: 'tag' | 'caption';
+  /** 목록판의 꽉 찬 줄. 'head' 는 판 머리(양끝 배치), 'item' 은 높이가 정해진 목록 줄(선택하면 바탕·왼쪽 띠). */
+  row?: 'head' | 'item';
   leadingIcon?: ReactNode;
   trailingIcon?: ReactNode;
   /** HTML type — 기본 'button' (form submit 사고 방지). */
@@ -83,6 +89,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     touchHeight,
     floating,
     flush,
+    onMedia,
+    fit,
+    row,
     leadingIcon,
     trailingIcon,
     disabled,
@@ -112,6 +121,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         touchHeight && 'ds-btn--touch-height',
         floating && 'ds-btn--floating',
         flush && `ds-btn--flush-${flush}`,
+        onMedia && 'ds-btn--on-media',
+        fit && `ds-btn--${fit}`,
+        row && `ds-btn--row-${row}`,
         loading && 'ds-btn--loading',
         className,
       )}

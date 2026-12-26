@@ -7,14 +7,14 @@ import { localeTag } from "../utils/localeDate";
 import "./ActivityCard.css";
 import GlossaryText from "./common/GlossaryText";
 import { useState, useEffect, type ReactNode } from "react";
-import { formatActivityDistance, formatSwimPace } from "../utils/activitySummaryFormat";
+import { formatActivityDistance, formatActivityDuration, formatSwimPace } from "../utils/activitySummaryFormat";
 import { useTranslation } from "react-i18next";
 import { LocalizedLink as Link } from "./LocalizedLink";
 import { logClientError } from "../services/errorLogger";
 import { useLocale } from "../contexts/LocaleContext";
 import { useStrava } from "../hooks/useStrava";
 import { formatDistance, formatSpeed, formatElev, formatPace } from "../utils/units";
-import { resolveDuration, resolveAvgSpeedKph, durationLabelBasis } from "../utils/activityTime";
+import { resolveDuration, resolveAvgSpeedKph, durationLabelBasis, hasSavedMetrics } from "../utils/activityTime";
 import { getStravaActivityId } from "../utils/stravaActivity";
 import type { Activity } from "@shared/types";
 import type { PdcDoc } from "@shared/types/pdc";
@@ -68,13 +68,6 @@ const EMPTY_ACTIVITY_SUMMARY: Activity["summary"] = {
   tss: null,
   swolf: null,
 };
-
-function formatDuration(ms: number): string {
-  const hours = Math.floor(ms / 3600000);
-  const minutes = Math.floor((ms % 3600000) / 60000);
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  return `${minutes}m`;
-}
 
 function useTimeAgo() {
   const { t, i18n } = useTranslation("activity");
@@ -248,6 +241,8 @@ export default function ActivityCard({
   const elevationM = sourceRecord ? sourceRecord.total_elevation_gain : s.elevationGain;
   const sourcePower = sourceRecord ? sourceRecord.average_watts : s.averagePower ?? activity.avgPower;
   const sourceHr = sourceRecord ? sourceRecord.average_heartrate : s.averageHeartRate;
+  // 저장 지표가 있으면 상세처럼 그 평균 속도를 쓴다.
+  const savedSpeed = !sourceRecord && hasSavedMetrics(activity);
   const discipline = getDiscipline(activity.type);
   const isRun = discipline === "run";
   // 작성자는 프로필(users_public)이 정본이다 — 활동 문서의 nickname 은 업로드 시점 복제본이라
@@ -327,7 +322,7 @@ export default function ActivityCard({
                       <path d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066m-7.008-5.599l2.836 5.598h4.172L10.463 0l-7 13.828h4.169" />
                     </svg>
                   ) : (
-                    <img src="/favicon.svg?v=20261215" alt="Orider" className="w-3.5 h-3.5" />
+                    <img src="/favicon.svg?v=20261215" alt="O-Rider" className="w-3.5 h-3.5" />
                   )}
                   {/* DisciplineBadge 가 [Bike 아이콘 + "사이클"] 자체 포함 → 옆에 🚴 emoji 추가
                    *  하면 중복이라 생략. */}
@@ -383,13 +378,13 @@ export default function ActivityCard({
         <div className="activity-feed-card__stats min-w-0" style={{ borderColor: 'var(--line-soft)' }}>
           {isRun ? (() => {
             const duration = resolveDuration({ ...s, stravaRecord: sourceRecord, startTime: activity.startTime, endTime: activity.endTime });
-            const speed = resolveAvgSpeedKph(s.distance, duration, s.averageSpeed, sourceRecord);
+            const speed = resolveAvgSpeedKph(s.distance, duration, s.averageSpeed, sourceRecord, savedSpeed);
             const power = sourcePower;
             return <>
               <div className="grid grid-cols-3 gap-3" data-testid="run-card-primary">
                 <StatBlock label={t(homeLabels ? "dashboard:homeMetrics.distance" : "stat.distance")} value={distanceM == null ? "—" : formatDistance(distanceM, units, sourceRecord ? 2 : 1)} />
                 <StatBlock label={t("stat.avgPace")} value={speed > 0 && !isImplausibleAvgSpeed(speed, "run") ? formatPace(3600 / speed, units) : "—"} prominent />
-                <StatBlock label={t(homeLabels ? `dashboard:homeMetrics.${durationLabelBasis({ ...s, startTime: activity.startTime, endTime: activity.endTime }, duration.usingMoving)}` : "stat.time")} value={Number.isFinite(duration.displayMs) ? formatDuration(duration.displayMs) : "—"} />
+                <StatBlock label={t(homeLabels ? `dashboard:homeMetrics.${durationLabelBasis({ ...s, startTime: activity.startTime, endTime: activity.endTime }, duration.usingMoving)}` : "stat.time")} value={formatActivityDuration(duration.displayMs / 1000) ?? "—"} />
               </div>
               <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[length:var(--fs-xs)]" style={{ color: 'var(--ink-2)' }} data-testid="run-card-secondary">
                 {sourceHr != null && sourceHr > 0 && !isImplausibleActivityHeartRate(sourceHr) && <span>{t(homeLabels ? "dashboard:homeMetrics.avgHeartRate" : "stat.avgHrShort")} · {Math.round(sourceHr)} <GlossaryText>{"bpm"}</GlossaryText></span>}
@@ -399,13 +394,13 @@ export default function ActivityCard({
             </>;
           })() : discipline === "swim" ? (() => {
             const duration = resolveDuration({ ...s, stravaRecord: sourceRecord, startTime: activity.startTime, endTime: activity.endTime });
-            const pace = formatSwimPace(distanceM, duration.displayMs / 1000);
-            const implausible = isImplausibleAvgSpeed(resolveAvgSpeedKph(s.distance, duration, s.averageSpeed, sourceRecord), "swim");
+            const pace = savedSpeed ? formatSwimPace(s.averageSpeed * 1000, 3600) : formatSwimPace(distanceM, duration.displayMs / 1000);
+            const implausible = isImplausibleAvgSpeed(resolveAvgSpeedKph(s.distance, duration, s.averageSpeed, sourceRecord, savedSpeed), "swim");
             return <>
               <div className="grid grid-cols-3 gap-3" data-testid="swim-card-primary">
                 <StatBlock label={t(homeLabels ? "dashboard:homeMetrics.distance" : "stat.distance")} value={formatActivityDistance(distanceM, "swim")?.text ?? "—"} />
                 <StatBlock label={t("stat.avgPace")} value={implausible ? "—" : pace?.text ?? "—"} prominent />
-                <StatBlock label={t(homeLabels ? `dashboard:homeMetrics.${durationLabelBasis({ ...s, startTime: activity.startTime, endTime: activity.endTime }, duration.usingMoving)}` : "stat.time")} value={Number.isFinite(duration.displayMs) ? formatDuration(duration.displayMs) : "—"} />
+                <StatBlock label={t(homeLabels ? `dashboard:homeMetrics.${durationLabelBasis({ ...s, startTime: activity.startTime, endTime: activity.endTime }, duration.usingMoving)}` : "stat.time")} value={formatActivityDuration(duration.displayMs / 1000) ?? "—"} />
               </div>
               {sourceHr != null && sourceHr > 0 && !isImplausibleActivityHeartRate(sourceHr) && <div className="mt-3 text-[length:var(--fs-xs)]" style={{ color: 'var(--ink-2)' }}>
                 {t(homeLabels ? "dashboard:homeMetrics.avgHeartRate" : "stat.avgHrShort")} · {Math.round(sourceHr)} <GlossaryText>{"bpm"}</GlossaryText>
@@ -424,8 +419,8 @@ export default function ActivityCard({
               return (
                 <StatBlock
                   label={t(homeLabels ? `dashboard:homeMetrics.${durationLabelBasis({ ...s, startTime: activity.startTime, endTime: activity.endTime }, d.usingMoving)}` : "stat.time")}
-                  value={Number.isFinite(d.displayMs) ? formatDuration(d.displayMs) : "—"}
-                  title={d.usingMoving && Number.isFinite(d.elapsedMs) ? t("stat.movingTimeTotalSimple", { elapsed: formatDuration(d.elapsedMs) }) : undefined}
+                  value={formatActivityDuration(d.displayMs / 1000) ?? "—"}
+                  title={d.usingMoving && Number.isFinite(d.elapsedMs) ? t("stat.movingTimeTotalSimple", { elapsed: formatActivityDuration(d.elapsedMs / 1000) }) : undefined}
                 />
               );
             })()}
@@ -433,7 +428,7 @@ export default function ActivityCard({
               // #236 후속: 이동시간으로 전환된 활동은 평균 속도도 거리/이동시간 기준 (시간 표시와 일관).
               //  전환 시 경과 기준 원본값은 hover title 로 부연.
               const sd = resolveDuration({ ...s, stravaRecord: sourceRecord, startTime: activity.startTime, endTime: activity.endTime });
-              const avgKph = resolveAvgSpeedKph(s.distance, sd, s.averageSpeed, sourceRecord);
+              const avgKph = resolveAvgSpeedKph(s.distance, sd, s.averageSpeed, sourceRecord, savedSpeed);
               const implausible = isImplausibleAvgSpeed(avgKph, getDiscipline(activity.type) ?? undefined);
               return (
                 <StatBlock
@@ -441,7 +436,7 @@ export default function ActivityCard({
                   value={!Number.isFinite(avgKph) || implausible || avgKph <= 0 ? "—" : isRun ? formatPace(3600 / avgKph, units) : formatSpeed(avgKph / 3.6, units, 'bike')}
                   title={implausible
                     ? t("stat.dataWarningRaw", { value: avgKph.toFixed(1) })
-                    : (!sourceRecord && sd.usingMoving ? t("stat.movingAvgTotal", { total: s.averageSpeed.toFixed(1) }) : undefined)}
+                    : (!sourceRecord && !savedSpeed && sd.usingMoving ? t("stat.movingAvgTotal", { total: s.averageSpeed.toFixed(1) }) : undefined)}
                 />
               );
             })()}

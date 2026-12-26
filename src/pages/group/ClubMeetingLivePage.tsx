@@ -1,6 +1,6 @@
 import { useEmbeddedBackTo, useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import MeetingDiscord from "../../features/club-preparation/MeetingDiscord";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../contexts/AuthContext";
@@ -10,12 +10,19 @@ import { EmptyState, ErrorState, LoadingSkeleton } from "../../components/redesi
 import { useMeetingSpectator } from "../../features/club-spectator/useMeetingSpectator";
 import { useSpectatorPreferences } from "../../features/club-spectator/preferences";
 import MeetingSpectatorView from "../../features/club-spectator/MeetingSpectatorView";
+import { resetObserverPacks } from "../../vendor/world-observer";
 
 export default function ClubMeetingLivePage() {
   const embedded = useEmbeddedMode();
   const backTo = useEmbeddedBackTo();
   const {groupId, meetingId} = useParams();
   const {user, loading, signIn} = useAuth();
+  // 로그아웃·계정 전환 때 계정별로 메모리에 둔 3D 팩을 버린다. 관전 화면은 먼저 사라지므로 여기서 본다.
+  const viewerUid = useRef(user?.uid);
+  useEffect(() => {
+    if (viewerUid.current && viewerUid.current !== user?.uid) resetObserverPacks();
+    viewerUid.current = user?.uid;
+  }, [user?.uid]);
   const {i18n} = useTranslation();
   const en = i18n.language.startsWith("en");
   const preferences = useSpectatorPreferences(user?.uid, groupId, meetingId);
@@ -40,6 +47,6 @@ export default function ClubMeetingLivePage() {
           description={en ? "The connection may be unstable. Please try again shortly." : "연결이 불안정할 수 있어요. 잠시 후 다시 시도해주세요."} onRetry={live.reload} />)}
     {live.error != null && live.data && <p role="status">{en ? "Connection interrupted. Showing the last received positions." : "연결이 불안정해요. 마지막으로 받은 위치를 표시하고 있어요."} <Button variant="secondary" onClick={live.reload}>{en ? "Retry" : "다시 시도"}</Button></p>}
     {live.data && meetingId && <MeetingDiscord key={`${user.uid}/${meetingId}/voice`} eventId={meetingId} groupId={groupId!} uid={user.uid} en={en} ended={!["OPEN", "LIVE"].includes(live.data.status)} />}
-    {live.data && <MeetingSpectatorView key={`${user.uid}/${meetingId}`} snapshot={live.data} preferences={preferences.value} onPreferencesChange={preferences.update} now={live.data.serverNowMs + Math.max(0, now - live.receivedAt)} receivedAt={live.receivedAt} locationSource={live.locationSource} guideAccessEnded={live.guideAccessEnded} en={en} onParticipantSamplesRendered={live.onParticipantSamplesRendered} participantSamplesConnection={live.participantSamplesConnection} />}
+    {live.data && <MeetingSpectatorView key={`${user.uid}/${meetingId}`} snapshot={live.data} preferences={preferences.value} onPreferencesChange={preferences.update} now={live.data.serverNowMs + Math.max(0, now - live.receivedAt)} receivedAt={live.receivedAt} locationSource={live.locationSource} positionSource={live.positionSource} guideAccessEnded={live.guideAccessEnded} en={en} onParticipantSamplesRendered={live.onParticipantSamplesRendered} participantSamplesConnection={live.participantSamplesConnection} />}
   </main>;
 }

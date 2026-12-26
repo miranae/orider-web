@@ -260,7 +260,7 @@ function ControlsCatalog() {
   return <div className="controls-catalog" style={previewTokens(mode)} data-preview-theme={mode}>
     <a className="catalog-skip" href="#catalog-content">본문으로 이동</a>
     <header className="catalog-topbar">
-      <a href="#adoption" className="catalog-brand">ORider <span>Design</span></a>
+      <a href="#adoption" className="catalog-brand">O-Rider <span>Design</span></a>
       <ToggleControls variant="axis" aria-label="미리보기 테마">
         {(['light', 'dark'] as const).map(value => <ToggleButton key={value} selected={mode === value} onClick={() => setMode(value)}>{value === 'light' ? '라이트' : '다크'}</ToggleButton>)}
       </ToggleControls>
@@ -274,7 +274,7 @@ function ControlsCatalog() {
         <section id="adoption" className="catalog-section catalog-introduction">
           <Text as="p" variant="eyebrow" tone="tertiary">웹 디자인 시스템 · 실물 정본</Text>
           <Text as="h1" variant="pageTitle">일관된 컨트롤, 자연스러운 탐색.</Text>
-          <Text as="p" variant="bodyLarge">Apple의 명확한 위계와 익숙한 조작을 바탕으로, ORider의 브랜드 색을 더합니다.</Text>
+          <Text as="p" variant="bodyLarge">Apple의 명확한 위계와 익숙한 조작을 바탕으로, 오라이더의 브랜드 색을 더합니다.</Text>
           <Text as="p" variant="body" tone="tertiary">제품과 같은 React 컴포넌트입니다. 아래 지도와 기록은 생성한 예시이며, 로그인·서버 요청·실제 데이터 변경이 없습니다.</Text>
           <div className="catalog-adoption-grid">
             <div><Text as="h2" variant="subtitle">실행 · 선택 · 탐색을 구분합니다.</Text><Text as="p" variant="bodySmall">실행은 Button, 여러 지표 선택은 체크 토글, 하나의 기준 선택은 분절 컨트롤을 씁니다. 지도의 영역 크기와 카메라 배율은 분리합니다.</Text></div>
@@ -501,7 +501,7 @@ function ControlsCatalog() {
           <Text as="h2" variant="title">전체 화면 미디어 뷰어</Text>
           <Text as="p" variant="bodySmall">확대·이동, 기본 배율 좌우 스와이프, 키보드 탐색과 포커스 복귀. 사진 목록과 권한은 호출 화면이 관리합니다.</Text>
           <Button variant="neutral" onClick={() => setMediaOpen(true)}>예시 이미지 열기</Button>
-          <MediaViewer open={mediaOpen} item={{ id: `example-${mediaIndex}`, url: '/favicon.svg', alt: 'ORider 예시 아이콘' }} label="예시 미디어" position={`${mediaIndex + 1} / 2`}
+          <MediaViewer open={mediaOpen} item={{ id: `example-${mediaIndex}`, url: '/favicon.svg', alt: '오라이더 예시 아이콘' }} label="예시 미디어" position={`${mediaIndex + 1} / 2`}
             labels={{ previous: '이전 사진', next: '다음 사진', zoomIn: '확대', zoomOut: '축소', close: '닫기' }}
             onClose={() => setMediaOpen(false)} onPrevious={() => setMediaIndex(index => 1 - index)} onNext={() => setMediaIndex(index => 1 - index)} />
         </section>
@@ -541,11 +541,12 @@ function ControlsCatalog() {
             <div className="catalog-state-example"><Text as="h3" variant="subtitle">확인 대화상자</Text><DialogProvider><ConfirmDialogPreview /></DialogProvider><Text as="p" variant="bodySmall" tone="tertiary">한 문장으로 충분한 확인은 plain으로 제목·아이콘·배너 없이 본문과 버튼만 둡니다. 빨강은 파괴적 버튼에만 씁니다.</Text></div>
             <div className="catalog-state-example"><Text as="h3" variant="subtitle">결과 알림</Text><div className="catalog-inline-controls" style={{ flexDirection: 'column', alignItems: 'stretch' }}><Toast tone="success" dismissLabel="닫기" onDismiss={() => setMessage('알림을 닫았습니다.')}>프로필 사진을 바꿨습니다</Toast><Toast tone="error" dismissLabel="닫기" onDismiss={() => setMessage('알림을 닫았습니다.')}>프로필 사진을 바꾸지 못했습니다. 다시 시도해 주세요.</Toast><Toast tone="info" dismissLabel="닫기" onDismiss={() => setMessage('알림을 닫았습니다.')}>새 기록을 불러오는 중입니다</Toast></div><Text as="p" variant="bodySmall" tone="tertiary">실제 알림은 화면 아래 가운데에 뜹니다. 실패는 경고 삼각형, 닫기는 오른쪽 ×.</Text></div>
             <div className="catalog-state-example"><Text as="h3" variant="subtitle">휴대폰 조작 높이</Text><div className="catalog-inline-controls"><Button size="sm" variant="secondary">작은 버튼</Button><Button size="sm" touchHeight variant="primary">touchHeight</Button></div><div className="ds-touch-compact"><ToggleControls variant="axis" aria-label="조밀한 터치 표면 예시">{['30일', '90일', '1년'].map((label, index) => <ToggleButton key={label} selected={index === 1} onClick={() => setMessage(`${label} 선택`)}>{label}</ToggleButton>)}</ToggleControls></div><Text as="p" variant="bodySmall" tone="tertiary">touchHeight 는 작은 버튼을 44px 로 누르게 합니다. ds-touch-compact 안의 축 전환은 휴대폰에서 30px 로 낮아집니다(이 화면을 휴대폰 폭으로 보세요).</Text></div>
+            <div className="catalog-state-example"><Text as="h3" variant="subtitle">영상·지도 위 버튼</Text><div className="catalog-inline-controls" style={previewTokens('dark')}><div style={{ background: 'var(--bg-1)', color: 'var(--ink-0)', display: 'grid', gap: 'var(--space-2)', padding: 'var(--space-2)', width: '16rem' }}><Button size="sm" variant="ghost" row="head" trailingIcon={<ArrowDown />} onClick={() => setMessage('순위판 머리 예시입니다.')}>순위판 머리</Button><div style={{ height: '2rem' }}><Button size="sm" variant="ghost" onMedia row="item" aria-pressed={stateSelected} onClick={() => setStateSelected(!stateSelected)}>선택하는 목록 줄</Button></div><div><Button size="sm" variant="ghost" onMedia fit="tag" dense aria-pressed={notifications} onClick={() => setNotifications(!notifications)}>이름표</Button> <IconButton size="sm" onMedia icon={<Plus />} aria-label="영상 위 아이콘 버튼 예시" onClick={() => setMessage('영상 위 아이콘 버튼 예시입니다.')} /></div><Button size="sm" variant="ghost" onMedia fit="caption" wrap dense onClick={() => setMessage('출처 표시 예시입니다.')}>© OpenStreetMap 출처 표시</Button></div></div><Text as="p" variant="bodySmall" tone="tertiary">onMedia 는 밝은 글자, fit 은 낮은 높이, row 는 목록판의 머리와 줄입니다.</Text></div>
             <div className="catalog-state-example"><Text as="h3" variant="subtitle">떠 있는 원형 버튼</Text><div className="catalog-inline-controls"><Button variant="primary" size="lg" iconOnly floating aria-label="새 글 쓰기" onClick={() => setMessage('떠 있는 버튼을 실행했습니다.')}><Plus /></Button></div><Text as="p" variant="bodySmall" tone="tertiary">floating 은 원형과 그림자만 줍니다. 화면 모서리 고정 위치는 기능 CSS 가 정합니다.</Text></div>
             <div className="catalog-state-example"><Text as="h3" variant="subtitle">키보드 포커스</Text><Text as="p" variant="bodySmall">Tab으로 이동하고 Enter·Space로 실행합니다. 차트 탐색 영역에서는 ←·→, Home·End로 선택 지점을 이동합니다. 포커스 테두리는 색 테마와 무관하게 유지됩니다.</Text></div>
           </div>
         </section>
-        <footer className="catalog-footer"><Text variant="bodySmall" tone="tertiary">Apple Human Interface Guidelines를 바탕으로 한 ORider 웹 컨트롤. 예시 상태는 이 페이지에서만 유지됩니다.</Text><a href="#adoption">맨 위로</a></footer>
+        <footer className="catalog-footer"><Text variant="bodySmall" tone="tertiary">Apple Human Interface Guidelines를 바탕으로 한 오라이더 웹 컨트롤. 예시 상태는 이 페이지에서만 유지됩니다.</Text><a href="#adoption">맨 위로</a></footer>
       </main>
     </div>
   </div>;

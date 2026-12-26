@@ -27,9 +27,23 @@
       {
         "source": "**/*.@(js|css|woff2|woff|ttf|otf|png|jpg|jpeg|gif|svg|webp|avif|ico)",
         "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+      },
+      {
+        "source": "/*/external-notices/*",
+        "headers": [{ "key": "Cache-Control", "value": "private, no-store" }]
+      },
+      {
+        "source": "/*/club/*",
+        "headers": [{ "key": "Cache-Control", "value": "private, no-store" }]
+      },
+      {
+        "source": "/*/m/*/*",
+        "headers": [{ "key": "Cache-Control", "value": "private, no-store" }]
       }
     ],
     "redirects": [
+      { "source": "/indoor/otgeori", "destination": "/ko/indoor/otgeori/", "type": 302 },
+      { "source": "/indoor/otgeori/", "destination": "/ko/indoor/otgeori/", "type": 302 },
       { "source": "/community", "destination": "/ko/policies/community", "type": 301 },
       { "source": "/platform", "destination": "/ko/community-guide/", "type": 302 },
       { "source": "/ko/community", "destination": "/ko/policies/community", "type": 301 },

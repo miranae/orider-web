@@ -12,7 +12,7 @@ const frame = (markers: Partial<WorldEventMarker>[], riding = markers.length): W
 });
 
 describe("월드 관전 프레임 반영", () => {
-  it("위치·속도·파워·상태만 덮어쓰고 서버 진행·순위·격차는 지우거나 다시 계산하지 않는다(P6)", () => {
+  it("위치·속도·파워·상태만 덮어쓰고 서버 진행·격차는 지우거나 다시 계산하지 않는다(P6)", () => {
     const base = spectatorFixture(now);
     const next = applyWorldFrame(base, frame([{uid: "rider-two", lat: 37.525, lon: 126.98, speedMps: 9, power: 250, powerExpiresAtMs: now + 5000}]), now);
     expect(next.locations.map(r => r.uid)).toEqual(base.locations.map(r => r.uid));
@@ -56,6 +56,13 @@ describe("월드 서버 진행·격차 (g1-web#4005)", () => {
     const next = applyWorldFrame(spectatorFixture(now), frame([{uid: "rider-two", ...progress(2500, 40)}, {uid: "rider-one", ...progress(null, null)}]), now);
     expect(next.locations.find(r => r.uid === "rider-two")).toMatchObject({sampledAtMs: now, progressM: 2500, gapToLeaderM: 40, leaderGapExpiresAtMs: now + 25000});
     expect(next.locations.find(r => r.uid === "rider-one")).toMatchObject({progressM: null, gapToLeaderM: null, leaderGapExpiresAtMs: null});
+  });
+  it("순위는 표본 시각과 무관하게 현재 프레임의 서버 값만 쓰고, 값이 없으면 비운다 (#2562)", () => {
+    const first = applyWorldFrame(spectatorFixture(now), frame([{uid: "rider-two", rank: 2}, {uid: "rider-one", rank: 1}]), now);
+    const next = applyWorldFrame(first, frame([{uid: "rider-two", capturedAt: now - 1, rank: 1}], 2), now);
+    expect(next.locations.find(r => r.uid === "rider-two")?.rank).toBe(1);
+    expect(next.locations.find(r => r.uid === "rider-one")?.rank).toBeNull();
+    expect(enterWorldMode(first).locations.every(r => r.rank == null)).toBe(true);
   });
   it("만료 시각이 지난 격차는 화면에서 숨긴다", () => {
     const next = applyWorldFrame(spectatorFixture(now), frame([{uid: "rider-two", ...progress(2500, 40)}]), now);
@@ -171,4 +178,13 @@ describe("월드 서버 진행·격차 (g1-web#4005)", () => {
     const next = applyWorldFrame(base, {...frame([{uid: "rider-two", ...progress(2500, 40, 30)}]), track: null, trackUnknown: true}, now);
     expect(next.locations.find(r => r.uid === "rider-two")).toMatchObject({gapToLeaderM: 40, gapToSelectedM: null});
   });
+});
+
+it("월드 마커의 진행 방향을 주행자에게 옮긴다", () => {
+  const now = Date.now();
+  const snapshot = spectatorFixture(now);
+  const prior = snapshot.locations[0]!;
+  const next = applyWorldFrame(snapshot, {eventId: snapshot.eventId, roster: [], markers: [{uid: prior.uid, lat: prior.lat, lon: prior.lng,
+    capturedAt: prior.sampledAtMs + 1000, status: "riding", heading: 90}]} as unknown as Parameters<typeof applyWorldFrame>[1], now + 1000);
+  expect(next.locations.find(r => r.uid === prior.uid)!.heading).toBe(90);
 });

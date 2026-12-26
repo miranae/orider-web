@@ -26,7 +26,13 @@ git push origin "$dev_sha:refs/heads/$snapshot"
 [[ "$(git ls-remote origin "refs/heads/$snapshot" | cut -f1)" == "$dev_sha" ]] \
   || { echo "승격 스냅샷 브랜치의 SHA가 다릅니다." >&2; exit 1; }
 
-changes="$(git log --no-merges --format='- %s' origin/main.."$dev_sha" | grep -E '\(#[0-9]+\)$' || true)"
+# main 은 squash 승격이라 origin/main..dev 에는 과거 전체 이력이 들어간다. 직전 승격 제목의 dev SHA 이후만 나열한다.
+previous="$(git log -1 --format=%s --grep='dev 스냅샷 [0-9a-f]\{8,40\} 승격' origin/main | sed -nE 's/.*dev 스냅샷 ([0-9a-f]{8,40}) 승격.*/\1/p')"
+base=origin/main
+if [[ -n "$previous" ]] && git merge-base --is-ancestor "$previous" "$dev_sha" 2>/dev/null; then base="$previous"; fi
+changes="$(git log --first-parent --no-merges --format='- %s' "$base..$dev_sha" | grep -E '\(#[0-9]+\)$' || true)"
+# PR 본문 상한(65536자)을 넘지 않게 목록을 자른다.
+changes="$(printf '%s' "$changes" | awk -v max=60000 '{ used += length($0) + 1; if (used > max) rest++; else print } END { if (rest) printf "- 외 %d건\n", rest }')"
 body="$(printf '승격 시작 시점의 dev 커밋 %s 를 고정했습니다. 이후 dev 변경은 이 PR에 포함되지 않습니다.\n\n## 포함된 변경\n%s\n' "$dev_sha" "${changes:-- (PR 번호 없는 커밋만)}")"
 pr_url="$(gh pr create --repo "$repo" --base main --head "$snapshot" \
   --title "chore(release): dev 스냅샷 ${dev_sha:0:8} 승격" --body "$body")"

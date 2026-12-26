@@ -23,6 +23,7 @@ const contracts = [
   'scripts/merge-pr-review-range.test.mjs',
   'scripts/merge-pr-check-args.test.mjs',
   'scripts/promotion-review-reuse.test.mjs',
+  'scripts/start-promotion-snapshot.test.mjs',
   'scripts/script-tests-wired.test.mjs',
   'scripts/quality-alert-count.test.mjs',
   'scripts/check-canonical-contract.mjs',
@@ -39,6 +40,7 @@ const contracts = [
   'scripts/prepare-bundled-stage.test.mjs',
   'scripts/prepare-bundled-production.test.mjs',
   'scripts/promote-bundled-client.test.mjs',
+  'scripts/check-world-observer-vendor.test.mjs',
 ];
 
 function runGate({ feature = false, fail = '' } = {}) {

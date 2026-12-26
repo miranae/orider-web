@@ -1,0 +1,40 @@
+{
+  "title": "실내 코스",
+  "lead": "오라이더 앱에서 실내 자전거로 달려 보세요.",
+  "pick": "아래 코스 가운데 골라 주세요.",
+  "open": "앱에서 이 코스 열기",
+  "appStore": "App Store에서 설치",
+  "playStore": "Google Play에서 설치",
+  "iosNote": "설치한 뒤 여기로 돌아와 ‘앱에서 이 코스 열기’를 눌러 주세요.",
+  "androidNote": "설치한 뒤 앱을 열면 이 코스로 이어져요.",
+  "openHelp": "버튼을 눌러도 안 열리면 Chrome이나 Safari에서 열고, 앱을 최신 버전으로 업데이트해 주세요.",
+  "need": "스마트 트레이너, 파워미터, 속도센서를 단 평로라 가운데 하나가 필요해요.",
+  "others": "다른 코스",
+  "home": "오라이더 홈",
+  "courses": {
+    "otgeori": {
+      "name": "탄합 옷걸이",
+      "description": "탄천합수부→잠수교→서울숲→잠실철교 한강 순환 25.0km"
+    },
+    "jamsil-yangsu": {
+      "name": "잠실→양수",
+      "description": "잠실대교 남단→팔당대교→양수역 한강 자전거길 31.9km"
+    },
+    "namsan": {
+      "name": "남산 업힐",
+      "description": "국립극장→남산 정상 2.1km 순수 업힐, 상승 약 150m"
+    },
+    "bukak": {
+      "name": "북악 스카이웨이",
+      "description": "창의문→팔각정→성북동 7.3km"
+    },
+    "haogogae": {
+      "name": "하오고개 업힐",
+      "description": "한국학중앙연구원에서 하오고개 정상까지 2.3km"
+    },
+    "velodrome": {
+      "name": "인천국제벨로드롬",
+      "description": "333m 야외 트랙을 계속 도는 평지 순환 코스"
+    }
+  }
+}

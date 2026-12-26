@@ -25,15 +25,18 @@ describe("앱 메뉴 임베드", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
   it("소개 정본을 격리해 그리고 내부 링크는 호스트로 전달한다", async () => {
-    const fetcher = vi.fn(async (url: string) => ({ ok: true, text: async () => url.endsWith(".css") ? ".campaign-page { color: black; }"
-      : '<html><head><link rel="stylesheet" href="/about/campaign.css"></head><body class="campaign-page"><header><h1>소개 정본</h1></header><main><a href="/en/clubs">클럽</a><script>unsafe()</script></main></body></html>' }));
+    const fetcher = vi.fn(async (url: string) => ({ ok: true, text: async () => new URL(url, window.location.origin).pathname.endsWith(".css") ? ".campaign-page { color: black; }"
+      : '<html><head><link rel="stylesheet" href="/about/campaign.css?v=test"></head><body class="campaign-page"><header><h1>소개 정본</h1><div class="hero-film"><img src="/about/hero-ride.jpg" alt=""><video autoplay></video></div></header><main><a href="/en/clubs">클럽</a><script>unsafe()</script></main></body></html>' }));
     vi.stubGlobal("fetch", fetcher);
     const x = show("about");
     await waitFor(() => expect(x.onReady).toHaveBeenCalledOnce());
     expect(fetcher).toHaveBeenCalledWith("/en/about/index.html", { credentials: "omit", redirect: "error" });
+    expect(fetcher).toHaveBeenCalledWith("/about/campaign.css?v=test", { credentials: "omit", redirect: "error" });
     const root = screen.getByTestId("embedded-about-document").shadowRoot!;
     expect(root.querySelector("h1")?.textContent).toBe("소개 정본");
     expect(root.querySelector("script")).toBeNull();
+    expect(root.querySelector("video")).toBeNull();
+    expect(root.querySelector(".hero-film img")).not.toBeNull();
     expect(document.querySelector(".campaign-page")).toBeNull();
     fireEvent.click(root.querySelector("a")!);
     expect(x.navigate).toHaveBeenCalledWith("/en/clubs");

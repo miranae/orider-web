@@ -277,7 +277,7 @@
       "swim": "3 步驟設計游泳訓練計畫"
     },
     "wizardSubtitle": {
-      "bike": "設定目標路線與完騎時間後，Orider 會依剩餘週數自動分配每週課表。",
+      "bike": "設定目標路線與完騎時間後，O-Rider 會依剩餘週數自動分配每週課表。",
       "run": "確認賽事或距離目標與訓練基準以準備計畫。實際的每週安排請於計畫產生後確認。",
       "swim": "距離目標、三鐵或開放水域 — 依您的 CSS 與 1500m PB 計算課表分配。"
     },
@@ -307,7 +307,7 @@
     "stepLabel": "STEP",
     "distanceLabel": "距離",
     "loginRequiredTitle": "登入後即可建立訓練目標",
-    "loginRequiredDescription": "輸入路線與目標時間前，請先登入。登入後，Orider 即可儲存目標並產生每週計畫。"
+    "loginRequiredDescription": "輸入路線與目標時間前，請先登入。登入後，O-Rider 即可儲存目標並產生每週計畫。"
   },
   "feasibility": {
     "label": "目標可行性"
@@ -1154,7 +1154,7 @@
       "pending": "正在確認是否可以開始…",
       "accepted": "正在開啟跑步畫面。",
       "hostUnsupported": "請從 App 首頁開始今天的跑步。",
-      "webOnly": "請在 Orider App 中開始跑步。",
+      "webOnly": "請在 O-Rider App 中開始跑步。",
       "errors": {
         "not-today": "此階段不是今天排定的，請重新整理後再確認。",
         "hold": "基於安全考量，下一次訓練已暫緩。",

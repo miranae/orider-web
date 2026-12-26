@@ -443,8 +443,12 @@ function CreateSegmentContent() {
     leaveLabel: t("unsaved.leave"),
   });
   // 취소는 들어온 화면(예: 활동 상세)으로 돌아간다. 앱 안의 이전 기록이 없을 때(주소로 직접 진입)만 목록으로 간다.
+  // 언어 접두어 리다이렉트(replace)는 location.key 를 바꾸지만 기록 순번(idx)은 그대로 둔다.
+  // idx 가 없는 라우터(MemoryRouter)에서는 key 로 판단한다.
   const leavePage = () => requestLeave(() => {
-    if (location.key === "default") navigate("/explore/segments", { replace: true });
+    const historyIndex: unknown = window.history.state?.idx;
+    const isFirstEntry = typeof historyIndex === "number" ? historyIndex === 0 : location.key === "default";
+    if (isFirstEntry) navigate("/explore/segments", { replace: true });
     else navigate(-1);
   });
   const parentLink = <ParentLink to="/explore/segments" label={tCommon("nav.segments")} onClick={(event) => {

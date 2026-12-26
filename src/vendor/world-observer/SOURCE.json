@@ -1,0 +1,28 @@
+{
+  "name": "world-observer",
+  "version": "1.0.0",
+  "files": {
+    "director.ts": "778bc0d41e5698055371f58cb530e54d3ec01a48896eab457dd6cc5f5fbd33eb",
+    "errors.ts": "d5507564a4299b56a60b3a2c4034163e7cea4f625ac6d5e782c93bf8e6a1b5a6",
+    "index.ts": "cf8f805e6122bc5c8b8aecd8bd1b0b94051f7b3f14103916f00045618171415d",
+    "labels.ts": "633872f1f5e86aeaa9347e17939f71bc51f47ce5ec6cfd2f2b48bf20a0b8d30e",
+    "notices.ts": "4a7245a3c9b647e45857f9e0537aa2efbb87507286af2ec6ff1cbd45a1956297",
+    "packs.ts": "0c1906e748c3006c3fcfd8a4ed1055c6e5ca7225ca5d17ddf93a84ee25e91426",
+    "playback.ts": "aa96bb1fa7c2d00930905efa2f1b8c2456992124edcec2495c4566a79671b22e",
+    "scene/backdrop.ts": "b825a0ec57932ff8c085297a3cf2cc98c46736a97c402e3b14ffd4e9b40e04a2",
+    "scene/camera.ts": "63c086e32fecf888f4000e39a42039985b64db1b15067c99a39aba120beb07d9",
+    "scene/fade.ts": "01e3f23a8e9fd7db7ea7af59857fea6cb7c3933b591d2c0114317fa44d8178f4",
+    "scene/file.ts": "3bdfb13bfe2fb6708a171bfc838772402419e1e34f0978d3021a97a12268c64e",
+    "scene/follow.ts": "0619b51faaf2185f7a3f647ac99147744c0a46b62058a97ce808dcaa6e90b68f",
+    "scene/ik.ts": "39a7e7475a6d5e6319d078576417839b9dc94ba17ac537b6b30fd089d03b2110",
+    "scene/index.ts": "0c5a0ebf77f2e48b7fc12f36543023f5cf1714e5bbac4ec5e16bbcab4728a58a",
+    "scene/input.ts": "52fb98cdcda94a2c5fd44ff824fbd1b0c65e9ce1304c01280c60d9ba5b0f9065",
+    "scene/level.worker.ts": "26b2570285853e8376350dacf7e9328c8ad4ef7dc69a1c14aac2ed16c106a49f",
+    "scene/rider.ts": "5edd4892eb7cfa9e492c459fb1313d1cd4bdff73674a15d8044997fbd2aec132",
+    "scene/road.ts": "28917ecef0177b285ba6699c3cca0330b9ead75a599746e060be67f655231078",
+    "scene/sky.ts": "7af0313179c1cad8628587859b00079f34b925060457fbf81ecd915173c5339e",
+    "scene/world.ts": "ccf42637b73733fa69590f86f2cb0eb60cfdf9020ef4342a3ae390228327be14",
+    "types.ts": "2325c6697a52c2995aa757cb6424b4bf567ff1c7775b6e93f8fc891766ccc435",
+    "world-event.ts": "68e46e12bc6a0977c693a2583bcfdf8e0dea44451db8363607012d890bbd0a25"
+  }
+}

@@ -68,6 +68,7 @@
     "retry": "다시 확인",
     "addCalendar": "캘린더에 추가",
     "calendarHelp": "예상 일정은 4시간입니다. 이후 변경이나 취소는 캘린더에 자동 반영되지 않아요.",
+    "calendarBrowserHelp": "앱에서는 일정 파일을 저장할 수 없어요. 브라우저에서 로그인한 뒤 ‘캘린더에 추가’를 눌러 주세요.",
     "calendarError": "일정 파일을 내려받지 못했어요.",
     "openBrowser": "외부 브라우저에서 열기",
     "firstMeeting": "첫 모임 열기",
@@ -97,7 +98,7 @@
     "openApp": "앱에서 열기",
     "openBrowser": "외부 브라우저로 열기",
     "signIn": "로그인",
-    "fullSite": "Orider 전체 보기"
+    "fullSite": "오라이더 전체 보기"
   },
   "meetingAccess": {
     "hint": "클럽에 가입하면 이 모임을 볼 수 있어요.",
@@ -1028,6 +1029,54 @@
       "title": "모임 이름",
       "reservationStatus": "접수 상태",
       "scheduleStatus": "진행 판단"
+    }
+  },
+  "코스 자세히 보기": "코스 자세히 보기",
+  "상승고도": "상승고도",
+  "지형": "지형",
+  "평지": "평지",
+  "구릉": "구릉",
+  "볼거리": "볼거리",
+  "코스 소개를 불러오지 못했어요.": "코스 소개를 불러오지 못했어요.",
+  "코스 소개 다시 불러오기": "코스 소개 다시 불러오기",
+  "코스 소개를 불러오고 있어요.": "코스 소개를 불러오고 있어요.",
+  "spectatorObserver": {
+    "stage": "옵저버 화면",
+    "rank_board": "순위",
+    "leader": "선두",
+    "prev": "이전 참가자",
+    "next": "다음 참가자",
+    "views": "시점",
+    "view_drone": "드론",
+    "view_chase": "뒤따라가기",
+    "view_first": "1인칭",
+    "auto": "자동 중계",
+    "to_map": "지도로 보기",
+    "to_3d": "3D로 보기",
+    "fullscreen": "전체 화면",
+    "exit_fullscreen": "전체 화면 끝내기",
+    "minimap": "코스 미니맵",
+    "elevation": "고도",
+    "notice_lead": "{{name}} 님이 선두에 나섰어요",
+    "notice_pass": "{{name}} 님이 {{other}} 님을 앞섰어요",
+    "notice_finish": "{{name}} 님이 완주했어요",
+    "before_start": "출발 전이에요.",
+    "loading_3d": "3D 화면을 받는 중이에요 {{percent}}%",
+    "loading_label": "3D 화면 받기",
+    "failed_3d": "3D 화면을 열지 못해 지도로 보여 드려요.",
+    "no_riders": "아직 위치를 받은 참가자가 없어요.",
+    "credit_osm": "© OpenStreetMap 외",
+    "lost": "위치 신호가 끊겼어요",
+    "no_selection": "볼 참가자를 골라주세요",
+    "canvas": "모임 3D 중계 화면",
+    "status": {
+      "WAITING": "출발 대기",
+      "LOCATION_PENDING": "위치 대기",
+      "RIDING": "주행 중",
+      "STOPPED": "정지",
+      "LOST_SIGNAL": "수신 지연",
+      "FINISHED": "주행 완료",
+      "DNF": "중도 종료"
     }
   }
 }

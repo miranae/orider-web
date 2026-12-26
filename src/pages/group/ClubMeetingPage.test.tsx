@@ -1173,10 +1173,10 @@ describe("클럽 모임 마무리와 개인 결과", () => {
       rejectCancellation = reject;
     }));
     const view = show("detail", undefined, { host: vi.fn(), capabilities: ["host.meetingRide.v1"] });
-    const links = { name: /카카오맵|네이버 지도/ };
-    const departure = { name: /참석 취소|이 모임으로 주행|캘린더에 추가/ };
-    expect(await screen.findAllByRole("link", links)).toHaveLength(2);
-    expect(screen.getAllByRole("button", departure)).toHaveLength(3);
+    const links = { name: /카카오맵|네이버 지도|외부 브라우저에서 열기/ };
+    const departure = { name: /참석 취소|이 모임으로 주행/ };
+    expect(await screen.findAllByRole("link", links)).toHaveLength(3);
+    expect(screen.getAllByRole("button", departure)).toHaveLength(2);
 
     const { reason, confirm } = openCancellation();
     fireEvent.click(confirm);
@@ -1190,8 +1190,8 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(screen.getByRole("alert")).toBeVisible();
     expect(control.reload).not.toHaveBeenCalled();
     expect(reason).toHaveValue("우천");
-    expect(screen.getAllByRole("link", links)).toHaveLength(2);
-    expect(screen.getAllByRole("button", departure)).toHaveLength(3);
+    expect(screen.getAllByRole("link", links)).toHaveLength(3);
+    expect(screen.getAllByRole("button", departure)).toHaveLength(2);
 
     control.reload.mockImplementationOnce(async () => {
       control.data = { ...control.data!, rideStatus: "CANCELLED" };
@@ -1250,22 +1250,22 @@ describe("클럽 모임 마무리와 개인 결과", () => {
       : { code: "functions/deadline-exceeded" });
     control.reload.mockRejectedValueOnce(new Error("Snapshot unavailable")).mockResolvedValueOnce(undefined);
     const view = show("detail", undefined, { host: vi.fn(), capabilities: ["host.meetingRide.v1"] });
-    const maps = { name: /카카오맵|네이버 지도/ };
-    const actions = { name: /참석 취소|이 모임으로 주행|캘린더에 추가/ };
+    const links = { name: /카카오맵|네이버 지도|외부 브라우저에서 열기/ };
+    const actions = { name: /참석 취소|이 모임으로 주행/ };
     const retry = { name: "최신 상태 다시 확인" };
-    expect(await screen.findAllByRole("link", maps)).toHaveLength(2);
-    expect(screen.getAllByRole("button", actions)).toHaveLength(3);
+    expect(await screen.findAllByRole("link", links)).toHaveLength(3);
+    expect(screen.getAllByRole("button", actions)).toHaveLength(2);
     const { confirm } = openCancellation();
     await act(async () => fireEvent.click(confirm));
     expect(control.reload).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "모임 전체 취소" })).toBeDisabled();
-    expect(screen.queryAllByRole("link", maps)).toHaveLength(0);
+    expect(screen.queryAllByRole("link", links)).toHaveLength(0);
     expect(screen.queryAllByRole("button", actions)).toHaveLength(0);
 
     control.data = { ...control.data!, revision: 8 };
     view.rerenderPage();
     await act(async () => fireEvent.click(screen.getByRole("button", retry)));
-    expect(screen.queryAllByRole("link", maps)).toHaveLength(0);
+    expect(screen.queryAllByRole("link", links)).toHaveLength(0);
     expect(screen.queryAllByRole("button", actions)).toHaveLength(0);
 
     if (versioned) {
@@ -1276,7 +1276,7 @@ describe("클럽 모임 마무리와 개인 결과", () => {
           return control.data;
         });
         await act(async () => fireEvent.click(screen.getByRole("button", retry)));
-        expect(screen.queryAllByRole("link", maps)).toHaveLength(0);
+        expect(screen.queryAllByRole("link", links)).toHaveLength(0);
         expect(screen.queryAllByRole("button", actions)).toHaveLength(0);
       }
     }
@@ -1289,13 +1289,13 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(cancelClubMeeting).toHaveBeenCalledTimes(1);
     expect(cancelClubMeeting).toHaveBeenCalledWith("event", "우천", ...(versioned ? [2] : []));
     if (rideStatus === "OPEN") {
-      expect(screen.getAllByRole("link", maps)).toHaveLength(2);
-      expect(screen.getAllByRole("button", actions)).toHaveLength(3);
+      expect(screen.getAllByRole("link", links)).toHaveLength(3);
+      expect(screen.getAllByRole("button", actions)).toHaveLength(2);
       fireEvent.click(screen.getByRole("button", { name: "모임 전체 취소" }));
       expect(screen.getByLabelText("취소 사유")).toHaveValue("우천");
     } else {
       expect(screen.getByRole("heading", { name: "취소 당시 신청 인원" })).toBeVisible();
-      expect(screen.queryAllByRole("link", maps)).toHaveLength(0);
+      expect(screen.queryAllByRole("link", links)).toHaveLength(0);
       expect(screen.queryAllByRole("button", actions)).toHaveLength(0);
     }
   });
@@ -1626,12 +1626,14 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     fixture(false, true);
     control.data!.completion!.riders = [
       {uid: "friend", displayName: "함께 탄 친구", status: "FINISHED", durationMs: 125000},
+      {uid: "long", displayName: "오래 탄 친구", status: "FINISHED", durationMs: 5400000},
       {uid: "pending", displayName: "업로드 중 친구", status: "RESULT_PENDING", durationMs: null},
       {uid: "waiting", displayName: "미시작 친구", status: "NO_RECORDING", durationMs: null},
     ];
     show("detail");
     const list = await screen.findByRole("list", {name: "이 모임의 참가자 기록"});
     expect(list).toHaveTextContent("함께 탄 친구 · 결과 확인 완료 · 2:05");
+    expect(list).toHaveTextContent("오래 탄 친구 · 결과 확인 완료 · 1:30:00");
     expect(list).toHaveTextContent("업로드 중 친구 · 기록 확인 대기");
     expect(list).toHaveTextContent("미시작 친구 · 기록 없음");
   });

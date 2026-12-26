@@ -33,6 +33,7 @@ import { Activity as ActivityIcon, Route, Clock3, Mountain, Search, Pencil, Shar
 import TabNav, { RouteTabNav } from "../components/TabNav";
 import "./AthletePage.css";
 import { CompactActivityCard } from "../components/mobile/MobileFeedPage";
+import { useStoredActivitySummaries } from "../hooks/useStoredActivitySummaries";
 import AthletePhotoGallery, { athletePhotoIdentity } from "../components/athlete/AthletePhotoGallery";
 import AthleteRecentSummary from "../components/athlete/AthleteRecentSummary";
 import { activityFeedSourceRevision, boundedFeedContent } from "../services/activityFeedContent";
@@ -1204,6 +1205,10 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
     const isStrava = (a as Activity & { source?: string }).source === "strava";
     return filterType === "strava" ? isStrava : !isStrava;
   });
+  const shownActivities = hasLocalFilter && (!isOwnProfile || selectedPeriod) ? filteredActivities.slice(0, periodLimit) : filteredActivities;
+  // 내 프로필 카드의 지표는 정본에서 읽는다(#2458). 목록이 보이는 탭에서만 읽는다.
+  const storedSummary = useStoredActivitySummaries(
+    isOwnProfile && ownTabActive === "profile" && (profileTab === "overview" || profileTab === "activities") ? shownActivities : []);
 
   const recentSummary = <AthleteRecentSummary activities={acceptedChartActivities} loading={chartLoading} error={chartError} onRetry={retryChart} />;
 
@@ -1583,7 +1588,7 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
               </Card>
             ) : (
               <>
-                {(hasLocalFilter && (!isOwnProfile || selectedPeriod) ? filteredActivities.slice(0, periodLimit) : filteredActivities).map((activity, index) => <CompactActivityCard key={activity.id} activity={activity} priority={index === 0} authorNickname={profileForPage?.nickname ?? null} />)}
+                {shownActivities.map((activity, index) => <CompactActivityCard key={activity.id} activity={activity} priority={index === 0} authorNickname={profileForPage?.nickname ?? null} storedSummary={isOwnProfile ? storedSummary(activity) : undefined} />)}
                 {(!hasLocalFilter || isOwnProfile && !selectedPeriod) && !isSearchActive && hasMoreActivities && (
                   <Card variant="bare" padding="none" className="rounded-[var(--r-lg)] overflow-hidden">
                     <Button size="sm" variant="ghost" block

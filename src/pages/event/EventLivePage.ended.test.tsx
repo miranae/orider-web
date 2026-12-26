@@ -163,6 +163,28 @@ describe("confirmed ended public live events", () => {
     localStorage.removeItem("event-follow:[\"event-1\",[\"anonymous\"]]");
   });
 
+  it("opens the broadcast view for a guest by bib for this visit only", async () => {
+    state.status = "LIVE";
+    const rider = { uid: "r7", lat: 37, lng: 127, speed: 36, distance: 5000, status: "SOS", displayName: "Guest fixture", bib: 7, category: null, rank: 1, overallRank: 3, lastCp: null, geohash: null };
+    read.mockImplementation(async (path: string) => {
+      if (path === "events/event-1") return { exists: () => true, data: () => ({ info: { name: "Live fixture", status: "LIVE" } }) };
+      if (path.includes("/snapshots/")) return { exists: () => true, data: () => ({ timestamp: Date.now(), checkpoints: [], locations: [rider] }) };
+      return { exists: () => false };
+    });
+    const view = render(<EventLivePage />);
+    const open = await screen.findByRole("button", { name: "observer.open" });
+    expect(screen.queryByRole("region", { name: "spectatorObserver.stage" })).toBeNull();
+    const reads = read.mock.calls.length;
+    act(() => { open.click(); });
+    const stage = screen.getByRole("region", { name: "spectatorObserver.stage" });
+    expect(within(stage).getAllByText("Guest fixture").length).toBeGreaterThan(0);
+    expect(within(stage).getAllByText("SOS").length).toBeGreaterThan(0);
+    expect(read).toHaveBeenCalledTimes(reads);
+    view.unmount();
+    render(<EventLivePage />);
+    expect(await screen.findByRole("button", { name: "observer.open" })).toBeInTheDocument();
+  });
+
   it("waits for metadata before opening any live data path", async () => {
     let resolve!: (value: unknown) => void;
     read.mockImplementation(() => new Promise(done => { resolve = done; }));

@@ -213,7 +213,7 @@
     "hero": {
       "title": "安全保存韓國騎士的紀錄",
       "descLoggedIn": "連結 Strava 即可自動匯入騎乘紀錄。",
-      "descAnon": "將珍貴的騎乘紀錄保存在 Orider，與韓國自行車社群同行。",
+      "descAnon": "將珍貴的騎乘紀錄保存在 O-Rider，與韓國自行車社群同行。",
       "statsActivities": "活動",
       "statsSegments": "路段",
       "statsCourses": "路線",
@@ -268,7 +268,7 @@
       "weeklyDistance": "每週距離（最近 12 週）"
     },
     "sidebarAnon": {
-      "welcome": "歡迎使用 Orider",
+      "welcome": "歡迎使用 O-Rider",
       "welcomeDesc": "登入並連結 Strava，即可管理您的騎乘紀錄。",
       "signInGoogle": "登入"
     }
@@ -574,7 +574,7 @@
       "bike": {
         "title": "自行車能力依據",
         "basis": "最近 90 天實測 PDC 的三個獨立面向・{{count}} 個活動・以 100 分制摘要個人功率輪廓",
-        "notGarmin": "計算方式與 Garmin 不同。Garmin 使用 EPOC、Training Effect 等專有指標，Orider 則以公開的 PDC 依據說明個人能力。",
+        "notGarmin": "計算方式與 Garmin 不同。Garmin 使用 EPOC、Training Effect 等專有指標，O-Rider 則以公開的 PDC 依據說明個人能力。",
         "manualLink": "查看 PDC 與三面向的計算依據",
         "strongestAxis": "您目前最突出的能力是{{axis}}。",
         "axis": {
@@ -623,7 +623,7 @@
       "vo2PdcSource": "依最近 90 天 PDC 的 CP／5 分鐘功率與體重推估・{{count}} 個活動・非實驗室測量值",
       "vo2FormulaSource": "依個人檔案 FTP 與體重的簡易推估・非實驗室測量值",
       "estimateOnly": "估計值・非實驗室測量值",
-      "load": "Orider 訓練負荷",
+      "load": "O-Rider 訓練負荷",
       "loadSource": "CTL 42 天 EMA・ATL 7 天 EMA・TSB=CTL-ATL。與 Garmin 急性負荷是不同模型",
       "insufficient": "資料不足・未評估",
       "bandAria": "{{metric}} 位置：{{status}}"

@@ -11,6 +11,11 @@ import MobileLogPage from "./MobileLogPage";
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock("../../hooks/useLocalizedNavigate", () => ({ useLocalizedNavigate: () => navigate }));
 vi.mock("./ImportActivityModal", () => ({ default: () => null }));
+// 화면 배치를 보는 테스트라 저장 지표는 활동의 summary 와 같다고 둔다. 읽기 동작은 훅 테스트가 본다.
+vi.mock("../../hooks/useStoredActivitySummaries", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../hooks/useStoredActivitySummaries")>(),
+  useStoredActivitySummaries: () => (item: Activity) => item.summary,
+}));
 
 function activity(id: string, day: number): Activity {
   return {

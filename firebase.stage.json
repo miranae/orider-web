@@ -59,6 +59,16 @@
     ],
     "redirects": [
       {
+        "source": "/indoor/otgeori",
+        "destination": "/ko/indoor/otgeori/",
+        "type": 302
+      },
+      {
+        "source": "/indoor/otgeori/",
+        "destination": "/ko/indoor/otgeori/",
+        "type": 302
+      },
+      {
         "source": "/community",
         "destination": "/ko/policies/community",
         "type": 301

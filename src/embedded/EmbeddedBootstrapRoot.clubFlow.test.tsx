@@ -26,6 +26,7 @@ const isolated = vi.hoisted(() => ({
   firestore: { instance: "embedded-only" }, functions: { app: { name: "embedded-only", options: { projectId: "example-test" } } },
   ordinaryInit: vi.fn(),
 }));
+const catalogCalls = vi.hoisted(() => ({ page: vi.fn(), course: vi.fn() }));
 // Keep shared SDK network fakes, but remove the ordinary app that otherwise hides missing injection.
 vi.mock("../services/firebase", async importOriginal => ({
   ...await importOriginal<object>(), auth: undefined, firestore: undefined, functions: undefined,
@@ -51,7 +52,9 @@ vi.mock("../features/club-preparation/courseCatalog", async importOriginal => {
     trackPoints: [{ lat: 37, lon: 127, alt: 10 }, { lat: 37.01, lon: 127.01, alt: 30 }],
     waypoints: [{ name: "입구", type: "START", latitude: 37, longitude: 127, distanceFromStartMeters: 0 }],
   })!;
-  return { ...catalog, loadCourseCatalogPage: async () => ({ items: [course], hasMore: false, cursor: null }), loadSavedCourse: async () => course };
+  catalogCalls.page.mockResolvedValue({ items: [course], hasMore: false, cursor: null });
+  catalogCalls.course.mockResolvedValue(course);
+  return { ...catalog, loadCourseCatalogPage: catalogCalls.page, loadSavedCourse: catalogCalls.course };
 });
 
 async function openClub({ meetings = [], dedicated = false, startPath }: {
@@ -149,6 +152,12 @@ describe("embedded meeting creation", () => {
     return { ready, release };
   }
 
+  function expectEmbeddedCalls(callable: string) {
+    const instances = vi.mocked(httpsCallable).mock.calls.filter(([, name]) => name === callable).map(([instance]) => instance);
+    expect(instances.length).toBeGreaterThan(0);
+    for (const instance of instances) expect(instance).toBe(isolated.functions);
+  }
+
   async function preview(venue: "indoor" | "outdoor") {
     const { send, factory } = await openClub();
     const eventId = "created-" + venue;
@@ -176,6 +185,9 @@ describe("embedded meeting creation", () => {
     if (venue === "outdoor") fireEvent.change(screen.getByLabelText("집결 장소 (필수)"), { target: { value: "광장" } });
     fireEvent.click((await screen.findAllByRole("button", { name: "이 코스 가져오기" }))[0]!);
     await waitFor(() => expect(screen.getAllByRole("status").some(node => node.textContent?.includes(venue === "outdoor" ? "테스트 능선" : "앱 실내 코스"))).toBe(true));
+    const embedded = expect.objectContaining({ functions: isolated.functions, firestore: isolated.firestore });
+    expect(catalogCalls.page).toHaveBeenCalledWith(null, embedded);
+    expect(catalogCalls.course).toHaveBeenCalledWith("ridge", embedded);
     fireEvent.click(screen.getByRole("button", { name: "모집글 미리보기" }));
     fireEvent.click(screen.getByRole("checkbox"));
     const publish = screen.getByRole("button", { name: "모집 시작" });
@@ -203,6 +215,7 @@ describe("embedded meeting creation", () => {
     const nativeCall = ["navigation.openNative", { path: `/ko/club/club-lara/meetings/${eventId}` }];
     const openCalls = () => send.mock.calls.filter(([type]) => type === "navigation.openNative");
     expect(openCalls()).toEqual([nativeCall]);
+    expectEmbeddedCalls("createClubMeeting");
     expect(atOpen).toEqual([{ action: "REPLACE", formVisible: false }]);
     expect(window.location.pathname).toBe(base + "new");
     expect(window.history.state.idx).toBe(1);
@@ -216,6 +229,37 @@ describe("embedded meeting creation", () => {
     expect(create).toHaveBeenCalledTimes(1);
     expect(factory).toHaveBeenCalledTimes(1);
   }, 15000);
+
+  it("reopens a finished meeting inside the event detail and opens only the new meeting natively", async () => {
+    const detail = "/ko/embed/event/first/meeting/club-lara/first";
+    const source: Meeting = { ...newClubMeeting(), id: "first", title: "지난 라이딩", date: "2030-10-13", venue: "outdoor", place: "광장", hostId: "owner-1" };
+    setCallableImplementation("getClubMeetingSnapshot", () => ({ data: {
+      eventId: "first", groupId: "club-lara", meeting: source, members: [], revision: 1, isHost: true, rideStatus: "FINISHED",
+    } }));
+    setCallableImplementation("getClubMeetingRecap", () => ({ data: { state: "pending" } }));
+    const create = vi.fn(() => ({ data: { eventId: "next" } }));
+    setCallableImplementation("createClubMeeting", create);
+    const { send } = await openClub({ dedicated: true, startPath: detail });
+    const openNext = () => screen.findByRole("link", { name: "다음 모임 열기" }, { timeout: 10000 });
+    fireEvent.click(await openNext());
+    fireEvent.click(await screen.findByRole("link", { name: "← 모임 상세" }, { timeout: 10000 }));
+    await openNext();
+    expect(window.location.pathname).toBe(detail);
+    expect(window.history.state.idx).toBe(0);
+    fireEvent.click(await openNext());
+    await screen.findByRole("button", { name: "모집 시작" }, { timeout: 10000 });
+    expect(window.location.pathname + window.location.search).toBe(detail + "/reopen?from=first");
+    fireEvent.click(document.getElementById("reopen-date")!);
+    const sheet = within(screen.getByRole("dialog"));
+    fireEvent.click(sheet.getByRole("button", { name: "10월 25일 (금)" }));
+    fireEvent.click(sheet.getByRole("button", { name: "정하기" }));
+    fireEvent.click(screen.getByRole("button", { name: "모집 시작" }));
+    expect(await screen.findByText("모임을 만들었어요.")).toBeVisible();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls.filter(([type]) => type === "navigation.openNative")).toEqual([
+      ["navigation.openNative", { path: "/ko/club/club-lara/meetings/next" }],
+    ]);
+  }, 30000);
 
   it("reuses the draft and request ID after a failed write and retries a failed bridge send separately", async () => {
     const { send, create, read, publish, title, eventId } = await preview("outdoor");
@@ -268,6 +312,32 @@ describe("embedded meeting creation", () => {
     ]));
     expect(screen.getByTestId("history-action")).toHaveTextContent("REPLACE");
     expect(create).toHaveBeenCalledTimes(1);
+  }, 15000);
+
+  it("keeps a new draft written after reentering while the earlier creation is pending", async () => {
+    const { create, publish, eventId } = await preview("outdoor");
+    const response = deferred();
+    create.mockImplementationOnce(async () => { await response.ready; return { data: { eventId } }; });
+    fireEvent.click(publish);
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("link", { name: "← 모임 목록" }));
+    fireEvent.click(await screen.findByRole("link", { name: "모임 만들기" }));
+    const name = await screen.findByLabelText("모임 이름 (필수)", {}, { timeout: 10000 });
+    fireEvent.change(name, { target: { value: "다시 쓴 새 모임" } });
+    await waitFor(() => expect(readDraft(draft).meeting?.title).toBe("다시 쓴 새 모임"));
+    const requestKey = "orider.club-meeting.request.v1.owner-1.club-lara%2Fnew";
+    const firstRequestId = create.mock.calls[0]![0].requestId;
+    expect(localStorage.getItem(requestKey)).toBe(firstRequestId);
+    await act(async () => response.release());
+    expect(readDraft(draft).meeting?.title).toBe("다시 쓴 새 모임");
+    expect(create).toHaveBeenCalledTimes(1);
+    // 성공한 요청 ID 는 다 쓴 것이다. 새 초안은 새 ID 로 저장해야 이전 요청과 충돌하지 않는다.
+    fireEvent.click(screen.getByRole("button", { name: "모집글 미리보기" }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "모집 시작" }));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+    expect(create.mock.calls[1]![0].meeting.title).toBe("다시 쓴 새 모임");
+    expect(create.mock.calls[1]![0].requestId).not.toBe(firstRequestId);
   }, 15000);
 
   it("ignores the result when the author returns to the club during creation", async () => {
@@ -371,6 +441,9 @@ describe("meeting detail and edit navigation", () => {
     fireEvent.click(await edit());
     await saveEdit();
     expect(await screen.findByRole("heading", { name: "Updated weekend ride", level: 1 })).toBeVisible();
+    const reads = vi.mocked(httpsCallable).mock.calls.filter(([, name]) => name === "getClubMeetingSnapshot");
+    expect(reads.length).toBeGreaterThan(0);
+    for (const [instance] of reads) expect(instance).toBe(isolated.functions);
     expect(window.location.pathname).toBe(detail);
     expect(window.history.state.idx).toBe(0);
     expect(send.mock.calls.filter(([type]) => type === "navigation.openNative")).toEqual([]);

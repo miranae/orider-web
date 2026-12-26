@@ -376,7 +376,7 @@ describe("CoachHistoryPage", () => {
     setup(`/ko/coach/chat/${threadId}`);
     const savedQuestion = await screen.findByRole("region", { name: "대화 2 · 나" });
     expect(savedQuestion).toHaveTextContent(question);
-    expect(screen.getByRole("region", { name: "대화 2 · O·RIDER 코치" }))
+    expect(screen.getByRole("region", { name: "대화 2 · 오라이더 코치" }))
       .toHaveTextContent("현재 계정에는 이 코칭 경로가 열려 있지 않습니다.");
     const composer = screen.getByLabelText("이 대화에서 이어 묻기");
     await waitFor(() => expect(composer).toBeEnabled());
@@ -398,7 +398,7 @@ describe("CoachHistoryPage", () => {
         execution: { asOf: "2026-07-19T02:00:00Z" } } }] }, nextCursor: null });
     setup(`/ko/coach/chat/${threadId}`);
     expect(await screen.findByText("실패한 질문도 다시 확인해줘")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "대화 2 · O·RIDER 코치" }))
+    expect(screen.getByRole("region", { name: "대화 2 · 오라이더 코치" }))
       .toHaveTextContent("답변을 완성하지 못했습니다.");
     expect(screen.queryByText(`answer ${requestId}`)).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText("이 대화에서 이어 묻기")).toBeEnabled());
@@ -415,11 +415,11 @@ describe("CoachHistoryPage", () => {
     expect(await screen.findByRole("heading", { name: "대화 1" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "대화 2" })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { name: "나" })).toHaveLength(2);
-    expect(screen.getAllByRole("heading", { name: "O·RIDER 코치" })).toHaveLength(2);
+    expect(screen.getAllByRole("heading", { name: "오라이더 코치" })).toHaveLength(2);
     expect(screen.getByRole("region", { name: "대화 1 · 나" })).toHaveTextContent("지난주 운동량은 어땠어?");
-    expect(screen.getByRole("region", { name: "대화 1 · O·RIDER 코치" })).toHaveTextContent(`answer ${firstId}`);
+    expect(screen.getByRole("region", { name: "대화 1 · 오라이더 코치" })).toHaveTextContent(`answer ${firstId}`);
     expect(screen.getByRole("region", { name: "대화 2 · 나" })).toHaveTextContent("이번 주 운동량이 어땠어?");
-    expect(screen.getByRole("region", { name: "대화 2 · O·RIDER 코치" })).toHaveTextContent(`answer ${requestId}`);
+    expect(screen.getByRole("region", { name: "대화 2 · 오라이더 코치" })).toHaveTextContent(`answer ${requestId}`);
   });
 
   it.each([false, true])("does not announce a saved answer for a 503 envelope without its canonical request advanced=%s", async advanced => {
@@ -683,7 +683,7 @@ describe("CoachHistoryPage", () => {
     expect(screen.getByRole("heading", { name: "대화 3" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "대화 1" })).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "대화 2 · 나" })).toHaveTextContent("중간 질문");
-    expect(screen.getByRole("region", { name: "대화 3 · O·RIDER 코치" })).toHaveTextContent(`answer ${newestId}`);
+    expect(screen.getByRole("region", { name: "대화 3 · 오라이더 코치" })).toHaveTextContent(`answer ${newestId}`);
     await userEvent.click(screen.getByRole("button", { name: "이전 대화 더 보기" }));
     const older = await screen.findByText(`answer ${olderId}`);
     const middleAnswer = screen.getByText(`answer ${requestId}`);

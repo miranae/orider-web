@@ -56,8 +56,8 @@ export default function HostPreparationChecklist({ meeting, members, followUps, 
       {offers.length > 0 && <section id="meeting-offers" tabIndex={-1}>
         <h3>{clubText("hostPreparationChecklistCopy.pending_place_offers")}</h3>
         <ul>{offers.map(({ memberId, until }) => (
-          <li key={memberId}>{name(memberId)} · {clubText("clubMeetingPageCopy.accept_by")}{" "}
-            {new Date(until).toLocaleString(i18n.language)}
+          <li key={memberId}>{name(memberId)}{until !== undefined && <> · {clubText("clubMeetingPageCopy.accept_by")}{" "}
+            {new Date(until).toLocaleString(i18n.language)}</>}
           </li>
         ))}</ul>
       </section>}

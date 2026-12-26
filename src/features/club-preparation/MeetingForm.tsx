@@ -29,7 +29,7 @@ import { applyCourseRoute, type IndoorRouteChoice } from "./indoorCourseCatalog"
 import IndoorRouteNotice from "./IndoorRouteNotice";
 import CoursePreview, { CourseSummary } from "./CoursePreview";
 import { readMeetingChoices, rememberMeetingChoice } from "./meetingChoices";
-import { clearDraft, draftScope, readDraft, rememberSourceDraftDate, sourceMeetingDraftNamespace, writeDraft } from "./meetingDrafts";
+import { clearDraft, draftScope, draftVersion, readDraft, rememberSourceDraftDate, sourceMeetingDraftNamespace, writeDraft } from "./meetingDrafts";
 import MeetingDateTimePicker from "./MeetingDateTimePicker";
 import { isMeetingStartNotFuture, meetingStartMs, meetingDateTimeLabel, shiftMeetingTime } from "./meetingSchedule";
 import { revealFocusTarget } from "../../services/focusTarget";
@@ -420,6 +420,12 @@ export default function MeetingForm({
   // 버린 초안은 화면이 닫히기 전의 자동 저장으로 되살아나지 않는다.
   const discardedRef = useRef(false);
   const discardRequest = useRef<AbortController | null>(null);
+  // 저장 응답을 기다리는 중 이 화면을 떠났는지 구분한다.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   useEffect(() => () => discardRequest.current?.abort(), []);
   const discardDraft = async () => {
     if (discardRequest.current) return;
@@ -548,12 +554,14 @@ export default function MeetingForm({
     // 성공하면 다시 켜지 않는다 — 상세로 넘어가지 못하고 이 화면에 남아도 같은 모임을 또 만들지 않게(#2362).
     let saved = false;
     try {
+      const submittedDraft = conversion ? null : draftVersion(scope);
       if (conversion) await conversion.save(conversion.scheduleNote ? { ...meetingToSave(), description } : meetingToSave(), sourceDirect);
       else if (indoorFollowUp) await onSave(meetingToSave(), baseRevision, originalCourseId);
       else if (capacityImpact) await onSave(meetingToSave(), baseRevision, undefined, capacityImpact);
       else await onSave(meetingToSave(), baseRevision);
       saved = true;
-      if (!conversion) clearDraft(scope);
+      // 화면을 떠난 뒤 온 응답은 다시 들어와 새로 쓴 초안을 지우지 않는다.
+      if (!conversion && (mountedRef.current || draftVersion(scope) === submittedDraft)) clearDraft(scope);
     } catch (error) {
       if (indoorFollowUp && error instanceof IndoorFollowUpCourseChanged) {
         setDraft(current => clearCourse(current));
@@ -914,6 +922,46 @@ export default function MeetingForm({
       </section>
     );
   }
+  // 원문에서 종류를 알 수 없으면 서버가 저장을 거절한다. 접힌 설정 밖에서 고르게 한다.
+  const chooseKind = isConversion && !initial.kindId;
+  const kindFields = (
+        <>
+          <Field label={<>{mt("모임 종류")}{chooseKind && requiredMark}</>} htmlFor="meeting-kind">
+            <Select
+              id="meeting-kind"
+              required={chooseKind}
+              value={draft.kindId}
+              onChange={(e) => {
+                // 「다른 종류」는 이름을 새로 적어야 해서 기억하지 않는다.
+                if (e.target.value !== "custom") rememberMeetingChoice(choicesUid, { kindId: e.target.value });
+                patch({ kindId: e.target.value });
+              }}
+            >
+              {conversion && <option value="">{english ? "Unconfirmed" : "미확인"}</option>}
+              {state.kinds
+                .filter((kind) => kind.active || kind.id === draft.kindId)
+                .map((kind) => (
+                  <option key={kind.id} value={kind.id}>
+                    {kind.name}
+                    {!kind.active ? mt(" (사용 중지)") : ""}
+                  </option>
+                ))}
+              <option value="custom">{mt("다른 종류")}</option>
+            </Select>
+          </Field>
+          {draft.kindId === "custom" && (
+            <Field label={<>{mt("모임 종류 이름")}{requiredMark}</>} htmlFor="meeting-kind-name">
+              <Input
+                id="meeting-kind-name"
+                required
+                maxLength={80}
+                value={draft.kindName ?? ""}
+                onChange={(event) => patch({ kindName: event.target.value })}
+              />
+            </Field>
+          )}
+        </>
+  );
   return (
     <section className="cp-form-panel">
       <h2 className="cp-form-title">{mt("모임 준비하기")}</h2>
@@ -1121,41 +1169,10 @@ export default function MeetingForm({
           <Input id="indoor-follow-up-minutes" type="number" min={1} step={1} required
             value={indoorMinutes} onChange={event => setIndoorMinutes(event.target.value)} />
         </Field>}
+        {chooseKind && kindFields}
         <Disclosure title={mt("자세한 설정")}>
         <div className="cp-form-grid cp-form-grid--pair">
-          <Field label={mt("모임 종류")} htmlFor="meeting-kind">
-            <Select
-              id="meeting-kind"
-              value={draft.kindId}
-              onChange={(e) => {
-                // 「다른 종류」는 이름을 새로 적어야 해서 기억하지 않는다.
-                if (e.target.value !== "custom") rememberMeetingChoice(choicesUid, { kindId: e.target.value });
-                patch({ kindId: e.target.value });
-              }}
-            >
-              {conversion && <option value="">{english ? "Unconfirmed" : "미확인"}</option>}
-              {state.kinds
-                .filter((kind) => kind.active || kind.id === draft.kindId)
-                .map((kind) => (
-                  <option key={kind.id} value={kind.id}>
-                    {kind.name}
-                    {!kind.active ? mt(" (사용 중지)") : ""}
-                  </option>
-                ))}
-              <option value="custom">{mt("다른 종류")}</option>
-            </Select>
-          </Field>
-          {draft.kindId === "custom" && (
-            <Field label={<>{mt("모임 종류 이름")}{requiredMark}</>} htmlFor="meeting-kind-name">
-              <Input
-                id="meeting-kind-name"
-                required
-                maxLength={80}
-                value={draft.kindName ?? ""}
-                onChange={(event) => patch({ kindName: event.target.value })}
-              />
-            </Field>
-          )}
+          {!chooseKind && kindFields}
           {!externalEdit && !externalOnly && <Field label={<>{mt("정원")}{(!conversion || sourceDirect) && requiredMark}</>} htmlFor="meeting-capacity">
             <Input
               id="meeting-capacity"

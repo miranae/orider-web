@@ -1,4 +1,5 @@
 import { activitySummaryTitle, formatActivityDistance, formatActivityDuration } from "../../utils/activitySummaryFormat";
+import { storedDurationSeconds, useStoredActivitySummaries } from "../../hooks/useStoredActivitySummaries";
 import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import CoachDetailSection from "../../features/fitness/components/CoachDetailSection";
 import PlanRecordEvidence, { type PlanRecordEntry } from "../../features/training/plan/PlanRecordEvidence";
@@ -202,6 +203,10 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
   const dayPages = Math.max(1, Math.ceil(dayDetailActs.length / 20));
   const dayPage = Math.min(Number.isSafeInteger(requestedDayPage) && requestedDayPage > 0 ? requestedDayPage : 1, dayPages);
   const visibleDayActs = dayDetailActs.slice((dayPage - 1) * 20, dayPage * 20);
+  // 지표는 지금 그리는 행만 읽는다 (#2458). 월 합계는 달 전체를 읽지 않도록 활동 문서 값을 그대로 더한다.
+  const listShown = !search.active && !loading && !monthError && tab === "activity";
+  const dayShown = !search.active && !loading && !monthError && !!selectedDay;
+  const storedSummary = useStoredActivitySummaries([...(listShown ? visibleRecentActs : []), ...(dayShown ? visibleDayActs : [])]);
   const pagination = (total: number, current: number, pages: number, day = false) => total > 0 && <nav className="mobile-log__pagination" aria-label={t(day ? "mobileLog.dayPages" : "mobileLog.recordPages")}>
     <Text as="p" variant="caption" role="status">{t("mobileLog.pageStatus", { from: (current - 1) * 20 + 1, to: Math.min(current * 20, total), total, page: current, pages })}</Text>
     {pages > 1 && <div><Button size="sm" variant="secondary" disabled={current <= 1} onClick={() => setPage(current - 1, day)}>{t("mobileLog.previousPage")}</Button><Button size="sm" variant="secondary" disabled={current >= pages} onClick={() => setPage(current + 1, day)}>{t("mobileLog.nextPage")}</Button></div>}
@@ -213,9 +218,10 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
     const d = planCalendarDate(a.startTime);
     const discipline = getDiscipline(a.type);
     const dateStr = t("mobileLog.dateMonthDay", { month: d.getUTCMonth() + 1, day: d.getUTCDate() });
-    const distance = formatActivityDistance(a.summary.distance, getDiscipline(a.type));
-    const tmStr = formatActivityDuration((a.summary.ridingTimeMillis ?? NaN) / 1000);
-    const pwVal = a.summary.averagePower ?? a.avgPower ?? null;
+    const summary = storedSummary(a);
+    const distance = formatActivityDistance(summary.distance, getDiscipline(a.type));
+    const tmStr = formatActivityDuration(storedDurationSeconds(summary));
+    const pwVal = summary.averagePower;
     const pw = pwVal ? `${Math.round(pwVal)}W` : "";
     return (
       <button key={a.id} type="button" className="mobile-log__activity" onClick={() => navigate(`/activity/${a.id}`)}>
@@ -408,8 +414,9 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
                 // 삼항 else 가 미지 종목을 자전거로 떨어뜨렸다 — 중립 아이콘까지 다루는 헬퍼로 대체.
                 const icon = disc ? <SportIcon sport={disc} size={ICON_SIZE.lg} /> : <ActivityIcon size={ICON_SIZE.lg} aria-hidden="true" />;
                 const color = getDisciplineColor(disc);
-                const distance = formatActivityDistance(a.summary.distance, getDiscipline(a.type));
-                const tmStr = formatActivityDuration((a.summary.ridingTimeMillis ?? NaN) / 1000);
+                const summary = storedSummary(a);
+                const distance = formatActivityDistance(summary.distance, getDiscipline(a.type));
+                const tmStr = formatActivityDuration(storedDurationSeconds(summary));
                 const { value: tss, estimated: tssEstimated } = estimateActivityTss(a, ftp);
                 return (
                   <button type="button"

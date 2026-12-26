@@ -11,7 +11,7 @@ export function preferredStoreText(language: string, userAgent = typeof navigato
 export function buildOriderShareText(input: { body?: string; language: string; userAgent?: string }): string {
   const lines = input.body?.trim() ? [input.body.trim()] : [];
   const joined = lines.join("\n");
-  if (!/\bO-Rider\b/i.test(joined)) lines.push("· O-Rider");
+  if (!/\bO-Rider\b|오라이더/i.test(joined)) lines.push("· O-Rider");
   const guidance = preferredStoreText(input.language, input.userAgent);
   const requiredUrls = [ORIDER_APP_STORE_URL, ORIDER_PLAY_STORE_URL].filter((url) => guidance.includes(url));
   const missingUrls = requiredUrls.filter((url) => !joined.includes(url));

@@ -213,7 +213,7 @@
     "hero": {
       "title": "Mantén a salvo los registros de los ciclistas coreanos",
       "descLoggedIn": "Conecta Strava para importar tus salidas automáticamente.",
-      "descAnon": "Guarda tus salidas en Orider y únete a la comunidad ciclista coreana.",
+      "descAnon": "Guarda tus salidas en O-Rider y únete a la comunidad ciclista coreana.",
       "statsActivities": "actividades",
       "statsSegments": "segmentos",
       "statsCourses": "rutas",
@@ -268,7 +268,7 @@
       "weeklyDistance": "Distancia semanal (últimas 12 semanas)"
     },
     "sidebarAnon": {
-      "welcome": "Bienvenido a Orider",
+      "welcome": "Bienvenido a O-Rider",
       "welcomeDesc": "Inicia sesión y conecta Strava para gestionar tus salidas.",
       "signInGoogle": "Iniciar sesión"
     }
@@ -574,7 +574,7 @@
       "bike": {
         "title": "Datos de nivel en ciclismo",
         "basis": "Tres ejes independientes del PDC medido de los últimos 90 días · {{count}} actividades · perfil de potencia personal resumido en una escala de 100 puntos",
-        "notGarmin": "El cálculo es distinto del de Garmin. Garmin usa métricas propias como EPOC y Training Effect; Orider explica tu nivel personal con datos de PDC publicados.",
+        "notGarmin": "El cálculo es distinto del de Garmin. Garmin usa métricas propias como EPOC y Training Effect; O-Rider explica tu nivel personal con datos de PDC publicados.",
         "manualLink": "Cómo se calculan el PDC y los tres ejes",
         "strongestAxis": "Tu punto más fuerte actual es {{axis}}.",
         "axis": {
@@ -623,7 +623,7 @@
       "vo2PdcSource": "Estimado a partir de la potencia de CP/5 minutos y el peso del PDC de los últimos 90 días · {{count}} actividades · no es una medición de laboratorio",
       "vo2FormulaSource": "Estimación sencilla a partir del FTP y el peso del perfil · no es una medición de laboratorio",
       "estimateOnly": "Estimación · no es una medición de laboratorio",
-      "load": "Carga de entrenamiento de Orider",
+      "load": "Carga de entrenamiento de O-Rider",
       "loadSource": "CTL EMA de 42 días · ATL EMA de 7 días · TSB=CTL-ATL. No es la carga aguda de Garmin",
       "insufficient": "No hay suficientes datos · sin evaluar",
       "bandAria": "Posición de {{metric}}: {{status}}"

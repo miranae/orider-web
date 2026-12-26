@@ -277,7 +277,7 @@
       "swim": "Diseña tu plan de natación en 3 pasos"
     },
     "wizardSubtitle": {
-      "bike": "Define tu ruta y tu tiempo objetivo, y Orider repartirá automáticamente tus entrenamientos semanales según las semanas restantes.",
+      "bike": "Define tu ruta y tu tiempo objetivo, y O-Rider repartirá automáticamente tus entrenamientos semanales según las semanas restantes.",
       "run": "Revisa tu objetivo de evento o distancia y tu referencia de entrenamiento. Revisa la estructura semanal real cuando se genere el plan.",
       "swim": "Objetivo de distancia, triatlón o aguas abiertas: calculamos el reparto de entrenamientos según tu CSS y tu mejor marca en 1500 m."
     },
@@ -307,7 +307,7 @@
     "stepLabel": "PASO",
     "distanceLabel": "Distancia",
     "loginRequiredTitle": "Inicia sesión para crear un objetivo de entrenamiento",
-    "loginRequiredDescription": "Inicia sesión antes de introducir tu ruta y tu tiempo objetivo. Con la sesión iniciada, Orider puede guardar el objetivo y generar tu plan semanal."
+    "loginRequiredDescription": "Inicia sesión antes de introducir tu ruta y tu tiempo objetivo. Con la sesión iniciada, O-Rider puede guardar el objetivo y generar tu plan semanal."
   },
   "feasibility": {
     "label": "Viabilidad del objetivo"
@@ -1154,7 +1154,7 @@
       "pending": "Comprobando si puedes empezar…",
       "accepted": "Abriendo la pantalla de carrera.",
       "hostUnsupported": "Empieza la carrera de hoy desde la pantalla de inicio de la app.",
-      "webOnly": "Las carreras se inician en la app de Orider.",
+      "webOnly": "Las carreras se inician en la app de O-Rider.",
       "errors": {
         "not-today": "Esta etapa no está programada para hoy. Actualiza y vuelve a comprobarlo.",
         "hold": "El próximo entrenamiento está en pausa por seguridad.",

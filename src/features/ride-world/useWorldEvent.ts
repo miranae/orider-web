@@ -27,6 +27,8 @@ export interface WorldEventMarker {
   hrExpiresAtMs?: number;
   /** 운영 회원 관전 마커의 서버 계산 코스 진행·격차(g1-web#4005). 값은 숫자 또는 null이고 웹은 다시 계산하지 않는다. */
   progressM?: number | null;
+  /** 서버가 정한 모임 관람 순위(g1-web#4798). 웹은 계산하지 않는다. */
+  rank?: number | null;
   gapToLeaderM?: number | null;
   leaderGapExpiresAtMs?: number | null;
   gapToSelectedM?: number | null;

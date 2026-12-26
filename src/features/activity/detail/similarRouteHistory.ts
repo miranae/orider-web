@@ -2,7 +2,7 @@ import type { Activity } from "@shared/types";
 import type { Units } from "../../../utils/units";
 import { isIndoorActivity } from "../../../utils/indoorActivity";
 import { knownNumber, sameActivitySport } from "./activityGrowth";
-import { formatTime } from "./activityDetailUtils";
+import { formatActivityDuration } from "../../../utils/activitySummaryFormat";
 
 export type SimilarRouteMetric = "distance" | "movingTime" | "pauseTime";
 export interface SimilarRouteHistoryRow {
@@ -33,5 +33,5 @@ export function similarRouteMetricValue(row: SimilarRouteHistoryRow, metric: Sim
 }
 export function formatSimilarRouteValue(value: number | null, metric: SimilarRouteMetric): string {
   const number = knownNumber(value);
-  return number == null ? "—" : metric === "distance" ? number.toFixed(2) : formatTime(Math.round(number) * 1000);
+  return number == null ? "—" : metric === "distance" ? number.toFixed(2) : formatActivityDuration(number) ?? "—";
 }
