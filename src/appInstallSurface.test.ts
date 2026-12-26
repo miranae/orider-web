@@ -49,6 +49,9 @@ describe("app install and deep link surfaces", () => {
     // 그룹 대시보드 링크(/ko/group/{groupId}, 웹이 실제로 만드는 형태)까지 앱이 가로채 엉뚱한
     // 참여를 시도한다. 접두사 없는 /group/* 는 기존 항목이라 그대로 둔다 — 웹은 항상 /{lang}
     // 경로를 만들어서 사실상 초대 링크(/group/join/CODE)만 여기에 걸린다.
+    //
+    // /indoor/* 는 실내 링크를 처리하는 iOS 앱이 App Store 에 출시되기 전에는 등록하지 않는다.
+    // 옛 앱이 링크를 가로채면 코스도 웹 안내도 보여 주지 못한다(#2610).
     expect(association.applinks.details).toContainEqual({
       appID: "44UCACQVM5.com.miranae.orider",
       paths: [
@@ -61,13 +64,6 @@ describe("app install and deep link surfaces", () => {
         "/en/course/*",
         "/en/friend/*",
         "/en/group/join/*",
-        "/indoor/*",
-        "/ko/indoor/*",
-        "/en/indoor/*",
-        "/ja/indoor/*",
-        "/zh-TW/indoor/*",
-        "/pt-BR/indoor/*",
-        "/es/indoor/*",
       ],
     });
   });
