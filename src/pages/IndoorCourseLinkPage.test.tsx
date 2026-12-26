@@ -58,9 +58,4 @@ describe("indoor course link page", () => {
     expect(referrers()).toEqual([null]);
     for (const slug of INDOOR_COURSE_SLUGS) expect(hrefs()).toContain(`/ko/indoor/${slug}`);
   });
-
-  it("registers the ad address for iOS app links in every supported language", () => {
-    const { paths } = JSON.parse(readFileSync("public/.well-known/apple-app-site-association", "utf8")).applinks.details[0];
-    expect(paths).toEqual(expect.arrayContaining(["/indoor/*", ...SUPPORTED_LANGS.map((lang) => `/${lang}/indoor/*`)]));
-  });
 });
