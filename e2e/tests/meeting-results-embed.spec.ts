@@ -95,7 +95,7 @@ async function openResults(page: Page, request: APIRequestContext, meeting: Meet
   const { code } = await invoke(request, meeting.finisher, "webHandoffCreateCode", {});
   await page.addInitScript((uid) => {
     const send = (type: string, payload: unknown) =>
-      setTimeout(() => window.postMessage(JSON.stringify({ version: 1, type, payload }), "*"), 0);
+      setTimeout(() => window.postMessage(JSON.stringify({ version: 1, type, payload }), window.location.origin), 0);
     let authorized = false;
     (window as any).ReactNativeWebView = {
       postMessage(raw: string) {
