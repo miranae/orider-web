@@ -275,7 +275,7 @@ export function embeddedEventDetailDestination(currentPath: string, destination:
   const target = new URL(destination, "https://embedded.invalid");
   if (target.origin !== "https://embedded.invalid") return null;
   const path = target.pathname.replace(/^\/(ko|en)(?=\/)/, "");
-  const currentMeeting = /^\/meeting\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})(?:\/(?:edit|live|indoor))?\/?$/.exec(current[3] ?? "");
+  const currentMeeting = /^\/meeting\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})(?:\/(?:edit|live|indoor|reopen))?\/?$/.exec(current[3] ?? "");
   const meeting = CLUB_MEETING.exec(target.pathname);
   const indoorSection = currentMeeting && currentMeeting[2] === current[2] &&
     `/meeting/${currentMeeting[1]}/${current[2]}/indoor`;
@@ -285,6 +285,14 @@ export function embeddedEventDetailDestination(currentPath: string, destination:
       target.searchParams.get("from") === current[2] && target.searchParams.get("purpose") === "indoor" &&
       [...target.searchParams].length === 2) {
     return indoorPath + target.search;
+  }
+  // 「다음 모임 열기」·「이 모임 다시 열기」: 같은 클럽·같은 모임을 원본으로 한 작성 화면만 임베드 안에서 연다.
+  const reopenPath = currentMeeting && currentMeeting[2] === current[2] &&
+    `/${current[1]}/embed/event/${current[2]}/meeting/${currentMeeting[1]}/${current[2]}/reopen`;
+  if (reopenPath && ((meeting?.[3] === "new" && !meeting[4] && path.startsWith("/club/") &&
+      currentMeeting?.[1] === meeting[2]) || target.pathname === reopenPath) &&
+      target.searchParams.get("from") === current[2] && [...target.searchParams].length === 1) {
+    return reopenPath + target.search;
   }
   if (meeting && path.startsWith("/club/") && meeting[3] === current[2] &&
       (!currentMeeting || meeting[2] === currentMeeting[1]) && (meeting[4] !== "edit" || currentMeeting?.[2] === current[2])) {

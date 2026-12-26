@@ -247,6 +247,20 @@ it("keeps the exact meeting's edit and detail in the native EventDetail WebView"
   expect(embeddedInternalDestination(detail, "/club/club-1/meetings/m-2/edit")).toBeNull();
 });
 
+it("opens the reopen form of the exact meeting inside the native EventDetail WebView", () => {
+  const detail = "/en/embed/event/m-1/meeting/club-1/m-1";
+  const reopen = "/club/club-1/meetings/new?from=m-1";
+  expect(embeddedInternalDestination(detail, reopen)).toBe(detail + "/reopen?from=m-1");
+  expect(embeddedInternalDestination(detail, detail + "/reopen?from=m-1")).toBe(detail + "/reopen?from=m-1");
+  expect(embeddedInternalDestination(detail + "/reopen", "/club/club-1/meetings/m-1")).toBe(detail);
+  expect(embeddedInternalDestination(detail + "/reopen", "/club/club-1/meetings/m-2")).toBeNull();
+  expect(embeddedInternalDestination(detail, reopen.replace("club-1", "club-2"))).toBeNull();
+  expect(embeddedInternalDestination(detail, reopen.replace("from=m-1", "from=other"))).toBeNull();
+  expect(embeddedInternalDestination(detail, reopen + "&invite=token")).toBeNull();
+  expect(embeddedInternalDestination(detail, "/club/club-1/meetings/new")).toBeNull();
+  expect(embeddedInternalDestination("/en/embed/event/m-1", reopen)).toBeNull();
+});
+
 describe("선수 프로필 임베드 이동", () => {
   it("같은 선수 프로필(쿼리·해시)은 임베드 안에 둔다", () => {
     expect(embeddedAthleteProfileDestination("/ko/embed/athlete/rider-1", "/ko/athlete/rider-1?tab=activities#top"))
