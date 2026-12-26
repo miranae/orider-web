@@ -1,0 +1,40 @@
+{
+  "title": "Rutas indoor",
+  "lead": "Recórrela en interior con la app Orider.",
+  "pick": "Elige una de las rutas de abajo.",
+  "open": "Abrir esta ruta en la app",
+  "appStore": "Descargar en el App Store",
+  "playStore": "Descargar en Google Play",
+  "iosNote": "Después de instalarla, vuelve aquí y toca «Abrir esta ruta en la app».",
+  "androidNote": "Después de instalarla, abre la app para continuar en esta ruta.",
+  "openHelp": "Si el botón no hace nada, abre la página en Chrome o Safari y actualiza la app.",
+  "need": "Necesitas un rodillo inteligente, un potenciómetro o rodillos con sensor de velocidad.",
+  "others": "Otras rutas",
+  "home": "Inicio de Orider",
+  "courses": {
+    "otgeori": {
+      "name": "Ruta Otgeori (Tancheon)",
+      "description": "Circuito del río Han: Tancheon → puente Jamsu → Seoul Forest → puente ferroviario de Jamsil, 25,0 km"
+    },
+    "jamsil-yangsu": {
+      "name": "De Jamsil a Yangsu",
+      "description": "Carril del río Han: puente de Jamsil → puente de Paldang → estación de Yangsu, 31,9 km"
+    },
+    "namsan": {
+      "name": "Subida a Namsan",
+      "description": "Subida pura de 2,1 km al pico Namsan, ~150 m de desnivel"
+    },
+    "bukak": {
+      "name": "Bugak Skyway",
+      "description": "De Changuimun a Palgakjeong y Seongbuk-dong, 7,3 km"
+    },
+    "haogogae": {
+      "name": "Subida a Haogogae",
+      "description": "2,3 km desde la Academia de Estudios Coreanos hasta la cima de Haogogae"
+    },
+    "velodrome": {
+      "name": "Velódromo Internacional de Incheon",
+      "description": "Pista llana al aire libre de 333 m, vuelta tras vuelta"
+    }
+  }
+}

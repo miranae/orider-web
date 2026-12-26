@@ -1,0 +1,40 @@
+{
+  "title": "Percursos indoor",
+  "lead": "Pedale indoor com o app Orider.",
+  "pick": "Escolha um dos percursos abaixo.",
+  "open": "Abrir este percurso no app",
+  "appStore": "Baixar na App Store",
+  "playStore": "Baixar no Google Play",
+  "iosNote": "Depois de instalar, volte aqui e toque em “Abrir este percurso no app”.",
+  "androidNote": "Depois de instalar, abra o app para continuar neste percurso.",
+  "openHelp": "Se o botão não funcionar, abra a página no Chrome ou no Safari e atualize o app.",
+  "need": "Você precisa de um rolo inteligente, um medidor de potência ou um rolo livre com sensor de velocidade.",
+  "others": "Outros percursos",
+  "home": "Início do Orider",
+  "courses": {
+    "otgeori": {
+      "name": "Circuito Otgeori (Tancheon)",
+      "description": "Circuito do Rio Han: Tancheon → ponte Jamsu → Seoul Forest → ponte ferroviária de Jamsil, 25,0 km"
+    },
+    "jamsil-yangsu": {
+      "name": "De Jamsil a Yangsu",
+      "description": "Ciclovia do Rio Han: ponte Jamsil → ponte Paldang → estação Yangsu, 31,9 km"
+    },
+    "namsan": {
+      "name": "Subida de Namsan",
+      "description": "Subida pura de 2,1 km até o topo de Namsan, ~150 m de ganho"
+    },
+    "bukak": {
+      "name": "Bukak Skyway",
+      "description": "De Changuimun a Palgakjeong e Seongbuk-dong, 7,3 km"
+    },
+    "haogogae": {
+      "name": "Subida de Haogogae até o topo",
+      "description": "2,3 km da Academia de Estudos Coreanos ao topo de Haogogae"
+    },
+    "velodrome": {
+      "name": "Velódromo Internacional de Incheon",
+      "description": "Pista plana ao ar livre de 333 m, volta após volta"
+    }
+  }
+}
