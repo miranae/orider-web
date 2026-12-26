@@ -16,8 +16,9 @@ const open = (path: string) => render(
 const agent = (userAgent: string) => vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(userAgent);
 const hrefs = () => screen.getAllByRole("link").map((link) => link.getAttribute("href")!);
 const appLinks = () => hrefs().filter((href) => /^(orider|intent):/.test(href));
-const referrers = () => hrefs().filter((href) => href.startsWith("https://play.google.com"))
-  .map((href) => new URL(href).searchParams.get("referrer"));
+const playLinks = () => hrefs()
+  .filter((href) => new URL(href, "https://orider.co.kr").origin === "https://play.google.com");
+const referrers = () => playLinks().map((href) => new URL(href).searchParams.get("referrer"));
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -43,7 +44,7 @@ describe("indoor course link page", () => {
     agent("Mozilla/5.0 (Linux; Android 16) Chrome/140 Mobile");
     open("/ko/indoor/bukak?utm_source=cafe&utm_medium=a%26b");
     expect(referrers()).toEqual(["indoor=bukak&utm_source=cafe"]);
-    const play = hrefs().find((href) => href.startsWith("https://play.google.com"))!;
+    const play = playLinks()[0]!;
     expect(appLinks()).toEqual([
       `intent://indoor/bukak#Intent;scheme=orider;package=com.miranae.orider;S.browser_fallback_url=${encodeURIComponent(play)};end`,
     ]);
