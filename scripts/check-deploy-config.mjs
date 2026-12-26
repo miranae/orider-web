@@ -76,7 +76,12 @@ function checkCrawlerRewrites(hosting, label, crawlerRewrites = CRAWLER_REWRITES
 }
 
 // 운영에서 뒤에 선언한 헤더가 적용되지 않아 순서와 무관하게 중복을 막는다.
-const NO_STORE_SOURCES = ["/*/external-notices/*", "/*/club/*", "/*/m/*/*"];
+const SYNTHETIC_ID = "qa199synthetic000001";
+const NO_STORE_ROUTES = [
+  { source: "/*/external-notices/*", buildPath: (lang, id) => `/${lang}/external-notices/${id}` },
+  { source: "/*/club/*", buildPath: (lang, id) => `/${lang}/club/${id}` },
+  { source: "/*/m/*/*", buildPath: (lang, id) => `/${lang}/m/${id}/${id}` },
+];
 
 function checkNoStoreHeaders(hosting, label) {
   const cacheRules = (hosting.headers ?? []).flatMap((rule) => rule.headers
@@ -85,9 +90,9 @@ function checkNoStoreHeaders(hosting, label) {
   const matches = (path, source) => source.startsWith("!")
     ? !matchesGlob(path, source.slice(1))
     : matchesGlob(path, source);
-  for (const source of NO_STORE_SOURCES) {
+  for (const { source, buildPath } of NO_STORE_ROUTES) {
     for (const lang of ["ko", "en"]) {
-      const path = source.replace("*", lang).replaceAll("*", "qa199synthetic000001");
+      const path = buildPath(lang, SYNTHETIC_ID);
       const rules = cacheRules.filter(rule => matches(path, rule.source));
       if (rules.length !== 1 || rules[0].source !== source || rules[0].value !== "private, no-store") {
         fail(`${label} hosting.headers must set only private, no-store for ${source} (${path})`);
