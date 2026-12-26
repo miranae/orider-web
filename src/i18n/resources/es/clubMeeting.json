@@ -1073,5 +1073,14 @@
       "FINISHED": "Terminado",
       "DNF": "No terminó"
     }
-  }
+  },
+  "코스 자세히 보기": "Ver detalles de la ruta",
+  "상승고도": "Desnivel positivo",
+  "지형": "Terreno",
+  "평지": "Llano",
+  "구릉": "Ondulado",
+  "볼거리": "Puntos de interés",
+  "코스 소개를 불러오지 못했어요.": "No se pudo cargar la descripción de la ruta.",
+  "코스 소개 다시 불러오기": "Volver a cargar la descripción de la ruta",
+  "코스 소개를 불러오고 있어요.": "Cargando la descripción de la ruta…"
 }
