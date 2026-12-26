@@ -1,0 +1,40 @@
+{
+  "title": "室內路線",
+  "lead": "使用 Orider App，在室內騎乘這條路線。",
+  "pick": "請從下方路線中選擇。",
+  "open": "在 App 中開啟此路線",
+  "appStore": "前往 App Store 安裝",
+  "playStore": "前往 Google Play 安裝",
+  "iosNote": "安裝後請回到此頁面，點「在 App 中開啟此路線」。",
+  "androidNote": "安裝後開啟 App，即可接續到此路線。",
+  "openHelp": "若按鈕沒有反應，請用 Chrome 或 Safari 開啟，並將 App 更新至最新版本。",
+  "need": "需要智慧訓練台、功率計，或裝有速度感測器的滾筒訓練台其中之一。",
+  "others": "其他路線",
+  "home": "Orider 首頁",
+  "courses": {
+    "otgeori": {
+      "name": "炭川衣架路線",
+      "description": "炭川匯流處→潛水橋→首爾林→蠶室鐵橋 漢江環線 25.0 公里"
+    },
+    "jamsil-yangsu": {
+      "name": "蠶室→兩水",
+      "description": "蠶室大橋南端→八堂大橋→兩水站 漢江自行車道 31.9 公里"
+    },
+    "namsan": {
+      "name": "南山爬坡",
+      "description": "國立劇場→南山山頂 2.1公里純爬坡，爬升約150公尺"
+    },
+    "bukak": {
+      "name": "北岳天空路",
+      "description": "彰義門→八角亭→城北洞，共 7.3 公里"
+    },
+    "haogogae": {
+      "name": "Haogogae 上坡",
+      "description": "從韓國學中央研究院到 Haogogae 山頂，共 2.3 公里"
+    },
+    "velodrome": {
+      "name": "仁川國際自由車場",
+      "description": "333公尺戶外平坦賽道，一圈接一圈"
+    }
+  }
+}
