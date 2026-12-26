@@ -7,6 +7,7 @@ import { clearCourse } from "./meetingCoursePlan";
 import { meetingDateTimeLabel } from "./meetingSchedule";
 import type { CourseSource, Meeting, State } from "./domain";
 import { logClientError } from "../../services/errorLogger";
+import type { MeetingSourceDraft } from "../../services/clubMeetingSource";
 
 const track = {
   fileName: "코스",
@@ -351,4 +352,17 @@ describe("코스 비우기·요일 표시", () => {
     expect(meetingDateTimeLabel("2026-11-28", "08:00", "en")).toBe("2026-11-28 (Sat) 08:00");
     expect(meetingDateTimeLabel("", "08:00")).toBe("08:00");
   });
+});
+
+it("원문에서 모임 종류를 알 수 없으면 고르기 전에는 저장 단계로 넘어가지 않는다", () => {
+  const source = { result: "draft", source: { kind: "lara", cafeId: "1", articleId: "2", url: "https://example.invalid/2" },
+    snapshot: { schemaVersion: 1, checkedAt: "2030-01-01T00:00:00Z", fields: { reservationStatus: "open" } },
+    freshness: "fresh", warnings: [] } as unknown as MeetingSourceDraft;
+  render(<MeetingForm state={state([])} initial={{ ...fresh, kindId: "" }} draftNamespace="vf.kind" onSave={vi.fn()} onClose={vi.fn()}
+    conversion={{ source, articleNamespace: "vf.kind", save: vi.fn() }} />);
+  const kind = screen.getByRole("combobox", { name: /모임 종류/ }) as HTMLSelectElement;
+  expect(kind.closest("details")).toBeNull();
+  expect(kind.validity.valueMissing).toBe(true);
+  fireEvent.change(kind, { target: { value: "flash" } });
+  expect(kind.validity.valid).toBe(true);
 });

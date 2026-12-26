@@ -1,5 +1,6 @@
 import Avatar from "../../components/Avatar";
 import { useEmbeddedContent } from "../../embedded/surfaceLoading";
+import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import { lazyWithRetry as lazy } from "../../utils/lazyWithRetry";
 import { publicEventUrl } from "../../features/event/share/publicEventUrl";
 import NextEventContinuation from "../../components/group/NextEventContinuation";
@@ -34,7 +35,7 @@ import { useToast } from "../../contexts/ToastContext";
 import { localeTag } from "../../utils/localeDate";
 import { isActiveEventRegistration } from "../../features/event/activeRegistration";
 import { isRegistrationTimeOpen, normalizeStartTime } from "../../utils/event-time";
-import { Button, Card, Chip, IconButton, Text } from "../../theme/components";
+import { Button, Card, Chip, IconButton, Text, buttonClass } from "../../theme/components";
 import EventDetailNavigation from "../../features/event/EventDetailNavigation";
 import { eventPermissions, isEventHost } from "../../features/event/eventHost";
 import { parseGpxFull, type CourseData } from "../../features/event/detail/courseGpx";
@@ -100,6 +101,7 @@ export default function EventDetailPage() {
   const services = useFirebaseServices();
   const { auth, firestore, functions, getAppCheckToken, ensureAppCheckReady } = services;
   const { t, i18n } = useTranslation("event");
+  const embedded = useEmbeddedMode();
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
   const { user, signIn } = useAuth();
@@ -794,9 +796,16 @@ export default function EventDetailPage() {
                 >
                   <Link2 size={ICON_SIZE.sm} aria-hidden="true" /> {t("button.share")}
                 </Button>
-                <Button type="button" variant="secondary" size="sm" onClick={handleAddToCalendar}>
-                  <CalendarDays size={ICON_SIZE.sm} aria-hidden="true" /> {t("detail.button.addToCalendar")}
-                </Button>
+                {/* 앱 웹뷰는 일정 파일을 저장하지 못한다. 브라우저에서 같은 이벤트를 열어 저장한다. */}
+                {embedded ? (
+                  <a className={buttonClass({ variant: "secondary", size: "sm" })} href={publicEventUrl(window.location.href, eventId ?? "")} data-embedded-open-external>
+                    <CalendarDays size={ICON_SIZE.sm} aria-hidden="true" /> {t("detail.button.addToCalendarInBrowser")}
+                  </a>
+                ) : (
+                  <Button type="button" variant="secondary" size="sm" onClick={handleAddToCalendar}>
+                    <CalendarDays size={ICON_SIZE.sm} aria-hidden="true" /> {t("detail.button.addToCalendar")}
+                  </Button>
+                )}
                 {user && isParticipant == null && <Text variant="unit"><Resolvable resolve={participantReadFailed ? { onClick: () => setParticipantAttempt((n) => n + 1) } : undefined}>{t("detail.registrationStateUnknown")}</Resolvable></Text>}
                 {event.status === "OPEN" && isParticipant === false && isRegistrationTimeOpen(event.startTime, event.closeAt) && (
                   <><Button type="button" variant="secondary" size="sm" disabled={followPending || followLoading} onClick={async () => {

@@ -388,6 +388,7 @@
   "detail.button.sendToParticipants": "코스 전송",
   "detail.button.eventList": "이벤트 목록",
   "detail.button.addToCalendar": "캘린더에 추가",
+  "detail.button.addToCalendarInBrowser": "브라우저에서 캘린더에 추가",
   "detail.notFound.description": "이벤트가 삭제되었거나 접근 권한이 없을 수 있어요.",
   "detail.hostedBy": "주최 · {{name}}",
   "detail.defaultNickname": "라이더",

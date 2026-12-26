@@ -16,6 +16,7 @@ import { auth, getAppCheckToken, ensureAppCheckReady } from "../../services/fire
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { getEventPublicParticipantPreview, getEventPublicParticipantsPage, publicParticipantTimestampMs } from "../../services/eventPublicParticipants";
 import EventDetailPage from "./EventDetailPage";
+import { EmbeddedNavigationContext } from "../../embedded/EmbeddedNavigationContext";
 import EventResultsPage from "./EventResultsPage";
 import EventParticipantsPage from "./EventParticipantsPage";
 
@@ -89,6 +90,14 @@ beforeEach(() => {
 });
 
 describe("event participant privacy boundaries", () => {
+  it("앱 임베드의 캘린더 추가는 일정 파일 대신 이벤트 공개 주소를 외부 브라우저로 연다", async () => {
+    show(<EmbeddedNavigationContext.Provider value={vi.fn()}><EventDetailPage /></EmbeddedNavigationContext.Provider>);
+    const link = await screen.findByRole("link", { name: eventStrings["detail.button.addToCalendarInBrowser"] });
+    expect(link).toHaveAttribute("data-embedded-open-external");
+    expect(link.getAttribute("href")).toContain("/event/ev");
+    expect(screen.queryByRole("button", { name: eventStrings["detail.button.addToCalendar"] })).toBeNull();
+  });
+
   it("이벤트 상세는 임베드로 주입한 Firestore와 callable 서비스를 사용한다", async () => {
     const isolatedDatabase = { isolated: true };
     const isolatedFunctions = { isolated: true };

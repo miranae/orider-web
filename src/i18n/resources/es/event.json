@@ -388,6 +388,7 @@
   "detail.button.sendToParticipants": "Enviar ruta",
   "detail.button.eventList": "Lista de eventos",
   "detail.button.addToCalendar": "Añadir al calendario",
+  "detail.button.addToCalendarInBrowser": "Añadir al calendario en el navegador",
   "detail.notFound.description": "Puede que el evento se haya eliminado o que no tengas acceso.",
   "detail.hostedBy": "Organizado por {{name}}",
   "detail.defaultNickname": "Ciclista",
