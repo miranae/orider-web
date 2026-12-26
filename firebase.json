@@ -21,7 +21,7 @@
         ]
       },
       {
-        "source": "**",
+        "source": "!/{*/external-notices/*,*/club/*,*/m/*/*}",
         "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
       },
       {
