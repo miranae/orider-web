@@ -73,9 +73,11 @@ function resolveTarget(to: string | undefined) {
 
 function ActionLine({ block, testId }: { block: SufficiencyBlock; testId: string }) {
   const { t } = useTranslation("fitness");
+  // 설정 화면은 웹에만 있다 — 앱 임베드에서는 다음 행동을 글자로만 남긴다.
+  const webResolve = useFirebaseServices().scope !== "embedded";
   const code = block.nextAction?.code;
   if (!code) return null;
-  const target = ACTION_TARGETS[code];
+  const target = webResolve ? ACTION_TARGETS[code] : undefined;
   return target
     ? <LocalizedLink data-testid={`${testId}-action`} to={target} className={buttonClass({ variant: "ghost", size: "sm" })}>
         {t(`sufficiency.action.${code}`)} →

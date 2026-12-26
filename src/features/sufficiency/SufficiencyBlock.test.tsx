@@ -274,4 +274,22 @@ describe("경고 문구를 누르면 해결 칸으로", () => {
     renderUi(<FirebaseServicesProvider services={services}><SufficiencyCard set={sufficiencySet([block])} block={block} testId="E" /></FirebaseServicesProvider>);
     expect(screen.getByTestId("sufficiency-req-weight").querySelector("a")).toBeNull();
   });
+
+  it.each(["embedded", "web"] as const)("%s: 카드·인라인·묶음의 다음 행동은 웹에서만 링크다", scope => {
+    const block = sufficiencyBlock({ nextAction: { code: "record_activity" } });
+    const low = sufficiencyBlock({ state: "low_evidence", nextAction: { code: "record_activity" } });
+    const many = ["a", "b", "c", "d"].map(viewId => sufficiencyBlock({ viewId, nextAction: { code: "record_activity" } }));
+    const services = { scope } as unknown as FirebaseServices;
+    renderUi(<FirebaseServicesProvider services={services}>
+      <SufficiencyCard set={sufficiencySet([block])} block={block} testId="C" />
+      <SufficiencyInline set={sufficiencySet([low])} block={low} testId="I" />
+      <SufficiencyGroup set={sufficiencySet(many)} testId="G" />
+      <SufficiencyGroup set={sufficiencySet(many)} testId="S" summaryOnly />
+    </FirebaseServicesProvider>);
+    for (const id of ["C", "I", "G", "S"]) {
+      const action = screen.getByTestId(`${id}-action`);
+      expect(action.textContent).toContain(i18n.t("fitness:sufficiency.action.record_activity"));
+      expect(action.getAttribute("href")).toEqual(scope === "web" ? expect.stringContaining("/settings/connections") : null);
+    }
+  });
 });
