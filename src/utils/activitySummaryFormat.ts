@@ -24,6 +24,12 @@ export function formatActivityDistance(meters: number | null | undefined, discip
   return measurement((Math.round(meters / 10) / 100).toFixed(2), "km");
 }
 
+/** 기록 목록 한 줄의 거리. 거리를 재지 않는 종목(근력·요가 등)의 0은 값 없음이다. 종목이 비어 있으면 0도 보인다. */
+export function formatRecordDistance(type: string, meters: number | null | undefined): Measurement | null {
+  const discipline = getDiscipline(type);
+  return type && !discipline && meters === 0 ? null : formatActivityDistance(meters, discipline);
+}
+
 function clock(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }

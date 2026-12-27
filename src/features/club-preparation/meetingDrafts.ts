@@ -90,6 +90,14 @@ export function writeDraft(
   );
   if (!scope.startsWith("source:")) localStorage.setItem(LATEST, scope);
 }
+/** 저장될 내용이 같은지 본다. 비운 칸은 처음부터 없던 칸과 같게 본다. */
+export function sameDraftContent(a: Meeting, b: Meeting): boolean {
+  const content = (meeting: Meeting) => JSON.stringify(
+    parseDraft({ ...meeting, courseInfoVersion: 1, registrations: [], notices: [] }),
+    (_key, value: unknown) => value === "" || (Array.isArray(value) && !value.length) ? undefined : value,
+  );
+  return content(a) === content(b);
+}
 export function clearDraft(scope: string): void {
   localStorage.removeItem(PREFIX + scope);
   if (localStorage.getItem(LATEST) === scope) localStorage.removeItem(LATEST);

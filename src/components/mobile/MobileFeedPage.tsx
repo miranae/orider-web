@@ -262,12 +262,14 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
   const knownDistance = Number.isFinite(distanceM) && distanceM != null && distanceM >= 0;
   const discipline = getDiscipline(activity.type);
   const distance = formatActivityDistance(distanceM, discipline);
+  // 근력·요가처럼 거리를 재지 않는 종목은 0이거나 없는 거리·고도·속도를 뺀다(#2625). 종목이 비어 있으면 그대로 둔다.
+  const showsMetric = (value: number | null | undefined) => !activity.type || discipline !== null || (value != null && value > 0);
   // #236: 정지 큰 활동은 이동시간 우선 (상세·데스크톱 카드와 동일 정책 — resolveDuration 공유).
   const sd = resolveDuration({ ...s, stravaRecord: sourceRecord, ...span });
   const knownDuration = Number.isFinite(sd.displayMs) && sd.displayMs >= 0;
   const dur = formatActivityDuration((sd.displayMs ?? NaN) / 1000);
   const elevationM = sourceRecord ? sourceRecord.total_elevation_gain : s.elevationGain;
-  const elev = formatActivityElevation(elevationM);
+  const elev = showsMetric(elevationM) ? formatActivityElevation(elevationM) : null;
   // 평균 속도도 시간 기준과 일치 — 전환 시 거리/이동시간, 아니면 거리/경과 (#236 후속).
   const elapsedSpd = knownDistance && Number.isFinite(s.ridingTimeMillis) && s.ridingTimeMillis > 0
     ? (s.distance / 1000) / (s.ridingTimeMillis / 3600000)
@@ -288,7 +290,7 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
     : t(getDisciplineLabelKey(discipline));
   // 비현실 속도(GPS noise/오등록) 가드 — 광고 유입자 첫인상 신뢰성 보호.
   const spdImplausible = isImplausibleAvgSpeed(spdNum, discipline ?? undefined);
-  const spd = spdImplausible ? null : formatActivitySpeed(spdNum);
+  const spd = spdImplausible || !showsMetric(spdNum) ? null : formatActivitySpeed(spdNum);
   const pace = spdImplausible ? null
     : discipline === "swim" ? savedSpeed ? formatSwimPace(spdNum * 1000, 3600) : formatSwimPace(distanceM, sd.displayMs / 1000)
     : spdNum > 0 ? formatActivityPace(3600 / spdNum) : null;
@@ -349,7 +351,7 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
       {/* 핵심 세 지표는 가로로, 추가 측정값은 보조 행에 표시한다. */}
       <div className={`mobile-feed-stats${paceFirst ? " mobile-feed-stats--run" : ""}`} data-testid={paceFirst ? `${discipline}-card-primary` : undefined}>
         {[
-          { metric: distance, label: t("mobileFeed.statDistance") },
+          ...(showsMetric(distanceM) ? [{ metric: distance, label: t("mobileFeed.statDistance") }] : []),
           ...(paceFirst ? [{ metric: pace, label: tActivity("stat.avgPace") }] : elev ? [{ metric: elev, label: t("mobileFeed.statElev") }] : []),
         ].map(({ metric, label }) => <div key={label} className="mobile-feed-stat">
           <div className="mobile-feed-stat-label"><GlossaryText>{label}</GlossaryText></div>

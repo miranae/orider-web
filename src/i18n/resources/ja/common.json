@@ -437,7 +437,12 @@
     "routePreviewTitle": "ルートのプレビュー",
     "routePreviewDescription": "地図を利用できないため、ルートの線のみ表示しています。",
     "unavailableTitle": "地図を表示できませんでした",
-    "unavailableDescription": "ルートデータは引き続き確認できます。"
+    "unavailableDescription": "ルートデータは引き続き確認できます。",
+    "gestureHint": {
+      "touch": "地図を動かすには指2本で操作してください",
+      "scrollCtrl": "地図を拡大・縮小するにはCtrlキーを押しながらスクロールしてください",
+      "scrollCmd": "地図を拡大・縮小するには⌘キーを押しながらスクロールしてください"
+    }
   },
   "designTheme": {
     "default": "デフォルト",
