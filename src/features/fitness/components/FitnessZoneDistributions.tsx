@@ -1,5 +1,6 @@
 import type { ActivityMetrics } from "@shared/types/activity-metrics";
 import { useTranslation } from "react-i18next";
+import { useFirebaseServices } from "../../../contexts/FirebaseServicesContext";
 import { Card, ChartHeader, Progress, Text } from "../../../theme";
 import "./FitnessZoneDistributions.css";
 import { Resolvable, type Resolve } from "../../../components/redesign/states/Resolvable";
@@ -20,15 +21,16 @@ export interface FitnessZoneEvidence {
 }
 
 export function FitnessZoneDistributions({ evidence, compact = false, discipline }: { evidence: FitnessZoneEvidence; compact?: boolean;
-  /** 본인 화면의 종목 — 존 기록이 없다는 문구를 눌러 존 기준 칸(심박 LTHR·파워 FTP)으로 간다. 없으면 글자 그대로. */
+  /** 본인 화면의 종목 — 존 기록이 없다는 문구를 눌러 존 기준 칸(심박 LTHR·파워 FTP)으로 간다. 없거나 앱 임베드면 글자 그대로. */
   discipline?: "bike" | "run" | "swim" }) {
   const { t, i18n } = useTranslation("fitness");
+  const inApp = useFirebaseServices().scope === "embedded";
   const date = (time: number) => new Date(time).toLocaleDateString(i18n.language);
   return <div className="fitness-zone-evidence">
     {(["hr", "power"] as const).map(kind => {
       const series = evidence[kind];
       const boundaries = kind === "hr" ? evidence.hr.boundaries : null;
-      const unknownFix: Resolve | undefined = !discipline ? undefined
+      const unknownFix: Resolve | undefined = !discipline || inApp ? undefined
         : { to: kind === "hr" ? thresholdSettingsHref(discipline, FOCUS_TARGETS.lthr) : thresholdSettingsHref("bike", FOCUS_TARGETS.ftp) };
       const names = kind === "hr" ? ["hrZone.recovery", "hrZone.endurance", "hrZone.tempo", "hrZone.threshold", "hrZone.vo2max"]
         : ["zone.recovery", "zone.endurance", "zone.tempo", "zone.threshold", "zone.vo2max", "zone.anaerobic", "zone.neuromuscular"];

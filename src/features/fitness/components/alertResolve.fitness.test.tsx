@@ -152,6 +152,12 @@ describe("FitnessZoneDistributions", () => {
     web(<FitnessZoneDistributions evidence={zoneEvidence} />);
     expect(screen.queryByRole("link")).toBeNull();
   });
+
+  it.each([false, true])("앱 임베드에서는 종목을 알아도 글자 그대로 (compact=%s)", compact => {
+    inApp(<FitnessZoneDistributions compact={compact} evidence={zoneEvidence} discipline="bike" />);
+    expect(screen.getAllByText("확인 가능한 존 기록이 없습니다.")).toHaveLength(2);
+    expect(screen.queryByRole("link")).toBeNull();
+  });
 });
 
 describe("기록·근거 없음 문구", () => {
