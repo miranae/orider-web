@@ -3,6 +3,7 @@ import { LocalizedLink } from "../../components/LocalizedLink";
 import type { CoachDataCategory } from "../../services/coachConsentClient";
 import type { PublicCoachPolicy } from "./publicCoachPolicy";
 import { Card, Text } from "../../theme/components";
+import "./coach-consent.css";
 
 const categoryKeys: Record<CoachDataCategory, string> = {
   user_question: "coach.category.userQuestion",
@@ -28,7 +29,7 @@ function FullPolicyDisclosure({ policy, stale }: { policy: PublicCoachPolicy; st
     <ul>{items.map((category) => <li key={category}>{t(categoryKeys[category])}</li>)}</ul>
   );
   return (
-    <div>
+    <div className="coach-policy-full">
       <p>{t("coach.consentIntro")}</p>
       {categoryList(policy.dataCategories)}
       <dl>
