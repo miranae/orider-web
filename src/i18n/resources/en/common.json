@@ -442,7 +442,12 @@
     "routePreviewTitle": "Route preview",
     "routePreviewDescription": "The map is unavailable, so only the route line is shown.",
     "unavailableTitle": "Could not prepare the map",
-    "unavailableDescription": "Route data is still available."
+    "unavailableDescription": "Route data is still available.",
+    "gestureHint": {
+      "touch": "Use two fingers to move the map",
+      "scrollCtrl": "Use Ctrl + scroll to zoom the map",
+      "scrollCmd": "Use ⌘ + scroll to zoom the map"
+    }
   },
   "designTheme": {
     "default": "Default",
