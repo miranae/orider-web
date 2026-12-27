@@ -39,7 +39,8 @@ export function mapDiscoveryActivity(item: ActivityDiscoveryItem): DiscoveryActi
  const a=item.activity,m=a.effectiveFacts.metrics,s=a.summary;
  const metric=(canonical:string,recorded:string,scale=1)=>{const value=finite(m?m[canonical]:s[recorded]);return value===null?Number.NaN:value*scale;};
  const optional=(canonical:string,recorded:string)=>finite(m?m[canonical]:s[recorded]);
- const summary: ActivitySummary={distance:metric('distanceKm','distance',m?1000:1),ridingTimeMillis:metric('durationSec','ridingTimeMillis',m?1000:1),
+ // distanceM(m)은 반올림 전 거리다. 없는 문서는 소수 둘째 자리로 반올림된 distanceKm 를 쓴다.
+ const summary: ActivitySummary={distance:finite(m?.distanceM)??metric('distanceKm','distance',m?1000:1),ridingTimeMillis:metric('durationSec','ridingTimeMillis',m?1000:1),
   averageSpeed:metric('avgSpeedKph','averageSpeed'),maxSpeed:metric('maxSpeedKph','maxSpeed'),elevationGain:metric('elevationGainM','elevationGain'),
   averageCadence:optional('avgCadence','averageCadence'),maxCadence:optional('maxCadence','maxCadence'),
   averageHeartRate:optional('avgHr','averageHeartRate'),maxHeartRate:optional('maxHr','maxHeartRate'),
