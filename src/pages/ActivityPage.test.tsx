@@ -1940,6 +1940,15 @@ describe("ActivityPage", () => {
     expect(screen.getByRole("button", { name: "다시 시도" })).toBeInTheDocument();
   });
 
+  it.each([["Swim", 0], ["Ride", 1]])("최고속도만 비현실적인 %s 의 데이터 이상 표시는 %i개다 (#2627)", async (type, badges) => {
+    const activity = createMockActivity({ id: "test-activity", source: "orider", type, thumbnailTrack: null,
+      summary: createMockSummary({ distance: 2172, ridingTimeMillis: 3_112_000, averageSpeed: 2.5, maxSpeed: 150 }) });
+    setDocData("activities/test-activity", activity as unknown as Record<string, unknown>);
+    renderWithProviders(<ActivityPage />, { authenticated: true, user: { uid: activity.userId } });
+    expect(await screen.findByTitle("데이터 이상 — 원본값 150.0 km/h")).toBeInTheDocument();
+    expect(screen.queryAllByText("⚠ 데이터 이상")).toHaveLength(badges);
+  });
+
   it("applies visibility with one selection and restores the previous value on write failure", async () => {
     const activity = createMockActivity({ id: "test-activity", userId: "test-uid", visibility: "everyone" });
     setDocData("activities/test-activity", activity as unknown as Record<string, unknown>);
