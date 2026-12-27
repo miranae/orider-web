@@ -802,6 +802,27 @@ describe("실제 인증 회원의 클럽 모임 동선", () => {
     expect(maps.getByRole("link", { name: "카카오맵" })).toHaveAttribute("href", `https://map.kakao.com/link/search/${encodeURIComponent("사당역 4번 출구")}`);
     expect(maps.getByRole("link", { name: "네이버 지도" })).toHaveAttribute("href", `https://map.naver.com/p/search/${encodeURIComponent("사당역 4번 출구")}`);
   });
+  it("예전 모임의 집결 장소 좌표를 숫자 대신 읽을 수 있는 문구로 보여주고 지도 버튼은 그 좌표를 연다", async () => {
+    const place = "37.12345, 127.12345";
+    const meeting = {
+      ...newClubMeeting(),
+      id: "event",
+      hostId: "test-uid",
+      title: "예전 모임",
+      venue: "outdoor" as const,
+      place,
+      joins: [{ id: "main", place, time: "08:00" }, { id: "second", place: "강변공원", time: "08:30" }],
+      registrations: [{ ...registration, joinId: "main" }],
+      courseSource: { kind: "gpx" as const, name: "a" },
+      courseTrack: { fileName: "a.gpx", distanceKm: 1, points: [{ lat: 37.12345, lon: 127.12345 }, { lat: 37.13, lon: 127.13 }] },
+    };
+    control.data = { eventId: "event", groupId: "club", revision: 1, isHost: true, meeting, members: [{ id: "test-uid", name: "실제 회원" }] };
+    show("detail");
+    expect(await screen.findByText("코스 출발 지점", { selector: ".cp-meeting-place" })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(place);
+    expect(screen.getByText("08:00 · 코스 출발 지점")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "카카오맵" })).toHaveAttribute("href", expect.stringMatching(/,37\.12345,127\.12345$/));
+  });
   it("비회원에게 작성 동작을 제공하지 않는다", async () => {
     control.role = null;
     show("new");

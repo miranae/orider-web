@@ -22,14 +22,15 @@ import { ICON_SIZE } from "../../theme/tokens/icon";
 import type { CourseSource, Meeting, MeetingVenue, State } from "./domain";
 import { courseFitsVenue, hasCourse, meetingCourseIssue } from "./domain";
 import { clearCourse, courseStartPoint } from "./meetingCoursePlan";
-import { COURSE_START_PLACE, courseStartPlaceText, kakaoMapUrl, meetingPlaceTarget, missingCourseStartLocation, placeAtCourseStart } from "./meetingPlaceMap";
+import { COURSE_START_PLACE, courseStartPlaceText, kakaoMapUrl, meetingPlaceTarget, meetingPlaceText, missingCourseStartLocation, placeAtCourseStart } from "./meetingPlaceMap";
 import MeetingPlaceMaps from "./MeetingPlaceMaps";
 import CoursePreparation from "./CoursePreparation";
 import { applyCourseRoute, type IndoorRouteChoice } from "./indoorCourseCatalog";
 import IndoorRouteNotice from "./IndoorRouteNotice";
 import CoursePreview, { CourseSummary } from "./CoursePreview";
 import { readMeetingChoices, rememberMeetingChoice } from "./meetingChoices";
-import { clearDraft, draftScope, draftVersion, readDraft, rememberSourceDraftDate, sourceMeetingDraftNamespace, writeDraft } from "./meetingDrafts";
+import { clearDraft, draftScope, draftVersion, readDraft, rememberSourceDraftDate, sameDraftContent, sourceMeetingDraftNamespace, writeDraft } from "./meetingDrafts";
+import { newClubMeeting } from "./meetingCopy";
 import MeetingDateTimePicker from "./MeetingDateTimePicker";
 import { isMeetingStartNotFuture, meetingStartMs, meetingDateTimeLabel, shiftMeetingTime } from "./meetingSchedule";
 import { revealFocusTarget } from "../../services/focusTarget";
@@ -140,7 +141,27 @@ export default function MeetingForm({
   const scope = draftNamespace
     ? `${draftNamespace}.${draftScope(initial, existing)}`
     : draftScope(initial, existing);
-  const [recovery] = useState(() => readDraft(scope));
+  const [choices] = useState(() => readMeetingChoices(choicesUid));
+  /** 새 모임은 지난번에 누른 실내·실외와 모임 종류를 골라 둔 채로 연다. */
+  const withChoices = (meeting: Meeting, recovered = false): Meeting => {
+    if (existing || reopen || conversion || meeting.venue) return meeting;
+    const kindId = !recovered && state.kinds.some((kind) => kind.active && kind.id === choices.kindId)
+      ? choices.kindId! : meeting.kindId;
+    const venue = choices.venue ?? "outdoor";
+    const time = !meeting.date && meeting.time === DEFAULT_TIME.outdoor ? DEFAULT_TIME[venue] : meeting.time;
+    return { ...meeting, kindId, venue, time,
+      joins: meeting.joins.map((join, index) => ({ ...join, time: index ? shiftMeetingTime(join.time, meeting.time, time) : time })) };
+  };
+  /** 입력하지 않은 새 모임의 값 — 이대로면 초안으로 남기지 않는다(#2629). */
+  const [untouched] = useState((): Meeting[] => existing || reopen || indoorFollowUp || conversion
+    ? [] : [withChoices(newClubMeeting()), { ...newClubMeeting(), venue: "outdoor" }]);
+  const [stored] = useState(() => readDraft(scope));
+  const [recovery] = useState((): typeof stored => {
+    const { meeting } = stored;
+    return meeting && untouched.some((blank) => sameDraftContent(meeting, blank)) ? {} : stored;
+  });
+  // 이 화면이 읽었거나 쓴 초안만 지운다 — 다른 탭에서 새로 쓴 초안은 건드리지 않는다.
+  const ownsDraft = useRef(!!stored.meeting);
   const isConversion = !!conversion;
   const externalOnly = conversion?.source.source.kind === "tour08";
   const [directChoice, setSourceDirect] = useState(recovery.sourceDirect ?? false);
@@ -150,17 +171,6 @@ export default function MeetingForm({
   const [baseRevision, setBaseRevision] = useState(recovery.baseRevision ?? initialRevision);
   const [editBaseline, setEditBaseline] = useState(() => recovery.editBase ?? (baseRevision === initialRevision ? initial : undefined));
   const stale = existing && initialRevision !== undefined && baseRevision !== initialRevision;
-  const [choices] = useState(() => readMeetingChoices(choicesUid));
-  /** 새 모임은 지난번에 누른 실내·실외와 모임 종류를 골라 둔 채로 연다. */
-  const withChoices = (meeting: Meeting): Meeting => {
-    if (existing || reopen || conversion || meeting.venue) return meeting;
-    const kindId = !recovery.meeting && state.kinds.some((kind) => kind.active && kind.id === choices.kindId)
-      ? choices.kindId! : meeting.kindId;
-    const venue = choices.venue ?? "outdoor";
-    const time = !meeting.date && meeting.time === DEFAULT_TIME.outdoor ? DEFAULT_TIME[venue] : meeting.time;
-    return { ...meeting, kindId, venue, time,
-      joins: meeting.joins.map((join, index) => ({ ...join, time: index ? shiftMeetingTime(join.time, meeting.time, time) : time })) };
-  };
   const { date: reviewedDate, time: reviewedTime, place: reviewedPlace } = initial;
   const reviewedStart = recovery.reviewedStart;
   const reviewedPlaceChanged = externalOnly && !!reviewedStart && reviewedStart.place !== reviewedPlace;
@@ -172,7 +182,7 @@ export default function MeetingForm({
       registrations: initial.registrations,
       notices: initial.notices,
     };
-    if (!externalOnly) return withChoices(recovered);
+    if (!externalOnly) return withChoices(recovered, true);
     const date = reviewedStart && reviewedStart.date !== reviewedDate ? reviewedDate : recovered.date;
     const time = reviewedStart && reviewedStart.time !== reviewedTime ? reviewedTime : recovered.time;
     const place = reviewedPlaceChanged ? reviewedPlace : recovered.place;
@@ -454,24 +464,31 @@ export default function MeetingForm({
   useEffect(() => {
     if (recovery.error || discardedRef.current) return;
     try {
-      writeDraft(
-        saveScope,
-        {
-          ...draft,
-          courseInfoVersion: 1,
-          courseStops: stopText
-            .split("\n")
-            .map((value) => value.trim())
-            .filter(Boolean),
-        },
-        baseRevision,
-        autoPlace.current ?? undefined,
-        indoorFollowUp ? indoorMinutes : undefined,
-        originalCourseId,
-        isConversion ? sourceDirect : undefined,
-        existing && baseRevision !== undefined ? editBaseline : undefined,
-        externalOnly ? { date: reviewedDate, time: reviewedTime, place: reviewedPlace } : undefined,
-      );
+      const meeting: Meeting = {
+        ...draft,
+        courseInfoVersion: 1,
+        courseStops: stopText
+          .split("\n")
+          .map((value) => value.trim())
+          .filter(Boolean),
+      };
+      if (untouched.some((blank) => sameDraftContent(meeting, blank))) {
+        if (ownsDraft.current) clearDraft(saveScope);
+        ownsDraft.current = false;
+      } else {
+        writeDraft(
+          saveScope,
+          meeting,
+          baseRevision,
+          autoPlace.current ?? undefined,
+          indoorFollowUp ? indoorMinutes : undefined,
+          originalCourseId,
+          isConversion ? sourceDirect : undefined,
+          existing && baseRevision !== undefined ? editBaseline : undefined,
+          externalOnly ? { date: reviewedDate, time: reviewedTime, place: reviewedPlace } : undefined,
+        );
+        ownsDraft.current = true;
+      }
       if (sourceNamespace && draft.date) rememberSourceDraftDate(sourceNamespace, draft.date);
       setSaveError(current => indoorFollowUp && current === changedCourseMessage ? current : "");
     } catch (failure) {
@@ -484,7 +501,7 @@ export default function MeetingForm({
         ),
       );
     }
-  }, [draft, stopText, saveScope, sourceNamespace, recovery.error, baseRevision, editBaseline, existing, firebaseServices, indoorFollowUp, indoorMinutes, originalCourseId, changedCourseMessage, isConversion, sourceDirect, externalOnly, reviewedDate, reviewedTime, reviewedPlace]);
+  }, [draft, stopText, untouched, saveScope, sourceNamespace, recovery.error, baseRevision, editBaseline, existing, firebaseServices, indoorFollowUp, indoorMinutes, originalCourseId, changedCourseMessage, isConversion, sourceDirect, externalOnly, reviewedDate, reviewedTime, reviewedPlace]);
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const hasCapacityPreview = capacityImpact !== undefined;
@@ -729,7 +746,7 @@ export default function MeetingForm({
   if (quickReopen) return (
     <section className="cp-form-panel">
       <h2>{draft.title}</h2>
-      <p>{[meetingVenueLabel(draft.venue), kindLabel(draft), draft.place, `${draft.capacity}${mt("명")}`, draft.courseSource?.name].filter(Boolean).join(" · ")}</p>
+      <p>{[meetingVenueLabel(draft.venue), kindLabel(draft), meetingPlaceText(draft), `${draft.capacity}${mt("명")}`, draft.courseSource?.name].filter(Boolean).join(" · ")}</p>
       <MeetingDateTimePicker
         id="reopen-date"
         label={requiredName(startLabel)}
@@ -800,7 +817,7 @@ export default function MeetingForm({
           </>}
           <p>
             {meetingVenueLabel(draft.venue)} · {meetingDateTimeLabel(draft.date, draft.time, locale)}
-            {indoor ? "" : ` · ${draft.place}`}
+            {indoor ? "" : ` · ${meetingPlaceText(draft)}`}
           </p>
           <CoursePreview
             meeting={completeDraft()}

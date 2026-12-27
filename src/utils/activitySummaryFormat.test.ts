@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import fixture from "../../shared/contracts/activity-summary-format.v3.6.json";
-import { activitySummaryTitle, formatActivityDistance, formatActivityDuration, formatActivityElevation, formatActivityPace, formatActivitySpeed, formatSwimPace } from "./activitySummaryFormat";
+import { activitySummaryTitle, formatActivityDistance, formatActivityDuration, formatActivityElevation, formatActivityPace, formatActivitySpeed, formatRecordDistance, formatSwimPace } from "./activitySummaryFormat";
 
 type Cases = readonly (readonly [number | null, string | null])[];
 const contract: Record<Exclude<keyof typeof fixture, "version">, Cases> = fixture as typeof fixture & Record<Exclude<keyof typeof fixture, "version">, Cases>;
@@ -32,6 +32,12 @@ describe("FU.14 activity summary formatting", () => {
       expect(formatSwimPace(meters, seconds)).toBeNull();
     }
   });
+
+  it.each([["Workout", 0, null], ["Yoga", null, null], ["NordicSki", 12_000, "12.00 km"], ["Ride", 0, "0.00 km"], ["Run", 0, "0.00 km"], ["Swim", 0, "0 m"], ["", 0, "0.00 km"]])(
+    "treats zero distance as missing only for other sports (%s, %s)", (type, meters, expected) => {
+      expect(formatRecordDistance(type, meters)?.text ?? null).toBe(expected);
+    },
+  );
 
   it("keeps sub-kilometer distance, zero, and clock rollover distinct", () => {
     expect(formatActivityDistance(491)?.text).toBe("0.49 km");

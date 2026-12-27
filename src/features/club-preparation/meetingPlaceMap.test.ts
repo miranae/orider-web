@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createSeed, type Meeting } from './domain';
-import { COURSE_START_PLACE, courseStartPlaceText, kakaoMapUrl, meetingPlaceTarget, missingCourseStartLocation, naverMapUrl, placeAtCourseStart, placeSearchText } from './meetingPlaceMap';
+import { COURSE_START_PLACE, courseStartPlaceText, kakaoMapUrl, meetingPlaceTarget, meetingPlaceText, missingCourseStartLocation, naverMapUrl, placeAtCourseStart, placeSearchText } from './meetingPlaceMap';
 
 const PIN = '모임 집결 장소';
 const withCourse: Meeting = {
@@ -54,6 +54,24 @@ describe('집결 장소 지도 링크', () => {
     const target = meetingPlaceTarget({ ...withCourse, place: '37.51170, 126.99460' })!;
     expect(kakaoMapUrl(target, PIN)).toBe(`https://map.kakao.com/link/map/${path(PIN)},37.5117,126.9946`);
     expect(naverMapUrl(target)).toBeUndefined();
+  });
+
+  it('예전 모임에 남은 좌표 글자는 숫자 대신 출발 지점 이름이나 지도에 표시된 장소로 보여 준다', () => {
+    const saved = '37.51170, 126.99460';
+    expect(meetingPlaceText({ ...withCourse, place: saved })).toBe('코스 출발 지점');
+    expect(meetingPlaceText({ ...namedStart, place: saved })).toBe('반포 세빛섬');
+    // 저장할 때 소수점 다섯 자리로 줄어 실제 출발 지점과 조금 어긋난다.
+    const precise = { ...withCourse.courseTrack!, points: [{ lat: 37.511704, lon: 126.994596 }, { lat: 37.512, lon: 126.995 }] };
+    expect(meetingPlaceText({ ...withCourse, courseTrack: precise, place: saved })).toBe('코스 출발 지점');
+    expect(meetingPlaceText({ ...withCourse, place: '37.60000, 127.10000' })).toBe('지도에 표시된 장소');
+    expect(meetingPlaceText({ ...withCourse, courseTrack: undefined, place: saved })).toBe('지도에 표시된 장소');
+  });
+
+  it('이름으로 적은 곳과 지도 링크가 없는 합류 지점의 좌표는 적은 그대로 보여 준다', () => {
+    const meeting = { ...withCourse, place: '사당역 4번 출구' };
+    expect(meetingPlaceText(meeting)).toBe('사당역 4번 출구');
+    expect(meetingPlaceText(meeting, '37.51170, 126.99460')).toBe('코스 출발 지점');
+    expect(meetingPlaceText(meeting, '37.60000, 127.10000')).toBe('37.60000, 127.10000');
   });
 
   it('이름의 쉼표와 빗금은 링크를 나누지 않게 띄어 쓴다', () => {

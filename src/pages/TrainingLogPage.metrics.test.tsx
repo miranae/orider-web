@@ -8,7 +8,7 @@ import TrainingLogPage, {LogDayCell} from "./TrainingLogPage";
 import * as planOverlay from "../features/training/plan/usePlanRecordOverlay";
 import type {Activity} from "@shared/types";
 import { clearStoredActivitySummaryReads } from "../hooks/useStoredActivitySummaries";
-import { planCalendarDate, planMonthBounds } from "@shared/training/planDate";
+import { planCalendarDate, planDayKey, planMonthBounds } from "@shared/training/planDate";
 
 const state = vi.hoisted(() => ({ mobile: false, user: { uid: "rider" } as { uid: string; isAnonymous?: boolean } | null }));
 vi.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ user: state.user }) }));
@@ -207,6 +207,25 @@ it("개별 미확인 거리·시간은 실제 영 기록과 구분한다", async
   expect(missing).toHaveTextContent("—");
   expect(missing).not.toHaveTextContent("0.00 km");
   expect(missing).not.toHaveTextContent("0:00");
+});
+
+it.each([
+  ["모바일 목록", true, ""],
+  ["모바일 날짜 상세", true, `?view=calendar&day=${planDayKey(startTime)}`],
+  ["데스크톱 달력", false, ""],
+])("거리 없는 운동의 거리 0은 표시하지 않고 실제 거리는 남긴다 (%s)", async (_view, mobile, query) => {
+  state.mobile = mobile;
+  const docs = [["Workout", "근력"], ["NordicSki", "스키"]].map(([type, description], index) => ({
+    id: type, data: () => ({ userId: "rider", startTime: startTime + index * 7200000, type, description, summary: { distance: 0, ridingTimeMillis: 3600000 } }),
+  }));
+  vi.mocked(getDocs).mockReset().mockResolvedValue({ docs: [], empty: true } as never)
+    .mockResolvedValueOnce({ docs, empty: false } as never);
+  storeMetrics({ Workout: { distanceKm: 0, durationSec: 3600 }, NordicSki: { distanceKm: 12, durationSec: 3600 } });
+  render(<MemoryRouter initialEntries={[`/${query}`]}><TrainingLogPage /></MemoryRouter>);
+  const row = (name: string) => screen.getByRole("button", { name: new RegExp(name) });
+  await waitFor(() => expect(row("스키")).toHaveTextContent("12.00 km"));
+  expect(row("근력")).not.toHaveTextContent("0.00 km");
+  expect(row("근력")).not.toHaveAccessibleName(/0\.00 km/);
 });
 
 it.each([false, true])("월 경계 대표 후보를 첫 조회에 확보하고 방문 순서와 무관하며 재방문 읽기를 늘리지 않는다 (mobile=%s)", async (mobile) => {

@@ -1,4 +1,4 @@
-import { activitySummaryTitle, formatActivityDistance, formatActivityDuration } from "../../utils/activitySummaryFormat";
+import { activitySummaryTitle, formatActivityDuration, formatRecordDistance } from "../../utils/activitySummaryFormat";
 import { storedDurationSeconds, useStoredActivitySummaries } from "../../hooks/useStoredActivitySummaries";
 import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import CoachDetailSection from "../../features/fitness/components/CoachDetailSection";
@@ -219,7 +219,7 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
     const discipline = getDiscipline(a.type);
     const dateStr = t("mobileLog.dateMonthDay", { month: d.getUTCMonth() + 1, day: d.getUTCDate() });
     const summary = storedSummary(a);
-    const distance = formatActivityDistance(summary.distance, getDiscipline(a.type));
+    const distance = formatRecordDistance(a.type, summary.distance);
     const tmStr = formatActivityDuration(storedDurationSeconds(summary));
     const pwVal = summary.averagePower;
     const pw = pwVal ? `${Math.round(pwVal)}W` : "";
@@ -415,7 +415,7 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
                 const icon = disc ? <SportIcon sport={disc} size={ICON_SIZE.lg} /> : <ActivityIcon size={ICON_SIZE.lg} aria-hidden="true" />;
                 const color = getDisciplineColor(disc);
                 const summary = storedSummary(a);
-                const distance = formatActivityDistance(summary.distance, getDiscipline(a.type));
+                const distance = formatRecordDistance(a.type, summary.distance);
                 const tmStr = formatActivityDuration(storedDurationSeconds(summary));
                 const { value: tss, estimated: tssEstimated } = estimateActivityTss(a, ftp);
                 return (

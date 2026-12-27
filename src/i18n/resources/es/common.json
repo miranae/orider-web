@@ -437,7 +437,12 @@
     "routePreviewTitle": "Vista previa de la ruta",
     "routePreviewDescription": "El mapa no está disponible, así que solo se muestra la línea de la ruta.",
     "unavailableTitle": "No se pudo preparar el mapa",
-    "unavailableDescription": "Los datos de la ruta siguen disponibles."
+    "unavailableDescription": "Los datos de la ruta siguen disponibles.",
+    "gestureHint": {
+      "touch": "Usa dos dedos para mover el mapa",
+      "scrollCtrl": "Usa Ctrl + desplazamiento para hacer zoom en el mapa",
+      "scrollCmd": "Usa ⌘ + desplazamiento para hacer zoom en el mapa"
+    }
   },
   "designTheme": {
     "default": "Predeterminado",
