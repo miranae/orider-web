@@ -22,7 +22,7 @@ import { ICON_SIZE } from "../../theme/tokens/icon";
 import type { CourseSource, Meeting, MeetingVenue, State } from "./domain";
 import { courseFitsVenue, hasCourse, meetingCourseIssue } from "./domain";
 import { clearCourse, courseStartPoint } from "./meetingCoursePlan";
-import { COURSE_START_PLACE, courseStartPlaceText, kakaoMapUrl, meetingPlaceTarget, missingCourseStartLocation, placeAtCourseStart } from "./meetingPlaceMap";
+import { COURSE_START_PLACE, courseStartPlaceText, kakaoMapUrl, meetingPlaceTarget, meetingPlaceText, missingCourseStartLocation, placeAtCourseStart } from "./meetingPlaceMap";
 import MeetingPlaceMaps from "./MeetingPlaceMaps";
 import CoursePreparation from "./CoursePreparation";
 import { applyCourseRoute, type IndoorRouteChoice } from "./indoorCourseCatalog";
@@ -729,7 +729,7 @@ export default function MeetingForm({
   if (quickReopen) return (
     <section className="cp-form-panel">
       <h2>{draft.title}</h2>
-      <p>{[meetingVenueLabel(draft.venue), kindLabel(draft), draft.place, `${draft.capacity}${mt("명")}`, draft.courseSource?.name].filter(Boolean).join(" · ")}</p>
+      <p>{[meetingVenueLabel(draft.venue), kindLabel(draft), meetingPlaceText(draft), `${draft.capacity}${mt("명")}`, draft.courseSource?.name].filter(Boolean).join(" · ")}</p>
       <MeetingDateTimePicker
         id="reopen-date"
         label={requiredName(startLabel)}
@@ -800,7 +800,7 @@ export default function MeetingForm({
           </>}
           <p>
             {meetingVenueLabel(draft.venue)} · {meetingDateTimeLabel(draft.date, draft.time, locale)}
-            {indoor ? "" : ` · ${draft.place}`}
+            {indoor ? "" : ` · ${meetingPlaceText(draft)}`}
           </p>
           <CoursePreview
             meeting={completeDraft()}

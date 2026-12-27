@@ -21,6 +21,7 @@ import { useEmbeddedBackTo, useEmbeddedHostCapabilities, useEmbeddedMode, useEmb
 import MeetingInviteShare from "../../features/club-preparation/MeetingInviteShare";
 import MeetingDiscord from "../../features/club-preparation/MeetingDiscord";
 import MeetingPlaceMaps from "../../features/club-preparation/MeetingPlaceMaps";
+import { meetingPlaceText } from "../../features/club-preparation/meetingPlaceMap";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Pencil, RefreshCw, Users } from "lucide-react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -910,7 +911,7 @@ function ServerMeetingDetail({
           <span>
             <MapPin size={ICON_SIZE.md} aria-hidden="true" />
             {extraJoins && <span>{clubText("departureSummary.common_label")} ·</span>}
-            <span className="cp-meeting-place">{meeting.place}</span>
+            <span className="cp-meeting-place">{meetingPlaceText(meeting)}</span>
             {departureAllowed && meeting.venue !== "indoor" && <MeetingPlaceMaps meeting={meeting} />}
           </span>
           {internal && <span>
@@ -1074,7 +1075,7 @@ function ServerMeetingDetail({
                       </option>
                       {meeting.joins.map((join) => (
                         <option key={join.id} value={join.id}>
-                          {join.time} {join.place}
+                          {join.time} {meetingPlaceText(meeting, join.place)}
                         </option>
                       ))}
                     </Select>
@@ -1176,7 +1177,7 @@ function ServerMeetingDetail({
             <h2>{clubText("clubMeetingPageCopy.meeting_and_preparation")}</h2>
             {extraJoins && meeting.joins.map((join) => (
               <p key={join.id}>
-                {join.time} · {join.place}
+                {join.time} · {meetingPlaceText(meeting, join.place)}
               </p>
             ))}
             {meeting.parking && <p>{meeting.parking}</p>}
@@ -1339,7 +1340,7 @@ function ServerMeetingDetail({
               ].map((join) => (
                 <section className="cp-announcement" key={join.id}>
                   <h3>
-                    {join.time} {join.place}
+                    {join.time} {meetingPlaceText(meeting, join.place)}
                   </h3>
                   {meeting.registrations
                     .filter(
