@@ -130,6 +130,11 @@ describe("기록·근거 없음 문구", () => {
     expect(hrefOf(/기록을 연결하고 훈련 기준을 설정해 주세요/)).toContain("/settings/connections");
   });
 
+  it("앱 임베드의 러닝 분석 준비 문구는 글자 그대로 둔다", () => {
+    inApp(<RunRecordsSummary evidence={run} readiness />);
+    expect(hrefOf(/기록을 연결하고 훈련 기준을 설정해 주세요/)).toBeNull();
+  });
+
   it("사이클 실측 근거 없음 문구를 누르면 연결 화면으로 간다", () => {
     web(<CyclingAbilityCard compact cycling={null} />);
     expect(hrefOf("측정된 구간 근거 없음")).toContain("/settings/connections");

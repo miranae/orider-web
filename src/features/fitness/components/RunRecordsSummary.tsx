@@ -36,7 +36,7 @@ export default function RunRecordsSummary({ evidence, readiness = false, sourceB
   return <Shell data-testid="K5-4">
     {!bare && <Text as="h2" variant="title">{t(readiness ? "runReadiness.title" : "runRecords.title")}</Text>}
     {/* 기록이 부족하다는 문구를 누르면 기록을 들여오는 연결 화면으로 간다(훈련 기준은 아래 버튼). */}
-    {readiness && !bare && <Text as="p" variant="body" tone="secondary"><Resolvable resolve={{ to: "/settings/connections" }}>{t("runReadiness.body")}</Resolvable></Text>}
+    {readiness && !bare && <Text as="p" variant="body" tone="secondary"><Resolvable resolve={inApp ? undefined : { to: "/settings/connections" }}>{t("runReadiness.body")}</Resolvable></Text>}
     {!readiness && qualified.length === 0 && <Text as="p" variant="bodySmall" tone="secondary">{t(evidence.unverifiedRecords?.length ? "runRecords.unverified" : "runRecords.none")}</Text>}
     {qualified.length > 0 && (["5km", "10km"] as const).map(distance => {
       const best = qualified.filter(record => record.distance === distance).sort((a, b) => a.seconds - b.seconds)[0];
