@@ -75,8 +75,10 @@ export function MeetingContinuation({ groupId, eventId, leader, completed }: {
   </Card>;
 }
 
-export function MeetingRecordings({ groupId, eventId, uid, publicClubUrl, allowShare, refreshKey }: {
+export function MeetingRecordings({ groupId, eventId, uid, publicClubUrl, allowShare, pauseShare, refreshKey }: {
   groupId: string; eventId: string; uid: string; publicClubUrl?: string; allowShare: boolean;
+  /** 새 공유 시작만 막는다. 다시 만들지 않으므로 열린 크루 카드 대화상자는 남는다(#2652). */
+  pauseShare?: boolean;
   /** 바뀌면 결과를 다시 읽는다. 다시 만들지 않으므로 열린 크루 카드 대화상자는 남는다(#2650). */
   refreshKey?: string;
 }) {
@@ -114,7 +116,7 @@ export function MeetingRecordings({ groupId, eventId, uid, publicClubUrl, allowS
         {rideIds.length === 1 ? t("journey.viewRecording") : t("journey.viewRecordingNumber", { number: index + 1 })}
       </Link>)}
       {allowShare && <MeetingRecapShare key={eventId} eventId={eventId} uid={uid} publicClubUrl={publicClubUrl}
-        canOpen={!!recap && recap !== "error" && recap.state === "ready"} refreshKey={refreshKey} />}
+        canOpen={!pauseShare && !!recap && recap !== "error" && recap.state === "ready"} refreshKey={refreshKey} />}
     </Stack>
   </Card>;
 }

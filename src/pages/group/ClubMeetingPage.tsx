@@ -1139,7 +1139,7 @@ function ServerMeetingDetail({
           )}
           {completed && <MeetingRecordings key={JSON.stringify([locationKey, data.eventId])}
             refreshKey={JSON.stringify([data.completion?.state, data.snapshotSignalVersion])}
-            groupId={data.groupId} eventId={data.eventId} uid={uid} allowShare={visible && !busy}
+            groupId={data.groupId} eventId={data.eventId} uid={uid} allowShare={visible} pauseShare={busy}
             publicClubUrl={publicClub ? `${window.location.origin}/${en ? "en" : "ko"}/club/${encodeURIComponent(data.groupId)}` : undefined} />}
           {showResultsCard && (
             <Card id="results" ref={resultsRef}>
