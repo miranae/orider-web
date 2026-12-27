@@ -27,6 +27,7 @@ const control = vi.hoisted(() => ({
   getRecap: vi.fn(),
   role: "member" as string | null,
   data: null as ClubMeetingSnapshot | null,
+  error: null as unknown,
   reload: vi.fn(),
   retryRole: vi.fn(),
   loadOlderNotices: vi.fn(),
@@ -57,7 +58,7 @@ vi.mock("../../features/club-preparation/useClubMeeting", () => ({
   useClubMeeting: () => ({
     data: control.data,
     loading: false,
-    error: null,
+    error: control.error,
     reload: control.reload,
     refreshCurrentPage: control.reload,
     loadOlderNotices: control.loadOlderNotices,
@@ -158,6 +159,7 @@ beforeEach(() => {
   localStorage.clear();
   control.role = "member";
   control.data = null;
+  control.error = null;
   control.form = null;
   vi.clearAllMocks();
   control.reload.mockReset().mockResolvedValue(undefined);
@@ -1099,6 +1101,24 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(await screen.findByRole("button", { name: "크루 카드 공유" })).toBeVisible();
     expect(aggregating).not.toBeInTheDocument();
     expect(vi.mocked(track).mock.calls.filter(([event]) => event === "club_meeting_result_view")).toHaveLength(1);
+  });
+
+  it("모임 정보 재조회가 일시 실패해도 열린 크루 카드 대화상자를 유지하고 새 공유 버튼만 숨긴다", async () => {
+    fixture(false, true);
+    control.getRecap.mockResolvedValue({
+      state: "ready", resultRevision: 1, club: { name: "Club", logo: null },
+      meeting: { title: "Weekend ride", date: "2026-12-06" }, verifiedCount: 1,
+      publicRiders: [], nameOnlyRiders: [], hiddenCount: 1,
+    });
+    const { rerenderPage } = show("detail");
+    fireEvent.click(await screen.findByRole("button", { name: "크루 카드 공유" }));
+    fireEvent.click(await screen.findByRole("button", { name: "스토리 9:16" }));
+
+    control.error = new Error("temporarily unavailable");
+    await act(async () => rerenderPage());
+
+    expect(screen.getByRole("button", { name: "스토리 9:16" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "크루 카드 공유" })).not.toBeInTheDocument();
   });
 
   it.each([
