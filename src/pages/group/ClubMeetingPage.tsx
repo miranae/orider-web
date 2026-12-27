@@ -1137,7 +1137,8 @@ function ServerMeetingDetail({
           ) : (
             <p style={introductionStyle}>{meeting.description}</p>
           )}
-          {completed && <MeetingRecordings key={JSON.stringify([locationKey, data.completion?.state, data.snapshotSignalVersion])}
+          {completed && <MeetingRecordings key={JSON.stringify([locationKey, data.eventId])}
+            refreshKey={JSON.stringify([data.completion?.state, data.snapshotSignalVersion])}
             groupId={data.groupId} eventId={data.eventId} uid={uid} allowShare={visible && !busy}
             publicClubUrl={publicClub ? `${window.location.origin}/${en ? "en" : "ko"}/club/${encodeURIComponent(data.groupId)}` : undefined} />}
           {showResultsCard && (
