@@ -754,6 +754,8 @@ export default function MobileFitnessPage({
 }) {
   const { t } = useTranslation("dashboard");
   const { t: trainingT } = useTranslation("training");
+  // 앱 컨디션은 `embedded` prop 없이 이 화면을 그리므로 앱 여부는 서비스 범위로도 판정한다.
+  const inApp = useFirebaseServices().scope === "embedded";
   const [chartViews, setChartViews] = useState<Partial<Record<MobileFitnessData["discipline"], "trend" | "years" | "activities">>>({});
   const chartView = chartViews[data.discipline] ?? "trend";
   // 휴대폰 컨디션 추이는 6주·1년 두 기간만 둔다.
@@ -868,7 +870,7 @@ export default function MobileFitnessPage({
   const runCurveContent = ((part === "condition" || mobileAnalysis) && data.discipline === "run" && sectionState.derived === "ready" && <SectionCard specId="K5-2-3" title={t("fitness:criticalPace.title")}>
             {runPaceCurve && (runPaceCurve.recent28.length > 0 || runPaceCurve.prev28.length > 0)
               ? <CriticalPaceCurve stableSelection={!embedded} recentPoints={runPaceCurve.recent28} prevPoints={runPaceCurve.prev28} />
-              : <Text as="p" variant="bodySmall" tone="secondary"><Resolvable resolve={embedded ? undefined : { to: "/settings/connections" }}>{t("fitness:criticalPace.unavailable")}</Resolvable></Text>}
+              : <Text as="p" variant="bodySmall" tone="secondary"><Resolvable resolve={embedded || inApp ? undefined : { to: "/settings/connections" }}>{t("fitness:criticalPace.unavailable")}</Resolvable></Text>}
           </SectionCard>);
   const modelContent = (<>
           {part === "analysis" && embedded && isBike && <BikePerformanceSummaryCard compact={!embedded} part="analysis" decision={data.thresholdDecision} pdc={data.pdcSummary} weightKg={data.weightKg} />}
@@ -919,7 +921,7 @@ export default function MobileFitnessPage({
           {sectionState.derived === "ready" && !runReadiness && !data.threshold && (data.discipline === "run" || data.discipline === "swim") && (
             <SectionCard>
               {/* 내 체력 화면 — 기준값 없음 문구를 누르면 비어 있는 칸으로 간다. */}
-              <Text variant="body"><Resolvable resolve={{ to: data.discipline === "run" ? thresholdSettingsHref("run", FOCUS_TARGETS.thresholdPace) : thresholdSettingsHref("swim", FOCUS_TARGETS.css) }}>
+              <Text variant="body"><Resolvable resolve={inApp ? undefined : { to: data.discipline === "run" ? thresholdSettingsHref("run", FOCUS_TARGETS.thresholdPace) : thresholdSettingsHref("swim", FOCUS_TARGETS.css) }}>
                 {t(data.discipline === "run" ? "mobileFitness.thresholdMissingRun" : "mobileFitness.thresholdMissingSwim")}
               </Resolvable></Text>
             </SectionCard>
@@ -970,7 +972,7 @@ export default function MobileFitnessPage({
           {sectionState.derived === "ready" && !runReadiness && !showZones && (data.discipline === "run" || data.discipline === "swim") && (
             <SectionCard>
               {/* 심박존이 없다는 문구를 누르면 그 종목의 LTHR 칸으로 간다(앱 임베드는 용어 설명 그대로). */}
-              <Text variant="body">{embedded ? <GlossaryText>{t("mobileFitness.hrZonesMissing")}</GlossaryText>
+              <Text variant="body">{embedded || inApp ? <GlossaryText>{t("mobileFitness.hrZonesMissing")}</GlossaryText>
                 : <Resolvable resolve={{ to: thresholdSettingsHref(data.discipline === "swim" ? "swim" : "run", FOCUS_TARGETS.lthr) }}>{t("mobileFitness.hrZonesMissing")}</Resolvable>}</Text>
             </SectionCard>
           )}
@@ -979,7 +981,7 @@ export default function MobileFitnessPage({
           {sectionState.derived === "ready" && isBike && !showZones && !data.threshold && !(mobileAnalysis && data.powerCurve && (mobileCurveBlock ? !needsSufficiencyCard(data.activityWindowSufficiency!, mobileCurveBlock) && data.powerCurve.length > 0 : data.powerCurve.length >= 2)) && (
             <div style={{ padding: "var(--space-8) var(--space-4)", textAlign: "center", fontSize: "var(--fs-sm)", color: "var(--ink-3)" }}>
               {/* FTP 가 없어 분석할 수 없다는 문구를 누르면 FTP 칸으로 간다(앱 임베드는 용어 설명 그대로). */}
-              {embedded ? <GlossaryText>{t("mobileFitness.analysisInsufficient")}</GlossaryText>
+              {embedded || inApp ? <GlossaryText>{t("mobileFitness.analysisInsufficient")}</GlossaryText>
                 : <Resolvable resolve={{ to: thresholdSettingsHref("bike", FOCUS_TARGETS.ftp) }}>{t("mobileFitness.analysisInsufficient")}</Resolvable>}
             </div>
           )}

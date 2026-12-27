@@ -264,7 +264,7 @@ function FitnessViewContent({ embedded = false, part = "all", model, thresholdsS
   // 훈련 상태 실패 문구를 눌러 다시 불러온다. 불러오는 중에는 거듭 눌러도 새 요청을 내지 않는다.
   const retryTrainingDecision = () => { if (!trainingDecision.loading) trainingDecision.refresh(); };
   const currentStatusSlot = discipline !== "tri" && currentPoint ? getRuntimeConfig().trainingDecisionCanonicalEnabled && !trainingDecision.envelope
-    ? <Text as="p" variant="bodySmall" tone="secondary"><Resolvable resolve={trainingDecision.paused ? undefined : trainingStatusResolve(trainingDecision.display, retryTrainingDecision, !embedded)}>{t(trainingDecision.paused ? "trainingStatus.state.paused" : trainingDecision.display === "error" ? "trainingStatus.state.error" : trainingDecision.display === "empty" ? "trainingStatus.state.empty" : "trainingStatus.state.loading")}</Resolvable></Text>
+    ? <Text as="p" variant="bodySmall" tone="secondary"><Resolvable resolve={trainingDecision.paused ? undefined : trainingStatusResolve(trainingDecision.display, retryTrainingDecision, !embedded && !embeddedApp)}>{t(trainingDecision.paused ? "trainingStatus.state.paused" : trainingDecision.display === "error" ? "trainingStatus.state.error" : trainingDecision.display === "empty" ? "trainingStatus.state.empty" : "trainingStatus.state.loading")}</Resolvable></Text>
     : <TrainingStatusCard embedded presentation={part === "condition" ? "story" : "compact"}
     tsb={currentPoint.tsb} ctl={currentPoint.ctl} atl={currentPoint.atl} ctlRampPerWeek={ctlRampPerWeek}
     sport={discipline} decision={trainingDecision.envelope} decisionDisplay={trainingDecision.display}
