@@ -19,6 +19,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useTrainingDecision } from "../hooks/useTrainingDecision";
 import { useSearchParams } from "react-router-dom";
+import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
 
 import { isNegligibleActivitySummary } from "@shared/training/activityLoad";
 import { classifyGaps, computeExpectedCurve, computeOutdoorPacingGuide, type GapEntry } from "@shared/training/expectedPower";
@@ -109,6 +110,8 @@ export function FitnessView({ thresholdsSlot, ...props }: FitnessViewProps) {
 }
 
 function FitnessViewContent({ embedded = false, part = "all", model, thresholdsSlot, hasThresholdSettings = Boolean(thresholdsSlot) }: FitnessViewProps) {
+  // 앱 컨디션(FitnessSurface)은 `embedded` prop 없이 이 화면을 그리므로 앱 여부는 임베드 문맥으로 판정한다.
+  const embeddedApp = useEmbeddedMode();
   const [chartView, setChartView] = useState<"trend" | "years" | "activities">("trend");
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
   // 기간 파워 비교는 이 플래그가 켜진 환경에서만 조회된다. 꺼져 있으면 분석은 기존 28일 파워 커브를 보여준다.
@@ -432,6 +435,12 @@ function FitnessViewContent({ embedded = false, part = "all", model, thresholdsS
     }
   }
 
+  // 앱 임베드에는 웹 연결·스토어·가져오기로 나가는 버튼을 두지 않고 안내 글만 남긴다.
+  const noActivityActions = embeddedApp ? undefined : [
+    ...(part === "condition" ? [{ label: "Google Play", variant: "primary" as const, href: ORIDER_PLAY_STORE_URL }, { label: "App Store", variant: "secondary" as const, href: ORIDER_APP_STORE_URL }, { label: t("empty.importHistory"), variant: "secondary" as const, href: "/athlete/me/activities?import=1" }] : []),
+    { label: t("empty.connectStrava"), variant: "primary" as const, href: "/settings/connections" },
+  ];
+
   // 코치 분석은 최근 기록이 없어도 연다 — 이전 기간에만 기록이 있으면 180일·1년 비교로 볼 수 있다.
   if (!hasSufficiency && renderMobile && !analysisView && activities.length === 0 && fitnessData.length === 0 && !currentPoint && model.pmcHistoryPoints.length === 0) {
     return (
@@ -443,10 +452,7 @@ function FitnessViewContent({ embedded = false, part = "all", model, thresholdsS
           icon="📈"
           title={t("empty.noActivities")}
           description={t("empty.hint")}
-          actions={[
-            ...(part === "condition" ? [{ label: "Google Play", variant: "primary" as const, href: ORIDER_PLAY_STORE_URL }, { label: "App Store", variant: "secondary" as const, href: ORIDER_APP_STORE_URL }, { label: t("empty.importHistory"), variant: "secondary" as const, href: "/athlete/me/activities?import=1" }] : []),
-            { label: t("empty.connectStrava"), variant: "primary", href: "/settings/connections" },
-          ]}
+          actions={noActivityActions}
         />
         {!embedded && thresholdsSlot}
       </div>
@@ -705,10 +711,7 @@ function FitnessViewContent({ embedded = false, part = "all", model, thresholdsS
             icon="📈"
             title={t("empty.noActivities")}
             description={t("empty.hint")}
-            actions={[
-              ...(part === "condition" ? [{ label: "Google Play", variant: "primary" as const, href: ORIDER_PLAY_STORE_URL }, { label: "App Store", variant: "secondary" as const, href: ORIDER_APP_STORE_URL }, { label: t("empty.importHistory"), variant: "secondary" as const, href: "/athlete/me/activities?import=1" }] : []),
-            { label: t("empty.connectStrava"), variant: "primary", href: "/settings/connections" },
-            ]}
+            actions={noActivityActions}
           />
           {!embedded && thresholdsSlot}
         </div>
