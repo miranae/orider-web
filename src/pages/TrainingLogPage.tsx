@@ -511,7 +511,8 @@ export default function TrainingLogPage({ recordsOnly = false }: { recordsOnly?:
   const planOverlayRead = usePlanRecordOverlay(recordsOnly ? undefined : user?.uid, sportFilter);
   const planOverlay = recordsOnly ? { ...planOverlayRead, state: "ready" as const, plans: NO_PLANS } : planOverlayRead;
   // 부하 미확인 문구를 누르면 그 종목의 부하 기준값 칸(FTP·역치 페이스·CSS)으로 간다. 전체 보기면 훈련 설정으로.
-  const loadFix = { to: sportFilter === "all" ? "/settings/training" : loadThresholdHref(sportFilter) };
+  // 두 곳 모두 웹 설정에만 있다 — 앱 임베드에서는 글자 그대로.
+  const loadFix = embedded ? undefined : { to: sportFilter === "all" ? "/settings/training" : loadThresholdHref(sportFilter) };
   const planByMonth = planOverlay.plans;
   const setSportFilter = (sport: string) => {
     const next = new URLSearchParams(importParams);
