@@ -6,7 +6,7 @@ import { Button, Card, Chip, Disclosure, IconButton } from "../../theme/componen
 import { hasCourse, type Meeting } from "./domain";
 import ClubCourseMap from "./ClubCourseMap";
 import CourseStartLink from "./CourseStartLink";
-import { meetingPlaceTarget } from "./meetingPlaceMap";
+import { meetingPlaceTarget, meetingPlaceText } from "./meetingPlaceMap";
 import "./coursePreview.css";
 import { checkpointTypeLabel, twoDecimals } from "./checkpointPresentation";
 import { MeetingSegmentCards } from "./MeetingSegments";
@@ -77,7 +77,7 @@ export default function CoursePreview({
   );
   const stops = meeting.courseStops?.length
     ? meeting.courseStops
-    : [meeting.place, mt("주요 경유지 준비 중")];
+    : [meetingPlaceText(meeting), mt("주요 경유지 준비 중")];
   const highlights = meeting.courseHighlights || (descriptionMode === "full" ? meeting.description : "");
   // 모임 상세의 참가자에게는 아직 준비되지 않은 칸의 빈 안내를 되풀이하지 않는다.
   const showEmpty = descriptionMode === "full" || !!onEdit;

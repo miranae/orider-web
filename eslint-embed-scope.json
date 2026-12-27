@@ -473,6 +473,7 @@
   "src/features/club-preparation/meetingSourceReviewPlan.ts",
   "src/features/club-preparation/meetingSourceSubmission.ts",
   "src/features/club-preparation/meetingText.ts",
+  "src/features/club-preparation/placeCoordinates.ts",
   "src/features/club-preparation/segmentCatalog.ts",
   "src/features/club-preparation/share/MeetingRecapShare.tsx",
   "src/features/club-preparation/share/MeetingRecapShareDialog.tsx",

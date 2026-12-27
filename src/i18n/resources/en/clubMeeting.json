@@ -280,6 +280,7 @@
   "지도 앱에서 검색되는 이름 그대로 적어 주세요. 예: 반포한강공원 세빛섬": "Enter the name exactly as a map app finds it, e.g. Banpo Hangang Park Some Sevit",
   "참석자는 아래 지도 버튼으로 이 이름을 찾아요. 눌러서 맞는 곳이 나오는지 확인해 보세요.": "Riders will look up this name with the map buttons below. Tap them to check the right place comes up.",
   "코스 출발 지점": "Course start",
+  "지도에 표시된 장소": "Place shown on the map",
   "코스 출발 지점에서 모여요": "Meet at the course start",
   "카카오맵은 출발 지점 위치 그대로, 네이버 지도는 이 이름으로 찾아요. 눌러서 맞는지 확인해 보세요.": "Kakao Map opens the exact start spot, and Naver Map searches this name. Tap them to check.",
   "출발 지점에 따로 붙은 이름이 없어 「코스 출발 지점」으로 보여요. 참석자는 카카오맵에서 정확한 위치를 봐요.": "The start has no name of its own, so it shows as \"Course start\". Riders see the exact spot in Kakao Map.",
