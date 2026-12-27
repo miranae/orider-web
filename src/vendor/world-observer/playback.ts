@@ -113,6 +113,7 @@ export function courseLine(course: ObserverCourse) {
   }
   return {
     loop,
+    pointAt,
     step,
     /** 코스 밖으로 나간 거리를 순환 코스는 접고, 아니면 끝에서 멈춘다. */
     wrap: (courseM: number) => loop && length > 0 ? ((courseM % length) + length) % length : Math.min(length, Math.max(0, courseM)),
@@ -218,12 +219,28 @@ export function createPlayback(course: ObserverCourse | null, {strictPresence = 
   let offset = -Infinity;
   let serverSeen = -Infinity;
 
-  /** 새 표본의 진행 방향. 뚜렷이 이어진 이동이 먼저이고, 아니면 heading, 둘 다 없으면 그대로다. */
-  function direction(track: Track, rider: PlaybackInput, speed: number, courseM: number | null) {
+  /** 두 표본 사이에 코스 끝을 거쳐 돌아올 수 있으면 그 끝의 위치를 준다. */
+  function turnEnd(a: Sample, m: number, speed: number, t: number) {
+    if (!course || !line || line.loop || a.courseM === null) return null;
+    const end = a.reverse ? 0 : course.distanceM;
+    const distance = Math.abs(end - a.courseM) + Math.abs(end - m);
+    return distance <= Math.max(a.speed, speed) * (t - a.t) / 1000 + STEP_M ? end : null;
+  }
+
+  /** 반환점에서는 반대 방향 heading 을, 그 밖에서는 이어진 이동을 먼저 본다. */
+  function direction(track: Track, rider: PlaybackInput, speed: number, courseM: number | null, t: number) {
     const last = track.samples[track.samples.length - 1];
     const before = last?.reverse ?? false;
     if (!line || courseM === null || speed <= MOVING_MPS) return before;
+    const bearing = line.bearing(courseM);
+    const difference = rider.headingDeg == null || bearing === null ? NaN : angleBetween(rider.headingDeg, bearing);
+    const heading = difference > REVERSE_DEG ? true : difference < FORWARD_DEG ? false : before;
     if (last?.courseM != null) {
+      if (heading !== before && turnEnd(last, courseM, speed, t) !== null) {
+        track.run = 0;
+        track.runM = 0;
+        return heading;
+      }
       const moved = line.step(last.courseM, courseM);
       if (Math.abs(moved) > SNAP_M) { track.run = 0; track.runM = 0; }
       else if (Math.abs(moved) >= STEP_M) {
@@ -238,10 +255,7 @@ export function createPlayback(course: ObserverCourse | null, {strictPresence = 
       if (reverse !== before) for (const sample of track.samples.slice(-(track.run - 1))) sample.reverse = reverse;
       return reverse;
     }
-    const bearing = line.bearing(courseM);
-    if (rider.headingDeg == null || !Number.isFinite(rider.headingDeg) || bearing === null) return before;
-    const difference = angleBetween(rider.headingDeg, bearing);
-    return difference > REVERSE_DEG ? true : difference < FORWARD_DEG ? false : before;
+    return heading;
   }
 
   /** 그릴 코스 위 거리. 겹친 길에서는 서버 값이 다른 쪽 길을 고를 수 있어 이어지는 쪽을 고른다. 순위·격차는 건드리지 않는다. */
@@ -286,7 +300,7 @@ export function createPlayback(course: ObserverCourse | null, {strictPresence = 
         const speed = Number.isFinite(rider.speedMps) ? Math.max(0, rider.speedMps!) : 0;
         const known = rider.courseM !== null && Number.isFinite(rider.courseM) && rider.courseM >= 0 ? rider.courseM : null;
         const courseM = drawnAt(rider, known, last, speed, t);
-        const reverse = direction(track, rider, speed, courseM);
+        const reverse = direction(track, rider, speed, courseM, t);
         track.samples.push({t, courseM, lat: rider.lat, lng: rider.lng, speed, reverse});
         if (track.samples.length > 8) track.samples.shift();
       }
@@ -329,6 +343,16 @@ export function createPlayback(course: ObserverCourse | null, {strictPresence = 
             lng = a.lng + (b.lng - a.lng) * f;
             speed = a.speed + (b.speed - a.speed) * f;
             reverse = b.reverse;
+            // 반환 전후의 두 자리를 곧장 이으면 끝에 닿기 전에 방향이 바뀐다.
+            if (a.reverse !== b.reverse && a.courseM !== null && b.courseM !== null) {
+              const end = turnEnd(a, b.courseM, b.speed, b.t);
+              if (end !== null) {
+                const left = Math.abs(end - a.courseM);
+                const remaining = left - (left + Math.abs(end - b.courseM)) * f;
+                courseM = end + (a.reverse ? 1 : -1) * Math.abs(remaining);
+                reverse = remaining > 0 ? a.reverse : b.reverse;
+              }
+            }
             if (Math.hypot(move.east, move.north) > 1) bearing = bearingOf(move.east, move.north);
           }
         } else if (!b) {

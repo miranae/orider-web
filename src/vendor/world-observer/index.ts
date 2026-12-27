@@ -3,6 +3,12 @@ import type { MountObserverScene } from "./types";
 
 export type * from "./types";
 export { ObserverSceneError, type ObserverLostReason, type ObserverSceneErrorCode } from "./errors";
+export {
+  createRoomState, decodeRoomFrame, isRoomFrameData, ROOM_FRAME_VERSION, RoomFrameError,
+  type RoomBot, type RoomFrame, type RoomFrameData, type RoomGap, type RoomInfo, type RoomMessageResult, type RoomPerson,
+  type RoomRow, type RoomSensor, type RoomState, type RosterEntry,
+} from "./room-frame";
+export { placeRoomRow, type CourseLine, type PlacedRow } from "./room-place";
 export { createWorldEventFeed, type WorldEventFeed, type WorldEventFeedOptions, type WorldEventResult } from "./world-event";
 export {
   courseLine, createPlayback, jerseyCss, jerseyFor, laneFor, posesFrom, TIMING,

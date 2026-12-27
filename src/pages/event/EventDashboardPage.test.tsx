@@ -65,7 +65,7 @@ const worldProduction = vi.hoisted(() => vi.fn());
 vi.mock("../../features/ride-world/useWorldEvent", async importOriginal => {
   const actual = await importOriginal<typeof import("../../features/ride-world/useWorldEvent")>();
   return { ...actual, isProductionWorldEventEnabled: () => listeners.operatorWorld,
-    useWorldEvent: (...args: Parameters<typeof actual.useWorldEvent>) => { worldProduction(args[7]); return actual.useWorldEvent(...args); } };
+    useWorldEvent: (...args: Parameters<typeof actual.useWorldEvent>) => { worldProduction(args[5]); return actual.useWorldEvent(...args); } };
 });
 vi.mock("../../services/runtimeConfig", async importOriginal => {
   const actual = await importOriginal<typeof import("../../services/runtimeConfig")>();

@@ -1,4 +1,4 @@
-import type { WorldEventFrame, WorldEventMarker } from "../ride-world/useWorldEvent";
+import { placeWorldMarkers, type PlacedWorldMarker, type WorldEventFrame, type WorldEventMarker } from "../ride-world/useWorldEvent";
 import type { MeetingSpectatorSnapshot, SpectatorRider } from "./types";
 
 type ServerProgress = Pick<SpectatorRider, "progressM" | "gapToLeaderM" | "leaderGapExpiresAtMs" | "gapToSelectedM" | "selectedGapExpiresAtMs">;
@@ -13,7 +13,7 @@ function serverProgress(marker: WorldEventMarker): ServerProgress | null {
 }
 
 /** 이 화면에 반영할 수 있는 마커인지 확인한다. 명단 밖 계정·다른 코스·잘못된 값·미래 시각은 버린다. 코스 없는 야외 모임도 받는다(#4215). */
-function acceptable(snapshot: MeetingSpectatorSnapshot, names: Map<string, string>, rows: Map<string, SpectatorRider>, marker: WorldEventMarker, now: number) {
+function acceptable(snapshot: MeetingSpectatorSnapshot, names: Map<string, string>, rows: Map<string, SpectatorRider>, marker: PlacedWorldMarker, now: number) {
   const uid = marker.uid;
   if (!uid) return false;
   const prior = rows.get(uid);
@@ -46,9 +46,9 @@ export function applyWorldFrame(snapshot: MeetingSpectatorSnapshot, frame: World
   const names = new Map(snapshot.participants?.map(p => [p.uid, p.displayName]) ?? []);
   const rows = new Map(snapshot.locations.map(r => [r.uid, r]));
   const riding = ridingUids(snapshot);
-  const selectedMatches = !frame.trackUnknown && (frame.track ?? null) === snapshot.selectedUid;
+  const selectedMatches = (frame.track ?? null) === snapshot.selectedUid;
   let changed = false;
-  for (const marker of frame.markers) {
+  for (const marker of placeWorldMarkers(frame.markers, course)) {
     if (!acceptable(snapshot, names, rows, marker, now)) continue;
     const uid = marker.uid!;
     const prior = rows.get(uid);
@@ -124,7 +124,7 @@ export function guideSnapshot(snapshot: MeetingSpectatorSnapshot, frame: WorldEv
 export function worldFrameCoversRiders(snapshot: MeetingSpectatorSnapshot | null, frame: WorldEventFrame | null): boolean {
   if (!snapshot || !frame || frame.eventId !== snapshot.eventId) return false;
   const riding = ridingUids(snapshot);
-  return frame.markers.some(m => m.uid != null && riding.has(m.uid));
+  return placeWorldMarkers(frame.markers, snapshot.course).some(m => m.uid != null && riding.has(m.uid));
 }
 
 /**

@@ -98,7 +98,7 @@ describe("confirmed ended public live events", () => {
       await act(async () => {});
       await act(async () => vi.advanceTimersByTimeAsync(2_000));
       expect(heartbeat).not.toHaveBeenCalled();
-      presence.frame = { v: 1, type: "event_snapshot", eventId: "event-1", revision: 1, updatedAt: 1,
+      presence.frame = { eventId: "event-1", revision: 1, updatedAt: 1,
         viewers: 1, counts: { riding: 0, total: 0 }, markers: [], roster: [] };
       view.rerender(<EventLivePage />);
       await act(async () => vi.advanceTimersByTimeAsync(3_001));
@@ -214,7 +214,7 @@ describe("confirmed ended public live events", () => {
     });
     const view = render(<EventLivePage />);
     await waitFor(() => expect(snapshotReads).toBe(1));
-    presence.frame = { v: 1, type: "event_snapshot", eventId: "event-1", revision: 1, updatedAt: 1,
+    presence.frame = { eventId: "event-1", revision: 1, updatedAt: 1,
       viewers: 1, counts: { riding: 0, total: 0 }, markers: [], roster: [] };
     view.rerender(<EventLivePage />);
     await screen.findByText("denied-fixture");

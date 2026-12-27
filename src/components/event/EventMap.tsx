@@ -55,8 +55,6 @@ export interface CourseWaypoint {
   lane: WaypointLane;
 }
 
-/** 따라가는 카메라가 월드 구독 범위를 바꾸는 최소 간격 */
-export const FOLLOW_VIEWPORT_MS = 3000;
 const LANE_STYLE: Record<WaypointLane, { color: string; emoji: string }> = {
   KOM: { color: "#c6f432", emoji: "⛰️" },
   AID: { color: "#06b6d4", emoji: "🍌" },
@@ -85,7 +83,6 @@ interface EventMapProps {
   /** 첫 로드시 코스에 맞춰 fitBounds */
   fitToCourse?: boolean;
   fitToInitialParticipants?: boolean;
-  onWorldViewport?: (view: { lat: number; lon: number }) => void;
   /** 운영자 대시보드 표(ParticipantTable pendingFinish)와 같은 규칙: 행사 종료 전 완주자 순위를 숨기고 "결과 대기"로 보인다. */
   pendingFinish?: boolean;
   /**
@@ -353,7 +350,6 @@ export default function EventMap({
   followSelected = false,
   selectedFocusRequest = 0,
   participantDisplay = "popup",
-  onWorldViewport,
   pendingFinish = false,
   onFatalMapError,
   onLogError = logClientError,
@@ -366,22 +362,6 @@ export default function EventMap({
   const { t } = useTranslation("event");
   const [popupInfo, setPopupInfo] = useState<LocationData | null>(null);
   const fatalErrorLogged = useRef(false);
-  const reportedViewport = useRef("");
-  const reportedAt = useRef(0);
-  const pendingViewport = useRef<{ lat: number; lon: number } | null>(null);
-  const viewportTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const reportViewport = useRef(onWorldViewport);
-  reportViewport.current = onWorldViewport;
-  const flushViewport = useCallback(() => {
-    viewportTimer.current = null;
-    const next = pendingViewport.current;
-    // 반올림한 자리가 바뀔 때만 알린다. 따라가는 카메라는 매 프레임 moveend 를 낸다.
-    if (!next || `${next.lat},${next.lon}` === reportedViewport.current) return;
-    reportedViewport.current = `${next.lat},${next.lon}`;
-    reportedAt.current = Date.now();
-    reportViewport.current?.(next);
-  }, []);
-  useEffect(() => () => { if (viewportTimer.current) clearTimeout(viewportTimer.current); }, []);
   const loadedRef = useRef(false);
   const loadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [mapInstance, setMapInstance] = useState<MapRef | null>(null);
@@ -552,13 +532,6 @@ export default function EventMap({
         if (!seen.size) return;
         checked.key = renderSampleKey;
         onParticipantSamplesRendered([...seen].map(([uid, sampledAtMs]) => ({ uid, sampledAtMs })));
-      } : undefined}
-      onMoveEnd={onWorldViewport ? ({ viewState }) => {
-        pendingViewport.current = { lat: Math.round(viewState.latitude * 200) / 200, lon: Math.round(viewState.longitude * 200) / 200 };
-        // 따라가는 카메라는 반올림 경계를 오갈 수 있어 최소 간격을 둔다. 마지막 자리는 간격 뒤에 알린다.
-        const wait = chaseCamera ? reportedAt.current + FOLLOW_VIEWPORT_MS - Date.now() : 0;
-        if (wait <= 0) flushViewport();
-        else viewportTimer.current ??= setTimeout(flushViewport, wait);
       } : undefined}
       dragRotate={false}
       attributionControl={false}

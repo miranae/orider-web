@@ -1,6 +1,6 @@
 import Avatar from "../../components/Avatar";
 import { useEmbeddedBackTo, useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
-import { isLocalWorldEventEnabled, useWorldEvent, type WorldViewport } from "../../features/ride-world/useWorldEvent";
+import { isLocalWorldEventEnabled, useWorldEvent } from "../../features/ride-world/useWorldEvent";
 import "../EventControls.css";
 import GlossaryProvider from "../../components/common/GlossaryProvider";
 import GlossaryText from "../../components/common/GlossaryText";
@@ -333,7 +333,6 @@ export default function EventLivePage() {
 
   const eventStatus = eventContext?.eventId === eventId ? eventContext?.status : null;
   const trackingEnded = eventStatus === "FINISHED" || eventStatus === "CANCELLED";
-  const [viewport, setViewport] = useState<WorldViewport>();
   const trackingScope = JSON.stringify([eventId, user ? ["user", user.uid] : ["anonymous"]]);
   const previousTrackingScope = useRef(trackingScope);
   const sameTrackingScope = previousTrackingScope.current === trackingScope;
@@ -343,12 +342,8 @@ export default function EventLivePage() {
     setSearchBib("");
     setFollowBibs(eventId ? loadFollowedBibs(trackingScope) : []);
   }, [trackingScope, eventId]);
-  const trackingBib = !sameTrackingScope ? undefined : /^\d{1,6}$/.test(searchBib.trim()) ? Number(searchBib.trim()) : followBibs[followBibs.length - 1];
-  // 공개 관전은 서버가 track 대신 배번을 따르므로, 고른 사람의 배번을 먼저 보낸다.
-  const selectedBib = savedSnapshot?.locations.find(l => l.uid === selectedUid)?.bib ?? undefined;
   const worldAccess = useEventWorldAccess(observing && savedSnapshot !== null, eventId, user?.uid);
-  const worldFrame = useWorldEvent(!trackingEnded && eventStatus ? eventId : undefined, user, selectedUid, viewport, undefined,
-    sameTrackingScope ? selectedBib ?? trackingBib : undefined, !authLoading, worldAccess.production, undefined, worldAccess.onDenied);
+  const worldFrame = useWorldEvent(!trackingEnded && eventStatus ? eventId : undefined, user, selectedUid, undefined, !authLoading, worldAccess.production, undefined, worldAccess.onDenied);
   const guestWorldActive = !user && worldFrame !== null;
   const snapshot = savedSnapshot;
   const mapLocations = savedSnapshot?.locations ?? [];
@@ -1035,7 +1030,6 @@ export default function EventLivePage() {
               course={observerCourse}
               courseLatlngs={observerCourseLine}
               live={eventStatus === "LIVE"}
-              onWorldViewport={worldFrame ? setViewport : undefined}
               onLogError={(source, error, context) => logClientError(source, error, context)}
             />
           ) : (
@@ -1044,7 +1038,6 @@ export default function EventLivePage() {
                 locations={followedParticipants.length > 0 ? followedParticipants : mapLocations}
                 selectedUid={selectedUid}
                 onSelectParticipant={setSelectedUid}
-                onWorldViewport={worldFrame ? setViewport : undefined}
                 onLogError={(source, error, context) => logClientError(source, error, context)}
               />
             </div>

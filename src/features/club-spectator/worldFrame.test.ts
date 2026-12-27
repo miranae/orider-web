@@ -6,8 +6,8 @@ import { applyWorldFrame, enterWorldMode, retainWorldPositions, worldFrameCovers
 
 const now = 1_800_000_000_000;
 const frame = (markers: Partial<WorldEventMarker>[], riding = markers.length): WorldEventFrame => ({
-  v: 1, type: "event_snapshot", eventId: "fixture", revision: 1, updatedAt: now, viewers: 1,
-  counts: {riding, total: riding}, roster: [],
+  eventId: "fixture", revision: 1, updatedAt: now, viewers: 1,
+  roster: [],
   markers: markers.map((m, i) => ({id: `m${i}`, kind: "virtual", lat: 37.53, lon: 126.96, status: "riding", capturedAt: now, ...m})),
 });
 
@@ -116,7 +116,7 @@ describe("월드 서버 진행·격차 (g1-web#4005)", () => {
   });
   it("구독이 다른 참가자를 선택 중이어도 위치는 커버한다", () => {
     const base = {...spectatorFixture(now), selectedUid: "rider-one"};
-    expect(worldFrameCoversRiders(base, {...frame([{uid: "rider-one"}]), track: null, trackUnknown: true})).toBe(true);
+    expect(worldFrameCoversRiders(base, {...frame([{uid: "rider-one"}]), track: null})).toBe(true);
     expect(worldFrameCoversRiders(base, {...frame([{uid: "rider-one"}]), track: "rider-two"})).toBe(true);
   });
   it("월드로 전환하면 콜러블 진행·격차를 지우고 월드 값만 채운다", () => {
@@ -173,9 +173,9 @@ describe("월드 서버 진행·격차 (g1-web#4005)", () => {
     // worldHealthy=false면 콜러블 값 그대로.
     expect(retainWorldPositions(fromWorld, server, false).locations.find(r => r.uid === "rider-four")).toMatchObject({sampledAtMs: now - 5000, progressM: 1800, gapToLeaderM: 600});
   });
-  it("어느 구독의 응답인지 모르는 프레임의 선택 격차는 쓰지 않는다", () => {
+  it("선택 기준이 다른 프레임의 선택 격차는 쓰지 않는다", () => {
     const base = {...spectatorFixture(now), selectedUid: null};
-    const next = applyWorldFrame(base, {...frame([{uid: "rider-two", ...progress(2500, 40, 30)}]), track: null, trackUnknown: true}, now);
+    const next = applyWorldFrame(base, {...frame([{uid: "rider-two", ...progress(2500, 40, 30)}]), track: "rider-three"}, now);
     expect(next.locations.find(r => r.uid === "rider-two")).toMatchObject({gapToLeaderM: 40, gapToSelectedM: null});
   });
 });

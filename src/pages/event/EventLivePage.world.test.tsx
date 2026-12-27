@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetRuntimeConfigForTests } from "../../services/runtimeConfig";
+import { roomFrame, roomMessage, rosterMessage } from "../../__tests__/fixtures/roomFrame";
 
 const auth = vi.hoisted(() => ({ user: null as null | { uid: string; getIdToken: () => Promise<string> } }));
 const t = vi.hoisted(() => (key: string) => key);
@@ -43,8 +44,9 @@ class FakeSocket extends EventTarget {
   send(data: string) { this.sent.push(JSON.parse(data)); }
   open() { this.readyState = 1; this.dispatchEvent(new Event("open")); }
   receive() {
-    this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ v: 1, type: "event_snapshot", eventId: "event-1",
-      revision: 1, updatedAt: Date.now(), viewers: 1, counts: { riding: 0, total: 0 }, roster: [], markers: [] }) }));
+    for (const data of [JSON.stringify(roomMessage("event-1")), JSON.stringify(rosterMessage([])), roomFrame()]) {
+      this.dispatchEvent(new MessageEvent("message", { data }));
+    }
   }
   close(code = 1000) { if (this.readyState >= 2) return; this.readyState = 3; this.dispatchEvent(Object.assign(new Event("close"), { code })); }
 }
@@ -99,15 +101,15 @@ describe("public live world connection", () => {
     expect(sockets()[2]!.readyState).toBe(3);
   });
 
-  it("asks for the bib of the rider picked in the broadcast view", async () => {
+  it("keeps one subscription when another rider is picked in the broadcast view", async () => {
     render(<EventLivePage />);
     await open();
     await waitFor(() => expect(sockets()).toHaveLength(1));
     act(() => { sockets()[0]!.open(); sockets()[0]!.receive(); });
     act(() => observer.select("two"));
-    expect(sockets()[0]!.sent.at(-1)).toMatchObject({ trackBib: 2 });
     act(() => observer.select("one"));
-    expect(sockets()[0]!.sent.at(-1)).toMatchObject({ trackBib: 1 });
+    expect(sockets()[0]!.sent).toHaveLength(1);
+    expect(sockets()[0]!.sent[0]).not.toHaveProperty("trackBib");
   });
 
   it("stays on the snapshot without retrying after a refusal, without uid in the error context", async () => {

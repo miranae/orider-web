@@ -19,7 +19,7 @@ const worldSignals = vi.hoisted(() => ({
   current: undefined as undefined | { changed: (version: string | null) => void; disconnected: (code: number) => void },
 }));
 vi.mock("../ride-world/useWorldEvent", () => ({
-  useWorldEvent: (_id: unknown, _user: unknown, _track: unknown, _viewport: unknown, options: typeof worldSignals.current) => {
+  useWorldEvent: (_id: unknown, _user: unknown, _track: unknown, options: typeof worldSignals.current) => {
     worldSignals.current = options;
     return null;
   },
