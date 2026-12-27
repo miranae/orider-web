@@ -413,6 +413,14 @@ describe("desktop day record pagination",()=>{
     expect(screen.queryAllByRole("button",{name:/^기록 /})).toHaveLength(count);
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
   });
+  it.each([
+    ["Workout", "var(--ink-1)"], ["Yoga", "var(--ink-1)"],
+    ["Ride", "var(--aqua)"], ["Run", "var(--amber)"], ["Walk", "var(--amber)"], ["Swim", "var(--lime)"],
+  ])("%s 활동의 점은 종목 정본 색을 쓴다", (type, color) => {
+    render(<MemoryRouter>{cell(rows(1).map((row) => ({ ...row, type }) as Activity))}</MemoryRouter>);
+    const dot = screen.getByRole("button", { name: /^기록 / }).querySelector<HTMLElement>("span[aria-hidden]");
+    expect(dot?.style.background).toBe(color);
+  });
   it("bounds a thousand records to twenty per page and reaches every record including the last",()=>{
     render(<MemoryRouter>{cell(rows(1000))}</MemoryRouter>);
     expect(screen.getAllByRole("button",{name:/^기록 /})).toHaveLength(2);

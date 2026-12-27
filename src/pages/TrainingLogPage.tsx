@@ -28,7 +28,7 @@ import { useTrainingLogSearch } from "../features/training/log/useTrainingLogSea
 import MobileLogPage from "../components/mobile/MobileLogPage";
 import SportFilterTabs from "../components/mobile/SportFilterTabs";
 import ImportActivityModal from "../components/mobile/ImportActivityModal";
-import { getDiscipline } from "../utils/disciplineFilter";
+import { getDiscipline, getDisciplineColor } from "../utils/disciplineFilter";
 import { countableActivities, isAbnormalActivity } from "../utils/activitySanity";
 import { acceptedPhysicalActivities, estimateActivityTss, sumAcceptedActivityTss } from "../utils/estimateTSS";
 import { planDayKey, planCalendarDate, planMonthBounds } from "@shared/training/planDate";
@@ -246,7 +246,7 @@ export function LogDayCell({ activities, plans, isToday, isCurrentMonth, dayNum,
         );
       })}
       {visible.map((a) => {
-        const color = sportColor(a.type);
+        const color = getDisciplineColor(getDiscipline(a.type));
         const distance = formatRecordDistance(a.type, storedSummary(a).distance)?.text ?? "—";
         const { value: tss, estimated: tssEstimated } = estimateActivityTss(a, ftp);
         const abnormal = isAbnormalActivity(a) ? t("activity:stat.dataWarning") : null;
