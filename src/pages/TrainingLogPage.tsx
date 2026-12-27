@@ -1,4 +1,4 @@
-import { activitySummaryTitle, formatActivityDistance } from "../utils/activitySummaryFormat";
+import { activitySummaryTitle, formatRecordDistance } from "../utils/activitySummaryFormat";
 import { useStoredActivitySummaries } from "../hooks/useStoredActivitySummaries";
 import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
 import PlanPeriodReturn from "../features/training/plan/PlanPeriodReturn";
@@ -247,7 +247,7 @@ export function LogDayCell({ activities, plans, isToday, isCurrentMonth, dayNum,
       })}
       {visible.map((a) => {
         const color = sportColor(a.type);
-        const distance = formatActivityDistance(storedSummary(a).distance, getDiscipline(a.type))?.text ?? "—";
+        const distance = formatRecordDistance(a.type, storedSummary(a).distance)?.text ?? "—";
         const { value: tss, estimated: tssEstimated } = estimateActivityTss(a, ftp);
         const abnormal = isAbnormalActivity(a) ? t("activity:stat.dataWarning") : null;
         return (
