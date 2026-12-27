@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import enCoach from "../../i18n/resources/en/coach.json";
 import type { CoachAnswerBlock, CoachAnswerDocument, CoachDisplayValue, CoachEvidenceRecord, CoachUnit, CoachV2Response } from "../../services/coachV2Contract";
 import { MemoryRouter } from "react-router-dom";
+import { FirebaseServicesProvider, type FirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { CoachAnswerDocumentView, dataGapHref, supportedAnswerBlockKinds } from "./CoachAnswerDocument";
 
 function fixture() {
@@ -613,5 +614,16 @@ describe("data_gap resolution links", () => {
     expect(links[0]).toHaveAttribute("href", expect.stringContaining("/settings/training?sport=run&focus=threshold-pace"));
     expect(links[1]).toHaveAttribute("href", expect.stringContaining("/settings/connections"));
     expect(screen.getByText("회복 준비도").closest("a")).toBeNull();
+  });
+
+  it("keeps every missing metric name as plain text inside the app embed", async () => {
+    await i18n.changeLanguage("ko");
+    const { response, document, base } = fixture();
+    document.blocks = [{ ...base("gap"), kind: "data_gap", reasonCodes: ["missing_metric"], missingMetricIds: ["tss", "activity_count"] }];
+    render(<MemoryRouter><FirebaseServicesProvider services={{ scope: "embedded" } as FirebaseServices}>
+      <CoachAnswerDocumentView response={response} locale="ko-KR" onAction={vi.fn()} discipline="run" />
+    </FirebaseServicesProvider></MemoryRouter>);
+    expect(screen.getByRole("status")).toHaveTextContent("활동 횟수");
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });

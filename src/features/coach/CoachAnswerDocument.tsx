@@ -5,6 +5,7 @@ import { Button, Card, Chip, IconButton, Text } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import { Resolvable } from "../../components/redesign";
 import { FOCUS_TARGETS, thresholdSettingsHref } from "../../services/focusTarget";
+import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import type { CoachDiscipline } from "../../services/coachClient";
 import type {
   CoachAnswerActionCode, CoachAnswerBlock, CoachAnswerDocument, CoachDisplayValue, CoachEntityRef,
@@ -422,6 +423,8 @@ function SupportedBlock({ block, responseFormat, showLocalFormatFallback, locale
   onAction: (code: CoachAnswerActionCode, entity?: CoachEntityRef) => void;
 }) {
   const { t } = useTranslation("coach");
+  // 빠진 지표를 채우는 곳은 모두 웹 설정이다 — 앱 임베드에서는 지표 이름만 보인다.
+  const webResolve = useFirebaseServices().scope !== "embedded";
   if (block.kind === "load_analysis") return <TypedLoadAnalysisView block={block} responseFormat={responseFormat}
     showLocalFormatFallback={showLocalFormatFallback} locale={locale} onAction={onAction} />;
   let body: ReactNode;
@@ -474,7 +477,7 @@ function SupportedBlock({ block, responseFormat, showLocalFormatFallback, locale
   } else if (block.kind === "data_gap") {
     body = <div className="coach-answer__notice" role="status"><Text as="h3" variant="subtitle">{t("answer.gap.title")}</Text><p>{t("answer.gap.body")}</p>
       {block.missingMetricIds.length > 0 && <ul>{block.missingMetricIds.map((metric) => {
-        const href = dataGapHref(metric, discipline);
+        const href = webResolve ? dataGapHref(metric, discipline) : null;
         // 빠진 지표 이름을 누르면 그 지표를 채우는 곳으로 간다(링크 안에 용어 버튼을 겹치지 않는다).
         return <li key={metric}>{href ? <Resolvable resolve={{ to: href }}>{t(`answer.metric.${metric}`)}</Resolvable> : <MetricLabel metricId={metric} />}</li>;
       })}</ul>}</div>;
