@@ -11,7 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MeetingForm from "./MeetingForm";
 import i18n from "../../i18n";
 import { newClubMeeting } from "./meetingCopy";
-import { draftScope, readDraft, writeDraft } from "./meetingDrafts";
+import { draftScope, draftVersion, readDraft, writeDraft } from "./meetingDrafts";
+import { rememberMeetingChoice } from "./meetingChoices";
 import type { Meeting, State } from "./domain";
 vi.mock("./CoursePreparation", () => ({ default: () => null }));
 vi.mock("./CoursePreview", () => ({
@@ -160,6 +161,90 @@ describe("실제 서버 저장을 기다리는 작성 초안", () => {
     expect((screen.getByLabelText("모임 이름 (필수)") as HTMLInputElement).value).toBe(
       "원래 모임",
     );
+  });
+  describe("입력하지 않은 새 모임 (#2629)", () => {
+    const scope = "user.club.new-new";
+    const open = (meeting: Meeting = newClubMeeting()) => render(
+      <MeetingForm state={{ ...state, meetings: [], kinds: [...state.kinds, { id: "tour", name: "투어", active: true }] }}
+        initial={meeting} draftNamespace="user.club" choicesUid="user" onSave={vi.fn()} onClose={vi.fn()} />,
+    );
+    const title = () => screen.getByLabelText("모임 이름 (필수)");
+    const type = (value: string) => fireEvent.change(title(), { target: { value } });
+    const notice = () => screen.queryByText(/작성하던 초안을 복구했어요/);
+
+    it.each([
+      ["기본값", {}],
+      ["지난번에 고른 실내·투어", { venue: "indoor", kindId: "tour" }],
+    ] as const)("%s 그대로 나가면 초안을 남기지 않고 복구 안내도 없다", (_name, choices) => {
+      rememberMeetingChoice("user", choices);
+      open().unmount();
+      expect(draftVersion(scope)).toBeNull();
+      open();
+      expect(notice()).toBeNull();
+    });
+
+    it("입력하면 저장·복구하고, 복구한 내용을 모두 되돌리면 초안을 지운다", () => {
+      const first = open();
+      type("주말 번개");
+      first.unmount();
+      expect(readDraft(scope).meeting?.title).toBe("주말 번개");
+      const second = open();
+      expect(notice()).not.toBeNull();
+      expect(title()).toHaveValue("주말 번개");
+      type("");
+      second.unmount();
+      expect(draftVersion(scope)).toBeNull();
+      open();
+      expect(notice()).toBeNull();
+    });
+
+    it("실내·실외만 바꿔도 저장하고, 고른 값 그대로 다시 연다", () => {
+      const first = open();
+      fireEvent.click(screen.getByRole("radio", { name: /실내/ }));
+      expect(readDraft(scope).meeting?.venue).toBe("indoor");
+      first.unmount();
+      open();
+      expect(screen.getByRole("radio", { name: /실내/ })).toBeChecked();
+    });
+
+    it("예전에 저장된 기본값뿐인 초안은 안내 없이 지난 선택으로 연다", () => {
+      writeDraft(scope, { ...newClubMeeting(), venue: "outdoor", courseInfoVersion: 1, courseStops: [] });
+      rememberMeetingChoice("user", { venue: "indoor" });
+      open();
+      expect(notice()).toBeNull();
+      expect(screen.getByRole("radio", { name: /실내/ })).toBeChecked();
+      expect(draftVersion(scope)).toBeNull();
+    });
+
+    it.each([
+      ["정원", { capacity: 13 }],
+      ["시각", { time: "09:00" }],
+      ["코스 경유지", { courseStops: ["북문"] }],
+      ["지난 선택과 다른 종류", { kindId: "tour" }],
+    ])("예전 초안에 %s만 달라도 잃지 않고 복구한다", (_name, change) => {
+      writeDraft(scope, { ...newClubMeeting(), venue: "outdoor", ...change });
+      open();
+      expect(notice()).not.toBeNull();
+      expect(readDraft(scope).meeting).toMatchObject(change);
+    });
+
+    it("입력하지 않은 화면은 다른 탭에서 쓴 초안을 지우지 않는다", () => {
+      const idle = open();
+      writeDraft(scope, { ...newClubMeeting(), venue: "outdoor", title: "다른 탭 초안" });
+      idle.unmount();
+      expect(readDraft(scope).meeting?.title).toBe("다른 탭 초안");
+    });
+
+    it("호출한 쪽이 미리 채운 새 모임은 지금처럼 바로 저장한다", () => {
+      open({ ...newClubMeeting(), title: "미리 채운 모임" });
+      expect(readDraft(scope).meeting?.title).toBe("미리 채운 모임");
+    });
+
+    it("기존 모임 수정은 열 때부터 편집 기준과 함께 저장한다", () => {
+      render(<MeetingForm state={state} initial={initial} initialRevision={4} draftNamespace="user.club"
+        onSave={vi.fn()} onClose={vi.fn()} />);
+      expect(readDraft("user.club.edit-event")).toMatchObject({ baseRevision: 4, editBase: { title: initial.title } });
+    });
   });
   describe("집결 시각 하한 (현재 시각 이하 거부)", () => {
     const now = Date.parse("2030-10-25T10:30:00+09:00");
