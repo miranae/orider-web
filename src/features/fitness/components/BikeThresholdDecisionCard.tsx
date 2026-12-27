@@ -9,6 +9,7 @@ import { LocalizedLink } from "../../../components/LocalizedLink";
 import { Card, Text, buttonClass } from "../../../theme/components";
 import FtpProgressionCard from "./FtpProgressionCard";
 import BikeFtpDecisionActionPanel from "./BikeFtpDecisionActionPanel";
+import { useFirebaseServices } from "../../../contexts/FirebaseServicesContext";
 import { ICON_SIZE } from "../../../theme/tokens/icon";
 
 type T = (key: string, values?: Record<string, unknown>) => string;
@@ -45,6 +46,8 @@ export default function BikeThresholdDecisionCard({
   t: T;
 }) {
   const [evidenceOpen, setEvidenceOpen] = useState(defaultEvidenceOpen);
+  // FTP 입력·연결 화면은 웹 설정에만 있다 — 앱 임베드에서는 앱 안에서 여는 활동 기록만 남긴다.
+  const webResolve = useFirebaseServices().scope !== "embedded";
   const missingPdc = decision.automaticCandidateW == null && decision.cpW == null;
   const evidence = [
     { id: "cp", value: decision.cpW, label: t("thresholdDecision.evidence.cp"), sub: t("thresholdDecision.evidence.cpSub") },
@@ -123,12 +126,12 @@ export default function BikeThresholdDecisionCard({
         />
       </div>
 
-      {(decision.activeFtpW == null || missingPdc || !hasZoneData) && (
+      {((webResolve && (decision.activeFtpW == null || missingPdc)) || !hasZoneData) && (
         <div style={{ marginTop: "var(--space-4)", display: "grid", gap: "var(--space-2)" }}>
           <Text as="div" variant="caption">{t("thresholdDecision.actionsTitle")}</Text>
-          {decision.activeFtpW == null && <ActionLink specId="K1-6-4" to="/coach/condition?sport=bike#thresholds" label={t("thresholdDecision.action.setFtp")} />}
+          {webResolve && decision.activeFtpW == null && <ActionLink specId="K1-6-4" to="/coach/condition?sport=bike#thresholds" label={t("thresholdDecision.action.setFtp")} />}
           {/* 파워 기록은 활동 목록이 아니라 연결 화면에서 들여온다. */}
-          {missingPdc && <ActionLink specId="K1-6-5" to="/settings/connections" label={t("thresholdDecision.action.addPowerRide")} />}
+          {webResolve && missingPdc && <ActionLink specId="K1-6-5" to="/settings/connections" label={t("thresholdDecision.action.addPowerRide")} />}
           {!hasZoneData && <ActionLink specId="K1-6-5" to="/athlete/me/activities" label={t("thresholdDecision.action.addZoneData")} />}
         </div>
       )}

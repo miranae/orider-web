@@ -437,7 +437,12 @@
     "routePreviewTitle": "Prévia da rota",
     "routePreviewDescription": "O mapa não está disponível, por isso apenas a linha da rota é exibida.",
     "unavailableTitle": "Não foi possível preparar o mapa",
-    "unavailableDescription": "Os dados da rota continuam disponíveis."
+    "unavailableDescription": "Os dados da rota continuam disponíveis.",
+    "gestureHint": {
+      "touch": "Use dois dedos para mover o mapa",
+      "scrollCtrl": "Use Ctrl + rolagem para ampliar ou reduzir o mapa",
+      "scrollCmd": "Use ⌘ + rolagem para ampliar ou reduzir o mapa"
+    }
   },
   "designTheme": {
     "default": "Padrão",
