@@ -75,8 +75,10 @@ export function MeetingContinuation({ groupId, eventId, leader, completed }: {
   </Card>;
 }
 
-export function MeetingRecordings({ groupId, eventId, uid, publicClubUrl, allowShare }: {
+export function MeetingRecordings({ groupId, eventId, uid, publicClubUrl, allowShare, refreshKey }: {
   groupId: string; eventId: string; uid: string; publicClubUrl?: string; allowShare: boolean;
+  /** 바뀌면 결과를 다시 읽는다. 다시 만들지 않으므로 열린 크루 카드 대화상자는 남는다(#2650). */
+  refreshKey?: string;
 }) {
   const { t } = useTranslation("clubMeeting");
   const services = useFirebaseServices();
@@ -95,7 +97,7 @@ export function MeetingRecordings({ groupId, eventId, uid, publicClubUrl, allowS
         { code: firebaseDiagnosticCode(error) }, services, viewer);
     });
     return () => { current = false; };
-  }, [eventId, attempt, getClubMeetingRecap, services]);
+  }, [eventId, attempt, refreshKey, getClubMeetingRecap, services]);
   const rideIds = recap && recap !== "error" && recap.state === "ready"
     ? [...new Set(recap.publicRiders.flatMap(rider => rider.groupRideId ? [rider.groupRideId] : []))]
     : [];
@@ -111,8 +113,8 @@ export function MeetingRecordings({ groupId, eventId, uid, publicClubUrl, allowS
       {rideIds.map((id, index) => <Link key={id} to={`/club/${groupId}/rides/${encodeURIComponent(id)}?from=meeting`}>
         {rideIds.length === 1 ? t("journey.viewRecording") : t("journey.viewRecordingNumber", { number: index + 1 })}
       </Link>)}
-      {allowShare && recap && recap !== "error" && recap.state === "ready" &&
-        <MeetingRecapShare key={eventId} eventId={eventId} uid={uid} publicClubUrl={publicClubUrl} />}
+      {allowShare && <MeetingRecapShare key={eventId} eventId={eventId} uid={uid} publicClubUrl={publicClubUrl}
+        canOpen={!!recap && recap !== "error" && recap.state === "ready"} refreshKey={refreshKey} />}
     </Stack>
   </Card>;
 }
