@@ -1149,6 +1149,7 @@
   "src/utils/sportType.ts",
   "src/utils/staticJson.ts",
   "src/utils/staticRoutePath.ts",
+  "src/utils/storageDisplayUrl.ts",
   "src/utils/stravaActivity.ts",
   "src/utils/streamTime.ts",
   "src/utils/termGlossary.ts",

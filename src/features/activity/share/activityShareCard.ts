@@ -1,3 +1,4 @@
+import { storageDisplayUrl } from "../../../utils/storageDisplayUrl";
 import smallMarkSvg from "../../../assets/icon.svg?raw";
 import { saveAs } from "file-saver";
 
@@ -211,7 +212,7 @@ export async function drawActivityShareCard(input: ActivityShareCardInput, signa
 
   const routeCanvas = input.includeRouteImage ? input.routeCanvas : null;
   const loadedImage = input.includeRouteImage && !routeCanvas
-    ? await loadFirstImage([input.backgroundImageUrl], signal)
+    ? await loadFirstImage([input.backgroundImageUrl && storageDisplayUrl(input.backgroundImageUrl)], signal)
     : null;
   const image = loadedImage;
   if (routeCanvas) {
