@@ -43,7 +43,7 @@ describe("period zones display", () => {
     expect(screen.getByText(/조회 한도에 도달/)).toBeInTheDocument();
     expect(screen.getByText(/기록 당시 기준 미확인 1개/)).toBeInTheDocument();
     expect(screen.getByText(/확정 존 기록이 없습니다/)).toBeInTheDocument();
-    expect(screen.getByText(/페이스 존 정본이 없어/)).toBeInTheDocument();
+    expect(screen.getByText(/페이스 기준이 저장되어 있지 않아/)).toBeInTheDocument();
     expect(screen.queryByText(/0.0%/)).not.toBeInTheDocument();
   });
   it("distinguishes zero observed zones and renders nothing without a parent response", () => {

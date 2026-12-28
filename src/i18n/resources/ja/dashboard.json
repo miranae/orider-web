@@ -544,7 +544,7 @@
       "focusTitle": "負荷フォーカス · 直近{{days}}日間",
       "dominant": "主な負荷 · {{label}}",
       "noFocusData": "分類された負荷なし",
-      "focusUnavailable": "サーバーの正式データが負荷フォーカスを提供していないため、現在表示できません。",
+      "focusUnavailable": "強度別の負荷データがないため表示できません。",
       "focusBarAria": "直近{{days}}日間の負荷フォーカス: {{values}}",
       "focusBasis": "ゾーンのカバー率が50%以上の場合のみ、各アクティビティの負荷をゾーン時間と代表的な相対強度の二乗で1回配分し、満たない負荷は未分類として保持します。",
       "bucket": {
@@ -631,7 +631,7 @@
     "performance": {
       "title": "サイクリングパフォーマンス",
       "ariaLabel": "サイクリングパフォーマンスのサマリー",
-      "canonical": "プロフィールの正式値 · ゾーンとトレーニングに適用",
+      "canonical": "プロフィールの設定値 · ゾーンとトレーニングに適用",
       "ftpMissing": "先にプロフィールのFTPを設定してください",
       "ftpMissingEvidence": "現在適用するプロフィールのFTPがないため、W/kgとFTPの差は計算しません。",
       "weightMissing": "体重を入力するとW/kgを表示",

@@ -226,7 +226,7 @@ describe("FitnessCoachBriefing", () => {
     expect(screen.getByText("인터벌 자극")).toBeInTheDocument();
     expect(screen.getByText("서버 활동 분석")).toBeInTheDocument();
     expect(screen.getByText("훈련유형 신뢰도 91%")).toBeInTheDocument();
-    expect(screen.getByText("일일 정본 부하")).toBeInTheDocument();
+    expect(screen.getByText("하루 운동 부하")).toBeInTheDocument();
     expect(screen.getByText("심박 기록 있음")).toBeInTheDocument();
   });
 

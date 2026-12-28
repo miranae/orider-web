@@ -157,7 +157,7 @@
     "scope": "各觀測活動在所選時長之最佳配速的分布。這並非所有訓練的平均，也不是體能進步的判斷。",
     "basis": "分布紀錄基準",
     "canonicalBasis": "以記錄的經過時間座標軸確認的配速，未另外扣除停留時間。",
-    "legacyBasis": "將舊版最佳平均速度曲線換算為配速，與正式的經過時間配速分開。",
+    "legacyBasis": "由先前儲存的最佳平均速度換算的配速，與依經過時間計算的配速分開查看。",
     "duration": "選擇觀測時長",
     "partial": "部分輸入缺漏。分布涵蓋已蒐集的活動，不代表整個期間。",
     "best": "觀測活動最佳配速",
@@ -172,7 +172,7 @@
   },
   "runPeriods": {
     "title": "各期間跑步最佳成績",
-    "unavailable": "這些期間尚無正式的跑步最佳成績。",
+    "unavailable": "目前還無法查看這些期間的跑步最佳成績。",
     "basis": "這些是各期間已確認活動中的最佳觀測成績。距離成績使用包含停留時間的經過時間。",
     "current": "所選期間",
     "previous": "前一期間",
@@ -186,13 +186,13 @@
     "deltaBasis": "縮短幅度為前一期間減去所選期間：正值代表縮短，負值代表變長。紀錄缺漏或截斷時不顯示變化。路線與停留時間也會影響結果，因此這些數值無法證明體能進步。",
     "curve": "共同時長的觀測最佳配速",
     "curveBasis": "曲線來源基準",
-    "run_metrics_pace_curve": "正式跑步配速曲線",
+    "run_metrics_pace_curve": "經過時間配速曲線",
     "speed_curve_kmh_converted": "由速度曲線換算的配速",
     "seconds": "{{count}} 秒",
     "duration": "選擇共同時長",
     "paceShortened": "每{{unit}}配速縮短",
     "noCommon": "沒有來源基準相同、可供比較的共同時長。",
-    "curveNote": "正式配速與換算的速度曲線分開比較。空白或缺漏的紀錄絕不以零填補。"
+    "curveNote": "經過時間配速與由速度換算的值分開比較。空白或缺漏的紀錄絕不以零填補。"
   },
   "trainingPeriods": {
     "title": "各期間訓練強度",
@@ -204,12 +204,12 @@
     "measured": "實測功率",
     "groupBasis": "{{count}} 筆活動 · 觀測小計 {{time}}",
     "zero": "此群組觀測到的移動區間時間為 0 秒。",
-    "coverage": "已確認 {{eligible}}/{{total}} 筆活動 · 缺少感測器／正式紀錄 {{missing}} · 記錄閾值未知 {{unknown}}",
+    "coverage": "已確認 {{eligible}}/{{total}} 筆活動 · 缺少感測器／分析紀錄 {{missing}} · 記錄閾值未知 {{unknown}}",
     "missing": "沒有已確認的區間紀錄。",
     "partial": "部分紀錄缺漏，僅顯示已確認的活動。",
     "truncated": "已達查詢上限，僅顯示此期間的部分資料。",
     "powerNotApplicable": "此運動項目不提供功率區間。",
-    "paceUnavailable": "正式紀錄未保留記錄時的配速閾值，因此無法提供配速區間。"
+    "paceUnavailable": "未儲存記錄當時的配速閾值，因此無法查看配速區間。"
   },
   "runEfforts": {
     "selection": "區段",
@@ -361,13 +361,13 @@
       "input_changed": "活動資料已變更，請重新載入依據。"
     },
     "title": "活動概覽評估依據",
-    "source": "與概覽相同的伺服器正式依據，不在瀏覽器中重新分析。",
+    "source": "與概覽相同的分析結果。",
     "comparisonEvidence": "比較與計算依據",
     "supplementalSource": "活動解讀的其他指標與比較背景。",
     "preview": "下方已儲存的分析未包含暫時的虛擬功率預覽。",
     "loading": "正在載入評估依據",
     "error": "無法載入依據。其他分析仍可使用。",
-    "missing": "無法取得正式指標。",
+    "missing": "沒有可顯示的指標。",
     "retry": "重新載入評估依據",
     "partial": "部分依據待處理：",
     "stimulus": "訓練刺激與背景",
@@ -426,7 +426,7 @@
     "modelNote": "恢復、補給與 W′ 是依測量資料的模型，並非直接的生理測量。",
     "qualityNote": "除非你已確認數值，否則使用記錄的感測器數值。",
     "peakPower": "最大 {{value}} W",
-    "ftpMissing": "無法取得活動當時的正式 FTP",
+    "ftpMissing": "沒有活動當時的 FTP 紀錄",
     "sports": {
       "bike": "騎乘",
       "run": "跑步",
@@ -1874,8 +1874,8 @@
     "paceCurve": "各時長最佳配速",
     "visual": {
       "canonicalPaceBasis": "比較兩筆活動在記錄經過時間座標軸上已確認的最佳配速。這並非 GAP，也不是相同路線或路段的比較。",
-      "legacyPaceBasis": "比較兩筆換算為配速的舊版最佳平均速度曲線，與正式配速曲線分開。",
-      "paceBasisMismatch": "配速曲線使用不同的記錄基準，無法比較。正式經過時間曲線不會與舊版速度換算曲線混用。",
+      "legacyPaceBasis": "兩筆活動皆以先前儲存的最佳平均速度換算配速進行比較，與經過時間配速曲線分開比較。",
+      "paceBasisMismatch": "兩筆活動的配速計算方式不同，因此無法比較。經過時間配速與速度換算配速不會混用。",
       "paceNoCommonDuration": "兩筆活動沒有共同觀測到的時長，無法比較配速曲線。",
       "paceUnavailable": "兩筆活動未皆提供已確認的配速曲線以供比較。缺少的數值不會推估或以舊曲線填補。",
       "duration": "要比較的時長",
