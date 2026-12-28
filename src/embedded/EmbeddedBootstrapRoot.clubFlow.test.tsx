@@ -214,7 +214,7 @@ describe("embedded meeting creation", () => {
     expect(await screen.findByText("모임을 만들었어요.")).toBeVisible();
     const nativeCall = ["navigation.openNative", { path: `/ko/club/club-lara/meetings/${eventId}` }];
     const openCalls = () => send.mock.calls.filter(([type]) => type === "navigation.openNative");
-    expect(openCalls()).toEqual([nativeCall]);
+    await waitFor(() => expect(openCalls()).toEqual([nativeCall]));
     expectEmbeddedCalls("createClubMeeting");
     expect(atOpen).toEqual([{ action: "REPLACE", formVisible: false }]);
     expect(window.location.pathname).toBe(base + "new");
@@ -256,9 +256,9 @@ describe("embedded meeting creation", () => {
     fireEvent.click(screen.getByRole("button", { name: "모집 시작" }));
     expect(await screen.findByText("모임을 만들었어요.")).toBeVisible();
     expect(create).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls.filter(([type]) => type === "navigation.openNative")).toEqual([
+    await waitFor(() => expect(send.mock.calls.filter(([type]) => type === "navigation.openNative")).toEqual([
       ["navigation.openNative", { path: "/ko/club/club-lara/meetings/next" }],
-    ]);
+    ]));
   }, 30000);
 
   it("reuses the draft and request ID after a failed write and retries a failed bridge send separately", async () => {
