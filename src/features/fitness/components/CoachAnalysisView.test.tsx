@@ -50,6 +50,7 @@ describe("CoachAnalysisView", () => {
     const zones = within(screen.getByTestId("tablet-recent-zones")).getAllByRole("progressbar");
     expect(zones).toHaveLength(5);
     expect(zones[0]).toHaveAttribute("aria-label", "FTP 240 W · Z1");
+    zones.forEach(zone => expect(Number(zone.getAttribute("aria-valuenow"))).toBeLessThanOrEqual(100));
     expect(screen.getByTestId("coach-analysis-composition")).toBeInTheDocument();
   });
 

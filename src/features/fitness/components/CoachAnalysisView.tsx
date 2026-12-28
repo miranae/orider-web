@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
 import type { PowerCurvePeriod, PowerCurvePeriodsResponse } from "@shared/types/power-curve-periods";
-import { Button, Card, DataTable, DistributionStrip, Text, ToggleButton, ToggleControls, buttonClass } from "../../../theme/components";
+import { Button, Card, DataTable, DistributionStrip, ProgressRows, Text, ToggleButton, ToggleControls, buttonClass } from "../../../theme/components";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useFirebaseServices } from "../../../contexts/FirebaseServicesContext";
 import { LocalizedLink } from "../../../components/LocalizedLink";
@@ -221,13 +221,10 @@ function CompositionCard({ recent, previous, mixed, recentHours, previousHours }
       {tablet && recent.map((group, index) => (
         <div key={index} data-testid="tablet-recent-zones">
           <Text variant="bodySmall">{t("analysis.concise.recentShort")} · {basis(group)}</Text>
-          {group.seconds.map((seconds, zone) => (
-            <div key={zone} className="coach-analysis__zone">
-              <span>Z{zone + 1}</span>
-              <progress aria-label={`${basis(group)} · Z${zone + 1}`} value={seconds} max={group.observedSeconds} />
-              <span>{formatElapsedBoundary(seconds)}</span>
-            </div>
-          ))}
+          <ProgressRows items={group.seconds.map((seconds, zone) => ({
+            id: `z${zone + 1}`, label: `Z${zone + 1}`, ratio: group.observedSeconds > 0 ? seconds / group.observedSeconds : 0,
+            detail: formatElapsedBoundary(seconds), 'aria-label': `${basis(group)} · Z${zone + 1}`,
+          }))} />
         </div>
       ))}
       {/* 기준(FTP·LTHR)이 기간마다 하나면 기간 이름만 둔다 — 좁은 화면에서 존 범례가 잘리지 않게.

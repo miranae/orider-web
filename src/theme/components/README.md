@@ -22,6 +22,7 @@ src/theme/
     ├── Stat.tsx               라벨 + 큰 수치 + 단위 + 변화량
     ├── Alert.tsx              info/success/warning/danger + 기본 아이콘
     ├── Progress.tsx           0..1 / 0..100 자동 + variant
+    ├── ProgressRows.tsx       이름·막대·값 줄 목록(존별 시간 등), 비율 0..1
     ├── Spinner.tsx            끝을 모르는 진행 표시 sm 12 / lg 36 (장식, 이름은 호출자)
     ├── Toast.tsx              결과 알림 띠 + ToastViewport(화면 아래 가운데 고정)
     ├── Chart.tsx              ChartFrame / Header / Legend / Tooltip / Grid·Axis
@@ -74,6 +75,8 @@ import { Button, Card, Stat, Stack, Chip, Text } from '@/theme';
 - 추가 버튼은 줄 오른쪽에 둔다. 삭제·내보내기는 테두리 없는 `ghost`를 쓰고, 되돌릴 수 없는 최종 확정에만 `danger`를 쓴다. 위험 색을 인라인으로 입히지 않는다.
 - 닫기·화살표 같은 아이콘 버튼은 이 기준의 대상이 아니다(`IconButton`).
 - `primary`는 화면의 주 동작에만 쓴다. 선택 상태는 `ToggleButton selected`나 `variant="neutral"` + `aria-pressed`로 나타낸다.
+
+`fit="heading"`은 `h2` 같은 제목 요소 안에 두는 펼침 제목입니다. 글자는 제목을 따르고 전체 폭을 쓰며, `aria-expanded`와 펼침 그림은 호출자가 줍니다.
 
 `block align="start"`는 긴 목록 항목 버튼의 전체 폭, 줄바꿈과 시작 정렬을 함께 제공합니다. 페이지 CSS로 버튼의 정렬·줄바꿈을 덮어쓰지 않습니다.
 

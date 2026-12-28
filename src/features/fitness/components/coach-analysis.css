@@ -15,5 +15,3 @@
 .coach-analysis__composition { display: grid; gap: var(--space-3); }
 .coach-analysis__next { display: grid; gap: var(--space-2); }
 .coach-analysis__basis { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-.coach-analysis__zone { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding-block: var(--space-1); font-variant-numeric: tabular-nums; }
-.coach-analysis__zone progress { width: 100%; accent-color: var(--accent); }

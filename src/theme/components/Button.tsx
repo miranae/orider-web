@@ -40,8 +40,9 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   floating?: boolean;
   /** 영상·지도 위에 놓인 버튼의 글자색(--ink-0). 어두운 팔레트는 감싸는 오버레이가 준다. */
   onMedia?: boolean;
-  /** 글 높이만큼 낮은 버튼. 'tag' 는 이름표(선택하면 테두리), 'caption' 은 출처 표시 같은 작은 글. */
-  fit?: 'tag' | 'caption';
+  /** 주변 글에 맞추는 버튼. 'tag' 는 이름표(선택하면 테두리), 'caption' 은 출처 표시 같은 작은 글,
+   * 'heading' 은 제목 요소 안의 펼침 제목(글자는 제목을 따르고 전체 폭, 조작 높이 44px). */
+  fit?: 'tag' | 'caption' | 'heading';
   /** 목록판의 꽉 찬 줄. 'head' 는 판 머리(양끝 배치), 'item' 은 높이가 정해진 목록 줄(선택하면 바탕·왼쪽 띠). */
   row?: 'head' | 'item';
   leadingIcon?: ReactNode;
