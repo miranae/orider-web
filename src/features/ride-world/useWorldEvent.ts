@@ -6,20 +6,24 @@ import { logClientError } from "../../services/errorLogger";
 import { watchWorldReadiness, type WorldErrorReporter } from "./worldReadiness";
 import { useFirebaseServices, type FirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { spectatorDiagnosticNow, spectatorViewDiagnostics } from "./spectatorViewDiagnostics";
-import { courseLine, createRoomState, type ObserverCourse, type RoomRow, type RoomState } from "../../vendor/world-observer";
+import {
+  courseLine, createRoomState, ROOM_VERSIONS, type ObserverCourse, type RoomFrameData, type RoomRow, type RoomState, type RoomStatus,
+} from "../../vendor/world-observer";
 
 export interface WorldEventMarker {
   id: string;
   uid?: string;
-  kind: "outdoor" | "virtual";
-  /** GPS 좌표. 실내 행처럼 코스 위치만 있으면 null 이다. 그릴 좌표는 `placeWorldMarkers` 로 정한다. */
+  /** `unknown` 은 이 화면이 모르는 종류다. */
+  kind: "outdoor" | "virtual" | "unknown";
+  /** GPS 좌표. 코스 위치만 있거나 위치를 모르면 null 이다. 그릴 좌표는 `placeWorldMarkers` 로 정한다. */
   lat: number | null;
   lon: number | null;
   /** 방 코스 길이에 대한 코스 위치 비율. 코스 위치가 없으면 null. */
   courseRatio?: number | null;
   speedMps?: number | null;
   heading?: number | null;
-  status: "riding" | "paused";
+  /** `unknown` 은 상태를 모르는 것이다. 주행 중으로 보지 않는다. */
+  status: "riding" | "paused" | "unknown";
   capturedAt: number;
   eventStatus?: "sos" | "off_course" | "lost_signal";
   distanceM?: number;
@@ -28,7 +32,7 @@ export interface WorldEventMarker {
   powerExpiresAtMs?: number;
   hr?: number;
   hrExpiresAtMs?: number;
-  /** 순위가 있는 행의 코스 위치(m). 순위·격차가 없는 행은 null 이다. */
+  /** 순위가 있는 행의 코스 위치(m). 순위나 코스 위치가 없는 행은 null 이다. */
   progressM?: number | null;
   /** 서버가 정한 모임 관람 순위(g1-web#4798). 웹은 계산하지 않는다. */
   rank?: number | null;
@@ -57,33 +61,32 @@ export interface WorldEventFrame {
 
 /** 센서 값을 마지막 측정 뒤 이 시간까지 보인다. */
 const SENSOR_TTL_MS = 10_000;
-const EVENT_STATUS: Record<number, WorldEventMarker["eventStatus"]> = { 2: "sos", 3: "off_course", 4: "lost_signal" };
+const EVENT_STATUS: Partial<Record<RoomStatus, WorldEventMarker["eventStatus"]>> = { sos: "sos", off_route: "off_course", signal_lost: "lost_signal" };
 
-function marker({ entry, person, sensor, capturedAtMs, gapToLeader, gapToSelected }: RoomRow, serverTimeMs: number,
-  lengthM: number, outdoor: boolean): WorldEventMarker {
-  const gps = person.valid && (person.lat !== 0 || person.lon !== 0);
-  // 실외 블록의 GPS 만 있는 행은 코스 위치가 0 이라, 순위가 있을 때만 코스 위치를 쓴다.
-  const onCourse = person.valid && lengthM > 0 && (!outdoor || person.rank > 0);
+function marker({ entry, person, capturedAtMs, gapToLeader, gapToSelected }: RoomRow, serverTimeMs: number, lengthM: number): WorldEventMarker {
+  const { place, sensor } = person;
+  const gps = place?.kind === "outdoor" ? place : null;
+  const positionM = place?.kind === "course" ? place.positionM : null;
   const sensorExpiresAtMs = sensor ? serverTimeMs - sensor.ageMs + SENSOR_TTL_MS : 0;
   const eventStatus = EVENT_STATUS[person.status];
   return {
-    id: entry.uid ?? entry.ref ?? `#${entry.i}`,
+    id: entry.uid ?? entry.ref ?? `#${entry.number}`,
     ...(entry.uid ? { uid: entry.uid } : {}),
     ...(entry.bib ? { bib: entry.bib } : {}),
-    kind: entry.kind === "outdoor" ? "outdoor" : "virtual",
-    lat: gps ? person.lat : null,
-    lon: gps ? person.lon : null,
-    courseRatio: onCourse ? person.positionM / lengthM : null,
-    speedMps: person.valid ? person.speedMps : null,
+    kind: entry.kind === "dummy" ? "virtual" : entry.kind,
+    lat: gps ? gps.lat : null,
+    lon: gps ? gps.lon : null,
+    courseRatio: positionM !== null && lengthM > 0 ? positionM / lengthM : null,
+    speedMps: place ? person.speedMps : null,
     // 방위 0 은 값이 없는 것과 가릴 수 없어 없음으로 둔다.
-    heading: gps ? person.headingDeg || null : null,
-    status: person.status === 1 ? "paused" : "riding",
+    heading: gps?.headingDeg || null,
+    status: person.status === "paused" || person.status === "unknown" ? person.status : "riding",
     capturedAt: capturedAtMs,
     ...(eventStatus ? { eventStatus } : {}),
-    ...(person.distanceM > 0 ? { distanceM: person.distanceM } : {}),
+    ...(gps && gps.distanceM > 0 ? { distanceM: gps.distanceM } : {}),
     ...(sensor && sensor.powerW !== null ? { power: sensor.powerW, powerExpiresAtMs: sensorExpiresAtMs } : {}),
     ...(sensor && sensor.heartRate > 0 ? { hr: sensor.heartRate, hrExpiresAtMs: sensorExpiresAtMs } : {}),
-    progressM: person.rank > 0 ? person.positionM : null,
+    progressM: person.rank > 0 ? positionM : null,
     rank: person.rank || null,
     gapToLeaderM: gapToLeader ? Math.max(0, gapToLeader.meters) : null,
     leaderGapExpiresAtMs: gapToLeader?.expiresAtMs ?? null,
@@ -93,8 +96,8 @@ function marker({ entry, person, sensor, capturedAtMs, gapToLeader, gapToSelecte
 }
 
 function toWorldFrame(room: RoomState, eventId: string, track: string | null): WorldEventFrame {
-  const { serverTimeMs, seq, outdoor } = room.frame!;
-  const markers = room.rows(track).map((row) => marker(row, serverTimeMs, room.room!.lengthM, outdoor));
+  const { serverTimeMs, seq } = room.frame!;
+  const markers = room.rows(track).map((row) => marker(row, serverTimeMs, room.room!.lengthM));
   return {
     eventId, revision: seq, updatedAt: serverTimeMs, viewers: room.viewers, markers, track,
     roster: markers.flatMap((m) => m.uid ? [{ uid: m.uid, state: m.eventStatus ?? m.status }] : []),
@@ -102,7 +105,7 @@ function toWorldFrame(room: RoomState, eventId: string, track: string | null): W
 }
 
 /**
- * 코스 위치가 있는 마커(실내 블록, 실외 블록의 순위 있는 행)는 화면의 코스 위에 놓고, 그 밖에는 GPS 좌표를 쓴다.
+ * 코스 위치가 있는 마커는 화면의 코스 위에 놓고, 그 밖에는 GPS 좌표를 쓴다.
  * 좌표를 만들 수 없는 마커는 뺀다.
  */
 export function placeWorldMarkers(markers: readonly WorldEventMarker[],
@@ -251,8 +254,9 @@ export function useWorldEvent(
           report("RideWorld.eventFirstFrame", new Error("World event first frame timed out"), { eventId: event });
           connection.close();
         }, 3000);
-        const room = createRoomState();
-        let decodeReported = false;
+        // 버린 메시지·행과 모르는 값은 연결마다 종류별로 한 번 기록한다. 연결은 그대로 쓴다.
+        const room = createRoomState((kind, detail) =>
+          report("RideWorld.roomMessage", new Error(`World room message ${kind}: ${detail}`), { eventId: event, kind }));
         const publish = () => {
           const frame = toWorldFrame(room, event, trackCurrent.current);
           setState({ scope, services, viewer: identity, frame });
@@ -265,7 +269,8 @@ export function useWorldEvent(
           try {
             connection.send(JSON.stringify({ v: 1, type: "event_subscribe", eventId: event, token,
               ...(appCheck ? { appCheck } : {}), guest: !identity && allowGuest, viewerSessionId,
-              spectatorDiagnosticSessionId: diagnosticSessionId, signalOnly, signalTopic }));
+              spectatorDiagnosticSessionId: diagnosticSessionId, signalOnly, signalTopic,
+              room: ROOM_VERSIONS }));
           } catch (error) {
             report("RideWorld.subscribeEvent", error, { eventId: event });
             connection.close();
@@ -281,15 +286,9 @@ export function useWorldEvent(
           try {
             if (disposed || liveScope.current !== scope || socket !== connection) return;
             if (typeof data !== "string") {
-              let result;
-              try {
-                result = room.apply(data);
-              } catch (error) {
-                // 깨진 프레임은 버리고 다음 프레임을 쓴다. 기록은 연결마다 한 번이다.
-                if (!decodeReported) report("RideWorld.decodeFrame", error, { eventId: event });
-                decodeReported = true;
-                return;
-              }
+              const result = room.apply(data as RoomFrameData);
+              // 다른 이벤트의 방은 쓰지 않는다. 비워 두면 뒤따르는 이름표와 프레임도 무시된다.
+              if (result === "room" && room.room?.eventId !== event) room.reset();
               if (result !== "frame") return;
               clearTimeout(initial);
               hasFrame = true;
@@ -299,12 +298,7 @@ export function useWorldEvent(
               if (visit && frame.spectatorDiagnostics === true) visit.disconnectedAt = null;
               return;
             }
-            const message = JSON.parse(data) as MeetingSignal | { v?: number; type: "room" | "roster"; eventId?: string };
-            if (message.type === "room" || message.type === "roster") {
-              if (message.type === "room" && message.eventId !== event) return;
-              room.apply(message);
-              return;
-            }
+            const message = JSON.parse(data) as MeetingSignal;
             if (message.eventId !== event) return;
             if (message.v !== 1) throw new Error("Unsupported World event protocol version");
             if (message.type !== "event_signal") return;
@@ -406,6 +400,9 @@ export function useWorldEvent(
   return state?.scope === scope && state.services === services && state.viewer === (user ?? null) ? state.frame : null;
 }
 
+/** 화면 공통 상태 값. 위험·신호 상태(`eventStatus`)가 있으면 그쪽이 먼저다. */
+export const WORLD_STATUS = { riding: "RIDING", paused: "STOPPED", unknown: "UNKNOWN" } as const;
+
 export function worldLocation(marker: PlacedWorldMarker) {
   return {
     uid: marker.uid ?? marker.id,
@@ -414,8 +411,8 @@ export function worldLocation(marker: PlacedWorldMarker) {
     lng: marker.lon,
     speed: marker.speedMps == null ? null : marker.speedMps * 3.6,
     distance: marker.distanceM ?? null,
-    status: marker.eventStatus?.toUpperCase() ?? (marker.status === "paused" ? "STOPPED" : "RIDING"),
-    displayName: marker.kind === "virtual" ? "가상" : "실외",
+    status: marker.eventStatus?.toUpperCase() ?? WORLD_STATUS[marker.status],
+    displayName: marker.kind === "virtual" ? "가상" : marker.kind === "outdoor" ? "실외" : "알 수 없음",
     bib: marker.bib ?? null,
     category: null,
     rank: null,

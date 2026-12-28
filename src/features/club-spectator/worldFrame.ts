@@ -1,4 +1,4 @@
-import { placeWorldMarkers, type PlacedWorldMarker, type WorldEventFrame, type WorldEventMarker } from "../ride-world/useWorldEvent";
+import { placeWorldMarkers, WORLD_STATUS, type PlacedWorldMarker, type WorldEventFrame, type WorldEventMarker } from "../ride-world/useWorldEvent";
 import type { MeetingSpectatorSnapshot, SpectatorRider } from "./types";
 
 type ServerProgress = Pick<SpectatorRider, "progressM" | "gapToLeaderM" | "leaderGapExpiresAtMs" | "gapToSelectedM" | "selectedGapExpiresAtMs">;
@@ -57,7 +57,7 @@ export function applyWorldFrame(snapshot: MeetingSpectatorSnapshot, frame: World
     const powerLive = typeof marker.power === "number" && typeof marker.powerExpiresAtMs === "number" && marker.powerExpiresAtMs > now;
     const ended = prior?.status === "FINISHED" || prior?.status === "DNF";
     const server = course && riding.has(uid) ? serverProgress(marker) : null;
-    const status = ended ? prior.status : marker.eventStatus === "lost_signal" ? "LOST_SIGNAL" : marker.status === "paused" ? "STOPPED" : "RIDING";
+    const status = ended ? prior.status : marker.eventStatus === "lost_signal" ? "LOST_SIGNAL" : WORLD_STATUS[marker.status];
     // 같은 표본에도 정차/재출발과 서버 격차가 바뀔 수 있다. 좌표는 그대로 둔다.
     // 더 최신 표본이면 위치·속도·파워·상태를 옮기고 진행·격차는 직전 값을 남겼다가 서버 필드가 있으면 덮는다.
     let row: SpectatorRider = prior && prior.sampledAtMs === marker.capturedAt ? {...prior, status} : {

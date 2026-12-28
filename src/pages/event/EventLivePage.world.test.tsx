@@ -44,7 +44,7 @@ class FakeSocket extends EventTarget {
   send(data: string) { this.sent.push(JSON.parse(data)); }
   open() { this.readyState = 1; this.dispatchEvent(new Event("open")); }
   receive() {
-    for (const data of [JSON.stringify(roomMessage("event-1")), JSON.stringify(rosterMessage([])), roomFrame()]) {
+    for (const data of [roomMessage("event-1"), rosterMessage([]), roomFrame()]) {
       this.dispatchEvent(new MessageEvent("message", { data }));
     }
   }

@@ -3,18 +3,20 @@
  * 회원·운영자·공개 관전 프레임을 모두 받는다. 모르는 메시지와 이름은 읽지 않는다.
  */
 import { courseLine } from "./playback";
-import { createRoomState, isRoomFrameData, type RoomRow } from "./room-frame";
+import { createRoomState, isRoomFrameData, type RoomProblemHandler, type RoomRow, type RoomStatus } from "./room-frame";
 import { placeRoomRow } from "./room-place";
-import type { ObserverCourse, ObserverRider } from "./types";
+import type { ObserverCourse, ObserverRider, ObserverStatus } from "./types";
 
 type Marker = Record<string, unknown> & { id: string };
 /** `updated`: 주행자가 바뀌었을 수 있다. `resync`: 순서가 끊겼으니 다시 구독한다. `ignored`: 그 밖. */
 export type WorldEventResult = "updated" | "resync" | "ignored";
 
 export interface WorldEventFeedOptions {
+  /** 버린 방 메시지·행과 모르는 값. 종류마다 한 번 부르므로 호스트가 기록한다. */
+  onProblem: RoomProblemHandler;
   /** 프레임에는 이름이 없다. 호스트가 아는 이름을 붙인다. */
   name?: (uid: string) => string | undefined;
-  /** 방 프레임의 실내 행은 코스 거리만 담는다. 좌표를 만들려면 넣어야 한다. */
+  /** 방 프레임의 코스 위치 행은 코스 거리만 담는다. 좌표를 만들려면 넣어야 한다. */
   course?: ObserverCourse | null;
 }
 
@@ -22,8 +24,13 @@ const finite = (value: unknown): value is number => typeof value === "number" &&
 const isMarker = (value: unknown): value is Marker => typeof value === "object" && value !== null && typeof (value as Marker).id === "string";
 const markersIn = (value: unknown) => Array.isArray(value) ? value.filter(isMarker) : [];
 
-export function createWorldEventFeed({name, course}: WorldEventFeedOptions = {}) {
-  const room = createRoomState();
+/** SOS·코스 이탈은 재생기가 모르므로 주행 중으로 그린다. */
+const ROOM_STATUS: Record<RoomStatus, ObserverStatus> = {
+  riding: "RIDING", sos: "RIDING", off_route: "RIDING", paused: "STOPPED", signal_lost: "LOST_SIGNAL", unknown: "UNKNOWN",
+};
+
+export function createWorldEventFeed({onProblem, name, course}: WorldEventFeedOptions) {
+  const room = createRoomState(onProblem);
   const line = course && course.points.length > 1 ? courseLine(course) : null;
   let framed = false;
   const markers = new Map<string, Marker>();
@@ -39,15 +46,15 @@ export function createWorldEventFeed({name, course}: WorldEventFeedOptions = {})
   }
 
   function roomRider(row: RoomRow): ObserverRider | null {
-    const placed = placeRoomRow(row, room.room!.lengthM, room.frame!.outdoor, line, course?.distanceM ?? 0);
+    const placed = placeRoomRow(row, room.room!.lengthM, line, course?.distanceM ?? 0);
     if (!placed) return null;
     const {entry, person, gapToLeader} = row;
-    const uid = entry.uid ?? entry.ref ?? `#${entry.i}`;
+    const uid = entry.uid ?? entry.ref ?? `#${entry.number}`;
     return {
       uid, name: name?.(uid), sampledAtMs: row.capturedAtMs, lat: placed.lat, lng: placed.lng, courseM: placed.courseM,
       speedMps: person.speedMps <= 100 ? person.speedMps : null, headingDeg: placed.headingDeg,
       rank: person.rank || null, gapToLeaderM: gapToLeader ? Math.max(0, gapToLeader.meters) : null,
-      status: person.status === 4 ? "LOST_SIGNAL" : person.status === 1 ? "STOPPED" : "RIDING",
+      status: ROOM_STATUS[person.status],
     };
   }
 
@@ -72,12 +79,12 @@ export function createWorldEventFeed({name, course}: WorldEventFeedOptions = {})
   }
 
   return {
-    /** 방 프레임(`room`·`roster` 객체와 바이너리)과 `event_snapshot`·`event_delta` 를 받는다. 깨진 방 프레임은 throw 한다. */
+    /** 방 메시지(바이너리)와 `event_snapshot`·`event_delta` 객체를 받는다. 읽을 수 없는 방 메시지는 버리고 `onProblem` 으로 알린다. */
     apply(message: unknown): WorldEventResult {
-      const type = (message as {type?: unknown} | null)?.type;
-      if (isRoomFrameData(message) || type === "room" || type === "roster") {
-        if (type === "room") { reset(); framed = true; }
-        if (room.apply(message) !== "frame") return "ignored";
+      if (isRoomFrameData(message)) {
+        const result = room.apply(message);
+        if (result === "room") { reset(); framed = true; }
+        if (result !== "frame") return "ignored";
         serverNowMs = room.frame!.serverTimeMs;
         return "updated";
       }

@@ -1,57 +1,60 @@
-/** 월드 방 프레임(버전 2) 시험 메시지. 배치는 사람 16B(실외 30B)·센서 10B 행이다. */
+/** 월드 방 메시지(프로토콜 버퍼) 시험 자료. 웹에는 해석 코드만 있어 필드 번호대로 직접 쓴다. */
+import { BinaryWriter } from "@bufbuild/protobuf/wire";
+import samples from "./roomSamples.json";
+
 export interface TestPerson {
-  number: number; status?: number; positionM?: number; progressM?: number; rank?: number; speedMps?: number; ageMs?: number;
-  lat?: number; lon?: number; headingDeg?: number; distanceM?: number;
+  number: number;
+  /** 1 주행, 2 정지, 3 SOS, 4 코스 이탈, 5 신호 끊김 */
+  status?: number;
+  /** 코스 위치. `outdoor` 와 둘 중 하나만 쓴다. */
+  positionM?: number;
+  outdoor?: { lat: number; lon: number; headingDeg?: number; distanceM?: number };
+  progressM?: number; rank?: number; speedMps?: number; ageMs?: number;
+  sensor?: { powerW?: number; heartRate?: number; ageMs?: number };
 }
-export interface TestSensor { number: number; powerW?: number; heartRate?: number; ageMs?: number }
+export interface TestRosterEntry { number: number; kind?: number; uid?: string; bib?: number }
 
-export function roomFrame({ epoch = 1, seq = 1, serverTimeMs = Date.now(), outdoor = false, people = [] as TestPerson[],
-  sensors = [] as TestSensor[] } = {}): ArrayBuffer {
-  const personSize = outdoor ? 30 : 16;
-  const buffer = new ArrayBuffer(16 + 8 + people.length * personSize + 8 + sensors.length * 10);
-  const view = new DataView(buffer);
-  const u24 = (at: number, value: number) => { view.setUint16(at, value & 0xffff, true); view.setUint8(at + 2, value >>> 16); };
-  view.setUint8(0, 2);
-  view.setUint8(1, 2);
-  view.setUint32(2, epoch, true);
-  view.setUint32(6, seq, true);
-  u24(10, serverTimeMs % 0x100_0000);
-  u24(13, Math.floor(serverTimeMs / 0x100_0000));
-  let at = 16;
-  view.setUint8(at, outdoor ? 2 : 1);
-  view.setUint16(at + 2, people.length, true);
-  at += 8;
-  for (const p of people) {
-    view.setUint16(at, p.number, true);
-    view.setUint8(at + 2, 1 | (p.status ?? 0) << 1 | 16);
-    u24(at + 3, Math.round((p.positionM ?? 0) * 10));
-    view.setUint16(at + 7, Math.round((p.speedMps ?? 0) * 100), true);
-    view.setUint16(at + 9, p.ageMs ?? 0, true);
-    u24(at + 11, Math.round((p.progressM ?? 0) * 10));
-    view.setUint16(at + 14, p.rank ?? 0, true);
-    if (outdoor) {
-      view.setInt32(at + 16, Math.round((p.lat ?? 0) * 1e7), true);
-      view.setInt32(at + 20, Math.round((p.lon ?? 0) * 1e7), true);
-      view.setUint8(at + 24, Math.round((p.headingDeg ?? 0) * 256 / 360) % 256);
-      u24(at + 25, p.distanceM ?? 0);
-    }
-    at += personSize;
-  }
-  view.setUint8(at, 3);
-  view.setUint16(at + 2, sensors.length, true);
-  at += 8;
-  for (const s of sensors) {
-    view.setUint16(at, s.number, true);
-    view.setUint16(at + 2, s.powerW ?? 0xffff, true);
-    view.setUint8(at + 6, 0xff);
-    view.setUint8(at + 7, s.heartRate ?? 0);
-    view.setUint8(at + 9, (s.ageMs ?? 0) / 20);
-    at += 10;
-  }
-  return buffer;
+const uint = (writer: BinaryWriter, field: number, value: number | undefined) =>
+  value === undefined ? writer : writer.uint32(field << 3).uint32(Math.round(value));
+const text = (writer: BinaryWriter, field: number, value: string | undefined) =>
+  value === undefined ? writer : writer.uint32(field << 3 | 2).string(value);
+const nested = (writer: BinaryWriter, field: number, write: (writer: BinaryWriter) => void) => {
+  writer.uint32(field << 3 | 2).fork();
+  write(writer);
+  return writer.join();
+};
+/** body: 2 room, 3 roster, 4 frame */
+function message(body: number, write: (writer: BinaryWriter) => void): ArrayBuffer {
+  return nested(uint(new BinaryWriter(), 1, 1), body, write).finish().slice().buffer as ArrayBuffer;
 }
 
-export const roomMessage = (eventId: string, epoch = 1) => ({ type: "room", v: 2, epoch, eventId, courseId: "course",
-  lengthM: 10_000, loop: false, frameIntervalMs: 300, botIntervalMs: 1000, botKeyframeIntervalMs: 10_000, self: null });
-export const rosterMessage = (add: { i: number; kind?: string; uid?: string; bib?: number }[], epoch = 1) => ({
-  type: "roster", v: 2, epoch, full: true, add: add.map((entry) => ({ kind: "virtual", ...entry })), update: [], remove: [], viewers: 1 });
+export const roomFrame = ({ epoch = 1, seq = 1, serverTimeMs = Date.now(), people = [] as TestPerson[] } = {}) => message(4, (frame) => {
+  uint(uint(frame, 1, epoch), 2, seq).uint32(3 << 3).uint64(serverTimeMs);
+  nested(frame, 4, (rows) => {
+    for (const p of people) nested(rows, 1, (row) => {
+      uint(uint(row, 1, p.number), 2, p.status ?? 1);
+      uint(row, 5, p.positionM === undefined ? undefined : p.positionM * 10);
+      const { outdoor, sensor } = p;
+      if (outdoor) nested(row, 6, (place) => {
+        place.uint32(1 << 3 | 5).sfixed32(Math.round(outdoor.lat * 1e7)).uint32(2 << 3 | 5).sfixed32(Math.round(outdoor.lon * 1e7));
+        uint(uint(place, 3, outdoor.headingDeg), 4, outdoor.distanceM);
+      });
+      uint(uint(uint(row, 8, (p.speedMps ?? 0) * 100), 9, p.ageMs), 10, (p.progressM ?? 0) * 10);
+      if (sensor) nested(row, 11, (s) => { uint(uint(uint(s, 1, sensor.powerW), 5, sensor.heartRate), 8, sensor.ageMs); });
+      uint(row, 15, p.rank);
+    });
+  });
+});
+export const roomMessage = (eventId: string, epoch = 1) => message(2, (room) => {
+  text(uint(room, 1, epoch), 2, "course").uint32(3 << 3 | 1).double(10_000);
+  text(room, 10, eventId);
+});
+export const rosterMessage = (add: TestRosterEntry[], epoch = 1) => message(3, (roster) => {
+  uint(uint(roster, 1, epoch), 2, 1);
+  for (const { number, kind = 1, uid, bib } of add) nested(roster, 3, (entry) => { uint(text(uint(uint(entry, 1, number), 2, kind), 3, uid), 5, bib); });
+  uint(roster, 6, 1);
+});
+
+/** 월드 서버·앱과 함께 쓰는 시험 바이트의 사본 */
+export const roomSample = (name: keyof typeof samples) =>
+  Uint8Array.from(samples[name].match(/../g) ?? [], (byte) => parseInt(byte, 16)).buffer as ArrayBuffer;

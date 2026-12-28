@@ -12,19 +12,14 @@ export interface PlacedRow {
 }
 
 /**
- * 실내 블록의 행과 실외 블록의 순위 있는 행은 방 코스 길이(`lengthM`)에 대한 `positionM` 비율로 호스트 코스 위에 놓는다.
- * 그 밖의 실외 행(GPS 만 있으면 `positionM` 이 0)은 좌표를 쓴다. 코스를 모르면 좌표가 있을 때 좌표를 쓴다.
- * 위치가 유효하지 않거나 좌표를 만들 수 없으면 null.
+ * 코스 위치는 방 코스 길이(`lengthM`)에 대한 비율로 호스트 코스 위에, 위경도는 그 좌표에 놓는다. 순위는 보지 않는다.
+ * 위치를 모르거나 코스 위치인데 코스를 모르면 null.
  */
-export function placeRoomRow({person}: RoomRow, lengthM: number, outdoor: boolean, line: CourseLine | null,
-  courseDistanceM: number): PlacedRow | null {
-  if (!person.valid) return null;
+export function placeRoomRow({person: {place}}: RoomRow, lengthM: number, line: CourseLine | null, courseDistanceM: number): PlacedRow | null {
+  if (!place) return null;
   // 방위 0 은 값이 없는 것과 가릴 수 없어 없음으로 둔다.
-  const headingDeg = person.headingDeg || null;
-  if (line && lengthM > 0 && courseDistanceM > 0 && (!outdoor || person.rank > 0)) {
-    const courseM = person.positionM / lengthM * courseDistanceM;
-    return {...line.pointAt(courseM), courseM, headingDeg};
-  }
-  if (person.lat === 0 && person.lon === 0 || Math.abs(person.lat) > 90 || Math.abs(person.lon) > 180) return null;
-  return {lat: person.lat, lng: person.lon, courseM: null, headingDeg};
+  if (place.kind === "outdoor") return {lat: place.lat, lng: place.lon, courseM: null, headingDeg: place.headingDeg || null};
+  if (!line || lengthM <= 0 || courseDistanceM <= 0) return null;
+  const courseM = place.positionM / lengthM * courseDistanceM;
+  return {...line.pointAt(courseM), courseM, headingDeg: null};
 }

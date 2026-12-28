@@ -1,38 +1,65 @@
 /**
- * 월드 `/events` 방 프레임(버전 2) 해석기와 방 상태. `room`·`roster` 는 JSON 텍스트, `frame` 은 바이너리다.
- * 정수는 모두 리틀 엔디언이며 메시지는 머리 16B 와 블록(머리 8B + 행)들이다.
+ * 월드 방 메시지 해석기와 방 상태. 바이너리 메시지 하나가 `ServerMessage`(프로토콜 버퍼) 하나이고
+ * `room`, `roster`, `frame` 중 하나를 담는다. 방 메시지를 해석하는 곳은 이 파일뿐이다.
  */
+import { BinaryReader } from "@bufbuild/protobuf/wire";
+import { RiderKind, RiderStatus, ServerMessage, type Person, type RosterEntry as WireEntry } from "./wire/room";
 
-export const ROOM_FRAME_VERSION = 2;
-const HEADER = 16;
-const BLOCK_HEADER = 8;
-/** 블록 종류별 행 크기: 1 사람, 2 실외 사람, 3 센서, 4 봇 */
-const ROW_SIZE: Record<number, number> = {1: 16, 2: 30, 3: 10, 4: 8};
+/** 읽을 수 있는 버전. 호스트가 `event_subscribe` 의 `room` 에 그대로 넣는다. */
+export const ROOM_VERSIONS: readonly number[] = [1];
+const MAX_U16 = 0xffff;
+const MAX_U24 = 0xff_ffff;
 /** 격차 값을 믿는 시간. 두 사람 중 오래된 표본 기준이다. */
 const GAP_TTL_MS = 30_000;
 
-/** 0 주행, 1 정지, 2 SOS, 3 코스 이탈, 4 신호 끊김 */
-export type RoomStatus = number;
-export interface RoomPerson {
-  number: number; forward: boolean; status: RoomStatus; valid: boolean; outsider: boolean;
-  positionM: number; lateralM: number; speedMps: number; ageMs: number; progressM: number;
-  /** 0 = 없음 */
-  rank: number;
-  /** 아래 네 값은 실외 블록에만 있다. 실내 블록은 0 이다. */
-  lat: number; lon: number; headingDeg: number; distanceM: number;
-}
+/** `unknown`: 서버가 모름으로 보냈거나 이 버전이 모르는 값이다. 주행 중으로 보지 않는다. */
+export type RoomStatus = "riding" | "paused" | "sos" | "off_route" | "signal_lost" | "unknown";
+export type RoomRiderKind = "virtual" | "outdoor" | "dummy" | "unknown";
+const STATUS: Partial<Record<number, RoomStatus>> = {
+  [RiderStatus.RIDER_STATUS_RIDING]: "riding", [RiderStatus.RIDER_STATUS_PAUSED]: "paused", [RiderStatus.RIDER_STATUS_SOS]: "sos",
+  [RiderStatus.RIDER_STATUS_OFF_ROUTE]: "off_route", [RiderStatus.RIDER_STATUS_SIGNAL_LOST]: "signal_lost",
+};
+const KIND: Partial<Record<number, RoomRiderKind>> = {
+  [RiderKind.RIDER_KIND_VIRTUAL]: "virtual", [RiderKind.RIDER_KIND_OUTDOOR]: "outdoor", [RiderKind.RIDER_KIND_DUMMY]: "dummy",
+};
+
+/** 코스 위치와 위경도 중 하나다. */
+export type RoomPlace =
+  | {kind: "course"; positionM: number}
+  /** `headingDeg`, `distanceM` 의 0 은 없음이다. */
+  | {kind: "outdoor"; lat: number; lon: number; headingDeg: number; distanceM: number};
 export interface RoomSensor {
-  number: number; powerW: number | null; estimated: boolean; weightKg: number; cadence: number | null;
-  heartRate: number; powerZone: number; heartZone: number; ageMs: number;
+  powerW: number | null; estimated: boolean; weightKg: number; cadence: number | null;
+  /** 0 = 없음 */
+  heartRate: number;
+  powerZone: number; heartZone: number; ageMs: number;
 }
-export interface RoomBot {
-  number: number; forward: boolean; status: RoomStatus; valid: boolean; positionM: number; speedMps: number; lateralM: number;
+export interface RoomPerson {
+  number: number; forward: boolean; status: RoomStatus; outsider: boolean;
+  /** null = 위치를 모른다. */
+  place: RoomPlace | null;
+  lateralM: number; speedMps: number; ageMs: number;
+  /** 0 = 없음. 없으면 `progressM` 도 쓰지 않는다. */
+  rank: number;
+  progressM: number;
+  sensor: RoomSensor | null;
 }
-export interface RoomFrame {
-  epoch: number; seq: number; serverTimeMs: number; outdoor: boolean;
-  people: RoomPerson[]; sensors: RoomSensor[];
-  bots: {partial: boolean; ageMs: number; rows: RoomBot[]} | null;
+/** `/events` 는 더미를 보내지 않으므로 더미 블록은 옮기지 않는다. */
+export interface RoomFrame { epoch: number; seq: number; serverTimeMs: number; people: RoomPerson[] }
+export interface RoomInfo {
+  epoch: number; courseId: string; lengthM: number; loop: boolean; eventId?: string;
 }
+export interface RosterEntry {
+  number: number; kind: RoomRiderKind; uid?: string; ref?: string; bib?: number; jersey?: string;
+}
+type RoomRoster = {
+  epoch: number; full: boolean; set: RosterEntry[]; remove: number[]; viewers: number | undefined; spectatorCount: number | undefined;
+};
+export type RoomMessage = {type: "room"; room: RoomInfo} | {type: "roster"; roster: RoomRoster} | {type: "frame"; frame: RoomFrame};
+
+/** `rejected`: 메시지 전체를 버렸다. `dropped-row`: 규격을 벗어난 행만 버렸다. 나머지 둘은 모르는 값을 `unknown` 으로 두었다. */
+export type RoomProblemKind = "rejected" | "dropped-row" | "unknown-status" | "unknown-kind";
+export type RoomProblemHandler = (kind: RoomProblemKind, detail: string) => void;
 export class RoomFrameError extends Error {
   override name = "RoomFrameError";
 }
@@ -41,104 +68,114 @@ export type RoomFrameData = ArrayBuffer | ArrayBufferView;
 export const isRoomFrameData = (value: unknown): value is RoomFrameData =>
   ArrayBuffer.isView(value) || Object.prototype.toString.call(value) === "[object ArrayBuffer]";
 
-/** 모르는 버전·블록, 잘림, 남는 바이트, 중복 블록, 사람·센서 블록 누락이면 메시지 전체를 버린다(throw). */
-export function decodeRoomFrame(data: RoomFrameData): RoomFrame {
-  const view = ArrayBuffer.isView(data) ? new DataView(data.buffer, data.byteOffset, data.byteLength) : new DataView(data);
-  let at = 0;
-  const need = (size: number) => {
-    if (at + size > view.byteLength) throw new RoomFrameError("truncated");
-  };
-  const u8 = (offset: number) => view.getUint8(at + offset);
-  const u16 = (offset: number) => view.getUint16(at + offset, true);
-  const u24 = (offset: number) => u16(offset) + u8(offset + 2) * 0x1_0000;
-  const flags = (offset: number) => {
-    const value = u8(offset);
-    return {forward: (value & 1) !== 0, status: (value >> 1) & 7, valid: (value & 16) !== 0, outsider: (value & 32) !== 0};
-  };
-  need(HEADER);
-  if (u8(0) !== ROOM_FRAME_VERSION) throw new RoomFrameError(`unknown version ${u8(0)}`);
-  const blocks = u8(1);
-  const frame: RoomFrame = {
-    epoch: view.getUint32(2, true), seq: view.getUint32(6, true), serverTimeMs: u24(10) + u24(13) * 0x100_0000,
-    outdoor: false, people: [], sensors: [], bots: null,
-  };
-  at = HEADER;
-  let people = false, sensors = false;
-  for (let b = 0; b < blocks; b += 1) {
-    need(BLOCK_HEADER);
-    const kind = u8(0), flag = u8(1), count = u16(2), age = u16(4);
-    const size = ROW_SIZE[kind];
-    if (!size) throw new RoomFrameError(`unknown block kind ${kind}`);
-    const duplicate = kind <= 2 ? people : kind === 3 ? sensors : frame.bots !== null;
-    if (duplicate) throw new RoomFrameError(`duplicate block kind ${kind}`);
-    if (kind <= 2) { people = true; frame.outdoor = kind === 2; }
-    else if (kind === 3) sensors = true;
-    else frame.bots = {partial: (flag & 1) !== 0, ageMs: age, rows: []};
-    at += BLOCK_HEADER;
-    need(count * size);
-    for (let i = 0; i < count; i += 1, at += size) {
-      if (kind <= 2) {
-        const outdoor = kind === 2;
-        frame.people.push({
-          number: u16(0), ...flags(2), positionM: u24(3) / 10, lateralM: view.getInt8(at + 6) * 2 / 100,
-          speedMps: u16(7) / 100, ageMs: u16(9), progressM: u24(11) / 10, rank: u16(14),
-          lat: outdoor ? view.getInt32(at + 16, true) / 1e7 : 0, lon: outdoor ? view.getInt32(at + 20, true) / 1e7 : 0,
-          headingDeg: outdoor ? u8(24) * 360 / 256 : 0, distanceM: outdoor ? u24(25) : 0,
-        });
-      } else if (kind === 3) {
-        const power = u16(2);
-        frame.sensors.push({
-          number: u16(0), powerW: power === 0xffff ? null : power & 0x7fff, estimated: power !== 0xffff && (power & 0x8000) !== 0,
-          weightKg: u16(4) / 10, cadence: u8(6) === 0xff ? null : u8(6), heartRate: u8(7),
-          powerZone: u8(8) & 15, heartZone: u8(8) >> 4, ageMs: u8(9) * 20,
-        });
-      } else {
-        const {forward, status, valid} = flags(7);
-        frame.bots!.rows.push({number: u16(0), forward, status, valid, positionM: u24(2) / 10, speedMps: u8(5) / 10,
-          lateralM: view.getInt8(at + 6) * 2 / 100});
-      }
-    }
+/** 깨진 바이트, 알리지 않은 버전, 빈 내용, 사람 블록이 없는 프레임이면 메시지 전체를 버린다(throw). */
+export function decodeRoomMessage(data: RoomFrameData, onProblem: RoomProblemHandler): RoomMessage {
+  const bytes = ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data);
+  const {version, body} = parse(bytes);
+  if (!ROOM_VERSIONS.includes(version)) throw new RoomFrameError(`unsupported version ${version}`);
+  if (!body) throw new RoomFrameError("empty body");
+  if (body.$case === "room") {
+    const {epoch, courseId, lengthM, loop, eventId} = body.value;
+    return {type: "room", room: {epoch, courseId, lengthM: Number.isFinite(lengthM) && lengthM > 0 ? lengthM : 0, loop,
+      ...(eventId ? {eventId} : {})}};
   }
-  if (!people || !sensors) throw new RoomFrameError("missing person or sensor block");
-  if (at !== view.byteLength) throw new RoomFrameError("trailing bytes");
-  return frame;
+  if (body.$case === "roster") {
+    const {epoch, full, add, update, remove, viewers, spectatorCount} = body.value;
+    return {type: "roster", roster: {epoch, full, set: [...add, ...update].flatMap(entry => rosterEntry(entry, onProblem) ?? []),
+      remove, viewers, spectatorCount}};
+  }
+  const {epoch, seq, serverTimeMs, people} = body.value;
+  if (!people) throw new RoomFrameError("missing people");
+  const seen = new Set<number>();
+  return {type: "frame", frame: {epoch, seq, serverTimeMs, people: people.rows.flatMap(row => {
+    const problem = rowProblem(row, seen);
+    seen.add(row.number);
+    if (problem) onProblem("dropped-row", problem);
+    return problem ? [] : [person(row, onProblem)];
+  })}};
 }
 
-export interface RoomInfo {
-  epoch: number; courseId: string; lengthM: number; loop: boolean; eventId?: string;
+function parse(bytes: Uint8Array): ServerMessage {
+  const reader = new BinaryReader(bytes);
+  let message: ServerMessage;
+  try {
+    message = ServerMessage.decode(reader);
+  } catch (error) {
+    throw new RoomFrameError(`malformed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  // 생성 코드는 0 태그를 만나면 오류 없이 끝낸다.
+  if (reader.pos !== reader.len) throw new RoomFrameError("malformed: trailing bytes");
+  return message;
 }
-export interface RosterEntry {
-  i: number; kind: string; uid?: string; ref?: string; bib?: number; jersey?: string;
+
+const validNumber = (number: number) => number >= 1 && number <= MAX_U16;
+
+function rowProblem(row: Person, seen: ReadonlySet<number>): string | null {
+  const {number, place} = row;
+  if (!validNumber(number)) return `number ${number}`;
+  if (seen.has(number)) return `duplicate number ${number}`;
+  if (place?.$case === "positionDm" && place.value > MAX_U24) return `position ${place.value}`;
+  if (place?.$case === "outdoor" && (Math.abs(place.value.latE7) > 90e7 || Math.abs(place.value.lonE7) > 180e7)) return "coordinate";
+  if (row.progressDm > MAX_U24) return `progress ${row.progressDm}`;
+  if (row.speedCmps > MAX_U16) return `speed ${row.speedCmps}`;
+  if (row.rank > MAX_U16) return `rank ${row.rank}`;
+  return null;
 }
+
+function person(row: Person, onProblem: RoomProblemHandler): RoomPerson {
+  const {place, sensor} = row;
+  const status = STATUS[row.status];
+  if (!status) onProblem("unknown-status", String(row.status));
+  return {
+    number: row.number, forward: !row.reverse, status: status ?? "unknown", outsider: row.outsider,
+    place: !place ? null : place.$case === "positionDm" ? {kind: "course", positionM: place.value / 10}
+      : {kind: "outdoor", lat: place.value.latE7 / 1e7, lon: place.value.lonE7 / 1e7,
+        headingDeg: place.value.headingDeg < 360 ? place.value.headingDeg : 0, distanceM: place.value.distanceM},
+    lateralM: row.lateralCm / 100, speedMps: row.speedCmps / 100, ageMs: row.ageMs, rank: row.rank, progressM: row.progressDm / 10,
+    sensor: sensor ? {powerW: sensor.powerW ?? null, estimated: sensor.powerEstimated, weightKg: sensor.weightHg / 10,
+      cadence: sensor.cadenceRpm ?? null, heartRate: sensor.heartRateBpm, powerZone: sensor.powerZone, heartZone: sensor.heartZone,
+      ageMs: sensor.ageMs} : null,
+  };
+}
+
+function rosterEntry({number, kind: wireKind, uid, ref, bib, jersey}: WireEntry, onProblem: RoomProblemHandler): RosterEntry | null {
+  if (!validNumber(number)) {
+    onProblem("dropped-row", `roster number ${number}`);
+    return null;
+  }
+  const kind = KIND[wireKind];
+  if (!kind) onProblem("unknown-kind", String(wireKind));
+  return {number, kind: kind ?? "unknown", ...(uid ? {uid} : {}), ...(ref ? {ref} : {}), ...(bib ? {bib} : {}), ...(jersey ? {jersey} : {})};
+}
+
 export interface RoomGap { meters: number; expiresAtMs: number }
 export interface RoomRow {
   entry: RosterEntry;
   person: RoomPerson;
-  sensor: RoomSensor | null;
   capturedAtMs: number;
   /** 같은 프레임의 진행값 차. 순위가 없는 행은 null 이다. */
   gapToLeader: RoomGap | null;
   gapToSelected: RoomGap | null;
 }
-/** `frame`: 새 프레임을 반영했다. `room`: 방이 바뀌어 이전 상태를 모두 버렸다. */
-export type RoomMessageResult = "frame" | "room" | "roster" | "ignored";
-
-const record = (value: unknown): Record<string, unknown> | null =>
-  typeof value === "object" && value !== null ? value as Record<string, unknown> : null;
-const entries = (value: unknown): RosterEntry[] => Array.isArray(value)
-  ? value.filter((e): e is RosterEntry => Number.isInteger(record(e)?.i)) : [];
+/** `frame`: 새 프레임을 반영했다. `room`: 방이 바뀌어 이전 상태를 모두 버렸다. `rejected`: 읽을 수 없어 버렸다. */
+export type RoomMessageResult = "frame" | "room" | "roster" | "ignored" | "rejected";
 
 /**
- * 연결 하나의 방 상태다. 받은 JSON 객체와 바이너리를 받은 순서대로 `apply` 에 넣는다.
- * 지원하지 않는 버전의 `room`·`roster` 와 깨진 프레임은 throw 한다. 봇 블록은 읽기만 하고 상태에 두지 않는다
- * (`/events` 는 봇을 보내지 않는다).
+ * 연결 하나의 방 상태다. 받은 바이너리를 받은 순서대로 `apply` 에 넣는다. 읽을 수 없는 메시지는 버리고 연결은 그대로 쓴다.
+ * `onProblem` 은 종류마다 처음 한 번만 부른다. 호스트가 기록한다.
  */
-export function createRoomState() {
+export function createRoomState(onProblem: RoomProblemHandler) {
   let room: RoomInfo | null = null;
   const roster = new Map<number, RosterEntry>();
   let frame: RoomFrame | null = null;
   let viewers = 0;
   let spectatorCount: number | null = null;
+  const reported = new Set<RoomProblemKind>();
+  const report: RoomProblemHandler = (kind, detail) => {
+    if (reported.has(kind)) return;
+    reported.add(kind);
+    onProblem(kind, detail);
+  };
 
   function reset() {
     room = null;
@@ -149,40 +186,43 @@ export function createRoomState() {
   }
 
   return {
-    apply(message: unknown): RoomMessageResult {
-      if (isRoomFrameData(message)) {
-        const next = decodeRoomFrame(message);
+    apply(data: RoomFrameData): RoomMessageResult {
+      let message: RoomMessage;
+      try {
+        message = decodeRoomMessage(data, report);
+      } catch (error) {
+        if (!(error instanceof RoomFrameError)) throw error;
+        report("rejected", error.message);
+        return "rejected";
+      }
+      if (message.type === "room") {
+        reset();
+        room = message.room;
+        return "room";
+      }
+      if (message.type === "frame") {
+        const next = message.frame;
         if (!room || next.epoch !== room.epoch || frame && next.seq <= frame.seq) return "ignored";
         frame = next;
         return "frame";
       }
-      const m = record(message);
-      if (m?.type !== "room" && m?.type !== "roster") return "ignored";
-      if (m.v !== ROOM_FRAME_VERSION) throw new RoomFrameError(`unsupported room protocol version ${String(m.v)}`);
-      if (m.type === "room") {
-        reset();
-        room = {epoch: Number(m.epoch), courseId: typeof m.courseId === "string" ? m.courseId : "",
-          lengthM: Number(m.lengthM) || 0, loop: m.loop === true,
-          ...(typeof m.eventId === "string" ? {eventId: m.eventId} : {})};
-        return "room";
-      }
-      if (!room || m.epoch !== room.epoch) return "ignored";
-      if (m.full === true) roster.clear();
-      for (const entry of [...entries(m.add), ...entries(m.update)]) roster.set(entry.i, entry);
-      for (const number of Array.isArray(m.remove) ? m.remove : []) roster.delete(number as number);
+      const change = message.roster;
+      if (!room || change.epoch !== room.epoch) return "ignored";
+      if (change.full) roster.clear();
+      for (const entry of change.set) roster.set(entry.number, entry);
+      for (const number of change.remove) roster.delete(number);
       // 없으면 직전 값을 둔다.
-      if (typeof m.viewers === "number") viewers = m.viewers;
-      if (typeof m.spectatorCount === "number") spectatorCount = m.spectatorCount;
+      viewers = change.viewers ?? viewers;
+      spectatorCount = change.spectatorCount ?? spectatorCount;
       return "roster";
     },
     /** 마지막 프레임의 행. 이름표에 없는 번호는 뺀다. `selectedUid` 는 선택 격차의 기준이다. */
     rows(selectedUid?: string | null): RoomRow[] {
       if (!frame) return [];
-      const sensors = new Map(frame.sensors.map(s => [s.number, s]));
       const at = frame.serverTimeMs;
       const known = frame.people.flatMap(person => {
         const entry = roster.get(person.number);
-        return entry ? [{entry, person, sensor: sensors.get(person.number) ?? null, capturedAtMs: at - person.ageMs}] : [];
+        return entry ? [{entry, person, capturedAtMs: at - person.ageMs}] : [];
       });
       const ranked = known.filter(r => r.person.rank > 0);
       const leader = ranked.reduce<(typeof ranked)[number] | undefined>(

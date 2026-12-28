@@ -173,6 +173,10 @@ describe("월드 서버 진행·격차 (g1-web#4005)", () => {
     // worldHealthy=false면 콜러블 값 그대로.
     expect(retainWorldPositions(fromWorld, server, false).locations.find(r => r.uid === "rider-four")).toMatchObject({sampledAtMs: now - 5000, progressM: 1800, gapToLeaderM: 600});
   });
+  it("모르는 상태는 주행 중으로 바꾸지 않고 위치는 옮긴다", () => {
+    const next = applyWorldFrame(spectatorFixture(now), frame([{uid: "rider-two", status: "unknown"}]), now);
+    expect(next.locations.find(r => r.uid === "rider-two")).toMatchObject({status: "UNKNOWN", lat: 37.53, sampledAtMs: now});
+  });
   it("선택 기준이 다른 프레임의 선택 격차는 쓰지 않는다", () => {
     const base = {...spectatorFixture(now), selectedUid: null};
     const next = applyWorldFrame(base, {...frame([{uid: "rider-two", ...progress(2500, 40, 30)}]), track: "rider-three"}, now);

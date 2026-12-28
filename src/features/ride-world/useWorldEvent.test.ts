@@ -1,9 +1,9 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { User } from "firebase/auth";
-import { isProductionWorldEventEnabled, isProductionWorldSignalEnabled, placeWorldMarkers, useWorldEvent } from "./useWorldEvent";
+import { isProductionWorldEventEnabled, isProductionWorldSignalEnabled, placeWorldMarkers, useWorldEvent, worldLocation } from "./useWorldEvent";
 import { resetRuntimeConfigForTests } from "../../services/runtimeConfig";
 import { logClientError } from "../../services/errorLogger";
-import { roomFrame, roomMessage, rosterMessage } from "../../__tests__/fixtures/roomFrame";
+import { roomFrame, roomMessage, roomSample, rosterMessage } from "../../__tests__/fixtures/roomFrame";
 
 const control = vi.hoisted(() => ({
   services: { getAppCheckToken: vi.fn(async (_force?: boolean) => "app-check" as string | null) },
@@ -23,7 +23,7 @@ class FakeSocket extends EventTarget {
   open() { this.readyState = 1; this.dispatchEvent(new Event("open")); }
   receive(data: unknown) { this.dispatchEvent(new MessageEvent("message", { data: data instanceof ArrayBuffer ? data : JSON.stringify(data) })); }
   /** 방 진입: room, 전체 roster, 첫 프레임. */
-  join(frame: Parameters<typeof roomFrame>[0] = {}, roster = [{ i: 1, uid: "rider-one" }, { i: 2, uid: "rider-two" }]) {
+  join(frame: Parameters<typeof roomFrame>[0] = {}, roster: Parameters<typeof rosterMessage>[0] = [{ number: 1, uid: "rider-one" }, { number: 2, uid: "rider-two" }]) {
     this.receive(roomMessage("meeting", frame.epoch));
     this.receive(rosterMessage(roster, frame.epoch));
     this.receive(roomFrame(frame));
@@ -77,6 +77,7 @@ it("운영 구독에 App Check 토큰을 보내고 4001 만료 뒤 새 토큰으
   act(() => first.open());
   expect(first.sent[0]).toMatchObject({ v: 1, type: "event_subscribe", eventId: "meeting", token: "id", appCheck: "app-check", guest: false });
   expect(first.sent[0]).not.toHaveProperty("track");
+  expect(first.sent[0]).toMatchObject({ room: [1] });
   expect(first.binaryType).toBe("arraybuffer");
   act(() => first.join());
   expect(result.current?.revision).toBe(1);
@@ -125,10 +126,10 @@ it("App Check 토큰이 없으면 운영 월드에 연결하지 않는다", asyn
   expect(result.current).toBeNull();
 });
 
-async function connect(track: string | null = null) {
+async function connect(track: string | null = null, eventId = "meeting") {
   resetRuntimeConfigForTests({ firebaseProjectId: "miranae-orider-g1", worldEventViewsEnabled: true });
   control.services.getAppCheckToken.mockResolvedValue("app-check");
-  const hook = renderHook(({ selected }) => useWorldEvent("meeting", user, selected, undefined, false, true),
+  const hook = renderHook(({ selected }) => useWorldEvent(eventId, user, selected, undefined, false, true),
     { initialProps: { selected: track } });
   await waitFor(() => expect(FakeSocket.instances).toHaveLength(1));
   const socket = FakeSocket.instances[0]!;
@@ -138,7 +139,7 @@ async function connect(track: string | null = null) {
 
 it("프레임의 센서·진행값을 마커로 옮기고, 선택을 바꾸면 다시 구독하지 않고 같은 프레임에서 선택 격차를 낸다", async () => {
   const { result, rerender, socket } = await connect("rider-one");
-  act(() => socket.join({ serverTimeMs: 1_800_000_000_000, people, sensors: [{ number: 1, powerW: 245, heartRate: 150, ageMs: 200 }] }));
+  act(() => socket.join({ serverTimeMs: 1_800_000_000_000, people: [{ ...people[0]!, sensor: { powerW: 245, heartRate: 150, ageMs: 200 } }, people[1]!] }));
   expect(result.current).toMatchObject({ eventId: "meeting", revision: 1, updatedAt: 1_800_000_000_000, viewers: 1, track: "rider-one",
     roster: [{ uid: "rider-one", state: "riding" }, { uid: "rider-two", state: "riding" }] });
   expect(result.current!.markers[0]).toMatchObject({ uid: "rider-one", capturedAt: 1_799_999_999_800, power: 245, hr: 150,
@@ -149,31 +150,29 @@ it("프레임의 센서·진행값을 마커로 옮기고, 선택을 바꾸면 �
   expect(result.current).toMatchObject({ track: "rider-two", markers: [{ gapToSelectedM: -100 }, { gapToSelectedM: 0 }] });
 });
 
-it("순위 없는 실외 행은 GPS 만 쓰고, 코스 위치만 있는 행은 화면 코스 위에 놓는다", async () => {
+it("위경도 행은 순위가 있어도 GPS 를 쓰고, 코스 위치 행은 화면 코스 위에 놓는다", async () => {
   const { result, socket } = await connect();
-  act(() => socket.join({ outdoor: true, people: [
-    { number: 1, lat: 37.5, lon: 127, headingDeg: 90, distanceM: 1200, status: 4 },
+  act(() => socket.join({ people: [
+    { number: 1, outdoor: { lat: 37.5, lon: 127, headingDeg: 90, distanceM: 1200 }, status: 5, rank: 2, progressM: 4000 },
     { number: 2, positionM: 5000, progressM: 5000, rank: 1 },
   ] }));
   const [gps, indoor] = result.current!.markers;
-  expect(gps).toMatchObject({ lat: 37.5, lon: 127, heading: 90, distanceM: 1200, courseRatio: null, progressM: null, rank: null,
-    gapToLeaderM: null, eventStatus: "lost_signal" });
+  expect(gps).toMatchObject({ lat: 37.5, lon: 127, heading: 90, distanceM: 1200, courseRatio: null, progressM: null, rank: 2,
+    gapToLeaderM: 1000, eventStatus: "lost_signal" });
   expect(placeWorldMarkers([gps!, indoor!], null)).toHaveLength(1);
   const course = { points: [{ lat: 37, lon: 127 }, { lat: 37.1, lon: 127 }], distanceM: 10_000 };
   const placed = placeWorldMarkers([gps!, indoor!], course);
   expect(placed[0]).toMatchObject({ lat: 37.5, lon: 127 });
   expect(placed[1]!.lat).toBeCloseTo(37.05, 6);
-  // 순위 있는 행은 좌표가 있어도 코스 위치에 놓는다.
-  expect(placeWorldMarkers([{ ...indoor!, lat: 37.9, lon: 128 }], course)[0]!.lat).toBeCloseTo(37.05, 6);
 });
 
 it("계정 없는 공개 행은 배번만 가지며, room 을 받으면 이전 이름표를 버린다", async () => {
   const { result, socket } = await connect();
-  act(() => socket.join({ people }, [{ i: 1, bib: 7 } as never, { i: 2, bib: 8 } as never]));
+  act(() => socket.join({ people }, [{ number: 1, bib: 7 }, { number: 2, bib: 8 }]));
   expect(result.current!.markers.map(m => [m.id, m.uid, m.bib])).toEqual([["#1", undefined, 7], ["#2", undefined, 8]]);
   expect(result.current!.roster).toEqual([]);
   act(() => socket.receive(roomMessage("meeting", 2)));
-  act(() => socket.receive(rosterMessage([{ i: 2, uid: "rider-two" }], 2)));
+  act(() => socket.receive(rosterMessage([{ number: 2, uid: "rider-two" }], 2)));
   act(() => socket.receive(roomFrame({ epoch: 1, seq: 9, people })));
   expect(result.current!.markers).toHaveLength(2);
   act(() => socket.receive(roomFrame({ epoch: 2, people })));
@@ -188,7 +187,44 @@ it("깨진 프레임은 버리고 한 번만 기록하며 연결을 유지한다
   act(() => socket.receive(roomFrame({ seq: 2, people })));
   expect(result.current?.revision).toBe(2);
   expect(socket.readyState).toBe(1);
-  expect(vi.mocked(logClientError).mock.calls.filter(([source]) => source === "RideWorld.decodeFrame")).toHaveLength(1);
+  expect(vi.mocked(logClientError).mock.calls.filter(([source]) => source === "RideWorld.roomMessage")).toHaveLength(1);
+});
+
+it("다른 이벤트의 방 메시지는 쓰지 않는다", async () => {
+  const { result, socket } = await connect();
+  act(() => socket.receive(roomMessage("other")));
+  act(() => socket.receive(rosterMessage([{ number: 1, uid: "rider-one" }])));
+  act(() => socket.receive(roomFrame({ people })));
+  expect(result.current).toBeNull();
+});
+
+it("서버와 함께 쓰는 시험 바이트를 마커로 옮긴다. 모르는 상태는 주행 중으로 보지 않고, 규격 밖 행만 버린다", async () => {
+  const reports = () => vi.mocked(logClientError).mock.calls.filter(([source]) => source === "RideWorld.roomMessage").map(([, , context]) => context?.kind);
+  const { result, socket } = await connect(null, "e");
+  const reset = () => { for (const name of ["room-spectator", "roster-full"] as const) act(() => socket.receive(roomSample(name))); };
+  reset();
+  act(() => socket.receive(roomSample("normal")));
+  expect(result.current).toMatchObject({ eventId: "e", revision: 42, viewers: 3, updatedAt: 1_800_000_000_123 });
+  expect(result.current!.markers.map(m => [m.id, m.kind, m.status, m.eventStatus, m.rank, m.gapToLeaderM])).toEqual([
+    ["u1", "virtual", "riding", undefined, 1, 0], ["u2", "virtual", "riding", "sos", 2, 34.5],
+    ["u3", "outdoor", "riding", undefined, 3, 134.4], ["r4", "virtual", "paused", undefined, null, null]]);
+  for (const name of ["truncated", "garbage", "empty"] as const) act(() => socket.receive(roomSample(name)));
+  expect(result.current!.revision).toBe(42);
+  expect(reports()).toEqual(["rejected"]);
+  reset();
+  act(() => socket.receive(roomSample("place-mixed")));
+  // 코스 0m 는 위치가 있는 것이고, 셋째 행은 위치를 모른다.
+  expect(result.current!.markers.map(m => [m.lat, m.courseRatio])).toEqual([[1e-7, null], [null, 0], [null, null]]);
+  reset();
+  act(() => socket.receive(roomSample("unknown-status")));
+  expect(result.current!.markers[0]).toMatchObject({ id: "u1", status: "unknown", speedMps: 0 });
+  expect(placeWorldMarkers(result.current!.markers, { points: [{ lat: 37, lon: 127 }, { lat: 37.1, lon: 127 }], distanceM: 10_000 })
+    .map(worldLocation)).toMatchObject([{ status: "UNKNOWN" }]);
+  reset();
+  act(() => socket.receive(roomSample("out-of-range")));
+  expect(result.current).toMatchObject({ markers: [], roster: [] });
+  expect(reports()).toEqual(["rejected", "unknown-status", "dropped-row"]);
+  expect(socket.readyState).toBe(1);
 });
 
 it.each([4003, 4004])("위치 소켓은 권한 거부 %s만 전달하고 정상 구독 해제에는 재조회하지 않는다", async code => {

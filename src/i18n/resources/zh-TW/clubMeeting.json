@@ -1071,6 +1071,7 @@
       "RIDING": "騎行中",
       "STOPPED": "停止",
       "LOST_SIGNAL": "訊號延遲",
+      "UNKNOWN": "狀態不明",
       "FINISHED": "已完賽",
       "DNF": "中途退出"
     }
