@@ -431,7 +431,7 @@
       "cardTimezone": "1日の基準タイムゾーン",
       "timezoneLabel": "1日が始まるタイムゾーン",
       "timezoneHint": "今日の計画や日別の集計など、1日の区切りがこのタイムゾーンを基準に変わります。すでに作成された過去の記録は再計算しません。",
-      "timezoneUnset": "未設定 — サーバーのデフォルト(Asia/Seoul)を使用中",
+      "timezoneUnset": "デフォルト値を使用中: 韓国時間(Asia/Seoul)",
       "timezoneCurrent": "現在の設定: {{tz}}",
       "timezoneUseDevice": "デバイスのタイムゾーン {{tz}} を使用",
       "timezoneSelectLabel": "タイムゾーンを選択",
