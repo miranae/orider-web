@@ -113,6 +113,29 @@ describe("activitySanity", () => {
     });
   });
 
+  describe("isAbnormalActivity — 수영 최고속도 (#2627)", () => {
+    const record = (type: string, distance: number, ridingTimeMillis: number, averageSpeed: number, maxSpeed: number) =>
+      ({ id: `${type}-${distance}`, type, startTime: 1, summary: { distance, ridingTimeMillis, averageSpeed, maxSpeed } }) as unknown as Activity;
+
+    it.each([
+      [1478, 2_984_000, 1.78, 12.1],
+      [2172, 3_112_000, 2.51, 28.5],
+      // 평균 6.4 km/h 는 기존 평균속도 상한(10) 안이라 최고속도 없이는 걸리지 않는다.
+      [4576, 2_593_000, 6.35, 32.6],
+    ])("%dm 수영은 최고속도만 튀면 합계에 남는다", (distance, ms, avg, max) => {
+      const swim = record("Swim", distance, ms, avg, max);
+      expect(countableActivities([swim])).toEqual([swim]);
+      expect(isImplausibleMaxSpeed(max, "swim")).toBe(true); // 값 자체는 상세에서 계속 가린다
+    });
+    it("100m 미만이거나 평균속도가 상한을 넘는 수영은 계속 이상이다", () => {
+      expect(isAbnormalActivity(record("Swim", 40, 100_074_000, 0, 6.3))).toBe(true);
+      expect(isAbnormalActivity(record("Swim", 4000, 1_200_000, 12, 12))).toBe(true);
+    });
+    it.each([["Ride", 25, 141], ["Run", 10, 46]])("%s 는 최고속도 상한을 넘으면 계속 이상이다", (type, avg, max) => {
+      expect(isAbnormalActivity(record(type, 10_000, 3_600_000, avg, max))).toBe(true);
+    });
+  });
+
   describe("isImplausibleSegmentElevation", () => {
     it("정상 급경사 클라임 (2km · avg 10% · gain 200m) 은 통과", () => {
       // expectedGain = 2000 × 0.10 = 200, gain 200 → 3배 미만 & 비율 0.1 → valid
