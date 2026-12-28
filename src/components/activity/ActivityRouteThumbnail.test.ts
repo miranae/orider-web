@@ -246,7 +246,6 @@ describe("canonical activity map thumbnails", () => {
     new Error("functions/failed-precondition: visibility changed"),
     new Error("functions/not-found: activity deleted"),
     new Error("map-thumbnail/stale-prepare"),
-    new Error("map-thumbnail/webp-unsupported"),
   ])("does not report expected capture refusal: %o", (error) => {
     expect(shouldReportMapCaptureError(error)).toBe(false);
   });
@@ -255,18 +254,19 @@ describe("canonical activity map thumbnails", () => {
     { code: "functions/internal" },
     { code: "functions/unavailable" },
     new Error("network timeout"),
-    new Error("map-thumbnail/webp-encode-failed"),
+    new Error("map-thumbnail/encode-unsupported"),
   ])("reports unexpected capture failures: %o", (error) => {
     expect(shouldReportMapCaptureError(error)).toBe(true);
   });
 
-  it("stops after the first non-WebP encoder fallback", async () => {
-    const toBlob = vi.fn((callback: BlobCallback) => {
-      callback(new Blob([new Uint8Array([1, 2, 3])], { type: "image/png" }));
+  it("falls back to JPEG when the canvas cannot encode WebP", async () => {
+    // iOS WebKit 은 지원하지 않는 형식을 요청받으면 PNG 를 돌려준다.
+    const toBlob = vi.fn((callback: BlobCallback, type?: string) => {
+      callback(new Blob([new Uint8Array([1, 2, 3])], { type: type === "image/jpeg" ? "image/jpeg" : "image/png" }));
     });
 
-    await expect(createCanonicalMapThumbnailBlob({ toBlob } as unknown as HTMLCanvasElement))
-      .rejects.toThrow("map-thumbnail/webp-unsupported");
-    expect(toBlob).toHaveBeenCalledOnce();
+    const blob = await createCanonicalMapThumbnailBlob({ toBlob } as unknown as HTMLCanvasElement);
+    expect(blob.type).toBe("image/jpeg");
+    expect(toBlob).toHaveBeenCalledTimes(2);
   });
 });
