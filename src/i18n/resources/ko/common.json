@@ -229,6 +229,7 @@
     "discover": "챌린지",
     "board": "게시판",
     "recordsStudio": "이 기록으로 만들기",
+    "recordsStudioMine": "내 기록으로 만들기",
     "friends": "친구",
     "friendRequests": "받은 친구 요청 {{count}}건",
     "aboutOrider": "오라이더 소개",
