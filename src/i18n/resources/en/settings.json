@@ -431,7 +431,7 @@
       "cardTimezone": "Daily reference time zone",
       "timezoneLabel": "Time zone for your day",
       "timezoneHint": "Where your day starts and ends, such as today's plan and daily totals, follows this time zone. Past records that already exist are not recalculated.",
-      "timezoneUnset": "Not set — using the server default (Asia/Seoul)",
+      "timezoneUnset": "Using the default: Korea time (Asia/Seoul)",
       "timezoneCurrent": "Current setting: {{tz}}",
       "timezoneUseDevice": "Use device time zone {{tz}}",
       "timezoneSelectLabel": "Choose a time zone",
