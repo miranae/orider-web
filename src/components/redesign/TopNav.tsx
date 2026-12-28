@@ -58,7 +58,7 @@ export default function TopNav({ active, notifications = [], unreadCount = 0, fr
     { to: "/athlete/me/activities", labelKey: "nav.log", icon: Activity },
     { to: "/athlete/me/records", labelKey: "nav.records", icon: Trophy },
     // 이 기록으로 만들기(AI 일기·리포트·자랑 카드) — 탐색에서 내 기록 쪽으로 옮겼다(#3956).
-    { to: "/records/studio", labelKey: "nav.recordsStudio", icon: Sparkles },
+    { to: "/records/studio", labelKey: "nav.recordsStudioMine", icon: Sparkles },
     { to: "/athlete/me/friends", labelKey: "nav.friends", icon: Users },
     { to: "/athlete/me/gear", labelKey: "nav.equipment", icon: Bike },
     { to: "/settings/account", labelKey: "nav.settings", icon: Settings },
