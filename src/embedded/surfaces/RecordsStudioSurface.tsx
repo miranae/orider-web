@@ -19,7 +19,7 @@ export default function RecordsStudioSurface(props: HubSurfaceProps) {
   const section = recordsStudioEmbedSection(params.get("section"));
   const activityId = recordsStudioEmbedActivityId(params.get("activity"));
   return (
-    <HubSurfaceFrame {...props} title={t("nav.recordsStudio")} testId="embedded-records-studio" className="orider-embedded-records-studio">
+    <HubSurfaceFrame {...props} title={t(activityId ? "nav.recordsStudio" : "nav.recordsStudioMine")} testId="embedded-records-studio" className="orider-embedded-records-studio">
       <CreatorHubPage mode="rider" section={section} activityId={activityId} />
     </HubSurfaceFrame>
   );
