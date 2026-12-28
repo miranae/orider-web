@@ -402,6 +402,8 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
     let active = true;
     setEventInfo(null);
     setLoadError(null);
+    // 이벤트 문서는 참가 카운터만 바뀌어도 다시 온다. 코스 정보가 같으면 코스를 다시 읽지 않는다.
+    let loadedCourseKey: string | null = null;
     const unsub = onSnapshot(
       doc(db, `events/${eventId}`),
       (snap) => {
@@ -438,6 +440,9 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
         const cps: Array<{ cpId?: string; name?: string; lat?: number; lng?: number }> = Array.isArray(info.checkpoints)
           ? info.checkpoints
           : [];
+        const courseKey = JSON.stringify([inlineGpx, courseIds, cps]);
+        if (courseKey === loadedCourseKey) return;
+        loadedCourseKey = courseKey;
         // 직전 IIFE 무효화
         courseLoadAbortRef.current();
         let cancelled = false;
@@ -458,6 +463,8 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
               const courses = await Promise.all(
                 courseIds.map(async (cid) => {
                   const cs = await getDoc(doc(db, `courses/${cid}`));
+                  // 캐시에서 온 값이면 다음 이벤트 문서 갱신 때 서버에서 다시 확인한다.
+                  if (cs.metadata?.fromCache && !cancelled) loadedCourseKey = null;
                   if (!cs.exists()) return { polyline: "", id: cid };
                   const data = cs.data();
                   return {
@@ -489,6 +496,7 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
             setCourseLatlngs(latlngsAcc);
             setCourseWaypoints(wpsAcc);
           } catch (err) {
+            if (!cancelled) loadedCourseKey = null;
             logClientError("EventDashboard.loadCourse", err, { eventId });
           }
         })();

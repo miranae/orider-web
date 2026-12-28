@@ -88,6 +88,7 @@ vi.mock("./privateSnapshotPages", () => ({ loadPrivateSnapshotWithRetry: () => n
 import { MemoryRouter } from "react-router-dom";
 import { EmbeddedNavigationContext } from "../../embedded/EmbeddedNavigationContext";
 import EventDashboardPage from "./EventDashboardPage";
+import { getDoc } from "firebase/firestore";
 
 describe("EventDashboardPage read failures", () => {
   beforeEach(() => {
@@ -111,6 +112,22 @@ describe("EventDashboardPage read failures", () => {
     render(<EmbeddedNavigationContext.Provider value={() => {}}><EventDashboardPage /></EmbeddedNavigationContext.Provider>);
     fireEvent.click(await screen.findByRole("button", { name: "← title" }));
     expect(navigate).toHaveBeenCalledWith("/event/event-1", { replace: true });
+  });
+
+  it("rereads linked courses only when the event's course information changes", async () => {
+    const courseReads = () => vi.mocked(getDoc).mock.calls.filter(([path]) => String(path).startsWith("courses/")).map(([path]) => String(path));
+    vi.mocked(getDoc).mockClear();
+    render(<EventDashboardPage />);
+    await screen.findByRole("button", { name: "← title" });
+    await act(async () => {});
+    const emit = async (courseIds: string[], totalRegistered: number) => act(async () => {
+      listeners.eventNext?.({ exists: () => true, data: () => ({ info: { name: "QA event", status: "LIVE", courseIds }, counters: { totalRegistered } }) });
+    });
+    await emit(["course-1"], 1);
+    await emit(["course-1"], 2);
+    expect(courseReads()).toEqual(["courses/course-1"]);
+    await emit(["course-2"], 2);
+    expect(courseReads()).toEqual(["courses/course-1", "courses/course-2"]);
   });
 
   it.each(["FINISHED", "CANCELLED"])("does not subscribe to live locations for a confirmed %s event", async status => {
