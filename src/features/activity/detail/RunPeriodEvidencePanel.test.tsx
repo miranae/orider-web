@@ -73,7 +73,7 @@ describe("observed running period evidence", () => {
     expect(screen.getByRole("combobox", { name: "관측 시간 선택" })).toHaveValue("180");
     expect(screen.getByText("관측 활동의 최고 페이스: 5:00/km")).toBeInTheDocument();
     expect(screen.getAllByRole("link")).toHaveLength(1);
-    expect(screen.getByText(/이전 최고 평균 속도 커브를 페이스로 환산/)).toBeInTheDocument();
+    expect(screen.getByText(/예전에 저장한 최고 평균 속도를 페이스로 환산/)).toBeInTheDocument();
   });
   it("preserves observed partial values and distinguishes missing evidence and truncated inputs", () => {
     const response = evidenceFixture();
