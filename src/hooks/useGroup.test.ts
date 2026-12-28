@@ -695,6 +695,36 @@ describe("group list hooks", () => {
     expect(getDocs).toHaveBeenCalledTimes(4);
   });
 
+  it.each([
+    { name: "색인이 그대로면 다시 읽지 않는다", serverIds: ["a-club"], reads: 3 },
+    { name: "색인이 달라졌으면 다시 읽는다", serverIds: ["a-club", "new-club"], reads: 5 },
+  ])("서버 조회를 마친 재방문에서 캐시 색인이 서버 확인으로 바뀔 때 $name (#2624)", async ({ serverIds, reads }) => {
+    activeMember("a-club", "revisit-user");
+    const index = (ids: string[], fromCache: boolean) => ({ metadata: { fromCache }, docs: ids.map(id => ({ id })) });
+    let notify!: (snapshot: unknown) => void;
+    vi.mocked(onSnapshot).mockImplementationOnce((...args) => {
+      notify = args[2] as typeof notify;
+      return () => {};
+    });
+    vi.mocked(getDocs)
+      .mockResolvedValueOnce(index(["a-club"], false) as never)
+      .mockResolvedValueOnce({ docs: [] } as never)
+      .mockResolvedValueOnce({ docs: [{ id: "a-club", data: () => ({ name: "A", isActive: true }) }] } as never);
+    const { result } = renderHook(() => useMyGroups("revisit-user"));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(async () => {
+      notify(index(["a-club"], true));
+      notify(index(serverIds, false));
+    });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(getDocs).toHaveBeenCalledTimes(reads);
+
+    // 확인 뒤의 색인 변경은 계속 다시 읽는다.
+    await act(async () => { notify(index(serverIds, false)); });
+    await waitFor(() => expect(getDocs).toHaveBeenCalledTimes(reads + 2));
+  });
+
   it("does not confirm an empty membership list from an offline cache", async () => {
     vi.mocked(getDocs).mockResolvedValueOnce({ docs: [], metadata: { fromCache: true } } as never)
       .mockResolvedValueOnce({ docs: [], metadata: { fromCache: true } } as never);
