@@ -431,7 +431,7 @@
       "cardTimezone": "Zona horaria de referencia diaria",
       "timezoneLabel": "Zona horaria para tu día",
       "timezoneHint": "El inicio y el final de tu día, como el plan de hoy y los totales diarios, siguen esta zona horaria. Los registros anteriores no se recalculan.",
-      "timezoneUnset": "Sin definir: se usa la predeterminada del servidor (Asia/Seoul)",
+      "timezoneUnset": "Usando el valor predeterminado: hora de Corea (Asia/Seoul)",
       "timezoneCurrent": "Ajuste actual: {{tz}}",
       "timezoneUseDevice": "Usar la zona horaria del dispositivo {{tz}}",
       "timezoneSelectLabel": "Elige una zona horaria",

@@ -240,6 +240,11 @@ function isActiveMembershipStatus(status: unknown): boolean {
   return ["active", "approved"].includes(String(status ?? ""));
 }
 
+/** 회원 색인의 클럽 ID 집합 비교용 키. */
+function membershipIndexKey(docs: ReadonlyArray<{ id: string }>): string {
+  return JSON.stringify(docs.map(membership => membership.id).sort());
+}
+
 // 내 그룹 목록: 빠른 조회 인덱스, 사용자 현재 그룹, creator 관계로 후보를 찾고 정본 회원 문서로 확정한다.
 export function useMyGroups(userId: string | undefined) {
   const services = useFirebaseServices();
@@ -254,6 +259,8 @@ export function useMyGroups(userId: string | undefined) {
   const ownerRef = useRef(userId);
   // 목록·상태를 읽은 계정. 계정이 바뀐 뒤 effect 가 지우기 전 첫 렌더에도 이전 계정의 목록(비공개 클럽 포함)을 내보내지 않는다(#1842).
   const [dataOwner, setDataOwner] = useState(userId);
+  // 마지막 조회가 서버에서 빠짐없이 확인한 회원 색인. 캐시·부분 실패가 섞였으면 null.
+  const confirmedIndexRef = useRef<Promise<string | null>>(Promise.resolve(null));
 
   useEffect(() => {
     if (ownerRef.current !== userId) { setGroups([]); ownerRef.current = userId; }
@@ -269,13 +276,13 @@ export function useMyGroups(userId: string | undefined) {
     setLoading(true);
     setError(null);
 
-    const load = async () => {
+    const load = async (): Promise<string | null> => {
       const [indexResult, currentGroupResult, creatorResult] = await Promise.allSettled([
         getDocs(collection(firestore, "user_groups", userId, "groups")),
         getDoc(doc(firestore, "users", userId)),
         getDocs(query(collection(firestore, "groups"), where("creatorId", "==", userId))),
       ]);
-      if (cancelled) return;
+      if (cancelled) return null;
 
       let cacheError: Error | null = [indexResult, currentGroupResult, creatorResult].some(
         result => result.status === "fulfilled" && result.value.metadata?.fromCache === true,
@@ -319,7 +326,7 @@ export function useMyGroups(userId: string | undefined) {
             }
           }),
         );
-        if (cancelled) return;
+        if (cancelled) return null;
         discoveredGroupsLoaded = chunkResults.every((result) => result.status === "fulfilled");
         discoveryError = chunkResults.find((result) => result.status === "rejected")?.reason ?? null;
         chunkResults.forEach((result) => {
@@ -345,7 +352,7 @@ export function useMyGroups(userId: string | undefined) {
           return { groupId, result: { status: "rejected" as const, reason } };
         }
       }));
-      if (cancelled) return;
+      if (cancelled) return null;
       // 서버가 비회원으로 확인한 클럽 — 캐시 병합에서도 이전 목록으로 되살리지 않는다.
       const confirmedNonMembers = new Set<string>();
       let membershipError: unknown = null;
@@ -379,7 +386,7 @@ export function useMyGroups(userId: string | undefined) {
               ? creatorResult.reason
               : new Error("Failed to resolve indexed groups"));
       }
-      if (cancelled) return;
+      if (cancelled) return null;
       partialFailures.forEach(({ source, reason }) => {
         logClientError("useMyGroups.partial", reason, { userId, source }, services);
       });
@@ -390,31 +397,44 @@ export function useMyGroups(userId: string | undefined) {
           .map(group => [group.id, group])).values()]
         : [...groupsById.values()]);
       setLoading(false);
+      if (cacheError || partialFailures.length > 0 || indexResult.status !== "fulfilled") return null;
+      return membershipIndexKey(indexResult.value.docs);
     };
 
-    void load().catch((err) => {
-      if (cancelled) return;
+    confirmedIndexRef.current = load().catch((err) => {
+      if (cancelled) return null;
       logClientError("useMyGroups.load", err, { userId }, services);
       setIncomplete(true);
       setError(err);
       setLoading(false);
+      return null;
     });
     return () => { cancelled = true; };
   }, [firestore, services, userId, reloadKey]);
 
   // 회원 색인(user_groups)이 바뀌면 다시 읽는다 — 화면을 연 뒤 다른 경로(초대 링크·앱·상세)로 가입·탈퇴해도
   // '클럽 찾기'에 가입한 클럽이 남지 않게 한다(#1558). 첫 스냅샷은 위 조회와 같은 상태라 건너뛴다.
+  // 웹 영속 캐시는 재방문마다 캐시 → 서버 순으로 알리므로, 첫 서버 확인은 위 조회가 이미 같은 색인을
+  // 서버에서 확인했으면 다시 읽지 않는다(#2624).
   useEffect(() => {
     if (!userId) return;
+    let cancelled = false;
     let first = true;
+    let serverSeen = false;
     const unsubscribe = onSnapshot(collection(firestore, "user_groups", userId, "groups"), { includeMetadataChanges: true }, (snapshot) => {
       // Embedded LRU can emit cached rows before the server is reachable. Even when
       // the rows are identical, server confirmation must retry a cache-only load.
       if (snapshot.metadata?.fromCache === true) { first = false; return; }
+      const initialConfirmation = !serverSeen;
+      serverSeen = true;
       if (first) { first = false; return; }
-      setReloadKey((key) => key + 1);
+      if (!initialConfirmation) { setReloadKey((key) => key + 1); return; }
+      const serverKey = membershipIndexKey(snapshot.docs);
+      void confirmedIndexRef.current.then((loadedKey) => {
+        if (!cancelled && loadedKey !== serverKey) setReloadKey((key) => key + 1);
+      });
     }, (err) => { logClientError("useMyGroups.membershipIndex", err, { userId }, services); });
-    return unsubscribe;
+    return () => { cancelled = true; unsubscribe(); };
   }, [firestore, services, userId]);
 
   const own = dataOwner === userId;
