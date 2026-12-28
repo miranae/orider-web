@@ -160,11 +160,13 @@ function sectionDefaultTab(section: CreatorSection, value: string | null): Creat
   return parseCreatorTab(value);
 }
 
-function buildCopy(language: string) {
+function buildCopy(language: string, hasActivity: boolean) {
   const ko = language.startsWith("ko");
+  // 고른 기록이 없으면 「이 기록」이라 부르지 않는다(#2657).
+  const title = standaloneText(language, hasActivity ? "creator_hub_make_something_from_your_rides" : "creator_hub_make_something_from_my_rides");
   return {
-    title: standaloneText(language, "creator_hub_make_something_from_your_rides"),
-    headline: standaloneText(language, "creator_hub_make_something_from_your_rides"),
+    title,
+    headline: title,
     developerTitle: standaloneText(language, "creator_hub_developer_guides"),
     developerBack: standaloneText(language, "creator_hub_developer_settings"),
     eyebrow: standaloneText(language, "creator_hub_turn_your_rides_into_stories_and"),
@@ -474,7 +476,7 @@ export default function CreatorHubPage({ section: sectionOverride, mode = "rider
   const navigate = useLocalizedNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { weeklyStats } = useWeeklyStats();
-  const copy = useMemo(() => buildCopy(i18n.language), [i18n.language]);
+  const copy = useMemo(() => buildCopy(i18n.language, Boolean(activityId)), [i18n.language, activityId]);
   const apiDocsLinks = creatorApiDocsLinks();
   const section = parseCreatorSection(sectionParam, mode);
   const tabParam = searchParams.get("tab");
@@ -803,11 +805,6 @@ export default function CreatorHubPage({ section: sectionOverride, mode = "rider
                 <MessageSquareText size={ICON_SIZE.sm} aria-hidden />
                 {copy.actions.post}
             </Link>}
-            <Link to={`${RECORDS_STUDIO_PATH}/recipes`} className={buttonClass({ variant: "secondary", size: "sm", className: recipeActionClass })}>
-                <BookOpen size={ICON_SIZE.sm} />
-                {copy.actions.recipe}
-            </Link>
-
           </div>
           </>
           ) : (

@@ -83,6 +83,23 @@ describe("CoachHistoryPage", () => {
     expect(mocks.list).not.toHaveBeenCalled();
   });
 
+  it("shows only the empty state when there is no saved conversation", async () => {
+    mocks.list.mockResolvedValue({ threads: [], nextCursor: null });
+    setup();
+    expect(await screen.findByTestId("K6-1-4")).toBeInTheDocument();
+    expect(screen.queryByTestId("K6-2")).not.toBeInTheDocument();
+  });
+
+  it("keeps the detail column while the list is loading or has failed", async () => {
+    const pending = deferred<{ threads: (typeof summary)[]; nextCursor: null }>();
+    mocks.list.mockReturnValueOnce(pending.promise);
+    setup();
+    expect(screen.getByTestId("K6-2")).toBeInTheDocument();
+    await act(async () => pending.reject(new Error("list failed")));
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByTestId("K6-2")).toBeInTheDocument();
+  });
+
   it("explains verification timeout and retries a history read without exposing the exception", async () => {
     mocks.list.mockRejectedValueOnce(new Error("app-check/token-timeout"));
     setup();

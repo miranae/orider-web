@@ -4,7 +4,7 @@ import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { createPublicActivityClient, isPublicActivityAccessError, type PublicActivityDetail } from "../services/publicActivityDetail";
 import { startJourneyMeasurement, type JourneyOutcome } from "../services/journeyMeasurement";
 import { revokeCachedNativeActivityPhoto } from "../services/nativeActivityPhotoCache";
-import { discardPublicActivityRevisit, forgetPublicActivityDetail, PUBLIC_ACCESS_VERIFIED_TTL_MS, readPublicActivityDetail, subscribePublicActivityDetailChanges, type PublicActivityReceipt } from "../services/publicActivityDetailCache";
+import { discardPublicActivityRevisit, forgetPublicActivityDetail, isPublicActivityReceiptCurrent, PUBLIC_ACCESS_VERIFIED_TTL_MS, readPublicActivityDetail, subscribePublicActivityDetailChanges, type PublicActivityReceipt } from "../services/publicActivityDetailCache";
 export interface PublicActivitySessionOptions {
  activityId: string; retryKey: number; embedded?: boolean; initialDetail?: PublicActivityDetail; initialDetailVerifiedAt?: number;
  initialDetailReceipt?: PublicActivityReceipt;
@@ -32,6 +32,8 @@ export function usePublicActivitySession({ activityId, retryKey, embedded = fals
   const session = useMemo(() => ({ client, activityId, services, viewer, signedInAt }), [client, activityId, services, viewer, signedInAt]);
   const [accepted, setAccepted] = useState<{ session: typeof session; receipt: PublicActivityReceipt } | null>(null);
   const receipt = accepted?.session === session ? accepted.receipt : null;
+  const latestReceipt = useRef(receipt);
+  latestReceipt.current = receipt;
   const [storedDetail, setStoredDetail] = useState<{ session: typeof session; value: PublicActivityDetail | null } | null>(null);
   const detail = storedDetail?.session === session ? storedDetail.value : null;
   const setDetail = useCallback((value: PublicActivityDetail | null | ((current: PublicActivityDetail | null) => PublicActivityDetail | null)) => {
@@ -184,6 +186,9 @@ export function usePublicActivitySession({ activityId, retryKey, embedded = fals
     };
     const stop = subscribePublicActivityDetailChanges(services, activityId, invalidate, contextUid);
     document.addEventListener("visibilitychange", visibility);
+    // 상세를 그린 뒤 여기까지 오는 사이의 변경·가시성 신호는 놓쳤을 수 있으므로 한 번 확인한다.
+    if (latestReceipt.current && !isPublicActivityReceiptCurrent(services, latestReceipt.current)) invalidate();
+    visibility();
     return () => {
       alive = false; sequence++;
       stop();
