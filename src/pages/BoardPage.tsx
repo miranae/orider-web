@@ -22,6 +22,7 @@ import SafeImage from "../components/SafeImage";
 import { useBoardBlocks } from "../features/board/useBoardBlocks";
 import { formatPostDate, isExternalSummary, postAuthorName } from "../features/board/externalPost";
 import { BoardImage } from "../features/board/BoardImage";
+import { BoardMarkdown } from "../features/board/BoardMarkdown";
 import { LocalizedLink } from "../components/LocalizedLink";
 import "./BoardList.css";
 import { ICON_SIZE } from "../theme/tokens/icon";
@@ -618,7 +619,7 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
                   ) : detailLink}
                 </h2>
                 <div className="board-list-summary">
-                  {expanded ? <p className="whitespace-pre-wrap text-[var(--ink-1)]">{content}</p> :
+                  {expanded ? <BoardMarkdown content={post.content} imageUrls={post.imageUrls} className="flex-1" /> :
                     <p className="text-[length:var(--fs-sm)] text-[var(--ink-2)] line-clamp-2">{content.replace(/[#*_~`>\-[\]()!|]/g, '').replace(/\n+/g, ' ').slice(0, 200)}</p>}
                   {isMobile && post.imageUrls && post.imageUrls.length > 0 && (
                     <BoardImage src={post.imageUrls[0]} alt={t("label.thumbnail", { title: post.title })} referrerPolicy="no-referrer" className="board-list-thumbnail rounded-[var(--r-lg)] object-cover flex-shrink-0 border border-[var(--line-soft)]" loading="lazy" decoding="async" />
