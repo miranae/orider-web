@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Share2 } from "lucide-react";
 import { useFirebaseServices } from "../../../contexts/FirebaseServicesContext";
@@ -14,15 +14,20 @@ interface Props {
   eventId: string;
   uid: string;
   publicClubUrl?: string;
+  /** 공유 버튼을 보일지. 이미 열린 대화상자는 결과를 다시 읽는 동안에도 닫지 않는다. */
+  canOpen: boolean;
+  refreshKey?: string;
 }
 
-export default function MeetingRecapShare({ eventId, uid, publicClubUrl }: Props) {
+export default function MeetingRecapShare({ eventId, uid, publicClubUrl, canOpen, refreshKey }: Props) {
   const { t } = useTranslation("clubMeeting");
   const services = useFirebaseServices();
   const { getClubMeetingRecap } = useClubMeetingsApi();
   const [available, setAvailable] = useState(true);
   const [opening, setOpening] = useState(false);
   const [preview, setPreview] = useState<{ recap: ClubMeetingRecap; ownActivityId?: string; eventId: string } | null>(null);
+  // 모임이 바뀌면 숨겼던 버튼을 다시 시도할 수 있게 한다.
+  useEffect(() => { setAvailable(true); }, [refreshKey]);
 
   async function openPreview() {
     const viewer = services.auth.currentUser;
@@ -52,12 +57,11 @@ export default function MeetingRecapShare({ eventId, uid, publicClubUrl }: Props
     }
   }
 
-  if (!available) return null;
   return <>
-    <div className="cp-actions">
+    {canOpen && available && <div className="cp-actions">
       <Button variant="primary" leadingIcon={<Share2 size={ICON_SIZE.sm} />} loading={opening}
         onClick={() => void openPreview()}>{t("crewCard.title")}</Button>
-    </div>
+    </div>}
     {preview && <MeetingRecapShareDialog {...preview} uid={uid} publicClubUrl={publicClubUrl} onClose={() => setPreview(null)} />}
   </>;
 }

@@ -27,6 +27,7 @@ const control = vi.hoisted(() => ({
   getRecap: vi.fn(),
   role: "member" as string | null,
   data: null as ClubMeetingSnapshot | null,
+  error: null as unknown,
   reload: vi.fn(),
   retryRole: vi.fn(),
   loadOlderNotices: vi.fn(),
@@ -57,7 +58,7 @@ vi.mock("../../features/club-preparation/useClubMeeting", () => ({
   useClubMeeting: () => ({
     data: control.data,
     loading: false,
-    error: null,
+    error: control.error,
     reload: control.reload,
     refreshCurrentPage: control.reload,
     loadOlderNotices: control.loadOlderNotices,
@@ -158,6 +159,7 @@ beforeEach(() => {
   localStorage.clear();
   control.role = "member";
   control.data = null;
+  control.error = null;
   control.form = null;
   vi.clearAllMocks();
   control.reload.mockReset().mockResolvedValue(undefined);
@@ -802,6 +804,27 @@ describe("실제 인증 회원의 클럽 모임 동선", () => {
     expect(maps.getByRole("link", { name: "카카오맵" })).toHaveAttribute("href", `https://map.kakao.com/link/search/${encodeURIComponent("사당역 4번 출구")}`);
     expect(maps.getByRole("link", { name: "네이버 지도" })).toHaveAttribute("href", `https://map.naver.com/p/search/${encodeURIComponent("사당역 4번 출구")}`);
   });
+  it("예전 모임의 집결 장소 좌표를 숫자 대신 읽을 수 있는 문구로 보여주고 지도 버튼은 그 좌표를 연다", async () => {
+    const place = "37.12345, 127.12345";
+    const meeting = {
+      ...newClubMeeting(),
+      id: "event",
+      hostId: "test-uid",
+      title: "예전 모임",
+      venue: "outdoor" as const,
+      place,
+      joins: [{ id: "main", place, time: "08:00" }, { id: "second", place: "강변공원", time: "08:30" }],
+      registrations: [{ ...registration, joinId: "main" }],
+      courseSource: { kind: "gpx" as const, name: "a" },
+      courseTrack: { fileName: "a.gpx", distanceKm: 1, points: [{ lat: 37.12345, lon: 127.12345 }, { lat: 37.13, lon: 127.13 }] },
+    };
+    control.data = { eventId: "event", groupId: "club", revision: 1, isHost: true, meeting, members: [{ id: "test-uid", name: "실제 회원" }] };
+    show("detail");
+    expect(await screen.findByText("코스 출발 지점", { selector: ".cp-meeting-place" })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(place);
+    expect(screen.getByText("08:00 · 코스 출발 지점")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "카카오맵" })).toHaveAttribute("href", expect.stringMatching(/,37\.12345,127\.12345$/));
+  });
   it("비회원에게 작성 동작을 제공하지 않는다", async () => {
     control.role = null;
     show("new");
@@ -1078,6 +1101,24 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(await screen.findByRole("button", { name: "크루 카드 공유" })).toBeVisible();
     expect(aggregating).not.toBeInTheDocument();
     expect(vi.mocked(track).mock.calls.filter(([event]) => event === "club_meeting_result_view")).toHaveLength(1);
+  });
+
+  it("모임 정보 재조회가 일시 실패해도 열린 크루 카드 대화상자를 유지하고 새 공유 버튼만 숨긴다", async () => {
+    fixture(false, true);
+    control.getRecap.mockResolvedValue({
+      state: "ready", resultRevision: 1, club: { name: "Club", logo: null },
+      meeting: { title: "Weekend ride", date: "2026-12-06" }, verifiedCount: 1,
+      publicRiders: [], nameOnlyRiders: [], hiddenCount: 1,
+    });
+    const { rerenderPage } = show("detail");
+    fireEvent.click(await screen.findByRole("button", { name: "크루 카드 공유" }));
+    fireEvent.click(await screen.findByRole("button", { name: "스토리 9:16" }));
+
+    control.error = new Error("temporarily unavailable");
+    await act(async () => rerenderPage());
+
+    expect(screen.getByRole("button", { name: "스토리 9:16" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "크루 카드 공유" })).not.toBeInTheDocument();
   });
 
   it.each([

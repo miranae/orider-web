@@ -15,6 +15,7 @@ import CriticalPaceCurve from "../../../components/charts/CriticalPaceCurve";
 import CSSCurve from "../../../components/charts/CSSCurve";
 import PlanGoalLoadSummary from "../../training/plan/PlanGoalLoadSummary";
 import BikeFtpDecisionActionPanel from "./BikeFtpDecisionActionPanel";
+import BikeThresholdDecisionCard from "./BikeThresholdDecisionCard";
 import CanonicalFitnessNotice from "./CanonicalFitnessNotice";
 import { FitnessZoneDistributions, type FitnessZoneEvidence } from "./FitnessZoneDistributions";
 import RunRecordsSummary from "./RunRecordsSummary";
@@ -55,6 +56,36 @@ describe("BikeFtpDecisionActionPanel", () => {
   it("앱 임베드에서는 글자 그대로 둔다", () => {
     inApp(<BikeFtpDecisionActionPanel decision={ftpDecision} onAccept={vi.fn()} />);
     expect(hrefOf(/15%를 초과해 자동 변경을 중지했습니다/)).toBeNull();
+  });
+
+  it.each(["failed", "partial"] as const)("기기 동기화 %s 문구는 웹에서만 기기 설정으로 간다", status => {
+    const receipt = { schemaVersion: 1, mutationId: "m1", ftpRevision: "r2", ftpGeneration: 2, targetedDeviceCount: 2, pendingCount: 0, receivedCount: 0,
+      deferredCount: 0, appliedCount: 1, failedCount: 1, supersededCount: 0, status, createdAt: 1, updatedAt: 2 } as const;
+    const panel = <BikeFtpDecisionActionPanel decision={{ ...ftpDecision, status: "accepted" }} receipt={receipt} onAccept={vi.fn()} />;
+    const { unmount } = web(panel);
+    expect(hrefOf(/^FTP(는|가) 적용되었/)).toContain("/settings/device");
+    unmount();
+    inApp(panel);
+    expect(hrefOf(/^FTP(는|가) 적용되었/)).toBeNull();
+  });
+});
+
+describe("BikeThresholdDecisionCard", () => {
+  const t = ((key: string, options?: Record<string, unknown>) => i18n.t(`fitness:${key}`, options)) as never;
+  const card = (hasZoneData: boolean) => <BikeThresholdDecisionCard hasZoneData={hasZoneData} ftpDecision={null} onAcceptDecision={vi.fn()} t={t}
+    decision={{ activeFtpW: null, automaticCandidateW: null, cpW: null, recentTwentyMinuteW: null, latestMonthlyEstimate: null, tteMin: null, activityCount: 0 }} />;
+  it("웹은 세 행동을 모두, 앱 임베드는 앱 안에서 여는 활동 기록만 보인다", () => {
+    const { unmount } = web(card(false));
+    expect(screen.getAllByRole("link").map(link => link.textContent)).toEqual(["훈련 프로필에 FTP 입력", "파워가 포함된 라이딩 추가", "파워 존 분석용 활동 추가"]);
+    unmount();
+    inApp(card(false));
+    expect(screen.getAllByRole("link").map(link => link.textContent)).toEqual(["파워 존 분석용 활동 추가"]);
+  });
+
+  it("앱 임베드에서 남는 행동이 없으면 제목도 보이지 않는다", () => {
+    inApp(card(true));
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByText("지금 할 수 있는 일")).toBeNull();
   });
 });
 
@@ -121,6 +152,12 @@ describe("FitnessZoneDistributions", () => {
     web(<FitnessZoneDistributions evidence={zoneEvidence} />);
     expect(screen.queryByRole("link")).toBeNull();
   });
+
+  it.each([false, true])("앱 임베드에서는 종목을 알아도 글자 그대로 (compact=%s)", compact => {
+    inApp(<FitnessZoneDistributions compact={compact} evidence={zoneEvidence} discipline="bike" />);
+    expect(screen.getAllByText("확인 가능한 존 기록이 없습니다.")).toHaveLength(2);
+    expect(screen.queryByRole("link")).toBeNull();
+  });
 });
 
 describe("기록·근거 없음 문구", () => {
@@ -128,6 +165,11 @@ describe("기록·근거 없음 문구", () => {
   it("러닝 분석 준비 문구를 누르면 연결 화면으로 간다", () => {
     web(<RunRecordsSummary evidence={run} readiness />);
     expect(hrefOf(/기록을 연결하고 훈련 기준을 설정해 주세요/)).toContain("/settings/connections");
+  });
+
+  it("앱 임베드의 러닝 분석 준비 문구는 글자 그대로 둔다", () => {
+    inApp(<RunRecordsSummary evidence={run} readiness />);
+    expect(hrefOf(/기록을 연결하고 훈련 기준을 설정해 주세요/)).toBeNull();
   });
 
   it("사이클 실측 근거 없음 문구를 누르면 연결 화면으로 간다", () => {

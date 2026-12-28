@@ -1,5 +1,6 @@
 import { showsInternalRegistration } from "../club-preparation/meetingRegistration";
 import { canReopenMeeting, reopenMeetingPath } from "../club-preparation/meetingCopy";
+import { placeCoordinates } from "../club-preparation/placeCoordinates";
 import { useTranslation } from "react-i18next";
 import type { ClubMeetingListItem } from "../../services/clubMeetings";
 import { LocalizedLink as Link } from "../../components/LocalizedLink";
@@ -76,7 +77,8 @@ export function UnifiedClubEventList({groupId, meetings, events, timeWindow, loa
               {showsInternalRegistration(item) && canReopenMeeting(row.status) && <Link className={buttonClass({ variant: "secondary", size: "sm", touchHeight: true })}
                 to={reopenMeetingPath(groupId, item.eventId)}>{t("clubMeeting:journey.reopen")}</Link>}
               <p>
-                {item.meeting.date} {item.meeting.time} · {item.meeting.place}
+                {/* 목록 응답에는 코스가 없어 좌표가 출발 지점인지 알 수 없다. */}
+                {item.meeting.date} {item.meeting.time} · {placeCoordinates(item.meeting.place) ? t("clubMeeting:지도에 표시된 장소") : item.meeting.place}
               </p>
               {item.registrationMode === "external" && <p>{t("clubMeeting:sourceRegistration.external")}</p>}
               {showsInternalRegistration(item) && item.participantCount != null && item.waitingCount != null && meetingEventStatus(item) !== "CANCELLED" && <p>

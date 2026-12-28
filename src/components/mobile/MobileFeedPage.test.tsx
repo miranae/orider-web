@@ -88,6 +88,29 @@ describe("MobileFeedPage", () => {
     expect(view.container).toHaveTextContent(/0\.0\s*km\/h/);
     expect(view.container).not.toHaveTextContent("NaN");
   });
+  it.each([0, null])("shows only time and heart rate for other sports without distance (%s)", empty => {
+    const activity = createMockActivity({ source: "strava", type: "Workout" });
+    Object.assign(activity.summary, { distance: empty, elevationGain: empty, averageSpeed: empty, ridingTimeMillis: 1_986_000, averageHeartRate: 120 });
+    const view = renderWithProviders(<CompactActivityCard activity={activity} />);
+    expect(screen.getByText("33:06")).toBeInTheDocument();
+    expect(view.container).toHaveTextContent(/120\s*bpm/);
+    expect(view.container.textContent).not.toMatch(/이동거리|획득고도|평균속도|km|—/);
+  });
+  it("keeps measured distance, elevation and speed for other sports", () => {
+    const activity = createMockActivity({ source: "strava", type: "NordicSki" });
+    Object.assign(activity.summary, { distance: 12_000, elevationGain: 150, averageSpeed: 12, ridingTimeMillis: 3_600_000 });
+    const view = renderWithProviders(<CompactActivityCard activity={activity} />);
+    expect(view.container).toHaveTextContent(/12\.00 km/);
+    expect(view.container).toHaveTextContent(/150 m/);
+    expect(view.container).toHaveTextContent(/12\.0 km\/h/);
+  });
+  it.each(["Run", ""])("keeps zero distance for treadmill runs and records without a sport (%s)", type => {
+    const activity = createMockActivity({ source: "strava", type });
+    Object.assign(activity.summary, { distance: 0, elevationGain: 0, averageSpeed: 0, ridingTimeMillis: 1_800_000 });
+    const view = renderWithProviders(<CompactActivityCard activity={activity} />);
+    expect(screen.getByText("이동거리").parentElement!).toHaveTextContent(/0\.00 km/);
+    expect(view.container).toHaveTextContent(/획득고도/);
+  });
   it.each([Infinity, NaN])("hides nonfinite running heart rate and power (%s)", invalid => {
     const activity = createMockActivity({ type: "Run", summary: createMockSummary({ averageHeartRate: invalid, averagePower: invalid }) });
     const view = renderWithProviders(<CompactActivityCard activity={activity} />);

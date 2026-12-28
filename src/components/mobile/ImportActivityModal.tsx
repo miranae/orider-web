@@ -228,7 +228,8 @@ function ImportActivitySession({ open, onClose, user, services }: ImportActivity
           <Button variant="primary" block onClick={handleSubmit} disabled={!file || !isValidExt || !user} loading={uploading}>{uploading ? (isZip ? t("import.submitBatch") : t("import.submitSingle")) : t("import.submit")}</Button>
 
           <p className="text-center" style={{ fontSize: "var(--fs-xs)", color: "var(--ink-3)", marginTop: "var(--space-3)" }}>
-            {t("import.stravaNote")} {uploading ? <span>{t("import.stravaSettingsLink")}</span> : <Link to="/settings/connections" className="hover:underline" style={{ color: "var(--strava)" }} onClick={handleClose}>{t("import.stravaSettingsLink")}</Link>}{t("import.stravaNoteSuffix")}
+            {/* 연동 설정은 웹에만 있다 — 앱 임베드에서는 글자 그대로. */}
+            {t("import.stravaNote")} {uploading || services.scope === "embedded" ? <span>{t("import.stravaSettingsLink")}</span> : <Link to="/settings/connections" className="hover:underline" style={{ color: "var(--strava)" }} onClick={handleClose}>{t("import.stravaSettingsLink")}</Link>}{t("import.stravaNoteSuffix")}
           </p>
         </div>
       </div>

@@ -20,6 +20,7 @@ const mapProps = vi.hoisted(() => ({
   api: null as null | { fitBounds: ReturnType<typeof vi.fn>; resize: ReturnType<typeof vi.fn>; zoomIn: ReturnType<typeof vi.fn>; zoomOut: ReturnType<typeof vi.fn>; getContainer: () => HTMLElement },
   latest: null as null | {
     cooperativeGestures?: boolean;
+    locale?: Record<string, string>;
     dragPan?: boolean;
     scrollZoom?: boolean;
     onIdle?: () => void;
@@ -47,6 +48,7 @@ vi.mock("react-map-gl/mapbox", () => ({
     children,
     onError,
     cooperativeGestures,
+    locale,
     dragPan,
     scrollZoom,
     onLoad,
@@ -58,6 +60,7 @@ vi.mock("react-map-gl/mapbox", () => ({
     children: ReactNode;
     onError?: (event?: {error?:unknown}) => void;
     cooperativeGestures?: boolean;
+    locale?: Record<string, string>;
     dragPan?: boolean;
     scrollZoom?: boolean;
     onIdle?: () => void;
@@ -66,7 +69,7 @@ vi.mock("react-map-gl/mapbox", () => ({
     initialViewState?: object;
     onLoad?: (event: { target: Record<string, unknown> }) => void;
   }) => {
-    mapProps.latest = { cooperativeGestures, dragPan, scrollZoom, onLoad, onIdle, onError, onMoveStart, onMoveEnd, initialViewState };
+    mapProps.latest = { cooperativeGestures, locale, dragPan, scrollZoom, onLoad, onIdle, onError, onMoveStart, onMoveEnd, initialViewState };
     return (
       <div data-testid="mock-map" onClick={event => { if (event.target === event.currentTarget) onError?.(); }}>
         {children}
@@ -88,6 +91,12 @@ vi.mock("react-map-gl/mapbox", () => ({
   Popup: ({ children }: { children: ReactNode }) => <div data-testid="map-popup">{children}</div>,
   useMap: () => ({ current: mapProps.api }),
 }));
+
+async function changeTestLanguage(language: string) {
+  const { default: common } = await import(`../i18n/resources/${language}/common.json`);
+  i18n.addResourceBundle(language, "common", common, true, true);
+  await act(async () => { await i18n.changeLanguage(language); });
+}
 
 describe("RouteMap", () => {
   beforeEach(() => {
@@ -1287,6 +1296,41 @@ describe("RouteMap", () => {
       dragPan: true,
       scrollZoom: true,
     });
+  });
+
+  it.each([
+    ["ko", "두 손가락"], ["en", "two fingers"], ["ja", "指2本"], ["zh-TW", "雙指"], ["pt-BR", "dois dedos"], ["es", "dos dedos"],
+  ])("creates the map with gesture hints in %s", async (language, touch) => {
+    await changeTestLanguage(language);
+    try {
+      renderWithProviders(<RouteMap polyline="_p~iF~ps|U_ulLnnqC_mqNvxq`@" interactive />);
+      expect(mapProps.latest!.locale).toEqual({
+        "TouchPanBlocker.Message": expect.stringContaining(touch),
+        "ScrollZoomBlocker.CtrlMessage": expect.stringMatching(/ctrl/i),
+        "ScrollZoomBlocker.CmdMessage": expect.stringContaining("⌘"),
+      });
+    } finally {
+      await changeTestLanguage("ko");
+    }
+  });
+
+  it.each([["Macintosh", "⌘"], ["Windows NT 10.0", "Ctrl"]])("updates gesture hints on the open map when the language changes (%s)", async (userAgent, key) => {
+    // mapbox-gl 이 지도를 만들 때 한 번만 채우는 안내 요소.
+    const container = document.createElement("div");
+    container.innerHTML = '<div class="mapboxgl-touch-pan-blocker"></div><div class="mapboxgl-scroll-zoom-blocker"></div>';
+    mapProps.api = { fitBounds: vi.fn(), resize: vi.fn(), zoomIn: vi.fn(), zoomOut: vi.fn(), getContainer: () => container };
+    const userAgentSpy = vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+    try {
+      renderWithProviders(<RouteMap polyline="_p~iF~ps|U_ulLnnqC_mqNvxq`@" interactive />);
+      const mountedMap = screen.getByTestId("mock-map");
+      await changeTestLanguage("es");
+      expect(screen.getByTestId("mock-map")).toBe(mountedMap);
+      expect(container.children[0]).toHaveTextContent("Usa dos dedos para mover el mapa");
+      expect(container.children[1]).toHaveTextContent(`Usa ${key} + desplazamiento para hacer zoom en el mapa`);
+    } finally {
+      userAgentSpy.mockRestore();
+      await changeTestLanguage("ko");
+    }
   });
 
   it("uses fallback before mounting Mapbox when WebGL is unavailable", () => {

@@ -1,5 +1,7 @@
+import { haversineMeters } from '../courseEngine/geo';
 import type { CoursePoint, Meeting } from './domain';
 import { courseStartPlace, courseStartPoint } from './meetingCoursePlan';
+import { placeCoordinates } from './placeCoordinates';
 import { mt } from './meetingText';
 
 /**
@@ -44,15 +46,19 @@ export function placeAtCourseStart(meeting: Meeting): boolean {
   return !!place && (place === courseStartPlace(meeting) || isCourseStartPhrase(place));
 }
 
-const COORDINATES = /^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/;
+// 좌표 글자는 소수점 다섯 자리로 저장했다 — 그만큼(1m 남짓) 어긋난 자리까지 같은 곳으로 본다.
+const SAVED_COORDINATE_TOLERANCE_M = 2;
 
-/** 「37.51170, 126.99460」처럼 위도·경도만 적힌 장소. 이름이 없던 코스 출발점을 예전에는 이렇게 채웠다. */
-export function placeCoordinates(place: string): CoursePoint | undefined {
-  const match = COORDINATES.exec(place);
-  if (!match) return undefined;
-  const lat = Number(match[1]);
-  const lon = Number(match[2]);
-  return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : undefined;
+/**
+ * 화면에 보이는 집결·합류 장소. 예전 모임에 남은 좌표 글자는 사람이 읽을 수 없어 출발 지점 이름이나 고정 문구로 바꿔 보인다. 저장된 값은 바꾸지 않는다.
+ * 집결 장소도 출발 지점도 아닌 합류 지점은 지도 링크가 없어, 좌표를 감추면 위치를 알 길이 없으므로 적은 그대로 둔다.
+ */
+export function meetingPlaceText(meeting: Meeting, place = meeting.place): string {
+  const point = placeCoordinates(place);
+  if (!point) return place;
+  const start = courseStartPoint(meeting);
+  if (start && haversineMeters(start.lat, start.lon, point.lat, point.lon) <= SAVED_COORDINATE_TOLERANCE_M) return courseStartPlaceText(meeting);
+  return place.trim() === meeting.place.trim() ? mt('지도에 표시된 장소') : place;
 }
 
 export function meetingPlaceTarget(meeting: Meeting): MeetingPlaceTarget | undefined {

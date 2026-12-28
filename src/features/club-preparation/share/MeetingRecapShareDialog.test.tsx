@@ -129,6 +129,24 @@ describe("MeetingRecapShareDialog", () => {
     }));
   });
 
+  it("모임 변경 신호로 결과를 다시 읽어도 열린 대화상자와 고른 비율·사진을 유지한다", async () => {
+    mocks.getClubMeetingRecap.mockReset().mockResolvedValue(recap);
+    const recordings = (refreshKey: string) => <MeetingRecordings groupId="same-club" eventId="meeting-b" uid="test-uid" allowShare refreshKey={refreshKey} />;
+    const { rerender } = renderWithProviders(recordings("1:0"), { authenticated: true });
+    fireEvent.click(await screen.findByRole("button", { name: "크루 카드 공유" }));
+    fireEvent.click(await screen.findByRole("button", { name: "스토리 9:16" }));
+    pickFile(new File(["x"], "me.jpg", { type: "image/jpeg" }));
+    await screen.findByRole("button", { name: "내 사진" });
+
+    mocks.getClubMeetingRecap.mockResolvedValue({ state: "processing" });
+    const reads = mocks.getClubMeetingRecap.mock.calls.length;
+    await act(async () => rerender(recordings("2:0")));
+
+    expect(mocks.getClubMeetingRecap).toHaveBeenCalledTimes(reads + 1);
+    expect(screen.getByRole("button", { name: "스토리 9:16" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "내 사진" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("앱 안에서는 기기 사진 카드도 앱 공유 창으로 보내고, 동작하지 않는 이미지 저장은 숨긴다", async () => {
     const hostShare = vi.fn(async () => undefined);
     show(hostShare);
