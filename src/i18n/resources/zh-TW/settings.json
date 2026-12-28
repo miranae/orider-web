@@ -431,7 +431,7 @@
       "cardTimezone": "每日基準時區",
       "timezoneLabel": "一天開始的時區",
       "timezoneHint": "今日計畫、每日統計等一天的分界會依此時區切換。已產生的過去紀錄不會重新計算。",
-      "timezoneUnset": "未設定：使用伺服器預設值（Asia/Seoul）",
+      "timezoneUnset": "使用預設值：韓國時間（Asia/Seoul）",
       "timezoneCurrent": "目前設定：{{tz}}",
       "timezoneUseDevice": "使用裝置時區 {{tz}}",
       "timezoneSelectLabel": "手動選擇時區",
