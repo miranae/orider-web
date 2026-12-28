@@ -562,8 +562,10 @@ export default function EventLivePage() {
         return idx >= 0 ? FOLLOW_COLORS[idx % FOLLOW_COLORS.length] ?? "var(--lime)" : "var(--ink-3)";
       };
       for (const loc of data.locations ?? []) {
-        if (loc.bib == null || !followSet.has(loc.bib)) continue;
         const prev = prevStatusRef.current.get(loc.uid);
+        // 기준 상태는 모든 선수를 남긴다. 팔로우 직후의 첫 변화를 놓치지 않기 위해서다.
+        prevStatusRef.current.set(loc.uid, loc.status);
+        if (loc.bib == null || !followSet.has(loc.bib)) continue;
         if (prev && prev !== loc.status) {
           if (loc.status === "FINISHED") {
             newHighlights.push({
@@ -596,7 +598,6 @@ export default function EventLivePage() {
             });
           }
         }
-        prevStatusRef.current.set(loc.uid, loc.status);
       }
       for (const cp of data.checkpoints ?? []) {
         const prev = prevCpRef.current.get(cp.cpId) ?? 0;
