@@ -412,6 +412,7 @@
   "src/features/bikeProfileLayout/saveLayout.ts",
   "src/features/board/BoardFeedbackIcon.tsx",
   "src/features/board/BoardImage.tsx",
+  "src/features/board/BoardMarkdown.tsx",
   "src/features/board/countCache.ts",
   "src/features/board/editor/serializePostEditorContent.ts",
   "src/features/board/externalPost.ts",
