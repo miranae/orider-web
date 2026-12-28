@@ -618,7 +618,11 @@ select.ds-select--filter[aria-invalid="true"] { border-color: var(--color-error)
 .ds-progress--danger .ds-progress__fill { background: var(--color-error); }
 .ds-progress--lg { height: 10px; }
 .ds-progress--sm { height: 4px; }
-.ds-progress-rows__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding-block: var(--space-1); font-size: var(--ft-body-small-size); font-variant-numeric: tabular-nums; }
+/* 열 폭을 목록 전체가 함께 써야 줄마다 막대 끝이 맞는다. 구형 WebView 도 지원하도록 subgrid 대신 contents. */
+.ds-progress-rows { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); row-gap: calc(var(--space-1) * 2); padding-block: var(--space-1); font-size: var(--ft-body-small-size); font-variant-numeric: tabular-nums; }
+.ds-progress-rows__row { display: contents; }
+.ds-progress-rows__row > span { white-space: nowrap; }
+.ds-progress-rows__row > span:last-child { justify-self: end; }
 
 /* ===== Chart — 공통 차트 프레임/범례/격자 ===== */
 .ds-chart { min-width: 0; color: var(--ink-0); }
