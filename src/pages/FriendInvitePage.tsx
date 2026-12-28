@@ -1,3 +1,4 @@
+import { storageDisplayUrl } from "../utils/storageDisplayUrl";
 import { useFirebaseServices, type FirebaseServices } from "../contexts/FirebaseServicesContext";
 import { loadActivityDiscovery } from "../services/activityDiscovery";
 import { useEffect, useState } from "react";
@@ -210,7 +211,7 @@ export default function FriendInvitePage() {
               style={{ aspectRatio: "2.6 / 1", background: "var(--bg-2)" }}
             >
               <img
-                src={invitePreview.rideImageUrl}
+                src={storageDisplayUrl(invitePreview.rideImageUrl)}
                 alt=""
                 className="h-full w-full object-cover"
               />
