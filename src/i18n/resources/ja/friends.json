@@ -7,7 +7,7 @@
   "codePlaceholder": "フレンドコードを入力してください",
   "addButton": "追加",
   "adding": "追加中...",
-  "tab.friends": "友達",
+  "tab.friends": "友達一覧",
   "tab.requests": "リクエスト",
   "tab.requestsAria": "受信した友達リクエスト{{count}}件",
   "tabsLabel": "友達タブ",
