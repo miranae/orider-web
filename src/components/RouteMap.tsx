@@ -1,3 +1,4 @@
+import { storageDisplayUrl } from "../utils/storageDisplayUrl";
 import { observeFirebaseSignIn } from "../utils/firebaseSignIn";
 import { NativeActivityPhotoImage } from "./activity/NativeActivityPhotoImage";
 import type { NativePhotoReference } from "../services/nativeActivityPhoto";
@@ -322,7 +323,7 @@ export function RouteMapFallback({
       <div className={`${containerClass} relative`} style={{ background: "var(--bg-1)" }}>
         <img
           key={currentScope.generation}
-          src={imageUrl}
+          src={storageDisplayUrl(imageUrl)}
           alt={imageAlt}
           className={`h-full w-full ${intentionalPreview || frame ? "object-contain" : "object-cover"}`}
           loading="lazy"

@@ -1,3 +1,4 @@
+import { storageDisplayUrl } from "../utils/storageDisplayUrl";
 import { useEmbeddedTablet } from "../embedded/useEmbeddedTablet";
 import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
@@ -1042,7 +1043,7 @@ function EventCard({
               <>
                 <CoverIllustration />
                 <img
-                  src={usableImageUrl}
+                  src={storageDisplayUrl(usableImageUrl)}
                   alt=""
                   loading="lazy"
                   onError={() => setFailedImageUrl(usableImageUrl)}
