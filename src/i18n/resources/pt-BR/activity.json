@@ -157,7 +157,7 @@
     "scope": "Distribuição do melhor ritmo de cada atividade observada na duração selecionada. Não é uma média de todos os treinos nem uma avaliação de evolução do condicionamento.",
     "basis": "Base de registro da distribuição",
     "canonicalBasis": "Ritmo confirmado no eixo de tempo decorrido registrado, sem remover as paradas separadamente.",
-    "legacyBasis": "Curvas antigas de melhor velocidade média convertidas em ritmo, mantidas separadas do ritmo oficial por tempo decorrido.",
+    "legacyBasis": "Ritmo convertido a partir de registros antigos de melhor velocidade média, mostrado separadamente do ritmo calculado pelo tempo decorrido.",
     "duration": "Duração observada",
     "partial": "Faltam alguns dados. A distribuição abrange as atividades coletadas e não representa o período inteiro.",
     "best": "Melhor ritmo observado em uma atividade",
@@ -172,7 +172,7 @@
   },
   "runPeriods": {
     "title": "Melhores esforços de corrida por período",
-    "unavailable": "Os melhores esforços oficiais de corrida ainda não estão disponíveis para estes períodos.",
+    "unavailable": "Os melhores esforços de corrida ainda não estão disponíveis para estes períodos.",
     "basis": "Estes são os melhores esforços observados nas atividades confirmadas de cada período. Os esforços por distância usam o tempo decorrido, incluindo paradas.",
     "current": "Período selecionado",
     "previous": "Período anterior",
@@ -186,13 +186,13 @@
     "deltaBasis": "A redução é o anterior menos o selecionado: positivo é mais curto, negativo é mais longo. Registros ausentes ou incompletos impedem o cálculo da variação. Rotas e paradas também influenciam os resultados, então estes valores não comprovam evolução do condicionamento.",
     "curve": "Melhor ritmo observado em durações comuns",
     "curveBasis": "Base de origem da curva",
-    "run_metrics_pace_curve": "Curva de ritmo oficial da corrida",
+    "run_metrics_pace_curve": "Curva de ritmo por tempo decorrido",
     "speed_curve_kmh_converted": "Ritmo convertido da curva de velocidade",
     "seconds": "{{count}} segundos",
     "duration": "Selecionar duração em comum",
     "paceShortened": "Redução do ritmo por {{unit}}",
     "noCommon": "Não há durações em comum com a mesma base de origem disponíveis para comparação.",
-    "curveNote": "As curvas de ritmo oficial e de velocidade convertida são comparadas separadamente. Registros vazios ou ausentes nunca são preenchidos com zero."
+    "curveNote": "O ritmo por tempo decorrido e o ritmo convertido da velocidade são comparados separadamente. Registros vazios ou ausentes nunca são preenchidos com zero."
   },
   "trainingPeriods": {
     "title": "Intensidade de treino por período",
@@ -204,12 +204,12 @@
     "measured": "Potência medida",
     "groupBasis": "{{count}} atividades · subtotal observado {{time}}",
     "zero": "O tempo em movimento observado nas zonas deste grupo é de 0 segundo.",
-    "coverage": "Confirmadas {{eligible}}/{{total}} atividades · sem registros de sensor/oficiais {{missing}} · limiares registrados desconhecidos {{unknown}}",
+    "coverage": "Confirmadas {{eligible}}/{{total}} atividades · sem registros de sensor/análise {{missing}} · limiares registrados desconhecidos {{unknown}}",
     "missing": "Não há registros de zona confirmados disponíveis.",
     "partial": "Alguns registros estão faltando; apenas as atividades confirmadas são exibidas.",
     "truncated": "O limite de varredura foi atingido; apenas parte deste período é exibida.",
     "powerNotApplicable": "Não há zonas de potência para este esporte.",
-    "paceUnavailable": "As zonas de ritmo não estão disponíveis porque os registros oficiais não guardam os limiares de ritmo registrados."
+    "paceUnavailable": "As zonas de ritmo não estão disponíveis porque os limiares de ritmo da época não foram salvos."
   },
   "runEfforts": {
     "selection": "Seleção",
@@ -361,13 +361,13 @@
       "input_changed": "Os dados da atividade mudaram. Recarregue os dados."
     },
     "title": "Dados da visão geral da atividade",
-    "source": "Os mesmos dados oficiais do servidor usados na visão geral. Não são reanalisados no navegador.",
+    "source": "Os mesmos resultados de análise da visão geral.",
     "comparisonEvidence": "Dados de comparação e cálculo",
     "supplementalSource": "Métricas adicionais e contexto de comparação para a interpretação da atividade.",
     "preview": "A análise salva abaixo não inclui a prévia temporária de potência virtual.",
     "loading": "Carregando dados",
     "error": "Não foi possível carregar os dados. As outras análises continuam disponíveis.",
-    "missing": "As métricas oficiais não estão disponíveis.",
+    "missing": "Não há métricas para mostrar.",
     "retry": "Recarregar dados da visão geral",
     "partial": "Alguns dados estão pendentes:",
     "stimulus": "Estímulo de treino e contexto",
@@ -426,7 +426,7 @@
     "modelNote": "Recuperação, energia e W′ são modelos baseados em medições, e não medições fisiológicas diretas.",
     "qualityNote": "Os valores registrados pelos sensores são usados, a menos que você tenha confirmado um valor.",
     "peakPower": "Pico {{value}} W",
-    "ftpMissing": "FTP oficial do momento da atividade indisponível",
+    "ftpMissing": "Sem FTP registrado no momento da atividade",
     "sports": {
       "bike": "Pedal",
       "run": "Corrida",
@@ -1874,8 +1874,8 @@
     "paceCurve": "Melhor ritmo por duração",
     "visual": {
       "canonicalPaceBasis": "Compara o melhor ritmo confirmado no eixo de tempo decorrido registrado das duas atividades. Não é GAP nem uma comparação da mesma rota ou segmento.",
-      "legacyPaceBasis": "Compara as duas curvas antigas de melhor velocidade média convertidas em ritmo, separadamente das curvas de ritmo oficiais.",
-      "paceBasisMismatch": "As curvas de ritmo usam bases de registro diferentes e não podem ser comparadas. Curvas oficiais por tempo decorrido não são misturadas com curvas antigas convertidas de velocidade.",
+      "legacyPaceBasis": "Compara o ritmo convertido de registros antigos de melhor velocidade média das duas atividades, separadamente das curvas de ritmo por tempo decorrido.",
+      "paceBasisMismatch": "As duas atividades calculam o ritmo de formas diferentes e não podem ser comparadas. O ritmo por tempo decorrido não é misturado com o ritmo convertido da velocidade.",
       "paceNoCommonDuration": "As atividades não têm nenhuma duração observada em comum para comparar as curvas de ritmo.",
       "paceUnavailable": "Não foram fornecidas curvas de ritmo confirmadas das duas atividades para comparação. Valores ausentes não são estimados nem preenchidos com curvas antigas.",
       "duration": "Duração a comparar",

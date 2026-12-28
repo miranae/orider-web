@@ -104,7 +104,7 @@ test("public detail keeps running splits and excludes cycling analytics", async 
   await expect(page.getByTestId("run-recap-details")).not.toHaveAttribute("open", "");
   await expect(page.getByTestId("run-hr-details")).not.toHaveAttribute("open", "");
   await expect(page.getByText(/5[:'′]37/).filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByText("활동 당시 FTP 정본 없음", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("활동 당시 FTP 기록 없음", { exact: true })).toHaveCount(0);
   await expect(page.getByText("NP", { exact: true })).toHaveCount(0);
   await expect(page.getByText("평균 RPM", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "파워 커브", exact: true })).toHaveCount(0);

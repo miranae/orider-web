@@ -7,6 +7,8 @@ import { LocalizedLink } from "../components/LocalizedLink";
 import { Button, Card, Text } from "../theme/components";
 import { getAccountDeletionStatus, readAccountDeletionReceipt, saveAccountDeletionReceipt, reauthenticateAccountDeletion, requestAccountDeletion, requiresDeletionReauthentication, requiresDeletionOwnerLogin, type AccountDeletionStatus } from "../services/accountDeletion";
 
+const REQUEST_SECTION_ID = "account-deletion-request";
+
 export default function AccountDeletionPage() {
   const { t } = useTranslation("legal");
   const { user, loading, signIn } = useAuth();
@@ -106,18 +108,32 @@ export default function AccountDeletionPage() {
     <main className="max-w-2xl mx-auto space-y-6 pb-20">
       <Text as="h1" variant="title">{t("accountDeletion.title")}</Text>
       <p>{t("accountDeletion.intro")}</p>
+      <Card className="space-y-4">
+        <Text as="h2" variant="subtitle">{t("accountDeletion.procedureTitle")}</Text>
+        <ol className="list-decimal pl-5 space-y-2">
+          <li>{t("accountDeletion.step1")}</li>
+          <li>{t("accountDeletion.step2")}</li>
+          <li>{t("accountDeletion.step3")}</li>
+        </ol>
+        <p>{t("accountDeletion.stepNote")}</p>
+        <a href={`#${REQUEST_SECTION_ID}`} className="inline-block text-[var(--lime)] underline">{t("accountDeletion.jumpToRequest")}</a>
+      </Card>
       <Card className="space-y-4"><p>{t("accountDeletion.support")}</p><a href="mailto:orider.app@gmail.com?subject=O-Rider%20account%20deletion%20request" className="text-[var(--lime)] underline">orider.app@gmail.com</a></Card>
       <Card className="space-y-4">
         <Text as="h2" variant="subtitle">{t("accountDeletion.scopeTitle")}</Text>
+        <Text as="h3" variant="body" weight={700} tone="primary">{t("accountDeletion.heading.scope")}</Text>
         <p>{t("accountDeletion.scope")}</p>
+        <Text as="h3" variant="body" weight={700} tone="primary">{t("accountDeletion.heading.retention")}</Text>
         <p>{t("accountDeletion.retention")}</p>
+        <Text as="h3" variant="body" weight={700} tone="primary">{t("accountDeletion.heading.provider")}</Text>
         <p>{t("accountDeletion.providerRetention")}</p>
-        <p>{t("accountDeletion.backupRetention")}</p>
         <a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener noreferrer" className="text-[var(--lime)] underline">{t("accountDeletion.providerPolicy")}</a>
+        <Text as="h3" variant="body" weight={700} tone="primary">{t("accountDeletion.heading.backup")}</Text>
+        <p>{t("accountDeletion.backupRetention")}</p>
+        <Text as="h3" variant="body" weight={700} tone="primary">{t("accountDeletion.heading.thirdParty")}</Text>
         <p>{t("accountDeletion.thirdParty")}</p>
-        <p>{t("accountDeletion.steps")}</p>
       </Card>
-      <Card className="space-y-4">
+      <Card id={REQUEST_SECTION_ID} className="space-y-4" style={{ scrollMarginTop: "calc(var(--space-8) * 3)" }}>
         <Text as="h2" variant="subtitle">{t("accountDeletion.requestTitle")}</Text>
         {loading && <p role="status">{t("accountDeletion.checking")}</p>}
         {!loading && !user && !hasReceipt && <><p>{t("accountDeletion.signInHelp")}</p><Button loading={busy} onClick={() => void authenticate(false)}>{t("accountDeletion.signIn")}</Button></>}

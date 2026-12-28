@@ -324,6 +324,28 @@ it("hides geometry while backgrounded and ignores a late response from before ba
   expect(screen.queryByRole("img", { name: "라이딩 경로" })).not.toBeInTheDocument();
   vi.restoreAllMocks();
 });
+// onReady 는 상세를 받은 직후, 구독 effect 가 붙기 전에 불린다.
+it("rechecks a detail that changed before the surface subscribed", async () => {
+  const data = fixture(); data.mapPreview = { imageUrl: "https://maps.example.test/old", encodedPolyline: null };
+  mocks.load.mockResolvedValueOnce(data).mockResolvedValue({ ...data, mapPreview: { imageUrl: null, encodedPolyline: null } });
+  render(<PublicActivitySurface {...props} onReady={changeActivity} />);
+  await waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(2));
+  await screen.findByText("한강 라이딩");
+  expect(screen.queryByRole("img", { name: "라이딩 경로" })).not.toBeInTheDocument();
+});
+it("applies visibility changes that happened before the surface subscribed", async () => {
+  const data = fixture(); data.mapPreview = { imageUrl: "https://maps.example.test/old", encodedPolyline: null };
+  mocks.load.mockResolvedValue(data);
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  const change = (state: DocumentVisibilityState) => { visibility.mockReturnValue(state); fireEvent(document, new Event("visibilitychange")); };
+  render(<PublicActivitySurface {...props} onReady={() => change("hidden")} />);
+  await screen.findByText("한강 라이딩");
+  await waitFor(() => expect(screen.queryByRole("img", { name: "라이딩 경로" })).not.toBeInTheDocument());
+  cleanup(); clearTestDetailCache();
+  change("hidden");
+  render(<PublicActivitySurface {...props} onReady={() => change("visible")} />);
+  expect(await screen.findByRole("img", { name: "라이딩 경로" })).toBeInTheDocument();
+});
 it("does not restore revoked geometry from a late social aggregate response", async () => {
   const data = fixture(); data.mapPreview = { imageUrl: "https://maps.example.test/old", encodedPolyline: null };
   let resolve!: (value: { enabled: boolean }) => void;
