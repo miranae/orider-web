@@ -418,6 +418,7 @@
   "src/features/board/postDraft.ts",
   "src/features/board/useBoard.ts",
   "src/features/board/useBoardBlocks.ts",
+  "src/features/board/useBoardLike.ts",
   "src/features/club-preparation/ClubCourseMap.tsx",
   "src/features/club-preparation/CoursePreparation.tsx",
   "src/features/club-preparation/CoursePreview.tsx",

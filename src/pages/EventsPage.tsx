@@ -1,3 +1,4 @@
+import { useEmbeddedTablet } from "../embedded/useEmbeddedTablet";
 import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
 import { useLocation, useSearchParams } from "react-router-dom";
@@ -254,6 +255,7 @@ export function matchesDatePreset(startTime: number, preset: DatePreset, now = n
 export default function EventsPage() {
   const { t } = useTranslation("event");
   const embedded = useEmbeddedMode();
+  const tablet = useEmbeddedTablet();
   const { pathname, state: locationState } = useLocation();
   const [params, setParams] = useSearchParams();
   const query = params.get("q")?.trim() ?? "";
@@ -785,7 +787,7 @@ export default function EventsPage() {
           className="event-grid"
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(2, 1fr)",
+            gridTemplateColumns: tablet ? "minmax(0, 1fr)" : "repeat(2, 1fr)",
             gap: "var(--space-3)",
           }}
         >

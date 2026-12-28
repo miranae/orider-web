@@ -7,7 +7,7 @@ import BoardPage from './BoardPage';
 
 vi.mock("../services/analytics", () => ({ track: vi.fn(), trackEmbedded: vi.fn().mockResolvedValue(undefined) }));
 const board = vi.hoisted(() => ({ list: vi.fn(), refresh: vi.fn(), goToPage: vi.fn(), mobile: false, emptyFirstPage: false, sourceSite: null as string | null }));
-vi.mock('../hooks/useMobile', () => ({ useMobile: () => board.mobile }));
+vi.mock('../hooks/useMobile', () => ({ useMediaQuery: () => true, useMobile: () => board.mobile }));
 vi.mock('../features/board/useBoard', () => ({
   useBoardPosts: (...args: unknown[]) => {
     board.list(...args);
@@ -44,6 +44,24 @@ function renderBoard(route = '/ko/community/board') {
 beforeEach(() => { vi.mocked(track).mockClear(); board.mobile = false; board.sourceSite = null; board.list.mockClear(); board.refresh.mockClear(); board.goToPage.mockClear(); });
 
 describe('board navigation and independent controls', () => {
+  it('lets tablet readers expand one community post, react and still open its detail', async () => {
+    render(<MemoryRouter initialEntries={['/ko/embed/explore?page=community']}>
+      <EmbeddedNavigationContext.Provider value={vi.fn()}><BoardPage community /></EmbeddedNavigationContext.Provider>
+    </MemoryRouter>);
+    const title = screen.getByRole('button', { name: '라이딩 이야기' });
+    expect(title).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(title);
+    expect(title).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: '글 보기' })).toHaveAttribute('href', '/ko/community/board/post-1');
+    expect(screen.queryByText(/gs:\/\/|private-photo|public-photo/)).not.toBeInTheDocument();
+    const like = await screen.findByRole('button', { name: '좋아요 4' });
+    await waitFor(() => expect(like).toBeEnabled());
+    fireEvent.click(like);
+    await waitFor(() => expect(like).toHaveAttribute('aria-pressed', 'true'));
+    fireEvent.click(title);
+    expect(screen.queryByRole('link', { name: '글 보기' })).toBeNull();
+  });
+
   it('keeps image alt text and storage paths out of post excerpts', () => {
     renderBoard();
     expect(screen.getByText('본문 미리보기')).toBeInTheDocument();

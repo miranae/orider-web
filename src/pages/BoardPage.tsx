@@ -1,5 +1,7 @@
 import { useSearchResultsAnalytics } from "../hooks/useSearchResultsAnalytics";
 import { useEmbeddedContent } from "../embedded/surfaceLoading";
+import { useEmbeddedTablet } from "../embedded/useEmbeddedTablet";
+import { useBoardLike } from "../features/board/useBoardLike";
 import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
 import React, { useState, useEffect, useRef } from 'react';
 import { useSignInResolve } from "../hooks/useSignInResolve";
@@ -14,7 +16,7 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '../components/redesign'
 import type { BoardType } from '@shared/types';
 import { BoardFeedbackIcon } from "../features/board/BoardFeedbackIcon";
 import { Button, Card, Chip, Input, Text, type ChipVariant } from "../theme/components";
-import { ChevronRight, Plus, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, Heart, Plus, Search } from "lucide-react";
 import { useMobile } from "../hooks/useMobile";
 import SafeImage from "../components/SafeImage";
 import { useBoardBlocks } from "../features/board/useBoardBlocks";
@@ -76,6 +78,26 @@ export function getEffectiveListTotal({
   return listTotal;
 }
 
+// 펼친 글만 구독한다. 목록에는 좋아요를 누른 사람의 프로필이 필요 없다.
+function InlineLike({ postId, count }: { postId: string; count: number }) {
+  const { t } = useTranslation("board");
+  const { showToast } = useToast();
+  const { isLiked, likeCount, loading, toggleLike } = useBoardLike(postId, count, { includeLikers: false });
+  const [saving, setSaving] = useState(false);
+  return (
+    <Button variant="ghost" aria-pressed={isLiked} disabled={loading || saving}
+      leadingIcon={<Heart size={ICON_SIZE.md} fill={isLiked ? "currentColor" : "none"} aria-hidden="true" />}
+      onClick={async () => {
+        setSaving(true);
+        try { await toggleLike(); }
+        catch { showToast(t("message.likeError"), "error"); }
+        finally { setSaving(false); }
+      }}>
+      {t("likes")} {likeCount}
+    </Button>
+  );
+}
+
 interface BoardPageProps {
   /**
    * 앱 탐색 「커뮤니티」(#1929) 안의 글 목록. 커뮤니티가 상단 검색창 하나(`?q=`)로 라이더·글을 같이
@@ -89,6 +111,9 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const embedded = useEmbeddedMode();
+  const tablet = useEmbeddedTablet();
+  const inlinePosts = community && tablet;
+  const [expandedPost, setExpandedPost] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const boardType = searchParams.get('type');
   const selectedBoard: BoardType | 'all' = boardType === 'inquiry' || boardType === 'devlog' || boardType === 'archive' ? boardType : 'all';
@@ -508,7 +533,16 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
                 {t(clientOnlyExcludedCount > 0 || pagedSearch ? "label.pageLocalResults" : "label.searchResultsCount", { count: effectiveListTotal })}
               </p>
             )}
-            {displayedPosts.map((post) => (
+            {displayedPosts.map((post) => {
+              const expanded = inlinePosts && expandedPost === post.id;
+              const content = post.content.replace(/!\[[^\]]*\]\([^)]*\)/g, '');
+              const detailLink = (
+                <LocalizedLink to={`/community/board/${post.id}`} state={{ boardReturnTo: location.pathname + location.search }} onClick={() => {
+                  const main = document.querySelector('main');
+                  if (main) sessionStorage.setItem('board-scroll', String(main.scrollTop));
+                }}>{inlinePosts ? t("viewTitle") : post.title}</LocalizedLink>
+              );
+              return (
               <Card data-testid="M2-2-1"
                 key={post.id}
                 padding="none" className="board-list-card block p-4! md:p-6! transition-colors"
@@ -568,12 +602,18 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
                   </div>
                 </div>
                 {/* 모바일에서는 메타·제목·부가 정보에 본문 전체 너비를 제공한다. */}
-                <h2 className="board-list-title"><LocalizedLink to={`/community/board/${post.id}`} state={{ boardReturnTo: location.pathname + location.search }} onClick={() => {
-                  const main = document.querySelector('main');
-                  if (main) sessionStorage.setItem('board-scroll', String(main.scrollTop));
-                }}>{post.title}</LocalizedLink></h2>
+                <h2 className="board-list-title">
+                  {inlinePosts ? (
+                    <button type="button" className="flex w-full items-center justify-between gap-3 text-left py-2"
+                      aria-expanded={expanded} onClick={() => setExpandedPost(expanded ? null : post.id)}>
+                      {post.title}
+                      <ChevronDown aria-hidden="true" size={ICON_SIZE.md} className={expanded ? "shrink-0 rotate-180" : "shrink-0"} />
+                    </button>
+                  ) : detailLink}
+                </h2>
                 <div className="board-list-summary">
-                  <p className="text-[length:var(--fs-sm)] text-[var(--ink-2)] line-clamp-2">{post.content.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/[#*_~`>\-[\]()!|]/g, '').replace(/\n+/g, ' ').slice(0, 200)}</p>
+                  {expanded ? <p className="whitespace-pre-wrap text-[var(--ink-1)]">{content}</p> :
+                    <p className="text-[length:var(--fs-sm)] text-[var(--ink-2)] line-clamp-2">{content.replace(/[#*_~`>\-[\]()!|]/g, '').replace(/\n+/g, ' ').slice(0, 200)}</p>}
                   {isMobile && post.imageUrls && post.imageUrls.length > 0 && (
                     <BoardImage src={post.imageUrls[0]} alt={t("label.thumbnail", { title: post.title })} referrerPolicy="no-referrer" className="board-list-thumbnail rounded-[var(--r-lg)] object-cover flex-shrink-0 border border-[var(--line-soft)]" loading="lazy" decoding="async" />
                   )}
@@ -625,7 +665,9 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
                   </div>
                   <div className="board-list-counts">
                     <span>{t("label.viewCount")} {post.viewCount.toLocaleString(i18n.language)}</span>
-                    <span>{t("label.likeCount")} {post.likeCount.toLocaleString(i18n.language)}</span>
+                    {expanded && user ? <InlineLike postId={post.id} count={post.likeCount} /> :
+                      <span>{t("label.likeCount")} {post.likeCount.toLocaleString(i18n.language)}</span>}
+                    {expanded && detailLink}
                     <span>{t("label.commentCount")} {post.commentCount.toLocaleString(i18n.language)}</span>
                     {isMyInquiryView && post.resolvedAt && (
                       <span>{t("inquiry.resolvedAt")} {new Date(post.resolvedAt).toLocaleDateString(i18n.language)}</span>
@@ -638,7 +680,8 @@ const BoardPage: React.FC<BoardPageProps> = ({ community = false }) => {
                 )}
               </div>{/* flex gap-3 */}
             </Card>
-            ))}
+              );
+            })}
           </div>
         )}
 

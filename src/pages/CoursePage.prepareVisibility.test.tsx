@@ -344,6 +344,20 @@ describe("course preparation climb predictions", () => {
       expect(hostNavigate).toHaveBeenLastCalledWith("/course/course-climb/import");
     });
 
+    it("places the only ride action next to the course title on an embedded tablet", async () => {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes("min-height: 32rem") })) as typeof window.matchMedia;
+      try {
+        const navigate = renderEmbedded([COURSE_RIDE_CAPABILITY]);
+        const title = await screen.findByText("Climbing course");
+        const ride = screen.getByRole("button", { name: "이 코스로 주행하기" });
+        expect(title.parentElement).toContainElement(ride);
+        fireEvent.click(ride);
+        expect(navigate).toHaveBeenCalledWith("/course/course-climb/ride");
+        expect(screen.getByTestId("course-actions")).toContainElement(screen.getByRole("button", { name: "내 코스에 저장" }));
+      } finally { window.matchMedia = original; }
+    });
+
     it("keeps send-to-app for an older app that does not announce course ride", async () => {
       const hostNavigate = renderEmbedded([]);
       await screen.findByText("Climbing course");
