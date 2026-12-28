@@ -25,7 +25,14 @@
           "/pt-BR/group/join/*",
           "/es/course/*",
           "/es/friend/*",
-          "/es/group/join/*"
+          "/es/group/join/*",
+          "/indoor/*",
+          "/ko/indoor/*",
+          "/en/indoor/*",
+          "/ja/indoor/*",
+          "/zh-TW/indoor/*",
+          "/pt-BR/indoor/*",
+          "/es/indoor/*"
         ]
       }
     ]

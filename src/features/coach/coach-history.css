@@ -79,6 +79,9 @@
   box-shadow: var(--shadow-sm);
 }
 
+.coach-history-layout.is-empty { grid-template-columns: minmax(0, 1fr); }
+.coach-history-layout.is-empty .coach-history-list { border-inline-end: 0; }
+
 .coach-history-list,
 .coach-thread-detail { min-width: 0; min-height: 0; }
 

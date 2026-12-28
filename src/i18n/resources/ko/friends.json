@@ -7,7 +7,7 @@
   "codePlaceholder": "친구코드를 입력하세요",
   "addButton": "추가",
   "adding": "추가 중...",
-  "tab.friends": "친구",
+  "tab.friends": "친구 목록",
   "tab.requests": "받은 요청",
   "tab.requestsAria": "받은 친구 요청 {{count}}건",
   "tabsLabel": "친구 탭",
