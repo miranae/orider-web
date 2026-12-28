@@ -21,6 +21,7 @@ const canonicalSummary = vi.hoisted(() => ({ state: null as any }));
 vi.mock("../features/sufficiency/sufficiencyAnalytics", () => ({ trackSufficiencyView: vi.fn() }));
 vi.mock("../hooks/useMobile", () => ({
   useMobile: () => viewport.isMobile,
+  useMediaQuery: () => false,
 }));
 vi.mock("../services/runtimeConfig", () => ({ getRuntimeConfig: () => ({ coachRiderInsightEnabled: riderInsight.enabled, activityAnalysisExpansionEnabled: viewport.expansionEnabled }) }));
 vi.mock("../hooks/useCoachRiderInsight", () => ({ useCoachRiderInsight: () => riderInsight }));

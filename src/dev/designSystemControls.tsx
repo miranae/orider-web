@@ -1,10 +1,10 @@
 import { DiscordLogo } from '../components/auth/DiscordLogo';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowDown, ArrowUp, ArrowUpRight, Check, Crosshair, ImagePlus, Minus, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronUp, Crosshair, ImagePlus, Minus, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { ICON_SIZE } from '../theme/tokens/icon';
 import {
-  List, ListRow, listActionClass, DateTimePicker, Button, IconButton, ControlToolbar, ToolbarButton, DropdownSelect, MediaViewer, Checkbox, RadioGroup, Card, Section, Disclosure, Select, Field, Input, DataTable, ComboChart, Text, ToggleControls, ToggleButton,
+  List, ListRow, listActionClass, DateTimePicker, Button, IconButton, ControlToolbar, ToolbarButton, DropdownSelect, MediaViewer, Checkbox, RadioGroup, Card, Section, Disclosure, ProgressRows, Select, Field, Input, DataTable, ComboChart, Text, ToggleControls, ToggleButton,
   Stat, Chip, Spinner, Toast, ImageChoiceGrid, ChartRangeControls, type ChartRangeMode, SegmentTimeline, ReferenceGauge, BeforeAfterPlot,
   type DataTableColumn,
   MapResizeControls, MapNavigation, MapControlButton, MapMedalButton, ChartLegend, ChartValue, ChartTooltip,
@@ -133,6 +133,7 @@ function DateTimePickerPreview() {
 }
 
 function ControlsCatalog() {
+  const [headingOpen, setHeadingOpen] = useState(false);
   const [mediaOpen, setMediaOpen] = useState(false);
   const [mediaIndex, setMediaIndex] = useState(0);
   const [analysisAxis, setAnalysisAxis] = useState<'distance' | 'time'>('time');
@@ -289,6 +290,9 @@ function ControlsCatalog() {
           <Section title="요약과 상세" description="핵심 결과는 본문에, 표와 계산 근거는 같은 펼침 패턴에 둡니다.">
             <Disclosure title="수치와 계산 기준" description="필요할 때 원본 수치와 비교 범위를 확인합니다."><Text as="p" variant="bodySmall">이번 활동 240 W · 최근 90일 최고 260 W. 비교 기준의 날짜와 출처는 상세 정보와 함께 표시합니다.</Text></Disclosure>
             <Disclosure variant="panel" title="모임 관리" description="모집 상태와 조 편성을 바꿉니다."><Text as="p" variant="bodySmall">panel · 본문과 떨어진 관리 도구 묶음은 채운 면과 제목 크기의 요약으로 둡니다.</Text></Disclosure>
+            <Text as="h3" variant="subtitle"><Button variant="ghost" fit="heading" aria-expanded={headingOpen} trailingIcon={headingOpen ? <ChevronUp size={ICON_SIZE.md} /> : <ChevronDown size={ICON_SIZE.md} />} onClick={() => setHeadingOpen(!headingOpen)}>목록 글의 제목을 눌러 그 자리에서 펼치기</Button></Text>
+            {headingOpen && <Text as="p" variant="bodySmall">fit="heading" · 제목 위계를 유지하는 펼침 버튼입니다.</Text>}
+            <ProgressRows items={[{ id: 'z1', label: 'Z1', ratio: 0.25, detail: '15:00', 'aria-label': '존 1 시간 비율' }, { id: 'z2', label: 'Z2', ratio: 0.75, detail: '45:00', 'aria-label': '존 2 시간 비율' }]} />
           </Section>
           <div className="catalog-section-heading"><Text as="h2" variant="title">카드와 섹션</Text><Text as="p" variant="body" tone="tertiary">카드는 독립된 콘텐츠를, 섹션은 이어지는 정보의 순서와 위계를 만듭니다.</Text></div>
           <div className="catalog-card-grid">

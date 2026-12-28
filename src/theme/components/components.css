@@ -618,6 +618,7 @@ select.ds-select--filter[aria-invalid="true"] { border-color: var(--color-error)
 .ds-progress--danger .ds-progress__fill { background: var(--color-error); }
 .ds-progress--lg { height: 10px; }
 .ds-progress--sm { height: 4px; }
+.ds-progress-rows__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding-block: var(--space-1); font-size: var(--ft-body-small-size); font-variant-numeric: tabular-nums; }
 
 /* ===== Chart — 공통 차트 프레임/범례/격자 ===== */
 .ds-chart { min-width: 0; color: var(--ink-0); }
@@ -1096,6 +1097,9 @@ select.ds-select--filter[aria-invalid="true"] { border-color: var(--color-error)
 .ds-btn.ds-btn--tag { height: auto; padding: 0 var(--space-1-5); }
 .ds-btn.ds-btn--tag[aria-pressed="true"] { box-shadow: 0 0 0 var(--space-0-5) var(--accent); }
 .ds-btn.ds-btn--caption { height: auto; min-height: 0; padding: 0; font-size: var(--fs-2xs); text-align: start; }
+.ds-btn.ds-btn--heading { display: flex; width: 100%; height: auto; min-height: var(--dim-button-height); justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; font: inherit; color: var(--ink-0); text-align: start; white-space: normal; }
+.ds-btn--heading .ds-btn__label { min-width: 0; overflow-wrap: anywhere; }
+.ds-btn--heading .ds-btn__icon { flex-shrink: 0; }
 .ds-btn.ds-btn--row-head { display: flex; width: 100%; justify-content: space-between; font-size: var(--fs-2xs); color: var(--ink-1); }
 .ds-btn--row-head .ds-btn__label { min-width: 0; }
 .ds-btn.ds-btn--row-item { width: 100%; height: 100%; min-height: 0; padding: 0 var(--space-2); border-radius: 0; }

@@ -14,3 +14,4 @@
 .coach-analysis__chart { display: block; width: 100%; max-width: 32rem; height: auto; margin-bottom: var(--space-3); font-size: var(--fs-xs); font-family: var(--font-ui); }
 .coach-analysis__composition { display: grid; gap: var(--space-3); }
 .coach-analysis__next { display: grid; gap: var(--space-2); }
+.coach-analysis__basis { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }

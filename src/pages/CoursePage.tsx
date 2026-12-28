@@ -1,3 +1,4 @@
+import { useEmbeddedTablet } from "../embedded/useEmbeddedTablet";
 import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import FirebaseSessionBoundary from "../contexts/FirebaseSessionBoundary";
 import { loadSegmentMetadata } from "../services/segmentMetadata";
@@ -387,6 +388,7 @@ function CoursePageContent() {
   // 구버전 앱(기능 미통보)과 일반 웹은 종전 「앱으로 보내기」를 그대로 둔다.
   const hostNavigate = useEmbeddedNavigation();
   const hostCapabilities = useEmbeddedHostCapabilities();
+  const tablet = useEmbeddedTablet();
   const rideInApp = hostNavigate !== null && hostCapabilities.includes(COURSE_RIDE_CAPABILITY);
   const singleColumn = useMediaQuery("(max-width: 64rem)"); // course-detail.css 의 .course-body 한 열 기준
   // 코스 상세 임베드(#3235)는 별도 Firebase app 을 쓴다 — 싱글턴 대신 주입된 인스턴스(#847).
@@ -1038,14 +1040,17 @@ function CoursePageContent() {
             2줄 좋아요·시뮬레이터·GPX·공유·신고 아이콘, 3줄 조회수와 관리(삭제·숨기기) 아이콘을 한 줄 양끝에 둔다.
             관리 아이콘이 혼자 한 줄을 차지하지 않도록 조회수 줄 끝에 붙인다. */
   // 한 열 배치(모바일)에서는 오른쪽 칸이 본문 맨 끝으로 밀리므로 제목·수치 바로 아래에 둔다(#2488).
+  const rideAction = rideInApp && courseId ? (
+    <Button onClick={() => hostNavigate(courseRidePath(courseId))} variant="primary" block={!tablet}>
+      {t("button.rideCourse")}
+    </Button>
+  ) : null;
   const courseActions = (
         <div data-testid="course-actions" style={{ ...COURSE_ACTION_STACK_STYLE, ...(singleColumn ? { paddingTop: 0, borderTop: "none" } : { marginTop: "var(--space-4)" }) }}>
           {rideInApp && courseId ? (
             <>
               {/* 앱 안: 이 코스로 바로 주행(주 동작), 내 코스에 저장(보조) */}
-              <Button onClick={() => hostNavigate(courseRidePath(courseId))} variant="primary" block>
-                {t("button.rideCourse")}
-              </Button>
+              {!tablet && rideAction}
               <Button onClick={() => hostNavigate(courseImportPath(courseId))} variant="secondary" block>
                 {t("button.saveToMyCourses")}
               </Button>
@@ -1193,12 +1198,13 @@ function CoursePageContent() {
         <div className="course-hero-content">
           <span className="course-kind-slot">{t("kind.course")}</span>
           {/* 코스 편집은 제목 옆 연필 아이콘으로 — 통계 줄의 큰 버튼 대신 편집 대상 곁에 둔다. */}
-          <div className="flex items-start" style={{ gap: "var(--space-1)" }}>
+          <div className={tablet ? "flex items-center flex-wrap w-full" : "flex items-start"} style={{ gap: "var(--space-1)" }}>
             <h1 data-testid="D2-0" className="course-hero-title flex-1 min-w-0">{course.name}</h1>
             {canEdit && !editing && (
               <IconButton variant="ghost" size="sm" aria-label={t("button.edit")} title={t("button.edit")}
                 icon={<Pencil size={ICON_SIZE.sm} />} onClick={startEditing} />
             )}
+            {tablet && rideAction}
           </div>
           <div className="course-hero-chips">
             {officialCourse && <Chip variant="accent">{t("badge.official")}</Chip>}

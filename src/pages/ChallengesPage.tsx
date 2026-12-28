@@ -1,3 +1,4 @@
+import { useEmbeddedTablet } from "../embedded/useEmbeddedTablet";
 import "./ExploreReview.css";
 import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import { useTranslation } from "react-i18next";
@@ -12,6 +13,7 @@ import { Card, Text } from "../theme/components";
 export default function ChallengesPage() {
   const { t } = useTranslation("common");
   const { user } = useAuth();
+  const tablet = useEmbeddedTablet();
   const { groups, loading, error, retry } = useMyGroups(user?.uid);
   useEmbeddedContent("challenges", { loading: Boolean(user) && loading, error });
   return <div className="explore-challenges-surface space-y-4">
@@ -25,8 +27,9 @@ export default function ChallengesPage() {
       </Card>
       <CoachSignInButton primary label={t("challengeGuest.loginAction")} />
     </div> : <>
-      <ChallengeFeed part="monthly" />
+      {!tablet && <ChallengeFeed part="monthly" />}
       {loading ? <LoadingSkeleton kind="list" count={2} /> : error ? <ErrorState title={t("error.generic")} onRetry={retry} /> : <GroupChallengesPanel userId={user.uid} groups={groups} />}
+      {tablet && <ChallengeFeed part="monthly" />}
     </>}
   </div>;
 }
