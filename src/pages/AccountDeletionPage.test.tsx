@@ -45,6 +45,15 @@ describe("account deletion request", () => {
     expect(mocks.status).not.toHaveBeenCalled();
   });
 
+  it("links to the request section that sits below the deletion notice", () => {
+    mocks.user = null;
+    renderPage();
+    const link = screen.getByRole("link", { name: "accountDeletion.jumpToRequest" });
+    const target = document.getElementById(link.getAttribute("href")!.slice(1))!;
+    expect(target).toContainElement(screen.getByRole("button", { name: "accountDeletion.signIn" }));
+    expect(screen.getByText("accountDeletion.thirdParty").compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("requires typed confirmation and never calls deletion on initial render", async () => {
     renderPage();
     await screen.findByLabelText("accountDeletion.confirm");

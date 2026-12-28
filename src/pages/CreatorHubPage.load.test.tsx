@@ -52,11 +52,12 @@ const developerOnly = /Swagger|OpenAPI|API key|n8n|오라이더 공개 저장소
 
 it("shows rider tasks under the new title with only rider detail links", async () => {
   renderWithProviders(<Routes><Route path="/ko/records/studio" element={<CreatorHubPage />} /></Routes>, { authenticated: true, route: "/ko/records/studio" });
-  expect(await screen.findByRole("heading", { name: "이 기록으로 만들기" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "내 기록으로 만들기" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "AI 일기 생성" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "게시글로 공유" })).toBeInTheDocument();
   expect(screen.queryByText("연결 방식과 데이터 권한")).toBeNull();
   expect(screen.getByRole("link", { name: /^만들 수 있는 것 일기/ })).toHaveAttribute("href", "/ko/records/studio/recipes");
+  expect(screen.getAllByRole("link", { name: /만들 수 있는 것/ })).toHaveLength(1);
   expect(screen.getByRole("link", { name: /^자랑 카드/ })).toHaveAttribute("href", "/ko/records/studio/share");
   expect(screen.queryByRole("link", { name: /내 도구에 직접 연결하기|활용 예시/ })).toBeNull();
   expect(document.body.textContent).not.toMatch(developerOnly);
@@ -67,20 +68,21 @@ it("offers a poster from the activity the app opened the studio with", async () 
   renderWithProviders(<CreatorHubPage activityId="ride-1" />, { authenticated: true, route: "/ko/records/studio" });
   const poster = await screen.findByTestId("records-studio-activity-poster");
   expect(poster).toHaveTextContent("이 기록으로 포스터 만들기");
+  expect(screen.getByRole("heading", { name: "이 기록으로 만들기" })).toBeInTheDocument();
   fireEvent.click(poster);
   expect(await screen.findByRole("dialog")).toBeInTheDocument();
 });
 
 it("does not offer an activity poster without an activity", async () => {
   renderWithProviders(<CreatorHubPage />, { authenticated: true, route: "/ko/records/studio" });
-  expect(await screen.findByRole("heading", { name: "이 기록으로 만들기" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "내 기록으로 만들기" })).toBeInTheDocument();
   expect(screen.queryByTestId("records-studio-activity-poster")).toBeNull();
 });
 
 // #1922 — 앱 안(임베드)에서는 앱이 열 수 없는 게시판 글쓰기 버튼(게시글로 공유·활용법 요청)을 두지 않는다.
 it("hides board write buttons inside the app but keeps them on the website", async () => {
   const inApp = renderWithProviders(<EmbeddedNavigationContext.Provider value={() => {}}><CreatorHubPage /></EmbeddedNavigationContext.Provider>, { authenticated: true, route: "/ko/records/studio" });
-  expect(await screen.findByRole("heading", { name: "이 기록으로 만들기" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "내 기록으로 만들기" })).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "게시글로 공유" })).toBeNull();
   inApp.unmount();
   renderWithProviders(<CreatorHubPage />, { authenticated: true, route: "/ko/records/studio" });
@@ -89,7 +91,7 @@ it("hides board write buttons inside the app but keeps them on the website", asy
 
 it("drops the recipe request section inside the app", async () => {
   renderWithProviders(<EmbeddedNavigationContext.Provider value={() => {}}><CreatorHubPage section="recipes" /></EmbeddedNavigationContext.Provider>, { authenticated: true, route: "/ko/records/studio/recipes" });
-  await screen.findByRole("link", { name: "이 기록으로 만들기" });
+  await screen.findByRole("link", { name: "내 기록으로 만들기" });
   expect(screen.queryByTestId("E6-1-7")).toBeNull();
   expect(screen.queryByRole("link", { name: /활용법 요청/ })).toBeNull();
   expect(screen.queryByRole("heading", { name: "만들고 싶은 활용법을 제안하세요" })).toBeNull();
@@ -97,7 +99,7 @@ it("drops the recipe request section inside the app", async () => {
 
 it.each(["recipes", "share"])("hides developer content in the rider %s section", async section => {
   renderWithProviders(<Routes><Route path="/ko/records/studio/:section" element={<CreatorHubPage />} /></Routes>, { authenticated: true, route: `/ko/records/studio/${section}` });
-  await screen.findByRole("link", { name: "이 기록으로 만들기" });
+  await screen.findByRole("link", { name: "내 기록으로 만들기" });
   expect(screen.queryByText("데이터 권한과 연결 방식")).toBeNull();
   expect(screen.queryByText("활용 흐름과 데이터 보호 원칙")).toBeNull();
   expect(screen.queryByRole("button", { name: "배치 방법 보기" })).toBeNull();
