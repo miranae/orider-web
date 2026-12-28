@@ -1,3 +1,4 @@
+import { storageDisplayUrl } from "../../utils/storageDisplayUrl";
 import { standaloneText } from "../../i18n/standaloneText";
 import { uploadNativeActivityPhoto, type NativePhotoReference } from "../../services/nativeActivityPhoto";
 import { NativeActivityPhotoImage } from "../activity/NativeActivityPhotoImage";
@@ -451,7 +452,7 @@ function RideStoryActivityRow({
 
 function RoutePosterPreview({ activity, routeLabel, fallbackLabel }: { activity: RideStoryActivityOption; routeLabel: string; fallbackLabel: string }) {
   if (activity.mapImageUrl) {
-    return <img src={activity.mapImageUrl} alt={routeLabel} className="aspect-[4/3] w-full object-cover" loading="lazy" />;
+    return <img src={storageDisplayUrl(activity.mapImageUrl)} alt={routeLabel} className="aspect-[4/3] w-full object-cover" loading="lazy" />;
   }
   const path = buildRouteSvgPath(activity.thumbnailTrack);
   if (!path) {

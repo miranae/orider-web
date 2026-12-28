@@ -1,3 +1,4 @@
+import { storageDisplayUrl } from "../../utils/storageDisplayUrl";
 import { decodeTrack } from "../../utils/polyline";
 import { Text } from "../../theme/components";
 import { usePublicActivityMaps } from "../../hooks/usePublicActivityMaps";
@@ -791,7 +792,7 @@ export function CanonicalActivityRouteThumbnail({
         <img
           key={canonicalImageUrl}
           ref={setImageRef}
-          src={canonicalImageUrl}
+          src={storageDisplayUrl(canonicalImageUrl)}
           alt={isMobile ? "" : t("card.routeMapAlt")}
           className="relative w-full h-full object-cover"
           style={{ opacity: imageLoaded ? 1 : 0 }}

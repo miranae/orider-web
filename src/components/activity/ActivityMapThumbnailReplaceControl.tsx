@@ -1,3 +1,4 @@
+import { storageDisplayUrl } from "../../utils/storageDisplayUrl";
 import type { Map as MapboxMap } from "mapbox-gl";
 import { captureThumbnailProjection } from "../../utils/mapThumbnailProjection";
 import { drawMapThumbnailMedals } from "../../utils/mapThumbnailMedals";
@@ -117,7 +118,7 @@ export default function ActivityMapThumbnailReplaceControl({ activityId, polylin
         aria-label={t("mapThumbnail.replace")} title={t("mapThumbnail.replace")} icon={<RefreshCw size={ICON_SIZE.sm} />} />
     </Stack>
     {result && <Text role="status">{t(`mapThumbnail.${result.kind}`)}</Text>}
-    {result?.kind === "done" && <img src={result.mapImageUrl} alt={t("mapThumbnail.preview")} className="w-full rounded-[var(--r-md)]" />}
+    {result?.kind === "done" && <img src={storageDisplayUrl(result.mapImageUrl)} alt={t("mapThumbnail.preview")} className="w-full rounded-[var(--r-md)]" />}
     {capturing && <div ref={captureRef} aria-hidden="true" data-testid="map-thumbnail-replace-capture" style={{
       position: "fixed", top: 0, left: 0, width: MAP_THUMBNAIL_VIEWPORT_WIDTH, height: MAP_THUMBNAIL_VIEWPORT_HEIGHT,
       opacity: 0, pointerEvents: "none", overflow: "hidden",

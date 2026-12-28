@@ -1,3 +1,4 @@
+import { storageDisplayUrl } from "../utils/storageDisplayUrl";
 import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
 import { useLocation, useSearchParams } from "react-router-dom";
@@ -1040,7 +1041,7 @@ function EventCard({
               <>
                 <CoverIllustration />
                 <img
-                  src={usableImageUrl}
+                  src={storageDisplayUrl(usableImageUrl)}
                   alt=""
                   loading="lazy"
                   onError={() => setFailedImageUrl(usableImageUrl)}

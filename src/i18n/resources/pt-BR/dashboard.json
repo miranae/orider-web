@@ -544,7 +544,7 @@
       "focusTitle": "Foco de carga · últimos {{days}} dias",
       "dominant": "Carga principal · {{label}}",
       "noFocusData": "Nenhuma carga classificada",
-      "focusUnavailable": "O foco de carga está indisponível porque não é fornecido pelos dados canônicos do servidor.",
+      "focusUnavailable": "Não há dados de carga por intensidade para mostrar.",
       "focusBarAria": "Foco de carga dos últimos {{days}} dias: {{values}}",
       "focusBasis": "Com pelo menos 50% de cobertura de zonas, a carga de cada atividade é alocada uma única vez pelo tempo em zona ponderado pelo quadrado da intensidade representativa; caso contrário, fica não classificada.",
       "bucket": {
@@ -631,7 +631,7 @@
     "performance": {
       "title": "Desempenho no ciclismo",
       "ariaLabel": "Resumo do desempenho no ciclismo",
-      "canonical": "Referência oficial do perfil · aplicada às zonas e ao treino",
+      "canonical": "Do seu perfil · aplicado às zonas e ao treino",
       "ftpMissing": "Defina primeiro o FTP do perfil",
       "ftpMissingEvidence": "Não há FTP ativo no perfil, por isso W/kg e a diferença de FTP não são calculados.",
       "weightMissing": "Adicione o peso para ver W/kg",
