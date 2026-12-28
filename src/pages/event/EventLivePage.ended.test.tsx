@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ status: "FINISHED", metadataError: false }));
@@ -87,6 +87,25 @@ describe("confirmed ended public live events", () => {
     expect(subscribe).not.toHaveBeenCalledWith("events/event-1/viewers", expect.any(Function), expect.any(Function));
     expect(read).toHaveBeenCalledWith("events/event-1/snapshots/public_latest");
     expect(screen.queryByText("dashboard.trackingEnded")).toBeNull();
+  });
+
+  it("adds a followed athlete without reading the live snapshot again", async () => {
+    state.status = "LIVE";
+    localStorage.clear();
+    const fallback = read.getMockImplementation()!;
+    read.mockImplementation(async (path: string) => path.includes("/snapshots/")
+      ? { exists: () => true, data: () => ({ timestamp: 1, checkpoints: [], locations: [{ uid: "rider-1", bib: 7, displayName: "Rider", status: "RIDING" }] }) }
+      : fallback(path));
+    const snapshotReads = () => read.mock.calls.filter(([path]) => path === "events/event-1/snapshots/public_latest");
+    render(<EventLivePage />);
+    await waitFor(() => expect(snapshotReads()).toHaveLength(1));
+    await act(async () => {});
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "7" } });
+    const add = screen.getByRole("button", { name: /action\.addAthlete/ });
+    fireEvent.click(add);
+    await act(async () => {});
+    expect(screen.getByRole("textbox")).toHaveValue("");
+    expect(snapshotReads()).toHaveLength(1);
   });
 
   it("does not start Firestore presence when the local socket provides a snapshot within the grace window", async () => {
