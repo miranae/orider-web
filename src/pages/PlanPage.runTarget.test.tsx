@@ -37,6 +37,16 @@ describe("read-only running plan target route", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByTestId("workout-editor")).not.toBeInTheDocument();
   });
+  it("keeps the load comparison mounted while the saved plan is being re-checked", async () => {
+    setup(); model.mobile = false;
+    const { container, rerender } = renderWithProviders(<PlanPage />, { authenticated: true, route: "/ko/coach/plan?sport=run&date=2026-10-01" });
+    await screen.findByTestId("plan-presentation");
+    const comparison = container.querySelector("#plan-load-comparison");
+    model.value = { ...model.value, freshLoaded: false };
+    rerender(<PlanPage />);
+    expect(comparison).not.toBeNull();
+    expect(container.querySelector("#plan-load-comparison")).toBe(comparison);
+  });
   it("keeps the phone header to the short title and sub-tabs, moving the comparison below the week", async () => {
     setup(); model.mobile = true;
     const { container } = renderWithProviders(<PlanPage />, { authenticated: true, route: "/ko/coach/plan?sport=run&date=2026-10-01" });
