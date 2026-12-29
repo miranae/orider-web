@@ -1071,6 +1071,7 @@
       "RIDING": "走行中",
       "STOPPED": "停止",
       "LOST_SIGNAL": "受信遅延",
+      "UNKNOWN": "状態不明",
       "FINISHED": "完走",
       "DNF": "途中終了"
     }

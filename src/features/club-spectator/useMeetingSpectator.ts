@@ -49,7 +49,7 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
   const [openedEpoch, setOpenedEpoch] = useState(0);
   useEffect(() => setOpenedEpoch(worldEpoch), [worldEpoch]);
   const world = useWorldEvent(activeState.data?.status === "LIVE" && deniedScope !== scope && openedEpoch === worldEpoch ? eventId : undefined,
-    uid === services.auth.currentUser?.uid ? services.auth.currentUser : null, selectedUid, undefined, undefined, undefined, false, worldViews, spectatorVisit,
+    uid === services.auth.currentUser?.uid ? services.auth.currentUser : null, selectedUid, undefined, false, worldViews, spectatorVisit,
     code => { setDeniedScope(scope); spectatorSignal.current(code); });
   const worldActive = world !== null;
   const worldViewsRef = useRef(worldViews);
@@ -77,18 +77,18 @@ export function useMeetingSpectator(groupId: string | undefined, eventId: string
   const rosterSignal = useRef<() => void>(() => {});
   const viewer = uid === services.auth.currentUser?.uid ? services.auth.currentUser : null;
   const liveSignal = useRef<() => void>(() => {});
-  useWorldEvent(activeState.data?.status === "OPEN" ? eventId : undefined, viewer, undefined, undefined, {
+  useWorldEvent(activeState.data?.status === "OPEN" ? eventId : undefined, viewer, undefined, {
     // The meeting topic carries phase changes. The spectator topic carries location revisions.
     changed: () => {},
     disconnected: code => { if (code === 4003) spectatorSignal.current(code); },
     phaseChanged: phase => { if (phase === "LIVE") liveSignal.current(); },
-  }, undefined, false, true);
-  useWorldEvent(spectatorRedis && !worldCovers ? eventId : undefined, viewer, undefined, undefined, {
+  }, false, true);
+  useWorldEvent(spectatorRedis && !worldCovers ? eventId : undefined, viewer, undefined, {
     topic: "spectator",
     // 월드 위치 구독이 정상일 때는 중복 신호 소켓을 닫고 위치 소켓에서 직접 권한 철회를 받는다.
     changed: () => { if (!worldCoversRef.current) spectatorSignal.current(); },
     disconnected: code => spectatorSignal.current(code),
-  }, undefined, false, true);
+  }, false, true);
   useEffect(() => {
     let disposed = false, inFlight = false, queued = false, blocked = false, generation = 0;
     let lastReadAt = 0, recoveryAttempts = 0;

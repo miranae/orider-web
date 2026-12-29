@@ -5,7 +5,7 @@ import type EventMap from "../../../components/event/EventMap";
 import { logClientError } from "../../../services/errorLogger";
 import { Text } from "../../../theme/components";
 import { localeTag } from "../../../utils/localeDate";
-import type { WorldEventFrame } from "../../ride-world/useWorldEvent";
+import { placeWorldMarkers, type WorldEventFrame } from "../../ride-world/useWorldEvent";
 import { useObserverText } from "../../club-spectator/observerText";
 import ObserverMap from "../../observer/ObserverMap";
 import ObserverStage from "../../observer/ObserverStage";
@@ -68,10 +68,10 @@ export default function EventObserverMap({ locations, takenAtMs, worldFrame = nu
       memory.current.clear();
       return { samples: snapshot, serverNowMs: takenAtMs, worldSamples: memory.current };
     }
-    rememberWorld(memory.current, worldFrame.markers, source, byBib);
+    rememberWorld(memory.current, placeWorldMarkers(worldFrame.markers, course), source, byBib);
     const now = worldFrame.updatedAt + Math.max(0, Date.now() - received.current!.at);
     return { samples: mergeWorldSamples(snapshot, memory.current, now), serverNowMs: worldFrame.updatedAt, worldSamples: new Map(memory.current) };
-  }, [source, takenAtMs, byBib, worldFrame, tick]);
+  }, [source, takenAtMs, byBib, worldFrame, course, tick]);
   const liveIds = new Set(samples.filter(s => "world" in s).map(s => s.uid));
   const moving = new Set(samples.filter(s => "world" in s && (s.speedMps ?? 0) > 0.5).map(s => s.uid));
   // SOS·이탈·수신 끊김은 운영 화면에서만 마커 값을 더한다.

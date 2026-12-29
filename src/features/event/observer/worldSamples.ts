@@ -1,6 +1,6 @@
 /** 페이지가 이미 받는 월드 마커로 중계 보기의 위치를 잇는다. 이름·순위·상태는 스냅샷이 정한다. */
 import { createPlayback, type Playback, type PlaybackInput } from "../../../vendor/world-observer";
-import type { WorldEventMarker } from "../../ride-world/useWorldEvent";
+import type { PlacedWorldMarker, WorldEventMarker } from "../../ride-world/useWorldEvent";
 import { createStillPlayback } from "../../observer/stillPlayback";
 import type { ObserverCourse } from "../../observer/props";
 import { observerId, type EventObserverLocation } from "./eventObserver";
@@ -25,7 +25,7 @@ const finite = (value: unknown): value is number => typeof value === "number" &&
  * 마커를 참가자(옵저버 식별자)별 마지막 표본으로 기억한다. 회원·운영자 프레임은 uid 로, 공개 프레임은 배번으로 맞춘다.
  * 스냅샷에 없는 사람과 여럿이 같이 쓰는 배번은 버린다.
  */
-export function rememberWorld(memory: Map<string, WorldSample>, markers: readonly WorldEventMarker[],
+export function rememberWorld(memory: Map<string, WorldSample>, markers: readonly PlacedWorldMarker[],
   locations: readonly EventObserverLocation[], byBib: boolean) {
   const byUid = new Map(locations.map(l => [l.uid, l]));
   const byNumber = new Map<number, EventObserverLocation | null>();

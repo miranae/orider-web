@@ -24,7 +24,7 @@ export interface SpectatorRider {
   leaderGapExpiresAtMs: number | null;
   gapToSelectedM: number | null;
   selectedGapExpiresAtMs: number | null;
-  status: "RIDING" | "STOPPED" | "LOST_SIGNAL" | "FINISHED" | "DNF";
+  status: "RIDING" | "STOPPED" | "LOST_SIGNAL" | "FINISHED" | "DNF" | "UNKNOWN";
 }
 export interface MeetingSpectatorSnapshot {
   eventId: string;

@@ -5,7 +5,7 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { WebSocket } from "undici";
 
-test("브라우저가 로컬 월드 이벤트를 구독하고 범위 이탈 시 마커를 제거한다", async ({ page }) => {
+test("브라우저가 로컬 월드 이벤트를 구독하고 다른 이벤트로 바꾸면 마커를 제거한다", async ({ page }) => {
   test.skip(process.env.WORLD_LOCAL_WEB_POLICY === "1", "fixture authentication mode");
   process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:19099";
   const admin = initializeApp({ projectId: "demo-orider-world" }, "world-" + randomUUID());
@@ -55,16 +55,6 @@ test("브라우저가 로컬 월드 이벤트를 구독하고 범위 이탈 시 
     }
     await expect(page.getByTestId("markers")).toHaveText("가상 RIDING 18 km/h");
     await expect(page.getByTestId("roster")).toHaveText("[]");
-    const viewport = page.getByRole("button", { name: "구간 이동" });
-    await viewport.click();
-    await expect(page.getByTestId("markers")).toBeEmpty();
-    const track = page.getByRole("textbox", { name: "공개 배번" });
-    await track.fill("42");
-    await expect(page.getByTestId("markers")).toHaveText("가상 RIDING 18 km/h");
-    await track.fill("99");
-    await expect(page.getByTestId("markers")).toBeEmpty();
-    await viewport.click();
-    await expect(page.getByTestId("markers")).toHaveText("가상 RIDING 18 km/h");
     await page.getByRole("textbox", { name: "이벤트" }).fill("unrelated");
     await expect(page.getByTestId("markers")).toBeEmpty();
   } finally {

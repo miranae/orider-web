@@ -1076,6 +1076,7 @@
       "RIDING": "주행 중",
       "STOPPED": "정지",
       "LOST_SIGNAL": "수신 지연",
+      "UNKNOWN": "상태 모름",
       "FINISHED": "주행 완료",
       "DNF": "중도 종료"
     }
