@@ -140,13 +140,13 @@ esac`);
   const mergeCall = join(dir, "merge-call");
   const accept = ["--accept-review-blockers", "7,8"];
   const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
-  const run = (flags, { expected = head, failure = "", mergeState = "CLEAN", tree = "", pinned = "", receipt } = {}) => {
+  const run = (flags, { expected = head, failure = "", mergeState = "CLEAN", tree = "", pinned = "", receipt, common = false } = {}) => {
     // Each run executes the whole gate script and spawns many git/node processes. With several gates running
     // on one machine that exceeds 20s without hanging, so this limit only guards against a real hang.
     const { status, stdout, stderr, error } = spawnSync("bash", ["scripts/merge-pr.sh", "1", ...flags], {
       cwd: repo, encoding: "utf8", timeout: 120_000,
       env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}`, MERGE_PR_EXPECTED_HEAD_SHA: expected,
-        ...(receipt && { ORIDER_GATE_RECEIPT: receipt, ORIDER_GATE_PYTHON: join(dir, "bin", "verify") }),
+        ORIDER_GATE_RECEIPT: receipt, ORIDER_GATE_PYTHON: receipt || common ? join(dir, "bin", "verify") : undefined,
         ORIDER_GATE_TREE_SHA: tree, ORIDER_GATE_BASE_SHA: pinned, TEST_GIT: realGit, TEST_STALE_BASE: staleBase,
         TEST_HEAD: head, TEST_OTHER: other, TEST_FAILURE: failure, TEST_MERGE_STATE: mergeState,
         TEST_REPORT: report, TEST_MERGE_CALL: mergeCall, TEST_TMP: dir },
@@ -217,7 +217,13 @@ esac`);
   rmSync(mergeCall);
   rmSync(report);
   const final = ["--no-review", "--keep-worktree"];
-  stub("verify", '[[ "$*" == "-I -m orider_gate.receipt /valid FE 1 dev $ORIDER_GATE_BASE_SHA $TEST_HEAD $ORIDER_GATE_TREE_SHA" ]]');
+  stub("verify", `case "$*" in
+  "-I -m orider_gate.snapshot FE 1 dev $ORIDER_GATE_BASE_SHA $TEST_HEAD $ORIDER_GATE_TREE_SHA") [[ "$TEST_FAILURE" != snapshot ]] ;;
+  "-I -m orider_gate.receipt /valid FE 1 dev $ORIDER_GATE_BASE_SHA $TEST_HEAD $ORIDER_GATE_TREE_SHA") exit 0 ;;
+  "-I -m orider_gate.merge FE 1 dev $ORIDER_GATE_BASE_SHA $TEST_HEAD") touch "$TEST_TMP/delegated"; exit 1 ;;
+  *) exit 2 ;;
+esac`);
+  assert.match(run(checkOnly, { ...args, common: true, failure: "snapshot" }).output, /공통 통합 커밋 검증 실패/);
   for (const [flags, options, error] of [
     [final, { receipt: "/invalid" }, /기록 검증 실패/],
     [[...final, "--no-wait"], { receipt: "/valid" }, /최종 머지/],
@@ -231,9 +237,11 @@ esac`);
     assert.throws(() => readFileSync(report), { code: "ENOENT" });
   }
   const reused = run(final, { ...args, receipt: "/valid", failure: "vitest" });
-  assert.match(reused.output, /gh pr merge 실패/);
+  assert.notEqual(reused.status, 0);
+  assert.match(reused.output, /공통 머지 실패/);
+  assert.equal(readFileSync(join(dir, "delegated"), "utf8"), "");
   assert.match(readFileSync(report, "utf8"), /통합 검사 기록 확인/);
-  assert.equal(readFileSync(mergeCall, "utf8").trim().split("\n").at(-1), head);
+  assert.throws(() => readFileSync(mergeCall), { code: "ENOENT" });
   const calls = join(dir, "post-checks");
   stub("npm", 'echo "$*" >>"$TEST_CALLS"; [[ "$2" != "$TEST_STOP" ]]');
   stub("npx", 'echo "$*" >>"$TEST_CALLS"');

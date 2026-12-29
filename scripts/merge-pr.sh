@@ -460,7 +460,10 @@ fi
 git fetch origin "$BASE" --quiet || die "기준 브랜치 조회 실패"
 [[ "$(git rev-parse "origin/$BASE")" == "$BASE_OID" ]] || die "기준 브랜치가 변경되었습니다."
 if [[ -n "$INTEGRATED" ]]; then
-  if [[ "$INTEGRATED" == "$HEAD_OID" ]]; then
+  if [[ -n "${ORIDER_GATE_PYTHON:-}" ]]; then
+    "$ORIDER_GATE_PYTHON" -I -m orider_gate.snapshot FE "$PR_NUM" "$BASE" "$BASE_OID" "$HEAD_OID" "$ORIDER_GATE_TREE_SHA" \
+      || die "공통 통합 커밋 검증 실패"
+  elif [[ "$INTEGRATED" == "$HEAD_OID" ]]; then
     git merge-base --is-ancestor "$BASE_OID" "$HEAD_OID" || die "통합 커밋에 기준 브랜치가 없습니다."
   else
     [[ "$(git show -s --format=%P "$INTEGRATED")" == "$BASE_OID $HEAD_OID" ]] || die "통합 커밋 부모 불일치"
@@ -894,7 +897,13 @@ if [[ "$BASE" == "dev" && "$HEADREF" == sync/promotion-* ]]; then
   merge_method="--merge"
 fi
 assert_snapshot "$(gh pr view "$PR_NUM" --json headRefOid,baseRefName)"
-gh pr merge "$PR_NUM" "$merge_method" --match-head-commit "$HEAD_OID" || die "gh pr merge 실패 (충돌/보호 규칙/head SHA 상태 확인)"
+if [[ ${ORIDER_GATE_RECEIPT+x} ]]; then
+  [[ "$merge_method" == --squash ]] || die "공통 게이트는 squash 머지만 허용합니다."
+  "$ORIDER_GATE_PYTHON" -I -m orider_gate.merge FE "$PR_NUM" "$BASE" "$BASE_OID" "$HEAD_OID" \
+    || die "공통 머지 실패"
+else
+  gh pr merge "$PR_NUM" "$merge_method" --match-head-commit "$HEAD_OID" || die "gh pr merge 실패 (충돌/보호 규칙/head SHA 상태 확인)"
+fi
 
 # Preserve linear protected dev history through a reviewed topic PR, never a direct merge push.
 sync_main_back_to_dev() {
