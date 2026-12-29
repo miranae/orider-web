@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { setDocData } from "../__tests__/mocks/firebase";
+import { setCollectionDocs, setDocData } from "../__tests__/mocks/firebase";
 vi.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ user: { uid: "owner" }, profile: { weightKg: 70, ftp: 200 } }) }));
 vi.mock("../hooks/useGear", () => ({ useGear: () => ({ items: [] }) }));
 vi.mock("../hooks/usePdc", () => ({ usePdc: () => ({ pdc: null }) }));
@@ -76,5 +76,25 @@ describe("course preparation calculator", () => {
     await waitFor(() => expect(screen.getAllByRole("combobox")[0]).toHaveValue("other"));
     expect(screen.getAllByRole("combobox")[0]).not.toBeDisabled();
     expect(await screen.findByText("추정치이며 실제 기록을 보장하지 않습니다.")).toBeInTheDocument();
+  });
+
+  it("reads another owner's URL course once while my course list is replaced, and drops it once it was mine and removed", async () => {
+    const mine = { id: "mine", creatorId: "owner", deletedAt: null, name: "Mine", distance: 1000, elevationGain: 0 };
+    const reads = () => vi.mocked(getDoc).mock.calls.filter(([ref]) => (ref as { path: string }).path === "courses/other").length;
+    vi.mocked(getDoc).mockClear();
+    setCollectionDocs("courses", [mine]);
+    render(<MemoryRouter initialEntries={["/ko/lab?courseId=other"]}><LabPage /></MemoryRouter>);
+    await screen.findByRole("option", { name: /Other course/ });
+    act(() => setCollectionDocs("courses", [{ ...mine, name: "Renamed" }]));
+    await screen.findByRole("option", { name: /Renamed/ });
+    expect(screen.getByRole("option", { name: /Other course/ })).toBeInTheDocument();
+    expect(reads()).toBe(1);
+    // 내 코스 목록에 들어오면 목록이 정본이다. 목록에서 빠지면 다시 확인한다.
+    act(() => setCollectionDocs("courses", [mine, { ...mine, id: "other", name: "Now mine" }]));
+    await screen.findByRole("option", { name: /Now mine/ });
+    setDocData("courses/other", { name: "Other course", deletedAt: 1 });
+    act(() => setCollectionDocs("courses", [mine]));
+    await waitFor(() => expect(reads()).toBe(2));
+    expect(screen.queryByRole("option", { name: /Now mine|Other course/ })).not.toBeInTheDocument();
   });
 });
