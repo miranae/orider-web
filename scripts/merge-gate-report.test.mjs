@@ -285,7 +285,8 @@ test("gate-only changes use gate contracts, mixed and promotion changes keep the
   assert.equal(scope(files), "gate");
   assert.equal(scope("gate.toml"), "gate");
   assert.equal(scope("scripts/merge-pr.sh\nREADME.md"), "gate");
-  for (const path of ["src/app.ts", "scripts/deploy.sh", "package.json", ".github/workflows/ci.yml"]) {
+  assert.equal(scope("scripts/merge-pr.sh\nLICENSE"), "gate");
+  for (const path of ["LICENSE-handler.ts", "src/app.ts", "scripts/deploy.sh", "package.json", ".github/workflows/ci.yml"]) {
     assert.equal(scope(files + "\n" + path), "product");
   }
   assert.equal(scope(files, "full", "dev"), "product");

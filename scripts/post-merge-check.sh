@@ -4,7 +4,7 @@
 gate_scope() {
   local changed="$1" tier="$2" branch="$3"
   local gate='^(gate\.toml|scripts/((merge-pr|post-merge-check|test-merge-pr-codex-review)\.sh|(merge-check-policy|merge-gate-report)(\.test)?\.mjs|(merge-gate-ci-reuse|merge-pr-check-args|merge-pr-review-range|test-script-forwarding)\.test\.mjs))$'
-  local docs='^docs/|\.md$|^LICENSE|^\.gitignore$|^\.gitattributes$'
+  local docs='^docs/|\.md$|^LICENSE$|^\.gitignore$|^\.gitattributes$'
   local path has_gate=0 has_product=0
   while IFS= read -r path; do
     if [[ "$path" =~ $gate ]]; then

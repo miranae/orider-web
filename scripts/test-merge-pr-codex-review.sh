@@ -54,7 +54,7 @@ if [[ "${1:-}" == "fetch" ]]; then
 fi
 # 기준 커밋 조회도 실제 원격에 나가지 않는다.
 if [[ "${1:-}" == "ls-remote" ]]; then
-  printf '%s\trefs/heads/main\n' "$("$REAL_GIT" rev-parse origin/main)"
+  printf '%s\trefs/heads/main\n' "$EXPECTED_HEAD"
   exit 0
 fi
 if [[ "${1:-}" == "update-ref" && "${2:-}" == refs/codex-review*/* ]]; then
@@ -85,7 +85,10 @@ fi
 if [[ "${1:-}" == "cat-file" && "${2:-}" == "-e" && "${3:-}" == *:scripts/codex-review.sb ]]; then
   exit 1
 fi
-exec "$REAL_GIT" "$@"
+# 봇의 단일 브랜치 체크아웃에도 원격 main 참조를 만들지 않는다.
+args=()
+for arg in "$@"; do args+=("${arg//origin\/main/$EXPECTED_HEAD}"); done
+exec "$REAL_GIT" "${args[@]}"
 MOCK
 cat >"$TEST_TMP/bin/gh" <<'MOCK'
 #!/usr/bin/env bash
@@ -103,7 +106,7 @@ if [[ "${1:-}" == "api" && " $* " == *"statuses?"* ]]; then
 fi
 if [[ "${1:-}" == "pr" && "${2:-}" == "view" ]]; then
   head_oid="$($REAL_GIT rev-parse HEAD)"
-  printf '{"state":"OPEN","isDraft":false,"baseRefName":"main","baseRefOid":"%s","headRefName":"hotfix/codex-review-test","headRefOid":"%s","reviewDecision":"","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","url":"https://example.test/pr/1"}\n' "$($REAL_GIT rev-parse origin/main)" "$head_oid"
+  printf '{"state":"OPEN","isDraft":false,"baseRefName":"main","baseRefOid":"%s","headRefName":"hotfix/codex-review-test","headRefOid":"%s","reviewDecision":"","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","url":"https://example.test/pr/1"}\n' "$EXPECTED_HEAD" "$head_oid"
   exit 0
 fi
 echo "unexpected gh invocation: $*" >&2

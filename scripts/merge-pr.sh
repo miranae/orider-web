@@ -509,7 +509,7 @@ fi
 #   docs    (docs/·*.md·LICENSE 등)        → 리뷰 생략
 #   tooling (merge gate scripts/schema·.github/) → low reasoning 리뷰
 #   code    (그 외 전부)                   → 풀 리뷰
-DOCS_PAT='^docs/|\.md$|^LICENSE|^\.gitignore$|^\.gitattributes$'
+DOCS_PAT='^docs/|\.md$|^LICENSE$|^\.gitignore$|^\.gitattributes$'
 TOOLING_PAT='^scripts/[^/]+\.sh$|^scripts/codex-review-output\.schema\.json$|^scripts/codex-review-external-link\.fixture$|^\.github/'
 code_changes=0; review_mode="skip"
 if [[ -n "$CHANGED" ]]; then
