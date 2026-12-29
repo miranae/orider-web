@@ -794,6 +794,7 @@
   "availability.pastList": "可在下方查看過去的活動。",
   "liveView.activityTime": "運動時間",
   "liveView.heartRate": "心率",
+  "liveView.power": "功率",
   "liveView.lastCheckpoint": "最近通過的檢查點",
   "liveView.durationUnit": "時:分:秒",
   "dashboard.trackingEnded": "活動已結束，即時位置追蹤已停止。",

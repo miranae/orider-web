@@ -790,6 +790,7 @@
   "availability.pastList": "지난 이벤트를 아래에서 확인하세요.",
   "liveView.activityTime": "운동시간",
   "liveView.heartRate": "운동심박수",
+  "liveView.power": "파워",
   "liveView.lastCheckpoint": "최근 통과지점",
   "liveView.durationUnit": "시:분:초",
   "dashboard.trackingEnded": "종료된 이벤트로 실시간 위치 제공이 끝났습니다.",

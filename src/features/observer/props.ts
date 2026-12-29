@@ -25,6 +25,8 @@ export interface ObserverRider {
   speedMps: number | null;
   gapToLeaderM: number | null;
   powerWatts: number | null;
+  /** bpm. 서버가 보낸 화면만 넘긴다. */
+  heartRate?: number | null;
   /** 마지막 위치 표본의 시각. 그려진 표본을 진단하는 화면만 넘긴다. */
   sampledAtMs?: number;
 }
@@ -44,5 +46,5 @@ export interface ObserverText {
   notice: (kind: "lead" | "pass" | "finish", name: string, other: string) => string;
   beforeStart: string; loading3d: (percent: number) => string; loadingLabel: string; failed3d: string; noRiders: string;
   lost: string; noSelection: string; canvas: string; creditOsm: string; status: (code: string) => string;
-  speed: string; gap: string; power: string; showCourse: string; mapTitle: string;
+  speed: string; gap: string; power: string; heartRate: string; showCourse: string; mapTitle: string;
 }

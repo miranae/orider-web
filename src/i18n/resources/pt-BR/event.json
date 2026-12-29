@@ -794,6 +794,7 @@
   "availability.pastList": "Confira os eventos anteriores abaixo.",
   "liveView.activityTime": "Duração da atividade",
   "liveView.heartRate": "Frequência cardíaca",
+  "liveView.power": "Potência",
   "liveView.lastCheckpoint": "Último ponto de controle",
   "liveView.durationUnit": "h:mm:ss",
   "dashboard.trackingEnded": "O rastreamento de localização ao vivo terminou porque o evento foi encerrado.",

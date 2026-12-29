@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type { WorldEventMarker } from "../../ride-world/useWorldEvent";
 import { toObserverRiders, toObserverSamples, type EventObserverLocation } from "./eventObserver";
-import { createMixedPlayback, mergeWorldSamples, rememberWorld, WORLD_FRESH_MS, type WorldSample } from "./worldSamples";
+import { createMixedPlayback, mergeWorldSamples, rememberWorld, WORLD_FRESH_MS, worldSensors, type WorldSample } from "./worldSamples";
 
 const AT = 1_000_000;
 const rider = (uid: string, patch: Partial<EventObserverLocation> = {}): EventObserverLocation =>
@@ -63,4 +63,12 @@ it("월드 표본은 사이를 이어 그리고, 프레임이 없으면 받은 �
   const lat = playback.sample(AT + 1700)[0]!.lat;
   expect(lat).toBeGreaterThan(37.5);
   expect(lat).toBeLessThan(37.5001);
+});
+
+it("심박·파워는 현재 마커의 만료 전 값만 쓰고, 0 W 도 값이다", () => {
+  const markers = [marker({bib: 7, hr: 150, hrExpiresAtMs: AT + 5000, power: 0, powerExpiresAtMs: AT + 5000})];
+  const locations = [rider("a", {bib: 7})];
+  expect(worldSensors(markers, locations, true, AT).get("7")).toEqual({hr: 150, power: 0});
+  expect(worldSensors(markers, locations, true, AT + 5000).get("7")).toEqual({hr: null, power: null});
+  expect(worldSensors([], locations, true, AT).size).toBe(0);
 });

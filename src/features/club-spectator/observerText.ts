@@ -15,6 +15,7 @@ export function useObserverText(): ObserverText {
     failed3d: word("failed_3d"), noRiders: word("no_riders"), lost: word("lost"), noSelection: word("no_selection"), canvas: word("canvas"),
     creditOsm: word("credit_osm"), status: code => t(`spectatorObserver.status.${code}`, {defaultValue: code}),
     speed: t("meetingSpectatorViewCopy.speed"), gap: t("meetingSpectatorViewCopy.gap_to_front"), power: t("meetingSpectatorViewCopy.power"),
+    heartRate: t("meetingSpectatorViewCopy.heart_rate"),
     showCourse: t("meetingSpectatorViewCopy.show_entire_course"), mapTitle: t("meetingSpectatorViewCopy.rider_positions_on_map"),
   };
 }
