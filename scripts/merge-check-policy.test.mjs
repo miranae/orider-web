@@ -84,6 +84,9 @@ test('commit statuses cannot use CodeQL context to bypass and latest retry wins'
 test('merge fences retain exact head, open/non-draft and conflict/protection states', () => {
   const meta = { headRefOid: head, state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' };
   assert.equal(validateMergeState(meta, head), null);
+  const behind = { ...meta, mergeStateStatus: 'BEHIND' };
+  assert.equal(validateMergeState(behind, head, 0, true), null);
+  assert.ok(validateMergeState({ ...behind, mergeable: 'CONFLICTING' }, head, 0, true));
   assert.equal(validateMergeState({ ...meta, mergeStateStatus: 'UNSTABLE' }, head, 1), null);
   assert.ok(validateMergeState({ ...meta, mergeStateStatus: 'UNSTABLE' }, head));
   for (const patch of [{ headRefOid: 'b'.repeat(40) }, { state: 'CLOSED' }, { isDraft: true }, { mergeable: 'CONFLICTING' }, { mergeable: 'UNKNOWN' }, ...['BLOCKED', 'BEHIND', 'DIRTY', 'UNKNOWN', null].map(mergeStateStatus => ({ mergeStateStatus }))]) {

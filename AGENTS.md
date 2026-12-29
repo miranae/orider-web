@@ -23,6 +23,10 @@ Policy and design decisions live in `docs/adr/` (one file per decision, named `Y
 - `scripts/start-work.sh <slug> [--issue N] [--base BRANCH]`: start new work — claims the issue (`scripts/claim-issue.sh`, `wip:sess-N` label) and creates a fresh worktree from `origin/<base>` (**default `dev`**, not `main`) under the monorepo root `_worktrees/`, with `.env`/`node_modules` symlinked. Always start work through this helper.
 - `scripts/merge-pr.sh [PR]`: PR merge gate — run it from the PR worktree instead of `gh pr merge`; it runs the checks for the PR target (`dev`: lint, embed isolation, affected tests, contract tests, typecheck; `main`: lint, quality budget, full tests, build), local AI review, merges, releases issue claims, and cleans up the worktree.
 
+For read-only validation use `scripts/merge-pr.sh <PR> --no-merge`. A behind PR needs a precomputed local integration checkout or a branch update. The gate posts no comments and never pushes in this mode.
+
+The shared runner can validate a feature PR into `dev` by setting `MERGE_PR_EXPECTED_HEAD_SHA` (reviewed PR head), `ORIDER_GATE_BASE_SHA` (current dev commit), and `ORIDER_GATE_TREE_SHA` (checked-out integration **commit**). The checkout must be the PR head containing dev, or an exact clean merge with parents dev and PR head in that order. Keep promotions and `sync/promotion-*` on the regular path. If the base changes, recompute the integration before retrying.
+
 ## Coding Style & Naming Conventions
 
 Use TypeScript and functional React components. Keep component files in PascalCase, hooks named `useThing.ts`, and utility modules in camelCase. Follow the existing two-space indentation style. Prefer design-system components and tokens from `src/theme/`; ESLint flags Tailwind token bypasses, inline pixel spacing, hard-coded hex colors, and deprecated `rd*` classes. Use aliases such as `@shared` for shared modules.

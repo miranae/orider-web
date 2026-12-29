@@ -86,7 +86,7 @@ if [[ "${1:-}" == "api" && " $* " == *"statuses?"* ]]; then
 fi
 if [[ "${1:-}" == "pr" && "${2:-}" == "view" ]]; then
   head_oid="$($REAL_GIT rev-parse HEAD)"
-  printf '{"state":"OPEN","isDraft":false,"baseRefName":"main","headRefName":"hotfix/codex-review-test","headRefOid":"%s","reviewDecision":"","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","url":"https://example.test/pr/1"}\n' "$head_oid"
+  printf '{"state":"OPEN","isDraft":false,"baseRefName":"main","baseRefOid":"%s","headRefName":"hotfix/codex-review-test","headRefOid":"%s","reviewDecision":"","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","url":"https://example.test/pr/1"}\n' "$($REAL_GIT rev-parse origin/main)" "$head_oid"
   exit 0
 fi
 echo "unexpected gh invocation: $*" >&2

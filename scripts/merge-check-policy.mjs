@@ -80,11 +80,11 @@ export function evaluateChecks({ checks, statuses, workflows, head, repository }
     reasons: failures.length ? failures : waiting, ignored };
 }
 
-export function validateMergeState(meta, head, ignoredCount = 0) {
+export function validateMergeState(meta, head, ignoredCount = 0, integrated = false) {
   if (meta.headRefOid !== head) return 'PR head 변경';
   if (meta.state !== 'OPEN' || meta.isDraft !== false) return 'PR이 OPEN·ready 상태가 아님';
   if (meta.mergeable !== 'MERGEABLE') return `mergeable=${meta.mergeable ?? 'unknown'}`;
-  if (!['CLEAN', 'UNSTABLE'].includes(meta.mergeStateStatus)) return `mergeStateStatus=${meta.mergeStateStatus ?? 'unknown'}`;
+  if (!['CLEAN', 'UNSTABLE'].includes(meta.mergeStateStatus) && !(integrated && meta.mergeStateStatus === 'BEHIND')) return `mergeStateStatus=${meta.mergeStateStatus ?? 'unknown'}`;
   if (meta.mergeStateStatus === 'UNSTABLE' && ignoredCount === 0) return '비차단 검사(CodeQL·DCO)로 설명되지 않는 UNSTABLE';
   return null;
 }
@@ -121,7 +121,7 @@ export async function runGate(pr, head, wait, { query = gh, pause = ms => new Pr
       await pause(10000);
       continue;
     }
-    const invalid = validateMergeState(meta, head, result.ignored.length);
+    const invalid = validateMergeState(meta, head, result.ignored.length, Boolean(process.env.ORIDER_GATE_TREE_SHA));
     if (invalid) throw new Error(invalid);
     return;
   }

@@ -77,6 +77,7 @@ fi
     const body = feature ? `set -euo pipefail
 GATE_TIER=feature
 BASE=dev
+BASE_OID=0123456789012345678901234567890123456789
 log() { :; }
 die() { exit 31; }
 run_step() { shift 2; "$@"; }
@@ -115,7 +116,7 @@ test('default npm test still runs full Vitest followed by every contract check',
 test('feature gate forwards changed flags only to Vitest, then runs every contract and typecheck', () => {
   const result = runGate({ feature: true });
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(result.events[3], { name: 'vitest', args: ['run', '--changed', 'origin/dev', '--passWithNoTests'], nodeOptions: '--no-experimental-webstorage' });
+  assert.deepEqual(result.events[3], { name: 'vitest', args: ['run', '--changed', '0123456789012345678901234567890123456789', '--passWithNoTests'], nodeOptions: '--no-experimental-webstorage' });
   assert.deepEqual(result.events[2].args, ['run', 'src/embedded/EmbeddedBootstrapRoot.athleteIsolation.test.tsx']);
   assertContracts(result.events);
   assert.deepEqual(result.events.at(-1).args, ['tsc', '-b', '--pretty', 'false']);

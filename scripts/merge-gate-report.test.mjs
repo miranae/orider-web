@@ -101,7 +101,9 @@ if (request.head !== process.env.TEST_HEAD) process.exit(1);
 const findings = "BLOCKER test finding";
 writeFileSync(request.output, JSON.stringify({ state: "BLOCK", provider: "mock", findings }));
 console.log(findings);`);
-  write("gate-vitest.mjs", 'if (process.env.TEST_FAILURE === "vitest") process.exit(1);');
+  write("gate-vitest.mjs", `import { writeFileSync } from "node:fs";
+if (process.env.TEST_FAILURE === "vitest") process.exit(1);
+if (process.env.TEST_FAILURE === "retry") writeFileSync(process.argv[2], "retry");`);
   write("merge-check-policy.mjs", 'if (process.env.TEST_FAILURE === "checks") process.exit(1);');
   git("add", ".");
   git("commit", "-qm", "gate under test");
@@ -114,14 +116,18 @@ console.log(findings);`);
 else
   command -p mktemp "$TEST_TMP/$2.XXXXXX"
 fi`);
+  stub("git", `if [[ "$TEST_FAILURE" == diff && "$1" == diff && "$2" == --name-only ]]; then exit 2; fi
+exec "$TEST_GIT" "$@"`);
   stub("npm", "exit 0");
   stub("npx", "exit 0");
   stub("gh", `case "$1 $2" in
   "issue view") [[ "$3" == 7 || "$3" == 8 ]] && echo OPEN || echo CLOSED ;;
   "pr view")
     oid="$TEST_HEAD"
+    base="$TEST_BASE"
+    if [[ "$5" == *mergeable* && "$TEST_FAILURE" == base ]]; then base="$TEST_OTHER"; fi
     if [[ "$5" == *mergeable* && "$TEST_FAILURE" == changed ]]; then oid="$TEST_OTHER"; fi
-    printf '{"state":"OPEN","isDraft":false,"baseRefName":"dev","headRefName":"feat/test","headRefOid":"%s","mergeStateStatus":"%s","mergeable":"MERGEABLE"}\\n' "$oid" "$TEST_MERGE_STATE"
+    printf '{"state":"OPEN","isDraft":false,"baseRefName":"dev","baseRefOid":"%s","headRefName":"feat/test","headRefOid":"%s","mergeStateStatus":"%s","mergeable":"MERGEABLE"}\\n' "$base" "$oid" "$TEST_MERGE_STATE"
     ;;
   "api user") echo mock ;;
   "pr comment") cp "$5" "$TEST_REPORT" ;;
@@ -131,12 +137,14 @@ esac`);
   const report = join(dir, "report");
   const mergeCall = join(dir, "merge-call");
   const accept = ["--accept-review-blockers", "7,8"];
-  const run = (flags, { expected = head, failure = "", mergeState = "CLEAN" } = {}) => {
+  const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+  const run = (flags, { expected = head, failure = "", mergeState = "CLEAN", tree = "", pinned = "" } = {}) => {
     // Each run executes the whole gate script and spawns many git/node processes. With several gates running
     // on one machine that exceeds 20s without hanging, so this limit only guards against a real hang.
     const { status, stdout, stderr, error } = spawnSync("bash", ["scripts/merge-pr.sh", "1", ...flags], {
       cwd: repo, encoding: "utf8", timeout: 120_000,
       env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}`, MERGE_PR_EXPECTED_HEAD_SHA: expected,
+        ORIDER_GATE_TREE_SHA: tree, ORIDER_GATE_BASE_SHA: pinned, TEST_GIT: realGit, TEST_BASE: git("rev-parse", "dev"),
         TEST_HEAD: head, TEST_OTHER: other, TEST_FAILURE: failure, TEST_MERGE_STATE: mergeState,
         TEST_REPORT: report, TEST_MERGE_CALL: mergeCall, TEST_TMP: dir },
     });
@@ -155,6 +163,9 @@ esac`);
     [["--accept-review-blockers", "7,9"], {}, /이슈 #9 상태가 OPEN이 아닙니다/],
     [["--accept-review-blockers", "7,"], {}, /콤마로 구분한 이슈 번호/],
     [[...accept, "--no-review"], {}, /--no-review와 함께 사용할 수 없습니다/],
+    [["--no-merge", "--no-review"], { mergeState: "BEHIND", expected: "" }, /--no-merge: BEHIND/],
+    [accept, { failure: "base" }, /기준 브랜치 변경/],
+    [accept, { failure: "diff" }, /변경 파일 조회 실패/],
     [accept, { failure: "changed" }, /머지 직전: PR head/],
     [accept, { failure: "vitest" }, /embedded Firebase isolation 실패/],
     [accept, { failure: "checks" }, /GitHub 검사 정책 미통과/],
@@ -166,10 +177,40 @@ esac`);
     assert.throws(() => readFileSync(mergeCall), { code: "ENOENT" });
   }
 
+  const checkOnly = ["--no-merge", "--no-review"];
+  const pinned = git("rev-parse", "dev");
+  const retry = run(checkOnly, { tree: head, pinned, failure: "retry" });
+  assert.equal(retry.status, 0, retry.output);
+  assert.throws(() => readFileSync(report), { code: "ENOENT" });
+
   const mockedMerge = run(accept);
   assert.match(mockedMerge.output, /gh pr merge 실패/);
   assert.match(readFileSync(report, "utf8"), /리뷰 BLOCK 수용.*#7, #8/);
   assert.match(readFileSync(report, "utf8"), /AI 리뷰: \*\*BLOCK\*\*/);
   assert.deepEqual(readFileSync(mergeCall, "utf8").trim().split("\n"),
     ["pr", "merge", "1", "--squash", "--match-head-commit", head]);
+
+  // dev가 전진해도 PR을 갱신하지 않고 합쳐진 트리만 검사한다.
+  git("switch", "-q", "dev");
+  write("base-only.mjs", "export default 1;");
+  git("add", ".");
+  git("commit", "-qm", "base advanced");
+  const newBase = git("rev-parse", "HEAD");
+  git("switch", "--detach", "-q");
+  git("merge", "-q", "--no-ff", "--no-edit", head);
+  const tree = git("rev-parse", "HEAD");
+  const args = { tree, pinned: newBase, mergeState: "BEHIND" };
+  const integrated = run(checkOnly, args);
+  assert.equal(integrated.status, 0, integrated.output);
+  assert.equal(git("rev-parse", "fixture"), head);
+  assert.equal(git("rev-parse", "dev"), newBase);
+  assert.match(run(checkOnly, { ...args, pinned }).output, /고정된 base/);
+  rmSync(mergeCall);
+  const merged = run(["--no-review", "--keep-worktree"], args);
+  assert.match(merged.output, /gh pr merge 실패/);
+  assert.equal(readFileSync(mergeCall, "utf8").trim().split("\n").at(-1), head);
+  write("forged.mjs", "export default 1;");
+  git("add", ".");
+  git("commit", "--amend", "--no-edit", "-q");
+  assert.match(run(checkOnly, { ...args, tree: git("rev-parse", "HEAD") }).output, /통합 결과 불일치/);
 });
