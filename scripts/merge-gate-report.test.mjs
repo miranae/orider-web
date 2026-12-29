@@ -274,8 +274,9 @@ test("gate-only changes use gate contracts, mixed and promotion changes keep the
   const dir = mkdtempSync(join(tmpdir(), "gate-scope-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const config = readFileSync("gate.toml", "utf8");
+  writeFileSync(join(dir, "post-merge-check.sh"), readFileSync(new URL("./post-merge-check.sh", import.meta.url)));
   const scope = (changes, tier = "feature", branch = "feature") => execFileSync("bash", [
-    "-c", 'source "$1"; gate_scope "$2" "$3" "$4"', "bash", join(process.cwd(), "scripts/post-merge-check.sh"), changes, tier, branch,
+    "-c", 'source ./post-merge-check.sh; gate_scope "$1" "$2" "$3"', "bash", changes, tier, branch,
   ], { cwd: dir, encoding: "utf8", stdio: "pipe" }).trim();
   const files = ["AGENTS.md", "gate.toml", "scripts/merge-check-policy.mjs", "scripts/merge-check-policy.test.mjs",
     "scripts/merge-gate-ci-reuse.test.mjs", "scripts/merge-gate-report.test.mjs", "scripts/merge-pr.sh",
