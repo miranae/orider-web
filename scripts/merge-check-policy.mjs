@@ -93,6 +93,44 @@ function gh(...args) {
   return JSON.parse(execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }));
 }
 
+// pull_request의 base 정보는 나중에 바뀔 수 있다. 실행 시 고정한 checkout 단계와 같은 시도의 검사까지 대조한다.
+export async function fullCiProof(pr, head, base, branch, {
+  query = endpoint => JSON.parse(execFileSync('gh', ['api', endpoint], { encoding: 'utf8', timeout: 15000 })),
+  pause = ms => new Promise(resolve => setTimeout(resolve, ms)),
+} = {}) {
+  const api = 'repos/{owner}/{repo}/actions';
+  const deadline = Date.now() + 300000;
+  try {
+    for (let attempt = 0; attempt <= 30; attempt++) {
+      const { workflow_runs: runs } = query(`${api}/workflows/ci.yml/runs?head_sha=${head}&event=pull_request&per_page=100`);
+      const [run] = runs.filter(r => r.path === '.github/workflows/ci.yml' && r.event === 'pull_request'
+        && r.head_sha === head && r.head_branch === branch && r.repository?.id && r.head_repository?.id === r.repository.id)
+        .sort((a, b) => b.id - a.id);
+      if (!run) return 'local';
+      if (pending.has(run.status)) {
+        if (attempt === 30 || Date.now() + 10000 >= deadline) return 'local';
+        await pause(10000);
+        continue;
+      }
+      if (run.status !== 'completed') return 'local';
+      if (run.conclusion !== 'success') return 'failure';
+      if (!Number.isSafeInteger(run.id) || !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) return 'local';
+      const { jobs } = query(`${api}/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`);
+      const [job] = jobs;
+      if (jobs.length !== 1 || job.name !== 'check' || job.head_sha !== head || job.run_id !== run.id
+        || job.run_attempt !== run.run_attempt || job.status !== 'completed' || job.conclusion !== 'success') return 'local';
+      const required = [`Verify snapshot ${pr} ${base} ${head}`, 'Run npm ci', 'Run npm run lint:budget',
+        'Run npm run quality:budget', 'Run npm run check:i18n', 'Run npm run check:deploy-config',
+        'Run npm test', 'Build (placeholder env — 시크릿 없음, 포크 안전)'];
+      return required.every(name => job.steps.some(step => step.name === name && step.status === 'completed'
+        && step.conclusion === 'success')) ? 'success' : 'local';
+    }
+  } catch {
+    // API 장애나 불완전한 증거는 로컬 검사를 생략할 이유가 되지 않는다.
+    return 'local';
+  }
+}
+
 export async function runGate(pr, head, wait, { query = gh, pause = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
   const repository = query('repo', 'view', '--json', 'nameWithOwner').nameWithOwner;
   let unknownReads = 0;
@@ -128,10 +166,12 @@ export async function runGate(pr, head, wait, { query = gh, pause = ms => new Pr
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [pr, head, mode] = process.argv.slice(2);
-  if (!/^\d+$/.test(pr ?? '') || !/^[a-f0-9]{40}$/.test(head ?? '') || !['wait', 'no-wait'].includes(mode)) {
+  const [pr, head, mode, base, branch] = process.argv.slice(2);
+  if (!/^\d+$/.test(pr ?? '') || !/^[a-f0-9]{40}$/.test(head ?? '') || !['wait', 'no-wait', 'ci-proof'].includes(mode)) {
     console.error('Usage: node scripts/merge-check-policy.mjs PR HEAD wait|no-wait');
     process.exitCode = 1;
+  } else if (mode === 'ci-proof') {
+    console.log(await fullCiProof(pr, head, base, branch));
   } else {
     try { await runGate(pr, head, mode === 'wait'); }
     catch (error) { console.error(error.message); process.exitCode = 1; }

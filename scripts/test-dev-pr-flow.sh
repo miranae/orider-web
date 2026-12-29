@@ -19,18 +19,19 @@ assert_contains scripts/start-work.sh 'BASE="\$\{BASE:-dev\}"' \
   'start-work default base must be dev'
 assert_contains scripts/start-work.sh 'gh pr create -B \$BASE' \
   'start-work guidance must create the PR against the selected base'
-assert_contains scripts/merge-pr.sh '\[\[ "\$BASE" == "main" && "\$HEADREF" != "dev" && "\$HEADREF" != hotfix/\* \]\]' \
-  'merge gate must reject heads targeting main other than dev or hotfix/*'
+assert_contains scripts/merge-pr.sh '\[\[ "\$BASE" == "main" && "\$HEADREF" != "dev" && "\$HEADREF" != promote/snapshot-\* && "\$HEADREF" != hotfix/\* \]\]' \
+  'merge gate must reject heads targeting main other than dev, snapshots or hotfix/*'
 assert_contains scripts/merge-pr.sh 'node scripts/merge-check-policy.mjs' \
   'all PR merges must retain exact-head GitHub check validation'
 assert_contains scripts/merge-pr.sh 'BASE.*== "dev".*HEADREF.*!= "dev"' \
   'feature gate must be selected only for topic PRs targeting dev'
-assert_contains scripts/merge-pr.sh 'run_gate_vitest test:vitest --changed "origin/\$BASE" --passWithNoTests' \
+assert_contains scripts/merge-pr.sh 'run_gate_vitest test:vitest --changed "\$BASE_OID" --passWithNoTests' \
   'feature gate must run changed-file Vitest with no-test allowance'
 assert_contains scripts/merge-pr.sh 'npx tsc -b --pretty false' \
   'feature gate must run TypeScript typecheck'
 feature_gate="$(sed -n '/if \[\[ "\$GATE_TIER" == "feature" \]\]; then/,/^else$/p' scripts/merge-pr.sh)"
-for forbidden in 'npm run lint:budget' 'npm run quality:budget' 'run_step "full Vitest"' 'npm run build'; do
+grep -Fq 'npm run lint:budget' <<<"$feature_gate" || fail 'feature gate must run lint'
+for forbidden in 'npm run quality:budget' 'run_step "full Vitest"' 'npm run build'; do
   grep -Fq "$forbidden" <<<"$feature_gate" \
     && fail "feature gate must not execute full-gate command: $forbidden"
 done
@@ -44,12 +45,15 @@ assert_contains scripts/merge-pr.sh 'Full 게이트: Build' \
   'promotion and non-dev bases must retain full build gate'
 # Execute the actual merge-method block with side effects stubbed. The spelling of
 # the final gh invocation must not determine whether the policy passes.
-merge_block="$(sed -n '/^merge_method="--squash"$/,/^gh pr merge /p' scripts/merge-pr.sh)"
+merge_block="$(sed -n '/^merge_method="--squash"$/,/^# Preserve linear/p' scripts/merge-pr.sh)"
 [[ -n "$merge_block" ]] || fail 'merge method block missing'
 run_merge_policy() {
   BASE="$1" HEADREF="$2" VALIDATION_RC="$3" MERGE_BLOCK="$merge_block" bash <<'BASH'
 set -euo pipefail
 PR_NUM=1; HEAD_OID=fixture
+unset ORIDER_GATE_RECEIPT
+ assert_snapshot() { :; }
+ assert_promotion_tree() { :; }
  git() { return 0; }
  node() { return "$VALIDATION_RC"; }
  gh() { printf '%s\n' "$*"; }
@@ -59,6 +63,8 @@ BASH
 }
 [[ "$(run_merge_policy main dev 0)" == 'pr merge 1 --squash --match-head-commit fixture' ]] \
   || fail 'ordinary promotions must use squash'
+[[ "$(run_merge_policy main promote/snapshot-fixture 0)" == 'pr merge 1 --squash --match-head-commit fixture' ]] \
+  || fail 'snapshot promotions must use squash'
 [[ "$(run_merge_policy dev fix/topic 0)" == 'pr merge 1 --squash --match-head-commit fixture' ]] \
   || fail 'ordinary feature PRs must use squash'
 [[ "$(run_merge_policy dev sync/promotion-fixture 0)" == 'pr merge 1 --merge --match-head-commit fixture' ]] \
@@ -74,7 +80,10 @@ assert_contains scripts/merge-pr.sh 'node scripts/sync-main-to-dev.mjs' \
   'production sync must use the reviewed linear backport workflow'
 assert_contains scripts/sync-main-to-dev.mjs "'--draft', '--base', 'dev'" \
   'backport must start as a dev-target draft PR'
-if grep -Eq 'git (merge origin/main|push[^#]*HEAD:dev)|--admin|--force' scripts/sync-main-to-dev.mjs; then
+# 재시도는 보호 브랜치가 아닌 검증된 sync/promotion 토픽만 관측한 SHA에 한해 교체할 수 있다.
+assert_contains scripts/sync-main-to-dev.mjs 'const branch = `sync/promotion-' 'sync must target a dedicated topic'
+if sed 's/--force-with-lease=refs\/heads\/${prepared.branch}:${remote}//' scripts/sync-main-to-dev.mjs |
+    grep -Eq 'git (merge origin/main|push[^#]*HEAD:dev)|--admin|--force'; then
   fail 'sync must not bypass protected branches'
 fi
 node --test scripts/sync-main-to-dev.test.mjs || fail 'linear backport behavior tests failed'
@@ -105,10 +114,13 @@ if sed -n '/dev → main promotion branch accepted/,/^[[:space:]]*fi$/p' \
 fi
 assert_contains .github/workflows/pr-gate.yml 'name: Check changed-file risk' \
   'PR metadata workflow must retain changed-file risk validation'
-assert_contains .github/workflows/deploy-stage.yml 'branches:' \
-  'stage deploy must retain a push branch filter'
-assert_contains .github/workflows/deploy-stage.yml '^      - dev$' \
-  'isolated stage deploy must run on dev push'
+assert_contains .github/workflows/deploy-stage.yml '^  workflow_dispatch:' \
+  'stage deploy must run only on manual dispatch'
+if grep -Eq '^  push:' .github/workflows/deploy-stage.yml; then
+  fail 'dev merges must not deploy stage automatically'
+fi
+assert_contains .github/workflows/deploy-stage.yml "github.event_name == 'workflow_dispatch'.*refs/heads/main.*refs/heads/dev" \
+  'stage deploy must restrict dispatch to main and dev'
 
 # 재발 방지 계약 (#374 스티키 배너 장애)
 assert_contains scripts/merge-pr.sh 'REQUIRE_VISUAL_CHECK' \

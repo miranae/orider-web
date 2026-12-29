@@ -84,6 +84,7 @@ test("review transfer is bound to an open issue, the reviewed head and the remai
     "-c", "commit.gpgsign=false", ...args], { cwd: repo, encoding: "utf8" }).trim();
   writeFileSync(join(repo, "gate.toml"), readFileSync("gate.toml"));
   write("test-merge-pr-codex-review.sh", "exit 0");
+  write("test-dev-pr-flow.sh", "exit 0");
   write("codex-review.sb", "sandbox fixture");
   symlinkSync("../../external-sentinel", join(repo, "scripts", "codex-review-external-link.fixture"));
   git("init", "-q", "-b", "fixture");
@@ -270,7 +271,7 @@ esac`);
   assert.match(run(checkOnly, { ...args, tree: git("rev-parse", "HEAD") }).output, /통합 결과 불일치/);
 });
 
-test("gate-only changes use gate contracts, mixed and promotion changes keep the product checks", t => {
+test("gate-only changes use gate contracts, mixed and hotfix changes keep the product checks", t => {
   const dir = mkdtempSync(join(tmpdir(), "gate-scope-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const config = readFileSync("gate.toml", "utf8");
@@ -287,10 +288,18 @@ test("gate-only changes use gate contracts, mixed and promotion changes keep the
   assert.equal(scope("gate.toml"), "gate");
   assert.equal(scope("scripts/merge-pr.sh\nREADME.md"), "gate");
   assert.equal(scope("scripts/merge-pr.sh\nLICENSE"), "gate");
-  for (const path of ["LICENSE-handler.ts", "src/app.ts", "scripts/deploy.sh", "package.json", ".github/workflows/ci.yml"]) {
+  for (const path of ["LICENSE-handler.ts", "src/app.ts", "scripts/deploy.sh", "package.json", ".github/workflows/deploy.yml"]) {
     assert.equal(scope(files + "\n" + path), "product");
   }
-  assert.equal(scope(files, "full", "dev"), "product");
+  const onlyGate = files.split("\n").slice(1).concat(".github/workflows/ci.yml").join("\n");
+  assert.equal(scope(onlyGate), "gate");
+  assert.equal(scope(".github/workflows/ci.yml"), "gate");
+  for (const branch of ["dev", "promote/snapshot-test"]) {
+    assert.equal(scope(onlyGate, "full", branch), "gate");
+    assert.equal(scope(files, "full", branch), "product");
+    assert.equal(scope(onlyGate + "\nsrc/main.ts", "full", branch), "product");
+  }
+  assert.equal(scope(onlyGate, "full", "hotfix/test"), "product");
   assert.equal(scope(files, "feature", "sync/promotion-test"), "product");
   for (const invalid of ["bad toml", config.replace("FE", "WD"), config.replace("dev", "main"),
     config.replace("schema = 1", "schema = true"), config.replace(/post = .*/u, "")]) {
