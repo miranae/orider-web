@@ -5,6 +5,8 @@ import { MAX_REVIEW_BATCHES } from "./lib/review-source-batches.mjs";
 
 const [from, head, metadataPath, output, rawLimit] = process.argv.slice(2);
 const limit = Number(rawLimit);
+// 패치는 그 묶음의 모든 배치에 반복해 실린다. 큰 묶음은 먼저 나눠야 배치 수가 줄어든다.
+const MAX_PARTITION_PATCH_BYTES = 350_000;
 const git = (...args) => execFileSync("git", ["--literal-pathspecs", ...args], {
   encoding: "utf8", maxBuffer: 24 * 1024 * 1024,
 });
@@ -22,7 +24,7 @@ function build(files) {
   const prefix = `${process.env.REVIEW_PROMPT_TEXT}\n\n--- metadata ---\n${metadata}\n--- file patch ---\n${patch}\n--- related source context ---\n`;
   const remaining = limit - Buffer.byteLength(prefix);
   let contexts;
-  if (remaining >= 128_000) {
+  if (remaining >= 128_000 && (files.length < 2 || Buffer.byteLength(patch) <= MAX_PARTITION_PATCH_BYTES)) {
     try {
       ({ contexts } = buildReviewContext({ repo: process.cwd(), from, head, maxBytes: remaining, batches: true, paths: files }));
     } catch (error) {
