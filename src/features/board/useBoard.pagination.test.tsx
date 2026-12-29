@@ -78,7 +78,7 @@ describe('board URL pagination', () => {
     expect(vi.mocked(startAfter).mock.calls.every(call => call[0] !== previousCursor)).toBe(true);
   });
 
-  it('reads only the first page once when filters change on a later page', async () => {
+  it('reads only the requested page when filters change from a later page', async () => {
     setCollectionDocs('board_posts', searchPosts);
     const { result, rerender } = renderHook(({ tag, page }) => useBoardPosts('all', 2, tag, undefined, [], page), { initialProps: { tag: 'road', page: 3 } });
     await waitFor(() => expect(result.current.loading).toBe(false));
@@ -86,7 +86,7 @@ describe('board URL pagination', () => {
     rerender({ tag: 'gravel', page: 1 });
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.page).toBe(1);
-    expect(getDocs).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(getDocs)).toHaveBeenCalledTimes(1);
   });
 
   it('limits only latest undeleted inquiries rather than arbitrary owner posts', async () => {

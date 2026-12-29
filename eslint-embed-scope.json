@@ -702,6 +702,7 @@
   "src/features/training/plan/planRecordPresentation.ts",
   "src/features/training/plan/planScope.ts",
   "src/features/training/plan/readActivePlanGoals.ts",
+  "src/features/training/plan/useConfirmedPlan.ts",
   "src/features/training/plan/usePlanLoadComparison.ts",
   "src/features/training/plan/usePlanPeriodComparison.ts",
   "src/features/training/plan/usePlanRecordOverlay.ts",

@@ -82,7 +82,6 @@ export function useBoardPosts(boardType: BoardType | 'all', pageSize = 20, tag?:
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [total, setTotal] = useState(0);
-  const [pageState, setPageState] = useState({ resetKey: "", page: initialPage });
   const [totalPages, setTotalPages] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
   const mutationRevision = useBoardMutationRevision();
@@ -101,17 +100,19 @@ export function useBoardPosts(boardType: BoardType | 'all', pageSize = 20, tag?:
   const pageLastDocs = useRef<{ key: string; docs: Map<number, DocumentSnapshot> }>({ key: "", docs: new Map() });
 
   // Count reuse is scoped to the injected Firebase session and survives list remounts.
-  const refresh = () => { clearBoardCountCache(services); clearBoardPageCursors(services); setRefreshKey((k) => k + 1); };
+  const refresh = () => { clearBoardCountCache(services); clearBoardPageCursors(services); setRefreshKey((k) => k + 1); setPage(1); };
 
   // 필터 변경 시 1페이지로 리셋 (실제 값 변경만 감지, strict mode 안전)
   const filterKey = JSON.stringify([boardType, tag, keyword, excludeKey, refreshKey, mutationRevision, ownerOnly, uid]);
   const cursorScope = JSON.stringify([uid, ownerOnly, boardType, pageSize, tag ?? null, excludeKey]);
   const [loadedFilterKey, setLoadedFilterKey] = useState<string | null>(null);
   // URL이 필터와 페이지의 정본이다. 뒤로가기와 상세 화면 복귀도 같은 페이지를 읽는다.
-  // 렌더 중에 맞춘다 — 효과에서 맞추면 새 필터를 옛 페이지 번호로 먼저 읽는다(#2710).
-  const resetKey = JSON.stringify([filterKey, initialPage]);
-  if (pageState.resetKey !== resetKey) setPageState({ resetKey, page: initialPage });
-  const page = pageState.resetKey === resetKey ? pageState.page : initialPage;
+  // effect 로 맞추면 새 필터를 옛 쪽 번호로 먼저 읽으므로(앞 문서 건너뛰기 조회까지) 렌더 중에 맞춘다.
+  const pageScope = JSON.stringify([filterKey, initialPage]);
+  const [pageState, setPageState] = useState({ scope: pageScope, page: initialPage });
+  if (pageState.scope !== pageScope) setPageState({ scope: pageScope, page: initialPage });
+  const page = pageState.scope === pageScope ? pageState.page : initialPage;
+  const setPage = (next: number) => setPageState({ scope: pageScope, page: next });
 
   useEffect(() => {
     let cancelled = false;
@@ -224,7 +225,7 @@ export function useBoardPosts(boardType: BoardType | 'all', pageSize = 20, tag?:
   }, [firestore, boardType, pageSize, tag, keyword, excludeKey, refreshKey, mutationRevision, page, uid, ownerOnly, pagedSearch, cursorScope, services]);
 
   const goToPage = (p: number) => {
-    if (p >= 1 && p <= totalPages) setPageState({ resetKey, page: p });
+    if (p >= 1 && p <= totalPages) setPage(p);
   };
 
   const currentScope = loadedFilterKey === filterKey;
