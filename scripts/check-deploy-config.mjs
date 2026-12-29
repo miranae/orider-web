@@ -155,6 +155,10 @@ function checkHostingConfig(hosting, label, aiApiOrigin, stage = false) {
     requireIncludes(csp, "https://www.recaptcha.net", `${label} Content-Security-Policy frame-src`);
     const connectSrc = csp.split(";").map((directive) => directive.trim())
       .find((directive) => directive === "connect-src" || directive.startsWith("connect-src ")) ?? "";
+    // 월드가 코스를 워커로 나누면 /events 와 준비 상태 확인이 하위 호스트로 옮긴다.
+    for (const origin of ["https://*.world.orider.co.kr", "wss://*.world.orider.co.kr"]) {
+      requireIncludes(connectSrc, origin, `${label} Content-Security-Policy connect-src`);
+    }
     if (!stage) {
       requireIncludes(connectSrc, "https://auth.orider.co.kr", `${label} Content-Security-Policy connect-src`);
       requireIncludes(connectSrc, aiApiOrigin, `${label} Content-Security-Policy connect-src`);

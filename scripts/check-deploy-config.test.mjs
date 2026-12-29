@@ -100,6 +100,17 @@ test("stage CSP does not mistake a production URL embedded in another source pat
   assert.equal(result.status, 0, result.stderr);
 });
 
+test("CSP keeps the moved World worker hosts reachable", () => {
+  for (const origin of ["https://*.world.orider.co.kr", "wss://*.world.orider.co.kr"]) {
+    const result = run(({ production }) => {
+      const csp = production.hosting.headers.find(rule => rule.source === "**").headers.find(header => header.key.toLowerCase() === "content-security-policy");
+      csp.value = csp.value.replace(` ${origin}`, "");
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /world\.orider\.co\.kr/);
+  }
+});
+
 test("development CSP preserves the production Cloud Functions policy", () => {
   for (const replacement of ["", "https:", "https://asia-northeast3-miranae-orider-g1.cloudfunctions.net:8443"]) {
     const result = run(({ stage }) => {

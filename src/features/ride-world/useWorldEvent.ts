@@ -137,6 +137,15 @@ export function isLocalWorldEventEnabled(): boolean {
   return endpoint !== null && isEmulatorRuntime() && getRuntimeConfig().firebaseProjectId?.startsWith("demo-") === true;
 }
 const productionEndpoint = "wss://world.orider.co.kr/events";
+/** 프레임 없이 이어서 따르는 `move` 지시 상한. */
+const MAX_MOVES = 3;
+/** 서버의 `move` 지시에서 다시 연결할 주소를 만든다. `*.world.orider.co.kr` 한 단계 wss 호스트만 받고 경로는 그대로 둔다. */
+function movedEndpoint(value: unknown): string | null {
+  if (typeof value !== "string" || !URL.canParse(value)) return null;
+  const { protocol, hostname, port, username, password } = new URL(value);
+  if (protocol !== "wss:" || port || username || password || !/^[a-z0-9-]+\.world\.orider\.co\.kr$/.test(hostname)) return null;
+  return `wss://${hostname}${new URL(productionEndpoint).pathname}`;
+}
 /**
  * 운영 월드 `/events` 관전 구독(#1855). 꺼져 있으면 호출부는 기존 콜러블·Firestore 경로만 쓴다.
  * 운영 Firebase 프로젝트를 공유하는 스테이지(appEnvironment "stage", production-parity-stage·bundled-development 프로필)는
@@ -219,6 +228,10 @@ export function useWorldEvent(
     let hasFrame = false;
     let refreshCredentials = false;
     let generation = 0;
+    /** 지금 연결할 주소. `move` 지시를 따르는 동안만 `url` 과 다르다. */
+    let target = url;
+    let moves = 0;
+    let stopWatching = () => {};
     let initial: ReturnType<typeof setTimeout> | undefined;
     const stopDiagnostics = (flush = false) => {
       diagnostics?.stop(flush);
@@ -241,7 +254,8 @@ export function useWorldEvent(
         const appCheck = url === productionEndpoint ? await services.getAppCheckToken(refresh || undefined) : undefined;
         if (url === productionEndpoint && !appCheck) throw new Error("World event App Check token unavailable");
         if (disposed || !ready || attempt !== generation) return;
-        const connection = new WebSocket(url);
+        const connection = new WebSocket(target);
+        let moveTo: string | null = null;
         connection.binaryType = "arraybuffer";
         socket = connection;
         const connectionDiagnostics = diagnosticSessionId && visit
@@ -270,7 +284,7 @@ export function useWorldEvent(
             connection.send(JSON.stringify({ v: 1, type: "event_subscribe", eventId: event, token,
               ...(appCheck ? { appCheck } : {}), guest: !identity && allowGuest, viewerSessionId,
               spectatorDiagnosticSessionId: diagnosticSessionId, signalOnly, signalTopic,
-              room: ROOM_VERSIONS }));
+              room: ROOM_VERSIONS, move: [1] }));
           } catch (error) {
             report("RideWorld.subscribeEvent", error, { eventId: event });
             connection.close();
@@ -292,13 +306,21 @@ export function useWorldEvent(
               if (result !== "frame") return;
               clearTimeout(initial);
               hasFrame = true;
+              moves = 0;
               delayMs = 1000;
               const frame = publish();
               connectionDiagnostics?.receive(frame, (data as ArrayBuffer).byteLength);
               if (visit && frame.spectatorDiagnostics === true) visit.disconnectedAt = null;
               return;
             }
-            const message = JSON.parse(data) as MeetingSignal;
+            const parsed = JSON.parse(data) as MeetingSignal | { type: "move"; url?: unknown };
+            if (parsed.type === "move") {
+              // 실제 이동은 서버가 4008 로 닫을 때 한다.
+              moveTo = url === productionEndpoint ? movedEndpoint(parsed.url) : null;
+              if (!moveTo) report("RideWorld.eventMove", new Error("World event move rejected"), { eventId: event, url: parsed.url });
+              return;
+            }
+            const message = parsed as MeetingSignal;
             if (message.eventId !== event) return;
             if (message.v !== 1) throw new Error("Unsupported World event protocol version");
             if (message.type !== "event_signal") return;
@@ -310,6 +332,7 @@ export function useWorldEvent(
               clearTimeout(initial);
               signalAccepted = true;
               hasFrame = true;
+              moves = 0;
               (liveScope.current === scope ? signalCurrent.current : undefined)?.changed(version);
               delayMs = 1000;
             } else if (version !== undefined || !validPhase) {
@@ -318,6 +341,7 @@ export function useWorldEvent(
             if (validPhase && message.meetingPhase) {
               clearTimeout(initial);
               hasFrame = true;
+              moves = 0;
               delayMs = 1000;
               (liveScope.current === scope ? signalCurrent.current : undefined)?.phaseChanged?.(message.meetingPhase);
             }
@@ -328,7 +352,13 @@ export function useWorldEvent(
         });
         connection.addEventListener("close", ({ code }) => {
           if (disposed || socket !== connection) return;
-          if (code !== 1000 || !hasFrame) {
+          const move = code === 4008 ? moveTo : null;
+          const follow = move !== null && moves < MAX_MOVES;
+          if (move !== null && !follow) {
+            moves = 0;
+            report("RideWorld.eventMove", new Error("World event move limit reached"), { eventId: event, url: move });
+          }
+          if (!follow && (code !== 1000 || !hasFrame)) {
             report("RideWorld.eventClosed", new Error("World event socket closed"), { eventId: event, code });
           }
           socket = undefined;
@@ -342,7 +372,13 @@ export function useWorldEvent(
           if (code === 4001) refreshCredentials = true;
           if (signalAccepted || denied) (liveScope.current === scope ? signalCurrent.current : undefined)?.disconnected(code);
           signalAccepted = false;
-          if (!denied && ready) {
+          if (denied) return;
+          if (follow) {
+            moves++;
+            watch(move);
+          } else if (target !== url && code !== 4001) {
+            returnHome();
+          } else if (ready) {
             retry = setTimeout(() => void open(), delayMs);
             delayMs = Math.min(10000, delayMs * 2);
           }
@@ -352,8 +388,11 @@ export function useWorldEvent(
           if (signalAccepted) (liveScope.current === scope ? signalCurrent.current : undefined)?.disconnected(1013);
           signalAccepted = false;
           report("RideWorld.connectEvent", error, { eventId: event });
-          if (ready) retry = setTimeout(() => void open(), delayMs);
-          if (url === productionEndpoint) delayMs = Math.min(10000, delayMs * 2);
+          if (target !== url) returnHome();
+          else {
+            if (ready) retry = setTimeout(() => void open(), delayMs);
+            if (url === productionEndpoint) delayMs = Math.min(10000, delayMs * 2);
+          }
         }
       }
     };
@@ -371,17 +410,44 @@ export function useWorldEvent(
       if (signalAccepted && !denied) (liveScope.current === scope ? signalCurrent.current : undefined)?.disconnected(1013);
       signalAccepted = false;
     };
-    const stopWatching = watchWorldReadiness(url, available => {
-      ready = available;
+    /** 옮긴 호스트가 실패하면 기본 호스트로 돌아간다. */
+    const returnHome = () => {
+      stopWatching();
+      ready = false;
+      target = url;
+      clearTimeout(retry);
+      retry = setTimeout(() => watch(url), delayMs);
+      delayMs = Math.min(10000, delayMs * 2);
+    };
+    /** 준비 상태 확인은 연결할 호스트를 따라간다. */
+    function watch(next: string) {
+      stopWatching();
       clearTimeout(readinessGrace);
-      if (available) {
-        if (!socket) void open();
-        return;
-      }
-      // An established stream can outlive a transient readiness probe failure.
-      if (socket && hasFrame) readinessGrace = setTimeout(fallBack, 2000);
-      else fallBack();
-    }, report);
+      target = next;
+      ready = false;
+      let active = true;
+      let unsubscribe = () => {};
+      stopWatching = () => { active = false; unsubscribe(); };
+      unsubscribe = watchWorldReadiness(next, available => {
+        if (!active) return;
+        ready = available;
+        clearTimeout(readinessGrace);
+        if (available) {
+          if (!socket) void open();
+          return;
+        }
+        const giveUp = () => {
+          fallBack();
+          if (next !== url) returnHome();
+        };
+        // An established stream can outlive a transient readiness probe failure.
+        if (socket && hasFrame) readinessGrace = setTimeout(giveUp, 2000);
+        else giveUp();
+      }, report);
+      // 구독 중에 바로 알림을 받아 다른 주소로 바뀌었으면 여기서 해제한다.
+      if (!active) unsubscribe();
+    }
+    watch(url);
     return () => {
       disposed = true;
       rebuildCurrent.current = null;

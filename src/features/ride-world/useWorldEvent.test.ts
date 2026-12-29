@@ -10,7 +10,12 @@ const control = vi.hoisted(() => ({
 }));
 vi.mock("../../contexts/FirebaseServicesContext", () => ({ useFirebaseServices: () => control.services }));
 vi.mock("../../services/errorLogger", () => ({ logClientError: vi.fn() }));
-vi.mock("./worldReadiness", () => ({ watchWorldReadiness: (_url: string, listener: (ready: boolean) => void) => { listener(true); return () => {}; } }));
+const readiness = vi.hoisted(() => ({ watched: [] as string[], unready: new Set<string>() }));
+vi.mock("./worldReadiness", () => ({ watchWorldReadiness: (url: string, listener: (ready: boolean) => void) => {
+  readiness.watched.push(url);
+  listener(!readiness.unready.has(url));
+  return () => {};
+} }));
 
 class FakeSocket extends EventTarget {
   static instances: FakeSocket[] = [];
@@ -36,7 +41,7 @@ const people = [
   { number: 2, positionM: 2500, progressM: 2500, rank: 2 },
 ];
 
-beforeEach(() => { FakeSocket.instances = []; vi.clearAllMocks(); vi.stubGlobal("WebSocket", FakeSocket); });
+beforeEach(() => { FakeSocket.instances = []; readiness.watched = []; readiness.unready.clear(); vi.clearAllMocks(); vi.stubGlobal("WebSocket", FakeSocket); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); resetRuntimeConfigForTests(); });
 
 it("운영 관전 월드는 플래그를 켠 운영 Firebase 프로젝트에서만 쓴다", () => {
@@ -252,4 +257,69 @@ it("구독을 해제하면 이전 프레임을 버려 같은 범위로 재구독
   rerender({eventId: undefined});
   rerender({eventId: "meeting"});
   expect(result.current).toBeNull();
+});
+
+const home = "wss://world.orider.co.kr/events";
+const worker = "wss://w1.world.orider.co.kr/events";
+const move = (socket: FakeSocket, url: string) => act(() => { socket.receive({ type: "move", url }); socket.close(4008); });
+const latest = () => FakeSocket.instances.at(-1)!;
+const tick = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
+it("move 지시를 받으면 같은 경로의 워커로 옮기고 준비 상태 확인도 따라간다", async () => {
+  const { socket } = await connect();
+  expect(socket.sent[0]).toMatchObject({ move: [1] });
+  act(() => socket.join({ people }));
+  vi.useFakeTimers();
+  move(socket, "wss://w1.world.orider.co.kr/ignored?x=1");
+  await tick();
+  expect(latest().url).toBe(worker);
+  expect(readiness.watched).toEqual([home, worker]);
+  act(() => latest().open());
+  expect(latest().sent[0]).toMatchObject({ type: "event_subscribe", move: [1] });
+  expect(logClientError).not.toHaveBeenCalled();
+});
+
+it.each([
+  "ws://w1.world.orider.co.kr", "https://w1.world.orider.co.kr", "wss://world.orider.co.kr.evil.test", "wss://a.b.world.orider.co.kr",
+  "wss://evilworld.orider.co.kr", "wss://w1.world.orider.co.kr:8443", "wss://user@w1.world.orider.co.kr", "not a url",
+])("허용하지 않는 move 주소(%s)는 따르지 않는다", async url => {
+  const { socket } = await connect();
+  vi.useFakeTimers();
+  move(socket, url);
+  await tick(1000);
+  expect(latest().url).toBe(home);
+  expect(FakeSocket.instances).toHaveLength(2);
+});
+
+it("옮긴 워커 연결이 실패하거나 준비되지 않으면 기본 호스트로 돌아온다", async () => {
+  const { socket } = await connect();
+  vi.useFakeTimers();
+  move(socket, "wss://w1.world.orider.co.kr");
+  await tick();
+  act(() => latest().close(1006));
+  await tick(1000);
+  expect(latest().url).toBe(home);
+
+  readiness.unready.add(worker);
+  const count = FakeSocket.instances.length;
+  act(() => latest().open());
+  move(latest(), "wss://w1.world.orider.co.kr");
+  await tick(2000);
+  expect(FakeSocket.instances.slice(count).map(value => value.url)).toEqual([home]);
+  expect(readiness.watched.slice(-2)).toEqual([worker, home]);
+});
+
+it("프레임 없이 이어지는 move 는 상한에서 멈추고 기본 호스트로 돌아온다", async () => {
+  await connect();
+  vi.useFakeTimers();
+  for (const name of ["a", "b", "c"]) {
+    move(latest(), `wss://${name}.world.orider.co.kr`);
+    await tick();
+    expect(latest().url).toBe(`wss://${name}.world.orider.co.kr/events`);
+  }
+  move(latest(), "wss://d.world.orider.co.kr");
+  await tick();
+  expect(FakeSocket.instances).toHaveLength(4);
+  await tick(1000);
+  expect(latest().url).toBe(home);
 });
