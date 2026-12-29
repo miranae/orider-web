@@ -13,6 +13,7 @@
 # Usage:
 #   scripts/merge-pr.sh [PR_NUMBER] [options]
 #   scripts/merge-pr.sh --check-args PR_NUMBER [options]
+#   scripts/merge-pr.sh --check-approval PR_NUMBER   # 관리자 승인만 확인 (필요 없음·승인됨 0, 필요 3)
 #
 # Options:
 #   --test-file <path>        Repeatable; scoped tests for JSX-child deletion only (feature→dev).
@@ -66,6 +67,7 @@ PREBUILD=0  # MERGE_PR_PREBUILD: 봇이 이 표식으로 --prebuild 지원을 �
 WAIT_CHECKS=1
 KEEP_WORKTREE=0
 CHECK_ARGS=0
+CHECK_APPROVAL=0
 PR_NUM=""
 TEST_FILES=()
 TEST_SCOPE_EVIDENCE=""
@@ -97,6 +99,7 @@ arg_error() {
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --check-args) ;;
+    --check-approval) CHECK_APPROVAL=1 ;;
     --test-file)
       [[ -n "${2:-}" && "${2:-}" != -* ]] || arg_error "--test-file 경로가 필요합니다."
       TEST_FILES+=("$2"); shift ;;
@@ -164,6 +167,41 @@ BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 log() { printf '\n\033[1;36m▶ %s\033[0m\n' "$*"; }
 warn() { printf '  \033[1;33m⚠ %s\033[0m\n' "$*"; }
 die() { printf '\n\033[1;31m✗ %s\033[0m\n' "$*" >&2; exit 1; }
+
+# 제품 원칙 승인 판정. 본 게이트와 --check-approval 이 같이 쓴다.
+INVARIANTS_PATH="docs/product-invariants.md"
+INVARIANTS_PAT='^docs/product-invariants\.md$|^scripts/check-product-invariants(\.test)?\.mjs$'
+
+load_pr_author_admin() {
+  PR_AUTHOR="$(gh pr view "$PR_NUM" --json author -q .author.login)"
+  PR_AUTHOR_ADMIN=0
+  [[ "$(gh api "repos/{owner}/{repo}/collaborators/$PR_AUTHOR/permission" --jq .permission 2>/dev/null || true)" != "admin" ]] || PR_AUTHOR_ADMIN=1
+}
+admin_approver_for_head() {
+  local approver
+  for approver in $(gh api --paginate "repos/{owner}/{repo}/pulls/$PR_NUM/reviews" \
+      --jq '.[] | select(.state != "COMMENTED") | [.user.login, .state, .commit_id] | @tsv' \
+      | awk -F'\t' '{ latest[$1] = $2 "\t" $3 } END { for (u in latest) print u "\t" latest[u] }' \
+      | awk -F'\t' -v head="$HEAD_OID" '$2 == "APPROVED" && $3 == head { print $1 }'); do
+    [[ "$(gh api "repos/{owner}/{repo}/collaborators/$approver/permission" --jq .permission 2>/dev/null || true)" == "admin" ]] \
+      && { echo "$approver"; return 0; }
+  done
+  return 0
+}
+
+# 검사·머지 없이 승인만 묻는다. 0=필요 없거나 승인됨, 3=현재 head 의 관리자 승인 필요, 그 밖=확인 실패.
+if [[ "$CHECK_APPROVAL" == 1 ]]; then
+  [[ -n "$PR_NUM" ]] || arg_error "--check-approval 에는 PR 번호가 필요합니다."
+  OIDS="$(gh pr view "$PR_NUM" --json baseRefOid,headRefOid -q '.baseRefOid + " " + .headRefOid')"
+  read -r APPROVAL_BASE_OID HEAD_OID <<<"$OIDS"
+  CHANGED="$(git diff --name-only --no-renames "$APPROVAL_BASE_OID...$HEAD_OID")"
+  grep -qE "$INVARIANTS_PAT" <<<"$CHANGED" || exit 0
+  load_pr_author_admin
+  [[ "$PR_AUTHOR_ADMIN" != 1 ]] || exit 0
+  [[ -z "$(admin_approver_for_head)" ]] || exit 0
+  echo "제품 원칙 변경: head $HEAD_OID 의 관리자 승인이 필요합니다."
+  exit 3
+fi
 
 # 사전 검사(--prebuild)는 린트와 타입체크만 돈다. 테스트는 머지 회차가 검증한다.
 PREBUILD_STEPS='^(ESLint budget|TypeScript typecheck|게이트 계약 시험)$'
@@ -515,14 +553,11 @@ CHANGED="$(git diff --name-only --no-renames "$BASE_OID...$HEAD_OID")" || die "P
 
 # 제품 원칙(문서·기계 검사)을 바꾸는 PR 은 저장소 관리자의 GitHub 승인이 있어야 머지한다.
 # 관리자 본인이 올린 PR 은 스스로 승인할 수 없으므로 예외. 판정은 머지 직전 메타데이터로 다시 한다.
-INVARIANTS_PATH="docs/product-invariants.md"
 ADR_DIR="docs/adr"
-INVARIANTS_PAT='^docs/product-invariants\.md$|^scripts/check-product-invariants(\.test)?\.mjs$'
 INVARIANTS_CHANGED="$(grep -E "$INVARIANTS_PAT" <<<"$CHANGED" || true)"
 PR_AUTHOR_ADMIN=0
 if [[ -n "$INVARIANTS_CHANGED" ]]; then
-  PR_AUTHOR="$(gh pr view "$PR_NUM" --json author -q .author.login)"
-  [[ "$(gh api "repos/{owner}/{repo}/collaborators/$PR_AUTHOR/permission" --jq .permission 2>/dev/null || true)" == "admin" ]] && PR_AUTHOR_ADMIN=1
+  load_pr_author_admin
   echo "  제품 원칙 변경: $(tr '\n' ' ' <<<"$INVARIANTS_CHANGED")(작성자 $PR_AUTHOR, 관리자=$PR_AUTHOR_ADMIN)"
 fi
 if [[ -z "$CHANGED" ]]; then
@@ -855,17 +890,6 @@ fi
 
 # 승인자도 관리자여야 하고, 그 승인은 지금 머지할 head 에 대한 것이어야 한다(승인 뒤 커밋 추가 차단).
 # 리뷰어별 최신 리뷰(COMMENTED 제외)만 본다 — 나중에 변경 요청으로 바꾼 승인은 무효.
-admin_approver_for_head() {
-  local approver
-  for approver in $(gh api --paginate "repos/{owner}/{repo}/pulls/$PR_NUM/reviews" \
-      --jq '.[] | select(.state != "COMMENTED") | [.user.login, .state, .commit_id] | @tsv' \
-      | awk -F'\t' '{ latest[$1] = $2 "\t" $3 } END { for (u in latest) print u "\t" latest[u] }' \
-      | awk -F'\t' -v head="$HEAD_OID" '$2 == "APPROVED" && $3 == head { print $1 }'); do
-    [[ "$(gh api "repos/{owner}/{repo}/collaborators/$approver/permission" --jq .permission 2>/dev/null || true)" == "admin" ]] \
-      && { echo "$approver"; return 0; }
-  done
-  return 0
-}
 if [[ -n "$INVARIANTS_CHANGED" ]]; then
   INVARIANTS_APPROVER=""
   if [[ "$PR_AUTHOR_ADMIN" != 1 ]]; then
