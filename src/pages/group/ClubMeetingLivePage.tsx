@@ -1,4 +1,4 @@
-import { useEmbeddedBackTo, useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
+import { useEmbeddedBackTo, useEmbeddedMode, useHostWebBack } from "../../embedded/EmbeddedNavigationContext";
 import MeetingDiscord from "../../features/club-preparation/MeetingDiscord";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -15,6 +15,9 @@ import { resetObserverPacks } from "../../vendor/world-observer";
 export default function ClubMeetingLivePage() {
   const embedded = useEmbeddedMode();
   const backTo = useEmbeddedBackTo();
+  // 관전 화면은 클럽 상세·이벤트 상세 두 임베드에서 쓴다. 호스트가 뒤로를 맡으면 웹 줄을 숨긴다(#2715).
+  const clubHostBack = useHostWebBack("clubs");
+  const eventHostBack = useHostWebBack("event");
   const {groupId, meetingId} = useParams();
   const {user, loading, signIn} = useAuth();
   // 로그아웃·계정 전환 때 계정별로 메모리에 둔 3D 팩을 버린다. 관전 화면은 먼저 사라지므로 여기서 본다.
@@ -35,8 +38,8 @@ export default function ClubMeetingLivePage() {
   if (!user) return <EmptyState title={en ? "Sign in to watch this club meeting." : "로그인하고 클럽 모임을 관전하세요."} actions={[{label: en ? "Sign in" : "로그인", onClick: () => void signIn()}]} />;
   const meetingPath = `/club/${groupId}/meetings/${meetingId}`;
   return <main className="site-shell club-live-page">
-    <Link to={meetingPath} replace={embedded || undefined}
-      onClick={event => { if (backTo(meetingPath)) event.preventDefault(); }}>← {en ? "Meeting" : "모임 상세"}</Link>
+    {!clubHostBack && !eventHostBack && <Link to={meetingPath} replace={embedded || undefined}
+      onClick={event => { if (backTo(meetingPath)) event.preventDefault(); }}>← {en ? "Meeting" : "모임 상세"}</Link>}
     {live.loading && <LoadingSkeleton kind="list" count={3} />}
     {live.error != null && !live.data && (errorCode === "permission-denied"
       ? <ErrorState title={en ? "Only club members can watch this meeting." : "클럽 회원만 볼 수 있어요."}

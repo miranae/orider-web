@@ -27,7 +27,7 @@ export const HOST_WEB_BACK_CAPABILITY = "host.webBack.v1";
 export const EmbeddedHeaderSportContext = createContext<"bike" | "run" | "swim" | null>(null);
 export const useEmbeddedHeaderSport = () => useContext(EmbeddedHeaderSportContext);
 
-export function useHostWebBack(surface: "clubs" | "courses") {
+export function useHostWebBack(surface: "clubs" | "courses" | "event") {
   const { pathname } = useLocation();
   const capabilities = useEmbeddedHostCapabilities();
   return pathname.includes(`/embed/${surface}/`) && capabilities.includes(HOST_WEB_BACK_CAPABILITY);
