@@ -91,6 +91,7 @@ test("review transfer is bound to an open issue, the reviewed head and the remai
   git("remote", "add", "origin", ".");
   git("fetch", "-q", "origin", "dev");
   write("merge-pr.sh", readFileSync(new URL("./merge-pr.sh", import.meta.url)));
+  write("post-merge-check.sh", readFileSync(new URL("./post-merge-check.sh", import.meta.url)));
   write("merge-gate-report.mjs", readFileSync(new URL("./merge-gate-report.mjs", import.meta.url)));
   write("review-policy.mjs", 'console.log("test review policy");');
   write("review-context.mjs", `import { writeFileSync } from "node:fs";
@@ -139,12 +140,13 @@ esac`);
   const mergeCall = join(dir, "merge-call");
   const accept = ["--accept-review-blockers", "7,8"];
   const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
-  const run = (flags, { expected = head, failure = "", mergeState = "CLEAN", tree = "", pinned = "" } = {}) => {
+  const run = (flags, { expected = head, failure = "", mergeState = "CLEAN", tree = "", pinned = "", receipt } = {}) => {
     // Each run executes the whole gate script and spawns many git/node processes. With several gates running
     // on one machine that exceeds 20s without hanging, so this limit only guards against a real hang.
     const { status, stdout, stderr, error } = spawnSync("bash", ["scripts/merge-pr.sh", "1", ...flags], {
       cwd: repo, encoding: "utf8", timeout: 120_000,
       env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}`, MERGE_PR_EXPECTED_HEAD_SHA: expected,
+        ...(receipt && { ORIDER_GATE_RECEIPT: receipt, ORIDER_GATE_PYTHON: join(dir, "bin", "verify") }),
         ORIDER_GATE_TREE_SHA: tree, ORIDER_GATE_BASE_SHA: pinned, TEST_GIT: realGit, TEST_STALE_BASE: staleBase,
         TEST_HEAD: head, TEST_OTHER: other, TEST_FAILURE: failure, TEST_MERGE_STATE: mergeState,
         TEST_REPORT: report, TEST_MERGE_CALL: mergeCall, TEST_TMP: dir },
@@ -212,6 +214,42 @@ esac`);
   const merged = run(["--no-review", "--keep-worktree"], args);
   assert.match(merged.output, /gh pr merge 실패/);
   assert.equal(readFileSync(mergeCall, "utf8").trim().split("\n").at(-1), head);
+  rmSync(mergeCall);
+  rmSync(report);
+  const final = ["--no-review", "--keep-worktree"];
+  stub("verify", '[[ "$*" == "-I -m orider_gate.receipt /valid FE 1 dev $ORIDER_GATE_BASE_SHA $TEST_HEAD $ORIDER_GATE_TREE_SHA" ]]');
+  for (const [flags, options, error] of [
+    [final, { receipt: "/invalid" }, /기록 검증 실패/],
+    [[...final, "--no-wait"], { receipt: "/valid" }, /최종 머지/],
+    [checkOnly, { receipt: "/valid" }, /최종 머지/],
+    [final, { receipt: "/valid", failure: "checks" }, /GitHub 검사 정책 미통과/],
+  ]) {
+    const rejected = run(flags, { ...args, ...options });
+    assert.notEqual(rejected.status, 0);
+    assert.match(rejected.output, error);
+    assert.throws(() => readFileSync(mergeCall), { code: "ENOENT" });
+    assert.throws(() => readFileSync(report), { code: "ENOENT" });
+  }
+  const reused = run(final, { ...args, receipt: "/valid", failure: "vitest" });
+  assert.match(reused.output, /gh pr merge 실패/);
+  assert.match(readFileSync(report, "utf8"), /통합 검사 기록 확인/);
+  assert.equal(readFileSync(mergeCall, "utf8").trim().split("\n").at(-1), head);
+  const calls = join(dir, "post-checks");
+  stub("npm", 'echo "$*" >>"$TEST_CALLS"; [[ "$2" != "$TEST_STOP" ]]');
+  stub("npx", 'echo "$*" >>"$TEST_CALLS"');
+  const post = (checkout, stop = "") => spawnSync("bash", ["scripts/post-merge-check.sh", newBase, checkout], {
+    cwd: repo, encoding: "utf8", env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}`, TEST_GIT: realGit, TEST_CALLS: calls, TEST_STOP: stop },
+  });
+  assert.equal(post(head).status, 2);
+  assert.throws(() => readFileSync(calls), { code: "ENOENT" });
+  assert.equal(post(tree, "test:embed-isolation").status, 1);
+  assert.equal(readFileSync(calls, "utf8"), "run lint:budget\nrun test:embed-isolation\n");
+  rmSync(calls);
+  assert.equal(post(tree).status, 0);
+  assert.deepEqual(readFileSync(calls, "utf8").trim().split("\n"), [
+    "run lint:budget", "run test:embed-isolation", `run test:vitest -- --changed ${newBase} --passWithNoTests`,
+    "run test:contracts", "tsc -b --pretty false",
+  ]);
   write("forged.mjs", "export default 1;");
   git("add", ".");
   git("commit", "--amend", "--no-edit", "-q");

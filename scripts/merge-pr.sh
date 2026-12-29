@@ -411,6 +411,14 @@ if [[ -n "$INTEGRATED$EXPECTED_BASE" ]]; then
     || die "통합 모드는 dev 기능 PR과 고정된 base·head·통합 커밋이 필요합니다."
 fi
 
+if [[ ${ORIDER_GATE_RECEIPT+x} ]]; then
+  [[ "$ORIDER_GATE_RECEIPT" == /* && -n "$INTEGRATED" && "$HEADREF" != promote/* &&
+     "$DO_MERGE" == 1 && "$RUN_REVIEW" == 0 && "$KEEP_WORKTREE" == 1 &&
+     "$REQUIRE_VISUAL_CHECK" == 1 && "$WAIT_CHECKS" == 1 && "$DO_BUILD" == 1 &&
+     "$RUN_E2E" == 0 && ${#TEST_FILES[@]} == 0 ]] \
+    || die "검사 기록은 통합 기능 PR의 최종 머지에서만 사용합니다."
+fi
+
 # dev 통합 브랜치 규칙. GitHub free-plan 저장소에서도 main 직접 머지를 이 래퍼가 차단한다.
 # main-promote-guard.yml은 잘못 열린 PR에 즉시 빨간 신호를 주는 서버측 보조 안전망이다.
 if [[ "$BASE" == "main" && "$HEADREF" != "dev" && "$HEADREF" != promote/snapshot-* && "$HEADREF" != hotfix/* ]]; then
@@ -668,7 +676,11 @@ NODE
 fi
 
 
-if [[ "$GATE_TIER" == "feature" ]]; then
+if [[ ${ORIDER_GATE_RECEIPT+x} ]]; then
+  "${ORIDER_GATE_PYTHON:?}" -I -m orider_gate.receipt "$ORIDER_GATE_RECEIPT" FE "$PR_NUM" "$BASE" "$BASE_OID" "$HEAD_OID" "$ORIDER_GATE_TREE_SHA" \
+    || die "통합 검사 기록 검증 실패"
+  GATE_STEPS+=("통합 검사 기록 확인 (${INTEGRATED:0:12})")
+elif [[ "$GATE_TIER" == "feature" ]]; then
   [[ -d node_modules ]] || die "node_modules 없음 — 'npm ci' 후 재실행하세요."
 
   run_step "ESLint budget" "error|warning|problem" npm run lint:budget
