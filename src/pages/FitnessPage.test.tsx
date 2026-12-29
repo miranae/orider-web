@@ -21,6 +21,7 @@ const canonicalSummary = vi.hoisted(() => ({ state: null as any }));
 vi.mock("../features/sufficiency/sufficiencyAnalytics", () => ({ trackSufficiencyView: vi.fn() }));
 vi.mock("../hooks/useMobile", () => ({
   useMobile: () => viewport.isMobile,
+  useMediaQuery: () => false,
 }));
 vi.mock("../services/runtimeConfig", () => ({ getRuntimeConfig: () => ({ coachRiderInsightEnabled: riderInsight.enabled, activityAnalysisExpansionEnabled: viewport.expansionEnabled }) }));
 vi.mock("../hooks/useCoachRiderInsight", () => ({ useCoachRiderInsight: () => riderInsight }));
@@ -377,7 +378,7 @@ describe("FitnessPage", () => {
     };
     renderWithProviders(<FitnessPage />, { authenticated: true, route: "/fitness?sport=bike" });
 
-    expect(await screen.findByText("피트니스 정본을 불러오지 못했습니다")).toBeInTheDocument();
+    expect(await screen.findByText("피트니스 데이터를 불러오지 못했습니다")).toBeInTheDocument();
     expect(screen.queryByTestId("canonical-fitness-view")).not.toBeInTheDocument();
     expect(screen.queryByText("0.0")).not.toBeInTheDocument();
   });

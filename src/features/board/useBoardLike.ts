@@ -12,7 +12,7 @@ import {
   onSnapshot,
 } from "firebase/firestore";
 import { useTranslation } from "react-i18next";
-import { firestore } from "../../services/firebase";
+import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { logClientError } from "../../services/errorLogger";
 import { useAuth } from "../../contexts/AuthContext";
 import { track } from "../../services/analytics";
@@ -33,7 +33,8 @@ const LIKERS_FETCH_LIMIT = 15;
  * 이미지가 없다(활동 쿠도스와 다른 점). 표시용 정보는 `users_public` 에서 채운다 —
  * 문서 스키마·보안 규칙을 건드리지 않아 기존 좋아요도 그대로 이름이 나온다.
  */
-export function useBoardLike(postId: string, serverLikeCount = 0) {
+export function useBoardLike(postId: string, serverLikeCount = 0, { includeLikers = true } = {}) {
+  const { firestore } = useFirebaseServices();
   const { t } = useTranslation("board");
   const { user, profile } = useAuth();
   const [isLiked, setIsLiked] = useState(false);
@@ -64,7 +65,7 @@ export function useBoardLike(postId: string, serverLikeCount = 0) {
     });
 
     return unsubscribe;
-  }, [user, postId]);
+  }, [firestore, user, postId]);
 
   // 누른 사람 목록 — 규칙상 로그인 사용자만 likes 서브컬렉션을 읽을 수 있어(비로그인은 카운트만).
   // 실시간 구독 대신 진입 시 1회만 조회한다 — 목록은 보조 정보라 read 를 아낀다
@@ -81,6 +82,7 @@ export function useBoardLike(postId: string, serverLikeCount = 0) {
   const loadLikers = useCallback(async () => {
     const seq = ++likersRequestRef.current;
     // 대상이 바뀌면 이전 목록을 즉시 비운다 — 새 조회가 실패해도 남의 목록이 남지 않도록.
+    if (!includeLikers) return;
     setOtherLikers([]);
     if (!user || !postId) return;
 
@@ -95,7 +97,7 @@ export function useBoardLike(postId: string, serverLikeCount = 0) {
       const userIds = snap.docs.map((d) => d.id).filter((id) => id !== user.uid);
       if (userIds.length === 0) return;
 
-      const profiles = await getPublicUserProfiles(userIds);
+      const profiles = await getPublicUserProfiles(userIds, firestore);
       if (isStale()) return;
       // 프로필이 없거나(탈퇴·비공개) 조회에 실패한 사람은 이름을 모르므로 아바타에서 뺀다 —
       // 전체 인원 수는 likeCount 로 표시되고, 스택은 "이름 아는 사람" 만 보여 준다.
@@ -113,7 +115,7 @@ export function useBoardLike(postId: string, serverLikeCount = 0) {
         permissionDenied: isPermissionDeniedError(err),
       });
     }
-  }, [user, postId]);
+  }, [firestore, user, postId, includeLikers]);
 
   useEffect(() => {
     void loadLikers();

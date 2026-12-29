@@ -5,8 +5,6 @@ import { EyeOff, FileText, Trash2, MapPin, Heart, MessageCircle, Flag, Ban } fro
 import { useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { useDocument, useCollection, where, orderBy } from '../hooks/useFirestore';
 import { softDeleteBoardComment, useCreateComment } from '../features/board/useComment';
 import { BoardCommentComposer, BoardCommentText } from '../features/board/BoardCommentUi';
@@ -18,6 +16,7 @@ import { useToast } from '../contexts/ToastContext';
 import { useDialog } from '../contexts/DialogContext';
 import { setBoardAuthorBlocked, useBoardBlocks } from '../features/board/useBoardBlocks';
 import { BoardImage, isBoardStorageImage } from '../features/board/BoardImage';
+import { BoardMarkdown } from '../features/board/BoardMarkdown';
 import { useLinkedPublicActivity } from '../hooks/useLinkedPublicActivity';
 import { LocalizedLink as Link } from '../components/LocalizedLink';
 import { EmptyState, LoadingSkeleton, Resolvable } from '../components/redesign';
@@ -305,31 +304,7 @@ const PostDetailPage: React.FC = () => {
           ) : null;
         })()}
 
-        {/*
-          prose-invert 는 다크 테마 전용 (모든 색을 흰색 계열로 invert) 인데,
-          이 사이트는 라이트/다크 토글 + 시스템 선호도 둘 다 지원하므로 prose-invert 를 제거하고
-          헤딩/strong/em/code 등을 CSS 변수(`--ink-*`)로 직접 색상 지정해 양쪽 테마에서 일관 표시.
-        */}
-        <div className="board-post-body prose max-w-none mb-6 text-[var(--ink-1)] text-[length:var(--fs-sm)] leading-relaxed prose-headings:text-[var(--ink-0)] prose-strong:text-[var(--ink-0)] prose-em:text-[var(--ink-1)] prose-code:text-[var(--ink-0)] prose-blockquote:text-[var(--ink-2)] prose-blockquote:border-[var(--line)] prose-hr:border-[var(--line-soft)] prose-li:text-[var(--ink-1)] prose-a:text-[var(--lime)] prose-a:no-underline hover:prose-a:underline prose-img:rounded-[var(--r-lg)]">
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
-            urlTransform={url => isBoardStorageImage(url) && post.imageUrls?.includes(url) ? url : normalizeUserContentUrl(url) ?? ""}
-            components={{
-              a: ({ node: _node, href, children, ...props }) => {
-                const safeHref = normalizeUserContentUrl(href);
-                if (!safeHref) return <>{children}</>;
-                return <a {...props} href={safeHref} target="_blank" rel="noopener noreferrer">{children}</a>;
-              },
-              img: ({ node: _node, src, ...props }) => {
-                const safeSrc = isBoardStorageImage(src) && post.imageUrls?.includes(src) ? src : normalizeUserContentUrl(src);
-                if (!safeSrc) return null;
-                return <BoardImage {...props} src={safeSrc} alt={props.alt || t("label.embeddedImage")} referrerPolicy="no-referrer" />;
-              },
-            }}
-          >
-            {post.content}
-          </ReactMarkdown>
-        </div>
+        <BoardMarkdown content={post.content} imageUrls={post.imageUrls} className="mb-6" />
 
         {post.tags && post.tags.length > 0 && (
           <div className="flex flex-wrap gap-1.5 mb-8">

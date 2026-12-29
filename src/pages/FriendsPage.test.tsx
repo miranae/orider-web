@@ -115,7 +115,7 @@ describe("FriendsPage", () => {
   it("shows tabs for friends and requests", async () => {
     renderWithProviders(<FriendsPage />, { authenticated: true });
     await waitFor(() => {
-      expect(screen.getByRole("tab", { name: "친구" })).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "친구 목록" })).toBeInTheDocument();
       expect(screen.getByRole("tab", { name: "받은 요청" })).toBeInTheDocument();
     });
   });

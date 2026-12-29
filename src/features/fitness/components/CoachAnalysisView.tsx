@@ -1,9 +1,10 @@
+import { useEmbeddedTablet } from "../../../embedded/useEmbeddedTablet";
 import { capDecimals } from "../../../utils/numberDisplay";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
 import type { PowerCurvePeriod, PowerCurvePeriodsResponse } from "@shared/types/power-curve-periods";
-import { Button, Card, DataTable, DistributionStrip, Text, ToggleButton, ToggleControls, buttonClass } from "../../../theme/components";
+import { Button, Card, DataTable, DistributionStrip, ProgressRows, Text, ToggleButton, ToggleControls, buttonClass } from "../../../theme/components";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useFirebaseServices } from "../../../contexts/FirebaseServicesContext";
 import { LocalizedLink } from "../../../components/LocalizedLink";
@@ -50,6 +51,7 @@ export default function CoachAnalysisView({ discipline, powerPeriodsEnabled, fal
   const webScope = useFirebaseServices().scope !== "embedded";
   const ownerUid = user && !user.isAnonymous ? user.uid : null;
   const isBike = discipline === "bike";
+  const tablet = useEmbeddedTablet();
   const [windowDays, setWindowDays] = useState<WindowDays>(DEFAULT_WINDOW);
   const [request, setRequest] = useState<{ days: number; periods: PowerCurvePeriod[]; id: number }>(() => ({ days: DEFAULT_WINDOW, periods: trainingWindowPeriods(DEFAULT_WINDOW, Date.now()), id: 1 }));
   const [chosenUnit, setUnit] = useState<PowerUnit>("W");
@@ -102,6 +104,12 @@ export default function CoachAnalysisView({ discipline, powerPeriodsEnabled, fal
     <ToggleControls variant="axis" flushTouch className="coach-analysis__period" aria-label={t("analysis.concise.period")} data-testid="K5-0-3">
       {ANALYSIS_WINDOW_CHOICES.map(choice => <ToggleButton key={choice} selected={windowDays === choice} onClick={() => setWindowDays(choice)}>{t(`range.${choice}`)}</ToggleButton>)}
     </ToggleControls>
+    {tablet && !loading && !failed && summary.recentZones.length > 0 &&
+      <div className="coach-analysis__basis" data-testid="tablet-analysis-basis">
+        <Text variant="bodySmall" tone="secondary">{t("analysis.concise.recentShort")}</Text>
+        {summary.recentZones.map((group, index) =>
+          <Text variant="dataMedium" key={index}>{zoneBasis(group, t("analysis.concise.maxHr"))}</Text>)}
+      </div>}
     {loading && <Text as="p" variant="bodySmall" tone="secondary" role="status">{t("analysis.concise.loading")}</Text>}
     {failed && <div><Button size="sm" variant="secondary" onClick={retry}>{t("canonical.retry")}</Button></div>}
 
@@ -194,17 +202,31 @@ function PowerCurveCard({ response, rows, unit, onUnitChange, weightNormalizedAv
   </Card>;
 }
 
+function zoneBasis(group: ZoneGroup, maxHr: string) {
+  return "boundaries" in group
+    ? `${group.boundaries.reference === "lthr" ? "LTHR" : maxHr} ${group.boundaries.referenceBpm} bpm`
+    : `FTP ${group.ftp} W`;
+}
+
 function CompositionCard({ recent, previous, mixed, recentHours, previousHours }: { recent: ZoneGroup[]; previous: ZoneGroup[]; mixed: boolean; recentHours: MovingHours | null; previousHours: MovingHours | null }) {
   const { t } = useTranslation("fitness");
   // 서버 존 시간을 그대로 막대로 둔다(합치거나 비율을 새로 계산하지 않는다, P6). 범례는 첫 막대에만.
   const strips = [...recent.map(group => ({ group, period: t("analysis.concise.recentShort") })), ...previous.map(group => ({ group, period: t("analysis.concise.previousShort") }))];
-  const basis = (group: ZoneGroup) => "boundaries" in group
-    ? `${group.boundaries.reference === "lthr" ? "LTHR" : t("analysis.concise.maxHr")} ${group.boundaries.referenceBpm} bpm`
-    : `FTP ${group.ftp} W`;
+  const tablet = useEmbeddedTablet();
+  const basis = (group: ZoneGroup) => zoneBasis(group, t("analysis.concise.maxHr"));
   const hours = (value: MovingHours | null) => value == null ? "—" : `${value.partial ? "~" : ""}${value.hours.toFixed(1)}`;
   return <Card title={t("analysis.concise.compositionTitle")} data-testid="coach-analysis-composition"
     sub={recentHours || previousHours ? t("analysis.concise.totalHours", { recent: hours(recentHours), previous: hours(previousHours) }) : undefined}>
     {strips.length > 0 && <div className="coach-analysis__composition">
+      {tablet && recent.map((group, index) => (
+        <div key={index} data-testid="tablet-recent-zones">
+          <Text variant="bodySmall">{t("analysis.concise.recentShort")} · {basis(group)}</Text>
+          <ProgressRows items={group.seconds.map((seconds, zone) => ({
+            id: `z${zone + 1}`, label: `Z${zone + 1}`, ratio: group.observedSeconds > 0 ? seconds / group.observedSeconds : 0,
+            detail: formatElapsedBoundary(seconds), 'aria-label': `${basis(group)} · Z${zone + 1}`,
+          }))} />
+        </div>
+      ))}
       {/* 기준(FTP·LTHR)이 기간마다 하나면 기간 이름만 둔다 — 좁은 화면에서 존 범례가 잘리지 않게.
           두 기간 존 종류가 다르면(파워/심박) 기간마다 종류를 붙여 같은 비교로 보이지 않게 한다. */}
       {strips.map(({ group, period }, index) => <DistributionStrip key={index} label={[period, mixed ? t("boundaries" in group ? "analysis.concise.heartRateBasis" : "analysis.concise.powerBasis") : null, recent.length > 1 || previous.length > 1 ? basis(group) : null].filter(Boolean).join(" · ")}

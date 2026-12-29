@@ -67,6 +67,18 @@ it("restores all five filters from a changed address and keeps q through edits a
   expect(eventRequests()).toEqual(Array.from({ length: 2 }, () => ({ publicOnly: true, publicList: "upcoming", limit: 250, keyword: "ride" })));
 });
 
+it("shows one event per row on the embedded tablet", async () => {
+  const original = window.matchMedia;
+  window.matchMedia = query => ({ ...original(query), matches: query.includes("min-height: 32rem") });
+  try {
+    renderWithProviders(
+      <EmbeddedNavigationContext.Provider value={vi.fn()}><EventsPage /></EmbeddedNavigationContext.Provider>,
+      { route: "/ko/embed/explore?page=events&q=ride" },
+    );
+    expect(await screen.findByTestId("E3-2")).toHaveStyle({ gridTemplateColumns: "minmax(0, 1fr)" });
+  } finally { window.matchMedia = original; }
+});
+
 it("replaces the embedded history entry and preserves the tab selector and q", async () => {
   renderWithProviders(
     <EmbeddedNavigationContext.Provider value={vi.fn()}><EventsPage /><Address /></EmbeddedNavigationContext.Provider>,

@@ -27,7 +27,7 @@ describe("running comparison pace presentation", () => {
   });
   it("explains mixed canonical and legacy basis without plotting a comparison", () => {
     render(<ActivityComparisonVisuals current={canonical([{ durationSec: 300, paceSecPerKm: 750 }])} previous={{ speedCurve: { "5m": 12 } }} running units="metric" />);
-    expect(screen.getByText(/페이스 커브 기록 기준이 달라/)).toBeInTheDocument();
+    expect(screen.getByText(/페이스 계산 방식이 달라/)).toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
   it("does not fill explicit canonical emptiness from legacy speed", () => {
@@ -44,7 +44,7 @@ describe("running comparison pace presentation", () => {
     const { rerender } = render(<ActivityComparisonVisuals {...props} running />);
     expect(screen.getByText("5:00")).toBeInTheDocument();
     expect(screen.getByText("6:00")).toBeInTheDocument();
-    expect(screen.getByText(/이전 최고 평균 속도 커브/)).toBeInTheDocument();
+    expect(screen.getByText(/예전에 저장한 최고 평균 속도/)).toBeInTheDocument();
     rerender(<ActivityComparisonVisuals {...props} running={false} />);
     expect(screen.getByText("12.0")).toBeInTheDocument();
     expect(screen.getByText("10.0")).toBeInTheDocument();

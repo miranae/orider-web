@@ -1224,7 +1224,7 @@ function ActivityPageContent({ publicAccess, initialOwnerActivity, initialOwnerA
               {hasAnalysisRoute && (
                 <span className="text-[length:var(--fs-xs)] px-1.5 py-0.5 rounded-[var(--r-sm)] font-medium" style={{ background: 'color-mix(in srgb, var(--lime) 15%, transparent)', color: 'var(--lime)' }}>GPS</span>
               )}
-              {(avgSpeedImplausible || displayAvgImplausible || maxSpeedImplausible) && (
+              {(avgSpeedImplausible || displayAvgImplausible || (maxSpeedImplausible && sport !== "swim")) && (
                 <span
                   className="text-[length:var(--fs-xs)] px-1.5 py-0.5 rounded-[var(--r-sm)] font-medium border"
                   style={{ background: 'var(--bg-3)', color: 'var(--amber)', borderColor: 'var(--amber)' }}

@@ -6,8 +6,8 @@ import { track } from "../services/analytics";
 import BoardPage from './BoardPage';
 
 vi.mock("../services/analytics", () => ({ track: vi.fn(), trackEmbedded: vi.fn().mockResolvedValue(undefined) }));
-const board = vi.hoisted(() => ({ list: vi.fn(), refresh: vi.fn(), goToPage: vi.fn(), mobile: false, emptyFirstPage: false, sourceSite: null as string | null }));
-vi.mock('../hooks/useMobile', () => ({ useMobile: () => board.mobile }));
+const board = vi.hoisted(() => ({ content: null as string | null, list: vi.fn(), refresh: vi.fn(), goToPage: vi.fn(), mobile: false, emptyFirstPage: false, sourceSite: null as string | null }));
+vi.mock('../hooks/useMobile', () => ({ useMediaQuery: () => true, useMobile: () => board.mobile }));
 vi.mock('../features/board/useBoard', () => ({
   useBoardPosts: (...args: unknown[]) => {
     board.list(...args);
@@ -16,7 +16,7 @@ vi.mock('../features/board/useBoard', () => ({
       pagedSearch: true, searchHasMore: true, refresh: board.refresh, goToPage: board.goToPage,
     };
     return {
-      posts: [{ id: 'post-1', boardType: 'free', title: '라이딩 이야기', content: '본문 미리보기\n![private-photo](gs://test-orider/board_images/owner/post/photo.png)\n![public-photo](https://example.com/photo.png)', createdAt: 1720000000000, tags: ['road'], nickname: 'Rider', sourceSite: board.sourceSite, viewCount: 1200, likeCount: 4, commentCount: 2, userId: 'other', imageUrls: ['https://example.com/board-image.jpg'] }],
+      posts: [{ id: 'post-1', boardType: 'free', title: '라이딩 이야기', content: board.content ?? '본문 미리보기\n![private-photo](gs://test-orider/board_images/owner/post/photo.png)\n![public-photo](https://example.com/photo.png)', createdAt: 1720000000000, tags: ['road'], nickname: 'Rider', sourceSite: board.sourceSite, viewCount: 1200, likeCount: 4, commentCount: 2, userId: 'other', imageUrls: ['https://example.com/board-image.jpg'] }],
       total: 80, totalPages: 4, page: args[5], loading: false, error: null,
       refresh: board.refresh, goToPage: board.goToPage,
     };
@@ -41,9 +41,39 @@ function renderBoard(route = '/ko/community/board') {
   return render(<MemoryRouter initialEntries={[route]}><Surface /></MemoryRouter>);
 }
 
-beforeEach(() => { vi.mocked(track).mockClear(); board.mobile = false; board.sourceSite = null; board.list.mockClear(); board.refresh.mockClear(); board.goToPage.mockClear(); });
+beforeEach(() => { vi.mocked(track).mockClear(); board.mobile = false; board.sourceSite = null; board.content = null; board.list.mockClear(); board.refresh.mockClear(); board.goToPage.mockClear(); });
 
 describe('board navigation and independent controls', () => {
+  it('lets tablet readers expand one community post, react and still open its detail', async () => {
+    render(<MemoryRouter initialEntries={['/ko/embed/explore?page=community']}>
+      <EmbeddedNavigationContext.Provider value={vi.fn()}><BoardPage community /></EmbeddedNavigationContext.Provider>
+    </MemoryRouter>);
+    const title = screen.getByRole('button', { name: '라이딩 이야기' });
+    expect(title).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(title);
+    expect(title).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: '글 보기' })).toHaveAttribute('href', '/ko/community/board/post-1');
+    expect(screen.queryByText(/gs:\/\/|private-photo|public-photo/)).not.toBeInTheDocument();
+    const like = await screen.findByRole('button', { name: '좋아요 4' });
+    await waitFor(() => expect(like).toBeEnabled());
+    fireEvent.click(like);
+    await waitFor(() => expect(like).toHaveAttribute('aria-pressed', 'true'));
+    fireEvent.click(title);
+    expect(screen.queryByRole('link', { name: '글 보기' })).toBeNull();
+  });
+
+  it('renders markdown and body images when a post is expanded, without unsafe links', () => {
+    board.content = '## 소제목\n\n**굵게** [안전](https://example.com/a) [위험](javascript:alert(1))\n\n![풍경](https://example.com/photo.png)';
+    render(<MemoryRouter initialEntries={['/ko/embed/explore?page=community']}>
+      <EmbeddedNavigationContext.Provider value={vi.fn()}><BoardPage community /></EmbeddedNavigationContext.Provider>
+    </MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: '라이딩 이야기' }));
+    expect(screen.getByRole('heading', { name: '소제목' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '안전' })).toHaveAttribute('href', 'https://example.com/a');
+    expect(screen.queryByRole('link', { name: '위험' })).toBeNull();
+    expect(screen.getByRole('img', { name: '풍경' })).toHaveAttribute('src', 'https://example.com/photo.png');
+  });
+
   it('keeps image alt text and storage paths out of post excerpts', () => {
     renderBoard();
     expect(screen.getByText('본문 미리보기')).toBeInTheDocument();

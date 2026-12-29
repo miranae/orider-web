@@ -527,6 +527,9 @@ export default function EventLivePage() {
   const snapshotRequest = useRef(0);
   const liveSnapshotScope = useRef(trackingScope);
   liveSnapshotScope.current = trackingScope;
+  // 팔로우 목록은 하이라이트를 고를 때만 쓴다. 조회 의존성에 넣으면 선수를 더하거나 뺄 때마다 스냅샷을 다시 읽는다.
+  const followBibsRef = useRef(followBibs);
+  followBibsRef.current = followBibs;
   const fetchSnapshot = useCallback(async () => {
     if (!eventId || !liveReadsEnabled) return;
     const ticket = ++snapshotRequest.current;
@@ -546,15 +549,18 @@ export default function EventLivePage() {
 
       const newHighlights: HighlightItem[] = [];
       const tsNow = data.timestamp || Date.now();
-      const followSet = new Set(followBibs);
+      const follows = followBibsRef.current;
+      const followSet = new Set(follows);
       const colorFor = (bib: number | null): string => {
         if (bib == null) return "var(--ink-3)";
-        const idx = followBibs.indexOf(bib);
+        const idx = follows.indexOf(bib);
         return idx >= 0 ? FOLLOW_COLORS[idx % FOLLOW_COLORS.length] ?? "var(--lime)" : "var(--ink-3)";
       };
       for (const loc of data.locations ?? []) {
-        if (loc.bib == null || !followSet.has(loc.bib)) continue;
         const prev = prevStatusRef.current.get(loc.uid);
+        // 기준 상태는 모든 선수를 남긴다. 팔로우 직후의 첫 변화를 놓치지 않기 위해서다.
+        prevStatusRef.current.set(loc.uid, loc.status);
+        if (loc.bib == null || !followSet.has(loc.bib)) continue;
         if (prev && prev !== loc.status) {
           if (loc.status === "FINISHED") {
             newHighlights.push({
@@ -587,7 +593,6 @@ export default function EventLivePage() {
             });
           }
         }
-        prevStatusRef.current.set(loc.uid, loc.status);
       }
       for (const cp of data.checkpoints ?? []) {
         const prev = prevCpRef.current.get(cp.cpId) ?? 0;
@@ -618,7 +623,7 @@ export default function EventLivePage() {
     } finally {
       if (current()) setLoading(false);
     }
-  }, [eventId, followBibs, liveReadsEnabled, guestWorldActive, trackingScope, t]);
+  }, [eventId, liveReadsEnabled, guestWorldActive, trackingScope, t]);
 
   useEffect(() => {
     if (!liveReadsEnabled) return;
