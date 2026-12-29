@@ -21,17 +21,39 @@ export type WorldInput = PlaybackInput & {world?: true};
 
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
+/** 회원·운영자 프레임은 uid 로, 공개 프레임은 배번으로 참가자를 찾는다. 여럿이 같이 쓰는 배번은 버린다. */
+function markerMatcher(locations: readonly EventObserverLocation[]) {
+  const byUid = new Map(locations.map(l => [l.uid, l]));
+  const byNumber = new Map<number, EventObserverLocation | null>();
+  for (const l of locations) if (l.bib !== null && l.bib !== undefined) byNumber.set(l.bib, byNumber.has(l.bib) ? null : l);
+  return (marker: WorldEventMarker) =>
+    marker.uid ? byUid.get(marker.uid) : marker.bib !== undefined ? byNumber.get(marker.bib) : undefined;
+}
+
+export interface WorldSensors { hr: number | null; power: number | null }
+
+/** 현재 프레임의 심박·파워만 쓴다. 기억하지 않아, 프레임에서 빠지거나 만료되면 사라진다. */
+export function worldSensors(markers: readonly WorldEventMarker[], locations: readonly EventObserverLocation[],
+  byBib: boolean, serverNowMs: number): Map<string, WorldSensors> {
+  const match = markerMatcher(locations);
+  const live = (value: number | undefined, expiresAtMs: number | undefined) =>
+    finite(value) && finite(expiresAtMs) && expiresAtMs > serverNowMs ? value : null;
+  return new Map(markers.flatMap(marker => {
+    const location = match(marker);
+    return location ? [[observerId(location, byBib),
+      { hr: live(marker.hr, marker.hrExpiresAtMs), power: live(marker.power, marker.powerExpiresAtMs) }] as const] : [];
+  }));
+}
+
 /**
  * 마커를 참가자(옵저버 식별자)별 마지막 표본으로 기억한다. 회원·운영자 프레임은 uid 로, 공개 프레임은 배번으로 맞춘다.
  * 스냅샷에 없는 사람과 여럿이 같이 쓰는 배번은 버린다.
  */
 export function rememberWorld(memory: Map<string, WorldSample>, markers: readonly PlacedWorldMarker[],
   locations: readonly EventObserverLocation[], byBib: boolean) {
-  const byUid = new Map(locations.map(l => [l.uid, l]));
-  const byNumber = new Map<number, EventObserverLocation | null>();
-  for (const l of locations) if (l.bib !== null && l.bib !== undefined) byNumber.set(l.bib, byNumber.has(l.bib) ? null : l);
+  const match = markerMatcher(locations);
   for (const marker of markers) {
-    const location = marker.uid ? byUid.get(marker.uid) : marker.bib !== undefined ? byNumber.get(marker.bib) : undefined;
+    const location = match(marker);
     if (!location || !finite(marker.lat) || !finite(marker.lon) || !finite(marker.capturedAt)) continue;
     const id = observerId(location, byBib);
     if ((memory.get(id)?.capturedAt ?? -Infinity) > marker.capturedAt) continue;

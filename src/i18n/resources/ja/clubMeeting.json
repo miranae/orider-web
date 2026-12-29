@@ -429,6 +429,7 @@
     "s_ago": "秒前",
     "position_sample": "位置の受信",
     "power": "パワー",
+    "heart_rate": "心拍数",
     "speed": "速度",
     "gap_to_selected": "選択した選手との差",
     "gap_to_front": "先頭との差",

@@ -794,6 +794,7 @@
   "availability.pastList": "Browse past events below.",
   "liveView.activityTime": "Activity duration",
   "liveView.heartRate": "Heart rate",
+  "liveView.power": "Power",
   "liveView.lastCheckpoint": "Latest checkpoint",
   "liveView.durationUnit": "h:mm:ss",
   "dashboard.trackingEnded": "Live location tracking has ended because this event is closed.",

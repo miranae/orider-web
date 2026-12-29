@@ -12,6 +12,7 @@ import ObserverStage from "../../observer/ObserverStage";
 import type { ObserverCourse, ObserverPreferences } from "../../observer/props";
 import { useObserver } from "../../observer/useObserver";
 import { located, observerId, toObserverRiders, toObserverSamples, type EventObserverLocation } from "./eventObserver";
+import { useWorldSensors } from "./useWorldSensors";
 import { createMixedPlayback, mergeWorldSamples, rememberWorld, type WorldSample } from "./worldSamples";
 
 type MapProps = Omit<ComponentProps<typeof EventMap>, "locations" | "selectedUid" | "onSelectParticipant" | "participantDisplay">;
@@ -72,6 +73,7 @@ export default function EventObserverMap({ locations, takenAtMs, worldFrame = nu
     const now = worldFrame.updatedAt + Math.max(0, Date.now() - received.current!.at);
     return { samples: mergeWorldSamples(snapshot, memory.current, now), serverNowMs: worldFrame.updatedAt, worldSamples: new Map(memory.current) };
   }, [source, takenAtMs, byBib, worldFrame, course, tick]);
+  const sensors = useWorldSensors(worldFrame, source, byBib);
   const liveIds = new Set(samples.filter(s => "world" in s).map(s => s.uid));
   const moving = new Set(samples.filter(s => "world" in s && (s.speedMps ?? 0) > 0.5).map(s => s.uid));
   // SOS·이탈·수신 끊김은 운영 화면에서만 마커 값을 더한다.
@@ -80,6 +82,7 @@ export default function EventObserverMap({ locations, takenAtMs, worldFrame = nu
     return flagged ? flagged.toUpperCase() : status;
   };
   const riders = toObserverRiders(source, byBib).map(r => ({ ...r, status: statusOf(r.uid, r.status),
+    powerWatts: sensors.get(r.uid)?.power ?? null, heartRate: sensors.get(r.uid)?.hr ?? null,
     // 월드를 받는 동안 실시간이 아닌 사람의 지난 속도는 보이지 않는다(실시간과 헷갈리지 않게).
     speedMps: moving.has(r.uid) ? samples.find(s => s.uid === r.uid)!.speedMps : worldFrame && !liveIds.has(r.uid) ? null : r.speedMps }));
   const time = new Date(takenAtMs).toLocaleTimeString(localeTag(), { hour12: false });
@@ -110,7 +113,7 @@ export default function EventObserverMap({ locations, takenAtMs, worldFrame = nu
     {(!worldFrame || stillCount > 0) && <Text as="div" variant="caption" className="event-observer-note">
       {worldFrame ? t("observer.partlyLive", { live: liveIds.size, time }) : t("dashboard.lastUpdated", { time })}
     </Text>}
-    <ObserverStage observer={observer} riders={riders} course={course} compare={false} showPower={false} announceFinish={false} showAlerts={operator}
+    <ObserverStage observer={observer} riders={riders} course={course} compare={false} showPower announceFinish={false} showAlerts={operator}
       phase={live ? "live" : "before"} text={text} onWatch={watch} connected following={target !== null && !observer.paused}
       onShowCourse={() => {
         observer.manual({ mapMode: "course", selectedUid: null });

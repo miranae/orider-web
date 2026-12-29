@@ -33,6 +33,8 @@ import {
 } from "../../utils/firestoreSessionRecovery";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import EventObserverMap from "../../features/event/observer/EventObserverMap";
+import { useWorldSensors } from "../../features/event/observer/useWorldSensors";
+import { observerId } from "../../features/event/observer/eventObserver";
 import { useEventWorldAccess } from "../../features/event/observer/useEventWorldAccess";
 import ObserverSwitch from "../../features/event/observer/ObserverSwitch";
 import { toObserverCourse } from "../../features/event/observer/eventObserver";
@@ -164,11 +166,15 @@ function RiderCard({
   loc,
   totalDistKm,
   color,
+  heartRate,
+  power,
   onUnfollow,
 }: {
   loc: SnapshotLocation;
   totalDistKm: number;
   color: string;
+  heartRate: number | null | undefined;
+  power: number | null | undefined;
   onUnfollow: () => void;
 }) {
   const { t } = useTranslation("event");
@@ -272,7 +278,8 @@ function RiderCard({
         {[
           [t("liveView.speed"), loc.speed != null && loc.speed > 0 ? loc.speed.toFixed(1) : "—", "km/h"],
           [t("liveView.activityTime"), formatDuration(loc.durationSec), t("liveView.durationUnit")],
-          [t("liveView.heartRate"), loc.hr != null && loc.hr > 0 ? String(loc.hr) : "—", "bpm"],
+          [t("liveView.heartRate"), heartRate != null && heartRate > 0 ? String(heartRate) : "—", "bpm"],
+          ...(power != null ? [[t("liveView.power"), String(power), "W"] as const] : []),
           [t("liveView.lastCheckpoint"), `${loc.lastCp ?? 0}`, ""],
           [t("liveView.statusLabel"), statusText, ""],
         ].map(([k, v, u]) => (
@@ -665,6 +672,8 @@ export default function EventLivePage() {
     return snapshot.locations.filter((l) => l.bib != null && followBibs.includes(l.bib));
   }, [snapshot, followBibs]);
 
+  const sensors = useWorldSensors(worldFrame, followedParticipants, true);
+
   const colorByBib = useCallback(
     (bib: number | null): string => {
       if (bib == null) return "var(--ink-3)";
@@ -983,6 +992,9 @@ export default function EventLivePage() {
                 loc={loc}
                 totalDistKm={totalDistanceKm}
                 color={colorByBib(loc.bib)}
+                // 월드를 받는 동안에는 지난 스냅샷 값을 남기지 않는다.
+                heartRate={worldFrame ? sensors.get(observerId(loc, true))?.hr : loc.hr}
+                power={sensors.get(observerId(loc, true))?.power}
                 onUnfollow={() => loc.bib != null && removeFollow(loc.bib)}
               />
             ))}

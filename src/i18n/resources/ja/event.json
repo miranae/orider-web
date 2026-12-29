@@ -794,6 +794,7 @@
   "availability.pastList": "過去のイベントは下で確認してください。",
   "liveView.activityTime": "運動時間",
   "liveView.heartRate": "心拍数",
+  "liveView.power": "パワー",
   "liveView.lastCheckpoint": "最新の通過地点",
   "liveView.durationUnit": "時:分:秒",
   "dashboard.trackingEnded": "終了したイベントのため、リアルタイムの位置提供は終了しました。",
