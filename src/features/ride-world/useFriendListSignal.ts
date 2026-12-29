@@ -36,6 +36,7 @@ export function useFriendListSignal(
         if (frame.revision !== previous) {
           seen.set(frame.list, frame.revision);
           // A nonempty first revision may include a change made while the initial page was loading.
+          // The read carries no server time to compare with the revision, so the re-read stays (#2710).
           if ((previous !== undefined || refreshInitial && frame.revision !== null) && services.isSessionApproved?.(user) !== false) {
             onChange(frame.list, frame.revision);
           }

@@ -34,6 +34,7 @@ import {
 import { ICON_SIZE } from "../../../theme/tokens/icon";
 import { useAuth } from "../../../contexts/AuthContext";
 import { usePlanLoadComparison } from "./usePlanLoadComparison";
+import { useConfirmedPlan } from "./useConfirmedPlan";
 import PlanDayLoadComparison, { type PlanCalendarLoads } from "./PlanDayLoadComparison";
 import PlanWeekLoadSummary from "./PlanWeekLoadSummary";
 import type { PlanLoadComparisonRow } from "./planLoadComparison";
@@ -607,8 +608,9 @@ export default function PlanPresentation({
   const calendarWeeks = isMobile ? mobilePlanViewModel.currentWeek ? [mobilePlanViewModel.currentWeek] : [] : visibleWeeks;
   const calendarDates = calendarWeeks.flatMap(week => [week.startDate, week.startDate + 6 * DAY_MS, ...week.days.map(day => day.date)]).map(kstDayKey).filter(Boolean).sort();
   const calendarRange = { start: calendarDates[0] ?? "", end: calendarDates[calendarDates.length - 1] ?? "" };
+  const planConfirmed = useConfirmedPlan(user?.uid, discipline, goal?.id, model.freshLoaded !== false);
   const calendarLoads = usePlanLoadComparison({ uid: user?.uid, discipline, weeks, range: calendarRange, ftp: profile?.ftp,
-    enabled: !embedded && !!goal && goalMatchesDiscipline && !loading && !loadError && model.freshLoaded !== false });
+    enabled: !embedded && !!goal && goalMatchesDiscipline && !loading && !loadError && planConfirmed });
   const calendarLoadsByDate = useMemo(() => new Map(calendarLoads.days.map(day => [day.date, day])), [calendarLoads.days]);
   // 알릴 상태(오류·미확정·잘못된 기간)가 있을 때만 그린다 — 빈 상자의 아래 여백이 다음 블록을 밀었다.
   const calendarLoadNotice = !embedded && ["error", "incomplete", "invalid"].includes(calendarLoads.state) && <div style={{ marginBottom: "var(--space-3)" }}>

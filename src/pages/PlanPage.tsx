@@ -36,6 +36,7 @@ import TodayTrainingDecisionCard from "../features/trainingDecision/TodayTrainin
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
 import { useMobile } from "../hooks/useMobile";
 import { usePlanModel } from "../hooks/usePlanModel";
+import { useConfirmedPlan } from "../features/training/plan/useConfirmedPlan";
 import { logClientError } from "../services/errorLogger";
 import { downloadICS, generateICS } from "../utils/icsExport";
 
@@ -89,6 +90,7 @@ export function PlanView({ model, run30, startMode = WEB_START_MODE }: {
   const serverManagedPlan = goal?.runProgram != null;
   const [mobileWeekOffset, setMobileWeekOffset] = useState(0);
   const runTarget = useRunPlanTarget(searchParams, user?.uid, user?.isAnonymous === true, goal, weeks, loading || (!model.freshLoaded && !loadError), loadError, model.isTodayCell, setMobileWeekOffset);
+  const planConfirmed = useConfirmedPlan(user?.uid, discipline, goal?.id, model.freshLoaded !== false);
   const targetDate = searchParams.get("date");
   useEffect(() => {
     if (loading || searchParams.has("weekId") || searchParams.has("dayIndex") || !targetDate || !/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) return;
@@ -240,7 +242,7 @@ export function PlanView({ model, run30, startMode = WEB_START_MODE }: {
   const selectedDate = selectedDay?.owner === selectionOwner ? planDayKey(selectedDay.day.date) : targetDate;
   const recordDate = selectedDate && (!model.goalMatchesDiscipline || visibleDays.some(day => planDayKey(day.date) === selectedDate))
     ? selectedDate : planDayKey(visibleDays[0]?.date ?? Date.now());
-  const loadComparisonPanel = model.goalMatchesDiscipline && goal && weeks.length > 0 && !loading && !loadError && model.freshLoaded !== false && !user.isAnonymous ? <PlanLoadComparison key={selectionOwner} uid={user.uid} discipline={discipline} weeks={weeks} selectedDate={targetDate ?? undefined} ftp={profile?.ftp} collapsible={isMobile} /> : null;
+  const loadComparisonPanel = model.goalMatchesDiscipline && goal && weeks.length > 0 && !loading && !loadError && planConfirmed && !user.isAnonymous ? <PlanLoadComparison key={selectionOwner} uid={user.uid} discipline={discipline} weeks={weeks} selectedDate={targetDate ?? undefined} ftp={profile?.ftp} collapsible={isMobile} /> : null;
   const loadComparison = loadComparisonPanel && <div className="site-shell">{loadComparisonPanel}</div>;
   // 휴대폰은 제목 "계획" + 종목 탭, 짧은 하위 탭(계획 | 기록) 뒤에 바로 계획을 둔다. 계획 대비 기록은 이번 주 아래에 접어 둔다.
   const headerLoadComparison = isMobile ? null : loadComparison;
