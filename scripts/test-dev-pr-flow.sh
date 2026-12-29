@@ -50,10 +50,21 @@ merge_block="$(sed -n '/^merge_method="--squash"$/,/^# Preserve linear/p' script
 run_merge_policy() {
   BASE="$1" HEADREF="$2" VALIDATION_RC="$3" MERGE_BLOCK="$merge_block" bash <<'BASH'
 set -euo pipefail
-PR_NUM=1; HEAD_OID=fixture
+PR_NUM=1; HEAD_OID=fixture; PROMOTION=0
+if [[ "$BASE" == main && ( "$HEADREF" == dev || "$HEADREF" == promote/snapshot-* ) ]]; then
+  PROMOTION=1
+fi
 unset ORIDER_GATE_RECEIPT
  assert_snapshot() { :; }
- assert_promotion_tree() { :; }
+ assert_local_head_matches_pr() { :; }
+ promotion_gate() {
+   [[ "$1" == decision ]] || exit 2
+   case "$VALIDATION_RC" in
+     0) echo --squash ;;
+     1) echo --squash; return 1 ;;
+     2) echo --merge ;;
+   esac
+ }
  git() { return 0; }
  node() { return "$VALIDATION_RC"; }
  gh() { printf '%s\n' "$*"; }
@@ -69,6 +80,13 @@ BASH
   || fail 'ordinary feature PRs must use squash'
 [[ "$(run_merge_policy dev sync/promotion-fixture 0)" == 'pr merge 1 --merge --match-head-commit fixture' ]] \
   || fail 'validated ancestry sync must use merge'
+[[ "$(run_merge_policy main hotfix/urgent 1)" == 'pr merge 1 --squash --match-head-commit fixture' ]] \
+  || fail 'hotfixes must retain their own merge policy'
+for rc in 1 2; do
+  if run_merge_policy main promote/snapshot-fixture "$rc"; then
+    fail 'rejected or invalid promotion decisions must stop before gh merge'
+  fi
+done
 if run_merge_policy dev sync/promotion-fixture 1; then
   fail 'invalid ancestry must stop before gh merge'
 fi

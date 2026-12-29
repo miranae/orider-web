@@ -3,7 +3,7 @@
 # PR과 머지 후 검사에 같은 파일 목록을 적용한다.
 gate_scope() {
   local changed="$1" tier="$2" branch="$3"
-  local gate='^(\.github/workflows/ci\.yml|gate\.toml|scripts/((merge-pr|post-merge-check|test-dev-pr-flow|test-merge-pr-codex-review)\.sh|(merge-check-policy|merge-gate-report)(\.test)?\.mjs|(merge-gate-ci-reuse|merge-pr-check-args|merge-pr-review-range|test-script-forwarding)\.test\.mjs))$'
+  local gate='^(\.github/workflows/ci\.yml|gate\.toml|scripts/((merge-pr|post-merge-check|start-promotion-snapshot|test-dev-pr-flow|test-merge-pr-codex-review)\.sh|(merge-check-policy|merge-gate-report)(\.test)?\.mjs|(merge-gate-ci-reuse|start-promotion-snapshot|merge-pr-check-args|merge-pr-review-range|test-script-forwarding)\.test\.mjs))$'
   local docs='^docs/|\.md$|^LICENSE$|^\.gitignore$|^\.gitattributes$'
   local path has_gate=0 has_product=0
   while IFS= read -r path; do
@@ -42,11 +42,11 @@ check_review_fixture() {
 
 run_gate_contracts() {
   local script
-  for script in scripts/{merge-pr,post-merge-check,test-merge-pr-codex-review}.sh; do
+  for script in scripts/{merge-pr,post-merge-check,start-promotion-snapshot,test-merge-pr-codex-review}.sh; do
     bash -n "$script" || return 1
   done
   bash scripts/test-dev-pr-flow.sh || return 1
-  node --test scripts/{merge-check-policy,merge-gate-ci-reuse,merge-gate-report,merge-pr-check-args,merge-pr-review-range,test-script-forwarding}.test.mjs
+  node --test scripts/{merge-check-policy,merge-gate-ci-reuse,start-promotion-snapshot,merge-gate-report,merge-pr-check-args,merge-pr-review-range,test-script-forwarding}.test.mjs
 }
 
 [[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0

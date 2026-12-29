@@ -99,7 +99,6 @@ test("only the same workflow, snapshot, attempt and complete product steps permi
   assert.ok(ci.includes("Verify snapshot ${{ github.event.number }} ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}"));
   assert.ok(ci.includes("git show -s --format=%P HEAD"));
   assert.match(script, /git diff --quiet "\$BASE_OID" "\$HEAD_OID" -- \.github\/workflows\/ci\.yml/u);
-  assert.match(script, /success\)\s*SKIP_REDUNDANT_LOCAL_GATE=1/u);
   assert.match(script, /failure\)\s*die/u);
   for (const patch of [{ head_sha: "old" }, { head_branch: "other" }, { event: "push" },
     { head_repository: { id: 4 } }, { path: ".github/workflows/other.yml" }, { run_attempt: 3 }]) {
@@ -262,21 +261,37 @@ test("behind promotion heads stop before fetch, merge or push", () => {
   }
 });
 
-test("a clean merge that brings unseen changes from main cannot promote", t => {
-  const f = fixture();
-  t.after(f.cleanup);
-  const fn = script.slice(script.indexOf("assert_promotion_tree()"), script.indexOf("\nassert_promotion_tree\n"));
-  const head = f.git("rev-parse", "HEAD");
-  const verify = (base, branch) => execFileSync("bash", ["-ec", `die() { exit 17; }; ${fn}
-assert_promotion_tree`],
-    { cwd: f.cwd, env: { ...process.env, HEAD_OID: head, BASE_OID: base, BASE: "main", HEADREF: branch } });
-  f.git("checkout", "-qb", "main-change", f.base);
-  f.write("unseen.txt", "base changed");
-  f.commit();
+test("the common promotion gate must accept the live snapshot and full CI proof before reuse", t => {
+  const root = mkdtempSync(join(tmpdir(), "promotion-adapter-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const python = join(root, "python");
+  writeFileSync(python, `#!/usr/bin/env bash
+set -eu
+echo "$*"
+[[ "$4" != "$REJECT" ]]
+`, { mode: 0o755 });
+  const preflight = script.slice(script.indexOf("promotion_gate()"), script.indexOf('if [[ -n "$INTEGRATED" ]]', script.indexOf("promotion_gate()")));
+  const reuse = script.slice(script.indexOf("SKIP_REDUNDANT_LOCAL_GATE=0"), script.indexOf('log "PR #$PR_NUM 머지 게이트"'));
+  const run = (branch, status, reject = "") => execFileSync("bash", ["-euc", `
+die() { exit 17; }
+git() { return 0; }
+gh() { echo miranae/orider-web; }
+node() { echo "$CI_RESULT"; }
+BASE=main; PR_NUM=31; BASE_OID=base; HEAD_OID=head
+GATE_TIER=full; GATE_SCOPE=product; WAIT_CHECKS=1
+${preflight}
+${reuse}
+echo skip="$SKIP_REDUNDANT_LOCAL_GATE"
+`], { encoding: "utf8", env: { ...process.env, ORIDER_PROMOTION_PYTHON: python, HEADREF: branch, CI_RESULT: status, REJECT: reject } });
   for (const branch of ["dev", "promote/snapshot-test"]) {
-    verify(f.base, branch);
-    assert.throws(() => verify(f.git("rev-parse", "HEAD"), branch), { status: 17 });
+    const check = `-I -m orider_gate.promotion check FE 31 base head ${branch}\n`;
+    const proof = `-I -m orider_gate.promotion proof FE 31 base head ${branch} full full\n`;
+    assert.equal(run(branch, "success"), check + proof + "skip=1\n");
+    assert.equal(run(branch, "local"), check + "skip=0\n");
+    assert.throws(() => run(branch, "success", "check"), { status: 17 });
+    assert.throws(() => run(branch, "success", "proof"), { status: 17 });
+    assert.throws(() => run(branch, "failure"), { status: 17 });
   }
-  assert.equal(script.match(/^assert_promotion_tree$/gm).length, 2);
-  assert.ok(script.lastIndexOf("assert_snapshot ") > script.indexOf("gh pr comment"));
+  assert.equal(run("hotfix/fix", "success"), "skip=1\n");
+  assert.ok(script.lastIndexOf("promotion_gate decision") > script.indexOf("gh pr comment"));
 });

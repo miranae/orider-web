@@ -281,6 +281,7 @@ test("gate-only changes use gate contracts, mixed and hotfix changes keep the pr
   ], { cwd: dir, encoding: "utf8", stdio: "pipe" }).trim();
   const files = ["AGENTS.md", "gate.toml", "scripts/merge-check-policy.mjs", "scripts/merge-check-policy.test.mjs",
     "scripts/merge-gate-ci-reuse.test.mjs", "scripts/merge-gate-report.test.mjs", "scripts/merge-pr.sh",
+    "scripts/start-promotion-snapshot.sh", "scripts/start-promotion-snapshot.test.mjs",
     "scripts/post-merge-check.sh", "scripts/test-merge-pr-codex-review.sh", "scripts/test-script-forwarding.test.mjs"].join("\n");
   const file = join(dir, "gate.toml");
   writeFileSync(file, config);
