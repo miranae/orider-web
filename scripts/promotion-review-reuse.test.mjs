@@ -117,3 +117,25 @@ test("only a promotion may skip review when input is over the limit", () => {
     assert.match(failed.stderr, /승격 리뷰 입력 분할 실패/);
   }
 });
+
+test("only a real unaccepted promotion BLOCK writes the bot event and still fails", () => {
+  const gate = readFileSync(fileURLToPath(new URL("./merge-pr.sh", import.meta.url)), "utf8");
+  const block = gate.match(/^  if \[\[ "\$verdict" == "BLOCK" \]\]; then\n([\s\S]*?)\n  elif /m)?.[1];
+  assert.ok(block);
+  for (const [promotion, merge, issue, event, recorded] of [
+    [1, 1, "", "event", true], [0, 1, "", "event", false], [1, 0, "", "event", false],
+    [1, 1, "123", "event", false], [1, 1, "", "", false],
+  ]) {
+    const result = spawnSync("bash", ["-c", `
+      set -euo pipefail
+      slot_python=policy PR_NUM=12 HEAD_OID=abc REVIEW_OUT=report provider=codex REVIEW_EVIDENCE_DIR=logs
+      policy() { echo "$*"; }
+      die() { exit 1; }
+      warn() { :; }
+      PROMOTION=${promotion} DO_MERGE=${merge} BLOCKER_ISSUES=${issue} ORIDER_PROMOTION_REVIEW_EVENT=${event}
+      ${block}
+    `], { encoding: "utf8" });
+    assert.equal(result.status, issue ? 0 : 1, result.stderr);
+    assert.equal(result.stdout, recorded ? "-I -m orider_gate.review blocked FE 12 abc report\n" : "");
+  }
+});
