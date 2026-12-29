@@ -9,7 +9,7 @@
     "notices.ts": "8b57f5f9803ee66bccd80a1f81a1e2cfd3503ae2b4259d95038fb08f44eb1a75",
     "packs.ts": "0c1906e748c3006c3fcfd8a4ed1055c6e5ca7225ca5d17ddf93a84ee25e91426",
     "playback.ts": "e8c3f91bdfbaf50cc971749f2ec9f6d6b874406d04e53ead6e7fd571ad27cd9b",
-    "room-frame.ts": "b7c2b17bcb09673cb7685f76415f1415198d2c3b4e2f005dfcb80485e4a6f70f",
+    "room-frame.ts": "d0c4072f96e5113fbca501eecc9de13675abc0a320a81b94f3d1f394ee0ca76e",
     "room-place.ts": "f29e392aff2bcd15d2fdb80f4cecd696b5409267b8c934c489968b57f1603fa8",
     "scene/backdrop.ts": "b825a0ec57932ff8c085297a3cf2cc98c46736a97c402e3b14ffd4e9b40e04a2",
     "scene/camera.ts": "63c086e32fecf888f4000e39a42039985b64db1b15067c99a39aba120beb07d9",
@@ -26,6 +26,6 @@
     "scene/world.ts": "ccf42637b73733fa69590f86f2cb0eb60cfdf9020ef4342a3ae390228327be14",
     "types.ts": "846e1bc7ba357b3ba15370c47d1af7b519cdd0448bceac9d9967b64168a4849e",
     "wire/room.ts": "1a5d0bb0cd1aad5233a01e8f6fd8b7673d8e6b622c822e775542db9cc6268d84",
-    "world-event.ts": "577a8fcd734ca1305fbd0f5d0957d376525044a0c66edff2984d25589124c97b"
+    "world-event.ts": "c4a2ec1b7e8dec2c4d5179304023c7a28cf3bdf8fb89b00d0b83eca8f9e8122c"
   }
 }
