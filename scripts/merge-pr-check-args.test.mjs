@@ -164,3 +164,66 @@ test("pre-check runs only ESLint and typecheck; tests move to the merge round", 
     assert.ok(!pattern.test(step), step);
   }
 });
+
+test("--check-approval exits 0 or 3 only when every lookup succeeded", (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "merge-pr-check-approval-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  writeFileSync(join(cwd, "git"), `#!/bin/bash
+case "$1 $2" in
+  "rev-parse --show-toplevel") echo "$PWD" ;;
+  "rev-parse --abbrev-ref") echo topic ;;
+  "diff --name-only") echo "$CHANGED" ;;
+  *) exit 87 ;;
+esac
+`, { mode: 0o755 });
+  // 실패한 gh api 는 오류 본문을 stdout 에도 낸다.
+  writeFileSync(join(cwd, "gh"), `#!/bin/bash
+reply() {
+  [[ "$1" == 404 || "$1" == 502 ]] || { echo "$1"; return 0; }
+  echo '{"message":"error"}'
+  echo "gh: error (HTTP $1)" >&2
+  exit 1
+}
+case "$*" in
+  *baseRefOid*) echo "B H" ;;
+  *"--json author"*) echo author ;;
+  *collaborators/author/*) reply "$AUTHOR" ;;
+  *collaborators/reviewer/*) reply "$APPROVER" ;;
+  *"--paginate"*) reply "$REVIEWS" ;;
+  *) exit 87 ;;
+esac
+`, { mode: 0o755 });
+  const run = (env) => spawnSync(bash, [script, "--check-approval", "123"], {
+    cwd,
+    encoding: "utf8",
+    timeout: 120_000,
+    env: {
+      PATH: `${cwd}:/usr/bin:/bin`, CHANGED: "docs/product-invariants.md",
+      AUTHOR: "write", APPROVER: "admin", REVIEWS: "", ...env,
+    },
+  });
+  const approved = "reviewer\tAPPROVED\tH";
+
+  for (const [name, env, status] of [
+    ["no principle change", { CHANGED: "src/app.ts" }, 0],
+    ["admin author", { AUTHOR: "admin" }, 0],
+    ["admin approval on head", { REVIEWS: approved }, 0],
+    ["no approval", {}, 3],
+    ["approval on old head", { REVIEWS: "reviewer\tAPPROVED\tOLD" }, 3],
+    ["author is not a collaborator", { AUTHOR: "404" }, 3],
+    ["approver is not a collaborator", { REVIEWS: approved, APPROVER: "404" }, 3],
+    ["inherited INVARIANTS_CHANGED", { CHANGED: "src/app.ts", INVARIANTS_CHANGED: "x" }, 0],
+  ]) {
+    const result = run(env);
+    assert.equal(result.status, status, `${name}: ${result.stderr}`);
+  }
+
+  for (const [name, env] of [
+    ["reviews lookup", { REVIEWS: "502" }],
+    ["author permission lookup", { AUTHOR: "502" }],
+    ["approver permission lookup", { REVIEWS: approved, APPROVER: "502" }],
+  ]) {
+    const result = run(env);
+    assert.equal(result.status, 1, `${name}: ${result.stderr}`);
+  }
+});

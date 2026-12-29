@@ -173,32 +173,52 @@ INVARIANTS_PATH="docs/product-invariants.md"
 INVARIANTS_PAT='^docs/product-invariants\.md$|^scripts/check-product-invariants(\.test)?\.mjs$'
 
 load_pr_author_admin() {
+  local permission
   PR_AUTHOR="$(gh pr view "$PR_NUM" --json author -q .author.login)"
   PR_AUTHOR_ADMIN=0
-  [[ "$(gh api "repos/{owner}/{repo}/collaborators/$PR_AUTHOR/permission" --jq .permission 2>/dev/null || true)" != "admin" ]] || PR_AUTHOR_ADMIN=1
-}
-admin_approver_for_head() {
-  local approver
-  for approver in $(gh api --paginate "repos/{owner}/{repo}/pulls/$PR_NUM/reviews" \
-      --jq '.[] | select(.state != "COMMENTED") | [.user.login, .state, .commit_id] | @tsv' \
-      | awk -F'\t' '{ latest[$1] = $2 "\t" $3 } END { for (u in latest) print u "\t" latest[u] }' \
-      | awk -F'\t' -v head="$HEAD_OID" '$2 == "APPROVED" && $3 == head { print $1 }'); do
-    [[ "$(gh api "repos/{owner}/{repo}/collaborators/$approver/permission" --jq .permission 2>/dev/null || true)" == "admin" ]] \
-      && { echo "$approver"; return 0; }
-  done
-  return 0
+  # 404 만 '관리자 아님'이다(봇 작성자). 그 밖의 실패는 확인 실패다.
+  if permission="$(gh api "repos/{owner}/{repo}/collaborators/$PR_AUTHOR/permission" --jq .permission 2>&1)"; then
+    [[ "$permission" != "admin" ]] || PR_AUTHOR_ADMIN=1
+  elif [[ "$permission" != *"(HTTP 404)"* ]]; then
+    die "작성자 $PR_AUTHOR 의 권한 조회 실패: $permission"
+  fi
 }
 
 # 검사·머지 없이 승인만 묻는다. 0=필요 없거나 승인됨, 3=현재 head 의 관리자 승인 필요, 그 밖=확인 실패.
+INVARIANTS_CHANGED=""   # 환경변수 값이 아래 승인 확인으로 들어가지 않게 비운다.
 if [[ "$CHECK_APPROVAL" == 1 ]]; then
   [[ -n "$PR_NUM" ]] || arg_error "--check-approval 에는 PR 번호가 필요합니다."
   OIDS="$(gh pr view "$PR_NUM" --json baseRefOid,headRefOid -q '.baseRefOid + " " + .headRefOid')"
   read -r APPROVAL_BASE_OID HEAD_OID <<<"$OIDS"
   CHANGED="$(git diff --name-only --no-renames "$APPROVAL_BASE_OID...$HEAD_OID")"
-  grep -qE "$INVARIANTS_PAT" <<<"$CHANGED" || exit 0
+  INVARIANTS_CHANGED="$(grep -E "$INVARIANTS_PAT" <<<"$CHANGED")" || [[ $? == 1 ]]
+  [[ -n "$INVARIANTS_CHANGED" ]] || exit 0
   load_pr_author_admin
   [[ "$PR_AUTHOR_ADMIN" != 1 ]] || exit 0
-  [[ -z "$(admin_approver_for_head)" ]] || exit 0
+fi
+
+# 승인자도 관리자여야 하고, 그 승인은 지금 머지할 head 에 대한 것이어야 한다(승인 뒤 커밋 추가 차단).
+# 리뷰어별 최신 리뷰(COMMENTED 제외)만 본다 — 나중에 변경 요청으로 바꾼 승인은 무효.
+# 배치 유지: 승인 계약 테스트가 이 함수부터 바로 아래 if 까지를 잘라 실행하므로 사이에 코드를 넣지 않는다.
+admin_approver_for_head() {
+  local approver approvers permission
+  approvers="$(gh api --paginate "repos/{owner}/{repo}/pulls/$PR_NUM/reviews" \
+      --jq '.[] | select(.state != "COMMENTED") | [.user.login, .state, .commit_id] | @tsv' \
+      | awk -F'\t' '{ latest[$1] = $2 "\t" $3 } END { for (u in latest) print u "\t" latest[u] }' \
+      | awk -F'\t' -v head="$HEAD_OID" '$2 == "APPROVED" && $3 == head { print $1 }')" || return 1
+  for approver in $approvers; do
+    if permission="$(gh api "repos/{owner}/{repo}/collaborators/$approver/permission" --jq .permission 2>&1)"; then
+      [[ "$permission" != "admin" ]] || { echo "$approver"; return 0; }
+    elif [[ "$permission" != *"(HTTP 404)"* ]]; then
+      echo "승인자 $approver 의 권한 조회 실패: $permission" >&2
+      return 1
+    fi
+  done
+  return 0
+}
+if [[ -n "$INVARIANTS_CHANGED" ]]; then
+  INVARIANTS_APPROVER="$(admin_approver_for_head)"
+  [[ -z "$INVARIANTS_APPROVER" ]] || exit 0
   echo "제품 원칙 변경: head $HEAD_OID 의 관리자 승인이 필요합니다."
   exit 3
 fi
@@ -554,7 +574,7 @@ CHANGED="$(git diff --name-only --no-renames "$BASE_OID...$HEAD_OID")" || die "P
 # 제품 원칙(문서·기계 검사)을 바꾸는 PR 은 저장소 관리자의 GitHub 승인이 있어야 머지한다.
 # 관리자 본인이 올린 PR 은 스스로 승인할 수 없으므로 예외. 판정은 머지 직전 메타데이터로 다시 한다.
 ADR_DIR="docs/adr"
-INVARIANTS_CHANGED="$(grep -E "$INVARIANTS_PAT" <<<"$CHANGED" || true)"
+INVARIANTS_CHANGED="$(grep -E "$INVARIANTS_PAT" <<<"$CHANGED")" || [[ $? == 1 ]]
 PR_AUTHOR_ADMIN=0
 if [[ -n "$INVARIANTS_CHANGED" ]]; then
   load_pr_author_admin
@@ -888,8 +908,6 @@ if [[ "$MERGE_STATE" != "CLEAN" && "$MERGE_STATE" != "UNSTABLE" && ! ( -n "$INTE
   die "GitHub mergeStateStatus=$MERGE_STATE — 머지 중단"
 fi
 
-# 승인자도 관리자여야 하고, 그 승인은 지금 머지할 head 에 대한 것이어야 한다(승인 뒤 커밋 추가 차단).
-# 리뷰어별 최신 리뷰(COMMENTED 제외)만 본다 — 나중에 변경 요청으로 바꾼 승인은 무효.
 if [[ -n "$INVARIANTS_CHANGED" ]]; then
   INVARIANTS_APPROVER=""
   if [[ "$PR_AUTHOR_ADMIN" != 1 ]]; then
