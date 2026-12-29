@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# 모의 main PR에는 호출한 PR의 고정 SHA와 공통 봇 실행 환경을 전달하지 않는다.
+unset MERGE_PR_EXPECTED_HEAD_SHA ORIDER_GATE_TREE_SHA ORIDER_GATE_BASE_SHA ORIDER_GATE_PYTHON ORIDER_GATE_RECEIPT ORIDER_GATE_SOCKET
+unset MOCK_CHANGED
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TEST_TMP="$(mktemp -d -t orider-codex-review-test)"
@@ -30,6 +33,14 @@ printf '{}\n' >"$CODEX_HOME/auth.json"
 cat >"$TEST_TMP/bin/git" <<'MOCK'
 #!/usr/bin/env bash
 if [[ "${1:-}" == "-C" ]]; then shift 2; fi
+# 승격 리뷰의 파일별 패치도 같은 고정 입력을 사용한다.
+if [[ "${1:-}" == "--literal-pathspecs" && "${2:-}" == diff ]]; then
+  shift
+  if [[ " $* " == *" --name-only "* ]]; then
+    printf 'scripts/merge-pr.sh\0'
+    exit 0
+  fi
+fi
 if [[ "${1:-}" == "diff" && " $* " == *" --no-textconv "* ]]; then
   printf 'diff --git a/scripts/fixture.mjs b/scripts/fixture.mjs\n+export const value = 1;\n'
   exit 0
@@ -39,6 +50,11 @@ if [[ "${1:-}" == "rev-parse" && "${2:-}" == "--path-format=absolute" && "${3:-}
   exit 0
 fi
 if [[ "${1:-}" == "fetch" ]]; then
+  exit 0
+fi
+# 기준 커밋 조회도 실제 원격에 나가지 않는다.
+if [[ "${1:-}" == "ls-remote" ]]; then
+  printf '%s\trefs/heads/main\n' "$EXPECTED_HEAD"
   exit 0
 fi
 if [[ "${1:-}" == "update-ref" && "${2:-}" == refs/codex-review*/* ]]; then
@@ -57,7 +73,8 @@ fi
 if [[ "${1:-}" == "archive" ]]; then
   printf '%s\n' "$@" >"$MOCK_ARCHIVE_ARGS_FILE"
   archive_stage="$(mktemp -d "$TEST_TMP/archive-stage.XXXXXX")"
-  "$REAL_GIT" "$@" | tar -xf - -C "$archive_stage"
+  # 모의 변경과 외부 링크 fixture가 있는 scripts만 담아 매번 제품 자산을 풀지 않는다.
+  "$REAL_GIT" "$@" -- scripts | tar -xf - -C "$archive_stage"
   mkdir -p "$archive_stage/.codex-review"
   ln -sf ../../external-sentinel "$archive_stage/.codex-review/diff.patch"
   ln -sf ../../external-sentinel "$archive_stage/.codex-review/input.txt"
@@ -68,7 +85,10 @@ fi
 if [[ "${1:-}" == "cat-file" && "${2:-}" == "-e" && "${3:-}" == *:scripts/codex-review.sb ]]; then
   exit 1
 fi
-exec "$REAL_GIT" "$@"
+# 봇의 단일 브랜치 체크아웃에도 원격 main 참조를 만들지 않는다.
+args=()
+for arg in "$@"; do args+=("${arg//origin\/main/$EXPECTED_HEAD}"); done
+exec "$REAL_GIT" "${args[@]}"
 MOCK
 cat >"$TEST_TMP/bin/gh" <<'MOCK'
 #!/usr/bin/env bash
@@ -86,7 +106,7 @@ if [[ "${1:-}" == "api" && " $* " == *"statuses?"* ]]; then
 fi
 if [[ "${1:-}" == "pr" && "${2:-}" == "view" ]]; then
   head_oid="$($REAL_GIT rev-parse HEAD)"
-  printf '{"state":"OPEN","isDraft":false,"baseRefName":"main","headRefName":"hotfix/codex-review-test","headRefOid":"%s","reviewDecision":"","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","url":"https://example.test/pr/1"}\n' "$head_oid"
+  printf '{"state":"OPEN","isDraft":false,"baseRefName":"main","baseRefOid":"%s","headRefName":"hotfix/codex-review-test","headRefOid":"%s","reviewDecision":"","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","url":"https://example.test/pr/1"}\n' "$EXPECTED_HEAD" "$head_oid"
   exit 0
 fi
 echo "unexpected gh invocation: $*" >&2
@@ -140,8 +160,8 @@ int main(int argc, char **argv) {
   snprintf(path, sizeof(path), "%s/input/diff.patch", input_dir);
   if (access(path, R_OK) != 0) return 69;
   char *prompt = read_all(stdin);
-  if (!strstr(prompt, "origin/main...") || !strstr(prompt, "--- diff ---")) return 79;
-  char *instructions_end = strstr(prompt, "\n--- metadata ---\n");
+  if (!strstr(prompt, "origin/main...") || !strstr(prompt, "--- file patch ---")) return 79;
+  char *instructions_end = strstr(prompt, "--- metadata ---");
   if (!instructions_end) return 79;
   /* 리뷰 범위는 지시문에서만 검사한다. diff 안의 플래그 문자열은 무관하다. */
   *instructions_end = '\0';
