@@ -140,6 +140,12 @@ exec "$TEST_GIT" "$@"`);
   "pr merge") printf '%s\\n' "$@" >"$TEST_MERGE_CALL"; exit 1 ;;
   *) exit 1 ;;
 esac`);
+  stub("snapshot", `[[ "$*" == "-I -m orider_gate.snapshot FE 1 dev $ORIDER_GATE_BASE_SHA $TEST_HEAD $ORIDER_GATE_TREE_SHA" ]] || exit 1
+if [[ "$TEST_HEAD" == "$ORIDER_GATE_TREE_SHA" ]]; then
+  git merge-base --is-ancestor "$ORIDER_GATE_BASE_SHA" "$TEST_HEAD"
+else
+  [[ "$(git merge-tree --write-tree "$ORIDER_GATE_BASE_SHA" "$TEST_HEAD")" == "$(git rev-parse HEAD^{tree})" ]]
+fi`);
   const report = join(dir, "report");
   const mergeCall = join(dir, "merge-call");
   const accept = ["--accept-review-blockers", "7,8"];
@@ -150,7 +156,7 @@ esac`);
     const { status, stdout, stderr, error } = spawnSync("bash", ["scripts/merge-pr.sh", "1", ...flags], {
       cwd: repo, encoding: "utf8", timeout: 120_000,
       env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}`, MERGE_PR_EXPECTED_HEAD_SHA: expected,
-        ORIDER_GATE_RECEIPT: receipt, ORIDER_GATE_PYTHON: receipt || common ? join(dir, "bin", "verify") : undefined,
+        ORIDER_PROMOTION_PYTHON: join(dir, "bin", "snapshot"), ORIDER_GATE_RECEIPT: receipt, ORIDER_GATE_PYTHON: receipt || common ? join(dir, "bin", "verify") : undefined,
         ORIDER_GATE_TREE_SHA: tree, ORIDER_GATE_BASE_SHA: pinned, TEST_GIT: realGit, TEST_STALE_BASE: staleBase,
         TEST_HEAD: head, TEST_OTHER: other, TEST_FAILURE: failure, TEST_MERGE_STATE: mergeState,
         TEST_REPORT: report, TEST_MERGE_CALL: mergeCall, TEST_TMP: dir },
@@ -268,7 +274,7 @@ esac`);
   write("forged.mjs", "export default 1;");
   git("add", ".");
   git("commit", "--amend", "--no-edit", "-q");
-  assert.match(run(checkOnly, { ...args, tree: git("rev-parse", "HEAD") }).output, /통합 결과 불일치/);
+  assert.match(run(checkOnly, { ...args, tree: git("rev-parse", "HEAD") }).output, /공통 통합 커밋 검증 실패/);
 });
 
 test("gate-only changes use gate contracts, mixed and hotfix changes keep the product checks", t => {
@@ -308,4 +314,45 @@ test("gate-only changes use gate contracts, mixed and hotfix changes keep the pr
     assert.throws(() => scope(files));
     assert.throws(() => scope("gate.toml\nsrc/app.ts"));
   }
+});
+
+test("integrated feature retries reuse only successful steps and fail closed on cache errors", t => {
+  const dir = mkdtempSync(join(tmpdir(), "step-retry-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const engine = join(dir, "engine");
+  const key = "a".repeat(64);
+  writeFileSync(engine, `#!/usr/bin/env bash
+set -eu
+[[ "$1 $2 $3" == "-I -m orider_gate.stage" && "$6" == FE ]] || exit 2
+case "$4" in
+  forget) rm -f "$ROOT/step-\${!#}" ;;
+  lookup) if [[ -f "$ROOT/step-\${!#}" ]]; then echo hit; else echo ${key}; fi ;;
+  pass) [[ "$5" == ${key} ]] && touch "$ROOT/step-\${!#}" ;;
+  *) exit 2 ;;
+esac`, { mode: 0o755 });
+  const script = readFileSync("scripts/merge-pr.sh", "utf8");
+  const body = script.slice(script.indexOf("PREBUILD_STEPS="), script.indexOf("\nrun_gate_vitest()"));
+  const run = opts => spawnSync("bash", ["-c", `
+    set -eu
+    die() { exit 1; }
+    warn() { echo "$*"; }
+    mktemp() { command mktemp "$ROOT/log.XXXXXX"; }
+    npm() { echo "$2" >>"$ROOT/calls"; [[ "$2" != "$FAIL" ]]; }
+    PREBUILD=0 GATE_TIER=feature GATE_SCOPE=product INTEGRATED=tree DO_MERGE=0
+    PR_NUM=1 BASE_OID=base HEAD_OID=head
+    ${body}
+    run_step lint ok npm run lint:budget
+    run_step contracts ok npm run test:contracts
+  `], { encoding: "utf8", env: { ...process.env, ORIDER_GATE_NO_CACHE: "", ORIDER_GATE_PYTHON: engine,
+    ORIDER_PROMOTION_PYTHON: engine, ROOT: dir, FAIL: "", ...opts } });
+  const failed = run({ FAIL: "test:contracts" });
+  assert.equal(failed.status, 1, failed.stderr);
+  const retry = run({});
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.match(retry.stdout, /재사용: lint/);
+  assert.equal(run({ ORIDER_GATE_NO_CACHE: "1" }).status, 0);
+  assert.equal(run({ ORIDER_PROMOTION_PYTHON: "/nonexistent" }).status, 0);
+  assert.deepEqual(readFileSync(join(dir, "calls"), "utf8").trim().split("\n"), [
+    "lint:budget", "test:contracts", "test:contracts", "lint:budget", "test:contracts", "lint:budget", "test:contracts",
+  ]);
 });

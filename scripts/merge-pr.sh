@@ -167,12 +167,34 @@ die() { printf '\n\033[1;31m✗ %s\033[0m\n' "$*" >&2; exit 1; }
 
 # 사전 검사(--prebuild)는 린트와 타입체크만 돈다. 테스트는 머지 회차가 검증한다.
 PREBUILD_STEPS='^(ESLint budget|TypeScript typecheck|게이트 계약 시험)$'
+# 공통 엔진이 없거나 입력을 확인할 수 없으면 원래 검사를 실행한다.
+stage_record() {
+  local action="$1" digest="$2"; shift 2
+  local engine="${ORIDER_PROMOTION_PYTHON:-$HOME/.orider/promotion/current/bin/python}"
+  [[ -x "$engine" ]] || return 1
+  "$engine" -I -m orider_gate.stage "$action" "$digest" FE "$PR_NUM" "$BASE_OID" "$HEAD_OID" "$INTEGRATED" "$@"
+}
+
 run_step() {
   local desc="$1" pat="$2"; shift 2
   local logf rc
   if [[ "$PREBUILD" == 1 ]] && ! grep -qE "$PREBUILD_STEPS" <<<"$desc"; then
     printf '  ⏭ 사전 검사 생략: %s (머지 회차에서 실행)\n' "$desc"
     return 0
+  fi
+  local digest=""
+  if [[ "$GATE_TIER" == feature && "$GATE_SCOPE" == product && -n "$INTEGRATED" &&
+        -n "${ORIDER_GATE_PYTHON:-}" && "$DO_MERGE" == 0 ]]; then
+    if [[ -n "${ORIDER_GATE_NO_CACHE:-}" ]]; then
+      stage_record forget - "$@" >/dev/null || warn "$desc 이전 기록 삭제 불가"
+    else
+      digest="$(stage_record lookup - "$@")" || digest=""
+    fi
+    if [[ "$digest" == hit ]]; then
+      printf '  ↻ 같은 입력으로 통과한 단계 재사용: %s\n' "$desc"
+      GATE_STEPS+=("$desc (재사용)")
+      return 0
+    fi
   fi
   logf="$(mktemp -t orider-merge-gate)"
   rc=0
@@ -182,6 +204,9 @@ run_step() {
     grep '^Vitest timeout retry ' "$logf" || true
   fi
   [[ "$rc" -eq 0 ]] || { echo "  로그: $logf"; die "$desc 실패 — 머지 중단"; }
+  if [[ "$digest" =~ ^[a-f0-9]{64}$ ]] && ! grep -q '^Vitest timeout retry ' "$logf"; then
+    stage_record pass "$digest" "$@" || warn "$desc 재사용 기록 생략"
+  fi
   rm -f "$logf"
   GATE_STEPS+=("$desc")
 }
@@ -462,16 +487,9 @@ if [[ "$BASE" == main && ( "$HEADREF" == dev || "$HEADREF" == promote/snapshot-*
   promotion_gate check || die "공통 승격 게이트 사전 검사 실패"
 fi
 if [[ -n "$INTEGRATED" ]]; then
-  if [[ -n "${ORIDER_GATE_PYTHON:-}" ]]; then
-    "$ORIDER_GATE_PYTHON" -I -m orider_gate.snapshot FE "$PR_NUM" "$BASE" "$BASE_OID" "$HEAD_OID" "$ORIDER_GATE_TREE_SHA" \
-      || die "공통 통합 커밋 검증 실패"
-  elif [[ "$INTEGRATED" == "$HEAD_OID" ]]; then
-    git merge-base --is-ancestor "$BASE_OID" "$HEAD_OID" || die "통합 커밋에 기준 브랜치가 없습니다."
-  else
-    [[ "$(git show -s --format=%P "$INTEGRATED")" == "$BASE_OID $HEAD_OID" ]] || die "통합 커밋 부모 불일치"
-    merged_tree="$(git merge-tree --write-tree "$BASE_OID" "$HEAD_OID")" || die "로컬 통합 충돌"
-    [[ "$(git rev-parse "$INTEGRATED^{tree}")" == "$merged_tree" ]] || die "통합 결과 불일치"
-  fi
+  snapshot_python="${ORIDER_GATE_PYTHON:-${ORIDER_PROMOTION_PYTHON:-$HOME/.orider/promotion/current/bin/python}}"
+  "$snapshot_python" -I -m orider_gate.snapshot FE "$PR_NUM" "$BASE" "$BASE_OID" "$HEAD_OID" "$INTEGRATED" \
+    || die "공통 통합 커밋 검증 실패"
   GATE_NOTES+=("로컬 통합 검사: $INTEGRATED")
 elif [[ "$MERGE_STATE" == "BEHIND" ]]; then
   [[ "$DO_MERGE" == 1 ]] || die "--no-merge: BEHIND 상태에서 브랜치를 변경하지 않습니다."
