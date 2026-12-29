@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -67,7 +67,7 @@ test("reuse only the contiguous independently reviewed tree transitions", t => {
   assert.equal(reuse.plan({ ...options, head }), null);
 });
 
-test("large patches are partitioned instead of being repeated in every batch", t => {
+test("promotion review input over the review limit exits 3", t => {
   const cwd = mkdtempSync(join(tmpdir(), "orider-review-input-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -79,15 +79,12 @@ test("large patches are partitioned instead of being repeated in every batch", t
   git("init", "--quiet");
   writeFileSync(join(cwd, "metadata"), "m");
   const from = commit();
-  for (const name of ["a.md", "b.md"]) writeFileSync(join(cwd, name), `${name} line\n`.repeat(25_000));
+  for (let i = 0; i < 100; i++) writeFileSync(join(cwd, `${i}.md`), "line\n".repeat(2_000));
   const head = commit();
   const script = fileURLToPath(new URL("./promotion-review-input.mjs", import.meta.url));
-  execFileSync(process.execPath, [script, from, head, "metadata", "out.json", "1040000"], {
-    cwd, env: { ...process.env, REVIEW_PROMPT_TEXT: "p" }, stdio: "ignore",
+  const result = spawnSync(process.execPath, [script, from, head, "metadata", "out.json", "145000"], {
+    cwd, encoding: "utf8", env: { ...process.env, REVIEW_PROMPT_TEXT: "p" },
   });
-  const { reviewBatches } = JSON.parse(readFileSync(join(cwd, "out.json"), "utf8"));
-  assert.ok(reviewBatches.length >= 2);
-  for (const batch of reviewBatches) {
-    assert.ok(!(batch.includes("+a.md line") && batch.includes("+b.md line")));
-  }
+  assert.equal(result.status, 3, result.stderr);
+  assert.match(result.stderr, /Too many promotion review/);
 });
