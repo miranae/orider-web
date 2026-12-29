@@ -166,7 +166,7 @@ warn() { printf '  \033[1;33m⚠ %s\033[0m\n' "$*"; }
 die() { printf '\n\033[1;31m✗ %s\033[0m\n' "$*" >&2; exit 1; }
 
 # 사전 검사(--prebuild)는 린트와 타입체크만 돈다. 테스트는 머지 회차가 검증한다.
-PREBUILD_STEPS='^(ESLint budget|TypeScript typecheck)$'
+PREBUILD_STEPS='^(ESLint budget|TypeScript typecheck|게이트 계약 시험)$'
 run_step() {
   local desc="$1" pat="$2"; shift 2
   local logf rc
@@ -553,6 +553,12 @@ else
 fi
 [[ "$PREBUILD" == 0 || "$GATE_TIER" == "feature" ]] || die "--prebuild 는 feature→dev PR에만 씁니다."
 
+source scripts/post-merge-check.sh
+GATE_SCOPE="$(gate_scope "$CHANGED" "$GATE_TIER" "$HEADREF")" || die "gate.toml 검증 실패"
+if [[ -z "${ORIDER_GATE_RECEIPT+x}" ]]; then
+  check_review_fixture "$CHANGED" || die "Codex 리뷰 회귀 시험 실패"
+fi
+
 # 명시적 선택은 좁은 JSX 삭제에만 허용한다. 승격/full은 전체 검증을 유지한다.
 if [[ ${#TEST_FILES[@]} -gt 0 ]]; then
   SCOPE_ARGS=()
@@ -683,6 +689,8 @@ if [[ ${ORIDER_GATE_RECEIPT+x} ]]; then
   "${ORIDER_GATE_PYTHON:?}" -I -m orider_gate.receipt "$ORIDER_GATE_RECEIPT" FE "$PR_NUM" "$BASE" "$BASE_OID" "$HEAD_OID" "$ORIDER_GATE_TREE_SHA" \
     || die "통합 검사 기록 검증 실패"
   GATE_STEPS+=("통합 검사 기록 확인 (${INTEGRATED:0:12})")
+elif [[ "$GATE_SCOPE" == gate ]]; then
+  run_step "게이트 계약 시험" "tests |pass |fail |PASS|FAIL" run_gate_contracts
 elif [[ "$GATE_TIER" == "feature" ]]; then
   [[ -d node_modules ]] || die "node_modules 없음 — 'npm ci' 후 재실행하세요."
 

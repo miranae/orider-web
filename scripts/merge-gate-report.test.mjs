@@ -82,6 +82,8 @@ test("review transfer is bound to an open issue, the reviewed head and the remai
   const write = (file, content) => writeFileSync(join(repo, "scripts", file), content);
   const git = (...args) => execFileSync("git", ["-c", "user.name=Gate Test", "-c", "user.email=gate@example.test",
     "-c", "commit.gpgsign=false", ...args], { cwd: repo, encoding: "utf8" }).trim();
+  writeFileSync(join(repo, "gate.toml"), readFileSync("gate.toml"));
+  write("test-merge-pr-codex-review.sh", "exit 0");
   write("codex-review.sb", "sandbox fixture");
   symlinkSync("../../external-sentinel", join(repo, "scripts", "codex-review-external-link.fixture"));
   git("init", "-q", "-b", "fixture");
@@ -120,6 +122,7 @@ else
   command -p mktemp "$TEST_TMP/$2.XXXXXX"
 fi`);
   stub("git", `if [[ "$TEST_FAILURE" == diff && "$1" == diff && "$2" == --name-only ]]; then exit 2; fi
+if [[ "$TEST_FAILURE" == contract && "$1" == diff && "$2" == --name-only ]]; then echo gate.toml; exit 0; fi
 exec "$TEST_GIT" "$@"`);
   stub("npm", "exit 0");
   stub("npx", "exit 0");
@@ -155,6 +158,9 @@ esac`);
     return { status, output: stdout + stderr };
   };
 
+  const failedContract = run(["--no-merge", "--no-review"], { failure: "contract" });
+  assert.notEqual(failedContract.status, 0);
+  assert.match(failedContract.output, /게이트 계약 시험 실패/);
   const dryRun = run([...accept, "--no-merge"]);
   assert.equal(dryRun.status, 0, dryRun.output);
   assert.match(dryRun.output, /BLOCKER test finding/);
@@ -262,4 +268,32 @@ esac`);
   git("add", ".");
   git("commit", "--amend", "--no-edit", "-q");
   assert.match(run(checkOnly, { ...args, tree: git("rev-parse", "HEAD") }).output, /통합 결과 불일치/);
+});
+
+test("gate-only changes use gate contracts, mixed and promotion changes keep the product checks", t => {
+  const dir = mkdtempSync(join(tmpdir(), "gate-scope-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const config = readFileSync("gate.toml", "utf8");
+  const scope = (changes, tier = "feature", branch = "feature") => execFileSync("bash", [
+    "-c", 'source "$1"; gate_scope "$2" "$3" "$4"', "bash", join(process.cwd(), "scripts/post-merge-check.sh"), changes, tier, branch,
+  ], { cwd: dir, encoding: "utf8", stdio: "pipe" }).trim();
+  const files = ["AGENTS.md", "gate.toml", "scripts/merge-check-policy.mjs", "scripts/merge-check-policy.test.mjs",
+    "scripts/merge-gate-ci-reuse.test.mjs", "scripts/merge-gate-report.test.mjs", "scripts/merge-pr.sh",
+    "scripts/post-merge-check.sh", "scripts/test-merge-pr-codex-review.sh", "scripts/test-script-forwarding.test.mjs"].join("\n");
+  const file = join(dir, "gate.toml");
+  writeFileSync(file, config);
+  assert.equal(scope(files), "gate");
+  assert.equal(scope("gate.toml"), "gate");
+  assert.equal(scope("scripts/merge-pr.sh\nREADME.md"), "gate");
+  for (const path of ["src/app.ts", "scripts/deploy.sh", "package.json", ".github/workflows/ci.yml"]) {
+    assert.equal(scope(files + "\n" + path), "product");
+  }
+  assert.equal(scope(files, "full", "dev"), "product");
+  assert.equal(scope(files, "feature", "sync/promotion-test"), "product");
+  for (const invalid of ["bad toml", config.replace("FE", "WD"), config.replace("dev", "main"),
+    config.replace("schema = 1", "schema = true"), config.replace(/post = .*/u, "")]) {
+    writeFileSync(file, invalid);
+    assert.throws(() => scope(files));
+    assert.throws(() => scope("gate.toml\nsrc/app.ts"));
+  }
 });

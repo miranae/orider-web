@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# 모의 main PR에는 호출한 PR의 고정 SHA와 공통 봇 실행 환경을 전달하지 않는다.
+unset MERGE_PR_EXPECTED_HEAD_SHA ORIDER_GATE_TREE_SHA ORIDER_GATE_BASE_SHA ORIDER_GATE_PYTHON ORIDER_GATE_RECEIPT ORIDER_GATE_SOCKET
+unset MOCK_CHANGED
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TEST_TMP="$(mktemp -d -t orider-codex-review-test)"
@@ -70,7 +73,8 @@ fi
 if [[ "${1:-}" == "archive" ]]; then
   printf '%s\n' "$@" >"$MOCK_ARCHIVE_ARGS_FILE"
   archive_stage="$(mktemp -d "$TEST_TMP/archive-stage.XXXXXX")"
-  "$REAL_GIT" "$@" | tar -xf - -C "$archive_stage"
+  # 모의 변경과 외부 링크 fixture가 있는 scripts만 담아 매번 제품 자산을 풀지 않는다.
+  "$REAL_GIT" "$@" -- scripts | tar -xf - -C "$archive_stage"
   mkdir -p "$archive_stage/.codex-review"
   ln -sf ../../external-sentinel "$archive_stage/.codex-review/diff.patch"
   ln -sf ../../external-sentinel "$archive_stage/.codex-review/input.txt"
