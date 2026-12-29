@@ -108,6 +108,8 @@ if (process.env.TEST_FAILURE === "retry") writeFileSync(process.argv[2], "retry"
   git("add", ".");
   git("commit", "-qm", "gate under test");
   const head = git("rev-parse", "HEAD");
+  // 실제 GitHub 의 baseRefOid 는 base 브랜치가 전진해도 옛 값에 머문다.
+  const staleBase = "b".repeat(40);
   const other = "a".repeat(40);
   const stub = (name, body) => writeFileSync(join(dir, "bin", name), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 });
   // The gate uses macOS mktemp -t prefixes. Give the fixture portable templates.
@@ -124,10 +126,9 @@ exec "$TEST_GIT" "$@"`);
   "issue view") [[ "$3" == 7 || "$3" == 8 ]] && echo OPEN || echo CLOSED ;;
   "pr view")
     oid="$TEST_HEAD"
-    base="$TEST_BASE"
-    if [[ "$5" == *mergeable* && "$TEST_FAILURE" == base ]]; then base="$TEST_OTHER"; fi
+    if [[ "$5" == *mergeable* && "$TEST_FAILURE" == base ]]; then "$TEST_GIT" update-ref refs/heads/dev "$TEST_HEAD"; fi
     if [[ "$5" == *mergeable* && "$TEST_FAILURE" == changed ]]; then oid="$TEST_OTHER"; fi
-    printf '{"state":"OPEN","isDraft":false,"baseRefName":"dev","baseRefOid":"%s","headRefName":"feat/test","headRefOid":"%s","mergeStateStatus":"%s","mergeable":"MERGEABLE"}\\n' "$base" "$oid" "$TEST_MERGE_STATE"
+    printf '{"state":"OPEN","isDraft":false,"baseRefName":"dev","baseRefOid":"%s","headRefName":"feat/test","headRefOid":"%s","mergeStateStatus":"%s","mergeable":"MERGEABLE"}\\n' "$TEST_STALE_BASE" "$oid" "$TEST_MERGE_STATE"
     ;;
   "api user") echo mock ;;
   "pr comment") cp "$5" "$TEST_REPORT" ;;
@@ -144,7 +145,7 @@ esac`);
     const { status, stdout, stderr, error } = spawnSync("bash", ["scripts/merge-pr.sh", "1", ...flags], {
       cwd: repo, encoding: "utf8", timeout: 120_000,
       env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}`, MERGE_PR_EXPECTED_HEAD_SHA: expected,
-        ORIDER_GATE_TREE_SHA: tree, ORIDER_GATE_BASE_SHA: pinned, TEST_GIT: realGit, TEST_BASE: git("rev-parse", "dev"),
+        ORIDER_GATE_TREE_SHA: tree, ORIDER_GATE_BASE_SHA: pinned, TEST_GIT: realGit, TEST_STALE_BASE: staleBase,
         TEST_HEAD: head, TEST_OTHER: other, TEST_FAILURE: failure, TEST_MERGE_STATE: mergeState,
         TEST_REPORT: report, TEST_MERGE_CALL: mergeCall, TEST_TMP: dir },
     });
@@ -171,7 +172,9 @@ esac`);
     [accept, { failure: "checks" }, /GitHub 검사 정책 미통과/],
     [[], { expected: "" }, /코드 리뷰 BLOCK — 머지 중단/],
   ]) {
+    const dev = git("rev-parse", "dev");
     const result = run(flags, options);
+    git("update-ref", "refs/heads/dev", dev);
     assert.notEqual(result.status, 0, result.output);
     assert.match(result.output, error);
     assert.throws(() => readFileSync(mergeCall), { code: "ENOENT" });

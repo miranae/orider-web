@@ -49,6 +49,11 @@ fi
 if [[ "${1:-}" == "fetch" ]]; then
   exit 0
 fi
+# 기준 커밋 조회도 실제 원격에 나가지 않는다.
+if [[ "${1:-}" == "ls-remote" ]]; then
+  printf '%s\trefs/heads/main\n' "$("$REAL_GIT" rev-parse origin/main)"
+  exit 0
+fi
 if [[ "${1:-}" == "update-ref" && "${2:-}" == refs/codex-review*/* ]]; then
   exit 0
 fi

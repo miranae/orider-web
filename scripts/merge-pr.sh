@@ -382,7 +382,7 @@ if [[ -z "$PR_NUM" ]]; then
   [[ -n "$PR_NUM" ]] || die "현재 브랜치($BRANCH)의 PR을 찾지 못했습니다. PR 번호를 인자로 주세요."
 fi
 
-META="$(gh pr view "$PR_NUM" --json state,isDraft,baseRefName,baseRefOid,headRefName,headRefOid,reviewDecision,mergeStateStatus,url)"
+META="$(gh pr view "$PR_NUM" --json state,isDraft,baseRefName,headRefName,headRefOid,reviewDecision,mergeStateStatus,url)"
 STATE="$(json_field "$META" state)"
 IS_DRAFT="$(json_field "$META" isDraft)"
 BASE="$(json_field "$META" baseRefName)"
@@ -394,8 +394,17 @@ PR_URL="$(json_field "$META" url)"
 
 [[ "$STATE" == "OPEN" ]] || die "PR #$PR_NUM 상태가 OPEN이 아닙니다: $STATE"
 [[ "$IS_DRAFT" != "true" ]] || die "PR #$PR_NUM 이 draft입니다."
-BASE_OID="$(json_field "$META" baseRefOid)"
-[[ -n "$BASE" && "$BASE_OID" =~ ^[0-9a-f]{40}$ ]] || die "PR 기준 브랜치 또는 기준 SHA 누락"
+[[ -n "$BASE" ]] || die "PR 기준 브랜치 누락"
+# GitHub 의 baseRefOid 는 base 브랜치가 전진해도 따라오지 않는다. 원격 브랜치 끝을 직접 읽는다.
+remote_base_oid() {
+  local out
+  out="$(git ls-remote origin "refs/heads/$BASE")" || return 1
+  out="${out%%[[:space:]]*}"
+  [[ "$out" =~ ^[0-9a-f]{40}$ ]] || return 1
+  printf '%s' "$out"
+}
+
+BASE_OID="$(remote_base_oid)" || die "기준 브랜치 조회 실패"
 if [[ -n "$INTEGRATED$EXPECTED_BASE" ]]; then
   [[ "$BASE" == dev && "$HEADREF" != dev && "$HEADREF" != sync/promotion-* &&
      "$EXPECTED_BASE" == "$BASE_OID" && -n "$PINNED_HEAD" && -n "$INTEGRATED" ]] \
@@ -783,11 +792,11 @@ node scripts/merge-check-policy.mjs "$PR_NUM" "$HEAD_OID" "$CHECK_WAIT_MODE" \
   || die "GitHub 검사 정책 미통과 — 머지 중단"
 
 assert_snapshot() {
-  [[ "$(json_field "$1" baseRefName)" == "$BASE" && "$(json_field "$1" baseRefOid)" == "$BASE_OID" ]] || die "머지 직전: 기준 브랜치 변경"
+  [[ "$(json_field "$1" baseRefName)" == "$BASE" && "$(remote_base_oid)" == "$BASE_OID" ]] || die "머지 직전: 기준 브랜치 변경"
   [[ "$(json_field "$1" headRefOid)" == "$HEAD_OID" ]] || die "머지 직전: PR head 변경"
   assert_local_head_matches_pr "머지 직전"
 }
-META="$(gh pr view "$PR_NUM" --json state,isDraft,headRefOid,baseRefName,baseRefOid,reviewDecision,mergeStateStatus,mergeable)"
+META="$(gh pr view "$PR_NUM" --json state,isDraft,headRefOid,baseRefName,reviewDecision,mergeStateStatus,mergeable)"
 assert_snapshot "$META"
 STATE="$(json_field "$META" state)"
 IS_DRAFT="$(json_field "$META" isDraft)"
@@ -872,7 +881,7 @@ if [[ "$BASE" == "dev" && "$HEADREF" == sync/promotion-* ]]; then
     || die "검증된 이력 전용 동기화가 아닙니다. dev 트리/부모/운영 출처를 확인하세요."
   merge_method="--merge"
 fi
-assert_snapshot "$(gh pr view "$PR_NUM" --json headRefOid,baseRefName,baseRefOid)"
+assert_snapshot "$(gh pr view "$PR_NUM" --json headRefOid,baseRefName)"
 gh pr merge "$PR_NUM" "$merge_method" --match-head-commit "$HEAD_OID" || die "gh pr merge 실패 (충돌/보호 규칙/head SHA 상태 확인)"
 
 # Preserve linear protected dev history through a reviewed topic PR, never a direct merge push.
