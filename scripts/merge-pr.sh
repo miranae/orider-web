@@ -664,7 +664,7 @@ if [[ "$RUN_REVIEW" == 1 && "$review_mode" != "skip" ]]; then
   if [[ "$BASE" == main ]]; then
     REVIEW_PROMPT_TEXT="$REVIEW_PROMPT" node scripts/promotion-review-input.mjs "$REVIEW_FROM_REV" "$HEAD_OID" \
       "$REVIEW_METADATA" "$REVIEW_INPUT" "$REVIEW_MAX_INPUT_BYTES" || review_input_rc=$?
-    [[ "$review_input_rc" == 0 || "$review_input_rc" == 3 ]] || die "승격 리뷰 입력 분할 실패"
+    [[ "$review_input_rc" == 0 || ( "$review_input_rc" == 3 && "$PROMOTION" == 1 ) ]] || die "승격 리뷰 입력 분할 실패"
   else
   REVIEW_PROMPT_TEXT="$REVIEW_PROMPT" node --input-type=module - "$REVIEW_CONTEXT" "$REVIEW_METADATA" "$REVIEW_DIFF" "$REVIEW_INPUT" "$REVIEW_MAX_INPUT_BYTES" <<'NODE'
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -680,6 +680,7 @@ NODE
   fi
   if [[ "$review_input_rc" == 3 ]]; then
     # PR 마다 이미 리뷰했으므로 한도를 넘는 승격은 다시 리뷰하지 않는다. 테스트는 그대로 돈다.
+    # hotfix 는 앞선 PR 리뷰가 없어 여기 오지 않고 위에서 실패한다.
     warn "승격 리뷰 한도 초과 — AI 리뷰 생략"
     GATE_NOTES+=("AI 리뷰 생략 — 승격 입력이 리뷰 한도 초과")
     cleanup_review_workspace
