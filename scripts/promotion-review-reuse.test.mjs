@@ -93,17 +93,21 @@ test("only a promotion may skip review when input is over the limit", () => {
   const gate = fileURLToPath(new URL("./merge-pr.sh", import.meta.url));
   const block = readFileSync(gate, "utf8").match(/^ *review_input_rc=0\n *if \[\[ "\$BASE" == main \]\]; then\n([\s\S]*?)\n {2}else\n/m)?.[1];
   assert.ok(block, "분할기 판정 블록을 찾지 못했습니다");
-  const run = (promotion, code) => spawnSync("bash", ["-c", `
+  const run = (promotion, code, policy = 0) => spawnSync("bash", ["-c", `
     set -euo pipefail
     node() { return ${code}; }
     die() { echo "$*" >&2; exit 1; }
     REVIEW_PROMPT= REVIEW_FROM_REV= HEAD_OID= REVIEW_METADATA= REVIEW_INPUT= REVIEW_MAX_INPUT_BYTES=
+    slot_python=policy
+    PR_NUM=12 HEAD_OID=abc
+    policy() { [[ "$*" == "-I -m orider_gate.review overflow FE 12 abc" ]] || exit 5; return ${policy}; }
     PROMOTION=${promotion}
     review_input_rc=0
     ${block}
     echo "rc=$review_input_rc"
   `], { encoding: "utf8" });
 
+  assert.equal(run(1, 3, 1).status, 1);
   const skipped = run(1, 3);
   assert.equal(skipped.status, 0, skipped.stderr);
   assert.equal(skipped.stdout, "rc=3\n");

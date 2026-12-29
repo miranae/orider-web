@@ -664,7 +664,10 @@ if [[ "$RUN_REVIEW" == 1 && "$review_mode" != "skip" ]]; then
   if [[ "$BASE" == main ]]; then
     REVIEW_PROMPT_TEXT="$REVIEW_PROMPT" node scripts/promotion-review-input.mjs "$REVIEW_FROM_REV" "$HEAD_OID" \
       "$REVIEW_METADATA" "$REVIEW_INPUT" "$REVIEW_MAX_INPUT_BYTES" || review_input_rc=$?
-    [[ "$review_input_rc" == 0 || ( "$review_input_rc" == 3 && "$PROMOTION" == 1 ) ]] || die "승격 리뷰 입력 분할 실패"
+    if [[ "$review_input_rc" != 0 ]]; then
+      [[ "$review_input_rc" == 3 && "$PROMOTION" == 1 ]] || die "승격 리뷰 입력 분할 실패"
+      "$slot_python" -I -m orider_gate.review overflow FE "$PR_NUM" "$HEAD_OID" || die "공통 승격 리뷰 한도 판정 실패"
+    fi
   else
   REVIEW_PROMPT_TEXT="$REVIEW_PROMPT" node --input-type=module - "$REVIEW_CONTEXT" "$REVIEW_METADATA" "$REVIEW_DIFF" "$REVIEW_INPUT" "$REVIEW_MAX_INPUT_BYTES" <<'NODE'
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -805,6 +808,9 @@ if [[ "$REVIEW_STARTED" == 1 ]]; then
   verdict="$(json_field "$(cat "$REVIEW_OUT")" state)"
   provider="$(json_field "$(cat "$REVIEW_OUT")" provider)"
   if [[ "$verdict" == "BLOCK" ]]; then
+    if [[ "$PROMOTION" == 1 && "$DO_MERGE" == 1 && -z "$BLOCKER_ISSUES" && -n "${ORIDER_PROMOTION_REVIEW_EVENT:-}" ]]; then
+      "$slot_python" -I -m orider_gate.review blocked FE "$PR_NUM" "$HEAD_OID" "$REVIEW_OUT" || die "승격 리뷰 기록 실패"
+    fi
     [[ -n "$BLOCKER_ISSUES" ]] \
       || die "코드 리뷰 BLOCK — 머지 중단 (provider=$provider, evidence=$REVIEW_EVIDENCE_DIR)"
     warn "리뷰 BLOCK 수용 — 지적은 이슈 $BLOCKER_ISSUES 로 기록됨"
