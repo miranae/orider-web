@@ -941,7 +941,7 @@ describe("모임 상세의 읽는 순서", () => {
     await screen.findByText("자리 제안 수락이 종료됐습니다.");
     expect(screen.queryByRole("button", { name: /수락/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/수락 기한/)).not.toBeInTheDocument();
-    expect(control.reload).toHaveBeenCalledOnce();
+    await waitFor(() => expect(control.reload).toHaveBeenCalledOnce());
   });
 
   it.each([true, false])("참석 → 집결·공지 → 참석자 순서로 읽는다 (주최자 %s)", async (isHost) => {
