@@ -121,7 +121,10 @@ export function isImplausibleSegmentElevation(args: {
   return gain > expectedGain * 3 || (distanceM > 0 && gain / distanceM > 0.3);
 }
 
-/** 종합 판정: 평균속도/최고속도/평균심박/마이크로 중 하나라도 해당하면 true. */
+/**
+ * 종합 판정: 평균속도/최고속도/평균심박/마이크로 중 하나라도 해당하면 true.
+ * 수영은 정상 기록에서도 순간 최고속도가 튀므로 최고속도를 근거로 쓰지 않는다(#2627).
+ */
 export function isImplausibleActivity(args: {
   distanceM?: number | null;
   durationMs?: number | null;
@@ -135,7 +138,7 @@ export function isImplausibleActivity(args: {
   const disc = args.discipline ?? "bike";
   return (
     isImplausibleAvgSpeed(args.avgKph, disc) ||
-    isImplausibleMaxSpeed(args.maxKph, disc) ||
+    (disc !== "swim" && isImplausibleMaxSpeed(args.maxKph, disc)) ||
     isImplausibleActivityHeartRate(args.averageHeartRate) ||
     isMicroActivity(args.distanceM, args.durationMs, args.measuresDistance)
   );

@@ -27,6 +27,10 @@ const control = vi.hoisted(() => ({
   getRecap: vi.fn(),
   role: "member" as string | null,
   data: null as ClubMeetingSnapshot | null,
+  error: null as unknown,
+  loading: false,
+  roleLoading: false,
+  groupLoading: false,
   reload: vi.fn(),
   retryRole: vi.fn(),
   loadOlderNotices: vi.fn(),
@@ -47,17 +51,19 @@ vi.mock("../../services/analytics", async original => ({
 }));
 vi.mock("../../hooks/useGroup", () => ({
   useGroup: () => ({
-    group: { id: "club", name: "Club", creatorId: "owner" },
-    loading: false,
+    group: control.groupLoading ? null : { id: "club", name: "Club", creatorId: "owner" },
+    loading: control.groupLoading,
   }),
-  useGroupMemberRole: () => ({ role: control.role, loading: false, retry: control.retryRole }),
+  useGroupMemberRole: () => ({
+    role: control.roleLoading ? null : control.role, loading: control.roleLoading, retry: control.retryRole,
+  }),
   usePendingGroupRequestIds: () => new Set<string>(),
 }));
 vi.mock("../../features/club-preparation/useClubMeeting", () => ({
   useClubMeeting: () => ({
-    data: control.data,
-    loading: false,
-    error: null,
+    data: control.loading ? null : control.data,
+    loading: control.loading,
+    error: control.error,
     reload: control.reload,
     refreshCurrentPage: control.reload,
     loadOlderNotices: control.loadOlderNotices,
@@ -158,6 +164,10 @@ beforeEach(() => {
   localStorage.clear();
   control.role = "member";
   control.data = null;
+  control.error = null;
+  control.loading = false;
+  control.roleLoading = false;
+  control.groupLoading = false;
   control.form = null;
   vi.clearAllMocks();
   control.reload.mockReset().mockResolvedValue(undefined);
@@ -802,6 +812,27 @@ describe("실제 인증 회원의 클럽 모임 동선", () => {
     expect(maps.getByRole("link", { name: "카카오맵" })).toHaveAttribute("href", `https://map.kakao.com/link/search/${encodeURIComponent("사당역 4번 출구")}`);
     expect(maps.getByRole("link", { name: "네이버 지도" })).toHaveAttribute("href", `https://map.naver.com/p/search/${encodeURIComponent("사당역 4번 출구")}`);
   });
+  it("예전 모임의 집결 장소 좌표를 숫자 대신 읽을 수 있는 문구로 보여주고 지도 버튼은 그 좌표를 연다", async () => {
+    const place = "37.12345, 127.12345";
+    const meeting = {
+      ...newClubMeeting(),
+      id: "event",
+      hostId: "test-uid",
+      title: "예전 모임",
+      venue: "outdoor" as const,
+      place,
+      joins: [{ id: "main", place, time: "08:00" }, { id: "second", place: "강변공원", time: "08:30" }],
+      registrations: [{ ...registration, joinId: "main" }],
+      courseSource: { kind: "gpx" as const, name: "a" },
+      courseTrack: { fileName: "a.gpx", distanceKm: 1, points: [{ lat: 37.12345, lon: 127.12345 }, { lat: 37.13, lon: 127.13 }] },
+    };
+    control.data = { eventId: "event", groupId: "club", revision: 1, isHost: true, meeting, members: [{ id: "test-uid", name: "실제 회원" }] };
+    show("detail");
+    expect(await screen.findByText("코스 출발 지점", { selector: ".cp-meeting-place" })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(place);
+    expect(screen.getByText("08:00 · 코스 출발 지점")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "카카오맵" })).toHaveAttribute("href", expect.stringMatching(/,37\.12345,127\.12345$/));
+  });
   it("비회원에게 작성 동작을 제공하지 않는다", async () => {
     control.role = null;
     show("new");
@@ -910,7 +941,7 @@ describe("모임 상세의 읽는 순서", () => {
     await screen.findByText("자리 제안 수락이 종료됐습니다.");
     expect(screen.queryByRole("button", { name: /수락/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/수락 기한/)).not.toBeInTheDocument();
-    expect(control.reload).toHaveBeenCalledOnce();
+    await waitFor(() => expect(control.reload).toHaveBeenCalledOnce());
   });
 
   it.each([true, false])("참석 → 집결·공지 → 참석자 순서로 읽는다 (주최자 %s)", async (isHost) => {
@@ -1080,6 +1111,24 @@ describe("클럽 모임 마무리와 개인 결과", () => {
     expect(vi.mocked(track).mock.calls.filter(([event]) => event === "club_meeting_result_view")).toHaveLength(1);
   });
 
+  it("모임 정보 재조회가 일시 실패해도 열린 크루 카드 대화상자를 유지하고 새 공유 버튼만 숨긴다", async () => {
+    fixture(false, true);
+    control.getRecap.mockResolvedValue({
+      state: "ready", resultRevision: 1, club: { name: "Club", logo: null },
+      meeting: { title: "Weekend ride", date: "2026-12-06" }, verifiedCount: 1,
+      publicRiders: [], nameOnlyRiders: [], hiddenCount: 1,
+    });
+    const { rerenderPage } = show("detail");
+    fireEvent.click(await screen.findByRole("button", { name: "크루 카드 공유" }));
+    fireEvent.click(await screen.findByRole("button", { name: "스토리 9:16" }));
+
+    control.error = new Error("temporarily unavailable");
+    await act(async () => rerenderPage());
+
+    expect(screen.getByRole("button", { name: "스토리 9:16" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "크루 카드 공유" })).not.toBeInTheDocument();
+  });
+
   it.each([
     ["LIVE", ""],
     ["LIVE", "#meeting-notices"],
@@ -1104,6 +1153,38 @@ describe("클럽 모임 마무리와 개인 결과", () => {
 
     expect(await screen.findByText("Weekend ride")).toBeVisible();
     expect(screen.queryByRole("heading", { name: "모임 결과" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["권한 재확인", () => { control.roleLoading = true; }],
+    ["클럽 재조회", () => { control.groupLoading = true; }],
+    ["모임 재조회", () => { control.loading = true; }],
+    ["모임 재조회의 일시 실패", () => { control.data = null; control.error = { code: "functions/unavailable" }; }],
+  ])("작성 중 %s에도 작성 화면을 내리지 않는다", async (_name, reread) => {
+    const data: ClubMeetingSnapshot = { eventId: "event", groupId: "club", revision: 1, isHost: true,
+      meeting: { ...newClubMeeting(), id: "event" }, members: [] };
+    control.data = data;
+    const view = show("edit");
+    const form = await screen.findByRole("button", { name: "서버 저장" });
+    reread();
+    view.rerenderPage();
+    expect(screen.getByRole("button", { name: "서버 저장" })).toBe(form);
+    Object.assign(control, { data, error: null, loading: false, roleLoading: false, groupLoading: false });
+    view.rerenderPage();
+    expect(screen.getByRole("button", { name: "서버 저장" })).toBe(form);
+  });
+
+  it.each([
+    ["회원 자격", () => { control.role = null; }],
+    ["모임 읽기 권한", () => { control.data = null; control.error = { code: "functions/permission-denied" }; }],
+  ])("작성 중 %s을 잃으면 작성 화면을 내린다", async (_name, lose) => {
+    control.data = { eventId: "event", groupId: "club", revision: 1, isHost: true,
+      meeting: { ...newClubMeeting(), id: "event" }, members: [] };
+    const view = show("edit");
+    await screen.findByRole("button", { name: "서버 저장" });
+    lose();
+    view.rerenderPage();
+    expect(screen.queryByRole("button", { name: "서버 저장" })).not.toBeInTheDocument();
   });
 
   it("주최자가 아닌 회원이 수정 화면에 오면 안내 문구를 눌러 모임으로 돌아간다", async () => {

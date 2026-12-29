@@ -13,6 +13,7 @@
 # Usage:
 #   scripts/merge-pr.sh [PR_NUMBER] [options]
 #   scripts/merge-pr.sh --check-args PR_NUMBER [options]
+#   scripts/merge-pr.sh --check-approval PR_NUMBER   # 관리자 승인만 확인 (필요 없음·승인됨 0, 필요 3)
 #
 # Options:
 #   --test-file <path>        Repeatable; scoped tests for JSX-child deletion only (feature→dev).
@@ -38,14 +39,16 @@
 #   - 변경 분류는 AI 리뷰 강도만 결정한다: 제품 코드=full(medium), 툴링=fast(low), 문서=skip.
 #     로컬 검증은 별도로 feature→dev(lint+임베드 격리+변경 영향 테스트+스크립트 계약+타입체크) / dev→main(full) 2단계다.
 #   - AI 리뷰는 npm 게이트와 **병렬** 실행 — 리뷰(수 분)가 크리티컬 패스에서 빠진다.
-#   - base 전진(BEHIND)은 게이트 시작 시 자동으로 origin/base 머지+푸시 — CI 재실행이
-#     로컬 게이트와 겹쳐 돌아 마지막 대기가 짧다.
+#   - 공통 게이트의 통합 모드에서는 PR head로 변경을 분류하고 고정된 통합 커밋에서 실행한다.
+#     ORIDER_GATE_BASE_SHA와 ORIDER_GATE_TREE_SHA는 각각 dev와 통합 커밋의 SHA다.
 set -euo pipefail
 
 DO_MERGE=1
 RUN_REVIEW=1
 ACCEPT_REVIEW_BLOCKERS=""
 PINNED_HEAD="${MERGE_PR_EXPECTED_HEAD_SHA:-}"
+INTEGRATED="${ORIDER_GATE_TREE_SHA:-}"
+EXPECTED_BASE="${ORIDER_GATE_BASE_SHA:-}"
 REVIEW_SCOPE=blockers-only
 REVIEW_RANGE_MODE=delta   # delta(기본)=마지막으로 PASS 한 head 이후만 · full=PR 전체
 SELF_REVIEW_FILE=""
@@ -64,6 +67,7 @@ PREBUILD=0  # MERGE_PR_PREBUILD: 봇이 이 표식으로 --prebuild 지원을 �
 WAIT_CHECKS=1
 KEEP_WORKTREE=0
 CHECK_ARGS=0
+CHECK_APPROVAL=0
 PR_NUM=""
 TEST_FILES=()
 TEST_SCOPE_EVIDENCE=""
@@ -95,6 +99,7 @@ arg_error() {
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --check-args) ;;
+    --check-approval) CHECK_APPROVAL=1 ;;
     --test-file)
       [[ -n "${2:-}" && "${2:-}" != -* ]] || arg_error "--test-file 경로가 필요합니다."
       TEST_FILES+=("$2"); shift ;;
@@ -163,14 +168,91 @@ log() { printf '\n\033[1;36m▶ %s\033[0m\n' "$*"; }
 warn() { printf '  \033[1;33m⚠ %s\033[0m\n' "$*"; }
 die() { printf '\n\033[1;31m✗ %s\033[0m\n' "$*" >&2; exit 1; }
 
+# 제품 원칙 승인 판정. 본 게이트와 --check-approval 이 같이 쓴다.
+INVARIANTS_PATH="docs/product-invariants.md"
+INVARIANTS_PAT='^docs/product-invariants\.md$|^scripts/check-product-invariants(\.test)?\.mjs$'
+
+load_pr_author_admin() {
+  local permission
+  PR_AUTHOR="$(gh pr view "$PR_NUM" --json author -q .author.login)"
+  PR_AUTHOR_ADMIN=0
+  # 404 만 '관리자 아님'이다(봇 작성자). 그 밖의 실패는 확인 실패다.
+  if permission="$(gh api "repos/{owner}/{repo}/collaborators/$PR_AUTHOR/permission" --jq .permission 2>&1)"; then
+    [[ "$permission" != "admin" ]] || PR_AUTHOR_ADMIN=1
+  elif [[ "$permission" != *"(HTTP 404)"* ]]; then
+    die "작성자 $PR_AUTHOR 의 권한 조회 실패: $permission"
+  fi
+}
+
+# 검사·머지 없이 승인만 묻는다. 0=필요 없거나 승인됨, 3=현재 head 의 관리자 승인 필요, 그 밖=확인 실패.
+INVARIANTS_CHANGED=""   # 환경변수 값이 아래 승인 확인으로 들어가지 않게 비운다.
+if [[ "$CHECK_APPROVAL" == 1 ]]; then
+  [[ -n "$PR_NUM" ]] || arg_error "--check-approval 에는 PR 번호가 필요합니다."
+  OIDS="$(gh pr view "$PR_NUM" --json baseRefOid,headRefOid -q '.baseRefOid + " " + .headRefOid')"
+  read -r APPROVAL_BASE_OID HEAD_OID <<<"$OIDS"
+  CHANGED="$(git diff --name-only --no-renames "$APPROVAL_BASE_OID...$HEAD_OID")"
+  INVARIANTS_CHANGED="$(grep -E "$INVARIANTS_PAT" <<<"$CHANGED")" || [[ $? == 1 ]]
+  [[ -n "$INVARIANTS_CHANGED" ]] || exit 0
+  load_pr_author_admin
+  [[ "$PR_AUTHOR_ADMIN" != 1 ]] || exit 0
+fi
+
+# 승인자도 관리자여야 하고, 그 승인은 지금 머지할 head 에 대한 것이어야 한다(승인 뒤 커밋 추가 차단).
+# 리뷰어별 최신 리뷰(COMMENTED 제외)만 본다 — 나중에 변경 요청으로 바꾼 승인은 무효.
+# 배치 유지: 승인 계약 테스트가 이 함수부터 바로 아래 if 까지를 잘라 실행하므로 사이에 코드를 넣지 않는다.
+admin_approver_for_head() {
+  local approver approvers permission
+  approvers="$(gh api --paginate "repos/{owner}/{repo}/pulls/$PR_NUM/reviews" \
+      --jq '.[] | select(.state != "COMMENTED") | [.user.login, .state, .commit_id] | @tsv' \
+      | awk -F'\t' '{ latest[$1] = $2 "\t" $3 } END { for (u in latest) print u "\t" latest[u] }' \
+      | awk -F'\t' -v head="$HEAD_OID" '$2 == "APPROVED" && $3 == head { print $1 }')" || return 1
+  for approver in $approvers; do
+    if permission="$(gh api "repos/{owner}/{repo}/collaborators/$approver/permission" --jq .permission 2>&1)"; then
+      [[ "$permission" != "admin" ]] || { echo "$approver"; return 0; }
+    elif [[ "$permission" != *"(HTTP 404)"* ]]; then
+      echo "승인자 $approver 의 권한 조회 실패: $permission" >&2
+      return 1
+    fi
+  done
+  return 0
+}
+if [[ -n "$INVARIANTS_CHANGED" ]]; then
+  INVARIANTS_APPROVER="$(admin_approver_for_head)"
+  [[ -z "$INVARIANTS_APPROVER" ]] || exit 0
+  echo "제품 원칙 변경: head $HEAD_OID 의 관리자 승인이 필요합니다."
+  exit 3
+fi
+
 # 사전 검사(--prebuild)는 린트와 타입체크만 돈다. 테스트는 머지 회차가 검증한다.
-PREBUILD_STEPS='^(ESLint budget|TypeScript typecheck)$'
+PREBUILD_STEPS='^(ESLint budget|TypeScript typecheck|게이트 계약 시험)$'
+# 공통 엔진이 없거나 입력을 확인할 수 없으면 원래 검사를 실행한다.
+stage_record() {
+  local action="$1" digest="$2"; shift 2
+  local engine="${ORIDER_PROMOTION_PYTHON:-$HOME/.orider/promotion/current/bin/python}"
+  [[ -x "$engine" ]] || return 1
+  "$engine" -I -m orider_gate.stage "$action" "$digest" FE "$PR_NUM" "$BASE_OID" "$HEAD_OID" "$INTEGRATED" "$@"
+}
+
 run_step() {
   local desc="$1" pat="$2"; shift 2
   local logf rc
   if [[ "$PREBUILD" == 1 ]] && ! grep -qE "$PREBUILD_STEPS" <<<"$desc"; then
     printf '  ⏭ 사전 검사 생략: %s (머지 회차에서 실행)\n' "$desc"
     return 0
+  fi
+  local digest=""
+  if [[ "$GATE_TIER" == feature && "$GATE_SCOPE" == product && -n "$INTEGRATED" &&
+        -n "${ORIDER_GATE_PYTHON:-}" && "$DO_MERGE" == 0 ]]; then
+    if [[ -n "${ORIDER_GATE_NO_CACHE:-}" ]]; then
+      stage_record forget - "$@" >/dev/null || warn "$desc 이전 기록 삭제 불가"
+    else
+      digest="$(stage_record lookup - "$@")" || digest=""
+    fi
+    if [[ "$digest" == hit ]]; then
+      printf '  ↻ 같은 입력으로 통과한 단계 재사용: %s\n' "$desc"
+      GATE_STEPS+=("$desc (재사용)")
+      return 0
+    fi
   fi
   logf="$(mktemp -t orider-merge-gate)"
   rc=0
@@ -180,6 +262,9 @@ run_step() {
     grep '^Vitest timeout retry ' "$logf" || true
   fi
   [[ "$rc" -eq 0 ]] || { echo "  로그: $logf"; die "$desc 실패 — 머지 중단"; }
+  if [[ "$digest" =~ ^[a-f0-9]{64}$ ]] && ! grep -q '^Vitest timeout retry ' "$logf"; then
+    stage_record pass "$digest" "$@" || warn "$desc 재사용 기록 생략"
+  fi
   rm -f "$logf"
   GATE_STEPS+=("$desc")
 }
@@ -188,7 +273,7 @@ run_gate_vitest() {
   local report rc=0
   report="$(mktemp -t orider-vitest-retry)" || return 1
   node scripts/gate-vitest.mjs "$report" "$@" || rc=$?
-  if [[ -s "$report" ]]; then
+  if [[ -s "$report" && "$DO_MERGE" == 1 ]]; then
     gh pr comment "$PR_NUM" --body-file "$report" >/dev/null || {
       echo "Vitest 시간 초과 재시도 PR 댓글 실패 (기록: $report)" >&2
       return 1
@@ -213,7 +298,9 @@ assert_local_head_matches_pr() {
   [[ -n "$HEAD_OID" ]] || die "$where: PR head SHA를 확인하지 못했습니다."
   [[ -z "$PINNED_HEAD" || "$HEAD_OID" == "$PINNED_HEAD" ]] \
     || die "$where: PR head(${HEAD_OID:0:12})가 고정한 head(${PINNED_HEAD:0:12})와 다릅니다."
-  if [[ "$local_head" != "$HEAD_OID" ]]; then
+  if [[ -n "$INTEGRATED" ]]; then
+    [[ "$local_head" == "$INTEGRATED" ]] || die "$where: 로컬 통합 커밋이 변경되었습니다."
+  elif [[ "$local_head" != "$HEAD_OID" ]]; then
     die "$where: 로컬 HEAD(${local_head:0:8})와 PR head(${HEAD_OID:0:8})가 다릅니다. git fetch/pull 또는 push 후 재실행하세요."
   fi
 }
@@ -390,24 +477,35 @@ PR_URL="$(json_field "$META" url)"
 
 [[ "$STATE" == "OPEN" ]] || die "PR #$PR_NUM 상태가 OPEN이 아닙니다: $STATE"
 [[ "$IS_DRAFT" != "true" ]] || die "PR #$PR_NUM 이 draft입니다."
-[[ -n "$BASE" ]] || BASE=main
+[[ -n "$BASE" ]] || die "PR 기준 브랜치 누락"
+# GitHub 의 baseRefOid 는 base 브랜치가 전진해도 따라오지 않는다. 원격 브랜치 끝을 직접 읽는다.
+remote_base_oid() {
+  local out
+  out="$(git ls-remote origin "refs/heads/$BASE")" || return 1
+  out="${out%%[[:space:]]*}"
+  [[ "$out" =~ ^[0-9a-f]{40}$ ]] || return 1
+  printf '%s' "$out"
+}
+
+BASE_OID="$(remote_base_oid)" || die "기준 브랜치 조회 실패"
+if [[ -n "$INTEGRATED$EXPECTED_BASE" ]]; then
+  [[ "$BASE" == dev && "$HEADREF" != dev && "$HEADREF" != sync/promotion-* &&
+     "$EXPECTED_BASE" == "$BASE_OID" && -n "$PINNED_HEAD" && -n "$INTEGRATED" ]] \
+    || die "통합 모드는 dev 기능 PR과 고정된 base·head·통합 커밋이 필요합니다."
+fi
+
+if [[ ${ORIDER_GATE_RECEIPT+x} ]]; then
+  [[ "$ORIDER_GATE_RECEIPT" == /* && -n "$INTEGRATED" && "$HEADREF" != promote/* &&
+     "$DO_MERGE" == 1 && "$RUN_REVIEW" == 0 && "$KEEP_WORKTREE" == 1 &&
+     "$REQUIRE_VISUAL_CHECK" == 1 && "$WAIT_CHECKS" == 1 && "$DO_BUILD" == 1 &&
+     "$RUN_E2E" == 0 && ${#TEST_FILES[@]} == 0 ]] \
+    || die "검사 기록은 통합 기능 PR의 최종 머지에서만 사용합니다."
+fi
 
 # dev 통합 브랜치 규칙. GitHub free-plan 저장소에서도 main 직접 머지를 이 래퍼가 차단한다.
 # main-promote-guard.yml은 잘못 열린 PR에 즉시 빨간 신호를 주는 서버측 보조 안전망이다.
 if [[ "$BASE" == "main" && "$HEADREF" != "dev" && "$HEADREF" != promote/snapshot-* && "$HEADREF" != hotfix/* ]]; then
   die "main 으로의 머지는 dev 승격, promote/snapshot-* 스냅샷 승격 또는 hotfix/* 만 허용됩니다 (현재 head=${HEADREF:-<unknown>}). feature는 'gh pr create --base dev'로 PR 하세요."
-fi
-
-# 스냅샷 승격은 시작 시점의 dev 커밋 하나로 고정된다. 이름의 SHA 와 다른 커밋이 올라왔거나
-# dev 에 없는 커밋이면 리뷰하지 않은 내용이 섞인 것이므로 멈춘다.
-if [[ "$BASE" == "main" && "$HEADREF" == promote/snapshot-* ]]; then
-  [[ "$HEADREF" =~ ^promote/snapshot-[0-9]{8}t[0-9]{6}z-([0-9a-f]{8})$ ]] \
-    || die "스냅샷 승격 브랜치 이름 형식이 아닙니다: $HEADREF (scripts/start-promotion-snapshot.sh 로 만드세요)"
-  [[ "${HEAD_OID:0:8}" == "${BASH_REMATCH[1]}" ]] \
-    || die "스냅샷 브랜치 head(${HEAD_OID:0:12})가 고정한 커밋(${BASH_REMATCH[1]})과 다릅니다 — 스냅샷을 새로 만드세요."
-  git fetch origin refs/heads/dev:refs/remotes/origin/dev --quiet
-  git merge-base --is-ancestor "$HEAD_OID" origin/dev \
-    || die "스냅샷 커밋 ${HEAD_OID:0:12} 이 현재 dev 에 없습니다."
 fi
 
 if [[ -n "$(git status --porcelain)" ]]; then
@@ -429,49 +527,69 @@ if [[ -n "$ACCEPT_REVIEW_BLOCKERS" ]]; then
   done
 fi
 
-# ── BEHIND 자동 갱신 ──────────────────────────────────────────────────────────
-# base 전진으로 BEHIND 면 지금 origin/$BASE 를 머지해 푸시한다 — 로컬 게이트가 갱신된
-# 코드 기준으로 돌고 CI 재실행도 병렬로 진행돼, 게이트 전부 통과 후 BEHIND 로 죽어
-# 수동 갱신+전체 재실행하던 낭비(#227 사례)가 없어진다.
-if [[ "$MERGE_STATE" == "BEHIND" ]]; then
+# 공통 게이트는 스냅샷만 검사한다. 기존 자동 갱신은 head를 고정하지 않은 직접 머지에만 적용한다.
+git fetch origin "$BASE" --quiet || die "기준 브랜치 조회 실패"
+[[ "$(git rev-parse "origin/$BASE")" == "$BASE_OID" ]] || die "기준 브랜치가 변경되었습니다."
+# 승격만 설치된 공통 엔진에 위임한다. hotfix와 이력 동기화는 웹 정책을 따른다.
+promotion_gate() {
+  local command="$1" python="${ORIDER_PROMOTION_PYTHON:-$HOME/.orider/promotion/current/bin/python}"
+  shift
+  "$python" -I -m orider_gate.promotion "$command" FE "$PR_NUM" "$BASE_OID" "$HEAD_OID" "$HEADREF" "$@"
+}
+
+PROMOTION=0
+if [[ "$BASE" == main && ( "$HEADREF" == dev || "$HEADREF" == promote/snapshot-* ) ]]; then
+  PROMOTION=1
+  [[ "$(gh repo view --json nameWithOwner -q .nameWithOwner)" == miranae/orider-web ]] || die "승격 대상 저장소 불일치"
+  git fetch origin refs/heads/dev:refs/remotes/origin/dev --quiet
+  # 대기 뒤에는 기존 승격 사전 검사로 main과 head를 다시 확인한다.
+  slot_python="${ORIDER_PROMOTION_PYTHON:-$HOME/.orider/promotion/current/bin/python}"
+  if ! IFS= read -r slot_ready < <(exec "$slot_python" -I -m orider_gate.slot hold FE "$PR_NUM" "$$") || [[ "$slot_ready" != READY ]]; then
+    die "공통 승격 슬롯 확보 실패"
+  fi
+  promotion_gate check || die "공통 승격 게이트 사전 검사 실패"
+fi
+if [[ -n "$INTEGRATED" ]]; then
+  snapshot_python="${ORIDER_GATE_PYTHON:-${ORIDER_PROMOTION_PYTHON:-$HOME/.orider/promotion/current/bin/python}}"
+  "$snapshot_python" -I -m orider_gate.snapshot FE "$PR_NUM" "$BASE" "$BASE_OID" "$HEAD_OID" "$INTEGRATED" \
+    || die "공통 통합 커밋 검증 실패"
+  GATE_NOTES+=("로컬 통합 검사: $INTEGRATED")
+elif [[ "$MERGE_STATE" == "BEHIND" ]]; then
+  [[ "$DO_MERGE" == 1 ]] || die "--no-merge: BEHIND 상태에서 브랜치를 변경하지 않습니다."
   [[ -z "${PINNED_HEAD:-}" ]] || die "고정 head가 BEHIND 상태입니다. 브랜치 갱신 후 새 head로 게이트를 실행하세요."
   # A promotion head is a long-lived branch: update it only through a reviewed PR.
   case "$HEADREF" in
     main|dev|promote/snapshot-*) die "보호 통합 브랜치·고정 스냅샷은 자동 push하지 않습니다. 정상 동기화 PR, 새 스냅샷 또는 main 기반 hotfix PR을 사용하세요." ;;
   esac
   log "base 전진 감지(BEHIND) — origin/$BASE 자동 머지 후 푸시"
-  git fetch origin "$BASE" --quiet || true
-  git merge "origin/$BASE" --no-edit --quiet \
+  git merge "$BASE_OID" --no-edit --quiet \
     || die "origin/$BASE 자동 머지 충돌 — 수동 해결 후 재실행하세요"
   git push --quiet origin "HEAD:$HEADREF" || die "갱신 커밋 푸시 실패"
   HEAD_OID="$(git rev-parse HEAD)"
   echo "  갱신 완료: headSha=${HEAD_OID:0:12} (CI 재실행 시작)"
 fi
 
-git fetch origin "$BASE" --quiet || true
-CHANGED="$(git diff --name-only "origin/$BASE...HEAD" 2>/dev/null || true)"
+CHANGED="$(git diff --name-only --no-renames "$BASE_OID...$HEAD_OID")" || die "PR 변경 파일 조회 실패"
 
 # 제품 원칙(문서·기계 검사)을 바꾸는 PR 은 저장소 관리자의 GitHub 승인이 있어야 머지한다.
 # 관리자 본인이 올린 PR 은 스스로 승인할 수 없으므로 예외. 판정은 머지 직전 메타데이터로 다시 한다.
-INVARIANTS_PATH="docs/product-invariants.md"
 ADR_DIR="docs/adr"
-INVARIANTS_PAT='^docs/product-invariants\.md$|^scripts/check-product-invariants(\.test)?\.mjs$'
-INVARIANTS_CHANGED="$(grep -E "$INVARIANTS_PAT" <<<"$CHANGED" || true)"
+INVARIANTS_CHANGED="$(grep -E "$INVARIANTS_PAT" <<<"$CHANGED")" || [[ $? == 1 ]]
 PR_AUTHOR_ADMIN=0
 if [[ -n "$INVARIANTS_CHANGED" ]]; then
-  PR_AUTHOR="$(gh pr view "$PR_NUM" --json author -q .author.login)"
-  [[ "$(gh api "repos/{owner}/{repo}/collaborators/$PR_AUTHOR/permission" --jq .permission 2>/dev/null || true)" == "admin" ]] && PR_AUTHOR_ADMIN=1
+  load_pr_author_admin
   echo "  제품 원칙 변경: $(tr '\n' ' ' <<<"$INVARIANTS_CHANGED")(작성자 $PR_AUTHOR, 관리자=$PR_AUTHOR_ADMIN)"
 fi
 if [[ -z "$CHANGED" ]]; then
-  warn "origin/$BASE...HEAD 변경 파일이 비어 있습니다. PR head가 현재 checkout과 다른지 확인하세요."
+  # 승격 후의 이력 전용 동기화는 동일한 트리를 사용하며 머지 직전 부모와 트리를 별도 검증한다.
+  [[ "$BASE" == dev && "$HEADREF" == sync/promotion-* ]] || die "PR 변경 파일이 비어 있습니다."
 fi
 
 # 변경 분류 — AI 리뷰 강도를 diff 성격에 맞춘다. 미분류 경로는 안전하게 '코드'.
 #   docs    (docs/·*.md·LICENSE 등)        → 리뷰 생략
 #   tooling (merge gate scripts/schema·.github/) → low reasoning 리뷰
 #   code    (그 외 전부)                   → 풀 리뷰
-DOCS_PAT='^docs/|\.md$|^LICENSE|^\.gitignore$|^\.gitattributes$'
+DOCS_PAT='^docs/|\.md$|^LICENSE$|^\.gitignore$|^\.gitattributes$'
 TOOLING_PAT='^scripts/[^/]+\.sh$|^scripts/codex-review-output\.schema\.json$|^scripts/codex-review-external-link\.fixture$|^\.github/'
 code_changes=0; review_mode="skip"
 if [[ -n "$CHANGED" ]]; then
@@ -493,7 +611,7 @@ fi
 if [[ "$REQUIRE_VISUAL_CHECK" == 1 && -n "$CHANGED" ]]; then
   # :(glob) — 'src/**/*.tsx' 가 src/App.tsx 같은 최상위 파일도 매칭하게 한다.
   # 안전 게이트이므로 git diff 실패는 통과가 아니라 중단이다(fail-closed).
-  STYLE_DIFF="$(git diff "origin/$BASE...HEAD" -- ':(glob)src/**/*.tsx' ':(glob)src/**/*.ts' ':(glob)src/**/*.css')" \
+  STYLE_DIFF="$(git diff "$BASE_OID...$HEAD_OID" -- ':(glob)src/**/*.tsx' ':(glob)src/**/*.ts' ':(glob)src/**/*.css')" \
     || die "시각 증빙 게이트: git diff 실패 — origin/$BASE 상태를 확인하세요."
   STICKY_ADDED="$(grep -E '^\+' <<<"$STYLE_DIFF" | grep -cE 'position:\s*["'"'"']?(sticky|fixed)|className=.*(^|[^a-z-])(sticky|fixed)([^a-z-]|$)' || true)"
   if [[ "$STICKY_ADDED" -gt 0 ]]; then
@@ -515,41 +633,34 @@ else
 fi
 [[ "$PREBUILD" == 0 || "$GATE_TIER" == "feature" ]] || die "--prebuild 는 feature→dev PR에만 씁니다."
 
+source scripts/post-merge-check.sh
+GATE_SCOPE="$(gate_scope "$CHANGED" "$GATE_TIER" "$HEADREF")" || die "gate.toml 검증 실패"
+if [[ -z "${ORIDER_GATE_RECEIPT+x}" ]]; then
+  check_review_fixture "$CHANGED" || die "Codex 리뷰 회귀 시험 실패"
+fi
+
 # 명시적 선택은 좁은 JSX 삭제에만 허용한다. 승격/full은 전체 검증을 유지한다.
 if [[ ${#TEST_FILES[@]} -gt 0 ]]; then
   SCOPE_ARGS=()
   for test_file in "${TEST_FILES[@]}"; do SCOPE_ARGS+=(--test-file "$test_file"); done
-  TEST_SCOPE_EVIDENCE="$(node scripts/feature-test-scope.mjs --base "origin/$BASE" --head "$HEAD_OID" --tier "$GATE_TIER" "${SCOPE_ARGS[@]}")" \
+  TEST_SCOPE_EVIDENCE="$(node scripts/feature-test-scope.mjs --base "$BASE_OID" --head "$HEAD_OID" --tier "$GATE_TIER" "${SCOPE_ARGS[@]}")" \
     || die "명시적 테스트 범위 검증 실패 — 기본 --changed 게이트를 사용하세요."
   echo "  test_scope=$TEST_SCOPE_EVIDENCE"
 fi
 
-# 같은 커밋에 대해 GitHub CI 가 이미 통과했다면 로컬 풀 게이트는 같은 일을 한 번 더 하는 것이다.
-# ci.yml 의 check 잡은 lint:budget / quality:budget / check:i18n / check:deploy-config /
-# npm test / build 를 모두 돌고, 로컬 풀 게이트는 그중 lint·quality·test·build 를 반복한다.
-#
-# 안전한 이유: 판정을 "이 PR" 이 아니라 "이 정확한 head SHA" 에 묶고, 머지 직전에 head
-# 불변성을 다시 확인하기 때문이다(커밋이 바뀌면 그 지점에서 중단된다).
-# CI 가 아직 안 끝났거나 실패했으면 예전처럼 로컬에서 돌려 빨리 실패한다.
-# 이름이 "check" 인 성공 체크를 찾는 방식은 취약하다. 다른 앱이나 다른 워크플로가 만든
-# 동명 체크로 로컬 게이트 전체를 생략시킬 수 있다. 그래서 이름이 아니라 워크플로 신원으로
-# 조회한다 — ci.yml 의 실행만 보고, 그 실행이 정확히 이 head SHA 에서 성공했는지 본다.
-# 워크플로 실행이 성공이면 그 안의 check 잡도 성공이다.
-ci_check_conclusion_for_head() {
-  gh api "repos/{owner}/{repo}/actions/workflows/ci.yml/runs?head_sha=${HEAD_OID}&per_page=100" \
-    --jq '[.workflow_runs[]
-           | select(.head_sha == $ENV.HEAD_OID and .path == ".github/workflows/ci.yml")]
-          | if length == 0 then "absent"
-            elif any(.status != "completed") then "pending"
-            elif any(.conclusion == "success") then "success"
-            else "failure" end' 2>/dev/null || echo "absent"
-}
-
+# 변경된 워크플로가 만든 자체 증거로 로컬 검사를 생략하지 않는다.
 SKIP_REDUNDANT_LOCAL_GATE=0
-if [[ "$GATE_TIER" == "full" && "$WAIT_CHECKS" == 1 ]]; then
-  export HEAD_OID
-  case "$(ci_check_conclusion_for_head)" in
-    success) SKIP_REDUNDANT_LOCAL_GATE=1 ;;
+if [[ "$GATE_TIER" == "full" && "$WAIT_CHECKS" == 1 && "$GATE_SCOPE" != gate ]] &&
+    { [[ "$HEADREF" == dev || "$HEADREF" == promote/snapshot-* ]] || git merge-base --is-ancestor "$BASE_OID" "$HEAD_OID"; } &&
+    git diff --quiet "$BASE_OID" "$HEAD_OID" -- .github/workflows/ci.yml; then
+  proof="$(node scripts/merge-check-policy.mjs "$PR_NUM" "$HEAD_OID" ci-proof "$BASE_OID" "$HEADREF")" || die "CI 증거 조회 실패"
+  case "$proof" in
+    success)
+      if [[ "$PROMOTION" == 1 ]]; then
+        # ci-proof가 웹 전체 단계의 성공을 확인한 경우에만 재사용을 요청한다.
+        promotion_gate proof "$GATE_TIER" full || die "공통 승격 게이트의 CI 증빙 검증 실패"
+      fi
+      SKIP_REDUNDANT_LOCAL_GATE=1 ;;
     failure) die "GitHub CI check 가 head ${HEAD_OID:0:12} 에서 실패했습니다. 수정 후 재실행하세요." ;;
   esac
 fi
@@ -604,9 +715,14 @@ if [[ "$RUN_REVIEW" == 1 && "$review_mode" != "skip" ]]; then
     review_effort="low"
   fi
   prepare_codex_review_workspace
+  review_input_rc=0
   if [[ "$BASE" == main ]]; then
     REVIEW_PROMPT_TEXT="$REVIEW_PROMPT" node scripts/promotion-review-input.mjs "$REVIEW_FROM_REV" "$HEAD_OID" \
-      "$REVIEW_METADATA" "$REVIEW_INPUT" "$REVIEW_MAX_INPUT_BYTES" || die "승격 리뷰 입력 분할 실패"
+      "$REVIEW_METADATA" "$REVIEW_INPUT" "$REVIEW_MAX_INPUT_BYTES" || review_input_rc=$?
+    if [[ "$review_input_rc" != 0 ]]; then
+      [[ "$review_input_rc" == 3 && "$PROMOTION" == 1 ]] || die "승격 리뷰 입력 분할 실패"
+      "$slot_python" -I -m orider_gate.review overflow FE "$PR_NUM" "$HEAD_OID" || die "공통 승격 리뷰 한도 판정 실패"
+    fi
   else
   REVIEW_PROMPT_TEXT="$REVIEW_PROMPT" node --input-type=module - "$REVIEW_CONTEXT" "$REVIEW_METADATA" "$REVIEW_DIFF" "$REVIEW_INPUT" "$REVIEW_MAX_INPUT_BYTES" <<'NODE'
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -620,6 +736,15 @@ writeFileSync(output, inputs.length === 1 ? inputs[0] : JSON.stringify({ reviewB
 console.log(`  dependency_review_batches=${inputs.length}`);
 NODE
   fi
+  if [[ "$review_input_rc" == 3 ]]; then
+    # PR 마다 이미 리뷰했으므로 한도를 넘는 승격은 다시 리뷰하지 않는다. 테스트는 그대로 돈다.
+    # hotfix 는 앞선 PR 리뷰가 없어 여기 오지 않고 위에서 실패한다.
+    warn "승격 리뷰 한도 초과 — AI 리뷰 생략"
+    GATE_NOTES+=("AI 리뷰 생략 — 승격 입력이 리뷰 한도 초과")
+    cleanup_review_workspace
+    rm -f "$REVIEW_OUT" "$REVIEW_LOG"
+    review_mode=over-limit
+  else
   chmod 600 "$REVIEW_INPUT"
   assert_trusted_review_input "$REVIEW_DIFF"
   assert_trusted_review_input "$REVIEW_METADATA"
@@ -638,10 +763,17 @@ fs.writeFileSync(path, JSON.stringify({ pr: Number(pr), head, base, baseRef, rev
 NODE
   log "로컬 코드리뷰 시작: Codex → Claude → 자체 리뷰 (mode=$review_mode) — 이후 게이트와 병렬"
   start_ai_review
+  fi
 fi
 
 
-if [[ "$GATE_TIER" == "feature" ]]; then
+if [[ ${ORIDER_GATE_RECEIPT+x} ]]; then
+  "${ORIDER_GATE_PYTHON:?}" -I -m orider_gate.receipt "$ORIDER_GATE_RECEIPT" FE "$PR_NUM" "$BASE" "$BASE_OID" "$HEAD_OID" "$ORIDER_GATE_TREE_SHA" \
+    || die "통합 검사 기록 검증 실패"
+  GATE_STEPS+=("통합 검사 기록 확인 (${INTEGRATED:0:12})")
+elif [[ "$GATE_SCOPE" == gate ]]; then
+  run_step "게이트 계약 시험" "tests |pass |fail |PASS|FAIL" run_gate_contracts
+elif [[ "$GATE_TIER" == "feature" ]]; then
   [[ -d node_modules ]] || die "node_modules 없음 — 'npm ci' 후 재실행하세요."
 
   run_step "ESLint budget" "error|warning|problem" npm run lint:budget
@@ -654,7 +786,7 @@ if [[ "$GATE_TIER" == "feature" ]]; then
       run_gate_vitest test:vitest "${TEST_FILES[@]}"
   else
     run_step "targeted Vitest" "Test Files|Tests |FAIL|passed|failed|No test files" \
-      run_gate_vitest test:vitest --changed "origin/$BASE" --passWithNoTests
+      run_gate_vitest test:vitest --changed "$BASE_OID" --passWithNoTests
   fi
 
   log "Feature→dev 경량 게이트: 스크립트·배포 계약 검증"
@@ -731,6 +863,9 @@ if [[ "$REVIEW_STARTED" == 1 ]]; then
   verdict="$(json_field "$(cat "$REVIEW_OUT")" state)"
   provider="$(json_field "$(cat "$REVIEW_OUT")" provider)"
   if [[ "$verdict" == "BLOCK" ]]; then
+    if [[ "$PROMOTION" == 1 && "$DO_MERGE" == 1 && -z "$BLOCKER_ISSUES" && -n "${ORIDER_PROMOTION_REVIEW_EVENT:-}" ]]; then
+      "$slot_python" -I -m orider_gate.review blocked FE "$PR_NUM" "$HEAD_OID" "$REVIEW_OUT" || die "승격 리뷰 기록 실패"
+    fi
     [[ -n "$BLOCKER_ISSUES" ]] \
       || die "코드 리뷰 BLOCK — 머지 중단 (provider=$provider, evidence=$REVIEW_EVIDENCE_DIR)"
     warn "리뷰 BLOCK 수용 — 지적은 이슈 $BLOCKER_ISSUES 로 기록됨"
@@ -755,7 +890,9 @@ if [[ "$REVIEW_STARTED" == 1 ]]; then
   cp "$REVIEW_OUT" "$REVIEW_RESULT_FILE"
   rm -f "$REVIEW_OUT" "$REVIEW_LOG"
 else
-  [[ "$RUN_REVIEW" == 0 ]] && log "로컬 AI 코드리뷰 생략 (--no-review)" || log "문서 전용 변경 — 로컬 AI 코드리뷰 생략"
+  if [[ "$RUN_REVIEW" == 0 ]]; then log "로컬 AI 코드리뷰 생략 (--no-review)"
+  elif [[ "$review_mode" == over-limit ]]; then log "로컬 AI 코드리뷰 생략 (리뷰 한도 초과)"
+  else log "문서 전용 변경 — 로컬 AI 코드리뷰 생략"; fi
 fi
 
 log "GitHub PR checks 검증 (비차단 검사: CodeQL·DCO)"
@@ -764,16 +901,20 @@ CHECK_WAIT_MODE=no-wait
 node scripts/merge-check-policy.mjs "$PR_NUM" "$HEAD_OID" "$CHECK_WAIT_MODE" \
   || die "GitHub 검사 정책 미통과 — 머지 중단"
 
-META="$(gh pr view "$PR_NUM" --json state,isDraft,headRefOid,reviewDecision,mergeStateStatus,mergeable)"
+assert_snapshot() {
+  [[ "$(json_field "$1" baseRefName)" == "$BASE" && "$(remote_base_oid)" == "$BASE_OID" ]] || die "머지 직전: 기준 브랜치 변경"
+  [[ "$(json_field "$1" headRefName)" == "$HEADREF" && "$(json_field "$1" headRefOid)" == "$HEAD_OID" ]] || die "머지 직전: PR head 변경"
+  assert_local_head_matches_pr "머지 직전"
+}
+META="$(gh pr view "$PR_NUM" --json state,isDraft,headRefOid,headRefName,baseRefName,reviewDecision,mergeStateStatus,mergeable)"
+assert_snapshot "$META"
 STATE="$(json_field "$META" state)"
 IS_DRAFT="$(json_field "$META" isDraft)"
-HEAD_OID="$(json_field "$META" headRefOid)"
 REVIEW_DECISION="$(json_field "$META" reviewDecision)"
 MERGE_STATE="$(json_field "$META" mergeStateStatus)"
 
 [[ "$STATE" == "OPEN" ]] || die "PR #$PR_NUM 상태가 OPEN이 아닙니다: $STATE"
 [[ "$IS_DRAFT" != "true" ]] || die "PR #$PR_NUM 이 draft입니다."
-assert_local_head_matches_pr "머지 직전"
 if [[ "$REVIEW_DECISION" == "CHANGES_REQUESTED" ]]; then
   die "GitHub reviewDecision=CHANGES_REQUESTED — 리뷰 반영 전 머지 중단"
 fi
@@ -783,23 +924,10 @@ fi
 # UNSTABLE만 포괄 허용하지 않는다. 위 정책에서 같은 head의 일반 검사를 모두
 # 통과한 뒤에만 비차단 검사(CodeQL·DCO)에 의한 UNSTABLE을 허용한다.
 [[ "$(json_field "$META" mergeable)" == "MERGEABLE" ]] || die "PR 충돌 또는 mergeable 불명 — 머지 중단"
-if [[ "$MERGE_STATE" != "CLEAN" && "$MERGE_STATE" != "UNSTABLE" ]]; then
+if [[ "$MERGE_STATE" != "CLEAN" && "$MERGE_STATE" != "UNSTABLE" && ! ( -n "$INTEGRATED" && "$MERGE_STATE" == "BEHIND" ) ]]; then
   die "GitHub mergeStateStatus=$MERGE_STATE — 머지 중단"
 fi
 
-# 승인자도 관리자여야 하고, 그 승인은 지금 머지할 head 에 대한 것이어야 한다(승인 뒤 커밋 추가 차단).
-# 리뷰어별 최신 리뷰(COMMENTED 제외)만 본다 — 나중에 변경 요청으로 바꾼 승인은 무효.
-admin_approver_for_head() {
-  local approver
-  for approver in $(gh api --paginate "repos/{owner}/{repo}/pulls/$PR_NUM/reviews" \
-      --jq '.[] | select(.state != "COMMENTED") | [.user.login, .state, .commit_id] | @tsv' \
-      | awk -F'\t' '{ latest[$1] = $2 "\t" $3 } END { for (u in latest) print u "\t" latest[u] }' \
-      | awk -F'\t' -v head="$HEAD_OID" '$2 == "APPROVED" && $3 == head { print $1 }'); do
-    [[ "$(gh api "repos/{owner}/{repo}/collaborators/$approver/permission" --jq .permission 2>/dev/null || true)" == "admin" ]] \
-      && { echo "$approver"; return 0; }
-  done
-  return 0
-}
 if [[ -n "$INVARIANTS_CHANGED" ]]; then
   INVARIANTS_APPROVER=""
   if [[ "$PR_AUTHOR_ADMIN" != 1 ]]; then
@@ -823,13 +951,13 @@ fi
 [[ "$WAIT_CHECKS" == 0 ]] && GATE_NOTES+=("GitHub 검사 완료 대기 생략 (--no-wait)")
 [[ -n "$TEST_SCOPE_EVIDENCE" ]] && GATE_NOTES+=("테스트 범위 지정: $TEST_SCOPE_EVIDENCE")
 GATE_REPORT="$(mktemp -t orider-merge-gate-report)"
-GATE_HEAD="$HEAD_OID" GATE_BASE="$BASE" GATE_BASE_SHA="$(git rev-parse "origin/$BASE")" GATE_TIER_NAME="$GATE_TIER" \
+GATE_HEAD="$HEAD_OID" GATE_BASE="$BASE" GATE_BASE_SHA="$BASE_OID" GATE_TIER_NAME="$GATE_TIER" \
   GATE_RUNNER="$(gh api user --jq .login 2>/dev/null || git config user.name || true)" \
   GATE_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   GATE_STEPS="$(printf '%s\n' "${GATE_STEPS[@]+"${GATE_STEPS[@]}"}")" \
   GATE_NOTES="$(printf '%s\n' "${GATE_NOTES[@]+"${GATE_NOTES[@]}"}")" \
   GATE_SCRIPT_HASH="$(git hash-object scripts/merge-pr.sh)" \
-  GATE_BASE_SCRIPT_HASH="$(git rev-parse "origin/$BASE:scripts/merge-pr.sh" 2>/dev/null || true)" \
+  GATE_BASE_SCRIPT_HASH="$(git rev-parse "$BASE_OID:scripts/merge-pr.sh" 2>/dev/null || true)" \
   GATE_REVIEW_DECISION="$REVIEW_DECISION" GATE_MERGE_STATE="$MERGE_STATE" \
   GATE_RUN_REVIEW="$RUN_REVIEW" GATE_REVIEW_MODE="$review_mode" GATE_REVIEW_RANGE="${REVIEW_RANGE_LABEL:-}" \
   GATE_REVIEW_SCOPE="$REVIEW_SCOPE" \
@@ -850,7 +978,20 @@ if [[ "$BASE" == "dev" && "$HEADREF" == sync/promotion-* ]]; then
     || die "검증된 이력 전용 동기화가 아닙니다. dev 트리/부모/운영 출처를 확인하세요."
   merge_method="--merge"
 fi
-gh pr merge "$PR_NUM" "$merge_method" --match-head-commit "$HEAD_OID" || die "gh pr merge 실패 (충돌/보호 규칙/head SHA 상태 확인)"
+if [[ "$PROMOTION" == 1 ]]; then
+  assert_local_head_matches_pr "승격 머지 직전"
+  merge_method="$(promotion_gate decision)" || die "공통 승격 머지 판정 실패"
+  [[ "$merge_method" == --squash ]] || die "웹 승격의 머지 방식이 잘못됐습니다."
+else
+  assert_snapshot "$(gh pr view "$PR_NUM" --json headRefOid,headRefName,baseRefName)"
+fi
+if [[ ${ORIDER_GATE_RECEIPT+x} ]]; then
+  [[ "$merge_method" == --squash ]] || die "공통 게이트는 squash 머지만 허용합니다."
+  "$ORIDER_GATE_PYTHON" -I -m orider_gate.merge FE "$PR_NUM" "$BASE" "$BASE_OID" "$HEAD_OID" \
+    || die "공통 머지 실패"
+else
+  gh pr merge "$PR_NUM" "$merge_method" --match-head-commit "$HEAD_OID" || die "gh pr merge 실패 (충돌/보호 규칙/head SHA 상태 확인)"
+fi
 
 # Preserve linear protected dev history through a reviewed topic PR, never a direct merge push.
 sync_main_back_to_dev() {

@@ -4,6 +4,7 @@ import { type ClubMeetingSnapshot } from "../../services/clubMeetings";
 import { logClientError } from "../../services/errorLogger";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { useWorldEvent } from "../ride-world/useWorldEvent";
+import { isMeetingAccessDenied } from "./meetingAccessDenied";
 import { useClubMeetingsApi } from "./useClubMeetingsApi";
 
 const RETRY_DELAYS = [1000, 5000, 15_000];
@@ -26,11 +27,11 @@ export function useClubMeeting(
   const worldDisconnect = useRef<(code: number) => void>(() => {});
   const worldPhase = useRef<(phase: string) => void>(() => {});
   const viewer = services.auth?.currentUser;
-  useWorldEvent(groupId && uid && uid === viewer?.uid ? eventId : undefined, viewer, undefined, undefined, {
+  useWorldEvent(groupId && uid && uid === viewer?.uid ? eventId : undefined, viewer, undefined, {
     changed: version => worldChange.current(version),
     disconnected: code => worldDisconnect.current(code),
     phaseChanged: phase => worldPhase.current(phase),
-  }, undefined, false, true);
+  }, false, true);
   const refreshInPlace = useRef<(() => void) | null>(null);
   const refreshCurrentPage = useCallback(() => refreshInPlace.current?.(), []);
   const controller = useRef<((cursor?: string) => Promise<ClubMeetingSnapshot | undefined>) | null>(null);
@@ -154,9 +155,7 @@ export function useClubMeeting(
       } catch (error) {
         if (valid() && generation === identity.generation) {
           const code = String((error as { code?: unknown })?.code ?? "");
-          const reason = (error as { details?: { reason?: unknown } })?.details?.reason;
-          denied = /(?:permission-denied|unauthenticated|not-found)/.test(code) ||
-            (code === "functions/failed-precondition" && reason === "account-deleting");
+          denied = isMeetingAccessDenied(error);
           if (denied) { data = null; stopCompletionRecovery(); }
           failures++;
           const diagnosticCode = /^(?:functions\/)?(?:cancelled|unknown|invalid-argument|deadline-exceeded|not-found|already-exists|permission-denied|resource-exhausted|failed-precondition|aborted|out-of-range|unimplemented|internal|unavailable|data-loss|unauthenticated)$/.test(code)

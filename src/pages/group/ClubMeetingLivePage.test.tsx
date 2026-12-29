@@ -2,7 +2,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { Route, Routes, useNavigationType } from "react-router-dom";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
-import { EmbeddedNavigationContext } from "../../embedded/EmbeddedNavigationContext";
+import { EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "../../embedded/EmbeddedNavigationContext";
 import ClubMeetingLivePage from "./ClubMeetingLivePage";
 const live = vi.hoisted(() => ({value: {data: null, loading: false, error: null as unknown, receivedAt: 0, locationSource: "normal", reload: () => {}}}));
 const auth = vi.hoisted(() => ({user: {uid: "viewer"} as {uid: string} | null, reset: vi.fn()}));
@@ -36,6 +36,23 @@ it("TC-1-11: returning from the embedded live meeting replaces the live entry", 
   </EmbeddedNavigationContext.Provider>, { route: "/ko/embed/clubs/club-1/meetings/m-1/live" });
   fireEvent.click(screen.getByRole("link", { name: "← 모임 상세" }));
   expect(screen.getByTestId("meeting-history")).toHaveTextContent("REPLACE");
+});
+
+it.each([
+  ["/ko/embed/clubs/club-1/meetings/m-1/live", [], true],
+  ["/ko/embed/clubs/club-1/meetings/m-1/live", ["host.webBack.v1"], false],
+  ["/ko/embed/event/e-1/meeting/club-1/m-1/live", [], true],
+  ["/ko/embed/event/e-1/meeting/club-1/m-1/live", ["host.webBack.v1"], false],
+  ["/ko/club/club-1/meetings/m-1/live", ["host.webBack.v1"], true],
+])("%s 에서 호스트 기능 %j 이면 웹 뒤로 링크 표시=%s (#2715)", (route, capabilities, shown) => {
+  renderWithProviders(<EmbeddedHostCapabilitiesContext.Provider value={capabilities}>
+    <Routes>
+      <Route path="/:lang/embed/clubs/:groupId/meetings/:meetingId/live" element={<ClubMeetingLivePage />} />
+      <Route path="/:lang/embed/event/:eventId/meeting/:groupId/:meetingId/live" element={<ClubMeetingLivePage />} />
+      <Route path="/:lang/club/:groupId/meetings/:meetingId/live" element={<ClubMeetingLivePage />} />
+    </Routes>
+  </EmbeddedHostCapabilitiesContext.Provider>, {route});
+  expect(screen.queryByRole("link", {name: "← 모임 상세"}) != null).toBe(shown);
 });
 
 it("로그아웃하면 메모리에 둔 3D 팩을 버린다", () => {

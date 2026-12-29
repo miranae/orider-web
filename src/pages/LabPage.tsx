@@ -126,7 +126,9 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
   const { firestore } = services;
 
   // ── 코스 목록 (내 코스) + URL courseId 직접 로드 ──────────────────────
-  const [courses, setCourses] = useState<CourseLite[]>([]);
+  const [myCourses, setCourses] = useState<CourseLite[]>([]);
+  // URL 로 직접 읽은 코스는 내 코스 목록과 따로 둔다 — 목록이 교체돼도 다시 읽지 않는다(#2710).
+  const [urlCourse, setUrlCourse] = useState<{ uid: string | null; firestore: typeof firestore; course: CourseLite } | null>(null);
   const [selectedId, setSelectedId] = useState<string>("");
   const [failedCourseId, setFailedCourseId] = useState<string | null>(null);
   const [courseRetry, setCourseRetry] = useState(0);
@@ -162,14 +164,25 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
 
   // URL ?courseId= 우선 — 내 코스 아니어도 직접 로드해 옵션에 추가.
   const urlCourseId = presetCourseId ?? searchParams.get("courseId");
+  const directCourse = urlCourse && urlCourse.uid === uid && urlCourse.firestore === firestore && urlCourse.course.id === urlCourseId
+    ? urlCourse.course : null;
+  const isMyCourse = myCourses.some((c) => c.id === urlCourseId);
+  const courses = useMemo(
+    () => directCourse && !isMyCourse ? [directCourse, ...myCourses] : myCourses,
+    [directCourse, isMyCourse, myCourses],
+  );
+  const hasDirectCourse = directCourse !== null;
   useEffect(() => {
     if (!urlCourseId) return;
-    if (courses.some((c) => c.id === urlCourseId)) {
+    if (isMyCourse) {
+      // 내 코스 목록이 정본이다. 목록에서 빠지면(삭제 등) 다시 읽어 확인한다.
+      setUrlCourse(null);
       if (appliedUrlCourseIdRef.current === urlCourseId) return;
       appliedUrlCourseIdRef.current = urlCourseId;
       setSelectedId(urlCourseId);
       return;
     }
+    if (hasDirectCourse) return;
     let cancelled = false;
     const viewer = services.auth.currentUser;
     const isCurrent = () => !cancelled && services.auth.currentUser === viewer;
@@ -185,20 +198,13 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
         appliedUrlCourseIdRef.current = urlCourseId;
         setSelectedId(urlCourseId);
       }
-      setCourses((prev) =>
-        prev.some((c) => c.id === urlCourseId)
-          ? prev
-          : [
-              {
-                id: urlCourseId,
-                name: data.name ?? "",
-                distance: data.distance ?? 0,
-                elevationGain: data.elevationGain ?? 0,
-                elevationProfile: data.elevationProfile,
-              },
-              ...prev,
-            ],
-      );
+      setUrlCourse({ uid, firestore, course: {
+        id: urlCourseId,
+        name: data.name ?? "",
+        distance: data.distance ?? 0,
+        elevationGain: data.elevationGain ?? 0,
+        elevationProfile: data.elevationProfile,
+      } });
     }).catch(error => {
       const current = isCurrent();
       const recovery = prepareFirestoreSessionRecovery(error);
@@ -209,7 +215,7 @@ export default function LabPage({ presetCourseId, embedded = false }: { presetCo
     return () => {
       cancelled = true;
     };
-  }, [firestore, services, urlCourseId, courses, courseRetry, uid]);
+  }, [firestore, services, urlCourseId, isMyCourse, hasDirectCourse, courseRetry, uid]);
 
   const selectedCourse = useMemo(
     () => courses.find((c) => c.id === selectedId) ?? null,

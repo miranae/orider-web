@@ -13,6 +13,7 @@ import { Chip, IconButton, Section, Stat, Text } from "../../theme/components";
 import { ChevronUp, Info } from "lucide-react";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import { Resolvable } from "../redesign";
+import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { FOCUS_TARGETS, bodyInfoHref, thresholdSettingsHref } from "../../services/focusTarget";
 import FtpProgressionCard from "../../features/fitness/components/FtpProgressionCard";
 import BikeFtpDecisionActionPanel from "../../features/fitness/components/BikeFtpDecisionActionPanel";
@@ -62,7 +63,9 @@ export default function BikePerformanceSummaryCard({ part = "all", compact = fal
   const wkgSummary = activeFtp == null
     ? t("mobileFitness.performance.ftpMissing")
     : wkg != null ? `${wkg.toFixed(2)} W/kg` : t("mobileFitness.performance.weightMissing");
-  const wkgFix = activeFtp == null ? { to: thresholdSettingsHref("bike", FOCUS_TARGETS.ftp) } : wkg == null ? { to: bodyInfoHref() } : undefined;
+  // 설정 화면은 웹에만 있어 앱 임베드에서는 용어 설명 그대로 둔다.
+  const inApp = useFirebaseServices().scope === "embedded";
+  const wkgFix = inApp ? undefined : activeFtp == null ? { to: thresholdSettingsHref("bike", FOCUS_TARGETS.ftp) } : wkg == null ? { to: bodyInfoHref() } : undefined;
   const ftpEvidence = activeFtp == null
     ? t("mobileFitness.performance.ftpMissingEvidence")
     : wkg != null ? t("mobileFitness.snapshot.ftpSource") : t("mobileFitness.snapshot.ftpWeightMissing");

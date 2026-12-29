@@ -2,6 +2,7 @@ import IntegratedLoadCard from "./IntegratedLoadCard";
 import { screen, within } from "@testing-library/react";
 import type { BikeThresholdDecisionV2 } from "@shared/types/threshold";
 import { describe, expect, it, vi } from "vitest";
+import { FirebaseServicesProvider, type FirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import FitnessCoachBriefing from "../../features/fitness/components/FitnessCoachBriefing";
 import MobileFitnessPage, { type MobileFitnessData } from "./MobileFitnessPage";
@@ -151,5 +152,15 @@ describe("missing run/swim threshold resolution", () => {
     // 코치 분석은 기준값 카드를 두지 않는다 — 카드가 그려지는 임베드 컨디션 지표에서 본다.
     renderWithProviders(<MobileFitnessPage data={{ ...data, discipline, threshold: null }} part="condition" embedded />);
     expect(screen.getByRole("link", { name: label })).toHaveAttribute("href", expect.stringContaining(href));
+  });
+});
+
+// 앱 컨디션은 `embedded` prop 없이 그려지므로 서비스 범위만으로도 웹 설정 링크를 막는다.
+describe("missing evidence notices in the app", () => {
+  it.each(["bike", "run", "swim"] as const)("offer no web settings link for %s without the embedded prop", (discipline) => {
+    renderWithProviders(<FirebaseServicesProvider services={{ scope: "embedded" } as unknown as FirebaseServices}>
+      <MobileFitnessPage data={{ ...data, discipline, threshold: null }} />
+    </FirebaseServicesProvider>, { route: "/ko/embed/fitness" });
+    expect(Array.from(document.querySelectorAll('a[href*="/settings/"]'), a => a.getAttribute('href') + ' ' + a.textContent)).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-import { activitySummaryTitle, formatActivityDistance } from "../utils/activitySummaryFormat";
+import { activitySummaryTitle, formatRecordDistance } from "../utils/activitySummaryFormat";
 import { useStoredActivitySummaries } from "../hooks/useStoredActivitySummaries";
 import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
 import PlanPeriodReturn from "../features/training/plan/PlanPeriodReturn";
@@ -28,7 +28,7 @@ import { useTrainingLogSearch } from "../features/training/log/useTrainingLogSea
 import MobileLogPage from "../components/mobile/MobileLogPage";
 import SportFilterTabs from "../components/mobile/SportFilterTabs";
 import ImportActivityModal from "../components/mobile/ImportActivityModal";
-import { getDiscipline } from "../utils/disciplineFilter";
+import { getDiscipline, getDisciplineColor } from "../utils/disciplineFilter";
 import { countableActivities, isAbnormalActivity } from "../utils/activitySanity";
 import { acceptedPhysicalActivities, estimateActivityTss, sumAcceptedActivityTss } from "../utils/estimateTSS";
 import { planDayKey, planCalendarDate, planMonthBounds } from "@shared/training/planDate";
@@ -246,8 +246,8 @@ export function LogDayCell({ activities, plans, isToday, isCurrentMonth, dayNum,
         );
       })}
       {visible.map((a) => {
-        const color = sportColor(a.type);
-        const distance = formatActivityDistance(storedSummary(a).distance, getDiscipline(a.type))?.text ?? "—";
+        const color = getDisciplineColor(getDiscipline(a.type));
+        const distance = formatRecordDistance(a.type, storedSummary(a).distance)?.text ?? "—";
         const { value: tss, estimated: tssEstimated } = estimateActivityTss(a, ftp);
         const abnormal = isAbnormalActivity(a) ? t("activity:stat.dataWarning") : null;
         return (
@@ -511,7 +511,8 @@ export default function TrainingLogPage({ recordsOnly = false }: { recordsOnly?:
   const planOverlayRead = usePlanRecordOverlay(recordsOnly ? undefined : user?.uid, sportFilter);
   const planOverlay = recordsOnly ? { ...planOverlayRead, state: "ready" as const, plans: NO_PLANS } : planOverlayRead;
   // 부하 미확인 문구를 누르면 그 종목의 부하 기준값 칸(FTP·역치 페이스·CSS)으로 간다. 전체 보기면 훈련 설정으로.
-  const loadFix = { to: sportFilter === "all" ? "/settings/training" : loadThresholdHref(sportFilter) };
+  // 두 곳 모두 웹 설정에만 있다 — 앱 임베드에서는 글자 그대로.
+  const loadFix = embedded ? undefined : { to: sportFilter === "all" ? "/settings/training" : loadThresholdHref(sportFilter) };
   const planByMonth = planOverlay.plans;
   const setSportFilter = (sport: string) => {
     const next = new URLSearchParams(importParams);

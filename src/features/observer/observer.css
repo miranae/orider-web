@@ -118,7 +118,7 @@
   .observer-bottom { grid-template-columns: minmax(0, 1fr); grid-template-areas: "attribution" "rider"; gap: var(--space-0-5); }
   .observer-rider { min-width: 0; padding: 0 var(--space-1); }
   /* 두 줄: 순위·이름 / 격차·파워, 오른쪽에 큰 속도 */
-  .observer-rider-info { display: grid; flex: 1; min-width: 0; grid-template-columns: auto auto auto auto minmax(0, 1fr); grid-template-areas: "rank chip name name speed" "rank chip gap power speed"; justify-content: stretch; gap: 0 var(--space-2); }
+  .observer-rider-info { display: grid; flex: 1; min-width: 0; grid-template-columns: auto auto auto auto auto minmax(0, 1fr); grid-template-areas: "rank chip name name name speed" "rank chip gap power heart speed"; justify-content: stretch; gap: 0 var(--space-2); }
   .observer-rider-rank { grid-area: rank; }
   .observer-rider-info > i { grid-area: chip; }
   .observer-rider-name { grid-area: name; flex-direction: row; align-items: baseline; gap: var(--space-1); }
@@ -128,6 +128,7 @@
   .observer-rider dd { font-size: var(--fs-xs); }
   .observer-rider-gap { grid-area: gap; }
   .observer-rider-power { grid-area: power; }
+  .observer-rider-heart { grid-area: heart; }
   .observer-rider .observer-speed { grid-area: speed; justify-self: end; align-self: center; }
   .observer-rider .observer-speed dd { font-size: var(--fs-2xl); }
   .observer-strip { height: 1.25rem; margin-inline: calc(var(--space-1) * -1); }

@@ -19,6 +19,6 @@ export function spectatorPeople(snapshot: MeetingSpectatorSnapshot, now: number,
   return people.sort((a, b) => (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER));
 }
 export function spectatorStatus(status: string, en: boolean) {
-  const words: Record<string, [string, string]> = {WAITING: ["출발 대기", "Waiting to start"], LOCATION_PENDING: ["위치 대기", "Waiting for position"], RIDING: ["주행 중", "Riding"], STOPPED: ["정지", "Stopped"], LOST_SIGNAL: ["수신 지연", "Signal delayed"], FINISHED: ["주행 완료", "Finished"], DNF: ["중도 종료", "DNF"]};
+  const words: Record<string, [string, string]> = {WAITING: ["출발 대기", "Waiting to start"], LOCATION_PENDING: ["위치 대기", "Waiting for position"], RIDING: ["주행 중", "Riding"], STOPPED: ["정지", "Stopped"], LOST_SIGNAL: ["수신 지연", "Signal delayed"], UNKNOWN: ["상태 모름", "Status unknown"], FINISHED: ["주행 완료", "Finished"], DNF: ["중도 종료", "DNF"]};
   return words[status]?.[en ? 1 : 0] ?? status;
 }

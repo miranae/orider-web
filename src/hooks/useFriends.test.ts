@@ -119,6 +119,32 @@ describe("useFriends", () => {
     }
   });
 
+  it("re-reads on the first revision so a change made during the initial load is not missed", async () => {
+    resetRuntimeConfigForTests({ firebaseProjectId: "miranae-orider-g1", worldAccountSignalsEnabled: true });
+    try {
+      simulateLogin({ uid: "uid-1" });
+      const path = "users/uid-1/sent_friend_requests";
+      const reads = vi.mocked(getDocsFromServer);
+      reads.mockClear();
+      let finishInitial!: () => void;
+      // 마운트 조회가 아직 끝나지 않았고, 그 결과에는 새 요청이 없다.
+      reads.mockImplementation((async (reference: { _collectionPath: string }) => {
+        const initial = reference._collectionPath === path && reads.mock.calls.filter(([ref]) => (ref as unknown as { _collectionPath: string })._collectionPath === path).length === 1;
+        if (initial) await new Promise<void>(resolve => { finishInitial = resolve; });
+        return { docs: initial || reference._collectionPath !== path ? [] : [{ id: "late", data: () => ({ targetNickname: "Late" }) }] };
+      }) as never);
+      const { result } = renderHook(() => useFriends(), { wrapper });
+      await waitFor(() => expect(finishInitial).toBeDefined());
+      const receive = vi.mocked(followWorldSignal).mock.lastCall![2];
+      act(() => { receive({ v: 1, type: "friend-list_signal", list: "sent", revision: "1767590000:000000001" }); });
+      await act(async () => finishInitial());
+      await waitFor(() => expect(result.current.sentRequests.map(row => row.targetId)).toEqual(["late"]));
+    } finally {
+      vi.mocked(getDocsFromServer).mockReset();
+      resetRuntimeConfigForTests();
+    }
+  });
+
   it("uses the first home feed signal as a baseline and reports a later revision only", async () => {
     resetRuntimeConfigForTests({ firebaseProjectId: "miranae-orider-g1", worldAccountSignalsEnabled: true });
     try {

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import enCoach from "../../i18n/resources/en/coach.json";
 import type { CoachAnswerBlock, CoachAnswerDocument, CoachDisplayValue, CoachEvidenceRecord, CoachUnit, CoachV2Response } from "../../services/coachV2Contract";
 import { MemoryRouter } from "react-router-dom";
+import { FirebaseServicesProvider, type FirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { CoachAnswerDocumentView, dataGapHref, supportedAnswerBlockKinds } from "./CoachAnswerDocument";
 
 function fixture() {
@@ -310,7 +311,7 @@ describe("CoachAnswerDocumentView", () => {
     const legacyToggle = screen.getByRole("button", { name: "차트와 표로 보기" });
     expect(legacyToggle).toHaveClass("ds-btn--icon-only"); expect(legacyToggle).toHaveAttribute("title", "차트와 표로 보기");
     expect(legacyToggle).toHaveTextContent(""); expect(legacyToggle).toHaveAttribute("aria-expanded", "false");
-    expect(legacyToggle.parentElement).toContainElement(screen.getByRole("heading", { name: "서버 정본 추세" }));
+    expect(legacyToggle.parentElement).toContainElement(screen.getByRole("heading", { name: "운동 부하 추세" }));
     await userEvent.click(legacyToggle);
     expect(legacyToggle).toHaveAccessibleName("차트와 표 접기"); expect(legacyToggle).toHaveAttribute("title", "차트와 표 접기");
     expect(legacyToggle).toHaveAttribute("aria-expanded", "true");
@@ -503,7 +504,7 @@ describe("CoachAnswerDocumentView", () => {
     expect(documentElement().querySelector(`[data-evidence-id="${goalTarget.evidenceId}"]`)).toHaveTextContent(/48\s*점/);
     expect(screen.queryByText("달성")).not.toBeInTheDocument();
     expect(screen.queryByText("진행 중")).not.toBeInTheDocument();
-    expect(screen.queryByText("7일 전 정본 일마감")).not.toBeInTheDocument();
+    expect(screen.queryByText("7일 전 마감 값")).not.toBeInTheDocument();
     expect(screen.queryByRole("img", { name: "서버가 제공한 시계열의 추세 차트" })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "차트와 표로 보기" }));
@@ -539,7 +540,7 @@ describe("CoachAnswerDocumentView", () => {
     const action = vi.fn();
     const view = render(<CoachAnswerDocumentView response={response} locale="ko-KR" onAction={action} />);
     const comparison = screen.getByRole("table", { name: "현재 상태 비교" });
-    expect(within(comparison).getByRole("columnheader", { name: "7일 전 정본 일마감" })).toBeInTheDocument();
+    expect(within(comparison).getByRole("columnheader", { name: "7일 전 마감 값" })).toBeInTheDocument();
     expect(within(comparison).getByRole("row", { name: /CTL/ })).toHaveTextContent(/46\s*점51\s*점\+5\s*점/);
     expect(screen.getByText("아직 미달성")).toBeInTheDocument();
     expect(screen.getByText("생산적 부하")).toBeInTheDocument();
@@ -547,9 +548,9 @@ describe("CoachAnswerDocumentView", () => {
     expect(screen.getByText("productive_load · policy_2026").closest('details')).not.toHaveAttribute('open');
     const typedToggle = screen.getByRole("button", { name: "차트와 표로 보기" });
     expect(typedToggle).toHaveClass("ds-btn--icon-only"); expect(typedToggle).toHaveTextContent("");
-    expect(typedToggle.parentElement).toContainElement(screen.getByRole("heading", { name: "서버 정본 추세" }));
+    expect(typedToggle.parentElement).toContainElement(screen.getByRole("heading", { name: "운동 부하 추세" }));
     await userEvent.click(typedToggle);
-    expect(screen.getByRole("table", { name: "주간 정본 CTL·ATL·Form" })).toHaveTextContent("2026-07-06");
+    expect(screen.getByRole("table", { name: "주간 CTL·ATL·Form" })).toHaveTextContent("2026-07-06");
     expect(screen.getByRole("img", { name: "서버가 제공한 시계열의 추세 차트" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "차트와 표 접기" })).toHaveAttribute("aria-expanded", "true");
     const driver = screen.getByRole("button", { name: "Dynamic Ride" }).closest('li')!;
@@ -566,7 +567,7 @@ describe("CoachAnswerDocumentView", () => {
     expect(within(chartView.container).queryByRole("button", { name: "차트와 표로 보기" })).not.toBeInTheDocument();
     chartView.unmount();
     const tableView = render(<CoachAnswerDocumentView response={response} responseFormat="table" locale="ko-KR" onAction={action} />);
-    expect(within(tableView.container).getByRole("table", { name: "주간 정본 CTL·ATL·Form" })).toBeInTheDocument();
+    expect(within(tableView.container).getByRole("table", { name: "주간 CTL·ATL·Form" })).toBeInTheDocument();
     expect(within(tableView.container).queryByRole("img", { name: "서버가 제공한 시계열의 추세 차트" })).not.toBeInTheDocument();
   });
 });
@@ -613,5 +614,16 @@ describe("data_gap resolution links", () => {
     expect(links[0]).toHaveAttribute("href", expect.stringContaining("/settings/training?sport=run&focus=threshold-pace"));
     expect(links[1]).toHaveAttribute("href", expect.stringContaining("/settings/connections"));
     expect(screen.getByText("회복 준비도").closest("a")).toBeNull();
+  });
+
+  it("keeps every missing metric name as plain text inside the app embed", async () => {
+    await i18n.changeLanguage("ko");
+    const { response, document, base } = fixture();
+    document.blocks = [{ ...base("gap"), kind: "data_gap", reasonCodes: ["missing_metric"], missingMetricIds: ["tss", "activity_count"] }];
+    render(<MemoryRouter><FirebaseServicesProvider services={{ scope: "embedded" } as FirebaseServices}>
+      <CoachAnswerDocumentView response={response} locale="ko-KR" onAction={vi.fn()} discipline="run" />
+    </FirebaseServicesProvider></MemoryRouter>);
+    expect(screen.getByRole("status")).toHaveTextContent("활동 횟수");
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });

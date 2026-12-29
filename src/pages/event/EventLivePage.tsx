@@ -1,6 +1,6 @@
 import Avatar from "../../components/Avatar";
 import { useEmbeddedBackTo, useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
-import { isLocalWorldEventEnabled, useWorldEvent, type WorldViewport } from "../../features/ride-world/useWorldEvent";
+import { isLocalWorldEventEnabled, useWorldEvent } from "../../features/ride-world/useWorldEvent";
 import "../EventControls.css";
 import GlossaryProvider from "../../components/common/GlossaryProvider";
 import GlossaryText from "../../components/common/GlossaryText";
@@ -33,6 +33,8 @@ import {
 } from "../../utils/firestoreSessionRecovery";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import EventObserverMap from "../../features/event/observer/EventObserverMap";
+import { useWorldSensors } from "../../features/event/observer/useWorldSensors";
+import { observerId } from "../../features/event/observer/eventObserver";
 import { useEventWorldAccess } from "../../features/event/observer/useEventWorldAccess";
 import ObserverSwitch from "../../features/event/observer/ObserverSwitch";
 import { toObserverCourse } from "../../features/event/observer/eventObserver";
@@ -164,11 +166,15 @@ function RiderCard({
   loc,
   totalDistKm,
   color,
+  heartRate,
+  power,
   onUnfollow,
 }: {
   loc: SnapshotLocation;
   totalDistKm: number;
   color: string;
+  heartRate: number | null | undefined;
+  power: number | null | undefined;
   onUnfollow: () => void;
 }) {
   const { t } = useTranslation("event");
@@ -272,7 +278,8 @@ function RiderCard({
         {[
           [t("liveView.speed"), loc.speed != null && loc.speed > 0 ? loc.speed.toFixed(1) : "—", "km/h"],
           [t("liveView.activityTime"), formatDuration(loc.durationSec), t("liveView.durationUnit")],
-          [t("liveView.heartRate"), loc.hr != null && loc.hr > 0 ? String(loc.hr) : "—", "bpm"],
+          [t("liveView.heartRate"), heartRate != null && heartRate > 0 ? String(heartRate) : "—", "bpm"],
+          ...(power != null ? [[t("liveView.power"), String(power), "W"] as const] : []),
           [t("liveView.lastCheckpoint"), `${loc.lastCp ?? 0}`, ""],
           [t("liveView.statusLabel"), statusText, ""],
         ].map(([k, v, u]) => (
@@ -333,7 +340,6 @@ export default function EventLivePage() {
 
   const eventStatus = eventContext?.eventId === eventId ? eventContext?.status : null;
   const trackingEnded = eventStatus === "FINISHED" || eventStatus === "CANCELLED";
-  const [viewport, setViewport] = useState<WorldViewport>();
   const trackingScope = JSON.stringify([eventId, user ? ["user", user.uid] : ["anonymous"]]);
   const previousTrackingScope = useRef(trackingScope);
   const sameTrackingScope = previousTrackingScope.current === trackingScope;
@@ -343,12 +349,8 @@ export default function EventLivePage() {
     setSearchBib("");
     setFollowBibs(eventId ? loadFollowedBibs(trackingScope) : []);
   }, [trackingScope, eventId]);
-  const trackingBib = !sameTrackingScope ? undefined : /^\d{1,6}$/.test(searchBib.trim()) ? Number(searchBib.trim()) : followBibs[followBibs.length - 1];
-  // 공개 관전은 서버가 track 대신 배번을 따르므로, 고른 사람의 배번을 먼저 보낸다.
-  const selectedBib = savedSnapshot?.locations.find(l => l.uid === selectedUid)?.bib ?? undefined;
   const worldAccess = useEventWorldAccess(observing && savedSnapshot !== null, eventId, user?.uid);
-  const worldFrame = useWorldEvent(!trackingEnded && eventStatus ? eventId : undefined, user, selectedUid, viewport, undefined,
-    sameTrackingScope ? selectedBib ?? trackingBib : undefined, !authLoading, worldAccess.production, undefined, worldAccess.onDenied);
+  const worldFrame = useWorldEvent(!trackingEnded && eventStatus ? eventId : undefined, user, selectedUid, undefined, !authLoading, worldAccess.production, undefined, worldAccess.onDenied);
   const guestWorldActive = !user && worldFrame !== null;
   const snapshot = savedSnapshot;
   const mapLocations = savedSnapshot?.locations ?? [];
@@ -532,6 +534,9 @@ export default function EventLivePage() {
   const snapshotRequest = useRef(0);
   const liveSnapshotScope = useRef(trackingScope);
   liveSnapshotScope.current = trackingScope;
+  // 팔로우 목록은 하이라이트를 고를 때만 쓴다. 조회 의존성에 넣으면 선수를 더하거나 뺄 때마다 스냅샷을 다시 읽는다.
+  const followBibsRef = useRef(followBibs);
+  followBibsRef.current = followBibs;
   const fetchSnapshot = useCallback(async () => {
     if (!eventId || !liveReadsEnabled) return;
     const ticket = ++snapshotRequest.current;
@@ -551,15 +556,18 @@ export default function EventLivePage() {
 
       const newHighlights: HighlightItem[] = [];
       const tsNow = data.timestamp || Date.now();
-      const followSet = new Set(followBibs);
+      const follows = followBibsRef.current;
+      const followSet = new Set(follows);
       const colorFor = (bib: number | null): string => {
         if (bib == null) return "var(--ink-3)";
-        const idx = followBibs.indexOf(bib);
+        const idx = follows.indexOf(bib);
         return idx >= 0 ? FOLLOW_COLORS[idx % FOLLOW_COLORS.length] ?? "var(--lime)" : "var(--ink-3)";
       };
       for (const loc of data.locations ?? []) {
-        if (loc.bib == null || !followSet.has(loc.bib)) continue;
         const prev = prevStatusRef.current.get(loc.uid);
+        // 기준 상태는 모든 선수를 남긴다. 팔로우 직후의 첫 변화를 놓치지 않기 위해서다.
+        prevStatusRef.current.set(loc.uid, loc.status);
+        if (loc.bib == null || !followSet.has(loc.bib)) continue;
         if (prev && prev !== loc.status) {
           if (loc.status === "FINISHED") {
             newHighlights.push({
@@ -592,7 +600,6 @@ export default function EventLivePage() {
             });
           }
         }
-        prevStatusRef.current.set(loc.uid, loc.status);
       }
       for (const cp of data.checkpoints ?? []) {
         const prev = prevCpRef.current.get(cp.cpId) ?? 0;
@@ -623,7 +630,7 @@ export default function EventLivePage() {
     } finally {
       if (current()) setLoading(false);
     }
-  }, [eventId, followBibs, liveReadsEnabled, guestWorldActive, trackingScope, t]);
+  }, [eventId, liveReadsEnabled, guestWorldActive, trackingScope, t]);
 
   useEffect(() => {
     if (!liveReadsEnabled) return;
@@ -664,6 +671,8 @@ export default function EventLivePage() {
     if (!snapshot) return [] as SnapshotLocation[];
     return snapshot.locations.filter((l) => l.bib != null && followBibs.includes(l.bib));
   }, [snapshot, followBibs]);
+
+  const sensors = useWorldSensors(worldFrame, followedParticipants, true);
 
   const colorByBib = useCallback(
     (bib: number | null): string => {
@@ -983,6 +992,9 @@ export default function EventLivePage() {
                 loc={loc}
                 totalDistKm={totalDistanceKm}
                 color={colorByBib(loc.bib)}
+                // 월드를 받는 동안에는 지난 스냅샷 값을 남기지 않는다.
+                heartRate={worldFrame ? sensors.get(observerId(loc, true))?.hr : loc.hr}
+                power={sensors.get(observerId(loc, true))?.power}
                 onUnfollow={() => loc.bib != null && removeFollow(loc.bib)}
               />
             ))}
@@ -1035,7 +1047,6 @@ export default function EventLivePage() {
               course={observerCourse}
               courseLatlngs={observerCourseLine}
               live={eventStatus === "LIVE"}
-              onWorldViewport={worldFrame ? setViewport : undefined}
               onLogError={(source, error, context) => logClientError(source, error, context)}
             />
           ) : (
@@ -1044,7 +1055,6 @@ export default function EventLivePage() {
                 locations={followedParticipants.length > 0 ? followedParticipants : mapLocations}
                 selectedUid={selectedUid}
                 onSelectParticipant={setSelectedUid}
-                onWorldViewport={worldFrame ? setViewport : undefined}
                 onLogError={(source, error, context) => logClientError(source, error, context)}
               />
             </div>

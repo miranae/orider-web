@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import BoardPage from './BoardPage';
 
 const auth = vi.hoisted(() => ({ signIn: vi.fn() }));
-vi.mock('../hooks/useMobile', () => ({ useMobile: () => false }));
+vi.mock('../hooks/useMobile', () => ({ useMediaQuery: () => false, useMobile: () => false }));
 vi.mock('../features/board/useBoard', () => ({
   useBoardPosts: () => ({ posts: [], total: 0, totalPages: 0, page: 1, loading: false, error: null, refresh: vi.fn(), goToPage: vi.fn() }),
   useBoardMeta: () => ({ tags: [] }),

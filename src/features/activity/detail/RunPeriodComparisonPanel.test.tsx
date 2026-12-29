@@ -61,7 +61,7 @@ describe("running period comparison", () => {
   it("supports additive legacy absence and renders nothing outside running", () => {
     const response = runningPeriodFixture(); response.periods.forEach(period => { delete period.running; });
     const { rerender } = renderWithProviders(<RunPeriodComparisonPanel response={response} />);
-    expect(screen.getByText(/러닝 최고 기록 정본을 아직/)).toBeInTheDocument();
+    expect(screen.getByText(/러닝 최고 기록은 아직/)).toBeInTheDocument();
     rerender(<RunPeriodComparisonPanel response={{ ...response, discipline: "bike" }} />);
     expect(screen.queryByRole("region", { name: "러닝 기간별 최고 기록 비교" })).not.toBeInTheDocument();
   });

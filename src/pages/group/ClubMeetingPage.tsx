@@ -17,10 +17,12 @@ import { embeddedEventDetailDestination } from "../../embedded/hubNavigation";
 import { MEETING_RIDE_CAPABILITY, meetingRidePath } from "../../embedded/meetingRideBridge";
 import { useEmbeddedContent } from "../../embedded/surfaceLoading";
 import { firebaseDiagnosticCode, isPermissionDeniedError } from "../../utils/firebaseErrors";
+import { isMeetingAccessDenied } from "../../features/club-preparation/meetingAccessDenied";
 import { useEmbeddedBackTo, useEmbeddedHostCapabilities, useEmbeddedMode, useEmbeddedNavigation } from "../../embedded/EmbeddedNavigationContext";
 import MeetingInviteShare from "../../features/club-preparation/MeetingInviteShare";
 import MeetingDiscord from "../../features/club-preparation/MeetingDiscord";
 import MeetingPlaceMaps from "../../features/club-preparation/MeetingPlaceMaps";
+import { meetingPlaceText } from "../../features/club-preparation/meetingPlaceMap";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Pencil, RefreshCw, Users } from "lucide-react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -112,17 +114,17 @@ function ClubMeetingContent({
   const embedded = useEmbeddedMode();
   const backTo = useEmbeddedBackTo();
   const {
-    role,
-    loading: roleLoading,
-    error: roleError,
+    role: liveRole,
+    loading: liveRoleLoading,
+    error: liveRoleError,
     retry: retryRole,
   } = useGroupMemberRole(groupId, uid);
   const {
-    group,
-    loading: groupLoading,
-    error: groupError,
+    group: liveGroup,
+    loading: liveGroupLoading,
+    error: liveGroupError,
     retry: retryGroup,
-  } = useGroup(uid ? groupId : undefined, `${uid ?? ""}:${role ?? ""}`);
+  } = useGroup(uid ? groupId : undefined, `${uid ?? ""}:${liveRole ?? ""}`);
   const tour08 = mode === "new" && search.has("source");
   const converting = mode === "new" && search.has("laraArticle");
   const articleId = converting ? laraArticleId(search.get("laraArticle") ?? "") : undefined;
@@ -187,12 +189,38 @@ function ClubMeetingContent({
     pendingOpen.current = null;
     openSavedMeeting(pending.eventId);
   }, [completedSave, openSavedMeeting]);
-  const snapshot = useClubMeeting(
+  const liveSnapshot = useClubMeeting(
     completedSave || (indoorFollowUp && !validIndoorRoute) ? undefined : sourceId,
-    role ? uid : undefined,
+    liveRole ? uid : undefined,
     groupId,
     departureDecisionEnabled(),
   );
+  // 작성 화면은 권한·클럽·원본 모임을 다시 읽는 동안(일시 실패 포함) 마지막으로 확인한 값으로 유지한다.
+  // 폼이 내려가면 미리보기와 확인 상태가 사라진다(#2662). 권한을 실제로 잃으면 버린다.
+  const held = useRef<{ scope: string; role: typeof liveRole; group: typeof liveGroup; data: typeof liveSnapshot.data } | undefined>(undefined);
+  const rolePending = liveRoleLoading || (!!liveRoleError && !isMeetingAccessDenied(liveRoleError));
+  const groupPending = liveGroupLoading || (!!liveGroupError && !isMeetingAccessDenied(liveGroupError));
+  const snapshotPending = !!sourceId && (rolePending || liveSnapshot.loading ||
+    (!!liveSnapshot.error && !isMeetingAccessDenied(liveSnapshot.error)));
+  const lost = (!rolePending && (!!liveRoleError || !liveRole)) ||
+    (!groupPending && (!!liveGroupError || !liveGroup)) ||
+    (!!sourceId && !snapshotPending && (!!liveSnapshot.error || !liveSnapshot.data));
+  if (mode === "detail" || lost) held.current = undefined;
+  else if (!rolePending && !groupPending && !snapshotPending) {
+    held.current = { scope: authoringScope, role: liveRole, group: liveGroup, data: liveSnapshot.data };
+  }
+  const kept = held.current?.scope === authoringScope ? held.current : undefined;
+  const keptRole = rolePending ? kept : undefined;
+  const keptGroup = groupPending ? kept : undefined;
+  const role = keptRole ? keptRole.role : liveRole;
+  const roleLoading = !keptRole && liveRoleLoading;
+  const roleError = keptRole ? null : liveRoleError;
+  const group = keptGroup ? keptGroup.group : liveGroup;
+  const groupLoading = !keptGroup && liveGroupLoading;
+  const groupError = keptGroup ? null : liveGroupError;
+  const snapshot = kept && snapshotPending
+    ? { ...liveSnapshot, data: kept.data, loading: false, error: null }
+    : liveSnapshot;
   const access = mode === "detail" && !!groupId && !!meetingId;
   const privateRead = isPermissionDeniedError(groupError);
   const accessError = roleError || (groupError && (role || !privateRead) ? groupError : null);
@@ -910,7 +938,7 @@ function ServerMeetingDetail({
           <span>
             <MapPin size={ICON_SIZE.md} aria-hidden="true" />
             {extraJoins && <span>{clubText("departureSummary.common_label")} ·</span>}
-            <span className="cp-meeting-place">{meeting.place}</span>
+            <span className="cp-meeting-place">{meetingPlaceText(meeting)}</span>
             {departureAllowed && meeting.venue !== "indoor" && <MeetingPlaceMaps meeting={meeting} />}
           </span>
           {internal && <span>
@@ -1074,7 +1102,7 @@ function ServerMeetingDetail({
                       </option>
                       {meeting.joins.map((join) => (
                         <option key={join.id} value={join.id}>
-                          {join.time} {join.place}
+                          {join.time} {meetingPlaceText(meeting, join.place)}
                         </option>
                       ))}
                     </Select>
@@ -1136,8 +1164,9 @@ function ServerMeetingDetail({
           ) : (
             <p style={introductionStyle}>{meeting.description}</p>
           )}
-          {completed && <MeetingRecordings key={JSON.stringify([locationKey, data.completion?.state, data.snapshotSignalVersion])}
-            groupId={data.groupId} eventId={data.eventId} uid={uid} allowShare={visible && !busy}
+          {completed && <MeetingRecordings key={JSON.stringify([locationKey, data.eventId])}
+            refreshKey={JSON.stringify([data.completion?.state, data.snapshotSignalVersion])}
+            groupId={data.groupId} eventId={data.eventId} uid={uid} allowShare={visible} pauseShare={busy}
             publicClubUrl={publicClub ? `${window.location.origin}/${en ? "en" : "ko"}/club/${encodeURIComponent(data.groupId)}` : undefined} />}
           {showResultsCard && (
             <Card id="results" ref={resultsRef}>
@@ -1176,7 +1205,7 @@ function ServerMeetingDetail({
             <h2>{clubText("clubMeetingPageCopy.meeting_and_preparation")}</h2>
             {extraJoins && meeting.joins.map((join) => (
               <p key={join.id}>
-                {join.time} · {join.place}
+                {join.time} · {meetingPlaceText(meeting, join.place)}
               </p>
             ))}
             {meeting.parking && <p>{meeting.parking}</p>}
@@ -1339,7 +1368,7 @@ function ServerMeetingDetail({
               ].map((join) => (
                 <section className="cp-announcement" key={join.id}>
                   <h3>
-                    {join.time} {join.place}
+                    {join.time} {meetingPlaceText(meeting, join.place)}
                   </h3>
                   {meeting.registrations
                     .filter(

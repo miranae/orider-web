@@ -19,6 +19,12 @@ it('maps canonical units and preserves unknowns without raw fallback',()=>{
  const result=mapDiscoveryActivity(item());expect(result.summary.distance).toBe(6000);expect(result.summary.ridingTimeMillis).toBe(600000);expect(result.summary.movingTimeSec).toBe(500);expect(result.summary.elevationGain).toBeNaN();expect(result.summary.tss).toBeNull();expect(result.summary.averageHeartRate).toBeNull();expect(result.feedContentV1?.sourceRevision).toBe(activityFeedSourceRevision(result));
  const next=item();next.presentationRevision='b'.repeat(64);expect(activityFeedSourceRevision(mapDiscoveryActivity(next))).not.toBe(activityFeedSourceRevision(result));
 });
+it('prefers the unrounded distanceM and falls back to distanceKm when it is absent or invalid (#2605)',()=>{
+ const swim=(distanceM?:unknown)=>{const v=item();v.activity.type='Swim';v.activity.discipline='swim';
+  v.activity.effectiveFacts.metrics={distanceKm:0.62,durationSec:900,...(distanceM===undefined?{}:{distanceM:distanceM as number})};return mapDiscoveryActivity(v).summary.distance;};
+ expect(swim(615)).toBe(615);
+ for(const missing of [undefined,null,-1,Number.NaN,'615'])expect(swim(missing)).toBe(620);
+});
 it('maps viewer-visible HR, power, cadence, calories and load when the server sends them (P1)',()=>{
  const v=item();v.activity.effectiveFacts.metrics={...v.activity.effectiveFacts.metrics!,avgHr:150,maxHr:182,avgPower:210,maxPower:640,np:228,avgCadence:88,maxCadence:110,caloriesKcal:540,trimp:61,tss:72};
  expect(mapDiscoveryActivity(v).summary).toMatchObject({averageHeartRate:150,maxHeartRate:182,averagePower:210,maxPower:640,normalizedPower:228,averageCadence:88,maxCadence:110,calories:540,relativeEffort:61,tss:72});

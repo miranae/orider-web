@@ -58,6 +58,9 @@ test("rejects removing production SEO rewrites", () => {
 test("rejects no-cache overriding the private function responses", () => {
   for (const mutate of [
     ({ production }) => { production.hosting.headers = production.hosting.headers.filter(rule => rule.source !== "/*/external-notices/*"); },
+    ({ production }) => {
+      production.hosting.headers.find(rule => rule.headers.some(header => header.value === "no-cache")).source = "**";
+    },
     ({ production }) => production.hosting.headers.push({ source: "**", headers: [{ key: "Cache-Control", value: "no-cache" }] }),
   ]) {
     const result = run(mutate);
@@ -95,6 +98,17 @@ test("stage CSP does not mistake a production URL embedded in another source pat
     csp.value = csp.value.replace("connect-src ", "connect-src https://example.invalid/https://orider-ai-api-h5zqzw3n4a-du.a.run.app ");
   });
   assert.equal(result.status, 0, result.stderr);
+});
+
+test("CSP keeps the moved World worker hosts reachable", () => {
+  for (const origin of ["https://*.world.orider.co.kr", "wss://*.world.orider.co.kr"]) {
+    const result = run(({ production }) => {
+      const csp = production.hosting.headers.find(rule => rule.source === "**").headers.find(header => header.key.toLowerCase() === "content-security-policy");
+      csp.value = csp.value.replace(` ${origin}`, "");
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /world\.orider\.co\.kr/);
+  }
 });
 
 test("development CSP preserves the production Cloud Functions policy", () => {

@@ -6,52 +6,118 @@ import { logClientError } from "../../services/errorLogger";
 import { watchWorldReadiness, type WorldErrorReporter } from "./worldReadiness";
 import { useFirebaseServices, type FirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { spectatorDiagnosticNow, spectatorViewDiagnostics } from "./spectatorViewDiagnostics";
+import {
+  courseLine, createRoomState, ROOM_VERSIONS, type ObserverCourse, type RoomFrameData, type RoomRow, type RoomState, type RoomStatus,
+} from "../../vendor/world-observer";
 
 export interface WorldEventMarker {
   id: string;
   uid?: string;
-  kind: "outdoor" | "virtual";
-  lat: number;
-  lon: number;
+  /** `unknown` 은 이 화면이 모르는 종류다. */
+  kind: "outdoor" | "virtual" | "unknown";
+  /** GPS 좌표. 코스 위치만 있거나 위치를 모르면 null 이다. 그릴 좌표는 `placeWorldMarkers` 로 정한다. */
+  lat: number | null;
+  lon: number | null;
+  /** 방 코스 길이에 대한 코스 위치 비율. 코스 위치가 없으면 null. */
+  courseRatio?: number | null;
   speedMps?: number | null;
   heading?: number | null;
-  status: "riding" | "paused";
+  /** `unknown` 은 상태를 모르는 것이다. 주행 중으로 보지 않는다. */
+  status: "riding" | "paused" | "unknown";
   capturedAt: number;
   eventStatus?: "sos" | "off_course" | "lost_signal";
   distanceM?: number;
-  durationSec?: number;
   bib?: number;
   power?: number;
   powerExpiresAtMs?: number;
   hr?: number;
   hrExpiresAtMs?: number;
-  /** 운영 회원 관전 마커의 서버 계산 코스 진행·격차(g1-web#4005). 값은 숫자 또는 null이고 웹은 다시 계산하지 않는다. */
+  /** 순위가 있는 행의 코스 위치(m). 순위나 코스 위치가 없는 행은 null 이다. */
   progressM?: number | null;
   /** 서버가 정한 모임 관람 순위(g1-web#4798). 웹은 계산하지 않는다. */
   rank?: number | null;
+  /** 격차는 같은 프레임의 서버 진행값 차다. */
   gapToLeaderM?: number | null;
   leaderGapExpiresAtMs?: number | null;
   gapToSelectedM?: number | null;
   selectedGapExpiresAtMs?: number | null;
-  /** 위 진행·격차를 계산한 서버 시각(g1-web#4037). 값이 바뀐 플러시에서만 올라간다. 배포 전 서버는 보내지 않는다. */
 }
 
+export type PlacedWorldMarker = WorldEventMarker & { lat: number; lon: number };
+
+/** 방 프레임 하나를 화면용으로 옮긴 것. */
 export interface WorldEventFrame {
-  v: 1;
-  type: "event_snapshot";
   eventId: string;
   revision: number;
   updatedAt: number;
   viewers: number;
-  counts: { riding: number; total: number };
   roster: { uid: string; state: string }[];
   markers: WorldEventMarker[];
-  /** 이 프레임을 만든 구독의 선택 대상(`event_subscribe.track`). 클라이언트가 붙이며 선택 격차의 기준을 가린다. */
+  /** 선택 격차(`gapToSelectedM`)의 기준 참가자. */
   track?: string | null;
-  /** 어느 구독의 응답인지 가릴 수 없는 프레임이면 true. 선택 격차를 쓰지 않는다. */
-  trackUnknown?: boolean;
   /** 운영 월드가 이 소켓에서 화면 반영 진단 메시지를 처리한다. */
   spectatorDiagnostics?: boolean;
+}
+
+/** 센서 값을 마지막 측정 뒤 이 시간까지 보인다. */
+const SENSOR_TTL_MS = 10_000;
+const EVENT_STATUS: Partial<Record<RoomStatus, WorldEventMarker["eventStatus"]>> = { sos: "sos", off_route: "off_course", signal_lost: "lost_signal" };
+
+function marker({ entry, person, capturedAtMs, gapToLeader, gapToSelected }: RoomRow, serverTimeMs: number, lengthM: number): WorldEventMarker {
+  const { place, sensor } = person;
+  const gps = place?.kind === "outdoor" ? place : null;
+  const positionM = place?.kind === "course" ? place.positionM : null;
+  const sensorExpiresAtMs = sensor ? serverTimeMs - sensor.ageMs + SENSOR_TTL_MS : 0;
+  const eventStatus = EVENT_STATUS[person.status];
+  return {
+    id: entry.uid ?? entry.ref ?? `#${entry.number}`,
+    ...(entry.uid ? { uid: entry.uid } : {}),
+    ...(entry.bib ? { bib: entry.bib } : {}),
+    kind: entry.kind === "dummy" ? "virtual" : entry.kind,
+    lat: gps ? gps.lat : null,
+    lon: gps ? gps.lon : null,
+    courseRatio: positionM !== null && lengthM > 0 ? positionM / lengthM : null,
+    speedMps: place ? person.speedMps : null,
+    // 방위 0 은 값이 없는 것과 가릴 수 없어 없음으로 둔다.
+    heading: gps?.headingDeg || null,
+    status: person.status === "paused" || person.status === "unknown" ? person.status : "riding",
+    capturedAt: capturedAtMs,
+    ...(eventStatus ? { eventStatus } : {}),
+    ...(gps && gps.distanceM > 0 ? { distanceM: gps.distanceM } : {}),
+    ...(sensor && sensor.powerW !== null ? { power: sensor.powerW, powerExpiresAtMs: sensorExpiresAtMs } : {}),
+    ...(sensor && sensor.heartRate > 0 ? { hr: sensor.heartRate, hrExpiresAtMs: sensorExpiresAtMs } : {}),
+    progressM: person.rank > 0 ? positionM : null,
+    rank: person.rank || null,
+    gapToLeaderM: gapToLeader ? Math.max(0, gapToLeader.meters) : null,
+    leaderGapExpiresAtMs: gapToLeader?.expiresAtMs ?? null,
+    gapToSelectedM: gapToSelected?.meters ?? null,
+    selectedGapExpiresAtMs: gapToSelected?.expiresAtMs ?? null,
+  };
+}
+
+function toWorldFrame(room: RoomState, eventId: string, track: string | null): WorldEventFrame {
+  const { serverTimeMs, seq } = room.frame!;
+  const markers = room.rows(track).map((row) => marker(row, serverTimeMs, room.room!.lengthM));
+  return {
+    eventId, revision: seq, updatedAt: serverTimeMs, viewers: room.viewers, markers, track,
+    roster: markers.flatMap((m) => m.uid ? [{ uid: m.uid, state: m.eventStatus ?? m.status }] : []),
+  };
+}
+
+/**
+ * 코스 위치가 있는 마커는 화면의 코스 위에 놓고, 그 밖에는 GPS 좌표를 쓴다.
+ * 좌표를 만들 수 없는 마커는 뺀다.
+ */
+export function placeWorldMarkers(markers: readonly WorldEventMarker[],
+  course: Pick<ObserverCourse, "points" | "distanceM"> | null | undefined): PlacedWorldMarker[] {
+  const line = course && course.points.length > 1 && course.distanceM > 0 ? courseLine(course) : null;
+  return markers.flatMap((m) => {
+    if (line && m.courseRatio != null) {
+      const point = line.pointAt(m.courseRatio * course!.distanceM);
+      return [{ ...m, lat: point.lat, lon: point.lng }];
+    }
+    return m.lat != null && m.lon != null ? [m as PlacedWorldMarker] : [];
+  });
 }
 
 type SpectatorMapRender = ReturnType<typeof spectatorViewDiagnostics>["mapRendered"];
@@ -63,14 +129,6 @@ export interface SpectatorDiagnosticVisit {
   mapRendered: SpectatorMapRender | null;
 }
 
-type WorldEventDelta = Partial<Pick<WorldEventFrame, "roster" | "counts" | "viewers">> &
-  Pick<WorldEventFrame, "v" | "eventId" | "revision" | "updatedAt"> & {
-    type: "event_delta";
-    add?: WorldEventMarker[];
-    remove?: string[];
-    order?: string[];
-  };
-
 const configuredPort = import.meta.env.VITE_ORIDER_LOCAL_WORLD_PORT;
 const localPort = configuredPort === "19466" || configuredPort === "19486" || configuredPort === "19487" ? configuredPort : "18766";
 const localEndpoint = `ws://127.0.0.1:${localPort}/events`;
@@ -79,6 +137,15 @@ export function isLocalWorldEventEnabled(): boolean {
   return endpoint !== null && isEmulatorRuntime() && getRuntimeConfig().firebaseProjectId?.startsWith("demo-") === true;
 }
 const productionEndpoint = "wss://world.orider.co.kr/events";
+/** 프레임 없이 이어서 따르는 `move` 지시 상한. */
+const MAX_MOVES = 3;
+/** 서버의 `move` 지시에서 다시 연결할 주소를 만든다. `*.world.orider.co.kr` 한 단계 wss 호스트만 받고 경로는 그대로 둔다. */
+function movedEndpoint(value: unknown): string | null {
+  if (typeof value !== "string" || !URL.canParse(value)) return null;
+  const { protocol, hostname, port, username, password } = new URL(value);
+  if (protocol !== "wss:" || port || username || password || !/^[a-z0-9-]+\.world\.orider\.co\.kr$/.test(hostname)) return null;
+  return `wss://${hostname}${new URL(productionEndpoint).pathname}`;
+}
 /**
  * 운영 월드 `/events` 관전 구독(#1855). 꺼져 있으면 호출부는 기존 콜러블·Firestore 경로만 쓴다.
  * 운영 Firebase 프로젝트를 공유하는 스테이지(appEnvironment "stage", production-parity-stage·bundled-development 프로필)는
@@ -100,13 +167,7 @@ export function isProductionWorldSignalEnabled(topic?: "discord" | "spectator"):
     (topic === "spectator" ? config.worldSpectatorSignalsEnabled : config.worldAccountSignalsEnabled) === true;
 }
 
-/** 선택 기준을 모르는 동안 현재 선택으로 다시 구독하는 간격과 연속 재전송 상한. */
-export const TRACK_RETRY_MS = 3000;
-export const TRACK_RETRY_LIMIT = 5;
-
 interface EventState { scope: string; services: FirebaseServices; viewer: User | null; frame: WorldEventFrame }
-
-export interface WorldViewport { lat: number; lon: number }
 
 interface MeetingSignal {
   v: 1;
@@ -126,7 +187,7 @@ interface SignalSubscription {
 }
 
 export function useWorldEvent(
-  eventId: string | undefined, user: User | null | undefined, track?: string | null, viewport?: WorldViewport, signal?: SignalSubscription, trackBib?: number, allowGuest = false,
+  eventId: string | undefined, user: User | null | undefined, track?: string | null, signal?: SignalSubscription, allowGuest = false,
   production = false, spectatorVisit?: SpectatorDiagnosticVisit, onDenied?: (code: number) => void,
 ) {
   const services = useFirebaseServices();
@@ -139,9 +200,9 @@ export function useWorldEvent(
   deniedCurrent.current = onDenied;
   const signalCurrent = useRef(signal);
   signalCurrent.current = signal;
-  const options = useRef({ track, viewport, trackBib });
-  options.current = { track, viewport, trackBib };
-  const subscribeCurrent = useRef<(() => void) | null>(null);
+  const trackCurrent = useRef(track ?? null);
+  trackCurrent.current = track ?? null;
+  const rebuildCurrent = useRef<(() => void) | null>(null);
   const [state, setState] = useState<EventState | null>(null);
   useEffect(() => {
     const url = production && user && (signalOnly ? isProductionWorldSignalEnabled(signalTopic) : isProductionWorldEventEnabled())
@@ -167,8 +228,11 @@ export function useWorldEvent(
     let hasFrame = false;
     let refreshCredentials = false;
     let generation = 0;
+    /** 지금 연결할 주소. `move` 지시를 따르는 동안만 `url` 과 다르다. */
+    let target = url;
+    let moves = 0;
+    let stopWatching = () => {};
     let initial: ReturnType<typeof setTimeout> | undefined;
-    let trackRetry: ReturnType<typeof setTimeout> | undefined;
     const stopDiagnostics = (flush = false) => {
       diagnostics?.stop(flush);
       diagnostics = undefined;
@@ -190,7 +254,9 @@ export function useWorldEvent(
         const appCheck = url === productionEndpoint ? await services.getAppCheckToken(refresh || undefined) : undefined;
         if (url === productionEndpoint && !appCheck) throw new Error("World event App Check token unavailable");
         if (disposed || !ready || attempt !== generation) return;
-        const connection = new WebSocket(url);
+        const connection = new WebSocket(target);
+        let moveTo: string | null = null;
+        connection.binaryType = "arraybuffer";
         socket = connection;
         const connectionDiagnostics = diagnosticSessionId && visit
           ? spectatorViewDiagnostics(event, connection, spectatorDiagnosticNow(), visit.disconnectedAt, visit.mapDisconnectedAt ?? null,
@@ -202,50 +268,28 @@ export function useWorldEvent(
           report("RideWorld.eventFirstFrame", new Error("World event first frame timed out"), { eventId: event });
           connection.close();
         }, 3000);
-        let latest: WorldEventFrame | null = null;
-        // track을 바꿔 다시 구독하면 서버가 새 event_snapshot을 보낸다(track 에코 없음). 그 전 delta는 이전 선택 기준이다.
-        // 서버는 구독을 순서대로 처리하되 다음 flush 전에 온 구독들을 snapshot 하나로 합칠 수 있어서, snapshot 하나는 대기 큐
-        // 앞쪽의 하나 이상 구독에 대한 응답이고 그 선택 기준은 큐에 남은 track 중 하나다. 그래서 snapshot마다 큐 앞에서 하나만
-        // 지우고(실제로 답한 수 이하), 큐에 남은 track이 모두 현재 선택과 같을 때만 선택 격차를 믿는다. 그 밖에는 기준을
-        // 모른다고 표시하고 현재 선택으로 다시 구독한다.
-        const pendingTracks: (string | null)[] = [];
-        let lastSentAt = 0;
-        let trackRetries = 0;
+        // 버린 메시지·행과 모르는 값은 연결마다 종류별로 한 번 기록한다. 연결은 그대로 쓴다.
+        const room = createRoomState((kind, detail) =>
+          report("RideWorld.roomMessage", new Error(`World room message ${kind}: ${detail}`), { eventId: event, kind }));
+        const publish = () => {
+          const frame = toWorldFrame(room, event, trackCurrent.current);
+          setState({ scope, services, viewer: identity, frame });
+          return frame;
+        };
+        const rebuild = () => { if (socket === connection && room.frame) publish(); };
+        rebuildCurrent.current = rebuild;
         const subscribe = () => {
           if (disposed || socket !== connection || connection.readyState !== WebSocket.OPEN) return;
           try {
-            pendingTracks.push(options.current.track ?? null);
-            lastSentAt = Date.now();
             connection.send(JSON.stringify({ v: 1, type: "event_subscribe", eventId: event, token,
               ...(appCheck ? { appCheck } : {}), guest: !identity && allowGuest, viewerSessionId,
-              spectatorDiagnosticSessionId: diagnosticSessionId, signalOnly, signalTopic, ...options.current }));
+              spectatorDiagnosticSessionId: diagnosticSessionId, signalOnly, signalTopic,
+              room: ROOM_VERSIONS, move: [1] }));
           } catch (error) {
             report("RideWorld.subscribeEvent", error, { eventId: event });
             connection.close();
           }
         };
-        // 서버는 처리 중에 온 구독을 버리고, 연속 구독을 snapshot 하나로 합친다. 현재 선택 기준이 확인될 때까지 현재 선택으로
-        // 다시 구독한다. 대기 큐 맨 뒤가 이미 현재 선택이고 최근에 보냈으면 응답을 기다리고, 응답이 없으면 간격마다 상한까지
-        // 재전송한다. 상한에 닿으면 마지막 재구독의 응답을 한 간격 더 기다린 뒤에도 미확인일 때만 기록한다.
-        const confirmTrack = () => {
-          clearTimeout(trackRetry);
-          if (disposed || signalOnly || socket !== connection) return;
-          const current = options.current.track ?? null;
-          if (latest && !latest.trackUnknown && latest.track === current) return;
-          if (trackRetries > TRACK_RETRY_LIMIT) {
-            // 상한 도달은 한 번만 기록한다(선택 변경·기준 모름 snapshot에서 카운터가 다시 0이 된다).
-            if (trackRetries === TRACK_RETRY_LIMIT + 1) {
-              trackRetries++;
-              report("ride-world.event.trackConfirm", new Error("track-confirm-exhausted"),
-                { eventId: event, retries: TRACK_RETRY_LIMIT, pending: pendingTracks.length, trackUnknown: latest?.trackUnknown ?? null });
-            }
-            return;
-          }
-          if (pendingTracks[pendingTracks.length - 1] !== current || Date.now() - lastSentAt >= TRACK_RETRY_MS) subscribe();
-          trackRetry = setTimeout(() => { trackRetries++; confirmTrack(); }, TRACK_RETRY_MS);
-        };
-        const resubscribe = () => { trackRetries = 0; subscribe(); confirmTrack(); };
-        subscribeCurrent.current = resubscribe;
         connection.addEventListener("open", subscribe);
         connection.addEventListener("error", () => {
           if (disposed || socket !== connection) return;
@@ -254,72 +298,53 @@ export function useWorldEvent(
         });
         connection.addEventListener("message", ({ data }) => {
           try {
-            const raw = String(data);
-            const frame = JSON.parse(raw) as WorldEventFrame | WorldEventDelta | MeetingSignal;
-            if (disposed || liveScope.current !== scope || socket !== connection || frame.eventId !== event) return;
-            if (frame.v !== 1) throw new Error("Unsupported World event protocol version");
-            if (frame.type === "event_signal") {
-              const version = signalTopic === "spectator" ? frame.spectatorVersion
-                : signalTopic === "discord" ? frame.discordVersion : frame.meetingVersion;
-              const validPhase = frame.meetingPhase !== undefined &&
-                ["OPEN", "LIVE", "FINISHED", "CANCELLED"].includes(frame.meetingPhase);
-              if (version === null || typeof version === "string" && /^\d+:\d{1,9}$/.test(version)) {
-                clearTimeout(initial);
-                signalAccepted = true;
-                hasFrame = true;
-                (liveScope.current === scope ? signalCurrent.current : undefined)?.changed(version);
-                delayMs = 1000;
-              } else if (version !== undefined || !validPhase) {
-                throw new Error("Invalid World event signal revision");
-              }
-              if (validPhase && frame.meetingPhase) {
-                clearTimeout(initial);
-                hasFrame = true;
-                delayMs = 1000;
-                (liveScope.current === scope ? signalCurrent.current : undefined)?.phaseChanged?.(frame.meetingPhase);
-              }
+            if (disposed || liveScope.current !== scope || socket !== connection) return;
+            if (typeof data !== "string") {
+              const result = room.apply(data as RoomFrameData);
+              // 다른 이벤트의 방은 쓰지 않는다. 비워 두면 뒤따르는 이름표와 프레임도 무시된다.
+              if (result === "room" && room.room?.eventId !== event) room.reset();
+              if (result !== "frame") return;
+              clearTimeout(initial);
+              hasFrame = true;
+              moves = 0;
+              delayMs = 1000;
+              const frame = publish();
+              connectionDiagnostics?.receive(frame, (data as ArrayBuffer).byteLength);
+              if (visit && frame.spectatorDiagnostics === true) visit.disconnectedAt = null;
               return;
             }
-            if (frame.type === "event_snapshot" && (!Array.isArray(frame.markers) || !Array.isArray(frame.roster))) {
-              throw new Error("Invalid World event snapshot arrays");
+            const parsed = JSON.parse(data) as MeetingSignal | { type: "move"; url?: unknown };
+            if (parsed.type === "move") {
+              // 실제 이동은 서버가 4008 로 닫을 때 한다.
+              moveTo = url === productionEndpoint ? movedEndpoint(parsed.url) : null;
+              if (!moveTo) report("RideWorld.eventMove", new Error("World event move rejected"), { eventId: event, url: parsed.url });
+              return;
             }
-            if (!Number.isSafeInteger(frame.revision)) throw new Error("Invalid World event revision");
-            if (frame.revision <= (latest?.revision ?? 0)) return;
-            if (frame.type === "event_snapshot" && Array.isArray(frame.markers) && Array.isArray(frame.roster)) {
+            const message = parsed as MeetingSignal;
+            if (message.eventId !== event) return;
+            if (message.v !== 1) throw new Error("Unsupported World event protocol version");
+            if (message.type !== "event_signal") return;
+            const version = signalTopic === "spectator" ? message.spectatorVersion
+              : signalTopic === "discord" ? message.discordVersion : message.meetingVersion;
+            const validPhase = message.meetingPhase !== undefined &&
+              ["OPEN", "LIVE", "FINISHED", "CANCELLED"].includes(message.meetingPhase);
+            if (version === null || typeof version === "string" && /^\d+:\d{1,9}$/.test(version)) {
               clearTimeout(initial);
-              const current = options.current.track ?? null;
-              const known = pendingTracks.length > 0 && pendingTracks.every((pending) => pending === current);
-              pendingTracks.shift();
-              latest = known ? { ...frame, track: current } : { ...frame, track: null, trackUnknown: true };
+              signalAccepted = true;
               hasFrame = true;
-              // 합쳐지거나 버려진 구독으로 큐에 답 없는 항목이 남아도 멈추지 않도록 현재 선택 기준 확인을 이어 간다.
-              if (known) clearTimeout(trackRetry);
-              else { trackRetries = 0; confirmTrack(); }
-            } else if (frame.type === "event_delta") {
-              if (!latest || frame.revision !== latest.revision + 1) {
-                report("RideWorld.deltaGap", new Error("World delta has no matching snapshot revision"), { eventId: event });
-                latest = null;
-                setState(null);
-                resubscribe();
-                return;
-              }
-              let markers = latest.markers;
-              if (frame.order) {
-                const byId = new Map(markers.map((marker) => [marker.id, marker]));
-                for (const id of frame.remove ?? []) byId.delete(id);
-                for (const marker of frame.add ?? []) byId.set(marker.id, marker);
-                markers = frame.order.flatMap((id) => byId.get(id) ?? []);
-              }
-              latest = {
-                ...latest, revision: frame.revision, updatedAt: frame.updatedAt, markers,
-                roster: frame.roster ?? latest.roster, viewers: frame.viewers ?? latest.viewers,
-                counts: frame.counts ?? latest.counts,
-              };
-            } else return;
-            delayMs = 1000;
-            connectionDiagnostics?.receive(latest, raw);
-            if (visit && latest.spectatorDiagnostics === true) visit.disconnectedAt = null;
-            setState({ scope, services, viewer: identity, frame: latest });
+              moves = 0;
+              (liveScope.current === scope ? signalCurrent.current : undefined)?.changed(version);
+              delayMs = 1000;
+            } else if (version !== undefined || !validPhase) {
+              throw new Error("Invalid World event signal revision");
+            }
+            if (validPhase && message.meetingPhase) {
+              clearTimeout(initial);
+              hasFrame = true;
+              moves = 0;
+              delayMs = 1000;
+              (liveScope.current === scope ? signalCurrent.current : undefined)?.phaseChanged?.(message.meetingPhase);
+            }
           } catch (error) {
             report("RideWorld.decodeEvent", error, { eventId: event });
             if (socket === connection) connection.close();
@@ -327,22 +352,33 @@ export function useWorldEvent(
         });
         connection.addEventListener("close", ({ code }) => {
           if (disposed || socket !== connection) return;
-          if (code !== 1000 || !hasFrame) {
+          const move = code === 4008 ? moveTo : null;
+          const follow = move !== null && moves < MAX_MOVES;
+          if (move !== null && !follow) {
+            moves = 0;
+            report("RideWorld.eventMove", new Error("World event move limit reached"), { eventId: event, url: move });
+          }
+          if (!follow && (code !== 1000 || !hasFrame)) {
             report("RideWorld.eventClosed", new Error("World event socket closed"), { eventId: event, code });
           }
           socket = undefined;
           stopDiagnostics();
           hasFrame = false;
           clearTimeout(initial);
-          clearTimeout(trackRetry);
-          if (subscribeCurrent.current === resubscribe) subscribeCurrent.current = null;
+          if (rebuildCurrent.current === rebuild) rebuildCurrent.current = null;
           setState(null);
           denied = code === 4003 || code === 4004;
           if (denied && !signalOnly && liveScope.current === scope) deniedCurrent.current?.(code);
           if (code === 4001) refreshCredentials = true;
           if (signalAccepted || denied) (liveScope.current === scope ? signalCurrent.current : undefined)?.disconnected(code);
           signalAccepted = false;
-          if (!denied && ready) {
+          if (denied) return;
+          if (follow) {
+            moves++;
+            watch(move);
+          } else if (target !== url && code !== 4001) {
+            returnHome();
+          } else if (ready) {
             retry = setTimeout(() => void open(), delayMs);
             delayMs = Math.min(10000, delayMs * 2);
           }
@@ -352,8 +388,11 @@ export function useWorldEvent(
           if (signalAccepted) (liveScope.current === scope ? signalCurrent.current : undefined)?.disconnected(1013);
           signalAccepted = false;
           report("RideWorld.connectEvent", error, { eventId: event });
-          if (ready) retry = setTimeout(() => void open(), delayMs);
-          if (url === productionEndpoint) delayMs = Math.min(10000, delayMs * 2);
+          if (target !== url) returnHome();
+          else {
+            if (ready) retry = setTimeout(() => void open(), delayMs);
+            if (url === productionEndpoint) delayMs = Math.min(10000, delayMs * 2);
+          }
         }
       }
     };
@@ -361,47 +400,76 @@ export function useWorldEvent(
       generation++;
       clearTimeout(retry);
       clearTimeout(initial);
-      clearTimeout(trackRetry);
       const connection = socket;
       socket = undefined;
       if (connection) stopDiagnostics(true);
       hasFrame = false;
-      subscribeCurrent.current = null;
+      rebuildCurrent.current = null;
       connection?.close();
       setState(null);
       if (signalAccepted && !denied) (liveScope.current === scope ? signalCurrent.current : undefined)?.disconnected(1013);
       signalAccepted = false;
     };
-    const stopWatching = watchWorldReadiness(url, available => {
-      ready = available;
+    /** 옮긴 호스트가 실패하면 기본 호스트로 돌아간다. */
+    const returnHome = () => {
+      stopWatching();
+      ready = false;
+      target = url;
+      clearTimeout(retry);
+      retry = setTimeout(() => watch(url), delayMs);
+      delayMs = Math.min(10000, delayMs * 2);
+    };
+    /** 준비 상태 확인은 연결할 호스트를 따라간다. */
+    function watch(next: string) {
+      stopWatching();
       clearTimeout(readinessGrace);
-      if (available) {
-        if (!socket) void open();
-        return;
-      }
-      // An established stream can outlive a transient readiness probe failure.
-      if (socket && hasFrame) readinessGrace = setTimeout(fallBack, 2000);
-      else fallBack();
-    }, report);
+      target = next;
+      ready = false;
+      let active = true;
+      let unsubscribe = () => {};
+      stopWatching = () => { active = false; unsubscribe(); };
+      unsubscribe = watchWorldReadiness(next, available => {
+        if (!active) return;
+        ready = available;
+        clearTimeout(readinessGrace);
+        if (available) {
+          if (!socket) void open();
+          return;
+        }
+        const giveUp = () => {
+          fallBack();
+          if (next !== url) returnHome();
+        };
+        // An established stream can outlive a transient readiness probe failure.
+        if (socket && hasFrame) readinessGrace = setTimeout(giveUp, 2000);
+        else giveUp();
+      }, report);
+      // 구독 중에 바로 알림을 받아 다른 주소로 바뀌었으면 여기서 해제한다.
+      if (!active) unsubscribe();
+    }
+    watch(url);
     return () => {
       disposed = true;
-      subscribeCurrent.current = null;
+      rebuildCurrent.current = null;
       stopWatching();
       clearTimeout(readinessGrace);
       clearTimeout(retry);
       clearTimeout(initial);
-      clearTimeout(trackRetry);
       if (socket) stopDiagnostics(true);
       if (socket && socket.readyState < WebSocket.CLOSING) socket.close();
       // 해제한 구독의 프레임은 버린다. 남기면 같은 범위로 다시 구독할 때 이전 위치가 새 프레임처럼 돌아온다.
       setState(null);
     };
   }, [eventId, scope, signalOnly, signalTopic, user, allowGuest, services, production, spectatorVisit]);
-  useEffect(() => { subscribeCurrent.current?.(); }, [track, viewport?.lat, viewport?.lon, trackBib]);
+  // 선택이 바뀌면 다음 프레임을 기다리지 않고 마지막 프레임의 선택 격차를 다시 낸다.
+  useEffect(() => { rebuildCurrent.current?.(); }, [track]);
   return state?.scope === scope && state.services === services && state.viewer === (user ?? null) ? state.frame : null;
 }
 
-export function worldLocation(marker: WorldEventMarker) {
+/** 화면 공통 상태 값. 위험·신호 상태(`eventStatus`)가 있으면 그쪽이 먼저다. */
+export const WORLD_STATUS = { riding: "RIDING", paused: "STOPPED", unknown: "UNKNOWN" } as const;
+
+export function worldLocation(marker: PlacedWorldMarker) {
   return {
     uid: marker.uid ?? marker.id,
     rideKind: marker.kind,
@@ -409,8 +477,8 @@ export function worldLocation(marker: WorldEventMarker) {
     lng: marker.lon,
     speed: marker.speedMps == null ? null : marker.speedMps * 3.6,
     distance: marker.distanceM ?? null,
-    status: marker.eventStatus?.toUpperCase() ?? (marker.status === "paused" ? "STOPPED" : "RIDING"),
-    displayName: marker.kind === "virtual" ? "가상" : "실외",
+    status: marker.eventStatus?.toUpperCase() ?? WORLD_STATUS[marker.status],
+    displayName: marker.kind === "virtual" ? "가상" : marker.kind === "outdoor" ? "실외" : "알 수 없음",
     bib: marker.bib ?? null,
     category: null,
     rank: null,

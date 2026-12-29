@@ -370,6 +370,8 @@ export default function CoachHistoryPage() {
   }
 
   const followUpUnavailable = submitting || loadingQuota || quotaError || threadError || !quota || quota.remaining === 0;
+  // 고를 대화가 없으면 선택 안내 칸을 두지 않는다. 다음 페이지가 남았으면 0개로 보지 않는다.
+  const noThreads = !threadId && !loadingList && !loadError && threads.length === 0 && !cursor;
   const dialogPending = consentOpen ? consentPendingRef.current : null;
   const launcher = <div data-testid="K6-0-3"><CoachQuestionLauncher
     user={user}
@@ -397,7 +399,7 @@ export default function CoachHistoryPage() {
         {threads.length > 0 && <Button data-testid="K6-0-4" className="coach-history-page__delete-all" variant="ghost" size="sm"
           disabled={deleting || submitting} onClick={() => void removeAll()}>{t("history.deleteAll")}</Button>}</div>
     </header>
-    <div className={`coach-history-layout${threadId ? " has-selection" : ""}`}>
+    <div className={`coach-history-layout${threadId ? " has-selection" : ""}${noThreads ? " is-empty" : ""}`}>
       <section data-testid="K6-1" className="coach-history-list" aria-labelledby="coach-history-list-title">
         <Text id="coach-history-list-title" as="h2" variant="subtitle">{t("history.listTitle")}</Text>
         {loadingList && <Card role="status">{t("history.loading")}</Card>}
@@ -415,7 +417,7 @@ export default function CoachHistoryPage() {
         </article>)}</div>
         {cursor && <Button block size="sm" variant="ghost" className="coach-history-list__more" loading={loadingMore} data-testid="K6-1-3" onClick={() => void loadMore()}>{t("history.loadMore")}</Button>}
       </section>
-      <section data-testid="K6-2" className="coach-thread-detail" aria-labelledby="coach-thread-title">
+      {!noThreads && <section data-testid="K6-2" className="coach-thread-detail" aria-labelledby="coach-thread-title">
         {!threadId && <Card className="coach-history-selection"><History aria-hidden /><Text as="h2" variant="subtitle">{t("history.selectTitle")}</Text><Text as="p" variant="bodySmall" tone="secondary">{t("history.selectBody")}</Text></Card>}
         {loadingThread && <Card role="status">{t("history.loadingThread")}</Card>}
         {threadError && <Alert variant="danger" title={t("history.threadLoadFailed")}>
@@ -477,7 +479,7 @@ export default function CoachHistoryPage() {
                 data-testid="K6-3-1" onClick={() => void submitFollowUp()}>{t("history.followUp")}</Button></div>
           </div>
         </>}
-      </section>
+      </section>}
     </div>
     {policy && dialogPending && <FirstUseCoachConsent
       key={`${dialogPending.uid}:${dialogPending.generation}:${dialogPending.routeGeneration}:${dialogPending.body.requestId}`}

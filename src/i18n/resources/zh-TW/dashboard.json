@@ -544,7 +544,7 @@
       "focusTitle": "負荷重點・最近 {{days}} 天",
       "dominant": "主要負荷・{{label}}",
       "noFocusData": "沒有已分類的負荷",
-      "focusUnavailable": "伺服器正式資料未提供負荷重點，目前無法顯示。",
+      "focusUnavailable": "沒有各強度的負荷資料，無法顯示。",
       "focusBarAria": "最近 {{days}} 天負荷重點：{{values}}",
       "focusBasis": "僅在區間涵蓋率達 50% 以上時，依區間時間與代表相對強度的平方，將各活動負荷分配一次；未達標的負荷保留為未分類。",
       "bucket": {
@@ -631,7 +631,7 @@
     "performance": {
       "title": "自行車表現",
       "ariaLabel": "自行車表現摘要",
-      "canonical": "個人檔案正式值・套用於區間與訓練",
+      "canonical": "個人檔案設定值・套用於區間與訓練",
       "ftpMissing": "請先設定個人檔案 FTP",
       "ftpMissingEvidence": "目前沒有可套用的個人檔案 FTP，因此不計算 W/kg 與 FTP 差異。",
       "weightMissing": "輸入體重即可顯示 W/kg",

@@ -431,7 +431,7 @@
       "cardTimezone": "Fuso horário de referência diária",
       "timezoneLabel": "Fuso horário do seu dia",
       "timezoneHint": "O início e o fim do seu dia, como o plano de hoje e os totais diários, seguem este fuso horário. Registros anteriores já existentes não são recalculados.",
-      "timezoneUnset": "Não definido — usando o padrão do servidor (Asia/Seoul)",
+      "timezoneUnset": "Usando o padrão: horário da Coreia (Asia/Seoul)",
       "timezoneCurrent": "Configuração atual: {{tz}}",
       "timezoneUseDevice": "Usar o fuso horário do dispositivo ({{tz}})",
       "timezoneSelectLabel": "Escolha um fuso horário",

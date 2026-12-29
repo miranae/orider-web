@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { collection, getDoc, onSnapshot } from "firebase/firestore";
 import { join } from "node:path";
 import type { ReactNode } from "react";
@@ -7,6 +7,7 @@ import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
 import { clearDocData, mockCallableInvocations, setCollectionDocs, setDocData } from "../__tests__/mocks/firebase";
 import parity from "../features/coach/__fixtures__/rider-insight-parity.json";
 import { parseCoachRiderInsight } from "../services/coachRiderInsightContract";
+import { EmbeddedNavigationContext } from "../embedded/EmbeddedNavigationContext";
 import FitnessSurface from "../embedded/surfaces/FitnessSurface";
 import { normalizeFitnessRange, useFitnessModel } from "../hooks/useFitnessModel";
 import FitnessPage, { FitnessView, fitnessGoalDisplayName } from "./FitnessPage";
@@ -20,6 +21,7 @@ const canonicalSummary = vi.hoisted(() => ({ state: null as any }));
 vi.mock("../features/sufficiency/sufficiencyAnalytics", () => ({ trackSufficiencyView: vi.fn() }));
 vi.mock("../hooks/useMobile", () => ({
   useMobile: () => viewport.isMobile,
+  useMediaQuery: () => false,
 }));
 vi.mock("../services/runtimeConfig", () => ({ getRuntimeConfig: () => ({ coachRiderInsightEnabled: riderInsight.enabled, activityAnalysisExpansionEnabled: viewport.expansionEnabled }) }));
 vi.mock("../hooks/useCoachRiderInsight", () => ({ useCoachRiderInsight: () => riderInsight }));
@@ -120,6 +122,22 @@ describe("FitnessPage", () => {
     await waitFor(() => expect(screen.getAllByTestId("empty-thresholds")).toHaveLength(1));
     if (surface === "desktop" && sport === "tri") expect(screen.getByTestId("tri-page")).toContainElement(screen.getByTestId("empty-thresholds"));
     else expect(screen.getByText("피트니스 차트를 만들 활동이 아직 없어요")).toBeInTheDocument();
+  });
+
+  it.each([["desktop", false], ["mobile", true]] as const)("offers no web navigation in the embedded %s condition empty state", async (_surface, mobile) => {
+    viewport.isMobile = mobile;
+    renderWithProviders(<EmbeddedNavigationContext.Provider value={vi.fn()}><FitnessSurface onReady={vi.fn()} retryKey={0} /></EmbeddedNavigationContext.Provider>, { authenticated: true, route: "/ko/embed/fitness?page=condition&sport=bike" });
+    const empty = (await screen.findByText("피트니스 차트를 만들 활동이 아직 없어요")).closest<HTMLElement>(".fitness-reading")!;
+    expect(within(empty).getByText("Strava를 연결하거나 활동을 업로드하면 추세가 표시됩니다.")).toBeInTheDocument();
+    expect(within(empty).queryAllByRole("link")).toHaveLength(0);
+    expect(within(empty).queryByRole("button", { name: /Strava|Google Play|App Store|기록 가져오기/ })).not.toBeInTheDocument();
+  });
+
+  it.each([["desktop", false], ["mobile", true]] as const)("keeps the web %s condition empty-state actions", async (_surface, mobile) => {
+    viewport.isMobile = mobile;
+    renderWithProviders(<ConditionFixture />, { authenticated: true, route: "/ko/coach/condition?sport=bike" });
+    await screen.findByText("피트니스 차트를 만들 활동이 아직 없어요");
+    for (const name of ["Google Play", "App Store", "기록 가져오기", "Strava 연결"]) expect(screen.getByRole("link", { name })).toBeInTheDocument();
   });
 
   it("passes pending resource states even when sufficiency permits the mobile layout", async () => {
@@ -360,7 +378,7 @@ describe("FitnessPage", () => {
     };
     renderWithProviders(<FitnessPage />, { authenticated: true, route: "/fitness?sport=bike" });
 
-    expect(await screen.findByText("피트니스 정본을 불러오지 못했습니다")).toBeInTheDocument();
+    expect(await screen.findByText("피트니스 데이터를 불러오지 못했습니다")).toBeInTheDocument();
     expect(screen.queryByTestId("canonical-fitness-view")).not.toBeInTheDocument();
     expect(screen.queryByText("0.0")).not.toBeInTheDocument();
   });

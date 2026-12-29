@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { collection, getDocs, limit, orderBy, query, startAfter, where, type Firestore, type QueryDocumentSnapshot } from "firebase/firestore";
 import type { Activity } from "@shared/types";
 import type { PlanWeek } from "@shared/types/goal";
+import { planDayKey } from "@shared/training/planDate";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useFirebaseServices } from "../../../contexts/FirebaseServicesContext";
 import { useActivityRepresentatives, withActivityRepresentatives } from "../../../hooks/useActivityRepresentatives";
@@ -33,7 +34,8 @@ export function usePlanLoadComparison({ uid, discipline, weeks, range, enabled =
   const { firestore } = useFirebaseServices();
   const owner = !authLoading && user && !user.isAnonymous && user.uid === uid ? uid : null;
   const bounds = getPlanLoadRangeBounds(range);
-  const inputKey = `${owner ?? "guest"}:${range.start}:${range.end}:${enabled}`;
+  // 오늘(KST)이 바뀌면 전날 읽은 활동과 기준 시각을 버리고 다시 읽는다.
+  const inputKey = `${owner ?? "guest"}:${range.start}:${range.end}:${enabled}:${planDayKey(Date.now())}`;
   const identity = useRef({ inputKey, firestore, epoch: 0 });
   if (identity.current.inputKey !== inputKey || identity.current.firestore !== firestore) identity.current = { inputKey, firestore, epoch: identity.current.epoch + 1 };
   const key = `${inputKey}:${identity.current.epoch}`;

@@ -243,6 +243,7 @@
     "records": "年度紀錄",
     "people": "使用者",
     "recordsStudio": "用紀錄製作",
+    "recordsStudioMine": "用我的紀錄製作",
     "communityHub": "社群"
   },
   "about": {
@@ -437,7 +438,12 @@
     "routePreviewTitle": "路線預覽",
     "routePreviewDescription": "無法使用地圖，僅顯示路線軌跡。",
     "unavailableTitle": "無法準備地圖",
-    "unavailableDescription": "仍可查看路線資料。"
+    "unavailableDescription": "仍可查看路線資料。",
+    "gestureHint": {
+      "touch": "使用雙指移動地圖",
+      "scrollCtrl": "按住 Ctrl 鍵並捲動即可縮放地圖",
+      "scrollCmd": "按住 ⌘ 鍵並捲動即可縮放地圖"
+    }
   },
   "designTheme": {
     "default": "預設",

@@ -233,6 +233,7 @@ export default function ObserverStage({observer, riders, course, compare, showPo
         <RiderBar onStep={step} text={text} rider={watched ? {uid: watched.uid, name: watched.name, rank: compare || watched.rank !== null ? watched.rank : undefined,
           speedMps: gone ? null : watched.speedMps, gap: compare ? gapOf(watched) : null,
           power: showPower ? watched.powerWatts : null,
+          heartRate: watched.heartRate ?? null,
           status: byUid.has(watched.uid) || watched.position ? statusOf(watched) : text.lost} : null} />
         <div className="observer-minimap" data-observer-id="OB-1-7" data-observer-panel>
           {/* 지도 위의 코스 그림은 겹쳐 보여 3D 에서만 그린다. */}

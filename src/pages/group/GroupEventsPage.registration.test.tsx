@@ -87,6 +87,13 @@ describe("club event registration actions", () => {
     expect(await screen.findByRole("link",{name:"끝난 장거리 대회"})).toBeInTheDocument();
     expect(screen.queryByRole("link",{name:"장거리 대회"})).not.toBeInTheDocument();
   });
+  it("좌표만 저장된 집결 장소를 목록에서 숫자로 보이지 않는다",async()=>{
+    vi.mocked(listClubMeetings).mockResolvedValue({meetings:[{eventId:"예전 모임",rideStatus:"OPEN",meeting:{title:"예전 모임",...kst(86400000),place:"37.12345, 127.12345",status:"open",capacity:10},participantCount:2,waitingCount:0} as ClubMeetingListItem],nextCursor:null});
+    showPage();
+    const card=(await screen.findByRole("link",{name:"예전 모임"})).closest(".ds-card") as HTMLElement;
+    expect(card).toHaveTextContent("지도에 표시된 장소");
+    expect(card).not.toHaveTextContent("37.12345");
+  });
   it("offers host editing for open races and live meetings only to hosts",async()=>{
     const meeting=(eventId:string,isHost:boolean,rideStatus:ClubMeetingListItem["rideStatus"],cancelled=false)=>({eventId,isHost,rideStatus,meeting:{title:eventId,...kst(86400000),place:"집결지",status:cancelled?"cancelled":"open",capacity:10},participantCount:1,waitingCount:0}) as ClubMeetingListItem;
     const indoor=meeting("실내 모임",false,"OPEN");

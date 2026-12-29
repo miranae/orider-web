@@ -261,6 +261,7 @@
   "지도 앱에서 검색되는 이름 그대로 적어 주세요. 예: 반포한강공원 세빛섬": "Escribe el nombre tal como lo encuentra la app de mapas, p. ej., parque Banpo Hangang Some Sevit",
   "참석자는 아래 지도 버튼으로 이 이름을 찾아요. 눌러서 맞는 곳이 나오는지 확인해 보세요.": "Los participantes buscarán este nombre con los botones de mapa de abajo. Tócalos para comprobar que aparece el lugar correcto.",
   "코스 출발 지점": "Inicio del recorrido",
+  "지도에 표시된 장소": "Lugar indicado en el mapa",
   "코스 출발 지점에서 모여요": "Nos reunimos en el inicio del recorrido",
   "카카오맵은 출발 지점 위치 그대로, 네이버 지도는 이 이름으로 찾아요. 눌러서 맞는지 확인해 보세요.": "Kakao Map abre el punto exacto de salida y Naver Map busca este nombre. Tócalos para comprobarlo.",
   "출발 지점에 따로 붙은 이름이 없어 「코스 출발 지점」으로 보여요. 참석자는 카카오맵에서 정확한 위치를 봐요.": "El punto de salida no tiene nombre propio, así que aparece como \"Inicio del recorrido\". Los participantes ven el lugar exacto en Kakao Map.",
@@ -428,6 +429,7 @@
     "s_ago": "s atrás",
     "position_sample": "Muestra de posición",
     "power": "Potencia",
+    "heart_rate": "Frecuencia cardiaca",
     "speed": "Velocidad",
     "gap_to_selected": "Diferencia con el seleccionado",
     "gap_to_front": "Diferencia con el de delante",
@@ -1070,6 +1072,7 @@
       "RIDING": "Rodando",
       "STOPPED": "Parado",
       "LOST_SIGNAL": "Señal con retraso",
+      "UNKNOWN": "Estado desconocido",
       "FINISHED": "Terminado",
       "DNF": "No terminó"
     }

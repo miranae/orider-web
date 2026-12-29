@@ -13,7 +13,26 @@
           "/ko/group/join/*",
           "/en/course/*",
           "/en/friend/*",
-          "/en/group/join/*"
+          "/en/group/join/*",
+          "/ja/course/*",
+          "/ja/friend/*",
+          "/ja/group/join/*",
+          "/zh-TW/course/*",
+          "/zh-TW/friend/*",
+          "/zh-TW/group/join/*",
+          "/pt-BR/course/*",
+          "/pt-BR/friend/*",
+          "/pt-BR/group/join/*",
+          "/es/course/*",
+          "/es/friend/*",
+          "/es/group/join/*",
+          "/indoor/*",
+          "/ko/indoor/*",
+          "/en/indoor/*",
+          "/ja/indoor/*",
+          "/zh-TW/indoor/*",
+          "/pt-BR/indoor/*",
+          "/es/indoor/*"
         ]
       }
     ]

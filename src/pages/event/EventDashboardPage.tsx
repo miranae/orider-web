@@ -1,5 +1,5 @@
 import { useEmbeddedBackTo, useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
-import { isProductionWorldEventEnabled, useWorldEvent, type WorldViewport } from "../../features/ride-world/useWorldEvent";
+import { isProductionWorldEventEnabled, useWorldEvent } from "../../features/ride-world/useWorldEvent";
 import "../EventControls.css";
 import GlossaryProvider from "../../components/common/GlossaryProvider";
 import GlossaryText from "../../components/common/GlossaryText";
@@ -361,13 +361,11 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
   const [viewerCount, setViewerCount] = useState(0);
   const eventStatus = eventInfo?.status;
   const trackingEnded = eventStatus === "FINISHED" || eventStatus === "CANCELLED";
-  const [viewport, setViewport] = useState<WorldViewport>();
   const [observing, setObserving] = useState(false);
   const [markerMapFailed, setMarkerMapFailed] = useState(false);
   // 중계 화면이 사라지는 동안(지도 실패·스냅샷 없음)에는 연결도 닫는다.
   const worldAccess = useEventWorldAccess(observing && savedSnapshot !== null && !markerMapFailed, eventId, user?.uid);
-  const worldFrame = useWorldEvent(!trackingEnded && eventStatus ? eventId : undefined, user, selectedUid, viewport, undefined,
-    undefined, false, worldAccess.production, undefined, worldAccess.onDenied);
+  const worldFrame = useWorldEvent(!trackingEnded && eventStatus ? eventId : undefined, user, selectedUid, undefined, false, worldAccess.production, undefined, worldAccess.onDenied);
   const snapshot = savedSnapshot;
   const mapLocations = savedSnapshot?.locations ?? [];
   // 운영자 월드 모드(#4078)에서는 스냅샷 출처(월드·Firestore 폴백)와 관계없이 같은 지도(EventMap)에 참가자 마커를 그린다.
@@ -402,6 +400,8 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
     let active = true;
     setEventInfo(null);
     setLoadError(null);
+    // 이벤트 문서는 참가 카운터만 바뀌어도 다시 온다. 코스 정보가 같으면 코스를 다시 읽지 않는다.
+    let loadedCourseKey: string | null = null;
     const unsub = onSnapshot(
       doc(db, `events/${eventId}`),
       (snap) => {
@@ -438,6 +438,9 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
         const cps: Array<{ cpId?: string; name?: string; lat?: number; lng?: number }> = Array.isArray(info.checkpoints)
           ? info.checkpoints
           : [];
+        const courseKey = JSON.stringify([inlineGpx, courseIds, cps]);
+        if (courseKey === loadedCourseKey) return;
+        loadedCourseKey = courseKey;
         // 직전 IIFE 무효화
         courseLoadAbortRef.current();
         let cancelled = false;
@@ -458,6 +461,8 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
               const courses = await Promise.all(
                 courseIds.map(async (cid) => {
                   const cs = await getDoc(doc(db, `courses/${cid}`));
+                  // 캐시에서 온 값이면 다음 이벤트 문서 갱신 때 서버에서 다시 확인한다.
+                  if (cs.metadata?.fromCache && !cancelled) loadedCourseKey = null;
                   if (!cs.exists()) return { polyline: "", id: cid };
                   const data = cs.data();
                   return {
@@ -489,6 +494,7 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
             setCourseLatlngs(latlngsAcc);
             setCourseWaypoints(wpsAcc);
           } catch (err) {
+            if (!cancelled) loadedCourseKey = null;
             logClientError("EventDashboard.loadCourse", err, { eventId });
           }
         })();
@@ -1011,7 +1017,6 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
                   courseLatlngs={combinedRoute ? [combinedRoute] : undefined}
                   waypoints={courseWaypoints.map((point, index) => ({ ...point, id: String(index) }))}
                   live={eventStatus === "LIVE"}
-                  onWorldViewport={worldFrame ? setViewport : undefined}
                   onFatalMapError={() => setMarkerMapFailed(true)}
                   onLogError={(source, error, context) => logClientError(source, error, context, services, user)}
                 /> : <EventMap
@@ -1020,7 +1025,6 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
                   onSelectParticipant={setSelectedUid}
                   courseLatlngs={combinedRoute ? [combinedRoute] : undefined}
                   waypoints={courseWaypoints.map((point, index) => ({ ...point, id: String(index) }))}
-                  onWorldViewport={worldFrame ? setViewport : undefined}
                   followSelected
                   pendingFinish
                   onFatalMapError={() => setMarkerMapFailed(true)}

@@ -54,7 +54,7 @@ export default function MeetingDiscord({ eventId, groupId, uid, ended = false, i
     import.meta.env.DEV && import.meta.env.VITE_ORIDER_LOCAL_WORLD === "1" &&
     import.meta.env.VITE_ORIDER_LOCAL_DISCORD_REDIS === "1" && isEmulatorRuntime() &&
     getRuntimeConfig().firebaseProjectId?.startsWith("demo-") === true);
-  useWorldEvent(redisSignals && !ended ? eventId : undefined, viewer, undefined, undefined, {
+  useWorldEvent(redisSignals && !ended ? eventId : undefined, viewer, undefined, {
     topic: "discord",
     changed: () => {
       activeWorldScope.current = { scope, viewer, services };
@@ -70,7 +70,7 @@ export default function MeetingDiscord({ eventId, groupId, uid, ended = false, i
       setPending(false); setResult(null); setConfirmClose(false);
       if (denied) setError(true);
     },
-  }, undefined, false, true);
+  }, false, true);
   useEffect(() => {
     mounted.current = true; queued.current = false; busy.current = false; setPending(false); setResult(null); setError(false); setConfirmClose(false);
     void reload();

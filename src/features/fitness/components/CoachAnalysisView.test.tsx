@@ -6,6 +6,7 @@ import type { TrainingAnalysisPeriodResult, TrainingAnalysisPeriodsResponse } fr
 import CoachAnalysisView from "./CoachAnalysisView";
 
 const mocks = vi.hoisted(() => ({ power: vi.fn(), training: vi.fn(), launcher: vi.fn(), scope: "web" as "web" | "embedded" }));
+vi.mock("../../../embedded/useEmbeddedTablet", () => ({ useEmbeddedTablet: () => mocks.scope === "embedded" }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string, params?: Record<string, unknown>) => `${key}${params ? ` ${Object.values(params).join(" ")}` : ""}` }) }));
 vi.mock("../../../contexts/AuthContext", () => ({ useAuth: () => ({ user: { uid: "owner", isAnonymous: false }, signIn: async () => {} }) }));
 vi.mock("../../../contexts/FirebaseServicesContext", () => ({ useFirebaseServices: () => ({ scope: mocks.scope }) }));
@@ -39,6 +40,20 @@ beforeEach(() => {
 });
 
 describe("CoachAnalysisView", () => {
+  it("태블릿은 최근 기록의 실제 기준과 존별 시간을 보여 주고 일반 화면은 유지한다", () => {
+    const desktop = view();
+    expect(screen.queryByTestId("tablet-analysis-basis")).toBeNull();
+    desktop.unmount();
+    mocks.scope = "embedded";
+    view();
+    expect(screen.getByTestId("tablet-analysis-basis")).toHaveTextContent("FTP 240 W");
+    const zones = within(screen.getByTestId("tablet-recent-zones")).getAllByRole("progressbar");
+    expect(zones).toHaveLength(5);
+    expect(zones[0]).toHaveAttribute("aria-label", "FTP 240 W · Z1");
+    zones.forEach(zone => expect(Number(zone.getAttribute("aria-valuenow"))).toBeLessThanOrEqual(100));
+    expect(screen.getByTestId("coach-analysis-composition")).toBeInTheDocument();
+  });
+
   it("요약·파워 커브 표·훈련 구성을 최근/이전 기간 비교로 그린다", () => {
     view();
     const summary = screen.getByTestId("coach-analysis-summary");

@@ -157,7 +157,7 @@
     "scope": "Distribution of each observed activity’s best pace for the selected duration. This is not an average across all training or a judgment of fitness improvement.",
     "basis": "Distribution recording basis",
     "canonicalBasis": "Confirmed pace on the recorded elapsed-time axis, without separately removing stops.",
-    "legacyBasis": "Legacy best-average-speed curves converted to pace, kept separate from canonical elapsed-time pace.",
+    "legacyBasis": "Pace converted from older best-average-speed records, shown separately from pace based on elapsed time.",
     "duration": "Observed duration",
     "partial": "Some inputs are missing. The distribution covers collected activities and does not represent the entire period.",
     "best": "Best observed activity pace",
@@ -172,7 +172,7 @@
   },
   "runPeriods": {
     "title": "Running best efforts by period",
-    "unavailable": "Canonical running best efforts are not yet available for these periods.",
+    "unavailable": "Running best efforts are not available for these periods yet.",
     "basis": "These are the best observed efforts from confirmed activities in each period. Distance efforts use elapsed time including stops.",
     "current": "Selected period",
     "previous": "Previous period",
@@ -186,13 +186,13 @@
     "deltaBasis": "Reduction is previous minus selected: positive is shorter, negative is longer. Missing or truncated records withhold changes. Routes and stops also affect results, so these values do not establish fitness improvement.",
     "curve": "Observed best pace at common durations",
     "curveBasis": "Curve source basis",
-    "run_metrics_pace_curve": "Canonical running pace curve",
+    "run_metrics_pace_curve": "Elapsed-time pace curve",
     "speed_curve_kmh_converted": "Pace converted from the speed curve",
     "seconds": "{{count}} seconds",
     "duration": "Select common duration",
     "paceShortened": "Pace reduction per {{unit}}",
     "noCommon": "No common durations with the same source basis are available for comparison.",
-    "curveNote": "Canonical pace and converted speed curves are compared separately. Empty or missing records are never filled with zero."
+    "curveNote": "Elapsed-time pace and pace converted from speed are compared separately. Empty or missing records are never filled with zero."
   },
   "trainingPeriods": {
     "title": "Training intensity by period",
@@ -204,12 +204,12 @@
     "measured": "Measured power",
     "groupBasis": "{{count}} activities · observed subtotal {{time}}",
     "zero": "Observed moving zone time in this group is 0 seconds.",
-    "coverage": "Confirmed {{eligible}}/{{total}} activities · sensor/canonical records missing {{missing}} · recorded thresholds unknown {{unknown}}",
+    "coverage": "Confirmed {{eligible}}/{{total}} activities · sensor or analysis records missing {{missing}} · recorded thresholds unknown {{unknown}}",
     "missing": "No confirmed zone records are available.",
     "partial": "Some records are missing; only confirmed activities are shown.",
     "truncated": "The scan limit was reached; only part of this period is shown.",
     "powerNotApplicable": "Power zones are not provided for this sport.",
-    "paceUnavailable": "Pace zones are unavailable because canonical records do not preserve the recorded pace thresholds."
+    "paceUnavailable": "Pace zones are unavailable because the pace thresholds at the time were not saved."
   },
   "runEfforts": {
     "selection": "Selection",
@@ -361,13 +361,13 @@
       "input_changed": "Activity data changed. Please reload the evidence."
     },
     "title": "Activity overview evidence",
-    "source": "The same canonical server evidence as the overview. Not reanalysed in the browser.",
+    "source": "Same analysis results as the overview.",
     "comparisonEvidence": "Comparison and calculation evidence",
     "supplementalSource": "Additional metrics and comparison context for the activity interpretation.",
     "preview": "Saved analysis below does not incorporate the temporary virtual-power preview.",
     "loading": "Loading evidence",
     "error": "Evidence could not be loaded. Other analysis remains available.",
-    "missing": "Canonical metrics are not available.",
+    "missing": "No metrics to show.",
     "retry": "Reload overview evidence",
     "partial": "Some evidence is pending:",
     "stimulus": "Training stimulus and context",
@@ -426,7 +426,7 @@
     "modelNote": "Recovery, fuel and W′ are measurement-based models, not direct physiological measurements.",
     "qualityNote": "Recorded sensor values are used unless you have confirmed a value.",
     "peakPower": "Peak {{value}} W",
-    "ftpMissing": "Activity-time canonical FTP unavailable",
+    "ftpMissing": "No FTP recorded for this activity",
     "sports": {
       "bike": "Ride",
       "run": "Run",
@@ -1874,8 +1874,8 @@
     "paceCurve": "Best pace by duration",
     "visual": {
       "canonicalPaceBasis": "Compares confirmed best pace on both activities’ recorded elapsed-time axes. This is not GAP or a comparison of the same route or segment.",
-      "legacyPaceBasis": "Compares both legacy best-average-speed curves converted to pace, separately from canonical pace curves.",
-      "paceBasisMismatch": "The pace curves use different recording bases and cannot be compared. Canonical elapsed-time curves are not mixed with legacy speed-converted curves.",
+      "legacyPaceBasis": "Compares pace converted from older best-average-speed records for both activities, separately from elapsed-time pace curves.",
+      "paceBasisMismatch": "The two activities calculate pace differently, so they cannot be compared. Elapsed-time pace is not mixed with pace converted from speed.",
       "paceNoCommonDuration": "The activities have no commonly observed duration for pace-curve comparison.",
       "paceUnavailable": "Confirmed pace curves for comparison were not provided for both activities. Missing values are not inferred or filled from older curves.",
       "duration": "Duration to compare",

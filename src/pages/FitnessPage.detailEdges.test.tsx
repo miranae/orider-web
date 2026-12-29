@@ -7,7 +7,7 @@ import { useFitnessModel } from "../hooks/useFitnessModel";
 import { FitnessView } from "./FitnessPage";
 
 const viewport = vi.hoisted(() => ({ mobile: true }));
-vi.mock("../hooks/useMobile", () => ({ useMobile: () => viewport.mobile }));
+vi.mock("../hooks/useMobile", () => ({ useMobile: () => viewport.mobile, useMediaQuery: () => false }));
 
 function Fixture({ embedded = false, part = "analysis", canonicalEmpty = false }: { embedded?: boolean; part?: "analysis" | "condition"; canonicalEmpty?: boolean }) {
   const [params] = useSearchParams();

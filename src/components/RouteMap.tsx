@@ -1,3 +1,4 @@
+import { storageDisplayUrl } from "../utils/storageDisplayUrl";
 import { observeFirebaseSignIn } from "../utils/firebaseSignIn";
 import { NativeActivityPhotoImage } from "./activity/NativeActivityPhotoImage";
 import type { NativePhotoReference } from "../services/nativeActivityPhoto";
@@ -322,7 +323,7 @@ export function RouteMapFallback({
       <div className={`${containerClass} relative`} style={{ background: "var(--bg-1)" }}>
         <img
           key={currentScope.generation}
-          src={imageUrl}
+          src={storageDisplayUrl(imageUrl)}
           alt={imageAlt}
           className={`h-full w-full ${intentionalPreview || frame ? "object-contain" : "object-cover"}`}
           loading="lazy"
@@ -545,6 +546,35 @@ function FlyToPositionControl({ position, fullBounds, fullPadding, rangeActive, 
   return null;
 }
 
+/** 협력 제스처 안내 문구. 키는 mapbox-gl 의 기본 locale 표와 같아야 한다. */
+function useMapGestureLocale() {
+  const { t } = useTranslation("common");
+  return {
+    "TouchPanBlocker.Message": t("map.gestureHint.touch"),
+    "ScrollZoomBlocker.CtrlMessage": t("map.gestureHint.scrollCtrl"),
+    "ScrollZoomBlocker.CmdMessage": t("map.gestureHint.scrollCmd"),
+  };
+}
+
+/** mapbox-gl 은 안내 문구를 제스처를 켤 때 한 번만 쓴다. 언어가 바뀌면 지도를 다시 만들지 않고 문구만 바꾼다. */
+function MapGestureHintSync({ interactive, readOnly }: { interactive: boolean; readOnly: boolean }) {
+  const { current: map } = useMap();
+  const locale = useMapGestureLocale();
+  const touch = locale["TouchPanBlocker.Message"];
+  // mapbox-gl 이 ⌘ 안내를 고르는 조건과 같다.
+  const scroll = locale[/(Mac|iPad)/i.test(navigator.userAgent) ? "ScrollZoomBlocker.CmdMessage" : "ScrollZoomBlocker.CtrlMessage"];
+
+  useEffect(() => {
+    const container = map?.getContainer();
+    const touchHint = container?.querySelector(".mapboxgl-touch-pan-blocker");
+    const scrollHint = container?.querySelector(".mapboxgl-scroll-zoom-blocker");
+    if (touchHint) touchHint.textContent = touch;
+    if (scrollHint) scrollHint.textContent = scroll;
+  }, [map, touch, scroll, interactive, readOnly]);
+
+  return null;
+}
+
 export default function RouteMap({
   polyline,
   latlng,
@@ -583,6 +613,7 @@ export default function RouteMap({
   fallbackHeight,
 }: RouteMapProps) {
   const { t } = useTranslation("common");
+  const gestureLocale = useMapGestureLocale();
   const firebaseServices = useFirebaseServices();
   const mapErrorLogged = useRef(new WeakSet<object>());
   const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
@@ -890,6 +921,7 @@ export default function RouteMap({
           onError={handleMapError}
           interactive={interactive}
           cooperativeGestures={interactive}
+          locale={gestureLocale}
           scrollZoom={interactive && !readOnly}
           dragPan={interactive && !readOnly}
           dragRotate={false}
@@ -898,6 +930,7 @@ export default function RouteMap({
           attributionControl={false}
           style={{ width: "100%", height: "100%" }}
         >
+        <MapGestureHintSync interactive={interactive} readOnly={readOnly} />
         {highlightRange ? (
           <>
             {/* Full route in gray */}

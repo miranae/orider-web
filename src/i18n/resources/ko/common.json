@@ -229,6 +229,7 @@
     "discover": "챌린지",
     "board": "게시판",
     "recordsStudio": "이 기록으로 만들기",
+    "recordsStudioMine": "내 기록으로 만들기",
     "friends": "친구",
     "friendRequests": "받은 친구 요청 {{count}}건",
     "aboutOrider": "오라이더 소개",
@@ -442,7 +443,12 @@
     "routePreviewTitle": "경로 미리보기",
     "routePreviewDescription": "지도를 사용할 수 없어 경로 선만 표시합니다.",
     "unavailableTitle": "지도 표시를 준비하지 못했습니다",
-    "unavailableDescription": "경로 데이터는 계속 확인할 수 있습니다."
+    "unavailableDescription": "경로 데이터는 계속 확인할 수 있습니다.",
+    "gestureHint": {
+      "touch": "지도를 움직이려면 두 손가락을 사용하세요",
+      "scrollCtrl": "지도를 확대·축소하려면 Ctrl 키를 누른 채 스크롤하세요",
+      "scrollCmd": "지도를 확대·축소하려면 ⌘ 키를 누른 채 스크롤하세요"
+    }
   },
   "designTheme": {
     "default": "기본",

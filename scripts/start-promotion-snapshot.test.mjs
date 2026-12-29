@@ -8,12 +8,12 @@ import test from "node:test";
 const script = resolve("scripts/start-promotion-snapshot.sh");
 
 // 임시 origin 과 가짜 gh 로 스크립트를 돌려 PR 본문을 돌려준다. `history` 가 main·dev 이력을 만든다.
-function promotionBody(history) {
+function promotionBody(history, rejectPin = false) {
   const root = mkdtempSync(join(tmpdir(), "promotion-snapshot-"));
   try {
     const work = join(root, "work");
     const env = {
-      ...process.env,
+      ...process.env, ORIDER_PROMOTION_PYTHON: join(root, "python"),
       GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1",
       GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.invalid",
       GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.invalid",
@@ -34,13 +34,24 @@ function promotionBody(history) {
     git("push", "-q", "origin", "main", "dev");
     writeFileSync(join(root, "gh"), `#!/usr/bin/env bash
 case "$1 $2" in
-  "repo view") echo example/repo ;;
   "pr create") while [[ $# -gt 0 ]]; do [[ $1 == --body ]] && printf '%s' "$2" > "$BODY_FILE"; shift; done; echo https://example.invalid/pr/1 ;;
   *) echo 1 ;;
 esac
 `);
     chmodSync(join(root, "gh"), 0o755);
-    execFileSync("bash", [script], { cwd: work, env, stdio: "pipe" });
+    writeFileSync(env.ORIDER_PROMOTION_PYTHON, `#!/usr/bin/env bash
+set -eu
+[[ "$*" == "-I -m orider_gate.promotion pin FE $(git rev-parse origin/dev) $(git rev-parse origin/main)" ]]
+echo "promote/snapshot-20261230t010000z-\${6:0:8}"
+exit ${rejectPin ? 5 : 0}
+`, { mode: 0o755 });
+    const start = () => execFileSync("bash", [script], { cwd: work, env, stdio: "pipe" });
+    if (rejectPin) {
+      assert.throws(start, { status: 5 });
+      assert.throws(() => readFileSync(env.BODY_FILE), { code: "ENOENT" });
+      return;
+    }
+    start();
     return readFileSync(env.BODY_FILE, "utf8");
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -71,4 +82,12 @@ test("keeps the body within the pull request limit", () => {
   });
   assert.ok(body.length < 65536);
   assert.match(body, /- 외 2건/);
+});
+
+test("a rejected pin cannot create a promotion PR", () => {
+  promotionBody(({ git, commit }) => {
+    commit("chore: root");
+    git("switch", "-q", "-c", "dev");
+    commit("feat: add data (#4)");
+  }, true);
 });

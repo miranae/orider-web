@@ -93,13 +93,15 @@ function Value({ label, value, accent = false }: { label: string; value: number 
 
 function ReceiptPanel({ receipt, deviceReceipts }: { receipt: FtpMutationReceipt | null; deviceReceipts: FtpDeviceReceipt[] }) {
   const { t } = useTranslation("fitness");
+  // 기기 설정은 웹에만 있다 — 앱 임베드에서는 글자 그대로.
+  const webResolve = useFirebaseServices().scope !== "embedded";
   return (
     <div data-ftp-receipt style={{ marginTop: "var(--space-4)", paddingTop: "var(--space-3)", borderTop: "1px solid var(--line-soft)" }}>
       <Text as="div" variant="eyebrow">{t("ftpDecision.receipt.title")}</Text>
       <Text as="p" variant="caption" tone="secondary" style={{ margin: "var(--space-1) 0 0" }}>
         {receipt ? (
           // 기기 동기화 실패·일부 실패 문구를 누르면 기기별 FTP·마지막 동기화를 보는 기기 설정으로 간다.
-          <Resolvable resolve={receipt.status === "failed" || receipt.status === "partial" ? { to: "/settings/device" } : undefined}>
+          <Resolvable resolve={webResolve && (receipt.status === "failed" || receipt.status === "partial") ? { to: "/settings/device" } : undefined}>
             {t(`ftpDecision.receipt.status.${receipt.status}`, {
               applied: receipt.appliedCount,
               targeted: receipt.targetedDeviceCount,

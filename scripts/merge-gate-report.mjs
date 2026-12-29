@@ -11,6 +11,7 @@ const lines = value => String(value ?? "").split("\n").map(line => line.trim()).
 
 function reviewSection(review, { runReview, reviewMode, rangeLabel, scope }) {
   if (!runReview) return ["- AI 리뷰: **생략** (`--no-review`)"];
+  if (reviewMode === "over-limit") return ["- AI 리뷰: **생략** (승격 입력이 리뷰 한도 초과)"];
   if (reviewMode === "skip") return ["- AI 리뷰: 문서 전용 변경이라 생략"];
   if (!review) return ["- AI 리뷰: **결과 없음**"];
   const attempts = (review.attempts ?? []).map(a => `${a.provider}=${a.state}${a.reason ? `(${a.reason})` : ""}${a.batches ? ` [${a.batches.filter(batch => batch.state === "PASS").length}/${a.batches.length} batches PASS]` : ""}`).join(", ");

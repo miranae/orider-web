@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { buttonClass, Stack } from "../../theme/components";
 import type { Meeting, Member } from "./domain";
+import { meetingPlaceText } from "./meetingPlaceMap";
 import { getMyMeetingPreparation } from "./meetingPreparation";
 
 export default function MyMeetingPreparation({ meeting, uid, members, isHost }: {
@@ -17,7 +18,7 @@ export default function MyMeetingPreparation({ meeting, uid, members, isHost }: 
   const linkStyle = buttonClass({ variant: "ghost", wrap: true });
   return <div className="cp-my-preparation">
     <p>{t("departureSummary.my_join")} · {join
-      ? common ? t("departureSummary.common_point") : `${join.time} · ${join.place}`
+      ? common ? t("departureSummary.common_point") : `${join.time} · ${meetingPlaceText(meeting, join.place)}`
       : t("clubMeetingPageCopy.not_decided")}</p>
     <p>{t("departureSummary.my_team")} · {team
       ? `${team.name} · ${leader === uid ? t("departureSummary.i_am_leader") : t("departureSummary.team_leader", {

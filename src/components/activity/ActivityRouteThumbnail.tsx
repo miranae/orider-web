@@ -1,3 +1,4 @@
+import { storageDisplayUrl } from "../../utils/storageDisplayUrl";
 import { decodeTrack } from "../../utils/polyline";
 import { Text } from "../../theme/components";
 import { usePublicActivityMaps } from "../../hooks/usePublicActivityMaps";
@@ -68,7 +69,7 @@ const MAP_THUMBNAIL_CAPTURE_TIMEOUT_MS = 20_000;
 const MAP_LOOKUP_FAILURE_SETTLE_MS = 12_000;
 const MAP_THUMBNAIL_IMAGE_WAIT_MS = 8_000;
 const MAP_THUMBNAIL_PROCESS_TIMEOUT_MS = 30_000;
-const MAP_THUMBNAIL_WEBP_QUALITIES = [0.85, 0.78, 0.7, 0.62, 0.52, 0.4, 0.28, 0.16];
+const MAP_THUMBNAIL_QUALITIES = [0.85, 0.78, 0.7, 0.62, 0.52, 0.4, 0.28, 0.16];
 type MapThumbnailPhase = "capture" | "encode" | "prepare" | "finalize";
 interface CaptureSlot {
   token: symbol;
@@ -78,14 +79,6 @@ interface CaptureSlot {
 let activeCaptureToken: symbol | null = null;
 const waitingCaptureTokens: symbol[] = [];
 const captureCallbacks = new Map<symbol, () => void>();
-let webpCaptureSupported: boolean | null = null;
-
-function disableWebpCapture() {
-  webpCaptureSupported = false;
-  // 이미 대기 중인 카드도 같은 unsupported 인코딩을 반복하지 않게 즉시 큐에서 제거한다.
-  waitingCaptureTokens.splice(0, waitingCaptureTokens.length);
-  captureCallbacks.clear();
-}
 
 function advanceCaptureQueue() {
   if (activeCaptureToken) return;
@@ -183,7 +176,7 @@ function storeRouteSnapshot(owner: string, activityId: string, key: string, url:
 /**
  * 현재 경로와 렌더 버전으로 만든 canonical 캡처만 이미지로 재사용한다. 그 외에는
  * 로그인 여부와 무관하게 같은 RouteMap을 표시한다. 활동을 볼 수 있는 첫 viewer가
- * 고정 해상도 WebP를 저장하고, 잘못된 이미지는 주인이 지운다.
+ * 고정 해상도 이미지를 올려(서버 저장은 WebP) 두고, 잘못된 이미지는 주인이 지운다.
  */
 export default function ActivityRouteThumbnail(props: ActivityRouteThumbnailProps) {
   // Re-evaluate the SDK session on auth changes even when the public map hook is unmounted.
@@ -548,7 +541,7 @@ export function CanonicalActivityRouteThumbnail({
   // 활동을 볼 수 있는 누구나 첫 썸네일을 발행한다(잘못된 이미지는 주인이 지운다).
   // 실제 접근 권한은 prepare/finalize callable이 최신 서버 상태로 최종 강제한다.
   const mayCapture = revisionState.kind !== "invalid" && (visibility === "everyone" || !!user);
-  const needsCapture = allowCapture && mayCapture && webpCaptureSupported !== false && !!canonicalKey && !canonicalImageUrl;
+  const needsCapture = allowCapture && mayCapture && !!canonicalKey && !canonicalImageUrl;
   // 정본이 있거나, 키 계산이 끝났는데 캡처 대상이 아니거나, 이번 캡처 시도가 정본 없이 끝나면 완료로 본다.
   const segmentedPreviewReady = !encodedPolylineParts || captureOnly
     || (!!snapshotUrl && loadedSnapshotUrl === snapshotUrl)
@@ -577,7 +570,7 @@ export function CanonicalActivityRouteThumbnail({
     const reason = result?.reason ?? (imageTimedOut ? "image_timeout" : storedUrlFailed ? "stored_url_failed"
       : failedImageUrl ? "captured_url_failed"
       : !allowCapture ? "capture_not_allowed"
-        : webpCaptureSupported === false ? "webp_unsupported" : storedImageUrl ? "key_mismatch"
+        : storedImageUrl ? "key_mismatch"
           : liveOutcome === "fallback" ? "map_unavailable" : "missing_image");
     telemetry.finish(liveOutcome ?? "fallback", reason, storedUrlFailed);
   }, [telemetry, captureIdentity, canonicalImageUrl, imageLoaded, captureOnly, failedImageUrl, timedOutImageUrl,
@@ -734,7 +727,7 @@ export function CanonicalActivityRouteThumbnail({
         logClientError("ActivityRouteThumbnail.captureMap", err, { activityId, phase }, services, viewer, "", stillCurrent);
       }
       if (!stillCurrent()) return;
-      const reason = message.includes("webp-unsupported") ? "webp_unsupported" : message.endsWith("-timeout") ? "capture_timeout"
+      const reason = message.endsWith("-timeout") ? "capture_timeout"
         : message.includes("map-thumbnail/blank-capture") ? "capture_blank"
         : (phase === "prepare" || phase === "finalize") && !shouldReportMapCaptureError(err) ? "upload_rejected" : "capture_failed";
       captureResult.current = { identity: captureIdentity, outcome: "failed", reason };
@@ -799,7 +792,7 @@ export function CanonicalActivityRouteThumbnail({
         <img
           key={canonicalImageUrl}
           ref={setImageRef}
-          src={canonicalImageUrl}
+          src={storageDisplayUrl(canonicalImageUrl)}
           alt={isMobile ? "" : t("card.routeMapAlt")}
           className="relative w-full h-full object-cover"
           style={{ opacity: imageLoaded ? 1 : 0 }}
@@ -1164,18 +1157,24 @@ export function copyCanonicalMapThumbnailCanvas(
   return output;
 }
 
+/**
+ * 정본 업로드용 이미지. iOS WebKit 처럼 WebP 를 인코딩하지 못하면 canvas 가 다른 형식(PNG)을 돌려주므로
+ * JPEG 로 다시 만든다. 서버가 JPEG 를 WebP 로 바꿔 저장한다.
+ */
 export async function createCanonicalMapThumbnailBlob(output: HTMLCanvasElement): Promise<Blob> {
-  for (const quality of MAP_THUMBNAIL_WEBP_QUALITIES) {
-    const blob = await new Promise<Blob | null>((resolve) => output.toBlob(resolve, "image/webp", quality));
-    if (!blob) throw new Error("map-thumbnail/webp-encode-failed");
-    if (blob.type !== "image/webp") {
-      disableWebpCapture();
-      throw new Error("map-thumbnail/webp-unsupported");
+  let type = "image/webp";
+  for (let index = 0; index < MAP_THUMBNAIL_QUALITIES.length; index += 1) {
+    const blob = await new Promise<Blob | null>((resolve) => output.toBlob(resolve, type, MAP_THUMBNAIL_QUALITIES[index]));
+    if (!blob) throw new Error("map-thumbnail/encode-failed");
+    if (blob.type !== type) {
+      if (type === "image/jpeg") throw new Error("map-thumbnail/encode-unsupported");
+      type = "image/jpeg";
+      index = -1;
+    } else if (blob.size < MAP_THUMBNAIL_MAX_BYTES) {
+      return blob;
     }
-    webpCaptureSupported = true;
-    if (blob.size < MAP_THUMBNAIL_MAX_BYTES) return blob;
   }
-  throw new Error("map-thumbnail/webp-too-large");
+  throw new Error("map-thumbnail/encode-too-large");
 }
 
 async function prepareActivityMapThumbnailUpload(
@@ -1322,7 +1321,6 @@ export function shouldReportMapCaptureError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
   return !(
     message.includes("map-thumbnail/stale-prepare") ||
-    message.includes("map-thumbnail/webp-unsupported") ||
     message.includes("functions/permission-denied") ||
     message.includes("functions/failed-precondition") ||
     message.includes("functions/not-found") ||
