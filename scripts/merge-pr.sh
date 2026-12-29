@@ -459,6 +459,15 @@ fi
 # 공통 게이트는 스냅샷만 검사한다. 기존 자동 갱신은 head를 고정하지 않은 직접 머지에만 적용한다.
 git fetch origin "$BASE" --quiet || die "기준 브랜치 조회 실패"
 [[ "$(git rev-parse "origin/$BASE")" == "$BASE_OID" ]] || die "기준 브랜치가 변경되었습니다."
+# CLEAN이어도 새 main 변경이 승격 트리에 섞일 수 있다. 검사한 트리만 승격한다.
+assert_promotion_tree() {
+  [[ "$BASE" == main && ( "$HEADREF" == dev || "$HEADREF" == promote/snapshot-* ) ]] || return 0
+  local tree expected
+  tree="$(git merge-tree --write-tree "$BASE_OID" "$HEAD_OID")" || die "main 통합 충돌"
+  expected="$(git rev-parse "${HEAD_OID}^{tree}")" || die "head 트리 조회 실패"
+  [[ "$tree" == "$expected" ]] || die "통합 결과가 검사할 head와 다릅니다. main 변경을 먼저 반영하세요."
+}
+assert_promotion_tree
 if [[ -n "$INTEGRATED" ]]; then
   if [[ -n "${ORIDER_GATE_PYTHON:-}" ]]; then
     "$ORIDER_GATE_PYTHON" -I -m orider_gate.snapshot FE "$PR_NUM" "$BASE" "$BASE_OID" "$HEAD_OID" "$ORIDER_GATE_TREE_SHA" \
@@ -568,31 +577,13 @@ if [[ ${#TEST_FILES[@]} -gt 0 ]]; then
   echo "  test_scope=$TEST_SCOPE_EVIDENCE"
 fi
 
-# 같은 커밋에 대해 GitHub CI 가 이미 통과했다면 로컬 풀 게이트는 같은 일을 한 번 더 하는 것이다.
-# ci.yml 의 check 잡은 lint:budget / quality:budget / check:i18n / check:deploy-config /
-# npm test / build 를 모두 돌고, 로컬 풀 게이트는 그중 lint·quality·test·build 를 반복한다.
-#
-# 안전한 이유: 판정을 "이 PR" 이 아니라 "이 정확한 head SHA" 에 묶고, 머지 직전에 head
-# 불변성을 다시 확인하기 때문이다(커밋이 바뀌면 그 지점에서 중단된다).
-# CI 가 아직 안 끝났거나 실패했으면 예전처럼 로컬에서 돌려 빨리 실패한다.
-# 이름이 "check" 인 성공 체크를 찾는 방식은 취약하다. 다른 앱이나 다른 워크플로가 만든
-# 동명 체크로 로컬 게이트 전체를 생략시킬 수 있다. 그래서 이름이 아니라 워크플로 신원으로
-# 조회한다 — ci.yml 의 실행만 보고, 그 실행이 정확히 이 head SHA 에서 성공했는지 본다.
-# 워크플로 실행이 성공이면 그 안의 check 잡도 성공이다.
-ci_check_conclusion_for_head() {
-  gh api "repos/{owner}/{repo}/actions/workflows/ci.yml/runs?head_sha=${HEAD_OID}&per_page=100" \
-    --jq '[.workflow_runs[]
-           | select(.head_sha == $ENV.HEAD_OID and .path == ".github/workflows/ci.yml")]
-          | if length == 0 then "absent"
-            elif any(.status != "completed") then "pending"
-            elif any(.conclusion == "success") then "success"
-            else "failure" end' 2>/dev/null || echo "absent"
-}
-
+# 변경된 워크플로가 만든 자체 증거로 로컬 검사를 생략하지 않는다.
 SKIP_REDUNDANT_LOCAL_GATE=0
-if [[ "$GATE_TIER" == "full" && "$WAIT_CHECKS" == 1 ]]; then
-  export HEAD_OID
-  case "$(ci_check_conclusion_for_head)" in
+if [[ "$GATE_TIER" == "full" && "$WAIT_CHECKS" == 1 && "$GATE_SCOPE" != gate ]] &&
+    { [[ "$HEADREF" == dev || "$HEADREF" == promote/snapshot-* ]] || git merge-base --is-ancestor "$BASE_OID" "$HEAD_OID"; } &&
+    git diff --quiet "$BASE_OID" "$HEAD_OID" -- .github/workflows/ci.yml; then
+  proof="$(node scripts/merge-check-policy.mjs "$PR_NUM" "$HEAD_OID" ci-proof "$BASE_OID" "$HEADREF")" || die "CI 증거 조회 실패"
+  case "$proof" in
     success) SKIP_REDUNDANT_LOCAL_GATE=1 ;;
     failure) die "GitHub CI check 가 head ${HEAD_OID:0:12} 에서 실패했습니다. 수정 후 재실행하세요." ;;
   esac
@@ -816,10 +807,10 @@ node scripts/merge-check-policy.mjs "$PR_NUM" "$HEAD_OID" "$CHECK_WAIT_MODE" \
 
 assert_snapshot() {
   [[ "$(json_field "$1" baseRefName)" == "$BASE" && "$(remote_base_oid)" == "$BASE_OID" ]] || die "머지 직전: 기준 브랜치 변경"
-  [[ "$(json_field "$1" headRefOid)" == "$HEAD_OID" ]] || die "머지 직전: PR head 변경"
+  [[ "$(json_field "$1" headRefName)" == "$HEADREF" && "$(json_field "$1" headRefOid)" == "$HEAD_OID" ]] || die "머지 직전: PR head 변경"
   assert_local_head_matches_pr "머지 직전"
 }
-META="$(gh pr view "$PR_NUM" --json state,isDraft,headRefOid,baseRefName,reviewDecision,mergeStateStatus,mergeable)"
+META="$(gh pr view "$PR_NUM" --json state,isDraft,headRefOid,headRefName,baseRefName,reviewDecision,mergeStateStatus,mergeable)"
 assert_snapshot "$META"
 STATE="$(json_field "$META" state)"
 IS_DRAFT="$(json_field "$META" isDraft)"
@@ -904,7 +895,8 @@ if [[ "$BASE" == "dev" && "$HEADREF" == sync/promotion-* ]]; then
     || die "검증된 이력 전용 동기화가 아닙니다. dev 트리/부모/운영 출처를 확인하세요."
   merge_method="--merge"
 fi
-assert_snapshot "$(gh pr view "$PR_NUM" --json headRefOid,baseRefName)"
+assert_promotion_tree
+assert_snapshot "$(gh pr view "$PR_NUM" --json headRefOid,headRefName,baseRefName)"
 if [[ ${ORIDER_GATE_RECEIPT+x} ]]; then
   [[ "$merge_method" == --squash ]] || die "공통 게이트는 squash 머지만 허용합니다."
   "$ORIDER_GATE_PYTHON" -I -m orider_gate.merge FE "$PR_NUM" "$BASE" "$BASE_OID" "$HEAD_OID" \

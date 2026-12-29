@@ -4,6 +4,8 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
+import { load } from "js-yaml";
+import { fullCiProof } from "./merge-check-policy.mjs";
 import { isJsxDeletionOnly, validateScope } from "./feature-test-scope.mjs";
 
 const script = readFileSync("scripts/merge-pr.sh", "utf8");
@@ -49,38 +51,82 @@ test("every command the local full gate skips is covered by the CI check job", (
   assert.ok(/^\s+- run: npm test$/mu.test(ci), "CI must run the full unit suite");
 });
 
-// 판정을 PR 이 아니라 정확한 head SHA 에 묶어야 한다. 커밋이 바뀌면 재사용이 무효다.
-test("the reuse decision is bound to the exact head commit", () => {
-  assert.match(script, /head_sha=\$\{HEAD_OID\}/u,
-    "the CI conclusion must be looked up by the head commit, not by the PR");
-  assert.match(script, /\.head_sha == \$ENV\.HEAD_OID/u,
-    "the returned runs must be re-checked against the head commit");
-  assert.match(script, /SKIP_REDUNDANT_LOCAL_GATE=1/u);
+test("CI pins the checkout, runs gate contracts and only skips product jobs for a declared scope", () => {
+  const workflow = load(ci);
+  assert.deepEqual(workflow.on.pull_request.branches, ["main"]);
+  const steps = workflow.jobs.check.steps;
+  const checkout = steps.find(step => step.uses?.startsWith("actions/checkout@"));
+  assert.deepEqual(checkout.with, { "fetch-depth": 0 });
+  const verify = steps.find(step => step.name?.startsWith("Verify snapshot "));
+  assert.ok(verify.run.includes('test "$(git show -s --format=%P HEAD)" = "$BASE_SHA $HEAD_SHA"'));
+  assert.ok(verify.run.includes('test "$(git rev-parse HEAD^{tree})" = "$(git rev-parse "$HEAD_SHA^{tree}")"'));
+  const changes = steps.find(step => step.id === "changes");
+  assert.ok(changes.run.includes("git diff --name-only --no-renames"));
+  assert.ok(changes.run.includes('gate_scope "$(cat /tmp/changed-files)" full "$GITHUB_HEAD_REF"'));
+  const gate = steps.find(step => step.name === "Gate contracts");
+  assert.equal(gate.if, "steps.changes.outputs.gate_only == 'true'");
+  assert.match(gate.run, /^run_gate_contracts$/mu);
+  for (const command of ["npm run lint:budget", "npm run quality:budget", "npm run check:i18n",
+    "npm run check:deploy-config", "npm test", "npm run build"]) {
+    const step = steps.find(step => step.run === command);
+    assert.equal(step.if, "steps.changes.outputs.docs_only != 'true' && steps.changes.outputs.gate_only != 'true'");
+    assert.equal(step["continue-on-error"], undefined);
+  }
 });
 
-// 이름이 "check" 인 성공 체크를 찾는 방식은 다른 앱/워크플로가 만든 동명 체크로
-// 로컬 게이트 전체를 생략시킬 수 있다. 워크플로 신원으로 조회해야 한다.
-test("the reuse decision is bound to the ci.yml workflow, not to a check name", () => {
-  assert.match(script, /actions\/workflows\/ci\.yml\/runs/u,
-    "the lookup must target the ci.yml workflow by identity");
-  assert.match(script, /\.path == "\.github\/workflows\/ci\.yml"/u,
-    "the returned runs must be re-checked against the workflow path");
-  assert.doesNotMatch(script, /select\(\.name == "check"\)/u,
-    "a check-name match must not decide the skip");
+function ciFixture() {
+  const head = "a".repeat(40), base = "b".repeat(40);
+  const run = { id: 17, run_attempt: 2, path: ".github/workflows/ci.yml", event: "pull_request",
+    repository: { id: 3 }, head_repository: { id: 3 }, head_branch: "dev", head_sha: head, status: "completed", conclusion: "success" };
+  const steps = [`Verify snapshot 31 ${base} ${head}`, "Run npm ci", "Run npm run lint:budget", "Run npm run quality:budget",
+    "Run npm run check:i18n", "Run npm run check:deploy-config", "Run npm test", "Build (placeholder env — 시크릿 없음, 포크 안전)"]
+    .map(name => ({ name, status: "completed", conclusion: "success" }));
+  const job = { name: "check", run_id: run.id, run_attempt: 2, head_sha: head, status: "completed", conclusion: "success", steps };
+  const calls = [];
+  const query = endpoint => {
+    calls.push(endpoint);
+    return endpoint.includes("/jobs?") ? { jobs: [job] } : { workflow_runs: [run] };
+  };
+  const prove = (pause = () => {}) => fullCiProof("31", head, base, "dev", { query, pause });
+  return { run, job, prove, calls, head };
+}
+
+test("only the same workflow, snapshot, attempt and complete product steps permit reuse", async () => {
+  const f = ciFixture();
+  assert.equal(await f.prove(), "success");
+  assert.ok(f.calls[0].includes(`/workflows/ci.yml/runs?head_sha=${f.head}`));
+  assert.ok(f.calls[1].includes("/runs/17/attempts/2/jobs"));
+  assert.ok(ci.includes("Verify snapshot ${{ github.event.number }} ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}"));
+  assert.ok(ci.includes("git show -s --format=%P HEAD"));
+  assert.match(script, /git diff --quiet "\$BASE_OID" "\$HEAD_OID" -- \.github\/workflows\/ci\.yml/u);
+  assert.match(script, /success\)\s*SKIP_REDUNDANT_LOCAL_GATE=1/u);
+  assert.match(script, /failure\)\s*die/u);
+  for (const patch of [{ head_sha: "old" }, { head_branch: "other" }, { event: "push" },
+    { head_repository: { id: 4 } }, { path: ".github/workflows/other.yml" }, { run_attempt: 3 }]) {
+    const x = ciFixture();
+    Object.assign(x.run, patch);
+    assert.equal(await x.prove(), "local");
+  }
+  for (const step of f.job.steps) {
+    step.conclusion = "skipped";
+    assert.equal(await f.prove(), "local");
+    step.conclusion = "success";
+  }
+  f.job.steps[0].name = f.job.steps[0].name.replace("b".repeat(40), "c".repeat(40));
+  assert.equal(await f.prove(), "local");
 });
 
-// CI 가 아직 안 끝났으면 예전처럼 로컬에서 돌려 빨리 실패해야 한다.
-test("only a completed successful CI run allows the skip", () => {
-  const helper = script.slice(script.indexOf("ci_check_conclusion_for_head()"));
-  assert.match(helper, /any\(\.status != "completed"\) then "pending"/u,
-    "an unfinished run must not be treated as success");
-  assert.match(helper, /any\(\.conclusion == "success"\) then "success"/u,
-    "a successful run for this exact commit allows the skip");
-  assert.match(helper, /length == 0 then "absent"/u,
-    "a missing check must fall back to running the gate locally");
-  const decision = script.slice(script.indexOf("SKIP_REDUNDANT_LOCAL_GATE=0"));
-  assert.match(decision, /success\)\s*SKIP_REDUNDANT_LOCAL_GATE=1/u);
-  assert.match(decision, /failure\)\s*die/u, "a failed CI run must stop the merge");
+test("pending CI is awaited with a limit, failed CI blocks and missing proof falls back", async () => {
+  const f = ciFixture();
+  f.run.status = "queued";
+  assert.equal(await f.prove(), "local");
+  assert.ok(f.calls.length > 1 && f.calls.length <= 31);
+  assert.equal(await f.prove(() => { f.run.status = "completed"; }), "success");
+  f.run.conclusion = "failure";
+  assert.equal(await f.prove(), "failure");
+  for (const query of [() => ({ workflow_runs: [] }), () => { throw Error("offline"); }]) {
+    assert.equal(await fullCiProof("31", f.head, "b".repeat(40), "dev", { query }), "local");
+  }
 });
 
 // feature→dev 경량 게이트는 CI 를 기다리지 않으므로 재사용 대상이 아니다.
@@ -214,4 +260,23 @@ test("behind promotion heads stop before fetch, merge or push", () => {
       }
     } finally { rmSync(root, { recursive: true, force: true }); }
   }
+});
+
+test("a clean merge that brings unseen changes from main cannot promote", t => {
+  const f = fixture();
+  t.after(f.cleanup);
+  const fn = script.slice(script.indexOf("assert_promotion_tree()"), script.indexOf("\nassert_promotion_tree\n"));
+  const head = f.git("rev-parse", "HEAD");
+  const verify = (base, branch) => execFileSync("bash", ["-ec", `die() { exit 17; }; ${fn}
+assert_promotion_tree`],
+    { cwd: f.cwd, env: { ...process.env, HEAD_OID: head, BASE_OID: base, BASE: "main", HEADREF: branch } });
+  f.git("checkout", "-qb", "main-change", f.base);
+  f.write("unseen.txt", "base changed");
+  f.commit();
+  for (const branch of ["dev", "promote/snapshot-test"]) {
+    verify(f.base, branch);
+    assert.throws(() => verify(f.git("rev-parse", "HEAD"), branch), { status: 17 });
+  }
+  assert.equal(script.match(/^assert_promotion_tree$/gm).length, 2);
+  assert.ok(script.lastIndexOf("assert_snapshot ") > script.indexOf("gh pr comment"));
 });
