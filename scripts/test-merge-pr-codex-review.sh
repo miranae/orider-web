@@ -30,6 +30,14 @@ printf '{}\n' >"$CODEX_HOME/auth.json"
 cat >"$TEST_TMP/bin/git" <<'MOCK'
 #!/usr/bin/env bash
 if [[ "${1:-}" == "-C" ]]; then shift 2; fi
+# 승격 리뷰의 파일별 패치도 같은 고정 입력을 사용한다.
+if [[ "${1:-}" == "--literal-pathspecs" && "${2:-}" == diff ]]; then
+  shift
+  if [[ " $* " == *" --name-only "* ]]; then
+    printf 'scripts/merge-pr.sh\0'
+    exit 0
+  fi
+fi
 if [[ "${1:-}" == "diff" && " $* " == *" --no-textconv "* ]]; then
   printf 'diff --git a/scripts/fixture.mjs b/scripts/fixture.mjs\n+export const value = 1;\n'
   exit 0
@@ -140,8 +148,8 @@ int main(int argc, char **argv) {
   snprintf(path, sizeof(path), "%s/input/diff.patch", input_dir);
   if (access(path, R_OK) != 0) return 69;
   char *prompt = read_all(stdin);
-  if (!strstr(prompt, "origin/main...") || !strstr(prompt, "--- diff ---")) return 79;
-  char *instructions_end = strstr(prompt, "\n--- metadata ---\n");
+  if (!strstr(prompt, "origin/main...") || !strstr(prompt, "--- file patch ---")) return 79;
+  char *instructions_end = strstr(prompt, "--- metadata ---");
   if (!instructions_end) return 79;
   /* 리뷰 범위는 지시문에서만 검사한다. diff 안의 플래그 문자열은 무관하다. */
   *instructions_end = '\0';
