@@ -93,17 +93,21 @@ test("only a promotion may skip review when input is over the limit", () => {
   const gate = fileURLToPath(new URL("./merge-pr.sh", import.meta.url));
   const block = readFileSync(gate, "utf8").match(/^ *review_input_rc=0\n *if \[\[ "\$BASE" == main \]\]; then\n([\s\S]*?)\n {2}else\n/m)?.[1];
   assert.ok(block, "분할기 판정 블록을 찾지 못했습니다");
-  const run = (promotion, code) => spawnSync("bash", ["-c", `
+  const run = (promotion, code, policy = 0) => spawnSync("bash", ["-c", `
     set -euo pipefail
     node() { return ${code}; }
     die() { echo "$*" >&2; exit 1; }
     REVIEW_PROMPT= REVIEW_FROM_REV= HEAD_OID= REVIEW_METADATA= REVIEW_INPUT= REVIEW_MAX_INPUT_BYTES=
+    slot_python=policy
+    PR_NUM=12 HEAD_OID=abc
+    policy() { [[ "$*" == "-I -m orider_gate.review overflow FE 12 abc" ]] || exit 5; return ${policy}; }
     PROMOTION=${promotion}
     review_input_rc=0
     ${block}
     echo "rc=$review_input_rc"
   `], { encoding: "utf8" });
 
+  assert.equal(run(1, 3, 1).status, 1);
   const skipped = run(1, 3);
   assert.equal(skipped.status, 0, skipped.stderr);
   assert.equal(skipped.stdout, "rc=3\n");
@@ -111,5 +115,27 @@ test("only a promotion may skip review when input is over the limit", () => {
     const failed = run(promotion, code);
     assert.equal(failed.status, 1);
     assert.match(failed.stderr, /승격 리뷰 입력 분할 실패/);
+  }
+});
+
+test("only a real unaccepted promotion BLOCK writes the bot event and still fails", () => {
+  const gate = readFileSync(fileURLToPath(new URL("./merge-pr.sh", import.meta.url)), "utf8");
+  const block = gate.match(/^  if \[\[ "\$verdict" == "BLOCK" \]\]; then\n([\s\S]*?)\n  elif /m)?.[1];
+  assert.ok(block);
+  for (const [promotion, merge, issue, event, recorded] of [
+    [1, 1, "", "event", true], [0, 1, "", "event", false], [1, 0, "", "event", false],
+    [1, 1, "123", "event", false], [1, 1, "", "", false],
+  ]) {
+    const result = spawnSync("bash", ["-c", `
+      set -euo pipefail
+      slot_python=policy PR_NUM=12 HEAD_OID=abc REVIEW_OUT=report provider=codex REVIEW_EVIDENCE_DIR=logs
+      policy() { echo "$*"; }
+      die() { exit 1; }
+      warn() { :; }
+      PROMOTION=${promotion} DO_MERGE=${merge} BLOCKER_ISSUES=${issue} ORIDER_PROMOTION_REVIEW_EVENT=${event}
+      ${block}
+    `], { encoding: "utf8" });
+    assert.equal(result.status, issue ? 0 : 1, result.stderr);
+    assert.equal(result.stdout, recorded ? "-I -m orider_gate.review blocked FE 12 abc report\n" : "");
   }
 });
