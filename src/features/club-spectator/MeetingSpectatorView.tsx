@@ -84,7 +84,7 @@ export default function MeetingSpectatorView({snapshot, now, receivedAt, en, pre
   };
   const courseLatlngs = useMemo(() => snapshot.course ? [snapshot.course.points.map(p => [p.lat, p.lon] as [number, number])] : [], [snapshot.course]);
   const manualTarget = prefs.mapMode === "rider" && reference && !staleRider(reference, now) &&
-    (reference.status === "RIDING" || reference.status === "STOPPED") ? reference.uid : null;
+    ["RIDING", "STOPPED", "UNKNOWN"].includes(reference.status) ? reference.uid : null;
   const mapTarget = observer.autoUid ?? manualTarget;
   // 가이드 보기에서 지도가 따라가던 사람의 위치가 빠지면 지도를 새로 맞춰 이전 위치에 머물지 않게 한다. 선택은 유지한다.
   // 가이드 때 따라가던 사람은 일반 보기로 바뀌며 빠져도 같게 처리한다(#2536).

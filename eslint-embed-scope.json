@@ -1178,6 +1178,8 @@
   "src/vendor/world-observer/notices.ts",
   "src/vendor/world-observer/packs.ts",
   "src/vendor/world-observer/playback.ts",
+  "src/vendor/world-observer/room-frame.ts",
+  "src/vendor/world-observer/room-place.ts",
   "src/vendor/world-observer/scene/backdrop.ts",
   "src/vendor/world-observer/scene/camera.ts",
   "src/vendor/world-observer/scene/fade.ts",
@@ -1188,5 +1190,6 @@
   "src/vendor/world-observer/scene/rider.ts",
   "src/vendor/world-observer/scene/road.ts",
   "src/vendor/world-observer/scene/sky.ts",
+  "src/vendor/world-observer/wire/room.ts",
   "src/vendor/world-observer/world-event.ts"
 ]

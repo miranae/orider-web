@@ -27,11 +27,11 @@ export function useClubMeeting(
   const worldDisconnect = useRef<(code: number) => void>(() => {});
   const worldPhase = useRef<(phase: string) => void>(() => {});
   const viewer = services.auth?.currentUser;
-  useWorldEvent(groupId && uid && uid === viewer?.uid ? eventId : undefined, viewer, undefined, undefined, {
+  useWorldEvent(groupId && uid && uid === viewer?.uid ? eventId : undefined, viewer, undefined, {
     changed: version => worldChange.current(version),
     disconnected: code => worldDisconnect.current(code),
     phaseChanged: phase => worldPhase.current(phase),
-  }, undefined, false, true);
+  }, false, true);
   const refreshInPlace = useRef<(() => void) | null>(null);
   const refreshCurrentPage = useCallback(() => refreshInPlace.current?.(), []);
   const controller = useRef<((cursor?: string) => Promise<ClubMeetingSnapshot | undefined>) | null>(null);

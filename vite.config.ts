@@ -67,6 +67,8 @@ export default defineConfig(({ mode }) => {
               if (id.includes("/dompurify/")) return "vendor-sanitize";
               // Preserve lazy feature schema validation without charging the initial feed.
               if (id.includes("/zod/")) return "vendor-validation";
+              // 월드 관전 화면의 방 메시지 해석에만 쓴다.
+              if (id.includes("/@bufbuild/protobuf/")) return "vendor-protobuf";
               return "vendor";
             }
           },

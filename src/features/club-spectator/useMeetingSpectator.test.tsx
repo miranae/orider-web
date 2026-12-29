@@ -10,7 +10,8 @@ type SignalSnapshot = { data: () => {info: {status: string; venue?: string}} };
 const control = vi.hoisted(() => ({request: vi.fn(), signals: [] as {path: string; next: (snapshot?: SignalSnapshot) => void; error: (error: unknown) => void; stop: ReturnType<typeof vi.fn>}[], services: {auth: {currentUser: {uid: "member"} as {uid: string} | null}, functions: {}, firestore: {}, ensureAppCheckReady: vi.fn(async () => {})}}));
 import type { useWorldEvent, WorldEventFrame } from "../ride-world/useWorldEvent";
 const world = vi.hoisted(() => ({ subscribe: vi.fn<typeof useWorldEvent>(), production: false, spectatorSignals: false }));
-vi.mock("../ride-world/useWorldEvent", () => ({
+vi.mock("../ride-world/useWorldEvent", async importOriginal => ({
+  ...await importOriginal<typeof import("../ride-world/useWorldEvent")>(),
   isLocalWorldEventEnabled: () => true,
   isProductionWorldEventEnabled: () => world.production,
   isProductionWorldSignalEnabled: (topic?: string) => topic === "spectator" && world.spectatorSignals,
@@ -184,9 +185,9 @@ it("운영 관전 신호 플래그가 켜지면 운영 월드 spectator 토픽�
   control.request.mockResolvedValue({data: data()});
   const {result} = renderHook(() => useMeetingSpectator("club", "meeting", "member"));
   await waitFor(() => expect(result.current.data).toBeTruthy());
-  const socket = world.subscribe.mock.calls.findLast(call => call[4]?.topic === "spectator");
+  const socket = world.subscribe.mock.calls.findLast(call => call[3]?.topic === "spectator");
   expect(socket?.[0]).toBe("meeting");
-  expect(socket?.[7]).toBe(true);
+  expect(socket?.[5]).toBe(true);
 });
 
 it.each(["world", "firestore"])("%s에서 LIVE 신호를 받으면 5초 대기 없이 한 번 다시 읽고 월드 위치를 구독한다", async source => {
@@ -195,9 +196,9 @@ it.each(["world", "firestore"])("%s에서 LIVE 신호를 받으면 5초 대기 �
   control.request.mockResolvedValueOnce({data: {...data(), status: "OPEN"}}).mockResolvedValue({data: {...data(), status: "LIVE"}});
   const {result} = renderHook(() => useMeetingSpectator("club", "meeting", "member"));
   await waitFor(() => expect(result.current.data?.status).toBe("OPEN"));
-  const phaseSocket = world.subscribe.mock.calls.findLast(([event, , , , signal]) =>
-    event === "meeting" && signal && !signal.topic)?.[4];
-  const hasViews = () => world.subscribe.mock.calls.some(([event, , , , signal]) => event === "meeting" && !signal);
+  const phaseSocket = world.subscribe.mock.calls.findLast(([event, , , signal]) =>
+    event === "meeting" && signal && !signal.topic)?.[3];
+  const hasViews = () => world.subscribe.mock.calls.some(([event, , , signal]) => event === "meeting" && !signal);
   expect(hasViews()).toBe(false);
   vi.useFakeTimers();
   act(() => control.signals.find(s => s.path.endsWith("spectator_signals/latest"))!.next());
@@ -222,38 +223,38 @@ it("관전 신호가 준비돼도 신호 문서를 계속 듣고 권한 철회�
   const {result} = renderHook(() => useMeetingSpectator("club", "meeting", "member"));
   await waitFor(() => expect(result.current.data).toBeTruthy());
   expect(control.signals.map(signal => signal.path)).toEqual(["events/meeting", "groups/club", "groups/club/members/member", "events/meeting/spectator_signals/latest"]);
-  const socket = world.subscribe.mock.calls.findLast(call => call[4]?.topic === "spectator");
+  const socket = world.subscribe.mock.calls.findLast(call => call[3]?.topic === "spectator");
   expect(socket?.[0]).toBe("meeting");
   vi.useFakeTimers();
   control.request.mockResolvedValue({data: {...data(), title: "새 관전 상태"}});
-  act(() => socket?.[4]?.changed("1790000000:000000000"));
+  act(() => socket?.[3]?.changed("1790000000:000000000"));
   // 발행 실패 시 서버가 문서에 대신 쓰므로 문서 리스너를 유지한다(g1-web#4214).
   expect(control.signals.at(-1)?.stop).not.toHaveBeenCalled();
   await act(async () => vi.advanceTimersByTimeAsync(5001));
   expect(result.current.data?.title).toBe("새 관전 상태");
   control.request.mockResolvedValue({data: {...data(), status: "FINISHED"}});
-  act(() => socket?.[4]?.disconnected(4003));
+  act(() => socket?.[3]?.disconnected(4003));
   expect(result.current.data).toBeNull();
   await act(async () => vi.advanceTimersByTimeAsync(5001));
   expect(result.current.data?.status).toBe("FINISHED");
   control.request.mockRejectedValue({code: "permission-denied"});
-  act(() => socket?.[4]?.disconnected(4003));
+  act(() => socket?.[3]?.disconnected(4003));
   expect(result.current.data).toBeNull();
   await act(async () => vi.advanceTimersByTimeAsync(5001));
   expect(result.current.error).toEqual({code: "permission-denied"});
 });
 
-const worldFrame = (riding = 1, capturedAt = Date.now()) => ({v: 1 as const, type: "event_snapshot" as const, eventId: "meeting", revision: 1, updatedAt: capturedAt, viewers: 1,
-  counts: {riding, total: riding}, roster: [], markers: [{id: "m1", uid: "rider-two", kind: "virtual" as const, lat: 37.525, lon: 126.98, status: "riding" as const, capturedAt}]});
-const fullWorld = (calls: Parameters<typeof useWorldEvent>[]) => calls.filter(call => call[4] === undefined);
+const worldFrame = (riding = 1, capturedAt = Date.now()) => ({eventId: "meeting", revision: 1, updatedAt: capturedAt, viewers: 1,
+  roster: [], markers: [{id: "m1", uid: "rider-two", kind: "virtual" as const, lat: 37.525, lon: 126.98, status: "riding" as const, capturedAt}]});
+const fullWorld = (calls: Parameters<typeof useWorldEvent>[]) => calls.filter(call => call[3] === undefined);
 const locationSignals = () => control.signals.filter(s => s.path.endsWith("spectator_signals/latest"));
 
 it("운영 월드 플래그가 꺼져 있으면 월드 위치를 적용하지 않고 기존 신호 조회를 유지한다", async () => {
   control.request.mockResolvedValue({data: data()});
   const {result, rerender} = renderHook(() => useMeetingSpectator("club", "meeting", "member"));
   await waitFor(() => expect(result.current.data).toBeTruthy());
-  expect(fullWorld(world.subscribe.mock.calls).every(call => call[7] === false)).toBe(true);
-  world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : worldFrame());
+  expect(fullWorld(world.subscribe.mock.calls).every(call => call[5] === false)).toBe(true);
+  world.subscribe.mockImplementation((_e, _u, _t, signal) => signal ? null : worldFrame());
   rerender();
   expect(result.current.data?.locations.find(r => r.uid === "rider-two")?.lng).toBe(126.967);
   expect(locationSignals()).toHaveLength(1);
@@ -265,10 +266,10 @@ it("서버 진행 필드가 없는 운영 월드 프레임은 위치를 덮어�
   control.request.mockResolvedValue({data: data()});
   const {result, rerender} = renderHook(() => useMeetingSpectator("club", "meeting", "member"));
   await waitFor(() => expect(result.current.data).toBeTruthy());
-  expect(fullWorld(world.subscribe.mock.calls).at(-1)?.[7]).toBe(true);
+  expect(fullWorld(world.subscribe.mock.calls).at(-1)?.[5]).toBe(true);
   vi.useFakeTimers();
   let frame: ReturnType<typeof worldFrame> | null = worldFrame();
-  world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : frame);
+  world.subscribe.mockImplementation((_e, _u, _t, signal) => signal ? null : frame);
   rerender();
   // 위치는 바로 반영하고 서버 진행·격차는 지우지 않는다. 주행자가 있으면 커버로 판정해 위치 신호를 쉰다.
   // 출처 단일화: 월드로 전환하면 콜러블 진행·격차를 지운다. 서버 진행 필드가 없는 프레임은 진행·격차를 채우지 않는다.
@@ -301,7 +302,7 @@ it("서버 진행 필드가 없는 운영 월드 프레임은 위치를 덮어�
 const serverMarker = (uid: string, capturedAt: number, progressM: number, gapToLeaderM: number) => ({id: uid, uid, kind: "virtual" as const, lat: 37.525, lon: 126.98,
   status: "riding" as const, capturedAt, progressM, gapToLeaderM, leaderGapExpiresAtMs: capturedAt + 30000, gapToSelectedM: null, selectedGapExpiresAtMs: null});
 const serverFrame = (revision: number, capturedAt = Date.now(), riding = 3, markers = [serverMarker("rider-one", capturedAt, 2600, 0), serverMarker("rider-two", capturedAt, 2500, 100), serverMarker("rider-three", capturedAt, 2000, 600)]) =>
-  ({v: 1 as const, type: "event_snapshot" as const, eventId: "meeting", revision, updatedAt: capturedAt, viewers: 1, counts: {riding, total: riding}, roster: [], markers});
+  ({eventId: "meeting", revision, updatedAt: capturedAt, viewers: 1, roster: [], markers});
 const openLocationSignals = () => locationSignals().filter(s => s.stop.mock.calls.length === 0);
 
 it("정지 판정된 위치와 같은 표본으로 재연결하면 새 프레임의 지도 렌더를 확인한다", async () => {
@@ -314,7 +315,7 @@ it("정지 판정된 위치와 같은 표본으로 재연결하면 새 프레임
   const initial = {...serverFrame(1), spectatorDiagnostics: true};
   let frame = initial;
   let callback = first;
-  world.subscribe.mockImplementation((event, _user, _track, _viewport, signal, _bib, _guest, _production, visit) => {
+  world.subscribe.mockImplementation((event, _user, _track, signal, _guest, _production, visit) => {
     if (!event || signal || !visit) return null;
     visit.mapRendered = callback;
     return frame;
@@ -354,7 +355,7 @@ it("완전한 서버 진행 프레임 동안 위치 신호를 쉬고, 프레임�
   await waitFor(() => expect(result.current.data).toBeTruthy());
   vi.useFakeTimers();
   let frame = serverFrame(1);
-  world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : frame);
+  world.subscribe.mockImplementation((_e, _u, _t, signal) => signal ? null : frame);
   rerender();
   expect(result.current.data?.locations.find(r => r.uid === "rider-two")).toMatchObject({lng: 126.98, progressM: 2500, gapToLeaderM: 100});
   expect(openLocationSignals()).toHaveLength(0);
@@ -401,7 +402,7 @@ it("월드 프레임 없을 때 위치 신호를 유지하고, 서버 진행 필
   expect(openLocationSignals()).toHaveLength(1);
   // 서버 진행 필드 없는 월드 프레임도 주행자가 있으면 커버 → 위치 신호 쉼.
   const frame: ReturnType<typeof worldFrame> = worldFrame(1);
-  world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : frame);
+  world.subscribe.mockImplementation((_e, _u, _t, signal) => signal ? null : frame);
   rerender();
   expect(openLocationSignals()).toHaveLength(0);
   expect(locationSignals().length).toBeGreaterThanOrEqual(1);
@@ -414,7 +415,7 @@ it("월드 연결이 끊기면 위치 신호를 다시 열고 바로 콜러블�
   await waitFor(() => expect(result.current.data).toBeTruthy());
   vi.useFakeTimers();
   let frame: ReturnType<typeof serverFrame> | null = serverFrame(1);
-  world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : frame);
+  world.subscribe.mockImplementation((_e, _u, _t, signal) => signal ? null : frame);
   rerender();
   expect(openLocationSignals()).toHaveLength(0);
   frame = null;
@@ -442,7 +443,7 @@ it("시청자 수만 바뀌는 delta가 계속 와도 새 위치 표본이 없�
   vi.useFakeTimers();
   const base = serverFrame(1);
   let frame = base;
-  world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : frame);
+  world.subscribe.mockImplementation((_e, _u, _t, signal) => signal ? null : frame);
   rerender();
   expect(openLocationSignals()).toHaveLength(0);
   for (let i = 2; i <= 6; i++) {
@@ -462,7 +463,7 @@ it("월드가 끊긴 폴백 중에는 콜러블이 준 새 격차를 위치 표�
   await waitFor(() => expect(result.current.data).toBeTruthy());
   vi.useFakeTimers();
   let frame: ReturnType<typeof serverFrame> | null = serverFrame(1);
-  world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : frame);
+  world.subscribe.mockImplementation((_e, _u, _t, signal) => signal ? null : frame);
   rerender();
   expect(result.current.data?.locations.find(r => r.uid === "rider-two")?.gapToLeaderM).toBe(100);
   control.request.mockImplementation(async () => {
@@ -483,8 +484,8 @@ it("선택 기준 확인 중에도 위치를 반영하고 확인된 프레임의
   const {result, rerender} = renderHook(({selectedUid}) => useMeetingSpectator("club", "meeting", "member", selectedUid), {initialProps: {selectedUid: "rider-one" as string | null}});
   await waitFor(() => expect(result.current.data?.selectedUid).toBe("rider-one"));
   const withSelected = (frame: ReturnType<typeof serverFrame>): WorldEventFrame => ({...frame, markers: frame.markers.map(m => m.uid === "rider-two" ? {...m, gapToSelectedM: 100, selectedGapExpiresAtMs: m.capturedAt + 20000} : m)});
-  let frame: WorldEventFrame = {...withSelected(serverFrame(1)), track: null, trackUnknown: true};
-  world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : frame);
+  let frame: WorldEventFrame = {...withSelected(serverFrame(1)), track: null};
+  world.subscribe.mockImplementation((_e, _u, _t, signal) => signal ? null : frame);
   rerender({selectedUid: "rider-one"});
   expect(openLocationSignals()).toHaveLength(0);
   expect(result.current.data?.locations.find(r => r.uid === "rider-two")).toMatchObject({lng: 126.98, progressM: 2500, gapToSelectedM: null});
@@ -507,8 +508,8 @@ it("팔로우 변경 응답에 위치가 없어도 새 프레임 없이 지도 �
   const {result, rerender} = renderHook(({selectedUid}) => useMeetingSpectator("club", "meeting", "member", selectedUid),
     {initialProps: {selectedUid: null as string | null}});
   await waitFor(() => expect(result.current.data?.eventId).toBe("meeting"));
-  const frame = {...serverFrame(1), trackUnknown: true};
-  world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : frame);
+  const frame = {...serverFrame(1)};
+  world.subscribe.mockImplementation((_e, _u, _t, signal) => signal ? null : frame);
 
   rerender({selectedUid: "rider-two"});
 
@@ -526,7 +527,7 @@ it("부분 프레임도 주행자가 있으면 커버로 판정하여 위치 신
   const full = serverFrame(1, capturedAt);
   // rider-three 마커 없는 부분 프레임: 주행자가 있으므로 커버 → 위치 신호 쉼, 서버 진행 반영.
   let frame = {...full, markers: full.markers.filter(m => m.uid !== "rider-three")};
-  world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : frame);
+  world.subscribe.mockImplementation((_e, _u, _t, signal) => signal ? null : frame);
   rerender();
   expect(openLocationSignals()).toHaveLength(0);
   expect(result.current.data?.locations.find(r => r.uid === "rider-two")).toMatchObject({lng: 126.98, sampledAtMs: capturedAt, progressM: 2500, gapToLeaderM: 100});
@@ -544,7 +545,7 @@ it("커버 중 콜러블 응답이 오면 월드 위치·진행이 유지된다(
   vi.useFakeTimers();
   const capturedAt = Date.now();
   const frame = serverFrame(1, capturedAt);
-  world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : frame);
+  world.subscribe.mockImplementation((_e, _u, _t, signal) => signal ? null : frame);
   rerender();
   expect(openLocationSignals()).toHaveLength(0);
   expect(result.current.data?.locations.find(r => r.uid === "rider-two")).toMatchObject({lng: 126.98, progressM: 2500, gapToLeaderM: 100});
@@ -586,18 +587,18 @@ it("월드 프레임이 주행자를 모두 담는 동안 운영 관전 위치 �
   await waitFor(() => expect(result.current.data).toBeTruthy());
   vi.useFakeTimers();
   let frame = serverFrame(1);
-  world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : frame);
+  world.subscribe.mockImplementation((_e, _u, _t, signal) => signal ? null : frame);
   rerender();
   expect(openLocationSignals()).toHaveLength(0);
-  const socket = world.subscribe.mock.calls.findLast(call => call[4]?.topic === "spectator");
-  act(() => socket?.[4]?.changed("1790000000:000000000"));
+  const socket = world.subscribe.mock.calls.findLast(call => call[3]?.topic === "spectator");
+  act(() => socket?.[3]?.changed("1790000000:000000000"));
   await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
   expect(control.request).toHaveBeenCalledTimes(1);
   // 신호 전용 소켓을 닫은 동안 위치 소켓에서 직접 권한 철회를 받는다.
   frame = serverFrame(2);
   rerender();
-  expect(world.subscribe.mock.calls.findLast(call => call[4]?.topic === "spectator")?.[0]).toBeUndefined();
-  act(() => fullWorld(world.subscribe.mock.calls).at(-1)?.[9]?.(4003));
+  expect(world.subscribe.mock.calls.findLast(call => call[3]?.topic === "spectator")?.[0]).toBeUndefined();
+  act(() => fullWorld(world.subscribe.mock.calls).at(-1)?.[7]?.(4003));
   expect(result.current.data).toBeNull();
 });
 
@@ -615,7 +616,7 @@ it("위치 출처 상태: 월드 대기 중 연결 중→유예 뒤 연결 실�
   rerender();
   expect(result.current.locationSource).toBe("outage");
   outage.value = null;
-  world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : serverFrame(1));
+  world.subscribe.mockImplementation((_e, _u, _t, signal) => signal ? null : serverFrame(1));
   rerender();
   expect(result.current.locationSource).toBe("normal");
   // 다시 끊기면 유예부터 다시 센다.
@@ -648,7 +649,7 @@ it("정차·재출발, 명단 정렬과 선택 변경은 월드에서 반영하�
   const base = serverFrame(1);
   let frame: WorldEventFrame = {...base, track: "rider-one", roster: [riding, other],
     markers: base.markers.map(marker => ({...marker, gapToSelectedM: 120, selectedGapExpiresAtMs: Date.now() + 20000}))};
-  world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : frame);
+  world.subscribe.mockImplementation((_e, _u, _t, signal) => signal ? null : frame);
   const rider = () => result.current.data?.locations.find(row => row.uid === "rider-two");
   rerender({selectedUid: "rider-one"});
   expect(rider()).toMatchObject({status: "RIDING", gapToSelectedM: 120});
@@ -684,14 +685,14 @@ it("우선 구독의 초기 신호는 한 번만 조회하고 잠깐 끊긴 위�
   await act(async () => vi.advanceTimersByTimeAsync(150));
   expect(result.current.data).toBeTruthy();
   let frame: WorldEventFrame | null = serverFrame(1);
-  world.subscribe.mockImplementation((_e, _u, _t, _v, signal) => signal ? null : frame);
-  const currentSignal = () => world.subscribe.mock.calls.findLast(call => call[4]?.topic === "spectator");
+  world.subscribe.mockImplementation((_e, _u, _t, signal) => signal ? null : frame);
+  const currentSignal = () => world.subscribe.mock.calls.findLast(call => call[3]?.topic === "spectator");
   rerender();
   expect(currentSignal()?.[0]).toBeUndefined();
   frame = null;
   rerender();
   expect(currentSignal()?.[0]).toBe("meeting");
-  act(() => currentSignal()?.[4]?.changed("1:0"));
+  act(() => currentSignal()?.[3]?.changed("1:0"));
   await act(async () => vi.advanceTimersByTimeAsync(1000));
   frame = serverFrame(2);
   rerender();
@@ -705,12 +706,12 @@ it.each([4003, 4004])("위치 소켓 %s 후 API가 LIVE여도 직접 재시도�
   control.request.mockResolvedValue({data: data()});
   vi.useFakeTimers();
   const frame = serverFrame(1);
-  world.subscribe.mockImplementation((event, _user, _track, _viewport, signal) => event && !signal ? frame : null);
+  world.subscribe.mockImplementation((event, _user, _track, signal) => event && !signal ? frame : null);
   const {result} = renderHook(() => useMeetingSpectator("club", "meeting", "member"));
   const location = () => fullWorld(world.subscribe.mock.calls).at(-1)!;
   await act(async () => vi.advanceTimersByTimeAsync(200));
   expect(location()[0]).toBe("meeting");
-  act(() => location()[9]!(code));
+  act(() => location()[7]!(code));
   expect(result.current.data).toBeNull();
   await act(async () => vi.advanceTimersByTimeAsync(16000));
   expect(result.current.data?.status).toBe("LIVE");
@@ -736,7 +737,7 @@ describe("가이드 전용 위치 보기", () => {
     control.request.mockResolvedValue({data: response});
     // 위치 구독을 닫으면 실제 훅처럼 받은 프레임을 버린다. closed 는 닫힌 횟수다.
     const live = {frame: initial, open: false, closed: 0};
-    world.subscribe.mockImplementation((event, _u, _t, _v, signal) => {
+    world.subscribe.mockImplementation((event, _u, _t, signal) => {
       if (signal) return null;
       if (!event && live.open) { live.frame = null; live.closed++; }
       live.open = !!event;

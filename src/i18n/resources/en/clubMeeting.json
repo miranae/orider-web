@@ -1080,6 +1080,7 @@
       "RIDING": "Riding",
       "STOPPED": "Stopped",
       "LOST_SIGNAL": "Signal delayed",
+      "UNKNOWN": "Status unknown",
       "FINISHED": "Finished",
       "DNF": "DNF"
     }

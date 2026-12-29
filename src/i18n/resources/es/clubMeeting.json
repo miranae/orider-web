@@ -1071,6 +1071,7 @@
       "RIDING": "Rodando",
       "STOPPED": "Parado",
       "LOST_SIGNAL": "Señal con retraso",
+      "UNKNOWN": "Estado desconocido",
       "FINISHED": "Terminado",
       "DNF": "No terminó"
     }

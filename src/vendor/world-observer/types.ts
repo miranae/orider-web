@@ -4,7 +4,8 @@ import type { ObserverLostReason } from "./errors";
 /** 드론: 옆 위에서 둘러보기, 추격: 등 뒤에서 따라가기, 1인칭: 라이더 눈높이. */
 export type ObserverViewMode = "drone" | "chase" | "firstPerson";
 
-export type ObserverStatus = "RIDING" | "STOPPED" | "LOST_SIGNAL" | "FINISHED" | "DNF";
+/** `UNKNOWN`: 상태를 모른다. 위치는 그리되 주행 중으로 보지 않는다. */
+export type ObserverStatus = "RIDING" | "STOPPED" | "LOST_SIGNAL" | "FINISHED" | "DNF" | "UNKNOWN";
 
 /** 호스트가 넘기는 주행자 한 명의 최신 상태. 월드 프레임이면 `createWorldEventFeed` 가 만든다. */
 export interface ObserverRider {

@@ -10,7 +10,6 @@ export function spectatorViewDiagnostics(
   eventId: string, socket: WebSocket, connectedAt: number, disconnectedAt: number | null,
   mapDisconnectedAt: number | null, onMapRecovered: () => void,
 ) {
-  const encoder = new TextEncoder();
   const frames = new WeakSet<WorldEventFrame>();
   const receivedSamples = new Map<string, number>();
   const renderedSamples = new Map<string, number>();
@@ -46,13 +45,13 @@ export function spectatorViewDiagnostics(
   }
 
   return {
-    receive(frame: WorldEventFrame, data: string) {
+    receive(frame: WorldEventFrame, bytes: number) {
       if (frame.spectatorDiagnostics !== true) return;
       const firstFrame = revision === 0;
       const now = spectatorDiagnosticNow();
       revision = frame.revision;
       frames.add(frame);
-      receivedBytes += encoder.encode(data).byteLength;
+      receivedBytes += bytes;
       let hasNewPosition = false;
       for (const marker of frame.markers) {
         if (!marker?.uid || !Number.isFinite(marker.capturedAt) || !Number.isFinite(marker.lat) ||
