@@ -153,7 +153,7 @@ export interface RoomRow {
   entry: RosterEntry;
   person: RoomPerson;
   capturedAtMs: number;
-  /** 같은 프레임의 진행값 차. 순위가 없는 행은 null 이다. */
+  /** 같은 프레임의 진행값 차. 순위가 없는 행은 null 이다. 선두 격차는 1위 행이 없을 때도 null 이다. */
   gapToLeader: RoomGap | null;
   gapToSelected: RoomGap | null;
 }
@@ -225,8 +225,8 @@ export function createRoomState(onProblem: RoomProblemHandler) {
         return entry ? [{entry, person, capturedAtMs: at - person.ageMs}] : [];
       });
       const ranked = known.filter(r => r.person.rank > 0);
-      const leader = ranked.reduce<(typeof ranked)[number] | undefined>(
-        (best, r) => !best || r.person.progressM > best.person.progressM ? r : best, undefined);
+      // 선두는 서버의 1위다. 1위 행이 없다고 남은 사람을 선두로 삼지 않는다.
+      const leader = ranked.find(r => r.person.rank === 1);
       const selected = selectedUid ? ranked.find(r => r.entry.uid === selectedUid) : undefined;
       const gap = (row: (typeof ranked)[number], to: (typeof ranked)[number] | undefined): RoomGap | null =>
         to && row.person.rank > 0 ? {meters: Math.round((to.person.progressM - row.person.progressM) * 10) / 10,

@@ -45,7 +45,7 @@ export function createWorldEventFeed({onProblem, name, course}: WorldEventFeedOp
     revision = null;
   }
 
-  function roomRider(row: RoomRow): ObserverRider | null {
+  function roomRider(row: RoomRow, nowMs: number): ObserverRider | null {
     const placed = placeRoomRow(row, room.room!.lengthM, line, course?.distanceM ?? 0);
     if (!placed) return null;
     const {entry, person, gapToLeader} = row;
@@ -53,7 +53,7 @@ export function createWorldEventFeed({onProblem, name, course}: WorldEventFeedOp
     return {
       uid, name: name?.(uid), sampledAtMs: row.capturedAtMs, lat: placed.lat, lng: placed.lng, courseM: placed.courseM,
       speedMps: person.speedMps <= 100 ? person.speedMps : null, headingDeg: placed.headingDeg,
-      rank: person.rank || null, gapToLeaderM: gapToLeader ? Math.max(0, gapToLeader.meters) : null,
+      rank: person.rank || null, gapToLeaderM: gapToLeader && nowMs < gapToLeader.expiresAtMs ? Math.max(0, gapToLeader.meters) : null,
       status: ROOM_STATUS[person.status],
     };
   }
@@ -112,7 +112,7 @@ export function createWorldEventFeed({onProblem, name, course}: WorldEventFeedOp
     },
     /** 서버 순서의 주행자. 지난 격차는 비운다. */
     riders(nowMs = serverNowMs): ObserverRider[] {
-      if (framed) return room.rows().flatMap(row => roomRider(row) ?? []);
+      if (framed) return room.rows().flatMap(row => roomRider(row, nowMs) ?? []);
       return order.flatMap(id => {
         const marker = markers.get(id);
         const rider = marker && toRider(marker, nowMs);
