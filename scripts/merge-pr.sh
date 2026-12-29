@@ -425,18 +425,6 @@ if [[ "$BASE" == "main" && "$HEADREF" != "dev" && "$HEADREF" != promote/snapshot
   die "main 으로의 머지는 dev 승격, promote/snapshot-* 스냅샷 승격 또는 hotfix/* 만 허용됩니다 (현재 head=${HEADREF:-<unknown>}). feature는 'gh pr create --base dev'로 PR 하세요."
 fi
 
-# 스냅샷 승격은 시작 시점의 dev 커밋 하나로 고정된다. 이름의 SHA 와 다른 커밋이 올라왔거나
-# dev 에 없는 커밋이면 리뷰하지 않은 내용이 섞인 것이므로 멈춘다.
-if [[ "$BASE" == "main" && "$HEADREF" == promote/snapshot-* ]]; then
-  [[ "$HEADREF" =~ ^promote/snapshot-[0-9]{8}t[0-9]{6}z-([0-9a-f]{8})$ ]] \
-    || die "스냅샷 승격 브랜치 이름 형식이 아닙니다: $HEADREF (scripts/start-promotion-snapshot.sh 로 만드세요)"
-  [[ "${HEAD_OID:0:8}" == "${BASH_REMATCH[1]}" ]] \
-    || die "스냅샷 브랜치 head(${HEAD_OID:0:12})가 고정한 커밋(${BASH_REMATCH[1]})과 다릅니다 — 스냅샷을 새로 만드세요."
-  git fetch origin refs/heads/dev:refs/remotes/origin/dev --quiet
-  git merge-base --is-ancestor "$HEAD_OID" origin/dev \
-    || die "스냅샷 커밋 ${HEAD_OID:0:12} 이 현재 dev 에 없습니다."
-fi
-
 if [[ -n "$(git status --porcelain)" ]]; then
   die "워크트리가 깨끗하지 않습니다. 커밋/스태시 후 재실행하세요."
 fi
@@ -459,15 +447,20 @@ fi
 # 공통 게이트는 스냅샷만 검사한다. 기존 자동 갱신은 head를 고정하지 않은 직접 머지에만 적용한다.
 git fetch origin "$BASE" --quiet || die "기준 브랜치 조회 실패"
 [[ "$(git rev-parse "origin/$BASE")" == "$BASE_OID" ]] || die "기준 브랜치가 변경되었습니다."
-# CLEAN이어도 새 main 변경이 승격 트리에 섞일 수 있다. 검사한 트리만 승격한다.
-assert_promotion_tree() {
-  [[ "$BASE" == main && ( "$HEADREF" == dev || "$HEADREF" == promote/snapshot-* ) ]] || return 0
-  local tree expected
-  tree="$(git merge-tree --write-tree "$BASE_OID" "$HEAD_OID")" || die "main 통합 충돌"
-  expected="$(git rev-parse "${HEAD_OID}^{tree}")" || die "head 트리 조회 실패"
-  [[ "$tree" == "$expected" ]] || die "통합 결과가 검사할 head와 다릅니다. main 변경을 먼저 반영하세요."
+# 승격만 설치된 공통 엔진에 위임한다. hotfix와 이력 동기화는 웹 정책을 따른다.
+promotion_gate() {
+  local command="$1" python="${ORIDER_PROMOTION_PYTHON:-$HOME/.orider/promotion/current/bin/python}"
+  shift
+  "$python" -I -m orider_gate.promotion "$command" FE "$PR_NUM" "$BASE_OID" "$HEAD_OID" "$HEADREF" "$@"
 }
-assert_promotion_tree
+
+PROMOTION=0
+if [[ "$BASE" == main && ( "$HEADREF" == dev || "$HEADREF" == promote/snapshot-* ) ]]; then
+  PROMOTION=1
+  [[ "$(gh repo view --json nameWithOwner -q .nameWithOwner)" == miranae/orider-web ]] || die "승격 대상 저장소 불일치"
+  git fetch origin refs/heads/dev:refs/remotes/origin/dev --quiet
+  promotion_gate check || die "공통 승격 게이트 사전 검사 실패"
+fi
 if [[ -n "$INTEGRATED" ]]; then
   if [[ -n "${ORIDER_GATE_PYTHON:-}" ]]; then
     "$ORIDER_GATE_PYTHON" -I -m orider_gate.snapshot FE "$PR_NUM" "$BASE" "$BASE_OID" "$HEAD_OID" "$ORIDER_GATE_TREE_SHA" \
@@ -584,7 +577,12 @@ if [[ "$GATE_TIER" == "full" && "$WAIT_CHECKS" == 1 && "$GATE_SCOPE" != gate ]] 
     git diff --quiet "$BASE_OID" "$HEAD_OID" -- .github/workflows/ci.yml; then
   proof="$(node scripts/merge-check-policy.mjs "$PR_NUM" "$HEAD_OID" ci-proof "$BASE_OID" "$HEADREF")" || die "CI 증거 조회 실패"
   case "$proof" in
-    success) SKIP_REDUNDANT_LOCAL_GATE=1 ;;
+    success)
+      if [[ "$PROMOTION" == 1 ]]; then
+        # ci-proof가 웹 전체 단계의 성공을 확인한 경우에만 재사용을 요청한다.
+        promotion_gate proof "$GATE_TIER" full || die "공통 승격 게이트의 CI 증빙 검증 실패"
+      fi
+      SKIP_REDUNDANT_LOCAL_GATE=1 ;;
     failure) die "GitHub CI check 가 head ${HEAD_OID:0:12} 에서 실패했습니다. 수정 후 재실행하세요." ;;
   esac
 fi
@@ -895,8 +893,13 @@ if [[ "$BASE" == "dev" && "$HEADREF" == sync/promotion-* ]]; then
     || die "검증된 이력 전용 동기화가 아닙니다. dev 트리/부모/운영 출처를 확인하세요."
   merge_method="--merge"
 fi
-assert_promotion_tree
-assert_snapshot "$(gh pr view "$PR_NUM" --json headRefOid,headRefName,baseRefName)"
+if [[ "$PROMOTION" == 1 ]]; then
+  assert_local_head_matches_pr "승격 머지 직전"
+  merge_method="$(promotion_gate decision)" || die "공통 승격 머지 판정 실패"
+  [[ "$merge_method" == --squash ]] || die "웹 승격의 머지 방식이 잘못됐습니다."
+else
+  assert_snapshot "$(gh pr view "$PR_NUM" --json headRefOid,headRefName,baseRefName)"
+fi
 if [[ ${ORIDER_GATE_RECEIPT+x} ]]; then
   [[ "$merge_method" == --squash ]] || die "공통 게이트는 squash 머지만 허용합니다."
   "$ORIDER_GATE_PYTHON" -I -m orider_gate.merge FE "$PR_NUM" "$BASE" "$BASE_OID" "$HEAD_OID" \
