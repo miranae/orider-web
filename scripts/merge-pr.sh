@@ -484,6 +484,11 @@ if [[ "$BASE" == main && ( "$HEADREF" == dev || "$HEADREF" == promote/snapshot-*
   PROMOTION=1
   [[ "$(gh repo view --json nameWithOwner -q .nameWithOwner)" == miranae/orider-web ]] || die "승격 대상 저장소 불일치"
   git fetch origin refs/heads/dev:refs/remotes/origin/dev --quiet
+  # 대기 뒤에는 기존 승격 사전 검사로 main과 head를 다시 확인한다.
+  slot_python="${ORIDER_PROMOTION_PYTHON:-$HOME/.orider/promotion/current/bin/python}"
+  if ! IFS= read -r slot_ready < <(exec "$slot_python" -I -m orider_gate.slot hold FE "$PR_NUM" "$$") || [[ "$slot_ready" != READY ]]; then
+    die "공통 승격 슬롯 확보 실패"
+  fi
   promotion_gate check || die "공통 승격 게이트 사전 검사 실패"
 fi
 if [[ -n "$INTEGRATED" ]]; then

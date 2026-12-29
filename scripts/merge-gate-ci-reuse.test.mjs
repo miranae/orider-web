@@ -267,6 +267,12 @@ test("the common promotion gate must accept the live snapshot and full CI proof 
   const python = join(root, "python");
   writeFileSync(python, `#!/usr/bin/env bash
 set -eu
+if [[ "$3" == orider_gate.slot ]]; then
+  [[ "$*" == "-I -m orider_gate.slot hold FE 31 $PPID" ]] || exit 1
+  [[ "$REJECT" != missing ]] || exit 1
+  if [[ "$REJECT" == hold ]]; then echo DENIED; else echo READY; fi
+  exit 0
+fi
 echo "$*"
 [[ "$4" != "$REJECT" ]]
 `, { mode: 0o755 });
@@ -288,10 +294,12 @@ echo skip="$SKIP_REDUNDANT_LOCAL_GATE"
     const proof = `-I -m orider_gate.promotion proof FE 31 base head ${branch} full full\n`;
     assert.equal(run(branch, "success"), check + proof + "skip=1\n");
     assert.equal(run(branch, "local"), check + "skip=0\n");
+    assert.throws(() => run(branch, "success", "hold"), { status: 17 });
+    assert.throws(() => run(branch, "success", "missing"), { status: 17 });
     assert.throws(() => run(branch, "success", "check"), { status: 17 });
     assert.throws(() => run(branch, "success", "proof"), { status: 17 });
     assert.throws(() => run(branch, "failure"), { status: 17 });
   }
-  assert.equal(run("hotfix/fix", "success"), "skip=1\n");
+  assert.equal(run("hotfix/fix", "success", "hold"), "skip=1\n");
   assert.ok(script.lastIndexOf("promotion_gate decision") > script.indexOf("gh pr comment"));
 });
