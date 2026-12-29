@@ -660,9 +660,11 @@ if [[ "$RUN_REVIEW" == 1 && "$review_mode" != "skip" ]]; then
     review_effort="low"
   fi
   prepare_codex_review_workspace
+  review_input_rc=0
   if [[ "$BASE" == main ]]; then
     REVIEW_PROMPT_TEXT="$REVIEW_PROMPT" node scripts/promotion-review-input.mjs "$REVIEW_FROM_REV" "$HEAD_OID" \
-      "$REVIEW_METADATA" "$REVIEW_INPUT" "$REVIEW_MAX_INPUT_BYTES" || die "승격 리뷰 입력 분할 실패"
+      "$REVIEW_METADATA" "$REVIEW_INPUT" "$REVIEW_MAX_INPUT_BYTES" || review_input_rc=$?
+    [[ "$review_input_rc" == 0 || ( "$review_input_rc" == 3 && "$PROMOTION" == 1 ) ]] || die "승격 리뷰 입력 분할 실패"
   else
   REVIEW_PROMPT_TEXT="$REVIEW_PROMPT" node --input-type=module - "$REVIEW_CONTEXT" "$REVIEW_METADATA" "$REVIEW_DIFF" "$REVIEW_INPUT" "$REVIEW_MAX_INPUT_BYTES" <<'NODE'
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -676,6 +678,15 @@ writeFileSync(output, inputs.length === 1 ? inputs[0] : JSON.stringify({ reviewB
 console.log(`  dependency_review_batches=${inputs.length}`);
 NODE
   fi
+  if [[ "$review_input_rc" == 3 ]]; then
+    # PR 마다 이미 리뷰했으므로 한도를 넘는 승격은 다시 리뷰하지 않는다. 테스트는 그대로 돈다.
+    # hotfix 는 앞선 PR 리뷰가 없어 여기 오지 않고 위에서 실패한다.
+    warn "승격 리뷰 한도 초과 — AI 리뷰 생략"
+    GATE_NOTES+=("AI 리뷰 생략 — 승격 입력이 리뷰 한도 초과")
+    cleanup_review_workspace
+    rm -f "$REVIEW_OUT" "$REVIEW_LOG"
+    review_mode=over-limit
+  else
   chmod 600 "$REVIEW_INPUT"
   assert_trusted_review_input "$REVIEW_DIFF"
   assert_trusted_review_input "$REVIEW_METADATA"
@@ -694,6 +705,7 @@ fs.writeFileSync(path, JSON.stringify({ pr: Number(pr), head, base, baseRef, rev
 NODE
   log "로컬 코드리뷰 시작: Codex → Claude → 자체 리뷰 (mode=$review_mode) — 이후 게이트와 병렬"
   start_ai_review
+  fi
 fi
 
 
@@ -817,7 +829,9 @@ if [[ "$REVIEW_STARTED" == 1 ]]; then
   cp "$REVIEW_OUT" "$REVIEW_RESULT_FILE"
   rm -f "$REVIEW_OUT" "$REVIEW_LOG"
 else
-  [[ "$RUN_REVIEW" == 0 ]] && log "로컬 AI 코드리뷰 생략 (--no-review)" || log "문서 전용 변경 — 로컬 AI 코드리뷰 생략"
+  if [[ "$RUN_REVIEW" == 0 ]]; then log "로컬 AI 코드리뷰 생략 (--no-review)"
+  elif [[ "$review_mode" == over-limit ]]; then log "로컬 AI 코드리뷰 생략 (리뷰 한도 초과)"
+  else log "문서 전용 변경 — 로컬 AI 코드리뷰 생략"; fi
 fi
 
 log "GitHub PR checks 검증 (비차단 검사: CodeQL·DCO)"

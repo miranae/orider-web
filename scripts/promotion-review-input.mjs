@@ -16,8 +16,13 @@ const patches = new Map(paths.map(path => [path,
 const metadata = readFileSync(metadataPath, "utf8");
 const inputs = [];
 let parts = 0;
+// 리뷰 한도 초과는 종료 코드 3 으로 알린다. 게이트는 리뷰를 건너뛴다.
+function overLimit(message) {
+  console.error(message);
+  process.exit(3);
+}
 function build(files) {
-  if (++parts > MAX_REVIEW_BATCHES * 2) throw new Error("Too many promotion review partitions");
+  if (++parts > MAX_REVIEW_BATCHES * 2) overLimit("Too many promotion review partitions");
   const patch = files.map(file => patches.get(file)).join("");
   const prefix = `${process.env.REVIEW_PROMPT_TEXT}\n\n--- metadata ---\n${metadata}\n--- file patch ---\n${patch}\n--- related source context ---\n`;
   const remaining = limit - Buffer.byteLength(prefix);
@@ -27,15 +32,15 @@ function build(files) {
       ({ contexts } = buildReviewContext({ repo: process.cwd(), from, head, maxBytes: remaining, batches: true, paths: files }));
     } catch (error) {
       if (!/exceeds.*budget|exceeds the total|requires more than|budget.*split the PR/u.test(error.message)) throw error;
-      if (files.length < 2) throw error;
+      if (files.length < 2) overLimit(error.message);
     }
   }
   if (contexts) {
     for (const context of contexts) inputs.push(prefix + context);
-    if (inputs.length > MAX_REVIEW_BATCHES) throw new Error("Too many promotion review inputs");
+    if (inputs.length > MAX_REVIEW_BATCHES) overLimit("Too many promotion review inputs");
     return;
   }
-  if (files.length < 2) throw new Error(`Promotion file and required review context exceed the input limit: ${files[0]}`);
+  if (files.length < 2) overLimit(`Promotion file and required review context exceed the input limit: ${files[0]}`);
   const midpoint = Math.ceil(files.length / 2);
   build(files.slice(0, midpoint));
   build(files.slice(midpoint));
