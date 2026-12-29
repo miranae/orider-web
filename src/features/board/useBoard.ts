@@ -82,7 +82,6 @@ export function useBoardPosts(boardType: BoardType | 'all', pageSize = 20, tag?:
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(initialPage);
   const [totalPages, setTotalPages] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
   const mutationRevision = useBoardMutationRevision();
@@ -107,10 +106,13 @@ export function useBoardPosts(boardType: BoardType | 'all', pageSize = 20, tag?:
   const filterKey = JSON.stringify([boardType, tag, keyword, excludeKey, refreshKey, mutationRevision, ownerOnly, uid]);
   const cursorScope = JSON.stringify([uid, ownerOnly, boardType, pageSize, tag ?? null, excludeKey]);
   const [loadedFilterKey, setLoadedFilterKey] = useState<string | null>(null);
-  useEffect(() => {
-    // URL이 필터와 페이지의 정본이다. 뒤로가기와 상세 화면 복귀도 같은 페이지를 읽는다.
-    setPage(initialPage);
-  }, [filterKey, initialPage]);
+  // URL이 필터와 페이지의 정본이다. 뒤로가기와 상세 화면 복귀도 같은 페이지를 읽는다.
+  // effect 로 맞추면 새 필터를 옛 쪽 번호로 먼저 읽으므로(앞 문서 건너뛰기 조회까지) 렌더 중에 맞춘다.
+  const pageScope = JSON.stringify([filterKey, initialPage]);
+  const [pageState, setPageState] = useState({ scope: pageScope, page: initialPage });
+  if (pageState.scope !== pageScope) setPageState({ scope: pageScope, page: initialPage });
+  const page = pageState.scope === pageScope ? pageState.page : initialPage;
+  const setPage = (next: number) => setPageState({ scope: pageScope, page: next });
 
   useEffect(() => {
     let cancelled = false;
