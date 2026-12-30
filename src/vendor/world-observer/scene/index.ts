@@ -3,11 +3,12 @@ import {
   Frustum, Matrix4, Mesh, NeutralToneMapping, PerspectiveCamera, Quaternion, Ray, Scene, Sphere, Vector3, WebGLRenderer, type Material, type Texture,
 } from "three";
 import { ObserverSceneError, type ObserverLostReason, type ObserverSceneErrorCode } from "../errors";
-import type { MountObserverScene, ObserverLabel, ObserverPose, ObserverRoad } from "../types";
+import type { MountObserverScene, ObserverLabel, ObserverOutfit, ObserverPose, ObserverRoad } from "../types";
 import { openBackdrop } from "./backdrop";
 import { createCameraRig, type Anchor, type Ground } from "./camera";
 import { blocksView, pickTarget } from "./follow";
 import { bindInput, wheelZooms } from "./input";
+import { changeOutfit } from "./outfit";
 import { createRider, loadModels, type Models, type Rider } from "./rider";
 import { courseMapping, facing, roadAt, slopeAt, turnToward, wrapAlong, type Road } from "./road";
 
@@ -33,6 +34,7 @@ function roadSamples(road: Road): ObserverRoad {
 
 interface Actor {
   rider: Rider;
+  outfit?: ObserverOutfit;
   pose: ObserverPose;
   alongM: number;
   /** 바닥 자리(동, 고도, -북) */
@@ -92,6 +94,8 @@ export const mountObserverScene: MountObserverScene = async (host, options) => {
   const canvas = renderer.domElement;
   const scene = new Scene();
   const actors = new Map<string, Actor>();
+  /** 차림의 모델. 읽는 중이면 null, 읽지 못했으면 false. */
+  const wardrobe = new Map<string, Models | null | false>();
   /** 등록한 것을 되돌리는 일. 설정 도중 실패해도 등록한 만큼만 되돌린다. */
   const undo: (() => void)[] = [];
   let disposed = false;
@@ -116,6 +120,29 @@ export const mountObserverScene: MountObserverScene = async (host, options) => {
     }
   }
 
+  /** 지금 입힐 수 있는 차림. 처음 보는 파일은 읽기 시작하고, 읽는 동안에는 undefined. */
+  function dressed(wanted: ObserverOutfit | undefined) {
+    for (let outfit = wanted; outfit; outfit = outfit.fallback) {
+      const found = wardrobe.get(outfit.model);
+      if (found === false) continue;
+      if (found) return { outfit, models: found };
+      if (found === undefined) load(outfit);
+      return undefined;
+    }
+    return undefined;
+  }
+
+  function load({ model, body: [rider, ...garments], bike }: ObserverOutfit) {
+    wardrobe.set(model, null);
+    loadModels(rider!, bike, garments).then((loaded) => {
+      if (disposed) loaded.dispose();
+      else wardrobe.set(model, loaded);
+    }, (error) => {
+      wardrobe.set(model, false);
+      console.warn("라이더 차림을 읽지 못했습니다", error);
+    });
+  }
+
   function dispose() {
     if (disposed) return;
     disposed = true;
@@ -127,6 +154,7 @@ export const mountObserverScene: MountObserverScene = async (host, options) => {
     actors.clear();
     backdrop!.dispose();
     models!.dispose();
+    wardrobe.forEach((loaded) => { if (loaded) loaded.dispose(); });
     renderer.dispose();
     renderer.forceContextLoss();
     canvas.remove();
@@ -166,13 +194,22 @@ export const mountObserverScene: MountObserverScene = async (host, options) => {
         if (!Number.isFinite(pose.courseM)) continue;
         seen.add(pose.uid);
         let actor = actors.get(pose.uid);
+        const next = dressed(pose.outfit);
         if (!actor) {
           actor = {
-            rider: createRider(models!), pose, alongM: 0, position: new Vector3(), heading: 0, pitch: 0, curvature: 0,
-            turn: pose.reverse ? 1 : 0, frame: actors.size, blocked: false,
+            rider: createRider(next?.models ?? models!, next?.outfit), outfit: next?.outfit, pose, alongM: 0,
+            position: new Vector3(), heading: 0, pitch: 0, curvature: 0, turn: pose.reverse ? 1 : 0, frame: actors.size, blocked: false,
           };
           scene.add(actor.rider.group);
           actors.set(pose.uid, actor);
+        } else {
+          const change = changeOutfit(actor.outfit, pose.outfit, next, models!);
+          if (change) {
+            actor.rider.dispose();
+            actor.rider = createRider(change.models, change.outfit);
+            actor.outfit = change.outfit;
+            scene.add(actor.rider.group);
+          }
         }
         actor.pose = Number.isFinite(pose.speedMps) ? pose : { ...pose, speedMps: 0 };
         actor.alongM = wrapAlong(road, toRoadM(pose.courseM));

@@ -1,8 +1,10 @@
 /**
  * .bbw 를 화면에 그릴 면으로 바꾼다.
- * 파일 좌표는 (동, 북, 고도), 화면 좌표는 (동, 고도, -북)이다. 움직이는 면은 멈춘 모습으로 그린다.
+ * 파일 좌표는 (동, 북, 고도), 화면 좌표는 (동, 고도, -북)이다.
  */
-import { readBackdropArrays, type BackdropColumn } from "./file";
+import { readBackdropArrays } from "./file";
+import { readMotions, type Motion } from "./motion";
+import { assemblePlace, readPlaces, type Places } from "./places";
 import { levelCenter, roadAt, type Road } from "./road";
 import { readSky, type BackdropSky } from "./sky";
 
@@ -10,7 +12,8 @@ const TILE_M = 256;
 /** 이보다 먼 곳은 far 묶음만 그린다. */
 const STREAM_RADIUS_M = 900;
 const LOOP_CLOSE_M = 50;
-const MAX_SKIN_SIZE = 1024;
+/** 모형을 세우는 면의 상한. 작은 파일로 메모리를 다 쓰지 못하게 막는다. */
+const MAX_PLACE_FACES = 600_000;
 const MAX_ROAD_M = 1_000_000;
 const MIN_SEGMENT_M = 10;
 /** 카메라 가림 판단용 높이 격자의 칸 크기. */
@@ -24,16 +27,15 @@ type Trees = {
 };
 type Quads = { count: number; points: Float64Array; color: Uint8Array; seen: Int32Array };
 
-/** 무늬가 있는 면의 그림. 꼭짓점 색에 gain 과 함께 곱한다. */
-export interface Skin { size: number; rgba: Uint8Array<ArrayBuffer>; gain: number; cutoff: number; blend: boolean }
-
 export type BackdropWorld = Road & {
   segmentM: number;
   boxes: Boxes;
   farBoxes: Boxes;
   trees: Trees;
   quads: Quads[];
-  textured: { skin: Skin; uv: Float32Array; quads: Quads }[];
+  /** 따로 그리는 면. 무늬가 있거나 시간표대로 움직인다. */
+  motions: (Motion & { quads: Quads })[];
+  places: Places | null;
   /** 배경 파일의 하늘. 없거나 잘못되었으면 null 이고 고정된 하늘로 그린다. */
   sky: BackdropSky | null;
 };
@@ -161,53 +163,17 @@ export async function decodeBackdrop(bytes: ArrayBuffer): Promise<BackdropWorld>
   const road = column("road", 4).values as Float32Array;
   if (road.length < 8 || road.some((value) => !Number.isFinite(value))) throw new Error("배경 도로 표본이 잘못되었습니다.");
   const near = readQuads("quad");
-  const textured = readTextured(arrays, near);
-  const moved = new Set(textured.flatMap((item) => [...item.faces]));
+  const motions = readMotions(arrays, near.count);
+  const moved = new Set(motions.flatMap((item) => [...item.faces]));
   const still = Array.from({ length: near.count }, (_, i) => i).filter((i) => !moved.has(i));
   return {
     roadLengthM, segmentM, road,
     loop: Math.hypot(road[0]! - road[road.length - 4]!, road[1]! - road[road.length - 3]!) <= LOOP_CLOSE_M,
     boxes: readBoxes("box"), farBoxes: readBoxes("farbox"), trees: readTrees(),
     quads: [pickQuads(near, still), readQuads("roadq")], sky: readSky(arrays),
-    textured: textured.map(({ skin, uv, faces }) => ({ skin, uv, quads: pickQuads(near, faces) })),
+    motions: motions.map((item) => ({ ...item, quads: pickQuads(near, item.faces) })),
+    places: readPlaces(arrays, z0),
   };
-}
-
-/** 움직임 목록에서 무늬가 있는 면만 읽는다. 잘못된 항목은 무늬 없이 그린다. */
-function readTextured(arrays: Map<string, BackdropColumn>, near: Quads) {
-  const out: { skin: Skin; uv: Float32Array; faces: Int32Array }[] = [];
-  const text = arrays.get("motions");
-  if (!text) return out;
-  let items: unknown[] = [];
-  try {
-    const list = JSON.parse(new TextDecoder().decode(Uint8Array.from(text.values))) as { items?: unknown };
-    if (Array.isArray(list.items)) items = list.items.slice(0, 16);
-  } catch {
-    return out;
-  }
-  const used = new Set<number>();
-  for (const value of items) {
-    const item = value as { faces?: unknown; alpha?: unknown; skin?: Record<string, unknown> } | null;
-    if (!item?.skin) continue;
-    const { size, gain, uvScale, cutoff, texture, uv } = item.skin;
-    const faces = arrays.get(String(item.faces))?.values;
-    if (typeof size !== "number" || !Number.isInteger(size) || size < 1 || size > MAX_SKIN_SIZE || (size & (size - 1))) continue;
-    if (!faces || faces.some((face) => face < 0 || face >= near.count || used.has(face))) continue;
-    const pixels = arrays.get(String(texture));
-    const coords = arrays.get(String(uv));
-    if (pixels?.values.length !== size * size * 4 || coords?.values.length !== faces.length * 8) continue;
-    if (typeof gain !== "number" || !(gain > 0) || typeof uvScale !== "number" || !(uvScale > 0)) continue;
-    faces.forEach((face) => used.add(face));
-    out.push({
-      faces: faces as Int32Array,
-      uv: Float32Array.from(coords.values, (v) => v / uvScale),
-      skin: {
-        size, gain, rgba: Uint8Array.from(pixels.values),
-        cutoff: typeof cutoff === "number" && cutoff > 0 && cutoff < 1 ? cutoff : 0, blend: item.alpha === "blend",
-      },
-    });
-  }
-  return out;
 }
 
 function pickQuads({ points, color, seen }: Quads, rows: ArrayLike<number>): Quads {
@@ -385,8 +351,8 @@ function heightGrid(origin: { east: number; north: number; up: number }, roadUp:
 export interface LevelData {
   origin: { east: number; north: number; up: number };
   still: Geometry;
-  /** world.textured 순서의 번호와 면 */
-  textured: { index: number; geometry: Geometry }[];
+  /** world.motions 순서의 번호와 면. part 가 있으면 그 부분의 기준점·방향을 원점으로 둔 면이다. */
+  moving: { index: number; part?: number; geometry: Geometry }[];
   heights: HeightGrid;
 }
 
@@ -460,13 +426,80 @@ export function buildLevel(world: BackdropWorld, level: number): LevelData {
     still.fade = i === 0 ? 1 : 0;
     quads(list, still, i === 0);
   });
-  const textured = world.textured.flatMap((item, index) => {
-    const builder = new FaceBuilder(origin, true);
-    quads(item.quads, builder, false, item.uv);
-    const geometry = builder.build();
-    return geometry.indices.length ? [{ index, geometry }] : [];
+  if (world.places) placeModels(world.places, visible, origin, distance, still);
+
+  const moving: LevelData["moving"] = [];
+  world.motions.forEach((item, index) => {
+    const builder = () => {
+      const made = new FaceBuilder(item.parts ? ZERO : origin, !!item.skin);
+      made.fade = item.skin ? 0 : 1;
+      return made;
+    };
+    const add = (made: FaceBuilder, part?: number) => {
+      const geometry = made.build();
+      if (geometry.indices.length) moving.push({ index, part, geometry });
+    };
+    if (!item.parts) {
+      const made = builder();
+      quads(item.quads, made, false, item.uv);
+      add(made);
+      return;
+    }
+    item.parts.forEach((part, number) => {
+      if (!partShown(item.quads, part, item.reachM)) return;
+      const made = builder();
+      const [c, s] = [Math.cos(part.yaw), Math.sin(part.yaw)];
+      const local = new Float64Array(12);
+      for (let i = part.first; i < part.end; i += 1) {
+        for (let vertex = 0; vertex < 4; vertex += 1) {
+          const from = i * 12 + vertex * 3;
+          const x = item.quads.points[from]! - part.pivot[0];
+          const y = item.quads.points[from + 1]! - part.pivot[1];
+          local[vertex * 3] = c * x + s * y;
+          local[vertex * 3 + 1] = c * y - s * x;
+          local[vertex * 3 + 2] = item.quads.points[from + 2]! - part.pivot[2];
+        }
+        made.face(local, 0, linear[item.quads.color[i * 3]!]!, linear[item.quads.color[i * 3 + 1]!]!,
+          linear[item.quads.color[i * 3 + 2]!]!, item.uv, i * 8);
+      }
+      add(made, number);
+    });
   });
-  return { origin, still: still.build(), textured, heights: heights.grid };
+  return { origin, still: still.build(), moving, heights: heights.grid };
+
+  /** 부분은 한 면이라도 보이는 구간이고, 움직이는 범위까지 쳐서 반경 안이면 통째로 그린다. */
+  function partShown(list: Quads, { first, end }: { first: number; end: number }, reachM: number) {
+    let seen = false;
+    let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = first; i < end; i += 1) {
+      seen ||= visible(list.seen, i);
+      for (let vertex = 0; vertex < 4; vertex += 1) {
+        const x = list.points[i * 12 + vertex * 3]!;
+        const y = list.points[i * 12 + vertex * 3 + 1]!;
+        [west, south, east, north] = [Math.min(west, x), Math.min(south, y), Math.max(east, x), Math.max(north, y)];
+      }
+    }
+    const gap = Math.hypot((west + east) / 2 - origin.east, (south + north) / 2 - origin.north);
+    return seen && gap - Math.hypot(east - west, north - south) / 2 - reachM <= STREAM_RADIUS_M;
+  }
+}
+
+const ZERO = { east: 0, north: 0, up: 0 };
+
+function placeModels(places: Places, visible: (seen: Int32Array, i: number) => boolean, origin: LevelData["origin"],
+  distance: (x: number, y: number) => number, builder: FaceBuilder) {
+  const colors = Float32Array.from(places.palette, (value) => linear[value]!);
+  let faces = 0;
+  builder.fade = 2;
+  for (let i = 0; i < places.count && faces < MAX_PLACE_FACES; i += 1) {
+    const x = places.x[i]!;
+    const y = places.y[i]!;
+    if (!visible(places.seen, i) || Math.hypot(x - origin.east, y - origin.north) > STREAM_RADIUS_M) continue;
+    assemblePlace(places, i, distance(x, y), (points, color) => {
+      faces += 1;
+      builder.face(points, 0, colors[color * 3]!, colors[color * 3 + 1]!, colors[color * 3 + 2]!);
+    });
+  }
 }
 
 /** 이 구간에서 라이더가 지나는 도로까지의 거리(세부 단계)와 가장 가까운 도로의 높이. */

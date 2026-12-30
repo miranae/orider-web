@@ -1,12 +1,12 @@
 /** 라이더와 자전거 GLB 를 읽어 주행자마다 복제하고, 페달링 자세를 계산해 입힌다. 좌표는 +x 오른쪽, -z 앞이다. */
 import {
-  Color, Group, LoadingManager, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SkinnedMesh, SRGBColorSpace, Texture,
+  Bone, Color, Group, LoadingManager, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Skeleton, SkinnedMesh, SRGBColorSpace, Texture,
   TextureLoader, Vector3, type Material, type Object3D,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { ObserverSceneError } from "../errors";
-import type { ObserverMotion, ObserverParts } from "../types";
+import type { ObserverMotion, ObserverOutfit, ObserverParts } from "../types";
 import { solveTwoBone } from "./ik";
 
 const SIDES = ["right", "left"] as const;
@@ -30,7 +30,7 @@ const HOOD = { x: 0.19, up: 0.905, back: -0.49 };
 const BALL_TO_ANKLE = new Vector3(0, 0.09, 0.14);
 /** 손가락까지 묶어 아래팔과 함께 움직인다. */
 const HAND_PARTS = ["hand", "finger-base", "finger-middle", "finger-tip", "thumb"];
-const HAIR = ["hair-short", "hair-ponytail", "hair-long", "hair-man-bun"];
+const HAIR = ["hair-short", "hair-ponytail", "hair-long", "hair-man-bun", "hair-bun", "hair-braid", "hair-pigtails"];
 const BIKE_NODES = ["crank", "pedal-right", "pedal-left", "front-wheel", "rear-wheel"];
 const JOINTS = [
   "torso", "head",
@@ -86,14 +86,41 @@ const dimmed = (material: Material) => {
   return copy;
 };
 
-export async function loadModels(riderBytes: ArrayBuffer, bikeBytes: ArrayBuffer) {
-  const results = await Promise.allSettled([parseModel(riderBytes, JOINTS), parseModel(bikeBytes, BIKE_NODES)]);
-  const [rider, bike] = results.map((result) => (result.status === "fulfilled" ? result.value : undefined));
-  const failed = results.find((result) => result.status === "rejected");
-  if (failed || !rider || !bike) {
-    if (rider) disposeModel(rider);
-    if (bike) disposeModel(bike);
-    throw failed?.reason instanceof Error ? failed.reason : new Error("라이더 모델을 읽지 못했습니다.");
+/** 옷을 몸에 옮겨 붙이고 옷의 정점이 몸의 뼈대를 따르게 한다. */
+export function wear(body: Object3D, garment: Object3D) {
+  const twin = (name: string) => {
+    const found = body.getObjectByName(name);
+    if (!found) throw new ObserverSceneError("wrong-rig");
+    return found;
+  };
+  garment.traverse((node) => {
+    if (!(node instanceof SkinnedMesh)) return;
+    const { bones, boneInverses } = node.skeleton;
+    node.bind(new Skeleton(bones.map((bone) => twin(bone.name) as Bone), boneInverses), node.bindMatrix);
+  });
+  const move = (from: Object3D, to: Object3D) => {
+    for (const child of [...from.children]) {
+      // 뼈대는 몸의 것을 쓰고 그 아래 달린 것만 옮긴다(헬멧).
+      if (child instanceof Bone || child.name === "rider-rig") move(child, twin(child.name));
+      else to.add(child);
+    }
+  };
+  move(garment, body);
+}
+
+export async function loadModels(riderBytes: ArrayBuffer, bikeBytes: ArrayBuffer, garments: readonly ArrayBuffer[] = []) {
+  const results = await Promise.allSettled([
+    parseModel(riderBytes, JOINTS), parseModel(bikeBytes, BIKE_NODES), ...garments.map((bytes) => parseModel(bytes, [])),
+  ]);
+  const parsed = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+  const [rider, bike, ...clothes] = parsed;
+  try {
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed || !rider || !bike) throw failed?.reason instanceof Error ? failed.reason : new Error("라이더 모델을 읽지 못했습니다.");
+    for (const garment of clothes) wear(rider, garment);
+  } catch (error) {
+    parsed.forEach(disposeModel);
+    throw error;
   }
   const hair = HAIR.find((name) => rider.getObjectByName(name));
   for (const name of HAIR) {
@@ -206,16 +233,22 @@ export function ridingPose(phase: number, stance: Stance = SEATED) {
 /** 속도에서 어림한 케이던스(rpm). */
 export const cadenceOf = (speedMps: number) => Math.min(95, Math.max(60, 60 + (speedMps - 3) * 4.5));
 
-export function createRider(models: Models) {
+export function createRider(models: Models, outfit?: ObserverOutfit) {
   const group = new Group();
   group.rotation.order = "YXZ";
   const body = cloneSkinned(models.rider);
   const bike = models.bike.clone(true);
   group.add(bike, body);
+  if (outfit) {
+    body.traverse((node) => {
+      // 재질이 여럿인 머리의 조각은 묶음 노드를 따른다.
+      if (node.name.startsWith("hair-") && !node.parent?.name.startsWith("hair-")) node.visible = node.name === outfit.hair;
+      if (outfit.hidden.includes(node.name)) node.visible = false;
+    });
+  }
 
-  const jerseys: MeshStandardMaterial[] = [];
-  let jersey: MeshStandardMaterial | undefined;
-  let jerseyDim: MeshStandardMaterial | undefined;
+  /** 이 주행자만의 색을 입히는 재질 */
+  const own = new Map<string, { lit: MeshStandardMaterial; dark: MeshStandardMaterial }>();
   const meshes: { mesh: Mesh; lit: Material; dark: Material }[] = [];
   const skeletons: SkinnedMesh[] = [];
   group.traverse((node) => {
@@ -225,13 +258,16 @@ export function createRider(models: Models) {
     }
     if (!(node instanceof Mesh)) return;
     const source = node.material as Material;
-    if (source.name === "jersey" && source instanceof MeshStandardMaterial) {
-      if (!jersey) {
-        jersey = source.clone();
-        jerseyDim = source.clone();
-        jerseys.push(jersey, jerseyDim);
+    if ((source.name === "jersey" || (outfit && source.name === "hair")) && source instanceof MeshStandardMaterial) {
+      let pair = own.get(source.name);
+      if (!pair) {
+        own.set(source.name, pair = { lit: source.clone(), dark: source.clone() });
+        if (outfit && source.name === "hair") {
+          pair.lit.color.setRGB(...outfit.hairColor, SRGBColorSpace);
+          pair.dark.color.copy(pair.lit.color).multiplyScalar(DIM);
+        }
       }
-      meshes.push({ mesh: node, lit: jersey, dark: jerseyDim! });
+      meshes.push({ mesh: node, ...pair });
       return;
     }
     let dark = models.dim.get(source);
@@ -356,8 +392,9 @@ export function createRider(models: Models) {
     pose,
     paint([r, g, b]: readonly [number, number, number], riding: boolean) {
       color.setRGB(r, g, b, SRGBColorSpace);
-      jersey?.color.copy(color);
-      jerseyDim?.color.copy(color).multiplyScalar(DIM);
+      const jersey = own.get("jersey");
+      jersey?.lit.color.copy(color);
+      jersey?.dark.color.copy(color).multiplyScalar(DIM);
       if (riding === lit) return;
       lit = riding;
       for (const entry of meshes) entry.mesh.material = riding ? entry.lit : entry.dark;
@@ -372,7 +409,7 @@ export function createRider(models: Models) {
     dispose() {
       group.removeFromParent();
       skeletons.forEach((mesh) => mesh.skeleton.dispose());
-      jerseys.forEach((material) => material.dispose());
+      own.forEach(({ lit, dark }) => { lit.dispose(); dark.dispose(); });
     },
   };
 }

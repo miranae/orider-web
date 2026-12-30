@@ -68,6 +68,23 @@ export interface ObserverMotion {
   parts?: ObserverParts;
 }
 
+/** 주행자 한 명의 모델과 차림. 같은 차림에는 같은 객체를 넘긴다. */
+export interface ObserverOutfit {
+  /** 같은 값이면 같은 파일이다. 읽은 모델을 이 값으로 나눠 쓴다. */
+  model: string;
+  /** 몸 GLB, 그 뒤는 몸의 뼈대를 함께 쓰는 옷 GLB */
+  body: readonly ArrayBuffer[];
+  bike: ArrayBuffer;
+  /** 남길 머리 노드(`hair-*`). 다른 머리는 숨긴다. */
+  hair: string;
+  /** `hair` 재질의 색. sRGB 0~1. */
+  hairColor: readonly [number, number, number];
+  /** 옷이 가리는 노드 */
+  hidden: readonly string[];
+  /** 이 파일들을 읽지 못하면 대신 입는다. */
+  fallback?: ObserverOutfit;
+}
+
 /** 한 화면 프레임에 그릴 주행자. 재생기가 표본 사이를 이어서 만든다. */
 export interface ObserverPose {
   uid: string;
@@ -83,6 +100,8 @@ export interface ObserverPose {
   /** 코스를 거꾸로 달린다. 장면이 라이더와 따라가는 카메라를 돌린다. */
   reverse?: boolean;
   motion?: ObserverMotion;
+  /** 없으면 장면의 `assets.rider`, `assets.bike` 로 그린다. 읽는 동안에는 지금 모습을 둔다. */
+  outfit?: ObserverOutfit;
 }
 
 /**
