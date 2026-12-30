@@ -197,24 +197,42 @@ describe("MigrationPage", () => {
     expect(screen.queryByRole("button", { name: "누락된 활동 가져오기" })).not.toBeInTheDocument();
   });
 
-  it.each([true, false])("allows rechecking after fixing a partial page (report available: %s)", async (withReport) => {
-    setCallableResult("stravaMigrationVerify", { data: {
+  it.each([true, false])("continues checking page by page and offers import only at the end (report available: %s)", async (withReport) => {
+    const verify = vi.fn().mockResolvedValue({ data: {
       totalStrava: 50, totalImported: 49, missingActivityCount: 1, nextPage: 2,
     } });
-    setCallableResult("stravaMigrationFix", { data: { activitiesImported: 1 } });
+    setCallableImplementation("stravaMigrationVerify", verify);
     renderReport(withReport);
     fireEvent.click(await screen.findByRole("button", { name: "누락된 활동 확인" }));
-    fireEvent.click(await screen.findByRole("button", { name: "누락된 활동 가져오기" }));
-    await waitFor(() => expect(screen.getAllByText("50개")).toHaveLength(2));
+    const resume = await screen.findByRole("button", { name: "이어서 확인" });
     expect(screen.getByText(/일부만 확인/)).toBeInTheDocument();
-    expect(screen.queryByText(/완벽하게 일치/)).not.toBeInTheDocument();
-    setCallableResult("stravaMigrationVerify", { data: {
-      totalStrava: 51, totalImported: 51, missingActivityCount: 0, nextPage: null,
+    expect(screen.queryByRole("button", { name: "누락된 활동 가져오기" })).not.toBeInTheDocument();
+    expect(verify).toHaveBeenCalledTimes(1);
+    verify.mockResolvedValue({ data: {
+      totalStrava: 51, totalImported: 50, missingActivityCount: 1, nextPage: null,
     } });
-    fireEvent.click(screen.getByRole("button", { name: "누락된 활동 확인" }));
-    expect(await screen.findByText(/완벽하게 일치/)).toBeInTheDocument();
+    fireEvent.click(resume);
+    expect(await screen.findByRole("button", { name: "누락된 활동 가져오기" })).toBeInTheDocument();
     expect(screen.queryByText(/일부만 확인/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "누락된 활동 확인" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "이어서 확인" })).not.toBeInTheDocument();
+  });
+
+  it("offers to continue importing instead of showing an error when activities remain", async () => {
+    setCallableResult("stravaMigrationVerify", { data: {
+      totalStrava: 300, totalImported: 0, missingActivityCount: 300, nextPage: null,
+    } });
+    const fix = vi.fn()
+      .mockRejectedValueOnce(Object.assign(new Error("server notice"), { code: "functions/resource-exhausted" }))
+      .mockResolvedValue({ data: { activitiesImported: 300 } });
+    setCallableImplementation("stravaMigrationFix", fix);
+    renderReport();
+    fireEvent.click(await screen.findByRole("button", { name: "누락된 활동 확인" }));
+    fireEvent.click(await screen.findByRole("button", { name: "누락된 활동 가져오기" }));
+    const resume = await screen.findByRole("button", { name: "계속 가져오기" });
+    expect(screen.queryByText("server notice")).not.toBeInTheDocument();
+    expect(fix).toHaveBeenCalledTimes(1);
+    fireEvent.click(resume);
+    expect(await screen.findByText(/완벽하게 일치/)).toBeInTheDocument();
   });
 
   it.each([true, false])("keeps the previous result when rechecking fails (report available: %s)", async (withReport) => {
