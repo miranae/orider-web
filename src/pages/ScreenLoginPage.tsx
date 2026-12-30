@@ -109,7 +109,7 @@ export default function ScreenLoginPage() {
           <rect x="39" y="17" width="18" height="27" rx="3" />
           <path d="M47 39h2M15 18a12 12 0 0 1 16 0m-12 4a6 6 0 0 1 8 0m-4 4h.01" />
         </svg>
-        <h1>{title}</h1>
+        <Text as="h1" variant="pageTitle" tone="primary">{title}</Text>
         <Stack gap="var(--space-4)">
           {!request ? (
             <Alert data-testid="A3-1-5">{t("screenLogin.invalid")}</Alert>

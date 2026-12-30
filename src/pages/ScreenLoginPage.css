@@ -62,13 +62,7 @@
   padding-block: 40px;
 }
 .screen-login-devices { width: 56px; color: var(--accent); margin-bottom: var(--space-5); }
-.screen-login-panel h1 {
-  margin-bottom: var(--space-3);
-  font-size: 34px;
-  font-weight: 750;
-  letter-spacing: -.045em;
-  line-height: 1.25;
-}
+.screen-login-panel h1 { margin-bottom: var(--space-3); }
 .screen-login-avatar { flex: none; color: var(--accent); }
 
 @media (max-width: 800px) {
@@ -82,7 +76,6 @@
   .screen-login-ride { font-size: 34px; }
   .screen-login-hint { margin-top: var(--space-1-5); font-size: var(--fs-sm); }
   .screen-login-panel { width: min(360px, 100% - 48px); padding-block: 28px; }
-  .screen-login-panel h1 { font-size: 26px; }
 }
 
 @media (max-width: 480px) {
