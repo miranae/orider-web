@@ -1,7 +1,8 @@
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { evaluateChecks, runGate, validateMergeState } from './merge-check-policy.mjs';
 
@@ -318,5 +319,40 @@ test('evidence retry is bounded, pinned to one attempt and cannot turn into a pa
     }), /GitHub 검사 미통과/);
     assert.equal(pauses, mode === 'outage' ? 2 : 1);
     assert.equal(existsSync(f.file), false);
+  }
+});
+
+test('ci-proof reports only its own completed failure and preserves the shell verdict', t => {
+  for (const mode of ['verified', 'other-attempt', 'other-run', 'outage', 'pending', 'mixed', 'wrong-main', 'unsupervised']) {
+    const f = blockedCi(t);
+    const dir = dirname(f.file);
+    const proof = { ...f.ci };
+    if (mode === 'other-attempt') proof.run_attempt--;
+    if (mode === 'other-run') proof.id--;
+    if (mode === 'pending') f.checks[0].status = 'queued';
+    if (mode === 'mixed') f.statuses.push({ context: 'quality', state: 'failure' });
+    if (mode === 'wrong-main') f.env.ORIDER_PROMOTION_MAIN = 'c'.repeat(40);
+    if (mode === 'unsupervised') f.env.ORIDER_PROMOTION_SUPERVISED = '0';
+    writeFileSync(join(dir, 'gh'), `#!/bin/sh
+case "$*" in
+  *'{owner}/{repo}/actions/workflows/'*) echo '${JSON.stringify({ workflow_runs: [proof] })}' ;;
+  'repo view'*) ${mode === 'outage' ? 'exit 1' : ''}
+    echo '${JSON.stringify({ nameWithOwner: repository })}' ;;
+  'pr view'*) echo '${JSON.stringify(f.meta)}' ;;
+  *'/check-runs?'*) echo '${JSON.stringify([{ check_runs: f.checks }])}' ;;
+  *'/statuses?'*) echo '${JSON.stringify([f.statuses])}' ;;
+  *'/runs/20') echo '${JSON.stringify(f.ci)}' ;;
+  *'/workflows/ci.yml/runs?'*) echo '${JSON.stringify({ workflow_runs: f.runs })}' ;;
+  *'/attempts/2/jobs?'*) echo '${JSON.stringify({ jobs: [f.job] })}' ;;
+  *'/git/ref/heads/main') echo '${JSON.stringify({ object: f.ref })}' ;;
+  *) exit 2 ;;
+esac
+`, { mode: 0o755 });
+    const output = execFileSync(process.execPath, ['scripts/merge-check-policy.mjs', '2740', head, 'ci-proof', f.main, f.branch],
+      { encoding: 'utf8', timeout: 5000, env: { ...process.env, ...f.env, PATH: dir }, stdio: 'pipe' });
+    assert.equal(output, 'failure\n', mode);
+    if (mode === 'verified') {
+      assert.deepEqual(JSON.parse(readFileSync(f.file)), { pr: 2740, main: f.main, head, branch: f.branch, run: 20, attempt: 2 });
+    } else assert.equal(existsSync(f.file), false, mode);
   }
 });
