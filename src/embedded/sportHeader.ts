@@ -36,11 +36,15 @@ export function useCoachSportSelection(enabled: boolean, owner: string | null) {
   return useMemo(() => enabled ? {
     sport: selection.sport,
     integrated: selection.integrated,
-    select: (next: HeaderSport | "tri") => setSelection({
-      owner: selection.owner,
-      sport: next === "tri" ? selection.sport : next,
-      integrated: next === "tri",
-    }),
+    select: (next: HeaderSport | "tri") => {
+      // 꺼진 종목을 담으면 계획 화면의 주소 교체와 종목 되돌리기가 끝없이 반복된다.
+      if (!isSportUiEnabled(next)) return;
+      setSelection({
+        owner: selection.owner,
+        sport: next === "tri" ? selection.sport : next,
+        integrated: next === "tri",
+      });
+    },
   } : null, [enabled, selection]);
 }
 
