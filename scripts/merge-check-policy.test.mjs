@@ -1,4 +1,8 @@
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { evaluateChecks, runGate, validateMergeState } from './merge-check-policy.mjs';
 
@@ -161,4 +165,194 @@ test('latest authenticated workflow run supersedes old suites for the same check
   assert.equal(evaluate([{ ...old, conclusion: 'success' }, { ...newer, conclusion: 'failure' }], { workflows }).state, 'blocked');
   assert.equal(evaluate([old, newer], { workflows: { ...workflows, 21: { ...workflows[21], path: '.github/workflows/other.yml' } } }).state, 'blocked');
   assert.equal(evaluate([old, newer], { workflows: { ...workflows, 21: { ...workflows[21], check_suite_id: 999 } } }).state, 'blocked');
+});
+
+function blockedCi(t, beforeQuery = () => {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'promotion-ci-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'ci.json');
+  const main = 'b'.repeat(40), branch = 'promote/snapshot-20261230t081544z-aaaaaaaa';
+  const env = { ORIDER_PROMOTION_SUPERVISED: '1', ORIDER_PROMOTION_CI_EVENT: file,
+    ORIDER_PROMOTION_MAIN: main, ORIDER_PROMOTION_BRANCH: branch };
+  const meta = { headRefOid: head, state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE',
+    mergeStateStatus: 'UNSTABLE', baseRefName: 'main', headRefName: branch, isCrossRepository: false };
+  const ci = { ...run, path: '.github/workflows/ci.yml', event: 'pull_request', head_branch: branch, run_attempt: 2,
+    repository: { full_name: repository, id: 1 }, head_repository: { id: 1 }, status: 'completed', conclusion: 'failure' };
+  const checks = [{ ...check, id: 30, name: 'check', status: 'completed', conclusion: 'failure' }];
+  const steps = [`Verify snapshot 2740 ${main} ${head}`, 'Run npm ci', 'Run npm run lint:budget',
+    'Run npm run quality:budget', 'Run npm run check:i18n', 'Run npm run check:deploy-config']
+    .map(name => ({ name, status: 'completed', conclusion: 'success' }));
+  steps.push({ name: 'Run npm test', status: 'completed', conclusion: 'failure' },
+    { name: 'Build', status: 'completed', conclusion: 'skipped' });
+  const job = { id: 30, name: 'check', run_id: 20, head_sha: head, run_attempt: 2, status: 'completed', conclusion: 'failure', steps };
+  const runs = [ci], statuses = [], ref = { sha: main };
+  const query = (...args) => {
+    if (args[0] === 'repo') return { nameWithOwner: repository };
+    if (args[0] === 'pr') return meta;
+    const endpoint = args.at(-1);
+    if (endpoint.includes('/check-runs?')) return [{ check_runs: checks }];
+    if (endpoint.includes('/statuses?')) return [statuses];
+    beforeQuery(endpoint);
+    if (endpoint.endsWith('/runs/20')) return ci;
+    if (endpoint.endsWith('/runs/21')) return { ...dcoRun, id: 21 };
+    if (endpoint.includes('/workflows/ci.yml/runs?')) return { workflow_runs: runs };
+    if (endpoint.includes('/runs/20/attempts/2/jobs?')) return { jobs: [job] };
+    if (endpoint.endsWith('/git/ref/heads/main')) return { object: ref };
+    throw new Error(`Unexpected API ${args}`);
+  };
+  return { env, meta, ci, checks, runs, job, statuses, ref, file, main, branch,
+    gate: (wait = true, pause) => runGate('2740', head, wait, { query, env, pause }) };
+}
+
+test('supervised CI hands off only npm test failure once and remains blocked', async t => {
+  const f = blockedCi(t);
+  f.checks.push({ ...failedDco, details_url: `https://github.com/${repository}/actions/runs/21/job/31` });
+  await assert.rejects(f.gate(), /GitHub 검사 미통과/);
+  assert.deepEqual(JSON.parse(readFileSync(f.file)), { pr: 2740, main: f.main, head, branch: f.branch, run: 20, attempt: 2 });
+  writeFileSync(f.file, 'existing');
+  await assert.rejects(f.gate(), /GitHub 검사 미통과/);
+  assert.equal(readFileSync(f.file, 'utf8'), 'existing');
+});
+
+test('incomplete, stale, mixed, ordinary and unsupervised failures do not authorize recovery', async t => {
+  for (const change of [
+    f => delete f.env.ORIDER_PROMOTION_SUPERVISED,
+    f => { f.meta.state = 'CLOSED'; },
+    f => { f.meta.mergeable = 'CONFLICTING'; },
+    f => { f.meta.mergeStateStatus = 'BEHIND'; },
+    f => { f.meta.isCrossRepository = true; },
+    f => { f.meta.headRefName = 'dev'; },
+    f => { f.ci.head_repository.id = 2; },
+    f => { f.ci.event = 'push'; },
+    f => { f.ci.path = '.github/workflows/other.yml'; },
+    f => { f.checks[0].app = { id: 42, slug: 'spoof' }; },
+    f => { f.runs.push({ ...f.ci, id: 23, status: 'queued' }); },
+    f => { f.runs[0] = { ...f.ci, run_attempt: 3 }; },
+    f => { f.job.id++; },
+    f => { f.job.run_attempt--; },
+    f => { f.job.steps[0].name = 'Verify snapshot 1234'; },
+    f => { f.job.steps[1].conclusion = 'skipped'; },
+    f => { f.job.steps.at(-2).name = 'Build'; },
+    f => { f.job.steps.at(-1).conclusion = 'failure'; },
+    f => { f.ref.sha = 'c'.repeat(40); },
+    f => { f.statuses.push({ context: 'quality', state: 'failure' }); },
+    f => { f.statuses.push({ context: 'quality', state: 'pending' }); },
+  ]) {
+    const f = blockedCi(t);
+    change(f);
+    await assert.rejects(f.gate(), /GitHub 검사 미통과|PR 상태/);
+    assert.equal(existsSync(f.file), false, String(change));
+  }
+  const f = blockedCi(t);
+  await assert.rejects(f.gate(false), /GitHub 검사 미통과/);
+  assert.equal(existsSync(f.file), false);
+});
+
+test('a passing supervised wait never writes a recovery event', async t => {
+  const f = blockedCi(t);
+  f.meta.mergeStateStatus = 'CLEAN';
+  f.checks[0].conclusion = 'success';
+  await f.gate();
+  assert.equal(existsSync(f.file), false);
+});
+
+test('a required check can block merging while still reporting the npm test failure', async t => {
+  const f = blockedCi(t);
+  f.meta.mergeStateStatus = 'BLOCKED';
+  assert.match(validateMergeState(f.meta, head), /BLOCKED/);
+  await assert.rejects(f.gate(), /GitHub 검사 미통과/);
+  assert.equal(JSON.parse(readFileSync(f.file)).run, 20);
+});
+
+test('supervised failure waits for a known merge state but never indefinitely or on conflict', async t => {
+  const f = blockedCi(t);
+  f.meta.mergeable = 'UNKNOWN';
+  let pauses = 0;
+  await assert.rejects(f.gate(true, async () => {
+    pauses++;
+    f.meta.mergeable = 'MERGEABLE';
+    f.meta.mergeStateStatus = 'BLOCKED';
+  }), /GitHub 검사 미통과/);
+  assert.equal(pauses, 1);
+  assert.equal(JSON.parse(readFileSync(f.file)).run, 20);
+
+  const g = blockedCi(t);
+  g.meta.mergeStateStatus = 'UNKNOWN';
+  pauses = 0;
+  const tick = async () => { assert.ok(++pauses <= 12); };
+  await assert.rejects(g.gate(true, tick), /GitHub 검사 미통과/);
+  assert.equal(pauses, 12);
+  assert.equal(existsSync(g.file), false);
+  g.meta.mergeable = 'CONFLICTING';
+  await assert.rejects(g.gate(true, tick), /GitHub 검사 미통과/);
+  assert.equal(pauses, 12);
+  assert.equal(existsSync(g.file), false);
+});
+
+test('wait for workflow completion and retry a transient job lookup without passing the gate', async t => {
+  let reads = 0, pauses = 0;
+  const f = blockedCi(t, endpoint => {
+    if (endpoint.includes('/jobs?') && ++reads === 1) throw new Error('temporary outage');
+  });
+  f.ci.status = 'in_progress';
+  f.ci.conclusion = null;
+  await assert.rejects(f.gate(true, async ms => {
+    assert.equal(ms, 5000);
+    pauses++;
+    f.ci.status = 'completed';
+    f.ci.conclusion = 'failure';
+  }), /GitHub 검사 미통과/);
+  assert.equal(pauses, 2);
+  assert.equal(JSON.parse(readFileSync(f.file)).attempt, 2);
+});
+
+test('evidence retry is bounded, pinned to one attempt and cannot turn into a pass', async t => {
+  for (const mode of ['outage', 'changed', 'passed']) {
+    let pauses = 0;
+    const f = blockedCi(t, endpoint => {
+      if (endpoint.includes('/jobs?') && (mode === 'outage' || !pauses)) throw new Error('temporary outage');
+    });
+    await assert.rejects(f.gate(true, async () => {
+      if (++pauses > 2) throw new Error('too many retries');
+      if (mode === 'changed') f.ci.run_attempt = f.job.run_attempt = 3;
+      if (mode === 'passed') f.checks[0].conclusion = 'success';
+    }), /GitHub 검사 미통과/);
+    assert.equal(pauses, mode === 'outage' ? 2 : 1);
+    assert.equal(existsSync(f.file), false);
+  }
+});
+
+test('ci-proof reports only its own completed failure and preserves the shell verdict', t => {
+  for (const mode of ['verified', 'other-attempt', 'other-run', 'outage', 'pending', 'mixed', 'wrong-main', 'unsupervised']) {
+    const f = blockedCi(t);
+    const dir = dirname(f.file);
+    const proof = { ...f.ci };
+    if (mode === 'other-attempt') proof.run_attempt--;
+    if (mode === 'other-run') proof.id--;
+    if (mode === 'pending') f.checks[0].status = 'queued';
+    if (mode === 'mixed') f.statuses.push({ context: 'quality', state: 'failure' });
+    if (mode === 'wrong-main') f.env.ORIDER_PROMOTION_MAIN = 'c'.repeat(40);
+    if (mode === 'unsupervised') f.env.ORIDER_PROMOTION_SUPERVISED = '0';
+    writeFileSync(join(dir, 'gh'), `#!/bin/sh
+case "$*" in
+  *'{owner}/{repo}/actions/workflows/'*) echo '${JSON.stringify({ workflow_runs: [proof] })}' ;;
+  'repo view'*) ${mode === 'outage' ? 'exit 1' : ''}
+    echo '${JSON.stringify({ nameWithOwner: repository })}' ;;
+  'pr view'*) echo '${JSON.stringify(f.meta)}' ;;
+  *'/check-runs?'*) echo '${JSON.stringify([{ check_runs: f.checks }])}' ;;
+  *'/statuses?'*) echo '${JSON.stringify([f.statuses])}' ;;
+  *'/runs/20') echo '${JSON.stringify(f.ci)}' ;;
+  *'/workflows/ci.yml/runs?'*) echo '${JSON.stringify({ workflow_runs: f.runs })}' ;;
+  *'/attempts/2/jobs?'*) echo '${JSON.stringify({ jobs: [f.job] })}' ;;
+  *'/git/ref/heads/main') echo '${JSON.stringify({ object: f.ref })}' ;;
+  *) exit 2 ;;
+esac
+`, { mode: 0o755 });
+    const output = execFileSync(process.execPath, ['scripts/merge-check-policy.mjs', '2740', head, 'ci-proof', f.main, f.branch],
+      { encoding: 'utf8', timeout: 5000, env: { ...process.env, ...f.env, PATH: dir }, stdio: 'pipe' });
+    assert.equal(output, 'failure\n', mode);
+    if (mode === 'verified') {
+      assert.deepEqual(JSON.parse(readFileSync(f.file)), { pr: 2740, main: f.main, head, branch: f.branch, run: 20, attempt: 2 });
+    } else assert.equal(existsSync(f.file), false, mode);
+  }
 });
