@@ -80,3 +80,9 @@ it("종목을 바꾸면 이전 계획의 운동 링크만 지운다", () => {
   fireEvent.click(screen.getByRole("tab", { name: "사이클" }));
   expect(screen.getByRole("status").textContent).toBe("sport=bike&page=plan");
 });
+
+it("통합 컨디션 주소를 다시 열어도 통합을 강조한다", () => {
+  render(<MemoryRouter initialEntries={["/?page=condition&sport=tri"]}><Coach /></MemoryRouter>);
+  expect(screen.getByRole("tab", { name: "통합" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("tab", { name: "사이클" })).toHaveAttribute("aria-selected", "false");
+});

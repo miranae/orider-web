@@ -1,3 +1,4 @@
+import { useEmbeddedCoachSport } from "../../embedded/EmbeddedNavigationContext";
 import { isSportUiEnabled } from "../../config/sportFeatures";
 import { useState, useMemo, useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -246,11 +247,12 @@ interface PerDisciplineCardProps {
   dist: string;
   unit: string;
   lastSess: string;
-  href: string;
+  sport: "bike" | "run" | "swim";
   disabled?: boolean;
 }
 
-function PerDisciplineCard({ label, color, ctl, dates, delta, tss, dist, unit, lastSess, href, disabled = false }: PerDisciplineCardProps) {
+function PerDisciplineCard({ label, color, ctl, dates, delta, tss, dist, unit, lastSess, sport, disabled = false }: PerDisciplineCardProps) {
+  const coachSport = useEmbeddedCoachSport();
   const { t } = useTranslation("fitness");
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const w = 180, h = 48;
@@ -316,7 +318,11 @@ function PerDisciplineCard({ label, color, ctl, dates, delta, tss, dist, unit, l
       </Card>
   );
   return disabled ? <div role="group" data-testid="K1-8-3" aria-disabled="true" aria-label={`${label} · ${t("common:discipline.comingSoon")}`}>{content}</div>
-    : <Link data-testid="K1-8-3" to={href} className="block no-underline" style={{ color: "inherit" }}>{content}</Link>;
+    : <Link data-testid="K1-8-3" to={`/coach/condition?sport=${sport}`} onClick={event => {
+        if (!coachSport || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        coachSport.select(sport);
+      }} className="block no-underline" style={{ color: "inherit" }}>{content}</Link>;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -647,9 +653,9 @@ export default function TriFitnessView({ condition = false, evidenceOnly = false
           <h3 style={{ margin: 0, fontSize: "var(--fs-sm)", fontWeight: 600, color: "var(--ink-0)" }}>{t("discipline.summary.title")}</h3>
         </div>
         <div className="tri-fitness__sport-cards">
-          <PerDisciplineCard label={t("triView.cycling")} color={DISCIPLINE_CHART_COLORS.bike} ctl={sportCtl(bikeSpark)} dates={sparkDates.bike} delta={!noLoadRecord && bikeSpark.length >= 2 ? bikeSpark[bikeSpark.length - 1]! - bikeSpark[bikeSpark.length - 2]! : null} tss={weeklyEvidence.bike.display} dist="—" unit="km" lastSess={sportCtl(bikeSpark).length > 0 ? t("triView.liveData") : t("daily.empty")} href="/coach/condition?sport=bike" />
-          <PerDisciplineCard label={t("discipline.run")} color={DISCIPLINE_CHART_COLORS.run} ctl={sportCtl(runSpark)} dates={sparkDates.run} delta={!noLoadRecord && runSpark.length >= 2 ? runSpark[runSpark.length - 1]! - runSpark[runSpark.length - 2]! : null} tss={weeklyEvidence.run.display} dist="—" unit="km" lastSess={sportCtl(runSpark).length > 0 ? t("triView.liveData") : t("daily.empty")} href="/coach/condition?sport=run" />
-          {isSportUiEnabled("swim") && <PerDisciplineCard disabled label={t("discipline.swim")} color={DISCIPLINE_CHART_COLORS.swim} ctl={sportCtl(swimSpark)} dates={sparkDates.swim} delta={!noLoadRecord && swimSpark.length >= 2 ? swimSpark[swimSpark.length - 1]! - swimSpark[swimSpark.length - 2]! : null} tss={weeklyEvidence.swim.display} dist="—" unit="km" lastSess={sportCtl(swimSpark).length > 0 ? t("triView.liveData") : t("daily.empty")} href="/coach/condition?sport=swim" />}
+          <PerDisciplineCard label={t("triView.cycling")} color={DISCIPLINE_CHART_COLORS.bike} ctl={sportCtl(bikeSpark)} dates={sparkDates.bike} delta={!noLoadRecord && bikeSpark.length >= 2 ? bikeSpark[bikeSpark.length - 1]! - bikeSpark[bikeSpark.length - 2]! : null} tss={weeklyEvidence.bike.display} dist="—" unit="km" lastSess={sportCtl(bikeSpark).length > 0 ? t("triView.liveData") : t("daily.empty")} sport="bike" />
+          <PerDisciplineCard label={t("discipline.run")} color={DISCIPLINE_CHART_COLORS.run} ctl={sportCtl(runSpark)} dates={sparkDates.run} delta={!noLoadRecord && runSpark.length >= 2 ? runSpark[runSpark.length - 1]! - runSpark[runSpark.length - 2]! : null} tss={weeklyEvidence.run.display} dist="—" unit="km" lastSess={sportCtl(runSpark).length > 0 ? t("triView.liveData") : t("daily.empty")} sport="run" />
+          {isSportUiEnabled("swim") && <PerDisciplineCard disabled label={t("discipline.swim")} color={DISCIPLINE_CHART_COLORS.swim} ctl={sportCtl(swimSpark)} dates={sparkDates.swim} delta={!noLoadRecord && swimSpark.length >= 2 ? swimSpark[swimSpark.length - 1]! - swimSpark[swimSpark.length - 2]! : null} tss={weeklyEvidence.swim.display} dist="—" unit="km" lastSess={sportCtl(swimSpark).length > 0 ? t("triView.liveData") : t("daily.empty")} sport="swim" />}
         </div>
       </div>
       {!evidenceOnly && thresholdsSlot}

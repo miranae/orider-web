@@ -21,10 +21,17 @@ export function headerSportFromSearch(search: string): HeaderSport {
 /** 앱의 종목 전환은 호스트를 다시 연다. 통합과 기록 필터는 마지막 단일 종목을 바꾸지 않는다. */
 export function useCoachSportSelection(enabled: boolean, owner: string | null) {
   const { search } = useLocation();
-  const [initialSport] = useState(() => headerSportFromSearch(search));
-  const [selection, setSelection] = useState({ owner, sport: initialSport, integrated: false });
+  const [initial] = useState(() => {
+    const params = new URLSearchParams(search);
+    const page = params.get("page");
+    return {
+      sport: headerSportFromSearch(search),
+      integrated: params.get("sport") === "tri" && (!page || page === "condition"),
+    };
+  });
+  const [selection, setSelection] = useState({ owner, ...initial });
   if (selection.owner !== owner) {
-    setSelection({ owner, sport: initialSport, integrated: false });
+    setSelection({ owner, ...initial });
   }
   return useMemo(() => enabled ? {
     sport: selection.sport,

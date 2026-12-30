@@ -588,6 +588,7 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
         discipline,
       });
       setCreateError(t('errors.creationError'));
+    } finally {
       setSubmitting(false);
     }
   };

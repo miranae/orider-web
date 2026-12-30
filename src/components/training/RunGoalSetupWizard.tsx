@@ -142,6 +142,7 @@ export default function RunGoalSetupWizard({ Stepper, onCancel, onSubmittingChan
     } catch (err) {
       logClientError('RunGoalSetupWizard.handleStart', err, { eventId, goalType, eventDate, weeklySessions });
       setCreateError(t('errors.creationError'));
+    } finally {
       setSubmitting(false);
     }
   };
