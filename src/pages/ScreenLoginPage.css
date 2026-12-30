@@ -1,0 +1,90 @@
+/* 실내 라이딩 화면과 이어지는 배경과 팔레트. 전역 테마와 로그인 모달에는 적용하지 않는다. */
+.screen-login {
+  --bg-2: #1a232b;
+  --ink-0: #fff;
+  --ink-1: #edf4fa;
+  --ink-2: #b7c2cc;
+  --accent: #54ead3;
+  --control-primary-fill: var(--accent);
+  --primary-fg: #081918;
+  --color-brand-bike: var(--accent);
+  --line-soft: #31404b;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max(40%, 410px);
+  min-height: 100dvh;
+  background: #0e1318;
+  color: var(--ink-0);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.screen-login:lang(ko) { word-break: keep-all; }
+.screen-login-scene {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 72px clamp(32px, 5vw, 92px) clamp(40px, 8vh, 108px);
+  background:
+    radial-gradient(ellipse 215px 124px at 80px 32px, #ccefffcc, transparent),
+    linear-gradient(0deg, #07111bf5, #07111ba8 var(--shade, 18%), transparent var(--fade, 45%)),
+    url("../assets/indoor.webp") center 25% / cover;
+}
+.screen-login-brand {
+  position: absolute;
+  top: var(--space-6);
+  left: var(--space-6);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.screen-login-brand img { width: var(--space-6); height: var(--space-6); }
+.screen-login-brand span {
+  width: 58px;
+  height: 18px;
+  background: #1d1d1f;
+  mask: url("/brand/2026-12-15/wordmark-en-black.svg") center / contain no-repeat;
+}
+.screen-login-ride {
+  font-size: clamp(44px, 5.3vw, 96px);
+  font-weight: 800;
+  letter-spacing: -.055em;
+  line-height: 1.12;
+}
+.screen-login-hint {
+  margin-top: var(--space-4);
+  font-size: clamp(16px, 1.4vw, 22px);
+  color: var(--ink-1);
+  line-height: 1.55;
+}
+.screen-login-panel {
+  place-self: center;
+  width: min(360px, 100% - 64px);
+  padding-block: 40px;
+}
+.screen-login-devices { width: 56px; color: var(--accent); margin-bottom: var(--space-5); }
+.screen-login-panel h1 {
+  margin-bottom: var(--space-3);
+  font-size: 34px;
+  font-weight: 750;
+  letter-spacing: -.045em;
+  line-height: 1.25;
+}
+.screen-login-avatar { flex: none; color: var(--accent); }
+
+@media (max-width: 800px) {
+  .screen-login { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .screen-login-scene {
+    --shade: 44%;
+    --fade: 72%;
+    min-height: clamp(215px, 34vh, 360px);
+    padding: 72px var(--space-6) var(--space-6);
+  }
+  .screen-login-ride { font-size: 34px; }
+  .screen-login-hint { margin-top: var(--space-1-5); font-size: var(--fs-sm); }
+  .screen-login-panel { width: min(360px, 100% - 48px); padding-block: 28px; }
+  .screen-login-panel h1 { font-size: 26px; }
+}
+
+@media (max-width: 480px) {
+  .screen-login-scene { --shade: 68%; --fade: 98%; }
+}

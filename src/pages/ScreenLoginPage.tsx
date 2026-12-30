@@ -1,3 +1,4 @@
+import { ArrowRight, CircleUserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -6,6 +7,9 @@ import { logClientError } from "../services/errorLogger";
 import { isHandoffBlocked, readScreenLoginRequest, signInScreen } from "../services/screenLogin";
 import { isSignInCancelled } from "../utils/signInCancelled";
 import { Alert, Button, Card, Spinner, Stack, Text } from "../theme/components";
+import { ICON_SIZE } from "../theme/tokens/icon";
+import icon from "../assets/icon.svg";
+import "./ScreenLoginPage.css";
 
 /** PC 화면 로그인 확인(`/:lang/screen-login`). 누르기 전에는 아무것도 넘기지 않는다. */
 export default function ScreenLoginPage() {
@@ -86,21 +90,36 @@ export default function ScreenLoginPage() {
   };
 
   const session = user && checked?.uid === user.uid ? checked : null;
-  const account = [...new Set([profile?.nickname || user?.displayName, user?.email].filter(Boolean))].join(" · ");
+  const name = profile?.nickname || user?.displayName || user?.email || t("screenLogin.unnamed");
+  const arrow = <ArrowRight aria-hidden="true" size={ICON_SIZE.lg} />;
 
   return (
-    <main data-testid="A3-1" className="mx-auto max-w-sm p-4">
-      <Card>
-        <Stack gap="var(--space-3)">
-          <Text as="h1" variant="pageTitle" tone="primary">{title}</Text>
+    <main data-testid="A3-1" className="screen-login">
+      <div className="screen-login-scene">
+        <div className="screen-login-brand">
+          <img src={icon} alt="O-Rider" />
+          <span aria-hidden="true" />
+        </div>
+        <p className="screen-login-ride">{t("screenLogin.ride")}</p>
+        <p className="screen-login-hint">{t("screenLogin.rideHint")}</p>
+      </div>
+      <div className="screen-login-panel">
+        <svg className="screen-login-devices" viewBox="0 0 60 48" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M33 34H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h42a3 3 0 0 1 3 3v4M25 34v8m-8 0h16" />
+          <rect x="39" y="17" width="18" height="27" rx="3" />
+          <path d="M47 39h2M15 18a12 12 0 0 1 16 0m-12 4a6 6 0 0 1 8 0m-4 4h.01" />
+        </svg>
+        <h1>{title}</h1>
+        <Stack gap="var(--space-4)">
           {!request ? (
             <Alert data-testid="A3-1-5">{t("screenLogin.invalid")}</Alert>
           ) : loading || (user && !session && !errorKey) ? (
             <Spinner />
           ) : !user ? (
             <>
-              <Text as="p" variant="body">{t("screenLogin.signedOut")}</Text>
-              <Button data-testid="A3-1-1" variant="primary" size="lg" block onClick={openSignIn}>{t("screenLogin.signIn")}</Button>
+              <Text as="p" variant="body" tone="tertiary">{t("screenLogin.signedOut")}</Text>
+              <Button data-testid="A3-1-1" variant="primary" size="lg" block wrap trailingIcon={arrow}
+                onClick={openSignIn}>{t("screenLogin.signIn")}</Button>
             </>
           ) : (
             <>
@@ -108,22 +127,28 @@ export default function ScreenLoginPage() {
                 <Alert variant="warning" data-testid="A3-1-4">{t("screenLogin.blocked")}</Alert>
               ) : (
                 <>
-                  <Stack gap="var(--space-1)">
-                    <Text as="p" variant="bodySmall" tone="tertiary">{t("screenLogin.account")}</Text>
-                    <Text as="p" variant="bodyLarge" tone="primary">{account || t("screenLogin.unnamed")}</Text>
-                  </Stack>
-                  <Text as="p" variant="body">{t("screenLogin.description")}</Text>
-                  <Button data-testid="A3-1-2" variant="primary" size="lg" block loading={busy} disabled={busy || !session}
-                    onClick={() => { void confirm(); }}>{t("screenLogin.confirm")}</Button>
+                  <Text as="p" variant="body" tone="tertiary">{t("screenLogin.description")}</Text>
+                  <Card variant="inset">
+                    <Stack direction="row" align="center" gap="var(--space-4)">
+                      <CircleUserRound className="screen-login-avatar" size={ICON_SIZE.xl} aria-hidden="true" />
+                      <Stack gap="var(--space-1)">
+                        <Text variant="caption" tone="tertiary">{t("screenLogin.account")}</Text>
+                        <Text variant="subtitle" tone="primary">{name}</Text>
+                        {user.email && user.email !== name && <Text variant="bodySmall" tone="secondary">{user.email}</Text>}
+                      </Stack>
+                    </Stack>
+                  </Card>
+                  <Button data-testid="A3-1-2" variant="primary" size="lg" block wrap trailingIcon={arrow}
+                    loading={busy} disabled={busy || !session} onClick={() => { void confirm(); }}>{t("screenLogin.confirm")}</Button>
                 </>
               )}
               {errorKey && <Alert variant="warning">{t(errorKey)}</Alert>}
-              <Button data-testid="A3-1-3" variant="secondary" block disabled={busy}
+              <Button data-testid="A3-1-3" variant="ghost" block wrap disabled={busy}
                 onClick={() => { void switchAccount(); }}>{t("screenLogin.other")}</Button>
             </>
           )}
         </Stack>
-      </Card>
+      </div>
     </main>
   );
 }
