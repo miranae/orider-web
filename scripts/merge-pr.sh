@@ -527,6 +527,20 @@ remote_base_oid() {
 }
 
 BASE_OID="$(remote_base_oid)" || die "기준 브랜치 조회 실패"
+# 검사 증빙은 최초 기준에 고정한다. 봇의 최종 머지 요청만 최신 기준을 사용한다.
+FINAL_BASE="$BASE_OID"
+if [[ -n "${ORIDER_GATE_FINAL_SHA:-}" ]]; then
+  [[ -n "${ORIDER_GATE_RECEIPT:-}" && -n "${ORIDER_GATE_SOCKET:-}" &&
+     -n "${ORIDER_GATE_PYTHON:-}" && -n "${ORIDER_GATE_TREE_SHA:-}" &&
+     "${ORIDER_GATE_BASE_SHA:-}" =~ ^[0-9a-f]{40}$ && "$ORIDER_GATE_FINAL_SHA" =~ ^[0-9a-f]{40}$ ]] || die "공통 게이트의 최종 머지 요청이 아닙니다."
+  [[ "$FINAL_BASE" == "$ORIDER_GATE_FINAL_SHA" ]] || exit 30
+  BASE_OID="$ORIDER_GATE_BASE_SHA"
+elif [[ "$DO_MERGE" == 0 && -n "${ORIDER_GATE_PYTHON:-}" && -n "${ORIDER_GATE_TREE_SHA:-}" &&
+        "${ORIDER_GATE_BASE_SHA:-}" =~ ^[0-9a-f]{40}$ ]]; then
+  # 봇이 고정한 통합 커밋은 아래 snapshot 검사에서 부모와 트리를 대조한다.
+  BASE_OID="$ORIDER_GATE_BASE_SHA"
+  FINAL_BASE=""
+fi
 if [[ -n "$INTEGRATED$EXPECTED_BASE" ]]; then
   [[ "$BASE" == dev && "$HEADREF" != dev && "$HEADREF" != sync/promotion-* &&
      "$EXPECTED_BASE" == "$BASE_OID" && -n "$PINNED_HEAD" && -n "$INTEGRATED" ]] \
@@ -566,9 +580,9 @@ if [[ -n "$ACCEPT_REVIEW_BLOCKERS" ]]; then
   done
 fi
 
-# 공통 게이트는 스냅샷만 검사한다. 기존 자동 갱신은 head를 고정하지 않은 직접 머지에만 적용한다.
+# 공통 게이트는 스냅샷만 검사한다. 직접 실행도 PR 브랜치를 갱신하지 않는다.
 git fetch origin "$BASE" --quiet || die "기준 브랜치 조회 실패"
-[[ "$(git rev-parse "origin/$BASE")" == "$BASE_OID" ]] || die "기준 브랜치가 변경되었습니다."
+[[ -z "$FINAL_BASE" || "$(git rev-parse "origin/$BASE")" == "$FINAL_BASE" ]] || die "기준 브랜치가 변경되었습니다."
 # 승격만 설치된 공통 엔진에 위임한다. hotfix와 이력 동기화는 웹 정책을 따른다.
 promotion_gate() {
   local command="$1" python="${ORIDER_PROMOTION_PYTHON:-$HOME/.orider/promotion/current/bin/python}"
@@ -595,17 +609,8 @@ if [[ -n "$INTEGRATED" ]]; then
   GATE_NOTES+=("로컬 통합 검사: $INTEGRATED")
 elif [[ "$MERGE_STATE" == "BEHIND" ]]; then
   [[ "$DO_MERGE" == 1 ]] || die "--no-merge: BEHIND 상태에서 브랜치를 변경하지 않습니다."
-  [[ -z "${PINNED_HEAD:-}" ]] || die "고정 head가 BEHIND 상태입니다. 브랜치 갱신 후 새 head로 게이트를 실행하세요."
-  # A promotion head is a long-lived branch: update it only through a reviewed PR.
-  case "$HEADREF" in
-    main|dev|promote/snapshot-*) die "보호 통합 브랜치·고정 스냅샷은 자동 push하지 않습니다. 정상 동기화 PR, 새 스냅샷 또는 main 기반 hotfix PR을 사용하세요." ;;
-  esac
-  log "base 전진 감지(BEHIND) — origin/$BASE 자동 머지 후 푸시"
-  git merge "$BASE_OID" --no-edit --quiet \
-    || die "origin/$BASE 자동 머지 충돌 — 수동 해결 후 재실행하세요"
-  git push --quiet origin "HEAD:$HEADREF" || die "갱신 커밋 푸시 실패"
-  HEAD_OID="$(git rev-parse HEAD)"
-  echo "  갱신 완료: headSha=${HEAD_OID:0:12} (CI 재실행 시작)"
+  [[ -z "${PINNED_HEAD:-}" ]] || die "고정 head가 BEHIND 상태입니다. 공식 봇의 로컬 통합 검사를 사용하세요."
+  die "BEHIND 상태에서 PR을 갱신하지 않습니다. 공식 봇의 로컬 통합 검사를 사용하세요."
 fi
 
 CHANGED="$(git diff --name-only --no-renames "$BASE_OID...$HEAD_OID")" || die "PR 변경 파일 조회 실패"
@@ -941,7 +946,13 @@ node scripts/merge-check-policy.mjs "$PR_NUM" "$HEAD_OID" "$CHECK_WAIT_MODE" \
   || die "GitHub 검사 정책 미통과 — 머지 중단"
 
 assert_snapshot() {
-  [[ "$(json_field "$1" baseRefName)" == "$BASE" && "$(remote_base_oid)" == "$BASE_OID" ]] || die "머지 직전: 기준 브랜치 변경"
+  [[ "$(json_field "$1" baseRefName)" == "$BASE" ]] || die "기준 브랜치 변경"
+  if [[ "$DO_MERGE" == 1 || -z "${ORIDER_GATE_TREE_SHA:-}" || -z "${ORIDER_GATE_PYTHON:-}" ]]; then
+    if [[ "$(remote_base_oid)" != "$FINAL_BASE" ]]; then
+      [[ -z "${ORIDER_GATE_FINAL_SHA:-}" ]] || exit 30
+      die "기준 브랜치 변경"
+    fi
+  fi
   [[ "$(json_field "$1" headRefName)" == "$HEADREF" && "$(json_field "$1" headRefOid)" == "$HEAD_OID" ]] || die "머지 직전: PR head 변경"
   assert_local_head_matches_pr "머지 직전"
 }
@@ -1029,7 +1040,7 @@ else
 fi
 if [[ ${ORIDER_GATE_RECEIPT+x} ]]; then
   [[ "$merge_method" == --squash ]] || die "공통 게이트는 squash 머지만 허용합니다."
-  "$ORIDER_GATE_PYTHON" -I -m orider_gate.merge FE "$PR_NUM" "$BASE" "$BASE_OID" "$HEAD_OID" \
+  "$ORIDER_GATE_PYTHON" -I -m orider_gate.merge FE "$PR_NUM" "$BASE" "$FINAL_BASE" "$HEAD_OID" \
     || die "공통 머지 실패"
 else
   gh pr merge "$PR_NUM" "$merge_method" --match-head-commit "$HEAD_OID" || die "gh pr merge 실패 (충돌/보호 규칙/head SHA 상태 확인)"
