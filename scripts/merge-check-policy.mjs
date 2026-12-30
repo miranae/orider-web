@@ -147,7 +147,7 @@ function reportTestFailure(pr, meta, inputs, query, env) {
       || (s.name !== 'Run npm test' && ['success', 'skipped'].includes(s.conclusion))))
     || !ciPrerequisites(pr, main, head).every(name => job.steps.slice(0, test).some(s => s.name === name && s.conclusion === 'success'))) return;
   if (get(`repos/${repository}/git/ref/heads/main`).object.sha !== main) return;
-  writeFileSync(file, JSON.stringify({ pr: Number(pr), main, head, branch, run: run.id }), { flag: 'wx', mode: 0o600 });
+  writeFileSync(file, JSON.stringify({ pr: Number(pr), main, head, branch, run: run.id, attempt: run.run_attempt }), { flag: 'wx', mode: 0o600 });
 }
 
 // pull_request의 base 정보는 나중에 바뀔 수 있다. 실행 시 고정한 checkout 단계와 같은 시도의 검사까지 대조한다.

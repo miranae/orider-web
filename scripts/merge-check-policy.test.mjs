@@ -206,7 +206,7 @@ test('supervised CI hands off only npm test failure once and remains blocked', a
   const f = blockedCi(t);
   f.checks.push({ ...failedDco, details_url: `https://github.com/${repository}/actions/runs/21/job/31` });
   await assert.rejects(f.gate(), /GitHub 검사 미통과/);
-  assert.deepEqual(JSON.parse(readFileSync(f.file)), { pr: 2740, main: f.main, head, branch: f.branch, run: 20 });
+  assert.deepEqual(JSON.parse(readFileSync(f.file)), { pr: 2740, main: f.main, head, branch: f.branch, run: 20, attempt: 2 });
   writeFileSync(f.file, 'existing');
   await assert.rejects(f.gate(), /GitHub 검사 미통과/);
   assert.equal(readFileSync(f.file, 'utf8'), 'existing');
