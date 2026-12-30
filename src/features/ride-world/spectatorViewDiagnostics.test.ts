@@ -30,3 +30,12 @@ it("첫 수신과 지도 반영, 30초 요약과 마지막 기록을 따로 보�
   diagnostics.stop(true);
   expect(messages()[3]).toMatchObject({ stage: "final", revision: 3, receivedFrames: 0, receivedBytes: 20 });
 });
+
+it("코스 위치만 있는 실내 마커도 새 위치로 센다", () => {
+  const send = vi.fn();
+  const socket = { readyState: WebSocket.OPEN, send } as unknown as WebSocket;
+  const diagnostics = spectatorViewDiagnostics("meeting", socket, 0, null, null, vi.fn());
+  diagnostics.receive(frame(1, [{ ...rider, lat: null, lon: null, courseRatio: 0 } as never]), 10);
+  expect(JSON.parse(send.mock.calls[0]![0] as string)).toMatchObject({ receivedFrames: 1, firstPositionMs: expect.any(Number) });
+  diagnostics.stop(false);
+});

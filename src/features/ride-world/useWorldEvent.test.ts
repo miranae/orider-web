@@ -184,6 +184,23 @@ it("계정 없는 공개 행은 배번만 가지며, room 을 받으면 이전 �
   expect(result.current!.markers.map(m => m.uid)).toEqual(["rider-two"]);
 });
 
+it("방이 진단을 요청하면 프레임에 옮기고 브라우저 보고를 보낸다", async () => {
+  resetRuntimeConfigForTests({ firebaseProjectId: "miranae-orider-g1", worldEventViewsEnabled: true });
+  const visit = { disconnectedAt: null, mapRendered: null };
+  const { result, unmount } = renderHook(() => useWorldEvent("meeting", user, null, undefined, false, true, visit));
+  await waitFor(() => expect(FakeSocket.instances).toHaveLength(1));
+  const socket = FakeSocket.instances[0]!;
+  act(() => socket.open());
+  act(() => {
+    socket.receive(roomMessage("meeting", 1, true));
+    socket.receive(rosterMessage([{ number: 1, uid: "rider-one" }]));
+    socket.receive(roomFrame({ people: [people[0]!] }));
+  });
+  expect(result.current?.spectatorDiagnostics).toBe(true);
+  expect(socket.sent[1]).toMatchObject({ type: "event_view_diagnostic", stage: "first_frame", receivedFrames: 1 });
+  unmount();
+});
+
 it("깨진 프레임은 버리고 한 번만 기록하며 연결을 유지한다", async () => {
   const { result, socket } = await connect();
   act(() => socket.join({ people }));
