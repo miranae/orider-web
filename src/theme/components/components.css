@@ -1109,3 +1109,28 @@ select.ds-select--filter[aria-invalid="true"] { border-color: var(--color-error)
 .ds-btn.ds-btn--row-item { width: 100%; height: 100%; min-height: 0; padding: 0 var(--space-2); border-radius: 0; }
 .ds-btn--row-item .ds-btn__label { flex: 1; min-width: 0; }
 .ds-btn.ds-btn--row-item[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 32%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
+
+/* 종목 선택은 30px 버튼과 위아래 2px 여백으로 표시하고 터치 영역은 44px로 유지한다. */
+.ds-toggle-controls--axis.ds-toggle-controls--short {
+  --control-primary-fill: var(--accent);
+  grid-auto-columns: minmax(0, 1fr);
+  overflow: visible;
+  min-height: 0;
+  margin-block: var(--space-2);
+}
+.ds-toggle-controls--axis.ds-toggle-controls--short .ds-btn.ds-toggle-button {
+  height: auto;
+  min-height: 30px;
+  padding: 0 var(--space-1);
+  font-size: var(--fs-xs);
+}
+.ds-toggle-controls--axis.ds-toggle-controls--short .ds-btn:not(:disabled)::after {
+  height: max(100%, 44px);
+}
+.ds-toggle-controls--axis.ds-toggle-controls--short .ds-btn__label {
+  align-items: center;
+  gap: var(--space-1);
+}
+.ds-toggle-controls--axis.ds-toggle-controls--short .ds-toggle-button__check {
+  color: currentColor;
+}

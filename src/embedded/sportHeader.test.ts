@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from "react";
 import { act, renderHook } from "@testing-library/react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
-import { headerSportFromSearch, headerSportSearch, useHeaderSportGuard, type HeaderSport } from "./sportHeader";
+import { headerSportFromSearch, headerSportSearch, useCoachSportSelection, useHeaderSportGuard, type HeaderSport } from "./sportHeader";
 
 describe("app header sport (#2559)", () => {
   it("reads the sport the app opened with and falls back to bike", () => {
@@ -50,4 +50,27 @@ describe("useHeaderSportGuard", () => {
     act(() => { void view.result.current.navigate("?page=condition&sport=tri"); });
     expect(view.result.current.search).toBe("?page=condition&sport=tri");
   });
+});
+
+it("코치를 다시 선택하면 통합을 복원하고 계정이 바뀌면 진입 종목부터 시작한다", () => {
+  const view = renderHook((owner: string) => useCoachSportSelection(true, owner), {
+    initialProps: "a",
+    wrapper: ({ children }) => createElement(MemoryRouter, { initialEntries: ["/?sport=run"] }, children),
+  });
+  act(() => view.result.current!.select("bike"));
+  act(() => view.result.current!.select("tri"));
+  const selected = view.result.current!;
+  expect(headerSportSearch("?sport=bike", "fitness", selected.sport, selected.integrated)).toBe("?sport=tri");
+  expect(headerSportSearch("?sport=tri", "plan", selected.sport, selected.integrated)).toBe("?sport=bike");
+  view.rerender("b");
+  expect(view.result.current).toMatchObject({ sport: "run", integrated: false });
+  expect(headerSportSearch("?sport=tri", "fitness", "run", false)).toBe("?sport=run");
+});
+
+it("화면에서 꺼진 종목은 코치 선택에 담지 않는다", () => {
+  const view = renderHook(() => useCoachSportSelection(true, "a"), {
+    wrapper: ({ children }) => createElement(MemoryRouter, { initialEntries: ["/?sport=run"] }, children),
+  });
+  act(() => view.result.current!.select("swim"));
+  expect(view.result.current).toMatchObject({ sport: "run", integrated: false });
 });

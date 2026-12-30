@@ -166,6 +166,7 @@ function ControlsCatalog() {
   const [saveStatus, setSaveStatus] = useState('저장 대기 · 예시');
   const [exampleMetrics, setExampleMetrics] = useState<FixtureMetric[]>(['hr', 'power']);
   const [filterSport, setFilterSport] = useState('all');
+  const [sport, setSport] = useState("사이클");
   const [exampleAxis, setExampleAxis] = useState<'distance' | 'time'>('distance');
   useEffect(() => { document.documentElement.dataset.theme = mode; }, [mode]);
   useEffect(() => {
@@ -342,6 +343,12 @@ function ControlsCatalog() {
           <div className="catalog-section-heading"><Text as="h2" variant="title">선택 컨트롤</Text><Text as="p" variant="body" tone="tertiary">켜짐은 체크로, 단일 선택은 분절된 표면으로 보여줍니다.</Text></div>
           <div className="catalog-example-row"><div className="catalog-example-note"><Text as="h3" variant="subtitle">여러 지표 선택</Text><Text as="p" variant="bodySmall">단독 상태 예시입니다. 여러 항목을 각각 켜고 끌 수 있으며, 아래 실제 조합과는 별도로 동작합니다.</Text><code>ToggleControls · metric</code></div>
             <ToggleControls aria-label="단독 지표 선택 예시">{FIXTURE_METRICS.map(metric => <ToggleButton key={metric.id} showCheck selected={exampleMetrics.includes(metric.id)} onClick={() => setExampleMetrics(exampleMetrics.includes(metric.id) ? exampleMetrics.filter(value => value !== metric.id) : [...exampleMetrics, metric.id])}>{metric.label}</ToggleButton>)}</ToggleControls>
+          </div>
+          <div className="catalog-example-row">
+            <div className="catalog-example-note"><Text as="h3" variant="subtitle">낮은 종목 선택</Text><code>ToggleControls · axis · short</code></div>
+            <ToggleControls variant="axis" density="short" aria-label="종목 선택 예시">
+              {["통합", "사이클", "러닝"].map(label => <ToggleButton key={label} selected={sport === label} showCheck={sport === label} onClick={() => setSport(label)}>{label}</ToggleButton>)}
+            </ToggleControls>
           </div>
           <div className="catalog-example-row"><div className="catalog-example-note"><Text as="h3" variant="subtitle">하나의 기준 선택</Text><Text as="p" variant="bodySmall">단독 상태 예시입니다. 하나를 선택하면 다른 선택이 해제됩니다. 누적거리는 각 기록의 출발점부터 비교하므로 같은 위치·시각을 보장하지 않습니다.</Text><code>ToggleControls · axis</code></div>
             <ToggleControls variant="axis" aria-label="단독 기준 선택 예시"><ToggleButton selected={exampleAxis === 'distance'} onClick={() => setExampleAxis('distance')}>거리</ToggleButton><ToggleButton selected={exampleAxis === 'time'} onClick={() => setExampleAxis('time')}>실제 시각</ToggleButton></ToggleControls>

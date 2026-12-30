@@ -1,8 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { useLocation, MemoryRouter, useSearchParams } from "react-router-dom";
+import { MemoryRouter, useSearchParams } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+import { useCoachSportSelection, useHeaderSportGuard } from "../../embedded/sportHeader";
+import { EmbeddedCoachNavigation } from "../../embedded/EmbeddedCoachNavigation";
 import DisciplineTabs from "./DisciplineTabs";
-import { EmbeddedHeaderSportContext } from "../../embedded/EmbeddedNavigationContext";
+import { EmbeddedCoachSportContext, EmbeddedNavigationContext } from "../../embedded/EmbeddedNavigationContext";
 
 function Query() { const [params] = useSearchParams(); return <output>{params.toString()}</output>; }
 
@@ -42,25 +44,45 @@ it("keeps the first visible sport reachable when the all-sports selection has no
   expect(onChange).toHaveBeenCalledWith("run");
 });
 
-describe("DisciplineTabs under an app header sport (#2559)", () => {
-  function Query() { return <output data-testid="query">{useLocation().search}</output>; }
-  const renderWithHeader = (includeTri: boolean) => render(<MemoryRouter initialEntries={["/?sport=run"]}>
-    <EmbeddedHeaderSportContext.Provider value="run"><DisciplineTabs includeTri={includeTri} /><Query /></EmbeddedHeaderSportContext.Provider>
-  </MemoryRouter>);
+function Coach() {
+  const selection = useCoachSportSelection(true, "a");
+  useHeaderSportGuard(selection?.sport ?? null, "fitness", selection?.integrated);
+  const [params] = useSearchParams();
+  return <EmbeddedNavigationContext.Provider value={vi.fn()}>
+    <EmbeddedCoachSportContext.Provider value={selection}>
+      <EmbeddedCoachNavigation defaultPage="condition" selectionKey={0} />
+      <DisciplineTabs includeTri={params.get("page") !== "analysis"} />
+      <Query />
+    </EmbeddedCoachSportContext.Provider>
+  </EmbeddedNavigationContext.Provider>;
+}
 
-  it("leaves only the integrated button, which returns to the header sport when closed", () => {
-    renderWithHeader(true);
-    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button"));
-    expect(screen.getByTestId("query")).toHaveTextContent("?sport=tri");
-    expect(screen.getByRole("button")).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(screen.getByRole("button"));
-    expect(screen.getByTestId("query")).toHaveTextContent("?sport=run");
-  });
+it("앱의 첫 종목에서 전환하고 분석을 거쳐 돌아와도 통합 선택을 유지한다", () => {
+  render(<MemoryRouter initialEntries={["/?sport=run"]}><Coach /></MemoryRouter>);
+  const tab = (name: string) => screen.getByRole("tab", { name });
+  expect(tab("러닝")).toHaveAttribute("aria-selected", "true");
+  fireEvent.click(tab("사이클"));
+  expect(tab("사이클")).toHaveAttribute("aria-selected", "true");
+  fireEvent.click(tab("통합"));
+  expect(tab("통합")).toHaveAttribute("aria-selected", "true");
+  expect(tab("러닝")).toHaveAttribute("aria-selected", "false");
+  fireEvent.click(tab("분석"));
+  expect(tab("사이클")).toHaveAttribute("aria-selected", "true");
+  expect(screen.queryByRole("tab", { name: "통합" })).toBeNull();
+  fireEvent.click(tab("컨디션"));
+  expect(tab("통합")).toHaveAttribute("aria-selected", "true");
+  fireEvent.click(tab("러닝"));
+  expect(tab("러닝")).toHaveAttribute("aria-selected", "true");
+});
 
-  it("renders no control where there is no integrated view", () => {
-    renderWithHeader(false);
-    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
-  });
+it("종목을 바꾸면 이전 계획의 운동 링크만 지운다", () => {
+  render(<MemoryRouter initialEntries={["/?sport=run&page=plan&goalId=g&weekId=w&dayIndex=1&detail=day"]}><Coach /></MemoryRouter>);
+  fireEvent.click(screen.getByRole("tab", { name: "사이클" }));
+  expect(screen.getByRole("status").textContent).toBe("sport=bike&page=plan");
+});
+
+it("통합 컨디션 주소를 다시 열어도 통합을 강조한다", () => {
+  render(<MemoryRouter initialEntries={["/?page=condition&sport=tri"]}><Coach /></MemoryRouter>);
+  expect(screen.getByRole("tab", { name: "통합" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("tab", { name: "사이클" })).toHaveAttribute("aria-selected", "false");
 });
