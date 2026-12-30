@@ -5,7 +5,7 @@ import { isImplausibleMaxSpeed } from "../utils/activitySanity";
 import { withActivityPresentation } from "@shared/analysis/activityPresentation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentProps, Dispatch, SetStateAction } from "react";
-import { doc, getDoc } from "firebase/firestore";
+import { doc } from "firebase/firestore";
 import { useTranslation } from "react-i18next";
 
 import type { Activity, ActivityStreams } from "@shared/types";
@@ -33,6 +33,7 @@ import {
   useActivityStreamsLoader,
 } from "../features/activity/detail/useActivityStreamsLoader";
 import { logClientError } from "../services/errorLogger";
+import { getViewerDoc } from "../utils/getViewerDoc";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { useBikeProfiles } from "./useBikeProfiles";
 import { useActivityMetrics } from "./useActivityMetrics";
@@ -133,7 +134,7 @@ export function useActivityAnalysisModel(
 
     const loadActivity = () => {
       attempts += 1;
-      return getDoc(doc(firestore, "activities", activityId)).then((snap) => {
+      return getViewerDoc(doc(firestore, "activities", activityId), userId).then((snap) => {
         if (cancelled) return;
         if (snap.exists()) {
           const data = snap.data();
