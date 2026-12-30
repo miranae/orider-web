@@ -166,7 +166,7 @@ test('latest authenticated workflow run supersedes old suites for the same check
   assert.equal(evaluate([old, newer], { workflows: { ...workflows, 21: { ...workflows[21], check_suite_id: 999 } } }).state, 'blocked');
 });
 
-function blockedCi(t) {
+function blockedCi(t, beforeQuery = () => {}) {
   const dir = mkdtempSync(join(tmpdir(), 'promotion-ci-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, 'ci.json');
@@ -191,6 +191,7 @@ function blockedCi(t) {
     const endpoint = args.at(-1);
     if (endpoint.includes('/check-runs?')) return [{ check_runs: checks }];
     if (endpoint.includes('/statuses?')) return [statuses];
+    beforeQuery(endpoint);
     if (endpoint.endsWith('/runs/20')) return ci;
     if (endpoint.endsWith('/runs/21')) return { ...dcoRun, id: 21 };
     if (endpoint.includes('/workflows/ci.yml/runs?')) return { workflow_runs: runs };
@@ -285,4 +286,37 @@ test('supervised failure waits for a known merge state but never indefinitely or
   await assert.rejects(g.gate(true, tick), /GitHub 검사 미통과/);
   assert.equal(pauses, 12);
   assert.equal(existsSync(g.file), false);
+});
+
+test('wait for workflow completion and retry a transient job lookup without passing the gate', async t => {
+  let reads = 0, pauses = 0;
+  const f = blockedCi(t, endpoint => {
+    if (endpoint.includes('/jobs?') && ++reads === 1) throw new Error('temporary outage');
+  });
+  f.ci.status = 'in_progress';
+  f.ci.conclusion = null;
+  await assert.rejects(f.gate(true, async ms => {
+    assert.equal(ms, 5000);
+    pauses++;
+    f.ci.status = 'completed';
+    f.ci.conclusion = 'failure';
+  }), /GitHub 검사 미통과/);
+  assert.equal(pauses, 2);
+  assert.equal(JSON.parse(readFileSync(f.file)).attempt, 2);
+});
+
+test('evidence retry is bounded, pinned to one attempt and cannot turn into a pass', async t => {
+  for (const mode of ['outage', 'changed', 'passed']) {
+    let pauses = 0;
+    const f = blockedCi(t, endpoint => {
+      if (endpoint.includes('/jobs?') && (mode === 'outage' || !pauses)) throw new Error('temporary outage');
+    });
+    await assert.rejects(f.gate(true, async () => {
+      if (++pauses > 2) throw new Error('too many retries');
+      if (mode === 'changed') f.ci.run_attempt = f.job.run_attempt = 3;
+      if (mode === 'passed') f.checks[0].conclusion = 'success';
+    }), /GitHub 검사 미통과/);
+    assert.equal(pauses, mode === 'outage' ? 2 : 1);
+    assert.equal(existsSync(f.file), false);
+  }
 });
