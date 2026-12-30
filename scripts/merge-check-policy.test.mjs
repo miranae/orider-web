@@ -199,7 +199,7 @@ function blockedCi(t) {
     throw new Error(`Unexpected API ${args}`);
   };
   return { env, meta, ci, checks, runs, job, statuses, ref, file, main, branch,
-    gate: (wait = true) => runGate('2740', head, wait, { query, env }) };
+    gate: (wait = true, pause) => runGate('2740', head, wait, { query, env, pause }) };
 }
 
 test('supervised CI hands off only npm test failure once and remains blocked', async t => {
@@ -217,6 +217,7 @@ test('incomplete, stale, mixed, ordinary and unsupervised failures do not author
     f => delete f.env.ORIDER_PROMOTION_SUPERVISED,
     f => { f.meta.state = 'CLOSED'; },
     f => { f.meta.mergeable = 'CONFLICTING'; },
+    f => { f.meta.mergeStateStatus = 'BEHIND'; },
     f => { f.meta.isCrossRepository = true; },
     f => { f.meta.headRefName = 'dev'; },
     f => { f.ci.head_repository.id = 2; },
@@ -251,4 +252,37 @@ test('a passing supervised wait never writes a recovery event', async t => {
   f.checks[0].conclusion = 'success';
   await f.gate();
   assert.equal(existsSync(f.file), false);
+});
+
+test('a required check can block merging while still reporting the npm test failure', async t => {
+  const f = blockedCi(t);
+  f.meta.mergeStateStatus = 'BLOCKED';
+  assert.match(validateMergeState(f.meta, head), /BLOCKED/);
+  await assert.rejects(f.gate(), /GitHub 검사 미통과/);
+  assert.equal(JSON.parse(readFileSync(f.file)).run, 20);
+});
+
+test('supervised failure waits for a known merge state but never indefinitely or on conflict', async t => {
+  const f = blockedCi(t);
+  f.meta.mergeable = 'UNKNOWN';
+  let pauses = 0;
+  await assert.rejects(f.gate(true, async () => {
+    pauses++;
+    f.meta.mergeable = 'MERGEABLE';
+    f.meta.mergeStateStatus = 'BLOCKED';
+  }), /GitHub 검사 미통과/);
+  assert.equal(pauses, 1);
+  assert.equal(JSON.parse(readFileSync(f.file)).run, 20);
+
+  const g = blockedCi(t);
+  g.meta.mergeStateStatus = 'UNKNOWN';
+  pauses = 0;
+  const tick = async () => { assert.ok(++pauses <= 12); };
+  await assert.rejects(g.gate(true, tick), /GitHub 검사 미통과/);
+  assert.equal(pauses, 12);
+  assert.equal(existsSync(g.file), false);
+  g.meta.mergeable = 'CONFLICTING';
+  await assert.rejects(g.gate(true, tick), /GitHub 검사 미통과/);
+  assert.equal(pauses, 12);
+  assert.equal(existsSync(g.file), false);
 });

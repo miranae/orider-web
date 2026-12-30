@@ -123,7 +123,8 @@ function reportTestFailure(pr, meta, inputs, query, env) {
     || repository !== 'miranae/orider-web' || !/^[1-9]\d*$/.test(pr) || !Number.isSafeInteger(Number(pr))
     || !/^[0-9a-f]{40}$/.test(main) || !/^promote\/snapshot-\d{8}t\d{6}z-[0-9a-f]{8}$/.test(branch)
     || meta.baseRefName !== 'main' || meta.headRefName !== branch || meta.isCrossRepository !== false
-    || meta.mergeable !== 'MERGEABLE' || !['CLEAN', 'UNSTABLE'].includes(meta.mergeStateStatus)) return;
+    // 필수 check 실패도 BLOCKED로 표시된다. 증거 수집에만 허용하고 머지 판정은 유지한다.
+    || meta.mergeable !== 'MERGEABLE' || !['CLEAN', 'UNSTABLE', 'BLOCKED'].includes(meta.mergeStateStatus)) return;
   const current = latestWorkflowChecks(checks, workflows, head, repository);
   const failed = current.filter(c => c.name === 'check' && c.status === 'completed' && c.conclusion === 'failure');
   if (failed.length !== 1 || evaluateChecks({ ...inputs, checks: current.filter(c => c !== failed[0]) }).state !== 'pass') return;
@@ -198,19 +199,20 @@ export async function runGate(pr, head, wait, { query = gh, env = process.env, p
     const meta = query('pr', 'view', pr, '--json', report ? fields + ',baseRefName,headRefName,isCrossRepository' : fields);
     if (meta.headRefOid !== head || meta.state !== 'OPEN' || meta.isDraft !== false) throw new Error('PR 상태 또는 검증한 head 변경');
     console.log(`GitHub 검사: ${result.state}; 비차단 검사(CodeQL·DCO) ${result.ignored.length}개${result.reasons.length ? `; ${result.reasons.join(', ')}` : ''}`);
+    if ((result.state === 'pass' || report) && meta.mergeable !== 'CONFLICTING'
+      && [meta.mergeable, meta.mergeStateStatus].includes('UNKNOWN')
+      && unknownReads < mergeStateRetries) {
+      unknownReads += 1;
+      console.log(`GitHub 병합 상태 계산 중 — 다시 조회 ${unknownReads}/${mergeStateRetries}`);
+      await pause(10000);
+      continue;
+    }
     if (report) {
       try { reportTestFailure(pr, meta, inputs, query, env); }
       catch { console.error('승격 CI 실패 증거 확인 또는 기록 실패'); }
     }
     if (result.state === 'blocked' || (result.state === 'pending' && !wait)) throw new Error('비차단 검사(CodeQL·DCO)를 제외한 GitHub 검사 미통과');
     if (result.state === 'pending') {
-      await pause(10000);
-      continue;
-    }
-    if ([meta.mergeable, meta.mergeStateStatus].includes('UNKNOWN') && meta.mergeable !== 'CONFLICTING'
-      && unknownReads < mergeStateRetries) {
-      unknownReads += 1;
-      console.log(`GitHub 병합 상태 계산 중 — 다시 조회 ${unknownReads}/${mergeStateRetries}`);
       await pause(10000);
       continue;
     }
