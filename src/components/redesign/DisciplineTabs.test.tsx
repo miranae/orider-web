@@ -45,8 +45,8 @@ it("keeps the first visible sport reachable when the all-sports selection has no
 });
 
 function Coach() {
-  const selection = useCoachSportSelection(true);
-  useHeaderSportGuard(selection?.sport ?? null, "fitness");
+  const selection = useCoachSportSelection(true, "a");
+  useHeaderSportGuard(selection?.sport ?? null, "fitness", selection?.integrated);
   const [params] = useSearchParams();
   return <EmbeddedNavigationContext.Provider value={vi.fn()}>
     <EmbeddedCoachSportContext.Provider value={selection}>
@@ -73,4 +73,10 @@ it("앱의 첫 종목에서 전환하고 분석을 거쳐 돌아와도 통합 �
   expect(tab("통합")).toHaveAttribute("aria-selected", "true");
   fireEvent.click(tab("러닝"));
   expect(tab("러닝")).toHaveAttribute("aria-selected", "true");
+});
+
+it("종목을 바꾸면 이전 계획의 운동 링크만 지운다", () => {
+  render(<MemoryRouter initialEntries={["/?sport=run&page=plan&goalId=g&weekId=w&dayIndex=1&detail=day"]}><Coach /></MemoryRouter>);
+  fireEvent.click(screen.getByRole("tab", { name: "사이클" }));
+  expect(screen.getByRole("status").textContent).toBe("sport=bike&page=plan");
 });

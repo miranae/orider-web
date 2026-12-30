@@ -19,43 +19,48 @@ export function headerSportFromSearch(search: string): HeaderSport {
 }
 
 /** 앱의 종목 전환은 호스트를 다시 연다. 통합과 기록 필터는 마지막 단일 종목을 바꾸지 않는다. */
-export function useCoachSportSelection(enabled: boolean) {
+export function useCoachSportSelection(enabled: boolean, owner: string | null) {
   const { search } = useLocation();
-  const [sport, setSport] = useState<HeaderSport>(() => headerSportFromSearch(search));
-  const [integrated, setIntegrated] = useState(false);
+  const [initialSport] = useState(() => headerSportFromSearch(search));
+  const [selection, setSelection] = useState({ owner, sport: initialSport, integrated: false });
+  if (selection.owner !== owner) {
+    setSelection({ owner, sport: initialSport, integrated: false });
+  }
   return useMemo(() => enabled ? {
-    sport,
-    integrated,
-    select: (next: HeaderSport | "tri") => {
-      if (next !== "tri") setSport(next);
-      setIntegrated(next === "tri");
-    },
-  } : null, [enabled, sport, integrated]);
+    sport: selection.sport,
+    integrated: selection.integrated,
+    select: (next: HeaderSport | "tri") => setSelection({
+      owner: selection.owner,
+      sport: next === "tri" ? selection.sport : next,
+      integrated: next === "tri",
+    }),
+  } : null, [enabled, selection]);
 }
 
 /**
  * 링크가 코치에서 직접 선택한 종목을 덮어쓰지 않게 한다.
  * 활동 기록(`page=records`)의 종목은 목록 필터라 두고, 통합은 컨디션 화면에서만 남긴다.
  */
-export function headerSportSearch(search: string, surface: "fitness" | "plan", header: HeaderSport): string {
+export function headerSportSearch(search: string, surface: "fitness" | "plan", header: HeaderSport, integrated?: boolean): string {
   const params = new URLSearchParams(search);
   const page = params.get("page");
   const sport = params.get("sport");
-  if (page === "records" || sport === header || (sport === null && header === "bike")) return search;
+  if (page === "records") return search;
   // 호스트가 고른 표면이 아니라 실제로 그려지는 화면으로 판단한다(계획 표면에서도 컨디션 탭을 연다).
   const shown = embeddedCoachPage(page) ?? (surface === "fitness" ? "condition" : "plan");
-  if (sport === "tri" && shown === "condition") return search;
-  params.set("sport", header);
+  const target = shown === "condition" && (integrated ?? (sport === "tri")) ? "tri" : header;
+  if (sport === target || (sport === null && target === "bike")) return search;
+  params.set("sport", target);
   return `?${params}`;
 }
 
 /** 지금 주소의 종목이 코치 선택과 어긋나면 그리기 전에 되돌린다. */
-export function useHeaderSportGuard(header: HeaderSport | null, surface: string | null) {
+export function useHeaderSportGuard(header: HeaderSport | null, surface: string | null, integrated?: boolean) {
   const location = useLocation();
   const navigate = useNavigate();
   useLayoutEffect(() => {
     if (!header || (surface !== "fitness" && surface !== "plan")) return;
-    const search = headerSportSearch(location.search, surface, header);
+    const search = headerSportSearch(location.search, surface, header, integrated);
     if (search !== location.search) navigate({ search, hash: location.hash }, { replace: true, state: location.state });
-  }, [header, surface, location, navigate]);
+  }, [header, surface, location, navigate, integrated]);
 }

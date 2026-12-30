@@ -733,9 +733,6 @@ export default function EmbeddedBootstrapRoot({
       window.dispatchEvent(new CustomEvent("orider:themechange", { detail: { resolved } }));
     }
   }, [session, liveDark]);
-  const sportSelection = useCoachSportSelection((surfaceKind === "fitness" || surfaceKind === "plan")
-    && !!session?.hostCapabilities.includes(HOST_SPORT_HEADER_CAPABILITY));
-  const headerSport = sportSelection?.sport ?? null;
   const [retryKey, setRetryKey] = useState(0);
   const [hostForeground, setHostForeground] = useState(true);
   const initialTrainingSurface = surfaceKind === "fitness" || surfaceKind === "plan"
@@ -800,6 +797,9 @@ export default function EmbeddedBootstrapRoot({
     getAppCheckToken: getEmbeddedAppCheckToken,
   }), [embedded.auth, embedded.functions]);
   const [firestore, setFirestore] = useState(() => embedded.firestore);
+  const sportSelection = useCoachSportSelection((surfaceKind === "fitness" || surfaceKind === "plan")
+    && !!session?.hostCapabilities.includes(HOST_SPORT_HEADER_CAPABILITY), embedded.auth.currentUser?.uid ?? null);
+  const headerSport = sportSelection?.sport ?? null;
   const [, observeSdkViewer] = useState(embedded.auth.currentUser);
   const isSessionApproved = useCallback((viewer: FirebaseServices["auth"]["currentUser"]) =>
     sessionAccepted.current && viewer === controlServices.auth.currentUser
@@ -965,7 +965,7 @@ export default function EmbeddedBootstrapRoot({
     if (sport) next.set("sport", sport);
     const kept = sport ? `?${next}` : "";
     // 아래 종목 되돌리기와 서로 고쳐 쓰지 않게 목적지부터 헤더 종목에 맞춘다.
-    const search = headerSport ? headerSportSearch(kept, surface, headerSport) : kept;
+    const search = headerSport ? headerSportSearch(kept, surface, headerSport, sportSelection?.integrated) : kept;
     const page = embeddedCoachPage(current.get("page"));
     const depth = embeddedNavigationDepth(window.history);
     const refresh = depth > 0 || (page !== null && page !== (surface === "fitness" ? "condition" : "plan"));
@@ -999,7 +999,7 @@ export default function EmbeddedBootstrapRoot({
   }, [location, navigate, sendNavigationDepth]);
 
   const shownSurface = surfaceSelection.surface ?? surfaceSelection.mounted;
-  useHeaderSportGuard(headerSport, shownSurface);
+  useHeaderSportGuard(headerSport, shownSurface, sportSelection?.integrated);
 
   const handleNavigation = useCallback((event: MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented) return;

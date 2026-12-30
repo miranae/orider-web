@@ -1,8 +1,9 @@
-import { fireEvent, screen } from "@testing-library/react";
-import { Route, Routes, useLocation } from "react-router-dom";
+import { act, fireEvent, renderHook, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
 import { useLocalizedNavigate } from "../hooks/useLocalizedNavigate";
+import { useGoalCreatedNavigation } from "../hooks/useGoalCreatedNavigation";
 import { sanitizeInternalReturnPath } from "./internalReturnPath";
 
 function ReturnAction({ value }: { value: string }) {
@@ -28,4 +29,17 @@ describe("sanitized handoff through localized navigation", () => {
     expect(sanitizeInternalReturnPath("//evil.com", "/.//other.com")).toBe("/");
     expect(sanitizeInternalReturnPath(null, "/en/athlete/../coach/plan?sport=swim")).toBe("/en/coach/plan?sport=swim");
   });
+});
+
+it("목표 저장 중 종목을 바꾸면 이전 응답으로 이동하지 않는다", () => {
+  const view = renderHook(() => ({
+    saved: useGoalCreatedNavigation(), navigate: useNavigate(), location: useLocation(),
+  }), { wrapper: MemoryRouter });
+  const previous = view.result.current.saved;
+  act(() => { void view.result.current.navigate("/ko/coach/goals?sport=run"); });
+  act(() => previous("bike", "old"));
+  expect(view.result.current.location.pathname).toBe("/ko/coach/goals");
+  act(() => view.result.current.saved("run", "new"));
+  expect(view.result.current.location.pathname).toBe("/ko/coach/plan");
+  expect(view.result.current.location.search).toContain("goalId=new");
 });

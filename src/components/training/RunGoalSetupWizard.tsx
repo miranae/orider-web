@@ -2,11 +2,9 @@ import { preserveActionPosition } from "../../utils/preserveActionPosition";
 import { CalendarDays } from "lucide-react";
 import { useGoalFitnessInputs } from "../../hooks/useGoalFitnessInputs";
 import { GoalInputNotice } from "./GoalInputNotice";
-import { useSearchParams } from "react-router-dom";
-import { goalCreatedPath } from "../../utils/internalReturnPath";
+import { useGoalCreatedNavigation } from "../../hooks/useGoalCreatedNavigation";
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocalizedNavigate as useNavigate } from "../../hooks/useLocalizedNavigate";
 import { httpsCallable } from 'firebase/functions';
 import { usePlanGoalChangeNotifier } from '../../hooks/usePlanGoalChangeNotifier';
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
@@ -77,9 +75,8 @@ export default function RunGoalSetupWizard({ Stepper, onCancel, onSubmittingChan
   const { functions } = useFirebaseServices();
   const { t } = useTranslation('training');
   const notifyGoalChanged = usePlanGoalChangeNotifier();
+  const openCreatedGoal = useGoalCreatedNavigation();
 
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
 
   const [step, setStep] = useState(1);
   const [eventId, setEventId] = useState<string>('half');
@@ -141,7 +138,7 @@ export default function RunGoalSetupWizard({ Stepper, onCancel, onSubmittingChan
       });
       const data = result.data as { goalId: string };
       notifyGoalChanged('run');
-      navigate(goalCreatedPath(searchParams, "run", data.goalId));
+      openCreatedGoal("run", data.goalId);
     } catch (err) {
       logClientError('RunGoalSetupWizard.handleStart', err, { eventId, goalType, eventDate, weeklySessions });
       setCreateError(t('errors.creationError'));

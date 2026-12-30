@@ -5,7 +5,7 @@ import { useGoalFitnessInputs } from "../hooks/useGoalFitnessInputs";
 import { GoalInputNotice } from "../components/training/GoalInputNotice";
 import GoalHub from "./GoalHub";
 import { normalizePlanSport } from "../hooks/usePlanModel";
-import { goalCreatedPath } from "../utils/internalReturnPath";
+import { useGoalCreatedNavigation } from "../hooks/useGoalCreatedNavigation";
 import { useEffect, useId, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useSearchParams } from "react-router-dom";
@@ -478,6 +478,7 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
   const [runSubmitting, setRunSubmitting] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const notifyGoalChanged = usePlanGoalChangeNotifier();
+  const openCreatedGoal = useGoalCreatedNavigation();
 
   const inputs = useGoalFitnessInputs();
   const userFtp = inputs.ftp;
@@ -577,7 +578,7 @@ function GoalWizard({ embedded = false }: { embedded?: boolean }) {
       });
       const data = result.data as { goalId: string };
       notifyGoalChanged(discipline);
-      navigate(goalCreatedPath(searchParams, "bike", data.goalId));
+      openCreatedGoal("bike", data.goalId);
     } catch (err) {
       logClientError('GoalSetupPage.handleStart', err, {
         courseId: selectedCourseId,

@@ -23,7 +23,7 @@ export default function SportFilterTabs({ value, onChange, allLabelKey = "label.
   const embedded = useEmbeddedMode();
   const { t } = useTranslation("common");
   return (
-    <ToggleControls variant="axis" className="sport-filter-tabs" aria-label={t("discipline.selectAria")}>
+    <ToggleControls variant="axis" density={embedded ? "short" : "default"} className="sport-filter-tabs" aria-label={t("discipline.selectAria")}>
       {TABS.filter(tab => isSportUiEnabled(tab.key)).map((f) => {
         const active = (isSportUiEnabled(value) ? value : "all") === f.key;
         return (

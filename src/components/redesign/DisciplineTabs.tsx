@@ -2,7 +2,7 @@ import { useEmbeddedCoachSport, useEmbeddedMode } from "../../embedded/EmbeddedN
 import { isSportUiEnabled } from "../../config/sportFeatures";
 import "./DisciplineTabs.css";
 import { ToggleControls, ToggleButton } from "../../theme/components";
-import { useEffect, useMemo, useRef, type KeyboardEvent } from "react";
+import { startTransition, useEffect, useMemo, useRef, type KeyboardEvent } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { getDisciplineLabelKey } from "../../utils/disciplineFilter";
@@ -52,8 +52,9 @@ export default function DisciplineTabs({ value, onChange, includeTri, disabledKe
 
   const handleClick = (key: Discipline) => {
     if (disabledKeys.includes(key)) return;
-    coachSport?.select(key);
-    if (key !== active) {
+    // 라우터의 주소 변경과 같은 전환에서 선택 상태를 갱신한다.
+    if (coachSport) startTransition(() => coachSport.select(key));
+    if (key !== active && !embedded) {
       track("sport_switch", { from: active, to: key });
       // preferred_sport user_property 의 source — 다음 setUserProperties 호출 시 픽업.
       try {
@@ -65,6 +66,10 @@ export default function DisciplineTabs({ value, onChange, includeTri, disabledKe
     } else {
       setSearchParams((prev) => {
         const next = new URLSearchParams(prev);
+        if (embedded && key !== active) {
+          // 이전 종목 운동을 가리키는 링크는 새 종목의 계획에 적용하지 않는다.
+          for (const param of ["goalId", "weekId", "dayIndex", "detail"]) next.delete(param);
+        }
         if (key === "bike" && !coachSport) {
           next.delete("sport");
         } else {
@@ -94,7 +99,7 @@ export default function DisciplineTabs({ value, onChange, includeTri, disabledKe
   };
 
   return (
-    <ToggleControls variant="axis"
+    <ToggleControls variant="axis" density={embedded ? "short" : "default"}
       role="tablist"
       aria-label={t("discipline.selectAria")}
       className="discipline-tabs"
