@@ -346,3 +346,35 @@ test('a conflicting snapshot fix needs a reviewed backport with the source trail
   git('update-ref', 'refs/remotes/origin/dev', 'HEAD');
   assert.equal(prepareSnapshotAncestry(repo, production, snapshot).state, 'prepared');
 });
+
+// 동기화를 생략한 승격 뒤 main 에 hotfix 가 들어가고, dev 가 backport 한 다음 승격한 줄을 다시 고친 상태.
+function hotfixedFixture(t, { backport = true } = {}) {
+  const fx = snapshotFixture(t, { reedit: false });
+  const { repo, git, production } = fx;
+  git('checkout', '-b', 'hotfix', production);
+  writeFileSync(join(repo, 'hotfix.txt'), 'main fix\n'); git('add', '.'); git('commit', '-m', 'main hotfix');
+  const main = git('rev-parse', 'HEAD');
+  git('update-ref', 'refs/remotes/origin/main', main);
+  git('checkout', 'dev');
+  if (backport) {
+    writeFileSync(join(repo, 'hotfix.txt'), 'main fix\n'); git('add', '.');
+    git('commit', '-m', 'backport', '-m', `Production-Commit: ${main}`);
+  }
+  writeFileSync(join(repo, 'app.txt'), 'v3\n'); git('commit', '-am', 'edit promoted line again');
+  git('update-ref', 'refs/remotes/origin/dev', 'HEAD');
+  assert.equal(command(repo, 'git', ['merge-tree', '--write-tree', 'origin/dev', main], undefined, true).status, 1);
+  return { ...fx, main, dev: git('rev-parse', 'HEAD') };
+}
+
+test('a backported hotfix on top of the promotion can still be linked', t => {
+  const { repo, git, snapshot, main, dev } = hotfixedFixture(t);
+  const p = prepareSnapshotAncestry(repo, main, snapshot);
+  assert.equal(p.state, 'prepared');
+  assert.deepEqual(git('rev-list', '--parents', '-n', '1', p.head).split(' ').slice(1), [dev, main]);
+  assert.equal(git('rev-parse', `${p.head}^{tree}`), git('rev-parse', `${dev}^{tree}`));
+});
+
+test('a hotfix on top of the promotion that dev lacks is rejected', t => {
+  const { repo, snapshot, main } = hotfixedFixture(t, { backport: false });
+  assert.throws(() => prepareSnapshotAncestry(repo, main, snapshot), /missing changes from post-promotion main/);
+});
