@@ -1,12 +1,12 @@
 /** 실내 모임 관전의 3D 장면. 계약은 ../types.ts 다. */
 import {
-  Frustum, Matrix4, Mesh, NeutralToneMapping, PerspectiveCamera, Ray, Scene, Sphere, Vector3, WebGLRenderer, type Material, type Texture,
+  Frustum, Matrix4, Mesh, NeutralToneMapping, PerspectiveCamera, Quaternion, Ray, Scene, Sphere, Vector3, WebGLRenderer, type Material, type Texture,
 } from "three";
 import { ObserverSceneError, type ObserverLostReason, type ObserverSceneErrorCode } from "../errors";
 import type { MountObserverScene, ObserverLabel, ObserverPose, ObserverRoad } from "../types";
 import { openBackdrop } from "./backdrop";
 import { createCameraRig, type Anchor, type Ground } from "./camera";
-import { pickTarget } from "./follow";
+import { blocksView, pickTarget } from "./follow";
 import { bindInput, wheelZooms } from "./input";
 import { createRider, loadModels, type Models, type Rider } from "./rider";
 import { courseMapping, facing, roadAt, slopeAt, turnToward, wrapAlong, type Road } from "./road";
@@ -43,6 +43,9 @@ interface Actor {
   /** 돌아선 정도. 0 정방향, 1 거꾸로. */
   turn: number;
   frame: number;
+  /** 자리와 방향을 직접 받았을 때의 방향 */
+  rotation?: Quaternion;
+  blocked: boolean;
 }
 
 export const mountObserverScene: MountObserverScene = async (host, options) => {
@@ -166,7 +169,7 @@ export const mountObserverScene: MountObserverScene = async (host, options) => {
         if (!actor) {
           actor = {
             rider: createRider(models!), pose, alongM: 0, position: new Vector3(), heading: 0, pitch: 0, curvature: 0,
-            turn: pose.reverse ? 1 : 0, frame: actors.size,
+            turn: pose.reverse ? 1 : 0, frame: actors.size, blocked: false,
           };
           scene.add(actor.rider.group);
           actors.set(pose.uid, actor);
@@ -183,6 +186,15 @@ export const mountObserverScene: MountObserverScene = async (host, options) => {
         actor.heading = turned.heading;
         actor.pitch = pitch * turned.flip;
         actor.curvature = curvature * turned.flip;
+        const root = pose.motion?.root;
+        actor.rotation = undefined;
+        if (root && [...root.position, ...root.rotation].every(Number.isFinite)) {
+          actor.rotation = new Quaternion(...root.rotation).normalize();
+          actor.position.set(...root.position);
+          point.set(0, 0, -1).applyQuaternion(actor.rotation);
+          actor.heading = Math.atan2(-point.z, point.x);
+          actor.pitch = Math.asin(Math.min(1, Math.max(-1, point.y)));
+        }
       }
       let removed = false;
       for (const [uid, actor] of actors) {
@@ -280,16 +292,20 @@ export const mountObserverScene: MountObserverScene = async (host, options) => {
       for (const [uid, actor] of actors) {
         const { rider, pose } = actor;
         actor.frame += 1;
-        rider.advance(dt, pose.speedMps, pose.riding);
+        if (pose.motion) rider.drive(pose.motion);
+        else rider.advance(dt, pose.speedMps, pose.riding);
         const gap = Math.hypot(actor.position.x - target.position.x, actor.position.z - target.position.z);
         const self = rig.mode === "firstPerson" && uid === target.uid;
         rider.group.position.copy(actor.position).sub(origin);
         sphere.center.copy(rider.group.position).y += 0.9;
-        rider.group.visible = gap <= DRAW_M && frustum.intersectsSphere(sphere);
+        actor.blocked = options.hideBlocking === true && reach > 0 && uid !== target.uid &&
+          blocksView(rig.position, target.position, actor.position, actor.blocked);
+        rider.group.visible = gap <= DRAW_M && !actor.blocked && frustum.intersectsSphere(sphere);
         if (rider.group.visible) {
           // 속도와 굽음에 맞춰 안쪽으로 살짝 기운다.
-          const lean = pose.riding ? Math.min(0.3, Math.max(-0.3, Math.atan(pose.speedMps ** 2 * actor.curvature / 9.81))) : 0;
-          rider.group.rotation.set(actor.pitch, actor.heading - Math.PI / 2, lean);
+          const lean = pose.motion?.leanRad !== undefined ? -pose.motion.leanRad : pose.riding ? Math.min(0.3, Math.max(-0.3, Math.atan(pose.speedMps ** 2 * actor.curvature / 9.81))) : 0;
+          if (actor.rotation) rider.group.quaternion.copy(actor.rotation);
+          else rider.group.rotation.set(actor.pitch, actor.heading - Math.PI / 2, lean);
           rider.paint(pose.jersey, pose.riding);
           // 카메라가 옮겨 오는 동안에는 몸을 그대로 둔다.
           rider.setOwnView(self && camera.position.distanceTo(rider.group.position) < 3);
@@ -297,7 +313,7 @@ export const mountObserverScene: MountObserverScene = async (host, options) => {
           const every = distance < 80 ? 1 : distance < 250 ? 3 : 10;
           if (actor.frame % every === 0) rider.pose();
         }
-        if (self || gap > LABEL_M) continue;
+        if (self || actor.blocked || gap > LABEL_M) continue;
         point.copy(rider.group.position).y += 1.85;
         const distanceM = point.distanceTo(camera.position);
         point.applyMatrix4(camera.matrixWorldInverse);
@@ -384,6 +400,10 @@ export const mountObserverScene: MountObserverScene = async (host, options) => {
 
     return {
       road: roadSamples(road),
+      courseAt(courseM) {
+        const { east, north, up } = roadAt(road, toRoadM(courseM));
+        return { eastM: east, northM: north, upM: up };
+      },
       setTarget(uid) {
         targetUid = uid;
       },

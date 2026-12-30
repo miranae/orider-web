@@ -100,6 +100,7 @@ function toWorldFrame(room: RoomState, eventId: string, track: string | null): W
   const markers = room.rows(track).map((row) => marker(row, serverTimeMs, room.room!.lengthM));
   return {
     eventId, revision: seq, updatedAt: serverTimeMs, viewers: room.viewers, markers, track,
+    spectatorDiagnostics: room.room!.spectatorDiagnostics,
     roster: markers.flatMap((m) => m.uid ? [{ uid: m.uid, state: m.eventStatus ?? m.status }] : []),
   };
 }

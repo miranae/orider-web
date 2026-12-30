@@ -6,15 +6,25 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { ObserverSceneError } from "../errors";
+import type { ObserverMotion, ObserverParts } from "../types";
 import { solveTwoBone } from "./ik";
 
 const SIDES = ["right", "left"] as const;
 const WHEEL_RADIUS_M = 0.345;
+/** 받은 이동 거리(`ObserverMotion.travelM`)로 돌릴 때의 반지름. 값을 보내는 앱의 바퀴와 같다. */
+const MOTION_WHEEL_RADIUS_M = 0.335;
 const CRANK = { up: 0.275, back: 0.09, radius: 0.173, pedalX: 0.115 };
 /** 안장 위 골반 자리와 윗몸을 앞으로 숙인 각(rad). */
 const HIP = { up: 1.0, back: 0.24 };
 const LEAN = 0.96;
 const HEAD_TILT = 0.2;
+/** 일어서거나 발을 디딜 때 앉은 자세에서 바뀌는 골반 자리와 윗몸 각. */
+const STAND = { up: 0.06, back: -0.18, lean: -0.052 };
+const FOOT = { up: -0.05, back: -0.19, lean: -0.436, crank: Math.PI / 3, out: 0.2, z: 0.02 };
+/** 일어서 밟을 때와 발을 디딜 때 자전거가 기우는 각, 몸이 따라 기우는 비율. */
+const ROLL = { stand: 0.12, foot: 0.09, bodyStand: -0.3, bodyFoot: 0.6 };
+/** 다리는 다 펴지 않는다. */
+const LEG_REACH = 0.985;
 const HOOD = { x: 0.19, up: 0.905, back: -0.49 };
 /** 발바닥 가운데(페달을 밟는 곳)에서 발목까지. */
 const BALL_TO_ANKLE = new Vector3(0, 0.09, 0.14);
@@ -119,36 +129,71 @@ function place(from: Vector3, to: Vector3, turn: Quaternion) {
 const aim = (from: Vector3, to: Vector3, start: Vector3, end: Vector3) =>
   new Quaternion().setFromUnitVectors(to.clone().sub(from).normalize(), end.clone().sub(start).normalize());
 const tipX = (angle: number) => new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), angle);
+const turnY = (angle: number) => new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), angle);
+const rollZ = (angle: number) => new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), angle);
+
+/** 앉아서 페달만 돌리는 것 말고 더할 자세. */
+export interface Stance { stand: number; foot: number; gaze: number }
+const SEATED: Stance = { stand: 0, foot: 0, gaze: 0 };
+
+/** 발을 디딜수록 크랭크를 출발 자리로 옮긴다. 가까운 쪽으로 돈다. */
+export const crankFor = (crank: number, { foot }: Stance) =>
+  foot > 0 ? crank + Math.atan2(Math.sin(FOOT.crank - crank), Math.cos(FOOT.crank - crank)) * foot : crank;
+/** 자전거가 왼쪽으로 기운 각. */
+export const bikeRoll = (crank: number, { stand, foot }: Stance) => Math.sin(crank) * stand * ROLL.stand + foot * ROLL.foot;
 
 /** 크랭크 각 0 은 오른발이 맨 위다. 각이 늘면 앞으로 밟는다. */
 export function pedalAt(crank: number, side: 1 | -1) {
   return up(side * CRANK.pedalX, CRANK.up + side * CRANK.radius * Math.cos(crank), CRANK.back - side * CRANK.radius * Math.sin(crank));
 }
 
-/** 그 크랭크 각에서 관절마다 바인드 자세에 곱할 변환. */
-export function ridingPose(crank: number) {
+/** 그 크랭크 각과 자세에서 관절마다 바인드 자세에 곱할 변환. */
+export function ridingPose(phase: number, stance: Stance = SEATED) {
+  const { stand, foot, gaze } = stance;
   const pose = new Map<string, Matrix4>();
-  const hip = up(0, HIP.up, HIP.back);
-  const torso = place(up(0, 0.985, 0), hip, tipX(-LEAN));
+  const crank = crankFor(phase, stance);
+  const bikeTurn = rollZ(bikeRoll(phase, stance));
+  const bodyTurn = rollZ(Math.sin(phase) * stand * ROLL.stand * ROLL.bodyStand + foot * ROLL.foot * ROLL.bodyFoot);
+  const blend = (part: "up" | "back" | "lean") => STAND[part] * stand * (1 - foot) + FOOT[part] * foot;
+  const hip = up(0, HIP.up + blend("up"), HIP.back + blend("back")).applyQuaternion(bodyTurn);
+  const legs = SIDES.map((_, i) => {
+    const side = i === 0 ? 1 : -1;
+    const pedal = pedalAt(crank, side);
+    const ball = up(side * 0.105, pedal.y + 0.012, pedal.z).applyQuaternion(bikeTurn);
+    const shoe = bikeTurn.clone();
+    if (side < 0 && foot > 0) {
+      ball.lerp(up(-(0.085 + FOOT.out), 0, FOOT.z), foot);
+      shoe.slerp(new Quaternion(), foot);
+    }
+    const root = up(side * 0.085, 0, 0).applyQuaternion(bodyTurn).add(hip);
+    return { ball, shoe, root, ankle: BALL_TO_ANKLE.clone().applyQuaternion(shoe).add(ball) };
+  });
+  // 발이 닿지 않으면 닿는 만큼 골반을 낮춘다.
+  const reach = (0.45 + 0.445) * LEG_REACH;
+  const drop = Math.max(0, ...legs.map(({ root, ankle }) => {
+    const flat = (ankle.x - root.x) ** 2 + (ankle.z - root.z) ** 2;
+    return flat < reach * reach ? root.y - ankle.y - Math.sqrt(reach * reach - flat) : 0;
+  }));
+  hip.y -= drop;
+  const torso = place(up(0, 0.985, 0), hip, bodyTurn.clone().multiply(tipX(-LEAN - blend("lean"))));
   pose.set("torso", torso);
-  pose.set("head", place(up(0, 1.589, 0), up(0, 1.589, 0).applyMatrix4(torso), tipX(-HEAD_TILT)));
+  pose.set("head", place(up(0, 1.589, 0), up(0, 1.589, 0).applyMatrix4(torso), turnY(-gaze).multiply(tipX(-HEAD_TILT * (1 - foot)))));
   SIDES.forEach((name, i) => {
     const side = i === 0 ? 1 : -1;
     const bind = {
       hip: up(side * 0.085, 0.985, 0), knee: up(side * 0.085, 0.535, 0), ankle: up(side * 0.085, 0.09, 0),
       shoulder: up(side * 0.2, 1.41, 0), elbow: up(side * 0.34, 1.191, 0), grip: up(side * BIND_GRIP.x, BIND_GRIP.up, BIND_GRIP.back),
     };
-    const pedal = pedalAt(crank, side);
-    const ball = up(side * 0.105, pedal.y + 0.012, pedal.z);
-    const root = up(bind.hip.x, hip.y, hip.z);
-    const leg = solveTwoBone(root, ball.clone().add(BALL_TO_ANKLE), bind.hip.distanceTo(bind.knee),
+    const { ball, shoe, root, ankle } = legs[i]!;
+    root.y -= drop;
+    const leg = solveTwoBone(root, ankle, bind.hip.distanceTo(bind.knee),
       bind.knee.distanceTo(bind.ankle), up(0, 0, -1));
     pose.set(`thigh-${name}`, place(bind.hip, root, aim(bind.hip, bind.knee, root, leg.mid)));
     pose.set(`shin-${name}`, place(bind.knee, leg.mid, aim(bind.knee, bind.ankle, leg.mid, leg.end)));
-    pose.set(`shoe-${name}`, place(up(side * 0.085, 0, -0.14), ball, new Quaternion()));
+    pose.set(`shoe-${name}`, place(up(side * 0.085, 0, -0.14), ball, shoe));
 
     const shoulder = bind.shoulder.clone().applyMatrix4(torso);
-    const arm = solveTwoBone(shoulder, up(side * HOOD.x, HOOD.up, HOOD.back), bind.shoulder.distanceTo(bind.elbow),
+    const arm = solveTwoBone(shoulder, up(side * HOOD.x, HOOD.up, HOOD.back).applyQuaternion(bikeTurn), bind.shoulder.distanceTo(bind.elbow),
       bind.elbow.distanceTo(bind.grip), up(side * 0.5, -1, 0.3));
     pose.set(`upper-arm-${name}`, place(bind.shoulder, shoulder, aim(bind.shoulder, bind.elbow, shoulder, arm.mid)));
     const forearm = place(bind.elbow, arm.mid, aim(bind.elbow, bind.grip, arm.mid, arm.end));
@@ -208,6 +253,11 @@ export function createRider(models: Models) {
 
   let crank = Math.random() * Math.PI * 2;
   let wheel = 0;
+  let stance = SEATED;
+  let parts: ObserverParts | undefined;
+  /** 행렬을 직접 입힌 노드와 되돌릴 때 부를 일 */
+  const overridden = new Map<Object3D, () => void>();
+  const shaped = meshes.map(({ mesh }) => mesh).filter((mesh) => mesh.morphTargetDictionary && mesh.morphTargetInfluences);
   let posed = Number.NaN;
   let lit: boolean | undefined;
   const color = new Color();
@@ -215,15 +265,65 @@ export function createRider(models: Models) {
 
   function pose() {
     for (const node of wheels) node.rotation.x = -wheel;
-    if (crank === posed) return;
+    if (crank === posed && !parts && !overridden.size) return;
     posed = crank;
-    const next = ridingPose(crank);
+    overridden.forEach((restore) => restore());
+    overridden.clear();
+    for (const mesh of shaped) mesh.morphTargetInfluences!.fill(0);
+    const next = ridingPose(crank, stance);
     for (const { node, name, bind } of joints) {
       if (ownView && OWN_HIDDEN.has(name)) node.matrix.makeScale(0, 0, 0);
       else node.matrix.multiplyMatrices(next.get(name)!, bind);
     }
-    crankNode.rotation.x = -crank;
-    pedals.forEach((node, i) => node.position.copy(pedalAt(crank, i === 0 ? 1 : -1)));
+    const turned = crankFor(crank, stance);
+    crankNode.rotation.x = -turned;
+    pedals.forEach((node, i) => node.position.copy(pedalAt(turned, i === 0 ? 1 : -1)));
+    bike.rotation.z = bikeRoll(crank, stance);
+    if (parts) applyParts(parts);
+  }
+
+  function override(node: Object3D, matrix: Matrix4) {
+    if (!overridden.has(node)) {
+      const auto = node.matrixAutoUpdate;
+      const before = node.matrix.clone();
+      overridden.set(node, () => {
+        node.matrixAutoUpdate = auto;
+        node.matrix.copy(before);
+        node.matrixWorldNeedsUpdate = true;
+      });
+    }
+    node.matrixAutoUpdate = false;
+    node.matrix.copy(matrix);
+    node.matrixWorldNeedsUpdate = true;
+  }
+
+  function applyParts({ names, matrices, shapeNames, shapeWeights }: ObserverParts) {
+    const at = (index: number) => {
+      const m = Array.from({ length: 12 }, (_, i) => matrices[index * 12 + i]!);
+      if (!m.every(Number.isFinite)) return undefined;
+      return new Matrix4().set(m[0]!, m[3]!, m[6]!, m[9]!, m[1]!, m[4]!, m[7]!, m[10]!, m[2]!, m[5]!, m[8]!, m[11]!, 0, 0, 0, 1);
+    };
+    // 적히지 않은 바퀴와 크랭크도 차체를 따라 기울게 자전거 전체를 frame 에 놓고, 적힌 노드는 그만큼 되돌려 놓는다.
+    const frame = at(names.indexOf("frame"));
+    if (frame) override(bike, frame);
+    else bike.updateMatrix();
+    const undoBike = bike.matrix.clone().invert();
+    names.forEach((name, index) => {
+      const matrix = at(index);
+      if (!matrix) return;
+      const joint = body.getObjectByName(name);
+      if (joint) {
+        if (!(ownView && OWN_HIDDEN.has(name))) override(joint, matrix);
+        return;
+      }
+      const node = bike.getObjectByName(name);
+      if (node && node !== bike) override(node, matrix.premultiply(undoBike));
+    });
+    for (const mesh of shaped) {
+      for (const [name, index] of Object.entries(mesh.morphTargetDictionary!)) {
+        mesh.morphTargetInfluences![index] = shapeWeights?.[shapeNames?.indexOf(name) ?? -1] ?? 0;
+      }
+    }
   }
   // 처음부터 선 자세(바인드)가 보이지 않게 한다.
   pose();
@@ -232,9 +332,25 @@ export function createRider(models: Models) {
     group,
     /** 페달·바퀴를 dt 만큼 돌린다. 멈춘 주행자는 그대로 둔다. */
     advance(dt: number, speedMps: number, riding: boolean) {
+      if (stance !== SEATED || parts) {
+        stance = SEATED;
+        parts = undefined;
+        posed = Number.NaN;
+      }
       if (!riding) return;
       crank = (crank + dt * cadenceOf(speedMps) / 60 * Math.PI * 2) % (Math.PI * 2);
       wheel = (wheel + dt * speedMps / WHEEL_RADIUS_M) % (Math.PI * 2);
+    },
+    /** 받은 움직임을 그대로 쓴다. 숫자가 아닌 값은 0 으로 본다. */
+    drive(motion: ObserverMotion) {
+      const number = (value: number | undefined) => Number.isFinite(value) ? value! : 0;
+      const unit = (value: number | undefined) => Math.min(1, Math.max(0, number(value)));
+      const next = { stand: unit(motion.stand), foot: unit(motion.footDown), gaze: number(motion.gazeYawRad) };
+      if (next.stand !== stance.stand || next.foot !== stance.foot || next.gaze !== stance.gaze) posed = Number.NaN;
+      stance = next;
+      parts = motion.parts;
+      crank = number(motion.crankRad);
+      wheel = number(motion.travelM) / MOTION_WHEEL_RADIUS_M % (Math.PI * 2);
     },
     /** 지금 각도를 관절에 입힌다. 먼 주행자는 드물게 부른다. */
     pose,

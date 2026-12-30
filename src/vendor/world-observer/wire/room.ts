@@ -52,6 +52,10 @@ export interface Room {
   self: number;
   eventId: string;
   heartbeatEnabled: boolean;
+  /** 끝에서 멈추는 코스. loop 가 아닐 때만 켠다 */
+  oneWay: boolean;
+  /** /events: 이 구독의 event_view_diagnostic 보고를 받는다 */
+  spectatorDiagnostics: boolean;
 }
 
 export interface Rules {
@@ -165,6 +169,8 @@ export interface Dummy {
   positionDm?: number | undefined;
   speedDmps: number;
   lateralCm: number;
+  /** 없음 = 케이던스를 모른다. 0 = 페달을 멈췄다 */
+  cadenceRpm?: number | undefined;
 }
 
 function createBaseServerMessage(): ServerMessage {
@@ -243,6 +249,8 @@ function createBaseRoom(): Room {
     self: 0,
     eventId: "",
     heartbeatEnabled: false,
+    oneWay: false,
+    spectatorDiagnostics: false,
   };
 }
 
@@ -346,6 +354,22 @@ export const Room: MessageFns<Room> = {
             }
 
             message.heartbeatEnabled = reader.bool();
+            continue;
+          }
+          case 12: {
+            if (tag !== 96) {
+              break;
+            }
+
+            message.oneWay = reader.bool();
+            continue;
+          }
+          case 13: {
+            if (tag !== 104) {
+              break;
+            }
+
+            message.spectatorDiagnostics = reader.bool();
             continue;
           }
         }
@@ -1064,7 +1088,15 @@ export const DummyBlock: MessageFns<DummyBlock> = {
 };
 
 function createBaseDummy(): Dummy {
-  return { number: 0, status: 0, reverse: false, positionDm: undefined, speedDmps: 0, lateralCm: 0 };
+  return {
+    number: 0,
+    status: 0,
+    reverse: false,
+    positionDm: undefined,
+    speedDmps: 0,
+    lateralCm: 0,
+    cadenceRpm: undefined,
+  };
 }
 
 export const Dummy: MessageFns<Dummy> = {
@@ -1127,6 +1159,14 @@ export const Dummy: MessageFns<Dummy> = {
             }
 
             message.lateralCm = reader.sint32();
+            continue;
+          }
+          case 7: {
+            if (tag !== 56) {
+              break;
+            }
+
+            message.cadenceRpm = reader.uint32();
             continue;
           }
         }

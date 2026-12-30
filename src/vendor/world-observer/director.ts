@@ -13,6 +13,8 @@ export interface DirectorRider {
   uid: string;
   rank: number | null;
   gapToLeaderM: number | null;
+  /** 서버 진행값. 1위 행이 없어 선두 격차가 비어도 접전을 판단한다. */
+  progressM?: number | null;
   /** 결승까지 남은 거리. 결승을 모르면(코스 없음·순환 코스) null. 화면에 보여 주지 않는다. */
   remainingM: number | null;
   /** 새 위치를 받고 있어 고를 수 있다. */
@@ -35,7 +37,7 @@ export function directorRiders(riders: readonly ObserverRider[], playing: readon
   const finishM = course ? course.finishM ?? (courseLine(course).loop ? null : course.distanceM) : null;
   return playing.map(p => {
     const rider = byUid.get(p.uid);
-    return {uid: p.uid, rank: rider?.rank ?? null, gapToLeaderM: rider?.gapToLeaderM ?? null,
+    return {uid: p.uid, rank: rider?.rank ?? null, gapToLeaderM: rider?.gapToLeaderM ?? null, progressM: rider?.progressM ?? null,
       remainingM: finishM !== null && rider?.courseM != null && !p.reverse ? finishM - rider.courseM : null,
       fresh: !p.delayed && p.status !== "FINISHED"};
   });
@@ -54,15 +56,21 @@ export function direct(previous: Shot | null, riders: readonly DirectorRider[], 
   const leader = fresh.find(r => r.rank === 1);
   if (leader && leader.remainingM !== null && leader.remainingM <= FINISH_M) return shot(leader.uid, "finish");
   const gap = (r: DirectorRider) => r.gapToLeaderM ?? (r.rank === 1 ? 0 : null);
+  // 진행값이 있으면 그 차를, 없으면(event_snapshot 형식) 선두 격차의 차를 쓴다.
+  const between = (front: DirectorRider, rear: DirectorRider) => {
+    if (front.progressM != null && rear.progressM != null) return front.progressM - rear.progressM;
+    const a = gap(front), b = gap(rear);
+    return a === null || b === null ? null : a - b;
+  };
   const ranked = ordered.filter(r => r.rank !== null);
   // 한 접전을 오래 비췄으면 순환 장면 하나를 끝까지 본 뒤에 접전으로 돌아온다.
   let rested = current?.rested && now - current.startedAt < ROTATE_MS ? current.rested : undefined;
   for (let i = 1; i < ranked.length; i += 1) {
     const front = ranked[i - 1]!;
     const rear = ranked[i]!;
-    const a = gap(front);
-    const b = gap(rear);
-    if (!front.fresh || !rear.fresh || a === null || b === null || Math.abs(a - b) > BATTLE_M) continue;
+    if (!front.fresh || !rear.fresh) continue;
+    const apart = between(front, rear);
+    if (apart === null || Math.abs(apart) > BATTLE_M) continue;
     // 두 사람이 자리를 바꿔도 같은 접전이다.
     const pair = [front.uid, rear.uid].sort().join("|");
     if (rested) break;
