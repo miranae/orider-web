@@ -13,12 +13,13 @@ export function command(cwd, bin, args, input, allowFailure = false) {
   return r;
 }
 
-export function prepareBackport(repo, sourceCommit) {
+// from 을 주면 그 트리부터의 차이만 옮긴다(승격 브랜치의 수정분).
+export function prepareBackport(repo, sourceCommit, from = `${sourceCommit}^`) {
   if (!/^[0-9a-f]{40}$/.test(sourceCommit)) throw new Error('Exact production squash SHA required');
   const git = (...args) => command(repo, 'git', args).stdout.trim();
   if (git('rev-list', '--parents', '-n', '1', sourceCommit).split(' ').length !== 2) throw new Error('Production commit must have exactly one parent');
   if (command(repo, 'git', ['merge-base', '--is-ancestor', sourceCommit, 'origin/main'], undefined, true).status !== 0) throw new Error('Source commit is not in origin/main');
-  const patch = command(repo, 'git', ['diff', '--binary', `${sourceCommit}^`, sourceCommit]).stdout;
+  const patch = command(repo, 'git', ['diff', '--binary', from, sourceCommit]).stdout;
   if (!patch) return { state: 'already-present' };
   const parent = mkdtempSync(join(tmpdir(), 'orider-main-backport-'));
   const work = join(parent, 'work');
@@ -47,7 +48,7 @@ export function cleanup(repo, prepared) {
   rmSync(prepared.parent, { recursive: true, force: true });
 }
 
-export function validateExistingBackport(repo, sourceCommit, topicCommit) {
+export function validateExistingBackport(repo, sourceCommit, topicCommit, from = `${sourceCommit}^`) {
   const git = (...args) => command(repo, 'git', args).stdout;
   if (git('rev-list', '--parents', '-n', '1', topicCommit).trim().split(' ').length !== 2) throw new Error('Existing topic is not a single-parent backport');
   if (!git('show', '-s', '--format=%B', topicCommit).split('\n').includes(`Production-Commit: ${sourceCommit}`)) throw new Error('Existing topic belongs to a different source');
@@ -55,7 +56,7 @@ export function validateExistingBackport(repo, sourceCommit, topicCommit) {
   // base-object hashes and hunk positions affected by unrelated dev advances.
   const normalized = patch => patch.split('\n').filter(line => !line.startsWith('index '))
     .map(line => line.replace(/^@@[^@]*@@/, '@@')).join('\n');
-  if (normalized(git('diff', '--binary', `${sourceCommit}^`, sourceCommit)) !== normalized(git('diff', '--binary', `${topicCommit}^`, topicCommit))) throw new Error('Existing topic delta differs from the exact production change');
+  if (normalized(git('diff', '--binary', from, sourceCommit)) !== normalized(git('diff', '--binary', `${topicCommit}^`, topicCommit))) throw new Error('Existing topic delta differs from the exact production change');
 }
 
 /** Only a reviewed, tree-identical merge of the exact protected main may preserve ancestry. */
@@ -94,35 +95,62 @@ function assertMainReflected(repo, main, dev) {
   }
 }
 
+// 스냅샷 첫 부모를 따라 dev 에 있는 고정 커밋까지 내려간다. 병합 커밋은 검증된 main 자동 병합만,
+// 단일 부모 커밋은 승격 브랜치에서 고친 커밋으로 본다.
 function verifySnapshotSource(repo, production, snapshot, dev) {
   const git = (...args) => command(repo, 'git', args).stdout.trim();
   const parents = sha => git('rev-list', '--parents', '-n', '1', sha).split(' ').slice(1);
   const ancestor = (sha, tip) => command(repo, 'git', ['merge-base', '--is-ancestor', sha, tip], undefined, true).status === 0;
-  if (ancestor(snapshot, dev)) return;
+  if (ancestor(snapshot, dev)) return {};
 
   // 승격 직전 main의 변경이 dev에도 반영돼야 내용 변경 없는 이력 동기화가 가능하다.
   const [main, extra] = parents(production);
   if (!main || extra) throw new Error('Expected a single-parent production squash');
   assertMainReflected(repo, main, dev);
-  let head = snapshot, newer = main;
-  for (let depth = 0; depth < ORIDER_VERIFIED_MAIN_ALIGNMENT; depth++) {
+  let head = snapshot, newer = main, alignments = 0, fixed = false;
+  while (!ancestor(head, dev)) {
     const [previous, aligned, third] = parents(head);
-    if (!aligned || third) break;
-    if (depth === 0 ? aligned !== main : !ancestor(aligned, newer)) throw new Error('Unexpected main alignment parent');
-    if (git('merge-tree', '--write-tree', aligned, previous) !== git('rev-parse', `${head}^{tree}`)) {
-      throw new Error('Snapshot differs from the automatic main merge');
+    if (!previous || third) break;
+    if (!aligned) {
+      fixed = true;
+    } else {
+      if (alignments === ORIDER_VERIFIED_MAIN_ALIGNMENT) break;
+      if (alignments === 0 ? aligned !== main : !ancestor(aligned, newer)) throw new Error('Unexpected main alignment parent');
+      if (git('merge-tree', '--write-tree', aligned, previous) !== git('rev-parse', `${head}^{tree}`)) {
+        throw new Error('Snapshot differs from the automatic main merge');
+      }
+      newer = aligned;
+      alignments++;
     }
-    if (ancestor(previous, dev)) return;
     head = previous;
-    newer = aligned;
   }
-  throw new Error('Promoted snapshot is not in current dev');
+  // main 에 이미 있는 커밋까지 내려갔다면 고정 커밋이 dev 에서 사라진 것이다.
+  if (!ancestor(head, dev) || (fixed && ancestor(head, main))) throw new Error('Promoted snapshot is not in current dev');
+  return fixed ? { pinned: head, main } : {};
+}
+
+// 승격 브랜치에서 고친 내용이 dev 에 없으면 그 차이만 담은 backport 를 준비한다.
+function prepareFixBackport(repo, production, { pinned, main }, dev) {
+  const git = (...args) => command(repo, 'git', args).stdout.trim();
+  // 고친 내용 = 운영 트리 - (main 과 고정 커밋의 자동 병합)
+  const merged = command(repo, 'git', ['merge-tree', '--write-tree', main, pinned], undefined, true);
+  const from = merged.stdout.split('\n')[0].trim();
+  // dev 가 같은 줄을 다시 고쳤으면 패치로는 판정할 수 없어 검토된 backport 트레일러를 본다.
+  const reviewed = () => git('log', '--no-merges', '--format=%H', `--grep=^Production-Commit: ${production}$`, `${pinned}..${dev}`);
+  try {
+    if (merged.status !== 0) throw new Error('main and the pinned dev commit do not merge cleanly');
+    const prepared = prepareBackport(repo, production, from);
+    return prepared.state === 'already-present' ? null : { ...prepared, state: 'needs-backport', from };
+  } catch (error) {
+    if (reviewed()) return null;
+    throw new Error(`${error.message}. Merge a reviewed dev PR with the snapshot fixes and a "Production-Commit: ${production}" line, then retry.`);
+  }
 }
 
 /**
  * A snapshot promotion squashes a fixed dev commit into main. When main's tree is exactly that
  * snapshot and dev contains its sources, the production content is already in dev; only the
- * ancestry link is missing. Build the tree-identical (dev, main) merge that assertPromotionAncestry
+ * ancestry link is missing. Fixes committed on the snapshot branch are backported to dev first. Build the tree-identical (dev, main) merge that assertPromotionAncestry
  * accepts, without touching any worktree or protected branch.
  */
 export function prepareSnapshotAncestry(repo, production, snapshot) {
@@ -131,8 +159,10 @@ export function prepareSnapshotAncestry(repo, production, snapshot) {
   if (git('rev-parse', 'origin/main') !== production) throw new Error('Protected main advanced');
   if (git('rev-parse', `${production}^{tree}`) !== git('rev-parse', `${snapshot}^{tree}`)) throw new Error('Production tree differs from the promoted snapshot');
   const base = git('rev-parse', 'origin/dev');
-  verifySnapshotSource(repo, production, snapshot, base);
+  const fixes = verifySnapshotSource(repo, production, snapshot, base);
   if (command(repo, 'git', ['merge-base', '--is-ancestor', production, base], undefined, true).status === 0) return { state: 'already-linked', base };
+  const backport = fixes.pinned && prepareFixBackport(repo, production, fixes, base);
+  if (backport) return backport;
   const name = git('config', 'user.name'), email = git('config', 'user.email');
   if (!name || !email) throw new Error('git user.name/user.email required for the signed-off sync commit');
   const message = `chore: synchronize production promotion ancestry into dev\n\nProduction-Commit: ${production}\nSigned-off-by: ${name} <${email}>\n`;
@@ -148,11 +178,40 @@ export function prepareSnapshotAncestry(repo, production, snapshot) {
   return { state: 'prepared', base, head, branch };
 }
 
+function openBackport(repo, sourceCommit, prepared, resume) {
+  try {
+    const branch = `sync/main-${sourceCommit.slice(0, 12)}`;
+    const existing = JSON.parse(command(repo, 'gh', ['pr', 'list', '--base', 'dev', '--head', branch, '--state', 'all', '--json', 'number,url,state']).stdout);
+    if (existing.some(pr => pr.state !== 'OPEN')) throw new Error('Previous backport is closed/merged but current dev does not contain the delta; explicit reconciliation required');
+    if (!existing.length) {
+      const remote = command(repo, 'git', ['ls-remote', '--heads', 'origin', `refs/heads/${branch}`]).stdout.trim();
+      if (remote) {
+        const remoteSha = remote.split(/\s+/)[0];
+        command(repo, 'git', ['fetch', 'origin', `refs/heads/${branch}`, '--quiet']);
+        validateExistingBackport(repo, sourceCommit, remoteSha, prepared.from);
+      } else {
+        command(prepared.work, 'git', ['push', 'origin', `HEAD:refs/heads/${branch}`]);
+      }
+      const body = `Backport only production squash ${sourceCommit} onto current dev (${prepared.devBase}).\n\nRetains unrelated dev changes. Merge with scripts/merge-pr.sh after review and required gates; no direct dev push, force push or policy exception.\n\nAfter merging, rerun: ${resume}`;
+      const url = command(repo, 'gh', ['pr', 'create', '--draft', '--base', 'dev', '--head', branch, '--title', `fix: backport production ${sourceCommit.slice(0, 12)}`, '--body', body]).stdout.trim();
+      console.log(`Backport draft PR created: ${url}`);
+    } else {
+      console.log(`Existing backport ${existing[0].state}: ${existing[0].url}`);
+    }
+    console.error(`Release synchronization PENDING: review/merge the dev PR through scripts/merge-pr.sh, then rerun ${resume}. Do not rerun the already merged production PR.`);
+    process.exitCode = 3;
+  } finally { cleanup(repo, prepared); }
+}
+
 function openSnapshotAncestry(production, snapshot) {
   const repo = command(process.cwd(), 'git', ['rev-parse', '--show-toplevel']).stdout.trim();
   command(repo, 'git', ['fetch', 'origin', '+refs/heads/main:refs/remotes/origin/main', '+refs/heads/dev:refs/remotes/origin/dev', '--quiet']);
   const prepared = prepareSnapshotAncestry(repo, production, snapshot);
   if (prepared.state === 'already-linked') { console.log('Production main is already an ancestor of dev; no sync PR needed.'); return; }
+  if (prepared.state === 'needs-backport') {
+    openBackport(repo, production, prepared, `node scripts/sync-main-to-dev.mjs --snapshot-ancestry ${production} ${snapshot}`);
+    return;
+  }
   // Retry-safe: an identical remote topic is reused; a stale one (dev advanced) is replaced only
   // when it still holds the value we just observed.
   const remote = command(repo, 'git', ['ls-remote', '--heads', 'origin', `refs/heads/${prepared.branch}`]).stdout.trim().split(/\s+/)[0] || '';
@@ -189,28 +248,7 @@ function main() {
   command(repo, 'git', ['fetch', 'origin', 'main', 'dev', '--quiet']);
   const prepared = prepareBackport(repo, sourceCommit);
   if (prepared.state === 'already-present') { console.log('Production delta is already present in current dev; no sync PR needed.'); return; }
-  try {
-    const branch = `sync/main-${sourceCommit.slice(0, 12)}`;
-    const existing = JSON.parse(command(repo, 'gh', ['pr', 'list', '--base', 'dev', '--head', branch, '--state', 'all', '--json', 'number,url,state']).stdout);
-    if (existing.some(pr => pr.state !== 'OPEN')) throw new Error('Previous backport is closed/merged but current dev does not contain the delta; explicit reconciliation required');
-    if (!existing.length) {
-      const remote = command(repo, 'git', ['ls-remote', '--heads', 'origin', `refs/heads/${branch}`]).stdout.trim();
-      if (remote) {
-        const remoteSha = remote.split(/\s+/)[0];
-        command(repo, 'git', ['fetch', 'origin', `refs/heads/${branch}`, '--quiet']);
-        validateExistingBackport(repo, sourceCommit, remoteSha);
-      } else {
-        command(prepared.work, 'git', ['push', 'origin', `HEAD:refs/heads/${branch}`]);
-      }
-      const body = `Backport only production squash ${sourceCommit} onto current dev (${prepared.devBase}).\n\nRetains unrelated dev changes. Merge with scripts/merge-pr.sh after review and required gates; no direct dev push, force push or policy exception.\n\nAfter merging, rerun: node scripts/sync-main-to-dev.mjs ${sourceCommit}`;
-      const url = command(repo, 'gh', ['pr', 'create', '--draft', '--base', 'dev', '--head', branch, '--title', `fix: backport production ${sourceCommit.slice(0, 12)}`, '--body', body]).stdout.trim();
-      console.log(`Backport draft PR created: ${url}`);
-    } else {
-      console.log(`Existing backport ${existing[0].state}: ${existing[0].url}`);
-    }
-    console.error(`Release synchronization PENDING: review/merge the dev PR through scripts/merge-pr.sh, then rerun node scripts/sync-main-to-dev.mjs ${sourceCommit}. Do not rerun the already merged production PR.`);
-    process.exitCode = 3;
-  } finally { cleanup(repo, prepared); }
+  openBackport(repo, sourceCommit, prepared, `node scripts/sync-main-to-dev.mjs ${sourceCommit}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
