@@ -6,4 +6,6 @@ After main merges, release completion stops with status 3 while a backport PR is
 
 Already present deltas (including ordinary promotions) need no backport. This checks content, not main ancestry; protected squash histories intentionally stay linear. A conflicting delta stops without changing dev. Concurrent advances remain in the dev-target PR and are subject to the normal merge gate. Retrying reuses the deterministic sync/main-SHA topic PR; a failed or closed PR is not silently replaced. No force push, administrator override, branch protection edit or required-check bypass is supported.
 
+Snapshot ancestry synchronization requires pre-promotion main to be reflected in dev. Normally merging main into dev must leave the dev tree unchanged. If that merge conflicts (dev edited a hotfix line again), each main commit not in dev needs a backport in dev history: a `Production-Commit: <sha>` line (keep it in the squash message) or an identical patch. A clean merge that changes the dev tree is always rejected.
+
 Run `node --test scripts/sync-main-to-dev.test.mjs` and `bash scripts/test-dev-pr-flow.sh` before release-tool changes.

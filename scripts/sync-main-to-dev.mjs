@@ -75,6 +75,25 @@ export function assertPromotionAncestry(repo, base, head, production, branch) {
 // 봇은 이 계약이 있는 스냅샷에서만 main 변경을 자동 반영한다.
 export const ORIDER_VERIFIED_MAIN_ALIGNMENT = 3;
 
+// 백포트 뒤 dev 가 같은 줄을 다시 고치면 병합 검사는 충돌한다. 충돌일 때만 dev 이력의
+// 백포트 커밋(Production-Commit 트레일러 또는 같은 패치)으로 판정한다. 충돌 없이 트리가
+// 다르면 dev 에 내용이 실제로 없는 것(미반영·되돌림)이므로 그대로 거부한다.
+function assertMainReflected(repo, main, dev) {
+  const git = (...args) => command(repo, 'git', args).stdout.trim();
+  const merged = command(repo, 'git', ['merge-tree', '--write-tree', dev, main], undefined, true);
+  if (merged.status === 0 && merged.stdout.trim() === git('rev-parse', `${dev}^{tree}`)) return;
+  const missing = 'Current dev is missing changes from pre-promotion main';
+  if (merged.status === 0) throw new Error(missing);
+  if (merged.status !== 1) throw new Error(`git merge-tree failed: ${merged.stderr?.trim() || merged.status}`);
+  const samePatch = new Set(git('cherry', dev, main).split('\n').filter(line => line.startsWith('- ')).map(line => line.slice(2)));
+  const unreflected = git('rev-list', `${dev}..${main}`).split('\n').filter(sha => sha && !samePatch.has(sha)
+    && !git('log', '--no-merges', '--format=%H', `--grep=^Production-Commit: ${sha}$`, `${main}..${dev}`));
+  if (unreflected.length) {
+    throw new Error(`${missing}: merging main into dev conflicts and dev has no backport of ${unreflected.join(', ')}. `
+      + 'Merge a reviewed dev PR whose commit message has a "Production-Commit: <sha>" line for each, then retry.');
+  }
+}
+
 function verifySnapshotSource(repo, production, snapshot, dev) {
   const git = (...args) => command(repo, 'git', args).stdout.trim();
   const parents = sha => git('rev-list', '--parents', '-n', '1', sha).split(' ').slice(1);
@@ -84,9 +103,7 @@ function verifySnapshotSource(repo, production, snapshot, dev) {
   // 승격 직전 main의 변경이 dev에도 반영돼야 내용 변경 없는 이력 동기화가 가능하다.
   const [main, extra] = parents(production);
   if (!main || extra) throw new Error('Expected a single-parent production squash');
-  if (git('merge-tree', '--write-tree', dev, main) !== git('rev-parse', `${dev}^{tree}`)) {
-    throw new Error('Current dev is missing changes from pre-promotion main');
-  }
+  assertMainReflected(repo, main, dev);
   let head = snapshot, newer = main;
   for (let depth = 0; depth < ORIDER_VERIFIED_MAIN_ALIGNMENT; depth++) {
     const [previous, aligned, third] = parents(head);
