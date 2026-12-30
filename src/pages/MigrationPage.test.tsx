@@ -197,17 +197,23 @@ describe("MigrationPage", () => {
     expect(screen.queryByRole("button", { name: "누락된 활동 가져오기" })).not.toBeInTheDocument();
   });
 
-  it("does not claim a full match after fixing the first page on a legacy server", async () => {
+  it.each([true, false])("allows rechecking after fixing a partial page (report available: %s)", async (withReport) => {
     setCallableResult("stravaMigrationVerify", { data: {
       totalStrava: 50, totalImported: 49, missingActivityCount: 1, nextPage: 2,
     } });
     setCallableResult("stravaMigrationFix", { data: { activitiesImported: 1 } });
-    renderReport();
+    renderReport(withReport);
     fireEvent.click(await screen.findByRole("button", { name: "누락된 활동 확인" }));
     fireEvent.click(await screen.findByRole("button", { name: "누락된 활동 가져오기" }));
     await waitFor(() => expect(screen.getAllByText("50개")).toHaveLength(2));
     expect(screen.getByText(/일부만 확인/)).toBeInTheDocument();
     expect(screen.queryByText(/완벽하게 일치/)).not.toBeInTheDocument();
+    setCallableResult("stravaMigrationVerify", { data: {
+      totalStrava: 51, totalImported: 51, missingActivityCount: 0, nextPage: null,
+    } });
+    fireEvent.click(screen.getByRole("button", { name: "누락된 활동 확인" }));
+    expect(await screen.findByText(/완벽하게 일치/)).toBeInTheDocument();
+    expect(screen.queryByText(/일부만 확인/)).not.toBeInTheDocument();
   });
 
   it("shows a match after all missing activities were imported", async () => {

@@ -100,6 +100,7 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
   const [step, setStep] = useState<Step | null>(null);
   const [verifyResult, setVerifyResult] = useState<MigrationVerification | null>(null);
   // 이전 서버 응답은 복구 대상에 포함되지 않은 활동 수를 따로 주지 않는다.
+  const canVerify = !verifyResult || verifyResult.nextPage != null;
   const excludedCount = verifyResult ? Math.max(
     verifyResult.excludedActivityCount ?? 0,
     verifyResult.totalStrava - verifyResult.totalImported - verifyResult.missingActivityCount,
@@ -480,7 +481,7 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
                  >
                    {t("userMigration.viewFeed")}
                  </button>
-                 {!verifyResult && (
+                 {canVerify && (
                    <button
                      onClick={handleVerify}
                      disabled={verifying || loading}
@@ -532,7 +533,7 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
             >
               {t("userMigration.viewFeed")}
             </button>
-            {!verifyResult && (
+            {canVerify && (
               <Button variant="outline" onClick={handleVerify} loading={verifying} disabled={loading}>
                 {verifying ? t("userMigration.verifying") : t("userMigration.verify")}
               </Button>
