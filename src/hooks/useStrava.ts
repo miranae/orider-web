@@ -168,12 +168,12 @@ export function useStrava() {
     }
   };
 
-  const verifyMigration = useCallback(async () => {
+  const verifyMigration = useCallback(async (page?: number) => {
     setLoading(true);
     setError(null);
     try {
       const fn = httpsCallable(functions, "stravaMigrationVerify", { timeout: 300_000 });
-      const result = await fn();
+      const result = await fn(page == null ? undefined : { page });
       return result.data as MigrationVerification;
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Verification failed";
