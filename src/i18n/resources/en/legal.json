@@ -1,4 +1,9 @@
 {
+  "coachDisclosure": {
+    "title": "AI Coach data use",
+    "body": "AI Coach is optional. Only with separate consent do we send your question and the workout and health data needed to answer it to OpenAI OpCo, LLC in the US over an encrypted connection. Prior Anthropic consent does not apply. You can withdraw consent in Settings.",
+    "link": "View transfers, retention and withdrawal"
+  },
   "terms": {
     "title": "Orider Terms of Service",
     "lastUpdated": "Last updated: February 18, 2026",

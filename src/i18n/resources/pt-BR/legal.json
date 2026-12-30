@@ -1,4 +1,9 @@
 {
+  "coachDisclosure": {
+    "title": "Uso de dados pelo treinador de IA",
+    "body": "O treinador de IA é opcional. Só com seu consentimento específico enviamos sua pergunta e os dados de treino e saúde necessários para respondê-la à OpenAI OpCo, LLC nos EUA por conexão criptografada. O consentimento para a Anthropic não se aplica. Você pode retirar o consentimento nas configurações.",
+    "link": "Ver transferência, retenção e retirada"
+  },
   "terms": {
     "title": "Termos de Serviço da Orider",
     "lastUpdated": "Última atualização: 18 de fevereiro de 2026",
