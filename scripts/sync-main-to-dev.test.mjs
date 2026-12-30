@@ -245,3 +245,44 @@ test('alignment chain beyond the retry limit is rejected', t => {
   const { repo, production, snapshot } = alignedFixture(t, 4);
   assert.throws(() => prepareSnapshotAncestry(repo, production, snapshot), /not in current dev/);
 });
+
+// 고정 뒤 승격 브랜치에서 고친 커밋을 올리고 main 에 squash 한 상태.
+function fixedFixture(t, { align = false } = {}) {
+  const { repo, git, snapshot: pinned, production: first } = snapshotFixture(t);
+  let main = git('rev-parse', `${first}^`);
+  git('checkout', '-b', 'promote', pinned);
+  writeFileSync(join(repo, 'fix.txt'), 'gate fix\n'); git('add', '.'); git('commit', '-m', 'fix on snapshot');
+  if (align) {
+    git('checkout', 'main'); writeFileSync(join(repo, 'hotfix.txt'), 'main fix\n'); git('add', '.'); git('commit', '-m', 'main hotfix');
+    main = git('rev-parse', 'HEAD');
+    git('checkout', 'dev'); git('cherry-pick', main); git('update-ref', 'refs/remotes/origin/dev', 'HEAD');
+    git('checkout', 'promote'); git('merge', '--no-ff', '-m', 'align main', main);
+  }
+  const snapshot = git('rev-parse', 'HEAD');
+  const production = git('commit-tree', `${snapshot}^{tree}`, '-p', main, '-m', 'promote');
+  git('update-ref', 'refs/remotes/origin/main', production);
+  git('checkout', 'dev');
+  return { repo, git, snapshot, production };
+}
+
+for (const align of [false, true]) {
+  test(`snapshot fixes are backported to dev before linking ancestry (main alignment: ${align})`, t => {
+    const { repo, git, snapshot, production } = fixedFixture(t, { align });
+    const p = prepareSnapshotAncestry(repo, production, snapshot); t.after(() => cleanup(repo, p));
+    assert.equal(p.state, 'needs-backport');
+    assert.equal(git('diff', '--name-only', `${p.commit}^`, p.commit), 'fix.txt');
+    assert.doesNotThrow(() => validateExistingBackport(repo, production, p.commit, p.from));
+    git('merge', '--ff-only', p.commit); git('update-ref', 'refs/remotes/origin/dev', 'HEAD');
+    assert.equal(prepareSnapshotAncestry(repo, production, snapshot).state, 'prepared');
+  });
+}
+
+test('a conflicting snapshot fix needs a reviewed backport with the source trailer', t => {
+  const { repo, git, snapshot, production } = fixedFixture(t);
+  writeFileSync(join(repo, 'fix.txt'), 'different on dev\n'); git('add', '.'); git('commit', '-m', 'dev only');
+  git('update-ref', 'refs/remotes/origin/dev', 'HEAD');
+  assert.throws(() => prepareSnapshotAncestry(repo, production, snapshot), /Production-Commit/);
+  writeFileSync(join(repo, 'fix.txt'), 'resolved\n'); git('commit', '-am', 'backport', '-m', `Production-Commit: ${production}`);
+  git('update-ref', 'refs/remotes/origin/dev', 'HEAD');
+  assert.equal(prepareSnapshotAncestry(repo, production, snapshot).state, 'prepared');
+});
