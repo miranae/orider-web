@@ -12,7 +12,7 @@ function isAbsolute(url: string) {
 }
 
 function hasLangPrefix(path: string) {
-  const seg = path.split('/')[1];
+  const seg = path.split(/[/?#]/, 2)[1];
   return seg !== undefined && langSet.has(seg);
 }
 
