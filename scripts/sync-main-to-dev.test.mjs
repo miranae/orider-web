@@ -148,3 +148,60 @@ test('snapshot ancestry rebuilds the identical commit on retry', t => {
   const second = prepareSnapshotAncestry(repo, production, snapshot);
   assert.equal(second.head, first.head);
 });
+
+function alignedFixture(t, count, { sync = true, tamper = false } = {}) {
+  const { repo, git, snapshot: pinned } = snapshotFixture(t);
+  let snapshot = pinned, main;
+  git('checkout', 'main');
+  for (let i = 0; i < count; i++) {
+    writeFileSync(join(repo, `hotfix-${i}.txt`), 'main fix\n');
+    git('add', '.');
+    git('commit', '-m', 'main hotfix');
+    main = git('rev-parse', 'HEAD');
+    const tree = tamper && i === 0 ? `${main}^{tree}` : git('merge-tree', '--write-tree', main, snapshot);
+    snapshot = git('commit-tree', tree, '-p', snapshot, '-p', main, '-m', 'align main');
+  }
+  git('checkout', 'dev');
+  if (sync) git('merge', '--no-ff', '-m', 'sync hotfix', main);
+  const dev = git('rev-parse', 'HEAD');
+  git('update-ref', 'refs/remotes/origin/dev', dev);
+  const production = git('commit-tree', `${snapshot}^{tree}`, '-p', main, '-m', 'promote');
+  git('update-ref', 'refs/remotes/origin/main', production);
+  return { repo, git, snapshot, production, main, dev };
+}
+
+test('verified main alignment preserves later dev work across three main updates', t => {
+  const { repo, git, production, snapshot, dev } = alignedFixture(t, 3);
+  const p = prepareSnapshotAncestry(repo, production, snapshot);
+  assert.equal(p.state, 'prepared');
+  assert.equal(git('rev-parse', `${p.head}^{tree}`), git('rev-parse', `${dev}^{tree}`));
+  assert.equal(git('show', `${p.head}:later.txt`), 'merged after the snapshot');
+  assert.equal(git('show', `${p.head}:hotfix-2.txt`), 'main fix');
+  assert.equal(git('rev-parse', 'origin/dev'), dev);
+});
+
+test('alignment refuses a hidden edit in an earlier merge', t => {
+  const { repo, production, snapshot } = alignedFixture(t, 2, { tamper: true });
+  assert.throws(() => prepareSnapshotAncestry(repo, production, snapshot), /differs from the automatic/);
+});
+
+test('alignment refuses to hide main changes missing from dev', t => {
+  const { repo, production, snapshot } = alignedFixture(t, 1, { sync: false });
+  assert.throws(() => prepareSnapshotAncestry(repo, production, snapshot), /missing changes/);
+});
+
+test('alignment requires a squash on exactly the main parent of the snapshot', t => {
+  const { repo, git, snapshot, main } = alignedFixture(t, 1);
+  const check = (...parents) => {
+    const production = git('commit-tree', `${snapshot}^{tree}`, ...parents, '-m', 'different production');
+    git('update-ref', 'refs/remotes/origin/main', production);
+    return () => prepareSnapshotAncestry(repo, production, snapshot);
+  };
+  assert.throws(check('-p', `${main}^`), /alignment parent/);
+  assert.throws(check('-p', main, '-p', snapshot), /single-parent/);
+});
+
+test('alignment chain beyond the retry limit is rejected', t => {
+  const { repo, production, snapshot } = alignedFixture(t, 4);
+  assert.throws(() => prepareSnapshotAncestry(repo, production, snapshot), /not in current dev/);
+});

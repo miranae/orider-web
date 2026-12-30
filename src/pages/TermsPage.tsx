@@ -56,6 +56,10 @@ export default function TermsPage() {
             )}
           </Section>
         ))}
+        <Section title={t("coachDisclosure.title")}>
+          <p className="mb-2">{t("coachDisclosure.body")}</p>
+          <Link to="/policies/ai-coach" className="text-[var(--lime)] underline">{t("coachDisclosure.link")}</Link>
+        </Section>
       </Card>
     </div>
   );

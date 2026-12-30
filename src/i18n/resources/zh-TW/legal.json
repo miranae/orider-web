@@ -1,4 +1,9 @@
 {
+  "coachDisclosure": {
+    "title": "AI 教練資料使用說明",
+    "body": "AI 教練是選用功能。只有在您另行同意後，我們才會加密傳送問題與回答所需的運動及健康資料給美國的 OpenAI OpCo, LLC。先前對 Anthropic 的同意不適用。您可在設定中撤回同意。",
+    "link": "查看傳輸項目、保留與撤回方式"
+  },
   "terms": {
     "title": "Orider 服務條款",
     "lastUpdated": "最後更新：2026 年 2 月 18 日",
