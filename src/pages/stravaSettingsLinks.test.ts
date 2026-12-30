@@ -28,8 +28,15 @@ describe("Strava empty-state settings links", () => {
     await waitFor(() => expect(container.querySelector('[data-home-slot="guidance"]')).not.toBeNull());
     const guidance = container.querySelector('[data-home-slot="guidance"]');
     expect(guidance).not.toBeNull();
-    expect(within(guidance as HTMLElement).getByRole("link", { name: "Strava 연결" })).toHaveAttribute("href", "/ko/settings/connections");
-    expect(screen.getByRole("link", { name: "Google Play" })).toHaveAttribute("href", ORIDER_PLAY_STORE_URL);
-    expect(screen.getByRole("link", { name: "App Store" })).toHaveAttribute("href", ORIDER_APP_STORE_URL);
+    // 대시보드 전체를 getByRole 로 훑으면 게이트 부하에서 5초를 넘겨, 글자로 찾고 역할·이름은 찾은 요소에서 확인한다.
+    const linkByText = (text: string, scope = screen.getByText.bind(screen)) => {
+      const link = scope(text).closest("a")!;
+      expect(link).toHaveRole("link");
+      expect(link).toHaveAccessibleName(text);
+      return link;
+    };
+    expect(linkByText("Strava 연결", within(guidance as HTMLElement).getByText)).toHaveAttribute("href", "/ko/settings/connections");
+    expect(linkByText("Google Play")).toHaveAttribute("href", ORIDER_PLAY_STORE_URL);
+    expect(linkByText("App Store")).toHaveAttribute("href", ORIDER_APP_STORE_URL);
   });
 });
