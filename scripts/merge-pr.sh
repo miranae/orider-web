@@ -534,6 +534,8 @@ if [[ -n "${ORIDER_GATE_FINAL_SHA:-}" ]]; then
      -n "${ORIDER_GATE_PYTHON:-}" && -n "${ORIDER_GATE_TREE_SHA:-}" &&
      "${ORIDER_GATE_BASE_SHA:-}" =~ ^[0-9a-f]{40}$ && "$ORIDER_GATE_FINAL_SHA" =~ ^[0-9a-f]{40}$ ]] || die "공통 게이트의 최종 머지 요청이 아닙니다."
   [[ "$FINAL_BASE" == "$ORIDER_GATE_FINAL_SHA" ]] || exit 30
+  # 공통 봇이 잠금 안에서 최신 dev와 HEAD의 병합 트리를 다시 계산해 충돌과 빈 변경을 거른다.
+  # 이 값은 snapshot과 receipt가 검증할 최초 검사 기준이다.
   BASE_OID="$ORIDER_GATE_BASE_SHA"
 elif [[ "$DO_MERGE" == 0 && -n "${ORIDER_GATE_PYTHON:-}" && -n "${ORIDER_GATE_TREE_SHA:-}" &&
         "${ORIDER_GATE_BASE_SHA:-}" =~ ^[0-9a-f]{40}$ ]]; then
@@ -582,7 +584,13 @@ fi
 
 # 공통 게이트는 스냅샷만 검사한다. 직접 실행도 PR 브랜치를 갱신하지 않는다.
 git fetch origin "$BASE" --quiet || die "기준 브랜치 조회 실패"
-[[ -z "$FINAL_BASE" || "$(git rev-parse "origin/$BASE")" == "$FINAL_BASE" ]] || die "기준 브랜치가 변경되었습니다."
+if [[ -n "$FINAL_BASE" && "$(git rev-parse "origin/$BASE")" != "$FINAL_BASE" ]]; then
+  [[ -z "${ORIDER_GATE_FINAL_SHA:-}" ]] || exit 30
+  die "기준 브랜치가 변경되었습니다."
+fi
+if [[ -n "${ORIDER_GATE_FINAL_SHA:-}" && "$BASE_OID" != "$FINAL_BASE" ]]; then
+  git merge-base --is-ancestor "$BASE_OID" "$FINAL_BASE" || die "고정 dev 이력이 변경되었습니다."
+fi
 # 승격만 설치된 공통 엔진에 위임한다. hotfix와 이력 동기화는 웹 정책을 따른다.
 promotion_gate() {
   local command="$1" python="${ORIDER_PROMOTION_PYTHON:-$HOME/.orider/promotion/current/bin/python}"
