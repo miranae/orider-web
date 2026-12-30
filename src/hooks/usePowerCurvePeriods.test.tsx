@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { PowerCurveWait } from "../services/powerCurvePeriods";
 import { usePowerCurvePeriods, type PowerCurvePeriodsSelection } from "./usePowerCurvePeriods";
 const mocks = vi.hoisted(() => ({ uid: "owner", anonymous: false, services: { auth: { currentUser: { uid: "owner", isAnonymous: false } } }, load: vi.fn() }));
 vi.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ user: { uid: mocks.uid, isAnonymous: mocks.anonymous } }) }));
@@ -52,4 +53,48 @@ it("binds opt-in to explicit selection and fences a late W response after W/kg s
   r.rerender(null);
   expect(r.result.current.state).toBe("idle");
   expect(mocks.load).toHaveBeenCalledTimes(count);
+});
+
+const limited = { code: "functions/resource-exhausted", details: { windowSeconds: 10, retryAfterSeconds: 2 } };
+it("honors a short server delay once and never retries an hourly limit", async () => {
+  vi.useFakeTimers();
+  try {
+    mocks.load.mockRejectedValueOnce(limited).mockRejectedValueOnce(limited)
+      .mockRejectedValueOnce({ ...limited, details: { windowSeconds: 3600, retryAfterSeconds: 2 } });
+    const r = renderHook(props => usePowerCurvePeriods("owner", props, true), { initialProps: selection });
+    await act(async () => vi.advanceTimersByTimeAsync(1999));
+    expect(mocks.load).toHaveBeenCalledTimes(1);
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(mocks.load).toHaveBeenCalledTimes(2);
+    expect(r.result.current.state).toBe("error");
+    r.rerender({ ...selection, requestId: 2 });
+    await act(async () => vi.advanceTimersByTimeAsync(3000));
+    expect(mocks.load).toHaveBeenCalledTimes(3);
+    expect(r.result.current.state).toBe("error");
+  } finally { vi.useRealTimers(); }
+});
+
+it("drops a pending burst wait when a new period is selected", async () => {
+  vi.useFakeTimers();
+  try {
+    mocks.load.mockRejectedValueOnce(new PowerCurveWait(1900));
+    const r = renderHook(props => usePowerCurvePeriods("owner", props, true), { initialProps: selection });
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    r.rerender({ ...selection, requestId: 2 });
+    await act(async () => vi.advanceTimersByTimeAsync(3000));
+    expect(mocks.load).toHaveBeenCalledTimes(2);
+    expect(r.result.current.state).toBe("ready");
+  } finally { vi.useRealTimers(); }
+});
+
+it("cancels the deferred request when the authentication session changes", async () => {
+  vi.useFakeTimers();
+  try {
+    mocks.load.mockRejectedValueOnce(limited);
+    renderHook(() => usePowerCurvePeriods("owner", selection, true));
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    mocks.services.auth.currentUser = { uid: "owner", isAnonymous: false };
+    await act(async () => vi.advanceTimersByTimeAsync(3000));
+    expect(mocks.load).toHaveBeenCalledTimes(1);
+  } finally { vi.useRealTimers(); }
 });

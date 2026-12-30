@@ -157,6 +157,24 @@ export function loadPowerCurvePeriods(services: FirebaseServices, uid: string, r
     validate: value => validatePowerCurvePeriodsResponse(value as PowerCurvePeriodsResponse, request) })
     .then(response => { if (!owner()) throw new Error("account_changed"); return response; });
 }
+// 서버의 짧은 조회 한도(10초에 두 번)를 같은 탭에서 먼저 지킨다.
+// 캐시와 진행 중인 동일 요청은 이 지점에 도달하지 않는다.
+export class PowerCurveWait extends Error {
+  constructor(readonly delayMs: number) { super("power_curve_wait"); }
+}
+const bursts = new WeakMap<object, { until: number; count: number }>();
+function reservePowerQuery(session: object) {
+  const now = performance.now();
+  const window = bursts.get(session);
+  if (!window || now >= window.until) {
+    bursts.set(session, { until: now + 10_000, count: 1 });
+  } else if (window.count < 2) {
+    window.count++;
+  } else {
+    throw new PowerCurveWait(Math.ceil(window.until - now));
+  }
+}
+
 async function requestPowerCurvePeriods(services: FirebaseServices, uid: string, request: PowerCurvePeriodsRequest) {
   const session = services.auth.currentUser;
   const matches = () => !!uid && !!session && services.auth.currentUser === session && session.uid === uid && !session.isAnonymous;
@@ -164,6 +182,7 @@ async function requestPowerCurvePeriods(services: FirebaseServices, uid: string,
   if (!validPowerCurvePeriodsRequest(request)) throw new Error("invalid_power_curve_periods_request");
   await services.ensureAppCheckReady();
   if (!matches()) throw new Error("account_changed");
+  reservePowerQuery(session!);
   const result = await httpsCallable<PowerCurvePeriodsRequest, PowerCurvePeriodsResponse>(services.functions, "getPowerCurvePeriods")(request);
   if (!matches()) throw new Error("account_changed");
   return validatePowerCurvePeriodsResponse(result.data, request);
