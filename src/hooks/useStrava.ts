@@ -192,6 +192,8 @@ export function useStrava() {
       const result = await fn({});
       return result.data as { activitiesImported: number };
     } catch (e) {
+      // 서버는 호출당 처리 상한을 넘는 분량이 남으면 resource-exhausted 를 돌려준다. 다시 호출하면 이어 간다.
+      if ((e as { code?: unknown } | null)?.code === "functions/resource-exhausted") return null;
       const msg = e instanceof Error ? e.message : "Fix failed";
       setError(msg);
       throw e;

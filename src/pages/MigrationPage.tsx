@@ -113,6 +113,11 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
     verifyResult.missingActivityCount === 0 && excludedCount === 0 && localOnlyCount === 0 &&
     verifyResult.totalStrava === verifyResult.totalImported;
   const [verifying, setVerifying] = useState(false);
+  const [fixPending, setFixPending] = useState(false);
+  // 서버는 호출당 한 쪽만 확인한다. 남은 쪽은 사용자가 눌러야 이어서 확인한다(자동 반복 없음).
+  const hasMorePages = verifyResult?.nextPage != null;
+  const verifyLabel = hasMorePages ? t("userMigration.verifyContinue") : t("userMigration.verify");
+  const fixLabel = fixPending ? t("userMigration.verifyFixContinue") : t("userMigration.verifyFix");
 
   const handleSignIn = async () => {
     if (signInPending) return;
@@ -177,6 +182,7 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
     try {
       const result = await verifyMigration();
       setVerifyResult(result);
+      setFixPending(false);
     } catch {
       // error is set in hook
     } finally {
@@ -187,7 +193,11 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
   const handleFix = async () => {
     if (!verifyResult) return;
     try {
-      const { activitiesImported } = await fixMigration();
+      const result = await fixMigration();
+      setFixPending(result === null);
+      if (!result) return;
+      // 이어서 처리한 경우에도 서버는 누적 건수를 돌려준다.
+      const { activitiesImported } = result;
       // 검증 이후 삭제되거나 건너뛴 활동은 실제 복구 건수에 포함되지 않는다.
       setVerifyResult({
         ...verifyResult,
@@ -494,7 +504,7 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
                          <Spinner />
                          {t("userMigration.verifying")}
                        </span>
-                     ) : t("userMigration.verify")}
+                     ) : verifyLabel}
                    </button>
                  )}
               </div>
@@ -537,7 +547,7 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
             </button>
             {!verifyAllMatch && (
               <Button variant="outline" onClick={handleVerify} loading={verifying} disabled={loading}>
-                {verifying ? t("userMigration.verifying") : t("userMigration.verify")}
+                {verifying ? t("userMigration.verifying") : verifyLabel}
               </Button>
             )}
           </div>
@@ -572,15 +582,18 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
                 {t("userMigration.verifyExcluded", { count: excludedCount })}
               </p>
             )}
-            {verifyResult.missingActivityCount > 0 && (
+            {!hasMorePages && verifyResult.missingActivityCount > 0 && (
               <div className="p-4 rounded-[var(--r-lg)] space-y-3" style={{ background: "color-mix(in oklch, var(--amber) 12%, var(--bg-1))" }}>
                  <div className="text-[length:var(--fs-sm)]" style={{ color: "var(--ink-1)" }}>
                    {t("userMigration.verifyMissingPrefix")}
                    <strong>{t("userMigration.verifyMissingCount", { count: verifyResult.missingActivityCount })}</strong>
                    {t("userMigration.verifyMissingSuffix")}
                  </div>
+                 {fixPending && (
+                   <p className="text-[length:var(--fs-sm)] text-[var(--ink-1)]">{t("userMigration.verifyFixMore")}</p>
+                 )}
                  <Button block wrap variant="primary" onClick={handleFix} loading={loading && !verifying} disabled={verifying}>
-                   {loading && !verifying ? t("userMigration.verifyFixing") : t("userMigration.verifyFix")}
+                   {loading && !verifying ? t("userMigration.verifyFixing") : fixLabel}
                  </Button>
               </div>
             )}
