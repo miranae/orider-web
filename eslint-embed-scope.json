@@ -777,6 +777,7 @@
   "src/hooks/useFriends.ts",
   "src/hooks/useFtpHistory.ts",
   "src/hooks/useGear.ts",
+  "src/hooks/useGoalCreatedNavigation.ts",
   "src/hooks/useGoalFitnessInputs.ts",
   "src/hooks/useGroup.ts",
   "src/hooks/useGroupChallenges.ts",
