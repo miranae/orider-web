@@ -54,8 +54,9 @@ export function spectatorViewDiagnostics(
       receivedBytes += bytes;
       let hasNewPosition = false;
       for (const marker of frame.markers) {
-        if (!marker?.uid || !Number.isFinite(marker.capturedAt) || !Number.isFinite(marker.lat) ||
-            !Number.isFinite(marker.lon) || marker.capturedAt <= (receivedSamples.get(marker.uid) ?? 0)) continue;
+        // 실내 마커는 GPS 좌표 없이 코스 위치만 있다.
+        const located = Number.isFinite(marker?.courseRatio) || Number.isFinite(marker?.lat) && Number.isFinite(marker?.lon);
+        if (!marker?.uid || !located || !Number.isFinite(marker.capturedAt) || marker.capturedAt <= (receivedSamples.get(marker.uid) ?? 0)) continue;
         receivedSamples.set(marker.uid, marker.capturedAt);
         hasNewPosition = true;
       }

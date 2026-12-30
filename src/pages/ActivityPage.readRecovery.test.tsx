@@ -29,13 +29,15 @@ vi.mock("react-router-dom", async importOriginal => ({ ...await importOriginal<t
       // The global SDK mock clones auth observer users; this case models real Firebase identity.
       Object.assign(auth, { currentUser: getCurrentUser() });
       await waitFor(() => expect(mockCallableInvocations.filter(call => call.name === "getActivityPublicDetail")).toHaveLength(1));
-      await screen.findByRole("tab", { name: "분석" });
+      // 화면 전체를 getByRole 로 훑으면 게이트 부하에서 5초를 넘겨, 글자·접근 이름으로 찾는다.
+      const analysisTab = (await screen.findByText("분석", { selector: '[role="tab"], [role="tab"] *' })).closest('[role="tab"]')!;
       expect(screen.getByText("보존된 대체 조회 활동")).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("tab", { name: "분석" }));
+      fireEvent.click(analysisTab);
       // 저장된 분석·새 분석은 분석 머리글의 아이콘 버튼으로 접혀 있다
-      expect(screen.queryByRole("button", { name: "분석 상태 확인" })).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "저장된 분석과 새 분석" }));
-      expect(screen.getByRole("button", { name: "분석 상태 확인" })).toBeInTheDocument();
+      expect(screen.queryByLabelText("분석 상태 확인")).not.toBeInTheDocument();
+      expect(screen.queryByText("분석 상태 확인")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByLabelText("저장된 분석과 새 분석"));
+      expect(screen.getByText("분석 상태 확인").closest("button")).not.toBeNull();
       expect(screen.getByText("saved watts 222")).toBeInTheDocument();
       const revisionId = "a".repeat(64);
       setCallableImplementation("getActivityAnalysisHistory", input => ({ data: { items: [{ revisionId, calculatedAt: 1000, calculatorVersion: 1 }], nextCursor: null,

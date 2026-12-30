@@ -179,19 +179,22 @@ it("keeps dense month records bounded by page and starts a changed month or spor
   const runs = rides.map((a, i) => ({ ...a, id: `run-${i}`, type: "Run", description: `Run dense-${i}` }));
   const october = rides.map(a => ({ ...a, id: `oct-${a.id}`, description: `October ${a.id}`, startTime: new Date(2026, 9, 2, 9).getTime() + (a.startTime % 100000) }));
   const acts = [...rides, ...runs, ...october];
+  // 문서 전체를 getByRole 로 훑으면 게이트 부하에서 5초를 넘겨, 버튼이 속한 영역 안에서만 찾는다.
+  const nextPage = () => within(screen.getByLabelText("활동 기록 페이지")).getByRole("button", { name: "다음 기록" });
+  const sportTab = (name: string | RegExp) => within(screen.getByLabelText("종목 선택")).getByRole("button", { name });
   const view = render(<MemoryRouter><MobileLogPage activities={acts} year={2026} month={8} onChangeMonth={vi.fn()} /></MemoryRouter>);
   expect(screen.getAllByText(/^(Ride|Run) dense-/)).toHaveLength(20);
-  fireEvent.click(screen.getByRole("button", { name: "다음 기록" }));
+  fireEvent.click(nextPage());
   expect(screen.getAllByText(/^(Ride|Run) dense-/)).toHaveLength(20);
-  fireEvent.click(screen.getByRole("button", { name: /러닝/ }));
+  fireEvent.click(sportTab(/러닝/));
   expect(screen.getAllByText(/^Run dense-/)).toHaveLength(20);
   view.rerender(<MemoryRouter><MobileLogPage activities={acts} year={2026} month={9} onChangeMonth={vi.fn()} /></MemoryRouter>);
-  fireEvent.click(screen.getByRole("button", { name: "전체" }));
+  fireEvent.click(sportTab("전체"));
   expect(screen.getAllByText(/^October dense-/)).toHaveLength(20);
-  fireEvent.click(screen.getByRole("button", { name: "다음 기록" }));
-  fireEvent.click(screen.getByRole("button", { name: "다음 기록" }));
+  fireEvent.click(nextPage());
+  fireEvent.click(nextPage());
   expect(screen.getAllByText(/^October dense-/)).toHaveLength(1);
-  expect(screen.getByRole("button", { name: "다음 기록" })).toBeDisabled();
+  expect(nextPage()).toBeDisabled();
 });
 
 describe("같은 주행의 O-Rider·Strava 사본 (#1963)", () => {

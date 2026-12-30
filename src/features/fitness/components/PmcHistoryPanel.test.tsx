@@ -323,8 +323,10 @@ describe("PmcHistoryPanel", () => {
     expect(tsb).toHaveFocus();
     expect(tsb.getAttribute("aria-valuetext")).toMatch(/장기체력 CTL.*단기피로 ATL.*회복상태 TSB/);
     fireEvent.pointerLeave(main);
-    for (const index of [0, 44, 89]) {
-      selectSliderAt(tsb, index);
+    // 위치마다 Home 부터 다시 누르면 키 입력이 130번을 넘어 게이트 부하에서 5초를 넘긴다. 처음·중간·끝을 이어서 옮긴다.
+    for (const [move, index] of [[() => selectSliderAt(tsb, 0), 0], [() => selectSliderAt(tsb, 44), 44], [() => fireEvent.keyDown(tsb, { key: "End" }), 89]] as const) {
+      move();
+      expect(sliderIndex(tsb)).toBe(index);
       expect(container.querySelector('[data-pmc-selection="true"] line')).toHaveAttribute("x1", container.querySelector('[data-tsb-cursor="true"]')?.getAttribute("x1"));
     }
     fireEvent.pointerDown(tsb, { clientX: 48, clientY: 20 });

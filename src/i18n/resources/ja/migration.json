@@ -66,6 +66,9 @@
     "verifyMissingSuffix": "のアクティビティが未取得です。",
     "verifyFix": "未取得のアクティビティをインポート",
     "verifyFixing": "復旧中...",
+    "verifyPartial": "一部のアクティビティのみ確認しました。結果は確認済みのアクティビティに限られます。",
+    "verifyLocalOnly": "O-Rider にのみ存在するアクティビティ {{count}} 件はそのまま保持します。",
+    "verifyExcluded": "自動でインポートできないアクティビティが{{count}}件あります。",
     "verifyAllMatch": "すべてのデータが完全に一致しています!",
     "hourSuffix": "時間"
   }

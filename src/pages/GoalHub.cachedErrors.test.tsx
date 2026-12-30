@@ -38,16 +38,20 @@ describe("GoalHub cached plan read failures with the real model", () => {
       expect(screen.queryByText("저장된 이전 정보를 표시하고 있습니다.")).not.toBeInTheDocument();
     }
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "목표 관리" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "목표 변경" })).toBeDisabled();
+    // 화면 전체를 getByRole 로 훑으면 게이트 부하에서 5초를 넘겨, 버튼 글자로 찾는다.
+    const button = (name: string) => screen.getByText(name).closest("button")!;
+    const labelled = (name: string) => screen.getByLabelText(name, { selector: "button" });
+    const manage = () => labelled("목표 관리");
+    expect(manage()).toBeDisabled();
+    expect(labelled("목표 변경")).toBeDisabled();
     expect(screen.getByTestId("K3-1-2")).toHaveTextContent("—");
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
+    fireEvent.click(button("다시 시도"));
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByTestId("K3-1-1")).toHaveTextContent("Confirmed goal"));
     expect(screen.queryByText("저장된 이전 정보를 표시하고 있습니다.")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "목표 관리" }));
-    expect(screen.getByRole("button", { name: "목표 포기" })).toBeEnabled();
+    fireEvent.click(manage());
+    expect(button("목표 포기")).toBeEnabled();
     expect(screen.getByTestId("K3-1-2")).toHaveTextContent("목표기간을 확인할 수 없어");
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });

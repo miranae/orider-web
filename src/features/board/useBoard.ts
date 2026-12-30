@@ -28,6 +28,7 @@ import { useFirebaseServices, type FirebaseServices } from "../../contexts/Fireb
 import { useAuth } from "../../contexts/AuthContext";
 import type { BoardPost, BoardType } from "@shared/types";
 import { logClientError } from "../../services/errorLogger";
+import { useRevisitRemovedPosts } from "./useRevisitRemovedPosts";
 import type { BoardReportPayload } from "./reportPayload";
 
 
@@ -229,9 +230,12 @@ export function useBoardPosts(boardType: BoardType | 'all', pageSize = 20, tag?:
   };
 
   const currentScope = loadedFilterKey === filterKey;
-  if (pagedSearch) return { posts: searchPages.items, loading: searchPages.loading, error: searchPages.error as Error | null, total: searchPages.items.length, page: 1, totalPages: 1, goToPage, refresh,
+  const shown = pagedSearch ? searchPages.items : currentScope ? posts : [];
+  const removed = useRevisitRemovedPosts(firestore, shown, JSON.stringify([filterKey, page]), ownerOnly ? uid : null);
+  const listed = removed.size ? shown.filter(post => !removed.has(post.id)) : shown;
+  if (pagedSearch) return { posts: listed, loading: searchPages.loading, error: searchPages.error as Error | null, total: listed.length, page: 1, totalPages: 1, goToPage, refresh,
     pagedSearch: true, searchHasMore: searchPages.hasMore, searchLoadingMore: searchPages.loadingMore, loadMoreSearch: searchPages.loadMore };
-  return { posts: currentScope ? posts : [], loading: loading || !currentScope, error: currentScope ? error : null, total: currentScope ? total : 0, page, totalPages: currentScope ? totalPages : 1, goToPage, refresh };
+  return { posts: listed, loading: loading || !currentScope, error: currentScope ? error : null, total: currentScope ? Math.max(0, total - removed.size) : 0, page, totalPages: currentScope ? totalPages : 1, goToPage, refresh };
 }
 
 export function useMyInquiryPosts(limitCount = 100) {
@@ -289,7 +293,9 @@ export function useMyInquiryPosts(limitCount = 100) {
     return () => { cancelled = true; };
   }, [firestore, limitCount, refreshKey, mutationRevision, uid]);
 
-  return { posts: uid === loadedUid ? posts : [], loading: loading || (uid !== null && uid !== loadedUid), error: uid === loadedUid ? error : null, refresh };
+  const shown = uid === loadedUid ? posts : [];
+  const removed = useRevisitRemovedPosts(firestore, shown, JSON.stringify([uid, refreshKey, mutationRevision]), uid);
+  return { posts: removed.size ? shown.filter(post => !removed.has(post.id)) : shown, loading: loading || (uid !== null && uid !== loadedUid), error: uid === loadedUid ? error : null, refresh };
 }
 
 export function useReportBoardContent() {

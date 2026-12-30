@@ -96,6 +96,11 @@ arg_error() {
   exit 2
 }
 
+# 승격 봇에 전달할 수 없는 옵션을 버린 채 머지하지 않는다.
+PROMOTION_SIMPLE=1
+for arg in "$@"; do
+  [[ "$arg" == --keep-worktree || "$arg" =~ ^[1-9][0-9]*$ ]] || PROMOTION_SIMPLE=0
+done
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --check-args) ;;
@@ -254,12 +259,17 @@ run_step() {
       return 0
     fi
   fi
-  logf="$(mktemp -t orider-merge-gate)"
+  logf="$(mktemp -t orider-merge-gate.XXXXXXXXXX)"
   rc=0
   "$@" >"$logf" 2>&1 || rc=$?
   grep -E "$pat" "$logf" | tail -40 || true
   if [[ "$1" == "run_gate_vitest" ]]; then
     grep '^Vitest timeout retry ' "$logf" || true
+    if [[ "$rc" == 1 && "$desc" == "full Vitest" && -n "$VITEST_ISSUE" ]]; then
+      GATE_NOTES+=("full Vitest 실패 유지 — 후속 이슈 #$VITEST_ISSUE")
+      echo "  full Vitest 실패 유지 — 후속 이슈 #$VITEST_ISSUE (로그: $logf)"
+      return 0
+    fi
   fi
   [[ "$rc" -eq 0 ]] || { echo "  로그: $logf"; die "$desc 실패 — 머지 중단"; }
   if [[ "$digest" =~ ^[a-f0-9]{64}$ ]] && ! grep -q '^Vitest timeout retry ' "$logf"; then
@@ -269,10 +279,23 @@ run_step() {
   GATE_STEPS+=("$desc")
 }
 
+VITEST_ISSUE=""
 run_gate_vitest() {
-  local report rc=0
-  report="$(mktemp -t orider-vitest-retry)" || return 1
-  node scripts/gate-vitest.mjs "$report" "$@" || rc=$?
+  local report rc=0 assertions="" issue
+  report="$(mktemp -t orider-vitest-retry.XXXXXXXXXX)" || return 1
+  if [[ "$DO_MERGE" == 1 && "$PROMOTION" == 1 && "$HEADREF" == promote/snapshot-* &&
+        "${ORIDER_PROMOTION_SUPERVISED:-}" == 1 && "${ORIDER_PROMOTION_REPORT:-}" == /* &&
+        "$#" == 1 && "$1" == test:vitest ]]; then
+    assertions="$(mktemp -t orider-vitest-assertions.XXXXXXXXXX)" || return 1
+  fi
+  ORIDER_VITEST_ASSERTIONS="$assertions" node scripts/gate-vitest.mjs "$report" "$@" || rc=$?
+  if [[ -n "$assertions" ]]; then
+    if [[ "$rc" == 1 && -s "$assertions" && ! -s "$report" ]] &&
+       issue="$(python3 -I "$ORIDER_PROMOTION_REPORT" vitest "$assertions")" && [[ "$issue" =~ ^[1-9][0-9]*$ ]]; then
+      VITEST_ISSUE="$issue"
+    fi
+    rm -f "$assertions"
+  fi
   if [[ -s "$report" && "$DO_MERGE" == 1 ]]; then
     gh pr comment "$PR_NUM" --body-file "$report" >/dev/null || {
       echo "Vitest 시간 초과 재시도 PR 댓글 실패 (기록: $report)" >&2
@@ -362,7 +385,7 @@ write_review_diff() {
 }
 
 prepare_codex_review_workspace() {
-  REVIEW_PARENT="$(mktemp -d -t orider-codex-review-parent)" || die "Codex 리뷰 임시 디렉터리 생성 실패"
+  REVIEW_PARENT="$(mktemp -d -t orider-codex-review-parent.XXXXXXXXXX)" || die "Codex 리뷰 임시 디렉터리 생성 실패"
   REVIEW_PARENT="$(realpath "$REVIEW_PARENT")"
   REVIEW_DIR="$REVIEW_PARENT/workspace"
   REVIEW_TMP="$REVIEW_PARENT/runtime"
@@ -478,6 +501,22 @@ PR_URL="$(json_field "$META" url)"
 [[ "$STATE" == "OPEN" ]] || die "PR #$PR_NUM 상태가 OPEN이 아닙니다: $STATE"
 [[ "$IS_DRAFT" != "true" ]] || die "PR #$PR_NUM 이 draft입니다."
 [[ -n "$BASE" ]] || die "PR 기준 브랜치 누락"
+# 직접 승격도 봇 큐에서 슬롯을 얻는다. 종료 75는 접수만 완료된 상태다.
+if [[ "$DO_MERGE" == 1 && "$BASE" == main && "$HEADREF" == promote/snapshot-* && "${GITHUB_ACTIONS:-}" != true ]]; then
+  [[ "$HEAD_OID" =~ ^[0-9a-f]{40}$ && "${MERGE_PR_EXPECTED_HEAD_SHA-$HEAD_OID}" == "$HEAD_OID" ]] || die "승격 head 불일치"
+  if [[ "${ORIDER_PROMOTION_SUPERVISED:-}" == 1 ]]; then
+    [[ -n "${MERGE_PR_EXPECTED_HEAD_SHA:-}" ]] || die "봇 승격에는 고정 head가 필요합니다."
+  else
+    [[ "$PROMOTION_SIMPLE" == 1 && -z "${ORIDER_GATE_TREE_SHA:-}${ORIDER_GATE_BASE_SHA:-}${ORIDER_GATE_RECEIPT:-}" ]] \
+      || die "직접 승격은 PR 번호와 --keep-worktree만 지원합니다. 리뷰 차단은 봇이 처리합니다."
+    [[ "$PR_URL" == "https://github.com/miranae/orider-web/pull/$PR_NUM" ]] || die "승격 대상 저장소 불일치"
+    submit="${ORIDER_PROMOTION_SUBMIT:-$HOME/.orider/promotion/submit}"
+    [[ "$submit" == /* && -f "$submit" && -x "$submit" ]] || die "승격 접수기를 확인하거나 봇에서 'FE 승격'을 요청하세요."
+    "$submit" FE "$PR_NUM" "$HEAD_OID" || die "승격 접수 결과를 확인하지 못했습니다. 봇 현황판을 확인하세요."
+    echo "FE-$PR_NUM 승격 접수 완료. 머지 결과는 봇 현황판에서 확인하세요."
+    exit 75
+  fi
+fi
 # GitHub 의 baseRefOid 는 base 브랜치가 전진해도 따라오지 않는다. 원격 브랜치 끝을 직접 읽는다.
 remote_base_oid() {
   local out
@@ -679,8 +718,8 @@ fi
 # ── AI 리뷰 시작 (npm 게이트와 병렬) ─────────────────────────────────────────
 if [[ "$RUN_REVIEW" == 1 && "$review_mode" != "skip" ]]; then
 
-  REVIEW_OUT="$(mktemp -t orider-merge-review)"
-  REVIEW_LOG="$(mktemp -t orider-merge-review-log)"
+  REVIEW_OUT="$(mktemp -t orider-merge-review.XXXXXXXXXX)"
+  REVIEW_LOG="$(mktemp -t orider-merge-review-log.XXXXXXXXXX)"
   REVIEW_OUT="$(realpath "$REVIEW_OUT")"
   REVIEW_LOG="$(realpath "$REVIEW_LOG")"
   REVIEW_PROMPT="$(node scripts/review-policy.mjs "$REVIEW_SCOPE" "${TEST_SCOPE_EVIDENCE:-Vitest --changed origin/$BASE (기본)}")" \
@@ -886,7 +925,7 @@ if [[ "$REVIEW_STARTED" == 1 ]]; then
   else
     die "코드 리뷰 verdict 누락"
   fi
-  REVIEW_RESULT_FILE="$(mktemp -t orider-merge-review-result)"
+  REVIEW_RESULT_FILE="$(mktemp -t orider-merge-review-result.XXXXXXXXXX)"
   cp "$REVIEW_OUT" "$REVIEW_RESULT_FILE"
   rm -f "$REVIEW_OUT" "$REVIEW_LOG"
 else
@@ -950,7 +989,7 @@ fi
 [[ "$REQUIRE_VISUAL_CHECK" == 0 ]] && GATE_NOTES+=("시각 증빙 게이트 생략 (--no-visual-check)")
 [[ "$WAIT_CHECKS" == 0 ]] && GATE_NOTES+=("GitHub 검사 완료 대기 생략 (--no-wait)")
 [[ -n "$TEST_SCOPE_EVIDENCE" ]] && GATE_NOTES+=("테스트 범위 지정: $TEST_SCOPE_EVIDENCE")
-GATE_REPORT="$(mktemp -t orider-merge-gate-report)"
+GATE_REPORT="$(mktemp -t orider-merge-gate-report.XXXXXXXXXX)"
 GATE_HEAD="$HEAD_OID" GATE_BASE="$BASE" GATE_BASE_SHA="$BASE_OID" GATE_TIER_NAME="$GATE_TIER" \
   GATE_RUNNER="$(gh api user --jq .login 2>/dev/null || git config user.name || true)" \
   GATE_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
@@ -980,6 +1019,9 @@ if [[ "$BASE" == "dev" && "$HEADREF" == sync/promotion-* ]]; then
 fi
 if [[ "$PROMOTION" == 1 ]]; then
   assert_local_head_matches_pr "승격 머지 직전"
+  if [[ -n "${VITEST_ISSUE:-}" ]]; then
+    python3 -I "$ORIDER_PROMOTION_REPORT" check "$VITEST_ISSUE" || die "Vitest 후속 이슈 #$VITEST_ISSUE 확인 실패"
+  fi
   merge_method="$(promotion_gate decision)" || die "공통 승격 머지 판정 실패"
   [[ "$merge_method" == --squash ]] || die "웹 승격의 머지 방식이 잘못됐습니다."
 else

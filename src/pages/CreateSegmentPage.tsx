@@ -9,10 +9,11 @@ import { localeTag } from "../utils/localeDate";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
 import ParentLink from "../components/ParentLink";
-import { collection, doc, getDoc, getDocs, limit, orderBy, query, startAfter, where, type DocumentData, type QueryDocumentSnapshot } from "firebase/firestore";
+import { collection, doc, getDocs, limit, orderBy, query, startAfter, where, type DocumentData, type QueryDocumentSnapshot } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { firestore, functions } from "../services/firebase";
 import { logClientError } from "../services/errorLogger";
+import { getViewerDoc } from "../utils/getViewerDoc";
 import { useAuth } from "../contexts/AuthContext";
 import { useSegmentCreator } from "../hooks/useSegmentCreator";
 import RouteMap from "../components/RouteMap";
@@ -260,7 +261,7 @@ function CreateSegmentContent() {
     categoryTouchedRef.current = false;
 
     try {
-      const actDoc = await getDoc(doc(firestore, "activities", aid));
+      const actDoc = await getViewerDoc(doc(firestore, "activities", aid), user?.uid);
       if (!isCurrent()) return;
       if (actDoc.exists()) {
         const d = actDoc.data();
@@ -308,7 +309,7 @@ function CreateSegmentContent() {
     } finally {
       if (isCurrent()) setLoadingStreams(false);
     }
-  }, [climbPromotionRange, isClimbPromotion, t]);
+  }, [climbPromotionRange, isClimbPromotion, t, user?.uid]);
 
   // 계정이 바뀌면 이전 계정으로 나간 불러오기 결과를 버린다.
   useEffect(() => { streamLoadGenRef.current += 1; }, [user?.uid]);

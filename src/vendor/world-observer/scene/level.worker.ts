@@ -1,11 +1,12 @@
 /** 배경을 풀고 구간 면을 만드는 작업자. 화면이 멈추지 않게 여기서 한다. */
-import { buildLevel, decodeBackdrop, type BackdropWorld, type Geometry, type LevelData, type Skin } from "./world";
+import { buildLevel, decodeBackdrop, type BackdropWorld, type Geometry, type LevelData } from "./world";
+import type { Motion } from "./motion";
 import type { Road } from "./road";
 import type { BackdropSky } from "./sky";
 
 export type LevelRequest = { type: "open"; bytes: ArrayBuffer } | { type: "level"; level: number };
 export type LevelReply =
-  | { type: "open"; road: Road & { segmentM: number }; sky: BackdropSky | null; skins: Skin[] }
+  | { type: "open"; road: Road & { segmentM: number }; sky: BackdropSky | null; motions: Pick<Motion, "skin" | "parts" | "tracks">[] }
   | { type: "level"; level: number; data: LevelData }
   | { type: "error"; message: string };
 
@@ -20,14 +21,14 @@ scope.onmessage = async ({ data: request }: MessageEvent<LevelRequest>) => {
   try {
     if (request.type === "open") {
       world = await decodeBackdrop(request.bytes);
-      const { roadLengthM, segmentM, loop, road, sky, textured } = world;
+      const { roadLengthM, segmentM, loop, road, sky, motions } = world;
       scope.postMessage({
-        type: "open", road: { roadLengthM, segmentM, loop, road }, sky, skins: textured.map((item) => item.skin),
+        type: "open", road: { roadLengthM, segmentM, loop, road }, sky, motions: motions.map(({ skin, parts, tracks }) => ({ skin, parts, tracks })),
       } satisfies LevelReply);
     } else if (world) {
       const data = buildLevel(world, request.level);
       scope.postMessage({ type: "level", level: request.level, data } satisfies LevelReply, [
-        ...buffers(data.still), ...data.textured.flatMap((item) => buffers(item.geometry)), data.heights.up.buffer as ArrayBuffer, data.heights.ceiling.buffer as ArrayBuffer,
+        ...buffers(data.still), ...data.moving.flatMap((item) => buffers(item.geometry)), data.heights.up.buffer as ArrayBuffer, data.heights.ceiling.buffer as ArrayBuffer,
       ]);
     }
   } catch (cause) {

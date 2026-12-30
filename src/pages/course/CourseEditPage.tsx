@@ -4,10 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useLocalizedNavigate as useNavigate } from "../../hooks/useLocalizedNavigate";
-import { doc, getDoc } from "firebase/firestore";
+import { doc } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { firestore, functions } from "../../services/firebase";
 import { logClientError } from "../../services/errorLogger";
+import { getViewerDoc } from "../../utils/getViewerDoc";
 import { useAuth } from "../../contexts/AuthContext";
 import { useToast } from "../../contexts/ToastContext";
 import { useDialog } from "../../contexts/DialogContext";
@@ -68,7 +69,7 @@ export default function CourseEditPage() {
     const seq = ++loadSeqRef.current;
     setLoadError(null);
     try {
-      const snap = await getDoc(doc(firestore, "courses", courseId));
+      const snap = await getViewerDoc(doc(firestore, "courses", courseId), viewerUid, "creatorId");
       if (seq !== loadSeqRef.current) return;
       if (!snap.exists()) {
         setData(null);

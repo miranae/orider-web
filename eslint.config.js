@@ -433,6 +433,12 @@ export default tseslint.config(
     rules: { 'no-console': 'off' },
   },
 
+  // 원본(orider-world)에서 내보낸 생성 사본. 여기서 고칠 수 없어 사본에 걸리는 두 규칙만 끈다.
+  {
+    files: ['src/vendor/world-observer/**/*.ts'],
+    rules: { 'no-console': 'off', '@typescript-eslint/no-unused-expressions': 'off' },
+  },
+
   // 테스트 — 룰 완화
   {
     files: ['**/*.test.{ts,tsx}', '**/__tests__/**'],

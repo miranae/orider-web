@@ -11,18 +11,26 @@ describe("GoalSetupPage course search", () => {
     setCollectionDocs("courses", [{ id: "loaded", ...course }]);
     const request = vi.fn(async () => ({ data: { rows: [{ id: "remote", data: { ...course, name: "남산 업힐" } }], nextCursor: null } }));
     setCallableImplementation("listPublicCourses", request);
-    renderWithProviders(<GoalSetupPage />, { authenticated: true, route: "/ko/goal-setup?sport=bike" });
-    const input = await screen.findByRole("searchbox");
+    const { container } = renderWithProviders(<GoalSetupPage />, { authenticated: true, route: "/ko/goal-setup?sport=bike" });
+    // 화면 전체를 findByRole 로 훑으면 게이트 부하에서 5초를 넘겨, 요소를 바로 찾고 역할은 그 요소에서 확인한다.
+    const input = await waitFor(() => {
+      const found = container.querySelector('input[type="search"]');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(input).toHaveRole("searchbox");
+    const courseButton = (name: RegExp) => screen.getByText(name).closest("button")!;
 
     fireEvent.change(input, { target: { value: "남산" } });
     expect(screen.queryByText(/검색 결과가 없습니다/)).not.toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("button", { name: /남산 업힐/ }));
+    await screen.findByText(/남산 업힐/);
+    fireEvent.click(courseButton(/남산 업힐/));
     expect(request).toHaveBeenCalledWith(expect.objectContaining({ keyword: "남산" }));
 
     fireEvent.change(input, { target: { value: "" } });
-    await waitFor(() => expect(screen.getByRole("button", { name: /불러온 코스/ })).toBeInTheDocument());
-    expect(screen.getByRole("button", { name: /남산 업힐/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "다음 →" })).toBeEnabled();
+    await waitFor(() => expect(courseButton(/불러온 코스/)).toBeInTheDocument());
+    expect(courseButton(/남산 업힐/)).toBeInTheDocument();
+    expect(screen.getByText("다음 →").closest("button")).toBeEnabled();
   });
 
   it("reports a failed search and finds the course on retry", async () => {
