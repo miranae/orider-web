@@ -83,6 +83,10 @@ export default function PrivacyPage() {
           <p className="mb-2">{t("privacy.mapbox.body")}</p>
           <a href="https://www.mapbox.com/legal/privacy" target="_blank" rel="noopener noreferrer" className="text-[var(--lime)] underline">{t("privacy.mapbox.link")}</a>
         </Section>
+        <Section title={t("coachDisclosure.title")}>
+          <p className="mb-2">{t("coachDisclosure.body")}</p>
+          <LocalizedLink to="/policies/ai-coach" className="text-[var(--lime)] underline">{t("coachDisclosure.link")}</LocalizedLink>
+        </Section>
       </Card>
     </div>
   );

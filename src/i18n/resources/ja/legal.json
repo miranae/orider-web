@@ -1,4 +1,9 @@
 {
+  "coachDisclosure": {
+    "title": "AIコーチのデータ利用",
+    "body": "AIコーチは任意です。別途同意した場合のみ、質問と回答に必要な運動・健康情報を暗号化して米国のOpenAI OpCo, LLCに送信します。従来のAnthropicへの同意は適用されません。設定で同意を撤回できます。",
+    "link": "送信項目、保存、同意の撤回について"
+  },
   "terms": {
     "title": "Orider 利用規約",
     "lastUpdated": "最終更新日：2026年2月18日",
