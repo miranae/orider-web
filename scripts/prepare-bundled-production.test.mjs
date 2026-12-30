@@ -162,3 +162,16 @@ test("handoff preflight models its separate no-Auth/no-AppCheck SDK app", async 
     return Response.json({ error: { status: "INVALID_ARGUMENT" } }, { status: 400, headers: { "access-control-allow-origin": "https://orider.co.kr" } });
   } });
 });
+
+test("missing route accepts only the precise Go not-found response alongside the JSON contract", async () => {
+  const check = (status, body, nosniff = "nosniff", type = "text/plain; charset=utf-8") =>
+    verifyBundledRouteControl({
+      base: "https://gateway.example", origin: "https://orider.co.kr",
+      fetcher: async () => new Response(body, { status, headers: { "Content-Type": type, "X-Content-Type-Options": nosniff } }),
+    });
+  const missing = "404 page not found\n";
+  await check(404, missing);
+  for (const args of [[200, missing], [401, missing], [404, missing, ""], [404, "Not Found"], [404, missing, "nosniff", "text/html"]]) {
+    await assert.rejects(check(...args), /missing-route control/);
+  }
+});
