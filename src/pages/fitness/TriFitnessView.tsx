@@ -319,7 +319,7 @@ function PerDisciplineCard({ label, color, ctl, dates, delta, tss, dist, unit, l
   );
   return disabled ? <div role="group" data-testid="K1-8-3" aria-disabled="true" aria-label={`${label} · ${t("common:discipline.comingSoon")}`}>{content}</div>
     : <Link data-testid="K1-8-3" to={`/coach/condition?sport=${sport}`} onClick={event => {
-        if (!coachSport || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (event.defaultPrevented || !coachSport || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         coachSport.select(sport);
       }} className="block no-underline" style={{ color: "inherit" }}>{content}</Link>;
