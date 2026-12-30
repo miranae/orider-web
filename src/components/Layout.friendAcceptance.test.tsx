@@ -18,7 +18,10 @@ describe("friend acceptance notification navigation", () => {
     const user = userEvent.setup();
     renderWithProviders(<><Layout /><NotificationRouteTrace /></>, { authenticated: true, user: { uid: "uid-1" } });
     setCollectionDocs("notifications/uid-1/items", [{ ...createMockNotification({ type: "friend_accept", fromUserId, activityId: null, segmentId: null, message: "Friend accepted fixture", read: false }), id: "accepted" }]);
-    await user.click((await screen.findAllByRole("button", { name: "알림" }))[0]!);
+    // 화면 전체를 findAllByRole 로 훑으면 게이트 부하에서 5초를 넘겨, 접근 이름으로 찾는다.
+    const bell = (await screen.findAllByLabelText("알림"))[0]!;
+    expect(bell).toHaveRole("button");
+    await user.click(bell);
     await user.click(await screen.findByText("Friend accepted fixture"));
     await waitFor(() => expect(screen.getByTestId("notification-route")).toHaveTextContent(destination));
   });
