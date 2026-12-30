@@ -1,6 +1,6 @@
 import { useEmbeddedTablet } from "../../../embedded/useEmbeddedTablet";
 import { capDecimals } from "../../../utils/numberDisplay";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
 import type { PowerCurvePeriod, PowerCurvePeriodsResponse } from "@shared/types/power-curve-periods";
@@ -52,20 +52,22 @@ export default function CoachAnalysisView({ discipline, powerPeriodsEnabled, fal
   const ownerUid = user && !user.isAnonymous ? user.uid : null;
   const isBike = discipline === "bike";
   const tablet = useEmbeddedTablet();
-  const [windowDays, setWindowDays] = useState<WindowDays>(DEFAULT_WINDOW);
-  const [request, setRequest] = useState<{ days: number; periods: PowerCurvePeriod[]; id: number }>(() => ({ days: DEFAULT_WINDOW, periods: trainingWindowPeriods(DEFAULT_WINDOW, Date.now()), id: 1 }));
+  const [request, setRequest] = useState<{ days: WindowDays; periods: PowerCurvePeriod[] | null; id: number }>(() => ({ days: DEFAULT_WINDOW, periods: trainingWindowPeriods(DEFAULT_WINDOW, Date.now()), id: 1 }));
   const [chosenUnit, setUnit] = useState<PowerUnit>("W");
-  // 기간 탭을 연달아 누르면 마지막 기간만 부른다(기간 분석 호출 한도 보호).
-  const firstWindow = useRef(true);
+  // 탭을 바꾸는 즉시 이전 기간의 대기·재시도를 끊고 마지막 선택만 조회한다.
+  const selectWindow = (days: WindowDays) => setRequest(current => current.days === days ? current : { days, periods: null, id: current.id + 1 });
   useEffect(() => {
-    if (firstWindow.current) { firstWindow.current = false; return; }
-    const timer = setTimeout(() => setRequest(current => ({ days: windowDays, periods: trainingWindowPeriods(windowDays, Date.now()), id: current.id + 1 })), WINDOW_RELOAD_DELAY_MS);
+    if (request.periods) return;
+    const timer = setTimeout(() => {
+      const periods = trainingWindowPeriods(request.days, Date.now());
+      setRequest(current => current === request ? { ...current, periods } : current);
+    }, WINDOW_RELOAD_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [windowDays]);
-  const powerSelection = useMemo<PowerCurvePeriodsSelection | null>(() => isBike && powerPeriodsEnabled
+  }, [request]);
+  const powerSelection = useMemo<PowerCurvePeriodsSelection | null>(() => isBike && powerPeriodsEnabled && request.periods
     ? { request: { unit: "W", periods: request.periods, includeWeightNormalized: true }, requestId: request.id } : null, [isBike, powerPeriodsEnabled, request]);
   const trainingAvailable = trainingAnalysisPeriodsAvailable(discipline);
-  const trainingSelection = useMemo<TrainingAnalysisPeriodsSelection | null>(() => trainingAvailable
+  const trainingSelection = useMemo<TrainingAnalysisPeriodsSelection | null>(() => trainingAvailable && request.periods
     ? { request: { discipline, periods: request.periods }, requestId: request.id } : null, [trainingAvailable, discipline, request]);
   const power = usePowerCurvePeriods(ownerUid, powerSelection, powerPeriodsEnabled);
   const training = useTrainingAnalysisPeriods(ownerUid, trainingSelection, trainingAvailable);
@@ -74,7 +76,7 @@ export default function CoachAnalysisView({ discipline, powerPeriodsEnabled, fal
   const unit: PowerUnit = chosenUnit === "W/kg" && wattSummary.weightNormalizedAvailable ? "W/kg" : "W";
   const summary = unit === "W" ? wattSummary : summarizeCoachAnalysis({ power: power.response, training: training.response, unit });
   const days = request.days;
-  const loading = power.state === "loading" || training.state === "loading";
+  const loading = !request.periods || power.state === "loading" || training.state === "loading";
   const failed = power.state === "error" || training.state === "error";
   const retry = () => { if (training.state === "error") training.retry(); if (power.state === "error") setRequest(current => ({ ...current, id: current.id + 1 })); };
   // 일부 기록만 집계된 기간이 섞이면 값 앞에 "~" 를 붙인다(설명 문구 없이).
@@ -102,7 +104,7 @@ export default function CoachAnalysisView({ discipline, powerPeriodsEnabled, fal
 
   return <div className="coach-analysis" data-testid="coach-analysis">
     <ToggleControls variant="axis" flushTouch className="coach-analysis__period" aria-label={t("analysis.concise.period")} data-testid="K5-0-3">
-      {ANALYSIS_WINDOW_CHOICES.map(choice => <ToggleButton key={choice} selected={windowDays === choice} onClick={() => setWindowDays(choice)}>{t(`range.${choice}`)}</ToggleButton>)}
+      {ANALYSIS_WINDOW_CHOICES.map(choice => <ToggleButton key={choice} selected={days === choice} onClick={() => selectWindow(choice)}>{t(`range.${choice}`)}</ToggleButton>)}
     </ToggleControls>
     {tablet && !loading && !failed && summary.recentZones.length > 0 &&
       <div className="coach-analysis__basis" data-testid="tablet-analysis-basis">

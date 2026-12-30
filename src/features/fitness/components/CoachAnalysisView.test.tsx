@@ -1,15 +1,18 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PowerCurvePeriodResult, PowerCurvePeriodsResponse } from "@shared/types/power-curve-periods";
 import type { TrainingAnalysisPeriodResult, TrainingAnalysisPeriodsResponse } from "@shared/types/training-analysis-periods";
+import * as powerService from "../../../services/powerCurvePeriods";
+import { WINDOW_RELOAD_DELAY_MS } from "../../../services/periodRequestCache";
 import CoachAnalysisView from "./CoachAnalysisView";
 
-const mocks = vi.hoisted(() => ({ power: vi.fn(), training: vi.fn(), launcher: vi.fn(), scope: "web" as "web" | "embedded" }));
+const mocks = vi.hoisted(() => ({ auth: { currentUser: { uid: "owner", isAnonymous: false } }, power: vi.fn(), training: vi.fn(), launcher: vi.fn(), scope: "web" as "web" | "embedded" }));
+vi.mock("../../../services/errorLogger", () => ({ logClientError: vi.fn() }));
 vi.mock("../../../embedded/useEmbeddedTablet", () => ({ useEmbeddedTablet: () => mocks.scope === "embedded" }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string, params?: Record<string, unknown>) => `${key}${params ? ` ${Object.values(params).join(" ")}` : ""}` }) }));
 vi.mock("../../../contexts/AuthContext", () => ({ useAuth: () => ({ user: { uid: "owner", isAnonymous: false }, signIn: async () => {} }) }));
-vi.mock("../../../contexts/FirebaseServicesContext", () => ({ useFirebaseServices: () => ({ scope: mocks.scope }) }));
+vi.mock("../../../contexts/FirebaseServicesContext", () => ({ useFirebaseServices: () => mocks }));
 vi.mock("../../../hooks/usePowerCurvePeriods", () => ({ usePowerCurvePeriods: (...args: unknown[]) => mocks.power(...args) }));
 vi.mock("../../../hooks/useTrainingAnalysisPeriods", () => ({ useTrainingAnalysisPeriods: (...args: unknown[]) => mocks.training(...args) }));
 vi.mock("../../../services/trainingAnalysisPeriods", () => ({ trainingAnalysisPeriodsAvailable: () => true }));
@@ -128,16 +131,36 @@ describe("CoachAnalysisView", () => {
     expect(within(screen.getByTestId("coach-analysis-insufficient")).queryByRole("link")).not.toBeInTheDocument();
   });
 
-  it("기간 탭을 바꾸면 마지막으로 고른 기간 하나로 두 비교를 다시 부른다", async () => {
-    view();
-    const days = (call: unknown[] | undefined) => { const periods = (call?.[1] as { request: { periods: { fromInclusive: number; toExclusive: number }[] } }).request.periods; return Math.round((periods[0]!.toExclusive - periods[0]!.fromInclusive) / DAY); };
-    expect(days(mocks.power.mock.lastCall)).toBe(90);
-    fireEvent.click(screen.getByRole("button", { name: "range.180" }));
-    fireEvent.click(screen.getByRole("button", { name: "range.30" }));
-    expect(days(mocks.power.mock.lastCall)).toBe(90);
-    await waitFor(() => expect(days(mocks.power.mock.lastCall)).toBe(30));
-    expect(days(mocks.training.mock.lastCall)).toBe(30);
-    expect(mocks.power.mock.calls.some(call => call[1] && days(call) === 180)).toBe(false);
+  it.each(["로컬 대기", "서버 제한"])("%s 중 기간을 바꾸면 즉시 이전 예약을 취소하고 마지막 기간만 조회한다", async reason => {
+    const actual = await vi.importActual<typeof import("../../../hooks/usePowerCurvePeriods")>("../../../hooks/usePowerCurvePeriods");
+    mocks.power.mockImplementation(actual.usePowerCurvePeriods);
+    const wait = reason === "로컬 대기" ? new powerService.PowerCurveWait(1000)
+      : { code: "functions/resource-exhausted", details: { windowSeconds: 10, retryAfterSeconds: 1 } };
+    const load = vi.spyOn(powerService, "loadPowerCurvePeriods").mockRejectedValueOnce(wait)
+      .mockResolvedValue({ periods: [powerPeriod({}, 0), powerPeriod({}, 0)] } as unknown as PowerCurvePeriodsResponse);
+    vi.useFakeTimers();
+    try {
+      view();
+      const advance = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+      await advance(900);
+      fireEvent.click(screen.getByRole("button", { name: "range.180" }));
+      await advance(200); // 이전 기간 재시도 예정 시각(1초)을 넘긴다.
+      expect(load).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByRole("button", { name: "range.90" }));
+      await advance(100);
+      fireEvent.click(screen.getByRole("button", { name: "range.30" }));
+      await advance(WINDOW_RELOAD_DELAY_MS - 1);
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(mocks.training.mock.lastCall?.[1]).toBeNull();
+      await advance(1);
+      expect(load).toHaveBeenCalledTimes(2);
+      const periods = load.mock.calls[1]![2].periods;
+      expect(periods[0]!.toExclusive - periods[0]!.fromInclusive).toBe(30 * DAY);
+      expect(mocks.training.mock.lastCall?.[1].request.periods).toEqual(periods);
+    } finally {
+      load.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it("계획에 반영은 분석 수치를 담은 코치 질문으로 열고, FTP 재평가는 제안이 있을 때만 둔다", () => {
