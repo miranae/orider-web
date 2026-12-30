@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { logClientError } from "../services/errorLogger";
 import { PowerCurveWait } from "../services/powerCurvePeriods";
 import { usePowerCurvePeriods, type PowerCurvePeriodsSelection } from "./usePowerCurvePeriods";
 const mocks = vi.hoisted(() => ({ uid: "owner", anonymous: false, services: { auth: { currentUser: { uid: "owner", isAnonymous: false } } }, load: vi.fn() }));
@@ -96,5 +97,34 @@ it("cancels the deferred request when the authentication session changes", async
     mocks.services.auth.currentUser = { uid: "owner", isAnonymous: false };
     await act(async () => vi.advanceTimersByTimeAsync(3000));
     expect(mocks.load).toHaveBeenCalledTimes(1);
+  } finally { vi.useRealTimers(); }
+});
+
+it.each(["local-first", "server-first"])("keeps the server retry after overlapping %s waits", async order => {
+  vi.useFakeTimers();
+  try {
+    vi.mocked(logClientError).mockClear();
+    const local = new PowerCurveWait(3000);
+    const [first, second] = order === "local-first" ? [local, limited] : [limited, local];
+    mocks.load.mockRejectedValueOnce(first).mockRejectedValueOnce(second);
+    const r = renderHook(() => usePowerCurvePeriods("owner", selection, true));
+    await act(async () => vi.advanceTimersByTimeAsync(4999));
+    expect(r.result.current.state).toBe("loading");
+    expect(mocks.load).toHaveBeenCalledTimes(2);
+    expect(logClientError).toHaveBeenCalledExactlyOnceWith("powerCurvePeriods.request", limited, { periodCount: 1 });
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+    expect(mocks.load).toHaveBeenCalledTimes(3);
+    expect(r.result.current.state).toBe("ready");
+  } finally { vi.useRealTimers(); }
+});
+
+it("bounds local waits even if another selection takes the next window", async () => {
+  vi.useFakeTimers();
+  try {
+    mocks.load.mockRejectedValue(new PowerCurveWait(1000));
+    const r = renderHook(() => usePowerCurvePeriods("owner", selection, true));
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(mocks.load).toHaveBeenCalledTimes(2);
+    expect(r.result.current.state).toBe("error");
   } finally { vi.useRealTimers(); }
 });
