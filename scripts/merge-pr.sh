@@ -1063,8 +1063,8 @@ sync_main_back_to_dev() {
     || die "main 병합은 완료됐습니다. 위 backport PR을 공식 게이트로 병합한 뒤 출력된 sync 재개 명령을 실행하세요."
 }
 
-# 스냅샷 승격은 main 트리 == 스냅샷이고 dev 가 스냅샷을 포함하므로 내용 backport 가 필요 없다.
-# 대신 다음 승격이 충돌하지 않도록 트리 동일 (dev, main) 이력 동기화 PR 을 연다.
+# 스냅샷 승격은 main 을 병합해도 dev 트리가 그대로면 동기화 PR 을 만들지 않는다(이유는 로그).
+# 승격 브랜치의 수정분은 backport 하고, dev 가 같은 줄을 다시 고쳤으면 트리 동일 이력 동기화 PR 을 연다.
 sync_snapshot_ancestry() {
   local production_commit status=0
   production_commit="$(gh pr view "$PR_NUM" --json mergeCommit -q '.mergeCommit.oid')"

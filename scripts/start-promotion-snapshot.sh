@@ -17,8 +17,10 @@ dev_sha="$(git rev-parse "${1:-origin/dev}^{commit}")"
 main_sha="$(git rev-parse 'origin/main^{commit}')"
 # 공통 엔진이 dev 소속·이력 동기화·트리 차이를 확인한 뒤 고정 브랜치를 만든다.
 python="${ORIDER_PROMOTION_PYTHON:-$HOME/.orider/promotion/current/bin/python}"
-snapshot="$("$python" -I -m orider_gate.promotion pin FE "$dev_sha" "$main_sha")"
-[[ "$snapshot" == promote/snapshot-* && "$snapshot" != *$'\n'* ]] \
+# --align-fe: dev 에 이미 내용이 있는 main 이력은 스냅샷에서 연결한다(동기화 PR 불필요).
+pinned="$("$python" -I -m orider_gate.promotion pin FE "$dev_sha" "$main_sha" --align-fe)"
+read -r snapshot head_sha <<<"$pinned"
+[[ "$snapshot" == promote/snapshot-* && "$head_sha" =~ ^[0-9a-f]{40}$ && "$pinned" != *$'\n'* ]] \
   || { echo "공통 게이트의 스냅샷 이름이 잘못됐습니다." >&2; exit 1; }
 
 # main 은 squash 승격이라 origin/main..dev 에는 과거 전체 이력이 들어간다. 직전 승격 제목의 dev SHA 이후만 나열한다.
