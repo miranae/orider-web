@@ -259,7 +259,7 @@ run_step() {
       return 0
     fi
   fi
-  logf="$(mktemp -t orider-merge-gate)"
+  logf="$(mktemp -t orider-merge-gate.XXXXXXXXXX)"
   rc=0
   "$@" >"$logf" 2>&1 || rc=$?
   grep -E "$pat" "$logf" | tail -40 || true
@@ -282,11 +282,11 @@ run_step() {
 VITEST_ISSUE=""
 run_gate_vitest() {
   local report rc=0 assertions="" issue
-  report="$(mktemp -t orider-vitest-retry)" || return 1
+  report="$(mktemp -t orider-vitest-retry.XXXXXXXXXX)" || return 1
   if [[ "$DO_MERGE" == 1 && "$PROMOTION" == 1 && "$HEADREF" == promote/snapshot-* &&
         "${ORIDER_PROMOTION_SUPERVISED:-}" == 1 && "${ORIDER_PROMOTION_REPORT:-}" == /* &&
         "$#" == 1 && "$1" == test:vitest ]]; then
-    assertions="$(mktemp -t orider-vitest-assertions)" || return 1
+    assertions="$(mktemp -t orider-vitest-assertions.XXXXXXXXXX)" || return 1
   fi
   ORIDER_VITEST_ASSERTIONS="$assertions" node scripts/gate-vitest.mjs "$report" "$@" || rc=$?
   if [[ -n "$assertions" ]]; then
@@ -385,7 +385,7 @@ write_review_diff() {
 }
 
 prepare_codex_review_workspace() {
-  REVIEW_PARENT="$(mktemp -d -t orider-codex-review-parent)" || die "Codex 리뷰 임시 디렉터리 생성 실패"
+  REVIEW_PARENT="$(mktemp -d -t orider-codex-review-parent.XXXXXXXXXX)" || die "Codex 리뷰 임시 디렉터리 생성 실패"
   REVIEW_PARENT="$(realpath "$REVIEW_PARENT")"
   REVIEW_DIR="$REVIEW_PARENT/workspace"
   REVIEW_TMP="$REVIEW_PARENT/runtime"
@@ -718,8 +718,8 @@ fi
 # ── AI 리뷰 시작 (npm 게이트와 병렬) ─────────────────────────────────────────
 if [[ "$RUN_REVIEW" == 1 && "$review_mode" != "skip" ]]; then
 
-  REVIEW_OUT="$(mktemp -t orider-merge-review)"
-  REVIEW_LOG="$(mktemp -t orider-merge-review-log)"
+  REVIEW_OUT="$(mktemp -t orider-merge-review.XXXXXXXXXX)"
+  REVIEW_LOG="$(mktemp -t orider-merge-review-log.XXXXXXXXXX)"
   REVIEW_OUT="$(realpath "$REVIEW_OUT")"
   REVIEW_LOG="$(realpath "$REVIEW_LOG")"
   REVIEW_PROMPT="$(node scripts/review-policy.mjs "$REVIEW_SCOPE" "${TEST_SCOPE_EVIDENCE:-Vitest --changed origin/$BASE (기본)}")" \
@@ -925,7 +925,7 @@ if [[ "$REVIEW_STARTED" == 1 ]]; then
   else
     die "코드 리뷰 verdict 누락"
   fi
-  REVIEW_RESULT_FILE="$(mktemp -t orider-merge-review-result)"
+  REVIEW_RESULT_FILE="$(mktemp -t orider-merge-review-result.XXXXXXXXXX)"
   cp "$REVIEW_OUT" "$REVIEW_RESULT_FILE"
   rm -f "$REVIEW_OUT" "$REVIEW_LOG"
 else
@@ -989,7 +989,7 @@ fi
 [[ "$REQUIRE_VISUAL_CHECK" == 0 ]] && GATE_NOTES+=("시각 증빙 게이트 생략 (--no-visual-check)")
 [[ "$WAIT_CHECKS" == 0 ]] && GATE_NOTES+=("GitHub 검사 완료 대기 생략 (--no-wait)")
 [[ -n "$TEST_SCOPE_EVIDENCE" ]] && GATE_NOTES+=("테스트 범위 지정: $TEST_SCOPE_EVIDENCE")
-GATE_REPORT="$(mktemp -t orider-merge-gate-report)"
+GATE_REPORT="$(mktemp -t orider-merge-gate-report.XXXXXXXXXX)"
 GATE_HEAD="$HEAD_OID" GATE_BASE="$BASE" GATE_BASE_SHA="$BASE_OID" GATE_TIER_NAME="$GATE_TIER" \
   GATE_RUNNER="$(gh api user --jq .login 2>/dev/null || git config user.name || true)" \
   GATE_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \

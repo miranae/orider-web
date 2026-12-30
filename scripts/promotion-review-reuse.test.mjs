@@ -168,6 +168,14 @@ test("supervised full Vitest reports failure without recording a pass", t => {
   const dir = mkdtempSync(join(tmpdir(), "vitest-promotion-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const script = readFileSync(new URL("./merge-pr.sh", import.meta.url), "utf8");
+  // macOS accepts bare -t prefixes, but GNU mktemp requires a template.
+  writeFileSync(join(dir, "mktemp"), `#!/bin/bash
+if [[ "$1" == -t && "$2" != *XXX* ]]; then
+  echo "mktemp: too few X's in template '$2'" >&2
+  exit 1
+fi
+command -p mktemp "$@"
+`, { mode: 0o755 });
   writeFileSync(join(dir, "npm"), `#!/bin/sh
 echo '{"assertions":["src/a.test.ts:1234"]}' > "$ORIDER_GATE_VITEST_RESULT"
 exit 1
