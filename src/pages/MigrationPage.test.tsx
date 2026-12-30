@@ -157,6 +157,31 @@ describe("MigrationPage", () => {
     expect(screen.queryByRole("button", { name: "누락된 활동 가져오기" })).not.toBeInTheDocument();
   });
 
+  it("shows O-Rider-only activities without offering a repair or deletion", async () => {
+    setCallableResult("stravaMigrationVerify", { data: {
+      totalStrava: 1, totalImported: 2, missingActivityCount: 0, localOnlyActivityCount: 1,
+    } });
+    renderReport();
+    fireEvent.click(await screen.findByRole("button", { name: "누락된 활동 확인" }));
+    expect(await screen.findByText(/O-Rider에만 있는 활동 1개/)).toBeInTheDocument();
+    expect(screen.queryByText(/완벽하게 일치|자동으로 가져올 수 없습니다/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "누락된 활동 가져오기" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the local-only count after importing a different missing activity", async () => {
+    setCallableResult("stravaMigrationVerify", { data: {
+      totalStrava: 2, totalImported: 2, missingActivityCount: 1, localOnlyActivityCount: 1,
+    } });
+    setCallableResult("stravaMigrationFix", { data: { activitiesImported: 1 } });
+    renderReport();
+    fireEvent.click(await screen.findByRole("button", { name: "누락된 활동 확인" }));
+    expect(await screen.findByText(/O-Rider에만 있는 활동 1개/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "누락된 활동 가져오기" }));
+    expect(await screen.findByText("3개")).toBeInTheDocument();
+    expect(screen.getByText(/O-Rider에만 있는 활동 1개/)).toBeInTheDocument();
+    expect(screen.queryByText(/완벽하게 일치/)).not.toBeInTheDocument();
+  });
+
   it("retains legacy exclusions and counts skipped imports after a partial fix", async () => {
     setCallableResult("stravaMigrationVerify", { data: {
       totalStrava: 5, totalImported: 2, missingActivityCount: 2,

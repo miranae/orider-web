@@ -10,6 +10,7 @@ export interface MigrationVerification {
   totalImported: number;
   missingActivityCount: number;
   excludedActivityCount?: number;
+  localOnlyActivityCount?: number;
   nextPage?: number | null;
 }
 

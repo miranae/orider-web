@@ -104,6 +104,10 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
     verifyResult.excludedActivityCount ?? 0,
     verifyResult.totalStrava - verifyResult.totalImported - verifyResult.missingActivityCount,
   ) : 0;
+  const localOnlyCount = verifyResult && verifyResult.nextPage == null ? Math.max(
+    verifyResult.localOnlyActivityCount ?? 0,
+    verifyResult.totalImported + verifyResult.missingActivityCount + excludedCount - verifyResult.totalStrava,
+  ) : 0;
   const [verifying, setVerifying] = useState(false);
 
   const handleSignIn = async () => {
@@ -555,6 +559,11 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
                 {t("userMigration.verifyPartial")}
               </p>
             )}
+            {localOnlyCount > 0 && (
+              <p className="text-[length:var(--fs-sm)] text-[var(--ink-1)]">
+                {t("userMigration.verifyLocalOnly", { count: localOnlyCount })}
+              </p>
+            )}
             {excludedCount > 0 && (
               <p className="text-[length:var(--fs-sm)] text-[var(--ink-1)]">
                 {t("userMigration.verifyExcluded", { count: excludedCount })}
@@ -572,7 +581,7 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
                  </Button>
               </div>
             )}
-            {verifyResult.nextPage == null && verifyResult.missingActivityCount === 0 && excludedCount === 0 &&
+            {verifyResult.nextPage == null && verifyResult.missingActivityCount === 0 && excludedCount === 0 && localOnlyCount === 0 &&
               verifyResult.totalStrava === verifyResult.totalImported && (
               <div className="text-center py-3 text-[length:var(--fs-sm)] font-medium rounded-[var(--r-lg)]" style={{ background: "color-mix(in oklch, var(--lime) 12%, var(--bg-1))", color: "var(--lime)" }}>
                  {t("userMigration.verifyAllMatch")}

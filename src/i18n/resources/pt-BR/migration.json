@@ -67,6 +67,7 @@
     "verifyFix": "Importar atividades faltantes",
     "verifyFixing": "Recuperando...",
     "verifyPartial": "Apenas algumas atividades foram verificadas. Os resultados se referem apenas a essas atividades.",
+    "verifyLocalOnly": "Serão mantidas {{count}} atividades que aparecem apenas no O-Rider.",
     "verifyExcluded": "Atividades excluídas da importação automática: {{count}}",
     "verifyAllMatch": "Todos os dados conferem perfeitamente!",
     "hourSuffix": "h"
