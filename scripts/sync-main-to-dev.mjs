@@ -81,6 +81,9 @@ export const ORIDER_VERIFIED_MAIN_ALIGNMENT = 3;
 // 다르면 dev 에 내용이 실제로 없는 것(미반영·되돌림)이므로 그대로 거부한다.
 function assertMainReflected(repo, main, dev) {
   const git = (...args) => command(repo, 'git', args).stdout.trim();
+  // 트리가 dev 이력의 한 커밋과 같은 main(이력 연결 없이 지나간 승격 squash)은 이미 반영된 것이다.
+  const devTrees = new Set(git('log', '--format=%T', `${main}..${dev}`).split('\n'));
+  if (devTrees.has(git('rev-parse', `${main}^{tree}`))) return;
   const merged = command(repo, 'git', ['merge-tree', '--write-tree', dev, main], undefined, true);
   if (merged.status === 0 && merged.stdout.trim() === git('rev-parse', `${dev}^{tree}`)) return;
   const missing = 'Current dev is missing changes from pre-promotion main';
@@ -88,6 +91,7 @@ function assertMainReflected(repo, main, dev) {
   if (merged.status !== 1) throw new Error(`git merge-tree failed: ${merged.stderr?.trim() || merged.status}`);
   const samePatch = new Set(git('cherry', dev, main).split('\n').filter(line => line.startsWith('- ')).map(line => line.slice(2)));
   const unreflected = git('rev-list', `${dev}..${main}`).split('\n').filter(sha => sha && !samePatch.has(sha)
+    && !devTrees.has(git('rev-parse', `${sha}^{tree}`))
     && !git('log', '--no-merges', '--format=%H', `--grep=^Production-Commit: ${sha}$`, `${main}..${dev}`));
   if (unreflected.length) {
     throw new Error(`${missing}: merging main into dev conflicts and dev has no backport of ${unreflected.join(', ')}. `
@@ -159,9 +163,10 @@ function ensureSnapshot(repo, snapshot) {
 
 /**
  * A snapshot promotion squashes a fixed dev commit into main. When main's tree is exactly that
- * snapshot and dev contains its sources, the production content is already in dev; only the
- * ancestry link is missing. Fixes committed on the snapshot branch are backported to dev first. Build the tree-identical (dev, main) merge that assertPromotionAncestry
- * accepts, without touching any worktree or protected branch.
+ * snapshot and merging main leaves the dev tree unchanged, nothing has to be synchronized.
+ * Fixes committed on the snapshot branch are backported to dev first. Only when the merge is not
+ * a no-op (dev edited promoted lines again) build the tree-identical (dev, main) merge that
+ * assertPromotionAncestry accepts, without touching any worktree or protected branch.
  */
 export function prepareSnapshotAncestry(repo, production, snapshot) {
   if (![production, snapshot].every(value => /^[a-f0-9]{40}$/.test(value))) throw new Error('Exact snapshot SHAs required');
@@ -174,6 +179,9 @@ export function prepareSnapshotAncestry(repo, production, snapshot) {
   if (command(repo, 'git', ['merge-base', '--is-ancestor', production, base], undefined, true).status === 0) return { state: 'already-linked', base };
   const backport = fixes.pinned && prepareFixBackport(repo, production, fixes, base);
   if (backport) return backport;
+  // 승격 엔진의 aligned 와 같은 판정: main 을 병합해도 dev 트리가 그대로면 동기화할 내용이 없다.
+  const merged = command(repo, 'git', ['merge-tree', '--write-tree', base, production], undefined, true);
+  if (merged.status === 0 && merged.stdout.trim() === git('rev-parse', `${base}^{tree}`)) return { state: 'already-aligned', base };
   const name = git('config', 'user.name'), email = git('config', 'user.email');
   if (!name || !email) throw new Error('git user.name/user.email required for the signed-off sync commit');
   const message = `chore: synchronize production promotion ancestry into dev\n\nProduction-Commit: ${production}\nSigned-off-by: ${name} <${email}>\n`;
@@ -219,6 +227,10 @@ function openSnapshotAncestry(production, snapshot) {
   command(repo, 'git', ['fetch', 'origin', '+refs/heads/main:refs/remotes/origin/main', '+refs/heads/dev:refs/remotes/origin/dev', '--quiet']);
   const prepared = prepareSnapshotAncestry(repo, production, snapshot);
   if (prepared.state === 'already-linked') { console.log('Production main is already an ancestor of dev; no sync PR needed.'); return; }
+  if (prepared.state === 'already-aligned') {
+    console.log(`Dev ${prepared.base.slice(0, 12)} already contains production ${production.slice(0, 12)} (merge leaves the dev tree unchanged); no sync PR needed.`);
+    return;
+  }
   if (prepared.state === 'needs-backport') {
     openBackport(repo, production, prepared, `node scripts/sync-main-to-dev.mjs --snapshot-ancestry ${production} ${snapshot}`);
     return;

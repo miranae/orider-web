@@ -8,4 +8,8 @@ Already present deltas (including ordinary promotions) need no backport. This ch
 
 Snapshot ancestry synchronization requires pre-promotion main to be reflected in dev. Normally merging main into dev must leave the dev tree unchanged. If that merge conflicts (dev edited a hotfix line again), each main commit not in dev needs a backport in dev history: a `Production-Commit: <sha>` line (keep it in the squash message) or an identical patch. A clean merge that changes the dev tree is always rejected.
 
+After a snapshot promotion, `merge-pr.sh` skips the `sync/promotion-*` PR when `git merge-tree --write-tree dev main` equals the dev tree (the same check as the promotion engine's `aligned`) and logs why. The next snapshot links main's history itself (`pin --align-fe`, used by both the bot and `scripts/start-promotion-snapshot.sh`). Snapshot fixes and main-only changes are still synchronized.
+
+If dev edits promoted lines again, a later alignment can conflict and the pin fails. Link the latest promotion then, merge the PR through `scripts/merge-pr.sh`, and request the promotion again: `node scripts/sync-main-to-dev.mjs --snapshot-ancestry <latest-main-sha> <head-sha-of-that-promotion-PR>`.
+
 Run `node --test scripts/sync-main-to-dev.test.mjs` and `bash scripts/test-dev-pr-flow.sh` before release-tool changes.
