@@ -28,6 +28,15 @@ it("자동 중계 중에 화면을 끌면 보던 사람을 고른 채 한 번만
   expect(options.onChange.mock.calls[0]![0]).toMatchObject({auto: false, selectedUid: "a", mapMode: "rider"});
 });
 
+it("1위 행이 없어 선두 격차가 비어도 진행값으로 접전을 고른다", async () => {
+  const options = base();
+  const riders = [["b", 2], ["c", 3]].map(([uid, rank]) => ({...rider, uid: uid as string, rank: rank as number, gapToLeaderM: null}));
+  const samples = [["b", 500], ["c", 495]].map(([uid, courseM]) => ({...options.samples[0]!, uid: uid as string, courseM: courseM as number}));
+  const {result} = renderHook(() => useObserver({...options, riders, samples}));
+  // 순환이면 맨 앞(b)을 고른다. 접전은 뒤 사람(c)을 비춘다.
+  await waitFor(() => expect(result.current.autoUid).toBe("c"));
+});
+
 it("받는 동안 코스가 바뀌면 옛 배경을 올리지 않는다", async () => {
   vi.stubGlobal("WebGL2RenderingContext", class {});
   vi.stubGlobal("innerWidth", 1280);

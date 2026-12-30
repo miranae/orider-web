@@ -63,7 +63,8 @@ export function useObserver({enabled, live, course, samples, serverNowMs, positi
       const courseM = new Map(inputs.map(input => [input.uid, input.courseM]));
       const known = new Set(shown.map(r => r.uid));
       const candidates = directorRiders(
-        shown.map(r => ({uid: r.uid, rank: r.rank, gapToLeaderM: r.gapToLeaderM, courseM: courseM.get(r.uid) ?? null,
+        // 서버 1위 행이 없으면 선두 격차가 비므로 접전은 진행값(courseM)으로 판단한다.
+        shown.map(r => ({uid: r.uid, rank: r.rank, gapToLeaderM: r.gapToLeaderM, courseM: courseM.get(r.uid) ?? null, progressM: courseM.get(r.uid) ?? null,
           sampledAtMs: 0, lat: 0, lng: 0, speedMps: null, status: "RIDING" as const})),
         playback.sample(frameNow()).filter(p => known.has(p.uid)), line);
       setShot(previous => direct(previous, candidates, Date.now()));
