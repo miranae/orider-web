@@ -118,3 +118,28 @@
   .coach-surface .coach-page-header:has(+ .plan-record-nav) { margin-bottom: var(--space-1); }
   .coach-surface .plan-record-nav .route-tab-nav a { min-height: 36px; padding-block: var(--space-1); }
 }
+
+/* 종목 선택은 30px 버튼과 위아래 2px 여백으로 표시하고 터치 영역은 44px로 유지한다. */
+.orider-embedded-shell.coach-surface :is(.discipline-tabs, .sport-filter-tabs).ds-toggle-controls--axis {
+  --control-primary-fill: var(--accent);
+  grid-auto-columns: minmax(0, 1fr);
+  overflow: visible;
+  min-height: 0;
+  margin-block: var(--space-2);
+}
+.orider-embedded-shell.coach-surface :is(.discipline-tabs, .sport-filter-tabs) .ds-btn.ds-toggle-button {
+  height: auto;
+  min-height: 30px;
+  padding: 0 var(--space-1);
+  font-size: var(--fs-xs);
+}
+.orider-embedded-shell.coach-surface :is(.discipline-tabs, .sport-filter-tabs) .ds-btn:not(:disabled)::after {
+  height: max(100%, 44px);
+}
+.orider-embedded-shell.coach-surface :is(.discipline-tabs, .sport-filter-tabs) .ds-btn__label {
+  align-items: center;
+  gap: var(--space-1);
+}
+.orider-embedded-shell.coach-surface :is(.discipline-tabs, .sport-filter-tabs) .ds-toggle-button__check {
+  color: currentColor;
+}

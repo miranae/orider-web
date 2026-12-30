@@ -1,3 +1,4 @@
+import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import { isSportUiEnabled } from "../../config/sportFeatures";
 import "./SportFilterTabs.css";
 import { ToggleControls, ToggleButton } from "../../theme/components";
@@ -17,15 +18,16 @@ const TABS = [
   { key: "swim", labelKey: "sportFilter.swim" },
 ] as const;
 
-/** 종목 필터 — DisciplineTabs 와 같은 HIG 세그먼트(한 줄, 텍스트 전용)로 그린다. */
+/** 종목 필터 — DisciplineTabs 와 같은 HIG 세그먼트(한 줄, 선택 표시)로 그린다. */
 export default function SportFilterTabs({ value, onChange, allLabelKey = "label.all" }: SportFilterTabsProps) {
+  const embedded = useEmbeddedMode();
   const { t } = useTranslation("common");
   return (
     <ToggleControls variant="axis" className="sport-filter-tabs" aria-label={t("discipline.selectAria")}>
       {TABS.filter(tab => isSportUiEnabled(tab.key)).map((f) => {
         const active = (isSportUiEnabled(value) ? value : "all") === f.key;
         return (
-          <ToggleButton key={f.key} selected={active} onClick={() => onChange(f.key)}>
+          <ToggleButton key={f.key} selected={active} showCheck={active && embedded} onClick={() => onChange(f.key)}>
             {t(f.key === "all" ? allLabelKey : f.labelKey).replace(/^[🚴🏃🏊]️?\s*/u, "")}
           </ToggleButton>
         );

@@ -11,8 +11,8 @@ import { APP_MENU_EMBED_CAPABILITY, isMenuPage, isPublicMenuPage, type EmbeddedM
 import { useNavigate, useLocation } from "react-router-dom";
 import { DialogProvider } from "../contexts/DialogContext";
 import { ToastProvider, useToast } from "../contexts/ToastContext";
-import { EmbeddedHeaderSportContext, EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "./EmbeddedNavigationContext";
-import { HOST_SPORT_HEADER_CAPABILITY, headerSportFromSearch, headerSportSearch, useHeaderSportGuard, type HeaderSport } from "./sportHeader";
+import { EmbeddedCoachSportContext, EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "./EmbeddedNavigationContext";
+import { HOST_SPORT_HEADER_CAPABILITY, headerSportSearch, useCoachSportSelection, useHeaderSportGuard } from "./sportHeader";
 import {
   clearEmbeddedUrlInvite,
   isEmbeddedMeetingInvitePath,
@@ -733,10 +733,9 @@ export default function EmbeddedBootstrapRoot({
       window.dispatchEvent(new CustomEvent("orider:themechange", { detail: { resolved } }));
     }
   }, [session, liveDark]);
-  // 앱은 헤더 종목을 바꾸면 새 `sport=` 로 화면을 다시 연다 — 처음 연 값이 헤더 종목이다.
-  const [openedSport] = useState<HeaderSport>(() => headerSportFromSearch(location.search));
-  const headerSport = (surfaceKind === "fitness" || surfaceKind === "plan")
-    && session?.hostCapabilities.includes(HOST_SPORT_HEADER_CAPABILITY) ? openedSport : null;
+  const sportSelection = useCoachSportSelection((surfaceKind === "fitness" || surfaceKind === "plan")
+    && !!session?.hostCapabilities.includes(HOST_SPORT_HEADER_CAPABILITY));
+  const headerSport = sportSelection?.sport ?? null;
   const [retryKey, setRetryKey] = useState(0);
   const [hostForeground, setHostForeground] = useState(true);
   const initialTrainingSurface = surfaceKind === "fitness" || surfaceKind === "plan"
@@ -1598,7 +1597,7 @@ export default function EmbeddedBootstrapRoot({
 
   const authorizedSurface = session && (
     <EmbeddedLinkRouter>
-    <EmbeddedHeaderSportContext.Provider value={headerSport}>
+    <EmbeddedCoachSportContext.Provider value={sportSelection}>
     <AuthorizedSurface
       key={sdkViewer?.uid ?? "signed-out"}
       surfaceLoading={surfaceLoading}
@@ -1618,7 +1617,7 @@ export default function EmbeddedBootstrapRoot({
       surfaceKind={surfaceKind}
       trainingSurfaceVisible={selectedTrainingSurface !== null}
     />
-    </EmbeddedHeaderSportContext.Provider>
+    </EmbeddedCoachSportContext.Provider>
     </EmbeddedLinkRouter>
   );
   return (

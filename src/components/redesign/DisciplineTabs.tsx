@@ -1,7 +1,7 @@
-import { useEmbeddedHeaderSport, useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
+import { useEmbeddedCoachSport, useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import { isSportUiEnabled } from "../../config/sportFeatures";
 import "./DisciplineTabs.css";
-import { Chip, ToggleControls, ToggleButton } from "../../theme/components";
+import { ToggleControls, ToggleButton } from "../../theme/components";
 import { useEffect, useMemo, useRef, type KeyboardEvent } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -26,12 +26,11 @@ interface DisciplineTabsProps {
  */
 export default function DisciplineTabs({ value, onChange, includeTri, disabledKeys = [] }: DisciplineTabsProps) {
   const embedded = useEmbeddedMode();
-  const headerSport = useEmbeddedHeaderSport();
+  const coachSport = useEmbeddedCoachSport();
   const { state } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { t } = useTranslation("common");
 
-  // HIG 세그먼트: 텍스트 전용 (아이콘 없음)
   const tabs = useMemo<{ key: Discipline; label: string }[]>(() => {
     const base = [
       { key: "bike" as Discipline, label: t(getDisciplineLabelKey("bike")) },
@@ -53,6 +52,7 @@ export default function DisciplineTabs({ value, onChange, includeTri, disabledKe
 
   const handleClick = (key: Discipline) => {
     if (disabledKeys.includes(key)) return;
+    coachSport?.select(key);
     if (key !== active) {
       track("sport_switch", { from: active, to: key });
       // preferred_sport user_property 의 source — 다음 setUserProperties 호출 시 픽업.
@@ -65,7 +65,7 @@ export default function DisciplineTabs({ value, onChange, includeTri, disabledKe
     } else {
       setSearchParams((prev) => {
         const next = new URLSearchParams(prev);
-        if (key === "bike") {
+        if (key === "bike" && !coachSport) {
           next.delete("sport");
         } else {
           next.set("sport", key);
@@ -93,17 +93,6 @@ export default function DisciplineTabs({ value, onChange, includeTri, disabledKe
     }
   };
 
-  // 앱 헤더가 종목을 정하면 토글은 숨기고 통합을 열고 닫는 버튼만 둔다. 닫으면 헤더 종목으로 돌아간다.
-  if (headerSport) {
-    if (!tabs.some(tab => tab.key === "tri") || disabledKeys.includes("tri")) return null;
-    const integrated = active === "tri";
-    return (
-      <Chip selectable selected={integrated} onClick={() => handleClick(integrated ? headerSport : "tri")}>
-        {t(getDisciplineLabelKey("tri"))}
-      </Chip>
-    );
-  }
-
   return (
     <ToggleControls variant="axis"
       role="tablist"
@@ -114,7 +103,7 @@ export default function DisciplineTabs({ value, onChange, includeTri, disabledKe
         const disabled = disabledKeys.includes(key);
         const isActive = !disabled && active === key;
         return (
-          <ToggleButton selected={isActive}
+          <ToggleButton selected={isActive} showCheck={isActive && embedded}
             key={key}
             ref={(el) => {
               tabRefs.current[idx] = el;
