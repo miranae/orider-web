@@ -183,3 +183,25 @@ describe("separate calculation-weight normalized channel", () => {
     expect(() => validatePowerCurvePeriodsResponse(data, { ...request, includeWeightNormalized: true })).toThrow("invalid_power_curve_periods_response");
   });
 });
+
+it("paces only uncached calls in the same authenticated session", async () => {
+  const auth = { currentUser: { uid: "burst-owner", isAnonymous: false } };
+  const services = { auth, functions: {}, ensureAppCheckReady: vi.fn() } as any;
+  const query = () => loadPowerCurvePeriods(services, auth.currentUser.uid, request);
+  const clock = vi.spyOn(performance, "now").mockReturnValue(100);
+  try {
+    await query();
+    await query();
+    expect(mocks.call).toHaveBeenCalledTimes(1);
+    clearPeriodRequestMemory();
+    clock.mockReturnValue(3900);
+    await query();
+    clearPeriodRequestMemory();
+    clock.mockReturnValue(8200);
+    await expect(query()).rejects.toMatchObject({ delayMs: 1900 });
+    expect(mocks.call).toHaveBeenCalledTimes(2);
+    clock.mockReturnValue(10100);
+    await query();
+    expect(mocks.call).toHaveBeenCalledTimes(3);
+  } finally { clock.mockRestore(); clearPeriodRequestMemory(); }
+});
