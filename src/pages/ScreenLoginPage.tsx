@@ -101,7 +101,7 @@ export default function ScreenLoginPage() {
           <span aria-hidden="true" />
         </div>
         <p className="screen-login-ride">{t("screenLogin.ride")}</p>
-        <p className="screen-login-hint">{t("screenLogin.rideHint")}</p>
+        <Text as="p" variant="body" className="screen-login-hint">{t("screenLogin.rideHint")}</Text>
       </div>
       <div className="screen-login-panel">
         <svg className="screen-login-devices" viewBox="0 0 60 48" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

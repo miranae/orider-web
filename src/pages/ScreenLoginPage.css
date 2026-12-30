@@ -45,17 +45,11 @@
   mask: url("/brand/2026-12-15/wordmark-en-black.svg") center / contain no-repeat;
 }
 .screen-login-ride {
-  font-size: clamp(44px, 5.3vw, 96px);
+  font-size: var(--fs-5xl);
   font-weight: 800;
-  letter-spacing: -.055em;
   line-height: 1.12;
 }
-.screen-login-hint {
-  margin-top: var(--space-4);
-  font-size: clamp(16px, 1.4vw, 22px);
-  color: var(--ink-1);
-  line-height: 1.55;
-}
+.screen-login-hint { margin-top: var(--space-4); }
 .screen-login-panel {
   place-self: center;
   width: min(360px, 100% - 64px);
@@ -73,8 +67,8 @@
     min-height: clamp(215px, 34vh, 360px);
     padding: 72px var(--space-6) var(--space-6);
   }
-  .screen-login-ride { font-size: 34px; }
-  .screen-login-hint { margin-top: var(--space-1-5); font-size: var(--fs-sm); }
+  .screen-login-ride { font-size: var(--fs-3xl); }
+  .screen-login-hint { margin-top: var(--space-1-5); }
   .screen-login-panel { width: min(360px, 100% - 48px); padding-block: 28px; }
 }
 
