@@ -32,6 +32,20 @@ describe("홈 피드 경고 문구를 누르면 해결로", () => {
     expect(screen.queryByRole("button", { name: /필터 초기화/ })).toBeNull();
   });
 
+  it("끝에 슬래시가 없는 홈에서도 언어 경로를 한 번만 붙인다", () => {
+    renderWithProviders(<MobileFeedPage {...base} activities={[]} sportFilter="bike" />,
+      { authenticated: true, route: "/ko" });
+    expect(screen.getByRole("link", { name: "필터나 기간을 바꿔 다시 확인해 보세요." }).getAttribute("href"))
+      .toBe("/ko?sport=all&date=all");
+  });
+
+  it("로그인한 전체 피드 첫 페이지가 비어도 다음 페이지가 있으면 더 보기를 안내한다", () => {
+    renderWithProviders(<MobileFeedPage {...base} activities={[]} feedScope="all" sportFilter="bike" hasMore />,
+      { authenticated: true, route: "/ko" });
+    expect(screen.getByText("더 많은 검색 결과가 있을 수 있어요")).toBeInTheDocument();
+    expect(screen.queryByText("조건에 맞는 활동이 없어요")).toBeNull();
+  });
+
   it("필터가 없는데 범위 때문에 비었으면 필터 설명은 글자로만 둔다", () => {
     renderWithProviders(<MobileFeedPage {...base} activities={[createMockActivity({ type: "ride", userId: "someone" })]} currentUserId="test-uid" feedScope="self" />,
       { authenticated: true, route: "/ko/" });

@@ -475,7 +475,7 @@ export default function MobileFeedPage({
     count: Math.min(firstSearchCount, MOBILE_FEED_RENDER_INITIAL),
     hasMore: Boolean(firstSearchPage?.hasMore) || firstSearchCount > MOBILE_FEED_RENDER_INITIAL,
   });
-  const moreCandidates = !searchActive && effectiveFeedScope === "following" && hasMore;
+  const moreCandidates = !searchActive && hasMore;
   const renderedActivities = filteredActivities.slice(0, renderLimit);
   const cardsLoading = searchActive ? activitySearch!.loading : loading;
   const visibleCards = cardsLoading ? [] : renderedActivities;
