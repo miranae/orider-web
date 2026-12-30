@@ -66,7 +66,7 @@
     "verifyMissingSuffix": "의 활동이 누락되었습니다.",
     "verifyFix": "누락된 활동 가져오기",
     "verifyFixing": "복구 중...",
-    "verifyPartial": "활동 일부만 확인했습니다. 아래 결과는 확인한 활동에만 해당합니다.",
+    "verifyPartial": "활동 일부만 확인했습니다. 누락된 활동이 있으면 먼저 가져온 뒤 다시 확인하면 이어서 확인합니다. 조회 제한이 있으면 1시간 뒤에 다시 시도해 주세요.",
     "verifyLocalOnly": "O-Rider에만 있는 활동 {{count}}개는 그대로 보관합니다.",
     "verifyExcluded": "활동 {{count}}개는 자동으로 가져올 수 없습니다.",
     "verifyAllMatch": "모든 데이터가 완벽하게 일치합니다!",

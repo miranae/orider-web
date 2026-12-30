@@ -6,6 +6,8 @@ import MigrationPage, { calculateMigrationProgressPercent } from "./MigrationPag
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
 
 describe("MigrationPage", () => {
+  beforeEach(() => localStorage.clear());
+
   it("calculates partial migration progress without NaN", () => {
     expect(calculateMigrationProgressPercent({
       totalActivities: 100,
@@ -120,7 +122,7 @@ describe("MigrationPage", () => {
   });
 
   function renderReport(withReport = true) {
-    renderWithProviders(<MigrationPage />, {
+    return renderWithProviders(<MigrationPage />, {
       authenticated: true,
       profile: {
         stravaConnected: true,
@@ -215,6 +217,37 @@ describe("MigrationPage", () => {
     expect(await screen.findByText(/완벽하게 일치/)).toBeInTheDocument();
     expect(screen.queryByText(/일부만 확인/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "누락된 활동 확인" })).not.toBeInTheDocument();
+  });
+
+  it("continues from the next page after fixing, and keeps totals across a reload", async () => {
+    const requests: unknown[] = [];
+    const pages = [
+      { totalStrava: 50, totalImported: 49, missingActivityCount: 1, nextPage: 2 },
+      { totalStrava: 50, totalImported: 48, missingActivityCount: 2, nextPage: 3 },
+      { totalStrava: 50, totalImported: 50, missingActivityCount: 0, nextPage: 3 },
+      { totalStrava: 3, totalImported: 3, missingActivityCount: 0, nextPage: null },
+    ];
+    setCallableImplementation("stravaMigrationVerify", (data) => {
+      requests.push(data);
+      return Promise.resolve({ data: pages[requests.length - 1] });
+    });
+    setCallableResult("stravaMigrationFix", { data: { activitiesImported: 1 } });
+    const verify = async () => fireEvent.click(await screen.findByText("누락된 활동 확인"));
+    const view = renderReport();
+    await verify();
+    fireEvent.click(await screen.findByText("누락된 활동 가져오기"));
+    await waitFor(() => expect(screen.getAllByText("50개")).toHaveLength(2));
+    view.unmount();
+    renderReport();
+    await verify();
+    // 누락이 남은 쪽은 넘어가지 않고 다시 확인한다.
+    await screen.findByText("누락된 활동 가져오기");
+    await verify();
+    await waitFor(() => expect(screen.getAllByText("100개")).toHaveLength(2));
+    await verify();
+    expect(await screen.findByText(/완벽하게 일치/)).toBeInTheDocument();
+    expect(screen.getAllByText("103개")).toHaveLength(2);
+    expect(requests).toEqual([undefined, { page: 2 }, { page: 2 }, { page: 3 }]);
   });
 
   it.each([true, false])("keeps the previous result when rechecking fails (report available: %s)", async (withReport) => {

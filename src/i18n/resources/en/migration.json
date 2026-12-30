@@ -66,7 +66,7 @@
     "verifyMissingSuffix": " are missing.",
     "verifyFix": "Import missing activities",
     "verifyFixing": "Recovering...",
-    "verifyPartial": "Only some activities were checked. These results cover those activities only.",
+    "verifyPartial": "Only some activities have been checked. Import any missing activities, then check again to continue. If you hit the request limit, try again in an hour.",
     "verifyLocalOnly": "Activities kept only in O-Rider: {{count}}",
     "verifyExcluded": "Activities excluded from automatic import: {{count}}",
     "verifyAllMatch": "All data matches perfectly!",

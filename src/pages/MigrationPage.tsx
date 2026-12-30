@@ -4,7 +4,15 @@ import { LogIn } from "lucide-react";
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
 import { useAuth, type AuthContextValue } from "../contexts/AuthContext";
 import { isSignInCancelled } from "../utils/signInCancelled";
-import { useStrava, type MigrationVerification } from "../hooks/useStrava";
+import { useStrava } from "../hooks/useStrava";
+import {
+  accumulateVerification,
+  excludedActivities,
+  loadVerificationProgress,
+  nextVerificationRequest,
+  saveVerificationProgress,
+  type VerificationProgress,
+} from "../utils/migrationVerification";
 import { useToast } from "../contexts/ToastContext";
 import { Button, Card } from "../theme/components";
 import ErrorState from "../components/redesign/states/ErrorState";
@@ -98,12 +106,14 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
   const [signInPending, setSignInPending] = useState(false);
 
   const [step, setStep] = useState<Step | null>(null);
-  const [verifyResult, setVerifyResult] = useState<MigrationVerification | null>(null);
-  // 이전 서버 응답은 복구 대상에 포함되지 않은 활동 수를 따로 주지 않는다.
-  const excludedCount = verifyResult ? Math.max(
-    verifyResult.excludedActivityCount ?? 0,
-    verifyResult.totalStrava - verifyResult.totalImported - verifyResult.missingActivityCount,
-  ) : 0;
+  const [verification, setVerification] = useState<VerificationProgress | null>(
+    () => user ? loadVerificationProgress(user.uid) : null,
+  );
+  const verifyResult = verification?.result ?? null;
+  useEffect(() => {
+    if (user && verification) saveVerificationProgress(user.uid, verification);
+  }, [user, verification]);
+  const excludedCount = verifyResult ? excludedActivities(verifyResult) : 0;
   const localOnlyCount = verifyResult && verifyResult.nextPage == null ? Math.max(
     verifyResult.localOnlyActivityCount ?? 0,
     verifyResult.totalImported + verifyResult.missingActivityCount + excludedCount - verifyResult.totalStrava,
@@ -175,8 +185,9 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
   const handleVerify = async () => {
     setVerifying(true);
     try {
-      const result = await verifyMigration();
-      setVerifyResult(result);
+      const { page, base } = nextVerificationRequest(verification);
+      const result = await verifyMigration(page);
+      setVerification({ result: accumulateVerification(base, result), page, base, savedAt: Date.now() });
     } catch {
       // error is set in hook
     } finally {
@@ -185,15 +196,18 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
   };
 
   const handleFix = async () => {
-    if (!verifyResult) return;
+    if (!verification || !verifyResult) return;
     try {
       const { activitiesImported } = await fixMigration();
       // 검증 이후 삭제되거나 건너뛴 활동은 실제 복구 건수에 포함되지 않는다.
-      setVerifyResult({
-        ...verifyResult,
-        totalImported: verifyResult.totalImported + activitiesImported,
-        missingActivityCount: 0,
-        excludedActivityCount: excludedCount + Math.max(0, verifyResult.missingActivityCount - activitiesImported),
+      setVerification({
+        ...verification,
+        result: {
+          ...verifyResult,
+          totalImported: verifyResult.totalImported + activitiesImported,
+          missingActivityCount: 0,
+          excludedActivityCount: excludedCount + Math.max(0, verifyResult.missingActivityCount - activitiesImported),
+        },
       });
     } catch {
       // error is set in hook
