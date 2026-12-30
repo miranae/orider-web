@@ -5,6 +5,8 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const [commentFile, script, ...filters] = process.argv.slice(2);
+const assertionFile = process.env.ORIDER_VITEST_ASSERTIONS;
+delete process.env.ORIDER_VITEST_ASSERTIONS;
 const maxWorkers = Math.min(4, Math.max(1, Math.floor(availableParallelism() / 2)));
 const reporter = fileURLToPath(new URL("./gate-vitest-reporter.mjs", import.meta.url));
 const directory = mkdtempSync(join(tmpdir(), "orider-gate-vitest-"));
@@ -33,7 +35,11 @@ const ms = duration => Number.isFinite(duration) ? `${Math.round(duration)} ms` 
 function runGate() {
   const initial = run(script, filters);
   if (initial.status === 0) return 0;
-  if (initial.status !== 1 || !initial.report?.length) return initial.status ?? 1;
+  if (initial.status !== 1) return initial.status ?? 1;
+  if (initial.report?.assertions?.length && script === "test:vitest" && !filters.length && assertionFile) {
+    writeFileSync(assertionFile, JSON.stringify(initial.report));
+  }
+  if (!Array.isArray(initial.report) || !initial.report.length) return 1;
 
   writeFileSync(commentFile, "### Vitest 시간 초과 재시도\n\n```text\n");
   let passed = true;
