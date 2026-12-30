@@ -9,11 +9,12 @@ import { courseSportsForChoice, type CourseSportChoice } from "../features/cours
 import { localeTag } from "../utils/localeDate";
 import { LocalizedLink as Link } from "../components/LocalizedLink";
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
-import { doc, getDoc } from "firebase/firestore";
+import { doc } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { firestore, functions } from "../services/firebase";
 import { track, trackActivationStep } from "../services/analytics";
 import { logClientError } from "../services/errorLogger";
+import { getViewerDoc } from "../utils/getViewerDoc";
 import { useAuth } from "../contexts/AuthContext";
 import RouteMap from "../components/RouteMap";
 import ElevationChart from "../components/ElevationChart";
@@ -210,7 +211,7 @@ export default function CreateCoursePage() {
     setStreamRetryable(false);
 
     try {
-      const actDoc = await getDoc(doc(firestore, "activities", aid));
+      const actDoc = await getViewerDoc(doc(firestore, "activities", aid), user?.uid);
       if (!isCurrent()) return;
       if (actDoc.exists()) {
         const d = actDoc.data();
@@ -256,7 +257,7 @@ export default function CreateCoursePage() {
     } finally {
       if (isCurrent()) setLoadingStreams(false);
     }
-  }, [t, tActivity]);
+  }, [t, tActivity, user?.uid]);
 
   // 계정이 바뀌면 이전 계정으로 나간 불러오기 결과를 버린다.
   useEffect(() => { streamLoadGenRef.current += 1; }, [user?.uid]);

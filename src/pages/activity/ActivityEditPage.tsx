@@ -5,9 +5,10 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "re
 import { useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useLocalizedNavigate as useNavigate } from "../../hooks/useLocalizedNavigate";
-import { doc, getDoc, updateDoc } from "firebase/firestore";
+import { doc, updateDoc } from "firebase/firestore";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { logClientError } from "../../services/errorLogger";
+import { getViewerDoc } from "../../utils/getViewerDoc";
 import { useAuth } from "../../contexts/AuthContext";
 import { useToast } from "../../contexts/ToastContext";
 import { useDialog } from "../../contexts/DialogContext";
@@ -146,7 +147,7 @@ export default function ActivityEditPage() {
     const seq = ++loadSeqRef.current;
     setLoadError(null);
     try {
-      const snap = await getDoc(doc(firestore, "activities", activityId));
+      const snap = await getViewerDoc(doc(firestore, "activities", activityId), viewerUid);
       if (seq !== loadSeqRef.current) return;
       if (!snap.exists()) {
         setData(null);
