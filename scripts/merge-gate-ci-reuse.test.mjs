@@ -242,22 +242,14 @@ test("명시적 파일은 Vitest에 전달하고 기존 changed 및 계약 게�
 });
 
 
-test("behind promotion heads stop before fetch, merge or push", () => {
-  const guard = script.split('if [[ "$MERGE_STATE" == "BEHIND" ]]; then')[1]?.split('  log ')[0];
+test("behind heads never trigger a local merge or push", () => {
+  const guard = script.split('elif [[ "$MERGE_STATE" == "BEHIND" ]]; then')[1]?.split("\nfi")[0];
   assert.ok(guard);
-  for (const head of ["main", "dev", "fix/topic"]) {
-    const root = mkdtempSync(join(tmpdir(), "protected-head-"));
-    const output = join(root, "result");
-    try {
-      try {
-        execFileSync("bash", ["-c", `DO_MERGE=1; HEADREF="$TARGET_HEAD"; die() { exit 17; }; ${guard} printf reached > "$RESULT"`], { env: { ...process.env, TARGET_HEAD: head, RESULT: output } });
-        assert.equal(head, "fix/topic");
-        assert.equal(readFileSync(output, "utf8"), "reached");
-      } catch (error) {
-        assert.notEqual(head, "fix/topic");
-        assert.equal(error.status, 17);
-      }
-    } finally { rmSync(root, { recursive: true, force: true }); }
+  assert.doesNotMatch(guard, /git\s+(?:merge|push)\b/);
+  for (const head of ["main", "dev", "fix/topic", "promote/snapshot-123"]) {
+    assert.throws(() => execFileSync("bash", ["-c",
+      `DO_MERGE=1; HEADREF="$TARGET_HEAD"; die() { exit 17; }; ${guard}`],
+      { env: { ...process.env, TARGET_HEAD: head, PINNED_HEAD: "" } }), { status: 17 });
   }
 });
 
