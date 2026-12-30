@@ -41,6 +41,12 @@ export async function verifyBundledRouteControl({ base, origin, fetcher }) {
   try { response = await fetcher(url, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" },
     body: JSON.stringify({ data: {} }), redirect: "error", cache: "no-store", signal: AbortSignal.timeout(20000) }); }
   catch { throw new Error(`bundled missing-route control POST transport failed at ${url}`); }
+  // Go's http.NotFound sends a fixed body and adds nosniff. Reject generic HTML and proxy errors.
+  if (response.status === 404 && response.headers.get("content-type") === "text/plain; charset=utf-8" &&
+      response.headers.get("x-content-type-options") === "nosniff") {
+    if (await response.text() === "404 page not found\n") return;
+    throw new Error(`bundled missing-route control POST unexpected Go response at ${url}`);
+  }
   let body;
   try { body = await response.json(); } catch { throw new Error(`bundled missing-route control POST invalid JSON at ${url}`); }
   if (response.status !== 404 || body?.error !== "unknown-bundle-function") {
