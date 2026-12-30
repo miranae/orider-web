@@ -8,6 +8,7 @@ import { openBackdrop } from "./backdrop";
 import { createCameraRig, type Anchor, type Ground } from "./camera";
 import { blocksView, pickTarget } from "./follow";
 import { bindInput, wheelZooms } from "./input";
+import { changeOutfit } from "./outfit";
 import { createRider, loadModels, type Models, type Rider } from "./rider";
 import { courseMapping, facing, roadAt, slopeAt, turnToward, wrapAlong, type Road } from "./road";
 
@@ -201,11 +202,14 @@ export const mountObserverScene: MountObserverScene = async (host, options) => {
           };
           scene.add(actor.rider.group);
           actors.set(pose.uid, actor);
-        } else if (next && next.outfit !== actor.outfit) {
-          actor.rider.dispose();
-          actor.rider = createRider(next.models, next.outfit);
-          actor.outfit = next.outfit;
-          scene.add(actor.rider.group);
+        } else {
+          const change = changeOutfit(actor.outfit, pose.outfit, next, models!);
+          if (change) {
+            actor.rider.dispose();
+            actor.rider = createRider(change.models, change.outfit);
+            actor.outfit = change.outfit;
+            scene.add(actor.rider.group);
+          }
         }
         actor.pose = Number.isFinite(pose.speedMps) ? pose : { ...pose, speedMps: 0 };
         actor.alongM = wrapAlong(road, toRoadM(pose.courseM));

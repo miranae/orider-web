@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { command, prepareBackport, cleanup, validateExistingBackport, assertPromotionAncestry, prepareSnapshotAncestry } from './sync-main-to-dev.mjs';
 
 function fixture(t) {
@@ -147,6 +148,35 @@ test('snapshot ancestry rebuilds the identical commit on retry', t => {
   const first = prepareSnapshotAncestry(repo, production, snapshot);
   const second = prepareSnapshotAncestry(repo, production, snapshot);
   assert.equal(second.head, first.head);
+});
+
+// main·dev 만 받은 클론. 승격 브랜치에만 있던 스냅샷 객체는 없다.
+function freshClone(t, { repo: origin, git: onOrigin, production }) {
+  // 원격은 머지 뒤 상태다: main 은 운영 squash, 승격 브랜치는 삭제.
+  onOrigin('update-ref', 'refs/heads/main', production);
+  onOrigin('branch', '-D', 'promote');
+  const repo = mkdtempSync(join(tmpdir(), 'snapshot-resume-'));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  const git = (...a) => command(repo, 'git', a).stdout.trim();
+  git('init', '-b', 'work'); git('config', 'user.name', 'QA'); git('config', 'user.email', 'qa@example.invalid');
+  git('remote', 'add', 'origin', pathToFileURL(origin).href);
+  git('fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main', '+refs/heads/dev:refs/remotes/origin/dev');
+  return { repo, git };
+}
+
+test('resume in a clone without the snapshot commit fetches it by SHA', t => {
+  const origin = fixedFixture(t);
+  const { repo, git } = freshClone(t, origin);
+  assert.notEqual(command(repo, 'git', ['cat-file', '-e', origin.snapshot], undefined, true).status, 0);
+  const p = prepareSnapshotAncestry(repo, origin.production, origin.snapshot); t.after(() => cleanup(repo, p));
+  assert.equal(p.state, 'needs-backport');
+  assert.equal(git('diff', '--name-only', `${p.commit}^`, p.commit), 'fix.txt');
+});
+
+test('resume fails with the next step when origin cannot provide the snapshot', t => {
+  const origin = fixedFixture(t);
+  const { repo } = freshClone(t, origin);
+  assert.throws(() => prepareSnapshotAncestry(repo, origin.production, '0'.repeat(40)), /Cannot fetch promoted snapshot 0{40}.*rerun/s);
 });
 
 function alignedFixture(t, count, { sync = true, tamper = false } = {}) {

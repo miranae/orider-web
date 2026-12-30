@@ -54,6 +54,8 @@ export interface Room {
   heartbeatEnabled: boolean;
   /** 끝에서 멈추는 코스. loop 가 아닐 때만 켠다 */
   oneWay: boolean;
+  /** /events: 이 구독의 event_view_diagnostic 보고를 받는다 */
+  spectatorDiagnostics: boolean;
 }
 
 export interface Rules {
@@ -248,6 +250,7 @@ function createBaseRoom(): Room {
     eventId: "",
     heartbeatEnabled: false,
     oneWay: false,
+    spectatorDiagnostics: false,
   };
 }
 
@@ -359,6 +362,14 @@ export const Room: MessageFns<Room> = {
             }
 
             message.oneWay = reader.bool();
+            continue;
+          }
+          case 13: {
+            if (tag !== 104) {
+              break;
+            }
+
+            message.spectatorDiagnostics = reader.bool();
             continue;
           }
         }

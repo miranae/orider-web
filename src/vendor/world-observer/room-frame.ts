@@ -48,6 +48,8 @@ export interface RoomPerson {
 export interface RoomFrame { epoch: number; seq: number; serverTimeMs: number; people: RoomPerson[] }
 export interface RoomInfo {
   epoch: number; courseId: string; lengthM: number; loop: boolean; eventId?: string;
+  /** 서버가 이 구독의 `event_view_diagnostic` 보고를 받는다. */
+  spectatorDiagnostics?: true;
 }
 export interface RosterEntry {
   number: number; kind: RoomRiderKind; uid?: string; ref?: string; bib?: number; jersey?: string;
@@ -75,9 +77,9 @@ export function decodeRoomMessage(data: RoomFrameData, onProblem: RoomProblemHan
   if (!ROOM_VERSIONS.includes(version)) throw new RoomFrameError(`unsupported version ${version}`);
   if (!body) throw new RoomFrameError("empty body");
   if (body.$case === "room") {
-    const {epoch, courseId, lengthM, loop, eventId} = body.value;
+    const {epoch, courseId, lengthM, loop, eventId, spectatorDiagnostics} = body.value;
     return {type: "room", room: {epoch, courseId, lengthM: Number.isFinite(lengthM) && lengthM > 0 ? lengthM : 0, loop,
-      ...(eventId ? {eventId} : {})}};
+      ...(eventId ? {eventId} : {}), ...(spectatorDiagnostics ? {spectatorDiagnostics} : {})}};
   }
   if (body.$case === "roster") {
     const {epoch, full, add, update, remove, viewers, spectatorCount} = body.value;

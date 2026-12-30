@@ -147,6 +147,16 @@ function prepareFixBackport(repo, production, { pinned, main }, dev) {
   }
 }
 
+// 스냅샷은 승격 브랜치가 지워지면 main·dev fetch 로 오지 않으므로 SHA 로 가져온다.
+function ensureSnapshot(repo, snapshot) {
+  const present = () => command(repo, 'git', ['cat-file', '-e', `${snapshot}^{commit}`], undefined, true).status === 0;
+  if (present()) return;
+  const fetched = command(repo, 'git', ['fetch', '--quiet', 'origin', snapshot], undefined, true);
+  if (present()) return;
+  throw new Error(`Cannot fetch promoted snapshot ${snapshot} from origin: ${fetched.stderr?.trim() || 'not a commit'}. `
+    + 'Check the SHA and origin access; if origin no longer has it, rerun from a clone that still holds the commit.');
+}
+
 /**
  * A snapshot promotion squashes a fixed dev commit into main. When main's tree is exactly that
  * snapshot and dev contains its sources, the production content is already in dev; only the
@@ -157,6 +167,7 @@ export function prepareSnapshotAncestry(repo, production, snapshot) {
   if (![production, snapshot].every(value => /^[a-f0-9]{40}$/.test(value))) throw new Error('Exact snapshot SHAs required');
   const git = (...args) => command(repo, 'git', args).stdout.trim();
   if (git('rev-parse', 'origin/main') !== production) throw new Error('Protected main advanced');
+  ensureSnapshot(repo, snapshot);
   if (git('rev-parse', `${production}^{tree}`) !== git('rev-parse', `${snapshot}^{tree}`)) throw new Error('Production tree differs from the promoted snapshot');
   const base = git('rev-parse', 'origin/dev');
   const fixes = verifySnapshotSource(repo, production, snapshot, base);

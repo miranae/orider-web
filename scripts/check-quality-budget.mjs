@@ -39,10 +39,14 @@ const lineCounts = files.map((file) => {
 });
 
 const largest = [...lineCounts].sort((a, b) => b.lines - a.lines)[0];
-const consoleCount = lineCounts.reduce(
-  (sum, item) => sum + (item.text.match(/\bconsole\.(log|warn|error|info|debug)\b/g) || []).length,
-  0,
-);
+// 생성 사본(orider-world 원본)은 여기서 고칠 수 없어 console 수에서 뺀다.
+const VENDOR_COPY = path.join("src", "vendor", "world-observer") + path.sep;
+const consoleCount = lineCounts
+  .filter((item) => !item.file.startsWith(VENDOR_COPY))
+  .reduce(
+    (sum, item) => sum + (item.text.match(/\bconsole\.(log|warn|error|info|debug)\b/g) || []).length,
+    0,
+  );
 // Alert debt means browser-blocking calls; the documented useDialog migration is async UI.
 // Unknown receivers remain counted rather than being treated as approved wrappers.
 const alertCount = lineCounts.reduce(

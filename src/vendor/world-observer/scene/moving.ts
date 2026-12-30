@@ -1,5 +1,5 @@
 /** 시간표대로 구간의 움직이는 면을 옮긴다. 자리·방향·크기는 물체 행렬로, 모양은 꼭짓점을 다시 써서 바꾼다. */
-import { Quaternion, Vector3, type BufferAttribute, type Mesh, type MeshLambertMaterial } from "three";
+import { Quaternion, Vector3, type BufferAttribute, type Material, type Mesh, type MeshLambertMaterial } from "three";
 import { keyAt, sample, type Motion, type Track } from "./motion";
 import { roadAt, type Road } from "./road";
 
@@ -8,6 +8,42 @@ const SHAPE_NEAR_M = 150;
 const UP = new Vector3(0, 1, 0);
 
 type Moving = Pick<Motion, "skin" | "parts" | "tracks">;
+
+/**
+ * 움직이는 면의 재질을 고른다. 색이나 무늬 위치가 움직이는데 부분의 시작 시각이 다르면 시작 시각마다 재질을 나눈다.
+ * 첫 시작 시각은 받은 재질을 그대로 쓰고, 나머지만 복제한다. 복제한 것은 dispose() 로 해제한다.
+ */
+export function createMovingMaterials(motions: Moving[], base: MeshLambertMaterial[], patch: (material: Material) => void) {
+  const copies = new Map<string, MeshLambertMaterial>();
+  return {
+    of(index: number, part?: number) {
+      const shared = base[index]!;
+      const { parts, tracks } = motions[index]!;
+      if (part === undefined || !tracks.some(({ target }) => target === "color" || target === "texture")) return shared;
+      const { startS } = parts![part]!;
+      if (startS === parts![0]!.startS) return shared;
+      const key = `${index} ${startS}`;
+      let copy = copies.get(key);
+      if (!copy) {
+        copies.set(key, copy = shared.clone());
+        if (copy.map && tracks.some(({ target }) => target === "texture")) {
+          copy.map = copy.map.clone();
+          copy.map.needsUpdate = true;
+        }
+        patch(copy);
+      }
+      return copy;
+    },
+    dispose() {
+      copies.forEach((copy, key) => {
+        // 함께 쓰는 무늬는 남긴다.
+        if (copy.map !== base[Number.parseInt(key, 10)]!.map) copy.map?.dispose();
+        copy.dispose();
+      });
+      copies.clear();
+    },
+  };
+}
 
 export function createMoving(
   motions: Moving[], meshes: { index: number; part?: number; mesh: Mesh }[], road: Road,
@@ -52,7 +88,6 @@ export function createMoving(
         else r *= x, g *= y, b *= z, a *= w;
       }
       const material = mesh.material as MeshLambertMaterial;
-      // 재질은 항목마다 하나라 부분마다 시작 시각이 다르면 마지막 부분의 값이 남는다.
       if (motion.tracks.some((track) => track.target === "color")) {
         const gain = motion.skin?.gain ?? 1;
         material.color.setRGB(r * gain, g * gain, b * gain);

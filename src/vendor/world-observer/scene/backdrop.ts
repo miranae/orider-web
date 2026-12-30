@@ -6,7 +6,7 @@ import {
 } from "three";
 import { createFade } from "./fade";
 import type { LevelReply, LevelRequest } from "./level.worker";
-import { createMoving } from "./moving";
+import { createMoving, createMovingMaterials } from "./moving";
 import type { Skin } from "./motion";
 import { levelAt, nextLevel, previousLevel } from "./road";
 import { cubeFaces, type BackdropSky } from "./sky";
@@ -128,6 +128,7 @@ export async function openBackdrop(bytes: ArrayBuffer, onFail: () => void) {
   const fade = createFade();
   let still: MeshLambertMaterial | undefined;
   let materials: MeshLambertMaterial[] = [];
+  let movingMaterials: ReturnType<typeof createMovingMaterials> | undefined;
   let animate: ((alongM: number) => void) | undefined;
   let disposeSky = () => {};
   let scene: Scene | undefined;
@@ -135,6 +136,7 @@ export async function openBackdrop(bytes: ArrayBuffer, onFail: () => void) {
   function clear() {
     shown?.group.removeFromParent();
     shown?.group.traverse((node) => { if (node instanceof Mesh) node.geometry.dispose(); });
+    movingMaterials?.dispose();
     shown = undefined;
     animate = undefined;
   }
@@ -149,6 +151,7 @@ export async function openBackdrop(bytes: ArrayBuffer, onFail: () => void) {
       materials = motions.map(({ skin, tracks }) => skin ? skinMaterial(skin)
         : tracks.some((track) => track.target === "color") ? still!.clone() : still!);
       [...new Set([still, ...materials])].forEach(fade.patch);
+      movingMaterials = createMovingMaterials(motions, materials, fade.patch);
     },
     fade: fade.update,
     /** 보는 자리의 구간을 요청하고, 준비되었으면 바꾼다. */
@@ -159,7 +162,7 @@ export async function openBackdrop(bytes: ArrayBuffer, onFail: () => void) {
       else if (shown?.level !== wanted && scene && still) {
         clear();
         const group = new Group();
-        const meshes = data.moving.map((item) => ({ ...item, mesh: toMesh(item.geometry, materials[item.index]!) }));
+        const meshes = data.moving.map((item) => ({ ...item, mesh: toMesh(item.geometry, movingMaterials!.of(item.index, item.part)) }));
         group.add(toMesh(data.still, still), ...meshes.map((item) => item.mesh));
         animate = createMoving(motions, meshes, road, data.origin);
         scene.add(group);
