@@ -1,3 +1,4 @@
+import type { HeaderSport } from "./sportHeader";
 import { Navigate, useLocation } from "react-router-dom";
 import { createContext, useContext, useEffect, useRef } from "react";
 
@@ -23,9 +24,13 @@ export const useEmbeddedHostCapabilities = () => useContext(EmbeddedHostCapabili
 
 export const HOST_WEB_BACK_CAPABILITY = "host.webBack.v1";
 
-/** 앱 헤더가 정한 종목. 호스트가 `host.sportHeader.v1` 을 알리지 않았으면 null(종목 토글을 그대로 둔다). */
-export const EmbeddedHeaderSportContext = createContext<"bike" | "run" | "swim" | null>(null);
-export const useEmbeddedHeaderSport = () => useContext(EmbeddedHeaderSportContext);
+/** 앱에서 진입한 종목을 기본으로 쓰고, 직접 고른 조회 종목은 코치가 열려 있는 동안 유지한다. */
+export const EmbeddedCoachSportContext = createContext<{
+  sport: HeaderSport;
+  integrated: boolean;
+  select: (sport: HeaderSport | "tri") => void;
+} | null>(null);
+export const useEmbeddedCoachSport = () => useContext(EmbeddedCoachSportContext);
 
 export function useHostWebBack(surface: "clubs" | "courses" | "event") {
   const { pathname } = useLocation();

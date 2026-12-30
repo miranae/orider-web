@@ -283,6 +283,7 @@ import {
 - `ToggleControls variant="metric"`은 44px 체크 토글, `variant="axis"`는 하나의 중립 배경 위에 선택된 면을 올려 보이며
   모든 항목에 실제 44px 이상 타깃을 제공한다. `ToggleButton`은 `selected`를 자동 변경하지 않는다.
   단일 선택/복수 선택 여부와 상태 전이는 호출자가 결정한다. `ToggleNote`는 선택 행의 보조 설명이다.
+- `ToggleControls variant="axis" density="short"`는 짧은 종목명에 사용합니다. 버튼 높이는 최소 30px이고 터치 영역은 44px이므로 위아래에 최소 7px을 확보합니다.
 - 조밀한 터치 표면: 정보가 주인공인 화면(코치)의 셸에 `ds-touch-compact` 클래스를 붙이면 그 안의 `variant="axis"`
   전환이 휴대폰(터치·767px 이하)에서 줄 높이 자동·위아래 8px·버튼 30px로 낮아진다. 머리·묶음 바로 아래 첫 줄은
   `ToggleControls flushTouch`로 그 표면의 휴대폰 위아래 여백을 없앤다. 데스크톱과 다른 화면의 터치 높이는 그대로이며,
