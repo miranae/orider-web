@@ -72,9 +72,39 @@ export function assertPromotionAncestry(repo, base, head, production, branch) {
   return {method:'merge', production, base, head};
 }
 
+// 봇은 이 계약이 있는 스냅샷에서만 main 변경을 자동 반영한다.
+export const ORIDER_VERIFIED_MAIN_ALIGNMENT = 3;
+
+function verifySnapshotSource(repo, production, snapshot, dev) {
+  const git = (...args) => command(repo, 'git', args).stdout.trim();
+  const parents = sha => git('rev-list', '--parents', '-n', '1', sha).split(' ').slice(1);
+  const ancestor = (sha, tip) => command(repo, 'git', ['merge-base', '--is-ancestor', sha, tip], undefined, true).status === 0;
+  if (ancestor(snapshot, dev)) return;
+
+  // 승격 직전 main의 변경이 dev에도 반영돼야 내용 변경 없는 이력 동기화가 가능하다.
+  const [main, extra] = parents(production);
+  if (!main || extra) throw new Error('Expected a single-parent production squash');
+  if (git('merge-tree', '--write-tree', dev, main) !== git('rev-parse', `${dev}^{tree}`)) {
+    throw new Error('Current dev is missing changes from pre-promotion main');
+  }
+  let head = snapshot, newer = main;
+  for (let depth = 0; depth < ORIDER_VERIFIED_MAIN_ALIGNMENT; depth++) {
+    const [previous, aligned, third] = parents(head);
+    if (!aligned || third) break;
+    if (depth === 0 ? aligned !== main : !ancestor(aligned, newer)) throw new Error('Unexpected main alignment parent');
+    if (git('merge-tree', '--write-tree', aligned, previous) !== git('rev-parse', `${head}^{tree}`)) {
+      throw new Error('Snapshot differs from the automatic main merge');
+    }
+    if (ancestor(previous, dev)) return;
+    head = previous;
+    newer = aligned;
+  }
+  throw new Error('Promoted snapshot is not in current dev');
+}
+
 /**
  * A snapshot promotion squashes a fixed dev commit into main. When main's tree is exactly that
- * snapshot and dev still contains the snapshot, the production content is already in dev; only the
+ * snapshot and dev contains its sources, the production content is already in dev; only the
  * ancestry link is missing. Build the tree-identical (dev, main) merge that assertPromotionAncestry
  * accepts, without touching any worktree or protected branch.
  */
@@ -84,7 +114,7 @@ export function prepareSnapshotAncestry(repo, production, snapshot) {
   if (git('rev-parse', 'origin/main') !== production) throw new Error('Protected main advanced');
   if (git('rev-parse', `${production}^{tree}`) !== git('rev-parse', `${snapshot}^{tree}`)) throw new Error('Production tree differs from the promoted snapshot');
   const base = git('rev-parse', 'origin/dev');
-  if (command(repo, 'git', ['merge-base', '--is-ancestor', snapshot, base], undefined, true).status !== 0) throw new Error('Promoted snapshot is not in current dev');
+  verifySnapshotSource(repo, production, snapshot, base);
   if (command(repo, 'git', ['merge-base', '--is-ancestor', production, base], undefined, true).status === 0) return { state: 'already-linked', base };
   const name = git('config', 'user.name'), email = git('config', 'user.email');
   if (!name || !email) throw new Error('git user.name/user.email required for the signed-off sync commit');
