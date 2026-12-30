@@ -11,8 +11,8 @@ import { APP_MENU_EMBED_CAPABILITY, isMenuPage, isPublicMenuPage, type EmbeddedM
 import { useNavigate, useLocation } from "react-router-dom";
 import { DialogProvider } from "../contexts/DialogContext";
 import { ToastProvider, useToast } from "../contexts/ToastContext";
-import { EmbeddedHeaderSportContext, EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "./EmbeddedNavigationContext";
-import { HOST_SPORT_HEADER_CAPABILITY, headerSportFromSearch, headerSportSearch, useHeaderSportGuard, type HeaderSport } from "./sportHeader";
+import { EmbeddedCoachSportContext, EmbeddedHostCapabilitiesContext, EmbeddedNavigationContext } from "./EmbeddedNavigationContext";
+import { HOST_SPORT_HEADER_CAPABILITY, headerSportSearch, useCoachSportSelection, useHeaderSportGuard } from "./sportHeader";
 import {
   clearEmbeddedUrlInvite,
   isEmbeddedMeetingInvitePath,
@@ -733,10 +733,6 @@ export default function EmbeddedBootstrapRoot({
       window.dispatchEvent(new CustomEvent("orider:themechange", { detail: { resolved } }));
     }
   }, [session, liveDark]);
-  // 앱은 헤더 종목을 바꾸면 새 `sport=` 로 화면을 다시 연다 — 처음 연 값이 헤더 종목이다.
-  const [openedSport] = useState<HeaderSport>(() => headerSportFromSearch(location.search));
-  const headerSport = (surfaceKind === "fitness" || surfaceKind === "plan")
-    && session?.hostCapabilities.includes(HOST_SPORT_HEADER_CAPABILITY) ? openedSport : null;
   const [retryKey, setRetryKey] = useState(0);
   const [hostForeground, setHostForeground] = useState(true);
   const initialTrainingSurface = surfaceKind === "fitness" || surfaceKind === "plan"
@@ -801,6 +797,9 @@ export default function EmbeddedBootstrapRoot({
     getAppCheckToken: getEmbeddedAppCheckToken,
   }), [embedded.auth, embedded.functions]);
   const [firestore, setFirestore] = useState(() => embedded.firestore);
+  const sportSelection = useCoachSportSelection((surfaceKind === "fitness" || surfaceKind === "plan")
+    && !!session?.hostCapabilities.includes(HOST_SPORT_HEADER_CAPABILITY), embedded.auth.currentUser?.uid ?? null);
+  const headerSport = sportSelection?.sport ?? null;
   const [, observeSdkViewer] = useState(embedded.auth.currentUser);
   const isSessionApproved = useCallback((viewer: FirebaseServices["auth"]["currentUser"]) =>
     sessionAccepted.current && viewer === controlServices.auth.currentUser
@@ -966,7 +965,7 @@ export default function EmbeddedBootstrapRoot({
     if (sport) next.set("sport", sport);
     const kept = sport ? `?${next}` : "";
     // 아래 종목 되돌리기와 서로 고쳐 쓰지 않게 목적지부터 헤더 종목에 맞춘다.
-    const search = headerSport ? headerSportSearch(kept, surface, headerSport) : kept;
+    const search = headerSport ? headerSportSearch(kept, surface, headerSport, sportSelection?.integrated) : kept;
     const page = embeddedCoachPage(current.get("page"));
     const depth = embeddedNavigationDepth(window.history);
     const refresh = depth > 0 || (page !== null && page !== (surface === "fitness" ? "condition" : "plan"));
@@ -1000,7 +999,7 @@ export default function EmbeddedBootstrapRoot({
   }, [location, navigate, sendNavigationDepth]);
 
   const shownSurface = surfaceSelection.surface ?? surfaceSelection.mounted;
-  useHeaderSportGuard(headerSport, shownSurface);
+  useHeaderSportGuard(headerSport, shownSurface, sportSelection?.integrated);
 
   const handleNavigation = useCallback((event: MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented) return;
@@ -1598,7 +1597,7 @@ export default function EmbeddedBootstrapRoot({
 
   const authorizedSurface = session && (
     <EmbeddedLinkRouter>
-    <EmbeddedHeaderSportContext.Provider value={headerSport}>
+    <EmbeddedCoachSportContext.Provider value={sportSelection}>
     <AuthorizedSurface
       key={sdkViewer?.uid ?? "signed-out"}
       surfaceLoading={surfaceLoading}
@@ -1618,7 +1617,7 @@ export default function EmbeddedBootstrapRoot({
       surfaceKind={surfaceKind}
       trainingSurfaceVisible={selectedTrainingSurface !== null}
     />
-    </EmbeddedHeaderSportContext.Provider>
+    </EmbeddedCoachSportContext.Provider>
     </EmbeddedLinkRouter>
   );
   return (

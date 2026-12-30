@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { command, prepareBackport, cleanup, validateExistingBackport, assertPromotionAncestry, prepareSnapshotAncestry } from './sync-main-to-dev.mjs';
 
 function fixture(t) {
@@ -94,7 +94,8 @@ test('ancestry synchronization preserves both protected parents without changing
   assert.throws(()=>assertPromotionAncestry(repo,base,head,source,branch),/advanced/);
 });
 
-function snapshotFixture(t) {
+// reedit: 고정 뒤 dev 가 승격한 줄을 다시 고친다. 이때만 main 병합이 충돌해 이력 동기화가 필요하다.
+function snapshotFixture(t, { reedit = true } = {}) {
   const repo = mkdtempSync(join(tmpdir(), 'snapshot-ancestry-'));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
   const git = (...a) => command(repo, 'git', a).stdout.trim();
@@ -106,7 +107,9 @@ function snapshotFixture(t) {
   // Squash promotion: main gets the snapshot tree on its own single-parent history.
   const production = command(repo, 'git', ['commit-tree', `${snapshot}^{tree}`, '-p', oldMain], 'promote snapshot\n').stdout.trim();
   git('update-ref', 'refs/remotes/origin/main', production);
-  writeFileSync(join(repo, 'later.txt'), 'merged after the snapshot\n'); git('add', '.'); git('commit', '-m', 'later dev work');
+  writeFileSync(join(repo, 'later.txt'), 'merged after the snapshot\n');
+  if (reedit) writeFileSync(join(repo, 'app.txt'), 'v3\n');
+  git('add', '.'); git('commit', '-m', 'later dev work');
   git('update-ref', 'refs/remotes/origin/dev', 'HEAD');
   return { repo, git, snapshot, production, dev: git('rev-parse', 'HEAD') };
 }
@@ -120,6 +123,33 @@ test('snapshot promotion ancestry keeps later dev work and links exact main', t 
   assert.equal(git('rev-parse', `${p.head}^{tree}`), git('rev-parse', `${dev}^{tree}`));
   assert.match(git('show', '-s', '--format=%B', p.head), /Signed-off-by: QA <qa@example.invalid>/);
   assert.equal(git('rev-parse', 'origin/dev'), dev);
+});
+
+test('no sync PR when merging main leaves the dev tree unchanged', t => {
+  const { repo, git, snapshot, production, dev } = snapshotFixture(t, { reedit: false });
+  assert.equal(prepareSnapshotAncestry(repo, production, snapshot).state, 'already-aligned');
+  // CLI 는 push·gh 호출 없이 이유만 남기고 끝난다.
+  git('update-ref', 'refs/heads/main', production);
+  git('remote', 'add', 'origin', pathToFileURL(repo).href);
+  const script = fileURLToPath(new URL('./sync-main-to-dev.mjs', import.meta.url));
+  const run = command(repo, process.execPath, [script, '--snapshot-ancestry', production, snapshot]);
+  assert.match(run.stdout, /no sync PR needed/);
+  assert.equal(git('ls-remote', '--heads', 'origin', 'sync/*'), '');
+  assert.equal(git('rev-parse', 'origin/dev'), dev);
+});
+
+test('ancestry can still be linked after earlier promotions skipped the sync', t => {
+  const { repo, git, snapshot: first, production: firstMain } = snapshotFixture(t, { reedit: false });
+  // 두 번째 승격: 고정 dev 에 직전 main 을 연결한 스냅샷을 squash 한다.
+  const pinned = git('rev-parse', 'dev');
+  const snapshot = git('commit-tree', `${pinned}^{tree}`, '-p', pinned, '-p', firstMain, '-m', 'align main');
+  const production = git('commit-tree', `${snapshot}^{tree}`, '-p', firstMain, '-m', 'promote again');
+  git('update-ref', 'refs/remotes/origin/main', production);
+  writeFileSync(join(repo, 'app.txt'), 'v3\n'); git('commit', '-am', 'edit promoted line again');
+  git('update-ref', 'refs/remotes/origin/dev', 'HEAD');
+  assert.equal(command(repo, 'git', ['merge-tree', '--write-tree', 'origin/dev', firstMain], undefined, true).status, 1);
+  assert.notEqual(first, pinned);
+  assert.equal(prepareSnapshotAncestry(repo, production, snapshot).state, 'prepared');
 });
 
 test('snapshot ancestry refuses a main tree that is not the promoted snapshot', t => {
@@ -315,4 +345,36 @@ test('a conflicting snapshot fix needs a reviewed backport with the source trail
   writeFileSync(join(repo, 'fix.txt'), 'resolved\n'); git('commit', '-am', 'backport', '-m', `Production-Commit: ${production}`);
   git('update-ref', 'refs/remotes/origin/dev', 'HEAD');
   assert.equal(prepareSnapshotAncestry(repo, production, snapshot).state, 'prepared');
+});
+
+// 동기화를 생략한 승격 뒤 main 에 hotfix 가 들어가고, dev 가 backport 한 다음 승격한 줄을 다시 고친 상태.
+function hotfixedFixture(t, { backport = true } = {}) {
+  const fx = snapshotFixture(t, { reedit: false });
+  const { repo, git, production } = fx;
+  git('checkout', '-b', 'hotfix', production);
+  writeFileSync(join(repo, 'hotfix.txt'), 'main fix\n'); git('add', '.'); git('commit', '-m', 'main hotfix');
+  const main = git('rev-parse', 'HEAD');
+  git('update-ref', 'refs/remotes/origin/main', main);
+  git('checkout', 'dev');
+  if (backport) {
+    writeFileSync(join(repo, 'hotfix.txt'), 'main fix\n'); git('add', '.');
+    git('commit', '-m', 'backport', '-m', `Production-Commit: ${main}`);
+  }
+  writeFileSync(join(repo, 'app.txt'), 'v3\n'); git('commit', '-am', 'edit promoted line again');
+  git('update-ref', 'refs/remotes/origin/dev', 'HEAD');
+  assert.equal(command(repo, 'git', ['merge-tree', '--write-tree', 'origin/dev', main], undefined, true).status, 1);
+  return { ...fx, main, dev: git('rev-parse', 'HEAD') };
+}
+
+test('a backported hotfix on top of the promotion can still be linked', t => {
+  const { repo, git, snapshot, main, dev } = hotfixedFixture(t);
+  const p = prepareSnapshotAncestry(repo, main, snapshot);
+  assert.equal(p.state, 'prepared');
+  assert.deepEqual(git('rev-list', '--parents', '-n', '1', p.head).split(' ').slice(1), [dev, main]);
+  assert.equal(git('rev-parse', `${p.head}^{tree}`), git('rev-parse', `${dev}^{tree}`));
+});
+
+test('a hotfix on top of the promotion that dev lacks is rejected', t => {
+  const { repo, snapshot, main } = hotfixedFixture(t, { backport: false });
+  assert.throws(() => prepareSnapshotAncestry(repo, main, snapshot), /missing changes from post-promotion main/);
 });

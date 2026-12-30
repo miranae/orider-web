@@ -1,6 +1,6 @@
 import { activitySummaryTitle, formatActivityDuration, formatRecordDistance } from "../../utils/activitySummaryFormat";
 import { storedDurationSeconds, useStoredActivitySummaries } from "../../hooks/useStoredActivitySummaries";
-import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
+import { useEmbeddedCoachSport, useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import CoachDetailSection from "../../features/fitness/components/CoachDetailSection";
 import PlanRecordEvidence, { type PlanRecordEntry } from "../../features/training/plan/PlanRecordEvidence";
 import { isSportUiEnabled } from "../../config/sportFeatures";
@@ -8,7 +8,7 @@ import { Button, Text } from "../../theme/components";
 import SportIcon from "../common/SportIcon";
 import GlossaryText from "../common/GlossaryText";
 import { Activity as ActivityIcon, ChevronLeft, ChevronRight } from "lucide-react";
-import { useState, useMemo, useEffect, type ReactNode } from "react";
+import { startTransition, useState, useMemo, useEffect, type ReactNode } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useLocalizedNavigate as useNavigate } from "../../hooks/useLocalizedNavigate";
@@ -80,6 +80,7 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
   const [importParams, setImportParams] = useSearchParams();
   const location = useLocation();
   const embedded = useEmbeddedMode();
+  const coachSport = useEmbeddedCoachSport();
   const embeddedCoach = embedded && /\/embed\/(fitness|plan)\/?$/.test(location.pathname);
   // 기본은 목록(최근 활동). 달력은 view=calendar 로 연다. 옛 view=activities 링크도 목록이다.
   const tab = importParams.get("view") === "calendar" ? "month" : "activity";
@@ -313,6 +314,9 @@ export default function MobileLogPage({ showSportFilter = true, periodReturnSlot
                     onClick={() => {
                       const planCount = plansByDate[key]?.length ?? 0;
                       if (hasPlan && (planCount === 0 || (embeddedCoach && dayActs.length === 0 && planCount === 1))) {
+                        // 코치 선택을 함께 바꾸지 않으면 종목 되돌리기가 다른 종목의 계획을 연다.
+                        const planSport = plannedSports[key];
+                        if (coachSport && planSport) startTransition(() => coachSport.select(planSport));
                         const plan = `/coach/plan?sport=${plannedSports[key] ?? "bike"}&date=${key}`;
                         if (embeddedCoach) navigate(plan, { state: { embeddedCoachBack: "records", embeddedRecordsSearch: location.search } });
                         else navigate(plan);

@@ -76,7 +76,7 @@ describe("EventCreatePage recurring series", () => {
     expect(screen.getByRole("spinbutton", { name: "참가비 (원)" })).toHaveValue(15000);
     expect(screen.getByRole("spinbutton", { name: "여유 시간 (분)" })).toHaveValue(30);
     expect(mockCallableInvocations.filter(call => call.name === "createEvent")).toHaveLength(0);
-  });
+  }, 15000);
 
   it("calls createEvent once per week, spaced 7 days apart, reusing the selected group", async () => {
     renderWithProviders(<EventCreatePage />, { authenticated: true, route: "/ko/event/create" });

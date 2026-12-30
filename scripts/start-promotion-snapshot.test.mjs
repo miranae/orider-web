@@ -41,8 +41,8 @@ esac
     chmodSync(join(root, "gh"), 0o755);
     writeFileSync(env.ORIDER_PROMOTION_PYTHON, `#!/usr/bin/env bash
 set -eu
-[[ "$*" == "-I -m orider_gate.promotion pin FE $(git rev-parse origin/dev) $(git rev-parse origin/main)" ]]
-echo "promote/snapshot-20261230t010000z-\${6:0:8}"
+[[ "$*" == "-I -m orider_gate.promotion pin FE $(git rev-parse origin/dev) $(git rev-parse origin/main) --align-fe" ]]
+echo "promote/snapshot-20261230t010000z-\${6:0:8} $6"
 exit ${rejectPin ? 5 : 0}
 `, { mode: 0o755 });
     const start = () => execFileSync("bash", [script], { cwd: work, env, stdio: "pipe" });
