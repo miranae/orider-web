@@ -22,7 +22,7 @@ export {
   type Box, type LabelPlacer, type LabelRequest, type PlacedLabel, type PlaceArea, type Placement, type Spot,
 } from "./labels";
 export {
-  cacheStorageCache, loadObserverPacks, pendingPackBytes, planObserverPacks, resetObserverPacks,
+  cacheStorageCache, loadObserverPacks, loadPackFile, pendingPackBytes, planObserverPacks, resetObserverPacks,
   type ObserverPackEnv, type ObserverPackRequest, type ObserverPlan, type PackCache, type PlannedFile,
 } from "./packs";
 

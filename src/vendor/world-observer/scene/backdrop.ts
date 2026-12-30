@@ -6,9 +6,11 @@ import {
 } from "three";
 import { createFade } from "./fade";
 import type { LevelReply, LevelRequest } from "./level.worker";
+import { createMoving } from "./moving";
+import type { Skin } from "./motion";
 import { levelAt, nextLevel, previousLevel } from "./road";
 import { cubeFaces, type BackdropSky } from "./sky";
-import type { Geometry, LevelData, Skin } from "./world";
+import type { Geometry, LevelData } from "./world";
 
 const SUN_POSITION = [0.45, 0.8, 0.4] as const;
 /** 지금·다음·직전 구간만 들고 있는다. */
@@ -95,7 +97,7 @@ export async function openBackdrop(bytes: ArrayBuffer, onFail: () => void) {
     worker.terminate();
     throw error;
   });
-  const { road, sky, skins } = opened;
+  const { road, sky, motions } = opened;
 
   const ready = new Map<number, LevelData>();
   const pending = new Set<number>();
@@ -125,7 +127,8 @@ export async function openBackdrop(bytes: ArrayBuffer, onFail: () => void) {
 
   const fade = createFade();
   let still: MeshLambertMaterial | undefined;
-  let textured: MeshLambertMaterial[] = [];
+  let materials: MeshLambertMaterial[] = [];
+  let animate: ((alongM: number) => void) | undefined;
   let disposeSky = () => {};
   let scene: Scene | undefined;
 
@@ -133,6 +136,7 @@ export async function openBackdrop(bytes: ArrayBuffer, onFail: () => void) {
     shown?.group.removeFromParent();
     shown?.group.traverse((node) => { if (node instanceof Mesh) node.geometry.dispose(); });
     shown = undefined;
+    animate = undefined;
   }
 
   return {
@@ -141,8 +145,10 @@ export async function openBackdrop(bytes: ArrayBuffer, onFail: () => void) {
       scene = target;
       disposeSky = addSky(target, sky);
       still = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
-      textured = skins.map(skinMaterial);
-      [still, ...textured].forEach(fade.patch);
+      // 무늬가 없어도 색이 바뀌는 움직임은 자기 재질을 쓴다.
+      materials = motions.map(({ skin, tracks }) => skin ? skinMaterial(skin)
+        : tracks.some((track) => track.target === "color") ? still!.clone() : still!);
+      [...new Set([still, ...materials])].forEach(fade.patch);
     },
     fade: fade.update,
     /** 보는 자리의 구간을 요청하고, 준비되었으면 바꾼다. */
@@ -153,10 +159,13 @@ export async function openBackdrop(bytes: ArrayBuffer, onFail: () => void) {
       else if (shown?.level !== wanted && scene && still) {
         clear();
         const group = new Group();
-        group.add(toMesh(data.still, still), ...data.textured.map((item) => toMesh(item.geometry, textured[item.index]!)));
+        const meshes = data.moving.map((item) => ({ ...item, mesh: toMesh(item.geometry, materials[item.index]!) }));
+        group.add(toMesh(data.still, still), ...meshes.map((item) => item.mesh));
+        animate = createMoving(motions, meshes, road, data.origin);
         scene.add(group);
         shown = { level: wanted, data, group };
       }
+      animate?.(alongM);
       if (data) request((reverse ? previousLevel : nextLevel)(road, wanted));
     },
     /** 지금 보이는 구간. 원점과 높이 격자를 쓴다. */
@@ -166,7 +175,7 @@ export async function openBackdrop(bytes: ArrayBuffer, onFail: () => void) {
       clear();
       ready.clear();
       still?.dispose();
-      textured.forEach((material) => {
+      materials.filter((material) => material !== still).forEach((material) => {
         material.map?.dispose();
         material.dispose();
       });

@@ -24,6 +24,8 @@ export interface ObserverRider {
   rank: number | null;
   /** 서버가 정한 선두와의 격차(m). */
   gapToLeaderM: number | null;
+  /** 서버가 준 코스 진행값(m). 자동 중계의 접전 판단에만 쓰고 화면에 보여 주지 않는다. */
+  progressM?: number | null;
   status: ObserverStatus;
 }
 
@@ -34,6 +36,53 @@ export interface ObserverCourse {
   loop?: boolean;
   /** 결승이 코스 위 이 거리에 있고 한 번만 지날 때만 넣는다. 순환 코스의 결승 장면은 이 값이 있어야 나온다. */
   finishM?: number;
+}
+
+/** 노드 행렬을 그대로 입힐 때 쓴다. 바인드 자세를 곱하지 않는다. */
+export interface ObserverParts {
+  /** 라이더와 자전거 GLB 의 노드 이름. 모르는 이름은 건너뛴다. */
+  names: readonly string[];
+  /** 이름마다 12개. 노드 지역 변환의 3행 4열을 열 우선으로 적고 마지막 3개가 이동이다. */
+  matrices: ArrayLike<number>;
+  shapeNames?: readonly string[];
+  shapeWeights?: ArrayLike<number>;
+}
+
+/** 측정하거나 계산한 움직임. 있으면 속도로 어림한 페달, 바퀴, 기울기 대신 이 값으로 그린다. */
+export interface ObserverMotion {
+  /** 크랭크 각(rad). 0 은 오른발이 맨 위이고, 늘면 앞으로 밟는다. */
+  crankRad: number;
+  /** 누적 이동 거리(m). 바퀴 각을 여기서 만든다. */
+  travelM: number;
+  /** 0 앉음 ~ 1 일어섬 */
+  stand?: number;
+  /** 0 두 발 페달 ~ 1 왼발을 땅에 디딤 */
+  footDown?: number;
+  /** 몸과 자전거의 기울기(rad). 진행 방향 오른쪽이 +. 없으면 속도와 굽음으로 어림한다. */
+  leanRad?: number;
+  /** 고개를 돌린 각(rad). 오른쪽이 +. */
+  gazeYawRad?: number;
+  /** 있으면 코스 거리, 옆 거리, 기울기 대신 이 자리와 방향에 둔다. 배경 도로의 절대 좌표 (동, 고도, -북), 앞은 지역 -z 다. */
+  root?: { position: readonly [number, number, number]; rotation: readonly [x: number, y: number, z: number, w: number] };
+  /** 적힌 노드만 덮어쓴다. frame 이 있으면 적히지 않은 자전거 노드(바퀴, 크랭크)는 frame 을 따라가며 위 값으로 돈다. */
+  parts?: ObserverParts;
+}
+
+/** 주행자 한 명의 모델과 차림. 같은 차림에는 같은 객체를 넘긴다. */
+export interface ObserverOutfit {
+  /** 같은 값이면 같은 파일이다. 읽은 모델을 이 값으로 나눠 쓴다. */
+  model: string;
+  /** 몸 GLB, 그 뒤는 몸의 뼈대를 함께 쓰는 옷 GLB */
+  body: readonly ArrayBuffer[];
+  bike: ArrayBuffer;
+  /** 남길 머리 노드(`hair-*`). 다른 머리는 숨긴다. */
+  hair: string;
+  /** `hair` 재질의 색. sRGB 0~1. */
+  hairColor: readonly [number, number, number];
+  /** 옷이 가리는 노드 */
+  hidden: readonly string[];
+  /** 이 파일들을 읽지 못하면 대신 입는다. */
+  fallback?: ObserverOutfit;
 }
 
 /** 한 화면 프레임에 그릴 주행자. 재생기가 표본 사이를 이어서 만든다. */
@@ -50,6 +99,9 @@ export interface ObserverPose {
   jersey: readonly [number, number, number];
   /** 코스를 거꾸로 달린다. 장면이 라이더와 따라가는 카메라를 돌린다. */
   reverse?: boolean;
+  motion?: ObserverMotion;
+  /** 없으면 장면의 `assets.rider`, `assets.bike` 로 그린다. 읽는 동안에는 지금 모습을 둔다. */
+  outfit?: ObserverOutfit;
 }
 
 /**
@@ -88,12 +140,16 @@ export interface ObserverSceneOptions {
   onLost: (reason: ObserverLostReason) => void;
   /** 전체 화면처럼 페이지 스크롤이 없을 때 true. 휠과 세로 끌기를 장면이 받는다. */
   captureWheel?: boolean;
+  /** 밖에서 볼 때 카메라와 대상 사이를 막는 다른 라이더를 그리지 않는다. 기본은 모두 그린다. */
+  hideBlocking?: boolean;
   /** 여는 중이면 그만두고, 연 뒤면 닫는다. */
   signal?: AbortSignal;
 }
 
 export interface ObserverScene {
   road: ObserverRoad;
+  /** 코스 거리의 도로 중심. `ObserverMotion.root` 를 만들 때 쓴다. */
+  courseAt(courseM: number): { eastM: number; northM: number; upM: number };
   /** 대상이 바뀌면 카메라가 끊기지 않고 옮겨 간다. 멀면(300m 넘게) 바로 바꾼다. */
   setTarget(uid: string | null): void;
   setView(mode: ObserverViewMode): void;

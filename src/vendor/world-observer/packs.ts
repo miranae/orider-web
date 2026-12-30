@@ -59,6 +59,8 @@ export function cacheStorageCache(storage: CacheStorage, origin: string): PackCa
 
 type Pack = Omit<z.infer<typeof packSchema>, "assets"> & {assets: z.infer<typeof assetSchema>[]};
 const catalogs = new Map<string, {at: number; packs: Pack[]}>();
+/** 받는 중인 목록. 목록 조회는 횟수가 제한된다. */
+const listing = new Map<string, Promise<Pack[]>>();
 /** 아래 셋은 `계정:sha256` 으로 찾는다. */
 const inFlight = new Map<string, Promise<ArrayBuffer>>();
 const failures = new Map<string, Error>();
@@ -68,6 +70,7 @@ const keyOf = (userKey: string, sha256: string) => `${userKey}:${sha256}`;
 /** 로그아웃이나 시험에서 메모리에 둔 것을 모두 버린다. */
 export function resetObserverPacks() {
   catalogs.clear();
+  listing.clear();
   inFlight.clear();
   failures.clear();
   memory.clear();
@@ -84,9 +87,15 @@ function remember(key: string, data: ArrayBuffer) {
   }
 }
 
-async function catalogFor(env: ObserverPackEnv, userKey: string): Promise<Pack[]> {
+function catalogFor(env: ObserverPackEnv, userKey: string): Promise<Pack[]> {
   const cached = catalogs.get(userKey);
-  if (cached && Date.now() - cached.at < CATALOG_MS) return cached.packs;
+  if (cached && Date.now() - cached.at < CATALOG_MS) return Promise.resolve(cached.packs);
+  let running = listing.get(userKey);
+  if (!running) listing.set(userKey, running = readCatalog(env, userKey).finally(() => listing.delete(userKey)));
+  return running;
+}
+
+async function readCatalog(env: ObserverPackEnv, userKey: string): Promise<Pack[]> {
   const catalog = catalogSchema.parse(await env.listPacks());
   // 모르는 모양의 팩 하나 때문에 전체를 버리지 않는다.
   const packs = catalog.packs.flatMap(raw => {
@@ -215,20 +224,33 @@ function sharedPack(env: ObserverPackEnv, file: PlannedFile, userKey: string, on
   return started;
 }
 
-export async function loadObserverPacks(env: ObserverPackEnv, plan: ObserverPlan, onProgress: (ratio: number) => void = () => {}): Promise<ObserverAssets> {
+/** 팩 ZIP 에서 파일 하나를 꺼내 해시를 확인한다. */
+async function extract(zipData: ArrayBuffer, file: {file: string; fileSha256: string}) {
   const {default: JSZip} = await import("jszip");
+  const entry = (await JSZip.loadAsync(zipData)).file(file.file);
+  if (!entry) throw new Error("observer-pack/entry");
+  const data = await entry.async("arraybuffer");
+  if (await hex(data) !== file.fileSha256) throw new Error("observer-pack/entry-hash");
+  return data;
+}
+
+/** 게시 목록의 `packId` 팩에서 에셋 하나의 `level` 파일을 받는다. */
+export async function loadPackFile(env: ObserverPackEnv, userKey: string, {packId, assetId, level}: {packId: string; assetId: string; level: number}) {
+  const pack = (await catalogFor(env, userKey)).find(p => p.id === packId);
+  const lod = pack?.assets.find(a => a.id === assetId)?.lods?.find(l => l.level === level);
+  if (!pack || !lod) throw new Error("observer-pack/unlisted");
+  const file: PlannedFile = {role: "rider", packId, version: pack.version, bytes: pack.bytes, sha256: pack.sha256, file: lod.file, fileSha256: lod.sha256};
+  return extract(await sharedPack(env, file, userKey, () => {}), file);
+}
+
+export async function loadObserverPacks(env: ObserverPackEnv, plan: ObserverPlan, onProgress: (ratio: number) => void = () => {}): Promise<ObserverAssets> {
   const assets = {} as ObserverAssets;
   let received = 0;
   for (const file of plan.files) {
-    const zip = await JSZip.loadAsync(await sharedPack(env, file, plan.userKey, count => {
+    assets[file.role] = await extract(await sharedPack(env, file, plan.userKey, count => {
       received += count;
       onProgress(Math.min(1, received / plan.bytes));
-    }));
-    const entry = zip.file(file.file);
-    if (!entry) throw new Error("observer-pack/entry");
-    const data = await entry.async("arraybuffer");
-    if (await hex(data) !== file.fileSha256) throw new Error("observer-pack/entry-hash");
-    assets[file.role] = data;
+    }), file);
   }
   return assets;
 }
