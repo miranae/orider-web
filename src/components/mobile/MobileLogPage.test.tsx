@@ -7,6 +7,7 @@ import { MemoryRouter, useNavigate, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import type { Activity } from "@shared/types";
 import MobileLogPage from "./MobileLogPage";
+import { EmbeddedCoachSportContext } from "../../embedded/EmbeddedNavigationContext";
 
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock("../../hooks/useLocalizedNavigate", () => ({ useLocalizedNavigate: () => navigate }));
@@ -78,6 +79,14 @@ describe("MobileLogPage", () => {
       fireEvent.click(screen.getByTestId("P1-2-2"));
       expect(navigate).toHaveBeenCalledWith("/coach/plan?sport=run&date=2026-09-03");
     } finally { await i18n.changeLanguage("ko"); }
+  });
+
+  it("selects the planned sport in the embedded coach before opening its plan", () => {
+    const select = vi.fn();
+    render(<EmbeddedCoachSportContext.Provider value={{ sport: "bike", integrated: false, select }}><MemoryRouter initialEntries={["/?view=calendar"]}><MobileLogPage activities={[]} plannedDates={["2026-09-03"]} plannedSports={{ "2026-09-03": "run" }} year={2026} month={8} onChangeMonth={vi.fn()} /></MemoryRouter></EmbeddedCoachSportContext.Provider>);
+    fireEvent.click(screen.getByTestId("P1-2-2"));
+    expect(select).toHaveBeenCalledWith("run");
+    expect(navigate).toHaveBeenCalledWith("/coach/plan?sport=run&date=2026-09-03");
   });
 
   it("shows the month count, distance and time tiles above the recent list", () => {
