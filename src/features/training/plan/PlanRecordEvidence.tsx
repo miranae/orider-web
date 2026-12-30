@@ -1,6 +1,8 @@
+import { useEmbeddedCoachSport } from "../../../embedded/EmbeddedNavigationContext";
 import { useAuth } from "../../../contexts/AuthContext";
 import PlanDayLoadComparison from "./PlanDayLoadComparison";
 import PlanPeriodReturn from "./PlanPeriodReturn";
+import { startTransition } from "react";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { planDayKey } from "@shared/training/planDate";
@@ -16,6 +18,7 @@ export default function PlanRecordEvidence({ date, plans, today = planDayKey(Dat
 }) {
   const { t } = useTranslation("training");
   const location = useLocation();
+  const coachSport = useEmbeddedCoachSport();
   const { user } = useAuth();
   if (!plans.length) return <PlanPeriodReturn />;
   const evidence = location.state?.periodEvidence;
@@ -37,7 +40,10 @@ export default function PlanRecordEvidence({ date, plans, today = planDayKey(Dat
       {view.postponedToLocalDate && <Text as="p" variant="caption" tone="secondary" style={{ margin: 0 }}>{t("planRecords.postponedDate", { date: view.postponedToLocalDate })}</Text>}
       <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
         {view.activityLinks.map(link => <LocalizedLink key={link.id} className={buttonClass({ variant: "ghost", size: "sm" })} to={`/activity/${encodeURIComponent(link.id)}`}>{link.kind === "candidate" ? t("planRecords.viewCandidate") : t("today.viewActivity")}</LocalizedLink>)}
-        <LocalizedLink className={buttonClass({ variant: "secondary", size: "sm" })} state={{ periodEvidence: location.state?.periodEvidence, periodReturn: location.state?.periodReturn, comparisonReturn: { pathname: location.pathname, search: location.search, hash: location.hash } }} to={`/coach/plan?sport=${plan.discipline}${view.localDate ? `&date=${view.localDate}` : ""}`}>{t("planRecords.reviewPlan")}</LocalizedLink>
+        <LocalizedLink className={buttonClass({ variant: "secondary", size: "sm" })} state={{ periodEvidence: location.state?.periodEvidence, periodReturn: location.state?.periodReturn, comparisonReturn: { pathname: location.pathname, search: location.search, hash: location.hash } }} onClick={event => {
+          // 코치 선택을 함께 바꾸지 않으면 종목 되돌리기가 다른 종목의 계획을 연다.
+          if (coachSport && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) startTransition(() => coachSport.select(plan.discipline));
+        }} to={`/coach/plan?sport=${plan.discipline}${view.localDate ? `&date=${view.localDate}` : ""}`}>{t("planRecords.reviewPlan")}</LocalizedLink>
       </div>
     </div>)}
     {rows.some(({ view }) => view.linkage !== "confirmed" && !(view.outcome === "rest" && view.linkage === "none")) && <Text as="p" variant="caption" tone="secondary" style={{ margin: 0 }}>{t("planRecords.matchingNote")}</Text>}

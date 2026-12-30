@@ -1,5 +1,6 @@
-import { screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { EmbeddedCoachSportContext } from "../../../embedded/EmbeddedNavigationContext";
 import { renderWithProviders } from "../../../__tests__/utils/renderWithProviders";
 import PlanRecordEvidence from "./PlanRecordEvidence";
 import PlanRecordNavigation from "./PlanRecordNavigation";
@@ -64,4 +65,14 @@ it("keeps the candidate snapshot separate from detail analysis and carries the f
   expect(screen.getByRole("link", { name: "원래 날짜의 수행 비교로 돌아가기" })).toHaveAttribute("href", route);
   fireEvent.click(screen.getByRole("link", { name: "원래 날짜의 수행 비교로 돌아가기" }));
   expect(screen.getByRole("status")).toHaveTextContent("range=90&detail=record-day");
+});
+
+
+it("selects the plan sport in the embedded coach when reviewing that plan", () => {
+  const select = vi.fn();
+  renderWithProviders(<EmbeddedCoachSportContext.Provider value={{ sport: "bike", integrated: false, select }}>
+    <PlanRecordEvidence date="2026-10-14" plans={[{ discipline: "run", workout: "tempo", plannedTSS: 40, plannedDurationMin: 30 }]} />
+  </EmbeddedCoachSportContext.Provider>);
+  fireEvent.click(screen.getByRole("link", { name: /다음 활동 조정/ }));
+  expect(select).toHaveBeenCalledWith("run");
 });
