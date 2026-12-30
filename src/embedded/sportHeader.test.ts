@@ -66,3 +66,11 @@ it("코치를 다시 선택하면 통합을 복원하고 계정이 바뀌면 진
   expect(view.result.current).toMatchObject({ sport: "run", integrated: false });
   expect(headerSportSearch("?sport=tri", "fitness", "run", false)).toBe("?sport=run");
 });
+
+it("화면에서 꺼진 종목은 코치 선택에 담지 않는다", () => {
+  const view = renderHook(() => useCoachSportSelection(true, "a"), {
+    wrapper: ({ children }) => createElement(MemoryRouter, { initialEntries: ["/?sport=run"] }, children),
+  });
+  act(() => view.result.current!.select("swim"));
+  expect(view.result.current).toMatchObject({ sport: "run", integrated: false });
+});
