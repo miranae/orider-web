@@ -100,7 +100,6 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
   const [step, setStep] = useState<Step | null>(null);
   const [verifyResult, setVerifyResult] = useState<MigrationVerification | null>(null);
   // 이전 서버 응답은 복구 대상에 포함되지 않은 활동 수를 따로 주지 않는다.
-  const canVerify = !verifyResult || verifyResult.nextPage != null;
   const excludedCount = verifyResult ? Math.max(
     verifyResult.excludedActivityCount ?? 0,
     verifyResult.totalStrava - verifyResult.totalImported - verifyResult.missingActivityCount,
@@ -109,6 +108,10 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
     verifyResult.localOnlyActivityCount ?? 0,
     verifyResult.totalImported + verifyResult.missingActivityCount + excludedCount - verifyResult.totalStrava,
   ) : 0;
+  // 전체 일치가 확정되기 전에는 다시 확인할 수 있어야 한다.
+  const verifyAllMatch = verifyResult != null && verifyResult.nextPage == null &&
+    verifyResult.missingActivityCount === 0 && excludedCount === 0 && localOnlyCount === 0 &&
+    verifyResult.totalStrava === verifyResult.totalImported;
   const [verifying, setVerifying] = useState(false);
 
   const handleSignIn = async () => {
@@ -170,7 +173,6 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
   };
 
   const handleVerify = async () => {
-    setVerifyResult(null);
     setVerifying(true);
     try {
       const result = await verifyMigration();
@@ -481,7 +483,7 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
                  >
                    {t("userMigration.viewFeed")}
                  </button>
-                 {canVerify && (
+                 {!verifyAllMatch && (
                    <button
                      onClick={handleVerify}
                      disabled={verifying || loading}
@@ -533,7 +535,7 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
             >
               {t("userMigration.viewFeed")}
             </button>
-            {canVerify && (
+            {!verifyAllMatch && (
               <Button variant="outline" onClick={handleVerify} loading={verifying} disabled={loading}>
                 {verifying ? t("userMigration.verifying") : t("userMigration.verify")}
               </Button>
@@ -577,13 +579,12 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
                    <strong>{t("userMigration.verifyMissingCount", { count: verifyResult.missingActivityCount })}</strong>
                    {t("userMigration.verifyMissingSuffix")}
                  </div>
-                 <Button block wrap variant="primary" onClick={handleFix} loading={loading} disabled={verifying}>
-                   {loading ? t("userMigration.verifyFixing") : t("userMigration.verifyFix")}
+                 <Button block wrap variant="primary" onClick={handleFix} loading={loading && !verifying} disabled={verifying}>
+                   {loading && !verifying ? t("userMigration.verifyFixing") : t("userMigration.verifyFix")}
                  </Button>
               </div>
             )}
-            {verifyResult.nextPage == null && verifyResult.missingActivityCount === 0 && excludedCount === 0 && localOnlyCount === 0 &&
-              verifyResult.totalStrava === verifyResult.totalImported && (
+            {verifyAllMatch && (
               <div className="text-center py-3 text-[length:var(--fs-sm)] font-medium rounded-[var(--r-lg)]" style={{ background: "color-mix(in oklch, var(--lime) 12%, var(--bg-1))", color: "var(--lime)" }}>
                  {t("userMigration.verifyAllMatch")}
               </div>

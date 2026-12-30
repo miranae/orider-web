@@ -214,6 +214,29 @@ describe("MigrationPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "누락된 활동 확인" }));
     expect(await screen.findByText(/완벽하게 일치/)).toBeInTheDocument();
     expect(screen.queryByText(/일부만 확인/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "누락된 활동 확인" })).not.toBeInTheDocument();
+  });
+
+  it.each([true, false])("keeps the previous result when rechecking fails (report available: %s)", async (withReport) => {
+    setCallableResult("stravaMigrationVerify", { data: {
+      totalStrava: 3, totalImported: 2, missingActivityCount: 1,
+    } });
+    setCallableResult("stravaMigrationFix", { data: { activitiesImported: 0 } });
+    renderReport(withReport);
+    fireEvent.click(await screen.findByRole("button", { name: "누락된 활동 확인" }));
+    fireEvent.click(await screen.findByRole("button", { name: "누락된 활동 가져오기" }));
+    expect(await screen.findByText(/활동 1개는 자동으로/)).toBeInTheDocument();
+    let reject!: (reason: Error) => void;
+    const response = new Promise((_, fail) => { reject = fail; });
+    setCallableImplementation("stravaMigrationVerify", () => response);
+    fireEvent.click(screen.getByRole("button", { name: "누락된 활동 확인" }));
+    expect(screen.getByRole("button", { name: "확인 중..." })).toBeDisabled();
+    await act(async () => {
+      reject(new Error("rate limited"));
+      await response.catch(() => {});
+    });
+    expect(screen.getByText(/활동 1개는 자동으로/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "누락된 활동 확인" })).toBeEnabled();
   });
 
   it("shows a match after all missing activities were imported", async () => {
