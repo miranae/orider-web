@@ -1,5 +1,7 @@
 // CodeQL과 DCO는 계속 실행하되 로컬 머지 게이트를 차단하지 않는다.
 import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const passing = new Set(['success', 'neutral', 'skipped']);
@@ -93,6 +95,60 @@ function gh(...args) {
   return JSON.parse(execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }));
 }
 
+function latestCiRun(query, api, head, branch) {
+  const { workflow_runs: runs } = query(`${api}/workflows/ci.yml/runs?head_sha=${head}&event=pull_request&per_page=100`);
+  return runs.filter(r => r.path === '.github/workflows/ci.yml' && r.event === 'pull_request'
+    && r.head_sha === head && r.head_branch === branch && r.repository?.id && r.head_repository?.id === r.repository.id)
+    .sort((a, b) => b.id - a.id)[0];
+}
+
+function ciJob(query, api, run, head) {
+  if (!Number.isSafeInteger(run.id) || !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) return null;
+  const { jobs } = query(`${api}/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`);
+  const [job] = jobs;
+  return jobs.length === 1 && job.name === 'check' && job.head_sha === head && job.run_id === run.id
+    && job.run_attempt === run.run_attempt && job.status === 'completed' ? job : null;
+}
+
+function ciPrerequisites(pr, base, head) {
+  return [`Verify snapshot ${pr} ${base} ${head}`, 'Run npm ci', 'Run npm run lint:budget',
+    'Run npm run quality:budget', 'Run npm run check:i18n', 'Run npm run check:deploy-config'];
+}
+
+// 원격 npm test 단독 실패만 봇에 넘긴다. 이 기록으로 통과하거나 머지할 수 없다.
+function reportTestFailure(pr, meta, inputs, query, env) {
+  const { ORIDER_PROMOTION_CI_EVENT: file, ORIDER_PROMOTION_MAIN: main, ORIDER_PROMOTION_BRANCH: branch } = env;
+  const { head, repository, checks, workflows } = inputs;
+  if (env.ORIDER_PROMOTION_SUPERVISED !== '1' || !file || !isAbsolute(file)
+    || repository !== 'miranae/orider-web' || !/^[1-9]\d*$/.test(pr) || !Number.isSafeInteger(Number(pr))
+    || !/^[0-9a-f]{40}$/.test(main) || !/^promote\/snapshot-\d{8}t\d{6}z-[0-9a-f]{8}$/.test(branch)
+    || meta.baseRefName !== 'main' || meta.headRefName !== branch || meta.isCrossRepository !== false
+    || meta.mergeable !== 'MERGEABLE' || !['CLEAN', 'UNSTABLE'].includes(meta.mergeStateStatus)) return;
+  const current = latestWorkflowChecks(checks, workflows, head, repository);
+  const failed = current.filter(c => c.name === 'check' && c.status === 'completed' && c.conclusion === 'failure');
+  if (failed.length !== 1 || evaluateChecks({ ...inputs, checks: current.filter(c => c !== failed[0]) }).state !== 'pass') return;
+  const check = failed[0];
+  const run = authenticatedRun(check, workflows, head, repository);
+  if (run?.path !== '.github/workflows/ci.yml' || run.event !== 'pull_request' || run.head_branch !== branch
+    || run.repository?.full_name !== repository || run.head_repository?.id !== run.repository.id
+    || run.status !== 'completed' || run.conclusion !== 'failure') return;
+  const api = `repos/${repository}/actions`;
+  const get = endpoint => query('api', endpoint);
+  const latest = latestCiRun(get, api, head, branch);
+  if (latest?.id !== run.id || latest.run_attempt !== run.run_attempt || latest.check_suite_id !== run.check_suite_id
+    || latest.repository.id !== run.repository.id || latest.status !== 'completed' || latest.conclusion !== 'failure') return;
+  const job = ciJob(get, api, run, head);
+  if (job?.conclusion !== 'failure' || job.id !== check.id || !Number.isSafeInteger(job.id)
+    || check.details_url !== `https://github.com/${repository}/actions/runs/${run.id}/job/${job.id}`) return;
+  const test = job.steps.findIndex(s => s.name === 'Run npm test');
+  if (test < 0 || job.steps[test].conclusion !== 'failure'
+    || !job.steps.every((s, i) => s.status === 'completed' && (i === test
+      || (s.name !== 'Run npm test' && ['success', 'skipped'].includes(s.conclusion))))
+    || !ciPrerequisites(pr, main, head).every(name => job.steps.slice(0, test).some(s => s.name === name && s.conclusion === 'success'))) return;
+  if (get(`repos/${repository}/git/ref/heads/main`).object.sha !== main) return;
+  writeFileSync(file, JSON.stringify({ pr: Number(pr), main, head, branch, run: run.id }), { flag: 'wx', mode: 0o600 });
+}
+
 // pull_request의 base 정보는 나중에 바뀔 수 있다. 실행 시 고정한 checkout 단계와 같은 시도의 검사까지 대조한다.
 export async function fullCiProof(pr, head, base, branch, {
   query = endpoint => JSON.parse(execFileSync('gh', ['api', endpoint], { encoding: 'utf8', timeout: 15000 })),
@@ -102,10 +158,7 @@ export async function fullCiProof(pr, head, base, branch, {
   const deadline = Date.now() + 300000;
   try {
     for (let attempt = 0; attempt <= 30; attempt++) {
-      const { workflow_runs: runs } = query(`${api}/workflows/ci.yml/runs?head_sha=${head}&event=pull_request&per_page=100`);
-      const [run] = runs.filter(r => r.path === '.github/workflows/ci.yml' && r.event === 'pull_request'
-        && r.head_sha === head && r.head_branch === branch && r.repository?.id && r.head_repository?.id === r.repository.id)
-        .sort((a, b) => b.id - a.id);
+      const run = latestCiRun(query, api, head, branch);
       if (!run) return 'local';
       if (pending.has(run.status)) {
         if (attempt === 30 || Date.now() + 10000 >= deadline) return 'local';
@@ -114,14 +167,9 @@ export async function fullCiProof(pr, head, base, branch, {
       }
       if (run.status !== 'completed') return 'local';
       if (run.conclusion !== 'success') return 'failure';
-      if (!Number.isSafeInteger(run.id) || !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) return 'local';
-      const { jobs } = query(`${api}/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`);
-      const [job] = jobs;
-      if (jobs.length !== 1 || job.name !== 'check' || job.head_sha !== head || job.run_id !== run.id
-        || job.run_attempt !== run.run_attempt || job.status !== 'completed' || job.conclusion !== 'success') return 'local';
-      const required = [`Verify snapshot ${pr} ${base} ${head}`, 'Run npm ci', 'Run npm run lint:budget',
-        'Run npm run quality:budget', 'Run npm run check:i18n', 'Run npm run check:deploy-config',
-        'Run npm test', 'Build (placeholder env — 시크릿 없음, 포크 안전)'];
+      const job = ciJob(query, api, run, head);
+      if (job?.conclusion !== 'success') return 'local';
+      const required = [...ciPrerequisites(pr, base, head), 'Run npm test', 'Build (placeholder env — 시크릿 없음, 포크 안전)'];
       return required.every(name => job.steps.some(step => step.name === name && step.status === 'completed'
         && step.conclusion === 'success')) ? 'success' : 'local';
     }
@@ -131,7 +179,7 @@ export async function fullCiProof(pr, head, base, branch, {
   }
 }
 
-export async function runGate(pr, head, wait, { query = gh, pause = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
+export async function runGate(pr, head, wait, { query = gh, env = process.env, pause = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
   const repository = query('repo', 'view', '--json', 'nameWithOwner').nameWithOwner;
   let unknownReads = 0;
   for (;;) {
@@ -143,10 +191,17 @@ export async function runGate(pr, head, wait, { query = gh, pause = ms => new Pr
       if (!id || workflows[id]) continue;
       workflows[id] = query('api', `repos/${repository}/actions/runs/${id}`);
     }
-    const result = evaluateChecks({ checks, statuses, workflows, head, repository });
-    const meta = query('pr', 'view', pr, '--json', 'state,isDraft,headRefOid,mergeable,mergeStateStatus');
+    const inputs = { checks, statuses, workflows, head, repository };
+    const result = evaluateChecks(inputs);
+    const report = wait && result.state === 'blocked' && env.ORIDER_PROMOTION_SUPERVISED === '1' && env.ORIDER_PROMOTION_CI_EVENT;
+    const fields = 'state,isDraft,headRefOid,mergeable,mergeStateStatus';
+    const meta = query('pr', 'view', pr, '--json', report ? fields + ',baseRefName,headRefName,isCrossRepository' : fields);
     if (meta.headRefOid !== head || meta.state !== 'OPEN' || meta.isDraft !== false) throw new Error('PR 상태 또는 검증한 head 변경');
     console.log(`GitHub 검사: ${result.state}; 비차단 검사(CodeQL·DCO) ${result.ignored.length}개${result.reasons.length ? `; ${result.reasons.join(', ')}` : ''}`);
+    if (report) {
+      try { reportTestFailure(pr, meta, inputs, query, env); }
+      catch { console.error('승격 CI 실패 증거 확인 또는 기록 실패'); }
+    }
     if (result.state === 'blocked' || (result.state === 'pending' && !wait)) throw new Error('비차단 검사(CodeQL·DCO)를 제외한 GitHub 검사 미통과');
     if (result.state === 'pending') {
       await pause(10000);
