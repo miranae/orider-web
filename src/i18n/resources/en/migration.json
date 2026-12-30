@@ -66,6 +66,8 @@
     "verifyMissingSuffix": " are missing.",
     "verifyFix": "Import missing activities",
     "verifyFixing": "Recovering...",
+    "verifyPartial": "Only some activities were checked. These results cover those activities only.",
+    "verifyExcluded": "Activities excluded from automatic import: {{count}}",
     "verifyAllMatch": "All data matches perfectly!",
     "hourSuffix": "h"
   }

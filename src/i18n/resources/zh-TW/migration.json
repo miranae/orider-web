@@ -66,6 +66,8 @@
     "verifyMissingSuffix": "活動遺漏。",
     "verifyFix": "匯入遺漏的活動",
     "verifyFixing": "復原中…",
+    "verifyPartial": "僅檢查了部分活動，結果只涵蓋已檢查的活動。",
+    "verifyExcluded": "有 {{count}} 筆活動無法自動匯入。",
     "verifyAllMatch": "所有資料完全一致！",
     "hourSuffix": "小時"
   }
