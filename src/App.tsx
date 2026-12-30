@@ -103,6 +103,7 @@ const VirtualPowerToolPage = lazyTimed("VirtualPowerToolPage", () => import("./p
 const YearRecapPage = lazyTimed("YearRecapPage", () => import("./pages/YearRecapPage"));
 const OnboardingPage = lazyTimed("OnboardingPage", () => import("./pages/OnboardingPage"));
 const IndoorCourseLinkPage = lazyTimed("IndoorCourseLinkPage", () => import("./pages/IndoorCourseLinkPage"));
+const ScreenLoginPage = lazyTimed("ScreenLoginPage", () => import("./pages/ScreenLoginPage"));
 const NotFoundPage = lazyTimed("NotFoundPage", () => import("./pages/NotFoundPage"));
 const EmbeddedBootstrapRoot = lazyTimed(
   "EmbeddedBootstrapRoot",
@@ -125,6 +126,8 @@ export function AppRoutes() {
         {/* 광고 링크 도착 화면 — 로그인·온보딩으로 돌리지 않게 Layout 밖에 둔다. */}
         <Route path="indoor/:slug?" element={<IndoorCourseLinkPage />} />
         <Route path="live/:eventId" element={<EventLivePage />} />
+        {/* PC 화면 로그인 확인 — 온보딩으로 돌리지 않게 Layout 밖에 둔다. */}
+        <Route path="screen-login" element={<ScreenLoginPage />} />
         <Route path="onboarding" element={<OnboardingPage />} />
         <Route path="embed/activity/:activityId/public" element={<EmbeddedBootstrapRoot surfaceKind="activity-public" />} />
         <Route path="embed/activity/:activityId/analysis" element={<EmbeddedBootstrapRoot surfaceKind="activity-analysis" />} />

@@ -224,6 +224,13 @@ describe("SocialAuthCallbackPage", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("returns a new Strava signup straight to the PC screen login page", async () => {
+    const returnTo = "/screen-login?state=abcdefgh12345678";
+    mocks.complete.mockResolvedValue({ mode: "login", provider: "strava", token: "custom-token", isNewUser: true, returnTo });
+    render(<SocialAuthCallbackPage />);
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith(returnTo, { replace: true }));
+  });
+
   it("sends only new Strava signup through onboarding before import guidance and preserves the original destination", async () => {
     mocks.complete.mockResolvedValue({ mode: "login", provider: "strava", token: "custom-token", isNewUser: true, returnTo: "/group/abc?tab=rides#today" });
     render(<SocialAuthCallbackPage />);

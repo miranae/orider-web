@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { signInWithCustomToken } from "firebase/auth";
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
+import { stripLangPrefix } from "../i18n/detector";
 import { cancelMeetingInviteSocialLogin, completeMeetingInviteSocialLogin } from "../features/group/meetingInviteEntry";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
@@ -167,7 +168,9 @@ export default function SocialAuthCallbackPage() {
           // 원래 화면으로 돌아가도 알림 문구를 누르면 Strava 연결 화면으로 간다.
           showToast(t("socialCallback.stravaSyncReauth"), "info", { resolve: { to: "/settings/connections" } });
         }
-        const target = !meetingLogin && result.mode === "login" && result.provider === "strava" && result.isNewUser
+        // PC 화면 로그인은 가입 안내를 거치지 않고 확인 화면으로 돌아간다.
+        const forScreen = stripLangPrefix(returnTo).startsWith("/screen-login");
+        const target = !forScreen && !meetingLogin && result.mode === "login" && result.provider === "strava" && result.isNewUser
           ? `/onboarding?${new URLSearchParams({ stravaSignup: "1", returnTo: stravaSignupGuidancePath(returnTo) })}`
           : returnTo;
         navigate(target, { replace: true });
