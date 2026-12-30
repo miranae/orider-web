@@ -12,4 +12,6 @@ After a snapshot promotion, `merge-pr.sh` skips the `sync/promotion-*` PR when `
 
 If dev edits promoted lines again, a later alignment can conflict and the pin fails. Link the latest promotion then, merge the PR through `scripts/merge-pr.sh`, and request the promotion again: `node scripts/sync-main-to-dev.mjs --snapshot-ancestry <latest-main-sha> <head-sha-of-that-promotion-PR>`.
 
+The same command works when hotfixes landed on main after that promotion: pass the hotfix main SHA and the promotion PR head. Each hotfix must already be in dev (backport it first with `node scripts/sync-main-to-dev.mjs <hotfix-squash-sha>`, or merge a reviewed dev PR with a `Production-Commit: <sha>` line). If dev edited a hotfix line again, that line or an identical patch is the evidence; a hotfix that is missing or reverted on dev is rejected.
+
 Run `node --test scripts/sync-main-to-dev.test.mjs` and `bash scripts/test-dev-pr-flow.sh` before release-tool changes.
