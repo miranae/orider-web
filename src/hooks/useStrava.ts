@@ -5,6 +5,15 @@ import { getRuntimeConfig } from "../services/runtimeConfig";
 import { track } from "../services/analytics";
 import { logClientError } from "../services/errorLogger";
 
+export interface MigrationVerification {
+  totalStrava: number;
+  totalImported: number;
+  missingActivityCount: number;
+  excludedActivityCount?: number;
+  localOnlyActivityCount?: number;
+  nextPage?: number | null;
+}
+
 export function useStrava() {
   const { functions } = useFirebaseServices();
   const [loading, setLoading] = useState(false);
@@ -165,11 +174,7 @@ export function useStrava() {
     try {
       const fn = httpsCallable(functions, "stravaMigrationVerify", { timeout: 300_000 });
       const result = await fn();
-      return result.data as {
-        totalStrava: number;
-        totalImported: number;
-        missingActivityCount: number;
-      };
+      return result.data as MigrationVerification;
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Verification failed";
       setError(msg);

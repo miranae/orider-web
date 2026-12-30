@@ -2,11 +2,11 @@ import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { LogIn } from "lucide-react";
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
-import { useAuth } from "../contexts/AuthContext";
+import { useAuth, type AuthContextValue } from "../contexts/AuthContext";
 import { isSignInCancelled } from "../utils/signInCancelled";
-import { useStrava } from "../hooks/useStrava";
+import { useStrava, type MigrationVerification } from "../hooks/useStrava";
 import { useToast } from "../contexts/ToastContext";
-import { Card } from "../theme/components";
+import { Button, Card } from "../theme/components";
 import ErrorState from "../components/redesign/states/ErrorState";
 import LoadingSkeleton from "../components/redesign/states/LoadingSkeleton";
 import { ICON_SIZE } from "../theme/tokens/icon";
@@ -85,19 +85,33 @@ function StepIndicator({ current, steps }: { current: number; steps: string[] })
 }
 
 export default function MigrationPage() {
+  const auth = useAuth();
+  return <MigrationSession key={auth.user?.uid} auth={auth} />;
+}
+
+function MigrationSession({ auth }: { auth: AuthContextValue }) {
   const { t } = useTranslation("migration");
   const navigate = useNavigate();
-  const { user, profile, profileLoading, loading: authLoading, signIn } = useAuth();
+  const { user, profile, profileLoading, loading: authLoading, signIn } = auth;
   const { showToast } = useToast();
   const { connectStrava, startMigration, cancelMigration, verifyMigration, fixMigration, loading, error } = useStrava();
   const [signInPending, setSignInPending] = useState(false);
 
   const [step, setStep] = useState<Step | null>(null);
-  const [verifyResult, setVerifyResult] = useState<{
-    totalStrava: number;
-    totalImported: number;
-    missingActivityCount: number;
-  } | null>(null);
+  const [verifyResult, setVerifyResult] = useState<MigrationVerification | null>(null);
+  // 이전 서버 응답은 복구 대상에 포함되지 않은 활동 수를 따로 주지 않는다.
+  const excludedCount = verifyResult ? Math.max(
+    verifyResult.excludedActivityCount ?? 0,
+    verifyResult.totalStrava - verifyResult.totalImported - verifyResult.missingActivityCount,
+  ) : 0;
+  const localOnlyCount = verifyResult && verifyResult.nextPage == null ? Math.max(
+    verifyResult.localOnlyActivityCount ?? 0,
+    verifyResult.totalImported + verifyResult.missingActivityCount + excludedCount - verifyResult.totalStrava,
+  ) : 0;
+  // 전체 일치가 확정되기 전에는 다시 확인할 수 있어야 한다.
+  const verifyAllMatch = verifyResult != null && verifyResult.nextPage == null &&
+    verifyResult.missingActivityCount === 0 && excludedCount === 0 && localOnlyCount === 0 &&
+    verifyResult.totalStrava === verifyResult.totalImported;
   const [verifying, setVerifying] = useState(false);
 
   const handleSignIn = async () => {
@@ -159,7 +173,6 @@ export default function MigrationPage() {
   };
 
   const handleVerify = async () => {
-    setVerifyResult(null);
     setVerifying(true);
     try {
       const result = await verifyMigration();
@@ -172,9 +185,16 @@ export default function MigrationPage() {
   };
 
   const handleFix = async () => {
+    if (!verifyResult) return;
     try {
-      await fixMigration();
-      setVerifyResult(null);
+      const { activitiesImported } = await fixMigration();
+      // 검증 이후 삭제되거나 건너뛴 활동은 실제 복구 건수에 포함되지 않는다.
+      setVerifyResult({
+        ...verifyResult,
+        totalImported: verifyResult.totalImported + activitiesImported,
+        missingActivityCount: 0,
+        excludedActivityCount: excludedCount + Math.max(0, verifyResult.missingActivityCount - activitiesImported),
+      });
     } catch {
       // error is set in hook
     }
@@ -463,10 +483,10 @@ export default function MigrationPage() {
                  >
                    {t("userMigration.viewFeed")}
                  </button>
-                 {!verifyResult && (
+                 {!verifyAllMatch && (
                    <button
                      onClick={handleVerify}
-                     disabled={verifying}
+                     disabled={verifying || loading}
                      className={`px-6 py-3 border-2 border-[var(--lime)] text-[var(--lime)] font-bold rounded-[var(--r-xl)] hover:bg-[var(--lime)]/10 transition-colors disabled:opacity-60 ${verifying ? 'cursor-wait' : ''}`}
                    >
                      {verifying ? (
@@ -495,49 +515,6 @@ export default function MigrationPage() {
                 </div>
               </div>
            </Section>
-
-           {verifyResult && (
-             <Section className="p-6">
-                <h3 className="font-bold text-[var(--ink-0)] mb-4 flex items-center gap-2">
-                  {t("userMigration.verifyTitle")}
-                </h3>
-                <div className="space-y-4">
-                  <div className="flex justify-between text-[length:var(--fs-sm)] border-b border-[var(--line-soft)] pb-2">
-                     <span className="text-[var(--ink-2)]">{t("userMigration.verifyStravaActivities")}</span>
-                     <span className="font-medium">{t("userMigration.verifyCountUnit", { count: verifyResult.totalStrava })}</span>
-                  </div>
-                  <div className="flex justify-between text-[length:var(--fs-sm)] border-b border-[var(--line-soft)] pb-2">
-                     <span className="text-[var(--ink-2)]">{t("userMigration.verifyImportedActivities")}</span>
-                     <span className="font-medium text-[var(--ink-0)]">{t("userMigration.verifyCountUnit", { count: verifyResult.totalImported })}</span>
-                  </div>
-                  {verifyResult.missingActivityCount > 0 ? (
-                    <div className="p-4 rounded-[var(--r-lg)] space-y-3" style={{ background: "color-mix(in oklch, var(--amber) 12%, var(--bg-1))" }}>
-                       <div className="text-[length:var(--fs-sm)]" style={{ color: "var(--ink-1)" }}>
-                         {t("userMigration.verifyMissingPrefix")}
-                         <strong>{t("userMigration.verifyMissingCount", { count: verifyResult.missingActivityCount })}</strong>
-                         {t("userMigration.verifyMissingSuffix")}
-                       </div>
-                       <button
-                         onClick={handleFix}
-                         disabled={loading}
-                         className={`w-full py-2.5 bg-[var(--amber)] text-[var(--primary-fg)] font-bold rounded-[var(--r-lg)] hover:opacity-90 transition-opacity text-[length:var(--fs-sm)] ${loading ? 'cursor-wait' : ''}`}
-                       >
-                         {loading ? (
-                           <span className="flex items-center justify-center gap-2">
-                             <Spinner />
-                             {t("userMigration.verifyFixing")}
-                           </span>
-                         ) : t("userMigration.verifyFix")}
-                       </button>
-                    </div>
-                  ) : (
-                    <div className="text-center py-3 text-[length:var(--fs-sm)] font-medium rounded-[var(--r-lg)]" style={{ background: "color-mix(in oklch, var(--lime) 12%, var(--bg-1))", color: "var(--lime)" }}>
-                       {t("userMigration.verifyAllMatch")}
-                    </div>
-                  )}
-                </div>
-             </Section>
-           )}
         </div>
       )}
       {step === "report" && !report && (
@@ -558,20 +535,62 @@ export default function MigrationPage() {
             >
               {t("userMigration.viewFeed")}
             </button>
-            <button
-              onClick={handleVerify}
-              disabled={verifying}
-              className={`px-6 py-3 border-2 border-[var(--lime)] text-[var(--lime)] font-bold rounded-[var(--r-xl)] hover:bg-[var(--lime)]/10 transition-colors disabled:opacity-60 ${verifying ? 'cursor-wait' : ''}`}
-            >
-              {verifying ? (
-                <span className="flex items-center gap-2">
-                  <Spinner />
-                  {t("userMigration.verifying")}
-                </span>
-              ) : t("userMigration.verify")}
-            </button>
+            {!verifyAllMatch && (
+              <Button variant="outline" onClick={handleVerify} loading={verifying} disabled={loading}>
+                {verifying ? t("userMigration.verifying") : t("userMigration.verify")}
+              </Button>
+            )}
           </div>
         </Section>
+      )}
+      {step === "report" && verifyResult && (
+        <Card aria-live="polite">
+          <h3 className="font-bold text-[var(--ink-0)] mb-4 flex items-center gap-2">
+            {t("userMigration.verifyTitle")}
+          </h3>
+          <div className="space-y-4">
+            <div className="flex justify-between text-[length:var(--fs-sm)] border-b border-[var(--line-soft)] pb-2">
+               <span className="text-[var(--ink-2)]">{t("userMigration.verifyStravaActivities")}</span>
+               <span className="font-medium">{t("userMigration.verifyCountUnit", { count: verifyResult.totalStrava })}</span>
+            </div>
+            <div className="flex justify-between text-[length:var(--fs-sm)] border-b border-[var(--line-soft)] pb-2">
+               <span className="text-[var(--ink-2)]">{t("userMigration.verifyImportedActivities")}</span>
+               <span className="font-medium text-[var(--ink-0)]">{t("userMigration.verifyCountUnit", { count: verifyResult.totalImported })}</span>
+            </div>
+            {verifyResult.nextPage != null && (
+              <p className="text-[length:var(--fs-sm)] text-[var(--ink-1)]">
+                {t("userMigration.verifyPartial")}
+              </p>
+            )}
+            {localOnlyCount > 0 && (
+              <p className="text-[length:var(--fs-sm)] text-[var(--ink-1)]">
+                {t("userMigration.verifyLocalOnly", { count: localOnlyCount })}
+              </p>
+            )}
+            {excludedCount > 0 && (
+              <p className="text-[length:var(--fs-sm)] text-[var(--ink-1)]">
+                {t("userMigration.verifyExcluded", { count: excludedCount })}
+              </p>
+            )}
+            {verifyResult.missingActivityCount > 0 && (
+              <div className="p-4 rounded-[var(--r-lg)] space-y-3" style={{ background: "color-mix(in oklch, var(--amber) 12%, var(--bg-1))" }}>
+                 <div className="text-[length:var(--fs-sm)]" style={{ color: "var(--ink-1)" }}>
+                   {t("userMigration.verifyMissingPrefix")}
+                   <strong>{t("userMigration.verifyMissingCount", { count: verifyResult.missingActivityCount })}</strong>
+                   {t("userMigration.verifyMissingSuffix")}
+                 </div>
+                 <Button block wrap variant="primary" onClick={handleFix} loading={loading && !verifying} disabled={verifying}>
+                   {loading && !verifying ? t("userMigration.verifyFixing") : t("userMigration.verifyFix")}
+                 </Button>
+              </div>
+            )}
+            {verifyAllMatch && (
+              <div className="text-center py-3 text-[length:var(--fs-sm)] font-medium rounded-[var(--r-lg)]" style={{ background: "color-mix(in oklch, var(--lime) 12%, var(--bg-1))", color: "var(--lime)" }}>
+                 {t("userMigration.verifyAllMatch")}
+              </div>
+            )}
+          </div>
+        </Card>
       )}
     </div>
   );
