@@ -190,6 +190,46 @@ test('alignment refuses to hide main changes missing from dev', t => {
   assert.throws(() => prepareSnapshotAncestry(repo, production, snapshot), /missing changes/);
 });
 
+function backportedThenEdited(t, backport) {
+  const fx = alignedFixture(t, 1, { sync: false });
+  const { repo, git, main } = fx;
+  backport(fx);
+  writeFileSync(join(repo, 'hotfix-0.txt'), 'edited again on dev\n');
+  git('commit', '-am', 'later edit of the hotfix line');
+  git('update-ref', 'refs/remotes/origin/dev', 'HEAD');
+  assert.equal(command(repo, 'git', ['merge-tree', '--write-tree', 'origin/dev', main], undefined, true).status, 1);
+  return fx;
+}
+
+test('a cherry-picked hotfix stays reflected after dev edits the same line', t => {
+  const { repo, production, snapshot } = backportedThenEdited(t, ({ git, main }) => git('cherry-pick', main));
+  assert.equal(prepareSnapshotAncestry(repo, production, snapshot).state, 'prepared');
+});
+
+test('a reviewed backport with its source trailer stays reflected after later edits', t => {
+  const { repo, production, snapshot } = backportedThenEdited(t, ({ repo, git, main }) => {
+    writeFileSync(join(repo, 'hotfix-0.txt'), 'manually resolved fix\n');
+    git('add', '.'); git('commit', '-m', 'backport', '-m', `Production-Commit: ${main}`);
+  });
+  assert.equal(prepareSnapshotAncestry(repo, production, snapshot).state, 'prepared');
+});
+
+test('a conflicting dev edit without a backport is rejected and names the main commit', t => {
+  const { repo, git, production, snapshot, main } = alignedFixture(t, 1, { sync: false });
+  writeFileSync(join(repo, 'hotfix-0.txt'), 'unrelated dev content\n');
+  git('add', '.'); git('commit', '-m', 'dev only');
+  git('update-ref', 'refs/remotes/origin/dev', 'HEAD');
+  assert.throws(() => prepareSnapshotAncestry(repo, production, snapshot), new RegExp(`conflicts.*${main}`));
+});
+
+test('a reverted backport is still treated as missing', t => {
+  const { repo, git, production, snapshot, main } = alignedFixture(t, 1, { sync: false });
+  git('cherry-pick', main);
+  git('revert', '--no-edit', 'HEAD');
+  git('update-ref', 'refs/remotes/origin/dev', 'HEAD');
+  assert.throws(() => prepareSnapshotAncestry(repo, production, snapshot), /missing changes/);
+});
+
 test('alignment requires a squash on exactly the main parent of the snapshot', t => {
   const { repo, git, snapshot, main } = alignedFixture(t, 1);
   const check = (...parents) => {
