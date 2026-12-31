@@ -33,5 +33,7 @@
   "overviewNow": "지금 {{total}}명",
   "overviewEmpty": "지금 타는 사람이 있는 코스가 없습니다",
   "filterAll": "전체",
-  "filterRiding": "라이딩"
+  "filterRiding": "라이딩",
+  "riderFallback": "라이더",
+  "mapLabel": "{{course}} 라이더 위치 지도"
 }

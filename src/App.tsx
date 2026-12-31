@@ -217,6 +217,8 @@ export function AppRoutes() {
           <Route path="segment/:segmentId" element={<SegmentPage />} />
           {/* 탐색 — explore/courses·explore/segments 는 Layout에서 직접 렌더: element={null} 유지 필수 (변경 시 이중 렌더) */}
           <Route path="explore/courses" element={null} />
+          <Route path="explore/courses/live" element={<VoiceRoomPage />} />
+          <Route path="explore/courses/live/:courseId" element={<VoiceRoomPage />} />
           <Route path="explore/segments" element={null} />
           <Route path="explore/segments/leaderboard" element={<LegacyRedirect to="/explore/segments" />} />
           <Route path="explore/events" element={<EventsPage />} />

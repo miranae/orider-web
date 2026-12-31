@@ -33,5 +33,7 @@
   "overviewNow": "Riding now: {{total}}",
   "overviewEmpty": "No courses are being ridden right now",
   "filterAll": "All",
-  "filterRiding": "Riding"
+  "filterRiding": "Riding",
+  "riderFallback": "Rider",
+  "mapLabel": "Rider map for {{course}}"
 }

@@ -359,7 +359,7 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
           {t("subtitle")}
         </p>
         {!embedded && !embeddedMode && worldHttpOrigin(services.auth?.app?.options.projectId) && (
-          <Link data-testid="course-live-riders" to="/voice-room" className={buttonClass({ variant: "secondary" })} style={{ marginTop: "var(--space-2)" }}>
+          <Link data-testid="course-live-riders" to="/explore/courses/live" className={buttonClass({ variant: "secondary" })} style={{ marginTop: "var(--space-2)" }}>
             {t("liveRiders")}
           </Link>
         )}

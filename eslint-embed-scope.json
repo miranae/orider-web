@@ -723,6 +723,7 @@
   "src/features/trainingDecision/useTrainingProposalController.ts",
   "src/features/trainingHub/TrainingHubOpportunityPanel.tsx",
   "src/features/trainingHub/trainingHubInsights.ts",
+  "src/features/voice-room/CourseSpectateMap.tsx",
   "src/features/voice-room/resources.ts",
   "src/features/voice-room/useVoiceRoom.ts",
   "src/hooks/useActiveBikeProfile.ts",

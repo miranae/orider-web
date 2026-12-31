@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import "../features/voice-room/resources";
 import { indoorCourseText, loadIndoorCatalog, type IndoorCatalog } from "../features/club-preparation/indoorCourseCatalog";
 import { mt } from "../features/club-preparation/meetingText";
@@ -10,8 +10,13 @@ import { LocalizedLink } from "../components/LocalizedLink";
 import SignInRequired from "../components/SignInRequired";
 import TabNav from "../components/TabNav";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
+import { stripLangPrefix } from "../i18n/detector";
 import { Alert, Card, Stack, Text, buttonClass } from "../theme/components";
 import "./VoiceRoomPage.css";
+
+// 지도 묶음은 코스를 볼 때만 받는다.
+const CourseSpectateMap = lazy(() => import("../features/voice-room/CourseSpectateMap"));
+const LIVE_PATH = "/explore/courses/live";
 
 const AVATAR_COLORS = ["#3b48c8", "#1f6f45", "#8a5a00", "#a0336b", "#2f6d7a"];
 const avatarColor = (name: string) =>
@@ -98,13 +103,14 @@ function countByCourse(items: CourseOverview["courses"]) {
   return counts;
 }
 
-/** 대상은 공식 실내 코스다. 링크는 쿼리만 바꿔, 웹과 앱 웹뷰 모두 같은 화면 안에서 이동한다. */
-function Overview({ overview, catalog, stale, filter, onFilter }: {
+/** 대상은 공식 실내 코스다. 코스 현황 주소에서는 코스 주소로, 그 밖에는 쿼리만 바꿔 같은 화면(앱 웹뷰 포함) 안에서 이동한다. */
+function Overview({ overview, catalog, stale, filter, onFilter, live }: {
   overview: CourseOverview;
   catalog: IndoorCatalog | null;
   stale: boolean;
   filter: CourseFilter;
   onFilter: (filter: CourseFilter) => void;
+  live: boolean;
 }) {
   const { t, i18n } = useTranslation("voiceRoom");
   const counts = countByCourse(overview.courses);
@@ -133,9 +139,11 @@ function Overview({ overview, catalog, stale, filter, onFilter }: {
                 t("overviewNow", { total: riderCount }),
                 ...(voiceCount !== null ? [t("voiceCount", { total: voiceCount })] : []),
               ].join(" · ");
+              const RowLink = live ? LocalizedLink : Link;
               return (
                 <li key={course.id}>
-                  <Link className="voice-room__row voice-room__course" to={{ search: `?${new URLSearchParams({ course: course.id })}` }}>
+                  <RowLink className="voice-room__row voice-room__course"
+                    to={live ? `${LIVE_PATH}/${encodeURIComponent(course.id)}` : { search: `?${new URLSearchParams({ course: course.id })}` }}>
                     {"coverUrl" in course && course.coverUrl &&
                       <img className="voice-room__cover" src={course.coverUrl} alt="" loading="lazy" />}
                     <span className="voice-room__who">
@@ -144,7 +152,7 @@ function Overview({ overview, catalog, stale, filter, onFilter }: {
                       {status && <span className="voice-room__status">{status}</span>}
                     </span>
                     <span className="voice-room__icons" aria-hidden="true">›</span>
-                  </Link>
+                  </RowLink>
                 </li>
               );
             })}
@@ -191,13 +199,18 @@ export default function VoiceRoomPage() {
   const { user, loading } = useAuth();
   const viewer = user && !user.isAnonymous ? user : null;
   const [params] = useSearchParams();
-  const course = params.get("course") || null;
+  const course = useParams().courseId || params.get("course") || null;
+  const live = stripLangPrefix(useLocation().pathname).startsWith(LIVE_PATH);
   const query = new URLSearchParams();
+  let spectateScope: { geometry?: string; length?: number; loop?: boolean } = {};
   if (course) {
     query.set("course", course);
     // geometry·length·loop 는 셋이 함께일 때만 방을 가리킨다.
     const scope = ["geometry", "length", "loop"].map(key => [key, params.get(key) ?? ""] as const);
-    if (scope.every(([, value]) => value)) scope.forEach(([key, value]) => query.set(key, value));
+    if (scope.every(([, value]) => value)) {
+      scope.forEach(([key, value]) => query.set(key, value));
+      spectateScope = { geometry: query.get("geometry")!, length: Number(query.get("length")), loop: query.get("loop") === "true" };
+    }
   }
   const { available, room, overview, failed } = useVoiceRoom(viewer, query.toString());
   const services = useFirebaseServices();
@@ -224,8 +237,13 @@ export default function VoiceRoomPage() {
     return (
       <>
         {failed && <Alert variant="warning">{t("stale")}</Alert>}
+        {course?.startsWith("builtin_") && (
+          <Suspense fallback={null}>
+            <CourseSpectateMap key={course} courseId={course} {...spectateScope} viewer={viewer} />
+          </Suspense>
+        )}
         {overview
-          ? <Overview overview={overview} catalog={catalog} stale={failed} filter={filter} onFilter={setFilter} />
+          ? <Overview overview={overview} catalog={catalog} stale={failed} filter={filter} onFilter={setFilter} live={live} />
           : <Riders room={room} emptyText={t(course ? "courseEmpty" : "empty")} />}
       </>
     );
@@ -239,7 +257,9 @@ export default function VoiceRoomPage() {
   return (
     <div className="voice-room">
       <header className="voice-room__header">
-        {course && <Link className="voice-room__back" to={{ search: "" }}>‹ {t("overviewTitle")}</Link>}
+        {course && (live
+          ? <LocalizedLink className="voice-room__back" to={LIVE_PATH}>‹ {t("overviewTitle")}</LocalizedLink>
+          : <Link className="voice-room__back" to={{ search: "" }}>‹ {t("overviewTitle")}</Link>)}
         <h1>{overview ? t("overviewTitle") : room?.channel?.name ?? t("title")}</h1>
         {summary && <span className="voice-room__summary" role="status">{summary}</span>}
       </header>

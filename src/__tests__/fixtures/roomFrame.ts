@@ -45,8 +45,8 @@ export const roomFrame = ({ epoch = 1, seq = 1, serverTimeMs = Date.now(), peopl
     });
   });
 });
-export const roomMessage = (eventId: string, epoch = 1, spectatorDiagnostics = false) => message(2, (room) => {
-  text(uint(room, 1, epoch), 2, "course").uint32(3 << 3 | 1).double(10_000);
+export const roomMessage = (eventId: string, epoch = 1, spectatorDiagnostics = false, courseId = "course") => message(2, (room) => {
+  text(uint(room, 1, epoch), 2, courseId).uint32(3 << 3 | 1).double(10_000);
   text(room, 10, eventId);
   uint(room, 13, spectatorDiagnostics ? 1 : undefined);
 });
