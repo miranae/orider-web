@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { buildReviewContext } from "./review-context.mjs";
+import { buildReviewContext, testFile } from "./review-context.mjs";
 import { MAX_REVIEW_BATCHES } from "./lib/review-source-batches.mjs";
 
 const [from, head, metadataPath, output, rawLimit] = process.argv.slice(2);
@@ -23,20 +23,33 @@ function overLimit(message) {
 }
 function build(files) {
   if (++parts > MAX_REVIEW_BATCHES * 2) overLimit("Too many promotion review partitions");
-  const patch = files.map(file => patches.get(file)).join("");
-  const prefix = `${process.env.REVIEW_PROMPT_TEXT}\n\n--- metadata ---\n${metadata}\n--- file patch ---\n${patch}\n--- related source context ---\n`;
-  const remaining = limit - Buffer.byteLength(prefix);
-  let contexts;
+  // Keep product and policy changes visible throughout. Pack test changes with their
+  // subjects and static manual assets once instead of repeating them for every caller.
+  const batchPatchBytes = new Map();
+  for (const file of files) {
+    if (testFile.test(file) || /^(?:manual-src|public\/(?:web-)?manual)\/.*\.(?:html|json|css|png|jpg)$/u.test(file)) {
+      batchPatchBytes.set(file, Buffer.byteLength(patches.get(file)));
+    }
+  }
+  const prefix = `${process.env.REVIEW_PROMPT_TEXT}\n\n--- metadata ---\n${metadata}\n--- file patch ---\n`;
+  const separator = "\n--- related source context ---\n";
+  const patch = chunk => files.filter(file => !batchPatchBytes.has(file) || chunk?.has(file)).map(file => patches.get(file)).join("");
+  const remaining = limit - Buffer.byteLength(prefix + patch() + separator);
+  let contexts, chunks;
   if (remaining >= 128_000) {
     try {
-      ({ contexts } = buildReviewContext({ repo: process.cwd(), from, head, maxBytes: remaining, batches: true, paths: files }));
+      ({ contexts, chunks } = buildReviewContext({ repo: process.cwd(), from, head, maxBytes: remaining, batches: true, paths: files, batchPatchBytes }));
     } catch (error) {
       if (!/exceeds.*budget|exceeds the total|requires more than|budget.*split the PR/u.test(error.message)) throw error;
       if (files.length < 2) overLimit(error.message);
     }
   }
   if (contexts) {
-    for (const context of contexts) inputs.push(prefix + context);
+    for (const [index, context] of contexts.entries()) {
+      const input = prefix + patch(chunks[index]) + separator + context;
+      if (Buffer.byteLength(input) > limit) throw new Error("Promotion review input size accounting failed");
+      inputs.push(input);
+    }
     if (inputs.length > MAX_REVIEW_BATCHES) overLimit("Too many promotion review inputs");
     return;
   }
