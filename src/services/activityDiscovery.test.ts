@@ -261,3 +261,13 @@ it.each([['development','account'],['development','app'],['production','account'
  expect(mocks.getFunctions).not.toHaveBeenCalled();
  expect(mocks.callable).toHaveBeenLastCalledWith(services.functions,'getActivityDiscovery',{timeout:10000});
 });
+
+it("does not send a discovery request without successful attestation", async () => {
+  const refusal = Object.assign(new Error("verification failed"), {
+    code: "appCheck/initial-throttle", customData: { httpStatus: 403 },
+  });
+  mocks.ready.mockRejectedValueOnce(refusal);
+  await expect(loadActivityDiscovery(services, {scope: "all", limit: 10})).rejects.toBe(refusal);
+  expect(mocks.callable).not.toHaveBeenCalled();
+  expect(mocks.call).not.toHaveBeenCalled();
+});
