@@ -29,7 +29,7 @@ export function useAboutLandingRedirect(replace = replaceDocument): boolean {
   const { user, loading: authLoading } = useAuth();
   const location = useLocation();
   useEffect(() => {
-    if (landingDecided || redirectStarted.current || authLoading) return;
+    if (landingDecided || authLoading) return;
 
     const target = aboutLandingTarget({
       lang: location.pathname.split("/")[1] ?? "",
@@ -44,10 +44,18 @@ export function useAboutLandingRedirect(replace = replaceDocument): boolean {
     });
     // Full document load: the about page is a static file, not an SPA route.
     if (target) {
-      redirectStarted.current = true;
       try {
-        replace(target);
-        return;
+        if (!redirectStarted.current) {
+          redirectStarted.current = true;
+          replace(target);
+        }
+        // replace() can return normally even if the visitor later stops
+        // navigation. Restore the feed if this document is still active.
+        const timer = window.setTimeout(() => {
+          landingDecided = true;
+          setStay(true);
+        }, 8000);
+        return () => window.clearTimeout(timer);
       } catch (err) {
         logClientError("useAboutLandingRedirect.replace", err);
       }
