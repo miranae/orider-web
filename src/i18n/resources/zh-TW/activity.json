@@ -1751,7 +1751,7 @@
     "reconnect": "連結 Strava 寫入權限",
     "targetHelp": "手動變更目標活動",
     "targetLabel": "要接收此摘要的 Strava 活動連結",
-    "automatic": "自動發布摘要至 Strava",
+    "automatic": "自動產生並發布 Strava 摘要",
     "automaticHint": "啟用後，新開始的活動連結至 Strava 時，會產生並發布 Strava 專用摘要。不會執行詳細的 AI 分析。",
     "loadSettings": "重新載入自動發布設定",
     "published": "摘要已發布至你的 Strava 活動說明。",

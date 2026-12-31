@@ -1751,7 +1751,7 @@
     "reconnect": "Conectar acceso de escritura de Strava",
     "targetHelp": "Cambiar la actividad de destino manualmente",
     "targetLabel": "Enlace de tu actividad de Strava que recibirá este resumen",
-    "automatic": "Publicar resúmenes en Strava automáticamente",
+    "automatic": "Generar y publicar resúmenes de Strava automáticamente",
     "automaticHint": "Si lo activas, se generará y publicará un resumen específico para Strava cuando una actividad iniciada a partir de ahora se vincule con Strava. No se ejecuta el análisis detallado con IA.",
     "loadSettings": "Volver a cargar los ajustes de publicación automática",
     "published": "Resumen publicado en la descripción de tu actividad de Strava.",
