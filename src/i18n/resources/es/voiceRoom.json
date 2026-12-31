@@ -28,5 +28,8 @@
   "openDiscord": "Abrir Discord",
   "controlHint": "Cambia el micrófono o sal desde la app de Discord",
   "ridingNowCount": "Rodando ahora: {{total}}",
-  "courseEmpty": "Nadie está rodando esta ruta ahora"
+  "courseEmpty": "Nadie está rodando esta ruta ahora",
+  "overviewTitle": "Recorridos en directo",
+  "overviewNow": "Ahora: {{total}}",
+  "overviewEmpty": "No hay recorridos con ciclistas ahora"
 }

@@ -28,5 +28,8 @@
   "openDiscord": "Open Discord",
   "controlHint": "Change your mic or leave in the Discord app",
   "ridingNowCount": "Riding now: {{total}}",
-  "courseEmpty": "No one is riding this course right now"
+  "courseEmpty": "No one is riding this course right now",
+  "overviewTitle": "Live courses",
+  "overviewNow": "Riding now: {{total}}",
+  "overviewEmpty": "No courses are being ridden right now"
 }

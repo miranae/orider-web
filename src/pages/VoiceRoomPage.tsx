@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import "../features/voice-room/resources";
-import { useVoiceRoom, type VoiceRoom, type VoiceRoomRider } from "../features/voice-room/useVoiceRoom";
+import { useCourseNames } from "../features/voice-room/useCourseNames";
+import { useVoiceRoom, type CourseOverview, type VoiceRoom, type VoiceRoomRider } from "../features/voice-room/useVoiceRoom";
 import { useAuth } from "../contexts/AuthContext";
 import { LocalizedLink } from "../components/LocalizedLink";
 import SignInRequired from "../components/SignInRequired";
@@ -63,19 +64,66 @@ function RiderList({ riders, voiceKnown }: { riders: VoiceRoomRider[]; voiceKnow
   );
 }
 
+function UnlinkedCard() {
+  const { t } = useTranslation("voiceRoom");
+  return (
+    <Card title={t("unlinkedTitle")}>
+      <Stack gap="var(--space-4)">
+        <Text as="p" variant="bodyLarge">{t("unlinkedBody")}</Text>
+        <LocalizedLink to="/settings/account" className={buttonClass({ variant: "primary", size: "lg", block: true, wrap: true })}>
+          {t("unlinkedAction")}
+        </LocalizedLink>
+      </Stack>
+    </Card>
+  );
+}
+
+/** 링크는 쿼리만 바꿔, 웹과 앱 웹뷰 모두 같은 화면 안에서 이동한다. */
+function Overview({ overview, nameOf }: { overview: CourseOverview; nameOf: (courseId: string) => string | null | undefined }) {
+  const { t } = useTranslation("voiceRoom");
+  const named = overview.courses.flatMap(item => {
+    const name = nameOf(item.courseId);
+    return name ? [{ ...item, name }] : [];
+  });
+  const resolving = overview.courses.some(item => nameOf(item.courseId) === undefined);
+  return (
+    <>
+      {overview.voiceStatus === "unlinked" && <UnlinkedCard />}
+      {named.length === 0 ? (
+        resolving
+          ? <Text as="p" variant="bodyLarge" role="status">{t("loading")}</Text>
+          : <>
+            <Text as="p" variant="bodyLarge">{t("overviewEmpty")}</Text>
+            <Text as="p" variant="bodyLarge">{t("empty")}</Text>
+          </>
+      ) : (
+        <ul className="voice-room__list">
+          {named.map(({ courseId, geometry, length, loop, riderCount, voiceCount, name }) => (
+            <li key={`${geometry}/${length}/${loop}`}>
+              <Link className="voice-room__row voice-room__course"
+                to={{ search: `?${new URLSearchParams({ course: courseId, geometry, length: String(length), loop: String(loop) })}` }}>
+                <span className="voice-room__who">
+                  <span className="voice-room__name">{name}</span>
+                  <span className="voice-room__status">
+                    {[t("overviewNow", { total: riderCount }), ...(voiceCount !== null ? [t("voiceCount", { total: voiceCount })] : [])].join(" · ")}
+                  </span>
+                </span>
+                <span className="voice-room__icons" aria-hidden="true">›</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
 function Riders({ room, emptyText }: { room: VoiceRoom; emptyText: string }) {
   const { t } = useTranslation("voiceRoom");
   if (room.voiceStatus === "unlinked") {
     return (
       <>
-        <Card title={t("unlinkedTitle")}>
-          <Stack gap="var(--space-4)">
-            <Text as="p" variant="bodyLarge">{t("unlinkedBody")}</Text>
-            <LocalizedLink to="/settings/account" className={buttonClass({ variant: "primary", size: "lg", block: true, wrap: true })}>
-              {t("unlinkedAction")}
-            </LocalizedLink>
-          </Stack>
-        </Card>
+        <UnlinkedCard />
         {room.riders.length === 0 ? <Text as="p" variant="bodyLarge">{emptyText}</Text> : <RiderList riders={room.riders} voiceKnown={false} />}
       </>
     );
@@ -115,7 +163,8 @@ export default function VoiceRoomPage() {
     const scope = ["geometry", "length", "loop"].map(key => [key, params.get(key) ?? ""] as const);
     if (scope.every(([, value]) => value)) scope.forEach(([key, value]) => query.set(key, value));
   }
-  const { available, room, failed } = useVoiceRoom(viewer, query.toString());
+  const { available, room, overview, failed } = useVoiceRoom(viewer, query.toString());
+  const nameOf = useCourseNames(viewer?.uid, overview?.courses);
 
   const body = () => {
     if (!available) return <Alert variant="info">{t("unavailable")}</Alert>;
@@ -129,12 +178,14 @@ export default function VoiceRoomPage() {
     return (
       <>
         {failed && <Alert variant="warning">{t("stale")}</Alert>}
-        <Riders room={room} emptyText={t(course ? "courseEmpty" : "empty")} />
+        {overview
+          ? <Overview overview={overview} nameOf={nameOf} />
+          : <Riders room={room} emptyText={t(course ? "courseEmpty" : "empty")} />}
       </>
     );
   };
 
-  const summary = room && [
+  const summary = room && !overview && [
     t(course ? "ridingNowCount" : "riderCount", { total: room.riderCount }),
     ...(room.voiceCount !== null ? [t("voiceCount", { total: room.voiceCount })] : []),
   ].join(" · ");
@@ -142,7 +193,8 @@ export default function VoiceRoomPage() {
   return (
     <div className="voice-room">
       <header className="voice-room__header">
-        <h1>{room?.channel?.name ?? t("title")}</h1>
+        {course && <Link className="voice-room__back" to={{ search: "" }}>‹ {t("overviewTitle")}</Link>}
+        <h1>{overview ? t("overviewTitle") : room?.channel?.name ?? t("title")}</h1>
         {summary && <span className="voice-room__summary" role="status">{summary}</span>}
       </header>
       <div className="voice-room__body">{body()}</div>

@@ -28,5 +28,8 @@
   "openDiscord": "Abrir o Discord",
   "controlHint": "Ajuste o microfone ou saia pelo app do Discord",
   "ridingNowCount": "Pedalando agora: {{total}}",
-  "courseEmpty": "Ninguém está pedalando este percurso agora"
+  "courseEmpty": "Ninguém está pedalando este percurso agora",
+  "overviewTitle": "Percursos ao vivo",
+  "overviewNow": "Agora: {{total}}",
+  "overviewEmpty": "Nenhum percurso está sendo pedalado agora"
 }

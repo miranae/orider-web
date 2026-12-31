@@ -24,11 +24,17 @@ vi.mock("./embeddedFirebase", () => {
 vi.mock("../services/appHandoff", () => ({ consumeAppHandoffCode: async () => {} }));
 vi.mock("../pages/VoiceRoomPage", async () => {
   const { LocalizedLink } = await import("../components/LocalizedLink");
+  const { Link, useSearchParams } = await import("react-router-dom");
   return {
-    default: () => <>
+    default: function Page() {
+      const [params] = useSearchParams();
+      return <>
+      <Link to={{ search: "?course=namsan" }}>room</Link>
+      <span>course:{params.get("course")}</span>
       <a href="https://discord.com/channels/1/2" target="_blank" rel="noreferrer">join</a>
       <LocalizedLink to="/settings/account">connect</LocalizedLink>
-    </>,
+    </>;
+    },
   };
 });
 
@@ -48,6 +54,11 @@ describe("음성방 임베드 링크", () => {
     </Routes></MemoryRouter>);
     await act(async () => emit("host.authorize", { expectedUid: "owner-1", contractVersion: 1 }));
     await act(async () => emit("host.sessionAccepted", { theme: { mode: "dark" }, locale: "ko", safeInsets: { top: 0, bottom: 0 } }));
+
+    fireEvent.click(await screen.findByRole("link", { name: "room" }));
+    expect(await screen.findByText("course:namsan")).toBeInTheDocument();
+    expect(send).not.toHaveBeenCalledWith("navigation.openNative", expect.anything(), undefined);
+    expect(send).not.toHaveBeenCalledWith("navigation.openExternal", expect.anything(), undefined);
 
     // fireEvent 는 기본 동작이 막히면 false 를 돌려준다.
     expect(fireEvent.click(await screen.findByRole("link", { name: "join" }))).toBe(false);

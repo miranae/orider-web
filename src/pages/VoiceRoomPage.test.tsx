@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import VoiceRoomPage from "./VoiceRoomPage";
@@ -11,6 +11,13 @@ vi.mock("../contexts/AuthContext", () => ({ useAuth: () => auth }));
 const services = vi.hoisted(() => ({
   auth: { app: { options: { projectId: "miranae-orider-g1" } } },
   getAppCheckToken: async () => "app-check-token",
+  firestore: {},
+}));
+const courses = vi.hoisted(() => ({ getDoc: vi.fn() }));
+vi.mock("firebase/firestore", async importOriginal => ({
+  ...await importOriginal<typeof import("firebase/firestore")>(),
+  doc: (_db: unknown, _path: string, id: string) => id,
+  getDoc: courses.getDoc,
 }));
 vi.mock("../contexts/FirebaseServicesContext", () => ({ useFirebaseServices: () => services }));
 vi.mock("../services/runtimeConfig", async importOriginal => ({
@@ -18,7 +25,9 @@ vi.mock("../services/runtimeConfig", async importOriginal => ({
 }));
 
 const show = (query = "") => render(<MemoryRouter initialEntries={[`/ko/voice-room${query}`]}><VoiceRoomPage /></MemoryRouter>);
-const respond = (body: unknown) => vi.fn(async () => ({ ok: true, status: 200, json: async () => body }));
+const reply = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
+const respond = (body: unknown, overview: object = { voiceStatus: "ok", courses: [] }) =>
+  vi.fn(async (url: string) => reply(url.endsWith("/overview") ? overview : body));
 const joinUrl = "https://discord.com/channels/1/2";
 const room = (overrides: object) => ({
   voiceStatus: "ok", linked: true, riderCount: 0, voiceCount: 0, channel: null, self: { inVoice: false, muted: false, deafened: false },
@@ -77,10 +86,42 @@ describe("VoiceRoomPage", () => {
   });
 
   it("음성에 없으면 참여 버튼을 보인다", async () => {
-    vi.stubGlobal("fetch", respond(room({})));
+    vi.stubGlobal("fetch", respond(room({ riderCount: 1, riders: [{ name: "라이더A", self: true, voice: null }] })));
     show();
     await advance(0);
     expect(screen.getByRole("link", { name: "Discord에서 음성 참여" })).toHaveAttribute("href", joinUrl);
+  });
+
+  it("달리는 방이 없으면 읽을 수 있는 코스만 현황으로 보이고, 누르면 그 방으로 갔다가 돌아온다", async () => {
+    courses.getDoc.mockImplementation(async (id: string) => {
+      if (id === "secret") throw Object.assign(new Error("denied"), { code: "permission-denied" });
+      return { data: () => ({ name: id === "namsan" ? "남산" : "북악", deletedAt: null }) };
+    });
+    const item = (courseId: string, voiceCount: number | null) =>
+      ({ courseId, geometry: `g-${courseId}`, length: 1200, loop: false, riderCount: 3, voiceCount });
+    const fetcher = respond(room({ joinUrl: null }), { voiceStatus: "ok", courses: [item("namsan", 1), item("secret", 0), item("bugak", null)] });
+    vi.stubGlobal("fetch", fetcher);
+    show();
+    await advance(0);
+    expect(screen.getByRole("heading", { name: "전체 코스 현황" })).toBeInTheDocument();
+    expect(screen.getAllByRole("link").map(link => link.textContent)).toEqual(["남산지금 3명 · 음성 1명›", "북악지금 3명›"]);
+    await advance(5_000);
+    expect(courses.getDoc).toHaveBeenCalledTimes(3);
+
+    fireEvent.click(screen.getByRole("link", { name: /남산/ }));
+    await advance(0);
+    expect(fetcher).toHaveBeenLastCalledWith(
+      "https://world.orider.co.kr/course-riders?course=namsan&geometry=g-namsan&length=1200&loop=false", expect.anything());
+    fireEvent.click(screen.getByRole("link", { name: /전체 코스 현황/ }));
+    await advance(0);
+    expect(screen.getByRole("link", { name: /북악/ })).toBeInTheDocument();
+  });
+
+  it("타는 코스가 없으면 빈 안내를 보인다", async () => {
+    vi.stubGlobal("fetch", respond(room({})));
+    show();
+    await advance(0);
+    expect(screen.getByText("지금 타는 사람이 있는 코스가 없습니다")).toBeInTheDocument();
     expect(screen.getByText(/위치를 공개하면/)).toBeInTheDocument();
   });
 
