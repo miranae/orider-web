@@ -104,6 +104,7 @@ const YearRecapPage = lazyTimed("YearRecapPage", () => import("./pages/YearRecap
 const OnboardingPage = lazyTimed("OnboardingPage", () => import("./pages/OnboardingPage"));
 const IndoorCourseLinkPage = lazyTimed("IndoorCourseLinkPage", () => import("./pages/IndoorCourseLinkPage"));
 const ScreenLoginPage = lazyTimed("ScreenLoginPage", () => import("./pages/ScreenLoginPage"));
+const VoiceRoomPage = lazyTimed("VoiceRoomPage", () => import("./pages/VoiceRoomPage"));
 const NotFoundPage = lazyTimed("NotFoundPage", () => import("./pages/NotFoundPage"));
 const EmbeddedBootstrapRoot = lazyTimed(
   "EmbeddedBootstrapRoot",
@@ -149,6 +150,7 @@ export function AppRoutes() {
         <Route path="embed/records-studio" element={<EmbeddedBootstrapRoot surfaceKind="records-studio" />} />
         <Route path="embed/about" element={<EmbeddedBootstrapRoot surfaceKind="about" />} />
         <Route path="embed/policies/community" element={<EmbeddedBootstrapRoot surfaceKind="community-guidelines" />} />
+        <Route path="embed/voice-room" element={<EmbeddedBootstrapRoot surfaceKind="voice-room" />} />
         <Route path="embed/feedback" element={<EmbeddedBootstrapRoot surfaceKind="feedback" />} />
         <Route path="embed/activity/:activityId/edit" element={<EmbeddedBootstrapRoot surfaceKind="activity-edit" />} />
         <Route element={<Layout />}>
@@ -225,6 +227,7 @@ export function AppRoutes() {
           <Route path="course/create" element={<CreateCoursePage />} />
           <Route path="course/:courseId/edit" element={<CourseEditPage />} />
           <Route path="course/:courseId" element={<CoursePage />} />
+          <Route path="voice-room" element={<VoiceRoomPage />} />
           <Route path="strava/callback" element={<StravaCallbackPage />} />
           <Route path="auth/social/callback" element={<SocialAuthCallbackPage />} />
           <Route path="friend/:code" element={<FriendInvitePage />} />
@@ -429,7 +432,7 @@ function StandardApp() {
 }
 
 export function isEmbeddedRoutePath(pathname: string): boolean {
-  return /^\/[^/]+\/embed\/(?:activity\/[^/]+\/(?:analysis|public|edit)|fitness|plan|clubs|explore|search|records-studio|about|policies\/community|feedback)\/?$/.test(pathname)
+  return /^\/[^/]+\/embed\/(?:activity\/[^/]+\/(?:analysis|public|edit)|fitness|plan|clubs|explore|search|records-studio|about|policies\/community|feedback|voice-room)\/?$/.test(pathname)
     || /^\/[^/]+\/embed\/(?:clubs|courses|segments|athlete|event)\/[^/]+(?:\/.*)?$/.test(pathname);
 }
 
