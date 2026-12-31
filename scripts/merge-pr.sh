@@ -840,6 +840,13 @@ if [[ ${ORIDER_GATE_RECEIPT+x} ]]; then
   "${ORIDER_GATE_PYTHON:?}" -I -m orider_gate.receipt "$ORIDER_GATE_RECEIPT" FE "$PR_NUM" "$BASE" "$BASE_OID" "$HEAD_OID" "$ORIDER_GATE_TREE_SHA" \
     || die "통합 검사 기록 검증 실패"
   GATE_STEPS+=("통합 검사 기록 확인 (${INTEGRATED:0:12})")
+elif [[ -z "$CHANGED" && "$BASE" == dev && "$HEADREF" == sync/promotion-* ]]; then
+  # 빈 diff만으로는 부족하다. 검사 전과 머지 직전에 각각 부모·트리·운영 출처를 확인한다.
+  git fetch origin refs/heads/main:refs/remotes/origin/main --quiet || die "운영 기준 조회 실패"
+  node scripts/sync-main-to-dev.mjs --assert-ancestry "$BASE_OID" "$HEAD_OID" "$(git rev-parse origin/main)" "$HEADREF" \
+    || die "이력 동기화 검증 실패"
+  GATE_STEPS+=("동일 dev 트리와 운영 이력 확인")
+  log "이력 동기화 — dev와 동일한 트리로 제품 검사 생략"
 elif [[ "$GATE_SCOPE" == gate ]]; then
   run_step "게이트 계약 시험" "tests |pass |fail |PASS|FAIL" run_gate_contracts
 elif [[ "$GATE_TIER" == "feature" ]]; then
@@ -961,6 +968,7 @@ if [[ "$REVIEW_STARTED" == 1 ]]; then
 else
   if [[ "$RUN_REVIEW" == 0 ]]; then log "로컬 AI 코드리뷰 생략 (--no-review)"
   elif [[ "$review_mode" == over-limit ]]; then log "로컬 AI 코드리뷰 생략 (리뷰 한도 초과)"
+  elif [[ -z "$CHANGED" ]]; then log "이력 동기화 — 로컬 AI 코드리뷰 생략"
   else log "문서 전용 변경 — 로컬 AI 코드리뷰 생략"; fi
 fi
 
