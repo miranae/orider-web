@@ -105,7 +105,9 @@ async function readActivityDiscovery(services:FirebaseServices,request:ActivityD
    ||(embedded?approval!==true:approval===false))throw Error('account_changed');
  };
  assertCurrent();
- if(!embedded){await services.ensureAppCheckReady();assertCurrent();}
+ // As with public profiles, verify the SDK's current token, not just the
+ // initial readiness promise. Never force a refresh or bypass SDK backoff.
+ if(!embedded){await services.ensurePublicProfileAppCheckReady();assertCurrent();}
  const data=embedded
   ? await callApprovedActivityRead<ActivityDiscoveryResponse>(services,viewer,'getActivityDiscovery','asia-northeast3',request,assertCurrent,signal)
   : await fetchSdkDiscovery(services,request);
