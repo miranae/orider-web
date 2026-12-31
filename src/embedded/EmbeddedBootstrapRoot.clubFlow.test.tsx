@@ -57,6 +57,9 @@ vi.mock("../features/club-preparation/courseCatalog", async importOriginal => {
   return { ...catalog, loadCourseCatalogPage: catalogCalls.page, loadSavedCourse: catalogCalls.course };
 });
 
+// 호출 기록은 테스트 사이에 남기지 않는다. 구현(mockResolvedValue 등)은 유지된다.
+beforeEach(() => { vi.clearAllMocks(); });
+
 async function openClub({ meetings = [], dedicated = false, startPath }: {
   meetings?: ClubMeetingListItem[]; dedicated?: boolean; startPath?: string;
 } = {}) {
@@ -186,8 +189,13 @@ describe("embedded meeting creation", () => {
     fireEvent.click((await screen.findAllByRole("button", { name: "이 코스 가져오기" }))[0]!);
     await waitFor(() => expect(screen.getAllByRole("status").some(node => node.textContent?.includes(venue === "outdoor" ? "테스트 능선" : "앱 실내 코스"))).toBe(true));
     const embedded = expect.objectContaining({ functions: isolated.functions, firestore: isolated.firestore });
-    expect(catalogCalls.page).toHaveBeenCalledWith(null, embedded);
-    expect(catalogCalls.course).toHaveBeenCalledWith("ridge", embedded);
+    if (venue === "outdoor") {
+      expect(catalogCalls.page).toHaveBeenCalledWith(null, embedded);
+      expect(catalogCalls.course).toHaveBeenCalledWith("ridge", embedded);
+    } else {
+      // 실내는 저장 코스를 조회하지 않고 앱 실내 코스를 쓴다. 여기서는 서버 목록을 못 받아 내장 목록으로 대신한다.
+      expect(catalogCalls.course).not.toHaveBeenCalled();
+    }
     fireEvent.click(screen.getByRole("button", { name: "모집글 미리보기" }));
     fireEvent.click(screen.getByRole("checkbox"));
     const publish = screen.getByRole("button", { name: "모집 시작" });
@@ -216,6 +224,9 @@ describe("embedded meeting creation", () => {
     const openCalls = () => send.mock.calls.filter(([type]) => type === "navigation.openNative");
     await waitFor(() => expect(openCalls()).toEqual([nativeCall]));
     expectEmbeddedCalls("createClubMeeting");
+    expect(create.mock.calls[0]![0].meeting).toMatchObject({
+      venue, courseSource: venue === "outdoor" ? { kind: "saved-course", id: "ridge" } : { kind: "builtin", id: "builtin_hangang" },
+    });
     expect(atOpen).toEqual([{ action: "REPLACE", formVisible: false }]);
     expect(window.location.pathname).toBe(base + "new");
     expect(window.history.state.idx).toBe(1);
