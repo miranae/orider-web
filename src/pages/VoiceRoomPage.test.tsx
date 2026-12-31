@@ -8,12 +8,20 @@ const auth = vi.hoisted(() => ({
   loading: false,
 }));
 vi.mock("../contexts/AuthContext", () => ({ useAuth: () => auth }));
+const services = vi.hoisted(() => ({
+  auth: { app: { options: { projectId: "miranae-orider-g1" } } },
+  getAppCheckToken: async () => "app-check-token",
+}));
+vi.mock("../contexts/FirebaseServicesContext", () => ({ useFirebaseServices: () => services }));
+vi.mock("../services/runtimeConfig", async importOriginal => ({
+  ...await importOriginal<typeof import("../services/runtimeConfig")>(), isEmulatorRuntime: () => false,
+}));
 
 const show = (query = "") => render(<MemoryRouter initialEntries={[`/ko/voice-room${query}`]}><VoiceRoomPage /></MemoryRouter>);
 const respond = (body: unknown) => vi.fn(async () => ({ ok: true, status: 200, json: async () => body }));
 const joinUrl = "https://discord.com/channels/1/2";
 const room = (overrides: object) => ({
-  linked: true, channel: null, self: { inVoice: false, muted: false, deafened: false },
+  voiceStatus: "ok", linked: true, riderCount: 0, voiceCount: 0, channel: null, self: { inVoice: false, muted: false, deafened: false },
   riders: [], otherVoiceCount: 0, joinUrl, ...overrides,
 });
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
@@ -25,12 +33,11 @@ const setVisibility = (value: DocumentVisibilityState) => {
 describe("VoiceRoomPage", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.stubEnv("VITE_VOICE_API_URL", "https://voice.example");
+    services.auth.app.options.projectId = "miranae-orider-g1";
   });
   afterEach(() => {
     setVisibility("visible");
     vi.useRealTimers();
-    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
 
@@ -42,13 +49,13 @@ describe("VoiceRoomPage", () => {
         { name: "라이더A", self: true, voice: { joinedAt: Date.now() - 3 * 60_000, muted: true, deafened: false } },
         { name: "라이더B", self: false, voice: null },
       ],
-      otherVoiceCount: 2,
+      riderCount: 2, voiceCount: 1, otherVoiceCount: 2,
     }));
     vi.stubGlobal("fetch", fetcher);
     show();
     await advance(0);
-    expect(fetcher).toHaveBeenCalledWith("https://voice.example/v1/room",
-      expect.objectContaining({ headers: { Authorization: "Bearer id-token" } }));
+    expect(fetcher).toHaveBeenCalledWith("https://world.orider.co.kr/course-riders",
+      expect.objectContaining({ headers: { Authorization: "Bearer id-token", "X-Firebase-AppCheck": "app-check-token" } }));
     expect(screen.getByRole("heading", { name: "남산" })).toBeInTheDocument();
     expect(screen.getByText("라이더 2명 · 음성 1명")).toBeInTheDocument();
     expect(screen.getByText("라이더A (나)")).toBeInTheDocument();
@@ -78,7 +85,7 @@ describe("VoiceRoomPage", () => {
   });
 
   it("Discord 미연동이면 라이더 이름과 계정 설정 링크만 보인다", async () => {
-    vi.stubGlobal("fetch", respond(room({ linked: false, joinUrl: null, riders: [{ name: "라이더B", self: false, voice: null }] })));
+    vi.stubGlobal("fetch", respond(room({ voiceStatus: "unlinked", linked: false, voiceCount: null, riderCount: 1, joinUrl: null, riders: [{ name: "라이더B", self: false, voice: null }] })));
     show();
     await advance(0);
     expect(screen.getByRole("link", { name: "Discord 연결하러 가기" }).getAttribute("href")).toContain("/settings/account");
@@ -88,14 +95,40 @@ describe("VoiceRoomPage", () => {
   });
 
   it("코스를 받으면 주행 전 라이더 수와 목록, 참여 버튼을 보인다", async () => {
-    const fetcher = respond(room({ riders: [{ name: "라이더B", self: false, voice: { joinedAt: null, muted: false, deafened: false } }] }));
+    const fetcher = respond(room({ riderCount: 1, voiceCount: 1, riders: [{ name: "라이더B", self: false, voice: { joinedAt: null, muted: false, deafened: false } }] }));
     vi.stubGlobal("fetch", fetcher);
     show("?course=namsan_1");
     await advance(0);
-    expect(fetcher).toHaveBeenCalledWith("https://voice.example/v1/room?course=namsan_1", expect.anything());
+    expect(fetcher).toHaveBeenCalledWith("https://world.orider.co.kr/course-riders?course=namsan_1", expect.anything());
     expect(screen.getByText("지금 타는 사람 1명 · 음성 1명")).toBeInTheDocument();
     expect(screen.getByText("라이더B")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Discord에서 음성 참여" })).toBeInTheDocument();
+  });
+
+  it("경로 정보 셋이 모두 있을 때만 함께 보낸다", async () => {
+    const fetcher = respond(room({}));
+    vi.stubGlobal("fetch", fetcher);
+    const first = show("?course=namsan_1&geometry=abc&length=1200&loop=false&utm=x");
+    await advance(0);
+    expect(fetcher).toHaveBeenLastCalledWith(
+      "https://world.orider.co.kr/course-riders?course=namsan_1&geometry=abc&length=1200&loop=false", expect.anything());
+    first.unmount();
+    show("?course=namsan_1&geometry=abc");
+    await advance(0);
+    expect(fetcher).toHaveBeenLastCalledWith("https://world.orider.co.kr/course-riders?course=namsan_1", expect.anything());
+  });
+
+  it("음성 상태를 알 수 없으면 연동 안내 없이 목록만 보인다", async () => {
+    vi.stubGlobal("fetch", respond(room({
+      voiceStatus: "unavailable", voiceCount: null, riderCount: 1, joinUrl: null,
+      riders: [{ name: "라이더B", self: false, voice: null }],
+    })));
+    show();
+    await advance(0);
+    expect(screen.getByText("라이더 1명")).toBeInTheDocument();
+    expect(screen.getByText("라이더B")).toBeInTheDocument();
+    expect(screen.queryByText(/음성/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("코스에 아무도 없으면 빈 안내를 보인다", async () => {
@@ -115,8 +148,8 @@ describe("VoiceRoomPage", () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
-  it("API 주소가 없으면 사용 불가를 보이고 조회하지 않는다", () => {
-    vi.stubEnv("VITE_VOICE_API_URL", "");
+  it("월드 서버가 없는 프로젝트면 사용 불가를 보이고 조회하지 않는다", () => {
+    services.auth.app.options.projectId = "orider-dev";
     const fetcher = vi.fn();
     vi.stubGlobal("fetch", fetcher);
     show();

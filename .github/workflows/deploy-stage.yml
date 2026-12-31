@@ -41,7 +41,6 @@ jobs:
       STAGE_FIREBASE_PROJECT_ID: orider-dev
       ORIDER_STAGE_HOSTING_SERIALIZED_WRITES: ${{ vars.ORIDER_STAGE_HOSTING_SERIALIZED_WRITES }}
       VITE_PUBLIC_CLUB_API_URL: ${{ vars.VITE_PUBLIC_CLUB_API_URL }}
-      VITE_VOICE_API_URL: ${{ vars.VITE_VOICE_API_URL }}
     steps:
       - uses: actions/checkout@v5
         with:

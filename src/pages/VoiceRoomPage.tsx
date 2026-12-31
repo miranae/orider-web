@@ -27,10 +27,10 @@ function Icon({ name, label, off = false }: { name: keyof typeof ICONS; label?: 
   );
 }
 
-/** linked 가 아니면 음성 상태를 알 수 없어 상태 글을 비운다. */
-function RiderRow({ rider, linked }: { rider: VoiceRoomRider; linked: boolean }) {
+/** 음성 상태를 모르면 상태 글과 음성 표시를 비운다. */
+function RiderRow({ rider, voiceKnown }: { rider: VoiceRoomRider; voiceKnown: boolean }) {
   const { t } = useTranslation("voiceRoom");
-  const { voice } = rider;
+  const voice = voiceKnown ? rider.voice : null;
   const minutes = voice?.joinedAt == null ? null : Math.max(0, Math.floor((Date.now() - voice.joinedAt) / 60_000));
   const elapsed = minutes == null ? ""
     : minutes < 1 ? t("justJoined")
@@ -43,7 +43,7 @@ function RiderRow({ rider, linked }: { rider: VoiceRoomRider; linked: boolean })
       </span>
       <span className="voice-room__who">
         <span className="voice-room__name">{rider.name}{rider.self && ` (${t("me")})`}</span>
-        {linked && <span className="voice-room__status">{voice ? [t("joined"), elapsed].filter(Boolean).join(" · ") : t("notJoined")}</span>}
+        {voiceKnown && <span className="voice-room__status">{voice ? [t("joined"), elapsed].filter(Boolean).join(" · ") : t("notJoined")}</span>}
       </span>
       <span className="voice-room__icons">
         {voice && <>
@@ -55,17 +55,17 @@ function RiderRow({ rider, linked }: { rider: VoiceRoomRider; linked: boolean })
   );
 }
 
-function RiderList({ riders, linked }: { riders: VoiceRoomRider[]; linked: boolean }) {
+function RiderList({ riders, voiceKnown }: { riders: VoiceRoomRider[]; voiceKnown: boolean }) {
   return (
     <ul className="voice-room__list">
-      {riders.map((rider, index) => <RiderRow key={`${index}:${rider.name}`} rider={rider} linked={linked} />)}
+      {riders.map((rider, index) => <RiderRow key={`${index}:${rider.name}`} rider={rider} voiceKnown={voiceKnown} />)}
     </ul>
   );
 }
 
 function Riders({ room, emptyText }: { room: VoiceRoom; emptyText: string }) {
   const { t } = useTranslation("voiceRoom");
-  if (!room.linked) {
+  if (room.voiceStatus === "unlinked") {
     return (
       <>
         <Card title={t("unlinkedTitle")}>
@@ -76,9 +76,12 @@ function Riders({ room, emptyText }: { room: VoiceRoom; emptyText: string }) {
             </LocalizedLink>
           </Stack>
         </Card>
-        {room.riders.length === 0 ? <Text as="p" variant="bodyLarge">{emptyText}</Text> : <RiderList riders={room.riders} linked={false} />}
+        {room.riders.length === 0 ? <Text as="p" variant="bodyLarge">{emptyText}</Text> : <RiderList riders={room.riders} voiceKnown={false} />}
       </>
     );
+  }
+  if (room.voiceStatus !== "ok") {
+    return room.riders.length === 0 ? <Text as="p" variant="bodyLarge">{emptyText}</Text> : <RiderList riders={room.riders} voiceKnown={false} />;
   }
   const joined = room.riders.filter(rider => rider.voice);
   const others = room.riders.filter(rider => !rider.voice);
@@ -86,13 +89,13 @@ function Riders({ room, emptyText }: { room: VoiceRoom; emptyText: string }) {
     <>
       {room.riders.length === 0 && <Text as="p" variant="bodyLarge">{emptyText}</Text>}
       {joined.length > 0 && <>
-        <h2 className="voice-room__group">{t("joinedGroup", { total: joined.length })}</h2>
-        <RiderList riders={joined} linked />
+        <h2 className="voice-room__group">{t("joinedGroup", { total: room.voiceCount })}</h2>
+        <RiderList riders={joined} voiceKnown />
       </>}
       {room.otherVoiceCount > 0 && <p className="voice-room__group">{t("otherVoice", { total: room.otherVoiceCount })}</p>}
       {others.length > 0 && <>
-        <h2 className="voice-room__group">{t("notJoinedGroup", { total: others.length })}</h2>
-        <RiderList riders={others} linked />
+        <h2 className="voice-room__group">{t("notJoinedGroup", { total: room.riderCount - (room.voiceCount ?? 0) })}</h2>
+        <RiderList riders={others} voiceKnown />
       </>}
     </>
   );
@@ -103,8 +106,16 @@ export default function VoiceRoomPage() {
   const { t } = useTranslation("voiceRoom");
   const { user, loading } = useAuth();
   const viewer = user && !user.isAnonymous ? user : null;
-  const course = useSearchParams()[0].get("course") || null;
-  const { available, room, failed } = useVoiceRoom(viewer, course);
+  const [params] = useSearchParams();
+  const course = params.get("course") || null;
+  const query = new URLSearchParams();
+  if (course) {
+    query.set("course", course);
+    // geometry·length·loop 는 셋이 함께일 때만 방을 가리킨다.
+    const scope = ["geometry", "length", "loop"].map(key => [key, params.get(key) ?? ""] as const);
+    if (scope.every(([, value]) => value)) scope.forEach(([key, value]) => query.set(key, value));
+  }
+  const { available, room, failed } = useVoiceRoom(viewer, query.toString());
 
   const body = () => {
     if (!available) return <Alert variant="info">{t("unavailable")}</Alert>;
@@ -124,8 +135,8 @@ export default function VoiceRoomPage() {
   };
 
   const summary = room && [
-    t(course ? "ridingNowCount" : "riderCount", { total: room.riders.length }),
-    ...(room.linked ? [t("voiceCount", { total: room.riders.filter(rider => rider.voice).length })] : []),
+    t(course ? "ridingNowCount" : "riderCount", { total: room.riderCount }),
+    ...(room.voiceCount !== null ? [t("voiceCount", { total: room.voiceCount })] : []),
   ].join(" · ");
 
   return (

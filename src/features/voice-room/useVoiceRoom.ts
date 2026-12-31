@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import type { User } from "firebase/auth";
+import { useFirebaseServices, type FirebaseServices } from "../../contexts/FirebaseServicesContext";
+import { isEmulatorRuntime } from "../../services/runtimeConfig";
 
 export const VOICE_ROOM_POLL_MS = 5_000;
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -11,44 +13,53 @@ export interface VoiceRoomRider {
 }
 
 export interface VoiceRoom {
+  voiceStatus: "ok" | "unlinked" | "unavailable";
   linked: boolean;
   channel: { name: string } | null;
   self: { inVoice: boolean; muted: boolean; deafened: boolean };
   riders: VoiceRoomRider[];
+  riderCount: number;
+  /** voiceStatus 가 ok 가 아니면 null. */
+  voiceCount: number | null;
   otherVoiceCount: number;
   joinUrl: string | null;
 }
 
-export function voiceApiUrl(): string {
-  return (import.meta.env.VITE_VOICE_API_URL ?? "").trim().replace(/\/+$/, "");
+/** 월드 서버는 운영 프로젝트에만 있다. */
+function worldHttpOrigin(projectId: string | undefined): string | undefined {
+  if (projectId === "miranae-orider-g1" && !isEmulatorRuntime()) return "https://world.orider.co.kr";
 }
 
-async function fetchVoiceRoom(baseUrl: string, user: User, course: string | null, signal: AbortSignal): Promise<VoiceRoom> {
-  const token = await user.getIdToken();
-  const query = course === null ? "" : `?course=${encodeURIComponent(course)}`;
-  const response = await fetch(`${baseUrl}/v1/room${query}`, {
-    headers: { Authorization: `Bearer ${token}` },
+async function fetchVoiceRoom(
+  origin: string, user: User, getAppCheckToken: FirebaseServices["getAppCheckToken"], query: string, signal: AbortSignal,
+): Promise<VoiceRoom> {
+  const [token, appCheck] = await Promise.all([user.getIdToken(), getAppCheckToken()]);
+  const response = await fetch(`${origin}/course-riders${query ? `?${query}` : ""}`, {
+    headers: { Authorization: `Bearer ${token}`, ...(appCheck ? { "X-Firebase-AppCheck": appCheck } : {}) },
     cache: "no-store",
     signal,
   });
   if (!response.ok) throw new Error(`voice-room/http-${response.status}`);
   const body = await response.json() as Partial<VoiceRoom> | null;
-  if (typeof body?.linked !== "boolean" || !Array.isArray(body.riders) || !body.self) {
+  if (typeof body?.voiceStatus !== "string" || typeof body.linked !== "boolean" || !Array.isArray(body.riders)
+    || typeof body.riderCount !== "number" || !body.self) {
     throw new Error("voice-room/invalid-response");
   }
   return {
-    linked: body.linked, channel: body.channel ?? null, self: body.self, riders: body.riders,
+    voiceStatus: body.voiceStatus, linked: body.linked, riderCount: body.riderCount, voiceCount: body.voiceCount ?? null,
+    channel: body.channel ?? null, self: body.self, riders: body.riders,
     otherVoiceCount: body.otherVoiceCount ?? 0, joinUrl: body.joinUrl ?? null,
   };
 }
 
-/** course 가 있으면 주행 전에 그 코스의 라이더를 조회한다. 화면이 보이는 동안에만 조회한다. 앞 요청이 끝난 뒤 다음 조회를 예약해 겹치지 않는다. */
-export function useVoiceRoom(user: User | null, course: string | null = null) {
-  const [state, setState] = useState<{ uid: string; course: string | null; room: VoiceRoom | null; failed: boolean } | null>(null);
-  const baseUrl = voiceApiUrl();
+/** query 에 course 가 있으면 주행 전에 그 코스의 라이더를, 비면 지금 달리는 방을 조회한다. 화면이 보이는 동안에만 조회한다. 앞 요청이 끝난 뒤 다음 조회를 예약해 겹치지 않는다. */
+export function useVoiceRoom(user: User | null, query = "") {
+  const { auth, getAppCheckToken } = useFirebaseServices();
+  const origin = worldHttpOrigin(auth?.app?.options.projectId);
+  const [state, setState] = useState<{ uid: string; query: string; room: VoiceRoom | null; failed: boolean } | null>(null);
 
   useEffect(() => {
-    if (!baseUrl || !user) return undefined;
+    if (!origin || !user) return undefined;
     let timer: number | undefined;
     let controller: AbortController | null = null;
 
@@ -62,14 +73,14 @@ export function useVoiceRoom(user: User | null, course: string | null = null) {
       controller = current;
       const timeout = window.setTimeout(() => current.abort(), REQUEST_TIMEOUT_MS);
       try {
-        const room = await fetchVoiceRoom(baseUrl, user, course, current.signal);
+        const room = await fetchVoiceRoom(origin, user, getAppCheckToken, query, current.signal);
         if (controller !== current) return;
-        setState({ uid: user.uid, course, room, failed: false });
+        setState({ uid: user.uid, query, room, failed: false });
       } catch {
         if (controller !== current) return;
         setState(previous => ({
-          uid: user.uid, course, failed: true,
-          room: previous?.uid === user.uid && previous.course === course ? previous.room : null,
+          uid: user.uid, query, failed: true,
+          room: previous?.uid === user.uid && previous.query === query ? previous.room : null,
         }));
       } finally {
         window.clearTimeout(timeout);
@@ -87,8 +98,8 @@ export function useVoiceRoom(user: User | null, course: string | null = null) {
       document.removeEventListener("visibilitychange", sync);
       stop();
     };
-  }, [baseUrl, user, course]);
+  }, [origin, user, getAppCheckToken, query]);
 
-  const own = state && state.uid === user?.uid && state.course === course ? state : null;
-  return { available: baseUrl !== "", room: own?.room ?? null, failed: own?.failed ?? false };
+  const own = state && state.uid === user?.uid && state.query === query ? state : null;
+  return { available: origin !== undefined, room: own?.room ?? null, failed: own?.failed ?? false };
 }
