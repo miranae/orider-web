@@ -22,7 +22,7 @@
   <div class="can-do">
     <strong>바로 가기</strong>
     <ul>
-      <li><a href="#connect">첫 실내 라이딩 시작하기</a> · <a href="#rollers">일반 로라와 센서</a></li>
+      <li><a href="#connect">첫 실내 라이딩 시작하기</a> · <a href="#indoor-settings">실내 라이딩 설정</a> · <a href="#rollers">일반 로라와 센서</a></li>
       <li><a href="#pc">PC 화면 연결</a> · <a href="#courses">코스 선택과 출발</a> · <a href="#workouts">워크아웃</a></li>
       <li><a href="#rideview">라이드 뷰</a> · <a href="#meetings">실내 모임</a> · <a href="#stuck">자주 막히는 점</a></li>
       <li><a href="/web-manual/ch09-strava.html#strava-summary">Strava에 활동 요약 게시하기</a></li>
@@ -31,7 +31,7 @@
 
   <h3 id="connect">첫 실내 라이딩 시작하기</h3>
   <p>휴대폰과 블루투스 FTMS 스마트 트레이너로 남산을 올라봅니다. PC는 없어도 됩니다.</p>
-  <p><a href="ch01-install.html#install">앱 설치와 권한</a> · <a href="ch01-install.html#login">로그인</a> · <a href="#rollers">일반 로라와 센서</a></p>
+  <p><a href="ch01-install.html#install">앱 설치와 권한</a> · <a href="ch01-install.html#login">로그인</a> · <a href="#indoor-settings">실내 라이딩 설정</a> · <a href="#rollers">일반 로라와 센서</a></p>
   <ol>
     <li>홈에서 자전거 종목을 고르고 하단 가운데 ‘라이딩’ 탭을 누릅니다. <a href="ch00-before.html#sport">종목 전환</a></li>
     <li>오라이더의 라이딩 준비 화면에서 ‘실내’를 누릅니다. 자전거가 여러 대라면 실내에서 쓸 자전거를 확인하세요.</li>
@@ -64,13 +64,33 @@
   </ul>
   <div class="info">트레이너의 제어 채널(Control Point)만 연결되지 않으면 <strong>"트레이너 제어 불가 — 측정만 사용"</strong>으로 표시되고 파워 측정만 기록됩니다. 이 경우 트레이너를 다시 연결하세요(<a href="ch11-faq.html#indoor">11장</a>).</div>
 
+  <h3 id="indoor-settings">실내 라이딩 설정</h3>
+  <p class="path">설정 → 자전거 설정 → 실내 라이딩</p>
+  <details class="guide-shots">
+    <summary class="path">설정 화면 보기 (Android)</summary>
+    <figure class="shot">
+      <img src="screenshots/indoor-settings.png" alt="스마트 트레이너 아래에 PC 화면 연결이 꺼져 있는 실내 라이딩 설정 화면" loading="lazy" width="1440" height="2824">
+    </figure>
+  </details>
+  <ul>
+    <li><strong>실내 라이딩</strong> — <span>실내에서는 GPS를 쓰지 않습니다. 스마트 트레이너를 연결한 자전거를 선택하면 실내 라이딩 모드가 자동으로 켜집니다.</span></li>
+    <li><strong>스마트 트레이너</strong> — <span>‘탭하여 검색’을 누르고 내 트레이너를 선택합니다.</span></li>
+    <li><a href="#pc">PC 화면 연결</a> — <span>예시 화면에서는 ‘꺼짐’입니다. PC로 보려면 ‘스마트 트레이너’ 바로 아래 스위치를 켜세요. 휴대폰만 쓸 때는 꺼 두세요.</span></li>
+    <li><strong>라이드 워크아웃</strong> — <span>‘오늘’을 선택하면 오늘의 적응형 훈련 계획을 사용합니다. 직접 만들려면 ‘스마트 트레이너 운동’을 누르세요.</span></li>
+  </ul>
+  <h4>실내 3D 효과</h4>
+  <ul>
+    <li><strong>드래프트 바람</strong> — <span>노면에 표시하려면 ‘바람 그림자’, 라이더 뒤에 바람 띠를 보려면 ‘등 뒤 유선’, 표시를 숨기려면 ‘끄기’를 고릅니다.</span></li>
+    <li><strong>최대 프레임 속도</strong> — <span>기본값은 60 FPS입니다. 120 FPS는 지원하는 화면에서만 적용되며 배터리 소모가 늘 수 있습니다.</span></li>
+  </ul>
+
   <h3 id="pc">PC 화면 연결</h3>
   <div class="warn">로그인 후 앱에 ‘PC 화면 연결’이 보일 때만 사용할 수 있습니다. 메뉴가 없으면 휴대폰만으로 주행하세요.</div>
   <p><a href="#connect">첫 실내 라이딩 시작하기</a> · <a href="#courses">코스 선택과 출발</a></p>
   <p>센서는 휴대폰에 연결한 채로 둡니다. PC에서는 웹 브라우저로 3D 코스를 보고 기어 변속과 일시정지·재개를 할 수 있습니다.</p>
   <ol>
     <li>휴대폰과 PC를 같은 Wi-Fi에 연결합니다.</li>
-    <li>휴대폰 앱에서 로그인한 뒤 ‘설정 → 자전거 설정 → 실내 라이딩 → PC 화면 연결’을 켭니다.</li>
+    <li>휴대폰 앱에서 로그인한 뒤 ‘설정 → 자전거 설정 → 실내 라이딩 → PC 화면 연결’을 켭니다. <a href="#indoor-settings">실내 라이딩 설정</a></li>
     <li>PC에서 <a href="https://screen.orider.co.kr/">screen.orider.co.kr</a>을 열고 ‘오라이더 계정으로 로그인’을 누릅니다. 휴대폰과 같은 계정을 사용하세요.</li>
     <li>PC에 ‘연결 대기 중’이 보이면 휴대폰에서 ‘실내 기록 시작’을 누릅니다. 주행이 시작되면 자동으로 연결됩니다.</li>
   </ol>
