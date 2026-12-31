@@ -37,9 +37,10 @@ export function reportWebVerificationRefusal(error: unknown): void {
     const client = automated ? "automation" : clicked || navigator.userActivation?.hasBeenActive ? "interaction" : "unknown";
     const surface = home ? "home" : "other";
     // Cloud Run already logs HEAD requests. No credential, referrer, body or retry.
+    // Browsers reject no-cors requests before dispatch unless redirect mode is follow.
     void fetch(`${base}/readyz?web_ac403=v1_${surface}_${client}`, {
       method: "HEAD", mode: "no-cors", credentials: "omit", referrerPolicy: "no-referrer",
-      cache: "no-store", redirect: "error", keepalive: true,
+      cache: "no-store", redirect: "follow", keepalive: true,
     }).catch(() => {});
   } catch {
     // A diagnostic must never replace the original Firebase rejection.

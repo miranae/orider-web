@@ -34,7 +34,7 @@ it.each([
   expect(send).toHaveBeenCalledTimes(1);
   expect(send).toHaveBeenCalledWith(base+"/readyz?web_ac403=v1_home_"+expected, {
     method:"HEAD", mode:"no-cors", credentials:"omit", referrerPolicy:"no-referrer",
-    cache:"no-store", redirect:"error", keepalive:true,
+    cache:"no-store", redirect:"follow", keepalive:true,
   });
 });
 it("skips local throttles, unrelated errors and unapproved destinations", async () => {
