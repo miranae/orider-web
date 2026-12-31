@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import "../features/voice-room/resources";
 import { useVoiceRoom, type VoiceRoom, type VoiceRoomRider } from "../features/voice-room/useVoiceRoom";
 import { useAuth } from "../contexts/AuthContext";
@@ -62,7 +63,7 @@ function RiderList({ riders, linked }: { riders: VoiceRoomRider[]; linked: boole
   );
 }
 
-function Riders({ room }: { room: VoiceRoom }) {
+function Riders({ room, emptyText }: { room: VoiceRoom; emptyText: string }) {
   const { t } = useTranslation("voiceRoom");
   if (!room.linked) {
     return (
@@ -75,7 +76,7 @@ function Riders({ room }: { room: VoiceRoom }) {
             </LocalizedLink>
           </Stack>
         </Card>
-        {room.riders.length === 0 ? <Text as="p" variant="bodyLarge">{t("empty")}</Text> : <RiderList riders={room.riders} linked={false} />}
+        {room.riders.length === 0 ? <Text as="p" variant="bodyLarge">{emptyText}</Text> : <RiderList riders={room.riders} linked={false} />}
       </>
     );
   }
@@ -83,7 +84,7 @@ function Riders({ room }: { room: VoiceRoom }) {
   const others = room.riders.filter(rider => !rider.voice);
   return (
     <>
-      {room.riders.length === 0 && <Text as="p" variant="bodyLarge">{t("empty")}</Text>}
+      {room.riders.length === 0 && <Text as="p" variant="bodyLarge">{emptyText}</Text>}
       {joined.length > 0 && <>
         <h2 className="voice-room__group">{t("joinedGroup", { total: joined.length })}</h2>
         <RiderList riders={joined} linked />
@@ -102,7 +103,8 @@ export default function VoiceRoomPage() {
   const { t } = useTranslation("voiceRoom");
   const { user, loading } = useAuth();
   const viewer = user && !user.isAnonymous ? user : null;
-  const { available, room, failed } = useVoiceRoom(viewer);
+  const course = useSearchParams()[0].get("course") || null;
+  const { available, room, failed } = useVoiceRoom(viewer, course);
 
   const body = () => {
     if (!available) return <Alert variant="info">{t("unavailable")}</Alert>;
@@ -116,13 +118,13 @@ export default function VoiceRoomPage() {
     return (
       <>
         {failed && <Alert variant="warning">{t("stale")}</Alert>}
-        <Riders room={room} />
+        <Riders room={room} emptyText={t(course ? "courseEmpty" : "empty")} />
       </>
     );
   };
 
   const summary = room && [
-    t("riderCount", { total: room.riders.length }),
+    t(course ? "ridingNowCount" : "riderCount", { total: room.riders.length }),
     ...(room.linked ? [t("voiceCount", { total: room.riders.filter(rider => rider.voice).length })] : []),
   ].join(" · ");
 

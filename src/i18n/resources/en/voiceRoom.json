@@ -26,5 +26,7 @@
   "elapsedHours": "{{hours}} h {{minutes}} min",
   "join": "Join voice on Discord",
   "openDiscord": "Open Discord",
-  "controlHint": "Change your mic or leave in the Discord app"
+  "controlHint": "Change your mic or leave in the Discord app",
+  "ridingNowCount": "Riding now: {{total}}",
+  "courseEmpty": "No one is riding this course right now"
 }

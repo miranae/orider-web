@@ -26,5 +26,7 @@
   "elapsedHours": "{{hours}} 小時 {{minutes}} 分鐘",
   "join": "在 Discord 加入語音",
   "openDiscord": "開啟 Discord",
-  "controlHint": "麥克風與離開請在 Discord 應用程式中操作"
+  "controlHint": "麥克風與離開請在 Discord 應用程式中操作",
+  "ridingNowCount": "目前騎乘中 {{total}} 人",
+  "courseEmpty": "目前沒有人在騎這條路線"
 }

@@ -26,5 +26,7 @@
   "elapsedHours": "{{hours}} h {{minutes}} min",
   "join": "Unirse a la voz en Discord",
   "openDiscord": "Abrir Discord",
-  "controlHint": "Cambia el micrófono o sal desde la app de Discord"
+  "controlHint": "Cambia el micrófono o sal desde la app de Discord",
+  "ridingNowCount": "Rodando ahora: {{total}}",
+  "courseEmpty": "Nadie está rodando esta ruta ahora"
 }

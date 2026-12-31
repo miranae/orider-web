@@ -9,7 +9,7 @@ const auth = vi.hoisted(() => ({
 }));
 vi.mock("../contexts/AuthContext", () => ({ useAuth: () => auth }));
 
-const show = () => render(<MemoryRouter initialEntries={["/ko/voice-room"]}><VoiceRoomPage /></MemoryRouter>);
+const show = (query = "") => render(<MemoryRouter initialEntries={[`/ko/voice-room${query}`]}><VoiceRoomPage /></MemoryRouter>);
 const respond = (body: unknown) => vi.fn(async () => ({ ok: true, status: 200, json: async () => body }));
 const joinUrl = "https://discord.com/channels/1/2";
 const room = (overrides: object) => ({
@@ -85,6 +85,24 @@ describe("VoiceRoomPage", () => {
     expect(screen.getByText("라이더B")).toBeInTheDocument();
     expect(screen.queryByText("음성 미참여")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Discord에서/ })).not.toBeInTheDocument();
+  });
+
+  it("코스를 받으면 주행 전 라이더 수와 목록, 참여 버튼을 보인다", async () => {
+    const fetcher = respond(room({ riders: [{ name: "라이더B", self: false, voice: { joinedAt: null, muted: false, deafened: false } }] }));
+    vi.stubGlobal("fetch", fetcher);
+    show("?course=namsan_1");
+    await advance(0);
+    expect(fetcher).toHaveBeenCalledWith("https://voice.example/v1/room?course=namsan_1", expect.anything());
+    expect(screen.getByText("지금 타는 사람 1명 · 음성 1명")).toBeInTheDocument();
+    expect(screen.getByText("라이더B")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Discord에서 음성 참여" })).toBeInTheDocument();
+  });
+
+  it("코스에 아무도 없으면 빈 안내를 보인다", async () => {
+    vi.stubGlobal("fetch", respond(room({})));
+    show("?course=namsan_1");
+    await advance(0);
+    expect(screen.getByText("지금 이 코스를 타는 사람이 없습니다")).toBeInTheDocument();
   });
 
   it("조회에 실패하면 안내하고 다시 시도한다", async () => {

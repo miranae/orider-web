@@ -26,5 +26,7 @@
   "elapsedHours": "{{hours}}時間{{minutes}}分",
   "join": "Discordで音声に参加",
   "openDiscord": "Discordを開く",
-  "controlHint": "マイクや退出はDiscordアプリで操作します"
+  "controlHint": "マイクや退出はDiscordアプリで操作します",
+  "ridingNowCount": "現在走行中 {{total}}人",
+  "courseEmpty": "現在このコースを走っている人はいません"
 }
