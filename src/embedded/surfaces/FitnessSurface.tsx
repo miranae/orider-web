@@ -1,7 +1,7 @@
 import { CoachQuestionEntry } from "../../pages/coach/CoachQuestionEntry";
 import { isSportUiEnabled } from "../../config/sportFeatures";
 import { lazy, Suspense, useEffect, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 
 import EmbeddedSurfaceState from "./EmbeddedSurfaceState";
 import CoachConditionPage from "../../pages/coach/CoachConditionPage";
@@ -10,6 +10,7 @@ import CoachAnalysisPage from "../../pages/coach/CoachAnalysisPage";
 const TrainingLogPage = lazy(() => import("../../pages/TrainingLogPage"));
 import { CoachFitnessModelContext } from "../../pages/coach/CoachFitnessModelContext";
 import { useFitnessModel } from "../../hooks/useFitnessModel";
+import { sportSwitchProps, useHeldDuringSportSwitch } from "../../hooks/useHeldDuringSportSwitch";
 
 export interface FitnessSurfaceProps {
   onReady: (status?: "cached" | "fresh" | "error", contentComplete?: boolean) => void;
@@ -19,6 +20,7 @@ export interface FitnessSurfaceProps {
 
 export default function FitnessSurface({ onReady, retryKey, active = true }: FitnessSurfaceProps) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { hash } = useLocation();
   const requested = searchParams.get("sport");
   const sport = requested === "run" || requested === "bike" || requested === "swim" && isSportUiEnabled(requested)
     || requested === "tri" && searchParams.get("page") !== "analysis" ? requested : "bike";
@@ -51,7 +53,16 @@ export default function FitnessSurface({ onReady, retryKey, active = true }: Fit
     onReady(status, derivedContentReady);
   }, [derivedContentReady, model.cacheHit, model.error, model.freshLoaded, model.loading, model.timeseriesError, model.timeseriesLoaded, onReady, retryKey]);
 
-  if (model.loading || model.error) {
+  const previous = useHeldDuringSportSwitch(model, {
+    uid: model.user?.uid,
+    sport: model.discipline,
+    status: model.error || model.timeseriesError ? "failed" : model.loading || !model.timeseriesLoaded ? "waiting" : "ready",
+  });
+  // 분석에는 통합 화면이 없다. 해시 링크의 이동 판단에는 새 종목이 필요하다.
+  const held = hash || previous?.discipline === "tri" && searchParams.get("page") === "analysis" ? null : previous;
+  const shown = held ?? model;
+
+  if (!held && (model.loading || model.error)) {
     return (
       <main className="orider-embedded-surface" data-testid="embedded-fitness">
         <EmbeddedSurfaceState title={model.t("login.title")} loading={model.loading} onRetry={model.retryLoad} />
@@ -60,8 +71,8 @@ export default function FitnessSurface({ onReady, retryKey, active = true }: Fit
   }
 
   return (
-    <main className="orider-embedded-surface" data-testid="embedded-fitness">
-      {active && <CoachFitnessModelContext.Provider value={model}>
+    <main className="orider-embedded-surface sport-switch-surface" data-testid="embedded-fitness" {...sportSwitchProps(held !== null && !recordsPage)}>
+      {active && <CoachFitnessModelContext.Provider value={shown}>
         {recordsPage ? <Suspense fallback={null}><TrainingLogPage /></Suspense>
           : searchParams.get("page") === "analysis" ? <CoachAnalysisPage />
           : <CoachConditionPage />}

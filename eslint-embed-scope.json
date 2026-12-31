@@ -787,6 +787,7 @@
   "src/hooks/useGroupRideActivities.ts",
   "src/hooks/useGroupRides.ts",
   "src/hooks/useGroupWeekRanking.ts",
+  "src/hooks/useHeldDuringSportSwitch.ts",
   "src/hooks/useInPlaceSignIn.ts",
   "src/hooks/useJourneyReadiness.ts",
   "src/hooks/useLifetimeRecapActivities.ts",

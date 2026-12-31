@@ -1140,7 +1140,7 @@ export function useFitnessModel(
     derivedMetricsSettled,
     derivedMetricsError,
     activityWindowIncomplete: activityWindow?.truncated === true,
-    loading: canonicalPending || canonicalProcessing || (!canonicalActive && loading),
+    loading: canonicalPending || canonicalProcessing || (!canonicalActive && (loading || activityState.key !== activityDataKey)),
     cacheHit: canonicalActive ? canonicalFitness.cacheHit : cacheHit && timeseriesCacheHit,
     freshLoaded: canonicalActive
       ? canonicalFitness.freshLoaded

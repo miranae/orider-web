@@ -1,4 +1,8 @@
 .discipline-tabs { width: 100%; margin-block: 0; }
+/* 새 종목을 기다리는 화면: 길어지면 흐리게 하고, 이전 종목의 버튼은 누르지 못하게 한다. */
+.sport-switch-surface { transition: opacity 120ms linear; }
+.sport-switch-surface[aria-busy="true"] { opacity: 0.5; transition-delay: 300ms; pointer-events: none; }
+.sport-switch-surface[aria-busy="true"] .discipline-tabs { pointer-events: auto; }
 .discipline-tabs [data-discipline-compact] { display: none; }
 /* HIG 세그먼트: 항목은 한 줄 — 비활성 종목의 "준비 중"은 title·aria-label 로만 전달 */
 .discipline-tab-content { display: flex; justify-content: center; min-width: 0; width: 100%; }

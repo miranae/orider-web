@@ -776,6 +776,9 @@ export default function MobileFitnessPage({
     next.set("sport", v === "all" ? "tri" : v);
     setSearchParams(next, { replace: true });
   };
+  // 새 종목의 값을 기다리는 동안에도 누른 종목을 바로 표시한다.
+  const requestedSport = searchParams.get("sport");
+  const selectedSport = requestedSport === "bike" || requestedSport === "run" || requestedSport === "tri" ? requestedSport : data.discipline;
   const ringColor = data.discipline === "bike"
     ? getDisciplineColor("bike")
     : getDisciplineColor(data.discipline as Discipline);
@@ -1092,8 +1095,8 @@ export default function MobileFitnessPage({
         <div data-testid={part === "analysis" ? "K5-0-2" : part === "condition" ? "K1-0-2" : undefined} className="mobile-fitness-toolbar__sports">
           {/* 종목은 한 줄 균등 세그먼트. 수영은 sportFeatures 플래그가 켜지면 같은 줄에 자동으로 더해진다. */}
           {part === "condition" || part === "analysis"
-            ? <DisciplineTabs includeTri={part !== "analysis"} disabledKeys={["swim"]} value={data.discipline} onChange={value => setSportSegment(value === "tri" ? "all" : value)} />
-            : <DisciplineTabs includeTri value={data.discipline} onChange={value => setSportSegment(value === "tri" ? "all" : value)} />}
+            ? <DisciplineTabs includeTri={part !== "analysis"} disabledKeys={["swim"]} value={selectedSport} onChange={value => setSportSegment(value === "tri" ? "all" : value)} />
+            : <DisciplineTabs includeTri value={selectedSport} onChange={value => setSportSegment(value === "tri" ? "all" : value)} />}
         </div>
       </div>
       {/* 개요·분석은 두 탭을 늘 보여 현재 위치를 표시한다. 통합은 분석이 없어 숨기지 않고 흐리게 둬 화면이 흔들리지 않게 한다. */}
