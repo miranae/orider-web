@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { logClientError } from "../services/errorLogger";
@@ -23,12 +23,14 @@ export function readAboutSeen(): boolean {
 let landingDecided = false;
 
 /** Replaces the home with the static about page for signed-out visitors who land on it from outside. */
-export function useAboutLandingRedirect(): void {
+export function useAboutLandingRedirect(replace = replaceDocument): boolean {
+  const redirectStarted = useRef(false);
+  const [stay, setStay] = useState(() => landingDecided);
   const { user, loading: authLoading } = useAuth();
   const location = useLocation();
   useEffect(() => {
-    if (landingDecided || authLoading) return;
-    landingDecided = true;
+    if (landingDecided || redirectStarted.current || authLoading) return;
+
     const target = aboutLandingTarget({
       lang: location.pathname.split("/")[1] ?? "",
       path: stripLangPrefix(location.pathname),
@@ -41,6 +43,21 @@ export function useAboutLandingRedirect(): void {
       aboutSeen: readAboutSeen(),
     });
     // Full document load: the about page is a static file, not an SPA route.
-    if (target) window.location.replace(target);
-  }, [authLoading, user, location.pathname, location.search]);
+    if (target) {
+      redirectStarted.current = true;
+      try {
+        replace(target);
+        return;
+      } catch (err) {
+        logClientError("useAboutLandingRedirect.replace", err);
+      }
+    }
+    landingDecided = true;
+    setStay(true);
+  }, [authLoading, user, location.pathname, location.search, replace]);
+  return stay || Boolean(user);
+}
+
+function replaceDocument(target: string) {
+  window.location.replace(target);
 }

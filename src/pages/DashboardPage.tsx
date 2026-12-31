@@ -196,13 +196,15 @@ function secToMmss(s: number): string {
 // ── 컴포넌트 ──
 
 export default function DashboardPage() {
+  // A document replacement must not start feed or sidebar requests.
+  const stayOnHome = useAboutLandingRedirect();
+  if (!stayOnHome) return null;
   return <GlossaryProvider><DashboardContent /></GlossaryProvider>;
 }
 
 function DashboardContent() {
   const { t, i18n } = useTranslation("dashboard");
   const { user, profile, loading: authLoading, signIn } = useAuth();
-  useAboutLandingRedirect();
   const leftRailRef = useStickySidebar<HTMLElement>();
   const rightRailRef = useStickySidebar<HTMLElement>();
   const { showToast } = useToast();
