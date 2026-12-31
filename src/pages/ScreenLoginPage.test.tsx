@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ScreenLoginPage from "./ScreenLoginPage";
@@ -62,4 +62,52 @@ describe("PC 화면 로그인", () => {
     expect(screen.getByTestId("A3-1-5")).toBeInTheDocument();
     expect(mocks.auth.signIn).not.toHaveBeenCalled();
   });
+});
+
+it.each(["functions/unauthenticated", "auth/user-token-expired", "functions/failed-precondition"])(
+  "%s 세션은 재로그인 전까지 발급을 반복하지 않는다", async (code) => {
+    mocks.signInScreen.mockRejectedValueOnce({ code });
+    show();
+    const confirm = await screen.findByTestId("A3-1-2");
+    fireEvent.click(confirm);
+    await waitFor(() => expect(screen.getByTestId("A3-1-3")).toBeEnabled());
+    expect(confirm).toBeDisabled();
+    fireEvent.click(confirm);
+    expect(mocks.signInScreen).toHaveBeenCalledTimes(1);
+  },
+);
+
+it("네트워크 장애에서는 사용자가 재시도할 수 있다", async () => {
+  mocks.signInScreen.mockRejectedValueOnce({ code: "functions/unavailable" });
+  show();
+  const confirm = await screen.findByTestId("A3-1-2");
+  fireEvent.click(confirm);
+  await waitFor(() => expect(confirm).toBeEnabled());
+  fireEvent.click(confirm);
+  expect(mocks.signInScreen).toHaveBeenCalledTimes(2);
+});
+
+it("이전 세션에서 늦게 도착한 401은 새 계정 발급을 막지 않는다", async () => {
+  let reject!: (reason: unknown) => void;
+  mocks.signInScreen.mockImplementationOnce(() => new Promise<void>((_, fail) => { reject = fail; }));
+  const view = show();
+  fireEvent.click(await screen.findByTestId("A3-1-2"));
+  mocks.auth.user = { ...signedIn, uid: "u2" };
+  view.rerender(<MemoryRouter><ScreenLoginPage /></MemoryRouter>);
+  const confirm = await screen.findByTestId("A3-1-2");
+  await act(async () => reject({ code: "functions/unauthenticated" }));
+  expect(confirm).toBeEnabled();
+  fireEvent.click(confirm);
+  await waitFor(() => expect(mocks.signInScreen).toHaveBeenLastCalledWith(expect.anything(), "u2"));
+});
+
+it("만료된 계정 로그아웃 실패 후 발급 버튼이 다시 열리지 않는다", async () => {
+  mocks.signInScreen.mockRejectedValueOnce({ code: "functions/unauthenticated" });
+  mocks.auth.logout.mockRejectedValueOnce(new Error("logout failed"));
+  show();
+  const confirm = await screen.findByTestId("A3-1-2");
+  fireEvent.click(confirm);
+  await waitFor(() => expect(screen.getByTestId("A3-1-3")).toBeEnabled());
+  await act(async () => { fireEvent.click(screen.getByTestId("A3-1-3")); });
+  expect(confirm).toBeDisabled();
 });

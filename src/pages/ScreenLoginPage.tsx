@@ -1,5 +1,5 @@
 import { ArrowRight, CircleUserRound } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../contexts/AuthContext";
@@ -11,13 +11,21 @@ import { ICON_SIZE } from "../theme/tokens/icon";
 import icon from "../assets/icon.svg";
 import "./ScreenLoginPage.css";
 
+function screenLoginError(error: unknown): string {
+  const code = (error as { code?: string } | null)?.code;
+  if (code === "functions/failed-precondition" || code === "functions/unauthenticated"
+    || code === "auth/user-token-expired" || code === "auth/invalid-user-token" || code === "auth/user-disabled") return "screenLogin.reauth";
+  return code === "functions/permission-denied" ? "screenLogin.blocked" : "screenLogin.failed";
+}
+
 /** PC 화면 로그인 확인(`/:lang/screen-login`). 누르기 전에는 아무것도 넘기지 않는다. */
 export default function ScreenLoginPage() {
   const { t } = useTranslation("auth");
   const [params] = useSearchParams();
   const request = readScreenLoginRequest(params);
   const { user, profile, loading, signIn, logout } = useAuth();
-  const [checked, setChecked] = useState<{ uid: string; blocked: boolean } | null>(null);
+  const generation = useRef(0);
+  const [checked, setChecked] = useState<{ user: typeof user; blocked: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [prompted, setPrompted] = useState(false);
@@ -50,14 +58,17 @@ export default function ScreenLoginPage() {
   }, [needsSignIn, prompted]);
 
   useEffect(() => {
+    generation.current++;
+    setBusy(false);
+    setChecked(null);
     setErrorKey(null);
     if (!user) return;
     let active = true;
     isHandoffBlocked(user).then(
-      (blocked) => { if (active) setChecked({ uid: user.uid, blocked }); },
+      (blocked) => { if (active) setChecked({ user, blocked }); },
       (error: unknown) => {
         logClientError("ScreenLoginPage.session", error);
-        if (active) setErrorKey("screenLogin.failed");
+        if (active) setErrorKey(screenLoginError(error));
       },
     );
     return () => { active = false; };
@@ -65,31 +76,33 @@ export default function ScreenLoginPage() {
 
   const confirm = async () => {
     if (!request || !user) return;
+    const current = generation.current;
     setBusy(true);
     setErrorKey(null);
     try {
       await signInScreen(request, user.uid);
       // 페이지 이동 중 — busy 유지
     } catch (error) {
+      if (current !== generation.current) return;
       logClientError("ScreenLoginPage.confirm", error);
-      const code = (error as { code?: string } | null)?.code;
-      setErrorKey(code === "functions/failed-precondition" ? "screenLogin.reauth"
-        : code === "functions/permission-denied" ? "screenLogin.blocked" : "screenLogin.failed");
+      setErrorKey(screenLoginError(error));
       setBusy(false);
     }
   };
 
   const switchAccount = async () => {
+    const current = generation.current;
     try {
       await logout();
       openSignIn();
     } catch (error) {
+      if (current !== generation.current) return;
       logClientError("ScreenLoginPage.logout", error);
-      setErrorKey("screenLogin.failed");
+      setErrorKey(previous => previous === "screenLogin.reauth" ? previous : "screenLogin.failed");
     }
   };
 
-  const session = user && checked?.uid === user.uid ? checked : null;
+  const session = user && checked?.user === user ? checked : null;
   const name = profile?.nickname || user?.displayName || user?.email || t("screenLogin.unnamed");
   const arrow = <ArrowRight aria-hidden="true" size={ICON_SIZE.lg} />;
 
@@ -139,7 +152,7 @@ export default function ScreenLoginPage() {
                     </Stack>
                   </Card>
                   <Button data-testid="A3-1-2" variant="primary" size="lg" block wrap trailingIcon={arrow}
-                    loading={busy} disabled={busy || !session} onClick={() => { void confirm(); }}>{t("screenLogin.confirm")}</Button>
+                    loading={busy} disabled={busy || !session || errorKey === "screenLogin.reauth"} onClick={() => { void confirm(); }}>{t("screenLogin.confirm")}</Button>
                 </>
               )}
               {errorKey && <Alert variant="warning">{t(errorKey)}</Alert>}
