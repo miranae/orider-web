@@ -122,10 +122,11 @@ it.each(["development", "production"] as const)("%s discovery uses the injected 
   const request = vi.fn().mockResolvedValueOnce({ status: 200, json: async () => ({ result: page("ad1.next") }) })
     .mockResolvedValueOnce({ status: 200, json: async () => ({ result: page(null) }) });
   vi.stubGlobal("fetch", request);
-  const services = { auth: context, functions: getFunctions(app, runtime.firebaseFunctionsBase), ensureAppCheckReady: vi.fn().mockResolvedValue(undefined) } as unknown as FirebaseServices;
+  const services = { auth: context, functions: getFunctions(app, runtime.firebaseFunctionsBase), ensurePublicProfileAppCheckReady: vi.fn().mockResolvedValue(undefined) } as unknown as FirebaseServices;
   const { loadActivityDiscovery } = await import("./activityDiscovery");
   const first = await loadActivityDiscovery(services, { scope: "athlete", targetUid: "author" });
   await loadActivityDiscovery(services, { scope: "athlete", targetUid: "author", cursor: first.nextCursor! });
+  expect(services.ensurePublicProfileAppCheckReady).toHaveBeenCalledTimes(2);
   expect(request.mock.calls.map(([url]) => url)).toEqual([`${runtime.firebaseFunctionsBase}/getActivityDiscovery`, `${runtime.firebaseFunctionsBase}/getActivityDiscovery`]);
   expect(JSON.parse(request.mock.calls[1]![1].body).data.cursor).toBe("ad1.next");
   let finish!: (response: unknown) => void;
