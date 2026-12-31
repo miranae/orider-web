@@ -131,7 +131,7 @@ test("pending CI is awaited with a limit, failed CI blocks and missing proof fal
 // feature→dev 경량 게이트는 CI 를 기다리지 않으므로 재사용 대상이 아니다.
 test("the skip never applies to the feature gate or to --no-wait runs", () => {
   const decision = script.slice(script.indexOf("SKIP_REDUNDANT_LOCAL_GATE=0"),
-    script.indexOf("log \"PR #$PR_NUM 머지 게이트\""));
+    script.indexOf('if [[ "$SKIP_REDUNDANT_LOCAL_GATE"'));
   assert.match(decision, /GATE_TIER" == "full"/u);
   assert.match(decision, /WAIT_CHECKS" == 1/u);
 });
@@ -269,7 +269,7 @@ echo "$*"
 [[ "$4" != "$REJECT" ]]
 `, { mode: 0o755 });
   const preflight = script.slice(script.indexOf("promotion_gate()"), script.indexOf('if [[ -n "$INTEGRATED" ]]', script.indexOf("promotion_gate()")));
-  const reuse = script.slice(script.indexOf("SKIP_REDUNDANT_LOCAL_GATE=0"), script.indexOf('log "PR #$PR_NUM 머지 게이트"'));
+  const reuse = script.slice(script.indexOf("SKIP_REDUNDANT_LOCAL_GATE=0"), script.indexOf('if [[ "$SKIP_REDUNDANT_LOCAL_GATE"'));
   const run = (branch, status, reject = "") => execFileSync("bash", ["-euc", `
 die() { exit 17; }
 git() { return 0; }
@@ -294,4 +294,29 @@ echo skip="$SKIP_REDUNDANT_LOCAL_GATE"
   }
   assert.equal(run("hotfix/fix", "success", "hold"), "skip=1\n");
   assert.ok(script.lastIndexOf("promotion_gate decision") > script.indexOf("gh pr comment"));
+});
+
+test("supervised review starts before the CI barrier and proof remains mandatory", t => {
+  const dir = mkdtempSync(join(tmpdir(), "promotion-ci-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const ready = join(dir, "ci-31-base-head");
+  mkdirSync(ready);
+  const start = script.indexOf("  start_ai_review\n");
+  const barrier = script.indexOf("# ORIDER_PROMOTION_INLINE_CI=1");
+  const proof = script.indexOf("SKIP_REDUNDANT_LOCAL_GATE=0");
+  assert.ok(start > 0 && start < barrier && barrier < proof && proof < script.indexOf('run_step "게이트 계약 시험"'));
+  const run = (signal, result, expectedMain = "base") => execFileSync("bash", ["-euc", `
+die() { exit 17; }
+log() { :; }
+promotion_gate() { echo "$*"; return "$CI_RC"; }
+PR_NUM=31; HEAD_OID=head; BASE_OID=base; HEADREF=promote/snapshot-a
+PROMOTION=1; WAIT_CHECKS=1; REVIEW_STARTED=1; ORIDER_PROMOTION_SUPERVISED=1
+ORIDER_PROMOTION_BRANCH=$HEADREF
+${script.slice(barrier, proof)}
+`], { encoding: "utf8", env: { ...process.env, ORIDER_PROMOTION_INLINE_CI: signal, CI_RC: result, ORIDER_PROMOTION_MAIN: expectedMain } });
+  assert.equal(run(ready, "0"), "check\n");
+  assert.equal(run("", "0"), "");
+  assert.throws(() => run(dir, "0"), { status: 17 });
+  assert.throws(() => run(ready, "1"), { status: 17 });
+  assert.throws(() => run(ready, "0", "moved"), { status: 17 });
 });
