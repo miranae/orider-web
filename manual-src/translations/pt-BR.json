@@ -5607,8 +5607,8 @@
   "예시 화면에서는 ‘꺼짐’입니다. PC로 보려면 ‘스마트 트레이너’ 바로 아래 스위치를 켜세요. 휴대폰만 쓸 때는 꺼 두세요.": "No exemplo está desligada. Ative a chave logo abaixo do rolo inteligente para usar o PC. Se usar só o celular, deixe desligada.",
   "‘오늘’을 선택하면 오늘의 적응형 훈련 계획을 사용합니다. 직접 만들려면 ‘스마트 트레이너 운동’을 누르세요.": "Escolha Hoje para usar o plano adaptativo do dia. Toque em Treinos do rolo inteligente para criar o seu.",
   "실내 3D 효과": "Efeitos 3D indoor",
-  "드래프트 바람": "Vento no vácuo",
-  "노면에 표시하려면 ‘바람 그림자’, 라이더 뒤에 바람 띠를 보려면 ‘등 뒤 유선’, 표시를 숨기려면 ‘끄기’를 고릅니다.": "Escolha Sombra do vento para ver o efeito na pista, Linhas de fluxo para vê-lo atrás do ciclista ou Desligado para ocultá-lo.",
-  "최대 프레임 속도": "Taxa máxima de quadros",
+  "드래프트 바람": "Vento do vácuo",
+  "노면에 표시하려면 ‘바람 그림자’, 라이더 뒤에 바람 띠를 보려면 ‘등 뒤 유선’, 표시를 숨기려면 ‘끄기’를 고릅니다.": "Escolha Sombra de vento para ver o efeito na pista, Fluxo nas costas para vê-lo atrás do ciclista ou Desligado para ocultá-lo.",
+  "최대 프레임 속도": "Limite de quadros",
   "기본값은 60 FPS입니다. 120 FPS는 지원하는 화면에서만 적용되며 배터리 소모가 늘 수 있습니다.": "O padrão é 60 FPS. A opção de 120 FPS só funciona em telas compatíveis e pode gastar mais bateria."
 }
