@@ -619,18 +619,18 @@ export function useFitnessModel(
   const timeseriesError = canonicalActive && canonicalFitness.status === "failed"
     ? t("canonical.errorBody")
     : selectedTimeseriesError ?? (discipline === "tri" ? triRunTimeseriesError ?? triSwimTimeseriesError : null);
+  const timeseriesCacheHit = selectedTimeseriesCacheHit
+    && (discipline !== "tri" || (triRunTimeseriesCacheHit && triSwimTimeseriesCacheHit));
+  const timeseriesFreshLoaded = selectedTimeseriesFreshLoaded
+    && (discipline !== "tri" || (triRunTimeseriesFreshLoaded && triSwimTimeseriesFreshLoaded));
   // 종목을 바꿔도 전체 활동은 남는다. 시계열 대기·실패를 기록 부재로 해석하지 않는다.
-  const canEstimate = !canonicalActive && !canonicalPending && timeseriesLoaded && !timeseriesError;
+  const canEstimate = !canonicalActive && !canonicalPending && timeseriesLoaded && timeseriesFreshLoaded && !timeseriesError;
   const clientFitness = useMemo(
     () => !canEstimate || discipline === "tri"
       ? { fitnessData: [], dailyData: [] }
       : calculateClientFitness(activities, discipline, canonicalFtpW ?? undefined),
     [activities, canEstimate, canonicalFtpW, discipline],
   );
-  const timeseriesCacheHit = selectedTimeseriesCacheHit
-    && (discipline !== "tri" || (triRunTimeseriesCacheHit && triSwimTimeseriesCacheHit));
-  const timeseriesFreshLoaded = selectedTimeseriesFreshLoaded
-    && (discipline !== "tri" || (triRunTimeseriesFreshLoaded && triSwimTimeseriesFreshLoaded));
   const apiTimeseries = canonicalFitness.values?.timeseries ?? null;
   const selectedApiTimeseries = discipline === "tri" ? apiTimeseries?.bike ?? null : apiTimeseries?.[discipline] ?? null;
   // 실제 수치가 선택한 소유 산출물과 같은 통로에서 블록도 전달한다.
@@ -704,8 +704,10 @@ export function useFitnessModel(
   const triFitnessTimeline = useMemo(
     // API는 현재 통합값만 제공하고 통합 과거 시계열은 제공하지 않는다. canonical ON에서
     // 브라우저가 종목별 CTL을 합산해 새 정본을 만들지 않는다.
-    () => canonicalActive || Object.values(resolvedTriFitness).some(entry => entry.unknownCount) ? [] : buildTriFitnessTimeline(resolvedTriFitness),
-    [canonicalActive, resolvedTriFitness],
+    // 한 종목이라도 확인 전이면 나머지 종목의 부분합을 통합값으로 표시하지 않는다.
+    () => canonicalActive || Object.values(resolvedTriFitness).some(entry => entry.unknownCount || (!entry.canonical && !canEstimate))
+      ? [] : buildTriFitnessTimeline(resolvedTriFitness),
+    [canonicalActive, canEstimate, resolvedTriFitness],
   );
   // 주간 부하는 각 종목의 원본 날짜 기준(정본 dateKeyBasis — 없으면 UTC, 클라이언트 local)으로 확정한다.
   const triFitnessBreakdown = resolvedTriFitness;
