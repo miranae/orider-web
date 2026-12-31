@@ -1,3 +1,4 @@
+import { reportWebVerificationRefusal } from "./webVerificationSignal";
 import { isApprovedQaAppCheckUser } from "./qaAppCheckIdentity";
 import { getStageQaAppCheckSession, hasStageQaAppCheckGrant } from "./stageQaAppCheck";
 import { deleteApp, initializeApp, type FirebaseApp } from "firebase/app";
@@ -36,6 +37,7 @@ function withAppCheckTimeout<T>(promise: Promise<T>): Promise<T> {
       },
       (error) => {
         globalThis.clearTimeout(timeoutId);
+        reportWebVerificationRefusal(error);
         reject(error);
       },
     );
