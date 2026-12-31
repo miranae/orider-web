@@ -1,5 +1,5 @@
 import { setCallableResult } from "../../__tests__/mocks/firebase";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { PaneConnections } from "./PaneConnections";
@@ -76,27 +76,12 @@ describe("PaneConnections Strava disconnect observability", () => {
     }
   });
 
-  it("keeps summary posting below the connection action and enables it only after loading", async () => {
-    mocks.profile.stravaConnected = false;
-    const pane = () => <MemoryRouter><PaneConnections /></MemoryRouter>;
-    const { rerender } = render(pane());
-    const summary = () => screen.getByRole("checkbox", { name: "Strava에 요약 자동 게시" });
-    const action = screen.getByRole("button", { name: "연결" });
-    expect(action.closest(".settings-service-card")).toContainElement(summary());
-    expect(action.compareDocumentPosition(summary()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(summary()).toBeDisabled();
-    mocks.profile.stravaConnected = true;
-    rerender(pane());
-    await waitFor(() => expect(summary()).toBeEnabled());
-    expect(summary()).toBeChecked();
-  });
-
   it("records intent and cancel without calling the backend", async () => {
     mocks.confirm.mockResolvedValue(false);
     const user = userEvent.setup();
     render(<MemoryRouter><PaneConnections /></MemoryRouter>);
 
-    expect(screen.getByRole("checkbox", { name: "Strava에 요약 자동 게시" })).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Strava용 요약 자동 생성 및 게시" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "연결 해제" }));
 
     expect(mocks.confirm).toHaveBeenCalledWith(

@@ -1,38 +1,17 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { useTranslation } from "react-i18next";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import type { NarrativeLang } from "../../hooks/useActivityNarrative";
 import { RefreshCw } from "lucide-react";
-import { Checkbox, IconButton, Text } from "../../theme/components";
+import { IconButton, Text } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
+import { InlineRow, Toggle } from "./_primitives";
 
 interface Settings { enabled: boolean; lang: NarrativeLang }
 
 /** 연결된 계정별 key로 마운트하여 이전 계정의 조회·저장 응답을 버린다. */
-export default function StravaSummarySettings({ connected }: { connected: boolean }) {
-  return connected ? <ConnectedSettings /> : <SummaryCheckbox disabled checked={false} />;
-}
-
-function SummaryCheckbox({ disabled, checked, onChange, children }: {
-  disabled: boolean; checked: boolean; onChange?: (enabled: boolean) => void; children?: React.ReactNode;
-}) {
-  const { t } = useTranslation("activity");
-  const id = useId();
-  const label = t("stravaSummary.automatic");
-  return (
-    <div data-testid="S2-1-3" style={{ gridColumn: "1 / -1" }}>
-      <div className="flex items-center" title={t("stravaSummary.automaticHint")}>
-        <Checkbox id={id} aria-label={label} aria-description={t("stravaSummary.automaticHint")}
-          checked={checked} disabled={disabled} onChange={event => onChange?.(event.currentTarget.checked)} />
-        <label htmlFor={id} style={{ fontSize: "var(--fs-sm)", color: disabled ? "var(--ink-3)" : "var(--ink-0)", cursor: disabled ? "default" : "pointer" }}>{label}</label>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function ConnectedSettings() {
+export default function StravaSummarySettings() {
   const { t } = useTranslation("activity");
   const { functions, ensureAppCheckReady } = useFirebaseServices();
   const active = useRef(false);
@@ -72,15 +51,15 @@ function ConnectedSettings() {
   };
 
   return (
-    <>
-      <SummaryCheckbox checked={settings?.enabled ?? false} disabled={loading || saving || !settings} onChange={save}>
-        {!loading && !settings && (
-          <IconButton variant="ghost" icon={<RefreshCw size={ICON_SIZE.xs} />}
-            onClick={() => { setMessage(null); setReloadKey((key) => key + 1); }}
-            aria-label={t("stravaSummary.loadSettings")} title={t("stravaSummary.loadSettings")} />
-        )}
-      </SummaryCheckbox>
-      {message && <div style={{ gridColumn: "1 / -1" }}><Text as="p" variant="caption" tone="tertiary" role="status">{t(`stravaSummary.${message}`)}</Text></div>}
-    </>
+    <InlineRow data-testid="S2-1-3" label={t("stravaSummary.automatic")} hint={t("stravaSummary.automaticHint")}>
+      <div className="space-y-2">
+        {/* 불러오기 실패 시 다시 불러오기는 토글 옆 아이콘으로 */}
+        <div className="flex items-center gap-1">
+          <Toggle on={settings?.enabled ?? false} ariaLabel={t("stravaSummary.automatic")} disabled={loading || saving || !settings} onChange={(enabled) => { void save(enabled); }} />
+          {!settings && <IconButton variant="ghost" icon={<RefreshCw size={ICON_SIZE.xs} />} disabled={loading} onClick={() => { setMessage(null); setReloadKey((key) => key + 1); }} aria-label={t("stravaSummary.loadSettings")} title={t("stravaSummary.loadSettings")} />}
+        </div>
+        {message && <Text as="p" variant="caption" tone="tertiary" role="status">{t(`stravaSummary.${message}`)}</Text>}
+      </div>
+    </InlineRow>
   );
 }
