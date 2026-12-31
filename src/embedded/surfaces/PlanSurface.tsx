@@ -8,6 +8,7 @@ import GoalSetupPage from "../../pages/GoalSetupPage";
 import type { Run30StartMode } from "../../features/training/run30/run30Start";
 import { useRun30Program } from "../../features/training/run30/useRun30Program";
 import { usePlanModel } from "../../hooks/usePlanModel";
+import { sportSwitchProps, useHeldDuringSportSwitch } from "../../hooks/useHeldDuringSportSwitch";
 import { logClientError } from "../../services/errorLogger";
 import type { ScheduledRunStarter } from "../runStartBridge";
 
@@ -91,6 +92,15 @@ export default function PlanSurface({
     });
   }, [backgroundRefreshKey, model.discipline, refreshPlanWeeks, refreshRun30, run30Enabled]);
 
+  const planStatus = run30Program ? "ready"
+    : (model.goalLoading || !run30Settled) && !canShowPlanCache ? "waiting"
+      : model.goalError || run30Failed ? "failed"
+        : run30Enabled && (!model.goal || model.goal.discipline !== "run") ? "ready"
+          : model.goal && model.planLoading ? "waiting"
+            : model.goal && model.planError ? "failed" : "ready";
+  const held = useHeldDuringSportSwitch({ model, run30 }, { uid: model.user?.uid, sport: model.discipline, status: planStatus });
+  const shown = held ?? { model, run30 };
+
   const retryAll = useCallback(() => {
     model.retryLoad();
     run30.retry();
@@ -101,11 +111,11 @@ export default function PlanSurface({
     return <main className="orider-embedded-surface" data-testid="embedded-goals">{active && <GoalSetupPage />}</main>;
   }
 
-  const sharedContent = <main className="orider-embedded-surface orider-embedded-surface--plan" data-testid="embedded-plan">
+  const sharedContent = <main className="orider-embedded-surface orider-embedded-surface--plan sport-switch-surface" data-testid="embedded-plan" {...sportSwitchProps(held !== null)}>
     {/* 캐시로 먼저 그린 뒤 최신 값으로 조용히 바꾼다 — "저장된 이전 정보" 안내는 앱 계획 탭에서 띄우지 않는다(2026-11-03). */}
-    {active && <PlanView model={model} run30={run30} startMode={startMode} />}
+    {active && <PlanView model={shown.model} run30={shown.run30} startMode={startMode} />}
   </main>;
-  if (run30Program) return sharedContent;
+  if (run30Program || held) return sharedContent;
 
   if ((model.goalLoading || !run30Settled) && !canShowPlanCache) {
     return (

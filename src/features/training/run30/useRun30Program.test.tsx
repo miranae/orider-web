@@ -63,6 +63,31 @@ describe("useRun30Program snapshot", () => {
     act(() => hook.result.current.retry());
     await waitFor(() => expect(mocks.api.getCurrentProgram).toHaveBeenCalledTimes(2));
   });
+  it.each(["confirmChange", "enroll"] as const)("종목을 바꾼 뒤 끝난 %s 도 러닝 캐시를 무효로 한다", async (method) => {
+    seed();
+    writePlanSnapshot(planSnapshotKey("u1", "run", "ko"), { goal: null, weeks: [] });
+    mocks.api[method].mockResolvedValue({});
+    const hook = renderHook(({ enabled }) => useRun30Program(enabled), { initialProps: { enabled: true } });
+    const run = hook.result.current;
+    hook.rerender({ enabled: false });
+    await act(async () => { await run.api[method]({} as never); });
+    expect(readPlanSnapshot(run30SnapshotKey("u1"))?.fresh).toBe(false);
+    expect(readPlanSnapshot(planSnapshotKey("u1", "run", "ko"))?.fresh).toBe(false);
+    hook.rerender({ enabled: true });
+    await waitFor(() => expect(mocks.api.getCurrentProgram).toHaveBeenCalledOnce());
+  });
+  it("계정이 바뀐 뒤 끝난 변경은 새 계정의 캐시를 건드리지 않는다", async () => {
+    seed();
+    mocks.api.confirmChange.mockResolvedValue({});
+    const hook = renderHook(() => useRun30Program(true));
+    const previous = hook.result.current;
+    mocks.user = { uid: "u2" };
+    prepareTrainingSurfaceCacheOwner("u2");
+    writePlanSnapshot(run30SnapshotKey("u2"), program);
+    hook.rerender();
+    await act(async () => { await previous.api.confirmChange({} as never); });
+    expect(readPlanSnapshot(run30SnapshotKey("u2"))?.fresh).toBe(true);
+  });
   it("띄워 둔 fresh 캐시는 3분 만료로는 다시 조회하지 않고 날짜가 바뀔 때 한번 갱신하며 숨으면 중단한다", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     seed();

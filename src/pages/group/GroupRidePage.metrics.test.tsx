@@ -40,6 +40,8 @@ function setRideStream(id: string, data: Record<string, unknown>) {
 }
 
 beforeEach(() => {
+  // withImplementation 은 비동기 콜백이 실패하면 이전 구현을 복원하지 않으므로 테스트마다 기본 구현으로 되돌린다.
+  vi.mocked(loadActivityDiscovery).mockReset();
   publicProfiles.mockReset().mockResolvedValue(new Map());
   apiStreamFixtures.clear();
   world.endpoint = undefined;
@@ -132,7 +134,6 @@ describe("club ride metric presentation", () => {
       items, nextCursor, scannedCount: items.length, exhausted: nextCursor === null, totalCount: null,
     }) as Awaited<ReturnType<typeof loadActivityDiscovery>>;
     const discovery = vi.mocked(loadActivityDiscovery);
-    discovery.mockClear();
     let resolveFirst!: (value: object) => void;
     streamsApi.mockImplementation((_auth, id: string) => id === first.id
       ? new Promise(resolve => { resolveFirst = resolve; })
