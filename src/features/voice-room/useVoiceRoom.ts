@@ -4,18 +4,19 @@ import type { User } from "firebase/auth";
 export const VOICE_ROOM_POLL_MS = 5_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 
-export interface VoiceRoomMember {
+export interface VoiceRoomRider {
   name: string;
-  joinedAt: number | null;
-  muted: boolean;
-  deafened: boolean;
   self: boolean;
+  voice: { muted: boolean; deafened: boolean; joinedAt: number | null } | null;
 }
 
 export interface VoiceRoom {
   linked: boolean;
   channel: { name: string } | null;
-  members: VoiceRoomMember[];
+  self: { inVoice: boolean; muted: boolean; deafened: boolean };
+  riders: VoiceRoomRider[];
+  otherVoiceCount: number;
+  joinUrl: string | null;
 }
 
 export function voiceApiUrl(): string {
@@ -31,8 +32,13 @@ async function fetchVoiceRoom(baseUrl: string, user: User, signal: AbortSignal):
   });
   if (!response.ok) throw new Error(`voice-room/http-${response.status}`);
   const body = await response.json() as Partial<VoiceRoom> | null;
-  if (typeof body?.linked !== "boolean" || !Array.isArray(body.members)) throw new Error("voice-room/invalid-response");
-  return { linked: body.linked, channel: body.channel ?? null, members: body.members };
+  if (typeof body?.linked !== "boolean" || !Array.isArray(body.riders) || !body.self) {
+    throw new Error("voice-room/invalid-response");
+  }
+  return {
+    linked: body.linked, channel: body.channel ?? null, self: body.self, riders: body.riders,
+    otherVoiceCount: body.otherVoiceCount ?? 0, joinUrl: body.joinUrl ?? null,
+  };
 }
 
 /** 화면이 보이는 동안에만 조회한다. 앞 요청이 끝난 뒤 다음 조회를 예약해 겹치지 않는다. */

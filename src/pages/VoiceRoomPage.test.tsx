@@ -11,6 +11,11 @@ vi.mock("../contexts/AuthContext", () => ({ useAuth: () => auth }));
 
 const show = () => render(<MemoryRouter initialEntries={["/ko/voice-room"]}><VoiceRoomPage /></MemoryRouter>);
 const respond = (body: unknown) => vi.fn(async () => ({ ok: true, status: 200, json: async () => body }));
+const joinUrl = "https://discord.com/channels/1/2";
+const room = (overrides: object) => ({
+  linked: true, channel: null, self: { inVoice: false, muted: false, deafened: false },
+  riders: [], otherVoiceCount: 0, joinUrl, ...overrides,
+});
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const setVisibility = (value: DocumentVisibilityState) => {
   Object.defineProperty(document, "visibilityState", { configurable: true, get: () => value });
@@ -30,22 +35,29 @@ describe("VoiceRoomPage", () => {
   });
 
   it("보이는 동안에만 5초마다 ID 토큰으로 조회한다", async () => {
-    const fetcher = respond({
-      linked: true,
+    const fetcher = respond(room({
       channel: { name: "남산" },
-      members: [
-        { name: "라이더A", joinedAt: Date.now() - 3 * 60_000, muted: true, deafened: false, self: true },
-        { name: "라이더B", joinedAt: null, muted: false, deafened: false, self: false },
+      self: { inVoice: true, muted: true, deafened: false },
+      riders: [
+        { name: "라이더A", self: true, voice: { joinedAt: Date.now() - 3 * 60_000, muted: true, deafened: false } },
+        { name: "라이더B", self: false, voice: null },
       ],
-    });
+      otherVoiceCount: 2,
+    }));
     vi.stubGlobal("fetch", fetcher);
     show();
     await advance(0);
     expect(fetcher).toHaveBeenCalledWith("https://voice.example/v1/room",
       expect.objectContaining({ headers: { Authorization: "Bearer id-token" } }));
-    expect(screen.getByText("라이더A")).toBeInTheDocument();
-    expect(screen.getByText(/남산/)).toBeInTheDocument();
-    expect(screen.getByText("3분째")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "남산" })).toBeInTheDocument();
+    expect(screen.getByText("라이더 2명 · 음성 1명")).toBeInTheDocument();
+    expect(screen.getByText("라이더A (나)")).toBeInTheDocument();
+    expect(screen.getByText("음성 참여 · 3분")).toBeInTheDocument();
+    expect(screen.getByText("음성 미참여")).toBeInTheDocument();
+    expect(screen.getByText("목록에 없는 음성 참여 2명")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "마이크 꺼짐" })).toBeInTheDocument();
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Discord 열기" })).toHaveAttribute("href", joinUrl);
 
     await advance(5_000);
     expect(fetcher).toHaveBeenCalledTimes(2);
@@ -57,11 +69,22 @@ describe("VoiceRoomPage", () => {
     expect(fetcher).toHaveBeenCalledTimes(3);
   });
 
-  it("Discord 미연동이면 계정 설정 링크를 보인다", async () => {
-    vi.stubGlobal("fetch", respond({ linked: false, channel: null, members: [] }));
+  it("음성에 없으면 참여 버튼을 보인다", async () => {
+    vi.stubGlobal("fetch", respond(room({})));
+    show();
+    await advance(0);
+    expect(screen.getByRole("link", { name: "Discord에서 음성 참여" })).toHaveAttribute("href", joinUrl);
+    expect(screen.getByText(/위치를 공개하면/)).toBeInTheDocument();
+  });
+
+  it("Discord 미연동이면 라이더 이름과 계정 설정 링크만 보인다", async () => {
+    vi.stubGlobal("fetch", respond(room({ linked: false, joinUrl: null, riders: [{ name: "라이더B", self: false, voice: null }] })));
     show();
     await advance(0);
     expect(screen.getByRole("link", { name: "Discord 연결하러 가기" }).getAttribute("href")).toContain("/settings/account");
+    expect(screen.getByText("라이더B")).toBeInTheDocument();
+    expect(screen.queryByText("음성 미참여")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Discord에서/ })).not.toBeInTheDocument();
   });
 
   it("조회에 실패하면 안내하고 다시 시도한다", async () => {
@@ -79,7 +102,7 @@ describe("VoiceRoomPage", () => {
     const fetcher = vi.fn();
     vi.stubGlobal("fetch", fetcher);
     show();
-    expect(screen.getByText("지금은 음성방을 사용할 수 없습니다.")).toBeInTheDocument();
+    expect(screen.getByText("지금은 코스 라이더를 볼 수 없습니다.")).toBeInTheDocument();
     expect(fetcher).not.toHaveBeenCalled();
   });
 });

@@ -1,34 +1,99 @@
 import { useTranslation } from "react-i18next";
 import "../features/voice-room/resources";
-import { useVoiceRoom, type VoiceRoomMember } from "../features/voice-room/useVoiceRoom";
+import { useVoiceRoom, type VoiceRoom, type VoiceRoomRider } from "../features/voice-room/useVoiceRoom";
 import { useAuth } from "../contexts/AuthContext";
 import { LocalizedLink } from "../components/LocalizedLink";
 import SignInRequired from "../components/SignInRequired";
-import { Alert, Card, Chip, List, Stack, Text, buttonClass } from "../theme/components";
+import { Alert, Card, Stack, Text, buttonClass } from "../theme/components";
+import "./VoiceRoomPage.css";
 
-function MemberRow({ member }: { member: VoiceRoomMember }) {
+const AVATAR_COLORS = ["#3b48c8", "#1f6f45", "#8a5a00", "#a0336b", "#2f6d7a"];
+const avatarColor = (name: string) =>
+  AVATAR_COLORS[[...name].reduce((sum, char) => sum + char.codePointAt(0)!, 0) % AVATAR_COLORS.length];
+
+const ICONS = {
+  mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>,
+  sound: <><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><rect x="3" y="14" width="4" height="6" rx="1.5" /><rect x="17" y="14" width="4" height="6" rx="1.5" /></>,
+};
+
+function Icon({ name, label, off = false }: { name: keyof typeof ICONS; label?: string; off?: boolean }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+      className={off ? "voice-room__off" : undefined} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+      {ICONS[name]}
+      {off && <path d="M3 3l18 18" />}
+    </svg>
+  );
+}
+
+/** linked 가 아니면 음성 상태를 알 수 없어 상태 글을 비운다. */
+function RiderRow({ rider, linked }: { rider: VoiceRoomRider; linked: boolean }) {
   const { t } = useTranslation("voiceRoom");
-  const minutes = member.joinedAt == null ? null : Math.max(0, Math.floor((Date.now() - member.joinedAt) / 60_000));
+  const { voice } = rider;
+  const minutes = voice?.joinedAt == null ? null : Math.max(0, Math.floor((Date.now() - voice.joinedAt) / 60_000));
   const elapsed = minutes == null ? ""
     : minutes < 1 ? t("justJoined")
     : minutes < 60 ? t("elapsedMinutes", { minutes })
     : t("elapsedHours", { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
   return (
-    <li>
-      <Stack gap="var(--space-2)" className="py-3">
-        <Stack direction="row" gap="var(--space-2)" className="items-baseline justify-between">
-          <Text variant="title" tone="primary" className="min-w-0 break-words">{member.name}</Text>
-          <Text variant="bodyLarge" className="shrink-0">{elapsed}</Text>
-        </Stack>
-        {(member.self || member.muted || member.deafened) && (
-          <Stack direction="row" gap="var(--space-2)" className="flex-wrap">
-            {member.self && <Chip variant="accent">{t("me")}</Chip>}
-            {member.muted && <Chip variant="warning">{t("muted")}</Chip>}
-            {member.deafened && <Chip variant="danger">{t("deafened")}</Chip>}
-          </Stack>
-        )}
-      </Stack>
+    <li className="voice-room__row">
+      <span className="voice-room__avatar" style={{ background: avatarColor(rider.name) }} data-joined={voice != null} aria-hidden="true">
+        {[...rider.name][0]}
+      </span>
+      <span className="voice-room__who">
+        <span className="voice-room__name">{rider.name}{rider.self && ` (${t("me")})`}</span>
+        {linked && <span className="voice-room__status">{voice ? [t("joined"), elapsed].filter(Boolean).join(" · ") : t("notJoined")}</span>}
+      </span>
+      <span className="voice-room__icons">
+        {voice && <>
+          <Icon name="mic" off={voice.muted} label={t(voice.muted ? "muted" : "unmuted")} />
+          <Icon name="sound" off={voice.deafened} label={t(voice.deafened ? "deafened" : "undeafened")} />
+        </>}
+      </span>
     </li>
+  );
+}
+
+function RiderList({ riders, linked }: { riders: VoiceRoomRider[]; linked: boolean }) {
+  return (
+    <ul className="voice-room__list">
+      {riders.map((rider, index) => <RiderRow key={`${index}:${rider.name}`} rider={rider} linked={linked} />)}
+    </ul>
+  );
+}
+
+function Riders({ room }: { room: VoiceRoom }) {
+  const { t } = useTranslation("voiceRoom");
+  if (!room.linked) {
+    return (
+      <>
+        <Card title={t("unlinkedTitle")}>
+          <Stack gap="var(--space-4)">
+            <Text as="p" variant="bodyLarge">{t("unlinkedBody")}</Text>
+            <LocalizedLink to="/settings/account" className={buttonClass({ variant: "primary", size: "lg", block: true, wrap: true })}>
+              {t("unlinkedAction")}
+            </LocalizedLink>
+          </Stack>
+        </Card>
+        {room.riders.length === 0 ? <Text as="p" variant="bodyLarge">{t("empty")}</Text> : <RiderList riders={room.riders} linked={false} />}
+      </>
+    );
+  }
+  const joined = room.riders.filter(rider => rider.voice);
+  const others = room.riders.filter(rider => !rider.voice);
+  return (
+    <>
+      {room.riders.length === 0 && <Text as="p" variant="bodyLarge">{t("empty")}</Text>}
+      {joined.length > 0 && <>
+        <h2 className="voice-room__group">{t("joinedGroup", { total: joined.length })}</h2>
+        <RiderList riders={joined} linked />
+      </>}
+      {room.otherVoiceCount > 0 && <p className="voice-room__group">{t("otherVoice", { total: room.otherVoiceCount })}</p>}
+      {others.length > 0 && <>
+        <h2 className="voice-room__group">{t("notJoinedGroup", { total: others.length })}</h2>
+        <RiderList riders={others} linked />
+      </>}
+    </>
   );
 }
 
@@ -38,7 +103,6 @@ export default function VoiceRoomPage() {
   const { user, loading } = useAuth();
   const viewer = user && !user.isAnonymous ? user : null;
   const { available, room, failed } = useVoiceRoom(viewer);
-  const self = room?.members.find(member => member.self);
 
   const body = () => {
     if (!available) return <Alert variant="info">{t("unavailable")}</Alert>;
@@ -49,58 +113,35 @@ export default function VoiceRoomPage() {
         ? <Alert variant="warning">{t("error")}</Alert>
         : <Text as="p" variant="bodyLarge" role="status">{t("loading")}</Text>;
     }
-    if (!room.linked) {
-      return (
-        <Card title={t("unlinkedTitle")}>
-          <Stack gap="var(--space-4)">
-            <Text as="p" variant="bodyLarge">{t("unlinkedBody")}</Text>
-            <LocalizedLink to="/settings/account" className={buttonClass({ variant: "primary", size: "lg", block: true, wrap: true })}>
-              {t("unlinkedAction")}
-            </LocalizedLink>
-          </Stack>
-        </Card>
-      );
-    }
     return (
-      <Stack gap="var(--dim-section-gap)">
+      <>
         {failed && <Alert variant="warning">{t("stale")}</Alert>}
-        <Card>
-          <Stack gap="var(--space-2)" role="status">
-            <Text as="p" variant="pageTitle" tone={self ? "success" : "tertiary"}>{t(self ? "connected" : "notConnected")}</Text>
-            {room.channel && (
-              <Text as="p" variant="title" tone="primary" className="break-words">
-                {t("channel")} · {room.channel.name} · {t("count", { total: room.members.length })}
-              </Text>
-            )}
-            {self ? (
-              <Stack direction="row" gap="var(--space-2)" className="flex-wrap">
-                <Chip variant={self.muted ? "warning" : "success"}>{t(self.muted ? "muted" : "unmuted")}</Chip>
-                <Chip variant={self.deafened ? "danger" : "success"}>{t(self.deafened ? "deafened" : "undeafened")}</Chip>
-              </Stack>
-            ) : <Text as="p" variant="bodyLarge">{t("notConnectedHint")}</Text>}
-          </Stack>
-        </Card>
-        {room.channel && (
-          <Card title={t("members")}>
-            {room.members.length === 0
-              ? <Text as="p" variant="bodyLarge">{t("empty")}</Text>
-              : <List>{room.members.map((member, index) => <MemberRow key={`${index}:${member.name}`} member={member} />)}</List>}
-          </Card>
-        )}
-      </Stack>
+        <Riders room={room} />
+      </>
     );
   };
 
+  const summary = room && [
+    t("riderCount", { total: room.riders.length }),
+    ...(room.linked ? [t("voiceCount", { total: room.riders.filter(rider => rider.voice).length })] : []),
+  ].join(" · ");
+
   return (
-    <div className="mx-auto max-w-2xl p-4">
-      <Stack gap="var(--dim-section-gap)">
-        <Text as="h1" variant="pageTitle" tone="primary">{t("title")}</Text>
-        {body()}
-        <Stack gap="var(--space-2)">
-          <Text as="p" variant="label" tone="primary">{t("noticeTitle")}</Text>
-          <Text as="p" variant="body">{t("notice")}</Text>
-        </Stack>
-      </Stack>
+    <div className="voice-room">
+      <header className="voice-room__header">
+        <h1>{room?.channel?.name ?? t("title")}</h1>
+        {summary && <span className="voice-room__summary" role="status">{summary}</span>}
+      </header>
+      <div className="voice-room__body">{body()}</div>
+      {room?.joinUrl && (
+        <div className="voice-room__footer">
+          {room.self.inVoice && <p>{t("controlHint")}</p>}
+          <a href={room.joinUrl} target="_blank" rel="noreferrer"
+            className={room.self.inVoice ? "voice-room__action" : "voice-room__action voice-room__action--join"}>
+            {t(room.self.inVoice ? "openDiscord" : "join")}
+          </a>
+        </div>
+      )}
     </div>
   );
 }

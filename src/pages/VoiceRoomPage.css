@@ -1,0 +1,75 @@
+/* Discord 사용자 패널과 같은 어두운 화면. 전역 테마와 무관하게 이 화면에만 적용한다. */
+.voice-room {
+  --bg-1: #383a40;
+  --bg-2: #383a40;
+  --ink-0: #f2f3f5;
+  --ink-1: #f2f3f5;
+  --ink-2: #b5bac1;
+  --ink-3: #b5bac1;
+  --line-soft: #1e1f22;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: 42rem;
+  margin: 0 auto;
+  background: #313338;
+  color: var(--ink-0);
+  overflow-wrap: anywhere;
+}
+.voice-room__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--line-soft);
+}
+.voice-room__header h1 { flex: 1; min-width: 0; margin: 0; font-size: 20px; }
+.voice-room__summary { color: var(--ink-2); font-size: 14px; }
+.voice-room__body { display: flex; flex: 1; flex-direction: column; gap: var(--space-2); padding: var(--space-2); }
+.voice-room__group { margin: var(--space-3) var(--space-2) 0; color: var(--ink-2); font-size: 13px; font-weight: 700; }
+.voice-room__list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.voice-room__row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--bg-1); }
+.voice-room__avatar {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: 700;
+}
+.voice-room__avatar::after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 11px;
+  height: 11px;
+  border: 3px solid var(--bg-1);
+  border-radius: 50%;
+  background: #80848e;
+}
+.voice-room__avatar[data-joined="true"]::after { background: #23a55a; }
+.voice-room__who { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.voice-room__name { font-size: 17px; font-weight: 700; }
+.voice-room__status { color: var(--ink-2); font-size: 13px; }
+.voice-room__icons { display: flex; flex: none; align-items: center; gap: 14px; color: var(--ink-2); }
+.voice-room__off { color: #f38688; }
+.voice-room__footer { display: flex; flex-direction: column; gap: 12px; padding: var(--space-4); background: #232428; }
+.voice-room__footer p { margin: 0; color: var(--ink-2); font-size: 13px; text-align: center; }
+.voice-room__action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border-radius: 8px;
+  background: #4e5058;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+}
+.voice-room__action--join { min-height: 52px; background: #248046; font-size: 18px; }
