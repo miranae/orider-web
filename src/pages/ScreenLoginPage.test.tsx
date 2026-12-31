@@ -63,3 +63,26 @@ describe("PC 화면 로그인", () => {
     expect(mocks.auth.signIn).not.toHaveBeenCalled();
   });
 });
+
+it.each(["functions/unauthenticated", "auth/user-token-expired", "functions/failed-precondition"])(
+  "%s 세션은 재로그인 전까지 발급을 반복하지 않는다", async (code) => {
+    mocks.signInScreen.mockRejectedValueOnce({ code });
+    show();
+    const confirm = await screen.findByTestId("A3-1-2");
+    fireEvent.click(confirm);
+    await waitFor(() => expect(screen.getByTestId("A3-1-3")).toBeEnabled());
+    expect(confirm).toBeDisabled();
+    fireEvent.click(confirm);
+    expect(mocks.signInScreen).toHaveBeenCalledTimes(1);
+  },
+);
+
+it("네트워크 장애에서는 사용자가 재시도할 수 있다", async () => {
+  mocks.signInScreen.mockRejectedValueOnce({ code: "functions/unavailable" });
+  show();
+  const confirm = await screen.findByTestId("A3-1-2");
+  fireEvent.click(confirm);
+  await waitFor(() => expect(confirm).toBeEnabled());
+  fireEvent.click(confirm);
+  expect(mocks.signInScreen).toHaveBeenCalledTimes(2);
+});
