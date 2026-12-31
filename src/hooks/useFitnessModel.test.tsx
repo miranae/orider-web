@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   subscriptions: vi.fn(),
   unsubscribe: vi.fn(),
   snapshot: null as null | ((value: { docs: { id: string; data: () => Activity }[] }) => void),
+  timeseriesError: null as Error | null,
+  timeseriesLoaded: true,
   timeseries: null as FitnessTimeseriesDoc | null,
   canonical: null as CanonicalFitnessSummaryState | null,
 }));
@@ -64,7 +66,7 @@ vi.mock("./useRunRecords", () => ({ useRunRecords: () => ({ run: null }) }));
 vi.mock("./useMilestones", () => ({ useMilestones: () => ({ achieved: new Map(), markCelebrated: vi.fn() }) }));
 vi.mock("./useFreshTraining", () => ({ useFreshTraining: () => ({ revalidating: false, justRecomputed: false }) }));
 vi.mock("./useFitnessTimeseries", () => ({ useFitnessTimeseries: () => ({
-  timeseries: mocks.timeseries, loaded: true, error: null, cacheHit: true, freshLoaded: true,
+  timeseries: mocks.timeseries, loaded: mocks.timeseriesLoaded, error: mocks.timeseriesError, cacheHit: true, freshLoaded: true,
 }) }));
 
 vi.mock("./useCanonicalFitnessSummary", () => ({ useCanonicalFitnessSummary: () => mocks.canonical ?? ({
@@ -93,6 +95,8 @@ function seed(sport: string, activities = [bike, run]) {
 beforeEach(() => {
   mocks.user = { uid: "rider-a", isAnonymous: false };
   mocks.profile = null;
+  mocks.timeseriesError = null;
+  mocks.timeseriesLoaded = true;
   mocks.timeseries = null;
   mocks.canonical = null;
   mocks.status.clear();
@@ -434,4 +438,33 @@ it("코치 종목을 바꿔도 같은 기간의 전체 활동은 한 번만 구�
   expect(activityCount()).toBe(3);
   act(() => previous({ docs: [{ id: bike.id, data: () => bike }] }));
   expect(hook.result.current.activities).toEqual([]);
+});
+
+it("구독을 유지한 채 종목을 바꾸면 새 시계열 확인 전까지 활동으로 부하를 추정하지 않는다", () => {
+  const hook = renderHook((sport: string) => useFitnessModel(sport), { initialProps: "bike" });
+  act(() => mocks.snapshot!({ docs: [{ id: run.id, data: () => ({ ...run, tss: 70 }) }] }));
+  mocks.timeseriesLoaded = false;
+  hook.rerender("run");
+  expect(hook.result.current.activities).toHaveLength(1);
+  expect(hook.result.current.timeseriesLoaded).toBe(false);
+  expect(hook.result.current.currentPoint).toBeNull();
+  expect(hook.result.current.fitnessData).toEqual([]);
+  mocks.timeseriesLoaded = true;
+  mocks.timeseriesError = new Error("unavailable");
+  hook.rerender("run");
+  expect(hook.result.current.currentPoint).toBeNull();
+  mocks.timeseriesError = null;
+  hook.rerender("run");
+  expect(hook.result.current.currentPoint?.dailyLoad).toBe(70);
+});
+
+it("통합에서도 시계열이 확인될 때까지 활동 기반 대체값을 노출하지 않는다", () => {
+  mocks.timeseriesLoaded = false;
+  const hook = renderHook(() => useFitnessModel("tri"));
+  act(() => mocks.snapshot!({ docs: [{ id: run.id, data: () => ({ ...run, tss: 70 }) }] }));
+  expect(hook.result.current.triFitnessBreakdown.run.fitness).toEqual([]);
+  expect(hook.result.current.currentPoint).toBeNull();
+  mocks.timeseriesLoaded = true;
+  hook.rerender();
+  expect(hook.result.current.triFitnessBreakdown.run.fitness.at(-1)?.dailyLoad).toBe(70);
 });

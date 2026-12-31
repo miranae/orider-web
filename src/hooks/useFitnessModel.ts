@@ -578,12 +578,6 @@ export function useFitnessModel(
     };
   }, [currentGoalOwnerKey, discipline, firestore, subscriptionActive, user]);
 
-  const clientFitness = useMemo(
-    () => canonicalActive || canonicalPending || discipline === "tri"
-      ? { fitnessData: [], dailyData: [] }
-      : calculateClientFitness(activities, discipline, canonicalFtpW ?? undefined),
-    [activities, canonicalActive, canonicalPending, canonicalFtpW, discipline],
-  );
   const selectedTimeseriesDiscipline = discipline === "tri" ? "bike" : discipline;
   const {
     timeseries,
@@ -625,6 +619,14 @@ export function useFitnessModel(
   const timeseriesError = canonicalActive && canonicalFitness.status === "failed"
     ? t("canonical.errorBody")
     : selectedTimeseriesError ?? (discipline === "tri" ? triRunTimeseriesError ?? triSwimTimeseriesError : null);
+  // 종목을 바꿔도 전체 활동은 남는다. 시계열 대기·실패를 기록 부재로 해석하지 않는다.
+  const canEstimate = !canonicalActive && !canonicalPending && timeseriesLoaded && !timeseriesError;
+  const clientFitness = useMemo(
+    () => !canEstimate || discipline === "tri"
+      ? { fitnessData: [], dailyData: [] }
+      : calculateClientFitness(activities, discipline, canonicalFtpW ?? undefined),
+    [activities, canEstimate, canonicalFtpW, discipline],
+  );
   const timeseriesCacheHit = selectedTimeseriesCacheHit
     && (discipline !== "tri" || (triRunTimeseriesCacheHit && triSwimTimeseriesCacheHit));
   const timeseriesFreshLoaded = selectedTimeseriesFreshLoaded
@@ -667,7 +669,7 @@ export function useFitnessModel(
     ): TriDisciplineFitness => {
       const apiCanonical = canonicalActive ? apiTimeseries?.[triDiscipline] ?? null : canonical;
       const hasCanonical = isCanonicalTimeseries(apiCanonical, triDiscipline);
-      const fallback = !hasCanonical && !canonicalActive && !canonicalPending && !hasModernFitnessContract(apiCanonical)
+      const fallback = !hasCanonical && canEstimate && !hasModernFitnessContract(apiCanonical)
         ? calculateClientFitness(activities, triDiscipline, canonicalFtpW ?? undefined) : null;
       const fitness = hasCanonical
         ? apiCanonical!.points
@@ -698,7 +700,7 @@ export function useFitnessModel(
       run: resolve("run", triRunTimeseries),
       swim: resolve("swim", triSwimTimeseries),
     };
-  }, [activities, apiTimeseries, canonicalActive, canonicalFitness.values, canonicalPending, canonicalFtpW, canonicalWeeklySummaries, fitnessClock, fitnessDateKeyBasis, timeseries, triRunTimeseries, triSwimTimeseries]);
+  }, [activities, apiTimeseries, canonicalActive, canonicalFitness.values, canEstimate, canonicalFtpW, canonicalWeeklySummaries, fitnessClock, fitnessDateKeyBasis, timeseries, triRunTimeseries, triSwimTimeseries]);
   const triFitnessTimeline = useMemo(
     // API는 현재 통합값만 제공하고 통합 과거 시계열은 제공하지 않는다. canonical ON에서
     // 브라우저가 종목별 CTL을 합산해 새 정본을 만들지 않는다.
