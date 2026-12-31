@@ -1751,7 +1751,7 @@
     "reconnect": "Connect Strava write access",
     "targetHelp": "Change target activity manually",
     "targetLabel": "Your Strava activity link to receive this summary",
-    "automatic": "Generate and publish Strava summaries automatically",
+    "automatic": "Auto-post summaries to Strava",
     "automaticHint": "When enabled, a Strava-specific summary is generated and published once a newly started activity is linked to Strava. Detailed AI analysis is not run.",
     "loadSettings": "Reload automatic publishing settings",
     "published": "Summary published to your Strava activity description.",
