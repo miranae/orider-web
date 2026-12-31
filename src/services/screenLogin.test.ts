@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { User } from "firebase/auth";
 
 const mocks = vi.hoisted(() => ({
-  auth: { currentUser: { uid: "u1" } as { uid: string } | null },
+  getIdToken: vi.fn(async () => "token"),
+  auth: { currentUser: { uid: "u1" } as { uid: string; getIdToken?: () => Promise<string> } | null },
   create: vi.fn(),
   httpsCallable: vi.fn(),
   ensureAppCheckReady: vi.fn(async () => {}),
@@ -19,7 +20,7 @@ const user = (claims: object, isAnonymous = false) => ({ isAnonymous, getIdToken
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.auth.currentUser = { uid: "u1" };
+  mocks.auth.currentUser = { uid: "u1", getIdToken: mocks.getIdToken };
   mocks.create.mockResolvedValue({ data: { code } });
   mocks.httpsCallable.mockReturnValue(mocks.create);
 });
@@ -51,6 +52,18 @@ describe("PC 화면 로그인 요청", () => {
 describe("PC 화면으로 돌아가기", () => {
   const request = { state, origin: "https://screen.orider.co.kr" } as const;
 
+  it("인증 토큰을 얻지 못하면 발급하지 않는다", async () => {
+    mocks.getIdToken.mockRejectedValueOnce({ code: "auth/user-token-expired" });
+    await expect(signInScreen(request, "u1", vi.fn())).rejects.toMatchObject({ code: "auth/user-token-expired" });
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("같은 계정이라도 세션이 교체되면 발급하지 않는다", async () => {
+    mocks.ensureAppCheckReady.mockImplementationOnce(async () => { mocks.auth.currentUser = { uid: "u1" }; });
+    await expect(signInScreen(request, "u1", vi.fn())).rejects.toThrow("account-changed");
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
   it("코드를 만들어 fragment 로 넘긴다", async () => {
     const replace = vi.fn();
     await signInScreen(request, "u1", replace);
@@ -65,7 +78,7 @@ describe("PC 화면으로 돌아가기", () => {
       return { data: { code } };
     });
     await expect(signInScreen(request, "u1", replace)).rejects.toThrow("account-changed");
-    mocks.auth.currentUser = { uid: "u1" };
+    mocks.auth.currentUser = { uid: "u1", getIdToken: mocks.getIdToken };
     mocks.create.mockResolvedValueOnce({ data: { code: "bad&x=1" } });
     await expect(signInScreen(request, "u1", replace)).rejects.toThrow("invalid-code");
     expect(replace).not.toHaveBeenCalled();

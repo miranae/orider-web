@@ -11,6 +11,13 @@ import { ICON_SIZE } from "../theme/tokens/icon";
 import icon from "../assets/icon.svg";
 import "./ScreenLoginPage.css";
 
+function screenLoginError(error: unknown): string {
+  const code = (error as { code?: string } | null)?.code;
+  if (code === "functions/failed-precondition" || code === "functions/unauthenticated"
+    || code === "auth/user-token-expired" || code === "auth/invalid-user-token" || code === "auth/user-disabled") return "screenLogin.reauth";
+  return code === "functions/permission-denied" ? "screenLogin.blocked" : "screenLogin.failed";
+}
+
 /** PC 화면 로그인 확인(`/:lang/screen-login`). 누르기 전에는 아무것도 넘기지 않는다. */
 export default function ScreenLoginPage() {
   const { t } = useTranslation("auth");
@@ -57,7 +64,7 @@ export default function ScreenLoginPage() {
       (blocked) => { if (active) setChecked({ uid: user.uid, blocked }); },
       (error: unknown) => {
         logClientError("ScreenLoginPage.session", error);
-        if (active) setErrorKey("screenLogin.failed");
+        if (active) setErrorKey(screenLoginError(error));
       },
     );
     return () => { active = false; };
@@ -72,9 +79,7 @@ export default function ScreenLoginPage() {
       // 페이지 이동 중 — busy 유지
     } catch (error) {
       logClientError("ScreenLoginPage.confirm", error);
-      const code = (error as { code?: string } | null)?.code;
-      setErrorKey(code === "functions/failed-precondition" ? "screenLogin.reauth"
-        : code === "functions/permission-denied" ? "screenLogin.blocked" : "screenLogin.failed");
+      setErrorKey(screenLoginError(error));
       setBusy(false);
     }
   };
@@ -139,7 +144,7 @@ export default function ScreenLoginPage() {
                     </Stack>
                   </Card>
                   <Button data-testid="A3-1-2" variant="primary" size="lg" block wrap trailingIcon={arrow}
-                    loading={busy} disabled={busy || !session} onClick={() => { void confirm(); }}>{t("screenLogin.confirm")}</Button>
+                    loading={busy} disabled={busy || !session || errorKey === "screenLogin.reauth"} onClick={() => { void confirm(); }}>{t("screenLogin.confirm")}</Button>
                 </>
               )}
               {errorKey && <Alert variant="warning">{t(errorKey)}</Alert>}
