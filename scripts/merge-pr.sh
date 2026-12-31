@@ -700,23 +700,6 @@ if [[ ${#TEST_FILES[@]} -gt 0 ]]; then
   echo "  test_scope=$TEST_SCOPE_EVIDENCE"
 fi
 
-# 변경된 워크플로가 만든 자체 증거로 로컬 검사를 생략하지 않는다.
-SKIP_REDUNDANT_LOCAL_GATE=0
-if [[ "$GATE_TIER" == "full" && "$WAIT_CHECKS" == 1 && "$GATE_SCOPE" != gate ]] &&
-    { [[ "$HEADREF" == dev || "$HEADREF" == promote/snapshot-* ]] || git merge-base --is-ancestor "$BASE_OID" "$HEAD_OID"; } &&
-    git diff --quiet "$BASE_OID" "$HEAD_OID" -- .github/workflows/ci.yml; then
-  proof="$(node scripts/merge-check-policy.mjs "$PR_NUM" "$HEAD_OID" ci-proof "$BASE_OID" "$HEADREF")" || die "CI 증거 조회 실패"
-  case "$proof" in
-    success)
-      if [[ "$PROMOTION" == 1 ]]; then
-        # ci-proof가 웹 전체 단계의 성공을 확인한 경우에만 재사용을 요청한다.
-        promotion_gate proof "$GATE_TIER" full || die "공통 승격 게이트의 CI 증빙 검증 실패"
-      fi
-      SKIP_REDUNDANT_LOCAL_GATE=1 ;;
-    failure) die "GitHub CI check 가 head ${HEAD_OID:0:12} 에서 실패했습니다. 수정 후 재실행하세요." ;;
-  esac
-fi
-
 log "PR #$PR_NUM 머지 게이트"
 echo "  URL: $PR_URL"
 echo "  base=$BASE head=$HEADREF branch=$BRANCH"
@@ -724,9 +707,6 @@ echo "  headSha=${HEAD_OID:0:12}"
 echo "  reviewDecision=${REVIEW_DECISION:-<none>} mergeState=${MERGE_STATE:-<unknown>}"
 echo "  gate_tier=$GATE_TIER code_changes=$code_changes review_mode=$review_mode"
 echo "  review_scope=$REVIEW_SCOPE"
-if [[ "$SKIP_REDUNDANT_LOCAL_GATE" == 1 ]]; then
-  echo "  ci_check=success@${HEAD_OID:0:12} — 로컬 풀 게이트의 중복 항목을 생략합니다"
-fi
 
 # ── AI 리뷰 시작 (npm 게이트와 병렬) ─────────────────────────────────────────
 if [[ "$RUN_REVIEW" == 1 && "$review_mode" != "skip" ]]; then
@@ -819,10 +799,54 @@ NODE
 fi
 
 
+# ORIDER_PROMOTION_INLINE_CI=1
+# 봇이 기존 CI 정책, 취소 요청, 원격 브랜치를 확인한 뒤 격리 폴더에서 대기를 해제한다.
+if [[ "$PROMOTION" == 1 && "${ORIDER_PROMOTION_SUPERVISED:-}" == 1 && -n "${ORIDER_PROMOTION_INLINE_CI:-}" ]]; then
+  [[ "$WAIT_CHECKS" == 1 && "${ORIDER_PROMOTION_MAIN:-}" == "$BASE_OID" &&
+     "${ORIDER_PROMOTION_BRANCH:-}" == "$HEADREF" ]] || die "승격 CI 대기 대상 불일치"
+  ci_started=$SECONDS
+  log "승격 CI 대기 시작 (리뷰 실행=$REVIEW_STARTED)"
+  [[ "$ORIDER_PROMOTION_INLINE_CI" == /*/ci-"$PR_NUM-$BASE_OID-$HEAD_OID" ]] || die "승격 CI 대상 불일치"
+  while [[ ! -d "$ORIDER_PROMOTION_INLINE_CI" ]]; do
+    kill -0 "$PPID" 2>/dev/null || die "승격 봇 종료"
+    sleep 1
+  done
+  promotion_gate check || die "CI 대기 중 승격 대상 변경"
+  log "승격 CI 통과 ($((SECONDS-ci_started))초)"
+fi
+
+# 변경된 워크플로가 만든 자체 증거로 로컬 검사를 생략하지 않는다.
+SKIP_REDUNDANT_LOCAL_GATE=0
+if [[ "$GATE_TIER" == "full" && "$WAIT_CHECKS" == 1 && "$GATE_SCOPE" != gate ]] &&
+    { [[ "$HEADREF" == dev || "$HEADREF" == promote/snapshot-* ]] || git merge-base --is-ancestor "$BASE_OID" "$HEAD_OID"; } &&
+    git diff --quiet "$BASE_OID" "$HEAD_OID" -- .github/workflows/ci.yml; then
+  proof="$(node scripts/merge-check-policy.mjs "$PR_NUM" "$HEAD_OID" ci-proof "$BASE_OID" "$HEADREF")" || die "CI 증거 조회 실패"
+  case "$proof" in
+    success)
+      if [[ "$PROMOTION" == 1 ]]; then
+        # ci-proof가 웹 전체 단계의 성공을 확인한 경우에만 재사용을 요청한다.
+        promotion_gate proof "$GATE_TIER" full || die "공통 승격 게이트의 CI 증빙 검증 실패"
+      fi
+      SKIP_REDUNDANT_LOCAL_GATE=1 ;;
+    failure) die "GitHub CI check 가 head ${HEAD_OID:0:12} 에서 실패했습니다. 수정 후 재실행하세요." ;;
+  esac
+fi
+
+if [[ "$SKIP_REDUNDANT_LOCAL_GATE" == 1 ]]; then
+  echo "  ci_check=success@${HEAD_OID:0:12} — 로컬 풀 게이트의 중복 항목을 생략합니다"
+fi
+
 if [[ ${ORIDER_GATE_RECEIPT+x} ]]; then
   "${ORIDER_GATE_PYTHON:?}" -I -m orider_gate.receipt "$ORIDER_GATE_RECEIPT" FE "$PR_NUM" "$BASE" "$BASE_OID" "$HEAD_OID" "$ORIDER_GATE_TREE_SHA" \
     || die "통합 검사 기록 검증 실패"
   GATE_STEPS+=("통합 검사 기록 확인 (${INTEGRATED:0:12})")
+elif [[ -z "$CHANGED" && "$BASE" == dev && "$HEADREF" == sync/promotion-* ]]; then
+  # 빈 diff만으로는 부족하다. 검사 전과 머지 직전에 각각 부모·트리·운영 출처를 확인한다.
+  git fetch origin refs/heads/main:refs/remotes/origin/main --quiet || die "운영 기준 조회 실패"
+  node scripts/sync-main-to-dev.mjs --assert-ancestry "$BASE_OID" "$HEAD_OID" "$(git rev-parse origin/main)" "$HEADREF" \
+    || die "이력 동기화 검증 실패"
+  GATE_STEPS+=("동일 dev 트리와 운영 이력 확인")
+  log "이력 동기화 — dev와 동일한 트리로 제품 검사 생략"
 elif [[ "$GATE_SCOPE" == gate ]]; then
   run_step "게이트 계약 시험" "tests |pass |fail |PASS|FAIL" run_gate_contracts
 elif [[ "$GATE_TIER" == "feature" ]]; then
@@ -944,6 +968,7 @@ if [[ "$REVIEW_STARTED" == 1 ]]; then
 else
   if [[ "$RUN_REVIEW" == 0 ]]; then log "로컬 AI 코드리뷰 생략 (--no-review)"
   elif [[ "$review_mode" == over-limit ]]; then log "로컬 AI 코드리뷰 생략 (리뷰 한도 초과)"
+  elif [[ -z "$CHANGED" ]]; then log "이력 동기화 — 로컬 AI 코드리뷰 생략"
   else log "문서 전용 변경 — 로컬 AI 코드리뷰 생략"; fi
 fi
 

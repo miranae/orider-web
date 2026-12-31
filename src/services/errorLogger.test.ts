@@ -29,6 +29,14 @@ describe("logClientError", () => {
     expect(mockCallableInvocations.filter(({ name }) => name === "logClientError")).toHaveLength(0);
   });
 
+  it("reports a refused feed token without requesting another token for backup", async () => {
+    logClientError("useActivities.verificationRefused", new Error("app-check-refused"), {phase: "first"});
+    await Promise.resolve();
+    expect(captureError).toHaveBeenCalledOnce();
+    expect(ensureAppCheckReady).not.toHaveBeenCalled();
+    expect(mockCallableInvocations.filter(({ name }) => name === "logClientError")).toHaveLength(0);
+  });
+
   it("stage retains deduplicated Sentry diagnostics without a server backup request", async () => {
     const runtime = vi.spyOn(runtimeConfig, "getRuntimeConfig").mockReturnValue({ ...runtimeConfig.getRuntimeConfig(), appEnvironment: "stage" });
     try {

@@ -78,6 +78,14 @@ function withActivityFeedTimeout<T>(request: Promise<T>): Promise<T> {
   });
 }
 
+// Firebase blocks further exchanges after an attestation refusal. A feed
+// retry cannot recover it. Keep transport errors and API 403s separate.
+function isAppCheckRefusal(error: unknown): boolean {
+  const e = error as { code?: unknown; customData?: { httpStatus?: unknown } } | null;
+  return (e?.code === "appCheck/initial-throttle" || e?.code === "appCheck/throttled")
+    && e.customData?.httpStatus === 403;
+}
+
 function handleActivityFeedError(
   source: string,
   error: unknown,
@@ -209,6 +217,7 @@ export function useActivities(
   const [hasMore, setHasMore] = useState(true);
   const [feedCursor, setFeedCursor] = useState<FeedCursor | null>(null);
   const [error, setError] = useState(false);
+  const [verificationBlocked, setVerificationBlocked] = useState(false);
   // 필터 결과가 비었을 때만 쓴다: 필터 없이도 활동이 하나도 없는지(true=있음, false=전혀 없음, null=모름).
   const [hasUnfilteredActivity, setHasUnfilteredActivity] = useState<boolean | null>(null);
   const [retryGeneration, setRetryGeneration] = useState(0);
@@ -278,6 +287,7 @@ export function useActivities(
 
   // 초기 로드 + 유저 변경 시 리셋
   useEffect(() => {
+    setVerificationBlocked(false);
     if (!enabled) {
       setActivities([]);
       setFeedCursor(null);
@@ -304,6 +314,14 @@ export function useActivities(
 
     let cancelled = false;
 
+    const stopOnRefusal = (err: unknown, phase: "first" | "rest" | "retry") => {
+      if (!isAppCheckRefusal(err)) return false;
+      logClientError("useActivities.verificationRefused", new Error("app-check-refused"), { phase });
+      setVerificationBlocked(true);
+      setHasMore(false);
+      return true;
+    };
+
     const retryFetchPage = async (
       cursor: FeedCursor | null,
       pageSize: number,
@@ -316,7 +334,7 @@ export function useActivities(
         try {
           return await fetchPage(user?.uid ?? null, cursor, pageSize);
         } catch (retryErr) {
-          if (cancelled) return null;
+          if (cancelled || stopOnRefusal(retryErr, "retry")) return null;
           if (isActivityFeedTimeoutError(retryErr)) {
             logActivityFeedTimeout("useActivities.initialLoad.timeout", {
               context,
@@ -374,7 +392,7 @@ export function useActivities(
           });
           first = await retryFetchPage(null, initialSize, "first");
         } else {
-          if (handleActivityFeedError("useActivities.initialLoad.first", err, { scope })) {
+          if (stopOnRefusal(err, "first") || handleActivityFeedError("useActivities.initialLoad.first", err, { scope })) {
             if (!cancelled) {
               setHasMore(false);
               setError(true);
@@ -431,7 +449,7 @@ export function useActivities(
             setError(true);
             return;
           }
-          if (handleActivityFeedError("useActivities.initialLoad.rest", err, { scope })) {
+          if (stopOnRefusal(err, "rest") || handleActivityFeedError("useActivities.initialLoad.rest", err, { scope })) {
             setError(true);
             return;
           }
@@ -500,7 +518,11 @@ export function useActivities(
       setHasMore(result.hasMore);
     } catch (err) {
       if (!isCurrentRequest()) return;
-      if (isActivityFeedTimeoutError(err)) {
+      if (isAppCheckRefusal(err)) {
+        logClientError("useActivities.verificationRefused", new Error("app-check-refused"), { phase: "more" });
+        setVerificationBlocked(true);
+        setHasMore(false);
+      } else if (isActivityFeedTimeoutError(err)) {
         logActivityFeedTimeout("useActivities.loadMore.timeout", { scope });
         setHasMore(false);
       } else {
@@ -531,6 +553,7 @@ export function useActivities(
     hasMore,
     loadingMore,
     error: error || safety.error,
+    verificationBlocked: error && verificationBlocked,
     retry: () => { safety.retry(); retry(); },
   };
 }

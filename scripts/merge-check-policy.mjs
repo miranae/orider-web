@@ -93,16 +93,34 @@ function gh(...args) {
   return JSON.parse(execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }));
 }
 
+const actionsApi = 'repos/{owner}/{repo}/actions';
+const readActions = endpoint => JSON.parse(execFileSync('gh', ['api', endpoint], { encoding: 'utf8', timeout: 15000 }));
+const passed = (job, name) => job.steps.some(step => step.name === name && step.status === 'completed' && step.conclusion === 'success');
+
+// 같은 실행의 직전 시도에서 실제로 완료한 테스트만 인정한다. 재사용한 단계는 다시 전파하지 않는다.
+export function previousSuite(id, attempt, pr, base, head, key, query = readActions) {
+  if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(attempt) || attempt < 2 || !/^[a-f0-9]{64}$/.test(key)) return false;
+  try {
+    const { jobs } = query(`${actionsApi}/runs/${id}/attempts/${attempt - 1}/jobs?per_page=100`);
+    const [job] = jobs;
+    return jobs.length === 1 && job.name === 'check' && job.run_id === id && job.run_attempt === attempt - 1
+      && job.head_sha === head && job.status === 'completed' && ['failure', 'cancelled', 'timed_out'].includes(job.conclusion)
+      && passed(job, `Verify snapshot ${pr} ${base} ${head}`) && passed(job, 'Run npm ci')
+      && passed(job, `Check test inputs ${key}`) && passed(job, 'Run npm test');
+  } catch {
+    return false;
+  }
+}
+
 // pull_request의 base 정보는 나중에 바뀔 수 있다. 실행 시 고정한 checkout 단계와 같은 시도의 검사까지 대조한다.
 export async function fullCiProof(pr, head, base, branch, {
-  query = endpoint => JSON.parse(execFileSync('gh', ['api', endpoint], { encoding: 'utf8', timeout: 15000 })),
+  query = readActions,
   pause = ms => new Promise(resolve => setTimeout(resolve, ms)),
 } = {}) {
-  const api = 'repos/{owner}/{repo}/actions';
   const deadline = Date.now() + 300000;
   try {
     for (let attempt = 0; attempt <= 30; attempt++) {
-      const { workflow_runs: runs } = query(`${api}/workflows/ci.yml/runs?head_sha=${head}&event=pull_request&per_page=100`);
+      const { workflow_runs: runs } = query(`${actionsApi}/workflows/ci.yml/runs?head_sha=${head}&event=pull_request&per_page=100`);
       const [run] = runs.filter(r => r.path === '.github/workflows/ci.yml' && r.event === 'pull_request'
         && r.head_sha === head && r.head_branch === branch && r.repository?.id && r.head_repository?.id === r.repository.id)
         .sort((a, b) => b.id - a.id);
@@ -115,15 +133,20 @@ export async function fullCiProof(pr, head, base, branch, {
       if (run.status !== 'completed') return 'local';
       if (run.conclusion !== 'success') return 'failure';
       if (!Number.isSafeInteger(run.id) || !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) return 'local';
-      const { jobs } = query(`${api}/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`);
+      const { jobs } = query(`${actionsApi}/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`);
       const [job] = jobs;
       if (jobs.length !== 1 || job.name !== 'check' || job.head_sha !== head || job.run_id !== run.id
         || job.run_attempt !== run.run_attempt || job.status !== 'completed' || job.conclusion !== 'success') return 'local';
       const required = [`Verify snapshot ${pr} ${base} ${head}`, 'Run npm ci', 'Run npm run lint:budget',
         'Run npm run quality:budget', 'Run npm run check:i18n', 'Run npm run check:deploy-config',
-        'Run npm test', 'Build (placeholder env — 시크릿 없음, 포크 안전)'];
-      return required.every(name => job.steps.some(step => step.name === name && step.status === 'completed'
-        && step.conclusion === 'success')) ? 'success' : 'local';
+        'Build (placeholder env — 시크릿 없음, 포크 안전)'];
+      if (!required.every(name => passed(job, name))) return 'local';
+      if (passed(job, 'Run npm test')) return 'success';
+      const proof = job.steps.find(step => /^Check test inputs [a-f0-9]{64}$/.test(step.name));
+      return proof && passed(job, proof.name)
+        && job.steps.some(step => step.name === 'Run npm test' && step.status === 'completed' && step.conclusion === 'skipped')
+        && previousSuite(run.id, run.run_attempt, pr, base, head, proof.name.split(' ').at(-1), query)
+        ? 'success' : 'local';
     }
   } catch {
     // API 장애나 불완전한 증거는 로컬 검사를 생략할 이유가 되지 않는다.

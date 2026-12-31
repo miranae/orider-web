@@ -56,6 +56,19 @@ cd "$(dirname "$0")/.."
    "$(git rev-parse HEAD)" == "$2" ]] || { echo "사용법: $0 <last_good_sha> <checkout_sha>" >&2; exit 2; }
 git merge-base --is-ancestor "$1" "$2" || exit 2
 changed="$(git diff --name-only --no-renames "$1" "$2" --)" || exit 2
+# 직전 정상 dev, 병합된 토픽, 현재 dev가 같은 트리인 이력 병합만 재사용한다.
+if [[ -z "$changed" && -z "${ORIDER_GATE_NO_CACHE:-}" ]]; then
+  parents="$(git show -s --format=%P "$2")" || exit 2
+  if [[ "$parents" =~ ^$1[[:space:]][0-9a-f]{40}$ ]]; then
+    previous="$(git rev-parse "$1^{tree}")" || exit 2
+    current="$(git rev-parse "$2^{tree}")" || exit 2
+    topic="$(git rev-parse "$2^2^{tree}")" || exit 2
+    if [[ "$previous" == "$current" && "$current" == "$topic" ]]; then
+      echo "이력 병합 — 직전 정상 dev와 동일한 트리로 사후 검사 재사용"
+      exit 0
+    fi
+  fi
+fi
 scope="$(gate_scope "$changed" feature post-merge)" || exit 1
 check_review_fixture "$changed" || exit 1
 if [[ "$scope" == gate ]]; then

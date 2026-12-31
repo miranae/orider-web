@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { load } from "js-yaml";
-import { fullCiProof } from "./merge-check-policy.mjs";
+import { fullCiProof, previousSuite } from "./merge-check-policy.mjs";
 import { isJsxDeletionOnly, validateScope } from "./feature-test-scope.mjs";
 
 const script = readFileSync("scripts/merge-pr.sh", "utf8");
@@ -59,15 +59,22 @@ test("CI pins the checkout, runs gate contracts and only skips product jobs for 
   assert.deepEqual(checkout.with, { "fetch-depth": 0 });
   const verify = steps.find(step => step.name?.startsWith("Verify snapshot "));
   assert.ok(verify.run.includes('test "$(git show -s --format=%P HEAD)" = "$BASE_SHA $HEAD_SHA"'));
-  assert.ok(verify.run.includes('test "$(git rev-parse HEAD^{tree})" = "$(git rev-parse "$HEAD_SHA^{tree}")"'));
+  assert.ok(verify.run.includes('test "$(git rev-parse "HEAD^{tree}")" = "$(git rev-parse "$HEAD_SHA^{tree}")"'));
   const changes = steps.find(step => step.id === "changes");
   assert.ok(changes.run.includes("git diff --name-only --no-renames"));
   assert.ok(changes.run.includes('gate_scope "$(cat /tmp/changed-files)" full "$GITHUB_HEAD_REF"'));
+  const suite = steps.find(step => step.run === "npm test");
+  assert.equal(suite.if, "steps.changes.outputs.docs_only != 'true' && steps.changes.outputs.gate_only != 'true' && steps.reuse.outputs.hit != 'true'");
+  assert.equal(suite["continue-on-error"], undefined);
+  const reuse = steps.find(step => step.id === "reuse");
+  assert.equal(reuse.name, "Check test inputs ${{ steps.runtime.outputs.key }}");
+  assert.ok(reuse.if.includes("github.event.pull_request.head.repo.id == github.event.repository.id"));
+  assert.equal(workflow.permissions.actions, "read");
   const gate = steps.find(step => step.name === "Gate contracts");
   assert.equal(gate.if, "steps.changes.outputs.gate_only == 'true'");
   assert.match(gate.run, /^run_gate_contracts$/mu);
   for (const command of ["npm run lint:budget", "npm run quality:budget", "npm run check:i18n",
-    "npm run check:deploy-config", "npm test", "npm run build"]) {
+    "npm run check:deploy-config", "npm run build"]) {
     const step = steps.find(step => step.run === command);
     assert.equal(step.if, "steps.changes.outputs.docs_only != 'true' && steps.changes.outputs.gate_only != 'true'");
     assert.equal(step["continue-on-error"], undefined);
@@ -83,12 +90,14 @@ function ciFixture() {
     .map(name => ({ name, status: "completed", conclusion: "success" }));
   const job = { name: "check", run_id: run.id, run_attempt: 2, head_sha: head, status: "completed", conclusion: "success", steps };
   const calls = [];
+  const previous = { ...job, run_attempt: 1, conclusion: "failure", steps: [] };
   const query = endpoint => {
     calls.push(endpoint);
+    if (endpoint.includes("/attempts/1/jobs?")) return { jobs: [previous] };
     return endpoint.includes("/jobs?") ? { jobs: [job] } : { workflow_runs: [run] };
   };
   const prove = (pause = () => {}) => fullCiProof("31", head, base, "dev", { query, pause });
-  return { run, job, prove, calls, head };
+  return { run, job, prove, calls, head, previous };
 }
 
 test("only the same workflow, snapshot, attempt and complete product steps permit reuse", async () => {
@@ -115,6 +124,48 @@ test("only the same workflow, snapshot, attempt and complete product steps permi
   assert.equal(await f.prove(), "local");
 });
 
+test("CI reruns reuse only the preceding attempt's complete test suite on identical inputs", async () => {
+  const key = "c".repeat(64);
+  const f = ciFixture();
+  const step = name => ({ name, status: "completed", conclusion: "success" });
+  const suite = f.job.steps.find(s => s.name === "Run npm test");
+  const inputs = step(`Check test inputs ${key}`);
+  f.job.steps.splice(f.job.steps.indexOf(suite), 0, inputs);
+  f.previous.steps = structuredClone(f.job.steps);
+  f.previous.steps.at(-1).conclusion = "failure";
+  suite.conclusion = "skipped";
+  assert.equal(await f.prove(), "success");
+  assert.match(f.calls.at(-1), /runs\/17\/attempts\/1\/jobs/u);
+  inputs.conclusion = "skipped";
+  assert.equal(await f.prove(), "local");
+  inputs.conclusion = "success";
+  suite.conclusion = "failure";
+  assert.equal(await f.prove(), "local");
+  suite.conclusion = "skipped";
+  const original = structuredClone(f.previous);
+  for (const patch of [{ run_id: 18 }, { run_attempt: 2 }, { head_sha: "other" }, { name: "other" },
+    { status: "in_progress" }, { conclusion: "success" }, { steps: [] }]) {
+    Object.assign(f.previous, original, patch);
+    assert.equal(await f.prove(), "local");
+  }
+  Object.assign(f.previous, original);
+  for (const prior of f.previous.steps.filter(s => /^(Verify snapshot |Run npm ci|Run npm test|Check test inputs )/u.test(s.name))) {
+    prior.conclusion = "skipped";
+    assert.equal(await f.prove(), "local");
+    prior.conclusion = "success";
+    const name = prior.name;
+    prior.name += "changed";
+    assert.equal(await f.prove(), "local");
+    prior.name = name;
+  }
+  assert.equal(previousSuite(17, 2, "31", "b".repeat(40), f.head, key, () => { throw Error("offline"); }), false);
+  for (const [attempt, input] of [[1, key], [2, ""], [2, "bad"]]) {
+    let calls = 0;
+    assert.equal(previousSuite(17, attempt, "31", "b".repeat(40), f.head, input, () => { calls++; }), false);
+    assert.equal(calls, 0);
+  }
+});
+
 test("pending CI is awaited with a limit, failed CI blocks and missing proof falls back", async () => {
   const f = ciFixture();
   f.run.status = "queued";
@@ -131,7 +182,7 @@ test("pending CI is awaited with a limit, failed CI blocks and missing proof fal
 // feature→dev 경량 게이트는 CI 를 기다리지 않으므로 재사용 대상이 아니다.
 test("the skip never applies to the feature gate or to --no-wait runs", () => {
   const decision = script.slice(script.indexOf("SKIP_REDUNDANT_LOCAL_GATE=0"),
-    script.indexOf("log \"PR #$PR_NUM 머지 게이트\""));
+    script.indexOf('if [[ "$SKIP_REDUNDANT_LOCAL_GATE"'));
   assert.match(decision, /GATE_TIER" == "full"/u);
   assert.match(decision, /WAIT_CHECKS" == 1/u);
 });
@@ -269,7 +320,7 @@ echo "$*"
 [[ "$4" != "$REJECT" ]]
 `, { mode: 0o755 });
   const preflight = script.slice(script.indexOf("promotion_gate()"), script.indexOf('if [[ -n "$INTEGRATED" ]]', script.indexOf("promotion_gate()")));
-  const reuse = script.slice(script.indexOf("SKIP_REDUNDANT_LOCAL_GATE=0"), script.indexOf('log "PR #$PR_NUM 머지 게이트"'));
+  const reuse = script.slice(script.indexOf("SKIP_REDUNDANT_LOCAL_GATE=0"), script.indexOf('if [[ "$SKIP_REDUNDANT_LOCAL_GATE"'));
   const run = (branch, status, reject = "") => execFileSync("bash", ["-euc", `
 die() { exit 17; }
 git() { return 0; }
@@ -294,4 +345,29 @@ echo skip="$SKIP_REDUNDANT_LOCAL_GATE"
   }
   assert.equal(run("hotfix/fix", "success", "hold"), "skip=1\n");
   assert.ok(script.lastIndexOf("promotion_gate decision") > script.indexOf("gh pr comment"));
+});
+
+test("supervised review starts before the CI barrier and proof remains mandatory", t => {
+  const dir = mkdtempSync(join(tmpdir(), "promotion-ci-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const ready = join(dir, "ci-31-base-head");
+  mkdirSync(ready);
+  const start = script.indexOf("  start_ai_review\n");
+  const barrier = script.indexOf("# ORIDER_PROMOTION_INLINE_CI=1");
+  const proof = script.indexOf("SKIP_REDUNDANT_LOCAL_GATE=0");
+  assert.ok(start > 0 && start < barrier && barrier < proof && proof < script.indexOf('run_step "게이트 계약 시험"'));
+  const run = (signal, result, expectedMain = "base") => execFileSync("bash", ["-euc", `
+die() { exit 17; }
+log() { :; }
+promotion_gate() { echo "$*"; return "$CI_RC"; }
+PR_NUM=31; HEAD_OID=head; BASE_OID=base; HEADREF=promote/snapshot-a
+PROMOTION=1; WAIT_CHECKS=1; REVIEW_STARTED=1; ORIDER_PROMOTION_SUPERVISED=1
+ORIDER_PROMOTION_BRANCH=$HEADREF
+${script.slice(barrier, proof)}
+`], { encoding: "utf8", env: { ...process.env, ORIDER_PROMOTION_INLINE_CI: signal, CI_RC: result, ORIDER_PROMOTION_MAIN: expectedMain } });
+  assert.equal(run(ready, "0"), "check\n");
+  assert.equal(run("", "0"), "");
+  assert.throws(() => run(dir, "0"), { status: 17 });
+  assert.throws(() => run(ready, "1"), { status: 17 });
+  assert.throws(() => run(ready, "0", "moved"), { status: 17 });
 });

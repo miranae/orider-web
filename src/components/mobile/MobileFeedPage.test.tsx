@@ -1042,3 +1042,9 @@ it("does not start a raw route fallback from a mobile list row without a safe pu
   expect(container.querySelector(".mobile-feed-map")).not.toBeInTheDocument();
   expect(loadPublicActivityMap).not.toHaveBeenCalled();
 });
+
+it("distinguishes browser verification refusal from an empty feed", () => {
+  renderWithProviders(<MobileFeedPage activities={[]} loading={false} error verificationBlocked hasMore={false} loadingMore={false} onLoadMore={vi.fn()} onRetry={vi.fn()} />);
+  expect(screen.getByRole("alert")).toHaveTextContent("브라우저 보안 확인");
+  expect(screen.queryByText(/조건에 맞는 활동이 없어요/)).not.toBeInTheDocument();
+});
