@@ -287,7 +287,10 @@ describe("AthletePage", () => {
     expect(within(screen.getAllByTestId("H1-2-1")[0]!).getByRole("link", {name: "Overview activity 4"})).toHaveAttribute("href", "/ko/activity/preview-4");
   });
 
-  it("filters the feed by the selected chart period and restores recent activities", async () => {
+  it("filters the feed by the selected chart period and restores recent activities", async ({ onTestFinished }) => {
+    // The chart opens on the current year. Keep it aligned with the 2026 fixtures.
+    vi.setSystemTime(new Date(2026, 10, 1, 12));
+    onTestFinished(() => { vi.useRealTimers(); });
     setCollectionDocs("activities", [
       { id: "sep", ...createMockActivity({ deletedAt: null, id: "sep", userId: "athlete-1", description: "September ride", startTime: new Date(2026, 8, 15).getTime(), endTime: new Date(2026, 8, 15, 2).getTime() }) },
       { id: "oct", ...createMockActivity({ deletedAt: null, id: "oct", userId: "athlete-1", description: "October ride", startTime: new Date(2026, 9, 15).getTime(), endTime: new Date(2026, 9, 15, 2).getTime() }) },
