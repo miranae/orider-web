@@ -527,3 +527,27 @@ dl.glossary dd { margin: 2px 0 0 0; color: var(--text); }
 
 .doc-language-nav { padding: 1rem; text-align: center; line-height: 2; }
 .doc-language-nav a[aria-current="page"] { font-weight: bold; }
+
+/* 바로 가기로 연 제목이 고정 탐색줄 아래에 보이도록 합니다. */
+section :is(h3, h4)[id] { scroll-margin-top: 4rem; }
+summary.path { cursor: pointer; }
+:lang(ko) .course-list td { word-break: keep-all; }
+.course-list td:nth-child(2) { white-space: nowrap; }
+
+/* 모바일에서는 안내를 먼저 읽고 필요한 화면을 펼칩니다. */
+.guide-shots {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+.guide-shots summary.path { color: var(--primary); }
+.guide-shots[open] summary { margin-bottom: 0.75rem; }
+.guide-shots .shots { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+figure.shot.wide { max-width: 720px; }
+.course-list small { color: var(--text2); }
+:lang(ko) section:has(#courses) :is(p, li, .tip, .info, .warn, summary) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}

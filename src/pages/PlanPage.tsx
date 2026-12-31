@@ -36,6 +36,7 @@ import TodayTrainingDecisionCard from "../features/trainingDecision/TodayTrainin
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
 import { useMobile } from "../hooks/useMobile";
 import { usePlanModel } from "../hooks/usePlanModel";
+import { sportSwitchProps, useHeldDuringSportSwitch } from "../hooks/useHeldDuringSportSwitch";
 import { useConfirmedPlan } from "../features/training/plan/useConfirmedPlan";
 import { logClientError } from "../services/errorLogger";
 import { downloadICS, generateICS } from "../utils/icsExport";
@@ -55,7 +56,16 @@ export default function PlanPage() {
   const model = usePlanModel(requested === "run" || requested === "swim" && isSportUiEnabled(requested) ? requested : "bike");
   const { user } = useAuth();
   const run30 = useRun30Program(model.discipline === "run" && user != null);
-  return <PlanView model={model} run30={run30} />;
+  const showsCache = model.cacheHit && model.goal !== null;
+  const programReady = model.discipline === "run" && run30.status === "ready" && run30.program !== null;
+  const waiting = !programReady && model.loading && !showsCache || model.discipline === "run" && run30.status === "loading" && !showsCache;
+  const held = useHeldDuringSportSwitch({ model, run30 }, {
+    uid: user?.uid,
+    sport: model.discipline,
+    status: waiting ? "waiting" : programReady ? "ready" : model.loadError || run30.status === "error" ? "failed" : "ready",
+  });
+  const shown = held ?? { model, run30 };
+  return <div className="sport-switch-surface" {...sportSwitchProps(held !== null)}><PlanView model={shown.model} run30={shown.run30} /></div>;
 }
 
 export function PlanView({ model, run30, startMode = WEB_START_MODE }: {
@@ -249,7 +259,7 @@ export function PlanView({ model, run30, startMode = WEB_START_MODE }: {
   const goalLink = <>{fromRecords && <EmbeddedBackButton onClick={() => {
     if (embeddedNavigationDepth(window.history) > 0) navigate(-1);
     else navigate(`/athlete/me/activities${location.state.embeddedRecordsSearch ?? "?view=calendar"}`, { replace: true });
-  }} />}<PlanComparisonReturn /><header data-testid="K4-0" className="site-shell coach-page-header"><Text data-testid="K4-0-1" as="h1" variant="pageTitle">{t("planRecords.title")}</Text><div data-testid="K4-0-2"><DisciplineTabs value={discipline} disabledKeys={["swim"]} /></div></header>{discipline === "run" && headerLoadComparison}<PlanRecordNavigation date={recordDate} compact={isMobile} />{discipline !== "run" && headerLoadComparison}{model.goalMatchesDiscipline && weeks.length > 0 && (mobileWeekOffset !== 0 || targetDate) && <Button size="sm" variant="ghost" onClick={() => {
+  }} />}<PlanComparisonReturn /><header data-testid="K4-0" className="site-shell coach-page-header"><Text data-testid="K4-0-1" as="h1" variant="pageTitle">{t("planRecords.title")}</Text><div data-testid="K4-0-2"><DisciplineTabs value={planSport} disabledKeys={["swim"]} /></div></header>{discipline === "run" && headerLoadComparison}<PlanRecordNavigation date={recordDate} compact={isMobile} />{discipline !== "run" && headerLoadComparison}{model.goalMatchesDiscipline && weeks.length > 0 && (mobileWeekOffset !== 0 || targetDate) && <Button size="sm" variant="ghost" onClick={() => {
     setMobileWeekOffset(0);
     const next = new URLSearchParams(searchParams);
     ["date", "weekId", "dayIndex", "detail"].forEach(key => next.delete(key));
