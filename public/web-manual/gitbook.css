@@ -134,3 +134,6 @@
   .gb-content table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .gb-content th { white-space: normal; }
 }
+
+/* 장 안의 바로 가기를 열 때 상단 메뉴 높이를 비웁니다. */
+.gb-content :is(h3, h4)[id] { scroll-margin-top: 4rem; }

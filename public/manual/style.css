@@ -527,3 +527,9 @@ dl.glossary dd { margin: 2px 0 0 0; color: var(--text); }
 
 .doc-language-nav { padding: 1rem; text-align: center; line-height: 2; }
 .doc-language-nav a[aria-current="page"] { font-weight: bold; }
+
+/* 바로 가기로 연 제목이 고정 탐색줄 아래에 보이도록 합니다. */
+section :is(h3, h4)[id] { scroll-margin-top: 4rem; }
+summary.path { cursor: pointer; }
+:lang(ko) .course-list td { word-break: keep-all; }
+.course-list td:nth-child(2) { white-space: nowrap; }
