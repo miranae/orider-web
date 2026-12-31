@@ -336,5 +336,5 @@
   "button.likeCount": "{{count}} 個讚",
   "metrics.climbGrade": "爬坡分級",
   "metrics.individualClimbHelp": "此爬坡區段儲存的分級。難度由 Cat 4、Cat 1 到 HC 依序提高。",
-  "liveRiders": "查看騎乘中的路線"
+  "liveRiders": "路線現況"
 }

@@ -29,7 +29,7 @@
   "controlHint": "마이크·나가기는 Discord 앱에서 바꿉니다",
   "ridingNowCount": "지금 타는 사람 {{total}}명",
   "courseEmpty": "지금 이 코스를 타는 사람이 없습니다",
-  "overviewTitle": "전체 코스 현황",
+  "overviewTitle": "코스 현황",
   "overviewNow": "지금 {{total}}명",
   "overviewEmpty": "지금 타는 사람이 있는 코스가 없습니다"
 }

@@ -29,7 +29,7 @@
   "controlHint": "Change your mic or leave in the Discord app",
   "ridingNowCount": "Riding now: {{total}}",
   "courseEmpty": "No one is riding this course right now",
-  "overviewTitle": "Live courses",
+  "overviewTitle": "Course status",
   "overviewNow": "Riding now: {{total}}",
   "overviewEmpty": "No courses are being ridden right now"
 }

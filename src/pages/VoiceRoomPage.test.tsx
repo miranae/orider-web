@@ -103,7 +103,7 @@ describe("VoiceRoomPage", () => {
     vi.stubGlobal("fetch", fetcher);
     show();
     await advance(0);
-    expect(screen.getByRole("heading", { name: "전체 코스 현황" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "코스 현황" })).toBeInTheDocument();
     expect(screen.getAllByRole("link").map(link => link.textContent)).toEqual(["남산지금 3명 · 음성 1명›", "북악지금 3명›"]);
     await advance(5_000);
     expect(courses.getDoc).toHaveBeenCalledTimes(3);
@@ -112,7 +112,7 @@ describe("VoiceRoomPage", () => {
     await advance(0);
     expect(fetcher).toHaveBeenLastCalledWith(
       "https://world.orider.co.kr/course-riders?course=namsan&geometry=g-namsan&length=1200&loop=false", expect.anything());
-    fireEvent.click(screen.getByRole("link", { name: /전체 코스 현황/ }));
+    fireEvent.click(screen.getByRole("link", { name: /코스 현황/ }));
     await advance(0);
     expect(screen.getByRole("link", { name: /북악/ })).toBeInTheDocument();
   });
