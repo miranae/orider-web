@@ -5,7 +5,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const logClientError = vi.fn();
 vi.mock("../services/errorLogger", () => ({ logClientError: (...args: unknown[]) => logClientError(...args) }));
 
-import { readAboutSeen } from "./useAboutLandingRedirect";
+import { act, renderHook } from "@testing-library/react";
+const visitor = vi.hoisted(() => ({ loading: true }));
+vi.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ user: null, loading: visitor.loading }) }));
+vi.mock("react-router-dom", async (load) => ({
+  ...await load<typeof import("react-router-dom")>(),
+  useLocation: () => ({ pathname: "/ko/", search: "" }),
+}));
+vi.mock("../services/initialUrl", () => ({ getInitialUrl: () => window.location.href }));
+import { readAboutSeen, useAboutLandingRedirect } from "./useAboutLandingRedirect";
 import { ABOUT_SEEN_KEY } from "../utils/aboutLandingRedirect";
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
@@ -53,4 +61,28 @@ describe("about landing wiring", () => {
       }
     }
   });
+});
+
+it("keeps dashboard effects unmounted during auth resolution and static navigation", () => {
+  vi.useFakeTimers();
+  const original = window.location.href;
+  try {
+    window.history.replaceState(null, "", "/ko/");
+    const replace = vi.fn();
+    const { result, rerender } = renderHook(() => useAboutLandingRedirect(replace));
+    expect(result.current).toBe(false);
+    expect(replace).not.toHaveBeenCalled();
+    visitor.loading = false;
+    rerender();
+    rerender();
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/ko/about/");
+    expect(result.current).toBe(false);
+    act(() => vi.advanceTimersByTime(8000));
+    expect(result.current).toBe(true);
+    expect(replace).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+    visitor.loading = true;
+    window.history.replaceState(null, "", original);
+  }
 });

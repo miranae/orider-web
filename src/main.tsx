@@ -145,6 +145,9 @@ function mountApp(embedded: boolean) {
   // 미룬다. enforceAppCheck Callable 은 각 호출 직전에 ensureAppCheckReady() 를 await.
   if (typeof window !== "undefined") {
     setTimeout(() => {
+      // A bare home can still be resolving auth before a full about-page redirect.
+      // If it stays, the feed itself awaits App Check before its first request.
+      if (/^\/(?:(?:ko|en)\/?)?$/.test(window.location.pathname) && !window.location.search) return;
       // 백그라운드 warmup 실패는 다음 Callable 호출에서 재시도된다.
       ensureAppCheckReady().catch(() => {});
     }, 2500);
