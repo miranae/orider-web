@@ -23,14 +23,15 @@ vi.mock("../club-preparation/indoorCourseCatalog", async importOriginal => ({
   ...await importOriginal<typeof import("../club-preparation/indoorCourseCatalog")>(),
   loadIndoorCatalog: catalog.load, loadIndoorCoursePlan: catalog.plan,
 }));
-const profiles = vi.hoisted(() => ({ get: vi.fn() }));
-vi.mock("../../services/publicProfiles", () => ({ getPublicUserProfiles: profiles.get }));
-const map = vi.hoisted(() => ({ props: null as null | { locations: { lat: number; lng: number; displayName: string }[]; courseLatlngs: unknown[] } }));
+const map = vi.hoisted(() => ({ props: null as null | {
+  locations: { uid: string; lat: number; lng: number; rideKind?: string }[]; courseLatlngs: unknown[]; participantDisplay: string;
+} }));
 vi.mock("../../components/event/EventMap", () => ({ default: (props: NonNullable<typeof map.props>) => { map.props = props; return <div data-testid="map" />; } }));
 
 const viewer = { uid: "me" } as User;
-const marker = (uid: string, courseRatio: number) =>
-  ({ id: uid, uid, kind: "virtual", lat: null, lon: null, courseRatio, status: "riding", capturedAt: 0 });
+// 관전 프레임의 행은 계정 ID 없이 임의 값만 갖는다.
+const marker = (id: string, courseRatio: number) =>
+  ({ id, kind: "virtual", lat: null, lon: null, courseRatio, status: "riding", capturedAt: 0 });
 const element = (visible = true) => <RetainedPageContext.Provider value={visible}>
   <CourseSpectateMap courseId="builtin_namsan" viewer={viewer} />
 </RetainedPageContext.Provider>;
@@ -40,23 +41,22 @@ beforeEach(() => {
   resetRuntimeConfigForTests({ firebaseProjectId: "miranae-orider-g1", worldEventViewsEnabled: true });
   map.props = null;
   world.subscribe.mockClear();
-  world.frame = { markers: [marker("me", 0), marker("other", 0.5)] };
+  world.frame = { markers: [marker("anon-a", 0), marker("anon-b", 0.5)] };
   catalog.load.mockReset().mockResolvedValue({ courses: [], unlisted: new Set(), reachable: true });
   catalog.plan.mockReset().mockResolvedValue({ track: { distanceKm: 2, points: [{ lat: 37, lon: 127 }, { lat: 37.01, lon: 127 }] } });
-  profiles.get.mockReset().mockResolvedValue(new Map([["other", { nickname: "라이더B" }]]));
 });
 
 describe("CourseSpectateMap", () => {
-  it("코스 경로 위에 코스 위치 비율대로 라이더를 놓고 이름을 붙인다", async () => {
+  it("코스 경로 위에 코스 위치 비율대로 이름 없는 점을 놓는다", async () => {
     render(element());
     await settle();
     expect(screen.getByRole("region", { name: "남산 순환로 라이더 위치 지도" })).toBeInTheDocument();
     expect(world.subscribe.mock.lastCall![0]).toEqual({ courseId: "builtin_namsan" });
     expect(world.subscribe.mock.lastCall![5]).toBe(true);
     expect(map.props!.courseLatlngs).toEqual([[[37, 127], [37.01, 127]]]);
-    expect(map.props!.locations.map(location => location.displayName)).toEqual(["라이더 (나)", "라이더B"]);
+    expect(map.props!.participantDisplay).toBe("none");
+    expect(map.props!.locations.map(location => [location.uid, location.rideKind])).toEqual([["anon-a", undefined], ["anon-b", undefined]]);
     expect(map.props!.locations[1]!.lat).toBeCloseTo(37.005, 4);
-    expect(profiles.get).toHaveBeenCalledWith(["me", "other"], services.firestore, services);
   });
 
   it("경로를 못 읽으면 지도 없이 두고 구독하지 않는다", async () => {

@@ -34,6 +34,5 @@
   "overviewEmpty": "目前沒有人正在騎的路線",
   "filterAll": "全部",
   "filterRiding": "騎乘中",
-  "riderFallback": "車手",
   "mapLabel": "{{course}} 車手位置地圖"
 }

@@ -171,7 +171,7 @@ export function isProductionWorldSignalEnabled(topic?: "discord" | "spectator"):
 /** 공식 실내 코스 관전 대상. `geometry`, `length`, `loop` 는 셋이 함께일 때만 방을 가리킨다(주행 바인딩과 같은 값). */
 export interface CourseSpectateTarget { courseId: string; geometry?: string; length?: number; loop?: boolean }
 
-/** 코스 관전에서 서버 메시지(4초 간격 heartbeat 포함)나 프레임이 이 시간 동안 없으면 끊긴 것으로 본다. */
+/** 코스 관전에서 서버 메시지(4초 간격 heartbeat 포함)가 이 시간 동안 없으면 끊긴 것으로 본다. */
 export const COURSE_SILENCE_MS = 12_000;
 
 interface EventState { scope: string; services: FirebaseServices; viewer: User | null; frame: WorldEventFrame }
@@ -245,7 +245,6 @@ export function useWorldEvent(
     let moves = 0;
     let stopWatching = () => {};
     let initial: ReturnType<typeof setTimeout> | undefined;
-    let frameAtMs = 0;
     const stopDiagnostics = (flush = false) => {
       diagnostics?.stop(flush);
       diagnostics = undefined;
@@ -281,7 +280,7 @@ export function useWorldEvent(
           clearTimeout(initial);
           initial = setTimeout(() => {
             if (socket !== connection) return;
-            report("RideWorld.eventFirstFrame", new Error("World event first frame timed out"), { eventId: event });
+            report("RideWorld.eventFirstFrame", new Error(isCourse ? "World course spectate went silent" : "World event first frame timed out"), { eventId: event });
             connection.close();
           }, isCourse ? COURSE_SILENCE_MS : 3000);
         };
@@ -326,9 +325,10 @@ export function useWorldEvent(
               const result = room.apply(data as RoomFrameData);
               // 다른 이벤트·코스의 방은 쓰지 않는다. 비워 두면 뒤따르는 이름표와 프레임도 무시된다.
               if (result === "room" && (isCourse ? room.room?.courseId : room.room?.eventId) !== event) room.reset();
+              // 코스 관전은 서버가 더 붐비는 방으로 옮기면 room 부터 다시 보낸다. 이전 방의 위치를 남기지 않는다.
+              if (result === "room" && isCourse) setState(null);
               if (result !== "frame") return;
               if (!isCourse) clearTimeout(initial);
-              frameAtMs = Date.now();
               hasFrame = true;
               moves = 0;
               delayMs = 1000;
@@ -344,15 +344,8 @@ export function useWorldEvent(
               if (!moveTo) report("RideWorld.eventMove", new Error("World event move rejected"), { eventId: event, url: parsed.url });
               return;
             }
-            if (isCourse) {
-              if ((parsed as { type: string }).type !== "event_heartbeat") return;
-              hasFrame = true;
-              moves = 0;
-              delayMs = 1000;
-              // 방이 비면 프레임 없이 heartbeat 만 온다. 마지막 위치를 남기지 않는다.
-              if (Date.now() - frameAtMs >= COURSE_SILENCE_MS) setState(null);
-              return;
-            }
+            // 코스 관전의 heartbeat 는 eventId 대신 courseId 를 싣는다. 생존 확인은 위에서 끝났다.
+            if (isCourse) return;
             const message = parsed as MeetingSignal;
             if (message.eventId !== event) return;
             if (message.v !== 1) throw new Error("Unsupported World event protocol version");

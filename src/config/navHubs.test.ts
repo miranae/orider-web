@@ -40,6 +40,8 @@ describe("navHubs", () => {
       expect(getActiveHub("/course/abc")).toBe("explore");
       // 홈으로 잡히면 홈 탭이 음성방을 다시 연다.
       expect(getActiveHub("/voice-room")).toBe("explore");
+      expect(resolveNavHighlight("/explore/courses/live")).toBe("explore");
+      expect(resolveNavHighlight("/explore/courses/live/builtin_namsan")).toBe("explore");
       expect(getActiveHub("/segment/create")).toBe("explore");
       expect(getActiveHub("/segment/abc")).toBe("explore");
       expect(getActiveHub("/community/board/123")).toBe("community");

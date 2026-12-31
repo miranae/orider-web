@@ -34,6 +34,5 @@
   "overviewEmpty": "Nenhum percurso está sendo pedalado agora",
   "filterAll": "Todos",
   "filterRiding": "Pedalando",
-  "riderFallback": "Ciclista",
   "mapLabel": "Mapa dos ciclistas em {{course}}"
 }

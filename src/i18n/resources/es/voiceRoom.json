@@ -34,6 +34,5 @@
   "overviewEmpty": "No hay recorridos con ciclistas ahora",
   "filterAll": "Todos",
   "filterRiding": "Rodando",
-  "riderFallback": "Ciclista",
   "mapLabel": "Mapa de ciclistas en {{course}}"
 }

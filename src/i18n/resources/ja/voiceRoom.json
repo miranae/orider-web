@@ -34,6 +34,5 @@
   "overviewEmpty": "現在走行中のコースはありません",
   "filterAll": "すべて",
   "filterRiding": "走行中",
-  "riderFallback": "ライダー",
   "mapLabel": "{{course}} のライダー位置マップ"
 }

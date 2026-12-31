@@ -12,7 +12,7 @@ export interface TestPerson {
   progressM?: number; rank?: number; speedMps?: number; ageMs?: number;
   sensor?: { powerW?: number; heartRate?: number; ageMs?: number };
 }
-export interface TestRosterEntry { number: number; kind?: number; uid?: string; bib?: number }
+export interface TestRosterEntry { number: number; kind?: number; uid?: string; ref?: string; bib?: number }
 
 const uint = (writer: BinaryWriter, field: number, value: number | undefined) =>
   value === undefined ? writer : writer.uint32(field << 3).uint32(Math.round(value));
@@ -52,7 +52,7 @@ export const roomMessage = (eventId: string, epoch = 1, spectatorDiagnostics = f
 });
 export const rosterMessage = (add: TestRosterEntry[], epoch = 1) => message(3, (roster) => {
   uint(uint(roster, 1, epoch), 2, 1);
-  for (const { number, kind = 1, uid, bib } of add) nested(roster, 3, (entry) => { uint(text(uint(uint(entry, 1, number), 2, kind), 3, uid), 5, bib); });
+  for (const { number, kind = 1, uid, ref, bib } of add) nested(roster, 3, (entry) => { uint(text(text(uint(uint(entry, 1, number), 2, kind), 3, uid), 4, ref), 5, bib); });
   uint(roster, 6, 1);
 });
 

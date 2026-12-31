@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RetainedPageContext } from "../contexts/RetainedPageContext";
 import VoiceRoomPage from "./VoiceRoomPage";
@@ -16,6 +16,10 @@ const services = vi.hoisted(() => ({
 /** 호스트가 세션을 바꾸면 임베드는 새 services 객체를 준다. */
 const session = vi.hoisted(() => ({ services: null as null | object }));
 const logged = vi.hoisted(() => vi.fn());
+const spectate = vi.hoisted(() => vi.fn());
+vi.mock("../features/voice-room/CourseSpectateMap", () => ({
+  default: (props: { courseId: string }) => { spectate(props); return <div data-testid="course-map">{props.courseId}</div>; },
+}));
 vi.mock("../services/errorLogger", () => ({ logClientError: logged }));
 const catalog = vi.hoisted(() => ({ load: vi.fn() }));
 vi.mock("../features/club-preparation/indoorCourseCatalog", async importOriginal => ({
@@ -48,6 +52,7 @@ describe("VoiceRoomPage", () => {
     services.auth.app.options.projectId = "miranae-orider-g1";
     session.services = null;
     logged.mockReset();
+    spectate.mockReset();
     catalog.load.mockReset().mockResolvedValue({ courses: [], unlisted: new Set(), reachable: true });
   });
   afterEach(() => {
@@ -335,6 +340,42 @@ describe("VoiceRoomPage", () => {
       view.rerender(tree());
       expect(screen.queryByText("라이더A (나)")).not.toBeInTheDocument();
     });
+  });
+
+  const showLive = (path: string) => render(<MemoryRouter initialEntries={[path]}><Routes>
+    <Route path="/:lang/explore/courses/live" element={<VoiceRoomPage />} />
+    <Route path="/:lang/explore/courses/live/:courseId" element={<VoiceRoomPage />} />
+  </Routes></MemoryRouter>);
+
+  it("코스 현황 주소에서는 코스 주소로 이동하고 지도를 함께 보인다", async () => {
+    catalog.load.mockResolvedValue({ courses: [official("namsan", "남산")], unlisted: new Set(), reachable: true });
+    const fetcher = respond(room({ joinUrl: null }), { voiceStatus: "ok", courses: [] });
+    vi.stubGlobal("fetch", fetcher);
+    showLive("/ko/explore/courses/live");
+    await advance(0);
+    expect(screen.queryByTestId("course-map")).not.toBeInTheDocument();
+    const row = screen.getByRole("link", { name: /남산/ });
+    expect(row).toHaveAttribute("href", "/ko/explore/courses/live/builtin_namsan");
+    fireEvent.click(row);
+    await advance(0);
+    expect(fetcher).toHaveBeenLastCalledWith("https://world.orider.co.kr/course-riders?course=builtin_namsan", expect.anything());
+    expect(screen.getByTestId("course-map")).toHaveTextContent("builtin_namsan");
+    expect(screen.getByRole("link", { name: /코스 현황/ })).toHaveAttribute("href", "/ko/explore/courses/live");
+  });
+
+  it("임베드와 같은 course 쿼리에서도 방 정보와 함께 지도를 보인다", async () => {
+    vi.stubGlobal("fetch", respond(room({})));
+    const geometry = "a".repeat(64);
+    show(`?course=builtin_namsan&geometry=${geometry}&length=1200&loop=true`);
+    await advance(0);
+    expect(spectate).toHaveBeenLastCalledWith(expect.objectContaining({ courseId: "builtin_namsan", geometry, length: 1200, loop: true }));
+  });
+
+  it("공식 실내 코스가 아니면 지도를 붙이지 않는다", async () => {
+    vi.stubGlobal("fetch", respond(room({})));
+    show("?course=namsan_1");
+    await advance(0);
+    expect(spectate).not.toHaveBeenCalled();
   });
 
   it("월드 서버가 없는 프로젝트면 사용 불가를 보이고 조회하지 않는다", () => {

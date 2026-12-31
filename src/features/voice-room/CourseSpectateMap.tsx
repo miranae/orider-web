@@ -6,7 +6,6 @@ import EventMap, { type LocationData } from "../../components/event/EventMap";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { useRetainedPageVisible } from "../../contexts/RetainedPageContext";
 import { logClientError } from "../../services/errorLogger";
-import { getPublicUserProfiles } from "../../services/publicProfiles";
 import { firebaseDiagnosticCode } from "../../utils/firebaseErrors";
 import { BUILTIN_COURSES } from "../club-preparation/builtinCourseCatalog";
 import { indoorCourseText, loadIndoorCatalog, loadIndoorCoursePlan } from "../club-preparation/indoorCourseCatalog";
@@ -60,26 +59,6 @@ function useCoursePath(courseId: string) {
   return loaded?.courseId === courseId ? loaded : null;
 }
 
-/** 프레임에는 이름이 없어 공개 프로필에서 읽는다. */
-function useRiderNames(uids: string[]) {
-  const services = useFirebaseServices();
-  const [names, setNames] = useState<ReadonlyMap<string, string>>(() => new Map());
-  const key = JSON.stringify([...uids].sort());
-  useEffect(() => {
-    const missing = (JSON.parse(key) as string[]).filter(uid => !names.has(uid));
-    if (!missing.length) return undefined;
-    let current = true;
-    getPublicUserProfiles(missing, services.firestore, services).then(profiles => {
-      // 프로필이 없는 사람도 기억해 다시 읽지 않는다.
-      if (current) setNames(previous => new Map([...previous, ...missing.map(uid => [uid, profiles.get(uid)?.nickname ?? ""] as const)]));
-    }).catch(failure => {
-      logClientError("courseSpectate.names", failure, { count: missing.length }, services, services.auth?.currentUser);
-    });
-    return () => { current = false; };
-  }, [key, names, services]);
-  return names;
-}
-
 /** 코스 경로 위에 지금 달리는 사람을 보인다. 경로를 모르거나 관전이 거절되면 아무것도 그리지 않는다. */
 export default function CourseSpectateMap({ courseId, geometry, length, loop, viewer }: Props) {
   const { t } = useTranslation("voiceRoom");
@@ -94,19 +73,15 @@ export default function CourseSpectateMap({ courseId, geometry, length, loop, vi
   useEffect(() => setDenied(false), [courseId, visible]);
   const frame = useWorldEvent(enabled && visible ? { courseId, geometry, length, loop } : undefined,
     viewer, undefined, undefined, false, true, undefined, () => setDenied(true));
-  const [selected, setSelected] = useState<string | null>(null);
-  const markers = useMemo(() => placeWorldMarkers(frame?.markers ?? [], course), [frame, course]);
-  const names = useRiderNames(markers.flatMap(marker => marker.uid ? [marker.uid] : []));
   const path = useMemo(() => course ? [course.points.map(point => [point.lat, point.lon] as [number, number])] : [], [course]);
   if (!course || !enabled || denied) return null;
-  const locations: LocationData[] = markers.map(marker => {
-    const name = (marker.uid && names.get(marker.uid)) || t("riderFallback");
-    return { ...worldLocation(marker), rideKind: undefined, displayName: marker.uid === viewer.uid ? `${name} (${t("me")})` : name };
-  });
+  // 관전 프레임에는 이름과 계정 ID 가 없어 점만 보인다. 아래 라이더 목록과 잇지 않는다.
+  const locations: LocationData[] = placeWorldMarkers(frame?.markers ?? [], course)
+    .map(marker => ({ ...worldLocation(marker), rideKind: undefined }));
   return (
     <section className="voice-room__map" aria-label={t("mapLabel", { course: course.name })}>
-      <EventMap key={courseId} locations={locations} courseLatlngs={path} participantDisplay="nickname"
-        selectedUid={selected} onSelectParticipant={uid => setSelected(current => current === uid ? null : uid)}
+      <EventMap key={courseId} locations={locations} courseLatlngs={path} participantDisplay="none"
+        selectedUid={null} onSelectParticipant={() => {}}
         onLogError={(source, error, context) => logClientError(source, error, context, services, viewer)} />
     </section>
   );
