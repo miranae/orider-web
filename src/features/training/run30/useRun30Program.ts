@@ -44,19 +44,20 @@ export function useRun30Program(enabled: boolean, visible = true): Run30ProgramS
   currentKey.current = key;
 
   // 성공한 변경 직후에는 다른 마운트에서도 이전 프로그램을 fresh로 쓰지 않는다.
+  // 응답 전에 종목을 바꿨어도 무효로 한다. 계정이 바뀐 경우는 캐시 소유자 확인이 걸러 낸다.
   const api = useMemo<Run30Api>(() => ({
     ...rawApi,
     async enroll(request) {
       const result = await rawApi.enroll(request);
-      if (active && currentKey.current === key && scope === trainingSurfaceCacheScope()) removeTrainingSurfaceCacheForSport(user.uid, "run");
+      if (active && scope === trainingSurfaceCacheScope()) removeTrainingSurfaceCacheForSport(user.uid, "run");
       return result;
     },
     async confirmChange(request) {
       const result = await rawApi.confirmChange(request);
-      if (active && currentKey.current === key && scope === trainingSurfaceCacheScope()) removeTrainingSurfaceCacheForSport(user.uid, "run");
+      if (active && scope === trainingSurfaceCacheScope()) removeTrainingSurfaceCacheForSport(user.uid, "run");
       return result;
     },
-  }), [active, key, rawApi, scope, user?.uid]);
+  }), [active, rawApi, scope, user?.uid]);
 
   useEffect(() => {
     const current = ++generation.current;
