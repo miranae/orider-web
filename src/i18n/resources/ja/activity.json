@@ -1751,7 +1751,7 @@
     "reconnect": "Stravaの書き込み権限を連携",
     "targetHelp": "対象のアクティビティを手動で変更",
     "targetLabel": "このサマリーを受け取るStravaアクティビティのリンク",
-    "automatic": "Stravaサマリーを自動で作成・公開",
+    "automatic": "Stravaに要約を自動投稿",
     "automaticHint": "有効にすると、新しく開始したアクティビティがStravaにリンクされた時点で、Strava用のサマリーを作成して公開します。詳細なAI分析は実行しません。",
     "loadSettings": "自動公開の設定を再読み込み",
     "published": "Stravaのアクティビティの説明にサマリーを公開しました。",

@@ -37,6 +37,7 @@ interface ServiceCardProps {
   onDisconnect: () => void;
   comingSoon?: boolean;
   loading?: boolean;
+  children?: React.ReactNode;
 }
 
 function ServiceCard({
@@ -49,6 +50,7 @@ function ServiceCard({
   onDisconnect,
   comingSoon,
   loading,
+  children,
 }: ServiceCardProps) {
   const { t } = useTranslation("settings");
   return (
@@ -117,6 +119,7 @@ function ServiceCard({
           {t("pane.connections.btnConnect")}
         </Button>
       )}
+      {children}
     </div>
   );
 }
@@ -255,7 +258,11 @@ export function PaneConnections() {
               onDisconnect={s.onDisconnect}
               comingSoon={s.comingSoon}
               loading={s.id === "strava" ? loading : false}
-            />
+            >
+              {s.id === "strava" && user && (
+                <StravaSummarySettings key={user.uid} connected={stravaConnected} />
+              )}
+            </ServiceCard>
           ))}
         </div>
         <details className="settings-future-connections">
@@ -276,7 +283,6 @@ export function PaneConnections() {
               disabled={autoUploadSaving}
             />
           </InlineRow>
-          {user && <StravaSummarySettings key={user.uid} />}
           <InlineRow
             label={t("pane.connections.importPastLabel")}
             hint={t("pane.connections.importPastHint")}
