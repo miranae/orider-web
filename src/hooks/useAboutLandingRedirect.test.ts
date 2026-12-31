@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const logClientError = vi.fn();
 vi.mock("../services/errorLogger", () => ({ logClientError: (...args: unknown[]) => logClientError(...args) }));
 
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 const visitor = vi.hoisted(() => ({ loading: true }));
 vi.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ user: null, loading: visitor.loading }) }));
 vi.mock("react-router-dom", async (load) => ({
@@ -64,6 +64,7 @@ describe("about landing wiring", () => {
 });
 
 it("keeps dashboard effects unmounted during auth resolution and static navigation", () => {
+  vi.useFakeTimers();
   const original = window.location.href;
   try {
     window.history.replaceState(null, "", "/ko/");
@@ -76,7 +77,11 @@ it("keeps dashboard effects unmounted during auth resolution and static navigati
     rerender();
     expect(replace).toHaveBeenCalledExactlyOnceWith("/ko/about/");
     expect(result.current).toBe(false);
+    act(() => vi.advanceTimersByTime(8000));
+    expect(result.current).toBe(true);
+    expect(replace).toHaveBeenCalledTimes(1);
   } finally {
+    vi.useRealTimers();
     visitor.loading = true;
     window.history.replaceState(null, "", original);
   }
