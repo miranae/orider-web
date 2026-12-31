@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type MouseEvent } from "react";
 
 interface HeldValue<T> { value: T; uid: string | null; sport: string }
 
@@ -12,11 +12,27 @@ export function useHeldDuringSportSwitch<T>(value: T, { uid, sport, status }: {
   status: "waiting" | "ready" | "failed";
 }): T | null {
   const last = useRef<HeldValue<T> | null>(null);
+  const holding = useRef(false);
   const owner = uid ?? null;
+  const held = last.current;
+  // 기다리는 중에 원래 종목으로 되돌아와도 계속 유지한다.
+  const result = status === "waiting" && held !== null && held.uid === owner && (held.sport !== sport || holding.current) ? held.value : null;
   useLayoutEffect(() => {
+    holding.current = result !== null;
     if (status === "ready") last.current = { value, uid: owner, sport };
     else if (status === "failed" || last.current?.uid !== owner) last.current = null;
   });
-  const held = last.current;
-  return status === "waiting" && held !== null && held.uid === owner && held.sport !== sport ? held.value : null;
+  return result;
+}
+
+/** 이전 종목을 유지하는 동안 종목 버튼 외의 조작을 막는다. 키보드 실행도 click 으로 들어온다. */
+export function sportSwitchProps(busy: boolean) {
+  return {
+    "aria-busy": busy || undefined,
+    onClickCapture: busy ? (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest(".discipline-tabs")) return;
+      event.preventDefault();
+      event.stopPropagation();
+    } : undefined,
+  };
 }

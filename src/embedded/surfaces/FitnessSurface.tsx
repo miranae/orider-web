@@ -10,7 +10,7 @@ import CoachAnalysisPage from "../../pages/coach/CoachAnalysisPage";
 const TrainingLogPage = lazy(() => import("../../pages/TrainingLogPage"));
 import { CoachFitnessModelContext } from "../../pages/coach/CoachFitnessModelContext";
 import { useFitnessModel } from "../../hooks/useFitnessModel";
-import { useHeldDuringSportSwitch } from "../../hooks/useHeldDuringSportSwitch";
+import { sportSwitchProps, useHeldDuringSportSwitch } from "../../hooks/useHeldDuringSportSwitch";
 
 export interface FitnessSurfaceProps {
   onReady: (status?: "cached" | "fresh" | "error", contentComplete?: boolean) => void;
@@ -70,7 +70,7 @@ export default function FitnessSurface({ onReady, retryKey, active = true }: Fit
   }
 
   return (
-    <main className="orider-embedded-surface sport-switch-surface" data-testid="embedded-fitness" aria-busy={held !== null && !recordsPage || undefined}>
+    <main className="orider-embedded-surface sport-switch-surface" data-testid="embedded-fitness" {...sportSwitchProps(held !== null && !recordsPage)}>
       {active && <CoachFitnessModelContext.Provider value={shown}>
         {recordsPage ? <Suspense fallback={null}><TrainingLogPage /></Suspense>
           : searchParams.get("page") === "analysis" ? <CoachAnalysisPage />

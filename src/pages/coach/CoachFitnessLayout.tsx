@@ -4,7 +4,7 @@ import { isSportUiEnabled } from "../../config/sportFeatures";
 import { CoachQuestionEntry } from "./CoachQuestionEntry";
 import { Outlet, useSearchParams, useLocation, Navigate } from "react-router-dom";
 import { useFitnessModel } from "../../hooks/useFitnessModel";
-import { useHeldDuringSportSwitch } from "../../hooks/useHeldDuringSportSwitch";
+import { sportSwitchProps, useHeldDuringSportSwitch } from "../../hooks/useHeldDuringSportSwitch";
 
 export { useCoachFitnessModel } from "./CoachFitnessModelContext";
 
@@ -31,5 +31,5 @@ export default function CoachFitnessLayout() {
     return <Navigate replace to={{ pathname: location.pathname, search: `?${next}`, hash: location.hash }} />;
   }
   // 오늘 훈련은 화면 안에 "AI 코치에게 분석 요청" 을 둔다 — 떠 있는 버튼을 겹쳐 두지 않는다.
-  return <div className="sport-switch-surface" aria-busy={held !== null || undefined}><Suspense fallback={<LoadingSkeleton kind="chart" />}><Outlet context={shown} /></Suspense>{!today && <CoachQuestionEntry model={shown} page={location.pathname.endsWith("/condition") ? "condition" : "analysis"} />}</div>;
+  return <div className="sport-switch-surface" {...sportSwitchProps(held !== null)}><Suspense fallback={<LoadingSkeleton kind="chart" />}><Outlet context={shown} /></Suspense>{!today && <CoachQuestionEntry model={shown} page={location.pathname.endsWith("/condition") ? "condition" : "analysis"} />}</div>;
 }

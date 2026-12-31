@@ -19,7 +19,7 @@ import { useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { usePlanModel } from "../hooks/usePlanModel";
-import { useHeldDuringSportSwitch } from "../hooks/useHeldDuringSportSwitch";
+import { sportSwitchProps, useHeldDuringSportSwitch } from "../hooks/useHeldDuringSportSwitch";
 import { useDialog } from "../contexts/DialogContext";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { logClientError } from "../services/errorLogger";
@@ -103,8 +103,8 @@ export default function GoalHub({ wizard }: { wizard: React.ReactNode }) {
     } catch { setError(true); }
   };
   const choose = (kind: "event" | "climb") => { if (goalReady) setChoice({ sport: discipline, kind }); };
-  const selected = choice?.sport === discipline ? choice.kind : null;
-  return <div className="site-shell sport-switch-surface" aria-busy={held !== null || undefined}>
+  const selected = held === null && choice?.sport === discipline ? choice.kind : null;
+  return <div className="site-shell sport-switch-surface" {...sportSwitchProps(held !== null)}>
     {planReset && <EmbeddedBackButton onClick={() => {
       if (state?.embeddedCoachBack === "plan" && embeddedNavigationDepth(window.history) > 0) navigate(-1);
       else navigate(`/coach/plan?sport=${discipline}`, { replace: true });

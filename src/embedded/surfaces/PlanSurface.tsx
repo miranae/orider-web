@@ -8,7 +8,7 @@ import GoalSetupPage from "../../pages/GoalSetupPage";
 import type { Run30StartMode } from "../../features/training/run30/run30Start";
 import { useRun30Program } from "../../features/training/run30/useRun30Program";
 import { usePlanModel } from "../../hooks/usePlanModel";
-import { useHeldDuringSportSwitch } from "../../hooks/useHeldDuringSportSwitch";
+import { sportSwitchProps, useHeldDuringSportSwitch } from "../../hooks/useHeldDuringSportSwitch";
 import { logClientError } from "../../services/errorLogger";
 import type { ScheduledRunStarter } from "../runStartBridge";
 
@@ -111,7 +111,7 @@ export default function PlanSurface({
     return <main className="orider-embedded-surface" data-testid="embedded-goals">{active && <GoalSetupPage />}</main>;
   }
 
-  const sharedContent = <main className="orider-embedded-surface orider-embedded-surface--plan sport-switch-surface" data-testid="embedded-plan" aria-busy={held !== null || undefined}>
+  const sharedContent = <main className="orider-embedded-surface orider-embedded-surface--plan sport-switch-surface" data-testid="embedded-plan" {...sportSwitchProps(held !== null)}>
     {/* 캐시로 먼저 그린 뒤 최신 값으로 조용히 바꾼다 — "저장된 이전 정보" 안내는 앱 계획 탭에서 띄우지 않는다(2026-11-03). */}
     {active && <PlanView model={shown.model} run30={shown.run30} startMode={startMode} />}
   </main>;

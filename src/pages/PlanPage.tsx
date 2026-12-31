@@ -36,7 +36,7 @@ import TodayTrainingDecisionCard from "../features/trainingDecision/TodayTrainin
 import { useLocalizedNavigate as useNavigate } from "../hooks/useLocalizedNavigate";
 import { useMobile } from "../hooks/useMobile";
 import { usePlanModel } from "../hooks/usePlanModel";
-import { useHeldDuringSportSwitch } from "../hooks/useHeldDuringSportSwitch";
+import { sportSwitchProps, useHeldDuringSportSwitch } from "../hooks/useHeldDuringSportSwitch";
 import { useConfirmedPlan } from "../features/training/plan/useConfirmedPlan";
 import { logClientError } from "../services/errorLogger";
 import { downloadICS, generateICS } from "../utils/icsExport";
@@ -64,7 +64,7 @@ export default function PlanPage() {
     status: waiting ? "waiting" : model.loadError || run30.status === "error" ? "failed" : "ready",
   });
   const shown = held ?? { model, run30 };
-  return <div className="sport-switch-surface" aria-busy={held !== null || undefined}><PlanView model={shown.model} run30={shown.run30} /></div>;
+  return <div className="sport-switch-surface" {...sportSwitchProps(held !== null)}><PlanView model={shown.model} run30={shown.run30} /></div>;
 }
 
 export function PlanView({ model, run30, startMode = WEB_START_MODE }: {
