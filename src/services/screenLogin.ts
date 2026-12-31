@@ -39,10 +39,14 @@ export async function signInScreen(
   uid: string,
   replace: (url: string) => void = (url) => window.location.replace(url),
 ): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || user.uid !== uid) throw new Error("screen-login/account-changed");
+  // Callable SDK가 토큰 발급 오류를 삼켜 무인증 요청을 보내지 않도록 먼저 확인한다.
+  await user.getIdToken();
   await ensureAppCheckReady();
-  if (auth.currentUser?.uid !== uid) throw new Error("screen-login/account-changed");
+  if (auth.currentUser !== user) throw new Error("screen-login/account-changed");
   const { data } = await httpsCallable<void, { code: string }>(functions, "webHandoffCreateCode")();
-  if (auth.currentUser?.uid !== uid) throw new Error("screen-login/account-changed");
+  if (auth.currentUser !== user) throw new Error("screen-login/account-changed");
   if (!CODE_PATTERN.test(data.code)) throw new Error("screen-login/invalid-code");
   replace(`${origin}/#handoff=${data.code}&state=${state}`);
 }

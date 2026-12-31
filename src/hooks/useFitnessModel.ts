@@ -271,8 +271,10 @@ export function useFitnessModel(
     ? getTrainingSurfaceCache<{ activities: Activity[] }>(cacheKey)
     : null);
   const [decisionBusy, setDecisionBusy] = useState(false);
+  // 코치의 활동 구독은 종목을 걸러내지 않는다. 같은 기간은 유지하고 종목별 캐시만 구분한다.
+  const activityCacheSport = cacheLocale ? discipline : null;
   const activityDataKey = user
-    ? `${user.uid}\u0000${discipline}\u0000${cacheLocale ?? "uncached"}\u0000${activityQueryRange}`
+    ? `${user.uid}\u0000${activityCacheSport}\u0000${cacheLocale ?? "uncached"}\u0000${activityQueryRange}`
     : null;
   const [activityState, setActivityState] = useState<{ key: string | null; items: Activity[] }>({
     key: activityDataKey,
@@ -423,11 +425,11 @@ export function useFitnessModel(
     }
     const uid = user.uid;
     let active = true;
-    const nextCacheKey = cacheLocale
+    const nextCacheKey = cacheLocale && activityCacheSport
       ? {
         uid,
         surface: "fitness" as const,
-        sport: discipline,
+        sport: activityCacheSport,
         locale: cacheLocale,
         range: activityQueryRange,
       }
@@ -493,7 +495,7 @@ export function useFitnessModel(
       active = false;
       unsubscribe();
     };
-  }, [activityDataKey, activityQueryRange, cacheLocale, canonicalPending, discipline, firestore, reloadKey, subscriptionActive, t, user]);
+  }, [activityDataKey, activityQueryRange, cacheLocale, canonicalPending, activityCacheSport, firestore, reloadKey, subscriptionActive, t, user]);
 
   const retryLoad = useCallback(() => {
     setError(null);

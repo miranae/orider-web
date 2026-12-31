@@ -411,3 +411,27 @@ it("활동 경로와 thumbnail은 상태 및 계정별 캐시에 넣지 않는�
   expect(hook.result.current.activities).toEqual([bike]);
   expect(cache.getTrainingSurfaceCache<{activities: Activity[]}>({uid: "rider-a", surface: "fitness", sport: "bike", locale: "ko", range: 90})?.activities).toEqual([bike]);
 });
+
+it("코치 종목을 바꿔도 같은 기간의 전체 활동은 한 번만 구독하고 범위와 계정은 분리한다", () => {
+  const hook = renderHook((sport: string) => useFitnessModel(sport), { initialProps: "bike" });
+  const activityCount = () => mocks.subscriptions.mock.calls.filter(([path]) => path === "activities").length;
+  const initial = mocks.snapshot!;
+  act(() => initial({ docs: [bike, run].map(item => ({ id: item.id, data: () => item })) }));
+  hook.rerender("run");
+  expect(hook.result.current.disciplineActivities).toEqual([run]);
+  hook.rerender("swim");
+  expect(hook.result.current.disciplineActivities).toEqual([]);
+  hook.rerender("bike");
+  expect(activityCount()).toBe(1);
+  act(() => initial({ docs: [{ id: run.id, data: () => run }] }));
+  expect(hook.result.current.activities).toEqual([run]);
+  hook.rerender("tri");
+  expect(activityCount()).toBe(2);
+  expect(hook.result.current.activities).toEqual([]);
+  const previous = mocks.snapshot!;
+  mocks.user = { uid: "rider-b", isAnonymous: false };
+  hook.rerender("tri");
+  expect(activityCount()).toBe(3);
+  act(() => previous({ docs: [{ id: bike.id, data: () => bike }] }));
+  expect(hook.result.current.activities).toEqual([]);
+});
