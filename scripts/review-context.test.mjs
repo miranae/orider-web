@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { buildReviewContext, resolveSource, sourceImports } from './review-context.mjs';
 import { MAX_REVIEW_BATCHES, packReviewSourceGroups } from './lib/review-source-batches.mjs';
 
@@ -206,6 +207,38 @@ test('modified test bodies stay with their imports and mocked implementations in
     assert.ok(included.some(files => files.has('src/page.test.ts') && files.has(path)), path);
   }
   assert.equal(result.manifest.files.find(file => file.path === 'src/page.test.ts').testMockTargets.length, 12);
+});
+
+test('promotion packs a manual once and keeps test patches with their subjects and mocks', t => {
+  const f = fixture(t);
+  for (const name of ['subject', 'mocked', 'other']) f.put(`src/${name}.ts`, `export const data = "${'x'.repeat(85000)}";`);
+  f.put('src/other.test.ts', 'import "./other";');
+  const from = f.commit();
+  f.put('src/other.test.ts', 'import "./other";\nvoid 1;');
+  f.put('src/new.test.ts', 'import "./subject";\nvi.mock("./mocked");');
+  f.put('public/web-manual/search-index.json', JSON.stringify('한'.repeat(30000)));
+  f.put('src/page.ts', 'export const page = 2;');
+  const head = f.commit();
+  f.put('metadata', 'promotion');
+  const script = fileURLToPath(new URL('./promotion-review-input.mjs', import.meta.url));
+  execFileSync(process.execPath, [script, from, head, 'metadata', 'out.json', '150000'], {
+    cwd: f.repo, env: { ...process.env, REVIEW_PROMPT_TEXT: 'review' },
+  });
+  const { reviewBatches } = JSON.parse(readFileSync(join(f.repo, 'out.json'), 'utf8'));
+  const patches = file => reviewBatches.filter(input => input.includes(`diff --git a/${file} b/${file}`));
+  assert.equal(reviewBatches.length, 4);
+  assert.ok(reviewBatches.every(input => Buffer.byteLength(input) <= 150000));
+  assert.equal(patches('src/page.ts').length, reviewBatches.length);
+  assert.equal(patches('public/web-manual/search-index.json').length, 1);
+  assert.equal(patches('src/other.test.ts').length, 1);
+  assert.match(patches('src/other.test.ts')[0], /--- source: src\/other.test.ts ---/);
+  assert.match(patches('src/other.test.ts')[0], /--- source: src\/other.ts ---/);
+  const added = patches('src/new.test.ts');
+  for (const file of ['subject', 'mocked']) assert.ok(added.some(input => input.includes(`--- source: src/${file}.ts ---`)));
+  for (const input of reviewBatches) {
+    const manifest = JSON.parse(input.split('--- related source context ---\n')[1].split('\n')[1]);
+    assert.equal(manifest.files.some(record => record.path === 'src/new.test.ts'), added.includes(input));
+  }
 });
 
 test("shared dependency graph fits the existing limit with complete pair and source coverage", () => {
