@@ -348,6 +348,16 @@ describe("ensureAppCheckReady", () => {
     await expect(Promise.all([first, second])).resolves.toEqual([undefined, undefined]);
   });
 
+  it("propagates a refused renewal after a successful initial token", async () => {
+    const refused = { code: "appCheck/initial-throttle", customData: { httpStatus: 403 } };
+    mocks.getToken.mockResolvedValueOnce({ token: "ready" }).mockRejectedValueOnce(refused);
+    const firebase = await loadFirebase();
+    await firebase.ensureAppCheckReady();
+    await expect(firebase.ensurePublicProfileAppCheckReady()).rejects.toBe(refused);
+    expect(mocks.getToken).toHaveBeenLastCalledWith(expect.anything(), false);
+    expect(mocks.initializeAppCheck).toHaveBeenCalledTimes(1);
+  });
+
   it("resets a rejected readiness flight so a later retry can recover", async () => {
     mocks.getToken
       .mockRejectedValueOnce({ code: "app-check/initial-throttle" })

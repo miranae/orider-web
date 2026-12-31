@@ -153,6 +153,8 @@ export function logClientError(
     { tags: { source }, extra: diagnosticContext }
   );
 
+  // Calling the protected backup endpoint would require the token that just failed.
+  if (source === "useActivities.verificationRefused") return;
   const config = getRuntimeConfig();
   if (config.appEnvironment === "stage") return;
 

@@ -117,6 +117,7 @@
       "description": "請檢查網路連線後再試一次。這不代表沒有活動。",
       "retry": "再試一次"
     },
+    "verificationBlocked": "瀏覽器安全驗證失敗。請確認已允許 JavaScript 和 Cookie，稍後再試。",
     "partialError": {
       "title": "無法載入更多活動",
       "description": "活動列表只載入了一部分，可以重新載入完整列表。",
