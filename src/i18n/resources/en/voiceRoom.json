@@ -31,5 +31,7 @@
   "courseEmpty": "No one is riding this course right now",
   "overviewTitle": "Course status",
   "overviewNow": "Riding now: {{total}}",
-  "overviewEmpty": "No courses are being ridden right now"
+  "overviewEmpty": "No courses are being ridden right now",
+  "filterAll": "All",
+  "filterRiding": "Riding"
 }

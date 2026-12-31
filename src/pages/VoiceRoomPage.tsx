@@ -1,11 +1,15 @@
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import "../features/voice-room/resources";
-import { useCourseNames } from "../features/voice-room/useCourseNames";
+import { indoorCourseText, loadIndoorCatalog, type IndoorCatalog } from "../features/club-preparation/indoorCourseCatalog";
+import { mt } from "../features/club-preparation/meetingText";
 import { useVoiceRoom, type CourseOverview, type VoiceRoom, type VoiceRoomRider } from "../features/voice-room/useVoiceRoom";
 import { useAuth } from "../contexts/AuthContext";
 import { LocalizedLink } from "../components/LocalizedLink";
 import SignInRequired from "../components/SignInRequired";
+import TabNav from "../components/TabNav";
+import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { Alert, Card, Stack, Text, buttonClass } from "../theme/components";
 import "./VoiceRoomPage.css";
 
@@ -78,42 +82,74 @@ function UnlinkedCard() {
   );
 }
 
-/** 링크는 쿼리만 바꿔, 웹과 앱 웹뷰 모두 같은 화면 안에서 이동한다. */
-function Overview({ overview, nameOf }: { overview: CourseOverview; nameOf: (courseId: string) => string | null | undefined }) {
-  const { t } = useTranslation("voiceRoom");
-  const named = overview.courses.flatMap(item => {
-    const name = nameOf(item.courseId);
-    return name ? [{ ...item, name }] : [];
-  });
-  const resolving = overview.courses.some(item => nameOf(item.courseId) === undefined);
+const OVERVIEW_LIMIT = 10;
+type CourseFilter = "all" | "riding";
+
+/** 같은 코스의 방(경로·바퀴 구성)을 하나로 합친다. 음성 수를 하나라도 모르면 모른다. */
+function countByCourse(items: CourseOverview["courses"]) {
+  const counts = new Map<string, { riderCount: number; voiceCount: number | null }>();
+  for (const { courseId, riderCount, voiceCount } of items) {
+    const sum = counts.get(courseId) ?? { riderCount: 0, voiceCount: 0 };
+    counts.set(courseId, {
+      riderCount: sum.riderCount + riderCount,
+      voiceCount: sum.voiceCount === null || voiceCount === null ? null : sum.voiceCount + voiceCount,
+    });
+  }
+  return counts;
+}
+
+/** 대상은 공식 실내 코스다. 링크는 쿼리만 바꿔, 웹과 앱 웹뷰 모두 같은 화면 안에서 이동한다. */
+function Overview({ overview, catalog, stale, filter, onFilter }: {
+  overview: CourseOverview;
+  catalog: IndoorCatalog | null;
+  stale: boolean;
+  filter: CourseFilter;
+  onFilter: (filter: CourseFilter) => void;
+}) {
+  const { t, i18n } = useTranslation("voiceRoom");
+  const counts = countByCourse(overview.courses);
+  // 정렬이 안정적이라 인원이 같으면 목록 순서를 지킨다.
+  const rows = (catalog?.courses ?? [])
+    .map(course => ({ course, ...(counts.get(course.id) ?? { riderCount: 0, voiceCount: overview.voiceStatus === "ok" ? 0 : null }) }))
+    .filter(row => filter === "all" || row.riderCount > 0)
+    .sort((a, b) => b.riderCount - a.riderCount)
+    .slice(0, OVERVIEW_LIMIT);
   return (
     <>
       {overview.voiceStatus === "unlinked" && <UnlinkedCard />}
-      {named.length === 0 ? (
-        resolving
-          ? <Text as="p" variant="bodyLarge" role="status">{t("loading")}</Text>
-          : <>
-            <Text as="p" variant="bodyLarge">{t("overviewEmpty")}</Text>
-            <Text as="p" variant="bodyLarge">{t("empty")}</Text>
-          </>
-      ) : (
-        <ul className="voice-room__list">
-          {named.map(({ courseId, geometry, length, loop, riderCount, voiceCount, name }) => (
-            <li key={`${geometry}/${length}/${loop}`}>
-              <Link className="voice-room__row voice-room__course"
-                to={{ search: `?${new URLSearchParams({ course: courseId, geometry, length: String(length), loop: String(loop) })}` }}>
-                <span className="voice-room__who">
-                  <span className="voice-room__name">{name}</span>
-                  <span className="voice-room__status">
-                    {[t("overviewNow", { total: riderCount }), ...(voiceCount !== null ? [t("voiceCount", { total: voiceCount })] : [])].join(" · ")}
-                  </span>
-                </span>
-                <span className="voice-room__icons" aria-hidden="true">›</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      <TabNav appearance="segmented" aria-label={t("overviewTitle")} activeTab={filter}
+        onChange={id => onFilter(id as CourseFilter)}
+        tabs={[{ id: "all", label: t("filterAll") }, { id: "riding", label: t("filterRiding") }]} />
+      {!catalog ? <Text as="p" variant="bodyLarge" role="status">{t("loading")}</Text>
+        : rows.length === 0 ? <>
+          <Text as="p" variant="bodyLarge">{t("overviewEmpty")}</Text>
+          <Text as="p" variant="bodyLarge">{t("empty")}</Text>
+        </> : (
+          <ul className="voice-room__list">
+            {rows.map(({ course, riderCount, voiceCount }) => {
+              const { name, description } = indoorCourseText(course, i18n.language, mt);
+              // 갱신에 실패한 동안에는 0명을 사실처럼 보이지 않는다.
+              const status = stale && riderCount === 0 ? "" : [
+                t("overviewNow", { total: riderCount }),
+                ...(voiceCount !== null ? [t("voiceCount", { total: voiceCount })] : []),
+              ].join(" · ");
+              return (
+                <li key={course.id}>
+                  <Link className="voice-room__row voice-room__course" to={{ search: `?${new URLSearchParams({ course: course.id })}` }}>
+                    {"coverUrl" in course && course.coverUrl &&
+                      <img className="voice-room__cover" src={course.coverUrl} alt="" loading="lazy" />}
+                    <span className="voice-room__who">
+                      <span className="voice-room__name">{name}</span>
+                      <span className="voice-room__status">{description}</span>
+                      {status && <span className="voice-room__status">{status}</span>}
+                    </span>
+                    <span className="voice-room__icons" aria-hidden="true">›</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
     </>
   );
 }
@@ -164,7 +200,17 @@ export default function VoiceRoomPage() {
     if (scope.every(([, value]) => value)) scope.forEach(([key, value]) => query.set(key, value));
   }
   const { available, room, overview, failed } = useVoiceRoom(viewer, query.toString());
-  const nameOf = useCourseNames(viewer?.uid, overview?.courses);
+  const services = useFirebaseServices();
+  const [filter, setFilter] = useState<CourseFilter>("all");
+  const [catalog, setCatalog] = useState<IndoorCatalog | null>(null);
+  const needsCatalog = overview !== null;
+
+  useEffect(() => {
+    if (!needsCatalog) return undefined;
+    let current = true;
+    void loadIndoorCatalog(services).then(value => { if (current) setCatalog(value); });
+    return () => { current = false; };
+  }, [needsCatalog, services]);
 
   const body = () => {
     if (!available) return <Alert variant="info">{t("unavailable")}</Alert>;
@@ -179,7 +225,7 @@ export default function VoiceRoomPage() {
       <>
         {failed && <Alert variant="warning">{t("stale")}</Alert>}
         {overview
-          ? <Overview overview={overview} nameOf={nameOf} />
+          ? <Overview overview={overview} catalog={catalog} stale={failed} filter={filter} onFilter={setFilter} />
           : <Riders room={room} emptyText={t(course ? "courseEmpty" : "empty")} />}
       </>
     );

@@ -11,13 +11,11 @@ vi.mock("../contexts/AuthContext", () => ({ useAuth: () => auth }));
 const services = vi.hoisted(() => ({
   auth: { app: { options: { projectId: "miranae-orider-g1" } } },
   getAppCheckToken: async () => "app-check-token",
-  firestore: {},
 }));
-const courses = vi.hoisted(() => ({ getDoc: vi.fn() }));
-vi.mock("firebase/firestore", async importOriginal => ({
-  ...await importOriginal<typeof import("firebase/firestore")>(),
-  doc: (_db: unknown, _path: string, id: string) => id,
-  getDoc: courses.getDoc,
+const catalog = vi.hoisted(() => ({ load: vi.fn() }));
+vi.mock("../features/club-preparation/indoorCourseCatalog", async importOriginal => ({
+  ...await importOriginal<typeof import("../features/club-preparation/indoorCourseCatalog")>(),
+  loadIndoorCatalog: catalog.load,
 }));
 vi.mock("../contexts/FirebaseServicesContext", () => ({ useFirebaseServices: () => services }));
 vi.mock("../services/runtimeConfig", async importOriginal => ({
@@ -43,6 +41,7 @@ describe("VoiceRoomPage", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     services.auth.app.options.projectId = "miranae-orider-g1";
+    catalog.load.mockReset().mockResolvedValue({ courses: [], unlisted: new Set(), reachable: true });
   });
   afterEach(() => {
     setVisibility("visible");
@@ -92,35 +91,66 @@ describe("VoiceRoomPage", () => {
     expect(screen.getByRole("link", { name: "Discord에서 음성 참여" })).toHaveAttribute("href", joinUrl);
   });
 
-  it("달리는 방이 없으면 읽을 수 있는 코스만 현황으로 보이고, 누르면 그 방으로 갔다가 돌아온다", async () => {
-    courses.getDoc.mockImplementation(async (id: string) => {
-      if (id === "secret") throw Object.assign(new Error("denied"), { code: "permission-denied" });
-      return { data: () => ({ name: id === "namsan" ? "남산" : "북악", deletedAt: null }) };
+  const official = (id: string, name: string) => ({
+    id: `builtin_${id}`, contentId: id, name, names: { ko: name, en: name },
+    descriptions: { ko: `${name} 설명`, en: name }, headlines: { ko: `${name} 한 줄`, en: name },
+    ...(id === "namsan" ? { coverUrl: "https://example.test/namsan.webp" } : {}),
+  });
+  const item = (courseId: string, riderCount: number, voiceCount: number | null, geometry = "g") =>
+    ({ courseId, geometry, length: 1200, loop: false, riderCount, voiceCount });
+  const rows = () => screen.getAllByRole("link").map(link => link.textContent);
+
+  it("공식 코스를 인원 순으로 10개까지 보이고, 라이딩 필터와 코스 방 이동을 지원한다", async () => {
+    const filler = Array.from({ length: 9 }, (_, index) => official(`c${index}`, `코스${index}`));
+    catalog.load.mockResolvedValue({
+      courses: [official("hangang", "한강"), official("namsan", "남산"), official("bukak", "북악"), ...filler],
+      unlisted: new Set(), reachable: true,
     });
-    const item = (courseId: string, voiceCount: number | null) =>
-      ({ courseId, geometry: `g-${courseId}`, length: 1200, loop: false, riderCount: 3, voiceCount });
-    const fetcher = respond(room({ joinUrl: null }), { voiceStatus: "ok", courses: [item("namsan", 1), item("secret", 0), item("bugak", null)] });
+    const fetcher = respond(room({ joinUrl: null }), { voiceStatus: "ok", courses: [
+      item("builtin_namsan", 2, 1), item("builtin_namsan", 1, 0, "h"), item("builtin_bukak", 4, 2), item("builtin_bukak", 1, null, "h"),
+      item("user-course", 9, 0),
+    ] });
     vi.stubGlobal("fetch", fetcher);
-    show();
+    const view = show();
     await advance(0);
     expect(screen.getByRole("heading", { name: "코스 현황" })).toBeInTheDocument();
-    expect(screen.getAllByRole("link").map(link => link.textContent)).toEqual(["남산지금 3명 · 음성 1명›", "북악지금 3명›"]);
-    await advance(5_000);
-    expect(courses.getDoc).toHaveBeenCalledTimes(3);
+    expect(screen.getByRole("tab", { name: "전체" })).toHaveAttribute("aria-selected", "true");
+    expect(rows()).toHaveLength(10);
+    expect(rows().slice(0, 3)).toEqual([
+      "북악북악 한 줄지금 5명›", "남산남산 한 줄지금 3명 · 음성 1명›", "한강한강 한 줄지금 0명 · 음성 0명›",
+    ]);
+    expect(view.container.querySelector("img")).toHaveAttribute("src", "https://example.test/namsan.webp");
+
+    fireEvent.click(screen.getByRole("tab", { name: "라이딩" }));
+    expect(rows()).toHaveLength(2);
 
     fireEvent.click(screen.getByRole("link", { name: /남산/ }));
     await advance(0);
-    expect(fetcher).toHaveBeenLastCalledWith(
-      "https://world.orider.co.kr/course-riders?course=namsan&geometry=g-namsan&length=1200&loop=false", expect.anything());
+    expect(fetcher).toHaveBeenLastCalledWith("https://world.orider.co.kr/course-riders?course=builtin_namsan", expect.anything());
     fireEvent.click(screen.getByRole("link", { name: /코스 현황/ }));
     await advance(0);
-    expect(screen.getByRole("link", { name: /북악/ })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "라이딩" })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("타는 코스가 없으면 빈 안내를 보인다", async () => {
+  it("현황 갱신에 실패하면 0명을 보이지 않는다", async () => {
+    catalog.load.mockResolvedValue({ courses: [official("hangang", "한강")], unlisted: new Set(), reachable: true });
+    let down = false;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => down ? { ok: false, status: 503 }
+      : reply(url.endsWith("/overview") ? { voiceStatus: "ok", courses: [] } : room({ joinUrl: null }))));
+    show();
+    await advance(0);
+    expect(screen.getByText("지금 0명 · 음성 0명")).toBeInTheDocument();
+    down = true;
+    await advance(5_000);
+    expect(screen.getByText(/마지막으로 확인한/)).toBeInTheDocument();
+    expect(screen.queryByText(/지금 0명/)).not.toBeInTheDocument();
+  });
+
+  it("라이딩 필터에 타는 코스가 없으면 빈 안내를 보인다", async () => {
     vi.stubGlobal("fetch", respond(room({})));
     show();
     await advance(0);
+    fireEvent.click(screen.getByRole("tab", { name: "라이딩" }));
     expect(screen.getByText("지금 타는 사람이 있는 코스가 없습니다")).toBeInTheDocument();
     expect(screen.getByText(/위치를 공개하면/)).toBeInTheDocument();
   });

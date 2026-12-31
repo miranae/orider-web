@@ -31,5 +31,7 @@
   "courseEmpty": "Nadie está rodando esta ruta ahora",
   "overviewTitle": "Estado de recorridos",
   "overviewNow": "Ahora: {{total}}",
-  "overviewEmpty": "No hay recorridos con ciclistas ahora"
+  "overviewEmpty": "No hay recorridos con ciclistas ahora",
+  "filterAll": "Todos",
+  "filterRiding": "Rodando"
 }

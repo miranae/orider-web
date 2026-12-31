@@ -32,6 +32,7 @@
 .voice-room__list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .voice-room__row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--bg-1); }
 .voice-room__course { color: inherit; text-decoration: none; }
+.voice-room__cover { flex: none; width: 72px; height: 48px; border-radius: 6px; object-fit: cover; }
 .voice-room__avatar {
   position: relative;
   display: flex;

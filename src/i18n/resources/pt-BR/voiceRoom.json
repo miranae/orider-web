@@ -31,5 +31,7 @@
   "courseEmpty": "Ninguém está pedalando este percurso agora",
   "overviewTitle": "Status dos percursos",
   "overviewNow": "Agora: {{total}}",
-  "overviewEmpty": "Nenhum percurso está sendo pedalado agora"
+  "overviewEmpty": "Nenhum percurso está sendo pedalado agora",
+  "filterAll": "Todos",
+  "filterRiding": "Pedalando"
 }
