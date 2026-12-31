@@ -1,5 +1,5 @@
 import { ArrowRight, CircleUserRound } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../contexts/AuthContext";
@@ -24,7 +24,8 @@ export default function ScreenLoginPage() {
   const [params] = useSearchParams();
   const request = readScreenLoginRequest(params);
   const { user, profile, loading, signIn, logout } = useAuth();
-  const [checked, setChecked] = useState<{ uid: string; blocked: boolean } | null>(null);
+  const generation = useRef(0);
+  const [checked, setChecked] = useState<{ user: typeof user; blocked: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [prompted, setPrompted] = useState(false);
@@ -57,11 +58,14 @@ export default function ScreenLoginPage() {
   }, [needsSignIn, prompted]);
 
   useEffect(() => {
+    generation.current++;
+    setBusy(false);
+    setChecked(null);
     setErrorKey(null);
     if (!user) return;
     let active = true;
     isHandoffBlocked(user).then(
-      (blocked) => { if (active) setChecked({ uid: user.uid, blocked }); },
+      (blocked) => { if (active) setChecked({ user, blocked }); },
       (error: unknown) => {
         logClientError("ScreenLoginPage.session", error);
         if (active) setErrorKey(screenLoginError(error));
@@ -72,12 +76,14 @@ export default function ScreenLoginPage() {
 
   const confirm = async () => {
     if (!request || !user) return;
+    const current = generation.current;
     setBusy(true);
     setErrorKey(null);
     try {
       await signInScreen(request, user.uid);
       // 페이지 이동 중 — busy 유지
     } catch (error) {
+      if (current !== generation.current) return;
       logClientError("ScreenLoginPage.confirm", error);
       setErrorKey(screenLoginError(error));
       setBusy(false);
@@ -85,16 +91,18 @@ export default function ScreenLoginPage() {
   };
 
   const switchAccount = async () => {
+    const current = generation.current;
     try {
       await logout();
       openSignIn();
     } catch (error) {
+      if (current !== generation.current) return;
       logClientError("ScreenLoginPage.logout", error);
-      setErrorKey("screenLogin.failed");
+      setErrorKey(previous => previous === "screenLogin.reauth" ? previous : "screenLogin.failed");
     }
   };
 
-  const session = user && checked?.uid === user.uid ? checked : null;
+  const session = user && checked?.user === user ? checked : null;
   const name = profile?.nickname || user?.displayName || user?.email || t("screenLogin.unnamed");
   const arrow = <ArrowRight aria-hidden="true" size={ICON_SIZE.lg} />;
 
