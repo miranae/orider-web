@@ -5603,12 +5603,12 @@
   "설정 화면 보기 (Android)": "View settings (Android)",
   "스마트 트레이너 아래에 PC 화면 연결이 꺼져 있는 실내 라이딩 설정 화면": "Indoor ride settings with PC screen connection off below Smart trainer",
   "실내에서는 GPS를 쓰지 않습니다. 스마트 트레이너를 연결한 자전거를 선택하면 실내 라이딩 모드가 자동으로 켜집니다.": "GPS stays off. Indoor mode turns on automatically for a bike paired with a smart trainer.",
-  "‘탭하여 검색’을 누르고 내 트레이너를 선택합니다.": "Tap “Tap to search” and select your trainer.",
+  "‘탭하여 검색’을 누르고 내 트레이너를 선택합니다.": "Tap “Tap to scan” and select your trainer.",
   "예시 화면에서는 ‘꺼짐’입니다. PC로 보려면 ‘스마트 트레이너’ 바로 아래 스위치를 켜세요. 휴대폰만 쓸 때는 꺼 두세요.": "The example shows Off. Turn on the switch below Smart trainer to use a PC. Leave it off for phone-only rides.",
   "‘오늘’을 선택하면 오늘의 적응형 훈련 계획을 사용합니다. 직접 만들려면 ‘스마트 트레이너 운동’을 누르세요.": "Choose Today for today’s adaptive training plan. Tap Smart trainer workouts to create your own.",
   "실내 3D 효과": "Indoor 3D effects",
   "드래프트 바람": "Draft wind",
-  "노면에 표시하려면 ‘바람 그림자’, 라이더 뒤에 바람 띠를 보려면 ‘등 뒤 유선’, 표시를 숨기려면 ‘끄기’를 고릅니다.": "Choose Wind shadow for a road overlay, Streamlines for trails behind the rider, or Off to hide the effect.",
-  "최대 프레임 속도": "Maximum frame rate",
+  "노면에 표시하려면 ‘바람 그림자’, 라이더 뒤에 바람 띠를 보려면 ‘등 뒤 유선’, 표시를 숨기려면 ‘끄기’를 고릅니다.": "Choose Wind shadow for a road overlay, Back streams for trails behind the rider, or Off to hide the effect.",
+  "최대 프레임 속도": "Frame rate limit",
   "기본값은 60 FPS입니다. 120 FPS는 지원하는 화면에서만 적용되며 배터리 소모가 늘 수 있습니다.": "The default is 60 FPS. 120 FPS only works on supported displays and may use more battery."
 }
