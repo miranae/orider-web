@@ -105,7 +105,8 @@ if (request.head !== process.env.TEST_HEAD) process.exit(1);
 const findings = "BLOCKER test finding";
 writeFileSync(request.output, JSON.stringify({ state: "BLOCK", provider: "mock", findings }));
 console.log(findings);`);
-  write("gate-vitest.mjs", `import { writeFileSync } from "node:fs";
+  write("gate-vitest.mjs", `import { appendFileSync, writeFileSync } from "node:fs";
+if (process.env.TEST_CALLS) appendFileSync(process.env.TEST_CALLS, "gate-vitest " + process.argv.slice(3).join(" ") + "\\n");
 if (process.env.TEST_FAILURE === "vitest") process.exit(1);
 if (process.env.TEST_FAILURE === "retry") writeFileSync(process.argv[2], "retry");`);
   write("merge-check-policy.mjs", 'if (process.env.TEST_FAILURE === "checks") process.exit(1);');
@@ -258,8 +259,8 @@ esac`);
   const calls = join(dir, "post-checks");
   stub("npm", 'echo "$*" >>"$TEST_CALLS"; [[ "$2" != "$TEST_STOP" ]]');
   stub("npx", 'echo "$*" >>"$TEST_CALLS"');
-  const post = (checkout, stop = "") => spawnSync("bash", ["scripts/post-merge-check.sh", newBase, checkout], {
-    cwd: repo, encoding: "utf8", env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}`, TEST_GIT: realGit, TEST_CALLS: calls, TEST_STOP: stop },
+  const post = (checkout, stop = "", failure = "") => spawnSync("bash", ["scripts/post-merge-check.sh", newBase, checkout], {
+    cwd: repo, encoding: "utf8", env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}`, TEST_GIT: realGit, TEST_CALLS: calls, TEST_STOP: stop, TEST_FAILURE: failure, TEST_TMP: dir },
   });
   assert.equal(post(head).status, 2);
   assert.throws(() => readFileSync(calls), { code: "ENOENT" });
@@ -268,8 +269,13 @@ esac`);
   rmSync(calls);
   assert.equal(post(tree).status, 0);
   assert.deepEqual(readFileSync(calls, "utf8").trim().split("\n"), [
-    "run lint:budget", "run test:embed-isolation", `run test:vitest -- --changed ${newBase} --passWithNoTests`,
+    "run lint:budget", "run test:embed-isolation", `gate-vitest test:vitest --changed ${newBase} --passWithNoTests`,
     "run test:contracts", "tsc -b --pretty false",
+  ]);
+  rmSync(calls);
+  assert.equal(post(tree, "", "vitest").status, 1);
+  assert.deepEqual(readFileSync(calls, "utf8").trim().split("\n"), [
+    "run lint:budget", "run test:embed-isolation", `gate-vitest test:vitest --changed ${newBase} --passWithNoTests`,
   ]);
   write("forged.mjs", "export default 1;");
   git("add", ".");

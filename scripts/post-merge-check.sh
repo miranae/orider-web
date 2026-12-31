@@ -78,6 +78,11 @@ fi
 [[ -d node_modules ]] && command -v npm >/dev/null && command -v npx >/dev/null || exit 2
 npm run lint:budget || exit 1
 npm run test:embed-isolation || exit 1
-npm run test:vitest -- --changed "$1" --passWithNoTests || exit 1
+# PR 게이트와 같은 실행기(제한 시간·워커·시간 초과 재시도)를 쓴다. PR 이 없어 재시도 기록은 버린다.
+retry_log="$(mktemp -t orider-post-vitest.XXXXXX)" || exit 1
+vitest_status=0
+node scripts/gate-vitest.mjs "$retry_log" test:vitest --changed "$1" --passWithNoTests || vitest_status=$?
+rm -f "$retry_log"
+[[ "$vitest_status" == 0 ]] || exit 1
 npm run test:contracts || exit 1
 npx tsc -b --pretty false || exit 1
