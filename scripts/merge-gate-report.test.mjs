@@ -356,3 +356,46 @@ esac`, { mode: 0o755 });
     "lint:budget", "test:contracts", "test:contracts", "lint:budget", "test:contracts", "lint:budget", "test:contracts",
   ]);
 });
+
+test("tree-identical promotion sync checks both parents and GitHub without product dependencies", t => {
+  const dir = mkdtempSync(join(tmpdir(), "ancestry-gate-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const repo = join(dir, "repo");
+  mkdirSync(join(repo, "scripts"), { recursive: true });
+  for (const file of ["merge-pr.sh", "post-merge-check.sh", "sync-main-to-dev.mjs"]) {
+    writeFileSync(join(repo, "scripts", file), readFileSync(new URL(file, import.meta.url)));
+  }
+  writeFileSync(join(repo, "scripts/merge-check-policy.mjs"), "process.exit(Number(process.env.CHECK_RC))");
+  const git = (...args) => execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=a@example.test",
+    "-c", "commit.gpgsign=false", ...args], { cwd: repo, encoding: "utf8" }).trim();
+  git("init", "-q", "-b", "dev");
+  git("remote", "add", "origin", ".");
+  git("add", ".");
+  git("commit", "-qm", "dev");
+  const dev = git("rev-parse", "HEAD");
+  const tree = git("rev-parse", "HEAD^{tree}");
+  const main = git("commit-tree", tree, "-m", "main");
+  git("branch", "main", main);
+  const branch = `sync/promotion-${main.slice(0,12)}`;
+  const topic = git("commit-tree", tree, "-p", dev, "-p", main, "-m", `Production-Commit: ${main}`);
+  git("switch", "-q", "-c", branch, topic);
+  writeFileSync(join(dir, "gh"), '#!/bin/sh\n[ "$1 $2" = "pr view" ] || exit 1\necho "$META"\n', { mode: 0o755 });
+  const run = (args, env = {}) => spawnSync("bash", args, { cwd: repo, encoding: "utf8",
+    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, ORIDER_GATE_NO_CACHE: "", ...env } });
+  const check = (head, rc = 0) => run(["scripts/merge-pr.sh", "1", "--no-merge"], {
+    CHECK_RC: String(rc), MERGE_PR_EXPECTED_HEAD_SHA: head,
+    META: JSON.stringify({ state: "OPEN", isDraft: false, headRefName: branch, headRefOid: head,
+      baseRefName: "dev", mergeStateStatus: "CLEAN", mergeable: "MERGEABLE" }),
+  });
+  const ok = check(topic);
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  assert.match(ok.stdout, /동일한 트리로 제품 검사 생략/);
+  assert.notEqual(check(topic, 1).status, 0);
+  git("commit", "--allow-empty", "-qm", "same files but wrong parents");
+  assert.notEqual(check(git("rev-parse", "HEAD")).status, 0);
+  const merged = git("commit-tree", tree, "-p", dev, "-p", topic, "-m", "merge ancestry");
+  git("switch", "-q", "--detach", merged);
+  const post = ["scripts/post-merge-check.sh", dev, merged];
+  assert.equal(run(post).status, 0);
+  assert.equal(run(post, { ORIDER_GATE_NO_CACHE: "1" }).status, 2);
+});
