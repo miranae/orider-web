@@ -314,9 +314,9 @@ export function useActivities(
 
     let cancelled = false;
 
-    const stopOnRefusal = (err: unknown) => {
+    const stopOnRefusal = (err: unknown, phase: "first" | "rest" | "retry") => {
       if (!isAppCheckRefusal(err)) return false;
-      // Reporting via logClientError also requires App Check.
+      logClientError("useActivities.verificationRefused", new Error("app-check-refused"), { phase });
       setVerificationBlocked(true);
       setHasMore(false);
       return true;
@@ -334,7 +334,7 @@ export function useActivities(
         try {
           return await fetchPage(user?.uid ?? null, cursor, pageSize);
         } catch (retryErr) {
-          if (cancelled || stopOnRefusal(retryErr)) return null;
+          if (cancelled || stopOnRefusal(retryErr, "retry")) return null;
           if (isActivityFeedTimeoutError(retryErr)) {
             logActivityFeedTimeout("useActivities.initialLoad.timeout", {
               context,
@@ -392,7 +392,7 @@ export function useActivities(
           });
           first = await retryFetchPage(null, initialSize, "first");
         } else {
-          if (stopOnRefusal(err) || handleActivityFeedError("useActivities.initialLoad.first", err, { scope })) {
+          if (stopOnRefusal(err, "first") || handleActivityFeedError("useActivities.initialLoad.first", err, { scope })) {
             if (!cancelled) {
               setHasMore(false);
               setError(true);
@@ -449,7 +449,7 @@ export function useActivities(
             setError(true);
             return;
           }
-          if (stopOnRefusal(err) || handleActivityFeedError("useActivities.initialLoad.rest", err, { scope })) {
+          if (stopOnRefusal(err, "rest") || handleActivityFeedError("useActivities.initialLoad.rest", err, { scope })) {
             setError(true);
             return;
           }
@@ -519,6 +519,7 @@ export function useActivities(
     } catch (err) {
       if (!isCurrentRequest()) return;
       if (isAppCheckRefusal(err)) {
+        logClientError("useActivities.verificationRefused", new Error("app-check-refused"), { phase: "more" });
         setVerificationBlocked(true);
         setHasMore(false);
       } else if (isActivityFeedTimeoutError(err)) {
