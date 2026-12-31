@@ -117,6 +117,7 @@
       "description": "Verifique sua conexão e tente novamente. Isso não significa que não haja atividades.",
       "retry": "Tentar novamente"
     },
+    "verificationBlocked": "A verificação de segurança do navegador falhou. Confira se o JavaScript e os cookies estão habilitados e tente novamente mais tarde.",
     "partialError": {
       "title": "Não foi possível carregar mais atividades",
       "description": "Só parte da lista de atividades foi carregada. Recarregue a lista completa para tentar novamente.",

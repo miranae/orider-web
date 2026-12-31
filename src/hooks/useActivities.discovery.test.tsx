@@ -330,3 +330,38 @@ it('does not probe without filters or when the filtered feed has rows',async()=>
  state.read.mockReset().mockResolvedValueOnce(page(['run']));
  const b=renderHook(()=>useActivities('self',[],{feedFilters:{sport:'run'}}));await waitFor(()=>expect(b.result.current.activities).toHaveLength(1));expect(state.read).toHaveBeenCalledTimes(1);
 });
+
+it.each(["appCheck/initial-throttle", "appCheck/throttled"])("stops automatic retries on %s 403 and clears the notice on recovery", async code => {
+  state.read.mockRejectedValueOnce({code, customData: {httpStatus: 403}});
+  const {result} = renderHook(() => useActivities("all", [], { navigationKey: "home" }));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current.verificationBlocked).toBe(true);
+  expect(result.current.error).toBe(true);
+  expect(result.current.hasMore).toBe(false);
+  expect(state.read).toHaveBeenCalledTimes(1);
+  state.read.mockResolvedValue(page(["ok"]));
+  act(() => result.current.retry());
+  await waitFor(() => expect(result.current.activities).toHaveLength(1));
+  expect(result.current.verificationBlocked).toBe(false);
+  expect(state.read).toHaveBeenCalledTimes(2);
+});
+
+it("preserves visible cards if verification fails loading more", async () => {
+  state.read.mockResolvedValueOnce(page(["first"], "ad1.next")).mockRejectedValueOnce({
+    code: "appCheck/throttled", customData: {httpStatus: 403},
+  });
+  const {result} = renderHook(() => useActivities("all", [], { navigationKey: "home" }));
+  await waitFor(() => expect(result.current.activities).toHaveLength(1));
+  await act(async () => result.current.loadMore());
+  expect(result.current.verificationBlocked).toBe(true);
+  expect(result.current.activities).toHaveLength(1);
+  expect(result.current.hasMore).toBe(false);
+});
+
+it("keeps transient feed recovery distinct from attestation refusal", async () => {
+  state.read.mockRejectedValueOnce({code:"appCheck/initial-throttle",customData:{httpStatus:503}})
+    .mockResolvedValueOnce(page(["ok"]));
+  const {result} = renderHook(() => useActivities("all", [], { navigationKey: "home" }));
+  await waitFor(() => expect(result.current.activities).toHaveLength(1), {timeout: 3000});
+  expect(result.current.verificationBlocked).toBe(false);
+});

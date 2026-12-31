@@ -117,6 +117,7 @@
       "description": "Check your connection and try again. This does not mean there are no activities.",
       "retry": "Try again"
     },
+    "verificationBlocked": "Browser security verification failed. Check that JavaScript and cookies are allowed, then try again later.",
     "partialError": {
       "title": "Could not load more activities",
       "description": "Only part of the activity list loaded. Reload the full list to try again.",
