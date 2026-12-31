@@ -63,8 +63,21 @@ if [[ "$scope" == gate ]]; then
   exit 0
 fi
 [[ -d node_modules ]] && command -v npm >/dev/null && command -v npx >/dev/null || exit 2
-npm run lint:budget || exit 1
+# 사후 통합 테스트는 매번 실행하고, 동일 트리의 독립 검사만 재사용한다.
+post_check() {
+  local engine="${ORIDER_POST_GATE_PYTHON:-}" result
+  if [[ -x "$engine" && -z "${ORIDER_GATE_NO_CACHE:-}" ]] &&
+     result="$("$engine" -I -m orider_gate.stage post "$last_good" "$checkout" "$@")" &&
+     [[ "$result" == hit ]]; then
+    printf '사후 검사 재사용: %s\n' "$*"
+    return 0
+  fi
+  "$@"
+}
+last_good="$1"
+checkout="$2"
+post_check npm run lint:budget || exit 1
 npm run test:embed-isolation || exit 1
 npm run test:vitest -- --changed "$1" --passWithNoTests || exit 1
 npm run test:contracts || exit 1
-npx tsc -b --pretty false || exit 1
+post_check npx tsc -b --pretty false || exit 1

@@ -258,8 +258,8 @@ esac`);
   const calls = join(dir, "post-checks");
   stub("npm", 'echo "$*" >>"$TEST_CALLS"; [[ "$2" != "$TEST_STOP" ]]');
   stub("npx", 'echo "$*" >>"$TEST_CALLS"');
-  const post = (checkout, stop = "") => spawnSync("bash", ["scripts/post-merge-check.sh", newBase, checkout], {
-    cwd: repo, encoding: "utf8", env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}`, TEST_GIT: realGit, TEST_CALLS: calls, TEST_STOP: stop },
+  const post = (checkout, stop = "", extra = {}) => spawnSync("bash", ["scripts/post-merge-check.sh", newBase, checkout], {
+    cwd: repo, encoding: "utf8", env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}`, TEST_GIT: realGit, TEST_CALLS: calls, TEST_STOP: stop, ORIDER_POST_GATE_PYTHON: "", ...extra },
   });
   assert.equal(post(head).status, 2);
   assert.throws(() => readFileSync(calls), { code: "ENOENT" });
@@ -271,6 +271,20 @@ esac`);
     "run lint:budget", "run test:embed-isolation", `run test:vitest -- --changed ${newBase} --passWithNoTests`,
     "run test:contracts", "tsc -b --pretty false",
   ]);
+  stub("post-proof", '[[ "$*" == "-I -m orider_gate.stage post $EXPECTED_BASE $EXPECTED_HEAD npm run lint:budget" ]] && echo hit || exit 1');
+  const evidence = {
+    ORIDER_POST_GATE_PYTHON: join(dir, "bin", "post-proof"), ORIDER_GATE_NO_CACHE: "",
+    EXPECTED_BASE: newBase, EXPECTED_HEAD: tree,
+  };
+  rmSync(calls);
+  assert.equal(post(tree, "", evidence).status, 0);
+  assert.deepEqual(readFileSync(calls, "utf8").trim().split("\n"), [
+    "run test:embed-isolation", `run test:vitest -- --changed ${newBase} --passWithNoTests`,
+    "run test:contracts", "tsc -b --pretty false",
+  ]);
+  rmSync(calls);
+  assert.equal(post(tree, "lint:budget", { ...evidence, ORIDER_GATE_NO_CACHE: "1" }).status, 1);
+  assert.equal(readFileSync(calls, "utf8"), "run lint:budget\n");
   write("forged.mjs", "export default 1;");
   git("add", ".");
   git("commit", "--amend", "--no-edit", "-q");
@@ -347,11 +361,11 @@ esac`, { mode: 0o755 });
     ORIDER_PROMOTION_PYTHON: engine, ROOT: dir, FAIL: "", ...opts } });
   const failed = run({ FAIL: "test:contracts" });
   assert.equal(failed.status, 1, failed.stderr);
-  const retry = run({});
+  const retry = run({ ORIDER_PROMOTION_PYTHON: "/nonexistent" });
   assert.equal(retry.status, 0, retry.stderr);
   assert.match(retry.stdout, /재사용: lint/);
   assert.equal(run({ ORIDER_GATE_NO_CACHE: "1" }).status, 0);
-  assert.equal(run({ ORIDER_PROMOTION_PYTHON: "/nonexistent" }).status, 0);
+  assert.equal(run({ ORIDER_GATE_PYTHON: "/nonexistent" }).status, 0);
   assert.deepEqual(readFileSync(join(dir, "calls"), "utf8").trim().split("\n"), [
     "lint:budget", "test:contracts", "test:contracts", "lint:budget", "test:contracts", "lint:budget", "test:contracts",
   ]);
