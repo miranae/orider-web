@@ -253,7 +253,7 @@ function DashboardContent() {
   const locationKey = `${feedLocation.key}:${feedLocation.search}`;
   const feedNavigationKey = JSON.stringify([feedScope, feedSportFilter, mobileDatePreset]);
   const subscriptions = useActivitySubscriptions(feedScope === "following");
-  const { activities, loading: activitiesLoading, loadMore, hasMore, loadingMore, error: activitiesError, retry: retryActivities, hasUnfilteredActivity } = useActivities(feedScope, [], {
+  const { activities, loading: activitiesLoading, loadMore, hasMore, loadingMore, error: activitiesError, verificationBlocked, retry: retryActivities, hasUnfilteredActivity } = useActivities(feedScope, [], {
     friendRevision,
     navigationKey: feedNavigationKey,
     feedFilters: { sport: feedSportFilter, datePreset: mobileDatePreset },
@@ -607,6 +607,7 @@ function DashboardContent() {
     activities={activities}
     loading={loading}
     error={feedError}
+    verificationBlocked={verificationBlocked}
     onRetry={retryFeed}
     hasMore={hasMore}
     loadingMore={loadingMore}

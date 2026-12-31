@@ -56,6 +56,7 @@ interface MobileFeedPageProps {
   activities: Activity[];
   loading: boolean;
   error?: boolean;
+  verificationBlocked?: boolean;
   unavailableMessage?: string;
   onRetry?: () => void;
   hasMore: boolean;
@@ -405,7 +406,7 @@ export function CompactActivityCard({ activity: rawActivity, priority = false, h
 }
 
 export default function MobileFeedPage({
-  activities, loading, error = false, unavailableMessage, onRetry, hasMore, loadingMore, onLoadMore, currentUserId = null, subscriptionIds = [],
+  activities, loading, error = false, verificationBlocked = false, unavailableMessage, onRetry, hasMore, loadingMore, onLoadMore, currentUserId = null, subscriptionIds = [],
   activitySearch,
   feedNavigationKey,
   feedScope,
@@ -516,7 +517,7 @@ export default function MobileFeedPage({
       {!searchActive && !loading && error && (
         <div role="alert" className="mobile-feed-state">
           <div style={{ fontSize: "var(--fs-sm)", fontWeight: 600, color: "var(--ink-0)", marginBottom: "var(--space-2)" }}>{t(activities.length > 0 ? "feed.partialError.title" : "feed.error.title")}</div>
-          <div style={{ fontSize: "var(--fs-sm)", color: "var(--ink-2)", marginBottom: "var(--space-4)" }}>{t(activities.length > 0 ? "feed.partialError.description" : "feed.error.description")}</div>
+          <div style={{ fontSize: "var(--fs-sm)", color: "var(--ink-2)", marginBottom: "var(--space-4)" }}>{t(verificationBlocked ? "feed.verificationBlocked" : activities.length > 0 ? "feed.partialError.description" : "feed.error.description")}</div>
           {onRetry && <Button variant="primary" size="sm" onClick={() => { retryMeasurement(); onRetry?.(); }}>{t(activities.length > 0 ? "feed.partialError.retry" : "feed.error.retry")}</Button>}
         </div>
       )}
