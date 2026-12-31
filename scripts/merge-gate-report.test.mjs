@@ -381,7 +381,11 @@ test("tree-identical promotion sync checks both parents and GitHub without produ
   git("switch", "-q", "-c", branch, topic);
   writeFileSync(join(dir, "gh"), '#!/bin/sh\n[ "$1 $2" = "pr view" ] || exit 1\necho "$META"\n', { mode: 0o755 });
   const run = (args, env = {}) => spawnSync("bash", args, { cwd: repo, encoding: "utf8",
-    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, ORIDER_GATE_NO_CACHE: "", ...env } });
+    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, ORIDER_GATE_NO_CACHE: "",
+      // 봇 게이트의 통합 모드 환경이 안쪽 스크립트에 새지 않게 지운다.
+      ORIDER_GATE_TREE_SHA: undefined, ORIDER_GATE_BASE_SHA: undefined, ORIDER_GATE_PYTHON: undefined,
+      ORIDER_GATE_RECEIPT: undefined, ORIDER_GATE_FINAL_SHA: undefined, ORIDER_GATE_SOCKET: undefined,
+      MERGE_PR_EXPECTED_HEAD_SHA: undefined, ...env } });
   const check = (head, rc = 0) => run(["scripts/merge-pr.sh", "1", "--no-merge"], {
     CHECK_RC: String(rc), MERGE_PR_EXPECTED_HEAD_SHA: head,
     META: JSON.stringify({ state: "OPEN", isDraft: false, headRefName: branch, headRefOid: head,
