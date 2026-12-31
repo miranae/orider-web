@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { load } from "js-yaml";
-import { fullCiProof } from "./merge-check-policy.mjs";
+import { fullCiProof, previousSuite } from "./merge-check-policy.mjs";
 import { isJsxDeletionOnly, validateScope } from "./feature-test-scope.mjs";
 
 const script = readFileSync("scripts/merge-pr.sh", "utf8");
@@ -59,15 +59,22 @@ test("CI pins the checkout, runs gate contracts and only skips product jobs for 
   assert.deepEqual(checkout.with, { "fetch-depth": 0 });
   const verify = steps.find(step => step.name?.startsWith("Verify snapshot "));
   assert.ok(verify.run.includes('test "$(git show -s --format=%P HEAD)" = "$BASE_SHA $HEAD_SHA"'));
-  assert.ok(verify.run.includes('test "$(git rev-parse HEAD^{tree})" = "$(git rev-parse "$HEAD_SHA^{tree}")"'));
+  assert.ok(verify.run.includes('test "$(git rev-parse "HEAD^{tree}")" = "$(git rev-parse "$HEAD_SHA^{tree}")"'));
   const changes = steps.find(step => step.id === "changes");
   assert.ok(changes.run.includes("git diff --name-only --no-renames"));
   assert.ok(changes.run.includes('gate_scope "$(cat /tmp/changed-files)" full "$GITHUB_HEAD_REF"'));
+  const suite = steps.find(step => step.run === "npm test");
+  assert.equal(suite.if, "steps.changes.outputs.docs_only != 'true' && steps.changes.outputs.gate_only != 'true' && steps.reuse.outputs.hit != 'true'");
+  assert.equal(suite["continue-on-error"], undefined);
+  const reuse = steps.find(step => step.id === "reuse");
+  assert.equal(reuse.name, "Check test inputs ${{ steps.runtime.outputs.key }}");
+  assert.ok(reuse.if.includes("github.event.pull_request.head.repo.id == github.event.repository.id"));
+  assert.equal(workflow.permissions.actions, "read");
   const gate = steps.find(step => step.name === "Gate contracts");
   assert.equal(gate.if, "steps.changes.outputs.gate_only == 'true'");
   assert.match(gate.run, /^run_gate_contracts$/mu);
   for (const command of ["npm run lint:budget", "npm run quality:budget", "npm run check:i18n",
-    "npm run check:deploy-config", "npm test", "npm run build"]) {
+    "npm run check:deploy-config", "npm run build"]) {
     const step = steps.find(step => step.run === command);
     assert.equal(step.if, "steps.changes.outputs.docs_only != 'true' && steps.changes.outputs.gate_only != 'true'");
     assert.equal(step["continue-on-error"], undefined);
@@ -83,12 +90,14 @@ function ciFixture() {
     .map(name => ({ name, status: "completed", conclusion: "success" }));
   const job = { name: "check", run_id: run.id, run_attempt: 2, head_sha: head, status: "completed", conclusion: "success", steps };
   const calls = [];
+  const previous = { ...job, run_attempt: 1, conclusion: "failure", steps: [] };
   const query = endpoint => {
     calls.push(endpoint);
+    if (endpoint.includes("/attempts/1/jobs?")) return { jobs: [previous] };
     return endpoint.includes("/jobs?") ? { jobs: [job] } : { workflow_runs: [run] };
   };
   const prove = (pause = () => {}) => fullCiProof("31", head, base, "dev", { query, pause });
-  return { run, job, prove, calls, head };
+  return { run, job, prove, calls, head, previous };
 }
 
 test("only the same workflow, snapshot, attempt and complete product steps permit reuse", async () => {
@@ -113,6 +122,48 @@ test("only the same workflow, snapshot, attempt and complete product steps permi
   }
   f.job.steps[0].name = f.job.steps[0].name.replace("b".repeat(40), "c".repeat(40));
   assert.equal(await f.prove(), "local");
+});
+
+test("CI reruns reuse only the preceding attempt's complete test suite on identical inputs", async () => {
+  const key = "c".repeat(64);
+  const f = ciFixture();
+  const step = name => ({ name, status: "completed", conclusion: "success" });
+  const suite = f.job.steps.find(s => s.name === "Run npm test");
+  const inputs = step(`Check test inputs ${key}`);
+  f.job.steps.splice(f.job.steps.indexOf(suite), 0, inputs);
+  f.previous.steps = structuredClone(f.job.steps);
+  f.previous.steps.at(-1).conclusion = "failure";
+  suite.conclusion = "skipped";
+  assert.equal(await f.prove(), "success");
+  assert.match(f.calls.at(-1), /runs\/17\/attempts\/1\/jobs/u);
+  inputs.conclusion = "skipped";
+  assert.equal(await f.prove(), "local");
+  inputs.conclusion = "success";
+  suite.conclusion = "failure";
+  assert.equal(await f.prove(), "local");
+  suite.conclusion = "skipped";
+  const original = structuredClone(f.previous);
+  for (const patch of [{ run_id: 18 }, { run_attempt: 2 }, { head_sha: "other" }, { name: "other" },
+    { status: "in_progress" }, { conclusion: "success" }, { steps: [] }]) {
+    Object.assign(f.previous, original, patch);
+    assert.equal(await f.prove(), "local");
+  }
+  Object.assign(f.previous, original);
+  for (const prior of f.previous.steps.filter(s => /^(Verify snapshot |Run npm ci|Run npm test|Check test inputs )/u.test(s.name))) {
+    prior.conclusion = "skipped";
+    assert.equal(await f.prove(), "local");
+    prior.conclusion = "success";
+    const name = prior.name;
+    prior.name += "changed";
+    assert.equal(await f.prove(), "local");
+    prior.name = name;
+  }
+  assert.equal(previousSuite(17, 2, "31", "b".repeat(40), f.head, key, () => { throw Error("offline"); }), false);
+  for (const [attempt, input] of [[1, key], [2, ""], [2, "bad"]]) {
+    let calls = 0;
+    assert.equal(previousSuite(17, attempt, "31", "b".repeat(40), f.head, input, () => { calls++; }), false);
+    assert.equal(calls, 0);
+  }
 });
 
 test("pending CI is awaited with a limit, failed CI blocks and missing proof falls back", async () => {
