@@ -1,4 +1,5 @@
 import { fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { createPortal } from "react-dom";
 import { expect, it, vi } from "vitest";
 import { sportSwitchProps, useHeldDuringSportSwitch } from "./useHeldDuringSportSwitch";
 
@@ -54,4 +55,14 @@ it("유지하는 동안에는 종목 버튼만 눌린다", () => {
   rerender(view(false));
   fireEvent.click(screen.getByText("목표 포기"));
   expect(abandon).toHaveBeenCalledOnce();
+});
+
+it("유지하는 동안 키보드 입력은 막고 화면 밖 대화상자는 막지 않는다", () => {
+  const close = vi.fn(), type = vi.fn();
+  render(<div {...sportSwitchProps(true)}><input aria-label="날짜" onKeyDown={type} />{createPortal(<button onClick={close}>닫기</button>, document.body)}</div>);
+  expect(fireEvent.keyDown(screen.getByLabelText("날짜"), { key: "ArrowUp" })).toBe(false);
+  expect(type).not.toHaveBeenCalled();
+  expect(fireEvent.keyDown(screen.getByLabelText("날짜"), { key: "Tab" })).toBe(true);
+  fireEvent.click(screen.getByText("닫기"));
+  expect(close).toHaveBeenCalledOnce();
 });

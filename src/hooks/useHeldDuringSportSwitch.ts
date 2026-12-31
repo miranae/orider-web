@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type MouseEvent } from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent, type SyntheticEvent } from "react";
 
 interface HeldValue<T> { value: T; uid: string | null; sport: string }
 
@@ -25,14 +25,23 @@ export function useHeldDuringSportSwitch<T>(value: T, { uid, sport, status }: {
   return result;
 }
 
-/** 이전 종목을 유지하는 동안 종목 버튼 외의 조작을 막는다. 키보드 실행도 click 으로 들어온다. */
+/** 화면 밖(body)에 뜬 대화상자는 React 이벤트만 올라오므로 막지 않는다. */
+function blockOutsideTabs(event: SyntheticEvent) {
+  if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return;
+  if (event.target.closest(".discipline-tabs")) return;
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+function blockKeysOutsideTabs(event: KeyboardEvent) {
+  if (event.key !== "Tab") blockOutsideTabs(event);
+}
+
+/** 이전 종목을 유지하는 동안 종목 버튼 외의 조작을 막는다. */
 export function sportSwitchProps(busy: boolean) {
   return {
     "aria-busy": busy || undefined,
-    onClickCapture: busy ? (event: MouseEvent) => {
-      if (event.target instanceof Element && event.target.closest(".discipline-tabs")) return;
-      event.preventDefault();
-      event.stopPropagation();
-    } : undefined,
+    onClickCapture: busy ? blockOutsideTabs : undefined,
+    onKeyDownCapture: busy ? blockKeysOutsideTabs : undefined,
   };
 }

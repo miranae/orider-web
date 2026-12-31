@@ -1,7 +1,7 @@
 import { CoachQuestionEntry } from "../../pages/coach/CoachQuestionEntry";
 import { isSportUiEnabled } from "../../config/sportFeatures";
 import { lazy, Suspense, useEffect, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 
 import EmbeddedSurfaceState from "./EmbeddedSurfaceState";
 import CoachConditionPage from "../../pages/coach/CoachConditionPage";
@@ -20,6 +20,7 @@ export interface FitnessSurfaceProps {
 
 export default function FitnessSurface({ onReady, retryKey, active = true }: FitnessSurfaceProps) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { hash } = useLocation();
   const requested = searchParams.get("sport");
   const sport = requested === "run" || requested === "bike" || requested === "swim" && isSportUiEnabled(requested)
     || requested === "tri" && searchParams.get("page") !== "analysis" ? requested : "bike";
@@ -55,10 +56,10 @@ export default function FitnessSurface({ onReady, retryKey, active = true }: Fit
   const previous = useHeldDuringSportSwitch(model, {
     uid: model.user?.uid,
     sport: model.discipline,
-    status: model.error ? "failed" : model.loading || !model.timeseriesLoaded ? "waiting" : "ready",
+    status: model.error || model.timeseriesError ? "failed" : model.loading || !model.timeseriesLoaded ? "waiting" : "ready",
   });
-  // 분석에는 통합 화면이 없다.
-  const held = previous?.discipline === "tri" && searchParams.get("page") === "analysis" ? null : previous;
+  // 분석에는 통합 화면이 없다. 해시 링크의 이동 판단에는 새 종목이 필요하다.
+  const held = hash || previous?.discipline === "tri" && searchParams.get("page") === "analysis" ? null : previous;
   const shown = held ?? model;
 
   if (!held && (model.loading || model.error)) {
@@ -75,7 +76,7 @@ export default function FitnessSurface({ onReady, retryKey, active = true }: Fit
         {recordsPage ? <Suspense fallback={null}><TrainingLogPage /></Suspense>
           : searchParams.get("page") === "analysis" ? <CoachAnalysisPage />
           : <CoachConditionPage />}
-        <CoachQuestionEntry model={shown} page={recordsPage ? "today" : searchParams.get("page") === "analysis" ? "analysis" : "condition"} />
+        <CoachQuestionEntry model={model} page={recordsPage ? "today" : searchParams.get("page") === "analysis" ? "analysis" : "condition"} />
       </CoachFitnessModelContext.Provider>}
     </main>
   );

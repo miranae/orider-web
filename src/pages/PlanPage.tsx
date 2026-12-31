@@ -57,11 +57,12 @@ export default function PlanPage() {
   const { user } = useAuth();
   const run30 = useRun30Program(model.discipline === "run" && user != null);
   const showsCache = model.cacheHit && model.goal !== null;
-  const waiting = model.loading && !showsCache || model.discipline === "run" && run30.status === "loading" && !showsCache;
+  const programReady = model.discipline === "run" && run30.status === "ready" && run30.program !== null;
+  const waiting = !programReady && model.loading && !showsCache || model.discipline === "run" && run30.status === "loading" && !showsCache;
   const held = useHeldDuringSportSwitch({ model, run30 }, {
     uid: user?.uid,
     sport: model.discipline,
-    status: waiting ? "waiting" : model.loadError || run30.status === "error" ? "failed" : "ready",
+    status: waiting ? "waiting" : programReady ? "ready" : model.loadError || run30.status === "error" ? "failed" : "ready",
   });
   const shown = held ?? { model, run30 };
   return <div className="sport-switch-surface" {...sportSwitchProps(held !== null)}><PlanView model={shown.model} run30={shown.run30} /></div>;
