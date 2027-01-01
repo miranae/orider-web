@@ -16,6 +16,8 @@
   color: var(--ink-0);
   overflow-wrap: anywhere;
 }
+/* 웹 셸에서는 헤더·탭바 안에서 스크롤하므로 화면 높이를 잡지 않는다. */
+.site-main .voice-room { min-height: 0; }
 .voice-room__header {
   display: flex;
   flex-wrap: wrap;
@@ -24,8 +26,9 @@
   padding: var(--space-4);
   border-bottom: 1px solid var(--line-soft);
 }
-.voice-room__header h1 { flex: 1; min-width: 0; margin: 0; font-size: 20px; }
-.voice-room__summary { color: var(--ink-2); font-size: 14px; }
+.voice-room__header h1 { flex: 1; min-width: 0; margin: 0; font-size: 20px; word-break: keep-all; }
+/* 요약은 제목 아래 줄에 둔다. 한 줄에 두면 좁은 화면에서 제목이 글자 단위로 끊긴다. */
+.voice-room__summary { order: 1; flex-basis: 100%; color: var(--ink-2); font-size: 14px; }
 .voice-room__back { flex-basis: 100%; color: var(--ink-2); font-size: 14px; }
 .voice-room__body { display: flex; flex: 1; flex-direction: column; gap: var(--space-2); padding: var(--space-2); }
 .voice-room__group { margin: var(--space-3) var(--space-2) 0; color: var(--ink-2); font-size: 13px; font-weight: 700; }
@@ -62,7 +65,8 @@
 .voice-room__status { color: var(--ink-2); font-size: 13px; }
 .voice-room__icons { display: flex; flex: none; align-items: center; gap: 14px; color: var(--ink-2); }
 .voice-room__off { color: #f38688; }
-.voice-room__footer { display: flex; flex-direction: column; gap: 12px; padding: var(--space-4); background: #232428; }
+/* 라이더 목록 길이와 상관없이 참여 버튼이 보여야 한다. */
+.voice-room__footer { position: sticky; bottom: 0; z-index: 1; display: flex; flex-direction: column; gap: 12px; padding: var(--space-4); background: #232428; }
 .voice-room__footer p { margin: 0; color: var(--ink-2); font-size: 13px; text-align: center; }
 .voice-room__action {
   display: flex;
