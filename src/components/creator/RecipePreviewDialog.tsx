@@ -4,6 +4,7 @@ import { httpsCallable } from "firebase/functions";
 import DOMPurify from "dompurify";
 import { creatorRecipeErrorFeedback, type CreatorRecipeErrorFeedback } from "../../utils/creatorRecipeErrors";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
+import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import { Button } from "../../theme/components";
 import { RecipeShareCard, type RecipePublicCard } from "./RecipeShareCard";
 import { Resolvable } from "../redesign/states/Resolvable";
@@ -22,6 +23,8 @@ export function RecipePreviewDialog({ request, language, ownerId, onClose, onSen
 }) {
   const ko = language.startsWith("ko");
   const { functions } = useFirebaseServices();
+  // 앱 웹뷰에는 파일 다운로드가 없고 공유 통로는 PNG 만 받는다.
+  const canSaveFile = !useEmbeddedMode();
   const dialog = useRef<HTMLDialogElement>(null);
   const [result, setResult] = useState<RecipePreviewResult | null>(null);
   const [error, setError] = useState<CreatorRecipeErrorFeedback | null>(null);
@@ -79,7 +82,7 @@ export function RecipePreviewDialog({ request, language, ownerId, onClose, onSen
     {error && <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 text-[length:var(--fs-sm)]" style={{ color: "var(--rose)" }}><Resolvable resolve={error.resolveTo ? { to: error.resolveTo } : undefined}>{error.message}</Resolvable>{!result && error.retryable && <Button size="sm" variant="secondary" disabled={retryWaiting} onClick={() => setAttempt(attempt + 1)}>{standaloneText(language, "recipe_preview_retry")}</Button>}</div>}
     {!result && !error && <p role="status">{standaloneText(language, "recipe_preview_preparing_your_output")}</p>}
     {result && <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
-      <section className="min-w-0 space-y-3"><h3 className="font-semibold">{standaloneText(language, "recipe_preview_private_report_only_you")}</h3><p className="text-[length:var(--fs-sm)]" style={{ color: "var(--ink-3)" }}>{standaloneText(language, "recipe_preview_may_contain_personal_activity_details_this")}</p><iframe title={standaloneText(language, "recipe_preview_final_private_email_output")} sandbox="" referrerPolicy="no-referrer" srcDoc={privateRecipeDocument(result.html)} className="h-[65vh] w-full rounded-[var(--r-md)] border" style={{ borderColor: "var(--line)" }} /><div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary" onClick={savePrivate}>{standaloneText(language, "recipe_preview_save_private_html")}</Button><Button size="sm" variant="primary" loading={sending} disabled={sent || error?.retryable === false || retryWaiting} onClick={() => void send()}>{sent ? (standaloneText(language, "recipe_preview_email_sent")) : (standaloneText(language, "recipe_preview_email_to_myself"))}</Button></div></section>
+      <section className="min-w-0 space-y-3"><h3 className="font-semibold">{standaloneText(language, "recipe_preview_private_report_only_you")}</h3><p className="text-[length:var(--fs-sm)]" style={{ color: "var(--ink-3)" }}>{standaloneText(language, "recipe_preview_may_contain_personal_activity_details_this")}</p><iframe title={standaloneText(language, "recipe_preview_final_private_email_output")} sandbox="" referrerPolicy="no-referrer" srcDoc={privateRecipeDocument(result.html)} className="h-[65vh] w-full rounded-[var(--r-md)] border" style={{ borderColor: "var(--line)" }} /><div className="flex flex-wrap gap-2">{canSaveFile && <Button size="sm" variant="secondary" onClick={savePrivate}>{standaloneText(language, "recipe_preview_save_private_html")}</Button>}<Button size="sm" variant="primary" loading={sending} disabled={sent || error?.retryable === false || retryWaiting} onClick={() => void send()}>{sent ? (standaloneText(language, "recipe_preview_email_sent")) : (standaloneText(language, "recipe_preview_email_to_myself"))}</Button></div></section>
       <section className="min-w-0 space-y-3"><h3 className="font-semibold">{standaloneText(language, "recipe_preview_public_card_review_before_sharing")}</h3>{result.shareCard ? <RecipeShareCard card={result.shareCard} language={language} ready onError={() => setError(genericError())} /> : <p className="text-[length:var(--fs-sm)]" style={{ color: "var(--ink-3)" }}>{standaloneText(language, "recipe_preview_no_activity_is_available_for_a")}</p>}</section>
     </div>}
   </dialog>;
