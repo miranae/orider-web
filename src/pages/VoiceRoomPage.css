@@ -31,7 +31,7 @@
 .voice-room__summary { order: 1; flex-basis: 100%; color: var(--ink-2); font-size: 14px; }
 .voice-room__back { flex-basis: 100%; color: var(--ink-2); font-size: 14px; }
 .voice-room__body { display: flex; flex: 1; flex-direction: column; gap: var(--space-2); padding: var(--space-2); }
-.voice-room__map { flex: none; height: 40dvh; min-height: 14rem; overflow: hidden; border-radius: 10px; }
+.voice-room__map { flex: none; height: 40dvh; min-height: 14rem; overflow: hidden; border-radius: 10px; isolation: isolate; }
 .voice-room__group { margin: var(--space-3) var(--space-2) 0; color: var(--ink-2); font-size: 13px; font-weight: 700; }
 .voice-room__list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .voice-room__row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--bg-1); }
