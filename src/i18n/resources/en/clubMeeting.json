@@ -1087,6 +1087,7 @@
     }
   },
   "raceResults": {
+    "loadFailed": "Couldn't load the race results.",
     "title": "Race results",
     "rank": "#{{rank}}",
     "unknownRider": "Unnamed rider",

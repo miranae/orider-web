@@ -177,6 +177,9 @@ beforeEach(() => {
     status: "open", title: "Weekend ride", clubName: "Private club", startTimeMs: 1893560400000,
     course: { venue: "outdoor", distanceKm: 0, elevationGainM: 200 },
   } });
+  // 기본은 경기가 없는 모임이다. 공용 목의 빈 응답은 조회 실패 화면을 만든다.
+  setCallableImplementation("getClubMeetingIndoorRace", () =>
+    Promise.reject(Object.assign(new Error("none"), { code: "functions/not-found" })));
 });
 afterEach(() => {
   clearMeetingInvite("club");

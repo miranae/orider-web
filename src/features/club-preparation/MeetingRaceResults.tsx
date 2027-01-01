@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { useTranslation } from "react-i18next";
+import { ErrorState } from "../../components/redesign";
 import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { logClientError } from "../../services/errorLogger";
 import { getPublicUserProfiles } from "../../services/publicProfiles";
@@ -22,6 +23,7 @@ export default function MeetingRaceResults({ eventId, ended, refreshKey }: { eve
   const [attempt, setAttempt] = useState(0);
   const requestKey = JSON.stringify([eventId, refreshKey, attempt]);
   const [settledKey, setSettledKey] = useState("");
+  const [failedKey, setFailedKey] = useState("");
   useEffect(() => {
     let current = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -51,12 +53,16 @@ export default function MeetingRaceResults({ eventId, ended, refreshKey }: { eve
     void load().catch(error => {
       const code = firebaseDiagnosticCode(error);
       // 경기를 설정하지 않은 모임은 정상이다.
-      if (current && code !== "functions/not-found") logClientError("MeetingRaceResults.load", new Error("Race result lookup failed"), { code }, services, viewer);
+      if (!current || code === "functions/not-found") return;
+      setFailedKey(requestKey);
+      logClientError("MeetingRaceResults.load", new Error("Race result lookup failed"), { code }, services, viewer);
     }).finally(() => { if (current) setSettledKey(requestKey); });
     return () => { current = false; clearTimeout(timer); };
   }, [eventId, refreshKey, requestKey, services]);
 
-  if (loaded?.eventId !== eventId) return null;
+  const retry = () => setAttempt(value => value + 1);
+  const failed = failedKey === requestKey;
+  if (loaded?.eventId !== eventId) return failed ? <ErrorState compact title={t("raceResults.loadFailed")} onRetry={retry} /> : null;
   const { race, names } = loaded;
   const entries = [...race.entries].sort((a, b) => (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER));
   const stateOf = (entry: RaceEntry) => entry.status === "DISQUALIFIED" ? "disqualified"
@@ -65,9 +71,10 @@ export default function MeetingRaceResults({ eventId, ended, refreshKey }: { eve
       : entry.status === "CONFIRMED" ? "confirmed" : entry.reviewRequired ? "review" : "provisional";
   return <Card>
     <h2>{t("raceResults.title")}</h2>
-    <Button variant="ghost" size="sm" touchHeight loading={settledKey !== requestKey} onClick={() => setAttempt(value => value + 1)}>
+    <Button variant="ghost" size="sm" touchHeight loading={settledKey !== requestKey} onClick={retry}>
       {t("clubMeetingPageCopy.refresh_results")}
     </Button>
+    {failed && <p role="alert">{t("raceResults.loadFailed")}</p>}
     {entries.length === 0 ? <p>{t("raceResults.empty")}</p> : <ol aria-label={t("raceResults.title")}>
       {entries.map(entry => <li key={entry.userId}>
         {entry.rank != null && <>{t("raceResults.rank", { rank: entry.rank })}{" · "}</>}

@@ -1083,6 +1083,7 @@
     }
   },
   "raceResults": {
+    "loadFailed": "경기 결과를 불러오지 못했어요.",
     "title": "경기 결과",
     "rank": "{{rank}}위",
     "unknownRider": "이름 없는 라이더",
