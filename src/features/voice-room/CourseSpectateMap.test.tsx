@@ -32,8 +32,8 @@ const viewer = { uid: "me" } as User;
 // 관전 프레임의 행은 계정 ID 없이 임의 값만 갖는다.
 const marker = (id: string, courseRatio: number) =>
   ({ id, kind: "virtual", lat: null, lon: null, courseRatio, status: "riding", capturedAt: 0 });
-const element = (visible = true) => <RetainedPageContext.Provider value={visible}>
-  <CourseSpectateMap courseId="builtin_namsan" viewer={viewer} />
+const element = (visible = true, attempt = 0) => <RetainedPageContext.Provider value={visible}>
+  <CourseSpectateMap courseId="builtin_namsan" viewer={viewer} attempt={attempt} />
 </RetainedPageContext.Provider>;
 const settle = () => act(async () => {});
 
@@ -65,6 +65,26 @@ describe("CourseSpectateMap", () => {
     await settle();
     expect(screen.queryByTestId("map")).not.toBeInTheDocument();
     expect(world.subscribe.mock.calls.every(([target]) => target === undefined)).toBe(true);
+  });
+
+  it("경로를 못 읽었으면 새로고침과 다시 보일 때 다시 읽고, 읽은 뒤에는 다시 읽지 않는다", async () => {
+    const plan = { track: { distanceKm: 2, points: [{ lat: 37, lon: 127 }, { lat: 37.01, lon: 127 }] } };
+    catalog.plan.mockReset().mockRejectedValueOnce(new Error("offline")).mockRejectedValueOnce(new Error("offline")).mockResolvedValue(plan);
+    const view = render(element());
+    await settle();
+    expect(catalog.plan).toHaveBeenCalledTimes(1);
+    view.rerender(element(true, 1));
+    await settle();
+    expect(screen.queryByTestId("map")).not.toBeInTheDocument();
+    view.rerender(element(false, 1));
+    view.rerender(element(true, 1));
+    await settle();
+    expect(screen.getByTestId("map")).toBeInTheDocument();
+    view.rerender(element(true, 2));
+    view.rerender(element(false, 2));
+    view.rerender(element(true, 2));
+    await settle();
+    expect(catalog.plan).toHaveBeenCalledTimes(3);
   });
 
   it("관전 월드를 쓰지 않는 구성에서는 지도를 그리지 않는다", async () => {

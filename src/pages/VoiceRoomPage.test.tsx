@@ -307,6 +307,19 @@ describe("VoiceRoomPage", () => {
     expect(logged).toHaveBeenCalledTimes(2);
   });
 
+  it("세션이 바뀌면 이어지던 실패도 다시 남긴다", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 503 })));
+    const tree = () => <MemoryRouter initialEntries={["/ko/voice-room"]}><VoiceRoomPage /></MemoryRouter>;
+    const view = render(tree());
+    await advance(0);
+    await refresh();
+    expect(logged).toHaveBeenCalledTimes(1);
+    session.services = { ...services };
+    view.rerender(tree());
+    await advance(0);
+    expect(logged).toHaveBeenCalledTimes(2);
+  });
+
   it.each([401, 403, 503])("다시 조회가 %i 이면 받아 둔 라이더와 Discord 링크를 버린다", async failure => {
     let status = 200;
     vi.stubGlobal("fetch", vi.fn(async () => status === 200 ? reply(room(riderA)) : { ok: false, status }));
@@ -422,12 +435,27 @@ describe("VoiceRoomPage", () => {
     expect(screen.getByRole("link", { name: /코스 현황/ })).toHaveAttribute("href", "/ko/explore/courses/live");
   });
 
+  it("코스 현황 주소에서는 달리는 방이 있어도 전체 현황을 보인다", async () => {
+    catalog.load.mockResolvedValue({ courses: [official("namsan", "남산")], unlisted: new Set(), reachable: true });
+    const fetcher = respond(room({ riderCount: 1, riders: [{ name: "라이더A", self: true, voice: null }], joinUrl: null }),
+      { voiceStatus: "ok", courses: [item("builtin_namsan", 3, 0)] });
+    vi.stubGlobal("fetch", fetcher);
+    showLive("/ko/explore/courses/live");
+    await advance(0);
+    expect(fetcher).toHaveBeenCalledWith("https://world.orider.co.kr/course-riders/overview", expect.anything());
+    expect(screen.getByRole("heading", { name: "코스 현황" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /남산/ })).toHaveTextContent("지금 3명");
+    expect(screen.queryByText("라이더A (나)")).not.toBeInTheDocument();
+  });
+
   it("임베드와 같은 course 쿼리에서도 방 정보와 함께 지도를 보인다", async () => {
     vi.stubGlobal("fetch", respond(room({})));
     const geometry = "a".repeat(64);
     show(`?course=builtin_namsan&geometry=${geometry}&length=1200&loop=true`);
     await advance(0);
     expect(spectate).toHaveBeenLastCalledWith(expect.objectContaining({ courseId: "builtin_namsan", geometry, length: 1200, loop: true }));
+    await refresh();
+    expect(spectate).toHaveBeenLastCalledWith(expect.objectContaining({ attempt: 1 }));
   });
 
   it("공식 실내 코스가 아니면 지도를 붙이지 않는다", async () => {

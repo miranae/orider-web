@@ -21,6 +21,8 @@ export interface CourseSpectateScope { geometry?: string; length?: number; loop?
 interface Props extends CourseSpectateScope {
   courseId: string;
   viewer: User;
+  /** 새로고침을 누른 횟수. 경로를 못 읽었으면 다시 읽는다. */
+  attempt?: number;
 }
 
 function useDocumentVisible() {
@@ -34,13 +36,15 @@ function useDocumentVisible() {
   return visible;
 }
 
-/** 공식 실내 코스의 경로. 목록에서 읽지 못하면 null 이다. */
-function useCoursePath(courseId: string) {
+/** 공식 실내 코스의 경로. 읽지 못하면 null 이고, 다시 보일 때와 `attempt` 가 바뀔 때 다시 읽는다. */
+function useCoursePath(courseId: string, visible: boolean, attempt: number) {
   const services = useFirebaseServices();
   const { i18n } = useTranslation();
-  const [loaded, setLoaded] = useState<ObserverCourse | null>(null);
+  const [loaded, setLoaded] = useState<{ language: string; course: ObserverCourse } | null>(null);
   const language = i18n.language;
+  const done = loaded?.language === language && loaded.course.courseId === courseId;
   useEffect(() => {
+    if (done || !visible) return undefined;
     let current = true;
     void (async () => {
       const catalog = await loadIndoorCatalog(services);
@@ -48,25 +52,26 @@ function useCoursePath(courseId: string) {
       if (!course) return;
       const { track } = await loadIndoorCoursePlan(course, services);
       if (!current || !track) return;
-      setLoaded(toObserverCourse(courseId, indoorCourseText(course, language, mt).name,
-        track.points.map(point => [point.lat, point.lon] as const), track.distanceKm * 1000));
+      const line = toObserverCourse(courseId, indoorCourseText(course, language, mt).name,
+        track.points.map(point => [point.lat, point.lon] as const), track.distanceKm * 1000);
+      if (line) setLoaded({ language, course: line });
     })().catch(failure => {
       logClientError("courseSpectate.path", new Error("Course path failed"), { code: firebaseDiagnosticCode(failure) },
         services, services.auth?.currentUser);
     });
     return () => { current = false; };
-  }, [courseId, language, services]);
-  return loaded?.courseId === courseId ? loaded : null;
+  }, [courseId, language, services, visible, attempt, done]);
+  return loaded?.course.courseId === courseId ? loaded.course : null;
 }
 
 /** 코스 경로 위에 지금 달리는 사람을 보인다. 경로를 모르거나 관전이 거절되면 아무것도 그리지 않는다. */
-export default function CourseSpectateMap({ courseId, geometry, length, loop, viewer }: Props) {
+export default function CourseSpectateMap({ courseId, geometry, length, loop, viewer, attempt = 0 }: Props) {
   const { t } = useTranslation("voiceRoom");
   const services = useFirebaseServices();
   // 문서가 숨었거나 다른 탭으로 가려진 동안에는 구독을 닫는다.
   const shown = useRetainedPageVisible();
   const visible = useDocumentVisible() && shown;
-  const course = useCoursePath(courseId);
+  const course = useCoursePath(courseId, visible, attempt);
   const enabled = course !== null && (isProductionWorldEventEnabled() || isLocalWorldEventEnabled());
   const [denied, setDenied] = useState(false);
   // 다시 보이면 구독을 새로 하므로 거절 상태도 다시 판단한다.

@@ -210,12 +210,13 @@ export default function VoiceRoomPage() {
       spectateScope = { geometry: query.get("geometry")!, length: Number(query.get("length")), loop: query.get("loop") === "true" };
     }
   }
-  const { available, room, overview, failed, busy, refresh } = useVoiceRoom(viewer, query.toString());
+  const { available, room, overview, failed, busy, refresh } = useVoiceRoom(viewer, query.toString(), live && !course);
   const services = useFirebaseServices();
   const [filter, setFilter] = useState<CourseFilter>("all");
   const [catalog, setCatalog] = useState<IndoorCatalog | null>(null);
   const needsCatalog = overview !== null;
   const [catalogAttempt, setCatalogAttempt] = useState(0);
+  const [refreshCount, setRefreshCount] = useState(0);
 
   useEffect(() => {
     if (!needsCatalog) return undefined;
@@ -226,6 +227,7 @@ export default function VoiceRoomPage() {
 
   const refreshAll = () => {
     refresh();
+    setRefreshCount(count => count + 1);
     // 목록을 못 읽어 저장소 목록을 보이는 동안에는 새로고침에서 다시 읽는다.
     if (catalog && !catalog.reachable) setCatalogAttempt(attempt => attempt + 1);
   };
@@ -244,7 +246,7 @@ export default function VoiceRoomPage() {
         {failed && <Alert variant="warning">{t("error")}</Alert>}
         {course?.startsWith("builtin_") && (
           <Suspense fallback={null}>
-            <CourseSpectateMap key={course} courseId={course} {...spectateScope} viewer={viewer} />
+            <CourseSpectateMap key={course} courseId={course} {...spectateScope} viewer={viewer} attempt={refreshCount} />
           </Suspense>
         )}
         {overview

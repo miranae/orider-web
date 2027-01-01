@@ -402,6 +402,13 @@ it("서버가 다른 방으로 옮기며 room 을 다시 보내면 이전 방의
   expect(result.current?.markers.map(marker => marker.id)).toEqual(["anon-two"]);
 });
 
+it("마지막 라이더가 나간 뒤 받는 빈 frame 으로 위치를 지운다", async () => {
+  const { socket, result } = await subscribeCourse();
+  act(() => enter(socket));
+  act(() => socket.receive(roomFrame({ seq: 2, people: [] })));
+  expect(result.current?.markers).toEqual([]);
+});
+
 it("코스 관전이 거절되면 다시 연결하지 않고 알린다", async () => {
   vi.useFakeTimers();
   resetRuntimeConfigForTests({ firebaseProjectId: "miranae-orider-g1", worldEventViewsEnabled: true });

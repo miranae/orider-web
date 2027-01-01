@@ -104,27 +104,29 @@ function parseOverview(value: unknown): CourseOverview {
 
 /**
  * query 에 course 가 있으면 주행 전에 그 코스의 라이더를, 비면 지금 달리는 방을, 달리는 방이 없으면 전체 코스 현황까지 조회한다.
+ * `alwaysOverview` 는 코스 현황 주소다. query 가 비면 달리는 방이 있어도 전체 현황을 함께 조회한다.
  * 화면에 들어올 때, query 가 바뀔 때, 다시 보일 때, `refresh` 를 부를 때만 조회한다. 주기 조회와 자동 재시도는 없다.
  * 조회에 실패하면 이전에 받은 값은 버리고 이번에 받은 것만 둔다.
  */
-export function useVoiceRoom(user: User | null, query = "") {
+export function useVoiceRoom(user: User | null, query = "", alwaysOverview = false) {
   const services = useFirebaseServices();
   const origin = worldHttpOrigin(services.auth?.app?.options.projectId);
   // 다른 탭으로 가 살려 둔 화면은 보일 때 다시 조회한다.
   const shown = useRetainedPageVisible();
   const [state, setState] = useState<{
-    services: FirebaseServices; uid: string; query: string;
+    services: FirebaseServices; uid: string; query: string; alwaysOverview: boolean;
     room: VoiceRoom | null; overview: CourseOverview | null; failed: boolean;
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const reload = useRef(() => {});
-  /** 이어지는 실패는 처음 한 번만 남긴다. */
+  /** 이어지는 실패는 처음 한 번만 남긴다. 계정·세션·조회 대상이 바뀌면 새로 센다. */
   const failing = useRef(false);
+  useEffect(() => { failing.current = false; }, [user?.uid, services, query, alwaysOverview]);
 
   useEffect(() => {
     if (!origin || !user || !shown) return undefined;
     let controller: AbortController | null = null;
-    const scope = { services, uid: user.uid, query };
+    const scope = { services, uid: user.uid, query, alwaysOverview };
 
     const stop = () => {
       controller?.abort();
@@ -143,7 +145,7 @@ export function useVoiceRoom(user: User | null, query = "") {
       let route: "room" | "overview" = "room";
       try {
         room = await fetchCourseRiders(query ? `${url}?${query}` : url, user, services, current.signal, parseVoiceRoom);
-        if (room && !query && room.riders.length === 0) {
+        if (room && !query && (alwaysOverview || room.riders.length === 0)) {
           route = "overview";
           overview = await fetchCourseRiders(`${url}/overview`, user, services, current.signal, parseOverview);
           if (!overview) room = null;
@@ -183,10 +185,11 @@ export function useVoiceRoom(user: User | null, query = "") {
       reload.current = () => {};
       stop();
     };
-  }, [origin, user, services, query, shown]);
+  }, [origin, user, services, query, alwaysOverview, shown]);
 
   const refresh = useCallback(() => reload.current(), []);
-  const own = state && state.services === services && state.uid === user?.uid && state.query === query ? state : null;
+  const own = state && state.services === services && state.uid === user?.uid && state.query === query
+    && state.alwaysOverview === alwaysOverview ? state : null;
   return {
     available: origin !== undefined, room: own?.room ?? null, overview: own?.overview ?? null, failed: own?.failed ?? false,
     busy, refresh,
