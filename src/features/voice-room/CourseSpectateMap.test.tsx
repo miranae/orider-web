@@ -113,7 +113,7 @@ describe("CourseSpectateMap", () => {
   });
 
   it("거절된 뒤 다른 방으로 바꾸면 다시 시도한다", async () => {
-    const room = (geometry: string) => <CourseSpectateMap courseId="builtin_namsan" geometry={geometry} length="2000" loop="true" viewer={viewer} />;
+    const room = (geometry: string) => <CourseSpectateMap courseId="builtin_namsan" geometry={geometry} length={2000} loop viewer={viewer} />;
     const view = render(room("a"));
     await settle();
     act(() => world.deny(4003));
