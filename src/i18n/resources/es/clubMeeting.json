@@ -1098,5 +1098,26 @@
     "notFinished": "No terminó",
     "racing": "En carrera",
     "empty": "No hay inscripciones."
+  },
+  "raceSetup": {
+    "title": "Configurar carrera indoor",
+    "description": "No se puede cambiar después. Los ciclistas necesitan potenciómetro o rodillo inteligente.",
+    "start": "Hora de salida (de 30 segundos a 7 días)",
+    "distance": "Distancia de meta (km, 0,1–500)",
+    "minWeight": "Peso mínimo (kg, 20–250)",
+    "maxWeight": "Peso máximo (kg, 20–250)",
+    "submit": "Configurar carrera",
+    "summary": "Salida {{start}} · Meta {{distance}} km · Peso {{min}}–{{max}} kg",
+    "noCourse": "La quedada necesita un recorrido sin cortes para configurar una carrera.",
+    "loadFailed": "No se pudo cargar la configuración de la carrera.",
+    "error": {
+      "start": "Elige una salida entre 30 segundos y 7 días a partir de ahora.",
+      "distance": "Introduce una distancia de 0,1 km a 500 km.",
+      "weight": "Introduce pesos de 20 a 250 kg, con el mínimo no mayor que el máximo.",
+      "invalid": "El servidor rechazó la configuración. Revisa la salida y las condiciones de participación.",
+      "notAllowed": "No se puede configurar una carrera en esta quedada: ya está configurada, ha terminado, no admite inscripción directa o no tiene recorrido.",
+      "hostOnly": "Solo el organizador puede configurarla.",
+      "saveFailed": "No se pudo configurar la carrera. Inténtalo de nuevo en breve."
+    }
   }
 }
