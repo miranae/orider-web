@@ -1111,6 +1111,7 @@
     "noCourse": "O encontro precisa de um percurso sem interrupções para configurar uma corrida.",
     "loadFailed": "Não foi possível carregar a configuração da corrida.",
     "error": {
+      "rateLimited": "Muitas solicitações. Tente novamente em instantes.",
       "start": "Escolha uma largada entre 30 segundos e 7 dias a partir de agora.",
       "distance": "Informe uma distância de 0,1 km a 500 km.",
       "weight": "Informe pesos de 20 a 250 kg, com o mínimo não maior que o máximo.",

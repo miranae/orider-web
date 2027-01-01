@@ -14,6 +14,7 @@ const SUBMIT_ERRORS: Record<string, string> = {
   "functions/invalid-argument": "invalid",
   "functions/failed-precondition": "notAllowed",
   "functions/permission-denied": "hostOnly",
+  "functions/resource-exhausted": "rateLimited",
 };
 
 /** 주최자의 실내 경기 설정. 설정은 한 번뿐이고, 출발한 뒤에는 결과 카드만 남아 아무것도 그리지 않는다. */

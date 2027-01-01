@@ -1111,6 +1111,7 @@
     "noCourse": "La quedada necesita un recorrido sin cortes para configurar una carrera.",
     "loadFailed": "No se pudo cargar la configuración de la carrera.",
     "error": {
+      "rateLimited": "Demasiadas solicitudes. Vuelve a intentarlo en unos momentos.",
       "start": "Elige una salida entre 30 segundos y 7 días a partir de ahora.",
       "distance": "Introduce una distancia de 0,1 km a 500 km.",
       "weight": "Introduce pesos de 20 a 250 kg, con el mínimo no mayor que el máximo.",

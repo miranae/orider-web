@@ -24,6 +24,7 @@
   "loading": "Cargando…",
   "catalogFailed": "No se pudo cargar la lista de recorridos.",
   "loadFailed": "No se pudo cargar la clasificación.",
+  "rateLimited": "Demasiadas solicitudes. Vuelve a intentarlo en unos momentos.",
   "retry": "Volver a cargar",
   "empty": "Todavía no hay marcas.",
   "rank": "{{rank}}.º",

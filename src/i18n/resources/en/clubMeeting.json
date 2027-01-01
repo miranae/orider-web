@@ -1111,6 +1111,7 @@
     "noCourse": "The meeting needs an unbroken course before you can set up a race.",
     "loadFailed": "Could not load the race setup.",
     "error": {
+      "rateLimited": "Too many requests. Please try again in a moment.",
       "start": "Choose a start time between 30 seconds and 7 days from now.",
       "distance": "Enter a finish distance from 0.1 km to 500 km.",
       "weight": "Enter weights from 20 to 250 kg, with the minimum not above the maximum.",

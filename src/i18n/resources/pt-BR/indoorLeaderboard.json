@@ -24,6 +24,7 @@
   "loading": "Carregando…",
   "catalogFailed": "Não foi possível carregar os percursos.",
   "loadFailed": "Não foi possível carregar o ranking.",
+  "rateLimited": "Muitas solicitações. Tente novamente em instantes.",
   "retry": "Tentar novamente",
   "empty": "Ainda não há registros.",
   "rank": "{{rank}}º",

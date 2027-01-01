@@ -24,6 +24,7 @@
   "loading": "載入中…",
   "catalogFailed": "無法載入路線清單。",
   "loadFailed": "無法載入排行。",
+  "rateLimited": "請求次數過多，請稍後再試。",
   "retry": "重新載入",
   "empty": "尚無紀錄。",
   "rank": "第 {{rank}} 名",

@@ -24,6 +24,7 @@
   "loading": "Loading…",
   "catalogFailed": "Could not load the course list.",
   "loadFailed": "Could not load the rankings.",
+  "rateLimited": "Too many requests. Please try again in a moment.",
   "retry": "Try again",
   "empty": "No records yet.",
   "rank": "#{{rank}}",

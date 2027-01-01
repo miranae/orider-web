@@ -24,6 +24,7 @@
   "loading": "불러오는 중이에요.",
   "catalogFailed": "코스 목록을 불러오지 못했어요.",
   "loadFailed": "순위를 불러오지 못했어요.",
+  "rateLimited": "요청이 많아요. 잠시 뒤 다시 시도해주세요.",
   "retry": "다시 불러오기",
   "empty": "아직 기록이 없어요.",
   "rank": "{{rank}}위",
