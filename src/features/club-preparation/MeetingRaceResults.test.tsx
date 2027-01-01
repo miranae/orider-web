@@ -5,6 +5,9 @@ import MeetingRaceResults from "./MeetingRaceResults";
 const m = vi.hoisted(() => ({ call: vi.fn(), services: { functions: {}, firestore: {}, auth: { currentUser: null } } }));
 vi.mock("firebase/functions", () => ({ httpsCallable: () => m.call }));
 vi.mock("../../contexts/FirebaseServicesContext", () => ({ useFirebaseServices: () => m.services }));
+vi.mock("../../components/redesign", () => ({
+  ErrorState: ({ title, onRetry }: { title: string; onRetry: () => void }) => <div role="alert">{title}<button onClick={onRetry}>retry</button></div>,
+}));
 vi.mock("../../services/errorLogger", () => ({ logClientError: vi.fn() }));
 vi.mock("../../services/publicProfiles", () => ({
   getPublicUserProfiles: async () => new Map([["a", { nickname: "가" }], ["b", { nickname: "나" }]]),
@@ -64,6 +67,17 @@ describe("MeetingRaceResults", () => {
     await waitFor(() => expect(button).toBeEnabled());
     expect(m.call).toHaveBeenCalledTimes(3);
     expect(screen.getByRole("listitem").textContent).toContain("raceResults.confirmed");
+    expect(screen.getByRole("alert").textContent).toContain("raceResults.loadFailed");
+  });
+
+  it("offers a retry when the first read fails", async () => {
+    m.call.mockRejectedValueOnce(Object.assign(new Error("down"), { code: "functions/unavailable" }))
+      .mockResolvedValue(response([{ userId: "a", status: "RIDING", rank: null }]));
+    render(<MeetingRaceResults eventId="e1" ended={false} refreshKey="" />);
+    expect((await screen.findByRole("alert")).textContent).toContain("raceResults.loadFailed");
+    fireEvent.click(screen.getByRole("button"));
+    expect(await screen.findByRole("listitem")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("orders finishers by rank with their time and lists the rest after", async () => {
@@ -84,7 +98,8 @@ describe("MeetingRaceResults", () => {
   it("shows nothing when the meeting has no race", async () => {
     m.call.mockRejectedValue(Object.assign(new Error("none"), { code: "functions/not-found" }));
     const view = render(<MeetingRaceResults eventId="e1" ended refreshKey="" />);
-    await waitFor(() => expect(m.call).toHaveBeenCalled());
+    await act(async () => {});
+    expect(m.call).toHaveBeenCalled();
     expect(view.container.textContent).toBe("");
   });
 });

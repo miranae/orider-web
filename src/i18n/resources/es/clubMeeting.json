@@ -1087,6 +1087,7 @@
   "코스 소개 다시 불러오기": "Volver a cargar la descripción de la ruta",
   "코스 소개를 불러오고 있어요.": "Cargando la descripción de la ruta…",
   "raceResults": {
+    "loadFailed": "No se pudieron cargar los resultados de la carrera.",
     "title": "Resultados de la carrera",
     "rank": "{{rank}}.º",
     "unknownRider": "Ciclista sin nombre",
