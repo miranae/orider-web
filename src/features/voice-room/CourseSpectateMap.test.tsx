@@ -134,6 +134,23 @@ describe("CourseSpectateMap", () => {
     await settle();
     expect(screen.getByTestId("map")).toBeInTheDocument();
   });
+
+  it("거절된 뒤 새로고침하면 구독을 닫았다가 한 번 다시 연다", async () => {
+    const view = render(element());
+    await settle();
+    act(() => world.deny(4003));
+    // 구독 대상을 비워야 같은 코스라도 새 연결이 열린다.
+    expect(world.subscribe.mock.lastCall![0]).toBeUndefined();
+    world.subscribe.mockClear();
+    view.rerender(element(true, 1));
+    await settle();
+    expect(world.subscribe.mock.lastCall![0]).toEqual({ courseId: "builtin_namsan" });
+    expect(screen.getByTestId("map")).toBeInTheDocument();
+    act(() => world.deny(4003));
+    await settle();
+    expect(world.subscribe.mock.lastCall![0]).toBeUndefined();
+    expect(screen.queryByTestId("map")).not.toBeInTheDocument();
+  });
 });
 
 /** 앱 웹뷰의 `/embed/voice-room` 도 같은 호스팅 헤더를 받는다. */

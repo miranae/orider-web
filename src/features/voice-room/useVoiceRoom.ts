@@ -165,7 +165,8 @@ export function useVoiceRoom(user: User | null, query = "", alwaysOverview = fal
           failing.current = true;
           // 권한이 거절되면 방금 받은 방의 라이더·음성·Discord 링크도 버린다.
           const rejected = status === 401 || status === 403;
-          setState({ ...scope, room: rejected ? null : room, overview: null, failed: true });
+          // 코스 현황 주소는 현황을 못 받았을 때 본인 방으로 대신하지 않는다.
+          setState({ ...scope, room: rejected || alwaysOverview ? null : room, overview: null, failed: true });
         }
       } finally {
         window.clearTimeout(timeout);

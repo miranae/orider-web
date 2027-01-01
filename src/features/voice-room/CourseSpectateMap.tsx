@@ -74,12 +74,12 @@ export default function CourseSpectateMap({ courseId, geometry, length, loop, vi
   const course = useCoursePath(courseId, visible, attempt);
   const enabled = course !== null && (isProductionWorldEventEnabled() || isLocalWorldEventEnabled());
   const [denied, setDenied] = useState(false);
-  // 다시 보이면 구독을 새로 하므로 거절 상태도 다시 판단한다.
-  useEffect(() => setDenied(false), [courseId, geometry, length, loop, visible]);
+  // 거절되면 구독 대상을 비운다. 방이 바뀌거나 다시 보이거나 새로고침하면 새로 구독해 다시 판단한다.
+  useEffect(() => setDenied(false), [courseId, geometry, length, loop, visible, attempt]);
   // 숨긴 화면(<Activity>)은 지도를 파괴하지만 "이미 경로에 맞춤" 기억은 남긴다. 다시 보일 때 지도를 새로 만든다.
   const [mapGeneration, setMapGeneration] = useState(0);
   useEffect(() => setMapGeneration(generation => generation + 1), []);
-  const frame = useWorldEvent(enabled && visible ? { courseId, geometry, length, loop } : undefined,
+  const frame = useWorldEvent(enabled && visible && !denied ? { courseId, geometry, length, loop } : undefined,
     viewer, undefined, undefined, false, true, undefined, () => setDenied(true));
   const path = useMemo(() => course ? [course.points.map(point => [point.lat, point.lon] as [number, number])] : [], [course]);
   if (!course || !enabled || denied) return null;

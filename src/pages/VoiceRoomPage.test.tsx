@@ -460,6 +460,19 @@ describe("VoiceRoomPage", () => {
     expect(screen.queryByText("라이더A (나)")).not.toBeInTheDocument();
   });
 
+  it("코스 현황 주소에서 현황을 못 받으면 본인 방 대신 오류를 보인다", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/overview") ? { ok: false, status: 503 }
+      : reply(room({ channel: { name: "남산" }, riderCount: 1, riders: [{ name: "라이더A", self: true, voice: null }] }))));
+    showLive("/ko/explore/courses/live");
+    await advance(0);
+    expect(screen.getByText(/가져오지 못했습니다/)).toBeInTheDocument();
+    expect(screen.queryByText("라이더A (나)")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "남산" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/라이더 1명/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Discord/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "새로고침" })).toBeInTheDocument();
+  });
+
   it("임베드와 같은 course 쿼리에서도 방 정보와 함께 지도를 보인다", async () => {
     vi.stubGlobal("fetch", respond(room({})));
     const geometry = "a".repeat(64);
