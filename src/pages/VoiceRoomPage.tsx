@@ -211,7 +211,9 @@ export default function VoiceRoomPage() {
       spectateScope = { geometry: query.get("geometry")!, length: Number(query.get("length")), loop: query.get("loop") === "true" };
     }
   }
-  const { available, room, overview, failed, busy, refresh } = useVoiceRoom(viewer, query.toString(), live && !course);
+  // 주행 중에는 조건 없는 조회가 본인 방을 주므로, 코스 상세에서 돌아갈 때는 현황을 주소에 밝힌다.
+  const wantsOverview = !course && (live || params.get("view") === "overview");
+  const { available, room, overview, failed, busy, refresh } = useVoiceRoom(viewer, query.toString(), wantsOverview);
   const services = useFirebaseServices();
   const [filter, setFilter] = useState<CourseFilter>("all");
   const [catalog, setCatalog] = useState<IndoorCatalog | null>(null);
@@ -270,7 +272,7 @@ export default function VoiceRoomPage() {
       <header className="voice-room__header">
         {course && (live
           ? <LocalizedLink className="voice-room__back" to={LIVE_PATH}>‹ {t("overviewTitle")}</LocalizedLink>
-          : <Link className="voice-room__back" to={{ search: "" }}>‹ {t("overviewTitle")}</Link>)}
+          : <Link className="voice-room__back" to={{ search: "?view=overview" }}>‹ {t("overviewTitle")}</Link>)}
         <h1>{overview ? t("overviewTitle") : room?.channel?.name ?? t("title")}</h1>
         {summary && <span className="voice-room__summary" role="status">{summary}</span>}
         {available && viewer && <Button size="sm" touchHeight loading={busy} onClick={refreshAll}>{t("refresh")}</Button>}

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RetainedPageContext } from "../contexts/RetainedPageContext";
+import { resetRuntimeConfigForTests } from "../services/runtimeConfig";
 import VoiceRoomPage from "./VoiceRoomPage";
 
 const auth = vi.hoisted(() => ({
@@ -60,6 +61,7 @@ describe("VoiceRoomPage", () => {
     catalog.load.mockReset().mockResolvedValue({ courses: [], unlisted: new Set(), reachable: true });
   });
   afterEach(() => {
+    resetRuntimeConfigForTests();
     setVisibility("visible");
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -471,6 +473,29 @@ describe("VoiceRoomPage", () => {
     expect(screen.queryByText(/라이더 1명/)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Discord/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "새로고침" })).toBeInTheDocument();
+  });
+
+  it("주행 중에도 코스 상세에서 코스 현황으로 돌아가면 전체 목록을 보인다", async () => {
+    catalog.load.mockResolvedValue({ courses: [official("namsan", "남산")], unlisted: new Set(), reachable: true });
+    const fetcher = respond(room({ riderCount: 1, riders: [{ name: "라이더A", self: true, voice: null }] }),
+      { voiceStatus: "ok", courses: [item("builtin_namsan", 3, 0)] });
+    vi.stubGlobal("fetch", fetcher);
+    show("?course=builtin_namsan");
+    await advance(0);
+    fireEvent.click(screen.getByRole("link", { name: /코스 현황/ }));
+    await advance(0);
+    expect(fetcher).toHaveBeenLastCalledWith("https://world.orider.co.kr/course-riders/overview", expect.anything());
+    expect(screen.getByRole("heading", { name: "코스 현황" })).toBeInTheDocument();
+    expect(screen.queryByText("라이더A (나)")).not.toBeInTheDocument();
+  });
+
+  it("운영 프로젝트를 쓰는 스테이지는 운영 월드에 묻지 않는다", async () => {
+    resetRuntimeConfigForTests({ appEnvironment: "stage" });
+    const fetcher = respond(room({}));
+    vi.stubGlobal("fetch", fetcher);
+    show();
+    await advance(0);
+    expect(fetcher).not.toHaveBeenCalled();
   });
 
   it("임베드와 같은 course 쿼리에서도 방 정보와 함께 지도를 보인다", async () => {

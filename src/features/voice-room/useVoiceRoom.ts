@@ -3,7 +3,7 @@ import type { User } from "firebase/auth";
 import { useFirebaseServices, type FirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { useRetainedPageVisible } from "../../contexts/RetainedPageContext";
 import { logClientError } from "../../services/errorLogger";
-import { isEmulatorRuntime } from "../../services/runtimeConfig";
+import { getRuntimeConfig, isEmulatorRuntime } from "../../services/runtimeConfig";
 
 const REQUEST_TIMEOUT_MS = 10_000;
 
@@ -40,9 +40,11 @@ export interface CourseOverview {
   courses: CourseOverviewItem[];
 }
 
-/** 월드 서버는 운영 프로젝트에만 있다. */
+/** 월드 서버는 운영 프로젝트에만 있다. 운영 프로젝트를 함께 쓰는 스테이지는 관전 구독처럼 운영 월드에 묻지 않는다. */
 export function worldHttpOrigin(projectId: string | undefined): string | undefined {
-  if (projectId === "miranae-orider-g1" && !isEmulatorRuntime()) return "https://world.orider.co.kr";
+  const { appEnvironment, deploymentProfile } = getRuntimeConfig();
+  const stage = appEnvironment === "stage" || deploymentProfile === "production-parity-stage" || deploymentProfile === "bundled-development";
+  if (projectId === "miranae-orider-g1" && !isEmulatorRuntime() && !stage) return "https://world.orider.co.kr";
 }
 
 type FailedStep = "token" | "app-check" | "request" | "timeout" | "http" | "response";
@@ -104,7 +106,7 @@ function parseOverview(value: unknown): CourseOverview {
 
 /**
  * query 에 course 가 있으면 주행 전에 그 코스의 라이더를, 비면 지금 달리는 방을, 달리는 방이 없으면 전체 코스 현황까지 조회한다.
- * `alwaysOverview` 는 코스 현황 주소다. query 가 비면 달리는 방이 있어도 전체 현황을 함께 조회한다.
+ * `alwaysOverview` 는 코스 현황을 보겠다고 밝힌 화면이다. query 가 비면 달리는 방이 있어도 전체 현황을 함께 조회한다.
  * 화면에 들어올 때, query 가 바뀔 때, 다시 보일 때, `refresh` 를 부를 때만 조회한다. 주기 조회와 자동 재시도는 없다.
  * 조회에 실패하면 이전에 받은 값은 버리고 이번에 받은 것만 둔다.
  */
