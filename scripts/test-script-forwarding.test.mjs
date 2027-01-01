@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import GateVitestReporter from './gate-vitest-reporter.mjs';
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const merge = readFileSync(new URL('./merge-pr.sh', import.meta.url), 'utf8');
@@ -196,4 +197,78 @@ test('a second timeout fails the gate after one retry', () => {
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.equal(result.evidence.match(/Vitest timeout retry \[/gu)?.length, 1);
   assert.match(result.evidence, /Vitest timeout retry 결과: 실패/u);
+});
+
+const startFailure = (files, cause = '[vitest-pool-runner]: Timeout waiting for worker to respond') => new Error(
+  `[vitest-pool]: Failed to start forks worker for test files ${files.join(', ')}.`, { cause: new Error(cause) },
+);
+
+test('the reporter retries only fully identified worker start timeouts', () => {
+  const project = { name: 'dom' };
+  const moduleId = name => join(process.cwd(), 'src', name);
+  const testModule = (name, state, errors) => ({
+    moduleId: moduleId(name), project, errors: () => [], state: () => state,
+    children: {
+      allSuites: () => [],
+      allTests: () => errors ? [{ id: name, fullName: name, result: () => ({ errors }), diagnostic: () => ({ duration: 1 }) }] : [],
+    },
+  });
+  const passed = testModule('ok.test.ts', 'passed');
+  const timeout = testModule('slow.test.ts', 'failed', [{ name: 'Error', message: 'Test timed out in 15000ms.\nIf this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".' }]);
+  const assertion = testModule('broken.test.ts', 'failed', [{ name: 'AssertionError', message: 'expected 1 to be 2' }]);
+  const lost = moduleId('lost.test.ts');
+  function run(modules, errors, reason, specified = [...modules.map(module => module.moduleId), lost]) {
+    const reporter = new GateVitestReporter();
+    let output;
+    reporter.write = value => { output = value; };
+    reporter.onTestRunStart(specified.map(id => ({ moduleId: id, project })));
+    reporter.onTestRunEnd(modules, errors, reason);
+    return output;
+  }
+  const unstarted = { file: lost, project: 'dom', tests: [], unstarted: true };
+
+  assert.deepEqual(run([passed], [startFailure([lost])], 'passed'), [unstarted]);
+  const mixed = run([passed, timeout], [startFailure([lost])], 'failed');
+  assert.deepEqual(mixed.map(entry => entry.file), [timeout.moduleId, lost]);
+  assert.equal(run([assertion], [startFailure([lost])], 'failed'), undefined);
+  assert.equal(run([timeout], [startFailure([lost]), new Error('unhandled')], 'failed'), undefined);
+  assert.equal(run([timeout], [startFailure([lost], 'spawn ENOMEM')], 'failed'), undefined);
+  assert.equal(run([timeout], [new Error('[vitest-pool]: Timeout starting forks runner.')], 'failed'), undefined);
+  // 오류에 적힌 파일을 찾지 못하거나, 실행되지 않은 파일이 오류에 없으면 재시도하지 않는다.
+  assert.equal(run([passed], [startFailure([moduleId('unknown.test.ts')])], 'passed'), undefined);
+  assert.equal(run([passed], [startFailure([lost])], 'passed', [passed.moduleId, lost, moduleId('missing.test.ts')]), undefined);
+});
+
+function runStartFailureFixture(retryState) {
+  const dir = mkdtempSync(join(tmpdir(), 'orider-test-gate-start-'));
+  try {
+    const evidence = join(dir, 'retry.md');
+    const lost = join(process.cwd(), 'src', 'lost.test.ts');
+    const initial = [{ file: lost, project: 'dom', tests: [], unstarted: true }];
+    const retry = retryState && { file: lost, project: 'dom', tests: { a: { name: 'a', state: retryState } } };
+    writeFileSync(join(dir, 'npm'), `#!${process.execPath}
+const { writeFileSync } = require('node:fs');
+const retrying = process.env.ORIDER_GATE_VITEST_RETRY === '1';
+const report = retrying ? ${JSON.stringify(retry ?? null)} : ${JSON.stringify(initial)};
+if (report) writeFileSync(process.env.ORIDER_GATE_VITEST_RESULT, JSON.stringify(report));
+process.exit(retrying && report ? 0 : 1);
+`, { mode: 0o755 });
+    const result = spawnSync(process.execPath, [fileURLToPath(new URL('./gate-vitest.mjs', import.meta.url)), evidence, 'test:vitest'], {
+      encoding: 'utf8', env: { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH}`, ORIDER_VITEST_ASSERTIONS: '' },
+    });
+    return { ...result, evidence: readFileSync(evidence, 'utf8') };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('an unstarted file must pass its single rerun and is recorded', () => {
+  const passed = runStartFailureFixture('passed');
+  assert.equal(passed.status, 0, passed.stdout + passed.stderr);
+  assert.match(passed.evidence, /^Vitest timeout retry \[dom\] src\/lost\.test\.ts — 워커 시작 시간 초과/mu);
+  for (const retryState of [null, 'pending']) {
+    const failed = runStartFailureFixture(retryState);
+    assert.equal(failed.status, 1, failed.stdout + failed.stderr);
+    assert.match(failed.evidence, /Vitest timeout retry 결과: 실패/u);
+  }
 });
