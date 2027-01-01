@@ -17,9 +17,16 @@ export default function PublicActivitySurface(props: PublicActivitySessionOption
     settledOnce.current = true;
     onReady.current();
   }, []);
+  const onError = useRef(props.onError);
+  useEffect(() => { onError.current = props.onError; });
+  const settleEmpty = useCallback(() => {
+    if (settledOnce.current) return;
+    settledOnce.current = true;
+    onError.current("thumbnail_preview_empty");
+  }, []);
   if (props.thumbnailOnly) {
     return <ActivityPublicAccess {...props} onReady={ignoreDetailReady}>{access =>
-      <EmbeddedThumbnail {...access} shape={props.thumbnailShape} onSettled={settle} />
+      <EmbeddedThumbnail {...access} shape={props.thumbnailShape} onSettled={settle} onEmpty={settleEmpty} />
     }</ActivityPublicAccess>;
   }
   return <ActivityPage publicAccess={props} />;
@@ -27,8 +34,8 @@ export default function PublicActivitySurface(props: PublicActivitySessionOption
 
 function ignoreDetailReady() {}
 
-function EmbeddedThumbnail({ model, session, shape, onSettled }: ActivityPublicAccessState & {
-  shape?: MapThumbnailVariant; onSettled: () => void;
+function EmbeddedThumbnail({ model, session, shape, onSettled, onEmpty }: ActivityPublicAccessState & {
+  shape?: MapThumbnailVariant; onSettled: () => void; onEmpty: () => void;
 }) {
   const { mapFresh, verifiedMap, client } = session;
   const { activity, accessRevision } = model;
@@ -39,7 +46,7 @@ function EmbeddedThumbnail({ model, session, shape, onSettled }: ActivityPublicA
   if (!mapFresh && (mountedRevision === undefined || mountedRevision !== accessRevision)) return null;
   const preview = verifiedMap?.client === client && verifiedMap.activityId === activity?.id ? verifiedMap.value : null;
   if (!activity || (!preview?.encodedPolyline && !preview?.encodedPolylineParts?.length && !preview?.imageUrl && !preview?.squareImageUrl)) {
-    return mapFresh ? <SettleImmediately onSettled={onSettled} /> : null;
+    return mapFresh ? <SettleImmediately onSettled={onEmpty} /> : null;
   }
   return <ActivityRouteThumbnail key={accessRevision} activityId={activity.id}
     segmentEffortCount={activity.segmentEffortCount} userId={activity.userId}
@@ -47,7 +54,7 @@ function EmbeddedThumbnail({ model, session, shape, onSettled }: ActivityPublicA
     layout="mobile" mobileFullBleed={false} shape={shape} publishBothShapes onSettled={onSettled} />;
 }
 
-/** 경로가 없어 썸네일을 만들 수 없는 활동도 앱이 다음 카드로 넘어가도록 완료를 알린다. */
+/** 미리보기가 비면 앱이 다음 카드로 넘어가되 나중에 다시 시도할 수 있게 실패로 알린다. */
 function SettleImmediately({ onSettled }: { onSettled: () => void }) {
   useEffect(() => { onSettled(); }, [onSettled]);
   return null;

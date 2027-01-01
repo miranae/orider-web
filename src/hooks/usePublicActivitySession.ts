@@ -9,7 +9,7 @@ export interface PublicActivitySessionOptions {
  activityId: string; retryKey: number; embedded?: boolean; initialDetail?: PublicActivityDetail; initialDetailVerifiedAt?: number;
  initialDetailReceipt?: PublicActivityReceipt;
  detailMeasurement?: (outcome: JourneyOutcome) => void; onDetailRetry?: () => void;
- onReady: () => void; onError: (code: "activity_load_failed") => void;
+ onReady: () => void; onError: (code: "activity_load_failed" | "thumbnail_preview_empty") => void;
 }
 /** 캐시된 상세를 다시 표시할 수 있는 검증 유효 시간. 만료 후 탭에 복귀하면 서버에서 다시 확인한다. */
 export { PUBLIC_ACCESS_VERIFIED_TTL_MS } from "../services/publicActivityDetailCache";
