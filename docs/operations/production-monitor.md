@@ -239,3 +239,22 @@ source was rejected before apply), preserving an independent diagnostic. The
 job remains failed. Changes to the checker require updating the pinned checker
 SHA. Changes to the backend caller require updating its independently pinned
 reusable workflow reference.
+
+## App Check 403 on the web
+
+Use the existing Cloud Run request log for the production web client. In Logs Explorer, filter with
+
+```
+resource.type="cloud_run_revision"
+resource.labels.service_name="orider-bundle-default-api"
+httpRequest.requestMethod="HEAD"
+httpRequest.requestUrl=~"/readyz[?]web_ac403=v1_(home|other)_(automation|interaction|unknown)$"
+```
+
+The HEAD status reports probe delivery. The marker reports a client-observed Firebase App Check initial 403. Exclude this marker from readiness counts. Group by marker and minute without exporting raw request metadata. Compare with ExchangeRecaptchaEnterpriseToken status counts and known test windows.
+
+- automation indicates WebDriver or HeadlessChrome, even after clicks.
+- interaction means this document had user activation or a home link was clicked on the introduction in the last minute without an automation signal.
+- unknown covers visits without those signals, including direct visits.
+
+Signals can be spoofed. They cannot prove human identity or authorize access. Never count markers as unique users. The web SDK wrapper samples at most one refusal per tab per 30 minutes, falling back to one per document per 30 minutes when storage is blocked. SDK background exchanges, non-web clients, failed delivery and locally throttled retries may have no marker. No new log sink or Firestore writes are required.

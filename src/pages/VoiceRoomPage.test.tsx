@@ -41,6 +41,10 @@ const room = (overrides: object) => ({
   riders: [], otherVoiceCount: 0, joinUrl, ...overrides,
 });
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+const refresh = async () => {
+  fireEvent.click(screen.getByRole("button", { name: "새로고침" }));
+  await advance(0);
+};
 const setVisibility = (value: DocumentVisibilityState) => {
   Object.defineProperty(document, "visibilityState", { configurable: true, get: () => value });
   act(() => { document.dispatchEvent(new Event("visibilitychange")); });
@@ -61,7 +65,7 @@ describe("VoiceRoomPage", () => {
     vi.unstubAllGlobals();
   });
 
-  it("보이는 동안에만 10초마다 ID 토큰으로 조회한다", async () => {
+  it("들어올 때, 다시 보일 때, 새로고침할 때만 ID 토큰으로 조회한다", async () => {
     const fetcher = respond(room({
       channel: { name: "남산" },
       self: { inVoice: true, muted: true, deafened: false },
@@ -86,13 +90,14 @@ describe("VoiceRoomPage", () => {
     expect(screen.getAllByRole("link")).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Discord 열기" })).toHaveAttribute("href", joinUrl);
 
-    await advance(10_000);
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    await advance(60_000);
+    expect(fetcher).toHaveBeenCalledTimes(1);
     setVisibility("hidden");
-    await advance(30_000);
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledTimes(1);
     setVisibility("visible");
     await advance(0);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    await refresh();
     expect(fetcher).toHaveBeenCalledTimes(3);
   });
 
@@ -144,7 +149,7 @@ describe("VoiceRoomPage", () => {
     expect(screen.getByRole("tab", { name: "라이딩" })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("현황 갱신에 실패하면 0명을 보이지 않는다", async () => {
+  it("다시 조회에 실패하면 이전 현황과 음성 수를 남기지 않는다", async () => {
     catalog.load.mockResolvedValue({ courses: [official("hangang", "한강")], unlisted: new Set(), reachable: true });
     let down = false;
     vi.stubGlobal("fetch", vi.fn(async (url: string) => down ? { ok: false, status: 503 }
@@ -153,9 +158,10 @@ describe("VoiceRoomPage", () => {
     await advance(0);
     expect(screen.getByText("지금 0명 · 음성 0명")).toBeInTheDocument();
     down = true;
-    await advance(10_000);
-    expect(screen.getByText(/마지막으로 확인한/)).toBeInTheDocument();
+    await refresh();
+    expect(screen.getByText(/가져오지 못했습니다/)).toBeInTheDocument();
     expect(screen.queryByText(/지금 0명/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("라이딩 필터에 타는 코스가 없으면 빈 안내를 보인다", async () => {
@@ -221,41 +227,69 @@ describe("VoiceRoomPage", () => {
     expect(screen.getByText("지금 이 코스를 타는 사람이 없습니다")).toBeInTheDocument();
   });
 
-  it("조회에 실패하면 안내하고 다시 시도한다", async () => {
-    const fetcher = vi.fn(async () => ({ ok: false, status: 503 }));
+  const riderA = { riderCount: 1, riders: [{ name: "라이더A", self: true, voice: null }] };
+
+  it("조회에 실패하면 스스로 다시 시도하지 않고, 새로고침으로 다시 받는다", async () => {
+    let down = true;
+    const fetcher = vi.fn(async () => down ? { ok: false, status: 503 } : reply(room(riderA)));
     vi.stubGlobal("fetch", fetcher);
     show();
     await advance(0);
+    await advance(60_000);
     expect(screen.getByText(/가져오지 못했습니다/)).toBeInTheDocument();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    down = false;
+    await refresh();
+    expect(screen.getByText("라이더A (나)")).toBeInTheDocument();
+    expect(screen.queryByText(/가져오지 못했습니다/)).not.toBeInTheDocument();
+  });
+
+  it("응답이 없으면 요청을 끊고 실패로 안내한다", async () => {
+    vi.stubGlobal("fetch", vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+      init.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+    })));
+    show();
+    await advance(0);
+    expect(screen.getByRole("button", { name: "새로고침" })).toBeDisabled();
     await advance(10_000);
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(/가져오지 못했습니다/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "새로고침" })).toBeEnabled();
+    expect(logged).toHaveBeenCalledWith("voiceRoom.poll", expect.any(Error), { route: "room", step: "timeout", status: undefined },
+      services, services.auth.currentUser);
   });
 
   it("이어지는 실패는 단계와 상태를 한 번만 남기고, 성공 뒤 다시 실패하면 또 남긴다", async () => {
     let status = 503;
-    vi.stubGlobal("fetch", vi.fn(async () => status === 200 ? reply(room({ riderCount: 1, riders: [{ name: "라이더A", self: true, voice: null }] })) : { ok: false, status }));
+    vi.stubGlobal("fetch", vi.fn(async () => status === 200 ? reply(room(riderA)) : { ok: false, status }));
     show();
     await advance(0);
-    await advance(10_000);
+    await refresh();
     expect(logged).toHaveBeenCalledTimes(1);
     expect(logged.mock.calls[0]).toEqual(["voiceRoom.poll", expect.any(Error), { route: "room", step: "http", status: 503 }, services, services.auth.currentUser]);
     status = 200;
-    await advance(10_000);
+    await refresh();
     status = 500;
-    await advance(10_000);
+    await refresh();
     expect(logged).toHaveBeenCalledTimes(2);
   });
 
-  it.each([401, 403])("%i 거절이면 받아 둔 라이더와 Discord 링크를 버린다", async rejected => {
+  it.each([401, 403, 503])("다시 조회가 %i 이면 받아 둔 라이더와 Discord 링크를 버린다", async failure => {
     let status = 200;
-    vi.stubGlobal("fetch", vi.fn(async () => status === 200
-      ? reply(room({ riderCount: 1, riders: [{ name: "라이더A", self: true, voice: null }] })) : { ok: false, status }));
+    vi.stubGlobal("fetch", vi.fn(async () => status === 200 ? reply(room(riderA)) : { ok: false, status }));
     show();
     await advance(0);
     expect(screen.getByText("라이더A (나)")).toBeInTheDocument();
-    status = rejected;
-    await advance(10_000);
+    status = failure;
+    await refresh();
     expect(screen.queryByText("라이더A (나)")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.getByText(/가져오지 못했습니다/)).toBeInTheDocument();
+  });
+
+  it("현황 조회가 권한 거절이면 방금 받은 방의 Discord 링크도 보이지 않는다", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/overview") ? { ok: false, status: 403 } : reply(room({}))));
+    show();
+    await advance(0);
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.getByText(/가져오지 못했습니다/)).toBeInTheDocument();
   });
@@ -263,31 +297,19 @@ describe("VoiceRoomPage", () => {
   it("방이 비었다는 응답 뒤 현황 조회가 실패해도 이전 방을 되살리지 않는다", async () => {
     let riding = true;
     vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/overview") ? { ok: false, status: 503 }
-      : reply(room(riding ? { riderCount: 1, riders: [{ name: "라이더A", self: true, voice: null }] } : {}))));
+      : reply(room(riding ? riderA : {}))));
     show();
     await advance(0);
     riding = false;
-    await advance(10_000);
+    await refresh();
     expect(screen.queryByText("라이더A (나)")).not.toBeInTheDocument();
-    expect(screen.getByText(/마지막으로 확인한/)).toBeInTheDocument();
+    expect(screen.getByText(/가져오지 못했습니다/)).toBeInTheDocument();
+    expect(screen.getByText("라이더 0명 · 음성 0명")).toBeInTheDocument();
     expect(logged).toHaveBeenCalledWith("voiceRoom.poll", expect.any(Error), { route: "overview", step: "http", status: 503 }, services, services.auth.currentUser);
   });
 
-  it("전체 현황은 30초마다만 다시 받는다", async () => {
-    const fetcher = respond(room({}));
-    vi.stubGlobal("fetch", fetcher);
-    const overviews = () => fetcher.mock.calls.filter(([url]) => url.endsWith("/overview")).length;
-    show();
-    await advance(0);
-    await advance(20_000);
-    expect(fetcher.mock.calls.length - overviews()).toBe(3);
-    expect(overviews()).toBe(1);
-    await advance(10_000);
-    expect(overviews()).toBe(2);
-  });
-
-  it("다른 탭으로 가 가려진 화면은 조회를 멈춘다", async () => {
-    const fetcher = respond(room({ riderCount: 1, riders: [{ name: "라이더A", self: true, voice: null }] }));
+  it("다른 탭으로 가 가려진 화면은 조회하지 않고, 다시 보이면 한 번 조회한다", async () => {
+    const fetcher = respond(room(riderA));
     vi.stubGlobal("fetch", fetcher);
     const tree = (visible: boolean) => <MemoryRouter initialEntries={["/ko/voice-room"]}>
       <RetainedPageContext.Provider value={visible}><VoiceRoomPage /></RetainedPageContext.Provider>
@@ -298,6 +320,9 @@ describe("VoiceRoomPage", () => {
     await advance(60_000);
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(screen.getByText("라이더A (나)")).toBeInTheDocument();
+    view.rerender(tree(true));
+    await advance(0);
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
   describe("임베드 세션", () => {

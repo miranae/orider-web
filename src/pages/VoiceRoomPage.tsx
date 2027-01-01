@@ -11,7 +11,7 @@ import SignInRequired from "../components/SignInRequired";
 import TabNav from "../components/TabNav";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { stripLangPrefix } from "../i18n/detector";
-import { Alert, Card, Stack, Text, buttonClass } from "../theme/components";
+import { Alert, Button, Card, Stack, Text, buttonClass } from "../theme/components";
 import "./VoiceRoomPage.css";
 
 // 지도 묶음은 코스를 볼 때만 받는다.
@@ -104,10 +104,9 @@ function countByCourse(items: CourseOverview["courses"]) {
 }
 
 /** 대상은 공식 실내 코스다. 코스 현황 주소에서는 코스 주소로, 그 밖에는 쿼리만 바꿔 같은 화면(앱 웹뷰 포함) 안에서 이동한다. */
-function Overview({ overview, catalog, stale, filter, onFilter, live }: {
+function Overview({ overview, catalog, filter, onFilter, live }: {
   overview: CourseOverview;
   catalog: IndoorCatalog | null;
-  stale: boolean;
   filter: CourseFilter;
   onFilter: (filter: CourseFilter) => void;
   live: boolean;
@@ -134,8 +133,7 @@ function Overview({ overview, catalog, stale, filter, onFilter, live }: {
           <ul className="voice-room__list">
             {rows.map(({ course, riderCount, voiceCount }) => {
               const { name, description } = indoorCourseText(course, i18n.language, mt);
-              // 갱신에 실패한 동안에는 0명을 사실처럼 보이지 않는다.
-              const status = stale && riderCount === 0 ? "" : [
+              const status = [
                 t("overviewNow", { total: riderCount }),
                 ...(voiceCount !== null ? [t("voiceCount", { total: voiceCount })] : []),
               ].join(" · ");
@@ -149,7 +147,7 @@ function Overview({ overview, catalog, stale, filter, onFilter, live }: {
                     <span className="voice-room__who">
                       <span className="voice-room__name">{name}</span>
                       <span className="voice-room__status">{description}</span>
-                      {status && <span className="voice-room__status">{status}</span>}
+                      <span className="voice-room__status">{status}</span>
                     </span>
                     <span className="voice-room__icons" aria-hidden="true">›</span>
                   </RowLink>
@@ -212,7 +210,7 @@ export default function VoiceRoomPage() {
       spectateScope = { geometry: query.get("geometry")!, length: Number(query.get("length")), loop: query.get("loop") === "true" };
     }
   }
-  const { available, room, overview, failed } = useVoiceRoom(viewer, query.toString());
+  const { available, room, overview, failed, busy, refresh } = useVoiceRoom(viewer, query.toString());
   const services = useFirebaseServices();
   const [filter, setFilter] = useState<CourseFilter>("all");
   const [catalog, setCatalog] = useState<IndoorCatalog | null>(null);
@@ -236,14 +234,14 @@ export default function VoiceRoomPage() {
     }
     return (
       <>
-        {failed && <Alert variant="warning">{t("stale")}</Alert>}
+        {failed && <Alert variant="warning">{t("error")}</Alert>}
         {course?.startsWith("builtin_") && (
           <Suspense fallback={null}>
             <CourseSpectateMap key={course} courseId={course} {...spectateScope} viewer={viewer} />
           </Suspense>
         )}
         {overview
-          ? <Overview overview={overview} catalog={catalog} stale={failed} filter={filter} onFilter={setFilter} live={live} />
+          ? <Overview overview={overview} catalog={catalog} filter={filter} onFilter={setFilter} live={live} />
           : <Riders room={room} emptyText={t(course ? "courseEmpty" : "empty")} />}
       </>
     );
@@ -262,6 +260,7 @@ export default function VoiceRoomPage() {
           : <Link className="voice-room__back" to={{ search: "" }}>‹ {t("overviewTitle")}</Link>)}
         <h1>{overview ? t("overviewTitle") : room?.channel?.name ?? t("title")}</h1>
         {summary && <span className="voice-room__summary" role="status">{summary}</span>}
+        {available && viewer && <Button size="sm" touchHeight loading={busy} onClick={refresh}>{t("refresh")}</Button>}
       </header>
       <div className="voice-room__body">{body()}</div>
       {room?.joinUrl && (
