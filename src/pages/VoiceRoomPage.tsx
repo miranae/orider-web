@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import "../features/voice-room/resources";
+import "../features/indoor-leaderboard/resources";
 import { indoorCourseText, loadIndoorCatalog, type IndoorCatalog } from "../features/club-preparation/indoorCourseCatalog";
 import { mt } from "../features/club-preparation/meetingText";
 import { useVoiceRoom, type CourseOverview, type VoiceRoom, type VoiceRoomRider } from "../features/voice-room/useVoiceRoom";
@@ -254,6 +255,12 @@ export default function VoiceRoomPage() {
               <CourseSpectateMap courseId={course} {...spectateScope} viewer={viewer} attempt={refreshCount} />
             </Suspense>
           </ErrorBoundary>
+        )}
+        {live && course?.startsWith("builtin_") && (
+          <LocalizedLink to={`/indoor-leaderboard?${new URLSearchParams({ course })}`}
+            className={buttonClass({ variant: "outline", touchHeight: true, wrap: true })}>
+            {t("indoorLeaderboard:open")}
+          </LocalizedLink>
         )}
         {overview
           ? <Overview overview={overview} catalog={catalog} filter={filter} onFilter={setFilter} live={live} />

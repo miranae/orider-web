@@ -1,0 +1,41 @@
+{
+  "title": "Clasificación de recorridos indoor",
+  "course": "Recorrido",
+  "segmentLabel": "Tramo",
+  "powerLabel": "Potencia",
+  "scopeLabel": "Ámbito",
+  "segment": {
+    "course": "Recorrido completo",
+    "course_leg_v1": "Un largo",
+    "first_km_v1": "Primer 1 km"
+  },
+  "power": {
+    "measured": "Potencia medida",
+    "estimated": "Potencia estimada"
+  },
+  "scope": {
+    "all": "Todos",
+    "friends": "Amigos",
+    "club": "Club"
+  },
+  "chooseClub": "Elige un club",
+  "noClub": "No perteneces a ningún club.",
+  "signIn": "Inicia sesión para ver la clasificación.",
+  "loading": "Cargando…",
+  "catalogFailed": "No se pudo cargar la lista de recorridos.",
+  "loadFailed": "No se pudo cargar la clasificación.",
+  "rateLimited": "Demasiadas solicitudes. Vuelve a intentarlo en unos momentos.",
+  "retry": "Volver a cargar",
+  "empty": "Todavía no hay marcas.",
+  "rank": "{{rank}}.º",
+  "unknownRider": "Ciclista sin nombre",
+  "me": "Yo",
+  "myRank": "Mi puesto",
+  "truncated": "Hay más de 500 amigos o miembros; solo se comparó una parte.",
+  "hint": {
+    "course": "El recorrido completo usa el tiempo en movimiento, sin paradas.",
+    "segment": "Los tramos usan el tiempo transcurrido y cuentan aunque no termines."
+  },
+  "clubsFailed": "No se pudieron cargar todos tus clubes.",
+  "open": "Clasificación del recorrido"
+}

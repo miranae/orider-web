@@ -1098,5 +1098,27 @@
     "notFinished": "Não concluiu",
     "racing": "Correndo",
     "empty": "Não há inscrições."
+  },
+  "raceSetup": {
+    "title": "Configurar corrida indoor",
+    "description": "Não pode ser alterado depois. Os ciclistas precisam de medidor de potência ou rolo inteligente.",
+    "start": "Horário da largada (de 30 segundos a 7 dias)",
+    "distance": "Distância de chegada (km, 0,1–500)",
+    "minWeight": "Peso mínimo (kg, 20–250)",
+    "maxWeight": "Peso máximo (kg, 20–250)",
+    "submit": "Configurar corrida",
+    "summary": "Largada {{start}} · Chegada {{distance}} km · Peso {{min}}–{{max}} kg",
+    "noCourse": "O encontro precisa de um percurso sem interrupções para configurar uma corrida.",
+    "loadFailed": "Não foi possível carregar a configuração da corrida.",
+    "error": {
+      "rateLimited": "Muitas solicitações. Tente novamente em instantes.",
+      "start": "Escolha uma largada entre 30 segundos e 7 dias a partir de agora.",
+      "distance": "Informe uma distância de 0,1 km a 500 km.",
+      "weight": "Informe pesos de 20 a 250 kg, com o mínimo não maior que o máximo.",
+      "invalid": "O servidor recusou a configuração. Verifique a largada e as condições de participação.",
+      "notAllowed": "Não é possível configurar uma corrida neste encontro: já configurada, encerrado, sem inscrição direta ou sem percurso pronto.",
+      "hostOnly": "Somente o organizador pode configurar.",
+      "saveFailed": "Não foi possível configurar a corrida. Tente novamente em instantes."
+    }
   }
 }

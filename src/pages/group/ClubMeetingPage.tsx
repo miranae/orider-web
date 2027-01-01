@@ -10,6 +10,7 @@ import { laraArticleId } from "@shared/laraMeetingSource";
 import MeetingSourceAuthoring from "../../features/club-preparation/MeetingSourceAuthoring";
 import { MeetingContinuation, MeetingRecordings } from "../../features/club-preparation/MeetingAftercare";
 import MeetingRaceResults from "../../features/club-preparation/MeetingRaceResults";
+import MeetingRaceSetup from "../../features/club-preparation/MeetingRaceSetup";
 import MeetingCalendar from "../../features/club-preparation/MeetingCalendar";
 import ClubMeetingAccess, { MeetingInviteResult } from "./ClubMeetingAccess";
 import type { EmbeddedMeetingInvite } from "../../features/group/meetingInviteEntry";
@@ -759,6 +760,7 @@ function ServerMeetingDetail({
   const checkingCancellation = live && cancellation && cancellation.status !== "submitting";
   const departureAllowed = !cancelled && !departure.cancelUnconfirmed && !awaitingCancellation
     && !(departureDecisionEnabled() && data.departureDecision !== undefined && error);
+  const [raceRevision, setRaceRevision] = useState(0);
   const internal = showsInternalRegistration(data);
   const external = data.registrationMode === "external";
   const sourceLink = external ? undefined : meetingSourceLink(data);
@@ -1202,8 +1204,12 @@ function ServerMeetingDetail({
               </ul>}
             </Card>
           )}
+          {data.isHost && attendanceOpen && meeting.venue === "indoor" && <MeetingRaceSetup key={data.eventId} eventId={data.eventId}
+            hasCourse={(meeting.courseTrack?.points.length ?? 0) >= 2 && (meeting.courseTrack?.segmentStarts?.length ?? 0) <= 1}
+            defaultStartMs={meetingStartMs(meeting.date, meeting.time)} defaultDistanceKm={meeting.courseTrack?.distanceKm}
+            onConfigured={() => setRaceRevision(value => value + 1)} />}
           {internal && !cancelled && meeting.venue === "indoor" && <MeetingRaceResults eventId={data.eventId} ended={completed}
-            refreshKey={JSON.stringify([data.completion?.state, data.snapshotSignalVersion])} />}
+            refreshKey={JSON.stringify([data.completion?.state, data.snapshotSignalVersion, raceRevision])} />}
           {(extraJoins || meeting.parking || meeting.weather || meeting.fee > 0) && <Card className="cp-preparation-panel">
             <h2>{clubText("clubMeetingPageCopy.meeting_and_preparation")}</h2>
             {extraJoins && meeting.joins.map((join) => (

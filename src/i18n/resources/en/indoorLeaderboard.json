@@ -1,0 +1,41 @@
+{
+  "title": "Indoor course rankings",
+  "course": "Course",
+  "segmentLabel": "Segment",
+  "powerLabel": "Power",
+  "scopeLabel": "Scope",
+  "segment": {
+    "course": "Full course",
+    "course_leg_v1": "One leg",
+    "first_km_v1": "First 1 km"
+  },
+  "power": {
+    "measured": "Measured power",
+    "estimated": "Estimated power"
+  },
+  "scope": {
+    "all": "Everyone",
+    "friends": "Friends",
+    "club": "Club"
+  },
+  "chooseClub": "Choose a club",
+  "noClub": "You have not joined a club.",
+  "signIn": "Sign in to see rankings.",
+  "loading": "Loading…",
+  "catalogFailed": "Could not load the course list.",
+  "loadFailed": "Could not load the rankings.",
+  "rateLimited": "Too many requests. Please try again in a moment.",
+  "retry": "Try again",
+  "empty": "No records yet.",
+  "rank": "#{{rank}}",
+  "unknownRider": "Unnamed rider",
+  "me": "Me",
+  "myRank": "My rank",
+  "truncated": "More than 500 friends or members, so only some were compared.",
+  "hint": {
+    "course": "Full course uses moving time, excluding stops.",
+    "segment": "Segments use elapsed time and count even without finishing."
+  },
+  "clubsFailed": "Could not load all of your clubs.",
+  "open": "Course rankings"
+}
