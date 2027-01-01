@@ -36,6 +36,7 @@
     "progressFetchingNoCount": "Stravaでアクティビティ一覧を確認しています。",
     "imported": "インポート済み",
     "skipped": "スキップ(重複)",
+    "otherAccountStreams": "別のアカウントにあるもの：{{count}}件",
     "tip": "このページを離れても大丈夫です。インポートはサーバーで自動的に進み、完了するとプロフィールで確認できます。",
     "retry": "再試行",
     "backToStart": "最初に戻る",

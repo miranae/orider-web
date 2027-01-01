@@ -119,6 +119,31 @@ describe("MigrationPage", () => {
     });
   });
 
+  it.each([
+    [2, true],
+    [0, false],
+    [undefined, false],
+  ])("shows the other-account exclusion count only when positive (%s)", async (otherAccountStreams, shown) => {
+    renderWithProviders(<MigrationPage />, {
+      authenticated: true,
+      profile: {
+        stravaConnected: true,
+        migration: {
+          status: "RUNNING",
+          progress: {
+            totalActivities: 10, importedActivities: 5, skippedActivities: 0, currentPage: 1,
+            startedAt: Date.now(), updatedAt: Date.now(), queuePosition: null, waitUntil: null,
+            otherAccountStreams,
+          },
+          report: null,
+        },
+      },
+    });
+    await screen.findByRole("button", { name: "취소하기" });
+    expect(screen.queryByText(/다른 계정에 있음/) !== null).toBe(shown);
+    if (shown) expect(screen.getByText("다른 계정에 있음 2건")).toBeInTheDocument();
+  });
+
   function renderReport(withReport = true) {
     renderWithProviders(<MigrationPage />, {
       authenticated: true,
