@@ -413,6 +413,12 @@ function MigrationSession({ auth }: { auth: AuthContextValue }) {
                 </div>
               )}
 
+              {(progress?.otherAccountStreams ?? 0) > 0 && (
+                <p className="text-[length:var(--fs-sm)] text-[var(--ink-2)]">
+                  {t("userMigration.otherAccountStreams", { count: progress?.otherAccountStreams })}
+                </p>
+              )}
+
               {/* Tip */}
               {migrationStatus !== "FAILED" && (
                 <div className="rounded-[var(--r-xl)] border px-4 py-3 text-[length:var(--fs-sm)] max-w-md mx-auto text-left flex items-start gap-2.5" style={{ background: "color-mix(in oklch, var(--aqua) 10%, var(--bg-1))", borderColor: "color-mix(in oklch, var(--aqua) 30%, var(--line-soft))", color: "var(--ink-1)" }}>

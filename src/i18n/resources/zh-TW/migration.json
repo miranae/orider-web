@@ -36,6 +36,7 @@
     "progressFetchingNoCount": "正在確認 Strava 上的活動列表。",
     "imported": "已匯入",
     "skipped": "已略過（重複）",
+    "otherAccountStreams": "位於其他帳號：{{count}} 筆",
     "tip": "可以離開此頁面。匯入會在伺服器上自動進行，完成後可在個人檔案中查看。",
     "retry": "再試一次",
     "backToStart": "回到起點",
