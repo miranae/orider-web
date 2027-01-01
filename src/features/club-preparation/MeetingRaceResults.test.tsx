@@ -1,0 +1,90 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import MeetingRaceResults from "./MeetingRaceResults";
+
+const m = vi.hoisted(() => ({ call: vi.fn(), services: { functions: {}, firestore: {}, auth: { currentUser: null } } }));
+vi.mock("firebase/functions", () => ({ httpsCallable: () => m.call }));
+vi.mock("../../contexts/FirebaseServicesContext", () => ({ useFirebaseServices: () => m.services }));
+vi.mock("../../services/errorLogger", () => ({ logClientError: vi.fn() }));
+vi.mock("../../services/publicProfiles", () => ({
+  getPublicUserProfiles: async () => new Map([["a", { nickname: "가" }], ["b", { nickname: "나" }]]),
+}));
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (key: string, values?: { rank: number }) => values ? `${key}:${values.rank}` : key }),
+}));
+
+describe("MeetingRaceResults", () => {
+  beforeEach(() => { m.call.mockReset(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  const response = (entries: object[], serverTimeMs = 900_000, startAtMs = 1000) =>
+    ({ data: { config: { startAtMs }, serverTimeMs, entries } });
+
+  it.each([["CONFIRMED", "confirmed"], ["PROVISIONAL", "review"]])("shows a %s record that needed review as %s", async (status, shown) => {
+    m.call.mockResolvedValue(response([{ userId: "a", status, rank: 1, finishAtMs: 66_000, reviewRequired: true }]));
+    render(<MeetingRaceResults eventId="e1" ended refreshKey="" />);
+    expect((await screen.findByRole("listitem")).textContent).toContain(`raceResults.${shown}`);
+  });
+
+  it("reads again once the start time passes, even beyond the timer limit", async () => {
+    vi.useFakeTimers();
+    const wait = 2 ** 31 + 5000;
+    m.call.mockResolvedValueOnce(response([], 0, wait)).mockResolvedValue(response([{ userId: "a", status: "RIDING", rank: null }], wait, wait));
+    render(<MeetingRaceResults eventId="e1" ended={false} refreshKey="" />);
+    await act(() => vi.advanceTimersByTimeAsync(wait - 1));
+    expect(m.call).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("listitem")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(m.call).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("listitem").textContent).toContain("raceResults.racing");
+  });
+
+  it("drops the pending start-time read when unmounted", async () => {
+    vi.useFakeTimers();
+    m.call.mockResolvedValue(response([], 0, 5000));
+    const view = render(<MeetingRaceResults eventId="e1" ended={false} refreshKey="" />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    view.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("reads again on refresh and keeps the shown result if that fails", async () => {
+    m.call.mockResolvedValueOnce(response([{ userId: "a", status: "RIDING", rank: null }]))
+      .mockResolvedValueOnce(response([{ userId: "a", status: "CONFIRMED", rank: 1, finishAtMs: 66_000 }]))
+      .mockRejectedValue(new Error("offline"));
+    render(<MeetingRaceResults eventId="e1" ended={false} refreshKey="" />);
+    const button = await screen.findByRole("button");
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.getByRole("listitem").textContent).toContain("raceResults.confirmed"));
+    expect(m.call).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(m.call).toHaveBeenCalledTimes(3);
+    expect(screen.getByRole("listitem").textContent).toContain("raceResults.confirmed");
+  });
+
+  it("orders finishers by rank with their time and lists the rest after", async () => {
+    m.call.mockResolvedValue({ data: { config: { startAtMs: 1000 }, serverTimeMs: 900_000, entries: [
+      { userId: "c", status: "RIDING", rank: null },
+      { userId: "b", status: "PROVISIONAL", rank: 2, finishAtMs: 126_000 },
+      { userId: "a", status: "CONFIRMED", rank: 1, finishAtMs: 66_000 },
+    ] } });
+    render(<MeetingRaceResults eventId="e1" ended refreshKey="" />);
+    const rows = await screen.findAllByRole("listitem");
+    expect(rows.map(row => row.textContent)).toEqual([
+      "raceResults.rank:1 · 가 · 1:05 · raceResults.confirmed",
+      "raceResults.rank:2 · 나 · 2:05 · raceResults.provisional",
+      "raceResults.unknownRider · raceResults.notFinished",
+    ]);
+  });
+
+  it("shows nothing when the meeting has no race", async () => {
+    m.call.mockRejectedValue(Object.assign(new Error("none"), { code: "functions/not-found" }));
+    const view = render(<MeetingRaceResults eventId="e1" ended refreshKey="" />);
+    await waitFor(() => expect(m.call).toHaveBeenCalled());
+    expect(view.container.textContent).toBe("");
+  });
+});

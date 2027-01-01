@@ -442,6 +442,7 @@
   "src/features/club-preparation/MeetingInviteShare.tsx",
   "src/features/club-preparation/MeetingPeople.tsx",
   "src/features/club-preparation/MeetingPlaceMaps.tsx",
+  "src/features/club-preparation/MeetingRaceResults.tsx",
   "src/features/club-preparation/MeetingRecruitmentControls.tsx",
   "src/features/club-preparation/MeetingSegments.tsx",
   "src/features/club-preparation/MeetingSourceAuthoring.tsx",

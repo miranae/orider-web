@@ -1085,5 +1085,17 @@
   "볼거리": "Pontos de interesse",
   "코스 소개를 불러오지 못했어요.": "Não foi possível carregar a descrição da rota.",
   "코스 소개 다시 불러오기": "Recarregar a descrição da rota",
-  "코스 소개를 불러오고 있어요.": "Carregando a descrição da rota…"
+  "코스 소개를 불러오고 있어요.": "Carregando a descrição da rota…",
+  "raceResults": {
+    "title": "Resultados da corrida",
+    "rank": "{{rank}}º",
+    "unknownRider": "Ciclista sem nome",
+    "confirmed": "Confirmado",
+    "provisional": "Provisório",
+    "review": "Em análise",
+    "disqualified": "Desclassificado",
+    "notFinished": "Não concluiu",
+    "racing": "Correndo",
+    "empty": "Não há inscrições."
+  }
 }
