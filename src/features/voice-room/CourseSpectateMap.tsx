@@ -76,6 +76,9 @@ export default function CourseSpectateMap({ courseId, geometry, length, loop, vi
   const [denied, setDenied] = useState(false);
   // 다시 보이면 구독을 새로 하므로 거절 상태도 다시 판단한다.
   useEffect(() => setDenied(false), [courseId, visible]);
+  // 숨긴 화면(<Activity>)은 지도를 파괴하지만 "이미 경로에 맞춤" 기억은 남긴다. 다시 보일 때 지도를 새로 만든다.
+  const [mapGeneration, setMapGeneration] = useState(0);
+  useEffect(() => setMapGeneration(generation => generation + 1), []);
   const frame = useWorldEvent(enabled && visible ? { courseId, geometry, length, loop } : undefined,
     viewer, undefined, undefined, false, true, undefined, () => setDenied(true));
   const path = useMemo(() => course ? [course.points.map(point => [point.lat, point.lon] as [number, number])] : [], [course]);
@@ -85,7 +88,7 @@ export default function CourseSpectateMap({ courseId, geometry, length, loop, vi
     .map(marker => ({ ...worldLocation(marker), rideKind: undefined }));
   return (
     <section className="voice-room__map" aria-label={t("mapLabel", { course: course.name })}>
-      <EventMap key={courseId} locations={locations} courseLatlngs={path} participantDisplay="none"
+      <EventMap key={`${courseId}:${mapGeneration}`} locations={locations} courseLatlngs={path} participantDisplay="none"
         selectedUid={null} onSelectParticipant={() => {}}
         onLogError={(source, error, context) => logClientError(source, error, context, services, viewer)} />
     </section>

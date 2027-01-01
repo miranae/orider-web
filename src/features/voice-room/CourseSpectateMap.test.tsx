@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { act, render, screen } from "@testing-library/react";
+import { Activity, useState } from "react";
 import type { User } from "firebase/auth";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetRuntimeConfigForTests } from "../../services/runtimeConfig";
@@ -23,10 +24,14 @@ vi.mock("../club-preparation/indoorCourseCatalog", async importOriginal => ({
   ...await importOriginal<typeof import("../club-preparation/indoorCourseCatalog")>(),
   loadIndoorCatalog: catalog.load, loadIndoorCoursePlan: catalog.plan,
 }));
-const map = vi.hoisted(() => ({ props: null as null | {
+const map = vi.hoisted(() => ({ mounts: 0, props: null as null | {
   locations: { uid: string; lat: number; lng: number; rideKind?: string }[]; courseLatlngs: unknown[]; participantDisplay: string;
 } }));
-vi.mock("../../components/event/EventMap", () => ({ default: (props: NonNullable<typeof map.props>) => { map.props = props; return <div data-testid="map" />; } }));
+vi.mock("../../components/event/EventMap", () => ({ default: (props: NonNullable<typeof map.props>) => {
+  useState(() => ++map.mounts);
+  map.props = props;
+  return <div data-testid="map" />;
+} }));
 
 const viewer = { uid: "me" } as User;
 // 관전 프레임의 행은 계정 ID 없이 임의 값만 갖는다.
@@ -57,6 +62,19 @@ describe("CourseSpectateMap", () => {
     expect(map.props!.participantDisplay).toBe("none");
     expect(map.props!.locations.map(location => [location.uid, location.rideKind])).toEqual([["anon-a", undefined], ["anon-b", undefined]]);
     expect(map.props!.locations[1]!.lat).toBeCloseTo(37.005, 4);
+  });
+
+  it("숨겼다 다시 보이면 지도를 새로 만들어 코스에 다시 맞춘다", async () => {
+    const hidden = (mode: "visible" | "hidden") => <Activity mode={mode}>{element()}</Activity>;
+    const view = render(hidden("visible"));
+    await settle();
+    const first = map.mounts;
+    view.rerender(hidden("hidden"));
+    await settle();
+    view.rerender(hidden("visible"));
+    await settle();
+    expect(map.mounts).toBeGreaterThan(first);
+    expect(screen.getByTestId("map")).toBeInTheDocument();
   });
 
   it("경로를 못 읽으면 지도 없이 두고 구독하지 않는다", async () => {
