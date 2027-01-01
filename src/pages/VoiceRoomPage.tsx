@@ -10,7 +10,7 @@ import { LocalizedLink } from "../components/LocalizedLink";
 import SignInRequired from "../components/SignInRequired";
 import TabNav from "../components/TabNav";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
-import { Alert, Card, Stack, Text, buttonClass } from "../theme/components";
+import { Alert, Button, Card, Stack, Text, buttonClass } from "../theme/components";
 import "./VoiceRoomPage.css";
 
 const AVATAR_COLORS = ["#3b48c8", "#1f6f45", "#8a5a00", "#a0336b", "#2f6d7a"];
@@ -99,10 +99,9 @@ function countByCourse(items: CourseOverview["courses"]) {
 }
 
 /** 대상은 공식 실내 코스다. 링크는 쿼리만 바꿔, 웹과 앱 웹뷰 모두 같은 화면 안에서 이동한다. */
-function Overview({ overview, catalog, stale, filter, onFilter }: {
+function Overview({ overview, catalog, filter, onFilter }: {
   overview: CourseOverview;
   catalog: IndoorCatalog | null;
-  stale: boolean;
   filter: CourseFilter;
   onFilter: (filter: CourseFilter) => void;
 }) {
@@ -128,8 +127,7 @@ function Overview({ overview, catalog, stale, filter, onFilter }: {
           <ul className="voice-room__list">
             {rows.map(({ course, riderCount, voiceCount }) => {
               const { name, description } = indoorCourseText(course, i18n.language, mt);
-              // 갱신에 실패한 동안에는 0명을 사실처럼 보이지 않는다.
-              const status = stale && riderCount === 0 ? "" : [
+              const status = [
                 t("overviewNow", { total: riderCount }),
                 ...(voiceCount !== null ? [t("voiceCount", { total: voiceCount })] : []),
               ].join(" · ");
@@ -141,7 +139,7 @@ function Overview({ overview, catalog, stale, filter, onFilter }: {
                     <span className="voice-room__who">
                       <span className="voice-room__name">{name}</span>
                       <span className="voice-room__status">{description}</span>
-                      {status && <span className="voice-room__status">{status}</span>}
+                      <span className="voice-room__status">{status}</span>
                     </span>
                     <span className="voice-room__icons" aria-hidden="true">›</span>
                   </Link>
@@ -199,7 +197,7 @@ export default function VoiceRoomPage() {
     const scope = ["geometry", "length", "loop"].map(key => [key, params.get(key) ?? ""] as const);
     if (scope.every(([, value]) => value)) scope.forEach(([key, value]) => query.set(key, value));
   }
-  const { available, room, overview, failed } = useVoiceRoom(viewer, query.toString());
+  const { available, room, overview, failed, busy, refresh } = useVoiceRoom(viewer, query.toString());
   const services = useFirebaseServices();
   const [filter, setFilter] = useState<CourseFilter>("all");
   const [catalog, setCatalog] = useState<IndoorCatalog | null>(null);
@@ -223,9 +221,9 @@ export default function VoiceRoomPage() {
     }
     return (
       <>
-        {failed && <Alert variant="warning">{t("stale")}</Alert>}
+        {failed && <Alert variant="warning">{t("error")}</Alert>}
         {overview
-          ? <Overview overview={overview} catalog={catalog} stale={failed} filter={filter} onFilter={setFilter} />
+          ? <Overview overview={overview} catalog={catalog} filter={filter} onFilter={setFilter} />
           : <Riders room={room} emptyText={t(course ? "courseEmpty" : "empty")} />}
       </>
     );
@@ -242,6 +240,7 @@ export default function VoiceRoomPage() {
         {course && <Link className="voice-room__back" to={{ search: "" }}>‹ {t("overviewTitle")}</Link>}
         <h1>{overview ? t("overviewTitle") : room?.channel?.name ?? t("title")}</h1>
         {summary && <span className="voice-room__summary" role="status">{summary}</span>}
+        {available && viewer && <Button size="sm" touchHeight loading={busy} onClick={refresh}>{t("refresh")}</Button>}
       </header>
       <div className="voice-room__body">{body()}</div>
       {room?.joinUrl && (
