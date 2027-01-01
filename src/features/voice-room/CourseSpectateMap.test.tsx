@@ -112,6 +112,17 @@ describe("CourseSpectateMap", () => {
     expect(screen.queryByTestId("map")).not.toBeInTheDocument();
   });
 
+  it("거절된 뒤 다른 방으로 바꾸면 다시 시도한다", async () => {
+    const room = (geometry: string) => <CourseSpectateMap courseId="builtin_namsan" geometry={geometry} length="2000" loop="true" viewer={viewer} />;
+    const view = render(room("a"));
+    await settle();
+    act(() => world.deny(4003));
+    expect(screen.queryByTestId("map")).not.toBeInTheDocument();
+    view.rerender(room("b"));
+    await settle();
+    expect(screen.getByTestId("map")).toBeInTheDocument();
+  });
+
   it("가려지면 구독을 닫고, 거절된 지도는 다시 보일 때 새로 시도한다", async () => {
     const view = render(element());
     await settle();

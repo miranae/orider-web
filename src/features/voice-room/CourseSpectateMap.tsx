@@ -75,7 +75,7 @@ export default function CourseSpectateMap({ courseId, geometry, length, loop, vi
   const enabled = course !== null && (isProductionWorldEventEnabled() || isLocalWorldEventEnabled());
   const [denied, setDenied] = useState(false);
   // 다시 보이면 구독을 새로 하므로 거절 상태도 다시 판단한다.
-  useEffect(() => setDenied(false), [courseId, visible]);
+  useEffect(() => setDenied(false), [courseId, geometry, length, loop, visible]);
   // 숨긴 화면(<Activity>)은 지도를 파괴하지만 "이미 경로에 맞춤" 기억은 남긴다. 다시 보일 때 지도를 새로 만든다.
   const [mapGeneration, setMapGeneration] = useState(0);
   useEffect(() => setMapGeneration(generation => generation + 1), []);

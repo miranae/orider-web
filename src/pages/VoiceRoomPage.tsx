@@ -6,6 +6,7 @@ import { indoorCourseText, loadIndoorCatalog, type IndoorCatalog } from "../feat
 import { mt } from "../features/club-preparation/meetingText";
 import { useVoiceRoom, type CourseOverview, type VoiceRoom, type VoiceRoomRider } from "../features/voice-room/useVoiceRoom";
 import { useAuth } from "../contexts/AuthContext";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { LocalizedLink } from "../components/LocalizedLink";
 import SignInRequired from "../components/SignInRequired";
 import TabNav from "../components/TabNav";
@@ -244,10 +245,13 @@ export default function VoiceRoomPage() {
     return (
       <>
         {failed && <Alert variant="warning">{t("error")}</Alert>}
+        {/* 지도는 부가 요소다. 불러오지 못해도 라이더 목록과 참여 버튼은 남긴다. */}
         {course?.startsWith("builtin_") && (
-          <Suspense fallback={null}>
-            <CourseSpectateMap key={course} courseId={course} {...spectateScope} viewer={viewer} attempt={refreshCount} />
-          </Suspense>
+          <ErrorBoundary key={course} fallback={() => null}>
+            <Suspense fallback={null}>
+              <CourseSpectateMap courseId={course} {...spectateScope} viewer={viewer} attempt={refreshCount} />
+            </Suspense>
+          </ErrorBoundary>
         )}
         {overview
           ? <Overview overview={overview} catalog={catalog} filter={filter} onFilter={setFilter} live={live} />
