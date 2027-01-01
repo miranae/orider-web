@@ -1,9 +1,12 @@
 import { standaloneText } from "../../i18n/standaloneText";
 import { useEffect, useRef, useState } from "react";
-import { Clipboard, Download, MessageSquareText, Pencil } from "lucide-react";
+import { Clipboard, Download, MessageSquareText, Pencil, Share2 } from "lucide-react";
 import { LocalizedLink } from "../LocalizedLink";
-import { useEmbeddedNavigation } from "../../embedded/EmbeddedNavigationContext";
-import { Button, IconButton, Input, Textarea, buttonClass } from "../../theme/components";
+import { useAuth } from "../../contexts/AuthContext";
+import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
+import { MAX_SHARE_IMAGE_BYTES, useEmbeddedShareImage } from "../../embedded/shareImage";
+import { fitRecapSharePng } from "../recap/recapShareCanvas";
+import { Alert, Button, IconButton, Input, Textarea, buttonClass } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 
 export interface RecipePublicCard {
@@ -45,7 +48,12 @@ export function RecipeShareCard({ card, language, ready, onError }: {
   card: RecipePublicCard; language: string; ready: boolean; onError: (action: "copy" | "export") => void;
 }) {
   // 앱 안(임베드)에서는 앱이 열 수 없는 게시판 글쓰기로 보내지 않는다(#1922).
-  const inApp = useEmbeddedNavigation() !== null;
+  const inApp = useEmbeddedMode();
+  // 앱 웹뷰는 `<a download>` 를 오류 없이 무시한다. 앱에서는 호스트가 여는 공유 창으로만 내보낸다.
+  const hostShare = useEmbeddedShareImage();
+  const { user } = useAuth();
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [draft, setDraft] = useState(card);
   const [editing, setEditing] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -96,11 +104,16 @@ export function RecipeShareCard({ card, language, ready, onError }: {
       if (!context) throw new Error("Canvas unavailable");
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Export failed")), "image/png"));
+      if (inApp) {
+        if (!hostShare || !user) throw new Error("App image share unavailable");
+        await hostShare(await fitRecapSharePng(blob, MAX_SHARE_IMAGE_BYTES), user.uid, () => mounted.current);
+        return;
+      }
       const link = document.createElement("a");
       const fileUrl = URL.createObjectURL(blob);
       link.href = fileUrl; link.download = "orider-ride-highlight.png"; link.click();
       window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
-    } catch { onError("export"); }
+    } catch { if (mounted.current) onError("export"); }
     finally { if (url) URL.revokeObjectURL(url); setSaving(false); }
   };
   // SVG text is escaped by React. Fixed line limits also keep PNG and live preview identical.
@@ -145,9 +158,10 @@ export function RecipeShareCard({ card, language, ready, onError }: {
       <p className="text-[length:var(--fs-xs)]" style={{ color: "var(--ink-3)" }}>{standaloneText(language, "recipe_share_check_that_your_edits_contain_no")}</p>
     </div>}
     {!contentFits && <p role="alert" className="text-[length:var(--fs-sm)]" style={{ color: "var(--rose)" }}>{standaloneText(language, "recipe_share_keep_the_title_within_2_lines")}</p>}
+    {inApp && ready && !hostShare && <Alert variant="info">{standaloneText(language, "recipe_share_app_update_needed")}</Alert>}
     <div className="recipe-share-actions flex flex-wrap gap-2">
       <Button wrap size="sm" variant="secondary" disabled={!valid} leadingIcon={<Clipboard size={ICON_SIZE.md} />} onClick={() => void copy()}>{copied ? (standaloneText(language, "recipe_share_copied")) : (standaloneText(language, "recipe_share_copy_caption"))}</Button>
-      <Button wrap size="sm" variant="secondary" disabled={!valid} loading={saving} leadingIcon={<Download size={ICON_SIZE.md} />} onClick={() => void download()}>{standaloneText(language, "recipe_share_save_png")}</Button>
+      {(!inApp || hostShare) && <Button wrap size="sm" variant="secondary" disabled={!valid} loading={saving} leadingIcon={inApp ? <Share2 size={ICON_SIZE.md} /> : <Download size={ICON_SIZE.md} />} onClick={() => void download()}>{standaloneText(language, inApp ? "recipe_share_share_image" : "recipe_share_save_png")}</Button>}
       {valid && !inApp && <LocalizedLink data-testid="E6-2-1" to="/community/board/write" state={{ postTemplate: { title, body: text } }} className={buttonClass({ variant: "primary", size: "sm", wrap: true })}><MessageSquareText size={ICON_SIZE.sm} />{standaloneText(language, "recipe_share_share_as_post")}</LocalizedLink>}
     </div>
   </div>;

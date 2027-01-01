@@ -162,6 +162,7 @@
     "note": "略過的課表會自動重新計算。"
   },
   "buttons": {
+    "icsInBrowser": "在瀏覽器匯出行事曆",
     "ics": "匯出行事曆",
     "reroll": "重新產生",
     "goalReset": "重新設定目標",

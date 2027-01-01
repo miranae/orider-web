@@ -112,6 +112,9 @@ describe("EventDashboardPage read failures", () => {
     render(<EmbeddedNavigationContext.Provider value={() => {}}><EventDashboardPage /></EmbeddedNavigationContext.Provider>);
     fireEvent.click(await screen.findByRole("button", { name: "← title" }));
     expect(navigate).toHaveBeenCalledWith("/event/event-1", { replace: true });
+    const spectator = screen.getByRole("link", { name: "action.spectatorView" });
+    expect(spectator).toHaveAttribute("data-embedded-open-external");
+    expect(new URL(spectator.getAttribute("href")!).pathname).toBe("/ko/live/event-1");
   });
 
   it("rereads linked courses only when the event's course information changes", async () => {
@@ -256,7 +259,7 @@ describe("EventDashboardPage read failures", () => {
   });
   it("shows the spectator view as an icon-only header action on the private dashboard", async () => {
     render(<EventDashboardPage />);
-    const spectator = await screen.findByRole("button", { name: "action.spectatorView" });
+    const spectator = await screen.findByRole("link", { name: "action.spectatorView" });
     expect(spectator).toHaveClass("ds-btn--icon-only");
     expect(spectator).toHaveAttribute("title", "action.spectatorView");
     expect(spectator).toHaveTextContent("");

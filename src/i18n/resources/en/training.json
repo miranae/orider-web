@@ -162,6 +162,7 @@
     "note": "Skipped workouts will be automatically recalculated."
   },
   "buttons": {
+    "icsInBrowser": "Export calendar in browser",
     "ics": "Export calendar",
     "reroll": "Regenerate",
     "goalReset": "Reset Goal",

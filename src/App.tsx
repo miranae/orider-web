@@ -283,6 +283,8 @@ export function AppRoutes() {
           <Route path="group/:groupId/members" element={<LegacyRedirect to="/club/:groupId/members" />} />
           <Route path="group/:groupId/settings" element={<LegacyRedirect to="/club/:groupId/settings" />} />
           <Route path="courses" element={<LegacyRedirect to="/explore/courses" />} />
+          {/* 앱이 브라우저로 여는 진입 주소 — `/course/` 는 앱 링크라 앱이 다시 받는다. 서버 리디렉션으로 바꾸지 않는다. */}
+          <Route path="courses/:courseId" element={<LegacyRedirect to="/course/:courseId" />} />
           <Route path="explore" element={<LegacyRedirect to="/explore/segments" />} />
           <Route path="discover" element={<LegacyRedirect to="/explore/courses" />} />
           <Route path="leaderboard" element={<LegacyRedirect to="/explore/segments" />} />

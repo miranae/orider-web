@@ -1,3 +1,4 @@
+import { publicPageUrl } from "../features/share/publicPageUrl";
 import { planCalendarDate } from "@shared/training/planDate";
 import SportFilterTabs from "../components/mobile/SportFilterTabs";
 import { createYearReadSession } from "../hooks/yearActivitiesRead";
@@ -1329,7 +1330,7 @@ export default function AthletePage({ meUserId, ownTabs: requestedOwnTabs }: { m
             {/* 프로필 공유도 연필 옆 작은 아이콘으로 — 이름 아래 글자 버튼 줄을 두지 않는다. */}
             {isOwnProfile && (
               <IconButton data-testid="P0-0-3" variant="ghost" size="sm" icon={<Share2 size={ICON_SIZE.sm} />} aria-label={t("self.share")} title={t("self.share")}
-                onClick={() => { void navigator.clipboard.writeText(`${window.location.origin}${location.pathname.replace(/athlete\/me$/, `athlete/${userId}`)}`).then(() => showToast(t("self.shared"))).catch(() => showToast(t("self.shareFailed"), "error")); }} />
+                onClick={() => { void navigator.clipboard.writeText(publicPageUrl(window.location.href, `/athlete/${encodeURIComponent(userId ?? "")}`)).then(() => showToast(t("self.shared"))).catch(() => showToast(t("self.shareFailed"), "error")); }} />
             )}
           </div>
           {profileForPage?.bio && <Text as="p" variant="body" tone="secondary">{profileForPage.bio}</Text>}

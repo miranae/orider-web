@@ -3,6 +3,7 @@ import { Route, Routes, useLocation } from "react-router-dom";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import { RecipeShareCard } from "./RecipeShareCard";
 import { EmbeddedNavigationContext } from "../../embedded/EmbeddedNavigationContext";
+import { EmbeddedShareImageContext } from "../../embedded/shareImage";
 
 const card = { title: "꾸준함이 만든 한 주", body: "4번의 라이딩, 186km. 나만의 리듬을 찾았습니다.", footer: "위치·민감 지표 제외" };
 function Destination() { return <pre data-testid="post-state">{JSON.stringify(useLocation().state)}</pre>; }
@@ -98,9 +99,55 @@ it("keeps copy editing labeled and action icons separate from captions", () => {
   expect(copy.querySelector(".ds-btn__label svg")).toBeNull();
 });
 
-// #1922 — 앱 안(임베드)에서는 실제 결과여도 앱이 열 수 없는 게시판 글쓰기로 보내지 않는다. 복사·저장은 그대로.
-it("keeps copy and save but drops the board post link inside the app", () => {
-  renderWithProviders(<EmbeddedNavigationContext.Provider value={() => {}}><RecipeShareCard card={card} language="ko" ready onError={vi.fn()} /></EmbeddedNavigationContext.Provider>);
+type HostShare = (file: Blob, uid: string, isCurrent: () => boolean) => Promise<void>;
+function showInApp(hostShare: HostShare | null, onError = vi.fn()) {
+  const view = renderWithProviders(<EmbeddedNavigationContext.Provider value={() => {}}>
+    <EmbeddedShareImageContext.Provider value={hostShare}><RecipeShareCard card={card} language="ko" ready onError={onError} /></EmbeddedShareImageContext.Provider>
+  </EmbeddedNavigationContext.Provider>, { authenticated: true });
+  return { ...view, onError };
+}
+
+describe("saving the card", () => {
+  const png = new Blob(["card"], { type: "image/png" });
+  let anchorClick: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    vi.stubGlobal("Image", class { onload: (() => void) | null = null; set src(_: string) { queueMicrotask(() => this.onload?.()); } });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: vi.fn() } as never);
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done) => done(png));
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:card");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    anchorClick = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+  });
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it("downloads a file in a browser", async () => {
+    renderWithProviders(<RecipeShareCard card={card} language="ko" ready onError={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "PNG 저장" }));
+    await waitFor(() => expect(anchorClick).toHaveBeenCalledOnce());
+  });
+
+  it("hands the PNG to the app instead of a download its web view ignores", async () => {
+    const hostShare = vi.fn<HostShare>(async () => undefined);
+    const { onError } = showInApp(hostShare);
+    fireEvent.click(screen.getByRole("button", { name: "공유하기" }));
+    await waitFor(() => expect(hostShare).toHaveBeenCalledExactlyOnceWith(png, "test-uid", expect.any(Function)));
+    expect(anchorClick).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed app hand-off", async () => {
+    const { onError } = showInApp(vi.fn<HostShare>(async () => { throw new Error("upload"); }));
+    fireEvent.click(screen.getByRole("button", { name: "공유하기" }));
+    await waitFor(() => expect(onError).toHaveBeenCalledExactlyOnceWith("export"));
+  });
+});
+
+// #1922 — 앱 안(임베드)에서는 실제 결과여도 앱이 열 수 없는 게시판 글쓰기로 보내지 않는다.
+it("drops the board post link in the app and asks for an update when the app cannot receive images", () => {
+  showInApp(null);
   expect(screen.queryByTestId("E6-2-1")).toBeNull();
-  expect(screen.getByRole("button", { name: /PNG 저장/ })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "공유 문구 복사" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "PNG 저장" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "공유하기" })).toBeNull();
+  expect(screen.getByText(/앱을 최신 버전으로 업데이트/)).toBeInTheDocument();
 });

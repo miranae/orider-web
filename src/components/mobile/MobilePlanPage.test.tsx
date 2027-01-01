@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
+import { EmbeddedNavigationContext } from "../../embedded/EmbeddedNavigationContext";
 import MobilePlanPage from "./MobilePlanPage";
 
 describe("MobilePlanPage 계획 관리", () => {
@@ -22,6 +23,18 @@ describe("MobilePlanPage 계획 관리", () => {
     fireEvent.click(within(panel).getByRole("button", { name: "재생성" }));
     expect(actions.onReroll).toHaveBeenCalledOnce();
     expect(panel).not.toBeVisible();
+  });
+
+  it("앱 안에서는 캘린더 파일 대신 일반 계획 주소를 외부 브라우저로 연다", () => {
+    const onIcsExport = vi.fn();
+    renderWithProviders(<EmbeddedNavigationContext.Provider value={() => {}}>
+      <MobilePlanPage currentWeek={null} weekLabel="이번 주" goalTitle="목표 라이드" goalDiscipline="run" onIcsExport={onIcsExport} />
+    </EmbeddedNavigationContext.Provider>);
+    fireEvent.click(screen.getByRole("button", { name: "계획 관리" }));
+    const link = screen.getByRole("link", { name: "브라우저에서 캘린더 내보내기" });
+    expect(link).toHaveAttribute("data-embedded-open-external");
+    expect(link.getAttribute("href")).toMatch(/\/ko\/coach\/plan\?sport=run$/);
+    expect(screen.queryByRole("button", { name: "캘린더 내보내기" })).toBeNull();
   });
 
   it("관리 동작이 없으면 ⋯ 도, 빈 계획 관리 줄도 그리지 않고 운동 계획 머리 줄도 없다", () => {

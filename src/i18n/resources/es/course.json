@@ -106,6 +106,7 @@
   "button.rideCourse": "Rodar esta ruta",
   "button.saveToMyCourses": "Guardar en mis rutas",
   "button.export": "GPX",
+  "button.exportInBrowser": "Descargar GPX en el navegador",
   "button.simulate": "Simulador",
   "button.addPhoto": "Añadir foto",
   "button.uploadingPhoto": "Subiendo…",
