@@ -32,6 +32,12 @@ function run(command, args, retry = false) {
 
 const ms = duration => Number.isFinite(duration) ? `${Math.round(duration)} ms` : "측정값 없음";
 
+function record(entry) {
+  const line = entry.replace(/[\r\n]/gu, " ");
+  console.log(line);
+  appendFileSync(commentFile, `${line.replaceAll("`", "ʼ")}\n`);
+}
+
 function runGate() {
   const initial = run(script, filters);
   if (initial.status === 0) return 0;
@@ -43,7 +49,7 @@ function runGate() {
 
   writeFileSync(commentFile, "### Vitest 시간 초과 재시도\n\n```text\n");
   let passed = true;
-  for (const { file, project, tests } of initial.report) {
+  for (const { file, project, tests, unstarted } of initial.report) {
     // Drop --changed/--passWithNoTests and run one failed file in its original project.
     const projectFilter = project ? [`--project=${project}`] : [];
     const start = performance.now();
@@ -51,6 +57,12 @@ function runGate() {
     const fileDuration = performance.now() - start;
     const sameModule = result.report?.file === file && result.report.project === project;
     if (result.status !== 0 || !sameModule) passed = false;
+    if (unstarted) {
+      const filePassed = result.status === 0 && sameModule
+        && Object.values(result.report.tests).every(test => test.state === "passed" || test.state === "skipped");
+      if (!filePassed) passed = false;
+      record(`Vitest timeout retry [${project}] ${relative(process.cwd(), file)} — 워커 시작 시간 초과 — 재실행 ${ms(fileDuration)}${filePassed ? "" : " (통과 확인 실패)"}`);
+    }
     for (const test of tests) {
       const candidate = sameModule ? result.report.tests[test.id] : undefined;
       const rerun = candidate?.name === test.name ? candidate : undefined;
@@ -58,8 +70,7 @@ function runGate() {
       if (!testPassed) passed = false;
       const retryTime = Number.isFinite(rerun?.duration) ? ms(rerun.duration) : `파일 실행 ${ms(fileDuration)}`;
       const entry = `Vitest timeout retry [${project}] ${relative(process.cwd(), file)} — ${test.name} — 초기 ${ms(test.duration)}, 재실행 ${retryTime}${testPassed ? "" : " (통과 확인 실패)"}`;
-      console.log(entry.replace(/[\r\n]/gu, " "));
-      appendFileSync(commentFile, `${entry.replace(/[\r\n]/gu, " ").replaceAll("`", "ʼ")}\n`);
+      record(entry);
     }
   }
   const outcome = `Vitest timeout retry 결과: ${passed ? "통과" : "실패"}`;
