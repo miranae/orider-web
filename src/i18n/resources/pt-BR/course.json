@@ -336,5 +336,6 @@
   "filter.conditions": "Filtros · {{count}} ativos",
   "button.likeCount": "{{count}} curtidas",
   "metrics.climbGrade": "Categoria de subida",
-  "metrics.individualClimbHelp": "Categoria registrada para esta subida. A dificuldade aumenta da Cat 4 até a Cat 1 e depois HC."
+  "metrics.individualClimbHelp": "Categoria registrada para esta subida. A dificuldade aumenta da Cat 4 até a Cat 1 e depois HC.",
+  "liveRiders": "Status dos percursos"
 }

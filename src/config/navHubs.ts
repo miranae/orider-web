@@ -68,7 +68,7 @@ export const HUBS: Hub[] = [
       // 「기록 활용」은 탐색(어디를 탈지 찾기)이 아니라 내 기록 쪽이라 /records/studio 로 옮겼다(#3956).
     ],
     match: (p) =>
-      p.startsWith("/explore/") || p.startsWith("/course/") ||
+      p.startsWith("/explore/") || p.startsWith("/course/") || p === "/voice-room" ||
       p.startsWith("/segment/") || p.startsWith("/event/") || p.startsWith("/race/") || p.startsWith("/live/"),
   },
   {

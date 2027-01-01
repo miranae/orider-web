@@ -168,6 +168,12 @@ export function isProductionWorldSignalEnabled(topic?: "discord" | "spectator"):
     (topic === "spectator" ? config.worldSpectatorSignalsEnabled : config.worldAccountSignalsEnabled) === true;
 }
 
+/** 공식 실내 코스 관전 대상. `geometry`, `length`, `loop` 는 셋이 함께일 때만 방을 가리킨다(주행 바인딩과 같은 값). */
+export interface CourseSpectateTarget { courseId: string; geometry?: string; length?: number; loop?: boolean }
+
+/** 코스 관전에서 서버 메시지(4초 간격 heartbeat 포함)가 이 시간 동안 없으면 끊긴 것으로 본다. */
+export const COURSE_SILENCE_MS = 12_000;
+
 interface EventState { scope: string; services: FirebaseServices; viewer: User | null; frame: WorldEventFrame }
 
 interface MeetingSignal {
@@ -188,13 +194,18 @@ interface SignalSubscription {
 }
 
 export function useWorldEvent(
-  eventId: string | undefined, user: User | null | undefined, track?: string | null, signal?: SignalSubscription, allowGuest = false,
+  subscription: string | CourseSpectateTarget | undefined, user: User | null | undefined, track?: string | null, signal?: SignalSubscription, allowGuest = false,
   production = false, spectatorVisit?: SpectatorDiagnosticVisit, onDenied?: (code: number) => void,
 ) {
   const services = useFirebaseServices();
   const signalOnly = signal !== undefined;
   const signalTopic = signal?.topic;
-  const scope = JSON.stringify([eventId, user?.uid, signalOnly, signalTopic, allowGuest]);
+  // 코스 관전에서는 courseId 가 프레임의 eventId 자리를 쓴다.
+  const course = typeof subscription === "object" ? subscription : undefined;
+  const eventId = typeof subscription === "object" ? subscription.courseId : subscription;
+  const isCourse = course !== undefined;
+  const { geometry, length, loop } = course ?? {};
+  const scope = JSON.stringify([eventId, user?.uid, signalOnly, signalTopic, allowGuest, isCourse, geometry, length, loop]);
   const liveScope = useRef(scope);
   liveScope.current = scope;
   const deniedCurrent = useRef(onDenied);
@@ -264,11 +275,16 @@ export function useWorldEvent(
               () => { visit.mapDisconnectedAt = null; }) : undefined;
         diagnostics = connectionDiagnostics;
         if (visit) visit.mapRendered = connectionDiagnostics?.mapRendered ?? null;
-        initial = setTimeout(() => {
-          if (socket !== connection) return;
-          report("RideWorld.eventFirstFrame", new Error("World event first frame timed out"), { eventId: event });
-          connection.close();
-        }, 3000);
+        /** 모임·행사는 첫 프레임까지만, 코스 관전은 메시지가 올 때마다 다시 잰다. */
+        const expectMessage = () => {
+          clearTimeout(initial);
+          initial = setTimeout(() => {
+            if (socket !== connection) return;
+            report("RideWorld.eventFirstFrame", new Error(isCourse ? "World course spectate went silent" : "World event first frame timed out"), { eventId: event });
+            connection.close();
+          }, isCourse ? COURSE_SILENCE_MS : 3000);
+        };
+        expectMessage();
         // 버린 메시지·행과 모르는 값은 연결마다 종류별로 한 번 기록한다. 연결은 그대로 쓴다.
         const room = createRoomState((kind, detail) =>
           report("RideWorld.roomMessage", new Error(`World room message ${kind}: ${detail}`), { eventId: event, kind }));
@@ -282,10 +298,14 @@ export function useWorldEvent(
         const subscribe = () => {
           if (disposed || socket !== connection || connection.readyState !== WebSocket.OPEN) return;
           try {
-            connection.send(JSON.stringify({ v: 1, type: "event_subscribe", eventId: event, token,
-              ...(appCheck ? { appCheck } : {}), guest: !identity && allowGuest, viewerSessionId,
-              spectatorDiagnosticSessionId: diagnosticSessionId, signalOnly, signalTopic,
-              room: ROOM_VERSIONS, move: [1] }));
+            connection.send(JSON.stringify(isCourse
+              ? { v: 1, type: "event_subscribe", courseId: event, token, ...(appCheck ? { appCheck } : {}),
+                ...(geometry !== undefined && length !== undefined && loop !== undefined ? { geometry, length, loop } : {}),
+                room: ROOM_VERSIONS, move: [1], heartbeat: true }
+              : { v: 1, type: "event_subscribe", eventId: event, token,
+                ...(appCheck ? { appCheck } : {}), guest: !identity && allowGuest, viewerSessionId,
+                spectatorDiagnosticSessionId: diagnosticSessionId, signalOnly, signalTopic,
+                room: ROOM_VERSIONS, move: [1] }));
           } catch (error) {
             report("RideWorld.subscribeEvent", error, { eventId: event });
             connection.close();
@@ -300,12 +320,15 @@ export function useWorldEvent(
         connection.addEventListener("message", ({ data }) => {
           try {
             if (disposed || liveScope.current !== scope || socket !== connection) return;
+            if (isCourse) expectMessage();
             if (typeof data !== "string") {
               const result = room.apply(data as RoomFrameData);
-              // 다른 이벤트의 방은 쓰지 않는다. 비워 두면 뒤따르는 이름표와 프레임도 무시된다.
-              if (result === "room" && room.room?.eventId !== event) room.reset();
+              // 다른 이벤트·코스의 방은 쓰지 않는다. 비워 두면 뒤따르는 이름표와 프레임도 무시된다.
+              if (result === "room" && (isCourse ? room.room?.courseId : room.room?.eventId) !== event) room.reset();
+              // 코스 관전은 서버가 더 붐비는 방으로 옮기면 room 부터 다시 보낸다. 이전 방의 위치를 남기지 않는다.
+              if (result === "room" && isCourse) setState(null);
               if (result !== "frame") return;
-              clearTimeout(initial);
+              if (!isCourse) clearTimeout(initial);
               hasFrame = true;
               moves = 0;
               delayMs = 1000;
@@ -321,6 +344,8 @@ export function useWorldEvent(
               if (!moveTo) report("RideWorld.eventMove", new Error("World event move rejected"), { eventId: event, url: parsed.url });
               return;
             }
+            // 코스 관전의 heartbeat 는 eventId 대신 courseId 를 싣는다. 생존 확인은 위에서 끝났다.
+            if (isCourse) return;
             const message = parsed as MeetingSignal;
             if (message.eventId !== event) return;
             if (message.v !== 1) throw new Error("Unsupported World event protocol version");
@@ -461,7 +486,7 @@ export function useWorldEvent(
       // 해제한 구독의 프레임은 버린다. 남기면 같은 범위로 다시 구독할 때 이전 위치가 새 프레임처럼 돌아온다.
       setState(null);
     };
-  }, [eventId, scope, signalOnly, signalTopic, user, allowGuest, services, production, spectatorVisit]);
+  }, [eventId, scope, isCourse, geometry, length, loop, signalOnly, signalTopic, user, allowGuest, services, production, spectatorVisit]);
   // 선택이 바뀌면 다음 프레임을 기다리지 않고 마지막 프레임의 선택 격차를 다시 낸다.
   useEffect(() => { rebuildCurrent.current?.(); }, [track]);
   return state?.scope === scope && state.services === services && state.viewer === (user ?? null) ? state.frame : null;

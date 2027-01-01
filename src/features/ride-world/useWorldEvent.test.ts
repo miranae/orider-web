@@ -340,3 +340,84 @@ it("프레임 없이 이어지는 move 는 상한에서 멈추고 기본 호스�
   await tick(1000);
   expect(latest().url).toBe(home);
 });
+
+const courseId = "builtin_namsan";
+const geometry = "a".repeat(64);
+const beat = { v: 1, type: "event_heartbeat", courseId, serverTimeMs: 1 };
+
+async function subscribeCourse(scope: { geometry?: string; length?: number; loop?: boolean } = {}) {
+  resetRuntimeConfigForTests({ firebaseProjectId: "miranae-orider-g1", worldEventViewsEnabled: true });
+  const hook = renderHook(() => useWorldEvent({ courseId, ...scope }, user, undefined, undefined, false, true));
+  await act(async () => {});
+  const socket = FakeSocket.instances[0]!;
+  act(() => socket.open());
+  return { ...hook, socket };
+}
+const enter = (socket: FakeSocket, room = courseId) => {
+  socket.receive(roomMessage("", 1, false, room));
+  socket.receive(rosterMessage([{ number: 1, ref: "anon-one" }]));
+  socket.receive(roomFrame({ people }));
+};
+
+it("코스 관전은 eventId 없이 courseId 와 방 정보 셋을 heartbeat 와 함께 구독한다", async () => {
+  const { socket, result } = await subscribeCourse({ geometry, length: 1200, loop: false });
+  expect(socket.url).toBe("wss://world.orider.co.kr/events");
+  expect(socket.sent[0]).toEqual({ v: 1, type: "event_subscribe", courseId, token: "id", appCheck: "app-check",
+    geometry, length: 1200, loop: false, room: [1], move: [1], heartbeat: true });
+  act(() => enter(socket));
+  expect(result.current?.markers.map(marker => [marker.id, marker.uid])).toEqual([["anon-one", undefined]]);
+});
+
+it("방 정보가 다 없으면 보내지 않고, 다른 코스의 방은 쓰지 않는다", async () => {
+  const { socket, result } = await subscribeCourse({ geometry });
+  expect(socket.sent[0]).not.toHaveProperty("geometry");
+  act(() => enter(socket, "builtin_bukak"));
+  expect(result.current).toBeNull();
+});
+
+it("코스 관전은 courseId heartbeat 로 연결을 두고, 메시지가 끊기면 다시 연결한다", async () => {
+  vi.useFakeTimers();
+  const { socket, result } = await subscribeCourse();
+  act(() => enter(socket));
+  for (let elapsed = 4_000; elapsed <= 24_000; elapsed += 4_000) {
+    await act(async () => { await vi.advanceTimersByTimeAsync(4_000); socket.receive(beat); });
+  }
+  expect(socket.readyState).toBe(1);
+  expect(result.current?.markers).toHaveLength(1);
+  await act(async () => { await vi.advanceTimersByTimeAsync(13_000); });
+  expect(socket.readyState).toBe(3);
+  expect(FakeSocket.instances).toHaveLength(2);
+});
+
+it("서버가 다른 방으로 옮기며 room 을 다시 보내면 이전 방의 위치를 버린다", async () => {
+  const { socket, result } = await subscribeCourse();
+  act(() => enter(socket));
+  expect(result.current?.markers).toHaveLength(1);
+  act(() => socket.receive(roomMessage("", 2, false, courseId)));
+  expect(result.current).toBeNull();
+  act(() => {
+    socket.receive(rosterMessage([{ number: 1, ref: "anon-two" }], 2));
+    socket.receive(roomFrame({ epoch: 2, people }));
+  });
+  expect(result.current?.markers.map(marker => marker.id)).toEqual(["anon-two"]);
+});
+
+it("마지막 라이더가 나간 뒤 받는 빈 frame 으로 위치를 지운다", async () => {
+  const { socket, result } = await subscribeCourse();
+  act(() => enter(socket));
+  act(() => socket.receive(roomFrame({ seq: 2, people: [] })));
+  expect(result.current?.markers).toEqual([]);
+});
+
+it("코스 관전이 거절되면 다시 연결하지 않고 알린다", async () => {
+  vi.useFakeTimers();
+  resetRuntimeConfigForTests({ firebaseProjectId: "miranae-orider-g1", worldEventViewsEnabled: true });
+  const denied = vi.fn();
+  renderHook(() => useWorldEvent({ courseId }, user, undefined, undefined, false, true, undefined, denied));
+  await act(async () => {});
+  act(() => FakeSocket.instances[0]!.open());
+  act(() => FakeSocket.instances[0]!.close(4003));
+  await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
+  expect(denied).toHaveBeenCalledWith(4003);
+  expect(FakeSocket.instances).toHaveLength(1);
+});

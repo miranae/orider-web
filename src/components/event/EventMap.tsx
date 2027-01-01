@@ -68,7 +68,8 @@ interface EventMapProps {
   followSelected?: boolean;
   selectedFocusRequest?: number;
   /** Closing a popup keeps the watched rider and camera selected. */
-  participantDisplay?: "popup" | "nickname";
+  /** `none` 은 이름·선택이 없는 점만 그린다. */
+  participantDisplay?: "popup" | "nickname" | "none";
   locations: LocationData[];
   selectedUid: string | null;
   onSelectParticipant: (uid: string | null) => void;
@@ -659,7 +660,7 @@ export default function EventMap({
 
       {/* Clickable Marker overlay (invisible, for click handling) */}
       {broadcast && <BroadcastRiders locations={locations} selectedUid={selectedUid} view={broadcast} onPick={handleMarkerClick} />}
-      {!broadcast && locations.map((loc) => (
+      {!broadcast && participantDisplay !== "none" && locations.map((loc) => (
         <Marker
           key={loc.uid}
           longitude={loc.lng}
