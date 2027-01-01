@@ -164,6 +164,22 @@ describe("VoiceRoomPage", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
+  it("코스 목록을 못 읽었으면 새로고침에서 다시 읽고, 읽은 뒤에는 다시 읽지 않는다", async () => {
+    const listed = (name: string, reachable: boolean) =>
+      ({ courses: [official(name === "한강" ? "hangang" : "namsan", name)], unlisted: new Set(), reachable });
+    catalog.load.mockResolvedValueOnce(listed("한강", false)).mockResolvedValue(listed("남산", true));
+    vi.stubGlobal("fetch", respond(room({ joinUrl: null })));
+    show();
+    await advance(0);
+    await advance(60_000);
+    expect(screen.getByRole("link", { name: /한강/ })).toBeInTheDocument();
+    expect(catalog.load).toHaveBeenCalledTimes(1);
+    await refresh();
+    expect(screen.getByRole("link", { name: /남산/ })).toBeInTheDocument();
+    await refresh();
+    expect(catalog.load).toHaveBeenCalledTimes(2);
+  });
+
   it("라이딩 필터에 타는 코스가 없으면 빈 안내를 보인다", async () => {
     vi.stubGlobal("fetch", respond(room({})));
     show();
@@ -256,6 +272,24 @@ describe("VoiceRoomPage", () => {
     expect(screen.getByRole("button", { name: "새로고침" })).toBeEnabled();
     expect(logged).toHaveBeenCalledWith("voiceRoom.poll", expect.any(Error), { route: "room", step: "timeout", status: undefined },
       services, services.auth.currentUser);
+  });
+
+  it("토큰 발급이 끝나지 않아도 제한 시간 뒤 새로고침할 수 있다", async () => {
+    const getIdToken = auth.user.getIdToken;
+    auth.user.getIdToken = () => new Promise<string>(() => {});
+    const fetcher = respond(room(riderA));
+    vi.stubGlobal("fetch", fetcher);
+    try {
+      show();
+      await advance(10_000);
+      expect(screen.getByText(/가져오지 못했습니다/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "새로고침" })).toBeEnabled();
+      expect(fetcher).not.toHaveBeenCalled();
+    } finally {
+      auth.user.getIdToken = getIdToken;
+    }
+    await refresh();
+    expect(screen.getByText("라이더A (나)")).toBeInTheDocument();
   });
 
   it("이어지는 실패는 단계와 상태를 한 번만 남기고, 성공 뒤 다시 실패하면 또 남긴다", async () => {

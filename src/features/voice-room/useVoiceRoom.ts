@@ -63,8 +63,12 @@ function sessionCurrent(services: FirebaseServices, user: User) {
 async function fetchCourseRiders<T>(
   url: string, user: User, services: FirebaseServices, signal: AbortSignal, parse: (value: unknown) => T,
 ): Promise<T | null> {
-  const during = <R>(step: FailedStep, work: Promise<R>) => work.catch(() => {
-    throw new CourseRidersError(signal.aborted ? "timeout" : step);
+  // 토큰 발급처럼 signal 을 받지 않는 작업도 제한 시간에 함께 끝낸다.
+  const during = <R>(step: FailedStep, work: Promise<R>) => new Promise<R>((resolve, reject) => {
+    const fail = () => reject(new CourseRidersError(signal.aborted ? "timeout" : step));
+    signal.addEventListener("abort", fail, { once: true });
+    work.then(resolve, fail);
+    if (signal.aborted) fail();
   });
   const [token, appCheck] = await Promise.all([
     during("token", user.getIdToken()), during("app-check", services.getAppCheckToken()),

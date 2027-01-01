@@ -215,13 +215,20 @@ export default function VoiceRoomPage() {
   const [filter, setFilter] = useState<CourseFilter>("all");
   const [catalog, setCatalog] = useState<IndoorCatalog | null>(null);
   const needsCatalog = overview !== null;
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
 
   useEffect(() => {
     if (!needsCatalog) return undefined;
     let current = true;
     void loadIndoorCatalog(services).then(value => { if (current) setCatalog(value); });
     return () => { current = false; };
-  }, [needsCatalog, services]);
+  }, [needsCatalog, services, catalogAttempt]);
+
+  const refreshAll = () => {
+    refresh();
+    // 목록을 못 읽어 저장소 목록을 보이는 동안에는 새로고침에서 다시 읽는다.
+    if (catalog && !catalog.reachable) setCatalogAttempt(attempt => attempt + 1);
+  };
 
   const body = () => {
     if (!available) return <Alert variant="info">{t("unavailable")}</Alert>;
@@ -260,7 +267,7 @@ export default function VoiceRoomPage() {
           : <Link className="voice-room__back" to={{ search: "" }}>‹ {t("overviewTitle")}</Link>)}
         <h1>{overview ? t("overviewTitle") : room?.channel?.name ?? t("title")}</h1>
         {summary && <span className="voice-room__summary" role="status">{summary}</span>}
-        {available && viewer && <Button size="sm" touchHeight loading={busy} onClick={refresh}>{t("refresh")}</Button>}
+        {available && viewer && <Button size="sm" touchHeight loading={busy} onClick={refreshAll}>{t("refresh")}</Button>}
       </header>
       <div className="voice-room__body">{body()}</div>
       {room?.joinUrl && (
