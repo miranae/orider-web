@@ -44,6 +44,7 @@ import { ToastProvider } from "../contexts/ToastContext";
 import { DialogProvider } from "../contexts/DialogContext";
 import i18n from "i18next";
 import courseKo from "../i18n/resources/ko/course.json";
+import appSiteAssociationRaw from "../../public/.well-known/apple-app-site-association?raw";
 
 // 종목 태그(#2230): 상세의 연필·편집 탭(인라인 편집)에서도 종목을 바꿀 수 있어야 한다 — 별도 편집 화면에만 있으면
 // 기존 편집 동선에서 못 고친다(PR #2237 리뷰).
@@ -111,7 +112,12 @@ describe("앱 안 코스 상세", () => {
     </ToastProvider></DialogProvider></EmbeddedNavigationContext.Provider>);
     const gpx = await screen.findByRole("link", { name: courseKo["button.exportInBrowser"] });
     expect(gpx).toHaveAttribute("data-embedded-open-external");
-    expect(gpx.getAttribute("href")).toMatch(/\/ko\/course\/course-climb$/);
+    const gpxPath = new URL(gpx.getAttribute("href")!).pathname;
+    expect(gpxPath).toBe("/ko/courses/course-climb");
+    // 앱 링크 등록 경로에 걸리면 브라우저가 아니라 앱이 다시 받는다(Android 도 코스 경로는 같다).
+    const { applinks } = JSON.parse(appSiteAssociationRaw) as { applinks: { details: { paths: string[] }[] } };
+    const appLinkPaths = applinks.details.flatMap((detail) => detail.paths);
+    expect(appLinkPaths.filter((pattern) => gpxPath.startsWith(pattern.replace(/\*$/, "")))).toEqual([]);
     expect(screen.queryByRole("button", { name: courseKo["button.export"] })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: courseKo["button.share"] }));
     await waitFor(() => expect(writeText).toHaveBeenCalledOnce());

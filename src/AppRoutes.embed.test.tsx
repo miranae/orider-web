@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter, Outlet } from "react-router-dom";
+import { MemoryRouter, Outlet, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./components/Layout", () => ({
@@ -14,6 +14,12 @@ vi.mock("./embedded/EmbeddedBootstrapRoot", () => ({
   default: ({ surfaceKind }: { surfaceKind: string }) => (
     <div data-testid="embedded-route" data-surface-kind={surfaceKind} />
   ),
+}));
+
+vi.mock("./pages/CoursePage", () => ({
+  default: function CoursePageProbe() {
+    return <div data-testid="course-page">{useLocation().pathname}</div>;
+  },
 }));
 
 import { AppRoutes, isEmbeddedRoutePath } from "./App";
@@ -70,4 +76,16 @@ describe("embedded routes", () => {
     "does not recognize normal path %s",
     (path) => expect(isEmbeddedRoutePath(path)).toBe(false),
   );
+});
+
+describe("브라우저 진입 코스 주소", () => {
+  it("/courses/:courseId 를 코스 상세로 보낸다", async () => {
+    render(
+      <MemoryRouter initialEntries={["/ko/courses/c1"]}>
+        <AppRoutes />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByTestId("course-page")).toHaveTextContent("/ko/course/c1");
+  });
 });
