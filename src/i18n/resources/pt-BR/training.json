@@ -162,6 +162,7 @@
     "note": "Treinos pulados serão recalculados automaticamente."
   },
   "buttons": {
+    "icsInBrowser": "Exportar calendário no navegador",
     "ics": "Exportar calendário",
     "reroll": "Gerar novamente",
     "goalReset": "Redefinir meta",

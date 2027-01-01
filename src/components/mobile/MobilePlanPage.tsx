@@ -7,6 +7,8 @@ import { useTranslation } from "react-i18next";
 import type { AdaptationFlag, PlanDay, PlanWeek } from "@shared/types/goal";
 import MobilePlanContent, { type PlanNextAction } from "../../features/training/plan/MobilePlanContent";
 import PlanActionsMenu from "../../features/training/plan/PlanActionsMenu";
+import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
+import { publicPageUrl } from "../../features/share/publicPageUrl";
 import { useLocalizedNavigate as useNavigate } from "../../hooks/useLocalizedNavigate";
 import { AddPlanSheet } from "../training";
 import AdaptationBanner from "../training/AdaptationBanner";
@@ -65,6 +67,7 @@ export default function MobilePlanPage({
   onReroll,
 }: MobilePlanPageProps) {
   const { t } = useTranslation("training");
+  const embedded = useEmbeddedMode();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const goalSport = goalDiscipline ?? params.get("sport");
@@ -97,7 +100,8 @@ export default function MobilePlanPage({
           onClick={() => currentWeek && goalId ? setAddSheetOwner(currentSheetOwner) : navigate(`/goal-setup?sport=${goalSport === "run" || goalSport === "swim" ? goalSport : "bike"}`)}>{t('mobile.addAction')}</Button>}
         {/* 계획 관리(⋯)는 캘린더 내보내기·재생성만 — 목표 재설정·포기는 목표 탭에 있다. */}
         {(onIcsExport || onReroll) && <PlanActionsMenu testId="K4-3m" label={t("mobile.managePlan")} items={[
-          ...(onIcsExport ? [{ id: "K4-3-2", label: t("buttons.ics"), onSelect: onIcsExport }] : []),
+          ...(onIcsExport ? [{ id: "K4-3-2", label: t(embedded ? "buttons.icsInBrowser" : "buttons.ics"), onSelect: onIcsExport,
+            externalHref: embedded ? publicPageUrl(window.location.href, `/coach/plan?sport=${encodeURIComponent(goalSport ?? "bike")}`) : undefined }] : []),
           ...(onReroll ? [{ id: "K4-3-3", label: t("buttons.reroll"), icon: <RefreshCw size={ICON_SIZE.sm} aria-hidden="true" />, onSelect: onReroll }] : []),
         ]} />}
       </>}

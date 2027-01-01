@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 vi.mock("firebase/auth", () => ({
   getIdTokenResult: vi.fn().mockResolvedValue({ claims: {} }),
@@ -39,6 +39,7 @@ vi.mock("../features/courses/CourseStageProfile", () => ({
     <button onMouseEnter={() => onHoverIndex(1)}>Hover midpoint</button>,
 }));
 import CoursePage from "./CoursePage";
+import { EmbeddedNavigationContext } from "../embedded/EmbeddedNavigationContext";
 import { ToastProvider } from "../contexts/ToastContext";
 import { DialogProvider } from "../contexts/DialogContext";
 import i18n from "i18next";
@@ -87,5 +88,34 @@ describe("course inline edit sport tag (#2230)", () => {
     fireEvent.click(screen.getByRole("button", { name: courseKo["button.save"] }));
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toMatchObject({ sports: null });
+  });
+});
+
+describe("앱 안 코스 상세", () => {
+  beforeEach(() => {
+    void i18n.changeLanguage("ko"); simulateLogin({ uid: "owner" });
+    setDocData("courses/course-climb", {
+      name: "Climbing course", description: "", creatorId: "owner", creatorNickname: "Me", source: "orider",
+      polyline: "", distance: 10000, elevationGain: 400, averageGrade: 4, maximumGrade: 8,
+      regions: [], tags: [], climbs: [], photos: [], createdAt: 1, likeCount: 0, viewCount: 0,
+    });
+    window.history.replaceState(null, "", "/ko/embed/courses/course-climb?contractVersion=1");
+  });
+  afterEach(() => { window.history.replaceState(null, "", "/"); });
+
+  it("GPX 는 외부 브라우저로 열고 공유에는 일반 코스 주소를 쓴다", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    render(<EmbeddedNavigationContext.Provider value={() => {}}><DialogProvider><ToastProvider>
+      <MemoryRouter initialEntries={["/ko/embed/courses/course-climb"]}><CoursePage /></MemoryRouter>
+    </ToastProvider></DialogProvider></EmbeddedNavigationContext.Provider>);
+    const gpx = await screen.findByRole("link", { name: courseKo["button.exportInBrowser"] });
+    expect(gpx).toHaveAttribute("data-embedded-open-external");
+    expect(gpx.getAttribute("href")).toMatch(/\/ko\/course\/course-climb$/);
+    expect(screen.queryByRole("button", { name: courseKo["button.export"] })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: courseKo["button.share"] }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledOnce());
+    expect(writeText.mock.calls[0]![0]).toContain("/ko/course/course-climb");
+    expect(writeText.mock.calls[0]![0]).not.toContain("/embed/");
   });
 });

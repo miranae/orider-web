@@ -106,6 +106,7 @@
   "button.rideCourse": "このコースを走る",
   "button.saveToMyCourses": "マイコースに保存",
   "button.export": "GPX",
+  "button.exportInBrowser": "ブラウザでGPXをダウンロード",
   "button.simulate": "シミュレーター",
   "button.addPhoto": "写真を追加",
   "button.uploadingPhoto": "アップロード中…",

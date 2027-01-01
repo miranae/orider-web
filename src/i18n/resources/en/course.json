@@ -106,6 +106,7 @@
   "button.rideCourse": "Ride this course",
   "button.saveToMyCourses": "Save to my courses",
   "button.export": "GPX",
+  "button.exportInBrowser": "Download GPX in browser",
   "button.simulate": "Simulator",
   "button.addPhoto": "Add Photo",
   "button.uploadingPhoto": "Uploading…",
