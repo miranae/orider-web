@@ -27,7 +27,7 @@ vi.mock("../club-preparation/indoorCourseCatalog", async importOriginal => ({
 const map = vi.hoisted(() => ({ mounts: 0, props: null as null | {
   locations: { uid: string; lat: number; lng: number; rideKind?: string }[]; courseLatlngs: unknown[]; participantDisplay: string;
 } }));
-vi.mock("../../components/event/EventMap", () => ({ default: (props: NonNullable<typeof map.props>) => {
+vi.mock("../../components/event/EventMap", () => ({ default: function MockEventMap(props: NonNullable<typeof map.props>) {
   useState(() => ++map.mounts);
   map.props = props;
   return <div data-testid="map" />;
