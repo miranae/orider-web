@@ -9,6 +9,7 @@ import { meetingSourceLink, showsInternalRegistration } from "../../features/clu
 import { laraArticleId } from "@shared/laraMeetingSource";
 import MeetingSourceAuthoring from "../../features/club-preparation/MeetingSourceAuthoring";
 import { MeetingContinuation, MeetingRecordings } from "../../features/club-preparation/MeetingAftercare";
+import MeetingRaceResults from "../../features/club-preparation/MeetingRaceResults";
 import MeetingCalendar from "../../features/club-preparation/MeetingCalendar";
 import ClubMeetingAccess, { MeetingInviteResult } from "./ClubMeetingAccess";
 import type { EmbeddedMeetingInvite } from "../../features/group/meetingInviteEntry";
@@ -1201,6 +1202,8 @@ function ServerMeetingDetail({
               </ul>}
             </Card>
           )}
+          {internal && !cancelled && meeting.venue === "indoor" && <MeetingRaceResults eventId={data.eventId} ended={completed}
+            refreshKey={JSON.stringify([data.completion?.state, data.snapshotSignalVersion])} />}
           {(extraJoins || meeting.parking || meeting.weather || meeting.fee > 0) && <Card className="cp-preparation-panel">
             <h2>{clubText("clubMeetingPageCopy.meeting_and_preparation")}</h2>
             {extraJoins && meeting.joins.map((join) => (

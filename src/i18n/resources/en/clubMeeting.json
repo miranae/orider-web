@@ -1085,5 +1085,17 @@
       "FINISHED": "Finished",
       "DNF": "DNF"
     }
+  },
+  "raceResults": {
+    "title": "Race results",
+    "rank": "#{{rank}}",
+    "unknownRider": "Unnamed rider",
+    "confirmed": "Confirmed",
+    "provisional": "Provisional",
+    "review": "Under review",
+    "disqualified": "Disqualified",
+    "notFinished": "Did not finish",
+    "racing": "Racing",
+    "empty": "No race entries."
   }
 }
