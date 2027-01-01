@@ -4,8 +4,14 @@ import { ActivityPublicAccess, type ActivityPublicAccessState } from "../../feat
 import ActivityPage from "../../pages/ActivityPage";
 import type { PublicActivitySessionOptions } from "../../hooks/usePublicActivitySession";
 
+type PublicActivitySurfaceProps = Omit<PublicActivitySessionOptions, "onError"> & {
+  onError: (code: "activity_load_failed" | "thumbnail_preview_empty") => void;
+  thumbnailOnly?: boolean;
+  thumbnailShape?: MapThumbnailVariant;
+};
+
 /** Embedded and web links share the existing activity detail presentation. */
-export default function PublicActivitySurface(props: PublicActivitySessionOptions & { thumbnailOnly?: boolean; thumbnailShape?: MapThumbnailVariant }) {
+export default function PublicActivitySurface(props: PublicActivitySurfaceProps) {
   // 테마 변경 등으로 onReady 가 새로 만들어져도 앱에는 완료를 한 번만 보낸다.
   const settledOnce = useRef(false);
   const onReady = useRef(props.onReady);
