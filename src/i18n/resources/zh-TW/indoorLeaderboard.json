@@ -1,0 +1,40 @@
+{
+  "title": "室內路線排行",
+  "course": "路線",
+  "segmentLabel": "區段",
+  "powerLabel": "功率",
+  "scopeLabel": "範圍",
+  "segment": {
+    "course": "完整路線",
+    "course_leg_v1": "單一區段",
+    "first_km_v1": "最初 1 公里"
+  },
+  "power": {
+    "measured": "實測功率",
+    "estimated": "推估功率"
+  },
+  "scope": {
+    "all": "全部",
+    "friends": "好友",
+    "club": "車隊"
+  },
+  "chooseClub": "選擇車隊",
+  "noClub": "尚未加入車隊。",
+  "signIn": "請登入以查看排行。",
+  "loading": "載入中…",
+  "catalogFailed": "無法載入路線清單。",
+  "loadFailed": "無法載入排行。",
+  "retry": "重新載入",
+  "empty": "尚無紀錄。",
+  "rank": "第 {{rank}} 名",
+  "unknownRider": "未命名車手",
+  "me": "我",
+  "myRank": "我的名次",
+  "truncated": "好友或成員超過 500 人,僅比較部分。",
+  "hint": {
+    "course": "完整路線以扣除停止時間的騎乘時間計算。",
+    "segment": "區段以經過時間計算,未完賽也會記錄。"
+  },
+  "clubsFailed": "無法載入全部車隊。",
+  "open": "路線排行"
+}

@@ -8,6 +8,7 @@ import { firebaseDiagnosticCode } from '../../utils/firebaseErrors';
 import { cumulativeDistances } from '../courseEngine/geo';
 import { BUILTIN_COURSES, loadBuiltinCoursePlan, type BuiltinCourse } from './builtinCourseCatalog';
 import { indoorCourseIssue, type CourseTrack, type Meeting } from './domain';
+import { courseGeometrySha256, indoorCourseHash } from '../indoor-leaderboard/courseHash';
 import { applyCoursePlan, clearCourse, readGpxCoursePlan, type CoursePlan } from './meetingCoursePlan';
 
 /**
@@ -26,6 +27,8 @@ export type ServerIndoorCourse = {
   headlines?: Localized;
   distanceKm?: number;
   coverUrl?: string;
+  /** 서버 본문 점열의 해시. 순위의 `courseHash` 를 만들기 전에 받은 점열을 확인한다. */
+  geometrySha256?: string;
 };
 export type IndoorCourse = BuiltinCourse | ServerIndoorCourse;
 export type IndoorCatalog = {
@@ -58,6 +61,7 @@ const entrySchema = z.object({
   listed: z.boolean(),
   order: z.number().int(),
   distanceMeters: z.number().positive().optional().catch(undefined),
+  geometrySha256: z.string().regex(/^[0-9a-f]{64}$/).optional().catch(undefined),
   intro: listIntro,
   // 3D 관전 배경. 없거나 모양이 달라도 코스 목록은 그대로 쓴다.
   backdrop: z.object({ assetId: z.string().min(1), format: z.unknown() }).optional().catch(undefined),
@@ -144,6 +148,7 @@ export async function loadIndoorCatalog(services: FirebaseServices): Promise<Ind
       headlines: entry.intro?.headline,
       distanceKm: entry.distanceMeters === undefined ? undefined : entry.distanceMeters / 1000,
       coverUrl: courseImageUrl(services, entry.intro?.cover),
+      geometrySha256: entry.geometrySha256,
     }));
   return {
     courses: listed.length ? listed : BUILTIN_COURSES,
@@ -172,10 +177,25 @@ export function indoorCourseText(course: IndoorCourse, language: string, bundled
   return { name: pick(course.names, language), description: pick(course.headlines ?? course.descriptions, language) };
 }
 
-async function readCourseContent(course: ServerIndoorCourse, services: FirebaseServices) {
+async function readCoursePack(course: ServerIndoorCourse, services: FirebaseServices) {
   const reply = contentSchema.parse(await within(CONTENT_TIMEOUT_MS, call(services, 'getIndoorContent', { id: course.contentId })));
   const pack = packSchema.parse(JSON.parse(reply.packJson));
   if (pack.courseId !== course.id) throw new Error('indoor-course/content-mismatch');
+  return pack;
+}
+
+/**
+ * 앱이 이 코스를 탈 때 쓰는 점열의 `courseHash`. 간소화하지 않은 서버 본문으로 만들고,
+ * 목록의 경로 해시와 다르면 다른 순위를 보이지 않도록 던진다.
+ */
+export async function loadIndoorCourseHash(course: ServerIndoorCourse, services: FirebaseServices): Promise<string> {
+  const { points } = await readCoursePack(course, services);
+  if (await courseGeometrySha256(points) !== course.geometrySha256) throw new Error('indoor-course/geometry-mismatch');
+  return indoorCourseHash(points);
+}
+
+async function readCourseContent(course: ServerIndoorCourse, services: FirebaseServices) {
+  const pack = await readCoursePack(course, services);
   // GPX 업로드·저장소 코스와 같은 파싱·간소화를 거쳐야 저장된 경로와 비교할 수 있다.
   const points = pack.points.map(point => `<trkpt lat="${point.latitude}" lon="${point.longitude}">${
     point.elevationM === null || point.elevationM === undefined ? '' : `<ele>${point.elevationM}</ele>`}</trkpt>`).join('');

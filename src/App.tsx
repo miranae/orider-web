@@ -105,6 +105,7 @@ const OnboardingPage = lazyTimed("OnboardingPage", () => import("./pages/Onboard
 const IndoorCourseLinkPage = lazyTimed("IndoorCourseLinkPage", () => import("./pages/IndoorCourseLinkPage"));
 const ScreenLoginPage = lazyTimed("ScreenLoginPage", () => import("./pages/ScreenLoginPage"));
 const VoiceRoomPage = lazyTimed("VoiceRoomPage", () => import("./pages/VoiceRoomPage"));
+const IndoorLeaderboardPage = lazyTimed("IndoorLeaderboardPage", () => import("./pages/IndoorLeaderboardPage"));
 const NotFoundPage = lazyTimed("NotFoundPage", () => import("./pages/NotFoundPage"));
 const EmbeddedBootstrapRoot = lazyTimed(
   "EmbeddedBootstrapRoot",
@@ -230,6 +231,7 @@ export function AppRoutes() {
           <Route path="course/:courseId/edit" element={<CourseEditPage />} />
           <Route path="course/:courseId" element={<CoursePage />} />
           <Route path="voice-room" element={<VoiceRoomPage />} />
+          <Route path="indoor-leaderboard" element={<IndoorLeaderboardPage />} />
           <Route path="strava/callback" element={<StravaCallbackPage />} />
           <Route path="auth/social/callback" element={<SocialAuthCallbackPage />} />
           <Route path="friend/:code" element={<FriendInvitePage />} />

@@ -1,0 +1,40 @@
+{
+  "title": "Ranking de percursos indoor",
+  "course": "Percurso",
+  "segmentLabel": "Trecho",
+  "powerLabel": "Potência",
+  "scopeLabel": "Abrangência",
+  "segment": {
+    "course": "Percurso completo",
+    "course_leg_v1": "Uma volta do trecho",
+    "first_km_v1": "Primeiro 1 km"
+  },
+  "power": {
+    "measured": "Potência medida",
+    "estimated": "Potência estimada"
+  },
+  "scope": {
+    "all": "Todos",
+    "friends": "Amigos",
+    "club": "Clube"
+  },
+  "chooseClub": "Escolha um clube",
+  "noClub": "Você não participa de nenhum clube.",
+  "signIn": "Entre para ver o ranking.",
+  "loading": "Carregando…",
+  "catalogFailed": "Não foi possível carregar os percursos.",
+  "loadFailed": "Não foi possível carregar o ranking.",
+  "retry": "Tentar novamente",
+  "empty": "Ainda não há registros.",
+  "rank": "{{rank}}º",
+  "unknownRider": "Ciclista sem nome",
+  "me": "Eu",
+  "myRank": "Minha posição",
+  "truncated": "Há mais de 500 amigos ou membros; apenas parte foi comparada.",
+  "hint": {
+    "course": "O percurso completo usa o tempo em movimento, sem paradas.",
+    "segment": "Os trechos usam o tempo decorrido e contam mesmo sem completar."
+  },
+  "clubsFailed": "Não foi possível carregar todos os seus clubes.",
+  "open": "Ranking do percurso"
+}

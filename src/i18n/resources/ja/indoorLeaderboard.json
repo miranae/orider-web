@@ -1,0 +1,40 @@
+{
+  "title": "インドアコースランキング",
+  "course": "コース",
+  "segmentLabel": "区間",
+  "powerLabel": "パワー",
+  "scopeLabel": "範囲",
+  "segment": {
+    "course": "コース完走",
+    "course_leg_v1": "1区間",
+    "first_km_v1": "最初の1km"
+  },
+  "power": {
+    "measured": "実測パワー",
+    "estimated": "推定パワー"
+  },
+  "scope": {
+    "all": "全体",
+    "friends": "フレンド",
+    "club": "クラブ"
+  },
+  "chooseClub": "クラブを選択",
+  "noClub": "参加しているクラブがありません。",
+  "signIn": "ランキングを見るにはログインしてください。",
+  "loading": "読み込み中です。",
+  "catalogFailed": "コース一覧を読み込めませんでした。",
+  "loadFailed": "ランキングを読み込めませんでした。",
+  "retry": "再読み込み",
+  "empty": "まだ記録がありません。",
+  "rank": "{{rank}}位",
+  "unknownRider": "名前のないライダー",
+  "me": "自分",
+  "myRank": "自分の順位",
+  "truncated": "フレンド・メンバーが500人を超えるため、一部のみ比較しました。",
+  "hint": {
+    "course": "コース完走は停止時間を除いた走行時間です。",
+    "segment": "区間は経過時間で、完走しなくても記録されます。"
+  },
+  "clubsFailed": "クラブ一覧をすべて読み込めませんでした。",
+  "open": "コースランキング"
+}
