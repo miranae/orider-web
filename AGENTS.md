@@ -23,9 +23,11 @@ Policy and design decisions live in `docs/adr/` (one file per decision, named `Y
 - `scripts/start-work.sh <slug> [--issue N] [--base BRANCH]`: start new work — claims the issue (`scripts/claim-issue.sh`, `wip:sess-N` label) and creates a fresh worktree from `origin/<base>` (**default `dev`**, not `main`) under the monorepo root `_worktrees/`, with `.env`/`node_modules` symlinked. Always start work through this helper.
 - `scripts/merge-pr.sh [PR]`: PR merge gate — run it from the PR worktree instead of `gh pr merge`; it runs the checks for the PR target (`dev`: lint, embed isolation, affected tests, contract tests, typecheck; `main`: lint, quality budget, full tests, build), local AI review, merges, releases issue claims, and cleans up the worktree.
 
-For read-only validation use `scripts/merge-pr.sh <PR> --no-merge`. A behind PR needs a precomputed local integration checkout or a branch update. The gate posts no comments and never pushes in this mode.
+For read-only validation use `scripts/merge-pr.sh <PR> --no-merge`. For a behind PR, use the shared runner with a local integration checkout. Do not merge dev into a feature branch or push a branch update just to clear BEHIND.
 
-The shared runner can validate a feature PR into `dev` by setting `MERGE_PR_EXPECTED_HEAD_SHA` (reviewed PR head), `ORIDER_GATE_BASE_SHA` (current dev commit), and `ORIDER_GATE_TREE_SHA` (checked-out integration **commit**). The checkout must be the PR head containing dev, or an exact clean merge with parents dev and PR head in that order. Keep promotions and `sync/promotion-*` on the regular path. If the base changes, recompute the integration before retrying.
+For feature PRs into `dev`, the shared runner pins the reviewed PR head (`MERGE_PR_EXPECTED_HEAD_SHA`), dev at the start of validation (`ORIDER_GATE_BASE_SHA`), and the local integration commit (`ORIDER_GATE_TREE_SHA`). The checkout must be the PR head containing that dev commit or a clean merge with that dev commit and PR head as parents in that order. Keep promotions and `sync/promotion-*` on their dedicated paths.
+
+If dev advances, keep the original checkout and receipt. Before merging, the shared runner recomputes the merge tree with the latest dev under the branch lock. It rejects conflicts and empty changes. The final script verifies the original receipt, checks that remote dev still matches `ORIDER_GATE_FINAL_SHA`, and sends the latest dev and reviewed head to the bot. A further advance retries final checks. Revalidate after policy changes, rewritten history, invalid evidence or a new PR head. Post-merge checks cover the integrated code.
 
 ## Coding Style & Naming Conventions
 
