@@ -30,6 +30,7 @@
   "ridingNowCount": "지금 타는 사람 {{total}}명",
   "courseEmpty": "지금 이 코스를 타는 사람이 없습니다",
   "overviewTitle": "코스 현황",
+  "liveTitle": "지금 달리는 코스",
   "overviewNow": "지금 {{total}}명",
   "overviewEmpty": "지금 타는 사람이 있는 코스가 없습니다",
   "filterAll": "전체",

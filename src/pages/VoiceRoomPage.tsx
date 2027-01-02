@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import "../features/voice-room/resources";
@@ -19,6 +19,16 @@ import "./VoiceRoomPage.css";
 // 지도 묶음은 코스를 볼 때만 받는다.
 const CourseSpectateMap = lazy(() => import("../features/voice-room/CourseSpectateMap"));
 const LIVE_PATH = "/explore/courses/live";
+/** room: 음성방, web: 웹 탐색 「실시간」 탭, app: 앱 탐색 임베드의 「실시간」 탭(`?hubPage=live`). */
+type Placement = "room" | "web" | "app";
+
+/** 현황(course 없음)이나 코스 관전으로 가는 링크. 웹 탭만 주소가 따로 있고, 나머지는 같은 화면에서 쿼리만 바꾼다. */
+function RoomLink({ placement, course, ...rest }: { placement: Placement; course?: string; className: string; children: ReactNode }) {
+  if (placement === "web") return <LocalizedLink {...rest} to={course ? `${LIVE_PATH}/${encodeURIComponent(course)}` : LIVE_PATH} />;
+  const query = new URLSearchParams(placement === "app" ? { hubPage: "live" } : course ? {} : { view: "overview" });
+  if (course) query.set("course", course);
+  return <Link {...rest} to={{ search: `?${query}` }} />;
+}
 
 const AVATAR_COLORS = ["#3b48c8", "#1f6f45", "#8a5a00", "#a0336b", "#2f6d7a"];
 const avatarColor = (name: string) =>
@@ -105,13 +115,15 @@ function countByCourse(items: CourseOverview["courses"]) {
   return counts;
 }
 
-/** 대상은 공식 실내 코스다. 코스 현황 주소에서는 코스 주소로, 그 밖에는 쿼리만 바꿔 같은 화면(앱 웹뷰 포함) 안에서 이동한다. */
-function Overview({ overview, catalog, filter, onFilter, live }: {
+/** 대상은 공식 실내 코스다. */
+function Overview({ overview, catalog, filter, onFilter, placement, refresh }: {
   overview: CourseOverview;
   catalog: IndoorCatalog | null;
   filter: CourseFilter;
   onFilter: (filter: CourseFilter) => void;
-  live: boolean;
+  placement: Placement;
+  /** 「실시간」 탭에서 필터 옆에 두는 새로고침 단추. */
+  refresh: ReactNode;
 }) {
   const { t, i18n } = useTranslation("voiceRoom");
   const counts = countByCourse(overview.courses);
@@ -124,9 +136,12 @@ function Overview({ overview, catalog, filter, onFilter, live }: {
   return (
     <>
       {overview.voiceStatus === "unlinked" && <UnlinkedCard />}
-      <TabNav appearance="segmented" aria-label={t("overviewTitle")} activeTab={filter}
-        onChange={id => onFilter(id as CourseFilter)}
-        tabs={[{ id: "all", label: t("filterAll") }, { id: "riding", label: t("filterRiding") }]} />
+      <div className="voice-room__filter">
+        <TabNav appearance="segmented" aria-label={t(placement === "room" ? "overviewTitle" : "liveTitle")} activeTab={filter}
+          onChange={id => onFilter(id as CourseFilter)}
+          tabs={[{ id: "all", label: t("filterAll") }, { id: "riding", label: t("filterRiding") }]} />
+        {refresh}
+      </div>
       {!catalog ? <Text as="p" variant="bodyLarge" role="status">{t("loading")}</Text>
         : rows.length === 0 ? <>
           <Text as="p" variant="bodyLarge">{t("overviewEmpty")}</Text>
@@ -139,11 +154,9 @@ function Overview({ overview, catalog, filter, onFilter, live }: {
                 t("overviewNow", { total: riderCount }),
                 ...(voiceCount !== null ? [t("voiceCount", { total: voiceCount })] : []),
               ].join(" · ");
-              const RowLink = live ? LocalizedLink : Link;
               return (
                 <li key={course.id}>
-                  <RowLink className="voice-room__row voice-room__course"
-                    to={live ? `${LIVE_PATH}/${encodeURIComponent(course.id)}` : { search: `?${new URLSearchParams({ course: course.id })}` }}>
+                  <RoomLink className="voice-room__row voice-room__course" placement={placement} course={course.id}>
                     {"coverUrl" in course && course.coverUrl &&
                       <img className="voice-room__cover" src={course.coverUrl} alt="" loading="lazy" />}
                     <span className="voice-room__who">
@@ -152,7 +165,7 @@ function Overview({ overview, catalog, filter, onFilter, live }: {
                       <span className="voice-room__status">{status}</span>
                     </span>
                     <span className="voice-room__icons" aria-hidden="true">›</span>
-                  </RowLink>
+                  </RoomLink>
                 </li>
               );
             })}
@@ -193,14 +206,16 @@ function Riders({ room, emptyText }: { room: VoiceRoom; emptyText: string }) {
   );
 }
 
-/** 실내 주행 중 앱 웹뷰로도 여는 화면이라 글자를 크게 쓴다. */
-export default function VoiceRoomPage() {
+/** 탐색 「실시간」 탭(사이트 테마)과 음성방(Discord 모양)이 함께 쓴다. 음성방은 실내 주행 중 앱 웹뷰로도 여는 화면이라 글자를 크게 쓴다. */
+export default function VoiceRoomPage({ inAppExplore = false }: { inAppExplore?: boolean }) {
   const { t } = useTranslation("voiceRoom");
   const { user, loading } = useAuth();
   const viewer = user && !user.isAnonymous ? user : null;
   const [params] = useSearchParams();
   const course = useParams().courseId || params.get("course") || null;
-  const live = stripLangPrefix(useLocation().pathname).startsWith(LIVE_PATH);
+  const webLive = stripLangPrefix(useLocation().pathname).startsWith(LIVE_PATH);
+  const placement: Placement = inAppExplore ? "app" : webLive ? "web" : "room";
+  const live = placement !== "room";
   const query = new URLSearchParams();
   let spectateScope: { geometry?: string; length?: number; loop?: boolean } = {};
   if (course) {
@@ -216,7 +231,7 @@ export default function VoiceRoomPage() {
   const wantsOverview = !course && (live || params.get("view") === "overview");
   const { available, room, overview, failed, busy, refresh } = useVoiceRoom(viewer, query.toString(), wantsOverview);
   const services = useFirebaseServices();
-  const [filter, setFilter] = useState<CourseFilter>("all");
+  const [filter, setFilter] = useState<CourseFilter>(live ? "riding" : "all");
   const [catalog, setCatalog] = useState<IndoorCatalog | null>(null);
   const needsCatalog = overview !== null;
   const [catalogAttempt, setCatalogAttempt] = useState(0);
@@ -235,6 +250,8 @@ export default function VoiceRoomPage() {
     // 목록을 못 읽어 저장소 목록을 보이는 동안에는 새로고침에서 다시 읽는다.
     if (catalog && !catalog.reachable) setCatalogAttempt(attempt => attempt + 1);
   };
+
+  const refreshButton = <Button size="sm" touchHeight loading={busy} onClick={refreshAll}>{t("refresh")}</Button>;
 
   const body = () => {
     if (!available) return <Alert variant="info">{t("unavailable")}</Alert>;
@@ -256,14 +273,15 @@ export default function VoiceRoomPage() {
             </Suspense>
           </ErrorBoundary>
         )}
-        {live && course?.startsWith("builtin_") && (
+        {/* 앱에는 이 순위 화면의 임베드가 없어 링크가 앱 밖 브라우저로 나간다. */}
+        {placement === "web" && course?.startsWith("builtin_") && (
           <LocalizedLink to={`/indoor-leaderboard?${new URLSearchParams({ course })}`}
             className={buttonClass({ variant: "outline", touchHeight: true, wrap: true })}>
             {t("indoorLeaderboard:open")}
           </LocalizedLink>
         )}
         {overview
-          ? <Overview overview={overview} catalog={catalog} filter={filter} onFilter={setFilter} live={live} />
+          ? <Overview overview={overview} catalog={catalog} filter={filter} onFilter={setFilter} placement={placement} refresh={live && refreshButton} />
           : <Riders room={room} emptyText={t(course ? "courseEmpty" : "empty")} />}
       </>
     );
@@ -275,17 +293,19 @@ export default function VoiceRoomPage() {
   ].join(" · ");
 
   return (
-    <div className="voice-room">
+    <div className={live ? "voice-room" : "voice-room voice-room--discord"}>
       <header className="voice-room__header">
-        {course && (live
-          ? <LocalizedLink className="voice-room__back" to={LIVE_PATH}>‹ {t("overviewTitle")}</LocalizedLink>
-          : <Link className="voice-room__back" to={{ search: "?view=overview" }}>‹ {t("overviewTitle")}</Link>)}
-        <h1>{overview ? t("overviewTitle") : room?.channel?.name ?? t("title")}</h1>
+        {course && <RoomLink className="voice-room__back" placement={placement}>‹ {t(live ? "liveTitle" : "overviewTitle")}</RoomLink>}
+        {/* explore-page-title 은 앱 탐색 탭에서 탭 이름과 겹치는 제목을 숨긴다. 코스 이름은 숨기지 않는다. */}
+        {live
+          ? <Text as="h1" variant="pageTitle" className={course ? undefined : "explore-page-title"}>{course ? room?.channel?.name ?? t("title") : t("liveTitle")}</Text>
+          : <h1>{overview ? t("overviewTitle") : room?.channel?.name ?? t("title")}</h1>}
         {summary && <span className="voice-room__summary" role="status">{summary}</span>}
-        {available && viewer && <Button size="sm" touchHeight loading={busy} onClick={refreshAll}>{t("refresh")}</Button>}
+        {available && viewer && !(live && overview) && refreshButton}
       </header>
       <div className="voice-room__body">{body()}</div>
-      {room?.joinUrl && (
+      {/* 현황은 본인 방 이름을 보이지 않아 어느 코스의 음성인지 알 수 없다. 「실시간」 탭에서는 코스를 연 뒤에만 보인다. */}
+      {room?.joinUrl && !(live && overview) && (
         <div className="voice-room__footer">
           {room.self.inVoice && <p>{t("controlHint")}</p>}
           <a href={room.joinUrl} target="_blank" rel="noreferrer"

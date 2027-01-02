@@ -20,7 +20,7 @@ import {
 
 describe("app explore tab sub-pages", () => {
   it("follows the web explore hub order and appends the community", () => {
-    expect(EXPLORE_PAGES).toEqual(["courses", "segments", "events", "challenges", "community"]);
+    expect(EXPLORE_PAGES).toEqual(["live", "courses", "segments", "events", "challenges", "community"]);
     expect(embeddedExplorePage("community")).toBe("community");
     // 기록 활용은 탐색에서 빠졌다(#3956) — 옛 page=recipes 는 서브탭이 아니라 기본 화면으로 연다.
     expect(embeddedExplorePage("recipes")).toBeNull();
@@ -45,6 +45,10 @@ describe("hub embed destinations", () => {
       .toBe(`/${lang}/embed/explore?type=race&hubPage=events#list`);
     expect(embeddedHubDestination(`/${lang}/embed/explore`, "/community/board?type=inquiry&page=3"))
       .toBe(`/${lang}/embed/explore?type=inquiry&page=3&hubPage=community`);
+  });
+
+  it("keeps the live courses link inside the explore embed", () => {
+    expect(embeddedHubDestination("/ko/embed/explore", "/ko/explore/courses/live")).toBe("/ko/embed/explore?hubPage=live");
   });
 
   it("keeps club list links in the clubs embed", () => {

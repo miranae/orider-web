@@ -336,6 +336,5 @@
   "filter.conditions": "Filters · {{count}} active",
   "button.likeCount": "{{count}} likes",
   "metrics.climbGrade": "Climb category",
-  "metrics.individualClimbHelp": "The stored category for this individual climb. Difficulty increases from Cat 4 through Cat 1 to HC.",
-  "liveRiders": "Course status"
+  "metrics.individualClimbHelp": "The stored category for this individual climb. Difficulty increases from Cat 4 through Cat 1 to HC."
 }

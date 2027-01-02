@@ -30,6 +30,7 @@
   "ridingNowCount": "Riding now: {{total}}",
   "courseEmpty": "No one is riding this course right now",
   "overviewTitle": "Course status",
+  "liveTitle": "Courses being ridden now",
   "overviewNow": "Riding now: {{total}}",
   "overviewEmpty": "No courses are being ridden right now",
   "filterAll": "All",

@@ -75,7 +75,7 @@ describe("explore embed", () => {
     // 앱 코치 상단 탭과 같은 밑줄 탭(TabNav) — 알약형 토글(aria-pressed)이 아니다.
     const nav = screen.getByRole("navigation", { name: "탐색" });
     expect(within(nav).getByRole("tablist")).toBeInTheDocument();
-    expect(within(nav).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["코스", "세그먼트", "이벤트", "챌린지", "커뮤니티"]);
+    expect(within(nav).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["실시간", "코스", "세그먼트", "이벤트", "챌린지", "커뮤니티"]);
     expect(within(nav).getByRole("tab", { name: "코스" })).toHaveAttribute("aria-selected", "true");
     expect(screen.queryAllByRole("button").filter(button => button.hasAttribute("aria-pressed"))).toEqual([]);
     expect(screen.getByTestId("embedded-explore")).toHaveClass("orider-embedded-explore");

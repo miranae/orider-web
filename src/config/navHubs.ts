@@ -59,7 +59,9 @@ export const HUBS: Hub[] = [
     labelKey: "nav.explore",
     icon: Map,
     to: "/explore/courses",
+    // 허브 진입은 코스다. 「실시간」은 로그인해야 보이고 타는 사람이 없을 때가 많다.
     subs: [
+      { labelKey: "nav.live", to: "/explore/courses/live" },
       { labelKey: "nav.courses", to: "/explore/courses" },
       { labelKey: "nav.segments", to: "/explore/segments" },
       { labelKey: "nav.events", to: "/explore/events" },

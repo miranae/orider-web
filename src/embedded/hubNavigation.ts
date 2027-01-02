@@ -6,7 +6,7 @@ import { embeddedCoachDestination } from "./coachNavigation";
  * `hubPage=recipes` 는 서브탭이 아니므로 기본(코스)으로 연다.
  * 「사람」·「게시판」은 「커뮤니티」 한 화면으로 합쳤다(#1929) — 옛 `athletes`·`board` 는 커뮤니티로 연다.
  */
-export const EXPLORE_PAGES = ["courses", "segments", "events", "challenges", "community"] as const;
+export const EXPLORE_PAGES = ["live", "courses", "segments", "events", "challenges", "community"] as const;
 export type EmbeddedExplorePage = typeof EXPLORE_PAGES[number];
 export const DEFAULT_EXPLORE_PAGE: EmbeddedExplorePage = "courses";
 
@@ -17,6 +17,7 @@ const LEGACY_EXPLORE_PAGES: Readonly<Record<string, EmbeddedExplorePage>> = {
 };
 
 export const EXPLORE_PAGE_LABEL_KEYS: Record<EmbeddedExplorePage, string> = {
+  live: "nav.live",
   courses: "nav.courses",
   segments: "nav.segments",
   events: "nav.events",
@@ -33,6 +34,7 @@ export function embeddedExplorePage(value: string | null): EmbeddedExplorePage |
 
 /** 웹 경로(언어 접두 제외) → 탐색 임베드 서브탭. 목록 화면만 대응하고 상세는 앱으로 넘긴다. */
 export function explorePageForWebPath(path: string): { page: EmbeddedExplorePage } | null {
+  if (/^\/explore\/courses\/live\/?$/.test(path)) return { page: "live" };
   const explore = /^\/explore\/(courses|segments|events|challenges)\/?$/.exec(path);
   if (explore) return { page: explore[1] as EmbeddedExplorePage };
   // 사람 검색·게시판 목록은 커뮤니티 안에서 연다 — 검색어(q)·글 종류(type) 쿼리는 그대로 넘어간다.

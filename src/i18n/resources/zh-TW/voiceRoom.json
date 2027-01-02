@@ -30,6 +30,7 @@
   "ridingNowCount": "目前騎乘中 {{total}} 人",
   "courseEmpty": "目前沒有人在騎這條路線",
   "overviewTitle": "路線現況",
+  "liveTitle": "正在騎乘的路線",
   "overviewNow": "目前 {{total}} 人",
   "overviewEmpty": "目前沒有人正在騎的路線",
   "filterAll": "全部",
