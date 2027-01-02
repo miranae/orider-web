@@ -233,7 +233,7 @@ PREBUILD_STEPS='^(ESLint budget|TypeScript typecheck|게이트 계약 시험)$'
 # 공통 엔진이 없거나 입력을 확인할 수 없으면 원래 검사를 실행한다.
 stage_record() {
   local action="$1" digest="$2"; shift 2
-  local engine="${ORIDER_PROMOTION_PYTHON:-$HOME/.orider/promotion/current/bin/python}"
+  local engine="${ORIDER_GATE_PYTHON:-${ORIDER_PROMOTION_PYTHON:-$HOME/.orider/promotion/current/bin/python}}"
   [[ -x "$engine" ]] || return 1
   "$engine" -I -m orider_gate.stage "$action" "$digest" FE "$PR_NUM" "$BASE_OID" "$HEAD_OID" "$INTEGRATED" "$@"
 }
