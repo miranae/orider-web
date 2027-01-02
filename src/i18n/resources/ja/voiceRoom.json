@@ -30,6 +30,7 @@
   "ridingNowCount": "現在走行中 {{total}}人",
   "courseEmpty": "現在このコースを走っている人はいません",
   "overviewTitle": "コース状況",
+  "liveTitle": "いま走行中のコース",
   "overviewNow": "現在 {{total}}人",
   "overviewEmpty": "現在走行中のコースはありません",
   "filterAll": "すべて",

@@ -1,5 +1,13 @@
-/* Discord 사용자 패널과 같은 어두운 화면. 전역 테마와 무관하게 이 화면에만 적용한다. */
 .voice-room {
+  display: flex;
+  flex-direction: column;
+  max-width: 42rem;
+  margin: 0 auto;
+  color: var(--ink-0);
+  overflow-wrap: anywhere;
+}
+/* 음성방은 Discord 사용자 패널과 같은 어두운 화면이다. 전역 테마와 무관하게 이 화면에만 적용한다. */
+.voice-room--discord {
   --bg-1: #383a40;
   --bg-2: #383a40;
   --ink-0: #f2f3f5;
@@ -7,17 +15,11 @@
   --ink-2: #b5bac1;
   --ink-3: #b5bac1;
   --line-soft: #1e1f22;
-  display: flex;
-  flex-direction: column;
   min-height: 100dvh;
-  max-width: 42rem;
-  margin: 0 auto;
   background: #313338;
-  color: var(--ink-0);
-  overflow-wrap: anywhere;
 }
 /* 웹 셸에서는 헤더·탭바 안에서 스크롤하므로 화면 높이를 잡지 않는다. */
-.site-main .voice-room { min-height: 0; }
+.site-main .voice-room--discord { min-height: 0; }
 .voice-room__header {
   display: flex;
   flex-wrap: wrap;
@@ -26,12 +28,18 @@
   padding: var(--space-4);
   border-bottom: 1px solid var(--line-soft);
 }
-.voice-room__header h1 { flex: 1; min-width: 0; margin: 0; font-size: 20px; word-break: keep-all; }
+.voice-room__header h1 { flex: 1; min-width: 0; margin: 0; word-break: keep-all; }
+.voice-room--discord .voice-room__header h1 { font-size: 20px; }
+.voice-room:not(.voice-room--discord) :is(.voice-room__header, .voice-room__body, .voice-room__footer) { padding-inline: 0; }
+.voice-room:not(.voice-room--discord) .voice-room__header { padding-block: 0; border: 0; }
 /* 요약은 제목 아래 줄에 둔다. 한 줄에 두면 좁은 화면에서 제목이 글자 단위로 끊긴다. */
 .voice-room__summary { order: 1; flex-basis: 100%; color: var(--ink-2); font-size: 14px; }
 .voice-room__back { flex-basis: 100%; color: var(--ink-2); font-size: 14px; }
 .voice-room__body { display: flex; flex: 1; flex-direction: column; gap: var(--space-2); padding: var(--space-2); }
 .voice-room__map { flex: none; height: 40dvh; min-height: 14rem; overflow: hidden; border-radius: 10px; isolation: isolate; }
+.voice-room__filter { display: flex; align-items: center; gap: var(--space-2); }
+.voice-room__filter > :first-child { flex: 1; min-width: 0; }
+.voice-room:not(.voice-room--discord) .voice-room__filter > :first-child { margin-block: 0; }
 .voice-room__group { margin: var(--space-3) var(--space-2) 0; color: var(--ink-2); font-size: 13px; font-weight: 700; }
 .voice-room__list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .voice-room__row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--bg-1); }
@@ -65,9 +73,11 @@
 .voice-room__name { font-size: 17px; font-weight: 700; }
 .voice-room__status { color: var(--ink-2); font-size: 13px; }
 .voice-room__icons { display: flex; flex: none; align-items: center; gap: 14px; color: var(--ink-2); }
-.voice-room__off { color: #f38688; }
+.voice-room__off { color: var(--rose); }
+.voice-room--discord .voice-room__off { color: #f38688; }
 /* 라이더 목록 길이와 상관없이 참여 버튼이 보여야 한다. */
-.voice-room__footer { position: sticky; bottom: 0; z-index: 1; display: flex; flex-direction: column; gap: 12px; padding: var(--space-4); background: #232428; }
+.voice-room__footer { position: sticky; bottom: 0; z-index: 1; display: flex; flex-direction: column; gap: 12px; padding: var(--space-4); background: var(--bg-0); }
+.voice-room--discord .voice-room__footer { background: #232428; }
 .voice-room__footer p { margin: 0; color: var(--ink-2); font-size: 13px; text-align: center; }
 .voice-room__action {
   display: flex;

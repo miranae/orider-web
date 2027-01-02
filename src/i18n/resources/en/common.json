@@ -215,6 +215,7 @@
     "fitness": "Condition",
     "plan": "Plan",
     "log": "Training log",
+    "live": "Live",
     "courses": "Courses",
     "leaderboard": "Leaderboard",
     "events": "Events",

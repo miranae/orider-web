@@ -433,9 +433,9 @@ describe("VoiceRoomPage", () => {
     <Route path="/:lang/explore/courses/live/:courseId" element={<VoiceRoomPage />} />
   </Routes></MemoryRouter>);
 
-  it("코스 현황 주소에서는 코스 주소로 이동하고 지도를 함께 보인다", async () => {
+  it("실시간 탭에서는 코스 주소로 이동하고 지도를 함께 보인다", async () => {
     catalog.load.mockResolvedValue({ courses: [official("namsan", "남산")], unlisted: new Set(), reachable: true });
-    const fetcher = respond(room({ joinUrl: null }), { voiceStatus: "ok", courses: [] });
+    const fetcher = respond(room({ joinUrl: null }), { voiceStatus: "ok", courses: [item("builtin_namsan", 1, 0)] });
     vi.stubGlobal("fetch", fetcher);
     showLive("/ko/explore/courses/live");
     await advance(0);
@@ -446,23 +446,24 @@ describe("VoiceRoomPage", () => {
     await advance(0);
     expect(fetcher).toHaveBeenLastCalledWith("https://world.orider.co.kr/course-riders?course=builtin_namsan", expect.anything());
     expect(screen.getByTestId("course-map")).toHaveTextContent("builtin_namsan");
-    expect(screen.getByRole("link", { name: /코스 현황/ })).toHaveAttribute("href", "/ko/explore/courses/live");
+    expect(screen.getByRole("link", { name: /지금 달리는 코스/ })).toHaveAttribute("href", "/ko/explore/courses/live");
   });
 
-  it("코스 현황 주소에서는 달리는 방이 있어도 전체 현황을 보인다", async () => {
+  it("실시간 탭에서는 달리는 방이 있어도 전체 현황을 보인다", async () => {
     catalog.load.mockResolvedValue({ courses: [official("namsan", "남산")], unlisted: new Set(), reachable: true });
-    const fetcher = respond(room({ riderCount: 1, riders: [{ name: "라이더A", self: true, voice: null }], joinUrl: null }),
+    const fetcher = respond(room({ riderCount: 1, riders: [{ name: "라이더A", self: true, voice: null }], }),
       { voiceStatus: "ok", courses: [item("builtin_namsan", 3, 0)] });
     vi.stubGlobal("fetch", fetcher);
     showLive("/ko/explore/courses/live");
     await advance(0);
     expect(fetcher).toHaveBeenCalledWith("https://world.orider.co.kr/course-riders/overview", expect.anything());
-    expect(screen.getByRole("heading", { name: "코스 현황" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "지금 달리는 코스" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /남산/ })).toHaveTextContent("지금 3명");
     expect(screen.queryByText("라이더A (나)")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Discord/ })).not.toBeInTheDocument();
   });
 
-  it("코스 현황 주소에서 현황을 못 받으면 본인 방 대신 오류를 보인다", async () => {
+  it("실시간 탭에서 현황을 못 받으면 본인 방 대신 오류를 보인다", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/overview") ? { ok: false, status: 503 }
       : reply(room({ channel: { name: "남산" }, riderCount: 1, riders: [{ name: "라이더A", self: true, voice: null }] }))));
     showLive("/ko/explore/courses/live");
@@ -473,6 +474,33 @@ describe("VoiceRoomPage", () => {
     expect(screen.queryByText(/라이더 1명/)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Discord/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "새로고침" })).toBeInTheDocument();
+  });
+
+  it("실시간 탭은 타는 사람이 있는 코스만 먼저 보이고 전체로 바꿀 수 있다", async () => {
+    catalog.load.mockResolvedValue({ courses: [official("namsan", "남산"), official("bukak", "북악")], unlisted: new Set(), reachable: true });
+    vi.stubGlobal("fetch", respond(room({}), { voiceStatus: "ok", courses: [item("builtin_namsan", 2, 0)] }));
+    showLive("/ko/explore/courses/live");
+    await advance(0);
+    expect(screen.getByRole("tab", { name: "라이딩" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("link", { name: /남산/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /북악/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "전체" }));
+    expect(screen.getByRole("link", { name: /북악/ })).toBeInTheDocument();
+  });
+
+  it("앱 탐색의 실시간 탭은 코스를 드나들어도 그 탭에 머문다", async () => {
+    catalog.load.mockResolvedValue({ courses: [official("namsan", "남산")], unlisted: new Set(), reachable: true });
+    vi.stubGlobal("fetch", respond(room({ joinUrl: null }), { voiceStatus: "ok", courses: [item("builtin_namsan", 1, 0)] }));
+    render(<MemoryRouter initialEntries={["/ko/embed/explore?hubPage=live"]}><VoiceRoomPage inAppExplore /></MemoryRouter>);
+    await advance(0);
+    const row = screen.getByRole("link", { name: /남산/ });
+    expect(row).toHaveAttribute("href", "/ko/embed/explore?hubPage=live&course=builtin_namsan");
+    fireEvent.click(row);
+    await advance(0);
+    expect(screen.getByTestId("course-map")).toHaveTextContent("builtin_namsan");
+    // 실내 순위는 앱 임베드가 없어 링크를 두지 않는다.
+    expect(screen.queryByRole("link", { name: /순위/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /지금 달리는 코스/ })).toHaveAttribute("href", "/ko/embed/explore?hubPage=live");
   });
 
   it("주행 중에도 코스 상세에서 코스 현황으로 돌아가면 전체 목록을 보인다", async () => {

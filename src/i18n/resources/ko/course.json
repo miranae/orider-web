@@ -336,6 +336,5 @@
   "filter.conditions": "코스 조건 · {{count}}개 적용",
   "button.likeCount": "좋아요 {{count}}",
   "metrics.climbGrade": "등반등급",
-  "metrics.individualClimbHelp": "이 오르막 구간에 저장된 등반 등급입니다. Cat 4부터 Cat 1, HC 순으로 난도가 높아집니다.",
-  "liveRiders": "코스 현황"
+  "metrics.individualClimbHelp": "이 오르막 구간에 저장된 등반 등급입니다. Cat 4부터 Cat 1, HC 순으로 난도가 높아집니다."
 }

@@ -30,6 +30,7 @@
   "ridingNowCount": "Pedalando agora: {{total}}",
   "courseEmpty": "Ninguém está pedalando este percurso agora",
   "overviewTitle": "Status dos percursos",
+  "liveTitle": "Percursos em andamento",
   "overviewNow": "Agora: {{total}}",
   "overviewEmpty": "Nenhum percurso está sendo pedalado agora",
   "filterAll": "Todos",

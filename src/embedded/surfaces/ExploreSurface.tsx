@@ -9,6 +9,7 @@ import HubSurfaceFrame, { type HubSurfaceProps } from "./HubSurfaceFrame";
 export type ExploreContentPage = EmbeddedExplorePage | Exclude<EmbeddedSearchResult, "clubs">;
 
 export const EXPLORE_PAGE_COMPONENTS = {
+  live: lazy(() => import("../../pages/VoiceRoomPage")),
   courses: lazy(() => import("../../pages/CoursesPage")),
   segments: lazy(() => import("../../pages/ExplorePage")),
   events: lazy(() => import("../../pages/EventsPage")),
@@ -25,6 +26,10 @@ export function ExplorePageContent({ page }: { page: ExploreContentPage }) {
     // 웹 Layout 은 지도 화면을 경로로 보였다 숨긴다 — 임베드에서는 항상 보인다.
     const MapPage = EXPLORE_PAGE_COMPONENTS[page];
     return <MapPage embedded />;
+  }
+  if (page === "live") {
+    const LivePage = EXPLORE_PAGE_COMPONENTS[page];
+    return <LivePage inAppExplore />;
   }
   const Page = EXPLORE_PAGE_COMPONENTS[page];
   return <Page />;

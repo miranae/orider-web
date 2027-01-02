@@ -336,6 +336,5 @@
   "filter.conditions": "コース条件 · {{count}}件適用中",
   "button.likeCount": "いいね {{count}}",
   "metrics.climbGrade": "クライムカテゴリー",
-  "metrics.individualClimbHelp": "この上り区間に保存されたクライムカテゴリーです。Cat 4からCat 1、HCの順に難易度が上がります。",
-  "liveRiders": "コース状況"
+  "metrics.individualClimbHelp": "この上り区間に保存されたクライムカテゴリーです。Cat 4からCat 1、HCの順に難易度が上がります。"
 }
