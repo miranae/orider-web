@@ -213,7 +213,7 @@ describe("VoiceRoomPage", () => {
   });
 
   it("지도를 그리지 못해도 라이더 목록과 참여 버튼은 남는다", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     spectate.mockImplementation(() => { throw new Error("chunk"); });
     vi.stubGlobal("fetch", respond(room({ riderCount: 1, voiceCount: 0, riders: [{ name: "라이더B", self: false, voice: null }] })));
     show("?course=builtin_namsan");
@@ -221,7 +221,7 @@ describe("VoiceRoomPage", () => {
     expect(spectate).toHaveBeenCalled();
     expect(screen.getByText("라이더B")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Discord에서 음성 참여" })).toBeInTheDocument();
-    vi.mocked(console.error).mockRestore();
+    consoleError.mockRestore();
   });
 
   it("경로 정보 셋이 모두 있을 때만 함께 보낸다", async () => {
