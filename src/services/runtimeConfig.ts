@@ -267,8 +267,10 @@ export function assertIsolatedStageRuntime(config: RuntimeConfig, hostname = glo
   const bundled = bundledFunctionsBase(config);
   if (bundled) {
     const development = config.deploymentProfile === "bundled-development";
-    const allowed = development ? ["orider-dev.web.app", "orider-dev.firebaseapp.com"]
-      : ["orider.co.kr", "www.orider.co.kr", "miranae-orider-g1.web.app", "miranae-orider-g1.firebaseapp.com"];
+    const developmentHosts = ["orider-dev.web.app", "orider-dev.firebaseapp.com"];
+    // 개발 사이트는 운영 설정을 그대로 받아 운영과 같은 데이터를 보일 수 있다. 반대로 운영 주소는 개발 backend 를 쓰지 않는다.
+    const allowed = development ? developmentHosts
+      : ["orider.co.kr", "www.orider.co.kr", "miranae-orider-g1.web.app", "miranae-orider-g1.firebaseapp.com", ...developmentHosts];
     if (!hostname || !allowed.includes(hostname) || origin !== `https://${hostname}`
       || config.firebaseAuthDomain !== "miranae-orider-g1.firebaseapp.com"
       || !/^miranae-orider-g1\.(?:firebasestorage\.app|appspot\.com)$/.test(config.firebaseStorageBucket ?? "")

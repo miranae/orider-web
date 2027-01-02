@@ -1,6 +1,6 @@
 # 개발 Hosting의 운영 데이터 일치 / Development Hosting production-data parity
 
-> 이 문서의 CORS 확인과 운영 실행 경로는 `deploy-stage.yml`에서 `transport=legacy`를 선택했을 때만 적용됩니다. 기본값은 `bundled-development`입니다. 현재 절차는 [Stage Environment](stage-environment.md)를 참고하세요. / The CORS checks and production execution path below apply only when `transport=legacy` is selected; the default is `bundled-development`.
+> 이 문서의 CORS 확인과 운영 실행 경로는 `deploy-stage.yml`에서 `transport=legacy`를 선택했을 때만 적용됩니다. 기본값은 `production`입니다. 현재 절차는 [Stage Environment](stage-environment.md)를 참고하세요. / The CORS checks and production execution path below apply only when `transport=legacy` is selected; the default is `production`.
 
 `orider-dev.web.app`은 개발 브랜치 코드를 제공하며, 기본 데이터 조회·쓰기와 기능 설정은 현재 `orider.co.kr`의 운영 설정을 사용합니다. 사용자 권한, Firebase Auth와 App Check 검증은 운영과 같습니다.
 

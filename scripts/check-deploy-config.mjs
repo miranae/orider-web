@@ -329,7 +329,8 @@ requireIncludes(stageDeployWorkflow, 'if [ "$ORIDER_STAGE_HOSTING_SERIALIZED_WRI
 requireBefore(stageDeployWorkflow, 'if [ "$ORIDER_STAGE_HOSTING_SERIALIZED_WRITES" != true ]; then', "google-github-actions/auth", "deploy-stage.yml pre-auth writer contract");
 requireIncludes(stageDeployWorkflow, "source_ref:", "deploy-stage.yml explicit source");
 requireIncludes(stageDeployWorkflow, "backend_source_sha:", "deploy-stage.yml pinned backend");
-requireIncludes(stageDeployWorkflow, "node scripts/prepare-bundled-stage.mjs --phase prepare", "deploy-stage.yml bundled preparation");
+requireIncludes(stageDeployWorkflow, "args=(--phase prepare --directory", "deploy-stage.yml bundled preparation");
+requireIncludes(stageDeployWorkflow, "default: production", "deploy-stage.yml production parity default");
 requireIncludes(stageDeployWorkflow, "node scripts/prepare-bundled-stage.mjs --phase seal", "deploy-stage.yml actual artifact validation");
 requireIncludes(stageDeployWorkflow, "environment: stage", "deploy-stage.yml job");
 requireIncludes(stageDeployWorkflow, "if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')", "deploy-stage.yml manual source guard");

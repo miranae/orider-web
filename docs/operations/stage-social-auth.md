@@ -1,6 +1,6 @@
 # Stage social sign-in routing / Stage 소셜 로그인 경로
 
-> `deploy-stage.yml` no longer reads `STAGE_VITE_SOCIAL_AUTH_FUNCTIONS_BASE`; the default `bundled-development` transport sends auth callables to the selected gateway. The opt-in below describes the earlier isolated-stage profile. / 현재 `deploy-stage.yml`은 이 변수를 읽지 않으며, 기본 `bundled-development`에서는 인증 callable도 선택한 gateway로 갑니다.
+> `deploy-stage.yml` no longer reads `STAGE_VITE_SOCIAL_AUTH_FUNCTIONS_BASE`; the `production` and `bundled-development` transports send auth callables to the selected gateway. The opt-in below describes the earlier isolated-stage profile. / 현재 `deploy-stage.yml`은 이 변수를 읽지 않으며, 기본 `production`과 `bundled-development`에서는 인증 callable도 선택한 gateway로 갑니다.
 
 Normal Stage intentionally shares Firebase Auth/Firestore with `miranae-orider-g1` while analysis callables use `orider-dev`. This change preserves that profile. `socialAuthFunctionsBase` is optional and unset by default; production and local emulator routing keep their existing defaults.
 

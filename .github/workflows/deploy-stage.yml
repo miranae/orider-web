@@ -9,12 +9,12 @@ on:
         required: true
         default: main
       transport:
-        description: Development transport profile
+        description: production uses the live production settings, backend and World
         type: choice
-        options: [bundled-development, legacy]
-        default: bundled-development
+        options: [production, bundled-development, legacy]
+        default: production
       backend_source_sha:
-        description: Validated bundled backend full SHA (required for bundled-development)
+        description: Backend full SHA (required for bundled-development; production reads the live one when empty)
         required: false
 
 permissions:
@@ -58,7 +58,7 @@ jobs:
           BACKEND_SOURCE: ${{ inputs.backend_source_sha }}
         run: |
           set -euo pipefail
-          node -e 'if(!/^[A-Za-z0-9._/-]+$/.test(process.env.REQUESTED_SOURCE||"")||!["legacy","bundled-development"].includes(process.env.SELECTED_TRANSPORT))throw Error("invalid selected source/profile");if(process.env.SELECTED_TRANSPORT==="bundled-development"&&!/^[a-f0-9]{40}$/.test(process.env.BACKEND_SOURCE||""))throw Error("validated backend full SHA required");'
+          node -e 'if(!/^[A-Za-z0-9._/-]+$/.test(process.env.REQUESTED_SOURCE||"")||!["legacy","bundled-development","production"].includes(process.env.SELECTED_TRANSPORT))throw Error("invalid selected source/profile");if(process.env.SELECTED_TRANSPORT==="bundled-development"&&!/^[a-f0-9]{40}$/.test(process.env.BACKEND_SOURCE||""))throw Error("validated backend full SHA required");'
           if [ "$ORIDER_STAGE_HOSTING_SERIALIZED_WRITES" != true ]; then
             echo "::error::Development Hosting requires ORIDER_STAGE_HOSTING_SERIALIZED_WRITES=true and serialized CI as the only supported live writer"; exit 1
           fi
@@ -73,7 +73,7 @@ jobs:
           if ! git merge-base --is-ancestor "$selected_sha" origin/main && ! git merge-base --is-ancestor "$selected_sha" origin/dev; then
             echo "::error::Selected frontend source $selected_sha must be an ancestor of reviewed origin/main or origin/dev"; exit 1
           fi
-          if [ "$SELECTED_TRANSPORT" = bundled-development ]; then
+          if [ "$SELECTED_TRANSPORT" != legacy ]; then
             for required in scripts/hosting-candidate-archive.mjs scripts/prepare-bundled-stage.mjs scripts/lib/bundled-callable-probe.mjs scripts/bundled-stage-hosting-release.mjs scripts/stage-html-entry.mjs scripts/verify-bundled-hosting.mjs; do
               if [ ! -f "$required" ]; then
                 echo "::error::Selected source $selected_sha does not support bundled transport: missing $required. Select a reviewed commit with bundled tooling or explicit legacy transport."; exit 1
@@ -82,13 +82,19 @@ jobs:
           fi
           echo "sha=$selected_sha" >> "$GITHUB_OUTPUT"
       - name: Prepare bundled development runtime and Hosting pair
-        if: inputs.transport == 'bundled-development'
+        if: inputs.transport != 'legacy'
         env:
           BACKEND_SOURCE: ${{ inputs.backend_source_sha }}
           VITE_WORLD_ACCOUNT_SIGNALS_ENABLED: ${{ vars.VITE_WORLD_ACCOUNT_SIGNALS_ENABLED }}
           VITE_WORLD_COURSE_SIGNALS_ENABLED: ${{ vars.VITE_WORLD_COURSE_SIGNALS_ENABLED }}
           VITE_ACTIVITY_THUMBNAIL_SAMPLE_RATE: ${{ vars.VITE_ACTIVITY_THUMBNAIL_SAMPLE_RATE }}
-        run: node scripts/prepare-bundled-stage.mjs --phase prepare --directory "$RUNNER_TEMP/bundled-stage" --backend-source "$BACKEND_SOURCE"
+          SELECTED_TRANSPORT: ${{ inputs.transport }}
+        run: |
+          set -euo pipefail
+          args=(--phase prepare --directory "$RUNNER_TEMP/bundled-stage")
+          if [ "$SELECTED_TRANSPORT" = production ]; then args+=(--backend production); fi
+          if [ -n "$BACKEND_SOURCE" ]; then args+=(--backend-source "$BACKEND_SOURCE"); fi
+          node scripts/prepare-bundled-stage.mjs "${args[@]}"
       - name: Set legacy production runtime snapshot path
         if: inputs.transport == 'legacy'
         env:
@@ -111,12 +117,12 @@ jobs:
       - name: Build selected source
         env:
           RELEASE_SHA: ${{ steps.source.outputs.sha }}
-          VITE_REQUIRE_BUNDLED_RUNTIME: ${{ inputs.transport == 'bundled-development' && 'true' || '' }}
+          VITE_REQUIRE_BUNDLED_RUNTIME: ${{ inputs.transport != 'legacy' && 'true' || '' }}
         run: npm run build
       - name: Write selected runtime config
         run: npm run write:runtime-config
       - name: Seal actual bundled build artifact
-        if: inputs.transport == 'bundled-development'
+        if: inputs.transport != 'legacy'
         run: node scripts/prepare-bundled-stage.mjs --phase seal
       - name: Auth (development Hosting only)
         id: auth
@@ -128,7 +134,7 @@ jobs:
           create_credentials_file: true
       - name: Snapshot development live release before publishing
         id: hosting_snapshot
-        if: inputs.transport == 'bundled-development'
+        if: inputs.transport != 'legacy'
         env:
           HOSTING_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
           HOSTING_DEPLOYMENT_MARKER: bundled-stage:${{ steps.source.outputs.sha }}:${{ github.run_id }}:${{ github.run_attempt }}
@@ -142,9 +148,9 @@ jobs:
         run: |
           set -euo pipefail
           config=firebase.stage.json
-          if [ "$SELECTED_TRANSPORT" = bundled-development ]; then config=firebase.bundled-stage.json; fi
+          if [ "$SELECTED_TRANSPORT" != legacy ]; then config=firebase.bundled-stage.json; fi
           npm install -g firebase-tools
-          if [ "$SELECTED_TRANSPORT" = bundled-development ]; then
+          if [ "$SELECTED_TRANSPORT" != legacy ]; then
             node scripts/bundled-stage-hosting-release.mjs --phase check-publish --file "$RUNNER_TEMP/bundled-stage-hosting.json"
           fi
           set +e
@@ -160,7 +166,7 @@ jobs:
         run: |
           set -euo pipefail
           entry() {
-            if [ "$SELECTED_TRANSPORT" = bundled-development ]; then
+            if [ "$SELECTED_TRANSPORT" != legacy ]; then
               node scripts/stage-html-entry.mjs "$1"
             else
               # 명시적 legacy는 이전에 검토된 SHA의 도구 추가 전 검증 방식을 유지한다.
@@ -203,13 +209,13 @@ jobs:
           if [ "$detail" != "$built" ]; then echo "::error::Development detail entry mismatch: expected=$built actual=${detail:-<missing>}"; exit 1; fi
           if grep -qE 'https://(orider\.co\.kr|miranae-orider-g1\.web\.app)/assets/' "$RUNNER_TEMP/live-detail.html"; then echo "::error::Development detail HTML references production assets"; exit 1; fi
       - name: Verify bundled development Hosting entry bytes and HTTP aliases
-        if: inputs.transport == 'bundled-development'
+        if: inputs.transport != 'legacy'
         run: |
           node scripts/verify-bundled-hosting.mjs --environment development
           node scripts/prepare-bundled-stage.mjs --phase verify-identity
       - name: Restore previous development release after failed publication verification
         timeout-minutes: 3
-        if: always() && (failure() || cancelled()) && inputs.transport == 'bundled-development' && steps.hosting_snapshot.outcome == 'success' && steps.deploy.outcome != 'skipped'
+        if: always() && (failure() || cancelled()) && inputs.transport != 'legacy' && steps.hosting_snapshot.outcome == 'success' && steps.deploy.outcome != 'skipped'
         env:
           HOSTING_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
         run: node scripts/bundled-stage-hosting-release.mjs --phase rollback --file "$RUNNER_TEMP/bundled-stage-hosting.json"
@@ -220,7 +226,7 @@ jobs:
           HOSTING_CANDIDATE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
         run: node scripts/hosting-candidate-archive.mjs --phase archive --build "$BUNDLED_STAGE_DIRECTORY/build.json" --directory "$RUNNER_TEMP/durable-client"
       - name: Retain development release recovery receipt
-        if: always() && inputs.transport == 'bundled-development' && steps.hosting_snapshot.outcome == 'success'
+        if: always() && inputs.transport != 'legacy' && steps.hosting_snapshot.outcome == 'success'
         timeout-minutes: 2
         uses: actions/upload-artifact@v4
         with:
@@ -241,7 +247,7 @@ jobs:
       - name: Record selected source and transport
         env:
           FRONTEND_SOURCE: ${{ steps.source.outputs.sha }}
-          BACKEND_SOURCE: ${{ inputs.backend_source_sha }}
+          BACKEND_SOURCE: ${{ env.BUNDLED_STAGE_BACKEND_SOURCE_SHA || inputs.backend_source_sha }}
           SELECTED_TRANSPORT: ${{ inputs.transport }}
         run: |
           printf 'Frontend source: `%s`\nBackend source: `%s`\nTransport: `%s`\nDevelopment Hosting only; production not deployed.\n' "$FRONTEND_SOURCE" "$BACKEND_SOURCE" "$SELECTED_TRANSPORT" >> "$GITHUB_STEP_SUMMARY"

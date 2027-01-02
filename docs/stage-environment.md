@@ -8,7 +8,7 @@ or `dev` commit before a tagged production release.
 - GitHub environment: `stage`
 - Deploy workflow: `.github/workflows/deploy-stage.yml` (manual dispatch only)
 - Firebase config: `firebase.bundled-stage.json` (generated during the run) for
-  `bundled-development`, `firebase.stage.json` for `legacy`
+  `production` and `bundled-development`, `firebase.stage.json` for `legacy`
 
 ## Deployment Model
 
@@ -18,14 +18,23 @@ workflow from `main` or `dev` with these inputs:
 | Input | Default | Meaning |
 |---|---|---|
 | `source_ref` | `main` | Branch or SHA to build. It must be contained in `origin/main` or `origin/dev`; a dispatch from `main` only builds that `main` commit. |
-| `transport` | `bundled-development` | `bundled-development` or `legacy`. |
-| `backend_source_sha` | none | Full SHA of the validated bundled backend. Required for `bundled-development`. |
+| `transport` | `production` | `production`, `bundled-development` or `legacy`. |
+| `backend_source_sha` | none | Backend full SHA. Required for `bundled-development`; with `production`, empty means the SHA production serves now. |
 
 The run pins the source, prepares the runtime configuration from the live
 production public `runtime-config.json`, builds, deploys Hosting only, and then
 compares the served entry and runtime with the build. The browser app uses
-production Firebase Auth and data; with `bundled-development`, functions and AI
-requests go to the development gateway. A failed bundled publication restores
+production Firebase Auth and data.
+
+- `production` uses the live production settings unchanged: the production
+  gateway, AI service and World. Live riders, spectating and recent features
+  therefore show the same data as `orider.co.kr`. Hosting has no server
+  rewrites, so link previews, `/sitemap.xml` and `/og-thumbnail` are not served.
+  A stage build made this way cannot be promoted by `promote-hosting.yml`.
+- `bundled-development` sends functions and AI requests to the development
+  gateway, which is updated separately and may lag production. World stays off.
+
+A failed bundled publication restores
 the previous release. See
 [Bundled Functions transport](operations/BUNDLED_FUNCTIONS_TRANSPORT.md) for the
 transport contract and artifact retention.

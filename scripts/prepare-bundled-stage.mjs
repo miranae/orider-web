@@ -12,6 +12,8 @@ import { assertStageArtifactManifest, assertStageEntryArtifact, stageArtifactMan
 import { verifyBundledCallable, verifyBundledRouteControl, verifyBundledHttpAliases } from "./lib/bundled-callable-probe.mjs";
 import { verifyPublicClubApi } from "./lib/public-club-deploy-config.mjs";
 
+// production 은 운영과 같은 설정·backend·월드를 쓰는 개발 사이트다. 운영 승격 후보(bundled-development-client)로는 쓰지 않는다.
+const MODES = { development: "bundled-development-client", production: "production-backed-development-client" };
 const SHA = /^[a-f0-9]{40}$/u;
 const hash = value => createHash("sha256").update(value).digest("hex");
 const json = path => JSON.parse(readFileSync(path, "utf8"));
@@ -40,6 +42,10 @@ async function requestJson(url, fetcher) {
     throw error;
   }
   try { return await response.json(); } catch { throw new Error(`bundled stage metadata invalid JSON at ${url}`); }
+}
+/** 운영 backend 는 현재 운영이 제공하는 버전을 읽어 이번 실행 동안 고정한다. */
+async function currentBackendSource(runtime, fetcher) {
+  return (await requestJson(`${runtime.firebaseFunctionsBase}/readyz`, fetcher))?.sourceSha;
 }
 async function readBackendIdentity(runtime, sourceSha, topologyHash, fetcher) {
   if (!SHA.test(sourceSha || "")) throw new Error("bundled development backend source SHA required");
@@ -70,11 +76,8 @@ export async function checkBundledStageBackend(sourceSha, fetcher = fetch) {
     publicClubApiUrl: `${base}/publicClubs`, aiApiBase: BUNDLED_AI.development };
   return verifyBundledStageBackend(runtime, sourceSha, undefined, fetcher);
 }
-export async function prepareBundledStage({ workspace = process.cwd(), directory, backendSourceSha, frontendSourceSha, githubEnv, fetcher = fetch }) {
-  workspace = resolve(workspace); directory = resolve(directory);
-  assertSource(workspace, frontendSourceSha);
-  if (directory === workspace || directory.startsWith(`${workspace}/`)) throw new Error("private preparation directory must be outside source");
-  const source = await resolveProductionBuildFlags(await requestJson(`${PRODUCTION_ORIGIN}/runtime-config.json`, fetcher), fetcher);
+/** 개발 backend 에서만 쓰는 stage 환경 변수. 운영 backend 는 운영 설정을 바꾸지 않는다. */
+function applyStageOverrides(source) {
   const accountSignals = process.env.VITE_WORLD_ACCOUNT_SIGNALS_ENABLED;
   if (accountSignals === "true" || accountSignals === "false") source.worldAccountSignalsEnabled = accountSignals === "true";
   else if (accountSignals) throw new Error("invalid VITE_WORLD_ACCOUNT_SIGNALS_ENABLED");
@@ -87,9 +90,20 @@ export async function prepareBundledStage({ workspace = process.cwd(), directory
     if (!Number.isFinite(rate) || rate < 0 || rate > 1) throw new Error("invalid VITE_ACTIVITY_THUMBNAIL_SAMPLE_RATE");
     source.activityThumbnailSampleRate = rate;
   }
-  const runtime = bundledFunctionsConfig(source, "development");
+}
+export async function prepareBundledStage({ workspace = process.cwd(), directory, backendSourceSha, frontendSourceSha, githubEnv, fetcher = fetch, backend = "development" }) {
+  if (!Object.hasOwn(MODES, backend)) throw new Error("unapproved bundled stage backend");
+  workspace = resolve(workspace); directory = resolve(directory);
+  assertSource(workspace, frontendSourceSha);
+  if (directory === workspace || directory.startsWith(`${workspace}/`)) throw new Error("private preparation directory must be outside source");
+  const source = await resolveProductionBuildFlags(await requestJson(`${PRODUCTION_ORIGIN}/runtime-config.json`, fetcher), fetcher);
+  if (backend === "development") applyStageOverrides(source);
+  const runtime = bundledFunctionsConfig(source, backend);
+  if (backend === "production") backendSourceSha ||= await currentBackendSource(runtime, fetcher);
   const topologyHash = await readBackendIdentity(runtime, backendSourceSha, undefined, fetcher);
-  const hosting = bundledHostingConfig(json(resolve(workspace, "firebase.json")), "development");
+  const hosting = bundledHostingConfig(json(resolve(workspace, "firebase.json")), backend);
+  // Hosting 은 다른 프로젝트의 Cloud Run 으로 rewrite 할 수 없다. 운영 backend 는 브라우저가 runtime 주소로 직접 부른다.
+  if (backend === "production") hosting.hosting.rewrites = hosting.hosting.rewrites.filter(rule => !rule.run);
   delete hosting.hosting.target;
   hosting.hosting.site = "orider-dev";
   hosting.hosting.predeploy = "node scripts/prepare-bundled-stage.mjs --phase verify";
@@ -99,7 +113,7 @@ export async function prepareBundledStage({ workspace = process.cwd(), directory
   save(resolve(directory, "source-runtime.json"), source);
   save(resolve(directory, "runtime-config.json"), runtime);
   save(hostingPath, hosting);
-  const preparation = { schemaVersion: 1, mode: "bundled-development-client", frontendSourceSha, backendSourceSha, backendTopologyHash: topologyHash,
+  const preparation = { schemaVersion: 1, mode: MODES[backend], frontendSourceSha, backendSourceSha, backendTopologyHash: topologyHash,
     workspace, artifactDirectory: resolve(workspace, "dist"), hostingPath,
     sourceRuntimeHash: hash(readFileSync(resolve(directory, "source-runtime.json"))),
     runtimeHash: hash(readFileSync(resolve(directory, "runtime-config.json"))), hostingHash: hash(readFileSync(hostingPath)) };
@@ -107,7 +121,7 @@ export async function prepareBundledStage({ workspace = process.cwd(), directory
   const buildEnv = { ...productionBuildEnv(runtime), VITE_SOCIAL_AUTH_FUNCTIONS_BASE: runtime.socialAuthFunctionsBase,
     ...Object.fromEntries(Object.entries(runtime).filter(([key, value]) => (key.endsWith("Enabled") || key === "activitySubscriptionsBackendReady") && typeof value === "boolean")
       .map(([key, value]) => [`VITE_${key.replace(/([a-z0-9])([A-Z])/gu, "$1_$2").toUpperCase()}`, String(value)])),
-    BUNDLED_RUNTIME_CONFIG_PATH: resolve(directory, "source-runtime.json"), BUNDLED_FUNCTIONS_ENVIRONMENT: "development",
+    BUNDLED_RUNTIME_CONFIG_PATH: resolve(directory, "source-runtime.json"), BUNDLED_FUNCTIONS_ENVIRONMENT: backend,
     BUNDLED_STAGE_DIRECTORY: directory, BUNDLED_STAGE_BACKEND_SOURCE_SHA: backendSourceSha };
   if (Object.values(buildEnv).some(value => /[\r\n]/u.test(value))) throw new Error("invalid bundled stage environment value");
   if (githubEnv) appendFileSync(githubEnv, Object.entries(buildEnv).map(([key, value]) => `${key}=${value}`).join("\n") + "\n");
@@ -117,16 +131,17 @@ export async function prepareBundledStage({ workspace = process.cwd(), directory
 function readPrepared(directory) {
   directory = resolve(directory);
   const prepared = json(resolve(directory, "preparation.json"));
-  if (prepared.schemaVersion !== 1 || prepared.mode !== "bundled-development-client") throw new Error("bundled stage preparation required");
+  const backend = Object.keys(MODES).find(key => MODES[key] === prepared.mode);
+  if (prepared.schemaVersion !== 1 || !backend) throw new Error("bundled stage preparation required");
   assertSource(prepared.workspace, prepared.frontendSourceSha);
   const runtime = json(resolve(directory, "runtime-config.json"));
   const source = json(resolve(directory, "source-runtime.json"));
   if (hash(readFileSync(resolve(directory, "source-runtime.json"))) !== prepared.sourceRuntimeHash
     || hash(readFileSync(resolve(directory, "runtime-config.json"))) !== prepared.runtimeHash
     || hash(readFileSync(prepared.hostingPath)) !== prepared.hostingHash
-    || !isDeepStrictEqual(runtime, bundledFunctionsConfig(source, "development"))) throw new Error("bundled stage prepared configuration changed");
+    || !isDeepStrictEqual(runtime, bundledFunctionsConfig(source, backend))) throw new Error("bundled stage prepared configuration changed");
   const hosting = json(prepared.hostingPath).hosting;
-  if (hosting.site !== "orider-dev" || hosting.target || hosting.public !== "dist" || hosting.rewrites.some(rule => rule.function)) throw new Error("bundled stage Hosting boundary mismatch");
+  if (hosting.site !== "orider-dev" || hosting.target || hosting.public !== "dist" || hosting.rewrites.some(rule => rule.function || backend === "production" && rule.run)) throw new Error("bundled stage Hosting boundary mismatch");
   return { directory, prepared, runtime };
 }
 export async function sealBundledStage(directory) {
@@ -158,7 +173,7 @@ async function main() {
   const args = {};
   for (let index = 2; index < process.argv.length; index += 2) {
     const key = process.argv[index];
-    if (!["--phase", "--directory", "--backend-source"].includes(key) || !process.argv[index + 1] || args[key]) throw new Error("invalid bundled stage arguments");
+    if (!["--phase", "--directory", "--backend-source", "--backend"].includes(key) || !process.argv[index + 1] || args[key]) throw new Error("invalid bundled stage arguments");
     args[key] = process.argv[index + 1];
   }
   const phase = args["--phase"], directory = args["--directory"] || process.env.BUNDLED_STAGE_DIRECTORY;
@@ -170,9 +185,9 @@ async function main() {
     return;
   }
   if (!["prepare", "seal", "verify", "verify-identity"].includes(phase) || !directory) throw new Error("bundled stage phase/directory required");
-  if (phase !== "prepare" && args["--backend-source"]) throw new Error("backend source is fixed by the preparation receipt");
+  if (phase !== "prepare" && (args["--backend-source"] || args["--backend"])) throw new Error("backend source is fixed by the preparation receipt");
   if (process.env.STAGE_FIREBASE_PROJECT_ID !== "orider-dev") throw new Error("bundled stage project must be orider-dev");
-  const receipt = phase === "prepare" ? await prepareBundledStage({ directory,
+  const receipt = phase === "prepare" ? await prepareBundledStage({ directory, backend: args["--backend"],
     backendSourceSha: args["--backend-source"], frontendSourceSha: git(process.cwd(), "rev-parse", "HEAD"), githubEnv: process.env.GITHUB_ENV })
     : phase === "seal" ? await sealBundledStage(directory) : await verifyBundledStage(directory, fetch, { identityOnly: phase === "verify-identity" });
   console.log(JSON.stringify({ phase, frontendSourceSha: receipt.frontendSourceSha, backendSourceSha: receipt.backendSourceSha, backendTopologyHash: receipt.backendTopologyHash, complete: receipt.complete === true }));
