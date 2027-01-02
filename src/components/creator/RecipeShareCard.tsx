@@ -3,8 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { Clipboard, Download, MessageSquareText, Pencil, Share2 } from "lucide-react";
 import { LocalizedLink } from "../LocalizedLink";
 import { useAuth } from "../../contexts/AuthContext";
+import { useFirebaseServices } from "../../contexts/FirebaseServicesContext";
 import { useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import { MAX_SHARE_IMAGE_BYTES, useEmbeddedShareImage } from "../../embedded/shareImage";
+import { logClientError } from "../../services/errorLogger";
+import { firebaseDiagnosticCode } from "../../utils/firebaseErrors";
 import { fitRecapSharePng } from "../recap/recapShareCanvas";
 import { Alert, Button, IconButton, Input, Textarea, buttonClass } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
@@ -52,6 +55,7 @@ export function RecipeShareCard({ card, language, ready, onError }: {
   // 앱 웹뷰는 `<a download>` 를 오류 없이 무시한다. 앱에서는 호스트가 여는 공유 창으로만 내보낸다.
   const hostShare = useEmbeddedShareImage();
   const { user } = useAuth();
+  const services = useFirebaseServices();
   const mounted = useRef(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [draft, setDraft] = useState(card);
@@ -73,16 +77,25 @@ export function RecipeShareCard({ card, language, ready, onError }: {
   const text = `${title}\n\n${metricText ? `${metricText}\n\n` : ""}${body}\n\n${draft.footer}\nO-Rider · orider.co.kr`;
   const valid = ready && Boolean(title && body) && contentFits;
   const copy = async () => {
+    const viewer = services.auth?.currentUser;
     try {
       if (!navigator.clipboard) throw new Error("Clipboard unavailable");
       await navigator.clipboard.writeText(text);
       setCopied(true);
-    } catch { onError("copy"); }
+    } catch (reason) {
+      logClientError("RecipeShareCard.copy", new Error("Recipe card copy failed"),
+        { code: firebaseDiagnosticCode(reason) }, services, viewer);
+      onError("copy");
+    }
   };
   const download = async () => {
     if (!preview.current) return;
     setSaving(true);
     let url: string | undefined;
+    const viewer = services.auth?.currentUser;
+    // 실패 기록에는 단계와 크기만 남긴다. 카드 내용과 이미지는 넣지 않는다.
+    let stage: "svg" | "image" | "canvas" | "fit" | "hostShare" | "download" = "svg";
+    let bytes = 0;
     try {
       const svg = preview.current.cloneNode(true) as SVGSVGElement;
       svg.setAttribute("width", "720");
@@ -96,24 +109,37 @@ export function RecipeShareCard({ card, language, ready, onError }: {
         }
       }
       url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }));
+      stage = "image";
       const image = new Image();
       await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = reject; image.src = url!; });
+      stage = "canvas";
       const canvas = document.createElement("canvas");
       canvas.width = 1080; canvas.height = hasPhoto ? 1920 : 1350;
       const context = canvas.getContext("2d");
       if (!context) throw new Error("Canvas unavailable");
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Export failed")), "image/png"));
+      bytes = blob.size;
       if (inApp) {
+        stage = "hostShare";
         if (!hostShare || !user) throw new Error("App image share unavailable");
-        await hostShare(await fitRecapSharePng(blob, MAX_SHARE_IMAGE_BYTES), user.uid, () => mounted.current);
+        stage = "fit";
+        const file = await fitRecapSharePng(blob, MAX_SHARE_IMAGE_BYTES);
+        bytes = file.size;
+        stage = "hostShare";
+        await hostShare(file, user.uid, () => mounted.current);
         return;
       }
+      stage = "download";
       const link = document.createElement("a");
       const fileUrl = URL.createObjectURL(blob);
       link.href = fileUrl; link.download = "orider-ride-highlight.png"; link.click();
       window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
-    } catch { if (mounted.current) onError("export"); }
+    } catch (reason) {
+      logClientError("RecipeShareCard.export", new Error("Recipe card export failed"),
+        { stage, code: firebaseDiagnosticCode(reason), bytes }, services, viewer, stage);
+      if (mounted.current) onError("export");
+    }
     finally { if (url) URL.revokeObjectURL(url); setSaving(false); }
   };
   // SVG text is escaped by React. Fixed line limits also keep PNG and live preview identical.

@@ -4,6 +4,10 @@ import { renderWithProviders } from "../../__tests__/utils/renderWithProviders";
 import { RecipeShareCard } from "./RecipeShareCard";
 import { EmbeddedNavigationContext } from "../../embedded/EmbeddedNavigationContext";
 import { EmbeddedShareImageContext } from "../../embedded/shareImage";
+import { logClientError } from "../../services/errorLogger";
+
+vi.mock("../../services/errorLogger", () => ({ logClientError: vi.fn() }));
+const loggedContext = () => vi.mocked(logClientError).mock.calls.map(call => call[2]);
 
 const card = { title: "꾸준함이 만든 한 주", body: "4번의 라이딩, 186km. 나만의 리듬을 찾았습니다.", footer: "위치·민감 지표 제외" };
 function Destination() { return <pre data-testid="post-state">{JSON.stringify(useLocation().state)}</pre>; }
@@ -111,6 +115,7 @@ describe("saving the card", () => {
   const png = new Blob(["card"], { type: "image/png" });
   let anchorClick: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
+    vi.mocked(logClientError).mockClear();
     vi.stubGlobal("Image", class { onload: (() => void) | null = null; set src(_: string) { queueMicrotask(() => this.onload?.()); } });
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: vi.fn() } as never);
     vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done) => done(png));
@@ -119,6 +124,15 @@ describe("saving the card", () => {
     anchorClick = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it("records the stage when the image cannot be converted", async () => {
+    vi.stubGlobal("Image", class { onerror: (() => void) | null = null; set src(_: string) { queueMicrotask(() => this.onerror?.()); } });
+    const onError = vi.fn();
+    renderWithProviders(<RecipeShareCard card={card} language="ko" ready onError={onError} />);
+    fireEvent.click(screen.getByRole("button", { name: "PNG 저장" }));
+    await waitFor(() => expect(onError).toHaveBeenCalledOnce());
+    expect(loggedContext()).toEqual([{ stage: "image", code: "unknown", bytes: 0 }]);
+  });
 
   it("downloads a file in a browser", async () => {
     renderWithProviders(<RecipeShareCard card={card} language="ko" ready onError={vi.fn()} />);
@@ -139,6 +153,7 @@ describe("saving the card", () => {
     const { onError } = showInApp(vi.fn<HostShare>(async () => { throw new Error("upload"); }));
     fireEvent.click(screen.getByRole("button", { name: "공유하기" }));
     await waitFor(() => expect(onError).toHaveBeenCalledExactlyOnceWith("export"));
+    expect(loggedContext()).toEqual([{ stage: "hostShare", code: "unknown", bytes: png.size }]);
   });
 });
 

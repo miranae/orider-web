@@ -97,6 +97,14 @@ const actionsApi = 'repos/{owner}/{repo}/actions';
 const readActions = endpoint => JSON.parse(execFileSync('gh', ['api', endpoint], { encoding: 'utf8', timeout: 15000 }));
 const passed = (job, name) => job.steps.some(step => step.name === name && step.status === 'completed' && step.conclusion === 'success');
 
+// 응답 본문과 토큰이 섞일 수 있는 오류 메시지는 남기지 않고 실패 종류만 적는다.
+function reportLookupFailure(label, id, attempt, error) {
+  const kind = error?.code === 'ETIMEDOUT' ? '시간 초과'
+    : Number.isInteger(error?.status) ? `종료 코드 ${error.status}`
+      : error instanceof SyntaxError || error instanceof TypeError ? '파싱 오류' : '알 수 없는 오류';
+  console.error(`${label} 조회 실패: run=${id ?? 'unknown'} attempt=${attempt ?? 'unknown'} ${kind}`);
+}
+
 // 같은 실행의 직전 시도에서 실제로 완료한 테스트만 인정한다. 재사용한 단계는 다시 전파하지 않는다.
 export function previousSuite(id, attempt, pr, base, head, key, query = readActions) {
   if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(attempt) || attempt < 2 || !/^[a-f0-9]{64}$/.test(key)) return false;
@@ -107,7 +115,8 @@ export function previousSuite(id, attempt, pr, base, head, key, query = readActi
       && job.head_sha === head && job.status === 'completed' && ['failure', 'cancelled', 'timed_out'].includes(job.conclusion)
       && passed(job, `Verify snapshot ${pr} ${base} ${head}`) && passed(job, 'Run npm ci')
       && passed(job, `Check test inputs ${key}`) && passed(job, 'Run npm test');
-  } catch {
+  } catch (error) {
+    reportLookupFailure('직전 시도 시험 증거', id, attempt - 1, error);
     return false;
   }
 }
@@ -118,6 +127,7 @@ export async function fullCiProof(pr, head, base, branch, {
   pause = ms => new Promise(resolve => setTimeout(resolve, ms)),
 } = {}) {
   const deadline = Date.now() + 300000;
+  let latest;
   try {
     for (let attempt = 0; attempt <= 30; attempt++) {
       const { workflow_runs: runs } = query(`${actionsApi}/workflows/ci.yml/runs?head_sha=${head}&event=pull_request&per_page=100`);
@@ -125,6 +135,7 @@ export async function fullCiProof(pr, head, base, branch, {
         && r.head_sha === head && r.head_branch === branch && r.repository?.id && r.head_repository?.id === r.repository.id)
         .sort((a, b) => b.id - a.id);
       if (!run) return 'local';
+      latest = run;
       if (pending.has(run.status)) {
         if (attempt === 30 || Date.now() + 10000 >= deadline) return 'local';
         await pause(10000);
@@ -148,7 +159,8 @@ export async function fullCiProof(pr, head, base, branch, {
         && previousSuite(run.id, run.run_attempt, pr, base, head, proof.name.split(' ').at(-1), query)
         ? 'success' : 'local';
     }
-  } catch {
+  } catch (error) {
+    reportLookupFailure('CI 증거', latest?.id, latest?.run_attempt, error);
     // API 장애나 불완전한 증거는 로컬 검사를 생략할 이유가 되지 않는다.
     return 'local';
   }

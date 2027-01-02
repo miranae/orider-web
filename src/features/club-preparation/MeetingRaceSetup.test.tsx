@@ -1,11 +1,14 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MeetingRaceSetup from "./MeetingRaceSetup";
 import { toLocalInput } from "./indoorRaceConfig";
 
 const m = vi.hoisted(() => ({
   call: vi.fn(),
-  services: { functions: {}, auth: { currentUser: null }, ensureAppCheckReady: async () => {} },
+  services: {
+    functions: {}, auth: { currentUser: null as object | null }, ensureAppCheckReady: async () => {},
+    isSessionApproved: undefined as ((viewer: unknown) => boolean) | undefined,
+  },
 }));
 vi.mock("firebase/functions", () => ({ httpsCallable: (_: unknown, name: string) => (data: unknown) => m.call(name, data) }));
 vi.mock("../../contexts/FirebaseServicesContext", () => ({ useFirebaseServices: () => m.services }));
@@ -18,9 +21,57 @@ const notFound = Object.assign(new Error("none"), { code: "functions/not-found" 
 describe("MeetingRaceSetup", () => {
   const start = Math.floor(Date.now() / 60_000) * 60_000 + 3_600_000;
   const onConfigured = vi.fn();
-  const view = (hasCourse = true) => render(
-    <MeetingRaceSetup eventId="e1" hasCourse={hasCourse} defaultStartMs={start} defaultDistanceKm={20} onConfigured={onConfigured} />);
-  beforeEach(() => { m.call.mockReset(); onConfigured.mockReset(); });
+  const setup = (hasCourse = true, refreshKey = "") => (
+    <MeetingRaceSetup eventId="e1" refreshKey={refreshKey} hasCourse={hasCourse} defaultStartMs={start} defaultDistanceKm={20} onConfigured={onConfigured} />);
+  const view = (hasCourse = true) => render(setup(hasCourse));
+  const configured = (startAtMs: number, serverTimeMs: number) =>
+    ({ data: { config: { startAtMs, finishMeters: 20_000, minWeightKg: 20, maxWeightKg: 250 }, serverTimeMs } });
+  beforeEach(() => {
+    m.call.mockReset(); onConfigured.mockReset();
+    m.services.auth.currentUser = { uid: "host" };
+    m.services.isSessionApproved = undefined;
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it.each([
+    ["the host approval is revoked", () => { m.services.isSessionApproved = () => false; }],
+    ["the account changes", () => { m.services.auth.currentUser = { uid: "other" }; }],
+  ])("does not configure when %s while the course is read", async (_, revoke) => {
+    let resolveCourse!: (value: unknown) => void;
+    m.call.mockImplementation((name: string) => name === "getClubMeetingIndoorRace"
+      ? Promise.reject(notFound) : new Promise(resolve => { resolveCourse = resolve; }));
+    view();
+    fireEvent.click(await screen.findByRole("button", { name: "raceSetup.submit" }));
+    await waitFor(() => expect(m.call).toHaveBeenCalledWith("getClubMeetingRideCourse", { eventId: "e1" }));
+    revoke();
+    await act(async () => resolveCourse({ data: { courseId: "c" } }));
+    expect(m.call.mock.calls.map(([name]) => name)).not.toContain("configureClubMeetingIndoorRace");
+    expect(onConfigured).not.toHaveBeenCalled();
+  });
+
+  it("removes the card once the start time passes", async () => {
+    vi.useFakeTimers();
+    m.call.mockResolvedValue(configured(5000, 0));
+    const { container } = view();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    await act(() => vi.advanceTimersByTimeAsync(4999));
+    expect(screen.getByText("raceSetup.summary")).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(container.textContent).toBe("");
+  });
+
+  it("reads again on a change signal, keeping the input when that read fails", async () => {
+    m.call.mockRejectedValueOnce(notFound).mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(configured(start, 0));
+    const screenView = view();
+    const input = (await screen.findByRole("button"), document.getElementById("race-finishKm")!);
+    fireEvent.change(input, { target: { value: "33" } });
+    await act(async () => screenView.rerender(setup(true, "v2")));
+    expect(screen.getByDisplayValue("33")).toBeTruthy();
+    await act(async () => screenView.rerender(setup(true, "v3")));
+    expect(screen.getByText("raceSetup.summary")).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
 
   it("sends all eight config fields with the server course id", async () => {
     m.call.mockImplementation(async (name: string) => {
