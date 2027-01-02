@@ -250,6 +250,21 @@ describe("ActivityRouteThumbnail revision capture contract", () => {
     for (const { data } of thumbnailInvocations()) expect(data).toMatchObject({ expectedHeadRevision: 2 });
   });
 
+  it("reports an empty embedded preview as an error so the app can retry", async () => {
+    const onReady = vi.fn(), onError = vi.fn();
+    const thumbnailId = "embedded-empty-preview";
+    renderWithProviders(<PublicActivitySurface activityId={thumbnailId} thumbnailOnly retryKey={0}
+      onReady={onReady} onError={onError} initialDetail={{
+        activity: { id: thumbnailId, userId: baseProps.userId, nickname: "Rider", profileImage: null,
+          description: "", type: "Ride", startTime: 1, visibility: "everyone", kudosCount: 0, commentCount: 0,
+          summary: {}, effectiveFacts: { status: "ready", metrics: null } },
+        content: { status: "pending", activityId: thumbnailId, comments: [] }, viewerHasKudos: false,
+        mapPreview: { encodedPolyline: null, imageUrl: null },
+      }} />, { authenticated: true, user: { uid: baseProps.userId } });
+    await waitFor(() => expect(onError).toHaveBeenCalledExactlyOnceWith("thumbnail_preview_empty"));
+    expect(onReady).not.toHaveBeenCalled();
+  });
+
   it("keeps the already verified embedded thumbnail mounted while a fresh tab is hidden and restored", async () => {
     const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
     const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);

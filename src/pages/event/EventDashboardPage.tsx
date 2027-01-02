@@ -1,3 +1,4 @@
+import { publicPageUrl } from "../../features/share/publicPageUrl";
 import { useEmbeddedBackTo, useEmbeddedMode } from "../../embedded/EmbeddedNavigationContext";
 import { isProductionWorldEventEnabled, useWorldEvent } from "../../features/ride-world/useWorldEvent";
 import "../EventControls.css";
@@ -85,7 +86,7 @@ function parseGpxString(xml: string, idPrefix: string): { latlngs: Array<[number
 }
 
 import { EmptyState, ErrorState, LoadingSkeleton, PermissionGate, Resolvable } from "../../components/redesign";
-import { Button, Chip, IconButton, Text } from "../../theme/components";
+import { Button, Chip, IconButton, Text, buttonClass } from "../../theme/components";
 import { ICON_SIZE } from "../../theme/tokens/icon";
 import EventObserverMap from "../../features/event/observer/EventObserverMap";
 import ObserverSwitch from "../../features/event/observer/ObserverSwitch";
@@ -853,8 +854,8 @@ function PrivateEventDashboard({ permissions, onStart, operatorBusy }: { permiss
           {markerMap && !trackingEnded && snapshot && <ObserverSwitch on={observing} onChange={setObserving} />}
           {!trackingEnded && <Chip aria-live="polite"><Eye size={ICON_SIZE.sm} aria-hidden="true" /> {t("viewer.count", { count: viewerCount })}</Chip>}
           {/* 관전자 뷰는 보조 동작이라 작은 아이콘으로 둔다. */}
-          {!trackingEnded && <IconButton variant="ghost" size="sm" aria-label={t("action.spectatorView")} title={t("action.spectatorView")}
-            icon={<Telescope size={ICON_SIZE.sm} />} onClick={() => eventId && window.open(`/live/${eventId}`, "_blank", "noopener")} />}
+          {!trackingEnded && eventId && <a className={buttonClass({ variant: "ghost", size: "sm", iconOnly: true })} aria-label={t("action.spectatorView")} title={t("action.spectatorView")}
+            href={publicPageUrl(window.location.href, `/live/${encodeURIComponent(eventId)}`)} target="_blank" rel="noopener" data-embedded-open-external><Telescope size={ICON_SIZE.sm} aria-hidden="true" /></a>}
           <Button
             type="button"
             onClick={() => navigate(`/event/${eventId}/host/participants`)} variant="secondary" size="sm"

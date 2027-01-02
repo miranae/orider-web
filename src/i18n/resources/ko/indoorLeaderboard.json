@@ -1,0 +1,41 @@
+{
+  "title": "실내 코스 순위",
+  "course": "코스",
+  "segmentLabel": "구간",
+  "powerLabel": "파워",
+  "scopeLabel": "범위",
+  "segment": {
+    "course": "코스 완주",
+    "course_leg_v1": "한 구간",
+    "first_km_v1": "첫 1km"
+  },
+  "power": {
+    "measured": "측정 파워",
+    "estimated": "추정 파워"
+  },
+  "scope": {
+    "all": "전체",
+    "friends": "친구",
+    "club": "클럽"
+  },
+  "chooseClub": "클럽 선택",
+  "noClub": "가입한 클럽이 없어요.",
+  "signIn": "순위를 보려면 로그인해주세요.",
+  "loading": "불러오는 중이에요.",
+  "catalogFailed": "코스 목록을 불러오지 못했어요.",
+  "loadFailed": "순위를 불러오지 못했어요.",
+  "rateLimited": "요청이 많아요. 잠시 뒤 다시 시도해주세요.",
+  "retry": "다시 불러오기",
+  "empty": "아직 기록이 없어요.",
+  "rank": "{{rank}}위",
+  "unknownRider": "이름 없는 라이더",
+  "me": "나",
+  "myRank": "내 순위",
+  "truncated": "친구·클럽원이 500명을 넘어 일부만 비교했어요.",
+  "hint": {
+    "course": "코스 완주는 정지 시간을 뺀 주행 시간이에요.",
+    "segment": "구간은 지난 시간 그대로이고, 완주하지 않아도 기록돼요."
+  },
+  "clubsFailed": "클럽 목록을 모두 불러오지 못했어요.",
+  "open": "코스 순위"
+}

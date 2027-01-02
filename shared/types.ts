@@ -434,6 +434,8 @@ export interface MigrationProgress {
   totalActivities: number;
   importedActivities: number;
   skippedActivities: number;
+  /** 다른 계정이 가진 스트림이라 제외한 건수 */
+  otherAccountStreams?: number;
   currentPage: number;
   startedAt: number;
   updatedAt: number;

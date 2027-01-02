@@ -10,6 +10,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense } fr
 import { createPortal } from "react-dom";
 import { useParams, useSearchParams, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { publicPageUrl } from "../features/share/publicPageUrl";
 import { buildOriderSharePayload, shareOrCopy } from "../features/share/oriderShareText";
 import { localeTag } from "../utils/localeDate";
 import TabNav from "../components/TabNav";
@@ -387,6 +388,9 @@ function CoursePageContent() {
   // 앱 임베드에서 호스트가 코스 주행·저장을 받으면 「앱으로 보내기」 대신 앱 안 주행·저장을 연다(#3959).
   // 구버전 앱(기능 미통보)과 일반 웹은 종전 「앱으로 보내기」를 그대로 둔다.
   const hostNavigate = useEmbeddedNavigation();
+  const publicUrl = publicPageUrl(window.location.href, `/course/${encodeURIComponent(courseId ?? "")}`);
+  // 공유는 받은 사람이 앱으로 열도록 `/course/`, 앱 안에서 브라우저로 보낼 때는 앱 링크에 걸리지 않는 `/courses/` 를 쓴다.
+  const browserUrl = publicPageUrl(window.location.href, `/courses/${encodeURIComponent(courseId ?? "")}`);
   const hostCapabilities = useEmbeddedHostCapabilities();
   const tablet = useEmbeddedTablet();
   const rideInApp = hostNavigate !== null && hostCapabilities.includes(COURSE_RIDE_CAPABILITY);
@@ -807,7 +811,7 @@ function CoursePageContent() {
   // ── Share ──────────────────────────────────────────────────────────
 
   const handleShare = async () => {
-    const url = window.location.href;
+    const url = hostNavigate ? publicUrl : window.location.href;
     const body = course ? `${course.name} — ${(course.distance / 1000).toFixed(1)}km, ${Math.round(course.elevationGain)}m` : "";
     const payload = buildOriderSharePayload({ title: course?.name ?? t("share.courseTitle"), body, url, language: i18n.language });
 
@@ -1087,9 +1091,11 @@ function CoursePageContent() {
             {detailTab !== "prepare" && <IconButton variant="secondary" disabled={!canPrepare} onClick={() => setDetailTab("prepare")}
               aria-label={t("button.simulate")} title={t("button.simulate")} icon={<FlaskConical size={ICON_SIZE.md} />} />}
 
-            {/* GPX Export */}
-            <IconButton onClick={handleExportGpx} disabled={course.trackLoadState === "loading" || course.trackLoadState === "error"} variant="secondary" aria-label={t("button.export")} title={t("button.export")}
-              icon={<Download size={ICON_SIZE.md} />} />
+            {/* GPX Export — 앱 웹뷰는 파일을 저장하지 못해 브라우저에서 같은 코스를 연다. */}
+            {hostNavigate ? <a href={browserUrl} data-embedded-open-external className={buttonClass({ variant: "secondary", iconOnly: true })}
+              aria-label={t("button.exportInBrowser")} title={t("button.exportInBrowser")}><Download size={ICON_SIZE.md} aria-hidden="true" /></a>
+            : <IconButton onClick={handleExportGpx} disabled={course.trackLoadState === "loading" || course.trackLoadState === "error"} variant="secondary" aria-label={t("button.export")} title={t("button.export")}
+              icon={<Download size={ICON_SIZE.md} />} />}
 
             {/* Share */}
             <IconButton onClick={handleShare} variant="secondary" aria-label={t("button.share")} title={t("button.share")}

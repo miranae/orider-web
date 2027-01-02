@@ -7,9 +7,10 @@ import { EmbeddedNavigationContext } from "../EmbeddedNavigationContext";
 vi.mock("../../services/errorLogger", () => ({ logClientError: vi.fn() }));
 vi.mock("../../pages/CommunityGuidelinesPage", () => ({ default: () => <p>가이드라인 정본</p> }));
 vi.mock("../../pages/CreatePostPage", () => ({ default: function MockFeedbackForm() { return <p>피드백 작성{useLocation().search}</p>; } }));
+vi.mock("../../pages/VoiceRoomPage", () => ({ default: () => <p>음성방 화면</p> }));
 vi.mock("../../pages/activity/ActivityEditPage", () => ({ default: () => <p>활동 수정</p> }));
 describe("앱 메뉴 임베드", () => {
-  const show = (page: "about" | "community-guidelines" | "feedback" | "activity-edit") => {
+  const show = (page: "about" | "community-guidelines" | "feedback" | "activity-edit" | "voice-room") => {
     const onReady = vi.fn(), onError = vi.fn(), navigate = vi.fn();
     const { unmount } = render(<MemoryRouter initialEntries={[`/en/embed/${page}`]}><Routes>
       <Route path="/:lang/embed/*" element={<EmbeddedNavigationContext.Provider value={navigate}>
@@ -21,6 +22,11 @@ describe("앱 메뉴 임베드", () => {
   it("피드백은 문의 작성 종류를 지정한 뒤 준비를 알린다", async () => {
     const x = show("feedback");
     expect(await screen.findByText("피드백 작성?type=inquiry")).toBeInTheDocument();
+    await waitFor(() => expect(x.onReady).toHaveBeenCalledOnce());
+  });
+  it("음성방 화면을 그리고 준비를 알린다", async () => {
+    const x = show("voice-room");
+    expect(await screen.findByText("음성방 화면")).toBeInTheDocument();
     await waitFor(() => expect(x.onReady).toHaveBeenCalledOnce());
   });
   afterEach(() => vi.unstubAllGlobals());

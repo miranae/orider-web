@@ -106,6 +106,7 @@
   "button.rideCourse": "騎這條路線",
   "button.saveToMyCourses": "儲存到我的路線",
   "button.export": "GPX",
+  "button.exportInBrowser": "在瀏覽器下載 GPX",
   "button.simulate": "模擬器",
   "button.addPhoto": "新增相片",
   "button.uploadingPhoto": "上傳中…",
@@ -335,5 +336,6 @@
   "filter.conditions": "路線條件・已套用 {{count}} 個",
   "button.likeCount": "{{count}} 個讚",
   "metrics.climbGrade": "爬坡分級",
-  "metrics.individualClimbHelp": "此爬坡區段儲存的分級。難度由 Cat 4、Cat 1 到 HC 依序提高。"
+  "metrics.individualClimbHelp": "此爬坡區段儲存的分級。難度由 Cat 4、Cat 1 到 HC 依序提高。",
+  "liveRiders": "路線現況"
 }

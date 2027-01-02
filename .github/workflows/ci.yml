@@ -10,6 +10,7 @@ on:
     branches: [main]
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
@@ -27,7 +28,7 @@ jobs:
         run: |
           test "$(git show -s --format=%P HEAD)" = "$BASE_SHA $HEAD_SHA"
           case "$GITHUB_HEAD_REF" in
-            dev|promote/snapshot-*) test "$(git rev-parse HEAD^{tree})" = "$(git rev-parse "$HEAD_SHA^{tree}")" ;;
+            dev|promote/snapshot-*) test "$(git rev-parse "HEAD^{tree}")" = "$(git rev-parse "$HEAD_SHA^{tree}")" ;;
           esac
       - name: Detect docs-only change
         id: changes
@@ -48,7 +49,7 @@ jobs:
           docs_only=true
           while IFS= read -r file; do
             case "$file" in
-              *.md|docs/*|.github/ISSUE_TEMPLATE/*|.github/PULL_REQUEST_TEMPLATE*.md)
+              *.md|docs/*|.github/ISSUE_TEMPLATE/*)
                 ;;
               *)
                 docs_only=false
@@ -81,8 +82,39 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true' && steps.changes.outputs.gate_only != 'true'
       - run: npm run check:deploy-config
         if: steps.changes.outputs.docs_only != 'true' && steps.changes.outputs.gate_only != 'true'
-      - run: npm test
+      # dev 검사는 영향 범위만 다루므로 첫 제품 승격은 항상 npm test를 실행한다.
+      # 동일 실행을 재시도할 때만 직전 시도에서 통과한 npm test를 재사용한다.
+      - name: Identify test environment
+        id: runtime
         if: steps.changes.outputs.docs_only != 'true' && steps.changes.outputs.gate_only != 'true'
+        run: |
+          if [[ -n "$ImageVersion" && -n "$ImageOS" ]]; then
+            node_version="$(node -v)"
+            npm_version="$(npm -v)"
+            key="$(printf '%s\n' "$GITHUB_SHA" "$ImageOS" "$ImageVersion" "$RUNNER_ARCH" "$node_version" "$npm_version" | sha256sum | cut -d' ' -f1)"
+            echo "key=$key" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Check test inputs ${{ steps.runtime.outputs.key }}
+        id: reuse
+        if: steps.runtime.outputs.key != '' && github.event.pull_request.head.repo.id == github.event.repository.id && (github.head_ref == 'dev' || startsWith(github.head_ref, 'promote/snapshot-'))
+        env:
+          GH_TOKEN: ${{ github.run_attempt > 1 && github.token || '' }}
+          TEST_KEY: ${{ steps.runtime.outputs.key }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.number }}
+        run: |
+          if [[ "$GITHUB_RUN_ATTEMPT" == 1 ]]; then exit 0; fi
+          node --input-type=module <<'JS'
+          import { appendFileSync } from 'node:fs';
+          import { previousSuite } from './scripts/merge-check-policy.mjs';
+          const { GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, PR_NUMBER, HEAD_SHA, BASE_SHA, TEST_KEY, GITHUB_OUTPUT } = process.env;
+          const hit = previousSuite(Number(GITHUB_RUN_ID), Number(GITHUB_RUN_ATTEMPT), PR_NUMBER, BASE_SHA, HEAD_SHA, TEST_KEY);
+          console.log(hit ? '직전 시도에서 npm test 통과 확인' : '동일 입력의 npm test 통과 증거 없음 — 전체 실행');
+          appendFileSync(GITHUB_OUTPUT, 'hit=' + hit + '\n');
+          JS
+      - run: npm test
+        if: steps.changes.outputs.docs_only != 'true' && steps.changes.outputs.gate_only != 'true' && steps.reuse.outputs.hit != 'true'
       - name: Build (placeholder env — 시크릿 없음, 포크 안전)
         if: steps.changes.outputs.docs_only != 'true' && steps.changes.outputs.gate_only != 'true'
         env:

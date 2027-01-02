@@ -1085,5 +1085,40 @@
       "FINISHED": "Finished",
       "DNF": "DNF"
     }
+  },
+  "raceResults": {
+    "loadFailed": "Couldn't load the race results.",
+    "title": "Race results",
+    "rank": "#{{rank}}",
+    "unknownRider": "Unnamed rider",
+    "confirmed": "Confirmed",
+    "provisional": "Provisional",
+    "review": "Under review",
+    "disqualified": "Disqualified",
+    "notFinished": "Did not finish",
+    "racing": "Racing",
+    "empty": "No race entries."
+  },
+  "raceSetup": {
+    "title": "Indoor race setup",
+    "description": "This cannot be changed once set. Riders need a power meter or a smart trainer.",
+    "start": "Start time (30 seconds to 7 days from now)",
+    "distance": "Finish distance (km, 0.1–500)",
+    "minWeight": "Minimum weight (kg, 20–250)",
+    "maxWeight": "Maximum weight (kg, 20–250)",
+    "submit": "Set up race",
+    "summary": "Start {{start}} · Finish {{distance}} km · Weight {{min}}–{{max}} kg",
+    "noCourse": "The meeting needs an unbroken course before you can set up a race.",
+    "loadFailed": "Could not load the race setup.",
+    "error": {
+      "rateLimited": "Too many requests. Please try again in a moment.",
+      "start": "Choose a start time between 30 seconds and 7 days from now.",
+      "distance": "Enter a finish distance from 0.1 km to 500 km.",
+      "weight": "Enter weights from 20 to 250 kg, with the minimum not above the maximum.",
+      "invalid": "The server rejected the race settings. Check the start time and entry conditions.",
+      "notAllowed": "A race cannot be set up for this meeting. It is already set, has ended, does not take direct sign-ups, or has no course ready.",
+      "hostOnly": "Only the meeting host can set this up.",
+      "saveFailed": "Could not set up the race. Please try again shortly."
+    }
   }
 }

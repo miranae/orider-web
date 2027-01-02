@@ -162,6 +162,7 @@
     "note": "Los entrenamientos omitidos se recalcularán automáticamente."
   },
   "buttons": {
+    "icsInBrowser": "Exportar calendario en el navegador",
     "ics": "Exportar calendario",
     "reroll": "Regenerar",
     "goalReset": "Restablecer objetivo",

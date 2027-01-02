@@ -36,6 +36,7 @@
     "progressFetchingNoCount": "Strava에서 활동 목록을 확인하고 있습니다.",
     "imported": "가져온 활동",
     "skipped": "건너뜀 (중복)",
+    "otherAccountStreams": "다른 계정에 있음 {{count}}건",
     "tip": "이 페이지를 떠나도 괜찮아요. 가져오기는 서버에서 자동으로 진행되며, 완료되면 프로필에서 확인할 수 있습니다.",
     "retry": "다시 시도",
     "backToStart": "처음으로 돌아가기",

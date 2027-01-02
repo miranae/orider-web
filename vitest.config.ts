@@ -21,6 +21,8 @@ export default defineConfig({
   test: {
     globals: true,
     css: false,
+    // PR 게이트(gate-vitest.mjs)와 같은 제한. 머지 뒤 검사는 부하 때 기본 5초를 넘겨 무작위로 실패했다.
+    testTimeout: 15000,
     projects: [
       {
         extends: true,

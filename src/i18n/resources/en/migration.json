@@ -36,6 +36,7 @@
     "progressFetchingNoCount": "Checking activity list on Strava.",
     "imported": "Imported",
     "skipped": "Skipped (duplicate)",
+    "otherAccountStreams": "In another account: {{count}}",
     "tip": "It's OK to leave this page. Import continues automatically on the server, and you'll see results in your profile when done.",
     "retry": "Try again",
     "backToStart": "Back to start",

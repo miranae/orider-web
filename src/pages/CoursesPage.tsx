@@ -5,6 +5,7 @@ import { useEmbeddedMode } from "../embedded/EmbeddedNavigationContext";
 import { useFirebaseServices } from "../contexts/FirebaseServicesContext";
 import { SEARCH_PAGE_SIZE, usePagedSearch } from "../hooks/usePagedSearch";
 import { useMyCourseCatalog } from "../hooks/useCourses";
+import { worldHttpOrigin } from "../features/voice-room/useVoiceRoom";
 import "../features/courses/course-review.css";
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
@@ -357,6 +358,11 @@ export default function CoursesPage({ embedded = false }: { embedded?: boolean }
         <p className="course-catalog-subtitle text-[length:var(--fs-sm)]" style={{ color: "var(--ink-3)", marginTop: "var(--space-1)" }}>
           {t("subtitle")}
         </p>
+        {!embedded && !embeddedMode && worldHttpOrigin(services.auth?.app?.options.projectId) && (
+          <Link data-testid="course-live-riders" to="/explore/courses/live" className={buttonClass({ variant: "secondary" })} style={{ marginTop: "var(--space-2)" }}>
+            {t("liveRiders")}
+          </Link>
+        )}
       </div>
       {user ? (
         <span data-testid="E1-5" className="course-create-head"><Link data-testid="E1-5-1" to="/course/create" className={`${buttonClass({ variant: 'primary', className: 'whitespace-nowrap' })}`}>

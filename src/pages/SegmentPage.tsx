@@ -1,3 +1,4 @@
+import { publicPageUrl } from "../features/share/publicPageUrl";
 import { useEmbeddedContent } from "../embedded/surfaceLoading";
 import { capDecimals } from "../utils/numberDisplay";
 import SegmentLocalLegend from "../features/segments/SegmentLocalLegend";
@@ -476,7 +477,7 @@ function SegmentDetailContent() {
           {/* 공유는 제목 옆 작은 아이콘으로 — 글자 버튼을 두지 않는다. */}
           <IconButton data-testid="D3-0-share" variant="ghost" size="sm" icon={<Share2 size={ICON_SIZE.sm} />}
             aria-label={t("detail.share")} title={t("detail.share")} onClick={async () => {
-            const url = window.location.origin + window.location.pathname;
+            const url = publicPageUrl(window.location.href, `/segment/${encodeURIComponent(segmentId ?? "")}`);
             try {
               if (navigator.share) await navigator.share({ title: segment.name, url });
               else { await navigator.clipboard.writeText(url); showToast(t("detail.shareCopied")); }
