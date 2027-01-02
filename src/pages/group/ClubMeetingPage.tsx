@@ -1205,6 +1205,7 @@ function ServerMeetingDetail({
             </Card>
           )}
           {data.isHost && attendanceOpen && meeting.venue === "indoor" && <MeetingRaceSetup key={data.eventId} eventId={data.eventId}
+            refreshKey={data.snapshotSignalVersion ?? ""}
             hasCourse={(meeting.courseTrack?.points.length ?? 0) >= 2 && (meeting.courseTrack?.segmentStarts?.length ?? 0) <= 1}
             defaultStartMs={meetingStartMs(meeting.date, meeting.time)} defaultDistanceKm={meeting.courseTrack?.distanceKm}
             onConfigured={() => setRaceRevision(value => value + 1)} />}

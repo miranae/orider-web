@@ -179,6 +179,18 @@ test("pending CI is awaited with a limit, failed CI blocks and missing proof fal
   }
 });
 
+test("a failed evidence lookup is reported on stderr, absent evidence is not", t => {
+  const errors = t.mock.method(console, "error", () => {});
+  const lookup = query => previousSuite(17, 2, "31", "b".repeat(40), "a".repeat(40), "c".repeat(64), query);
+  assert.equal(lookup(() => ({ jobs: [] })), false);
+  assert.equal(errors.mock.callCount(), 0);
+  assert.equal(lookup(() => { throw Object.assign(new Error("secret body"), { status: 1 }); }), false);
+  assert.equal(errors.mock.callCount(), 1);
+  const [line] = errors.mock.calls[0].arguments;
+  assert.match(line, /run=17 attempt=1 종료 코드 1/u);
+  assert.doesNotMatch(line, /secret body/u);
+});
+
 // feature→dev 경량 게이트는 CI 를 기다리지 않으므로 재사용 대상이 아니다.
 test("the skip never applies to the feature gate or to --no-wait runs", () => {
   const decision = script.slice(script.indexOf("SKIP_REDUNDANT_LOCAL_GATE=0"),

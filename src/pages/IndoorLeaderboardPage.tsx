@@ -75,26 +75,32 @@ function Rankings({ uid }: { uid: string }) {
   const { t, i18n } = useTranslation("indoorLeaderboard");
   const services = useFirebaseServices();
   const [params, setParams] = useSearchParams();
-  const [courses, setCourses] = useState<ServerIndoorCourse[] | null>(null);
-  const [catalogFailed, setCatalogFailed] = useState(false);
+  // `list` 가 null 이면 조회 실패다. 서비스가 바뀌면 이전 목록은 쓰지 않는다.
+  const [catalog, setCatalog] = useState<{ services: FirebaseServices; list: ServerIndoorCourse[] | null }>();
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   // 범위를 바꾸면 순위 칸이 다시 마운트되므로 여기에 보관한다. 계정이 바뀌면 함께 비워진다.
-  const cache = useRef<BoardCache>({ hashes: new Map(), boards: new Map() });
+  // 서비스가 바뀌면 이전 서비스의 해시·순위를 재사용하지 않는다.
+  const caches = useRef(new WeakMap<FirebaseServices, BoardCache>());
+  let cache = caches.current.get(services);
+  if (!cache) {
+    cache = { hashes: new Map(), boards: new Map() };
+    caches.current.set(services, cache);
+  }
 
   useEffect(() => {
     let current = true;
-    setCatalogFailed(false);
+    setCatalog(undefined);
     // 저장소에 든 코스 사본은 앱의 점열과 다를 수 있어 서버 목록만 쓴다.
-    void loadIndoorCatalog(services).then(catalog => {
+    void loadIndoorCatalog(services).then(loaded => {
       if (!current) return;
-      const official = catalog.courses.filter((course): course is ServerIndoorCourse => "contentId" in course);
-      if (official.length) setCourses(official);
-      else setCatalogFailed(true);
+      const official = loaded.courses.filter((course): course is ServerIndoorCourse => "contentId" in course);
+      setCatalog({ services, list: official.length ? official : null });
     });
     return () => { current = false; };
   }, [services, catalogAttempt]);
 
-  if (catalogFailed) return <Failure message={t("catalogFailed")} onRetry={() => setCatalogAttempt(value => value + 1)} />;
+  const courses = catalog?.services === services ? catalog.list : undefined;
+  if (courses === null) return <Failure message={t("catalogFailed")} onRetry={() => setCatalogAttempt(value => value + 1)} />;
   if (!courses) return <Text as="p" variant="body" role="status">{t("loading")}</Text>;
 
   const course = courses.find(item => item.id === params.get("course")) ?? courses[0]!;
@@ -119,9 +125,9 @@ function Rankings({ uid }: { uid: string }) {
     {tabs("scope", t("scopeLabel"), scope, BOARD_SCOPES, "scope")}
     <Text as="p" variant="bodySmall" tone="tertiary">{t(segmentId === "course" ? "hint.course" : "hint.segment")}</Text>
     {scope === "club"
-      ? <ClubBoard uid={uid} cache={cache.current} course={course} query={{ courseId: course.id, segmentId, powerSource, scope }}
+      ? <ClubBoard uid={uid} cache={cache} course={course} query={{ courseId: course.id, segmentId, powerSource, scope }}
           clubId={params.get("club")} onClub={value => change("club", value)} />
-      : <BoardView cache={cache.current} course={course} query={{ courseId: course.id, segmentId, powerSource, scope }} />}
+      : <BoardView cache={cache} course={course} query={{ courseId: course.id, segmentId, powerSource, scope }} />}
   </>;
 }
 
@@ -152,17 +158,17 @@ function BoardView({ cache, course, query }: { cache: BoardCache; course: Server
   const services = useFirebaseServices();
   const [attempt, setAttempt] = useState(0);
   const key = JSON.stringify([query, attempt]);
-  const [result, setResult] = useState<{ key: string; board?: Board; code?: string }>();
+  const [result, setResult] = useState<{ services: FirebaseServices; key: string; board?: Board; code?: string }>();
 
   useEffect(() => {
     let current = true;
     const viewer = services.auth.currentUser;
     void loadBoard(cache, services, course, query)
-      .then(board => { if (current) setResult({ key, board }); })
+      .then(board => { if (current) setResult({ services, key, board }); })
       .catch(failure => {
         if (!current) return;
         const code = firebaseDiagnosticCode(failure);
-        setResult({ key, code });
+        setResult({ services, key, code });
         logClientError("IndoorLeaderboard.load", new Error("Indoor leaderboard failed"),
           { code, courseId: course.id }, services, viewer);
       });
@@ -170,7 +176,7 @@ function BoardView({ cache, course, query }: { cache: BoardCache; course: Server
     // `key` 가 조회 조건 전부다.
   }, [key, services]);
 
-  if (result?.key !== key) return <Text as="p" variant="body" role="status">{t("loading")}</Text>;
+  if (result?.services !== services || result.key !== key) return <Text as="p" variant="body" role="status">{t("loading")}</Text>;
   const { board } = result;
   if (!board) return <Failure message={t(result.code === "functions/resource-exhausted" ? "rateLimited" : "loadFailed")} onRetry={() => setAttempt(value => value + 1)} />;
 

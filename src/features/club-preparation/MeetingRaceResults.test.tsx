@@ -70,6 +70,17 @@ describe("MeetingRaceResults", () => {
     expect(screen.getByRole("alert").textContent).toContain("raceResults.loadFailed");
   });
 
+  it.each(["functions/permission-denied", "functions/not-found"])("drops the shown names and records on %s", async code => {
+    m.call.mockResolvedValueOnce(response([{ userId: "a", status: "CONFIRMED", rank: 1, finishAtMs: 66_000 }]))
+      .mockRejectedValue(Object.assign(new Error("gone"), { code }));
+    const view = render(<MeetingRaceResults eventId="e1" ended refreshKey="" />);
+    await screen.findByRole("listitem");
+    await act(async () => view.rerender(<MeetingRaceResults eventId="e1" ended refreshKey="changed" />));
+    expect(screen.queryByRole("listitem")).toBeNull();
+    expect(view.container.textContent).not.toContain("1:05");
+    expect(view.container.textContent).toBe(code === "functions/not-found" ? "" : "raceResults.loadFailedretry");
+  });
+
   it("offers a retry when the first read fails", async () => {
     m.call.mockRejectedValueOnce(Object.assign(new Error("down"), { code: "functions/unavailable" }))
       .mockResolvedValue(response([{ userId: "a", status: "RIDING", rank: null }]));

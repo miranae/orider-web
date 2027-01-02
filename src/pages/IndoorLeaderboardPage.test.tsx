@@ -1,6 +1,7 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../__tests__/utils/renderWithProviders";
+import { FirebaseServicesProvider, type FirebaseServices } from "../contexts/FirebaseServicesContext";
 import i18n from "../i18n";
 import IndoorLeaderboardPage from "./IndoorLeaderboardPage";
 
@@ -66,6 +67,24 @@ describe("IndoorLeaderboardPage", () => {
     m.board.mockRejectedValue({ code: "functions/resource-exhausted" });
     renderWithProviders(<IndoorLeaderboardPage />);
     expect((await screen.findByRole("alert")).textContent).toContain(i18n.t("indoorLeaderboard:rateLimited"));
+  });
+
+  it("does not show a late ranking from replaced services for the same user", async () => {
+    const services = () => ({ auth: { currentUser: null }, functions: {} }) as unknown as FirebaseServices;
+    const [first, second] = [services(), services()];
+    let resolveFirst!: (board: unknown) => void;
+    m.board.mockImplementation((used: unknown) => used === first
+      ? new Promise(resolve => { resolveFirst = resolve; })
+      : Promise.resolve({ entries: [{ ...entry, nickname: "Rider B" }], me: null, truncated: false }));
+    const page = (value: FirebaseServices) => <FirebaseServicesProvider services={value}><IndoorLeaderboardPage /></FirebaseServicesProvider>;
+    const view = renderWithProviders(page(first));
+    await waitFor(() => expect(m.board).toHaveBeenCalledTimes(1));
+    view.rerender(page(second));
+    await screen.findByText(/Rider B/);
+    await act(async () => resolveFirst({ entries: [entry], me: null, truncated: false }));
+    expect(screen.queryByText(/Rider A/)).toBeNull();
+    expect(screen.getByText(/Rider B/)).toBeTruthy();
+    expect(m.board).toHaveBeenLastCalledWith(second, expect.anything(), "h");
   });
 
   it("does not ask for a ranking when the course route cannot be confirmed", async () => {
