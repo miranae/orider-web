@@ -97,7 +97,8 @@ it("bundled mode rejects missing or substituted endpoints instead of silently us
     expect(() => isFunctionsGatewayRuntime({ ...reviewed, ...patch })).toThrow("bundled/transport-profile-mismatch");
   }
   expect(() => assertIsolatedStageRuntime(config("development"), "orider.co.kr", "https://orider.co.kr")).toThrow("bundled/execution-identity-mismatch");
-  expect(() => assertIsolatedStageRuntime(config("production"), "orider-dev.web.app", "https://orider-dev.web.app")).toThrow("bundled/execution-identity-mismatch");
+  expect(() => assertIsolatedStageRuntime(config("production"), "orider-dev.web.app", "https://orider-dev.web.app")).not.toThrow();
+  expect(() => assertIsolatedStageRuntime(config("production"), "preview.example.test", "https://preview.example.test")).toThrow("bundled/execution-identity-mismatch");
 });
 it("bundled handoff uses the new gateway with an isolated SDK context and no Auth or App Check headers", async () => {
   const runtime = config("development"); resetRuntimeConfigForTests(runtime);

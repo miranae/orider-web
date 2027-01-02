@@ -40,7 +40,9 @@ validated bundled backend's full SHA. The job resolves the frontend ref to a ful
 SHA, checks the live gateway source/topology, prepares a matching runtime and
 Hosting/CSP configuration, and seals the actual built `dist` artifact. Predeploy
 rechecks its bytes and backend identity; the published entry/runtime are then
-compared with that artifact. Only explicit `legacy` selection runs the former
+compared with that artifact. The default `production` transport uses the live
+production settings and backend for the same checks, and is not archived as a
+production candidate; see [Stage Environment](../stage-environment.md). Only explicit `legacy` selection runs the former
 regional Functions CORS checks. The recovery receipt is
 retained for seven days and the client Actions artifact for one day; the verified
 client is also archived in durable private release storage. Authentication uses Firebase CLI Application Default

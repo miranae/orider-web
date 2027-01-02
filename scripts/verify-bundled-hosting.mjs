@@ -48,7 +48,10 @@ export async function verifyBundledHosting({ environment, directory = "dist", fe
   let actual;
   try { actual = Buffer.from(await response.arrayBuffer()); } catch { throw new Error(`bundled Hosting entry GET body failed at ${url}`); }
   if (hash(actual) !== hash(expected)) throw new Error(`bundled Hosting entry bytes differ at ${url}`);
-  await verifyBundledHttpAliases({ base, fetcher });
+  // 운영 backend 를 쓰는 개발 사이트에는 서버 rewrite 가 없다. 같은 경로는 배포 전 gateway 에서 확인한다.
+  const serverless = environment === "development"
+    && JSON.parse(readFileSync(resolve(directory, "runtime-config.json"), "utf8")).deploymentProfile === "bundled-production";
+  if (!serverless) await verifyBundledHttpAliases({ base, fetcher });
   return { verified: true, environment, entry };
 }
 export async function verifyPublishedBundledHosting(options, pause = ms => new Promise(resolve => setTimeout(resolve, ms))) {

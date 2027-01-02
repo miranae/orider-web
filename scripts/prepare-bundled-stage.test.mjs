@@ -80,6 +80,36 @@ test("manual development preparation binds paired runtime/Hosting, source and ac
     assert.ok(new Set(connectSources).has(gatewayOrigin));
   } finally { f.cleanup(); }
 });
+test("the default development site serves the live production profile without server rewrites", async () => {
+  const f = fixture();
+  const gateway = "https://orider-bundle-default-api-289663940841.asia-northeast3.run.app";
+  const live = { ...source, deploymentProfile: "bundled-production", firebaseFunctionsBase: gateway, socialAuthFunctionsBase: gateway,
+    personalApiBase: gateway, publicClubApiUrl: `${gateway}/publicClubs`, worldEventViewsEnabled: true, worldAccountSignalsEnabled: true };
+  const fetcher = (url, options) => url === "https://orider.co.kr/runtime-config.json" ? Response.json(live) : f.fetcher(url, options);
+  const previous = process.env.VITE_WORLD_ACCOUNT_SIGNALS_ENABLED;
+  process.env.VITE_WORLD_ACCOUNT_SIGNALS_ENABLED = "false";
+  try {
+    const env = resolve(f.root, "github-env");
+    const prepared = await f.prepare({ githubEnv: env, backend: "production", backendSourceSha: undefined, fetcher });
+    assert.equal(prepared.backendSourceSha, backend);
+    assert.deepEqual(JSON.parse(readFileSync(resolve(f.directory, "runtime-config.json"))), { ...live, useEmulators: false });
+    assert.match(readFileSync(env, "utf8"), /BUNDLED_FUNCTIONS_ENVIRONMENT=production/);
+    const hosting = JSON.parse(readFileSync(resolve(f.workspace, "firebase.bundled-stage.json"))).hosting;
+    assert.equal(hosting.site, "orider-dev");
+    assert.ok(hosting.rewrites.every(rule => !rule.run && !rule.function));
+    assert.ok(hosting.rewrites.some(rule => rule.destination === "/index.html"));
+    f.build(); await sealBundledStage(f.directory);
+    assert.equal((await verifyBundledStage(f.directory, fetcher)).mode, "production-backed-development-client");
+    const published = [];
+    await verifyBundledHosting({ environment: "development", directory: resolve(f.workspace, "dist"), fetcher: async url => {
+      published.push(url); return new Response("export {};", { headers: { "content-type": "text/javascript" } });
+    } });
+    assert.deepEqual(published, ["https://orider-dev.web.app/assets/index-fixture.js"]);
+  } finally {
+    if (previous === undefined) delete process.env.VITE_WORLD_ACCOUNT_SIGNALS_ENABLED; else process.env.VITE_WORLD_ACCOUNT_SIGNALS_ENABLED = previous;
+    f.cleanup();
+  }
+});
 test("seal and predeploy verify the actual dist runtime and every artifact file", async () => {
   const f = fixture();
   try {
@@ -143,10 +173,10 @@ test("development workflow is manual-only and seals the selected artifact before
   assert.match(workflow, /source_ref:/);
   assert.match(workflow, /git merge-base --is-ancestor "\$selected_sha" origin\/main/);
   assert.match(workflow, /git merge-base --is-ancestor "\$selected_sha" origin\/dev/);
-  assert.ok(workflow.indexOf("git merge-base --is-ancestor") < workflow.indexOf("run: node scripts/prepare-bundled-stage.mjs")); assert.match(workflow, /backend_source_sha:/);
+  assert.ok(workflow.indexOf("git merge-base --is-ancestor") < workflow.indexOf('node scripts/prepare-bundled-stage.mjs "${args[@]}"')); assert.match(workflow, /backend_source_sha:/);
   const mainSourceGuard = workflow.indexOf("[ \"$GITHUB_REF\" = refs/heads/main ] && [ \"$selected_sha\" != \"$GITHUB_SHA\" ]");
-  assert.ok(mainSourceGuard >= 0 && mainSourceGuard < workflow.indexOf("run: node scripts/prepare-bundled-stage.mjs"));
-  assert.match(workflow, /default: bundled-development/);
+  assert.ok(mainSourceGuard >= 0 && mainSourceGuard < workflow.indexOf('node scripts/prepare-bundled-stage.mjs "${args[@]}"'));
+  assert.match(workflow, /default: production/);
   assert.match(workflow, /--project orider-dev/); assert.doesNotMatch(workflow, /--project miranae-orider-g1/);
   assert.ok(workflow.indexOf("--phase seal") < workflow.indexOf("google-github-actions/auth"));
   assert.match(workflow, /config=firebase\.bundled-stage\.json/);
@@ -159,7 +189,7 @@ test("development workflow is manual-only and seals the selected artifact before
   assert.match(workflow, /Development detail response mismatch/);
   assert.match(workflow, /Development detail transport failed: url=\$detail_url expected=HTTP200/);
   assert.match(workflow, /does not support bundled transport: missing/);
-  assert.ok(workflow.indexOf("does not support bundled transport") < workflow.indexOf("run: node scripts/prepare-bundled-stage.mjs"));
+  assert.ok(workflow.indexOf("does not support bundled transport") < workflow.indexOf('node scripts/prepare-bundled-stage.mjs "${args[@]}"'));
   assert.match(workflow, /Development detail entry mismatch: expected=\$built actual=/);
 });
 
@@ -172,7 +202,7 @@ test("development metadata failures identify the failing endpoint", async () => 
 
 test("reviewed historical sources without bundled tooling are rejected before a missing-module invocation", () => {
   const workflow = readFileSync(new URL("../.github/workflows/deploy-stage.yml", import.meta.url), "utf8");
-  const start = workflow.indexOf('          if [ "$SELECTED_TRANSPORT" = bundled-development ]; then');
+  const start = workflow.indexOf('          if [ "$SELECTED_TRANSPORT" != legacy ]; then');
   const end = workflow.indexOf('          echo "sha=$selected_sha"', start);
   assert.ok(start >= 0 && end > start);
   const check = workflow.slice(start, end);
