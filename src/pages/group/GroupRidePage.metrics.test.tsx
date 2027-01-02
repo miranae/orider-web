@@ -636,6 +636,8 @@ it("removes a fellow rider's record on explicit stream denial without a map sign
     route: "/ko/club/club/rides/ride?from=meeting", authenticated: true,
   });
   expect(await screen.findByRole("button", { name: "revoked 숨기기" })).toBeInTheDocument();
+  // 활동 버튼은 스트림 요청보다 먼저 뜰 수 있다. 요청 전에 거부하면 처리되지 않은 rejection이 된다.
+  await waitFor(() => expect(streamsApi).toHaveBeenCalledWith(auth, "revoked", { functions, ensureAppCheckReady }));
   await act(async () => denyStream(Object.assign(new Error("denied"), { code: "permission-denied" })));
   expect(screen.queryByText(/revoked/)).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "retained 숨기기" })).toBeInTheDocument();
